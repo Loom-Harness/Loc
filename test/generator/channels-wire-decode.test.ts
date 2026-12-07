@@ -19,6 +19,7 @@
 
 import ts from "typescript";
 import { describe, expect, it } from "vitest";
+import { dotnetFile } from "../_helpers/dotnet-layout.js";
 import { generateSystemFiles, generateSystemFilesOnBackends } from "../_helpers/index.js";
 
 const FIXTURE = `
@@ -352,7 +353,7 @@ describe("F-019 — every backend revives a carried datetime", () => {
     DATETIME_DECODE,
   )("%s converts it rather than passing the string through", async (_backend, path, expected) => {
     const files = await multiFiles;
-    const codec = files.get(path);
+    const codec = dotnetFile(files, path);
     expect(codec, `missing emitted codec at ${path}`).toBeDefined();
     expect(codec).toContain(expected);
   });

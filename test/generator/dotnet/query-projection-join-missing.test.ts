@@ -23,6 +23,7 @@
 // exercises join targets that are present.
 
 import { describe, expect, it } from "vitest";
+import { dotnetPaths } from "../../_helpers/dotnet-layout.js";
 import { generateSystemFiles } from "../../_helpers/generate.js";
 import { platformSource } from "../../fixtures/corpus/backends.js";
 
@@ -80,7 +81,7 @@ async function projectionFile(platform: string, suffix: string): Promise<string>
   let src = cache.get(cacheKey);
   if (!src) {
     const files = await generateSystemFiles(SRC(platform));
-    const key = [...files.keys()].find((k) => k.endsWith(`Application/Projections/${suffix}`));
+    const key = dotnetPaths(files, `Application/Projections/${suffix}`)[0];
     expect(key, `${suffix} not emitted`).toBeDefined();
     src = files.get(key!)!;
     cache.set(cacheKey, src);

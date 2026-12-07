@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { resolveToSource } from "../../src/ir/types/origin.js";
 import { toOriginRef, type WireOriginRef, type WireSourceRef } from "../../src/trace/resolve.js";
+import { dotnetHas } from "../_helpers/dotnet-layout.js";
 import { generateSystemFiles, generateSystemFilesWithSourceText } from "../_helpers/generate.js";
 
 // ---------------------------------------------------------------------------
@@ -284,10 +285,10 @@ describe("debug/sourcemap.json", () => {
     });
 
     expect(withoutFlag.has("debug/sourcemap.json")).toBe(false);
-    expect([...withoutFlag.keys()].some((p) => p.endsWith(".map"))).toBe(false);
+    expect(dotnetHas(withoutFlag, ".map")).toBe(false);
     // Honest skip, M10 phase 6b: flag-off never emits `.smap` sidecars nor
     // the java `injectSmap` Gradle fence, with or without `sourceTexts`.
-    expect([...withoutFlag.keys()].some((p) => p.endsWith(".smap"))).toBe(false);
+    expect(dotnetHas(withoutFlag, ".smap")).toBe(false);
     for (const [path, content] of withoutFlag) {
       expect(content).not.toContain("//# sourceMappingURL=");
       expect(content).not.toContain("loom:sourcemap-begin");
@@ -1392,7 +1393,7 @@ describe("Source Map v3 sidecars", () => {
   it("without sourceTexts, flag-on emits no v3 sidecars (honest skip)", async () => {
     const files = await generateSystemFiles(SOURCE, { sourcemap: true });
 
-    expect([...files.keys()].some((p) => p.endsWith(".map"))).toBe(false);
+    expect(dotnetHas(files, ".map")).toBe(false);
     for (const content of files.values()) {
       expect(content).not.toContain("//# sourceMappingURL=");
     }
@@ -1467,7 +1468,7 @@ describe("JSR-45 SMAP sidecars (java)", () => {
   it("without sourceTexts, flag-on emits no .smap sidecars (honest skip)", async () => {
     const files = await flagOn("java");
 
-    expect([...files.keys()].some((p) => p.endsWith(".smap"))).toBe(false);
+    expect(dotnetHas(files, ".smap")).toBe(false);
   });
 
   it("emits the fenced injectSmap Gradle block in java_api/build.gradle.kts whenever the recorder is present, even without sourceTexts", async () => {

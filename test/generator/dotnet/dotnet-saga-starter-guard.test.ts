@@ -7,6 +7,7 @@
 // create + on on DIFFERENT events stays two independent handlers (byte-identical).
 
 import { describe, expect, it } from "vitest";
+import { dotnetFile } from "../../_helpers/dotnet-layout.js";
 import { generateSystemFiles } from "../../_helpers/generate.js";
 
 const UNPAIRED = `system S { subdomain O { context O {
@@ -31,7 +32,7 @@ async function gen(src: string): Promise<Map<string, string>> {
 }
 
 const file = (files: Map<string, string>, suffix: string): string =>
-  [...files.entries()].find(([k]) => k.endsWith(suffix))?.[1] ?? "";
+  dotnetFile(files, suffix) ?? "";
 const has = (files: Map<string, string>, suffix: string): boolean =>
   [...files.keys()].some((k) => k.endsWith(suffix));
 

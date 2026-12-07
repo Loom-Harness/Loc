@@ -10,6 +10,7 @@ import { readFileSync } from "node:fs";
 import * as path from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
+import { dotnetFile } from "../../_helpers/dotnet-layout.js";
 import { generateFixtureBackend } from "../../_helpers/generate.js";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -23,7 +24,7 @@ function generateExample(file: string): Promise<Map<string, string>> {
 describe(".NET OpenTelemetry tracing", () => {
   it("registers AspNetCore instrumentation + conditional OTLP export", async () => {
     const files = await generateExample("examples/sales.ddd");
-    const program = files.get("Program.cs")!;
+    const program = dotnetFile(files, "Program.cs")!;
     expect(program).toContain("builder.Services.AddOpenTelemetry()");
     expect(program).toContain(".WithTracing(");
     expect(program).toContain("t.AddAspNetCoreInstrumentation();");
@@ -39,7 +40,7 @@ describe(".NET OpenTelemetry tracing", () => {
 
   it("stamps the loom ids onto the span + threads trace_id/span_id onto the log scope", async () => {
     const files = await generateExample("examples/sales.ddd");
-    const mw = files.get("Middleware/RequestContextMiddleware.cs")!;
+    const mw = dotnetFile(files, "Middleware/RequestContextMiddleware.cs")!;
     expect(mw).toContain("var activity = Activity.Current;");
     expect(mw).toContain('activity?.SetTag("app.correlation_id", correlationId);');
     expect(mw).toContain('activity?.SetTag("app.scope_id", rootFrame.ScopeId);');
@@ -52,7 +53,7 @@ describe(".NET OpenTelemetry tracing", () => {
   it("pins the OTel package references on the csproj", async () => {
     const files = await generateExample("examples/sales.ddd");
     // System mode names the project after the deployable (`app`), not the context.
-    const csproj = files.get("Sales.csproj")!;
+    const csproj = dotnetFile(files, "Sales.csproj")!;
     expect(csproj).toContain('Include="OpenTelemetry.Extensions.Hosting"');
     expect(csproj).toContain('Include="OpenTelemetry.Instrumentation.AspNetCore"');
     expect(csproj).toContain('Include="OpenTelemetry.Exporter.OpenTelemetryProtocol"');

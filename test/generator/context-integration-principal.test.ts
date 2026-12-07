@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { dotnetPaths } from "../_helpers/dotnet-layout.js";
 import { generateSystemFiles } from "../_helpers/index.js";
 import { platformSource } from "../fixtures/corpus/backends.js";
 
@@ -42,7 +43,8 @@ system P {
 }`;
 
 const get = (files: Map<string, string>, suffix: string): string => {
-  const hit = [...files.entries()].find(([p]) => p.endsWith(suffix));
+  const hitPath = dotnetPaths(files, suffix)[0];
+  const hit = hitPath === undefined ? undefined : ([hitPath, files.get(hitPath)!] as const);
   if (!hit) throw new Error(`no emitted file ends with ${suffix}`);
   return hit[1];
 };
@@ -92,7 +94,7 @@ describe("context integration tests bind a principal", () => {
   it("dotnet: a request frame + HttpContextCurrentUserAccessor (no CS7036) + the interceptor", async () => {
     const files = await generateSystemFiles(src("dotnet"));
     const t = get(files, "CIntegrationTests.cs");
-    expect(t).toContain("new AppDbContext(opts, new HttpContextCurrentUserAccessor())");
+    expect(t).toContain("new CDbContext(opts, new HttpContextCurrentUserAccessor())");
     expect(t).toContain(".AddInterceptors(new AuditableInterceptor())");
     expect(t).toContain(
       `using var __principal = ActAs(new User(Id: System.Guid.Parse("00000000-0000-0000-0000-000000000001"), TenantId: "tenantId", Roles: new System.Collections.Generic.List<string> { "roles" }));`,
@@ -104,7 +106,7 @@ describe("context integration tests bind a principal", () => {
       `using var __principal1 = ActAs(new User(Id: System.Guid.Parse("00000000-0000-0000-0000-000000000001"), TenantId: "beta", Roles: new System.Collections.Generic.List<string> { "roles" }));`,
     );
     expect(t).toContain("var r = await noteRepo.GetByIdAsync(n.Id);");
-    expect(t).toContain("using D.Auth;");
+    expect(t).toContain("using D.Platform.Auth;");
   });
 
   it("java: CurrentUserAccessor.actAs per test and per `as` line, cleared after each", async () => {

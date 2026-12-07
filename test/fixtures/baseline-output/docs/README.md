@@ -26,13 +26,6 @@ docker compose up --build
 
 Each deployable is an ordinary project and runs on its own, without compose. Each recipe below binds it to the port the model gives it above — which is also where the tests look for it.
 
-`api/` — dotnet:
-
-```bash
-cd api
-ConnectionStrings__Default='Host=localhost;Port=5432;Database=api;Username=postgres;Password=postgres' ASPNETCORE_URLS=http://localhost:8080 dotnet run
-```
-
 `web_app/` — web:
 
 ```bash
@@ -53,25 +46,12 @@ docker run --rm -d --name acme-db -p 5432:5432 \
 
 ## Tests
 
-Three separate projects in this tree carry tests, each run on its own:
+Two separate projects in this tree carry tests, each run on its own:
 
-- `api/` — unit tests, in-process
 - `e2e/` — API tests over HTTP, **its own npm project**
 - `web_app/e2e/` — browser tests, **its own npm project**
 
 The `e2e` projects have their own `package.json` and their own dependencies. Nothing else in this tree installs or runs them — each needs its own `npm install`, and each talks to a **running** stack, so start one first.
-
-### `api/` — unit tests
-
-Emitted from the model's `test` blocks and run in process, with no running server. A `test` inside an aggregate is a unit test of its domain rules and needs nothing else.
-
-To run a single test, pass its name from the model: each block below ends with that command for one of this model's tests (Java and Python name a test's method after it, spaces as underscores).
-
-```bash
-cd api
-dotnet test Tests/Api.Tests
-dotnet test Tests/Api.Tests --filter 'DisplayName=confirming an order with no lines is rejected'   # just one test
-```
 
 ### `e2e/` — API tests over HTTP
 

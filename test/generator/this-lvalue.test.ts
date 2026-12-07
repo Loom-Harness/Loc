@@ -27,6 +27,7 @@
 import { beforeAll, describe, expect, it } from "vitest";
 import { isAggregate } from "../../src/language/generated/ast.js";
 import { printStructural } from "../../src/language/print/index.js";
+import { dotnetFile } from "../_helpers/dotnet-layout.js";
 import { generateSystemFilesOnBackends, parseString } from "../_helpers/index.js";
 
 /** The whole point: the parameter and the field share a name. */
@@ -76,7 +77,7 @@ const onEveryBackend = (source: string): Promise<Map<string, string>> =>
   });
 
 function fileAt(files: Map<string, string>, path: string): string {
-  const v = files.get(path);
+  const v = dotnetFile(files, path);
   if (v === undefined) throw new Error(`no emitted file at ${path}`);
   return v;
 }

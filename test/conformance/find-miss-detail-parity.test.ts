@@ -30,6 +30,7 @@
 // throws" from "the route was deleted".
 
 import { describe, expect, it } from "vitest";
+import { dotnetPaths } from "../_helpers/dotnet-layout.js";
 import { generateSystemFiles } from "../_helpers/generate.js";
 import { platformSource } from "../fixtures/corpus/backends.js";
 
@@ -84,7 +85,7 @@ function emission(platform: string): Promise<Map<string, string>> {
 
 async function fileOf(platform: string, suffix: string): Promise<string> {
   const files = await emission(platform);
-  const hits = [...files.entries()].filter(([k]) => k.endsWith(suffix));
+  const hits = dotnetPaths(files, suffix).map((k) => [k, files.get(k)!] as const);
   expect(hits.length, `${platform}: no emitted file ends with ${suffix}`).toBeGreaterThan(0);
   return hits.map(([, v]) => v).join("\n");
 }

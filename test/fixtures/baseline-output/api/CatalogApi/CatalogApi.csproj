@@ -1,0 +1,13 @@
+<!-- Auto-generated. -->
+<Project Sdk="Microsoft.NET.Sdk.Web">
+  <PropertyGroup>
+    <OutputType>Library</OutputType>
+    <AssemblyName>Api.CatalogApi</AssemblyName>
+    <RootNamespace>Api.CatalogApi</RootNamespace>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../Kernel/Kernel.csproj" />
+    <ProjectReference Include="../Platform/Platform.csproj" />
+    <ProjectReference Include="../Products/Products.csproj" />
+  </ItemGroup>
+</Project>

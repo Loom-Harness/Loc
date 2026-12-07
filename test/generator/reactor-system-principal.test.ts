@@ -14,6 +14,7 @@
 // ---------------------------------------------------------------------------
 
 import { describe, expect, it } from "vitest";
+import { dotnetPaths } from "../_helpers/dotnet-layout.js";
 import { honoProjectDirs, unboundSymbols } from "../_helpers/emitted-binding.js";
 import { generateSystemFiles } from "../_helpers/index.js";
 import { platformSource } from "../fixtures/corpus/backends.js";
@@ -59,7 +60,8 @@ const GATE = "currentUser.isSystem || currentUser.permissions.contains(permissio
 
 async function file(platform: string, suffix: string): Promise<string> {
   const files = await generateSystemFiles(system(platform, GATE));
-  const hit = [...files.entries()].find(([k]) => k.endsWith(suffix));
+  const hitPath = dotnetPaths(files, suffix)[0];
+  const hit = hitPath === undefined ? undefined : ([hitPath, files.get(hitPath)!] as const);
   expect(hit, `${suffix} not emitted; got:\n${[...files.keys()].join("\n")}`).toBeDefined();
   return hit![1];
 }
@@ -82,7 +84,7 @@ describe("reactor binds the system principal (ruling D1)", () => {
   it("dotnet: binds `User.SystemPrincipal(...)` in the notification handler", async () => {
     const h = await file("dotnet", "CloseOrderStartShippedHandler.cs");
     expect(h).toContain(
-      "var currentUser = global::Api.Auth.User.SystemPrincipal(RequestContext.Current?.CurrentUser);",
+      "var currentUser = global::Api.Kernel.User.SystemPrincipal(RequestContext.Current?.CurrentUser);",
     );
     expect(h).toContain("currentUser.IsSystem ||");
     const user = await file("dotnet", "Auth/User.cs");

@@ -8,6 +8,7 @@
 // so the emitted set compiles.
 
 import { describe, expect, it } from "vitest";
+import { dotnetFile, dotnetHas } from "../../_helpers/dotnet-layout.js";
 import { generateBackendFiles } from "../../_helpers/generate.js";
 
 const SRC = `
@@ -33,14 +34,14 @@ async function files() {
 
 describe(".NET generator — reified criteria (Slice 1: evaluate face)", () => {
   it("emits the shared Criterion<T> base into Domain/Common", async () => {
-    const base = (await files()).get("Domain/Common/Criterion.cs")!;
+    const base = dotnetFile(await files(), "Domain/Common/Criterion.cs")!;
     expect(base).toBeDefined();
     expect(base).toMatch(/public abstract class Criterion<T>/);
     expect(base).toMatch(/public abstract bool IsSatisfiedBy\(T candidate\);/);
   });
 
   it("emits a parameterless criterion as a Criterion<Agg> with IsSatisfiedBy", async () => {
-    const c = (await files()).get("Domain/Criteria/ActiveCustomerCriterion.cs")!;
+    const c = dotnetFile(await files(), "Domain/Criteria/ActiveCustomerCriterion.cs")!;
     expect(c).toBeDefined();
     expect(c).toMatch(/public sealed class ActiveCustomerCriterion : Criterion<Customer>/);
     // No constructor for a parameterless criterion; body renders `this` as the candidate.
@@ -51,7 +52,7 @@ describe(".NET generator — reified criteria (Slice 1: evaluate face)", () => {
   });
 
   it("emits a parameterized criterion with a binding ctor; params → fields", async () => {
-    const c = (await files()).get("Domain/Criteria/InRegionCriterion.cs")!;
+    const c = dotnetFile(await files(), "Domain/Criteria/InRegionCriterion.cs")!;
     expect(c).toBeDefined();
     expect(c).toMatch(/private readonly string rgn;/);
     expect(c).toMatch(/public InRegionCriterion\(string rgn\)/);
@@ -65,13 +66,13 @@ describe(".NET generator — reified criteria (Slice 1: evaluate face)", () => {
   it("skips currentUser-referencing and ambient (of bool) criteria", async () => {
     const out = await files();
     // entity candidate but reads currentUser → deferred to the factory slice
-    expect(out.has("Domain/Criteria/MineCriterion.cs")).toBe(false);
+    expect(dotnetHas(out, "Domain/Criteria/MineCriterion.cs")).toBe(false);
     // `of bool` ambient predicate → no candidate type
-    expect(out.has("Domain/Criteria/IsManagerCriterion.cs")).toBe(false);
+    expect(dotnetHas(out, "Domain/Criteria/IsManagerCriterion.cs")).toBe(false);
   });
 
   it("(Slice 2a) a queryable criterion also carries the ToExpression query face", async () => {
-    const c = (await files()).get("Domain/Criteria/InRegionCriterion.cs")!;
+    const c = dotnetFile(await files(), "Domain/Criteria/InRegionCriterion.cs")!;
     expect(c).toMatch(/using System\.Linq\.Expressions;/);
     expect(c).toMatch(
       /public Expression<Func<Customer, bool>> ToExpression\(\) => candidate => candidate\.Region == rgn;/,
@@ -79,7 +80,7 @@ describe(".NET generator — reified criteria (Slice 1: evaluate face)", () => {
   });
 
   it("(Slice 2a) a non-queryable criterion gets evaluate-face only (no ToExpression) + its using", async () => {
-    const c = (await files()).get("Domain/Criteria/MatchyCriterion.cs")!;
+    const c = dotnetFile(await files(), "Domain/Criteria/MatchyCriterion.cs")!;
     expect(c).toBeDefined();
     // Evaluate face renders `matches` → Regex.IsMatch and pulls in its using
     // (the gap Slice 1a's hardcoded using-set would have missed).
@@ -116,20 +117,20 @@ describe(".NET generator — reified criteria (Slice 2b: retrieval Specification
 
   it("a single parameterized criterion `where` → a Spec consuming ToExpression()", async () => {
     const out = await all();
-    const spec = out.get("Domain/Customers/ByRegionSpec.cs")!;
+    const spec = dotnetFile(out, "Domain/Customers/ByRegionSpec.cs")!;
     expect(spec).toMatch(/public sealed class ByRegionSpec : Specification<Customer>/);
     expect(spec).toMatch(/public ByRegionSpec\(string rgn\)/);
     expect(spec).toMatch(
       /Query\.Where\(new InRegionCriterion\(rgn\)\.ToExpression\(\)\)\.OrderBy\(x => x\.Id\);/,
     );
     // repo applies it
-    expect(out.get("Infrastructure/Repositories/CustomerRepository.cs")!).toMatch(
+    expect(dotnetFile(out, "Infrastructure/Repositories/CustomerRepository.cs")!).toMatch(
       /WithSpecification\(new ByRegionSpec\(rgn\)\)/,
     );
   });
 
   it("a parameterless criterion `where` → a Spec with a default ctor consuming ToExpression()", async () => {
-    const spec = (await all()).get("Domain/Customers/AllActiveSpec.cs")!;
+    const spec = dotnetFile(await all(), "Domain/Customers/AllActiveSpec.cs")!;
     expect(spec).toMatch(/public sealed class AllActiveSpec : Specification<Customer>/);
     expect(spec).not.toMatch(/public AllActiveSpec\(\w/); // no ctor params
     expect(spec).toMatch(
@@ -139,7 +140,7 @@ describe(".NET generator — reified criteria (Slice 2b: retrieval Specification
 
   it("a composed `where` → the Spec inlines the predicate (not reified)", async () => {
     // ActiveInRegion's where is `A && B` → criterionRef undefined → inline lambda.
-    const spec = (await all()).get("Domain/Customers/ActiveInRegionSpec.cs")!;
+    const spec = dotnetFile(await all(), "Domain/Customers/ActiveInRegionSpec.cs")!;
     expect(spec).toMatch(/Query\.Where\(x =>/);
     expect(spec).not.toMatch(/new \w+Criterion\(/);
   });
@@ -172,18 +173,18 @@ describe(".NET generator — reified criteria (Slice 2b: single-row reads)", () 
 
   it("find(C) reads through a Spec that consumes ToExpression()", async () => {
     const out = await files();
-    const spec = out.get("Domain/Customers/FindAllByInRegionSpec.cs")!;
-    expect(spec).toMatch(/using App\.Domain\.Criteria;/);
+    const spec = dotnetFile(out, "Domain/Customers/FindAllByInRegionSpec.cs")!;
+    expect(spec).toMatch(/using App\.Sales\.Domain\.Criteria;/);
     expect(spec).toMatch(
       /Query\.Where\(new InRegionCriterion\(rgn\)\.ToExpression\(\)\)\.OrderBy\(x => x\.Id\);/,
     );
-    expect(out.get("Infrastructure/Repositories/CustomerRepository.cs")!).toMatch(
+    expect(dotnetFile(out, "Infrastructure/Repositories/CustomerRepository.cs")!).toMatch(
       /WithSpecification\(new FindAllByInRegionSpec\(rgn\)\)/,
     );
   });
 
   it("a key lookup's filter stays inline", async () => {
-    const r = (await files()).get("Infrastructure/Repositories/CustomerRepository.cs")!;
+    const r = dotnetFile(await files(), "Infrastructure/Repositories/CustomerRepository.cs")!;
     const at = r.indexOf("FindByName(");
     expect(at).toBeGreaterThan(-1);
     const body = r.slice(at, r.indexOf("\n    }", at));

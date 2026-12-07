@@ -14,6 +14,7 @@
 // toolchain.
 
 import { describe, expect, it } from "vitest";
+import { dotnetFile } from "../../_helpers/dotnet-layout.js";
 import { generateSystemFiles } from "../../_helpers/index.js";
 
 const SRC = `
@@ -74,7 +75,7 @@ system Acme {
 
 async function testFile(suffix: string): Promise<string> {
   const files = await generateSystemFiles(SRC);
-  const src = [...files.entries()].find(([p]) => p.endsWith(suffix))?.[1];
+  const src = dotnetFile(files, suffix);
   expect(src, suffix).toBeDefined();
   return src ?? "";
 }

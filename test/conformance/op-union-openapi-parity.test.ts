@@ -29,6 +29,7 @@
 // `mix openapi.spec.json`) and agreed with the shape below.
 
 import { describe, expect, it } from "vitest";
+import { dotnetPaths } from "../_helpers/dotnet-layout.js";
 import { elixirDocumentedOperations } from "../_helpers/elixir-openapi-ops.js";
 import { generateSystemFiles } from "../_helpers/generate.js";
 import { javaDocumentedRoutes, javaRequiredSets } from "../_helpers/java-openapi-annotations.js";
@@ -96,7 +97,7 @@ async function files(platform: string): Promise<Map<string, string>> {
 }
 
 function fileEnding(out: Map<string, string>, suffix: string): string {
-  const key = [...out.keys()].find((k) => k.endsWith(suffix));
+  const key = dotnetPaths(out, suffix)[0];
   if (!key) throw new Error(`no emitted file ends with ${suffix}`);
   return out.get(key)!;
 }
@@ -200,7 +201,7 @@ function fromJava(out: Map<string, string>): Published {
       (m) =>
         schemas.get(m[1]!)!.args.match(/allowableValues = \{"([^"]+)"\}/)?.[1] ??
         out
-          .get([...out.keys()].find((k) => k.endsWith(`/${m[1]}.java`))!)!
+          .get(dotnetPaths(out, `/${m[1]}.java`)[0]!)!
           .match(/allowableValues = \{"([^"]+)"\}/)![1]!,
     );
     const errors: Record<string, string[]> = {};

@@ -9,6 +9,7 @@
 // workflow body.  The EF filter name must match the
 // `HasQueryFilter("<Name>", ...)` the entity configuration emits.
 import { describe, expect, it } from "vitest";
+import { dotnetPaths } from "../../_helpers/dotnet-layout.js";
 import { generateSystemFiles } from "../../_helpers/index.js";
 
 const SRC = `
@@ -45,7 +46,7 @@ async function files(): Promise<Map<string, string>> {
 }
 
 function get(map: Map<string, string>, suffix: string): string {
-  const k = [...map.keys()].find((key) => key.endsWith(suffix));
+  const k = dotnetPaths(map, suffix)[0];
   expect(k, `${suffix} not emitted`).toBeDefined();
   return map.get(k!)!;
 }

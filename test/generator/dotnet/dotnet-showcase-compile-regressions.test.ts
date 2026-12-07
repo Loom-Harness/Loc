@@ -20,6 +20,7 @@ import { spellMarkers } from "../../../src/generator/_imports/symbol.js";
 import { wireToCommandArgument } from "../../../src/generator/dotnet/dto-mapping.js";
 import { renderAuditableInterceptor } from "../../../src/generator/dotnet/emit/auditable-interceptor.tpl.js";
 import type { AggregateIR, EnrichedBoundedContextIR } from "../../../src/ir/types/loom-ir.js";
+import { dotnetFile } from "../../_helpers/dotnet-layout.js";
 import { generateSystemFiles } from "../../_helpers/index.js";
 
 const SRC = `
@@ -70,9 +71,10 @@ async function build(): Promise<Map<string, string>> {
 }
 
 function find(files: Map<string, string>, suffix: string): string {
-  const key = [...files.keys()].find((k) => k.endsWith(suffix));
-  if (!key) throw new Error(`no file ending ${suffix}; have:\n${[...files.keys()].join("\n")}`);
-  return files.get(key)!;
+  const text = dotnetFile(files, suffix);
+  if (text === undefined)
+    throw new Error(`no file ending ${suffix}; have:\n${[...files.keys()].join("\n")}`);
+  return text!;
 }
 
 describe(".NET showcase compile regressions (conformance-parity breakers)", () => {
@@ -123,7 +125,7 @@ describe(".NET showcase compile regressions (conformance-parity breakers)", () =
     );
     const files = await generateSystemFiles(src);
     const carrier = find(files, "Domain/Projects/ProjectOrProjectNotFound.cs");
-    expect(carrier).toContain("using Svc.Application.Projects.Responses;");
+    expect(carrier).toContain("using Svc.Catalog.Application.Projects.Responses;");
   });
 
   it("the create controller unwraps an optional id-ref wire member with .Value", async () => {

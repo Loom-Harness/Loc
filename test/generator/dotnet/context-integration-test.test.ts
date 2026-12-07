@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { dotnetFile } from "../../_helpers/dotnet-layout.js";
 import { generateSystemFiles } from "../../_helpers/index.js";
 
 // ---------------------------------------------------------------------------
@@ -30,7 +31,7 @@ system Shop {
 }`;
 
 const get = (files: Map<string, string>, suffix: string): string | undefined =>
-  [...files.entries()].find(([p]) => p.endsWith(suffix))?.[1];
+  dotnetFile(files, suffix);
 
 describe("dotnet: context integration test emission (Phase 3b)", () => {
   it("emits Tests/<ns>.Tests/<Ctx>IntegrationTests.cs with the EF boot + persist/read body", async () => {
@@ -52,7 +53,8 @@ describe("dotnet: context integration test emission (Phase 3b)", () => {
   });
 
   it("renders create→SaveAsync, find→GetByIdAsync (non-null asserted), and the assertion", async () => {
-    const f = (await generateSystemFiles(SRC)).get(
+    const f = dotnetFile(
+      await generateSystemFiles(SRC),
       "api/Tests/Api.Tests/OrderingIntegrationTests.cs",
     )!;
     expect(f).toMatch(/var o = Order\.Create\([^)]*\);/);
@@ -138,8 +140,8 @@ describe("dotnet: context integration test usings the value objects / enums its 
       ) ?? "";
     expect(f).toContain("new Berth(s.Id, 3)");
     expect(f).toContain("Size.Large");
-    expect(f).toContain("using D.Domain.ValueObjects;");
-    expect(f).toContain("using D.Domain.Enums;");
+    expect(f).toContain("using D.Docking.Domain.ValueObjects;");
+    expect(f).toContain("using D.Docking.Domain.Enums;");
   });
 
   it("usings neither when the body names neither", async () => {

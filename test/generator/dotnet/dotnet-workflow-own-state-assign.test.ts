@@ -3,6 +3,7 @@
 // OWN state fields writes onto the loaded correlation-state row
 // (`state.<Field>`, PascalCase) — flushed by the handler's SaveAsync at exit.
 import { describe, expect, it } from "vitest";
+import { dotnetFile } from "../../_helpers/dotnet-layout.js";
 import { generateSystemFiles } from "../../_helpers/index.js";
 
 // Scalar COMPOUND own-state mutation (`field += value` / `field -= value`).  It
@@ -39,9 +40,7 @@ const COMPOUND_SRC = `
 describe(".NET workflow own-state compound assignment", () => {
   it("emits decimal arithmetic for a money `total -= money(...)`", async () => {
     const files = await generateSystemFiles(COMPOUND_SRC);
-    const handler = [...files.entries()].find(([k]) =>
-      k.endsWith("OrderFulfillmentStartOrderPlacedHandler.cs"),
-    )?.[1];
+    const handler = dotnetFile(files, "OrderFulfillmentStartOrderPlacedHandler.cs");
     expect(handler).toContain("state.Total = state.Total - 5.00m;");
   });
 });

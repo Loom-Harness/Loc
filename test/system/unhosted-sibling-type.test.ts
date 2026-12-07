@@ -17,6 +17,7 @@
 // (node tsc, .NET build); this pins the declarations.
 
 import { describe, expect, it } from "vitest";
+import { dotnetPaths } from "../_helpers/dotnet-layout.js";
 import { generateSystemFiles } from "../_helpers/generate.js";
 import { nodeFile } from "../_helpers/node-layout.js";
 import { platformSource } from "../fixtures/corpus/backends.js";
@@ -44,7 +45,7 @@ system R {
 `;
 
 function bySuffix(files: Map<string, string>, suffix: string): string | undefined {
-  const key = [...files.keys()].find((k) => k.endsWith(suffix));
+  const key = dotnetPaths(files, suffix)[0];
   return key ? files.get(key) : undefined;
 }
 

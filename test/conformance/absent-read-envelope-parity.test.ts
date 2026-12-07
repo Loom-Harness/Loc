@@ -128,7 +128,7 @@ const SITES: Record<
     port: 3102,
     file: "ProjectionsController.cs",
     raises: [
-      'throw new global::Api.Domain.Common.AggregateNotFoundException($"OrderBoard {key} not found")',
+      'throw new global::Api.Kernel.AggregateNotFoundException($"OrderBoard {key} not found")',
     ],
     forbidden: ["NotFound()"],
   },
@@ -136,9 +136,7 @@ const SITES: Record<
     platform: "dotnet",
     port: 3103,
     file: "WorkflowInstancesController.cs",
-    raises: [
-      'throw new global::Api.Domain.Common.AggregateNotFoundException($"Fulfil {id} not found")',
-    ],
+    raises: ['throw new global::Api.Kernel.AggregateNotFoundException($"Fulfil {id} not found")'],
     forbidden: ["NotFound()"],
   },
   "java projection show": {

@@ -7,6 +7,7 @@
 // test/generator/auth-verifier-doc-honesty.test.ts (the Hono leg).
 
 import { describe, expect, it } from "vitest";
+import { dotnetFile } from "../../_helpers/dotnet-layout.js";
 import { generateSystemFiles } from "../../_helpers/generate.js";
 
 const SRC = (audience: string) => `system S {
@@ -31,7 +32,7 @@ const SRC = (audience: string) => `system S {
 
 async function verifierCs(audience: string): Promise<string> {
   const files = await generateSystemFiles(SRC(audience));
-  return [...files.entries()].find(([k]) => k.endsWith("Auth/OidcUserVerifier.cs"))?.[1] ?? "";
+  return dotnetFile(files, "Auth/OidcUserVerifier.cs") ?? "";
 }
 
 describe("generated .NET OIDC verifier — the doc comment matches the emitted checks", () => {

@@ -11,6 +11,7 @@
 // ---------------------------------------------------------------------------
 
 import { describe, expect, it } from "vitest";
+import { dotnetPaths } from "../_helpers/dotnet-layout.js";
 import { honoProjectDirs, unboundSymbols } from "../_helpers/emitted-binding.js";
 import { generateSystemFiles } from "../_helpers/index.js";
 import { platformSource } from "../fixtures/corpus/backends.js";
@@ -85,7 +86,8 @@ async function gen(platform: string, auth = true): Promise<Map<string, string>> 
 }
 
 function get(files: Map<string, string>, suffix: string): string {
-  const hit = [...files.entries()].find(([k]) => k.endsWith(suffix));
+  const hitPath = dotnetPaths(files, suffix)[0];
+  const hit = hitPath === undefined ? undefined : ([hitPath, files.get(hitPath)!] as const);
   expect(hit, `${suffix} not emitted; got:\n${[...files.keys()].join("\n")}`).toBeDefined();
   return hit![1];
 }
@@ -313,9 +315,9 @@ describe("event origin rides the outbox row and the envelope (ruling D1, item 3d
       const files = await gen("dotnet");
       expect(
         get(files, "sales_api/Infrastructure/Events/OutboxDomainEventDispatcher.cs"),
-      ).toContain("Payload = global::SalesApi.Auth.EventOriginPayload.Capture(ev),");
+      ).toContain("Payload = global::SalesApi.Platform.Auth.EventOriginPayload.Capture(ev),");
       expect(get(files, "sales_api/Infrastructure/Events/OutboxRelayService.cs")).toContain(
-        "using var __origin = global::SalesApi.Auth.User.EnterEventOrigin(global::SalesApi.Auth.EventOriginPayload.Read(row.Payload));",
+        "using var __origin = global::SalesApi.Kernel.User.EnterEventOrigin(global::SalesApi.Platform.Auth.EventOriginPayload.Read(row.Payload));",
       );
     });
 
@@ -324,10 +326,12 @@ describe("event origin rides the outbox row and the envelope (ruling D1, item 3d
       expect(ch).toContain(
         '    [JsonPropertyName("tenantid"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]',
       );
-      expect(ch).toContain("        var origin = global::ShipApi.Auth.User.CurrentEventOrigin();");
+      expect(ch).toContain(
+        "        var origin = global::ShipApi.Kernel.User.CurrentEventOrigin();",
+      );
       expect(ch).toContain("            TenantId = origin?.Tenant,");
       expect(ch).toContain(
-        "        using var __origin = global::ShipApi.Auth.User.EnterEventOrigin(envelope.ToOrigin());",
+        "        using var __origin = global::ShipApi.Kernel.User.EnterEventOrigin(envelope.ToOrigin());",
       );
     });
 

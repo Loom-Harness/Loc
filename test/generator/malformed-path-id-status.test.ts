@@ -33,6 +33,7 @@
 // it deleted).
 import { describe, expect, it } from "vitest";
 import { errorStatuses, UNPROCESSABLE_ENTITY } from "../../src/ir/util/openapi-errors.js";
+import { dotnetPaths } from "../_helpers/dotnet-layout.js";
 import { generateSystemFiles } from "../_helpers/generate.js";
 import { platformSource } from "../fixtures/corpus/backends.js";
 
@@ -52,7 +53,7 @@ system MPI {
 `;
 
 function fileEndingWith(m: Map<string, string>, suffix: string): string {
-  const key = [...m.keys()].find((k) => k.endsWith(suffix));
+  const key = dotnetPaths(m, suffix)[0];
   expect(key, `${suffix} not emitted`).toBeDefined();
   return m.get(key!)!;
 }
@@ -164,7 +165,7 @@ describe("a malformed path {id} answers the DECLARED 422, not a framework defaul
     // it with the contract's 422.  Both halves must stay wired.
     const program = fileEndingWith(dotnet, "Program.cs");
     expect(program).toContain(
-      "opts.InvalidModelStateResponseFactory = D.Api.ValidationProblem.FromModelState;",
+      "opts.InvalidModelStateResponseFactory = D.Platform.Http.ValidationProblem.FromModelState;",
     );
     const vp = fileEndingWith(dotnet, "Api/ValidationProblem.cs");
     expect(vp).toContain("Status = 422,");

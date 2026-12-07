@@ -1,0 +1,14 @@
+<!-- Auto-generated. -->
+<Project Sdk="Microsoft.NET.Sdk.Web">
+  <PropertyGroup>
+    <OutputType>Library</OutputType>
+    <AssemblyName>Api.Products.Contracts</AssemblyName>
+    <RootNamespace>Api.Products.Contracts</RootNamespace>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Mediator.Abstractions" Version="3.0.2" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="../../Kernel/Kernel.csproj" />
+  </ItemGroup>
+</Project>

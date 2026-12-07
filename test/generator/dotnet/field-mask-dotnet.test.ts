@@ -5,6 +5,7 @@
 // the dotnet SDK container; this pins the emit shape.
 
 import { describe, expect, it } from "vitest";
+import { dotnetFile } from "../../_helpers/dotnet-layout.js";
 import { generateBackendFromSource } from "../../_helpers/generate.js";
 
 const SRC = `system S {
@@ -81,7 +82,7 @@ function maskPatternVars(cs: string): string[] {
 describe("mask unless — .NET read redaction", () => {
   it("projects the masked field through a fail-closed ambient-principal guard", async () => {
     const out = await files();
-    const handler = [...out.entries()].find(([k]) => k.endsWith("GetPByIdHandler.cs"))?.[1] ?? "";
+    const handler = dotnetFile(out, "GetPByIdHandler.cs") ?? "";
     // fail-closed: null caller OR failed predicate → null.
     expect(handler).toMatch(/RequestContext\.Current\?\.CurrentUser is \{ \} __maskUser\d+/);
     expect(handler).toMatch(/\(__maskUser\d+\.Permissions\)\.Contains\("m\.unmask"\)/);
@@ -95,7 +96,7 @@ describe("mask unless — .NET read redaction", () => {
       /\?\s*\(double\?\)\(double\.Parse\(found\.Salary\.ToString\(System\.Globalization\.CultureInfo\.InvariantCulture\), System\.Globalization\.CultureInfo\.InvariantCulture\)\)\s*:\s*null/,
     );
     // the handler imports where RequestContext lives.
-    expect(handler).toContain("using S.Domain.Common;");
+    expect(handler).toContain("using S.Kernel;");
   });
 });
 
@@ -123,7 +124,7 @@ describe("mask unless — .NET read redaction", () => {
 describe("mask unless × audited — no duplicate pattern variable in one scope", () => {
   it("the audited operation's before/after snapshots are UNMASKED (M-T3.9)", async () => {
     const out = await filesFrom(AUDITED_SRC);
-    const handler = [...out.entries()].find(([k]) => k.endsWith("PromoteHandler.cs"))?.[1] ?? "";
+    const handler = dotnetFile(out, "PromoteHandler.cs") ?? "";
     // Sanity: this really is the audited handler with both snapshots.
     expect(handler).toContain("var __before = ");
     expect(handler).toContain("var __after = ");

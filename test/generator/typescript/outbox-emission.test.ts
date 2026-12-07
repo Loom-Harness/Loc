@@ -71,6 +71,7 @@ describe("transactional outbox emission (retention: log)", () => {
   });
 });
 
+import { dotnetFile, dotnetHas } from "../../_helpers/dotnet-layout.js";
 // ─── .NET slice (T3.8 slice 2) ──────────────────────────────────────────────
 import { generateBackendFiles } from "../../_helpers/generate.js";
 
@@ -81,24 +82,24 @@ describe("transactional outbox emission — .NET (retention: log)", () => {
 
   it("emits the OutboxMessage entity, dispatcher, relay, DbSet, and registrations", async () => {
     const files = await dotnetFiles("test/fixtures/outbox-sample.ddd");
-    expect(files.get("Infrastructure/Persistence/OutboxMessage.cs")).toContain(
+    expect(dotnetFile(files, "Infrastructure/Persistence/OutboxMessage.cs")).toContain(
       'builder.ToTable("_outbox");',
     );
-    const disp = files.get("Infrastructure/Events/OutboxDomainEventDispatcher.cs") ?? "";
+    const disp = dotnetFile(files, "Infrastructure/Events/OutboxDomainEventDispatcher.cs") ?? "";
     expect(disp).toContain(
       'private static readonly HashSet<string> DurableEventTypes = new() { "OrderPlaced", "ShipmentRequested" };',
     );
     expect(disp).toContain("_db.LoomOutbox.Add(new OutboxMessage");
-    const relay = files.get("Infrastructure/Events/OutboxRelayService.cs") ?? "";
+    const relay = dotnetFile(files, "Infrastructure/Events/OutboxRelayService.cs") ?? "";
     expect(relay).toContain("public sealed class OutboxRelayService : BackgroundService");
     expect(relay).toContain(
       '"OrderPlaced" => (IDomainEvent?)JsonSerializer.Deserialize<OrderPlaced>(payload),',
     );
     expect(relay).toContain('"event_dead_lettered"');
-    expect(files.get("Infrastructure/Persistence/AppDbContext.cs")).toContain(
+    expect(dotnetFile(files, "Infrastructure/Persistence/AppDbContext.cs")).toContain(
       "DbSet<OutboxMessage> LoomOutbox",
     );
-    const prog = files.get("Program.cs") ?? "";
+    const prog = dotnetFile(files, "Program.cs") ?? "";
     // The fixture's channel is `delivery: broadcast`, so IDomainEventDispatcher
     // is the realtime tee wrapping the outbox dispatcher (as on Hono above).
     expect(prog).toContain("builder.Services.AddScoped<OutboxDomainEventDispatcher>();");
@@ -110,8 +111,8 @@ describe("transactional outbox emission — .NET (retention: log)", () => {
 
   it("an ephemeral channel keeps the plain in-process registration (no outbox)", async () => {
     const files = await dotnetFiles("test/fixtures/dispatch-sample.ddd");
-    expect(files.has("Infrastructure/Events/OutboxDomainEventDispatcher.cs")).toBe(false);
-    const prog = files.get("Program.cs") ?? "";
+    expect(dotnetHas(files, "Infrastructure/Events/OutboxDomainEventDispatcher.cs")).toBe(false);
+    const prog = dotnetFile(files, "Program.cs") ?? "";
     expect(prog).not.toContain("OutboxDomainEventDispatcher");
     expect(prog).toContain(
       "new RealtimeDomainEventDispatcher(sp.GetRequiredService<InProcessDomainEventDispatcher>(),",
@@ -153,11 +154,11 @@ describe("consumer inbox — .NET", () => {
   it("OutboxDelivery AsyncLocal + handler claim; the state entity carries no marker", async () => {
     const files = await dotnetFiles2("test/fixtures/outbox-sample.ddd");
     expect(
-      files.get("Infrastructure/Persistence/Workflows/OrderFulfillmentState.cs"),
+      dotnetFile(files, "Infrastructure/Persistence/Workflows/OrderFulfillmentState.cs"),
     ).not.toContain("LastEventId");
-    const delivery = files.get("Domain/Common/OutboxDelivery.cs") ?? "";
+    const delivery = dotnetFile(files, "Domain/Common/OutboxDelivery.cs") ?? "";
     expect(delivery).toContain("private static readonly AsyncLocal<string?> _currentEventId");
-    const relay = files.get("Infrastructure/Events/OutboxRelayService.cs") ?? "";
+    const relay = dotnetFile(files, "Infrastructure/Events/OutboxRelayService.cs") ?? "";
     expect(relay).toContain("OutboxDelivery.CurrentEventId = row.Id.ToString();");
     expect(relay).toContain("OutboxDelivery.CurrentEventId = null;");
     const handler = expectEmitted(
@@ -169,9 +170,9 @@ describe("consumer inbox — .NET", () => {
 
   it("an ephemeral channel emits no marker nor OutboxDelivery", async () => {
     const files = await dotnetFiles2("test/fixtures/dispatch-sample.ddd");
-    expect(files.has("Domain/Common/OutboxDelivery.cs")).toBe(false);
+    expect(dotnetHas(files, "Domain/Common/OutboxDelivery.cs")).toBe(false);
     expect(
-      files.get("Infrastructure/Persistence/Workflows/OrderFulfillmentState.cs"),
+      dotnetFile(files, "Infrastructure/Persistence/Workflows/OrderFulfillmentState.cs"),
     ).not.toContain("LastEventId");
   });
 });

@@ -347,7 +347,7 @@ const WORKER_MARKERS: Record<MountedBackend, { file: RegExp; workers: Record<Wor
     },
   },
   dotnet: {
-    file: /^Program\.cs$/,
+    file: /^Host\/Program\.cs$/,
     workers: {
       outboxRelay: /AddHostedService<[\w.]*OutboxRelayService>/,
       inboxPurge: /AddHostedService<[\w.]*InboxPurgeService>/,

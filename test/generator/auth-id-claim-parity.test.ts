@@ -34,6 +34,7 @@
 // assert over one `.ddd`, not two that can drift.
 
 import { describe, expect, it } from "vitest";
+import { dotnetPaths } from "../_helpers/dotnet-layout.js";
 import { generateSystemFiles } from "../_helpers/index.js";
 import type { Backend } from "../fixtures/corpus/backends.js";
 import { corpusSourceFor } from "../fixtures/corpus/harness.js";
@@ -47,7 +48,8 @@ async function emit(backend: Backend): Promise<Map<string, string>> {
 /** One emitted file, by path suffix — fails loudly rather than silently
  *  asserting over an empty string when the emitter renames a file. */
 function file(files: Map<string, string>, suffix: string): string {
-  const hit = [...files.entries()].find(([p]) => p.endsWith(suffix));
+  const hitPath = dotnetPaths(files, suffix)[0];
+  const hit = hitPath === undefined ? undefined : ([hitPath, files.get(hitPath)!] as const);
   if (!hit) {
     throw new Error(
       `no emitted file ends with '${suffix}' — emitted:\n  ${[...files.keys()].join("\n  ")}`,

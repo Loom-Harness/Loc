@@ -24,6 +24,7 @@
 // and what the spec DECLARES.
 
 import { describe, expect, it } from "vitest";
+import { dotnetPaths } from "../_helpers/dotnet-layout.js";
 import { generateSystemFiles } from "../_helpers/index.js";
 import { platformSource } from "../fixtures/corpus/backends.js";
 
@@ -165,14 +166,16 @@ describe("workflow POST success contract is identical on all five backends (F-03
   for (const b of BACKENDS) {
     it(`${b.platform} serves 204 with an empty body`, async () => {
       const files = await generateSystemFiles(source(b.platform));
-      const path = [...files.keys()].find((k) => k.includes(b.handler));
+      const path =
+        dotnetPaths(files, b.handler)[0] ?? [...files.keys()].find((k) => k.includes(b.handler));
       expect(path, `no workflow handler matching ${b.handler}`).toBeDefined();
       expect(files.get(path as string) as string).toMatch(b.serves);
     });
 
     it(`${b.platform} declares 204 and nothing else as its success status`, async () => {
       const files = await generateSystemFiles(source(b.platform));
-      const path = [...files.keys()].find((k) => k.includes(b.spec));
+      const path =
+        dotnetPaths(files, b.spec)[0] ?? [...files.keys()].find((k) => k.includes(b.spec));
       expect(path, `no spec artifact matching ${b.spec}`).toBeDefined();
       expect(b.declaredSuccess(files.get(path as string) as string)).toEqual(["204"]);
     });

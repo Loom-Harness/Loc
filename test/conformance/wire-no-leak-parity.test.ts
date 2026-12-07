@@ -20,6 +20,7 @@
 // `CreatedAtAction` routing helper.
 
 import { describe, expect, it } from "vitest";
+import { dotnetFile } from "../_helpers/dotnet-layout.js";
 import { generateSystemFiles } from "../_helpers/generate.js";
 import { platformSource } from "../fixtures/corpus/backends.js";
 
@@ -84,7 +85,7 @@ describe("RS-3 · no persistence-internal columns leak to the wire (static, all 
   for (const b of BACKENDS) {
     it(`${b.platform}: wire response carries only declared fields`, async () => {
       const files = await generateSystemFiles(system(b.platform));
-      const src = files.get(b.file);
+      const src = dotnetFile(files, b.file);
       expect(src, `expected ${b.file} in the generated ${b.platform} project`).toBeDefined();
       expect(src, `${b.platform}: wire site ${b.file} missing declared field`).toMatch(b.present);
       expect(

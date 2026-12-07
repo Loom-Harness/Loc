@@ -7,6 +7,7 @@
 // asserts the emitted C# constructs.
 
 import { describe, expect, it } from "vitest";
+import { dotnetFile, dotnetHas } from "../../_helpers/dotnet-layout.js";
 import { generateEvolvedSystemFiles, generateSystemFiles } from "../../_helpers/generate.js";
 
 const SOURCE = `
@@ -64,15 +65,16 @@ describe("dotnet provenance — the carrier's namespace import follows every use
     const offenders: string[] = [];
     for (const [path, content] of f) {
       if (!path.endsWith(".cs")) continue;
-      // The declaration site itself IS Domain.Common — it needs no using.
-      if (path.endsWith("Domain/Common/ProvLineage.cs")) continue;
+      // The declaration site itself IS the kernel namespace — it needs no using.
+      if (path.endsWith("Kernel/ProvLineage.cs")) continue;
       if (!/\bProvenanced</.test(content)) continue;
       // Namespace-agnostic: the app namespace is derived from the DEPLOYABLE
       // name (`api` → `Api`), so pinning a literal would only test this fixture.
-      if (!/using [A-Za-z0-9_]+\.Domain\.Common;/.test(content)) offenders.push(path);
+      const inKernel = /^namespace [A-Za-z0-9_]+\.Kernel;/m.test(content);
+      if (!inKernel && !/using [A-Za-z0-9_]+\.Kernel;/.test(content)) offenders.push(path);
     }
     // A non-empty sweep would have caught the CS0246 without a docker build.
-    expect(offenders, "files naming Provenanced<> without a Domain.Common using").toEqual([]);
+    expect(offenders, "files naming Provenanced<> without a Kernel using").toEqual([]);
     // Guard the guard: the sweep must actually REACH some files, or an emitter
     // rename would silently turn it into a vacuous pass.
     const seen = [...f].filter(([p, c]) => p.endsWith(".cs") && /\bProvenanced</.test(c));
@@ -84,10 +86,10 @@ describe("dotnet provenance — the carrier's namespace import follows every use
     // Named explicitly as well as swept above: these are the three read paths a
     // provenanced aggregate always emits, and the two that actually regressed.
     for (const handler of ["GetOrderByIdHandler", "AllHandler"]) {
-      const src = f.get(`api/Application/Orders/Queries/${handler}.cs`);
+      const src = dotnetFile(f, `api/Application/Orders/Queries/${handler}.cs`);
       expect(src, `${handler}.cs emitted`).toBeDefined();
       expect(src, `${handler}.cs projects the carrier`).toContain("new Provenanced<int>(");
-      expect(src, `${handler}.cs imports Domain.Common`).toContain("using Api.Domain.Common;");
+      expect(src, `${handler}.cs imports Domain.Common`).toContain("using Api.Kernel;");
     }
   });
 });
@@ -95,33 +97,38 @@ describe("dotnet provenance — the carrier's namespace import follows every use
 describe("dotnet provenance runtime", () => {
   it("emits the shared ProvLineage SDK + provenance_records POCO/configuration", async () => {
     const f = await files();
-    const lineage = f.get("api/Domain/Common/ProvLineage.cs")!;
+    const lineage = dotnetFile(f, "api/Domain/Common/ProvLineage.cs")!;
     expect(lineage).toContain("public sealed record ProvLineage(");
     expect(lineage).toContain("public sealed record ProvTarget(string Type, string Field);");
     expect(lineage).toContain("public static class ProvJson");
-    expect(f.has("api/Infrastructure/Persistence/ProvenanceRecord.cs")).toBe(true);
+    expect(dotnetHas(f, "api/Infrastructure/Persistence/ProvenanceRecord.cs")).toBe(true);
     expect(
-      f.has("api/Infrastructure/Persistence/Configurations/ProvenanceRecordConfiguration.cs"),
+      dotnetHas(
+        f,
+        "api/Infrastructure/Persistence/Configurations/ProvenanceRecordConfiguration.cs",
+      ),
     ).toBe(true);
   });
 
   it("maps the provenance_records DbSet on AppDbContext", async () => {
-    const ctx = (await files()).get("api/Infrastructure/Persistence/AppDbContext.cs")!;
+    const ctx = dotnetFile(await files(), "api/Infrastructure/Persistence/AppDbContext.cs")!;
     expect(ctx).toContain(
       "public DbSet<ProvenanceRecord> ProvenanceRecords => Set<ProvenanceRecord>();",
     );
-    expect(ctx).toContain("new Configurations.ProvenanceRecordConfiguration()");
+    expect(ctx).toContain(
+      "new Api.Platform.Persistence.Configurations.ProvenanceRecordConfiguration()",
+    );
   });
 
   it("gives the aggregate a co-located lineage property + drain buffer", async () => {
-    const entity = (await files()).get("api/Domain/Orders/Order.cs")!;
+    const entity = dotnetFile(await files(), "api/Domain/Orders/Order.cs")!;
     expect(entity).toContain("public ProvLineage? TotalProvenance { get; private set; }");
     expect(entity).toContain("private readonly List<ProvLineage> _provTraces = new();");
     expect(entity).toContain("public IReadOnlyList<ProvLineage> DrainProv()");
   });
 
   it("captures lineage at the provenanced write site", async () => {
-    const entity = (await files()).get("api/Domain/Orders/Order.cs")!;
+    const entity = dotnetFile(await files(), "api/Domain/Orders/Order.cs")!;
     // inputs snapshotted before the write, lineage built + dual-sinked after.
     expect(entity).toMatch(/var __prov_0 = new List<ProvInput> \{/);
     expect(entity).toContain('new ProvLineage("');
@@ -131,7 +138,8 @@ describe("dotnet provenance runtime", () => {
   });
 
   it("maps the co-located column with a jsonb value-converter", async () => {
-    const cfg = (await files()).get(
+    const cfg = dotnetFile(
+      await files(),
       "api/Infrastructure/Persistence/Configurations/OrderConfiguration.cs",
     )!;
     expect(cfg).toContain('HasColumnName("total_provenance")');
@@ -140,7 +148,7 @@ describe("dotnet provenance runtime", () => {
   });
 
   it("flushes the lineage buffer into provenance_records inside the save transaction", async () => {
-    const repo = (await files()).get("api/Infrastructure/Repositories/OrderRepository.cs")!;
+    const repo = dotnetFile(await files(), "api/Infrastructure/Repositories/OrderRepository.cs")!;
     expect(repo).toContain("var __prov = aggregate.DrainProv();");
     expect(repo).toContain("foreach (var __lin in __prov)");
     expect(repo).toContain("_db.ProvenanceRecords.Add(new ProvenanceRecord");
@@ -152,19 +160,20 @@ describe("dotnet provenance runtime", () => {
 
   it("stamps the request correlation id + scope id + actor id onto each provenance row (M3)", async () => {
     const f = await files();
-    const rec = f.get("api/Infrastructure/Persistence/ProvenanceRecord.cs")!;
+    const rec = dotnetFile(f, "api/Infrastructure/Persistence/ProvenanceRecord.cs")!;
     expect(rec).toContain("public string? CorrelationId { get; set; }");
     expect(rec).toContain("public string? ScopeId { get; set; }");
     expect(rec).toContain("public string? ActorId { get; set; }");
     expect(rec).toContain("public string? ParentId { get; set; }");
-    const cfg = f.get(
+    const cfg = dotnetFile(
+      f,
       "api/Infrastructure/Persistence/Configurations/ProvenanceRecordConfiguration.cs",
     )!;
     expect(cfg).toContain('HasColumnName("correlation_id")');
     expect(cfg).toContain('HasColumnName("scope_id")');
     expect(cfg).toContain('HasColumnName("actor_id")');
     expect(cfg).toContain('HasColumnName("parent_id")');
-    const repo = f.get("api/Infrastructure/Repositories/OrderRepository.cs")!;
+    const repo = dotnetFile(f, "api/Infrastructure/Repositories/OrderRepository.cs")!;
     expect(repo).toContain("CorrelationId = RequestContext.Current?.CorrelationId,");
     expect(repo).toContain("ScopeId = RequestContext.Current?.ScopeId,");
     // The carrier's who-computed slice (provenance.md / request-context.md).
@@ -175,18 +184,18 @@ describe("dotnet provenance runtime", () => {
 
   it("exposes the current lineage INSIDE the field's own carrier component", async () => {
     const f = await files();
-    const resp = f.get("api/Application/Orders/Responses/OrderResponses.cs")!;
+    const resp = dotnetFile(f, "api/Application/Orders/Responses/OrderResponses.cs")!;
     // M-T6.12 — one `Provenanced<int> Total` component, not a bare `int Total`
     // plus a trailing `[JsonPropertyName("total_provenance")] ProvLineage?`.
     expect(resp).toContain("Provenanced<int> Total");
     expect(resp).not.toContain("TotalProvenance");
-    expect(resp).toContain("using Api.Domain.Common;");
+    expect(resp).toContain("using Api.Kernel;");
     // The projection folds the domain's split pair into that one argument.
     expect(resp + [...f.values()].join("\n")).toContain(
       "new Provenanced<int>(found.Total, found.TotalProvenance)",
     );
     // The shared generic record ships beside `ProvLineage`.
-    const lineage = f.get("api/Domain/Common/ProvLineage.cs")!;
+    const lineage = dotnetFile(f, "api/Domain/Common/ProvLineage.cs")!;
     expect(lineage).toContain(
       "public sealed record Provenanced<T>(T Value, ProvLineage? Lineage);",
     );
@@ -194,7 +203,9 @@ describe("dotnet provenance runtime", () => {
 
   it("takes the co-located column and the history table from the MigrationsIR chain", async () => {
     const f = await files();
-    const migrations = [...f.keys()].filter((k) => /^api\/Migrations\/.*\/\d+_[^/]*\.cs$/.test(k));
+    const migrations = [...f.keys()].filter((k) =>
+      /^api\/(?:[^/]+\/Infrastructure|Host)\/Migrations\/\d+_[^/]*\.cs$/.test(k),
+    );
     // Only the context chain's own generation — no out-of-chain late
     // migration, and no deployable chain: the history table is the context's.
     expect(migrations.sort()).toEqual([expect.stringMatching(/_Ordering_Initial\.cs$/)]);
@@ -207,12 +218,13 @@ describe("dotnet provenance runtime", () => {
     expect(initial).toContain('CREATE TABLE ""ordering"".""provenance_records""');
     expect(initial).toContain('CREATE INDEX ""provenance_records_correlation_idx""');
     // The EF mapping of the history table names the same schema.
-    const history = f.get(
+    const history = dotnetFile(
+      f,
       "api/Infrastructure/Persistence/Configurations/ProvenanceRecordConfiguration.cs",
     );
     expect(history).toContain('builder.ToTable("provenance_records", "ordering");');
     // The EF mapping names the same column.
-    const cfg = [...f.entries()].find(([k]) => k.endsWith("OrderConfiguration.cs"))?.[1];
+    const cfg = dotnetFile(f, "OrderConfiguration.cs");
     expect(cfg).toContain('HasColumnName("total_provenance").HasColumnType("jsonb")');
   });
 
@@ -222,7 +234,9 @@ describe("dotnet provenance runtime", () => {
     const before = await generateEvolvedSystemFiles([v1]);
     const after = await generateEvolvedSystemFiles([v1, v2]);
     const migs = (m: Map<string, string>) =>
-      [...m.keys()].filter((k) => /^api\/Migrations\/.*\/\d+_[^/]*\.cs$/.test(k)).sort();
+      [...m.keys()]
+        .filter((k) => /^api\/(?:[^/]+\/Infrastructure|Host)\/Migrations\/\d+_[^/]*\.cs$/.test(k))
+        .sort();
     for (const initial of migs(before)) expect(after.get(initial)).toBe(before.get(initial));
     const added = migs(after).filter((k) => !migs(before).includes(k));
     expect(added).toHaveLength(1);
@@ -235,21 +249,21 @@ describe("dotnet provenance runtime", () => {
 describe("dotnet per-operation audit runtime", () => {
   it("emits the audit_records POCO/configuration + the writer seam", async () => {
     const f = await files();
-    expect(f.has("api/Infrastructure/Persistence/AuditRecord.cs")).toBe(true);
-    expect(f.has("api/Infrastructure/Persistence/Configurations/AuditRecordConfiguration.cs")).toBe(
-      true,
-    );
-    expect(f.has("api/Application/Common/IAuditWriter.cs")).toBe(true);
-    expect(f.has("api/Infrastructure/Persistence/AuditWriter.cs")).toBe(true);
+    expect(dotnetHas(f, "api/Infrastructure/Persistence/AuditRecord.cs")).toBe(true);
+    expect(
+      dotnetHas(f, "api/Infrastructure/Persistence/Configurations/AuditRecordConfiguration.cs"),
+    ).toBe(true);
+    expect(dotnetHas(f, "api/Application/Common/IAuditWriter.cs")).toBe(true);
+    expect(dotnetHas(f, "api/Infrastructure/Persistence/AuditWriter.cs")).toBe(true);
   });
 
   it("maps the audit_records DbSet on AppDbContext", async () => {
-    const ctx = (await files()).get("api/Infrastructure/Persistence/AppDbContext.cs")!;
+    const ctx = dotnetFile(await files(), "api/Infrastructure/Persistence/AppDbContext.cs")!;
     expect(ctx).toContain("public DbSet<AuditRecord> AuditRecords => Set<AuditRecord>();");
   });
 
   it("stages a before/after audit record in the audited command handler", async () => {
-    const handler = (await files()).get("api/Application/Orders/Commands/CancelHandler.cs")!;
+    const handler = dotnetFile(await files(), "api/Application/Orders/Commands/CancelHandler.cs")!;
     expect(handler).toContain("var __before = System.Text.Json.JsonSerializer.SerializeToNode(");
     expect(handler).toContain("var __after = System.Text.Json.JsonSerializer.SerializeToNode(");
     expect(handler).toContain("_audit.Stage(new AuditRecord");
@@ -266,21 +280,24 @@ describe("dotnet per-operation audit runtime", () => {
 
   it("stamps actor + correlation id + scope id from the ambient RequestContext (M3)", async () => {
     const f = await files();
-    const rec = f.get("api/Infrastructure/Persistence/AuditRecord.cs")!;
+    const rec = dotnetFile(f, "api/Infrastructure/Persistence/AuditRecord.cs")!;
     expect(rec).toContain("public string? CorrelationId { get; set; }");
     expect(rec).toContain("public string? ScopeId { get; set; }");
     expect(rec).toContain("public string? ParentId { get; set; }");
-    const cfg = f.get("api/Infrastructure/Persistence/Configurations/AuditRecordConfiguration.cs")!;
+    const cfg = dotnetFile(
+      f,
+      "api/Infrastructure/Persistence/Configurations/AuditRecordConfiguration.cs",
+    )!;
     expect(cfg).toContain('HasColumnName("correlation_id")');
     expect(cfg).toContain('HasColumnName("scope_id")');
     expect(cfg).toContain('HasColumnName("parent_id")');
-    const handler = f.get("api/Application/Orders/Commands/CancelHandler.cs")!;
+    const handler = dotnetFile(f, "api/Application/Orders/Commands/CancelHandler.cs")!;
     expect(handler).toContain("Actor = RequestContext.Current?.PrincipalJson(),");
     expect(handler).toContain("CorrelationId = RequestContext.Current?.CorrelationId,");
     expect(handler).toContain("ScopeId = RequestContext.Current?.ScopeId,");
     // The call-structure position — the caller frame's scope id (request-context.md).
     expect(handler).toContain("ParentId = RequestContext.Current?.ParentId,");
-    expect(handler).toContain("using Api.Domain.Common;");
+    expect(handler).toContain("using Api.Kernel;");
   });
 
   it("forces the ambient carrier to exist even with no auth + no trace (gate widen, M3)", async () => {
@@ -288,9 +305,9 @@ describe("dotnet per-operation audit runtime", () => {
     // yet audit/provenance need RequestContext.Current to stamp correlation —
     // so the carrier + boundary middleware are now emitted.
     const f = await files();
-    const rc = f.get("api/Domain/Common/RequestContext.cs")!;
+    const rc = dotnetFile(f, "api/Domain/Common/RequestContext.cs")!;
     expect(rc).toContain("public sealed class RequestContext");
-    expect(f.has("api/Middleware/RequestContextMiddleware.cs")).toBe(true);
+    expect(dotnetHas(f, "api/Middleware/RequestContextMiddleware.cs")).toBe(true);
     // No auth → no principal slice, so PrincipalJson is the null-returning form.
     expect(rc).toContain("public string? PrincipalJson() => null;");
     expect(rc).not.toContain("public User? CurrentUser");
@@ -302,7 +319,7 @@ describe("dotnet per-operation audit runtime", () => {
     // is now emitted + registered whenever audit/provenance is present, so each
     // dispatch gets its own child frame and parentId chains to the caller.
     const f = await files();
-    const behavior = f.get("api/Application/Common/ExecutionContextBehavior.cs");
+    const behavior = dotnetFile(f, "api/Application/Common/ExecutionContextBehavior.cs");
     expect(behavior).toBeDefined();
     // It opens a child frame under the caller (root when none is active).
     expect(behavior!).toContain("var parent = RequestContext.Current;");
@@ -314,16 +331,16 @@ describe("dotnet per-operation audit runtime", () => {
     expect(behavior!).not.toContain("ILogger");
     expect(behavior!).not.toContain("frame.Logger");
     expect(behavior!).not.toContain("BeginScope");
-    expect(f.has("api/Domain/Common/DomainLog.cs")).toBe(false);
+    expect(dotnetHas(f, "api/Domain/Common/DomainLog.cs")).toBe(false);
     // Registered in the Mediator pipeline so it actually runs per dispatch.
-    const program = f.get("api/Program.cs")!;
-    expect(program).toContain("typeof(Api.Application.Common.ExecutionContextBehavior<,>));");
+    const program = dotnetFile(f, "api/Program.cs")!;
+    expect(program).toContain("typeof(Api.Platform.Application.ExecutionContextBehavior<,>));");
   });
 
   it("registers the IAuditWriter in Program.cs", async () => {
-    const program = (await files()).get("api/Program.cs")!;
+    const program = dotnetFile(await files(), "api/Program.cs")!;
     expect(program).toMatch(
-      /AddScoped<Api\.Application\.Common\.IAuditWriter, Api\.Infrastructure\.Persistence\.AuditWriter>/,
+      /AddScoped<Api\.Platform\.Application\.IAuditWriter, Api\.Platform\.Persistence\.AuditWriter>/,
     );
   });
 
@@ -332,7 +349,9 @@ describe("dotnet per-operation audit runtime", () => {
   it("creates the audit_records table through the shared migration emitter", async () => {
     const f = await files();
     const mig = [...f.entries()].find(
-      ([p, c]) => /api\/Migrations\/.*\.cs$/.test(p) && c.includes("audit_records"),
+      ([p, c]) =>
+        /api\/(?:[^/]+\/Infrastructure|Host)\/Migrations\/.*\.cs$/.test(p) &&
+        c.includes("audit_records"),
     );
     expect(mig, "audit_records DDL must be emitted somewhere").toBeDefined();
     const sql = mig![1];

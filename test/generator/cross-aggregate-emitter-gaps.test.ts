@@ -26,12 +26,14 @@
 // the emitted SHAPE so a regression is a `npm test` failure in seconds.
 
 import { describe, expect, it } from "vitest";
+import { dotnetPaths } from "../_helpers/dotnet-layout.js";
 import { generateSystemFiles } from "../_helpers/generate.js";
 import { platformSource } from "../fixtures/corpus/backends.js";
 import { generateCorpusCase } from "../fixtures/corpus/harness.js";
 
 function fileEndingWith(files: Map<string, string>, suffix: string): string {
-  const hit = [...files].find(([p]) => p.endsWith(suffix));
+  const hitPath = dotnetPaths(files, suffix)[0];
+  const hit = hitPath === undefined ? undefined : ([hitPath, files.get(hitPath)!] as const);
   expect(hit, `no emitted file ends with ${suffix} — the probe is stale`).toBeDefined();
   return hit![1];
 }
@@ -116,7 +118,7 @@ describe("A — a unit-test body may name a second aggregate", () => {
 
   it(".NET `using`s the sibling aggregate's own namespace", async () => {
     const src = fileEndingWith(await generateSystemFiles(SIBLING("dotnet")), "DockTests.cs");
-    expect(src).toMatch(/using \w+\.Domain\.Ships;/);
+    expect(src).toMatch(/using \w+\.Docking\.Domain\.Ships;/);
     expect(src).toContain("Ship.Create(");
   });
 

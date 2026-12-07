@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { DOTNET_TFM } from "../../src/generator/dotnet/emit/program.js";
+import { dotnetFile } from "../_helpers/dotnet-layout.js";
 import { generateSystemFiles } from "../_helpers/generate.js";
 
 // ---------------------------------------------------------------------------
@@ -97,7 +98,10 @@ async function filesFor(
 }
 
 function findFile(files: Map<string, string>, suffix: string): string {
-  for (const [p, c] of files) if (p.endsWith(suffix)) return c;
+  {
+    const text = dotnetFile(files, suffix);
+    if (text !== undefined) return text;
+  }
   throw new Error(`no file ending in ${suffix} among:\n${[...files.keys()].join("\n")}`);
 }
 

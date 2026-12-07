@@ -7,6 +7,7 @@
 // ---------------------------------------------------------------------------
 
 import { describe, expect, it } from "vitest";
+import { dotnetFile } from "../../_helpers/dotnet-layout.js";
 import { generateSystemFiles } from "../../_helpers/generate.js";
 import { platformSource } from "../../fixtures/corpus/backends.js";
 
@@ -49,7 +50,7 @@ function runnerBody(repo: string): string {
 describe(".NET criterion runner hydrates X id[] reference collections", () => {
   it("EF: Run<Retrieval>Async hydrates the join rows before returning", async () => {
     const files = await generateSystemFiles(src("dotnet"));
-    const repo = files.get("d/Infrastructure/Repositories/TrainerRepository.cs")!;
+    const repo = dotnetFile(files, "d/Infrastructure/Repositories/TrainerRepository.cs")!;
     const body = runnerBody(repo);
     expect(body).toContain("await HydrateReferenceCollectionsAsync(result, cancellationToken);");
     // The helper the call names is emitted.
@@ -58,7 +59,7 @@ describe(".NET criterion runner hydrates X id[] reference collections", () => {
 
   it("Dapper: Run<Retrieval>Async loads the join rows before returning", async () => {
     const files = await generateSystemFiles(src("dotnet { persistence: dapper }"));
-    const repo = files.get("d/Infrastructure/Repositories/TrainerRepository.cs")!;
+    const repo = dotnetFile(files, "d/Infrastructure/Repositories/TrainerRepository.cs")!;
     const body = runnerBody(repo);
     expect(body).toContain("var __roots = rows.Select(Create).ToList();");
     expect(body).toContain("await LoadRefsAsync(conn, __roots, cancellationToken);");

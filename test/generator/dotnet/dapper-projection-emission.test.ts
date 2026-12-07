@@ -12,6 +12,7 @@
 // `dotnet build /warnaserror`.
 
 import { describe, expect, it } from "vitest";
+import { dotnetFile, dotnetHas } from "../../_helpers/dotnet-layout.js";
 import { generateSystemFiles } from "../../_helpers/generate.js";
 
 // A folded projection folding two carried events into a per-order read-model row.
@@ -64,10 +65,10 @@ const READS = "d/Infrastructure/Persistence/OrdersProjectionReads.cs";
 describe("Dapper folded-projection read controller", () => {
   it("reads the read-model rows via raw Npgsql, decoupled from EF/AppDbContext", async () => {
     const files = await generateSystemFiles(SOURCE("dapper"));
-    const ctrl = files.get(CTRL);
+    const ctrl = dotnetFile(files, CTRL);
     expect(ctrl).toBeDefined();
     const src = ctrl!;
-    const reads = files.get(READS);
+    const reads = dotnetFile(files, READS);
     expect(reads).toBeDefined();
     const rd = reads!;
 
@@ -92,7 +93,7 @@ describe("Dapper folded-projection read controller", () => {
     // fold store persists).
     expect(rd).toContain("private sealed class OrderBoardDbRow");
     expect(rd).toContain(
-      "private static global::D.Infrastructure.Persistence.Projections.OrderBoardRow MapOrderBoard(OrderBoardDbRow r)",
+      "private static global::D.Platform.Persistence.Projections.OrderBoardRow MapOrderBoard(OrderBoardDbRow r)",
     );
     expect(rd).toContain("OrderRef = new OrderId(r.order_ref),");
     // non-key columns are nullable read-model columns → nullable Row DTO fields
@@ -117,25 +118,27 @@ describe("Dapper folded-projection read controller", () => {
     // M-T6.31 — raises the shared carrier (see the EF sibling); the Dapper leg
     // carried the identical defect because the arm is in the shared emitter.
     expect(src).toMatch(
-      /if \(x is null\) throw new global::\w+\.Domain\.Common\.AggregateNotFoundException\(\$"OrderBoard \{key\} not found"\);/,
+      /if \(x is null\) throw new global::\w+\.Kernel\.AggregateNotFoundException\(\$"OrderBoard \{key\} not found"\);/,
     );
     expect(src).not.toContain("NotFound()");
 
     // The read-model row POCO + the Dapper fold store still land (unchanged).
-    expect(files.has("d/Infrastructure/Persistence/Projections/OrderBoardRow.cs")).toBe(true);
-    const ports = files.get("d/Infrastructure/Persistence/DapperPersistencePorts.cs")!;
+    expect(dotnetHas(files, "d/Infrastructure/Persistence/Projections/OrderBoardRow.cs")).toBe(
+      true,
+    );
+    const ports = dotnetFile(files, "d/Infrastructure/Persistence/DapperPersistencePorts.cs")!;
     expect(ports).toContain("public sealed class DapperOrderBoardRowStore : IReadModelStore<");
   });
 
   it("keeps the default EF-Core adapter on AppDbContext (unchanged)", async () => {
     const files = await generateSystemFiles(SOURCE("efcore"));
-    const src = files.get(CTRL)!;
-    const rd = files.get(READS)!;
+    const src = dotnetFile(files, CTRL)!;
+    const rd = dotnetFile(files, READS)!;
     // The EF path is untouched: AppDbContext-backed controller, EF-Core LINQ reads.
-    expect(src).toContain("private readonly AppDbContext _db;");
+    expect(src).toContain("private readonly OrdersDbContext _db;");
     expect(src).toContain("await OrdersProjectionReads.ListOrderBoardRowsAsync(_db);");
     expect(rd).toContain("using Microsoft.EntityFrameworkCore;");
-    expect(rd).toContain("AppDbContext db");
+    expect(rd).toContain("OrdersDbContext db");
     expect(rd).toContain("await db.OrderBoards.AsNoTracking().ToListAsync();");
     expect(src).not.toContain("NpgsqlDataSource");
     expect(rd).not.toContain("NpgsqlDataSource");

@@ -10,6 +10,7 @@
 // `.Value`, CS1503 without.
 
 import { describe, expect, it } from "vitest";
+import { dotnetFile } from "../../_helpers/dotnet-layout.js";
 import { generateSystemFiles } from "../../_helpers/generate.js";
 
 const SRC = `
@@ -53,7 +54,7 @@ system Desk {
 
 async function handler(name: string): Promise<string> {
   const files = await generateSystemFiles(SRC);
-  const h = files.get(`api/Application/Workflows/${name}Handler.cs`);
+  const h = dotnetFile(files, `api/Application/Workflows/${name}Handler.cs`);
   expect(h, `${name}Handler.cs`).toBeDefined();
   return h!;
 }

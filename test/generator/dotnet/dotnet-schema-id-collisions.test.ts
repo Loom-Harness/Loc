@@ -2,7 +2,7 @@
 //
 // The emitter writes one wire-DTO namespace PER AGGREGATE, so a value object
 // used by two aggregates emits two CLR types with the same SHORT name
-// (`Api.Application.Products.Requests.MoneyRequest` /
+// (`Api.Catalog.Application.Products.Requests.MoneyRequest` /
 // `…Orders.Requests.MoneyRequest`).  Swashbuckle's default schemaId selector is
 // that short name, and a duplicate throws — taking the WHOLE
 // `GET /openapi.json` document down with a 500, so the deployable publishes no
@@ -17,6 +17,7 @@
 
 import { describe, expect, it } from "vitest";
 import { dotnetSchemaIdOverrides } from "../../../src/generator/dotnet/schema-ids.js";
+import { dotnetFile } from "../../_helpers/dotnet-layout.js";
 import { generateBackendFromSource } from "../../_helpers/generate.js";
 
 // One value object, two aggregates carrying it, one deployable.  The DTO
@@ -82,7 +83,7 @@ const UNQUALIFIED_LAMBDA = `    c.CustomSchemaIds(t =>
         }
         // The documented problem body is published as the RFC 7807
         // \`ProblemDetails\` component every backend names.
-        if (t == typeof(global::Api.Api.ProblemResponse)) return "ProblemDetails";
+        if (t == typeof(global::Api.Platform.Http.ProblemResponse)) return "ProblemDetails";
         // A success arm of a union whose error arms answer as problems is
         // published under the success union's name: \`<Union>Success_<Tag>\`.
         if (t.BaseType is { IsAbstract: true } success && success.BaseType is { } union
@@ -101,25 +102,25 @@ describe(".NET OpenAPI schema ids (F14)", () => {
     const files = await filesFrom(SHARED_VO_SRC);
 
     // Precondition: the two same-named CLR types really are emitted.
-    expect(files.get("Application/Products/Requests/ProductRequests.cs")).toContain(
+    expect(dotnetFile(files, "Application/Products/Requests/ProductRequests.cs")).toContain(
       "public sealed record MoneyRequest(",
     );
-    expect(files.get("Application/Orders/Requests/OrderRequests.cs")).toContain(
+    expect(dotnetFile(files, "Application/Orders/Requests/OrderRequests.cs")).toContain(
       "public sealed record MoneyRequest(",
     );
 
     const overrides = dotnetSchemaIdOverrides(files);
     const byFullName = new Map(overrides.map((o) => [o.clrFullName, o.schemaId]));
-    expect(byFullName.get("Api.Application.Products.Requests.MoneyRequest")).toBe(
+    expect(byFullName.get("Api.Catalog.Application.Products.Requests.MoneyRequest")).toBe(
       "ProductsMoneyRequest",
     );
-    expect(byFullName.get("Api.Application.Orders.Requests.MoneyRequest")).toBe(
+    expect(byFullName.get("Api.Catalog.Application.Orders.Requests.MoneyRequest")).toBe(
       "OrdersMoneyRequest",
     );
-    expect(byFullName.get("Api.Application.Products.Responses.MoneyResponse")).toBe(
+    expect(byFullName.get("Api.Catalog.Application.Products.Responses.MoneyResponse")).toBe(
       "ProductsMoneyResponse",
     );
-    expect(byFullName.get("Api.Application.Orders.Responses.MoneyResponse")).toBe(
+    expect(byFullName.get("Api.Catalog.Application.Orders.Responses.MoneyResponse")).toBe(
       "OrdersMoneyResponse",
     );
 
@@ -135,13 +136,13 @@ describe(".NET OpenAPI schema ids (F14)", () => {
   });
 
   it("emits a Program.cs lambda naming BOTH qualified ids", async () => {
-    const program = (await filesFrom(SHARED_VO_SRC)).get("Program.cs") ?? "";
+    const program = dotnetFile(await filesFrom(SHARED_VO_SRC), "Program.cs") ?? "";
 
     expect(program).toContain(
-      '["Api.Application.Products.Requests.MoneyRequest"] = "ProductsMoneyRequest",',
+      '["Api.Catalog.Application.Products.Requests.MoneyRequest"] = "ProductsMoneyRequest",',
     );
     expect(program).toContain(
-      '["Api.Application.Orders.Requests.MoneyRequest"] = "OrdersMoneyRequest",',
+      '["Api.Catalog.Application.Orders.Requests.MoneyRequest"] = "OrdersMoneyRequest",',
     );
     // The lookup runs INSIDE CustomSchemaIds, after the Paged<> arm, and the
     // short-name fallback still stands for everything else.
@@ -161,7 +162,7 @@ describe(".NET OpenAPI schema ids (F14)", () => {
     const files = await filesFrom(COLLISION_FREE_SRC);
     expect(dotnetSchemaIdOverrides(files)).toEqual([]);
 
-    const program = files.get("Program.cs") ?? "";
+    const program = dotnetFile(files, "Program.cs") ?? "";
     expect(program).toContain(UNQUALIFIED_LAMBDA);
     expect(program).not.toContain("collidingSchemaIds");
     expect(program).not.toContain("Dictionary<string, string>");

@@ -14,6 +14,7 @@
 // ---------------------------------------------------------------------------
 
 import { describe, expect, it } from "vitest";
+import { dotnetFile } from "../../_helpers/dotnet-layout.js";
 import { generateSystemFiles } from "../../_helpers/generate.js";
 import { corpusSourceFor } from "../../fixtures/corpus/harness.js";
 
@@ -22,11 +23,9 @@ const DELETED = "!x.IsDeleted";
 
 async function noteRepo(persistence?: string): Promise<string> {
   const files = await generateSystemFiles(corpusSourceFor("find-bypass", "dotnet", persistence));
-  const path = [...files.keys()].find((p) =>
-    p.endsWith("Infrastructure/Repositories/NoteRepository.cs"),
-  );
-  if (!path) throw new Error("NoteRepository.cs not emitted");
-  return files.get(path)!;
+  const text = dotnetFile(files, "Infrastructure/Repositories/NoteRepository.cs");
+  if (text === undefined) throw new Error("NoteRepository.cs not emitted");
+  return text!;
 }
 
 /** The body of one method in the repository impl, by method name. */

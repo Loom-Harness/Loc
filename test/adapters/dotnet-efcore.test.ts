@@ -100,7 +100,7 @@ describe("efcore PersistenceAdapter (real)", () => {
     const ctx = await buildCtx();
     const lines = emitDbContext(ctx);
     const joined = lines.join("\n");
-    expect(joined).toContain("public sealed class AppDbContext : DbContext");
+    expect(joined).toContain("public sealed class AppDbContext : SessionDbContext");
     expect(joined).toContain("DbSet<Order>");
   });
 

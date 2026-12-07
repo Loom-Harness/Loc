@@ -24,6 +24,7 @@ import {
   type HatchStep,
   handlerHatch,
 } from "../../../src/ir/plan/handler-hatch.js";
+import { dotnetFile } from "../../_helpers/dotnet-layout.js";
 import { generateSystemFiles } from "../../_helpers/generate.js";
 import { parseString } from "../../_helpers/parse.js";
 
@@ -53,9 +54,9 @@ system S {
 const SRC = src(true);
 
 const file = (files: Map<string, string>, suffix: string): string => {
-  const hit = [...files.entries()].find(([p]) => p.endsWith(suffix));
-  expect(hit, `no file ending ${suffix}`).toBeDefined();
-  return hit![1];
+  const text = dotnetFile(files, suffix);
+  expect(text, `no file ending ${suffix}`).toBeDefined();
+  return text!;
 };
 
 /** Where each needle first occurs; a missing needle fails here. */

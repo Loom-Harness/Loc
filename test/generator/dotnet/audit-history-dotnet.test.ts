@@ -8,6 +8,7 @@
 // (`audit-history-guarded`); this suite keeps what it cannot see.
 
 import { describe, expect, it } from "vitest";
+import { dotnetFile, dotnetHas } from "../../_helpers/dotnet-layout.js";
 import { generateSystemFiles } from "../../_helpers/generate.js";
 
 /** Audited, with a masked field, a lifecycle stamp and a `versioned` counter —
@@ -49,7 +50,8 @@ async function emit(src: string): Promise<Map<string, string>> {
 }
 
 const fileEndingWith = (files: Map<string, string>, suffix: string): string => {
-  for (const [p, c] of files) if (p.endsWith(suffix)) return c;
+  const text = dotnetFile(files, suffix);
+  if (text !== undefined) return text;
   throw new Error(`no file ending in ${suffix}; have ${[...files.keys()].join(", ")}`);
 };
 
@@ -91,7 +93,7 @@ describe("entity history — .NET route surface", () => {
     );
     // …and it is actually bound, or the handler could not resolve.
     expect(fileEndingWith(files, "Program.cs")).toContain(
-      "AddScoped<Api.Application.Common.IAuditHistoryReader, Api.Infrastructure.Persistence.AuditHistoryReader>()",
+      "AddScoped<Api.Platform.Application.IAuditHistoryReader, Api.Platform.Persistence.AuditHistoryReader>()",
     );
   });
 });
@@ -121,9 +123,7 @@ describe("entity history — .NET negative authz", () => {
 describe("entity history — aggregates that serve none", () => {
   it("emits no shared history module or reader when nothing is audited", async () => {
     const files = await emit(MASKED.replace("audited {\n", "{\n"));
-    expect([...files.keys()].some((p) => p.endsWith("Application/Common/AuditHistory.cs"))).toBe(
-      false,
-    );
-    expect([...files.keys()].some((p) => p.endsWith("AuditHistoryReader.cs"))).toBe(false);
+    expect(dotnetHas(files, "Application/Common/AuditHistory.cs")).toBe(false);
+    expect(dotnetHas(files, "AuditHistoryReader.cs")).toBe(false);
   });
 });

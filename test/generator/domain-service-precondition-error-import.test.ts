@@ -15,7 +15,7 @@
 // a rule whose contract is 422 answered 500.
 //
 // Measured on all five backends: node was the only one that got it wrong.
-// dotnet (`using ApiDotnet.Domain.Common;`) and java
+// dotnet (`using ApiDotnet.Kernel;`) and java
 // (`import …domain.common.DomainException;`) both already import their
 // `DomainException`, python imports `DomainError` explicitly, and
 // elixir raises a fully-qualified `…GuardError` that needs no import at all.
@@ -29,6 +29,7 @@
 // renders the throw into `services.ts` itself.
 
 import { describe, expect, it } from "vitest";
+import { dotnetPaths } from "../_helpers/dotnet-layout.js";
 import { generateSystemFiles } from "../_helpers/generate.js";
 import { platformSource } from "../fixtures/corpus/backends.js";
 
@@ -58,7 +59,7 @@ system Svc5 {
 `;
 
 function bySuffix(files: Map<string, string>, suffix: string): string {
-  const key = [...files.keys()].find((k) => k.endsWith(suffix));
+  const key = dotnetPaths(files, suffix)[0];
   if (!key) throw new Error(`no generated file ending in ${suffix}`);
   return files.get(key)!;
 }
@@ -78,7 +79,7 @@ const ROWS = [
     platform: "dotnet",
     file: "Domain/Services/Calc.cs",
     throws: 'throw new DomainException("Business rule violated", DomainErrorKind.Precondition)',
-    requiredImport: "using D.Domain.Common;",
+    requiredImport: "using D.Kernel;",
   },
   {
     platform: "java",

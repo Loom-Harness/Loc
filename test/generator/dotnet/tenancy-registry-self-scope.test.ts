@@ -19,6 +19,7 @@
 
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
+import { dotnetFile } from "../../_helpers/dotnet-layout.js";
 import { generateSystemFiles } from "../../_helpers/generate.js";
 import { platformSource } from "../../fixtures/corpus/backends.js";
 
@@ -48,7 +49,7 @@ const guidClaim = (src: string): string =>
 describe("dotnet generator — derived registry self-scope filter", () => {
   it("installs the self-scope as a per-request HasQueryFilter reading a HOISTED, TryParse-guarded id member", async () => {
     const files = await generateSystemFiles(SRC);
-    const ctx = files.get("d/Infrastructure/Persistence/AppDbContext.cs")!;
+    const ctx = dotnetFile(files, "d/Accounts/Infrastructure/AccountsDbContext.cs")!;
     // The constructed `<Agg>Id` is HOISTED to a private context member — EF
     // cannot translate a value-converted-key comparison whose RHS still holds
     // the `new OrganizationId(...)` constructor in-tree (it parameterizes only
@@ -69,18 +70,19 @@ describe("dotnet generator — derived registry self-scope filter", () => {
     // The filter reads an INJECTED scoped accessor (proper DI) so EF re-evaluates
     // it per request — not a static ambient baked at model build.
     expect(ctx).toContain(
-      "public AppDbContext(DbContextOptions<AppDbContext> options, ICurrentUserAccessor currentUser)",
+      "public AccountsDbContext(DbContextOptions<AccountsDbContext> options, ICurrentUserAccessor currentUser",
     );
     // …and the stateless per-entity config no longer carries the principal filter.
-    const cfg = files.get(
-      "d/Infrastructure/Persistence/Configurations/OrganizationConfiguration.cs",
+    const cfg = dotnetFile(
+      files,
+      "d/Accounts/Infrastructure/Configurations/OrganizationConfiguration.cs",
     )!;
     expect(cfg).not.toContain("HasQueryFilter");
   });
 
   it("binds a same-typed guid claim without the parse (still hoisted)", async () => {
     const files = await generateSystemFiles(guidClaim(SRC));
-    const ctx = files.get("d/Infrastructure/Persistence/AppDbContext.cs")!;
+    const ctx = dotnetFile(files, "d/Accounts/Infrastructure/AccountsDbContext.cs")!;
     expect(ctx).toContain(
       "private OrganizationId? __SelfScopeId_Organization_0 => new OrganizationId(_currentUser.User.TenantId);",
     );

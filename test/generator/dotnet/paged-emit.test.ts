@@ -8,6 +8,7 @@
 // the emitted C# shape.
 
 import { describe, expect, it } from "vitest";
+import { dotnetFile } from "../../_helpers/dotnet-layout.js";
 import { generateBackendFiles, generateSystemFiles } from "../../_helpers/generate.js";
 
 const SRC = `
@@ -28,14 +29,14 @@ async function files(): Promise<Map<string, string>> {
 
 describe(".NET generator — paged reads (P3b)", () => {
   it("emits the shared Paged<T> record into Domain.Common", async () => {
-    const common = (await files()).get("Domain/Common/DomainException.cs")!;
+    const common = dotnetFile(await files(), "Domain/Common/DomainException.cs")!;
     expect(common).toMatch(
       /public sealed record Paged<T>\([^;]*IReadOnlyList<T> Items,[^;]*int Page,[^;]*int PageSize,[^;]*int Total,[^;]*int TotalPages\);/,
     );
   });
 
   it("repository method: CountAsync + Skip/Take returning Paged<Agg>, where threaded into both", async () => {
-    const repo = (await files()).get("Infrastructure/Repositories/OrderRepository.cs")!;
+    const repo = dotnetFile(await files(), "Infrastructure/Repositories/OrderRepository.cs")!;
     expect(repo).toContain(
       "public async Task<Paged<Order>> All(int page, int pageSize, string sort, string dir, CancellationToken cancellationToken = default)",
     );
@@ -67,18 +68,18 @@ describe(".NET generator — paged reads (P3b)", () => {
   });
 
   it("interface declares the paged method signature", async () => {
-    const iface = (await files()).get("Domain/Orders/IOrderRepository.cs")!;
+    const iface = dotnetFile(await files(), "Domain/Orders/IOrderRepository.cs")!;
     expect(iface).toContain(
       "Task<Paged<Order>> All(int page, int pageSize, string sort, string dir, CancellationToken cancellationToken = default);",
     );
   });
 
   it("CQRS query + handler map Paged<Order> → Paged<OrderResponse>", async () => {
-    const query = (await files()).get("Application/Orders/Queries/AllQuery.cs")!;
+    const query = dotnetFile(await files(), "Application/Orders/Queries/AllQuery.cs")!;
     expect(query).toContain(
       "public sealed record AllQuery(int Page, int PageSize, string Sort, string Dir) : IQuery<Paged<OrderResponse>>;",
     );
-    const handler = (await files()).get("Application/Orders/Queries/AllHandler.cs")!;
+    const handler = dotnetFile(await files(), "Application/Orders/Queries/AllHandler.cs")!;
     expect(handler).toContain(
       "var domain = await _repo.All(query.Page, query.PageSize, query.Sort, query.Dir, cancellationToken);",
     );
@@ -89,7 +90,7 @@ describe(".NET generator — paged reads (P3b)", () => {
   });
 
   it("controller action returns Paged<OrderResponse> with page/pageSize query params", async () => {
-    const ctrl = (await files()).get("Api/OrdersController.cs")!;
+    const ctrl = dotnetFile(await files(), "Api/OrdersController.cs")!;
     expect(ctrl).toContain("[ProducesResponseType(typeof(Paged<OrderResponse>), 200)]");
     expect(ctrl).toContain(
       'public async Task<ActionResult<Paged<OrderResponse>>> AllOrder([FromQuery] [System.ComponentModel.DataAnnotations.Range(1, 1000000)] int page = 1, [FromQuery] [System.ComponentModel.DataAnnotations.Range(1, 500)] int pageSize = 20, [FromQuery] string sort = "id", [FromQuery] string dir = "asc")',
@@ -135,7 +136,7 @@ system Shop {
   }
 }`;
     const files = await generateSystemFiles(SRC);
-    return files.get("api/Infrastructure/Repositories/OrderRepository.cs")!;
+    return dotnetFile(files, "api/Infrastructure/Repositories/OrderRepository.cs")!;
   }
 
   it("the parameterized paged rows query binds `region` (matches the COUNT query)", async () => {

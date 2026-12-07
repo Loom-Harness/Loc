@@ -14,6 +14,7 @@
 // the control aggregate's methods stay byte-identical to the pre-fix spelling.
 
 import { describe, expect, it } from "vitest";
+import { dotnetFile } from "../../_helpers/dotnet-layout.js";
 import { generateSystemFiles } from "../../_helpers/generate.js";
 
 const SOURCE = (persistence: string) => `
@@ -62,7 +63,7 @@ const CALM_REPO = "d/Infrastructure/Repositories/CalmRepository.cs";
 describe("dotnet method locals yield to a same-named .ddd param", () => {
   it("dapper: retrieval / single-row / paged locals move, params and SQL keys do not", async () => {
     const files = await generateSystemFiles(SOURCE("dapper"));
-    const src = files.get(REPO)!;
+    const src = dotnetFile(files, REPO)!;
 
     // Retrieval: the `p` bag, `sql`, `conn`, `pg` locals move; the
     // DynamicParameters KEYS stay the declared names (= the `@p` placeholder).
@@ -104,7 +105,7 @@ describe("dotnet method locals yield to a same-named .ddd param", () => {
     );
 
     // Control: a non-colliding aggregate keeps the plain spellings.
-    const calm = files.get(CALM_REPO)!;
+    const calm = dotnetFile(files, CALM_REPO)!;
     expect(calm).toContain("var p = new DynamicParameters();");
     expect(calm).toContain('p.Add("v", v);');
     expect(calm).toContain("if (page is { } pg)");
@@ -114,7 +115,7 @@ describe("dotnet method locals yield to a same-named .ddd param", () => {
 
   it("efcore: single-row / retrieval / spec locals move on a collision only", async () => {
     const files = await generateSystemFiles(SOURCE("efcore"));
-    const src = files.get(REPO)!;
+    const src = dotnetFile(files, REPO)!;
 
     // Single-row read: `result` is a param, so the method's result local moves.
     expect(src).toContain(
@@ -123,7 +124,7 @@ describe("dotnet method locals yield to a same-named .ddd param", () => {
     expect(src).toContain("return __result;");
     // The predicate lambda lives in the criterion, whose parameter is never a
     // `.ddd` name — so a criterion param `x` cannot be read as the row.
-    const crit = files.get("d/Domain/Criteria/ByRowsCriterion.cs")!;
+    const crit = dotnetFile(files, "d/Domain/Criteria/ByRowsCriterion.cs")!;
     expect(crit).toContain(
       "ToExpression() => candidate => candidate.Label == rows && candidate.Label == r && candidate.Label == x && candidate.Label == result;",
     );
@@ -139,7 +140,7 @@ describe("dotnet method locals yield to a same-named .ddd param", () => {
     );
 
     // Retrieval spec: the lambda param yields to the retrieval's `x`.
-    const spec = files.get("d/Domain/Tickets/RetPSpec.cs")!;
+    const spec = dotnetFile(files, "d/Domain/Tickets/RetPSpec.cs")!;
     expect(spec).toContain(
       "public RetPSpec(string p, string sql, string conn, string pg, string x)",
     );
@@ -148,12 +149,12 @@ describe("dotnet method locals yield to a same-named .ddd param", () => {
     );
 
     // Control.
-    const calm = files.get(CALM_REPO)!;
+    const calm = dotnetFile(files, CALM_REPO)!;
     expect(calm).toContain(
       "var result = await _db.Calms.IgnoreQueryFilters().Where(new CalmByLabelCriterion(v).ToExpression())",
     );
     expect(calm).toContain("var __q = _db.Calms.AsQueryable();");
-    expect(files.get("d/Domain/Calms/RetCalmSpec.cs")!).toContain(
+    expect(dotnetFile(files, "d/Domain/Calms/RetCalmSpec.cs")!).toContain(
       "Query.Where(x => x.Label == v).OrderBy(x => x.Id);",
     );
   });
@@ -165,7 +166,7 @@ describe("dotnet method locals yield to a same-named .ddd param", () => {
   // local yields, this passes, `.fails` turns it red, and the marker goes.
   it.fails("efcore: a routed read's controller local yields to a same-named query param", async () => {
     const files = await generateSystemFiles(SOURCE("efcore"));
-    const ctl = files.get("d/Api/SalesApiRoutesController.cs")!;
+    const ctl = dotnetFile(files, "d/Api/SalesApiRoutesController.cs")!;
     expect(ctl).toContain("GetTicketByUni([FromQuery] string result, [FromQuery] string problem)");
     expect(ctl).toMatch(
       /var __result = await _mediator\.Send\(new GetTicketByUniQuery\(result, problem\)\);/,

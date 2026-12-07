@@ -186,7 +186,7 @@ describe("flattened value object — CHECK reaches the generated schema", () => 
     expect(findFile(files, /y\/migrations\/.*\.sql$/)).toMatch(inline);
     expect(findFile(files, /j\/src\/main\/resources\/db\/migration\/.*\.sql$/)).toMatch(inline);
     // Inside the C# verbatim @"…" literal the SQL's double quotes are doubled.
-    expect(findFile(files, /d\/Migrations\/.*\/\d+_[^/]*\.cs$/)).toMatch(inline);
+    expect(findFile(files, /d\/.*\/Migrations\/(?:.*\/)?\d+_[^/]*\.cs$/)).toMatch(inline);
   });
 
   it("the Ecto migration creates the same check over the same leaf columns", async () => {

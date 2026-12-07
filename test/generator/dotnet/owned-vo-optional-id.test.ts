@@ -4,6 +4,7 @@
 // `Id?`.
 
 import { describe, expect, it } from "vitest";
+import { dotnetFile } from "../../_helpers/dotnet-layout.js";
 import { generateSystemFiles } from "../../_helpers/index.js";
 
 const SRC = `
@@ -35,7 +36,10 @@ const OPTIONAL =
 describe("dotnet generator — optional id inside owned value objects", () => {
   it("uses the nullable-aware converter in OwnsMany and OwnsOne value objects", async () => {
     const files = await generateSystemFiles(SRC);
-    const cfg = files.get("api/Infrastructure/Persistence/Configurations/RuleSetConfiguration.cs")!;
+    const cfg = dotnetFile(
+      files,
+      "api/Infrastructure/Persistence/Configurations/RuleSetConfiguration.cs",
+    )!;
     expect(cfg).toContain(`o.Property(x => x.Attribute).${OPTIONAL}.HasColumnName("attribute");`);
     expect(cfg).toContain(
       `o.Property(x => x.Attribute).${OPTIONAL}.HasColumnName("anchor_attribute");`,

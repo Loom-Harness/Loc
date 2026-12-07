@@ -20,6 +20,7 @@
 // values the fixtures' `test e2e` blocks assert.
 
 import { describe, expect, it } from "vitest";
+import { dotnetFile } from "../../_helpers/dotnet-layout.js";
 import { generateSystemFiles } from "../../_helpers/generate.js";
 
 // One aggregate carrying: a filtered whole-table aggregation (every operator),
@@ -88,7 +89,7 @@ const PER_ROW = "d/Application/Projections/OpenOrdersQpHandler.cs";
 describe("Dapper query-time projection handlers", () => {
   it("the WHOLE-TABLE aggregation is one raw SELECT that materialises no rows", async () => {
     const files = await generateSystemFiles(SOURCE("dapper"));
-    const src = files.get(SINGLETON);
+    const src = dotnetFile(files, SINGLETON);
     expect(src, "the singleton handler is emitted under `persistence: dapper`").toBeDefined();
 
     // No EF coupling — this is exactly what the validator used to refuse over.
@@ -136,7 +137,7 @@ describe("Dapper query-time projection handlers", () => {
 
   it("the GROUPED aggregation renders the computed key identically in SELECT, GROUP BY and ORDER BY", async () => {
     const files = await generateSystemFiles(SOURCE("dapper"));
-    const src = files.get(GROUPED)!;
+    const src = dotnetFile(files, GROUPED)!;
     expect(src).not.toContain("Microsoft.EntityFrameworkCore");
 
     // Postgres matches a grouped select against the GROUP BY expression
@@ -158,7 +159,7 @@ describe("Dapper query-time projection handlers", () => {
 
   it("the per-row arm was already persistence-neutral — it reads the repository, gate included", async () => {
     const files = await generateSystemFiles(SOURCE("dapper"));
-    const src = files.get(PER_ROW)!;
+    const src = dotnetFile(files, PER_ROW)!;
     // This arm never touched EF: it goes through `I<Agg>Repository`, whose
     // Dapper implementation has always emitted the synthesized find.  The
     // blanket refusal took it down with the other four anyway.
@@ -168,22 +169,22 @@ describe("Dapper query-time projection handlers", () => {
     // The 403-before-read gate is unchanged across adapters.
     expect(src).toContain('if (!(currentUser.Role == "clerk")) throw new ForbiddenException(');
     // …and the Dapper repository really does carry that find.
-    expect(files.get("d/Infrastructure/Repositories/OrderRepository.cs")!).toContain(
+    expect(dotnetFile(files, "d/Infrastructure/Repositories/OrderRepository.cs")!).toContain(
       "public async Task<List<Order>> OpenOrders(CancellationToken cancellationToken = default)",
     );
   });
 
   it("keeps the default EF-Core adapter on AppDbContext (unchanged)", async () => {
     const files = await generateSystemFiles(SOURCE("efcore"));
-    const singleton = files.get(SINGLETON)!;
+    const singleton = dotnetFile(files, SINGLETON)!;
     expect(singleton).toContain("using Microsoft.EntityFrameworkCore;");
-    expect(singleton).toContain("private readonly AppDbContext _db;");
+    expect(singleton).toContain("private readonly OrdersDbContext _db;");
     expect(singleton).toContain(".GroupBy(_ => 1)");
     expect(singleton).not.toContain("NpgsqlDataSource");
     expect(singleton).not.toContain("CommandDefinition");
 
-    const grouped = files.get(GROUPED)!;
-    expect(grouped).toContain("private readonly AppDbContext _db;");
+    const grouped = dotnetFile(files, GROUPED)!;
+    expect(grouped).toContain("private readonly OrdersDbContext _db;");
     expect(grouped).toContain(".GroupBy(o => new { PlacedAtStartOfDay = o.PlacedAt.Date })");
     expect(grouped).not.toContain("date_trunc");
   });
@@ -221,7 +222,7 @@ describe("Dapper query-time projection handlers", () => {
 describe("dapper aggregates land on the CLR type their wire field crosses as", () => {
   it("a `decimal`-declared aggregate casts to `double precision`, and its row DTO is `double?`", async () => {
     const files = await generateSystemFiles(SOURCE("dapper"));
-    const src = files.get(SINGLETON)!;
+    const src = dotnetFile(files, SINGLETON)!;
     expect(src).toContain("avg(line_count)::double precision AS avg_lines");
     expect(src).toContain("public double? avg_lines { get; set; }");
     // The `(double)` coercion is now an identity conversion — no narrowing.
@@ -235,7 +236,7 @@ describe("dapper aggregates land on the CLR type their wire field crosses as", (
 
   it("money aggregates stay `numeric`/`decimal` — they ship as a fixed-scale STRING", async () => {
     const files = await generateSystemFiles(SOURCE("dapper"));
-    const src = files.get(SINGLETON)!;
+    const src = dotnetFile(files, SINGLETON)!;
     // `revenue` is declared `money`, so it never becomes a JSON number: it is
     // formatted `F4` from a decimal (RS-12).  Casting it to float8 would lose
     // the exactness that scale depends on.
@@ -245,13 +246,13 @@ describe("dapper aggregates land on the CLR type their wire field crosses as", (
 
   it("`count` is unchanged — an int is an int on every backend", async () => {
     const files = await generateSystemFiles(SOURCE("dapper"));
-    expect(files.get(SINGLETON)!).toContain("count(*)::int AS orders");
-    expect(files.get(SINGLETON)!).toContain("public int orders { get; set; }");
+    expect(dotnetFile(files, SINGLETON)!).toContain("count(*)::int AS orders");
+    expect(dotnetFile(files, SINGLETON)!).toContain("public int orders { get; set; }");
   });
 
   it("the GROUPED arm takes the same decision — one classifier, both arms", async () => {
     const files = await generateSystemFiles(SOURCE("dapper"));
-    const grouped = files.get(GROUPED)!;
+    const grouped = dotnetFile(files, GROUPED)!;
     // This fixture's grouped projection aggregates only `count` and a money
     // `sum`, so the pin here is that neither is disturbed…
     expect(grouped).toContain("count(*)::int AS orders");
@@ -296,7 +297,7 @@ const DECIMAL_COLUMN_SOURCE = SOURCE("dapper")
 describe("dapper fixes the decimal narrowing in SQL, and only there", () => {
   it("a `decimal`-COLUMN aggregate still casts in SQL and grows no `double.Parse`", async () => {
     const files = await generateSystemFiles(DECIMAL_COLUMN_SOURCE);
-    const src = files.get("d/Application/Projections/PriceStatsQpHandler.cs")!;
+    const src = dotnetFile(files, "d/Application/Projections/PriceStatsQpHandler.cs")!;
     // Postgres' own numeric→float8 is correctly rounded, so the value reaches
     // C# already narrowed — nothing left to convert.
     expect(src).toContain("avg(price)::double precision AS avg_price");
@@ -313,7 +314,7 @@ describe("dapper fixes the decimal narrowing in SQL, and only there", () => {
     // to cast in, so it narrows in C#.  Both arms end up shipping the nearest
     // double to the stored value; only the seam differs.
     const files = await generateSystemFiles(DECIMAL_COLUMN_SOURCE.replace("dapper", "efcore"));
-    const src = files.get("d/Application/Projections/PriceStatsQpHandler.cs")!;
+    const src = dotnetFile(files, "d/Application/Projections/PriceStatsQpHandler.cs")!;
     expect(src).toContain(
       "double.Parse((agg?.AvgPrice ?? 0).ToString(System.Globalization.CultureInfo.InvariantCulture), " +
         "System.Globalization.CultureInfo.InvariantCulture)",

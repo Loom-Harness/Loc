@@ -40,6 +40,7 @@ import { readFileSync } from "node:fs";
 import * as path from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
+import { dotnetFile } from "../../_helpers/dotnet-layout.js";
 import { generateBackendFiles, generateFixtureBackend } from "../../_helpers/generate.js";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -53,7 +54,7 @@ function generateExample(file: string): Promise<Map<string, string>> {
 describe(".NET validation-error extension — DomainExceptionFilter emission", () => {
   it('FluentValidation arm emits 422 ProblemDetails with Extensions["errors"]', async () => {
     const files = await generateExample("examples/sales.ddd");
-    const filter = files.get("Api/DomainExceptionFilter.cs")!;
+    const filter = dotnetFile(files, "Api/DomainExceptionFilter.cs")!;
     // Catches FluentValidation.ValidationException.
     expect(filter).toMatch(/is FluentValidation\.ValidationException fv/);
     // RFC 7807 body — base shape lifted into a ProblemDetails instance.
@@ -90,7 +91,7 @@ describe(".NET validation-error extension — DomainExceptionFilter emission", (
     // unconditionally: MVC's invalid-model-state factory needs the same
     // pointer conversion, and that path exists whether or not the model has
     // any FluentValidation rule.
-    const filter = files.get("Api/ValidationProblem.cs")!;
+    const filter = dotnetFile(files, "Api/ValidationProblem.cs")!;
     expect(filter).toMatch(/public static string PointerOf\(string propertyName\)/);
     // Empty input → empty pointer (the whole document, per RFC 6901).
     expect(filter).toMatch(/if \(string\.IsNullOrEmpty\(propertyName\)\) return "";/);
@@ -110,7 +111,7 @@ describe(".NET validation-error extension — DomainExceptionFilter emission", (
 
   it("emits the using directives the helper needs when validators are present", async () => {
     const files = await generateExample("examples/sales.ddd");
-    const filter = files.get("Api/DomainExceptionFilter.cs")!;
+    const filter = dotnetFile(files, "Api/DomainExceptionFilter.cs")!;
     expect(filter).toMatch(/using System\.Collections\.Generic;/);
     expect(filter).toMatch(/using System\.Linq;/);
     expect(filter).toMatch(/using System\.Text\.Json;/);
@@ -133,7 +134,7 @@ describe(".NET validation-error extension — DomainExceptionFilter emission", (
       `,
       "dotnet",
     );
-    const filter = files.get("Api/DomainExceptionFilter.cs")!;
+    const filter = dotnetFile(files, "Api/DomainExceptionFilter.cs")!;
     expect(filter).not.toMatch(/PointerOf/);
     expect(filter).not.toMatch(/is FluentValidation\.ValidationException/);
     expect(filter).not.toMatch(/using System\.Collections\.Generic;/);

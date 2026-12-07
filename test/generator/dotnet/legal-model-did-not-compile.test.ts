@@ -32,6 +32,7 @@ import { enrichLoomModel } from "../../../src/ir/enrich/enrichments.js";
 import { lowerModel } from "../../../src/ir/lower/lower.js";
 import { createDddServices } from "../../../src/language/ddd-module.js";
 import type { Model } from "../../../src/language/generated/ast.js";
+import { dotnetFile } from "../../_helpers/dotnet-layout.js";
 
 async function emit(src: string): Promise<Map<string, string>> {
   const services = createDddServices(NodeFileSystem);
@@ -47,9 +48,9 @@ async function emit(src: string): Promise<Map<string, string>> {
 }
 
 const file = (out: Map<string, string>, suffix: string): string => {
-  const hit = [...out.entries()].find(([k]) => k.endsWith(suffix));
-  if (!hit) throw new Error(`no emitted file ending in ${suffix}`);
-  return hit[1];
+  const text = dotnetFile(out, suffix);
+  if (text === undefined) throw new Error(`no emitted file ending in ${suffix}`);
+  return text!;
 };
 
 describe(".NET — a legal model that did not compile", () => {

@@ -9,6 +9,7 @@
 // dependent's NULL id.
 
 import { describe, expect, it } from "vitest";
+import { dotnetFile } from "../../_helpers/dotnet-layout.js";
 import { generateBackendFiles } from "../../_helpers/generate.js";
 
 const SRC = `
@@ -27,7 +28,8 @@ const SRC = `
 
 describe("dotnet generator — single (non-collection) containment", () => {
   it("fully configures the owned entity's own table, key, FK and id conversion", async () => {
-    const cfg = (await generateBackendFiles(SRC, "dotnet")).get(
+    const cfg = dotnetFile(
+      await generateBackendFiles(SRC, "dotnet"),
       "Infrastructure/Persistence/Configurations/OrderConfiguration.cs",
     )!;
 

@@ -7,6 +7,7 @@
 // pins are the per-backend spelling.
 
 import { describe, expect, it } from "vitest";
+import { dotnetPaths } from "../_helpers/dotnet-layout.js";
 import { generateSystemFiles } from "../_helpers/generate.js";
 import { platformSource } from "../fixtures/corpus/backends.js";
 
@@ -75,7 +76,8 @@ system Shop {
 
 async function fileOf(platform: string, suffix: string): Promise<string> {
   const files = await generateSystemFiles(SOURCE(platform));
-  const hit = [...files.entries()].find(([p]) => p.endsWith(suffix));
+  const hitPath = dotnetPaths(files, suffix)[0];
+  const hit = hitPath === undefined ? undefined : ([hitPath, files.get(hitPath)!] as const);
   if (!hit) throw new Error(`${platform}: no file ending ${suffix}`);
   return hit[1];
 }
@@ -189,7 +191,7 @@ describe("statement match — dotnet / java / python handler and workflow bodies
       "{",
       "var x = o;",
       '_log.LogInformation("{Event} aggregate={Aggregate} op={Op} id={Id}", "operation_invoked", "Order", "touch", x.Id.Value);',
-      'global::D.Observability.HttpMetrics.RecordDomainOperation("Order", "touch");',
+      'global::D.Platform.Observability.HttpMetrics.RecordDomainOperation("Order", "touch");',
       "x.Touch();",
       "await _orders.SaveAsync(x, cancellationToken);",
     ]);
@@ -313,7 +315,8 @@ system Shop {
 
 async function elixirFile(suffix: string): Promise<string> {
   const files = await generateSystemFiles(ELIXIR_SOURCE);
-  const hit = [...files.entries()].find(([p]) => p.endsWith(suffix));
+  const hitPath = dotnetPaths(files, suffix)[0];
+  const hit = hitPath === undefined ? undefined : ([hitPath, files.get(hitPath)!] as const);
   if (!hit) throw new Error(`elixir: no file ending ${suffix}`);
   return hit[1];
 }
