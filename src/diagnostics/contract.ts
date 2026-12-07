@@ -193,11 +193,27 @@ export interface ModelSystem {
   aggregates: ModelAggregate[];
 }
 
-/** The resolved model — systems (with deployables) plus any top-level loose
- *  contexts' aggregates.  Empty `systems`/`contexts` when the source doesn't
+/** A `requirement` with its long-form body, as the model declares it. */
+export interface ModelRequirement {
+  id: string;
+  type: string;
+  title: string;
+  status?: string;
+  priority?: number;
+  description?: string;
+  rationale?: string;
+  source?: string[];
+  owner?: string;
+  tags?: string[];
+  parentId?: string;
+}
+
+/** The resolved model — systems (with deployables), any top-level loose
+ *  contexts' aggregates, and the requirements.  Empty when the source doesn't
  *  parse or lower. */
 export interface ModelView {
   systems: ModelSystem[];
+  requirements: ModelRequirement[];
   /** Aggregates in contexts declared at model top level (no enclosing
    *  `system`) — the single-deployable legacy shape. */
   contexts: { name: string; aggregates: ModelAggregate[] }[];

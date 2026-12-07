@@ -38,6 +38,7 @@ import {
   validateLoomModel,
 } from "../ir/validate/validate.js";
 import type { Model } from "../language/generated/ast.js";
+import { applyPatches as applyPatchesTo } from "../language/model-patch.js";
 import { buildOutline } from "../language/print/index.js";
 import { withSharedDocument } from "../language/shared-services.js";
 import { systemBriefs } from "../system/briefs.js";
@@ -48,6 +49,7 @@ import {
   irDiagnosticToJson,
   langiumDiagnosticToJson,
 } from "./report.js";
+import { planTestStubs, type TestStubPlan, type TestStubResult } from "./test-stubs.js";
 
 export type {
   EditError,
@@ -113,6 +115,7 @@ export { quickfix, rename, unfoldMacro } from "./refactor.js";
 export type { HatchesReport, HatchView, RenderFileReport, RenderOptions } from "./render.js";
 export { hatches, renderFile } from "./render.js";
 export { LOOM_VERSION } from "./report.js";
+export { planTestStubs, type TestStub, type TestStubResult } from "./test-stubs.js";
 
 interface ParsedSource {
   doc: LangiumDocument<Model>;
@@ -319,7 +322,7 @@ function aggregatesOf(ctx: EnrichedBoundedContextIR): ModelAggregate[] {
  */
 export async function readModel(source: string): Promise<ModelView> {
   return withParsed(source, ({ model, diagnostics }) => {
-    if (!model || hasParseError(diagnostics)) return { systems: [], contexts: [] };
+    if (!model || hasParseError(diagnostics)) return emptyModelView();
     return modelViewOf(model);
   });
 }
@@ -329,7 +332,7 @@ function modelViewOf(model: Model): ModelView {
   try {
     loom = enrichLoomModel(mergeLoomModels([lowerModel(model)]));
   } catch {
-    return { systems: [], contexts: [] };
+    return emptyModelView();
   }
   return {
     systems: loom.systems.map((sys) => ({
@@ -346,7 +349,49 @@ function modelViewOf(model: Model): ModelView {
     // Top-level loose contexts (single-deployable legacy shape) keep their
     // per-context grouping.
     contexts: loom.contexts.map((ctx) => ({ name: ctx.name, aggregates: aggregatesOf(ctx) })),
+    requirements: loom.requirements.map((r) => ({ ...r })),
   };
+}
+
+function emptyModelView(): ModelView {
+  return { systems: [], contexts: [], requirements: [] };
+}
+
+/**
+ * Insert a `test e2e … verifies <TestCase>` stub after every test case that has
+ * no executable test (`./test-stubs.ts`).  Each stub asserts nothing, so the
+ * patched model is refused until its `expect` is written.  `against` names the
+ * deployable the stubs run against (default: the model's only backend).
+ * Writes nothing; never edits an existing test.
+ */
+export async function scaffoldTestStubs(
+  source: string,
+  options: { against?: string } = {},
+): Promise<TestStubResult> {
+  const plan = await withParsed(source, ({ model, diagnostics }): TestStubPlan => {
+    if (!model || hasParseError(diagnostics))
+      return { ok: false, reason: "the source does not parse" };
+    try {
+      return planTestStubs(enrichLoomModel(mergeLoomModels([lowerModel(model)])), options.against);
+    } catch {
+      return { ok: false, reason: "the source does not lower" };
+    }
+  });
+  if (!plan.ok) return { ok: false, source, stubs: [], reason: plan.reason };
+  if (plan.stubs.length === 0) return { ok: true, source, stubs: [] };
+  const patched = await applyPatchesTo(
+    source,
+    plan.stubs.map((s) => s.patch),
+  );
+  if (!patched.ok) {
+    return {
+      ok: false,
+      source,
+      stubs: [],
+      reason: patched.errors.map((e) => e.message).join("; "),
+    };
+  }
+  return { ok: true, source: patched.text, stubs: plan.stubs };
 }
 
 /** One unit's brief, as {@link briefs} answers it. */

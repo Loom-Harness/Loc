@@ -1,0 +1,21 @@
+{
+  "//": "Gate for row 756 (#6908): a row a plain workflow body removed reads as absent for the rest of the body (readsAfterDelete).",
+  "title": "a workflow body reads a row it has removed as absent",
+  "doc": "workflow",
+  "backends": [
+    "node"
+  ],
+  "note": "the frozen backends refuse it with `loom.target-frozen-unsupported` (`read:afterDelete@workflow`)",
+  "frozenRefused": [
+    "dotnet",
+    "java",
+    "python",
+    "vanilla"
+  ],
+  "apiCaller": {
+    "//": "The workflow the fixture runs; same not-lifted workflow-route class.",
+    "unattributed": [
+      "api.deleteThenRead.run (no such aggregate)"
+    ]
+  }
+}

@@ -4,6 +4,11 @@
 //
 //   - loom.field-mask-event-channel — a masked value emitted on an event a
 //     channel publishes reaches every subscriber in the clear;
+//   - loom.field-mask-event-broker (warning) — an event that declares its own
+//     `mask unless` field, carried by a channel a deployable binds to a broker:
+//     the message is published in the clear and the receiving deployable
+//     applies its own rules.  In-process delivery inside one deployable is
+//     unaffected;
 //   - loom.field-mask-unique-oracle — a `unique` key over a masked field makes
 //     an ungated create answer 409 for a value that exists, an existence
 //     oracle on the hidden value.  A create gated by the mask predicate itself
@@ -11,7 +16,8 @@
 
 import { diagMessage } from "../../../diagnostics/messages.js";
 import { carriesFieldMask, conjoins, maskLaunderingEvents } from "../../enrich/mask-taint.js";
-import type { BoundedContextIR } from "../../types/loom-ir.js";
+import { brokerChannelBindings } from "../../plan/channel-bindings.js";
+import type { BoundedContextIR, SystemIR } from "../../types/loom-ir.js";
 import { canonicalCreate } from "../../util/canonical-lifecycle.js";
 import { lifecycleGates } from "../../util/op-gates.js";
 import type { LoomDiagnostic } from "./diagnostic.js";
@@ -53,6 +59,39 @@ export function validateMaskSinks(ctx: BoundedContextIR, diags: LoomDiagnostic[]
           source: `${ctx.name}/${agg.name}.${col}`,
           origin: f.origin,
         });
+      }
+    }
+  }
+}
+
+/** Warn on each broker-bound channel that carries an event declaring its own
+ *  `mask unless` field (one warning per channel, event and field). */
+export function validateBrokerEventMasks(sys: SystemIR, diags: LoomDiagnostic[]): void {
+  const contexts = new Map(sys.subdomains.flatMap((sd) => sd.contexts).map((c) => [c.name, c]));
+  const seen = new Set<string>();
+  for (const d of sys.deployables) {
+    for (const b of brokerChannelBindings(d, sys)) {
+      const ctx = contexts.get(b.contextName);
+      for (const name of b.events) {
+        const ev = ctx?.events.find((e) => e.name === name);
+        for (const f of ev?.fields ?? []) {
+          if (!f.maskUnless) continue;
+          const key = `${b.contextName}/${b.channelName}/${name}/${f.name}`;
+          if (seen.has(key)) continue;
+          seen.add(key);
+          diags.push({
+            severity: "warning",
+            code: "loom.field-mask-event-broker",
+            message: diagMessage("loom.field-mask-event-broker", {
+              event: name,
+              field: f.name,
+              channel: b.channelName,
+              storage: b.storageName,
+            }),
+            source: `${b.contextName}/channel/${b.channelName}`,
+            origin: f.origin,
+          });
+        }
       }
     }
   }

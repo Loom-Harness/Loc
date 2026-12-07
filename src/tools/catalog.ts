@@ -36,6 +36,7 @@ import {
   references,
   rename,
   renderFile,
+  scaffoldTestStubs,
   snapshot,
   unfoldMacro,
   validate,
@@ -161,7 +162,7 @@ export const TOOLS: ToolDef[] = [
   {
     name: "loom_read_model",
     description:
-      "Return the RESOLVED model — each system's deployables (name/platform/port) plus every aggregate's canonical wire shape (the ordered DTO fields id → properties → containments → derived, each with rendered type, optionality, and provenance). This is the semantic wire contract loom_outline (a name-only address book) omits — use it to see what a field's type actually is and what the backend will emit. Runs lowering + enrichment; empty when the source can't lower.",
+      "Return the RESOLVED model — each system's deployables (name/platform/port) plus every aggregate's canonical wire shape (the ordered DTO fields id → properties → containments → derived, each with rendered type, optionality, and provenance), plus every requirement with its long-form body (description, rationale, source, owner, tags). This is the semantic wire contract loom_outline (a name-only address book) omits — use it to see what a field's type actually is and what the backend will emit. Runs lowering + enrichment; empty when the source can't lower.",
     inputSchema: SOURCE_SCHEMA,
     handler: (args) => readModel(reqString(args, "source")),
   },
@@ -245,6 +246,28 @@ export const TOOLS: ToolDef[] = [
       const source = reqString(args, "source");
       if (!Array.isArray(args.patches)) throw new Error("'patches' must be an array");
       return applyPatches(source, args.patches as ModelPatch[]);
+    },
+  },
+  {
+    name: "loom_scaffold_tests",
+    description:
+      "Insert a `test e2e \"<TC>: <title>\" against <deployable> verifies <TC> { … }` stub after every testCase that has no executable test, built from the test case's title and its requirement. Each stub's body is comments only, so the patched model is REFUSED (loom.test-verifies-without-expect) until you write the expect(…) that shows the requirement holds. Never edits an existing test. Returns { ok, source (patched), stubs: [{ testCase, patch }], reason? } and writes nothing; the stubs are loom_apply_patch patches. `against` names the deployable the stubs run against (default: the model's only backend).",
+    inputSchema: {
+      type: "object",
+      properties: {
+        source: { type: "string", description: "The .ddd model source." },
+        against: {
+          type: "string",
+          description:
+            "The deployable the stubs run against; required when the model has more than one backend.",
+        },
+      },
+      required: ["source"],
+      additionalProperties: false,
+    },
+    handler: (args) => {
+      const against = optString(args, "against");
+      return scaffoldTestStubs(reqString(args, "source"), against !== undefined ? { against } : {});
     },
   },
   {

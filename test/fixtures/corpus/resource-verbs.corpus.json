@@ -1,0 +1,54 @@
+{
+  "//": "Gate for #6659 (rulings 770, 771, 781): read-only resource verbs in handlers — a queue's `stats()` (`QueueStats`) and an object store's `list(prefix)` — and `policy { read <resource> requires … }`.",
+  "title": "read-only resource verbs in handlers: a queue's counters and an object store's keys, the queue behind its read gate",
+  "doc": "resources",
+  "backends": [
+    "node"
+  ],
+  "note": "the frozen backends refuse it with `loom.target-frozen-unsupported` (`verb:stats@queue`, `gate:read@resource`)",
+  "frozenRefused": [
+    "dotnet",
+    "java",
+    "python",
+    "vanilla"
+  ],
+  "authzLadder": {
+    "//": [
+      "The refused half of `policy { read jobs requires role == agent }` the e2e cannot pose: a visitor reading the queue through either handler gets 403 before the read; the object store has no gate, so both principals read its keys."
+    ],
+    "seed": {
+      "path": "/api/notes",
+      "body": {
+        "text": "ladder"
+      }
+    },
+    "gated": [
+      {
+        "label": "the queue's counters behind its read gate",
+        "method": "GET",
+        "path": "/api/jobs/stats"
+      },
+      {
+        "label": "a handler reading one counter behind the same gate",
+        "method": "GET",
+        "path": "/api/jobs/backlog"
+      },
+      {
+        "label": "an ungated object store: both principals list its keys",
+        "method": "GET",
+        "path": "/api/note-keys?prefix=note-",
+        "arms": {
+          "anonymous": null,
+          "unauthorized": 200,
+          "authorized": 200
+        }
+      }
+    ],
+    "arms": {
+      "anonymous": null,
+      "unauthorized": 403,
+      "authorized": 200
+    },
+    "anonymousNote": "dev-stub verifier accepts every request — no anonymous caller exists"
+  }
+}

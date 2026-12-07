@@ -24,8 +24,13 @@ system Shop {
     context Auth {
       aggregate LoginSession {
         reference: string
-        operation start() {}
-        test "successful login" verifies TC-001 {}
+        attempts: int
+        operation start() { attempts := attempts + 1 }
+        test "successful login" verifies TC-001 {
+          let s = LoginSession.create(reference: "r-1", attempts: 0)
+          s.start()
+          expect(s.attempts).toBe(1)
+        }
       }
     }
   }
@@ -61,19 +66,26 @@ The three declarations are **top-level** model members (siblings of `system`, no
 ```
 Requirement:        'requirement' name=TraceId ('parent' parent=[Requirement:TraceId])? '{' props+=RequirementProp* '}'
 RequirementProp:    name=RequirementPropKey ':' value=Expression
-RequirementPropKey: ID | 'type' | 'title'
+RequirementPropKey: ID | 'type' | 'title' | 'description' | 'source'
 ```
 
-A generalised work item. The body is a permissive key/value prop-bag — the keys are *not* grammar keywords (promoting `status` / `priority` would steal common domain identifiers; only `type` and `title`, which are already keywords elsewhere, are admitted explicitly), so the validator (`checkRequirement`) enforces the closed set instead:
+A generalised work item. The body is a permissive key/value prop-bag — the keys are *not* grammar keywords (promoting `status` / `priority` would steal common domain identifiers; only `type`, `title`, `description` and `source`, which are already keywords elsewhere, are admitted explicitly), so the validator (`checkTraceability`) enforces the closed set instead. `type` and `title` are required; everything else is optional, so a requirement scales from one line to a full specification:
 
 | Key | Required | Allowed values |
 |---|---|---|
-| `type` | yes | `UserStory` \| `UseCase` \| `AcceptanceCriteria` \| `BusinessReq` |
+| `type` | yes | `UserStory` \| `UseCase` \| `AcceptanceCriteria` \| `BusinessReq` \| `Quality` \| `Constraint` |
 | `title` | yes | string literal |
 | `status` | no | `Draft` \| `Approved` \| `InProgress` \| `Done` |
 | `priority` | no | integer |
+| `description` | no | string literal — Markdown, may span lines |
+| `rationale` | no | string literal |
+| `source` | no | a string or a list of strings — tracker links, documents, workshops |
+| `owner` | no | string literal |
+| `tags` | no | a list of names or strings |
 
-An unknown key, a duplicate key, a bad enum value, a missing `type`/`title`, a non-integer `priority`, or a cyclic `parent` chain is a hard error. These carry no `loom.*` code — the messages are plain (`requirement 'R1' is missing the required 'type' property.`, `requirement status must be one of Draft, Approved, InProgress, Done.`, `requirement priority must be an integer.`, `Unknown requirement property 'zz'; expected one of type, title, status, priority.`, `requirement 'R2' has a cyclic parent chain.`).
+An unknown key (`loom.requirement-property-unknown`), a duplicate key, a bad enum value, a missing `type`/`title`, a value of the wrong shape (`loom.requirement-value-invalid`, `loom.requirement-priority-not-int`, `loom.requirement-title-not-string`), or a cyclic `parent` chain is a hard error.
+
+`Quality` and `Constraint` name requirements on a quality of the system (latency, availability) or a rule it must never break (security, privacy, tenancy, audit). They are verified like every other requirement: a `testCase` with executable tests.
 
 ```ddd
 requirement US-001 {
@@ -101,6 +113,39 @@ requirement AC-001 parent US-001 {
   - tests: `TC-001`
   - **AC-001** [AcceptanceCriteria] Valid credentials grant access
     - tests: `TC-001`
+```
+
+The long form of a story:
+
+```ddd
+requirement US-002 {
+  type: UserStory
+  title: "User can reset a password"
+  description: "A registered user asks for a reset link by email.
+
+  The answer never says whether the email exists."
+  rationale: "Self-service replaces the support-desk reset flow"
+  source: ["https://tracker.example/T-112", "workshop 2026-11-03"]
+  owner: "identity-team"
+  tags: [auth, mvp]
+}
+```
+
+`traceability.md` renders the body under **Requirement details**, the description as Markdown; `traceability.json` and `loom_read_model` carry every key, and the editor hover on a requirement shows it:
+
+```md
+## Requirement details
+
+### US-002 — User can reset a password
+
+- owner: identity-team
+- tags: `auth`, `mvp`
+- source: https://tracker.example/T-112, workshop 2026-11-03
+- rationale: Self-service replaces the support-desk reset flow
+
+A registered user asks for a reset link by email.
+
+The answer never says whether the email exists.
 ```
 
 ### Identifiers (`TraceId`)
@@ -180,11 +225,28 @@ Covers:
 
 ```
 QualifiedName returns string: LooseName ('.' LooseName)*;
-type Targetable = Subdomain | BoundedContext | Aggregate | ValueObject | EventDecl
-                | Repository | Workflow | Operation | Deployable | Api;
+type Targetable = Subdomain | BoundedContext | Aggregate | EntityPart | ValueObject | EnumDecl | EnumValue
+                | EventDecl | PayloadDecl | Repository | Retrieval | Create | Destroy | Operation
+                | Property | Containment | DerivedProp | Invariant | PreconditionStmt | FunctionDecl
+                | PolicyDecl | PermissionDecl | CommandHandler | QueryHandler | Projection | Criterion
+                | DomainService | DomainServiceOperation | Channel | ChannelSource | Storage | Resource
+                | Store | StateField | TimerSource | Workflow | WorkflowCreateDecl | StepStmt
+                | Deployable | Api | Ui | Area | Page | Component | ActionDecl | UiFunction | Layout
+                | LayoutNamedSlot | Capability | UserField;
 ```
 
-Both `entitles` and `covers` take **qualified cross-references** into the domain model — `Subdomain.Context.Aggregate.operation` down to a whole subdomain, plus `deployable`s and `api`s. They resolve through Loom's qualified-name index, so they are real symbols (go-to-definition, find-references, rename, edit-time validation) — not magic strings. The qualified name **omits the enclosing `system`** (a reference reads the same regardless of which system ships the symbol); deployables and apis, as direct children of `system`, resolve by their bare name (`apiNode`). `LooseName` segments mean a symbol whose name is a reserved word — e.g. a `deployable api { … }` — is still addressable. (`View` left the `Targetable` union with the `view` removal; a `projection` is not a target today.)
+Both `entitles` and `covers` take **qualified cross-references** to any named declaration of the model — a subdomain, a context, an aggregate, a field, a named invariant or precondition, a policy, a handler, a projection, a workflow step, a deployable, a page. They resolve through Loom's qualified-name index, so they are real symbols (go-to-definition, find-references, rename, edit-time validation) — not magic strings. A rename rewrites the one segment of each qualified reference that spells the renamed declaration. The qualified name is the path of named ancestors and **omits the enclosing `system`** (a reference reads the same regardless of which system ships the symbol); what sits directly in `system` — deployables, apis, uis, storage — resolves by its bare name (`apiNode`), a page by its ui and area (`Admin.Home`). `LooseName` segments mean a symbol whose name is a reserved word — e.g. a `deployable api { … }` — is still addressable.
+
+```
+testCase TC-007 verifies AC-007 {
+  covers [ Identity.Auth.LoginSession.attempts, Identity.Auth.LoginSession.attemptsBounded,
+           Identity.Auth.SessionsRead, Portal.SignIn ]
+}
+```
+
+A node without its own name — an unnamed `invariant`, a field `mask`, a `requires` gate, a row rule — is not a target: point at the field, operation or aggregate that owns it. Bindings (`let`, parameters), call and macro arguments, property-bag keys, and declarations named by a string (`test "…"`, `migration "…"`) are not targets either. A name two declarations export (say a precondition and an operation of the same aggregate, both `ship`) is refused (`loom.requirement-target-ambiguous`) rather than resolved to one of them.
+
+The kind each reference reports (`field`, `invariant`, `page`, `command`, …) is the one `traceability.md`, `coverage.md` and `traceability.json` print beside it.
 
 ### Relations summary
 
@@ -208,10 +270,31 @@ An executable `test` (inside an aggregate / value object / domain service / cont
 
 ```ddd
 aggregate LoginSession {
-  operation start() {}
-  test "successful login" verifies TC-001 {}
+  attempts: int
+  operation start() { attempts := attempts + 1 }
+  test "successful login" verifies TC-001 {
+    let s = LoginSession.create(attempts: 0)
+    s.start()
+    expect(s.attempts).toBe(1)
+  }
 }
 ```
+
+A test that `verifies` a test case is its evidence, so it must assert something: one with no `expect` is refused (`loom.test-verifies-without-expect`) — an empty body would pass by doing nothing and turn its requirement VERIFIED.
+
+`ddd scaffold <file.ddd> -o <out>` (and the `loom_scaffold_tests` agent tool, the same operation over `loom_apply_patch` inserts at `testCase <id>`) writes a stub after each test case that has no executable test, from its title and its requirement, against the model's only backend deployable (`--against <deployable>` names another). It never edits an existing test:
+
+```
+testCase TC-002 verifies AC-001 { title: "known user logs in" }
+
+test e2e "TC-002: known user logs in" against apiNode verifies TC-002 {
+  // AC-001: Valid credentials grant access
+  // TC-002: known user logs in
+  // Write the expect(…) that shows this holds.
+}
+```
+
+The stub asserts nothing, so the model refuses it until its `expect` is written: an unfilled stub can never turn its requirement VERIFIED.
 
 The link is recorded under `index.execTests` in `traceability.json`, keyed by the test's `(name, suite)` — the `suite` is the aggregate name for unit tests, `"<System> e2e"` for e2e tests:
 
@@ -232,11 +315,11 @@ The link is recorded under `index.execTests` in `traceability.json`, keyed by th
 | `gaps.md` | User stories without a solution, requirements without tests, entitled-but-untested code, test cases without an executable test. |
 | `traceability-matrix.md` | Requirements × test cases and code × test cases grids. |
 | `traceability.mmd` | Mermaid graph of the full chain. |
-| `traceability.json` | Machine-readable index (`requirements`, `solutions`, `testCases`, `index` incl. `execTests`) + `summary` for CI gates. |
+| `traceability.json` | Machine-readable index (`requirements`, `solutions`, `testCases`, `index` incl. `execTests` and `untestedEntitlements`) + `summary` for CI gates. |
 
 ### Coverage semantics
 
-`coverage.md` rolls three numbers. **Code coverage** — a referenced symbol is covered when some `testCase` `covers` it; the denominator is the union of everything any solution `entitles` or any test case `covers`. **Requirement coverage** — covered when a test case verifies it *or one of its transitive children*. **Solution coverage** — the fraction of a solution's entitlements covered by some test case.
+`coverage.md` rolls three numbers. **Code coverage** — a referenced symbol is covered when some `testCase` `covers` it; the denominator is the union of everything any solution `entitles` or any test case `covers`. **Requirement coverage** — covered when a test case verifies it *or one of its transitive children*. **Solution coverage** — the fraction of a solution's entitlements covered by a test case that verifies the solution's requirement or one of its children; a test of an unrelated requirement that happens to cover the same code does not count.
 
 In the example `apiNode` is entitled but covered by no test case, so code coverage is 50% and the solution is 50% — but requirement coverage is 100% because the test on the child `AC-001` rolls up to `US-001`:
 
@@ -266,12 +349,16 @@ Overall: **100%** (2/2 requirements have a verifying test, counting tests on chi
 | `SOL-001` | `US-001` | 1/2 | 50% |
 ```
 
-The uncovered entitlement also surfaces in `gaps.md` under "Referenced code without a covering test":
+The uncovered entitlement also surfaces in `gaps.md`, per requirement:
 
 ```md
-## Referenced code without a covering test
+## Entitled code without a verifying test
 
-- `apiNode` (deployable)
+A solution entitles the code; no test case verifying its requirement (or a child requirement) covers it.
+
+| Requirement | Solution | Target |
+| --- | --- | --- |
+| `US-001` | `SOL-001` | `apiNode` (deployable) |
 ```
 
 The Mermaid graph (`traceability.mmd`) shapes nodes by kind — requirements are boxes, solutions hexagons, operations rounded, deployables parallelograms — and draws `for` / `entitles` / `verifies` / `covers` edges:
