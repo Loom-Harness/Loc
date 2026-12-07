@@ -181,7 +181,7 @@ import { componentRef } from "./openapi-responses-py.js";
 import { PYTHON_PINS } from "./pins.js";
 import { buildPyProjectionsFile } from "./projections-builder.js";
 import { PyOutputMap } from "./py-output.js";
-import { PY } from "./py-symbols.js";
+import { PY, pyIdType } from "./py-symbols.js";
 import { buildPyQueryProjectionsFile } from "./query-projections-builder.js";
 import { buildPyReadScopeFile, PY_INSTALL_READ_SCOPE } from "./read-scope-builder.js";
 import { buildPyRealtimeFile } from "./realtime-builder.js";
@@ -575,10 +575,11 @@ export function generatePythonForContexts(args: GeneratePythonArgs): Map<string,
       ? resolveDataSourceConfig(agg as EnrichedAggregateIR, owning, args.sys)
       : undefined;
   };
-  // The read-scope hook (`app/platform/db/read_scope.py`): every declared read
-  // restriction rides one ORM `do_orm_execute` listener, installed when the
-  // `app.platform.db` package is first imported — by the app, a seed, a worker or a
-  // test alike — so no session reads without it.
+  // The read-scope hook (`app/host/read_scope.py`): every declared read
+  // restriction rides one ORM `do_orm_execute` listener.  It names every
+  // context's row classes, so it lives in the host and the entrypoint installs
+  // it before the first request, ahead of every session a route, seed, timer or
+  // consumer of the process opens.
   const readScopeFile = buildPyReadScopeFile(
     args.contexts,
     (agg) =>
@@ -636,8 +637,8 @@ export function generatePythonForContexts(args: GeneratePythonArgs): Map<string,
   const platformModels = renderPyPlatformSchema(merged);
   layout.declareRows("platform", platformModels.rows);
   out.set(PY_FILES.dbSchema, platformModels.text);
-  out.set(PY_FILES.dbInit, readScopeFile ? DB_PACKAGE_INIT_PY : "");
-  if (readScopeFile) out.set(PY_FILES.dbReadScope, readScopeFile);
+  out.set(PY_FILES.dbInit, "");
+  if (readScopeFile) out.set(PY_FILES.readScope, readScopeFile);
   // Auth scaffolding (docs/auth.md): only an `auth: required` deployable
   // (whose system declares a `user { ... }` block) carries the verifier
   // registry + middleware — anonymous deployables stay byte-identical.
@@ -719,6 +720,7 @@ export function generatePythonForContexts(args: GeneratePythonArgs): Map<string,
       forwardsCallerCredential(args.deployable, args.sys),
       byIdCacheModule !== null,
       inboxPurge,
+      readScopeFile !== undefined && readScopeFile !== "",
     ),
   );
   if (hasEmbeddedSpa) {
@@ -1174,7 +1176,25 @@ export function generatePythonForContexts(args: GeneratePythonArgs): Map<string,
   // LAST — once every module is written, emit the numeric helper module if any
   // of them referenced it (see emit/numeric.ts).
   emitNumericHelpers(out);
+  // The ids the shared units name were resolved while their files were
+  // written; the facade re-exporting them is the one place a platform module
+  // reaches a context's published ids.
+  const claimIds = layout.platformIdNames;
+  if (claimIds.length > 0) out.set(PY_FILES.hostIds, renderHostIds(claimIds));
   return out.assertFinal();
+}
+
+/** `app/host/ids.py`: the published id brands platform modules name. */
+function renderHostIds(names: readonly string[]): string {
+  const refs = [...names].sort().map((n) => pyIdType(n));
+  return lines(
+    '"""Ids of contexts that the shared units name.  Auto-generated."""',
+    "",
+    PY_IMPORTS,
+    "",
+    `__all__ = [${refs.map((r) => `"${r}"`).join(", ")}]`,
+    "",
+  );
 }
 
 /** The module text of an api unit's router: every derived route of the api. */
@@ -1297,21 +1317,6 @@ function renderSettings(slug: string): string {
     "",
   );
 }
-
-/** `app/platform/db/__init__.py` when the deployable has read restrictions: importing
- *  any `app.platform.db` module installs the read-scope hook first. */
-const DB_PACKAGE_INIT_PY = lines(
-  `"""Persistence package.  Auto-generated.`,
-  "",
-  "Importing any module of it installs the read-scope hook (read_scope.py), so",
-  "every ORM session applies every declared read restriction.",
-  `"""`,
-  "",
-  PY_IMPORTS,
-  "",
-  `${PY_INSTALL_READ_SCOPE}()`,
-  "",
-);
 
 const ENGINE_PY = lines(
   `"""Async SQLAlchemy engine + per-request session factory."""`,
@@ -1534,7 +1539,7 @@ const M = {
   Callable: pyRef("collections.abc", "Callable"),
   Request: pyRef("fastapi", "Request"),
   FileResponse: pyRef("fastapi.responses", "FileResponse"),
-  AuthMiddleware: pyRef(authModule("middleware"), "AuthMiddleware"),
+  AuthMiddleware: pyRef(PYM.authMiddleware, "AuthMiddleware"),
   ForwardCallerCredential: pyRef(PYM.apiClients, "ForwardCallerCredential"),
   auth_router: pyRef(authModule("routes"), "router", "auth_router"),
   User: pyRef(authModule("user"), "User"),
@@ -1587,6 +1592,9 @@ function renderMain(
   installsByIdCache = false,
   // Some consumer claims in the inbox: the lifespan runs `start_inbox_purge`.
   inboxPurge = false,
+  // Some aggregate carries a read restriction: the hook lives in the host
+  // (it names every context's rows), so the entrypoint installs it.
+  installsReadScope = false,
 ): string {
   // Every router mounts under the shared API base path (`/api/*`) so the
   // SPA's root path namespace stays free for client-side routing.
@@ -1656,6 +1664,14 @@ function renderMain(
     `from ${PYM.obsTracing} import shutdown_tracing`,
     "",
     "",
+    ...(installsReadScope
+      ? [
+          "# Every ORM read applies the declared read restrictions.",
+          `${PY_INSTALL_READ_SCOPE}()`,
+          "",
+          "",
+        ]
+      : []),
     ...(oidc
       ? [
           "# OIDC verifier — validates the IdP's tokens against its",

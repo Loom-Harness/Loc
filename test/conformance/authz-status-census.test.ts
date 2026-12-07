@@ -276,7 +276,7 @@ const SITES_401: Record<Platform, { authFile: string; mustContain: string[] }> =
     ],
   },
   python: {
-    authFile: "auth/middleware.py",
+    authFile: "host/auth_middleware.py",
     mustContain: [
       '"title": "Unauthorized"',
       `headers={"WWW-Authenticate": 'Bearer realm="api", error="invalid_token"'}`,

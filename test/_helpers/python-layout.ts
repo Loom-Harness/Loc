@@ -29,7 +29,6 @@ const PLATFORM_DB = new Set([
   "transaction",
   "wire",
   "migrate",
-  "read_scope",
   "audit",
   "provenance",
   "steps",
@@ -126,6 +125,8 @@ function pyPathsIn(files: ReadonlyMap<string, string>, dep: string, rel: string)
   if (rel === "app/db/schema.py")
     return [...ctxFiles("models"), ...exact("app/platform/db/schema.py")];
   if (rel === "app/db/seed.py") return exact("app/host/seed.py");
+  if (rel === "app/db/read_scope.py") return exact("app/host/read_scope.py");
+  if (rel === "app/auth/middleware.py") return exact("app/host/auth_middleware.py");
   m = /^app\/db\/(\w+)\.py$/.exec(rel);
   if (m) {
     if (PLATFORM_DB.has(m[1]!)) return exact(`app/platform/db/${m[1]}.py`);
@@ -309,7 +310,8 @@ const FIXED_LEGACY = [
     "events",
   ].map((s) => `app/domain/${s}.py`),
   "app/domain/repository_ports.py",
-  ...[...PLATFORM_DB, "schema", "seed"].map((s) => `app/db/${s}.py`),
+  ...[...PLATFORM_DB, "schema", "seed", "read_scope"].map((s) => `app/db/${s}.py`),
+  "app/auth/middleware.py",
   ...[
     "problem",
     "security_headers",

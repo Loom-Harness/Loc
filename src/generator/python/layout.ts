@@ -95,6 +95,9 @@ export const PY_FILES = {
   scheduling: "app/host/scheduling.py",
   seed: "app/host/seed.py",
   hostEvents: "app/host/events.py",
+  hostIds: "app/host/ids.py",
+  readScope: "app/host/read_scope.py",
+  authMiddleware: "app/host/auth_middleware.py",
   workflowsRoutes: "app/host/workflows_routes.py",
   projectionsRoutes: "app/host/projections_routes.py",
   queryProjectionsRoutes: "app/host/query_projections_routes.py",
@@ -110,7 +113,6 @@ export const PY_FILES = {
   dbTransaction: "app/platform/db/transaction.py",
   dbWire: "app/platform/db/wire.py",
   dbMigrate: "app/platform/db/migrate.py",
-  dbReadScope: "app/platform/db/read_scope.py",
   dbSchema: "app/platform/db/schema.py",
   dbAudit: "app/platform/db/audit.py",
   dbProvenance: "app/platform/db/provenance.py",
@@ -372,6 +374,7 @@ export class PyLayout {
   private readonly serviceOwner = new Map<string, string>();
   private readonly handlerOwner = new Map<string, string>();
   private readonly modelsModules = new Set<string>();
+  private readonly claimIds = new Set<string>();
 
   constructor(
     readonly plan: CodeLayout,
@@ -449,8 +452,16 @@ export class PyLayout {
     return kernelModule;
   }
 
-  /** Names a virtual module as the dotted module it is for this deployable. */
-  resolve = (module: string): string => {
+  /** The ids of hosted contexts that platform or kernel modules name (a
+   *  user claim typed `X id`); they reach them through `app.host.ids`, so the
+   *  shared units import no context.  Empty until such a module is written. */
+  get platformIdNames(): readonly string[] {
+    return [...this.claimIds];
+  }
+
+  /** Names a virtual module as the dotted module it is for this deployable;
+   *  `importer` is the project-relative file that spells it. */
+  resolve = (module: string, importer?: string): string => {
     const m = /^__loom__\.([a-z]+)\.(\w+)$/.exec(module);
     if (!m) return module;
     const kind = m[1] as string;
@@ -458,7 +469,12 @@ export class PyLayout {
     switch (kind) {
       case "ids": {
         const home = this.plan.homeOf("aggregate", name) ?? this.plan.homeOf("entity-part", name);
-        return home?.unit === "context" ? contextModules(home.context).contracts : PYM.kernelIds;
+        if (home?.unit !== "context") return PYM.kernelIds;
+        if (importer !== undefined && /^app\/(?:platform|kernel)\//.test(importer)) {
+          this.claimIds.add(name);
+          return PYM.hostIds;
+        }
+        return contextModules(home.context).contracts;
       }
       case "vo":
         return this.declModule(

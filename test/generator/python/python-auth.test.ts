@@ -72,7 +72,7 @@ describe("python auth gate", () => {
   it("wires the middleware after CORS and asserts the verifier at boot", async () => {
     const files = await build();
     const main = pyFile(files, "api/app/main.py")!;
-    expect(main).toContain("from app.platform.auth.middleware import AuthMiddleware");
+    expect(main).toContain("from app.host.auth_middleware import AuthMiddleware");
     expect(main).toContain("    assert_user_verifier_registered()");
     // Starlette runs later-added middleware first: AuthMiddleware is
     // added BEFORE CORS so CORS stays outermost.

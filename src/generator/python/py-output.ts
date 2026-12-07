@@ -78,7 +78,9 @@ export class PyOutputMap extends EmissionSink {
   private finalize(path: string, content: string): string {
     if (!path.endsWith(".py")) return content;
     const layout = this.layout;
-    const resolve = layout ? (t: string) => resolveVirtualModules(t, layout.resolve) : undefined;
+    const resolve = layout
+      ? (t: string) => resolveVirtualModules(t, (m) => layout.resolve(m, path))
+      : undefined;
     const isFixedModule = layout
       ? (m: string) => FIXED_MODULES.has(m) || layout.isModelsModule(m)
       : undefined;

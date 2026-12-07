@@ -5,7 +5,7 @@
 // At the head of `save`, before the row is written, every reference the plan
 // marks `row-tenant` is probed against its target table.
 // The target's own tenant restriction is not spelled in the probe: the
-// read-scope hook (`app/platform/db/read_scope.py`) adds it to every ORM select, so the
+// read-scope hook (`app/host/read_scope.py`) adds it to every ORM select, so the
 // probe resolves in exactly the rows the target's reads serve — the
 // `tenantOwned` floor and any row rules — under the principal's
 // operating organization.  A reference that does not resolve raises an

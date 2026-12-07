@@ -68,7 +68,7 @@ export function emitPyAuthFiles(
   out.set(authFile("user"), renderUserModule(user, tenantClaim, orgContext, plan.ancestors));
   out.set(authFile("verifier"), VERIFIER_PY);
   out.set(
-    authFile("middleware"),
+    PY_FILES.authMiddleware,
     renderAuthMiddleware(user, !!auth, tenantClaim, orgContext, plan, registryTable),
   );
   // /auth/me is emitted whenever a backend has auth — the frontend `auth: ui`

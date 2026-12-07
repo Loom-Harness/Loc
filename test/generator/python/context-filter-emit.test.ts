@@ -55,8 +55,8 @@ describe("python generator — capability filter (read-scope hook)", () => {
       "out.append(with_loader_criteria(CustomerRow, lambda cls: not_(cls.is_deleted), include_aliases=True))",
     );
     expect(scope).toContain('event.listen(Session, "do_orm_execute", _read_scope)');
-    // The package init installs it, so every importer of `app.db` gets it.
-    expect(pyFile(files, "api/app/db/__init__.py")).toContain("install_read_scope()");
+    // The entrypoint installs it before the first request.
+    expect(pyFile(files, "api/app/main.py")).toContain("install_read_scope()");
 
     // The reads carry only their own predicates.
     expect(repo).not.toContain("is_deleted)");
