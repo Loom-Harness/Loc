@@ -124,6 +124,7 @@ system S {
         name: string
         implements tenantRegistry
       }
+      policy { write Org requires currentUser.isSystem }
     }
   }
   storage primary { type: postgres }

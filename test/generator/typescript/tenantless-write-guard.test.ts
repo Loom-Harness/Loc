@@ -13,6 +13,7 @@ system S {
     context C {
       aggregate Org with crudish { name: string }
       aggregate Doc with tenantOwned, crudish { title: string }
+      policy { write Org requires currentUser.isSystem }
     }
   }
   storage primary { type: postgres }

@@ -162,6 +162,7 @@ system T {
         subject: string
       }
       repository Tickets for Ticket { }
+      policy { write Org requires currentUser.isSystem }
     }
   }
   api WorkApi from Field

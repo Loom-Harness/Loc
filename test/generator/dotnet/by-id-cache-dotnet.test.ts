@@ -19,6 +19,7 @@ system Cached {
         name: string
         cost: int mask unless currentUser.role == "manager"
       }
+      policy { write Org requires currentUser.role == "admin" }
     }
   }
   api CatalogApi from Core

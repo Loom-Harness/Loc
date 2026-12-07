@@ -63,6 +63,8 @@ system DotnetDocTenancy {
       repository Ledgers for Ledger { }
       criterion LedgersByLabel(l: string) of Ledger = this.label == l
       repository Orgs for Org { }
+      // Who may found a tenant: the registry's create is the root-org create.
+      policy { write Org requires currentUser.isSystem }
     }
   }
 

@@ -146,7 +146,7 @@ const tenantModel = (body: string) => `
         repository Invoices for Invoice { }
         workflow w { create(n: string) { ${body} } }
       }
-      context A { aggregate Organization with crudish { name: string } }
+      context A { aggregate Organization with crudish { name: string }  policy { write Organization requires currentUser.isSystem } }
     }
   }`;
 

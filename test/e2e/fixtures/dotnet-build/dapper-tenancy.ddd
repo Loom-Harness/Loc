@@ -38,6 +38,8 @@ system DapperTenant {
       // (was gated by the Dapper find-predicate subset).
       criterion InvoicesMine of Invoice = this.createdBy == currentUser.id
       repository Organizations for Organization { }
+      // Who may found a tenant: the registry's create is the root-org create.
+      policy { write Organization requires currentUser.isSystem }
     }
   }
 

@@ -48,6 +48,7 @@ const denySystem = (platform: string) => `
           deny write on Emb
           deny write on Es
         }
+        policy { write Org requires currentUser.isSystem }
       }
     }
     api ShapesApi from S

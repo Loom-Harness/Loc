@@ -80,6 +80,7 @@ system R {
         allow local on Task as t when currentUser.role == "lead" where t.done
         deny write on Memo
       }
+      policy { write Org requires currentUser.role == "admin" }
     }
   }
 }

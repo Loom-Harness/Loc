@@ -163,6 +163,7 @@ const LEAK_SHAPES = `system LeakShapes {
       aggregate Organization with crudish {
         name: string
       }
+      policy { write Organization requires currentUser.role == "admin" }
     }
   }
 

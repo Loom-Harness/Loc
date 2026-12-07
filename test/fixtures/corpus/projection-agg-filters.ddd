@@ -48,7 +48,7 @@
 // NUMBER and the ladder asserts status.  The per-backend generator tests remain
 // the oracle for that half.
 system ProjectionAggFilters {
-  user { id: guid  tenantId: string }
+  user { id: guid  tenantId: string  role: string }
 
   tenancy by user.tenantId of Organization
 
@@ -122,6 +122,8 @@ system ProjectionAggFilters {
       aggregate Organization with crudish {
         name: string
       }
+      // Who may found a tenant: the registry's create is the root-org create.
+      policy { write Organization requires currentUser.role == "admin" }
     }
   }
 
