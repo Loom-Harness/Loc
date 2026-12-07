@@ -298,7 +298,7 @@ async function runCase(c) {
       // rows/columns it didn't create.
       await resetDatabase(DATABASE_URL);
 
-      // Boot the generated Hono server (`tsx index.ts`).  `schema.update()` runs
+      // Boot the generated Hono server (`npm run dev`).  `schema.update()` runs
       // before serve(), so a listening port implies a migrated schema.
       // Nothing may still be listening on PORT: `waitForPort` below cannot tell
       // this case's server from a previous case's leftover, and answering with
