@@ -170,8 +170,8 @@ describe("scaffoldGet — generated on every backend", () => {
 
   it("python: includes the explicit router ahead of the aggregate routers", async () => {
     const main = (await generateSystemFiles(MACRO("python"))).get("api/app/main.py") as string;
-    const explicit = main.indexOf("app.include_router(sales_api_router");
-    const orders = main.indexOf("app.include_router(order_router");
+    const explicit = main.indexOf("app.include_router(sales_api_routes_router");
+    const orders = main.indexOf("app.include_router(sales_api_router");
     expect(explicit).toBeGreaterThan(-1);
     expect(orders).toBeGreaterThan(explicit);
   });

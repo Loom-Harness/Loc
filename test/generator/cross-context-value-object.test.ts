@@ -232,7 +232,7 @@ describe("the backends with a shared value-object module import it where it is u
   it("python: the consuming aggregate's domain module imports the VO class", async () => {
     const payment = await emitted("api_py/app/domain/payment.py");
     expect(payment).toContain("paid: Money");
-    expect(payment).toContain("from app.domain.value_objects import Money");
+    expect(payment).toMatch(/from app\.\w+\.(?:contracts|domain) import [^\n]*\bMoney\b/);
   });
 
   it("python: the route module aliases the VO wire model it annotates with", async () => {

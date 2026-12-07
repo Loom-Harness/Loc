@@ -16,6 +16,7 @@
 
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../_helpers/generate.js";
+import { pyFile } from "../_helpers/python-layout.js";
 
 const src = (deployables: string): string => `
 system R {
@@ -71,12 +72,17 @@ const SRC_SPLIT = src(
 );
 
 function bySuffix(files: Map<string, string>, suffix: string): string {
+  if (suffix.endsWith(".py")) {
+    const py = pyFile(files, suffix);
+    if (py !== undefined) return py;
+  }
   const key = [...files.keys()].find((k) => k.endsWith(suffix));
   if (!key) throw new Error(`no generated file ending in ${suffix}`);
   return files.get(key)!;
 }
 
-const IMPORT_KIND = /^from app\.domain\.value_objects import (?:[^\n]*\b)?Kind\b/m;
+const IMPORT_KIND =
+  /^from app\.(?:\w+\.contracts|kernel\.value_objects) import (?:[^\n]*\b)?Kind\b/m;
 
 describe("a sibling-context enum resolves on python (claims D1)", () => {
   it("the domain module, repository, port and routes import the sibling enum", async () => {

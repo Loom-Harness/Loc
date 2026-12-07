@@ -94,7 +94,7 @@ describe("an `emit` in a commandHandler goes to a declared, dispatched sink", ()
 
   it("python: declares `workflow_events` and dispatches it", () => {
     const src = file("apy/app/application/touch.py");
-    expect(src).toContain("from app.domain.events import DomainEvent,");
+    expect(src).toContain("from app.kernel.events import DomainEvent");
     inOrder(src, [
       "workflow_events: list[DomainEvent] = []",
       "workflow_events.append(Touched(qty=i.qty))",

@@ -33,7 +33,8 @@
 // ---------------------------------------------------------------------------
 
 import type { CodeLayout } from "../../ir/plan/code-layout.js";
-import { plural, pythonIdent, snake } from "../../util/naming.js";
+import { pythonIdent, snake } from "../../util/naming.js";
+import { routeSegmentFor } from "../../util/storage-names.js";
 import { moduleOfPath } from "../_imports/python.js";
 import { DOMAIN_NAMES, pythonModuleFnName } from "../_symbols/plan.js";
 
@@ -63,6 +64,13 @@ export function moduleDoc(module: string): string {
 /** Names an `app/` entry already owns: the shared units and the host module
  *  `main.py` (a package of the same name would shadow it). */
 const RESERVED_UNIT_FOLDERS: ReadonlySet<string> = new Set(["host", "platform", "kernel", "main"]);
+
+/** An aggregate's routes module stem: its route segment, escaped when it is a
+ *  python keyword (`as`) or names one of the api's own modules (`routes`). */
+function aggregateRouteStem(agg: string): string {
+  const stem = pythonIdent(routeSegmentFor(agg));
+  return stem === "router" || stem === "routes" ? `${stem}_` : stem;
+}
 
 /** A context or api package folder: the name in snake case, escaped when it
  *  is a python keyword or names a shared unit. */
@@ -240,7 +248,7 @@ export const apiFiles = (api: string) => {
     /** The router of every derived route of the api. */
     router: `${dir}/router.py`,
     /** The routes derived for one aggregate (or polymorphic base). */
-    aggregateRoutes: (agg: string) => `${dir}/${plural(snake(agg))}.py`,
+    aggregateRoutes: (agg: string) => `${dir}/${aggregateRouteStem(agg)}.py`,
     /** The api's explicit `route`s. */
     routes: `${dir}/routes.py`,
   };

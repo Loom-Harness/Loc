@@ -49,7 +49,7 @@ describe("routed read — the OpenAPI contract every backend declares", () => {
     expect(routes).toContain('200: {"model": OrderResponse, "description": "OK"}');
     expect(routes).not.toContain('400: {"model": ProblemDetails');
     expect(routes).toContain('404: {"model": ProblemDetails');
-    expect(routes).toContain("from app.http.order_routes import OrderResponse");
+    expect(routes).toMatch(/from app\.\w+\.orders import [^\n]*\bOrderResponse\b/);
   });
 
   it("java: the contract customizer pins the 200 body and the error set", async () => {

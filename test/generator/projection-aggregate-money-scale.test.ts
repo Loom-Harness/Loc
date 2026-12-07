@@ -106,7 +106,7 @@ describe("money aggregate — the fixed wire scale, all five backends (#2549)", 
     // the same 500 the coercion exists to prevent.
     expect(src).toContain("money_str");
     expect(src).toContain("from decimal import Decimal");
-    expect(src).toMatch(/from app\.db\.wire import .*money_str/);
+    expect(src).toMatch(/from app\.platform\.db\.wire import .*money_str/);
   });
 
   it("java pins the scale with setScale(HALF_UP), including the empty-table zero", async () => {

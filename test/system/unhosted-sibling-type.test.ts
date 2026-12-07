@@ -19,6 +19,7 @@
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../_helpers/generate.js";
 import { nodeFile } from "../_helpers/node-layout.js";
+import { pyFile } from "../_helpers/python-layout.js";
 import { platformSource } from "../fixtures/corpus/backends.js";
 
 const src = (platform: string): string => `
@@ -44,6 +45,10 @@ system R {
 `;
 
 function bySuffix(files: Map<string, string>, suffix: string): string | undefined {
+  if (suffix.endsWith(".py")) {
+    const py = pyFile(files, suffix);
+    if (py !== undefined) return py;
+  }
   const key = [...files.keys()].find((k) => k.endsWith(suffix));
   return key ? files.get(key) : undefined;
 }

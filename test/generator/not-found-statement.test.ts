@@ -94,7 +94,7 @@ describe("notFound — per-backend emission raises the by-id miss's own error", 
   it("python: AggregateNotFoundError, imported", async () => {
     const files = await generateSystemFiles(on("python"));
     const handler = fileWith(files, 'raise AggregateNotFoundError("no open ticket")');
-    expect(handler).toContain("from app.domain.errors import AggregateNotFoundError");
+    expect(handler).toContain("from app.kernel.errors import AggregateNotFoundError");
     fileWith(files, 'raise AggregateNotFoundError("Ticket not found")');
   });
 

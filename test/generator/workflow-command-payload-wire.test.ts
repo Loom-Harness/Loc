@@ -282,7 +282,7 @@ describe("a value object reached only through a payload param still resolves", (
 
   it("python: the VO wire model is imported and the domain VO constructed", async () => {
     const out = await voFieldFiles("python");
-    expect(out).toContain(`from app.http.wire_models import Money2 as Money2Model`);
+    expect(out).toMatch(/from app\.\w+\.schemas import Money2 as Money2Model/);
     expect(out).toContain(`    total: Money2Model`);
     expect(out).toContain(`c = FileClaim(Money2(body.c.total.amount, body.c.total.currency))`);
   });

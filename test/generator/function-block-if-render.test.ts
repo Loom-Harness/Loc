@@ -21,7 +21,10 @@
 
 import { describe, expect, it } from "vitest";
 import type { Backend } from "../fixtures/corpus/backends.js";
-import { corpusSource, generateCorpusCasePyRoles as generateCorpusCase } from "../fixtures/corpus/harness.js";
+import {
+  corpusSource,
+  generateCorpusCasePyRoles as generateCorpusCase,
+} from "../fixtures/corpus/harness.js";
 
 /** The emitted file carrying `Account`'s domain methods, per backend, and the
  *  head of the rendered `tier` function.  Five independent observations, not

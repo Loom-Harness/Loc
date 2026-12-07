@@ -66,7 +66,7 @@ describe("a routed `T?` entity return answers its miss as the find-absence 404",
 
   it("python: the handler raises AggregateNotFoundError before to_wire", async () => {
     const handler = await file("python", "app/application/order_by_code.py");
-    expect(handler).toContain("from app.domain.errors import AggregateNotFoundError");
+    expect(handler).toContain("from app.kernel.errors import AggregateNotFoundError");
     expect(handler).toContain("__found = x");
     expect(handler).toContain("if __found is None:");
     expect(handler).toContain('raise AggregateNotFoundError("not_found")');

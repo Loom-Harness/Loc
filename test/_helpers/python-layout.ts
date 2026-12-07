@@ -75,9 +75,8 @@ export function pyPaths(files: ReadonlyMap<string, string>, legacy: string): str
   if (dep !== "" || !/^(?:app|tests)\//.test(legacy)) return pyPathsIn(files, dep, rel);
   const deps = new Set<string>();
   for (const k of files.keys()) {
-    const i = k.search(/(?:^|\/)(?:app|tests)\//);
-    if (i >= 0)
-      deps.add(i === 0 ? "" : k.slice(0, k.indexOf("/", i === 0 ? 0 : i) + (i === 0 ? 0 : 1)));
+    const m = /^(.*?\/?)app\/main\.py$/.exec(k);
+    if (m) deps.add(m[1] ?? "");
   }
   return [...deps].flatMap((d) => pyPathsIn(files, d, rel));
 }
@@ -299,9 +298,16 @@ export function pyHas(files: ReadonlyMap<string, string>, legacy: string): boole
 export { snake as pySnake };
 
 const FIXED_LEGACY = [
-  ...["errors", "paging", "file_ref", "numeric", "provenance", "ids", "value_objects", "events"].map(
-    (s) => `app/domain/${s}.py`,
-  ),
+  ...[
+    "errors",
+    "paging",
+    "file_ref",
+    "numeric",
+    "provenance",
+    "ids",
+    "value_objects",
+    "events",
+  ].map((s) => `app/domain/${s}.py`),
   "app/domain/repository_ports.py",
   ...[...PLATFORM_DB, "schema", "seed"].map((s) => `app/db/${s}.py`),
   ...[
@@ -355,7 +361,8 @@ export function withLegacyPyPaths(files: ReadonlyMap<string, string>): Map<strin
           for (const c of text.matchAll(/^(?:class (\w+)\b|(\w+) = )/gm)) {
             const name = c[1] ?? c[2] ?? "";
             classes.push(name);
-            rels.add(`app/domain/${snake(name)}.py`);
+            // The ports share the one legacy `repository_ports.py`.
+            if (!name.endsWith("RepositoryPort")) rels.add(`app/domain/${snake(name)}.py`);
           }
         }
         if (unit[1] === "repository") {
@@ -377,7 +384,8 @@ export function withLegacyPyPaths(files: ReadonlyMap<string, string>): Map<strin
       const rel = p.slice(dep.length);
       const m = /^app\/(\w+)\/(\w+)\.py$/.exec(rel);
       if (!m || isShared(rel) || API_STEMS.has(m[2] ?? "")) continue;
-      for (const c of classes) if (plural(snake(c)) === m[2]) rels.add(`app/http/${snake(c)}_routes.py`);
+      for (const c of classes)
+        if (plural(snake(c)) === m[2]) rels.add(`app/http/${snake(c)}_routes.py`);
     }
     for (const rel of rels) {
       if (out.has(dep + rel)) continue;

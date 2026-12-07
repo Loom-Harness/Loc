@@ -30,6 +30,34 @@ system Shop {
 }
 `;
 
+const ROUTE_NAMES = `
+system Shop {
+  subdomain Sales {
+    context Fleet {
+      aggregate A with crudish { name: string }
+      repository As for A { }
+      aggregate Route with crudish { name: string }
+      repository Routes for Route { }
+    }
+  }
+  api FleetApi from Sales
+  storage pg { type: postgres }
+  resource fleetState { for: Fleet, kind: state, use: pg }
+  deployable d { platform: python  contexts: [Fleet]  serves: FleetApi  dataSources: [fleetState]  port: 4000 }
+}
+`;
+
+describe("python — an aggregate's routes module never takes a keyword or an api module name", () => {
+  it("escapes `as` and `routes`", async () => {
+    const files = await generateSystemFiles(ROUTE_NAMES);
+    const paths = [...files.keys()];
+    expect(paths).toContain("d/app/fleet_api/as_.py");
+    expect(paths).toContain("d/app/fleet_api/routes_.py");
+    const router = files.get("d/app/fleet_api/router.py") ?? "";
+    expect(router).toContain("from app.fleet_api.as_ import router");
+  });
+});
+
 describe("python — context folders never take a name app/ already owns", () => {
   it("escapes main and host, leaving app/main.py the host module", async () => {
     const files = await generateSystemFiles(SYSTEM);

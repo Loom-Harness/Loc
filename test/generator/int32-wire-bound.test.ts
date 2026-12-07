@@ -145,7 +145,9 @@ describe("python — the Int32 alias carries the bound and the published format"
     // ruff F401 forbids the unused half, so the import is demand-driven and a
     // missing one is a hard failure of the generated project, not a warning.
     const routes = await file("python", "app/http/order_routes.py");
-    const imp = routes.split("\n").find((l) => l.startsWith("from app.http.wire_models import"));
+    const imp = routes
+      .split("\n")
+      .find((l) => l.startsWith("from app.platform.http.wire_models import"));
     expect(imp, "no wire_models import emitted").toBeDefined();
     expect(imp as string).toContain("Int32");
   });

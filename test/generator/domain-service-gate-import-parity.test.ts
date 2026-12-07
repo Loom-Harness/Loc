@@ -100,7 +100,7 @@ const QUALIFIED_BY_IMPORT = [
     platform: "python",
     file: "app/http/order_routes.py",
     call: "fee(",
-    requiredImport: "from app.domain.services.rules import fee",
+    requiredImport: /from app\.\w+\.domain import [^\n]*\bfee\b/,
   },
 ] as const;
 
@@ -117,11 +117,13 @@ describe("domainService in a `requires` gate — cross-backend import parity", (
       const host = bySuffix(files, row.file);
       // The gate site is reached — if this fails the fixture drifted, not the fix.
       expect(host, `${row.platform}: gate call site moved`).toContain(row.call);
-      expect(
+      const imported = expect(
         host,
         `${row.platform}: the gate calls a domainService but ${row.file} does not import it — ` +
           `F2-CB-C7 has regressed on this backend.`,
-      ).toContain(row.requiredImport);
+      );
+      if (typeof row.requiredImport === "string") imported.toContain(row.requiredImport);
+      else imported.toMatch(row.requiredImport);
     });
   }
 });

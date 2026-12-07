@@ -286,13 +286,14 @@ export function renderPySchema(
  *  (docs/channels.md) when any channel asks for durability. */
 export function renderPyPlatformSchema(ctx: EnrichedBoundedContextIR): PyModels {
   const models = hasDurableEvents(ctx) ? [renderOutboxModel()] : [];
+  // `Mapped` / `mapped_column` are only used by the outbox row.
+  const ormNames =
+    models.length > 0 ? ["DeclarativeBase", "Mapped", "mapped_column"] : ["DeclarativeBase"];
   return {
     text: lines(
       `"""SQLAlchemy models of the runtime tables.  Auto-generated."""`,
       "",
-      models.length > 0
-        ? "from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column"
-        : "from sqlalchemy.orm import DeclarativeBase",
+      `from sqlalchemy.orm import ${ormNames.join(", ")}`,
       "",
       "",
       "class Base(DeclarativeBase):",

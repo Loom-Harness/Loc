@@ -70,7 +70,7 @@ describe("S5 — repository mechanism debug events", () => {
         'log("debug", "find_executed", aggregate="Order", find="findByCustomerId", rows=0 if row is None else 1)',
       );
       // the facade is imported.
-      expect(py).toContain("from app.obs.log import");
+      expect(py).toContain("from app.platform.obs.log import");
     });
   });
 

@@ -22,7 +22,6 @@ import {
   recordGeneration,
 } from "../../src/system/migration-chain.js";
 import { platformSource } from "../fixtures/corpus/backends.js";
-import { withLegacyPyPaths } from "./python-layout.js";
 import {
   type AnyBackendPlatform,
   type BackendPlatform,
@@ -31,6 +30,7 @@ import {
   renameDeployable,
 } from "./backend-system.js";
 import { extractErrors, parseString } from "./parse.js";
+import { withLegacyPyPaths } from "./python-layout.js";
 import { overridesBeside, overridesOf } from "./source-overrides.js";
 
 export { HONO_PINS };

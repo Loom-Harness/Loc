@@ -110,8 +110,8 @@ describe("id-typed user claim — the id type is IMPORTED where it is named", ()
     for (const suffix of ["app/auth/user.py", "app/auth/oidc.py"]) {
       const src = file(files, suffix);
       expect(src, `${suffix} names CustomerId`).toContain("CustomerId");
-      expect(src, `${suffix} imports CustomerId`).toContain(
-        "from app.domain.ids import CustomerId",
+      expect(src, `${suffix} imports CustomerId`).toMatch(
+        /from app\.\w+\.contracts import [^\n]*\bCustomerId\b/,
       );
     }
   });
@@ -188,7 +188,7 @@ describe("NON-optional id claim — the dev-stub principal CONSTRUCTS the id", (
   it("python: the NewType factory, imported where it is called", async () => {
     const main = file(await emitStub("python"), "app/main.py");
     expect(main).toContain(`customer_id=CustomerId("${ZERO_ID}")`);
-    expect(main).toContain("from app.domain.ids import CustomerId");
+    expect(main).toMatch(/from app\.\w+\.contracts import [^\n]*\bCustomerId\b/);
     expect(main).toContain("referrer_id=None");
   });
 
@@ -224,7 +224,9 @@ describe("id claim naming a NON-hosted aggregate — the brand is declared local
 
   it("python: app/domain/ids.py declares the AgentId NewType user.py imports", async () => {
     const files = await emitPayments("python");
-    expect(file(files, "app/auth/user.py")).toContain("from app.domain.ids import AgentId");
+    expect(file(files, "app/auth/user.py")).toMatch(
+      /from app\.(?:\w+\.contracts|kernel\.ids) import [^\n]*\bAgentId\b/,
+    );
     expect(file(files, "app/domain/ids.py")).toContain('AgentId = NewType("AgentId", str)');
   });
 
