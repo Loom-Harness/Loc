@@ -71,13 +71,13 @@ describe("fullstack dotnet — embeds a Feliz SPA alongside the API", () => {
   it("emits the Feliz project under ClientApp/ (App.fsproj + vite + dotnet-tools)", async () => {
     const files = await generateSystemFiles(SRC);
     expect(dotnetHas(files, "app/Program.cs")).toBe(true);
-    expect(files.has("app/Host/ClientApp/App.fsproj")).toBe(true);
-    expect(files.has("app/Host/ClientApp/vite.config.js")).toBe(true);
-    expect(dotnetHas(files, "app/Host/ClientApp/.config/dotnet-tools.json")).toBe(true);
-    expect(files.has("app/Host/ClientApp/src/App.fs")).toBe(true);
+    expect(files.has("app/ClientApp/App.fsproj")).toBe(true);
+    expect(files.has("app/ClientApp/vite.config.js")).toBe(true);
+    expect(dotnetHas(files, "app/ClientApp/.config/dotnet-tools.json")).toBe(true);
+    expect(files.has("app/ClientApp/src/App.fs")).toBe(true);
     // The Fable tool manifest pins the `fable` dotnet tool the spa-build stage
     // restores.
-    expect(dotnetFile(files, "app/Host/ClientApp/.config/dotnet-tools.json")!).toContain("fable");
+    expect(dotnetFile(files, "app/ClientApp/.config/dotnet-tools.json")!).toContain("fable");
   });
 
   it("serves the SPA via UseStaticFiles + MapFallbackToFile in Program.cs", async () => {
@@ -107,16 +107,16 @@ describe("fullstack dotnet — embeds a Feliz SPA alongside the API", () => {
 
   it("drops host-owned shell files and gitignores the Feliz outputs", async () => {
     const files = await generateSystemFiles(SRC);
-    expect(dotnetHas(files, "app/Host/ClientApp/Dockerfile")).toBe(false);
-    expect(dotnetFile(files, "app/Host/ClientApp/.gitignore")).toContain("dist");
-    expect([...files.keys()].some((p) => p.startsWith("app/Host/ClientApp/e2e/"))).toBe(false);
+    expect(dotnetHas(files, "app/ClientApp/Dockerfile")).toBe(false);
+    expect(dotnetFile(files, "app/ClientApp/.gitignore")).toContain("dist");
+    expect([...files.keys()].some((p) => p.startsWith("app/ClientApp/e2e/"))).toBe(false);
   });
 });
 
 describe("fullstack dotnet — backend-only mode stays standalone (no Feliz leak)", () => {
   it("does NOT emit ClientApp/ or the SPA static-files block when 'ui:' is absent", async () => {
     const files = await generateSystemFiles(BACKEND_ONLY);
-    expect([...files.keys()].some((p) => p.startsWith("app/Host/ClientApp/"))).toBe(false);
+    expect([...files.keys()].some((p) => p.startsWith("app/ClientApp/"))).toBe(false);
     const program = dotnetFile(files, "app/Program.cs")!;
     expect(program).not.toMatch(/MapFallbackToFile/);
     const dockerfile = dotnetFile(files, "app/Dockerfile")!;

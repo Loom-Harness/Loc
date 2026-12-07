@@ -60,10 +60,10 @@ describe("fullstack dotnet — emits an embedded SPA alongside the API", () => {
   it("generates ClientApp/ next to Program.cs when 'ui:' is declared", async () => {
     const files = await generateSystemFiles(FULLSTACK_SOURCE);
     expect(dotnetHas(files, "app/Program.cs")).toBe(true);
-    expect(files.has("app/Host/ClientApp/src/main.tsx")).toBe(true);
-    expect(files.has("app/Host/ClientApp/package.json")).toBe(true);
-    expect(files.has("app/Host/ClientApp/vite.config.ts")).toBe(true);
-    expect(files.has("app/Host/ClientApp/index.html")).toBe(true);
+    expect(files.has("app/ClientApp/src/main.tsx")).toBe(true);
+    expect(files.has("app/ClientApp/package.json")).toBe(true);
+    expect(files.has("app/ClientApp/vite.config.ts")).toBe(true);
+    expect(files.has("app/ClientApp/index.html")).toBe(true);
   });
 
   it("wires UseStaticFiles + MapFallbackToFile in Program.cs", async () => {
@@ -82,7 +82,7 @@ describe("fullstack dotnet — emits an embedded SPA alongside the API", () => {
 
   it("threads apiBaseUrl: '/api' into the SPA's api/config.ts", async () => {
     const files = await generateSystemFiles(FULLSTACK_SOURCE);
-    const config = files.get("app/Host/ClientApp/src/api/config.ts")!;
+    const config = files.get("app/ClientApp/src/api/config.ts")!;
     expect(config).toMatch(/"\/api"/);
   });
 
@@ -97,17 +97,17 @@ describe("fullstack dotnet — emits an embedded SPA alongside the API", () => {
 
   it("drops files the .NET project owns (Dockerfile / e2e / certs) from ClientApp/", async () => {
     const files = await generateSystemFiles(FULLSTACK_SOURCE);
-    expect(files.has("app/Host/ClientApp/Dockerfile")).toBe(false);
-    expect(files.has("app/Host/ClientApp/.dockerignore")).toBe(false);
-    expect(files.has("app/Host/ClientApp/certs/.gitkeep")).toBe(false);
-    expect([...files.keys()].some((p) => p.startsWith("app/Host/ClientApp/e2e/"))).toBe(false);
+    expect(files.has("app/ClientApp/Dockerfile")).toBe(false);
+    expect(files.has("app/ClientApp/.dockerignore")).toBe(false);
+    expect(files.has("app/ClientApp/certs/.gitkeep")).toBe(false);
+    expect([...files.keys()].some((p) => p.startsWith("app/ClientApp/e2e/"))).toBe(false);
   });
 });
 
 describe("fullstack dotnet — backend-only mode stays untouched", () => {
   it("does NOT emit ClientApp/ when 'ui:' is absent", async () => {
     const files = await generateSystemFiles(BACKEND_ONLY_SOURCE);
-    expect([...files.keys()].some((p) => p.startsWith("app/Host/ClientApp/"))).toBe(false);
+    expect([...files.keys()].some((p) => p.startsWith("app/ClientApp/"))).toBe(false);
   });
 
   it("does NOT inject the SPA static-files block into Program.cs", async () => {

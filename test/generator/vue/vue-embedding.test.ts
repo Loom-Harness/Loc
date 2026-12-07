@@ -39,18 +39,18 @@ async function files(source: string): Promise<Map<string, string>> {
 describe("vue embedding on backend hosts", () => {
   it("dotnet host embeds the Vue SPA under ClientApp/ with same-origin /api", async () => {
     const out = await files(src("dotnet"));
-    expect(out.has("app/Host/ClientApp/src/App.vue")).toBe(true);
-    expect(out.has("app/Host/ClientApp/src/main.ts")).toBe(true);
-    expect(out.has("app/Host/ClientApp/src/router.ts")).toBe(true);
-    const config = out.get("app/Host/ClientApp/src/api/config.ts")!;
+    expect(out.has("app/ClientApp/src/App.vue")).toBe(true);
+    expect(out.has("app/ClientApp/src/main.ts")).toBe(true);
+    expect(out.has("app/ClientApp/src/router.ts")).toBe(true);
+    const config = out.get("app/ClientApp/src/api/config.ts")!;
     expect(config).toContain('?? "/api"');
     // The vuetify default rides the embedded-vue design lowering.
-    const pkg = JSON.parse(out.get("app/Host/ClientApp/package.json")!) as {
+    const pkg = JSON.parse(out.get("app/ClientApp/package.json")!) as {
       dependencies: Record<string, string>;
     };
     expect(pkg.dependencies.vuetify).toBeTruthy();
     // The host owns the project-root surfaces.
-    expect(out.has("app/Host/ClientApp/Dockerfile")).toBe(false);
+    expect(out.has("app/ClientApp/Dockerfile")).toBe(false);
   });
 
   it("java host embeds the Vue SPA under ClientApp/", async () => {

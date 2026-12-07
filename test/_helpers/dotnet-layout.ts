@@ -77,9 +77,8 @@ function roleMatch(files: ReadonlyMap<string, string>, legacy: string): string[]
   if (segs.length === 1 && file.endsWith(".csproj")) return pick(PROJECT_FILES);
   if (/^[^/]+\.csproj$/.test(rel)) return pick(PROJECT_FILES);
   if (file === "AppDbContext.cs") return pick(/DbContext\.cs$/);
-  if (segs[0] === "ClientApp" || segs[0] === "wwwroot")
-    return pick(new RegExp(`^Host/${esc(rel)}$`));
-  if (segs[0] === "Tests" || segs[0] === "certs" || segs.length === 1)
+  if (segs[0] === "wwwroot") return pick(new RegExp(`^Host/${esc(rel)}$`));
+  if (segs[0] === "Tests" || segs[0] === "certs" || segs[0] === "ClientApp" || segs.length === 1)
     return pick(new RegExp(`^${esc(rel)}$`));
   switch (segs[0]) {
     case "Domain": {

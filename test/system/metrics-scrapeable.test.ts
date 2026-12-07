@@ -52,7 +52,7 @@ describe("a generated Prometheus job can actually scrape the generated app", () 
   // project, which the routes file alone would satisfy.
   const BYPASS_SITES: Record<string, { file: string; from: string; to: string }> = {
     node: { file: "api/platform/auth/middleware.ts", from: "ANONYMOUS_ROUTES", to: "]);" },
-    dotnet: { file: "api/Auth/UserMiddleware.cs", from: "BypassPrefixes", to: "};" },
+    dotnet: { file: "api/Host/Auth/UserMiddleware.cs", from: "BypassPrefixes", to: "};" },
     java: {
       file: "api/src/main/java/com/loom/api/auth/UserFilter.java",
       from: "BYPASS_PREFIXES",

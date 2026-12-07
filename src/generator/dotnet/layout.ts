@@ -363,6 +363,8 @@ export class DotnetLayout {
   private static readonly HOST_SHARED: ReadonlySet<string> = new Set([
     `${ROLE.persistence}/Seed.cs`,
     `${ROLE.persistence}/AuditableInterceptor.cs`,
+    // Closed adapters over every context's workflow / projection rows.
+    `${ROLE.persistence}/DapperPersistencePorts.cs`,
     `${ROLE.dispatch}/OutboxDomainEventDispatcher.cs`,
     `${ROLE.dispatch}/OutboxRelayService.cs`,
     `${ROLE.dispatch}/RealtimeDomainEventDispatcher.cs`,
@@ -380,9 +382,11 @@ export class DotnetLayout {
       if (file.endsWith(".csproj")) return { path: HOST_CSPROJ, project: "Host" };
       return { path };
     }
-    if (segs[0] === "certs" || segs[0] === "wwwroot" || segs[0] === "ClientApp") {
-      return segs[0] === "certs" ? { path } : { path: `Host/${path}`, project: "Host" };
-    }
+    // `certs/` and the embedded SPA's `ClientApp/` are the image build's inputs
+    // (the Dockerfile copies them from the solution root); `wwwroot/` is the
+    // host's content root.
+    if (segs[0] === "certs" || segs[0] === "ClientApp") return { path };
+    if (segs[0] === "wwwroot") return { path: `Host/${path}`, project: "Host" };
     if (segs[0] === "Tests") return { path, project: "Tests" };
     const stem = file.replace(/\.cs$/, "");
     const L = this.plan;
@@ -468,9 +472,11 @@ export class DotnetLayout {
       case ROLE.auth:
         // The principal is a domain type: the ambient request context and
         // `currentUser` rules name it.
-        return file === "User.cs" || file === "EventOrigin.cs"
-          ? this.kernel(file)
-          : this.platform(dir, file);
+        if (file === "User.cs" || file === "EventOrigin.cs") return this.kernel(file);
+        // The request's principal resolution reads the tenant registry, a
+        // hosted context's repository.
+        if (file === "UserMiddleware.cs") return this.host(dir, file);
+        return this.platform(dir, file);
       case ROLE.middleware:
       case ROLE.observability:
       case ROLE.serialization:
@@ -665,6 +671,7 @@ function kernelPackages(hostCsproj: string): string[] {
 const DECL_RE =
   /^(?: {0,4})(?:\[[^\]]*\]\s*)*(?:(?:public|internal|private|protected|static|sealed|abstract|partial|readonly|file|unsafe|new)\s+)*(?:class|record\s+struct|record\s+class|record|struct|interface|enum)\s+@?([A-Za-z_]\w*)/gm;
 const NS_DECL_RE = /^namespace\s+([\w.]+)\s*[;{]?\s*$/m;
+const USING_DIRECTIVE_RE = /^\s*(?:global\s+)?using\s/;
 const USING_LINE_RE = /^(\s*)using\s+(?:global::)?([\w.]+)\s*;[ \t]*$/;
 
 interface Unit {
@@ -725,6 +732,17 @@ export function relocate(
     for (const t of u.types) typeNs.set(`${u.oldNs}|${t}`, ns);
   }
   const oldNamespaces = [...nsMap.keys()].sort((a, b) => b.length - a.length);
+  // A namespace `<P>.<Root>` (the `Orders` context of the `Orders` root, the
+  // implicit `Api` api of the `Api` root) shadows the root inside `<P>` and
+  // below: a name `Orders.X` written there binds to `Orders.Orders.X`.  The
+  // names rewritten inside such a namespace are fully qualified.
+  const nsPrefixes = new Set(
+    [...layout.projectOfNs.keys()].flatMap((n) =>
+      n.split(".").map((_, i, a) => a.slice(0, i + 1).join(".")),
+    ),
+  );
+  const rootShadowedIn = (ns: string): boolean =>
+    ns.split(".").some((_, i, a) => nsPrefixes.has([...a.slice(0, i + 1), R].join(".")));
   const qualified = new RegExp(
     `(global::)?\\b(${oldNamespaces.map((n) => n.replace(/\./g, "\\.")).join("|")})\\.([A-Za-z_]\\w*)`,
     "g",
@@ -778,11 +796,20 @@ export function relocate(
           : PLATFORM_DB_CONTEXT,
       );
     if (oldNamespaces.length > 0) {
-      text = text.replace(qualified, (m, g: string | undefined, old: string, name: string) => {
-        const ns = typeNs.get(`${old}|${name}`);
-        if (ns === undefined) return m;
-        return `${g ?? ""}${ns}.${name}`;
-      });
+      const shadowed = u.placed.ns !== undefined && rootShadowedIn(u.placed.ns);
+      const rewrite = (line: string, qualify: boolean): string =>
+        line.replace(qualified, (m, g: string | undefined, old: string, name: string) => {
+          const ns = typeNs.get(`${old}|${name}`);
+          if (ns === undefined) return m;
+          return `${g ?? (qualify ? "global::" : "")}${ns}.${name}`;
+        });
+      // A `using` directive binds from the global namespace.
+      text = shadowed
+        ? text
+            .split("\n")
+            .map((line) => rewrite(line, !USING_DIRECTIVE_RE.test(line)))
+            .join("\n")
+        : rewrite(text, false);
     }
     // A global alias binds in its own project only: it moves to the
     // `GlobalUsings.cs` of every project that sees its target.

@@ -176,7 +176,8 @@ import {
 import { renderDapperConnectionLease } from "./emit/dapper-session.js";
 import {
   dapperPortRegistrations,
-  emitDapperWorkflowInfra,
+  emitDapperWorkflowPorts,
+  emitDapperWorkflowRows,
   renderDapperOutboxDispatcher,
   renderDapperOutboxRelay,
 } from "./emit/dapper-workflow.js";
@@ -913,11 +914,21 @@ function emitProjectFromContexts(
     // Workflow / saga / event-store / projection port adapters + the reused
     // persistence-neutral row POCOs (M-T6.9) — the raw-Npgsql siblings of the
     // EF PersistencePorts.cs; the EF configs / AppDbContext are NOT emitted.
-    emitDapperWorkflowInfra(
+    const eventLogNames = new Set(eventLogContexts(contexts).map((c) => c.name));
+    perContext((c) =>
+      emitDapperWorkflowRows(
+        ns,
+        c.workflows,
+        c.projections ?? [],
+        eventLogNames.has(c.name) ? [c.name] : [],
+        out,
+      ),
+    );
+    emitDapperWorkflowPorts(
       ns,
       merged.workflows,
       merged.projections,
-      eventLogContexts(contexts).map((c) => c.name),
+      [...eventLogNames],
       merged,
       out,
       handlersUseUnitOfWork(merged),

@@ -37,12 +37,14 @@ const cli = path.join(repoRoot, "bin", "cli.js");
  *  (Dapper applies the shared migration chains), C# verbatim-string escaping
  *  undone, identifiers unquoted and schema-unqualified, lowercased. */
 function dapperDdl(proj: string): string {
-  const dir = path.join(proj, "Migrations");
-  return (fs.readdirSync(dir, { recursive: true }) as string[])
-    .filter((f) => f.endsWith(".cs"))
+  // Each context's chain sits in its project (`<Ctx>/Infrastructure/Migrations/`),
+  // the deployable's in `Host/Migrations/`.
+  return (fs.readdirSync(proj, { recursive: true }) as string[])
+    .filter((f) => f.endsWith(".cs") && f.split(path.sep).includes("Migrations"))
+    .filter((f) => !f.split(path.sep).some((s) => s === "bin" || s === "obj"))
     .sort()
     .map((f) => {
-      const c = fs.readFileSync(path.join(dir, f), "utf8");
+      const c = fs.readFileSync(path.join(proj, f), "utf8");
       return [...c.matchAll(/^ {12}@"((?:[^"]|"")*)",$/gm)].map((m) => m[1]).join("\n");
     })
     .join("\n")
@@ -206,9 +208,9 @@ describe.skipIf(!ENABLED)(
           stdio: "inherit",
           timeout: 180_000,
         });
-        // A `.dll` lands in `bin/Debug/net10.0/` on a successful build —
+        // A `.dll` lands in `Host/bin/Debug/net10.0/` on a successful build —
         // assert one exists so a silent no-op build can't pass.
-        const binDir = path.join(outDir, "bin", "Debug", "net10.0");
+        const binDir = path.join(outDir, "Host", "bin", "Debug", "net10.0");
         const builtDlls = fs.existsSync(binDir)
           ? fs.readdirSync(binDir).filter((f) => f.endsWith(".dll"))
           : [];
@@ -321,7 +323,7 @@ describe.skipIf(!ENABLED)(
           stdio: "inherit",
           timeout: 180_000,
         });
-        const binDir = path.join(proj, "bin", "Debug", "net10.0");
+        const binDir = path.join(proj, "Host", "bin", "Debug", "net10.0");
         const builtDlls = fs.existsSync(binDir)
           ? fs.readdirSync(binDir).filter((f) => f.endsWith(".dll"))
           : [];
@@ -371,7 +373,7 @@ describe.skipIf(!ENABLED)(
           stdio: "inherit",
           timeout: 180_000,
         });
-        const binDir = path.join(proj, "bin", "Debug", "net10.0");
+        const binDir = path.join(proj, "Host", "bin", "Debug", "net10.0");
         const builtDlls = fs.existsSync(binDir)
           ? fs.readdirSync(binDir).filter((f) => f.endsWith(".dll"))
           : [];
@@ -406,7 +408,7 @@ describe.skipIf(!ENABLED)(
           stdio: "inherit",
           timeout: 180_000,
         });
-        const binDir = path.join(proj, "bin", "Debug", "net10.0");
+        const binDir = path.join(proj, "Host", "bin", "Debug", "net10.0");
         const builtDlls = fs.existsSync(binDir)
           ? fs.readdirSync(binDir).filter((f) => f.endsWith(".dll"))
           : [];
@@ -447,7 +449,7 @@ describe.skipIf(!ENABLED)(
           stdio: "inherit",
           timeout: 180_000,
         });
-        const binDir = path.join(proj, "bin", "Debug", "net10.0");
+        const binDir = path.join(proj, "Host", "bin", "Debug", "net10.0");
         const builtDlls = fs.existsSync(binDir)
           ? fs.readdirSync(binDir).filter((f) => f.endsWith(".dll"))
           : [];
@@ -483,7 +485,7 @@ describe.skipIf(!ENABLED)(
           stdio: "inherit",
           timeout: 180_000,
         });
-        const binDir = path.join(proj, "bin", "Debug", "net10.0");
+        const binDir = path.join(proj, "Host", "bin", "Debug", "net10.0");
         const builtDlls = fs.existsSync(binDir)
           ? fs.readdirSync(binDir).filter((f) => f.endsWith(".dll"))
           : [];
@@ -530,7 +532,7 @@ describe.skipIf(!ENABLED)(
           stdio: "inherit",
           timeout: 180_000,
         });
-        const binDir = path.join(proj, "bin", "Debug", "net10.0");
+        const binDir = path.join(proj, "Host", "bin", "Debug", "net10.0");
         const builtDlls = fs.existsSync(binDir)
           ? fs.readdirSync(binDir).filter((f) => f.endsWith(".dll"))
           : [];
@@ -569,7 +571,7 @@ describe.skipIf(!ENABLED)(
           stdio: "inherit",
           timeout: 180_000,
         });
-        const binDir = path.join(proj, "bin", "Debug", "net10.0");
+        const binDir = path.join(proj, "Host", "bin", "Debug", "net10.0");
         const builtDlls = fs.existsSync(binDir)
           ? fs.readdirSync(binDir).filter((f) => f.endsWith(".dll"))
           : [];
@@ -607,7 +609,7 @@ describe.skipIf(!ENABLED)(
           stdio: "inherit",
           timeout: 180_000,
         });
-        const binDir = path.join(proj, "bin", "Debug", "net10.0");
+        const binDir = path.join(proj, "Host", "bin", "Debug", "net10.0");
         const builtDlls = fs.existsSync(binDir)
           ? fs.readdirSync(binDir).filter((f) => f.endsWith(".dll"))
           : [];
@@ -641,7 +643,7 @@ describe.skipIf(!ENABLED)(
           stdio: "inherit",
           timeout: 180_000,
         });
-        const binDir = path.join(proj, "bin", "Debug", "net10.0");
+        const binDir = path.join(proj, "Host", "bin", "Debug", "net10.0");
         const builtDlls = fs.existsSync(binDir)
           ? fs.readdirSync(binDir).filter((f) => f.endsWith(".dll"))
           : [];
@@ -674,7 +676,7 @@ describe.skipIf(!ENABLED)(
           stdio: "inherit",
           timeout: 180_000,
         });
-        const binDir = path.join(proj, "bin", "Debug", "net10.0");
+        const binDir = path.join(proj, "Host", "bin", "Debug", "net10.0");
         const builtDlls = fs.existsSync(binDir)
           ? fs.readdirSync(binDir).filter((f) => f.endsWith(".dll"))
           : [];
@@ -708,7 +710,7 @@ describe.skipIf(!ENABLED)(
           stdio: "inherit",
           timeout: 180_000,
         });
-        const binDir = path.join(proj, "bin", "Debug", "net10.0");
+        const binDir = path.join(proj, "Host", "bin", "Debug", "net10.0");
         const builtDlls = fs.existsSync(binDir)
           ? fs.readdirSync(binDir).filter((f) => f.endsWith(".dll"))
           : [];
@@ -747,7 +749,7 @@ describe.skipIf(!ENABLED)(
           stdio: "inherit",
           timeout: 180_000,
         });
-        const binDir = path.join(proj, "bin", "Debug", "net10.0");
+        const binDir = path.join(proj, "Host", "bin", "Debug", "net10.0");
         const builtDlls = fs.existsSync(binDir)
           ? fs.readdirSync(binDir).filter((f) => f.endsWith(".dll"))
           : [];
@@ -798,7 +800,7 @@ describe.skipIf(!ENABLED)(
           stdio: "inherit",
           timeout: 180_000,
         });
-        const binDir = path.join(proj, "bin", "Debug", "net10.0");
+        const binDir = path.join(proj, "Host", "bin", "Debug", "net10.0");
         const builtDlls = fs.existsSync(binDir)
           ? fs.readdirSync(binDir).filter((f) => f.endsWith(".dll"))
           : [];
@@ -836,7 +838,7 @@ describe.skipIf(!ENABLED)(
           stdio: "inherit",
           timeout: 180_000,
         });
-        const binDir = path.join(proj, "bin", "Debug", "net10.0");
+        const binDir = path.join(proj, "Host", "bin", "Debug", "net10.0");
         const builtDlls = fs.existsSync(binDir)
           ? fs.readdirSync(binDir).filter((f) => f.endsWith(".dll"))
           : [];
@@ -883,7 +885,7 @@ describe.skipIf(!ENABLED)(
           stdio: "inherit",
           timeout: 180_000,
         });
-        const binDir = path.join(proj, "bin", "Debug", "net10.0");
+        const binDir = path.join(proj, "Host", "bin", "Debug", "net10.0");
         const builtDlls = fs.existsSync(binDir)
           ? fs.readdirSync(binDir).filter((f) => f.endsWith(".dll"))
           : [];
@@ -933,7 +935,7 @@ describe.skipIf(!ENABLED)(
           stdio: "inherit",
           timeout: 180_000,
         });
-        const binDir = path.join(proj, "bin", "Debug", "net10.0");
+        const binDir = path.join(proj, "Host", "bin", "Debug", "net10.0");
         const builtDlls = fs.existsSync(binDir)
           ? fs.readdirSync(binDir).filter((f) => f.endsWith(".dll"))
           : [];
@@ -967,8 +969,8 @@ describe.skipIf(!ENABLED)(
         const proj = path.join(outDir, "api");
         // The alias itself — a `global using`, so it holds in every emitted file
         // rather than only where an import list happens to mention it.
-        expect(dotnetDiskText(proj, "Domain/Ids/CustomerId.cs")).toContain(
-          "global using CustomerId = Api.Domain.Ids.PartyId;",
+        expect(fs.readFileSync(path.join(proj, "Host", "GlobalUsings.cs"), "utf8")).toContain(
+          "global using CustomerId = global::Api.Parties.Contracts.PartyId;",
         );
         // …and the root's own id is still a real struct, not an alias to itself.
         expect(dotnetDiskText(proj, "Domain/Ids/PartyId.cs")).toContain(
@@ -1292,10 +1294,15 @@ describe.skipIf(!ENABLED)(
         );
         const proj = path.join(outDir, "api");
         // A distinct per-context event-record entity — NOT one shared `EventRecord.cs`.
-        const events = path.join(proj, "Infrastructure", "Persistence", "Events");
-        expect(fs.existsSync(path.join(events, "AlphaEventRecord.cs"))).toBe(true);
-        expect(fs.existsSync(path.join(events, "BetaEventRecord.cs"))).toBe(true);
-        expect(fs.existsSync(path.join(events, "EventRecord.cs"))).toBe(false);
+        // Each context's record sits in its own project.
+        const events = (ctx: string): string => path.join(proj, ctx, "Infrastructure", "Events");
+        expect(fs.existsSync(path.join(events("Alpha"), "AlphaEventRecord.cs"))).toBe(true);
+        expect(fs.existsSync(path.join(events("Beta"), "BetaEventRecord.cs"))).toBe(true);
+        expect(
+          fs
+            .readdirSync(proj, { recursive: true })
+            .some((f) => String(f).endsWith(`${path.sep}EventRecord.cs`)),
+        ).toBe(false);
         execSync(`dotnet restore --nologo`, { cwd: proj, stdio: "inherit", timeout: 240_000 });
         execSync(`dotnet build --no-restore --nologo /warnaserror`, {
           cwd: proj,
@@ -1338,7 +1345,7 @@ describe.skipIf(!ENABLED)(
           stdio: "inherit",
           timeout: 180_000,
         });
-        const binDir = path.join(proj, "bin", "Debug", "net10.0");
+        const binDir = path.join(proj, "Host", "bin", "Debug", "net10.0");
         const builtDlls = fs.existsSync(binDir)
           ? fs.readdirSync(binDir).filter((f) => f.endsWith(".dll"))
           : [];
@@ -1378,7 +1385,7 @@ describe.skipIf(!ENABLED)(
           stdio: "inherit",
           timeout: 180_000,
         });
-        const binDir = path.join(proj, "bin", "Debug", "net10.0");
+        const binDir = path.join(proj, "Host", "bin", "Debug", "net10.0");
         const builtDlls = fs.existsSync(binDir)
           ? fs.readdirSync(binDir).filter((f) => f.endsWith(".dll"))
           : [];
@@ -1420,7 +1427,7 @@ describe.skipIf(!ENABLED)(
           stdio: "inherit",
           timeout: 180_000,
         });
-        const binDir = path.join(proj, "bin", "Debug", "net10.0");
+        const binDir = path.join(proj, "Host", "bin", "Debug", "net10.0");
         const builtDlls = fs.existsSync(binDir)
           ? fs.readdirSync(binDir).filter((f) => f.endsWith(".dll"))
           : [];
@@ -1461,7 +1468,7 @@ describe.skipIf(!ENABLED)(
           stdio: "inherit",
           timeout: 180_000,
         });
-        const binDir = path.join(proj, "bin", "Debug", "net10.0");
+        const binDir = path.join(proj, "Host", "bin", "Debug", "net10.0");
         const builtDlls = fs.existsSync(binDir)
           ? fs.readdirSync(binDir).filter((f) => f.endsWith(".dll"))
           : [];
@@ -1504,7 +1511,7 @@ describe.skipIf(!ENABLED)(
           stdio: "inherit",
           timeout: 180_000,
         });
-        const binDir = path.join(proj, "bin", "Debug", "net10.0");
+        const binDir = path.join(proj, "Host", "bin", "Debug", "net10.0");
         const builtDlls = fs.existsSync(binDir)
           ? fs.readdirSync(binDir).filter((f) => f.endsWith(".dll"))
           : [];

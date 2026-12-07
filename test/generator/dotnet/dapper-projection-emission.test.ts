@@ -93,7 +93,7 @@ describe("Dapper folded-projection read controller", () => {
     // fold store persists).
     expect(rd).toContain("private sealed class OrderBoardDbRow");
     expect(rd).toContain(
-      "private static global::D.Platform.Persistence.Projections.OrderBoardRow MapOrderBoard(OrderBoardDbRow r)",
+      "private static global::D.Orders.Infrastructure.Projections.OrderBoardRow MapOrderBoard(OrderBoardDbRow r)",
     );
     expect(rd).toContain("OrderRef = new OrderId(r.order_ref),");
     // non-key columns are nullable read-model columns → nullable Row DTO fields

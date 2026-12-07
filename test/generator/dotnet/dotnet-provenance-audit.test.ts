@@ -116,7 +116,7 @@ describe("dotnet provenance runtime", () => {
       "public DbSet<ProvenanceRecord> ProvenanceRecords => Set<ProvenanceRecord>();",
     );
     expect(ctx).toContain(
-      "new Api.Platform.Persistence.Configurations.ProvenanceRecordConfiguration()",
+      "new global::Api.Platform.Persistence.Configurations.ProvenanceRecordConfiguration()",
     );
   });
 

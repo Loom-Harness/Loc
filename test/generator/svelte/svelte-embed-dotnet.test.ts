@@ -42,18 +42,18 @@ system EmbedShop {
 describe("dotnet hosts a svelte ui (fullstack embed)", () => {
   it("emits the SvelteKit project under ClientApp/ with same-origin api config", async () => {
     const out = await generateSystemFiles(SRC);
-    expect(out.has("app/Host/ClientApp/svelte.config.js")).toBe(true);
-    expect(out.has("app/Host/ClientApp/src/routes/(app)/customers/+page.svelte")).toBe(true);
-    expect(out.get("app/Host/ClientApp/src/lib/api/config.ts")).toContain('?? "/api"');
+    expect(out.has("app/ClientApp/svelte.config.js")).toBe(true);
+    expect(out.has("app/ClientApp/src/routes/(app)/customers/+page.svelte")).toBe(true);
+    expect(out.get("app/ClientApp/src/lib/api/config.ts")).toContain('?? "/api"');
     // Host-owned shell files are filtered (the .NET Dockerfile owns
     // the SPA build); the .gitignore covers the SvelteKit outputs.
-    expect(out.has("app/Host/ClientApp/Dockerfile")).toBe(false);
-    expect(out.get("app/Host/ClientApp/.gitignore")).toContain(".svelte-kit");
+    expect(out.has("app/ClientApp/Dockerfile")).toBe(false);
+    expect(out.get("app/ClientApp/.gitignore")).toContain(".svelte-kit");
     // The host Dockerfile copies the SvelteKit `build/` output (not
     // the react `dist/`) into wwwroot.
     expect(out.get("app/Dockerfile")).toContain("COPY --from=spa-build /spa/build ./wwwroot");
     // The svelte default pack rides the embed.
-    expect(out.get("app/Host/ClientApp/package.json")).toContain('"@tanstack/svelte-query"');
+    expect(out.get("app/ClientApp/package.json")).toContain('"@tanstack/svelte-query"');
   });
 
   // The SRC above IS the sugar form — `framework: svelte` on the `ui`

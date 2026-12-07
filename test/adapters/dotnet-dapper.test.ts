@@ -406,7 +406,7 @@ system D {
     const ports = dotnetFile(files, "api/Infrastructure/Persistence/DapperPersistencePorts.cs")!;
     expect(ports).toBeDefined();
     expect(ports).toContain(
-      "public sealed class DapperWStateStore : ISagaStateStore<global::Api.Platform.Persistence.Workflows.WState>",
+      "public sealed class DapperWStateStore : ISagaStateStore<global::Api.O.Infrastructure.Workflows.WState>",
     );
     expect(ports).toContain("private readonly NpgsqlDataSource _db;");
     expect(ports).toContain("public sealed class DapperUnitOfWork : IUnitOfWork");
@@ -425,9 +425,9 @@ system D {
     // Program.cs binds the closed Dapper port + the saga store (no open generics).
     const program = dotnetFile(files, "api/Program.cs")!;
     expect(program).toContain(
-      "builder.Services.AddScoped<Api.Kernel.IUnitOfWork, Api.Platform.Persistence.DapperUnitOfWork>();",
+      "builder.Services.AddScoped<Api.Kernel.IUnitOfWork, Api.Host.Persistence.DapperUnitOfWork>();",
     );
-    expect(program).toContain("Api.Platform.Persistence.DapperWStateStore>();");
+    expect(program).toContain("Api.Host.Persistence.DapperWStateStore>();");
   });
 
   it("accepts a durable channel; emits the Dapper outbox dispatcher + relay + _outbox DDL", async () => {
@@ -501,7 +501,7 @@ system D {
     const ports = dotnetFile(files, "api/Infrastructure/Persistence/DapperPersistencePorts.cs")!;
     // Per-context Dapper event store over the shared <ctx>_events log.
     expect(ports).toContain(
-      "public sealed class DapperOEventRecordStore : IWorkflowEventStore<global::Api.Platform.Persistence.Events.OEventRecord>",
+      "public sealed class DapperOEventRecordStore : IWorkflowEventStore<global::Api.O.Infrastructure.Events.OEventRecord>",
     );
     expect(ports).toContain("FROM o_events WHERE stream_type = @streamType");
     // The persistence-neutral event-record POCO is reused (no EF config).

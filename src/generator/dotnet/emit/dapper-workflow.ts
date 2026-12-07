@@ -444,21 +444,16 @@ function renderDapperPersistencePorts(
   );
 }
 
-/** Emit every Dapper workflow / projection / event-log INFRASTRUCTURE file on
- *  the dapper branch: the persistence-neutral row POCOs (workflow-state,
- *  projection-row, per-context event-record — reused verbatim from the EF
- *  emitters, minus their `IEntityTypeConfiguration`) plus the Dapper port
- *  adapters.  The EF-only configs / AppDbContext are NOT emitted. */
-export function emitDapperWorkflowInfra(
+/** Emit the persistence-neutral row POCOs of ONE context on the dapper branch
+ *  (workflow-state, projection-row, event-record — reused verbatim from the EF
+ *  emitters, minus their `IEntityTypeConfiguration`): they name the context's
+ *  types, so they live with it. */
+export function emitDapperWorkflowRows(
   ns: string,
   workflows: readonly WorkflowIR[],
   projections: readonly ProjectionIR[],
   eventLogContextNames: readonly string[],
-  vos: ValueObjectScope,
   out: Map<string, string>,
-  /** A routed handler answers an expected failure, so it needs the unit of
-   *  work the ports file provides even with no workflow or projection. */
-  entryResults = false,
 ): void {
   for (const ctxName of eventLogContextNames) {
     out.set(
@@ -479,6 +474,22 @@ export function emitDapperWorkflowInfra(
       renderProjectionRowEntity(proj, ns),
     );
   }
+}
+
+/** Emit the deployable's Dapper port adapters (one closed adapter per
+ *  workflow / projection / event-log context, plus the unit of work).  The EF-
+ *  only configs / AppDbContext are NOT emitted. */
+export function emitDapperWorkflowPorts(
+  ns: string,
+  workflows: readonly WorkflowIR[],
+  projections: readonly ProjectionIR[],
+  eventLogContextNames: readonly string[],
+  vos: ValueObjectScope,
+  out: Map<string, string>,
+  /** A routed handler answers an expected failure, so it needs the unit of
+   *  work the ports file provides even with no workflow or projection. */
+  entryResults = false,
+): void {
   if (workflows.length > 0 || projections.length > 0 || entryResults) {
     out.set(
       `${ROLE_ROOT.Infrastructure}/Persistence/DapperPersistencePorts.cs`,
