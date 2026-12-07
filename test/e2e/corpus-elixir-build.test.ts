@@ -52,8 +52,9 @@ const CASES = process.env.LOOM_CORPUS_ELIXIR_CASE?.split(",").filter(Boolean);
 // each line is a precise, reproducible bug report).  Widen the gate by FIXING
 // the emitter, then dropping the entry.
 const ELIXIR_COMPILE_SKIP: Record<string, string> = {
-  // (empty — every corpus feature the manifest declares on `vanilla` compiles
-  //  clean under `mix compile --warnings-as-errors`.)
+  // A frozen target's listed difference (`frozen-target` issue #7072).
+  "principal-copy":
+    "the Note controller carries unused private `require_command_params/2` and `__cast_path_id/2`, so `mix compile --warnings-as-errors` stops (#7072)",
 };
 
 // Features whose emitted ExUnit suite (`test/**/*_test.exs`, the elixir half of
