@@ -48,6 +48,7 @@ import { tsImportSlot, tsNamed } from "../../_imports/ts.js";
 import { renderHonoBaseLogCall, renderHonoLogCall } from "../../_obs/render-hono.js";
 import { CHAIN_MANIFEST } from "../../_persistence/chain-folders.js";
 import { baseRoutesImports, baseRoutesMount } from "../base-reader-builder.js";
+import { drizzleScopeFnName } from "../repository-find-predicate.js";
 import { savePreconditionArmLines } from "../save-precondition-arm.js";
 import { T, TT } from "../ts-symbols.js";
 import { tsNotFoundThrow, tsSentence } from "../wire-policy-ts.js";
@@ -169,19 +170,19 @@ function renderTestResetRoute(usingMikro: boolean, hasSeeds: boolean): string[] 
   ];
 }
 
-/** The lookup `membershipRoleMiddleware` is given: the role of the user's
- *  active membership row in an org, or null.  It reads the table directly
- *  rather than through the repository — the org it names is the request's
- *  operating org, and the row's own tenant column is matched here, so the
- *  tenant floor adds nothing a second time. */
+/** The registry-style object `membershipRoleMiddleware` is given: `roleOf` reads
+ *  the role of the user's active membership row in the request's operating org,
+ *  or null.  Under drizzle it reads through the aggregate's own read scope — the
+ *  tenant floor, which is the operating org — like every other read of the table. */
 function renderMembershipRoleLookup(plan: MembershipRolePlan, usingMikro: boolean): string {
   const { aggregate: agg } = plan;
   if (usingMikro) {
-    const row = ref(tsNamed("~/db/entities", `${agg.name}Row`));
-    return `async (userId, org) => (await db.fork().findOne(${row}, { ${plan.tenantField}: org, ${plan.userField}: userId, ${plan.statusField}: ${JSON.stringify(plan.activeValue)} }))?.${plan.roleField} ?? null`;
+    const row = JSON.stringify(`${agg.name}Row`);
+    return `{\n    async roleOf(userId, org) {\n      return (await db.fork().findOne<{ ${plan.roleField}: string }>(${row}, { ${plan.tenantField}: org, ${plan.userField}: userId, ${plan.statusField}: ${JSON.stringify(plan.activeValue)} }))?.${plan.roleField} ?? null;\n    },\n  }`;
   }
   const t = `${T.schema}.${lowerFirst(plural(agg.name))}`;
-  return `async (userId, org) => (await db.select({ role: ${t}.${plan.roleField} }).from(${t}).where(${T.and}(${T.eq}(${t}.${plan.tenantField}, org), ${T.eq}(${t}.${plan.userField}, userId), ${T.eq}(${t}.${plan.statusField}, ${JSON.stringify(plan.activeValue)}))).limit(1))[0]?.role ?? null`;
+  const scope = ref(tsNamed("~/db/read-scopes", drizzleScopeFnName(agg)));
+  return `{\n    async roleOf(userId) {\n      return (await db.select({ role: ${t}.${plan.roleField} }).from(${t}).where(${T.and}(${T.eq}(${t}.${plan.userField}, userId), ${T.eq}(${t}.${plan.statusField}, ${JSON.stringify(plan.activeValue)}), ${scope}())).limit(1))[0]?.role ?? null;\n    },\n  }`;
 }
 
 export function renderHttpIndex(

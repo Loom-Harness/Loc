@@ -27,6 +27,7 @@
     "find GET /api/orgs": "sharedTenancyIdentity",
     "create POST /api/members": "sharedTenancyIdentity",
     "operation POST /api/members/{id}/erase": "sharedTenancyIdentity",
+    "operation POST /api/members/{id}/rename": "sharedTenancyIdentity",
     "getById GET /api/members/{id}": "maskIsNotAStatus",
     "find GET /api/members": "maskIsNotAStatus"
   },
@@ -79,8 +80,8 @@
       "why": "bare `null` literals (the erase operation's `email := null`, and one synthesised beside it): the pass types them never?, the IR's untyped null literal carries the string placeholder"
     },
     "unknown{no-rule}": {
-      "n": 1,
-      "why": "the `page: { offset, limit }` object literal of the fan-out's paged repository read: the pass has no rule for it",
+      "n": 4,
+      "why": "the `page: { offset, limit }` object literal of the fan-out's paged repository read, and the three rows of the first-administrator seed dataset: the pass has no rule for either",
       "issue": "#5931"
     }
   }

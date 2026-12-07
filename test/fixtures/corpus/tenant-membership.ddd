@@ -29,9 +29,9 @@ system Mem {
       }
 
       seed default raw {
-        Member { id: "00000000-0000-4000-8000-000000000001", tenantId: "acme", user: "admin", role: "admin", name: "Admin", email: null, status: "active" }
-        Member { id: "00000000-0000-4000-8000-000000000002", tenantId: "globex", user: "admin", role: "admin", name: "Admin", email: null, status: "active" }
-        Member { id: "00000000-0000-4000-8000-000000000003", tenantId: "acme", user: "anon", role: "viewer", name: "Anon", email: null, status: "active" }
+        Member { id: "00000000-0000-4000-8000-000000000001", tenantId: "acme", user: "admin", role: "admin", name: "Admin", status: "active" }
+        Member { id: "00000000-0000-4000-8000-000000000002", tenantId: "globex", user: "admin", role: "admin", name: "Admin", status: "active" }
+        Member { id: "00000000-0000-4000-8000-000000000003", tenantId: "acme", user: "anon", role: "viewer", name: "Anon", status: "active" }
       }
 
       policy {

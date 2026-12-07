@@ -36,7 +36,7 @@ export const LAYOUT_PINS: Readonly<
       "src/generator/typescript/emit/mikroorm-entities.ts": 1,
       "src/generator/typescript/emit/mikroorm-event-sourced.ts": 8,
       "src/generator/typescript/emit/mikroorm-relational.ts": 7,
-      "src/generator/typescript/emit/routes.ts": 12,
+      "src/generator/typescript/emit/routes.ts": 13,
       "src/generator/typescript/emit/schema.ts": 1,
       "src/generator/typescript/emit/seed.ts": 8,
       "src/generator/typescript/emit/tests.ts": 4,

@@ -20,7 +20,9 @@
 // the result was copied on purpose, so the result is JSON-exact — it equals
 // its own `JSON.parse(JSON.stringify(…))`.
 
+import { PRINCIPAL_ROLE } from "../../util/principal.js";
 import { createRequestRecord } from "../plan/create-request.js";
+import { membershipRole } from "../plan/membership-role.js";
 import { createWireInvariants, operationWireInvariants } from "../plan/wire-invariants.js";
 import { pagedReturn, pagedSortDefault } from "../stdlib/generics.js";
 import type {
@@ -438,6 +440,11 @@ export function buildFrontendContract(
 ): FrontendContract {
   const at = `system ${sys.name}`;
   const contexts = exposedContexts(sys);
+  // A membership role is not a session claim: the session probe never carries
+  // it unless the `user { }` block declares `role`, so a gate reading it is the
+  // server's to decide.
+  const serverOnlyRole =
+    membershipRole(sys) !== undefined && !sys.user?.fields.some((f) => f.name === PRINCIPAL_ROLE);
 
   const responses: ContractResponse[] = [];
   const claimed = new Set<string>();
@@ -461,7 +468,7 @@ export function buildFrontendContract(
         responses.push(as(responseRule, r, `${at}.responses.${r.name}`));
       }
     }
-    operations.push(...contractOperations(ctx, at));
+    operations.push(...contractOperations(ctx, at, serverOnlyRole));
     for (const agg of ctx.aggregates) {
       const repo = ctx.repositories.find((r) => r.aggregateName === agg.name);
       aggregates.push(
@@ -776,23 +783,33 @@ export function renderFrontendContract(contract: FrontendContract): string {
 export function contractOperations(
   ctx: EnrichedBoundedContextIR,
   at = `context ${ctx.name}`,
+  serverOnlyRole = false,
 ): ContractOperation[] {
   return deriveContextOperations(ctx).map((op) => {
     const agg = ctx.aggregates.find((a) => a.name === op.aggregate);
     return as<ContractOperation>(
       operationRule,
-      { ...op, ...operationFacts(op, agg), ...(agg ? createFacts(op, ctx, agg) : {}) },
+      {
+        ...op,
+        ...operationFacts(op, agg, serverOnlyRole),
+        ...(agg ? createFacts(op, ctx, agg) : {}),
+      },
       `${at}.operations.${op.id}`,
     );
   });
 }
 
 /** What a client needs about the domain operation behind `op`. */
-function operationFacts(op: ApiOperationIR, agg: AggregateIR | undefined): OperationFacts {
+function operationFacts(
+  op: ApiOperationIR,
+  agg: AggregateIR | undefined,
+  serverOnlyRole: boolean,
+): OperationFacts {
   const domain = op.operation;
   if (!domain) return {};
   const optional = [...maskedPatchParams(domain)];
-  const clientGates = op.kind === "operation" ? clientActionGates(domain) : undefined;
+  const clientGates =
+    op.kind === "operation" ? clientActionGates(domain, serverOnlyRole) : undefined;
   const paramDefaults =
     op.kind === "operation"
       ? domain.params.flatMap((p) => (p.default ? [{ name: p.name, value: p.default }] : []))

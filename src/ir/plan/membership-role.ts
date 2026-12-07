@@ -13,13 +13,7 @@
 // lookup; each backend only renders the lookup.
 
 import { PRINCIPAL_ROLE, TENANT_MEMBERSHIP_CAPABILITY } from "../../util/principal.js";
-import type {
-  AggregateIR,
-  BoundedContextIR,
-  ExprIR,
-  RepositoryIR,
-  SystemIR,
-} from "../types/loom-ir.js";
+import type { AggregateIR, BoundedContextIR, RepositoryIR, SystemIR } from "../types/loom-ir.js";
 import { TENANT_OWNED_TENANT_ID_FIELD } from "../util/tenant-stance.js";
 import type { EntrySurface } from "./entry-surface.js";
 
@@ -77,14 +71,4 @@ export function membershipRoleExemptRoutes(surface: EntrySurface, sys: SystemIR)
     out.push(`${e.trigger.method.toUpperCase()} ${e.trigger.path}`);
   }
   return out;
-}
-
-/** Is `e` the read `currentUser.role`? */
-export function isPrincipalRoleRead(e: ExprIR): boolean {
-  return (
-    e.kind === "member" &&
-    e.member === PRINCIPAL_ROLE &&
-    e.receiver.kind === "ref" &&
-    e.receiver.refKind === "current-user"
-  );
 }

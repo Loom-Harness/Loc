@@ -428,6 +428,10 @@ function tsClassify(label: string): ReadKind | undefined {
       // (boot.ts `registerOrgRegistry`): it must carry the registry's full
       // read scope, exactly like a by-id read.
       "canread",
+      // The membership lookup behind `currentUser.role`
+      // (`membershipRoleMiddleware`): the membership table read through its
+      // own read scope, like a by-id read.
+      "roleof",
     ].includes(l)
   )
     return "root";

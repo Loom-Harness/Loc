@@ -35,6 +35,7 @@ import {
 } from "../types/loom-ir.js";
 import { canonicalCreate, canonicalDestroy } from "./canonical-lifecycle.js";
 import { isMergePatchUpdate } from "./merge-patch.js";
+import { isPrincipalRoleRead } from "./system-principal.js";
 import {
   walkExprDeep,
   walkStmtExprsDeep,
@@ -408,7 +409,12 @@ export function operationActionGates(op: OperationIR): ExprIR[] {
  *  record, a param).  Only such a gate can be decided in the browser, from the
  *  verified session claims; a frontend hides the trigger on it and keeps every
  *  other trigger visible, leaving the gate to the backend. */
-export function clientActionGates(op: OperationIR): ExprIR[] | undefined {
+export function clientActionGates(
+  op: OperationIR,
+  /** `currentUser.role` is read server-side only: the session probe does not
+   *  carry it (a role taken from a tenant membership with no `role` claim). */
+  serverOnlyRole = false,
+): ExprIR[] | undefined {
   const gates = operationActionGates(op);
   if (gates.length === 0) return undefined;
   const clientOnly = gates.every((g) => {
@@ -417,6 +423,7 @@ export function clientActionGates(op: OperationIR): ExprIR[] | undefined {
       if (e.kind === "ref" && e.refKind !== "current-user" && e.refKind !== "enum-value") {
         ok = false;
       }
+      if (serverOnlyRole && isPrincipalRoleRead(e)) ok = false;
     });
     return ok;
   });

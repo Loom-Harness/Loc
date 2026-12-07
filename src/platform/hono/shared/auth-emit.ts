@@ -690,14 +690,17 @@ function malformedDevClaims(c: Context, detail: string) {
  *  and the route's own gate decides. */
 export const MEMBERSHIP_ROLE_EXEMPT_ROUTES: ReadonlySet<string> = new Set(${JSON.stringify(membershipExempt)});
 
-/** The role of \`userId\`'s active membership in \`org\`, or null. */
-export type MembershipRoleLookup = (userId: string, org: string) => Promise<string | null>;
+/** The membership read, bound to the database by \`createApp\`: the role of
+ *  \`userId\`'s active membership in \`org\` (the request's operating org), or null. */
+export interface MembershipRoles {
+  roleOf(userId: string, org: string): Promise<string | null>;
+}
 
 /** Binds \`currentUser.role\` to the caller's active membership in the operating
  *  org; the token's own role claim is never read.  A caller with no active
  *  membership there is refused 403 (RFC 7807), whether or not the request reads
  *  the role, except on \`MEMBERSHIP_ROLE_EXEMPT_ROUTES\`. */
-export function membershipRoleMiddleware(roleOf: MembershipRoleLookup) {
+export function membershipRoleMiddleware(roles: MembershipRoles) {
   return createMiddleware<{ Variables: { currentUser: User } }>(async (c, next) => {
     const user = c.get("currentUser");
     if (!user) {
@@ -705,7 +708,7 @@ export function membershipRoleMiddleware(roleOf: MembershipRoleLookup) {
       return;
     }
     const org = ${membershipOrgExpr};
-    const role = user.isSystem === true || org === "" ? null : await roleOf(String(user.${membershipIdField}), org);
+    const role = user.isSystem === true || org === "" ? null : await roles.roleOf(String(user.${membershipIdField}), org);
     if (role === null) {
       const exempt = matchedRoutes(c).some(
         (r) => r.method !== "ALL" && MEMBERSHIP_ROLE_EXEMPT_ROUTES.has(routeKey(r.method, r.path)),
