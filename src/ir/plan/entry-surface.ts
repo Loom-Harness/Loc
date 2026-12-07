@@ -650,9 +650,11 @@ export function entrySurface(args: EntrySurfaceArgs): EntrySurface {
       "none",
     );
   }
-  if (plan.consumesFromBroker) {
+  if (plan.runsBrokerConsumer) {
     for (const b of plan.uniqueBindings) {
-      if (!b.events.some((e) => plan.brokerConsumedEvents.has(e))) continue;
+      const consumed = (e: string): boolean =>
+        plan.brokerConsumedEvents.has(e) || plan.streamedFromBroker.has(e);
+      if (!b.events.some(consumed)) continue;
       internal("brokerConsumer", { via: "channel", channel: b.channelName }, {});
     }
   }

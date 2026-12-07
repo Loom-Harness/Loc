@@ -9,6 +9,7 @@ import {
   validateApplicationHandlers,
   validateRoutes,
   validateServedApiContexts,
+  validateServedRouteDuplicates,
   validateUnservedApis,
 } from "./checks/api-checks.js";
 import {
@@ -105,6 +106,7 @@ import {
   validateAuditedOperationSupport,
   validateAuth,
   validateAuthUiFramework,
+  validateBrowserBackplane,
   validateChannelWiring,
   validateColumnlessProjectionSources,
   validateComponentChildrenSupport,
@@ -268,6 +270,7 @@ export function validateLoomModel(
     validateSystem(sys, diags);
     validateUnservedApis(sys, diags);
     validateServedApiContexts(sys, diags);
+    validateServedRouteDuplicates(sys, diags);
     // A custom `design:` pack is loaded and checked here, when the host can
     // read it — the loader would otherwise be the first to find its defects.
     validateCustomDesignPacks(sys, options.designPacks, diags);
@@ -287,6 +290,7 @@ export function validateLoomModel(
     validateCacheTopology(sys, diags);
     validateFileFieldObjectStorage(sys, diags);
     validateChannelWiring(sys, diags);
+    validateBrowserBackplane(sys, diags);
     validateSavingShapeSupport(sys, diags);
     validateVanillaDocumentScope(sys, diags);
     validateElixirInvariantCoverage(sys, diags);

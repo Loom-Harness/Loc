@@ -1,0 +1,36 @@
+// The browser backplane checks (browser-backplane.mjs, ruling 797): an event a
+// `delivery: broadcast` channel carries, bound to a broker by a listed
+// `channelSource`, reaches the browser stream of every replica.  The model has
+// no server-side listener: only browsers listen to `OrderPlaced`.
+system BrowserBackplane {
+  subdomain Sales {
+    context Orders {
+      aggregate Order {
+        customerId: string
+        status: string = "Draft"
+        create(customerId: string) { }
+        operation place() {
+          precondition status == "Draft"
+          status := "Placed"
+          emit OrderPlaced { order: id }
+        }
+      }
+      repository Orders for Order { }
+      event OrderPlaced { order: Order id }
+      channel Live { carries: OrderPlaced  delivery: broadcast  retention: ephemeral }
+    }
+  }
+  api OrdersApi from Sales
+  storage pg { type: postgres }
+  storage bus { type: redis }
+  resource ordersState { for: Orders, kind: state, use: pg }
+  channelSource liveBus { for: Live, use: bus }
+  deployable d {
+    platform: node
+    contexts: [Orders]
+    dataSources: [ordersState]
+    channels: [liveBus]
+    serves: OrdersApi
+    port: 4000
+  }
+}

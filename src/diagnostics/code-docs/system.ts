@@ -80,4 +80,6 @@ export const anchors: Readonly<Record<string, string>> = {
   "loom.api-no-surface": "14-apis-storage-resources-channels.md#api",
   "loom.serves-context-unhosted":
     "14-apis-storage-resources-channels.md#serves-and-the-openapi-document",
+  "loom.serves-route-duplicate":
+    "14-apis-storage-resources-channels.md#serves-and-the-openapi-document",
 };
