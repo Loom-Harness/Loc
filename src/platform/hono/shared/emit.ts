@@ -1885,7 +1885,10 @@ export function generateTypeScriptForContexts(
   // A broker consumer runs when a hosted reactor, event-triggered create or
   // projection fold consumes an event a wired binding carries; a pure
   // producer skips the loop and the in-process dispatcher import.
-  const hasChannelConsumers = chPlan.consumesFromBroker;
+  // A deployable that streams a broker-carried event to browsers consumes it
+  // too: its own replicas' browsers get it through the consumer, as every
+  // other replica's do.
+  const hasChannelConsumers = chPlan.runsBrokerConsumer;
   // A tick whose channel this deployable binds to a broker is published
   // through the tee like any other event, so a consumer on another deployable
   // receives it; otherwise the scheduler keeps dispatching in-process.

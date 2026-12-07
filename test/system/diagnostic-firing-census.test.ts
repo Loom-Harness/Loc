@@ -5129,6 +5129,23 @@ system P {
       page Overview { route: "/ops/b" body: Stack { Heading { "B", level: 1 }, testid: "b" } }
     }`,
   ),
+  "loom.ui-event-single-replica": `
+system S {
+  subdomain Shipping { context Fulfillment {
+    aggregate Order { customerId: string }
+    repository Orders for Order { }
+    event OrderPlaced { order: Order id }
+    channel Lifecycle { carries: OrderPlaced  delivery: broadcast  retention: ephemeral }
+  } }
+  api FulfillmentApi from Shipping
+  ui WebApp {
+    api Fulfillment: FulfillmentApi
+    channel Orders: Fulfillment.Lifecycle
+    on Orders.OrderPlaced(e) { toast("placed") }
+    page Home { route: "/" body: Heading { "hi" } }
+  }
+  deployable backend { platform: node contexts: [Fulfillment] serves: FulfillmentApi port: 3000 }
+}`,
   "loom.ui-find-call-arity": uiPages(
     "",
     `    page Home {
