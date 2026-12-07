@@ -23,7 +23,7 @@ import {
   readDiscriminator,
   readScopeFor,
 } from "../enrich/read-scope.js";
-import type { AggregateIR, ExprIR } from "../types/loom-ir.js";
+import type { AggregateIR, BoundedContextIR, ExprIR } from "../types/loom-ir.js";
 import { exprUsesCurrentUser } from "../types/queries.js";
 import type { AggPool } from "../util/inheritance.js";
 import { isDenyFilter } from "../util/tenant-stance.js";
@@ -52,6 +52,19 @@ export function rowScopeRestrictions(
   opts: { ignoring?: ReadBypass } = {},
 ): ReadScope {
   return readScopeFor(agg, pool, opts);
+}
+
+/** The caller conditions under which a read of folded projection `projection`
+ *  (declared in `ctx`) drops its tenant floor: the `when` of every
+ *  `allow crossTenant on <projection> when …` rung.  A caller one admits reads
+ *  every tenant's fold rows; every other caller keeps the floor. */
+export function foldReadRungs(
+  projection: string,
+  ctx: Pick<BoundedContextIR, "policyReadLevels">,
+): ExprIR[] {
+  return (ctx.policyReadLevels ?? []).flatMap((l) =>
+    l.aggregate === projection && l.level === "crossTenant" && l.when ? [l.when] : [],
+  );
 }
 
 /** The TPH discriminator a read of `agg` is scoped by and a write of it stamps,
