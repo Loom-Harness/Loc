@@ -90,6 +90,10 @@ const DISAGREEMENTS: Readonly<Record<string, string>> = {
     "#6423",
   "test/fixtures/corpus/channels-broker-projection.ddd [python] unlisted get /api/realtime/events":
     "#6424",
+  "test/fixtures/corpus/channels-broker-redis.ddd [dotnet] unmounted start brokerConsumer": "#7053",
+  "test/fixtures/corpus/channels-broker-redis.ddd [java] unmounted start brokerConsumer": "#7053",
+  "test/fixtures/corpus/channels-broker-redis.ddd [python] unmounted start brokerConsumer": "#7053",
+  "test/fixtures/corpus/channels-broker-redis.ddd [elixir] unmounted start brokerConsumer": "#7053",
 };
 
 /** Narrows the sweep while iterating locally (a regex over the `.ddd` path);

@@ -31,11 +31,16 @@
 //                                  a send delivered through the command outbox
 //                                  (another deployable or storage) is refused
 //                                  until the outbox exists.
+//   loom.workflow-run-resume-unsupported
+//                                  a reaction that makes api calls keeps a run
+//                                  that resumes forward (`reactionRun`); a
+//                                  shape its first form records no path for
+//                                  is refused.
 // ---------------------------------------------------------------------------
 
 import { diagMessage } from "../../../diagnostics/messages.js";
 import { handlersOf } from "../../plan/command-bus.js";
-import { changesBetweenSteps } from "../../plan/workflow-run.js";
+import { changesBetweenSteps, reactionRun, reactionRunGaps } from "../../plan/workflow-run.js";
 import {
   type SendIR,
   sendDelivery,
@@ -112,6 +117,7 @@ export function validateWorkflowSends(loom: EnrichedLoomModel, diags: LoomDiagno
         if (sys) checkDelivery(body, ctx, sys, owner, where, diags);
       }
     }
+    for (const wf of ctx.workflows) checkReactionRuns(wf, ctx, sys, diags);
     for (const wf of commandWorkflowsOf(ctx))
       for (const st of changesBetweenSteps(wf, ctx, contexts))
         diags.push({
@@ -121,6 +127,69 @@ export function validateWorkflowSends(loom: EnrichedLoomModel, diags: LoomDiagno
           source: `${ctx.name}/${wf.name}`,
           origin: st.origin ?? wf.origin,
         });
+  }
+}
+
+/** A reaction that makes api calls keeps a run that resumes forward
+ *  (`reactionRun`); the shapes its first form cannot record are refused, and
+ *  so is a deployable whose persistence renders no run. */
+function checkReactionRuns(
+  wf: WorkflowIR,
+  ctx: BoundedContextIR,
+  sys: SystemIR | undefined,
+  diags: LoomDiagnostic[],
+): void {
+  const where = `${ctx.name}/${wf.name}`;
+  for (const on of wf.subscriptions) {
+    const owner = `workflow '${wf.name}' on(${on.event})`;
+    for (const g of reactionRunGaps(wf, on.event, on.param, ctx)) {
+      const refuse = (message: string): void => {
+        diags.push({
+          severity: "error",
+          code: "loom.workflow-run-resume-unsupported",
+          message,
+          source: where,
+          origin: g.stmt?.origin ?? wf.origin,
+        });
+      };
+      switch (g.gap) {
+        case "placement":
+          refuse(diagMessage("loom.workflow-run-resume-unsupported#placement", { owner }));
+          break;
+        case "stateful":
+          refuse(diagMessage("loom.workflow-run-resume-unsupported#stateful", { owner }));
+          break;
+        case "step-block":
+          refuse(diagMessage("loom.workflow-run-resume-unsupported#step-block", { owner }));
+          break;
+        case "aggregate-live":
+          refuse(
+            diagMessage("loom.workflow-run-resume-unsupported#aggregate-live", {
+              owner,
+              name: g.name ?? "",
+            }),
+          );
+          break;
+        default: {
+          const never: never = g.gap;
+          void never;
+        }
+      }
+    }
+    if (!sys || reactionRun(wf, on.event, on.param, ctx) === undefined) continue;
+    for (const d of sys.deployables) {
+      if (d.persistence !== "mikroorm" || !d.contextNames.includes(ctx.name)) continue;
+      diags.push({
+        severity: "error",
+        code: "loom.workflow-run-resume-unsupported",
+        message: diagMessage("loom.workflow-run-resume-unsupported#persistence", {
+          owner,
+          deployable: d.name,
+        }),
+        source: where,
+        origin: wf.origin,
+      });
+    }
   }
 }
 
@@ -338,18 +407,25 @@ function checkDelivery(
       if (inScope.has(send)) continue;
       const delivery = sendDelivery(send, sender, d, sys);
       if (delivery.kind !== "outbox") continue;
+      // Between deployables a workflow asks through the api and tells through
+      // events (ruling 783): a send to another deployable is never built.
       diags.push({
         severity: "error",
         code: "loom.workflow-send-outbox-unsupported",
-        message: diagMessage("loom.workflow-send-outbox-unsupported", {
-          owner,
-          record: `${send.context}.${send.record}`,
-          deployable: d.name,
-          why:
-            delivery.reason === "other-deployable"
-              ? `'${d.name}' does not host context '${send.context}'`
-              : `'${send.context}' keeps its state on storage '${delivery.storage}', not '${delivery.senderStorage}'`,
-        }),
+        message:
+          delivery.reason === "other-deployable"
+            ? diagMessage("loom.workflow-send-outbox-unsupported#other-deployable", {
+                owner,
+                record: `${send.context}.${send.record}`,
+                deployable: d.name,
+                context: send.context,
+              })
+            : diagMessage("loom.workflow-send-outbox-unsupported", {
+                owner,
+                record: `${send.context}.${send.record}`,
+                deployable: d.name,
+                why: `'${send.context}' keeps its state on storage '${delivery.storage}', not '${delivery.senderStorage}'`,
+              }),
         source: where,
         origin: send.origin,
       });

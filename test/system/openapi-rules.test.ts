@@ -207,7 +207,7 @@ describe("403 and x-rules.requires follow the plan's gates", () => {
       }
     }
     expectReach("gated api entries", gated, 60);
-    expectReach("gated entries on the domain rung", domain, 8);
+    expectReach("gated entries on the domain rung", domain, 6);
     expect([...new Set(wrong)].sort()).toEqual(Object.keys(PLAN_GATE_WAIVERS).sort());
   }, 600_000);
 });

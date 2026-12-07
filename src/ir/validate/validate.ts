@@ -8,6 +8,7 @@ import {
   validateApplicationHandlers,
   validateRoutes,
   validateServedApiContexts,
+  validateServedRouteDuplicates,
   validateUnservedApis,
 } from "./checks/api-checks.js";
 import {
@@ -26,6 +27,10 @@ import type { LoomDiagnostic } from "./checks/diagnostic.js";
 import { validateDomainServices } from "./checks/domain-service-checks.js";
 import { validateElixirMatchStatements } from "./checks/elixir-match-stmt-checks.js";
 import { validateEntityPartParams } from "./checks/entity-part-param-checks.js";
+import {
+  validateApplierMaskSources,
+  validateEventStreamReads,
+} from "./checks/event-stream-checks.js";
 import { validateExistsQuantifiers } from "./checks/exists-checks.js";
 import { validateFrozenTargets } from "./checks/frozen-target-checks.js";
 import { validateGatewayParts } from "./checks/gateway-checks.js";
@@ -96,6 +101,7 @@ import {
   validateAuditedOperationSupport,
   validateAuth,
   validateAuthUiFramework,
+  validateBrowserBackplane,
   validateChannelWiring,
   validateColumnlessProjectionSources,
   validateComponentChildrenSupport,
@@ -259,6 +265,7 @@ export function validateLoomModel(
     validateSystem(sys, diags);
     validateUnservedApis(sys, diags);
     validateServedApiContexts(sys, diags);
+    validateServedRouteDuplicates(sys, diags);
     // A custom `design:` pack is loaded and checked here, when the host can
     // read it — the loader would otherwise be the first to find its defects.
     validateCustomDesignPacks(sys, options.designPacks, diags);
@@ -278,6 +285,7 @@ export function validateLoomModel(
     validateCacheTopology(sys, diags);
     validateFileFieldObjectStorage(sys, diags);
     validateChannelWiring(sys, diags);
+    validateBrowserBackplane(sys, diags);
     validateSavingShapeSupport(sys, diags);
     validateVanillaDocumentScope(sys, diags);
     validateElixirInvariantCoverage(sys, diags);
@@ -418,6 +426,8 @@ export function validateLoomModel(
     validatePagedParamNames(c, diags);
     validateUnknownRepositoryReads(c, diags);
     validateHistoryReads(c, diags);
+    validateEventStreamReads(c, diags);
+    validateApplierMaskSources(c, diags);
     validatePersistedTableCollisions(c, diags);
     validateReservedTableNames(c, diags);
     validateEntityPartParams(c, diags);

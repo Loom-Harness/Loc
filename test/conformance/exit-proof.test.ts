@@ -49,7 +49,7 @@ describe.skipIf(!ENABLED)("conformance gate on the exit model (node)", () => {
     harnessContract: 1,
     baseUrl: `http://127.0.0.1:${PORT}`,
     server: {
-      command: "npx tsx index.ts",
+      command: "npx tsx host/index.ts",
       cwd: app,
       env: {
         PORT: String(PORT),

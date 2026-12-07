@@ -19,7 +19,7 @@
 // `orm.schema.update()` at boot, CRUD round-trips) on the same contract
 // the drizzle backend passes, not merely that it tsc-compiles.
 //
-// Schema: the generated `index.ts` calls `await orm.schema.update()`
+// Schema: the generated `host/index.ts` calls `await orm.schema.update()`
 // before `serve(...)`, so a listening port already implies a migrated schema —
 // no separate migration CLI to run.
 //
@@ -157,7 +157,7 @@ function forceMikroorm(src) {
   return out;
 }
 
-/** The one `platform: node` deployable dir: has index.ts + mikro-orm.config.ts
+/** The one `platform: node` deployable dir: has host/index.ts + mikro-orm.config.ts
  *  (the MikroORM server entry + config the generated boot imports). */
 function findNodeDeployable(genDir) {
   const configs = walk(genDir, (p) => p.endsWith("/mikro-orm.config.ts")).map((p) => dirname(p));
@@ -298,7 +298,7 @@ async function runCase(c) {
       // rows/columns it didn't create.
       await resetDatabase(DATABASE_URL);
 
-      // Boot the generated Hono server (`tsx index.ts`).  `schema.update()` runs
+      // Boot the generated Hono server (`npm run dev`).  `schema.update()` runs
       // before serve(), so a listening port implies a migrated schema.
       // Nothing may still be listening on PORT: `waitForPort` below cannot tell
       // this case's server from a previous case's leftover, and answering with

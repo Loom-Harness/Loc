@@ -9,9 +9,22 @@
 import { didYouMean, type MessageEntry } from "./_shared.js";
 
 /** The code first-segments this family owns. */
-export const segments = ["projection", "query", "read", "paged"] as const;
+export const segments = ["projection", "query", "read", "paged", "instance"] as const;
 
 export const messages = {
+  // A workflow's instance rows, read like a projection's.
+  "loom.instance-read-placement": (p: { where: unknown }) =>
+    `${p.where} reads a workflow's instances with '<Workflow>.instances()' / '<Workflow>.instance(key)', but an instance read binds only with \`let\` in a queryHandler body. ` +
+    `Move it into a queryHandler: \`let xs = Fulfillment.instances()\` then \`return xs\`.`,
+  "loom.instance-read-unobservable": (p: { handler: unknown; workflow: unknown }) =>
+    `queryHandler '${p.handler}' reads the instances of workflow '${p.workflow}', but it keeps no instance rows to read: ` +
+    `a workflow keeps instance rows only when it has a correlation field (\`create(…) by <field>\`).`,
+  "loom.instance-effect-needs-route-id": (p: { name: unknown; route: unknown }) =>
+    `page '${p.name}': \`match await …\` awaits an aggregate instance operation, which acts ` +
+    `on the record identified by the page's route \`:id\` — but this page (route ` +
+    `"${p.route}") declares no \`:id\` param, so no record is in scope.  Host the ` +
+    `effect on a detail page (\`route: "/…/:id"\`), or drive the op through a form primitive ` +
+    `(OperationForm).`,
   // ----------------------------------------------------------------------
   // src/ir/validate/checks/history-read-checks.ts — a projection read in a body
   // ----------------------------------------------------------------------

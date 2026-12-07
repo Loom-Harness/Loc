@@ -19,6 +19,7 @@
 // -------------------------------------------------------------------------
 
 import { diagMessage } from "../../../diagnostics/messages.js";
+import { plural } from "../../../util/naming.js";
 import type { BoundedContextIR, PayloadIR, SystemIR } from "../../types/loom-ir.js";
 import type { LoomDiagnostic } from "./diagnostic.js";
 
@@ -43,7 +44,7 @@ function declaredTypes(ctx: BoundedContextIR): [TypeKind, string, string?][] {
   for (const e of ctx.events) out.push(["event", e.name]);
   for (const w of ctx.workflows) out.push(["workflow", w.name]);
   for (const h of [...(ctx.commandHandlers ?? []), ...(ctx.queryHandlers ?? [])])
-    out.push(["handler", h.name]);
+    out.push(["handler", h.name, handlerAggregate(h.name, ctx)]);
   // An event is reachable as a same-named payload (already reported as the
   // event); a synthesized generic / union payload follows its arguments.
   const eventNames = new Set(ctx.events.map((e) => e.name));
@@ -72,6 +73,18 @@ function mirroredAggregate(p: PayloadIR, ctx: BoundedContextIR): string | undefi
       if (stem === a.name || a.parts.some((part) => part.name === stem)) return a.name;
     } else if (stem.endsWith(a.name) || stem.endsWith(`${a.name}ById`)) return a.name;
   }
+  return undefined;
+}
+
+/** The aggregate a handler is named after — `<Verb><Agg>`, `Get<Agg>ById`,
+ *  `List<Aggs>`, the names `scaffoldHandlers` gives the handlers it writes per
+ *  aggregate — or undefined.  Renaming a colliding aggregate renames those
+ *  handlers with it, so the aggregate's diagnostic reports them; a hand-named
+ *  handler that still collides after the rename is reported then. */
+function handlerAggregate(name: string, ctx: BoundedContextIR): string | undefined {
+  for (const a of ctx.aggregates)
+    if (name.endsWith(a.name) || name.endsWith(`${a.name}ById`) || name.endsWith(plural(a.name)))
+      return a.name;
   return undefined;
 }
 

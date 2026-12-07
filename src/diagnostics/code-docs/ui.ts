@@ -5,6 +5,7 @@
 // wrong family.
 
 export const anchors: Readonly<Record<string, string>> = {
+  "loom.ui-event-single-replica": "../channels.md#browser-listeners-across-replicas",
   // --- src/language/validators/statements.ts (M-T9.56 drain) ---------------
   "loom.component-missing-body": "15-ui-pages-structure.md#component--reusable-region-tree",
   "loom.ui-body-statement-kind": "15-ui-pages-structure.md#state--derived--action",

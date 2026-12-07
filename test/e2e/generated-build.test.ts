@@ -63,8 +63,8 @@ describe.skipIf(!ENABLED)(
       // Document-persistence path (`normalised(false)`): jsonb column +
       // JSON round-trip through `_create` (toDoc / fromDoc).
       "examples/document.ddd",
-      // First-boot seeding (database-seeding.md): compiles db/seed.ts + the
-      // boot.ts runSeeds wiring + the db:seed package.json script.
+      // First-boot seeding (database-seeding.md): compiles host/seed.ts + the
+      // host/boot.ts runSeeds wiring + the db:seed package.json script.
       "examples/seeding.ddd",
       // Value-object array (`Money[]`): the id-less child table + the repo
       // load/save round-trip (bulk-load → `new Money(...)`, delete + re-insert
@@ -100,7 +100,7 @@ describe.skipIf(!ENABLED)(
       // F2: an `<Agg> id` / `datetime` LITERAL written in a `test` block, in
       // BOTH positions that take a declared type — an operation parameter and
       // a `create({ ... })` create-input field, required and optional.  The
-      // emitted `domain/*.test.ts` is inside this project's `tsc --noEmit`
+      // emitted `<context>/*.test.ts` is inside this project's `tsc --noEmit`
       // (the generated tsconfig is `include: ["**/*.ts"]`), so this is the cell
       // that typechecks an EMITTED TEST FILE.  Nothing did before: the
       // behavioral tier transpiles the emitted tests through esbuild without
@@ -238,8 +238,8 @@ describe.skipIf(!ENABLED)(
 
     // OIDC turnkey auth (D-AUTH-OIDC, Phase 1): a system with an
     // `auth { oidc { … } }` block emits the generated jose-backed verifier
-    // (auth/oidc.ts) + the /auth/* handshake (auth/handshake.ts) + the
-    // boot.ts registerOidcVerifier wiring + the `jose` dep.  Generated via
+    // (platform/auth/oidc.ts) + the /auth/* handshake (platform/auth/handshake.ts) + the
+    // host/boot.ts registerOidcVerifier wiring + the `jose` dep.  Generated via
     // `generate system` (auth files are system-mode only) and type-checked
     // against the real `jose` types — the gate that proves the emitted
     // verifier + handshake compile (content tests can't see a type error).
@@ -534,8 +534,8 @@ describe.skipIf(!ENABLED)(
     // `shape: embedded` aggregate.  The embedded aggregate's root scalars are
     // real columns, so it reuses the relational-principal path — the embedded
     // repository reads every embedded root through `orderScope()`, whose
-    // `db/read-scopes.ts` helper weaves `requireCurrentUser().tenantId` in and
-    // imports `requireCurrentUser` from `../auth/middleware`.
+    // `<context>/read-scopes.ts` helper weaves `requireCurrentUser().tenantId` in and
+    // imports `requireCurrentUser` from `../platform/auth/middleware`.
     // Previously gated by `loom.context-filter-no-principal`.  Generated via
     // `generate system` (the user block + auth/middleware.ts are system-level);
     // this gate compiles the emitted embedded repository + the import.

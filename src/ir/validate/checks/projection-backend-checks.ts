@@ -16,7 +16,12 @@ import { platformFamily } from "../../../language/validators/data/platform-rules
 import { pagedReturn } from "../../stdlib/generics.js";
 import type { SystemIR } from "../../types/loom-ir.js";
 import { isQueryTimeProjection } from "../../types/loom-ir.js";
-import { pagedRunBodyIsPure, pagedRunReadsList, pagedRunStmt } from "../../util/paged-run.js";
+import {
+  eventStreamReadStmt,
+  pagedRunBodyIsPure,
+  pagedRunReadsList,
+  pagedRunStmt,
+} from "../../util/paged-run.js";
 import { projectionSourceContext } from "../../util/projection-source.js";
 import {
   columnlessProjectionSource,
@@ -218,6 +223,9 @@ export function validatePagedQueryHandlerShape(sys: SystemIR, diags: LoomDiagnos
     for (const c of sd.contexts) {
       for (const h of c.queryHandlers ?? []) {
         if (h.extern || !pagedReturn(h.returnType)) continue;
+        // The event-stream read pages one row's stored events; its body is
+        // checked with the read (`event-stream-checks.ts`).
+        if (eventStreamReadStmt(h)) continue;
         const run = pagedRunStmt(h);
         const runsNamedRead =
           !!run &&

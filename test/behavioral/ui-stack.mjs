@@ -218,8 +218,8 @@ export function preserveArtifacts(genDir, workDir) {
 /** The bundled boot: createApp on PGlite, served (static dist + /api) over one HTTP origin. */
 function serverEntrySource({ deplDir, devStub = false, oidc = false }) {
   const J = JSON.stringify;
-  // `devStub`: register the backend's OWN dev-stub verifier (`auth/dev-stub.ts`,
-  // the module its `index.ts` calls) before `createApp` — an `auth: required`
+  // `devStub`: register the backend's OWN dev-stub verifier (`platform/auth/dev-stub.ts`,
+  // the module its `host/index.ts` calls) before `createApp` — an `auth: required`
   // backend booted through `createApp` alone has no verifier and answers every
   // request 401.  run.mjs does the same for its API tier; run-ui-auth.mjs is the
   // UI-tier caller.  Off by default, so the auth-less cases are byte-identical.

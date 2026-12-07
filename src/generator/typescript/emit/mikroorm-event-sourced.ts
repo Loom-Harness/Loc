@@ -4,7 +4,7 @@
 // move, no logic change.
 // -------------------------------------------------------------------------
 
-import { hasDurableEvents } from "../../../ir/plan/index.js";
+import { eventStreamReadAggregates, hasDurableEvents } from "../../../ir/plan/index.js";
 import { aggregateWireMasked } from "../../../ir/plan/mask-points.js";
 import { pagedReturn } from "../../../ir/stdlib/generics.js";
 import type {
@@ -18,6 +18,11 @@ import { enumPool, valueObjectPool } from "../../../ir/util/reachable-types.js";
 import { lines } from "../../../util/code-builder.js";
 import { tsImportSlot } from "../../_imports/ts.js";
 import { DOMAIN_NAMES } from "../../_symbols/plan.js";
+import {
+  eventStreamElementFn,
+  eventStreamMasked,
+  mikroEventStreamMethod,
+} from "../event-stream-read.js";
 import { eventLogRunMethods } from "../in-memory-run.js";
 import { aggregateModule, authModule, barrel, NODE_MODULES, obsModule } from "../layout.js";
 import { synthProjectionFinds } from "../projection-finds.js";
@@ -139,6 +144,10 @@ export function renderMikroEventSourcedRepository(
   // `typescript/repository-builder.ts`.
   const repoUsesUser = (repo?.finds ?? []).some(findUsesCurrentUser) || aggregateWireMasked(agg);
 
+  // `Repo.events(id)` — one page of a row's stored events, when a handler of
+  // the context reads this aggregate's stream.
+  const readsStream = eventStreamReadAggregates(ctx).has(agg.name);
+  const streamMasked = readsStream && eventStreamMasked(streamEvents);
   const body = lines(
     `export class ${agg.name}Repository implements ${repoPortName(agg.name)} {`,
     // Explicit field declarations + constructor assignments, not
@@ -245,6 +254,7 @@ export function renderMikroEventSourcedRepository(
     "  }",
     ...findMethods.flatMap((m) => ["", m]),
     ...eventLogRunMethods(agg, ctx).flatMap((m) => ["", m]),
+    ...(readsStream ? ["", ...mikroEventStreamMethod(agg.name, eventRow, streamMasked)] : []),
     "",
     toWireMethod(agg, ctx),
     // Response-boundary read masking (`mask unless`) — the SAME sibling
@@ -275,6 +285,7 @@ export function renderMikroEventSourcedRepository(
     "      throw new Error(`unknown event type: ${row.type}`);",
     "  }",
     "}",
+    ...(readsStream ? ["", ...eventStreamElementFn(streamEvents, ctx)] : []),
   );
 
   const bodyScan = body
@@ -318,7 +329,7 @@ export function renderMikroEventSourcedRepository(
       `import type * as Events from "${barrel("events")}";`,
       tsImportSlot(NODE_MODULES.errors, { order: ["AggregateNotFoundError", "ConcurrencyError"] }),
       `import type { DomainEventDispatcher } from "${barrel("events")}";`,
-      repoUsesUser && tsImportSlot(authModule("user-types")),
+      (repoUsesUser || streamMasked) && tsImportSlot(authModule("user-types")),
       `import { requestLog } from "${obsModule("als")}";`,
       "",
       body,

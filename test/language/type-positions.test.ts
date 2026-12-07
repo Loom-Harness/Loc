@@ -25,6 +25,7 @@ const FORM_TEXT: Record<TypeForm, string> = {
   slot: "slot",
   action: "action",
   "builtin-record": "AuditEntry[]",
+  "event-stream-union": "AccountEvent paged",
 };
 
 /** The code each form's refusals raise. */
@@ -36,6 +37,7 @@ const FORM_CODE: Record<TypeForm, string> = {
   slot: "loom.slot-out-of-position",
   action: "loom.action-out-of-position",
   "builtin-record": "loom.audit-entry-position",
+  "event-stream-union": "loom.event-stream-position",
 };
 
 interface Site {
@@ -89,6 +91,12 @@ function source(site: Site, type: string): string {
     error Bad { resource: string }
     command Go { n: int }
     payload Outcome = Ok | Bad
+    event Opened { account: Account id }
+    aggregate Account persistedAs: eventLog {
+      n: int
+      create open() { emit Opened { account: id } }
+      apply(e: Opened) { n := 1 }
+    }
     ${put(site.ctx)}
     aggregate X with crudish { n: int
       ${put(site.agg)}
@@ -121,7 +129,10 @@ describe("type-position table", () => {
         it(`${position}: ${rule.verdict === "refused" ? rule.code : rule.verdict}`, async () => {
           const codes = await codesOf(source(site, FORM_TEXT[form]));
           const unresolved =
-            site.outsideContext && (form === "named-union" || form === "transport-record");
+            site.outsideContext &&
+            (form === "named-union" ||
+              form === "transport-record" ||
+              form === "event-stream-union");
           if (rule.verdict === "refused") {
             expect(codes).toContain(unresolved ? "linking-error" : rule.code);
           } else expect(codes).not.toContain(FORM_CODE[form]);

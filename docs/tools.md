@@ -295,7 +295,7 @@ the rules will feel familiar:
 ```gitignore
 # Pin our hand-tuned hosting entry
 Program.cs
-/index.ts          # only the root index.ts (anchored)
+/host/index.ts     # only the node entry (anchored)
 
 # Ignore an entire generated folder of legacy aggregates
 Domain/Legacy/
@@ -306,7 +306,7 @@ Domain/Legacy/
 
 Patterns match against forward-slash-normalised paths relative to the
 output directory.  Anchor with a leading `/` to match only the root;
-otherwise `index.ts` matches every `index.ts` at any depth.
+otherwise `host/index.ts` matches that path at any depth.
 
 ### Why no "seed" or "first-run" magic?
 
@@ -325,7 +325,7 @@ Two reasons:
 Pin when you've made a change you want to survive regeneration:
 
 - `Program.cs` — adding middleware, custom DI registrations, telemetry.
-- `index.ts` (TS root) — adding Hono middleware, custom routes outside
+- `host/index.ts` (TS entry) — adding Hono middleware, custom routes outside
   Loom's per-aggregate `*.routes.ts`.
 - `package.json` / `*.csproj` — adding application-level dependencies
   beyond what Loom emits.

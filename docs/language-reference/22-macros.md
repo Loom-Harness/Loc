@@ -202,7 +202,7 @@ public softDelete(): void { this._isDeleted = true; this._deletedAt = new Date()
 public restore(): void   { this._isDeleted = false; this._deletedAt = null; }
 ```
 ```sql
--- db/migrations/…_initial.sql — the capability fields are real columns
+-- migrations/…_initial.sql — the capability fields are real columns
 "is_deleted" BOOLEAN NOT NULL,
 "deleted_at" TIMESTAMP WITH TIME ZONE NULL,
 ```
