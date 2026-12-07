@@ -62,6 +62,10 @@ export const messages = {
   // ----------------------------------------------------------------------
   // Reference admission — src/ir/validate/checks/ref-scope-checks.ts
   // ----------------------------------------------------------------------
+  "loom.tenancy-root-create-ungated": (p: { registry: unknown; create: unknown }) =>
+    `'${p.registry}.${p.create}' creates a tenant with no parent — a new root org — and nothing ` +
+    `gates it, so any signed-in caller could found a tenant.  Add \`requires <condition on currentUser>\` ` +
+    `to the create, or \`policy { write ${p.registry} requires … }\`.`,
   "loom.tenancy-ref-unresolvable": (p: {
     owner: unknown;
     field: unknown;
