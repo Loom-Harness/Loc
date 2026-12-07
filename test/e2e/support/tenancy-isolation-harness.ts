@@ -25,11 +25,10 @@ function rows<T>(body: unknown): T[] {
   throw new Error(`expected a list or {items:[…]} envelope, got: ${JSON.stringify(body)}`);
 }
 
-/** The dev-stub verifier merges this base64-JSON over the built-in stub user.
- *  `role: "agent"` is the role `tenancy-owned` lets found a tenant. */
+/** The dev-stub verifier merges this base64-JSON over the built-in stub user. */
 export function claims(tenantId: string): Record<string, string> {
   return {
-    "x-dev-claims": Buffer.from(JSON.stringify({ tenantId, role: "agent" })).toString("base64"),
+    "x-dev-claims": Buffer.from(JSON.stringify({ tenantId })).toString("base64"),
     "content-type": "application/json",
   };
 }
