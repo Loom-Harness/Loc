@@ -44,6 +44,7 @@ import { constructionSeededFields, serverSeededFields } from "../../construction
 import type { RestrictionHost } from "../capability-filter.js";
 import { javaInstantTruncate } from "../codec-spelling.js";
 import { javaEventRef, javaIdRef } from "../java-symbols.js";
+import { authPkg, kernelPkg, projectTypesImport } from "../layout.js";
 import {
   buildJavaRegexFields,
   collectJavaRegexLiterals,
@@ -71,7 +72,6 @@ import {
   jpaSingleContainmentAnnotations,
   jpaSingleContainmentParentAnnotations,
 } from "./jpa-annotations.js";
-import { authPkg, kernelPkg, projectTypesImport } from "../layout.js";
 
 /** A `jakarta.persistence` type, spelled simple-named with its single-type
  *  import. */
@@ -1231,8 +1231,9 @@ export function renderJavaEntity(
     if (createStamps.length > 0) {
       claimStampHookLines.push(
         ...(plainStampHooks ? [] : [`    @${JPA("PrePersist")}`]),
-        // An event stream's repository stamps a new stream across packages.
-        `    ${eventSourced ? "public " : ""}void _stampOnCreate() {`,
+        // An event stream's repository and a document service stamp a new aggregate
+        // from another package.
+        `    ${eventSourced || plainStampHooks ? "public " : ""}void _stampOnCreate() {`,
         ...hookBody(createStamps, "create"),
         `    }`,
         ``,

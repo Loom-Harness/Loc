@@ -46,6 +46,7 @@ import {
   requestParam,
 } from "../java-ident.js";
 import { J, javaIdRef } from "../java-symbols.js";
+import { authPkg, kernelPkg, projectTypesImport } from "../layout.js";
 import { JAVA_NUMERIC, javaMoneyProjectionKeyEncode } from "../numeric-codec.js";
 import { renderJavaExpr, renderJavaType } from "../render-expr.js";
 import {
@@ -59,7 +60,6 @@ import { projectionRepoField } from "./projection-reads.js";
 import { projectionRowClass } from "./projection-state.js";
 import { domainToWire, wireJavaType } from "./wire.js";
 import { workflowStateClass } from "./workflow-state.js";
-import { authPkg, kernelPkg, projectTypesImport } from "../layout.js";
 
 // ---------------------------------------------------------------------------
 // Query-time projections (read-path-architecture.md rev.13) — the Java port.

@@ -19,6 +19,7 @@ import {
 } from "../../_symbols/plan.js";
 import { jsonProp } from "../java-ident.js";
 import { J, javaIdRef } from "../java-symbols.js";
+import { authPkg, kernelPkg, projectTypesImport } from "../layout.js";
 import { renderJavaExpr } from "../render-expr.js";
 import { javaNotFoundThrow } from "./common.js";
 import {
@@ -33,7 +34,6 @@ import {
   esWorkflowStateClass,
 } from "./workflow-eventsourced.js";
 import { workflowStateClass } from "./workflow-state.js";
-import { authPkg, kernelPkg, projectTypesImport } from "../layout.js";
 
 // ---------------------------------------------------------------------------
 // Read-only workflow-instance endpoints (workflow-instance-visibility.md),

@@ -31,8 +31,8 @@ import { RUNTIME_TABLES } from "../../../util/runtime-tables.js";
 import { timerClaimSql, timerPollMs } from "../../../util/timer.js";
 import { javaLogEvent } from "../../_obs/render-java.js";
 import { J, javaEventRef, javaIdRef } from "../java-symbols.js";
-import { mainSourcePath } from "../naming.js";
 import { configPkg, hostPkg, projectTypesImport } from "../layout.js";
+import { mainSourcePath } from "../naming.js";
 
 /** The `cron:` timers of a set — run on JobRunr. */
 export function cronTimers(timers: readonly TimerSourceIR[]): TimerSourceIR[] {

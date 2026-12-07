@@ -27,6 +27,7 @@ import { wireSurfaceTypes } from "../../_payload/union-wire.js";
 import { SCHEMA_NAMES } from "../../_symbols/plan.js";
 import { jid, jsonProp } from "../java-ident.js";
 import { J } from "../java-symbols.js";
+import { authPkg, kernelPkg, projectTypesImport, webPkg } from "../layout.js";
 import { renderJavaExpr } from "../render-expr.js";
 import { javaRecordSchemaAnnotation, requiredParams, requiredWireFields } from "./openapi-docs.js";
 import { JAVA_PROVENANCED_RECORD, javaProvSibling } from "./provenance.js";
@@ -39,7 +40,6 @@ import {
   type WireDir,
   wireJavaType,
 } from "./wire.js";
-import { authPkg, kernelPkg, projectTypesImport, webPkg } from "../layout.js";
 
 /** Whether a rendered member type spells the shared `FileRef` record bare.  A
  *  project reference (an enum or value object the model named `FileRef`) is a
@@ -430,7 +430,14 @@ export function renderDtoFiles(
     out.push({
       name: "CanResponse.java",
       category: "response-dto",
-      content: recordFile(pkgs.response, basePkg, "CanResponse", ["boolean allowed"], [], new Set<string>()),
+      content: recordFile(
+        pkgs.response,
+        basePkg,
+        "CanResponse",
+        ["boolean allowed"],
+        [],
+        new Set<string>(),
+      ),
     });
   }
 

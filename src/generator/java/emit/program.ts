@@ -35,8 +35,8 @@ import {
 import { bootDbRetryBudgetMs } from "../../_obs/boot-db-retry.js";
 import { javaLogEvent } from "../../_obs/render-java.js";
 import { JAVA_RUNTIME } from "../../_symbols/plan.js";
-import { javaSentence } from "../wire-policy-java.js";
 import { configPkg, hostPkg, kernelPkg, resourcesPkg, webPkg } from "../layout.js";
+import { javaSentence } from "../wire-policy-java.js";
 
 /** Spring Boot release the generated projects build against.  Bumping it
  *  is a single-constant change validated by `LOOM_JAVA_BUILD=1`. */

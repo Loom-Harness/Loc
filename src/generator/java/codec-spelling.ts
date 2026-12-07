@@ -22,8 +22,8 @@ import {
 import type { TypeIR } from "../../ir/types/loom-ir.js";
 import type { ColumnType } from "../../ir/types/migrations-ir.js";
 import { numericEncode } from "../_numeric/target.js";
-import { JAVA_NUMERIC } from "./numeric-codec.js";
 import { kernelPkg } from "./layout.js";
+import { JAVA_NUMERIC } from "./numeric-codec.js";
 
 // ---------------------------------------------------------------------------
 // Columns — Postgres type names as a JDBC statement's casts spell them

@@ -10,6 +10,7 @@ import { ruleCode, ruleText } from "../../_i18n/rule-text.js";
 import { JAVA_IMPORTS, javaProjectRef, javaRef } from "../../_imports/java.js";
 import { DOMAIN_NAMES } from "../../_symbols/plan.js";
 import { isMangled } from "../java-ident.js";
+import { kernelPkg, projectTypesImport } from "../layout.js";
 import {
   buildJavaRegexFields,
   collectJavaRegexLiterals,
@@ -18,7 +19,6 @@ import {
 } from "../render-expr.js";
 import { renderJavaStatements } from "../render-stmt.js";
 import { javaRuleParamsTail } from "../wire-policy-java.js";
-import { kernelPkg, projectTypesImport } from "../layout.js";
 
 const JSON_PROPERTY = javaRef("com.fasterxml.jackson.annotation", "JsonProperty");
 

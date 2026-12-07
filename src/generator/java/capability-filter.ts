@@ -369,7 +369,12 @@ export function restrictionHostFor(
   for (const w of writers) {
     const guard = rowScopeWriteGuard(w);
     if (!guard) continue;
-    const { condition, params } = renderSqlFilterCondition(guard.predicate, enumPkgOf, pool, schema);
+    const { condition, params } = renderSqlFilterCondition(
+      guard.predicate,
+      enumPkgOf,
+      pool,
+      schema,
+    );
     const kind = tphRoot ? w.name : undefined;
     addFilter(`${w.name}${WRITE_SCOPE_SUFFIX}`, undefined, condition, kind, params);
   }

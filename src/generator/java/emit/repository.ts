@@ -31,6 +31,7 @@ import {
 } from "../capability-filter.js";
 import { isMangled, javaLocals, localOf, movedLocalOrUndefined } from "../java-ident.js";
 import { J } from "../java-symbols.js";
+import { configPkg, kernelPkg, projectTypesImport } from "../layout.js";
 import {
   boxedJavaType,
   javaSortComparator,
@@ -47,7 +48,6 @@ import {
   takesExpectedVersion,
 } from "./jpa-save-precondition.js";
 import { ADMIT_METHOD, hasAdmittedReferences, refAdmissionMethod } from "./ref-admission.js";
-import { configPkg, kernelPkg, projectTypesImport } from "../layout.js";
 
 const N = DOMAIN_NAMES.java;
 const OPTIONAL = javaRef("java.util", "Optional");

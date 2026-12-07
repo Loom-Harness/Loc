@@ -19,6 +19,7 @@ import { javaLogEvent } from "../../_obs/render-java.js";
 import type { FilterBypass } from "../capability-filter.js";
 import { javaJsonSqlType } from "../codec-spelling.js";
 import { javaLocals, localOf } from "../java-ident.js";
+import { authPkg, configPkg, kernelPkg, projectTypesImport } from "../layout.js";
 import { renderJavaExpr, renderJavaType } from "../render-expr.js";
 import { renderJavaCacheEvict } from "./by-id-cache.js";
 import { javaNotFoundThrow } from "./common.js";
@@ -32,7 +33,6 @@ import {
   isPagedFind,
 } from "./repository.js";
 import { javaBlobWriteGuardLines, writeScopeUsesPrincipal } from "./write-scope.js";
-import { authPkg, configPkg, kernelPkg, projectTypesImport } from "../layout.js";
 // ---------------------------------------------------------------------------
 // Document-shaped persistence (`shape: document`, D-DOCUMENT-AXIS) — the
 // whole aggregate (contained parts inline, cross-aggregate refs as id

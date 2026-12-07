@@ -54,6 +54,13 @@ import { javaLogEvent } from "../../_obs/render-java.js";
 import { DOMAIN_NAMES } from "../../_symbols/plan.js";
 import { javaLocals, localOf } from "../java-ident.js";
 import { J } from "../java-symbols.js";
+import {
+  authPkg,
+  configPkg,
+  kernelPkg,
+  platformPersistencePkg,
+  projectTypesImport,
+} from "../layout.js";
 import { javaExistsReadField, renderJavaExpr, renderJavaType } from "../render-expr.js";
 import {
   javaAuditApiPkg,
@@ -67,7 +74,6 @@ import { hookStampsFor } from "./entity.js";
 import { declaredFinds, isPagedAutoAll, isPagedFind } from "./repository.js";
 import { returnUnionSpec } from "./unions.js";
 import { collectWireToDomainImports, domainToWire, wireJavaType, wireToDomain } from "./wire.js";
-import { authPkg, configPkg, kernelPkg, platformPersistencePkg, projectTypesImport } from "../layout.js";
 
 // ---------------------------------------------------------------------------
 // Application service per aggregate — the layered style's

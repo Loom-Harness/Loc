@@ -1,8 +1,8 @@
 import { lines } from "../../../util/code-builder.js";
 import { javaLogEvent, javaLogEventLevel, javaLogEventName } from "../../_obs/render-java.js";
 import { JAVA_RUNTIME } from "../../_symbols/plan.js";
-import type { FlywayChain } from "./migrations.js";
 import { configPkg, hostPkg, projectTypesImport } from "../layout.js";
+import type { FlywayChain } from "./migrations.js";
 
 // ---------------------------------------------------------------------------
 // Observability catalog — JSON event lines on stdout, the cross-backend

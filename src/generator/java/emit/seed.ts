@@ -19,8 +19,8 @@ import {
 } from "../../_persistence/seed-datasets.js";
 import { renderSeedRowInsert } from "../../sql-pg.js";
 import { javaCalendarDateParse } from "../codec-spelling.js";
-import { renderJavaExpr } from "../render-expr.js";
 import { configPkg, projectTypesImport } from "../layout.js";
+import { renderJavaExpr } from "../render-expr.js";
 
 const INSTANT = javaRef("java.time", "Instant");
 

@@ -156,8 +156,16 @@ import {
 } from "./hatch-wrapper.js";
 import { isMangled, javaLocals, localOf, movedLocalOrUndefined } from "./java-ident.js";
 import { javaIdRef } from "./java-symbols.js";
+import {
+  apiPkg,
+  authPkg,
+  configPkg,
+  kernelPkg,
+  platformPersistencePkg,
+  projectTypesImport,
+  resourcesPkg,
+} from "./layout.js";
 import { type JavaRenderContext, renderJavaExpr, renderJavaType } from "./render-expr.js";
-import { apiPkg, authPkg, configPkg, kernelPkg, platformPersistencePkg, projectTypesImport, resourcesPkg } from "./layout.js";
 
 type Handler = CommandHandlerIR | QueryHandlerIR;
 
@@ -438,6 +446,8 @@ function renderHandlerClass(
   /** The package each aggregate's `<Agg>Service` lands in — a history read
    *  injects the service to call its `history<Agg>`. */
   servicePkgOf?: (agg: string) => string,
+  /** The package each aggregate's `<Agg>Response` lands in. */
+  responsePkgOf?: (agg: string) => string,
   /** A workflow `send` reaches this handler, so it may run inside a
    *  transaction its caller holds: an expected-failure answer then rolls back
    *  to a savepoint taken on entry instead of the whole transaction. */
@@ -780,7 +790,7 @@ function renderHandlerClass(
           `import tools.jackson.databind.node.NullNode;`,
           ...ctx.aggregates
             .filter((a) => announced.some((l) => l.includes(`${a.name}Response.from(`)))
-            .map((a) => `import ${(servicePkgOf ?? entityPkgOf)(a.name)}.${a.name}Response;`),
+            .map((a) => `import ${(responsePkgOf ?? entityPkgOf)(a.name)}.${a.name}Response;`),
         ]
       : []),
     savepoint ? `import ${configPkg(basePkg)}.TxSavepoint;` : null,
@@ -853,6 +863,8 @@ export function emitExplicitHandlers(
   domainServicePkg?: string,
   /** The package each aggregate's `<Agg>Service` lands in. */
   servicePkgOf?: (agg: string) => string,
+  /** The package each aggregate's `<Agg>Response` lands in. */
+  responsePkgOf?: (agg: string) => string,
   /** The hosting deployable: the hand-written handler's plan reads it to decide
    *  whether the caller is on `ctx`. */
   hatchHost?: HatchHost,
@@ -939,6 +951,7 @@ export function emitExplicitHandlers(
         resources,
         domainServicePkg,
         servicePkgOf,
+        responsePkgOf,
         sentHandlers.has(`${ctx.name}.${h.name}`),
         actorFields,
       ),

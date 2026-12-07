@@ -32,8 +32,8 @@ import { DOMAIN_NAMES } from "../_symbols/plan.js";
 import { collectUnionFindLets, renderWorkflowStmtChunks } from "../_workflow/stmt-target.js";
 import { javaWorkflowStmtTarget, repoField } from "./emit/workflow.js";
 import { javaEventRef } from "./java-symbols.js";
-import { type JavaRenderContext, renderJavaType } from "./render-expr.js";
 import { kernelPkg, projectTypesImport } from "./layout.js";
+import { type JavaRenderContext, renderJavaType } from "./render-expr.js";
 
 type Handler = CommandHandlerIR | QueryHandlerIR;
 

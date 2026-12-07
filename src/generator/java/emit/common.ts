@@ -19,8 +19,8 @@ import {
   javaMoneyGrammarLiteral,
   javaMoneyIntegerDigits,
 } from "../codec-spelling.js";
-import { javaIngressCoercions, javaLit, javaSentence } from "../wire-policy-java.js";
 import { configPkg, kernelPkg } from "../layout.js";
+import { javaIngressCoercions, javaLit, javaSentence } from "../wire-policy-java.js";
 
 /**
  * The four pagination query parameters of a paged read, as Spring

@@ -10,9 +10,9 @@ import { firstNonQueryableNode } from "../../../ir/validate/validate.js";
 import { lines } from "../../../util/code-builder.js";
 import { JAVA_IMPORTS, javaRef } from "../../_imports/java.js";
 import { javaLocals, localOf, movedLocalOrUndefined } from "../java-ident.js";
+import { projectTypesImport } from "../layout.js";
 import { renderCriteriaPredicate } from "../render-criteria.js";
 import { renderJavaType } from "../render-expr.js";
-import { projectTypesImport } from "../layout.js";
 
 /** The parameters of the `(root, query, cb) ->` Specification lambda every
  *  factory returns — names a criterion param must not redeclare. */

@@ -70,6 +70,7 @@ import { lowerFirst } from "../../../util/naming.js";
 import type { UnionMember } from "../../_payload/union-wire.js";
 import { DOMAIN_NAMES } from "../../_symbols/plan.js";
 import { javaLocals, localOf, movedLocalOrUndefined } from "../java-ident.js";
+import { kernelPkg, projectTypesImport } from "../layout.js";
 import {
   type JavaRenderContext,
   javaRepoField,
@@ -78,7 +79,6 @@ import {
 } from "../render-expr.js";
 import { renderJavaStatements } from "../render-stmt.js";
 import { type JavaReturnUnionSpec, renderJavaDomainUnionFiles, returnUnionSpec } from "./unions.js";
-import { kernelPkg, projectTypesImport } from "../layout.js";
 
 export interface DomainServiceFile {
   name: string;

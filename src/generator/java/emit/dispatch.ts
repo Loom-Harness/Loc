@@ -39,6 +39,7 @@ import { collectUnionFindLets, renderWorkflowStmtChunks } from "../../_workflow/
 import { javaJsonSqlType } from "../codec-spelling.js";
 import { javaLocals, localOf } from "../java-ident.js";
 import { javaEventRef } from "../java-symbols.js";
+import { authPkg, configPkg, kernelPkg, projectTypesImport } from "../layout.js";
 import {
   API_CLIENT_CLASS,
   type JavaRenderContext,
@@ -71,7 +72,6 @@ import {
   UNDO_ENTRY,
   UNDO_LIST,
 } from "./workflow-steps.js";
-import { authPkg, configPkg, kernelPkg, projectTypesImport } from "../layout.js";
 
 const ARRAY_LIST = javaRef("java.util", "ArrayList");
 const JDBC_TEMPLATE = javaRef("org.springframework.jdbc.core", "JdbcTemplate");
@@ -470,11 +470,7 @@ export function renderJavaDispatcher(
   // A reactor body that matches over a domain-service or operation result
   // names the union's carrier records, which live beside the services or the
   // aggregate.
-  const unionPkgOf = domainServiceUnionPkgOf(
-    ctx,
-    dctx.domainServicePkg,
-    dctx.entityPkgOf,
-  );
+  const unionPkgOf = domainServiceUnionPkgOf(ctx, dctx.domainServicePkg, dctx.entityPkgOf);
   // Re-derive over the (possibly merged) context WITH projections — the
   // enricher-stored `ctx.eventSubscriptions` omits projection folds (it derives
   // without them), so a projection-only context would otherwise get no

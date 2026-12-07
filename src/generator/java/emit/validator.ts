@@ -30,10 +30,10 @@ import { javaRef } from "../../_imports/java.js";
 import { singleFieldMessage } from "../../zod-refine.js";
 import { javaLocals, jid, localOf } from "../java-ident.js";
 import { J } from "../java-symbols.js";
+import { projectTypesImport } from "../layout.js";
 import { collectJavaRegexLiterals, renderJavaExpr } from "../render-expr.js";
 import { javaRuleParamArgs } from "../wire-policy-java.js";
 import { collectWireToDomainImports, wireComponentNullable, wireToDomain } from "./wire.js";
-import { projectTypesImport } from "../layout.js";
 
 // ---------------------------------------------------------------------------
 // Wire-boundary validators — ONE Spring `Validator` per command shape

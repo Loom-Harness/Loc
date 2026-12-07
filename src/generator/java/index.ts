@@ -1044,6 +1044,7 @@ function emitProjectFromContexts(
       { classes: resourceEmission.classes, pkg: pkgFor("resource-client") },
       pkgFor("domain-service"),
       (a) => pkgFor("service", a),
+      (a) => pkgFor("response-dto", a),
       system ? { deployable: system.deployable, sys: system.sys } : undefined,
       sentHandlerNames(contexts),
       authRequired ? (system?.sys.user?.fields ?? []).map((f) => f.name) : undefined,

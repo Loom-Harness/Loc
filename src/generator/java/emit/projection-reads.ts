@@ -12,11 +12,11 @@ import { lines } from "../../../util/code-builder.js";
 import { snake } from "../../../util/naming.js";
 import { javaRef } from "../../_imports/java.js";
 import { DOMAIN_NAMES } from "../../_symbols/plan.js";
+import { authPkg, kernelPkg, projectTypesImport } from "../layout.js";
 import { renderJavaExpr } from "../render-expr.js";
 import { javaNotFoundThrow } from "./common.js";
 import { projectionCorrIdClass } from "./projection-state.js";
 import { domainToWire, javaIdValueType, wireJavaType } from "./wire.js";
-import { authPkg, kernelPkg, projectTypesImport } from "../layout.js";
 
 // ---------------------------------------------------------------------------
 // Read-only projection endpoints (projection.md), the Java read half.  For

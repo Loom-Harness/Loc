@@ -29,8 +29,8 @@ import { type PrincipalTarget, renderTestPrincipal } from "../../_test/principal
 import { JAVA_REJECTION_CLASSES, javaThrowKind, rejectionClasses } from "../../_test/throw-kind.js";
 import { jid } from "../java-ident.js";
 import { J, javaIdRef } from "../java-symbols.js";
-import { type JavaRenderContext, renderJavaExpr, withLambdaScope } from "../render-expr.js";
 import { authPkg, kernelPkg, projectTypesImport } from "../layout.js";
+import { type JavaRenderContext, renderJavaExpr, withLambdaScope } from "../render-expr.js";
 
 // ---------------------------------------------------------------------------
 // `test "..." { ... }` DSL → JUnit 5 test class (the xUnit/vitest analog).

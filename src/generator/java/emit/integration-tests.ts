@@ -40,6 +40,7 @@ import { coerceTestArgs, testRepoReadParams } from "../../_test/arg-coercion.js"
 import { renderTestPrincipal } from "../../_test/principal-target.js";
 import { jid } from "../java-ident.js";
 import { javaIdRef } from "../java-symbols.js";
+import { authPkg, kernelPkg, projectTypesImport } from "../layout.js";
 import { packagePath } from "../naming.js";
 import { type JavaRenderContext, renderJavaExpr } from "../render-expr.js";
 import {
@@ -54,7 +55,6 @@ import {
   testBodyRenderContext,
   withGates,
 } from "./tests.js";
-import { authPkg, kernelPkg, projectTypesImport } from "../layout.js";
 
 /** A repository find on `agg` named `name`, or undefined. */
 function findRepoQuery(name: string, aggName: string, ctx: BoundedContextIR): FindIR | undefined {

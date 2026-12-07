@@ -4,8 +4,8 @@ import { lines } from "../../../util/code-builder.js";
 import { lowerFirst } from "../../../util/naming.js";
 import { javaProjectRef } from "../../_imports/java.js";
 import { javaLocals, jid, localOf } from "../java-ident.js";
-import { renderJavaType } from "../render-expr.js";
 import { authPkg, kernelPkg, projectTypesImport } from "../layout.js";
+import { renderJavaType } from "../render-expr.js";
 
 // ---------------------------------------------------------------------------
 // Extern operations — the DOMAIN EXTENSION POINT

@@ -8,9 +8,9 @@ import type {
 import { lines } from "../../../util/code-builder.js";
 import { type UnionMember, unionMembers } from "../../_payload/union-wire.js";
 import { jid } from "../java-ident.js";
+import { projectTypesImport } from "../layout.js";
 import { renderJavaType } from "../render-expr.js";
 import { domainToWire, wireJavaType } from "./wire.js";
-import { projectTypesImport } from "../layout.js";
 
 // ---------------------------------------------------------------------------
 // Exception-less operation returns (exception-less.md) — an operation

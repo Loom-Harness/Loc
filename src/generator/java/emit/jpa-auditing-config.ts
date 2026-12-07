@@ -2,8 +2,8 @@ import type { FieldIR } from "../../../ir/types/loom-ir.js";
 import { lines } from "../../../util/code-builder.js";
 import { javaRef } from "../../_imports/java.js";
 import { J } from "../java-symbols.js";
-import { renderJavaType } from "../render-expr.js";
 import { authPkg, hostPkg } from "../layout.js";
+import { renderJavaType } from "../render-expr.js";
 
 const OPTIONAL = javaRef("java.util", "Optional");
 const BEAN = javaRef("org.springframework.context.annotation", "Bean");

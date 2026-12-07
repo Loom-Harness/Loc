@@ -74,7 +74,6 @@
       "src/generator/java/emit/domain-service.ts": "7118df329cdeb2dc23ccc7275aa2d33908a95301175273fdd006f4f5bfa5e439",
       "src/generator/java/emit/dto.ts": "c210fc8b7cd67915a0afa905e6a3e35e7b50fc85525697dc583892ff7e354ee1",
       "src/generator/java/emit/empty-body-filter.ts": "9058cbe44ba8dee149760493f59189ef9a31827e5cba2a6ba4a9f06395afc933",
-      "src/generator/java/emit/entity.ts": "ce1dd2d9da9b2866e3a61e6da899e59d81139df5c0c3e9f9d7984ba8e4069ba3",
       "src/generator/java/emit/enums-vos.ts": "50fdfb22e7e91eb87cd950e43b1d3953cbc48d66dc393e986c2725e2132a557c",
       "src/generator/java/emit/event-store.ts": "58f512f734853d74feaea691bbfe0b4aa116f27036ae9e8473793ea403552534",
       "src/generator/java/emit/events.ts": "4a60212ed5b465c626ca679de40fce21da248c704db7e9f7d7fbb357f23b59ce",
@@ -107,7 +106,6 @@
       "src/generator/java/emit/workflow-state.ts": "1a1a36a999edb9bd225f0bc8b63491ca42af8d731626cffad7e8ef15d6a80a31",
       "src/generator/java/emit/workflow-steps.ts": "1b4d522ffa5370a052491ccae6b197a5d1068850481dc2ba4d26d592c59524f3",
       "src/generator/java/emit/workflow.ts": "bfdcb53a379e372e0232d7905c4aaa4c3ffedef997aedb6d9d265cbe417d4843",
-      "src/generator/java/explicit-handlers-emit.ts": "c58a576653f9a6cd7deae7432fc1a151ca2c988fd6100c18225779f76d36eb32",
       "src/generator/java/hatch-wrapper.ts": "4a69864934b29d1967f69c3a6bb818dc3b8a321f7c148ac66a2615ab7756505b",
       "src/generator/java/layout.ts": "23a9fd7bf666d9545649761a3e44823d3e0962159c05ee91f019c08201f8c89f",
       "src/generator/java/render-jpql.ts": "1b07d6323a3c526544bcc1659060df6c0376b8a483ab358f91bc5a0dc8b2ad14",
@@ -118,8 +116,16 @@
     "kind": "flow-through",
     "why": "row 726 layout exception: context-first layout (#5377)",
     "reviewUntil": "2027-01-06",
+    "files": {}
+  },
+  {
+    "kind": "flow-through",
+    "why": "row 726 layout exception: context-first layout (#5377)",
+    "reviewUntil": "2027-01-06",
     "files": {
-      "src/generator/java/index.ts": "7d4301cb22327d715421908cbd8b3b3ef9ecf2650722c297f652f1146259fa2e"
+      "src/generator/java/emit/entity.ts": "9f4dc79aa1c19122751ef1ffa40c99b2672a24cd9d1ce340d3cfc18846d70ba2",
+      "src/generator/java/explicit-handlers-emit.ts": "726aca9299a797470fdd4bae254eb866500c0ae884f4e2db8f4343e1ba847fcd",
+      "src/generator/java/index.ts": "7378194cc0d44169487e550f75cf40bb51373895708f1bd513f038ae6ad3f7d0"
     }
   }
 ]

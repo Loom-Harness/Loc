@@ -42,9 +42,9 @@ import { registryAncestorsSql } from "../../_persistence/registry-walk.js";
 import { javaIntOutOfRange } from "../codec-spelling.js";
 import { jid } from "../java-ident.js";
 import { J, javaIdRef } from "../java-symbols.js";
+import { authPkg, configPkg, projectTypesImport } from "../layout.js";
 import { JAVA_NUMERIC } from "../numeric-codec.js";
 import { renderJavaType } from "../render-expr.js";
-import { authPkg, configPkg, projectTypesImport } from "../layout.js";
 
 // ---------------------------------------------------------------------------
 // Auth surface — emitted only when the deployable opts in via

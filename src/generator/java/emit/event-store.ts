@@ -10,6 +10,7 @@ import type { FilterBypass } from "../capability-filter.js";
 import { javaJsonSqlType } from "../codec-spelling.js";
 import { javaLocals, localOf } from "../java-ident.js";
 import { J, javaEventRef } from "../java-symbols.js";
+import { authPkg, configPkg, kernelPkg, projectTypesImport } from "../layout.js";
 import { javaValueTypeForId, renderJavaExpr, renderJavaType } from "../render-expr.js";
 import { javaNotFoundThrow } from "./common.js";
 import type { JavaRepoCtx } from "./repository.js";
@@ -23,7 +24,6 @@ import {
 } from "./repository.js";
 import { esEventLogTable } from "./workflow-eventsourced.js";
 import { javaBlobWriteGuardLines, writeScopeUsesPrincipal } from "./write-scope.js";
-import { authPkg, configPkg, kernelPkg, projectTypesImport } from "../layout.js";
 
 // ---------------------------------------------------------------------------
 // Event-sourced persistence (`persistedAs: eventLog`, appliers A2) — the

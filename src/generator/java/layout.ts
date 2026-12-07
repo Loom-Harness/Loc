@@ -181,7 +181,11 @@ export function javaPlacer(basePkg: string, layout: CodeLayout): JavaPlacer {
             category === "enum" ? "enum" : category === "valueobject" ? "value-object" : "event";
           const h = homeOfSubject([kind], subject);
           if (h?.unit !== "context") return kernelPkg(basePkg);
-          const placed = layout.placeOf(kind === "value-object" ? "value-object" : kind, h, subject);
+          const placed = layout.placeOf(
+            kind === "value-object" ? "value-object" : kind,
+            h,
+            subject,
+          );
           return placed.unit === "context" && placed.published
             ? inContext(h.context)
             : inContext(h.context, "domain");
@@ -219,7 +223,8 @@ export function javaPlacer(basePkg: string, layout: CodeLayout): JavaPlacer {
           return apiPkg(basePkg, controllerApiOf(layout, c));
         }
         case "route-controller":
-          if (subject === undefined) throw new Error("java layout: route controller without an api");
+          if (subject === undefined)
+            throw new Error("java layout: route controller without an api");
           return apiPkg(basePkg, subject);
         case "platform-persistence":
           return platformPersistencePkg(basePkg);
@@ -262,4 +267,3 @@ export function javaPathFor(
   void ctx;
   return a.category === "test-class" ? testSourcePath(pkg, a.name) : mainSourcePath(pkg, a.name);
 }
-

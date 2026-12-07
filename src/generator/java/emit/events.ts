@@ -11,8 +11,8 @@ import type { EventIR } from "../../../ir/types/loom-ir.js";
 import { lines } from "../../../util/code-builder.js";
 import { DOMAIN_NAMES } from "../../_symbols/plan.js";
 import { jsonProp } from "../java-ident.js";
-import { renderJavaType } from "../render-expr.js";
 import { projectTypesImport } from "../layout.js";
+import { renderJavaType } from "../render-expr.js";
 
 export function renderJavaEvent(e: EventIR, basePkg: string, pkg: string): string {
   const javaImports = new Set<string>();

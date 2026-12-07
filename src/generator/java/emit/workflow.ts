@@ -71,6 +71,7 @@ import {
 } from "../../_workflow/stmt-target.js";
 import { javaLocals, jsonProp, localOf, movedLocalOrUndefined } from "../java-ident.js";
 import { J, javaEventRef } from "../java-symbols.js";
+import { authPkg, configPkg, kernelPkg, projectTypesImport, resourcesPkg } from "../layout.js";
 import {
   type JavaRenderContext,
   javaValueTypeForId,
@@ -131,7 +132,6 @@ import {
   UNDO_ENTRY,
   UNDO_LIST,
 } from "./workflow-steps.js";
-import { authPkg, configPkg, kernelPkg, projectTypesImport, resourcesPkg } from "../layout.js";
 
 const VALID = javaRef("jakarta.validation", "Valid");
 const NOT_NULL = javaRef("jakarta.validation.constraints", "NotNull");

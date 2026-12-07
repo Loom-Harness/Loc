@@ -6,8 +6,8 @@ import { numericEncode } from "../../_numeric/target.js";
 import { javaCalendarDateWire, javaInstantWire } from "../codec-spelling.js";
 import { jid } from "../java-ident.js";
 import { javaEventRef } from "../java-symbols.js";
-import { JAVA_NUMERIC } from "../numeric-codec.js";
 import { authPkg, projectTypesImport, webPkg } from "../layout.js";
+import { JAVA_NUMERIC } from "../numeric-codec.js";
 
 // ---------------------------------------------------------------------------
 // Realtime SSE wire — `<base>/api/RealtimeController.java` (channels.md,

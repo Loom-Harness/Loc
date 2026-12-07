@@ -5,10 +5,10 @@ import { snake, workflowStateTableName } from "../../../util/naming.js";
 import { javaProjectRef } from "../../_imports/java.js";
 import { DOMAIN_NAMES } from "../../_symbols/plan.js";
 import { javaIdRef } from "../java-symbols.js";
+import { projectTypesImport } from "../layout.js";
 import { renderJavaType } from "../render-expr.js";
 import { hbIdent } from "../sql-ident.js";
 import { type JpaFieldOwner, jpaClassAnnotations, jpaFieldAnnotations } from "./jpa-annotations.js";
-import { projectTypesImport } from "../layout.js";
 
 // ---------------------------------------------------------------------------
 // Persisted workflow-correlation state (Java / JPA) — the saga-instance row

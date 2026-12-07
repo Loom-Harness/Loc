@@ -3,9 +3,9 @@ import { javaProjectRef } from "../../_imports/java.js";
 import { numericEncode } from "../../_numeric/target.js";
 import { javaCalendarDateWire, javaInstantWire } from "../codec-spelling.js";
 import { J, javaIdRef } from "../java-symbols.js";
+import { kernelPkg } from "../layout.js";
 import { JAVA_NUMERIC } from "../numeric-codec.js";
 import { JAVA_PROVENANCED_RECORD } from "./provenance.js";
-import { kernelPkg } from "../layout.js";
 
 // ---------------------------------------------------------------------------
 // Wire-type mapping for the Java DTO layer.  The cross-backend wire

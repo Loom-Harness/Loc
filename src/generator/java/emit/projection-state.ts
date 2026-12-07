@@ -8,11 +8,11 @@ import { snake } from "../../../util/naming.js";
 import { spellMarkers } from "../../_imports/symbol.js";
 import { DOMAIN_NAMES } from "../../_symbols/plan.js";
 import { javaIdRef } from "../java-symbols.js";
+import { projectTypesImport } from "../layout.js";
 import { boxedJavaType, renderJavaExpr, renderJavaType } from "../render-expr.js";
 import { hbIdent } from "../sql-ident.js";
 import { type JpaFieldOwner, jpaClassAnnotations, jpaFieldAnnotations } from "./jpa-annotations.js";
 import { setterName } from "./workflow-state.js";
-import { projectTypesImport } from "../layout.js";
 
 // ---------------------------------------------------------------------------
 // Persisted projection read-model row (Java / JPA) — the projection.md read

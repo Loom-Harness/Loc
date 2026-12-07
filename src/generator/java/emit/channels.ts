@@ -36,8 +36,8 @@ import { JAVA_RUNTIME } from "../../_symbols/plan.js";
 import { javaCalendarDateWire, javaEnvelopeInstant } from "../codec-spelling.js";
 import { jid } from "../java-ident.js";
 import { J, javaEventRef, javaIdRef } from "../java-symbols.js";
-import { JAVA_NUMERIC } from "../numeric-codec.js";
 import { authPkg, configPkg, kernelPkg, projectTypesImport } from "../layout.js";
+import { JAVA_NUMERIC } from "../numeric-codec.js";
 
 // ---------------------------------------------------------------------------
 // Broker transport classes (M-T4.4 slices 6b + 7c — the Java/Spring Boot leg

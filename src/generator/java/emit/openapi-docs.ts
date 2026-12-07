@@ -15,8 +15,8 @@ import {
   type UnionMember,
 } from "../../_payload/union-wire.js";
 import { camelId, opWorkflow } from "../../_symbols/plan.js";
-import { wireJavaType } from "./wire.js";
 import { projectTypesImport, webPkg } from "../layout.js";
+import { wireJavaType } from "./wire.js";
 
 // ---------------------------------------------------------------------------
 // The OpenAPI document springdoc publishes is built from source metadata only

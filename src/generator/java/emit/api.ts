@@ -57,6 +57,7 @@ import {
 import type { SavePreconditionProblem } from "../../_persistence/save-precondition-sql.js";
 import { SCHEMA_NAMES } from "../../_symbols/plan.js";
 import { jid } from "../java-ident.js";
+import { authPkg, configPkg, kernelPkg, projectTypesImport, webPkg } from "../layout.js";
 import { renderJavaExpr } from "../render-expr.js";
 import { javaRequestComponentOwners } from "../request-component-owners.js";
 import {
@@ -84,7 +85,6 @@ import { returnUnionSpec, unionWireCtorArgs } from "./unions.js";
 import { javaCommandValidatorNames } from "./validator.js";
 import { javaIdValueType, wireJavaType } from "./wire.js";
 import { STEP_REQUEST_ATTRIBUTE } from "./workflow-steps.js";
-import { authPkg, configPkg, kernelPkg, projectTypesImport, webPkg } from "../layout.js";
 
 const PROBLEM_DETAIL = javaRef("org.springframework.http", "ProblemDetail");
 const MEDIA_TYPE = javaRef("org.springframework.http", "MediaType");

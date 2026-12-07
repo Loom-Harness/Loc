@@ -7,12 +7,12 @@ import { lines } from "../../../util/code-builder.js";
 import { plural } from "../../../util/naming.js";
 import { routeSegmentFor } from "../../../util/storage-names.js";
 import { javaProjectRef, javaRef } from "../../_imports/java.js";
+import { authPkg, kernelPkg } from "../layout.js";
 import { renderJavaExpr } from "../render-expr.js";
 import { javaSentence } from "../wire-policy-java.js";
 import { javaPagedQueryParams } from "./common.js";
 import { javaRouteDocAnnotations } from "./openapi-docs.js";
 import { javaIdValueType } from "./wire.js";
-import { authPkg, kernelPkg } from "../layout.js";
 export interface JavaBaseReadCtx {
   basePkg: string;
   pkg: string;

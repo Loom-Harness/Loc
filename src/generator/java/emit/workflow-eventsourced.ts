@@ -3,10 +3,10 @@ import type { EnrichedBoundedContextIR, WorkflowIR } from "../../../ir/types/loo
 import { lines } from "../../../util/code-builder.js";
 import { DOMAIN_NAMES } from "../../_symbols/plan.js";
 import { javaEventRef, javaIdRef } from "../java-symbols.js";
+import { projectTypesImport } from "../layout.js";
 import { renderJavaType } from "../render-expr.js";
 import { renderJavaStatements } from "../render-stmt.js";
 import { javaStateDefault } from "./workflow-state.js";
-import { projectTypesImport } from "../layout.js";
 
 // ---------------------------------------------------------------------------
 // Event-sourced workflows on Java/Spring (workflow-and-applier.md A2-S5b) — the
