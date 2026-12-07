@@ -37,6 +37,7 @@ const HAND = `
         role: string
         name: string sensitive(pii) mask unless MemberProfileReader()
         email: string? sensitive(pii) mask unless MemberProfileReader()
+        derived org: string = tenantId
         status: MemberStatus managed = MemberStatus.active
         create(user: string, role: string, name: string, email: string?) {
           user := user
@@ -65,6 +66,11 @@ const HAND = `
       event MemberUserErased crossTenant { erasure: MemberErasure id  user: string }
       repository Members for Member { }
       criterion MemberOfUser(u: string) of Member = user == u
+      criterion ActiveMemberOfUser(u: string) of Member = user == u && status == MemberStatus.active
+      queryHandler ListMyMembers(): Member[] {
+        let r = Members.all(ActiveMemberOfUser(currentUser.id)) ignoring tenantOwned
+        return r
+      }
       workflow MemberEraseEverywhere {
         erasure: MemberErasure id
         create(e: MemberUserErased) by e.erasure {

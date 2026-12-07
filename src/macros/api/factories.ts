@@ -42,6 +42,7 @@ import type {
   IdRef,
   IdType,
   IfLetStmt,
+  DerivedProp,
   Invariant,
   LetStmt,
   LValue,
@@ -1747,6 +1748,23 @@ export function enumDecl(name: string, values: readonly string[]): EnumDecl & Co
     setContainer(v, node, "values", i);
   });
   return node as EnumDecl & ContextMember;
+}
+
+/** `derived <name>: <type> = <expr>` on an aggregate — a computed member that
+ *  rides the read wire. */
+export function derivedProp(
+  name: string,
+  type: TypeRef,
+  expr: Expression,
+): DerivedProp & AggregateMember {
+  const origin = currentOrigin();
+  const node: DerivedProp = tag(
+    mkAst<DerivedProp>({ $type: "DerivedProp", name, type, expr }),
+    origin,
+  );
+  setContainer(type, node, "type");
+  setContainer(expr, node, "expr");
+  return node as DerivedProp & AggregateMember;
 }
 
 /** `invariant [<name>:] <expr>` on an aggregate. */

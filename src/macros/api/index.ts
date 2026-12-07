@@ -78,6 +78,7 @@ export {
   create,
   createInputProperties,
   criterionDecl,
+  derivedProp,
   destroy,
   emitStmt,
   entityPartNames,

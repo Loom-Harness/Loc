@@ -31,6 +31,7 @@ system Mem {
       seed default raw {
         Member { id: "00000000-0000-4000-8000-000000000001", tenantId: "acme", user: "admin", role: "admin", name: "Admin", status: "active" }
         Member { id: "00000000-0000-4000-8000-000000000002", tenantId: "globex", user: "admin", role: "admin", name: "Admin", status: "active" }
+        Member { id: "00000000-0000-4000-8000-000000000004", tenantId: "initech", user: "admin", role: "admin", name: "Admin", status: "active" }
         Member { id: "00000000-0000-4000-8000-000000000003", tenantId: "acme", user: "anon", role: "viewer", name: "Anon", status: "active" }
       }
 
@@ -39,7 +40,9 @@ system Mem {
       }
     }
   }
-  api MemApi from Core
+  api MemApi from Core {
+    route GET "/my_members" -> People.ListMyMembers
+  }
   storage primary { type: postgres }
   resource state { for: People, kind: state, use: primary }
   deployable d {
@@ -109,5 +112,27 @@ system Mem {
     as { id: "zed", tenantId: "acme", email: "zed@x.test" }
     expect(api.members.getById(t)).toThrow(403)
     expect(api.members.create({ user: "zed", role: "admin", name: "Zed", email: null })).toThrow(403)
+  }
+
+  test e2e "the feed lists the caller's own active memberships in every org" against d {
+    as { id: "admin", tenantId: "acme", email: "a@acme.test" }
+    api.members.create({ user: "bob", role: "clerk", name: "Bob", email: "bob@x.test" })
+    api.members.create({ user: "eve", role: "owner", name: "Eve", email: "eve@x.test" })
+    as { id: "admin", tenantId: "globex", email: "a@globex.test" }
+    api.members.create({ user: "bob", role: "owner", name: "Bob", email: "bob@x.test" })
+    as { id: "admin", tenantId: "initech", email: "a@initech.test" }
+    let l = api.members.create({ user: "bob", role: "clerk", name: "Bob", email: "bob@x.test" })
+    as { id: "bob", tenantId: "initech", email: "bob@x.test" }
+    api.members.leave(l)
+    as { id: "bob", tenantId: "acme", email: "bob@x.test" }
+    let mine = api.people.listMyMembers()
+    expect(mine.count()).toBe(2)
+    expect(mine.where(m => m.org == "acme").first().role).toBe("clerk")
+    expect(mine.where(m => m.org == "globex").first().role).toBe("owner")
+    expect(mine.where(m => m.org == "initech").count()).toBe(0)
+    as { id: "eve", tenantId: "acme", email: "eve@x.test" }
+    let hers = api.people.listMyMembers()
+    expect(hers.count()).toBe(1)
+    expect(hers.first().role).toBe("owner")
   }
 }

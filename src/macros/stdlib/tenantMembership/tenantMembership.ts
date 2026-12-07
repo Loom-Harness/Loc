@@ -5,6 +5,8 @@
 //
 // Into H itself:
 //   user, role, name, email, status (`HStatus`, default active)
+//   derived org: string = tenantId — the row's tenant on the wire (`tenantId`
+//     itself is internal), so the feed below can name each org
 //   create(user, role, name, email)
 //   operation leave()   — the member's own act (`requires user == currentUser.id`)
 //   operation erase()   — blanks name and email, status erased
@@ -20,6 +22,10 @@
 //   event HUserErased crossTenant
 //   repository <Hs> for H
 //   criterion HOfUser(u) of H = user == u
+//   criterion ActiveHOfUser(u) of H = user == u && status == HStatus.active
+//   queryHandler ListMyHs(): H[] — the caller's own active memberships in
+//     every tenant (`ignoring tenantOwned`: the org switcher's feed); the
+//     author routes it from an api, `route GET "/…" -> Ctx.ListMyHs`
 //   workflow HEraseEverywhere — on HUserErased, reads every membership of that
 //     user across tenants (`ignoring tenantOwned`) and runs `erase()` on each
 //     inside `as tenant m { … }`, the row's own tenant
@@ -42,6 +48,7 @@ import {
   create,
   criterionDecl,
   defineMacro,
+  derivedProp,
   emitStmt,
   enumDecl,
   eventDecl,
@@ -60,8 +67,10 @@ import {
   param,
   preconditionStmt,
   primType,
+  queryHandler,
   repositoryDecl,
   requiresStmt,
+  returnStmt,
   selfId,
   stringLit,
   workflowCreate,
@@ -76,6 +85,8 @@ function names(host: string) {
     erased: `${host}UserErased`,
     repository: plural(host),
     criterion: `${host}OfUser`,
+    activeCriterion: `Active${host}OfUser`,
+    feed: `ListMy${plural(host)}`,
     workflow: `${host}EraseEverywhere`,
   };
 }
@@ -151,6 +162,7 @@ export default defineMacro({
         sensitive: ["pii"],
         maskUnless: mask(),
       }),
+      derivedProp("org", primType("string"), nameRef("tenantId")),
       field("status", namedType(n.status), { access: "managed", default: status("active") }),
       create(
         [
@@ -219,6 +231,33 @@ export default defineMacro({
         host.name,
         binaryExpr(nameRef("user"), "==", nameRef("u")),
       ),
+      criterionDecl(
+        n.activeCriterion,
+        [param("u", userType(uid))],
+        host.name,
+        binaryExpr(
+          binaryExpr(nameRef("user"), "==", nameRef("u")),
+          "&&",
+          binaryExpr(nameRef("status"), "==", status("active")),
+        ),
+      ),
+      queryHandler(n.feed, [], namedType(host.name, { array: true }), [
+        letStmt(
+          "r",
+          ignoring(
+            memberAccess(nameRef(n.repository), "all", {
+              call: true,
+              args: [
+                callExpr(n.activeCriterion, [
+                  { value: memberAccess(nameRef("currentUser"), "id") },
+                ]),
+              ],
+            }),
+            "tenantOwned",
+          ),
+        ),
+        returnStmt(nameRef("r")),
+      ]),
       workflowDecl(n.workflow, [
         field("erasure", idRef(n.erasure)),
         workflowCreate(
