@@ -12,7 +12,7 @@
   },
   {
     "kind": "flow-through",
-    "why": "#5380 (declared freeze exception): one database per deployable and migration chains per context and per deployable \u2014 the one-migrator-per-database branches go, migration files move to per-chain names, compose wires one database per backend; proven by each backend's migration-evolution leg",
+    "why": "#5380 (declared freeze exception): one database per deployable and migration chains per context and per deployable — the one-migrator-per-database branches go, migration files move to per-chain names, compose wires one database per backend; proven by each backend's migration-evolution leg",
     "reviewUntil": "2027-01-01",
     "files": {
       "src/generator/elixir/index.ts": "72159fe5710e11f7d45ad864d5c716f642998d95abeb752a040134b00112077e",
@@ -81,7 +81,6 @@
     "reviewUntil": "2027-01-06",
     "files": {
       "src/generator/python/api-client.ts": "e6cc42aea03481879f2d2973acd87c3278daca85ebbb938d0dbc3815e4ab04da",
-      "src/generator/python/auth-emit.ts": "37ef863639e88c4eaf58a43c6438fedbce7421485aa449ea8fbb841d4045d4c7",
       "src/generator/python/base-reader-builder.ts": "05359739a783dd5f73d4b261155c10d5ec1215af5c5f06f0a1696d04d9b7220f",
       "src/generator/python/by-id-cache-builder.ts": "dbdca27965333f8b8d68f39730c7c23398ed64c0a02bfc9ec12948c1ff9c2261",
       "src/generator/python/channels-builder.ts": "034fcf94c2de5cbe644e40e54eb0abc41727fcbf81ed90279d42f7a2d153e979",
@@ -106,15 +105,10 @@
       "src/generator/python/find-predicate.ts": "cb327c6475db6cfc4d9c33b9c413e72ea47195d6bbc7b23486ea94e82603b0fb",
       "src/generator/python/handler-history.ts": "c286b9bb063c43c9630cd5ac338a6f2829c0839da7f1557b8476da2c9f9dc73f",
       "src/generator/python/hatch-wrapper.ts": "a5234e050bf844fc7f9dcb8aac5322dd8eb27aa5a0564b153402fcb559c53042",
-      "src/generator/python/index.ts": "4a886eae3a5ab595230846e6d7e72ab0687401cc91ba8ec745a5436d2c400976",
-      "src/generator/python/layout.ts": "9c9090556f14d26a4dbeae4d4b44bc0c84486271f8b6b661ef7e92e2336ac416",
       "src/generator/python/numeric-codec.ts": "11111618899e2992572cae782fe39bd8ccb95f864be20f79f16470aaa7f8df43",
       "src/generator/python/openapi-responses-py.ts": "6a8e8ced37bc5a1dc6145d03926db07817d3cfcb99ff018e852eee6676b7747f",
       "src/generator/python/projections-builder.ts": "77852cde364573044c6fb70ac0bbbd11fc8474b8277f740ba2363b3705a3b08c",
-      "src/generator/python/py-output.ts": "1c456f736f3536c082f8d066576d6f058012ec4f49c5aaa3af697672b83ddf1a",
       "src/generator/python/query-projections-builder.ts": "9287451200f6dbc56c201208dd6de292b17ef9162275b8260f7040dc370609bb",
-      "src/generator/python/read-scope-builder.ts": "6732a5c8a081cdfac87cf39ebe0869b685981f10e1ab50451817cff144c072cb",
-      "src/generator/python/ref-admission.ts": "3ef97fb9f0f851386007f71890d26163f8edeb303dcfbadc55d915bced3cfc21",
       "src/generator/python/render-expr.ts": "c366a9f2099ba5b4cd93f6dafc22ecc92cebfaafc89cc010f6f112c625c95b5b",
       "src/generator/python/render-stmt.ts": "672961d0517f163a7f3a732e6edff3ffb40625b57435f3233541ecf19019c1a1",
       "src/generator/python/repository-builder.ts": "b976770cf22379ac29154916aeaadaaad7a4f5d2936234bffab5b9bda05e72ea",
@@ -125,6 +119,19 @@
       "src/generator/python/workflow-eventsourced-emit.ts": "5d713d3769831154713e64ab5db71854a9288f602e1444e32f27b8a0582b0061",
       "src/generator/python/workflow-steps-emit.ts": "fe583aa18a70c7e994759af353b204104d787f21bf164b668e79a234fee33744",
       "src/generator/python/workflows-builder.ts": "aec6048bae0e22914ff859696b82157ed2f88846a5fe05c5397eed88781155cd"
+    }
+  },
+  {
+    "kind": "flow-through",
+    "why": "row 726 layout exception: context-first layout (#5377); the read-scope hook and the auth middleware (both name every context's rows) live in host and the entrypoint installs the hook, and an id-typed user claim reaches its context through host/ids; proven by the python behavioral, build and corpus legs",
+    "reviewUntil": "2027-01-06",
+    "files": {
+      "src/generator/python/auth-emit.ts": "857e0a6c6e3030a2c4e98bbed1536a14522bcab4c738c9bfe9df1ff02327380e",
+      "src/generator/python/index.ts": "5c9ded9fe283fd0b4f201063f96616a1bb437bf0a8d5f0b8d114c7947f21f5f7",
+      "src/generator/python/layout.ts": "db133795d85b32cb578e6aca7c76f34f6137040ca509655b480fe46c8a1827fb",
+      "src/generator/python/py-output.ts": "e29c6d0ee506067a9da3ee4cbb5b166a28fbeda691c5acbe370dbb663bc27a50",
+      "src/generator/python/read-scope-builder.ts": "06ac263bd51aeea1ba456e1a1afb08027874ca4889a9603a7092352e93c809a5",
+      "src/generator/python/ref-admission.ts": "bb48715b2e8e942ce01921b5d3072429cbd6f3a95d2a207c3ec935c89d7afcad"
     }
   }
 ]
