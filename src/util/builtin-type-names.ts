@@ -46,6 +46,13 @@ export const SHARE_GRANTEE_KINDS = ["Org", "Subtree", "User"] as const;
 /** The sharing library's declarations. */
 export const SHARING_DECLARATION_NAMES = [SHARE_GRANTEE_KIND] as const;
 
+/** The money library: the ISO 4217 `Currency` enum and the `Money` value
+ *  object (`amount: money`, `currency: Currency`) — seen by a context that
+ *  names either. */
+export const MONEY = "Money";
+export const CURRENCY = "Currency";
+export const MONEY_DECLARATION_NAMES = [MONEY, CURRENCY] as const;
+
 /** The dead-letter built-in aggregate, its ambient repository and its read
  *  record — seen by a context that publishes on a durable channel
  *  (`src/util/builtin-aggregates.ts`). */
@@ -65,6 +72,7 @@ export const BUILTIN_AGGREGATE_DECLARATION_NAMES = [
 const BUILTIN_DECLARATION_NAMES = [
   ...PARSE_DECLARATION_NAMES,
   ...SHARING_DECLARATION_NAMES,
+  ...MONEY_DECLARATION_NAMES,
   ...BUILTIN_AGGREGATE_DECLARATION_NAMES,
 ] as const;
 

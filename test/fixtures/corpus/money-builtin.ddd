@@ -1,0 +1,77 @@
+// The built-in `Money` value object and `Currency` enum: a model names them
+// without declaring them.  `Currency` is the ISO 4217 codes written bare
+// (`currency: EUR`); `Money` is `{ amount: money, currency: Currency }`.
+//
+// On the wire a Money is `{"amount": "<4-decimal string>", "currency": "EUR"}`;
+// in storage it flattens to `<f>_amount NUMERIC(19,4)` and `<f>_currency`, an
+// enum column (TEXT + CHECK) holding the code.  The `test` block is the
+// in-memory proof; the `test e2e` block is the wire and storage proof and
+// carries this fixture's golden.
+system MoneyBuiltin {
+  subdomain Shop {
+    context Shop {
+      aggregate Product {
+        name: string
+        price: Money
+        list: Currency = USD
+        discount: Money?
+
+        derived inEuro: bool = price.currency == EUR
+        derived listed: bool = price.currency == list
+
+        create(name: string, price: Money, discount: Money?) {
+          precondition price.amount >= money("0")
+        }
+
+        operation reprice(to: Money) {
+          price := to
+        }
+
+        operation relist(c: Currency) {
+          list := c
+        }
+
+        test "a Money carries its amount and code" {
+          let p = Product.create(name: "Ada", price: Money { amount: money("9.99"), currency: EUR }, discount: null)
+          expect(p.price.amount).toBe(money("9.99"))
+          expect(p.price.currency).toBe(EUR)
+          expect(p.inEuro).toBe(true)
+          expect(p.listed).toBe(false)
+          p.relist(EUR)
+          expect(p.listed).toBe(true)
+        }
+      }
+      repository Products for Product { }
+    }
+  }
+
+  api ShopApi from Shop { }
+  storage primary { type: postgres }
+  resource shopState { for: Shop, kind: state, use: primary }
+  deployable d {
+    platform: __PLATFORM__
+    contexts: [Shop]
+    dataSources: [shopState]
+    serves: ShopApi
+    port: 4000
+  }
+
+  test e2e "a Money round-trips with its code on the wire" against d {
+    let p = api.products.create({ name: "Ada", price: { amount: money("12.5"), currency: "EUR" } })
+    let read = api.products.getById(p)
+    expect(read.price.amount).toBe("12.5000")
+    expect(read.price.currency).toBe("EUR")
+    expect(read.list).toBe("USD")
+    expect(read.inEuro).toBe(true)
+    expect(read.discount).toBe(null)
+
+    api.products.reprice(p, { to: { amount: money("7"), currency: "JPY" } })
+    let repriced = api.products.getById(p)
+    expect(repriced.price.currency).toBe("JPY")
+    expect(repriced.inEuro).toBe(false)
+
+    api.products.relist(p, { c: "JPY" })
+    let relisted = api.products.getById(p)
+    expect(relisted.listed).toBe(true)
+  }
+}

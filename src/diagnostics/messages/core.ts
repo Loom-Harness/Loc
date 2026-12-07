@@ -456,6 +456,12 @@ export const messages = {
   "loom.parse-error#reserved-name": (p: { found: unknown; expected: unknown }) =>
     `'${p.found}' is a Loom keyword, so it cannot be used as a ${p.expected} here. ` +
     `Rename it — '${p.found}Ref' or a domain-specific synonym.`,
+  // A declaration of a built-in library type: the model already sees the
+  // built-in, so the fix is deleting the declaration, not renaming it.
+  "loom.parse-error#builtin-money": (p: { found: unknown }) =>
+    `'${p.found}' is a built-in type (\`valueobject Money { amount: money  currency: Currency }\`, ` +
+    `\`Currency\` the ISO 4217 codes written bare, e.g. \`currency: EUR\`), so it cannot be declared. ` +
+    `Delete this declaration and use the built-in.`,
   // The ASYMMETRIC half of the reserved-word case: a keyword the grammar
   // admits where a name is DECLARED (`LooseName`) but not where one is READ
   // (`NameRefIdent`).  The declaration is accepted, so the author has no
