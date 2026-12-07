@@ -24,6 +24,7 @@ system PrincipalCopy {
 
   subdomain Core {
     permissions { file }
+    sensitivity { pii }
     context Notes {
       aggregate Org with crudish {
         name: string

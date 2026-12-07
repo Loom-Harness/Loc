@@ -11,7 +11,7 @@ import { generateSystemFiles } from "../../_helpers/generate.js";
 
 const SYS = (body: string): string => `
 system Bank {
-  subdomain M {
+  subdomain M { sensitivity { pii }
     context People {
       ${body}
       repository People for Person { }

@@ -750,6 +750,9 @@ function lowerSystem(sys: System, extraMembers: ReadonlyArray<SystemMember> = []
         name: m.name,
         contexts: m.contexts.map((c) => lowerContext(c, user, permissions, members)),
         permissions,
+        ...(m.sensitivity.length > 0
+          ? { sensitivityTags: [...new Set(m.sensitivity.flatMap((b) => b.tags))] }
+          : {}),
       });
     } else if (isBoundedContext(m)) {
       // Loose contexts under a system don't sit inside a subdomain,

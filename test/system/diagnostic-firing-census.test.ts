@@ -4214,6 +4214,16 @@ system S {
     }
     repository People for Person`),
   // A deployable serving `AApi from A` while hosting none of A's contexts.
+  // Ruling 579: a tag no `sensitivity { … }` catalogue declares.
+  "loom.sensitive-tag-unknown": `
+system S {
+  subdomain M {
+    sensitivity { phi }
+    context C {
+      aggregate Person with crudish { ssn: string sensitive(pii) internal }
+    }
+  }
+}`,
   "loom.serves-context-unhosted": `
 system S {
   subdomain A { context Ca { aggregate Foo with crudish { name: string } repository Foos for Foo } }

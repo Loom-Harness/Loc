@@ -12,7 +12,7 @@
 // ---------------------------------------------------------------------------
 
 import { diagMessage } from "../../../diagnostics/messages.js";
-import type { EnrichedBoundedContextIR, EnrichedLoomModel } from "../../types/loom-ir.js";
+import type { EnrichedBoundedContextIR, EnrichedLoomModel, FieldIR } from "../../types/loom-ir.js";
 import type { LoomDiagnostic } from "./diagnostic.js";
 
 /** Access roles that never reach an API read.  `forApiRead`
@@ -58,6 +58,65 @@ export function validateSensitiveServed(loom: EnrichedLoomModel, diags: LoomDiag
           }),
           source: `${prefix}${ctx.name}/${agg.name}.${f.name}`,
           origin: f.origin,
+        });
+      }
+    }
+  }
+}
+
+/** Every field of `ctx` that can carry a `sensitive(…)` tag, with its owner. */
+function taggedFields(ctx: EnrichedBoundedContextIR): { owner: string; field: FieldIR }[] {
+  const owners: { name: string; fields: readonly FieldIR[] }[] = [
+    ...ctx.aggregates,
+    ...ctx.aggregates.flatMap((a) => a.parts),
+    ...ctx.valueObjects,
+    ...ctx.events,
+    ...ctx.payloads.filter((p) => p.kind !== "event"),
+  ];
+  return owners.flatMap((o) =>
+    o.fields
+      .filter((f) => (f.sensitivity?.length ?? 0) > 0)
+      .map((field) => ({ owner: o.name, field })),
+  );
+}
+
+/** `loom.sensitive-tag-unknown` (ruling 579): every tag a field carries is a
+ *  category its subdomain's `sensitivity { … }` catalogue declares.  A context
+ *  outside any subdomain has no catalogue, so every tag there is unknown. */
+export function validateSensitivityCatalogue(
+  loom: EnrichedLoomModel,
+  diags: LoomDiagnostic[],
+): void {
+  const scoped: {
+    prefix: string;
+    ctx: EnrichedBoundedContextIR;
+    subdomain?: string;
+    tags: ReadonlySet<string>;
+  }[] = [];
+  for (const sys of loom.systems)
+    for (const sub of sys.subdomains)
+      for (const ctx of sub.contexts)
+        scoped.push({
+          prefix: `${sys.name}/`,
+          ctx,
+          subdomain: sub.name,
+          tags: new Set(sub.sensitivityTags ?? []),
+        });
+  for (const ctx of loom.contexts) scoped.push({ prefix: "", ctx, tags: new Set() });
+  for (const { prefix, ctx, subdomain, tags } of scoped) {
+    for (const { owner, field } of taggedFields(ctx)) {
+      for (const tag of field.sensitivity ?? []) {
+        if (tags.has(tag)) continue;
+        diags.push({
+          severity: "error",
+          code: "loom.sensitive-tag-unknown",
+          message: diagMessage("loom.sensitive-tag-unknown", {
+            tag,
+            field: `${owner}.${field.name}`,
+            subdomain: subdomain ?? "",
+          }),
+          source: `${prefix}${ctx.name}/${owner}.${field.name}`,
+          origin: field.origin,
         });
       }
     }

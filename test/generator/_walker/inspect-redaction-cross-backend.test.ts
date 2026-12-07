@@ -44,7 +44,7 @@ import { generateSystemFiles, generateSystemFilesOnBackends } from "../../_helpe
 // `serviceSlug`).
 const REDACTION_SOURCE = `
   system Bank {
-    subdomain M {
+    subdomain M { sensitivity { pii }
       context People {
         valueobject ContactInfo {
           email: string
@@ -166,7 +166,7 @@ describe("cross-backend inspect redaction — `sensitive(...)` renders as `<reda
     // carrying a sensitive leaf.
     const NO_SENSITIVE = `
       system Plain {
-        subdomain M {
+        subdomain M { sensitivity { pii }
           context People {
             aggregate Person { fullName: string }
             repository People for Person { }

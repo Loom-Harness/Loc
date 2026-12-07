@@ -17,6 +17,9 @@ capability tenantScoped {
 
 subdomain People {
 
+  // The data categories a People field may be tagged with (`sensitive(pii)`).
+  sensitivity { pii }
+
   // Typed permission catalogue.  `permissions.employeesManage` lowers to
   // the stable string "people.employeesManage" on both sides of the wire.
   permissions {

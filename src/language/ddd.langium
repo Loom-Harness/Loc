@@ -290,7 +290,16 @@ TestE2E:
 
 Subdomain:
     'subdomain' name=ID '{'
-        (contexts+=BoundedContext | permissions+=PermissionsBlock)*
+        (contexts+=BoundedContext | permissions+=PermissionsBlock | sensitivity+=SensitivityCatalogue)*
+    '}';
+
+// The subdomain's sensitivity catalogue: the data categories a field of its
+// contexts may be tagged with (`sensitive(pii)`).  A tag no catalogue
+// declares is `loom.sensitive-tag-unknown`.  Multiple blocks in one subdomain
+// merge.
+SensitivityCatalogue:
+    'sensitivity' '{'
+        (tags+=ID (','? tags+=ID)* ','?)?
     '}';
 
 // Per-subdomain permission catalogue.  Each declaration becomes a typed
@@ -2283,7 +2292,7 @@ SoftKeywordsExceptSort returns string:
       | 'readonly' | 'readUncommitted' | 'relational' | 'repeatableRead' | 'replica'
       | 'required' | 'requirement' | 'resource' | 'response' | 'retain' | 'retention'
       | 'retrieval' | 'route' | 'schema' | 'scopes' | 'secret' | 'section' | 'seed' | 'select'
-      | 'send' | 'sensitive' | 'serializable' | 'serves' | 'service' | 'sessions' | 'share'
+      | 'send' | 'sensitive' | 'sensitivity' | 'serializable' | 'serves' | 'service' | 'sessions' | 'share'
       | 'shape' | 'sharedTable' | 'sidebar' | 'slot' | 'snapshot'
       | 'solution' | 'source' | 'sql' | 'stamp' | 'state' | 'storage' | 'store'
       | 'subdomain' | 'svelte' | 'tablePrefix' | 'targets' | 'tenancy' | 'tenant' | 'testCase' | 'theme' | 'timerSource'
