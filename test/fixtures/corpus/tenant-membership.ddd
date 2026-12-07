@@ -1,0 +1,111 @@
+system Mem {
+  user { id: string  tenantId: string  email: string? }
+
+  tenancy by user.tenantId of Org
+
+  subdomain Core {
+    sensitivity { pii }
+    context People {
+      aggregate Org with crudish {
+        name: string
+      }
+
+      // ---- what `aggregate Member with tenantOwned, tenantMembership { }` unfolds to
+      enum MemberStatus { active left erased }
+      aggregate Member with tenantOwned {
+        user: string
+        role: string
+        name: string sensitive(pii) mask unless MemberProfileReader()
+        email: string? sensitive(pii) mask unless MemberProfileReader()
+        status: MemberStatus = MemberStatus.active
+        create(user: string, role: string, name: string, email: string?) {
+          user := user
+          role := role
+          name := name
+          email := email
+        }
+        operation leave() {
+          requires user == currentUser.id
+          precondition status == MemberStatus.active
+          status := MemberStatus.left
+        }
+        operation erase() {
+          name := ""
+          email := null
+          status := MemberStatus.erased
+        }
+      }
+      // The data subject's request to erase every membership they hold.
+      aggregate MemberErasure crossTenant {
+        user: string
+        create(user: string) {
+          requires user == currentUser.id
+          emit MemberUserErased { erasure: id, user: user }
+        }
+      }
+      event MemberUserErased crossTenant { erasure: MemberErasure id  user: string }
+      policy MemberProfileReader(): bool = currentUser.email != null
+      repository Members for Member { }
+      criterion MemberOfUser(u: string) of Member = user == u
+      workflow MemberEraseEverywhere {
+        erasure: MemberErasure id
+        create(e: MemberUserErased) by e.erasure {
+          let rows = Members.all(MemberOfUser(e.user), page: { offset: 0, limit: 1000 }) ignoring tenantOwned
+          for m in rows {
+            as tenant m { m.erase() }
+          }
+        }
+      }
+      // ---- end of the expansion
+
+      policy {
+        write Org requires currentUser.tenantId == "root"
+      }
+    }
+  }
+  api MemApi from Core
+  storage primary { type: postgres }
+  resource state { for: People, kind: state, use: primary }
+  deployable d {
+    platform: __PLATFORM__
+    contexts: [People]
+    dataSources: [state]
+    serves: MemApi
+    port: 4000
+    auth: required
+  }
+
+  test e2e "erase-everywhere blanks every membership the user holds" against d {
+    as { id: "admin", tenantId: "acme", email: "a@acme.test" }
+    let a = api.members.create({ user: "bob", role: "clerk", name: "Bob", email: "bob@x.test" })
+    as { id: "admin", tenantId: "globex", email: "a@globex.test" }
+    let g = api.members.create({ user: "bob", role: "owner", name: "Bob", email: "bob@x.test" })
+    as { id: "bob", tenantId: "acme", email: "bob@x.test" }
+    api.memberErasures.create({ user: "bob" })
+    as { id: "admin", tenantId: "acme", email: "a@acme.test" }
+    let ra = api.members.getById(a)
+    expect(ra.status).toBe("erased")
+    expect(ra.name).toBe("")
+    as { id: "admin", tenantId: "globex", email: "a@globex.test" }
+    let rg = api.members.getById(g)
+    expect(rg.status).toBe("erased")
+    expect(rg.email).toBe(null)
+  }
+
+  test e2e "a member's profile is masked for a caller the reader rule refuses" against d {
+    as { id: "admin", tenantId: "acme", email: "a@acme.test" }
+    let a = api.members.create({ user: "carol", role: "clerk", name: "Carol", email: "carol@x.test" })
+    expect(api.members.getById(a).name).toBe("Carol")
+    as { id: "anon", tenantId: "acme" }
+    expect(api.members.getById(a).name).toBe(null)
+  }
+
+  test e2e "leave is the member's own act" against d {
+    as { id: "admin", tenantId: "acme", email: "a@acme.test" }
+    let a = api.members.create({ user: "dave", role: "clerk", name: "Dave", email: null })
+    expect(api.members.leave(a)).toThrow(403)
+    as { id: "dave", tenantId: "acme", email: "dave@x.test" }
+    api.members.leave(a)
+    expect(api.members.getById(a).status).toBe("left")
+  }
+}
