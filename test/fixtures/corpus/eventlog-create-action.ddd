@@ -51,6 +51,8 @@ system EventLogCreate {
     api.accounts.deposit(a, { amount: 2 })
     expect(api.accounts.getById(a).balance).toBe(42)
     expect(api.accounts.create({ holder: "bob", opening: -1 })).toThrow(422)
+    // The refused create appended nothing: one stream folds.
+    expect(api.accounts.all().length).toBe(1)
   }
 
   test e2e "a handler's positional create runs the create action" against d {

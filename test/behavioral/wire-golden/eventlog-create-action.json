@@ -56,6 +56,19 @@
     },
     {
       "seq": 5,
+      "method": "GET",
+      "path": "/api/accounts",
+      "status": 200,
+      "body": [
+        {
+          "balance": 42,
+          "id": "<volatile:key>",
+          "owner": "alice"
+        }
+      ]
+    },
+    {
+      "seq": 6,
       "method": "POST",
       "path": "/api/open-for/carol",
       "status": 200,
@@ -64,7 +77,7 @@
       }
     },
     {
-      "seq": 6,
+      "seq": 7,
       "method": "GET",
       "path": "/api/accounts/{id}",
       "status": 200,
@@ -75,7 +88,7 @@
       }
     },
     {
-      "seq": 7,
+      "seq": 8,
       "method": "PATCH",
       "path": "/api/accounts",
       "status": 405,
@@ -89,7 +102,7 @@
       }
     },
     {
-      "seq": 8,
+      "seq": 9,
       "method": "GET",
       "path": "/__loom_no_such_path",
       "status": 404,
@@ -103,7 +116,7 @@
       }
     },
     {
-      "seq": 9,
+      "seq": 10,
       "method": "POST",
       "path": "/api/accounts",
       "status": 400,
@@ -117,7 +130,7 @@
       }
     },
     {
-      "seq": 10,
+      "seq": 11,
       "method": "POST",
       "path": "/api/accounts/{id}/deposit",
       "status": 422,
