@@ -427,7 +427,7 @@ describe("the backend only registers the reset route when told to", () => {
 
   it.each([
     ["node", "d/platform/auth/middleware.ts"],
-    ["python", "d/app/auth/middleware.py"],
+    ["python", "d/app/platform/auth/middleware.py"],
     ["dotnet", "d/Auth/UserMiddleware.cs"],
     ["java", "d/src/main/java/com/loom/d/auth/UserFilter.java"],
   ])("is reachable without a principal on an auth-bearing %s system", async (platform, path) => {
