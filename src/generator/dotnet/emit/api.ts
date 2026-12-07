@@ -1158,8 +1158,9 @@ export function renderExceptionFilter(
   // EF's own wording, so the sentence is derived from the entry the guarded
   // UPDATE missed — its CLR type name and primary-key value (a strongly-typed
   // id prints its `Value`).  A `shape: document` aggregate persists through its
-  // `<Agg>Document` POCO (document.ts), whose suffix is dropped so the sentence
-  // names the aggregate, not the persistence record.
+  // `<Agg>Document` POCO (document.ts) in its context's
+  // `Infrastructure.Documents`, whose suffix is dropped so the sentence names
+  // the aggregate, not the persistence record.
   const efEntryDetail = usingDapper
     ? ""
     : `
@@ -1167,7 +1168,7 @@ export function renderExceptionFilter(
             {
                 var __entry = __dbx.Entries[0];
                 var __type = __entry.Metadata.ClrType;
-                var __name = __type.Namespace?.EndsWith(".${ROLE_ROOT.Infrastructure}.Persistence.Documents") == true && __type.Name.EndsWith("Document") ? __type.Name[..^"Document".Length] : __type.Name;
+                var __name = __type.Namespace?.EndsWith(".${ROLE_ROOT.Infrastructure}.Documents") == true && __type.Name.EndsWith("Document") ? __type.Name[..^"Document".Length] : __type.Name;
                 var __key = __entry.Metadata.FindPrimaryKey();
                 var __idVal = __key is { Properties.Count: > 0 } ? __entry.Property(__key.Properties[0].Name).CurrentValue : null;
                 __conflictDetail = ${csSentence("version-conflict", "{__name} {__idVal}")};
