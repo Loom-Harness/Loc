@@ -48,6 +48,22 @@ describe("python import census", () => {
       }
       if (files.has("d/app/host/read_scope.py")) seen.hostReadScope++;
     });
+
+    it(`${feature}: every app module an emitted file imports is emitted`, async () => {
+      const files = await generateCorpusCase(feature, "python");
+      const modules = new Set<string>();
+      for (const p of files.keys()) {
+        const m = /^(.*?)app\/(.+)\.py$/.exec(p);
+        if (m) modules.add(`${m[1]}app.${m[2]?.replaceAll("/", ".").replace(/\.__init__$/, "")}`);
+      }
+      for (const [path, text] of files) {
+        const m = /^(.*?)app\/.+\.py$/.exec(path);
+        if (!m) continue;
+        for (const im of text.matchAll(/^\s*from\s+(app(?:\.\w+)+)\s+import/gm)) {
+          expect(modules.has(`${m[1]}${im[1]}`), `${path} imports missing ${im[1]}`).toBe(true);
+        }
+      }
+    });
   }
 
   it("reaches shared modules, the ids facade and the host read scope", () => {

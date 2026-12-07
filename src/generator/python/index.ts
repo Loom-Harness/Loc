@@ -720,7 +720,7 @@ export function generatePythonForContexts(args: GeneratePythonArgs): Map<string,
       forwardsCallerCredential(args.deployable, args.sys),
       byIdCacheModule !== null,
       inboxPurge,
-      readScopeFile !== undefined && readScopeFile !== "",
+      !!readScopeFile,
     ),
   );
   if (hasEmbeddedSpa) {
