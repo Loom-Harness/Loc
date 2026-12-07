@@ -7,6 +7,7 @@ import {
   aggregatesHaveUniqueKeys,
   aggregatesNeedConcurrency,
 } from "../../../ir/util/aggregate-flags.js";
+import { contextStaticSubpathRoutes } from "../../../ir/util/api-surface.js";
 import { canonicalCreate, canonicalDestroy } from "../../../ir/util/canonical-lifecycle.js";
 import { realtimeEventTypes } from "../../../ir/util/channels.js";
 import { existsReadAggregates } from "../../../ir/util/in-app-exists.js";
@@ -199,6 +200,10 @@ export function renderHttpIndex(
      *  caller's credential, so the request's credential is captured right
      *  after the auth middleware.  Absent → byte-identical output. */
     forwardCallerCredential?: boolean;
+    /** Another deployable calls this one's api: a mutating request with an
+     *  idempotency key answers once (`keepsIdempotencyStore`).  Absent →
+     *  byte-identical output. */
+    idempotencyKeys?: boolean;
     /** The deployable caches by-id reads (`cache/by-id-cache.ts`): imported
      *  here, before any repository is written through, so every write evicts. */
     byIdCache?: boolean;
@@ -611,6 +616,9 @@ export function renderHttpIndex(
       "  // parameterless command answers a body-less POST the way it answers `{}`.",
       '  app.use("*", emptyBodyAsEmptyObject);',
       authMount,
+      options?.idempotencyKeys
+        ? `  app.use("*", ${ref(tsNamed(NODE_MODULES.idempotency, "idempotencyKeys"))}(db));`
+        : null,
       authRoutesMount,
       "  // Liveness probe — cheap, no I/O.  K8s livenessProbe / docker-compose",
       '  // healthcheck use this to decide "is the process alive?".  A DB blip',
@@ -722,6 +730,7 @@ export function renderHttpIndex(
       `    return c.json({ build, schema, toolchain: ${JSON.stringify(TOOLCHAIN_VERSION)} });`,
       "  });",
       ...testResetRoute,
+      ...staticSubpathGuard(contextStaticSubpathRoutes([ctx])),
       // Explicit routes mount AHEAD of the aggregate routers: Hono answers with
       // the first registered match, so `GET /api/orders/{id}` would otherwise
       // take `GET /api/orders/order_by_code` (`id = "order_by_code"`, a 422)
@@ -889,5 +898,42 @@ function renderHonoSecureHeaders(): string[] {
     "      xXssProtection: false,",
     "    }),",
     "  );",
+  ];
+}
+
+/** The app-level guard that turns a wrong verb on a static sub-path of an
+ *  aggregate collection (`/api/customers/by_email`) into the honest 405 +
+ *  `Allow` instead of the sibling `/{id}` route's validator answering 422.
+ *
+ *  One middleware on the root app, keyed by absolute path, ahead of every
+ *  router: the `/{id}` route that would capture the path may sit on an api
+ *  router or an aggregate router, and the `@hono/zod-openapi` param validator
+ *  runs inside the matched route, so the check has to run before routing.  It
+ *  reads the shared table (`contextStaticSubpathRoutes`) python, .NET and Java
+ *  guard from.  `app.use` registers under method ALL, which the root router's
+ *  method probe skips, so `app.notFound` keeps its answers for every other
+ *  path. */
+function staticSubpathGuard(statics: Record<string, string[]>): string[] {
+  if (Object.keys(statics).length === 0) return [];
+  const entries = Object.entries(statics)
+    .map(([path, methods]) => `${JSON.stringify(path)}: ${JSON.stringify(methods)}`)
+    .join(", ");
+  return [
+    `  const staticSubpathMethods: Record<string, string[]> = { ${entries} };`,
+    `  app.use("${API_BASE_PATH}/*", async (c, next) => {`,
+    "    // `Object.hasOwn`, never a bare index: the path is caller-supplied, and a",
+    "    // plain lookup reaches Object.prototype.",
+    "    const allow = Object.hasOwn(staticSubpathMethods, c.req.path)",
+    "      ? staticSubpathMethods[c.req.path]",
+    "      : undefined;",
+    "    if (allow && !allow.includes(c.req.method)) {",
+    "      return c.body(",
+    `        frameworkProblemBody(${wireStatus("method-not-allowed")}, \`method \${c.req.method} is not supported for \${c.req.path}\`, c.req.path),`,
+    `        ${wireStatus("method-not-allowed")},`,
+    '        { "content-type": "application/problem+json", allow: allow.join(", ") },',
+    "      );",
+    "    }",
+    "    await next();",
+    "  });",
   ];
 }

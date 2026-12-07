@@ -32,6 +32,7 @@ export {
   checkDeployableUiCompose,
 } from "./deployable.js";
 export { checkDuplicateNames } from "./duplicates.js";
+export { checkEventStreamNames } from "./event-stream.js";
 export { checkForeignNames } from "./foreign-names.js";
 export { checkGenericCarriers, checkSelfType } from "./generics.js";
 export { checkHandlerBodies } from "./handlers.js";
@@ -99,7 +100,11 @@ export { checkTestPlacement } from "./test-placement.js";
 export { checkTimers } from "./timer.js";
 export { checkTopLevelFunctions } from "./toplevel-function.js";
 export { checkTraceability } from "./traceability.js";
-export { checkAuditEntryPositions, checkTransportTypePositions } from "./type-positions.js";
+export {
+  checkAuditEntryPositions,
+  checkEventStreamUnionPositions,
+  checkTransportTypePositions,
+} from "./type-positions.js";
 export {
   checkAvgProjection,
   checkBinaryOperands,

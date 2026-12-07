@@ -38,6 +38,8 @@
 // over `generateSystems` output — no boot, no docker.
 
 import { maskedReadPredicates } from "../../src/ir/enrich/mask-taint.js";
+import { resolveRoute } from "../../src/ir/plan/route-handler.js";
+import { pagedReturn } from "../../src/ir/stdlib/generics.js";
 import {
   type AggregateIR,
   type BoundedContextIR,
@@ -1478,6 +1480,14 @@ const isLiteralTrue = (e: ExprIR): boolean =>
 export function gateFacts(model: LoomModel): GateFact[] {
   const out: GateFact[] = [];
   for (const sys of model.systems) {
+    const contexts = sys.subdomains.flatMap((sd) => sd.contexts);
+    const routedHandlers = new Set<string>();
+    for (const api of sys.apis ?? []) {
+      for (const route of api.routes) {
+        const r = resolveRoute(route, contexts);
+        if (r) routedHandlers.add(`${r.context.name}.${r.routed.handler.name}`);
+      }
+    }
     for (const sd of sys.subdomains) {
       for (const ctx of sd.contexts) {
         for (const agg of ctx.aggregates) {
@@ -1562,6 +1572,14 @@ export function gateFacts(model: LoomModel): GateFact[] {
           }
         }
         for (const h of [...(ctx.commandHandlers ?? []), ...(ctx.queryHandlers ?? [])]) {
+          // A paged handler is reached only through a route; one no route
+          // reaches is emitted nowhere, so its gate has nothing to guard.
+          if (
+            h.returnType &&
+            pagedReturn(h.returnType) &&
+            !routedHandlers.has(`${ctx.name}.${h.name}`)
+          )
+            continue;
           for (const src of workflowRequiresIn(h.statements)) {
             out.push({
               key: `handler ${h.name}`,

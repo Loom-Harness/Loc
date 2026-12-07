@@ -56,6 +56,18 @@ type UnrenderedKind = "send" | "step";
  *  a frozen table for it. */
 export type PostFreezeWorkflowKind = "as-tenant";
 
+/** The statement kinds no statement table renders: a read that stands only as
+ *  the returned run of a `paged` queryHandler, whose route renders it with the
+ *  page window (`pagedHandlerRead`, `src/ir/util/paged-run.ts`).  Phase ⑦
+ *  admits it nowhere else (`loom.event-stream-read-placement`). */
+type PagedRouteKind = "event-stream-let";
+
+function pagedRouteOnly(st: ByKind<PagedRouteKind>): never {
+  throw new Error(
+    `workflow \`${st.kind}\` reached the statement spine; it is rendered only by a paged queryHandler route (loom.event-stream-read-placement)`,
+  );
+}
+
 function unrendered(st: ByKind<UnrenderedKind>): never {
   throw new Error(
     `workflow \`${st.kind}\` reached a backend emitter that does not render it; its backend attaches the leaves to every body that holds a send`,
@@ -72,7 +84,10 @@ type LeafName<K extends string> = K extends `${infer Head}-${infer Rest}`
  *  tables fail to type-check until they render it, and nothing else does
  *  (beyond the spine's own exhaustive dispatch). */
 type LeafPerKind<Rendered> = {
-  [K in Exclude<WorkflowStmtIR["kind"], UnrenderedKind | PostFreezeWorkflowKind> as LeafName<K>]: (
+  [K in Exclude<
+    WorkflowStmtIR["kind"],
+    UnrenderedKind | PostFreezeWorkflowKind | PagedRouteKind
+  > as LeafName<K>]: (
     st: ByKind<K>,
     // biome-ignore lint/suspicious/noExplicitAny: each leaf declares its own trailing parameters
     ...rest: any[]
@@ -418,6 +433,8 @@ function renderWorkflowStmtOwn(
       const live = liveLeaf(target, "asTenant", st);
       return live(st, indent, renderWorkflowStmts(st.body, target, indent + target.indentUnit));
     }
+    case "event-stream-let":
+      return pagedRouteOnly(st);
   }
 }
 
@@ -587,6 +604,7 @@ function bindsResult(st: WorkflowStmtIR): boolean {
     case "repo-let":
     case "repo-run":
     case "history-let":
+    case "event-stream-let":
     case "instance-let":
     case "projection-let":
     case "assign":
@@ -791,6 +809,8 @@ function lowerPipelineStmtOwn(
         ),
         lowerPipelineBody(st.elseBody ?? [], target, branchCarried(st.elseBody ?? [], scope)),
       );
+    case "event-stream-let":
+      return pagedRouteOnly(st);
     case "as-tenant":
       // The pipeline strategy renders only frozen targets; phase ⑦ refuses
       // post-freeze kinds there.
