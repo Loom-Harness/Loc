@@ -105,17 +105,6 @@ export interface FrontendContract {
   };
 }
 
-/** Whether context `ctx` declares `d`: its own declaration, or a copy of a
- *  built-in it names. */
-export function declaredIn(d: { context?: string; carriers?: string[] }, ctx: string): boolean {
-  return d.context === ctx || (d.carriers?.includes(ctx) ?? false);
-}
-
-/** Whether `d` is declared at system level, folded into every context. */
-export function isSystemDecl(d: { context?: string; carriers?: string[] }): boolean {
-  return d.context === undefined && d.carriers === undefined;
-}
-
 export interface ContractEnum {
   name: string;
   values: string[];
@@ -336,6 +325,13 @@ const aggregateRule = record<ContractAggregate>("ContractAggregate", {
   parts: keep,
   createRequest: keep,
   display: keep,
+});
+
+const enumRule = record<ContractEnum>("ContractEnum", {
+  name: keep,
+  values: keep,
+  context: keep,
+  carriers: keep,
 });
 
 const paramRule = record<ContractParam>("ContractParam", { name: keep, type: typeRule });
@@ -695,12 +691,18 @@ function closeOverNamedTypes(
     seenEnum.add(name);
     const enCtx = owner.get(`enum:${name}`);
     const enCarriers = carriers.get(`enum:${name}`);
-    contract.wire.enums.push({
-      name: en.name,
-      values: [...en.values],
-      ...(enCtx !== undefined ? { context: enCtx } : {}),
-      ...(enCarriers !== undefined ? { carriers: [...enCarriers] } : {}),
-    });
+    contract.wire.enums.push(
+      as<ContractEnum>(
+        enumRule,
+        {
+          name: en.name,
+          values: [...en.values],
+          ...(enCtx !== undefined ? { context: enCtx } : {}),
+          ...(enCarriers !== undefined ? { carriers: [...enCarriers] } : {}),
+        },
+        `system ${sys.name}.enum ${name}`,
+      ),
+    );
   };
   /** Add value object `name`; returns its projection when newly added. */
   const pushVo = (name: string): ContractValueObject | undefined => {

@@ -4,7 +4,8 @@
 // does (the lineage schema).  The client only ever holds what the wire and its
 // own ui carry, so the flags are decided over those types.
 
-import { declaredIn, type FrontendContract } from "../../ir/contract/frontend-contract.js";
+import { declaredIn } from "../../ir/contract/decl-scope.js";
+import type { FrontendContract } from "../../ir/contract/frontend-contract.js";
 import { type TypeIR, typeUsesMoney } from "../../ir/types/loom-ir.js";
 import { clientAggregates } from "./contract.js";
 

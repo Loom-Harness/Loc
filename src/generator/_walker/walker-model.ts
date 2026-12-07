@@ -14,6 +14,7 @@
 // in its own module so a contract-built frontend's generator never reaches the
 // passes that module reads through.
 
+import { declaredIn, isSystemDecl } from "../../ir/contract/decl-scope.js";
 import type {
   ContractAggregate,
   ContractEnum,
@@ -21,7 +22,6 @@ import type {
   ContractValueObject,
   FrontendContract,
 } from "../../ir/contract/frontend-contract.js";
-import { declaredIn, isSystemDecl } from "../../ir/contract/frontend-contract.js";
 import type { WireInvariant } from "../../ir/plan/wire-invariants.js";
 import { pagedReturn } from "../../ir/stdlib/generics.js";
 import type { BoundedContextIR, ExprIR, FieldIR, TypeIR } from "../../ir/types/loom-ir.js";
