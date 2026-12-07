@@ -13,7 +13,6 @@
       "updateOrg": "tenantRegistryRow",
       "allOrg": "tenantRegistryRow",
       "eraseMember": "domainOp",
-      "allMember": "autoFindAll",
       "getMemberErasureById": "getById",
       "allMemberErasure": "autoFindAll"
     }
@@ -30,7 +29,7 @@
     "operation POST /api/members/{id}/rename": "sharedTenancyIdentity",
     "getById GET /api/members/{id}": "maskIsNotAStatus",
     "find GET /api/members": "maskIsNotAStatus",
-    "explicitHandler GET /api/my_members": "sharedTenancyIdentity"
+    "explicitHandler GET /api/members/mine": "sharedTenancyIdentity"
   },
   "authzLadder": {
     "//": [

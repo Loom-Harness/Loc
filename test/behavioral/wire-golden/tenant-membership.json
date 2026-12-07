@@ -330,7 +330,7 @@
     {
       "seq": 29,
       "method": "GET",
-      "path": "/api/my_members",
+      "path": "/api/members/mine",
       "status": 200,
       "body": [
         {
@@ -358,7 +358,7 @@
     {
       "seq": 30,
       "method": "GET",
-      "path": "/api/my_members",
+      "path": "/api/members/mine",
       "status": 200,
       "body": [
         {
@@ -399,7 +399,7 @@
     {
       "seq": 33,
       "method": "GET",
-      "path": "/api/my_members",
+      "path": "/api/members/mine",
       "status": 200,
       "body": [
         {

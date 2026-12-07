@@ -1,3 +1,5 @@
+import fs from "node:fs";
+import path from "node:path";
 import { describe, expect, it } from "vitest";
 import { enrichLoomModel } from "../../src/ir/enrich/enrichments.js";
 import { lowerModel } from "../../src/ir/lower/lower.js";
@@ -10,32 +12,9 @@ import { parseValid } from "../_helpers/index.js";
 // the session probe.  Every other route stays refused.  The booted behaviour
 // (feed 200, `role: null`) is the `tenant-membership` corpus case.
 
-const source = `
-system Mem {
-  user { id: string  tenantId: string  email: string? }
-  tenancy by user.tenantId of Org
-  subdomain Core {
-    sensitivity { pii }
-    context People {
-      aggregate Org with crudish { name: string }
-      policy Readers(): bool = currentUser.email != null
-      aggregate Member with tenantOwned, tenantMembership(profileReaders: Readers) { }
-    }
-  }
-  api MemApi from Core {
-    route GET "/my_members" -> People.ListMyMembers
-  }
-  storage primary { type: postgres }
-  resource state { for: People, kind: state, use: primary }
-  deployable d {
-    platform: node
-    contexts: [People]
-    dataSources: [state]
-    serves: MemApi
-    port: 4000
-    auth: required
-  }
-}`;
+const source = fs
+  .readFileSync(path.resolve(__dirname, "../fixtures/corpus/tenant-membership.ddd"), "utf8")
+  .replace("__PLATFORM__", "node");
 
 describe("membershipRoleExemptRoutes", () => {
   it("names the registry create, the feed and the session probe, and nothing else", async () => {
@@ -46,7 +25,7 @@ describe("membershipRoleExemptRoutes", () => {
     const surface = entrySurface({ deployable: d, contexts, sys });
     expect(membershipRoleExemptRoutes(surface, sys).sort()).toEqual([
       "GET /api/auth/me",
-      "GET /api/my_members",
+      "GET /api/members/mine",
       "POST /api/orgs",
     ]);
   });

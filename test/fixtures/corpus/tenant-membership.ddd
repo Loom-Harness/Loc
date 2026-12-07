@@ -42,7 +42,7 @@ system Mem {
     }
   }
   api MemApi from Core {
-    route GET "/my_members" -> People.ListMyMembers
+    route GET "/members/mine" -> People.ListMyMembers
   }
   storage primary { type: postgres }
   resource state { for: People, kind: state, use: primary }
