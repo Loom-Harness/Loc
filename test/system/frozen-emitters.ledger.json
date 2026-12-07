@@ -12,7 +12,7 @@
   },
   {
     "kind": "flow-through",
-    "why": "#5380 (declared freeze exception): one database per deployable and migration chains per context and per deployable \u2014 the one-migrator-per-database branches go, migration files move to per-chain names, compose wires one database per backend; proven by each backend's migration-evolution leg",
+    "why": "#5380 (declared freeze exception): one database per deployable and migration chains per context and per deployable — the one-migrator-per-database branches go, migration files move to per-chain names, compose wires one database per backend; proven by each backend's migration-evolution leg",
     "reviewUntil": "2027-01-01",
     "files": {
       "src/generator/elixir/index.ts": "72159fe5710e11f7d45ad864d5c716f642998d95abeb752a040134b00112077e",
@@ -109,10 +109,17 @@
       "src/generator/java/emit/workflow.ts": "bfdcb53a379e372e0232d7905c4aaa4c3ffedef997aedb6d9d265cbe417d4843",
       "src/generator/java/explicit-handlers-emit.ts": "c58a576653f9a6cd7deae7432fc1a151ca2c988fd6100c18225779f76d36eb32",
       "src/generator/java/hatch-wrapper.ts": "4a69864934b29d1967f69c3a6bb818dc3b8a321f7c148ac66a2615ab7756505b",
-      "src/generator/java/index.ts": "d279e89ba872b01993f5acf01d72338aebb52bfbbadad3539e04d812b2ce3bce",
       "src/generator/java/layout.ts": "23a9fd7bf666d9545649761a3e44823d3e0962159c05ee91f019c08201f8c89f",
       "src/generator/java/render-jpql.ts": "1b07d6323a3c526544bcc1659060df6c0376b8a483ab358f91bc5a0dc8b2ad14",
       "src/generator/java/render-sql-restriction.ts": "b5bdf64bcff01cfefe9923a3c94e3d9feb77923bdaf782bc1f767f3104b9df9e"
+    }
+  },
+  {
+    "kind": "flow-through",
+    "why": "row 726 layout exception: context-first layout (#5377)",
+    "reviewUntil": "2027-01-06",
+    "files": {
+      "src/generator/java/index.ts": "7d4301cb22327d715421908cbd8b3b3ef9ecf2650722c297f652f1146259fa2e"
     }
   }
 ]
