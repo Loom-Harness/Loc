@@ -93,7 +93,7 @@ describe("dotnet — root namespace equal to a hosted type (CS0118)", () => {
       configurations: Array<{ program?: string }>;
     };
     expect(launch.configurations.map((c) => c.program)).toContain(
-      `\${workspaceFolder}/pay/bin/Debug/${DOTNET_TFM}/PayApp.dll`,
+      `\${workspaceFolder}/pay/Host/bin/Debug/${DOTNET_TFM}/PayApp.dll`,
     );
   });
 

@@ -315,9 +315,9 @@ describe("event origin rides the outbox row and the envelope (ruling D1, item 3d
       const files = await gen("dotnet");
       expect(
         get(files, "sales_api/Infrastructure/Events/OutboxDomainEventDispatcher.cs"),
-      ).toContain("Payload = global::SalesApi.Platform.Auth.EventOriginPayload.Capture(ev),");
+      ).toContain("Payload = global::SalesApi.Kernel.EventOriginPayload.Capture(ev),");
       expect(get(files, "sales_api/Infrastructure/Events/OutboxRelayService.cs")).toContain(
-        "using var __origin = global::SalesApi.Kernel.User.EnterEventOrigin(global::SalesApi.Platform.Auth.EventOriginPayload.Read(row.Payload));",
+        "using var __origin = global::SalesApi.Kernel.User.EnterEventOrigin(global::SalesApi.Kernel.EventOriginPayload.Read(row.Payload));",
       );
     });
 

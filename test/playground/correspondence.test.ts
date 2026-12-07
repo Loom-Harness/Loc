@@ -91,7 +91,7 @@ describe("correspondence — `.ddd` position → generated files (across targets
 
     // .NET — the aggregate emitted as C#.
     const dotnetFiles = atDotnet!.files.map((f) => f.file);
-    expect(dotnetFiles).toContain("api/Domain/Products/Product.cs");
+    expect(dotnetFiles).toContain("api/Products/Domain/Products/Product.cs");
     // Hono — the same aggregate emitted as TypeScript.
     const nodeFiles = atNode!.files.map((f) => f.file);
     expect(nodeFiles).toContain("api/products/product.ts");
@@ -134,12 +134,12 @@ describe("correspondence — `.ddd` position → generated files (across targets
     expect(at).not.toBeNull();
     expect(at!.construct).toBe("Orders.Order.addLine");
 
-    const order = at!.files.find((f) => f.file === "api/Domain/Orders/Order.cs");
+    const order = at!.files.find((f) => f.file === "api/Orders/Domain/Orders/Order.cs");
     expect(order).toBeDefined();
     // The whole-file region for `Orders.Order` still MATCHES (the aggregate
     // covers this line) but must not be what gets painted — otherwise
     // hovering one operation highlights the entire class.
-    const total = (files.get("api/Domain/Orders/Order.cs") ?? "").split("\n").length;
+    const total = (files.get("api/Orders/Domain/Orders/Order.cs") ?? "").split("\n").length;
     for (const h of order!.highlights) {
       expect(h.construct).toBe("Orders.Order.addLine");
       expect(h.endLine - h.startLine).toBeLessThan(total - 1);
@@ -193,7 +193,7 @@ describe("correspondence — generated position → `.ddd` span (the reverse)", 
     const hono = sourceSpanFor(onNode.map, "api/products/product.ts", 5, undefined, onNode.source);
     const dotnet = sourceSpanFor(
       onDotnet.map,
-      "api/Domain/Products/Product.cs",
+      "api/Products/Domain/Products/Product.cs",
       5,
       undefined,
       onDotnet.source,

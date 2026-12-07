@@ -52,7 +52,7 @@ const CROSS_TENANT = (platform: string) => `system X {
 const SCOPE = "(x.TenantId == RequestContext.Current!.CurrentUser!.OperatingOrg)";
 const FRAME_EQ = "__ambientOrigin?.Tenant == aggregate.TenantId";
 const FRAME_ENTER =
-  "EnterEventOrigin(new global::Api.Platform.Auth.EventOrigin(aggregate.TenantId, __ambientOrigin?.CausedBy))";
+  "EnterEventOrigin(new global::Api.Kernel.EventOrigin(aggregate.TenantId, __ambientOrigin?.CausedBy))";
 
 describe("dotnet (EF): a tenantOwned event-sourced stream carries and scopes its tenant", async () => {
   const files = await generateSystemFiles(EF);

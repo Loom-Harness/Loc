@@ -51,7 +51,7 @@ system SourceMapDemo {
 }
 `;
 
-const ORDER_CS_PATH = "dotnet_api/Domain/Orders/Order.cs";
+const ORDER_CS_PATH = "dotnet_api/Orders/Domain/Orders/Order.cs";
 
 /** 1-based (line, col) of `offset` within `text` — a deliberately
  *  independent (split-based, not char-scan) implementation from
