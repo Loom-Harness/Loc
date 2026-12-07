@@ -5,14 +5,19 @@
 // is not a token claim: it is the `role` of the caller's ACTIVE membership row —
 // `user == currentUser.id`, `tenantId` the request's operating org (the org the
 // `tenantOwned` floor uses).  A caller without one is refused 403 on every
-// request into that org, whether or not the request reads the role; the
-// registry's create route (founding an org) admits such a caller and reads the
-// role as absent, so the founder's own gate decides.
+// request into that org, whether or not the request reads the role; three
+// routes admit such a caller and read the role as absent: the registry's create
+// (founding an org, so the founder's own gate decides), the caller's own
+// memberships feed, and the session probe.
 //
 // This module decides WHICH aggregate that is and which of its fields carry the
 // lookup; each backend only renders the lookup.
 
-import { PRINCIPAL_ROLE, TENANT_MEMBERSHIP_CAPABILITY } from "../../util/principal.js";
+import {
+  membershipFeedHandlerName,
+  PRINCIPAL_ROLE,
+  TENANT_MEMBERSHIP_CAPABILITY,
+} from "../../util/principal.js";
 import type { AggregateIR, BoundedContextIR, RepositoryIR, SystemIR } from "../types/loom-ir.js";
 import { TENANT_OWNED_TENANT_ID_FIELD } from "../util/tenant-stance.js";
 import type { EntrySurface } from "./entry-surface.js";
@@ -59,15 +64,20 @@ export function membershipRole(sys: SystemIR): MembershipRolePlan | undefined {
 
 /** The `METHOD /path` (OpenAPI spelling) of the routes that admit a caller with
  *  no membership, reading `currentUser.role` as absent instead of 403: the
- *  tenancy registry's create route, where an org is founded and its founder has
- *  no membership in it yet. */
+ *  tenancy registry's create route (an org is founded, and its founder has no
+ *  membership in it yet), the caller's own memberships feed, and the session
+ *  probe `GET /api/auth/me`. */
 export function membershipRoleExemptRoutes(surface: EntrySurface, sys: SystemIR): string[] {
+  const plan = membershipRole(sys);
+  if (!plan) return [];
   const registry = sys.tenancy?.registryName;
-  if (!registry || membershipRole(sys) === undefined) return [];
+  const feed = membershipFeedHandlerName(plan.aggregate.name);
   const out: string[] = [];
   for (const e of surface.entries) {
-    if (e.kind !== "create" || e.owner.aggregate !== registry) continue;
     if (e.trigger.via !== "http") continue;
+    const founds = registry !== undefined && e.kind === "create" && e.owner.aggregate === registry;
+    const isFeed = e.owner.context === plan.context.name && e.owner.handler === feed;
+    if (!founds && !isFeed && e.kind !== "authMe") continue;
     out.push(`${e.trigger.method.toUpperCase()} ${e.trigger.path}`);
   }
   return out;

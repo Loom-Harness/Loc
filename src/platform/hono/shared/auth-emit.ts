@@ -99,7 +99,7 @@ export function emitAuthFiles(
   // when an `auth { oidc }` block is present) are emitted whenever a
   // backend has auth — the frontend `auth: ui` guard probes `/auth/me`,
   // which works for both the OIDC verifier and the dev stub.
-  out.set("auth/handshake.ts", renderHandshake(sys.user, oidc));
+  out.set("auth/handshake.ts", renderHandshake(sys.user, oidc, membership));
   if (oidc) out.set("auth/oidc.ts", renderOidcVerifier(sys.user, oidc));
   // The dev stub gets its own module for the same reason the OIDC verifier
   // does: anything that boots this project WITHOUT running `index.ts` — the
@@ -686,8 +686,9 @@ function malformedDevClaims(c: Context, detail: string) {
       : `""`;
   const membershipMiddleware = `
 /** The routes that admit a caller with no membership, reading their role as
- *  null — the registry's create route, where the founder has no membership yet
- *  and the route's own gate decides. */
+ *  null: the registry's create route (the founder has no membership yet and the
+ *  route's own gate decides), the caller's own memberships feed, and the
+ *  session probe \`/api/auth/me\`. */
 export const MEMBERSHIP_ROLE_EXEMPT_ROUTES: ReadonlySet<string> = new Set(${JSON.stringify(membershipExempt)});
 
 /** The membership read, bound to the database by \`createApp\`: the role of
@@ -1310,7 +1311,7 @@ export function registerOidcVerifier(): void {${bootRequired.length > 0 ? "\n  a
 // hosts the credential pages.
 // ---------------------------------------------------------------------------
 
-function renderHandshake(user: UserIR, auth?: AuthIR): string {
+function renderHandshake(user: UserIR, auth?: AuthIR, membership = false): string {
   // `/auth/me` (the session probe the frontend guard reads) is always
   // emitted when a backend has auth — it works for both the OIDC verifier
   // and the dev stub.  The OIDC redirect handshake (login/callback/logout)
@@ -1324,9 +1325,11 @@ function renderHandshake(user: UserIR, auth?: AuthIR): string {
   // the declared shape is the contract, and a derived member is not part of it.
   // Field names are grammar identifiers, so dot access + a bare key keep the
   // emitted object Biome-clean (useLiteralKeys / complexity.useLiteralKeys).
-  const meProjection = user.fields
-    .map((f) => `      ${f.name}: user.${f.name} ?? null,`)
-    .join("\n");
+  // A membership system's `role` is the active membership row's, so the probe
+  // reports it (null for a caller with none) whether or not `user` declares it.
+  const meFields = user.fields.map((f) => f.name);
+  if (membership && !meFields.includes("role")) meFields.push("role");
+  const meProjection = meFields.map((f) => `      ${f}: user.${f} ?? null,`).join("\n");
   const meRoute = `  // Session probe for the frontend guard — NOT bypassed, so the auth
   // middleware has already verified the principal (or returned 401) by
   // the time this runs.  Answers the declared \`user { … }\` shape as plain

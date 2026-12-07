@@ -7,6 +7,8 @@
 // and the built-in `auditable` capability references the principal id as
 // `User id` — both go through this single name so a reference to the principal
 // stays distinguishable from a (hypothetical) domain aggregate of the same name.
+import { plural } from "./naming.js";
+
 export const PRINCIPAL_TYPE_NAME = "User";
 
 /** The built-in principal member `currentUser.isSystem` (ruling D1,
@@ -30,6 +32,12 @@ export const PRINCIPAL_ROLE = "role";
 /** The macro (and the capability tag it leaves) that makes an aggregate the
  *  tenant's membership table. */
 export const TENANT_MEMBERSHIP_CAPABILITY = "tenantMembership";
+
+/** The name of the query handler `tenantMembership` emits on host `host`: the
+ *  caller's own active memberships in every tenant. */
+export function membershipFeedHandlerName(host: string): string {
+  return `ListMy${plural(host)}`;
+}
 
 /** The system principal's runtime-only `causedBy` slot — the id of the user
  *  whose request raised the event a reactor runs for (null for a timer tick).

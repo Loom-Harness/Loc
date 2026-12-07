@@ -6,7 +6,8 @@
 //
 // `currentUser.role` is the role of the caller's active membership row in the
 // operating org, never a token claim, and a caller with no active membership
-// there is refused on every request.  Each org's first administrator is seeded:
+// there is refused on every request, except the own-memberships feed and the
+// session probe, which read the role as null.  Each org's first administrator is seeded:
 // the membership table cannot bootstrap itself.
 system Mem {
   user { id: string  tenantId: string  email: string? }
@@ -134,5 +135,15 @@ system Mem {
     let hers = api.people.listMyMembers()
     expect(hers.count()).toBe(1)
     expect(hers.first().role).toBe("owner")
+  }
+
+  test e2e "a caller with no membership in the operating org still reaches the own-memberships feed" against d {
+    as { id: "admin", tenantId: "globex", email: "a@globex.test" }
+    api.members.create({ user: "nina", role: "clerk", name: "Nina", email: null })
+    as { id: "nina", tenantId: "acme", email: "nina@x.test" }
+    expect(api.members.all()).toThrow(403)
+    let mine = api.people.listMyMembers()
+    expect(mine.count()).toBe(1)
+    expect(mine.first().org).toBe("globex")
   }
 }

@@ -36,6 +36,7 @@
 
 import { diagMessage } from "../../../diagnostics/messages.js";
 import { plural } from "../../../util/naming.js";
+import { membershipFeedHandlerName } from "../../../util/principal.js";
 import type { AggregateMember, ContextMember, Expression, TypeRef } from "../../api/index.js";
 import {
   aggregate,
@@ -86,7 +87,7 @@ function names(host: string) {
     repository: plural(host),
     criterion: `${host}OfUser`,
     activeCriterion: `Active${host}OfUser`,
-    feed: `ListMy${plural(host)}`,
+    feed: membershipFeedHandlerName(host),
     workflow: `${host}EraseEverywhere`,
   };
 }
