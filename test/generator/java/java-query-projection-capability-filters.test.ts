@@ -89,7 +89,7 @@ describe("java query-projection aggregations apply the source capability filters
   it("the aggregations name only their own `where`; the tenant filter is the entity's", async () => {
     const src = await service();
     expect(src).toContain(
-      '"select count(e), sum(e.total) from Order e where e.status = com.loom.d.domain.enums.OrderStatus.Confirmed"',
+      '"select count(e), sum(e.total) from Order e where e.status = com.loom.d.c.domain.OrderStatus.Confirmed"',
     );
     expect(src).toContain('"select count(e) from Order e"');
     expect(src).toContain(

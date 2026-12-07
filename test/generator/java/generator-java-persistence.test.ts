@@ -169,7 +169,7 @@ describe("java generator — repository triple (S4)", () => {
     expect(jpa).toContain('@Query("select e from Order e where e.code = :code")');
     // Enum literal — fully qualified, as JPQL requires.
     expect(jpa).toContain(
-      '@Query("select e from Order e where e.status = com.loom.shopapi.domain.enums.Status.confirmed")',
+      '@Query("select e from Order e where e.status = com.loom.shopapi.orders.domain.Status.confirmed")',
     );
     // VO sub-column navigates the embedded path.
     expect(jpa).toContain('@Query("select e from Order e where e.shipTo.city = :city")');
@@ -276,9 +276,7 @@ system Shop {
 `;
 
   it("names the STRING mapping on the record components (default is ORDINAL → 23514)", async () => {
-    const vo = (await generateSystemFiles(VO_ENUM_SRC)).get(
-      `${ROOT}/domain/valueobjects/Rule.java`,
-    )!;
+    const vo = javaFile(await generateSystemFiles(VO_ENUM_SRC), `${ROOT}/domain/valueobjects/Rule.java`)!;
     expect(vo).toContain("@Enumerated(EnumType.STRING) Effect effect");
     expect(vo).toContain("@Enumerated(EnumType.STRING) Effect maybe");
     // A reserved-word enum persists through its generated codec instead.
@@ -287,9 +285,7 @@ system Shop {
   });
 
   it("maps an enum ARRAY component like the root array arm (by name, native array)", async () => {
-    const vo = (await generateSystemFiles(VO_ENUM_SRC)).get(
-      `${ROOT}/domain/valueobjects/Rule.java`,
-    )!;
+    const vo = javaFile(await generateSystemFiles(VO_ENUM_SRC), `${ROOT}/domain/valueobjects/Rule.java`)!;
     expect(vo).toContain(
       "@Enumerated(EnumType.STRING) @JdbcTypeCode(SqlTypes.ARRAY) List<Effect> effects",
     );

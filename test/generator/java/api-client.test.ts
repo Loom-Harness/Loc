@@ -16,7 +16,7 @@ import { describe, expect, it } from "vitest";
 import { resourceEnvUrlVar } from "../../../src/util/resource-env.js";
 import { expectEmitted } from "../../_helpers/emitted.js";
 import { generateSystemFiles } from "../../_helpers/generate.js";
-import { hasJavaFile } from "../../_helpers/java-layout.js";
+import { hasJavaFile, javaFile } from "../../_helpers/java-layout.js";
 
 async function emit(src: string) {
   return generateSystemFiles(src);
@@ -61,7 +61,7 @@ const WORKFLOW =
   "shipping_svc/src/main/java/com/loom/shippingsvc/application/workflows/ShippingWorkflows.java";
 
 async function client(paramType = "string"): Promise<string> {
-  return (await emit(system(paramType))).get(CLIENT) ?? "";
+  return javaFile(await emit(system(paramType)), CLIENT) ?? "";
 }
 
 describe("Java typed in-system api client", () => {

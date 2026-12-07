@@ -116,7 +116,7 @@ describe("java generator — retrieval repository surface", () => {
     expect(impl).toContain(
       'var result = jpa.findAll(CustomerCriteria.InRegion(rgn).and((root, query, cb) -> { query.orderBy(java.util.List.of(cb.asc(((org.hibernate.query.criteria.HibernateCriteriaBuilder) cb).collate(root.get("name").as(String.class), "ucs_basic")), cb.asc(root.get("id")))); return null; }), Sort.unsorted());',
     );
-    expect(impl).toContain("import com.loom.crmapi.domain.criteria.CustomerCriteria;");
+    expect(impl).toContain("import com.loom.crmapi.crm.domain.CustomerCriteria;");
   });
 
   it("composed retrieval falls back to a @Query JPQL with order by", async () => {
@@ -165,9 +165,7 @@ describe("java generator — paged Repo.run (offset/limit overloads)", () => {
   });
 
   it("emits the OffsetLimitPageRequest Pageable once per project", async () => {
-    const pageable = (await files()).get(
-      `${ROOT}/infrastructure/persistence/OffsetLimitPageRequest.java`,
-    )!;
+    const pageable = javaFile(await files(), `${ROOT}/infrastructure/persistence/OffsetLimitPageRequest.java`)!;
     expect(pageable).toContain("public final class OffsetLimitPageRequest implements Pageable {");
     expect(pageable).toContain("this.limit = limit == null ? Integer.MAX_VALUE : limit;");
   });
@@ -196,6 +194,6 @@ describe("java generator — workflow Repo.run + for loop", () => {
       '                CatalogLog.event("event_dispatched", "info", "event_type", __ev.getClass().getSimpleName());\n                eventPublisher.publishEvent(__ev);',
     );
     expect(wf).toContain("import com.loom.crmapi.platform.config.CatalogLog;");
-    expect(wf).toContain("import com.loom.crmapi.domain.events.RegionDeactivated;");
+    expect(wf).toContain("import com.loom.crmapi.crm.domain.RegionDeactivated;");
   });
 });

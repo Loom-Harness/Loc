@@ -53,13 +53,13 @@ async function file(name: string): Promise<string> {
 
 describe("java provenance runtime", () => {
   it("emits the provenance_records JPA entity + Spring Data repository", async () => {
-    const entity = await file("/infrastructure/persistence/ProvenanceRecord.java");
+    const entity = await file("/persistence/ProvenanceRecord.java");
     expect(entity).toContain("@Entity");
     // In the schema of the context whose fields it records.
     expect(entity).toContain('@Table(name = "provenance_records", schema = "ordering")');
     expect(entity).toContain('@Column(name = "trace_id")');
     expect(entity).toContain("@JdbcTypeCode(SqlTypes.JSON)");
-    const repo = await file("/infrastructure/persistence/ProvenanceRecordRepository.java");
+    const repo = await file("/persistence/ProvenanceRecordRepository.java");
     expect(repo).toContain(
       "interface ProvenanceRecordRepository extends JpaRepository<ProvenanceRecord, String>",
     );

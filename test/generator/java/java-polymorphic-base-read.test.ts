@@ -20,9 +20,7 @@ async function files(id: string): Promise<Map<string, string>> {
 
 describe("java generator — polymorphic base read", () => {
   it("TPH: one query over the root, ordered by id, paged in SQL, plus a by-id query", async () => {
-    const ctl = (await files("inheritance-base-reads")).get(
-      `${ROOT}/equipments/EquipmentsController.java`,
-    )!;
+    const ctl = javaFile(await files("inheritance-base-reads"), `${ROOT}/equipments/EquipmentsController.java`)!;
     expect(ctl).toContain('@RequestMapping("/api/equipments")');
     expect(ctl).toContain('"select e from Equipment e order by e.id"');
     expect(ctl).toContain(".setFirstResult((page - 1) * pageSize)");

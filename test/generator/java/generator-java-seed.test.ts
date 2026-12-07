@@ -102,7 +102,8 @@ describe("java generator — seed runner", () => {
       }
     `;
     const files = await generateSystemFiles(src);
-    const s = files.get(
+    const s = javaFile(
+      files,
       "api/src/main/java/com/loom/api/infrastructure/persistence/BankSeedRunner.java",
     )!;
     expect(s).toBeDefined();

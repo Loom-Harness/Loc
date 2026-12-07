@@ -64,14 +64,17 @@ describe("java generator — domainService", () => {
     expect(svc!).toContain("public final class Pricing {");
     expect(svc!).toContain("private Pricing() {");
     expect(svc!).toContain("public static BigDecimal quote(Cart cart) {");
-    // The aggregate type named in the signature is imported from its
-    // feature package.
-    expect(svc!).toContain("import com.loom.pricingapi.features.carts.Cart;");
+    // The aggregate type named in the signature is declared in the service's own
+    // package, so it needs no import.
+    expect(svc!).toContain("package com.loom.pricingapi.sales.domain;");
+    expect(svc!).not.toContain("import com.loom.pricingapi.sales.domain.Cart;");
   });
 
   it("imports the service into a calling aggregate", async () => {
     const cart = javaFile((await files()), `${ROOT}/features/carts/Cart.java`)!;
-    expect(cart).toContain("import com.loom.pricingapi.domain.services.Pricing;");
+    // The service shares the aggregate's package, so no import is needed.
+    expect(cart).toContain("package com.loom.pricingapi.sales.domain;");
+    expect(cart).not.toContain("import com.loom.pricingapi.sales.domain.Pricing;");
     expect(cart).toContain("Pricing.quote(this)");
   });
 

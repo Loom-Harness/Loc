@@ -70,7 +70,7 @@ describe("java event-sourced workflows", () => {
 
   it("emits no mutable saga-state entity / Spring Data repo for the ES workflow", async () => {
     const files = await gen();
-    expect([...files.keys()].some((k) => k.endsWith("/TallyState.java"))).toBe(false);
+    expect([...files.keys()].some((k) => k.endsWith("persistence/TallyState.java"))).toBe(false);
     expect([...files.keys()].some((k) => k.endsWith("TallyStateRepository.java"))).toBe(false);
   });
 

@@ -59,7 +59,7 @@ describe("java File upload (slice 2c)", () => {
   });
 
   it("maps the File field to a jsonb column via @JdbcTypeCode", async () => {
-    const entity = pick(await build(), "docs/Doc.java");
+    const entity = pick(await build(), "/Doc.java");
     expect(entity).toContain("@JdbcTypeCode(SqlTypes.JSON)");
     expect(entity).toContain("FileRef blob");
   });

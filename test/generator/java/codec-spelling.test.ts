@@ -84,7 +84,7 @@ describe("lineage — every scalar is its wire encoding", () => {
 
   it("emits the helper from the same wire encoders the DTO mapper uses", () => {
     const cls = javaProvWireClass("com.acme");
-    expect(cls).toContain("package com.acme.domain.common;");
+    expect(cls).toContain("package com.acme.kernel;");
     expect(cls).toContain("public final class ProvWire {");
     expect(cls).toContain(
       "return v == null ? null : v.setScale(4, java.math.RoundingMode.HALF_UP).toPlainString();",

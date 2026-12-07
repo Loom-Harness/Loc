@@ -60,9 +60,7 @@ const feature = `${ROOT}/features/customers`;
 
 describe("java generator — versioned optimistic-concurrency", () => {
   it("entity maps version as a PLAIN column — never JPA @Version (RS-20)", async () => {
-    const entity = (await generateSystemFiles(javaSystem("with versioned"))).get(
-      `${feature}/Customer.java`,
-    )!;
+    const entity = javaFile(await generateSystemFiles(javaSystem("with versioned")), `${feature}/Customer.java`)!;
     expect(entity, "Customer.java missing").toBeTruthy();
     // The NEGATIVE is the whole point: `@Version` would hand the counter back to
     // Hibernate's dirty check and re-open RS-20's three divergences.
@@ -79,9 +77,7 @@ describe("java generator — versioned optimistic-concurrency", () => {
   });
 
   it("Spring Data repository declares the GUARDED version bump", async () => {
-    const jpa = (await generateSystemFiles(javaSystem("with versioned"))).get(
-      `${feature}/CustomerJpaRepository.java`,
-    )!;
+    const jpa = javaFile(await generateSystemFiles(javaSystem("with versioned")), `${feature}/CustomerJpaRepository.java`)!;
     expect(jpa, "CustomerJpaRepository.java missing").toBeTruthy();
     expect(jpa).toContain("import org.springframework.data.jpa.repository.Modifying;");
     // flushAutomatically writes the command's pending changes BEFORE the bump;
@@ -105,9 +101,7 @@ describe("java generator — versioned optimistic-concurrency", () => {
   });
 
   it("repository save bumps once per persisted command and 409s on a lost race", async () => {
-    const impl = (await generateSystemFiles(javaSystem("with versioned"))).get(
-      `${feature}/CustomerRepositoryImpl.java`,
-    )!;
+    const impl = javaFile(await generateSystemFiles(javaSystem("with versioned")), `${feature}/CustomerRepositoryImpl.java`)!;
     expect(impl, "CustomerRepositoryImpl.java missing").toBeTruthy();
     expect(impl).toContain(
       "import org.springframework.orm.ObjectOptimisticLockingFailureException;",
@@ -169,9 +163,7 @@ describe("java generator — versioned optimistic-concurrency", () => {
   });
 
   it("service compares the If-Match version and throws OptimisticLockingFailure", async () => {
-    const service = (await generateSystemFiles(javaSystem("with versioned"))).get(
-      `${feature}/CustomerService.java`,
-    )!;
+    const service = javaFile(await generateSystemFiles(javaSystem("with versioned")), `${feature}/CustomerService.java`)!;
     expect(service).toContain(
       "import org.springframework.orm.ObjectOptimisticLockingFailureException;",
     );
@@ -184,9 +176,7 @@ describe("java generator — versioned optimistic-concurrency", () => {
   });
 
   it("controller binds the If-Match header and passes it to the service", async () => {
-    const controller = (await generateSystemFiles(javaSystem("with versioned"))).get(
-      `${feature}/CustomersController.java`,
-    )!;
+    const controller = javaFile(await generateSystemFiles(javaSystem("with versioned")), `${feature}/CustomersController.java`)!;
     // Bound as a STRING and parsed by the shared helper, not converted by
     // Spring's binder: an entity-tag is quoted (`If-Match: "3"`), and
     // `Integer.valueOf("\"3\"")` throws — a 400 for a spec-correct request.
@@ -199,9 +189,7 @@ describe("java generator — versioned optimistic-concurrency", () => {
   });
 
   it("advice maps OptimisticLockingFailure to 409 with a distinct `conflict` event", async () => {
-    const advice = (await generateSystemFiles(javaSystem("with versioned"))).get(
-      `${ROOT}/api/ApiExceptionAdvice.java`,
-    )!;
+    const advice = javaFile(await generateSystemFiles(javaSystem("with versioned")), `${ROOT}/api/ApiExceptionAdvice.java`)!;
     expect(advice).toContain(
       "@ExceptionHandler(org.springframework.orm.ObjectOptimisticLockingFailureException.class)",
     );

@@ -58,9 +58,7 @@ describe("java generator — project shell (S1)", () => {
   });
 
   it("emits /health (static) and /ready (DB-aware) probes", async () => {
-    const health = (await files()).get(
-      "shop_api/src/main/java/com/loom/shopapi/api/HealthController.java",
-    )!;
+    const health = javaFile(await files(), "shop_api/src/main/java/com/loom/shopapi/api/HealthController.java")!;
     expect(health).toContain('@GetMapping("/health")');
     expect(health).toContain('@GetMapping("/ready")');
     expect(health).toContain("dataSource.getConnection()");

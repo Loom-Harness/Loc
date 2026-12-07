@@ -67,7 +67,8 @@ describe("java generator — shape: document", () => {
 
   it("criterion reads fold rehydrated documents in memory (accessor-rendered filters)", async () => {
     const files = await generateSystemFiles(DOC);
-    const impl = files.get(
+    const impl = javaFile(
+      files,
       "doc_api/src/main/java/com/loom/docapi/features/articles/ArticleRepositoryImpl.java",
     )!;
     // The paged `ListPopular` read: filter, then sort + page in memory.

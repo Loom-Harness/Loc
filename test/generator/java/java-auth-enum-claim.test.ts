@@ -28,12 +28,12 @@ describe("java auth — enum-typed user claim", () => {
     const files = await generateSystemFiles(SRC);
     const user = javaFile(files, "api/src/main/java/com/loom/api/auth/User.java")!;
     expect(user).toContain("public record User(String id, Tier tier,");
-    expect(user).toContain("import com.loom.api.domain.enums.Tier;");
+    expect(user).toContain("import com.loom.api.c.domain.Tier;");
   });
 
   it("adds no enums import when no claim is enum-typed", async () => {
     const files = await generateSystemFiles(NO_ENUM);
     const user = javaFile(files, "api/src/main/java/com/loom/api/auth/User.java")!;
-    expect(user).not.toContain("domain.enums");
+    expect(user).not.toContain("import com.loom.api.c.domain.Tier;");
   });
 });

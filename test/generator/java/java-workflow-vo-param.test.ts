@@ -52,13 +52,13 @@ describe("java workflow value-object params + int money-literals", () => {
     expect(req).toContain("public record TopUpRequest(@NotNull @Valid MoneyRequest amount)");
     // ...which lives in the aggregate's application package, so it's imported
     // (not left to the `domain.valueobjects.*` wildcard, where it isn't).
-    expect(req).toContain("import com.loom.api.features.accounts.MoneyRequest;");
+    expect(req).toContain("import com.loom.api.wallet.application.requests.MoneyRequest;");
   });
 
   it("emits the to<Vo> mapper + its request import in the workflow service", async () => {
     const files = await gen();
     const svc = fileEndingWith(files, "WalletWorkflows.java");
-    expect(svc).toContain("import com.loom.api.features.accounts.MoneyRequest;");
+    expect(svc).toContain("import com.loom.api.wallet.application.requests.MoneyRequest;");
     expect(svc).toContain("private static Money toMoney(MoneyRequest request, String at)");
     expect(svc).toContain("return new Money(request.amount(), request.currency());");
     // The param is converted through that mapper.

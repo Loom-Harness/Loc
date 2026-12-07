@@ -115,7 +115,7 @@ describe("java generator — extern operations (domain extension point, Phase 2)
     // Scaffold-once marker on line 1 so the CLI writer preserves it on regen.
     expect(hook.split("\n")[0]).toContain("This file is yours");
     // Same package as the aggregate → native package-private field access.
-    expect(hook).toContain("package com.loom.hub.features.projects;");
+    expect(hook).toContain("package com.loom.hub.catalog.domain;");
     expect(hook).toContain("final class ProjectExtern {");
     // One static method per extern op, taking the loaded aggregate; loud default.
     expect(hook).toContain("static void syncFromVcs(Project project) {");

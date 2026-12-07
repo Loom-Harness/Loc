@@ -63,7 +63,7 @@ describe("java generator — domainService mutating tier", () => {
     // The workflow class is transactional — managed entities flush at the boundary.
     expect(wf).toContain("@Transactional");
     // The static service class is imported (so the static call resolves).
-    expect(wf).toContain("import com.loom.api.domain.services.Transfer;");
+    expect(wf).toContain("import com.loom.api.accounts.domain.Transfer;");
     // The service is called statically with the loaded aggregate args.
     expect(wf).toContain("Transfer.run(s, d, amount);");
     // The mutated aggregate args persist (explicit save covers new aggregates).

@@ -107,8 +107,9 @@ describe("java generator — reading-tier domainService", () => {
     expect(svc!).toContain("private final AccountRepository accountsRepository;");
     expect(svc!).toContain("public Registration(AccountRepository accountsRepository) {");
     expect(svc!).toContain("this.accountsRepository = accountsRepository;");
-    // The repository interface is imported.
-    expect(svc!).toContain("import com.loom.api.features.accounts.AccountRepository;");
+    // The repository interface sits in the service's own package: no import.
+    expect(svc!).toContain("package com.loom.api.accounts.domain;");
+    expect(svc!).not.toContain("import com.loom.api.accounts.domain.AccountRepository;");
     // Read-only transaction on the read method.
     expect(svc!).toContain("@Transactional(readOnly = true)");
     // It is an INSTANCE method, not static.
@@ -133,7 +134,7 @@ describe("java generator — reading-tier domainService", () => {
       "AccountsWorkflows(ApplicationEventPublisher eventPublisher, AccountRepository accountsRepository, Registration registration)",
     );
     expect(wf).toContain("this.registration = registration;");
-    expect(wf).toContain("import com.loom.api.domain.services.Registration;");
+    expect(wf).toContain("import com.loom.api.accounts.domain.Registration;");
     // Instance call at the use site (inside the precondition guard) — the
     // rendered call is the instance form, not the static `Registration.…`.
     // (The DomainException message echoes the source text `Registration.is…`,
@@ -157,7 +158,8 @@ describe("java generator — reading-tier domainService", () => {
   it("a pure-only domainService is identical with the reading code path present", async () => {
     // The shipped v1 Shape A pure service must not drift now that the reading
     // tier shares the emitter — byte-identical static utility class.
-    const pure = (await generateSystemFiles(PURE_SRC)).get(
+    const pure = javaFile(
+      await generateSystemFiles(PURE_SRC),
       "pricing_api/src/main/java/com/loom/pricingapi/domain/services/Pricing.java",
     )!;
     expect(pure).toContain("public final class Pricing {");

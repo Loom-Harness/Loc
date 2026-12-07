@@ -159,7 +159,7 @@ describe("java generator — domain layer (S3)", () => {
     expect(order).toContain("this.lineItems.add(LineItem._create(this.id, sku, qty, price));");
   });
 
-  it("emits shared exception types + package markers for wildcard imports", async () => {
+  it("emits shared exception types in the kernel and no package markers", async () => {
     const files = await javaFiles();
     expect(javaFile(files, `${ROOT}/domain/common/DomainException.java`)).toContain(
       "public class DomainException extends RuntimeException {",
@@ -167,8 +167,8 @@ describe("java generator — domain layer (S3)", () => {
     expect(javaFile(files, `${ROOT}/domain/common/ForbiddenException.java`)).toContain(
       "public class ForbiddenException extends RuntimeException {",
     );
-    expect(javaFile(files, `${ROOT}/domain/enums/_Namespace.java`)).toContain(
-      "public final class _Namespace {",
-    );
+    // Imports name each type, so no `_Namespace` marker is emitted to anchor a
+    // wildcard import.
+    expect([...files.keys()].some((k) => k.endsWith("/_Namespace.java"))).toBe(false);
   });
 });

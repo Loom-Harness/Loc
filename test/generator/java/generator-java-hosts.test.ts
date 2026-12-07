@@ -77,9 +77,7 @@ describe("java generator — hosts: fullstack embed (M-T6.5)", () => {
   });
 
   it("emits SpaWebConfig with the / forward and the index.html fallback resolver", async () => {
-    const cfg = (await generateSystemFiles(src("react", "mantine"))).get(
-      `${ROOT}/config/SpaWebConfig.java`,
-    )!;
+    const cfg = javaFile(await generateSystemFiles(src("react", "mantine")), `${ROOT}/config/SpaWebConfig.java`)!;
     expect(cfg).toContain('registry.addViewController("/").setViewName("forward:/index.html");');
     expect(cfg).toContain('registry.addResourceHandler("/**")');
     expect(cfg).toContain('System.getenv().getOrDefault("UI_DIR", "/app/ui")');

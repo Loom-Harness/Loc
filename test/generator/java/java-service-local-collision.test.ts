@@ -89,7 +89,7 @@ system Collide {
 let cached: Map<string, string> | undefined;
 async function file(path: string): Promise<string> {
   cached ??= await generateSystemFiles(SOURCE);
-  const f = cached.get(`d/src/main/java/com/loom/d/features/${path}`);
+  const f = javaFile(cached, `d/src/main/java/com/loom/d/core/${path}`);
   expect(f, `${path} was not emitted`).toBeTruthy();
   return f!;
 }
