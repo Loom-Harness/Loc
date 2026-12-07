@@ -283,7 +283,7 @@ const SITES_401: Record<Platform, { authFile: string; mustContain: string[] }> =
     ],
   },
   elixir: {
-    authFile: "api_web/auth.ex",
+    authFile: "api_web/platform/auth.ex",
     mustContain: [
       'title: "Unauthorized"',
       'put_resp_header("www-authenticate", ~s(Bearer realm="api", error="invalid_token"))',

@@ -126,12 +126,12 @@ describe("vanilla tenancy — principal filter threaded + pinned", () => {
   it("emits the Auth plug and splices it into the :api router pipeline", async () => {
     const files = await gen();
     // The plug that populates conn.assigns.current_user from the JWT.
-    const plug = file(files, "/api_web/auth.ex");
+    const plug = file(files, "/api_web/platform/auth.ex");
     expect(plug).toContain("assign(conn, :current_user, user)");
     expect(plug).toContain('tenant_id: get_claim(claims, "tenant_id")');
     const router = file(files, "/api_web/router.ex");
-    expect(router).toContain("plug ApiWeb.Auth");
-    expect(router).toContain('get "/me", AuthController, :me');
+    expect(router).toContain("plug ApiWeb.Platform.Auth");
+    expect(router).toContain('get "/me", Platform.AuthController, :me');
   });
 });
 

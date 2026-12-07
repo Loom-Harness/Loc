@@ -298,7 +298,7 @@ describe("vanilla — durable emit: outbox INSERT inside the tx, broadcast after
 
       const bind = lineOf(body, "loom_event_0 = %Api.Ordering.Events.");
       const txOpen = lineOf(body, "Api.Repo.transaction(fn ->");
-      const dispatch = lineOf(body, "Api.Channels.dispatch(loom_event_0");
+      const dispatch = lineOf(body, "Api.Platform.Channels.dispatch(loom_event_0");
       const txClose = lineOf(body, "    end)");
       const commitArm = lineOf(body, "case tx_result do");
       const broadcast = lineOf(body, "PostCommit.broadcast(");

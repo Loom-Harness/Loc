@@ -341,7 +341,7 @@ describe("broker auth — kafka (SASL/PLAIN)", () => {
     );
 
     const ex = await generateSystemFiles(on("elixir"));
-    const exMod = ex.get("sales_api/lib/sales_api/kafka_broker.ex") ?? "";
+    const exMod = ex.get("sales_api/lib/sales_api/platform/kafka_broker.ex") ?? "";
     expect(exMod).toContain("[user, pass] -> [sasl: {:plain, URI.decode(user), URI.decode(pass)}]");
   });
 

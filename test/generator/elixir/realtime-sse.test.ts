@@ -231,7 +231,7 @@ describe("realtime SSE wire — vanilla Phoenix (delivery: broadcast)", () => {
       router.indexOf("pipeline :sse do"),
       router.indexOf("pipeline :sse do") + 200,
     );
-    expect(ssePipeline).toContain("plug BackendWeb.Auth");
+    expect(ssePipeline).toContain("plug BackendWeb.Platform.Auth");
     // …and the negotiation split that is the pipeline's whole reason to exist
     // is unchanged (an `:accepts` plug here would 406 every EventSource).
     expect(ssePipeline).not.toContain(":accepts");
@@ -250,7 +250,7 @@ describe("realtime SSE wire — vanilla Phoenix (delivery: broadcast)", () => {
     // is gated, exactly like the `:api` pipeline's.
     const router = get(await generateSystemFiles(sys(BROADCAST)), "lib/backend_web/router.ex");
     expect(router).toContain("pipeline :sse do\n    plug :fetch_query_params\n  end");
-    expect(router).not.toContain("BackendWeb.Auth");
+    expect(router).not.toContain("BackendWeb.Platform.Auth");
   });
 
   it("makes the react frontend's realtime client + handlers reach an elixir backend", async () => {

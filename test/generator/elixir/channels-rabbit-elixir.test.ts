@@ -65,7 +65,7 @@ system Acme {
 describe("rabbitmq queue transport — elixir leg (M-T4.4 slice 7d)", () => {
   it("routes queue/work events through the NEW elixir outbox: tee records, relay publishes", async () => {
     const files = await generateSystemFiles(FIXTURE);
-    const tee = files.get("sales_api/lib/sales_api/channels.ex") ?? "";
+    const tee = files.get("sales_api/lib/sales_api/platform/channels.ex") ?? "";
     // §5 producer split: durable events land in _outbox inside the
     // caller's Repo transaction; the ephemeral routing table stays empty.
     expect(tee).toContain("@routing %{}");
@@ -78,10 +78,12 @@ describe("rabbitmq queue transport — elixir leg (M-T4.4 slice 7d)", () => {
     // id — the consumer-side idempotency key.
     expect(tee).toContain("def publish_from_relay(type, data, event_id) do");
     expect(tee).toContain("call_broker(conn, {:publish, address, json}, 5_000)");
-    const outbox = files.get("sales_api/lib/sales_api/loom_outbox.ex") ?? "";
+    const outbox = files.get("sales_api/lib/sales_api/platform/loom_outbox.ex") ?? "";
     expect(outbox).toContain('schema "_outbox"');
-    const relay = files.get("sales_api/lib/sales_api/outbox_relay.ex") ?? "";
-    expect(relay).toContain("SalesApi.Channels.publish_from_relay(row.type, row.payload, row.id)");
+    const relay = files.get("sales_api/lib/sales_api/platform/outbox_relay.ex") ?? "";
+    expect(relay).toContain(
+      "SalesApi.Platform.Channels.publish_from_relay(row.type, row.payload, row.id)",
+    );
     expect(relay).toContain("where: is_nil(o.dispatched_at) and is_nil(o.dead_at)");
     // The outbox migration must NOT bundle Ecto timestamps() — the relay
     // writers never populate inserted_at.
@@ -93,13 +95,13 @@ describe("rabbitmq queue transport — elixir leg (M-T4.4 slice 7d)", () => {
     expect(migration).not.toContain("timestamps()");
     // Supervision: broker conn process + relay on the producer.
     const app = files.get("sales_api/lib/sales_api/application.ex") ?? "";
-    expect(app).toContain("SalesApi.ChannelBroker");
-    expect(app).toContain("SalesApi.OutboxRelay");
+    expect(app).toContain("SalesApi.Platform.ChannelBroker");
+    expect(app).toContain("SalesApi.Platform.OutboxRelay");
   });
 
   it("emits the amqp consumer with the §4 topology on the competing group queue", async () => {
     const files = await generateSystemFiles(FIXTURE);
-    const consumer = files.get("ship_api/lib/ship_api/channel_consumer.ex") ?? "";
+    const consumer = files.get("ship_api/lib/ship_api/platform/channel_consumer.ex") ?? "";
     // One durable queue per consuming deployable — the consumer group.
     expect(consumer).toContain('[{"acme.Orders.Lifecycle", "acme.Orders.Lifecycle.shipApi"}], 0)');
     expect(consumer).toContain("AMQP.Basic.qos(chan, prefetch_count: 1)");
@@ -124,8 +126,8 @@ describe("rabbitmq queue transport — elixir leg (M-T4.4 slice 7d)", () => {
     );
     // The consumer does NOT host the durable channel's context: no outbox
     // tier — its handlers dedupe a redelivery through the consumer inbox.
-    expect(files.has("ship_api/lib/ship_api/loom_outbox.ex")).toBe(false);
-    expect(files.has("ship_api/lib/ship_api/outbox_relay.ex")).toBe(false);
+    expect(files.has("ship_api/lib/ship_api/platform/loom_outbox.ex")).toBe(false);
+    expect(files.has("ship_api/lib/ship_api/platform/outbox_relay.ex")).toBe(false);
     // Foreign vocabulary still lands: event struct + dispatcher route.
     expect(files.has("ship_api/lib/ship_api/orders/events/order_placed.ex")).toBe(true);
     expect(consumer).toContain("defp route(%ShipApi.Orders.Events.OrderPlaced{} = ev) do");
@@ -155,16 +157,16 @@ describe("rabbitmq queue transport — elixir leg (M-T4.4 slice 7d)", () => {
       "delivery: broadcast\n        retention: ephemeral",
     );
     const files = await generateSystemFiles(redisFixture);
-    const tee = files.get("sales_api/lib/sales_api/channels.ex") ?? "";
+    const tee = files.get("sales_api/lib/sales_api/platform/channels.ex") ?? "";
     // Broadcast/ephemeral events stay on the inline tee; no outbox tier.
     expect(tee).toContain(
       '"OrderPlaced" => {"acme.Orders.Lifecycle", "Orders", :loom_channels_0, :redis}',
     );
     expect(tee).not.toContain("@durable_routing");
     expect(tee).toContain("redis_publish(conn, address, json)");
-    expect(files.has("sales_api/lib/sales_api/loom_outbox.ex")).toBe(false);
-    expect(files.has("sales_api/lib/sales_api/channel_broker.ex")).toBe(false);
-    const consumer = files.get("ship_api/lib/ship_api/channel_consumer.ex") ?? "";
+    expect(files.has("sales_api/lib/sales_api/platform/loom_outbox.ex")).toBe(false);
+    expect(files.has("sales_api/lib/sales_api/platform/channel_broker.ex")).toBe(false);
+    const consumer = files.get("ship_api/lib/ship_api/platform/channel_consumer.ex") ?? "";
     expect(consumer).toContain("Redix.PubSub.subscribe");
     expect(consumer).not.toContain("open_rabbit");
     const mix = files.get("sales_api/mix.exs") ?? "";

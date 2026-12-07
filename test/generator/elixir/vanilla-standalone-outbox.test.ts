@@ -45,9 +45,9 @@ describe("elixir standalone (no-broker) outbox (M-T4.3)", () => {
     const files = await build(STANDALONE);
     // The context module's emit site records durable events via the tee.
     expect(file(files, "lib/sales_api/orders.ex")).toContain(
-      "SalesApi.Channels.dispatch(loom_event_0, SalesApi.Orders.Dispatcher.AfterCommit)",
+      "SalesApi.Platform.Channels.dispatch(loom_event_0, SalesApi.Orders.Dispatcher.AfterCommit)",
     );
-    const tee = file(files, "lib/sales_api/channels.ex");
+    const tee = file(files, "lib/sales_api/platform/channels.ex");
     expect(tee).toContain('@durable MapSet.new(["OrderPlaced"])');
     // Durable → record into _outbox; ephemeral → the local dispatcher.
     expect(tee).toContain("if MapSet.member?(@durable, type) do");
@@ -58,26 +58,30 @@ describe("elixir standalone (no-broker) outbox (M-T4.3)", () => {
 
   it("delivers drained rows to the hosted dispatcher via dispatch_from_relay", async () => {
     const files = await build(STANDALONE);
-    const tee = file(files, "lib/sales_api/channels.ex");
+    const tee = file(files, "lib/sales_api/platform/channels.ex");
     expect(tee).toContain("def dispatch_from_relay(type, data) do");
     expect(tee).toContain(
       "Enum.each([SalesApi.Orders.Dispatcher], fn dispatcher -> dispatcher.dispatch(ev) end)",
     );
-    const relay = file(files, "lib/sales_api/local_outbox_relay.ex");
-    expect(relay).toContain("defmodule SalesApi.LocalOutboxRelay do");
+    const relay = file(files, "lib/sales_api/platform/local_outbox_relay.ex");
+    expect(relay).toContain("defmodule SalesApi.Platform.LocalOutboxRelay do");
     // The row id rides the process dictionary → the consumer-inbox claim.
     expect(relay).toContain("Process.put(:event_id, row.id)");
-    expect(relay).toContain("SalesApi.Channels.dispatch_from_relay(row.type, row.payload)");
+    expect(relay).toContain(
+      "SalesApi.Platform.Channels.dispatch_from_relay(row.type, row.payload)",
+    );
     // The outbox Ecto schema + the supervision child.
-    expect(file(files, "lib/sales_api/loom_outbox.ex")).toContain('schema "_outbox" do');
-    expect(file(files, "lib/sales_api/application.ex")).toContain("SalesApi.LocalOutboxRelay");
+    expect(file(files, "lib/sales_api/platform/loom_outbox.ex")).toContain('schema "_outbox" do');
+    expect(file(files, "lib/sales_api/application.ex")).toContain(
+      "SalesApi.Platform.LocalOutboxRelay",
+    );
   });
 
   it("emits no outbox for an ephemeral channel (byte-identical at-most-once)", async () => {
     const files = await build(EPHEMERAL);
-    expect(file(files, "lib/sales_api/channels.ex")).toBe("");
-    expect(file(files, "lib/sales_api/local_outbox_relay.ex")).toBe("");
-    expect(file(files, "lib/sales_api/loom_outbox.ex")).toBe("");
+    expect(file(files, "lib/sales_api/platform/channels.ex")).toBe("");
+    expect(file(files, "lib/sales_api/platform/local_outbox_relay.ex")).toBe("");
+    expect(file(files, "lib/sales_api/platform/loom_outbox.ex")).toBe("");
     // The emit seam dispatches straight to the local dispatcher (no tee).
     expect(file(files, "lib/sales_api/orders.ex")).toContain(
       "SalesApi.Orders.Dispatcher.AfterCommit.dispatch(loom_event_0)",

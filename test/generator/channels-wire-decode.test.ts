@@ -330,7 +330,11 @@ const DATETIME_DECODE: ReadonlyArray<readonly [string, string, string]> = [
     'DateTime.Parse(data.GetProperty("at").GetString()!',
   ],
   ["python", "cons_py/app/channels.py", 'datetime.fromisoformat(cast(str, payload["at"]))'],
-  ["elixir", "cons_ex/lib/cons_ex/channels.ex", 'elem(DateTime.from_iso8601(data["at"]), 1)'],
+  [
+    "elixir",
+    "cons_ex/lib/cons_ex/platform/channels.ex",
+    'elem(DateTime.from_iso8601(data["at"]), 1)',
+  ],
   [
     "java",
     "cons_jv/src/main/java/com/loom/consjv/config/ChannelCodec.java",

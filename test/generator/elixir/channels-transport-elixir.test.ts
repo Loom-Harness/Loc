@@ -64,8 +64,8 @@ describe("redis broker transport — elixir leg (M-T4.4 slice 6c)", () => {
       ["sales_api", "SalesApi"],
       ["ship_api", "ShipApi"],
     ] as const) {
-      const channels = files.get(`${dep}/lib/${dep}/channels.ex`) ?? "";
-      expect(channels, `${dep} channels.ex`).toContain(`defmodule ${app}.Channels do`);
+      const channels = files.get(`${dep}/lib/${dep}/platform/channels.ex`) ?? "";
+      expect(channels, `${dep} channels.ex`).toContain(`defmodule ${app}.Platform.Channels do`);
       expect(channels).toContain('"OrderPlaced" => {"acme.Orders.Lifecycle"');
       expect(channels).toContain('"specversion" => "1.0"');
       // money on a channel envelope payload pins the FIXED RS-12 wire scale —
@@ -82,21 +82,23 @@ describe("redis broker transport — elixir leg (M-T4.4 slice 6c)", () => {
     // The producer's op emit routes through the tee (no local dispatcher →
     // nil), and never calls a local Dispatcher directly.
     const orders = files.get("sales_api/lib/sales_api/orders.ex") ?? "";
-    expect(orders).toContain("SalesApi.Channels.dispatch(loom_event_0, nil)");
+    expect(orders).toContain("SalesApi.Platform.Channels.dispatch(loom_event_0, nil)");
     expect(orders).not.toContain("Dispatcher.dispatch(loom_event_0)");
   });
 
   it("gates the consumer GenServer on reactor presence", async () => {
     const files = await generateSystemFiles(FIXTURE);
-    expect(files.get("sales_api/lib/sales_api/channel_consumer.ex")).toBeUndefined();
-    const consumer = files.get("ship_api/lib/ship_api/channel_consumer.ex") ?? "";
-    expect(consumer).toContain("defmodule ShipApi.ChannelConsumer do");
+    expect(files.get("sales_api/lib/sales_api/platform/channel_consumer.ex")).toBeUndefined();
+    const consumer = files.get("ship_api/lib/ship_api/platform/channel_consumer.ex") ?? "";
+    expect(consumer).toContain("defmodule ShipApi.Platform.ChannelConsumer do");
     expect(consumer).toContain(
       'Redix.PubSub.subscribe(pubsub_loom_channels_0, "acme.Orders.Lifecycle", self())',
     );
     // Consumed events feed the LOCAL dispatcher directly (loop-safe).
     expect(consumer).toContain("ShipApi.Shipping.Dispatcher.dispatch(ev)");
-    expect(files.get("ship_api/lib/ship_api/application.ex")).toContain("ShipApi.ChannelConsumer");
+    expect(files.get("ship_api/lib/ship_api/application.ex")).toContain(
+      "ShipApi.Platform.ChannelConsumer",
+    );
   });
 
   it("gives the consumer the foreign event vocabulary under the owning context", async () => {
@@ -129,8 +131,8 @@ system Bare {
 }
 `;
     const files = await generateSystemFiles(bare);
-    expect(files.get("api/lib/api/channels.ex")).toBeUndefined();
-    expect(files.get("api/lib/api/channel_consumer.ex")).toBeUndefined();
+    expect(files.get("api/lib/api/platform/channels.ex")).toBeUndefined();
+    expect(files.get("api/lib/api/platform/channel_consumer.ex")).toBeUndefined();
     expect(files.get("api/mix.exs")).not.toContain("redix");
   });
 
@@ -156,7 +158,7 @@ system Bare {
     // compares against the wrong occurrence and reports a false failure.
     const children = /children = \[([\s\S]*?)\n\s*\]/.exec(app)?.[1] ?? "";
     expect(children, "supervision children list is present").not.toBe("");
-    const consumerAt = children.indexOf("ShipApi.ChannelConsumer");
+    const consumerAt = children.indexOf("ShipApi.Platform.ChannelConsumer");
     const endpointAt = children.indexOf("ShipApiWeb.Endpoint");
     expect(consumerAt, "ChannelConsumer is supervised").toBeGreaterThan(-1);
     expect(endpointAt, "Endpoint is supervised").toBeGreaterThan(-1);

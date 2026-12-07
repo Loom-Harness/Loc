@@ -15,6 +15,26 @@ const KERNEL = new Set([
   "loom_datetime",
   "loom_value_object",
 ]);
+const RUNTIME = new Set([
+  "channels",
+  "local_outbox",
+  "local_outbox_relay",
+  "loom_outbox",
+  "outbox_relay",
+  "inbox_purge",
+  "channel_broker",
+  "channel_consumer",
+  "kafka_broker",
+  "kafka_consumer",
+]);
+const WEB_AUTH = new Set([
+  "auth.ex",
+  "browser_auth.ex",
+  "dev_browser_auth.ex",
+  "auth/token.ex",
+  "auth/jwks_strategy.ex",
+  "controllers/auth_controller.ex",
+]);
 const WEB_PLATFORM_CONTROLLERS = new Set([
   "error_json",
   "error_html",
@@ -46,9 +66,11 @@ export function exPath(files: ReadonlyMap<string, string>, legacy: string): stri
   if (!web) {
     if (PLATFORM.has(stem) && rel === `${stem}.ex`) return `${base}/platform/${stem}.ex`;
     if (KERNEL.has(stem) && rel === `${stem}.ex`) return `${base}/kernel/${stem}.ex`;
+    if (RUNTIME.has(stem) && rel === `${stem}.ex`) return `${base}/platform/${stem}.ex`;
     if (rel === "repo/records.ex") return `${base}/platform/repo_records.ex`;
     return legacy;
   }
+  if (WEB_AUTH.has(rel)) return `${base}/platform/${rel}`;
   if (rel === "problem_details.ex" || rel === "security_headers.ex")
     return `${base}/platform/${rel}`;
   if (rel.startsWith("controllers/") && WEB_PLATFORM_CONTROLLERS.has(stem))

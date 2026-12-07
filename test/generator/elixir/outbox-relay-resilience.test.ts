@@ -30,7 +30,7 @@ system Brk {
 describe("elixir outbox relay + broker publishers — outage resilience", () => {
   it("the relay drain pass cannot crash the GenServer and backs off on failure", async () => {
     const files = await generateSystemFiles(src("rabbitmq"));
-    const relay = files.get("orders/lib/orders/outbox_relay.ex") ?? "";
+    const relay = files.get("orders/lib/orders/platform/outbox_relay.ex") ?? "";
     expect(relay).toContain("case drain() do");
     expect(relay).toContain("Process.send_after(self(), :drain, backoff_ms(failures))");
     expect(relay).toContain(
@@ -41,24 +41,26 @@ describe("elixir outbox relay + broker publishers — outage resilience", () => 
       "  rescue\n    error -> {:error, error}\n  catch\n    :exit, reason -> {:error, {:exit, reason}}",
     );
     // An unreachable broker halts the pass without spending the row's attempts.
-    expect(relay).toContain("error in Orders.BrokerUnavailable -> {:halt, error}");
+    expect(relay).toContain("error in Orders.Platform.BrokerUnavailable -> {:halt, error}");
   });
 
   it("the rabbit publisher answers {:error, _} instead of match-failing on connect", async () => {
     const files = await generateSystemFiles(src("rabbitmq"));
-    const broker = files.get("orders/lib/orders/channel_broker.ex") ?? "";
+    const broker = files.get("orders/lib/orders/platform/channel_broker.ex") ?? "";
     expect(broker).not.toContain("{:ok, conn} = AMQP.Connection.open(url)");
     expect(broker).toContain("with {:ok, conn} <- AMQP.Connection.open(url),");
     expect(broker).toContain("{:error, reason} -> {:reply, {:error, reason}, reset(state)}");
     expect(broker).toContain("Process.flag(:trap_exit, true)");
-    const tee = files.get("orders/lib/orders/channels.ex") ?? "";
-    expect(tee).toContain("raise Orders.BrokerUnavailable, reason: reason");
-    expect(tee).toContain(":exit, reason -> raise Orders.BrokerUnavailable, reason: reason");
+    const tee = files.get("orders/lib/orders/platform/channels.ex") ?? "";
+    expect(tee).toContain("raise Orders.Platform.BrokerUnavailable, reason: reason");
+    expect(tee).toContain(
+      ":exit, reason -> raise Orders.Platform.BrokerUnavailable, reason: reason",
+    );
   });
 
   it("the kafka publisher answers {:error, _} for a failed produce", async () => {
     const files = await generateSystemFiles(src("kafka"));
-    const broker = files.get("orders/lib/orders/kafka_broker.ex") ?? "";
+    const broker = files.get("orders/lib/orders/platform/kafka_broker.ex") ?? "";
     expect(broker).toContain("{:error, reason} -> {:reply, {:error, reason}, state}");
     expect(broker).toContain("error -> {:reply, {:error, error}, state}");
   });
@@ -80,7 +82,7 @@ system S {
   resource sa { for: Orders, kind: state, use: pg }
   deployable orders { platform: elixir design: coreComponents contexts: [Orders] dataSources: [sa] serves: OrdersApi port: 4000 }
 }`);
-    const relay = files.get("orders/lib/orders/local_outbox_relay.ex") ?? "";
+    const relay = files.get("orders/lib/orders/platform/local_outbox_relay.ex") ?? "";
     expect(relay).toContain("case drain() do");
     expect(relay).not.toContain("BrokerUnavailable");
     // Its deliver never answers `{:halt, _}`, so drain must not match on it:

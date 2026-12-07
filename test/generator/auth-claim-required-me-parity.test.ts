@@ -125,7 +125,7 @@ describe("auth parity: /auth/me id claims are bare; a required string claim is r
   });
 
   it("elixir: require_claims rejects a token missing a required user claim", async () => {
-    const v = file(await generateSystemFiles(src("elixir")), /_web\/auth\.ex$/);
+    const v = file(await generateSystemFiles(src("elixir")), /_web\/platform\/auth\.ex$/);
     expect(requiredPaths(v, /@required_user_claims \[(.*)\]/)).toEqual(REQUIRED);
     expect(v).toMatch(/defp require_claims\(claims\) do\n[\s\S]*?user_claims_present\?\(claims\)/);
   });

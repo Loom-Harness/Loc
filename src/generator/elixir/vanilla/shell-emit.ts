@@ -1080,7 +1080,7 @@ ${sseLines}
   // when one is sent (LiveAuth's dev_user fallback covers the rest).  Runs
   // right after `:fetch_session`.
   const browserAuthPlug = authEnabled
-    ? `\n    plug ${webModule}.${oidc ? "BrowserAuth" : "DevBrowserAuth"}`
+    ? `\n    plug ${webModule}.Platform.${oidc ? "BrowserAuth" : "DevBrowserAuth"}`
     : "";
   // The locale plug runs right after the session loads (it stores the result in
   // it) and before the root layout renders `<html lang dir>`.

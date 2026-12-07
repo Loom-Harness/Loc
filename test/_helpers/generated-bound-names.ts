@@ -325,7 +325,7 @@ export function deriveBoundNames(): Record<BoundTarget, BoundNames> {
       }
       if (file.endsWith("/generator/elixir/layout.ts")) {
         addTo(out.elixir, "ApiSpec", "<app>Web.ApiSpec (generated)");
-        addTo(out.elixir, "RecordsTest", "<app>.Platform.RecordsTest (generated)");
+        addTo(out.elixir, "RepoRecordsTest", "<app>.Platform.RepoRecordsTest (generated)");
         for (const u of text.matchAll(/type (?:Platform|Kernel|WebPlatform)Module\b([^;]*);/g)) {
           for (const n of u[1]!.matchAll(/"([A-Z]\w*)"/g)) {
             addTo(out.elixir, n[1]!, `<app>.${n[1]} (generated)`);
