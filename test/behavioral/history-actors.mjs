@@ -13,14 +13,16 @@
 //   viewed tenant a user's membership in another tenant is not used
 //   same top org an actor from a child org of the tenant's top org is a member
 //   masked       a caller the reader rule refuses sees the name as null
-//   pseudonym    an actor from another top org (a switch with a reason) is an
-//                opaque id with the role they hold here and their access
-//                reason; their name, email, raw id and home org are nowhere in
-//                the response body                              → HMAC id
+//   pseudonym    an actor from another top org who entered by a crossTenant
+//                rule (a switch with a reason) is an opaque id with the role
+//                they hold here and their access reason; their name, email,
+//                raw id and home org are nowhere in the response body → HMAC id
 //   batched      one membership statement per history read, however many actors
 //   member switch an active membership in an org admits the switch into it,
-//                whatever the caller's home org; a caller with none there (or
-//                one who left) is refused 403 and nothing is read
+//                whatever the caller's home org; entered that way it needs no
+//                reason, leaves no access record and their entries name them
+//                as a member; a caller
+//                with none there (or one who left) is refused 403
 //
 // Not a corpus `test e2e`: the pseudonym arm needs the `x-org-context` and
 // `x-access-reason` headers, which that vocabulary cannot send.
@@ -160,7 +162,7 @@ export async function run() {
     // pseudonym
     const pseudo = by(asAdmin, "five");
     const expectId = "actor_" + createHmac("sha256", KEY).update(A1 + "\\u0000" + "support-7f3").digest("hex").slice(0, 24);
-    check("pseudonym: an actor from another top org is an opaque id with the role they hold here and their access reason",
+    check("pseudonym: an actor from another top org who entered by a crossTenant rule is an opaque id with the role they hold here and their access reason",
       pseudo?.kind === "pseudonym" && pseudo.id === expectId && pseudo.role === "support" && pseudo.reason === "ticket-42" && pseudo.name === null, pseudo);
     const hidden = ["Sam Support", "sam.support", "support-7f3", B1].filter((s) => asAdmin.text.includes(s));
     check("pseudonym: the actor's name, email, raw id and home org are nowhere in the response body", hidden.length === 0, hidden);
@@ -181,10 +183,16 @@ export async function run() {
     const bea = claims("bea", B1, "bea@b1.test");
     const lea = claims("lea", B1, "lea@b1.test");
     const nate = claims("nate", B1, "nate@b1.test");
-    const into = { "x-org-context": A1, "x-access-reason": "visiting" };
+    const into = { "x-org-context": A1 };
     const asBea = await send(bea, "GET", "/api/accounts", undefined, into);
     check("member switch: an active member of A1 whose home org is B1 operates in A1",
       asBea.status === 200 && JSON.stringify(asBea.body).includes(acct), { status: asBea.status });
+    await ok(bea, "POST", "/api/accounts/" + acct + "/update", { label: "six" }, into);
+    const beaRecords = await q("select count(*)::int as n from people.access_records where actor = 'bea'");
+    check("member switch: a switch admitted by membership alone needs no reason and leaves no access record", beaRecords[0]?.n === 0, beaRecords);
+    const beaActor = by(await history(admin), "six");
+    check("member switch: a member from another top org is named as a member in the history",
+      beaActor?.kind === "member" && beaActor?.name === "Bea Guest", beaActor);
     const asLea = await send(lea, "GET", "/api/accounts", undefined, into);
     const asNate = await send(nate, "GET", "/api/accounts", undefined, into);
     check("member switch: a caller who left A1, and one who never joined, is refused the switch",

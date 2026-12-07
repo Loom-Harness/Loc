@@ -1113,6 +1113,10 @@ runs:
   writes nothing. The two orgs share a top-level org exactly when their ancestor
   sets (`organizationContext.ancestors`' walk) meet; an org the registry does not
   hold is outside every tree;
+- a switch the registry's read rules do not admit, admitted by the caller's
+  active membership in that org (`tenantMembership`), needs no reason and
+  writes nothing either: a member enters their own org, and only an entry by a
+  `crossTenant` rung or row rule is access;
 - otherwise `x-access-reason` must be non-empty after trimming and at most 200
   characters, else the request answers 400 (`application/problem+json`, code
   `problem.malformed-body`) and nothing is written;
@@ -1172,8 +1176,8 @@ Each actor resolves to one of three kinds, tried in this order:
 
 | `kind` | When | Shown |
 |---|---|---|
-| `pseudonym` | the actor's home top-level org is not the viewed tenant's top org (a support engineer who switched in from another tree) | `id` (opaque), `name: null`, `role` (the role of their membership in the viewed tenant, else null), `reason` (their access record for that UTC day, else null) |
-| `member` | the actor holds a membership in the viewed tenant, active or left | the stored copy plus `name`, masked as the membership's own read masks it for this caller (`mask unless <profileReaders>()`) |
+| `pseudonym` | the actor's home top-level org is not the viewed tenant's top org (a support engineer who switched in from another tree), and they hold no membership in the viewed tenant or entered by a `crossTenant` rule (an access record that UTC day) | `id` (opaque), `name: null`, `role` (the role of their membership in the viewed tenant, else null), `reason` (their access record for that UTC day, else null) |
+| `member` | the actor holds a membership in the viewed tenant, active or left (a member from another tree who entered by their membership included) | the stored copy plus `name`, masked as the membership's own read masks it for this caller (`mask unless <profileReaders>()`) |
 | `unknown` | anything else, an erased membership included | the stored copy plus `name: null` |
 
 ```json

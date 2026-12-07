@@ -10,7 +10,10 @@
 // Each actor of an entry resolves to one of three kinds, tried in this order:
 //
 //   pseudonym  the actor's home top-level org is not the viewed tenant's top
-//              org (a support engineer who switched in from another tree).
+//              org (a support engineer who switched in from another tree), and
+//              either holds no membership in the viewed tenant or entered by a
+//              crossTenant rule (an access record that UTC day).  A member from
+//              another tree who entered by their membership is a `member`.
 //              Their name, email and raw id never reach the tenant: the entry
 //              carries an opaque per-tenant id, their role in the viewed
 //              tenant when they hold a membership there (else null) and the

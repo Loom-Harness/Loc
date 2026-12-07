@@ -573,7 +573,12 @@ function renderMiddleware(
         '  if (operatingOrg === null) return orgContextForbidden(c, requestedOrgContext ?? "", homeOrg);',
         ...(recordsAccess
           ? [
-              "  if (operatingOrg !== homeOrg && (await leavesTopOrg(homeOrg, operatingOrg))) {",
+              // A switch the registry's read rules admit is access; one admitted
+              // by an active membership alone is a member entering their own
+              // org: no reason, no record.
+              admitsMember
+                ? "  if (operatingOrg !== homeOrg && (await leavesTopOrg(homeOrg, operatingOrg)) && orgRegistry !== null && (await orgRegistry.canRead(operatingOrg))) {"
+                : "  if (operatingOrg !== homeOrg && (await leavesTopOrg(homeOrg, operatingOrg))) {",
               `    const reason = (c.req.header("${ACCESS_REASON_HEADER}") ?? "").trim();`,
               '    if (reason === "" || reason.length > ACCESS_REASON_MAX_LENGTH) return accessReasonRefused(c);',
               `    await recordAccess(String(claims.${idField ?? "id"}), operatingOrg, reason);`,
