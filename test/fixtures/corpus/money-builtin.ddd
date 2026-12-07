@@ -19,9 +19,7 @@ system MoneyBuiltin {
         derived inEuro: bool = price.currency == EUR
         derived listed: bool = price.currency == list
 
-        create(name: string, price: Money, discount: Money?) {
-          precondition price.amount >= money("0")
-        }
+        create(name: string, price: Money, discount: Money?) { }
 
         operation reprice(to: Money) {
           price := to

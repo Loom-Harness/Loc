@@ -2,6 +2,7 @@
 import * as fs from "node:fs";
 import * as path from "node:path";
 import { describe, expect, it } from "vitest";
+import { expectReach } from "../_helpers/census-reach.js";
 
 // ---------------------------------------------------------------------------
 // Money-operator census: whether an expression is a Money operator, what it
@@ -64,7 +65,9 @@ export function moneyCensusHits(files: readonly string[]): string[] {
 
 describe("money-ops census", () => {
   it("no target re-derives whether an expression is a Money operator", () => {
-    expect(moneyCensusHits(sources(path.join(ROOT, "src")))).toEqual([]);
+    const files = sources(path.join(ROOT, "src"));
+    expectReach("src files", files.length, 1500);
+    expect(moneyCensusHits(files)).toEqual([]);
   });
 
   it("the detector sees a re-derivation", () => {
