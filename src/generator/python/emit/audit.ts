@@ -75,7 +75,7 @@ function renderPyAudit(user: UserIR | undefined, schema: string | undefined): st
     `aggregate save (atomic).  before/after are the wire-DTO snapshots either`,
     `side of the mutation.  The record is append-only; the operation response`,
     `never carries it, but an audited aggregate serves its trail at`,
-    `GET /<aggregates>/{id}/history (see ${PY_FILES.auditHistory})."""`,
+    `GET /<aggregates>/{id}/history (see ${PY_FILES.auditHistoryLog})."""`,
     ``,
     `from datetime import datetime`,
     ``,
@@ -138,6 +138,6 @@ export function emitPyAudit(
   // enrichment-derived history read, which is the same condition the routes
   // builder gates its import on.
   if (contexts.some((c) => c.repositories.some((r) => r.historyFind !== undefined))) {
-    out.set(PY_FILES.auditHistory, renderPyAuditHistoryModule());
+    out.set(PY_FILES.auditHistoryLog, renderPyAuditHistoryModule());
   }
 }

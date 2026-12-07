@@ -159,7 +159,7 @@ export const PY_HTTP = {
   ConcurrencyError: pyRef(PYM.errors, "ConcurrencyError"),
   User: pyRef(authModule("user"), "User"),
   require_current_user: pyRef(authModule("user"), "require_current_user"),
-  AuditEntryListResponse: pyRef(PYM.auditHistory, "AuditEntryListResponse"),
+  AuditEntryListResponse: pyRef(PYM.auditHistoryLog, "AuditEntryListResponse"),
   ProblemDetails: pyRef(PYM.httpProblem, "ProblemDetails"),
   problem: pyRef(PYM.httpProblem, "problem"),
   parse_if_match: pyRef(PYM.httpProblem, "parse_if_match"),

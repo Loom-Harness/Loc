@@ -353,7 +353,7 @@ const SITES: Record<Platform, Site[]> = {
     {
       rung: "NotFound",
       what: "getById's DECLARED `responses=` set",
-      file: "http/line_routes.py",
+      file: "/lines.py",
       at: /operation_id="getLineById", responses=\{(\d+):/,
     },
     {
@@ -377,7 +377,7 @@ const SITES: Record<Platform, Site[]> = {
     {
       rung: "ReferencedInUse",
       what: "the FK-restrict arm inlined in the destroy route",
-      file: "http/item_routes.py",
+      file: "/items.py",
       at: /except IntegrityError:[\s\S]{0,500}?\n\s*(\d+),\n\s*"[^"]*",\n\s*"Item is still referenced/,
     },
     {
@@ -389,7 +389,7 @@ const SITES: Record<Platform, Site[]> = {
     {
       rung: "Forbidden",
       what: "the gated list read's DECLARED `responses=` set",
-      file: "http/item_routes.py",
+      file: "/items.py",
       at: /operation_id="allItem", responses=\{(?:422: \{[^}]*\}, )?(\d+):/,
     },
   ],

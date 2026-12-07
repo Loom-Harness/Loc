@@ -34,6 +34,7 @@ import {
 } from "../../src/ir/enrich/wire-projection.js";
 import { allAggregates } from "../../src/ir/types/loom-ir.js";
 import { buildLoomModel, generateSystemFiles } from "../_helpers/index.js";
+import { pyFile } from "../_helpers/python-layout.js";
 import { javaRequiredSets } from "../_helpers/java-openapi-annotations.js";
 import { platformSource } from "../fixtures/corpus/backends.js";
 
@@ -72,6 +73,10 @@ async function voyage() {
  *  `not.toMatch` below would pass against. */
 async function emitted(platform: string, suffix: string): Promise<string> {
   const files = await generateSystemFiles(FIXTURE(platform));
+  if (suffix.endsWith(".py")) {
+    const py = pyFile(files, suffix);
+    if (py !== undefined) return py;
+  }
   const hit = [...files.entries()].find(([p]) => p.endsWith(suffix));
   expect(hit, `${platform} emitted a file ending ${suffix}`).toBeTruthy();
   return hit![1];

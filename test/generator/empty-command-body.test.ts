@@ -28,6 +28,7 @@ import { fieldSentenceSuffix } from "../../src/ir/util/wire-policy.js";
 import { elixirOperationsText } from "../_helpers/elixir-openapi-ops.js";
 import { generateSystemFiles } from "../_helpers/generate.js";
 import { platformSource } from "../fixtures/corpus/backends.js";
+import { pyFile } from "../_helpers/python-layout.js";
 
 const src = (platform: string): string => `
 system Rs43 {
@@ -75,6 +76,10 @@ async function files(platform: string): Promise<Map<string, string>> {
 }
 
 function fileEndingWith(m: Map<string, string>, suffix: string): string {
+  if (suffix.endsWith(".py")) {
+    const py = pyFile(m, suffix);
+    if (py !== undefined) return py;
+  }
   const key = [...m.keys()].find((k) => k.endsWith(suffix));
   expect(key, `${suffix} not emitted`).toBeDefined();
   return m.get(key!)!;

@@ -297,3 +297,25 @@ export function pyHas(files: ReadonlyMap<string, string>, legacy: string): boole
 }
 
 export { snake as pySnake };
+
+/** A context's `repository.py` holds every aggregate's repository class; a
+ *  census that reasons "per aggregate file" reads it as one pseudo-file per
+ *  class, named `<dir>/<snake Class>.py`.  Any code before the first class stays
+ *  in the original file. */
+export function splitPyRepositories(files: ReadonlyMap<string, string>): Map<string, string> {
+  const out = new Map<string, string>();
+  for (const [path, text] of files) {
+    if (!path.endsWith("/repository.py")) {
+      out.set(path, text);
+      continue;
+    }
+    const dir = path.slice(0, -"repository.py".length);
+    const parts = text.split(/^(?=class \w+)/m);
+    out.set(path, parts[0] ?? "");
+    for (const part of parts.slice(1)) {
+      const name = /^class (\w+)/.exec(part)?.[1] ?? "x";
+      out.set(`${dir}${snake(name)}.py`, part);
+    }
+  }
+  return out;
+}

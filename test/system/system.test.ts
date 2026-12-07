@@ -279,7 +279,7 @@ describe("system / module / deployable", () => {
     it("Python boot migrate runner emits the catalog migration-lifecycle events", async () => {
       const files = await filesFor("test/e2e/fixtures/python-build/shell.ddd");
       const migrate = pyFile(files, "api/app/db/migrate.py")!;
-      expect(migrate).toContain("from app.obs.log import log");
+      expect(migrate).toContain("from app.platform.obs.log import log");
       expect(migrate).toContain(
         'log("info", "migrations_starting", count=sum(len(p) for _, p in pending))',
       );

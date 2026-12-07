@@ -36,10 +36,7 @@ import { lowerFirst, snake } from "../../util/naming.js";
 import { resourceEnvUrlVar, resourceSidecarUrl } from "../../util/resource-env.js";
 import { PY_IMPORTS, pyModule, pyRef } from "../_imports/python.js";
 import { ref } from "../_imports/symbol.js";
-import { authModule, PY_FILES, PYM, vRepo } from "./layout.js";
-
-/** Where the module lives, relative to the project root. */
-export const PY_BY_ID_CACHE_PATH = PY_FILES.byIdCache;
+import { authModule, PYM, vRepo } from "./layout.js";
 
 const MODULE = PYM.byIdCache;
 

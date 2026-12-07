@@ -8,7 +8,7 @@ import { PY_IMPORTS, pyRef } from "../_imports/python.js";
 import { LogEvents } from "../_obs/log-events.js";
 import { DOMAIN_NAMES } from "../_symbols/plan.js";
 import type { WorkflowStmtTarget } from "../_workflow/stmt-target.js";
-import { PY_FILES, PYM } from "./layout.js";
+import { PYM } from "./layout.js";
 import { PY } from "./py-symbols.js";
 
 // ---------------------------------------------------------------------------
@@ -36,7 +36,6 @@ import { PY } from "./py-symbols.js";
 
 /** The generated helper module the frames live in. */
 export const STEPS_MODULE = PYM.dbSteps;
-export const STEPS_PATH = PY_FILES.dbSteps;
 
 const S = {
   own_step: pyRef(STEPS_MODULE, "own_step"),

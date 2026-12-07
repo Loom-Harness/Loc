@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../_helpers/index.js";
 import { platformSource } from "../fixtures/corpus/backends.js";
+import { pyFile } from "../_helpers/python-layout.js";
 
 // ---------------------------------------------------------------------------
 // RS-43 / D-MESSAGELESS-DEFAULT — an UNNAMED wire rule refuses with the
@@ -55,6 +56,10 @@ const fixture = (platform: string) => `system S {
 `;
 
 function find(fs: Map<string, string>, suffix: string): string {
+  if (suffix.endsWith(".py")) {
+    const py = pyFile(fs, suffix);
+    if (py !== undefined) return py;
+  }
   const key = [...fs.keys()].find((k) => k.endsWith(suffix));
   if (!key) throw new Error(`no generated file ending in ${suffix}`);
   return fs.get(key)!;

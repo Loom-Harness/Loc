@@ -91,7 +91,7 @@ export const PY_FILES = {
   settings: "app/platform/settings.py",
   events: "app/platform/events.py",
   byIdCache: "app/host/by_id_cache.py",
-  auditHistory: "app/platform/audit/history.py",
+  auditHistoryLog: "app/platform/audit/history.py",
   dbInit: "app/platform/db/__init__.py",
   dbEngine: "app/platform/db/engine.py",
   dbTransaction: "app/platform/db/transaction.py",
@@ -286,7 +286,7 @@ export function routesApiOf(layout: CodeLayout, context: string): string {
 
 /** The prefix of a virtual module: a valid dotted path no import statement or
  *  model type spells. */
-export const VIRTUAL_PREFIX = "__loom__";
+const VIRTUAL_PREFIX = "__loom__";
 
 /** Matches one virtual module wherever it is spelled. */
 export const VIRTUAL_MODULE = /__loom__\.([a-z]+)\.(\w+)/g;
@@ -304,7 +304,6 @@ export const vWire = (vo: string): string => virtual("wire", vo);
 export const vRoutes = (agg: string): string => virtual("routes", agg);
 export const vService = (context: string): string => virtual("service", context);
 export const vDomainService = (svc: string): string => virtual("dsvc", svc);
-export const vExtern = (agg: string): string => virtual("extern", agg);
 export const vExternPackage = (agg: string): string => virtual("externpkg", agg);
 export const vHandler = (handler: string): string => virtual("handler", handler);
 export const vImpl = (handler: string): string => virtual("impl", handler);

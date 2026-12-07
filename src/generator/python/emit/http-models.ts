@@ -46,7 +46,7 @@ const PYDANTIC_CUSTOM_ERROR = pyRef("pydantic_core", "PydanticCustomError");
 /** A reference to one of the shared wire primitives (`UuidStr`, `Int32`, …):
  *  spelled bare inside their module itself, and imported (under `alias`, when
  *  given) everywhere else. */
-export function wireModelRef(name: string, alias?: string): string {
+function wireModelRef(name: string, alias?: string): string {
   return pyRef(PYM.httpWire, name, alias);
 }
 

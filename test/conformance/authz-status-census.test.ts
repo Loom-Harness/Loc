@@ -174,7 +174,7 @@ const OP_DETAIL: Record<Platform, { file: string; at: RegExp }> = {
     at: /ForbiddenError\("(Forbidden: currentUser\.level > 2)"\)/,
   },
   python: {
-    file: "http/item_routes.py",
+    file: "a/items.py",
     at: /ForbiddenError\("(Forbidden: currentUser\.level > 2)"\)/,
   },
   dotnet: {
@@ -325,7 +325,7 @@ const FIND_DETAIL: Record<Platform, { file: string; at: RegExp }> = {
     at: /ForbiddenError\("(Forbidden: find byId)"\)/,
   },
   python: {
-    file: "http/item_routes.py",
+    file: "a/items.py",
     at: /ForbiddenError\("(Forbidden: find byId)"\)/,
   },
   dotnet: {

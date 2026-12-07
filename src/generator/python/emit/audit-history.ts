@@ -34,8 +34,8 @@ import { renderPyExpr } from "../render-expr.js";
 // What the per-aggregate mapper references, as `ref()` markers (the routes
 // module's import block derives from use).
 const AUDIT_RECORD_ROW = pyRef(PYM.dbAudit, "AuditRecordRow");
-const AUDIT_SNAPSHOT_VALUE = pyRef(PYM.auditHistory, "audit_snapshot_value");
-const AUDIT_VALUE_CHANGED = pyRef(PYM.auditHistory, "audit_value_changed");
+const AUDIT_SNAPSHOT_VALUE = pyRef(PYM.auditHistoryLog, "audit_snapshot_value");
+const AUDIT_VALUE_CHANGED = pyRef(PYM.auditHistoryLog, "audit_value_changed");
 const CURRENT_USER = pyRef(authModule("user"), "current_user");
 const ISO = pyRef(PYM.dbWire, "iso");
 

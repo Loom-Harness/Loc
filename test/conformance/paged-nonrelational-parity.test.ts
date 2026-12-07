@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { BACKENDS } from "../fixtures/corpus/backends.js";
 import { generateCorpusCase } from "../fixtures/corpus/harness.js";
+import { pyFile } from "../_helpers/python-layout.js";
 
 // ---------------------------------------------------------------------------
 // Ledger row F2-CB-C1 — `find … paged` over a NON-RELATIONAL carrier.
@@ -140,6 +141,10 @@ const CARRIERS: readonly Carrier[] = [
 ];
 
 function bySuffix(files: Map<string, string>, suffix: string): string {
+  if (suffix.endsWith(".py")) {
+    const py = pyFile(files, suffix);
+    if (py !== undefined) return py;
+  }
   const key = [...files.keys()].find((k) => k.endsWith(suffix));
   expect(key, `no emitted file ends in ${suffix} — the arms below would pass vacuously`).toBeTypeOf(
     "string",

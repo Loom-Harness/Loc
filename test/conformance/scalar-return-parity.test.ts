@@ -18,6 +18,7 @@ import { describe, expect, it } from "vitest";
 import { elixirDocumentedOperations } from "../_helpers/elixir-openapi-ops.js";
 import { generateSystemFiles } from "../_helpers/generate.js";
 import { platformSource } from "../fixtures/corpus/backends.js";
+import { pyFile } from "../_helpers/python-layout.js";
 
 /** A single aggregate with one scalar-return op (`describe(): string`) and one
  *  void op (`touch()`) for the 204 contrast, hosted on `<platform>`. */
@@ -37,6 +38,10 @@ system Shop {
 }`;
 
 const fileEndingWith = (files: Map<string, string>, suffix: string): string => {
+  if (suffix.endsWith(".py")) {
+    const py = pyFile(files, suffix);
+    if (py !== undefined) return py;
+  }
   const key = [...files.keys()].find((k) => k.endsWith(suffix));
   expect(key, `expected a generated file ending in ${suffix}`).toBeDefined();
   return files.get(key!)!;

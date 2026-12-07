@@ -32,7 +32,7 @@ const ORM_TABLE: Record<Backend, { file: RegExp; table: RegExp }> = {
   // keeps its runtime and history tables in the platform's.
   node: { file: /\/[^/]+\/schema\.ts$/, table: /(?:pgTable|\.table)\(\s*"([a-z0-9_]+)"/g },
   dotnet: { file: /\.cs$/, table: /ToTable\("([a-z0-9_]+)"/g },
-  python: { file: /\/app\/db\/schema\.py$/, table: /__tablename__ = "([a-z0-9_]+)"/g },
+  python: { file: /\/app\/(?:[a-z_]+\/models|platform\/db\/schema)\.py$/, table: /__tablename__ = "([a-z0-9_]+)"/g },
   java: { file: /\.java$/, table: /@Table\(name = "([a-z0-9_]+)"/g },
   vanilla: { file: /\.ex$/, table: /\bschema "([a-z0-9_]+)"/g },
 };

@@ -280,7 +280,7 @@ describe("projection comprehension — Hono emission", () => {
   it("emits the Python twin — synthesised find + join map + alias select", async () => {
     const files = await generateSystemFiles(SYS("python"));
     const qp = [...files.entries()].find(([p]) =>
-      p.endsWith("http/query_projections_routes.py"),
+      p.endsWith("host/query_projections_routes.py"),
     )?.[1];
     expect(qp, "python query-projections file emitted").toBeDefined();
     expect(qp).toContain('@router.get("/orders_view"');
@@ -292,7 +292,7 @@ describe("projection comprehension — Hono emission", () => {
     expect(qp).toContain(
       '"customerName": (__j0.name if (__j0 := customer_by_id.get(str(r.customer_id))) is not None else None),',
     );
-    const repo = [...files.entries()].find(([p]) => p.endsWith("order_repository.py"))?.[1];
+    const repo = [...files.entries()].find(([, t]) => t.includes("async def orders_view(self)"))?.[1];
     expect(repo).toContain("async def orders_view(self) -> list[Order]:");
   });
 

@@ -30,8 +30,13 @@
 
 import { describe, expect, it } from "vitest";
 import { generateCorpusCase } from "../fixtures/corpus/harness.js";
+import { pyFile } from "../_helpers/python-layout.js";
 
 function bySuffix(files: Map<string, string>, suffix: string): string {
+  if (suffix.endsWith(".py")) {
+    const py = pyFile(files, suffix);
+    if (py !== undefined) return py;
+  }
   const key = [...files.keys()].find((k) => k.endsWith(suffix));
   expect(key, `no emitted file ends in ${suffix}`).toBeTypeOf("string");
   return files.get(key!)!;
@@ -89,10 +94,11 @@ describe("python — the generated modules are ruff-clean on the two shapes that
   it("domain-services: the aggregate module does not import the service only the hoisted gate reads", async () => {
     const files = await generateCorpusCase("domain-services", "python");
     const agg = bySuffix(files, "app/domain/account.py");
-    expect(agg).not.toContain("from app.domain.services.fee_quote import for_amount");
+    // The service shares the aggregate's context module, so there is no import to elide.
+    expect(agg).not.toMatch(/^from app\.\w+\.domain import [^\n]*\bfor_amount\b/m);
     // …while the route module, which renders the gate, still does.
     const routes = bySuffix(files, "app/http/account_routes.py");
-    expect(routes).toContain("from app.domain.services.fee_quote import for_amount");
+    expect(routes).toMatch(/from app\.accounts\.domain import [^\n]*\bfor_amount\b/);
     expect(routes).toContain("for_amount(");
   });
 
