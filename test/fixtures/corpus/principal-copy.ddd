@@ -29,6 +29,8 @@ system PrincipalCopy {
       aggregate Org with crudish {
         name: string
       }
+      // A new tenant is founded by an admin only.
+      policy { write Org requires currentUser.role == "admin" }
       aggregate Note audited with tenantOwned, auditable {
         body: string
         phone: string? sensitive(pii) mask unless currentUser.role == "clerk"

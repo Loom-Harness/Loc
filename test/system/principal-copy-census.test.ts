@@ -48,6 +48,7 @@ system S {
   subdomain M {
     context C {
       aggregate Org with crudish { name: string }
+      policy { write Org requires currentUser.role == "admin" }
       aggregate Note audited with tenantOwned, auditable {
         body: string
         create(body: string) { body := body }
