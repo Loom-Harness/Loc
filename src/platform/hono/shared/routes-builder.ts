@@ -1,4 +1,3 @@
-import { spellMarkers } from "../../../generator/_imports/symbol.js";
 import { refType, tsImportSlot, tsNamed, tsNamespace } from "../../../generator/_imports/ts.js";
 import { numericEncode } from "../../../generator/_numeric/target.js";
 import { renderHonoLogCall } from "../../../generator/_obs/render-hono.js";
@@ -35,6 +34,8 @@ import {
   tsIntegerRange,
 } from "../../../generator/typescript/codec-spelling.js";
 import {
+  auditSnapshotMembers,
+  auditTenancyMembers,
   historyMapperName,
   historyNeedsPrincipal,
   historyReaderArgs,
@@ -143,11 +144,9 @@ import {
   apiStatusContext,
   deriveAggregateOperations,
   derivedRouteTag,
-  explicitStaticSubpaths,
   findValidatesRequest,
   relativeOpPath,
   servedOperations,
-  staticSubpathMethods,
 } from "../../../ir/util/api-surface.js";
 import {
   canonicalCreate,
@@ -186,7 +185,6 @@ import {
   fieldFixedMessage,
   noneVariantResponse,
   reasonPhrase,
-  wireStatus,
 } from "../../../ir/util/wire-policy.js";
 import { walkExpr } from "../../../ir/validate/checks/shared.js";
 import { lowerFirst, upperFirst } from "../../../util/naming.js";
@@ -435,79 +433,6 @@ export function problemResponseLines(
       : T.ProblemDetails;
     return `${pad}${s}: { description: ${JSON.stringify(reasonPhrase(s))}, content: { "application/problem+json": { schema: ${schema} } } },`;
   });
-}
-
-/** The STATIC one-segment sub-paths THIS aggregate router mounts, mapped to
- *  the methods each serves — `{ by_email: ["GET"] }`.
- *
- *  The derivation is shared (`staticSubpathMethods`, `src/ir/util/api-surface.ts`),
- *  because the swallowed-verb defect it feeds is the router-resolution fact
- *  every backend shares, not a Hono one — python, java and .NET carry the same
- *  guard off the same table.  An explicit route's static segment rides in as
- *  an `extra`.
- */
-function honoStaticSubpathMethods(
-  agg: EnrichedAggregateIR,
-  repo: RepositoryIR | undefined,
-  ctx: EnrichedBoundedContextIR,
-): Record<string, string[]> {
-  const explicit = explicitStaticSubpaths(ctx)
-    .filter((r) => r.aggregate === agg.name)
-    .map((r): [string, string] => [r.segment, r.method]);
-  return staticSubpathMethods(
-    deriveAggregateOperations(agg, repo, apiStatusContext(ctx)),
-    explicit,
-  );
-}
-
-/** The router-level guard that turns a wrong verb on a static sub-path into the
- *  honest 405 + `Allow` instead of the `/{id}` validator's 422.
- *
- *  It has to be a MIDDLEWARE, and it has to sit at the top of the router: the
- *  `@hono/zod-openapi` param validator runs as part of the matched route's own
- *  handler chain, so any check inside the `/{id}` handlers is already too late
- *  — the 422 has been answered.  `app.use` registers under method `ALL`, which
- *  the root router's `allowedFor` probe skips by construction, so `app.notFound`
- *  keeps answering exactly what it answered before for every other path. */
-function emitStaticSubpathMethodGuard(statics: Record<string, string[]>): string[] {
-  if (Object.keys(statics).length === 0) return [];
-  // `snake(...)` segments are identifier-safe, and Biome's formatter strips a
-  // redundant quote from an object key — so emit the bare form it would.
-  const entries = Object.entries(statics)
-    .map(
-      ([segment, methods]) =>
-        `${/^[A-Za-z_$][A-Za-z0-9_$]*$/.test(segment) ? segment : JSON.stringify(segment)}: ${JSON.stringify(methods)}`,
-    )
-    .join(", ");
-  return [
-    "  // A STATIC sub-path is captured by the sibling `/{id}` route under any",
-    "  // verb it does not itself serve, and the param validator then answers 422",
-    "  // for a path that has no such method at all.  405 is the honest answer and",
-    "  // the only one that can carry an `Allow` the caller can act on (RFC 9110",
-    "  // §15.5.6).  Runs BEFORE the param validator, which is why it is a",
-    "  // middleware; registered under method ALL, so the root router's",
-    "  // method probe (http/index.ts) is unaffected.",
-    `  const staticSubpathMethods: Record<string, string[]> = { ${entries} };`,
-    '  app.use("/:__seg", async (c, next) => {',
-    '    const __seg = c.req.path.slice(c.req.path.lastIndexOf("/") + 1);',
-    "    // `Object.hasOwn`, never a bare index: the segment is CALLER-supplied,",
-    "    // so a plain lookup reaches Object.prototype — `/api/items/constructor`",
-    "    // resolved to a function, passed the truthiness guard, and threw on",
-    "    // `.includes` (a 500 from an ordinary URL).  Own keys only.",
-    "    const allow = Object.hasOwn(staticSubpathMethods, __seg)",
-    "      ? staticSubpathMethods[__seg]",
-    "      : undefined;",
-    "    if (allow && !allow.includes(c.req.method)) {",
-    "      return c.body(",
-    `        frameworkProblemBody(${wireStatus("method-not-allowed")}, \`method \${c.req.method} is not supported for \${c.req.path}\`, c.req.path),`,
-    `        ${wireStatus("method-not-allowed")},`,
-    '        { "content-type": "application/problem+json", allow: allow.join(", ") },',
-    "      );",
-    "    }",
-    "    await next();",
-    "  });",
-    "",
-  ];
 }
 
 export function buildRoutesFile(
@@ -1087,7 +1012,6 @@ export function buildRoutesFile(
   // 422 ProblemDetails with `errors[]` for the frontend ACL.
   lines.push(`  const app = newApp();`);
   lines.push("");
-  lines.push(...emitStaticSubpathMethodGuard(honoStaticSubpathMethods(agg, repo, ctx)));
 
   // Create — gated on `hasCreate` (no canonical create ⇒ no POST route).
   if (emitCreate && derivedCreate) {
@@ -1178,8 +1102,15 @@ export function buildRoutesFile(
       lines.push(`          targetType: "${agg.name}",`);
       lines.push(`          targetId: created.id as string,`);
       lines.push(`          actor,`);
-      lines.push(`          before: null,`);
-      lines.push(`          after: repoTx.toWire(created),`);
+      for (const m of auditSnapshotMembers(
+        agg,
+        "null",
+        "repoTx.toWire(created)",
+        `${T.auditSnapshots}`,
+      ))
+        lines.push(`          ${m}`);
+      for (const m of auditTenancyMembers(agg, "created", `${T.auditOperatingOrg}()`))
+        lines.push(`          ${m}`);
       lines.push(`          at: new Date(),`);
       lines.push(`          status: "ok",`);
       lines.push(`          correlationId: reqCtx?.correlationId ?? null,`);
@@ -1432,8 +1363,10 @@ export function buildRoutesFile(
       lines.push(`            targetType: "${agg.name}",`);
       lines.push(`            targetId: id,`);
       lines.push(`            actor,`);
-      lines.push(`            before,`);
-      lines.push(`            after: null,`);
+      for (const m of auditSnapshotMembers(agg, "before", "null", `${T.auditSnapshots}`))
+        lines.push(`            ${m}`);
+      for (const m of auditTenancyMembers(agg, "loaded", `${T.auditOperatingOrg}()`))
+        lines.push(`            ${m}`);
       lines.push(`            at: new Date(),`);
       lines.push(`            status: "ok",`);
       lines.push(`            correlationId: reqCtx?.correlationId ?? null,`);
@@ -1530,9 +1463,11 @@ export function buildRoutesFile(
   // `requireJsonContentType`).
   const problemNamed = ["ProblemDetails", "frameworkProblemBody", "newApp", "problemParams"];
   const assembledSoFar = lines.join("\n");
-  // The shared guid wire schema, only when a route actually declares one.
-  // ASCII order puts it between the two `P`/`f` names above.
-  if (/\bUuidString\b/.test(spellMarkers(assembledSoFar))) problemNamed.splice(1, 0, "UuidString");
+  // The shared guid wire schema, only when a route actually declares one:
+  // keyed on its import symbol, never the spelled word, so a model type named
+  // `UuidString` does not mint the library import beside its own.  ASCII
+  // order puts it between the two `P`/`f` names above.
+  if (refsTsSymbol(assembledSoFar, "UuidString")) problemNamed.splice(1, 0, "UuidString");
   if (/\bparseIfMatch\(/.test(assembledSoFar)) problemNamed.push("parseIfMatch");
   if (/\brequireJsonContentType\(/.test(assembledSoFar))
     problemNamed.push("requireJsonContentType");
@@ -1905,8 +1840,10 @@ function auditProvTxLines(args: {
     out.push(`        targetType: "${agg.name}",`);
     out.push(`        targetId: id,`);
     out.push(`        actor,`);
-    out.push(`        before,`);
-    out.push(`        after,`);
+    for (const m of auditSnapshotMembers(agg, "before", "after", `${T.auditSnapshots}`))
+      out.push(`        ${m}`);
+    for (const m of auditTenancyMembers(agg, "aggregate", `${T.auditOperatingOrg}()`))
+      out.push(`        ${m}`);
     out.push(`        at: new Date(),`);
     out.push(`        status: "ok",`);
     out.push(`        correlationId: reqCtx?.correlationId ?? null,`);

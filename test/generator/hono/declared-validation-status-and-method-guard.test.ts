@@ -60,7 +60,7 @@ system Acme {
 /** The per-aggregate routers, and the api's routed reads, from one generation.
  *  The explicit route `GET /orders/heavy` gives `Order`'s router its static
  *  `heavy` segment. */
-async function routers(): Promise<{ order: string; tag: string; api: string }> {
+async function routers(): Promise<{ order: string; tag: string; api: string; index: string }> {
   const files = await generateSystemFiles(SRC);
   const pick = (suffix: string): string => {
     const hit = [...files.entries()].find(([p]) => p.endsWith(suffix))?.[1];
@@ -71,6 +71,7 @@ async function routers(): Promise<{ order: string; tag: string; api: string }> {
     order: pick("http/order.routes.ts"),
     tag: pick("http/tag.routes.ts"),
     api: pick("http/salesApi-routes.ts"),
+    index: pick("http/index.ts"),
   };
 }
 
@@ -129,67 +130,67 @@ describe("hono declared responses — 422 rides every parsed request part (F6)",
 
 describe("hono static sub-paths — a wrong verb answers 405, not the {id} validator's 422 (F8)", () => {
   it("the guard is emitted, lists each static segment's real methods, and runs first", async () => {
-    const { order } = await routers();
-    expect(order).toContain(
-      'const staticSubpathMethods: Record<string, string[]> = { heavy: ["GET"] };',
+    const { index, order } = await routers();
+    expect(index).toContain(
+      'const staticSubpathMethods: Record<string, string[]> = { "/api/orders/heavy": ["GET"] };',
     );
-    expect(order).toContain('app.use("/:__seg", async (c, next) => {');
-    expect(order).toContain('allow: allow.join(", ")');
-    expect(order).toContain("frameworkProblemBody(405,");
-    // BEFORE the first route: the `@hono/zod-openapi` param validator runs
-    // inside the matched route's own handler chain, so a guard registered after
-    // `/{id}` has already lost — the 422 is on the wire.
-    const guardAt = order.indexOf('app.use("/:__seg"');
-    const firstRoute = order.indexOf("  app.openapi(");
-    expect(firstRoute, "the router mounts at least one route").toBeGreaterThan(-1);
-    expect(guardAt, "the guard must precede every route").toBeLessThan(firstRoute);
+    expect(index).toContain('app.use("/api/*", async (c, next) => {');
+    expect(index).toContain('allow: allow.join(", ")');
+    expect(index).toContain("frameworkProblemBody(405,");
+    // BEFORE every router: the `@hono/zod-openapi` param validator runs inside
+    // the matched route's own handler chain, so a guard registered after the
+    // router holding `/{id}` has already lost — the 422 is on the wire.
+    const guardAt = index.indexOf('app.use("/api/*"');
+    const firstMount = index.indexOf('  app.route("/api');
+    expect(firstMount, "the app mounts at least one router").toBeGreaterThan(-1);
+    expect(guardAt, "the guard must precede every router").toBeLessThan(firstMount);
+    expect(order, "the aggregate router carries no guard of its own").not.toContain(
+      "staticSubpathMethods",
+    );
   });
 
   it("the guard is registered under method ALL, which the root probe skips", async () => {
-    const { order } = await routers();
+    const { index } = await routers();
     // `app.use` (not `app.on`/`app.all` with named verbs): the root router's
     // `allowedFor` builds its 405 probe from `app.routes` and SKIPS `ALL`
     // entries, so registering named verbs here would silently change what
-    // `app.notFound` reports for every path in this router.
-    const from = order.indexOf("const staticSubpathMethods");
-    // Anchored: without this, dropping the guard makes `slice(-1)` an empty
-    // string and the `not.toMatch` below passes on nothing — a check that
-    // never reaches the thing it names.
+    // `app.notFound` reports for every path.
+    const from = index.indexOf("const staticSubpathMethods");
+    // Anchored: without this, dropping the guard makes the slice empty and the
+    // `not.toMatch` below passes on nothing.
     expect(from, "the guard block must exist to be checked").toBeGreaterThan(-1);
-    const guard = order.slice(from, order.indexOf("  app.openapi(", from));
+    const guard = index.slice(from, index.indexOf("  app.route(", from));
     expect(guard).toContain("app.use(");
     expect(guard).not.toMatch(/app\.(all|on|delete|put|patch)\(/);
   });
 
-  it("the segment lookup is own-key only — a prototype member is not an `allow` list", async () => {
-    // The segment is CALLER-supplied, so a bare `staticSubpathMethods[seg]`
-    // reaches `Object.prototype`: `GET /api/orders/constructor` resolved to
-    // `Object`, passed the truthiness guard, and threw on `.includes` — a 500
-    // from an ordinary URL, on every emitted router that has a static
-    // sub-path.  Pinned as BOTH halves: the guarded read is present, and the
-    // unguarded index is gone.
-    const { order } = await routers();
-    expect(order).toContain("Object.hasOwn(staticSubpathMethods, __seg)");
-    expect(order, "a bare index on a caller-supplied segment reaches Object.prototype").not.toMatch(
-      /staticSubpathMethods\[c\.req\.path/,
+  it("the path lookup is own-key only — a prototype member is not an `allow` list", async () => {
+    // The path is CALLER-supplied, so a bare `staticSubpathMethods[path]`
+    // reaches `Object.prototype` and threw on `.includes` — a 500 from an
+    // ordinary URL.  Pinned as BOTH halves: the guarded read is present, and
+    // the unguarded index is gone.
+    const { index } = await routers();
+    expect(index).toContain("Object.hasOwn(staticSubpathMethods, c.req.path)");
+    expect(index, "a bare index on a caller-supplied path reaches Object.prototype").not.toMatch(
+      /staticSubpathMethods\[c\.req\.path\]\s*\?/,
     );
 
     // …and the emitted middleware really does answer `undefined` for an
     // inherited key.  Executed, not just grepped: run the emitted lookup over
     // the emitted table.
     const table = /const staticSubpathMethods: Record<string, string\[\]> = (\{.*\});/.exec(
-      order,
+      index,
     )?.[1];
     expect(table, "the guard table must exist to be exercised").toBeDefined();
     const lookup = new Function(
-      "__seg",
-      `const staticSubpathMethods = ${table}; return Object.hasOwn(staticSubpathMethods, __seg) ? staticSubpathMethods[__seg] : undefined;`,
-    ) as (seg: string) => string[] | undefined;
+      "path",
+      `const staticSubpathMethods = ${table}; return Object.hasOwn(staticSubpathMethods, path) ? staticSubpathMethods[path] : undefined;`,
+    ) as (path: string) => string[] | undefined;
     for (const polluted of ["constructor", "toString", "__proto__", "hasOwnProperty"]) {
       expect(lookup(polluted), `${polluted} must not resolve to an allow list`).toBeUndefined();
     }
-    // The real segment still resolves — the guard narrows nothing legitimate.
-    expect(lookup("heavy")).toEqual(["GET"]);
+    // The real path still resolves — the guard narrows nothing legitimate.
+    expect(lookup("/api/orders/heavy")).toEqual(["GET"]);
   });
 
   it("an aggregate with no static sub-path emits no guard — nothing to discriminate", async () => {

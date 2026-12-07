@@ -1010,8 +1010,6 @@
   "web/src/examples/erp/deploy.ddd :: unknown{no-rule}": 9,
   "web/src/examples/erp/deploy.ddd :: unknown{unresolved-member}": 18,
   "web/src/examples/erp/hr.ddd :: ir-differs": 2,
-  "web/src/examples/erp/hr.ddd :: nobody-knows": 8,
-  "web/src/examples/erp/hr.ddd :: unknown{unresolved-member}": 7,
   "web/src/examples/erp/hr.ddd :: unknown{unresolved-name}": 2,
   "web/src/examples/erp/hr.ddd :: unknown{unresolved-type}": 2,
   "web/src/examples/erp/inventory.ddd :: nobody-knows": 20,

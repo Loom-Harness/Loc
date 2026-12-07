@@ -51,12 +51,14 @@ const OPTIONAL_MEMBERS: Readonly<Record<string, number>> = {
   // design / ui binding, a backend's realization axes, `auth`, `favicon`, and
   // the subdomain's `migrationsOwner` (absent for a frontend-only subdomain),
   // and a gateway's `gathers` / `apps` (absent on every other deployable, and
-  // `apps` on a gateway that lists none).
-  "deployment.ts": 21,
+  // `apps` on a gateway that lists none), and a subdomain's `sensitivityTags`
+  // (absent when it declares no `sensitivity` catalogue).
+  "deployment.ts": 22,
 
   // `exists` carries `forWrite` (only on `for write`) and `read` (only in an
-  // in-app gate position; a query-position quantifier has no read).
-  "expr.ts": 32,
+  // in-app gate position; a query-position quantifier has no read); a `paren`
+  // carries `can` only where a permission query `can o.op()` lowered to it.
+  "expr.ts": 33,
 
   "members.ts": 12,
 

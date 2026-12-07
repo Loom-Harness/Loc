@@ -149,12 +149,24 @@ export const UNSUPPORTED_REGISTER: readonly UnsupportedEntry[] = [
     mission: "#6367",
   },
   {
+    code: "loom.workflow-run-resume-unsupported",
+    kind: "scope",
+    site: "src/ir/validate/checks/workflow-send-checks.ts#checkReactionRuns",
+    what:
+      "a reactor that makes api calls keeps a run that resumes forward (`reactionRun`); its " +
+      "first form records no path, so a call under a branch or a loop, a `step` block, a " +
+      "stateful workflow, an aggregate read before a call and used after it, and a " +
+      "`persistence: mikroorm` deployable are refused",
+    mission: "#7033",
+  },
+  {
     code: "loom.workflow-send-outbox-unsupported",
     kind: "scope",
     site: "src/ir/validate/checks/workflow-send-checks.ts#checkDelivery",
     what:
-      "a workflow `send` to a context another deployable hosts, or one on another storage: it " +
-      "needs the command outbox, built with eventing",
+      "a workflow `send` to a context on another storage of the same deployable: it needs the " +
+      "command outbox.  A send to another deployable is refused for good (ruling 783: ask " +
+      "through the api, tell through events) and its text says so",
     mission: "#6232",
   },
   {
@@ -894,29 +906,6 @@ export const UNSUPPORTED_REGISTER: readonly UnsupportedEntry[] = [
     site: "src/ir/validate/checks/domain-service-checks.ts#checkOperationBody",
     what: "a repository read used as a MEMBER RECEIVER in a domainService body — v1 binds it first",
     mission: "#3375",
-    verified: true,
-  },
-  {
-    code: "loom.sensitive-wire-unsupported",
-    // `scope`, not `gap`, since **D-SENSITIVE-INSPECT-ONLY** (wave C2 packet 2f).
-    // Live and true on every backend — NO backend masks on the wire.
-    // `sensitive(...)` reaches exactly one consequence, the synthesized `inspect`
-    // printing `<redacted>` (enrichments.ts), while the response DTO carries the
-    // value in cleartext on all five.  What the re-class says is that this is a
-    // DECLARED limit with a named successor rather than a row a drain sprint can
-    // close: M-T3.8's three phases are a type-system change, a masking arm in
-    // five DTO emitters, and a sink census with no chokepoint — and the failure
-    // mode of doing four fifths of that is indistinguishable from success in any
-    // test that asserts by shape.  The warning already names the surface that
-    // redacts TODAY (`mask unless`), so the author is not surprised.  Drains when
-    // M-T3.8 lands; delete this row and the check module in that PR.
-    kind: "scope",
-    site: "src/ir/validate/checks/sensitivity-checks.ts#validateSensitiveWireSupport",
-    what:
-      "a `sensitive(...)` field that a caller actually receives — no backend masks it on the " +
-      "wire, and none classifies it at a log / event / resource sink; only the debug " +
-      "`inspect` redaction ships",
-    mission: "#3350",
     verified: true,
   },
 ];

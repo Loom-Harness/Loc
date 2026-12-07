@@ -110,7 +110,7 @@ describe("hono audit_records — the SQL migration and the Drizzle schema agree"
     const fromDrizzle = columnsFromDrizzle(schema as string);
 
     // Both sides non-trivial — two empty maps would otherwise "agree".
-    expect(fromSql.size).toBe(13);
+    expect(fromSql.size).toBe(15);
     expect([...fromSql.entries()].sort()).toEqual([...fromDrizzle.entries()].sort());
   });
 

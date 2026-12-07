@@ -1,10 +1,16 @@
 import { ref } from "../../../generator/_imports/symbol.js";
 import { tsImportSlot, tsNamed } from "../../../generator/_imports/ts.js";
+import { numericEncode } from "../../../generator/_numeric/target.js";
+import { renderHonoLogCall } from "../../../generator/_obs/render-hono.js";
+import { tsInstantWire } from "../../../generator/typescript/codec-spelling.js";
 import {
   renderCacheHit,
   renderCacheStore,
 } from "../../../generator/typescript/emit/by-id-cache.js";
+import { EVENT_STREAM_METHOD } from "../../../generator/typescript/event-stream-read.js";
+import { TS_NUMERIC } from "../../../generator/typescript/numeric-codec.js";
 import { T, TT } from "../../../generator/typescript/ts-symbols.js";
+import { tsNotFoundThrow } from "../../../generator/typescript/wire-policy-ts.js";
 import { type CachedHandlerRead, cachedHandlerRead } from "../../../ir/plan/cache.js";
 import { type BodyEntry, bodyGatePlan } from "../../../ir/plan/gate-ladder.js";
 import { handlerWritesHistory } from "../../../ir/plan/handler-audit.js";
@@ -33,6 +39,7 @@ import {
 } from "../../../ir/plan/server-default.js";
 import { reasonPhrase, wireStatus, wireTitle } from "../../../ir/util/wire-policy.js";
 import { hatchStub } from "../../../util/hatch.js";
+import { ROW_VERSION_FIELD } from "../../../util/row-version.js";
 import { errorLadderLines, raisesNotImplemented } from "./error-ladder.js";
 import { exitSaveLines, handlerAnnouncer } from "./handler-history.js";
 import {
@@ -139,6 +146,7 @@ import {
   routedAbsenceAnswers404,
 } from "../../../ir/util/handler-contracts.js";
 import {
+  eventStreamReadStmt,
   pagedRunArgs,
   pagedRunFindName,
   pagedRunGates,
@@ -339,11 +347,14 @@ function emitPagedRunHandler(
   ctx: EnrichedBoundedContextIR,
 ): string[] {
   const method = route.method.toLowerCase();
-  // The returned value is a `let`-ref bound to a `Repo.run(<Criterion>)`
+  // An event-stream read (`let e = Xs.events(id)`) pages one row's stored
+  // events in version order: the route takes `page` / `pageSize` only.
+  const stream = eventStreamReadStmt(h);
+  // Otherwise the returned value is a `let`-ref bound to a `Repo.run(<Criterion>)`
   // (synthCriterion) statement — the shape enrich synthesized the paged FIND
   // for.  Locate it to recover the repo/aggregate + the paged find method name
   // (`retrievalName` = `findAllBy<Criterion>`) + the criterion args.
-  const run = requirePagedRunStmt(h, ctx.name);
+  const run = stream ? undefined : requirePagedRunStmt(h, ctx.name);
   // Each param's wire slots, from the shared binding: path tokens stay path
   // params; every other slot (a flat param, or a field of a `query` record
   // param) rides the query string beside the pagination controls.
@@ -373,8 +384,12 @@ function emitPagedRunHandler(
     // routes-builder.ts (schemathesis F4).
     `page: z.coerce.number().int().min(1).max(${PAGED_MAX_PAGE}).default(${PAGED_DEFAULT_PAGE})`,
     `pageSize: z.coerce.number().int().min(1).max(${PAGED_MAX_PAGE_SIZE}).default(${PAGED_DEFAULT_PAGE_SIZE})`,
-    `sort: z.string().default(${JSON.stringify(pagedRunSortDefault(h, ctx))})`,
-    `dir: z.string().default("asc")`,
+    ...(run
+      ? [
+          `sort: z.string().default(${JSON.stringify(pagedRunSortDefault(h, ctx))})`,
+          `dir: z.string().default("asc")`,
+        ]
+      : []),
   ];
   reqParts.push(`query: z.object({ ${queryFields.join(", ")} })`);
   out.push(`    request: { ${reqParts.join(", ")} },`);
@@ -425,6 +440,22 @@ function emitPagedRunHandler(
       "    ",
     ).flat(),
   );
+  if (stream) {
+    // The row resolves through the entity read first (absent or out of scope
+    // → `null` → the getById 404), then one page of its stored events.
+    const repoVar = DOMAIN_NAMES.ts.stem(stream.repoName);
+    const id = renderExprWithParams(stream.id, paramExprs, "this");
+    out.push(`    const ${repoVar} = new ${stream.aggName}Repository(db, events);`);
+    out.push(
+      `    const result = await ${repoVar}.${EVENT_STREAM_METHOD}(${id}, ${wireVar}.page, ${wireVar}.pageSize);`,
+    );
+    out.push(`    if (!result) ${tsNotFoundThrow(stream.aggName, id)}`);
+    out.push(`    return httpCtx.json(result, 200);`);
+    out.push(`  },`);
+    out.push(`);`);
+    return out;
+  }
+  if (!run) throw new Error(`internal: paged queryHandler '${h.name}' has no run`);
   const repoVar = DOMAIN_NAMES.ts.stem(run.repoName);
   out.push(`    const ${repoVar} = new ${run.aggName}Repository(db, events);`);
   // Criterion args (handler params passed to the criterion) + the pagination
@@ -487,6 +518,9 @@ function emitRouteHandler(
    *  them to decide whether the route answers the cached by-id read.  Absent
    *  for a dispatch entry, which is never the request door. */
   cacheHost: CacheHost | undefined = undefined,
+  /** `--trace`: log the request body's keys (`wire_in`) and the answer's
+   *  (`wire_out`), as the aggregate routes do. */
+  emitTrace = false,
 ): string[] {
   // paged-run queryHandler: `queryHandler H(...): <Agg> paged { let r =
   // Repo.run(<Criterion>(args)); return r }`.  Handled before the generic path
@@ -693,6 +727,12 @@ function emitRouteHandler(
     // A foreign Content-Type SKIPS hono's zod body validator (schemathesis F1).
     out.push(`    requireJsonContentType(httpCtx);`);
     out.push(`    const body = httpCtx.req.valid("json");`);
+    if (emitTrace) {
+      // Keys only: a dev trace stream must not carry request values.
+      out.push(
+        `    ${renderHonoLogCall("wireIn", "keys: Object.keys(body as Record<string, unknown>)", "httpCtx")}`,
+      );
+    }
   } else if (bodylessCommand) {
     out.push(`    requireJsonContentType(httpCtx);`);
   }
@@ -918,6 +958,10 @@ function emitRouteHandler(
           "this",
           undefined,
           writeScope,
+          // A save inside a branch (a matched operation result's success arm)
+          // drains its lineage where the binding is in scope, as a derived
+          // operation route's save does.
+          handle,
         ),
       ),
     ),
@@ -989,7 +1033,7 @@ function emitRouteHandler(
           : typedResponseName
             ? `${wireRespH(retMasked, retRepoVar!, projected)} as z.infer<typeof ${typedResponseName}>`
             : `${wireRespH(retMasked, retRepoVar!, projected)}`
-        : `${retExpr} as ${scalar?.ts ?? "unknown"}`;
+        : `${encodedScalar(h.returnType, retExpr)} as ${scalar?.ts ?? "unknown"}`;
     if (!inTx) out.push(...dispatchEmits);
     const inlineCache = cached && !dispatchesRecord ? cachedIdExpr(cached) : undefined;
     if (cached && inlineCache && success.body !== "id-object") {
@@ -1007,9 +1051,13 @@ function emitRouteHandler(
       out.push(`    return httpCtx.json(__out, ${success.status});`);
     } else {
       out.push(
-        success.body === "id-object"
-          ? `    return httpCtx.json({ id: ${retExpr} as string }, ${success.status});`
-          : `    return httpCtx.json(${payload}, ${success.status});`,
+        // A body that becomes a dispatch entry answers from the route that
+        // calls it, which logs there.
+        ...traceAnswer(
+          emitTrace && !dispatchesRecord && answersObject(h, success.body),
+          success.body === "id-object" ? `{ id: ${retExpr} as string }` : payload,
+          success.status,
+        ),
       );
     }
   } else {
@@ -1046,23 +1094,28 @@ function emitRouteHandler(
         head.push(...renderCacheHit(cached.read, cachedId, cachedResponseType, "    ", "httpCtx"));
       }
       head.push(`    const __result = await ${call};`);
-      if (routeCc?.sendsETag) head.push(`    httpCtx.header("etag", versionETag(__cc.version!));`);
+      if (routeCc?.sendsETag)
+        head.push(`    httpCtx.header("etag", versionETag(__cc.${ROW_VERSION_FIELD}!));`);
       if (cached && cachedId) {
         head.push(
           ...renderCacheStore(
             cached.read,
             cachedId,
             "__result",
-            routeCc?.sendsETag ? "versionETag(__cc.version!)" : "null",
+            routeCc?.sendsETag ? `versionETag(__cc.${ROW_VERSION_FIELD}!)` : "null",
             "    ",
             "httpCtx",
           ),
         );
       }
       head.push(
-        success.body === "id-object"
-          ? `    return httpCtx.json({ id: __result as string }, ${success.status});`
-          : `    return httpCtx.json(__result as ${typedResponseName ? `z.infer<typeof ${typedResponseName}>` : (scalar?.ts ?? "unknown")}, ${success.status});`,
+        ...traceAnswer(
+          emitTrace && answersObject(h, success.body),
+          success.body === "id-object"
+            ? "{ id: __result as string }"
+            : `__result as ${typedResponseName ? `z.infer<typeof ${typedResponseName}>` : (scalar?.ts ?? "unknown")}`,
+          success.status,
+        ),
       );
     } else {
       head.push(`    await ${call};`);
@@ -1082,7 +1135,7 @@ function emitRouteHandler(
 /** The tagged value an expected-failure handler's dispatch answers. */
 /** What a concurrency-aware route shares with its dispatch: the request's
  *  `If-Match` going in, the loaded row's version coming back for the `ETag`. */
-const CONCURRENCY_CARRIER_TS = "{ ifMatch?: string; version?: number }";
+const CONCURRENCY_CARRIER_TS = `{ ifMatch?: string; ${ROW_VERSION_FIELD}?: number }`;
 
 /** The lines right after the handler's versioned load: a write compares the
  *  client's `If-Match` (the loaded version when absent) with the loaded
@@ -1100,7 +1153,7 @@ function concurrencyLines(
       `${at.pad}if (__expected !== ${version}) throw new ${T.ConcurrencyError}(${JSON.stringify(cc.aggregate.name)}, ${at.id});`,
     ];
   }
-  if (at.viaDispatch) return [`${at.pad}__cc.version = ${version};`];
+  if (at.viaDispatch) return [`${at.pad}__cc.${ROW_VERSION_FIELD} = ${version};`];
   return at.sendsETag ? [`${at.pad}httpCtx.header("etag", versionETag(${version}));`] : [];
 }
 
@@ -1161,8 +1214,8 @@ function dispatchFunction(
   const usesUser = /\bcurrentUser\b/.test(text);
   const recordDecl = `export type ${record} = { ${param.fields.map((f) => `${f.field}${f.patched ? "?" : ""}: ${renderTsType(f.type)}${f.patched ? " | undefined" : ""}`).join("; ")} };`;
   const params = [
-    `${/\bdb\b/.test(text) ? "db" : "_db"}: ${usingMikro ? "EntityManager" : `NodePgDatabase<typeof ${TT.schema}>`}`,
-    `${/\bevents\b/.test(text) ? "events" : "_events"}: DomainEventDispatcher`,
+    `${/\bdb\b/.test(text) ? "db" : "_db"}: ${usingMikro ? TT.EntityManager : `${TT.NodePgDatabase}<typeof ${TT.schema}>`}`,
+    `${/\bevents\b/.test(text) ? "events" : "_events"}: ${TT.DomainEventDispatcher}`,
     `${DOMAIN_NAMES.ts.binding(param.name)}: ${record}`,
     ...(usesUser ? [`__currentUser?: import("../auth/user-types").User`] : []),
     ...(/\b__cc\b/.test(text) ? [`__cc: ${CONCURRENCY_CARRIER_TS} = {}`] : []),
@@ -1244,6 +1297,9 @@ function entryHandlerBody(
           paramExprs,
           byIdLoadScope(scope.kind),
           "this",
+          undefined,
+          undefined,
+          "tx",
         ),
       ),
     ),
@@ -1356,6 +1412,8 @@ export function buildExplicitRoutesFile(
   hatchHost: HatchHost | undefined = undefined,
   /** The system and deployable the routes are served on (the by-id cache). */
   cacheHost: CacheHost | undefined = undefined,
+  /** `--trace`: the routes log `wire_in` / `wire_out` (`emitRouteHandler`). */
+  emitTrace = false,
 ): string | undefined {
   const byName = new Map(contexts.map((c) => [c.name, c] as const));
   const routeBlocks: string[][] = [];
@@ -1470,6 +1528,7 @@ export function buildExplicitRoutesFile(
         hatchHost,
         requestImports,
         cacheHost,
+        emitTrace,
       ),
     );
   }
@@ -1715,11 +1774,19 @@ export function buildContextDispatchFile(
     apiHelpers,
   );
   const imports: string[] = ["// Auto-generated.  Do not edit by hand."];
+  // The library names a model type can also take (`DomainError`,
+  // `NodePgDatabase`, `DomainEventDispatcher`, …) are referenced through their
+  // symbols, so the module finalizer imports them under an alias beside a
+  // same-named domain type; only the names no model type can take are
+  // imported by hand.
   imports.push(
     tsImportSlot("~/domain/ids"),
-    ...bodyImports.errors,
-    ...bodyImports.events,
-    ...bodyImports.db,
+    ...(/\bdeferredDispatcher\(/.test(bodyStr)
+      ? [EVENTS_WITH_DEFERRED.replace(", type DomainEventDispatcher", "")]
+      : []),
+    ...(/\bEvents\./.test(bodyStr) ? [EVENTS_NAMESPACE] : []),
+    // The database handle's type is a symbol too; only the schema slot stays.
+    ...dbImports(usingMikro).filter((l) => !l.startsWith("import type {")),
     ...bodyImports.aggs,
     ...bodyImports.repos,
     ...bodyImports.valueObjects,
@@ -1819,6 +1886,12 @@ interface BodyImports {
   resources: string[];
 }
 
+/** The `domain/events` imports a module holding handler bodies writes. */
+const EVENTS_WITH_DEFERRED =
+  'import { deferredDispatcher, type DomainEventDispatcher } from "../domain/events";';
+const EVENTS_TYPE_ONLY = 'import type { DomainEventDispatcher } from "../domain/events";';
+const EVENTS_NAMESPACE = 'import type * as Events from "../domain/events";';
+
 function handlerBodyImports(
   bodyStr: string,
   /** The body with its symbols spelled: the names a model type can also take
@@ -1869,10 +1942,9 @@ function handlerBodyImports(
   // An expected-failure handler buffers its aggregate events
   // (`deferredDispatcher`) and may collect workflow emits (`Events.`).
   const usesDeferred = /\bdeferredDispatcher\(/.test(bodyStr);
-  const withDeferred =
-    'import { deferredDispatcher, type DomainEventDispatcher } from "../domain/events";';
-  const typeOnly = 'import type { DomainEventDispatcher } from "../domain/events";';
-  const eventsNsLine = 'import type * as Events from "../domain/events";';
+  const withDeferred = EVENTS_WITH_DEFERRED;
+  const typeOnly = EVENTS_TYPE_ONLY;
+  const eventsNsLine = EVENTS_NAMESPACE;
   const eventsNs = /\bEvents\./.test(bodyStr) ? `\n${eventsNsLine}` : "";
   out.events.push(`${usesDeferred ? withDeferred : typeOnly}${eventsNs}`);
   out.db.push(...dbImports(usingMikro));
@@ -1999,4 +2071,41 @@ function projectionReturn(h: Handler): { name: string; many: boolean } | undefin
   const el = rt?.kind === "array" ? rt.element : rt;
   if (el?.kind !== "entity" || el.declKind !== "projection") return undefined;
   return { name: el.name, many: rt?.kind === "array" };
+}
+
+/** `v` spelled on the wire when the handler answers a scalar `money` or
+ *  `datetime`: the fixed money scale (RS-12) and the canonical instant
+ *  (RS-4/RS-38), as an operation route's scalar return answers.  A JS `Date`
+ *  serializes through `toISOString()`, which pads a whole second to `.000`,
+ *  and decimal.js `.toJSON()` drops trailing zeros: neither is the wire
+ *  spelling.  Any other answer is `v` as it is.  The body builds the answer
+ *  once, so a route that dispatches into the body answers it as it is. */
+function encodedScalar(t: TypeIR | undefined, v: string): string {
+  const scalar = t?.kind === "optional" ? t.inner : t;
+  if (scalar?.kind !== "primitive") return v;
+  if (scalar.name === "money") {
+    return `(${v} === null ? null : ${numericEncode(TS_NUMERIC, "money", "dto-map", v)})`;
+  }
+  if (scalar.name === "datetime") return `(${v} === null ? null : ${tsInstantWire(v)})`;
+  return v;
+}
+
+/** Whether a route's 200/201 body is a JSON object (`wire_out` logs its keys;
+ *  an array or a scalar has none worth logging). */
+function answersObject(h: Handler, body: string): boolean {
+  if (body === "id-object") return true;
+  const t = h.returnType?.kind === "optional" ? h.returnType.inner : h.returnType;
+  return t?.kind === "entity";
+}
+
+/** `return httpCtx.json(<expr>, <status>)`, preceded under `--trace` by the
+ *  `wire_out` line naming the answer's keys.  The answer is bound once so the
+ *  log reads the value the route sends. */
+function traceAnswer(trace: boolean, expr: string, status: number | string): string[] {
+  if (!trace) return [`    return httpCtx.json(${expr}, ${status});`];
+  return [
+    `    const __wire = ${expr};`,
+    `    ${renderHonoLogCall("wireOut", "keys: Object.keys(__wire as Record<string, unknown>)", "httpCtx")}`,
+    `    return httpCtx.json(__wire, ${status});`,
+  ];
 }

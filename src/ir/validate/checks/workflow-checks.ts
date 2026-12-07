@@ -1798,6 +1798,7 @@ function validateWorkflowStatements(
         case "repo-delete":
         case "repo-run":
         case "history-let":
+        case "event-stream-let":
         case "instance-let":
         case "projection-let":
         case "resource-call":
@@ -2336,6 +2337,7 @@ function validateWorkflowStatements(
       // A read of the audit trail: placement and the audited aggregate are
       // checked in `history-read-checks.ts`.
       case "history-let":
+      case "event-stream-let":
       case "instance-let":
       case "projection-let":
         break;

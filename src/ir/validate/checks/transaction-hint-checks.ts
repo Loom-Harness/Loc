@@ -19,6 +19,7 @@
 
 import { diagMessage } from "../../../diagnostics/messages.js";
 import { resourceCalls, workflowTransactionBodies } from "../../plan/index.js";
+import { reactionRun } from "../../plan/workflow-run.js";
 import { findVerb } from "../../resource-verbs.js";
 import type { BoundedContextIR } from "../../types/loom-ir.js";
 import type { LoomDiagnostic } from "./diagnostic.js";
@@ -66,7 +67,11 @@ export function validateTransactionHints(ctx: BoundedContextIR, diags: LoomDiagn
   for (const wf of ctx.workflows) {
     for (const body of workflowTransactionBodies(wf)) {
       const where = `workflow '${wf.name}' ${body.label}`;
-      for (const call of effectCalls(body.statements)) {
+      // A reactor that keeps a run makes each api call outside any
+      // transaction, as a durable step (`reactionRun`).
+      const run = body.on && reactionRun(wf, body.on.event, body.on.param, ctx);
+      const calls = new Set(run ? run.segments.flatMap((s) => (s.call ? [s.call.stmt] : [])) : []);
+      for (const call of effectCalls(body.statements.filter((st) => !calls.has(st)))) {
         diags.push({
           severity: "warning",
           code: "loom.effect-in-transaction",

@@ -56,6 +56,10 @@ export type PostFreezeConstruct =
    *  one of its rows: the read answers the deleted row as absent through the
    *  body's own copies (`readsAfterDelete`, `src/ir/plan/workflow-own-reads.ts`). */
   | "read:afterDelete@workflow"
+  /** A query handler reading an event-sourced row's stored events
+   *  (`Accounts.events(id)`, `src/util/event-stream.ts`): the stream read and
+   *  its `<Aggregate>Event` elements render on the live targets only. */
+  | "read:eventStream@queryHandler"
   /** A queue's `stats()` verb (`QueueStats`, `src/util/queue-stats.ts`). */
   | "verb:stats@queue"
   /** `policy { read <resource> requires … }` — a read gate on a resource,
@@ -75,6 +79,7 @@ export const POST_FREEZE_CONSTRUCTS: readonly PostFreezeConstruct[] = [
   "result:declaredError@externHandler",
   "history:multiSchema@deployable",
   "read:afterDelete@workflow",
+  "read:eventStream@queryHandler",
   "verb:stats@queue",
   "gate:read@resource",
   "policy:crossTenantRung@context",

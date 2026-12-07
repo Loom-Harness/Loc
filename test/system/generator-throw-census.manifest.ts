@@ -441,6 +441,10 @@ export const CLASSIFICATIONS: Record<string, ThrowClassification> = {
   "src/generator/_workflow/stmt-target.ts#lowerPipelineStmtOwn": {
     guardedBy: ["loom.target-frozen-unsupported"],
   },
+  "src/generator/_workflow/stmt-target.ts#pagedRouteOnly": {
+    guardedBy: ["loom.event-stream-read-placement"],
+    note: "An event-stream read stands only as the returned read of a paged queryHandler, which its route renders; anywhere else it is refused, so the statement spine never meets one.",
+  },
   "src/generator/_workflow/stmt-target.ts#unrendered": {
     invariant:
       "Every backend renders workflow `send` / `step` (`stmt:send@workflow-body` is SUPPORTED on all five), and each attaches the optional `send` / `step` leaves to the target of every body that can hold one.",
@@ -1582,6 +1586,10 @@ export const CLASSIFICATIONS: Record<string, ThrowClassification> = {
   "src/platform/hono/shared/explicit-handlers-builder.ts#contextDispatchBlocks": {
     invariant:
       "`dispatchedHandlers` keeps exactly the handlers `emitRouteHandler` splices a dispatch entry out of (a non-extern, non-paged, non-expected-failure catcher of its record), so the entry is always emitted; a handler without one would be a bus entry the bus cannot call, which this check turns into a build failure instead of a silent gap.",
+  },
+  "src/platform/hono/shared/explicit-handlers-builder.ts#emitPagedRunHandler": {
+    invariant:
+      "The paged route is emitted only for a handler `routedPagedRun` names, which is either an event-stream read (rendered above the throw) or a paged run; no .ddd input reaches it.",
   },
   "src/platform/hono/shared/projection-query-routes-builder.ts#buildQueryProjectionsFile": {
     invariant:

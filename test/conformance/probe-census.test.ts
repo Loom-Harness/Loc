@@ -67,8 +67,11 @@ const RULE_KINDS: readonly RuleKind[] = [
 ];
 
 /** The most rules the corpus sweep may leave not probed.  Lower it when a
- *  change derives more; raising it is a reviewed act. */
-const NOT_PROBED_CEILING = 101;
+ *  change derives more; raising it is a reviewed act.  Three of them are
+ *  principal-copy's masked reads: its masked `phone` is written by an
+ *  operation, never by the create, so the planner has no row to read it on;
+ *  that fixture's `test e2e` and ladder carry the mask instead. */
+const NOT_PROBED_CEILING = 104;
 
 describe("probe decision tables", () => {
   it("decide every entry kind, gate rung, mask point and row-scope route", () => {

@@ -1,0 +1,118 @@
+// The copy of the caller (`principalCopy`, docs/auth.md → "The copy of the
+// caller") and the stamps of a save with no user behind it.
+//
+// An audit row's `actor` is one fixed shape on every path:
+// `{ id, role, permissions, homeOrg, operatingOrg, isSystem, causedBy }`.  It
+// carries the declared `role` and `permissions`, the token's org (`homeOrg`)
+// and the org the request operated in (`operatingOrg`) — and no other claim:
+// `email` and `nickname` are custom claims, so neither reaches the record.
+//
+// `NoteFiled` starts a workflow that creates a `Receipt`.  The reactor runs as
+// the system principal, so the receipt's `createdBy` / `updatedBy` name the
+// user whose request caused it (ruling 252).  A seeded `Topic` has no user
+// behind it at all, so its stamps carry the all-zero system id.
+//
+// `phone` is `sensitive(pii)`: its value never reaches an audit row.  The row
+// keeps only the name of a tagged field the command changed, and the history
+// read answers a change entry with no values (ruling 239).
+//
+// The deployable platform is substituted per leg.
+system PrincipalCopy {
+  user { id: string  tenantId: string  role: string  permissions: string[]  email: string?  nickname: string? }
+
+  tenancy by user.tenantId of Org
+
+  subdomain Core {
+    permissions { file }
+    sensitivity { pii }
+    context Notes {
+      aggregate Org with crudish {
+        name: string
+      }
+      aggregate Note audited with tenantOwned, auditable {
+        body: string
+        phone: string? sensitive(pii) mask unless currentUser.role == "clerk"
+        create(body: string) {
+          body := body
+        }
+        operation edit(body: string) { body := body }
+        operation dial(phone: string) { phone := phone }
+        operation file() {
+          emit NoteFiled { note: id, body: body }
+        }
+      }
+      event NoteFiled { note: Note id  body: string }
+      aggregate Receipt with tenantOwned, auditable, crudish {
+        note: string
+      }
+      // Seeded at first boot: no user is behind the save at all.
+      aggregate Topic crossTenant with auditable, crudish {
+        title: string
+      }
+      seed { Topic { title: "general" } }
+      workflow acknowledge {
+        note: Note id
+        create(e: NoteFiled) by e.note {
+          let receipt = Receipt.create(note: e.body)
+        }
+      }
+    }
+  }
+  api NotesApi from Core
+  storage primary { type: postgres }
+  resource notesState { for: Notes, kind: state, use: primary }
+  deployable d {
+    platform: __PLATFORM__
+    contexts: [Notes]
+    dataSources: [notesState]
+    serves: NotesApi
+    port: 4000
+    auth: required
+  }
+
+  test e2e "the audit actor is the fixed copy of the caller" against d {
+    as { id: "alice", tenantId: "acme", role: "clerk", permissions: ["notes.file"], email: "alice@acme.test", nickname: "al" }
+    let n = api.notes.create({ body: "hello" })
+    api.notes.edit(n, { body: "hello again" })
+
+    let trail = api.notes.history(n)
+    expect(trail.count).toBe(2)
+    // The actor of each entry is the wire golden's record: the seven copy
+    // fields, `email` and `nickname` absent.
+    expect(trail.first().action).toBe("create")
+  }
+
+  test e2e "a save with no user behind it is stamped by the user who caused it" against d {
+    as { id: "alice", tenantId: "acme", role: "clerk", permissions: ["notes.file"], email: "alice@acme.test", nickname: "al" }
+    let n = api.notes.create({ body: "hello" })
+    api.notes.file(n)
+    let receipts = api.receipts.all()
+    expect(receipts.total).toBe(1)
+    expect(receipts.items.first().note).toBe("hello")
+    expect(receipts.items.first().createdBy).toBe("alice")
+    expect(receipts.items.first().updatedBy).toBe("alice")
+  }
+
+  test e2e "a save with no user at all is stamped by the system id" against d {
+    as { id: "alice", tenantId: "acme", role: "clerk", permissions: ["notes.file"], email: "alice@acme.test", nickname: "al" }
+    let topics = api.topics.all()
+    expect(topics.total).toBe(1)
+    expect(topics.items.first().createdBy).toBe("00000000-0000-0000-0000-000000000000")
+    expect(topics.items.first().updatedBy).toBe("00000000-0000-0000-0000-000000000000")
+  }
+
+  test e2e "the audit keeps only the name of a changed sensitive field" against d {
+    as { id: "alice", tenantId: "acme", role: "clerk", permissions: ["notes.file"], email: "alice@acme.test", nickname: "al" }
+    let n = api.notes.create({ body: "hello" })
+    api.notes.dial(n, { phone: "555-0100" })
+    expect(api.notes.getById(n).phone).toBe("555-0100")
+
+    let trail = api.notes.history(n)
+    expect(trail.count).toBe(2)
+    let dial = trail.where(e => e.action == "dial").first()
+    expect(dial.changes.count).toBe(1)
+    expect(dial.changes.first().field).toBe("phone")
+    expect(dial.changes.first().after).toBe(null)
+    expect(dial.changes.first().before).toBe(null)
+  }
+}

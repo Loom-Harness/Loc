@@ -29,10 +29,10 @@ describe("tenant-less insert guard (node)", () => {
     expect(insert).toContain(
       '  if (!ctx?.currentUser && (row.tenantId == null || row.tenantId === "")) {',
     );
-    // Before the unstamped return, or it never runs.
-    expect(insert.indexOf("row.tenantId == null")).toBeLessThan(
-      insert.indexOf("if (!ctx) return row;"),
-    );
+    // Before the principal-less return, or it never runs.
+    const unstamped = insert.indexOf("if (!currentUser) return { ...row };");
+    expect(unstamped).toBeGreaterThan(-1);
+    expect(insert.indexOf("row.tenantId == null")).toBeLessThan(unstamped);
     // The registry carries no tenant column, so it takes no guard.
     const org = stamp.slice(stamp.indexOf("export function stampInsertOrg"));
     expect(org.slice(0, org.indexOf("\n}\n"))).not.toContain("row.tenantId");

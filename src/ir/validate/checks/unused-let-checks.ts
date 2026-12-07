@@ -94,6 +94,7 @@ function unreadWorkflowLets(
         case "factory-let":
         case "repo-run":
         case "history-let":
+        case "event-stream-let":
         case "instance-let":
         case "projection-let":
           lets.push({ name: s.name, origin: s.origin });
