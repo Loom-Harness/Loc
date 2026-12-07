@@ -282,7 +282,7 @@ describe("a predicate-read miss answers the canonical `not_found` token, all fiv
       ["python", "db/repositories/order_repository.py", 'f"Order {id} not found"'],
       [
         "elixir",
-        "api_web/controllers/order_controller.ex",
+        "api_web/orders_api/order_controller.ex",
         'not_found_response(conn, "Order", id)',
       ],
     ];

@@ -114,7 +114,7 @@ describe("vanilla — workflow body lowering (emit)", () => {
     // The broadcast line appears AFTER `with ... do` and BEFORE the
     // success `{:ok, _}` return — so a failed with-clause skips it.
     expect(wf).toMatch(
-      /with \{:ok, t\} <- \(case Context\.get_task\(task_id\) do[\s\S]*?end\) do\n\s+Api\.PostCommit\.broadcast[\s\S]+\n\s+\{:ok, t\}\n\s+end/,
+      /with \{:ok, t\} <- \(case Context\.get_task\(task_id\) do[\s\S]*?end\) do\n\s+Api\.Platform\.PostCommit\.broadcast[\s\S]+\n\s+\{:ok, t\}\n\s+end/,
     );
   });
 
@@ -147,7 +147,7 @@ describe("vanilla — workflow body lowering (emit)", () => {
       "announce",
     );
     // No with-chain — broadcast runs unconditionally then return {:ok, :emitted}.
-    expect(wf).toMatch(/Api\.PostCommit\.broadcast[\s\S]+\n\s+\{:ok, :emitted\}/);
+    expect(wf).toMatch(/Api\.Platform\.PostCommit\.broadcast[\s\S]+\n\s+\{:ok, :emitted\}/);
     // ...and `with` is NOT present.
     expect(wf).not.toMatch(/\n\s+with /);
   });
@@ -198,7 +198,7 @@ describe("vanilla — the post-body order (`workflowPostBody`)", () => {
       }`,
       "track",
     );
-    const row = wf.indexOf("Repo.Records.insert_or_update!");
+    const row = wf.indexOf("Records.insert_or_update!");
     expect(row).toBeGreaterThan(-1);
     expect(wf.indexOf("PostCommit.broadcast")).toBeGreaterThan(row);
   });

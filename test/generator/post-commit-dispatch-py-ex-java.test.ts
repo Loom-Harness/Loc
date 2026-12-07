@@ -84,7 +84,7 @@ describe("post-commit dispatch — elixir (transactional-workflow buffer)", () =
     expect(wf).toMatch(/PostCommit\.transaction\(fn ->\n\s+Repo\.transaction\(fn ->/);
     const dispatcher = fileEnding(files, "/dispatcher.ex");
     expect(dispatcher).toMatch(
-      /def dispatch\(event\) do\n\s+Api\.PostCommit\.run\(fn -> deliver\(event\) end\)/,
+      /def dispatch\(event\) do\n\s+Api\.Platform\.PostCommit\.run\(fn -> deliver\(event\) end\)/,
     );
     const pc = fileEnding(files, "/post_commit.ex");
     // Flushed only on a committed result; anything else drops the queue.

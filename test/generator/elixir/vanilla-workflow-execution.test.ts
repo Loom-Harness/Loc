@@ -127,7 +127,7 @@ describe("vanilla — Slice 5c workflow execution", () => {
     const ctl = files.get(
       [...files.keys()].find((k) => k.endsWith("/workflows_controller.ex"))!,
     )!;
-    expect(ctl).toContain("defmodule ApiWeb.WorkflowsController");
+    expect(ctl).toMatch(/defmodule ApiWeb\.\w+\.WorkflowsController/);
     expect(ctl).toContain("alias ApiWeb.Platform.ProblemDetails");
     expect(ctl).toContain("def mark_all_done(conn, params)");
     expect(ctl).toContain("Api.Tracker.Workflows.MarkAllDone.run(params)");

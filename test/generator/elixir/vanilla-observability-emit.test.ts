@@ -57,7 +57,7 @@ describe("vanilla — application boot emits the catalog server lifecycle", () =
   it("references Api.Telemetry (the catalog translator) in the children list, not the legacy ApiWeb.Telemetry", async () => {
     const files = await load();
     const app = files.get("api/lib/api/application.ex")!;
-    expect(app).toContain("Api.Telemetry");
+    expect(app).toContain("Api.Platform.Telemetry");
     expect(app).not.toContain("ApiWeb.Telemetry");
   });
 });
@@ -138,7 +138,7 @@ describe("vanilla — telemetry.ex translates Phoenix endpoint events into the c
   it("attaches to phoenix.endpoint events and renders request_start / request_end log calls", async () => {
     const files = await load();
     const tel = exGet(files, "api/lib/api/platform/telemetry.ex")!;
-    expect(tel).toContain("defmodule Api.Telemetry do");
+    expect(tel).toContain("defmodule Api.Platform.Telemetry do");
     expect(tel).toContain("[:phoenix, :endpoint, :start]");
     expect(tel).toContain("[:phoenix, :endpoint, :stop]");
     expect(tel).toContain('Logger.info("request_start"');

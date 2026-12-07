@@ -206,9 +206,9 @@ const SITES: Record<Platform, Site[]> = {
     {
       rung: "NotFound",
       what: "the SHARED not_found_response/3 every controller delegates to",
-      // `api_web/problem_details.ex`, not the OpenAPI schema module of the
+      // `api_web/platform/problem_details.ex`, not the OpenAPI schema module of the
       // same basename under `api_web/platform/schemas/`.
-      file: "api_web/problem_details.ex",
+      file: "api_web/platform/problem_details.ex",
       at: /def not_found_response[\s\S]{0,300}?problem_response\(conn, \d+, "([^"]*)"/,
     },
   ],

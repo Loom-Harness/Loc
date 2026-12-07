@@ -297,7 +297,7 @@ describe("elixir: tenant-scoped fold", async () => {
   it("the fold reads the event origin, keys and stamps the row", () => {
     expect(fold).toContain("origin = ApiWeb.Auth.current_event_origin() || %{}");
     expect(fold).toContain(
-      "Repo.Records.get_by(Api.Main.Projections.TotalsRow, acct: key, tenant_id: tenant)",
+      "Records.get_by(Api.Main.Projections.TotalsRow, acct: key, tenant_id: tenant)",
     );
     expect(fold).toContain(
       "nil -> %Api.Main.Projections.TotalsRow{acct: key, tenant_id: tenant, paid: 0, deposited: 0}",

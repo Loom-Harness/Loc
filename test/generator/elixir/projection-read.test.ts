@@ -28,6 +28,7 @@
 
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../../_helpers/index.js";
+import { exGet } from "../../_helpers/elixir-layout.js";
 
 /** One singleton + one grouped + one shorthand projection, all read by a page
  *  hosted on the SAME elixir deployable that serves the context. */
@@ -136,7 +137,8 @@ describe("HEEx projection read — the in-process loader", () => {
     // identically whether it is reached through the route or the LiveView.
     const page = await dash();
     expect(page).toContain("current_user = Map.get(socket.assigns, :current_user)");
-    const controller = (await files()).get(
+    const controller = exGet(
+      await files(),
       "lib/web_web/controllers/query_projections_controller.ex",
     )!;
     expect(controller).toContain("current_user = Map.get(conn.assigns, :current_user)");

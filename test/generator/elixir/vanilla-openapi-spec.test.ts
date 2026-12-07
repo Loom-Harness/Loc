@@ -56,7 +56,7 @@ function file(files: Map<string, string>, suffix: string): string {
 describe("vanilla OpenAPI spec (§11f)", () => {
   it("emits the per-Api OpenApiSpex spec module", async () => {
     const files = await generateSystemFiles(SOURCE);
-    const specKey = [...files.keys()].find((k) => k.endsWith("_spec.ex") && k.includes("/api/"));
+    const specKey = [...files.keys()].find((k) => k.endsWith("/api_spec.ex"));
     expect(specKey, "spec module not emitted").toBeDefined();
     const spec = files.get(specKey!)!;
     expect(spec).toContain("alias OpenApiSpex.{Info, OpenApi, Paths}");
@@ -92,7 +92,7 @@ describe("vanilla OpenAPI spec (§11f)", () => {
   it("routes GET /openapi.json at the router ROOT (not under /api)", async () => {
     const router = file(await generateSystemFiles(SOURCE), "/router.ex");
     // The spec endpoint must be a root route, served by the OpenapiController.
-    expect(router).toMatch(/get "\/openapi\.json", \w+Web\.OpenapiController, :index/);
+    expect(router).toMatch(/get "\/openapi\.json", \w+Web\.Platform\.OpenapiController, :index/);
     // And it must NOT sit inside the `scope "/api"` block.
     const apiScopeIdx = router.indexOf('scope "/api"');
     const openapiIdx = router.indexOf("/openapi.json");
@@ -142,7 +142,7 @@ system Shop {
     // as a 404 problem, so its status declares ProblemDetails | NotFoundProblem.
     expect(reserve).toContain("Schemas.OrderOrNotFoundSuccess}");
     expect(reserve).toMatch(
-      /anyOf: \[\w+\.Api\.Schemas\.ProblemDetails, \w+\.Api\.Schemas\.NotFoundProblem\]/,
+      /anyOf: \[\w+\.Platform\.Schemas\.ProblemDetails, \w+\.\w+\.Schemas\.NotFoundProblem\]/,
     );
     const union = file(files, "order_or_not_found_success.ex");
     expect(union).toContain('title: "OrderOrNotFoundSuccess"');
@@ -192,7 +192,7 @@ system Shop {
     // (The 200 component is the success-arm half, M-FT.24.)
     const union = file(files, "string_or_not_found_success.ex");
     expect(union).toContain("defmodule");
-    expect(union).toContain(".Api.Schemas.StringOrNotFoundSuccess do");
+    expect(union).toContain(".Schemas.StringOrNotFoundSuccess do");
     expect(union).toContain('title: "StringOrNotFoundSuccess"');
     // … and NEVER the lower-camel form (which would be an invalid Elixir alias).
     expect(union).not.toContain("Schemas.stringOrNotFound");

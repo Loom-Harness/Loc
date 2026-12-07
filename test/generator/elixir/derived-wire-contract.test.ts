@@ -94,7 +94,7 @@ describe("phoenix wire — `serialize/1` ships every key the published schema re
     }
     for (const schemaKey of schemas) {
       const agg = schemaKey.split("/").pop()!.replace("_response.ex", "");
-      const ctrlKey = [...files.keys()].find((k) => k.endsWith(`controllers/${agg}_controller.ex`));
+      const ctrlKey = [...files.keys()].find((k) => k.endsWith(`/${agg}_controller.ex`));
       expect(ctrlKey, `no controller for ${agg}`).toBeDefined();
       expect(
         serializeKeys(files.get(ctrlKey!)!),

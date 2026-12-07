@@ -145,9 +145,6 @@ export const contextAreaFile = (
   area: ContextArea,
   rel: string,
 ): string => `lib/${app}/${ctxSnake}/${AREA_DIR[area]}/${rel}`;
-/** `<Context>.<Area>.<name>`: a module of one of the context's areas. */
-export const areaModule = (contextModule: string, area: ContextArea, name: string): string =>
-  `${contextModule}.${AREA_MODULE[area]}.${name}`;
 /** `<Context>.<Area>`: the namespace of one of the context's areas. */
 export const areaNamespace = (contextModule: string, area: ContextArea): string =>
   `${contextModule}.${AREA_MODULE[area]}`;

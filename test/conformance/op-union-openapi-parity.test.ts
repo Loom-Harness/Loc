@@ -271,7 +271,7 @@ function fromElixir(out: Map<string, string>): Published {
   const ops: Published["ops"] = {};
   for (const op of OPS) {
     const block = documented.get(`post /api/orders/{id}/${op}`)!;
-    const successAlias = block.match(/200 => [\s\S]*?schema: \w+\.Api\.Schemas\.(\w+)\}/)![1]!;
+    const successAlias = block.match(/200 => [\s\S]*?schema: \w+\.\w+\.Schemas\.(\w+)\}/)![1]!;
     const errors: Record<string, string[]> = {};
     for (const m of block.matchAll(/(\d{3}) => [^\n]*anyOf: \[([^\]]*)\]/g)) {
       errors[m[1]!] = sorted(all(/Schemas\.(\w+)/g, m[2]!));

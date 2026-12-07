@@ -1915,7 +1915,7 @@ function renderVanillaErrorHtml(
   defp locale(_assigns), do: {${JSON.stringify(locale.source)}, ${JSON.stringify(locale.dir)}}
 `;
   return `# Auto-generated.
-defmodule ${web}.ErrorHTML do
+defmodule ${webPlatformModule(web, "ErrorHTML")} do
   def render(template, assigns) do
     status = template |> String.split(".") |> hd() |> String.to_integer()
     title = Phoenix.Controller.status_message_from_template(template)

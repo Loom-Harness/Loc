@@ -244,7 +244,7 @@ describe("RS-39 — an absent required field: one 422 everywhere; a create with 
 
   it("elixir: every command controller refuses an absent required param BEFORE loading anything", async () => {
     const m = await files("elixir");
-    const problem = fileEndingWith(m, "_web/problem_details.ex");
+    const problem = fileEndingWith(m, "_web/platform/problem_details.ex");
     expect(problem).toContain("def missing_params(params, required) when is_map(params) do");
     expect(problem).toContain('message: key <> " is required"');
     // The changeset path (create/update) reads the same sentence for `validate_required`.

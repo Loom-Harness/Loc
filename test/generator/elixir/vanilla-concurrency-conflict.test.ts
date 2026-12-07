@@ -82,7 +82,7 @@ describe("vanilla — versioned optimistic-concurrency", () => {
   it("ProblemDetails.conflict_response emits 409 with a distinct `conflict` event", async () => {
     const pd = fileEndingWith(
       await generateSystemFiles(SOURCE("with versioned")),
-      "_web/problem_details.ex",
+      "_web/platform/problem_details.ex",
     );
     expect(pd).toContain("def conflict_response(conn, kind, id) do");
     expect(pd).toContain('Logger.warning("conflict", event: "conflict"');
@@ -107,7 +107,7 @@ describe("vanilla — versioned optimistic-concurrency", () => {
     const files = await generateSystemFiles(SOURCE(""));
     const cs = fileEndingWith(files, "customer_changeset.ex");
     const repo = fileEndingWith(files, "customer_repository.ex");
-    const pd = fileEndingWith(files, "_web/problem_details.ex");
+    const pd = fileEndingWith(files, "_web/platform/problem_details.ex");
     expect(cs).toContain("|> optimistic_lock(:row_version)");
     expect(cs).toContain(":row_version");
     expect(repo).toContain("expected_version \\\\ nil");

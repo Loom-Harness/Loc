@@ -242,15 +242,15 @@ system S {
 describe("elixir/vanilla — the RAISE path carries the rule's text (M-T6.20 path 2)", () => {
   it("emits the typed guard exception in the DOMAIN layer", async () => {
     const files = await generateSystemFiles(RAISE_PATH);
-    const mod = file(files, "/api/guard_error.ex");
+    const mod = file(files, "/api/kernel/guard_error.ex");
     expect(mod).toContain("defmodule Api.Kernel.GuardError do");
     expect(mod).toContain("defexception [:message, :kind]");
     expect(mod).toContain("@type kind :: :forbidden | :precondition");
     // Domain layer, NOT `<App>Web.*` — the raise sites live under `lib/<app>/`
     // and must not reference the Web namespace.
     expect(mod).not.toContain("ApiWeb");
-    const key = [...files.keys()].find((k) => k.endsWith("/api/guard_error.ex"))!;
-    expect(key).toMatch(/\/lib\/api\/guard_error\.ex$/);
+    const key = [...files.keys()].find((k) => k.endsWith("/api/kernel/guard_error.ex"))!;
+    expect(key).toMatch(/\/lib\/api\/kernel\/guard_error\.ex$/);
   });
 
   it("a `function` precondition raises with the AUTHOR'S message, not the derived form", async () => {

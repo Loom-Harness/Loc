@@ -110,7 +110,7 @@ describe("phoenix generator — Elixir reserved words as field / param names", (
 
   it("drops the Jason derive only on a schema module with a `fn` property", async () => {
     const files = await generateSystemFiles(SRC);
-    const create = bySuffix(files, "lib/api_web/platform/schemas/create_kw_request.ex");
+    const create = bySuffix(files, "/schemas/create_kw_request.ex");
     expect(create).toContain("fn: %OpenApiSpex.Schema{type: :string}");
     expect(create).toMatch(/\n {2}\}, derive\?: false\)\nend\n$/);
     // A module without the key keeps the default (derive) form byte-for-byte.

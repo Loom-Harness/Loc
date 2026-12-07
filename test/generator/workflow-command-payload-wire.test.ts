@@ -198,10 +198,10 @@ describe("a command-typed workflow create param carries a wire type (#2864 D7/T2
   });
 
   it("elixir: the referenced schema module is emitted", async () => {
-    expect(await fileNames("elixir")).toContain("d/lib/d_web/platform/schemas/file_claim_response.ex");
+    expect((await fileNames("elixir")).some((n) => n.endsWith("/schemas/file_claim_response.ex"))).toBe(true);
     const out = await allFiles("elixir");
-    expect(out).toContain(`defmodule DWeb.Api.Schemas.FileClaimResponse do`);
-    expect(out).toContain(`c: DWeb.Api.Schemas.FileClaimResponse`);
+    expect(out).toContain(`defmodule DWeb.ClaimsApi.Schemas.FileClaimResponse do`);
+    expect(out).toContain(`c: DWeb.ClaimsApi.Schemas.FileClaimResponse`);
   });
 
   it("all five publish the SAME OpenAPI component name for the payload", async () => {
@@ -290,7 +290,7 @@ describe("a value object reached only through a payload param still resolves", (
   it("elixir: both schema modules are emitted", async () => {
     const files = await generateSystemFiles(voFieldSystem("elixir"));
     const names = [...files.keys()];
-    expect(names).toContain("d/lib/d_web/platform/schemas/file_claim_response.ex");
+    expect(names.some((n) => n.endsWith("/schemas/file_claim_response.ex"))).toBe(true);
     expect(names).toContain("d/lib/d_web/platform/schemas/money2.ex");
   });
 });

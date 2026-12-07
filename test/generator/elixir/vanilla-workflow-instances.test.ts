@@ -36,7 +36,7 @@ function emit(workflows: WorkflowIR[]): {
   routes: ReturnType<typeof emitVanillaWorkflowInstances>;
 } {
   const out = new Map<string, string>();
-  const routes = emitVanillaWorkflowInstances("acme", "Acme", ctxWith(workflows), out);
+  const routes = emitVanillaWorkflowInstances("acme", "Acme", "Api", ctxWith(workflows), out);
   return { out, routes };
 }
 

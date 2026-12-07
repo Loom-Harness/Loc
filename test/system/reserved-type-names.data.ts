@@ -991,6 +991,7 @@ export const ADMITTED: Readonly<Record<BoundTarget, readonly string[]>> = {
   elixir: [
     "AddTimerInfrastructure",
     "AfterCommit",
+    "ApiSpec",
     "Application",
     "Audit",
     "Auth",
@@ -1016,6 +1017,7 @@ export const ADMITTED: Readonly<Record<BoundTarget, readonly string[]>> = {
     "Fold",
     "FormText",
     "Gettext",
+    "GuardError",
     "HealthController",
     "History",
     "I18n",
@@ -1069,7 +1071,6 @@ export const ADMITTED: Readonly<Record<BoundTarget, readonly string[]>> = {
     "SecurityHeaders",
     "SpaController",
     "Span",
-    "Spec",
     "Telemetry",
     "TestResetController",
     "Token",

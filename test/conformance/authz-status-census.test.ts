@@ -159,7 +159,7 @@ const SITES_403: Record<Platform, Producer403> = {
     // at the CALL site (the controller) and the envelope in problem_details.ex.
     file: "/item_controller.ex",
     statusAt: /problem_response\(conn, (\d+), "Forbidden"/,
-    envelopeFile: "api_web/problem_details.ex",
+    envelopeFile: "api_web/platform/problem_details.ex",
     envelope: ['type: "about:blank"', 'put_resp_content_type("application/problem+json")'],
   },
 };

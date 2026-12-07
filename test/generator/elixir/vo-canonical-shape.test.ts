@@ -103,7 +103,7 @@ describe("elixir vanilla: one canonical value-object shape at the column", () =>
 
   it("renders VO ==/!= (and .equals) through Loom.ValueObject.equal?/2", async () => {
     const files = await generateSystemFiles(SRC);
-    const ctrl = file(files, "lib/d_web/controllers/dock_controller.ex");
+    const ctrl = file(files, "/dock_controller.ex");
     expect(ctrl).toContain('"atA3" => Loom.ValueObject.equal?(record.berth, %{pier: "A"');
     expect(ctrl).toContain('"moved" => (not Loom.ValueObject.equal?(record.alt, record.berth))');
     // A collection element is a child-table struct — the same call compares it.

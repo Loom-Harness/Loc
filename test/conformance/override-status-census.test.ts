@@ -410,13 +410,13 @@ const SITES: Record<Platform, Site[]> = {
     {
       rung: "UniquenessConflict",
       what: "the unique-constraint branch of the shared validation responder",
-      file: "api_web/problem_details.ex",
+      file: "api_web/platform/problem_details.ex",
       at: /if unique_conflict\?\(changeset\) do[\s\S]{0,300}?conn,\n\s*(\d+),/,
     },
     {
       rung: "ConcurrencyConflict",
       what: "`conflict_response/3`, the shared optimistic-lock responder",
-      file: "api_web/problem_details.ex",
+      file: "api_web/platform/problem_details.ex",
       at: /defp send_conflict\(conn, detail\) do[\s\S]{0,1200}?send_resp\((\d+), body\)/,
     },
     {
@@ -440,7 +440,7 @@ const SITES: Record<Platform, Site[]> = {
     {
       rung: "NotFound",
       what: "`not_found_response/3`, the shared by-id 404 responder",
-      file: "api_web/problem_details.ex",
+      file: "api_web/platform/problem_details.ex",
       at: /def not_found_response\(conn, kind, id\) do\s*\n\s*problem_response\(conn, (\d+),/,
     },
     {
