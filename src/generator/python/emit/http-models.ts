@@ -319,7 +319,7 @@ const PY_WIRE_INSTANT_DEF = [
 /** A value-object field's wire type: the request spelling, with every
  *  `datetime` (through `?` / `[]`) as `WireInstant`. */
 function voFieldPyType(t: TypeIR, ctx: BoundedContextIR): string {
-  if (t.kind === "primitive" && t.name === "datetime") return PY_WIRE_INSTANT;
+  if (t.kind === "primitive" && t.name === "datetime") return wireModelRef(PY_WIRE_INSTANT);
   if (t.kind === "optional") return `${voFieldPyType(t.inner, ctx)} | None`;
   if (t.kind === "array") return `list[${voFieldPyType(t.element, ctx)}]`;
   return wireFieldType(t, ctx, "request", "");

@@ -60,10 +60,15 @@ export function moduleDoc(module: string): string {
   return `"""${title[leaf] ?? leaf} of ${module.split(".").slice(0, -1).join(".")}.  Auto-generated."""`;
 }
 
+/** Names an `app/` entry already owns: the shared units and the host module
+ *  `main.py` (a package of the same name would shadow it). */
+const RESERVED_UNIT_FOLDERS: ReadonlySet<string> = new Set(["host", "platform", "kernel", "main"]);
+
 /** A context or api package folder: the name in snake case, escaped when it
- *  is a python keyword. */
+ *  is a python keyword or names a shared unit. */
 export function unitFolder(name: string): string {
-  return pythonIdent(name);
+  const ident = pythonIdent(name);
+  return RESERVED_UNIT_FOLDERS.has(ident) ? `${ident}_` : ident;
 }
 
 // ---------------------------------------------------------------------------
