@@ -145,10 +145,10 @@ describe("item 11 — the consumer DECLARES a foreign event's value objects + en
   it("java: emits the VO and enum classes the event record names", async () => {
     const all = await files();
     for (const p of [
-      `${JAVA}/Price.java`,
-      `${JAVA}/Band.java`,
-      `${JAVA}/Level.java`,
-      `${JAVA}/Tier.java`,
+      `${JAVA}/kernel/Price.java`,
+      `${JAVA}/kernel/Band.java`,
+      `${JAVA}/kernel/Level.java`,
+      `${JAVA}/kernel/Tier.java`,
     ]) {
       expect(all.has(p), `missing ${p}`).toBe(true);
     }
@@ -189,7 +189,7 @@ describe("item 11 — a carried value object is rebuilt field-by-field, never ha
     expect(jv).not.toContain('(String) data.get("price")');
     expect(jv).toContain('m.put("price", encodePrice(e.price()));');
     expect(jv).toContain("private static Map<String, Object> encodeBand(Band v) {");
-    expect(jv).toContain(`import com.loom.shipjava.domain.valueobjects.Band;`);
+    expect(jv).toContain(`import com.loom.shipjava.kernel.Band;`);
   });
 
   it("node rebuilds the VO instance — executed, not grepped", async () => {

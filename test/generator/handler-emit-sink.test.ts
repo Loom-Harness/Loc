@@ -44,7 +44,9 @@ beforeAll(async () => {
 }, 120_000);
 
 function file(path: string): string {
-  const content = files.get(path);
+  const content = path.startsWith("/")
+    ? [...files.entries()].find(([k]) => k.endsWith(path))?.[1]
+    : files.get(path);
   if (content === undefined) throw new Error(`no generated ${path}`);
   return content;
 }
@@ -105,7 +107,7 @@ describe("an `emit` in a commandHandler goes to a declared, dispatched sink", ()
 
   it("java: imports the event and publishes it through the injected publisher", () => {
     const src = file("/TouchHandler.java");
-    expect(src).toContain("import com.loom.aj.domain.events.Touched;");
+    expect(src).toContain("import com.loom.aj.shop.domain.Touched;");
     expect(src).toContain(
       "private final org.springframework.context.ApplicationEventPublisher eventPublisher;",
     );

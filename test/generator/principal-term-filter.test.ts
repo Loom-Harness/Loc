@@ -112,7 +112,7 @@ describe("capability filter principal terms render on every backend", () => {
       'return (__cu != null && java.util.Objects.equals(__cu.role(), "agent"));',
     );
     expect(entity).toContain(
-      "return (__cu != null && java.util.Objects.equals(__cu.tier(), com.loom.api.domain.enums.Tier.Gold));",
+      "return (__cu != null && java.util.Objects.equals(__cu.tier(), com.loom.api.t.domain.Tier.Gold));",
     );
     // No query re-decides it.
     expect(await emitted("java", /TicketJpaRepository\.java$/)).not.toContain(
