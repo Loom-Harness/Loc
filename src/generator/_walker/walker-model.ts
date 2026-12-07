@@ -21,6 +21,7 @@ import type {
   ContractValueObject,
   FrontendContract,
 } from "../../ir/contract/frontend-contract.js";
+import { declaredIn, isSystemDecl } from "../../ir/contract/frontend-contract.js";
 import type { WireInvariant } from "../../ir/plan/wire-invariants.js";
 import { pagedReturn } from "../../ir/stdlib/generics.js";
 import type { BoundedContextIR, ExprIR, FieldIR, TypeIR } from "../../ir/types/loom-ir.js";
@@ -214,24 +215,30 @@ export function contractHomes(
   names: readonly string[],
 ): Map<string, ContractHome> {
   const w = contract.wire;
-  const systemEnums = w.enums.filter((e) => e.context === undefined);
-  const systemVos = w.valueObjects.filter((v) => v.context === undefined);
+  const systemEnums = w.enums.filter(isSystemDecl);
+  const systemVos = w.valueObjects.filter(isSystemDecl);
   const out = new Map<string, ContractHome>();
   for (const name of names) {
-    const enums = [...w.enums.filter((e) => e.context === name), ...systemEnums];
-    const vos = [...w.valueObjects.filter((v) => v.context === name), ...systemVos];
+    // A context's own declarations, then the built-ins it carries (lowered
+    // after its own members), then the system-level ones.
+    const enums = [
+      ...w.enums.filter((e) => e.context === name),
+      ...w.enums.filter((e) => e.carriers?.includes(name)),
+      ...systemEnums,
+    ];
+    const vos = [
+      ...w.valueObjects.filter((v) => v.context === name),
+      ...w.valueObjects.filter((v) => v.carriers?.includes(name)),
+      ...systemVos,
+    ];
     const enumNames = new Set(enums.map((e) => e.name));
     const voNames = new Set(vos.map((v) => v.name));
     out.set(name, {
       name,
       enums,
-      siblingEnums: w.enums.filter(
-        (e) => e.context !== undefined && e.context !== name && !enumNames.has(e.name),
-      ),
+      siblingEnums: w.enums.filter((e) => !isSystemDecl(e) && !enumNames.has(e.name)),
       valueObjects: vos,
-      siblingValueObjects: w.valueObjects.filter(
-        (v) => v.context !== undefined && v.context !== name && !voNames.has(v.name),
-      ),
+      siblingValueObjects: w.valueObjects.filter((v) => !isSystemDecl(v) && !voNames.has(v.name)),
     });
   }
   return out;
@@ -294,8 +301,8 @@ export function walkerModelOfContract(
     if (w.workflows.some((x) => x.context === home && x.name === type)) return "own";
     for (const decl of [...w.enums, ...w.valueObjects]) {
       if (decl.name !== type) continue;
-      if (decl.context === undefined) return "system";
-      if (decl.context === home) return "own";
+      if (declaredIn(decl, home)) return "own";
+      if (isSystemDecl(decl)) return "system";
     }
     return undefined;
   };

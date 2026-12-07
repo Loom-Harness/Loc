@@ -4,7 +4,7 @@
 // does (the lineage schema).  The client only ever holds what the wire and its
 // own ui carry, so the flags are decided over those types.
 
-import type { FrontendContract } from "../../ir/contract/frontend-contract.js";
+import { declaredIn, type FrontendContract } from "../../ir/contract/frontend-contract.js";
 import { type TypeIR, typeUsesMoney } from "../../ir/types/loom-ir.js";
 import { clientAggregates } from "./contract.js";
 
@@ -21,7 +21,7 @@ function clientTypes(contract: FrontendContract, contextNames: readonly string[]
     ...fields(w.responses.filter((r) => entities.has(r.entity))),
     ...fields(w.records.filter((r) => r.context !== undefined && served.has(r.context))),
     ...fields(w.events.filter((r) => r.context !== undefined && served.has(r.context))),
-    ...fields(w.valueObjects.filter((v) => v.context !== undefined && served.has(v.context))),
+    ...fields(w.valueObjects.filter((v) => [...served].some((c) => declaredIn(v, c)))),
     ...fields(w.projections.filter((p) => served.has(p.context))),
     ...w.workflows
       .filter((x) => served.has(x.context))
