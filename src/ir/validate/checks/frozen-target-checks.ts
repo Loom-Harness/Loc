@@ -28,6 +28,7 @@ import { QUEUE_STATS_VERB } from "../../../util/queue-stats.js";
 import { builtinNamesIn, withBuiltinsWhereLive } from "../../enrich/builtin-hosting.js";
 import { appliesProducerPolicy, gatheredRead, subdomainLookup } from "../../plan/gathered-read.js";
 import { historySchemas, keepsHistory } from "../../plan/history-tables.js";
+import { moneyOpPlan } from "../../plan/money-ops.js";
 import { readsAfterDelete } from "../../plan/workflow-own-reads.js";
 import type { BoundedContextIR, DeployableIR, SystemIR, UiIR } from "../../types/loom-ir.js";
 import { entryResult } from "../../util/entry-result.js";
@@ -233,6 +234,17 @@ export const POST_FREEZE_ROWS: Readonly<Record<PostFreezeConstruct, PostFreezeRo
         if (expr.resourceOp?.resourceKind !== "queue" || expr.resourceOp.verb !== QUEUE_STATS_VERB)
           return;
         uses.push({ what: source, source, origin: expr.origin });
+      });
+      return uses;
+    },
+  },
+  "expr:moneyOp@body": {
+    label: "operators over `Money` (`+ - * /`, a ratio, an ordering)",
+    backend: (ctx) => {
+      const uses: ConstructUse[] = [];
+      forEachContextExpr(ctx, ({ expr, source }) => {
+        if (expr.kind === "binary" && moneyOpPlan(expr))
+          uses.push({ what: source, source, origin: expr.origin });
       });
       return uses;
     },

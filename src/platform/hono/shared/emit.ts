@@ -325,6 +325,10 @@ function domainErrorTs(domainFloorCodes: boolean): string {
   static arithmeticOverflow(): DomainError {
     return new DomainError(${JSON.stringify(wireFixedDetail("arithmetic-overflow"))}, undefined, undefined, undefined, undefined, ${JSON.stringify(wireCode("arithmetic-overflow"))});
   }
+  /** Two Money values of different currencies met (\`currency-mismatch\`). */
+  static currencyMismatch(): DomainError {
+    return new DomainError(${JSON.stringify(wireFixedDetail("currency-mismatch"))}, undefined, undefined, undefined, undefined, ${JSON.stringify(wireCode("currency-mismatch"))});
+  }
 }
 `
     : `${DOMAIN_ERROR_KIND_TS}export class DomainError extends Error {
@@ -343,6 +347,10 @@ function domainErrorTs(domainFloorCodes: boolean): string {
   /** Integer arithmetic in domain code left its declared range (RS-48). */
   static arithmeticOverflow(): DomainError {
     return new DomainError(${JSON.stringify(wireFixedDetail("arithmetic-overflow"))}, undefined, ${JSON.stringify(wireCode("arithmetic-overflow"))});
+  }
+  /** Two Money values of different currencies met (\`currency-mismatch\`). */
+  static currencyMismatch(): DomainError {
+    return new DomainError(${JSON.stringify(wireFixedDetail("currency-mismatch"))}, undefined, ${JSON.stringify(wireCode("currency-mismatch"))});
   }
 }
 `;
