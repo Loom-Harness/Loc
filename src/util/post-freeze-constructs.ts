@@ -73,9 +73,6 @@ export type PostFreezeConstruct =
    *  caller's active membership there, and `currentUser.role` is that
    *  membership's role, not a token claim (`src/ir/plan/membership-role.ts`). */
   | "read:membershipRole@principal"
-  /** The tenancy registry's `create` raising a `crossTenant` event: it founds a
-   *  tenant, and the event carries no tenant of its own. */
-  | "emit:crossTenantFounding@registry"
   /** An `accessRecord` aggregate: a switch of the operating org outside the
    *  caller's top-level org needs a reason and writes the record
    *  (`src/ir/plan/access-record.ts`). */
@@ -99,7 +96,6 @@ export const POST_FREEZE_CONSTRUCTS: readonly PostFreezeConstruct[] = [
   "gate:read@resource",
   "policy:crossTenantRung@context",
   "read:membershipRole@principal",
-  "emit:crossTenantFounding@registry",
   "aggregate:accessRecord@context",
   "read:historyActors@context",
 ];

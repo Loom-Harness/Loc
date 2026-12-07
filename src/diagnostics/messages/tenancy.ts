@@ -50,8 +50,8 @@ export const messages = {
     `to run as.`,
   "loom.cross-tenant-event-raised": (p: { event: unknown; place: unknown }) =>
     `'${p.place}' raises the \`crossTenant\` event '${p.event}'.  A cross-tenant event is raised ` +
-    `only by its timer, a \`crossTenant\` aggregate, the tenancy registry's create, or a reaction ` +
-    `to another \`crossTenant\` event — never from one tenant's request or reaction.`,
+    `only by its timer, a \`crossTenant\` aggregate, or a reaction to another \`crossTenant\` event — ` +
+    `never from one tenant's request or reaction.`,
   "loom.cross-tenant-event-ui": (p: { ui: unknown; event: unknown }) =>
     `ui '${p.ui}' listens to the \`crossTenant\` event '${p.event}'.  Tenants see only the ` +
     `per-tenant events it fans out into; listen to one of those.`,
@@ -119,20 +119,6 @@ export const messages = {
     `aggregate '${p.name}' is a \`tenantMembership\` with no \`profileReaders\`: its \`name\` and \`email\` are served, ` +
     `and a served sensitive field must say who reads it.  \`mask unless\` sees only \`currentUser\`, so name the policy: ` +
     `\`tenantMembership(profileReaders: <Policy>)\`, where \`policy <Policy>(): bool = …\` holds for a caller allowed to read profiles.`,
-  "loom.tenant-membership-founder-role-empty": (p: { name: unknown }) =>
-    `aggregate '${p.name}' is a \`tenantMembership\` with \`founderRole: ""\`: the founder's membership ` +
-    `needs a role.  Name one, \`founderRole: "owner"\`, or drop the argument for the default "owner".`,
-  "loom.tenant-membership-registry-not-founding": (p: {
-    name: unknown;
-    registry: unknown;
-    event: unknown;
-  }) =>
-    `aggregate '${p.name}' is a \`tenantMembership\`, which writes the founder's membership when the tenancy ` +
-    `registry '${p.registry}' founds an org, but '${p.registry}' has no \`create\` that raises '${p.event}'.  ` +
-    `Give '${p.registry}' an authored \`create\` that raises it: ` +
-    `\`create(name: string) { name := name  emit ${p.event} { org: id, founder: currentUser.id } }\`.  ` +
-    `A \`crudish\` create raises nothing, and a registry declared \`with crudish\` collides with the ` +
-    `authored \`create\`, so the registry must declare its own \`create\` rather than take crudish's.`,
   // ----------------------------------------------------------------------
   // `accessRecord` — src/ir/validate/checks/access-record-checks.ts
   // ----------------------------------------------------------------------

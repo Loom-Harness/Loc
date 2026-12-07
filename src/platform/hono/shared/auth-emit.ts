@@ -13,7 +13,7 @@ import { renderHonoStoreLogCall } from "../../../generator/_obs/render-hono.js";
 import { renderPrincipalCopyModule } from "../../../generator/typescript/emit/audit-history.js";
 import { renderTsType } from "../../../generator/typescript/render-expr.js";
 import { accessRecord } from "../../../ir/plan/access-record.js";
-import { membershipRole } from "../../../ir/plan/membership-role.js";
+import { membershipAdmitsSwitch, membershipRole } from "../../../ir/plan/membership-role.js";
 import { principalCopy } from "../../../ir/plan/principal-copy.js";
 import type {
   AuthIR,
@@ -109,6 +109,7 @@ export function emitAuthFiles(
       membership,
       membershipExempt,
       recordsAccess,
+      membershipAdmitsSwitch(sys, hostedContextNames) !== undefined,
     ),
   );
   out.set("auth/openapi-security.ts", renderOpenApiSecurity(!!oidc, plan.gate));
@@ -528,6 +529,7 @@ function renderMiddleware(
   membership: boolean,
   membershipExempt: readonly string[],
   recordsAccess: boolean,
+  admitsMember: boolean,
 ): string {
   const orgContext = plan.gate;
   const host = !!plan.registry;
@@ -567,7 +569,7 @@ function renderMiddleware(
         `  const homeUser: User = { ${claimsSpread}, operatingOrg: homeOrg${ancestorsSlot}};`,
         "  const frame = requestContext();",
         "  if (frame) frame.currentUser = homeUser;",
-        "  const operatingOrg = await orgContextFor(homeOrg, requestedOrgContext);",
+        `  const operatingOrg = await orgContextFor(homeOrg, requestedOrgContext${admitsMember ? `, String(claims.${idField ?? "id"})` : ""});`,
         '  if (operatingOrg === null) return orgContextForbidden(c, requestedOrgContext ?? "", homeOrg);',
         ...(recordsAccess
           ? [
@@ -612,7 +614,13 @@ function renderMiddleware(
  *  \`parent\` upward with set semantics, so it terminates on a cycle. */
 export interface OrgRegistry {
   canRead(org: string): Promise<boolean>;
-  ancestors(org: string): Promise<string[]>;
+  ancestors(org: string): Promise<string[]>;${
+    admitsMember
+      ? `
+  /** Does the user hold an active membership in the org? */
+  isMember(user: string, org: string): Promise<boolean>;`
+      : ""
+  }
 }
 
 let orgRegistry: OrgRegistry | null = null;
@@ -693,15 +701,25 @@ async function operatingAncestorsOf(org: string): Promise<User["operatingAncesto
 /** The request's operating org (\`organizationContext.org\`): the caller's
  *  home org when none is requested or the request names it, ${
    host
-     ? "the requested org when the caller can read that registry row,"
+     ? admitsMember
+       ? "the requested org when the caller can read that registry row or holds an\n *  active membership in it,"
+       : "the requested org when the caller can read that registry row,"
      : "no other org (this deployable does not host the registry),"
 }
  *  and \`null\` (refuse) otherwise — fail-closed. */
-async function orgContextFor(homeOrg: string, requested: string | undefined): Promise<string | null> {
+async function orgContextFor(homeOrg: string, requested: string | undefined${admitsMember ? ", userId: string" : ""}): Promise<string | null> {
   if (requested === undefined || requested === "") return homeOrg;
   if (homeOrg === "") return null;
   if (requested === homeOrg) return requested;
-  ${host ? "return orgRegistry !== null && (await orgRegistry.canRead(requested)) ? requested : null;" : "return null;"}
+  ${
+    !host
+      ? "return null;"
+      : admitsMember
+        ? `if (orgRegistry === null) return null;
+  if (await orgRegistry.canRead(requested)) return requested;
+  return (await orgRegistry.isMember(userId, requested)) ? requested : null;`
+        : "return orgRegistry !== null && (await orgRegistry.canRead(requested)) ? requested : null;"
+  }
 }
 
 /** RFC 7807 403 for a refused operating-scope switch — answered before the

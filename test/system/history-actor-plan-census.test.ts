@@ -55,19 +55,7 @@ system S {
   subdomain M {
     sensitivity { pii }
     context C {
-      ${
-        membership
-          ? `aggregate Org {
-        name: string
-        founder: string
-        create(name: string, founder: string) {
-          requires founder == currentUser.id
-          name := name
-          emit OrgFounded { org: id, founder: founder }
-        }
-      }`
-          : "aggregate Org with crudish { name: string }"
-      }
+      aggregate Org with crudish { name: string }
       ${
         membership
           ? `policy Readers(): bool = currentUser.email != null

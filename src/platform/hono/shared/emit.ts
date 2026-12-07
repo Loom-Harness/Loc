@@ -16,6 +16,7 @@ import {
   deployableNeedsInbox,
   hasDurableEvents,
   type MembershipRolePlan,
+  membershipAdmitsSwitch,
   membershipRole,
   membershipRoleExemptRoutes,
   polymorphicReadMasked,
@@ -59,6 +60,7 @@ import {
   accessRecordStatements,
   accessRecordTableSql,
 } from "../../../generator/_persistence/access-record-sql.js";
+import { activeMembershipSql } from "../../../generator/_persistence/membership-sql.js";
 import {
   registryAncestorsSql,
   registryTableSql,
@@ -2518,6 +2520,9 @@ interface ProjectEntryConfig {
     readonly name: string;
     /** The quoted, schema-qualified registry table. */
     readonly tableSql: string;
+    /** The caller's active membership in an org (`activeMembershipSql`), when
+     *  a membership admits the switch on this deployable. */
+    readonly memberSql?: string;
   };
   /** The quoted, schema-qualified access-record table, when the switch gate
    *  records a switch outside the caller's top org: boot binds the write. */
@@ -2536,7 +2541,12 @@ function hostedOrgRegistry(sys: SystemIR, dep: DeployableIR): ProjectEntryConfig
   const plan = orgContextPlan(sys, dep.contextNames);
   const tableSql = registryTableSql(sys);
   if (!plan.registry || !tableSql) return undefined;
-  return { name: plan.registry.name, tableSql };
+  const member = membershipAdmitsSwitch(sys, dep.contextNames);
+  return {
+    name: plan.registry.name,
+    tableSql,
+    ...(member ? { memberSql: activeMembershipSql(sys, member) } : {}),
+  };
 }
 
 /** The membership aggregate's role lookup, when this deployable hosts its context. */
@@ -2691,6 +2701,15 @@ function renderProjectBootTs(cfg: ProjectEntryConfig): string {
           "    if (!ORG_ID.test(org)) return [];",
           `    return ${walkCall};`,
           "  },",
+          ...(reg.memberSql === undefined
+            ? []
+            : [
+                "  async isMember(user, org) {",
+                usingMikro
+                  ? `    return ((await db.fork().getConnection().execute(${JSON.stringify(reg.memberSql.replace(/\{(user|org)\}/g, "?"))}, [user, org])) as unknown[]).length > 0;`
+                  : `    return ((await db.execute(${T.sql}\`${reg.memberSql.replace(/\{(user|org)\}/g, "${$1}")}\`)) as unknown as { rows: unknown[] }).rows.length > 0;`,
+                "  },",
+              ]),
           "});",
           ...accessRecorderRegistration,
           "",

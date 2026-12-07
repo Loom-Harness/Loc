@@ -18,6 +18,9 @@
 //                reason; their name, email, raw id and home org are nowhere in
 //                the response body                              → HMAC id
 //   batched      one membership statement per history read, however many actors
+//   member switch an active membership in an org admits the switch into it,
+//                whatever the caller's home org; a caller with none there (or
+//                one who left) is refused 403 and nothing is read
 //
 // Not a corpus `test e2e`: the pseudonym arm needs the `x-org-context` and
 // `x-access-reason` headers, which that vocabulary cannot send.
@@ -173,6 +176,20 @@ export async function run() {
 
     // batched
     check("batched: one membership read per history read, however many actors", reads === 1, reads);
+
+    // member switch
+    const bea = claims("bea", B1, "bea@b1.test");
+    const lea = claims("lea", B1, "lea@b1.test");
+    const nate = claims("nate", B1, "nate@b1.test");
+    const into = { "x-org-context": A1, "x-access-reason": "visiting" };
+    const asBea = await send(bea, "GET", "/api/accounts", undefined, into);
+    check("member switch: an active member of A1 whose home org is B1 operates in A1",
+      asBea.status === 200 && JSON.stringify(asBea.body).includes(acct), { status: asBea.status });
+    const asLea = await send(lea, "GET", "/api/accounts", undefined, into);
+    const asNate = await send(nate, "GET", "/api/accounts", undefined, into);
+    check("member switch: a caller who left A1, and one who never joined, is refused the switch",
+      [asLea, asNate].every((r) => r.status === 403 && !r.text.includes(acct) && /organization context/.test(r.body?.detail ?? "")),
+      { lea: asLea.body, nate: asNate.body });
   } catch (err) {
     check("harness", false, err instanceof Error ? err.stack : String(err));
   } finally {

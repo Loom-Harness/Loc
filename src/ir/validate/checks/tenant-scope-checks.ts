@@ -17,8 +17,8 @@
 //                                   `as tenant` in a system with no `tenancy by`
 //   loom.cross-tenant-event-raised  a `crossTenant` event raised outside the
 //                                   platform places: its timer, a `crossTenant`
-//                                   aggregate, the tenancy registry's create, a
-//                                   reaction to a `crossTenant` event
+//                                   aggregate, a reaction to a `crossTenant`
+//                                   event
 //   loom.cross-tenant-event-ui      a ui listens to a `crossTenant` event
 
 import { diagMessage } from "../../../diagnostics/messages.js";
@@ -241,10 +241,8 @@ function checkScopesOutsideTenantless(
 }
 
 /** A `crossTenant` event is raised only in platform places: its timer (which
- *  raises it outside any body), an operation of a `crossTenant` aggregate, the
- *  `create` of the tenancy registry (it founds a tenant, and the registry is
- *  keyed by itself, not by a tenant), or a reaction to a `crossTenant` event
- *  (a tenant-less body). */
+ *  raises it outside any body), an operation of a `crossTenant` aggregate, or
+ *  a reaction to a `crossTenant` event (a tenant-less body). */
 function checkCrossTenantRaises(
   ctx: BoundedContextIR,
   sys: SystemIR,
@@ -262,9 +260,7 @@ function checkCrossTenantRaises(
   };
   for (const agg of ctx.aggregates) {
     if (agg.crossTenant) continue;
-    const founding = agg.name === sys.tenancy?.registryName ? agg.creates : [];
     for (const op of [...agg.creates, ...agg.operations, ...agg.destroys]) {
-      if (founding.includes(op)) continue;
       for (const top of op.statements) {
         walkStmtsDeep(top, (s: StmtIR) => {
           if (s.kind === "emit" && isCrossTenantEvent(s.eventName, ctx, sys))

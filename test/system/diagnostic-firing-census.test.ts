@@ -4731,20 +4731,6 @@ system S {
   // with a bare `RangeError: Maximum call stack size exceeded`.
   // A tenancy registry nothing can create — the signup loop's step one is
   // missing, so the first tenant can never exist.
-  // `tenantMembership(founderRole: "")`: the founder's membership needs a role.
-  "loom.tenant-membership-founder-role-empty": `
-system S {
-  user { id: string  tenantId: string  email: string? }
-  tenancy by user.tenantId of Org
-  subdomain M {
-    context C {
-      aggregate Org with crudish { name: string }
-      policy Readers(): bool = currentUser.email != null
-      aggregate Member with tenantOwned, tenantMembership(profileReaders: Readers, founderRole: "") { }
-      policy { write Org requires currentUser.tenantId == "root" }
-    }
-  }
-}`,
   // `tenantMembership` without the policy that names who reads the profile.
   "loom.tenant-membership-no-readers": `
 system S {
@@ -4774,20 +4760,6 @@ system S {
       aggregate Org with crudish { name: string }
       policy Readers(): bool = currentUser.email != null
       aggregate Member with tenantMembership(profileReaders: Readers) { }
-      policy { write Org requires currentUser.tenantId == "root" }
-    }
-  }
-}`,
-  // `tenantMembership` over a registry whose `create` (here `crudish`'s) raises no founding event.
-  "loom.tenant-membership-registry-not-founding": `
-system S {
-  user { id: string  tenantId: string  email: string? }
-  tenancy by user.tenantId of Org
-  subdomain M {
-    context C {
-      aggregate Org with crudish { name: string }
-      policy Readers(): bool = currentUser.email != null
-      aggregate Member with tenantOwned, tenantMembership(profileReaders: Readers) { }
       policy { write Org requires currentUser.tenantId == "root" }
     }
   }

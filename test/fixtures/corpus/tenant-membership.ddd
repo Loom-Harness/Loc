@@ -26,12 +26,8 @@ system Mem {
   subdomain Core {
     sensitivity { pii }
     context People {
-      aggregate Org {
+      aggregate Org with crudish {
         name: string
-        create(name: string) {
-          name := name
-          emit OrgFounded { org: id, founder: currentUser.id }
-        }
       }
 
       policy MemberProfileReader(): bool = currentUser.email != null
@@ -158,15 +154,6 @@ system Mem {
     let mine = api.people.listMyMembers()
     expect(mine.count()).toBe(1)
     expect(mine.first().org).toBe("globex")
-  }
-
-  test e2e "founding an org makes the founder its owner once the event is delivered" against d {
-    as { id: "fay", tenantId: "root", email: "fay@x.test" }
-    let o = api.orgs.create({ name: "Newco" })
-    let mine = api.people.listMyMembers()
-    expect(mine.count()).toBe(1)
-    expect(mine.first().org).toBe(o.id)
-    expect(mine.first().role).toBe("owner")
   }
 
   test e2e "history reads for a member, for a masked caller and after the actor's membership is erased" against d {

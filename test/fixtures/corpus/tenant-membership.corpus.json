@@ -11,9 +11,12 @@
     "vanilla"
   ],
   "apiCaller": {
-    "//": "The fixture's subject is the erase-everywhere fan-out and the masked profile; the registry's list and by-id reads, which the scenarios do not need, are driven elsewhere; its `create` founds an org and is driven by the founding scenario.  `erase` runs only through the workflow's `as tenant` scope. `api.members.history(...)` reads the entity-history endpoint over `audit_records`, a machinery read `deriveContextOperations` does not lift; its resolved actors are held by the wire golden and asserted in `test/behavioral/history-actors.mjs`.",
+    "//": "The fixture's subject is the erase-everywhere fan-out and the masked profile; the CRUD surface `crudish` derives around the registry, and the list and by-id reads the scenarios do not need, are driven elsewhere.  `erase` runs only through the workflow's `as tenant` scope. `api.members.history(...)` reads the entity-history endpoint over `audit_records`, a machinery read `deriveContextOperations` does not lift; its resolved actors are held by the wire golden and asserted in `test/behavioral/history-actors.mjs`.",
     "uncalled": {
+      "createOrg": "tenantRegistryRow",
       "getOrgById": "tenantRegistryRow",
+      "destroyOrg": "tenantRegistryRow",
+      "updateOrg": "tenantRegistryRow",
       "allOrg": "tenantRegistryRow",
       "eraseMember": "domainOp",
       "getMemberErasureById": "getById",
@@ -24,14 +27,12 @@
     ]
   },
   "authzGate": {
-    "//": "The durable founding channel brings in the built-in dead-letter surface, which is tenant-floored the same way.  The tenant floor is shared by both harness principals, so it refuses neither; the masked reads answer 200 to both (the mask is a body, not a status).  `leave` and the erasure request compare the caller with a row or request field: the ladder drives each with a subject neither harness principal is, so both arms are refused.  The own-memberships feed reads the caller's own rows across tenants by design, so no harness principal is refused by it.",
+    "//": "The tenant floor is shared by both harness principals, so it refuses neither; the masked reads answer 200 to both (the mask is a body, not a status).  `leave` and the erasure request compare the caller with a row or request field: the ladder drives each with a subject neither harness principal is, so both arms are refused.  The own-memberships feed reads the caller's own rows across tenants by design, so no harness principal is refused by it.",
     "create POST /api/orgs": "sharedTenancyIdentity",
     "getById GET /api/orgs/{id}": "sharedTenancyIdentity",
+    "destroy DELETE /api/orgs/{id}": "sharedTenancyIdentity",
+    "operation POST /api/orgs/{id}/update": "sharedTenancyIdentity",
     "find GET /api/orgs": "sharedTenancyIdentity",
-    "find GET /api/dead_letters": "sharedTenancyIdentity",
-    "getById GET /api/dead_letters/{id}": "sharedTenancyIdentity",
-    "operation POST /api/dead_letters/{id}/retry": "sharedTenancyIdentity",
-    "operation POST /api/dead_letters/{id}/discard": "sharedTenancyIdentity",
     "create POST /api/members": "sharedTenancyIdentity",
     "operation POST /api/members/{id}/erase": "sharedTenancyIdentity",
     "operation POST /api/members/{id}/rename": "sharedTenancyIdentity",
@@ -85,8 +86,8 @@
   },
   "typing": {
     "ir-differs": {
-      "n": 3,
-      "why": "bare `null` literals (the erase operation's `email := null`, one synthesised beside it, and the founder membership's `email: null`): the pass types them never?, the IR's untyped null literal carries the string placeholder"
+      "n": 2,
+      "why": "bare `null` literals (the erase operation's `email := null`, and one synthesised beside it): the pass types them never?, the IR's untyped null literal carries the string placeholder"
     },
     "unknown{no-rule}": {
       "n": 5,

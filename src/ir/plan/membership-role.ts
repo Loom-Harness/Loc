@@ -19,6 +19,7 @@ import {
   TENANT_MEMBERSHIP_CAPABILITY,
 } from "../../util/principal.js";
 import type { AggregateIR, BoundedContextIR, RepositoryIR, SystemIR } from "../types/loom-ir.js";
+import { orgContextPlan } from "../util/org-context.js";
 import { TENANT_OWNED_TENANT_ID_FIELD } from "../util/tenant-stance.js";
 import type { EntrySurface } from "./entry-surface.js";
 
@@ -60,6 +61,25 @@ export function membershipRole(sys: SystemIR): MembershipRolePlan | undefined {
     }
   }
   return undefined;
+}
+
+/** The membership whose active rows admit an operating-org switch on a
+ *  deployable, or `undefined` when none does there.
+ *
+ *  The switch (`x-org-context`) admits the home org and the registry rows the
+ *  caller can read; an org in which the caller holds an ACTIVE membership is
+ *  admitted too, so a member of org B may operate in B whatever their home org.
+ *  The gate reads the membership where it reads the registry: only a deployable
+ *  that hosts both the registry and the membership's context admits by
+ *  membership, and any other deployable keeps the registry rules alone
+ *  (fail-closed). */
+export function membershipAdmitsSwitch(
+  sys: SystemIR,
+  hostedContextNames: readonly string[],
+): MembershipRolePlan | undefined {
+  const plan = membershipRole(sys);
+  if (!plan || !hostedContextNames.includes(plan.context.name)) return undefined;
+  return orgContextPlan(sys, hostedContextNames).registry ? plan : undefined;
 }
 
 /** The `METHOD /path` (OpenAPI spelling) of the routes that admit a caller with

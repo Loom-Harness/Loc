@@ -9,6 +9,8 @@
 //     second top org.  A caller with the `staff` claim reads every org, so may
 //     switch into any; a switch outside its own top org needs a reason and
 //     leaves an `AccessRecord` in the operating org.
+//   - A caller with an active membership in an org may switch into it whatever
+//     its home org: `bea` (home `B1`) is a member of `A1`; `lea` left `A1`.
 //
 // Not a corpus `test e2e`: the pseudonym arm needs the `x-org-context` and
 // `x-access-reason` headers, which that vocabulary cannot send.
@@ -23,10 +25,7 @@ system HistoryActors {
       aggregate Org {
         name: string
         implements tenantRegistry
-        create(name: string) {
-          name := name
-          emit OrgFounded { org: id, founder: currentUser.id }
-        }
+        create(name: string) { name := name }
       }
 
       policy MemberProfileReader(): bool = currentUser.email != null
@@ -54,6 +53,8 @@ system HistoryActors {
         Member { id: "00000000-0000-4000-8000-0000000000a5", tenantId: "a0000000-0000-4000-8000-000000000001", user: "support-7f3", role: "support", name: "Sam Support", email: "sam.support@b1.test", status: "active" }
         Member { id: "00000000-0000-4000-8000-0000000000a6", tenantId: "a0000000-0000-4000-8000-000000000001", user: "kim", role: "clerk", name: "Kim Kid", status: "active" }
         Member { id: "00000000-0000-4000-8000-0000000000a7", tenantId: "a0000000-0000-4000-8000-000000000001", user: "vera", role: "clerk", name: "Vera Viewer", status: "active" }
+        Member { id: "00000000-0000-4000-8000-0000000000a8", tenantId: "a0000000-0000-4000-8000-000000000001", user: "bea", role: "clerk", name: "Bea Guest", status: "active" }
+        Member { id: "00000000-0000-4000-8000-0000000000a9", tenantId: "a0000000-0000-4000-8000-000000000001", user: "lea", role: "clerk", name: "Lea Left", status: "left" }
       }
 
       policy {

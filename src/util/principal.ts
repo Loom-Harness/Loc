@@ -39,24 +39,6 @@ export function membershipFeedHandlerName(host: string): string {
   return `ListMy${plural(host)}`;
 }
 
-/** The `crossTenant` event the tenancy registry `registry` raises when it
- *  founds a tenant: `tenantMembership` listens to it to write the founder's
- *  membership in the new tenant. */
-export function membershipFoundedEventName(registry: string): string {
-  return `${registry}Founded`;
-}
-
-/** The workflow `tenantMembership` emits on host `host`: it reacts to the
- *  founding event and writes the founder's membership. */
-export function membershipFounderWorkflowName(host: string): string {
-  return `${host}Founder`;
-}
-
-/** The channel that carries the founding event durably. */
-export function membershipFoundedChannelName(registry: string): string {
-  return `${registry}FoundedChannel`;
-}
-
 /** The system principal's runtime-only `causedBy` slot — the id of the user
  *  whose request raised the event a reactor runs for (null for a timer tick).
  *  For audit and logs ONLY (ruling D1): it is not a language member, and no

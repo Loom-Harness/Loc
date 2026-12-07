@@ -67,7 +67,6 @@ export {
   callStmt,
   canExpr,
   carryTarget,
-  channelDecl,
   cloneExpr,
   cloneTypeHead,
   cloneTypeRef,

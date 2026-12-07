@@ -203,12 +203,6 @@ The derived filter is provenance-tagged `tenancy` in
 only an explicit `ignoring *` read — the same authored escape hatch that
 drops `tenantOwned`'s filter — bypasses it.
 
-A registry that founds orgs for `tenantMembership` declares its own `create`
-raising the founding event with the caller as founder (`emit OrgFounded { org:
-id, founder: currentUser.id }`; [`17-auth.md`](language-reference/17-auth.md)).
-A registry declared `with crudish` collides with that authored `create`, so it
-takes no `crudish`.
-
 ### The bundled dev Keycloak's demo tenant
 
 Because the self-scope matches only a uuid claim, the demo user of the bundled
@@ -889,9 +883,8 @@ that calls itself is `loom.policy-fn-cycle`.
 
 An event is a **tenant event**: it carries the tenant of the row it is raised
 on, else the raiser's. `event X crossTenant { … }` declares one that carries no
-tenant, raised only by its timer, an operation of a `crossTenant` aggregate,
-the `create` of the tenancy registry (which founds a tenant), or a reaction to
-another `crossTenant` event (`loom.cross-tenant-event-raised`);
+tenant, raised only by its timer, an operation of a `crossTenant` aggregate, or
+a reaction to another `crossTenant` event (`loom.cross-tenant-event-raised`);
 no ui listens to one (`loom.cross-tenant-event-ui`).
 
 A reaction to a timer tick or a `crossTenant` event is **tenant-less**: it runs
@@ -1015,13 +1008,19 @@ handler**. A requested org is admitted when the caller can **read that registry
 row through the registry's own read rules** — the same read scope a `GET` of
 the row applies, evaluated for the caller's home principal. The registry's
 derived self-scope admits the home org; the registry's read rules decide what
-else a caller may switch into.
+else a caller may switch into. In a system with a `tenantMembership` aggregate
+([`17-auth.md`](language-reference/17-auth.md)), an org in which the caller
+holds an **active membership** is admitted too, whatever the caller's home org;
+node admits it on the deployable that hosts both the registry and the
+membership's context (`membershipAdmitsSwitch`, `src/ir/plan/membership-role.ts`),
+and the frozen backends refuse `tenantMembership`.
 
 | `x-org-context` | Caller's tenancy claim | Result |
 |---|---|---|
 | absent or empty | any | the home org (the claim) |
 | equal to the claim | non-empty | admitted: the home org |
 | an org id whose registry row the caller can read | non-empty | admitted: that org |
+| an org in which the caller holds an active membership (`tenantMembership`) | non-empty | admitted: that org |
 | any other value (unreadable, unknown, not a uuid) | non-empty | **403**, `org_context_denied` logged with `reason: "outside_scope"` |
 | any value | empty (no tenancy claim) | **403**, `reason: "no_principal_scope"` |
 

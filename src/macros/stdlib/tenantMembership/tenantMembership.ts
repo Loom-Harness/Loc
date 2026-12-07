@@ -29,19 +29,6 @@
 //   workflow HEraseEverywhere — on HUserErased, reads every membership of that
 //     user across tenants (`ignoring tenantOwned`) and runs `erase()` on each
 //     inside `as tenant m { … }`, the row's own tenant
-//   event RFounded crossTenant, channel RFoundedChannel (durable, `work`),
-//     criterion RWithId and workflow HFounder — R is the tenancy registry.
-//     The registry's `create` raises RFounded carrying the founder; HFounder
-//     reacts, keyed by the new org, and creates the founder's membership in it
-//     inside `as tenant o { … }` with role `founderRole` (default "owner"),
-//     name "" and email null.  The registry row is read through RWithId
-//     `ignoring *`: the registry's own self-scope filter admits only the
-//     caller's tenant, and the reaction has none.  The membership therefore
-//     exists once the relay has delivered the event, not in the founding
-//     request.  The registry's `create` is the author's: it must raise RFounded
-//     (`loom.tenant-membership-registry-not-founding` otherwise).  The
-//     registry's repository is reused when its context declares one, else
-//     emitted.
 //
 // The policy `P` is the author's and is not emitted.  Every member is an
 // ordinary declaration: a same-named authored one wins (override-by-name), and
@@ -49,12 +36,7 @@
 
 import { diagMessage } from "../../../diagnostics/messages.js";
 import { plural } from "../../../util/naming.js";
-import {
-  membershipFeedHandlerName,
-  membershipFoundedChannelName,
-  membershipFoundedEventName,
-  membershipFounderWorkflowName,
-} from "../../../util/principal.js";
+import { membershipFeedHandlerName } from "../../../util/principal.js";
 import type { AggregateMember, ContextMember, Expression, TypeRef } from "../../api/index.js";
 import {
   aggregate,
@@ -63,7 +45,6 @@ import {
   binaryExpr,
   callExpr,
   callStmt,
-  channelDecl,
   cloneTypeRef,
   create,
   criterionDecl,
@@ -93,21 +74,13 @@ import {
   returnStmt,
   selfId,
   stringLit,
-  thisRef,
   workflowCreate,
   workflowDecl,
 } from "../../api/index.js";
 
-/** The role the founder is given in the org they create, unless `founderRole` renames it. */
-const DEFAULT_FOUNDER_ROLE = "owner";
-
-/** The names of H's membership members, each derived from H and the registry R. */
-function names(host: string, registry: string) {
+/** The names of H's membership members, each derived from H. */
+function names(host: string) {
   return {
-    founded: membershipFoundedEventName(registry),
-    foundedChannel: membershipFoundedChannelName(registry),
-    founder: membershipFounderWorkflowName(host),
-    registryCriterion: `${registry}WithId`,
     status: `${host}Status`,
     erasure: `${host}Erasure`,
     erased: `${host}UserErased`,
@@ -139,8 +112,6 @@ export default defineMacro({
   target: "aggregate",
   marker: true,
   params: {
-    /** The role the founder of a new org holds in it (default "owner"). */
-    founderRole: { kind: "string", default: DEFAULT_FOUNDER_ROLE },
     /** The parameterless function-form `policy` that names who reads the
      *  member's `name` and `email`; spliced as `mask unless <Policy>()`. */
     profileReaders: { kind: "ref", of: "Policy", optional: true },
@@ -179,8 +150,7 @@ export default defineMacro({
       );
     }
     const readerName = readers.name;
-    const registry = ctx.facts.tenancyRegistry;
-    const n = names(host.name, registry);
+    const n = names(host.name);
     const uid = ctx.facts.userIdType;
     const mask = (): Expression => callExpr(readerName, []);
     const status = (member: string): Expression => memberAccess(nameRef(n.status), member);
@@ -231,67 +201,7 @@ export default defineMacro({
       ) as AggregateMember,
     ];
 
-    // The registry's repository, when this context declares one; else emitted.
-    const registryRepo = host.$container.members.find(
-      (m) => m.$type === "Repository" && m.aggregate.$refText === registry,
-    ) as { name: string } | undefined;
-    const registryRepoName = registryRepo?.name ?? plural(registry);
-    const founderRole = (ctx.args.founderRole as string | undefined) ?? DEFAULT_FOUNDER_ROLE;
-    if (founderRole === "")
-      return refuse(
-        diagMessage("loom.tenant-membership-founder-role-empty", { name: host.name }),
-        "loom.tenant-membership-founder-role-empty",
-      );
-
     const siblings: ContextMember[] = [
-      ...(registryRepo ? [] : [repositoryDecl(registryRepoName, registry)]),
-      eventDecl(n.founded, [field("org", idRef(registry)), field("founder", userType(uid))], {
-        crossTenant: true,
-      }),
-      criterionDecl(
-        n.registryCriterion,
-        [param("i", idRef(registry))],
-        registry,
-        binaryExpr(memberAccess(thisRef(), "id"), "==", nameRef("i")),
-      ),
-      channelDecl(n.foundedChannel, [n.founded], { delivery: "queue", retention: "work" }),
-      workflowDecl(n.founder, [
-        field("org", idRef(registry)),
-        workflowCreate(
-          [param("e", namedType(n.founded))],
-          [
-            letStmt(
-              "os",
-              ignoring(
-                memberAccess(nameRef(registryRepoName), "all", {
-                  call: true,
-                  args: [
-                    callExpr(n.registryCriterion, [{ value: memberAccess(nameRef("e"), "org") }]),
-                  ],
-                }),
-                "*",
-              ),
-            ),
-            forStmt("o", nameRef("os"), [
-              asTenantStmt(nameRef("o"), [
-                letStmt(
-                  "m",
-                  memberAccess(nameRef(host.name), "create", {
-                    call: true,
-                    namedArgs: [
-                      { name: "user", value: memberAccess(nameRef("e"), "founder") },
-                      { name: "role", value: stringLit(founderRole) },
-                      { name: "name", value: stringLit("") },
-                      { name: "email", value: nullLit() },
-                    ],
-                  }),
-                ),
-              ]),
-            ]),
-          ],
-          { correlation: memberAccess(nameRef("e"), "org") },
-        ),
-      ]),
       enumDecl(n.status, ["active", "left", "erased"]),
       aggregate(
         n.erasure,

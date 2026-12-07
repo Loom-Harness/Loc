@@ -170,6 +170,7 @@ export {
 export { type ByIdLoadScope, byIdLoadScope } from "./load-scope.js";
 export {
   type MembershipRolePlan,
+  membershipAdmitsSwitch,
   membershipRole,
   membershipRoleExemptRoutes,
 } from "./membership-role.js";

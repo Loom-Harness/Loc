@@ -22,7 +22,6 @@ import type {
   BuilderCall,
   CallArg,
   CanExpr,
-  Channel,
   CommandHandler,
   ContextMember,
   Create,
@@ -1959,27 +1958,6 @@ export function paren(inner: Expression): ParenExpr {
   return node;
 }
 
-/** `channel <name> { carries: <events…>  delivery: …  retention: … }` — the
- *  publisher-side transport contract of a context's events. */
-export function channelDecl(
-  name: string,
-  carries: readonly string[],
-  opts: { delivery?: "broadcast" | "queue"; retention?: "ephemeral" | "log" | "work" } = {},
-): Channel & ContextMember {
-  const origin = currentOrigin();
-  const node: Channel = tag(
-    mkAst<Channel>({
-      $type: "Channel",
-      name,
-      carries: carries.map((e) => linkableRef<EventDecl>(e)) as Channel["carries"],
-      ...(opts.delivery ? { delivery: opts.delivery } : {}),
-      ...(opts.retention ? { retention: opts.retention } : {}),
-    }),
-    origin,
-  );
-  return node as Channel & ContextMember;
-}
-
 /** `repository <name> for <aggregate> { }`. */
 export function repositoryDecl(name: string, aggregateName: string): Repository & ContextMember {
   const origin = currentOrigin();
@@ -2107,13 +2085,9 @@ export function asTenantStmt(row: Expression, body: Statement[]): AsTenantStmt {
 }
 
 /** Add the trailing `ignoring <capabilities…>` clause to a postfix chain
- *  (a repository read), widening it past those capabilities' query filters;
- *  `"*"` is `ignoring *`, which also drops the tenancy registry's self-scope. */
+ *  (a repository read), widening it past those capabilities' query filters. */
 export function ignoring(chain: PostfixChain, ...capabilities: string[]): PostfixChain {
-  for (const c of capabilities) {
-    if (c === "*") chain.bypassAll = true;
-    else chain.bypass.push(c);
-  }
+  chain.bypass.push(...capabilities);
   return chain;
 }
 
