@@ -72,7 +72,10 @@ export type PostFreezeConstruct =
   /** A `tenantMembership` aggregate: every request into an org needs the
    *  caller's active membership there, and `currentUser.role` is that
    *  membership's role, not a token claim (`src/ir/plan/membership-role.ts`). */
-  | "read:membershipRole@principal";
+  | "read:membershipRole@principal"
+  /** The tenancy registry's `create` raising a `crossTenant` event: it founds a
+   *  tenant, and the event carries no tenant of its own. */
+  | "emit:crossTenantFounding@registry";
 
 /** Every post-freeze construct, in a stable order. */
 export const POST_FREEZE_CONSTRUCTS: readonly PostFreezeConstruct[] = [
@@ -88,6 +91,7 @@ export const POST_FREEZE_CONSTRUCTS: readonly PostFreezeConstruct[] = [
   "gate:read@resource",
   "policy:crossTenantRung@context",
   "read:membershipRole@principal",
+  "emit:crossTenantFounding@registry",
 ];
 
 /** Pack primitive-template ids a post-freeze primitive adds.  A frozen pack

@@ -17,8 +17,14 @@ system Mem {
   subdomain Core {
     sensitivity { pii }
     context People {
-      aggregate Org with crudish {
+      aggregate Org {
         name: string
+        founder: string
+        create(name: string, founder: string) {
+          requires founder == currentUser.id
+          name := name
+          emit OrgFounded { org: id, founder: founder }
+        }
       }
 
       policy MemberProfileReader(): bool = currentUser.email != null
@@ -145,5 +151,14 @@ system Mem {
     let mine = api.people.listMyMembers()
     expect(mine.count()).toBe(1)
     expect(mine.first().org).toBe("globex")
+  }
+
+  test e2e "founding an org makes the founder its owner once the event is delivered" against d {
+    as { id: "fay", tenantId: "root", email: "fay@x.test" }
+    let o = api.orgs.create({ name: "Newco", founder: "fay" })
+    let mine = api.people.listMyMembers()
+    expect(mine.count()).toBe(1)
+    expect(mine.first().org).toBe(o.id)
+    expect(mine.first().role).toBe("owner")
   }
 }

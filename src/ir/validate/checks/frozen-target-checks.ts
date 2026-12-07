@@ -29,12 +29,13 @@ import { builtinNamesIn, withBuiltinsWhereLive } from "../../enrich/builtin-host
 import { appliesProducerPolicy, gatheredRead, subdomainLookup } from "../../plan/gathered-read.js";
 import { historySchemas, keepsHistory } from "../../plan/history-tables.js";
 import { membershipRole } from "../../plan/membership-role.js";
+import { isCrossTenantEvent } from "../../plan/tenant-scope.js";
 import { readsAfterDelete } from "../../plan/workflow-own-reads.js";
 import type { BoundedContextIR, DeployableIR, SystemIR, UiIR } from "../../types/loom-ir.js";
 import { entryResult } from "../../util/entry-result.js";
 import { forEachContextExpr } from "../../util/model-exprs.js";
 import { isPrincipalRoleRead } from "../../util/system-principal.js";
-import { walkWorkflowStmtsDeep } from "../../util/walk.js";
+import { walkStmtsDeep, walkWorkflowStmtsDeep } from "../../util/walk.js";
 import type { LoomDiagnostic } from "./diagnostic.js";
 import type { ConstructUse } from "./target-capability-checks.js";
 import { mountedUis } from "./ui-framework-checks.js";
@@ -276,6 +277,26 @@ export const POST_FREEZE_ROWS: Readonly<Record<PostFreezeConstruct, PostFreezeRo
       forEachContextExpr(ctx, ({ expr, source }) => {
         if (isPrincipalRoleRead(expr)) uses.push({ what: source, source });
       });
+      return uses;
+    },
+  },
+  "emit:crossTenantFounding@registry": {
+    label: "a tenancy registry `create` that raises a `crossTenant` event",
+    backend: (ctx, sys) => {
+      const registry = ctx.aggregates.find((a) => a.name === sys.tenancy?.registryName);
+      const uses: ConstructUse[] = [];
+      for (const create of registry?.creates ?? []) {
+        for (const top of create.statements) {
+          walkStmtsDeep(top, (s) => {
+            if (s.kind === "emit" && isCrossTenantEvent(s.eventName, ctx, sys))
+              uses.push({
+                what: `\`${s.eventName}\` from '${registry?.name}.${create.name}'`,
+                source: `${ctx.name}/${registry?.name}.${create.name}`,
+                origin: registry?.origin,
+              });
+          });
+        }
+      }
       return uses;
     },
   },

@@ -711,6 +711,20 @@ if (!(((await new CategoryRepository(db, events).existsForCategoryShareCreate0(I
 
 Into H: `user`, `role`, `name`, `email` (the last two `sensitive(pii)` and `mask unless P()`), `status: HStatus managed = active` (only `leave` and `erase` move it), a `create`, `operation leave()` (the member's own act) and `operation erase()` (blanks `name` and `email`, status `erased`). Beside H: `enum HStatus { active left erased }`, `aggregate HErasure crossTenant` (the data subject's request; its `create` emits `HUserErased`), `event HUserErased crossTenant`, a repository over H, `criterion HOfUser`, and `workflow HEraseEverywhere`, which reads the user's memberships `ignoring tenantOwned` and runs `erase()` on each inside `as tenant m { … }`. H also carries `derived org: string = tenantId` (the row's tenant on the wire), and the context gets `queryHandler ListMy<Hs>(): H[]` — the caller's own active memberships in every tenant, read `ignoring tenantOwned` for an org switcher — which the author mounts with `route GET "/…" -> Ctx.ListMy<Hs>` on an `api`; on node a signed-in caller with no membership in the operating org still reaches that feed and `GET /api/auth/me` (`currentUser.role` reads null there), and no other route.
 
+**The founder's membership.** A new org is founded by the tenancy registry's `create`, which the author writes to raise the `crossTenant` event `RFounded` (R is the registry) carrying the founder; the registry's `create` is the one place a tenant-less request may raise a `crossTenant` event. `tenantMembership` emits `event RFounded crossTenant { org: R id  founder: <user id> }`, a durable channel that carries it (`retention: work`), `criterion RWithId` and `workflow HFounder`, which reacts to the event keyed by the new org and, inside `as tenant o { … }`, creates the founder's membership there with role `"owner"` (`founderRole: "<name>"` renames it) and an empty `name` and null `email`. The membership therefore exists once the relay has delivered the event, not in the founding request, so the founder reads it from `ListMy<Hs>` a moment after the create answers. A registry whose `create` does not raise `RFounded` is refused (`loom.tenant-membership-registry-not-founding`), as is an empty `founderRole` (`loom.tenant-membership-founder-role-empty`); the registry's repository is reused when its context declares one, else emitted.
+
+```ddd
+aggregate Org {
+  name: string
+  founder: string
+  create(name: string, founder: string) {
+    requires founder == currentUser.id
+    name := name
+    emit OrgFounded { org: id, founder: founder }
+  }
+}
+```
+
 `P` is the author's own parameterless function policy and is not emitted: a served sensitive field must say who reads it, and `mask unless` reads only `currentUser`.
 
 | Situation | Diagnostic |
@@ -718,6 +732,8 @@ Into H: `user`, `role`, `name`, `email` (the last two `sensitive(pii)` and `mask
 | `tenantMembership` in a system with no `tenancy by … of <Registry>` | `loom.tenant-membership-no-tenancy` |
 | `tenantMembership` on an aggregate that is not `tenantOwned` | `loom.tenant-membership-not-tenant-owned` |
 | `tenantMembership` without `profileReaders` | `loom.tenant-membership-no-readers` |
+| `tenantMembership` where the tenancy registry's `create` does not raise `RFounded` | `loom.tenant-membership-registry-not-founding` |
+| `tenantMembership(founderRole: "")` | `loom.tenant-membership-founder-role-empty` |
 
 ### `read` — who may read an aggregate
 
@@ -984,7 +1000,7 @@ workflow nightly {
 }
 ```
 
-A `crossTenant` event is raised only by its timer, an operation of a `crossTenant` aggregate, or a reaction to another `crossTenant` event; no ui listens to one.
+A `crossTenant` event is raised only by its timer, an operation of a `crossTenant` aggregate, the `create` of the tenancy registry (which founds a tenant), or a reaction to another `crossTenant` event; no ui listens to one.
 
 | Situation | Diagnostic |
 | --- | --- |

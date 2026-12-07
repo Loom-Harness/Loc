@@ -883,8 +883,9 @@ that calls itself is `loom.policy-fn-cycle`.
 
 An event is a **tenant event**: it carries the tenant of the row it is raised
 on, else the raiser's. `event X crossTenant { … }` declares one that carries no
-tenant, raised only by its timer, an operation of a `crossTenant` aggregate, or
-a reaction to another `crossTenant` event (`loom.cross-tenant-event-raised`);
+tenant, raised only by its timer, an operation of a `crossTenant` aggregate,
+the `create` of the tenancy registry (which founds a tenant), or a reaction to
+another `crossTenant` event (`loom.cross-tenant-event-raised`);
 no ui listens to one (`loom.cross-tenant-event-ui`).
 
 A reaction to a timer tick or a `crossTenant` event is **tenant-less**: it runs

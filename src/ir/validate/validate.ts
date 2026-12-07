@@ -157,6 +157,7 @@ import {
 } from "./checks/table-name-checks.js";
 import { validateTargetCapabilities } from "./checks/target-capability-checks.js";
 import { validateTenancy } from "./checks/tenancy-checks.js";
+import { validateTenantMembership } from "./checks/tenant-membership-checks.js";
 import { validateTenantScopes } from "./checks/tenant-scope-checks.js";
 import {
   validateAggregateTestBodies,
@@ -362,6 +363,9 @@ export function validateLoomModel(
     // Tenant-less bodies do tenant work only inside `as tenant o { … }`, and
     // `crossTenant` events stay in platform places.
     validateTenantScopes(sys, diags);
+    // A tenant membership aggregate writes the founder's membership from the
+    // event the registry's `create` raises.
+    validateTenantMembership(sys, diags);
     // Advisory index-suggestion lint (uniqueness-and-indexes.md §11,
     // D-INDEX-SUGGEST) — WARNING-severity `loom.index-suggestion` for a
     // query-filtered column with no covering index.  Never auto-derives; rides
