@@ -151,7 +151,7 @@ export default defineMacro({
         sensitive: ["pii"],
         maskUnless: mask(),
       }),
-      field("status", namedType(n.status), { default: status("active") }),
+      field("status", namedType(n.status), { access: "managed", default: status("active") }),
       create(
         [
           param("user", userType(uid)),
