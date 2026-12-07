@@ -23,6 +23,8 @@ export const segments = [
 ] as const;
 
 export const messages = {
+  "loom.ui-event-single-replica": (p: { ui: unknown; event: unknown }) =>
+    `ui '${p.ui}' listens to '${p.event}', which no broadcast channel bound to a broker carries, so it reaches only the browsers connected to the replica that raised it.  With more than one replica, carry it on a \`delivery: broadcast\` channel, bind that channel to a broker storage with a \`channelSource\`, and list it in the deployable's \`channels:\`.`,
   // ----------------------------------------------------------------------
   // src/language/validators/a11y.ts
   // ----------------------------------------------------------------------

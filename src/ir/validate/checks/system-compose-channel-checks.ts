@@ -8,6 +8,7 @@
 import { diagMessage } from "../../../diagnostics/messages.js";
 import { platformOwnsBackend } from "../../../language/validators/data/platform-rules.js";
 import { snake } from "../../../util/naming.js";
+import { browserBackplaneEvents } from "../../plan/channel-bindings.js";
 import type { BoundedContextIR, DeployableIR, SubdomainIR, SystemIR } from "../../types/loom-ir.js";
 import { consumedEventNames } from "../../util/channel-consumption.js";
 import type { LoomDiagnostic } from "./diagnostic.js";
@@ -284,6 +285,33 @@ export function validateRelayTargetNotSubscribed(sys: SystemIR, diags: LoomDiagn
           source: d.name,
         });
       }
+    }
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Browser backplane (ruling 797) — a ui listener reaches browsers on every
+// replica only through a `delivery: broadcast` channel bound to a broker by a
+// listed `channelSource`.  Without one the event reaches only the browsers of
+// the replica that raised it: legal, and warned.
+// ---------------------------------------------------------------------------
+
+export function validateBrowserBackplane(sys: SystemIR, diags: LoomDiagnostic[]): void {
+  const everywhere = browserBackplaneEvents(sys);
+  for (const ui of sys.uis ?? []) {
+    const warned = new Set<string>();
+    for (const n of ui.notifications ?? []) {
+      if (everywhere.has(n.eventType) || warned.has(n.eventType)) continue;
+      warned.add(n.eventType);
+      diags.push({
+        severity: "warning",
+        code: "loom.ui-event-single-replica",
+        message: diagMessage("loom.ui-event-single-replica", {
+          ui: ui.name,
+          event: n.eventType,
+        }),
+        source: `${sys.name}/${ui.name}`,
+      });
     }
   }
 }
