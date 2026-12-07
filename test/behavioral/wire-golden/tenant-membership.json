@@ -443,6 +443,264 @@
     },
     {
       "seq": 36,
+      "method": "POST",
+      "path": "/api/members",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 37,
+      "method": "POST",
+      "path": "/api/members/{id}/rename",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 38,
+      "method": "GET",
+      "path": "/api/members/{id}/history",
+      "status": 200,
+      "body": [
+        {
+          "action": "create",
+          "actor": {
+            "causedBy": null,
+            "homeOrg": "acme",
+            "id": "<volatile:key>",
+            "isSystem": false,
+            "kind": "member",
+            "name": "Admin",
+            "operatingOrg": "acme",
+            "permissions": null,
+            "role": null
+          },
+          "at": "<timestamp>",
+          "auditId": "<volatile:key>",
+          "changes": [
+            {
+              "after": "tess",
+              "before": null,
+              "field": "user"
+            },
+            {
+              "after": "admin",
+              "before": null,
+              "field": "role"
+            },
+            {
+              "after": "",
+              "before": null,
+              "field": "org"
+            },
+            {
+              "after": null,
+              "before": null,
+              "field": "name"
+            }
+          ],
+          "correlationId": "<volatile:key>",
+          "operationId": "<volatile:key>"
+        },
+        {
+          "action": "rename",
+          "actor": {
+            "causedBy": null,
+            "homeOrg": "acme",
+            "id": "<volatile:key>",
+            "isSystem": false,
+            "kind": "member",
+            "name": "Tessa",
+            "operatingOrg": "acme",
+            "permissions": null,
+            "role": null
+          },
+          "at": "<timestamp>",
+          "auditId": "<volatile:key>",
+          "changes": [
+            {
+              "after": null,
+              "before": null,
+              "field": "name"
+            }
+          ],
+          "correlationId": "<volatile:key>",
+          "operationId": "<volatile:key>"
+        }
+      ]
+    },
+    {
+      "seq": 39,
+      "method": "GET",
+      "path": "/api/members/{id}/history",
+      "status": 200,
+      "body": [
+        {
+          "action": "create",
+          "actor": {
+            "causedBy": null,
+            "homeOrg": "acme",
+            "id": "<volatile:key>",
+            "isSystem": false,
+            "kind": "member",
+            "name": null,
+            "operatingOrg": "acme",
+            "permissions": null,
+            "role": null
+          },
+          "at": "<timestamp>",
+          "auditId": "<volatile:key>",
+          "changes": [
+            {
+              "after": "tess",
+              "before": null,
+              "field": "user"
+            },
+            {
+              "after": "admin",
+              "before": null,
+              "field": "role"
+            },
+            {
+              "after": "",
+              "before": null,
+              "field": "org"
+            }
+          ],
+          "correlationId": "<volatile:key>",
+          "operationId": "<volatile:key>"
+        },
+        {
+          "action": "rename",
+          "actor": {
+            "causedBy": null,
+            "homeOrg": "acme",
+            "id": "<volatile:key>",
+            "isSystem": false,
+            "kind": "member",
+            "name": null,
+            "operatingOrg": "acme",
+            "permissions": null,
+            "role": null
+          },
+          "at": "<timestamp>",
+          "auditId": "<volatile:key>",
+          "changes": [],
+          "correlationId": "<volatile:key>",
+          "operationId": "<volatile:key>"
+        }
+      ]
+    },
+    {
+      "seq": 40,
+      "method": "POST",
+      "path": "/api/member_erasures",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 41,
+      "method": "GET",
+      "path": "/api/members/{id}/history",
+      "status": 200,
+      "body": [
+        {
+          "action": "create",
+          "actor": {
+            "causedBy": null,
+            "homeOrg": "acme",
+            "id": "<volatile:key>",
+            "isSystem": false,
+            "kind": "member",
+            "name": "Admin",
+            "operatingOrg": "acme",
+            "permissions": null,
+            "role": null
+          },
+          "at": "<timestamp>",
+          "auditId": "<volatile:key>",
+          "changes": [
+            {
+              "after": "tess",
+              "before": null,
+              "field": "user"
+            },
+            {
+              "after": "admin",
+              "before": null,
+              "field": "role"
+            },
+            {
+              "after": "",
+              "before": null,
+              "field": "org"
+            },
+            {
+              "after": null,
+              "before": null,
+              "field": "name"
+            }
+          ],
+          "correlationId": "<volatile:key>",
+          "operationId": "<volatile:key>"
+        },
+        {
+          "action": "rename",
+          "actor": {
+            "causedBy": null,
+            "homeOrg": "acme",
+            "id": "<volatile:key>",
+            "isSystem": false,
+            "kind": "unknown",
+            "name": null,
+            "operatingOrg": "acme",
+            "permissions": null,
+            "role": null
+          },
+          "at": "<timestamp>",
+          "auditId": "<volatile:key>",
+          "changes": [
+            {
+              "after": null,
+              "before": null,
+              "field": "name"
+            }
+          ],
+          "correlationId": "<volatile:key>",
+          "operationId": "<volatile:key>"
+        },
+        {
+          "action": "erase",
+          "actor": {
+            "causedBy": null,
+            "homeOrg": "acme",
+            "id": "<volatile:key>",
+            "isSystem": false,
+            "kind": "unknown",
+            "name": null,
+            "operatingOrg": "acme",
+            "permissions": null,
+            "role": null
+          },
+          "at": "<timestamp>",
+          "auditId": "<volatile:key>",
+          "changes": [
+            {
+              "after": null,
+              "before": null,
+              "field": "name"
+            }
+          ],
+          "correlationId": "<volatile:key>",
+          "operationId": "<volatile:key>"
+        }
+      ]
+    },
+    {
+      "seq": 42,
       "method": "PATCH",
       "path": "/api/members",
       "status": 405,
@@ -456,7 +714,7 @@
       }
     },
     {
-      "seq": 37,
+      "seq": 43,
       "method": "GET",
       "path": "/__loom_no_such_path",
       "status": 404,
@@ -470,7 +728,7 @@
       }
     },
     {
-      "seq": 38,
+      "seq": 44,
       "method": "POST",
       "path": "/api/members",
       "status": 400,
@@ -484,7 +742,7 @@
       }
     },
     {
-      "seq": 39,
+      "seq": 45,
       "method": "GET",
       "path": "/api/auth/me",
       "status": 200,
@@ -496,7 +754,7 @@
       }
     },
     {
-      "seq": 40,
+      "seq": 46,
       "method": "POST",
       "path": "/api/members/{id}/leave",
       "status": 404,
@@ -513,7 +771,7 @@
       }
     },
     {
-      "seq": 41,
+      "seq": 47,
       "method": "POST",
       "path": "/api/members/{id}/leave",
       "status": 404,
@@ -530,7 +788,7 @@
       }
     },
     {
-      "seq": 42,
+      "seq": 48,
       "method": "POST",
       "path": "/api/members/{id}/leave",
       "status": 404,
@@ -547,7 +805,7 @@
       }
     },
     {
-      "seq": 43,
+      "seq": 49,
       "method": "POST",
       "path": "/api/members/{id}/rename",
       "status": 422,
@@ -568,7 +826,7 @@
       }
     },
     {
-      "seq": 44,
+      "seq": 50,
       "method": "POST",
       "path": "/api/members",
       "status": 201,
@@ -577,7 +835,7 @@
       }
     },
     {
-      "seq": 45,
+      "seq": 51,
       "method": "POST",
       "path": "/api/members/{id}/leave",
       "status": 403,
@@ -591,7 +849,7 @@
       }
     },
     {
-      "seq": 46,
+      "seq": 52,
       "method": "POST",
       "path": "/api/members/{id}/leave",
       "status": 403,
@@ -605,7 +863,7 @@
       }
     },
     {
-      "seq": 47,
+      "seq": 53,
       "method": "POST",
       "path": "/api/member_erasures",
       "status": 403,
@@ -619,7 +877,7 @@
       }
     },
     {
-      "seq": 48,
+      "seq": 54,
       "method": "POST",
       "path": "/api/member_erasures",
       "status": 403,

@@ -40,6 +40,7 @@ import { MIGRATOR_IMPORT, SCHEMA_AGREEMENT_IMPORT, applyMigrationsStmt, schemaAg
 import { optInTestReset } from "./proc.mjs";
 import { startSidecars } from "../support/fakes/index.mjs";
 import { runDeadLetterChecks } from "./dead-letters.mjs";
+import { runHistoryActorChecks } from "./history-actors.mjs";
 import { runDeliveryChecks } from "./delivery-relay.mjs";
 import { runApiCallStepChecks } from "./api-call-steps.mjs";
 import { runWorkflowRunChecks } from "./workflow-runs.mjs";
@@ -551,6 +552,18 @@ if (only.length === 0 || only.includes("delivery-relay")) {
 if (only.length === 0 || only.includes("dead-letters")) {
   process.stdout.write("\n▶ dead-letters\n");
   const checks = await runDeadLetterChecks();
+  for (const c of checks) {
+    process.stdout.write(`  ${c.ok ? "✓" : "✗"} ${c.name}\n`);
+    if (!c.ok) process.stdout.write(`      ${JSON.stringify(c.detail)}\n`);
+  }
+  if (checks.length === 0 || checks.some((c) => !c.ok)) deliveryFailed = 1;
+}
+
+// The history actors' runtime checks (history-actors.mjs): the pseudonym arm
+// needs the org-switch headers, which no `test e2e` block can send.
+if (only.length === 0 || only.includes("history-actors")) {
+  process.stdout.write("\n▶ history-actors\n");
+  const checks = await runHistoryActorChecks();
   for (const c of checks) {
     process.stdout.write(`  ${c.ok ? "✓" : "✗"} ${c.name}\n`);
     if (!c.ok) process.stdout.write(`      ${JSON.stringify(c.detail)}\n`);

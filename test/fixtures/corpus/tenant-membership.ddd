@@ -9,6 +9,15 @@
 // there is refused on every request, except the own-memberships feed and the
 // session probe, which read the role as null.  Each org's first administrator is seeded:
 // the membership table cannot bootstrap itself.
+//
+// A membership is `audited`, and its history names each entry's actor when it
+// is READ, from the viewed tenant's membership rows: a member by name (masked
+// as the profile is), anyone else as the stored copy with no name.  The name is
+// never in the audit row.  An actor from outside the tenant's top org is shown
+// as a pseudonym.  The entry's `actor` is an open object the `test e2e`
+// vocabulary cannot read into, and the pseudonym arm needs an org switch it
+// cannot send; the wire golden holds the resolved actors of the reads below, and
+// `test/behavioral/history-actors.mjs` asserts each arm on the raw body.
 system Mem {
   user { id: string  tenantId: string  email: string? }
 
@@ -28,7 +37,7 @@ system Mem {
       }
 
       policy MemberProfileReader(): bool = currentUser.email != null
-      aggregate Member with tenantOwned, tenantMembership(profileReaders: MemberProfileReader) {
+      aggregate Member audited with tenantOwned, tenantMembership(profileReaders: MemberProfileReader) {
         operation rename(to: string) {
           requires currentUser.role == "admin"
           name := to
@@ -160,5 +169,20 @@ system Mem {
     expect(mine.count()).toBe(1)
     expect(mine.first().org).toBe(o.id)
     expect(mine.first().role).toBe("owner")
+  }
+
+  test e2e "history reads for a member, for a masked caller and after the actor's membership is erased" against d {
+    as { id: "admin", tenantId: "acme", email: "a@acme.test" }
+    let t = api.members.create({ user: "tess", role: "admin", name: "Tess", email: null })
+    as { id: "tess", tenantId: "acme", email: "tess@x.test" }
+    api.members.rename(t, { to: "Tessa" })
+    as { id: "admin", tenantId: "acme", email: "a@acme.test" }
+    expect(api.members.history(t).count).toBe(2)
+    as { id: "anon", tenantId: "acme" }
+    expect(api.members.history(t).count).toBe(2)
+    as { id: "tess", tenantId: "acme", email: "tess@x.test" }
+    api.memberErasures.create({ user: "tess" })
+    as { id: "admin", tenantId: "acme", email: "a@acme.test" }
+    expect(api.members.history(t).where(e => e.action == "rename").count).toBe(1)
   }
 }
