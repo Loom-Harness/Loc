@@ -17,6 +17,7 @@ export const segments = [
   "cross",
   "shareable",
   "share",
+  "access",
 ] as const;
 
 export const messages = {
@@ -132,6 +133,26 @@ export const messages = {
     `\`create(name: string, founder: string) { requires founder == currentUser.id  …  ` +
     `emit ${p.event} { org: id, founder: founder } }\` (with a \`founder: string\` field).  ` +
     `A \`crudish\` create raises nothing.`,
+  // ----------------------------------------------------------------------
+  // `accessRecord` — src/ir/validate/checks/access-record-checks.ts
+  // ----------------------------------------------------------------------
+  "loom.access-record-required": (p: { registry: unknown }) =>
+    `the tenancy registry '${p.registry}' has a \`crossTenant\` read rung, so a caller it admits may switch the ` +
+    `operating org to an org outside its own top-level org, and no aggregate records those switches.  ` +
+    `Declare one: \`aggregate AccessRecord with tenantOwned, accessRecord { }\`, with a \`policy { read AccessRecord ` +
+    `requires … }\` that names who may read it.`,
+  "loom.access-record-not-tenant-owned": (p: { name: unknown }) =>
+    `aggregate '${p.name}' is an \`accessRecord\` but not \`tenantOwned\`: the record is written in the org the caller ` +
+    `switched into, and that org is the row's tenant.  Add \`with tenantOwned\`, or drop \`accessRecord\`.`,
+  "loom.access-record-wrong-context": (p: {
+    name: unknown;
+    context: unknown;
+    registry: unknown;
+    registryContext: unknown;
+  }) =>
+    `aggregate '${p.name}' is an \`accessRecord\` in context '${p.context}', but the tenancy registry '${p.registry}' ` +
+    `is in '${p.registryContext}': the switch gate writes the record on the deployable that hosts the registry.  ` +
+    `Move '${p.name}' into '${p.registryContext}'.`,
   "loom.share-host-bypass": (p: {
     deployable: unknown;
     projection: unknown;

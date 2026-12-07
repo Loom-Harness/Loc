@@ -854,3 +854,12 @@ this._underOrg = (currentUser.operatingAncestors).includes(org);
 ```
 
 `org` and `ancestors` are the only members, and they are backend-only (`loom.org-context-surface`); a read needs `auth: required` on every backend deployable hosting it (`loom.org-context-gate-unmet`). `ancestors` needs the registry's table: a deployable that does not host the registry's context cannot read it (`loom.tenancy-registry-remote-unsupported`), and neither can an event reactor (`loom.org-context-ancestors-in-reactor`). The gate table and the per-backend seams are in [`../tenancy.md`](../tenancy.md#organizationcontext--the-operating-scope-and-its-switch-gate).
+
+### The access reason and the access record
+
+A switch to an org outside the caller's own top-level org needs an `x-access-reason` header (400 without one) and writes an `accessRecord` row, per actor, reason and UTC day, in the operating org. A system whose registry has a `crossTenant` rung declares that aggregate (`loom.access-record-required`); it is `tenantOwned` (`loom.access-record-not-tenant-owned`) and lives in the registry's context (`loom.access-record-wrong-context`). The rules, the generated middleware and the write are in [`../tenancy.md`](../tenancy.md#the-access-reason-and-the-access-record).
+
+```ddd
+aggregate AccessRecord with tenantOwned, accessRecord { }
+policy { allow crossTenant on Org when currentUser.role == "support" }
+```

@@ -1071,3 +1071,77 @@ organization, not a 500. The runtime proof is the `org-context` leg of
 admitted and a refused switch, the stamp and reads on the operating org, the
 ancestors before and after an authored move, and a deliberate cycle that still
 answers.
+
+## The access reason and the access record
+
+A switch of the operating org to an org **outside the caller's own top-level org**
+(the root of the registry tree above the caller's home org) needs a reason and
+leaves a record. Which switches can reach outside the tree is the registry's
+read scope: the switch admits an org the caller can read there, and a
+`crossTenant` rung on the registry (`allow crossTenant on <Registry> when …`)
+lets the callers its `when` admits read, and so switch into, every org. A system
+with such a rung must declare an aggregate that implements the prelude
+capability `accessRecord` (`loom.access-record-required`), is `tenantOwned`
+(`loom.access-record-not-tenant-owned`) and lives in the registry's context
+(`loom.access-record-wrong-context`), because the gate writes it where the
+registry is hosted.
+
+```ddd
+aggregate Org with crudish { name: string  implements tenantRegistry }
+aggregate AccessRecord with tenantOwned, accessRecord { }
+policy {
+  allow crossTenant on Org when currentUser.role == "support"
+  read AccessRecord requires currentUser.role == "admin" || currentUser.role == "support"
+}
+```
+
+`accessRecord` contributes `actor` (the caller's id), `reason`, `firstSeen`,
+`lastSeen` and `count`, all `managed`; the operating org is the row's tenant.
+Who reads the records is the author's own `policy`, as above.
+
+On node the auth middleware, after it admits the switch and before any handler
+runs:
+
+- a switch inside the caller's own top-level org, or none, needs no reason and
+  writes nothing. The two orgs share a top-level org exactly when their ancestor
+  sets (`organizationContext.ancestors`' walk) meet; an org the registry does not
+  hold is outside every tree;
+- otherwise `x-access-reason` must be non-empty after trimming and at most 200
+  characters, else the request answers 400 (`application/problem+json`, code
+  `problem.malformed-body`) and nothing is written;
+- the gate then writes the record: one row per actor, reason and UTC day in the
+  operating org. A repeat switch the same day with the same reason sets
+  `lastSeen` and adds one to `count`.
+
+```http
+GET /api/access_records  (x-org-context: <org under another top org>)   → 400, no reason
+GET /api/access_records  (x-org-context: …, x-access-reason: audit)     → 200, one row, count 1
+the same request again, the same day                                     → one row, count 2
+x-access-reason: billing                                                 → a second row
+x-org-context: <a child of the caller's own org>                         → 200, no row
+```
+
+```ts
+// auth/middleware.ts (generated)
+if (operatingOrg !== homeOrg && (await leavesTopOrg(homeOrg, operatingOrg))) {
+  const reason = (c.req.header("x-access-reason") ?? "").trim();
+  if (reason === "" || reason.length > ACCESS_REASON_MAX_LENGTH) return accessReasonRefused(c);
+  await recordAccess(String(claims.id), operatingOrg, reason);
+}
+```
+
+The write is one transaction: an advisory lock on the (org, actor, reason, UTC
+day) key, an `UPDATE` of the day's row, and an `INSERT` only when the `UPDATE`
+found none. The row has no unique index to arbitrate on, so the lock is what
+keeps two concurrent first switches from making two rows. Fields of the host the
+capability does not provide must be optional or defaulted, since the gate writes
+the row directly. An in-system call forwards `x-access-reason` with
+`x-org-context`. The frozen backends refuse the aggregate
+(`loom.target-frozen-unsupported`). The runtime proof is the `accessRecord` case of
+the node `org-context` leg of `tenancy-e2e` (`npm run test:tenancy-org-context`).
+
+| Code | When |
+|---|---|
+| `loom.access-record-required` | the registry has a `crossTenant` rung and no aggregate implements `accessRecord` |
+| `loom.access-record-not-tenant-owned` | the `accessRecord` aggregate is not `tenantOwned` |
+| `loom.access-record-wrong-context` | the `accessRecord` aggregate is not in the registry's context |

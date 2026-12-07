@@ -8,6 +8,7 @@ import { platformSource } from "../fixtures/corpus/backends.js";
 import { mixDepsGet, mixLocalInstall } from "./support/mix-retry.js";
 import { installGeneratedProject } from "./support/npm-install.js";
 import {
+  assertAccessRecord,
   assertOrgContextGate,
   assertShareable,
   freePort,
@@ -268,6 +269,16 @@ for (const [platform, spec] of Object.entries(BOOTS)) {
           assertOrgContextGate(base, pg, log),
         );
       }, 900_000);
+      // The access record is rendered on node only (the other backends refuse it).
+      it.skipIf(platform !== "node")(
+        "accessRecord: a switch outside the top org needs a reason and is recorded once per actor, reason and day",
+        async () => {
+          await bootAndAssert(platform, spec, "access-record", (base, pg) =>
+            assertAccessRecord(base, pg),
+          );
+        },
+        900_000,
+      );
       it("shareable: org / subtree / user grants, write shares, revoke, a move, a mask", async () => {
         await bootAndAssert(platform, spec, "shareable", (base) => assertShareable(base));
       }, 900_000);

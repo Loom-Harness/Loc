@@ -55,6 +55,11 @@ import { numericEncode } from "../../../generator/_numeric/target.js";
 import { BOOT_DB_RETRY } from "../../../generator/_obs/boot-db-retry.js";
 import { renderHonoBaseLogCall } from "../../../generator/_obs/render-hono.js";
 import {
+  accessRecordParams,
+  accessRecordStatements,
+  accessRecordTableSql,
+} from "../../../generator/_persistence/access-record-sql.js";
+import {
   registryAncestorsSql,
   registryTableSql,
 } from "../../../generator/_persistence/registry-walk.js";
@@ -2027,6 +2032,9 @@ export function generateTypeScriptForContexts(
       out.get("http/projections.ts") ?? "",
     ),
     orgRegistry: authRequired ? hostedOrgRegistry(system.sys, system.deployable) : undefined,
+    accessRecordTable: authRequired
+      ? hostedAccessRecordTable(system.sys, system.deployable)
+      : undefined,
   };
   out.set("boot.ts", renderProjectBootTs(entryConfig));
   out.set("index.ts", renderProjectIndexTs(entryConfig));
@@ -2495,6 +2503,15 @@ interface ProjectEntryConfig {
     /** The quoted, schema-qualified registry table. */
     readonly tableSql: string;
   };
+  /** The quoted, schema-qualified access-record table, when the switch gate
+   *  records a switch outside the caller's top org: boot binds the write. */
+  readonly accessRecordTable?: string;
+}
+
+/** The access-record table the switch gate writes — present only where the gate
+ *  hosts the registry (the record lives in the registry's context). */
+function hostedAccessRecordTable(sys: SystemIR, dep: DeployableIR): string | undefined {
+  return orgContextPlan(sys, dep.contextNames).registry ? accessRecordTableSql(sys) : undefined;
 }
 
 /** The registry the switch gate reads on this deployable — present only when
@@ -2590,6 +2607,46 @@ function renderProjectBootTs(cfg: ProjectEntryConfig): string {
   // so the registry's own read rules decide which orgs a caller may switch
   // into.  `ancestors` is the shared recursive walk (`registry-walk.ts`).  A
   // value that is not a uuid names no registry row; it never reaches the db.
+  // The access-record write (`src/generator/_persistence/access-record-sql.ts`):
+  // one transaction holding an advisory lock on the (org, actor, reason, UTC day)
+  // key, so two concurrent first switches of a day make one row.
+  const accessRecorderRegistration: string[] = (() => {
+    if (!cfg.accessRecordTable) return [];
+    const st = accessRecordStatements(cfg.accessRecordTable);
+    const drizzleText = (t: string): string => t.replace(/\{(org|actor|reason)\}/g, "${$1}");
+    const mikroText = (t: string): string => t.replace(/\{(org|actor|reason)\}/g, "?");
+    const mikroArgs = (t: string): string => `[${accessRecordParams(t).join(", ")}]`;
+    const body = usingMikro
+      ? [
+          "    await db.fork().transactional(async (em) => {",
+          "      const conn = em.getConnection();",
+          "      const trx = em.getTransactionContext();",
+          `      await conn.execute(${JSON.stringify(mikroText(st.lock))}, ${mikroArgs(st.lock)}, "run", trx);`,
+          `      const updated = (await conn.execute(${JSON.stringify(mikroText(st.update))}, ${mikroArgs(st.update)}, "all", trx)) as unknown[];`,
+          "      if (updated.length === 0) {",
+          `        await conn.execute(${JSON.stringify(mikroText(st.insert))}, ${mikroArgs(st.insert)}, "run", trx);`,
+          "      }",
+          "    });",
+        ]
+      : [
+          "    await db.transaction(async (tx) => {",
+          `      await tx.execute(${T.sql}\`${drizzleText(st.lock)}\`);`,
+          `      const updated = (await tx.execute(${T.sql}\`${drizzleText(st.update)}\`)) as unknown as { rows: unknown[] };`,
+          "      if (updated.rows.length === 0) {",
+          `        await tx.execute(${T.sql}\`${drizzleText(st.insert)}\`);`,
+          "      }",
+          "    });",
+        ];
+    return [
+      "",
+      "// A switch outside the caller's top org writes the access record.",
+      `${ref(tsNamed("~/auth/middleware", "registerAccessRecorder"))}({`,
+      "  async record(actor, org, reason) {",
+      ...body,
+      "  },",
+      "});",
+    ];
+  })();
   const orgRegistryRegistration = !cfg.orgRegistry
     ? ""
     : (() => {
@@ -2619,6 +2676,7 @@ function renderProjectBootTs(cfg: ProjectEntryConfig): string {
           `    return ${walkCall};`,
           "  },",
           "});",
+          ...accessRecorderRegistration,
           "",
         ].join("\n");
       })();

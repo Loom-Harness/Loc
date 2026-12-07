@@ -1,6 +1,7 @@
 import type { DesignPackInspector } from "../../util/design-pack-defects.js";
 import type { BoundedContextIR, EnrichedLoomModel, SystemIR } from "../types/loom-ir.js";
 import { allContexts } from "../types/loom-ir.js";
+import { validateAccessRecord } from "./checks/access-record-checks.js";
 import { validateAggregateConstructible } from "./checks/aggregate-constructible-checks.js";
 import { validateAnonymousRoutes } from "./checks/anonymous-route-checks.js";
 import {
@@ -366,6 +367,8 @@ export function validateLoomModel(
     // A tenant membership aggregate writes the founder's membership from the
     // event the registry's `create` raises.
     validateTenantMembership(sys, diags);
+    // The switch outside the caller's top org leaves an access record.
+    validateAccessRecord(sys, diags);
     // Advisory index-suggestion lint (uniqueness-and-indexes.md §11,
     // D-INDEX-SUGGEST) — WARNING-severity `loom.index-suggestion` for a
     // query-filtered column with no covering index.  Never auto-derives; rides

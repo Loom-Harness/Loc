@@ -75,7 +75,11 @@ export type PostFreezeConstruct =
   | "read:membershipRole@principal"
   /** The tenancy registry's `create` raising a `crossTenant` event: it founds a
    *  tenant, and the event carries no tenant of its own. */
-  | "emit:crossTenantFounding@registry";
+  | "emit:crossTenantFounding@registry"
+  /** An `accessRecord` aggregate: a switch of the operating org outside the
+   *  caller's top-level org needs a reason and writes the record
+   *  (`src/ir/plan/access-record.ts`). */
+  | "aggregate:accessRecord@context";
 
 /** Every post-freeze construct, in a stable order. */
 export const POST_FREEZE_CONSTRUCTS: readonly PostFreezeConstruct[] = [
@@ -92,6 +96,7 @@ export const POST_FREEZE_CONSTRUCTS: readonly PostFreezeConstruct[] = [
   "policy:crossTenantRung@context",
   "read:membershipRole@principal",
   "emit:crossTenantFounding@registry",
+  "aggregate:accessRecord@context",
 ];
 
 /** Pack primitive-template ids a post-freeze primitive adds.  A frozen pack

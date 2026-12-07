@@ -609,6 +609,46 @@ const FIRING_FIXTURES: Record<string, string> = {
     }
     aggregate Customer extends Party with crudish { creditLimit: int }
     repository Customers for Customer`),
+  // An `accessRecord` that is not `tenantOwned`: the record's tenant is the operating org.
+  "loom.access-record-not-tenant-owned": `
+system S {
+  user { id: guid  tenantId: string  role: string }
+  tenancy by user.tenantId of Org
+  subdomain M { context C {
+    aggregate Org with crudish { name: string  implements tenantRegistry }
+    aggregate Note with tenantOwned, crudish { text: string }
+    policy { allow crossTenant on Org when currentUser.role == "support"  write Org requires true }
+    aggregate Record with accessRecord { }
+    policy { read Record requires true }
+  } }
+}`,
+  // A `crossTenant` rung on the registry lets a caller switch outside its top org, and nothing records it.
+  "loom.access-record-required": `
+system S {
+  user { id: guid  tenantId: string  role: string }
+  tenancy by user.tenantId of Org
+  subdomain M { context C {
+    aggregate Org with crudish { name: string  implements tenantRegistry }
+    aggregate Note with tenantOwned, crudish { text: string }
+    policy { allow crossTenant on Org when currentUser.role == "support"  write Org requires true }
+
+  } }
+}`,
+  // An `accessRecord` outside the registry's context: the gate writes it where the registry is hosted.
+  "loom.access-record-wrong-context": `
+system S {
+  user { id: guid  tenantId: string  role: string }
+  tenancy by user.tenantId of Org
+  subdomain M { context C {
+    aggregate Org with crudish { name: string  implements tenantRegistry }
+    aggregate Note with tenantOwned, crudish { text: string }
+    policy { allow crossTenant on Org when currentUser.role == "support"  write Org requires true }
+  } }
+  subdomain N { context D {
+    aggregate Record with tenantOwned, accessRecord { }
+    policy { read Record requires true }
+  } }
+}`,
   // F-114.  An aggregate with no `create`, no `with crudish`, nothing that
   // builds one and no seed row: `POST /policies` is 405 and the table can only
   // ever be empty.  The `Claim` beside it is the control — it carries

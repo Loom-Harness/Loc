@@ -12,6 +12,7 @@ import { devStubIdExpr } from "../../../generator/_auth/dev-stub-id.js";
 import { renderHonoStoreLogCall } from "../../../generator/_obs/render-hono.js";
 import { renderPrincipalCopyModule } from "../../../generator/typescript/emit/audit-history.js";
 import { renderTsType } from "../../../generator/typescript/render-expr.js";
+import { accessRecord } from "../../../ir/plan/access-record.js";
 import { membershipRole } from "../../../ir/plan/membership-role.js";
 import { principalCopy } from "../../../ir/plan/principal-copy.js";
 import type {
@@ -31,7 +32,11 @@ import {
 } from "../../../ir/util/wire-policy.js";
 import { AUTH_BASE_PATH } from "../../../util/api-base.js";
 import { lines } from "../../../util/code-builder.js";
-import { ORG_CONTEXT_HEADER } from "../../../util/principal.js";
+import {
+  ACCESS_REASON_HEADER,
+  ACCESS_REASON_MAX_LENGTH,
+  ORG_CONTEXT_HEADER,
+} from "../../../util/principal.js";
 import {
   RETURN_ORIGINS_ENV,
   RETURN_TO_COOKIE,
@@ -90,9 +95,21 @@ export function emitAuthFiles(
   out.set("auth/user-types.ts", renderUserTypes(sys.user, plan, membership));
   out.set("auth/verifier.ts", renderVerifier());
   out.set("auth/principal-copy.ts", renderPrincipalCopyModule(principalCopy(sys) ?? []));
+  // The switch outside the caller's top org records itself where the registry
+  // is hosted (the access record lives in the registry's context).
+  const recordsAccess = plan.registry !== undefined && accessRecord(sys) !== undefined;
   out.set(
     "auth/middleware.ts",
-    renderMiddleware(sys.user, !!oidc, tenantClaim, plan, anonymous, membership, membershipExempt),
+    renderMiddleware(
+      sys.user,
+      !!oidc,
+      tenantClaim,
+      plan,
+      anonymous,
+      membership,
+      membershipExempt,
+      recordsAccess,
+    ),
   );
   out.set("auth/openapi-security.ts", renderOpenApiSecurity(!!oidc, plan.gate));
   // The session routes (always `/auth/me`, plus the OIDC redirect handshake
@@ -510,6 +527,7 @@ function renderMiddleware(
   anonymous: readonly string[],
   membership: boolean,
   membershipExempt: readonly string[],
+  recordsAccess: boolean,
 ): string {
   const orgContext = plan.gate;
   const host = !!plan.registry;
@@ -551,6 +569,15 @@ function renderMiddleware(
         "  if (frame) frame.currentUser = homeUser;",
         "  const operatingOrg = await orgContextFor(homeOrg, requestedOrgContext);",
         '  if (operatingOrg === null) return orgContextForbidden(c, requestedOrgContext ?? "", homeOrg);',
+        ...(recordsAccess
+          ? [
+              "  if (operatingOrg !== homeOrg && (await leavesTopOrg(homeOrg, operatingOrg))) {",
+              `    const reason = (c.req.header("${ACCESS_REASON_HEADER}") ?? "").trim();`,
+              '    if (reason === "" || reason.length > ACCESS_REASON_MAX_LENGTH) return accessReasonRefused(c);',
+              `    await recordAccess(String(claims.${idField ?? "id"}), operatingOrg, reason);`,
+              "  }",
+            ]
+          : []),
         ancestors
           ? "  const user: User = { ...homeUser, operatingOrg, operatingAncestors: await operatingAncestorsOf(operatingOrg) };"
           : "  const user: User = { ...homeUser, operatingOrg };",
@@ -589,7 +616,60 @@ export interface OrgRegistry {
 }
 
 let orgRegistry: OrgRegistry | null = null;
+${
+  recordsAccess
+    ? `
+/** The access-record write the switch gate needs, bound to the database at boot
+ *  (boot.ts): one row per actor, reason and UTC day in the operating org. */
+export interface AccessRecorder {
+  record(actor: string, org: string, reason: string): Promise<void>;
+}
 
+let accessRecorder: AccessRecorder | null = null;
+
+/** Bind the access-record write (boot.ts).  Unbound, a switch outside the top
+ *  org fails rather than go unrecorded. */
+export function registerAccessRecorder(recorder: AccessRecorder): void {
+  accessRecorder = recorder;
+}
+
+/** The longest access reason, in characters after trimming. */
+const ACCESS_REASON_MAX_LENGTH = ${ACCESS_REASON_MAX_LENGTH};
+
+/** Is \`operatingOrg\` outside the top-level org of \`homeOrg\`?  Two orgs share a
+ *  top-level org exactly when their ancestor sets (the org and every org above
+ *  it) meet at the root; an org the registry does not hold has no ancestors, so
+ *  it is outside every tree. */
+async function leavesTopOrg(homeOrg: string, operatingOrg: string): Promise<boolean> {
+  if (orgRegistry === null) return true;
+  const home = new Set([homeOrg, ...(await orgRegistry.ancestors(homeOrg))]);
+  return !(await orgRegistry.ancestors(operatingOrg)).some((org) => home.has(org));
+}
+
+async function recordAccess(actor: string, org: string, reason: string): Promise<void> {
+  if (accessRecorder === null) throw new Error("access recorder is not registered");
+  await accessRecorder.record(actor, org, reason);
+}
+
+/** RFC 7807 400 for a switch outside the caller's top org that gives no reason
+ *  (or one too long) — answered before any handler runs, with nothing written. */
+function accessReasonRefused(c: Context) {
+  return c.body(
+    JSON.stringify({
+      type: "about:blank",
+      title: "Bad Request",
+      status: 400,
+      detail: "switching to an organization outside your own requires a reason of 1 to ${ACCESS_REASON_MAX_LENGTH} characters in the ${ACCESS_REASON_HEADER} header",
+      instance: c.req.path,
+      code: ${JSON.stringify(wireCode("malformed-body"))},
+    }),
+    400,
+    { "content-type": "application/problem+json" },
+  );
+}
+`
+    : ""
+}
 /** Bind the registry reads (boot.ts).  Unbound, only the home org is admitted
  *  and the ancestor set is empty — fail-closed. */
 export function registerOrgRegistry(registry: OrgRegistry): void {

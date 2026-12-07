@@ -26,6 +26,7 @@ import {
 } from "../../../util/post-freeze-constructs.js";
 import { QUEUE_STATS_VERB } from "../../../util/queue-stats.js";
 import { builtinNamesIn, withBuiltinsWhereLive } from "../../enrich/builtin-hosting.js";
+import { accessRecord } from "../../plan/access-record.js";
 import { appliesProducerPolicy, gatheredRead, subdomainLookup } from "../../plan/gathered-read.js";
 import { historySchemas, keepsHistory } from "../../plan/history-tables.js";
 import { membershipRole } from "../../plan/membership-role.js";
@@ -298,6 +299,20 @@ export const POST_FREEZE_ROWS: Readonly<Record<PostFreezeConstruct, PostFreezeRo
         }
       }
       return uses;
+    },
+  },
+  "aggregate:accessRecord@context": {
+    label: "an access record (a reason for a switch outside the top org, and the record it writes)",
+    backend: (ctx, sys) => {
+      const plan = accessRecord(sys);
+      if (plan === undefined || plan.context.name !== ctx.name) return [];
+      return [
+        {
+          what: `aggregate '${plan.aggregate.name}'`,
+          source: `${ctx.name}/${plan.aggregate.name}`,
+          origin: plan.aggregate.origin,
+        },
+      ];
     },
   },
 };

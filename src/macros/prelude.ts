@@ -22,7 +22,7 @@
 // pair into one co-located declaration.
 
 import type { Capability, CapabilityMember } from "../language/generated/ast.js";
-import { PRINCIPAL_TYPE_NAME } from "../util/principal.js";
+import { ACCESS_RECORD_FIELDS as F, PRINCIPAL_TYPE_NAME } from "../util/principal.js";
 import { ROW_VERSION_FIELD } from "../util/row-version.js";
 import {
   binaryExpr,
@@ -145,6 +145,26 @@ function buildTenantRegistry(): Capability {
   ] as CapabilityMember[]);
 }
 
+/** `capability accessRecord { actor, reason, firstSeen, lastSeen, count }` — the
+ * record of a switch of the operating org to an org outside the caller's own
+ * top-level org.  One row per actor, reason and UTC day: a repeat switch the
+ * same day for the same reason moves `lastSeen` and adds one to `count`.  The
+ * switch gate writes the rows; every field is `managed`, so no client input
+ * carries one.  The host is also `tenantOwned`, which makes the operating org the
+ * row's tenant (`loom.access-record-not-tenant-owned` otherwise). */
+function buildAccessRecord(): Capability {
+  return capability("accessRecord", [
+    field(F.actor, idRef(PRINCIPAL_TYPE_NAME), { access: "managed" }),
+    field(F.reason, primType("string"), { access: "managed" }),
+    field(F.firstSeen, primType("datetime"), { access: "managed" }),
+    field(F.lastSeen, primType("datetime"), { access: "managed" }),
+    field(F.count, primType("int"), { access: "managed", default: intLit(1) }),
+    // The gate writes the rows by SQL; the stamp is what a row built through the
+    // model gets, so the aggregate stays constructible.
+    ...contextStamp({ onCreate: [{ field: F.actor, value: nameRef("currentUser") }] }),
+  ] as CapabilityMember[]);
+}
+
 /** `capability versioned { rowVersion: int token = 1 }` — the
  * optimistic-concurrency marker (optimistic-concurrency.md).  ONE synthetic
  * field: `rowVersion: int` with `token` access (echoed by the client on update
@@ -182,6 +202,7 @@ export function builtinCapabilities(): Map<string, Capability> {
       ["tenantOwned", buildTenantOwned()],
       ["tenantRegistry", buildTenantRegistry()],
       ["versioned", buildVersioned()],
+      ["accessRecord", buildAccessRecord()],
     ]);
   }
   return _cache;

@@ -111,6 +111,29 @@ export const PRINCIPAL_OPERATING_ORG = "operatingOrg";
  *  request-level fact: absent ⇒ the principal's own org, never a widening. */
 export const ORG_CONTEXT_HEADER = "x-org-context";
 
+/** The request header that gives the reason for an operating-org switch to an
+ *  org outside the caller's own top-level org.  Required there when the system
+ *  has an `accessRecord` aggregate, which the switch then writes to. */
+export const ACCESS_REASON_HEADER = "x-access-reason";
+
+/** The longest reason, in characters after trimming; a longer one is refused. */
+export const ACCESS_REASON_MAX_LENGTH = 200;
+
+/** The prelude capability that makes an aggregate the system's access record:
+ *  one row per actor, reason and UTC day for each switch outside the top org
+ *  (`src/ir/plan/access-record.ts`). */
+export const ACCESS_RECORD_CAPABILITY = "accessRecord";
+
+/** The access record's fields, in declaration order.  The row's tenant is the
+ *  operating org, through `tenantOwned`'s `tenantId`. */
+export const ACCESS_RECORD_FIELDS = {
+  actor: "actor",
+  reason: "reason",
+  firstSeen: "firstSeen",
+  lastSeen: "lastSeen",
+  count: "count",
+} as const;
+
 /** The principal's id field — the field named `id`, else the first declared
  *  field of the `user { ... }` block.  A `currentUser` stamp / filter value
  *  resolves to `currentUser.<thisField>` (the principal id), mirroring the
