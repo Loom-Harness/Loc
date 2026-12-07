@@ -15,6 +15,9 @@ import {
   channelPlan,
   deployableNeedsInbox,
   hasDurableEvents,
+  type MembershipRolePlan,
+  membershipRole,
+  membershipRoleExemptRoutes,
   polymorphicReadMasked,
   QUERY_PARAM_MISMATCH_MESSAGES,
   routedPolymorphicRead,
@@ -1434,6 +1437,13 @@ export function generateTypeScriptForContexts(
       outbox: chPlan.hasOutbox,
       forwardCallerCredential: !!system && forwardsCallerCredential(system.deployable, system.sys),
       idempotencyKeys: keepsKeys,
+      // `currentUser.role` reads the caller's membership row; the lookup is
+      // bound to this deployable's db, so it is wired only where the
+      // membership's context is hosted (elsewhere a role reads as absent).
+      membershipRole:
+        authRequired && system
+          ? hostedMembershipRole(system.sys, system.deployable.contextNames)
+          : undefined,
     }),
   );
   // Realtime SSE wire (channels.md Part I): any `delivery: broadcast`
@@ -1733,11 +1743,13 @@ export function generateTypeScriptForContexts(
   }
 
   if (authRequired) {
+    const surface = entrySurface({ deployable: system.deployable, contexts, sys: system.sys });
     emitAuthFiles(
       system.sys,
       out,
       system.deployable.contextNames,
-      anonymousRoutes(entrySurface({ deployable: system.deployable, contexts, sys: system.sys })),
+      anonymousRoutes(surface),
+      membershipRoleExemptRoutes(surface, system.sys),
     );
   }
   // The OTel `service.name` resource attribute default — the deployable's
@@ -2492,6 +2504,15 @@ function hostedOrgRegistry(sys: SystemIR, dep: DeployableIR): ProjectEntryConfig
   const tableSql = registryTableSql(sys);
   if (!plan.registry || !tableSql) return undefined;
   return { name: plan.registry.name, tableSql };
+}
+
+/** The membership aggregate's role lookup, when this deployable hosts its context. */
+function hostedMembershipRole(
+  sys: SystemIR,
+  contextNames: readonly string[],
+): MembershipRolePlan | undefined {
+  const plan = membershipRole(sys);
+  return plan && contextNames.includes(plan.context.name) ? plan : undefined;
 }
 
 /** Indent every non-empty line of `text` by two spaces. */

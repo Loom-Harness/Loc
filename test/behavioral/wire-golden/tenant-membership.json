@@ -145,6 +145,141 @@
     },
     {
       "seq": 12,
+      "method": "POST",
+      "path": "/api/members",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 13,
+      "method": "POST",
+      "path": "/api/members",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 14,
+      "method": "POST",
+      "path": "/api/members/{id}/rename",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 15,
+      "method": "GET",
+      "path": "/api/members/{id}",
+      "status": 200,
+      "body": {
+        "email": null,
+        "id": "<volatile:key>",
+        "name": "Tessa",
+        "role": "admin",
+        "rowVersion": 2,
+        "status": "active",
+        "user": "tess"
+      }
+    },
+    {
+      "seq": 16,
+      "method": "POST",
+      "path": "/api/members/{id}/rename",
+      "status": 403,
+      "body": {
+        "code": "problem.forbidden",
+        "detail": "Forbidden",
+        "instance": "/api/members/{id}/rename",
+        "status": 403,
+        "title": "Forbidden",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 17,
+      "method": "POST",
+      "path": "/api/members",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 18,
+      "method": "POST",
+      "path": "/api/members",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 19,
+      "method": "POST",
+      "path": "/api/members/{id}/leave",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 20,
+      "method": "POST",
+      "path": "/api/members/{id}/rename",
+      "status": 403,
+      "body": {
+        "code": "problem.forbidden",
+        "detail": "the caller has no active membership in the operating organization",
+        "instance": "/api/members/{id}/rename",
+        "status": 403,
+        "title": "Forbidden",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 21,
+      "method": "POST",
+      "path": "/api/members/{id}/rename",
+      "status": 403,
+      "body": {
+        "code": "problem.forbidden",
+        "detail": "the caller has no active membership in the operating organization",
+        "instance": "/api/members/{id}/rename",
+        "status": 403,
+        "title": "Forbidden",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 22,
+      "method": "GET",
+      "path": "/api/members/{id}",
+      "status": 403,
+      "body": {
+        "code": "problem.forbidden",
+        "detail": "the caller has no active membership in the operating organization",
+        "instance": "/api/members/{id}",
+        "status": 403,
+        "title": "Forbidden",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 23,
+      "method": "POST",
+      "path": "/api/members",
+      "status": 403,
+      "body": {
+        "code": "problem.forbidden",
+        "detail": "the caller has no active membership in the operating organization",
+        "instance": "/api/members",
+        "status": 403,
+        "title": "Forbidden",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 24,
       "method": "PATCH",
       "path": "/api/members",
       "status": 405,
@@ -158,7 +293,7 @@
       }
     },
     {
-      "seq": 13,
+      "seq": 25,
       "method": "GET",
       "path": "/__loom_no_such_path",
       "status": 404,
@@ -172,7 +307,7 @@
       }
     },
     {
-      "seq": 14,
+      "seq": 26,
       "method": "POST",
       "path": "/api/members",
       "status": 400,
@@ -186,18 +321,21 @@
       }
     },
     {
-      "seq": 15,
+      "seq": 27,
       "method": "GET",
       "path": "/api/auth/me",
-      "status": 200,
+      "status": 403,
       "body": {
-        "email": null,
-        "id": "<volatile:key>",
-        "tenantId": "<volatile:key>"
+        "code": "problem.forbidden",
+        "detail": "the caller has no active membership in the operating organization",
+        "instance": "/api/auth/me",
+        "status": 403,
+        "title": "Forbidden",
+        "type": "about:blank"
       }
     },
     {
-      "seq": 16,
+      "seq": 28,
       "method": "POST",
       "path": "/api/members/{id}/leave",
       "status": 404,
@@ -214,7 +352,7 @@
       }
     },
     {
-      "seq": 17,
+      "seq": 29,
       "method": "POST",
       "path": "/api/members/{id}/leave",
       "status": 404,
@@ -231,7 +369,7 @@
       }
     },
     {
-      "seq": 18,
+      "seq": 30,
       "method": "POST",
       "path": "/api/members/{id}/leave",
       "status": 404,
@@ -248,7 +386,28 @@
       }
     },
     {
-      "seq": 19,
+      "seq": 31,
+      "method": "POST",
+      "path": "/api/members/{id}/rename",
+      "status": 422,
+      "body": {
+        "code": "problem.field-invalid",
+        "detail": "One or more fields are invalid.",
+        "errors": [
+          {
+            "code": "field.missing",
+            "message": "to is required",
+            "pointer": "/to"
+          }
+        ],
+        "instance": "/api/members/{id}/rename",
+        "status": 422,
+        "title": "Validation failed",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 32,
       "method": "POST",
       "path": "/api/members",
       "status": 201,
@@ -257,7 +416,7 @@
       }
     },
     {
-      "seq": 20,
+      "seq": 33,
       "method": "POST",
       "path": "/api/members/{id}/leave",
       "status": 403,
@@ -271,7 +430,7 @@
       }
     },
     {
-      "seq": 21,
+      "seq": 34,
       "method": "POST",
       "path": "/api/members/{id}/leave",
       "status": 403,
@@ -285,7 +444,7 @@
       }
     },
     {
-      "seq": 22,
+      "seq": 35,
       "method": "POST",
       "path": "/api/member_erasures",
       "status": 403,
@@ -299,7 +458,7 @@
       }
     },
     {
-      "seq": 23,
+      "seq": 36,
       "method": "POST",
       "path": "/api/member_erasures",
       "status": 403,

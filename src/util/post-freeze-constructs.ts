@@ -68,7 +68,11 @@ export type PostFreezeConstruct =
   /** A `crossTenant` rung (`allow crossTenant [write] on X when …`): the
    *  callers its `when` admits reach every tenant's rows, an arm of the row
    *  scope that stands without the tenant floor (`src/ir/util/row-scope.ts`). */
-  | "policy:crossTenantRung@context";
+  | "policy:crossTenantRung@context"
+  /** A `tenantMembership` aggregate: every request into an org needs the
+   *  caller's active membership there, and `currentUser.role` is that
+   *  membership's role, not a token claim (`src/ir/plan/membership-role.ts`). */
+  | "read:membershipRole@principal";
 
 /** Every post-freeze construct, in a stable order. */
 export const POST_FREEZE_CONSTRUCTS: readonly PostFreezeConstruct[] = [
@@ -83,6 +87,7 @@ export const POST_FREEZE_CONSTRUCTS: readonly PostFreezeConstruct[] = [
   "verb:stats@queue",
   "gate:read@resource",
   "policy:crossTenantRung@context",
+  "read:membershipRole@principal",
 ];
 
 /** Pack primitive-template ids a post-freeze primitive adds.  A frozen pack

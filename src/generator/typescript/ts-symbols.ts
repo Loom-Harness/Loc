@@ -68,6 +68,7 @@ const TS_SYM = {
   startInboxPurge: tsNamed("~/http/inbox-purge", "startInboxPurge"),
   queryProjectionsRoutes: tsNamed("~/http/query-projections", "queryProjectionsRoutes"),
   authMiddleware: tsNamed("~/auth/middleware", "authMiddleware"),
+  membershipRoleMiddleware: tsNamed("~/auth/middleware", "membershipRoleMiddleware"),
   assertUserVerifierRegistered: tsNamed("~/auth/verifier", "assertUserVerifierRegistered"),
   authRoutes: tsNamed("~/auth/handshake", "authRoutes"),
   randomUUID: tsNamed("node:crypto", "randomUUID"),

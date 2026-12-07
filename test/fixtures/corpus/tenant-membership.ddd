@@ -3,6 +3,11 @@
 // and the workflow that blanks every membership of the erased user, each inside
 // that row's own tenant.  The member's name and email are masked from callers the
 // authored `MemberProfileReader` policy refuses.
+//
+// `currentUser.role` is the role of the caller's active membership row in the
+// operating org, never a token claim, and a caller with no active membership
+// there is refused on every request.  Each org's first administrator is seeded:
+// the membership table cannot bootstrap itself.
 system Mem {
   user { id: string  tenantId: string  email: string? }
 
@@ -16,7 +21,18 @@ system Mem {
       }
 
       policy MemberProfileReader(): bool = currentUser.email != null
-      aggregate Member with tenantOwned, tenantMembership(profileReaders: MemberProfileReader) { }
+      aggregate Member with tenantOwned, tenantMembership(profileReaders: MemberProfileReader) {
+        operation rename(to: string) {
+          requires currentUser.role == "admin"
+          name := to
+        }
+      }
+
+      seed default raw {
+        Member { id: "00000000-0000-4000-8000-000000000001", tenantId: "acme", user: "admin", role: "admin", name: "Admin", email: null, status: "active" }
+        Member { id: "00000000-0000-4000-8000-000000000002", tenantId: "globex", user: "admin", role: "admin", name: "Admin", email: null, status: "active" }
+        Member { id: "00000000-0000-4000-8000-000000000003", tenantId: "acme", user: "anon", role: "viewer", name: "Anon", email: null, status: "active" }
+      }
 
       policy {
         write Org requires currentUser.tenantId == "root"
@@ -66,6 +82,32 @@ system Mem {
     expect(api.members.leave(a)).toThrow(403)
     as { id: "dave", tenantId: "acme", email: "dave@x.test" }
     api.members.leave(a)
+    as { id: "admin", tenantId: "acme", email: "a@acme.test" }
     expect(api.members.getById(a).status).toBe("left")
+  }
+
+  test e2e "the role is the membership row's, not the token's" against d {
+    as { id: "admin", tenantId: "acme", email: "a@acme.test" }
+    let t = api.members.create({ user: "tess", role: "admin", name: "Tess", email: null })
+    api.members.create({ user: "cleo", role: "clerk", name: "Cleo", email: null })
+    as { id: "tess", tenantId: "acme", email: "tess@x.test" }
+    api.members.rename(t, { to: "Tessa" })
+    expect(api.members.getById(t).name).toBe("Tessa")
+    as { id: "cleo", tenantId: "acme", email: "cleo@x.test" }
+    expect(api.members.rename(t, { to: "Nope" })).toThrow(403)
+  }
+
+  test e2e "a caller with no active membership in the org is refused on every request" against d {
+    as { id: "admin", tenantId: "acme", email: "a@acme.test" }
+    let t = api.members.create({ user: "tom", role: "admin", name: "Tom", email: null })
+    let l = api.members.create({ user: "lee", role: "admin", name: "Lee", email: null })
+    as { id: "lee", tenantId: "acme", email: "lee@x.test" }
+    api.members.leave(l)
+    expect(api.members.rename(t, { to: "Nope" })).toThrow(403)
+    as { id: "tom", tenantId: "globex", email: "tom@x.test" }
+    expect(api.members.rename(t, { to: "Nope" })).toThrow(403)
+    as { id: "zed", tenantId: "acme", email: "zed@x.test" }
+    expect(api.members.getById(t)).toThrow(403)
+    expect(api.members.create({ user: "zed", role: "admin", name: "Zed", email: null })).toThrow(403)
   }
 }

@@ -1,0 +1,90 @@
+// The membership aggregate and what `currentUser.role` reads from it.
+//
+// A system with a `tenantMembership` aggregate (`src/macros/stdlib/
+// tenantMembership/`) has one row per user per tenant.  There, `currentUser.role`
+// is not a token claim: it is the `role` of the caller's ACTIVE membership row —
+// `user == currentUser.id`, `tenantId` the request's operating org (the org the
+// `tenantOwned` floor uses).  A caller without one is refused 403 on every
+// request into that org, whether or not the request reads the role; the
+// registry's create route (founding an org) admits such a caller and reads the
+// role as absent, so the founder's own gate decides.
+//
+// This module decides WHICH aggregate that is and which of its fields carry the
+// lookup; each backend only renders the lookup.
+
+import { PRINCIPAL_ROLE, TENANT_MEMBERSHIP_CAPABILITY } from "../../util/principal.js";
+import type {
+  AggregateIR,
+  BoundedContextIR,
+  ExprIR,
+  RepositoryIR,
+  SystemIR,
+} from "../types/loom-ir.js";
+import { TENANT_OWNED_TENANT_ID_FIELD } from "../util/tenant-stance.js";
+import type { EntrySurface } from "./entry-surface.js";
+
+/** The membership aggregate and the fields its role lookup reads. */
+export interface MembershipRolePlan {
+  readonly aggregate: AggregateIR;
+  readonly context: BoundedContextIR;
+  /** The host's repository, when the context declares one. */
+  readonly repository: RepositoryIR | undefined;
+  /** The member's user id field, compared to `currentUser.id`. */
+  readonly userField: string;
+  /** The field whose value becomes `currentUser.role`. */
+  readonly roleField: string;
+  /** The lifecycle field and the enum value that marks a live membership. */
+  readonly statusField: string;
+  readonly activeValue: string;
+  /** The tenant column the operating org is matched against. */
+  readonly tenantField: string;
+}
+
+/** The membership aggregate of `sys`, or `undefined` when it declares none.
+ *  The first one in declaration order when there are several. */
+export function membershipRole(sys: SystemIR): MembershipRolePlan | undefined {
+  for (const sd of sys.subdomains) {
+    for (const context of sd.contexts) {
+      for (const aggregate of context.aggregates) {
+        if (!aggregate.capabilities?.includes(TENANT_MEMBERSHIP_CAPABILITY)) continue;
+        return {
+          aggregate,
+          context,
+          repository: (context.repositories ?? []).find((r) => r.aggregateName === aggregate.name),
+          userField: "user",
+          roleField: PRINCIPAL_ROLE,
+          statusField: "status",
+          activeValue: "active",
+          tenantField: TENANT_OWNED_TENANT_ID_FIELD,
+        };
+      }
+    }
+  }
+  return undefined;
+}
+
+/** The `METHOD /path` (OpenAPI spelling) of the routes that admit a caller with
+ *  no membership, reading `currentUser.role` as absent instead of 403: the
+ *  tenancy registry's create route, where an org is founded and its founder has
+ *  no membership in it yet. */
+export function membershipRoleExemptRoutes(surface: EntrySurface, sys: SystemIR): string[] {
+  const registry = sys.tenancy?.registryName;
+  if (!registry || membershipRole(sys) === undefined) return [];
+  const out: string[] = [];
+  for (const e of surface.entries) {
+    if (e.kind !== "create" || e.owner.aggregate !== registry) continue;
+    if (e.trigger.via !== "http") continue;
+    out.push(`${e.trigger.method.toUpperCase()} ${e.trigger.path}`);
+  }
+  return out;
+}
+
+/** Is `e` the read `currentUser.role`? */
+export function isPrincipalRoleRead(e: ExprIR): boolean {
+  return (
+    e.kind === "member" &&
+    e.member === PRINCIPAL_ROLE &&
+    e.receiver.kind === "ref" &&
+    e.receiver.refKind === "current-user"
+  );
+}

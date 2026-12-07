@@ -155,6 +155,12 @@ export {
   observesOperations,
 } from "./handler-observation.js";
 export { type ByIdLoadScope, byIdLoadScope } from "./load-scope.js";
+export {
+  isPrincipalRoleRead,
+  type MembershipRolePlan,
+  membershipRole,
+  membershipRoleExemptRoutes,
+} from "./membership-role.js";
 export { lookupOp } from "./operation-lookup.js";
 export {
   assignsFoldKey,

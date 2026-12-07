@@ -21,6 +21,16 @@ export const PRINCIPAL_TYPE_NAME = "User";
  *  principal serializes exactly as before (`/auth/me` is unchanged). */
 export const PRINCIPAL_IS_SYSTEM = "isSystem";
 
+/** The principal member `currentUser.role`.  In a system with a
+ *  `tenantMembership` aggregate it is the role of the caller's active
+ *  membership row, declared as a `user { }` claim or not
+ *  (`src/ir/plan/membership-role.ts`). */
+export const PRINCIPAL_ROLE = "role";
+
+/** The macro (and the capability tag it leaves) that makes an aggregate the
+ *  tenant's membership table. */
+export const TENANT_MEMBERSHIP_CAPABILITY = "tenantMembership";
+
 /** The system principal's runtime-only `causedBy` slot — the id of the user
  *  whose request raised the event a reactor runs for (null for a timer tick).
  *  For audit and logs ONLY (ruling D1): it is not a language member, and no

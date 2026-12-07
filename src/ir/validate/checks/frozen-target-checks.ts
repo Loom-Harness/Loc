@@ -28,6 +28,7 @@ import { QUEUE_STATS_VERB } from "../../../util/queue-stats.js";
 import { builtinNamesIn, withBuiltinsWhereLive } from "../../enrich/builtin-hosting.js";
 import { appliesProducerPolicy, gatheredRead, subdomainLookup } from "../../plan/gathered-read.js";
 import { historySchemas, keepsHistory } from "../../plan/history-tables.js";
+import { isPrincipalRoleRead, membershipRole } from "../../plan/membership-role.js";
 import { readsAfterDelete } from "../../plan/workflow-own-reads.js";
 import type { BoundedContextIR, DeployableIR, SystemIR, UiIR } from "../../types/loom-ir.js";
 import { entryResult } from "../../util/entry-result.js";
@@ -258,6 +259,24 @@ export const POST_FREEZE_ROWS: Readonly<Record<PostFreezeConstruct, PostFreezeRo
       [...(ctx.policyReadLevels ?? []), ...(ctx.policyWriteLevels ?? [])]
         .filter((l) => l.level === "crossTenant")
         .map((l) => ({ what: `\`${l.source}\``, source: `${ctx.name}/policy` })),
+  },
+  "read:membershipRole@principal": {
+    label: "a tenant membership (`currentUser.role` and the membership check on every request)",
+    backend: (ctx, sys) => {
+      const plan = membershipRole(sys);
+      if (plan === undefined) return [];
+      const uses: ConstructUse[] = [];
+      if (plan.context.name === ctx.name)
+        uses.push({
+          what: `aggregate '${plan.aggregate.name}'`,
+          source: `${ctx.name}/${plan.aggregate.name}`,
+          origin: plan.aggregate.origin,
+        });
+      forEachContextExpr(ctx, ({ expr, source }) => {
+        if (isPrincipalRoleRead(expr)) uses.push({ what: source, source });
+      });
+      return uses;
+    },
   },
 };
 

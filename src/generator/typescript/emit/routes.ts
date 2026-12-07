@@ -1,5 +1,9 @@
 import { INFO_PATH, SCRAPE_PATHS } from "../../../ir/plan/entry-surface.js";
-import { hasDurableEvents, routedPolymorphicRead } from "../../../ir/plan/index.js";
+import {
+  hasDurableEvents,
+  type MembershipRolePlan,
+  routedPolymorphicRead,
+} from "../../../ir/plan/index.js";
 import type { EnrichedBoundedContextIR } from "../../../ir/types/loom-ir.js";
 import { isMaterializedProjection, isQueryTimeProjection } from "../../../ir/types/loom-ir.js";
 import {
@@ -21,7 +25,7 @@ import {
 } from "../../../ir/util/wire-policy.js";
 import { API_BASE_PATH, AUTH_BASE_PATH } from "../../../util/api-base.js";
 import { lines } from "../../../util/code-builder.js";
-import { lowerFirst } from "../../../util/naming.js";
+import { lowerFirst, plural } from "../../../util/naming.js";
 import { RUNTIME_TABLES } from "../../../util/runtime-tables.js";
 import { RUNTIME_ENV } from "../../../util/runtime-wire-names.js";
 import {
@@ -165,6 +169,21 @@ function renderTestResetRoute(usingMikro: boolean, hasSeeds: boolean): string[] 
   ];
 }
 
+/** The lookup `membershipRoleMiddleware` is given: the role of the user's
+ *  active membership row in an org, or null.  It reads the table directly
+ *  rather than through the repository — the org it names is the request's
+ *  operating org, and the row's own tenant column is matched here, so the
+ *  tenant floor adds nothing a second time. */
+function renderMembershipRoleLookup(plan: MembershipRolePlan, usingMikro: boolean): string {
+  const { aggregate: agg } = plan;
+  if (usingMikro) {
+    const row = ref(tsNamed("~/db/entities", `${agg.name}Row`));
+    return `async (userId, org) => (await db.fork().findOne(${row}, { ${plan.tenantField}: org, ${plan.userField}: userId, ${plan.statusField}: ${JSON.stringify(plan.activeValue)} }))?.${plan.roleField} ?? null`;
+  }
+  const t = `${T.schema}.${lowerFirst(plural(agg.name))}`;
+  return `async (userId, org) => (await db.select({ role: ${t}.${plan.roleField} }).from(${t}).where(${T.and}(${T.eq}(${t}.${plan.tenantField}, org), ${T.eq}(${t}.${plan.userField}, userId), ${T.eq}(${t}.${plan.statusField}, ${JSON.stringify(plan.activeValue)}))).limit(1))[0]?.role ?? null`;
+}
+
 export function renderHttpIndex(
   ctx: EnrichedBoundedContextIR,
   options?: {
@@ -197,6 +216,10 @@ export function renderHttpIndex(
     /** The deployable caches by-id reads (`cache/by-id-cache.ts`): imported
      *  here, before any repository is written through, so every write evicts. */
     byIdCache?: boolean;
+    /** The system's membership aggregate, when this deployable hosts its
+     *  context: `currentUser.role` is read off the caller's active membership
+     *  row (`membershipRoleMiddleware`).  Absent → byte-identical output. */
+    membershipRole?: MembershipRolePlan;
   },
 ): string {
   const authRequired = !!options?.authRequired;
@@ -350,6 +373,10 @@ export function renderHttpIndex(
       ? `  app.use("*", ${T.authMiddleware});\n  app.use("*", ${ref(tsNamed("~/resources/api-clients", "forwardCallerCredential"))});`
       : `  app.use("*", ${T.authMiddleware});`
     : null;
+  const membershipMount =
+    authRequired && options?.membershipRole
+      ? `  app.use("*", ${T.membershipRoleMiddleware}(${renderMembershipRoleLookup(options.membershipRole, usingMikro)}));`
+      : null;
   // The dev-only reset re-applies seed data after truncating (it takes the
   // `_seed` marker with it), so it needs `runSeeds` when — and only
   // when — this deployable has any.  Read off the SAME `ctx.seeds` gate the
@@ -606,6 +633,7 @@ export function renderHttpIndex(
       "  // parameterless command answers a body-less POST the way it answers `{}`.",
       '  app.use("*", emptyBodyAsEmptyObject);',
       authMount,
+      membershipMount,
       options?.idempotencyKeys
         ? `  app.use("*", ${ref(tsNamed("./idempotency", "idempotencyKeys"))}(db));`
         : null,
