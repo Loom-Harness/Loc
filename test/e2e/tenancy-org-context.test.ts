@@ -264,12 +264,17 @@ for (const [platform, spec] of Object.entries(BOOTS)) {
   describe.skipIf(process.env[spec.env] !== "1")(
     `organizationContext switch gate over the generated ${platform} backend (${spec.env}=1)`,
     () => {
-      it("an admitted switch stamps the caller's org; any other or a forged one is 403 with no write", async () => {
-        await bootAndAssert(platform, spec, "org-context", (base, pg, log) =>
-          assertOrgContextGate(base, pg, log),
-        );
-      }, 900_000);
-      // The access record is rendered on node only (the other backends refuse it).
+      // The access record is rendered on node only (the other backends refuse
+      // it), and the `org-context` fixture declares one: both cases are node's.
+      it.skipIf(platform !== "node")(
+        "an admitted switch stamps the caller's org; any other or a forged one is 403 with no write",
+        async () => {
+          await bootAndAssert(platform, spec, "org-context", (base, pg, log) =>
+            assertOrgContextGate(base, pg, log),
+          );
+        },
+        900_000,
+      );
       it.skipIf(platform !== "node")(
         "accessRecord: a switch outside the top org needs a reason and is recorded once per actor, reason and day",
         async () => {

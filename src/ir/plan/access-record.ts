@@ -39,17 +39,23 @@ export function accessRecord(sys: SystemIR): AccessRecordPlan | undefined {
 /** Can a caller switch the operating org to an org outside its own top-level org?
  *
  *  The switch admits an org the caller can read on the tenancy registry, and the
- *  registry's own read scope reaches only the caller's subtree.  What lifts that
- *  is a `crossTenant` read rung on the registry (`allow crossTenant on <Registry>
- *  when …`): the callers its `when` admits read every org, so they may switch
- *  into any.  A system with no switch gate (nothing reads `organizationContext`)
- *  never switches. */
+ *  registry's own read scope reaches only the caller's subtree.  Two rules lift
+ *  that: a `crossTenant` read rung on the registry (`allow crossTenant on
+ *  <Registry> when …` — the callers its `when` admits read every org) and a
+ *  `crossTenant` read row rule on it (`allow crossTenant read on <Registry> as o
+ *  where …` — the callers it admits read the orgs its predicate names).  Either
+ *  lets a caller operate in a foreign org.  A system with no switch gate
+ *  (nothing reads `organizationContext`) never switches. */
 export function switchLeavesTopOrg(sys: SystemIR): boolean {
   const registry = sys.tenancy?.registryName;
   if (!registry || !sys.tenancy?.claimField || !systemReadsOrgContext(sys)) return false;
   const ctxName = registryContextName(sys);
   const ctx = sys.subdomains.flatMap((s) => s.contexts).find((c) => c.name === ctxName);
-  return (ctx?.policyReadLevels ?? []).some(
+  const rung = (ctx?.policyReadLevels ?? []).some(
     (l) => l.aggregate === registry && l.level === "crossTenant",
   );
+  const rowRule = (ctx?.policyRowRules ?? []).some(
+    (r) => r.aggregate === registry && r.access === "read" && r.crossTenant === true,
+  );
+  return rung || rowRule;
 }

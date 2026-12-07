@@ -3,7 +3,8 @@
 //
 // The accessor re-roots the tenant write stamp onto a caller-submitted value, so
 // it is only safe where every backend emits the fail-closed gate.  This pins, on
-// all five backends, that a system reading `organizationContext.org`:
+// every backend the `org-context` fixture generates on (node; the frozen
+// backends refuse its access record), that a system reading `organizationContext.org`:
 //
 //   - reads the request header in the auth layer, BEFORE any handler;
 //   - admits the caller's own home-org id by an equality check against the
@@ -27,7 +28,8 @@ import { describe, expect, it } from "vitest";
 import { LogEvents } from "../../src/generator/_obs/log-events.js";
 import { ORG_CONTEXT_HEADER } from "../../src/util/principal.js";
 import { generateSystemFiles } from "../_helpers/generate.js";
-import { platformSource } from "../fixtures/corpus/backends.js";
+import { PLATFORM_CLAUSE, platformSource } from "../fixtures/corpus/backends.js";
+import { corpusFeature } from "../fixtures/corpus/manifest.js";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const read = (name: string): string =>
@@ -36,6 +38,13 @@ const ORG_CONTEXT = read("org-context");
 const NO_TENANCY = read("auth-simple");
 
 const EVENT = LogEvents.orgContextDenied.event;
+
+/** The platforms the `org-context` fixture generates on.  It declares an
+ *  `accessRecord`, which the frozen backends refuse (their listed difference,
+ *  `frozenRefused` in the sidecar), so their fixture arms do not run. */
+const ON_ROW = new Set(
+  (corpusFeature("org-context")?.backends ?? []).map((b) => PLATFORM_CLAUSE[b]),
+);
 
 interface BackendExpectation {
   platform: string;
@@ -99,25 +108,28 @@ function pick(files: Map<string, string>, re: RegExp): string {
 describe("organizationContext switch gate — emitted on every backend", () => {
   for (const b of BACKENDS) {
     describe(b.platform, () => {
-      it("the auth layer reads the header and admits only the home org, refusing with a logged 403", async () => {
-        const files = await generateSystemFiles(
-          ORG_CONTEXT.replace("__PLATFORM__", platformSource(b.platform)),
-        );
-        const gate = pick(files, b.gateFile);
-        expect(gate).toContain(`"${ORG_CONTEXT_HEADER}"`);
-        expect(gate).toContain(b.equality);
-        expect(gate).toContain(EVENT);
-        expect(gate).toMatch(/403/);
-        // Fail-closed on a principal with no home org — the `no_principal_scope`
-        // arm must exist, not just the foreign-org one.
-        expect(gate).toContain("no_principal_scope");
-        expect(gate).toContain("outside_scope");
-        // The gate compares ids: no org path is resolved or prefix-matched
-        // (visibility is flat: D-TENANCY-FLAT).
-        expect(gate).not.toMatch(/org_?path/i);
-      });
+      it.skipIf(!ON_ROW.has(b.platform))(
+        "the auth layer reads the header and admits only the home org, refusing with a logged 403",
+        async () => {
+          const files = await generateSystemFiles(
+            ORG_CONTEXT.replace("__PLATFORM__", platformSource(b.platform)),
+          );
+          const gate = pick(files, b.gateFile);
+          expect(gate).toContain(`"${ORG_CONTEXT_HEADER}"`);
+          expect(gate).toContain(b.equality);
+          expect(gate).toContain(EVENT);
+          expect(gate).toMatch(/403/);
+          // Fail-closed on a principal with no home org — the `no_principal_scope`
+          // arm must exist, not just the foreign-org one.
+          expect(gate).toContain("no_principal_scope");
+          expect(gate).toContain("outside_scope");
+          // The gate compares ids: no org path is resolved or prefix-matched
+          // (visibility is flat: D-TENANCY-FLAT).
+          expect(gate).not.toMatch(/org_?path/i);
+        },
+      );
 
-      it("the tenant stamp reads the operating org", async () => {
+      it.skipIf(!ON_ROW.has(b.platform))("the tenant stamp reads the operating org", async () => {
         const files = await generateSystemFiles(
           ORG_CONTEXT.replace("__PLATFORM__", platformSource(b.platform)),
         );

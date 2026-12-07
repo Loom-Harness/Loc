@@ -1084,8 +1084,10 @@ A switch of the operating org to an org **outside the caller's own top-level org
 leaves a record. Which switches can reach outside the tree is the registry's
 read scope: the switch admits an org the caller can read there, and a
 `crossTenant` rung on the registry (`allow crossTenant on <Registry> when …`)
-lets the callers its `when` admits read, and so switch into, every org. A system
-with such a rung must declare an aggregate that implements the prelude
+lets the callers its `when` admits read, and so switch into, every org; a
+`crossTenant` read row rule on it (`allow crossTenant read on <Registry> as o
+where …`) lets them read, and switch into, the orgs its predicate names. A
+system with either rule must declare an aggregate that implements the prelude
 capability `accessRecord` (`loom.access-record-required`), is `tenantOwned`
 (`loom.access-record-not-tenant-owned`) and lives in the registry's context
 (`loom.access-record-wrong-context`), because the gate writes it where the
@@ -1147,7 +1149,7 @@ the node `org-context` leg of `tenancy-e2e` (`npm run test:tenancy-org-context`)
 
 | Code | When |
 |---|---|
-| `loom.access-record-required` | the registry has a `crossTenant` rung and no aggregate implements `accessRecord` |
+| `loom.access-record-required` | the registry has a `crossTenant` rung or `crossTenant` read row rule and no aggregate implements `accessRecord` |
 | `loom.access-record-not-tenant-owned` | the `accessRecord` aggregate is not `tenantOwned` |
 | `loom.access-record-wrong-context` | the `accessRecord` aggregate is not in the registry's context |
 

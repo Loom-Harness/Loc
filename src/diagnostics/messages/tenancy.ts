@@ -123,7 +123,7 @@ export const messages = {
   // `accessRecord` — src/ir/validate/checks/access-record-checks.ts
   // ----------------------------------------------------------------------
   "loom.access-record-required": (p: { registry: unknown }) =>
-    `the tenancy registry '${p.registry}' has a \`crossTenant\` read rung, so a caller it admits may switch the ` +
+    `the tenancy registry '${p.registry}' has a \`crossTenant\` read rule (a rung or a row rule), so a caller it admits may switch the ` +
     `operating org to an org outside its own top-level org, and no aggregate records those switches.  ` +
     `Declare one: \`aggregate AccessRecord with tenantOwned, accessRecord { }\`, with a \`policy { read AccessRecord ` +
     `requires … }\` that names who may read it.`,

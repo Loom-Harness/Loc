@@ -30,6 +30,7 @@ import { expectReach } from "../_helpers/census-reach.js";
 import { generateSystemFiles } from "../_helpers/generate.js";
 import { buildLoomModel, enrichedContexts } from "../_helpers/ir.js";
 import { corpusSourceFor } from "../fixtures/corpus/harness.js";
+import { corpusFeature } from "../fixtures/corpus/manifest.js";
 
 /** The corpus fixtures whose model persists a reference to a tenantOwned
  *  target.  A fixture that gains one is caught by the completeness case. */
@@ -109,18 +110,28 @@ describe("reference admission census — every admitting save probes", () => {
     for (const leg of LEGS) {
       const { backend, persistence } = leg;
       const label = persistence ? `${backend}/${persistence}` : backend;
-      it(`${fixture} × ${label}: each admitting repository spells the probe`, async () => {
-        const aggs = await admittingAggregates(fixture);
-        expectReach(`${fixture} admitting aggregates`, aggs.length, 1);
-        const files = await generateSystemFiles(corpusSourceFor(fixture, backend, persistence));
-        for (const agg of aggs) {
-          const hits = [...files.entries()].filter(([p]) => PROBE[backend].file(agg).test(`/${p}`));
-          expect(hits.length, `${label}: no repository file for ${agg}`).toBe(1);
-          expect(hits[0]![1], `${label}: ${agg}'s save does not probe its references`).toContain(
-            PROBE[backend].probe,
-          );
-        }
-      }, 120_000);
+      // A backend the fixture's sidecar lists under `frozenRefused` refuses the
+      // model, so it has no repository to read (the unfreeze-debt test proves
+      // the refusal).
+      const refused = corpusFeature(fixture)?.frozenRefused?.includes(backend) ?? false;
+      it.skipIf(refused)(
+        `${fixture} × ${label}: each admitting repository spells the probe`,
+        async () => {
+          const aggs = await admittingAggregates(fixture);
+          expectReach(`${fixture} admitting aggregates`, aggs.length, 1);
+          const files = await generateSystemFiles(corpusSourceFor(fixture, backend, persistence));
+          for (const agg of aggs) {
+            const hits = [...files.entries()].filter(([p]) =>
+              PROBE[backend].file(agg).test(`/${p}`),
+            );
+            expect(hits.length, `${label}: no repository file for ${agg}`).toBe(1);
+            expect(hits[0]![1], `${label}: ${agg}'s save does not probe its references`).toContain(
+              PROBE[backend].probe,
+            );
+          }
+        },
+        120_000,
+      );
     }
   }
 });

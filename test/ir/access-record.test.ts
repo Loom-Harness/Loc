@@ -13,7 +13,9 @@ import { platformSource } from "../fixtures/corpus/backends.js";
 
 const RUNG = `allow crossTenant on Org when currentUser.role == "support"`;
 
-const system = (opts: { rung?: boolean; aggregate?: string; platform?: string } = {}): string => `
+const system = (
+  opts: { rung?: boolean | string; aggregate?: string; platform?: string } = {},
+): string => `
 system S {
   user { id: guid  tenantId: string  role: string }
   tenancy by user.tenantId of Org
@@ -23,7 +25,7 @@ system S {
       aggregate Note with tenantOwned, crudish { text: string }
       ${opts.aggregate ?? ""}
       policy {
-        ${opts.rung === false ? "" : RUNG}
+        ${opts.rung === false ? "" : typeof opts.rung === "string" ? opts.rung : RUNG}
         read Org requires true
         write Org requires true
       }
@@ -58,6 +60,17 @@ describe("the access record is required where a switch can leave the top org", (
 
   it("refuses a registry with a crossTenant rung and no access record", async () => {
     expect(await codes(system())).toEqual(["loom.access-record-required"]);
+  });
+
+  it("refuses a registry with a crossTenant read row rule and no access record", async () => {
+    const rule = "allow crossTenant read on Org as o where o.name == currentUser.role";
+    expect(await codes(system({ rung: rule }))).toEqual(["loom.access-record-required"]);
+    expect(await codes(system({ rung: rule, aggregate: RECORD }))).toEqual([]);
+  });
+
+  it("asks nothing of a registry share that stays inside the floor", async () => {
+    const share = "allow read on Org as o where o.name == currentUser.role";
+    expect(await codes(system({ rung: share }))).toEqual([]);
   });
 
   it("accepts the rung with an access record", async () => {

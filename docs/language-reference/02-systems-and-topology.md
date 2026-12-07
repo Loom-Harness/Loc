@@ -857,7 +857,7 @@ this._underOrg = (currentUser.operatingAncestors).includes(org);
 
 ### The access reason and the access record
 
-A switch to an org outside the caller's own top-level org needs an `x-access-reason` header (400 without one) and writes an `accessRecord` row, per actor, reason and UTC day, in the operating org. A system whose registry has a `crossTenant` rung declares that aggregate (`loom.access-record-required`); it is `tenantOwned` (`loom.access-record-not-tenant-owned`) and lives in the registry's context (`loom.access-record-wrong-context`). The rules, the generated middleware and the write are in [`../tenancy.md`](../tenancy.md#the-access-reason-and-the-access-record).
+A switch to an org outside the caller's own top-level org needs an `x-access-reason` header (400 without one) and writes an `accessRecord` row, per actor, reason and UTC day, in the operating org. A system whose registry has a `crossTenant` rung or `crossTenant` read row rule declares that aggregate (`loom.access-record-required`); it is `tenantOwned` (`loom.access-record-not-tenant-owned`) and lives in the registry's context (`loom.access-record-wrong-context`). The rules, the generated middleware and the write are in [`../tenancy.md`](../tenancy.md#the-access-reason-and-the-access-record).
 
 ```ddd
 aggregate AccessRecord with tenantOwned, accessRecord { }

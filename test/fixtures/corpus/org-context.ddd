@@ -83,6 +83,11 @@ system OrgContext {
         allow crossTenant read on Org as o where o.steward == currentUser.tenantId
       }
 
+      // The steward rule lets a caller operate in an org outside its own top
+      // org, so the system records each such switch (`x-access-reason`).
+      aggregate AccessRecord with tenantOwned, accessRecord { }
+      policy { read AccessRecord requires currentUser.role == "admin" }
+
       repository Accounts for Account { }
       repository Orgs for Org { }
       // Who may found a tenant: the registry's create is the root-org create.
