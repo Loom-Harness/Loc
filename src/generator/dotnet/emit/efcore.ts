@@ -44,11 +44,11 @@ import { csUsing } from "../../_imports/dotnet.js";
 import { BCL_COLLIDING_TYPE_NAMES, collidingNamesOfAggregate } from "../bcl-collision.js";
 import { csJsonSqlType } from "../codec-spelling.js";
 import { CS } from "../cs-symbols.js";
+import { ROLE_ROOT } from "../layout.js";
 import { projectionRowClass, projectionRowDbSet } from "../projection-state-emit.js";
 import { renderCsExpr } from "../render-expr.js";
 import { workflowStateClass, workflowStateDbSet } from "../workflow-state-emit.js";
 import { joinDbSetName, joinEntityName } from "./join-entities.js";
-import { ROLE_ROOT } from "../layout.js";
 
 // AppDbContext + per-aggregate IEntityTypeConfiguration<T>.  The
 // configuration walks each aggregate's fields/contains and emits the
@@ -229,7 +229,9 @@ function renderSessionDbContext(
     (a) => !isDoc(a.ownerAgg) && !isEs(a.ownerAgg) && !isEmbedded(a.ownerAgg),
   );
   const joinUsings =
-    joinAssocs.length > 0 ? [`using ${ns}.${ROLE_ROOT.Infrastructure}.Persistence.JoinTables;`] : [];
+    joinAssocs.length > 0
+      ? [`using ${ns}.${ROLE_ROOT.Infrastructure}.Persistence.JoinTables;`]
+      : [];
   const joinDbSets = joinAssocs.map((a) => {
     const cls = joinEntityName(a);
     return `    public DbSet<${cls}> ${joinDbSetName(a)} => Set<${cls}>();`;

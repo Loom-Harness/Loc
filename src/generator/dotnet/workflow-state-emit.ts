@@ -4,8 +4,8 @@ import { lines } from "../../util/code-builder.js";
 import { plural, snake, workflowStateTableName } from "../../util/naming.js";
 import { DOMAIN_NAMES } from "../_symbols/plan.js";
 import { CS_NAME } from "./cs-symbols.js";
-import { renderCsType } from "./render-expr.js";
 import { ROLE_ROOT } from "./layout.js";
+import { renderCsType } from "./render-expr.js";
 
 // ---------------------------------------------------------------------------
 // Persisted workflow-correlation state (.NET / EF Core).

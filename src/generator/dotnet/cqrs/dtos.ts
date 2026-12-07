@@ -26,11 +26,11 @@ import {
   wireType,
 } from "../dto-mapping.js";
 import { renderRequestDtos, renderResponseDtos } from "../emit.js";
+import { ROLE_ROOT } from "../layout.js";
 import { renderCsExpr } from "../render-expr.js";
 import { renderUnionRecordFamily, splitUnionSuccessTags } from "../union-records.js";
 import { renderRequestValidators } from "../validator-emit.js";
 import { hasNullableWireDefault, omitsToEmptyCollection } from "../wire-default.js";
-import { ROLE_ROOT } from "../layout.js";
 
 // ---------------------------------------------------------------------------
 // Response DTOs — value objects first (so subsequent records can reference
@@ -222,7 +222,8 @@ function renderDomainUnion(
     const owner = ctx.aggregates.find(
       (a) => a.name === t.name || a.parts.some((p) => p.name === t.name),
     );
-    if (owner) responseUsings.add(`using ${ns}.${ROLE_ROOT.Application}.${plural(owner.name)}.Responses;`);
+    if (owner)
+      responseUsings.add(`using ${ns}.${ROLE_ROOT.Application}.${plural(owner.name)}.Responses;`);
   };
   for (const m of members) {
     if (m.shape === "record") for (const f of m.fields) visitEntityRefs(f.type);
@@ -417,7 +418,10 @@ export function emitRequestDtos(
   // rules (null → no file, byte-identical for VO-invariant-free aggregates).
   const requestValidators = renderRequestValidators(agg, valueObjectPool(ctx), ns);
   if (requestValidators) {
-    out.set(`${ROLE_ROOT.Application}/${aggFolder}/Requests/${agg.name}RequestValidators.cs`, requestValidators);
+    out.set(
+      `${ROLE_ROOT.Application}/${aggFolder}/Requests/${agg.name}RequestValidators.cs`,
+      requestValidators,
+    );
   }
 }
 

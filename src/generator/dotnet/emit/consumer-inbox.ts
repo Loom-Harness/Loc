@@ -7,8 +7,8 @@
 
 import { inboxClaimSql, inboxPurgeSql } from "../../../ir/plan/index.js";
 import { CS_NAME } from "../cs-symbols.js";
-import { outboxRetentionMembers } from "./outbox.js";
 import { ROLE_ROOT } from "../layout.js";
+import { outboxRetentionMembers } from "./outbox.js";
 
 /** `Domain/Common/IConsumerInbox.cs`. */
 export function renderConsumerInboxPort(ns: string): string {

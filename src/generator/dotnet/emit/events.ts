@@ -1,7 +1,7 @@
 import type { EventIR } from "../../../ir/types/loom-ir.js";
 import { upperFirst } from "../../../util/naming.js";
-import { renderCsType } from "../render-expr.js";
 import { ROLE_ROOT } from "../layout.js";
+import { renderCsType } from "../render-expr.js";
 
 // One sealed record per event, plus the empty IDomainEvent marker
 // interface.  Field list maps to record-positional parameters in

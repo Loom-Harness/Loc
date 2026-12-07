@@ -5,8 +5,8 @@ import { lines } from "../../util/code-builder.js";
 import { plural, snake } from "../../util/naming.js";
 import { DOMAIN_NAMES } from "../_symbols/plan.js";
 import { csIdValueClrType } from "./dto-mapping.js";
-import { renderCsType } from "./render-expr.js";
 import { ROLE_ROOT } from "./layout.js";
+import { renderCsType } from "./render-expr.js";
 
 const N = DOMAIN_NAMES.csharp;
 

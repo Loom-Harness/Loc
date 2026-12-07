@@ -25,6 +25,7 @@ import { csIdValueClrType, dtoParam, projectToResponse, wireType } from "./dto-m
 import { dotnetNotFoundThrow } from "./emit/common.js";
 import { sqlIdent, stateInits } from "./emit/dapper.js";
 import { dapperProjectionColumns } from "./emit/dapper-workflow.js";
+import { ROLE_ROOT } from "./layout.js";
 import {
   projectionRowClass,
   projectionRowDbSet,
@@ -33,7 +34,6 @@ import {
 import { collectCsExprUsings, renderCsExpr } from "./render-expr.js";
 import { csProblemResponseAttr } from "./wire-policy-cs.js";
 import { renderExprWithEventParam } from "./workflow-emit.js";
-import { ROLE_ROOT } from "./layout.js";
 
 const N = DOMAIN_NAMES.csharp;
 
@@ -306,7 +306,10 @@ export function emitProjectionReads(
     `${ROLE_ROOT.Api}/${ctx.name}ProjectionsController.cs`,
     renderProjectionsController(ctx, ns, options?.routePrefix, !!options?.usingDapper, readsOut),
   );
-  out.set(`${ROLE_ROOT.Infrastructure}/Persistence/${projectionReadsClass(ctx)}.cs`, readsOut.content);
+  out.set(
+    `${ROLE_ROOT.Infrastructure}/Persistence/${projectionReadsClass(ctx)}.cs`,
+    readsOut.content,
+  );
 }
 
 /** The `<Proj>Response` record — the projection wireShape projected to wire

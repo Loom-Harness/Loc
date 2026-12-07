@@ -37,6 +37,7 @@ import {
 } from "../../_symbols/plan.js";
 import type { ReturnUnionSpec } from "../cqrs/controller.js";
 import { CS_NAME, sortedCsUsings } from "../cs-symbols.js";
+import { ROLE_ROOT } from "../layout.js";
 import { csLocalNamer } from "../local-names.js";
 import type { SavePreconditionProblem } from "../save-precondition-arm.js";
 import {
@@ -60,7 +61,6 @@ import {
 } from "../wire-policy-cs.js";
 import { cacheControllerMembers, renderCacheHit, renderCacheStore } from "./by-id-cache.js";
 import { dotnetFindAbsenceThrow } from "./common.js";
-import { ROLE_ROOT } from "../layout.js";
 
 /** The C# dictionary type a problem body's `params` / errors[] entries use. */
 const CS_OBJ_DICT = "System.Collections.Generic.Dictionary<string, object?>";

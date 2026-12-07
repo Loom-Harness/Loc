@@ -36,8 +36,8 @@ import { buildOperationSpec } from "../cqrs/controller.js";
 import { emitCqrs } from "../cqrs-emit.js";
 import { csIdValueClrType } from "../dto-mapping.js";
 import { renderOperationActionBlock } from "../emit/api.js";
-import type { DotnetArtifactCategory } from "./by-layer-layout.js";
 import { ROLE_ROOT } from "../layout.js";
+import type { DotnetArtifactCategory } from "./by-layer-layout.js";
 
 /** Namespace string the dotnet emitter threads everywhere as `ns`.
  *  Both the orchestrator (`src/platform/dotnet.ts:emitProject`) and this
@@ -74,8 +74,10 @@ function categoriseCqrsPath(path: string): DotnetArtifactCategory {
     if (path.endsWith("Handler.cs")) return "query-handler";
     return "query";
   }
-  if (path.startsWith(`${ROLE_ROOT.Application}/`) && path.includes("/Requests/")) return "request-dto";
-  if (path.startsWith(`${ROLE_ROOT.Application}/`) && path.includes("/Responses/")) return "response-dto";
+  if (path.startsWith(`${ROLE_ROOT.Application}/`) && path.includes("/Requests/"))
+    return "request-dto";
+  if (path.startsWith(`${ROLE_ROOT.Application}/`) && path.includes("/Responses/"))
+    return "response-dto";
   if (path.startsWith(`${ROLE_ROOT.Application}/`) && path.includes("/Handlers/")) {
     // Extern operations emit a per-op interface plus a dev-stub
     // implementation: `IXAggHandler.cs` (interface, named `I…`) and

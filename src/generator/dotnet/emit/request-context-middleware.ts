@@ -1,8 +1,8 @@
 import { wireStatus } from "../../../ir/util/wire-policy.js";
 import { SpanAttr } from "../../_obs/tracing.js";
 import { CS_NAME } from "../cs-symbols.js";
-import { csCodeInit, csSentence, csTitle } from "../wire-policy-cs.js";
 import { ROLE_ROOT } from "../layout.js";
+import { csCodeInit, csSentence, csTitle } from "../wire-policy-cs.js";
 
 // Births the ambient RequestContext at the HTTP edge.  Mounted FIRST
 // (before RequestLoggingMiddleware and UserMiddleware) so the root frame

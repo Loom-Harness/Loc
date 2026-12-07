@@ -35,6 +35,7 @@ import { CS_NAME } from "../cs-symbols.js";
 import { efReadSource, efWriteSet } from "../ef-read-source.js";
 import { inMemoryOrderByClauseFor, renderCsOrderTerms } from "../find-emit.js";
 import { csFindMethodName } from "../find-method-name.js";
+import { ROLE_ROOT } from "../layout.js";
 import { csLocalNamer, csReadOwnParams } from "../local-names.js";
 import {
   AMBIENT_CURRENT_USER,
@@ -70,7 +71,6 @@ import {
   saveInterfaceLines,
   saveParamsCs,
 } from "./version-check-cs.js";
-import { ROLE_ROOT } from "../layout.js";
 
 const N = DOMAIN_NAMES.csharp;
 
@@ -568,7 +568,9 @@ export function renderRepositoryImpl(
       `using ${ns}.${ROLE_ROOT.Domain}.ValueObjects;`,
       `using ${ns}.${ROLE_ROOT.Domain}.Enums;`,
       `using ${ns}.${ROLE_ROOT.Infrastructure}.Persistence;`,
-      associations.length > 0 ? `using ${ns}.${ROLE_ROOT.Infrastructure}.Persistence.JoinTables;` : null,
+      associations.length > 0
+        ? `using ${ns}.${ROLE_ROOT.Infrastructure}.Persistence.JoinTables;`
+        : null,
       anyFindUsesUser ? `using ${ns}.Auth;` : null,
       "",
       `namespace ${ns}.${ROLE_ROOT.Infrastructure}.Repositories;`,

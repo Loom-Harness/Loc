@@ -27,8 +27,8 @@ import { lines } from "../../../util/code-builder.js";
 import { upperFirst } from "../../../util/naming.js";
 import { csJsonSqlType } from "../codec-spelling.js";
 import { CS_NAME } from "../cs-symbols.js";
-import { AMBIENT_CURRENT_USER, renderCsExpr } from "../render-expr.js";
 import { ROLE_ROOT } from "../layout.js";
+import { AMBIENT_CURRENT_USER, renderCsExpr } from "../render-expr.js";
 
 /** A read's `ignoring` clause (`ignoring <Cap>` / `ignoring *`). */
 export interface StreamScopeBypass {

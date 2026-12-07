@@ -40,10 +40,10 @@ import { lowerFirst, plural, upperFirst } from "../../../util/naming.js";
 import { type UnionMember, unionMembers } from "../../_payload/union-wire.js";
 import { DOMAIN_NAMES } from "../../_symbols/plan.js";
 import { CS, sortedCsUsings } from "../cs-symbols.js";
+import { ROLE_ROOT } from "../layout.js";
 import type { CsRenderContext } from "../render-expr.js";
 import { renderCsType } from "../render-expr.js";
 import { collectCsStmtUsings, renderCsStatements } from "../render-stmt.js";
-import { ROLE_ROOT } from "../layout.js";
 
 /** The injected-repository field name for a read-port (`Accounts` → `_accounts`).
  *  Mirrors the workflow handler's repo-field convention so the call sites read
@@ -88,7 +88,10 @@ export function emitDomainServices(
   out: Map<string, string>,
 ): void {
   for (const svc of ctx.domainServices ?? []) {
-    out.set(`${ROLE_ROOT.Domain}/Services/${upperFirst(svc.name)}.cs`, renderDomainService(svc, ctx, ns));
+    out.set(
+      `${ROLE_ROOT.Domain}/Services/${upperFirst(svc.name)}.cs`,
+      renderDomainService(svc, ctx, ns),
+    );
     // Pure Domain union types for exception-less operation returns — Domain-layer
     // artifacts (the service method produces them), placed alongside the entity
     // unions under the aggregate folders.  See dotnet/cqrs/dtos.ts:domainUnionFiles

@@ -141,7 +141,10 @@ export function emitCommon(
   );
   // Canonical ISO-8601 UTC instant JSON converters (RS-4 temporal round-trip
   // parity) — registered in Program.cs's controller + minimal-API JSON options.
-  out.set(`${ROLE_ROOT.Serialization}/CanonicalInstantJsonConverter.cs`, renderCanonicalInstantConverter(ns));
+  out.set(
+    `${ROLE_ROOT.Serialization}/CanonicalInstantJsonConverter.cs`,
+    renderCanonicalInstantConverter(ns),
+  );
   // The int32 range refusal (RS-42) — registered in the controllers' JSON
   // options, where request bodies deserialize.
   out.set(`${ROLE_ROOT.Serialization}/Int32RangeJsonConverter.cs`, renderInt32RangeConverter(ns));
@@ -155,7 +158,10 @@ export function emitDispatcher(
    *  dispatcher then detaches a failed reactor's staged changes. */
   efDbContext = true,
 ): void {
-  out.set(`${ROLE_ROOT.Infrastructure}/Events/NoopDomainEventDispatcher.cs`, renderNoopDispatcher(ns));
+  out.set(
+    `${ROLE_ROOT.Infrastructure}/Events/NoopDomainEventDispatcher.cs`,
+    renderNoopDispatcher(ns),
+  );
   // In-process dispatch (channels.md): the Mediator-notification dispatcher
   // that routes emitted events to reactor / starter handlers.  Only emitted
   // when the deployable has channel-routed subscriptions; otherwise the

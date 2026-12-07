@@ -34,9 +34,9 @@ import { claimFromOriginString } from "../_auth/origin-claim.js";
 import { renderDotnetLogCall } from "../_obs/render-dotnet.js";
 import { registryAncestorsSql } from "../_persistence/registry-walk.js";
 import { CS_NAME } from "./cs-symbols.js";
+import { ROLE_ROOT } from "./layout.js";
 import { renderCsType } from "./render-expr.js";
 import { csCodeInit } from "./wire-policy-cs.js";
-import { ROLE_ROOT } from "./layout.js";
 
 // ---------------------------------------------------------------------------
 // .NET auth scaffolding emitted per deployable when `auth: required`.

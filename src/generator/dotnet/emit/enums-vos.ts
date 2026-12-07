@@ -5,6 +5,7 @@ import { ruleCode, ruleText } from "../../_i18n/rule-text.js";
 import { DOMAIN_NAMES } from "../../_symbols/plan.js";
 import { csMemberScope, csParamIdent, typeMemberNames } from "../bcl-collision.js";
 import { sortedCsUsings } from "../cs-symbols.js";
+import { ROLE_ROOT } from "../layout.js";
 import {
   collectCsExprUsings,
   collectCsTypeUsings,
@@ -13,7 +14,6 @@ import {
 } from "../render-expr.js";
 import { collectCsStmtUsings, renderCsStatements } from "../render-stmt.js";
 import { csRuleParams } from "../wire-policy-cs.js";
-import { ROLE_ROOT } from "../layout.js";
 
 // Enum → C# enum.  Value object → sealed record with explicit
 // constructors (so invariants always run; positional records would

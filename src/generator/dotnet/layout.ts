@@ -37,11 +37,7 @@ import {
   type Placement,
   type PublishedGroup,
 } from "../../ir/plan/code-layout.js";
-import type {
-  DeployableIR,
-  EnrichedBoundedContextIR,
-  SystemIR,
-} from "../../ir/types/loom-ir.js";
+import type { DeployableIR, EnrichedBoundedContextIR, SystemIR } from "../../ir/types/loom-ir.js";
 import { emissionSink } from "../../util/emission-sink.js";
 import { plural, upperFirst } from "../../util/naming.js";
 
@@ -262,7 +258,11 @@ export class DotnetLayout {
         dir: api,
         csproj: `${api}/${api}.csproj`,
         assemblyName: `${R}.${api}`,
-        refs: ["Kernel", "Platform", ...this.plan.contexts.map((c) => c.name).filter((c) => exposed.has(c))],
+        refs: [
+          "Kernel",
+          "Platform",
+          ...this.plan.contexts.map((c) => c.name).filter((c) => exposed.has(c)),
+        ],
         contexts: [...exposed],
       });
     }
@@ -403,8 +403,7 @@ export class DotnetLayout {
         return this.kernel(file);
       case ROLE.criteria:
         return this.inContext(
-          owner.context ??
-            this.ownedContext({ context: this.contextOfCriterion.get(stem) }, path),
+          owner.context ?? this.ownedContext({ context: this.contextOfCriterion.get(stem) }, path),
           "Domain/Criteria",
           file,
         );
@@ -494,7 +493,10 @@ export class DotnetLayout {
     const { props, platformPackages, hostPackages } = splitCsproj(hostCsproj);
     out.set("Directory.Build.props", props);
     const rel = (from: DotnetProject, to: DotnetProject): string => {
-      const up = from.dir.split("/").map(() => "..").join("/");
+      const up = from.dir
+        .split("/")
+        .map(() => "..")
+        .join("/");
       return `${up}/${to.csproj}`;
     };
     for (const p of this.projects.values()) {
@@ -518,7 +520,8 @@ export class DotnetLayout {
       ];
       if (nested.length > 0) {
         lines.push("  <ItemGroup>");
-        for (const n of nested) lines.push(`    <Compile Remove="${n}/**" />`, `    <None Remove="${n}/**" />`);
+        for (const n of nested)
+          lines.push(`    <Compile Remove="${n}/**" />`, `    <None Remove="${n}/**" />`);
         lines.push("  </ItemGroup>");
       }
       if (p.kind === "kernel" || p.kind === "contracts")
@@ -532,7 +535,9 @@ export class DotnetLayout {
     const solution = [
       "<Solution>",
       ...[...this.projects.values()].map((p) => `  <Project Path="${p.csproj}" />`),
-      ...(hasTests ? [`  <Project Path="Tests/${this.root}.Tests/${this.root}.Tests.csproj" />`] : []),
+      ...(hasTests
+        ? [`  <Project Path="Tests/${this.root}.Tests/${this.root}.Tests.csproj" />`]
+        : []),
       "</Solution>",
       "",
     ];
@@ -593,9 +598,11 @@ function splitCsproj(text: string): {
   platformPackages: string;
   hostPackages: string;
 } {
-  const pg = /  <PropertyGroup>[\s\S]*?<\/PropertyGroup>\n/.exec(text)?.[0] ?? "";
+  const pg = / {2}<PropertyGroup>[\s\S]*?<\/PropertyGroup>\n/.exec(text)?.[0] ?? "";
   const props = `<!-- Auto-generated. -->\n<Project>\n${pg.replace(/\s*<RootNamespace>[^<]*<\/RootNamespace>/, "")}</Project>\n`;
-  const groups = [...text.matchAll(/  <ItemGroup>\n([\s\S]*?)  <\/ItemGroup>\n/g)].map((m) => m[1]!);
+  const groups = [...text.matchAll(/ {2}<ItemGroup>\n([\s\S]*?) {2}<\/ItemGroup>\n/g)].map(
+    (m) => m[1]!,
+  );
   const pkgGroups = groups.filter((g) => g.includes("<PackageReference"));
   const otherGroups = groups.filter(
     (g) => !g.includes("<PackageReference") && !g.includes('Remove="Tests/**"'),
@@ -744,12 +751,14 @@ export function relocate(
       }
       out.push(line);
     }
-    let text = out.join("\n").replace(
-      UNIT_DB_CONTEXT,
-      owners.get(u.from)?.context
-        ? runtimeDbContext(owners.get(u.from)!.context!)
-        : PLATFORM_DB_CONTEXT,
-    );
+    let text = out
+      .join("\n")
+      .replace(
+        UNIT_DB_CONTEXT,
+        owners.get(u.from)?.context
+          ? runtimeDbContext(owners.get(u.from)!.context!)
+          : PLATFORM_DB_CONTEXT,
+      );
     if (oldNamespaces.length > 0) {
       text = text.replace(qualified, (m, g: string | undefined, old: string, name: string) => {
         const ns = typeNs.get(`${old}|${name}`);
@@ -765,7 +774,11 @@ export function relocate(
     });
     outFiles.set(u.placed.path, text);
   }
-  const testsDir = [...outFiles.keys()].find((p) => p.startsWith("Tests/"))?.split("/").slice(0, 2).join("/");
+  const testsDir = [...outFiles.keys()]
+    .find((p) => p.startsWith("Tests/"))
+    ?.split("/")
+    .slice(0, 2)
+    .join("/");
   const homes: [string, string][] = [
     ...[...layout.projects.values()].map((p): [string, string] => [p.key, p.dir]),
     ...(testsDir ? [["Tests", testsDir] as [string, string]] : []),

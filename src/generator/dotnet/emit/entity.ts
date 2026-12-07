@@ -41,6 +41,7 @@ import { DOMAIN_NAMES } from "../../_symbols/plan.js";
 import { constructionSeededFields, serverSeededFields } from "../../construction-default.js";
 import { csMemberScope, csParamIdent, csProjectType, typeMemberNames } from "../bcl-collision.js";
 import { CS_NAME, sortedCsUsings } from "../cs-symbols.js";
+import { ROLE_ROOT } from "../layout.js";
 import { collectCsExprUsings, csNewIdValue, renderCsExpr, renderCsType } from "../render-expr.js";
 import {
   collectCsStmtUsings,
@@ -53,7 +54,6 @@ import {
 import { isVoList } from "../vo-collection-copy.js";
 import { csRuleParams } from "../wire-policy-cs.js";
 import { CS_STATE_HOLDER } from "./state-holder.js";
-import { ROLE_ROOT } from "../layout.js";
 
 /** One operation body's exact emitted text plus its per-statement
  *  sub-regions — surfaced by `renderEntity` (when `opFragments` is passed)

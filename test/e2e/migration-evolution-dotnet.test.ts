@@ -53,16 +53,20 @@ function dotnetDriver(platform: "dotnet" | "dapper"): BackendDriver {
       const conn = `Host=${pg.host};Port=${pg.port};Database=${pg.db};Username=${pg.user};Password=${pg.password}`;
       // `dotnet run` (no --no-build) recompiles, so the regenerated migration is
       // picked up on the v2 reboot without a separate rebuild step.
-      const child = spawn("dotnet", ["run", "--project", "Host/Host.csproj", "--no-restore", "--no-launch-profile"], {
-        cwd: appDir,
-        env: {
-          ...process.env,
-          ConnectionStrings__Default: conn,
-          ASPNETCORE_URLS: `http://127.0.0.1:${port}`,
+      const child = spawn(
+        "dotnet",
+        ["run", "--project", "Host/Host.csproj", "--no-restore", "--no-launch-profile"],
+        {
+          cwd: appDir,
+          env: {
+            ...process.env,
+            ConnectionStrings__Default: conn,
+            ASPNETCORE_URLS: `http://127.0.0.1:${port}`,
+          },
+          stdio: ["ignore", "pipe", "pipe"],
+          detached: true,
         },
-        stdio: ["ignore", "pipe", "pipe"],
-        detached: true,
-      });
+      );
       return handleFor(child, `http://127.0.0.1:${port}`).handle;
     },
     readyTimeoutMs: 240_000,

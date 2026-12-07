@@ -40,6 +40,7 @@ import { lines } from "../../../util/code-builder.js";
 import { plural } from "../../../util/naming.js";
 import { DOMAIN_NAMES } from "../../_symbols/plan.js";
 import { CS_NAME } from "../cs-symbols.js";
+import { ROLE_ROOT } from "../layout.js";
 import {
   claimGuidHelperLines,
   collectFilterPrincipalRefs,
@@ -53,7 +54,6 @@ import {
 import { csSqlLiteral, scopeMarker } from "./dapper-scope.js";
 import { dapperOpenConn } from "./dapper-session.js";
 import { csStateHolderOf } from "./state-holder.js";
-import { ROLE_ROOT } from "../layout.js";
 
 const N = DOMAIN_NAMES.csharp;
 

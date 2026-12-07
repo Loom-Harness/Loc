@@ -57,8 +57,8 @@ import { lines } from "../../../util/code-builder.js";
 import { upperFirst } from "../../../util/naming.js";
 import { csInstantWire } from "../codec-spelling.js";
 import { CS_NAME } from "../cs-symbols.js";
-import { renderCsExpr } from "../render-expr.js";
 import { ROLE_ROOT } from "../layout.js";
+import { renderCsExpr } from "../render-expr.js";
 
 /** The JSON key a wire field occupies inside a STORED .NET snapshot.
  *

@@ -45,6 +45,7 @@ import { coerceTestArgs, testRepoReadParams } from "../../_test/arg-coercion.js"
 import { renderTestPrincipal } from "../../_test/principal-target.js";
 import { CS, CS_NAME } from "../cs-symbols.js";
 import { csFindMethodName } from "../find-method-name.js";
+import { ROLE_ROOT } from "../layout.js";
 import { renderCsExpr } from "../render-expr.js";
 import type { EfMigrationChain } from "./migrations.js";
 import {
@@ -58,7 +59,6 @@ import {
   renderExplicitMatcherToAwesome,
   renderTestExpr,
 } from "./tests.js";
-import { ROLE_ROOT } from "../layout.js";
 
 /** A repository find on `agg` named `name`, or undefined. */
 function findRepoQuery(name: string, aggName: string, ctx: BoundedContextIR): FindIR | undefined {
@@ -353,7 +353,8 @@ export function renderContextIntegrationTest(
   if (ctx.aggregates.length > 0) lines.push(`using ${ns}.${ROLE_ROOT.Domain}.Ids;`);
   if (usesValueObjects) lines.push(`using ${ns}.${ROLE_ROOT.Domain}.ValueObjects;`);
   if (usesEnums) lines.push(`using ${ns}.${ROLE_ROOT.Domain}.Enums;`);
-  if (ctx.domainServices.some((d) => spells(d.name))) lines.push(`using ${ns}.${ROLE_ROOT.Domain}.Services;`);
+  if (ctx.domainServices.some((d) => spells(d.name)))
+    lines.push(`using ${ns}.${ROLE_ROOT.Domain}.Services;`);
   for (const nsp of [...new Set(usedAggs.map((a) => aggNamespace(a.name, ns)))].sort()) {
     lines.push(`using ${nsp};`);
   }

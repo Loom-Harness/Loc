@@ -29,9 +29,9 @@ import { lines } from "../../util/code-builder.js";
 import { RFC7807_MEMBERS, type UnionMember, unionMembers } from "../_payload/union-wire.js";
 import { DOMAIN_NAMES } from "../_symbols/plan.js";
 import { dtoParam, projectEntityArgs, projectToResponse, wireType } from "./dto-mapping.js";
+import { ROLE_ROOT } from "./layout.js";
 import { renderUnionRecordFamily, splitUnionSuccessTags } from "./union-records.js";
 import { csErrorVariantExt } from "./wire-policy-cs.js";
-import { ROLE_ROOT } from "./layout.js";
 
 /** The namespace the entry-result unions live in. */
 export const entryResultNs = (ns: string): string => `${ns}.${ROLE_ROOT.Application}.EntryResults`;

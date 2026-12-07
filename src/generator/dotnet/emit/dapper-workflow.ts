@@ -40,6 +40,7 @@ import { RUNTIME_TABLES } from "../../../util/runtime-tables.js";
 import { OUTBOX_RELAY } from "../../_channels/delivery-policy.js";
 import { DOMAIN_NAMES, DOTNET_RUNTIME } from "../../_symbols/plan.js";
 import { csSqlType } from "../codec-spelling.js";
+import { ROLE_ROOT } from "../layout.js";
 import {
   projectionRowClass,
   projectionRowTable,
@@ -67,7 +68,6 @@ import {
   outboxPayloadExpr,
   outboxRetentionMembers,
 } from "./outbox.js";
-import { ROLE_ROOT } from "../layout.js";
 
 /** A projection that persists a KEYED read-model row (the IReadModelStore /
  *  DbSchema-table users) — materialized + keyed.  Query-time / singleton
@@ -657,7 +657,9 @@ export function renderDapperOutboxRelay(
   const arms = durableTypes
     .map((t) => `            "${t}" => (IDomainEvent?)JsonSerializer.Deserialize<${t}>(payload),`)
     .join("\n");
-  const channelsUsing = opts.durableBroker ? `using ${ns}.${ROLE_ROOT.Infrastructure}.Channels;\n` : "";
+  const channelsUsing = opts.durableBroker
+    ? `using ${ns}.${ROLE_ROOT.Infrastructure}.Channels;\n`
+    : "";
   const transportsField = opts.durableBroker
     ? "\n    private readonly ChannelTransports _transports;"
     : "";

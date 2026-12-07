@@ -10,8 +10,8 @@ import { walkWorkflowStmtsDeep } from "../../ir/util/walk.js";
 import { renderDotnetLogCall } from "../_obs/render-dotnet.js";
 import { DOMAIN_NAMES } from "../_symbols/plan.js";
 import type { WorkflowStmtTarget } from "../_workflow/stmt-target.js";
-import { renderCsType } from "./render-expr.js";
 import { ROLE_ROOT } from "./layout.js";
+import { renderCsType } from "./render-expr.js";
 
 // ---------------------------------------------------------------------------
 // Workflow `send` and `step` → ASP.NET + Mediator.

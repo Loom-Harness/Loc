@@ -27,8 +27,8 @@
 import type { AggregateIR } from "../../../ir/types/loom-ir.js";
 import { operationBodyUsesCurrentUser } from "../../../ir/util/op-gates.js";
 import { escapeCsharpIdent, plural, upperFirst } from "../../../util/naming.js";
-import { renderCsType } from "../render-expr.js";
 import { ROLE_ROOT } from "../layout.js";
+import { renderCsType } from "../render-expr.js";
 
 /** The C# param list for an extern op's hook — mirrors the aggregate method's
  *  signature EXACTLY (the implementing partial must match the defining one):

@@ -323,7 +323,9 @@ export function renderOutboxRelay(
   const arms = durableTypes
     .map((t) => `            "${t}" => (IDomainEvent?)JsonSerializer.Deserialize<${t}>(payload),`)
     .join("\n");
-  const channelsUsing = opts.durableBroker ? `using ${ns}.${ROLE_ROOT.Infrastructure}.Channels;\n` : "";
+  const channelsUsing = opts.durableBroker
+    ? `using ${ns}.${ROLE_ROOT.Infrastructure}.Channels;\n`
+    : "";
   const transportsField = opts.durableBroker
     ? "\n    private readonly ChannelTransports _transports;"
     : "";

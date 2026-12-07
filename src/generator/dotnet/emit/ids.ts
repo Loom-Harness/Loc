@@ -1,6 +1,6 @@
 import { implicitUsingIdAlias } from "../bcl-collision.js";
-import { csNewIdValue, csValueTypeForId } from "../render-expr.js";
 import { ROLE_ROOT } from "../layout.js";
+import { csNewIdValue, csValueTypeForId } from "../render-expr.js";
 
 // Per-aggregate / per-part identity record-struct wrapping a `Guid`
 // (`csValueTypeForId`), minted by `csNewIdValue`.

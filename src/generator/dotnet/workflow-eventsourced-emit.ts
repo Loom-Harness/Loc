@@ -9,10 +9,10 @@ import { lines } from "../../util/code-builder.js";
 import { DOMAIN_NAMES } from "../_symbols/plan.js";
 import { csMemberScope, csParamIdent, csSystemRoot } from "./bcl-collision.js";
 import { eventDbSetName, eventRecordClass } from "./emit/event-store.js";
+import { ROLE_ROOT } from "./layout.js";
 import { renderCsType } from "./render-expr.js";
 import { renderCsStatements } from "./render-stmt.js";
 import { csStateDefault, workflowStateClass } from "./workflow-state-emit.js";
-import { ROLE_ROOT } from "./layout.js";
 
 // The per-context event log (event-log-architecture.md) collapses every
 // event-sourced stream — aggregate and workflow — in a bounded context into ONE

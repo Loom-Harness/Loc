@@ -27,10 +27,10 @@ import { ruleCode, ruleText } from "../_i18n/rule-text.js";
 import { singleFieldMessage } from "../zod-refine.js";
 import { csCalendarDateTryParseExact, csInstantTryParse } from "./codec-spelling.js";
 import { CS, CS_NAME, sortedCsUsings } from "./cs-symbols.js";
+import { ROLE_ROOT } from "./layout.js";
 import { collectCsExprUsings } from "./render-expr.js";
 import { isNullableWireDefault } from "./wire-default.js";
 import { csRuleParams } from "./wire-policy-cs.js";
-import { ROLE_ROOT } from "./layout.js";
 
 // ---------------------------------------------------------------------------
 // Per-command FluentValidation `AbstractValidator<TCommand>` emission.

@@ -23,9 +23,9 @@ import { plural } from "../../util/naming.js";
 import { renderDotnetLogCall } from "../_obs/render-dotnet.js";
 import { DOMAIN_NAMES } from "../_symbols/plan.js";
 import { renderWorkflowStmtChunks } from "../_workflow/stmt-target.js";
+import { ROLE_ROOT } from "./layout.js";
 import { renderCsType } from "./render-expr.js";
 import { csWorkflowStmtTarget } from "./workflow-emit.js";
-import { ROLE_ROOT } from "./layout.js";
 
 type Handler = CommandHandlerIR | QueryHandlerIR;
 

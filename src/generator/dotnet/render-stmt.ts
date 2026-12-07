@@ -15,11 +15,11 @@ import { renderStmtChunksWith, renderStmtsWith, type StmtTarget } from "../_stmt
 import { csProjectType } from "./bcl-collision.js";
 import { csLineageValue } from "./codec-spelling.js";
 import { CS_NAME } from "./cs-symbols.js";
+import { ROLE_ROOT } from "./layout.js";
 import type { CsRenderContext } from "./render-expr.js";
 import { addCsExprUsing, renderCsExpr } from "./render-expr.js";
 import { csVoListCopy } from "./vo-collection-copy.js";
 import { csRuleParams } from "./wire-policy-cs.js";
-import { ROLE_ROOT } from "./layout.js";
 
 // ---------------------------------------------------------------------------
 // Statement LEAF TABLE for the .NET backend.  The 11-kind `StmtIR` dispatch,

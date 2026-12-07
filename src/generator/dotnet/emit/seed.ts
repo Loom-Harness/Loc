@@ -40,8 +40,8 @@ import {
 import { renderSeedRowInsert } from "../../sql-pg.js";
 import { csCalendarDateParseExact } from "../codec-spelling.js";
 import { CS, CS_NAME, CS_PERSISTENCE_USINGS } from "../cs-symbols.js";
-import { renderCsExpr } from "../render-expr.js";
 import { ROLE_ROOT } from "../layout.js";
+import { renderCsExpr } from "../render-expr.js";
 
 export function emitDotnetSeeds(
   ctx: EnrichedBoundedContextIR,

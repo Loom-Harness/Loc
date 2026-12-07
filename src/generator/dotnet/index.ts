@@ -98,8 +98,6 @@ function hasExternOperation(ctx: {
 
 import { apiRoutePrefix } from "../../util/api-base.js";
 import { rewrite } from "../../util/emission-sink.js";
-import { renderStorageSession } from "./emit/storage-session.js";
-import { DotnetLayout, PLATFORM_DB_CONTEXT, ROLE, relocate, runtimeDbContext } from "./layout.js";
 import { plural, upperFirst } from "../../util/naming.js";
 import type { EmitCtx, StyleAdapter } from "../_adapters/index.js";
 import { embedSpaInto } from "../_frontend/embedded-spa.js";
@@ -218,6 +216,7 @@ import { renderRequestContext } from "./emit/request-context.js";
 import { renderRequestContextMiddleware } from "./emit/request-context-middleware.js";
 import { renderRequestLoggingMiddleware } from "./emit/request-logging.js";
 import { emitDotnetSeeds } from "./emit/seed.js";
+import { renderStorageSession } from "./emit/storage-session.js";
 import {
   anyTimerUsesCron,
   hangfireJobDiRegistrations,
@@ -276,6 +275,14 @@ import {
   collectFindBodyUsings,
   collectRetrievalBodyUsings,
 } from "./find-emit.js";
+import {
+  DotnetLayout,
+  PLATFORM_DB_CONTEXT,
+  ROLE,
+  ROLE_ROOT,
+  relocate,
+  runtimeDbContext,
+} from "./layout.js";
 import { emitProjectionDispatch, emitProjectionReads } from "./projection-emit.js";
 import { emitProjectionRowPersistence } from "./projection-state-emit.js";
 import { emitQueryProjections } from "./query-projection-emit.js";
@@ -288,7 +295,6 @@ import { emitDispatchHandlers, emitWorkflowInstanceReads, emitWorkflows } from "
 import { emitEventSourcedWorkflowFiles, type OwnerOf } from "./workflow-eventsourced-emit.js";
 import { emitWorkflowStatePersistence } from "./workflow-state-emit.js";
 import { STEPS_HELPER_PATH } from "./workflow-steps-emit.js";
-import { ROLE_ROOT } from "./layout.js";
 
 // ---------------------------------------------------------------------------
 // .NET backend entry point.
@@ -367,11 +373,17 @@ export function generateDotnetForContexts(
     deployable: system.deployable,
     sys: system.sys,
   });
-  const placed = new DotnetOutputMap(undefined, { root, projectTypes: declaredTypeNames(contexts) });
+  const placed = new DotnetOutputMap(undefined, {
+    root,
+    projectTypes: declaredTypeNames(contexts),
+  });
   for (const [path, src] of relocate(layout, out, out.owners)) placed.set(path, src);
   const hostCsproj = placed.get("Host/Host.csproj") ?? "";
   const hasTests = [...placed.keys()].some((p) => p.endsWith(".Tests.csproj"));
-  for (const [path, src] of [...layout.projectFiles(hostCsproj, hasTests), ...layout.markerFiles()]) {
+  for (const [path, src] of [
+    ...layout.projectFiles(hostCsproj, hasTests),
+    ...layout.markerFiles(),
+  ]) {
     if (placed.has(path)) rewrite(placed, path, src);
     else placed.set(path, src);
   }
@@ -801,7 +813,10 @@ function emitProjectFromContexts(
       `${ROLE_ROOT.Infrastructure}/Realtime/RealtimeHub.cs`,
       renderRealtimeHub(ns, realtimeTypes, realtimeRoomPlan),
     );
-    out.set(`${ROLE_ROOT.Infrastructure}/Events/RealtimeDomainEventDispatcher.cs`, renderRealtimeDispatcher(ns));
+    out.set(
+      `${ROLE_ROOT.Infrastructure}/Events/RealtimeDomainEventDispatcher.cs`,
+      renderRealtimeDispatcher(ns),
+    );
   }
   // Auth files — emitted only when the deployable opts in
   // via `auth: required` AND the system declares a user block (the
@@ -886,7 +901,10 @@ function emitProjectFromContexts(
     // The connection lease every Dapper repository opens + the ambient
     // unit-of-work transaction it enlists in, so a `transactional` workflow's
     // saves share ONE connection + transaction (dapper-session.ts).
-    out.set(`${ROLE_ROOT.Infrastructure}/Persistence/DapperConnectionLease.cs`, renderDapperConnectionLease(ns));
+    out.set(
+      `${ROLE_ROOT.Infrastructure}/Persistence/DapperConnectionLease.cs`,
+      renderDapperConnectionLease(ns),
+    );
     // Workflow / saga / event-store / projection port adapters + the reused
     // persistence-neutral row POCOs (M-T6.9) — the raw-Npgsql siblings of the
     // EF PersistencePorts.cs; the EF configs / AppDbContext are NOT emitted.
@@ -991,7 +1009,10 @@ function emitProjectFromContexts(
       // EntityTypeConfiguration (the Dapper branch above emits only ProvLineage
       // — it flushes history via raw Npgsql, no EF POCO/config).
       out.set(`${ROLE_ROOT.Domain}/Common/ProvLineage.cs`, renderProvLineage(ns));
-      out.set(`${ROLE_ROOT.Infrastructure}/Persistence/ProvenanceRecord.cs`, renderProvenanceRecord(ns));
+      out.set(
+        `${ROLE_ROOT.Infrastructure}/Persistence/ProvenanceRecord.cs`,
+        renderProvenanceRecord(ns),
+      );
       out.set(
         `${ROLE_ROOT.Infrastructure}/Persistence/Configurations/ProvenanceRecordConfiguration.cs`,
         renderProvenanceRecordConfiguration(
@@ -1045,7 +1066,10 @@ function emitProjectFromContexts(
       merged.projections.length > 0 ||
       handlersUseUnitOfWork(merged)
     ) {
-      out.set(`${ROLE_ROOT.Infrastructure}/Persistence/PersistencePorts.cs`, renderPersistencePortAdapters(ns));
+      out.set(
+        `${ROLE_ROOT.Infrastructure}/Persistence/PersistencePorts.cs`,
+        renderPersistencePortAdapters(ns),
+      );
     }
   }
   // Context INTEGRATION tests (test-placement.md) — an in-process,
@@ -1062,8 +1086,9 @@ function emitProjectFromContexts(
       ns,
       system.deployable.persistence === "dapper",
       {
-        dbContextTakesUser:
-          /DbContext\(DbContextOptions<\w+> options, ICurrentUserAccessor/.test(dbContextSrc),
+        dbContextTakesUser: /DbContext\(DbContextOptions<\w+> options, ICurrentUserAccessor/.test(
+          dbContextSrc,
+        ),
         interceptor: out.has(`${ROLE_ROOT.Infrastructure}/Persistence/AuditableInterceptor.cs`),
         efChains:
           system.deployable.persistence === "dapper"
@@ -1093,7 +1118,10 @@ function emitProjectFromContexts(
         renderAuditRecordConfiguration(ns, historySchemas(contexts, system.sys, "audit")[0]),
       );
     }
-    out.set(`${ROLE_ROOT.Application}/Common/IAuditWriter.cs`, renderAuditWriterInterface(ns, usingDapper));
+    out.set(
+      `${ROLE_ROOT.Application}/Common/IAuditWriter.cs`,
+      renderAuditWriterInterface(ns, usingDapper),
+    );
     out.set(
       `${ROLE_ROOT.Infrastructure}/Persistence/AuditWriter.cs`,
       usingDapper ? renderDapperAuditWriter(ns) : renderAuditWriter(ns),
@@ -1107,7 +1135,10 @@ function emitProjectFromContexts(
   // history read must stay byte-identical.
   if (hasHistory) {
     out.set(`${ROLE_ROOT.Application}/Common/AuditHistory.cs`, renderAuditHistoryTypes(ns));
-    out.set(`${ROLE_ROOT.Application}/Common/IAuditHistoryReader.cs`, renderAuditHistoryReaderInterface(ns));
+    out.set(
+      `${ROLE_ROOT.Application}/Common/IAuditHistoryReader.cs`,
+      renderAuditHistoryReaderInterface(ns),
+    );
     out.set(
       `${ROLE_ROOT.Infrastructure}/Persistence/AuditHistoryReader.cs`,
       usingDapper ? renderDapperAuditHistoryReader(ns) : renderEfAuditHistoryReader(ns),
@@ -2058,7 +2089,10 @@ function emitProject(
   const usesSpecifications = (ctx.retrievals ?? []).length > 0;
   // Shared paging extension consumed by every `Run<Name>Async`.
   if (usesSpecifications && !usingDapper) {
-    out.set(`${ROLE_ROOT.Infrastructure}/Persistence/QueryablePagingExtensions.cs`, renderPagingExtension(ns));
+    out.set(
+      `${ROLE_ROOT.Infrastructure}/Persistence/QueryablePagingExtensions.cs`,
+      renderPagingExtension(ns),
+    );
   }
   out.set(
     `${ns}.csproj`,
@@ -2091,13 +2125,19 @@ function emitProject(
   out.set("certs/.gitkeep", "");
   // Catalog-identity request log — always-on.  Cross-backend parity
   // with Phoenix's <App>.Telemetry and Hono's pino access log.
-  out.set(`${ROLE_ROOT.Middleware}/RequestLoggingMiddleware.cs`, renderRequestLoggingMiddleware(ns));
+  out.set(
+    `${ROLE_ROOT.Middleware}/RequestLoggingMiddleware.cs`,
+    renderRequestLoggingMiddleware(ns),
+  );
   // RS-39 — an empty request body reads as `{}` (mounted in Program.cs).
   out.set(`${ROLE_ROOT.Middleware}/EmptyJsonBodyMiddleware.cs`, renderEmptyJsonBodyMiddleware(ns));
   // Prometheus HTTP metrics — catalog-driven, served at /metrics (Program.cs
   // MapMetrics), recorded from RequestLoggingMiddleware's request_end seam.
   out.set(`${ROLE_ROOT.Observability}/HttpMetrics.cs`, renderHttpMetrics(ns));
-  out.set(`${ROLE_ROOT.Observability}/${DOTNET_RUNTIME.jsonLineFormatter}.cs`, renderJsonLineFormatter(ns));
+  out.set(
+    `${ROLE_ROOT.Observability}/${DOTNET_RUNTIME.jsonLineFormatter}.cs`,
+    renderJsonLineFormatter(ns),
+  );
   // Ambient execution context (docs/architecture/request-context.md) — the one
   // AsyncLocal carrier the principal slice (auth), the request-logger slice
   // (--trace), and the audit/provenance correlation stamps all ride.  ALWAYS

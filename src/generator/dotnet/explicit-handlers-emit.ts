@@ -133,6 +133,7 @@ import {
   renderHatchContract,
   renderHatchHandlerClass,
 } from "./hatch-wrapper.js";
+import { ROLE_ROOT } from "./layout.js";
 import { projectionReadsClass, projectionWireMethod } from "./projection-emit.js";
 import {
   API_CLIENT_CLASS,
@@ -152,7 +153,6 @@ import {
   workflowReadingServiceCallResolver,
 } from "./workflow-emit.js";
 import type { SentRecordResolver } from "./workflow-steps-emit.js";
-import { ROLE_ROOT } from "./layout.js";
 
 const INDENT = "        ";
 
@@ -419,7 +419,9 @@ function renderHandlerClass(
     ...(usesUser ? ["    private readonly ICurrentUserAccessor _currentUser;"] : []),
     ...(audits ? ["    private readonly IAuditWriter _audit;"] : []),
     ...(logs ? [`    private readonly ILogger<${handlerName}> _log;`] : []),
-    ...(needsUow ? [`    private readonly global::${ns}.${ROLE_ROOT.Domain}.Common.IUnitOfWork _uow;`] : []),
+    ...(needsUow
+      ? [`    private readonly global::${ns}.${ROLE_ROOT.Domain}.Common.IUnitOfWork _uow;`]
+      : []),
     ...(hasEmit ? ["    private readonly IDomainEventDispatcher _events;"] : []),
     ...(readsHistory ? ["    private readonly IMediator _mediator;"] : []),
     ...(readsInstances ? [`    private readonly ${instanceDb} _readDb;`] : []),
@@ -494,7 +496,8 @@ function renderHandlerClass(
         true,
         false,
         writeScope,
-        (a) => `global::${ns}.${ROLE_ROOT.Application}.${plural(a)}.Queries.${historyQueryName({ name: a })}`,
+        (a) =>
+          `global::${ns}.${ROLE_ROOT.Application}.${plural(a)}.Queries.${historyQueryName({ name: a })}`,
         workflowInstanceReadsClass(ctx, ns),
         projectionReadsClass(ctx, ns),
       ),
@@ -952,8 +955,14 @@ function emitExternHandler(
       workflowReadingServiceCallResolver(ctx),
       records,
     );
-  out.set(`${ROLE_ROOT.Application}/Handlers/${name}${kind}.cs`, renderExternRecord(h, ns, ctx, kind));
-  out.set(`${ROLE_ROOT.Application}/Handlers/I${name}Handler.cs`, renderExternPort(h, hatch, ns, ctx));
+  out.set(
+    `${ROLE_ROOT.Application}/Handlers/${name}${kind}.cs`,
+    renderExternRecord(h, ns, ctx, kind),
+  );
+  out.set(
+    `${ROLE_ROOT.Application}/Handlers/I${name}Handler.cs`,
+    renderExternPort(h, hatch, ns, ctx),
+  );
   out.set(
     `${ROLE_ROOT.Application}/Handlers/${name}Handler.cs`,
     renderHatchHandlerClass(h, hatch, ctx, { ns, params, renderArg }, kind, EXTERN_HANDLERS_NS(ns)),

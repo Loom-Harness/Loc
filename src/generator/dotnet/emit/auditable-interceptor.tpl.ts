@@ -10,8 +10,8 @@ import { missingClaimMessage, requiredClaimStamps } from "../../../ir/util/princ
 import { lines } from "../../../util/code-builder.js";
 import { plural, upperFirst } from "../../../util/naming.js";
 import { CS_NAME } from "../cs-symbols.js";
-import { renderCsExpr } from "../render-expr.js";
 import { ROLE_ROOT } from "../layout.js";
+import { renderCsExpr } from "../render-expr.js";
 
 // EF Core SaveChangesInterceptor that stamps fields on lifecycle
 // events.  Driven by a per-entity-type stamp registry generated
@@ -85,7 +85,9 @@ export function renderAuditableInterceptor(
     stamping.some(({ rules }) =>
       rules.some((r) => r.assignments.some((a) => exprUsesCurrentUser(a.value))),
     );
-  const principalUsings = usesPrincipal ? [`using ${ns}.${ROLE_ROOT.Domain}.Common;`, `using ${ns}.Auth;`] : [];
+  const principalUsings = usesPrincipal
+    ? [`using ${ns}.${ROLE_ROOT.Domain}.Common;`, `using ${ns}.Auth;`]
+    : [];
 
   return (
     lines(

@@ -9,8 +9,8 @@ import { lines } from "../../../util/code-builder.js";
 import { plural, upperFirst } from "../../../util/naming.js";
 import { ROW_VERSION_COLUMN, ROW_VERSION_PASCAL } from "../../../util/row-version.js";
 import { csJsonSqlType } from "../codec-spelling.js";
-import { csValueTypeForId, renderCsType } from "../render-expr.js";
 import { ROLE_ROOT } from "../layout.js";
+import { csValueTypeForId, renderCsType } from "../render-expr.js";
 
 // ---------------------------------------------------------------------------
 // Document-shaped (`shape: document`) persistence emission for .NET.

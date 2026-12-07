@@ -306,7 +306,8 @@ export function timerServiceFqns(timers: readonly TimerSourceIR[], ns: string): 
  *  resolves each job from DI per execution). */
 export function hangfireJobDiRegistrations(timers: readonly TimerSourceIR[], ns: string): string[] {
   return cronTimers(timers).map(
-    (ts) => `builder.Services.AddScoped<${ns}.${ROLE_ROOT.Infrastructure}.Scheduling.${jobClass(ts)}>();`,
+    (ts) =>
+      `builder.Services.AddScoped<${ns}.${ROLE_ROOT.Infrastructure}.Scheduling.${jobClass(ts)}>();`,
   );
 }
 

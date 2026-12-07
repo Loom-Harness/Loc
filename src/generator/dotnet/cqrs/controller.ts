@@ -37,10 +37,10 @@ import {
 import type { ControllerShape } from "../emit/api.js";
 import { CS_PAGED_QUERY_PARAMS } from "../emit/common.js";
 import { renderController } from "../emit.js";
+import { ROLE_ROOT } from "../layout.js";
 import { AMBIENT_CURRENT_USER, renderCsExpr } from "../render-expr.js";
 import { requestVoValidatorName } from "../validator-emit.js";
 import { hasNullableWireDefault, omitsToEmptyCollection } from "../wire-default.js";
-import { ROLE_ROOT } from "../layout.js";
 
 /** One arm of a return-typed operation's controller translation. */
 export interface ReturnUnionArm {
@@ -311,7 +311,8 @@ export function emitController(
   const exposedFinds = findEntries.map((o) => o.find!);
   const usings = new Set<string>();
   // A paged find's action returns `Paged<…Response>` from the shared runtime.
-  if (exposedFinds.some((f) => pagedReturn(f.returnType))) usings.add(`${ns}.${ROLE_ROOT.Domain}.Common`);
+  if (exposedFinds.some((f) => pagedReturn(f.returnType)))
+    usings.add(`${ns}.${ROLE_ROOT.Domain}.Common`);
   // A server-sourced field default (`now()` / `currentUser.*`) is applied
   // per-request in the create command construction (the field is a nullable
   // optional request param): `request.X is null ? <default> : <parse>`.  A

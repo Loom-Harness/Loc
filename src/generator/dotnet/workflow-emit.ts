@@ -115,6 +115,7 @@ import {
   renderEntryUnionFile,
 } from "./entry-result-emit.js";
 import { csFindMethodName } from "./find-method-name.js";
+import { ROLE_ROOT } from "./layout.js";
 import { csFilterBypassArg, csReadOwnParams } from "./local-names.js";
 import type { CsRenderContext } from "./render-expr.js";
 import { collectCsExprUsings, renderCsExpr, renderCsType } from "./render-expr.js";
@@ -147,7 +148,6 @@ import {
   type StepRendering,
   undoFrame,
 } from "./workflow-steps-emit.js";
-import { ROLE_ROOT } from "./layout.js";
 
 // ---------------------------------------------------------------------------
 // .NET workflow emission.
@@ -298,7 +298,8 @@ export function emitWorkflows(
     const voRequests = renderWorkflowValueObjectRequests(commandWfs, ctx, ns);
     if (voRequests) out.set(`${ROLE_ROOT.Application}/Workflows/WorkflowRequests.cs`, voRequests);
     const voValidators = renderWorkflowRequestValidators(commandWfs, ctx.valueObjects, ns);
-    if (voValidators) out.set(`${ROLE_ROOT.Application}/Workflows/WorkflowRequestValidators.cs`, voValidators);
+    if (voValidators)
+      out.set(`${ROLE_ROOT.Application}/Workflows/WorkflowRequestValidators.cs`, voValidators);
     // A command-workflow whose param is a declared record PAYLOAD
     // (`create(c: FileClaim)` — `docs/workflow.md`'s explicit-command form)
     // needs TWO records that nothing else emits, because a payload has no
@@ -740,7 +741,8 @@ function renderEventReactorHandler(
     // it here would duplicate the directive (CS0105 → error under /warnaserror).
     usings.add(`${ns}.${ROLE_ROOT.Application}.Common`);
     usings.add(`${ns}.${ROLE_ROOT.Infrastructure}.Persistence`);
-    for (const aggName of auditAggs) usings.add(`${ns}.${ROLE_ROOT.Application}.${plural(aggName)}.Responses`);
+    for (const aggName of auditAggs)
+      usings.add(`${ns}.${ROLE_ROOT.Application}.${plural(aggName)}.Responses`);
   }
   // The saga state lives in the AppDbContext; the `on` drop path logs via
   // ILogger.  An event-sourced workflow reads its `<wf>_events` stream
@@ -790,7 +792,9 @@ function renderEventReactorHandler(
   injectStepDependencies(steps, fields, ctorParamPairs, ctorAssigns);
 
   if (claims) {
-    fields.push(`    private readonly global::${ns}.${ROLE_ROOT.Domain}.Common.IConsumerInbox _inbox;`);
+    fields.push(
+      `    private readonly global::${ns}.${ROLE_ROOT.Domain}.Common.IConsumerInbox _inbox;`,
+    );
     ctorParamPairs.push(`global::${ns}.${ROLE_ROOT.Domain}.Common.IConsumerInbox inbox`);
     ctorAssigns.push("_inbox = inbox");
   }
@@ -1070,7 +1074,8 @@ function renderCsEsBranch(
 ): string[] {
   const usage = analyseStmts(resolved.statements, resolved.saves);
   const steps = bodySteps(wf, resolved.statements, false);
-  if (bindsSentUnion(resolved.statements)) usings.add(`${ns}.${ROLE_ROOT.Application}.EntryResults`);
+  if (bindsSentUnion(resolved.statements))
+    usings.add(`${ns}.${ROLE_ROOT.Application}.EntryResults`);
   const resourceClasses = buildResourceClasses(sys);
   const renderArg = (e: ExprIR): string => {
     collectCsExprUsings(e, usings, ns);
@@ -1208,7 +1213,8 @@ function renderMergedEventSourcedHandler(
     ctorAssigns.push("_audit = audit");
     usings.add(`${ns}.${ROLE_ROOT.Application}.Common`);
     usings.add(`${ns}.${ROLE_ROOT.Infrastructure}.Persistence`);
-    for (const aggName of auditAggs) usings.add(`${ns}.${ROLE_ROOT.Application}.${plural(aggName)}.Responses`);
+    for (const aggName of auditAggs)
+      usings.add(`${ns}.${ROLE_ROOT.Application}.${plural(aggName)}.Responses`);
   }
   // Event-sourced saga stream via the domain `IWorkflowEventStore` port (audit
   // NOT the concrete AppDbContext.  Both branches (create/on) load
@@ -1303,7 +1309,9 @@ function renderMergedEventSourcedHandler(
     "        }",
   ];
   if (consumerKey !== undefined) {
-    fields.push(`    private readonly global::${ns}.${ROLE_ROOT.Domain}.Common.IConsumerInbox _inbox;`);
+    fields.push(
+      `    private readonly global::${ns}.${ROLE_ROOT.Domain}.Common.IConsumerInbox _inbox;`,
+    );
     ctorParamPairs.push(`global::${ns}.${ROLE_ROOT.Domain}.Common.IConsumerInbox inbox`);
     ctorAssigns.push("_inbox = inbox");
     const inner = bodyLines.splice(0, bodyLines.length);
@@ -1622,7 +1630,8 @@ function renderHandler(
     // → error under /warnaserror).  Only the non-preamble usings are added.
     usings.add(`${ns}.${ROLE_ROOT.Application}.Common`);
     usings.add(`${ns}.${ROLE_ROOT.Infrastructure}.Persistence`);
-    for (const aggName of auditAggs) usings.add(`${ns}.${ROLE_ROOT.Application}.${plural(aggName)}.Responses`);
+    for (const aggName of auditAggs)
+      usings.add(`${ns}.${ROLE_ROOT.Application}.${plural(aggName)}.Responses`);
   }
 
   // Reading-tier domain-service calls (domain-services.md rev. 4): a
@@ -2833,7 +2842,10 @@ export function emitWorkflowInstanceReads(
       readsOut,
     ),
   );
-  out.set(`${ROLE_ROOT.Infrastructure}/Persistence/${workflowInstanceReadsClass(ctx)}.cs`, readsOut.content);
+  out.set(
+    `${ROLE_ROOT.Infrastructure}/Persistence/${workflowInstanceReadsClass(ctx)}.cs`,
+    readsOut.content,
+  );
 }
 
 /** The instance Response DTO — `instanceWireShape` projected to wire types,

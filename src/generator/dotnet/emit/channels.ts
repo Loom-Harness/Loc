@@ -23,8 +23,8 @@ import {
   csEnvelopeInstant,
 } from "../codec-spelling.js";
 import { CS_NAME } from "../cs-symbols.js";
-import { CS_NUMERIC } from "../numeric-codec.js";
 import { ROLE_ROOT } from "../layout.js";
+import { CS_NUMERIC } from "../numeric-codec.js";
 
 // ---------------------------------------------------------------------------
 // `Infrastructure/Channels/ChannelTransport.cs` — the broker transport module

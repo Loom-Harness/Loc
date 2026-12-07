@@ -24,6 +24,7 @@ import { plural } from "../../util/naming.js";
 import { DOMAIN_NAMES } from "../_symbols/plan.js";
 import { canEmitToExpressionFor, quantifies, refsCurrentUser } from "./criteria-emit.js";
 import { csOrderKey } from "./find-emit.js";
+import { ROLE_ROOT } from "./layout.js";
 import { csLocalNamer } from "./local-names.js";
 import {
   AMBIENT_CURRENT_USER,
@@ -31,7 +32,6 @@ import {
   renderCsExpr,
   renderCsType,
 } from "./render-expr.js";
-import { ROLE_ROOT } from "./layout.js";
 
 const N = DOMAIN_NAMES.csharp;
 
@@ -77,7 +77,10 @@ export function emitRetrievalSpecs(
   out: Map<string, string>,
 ): void {
   for (const r of retrievals) {
-    out.set(`${ROLE_ROOT.Domain}/${plural(agg.name)}/${specClassName(r.name)}.cs`, renderSpec(r, agg, ctx, ns));
+    out.set(
+      `${ROLE_ROOT.Domain}/${plural(agg.name)}/${specClassName(r.name)}.cs`,
+      renderSpec(r, agg, ctx, ns),
+    );
   }
 }
 

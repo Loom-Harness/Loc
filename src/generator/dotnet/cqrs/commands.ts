@@ -38,6 +38,7 @@ import {
 } from "../dto-mapping.js";
 import { IF_MATCH_EXPECTED_VERSION_CS, ifMatchStaleCheckCs } from "../emit/version-check-cs.js";
 import { renderCommand, renderCommandHandler } from "../emit.js";
+import { ROLE_ROOT } from "../layout.js";
 import {
   collectCsExprUsings,
   csExistsReadDeps,
@@ -46,7 +47,6 @@ import {
 } from "../render-expr.js";
 import { renderCreateValidator, renderOperationValidator } from "../validator-emit.js";
 import { csNotFoundException } from "../wire-policy-cs.js";
-import { ROLE_ROOT } from "../layout.js";
 
 /** The principal local the hoisted `requires` gates read; bound once, ahead of
  *  both rungs of the gate ladder. */

@@ -36,6 +36,7 @@ import { DOTNET_RUNTIME } from "../../_symbols/plan.js";
 import { csInstantWire } from "../codec-spelling.js";
 import { CS, CS_NAME } from "../cs-symbols.js";
 import { hatchActivitySource } from "../hatch-wrapper.js";
+import { HOST_CSPROJ, ROLE_ROOT } from "../layout.js";
 import type { SchemaIdOverride } from "../schema-ids.js";
 import { csFixedDetail, csSentence } from "../wire-policy-cs.js";
 import { emitsBaseReader } from "./base-reader.js";
@@ -43,8 +44,6 @@ import { cachedRepositoryTypes, renderCacheRepositoryRegistration } from "./by-i
 import { DAPPER_PROJECT_DEPS, renderDapperConnectionSetup } from "./dapper.js";
 import type { EfMigrationChain } from "./migrations.js";
 import { handlersUseUnitOfWork } from "./persistence-ports.js";
-import { HOST_CSPROJ } from "../layout.js";
-import { ROLE_ROOT } from "../layout.js";
 
 // Program.cs is top-level statements, not a class — so the renderer's
 // `_log.` prefix becomes `lifecycleLog.`.  When the call sits inside a
@@ -702,7 +701,10 @@ ${
   // byte-identical when no reading service is present.
   const readingServiceRegistrations = (ctx.domainServices ?? [])
     .filter((svc) => svc.operations.some((op) => readPortsForOperation(op).length > 0))
-    .map((svc) => `builder.Services.AddScoped<${ns}.${ROLE_ROOT.Domain}.Services.${upperFirst(svc.name)}>();`);
+    .map(
+      (svc) =>
+        `builder.Services.AddScoped<${ns}.${ROLE_ROOT.Domain}.Services.${upperFirst(svc.name)}>();`,
+    );
   const readingServicesDi =
     readingServiceRegistrations.length > 0
       ? `\n// Reading-tier domain services — DI'd read facades (domain-services.md rev. 4).\n${readingServiceRegistrations.join("\n")}`

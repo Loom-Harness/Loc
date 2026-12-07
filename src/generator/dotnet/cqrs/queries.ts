@@ -35,6 +35,7 @@ import {
 } from "../emit/audit-history.js";
 import { renderQuery, renderQueryHandler } from "../emit.js";
 import { csFindMethodName } from "../find-method-name.js";
+import { ROLE_ROOT } from "../layout.js";
 import {
   collectCsExprUsings,
   csExistsReadDeps,
@@ -42,7 +43,6 @@ import {
   renderCsType,
 } from "../render-expr.js";
 import { csNotFoundException } from "../wire-policy-cs.js";
-import { ROLE_ROOT } from "../layout.js";
 
 /** `<ns>.Domain.Common` holds the types a DTO PROJECTION can name —
  *  `RequestContext` (a `mask unless` field's `maskWrap`) and `Provenanced<T>`
@@ -257,7 +257,10 @@ export function emitHistoryQueryAndHandler(
   // `Application.Common` carries AuditEntry / AuditFieldChange / AuditSnapshot /
   // IAuditHistoryReader; `Domain.Common` carries AggregateNotFoundException, the
   // gate's ForbiddenException and (for the mask pass) RequestContext.
-  const usings = new Set<string>([`${ns}.${ROLE_ROOT.Application}.Common`, `${ns}.${ROLE_ROOT.Domain}.Common`]);
+  const usings = new Set<string>([
+    `${ns}.${ROLE_ROOT.Application}.Common`,
+    `${ns}.${ROLE_ROOT.Domain}.Common`,
+  ]);
   if (gateUsesUser) usings.add(`${ns}.Auth`);
   const readGate = ladderPredicates(findLadder(find))[0];
   if (readGate) collectCsExprUsings(readGate, usings, ns);

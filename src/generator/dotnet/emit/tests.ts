@@ -34,8 +34,8 @@ import { type PrincipalTarget, renderTestPrincipal } from "../../_test/principal
 import { CS_REJECTION_CLASSES, csThrowKind, rejectionClasses } from "../../_test/throw-kind.js";
 import { csCalendarDateParseExact } from "../codec-spelling.js";
 import { CS_NAME } from "../cs-symbols.js";
-import { renderCsExpr, renderCsType } from "../render-expr.js";
 import { ROLE_ROOT } from "../layout.js";
+import { renderCsExpr, renderCsType } from "../render-expr.js";
 
 /** C# leaves for the shared test-literal coercion rule
  *  (`_test/arg-coercion.ts`).  An id is a `record struct <X>Id(Guid Value)`;

@@ -37,10 +37,10 @@ import {
 } from "./codec-spelling.js";
 import { CS, CS_NAME } from "./cs-symbols.js";
 import { csProvSibling, PROVENANCED_CS_RECORD } from "./emit/provenance.js";
+import { ROLE_ROOT } from "./layout.js";
 import { CS_NUMERIC } from "./numeric-codec.js";
 import { renderCsExpr } from "./render-expr.js";
 import { csMoneyRangeMessage } from "./wire-policy-cs.js";
-import { ROLE_ROOT } from "./layout.js";
 
 /** Allocator for the C# pattern-variable names `maskWrap` binds.
  *

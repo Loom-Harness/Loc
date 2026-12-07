@@ -14,8 +14,8 @@ import { RUNTIME_TABLES } from "../../../util/runtime-tables.js";
 import { renderDotnetLogCallWithException } from "../../_obs/render-dotnet.js";
 import { csMoneyGrammar } from "../codec-spelling.js";
 import { CS_NAME } from "../cs-symbols.js";
-import { csFindAbsentException, csNotFoundException, csSentence } from "../wire-policy-cs.js";
 import { ROLE_ROOT } from "../layout.js";
+import { csFindAbsentException, csNotFoundException, csSentence } from "../wire-policy-cs.js";
 
 export function renderCommon(
   ns: string,

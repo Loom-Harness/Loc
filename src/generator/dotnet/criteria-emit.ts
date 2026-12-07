@@ -22,8 +22,8 @@ import { escapeCsharpIdent, plural, upperFirst } from "../../util/naming.js";
 import { csUsing } from "../_imports/dotnet.js";
 import { BCL_COLLIDING_TYPE_NAMES } from "./bcl-collision.js";
 import { CS } from "./cs-symbols.js";
-import { collectCsExprUsings, renderCsExpr, renderCsType } from "./render-expr.js";
 import { ROLE_ROOT } from "./layout.js";
+import { collectCsExprUsings, renderCsExpr, renderCsType } from "./render-expr.js";
 
 /** The `IsSatisfiedBy` parameter name — matches the abstract base
  *  declaration verbatim so the analyzer (CA1725) is happy.  Criterion

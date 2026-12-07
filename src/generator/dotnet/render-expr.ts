@@ -40,9 +40,9 @@ import { CS, CS_NAME } from "./cs-symbols.js";
 import { joinDbSetName, joinFkPropName } from "./emit/join-entities.js";
 import { csStateHolderOf } from "./emit/state-holder.js";
 import { csFindMethodName } from "./find-method-name.js";
+import { ROLE_ROOT } from "./layout.js";
 import { csFilterBypassArg, csReadOwnParams } from "./local-names.js";
 import { csNotFoundException } from "./wire-policy-cs.js";
-import { ROLE_ROOT } from "./layout.js";
 
 // ---------------------------------------------------------------------------
 // Expression renderer for the .NET / C# backend.
@@ -1028,7 +1028,11 @@ function csDomainService(service: string, ctx: CsRenderContext): string {
 /** A workflow's shared `<Wf>Functions` static class
  *  (`<ns>.Application.Workflows`), as an expression-position receiver. */
 function csWorkflowFunctions(wfScope: string, ctx: CsRenderContext): string {
-  return csProjectType(`${upperFirst(wfScope)}Functions`, `${ROLE_ROOT.Application}.Workflows`, ctx.memberScope);
+  return csProjectType(
+    `${upperFirst(wfScope)}Functions`,
+    `${ROLE_ROOT.Application}.Workflows`,
+    ctx.memberScope,
+  );
 }
 
 /** The C# `char` literal for a RENDERED string literal of exactly one UTF-16
