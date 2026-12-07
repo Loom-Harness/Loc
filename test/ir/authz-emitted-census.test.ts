@@ -666,7 +666,7 @@ const LEAK_DENY: Record<VariantId, Edit[]> = {
   // bypass could reach it — the hook gating it like a capability.
   python: [
     {
-      file: /app\/platform\/db\/read_scope\.py$/,
+      file: /app\/host\/read_scope\.py$/,
       after: "def _secret_scope(",
       from: "    # policy deny\n    out.append(",
       to: '    # policy deny\n    if not _bypassed("policy", ignoring):\n        out.append(',

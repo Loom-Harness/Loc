@@ -111,7 +111,7 @@ describe("id-typed user claim — the id type is IMPORTED where it is named", ()
       const src = file(files, suffix);
       expect(src, `${suffix} names CustomerId`).toContain("CustomerId");
       expect(src, `${suffix} imports CustomerId`).toMatch(
-        /from app\.\w+\.contracts import [^\n]*\bCustomerId\b/,
+        /from app\.host\.ids import [^\n]*\bCustomerId\b/,
       );
     }
   });

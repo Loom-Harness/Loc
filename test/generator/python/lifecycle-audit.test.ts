@@ -9,7 +9,7 @@
 //     BEFORE repo.delete (same session → atomic).
 
 import { describe, expect, it } from "vitest";
-import { generateSystemFiles } from "../../_helpers/generate.js";
+import { generateSystemFilesPyRoles } from "../../_helpers/generate.js";
 
 const SRC = `
 system Billing {
@@ -31,7 +31,7 @@ system Billing {
 }
 `;
 
-const files = await generateSystemFiles(SRC);
+const files = await generateSystemFilesPyRoles(SRC);
 const get = (p: string): string => {
   const f = files.get(p);
   if (f === undefined) throw new Error(`missing emitted file: ${p}`);

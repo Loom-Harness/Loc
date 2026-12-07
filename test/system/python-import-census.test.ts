@@ -11,6 +11,7 @@
 // middleware's registry gate (organizationContext) and an id-typed user claim.
 
 import { describe, expect, it } from "vitest";
+import { expectReach } from "../_helpers/census-reach.js";
 import { generateCorpusCase } from "../fixtures/corpus/harness.js";
 
 const FIXTURES = [
@@ -67,7 +68,7 @@ describe("python import census", () => {
   }
 
   it("reaches shared modules, the ids facade and the host read scope", () => {
-    expect(seen.shared).toBeGreaterThan(50);
+    expectReach("python shared modules scanned", seen.shared, 50);
     expect(seen.facade).toBeGreaterThan(0);
     expect(seen.hostReadScope).toBeGreaterThan(0);
   });
