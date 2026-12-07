@@ -37,6 +37,7 @@ import {
   PRINCIPAL_OPERATING_ORG,
 } from "../../util/principal.js";
 import { PROVENANCE_LINEAGE_FIELD } from "../../util/provenance-carrier.js";
+import { QUEUE_STATS_TYPE } from "../../util/queue-stats.js";
 import { isRepoVerbAt, repositoryVerb } from "../../util/repository-contract.js";
 import { findVerb } from "../../util/resource-verbs.js";
 import { PERSISTED_NAME } from "../../util/save-precondition.js";
@@ -142,6 +143,7 @@ import {
   isProperty,
   isQueryHandler,
   isRepository,
+  isRequirementProp,
   isRetrieval,
   isReturnStmt,
   isSavePrecondition,
@@ -894,6 +896,9 @@ export class Elaborator {
     // A declaration named in value position (`OperationForm(of: Order, …)`,
     // a chain head): it denotes the declaration, not a value.
     if (this.namesDeclaration(name, node)) return Ty.unknown("not-a-value");
+    // A requirement property value (`type: UserStory`, `tags: [auth]`) names
+    // a requirement type, status or tag, never a value of the model.
+    if (AstUtils.getContainerOfType(node, isRequirementProp)) return Ty.unknown("not-a-value");
     return Ty.unknown("unresolved-name");
   }
 
@@ -2112,6 +2117,12 @@ export class Elaborator {
             return Ty.prim("string");
           case "string[]":
             return Ty.array(Ty.prim("string"));
+          case "QueueStats": {
+            const rec = this.index.find("payload", QUEUE_STATS_TYPE, ms);
+            return rec && isPayloadDecl(rec)
+              ? Ty.record({ of: "payload", ref: rec })
+              : Ty.unknown("unresolved-type");
+          }
           default:
             return Ty.never;
         }

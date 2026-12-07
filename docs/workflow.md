@@ -657,7 +657,7 @@ The two forms differ in how the body reaches its one write:
 
 | Form | Transaction | Reads see |
 | --- | --- | --- |
-| plain `workflow W { … }` | none while the body runs; at its end one short transaction writes, in the order the body reached them, every row it changed — a parent created ahead of a loop still precedes its children — then the state row and the outbox rows, and commits | the database as committed: a row the body changed earlier is read back unchanged |
+| plain `workflow W { … }` | none while the body runs; at its end one short transaction writes, in the order the body reached them, every row it changed — a parent created ahead of a loop still precedes its children — then the state row and the outbox rows, and commits | the body's own rows: a row it read before is the same copy with its changes, a row it created is found by its id, a row it deleted is absent |
 | `workflow W transactional[(level)] { … }` | one, held from the first read, at the declared level; every send and step joins it | the body's own writes |
 
 Either way the operations' events are buffered while the transaction is open
@@ -666,8 +666,7 @@ go last; a rollback discards them.
 
 A plain body holds no transaction while it reads, calls ports or sends, so a
 resource call there never runs inside one.  Use `transactional` when the body's
-reads must hold until its writes commit (check-then-act across rows), or when
-the body must read back what it already changed.
+reads must hold until its writes commit (check-then-act across rows).
 
 `transactional` is the only way a workflow holds a transaction from its first
 read, so that boundary is always visible in the source.  Each `on(...)` handler
@@ -677,11 +676,67 @@ handlers.  Two shapes need one: a `create` that answers an expected failure
 re-checks a held row's write scope.  Either without the keyword is refused with
 `loom.workflow-implicit-transaction`, which asks for `transactional`.
 
+A plain body still reads the rows it has already changed.  The first read of a
+row keeps that copy; every later read of the same row returns it, with the
+body's changes, so two reads that each change the row write both changes once,
+at the end, and never a stale copy over the first:
+
+```ddd
+workflow ReadTwice {
+  create(o: Order id) {
+    if let first = Orders.find(o) { first.touch() }   // qty + 1, staged
+    let again = Orders.find(o)                        // the same copy: qty + 1
+    if let a = again { a.touch() }                    // qty + 2, written once
+  }
+}
+```
+
+```ts
+// node — http/workflows.ts: the repositories of the aggregates the body changes
+// read through its own copies (`ownCopyAggregates`)
+const orders = ownCopies(new OrderRepository(db, events), (row): row is Order => row instanceof Order);
+const first = await orders.findById(o);           // kept
+const again = await orders.findById(o);           // the kept copy, not a fresh row
+```
+
+<!-- gate: `test/fixtures/corpus/workflow-reads-own-writes.ddd` -->
+
+A list read returns the body's copies of the rows it already holds; which rows
+it returns is still decided by the database's committed values.
+
+A row the body removed reads as absent for the rest of the body, although the
+delete is written only at the end:
+
+```ddd
+workflow DeleteThenRead {
+  create(o: Order id) {
+    let gone = Orders.get(o)
+    Orders.remove(gone)                                  // staged
+    if let back = Orders.find(o) { back.boom() }         // absent: never runs
+  }
+}
+```
+
+```ts
+// node — http/workflows.ts
+orders.forget(gone.id);                                  // reads as absent from here on
+__writes.push(async (tx) => { await new OrderRepository(tx, __deferred).delete(gone.id); });
+```
+
+The frozen backends refuse this shape with `loom.target-frozen-unsupported`
+(`read:afterDelete@workflow`): a plain body that reads an aggregate after
+removing one of its rows.  A `transactional` body reads its removal back from
+its own transaction and is accepted everywhere.
+
+<!-- gate: `test/fixtures/corpus/workflow-reads-after-delete.ddd` -->
+
 **Frozen backends — a known difference.**  The one end commit renders on node.
 The frozen backends (.NET, Java, Python, Elixir) save at the end of each loop
 iteration and branch that changes rows, a created parent ahead of its children's
 loop, and a delete where the body reaches it, so on them a failure after such a
 write keeps it.  A `transactional` workflow keeps nothing on every backend.
+Their reads see the database, so a row the body changed and has not saved yet
+is read back unchanged.
 
 <!-- gate: `test/fixtures/corpus/workflow-end-commit.ddd` -->
 

@@ -11,7 +11,7 @@ import { parseString } from "../_helpers/parse.js";
 describe("resource-verbs registry (4b)", () => {
   it("ships the full objectStore / queue / api vocabulary", () => {
     expect(verbsForKind("objectStore")).toEqual(["delete", "get", "list", "put", "signedUrl"]);
-    expect(verbsForKind("queue")).toEqual(["enqueue", "publish"]);
+    expect(verbsForKind("queue")).toEqual(["enqueue", "publish", "stats"]);
     expect(verbsForKind("api")).toEqual(["get", "post"]);
   });
 

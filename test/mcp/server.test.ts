@@ -67,6 +67,7 @@ describe("ddd-mcp server", () => {
       "loom_references",
       "loom_rename",
       "loom_render_file",
+      "loom_scaffold_tests",
       "loom_snapshot",
       "loom_unfold_macro",
       "loom_validate",

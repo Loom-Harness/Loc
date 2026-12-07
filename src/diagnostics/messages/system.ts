@@ -21,6 +21,7 @@ export const segments = [
   "hosted",
   "config",
   "resource",
+  "queue",
   "datasource",
   "storage",
   "capability",
@@ -418,6 +419,13 @@ export const messages = {
     apiName: unknown;
   }) =>
     `${p.location}: '${p.resourceName}.${p.verb}(...)' — '${p.resourceName}' is bound to the in-system api '${p.apiName}', so its client is derived from that api's operations and has no raw '${p.verb}' verb.  Call one of the operations of '${p.apiName}' by its id instead (e.g. '${p.resourceName}.<operationId>(...)'), or bind the resource to a 'storage' (an external HTTP endpoint) to call it by raw verb.`,
+  "loom.queue-stats-name-reserved": (p: { context: unknown }) =>
+    `context '${p.context}' calls a queue's \`stats()\`, whose answer is the built-in record ` +
+    `'QueueStats' (\`{ depth, consumers }\`), so no declaration there may take the name. Rename the declaration.`,
+  "loom.resource-read-gate-placement": (p: { workflow: unknown; resource: unknown }) =>
+    `workflow '${p.workflow}' reads '${p.resource}', which \`policy { read ${p.resource} requires … }\` ` +
+    `gates; a gated resource is read from a queryHandler or commandHandler, where the gate runs ` +
+    `ahead of the read (a workflow's \`on(…)\` reactor has no caller to check). Move the read into a handler.`,
   "loom.resource-op-outside-workflow": (p: {
     location: unknown;
     resourceName: unknown;
