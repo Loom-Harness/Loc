@@ -1,0 +1,5 @@
+{
+  "title": "`X.create(…)` on an event-sourced aggregate runs the create action",
+  "doc": "workflow",
+  "backends": "ALL"
+}
