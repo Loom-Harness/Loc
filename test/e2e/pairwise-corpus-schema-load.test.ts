@@ -49,7 +49,7 @@ const CASES = pairwiseCover("node", ["default"]);
 function chainsOf(files: Map<string, string>): Map<string, { name: string; sql: string }[]> {
   const byDeployable = new Map<string, { name: string; sql: string }[]>();
   for (const [p, sql] of [...files].sort(([a], [b]) => a.localeCompare(b))) {
-    const m = /^([^/]+)\/db\/migrations\/.*\.sql$/.exec(p);
+    const m = /^([^/]+)\/migrations\/.*\.sql$/.exec(p);
     if (!m) continue;
     const list = byDeployable.get(m[1]!) ?? [];
     list.push({ name: path.basename(p), sql });

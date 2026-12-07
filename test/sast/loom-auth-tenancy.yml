@@ -47,7 +47,7 @@ rules:
       the same read; a helper call that drops `tenantOwned` / `tenancy` / `*`
       is no floor.
     paths:
-      include: ["**/http/query-projections.ts"]
+      include: ["**/host/query-projections.ts"]
     pattern-regex: '^(?![^\n]*(?:tenantId|\b\w+Scope\((?![^)\n]*(?:tenantOwned|tenancy|"\*"))))[^\n]*\.select\(\{[^\n]*\b(?:count|sum|avg|min|max)\([^\n]*\.from\(schema\.\w+\)'
     metadata: { family: forbidden, leak: A1 }
 
