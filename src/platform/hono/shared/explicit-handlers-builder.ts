@@ -4,7 +4,9 @@ import {
   renderCacheHit,
   renderCacheStore,
 } from "../../../generator/typescript/emit/by-id-cache.js";
+import { EVENT_STREAM_METHOD } from "../../../generator/typescript/event-stream-read.js";
 import { T, TT } from "../../../generator/typescript/ts-symbols.js";
+import { tsNotFoundThrow } from "../../../generator/typescript/wire-policy-ts.js";
 import { type CachedHandlerRead, cachedHandlerRead } from "../../../ir/plan/cache.js";
 import { type BodyEntry, bodyGatePlan } from "../../../ir/plan/gate-ladder.js";
 import { handlerWritesHistory } from "../../../ir/plan/handler-audit.js";
@@ -139,6 +141,7 @@ import {
   routedAbsenceAnswers404,
 } from "../../../ir/util/handler-contracts.js";
 import {
+  eventStreamReadStmt,
   pagedRunArgs,
   pagedRunFindName,
   pagedRunGates,
@@ -339,11 +342,14 @@ function emitPagedRunHandler(
   ctx: EnrichedBoundedContextIR,
 ): string[] {
   const method = route.method.toLowerCase();
-  // The returned value is a `let`-ref bound to a `Repo.run(<Criterion>)`
+  // An event-stream read (`let e = Xs.events(id)`) pages one row's stored
+  // events in version order: the route takes `page` / `pageSize` only.
+  const stream = eventStreamReadStmt(h);
+  // Otherwise the returned value is a `let`-ref bound to a `Repo.run(<Criterion>)`
   // (synthCriterion) statement — the shape enrich synthesized the paged FIND
   // for.  Locate it to recover the repo/aggregate + the paged find method name
   // (`retrievalName` = `findAllBy<Criterion>`) + the criterion args.
-  const run = requirePagedRunStmt(h, ctx.name);
+  const run = stream ? undefined : requirePagedRunStmt(h, ctx.name);
   // Each param's wire slots, from the shared binding: path tokens stay path
   // params; every other slot (a flat param, or a field of a `query` record
   // param) rides the query string beside the pagination controls.
@@ -373,8 +379,12 @@ function emitPagedRunHandler(
     // routes-builder.ts (schemathesis F4).
     `page: z.coerce.number().int().min(1).max(${PAGED_MAX_PAGE}).default(${PAGED_DEFAULT_PAGE})`,
     `pageSize: z.coerce.number().int().min(1).max(${PAGED_MAX_PAGE_SIZE}).default(${PAGED_DEFAULT_PAGE_SIZE})`,
-    `sort: z.string().default(${JSON.stringify(pagedRunSortDefault(h, ctx))})`,
-    `dir: z.string().default("asc")`,
+    ...(run
+      ? [
+          `sort: z.string().default(${JSON.stringify(pagedRunSortDefault(h, ctx))})`,
+          `dir: z.string().default("asc")`,
+        ]
+      : []),
   ];
   reqParts.push(`query: z.object({ ${queryFields.join(", ")} })`);
   out.push(`    request: { ${reqParts.join(", ")} },`);
@@ -425,6 +435,22 @@ function emitPagedRunHandler(
       "    ",
     ).flat(),
   );
+  if (stream) {
+    // The row resolves through the entity read first (absent or out of scope
+    // → `null` → the getById 404), then one page of its stored events.
+    const repoVar = DOMAIN_NAMES.ts.stem(stream.repoName);
+    const id = renderExprWithParams(stream.id, paramExprs, "this");
+    out.push(`    const ${repoVar} = new ${stream.aggName}Repository(db, events);`);
+    out.push(
+      `    const result = await ${repoVar}.${EVENT_STREAM_METHOD}(${id}, ${wireVar}.page, ${wireVar}.pageSize);`,
+    );
+    out.push(`    if (!result) ${tsNotFoundThrow(stream.aggName, id)}`);
+    out.push(`    return httpCtx.json(result, 200);`);
+    out.push(`  },`);
+    out.push(`);`);
+    return out;
+  }
+  if (!run) throw new Error(`internal: paged queryHandler '${h.name}' has no run`);
   const repoVar = DOMAIN_NAMES.ts.stem(run.repoName);
   out.push(`    const ${repoVar} = new ${run.aggName}Repository(db, events);`);
   // Criterion args (handler params passed to the criterion) + the pagination
