@@ -125,7 +125,12 @@ describe("crossTenant rules (row 314)", () => {
       await errors("", "allow crossTenant read on Doc as d where d.reader == currentUser.tenantId"),
     ).toEqual([]);
     expect(
-      await errors("", "allow crossTenant on Org as o where o.steward == currentUser.tenantId"),
+      // A row rule on the registry lets a caller switch into a foreign org, so
+      // the system records the switch (`loom.access-record-required`).
+      await errors(
+        "aggregate AccessRecord with tenantOwned, accessRecord { }",
+        "allow crossTenant on Org as o where o.steward == currentUser.tenantId",
+      ),
     ).toEqual([]);
   });
 

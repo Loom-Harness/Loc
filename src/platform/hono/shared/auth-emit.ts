@@ -533,6 +533,12 @@ function renderMiddleware(
 ): string {
   const orgContext = plan.gate;
   const host = !!plan.registry;
+  // A switch admitted by a crossTenant rule (access-recorded) marks the request,
+  // and the membership middleware lets it through with no membership.
+  const accessVar =
+    recordsAccess && admitsMember
+      ? "; /** Entered the operating org by a crossTenant rule: no membership is needed there. */ accessEntry: boolean"
+      : "";
   const ancestors = plan.ancestors;
   const idField = actorIdField(user);
   const stampActorId = idField ? `\n  if (ctx) ctx.actorId = String(user.${idField});` : "";
@@ -595,7 +601,7 @@ function renderMiddleware(
         ancestors
           ? "  const user: User = { ...homeUser, operatingOrg, operatingAncestors: await operatingAncestorsOf(operatingOrg) };"
           : "  const user: User = { ...homeUser, operatingOrg };",
-        ...(recordsAccess && admitsMember ? ["  if (viaAccess) ACCESS_ENTRIES.add(user);"] : []),
+        ...(recordsAccess && admitsMember ? ['  if (viaAccess) c.set("accessEntry", true);'] : []),
       ].join("\n")
     : arrayClaimDefaults.length > 0
       ? `const user: User = { ${claimsSpread} };`
@@ -796,16 +802,7 @@ function malformedDevClaims(c: Context, detail: string) {
       ? `String(user.${tenantClaim} ?? "")`
       : `""`;
   const membershipMiddleware = `
-${
-  recordsAccess && admitsMember
-    ? `/** The principals that entered the operating org by a crossTenant rule (an
- *  access-recorded switch): they need no membership there, and their role reads
- *  null, so a role gate refuses them. */
-const ACCESS_ENTRIES = new WeakSet<object>();
-
-`
-    : ""
-}/** The routes that admit a caller with no membership, reading their role as
+/** The routes that admit a caller with no membership, reading their role as
  *  null: the registry's create route (the founder has no membership yet and the
  *  route's own gate decides), the caller's own memberships feed, and the
  *  session probe \`/api/auth/me\`. */
@@ -822,7 +819,7 @@ export interface MembershipRoles {
  *  membership there is refused 403 (RFC 7807), whether or not the request reads
  *  the role, except on \`MEMBERSHIP_ROLE_EXEMPT_ROUTES\`. */
 export function membershipRoleMiddleware(roles: MembershipRoles) {
-  return createMiddleware<{ Variables: { currentUser: User } }>(async (c, next) => {
+  return createMiddleware<{ Variables: { currentUser: User${accessVar} } }>(async (c, next) => {
     const user = c.get("currentUser");
     if (!user) {
       await next();
@@ -834,7 +831,7 @@ export function membershipRoleMiddleware(roles: MembershipRoles) {
       const exempt = matchedRoutes(c).some(
         (r) => r.method !== "ALL" && MEMBERSHIP_ROLE_EXEMPT_ROUTES.has(routeKey(r.method, r.path)),
       );
-      if (!exempt${recordsAccess && admitsMember ? " && !ACCESS_ENTRIES.has(user)" : ""}) return membershipForbidden(c);
+      if (!exempt${recordsAccess && admitsMember ? ' && c.get("accessEntry") !== true' : ""}) return membershipForbidden(c);
     }
     (user as { role?: string | null }).role = role;
     await next();
@@ -914,7 +911,7 @@ function unauthorized(c: Context) {
 }
 ${oidc ? "" : malformedDevClaimsFn}
 export const authMiddleware = createMiddleware<{
-  Variables: { currentUser: User };
+  Variables: { currentUser: User${accessVar} };
 }>(async (c, next) => {
   // \`c.req.path\` is the path the router dispatched on (percent-decoded);
   // the raw pathname is how the client spelled it.  An anonymous route admits
