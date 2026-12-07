@@ -1,4 +1,5 @@
 {
+  "//": "Gate for D-MONEY-V2 (docs/decisions).",
   "title": "operators over the built-in `Money`: ± / × / ÷ scalar / ratio / ordering check the currency (a mismatch is the 422 `problem.currency-mismatch`), equality is by value and never raises",
   "doc": "language",
   "backends": [

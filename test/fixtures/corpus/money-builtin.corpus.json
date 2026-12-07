@@ -1,4 +1,5 @@
 {
+  "//": "Gate for D-MONEY-V2 (docs/decisions).",
   "title": "the built-in `Money` value object and `Currency` enum — named without a declaration, a Money field round-trips `{amount, currency}` on the wire and in storage, a bare ISO 4217 code assigns and compares",
   "doc": "language",
   "backends": "ALL",

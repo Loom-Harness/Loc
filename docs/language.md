@@ -1481,6 +1481,56 @@ acceptable.  The two types compose naturally in scaling: `taxAmount:
 money = subtotal * taxRate` where `subtotal: money`, `taxRate:
 decimal`.
 
+### `Money` and `Currency` — an amount with its currency
+
+`Money` and `Currency` are built-in: a model names them without declaring
+them, and a declaration of either name is refused (`loom.parse-error`).
+
+```ddd
+// What the toolchain provides — not written in a model:
+enum Currency { AED, AFN, …, EUR, …, USD, … }        // the ISO 4217 codes
+valueobject Money { amount: money  currency: Currency }
+```
+
+A code is written bare, never as a string:
+
+```ddd
+aggregate Invoice {
+  total: Money
+  billing: Currency = EUR
+  invariant total.amount >= money("0")              // no built-in sign rule
+
+  operation add(line: Money) {
+    total := total + line                           // EUR + USD → 422
+  }
+}
+let fee = Money { amount: money("2.50"), currency: USD }
+```
+
+| Aspect | `Money` |
+|---|---|
+| JSON wire | `{"amount": "12.5000", "currency": "EUR"}` — the amount is a `money` string, the code a string |
+| Storage (Postgres) | flattened: `<f>_amount NUMERIC(19,4)`, `<f>_currency TEXT` with a `CHECK` over the codes (an ordinary enum column) |
+| Equality `==` / `!=` | by value: the amounts compare as decimals (`10 == 10.00`) and the codes must match; two currencies are unequal, never an error |
+
+**Operators.**  The currency check comes first; two different codes are a
+domain error, answered `422` with code `problem.currency-mismatch`:
+
+* `Money ± Money → Money`
+* `Money × {int|long|decimal} → Money` (commutative)
+* `Money ÷ {int|long|decimal} → Money`
+* `Money ÷ Money → decimal` (a ratio)
+* `Money < <= > >= Money → bool`
+
+Everything else over `Money` is rejected at the type-system layer
+(`loom.operator-operand-mismatch`).  The algebra is one table,
+`src/util/money-algebra.ts`.
+
+The operators render on the reference pair; a frozen backend refuses them
+with `loom.target-frozen-unsupported` (`expr:moneyOp@body`).  A `Money`
+field, its construction and its equality render on every backend, through
+ordinary value-object and enum emission.
+
 ---
 
 ## Statements (in operation bodies)
@@ -2132,8 +2182,8 @@ The validator runs after parsing and reports errors for:
   `{ amount, currency }` record, and `invariant limit.amount > deductible.amount`
   used to validate clean and reach the emitters verbatim: node/.NET/Java then
   failed their *own* compile, python and elixir did not, leaving a business
-  rule that can never fire.  If you wanted the record, declare it —
-  `valueobject Money { amount: money  currency: string }`.  A reachable name
+  rule that can never fire.  If you wanted an amount with its currency, type
+  the field with the built-in [`Money`](#money-and-currency--an-amount-with-its-currency).  A reachable name
   written without its parens (`s.trim`) stays `loom.intrinsic-bare`, and an
   unknown *call* stays `loom.intrinsic-unknown`.
 - Access to a claim the principal doesn't carry — `currentUser.totallyBogus`
