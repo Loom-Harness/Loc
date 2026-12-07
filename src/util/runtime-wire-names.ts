@@ -22,6 +22,9 @@ export const RUNTIME_HEADERS = {
   /** The by-id cache's hit / miss report (`hit`, `miss`). Not `x-cache`,
    *  which CDNs and Varnish overwrite. */
   cacheStatus: "x-cache-status",
+  /** The effect key a mutating call carries; the callee answers each key once
+   *  (`src/ir/plan/effect-key.ts`). */
+  idempotencyKey: "idempotency-key",
 } as const;
 
 /** HTTP routes the runtime mounts beside the model's own. */

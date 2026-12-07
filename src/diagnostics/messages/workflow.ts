@@ -558,6 +558,13 @@ export const messages = {
     why: unknown;
   }) =>
     `${p.owner}: \`send ${p.record}\` from deployable '${p.deployable}' would go through the command outbox (${p.why}), which is not built yet.  Host the record's context in the same deployable, on the same storage.`,
+  "loom.workflow-send-outbox-unsupported#other-deployable": (p: {
+    owner: unknown;
+    record: unknown;
+    deployable: unknown;
+    context: unknown;
+  }) =>
+    `${p.owner}: \`send ${p.record}\` from deployable '${p.deployable}': '${p.deployable}' does not host context '${p.context}', and a command never crosses deployables.  Ask the deployable that hosts '${p.context}' through its api (a \`resource … kind: api\` call, a durable step of the workflow), or tell it through an event it listens to.`,
   "loom.workflow-unrecognised-statement": (p: { name: unknown }) =>
     `workflow '${p.name}': statement isn't a recognised workflow form.  Allowed: precondition, let (factory / repo / scalar), name.op(args), emit, own-state assignment ('field := value').`,
   "loom.workflow-implicit-transaction": (p: { name: unknown; why: unknown }) =>

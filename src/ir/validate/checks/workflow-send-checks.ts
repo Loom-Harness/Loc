@@ -338,18 +338,25 @@ function checkDelivery(
       if (inScope.has(send)) continue;
       const delivery = sendDelivery(send, sender, d, sys);
       if (delivery.kind !== "outbox") continue;
+      // Between deployables a workflow asks through the api and tells through
+      // events (ruling 783): a send to another deployable is never built.
       diags.push({
         severity: "error",
         code: "loom.workflow-send-outbox-unsupported",
-        message: diagMessage("loom.workflow-send-outbox-unsupported", {
-          owner,
-          record: `${send.context}.${send.record}`,
-          deployable: d.name,
-          why:
-            delivery.reason === "other-deployable"
-              ? `'${d.name}' does not host context '${send.context}'`
-              : `'${send.context}' keeps its state on storage '${delivery.storage}', not '${delivery.senderStorage}'`,
-        }),
+        message:
+          delivery.reason === "other-deployable"
+            ? diagMessage("loom.workflow-send-outbox-unsupported#other-deployable", {
+                owner,
+                record: `${send.context}.${send.record}`,
+                deployable: d.name,
+                context: send.context,
+              })
+            : diagMessage("loom.workflow-send-outbox-unsupported", {
+                owner,
+                record: `${send.context}.${send.record}`,
+                deployable: d.name,
+                why: `'${send.context}' keeps its state on storage '${delivery.storage}', not '${delivery.senderStorage}'`,
+              }),
         source: where,
         origin: send.origin,
       });

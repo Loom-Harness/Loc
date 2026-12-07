@@ -77,6 +77,7 @@ import {
   tsNotFoundThrow,
   tsRuleParams,
 } from "../../../generator/typescript/wire-policy-ts.js";
+import { apiCallSteps, EFFECT_KEY_HEADER } from "../../../ir/plan/effect-key.js";
 import {
   type BodyGatePlan,
   bodyGatePlan,
@@ -1110,6 +1111,10 @@ export function buildWorkflowsFile(
       apiHelpers.add(`${op.resourceName}$${op.operationId}`);
     }
   }
+  // A create body that calls another deployable keys its calls
+  // (`src/ir/plan/effect-key.ts`).
+  if (ctx.workflows.some((wf) => apiCallSteps(createBodyStmts(wf)).length > 0))
+    apiHelpers.add("beginEffectKeys");
   if (apiHelpers.size > 0) {
     imports.push(
       `import { ${[...apiHelpers].sort().join(", ")} } from "../resources/api-clients";`,
@@ -1126,6 +1131,12 @@ export function buildWorkflowsFile(
 /** Every statement list a workflow renders into this file: each `create`
  *  (command- AND event-triggered — `wf.statements` is only a facade over the
  *  primary) and each `on(e)` reactor. */
+/** The statements of a workflow's command bodies. */
+function createBodyStmts(wf: WorkflowIR): WorkflowStmtIR[] {
+  const creates = wf.creates ?? [];
+  return creates.length > 0 ? creates.flatMap((c) => c.statements) : wf.statements;
+}
+
 function workflowBodyStmts(wf: WorkflowIR): WorkflowStmtIR[] {
   const creates = wf.creates ?? [];
   return [
@@ -1462,6 +1473,12 @@ function emitWorkflowRoute(
     runRendering,
   );
   if (runRendering) out.push(`    const __run = newRun(${JSON.stringify(wf.name)});`);
+  // The body's calls to other deployables are keyed under the run, else the
+  // request's own key, else this execution (`EFFECT_KEY_BASES`).
+  if (apiCallSteps(wf.statements).length > 0)
+    out.push(
+      `    beginEffectKeys(${runRendering ? "__run.id" : `httpCtx.req.header(${JSON.stringify(EFFECT_KEY_HEADER)}) ?? randomUUID()`});`,
+    );
   if (runPlan && runs) {
     for (const rs of runPlan.steps) {
       if (rs.compensation !== "undo") continue;

@@ -47,6 +47,7 @@ export type HonoArtifactCategory =
   | "http-index" // http/index.ts (Hono app shell)
   | "http-routes" // per-aggregate http/<lowerFirst>.routes.ts
   | "http-workflows" // top-level http/workflows.ts
+  | "http-idempotency" // http/idempotency.ts (the callee's key store)
   // auth/
   | "auth-user-types" // auth/user-types.ts
   | "auth-verifier" // auth/verifier.ts
@@ -125,6 +126,8 @@ function pathForCategory(artifact: HonoArtifact): string {
       return `http/${slug(agg)}.routes.ts`;
     case "http-workflows":
       return `http/workflows.ts`;
+    case "http-idempotency":
+      return `http/idempotency.ts`;
     // auth/
     case "auth-user-types":
       return `auth/user-types.ts`;

@@ -189,6 +189,10 @@ export function renderHttpIndex(
      *  caller's credential, so the request's credential is captured right
      *  after the auth middleware.  Absent → byte-identical output. */
     forwardCallerCredential?: boolean;
+    /** Another deployable calls this one's api: a mutating request with an
+     *  idempotency key answers once (`keepsIdempotencyStore`).  Absent →
+     *  byte-identical output. */
+    idempotencyKeys?: boolean;
     /** The deployable caches by-id reads (`cache/by-id-cache.ts`): imported
      *  here, before any repository is written through, so every write evicts. */
     byIdCache?: boolean;
@@ -601,6 +605,9 @@ export function renderHttpIndex(
       "  // parameterless command answers a body-less POST the way it answers `{}`.",
       '  app.use("*", emptyBodyAsEmptyObject);',
       authMount,
+      options?.idempotencyKeys
+        ? `  app.use("*", ${ref(tsNamed("./idempotency", "idempotencyKeys"))}(db));`
+        : null,
       authRoutesMount,
       "  // Liveness probe — cheap, no I/O.  K8s livenessProbe / docker-compose",
       '  // healthcheck use this to decide "is the process alive?".  A DB blip',
