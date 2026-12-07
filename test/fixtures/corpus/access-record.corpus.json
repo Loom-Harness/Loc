@@ -1,10 +1,16 @@
 {
-  "title": "`accessRecord` — a switch of the operating org to an org outside the caller's own top-level org needs `x-access-reason` and writes one record per actor, reason and UTC day in the operating org",
+  "title": "`accessRecord` \u2014 a switch of the operating org to an org outside the caller's own top-level org needs `x-access-reason` and writes one record per actor, reason and UTC day in the operating org",
   "doc": "tenancy",
   "backends": [
     "node"
   ],
-  "note": "The access record is written by the node auth middleware's switch gate, and the gate is rendered on node only, so the frozen backends refuse the aggregate (`loom.target-frozen-unsupported`).  No `test e2e` block and no wire golden: the subject is two REQUEST HEADERS the `test e2e` vocabulary cannot set, and no wire shape is new.  The runtime proof — a switch outside the top org without a reason is 400 with no write, with a reason is admitted and recorded, a repeat the same day with the same reason counts up one row, a new reason is a new row, a switch inside the top org needs no reason and writes nothing, and the records are readable by admins and support only — is the booted `accessRecord` case of the node `tenancy-org-context` leg of tenancy-e2e.",
+  "frozenRefused": [
+    "dotnet",
+    "java",
+    "python",
+    "vanilla"
+  ],
+  "note": "The access record is written by the node auth middleware's switch gate, and the gate is rendered on node only, so the frozen backends refuse the aggregate (`loom.target-frozen-unsupported`).  No `test e2e` block and no wire golden: the subject is two REQUEST HEADERS the `test e2e` vocabulary cannot set, and no wire shape is new.  The runtime proof \u2014 a switch outside the top org without a reason is 400 with no write, with a reason is admitted and recorded, a repeat the same day with the same reason counts up one row, a new reason is a new row, a switch inside the top org needs no reason and writes nothing, and the records are readable by admins and support only \u2014 is the booted `accessRecord` case of the node `tenancy-org-context` leg of tenancy-e2e.",
   "apiCaller": {
     "e2eLess": "RUNTIME HOME IS TENANCY-E2E (`accessRecord`).  The subject is a pair of REQUEST HEADERS (`x-org-context`, `x-access-reason`) that the auth middleware reads before routing, which the `test e2e` vocabulary cannot set (like `org-context`).  The booted `accessRecord` case drives all six arms."
   },

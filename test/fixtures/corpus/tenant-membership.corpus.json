@@ -1,8 +1,14 @@
 {
-  "title": "`tenantMembership` — one membership row per tenant, a data subject's erasure fanning out across every tenant and blanking each row, and the profile masked from callers the authored reader policy refuses",
+  "title": "`tenantMembership` \u2014 one membership row per tenant, a data subject's erasure fanning out across every tenant and blanking each row, and the profile masked from callers the authored reader policy refuses",
   "doc": "auth",
   "backends": [
     "node"
+  ],
+  "frozenRefused": [
+    "dotnet",
+    "java",
+    "python",
+    "vanilla"
   ],
   "apiCaller": {
     "//": "The fixture's subject is the erase-everywhere fan-out and the masked profile; the registry's list and by-id reads, which the scenarios do not need, are driven elsewhere; its `create` founds an org and is driven by the founding scenario.  `erase` runs only through the workflow's `as tenant` scope. `api.members.history(...)` reads the entity-history endpoint over `audit_records`, a machinery read `deriveContextOperations` does not lift; its resolved actors are held by the wire golden and asserted in `test/behavioral/history-actors.mjs`.",
@@ -75,7 +81,7 @@
         }
       }
     ],
-    "anonymousNote": "dev-stub verifier accepts every request — no anonymous caller exists"
+    "anonymousNote": "dev-stub verifier accepts every request \u2014 no anonymous caller exists"
   },
   "typing": {
     "ir-differs": {
