@@ -26,9 +26,8 @@
 //                                              Phoenix HEEx text + pattern)
 //
 // Kept separate from `examples/acme.ddd` and `examples/banking.ddd` —
-// those wrap precise amounts in a `valueobject Money { amount: decimal,
-// currency: string }`, which stays the canonical pattern for currency-
-// tagged amounts.  This fixture covers the *primitive* form, where
+// those carry currency-tagged amounts in the built-in `Money` value
+// object (`amount: money`, `currency: Currency`).  This fixture covers the *primitive* form, where
 // nothing surrounds the value and money is the whole field.
 
 subdomain Billing {

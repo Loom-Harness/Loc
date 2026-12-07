@@ -24,8 +24,8 @@
 //
 // D-PAGE-PRIMITIVE-SHADOW records why the ruling is COMPONENTS ONLY: a
 // `valueobject Money` does not shadow the `Money` primitive (the primitive
-// still wins, and its own arity gate still fires), and refusing it would reject
-// `web/src/examples/sales-system.ddd`, which declares exactly that.
+// still wins, and its own arity gate still fires), and the built-in `Money`
+// value object shares the primitive's name in every model that names it.
 // ---------------------------------------------------------------------------
 
 import { describe, expect, it } from "vitest";
