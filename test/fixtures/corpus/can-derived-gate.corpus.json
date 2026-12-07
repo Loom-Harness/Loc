@@ -1,0 +1,6 @@
+{
+  "title": "a scaffolded permission query whose operation gate reads a derived member",
+  "doc": "language",
+  "backends": "ALL",
+  "note": "`can o.op()` inlines the operation's gates read off the loaded row; a derived member the gate names is inlined as its body, so the query lowers to the row's fields on every target."
+}

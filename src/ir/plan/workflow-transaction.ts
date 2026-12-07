@@ -198,6 +198,8 @@ export interface TransactionBody {
   /** True for a reaction (`on` reactor, event-triggered `create`). */
   readonly reaction: boolean;
   readonly statements: readonly WorkflowStmtIR[];
+  /** The event and its binding, for an `on` reactor. */
+  readonly on?: { readonly event: string; readonly param: string };
 }
 
 /** The workflow's bodies that run inside a transaction: every reaction (an
@@ -221,7 +223,12 @@ export function workflowTransactionBodies(wf: WorkflowIR): TransactionBody[] {
     }
   }
   for (const s of wf.subscriptions ?? []) {
-    out.push({ label: `on(${s.event})`, reaction: true, statements: s.statements });
+    out.push({
+      label: `on(${s.event})`,
+      reaction: true,
+      statements: s.statements,
+      on: { event: s.event, param: s.param },
+    });
   }
   return out;
 }

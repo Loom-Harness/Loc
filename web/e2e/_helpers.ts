@@ -35,7 +35,17 @@ export async function revealTreeRow(
   tree: Locator,
   name: string | RegExp,
 ): Promise<Locator> {
-  const row = tree.getByText(name).first();
+  return revealRow(page, tree, tree.getByText(name).first());
+}
+
+/** The generated-tree file row whose path ends with `suffix` (e.g.
+ *  `/kernel/value-objects.ts`), scrolled into the virtualized viewport —
+ *  for a file name several folders share. */
+export async function revealTreePath(page: Page, tree: Locator, suffix: string): Promise<Locator> {
+  return revealRow(page, tree, tree.locator(`[data-path$="${suffix}"]`).first());
+}
+
+async function revealRow(page: Page, tree: Locator, row: Locator): Promise<Locator> {
   for (let i = 0; i < 120 && (await row.count()) === 0; i++) {
     await tree.evaluate((el) => {
       const scroller = [el, ...el.querySelectorAll<HTMLElement>("*")].find(

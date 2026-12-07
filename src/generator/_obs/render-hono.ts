@@ -40,10 +40,11 @@ const LOG_GET = `c.get("log")`;
  *        `aggregate: "Cart", op: "applyTotal", id`)
  *      // → `c.get("log").info({ event: "operation_invoked", aggregate: "Cart", op: "applyTotal", id });`
  */
-export function renderHonoLogCall(eventKey: LogEventKey, fieldsJs = ""): string {
+export function renderHonoLogCall(eventKey: LogEventKey, fieldsJs = "", ctxVar = "c"): string {
   const e = LogEvents[eventKey];
   const tail = fieldsJs ? `, ${fieldsJs}` : "";
-  return `${LOG_GET}.${e.level}({ event: "${e.event}"${tail} });`;
+  const get = ctxVar === "c" ? LOG_GET : `${ctxVar}.get("log")`;
+  return `${get}.${e.level}({ event: "${e.event}"${tail} });`;
 }
 
 /** Process-level log call — used by the boot script and any seam that

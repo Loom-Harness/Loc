@@ -12,7 +12,7 @@
 // every query 500s on a missing `sales.*` relation.  System mode migrates
 // the way the runtime worker does: nothing is created while the model has
 // no recorded migration; once the initial migration is recorded, the chain's
-// SQL (the generated backend's own `db/migrations/`) builds the schema, and a
+// SQL (the generated backend's own `migrations/`) builds the schema, and a
 // recorded evolution migrates it in place with the rows kept.  The browser e2e (`e2e/runtime.spec.ts`) covers the same
 // path but self-skips when the npm registry is unreachable; this Node
 // smoke runs wherever CI has network, with no skip.
@@ -107,7 +107,7 @@ async function generateBackend(sourcePath) {
     fail(`parse/validation errors in ${path.basename(sourcePath)}`);
   }
   const { files } = generateSystems(doc.parseResult.value);
-  const entry = [...files.keys()].find((p) => /^[^/]+\/http\/index\.ts$/.test(p));
+  const entry = [...files.keys()].find((p) => /^[^/]+\/host\/app\.ts$/.test(p));
   if (!entry) fail(`no Hono deployable in system output for ${path.basename(sourcePath)}`);
   return { files, entry };
 }
@@ -196,7 +196,7 @@ async function runCase({
   const vfs = new Map();
   for (const [p, c] of files) vfs.set("/" + p, c);
   // The Hono deployable's package.json sits next to its entry, under the slug.
-  const slugMatch = entry.match(/^(.+)\/http\/index\.ts$/);
+  const slugMatch = entry.match(/^(.+)\/host\/app\.ts$/);
   const pkgPath = slugMatch ? `${slugMatch[1]}/package.json` : "package.json";
   const pkg = JSON.parse(files.get(pkgPath) ?? "{}");
   const rootDeps = {

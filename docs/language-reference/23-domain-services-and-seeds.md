@@ -212,7 +212,7 @@ Each backend emits a runner that creates the marker table, reads `SEED_DATA`, an
 ::: tabs backend
 == node
 ```ts
-// db/seed.ts
+// host/seed.ts
 async function seedDefault(db: Db, requested: Set<string>): Promise<void> {
   if (!datasetEnabled("default", requested)) return;
   if (await alreadySeeded(db, "default")) return;
@@ -289,7 +289,7 @@ The shared `renderSeedRowInsert` ([`src/generator/sql-pg.ts`](../../src/generato
 ::: tabs backend
 == node
 ```ts
-// db/seed.ts — raw rows are direct SQL, importing no domain class
+// host/seed.ts — raw rows are direct SQL, importing no domain class
 await db.execute(sql.raw("INSERT INTO \"catalog\".\"widgets\" (\"id\", \"name\", \"size\", \"tier\") VALUES ('11111111-1111-1111-1111-111111111111', 'Anchor', 4, 'Free')"));
 await db.execute(sql.raw("INSERT INTO \"catalog\".\"gadgets\" (\"id\", \"widget_id\", \"label\") VALUES ('22222222-2222-2222-2222-222222222222', '11111111-1111-1111-1111-111111111111', 'g1')"));
 ```

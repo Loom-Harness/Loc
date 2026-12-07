@@ -32,6 +32,7 @@ describe("the contract table", () => {
       ["findBy", "key", "load-by-key-optional"],
       ["all", "query-or-none", "select-many"],
       ["history", "id", "history"],
+      ["events", "id", "event-stream"],
       ["remove", "entity", "remove"],
     ]);
   });
@@ -50,6 +51,7 @@ describe("the contract table", () => {
       ["findBy", "key", ""],
       ["all", "query-or-none", "findAll"],
       ["history", "id", "history"],
+      ["events", "id", "events"],
       ["remove", "entity", ""],
     ]);
   });

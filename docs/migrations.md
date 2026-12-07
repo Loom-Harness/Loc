@@ -1025,7 +1025,7 @@ holds one statement per command, and goes into the runner's ledger on its own:
 
 | Backend | Second unit | How the runner applies it |
 |---|---|---|
-| Hono / Drizzle | `db/migrations/<chain>/<tag>_concurrent.sql`, first line `-- migrate:no-transaction`, its own journal entry | the generated `db/migrate.ts` (Drizzle's migrator, one `__drizzle_migrations` ledger and watermark per chain) runs a marked file statement by statement outside a transaction, then writes its ledger row. Consecutive unmarked files still share one transaction. `npm run db:migrate` runs the same runner out of band (`db/migrate-cli.ts`); `drizzle-kit migrate`, which wraps everything in one transaction, is not wired |
+| Hono / Drizzle | `migrations/<chain>/<tag>_concurrent.sql`, first line `-- migrate:no-transaction`, its own journal entry | the generated `platform/migrate.ts` (Drizzle's migrator, one `__drizzle_migrations` ledger and watermark per chain) runs a marked file statement by statement outside a transaction, then writes its ledger row. Consecutive unmarked files still share one transaction. `npm run db:migrate` runs the same runner out of band (`platform/migrate-cli.ts`); `drizzle-kit migrate`, which wraps everything in one transaction, is not wired |
 | Python / FastAPI | `migrations/<chain>/<tag>_concurrent.sql`, same marker | `run_migrations()` applies a marked file on an `AUTOCOMMIT` connection, then records its tag in its chain's `_migrations`. Consecutive unmarked files share one transaction |
 | Java / Flyway | `V<v>.1__<Mod>_<Name>Concurrent.sql` + its script config file `….sql.conf` (`executeInTransaction=false`) | Flyway runs every statement of the script outside a transaction, as the config file says; its own inference recognises only `CONCURRENTLY` |
 | .NET / EF Core | `Migrations/<slug>_Concurrent.cs` | one `migrationBuilder.Sql(…, suppressTransaction: true)` per statement |
@@ -1161,7 +1161,7 @@ is checked against.
 `.ddd`. Its generate renders the chains; drift is a warning there rather than a
 refusal, because the playground gates its database instead: Boot applies the
 recorded entries its in-browser database has not applied (the same SQL the
-generated Hono backend's `db/migrations/` carries) and leaves the database as
+generated Hono backend's `migrations/` carries) and leaves the database as
 it is while the model has unrecorded changes. A workspace with no chain has
 its initial migration recorded by its first Boot, which then creates the
 database from it; every later change waits for an explicit record. Its Migrations tab shows the status and records new
@@ -1544,7 +1544,7 @@ database could not replay them; `generate system` refuses them with
 
 | Backend | Output path | Applied at boot via | History per chain |
 |---|---|---|---|
-| Hono / Drizzle | `db/migrations/<chain>/<tag>.sql` + `<chain>/meta/_journal.json`; `db/migrations/chains.json` lists the chains in order with their history schemas | `migrate()` from the generated `db/migrate.ts` (Drizzle's migrator plus non-transactional files, § Locks on a populated table), chain by chain | `"<schema>".__drizzle_migrations` |
+| Hono / Drizzle | `migrations/<chain>/<tag>.sql` + `<chain>/meta/_journal.json`; `migrations/chains.json` lists the chains in order with their history schemas | `migrate()` from the generated `platform/migrate.ts` (Drizzle's migrator plus non-transactional files, § Locks on a populated table), chain by chain | `"<schema>".__drizzle_migrations` |
 | .NET / EF Core | `Migrations/<chain>/<slug>.cs` (`migrationBuilder.Sql(...)`), plus the chain's migrations DbContext `<Name>ContextMigrations` / `<Name>DeployableMigrations` and its registration extension | `Database.Migrate()` on each chain's DbContext | `"<schema>".__EFMigrationsHistory` (`MigrationsHistoryTable`) |
 | .NET / Dapper | `Migrations/<chain>/<slug>.cs` (a `SchemaMigration` with its `Chain` and `Statements`) | `DbSchema.EnsureAsync` (see below) | `"<schema>"._migrations` |
 | Phoenix / Ecto | `priv/repo/migrations/<chain>/<ts>_create_<table>.exs` | `Release.migrate()` (the release's boot, and the project's `mix ecto.migrate` alias): `Ecto.Migrator.run(…, prefix: <schema>)` per chain | `"<schema>".schema_migrations` |

@@ -355,7 +355,7 @@ database password; a real deployment replaces it in both places.
 - `schema` — for each migration chain, the last migration the database
   applied, read from that chain's ledger and named by its shipped journal:
   `deployable` for the deployable's own chain, and `contexts` by context name,
-  as `db/migrations/chains.json` lists them.  A chain that has applied
+  as `migrations/chains.json` lists them.  A chain that has applied
   nothing, or a deployable with no database, reports `null`.  A deployable
   that shares another's database reads the same ledgers.
 - `toolchain` — the version of the toolchain that generated the project.

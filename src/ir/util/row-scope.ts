@@ -10,10 +10,12 @@
 //              registry's own-row self-scope.
 //   - Reach  — the caller's level: the union of the `allow <level> on X when …`
 //              arms whose `when` holds.  `local` reaches the whole floor, `own`
-//              the floor's rows the caller created, and a level rule's `where`
-//              narrows its arm to the rows the predicate admits.  With no level
-//              rule the reach is `local`; once level rules exist, a caller no
-//              `when` admits reaches nothing.
+//              the floor's rows the caller created, `crossTenant` every
+//              tenant's rows (the rung: its arm stands without the floor), and
+//              a level rule's `where` narrows its arm to the rows the predicate
+//              admits.  With no level rule but rungs the reach is `local`; once
+//              other level rules exist, a caller no `when` admits reaches
+//              nothing.  A rung only widens, so it never removes the fallback.
 //   - Shares — row rules (`allow on X as x where …`, the `shareable` unfold's
 //              share rules).  A live share addressed to the caller shows the
 //              row whatever the caller's reach; only `deny` hides it.
@@ -160,8 +162,11 @@ export function rowScope(
     ...(l.where ? { rows: paren(l.where) } : {}),
     fallback: false,
   }));
-  const reachArms =
-    declared.length === 0 ? [{ level: "local" as const, when: [], fallback: true }] : declared;
+  // A `crossTenant` rung widens the callers it admits and nothing else, so it
+  // does not displace the `local` fallback the other callers keep.
+  const reachArms = declared.some((a) => a.level !== "crossTenant")
+    ? declared
+    : [{ level: "local" as const, when: [], fallback: true }, ...declared];
   const creator = agg.fields.find((f) => f.name === OWN_CREATOR_FIELD);
   return {
     target: agg.name,
@@ -178,11 +183,12 @@ export function rowScope(
 }
 
 /** True when the scope differs from the bare floor: a level other than an
- *  unconditional, unnarrowed `local`, a share, or a cross-tenant rule. */
+ *  unconditional, unnarrowed `local`, a rung, a share, or a cross-tenant rule. */
 export function isPolicyShaped(scope: RowScope): boolean {
   return (
     scope.shares.length > 0 ||
     scope.crossTenantRules.length > 0 ||
+    scope.reachArms.some((a) => a.level === "crossTenant") ||
     !scope.reachArms.some(admitsWholeFloor)
   );
 }
@@ -206,8 +212,9 @@ export function composeRowScope(scope: RowScope, opts: ComposeOptions = {}): Exp
   if (floor === undefined) return undefined;
   const arms: readonly ReachArm[] =
     opts.principal === "system" ? [{ level: "local", when: [], fallback: true }] : scope.reachArms;
-  const levelTerm = (a: ReachArm): ExprIR => allOf([floor, ...armNarrowing(a, scope.ownCreator)]);
-  const reachFloor = anyOf(arms.map((a) => allOf([...a.when, levelTerm(a)])));
+  const levelTerm = (a: ReachArm): ExprIR[] =>
+    a.level === "crossTenant" ? [] : [allOf([floor, ...armNarrowing(a, scope.ownCreator)])];
+  const reachFloor = anyOf(arms.map((a) => allOfOrTrue([...a.when, ...levelTerm(a)])));
   const terms = [reachFloor, ...scope.shares];
   if (scope.crossTenantRules.length > 0) {
     const reach = reachTerm(arms, scope.ownCreator);
@@ -220,7 +227,10 @@ export function composeRowScope(scope: RowScope, opts: ComposeOptions = {}): Exp
 /** The tenancy term of the law split into two conjuncts, by distributivity:
  *
  *    (Reach ∧ Floor) ∨ Shares ∨ (Reach ∧ Across)
- *      ≡ (Floor ∨ Across ∨ Shares) ∧ (Reach ∨ Shares)
+ *      ≡ (Floor ∨ Rungs ∨ Across ∨ Shares) ∧ (Reach ∨ Shares)
+ *
+ *  where Rungs are the `crossTenant` arms' caller conditions: a rung's arm
+ *  carries no floor, so it is its own term of Reach and admits outside Floor.
  *
  *  `floor` is the conjunct `ignoring tenantOwned` drops — the floor, with the
  *  rows the law admits outside it; `reach` is the conjunct no `ignoring`
@@ -243,8 +253,9 @@ export function rowScopeParts(
   const arms: readonly ReachArm[] =
     opts.principal === "system" ? [{ level: "local", when: [], fallback: true }] : scope.reachArms;
   const reach = reachTerm(arms, scope.ownCreator);
+  const rungs = arms.filter((a) => a.level === "crossTenant").map((a) => allOfOrTrue(a.when));
   return {
-    floor: anyOf([floor, ...scope.crossTenantRules, ...scope.shares]),
+    floor: anyOf([floor, ...rungs, ...scope.crossTenantRules, ...scope.shares]),
     ...(reach !== undefined ? { reach: anyOf([reach, ...scope.shares]) } : {}),
   };
 }
@@ -451,6 +462,12 @@ function join(op: "&&" | "||", terms: readonly ExprIR[]): ExprIR {
     rightType: BOOL,
     resultType: BOOL,
   }));
+}
+
+/** `allOf`, reading an empty conjunction as true (a rung phase ⑦ refuses for
+ *  its missing `when`). */
+function allOfOrTrue(terms: readonly ExprIR[]): ExprIR {
+  return terms.length === 0 ? TRUE : allOf(terms);
 }
 
 function allOf(terms: readonly ExprIR[]): ExprIR {

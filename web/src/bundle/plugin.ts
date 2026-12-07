@@ -76,10 +76,10 @@ export interface TsconfigAliasEntry {
 // checks against tables built by the bundled generated code).
 //
 // `entryPath` and `schemaPath` are forward-slash paths relative to
-// the virtual fs root (e.g. "http/index.ts", "db/schema.ts" for
-// legacy mode; "<slug>/http/index.ts" / "<slug>/db/schema.ts" for
+// the virtual fs root (e.g. "host/app.ts", "host/schema.ts" for
+// legacy mode; "<slug>/host/app.ts" / "<slug>/host/schema.ts" for
 // system mode).  `schemaPath` is undefined for a backend with no database
-// layer (no `db/schema.ts`, e.g. a `mock` deployable): its entry re-exports
+// layer (no schema module, e.g. a `mock` deployable): its entry re-exports
 // neither the schema nor drizzle/PGlite, which its project does not depend
 // on, and the worker boots it with no storage.
 //

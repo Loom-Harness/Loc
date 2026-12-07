@@ -361,7 +361,7 @@ export async function run() {
 async function sharedSchemaMigrate(nodeGenDir, deplDir, pgUrl, menv) {
   const manifests = walk(nodeGenDir, (p) => p.endsWith(join("migrations", "chains.json")));
   if (manifests.length !== 1) throw new Error(`shared-schema: expected one node project, found ${manifests.length}`);
-  await applySharedSchema(dirname(dirname(dirname(manifests[0]))), pgUrl);
+  await applySharedSchema(dirname(dirname(manifests[0])), pgUrl);
   const ectoUrl = new URL(pgUrl);
   ectoUrl.pathname = `${ectoUrl.pathname}_ecto`;
   await ensureDatabase(pgUrl, ectoUrl.pathname.slice(1));

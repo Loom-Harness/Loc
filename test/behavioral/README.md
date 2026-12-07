@@ -506,7 +506,7 @@ bundles a tiny boot entry (its `createApp` + `schema` + drizzle/pglite +
 the repo's runners) → PGlite → `drizzle(pglite,{schema})` → apply the
 emitted `migrations/` (drizzle's own `readMigrationFiles`, each chunk via
 `exec`) → **`runSeeds(db)`** (only when the system
-emitted `db/seed.ts`) → `createApp(db)` → run the emitted suites
+emitted `host/seed.ts`) → `createApp(db)` → run the emitted suites
 against `app.fetch`. All third-party deps stay external (resolved from
 this dir's `node_modules`), so there is one drizzle instance and PGlite's
 wasm assets load normally.

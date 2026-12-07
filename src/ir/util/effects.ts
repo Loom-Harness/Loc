@@ -157,6 +157,15 @@ function collectStmtEffects(st: WorkflowStmtIR, scope: readonly EffectScopeIR[],
     case "history-let":
       out.push({ kind: "load", op: "history", repoName: st.repoName, aggName: st.aggName, scope });
       return;
+    case "event-stream-let":
+      out.push({
+        kind: "load",
+        op: "event-stream",
+        repoName: st.repoName,
+        aggName: st.aggName,
+        scope,
+      });
+      return;
     case "op-call":
       out.push({
         kind: "mutate",
