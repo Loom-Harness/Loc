@@ -54,7 +54,7 @@ describe("typescript generator", () => {
     expect(tests).toMatch(/it\("money literal builds"/);
     const productTests = files.get("domain/product.test.ts")!;
     expect(productTests).toMatch(
-      /expectDomainRejection\(\(\) => \{ Product\.create\(\{ sku: "S-1", price: new Money\(-1\.0, Currency\.USD\) \}\); \}\);/,
+      /expectDomainRejection\(\(\) => \{ Product\.create\(\{ sku: "S-1", price: new Money\(new Decimal\("-1\.0"\), Currency\.USD\) \}\); \}\);/,
     );
   });
 
