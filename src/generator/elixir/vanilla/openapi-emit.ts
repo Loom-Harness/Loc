@@ -85,12 +85,6 @@ import {
   SCHEMA_NAMES,
 } from "../../_symbols/plan.js";
 import type { ApiRoute } from "../api-emit.js";
-import { exReasonPhrase, exStatus } from "../wire-policy-ex.js";
-import { servedOperationEntries, servesHistory } from "./api-emit.js";
-import { exInt32Range } from "./codec-spelling-ex.js";
-import { denialOverrides, denialStatus } from "./denial.js";
-import { isAbstractBase, isTphBase } from "./inheritance-emit.js";
-import { emitsRestDelete } from "./rest-surface.js";
 import {
   apiModule,
   apiSchemaFile,
@@ -103,6 +97,12 @@ import {
   webPlatformSchemaFile,
   webPlatformSchemasModule,
 } from "../layout.js";
+import { exReasonPhrase, exStatus } from "../wire-policy-ex.js";
+import { servedOperationEntries, servesHistory } from "./api-emit.js";
+import { exInt32Range } from "./codec-spelling-ex.js";
+import { denialOverrides, denialStatus } from "./denial.js";
+import { isAbstractBase, isTphBase } from "./inheritance-emit.js";
+import { emitsRestDelete } from "./rest-surface.js";
 
 /** Substitute a literal 404 with the `httpStatus`-resolved `NotFound` status.
  *
@@ -208,7 +208,7 @@ export interface OpenApiEmitResult {
 // ---------------------------------------------------------------------------
 
 export function emitOpenApiSpec(args: OpenApiEmitArgs): OpenApiEmitResult {
-  const { contexts, deployable, appName, appModule } = args;
+  const { contexts, appName, appModule } = args;
   const files = emissionSink("generator/elixir/vanilla/openapi-emit");
   const routes: ApiRoute[] = [];
 
@@ -384,11 +384,8 @@ export function emitOpenApiSpec(args: OpenApiEmitArgs): OpenApiEmitResult {
     }
     // List response — an abstract base's list is the paged envelope instead.
     if (!poly) {
-      def(
-        unit,
-        SCHEMA_NAMES.listResponse(agg.name),
-        `${snake(agg.name)}_list_response`,
-        (refs) => renderAggregateListResponseSchema(agg, refs),
+      def(unit, SCHEMA_NAMES.listResponse(agg.name), `${snake(agg.name)}_list_response`, (refs) =>
+        renderAggregateListResponseSchema(agg, refs),
       );
     }
     // Paged envelope schema — emitted when this aggregate's implicit
@@ -563,7 +560,9 @@ export function emitOpenApiSpec(args: OpenApiEmitArgs): OpenApiEmitResult {
     }.${name}`;
   };
   const schemaFile = (unit: SchemaUnit, stem: string): string =>
-    unit === "platform" ? webPlatformSchemaFile(appName, stem) : apiSchemaFile(appName, unit.api, stem);
+    unit === "platform"
+      ? webPlatformSchemaFile(appName, stem)
+      : apiSchemaFile(appName, unit.api, stem);
   for (const d of defs) files.set(schemaFile(homes.get(d.name) ?? d.unit, d.stem), d.render(refs));
 
   // --- The spec module and the controller serving it ---------------------------
@@ -762,9 +761,7 @@ function apiOperations(
         operationId: camelId(opWorkflowInstances(wf.name)),
         tags: ["workflows"],
         parameters: [],
-        responses: [
-          jsonResponse(200, "OK", refs(SCHEMA_NAMES.instanceListResponse(wf.name))),
-        ],
+        responses: [jsonResponse(200, "OK", refs(SCHEMA_NAMES.instanceListResponse(wf.name)))],
       },
       {
         method: "get",
@@ -816,11 +813,7 @@ function apiOperations(
         tags,
         parameters: listPagedName ? pagingQueryParams() : [],
         responses: [
-          jsonResponse(
-            200,
-            "OK",
-            refs(listPagedName ?? SCHEMA_NAMES.listResponse(agg.name)),
-          ),
+          jsonResponse(200, "OK", refs(listPagedName ?? SCHEMA_NAMES.listResponse(agg.name))),
           ...resolved(
             derivedOps.find((o) => o.kind === "find" && o.find?.name === "all")?.errorStatuses ??
               [],
@@ -1402,9 +1395,7 @@ function renderProperties(
   for (const f of fields) {
     const key = f.name;
     const info = wireTypeInfo(f.type, slot === "response" ? "response" : "request");
-    propsLines.push(
-      `      ${key}: ${nullableSchema(openApiType(f.type, refs), info.isNullable)}`,
-    );
+    propsLines.push(`      ${key}: ${nullableSchema(openApiType(f.type, refs), info.isNullable)}`);
     // RS-26: scoped to CREATE.  An omitted create bool is well-defined
     // (`hasImplicitDefault`), but on an OPERATION body — `update` included —
     // there is nothing to construct, so an omitted field is a missing required
@@ -1913,13 +1904,7 @@ function renderOperationRequestSchema(
       optional: patch || wireTypeInfo(p.type, "request").isNullable,
     }),
   );
-  return renderSchemaModule(
-    moduleName,
-    schemaName,
-    fields,
-    refs,
-    "operation",
-  );
+  return renderSchemaModule(moduleName, schemaName, fields, refs, "operation");
 }
 
 function renderWorkflowRequestSchema(
@@ -1936,13 +1921,7 @@ function renderWorkflowRequestSchema(
       optional: false,
     }),
   );
-  return renderSchemaModule(
-    moduleName,
-    schemaName,
-    fields,
-    refs,
-    "operation",
-  );
+  return renderSchemaModule(moduleName, schemaName, fields, refs, "operation");
 }
 
 /** Operation-return union DTO — the tagged wire union an exception-less

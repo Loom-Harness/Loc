@@ -51,8 +51,8 @@ import { lines } from "../../../util/code-builder.js";
 import { snake, upperFirst } from "../../../util/naming.js";
 import { numericEncode } from "../../_numeric/target.js";
 import type { ApiRoute } from "../api-emit.js";
-import { ELIXIR_NUMERIC, elixirMoneyRoundHelper } from "./numeric-codec.js";
 import { areaNamespace, webControllerFile } from "../layout.js";
+import { ELIXIR_NUMERIC, elixirMoneyRoundHelper } from "./numeric-codec.js";
 
 /** The SSE endpoint, spelled from the router ROOT (the `:sse` pipeline sits
  *  outside `scope "/api"`, so the prefix is explicit here).  `API_BASE_PATH` +

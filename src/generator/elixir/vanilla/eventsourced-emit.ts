@@ -70,6 +70,7 @@ import { type ElixirChannelsCfg, elixirDispatchCall } from "../channels-emit.js"
 import { contextHasDispatcher } from "../dispatch-emit.js";
 import { opUsesCurrentUser } from "../domain/predicates.js";
 import { elixirFindFacadeFn } from "../find-facade-name.js";
+import { apiModule, areaNamespace, contextFile, webPlatformModule } from "../layout.js";
 import {
   elixirPagedSort,
   elixirRuntimeKeySort,
@@ -110,7 +111,6 @@ import {
 import { withRecordsAlias } from "./records-emit.js";
 import { stampPairsOf } from "./stamp-emit.js";
 import { renderWireSerialize } from "./wire-serialize.js";
-import { apiModule, areaNamespace, contextFile, webPlatformModule } from "../layout.js";
 
 /** Truth-kind predicate — an aggregate whose persistence is its event log. */
 export function isEventSourced(agg: AggregateIR): boolean {

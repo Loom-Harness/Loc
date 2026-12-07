@@ -17,6 +17,7 @@ import { wireTypeInfo } from "../../../ir/types/wire-types.js";
 import { CONSTANT_FORBIDDEN_DETAIL } from "../../../ir/util/denial-detail.js";
 import { elixirString } from "../../../util/naming.js";
 import { renderPhoenixDomainFault, renderPhoenixLogCall } from "../../_obs/render-phoenix.js";
+import { webPlatformModule } from "../layout.js";
 import {
   exCode,
   exFieldCode,
@@ -29,7 +30,6 @@ import {
   exSentence,
   type StrictIngressField,
 } from "../wire-policy-ex.js";
-import { webPlatformModule } from "../layout.js";
 
 export function renderVanillaProblemDetailsModule(
   appModule: string,

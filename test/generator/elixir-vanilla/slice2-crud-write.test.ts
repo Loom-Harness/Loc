@@ -108,9 +108,7 @@ describe("vanilla — Slice 2 CRUD write path + Changeset", () => {
 
   it("Controller emits create/update/delete actions with with-block dispatch", async () => {
     const files = await generateSystemFiles(VANILLA_SOURCE);
-    const ctl = files.get(
-      [...files.keys()].find((k) => k.endsWith("/task_controller.ex"))!,
-    )!;
+    const ctl = files.get([...files.keys()].find((k) => k.endsWith("/task_controller.ex"))!)!;
     expect(ctl).toContain("def create(conn, params)");
     expect(ctl).toContain('def update(conn, %{"id" => id} = params)');
     expect(ctl).toContain('def delete(conn, %{"id" => id})');
@@ -161,9 +159,7 @@ describe("vanilla — Slice 2 CRUD write path + Changeset", () => {
 
   it("Slice 1 read-path contract still holds", async () => {
     const files = await generateSystemFiles(VANILLA_SOURCE);
-    const ctl = files.get(
-      [...files.keys()].find((k) => k.endsWith("/task_controller.ex"))!,
-    )!;
+    const ctl = files.get([...files.keys()].find((k) => k.endsWith("/task_controller.ex"))!)!;
     expect(ctl).toContain("def index(conn, params)");
     expect(ctl).toContain('def show(conn, %{"id" => id})');
   });

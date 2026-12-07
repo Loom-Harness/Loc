@@ -37,7 +37,9 @@ system ObsFault {
 describe("vanilla — fault-tier catalog logging", () => {
   it("ProblemDetails requires Logger and logs the fault events by status", async () => {
     const files = await generateSystemFiles(SOURCE);
-    const pd = files.get([...files.keys()].find((k) => k.endsWith("_web/platform/problem_details.ex"))!)!;
+    const pd = files.get(
+      [...files.keys()].find((k) => k.endsWith("_web/platform/problem_details.ex"))!,
+    )!;
     expect(pd).toBeDefined();
     expect(pd).toContain("require Logger");
 

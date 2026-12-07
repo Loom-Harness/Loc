@@ -112,7 +112,9 @@ describe("command-triggered create on a state-bearing workflow (F58)", () => {
     // The defect: `with state <- (%{state | status: "Pending"})` — the RHS
     // `state` was never bound anywhere in `run/1`.
     expect(wf).toContain('key = params["orderId"]');
-    expect(wf).toContain("case Api.Platform.Records.get(Api.Fulfil.Workflows.FulfillmentState, key) do");
+    expect(wf).toContain(
+      "case Api.Platform.Records.get(Api.Fulfil.Workflows.FulfillmentState, key) do",
+    );
     expect(wf).toContain('with state <- (%{state | status: "Pending"})');
     expect(wf).toContain("Records.insert_or_update!");
   });

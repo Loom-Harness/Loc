@@ -63,7 +63,9 @@ describe("vanilla — unique (...) → 409 Conflict", () => {
 
   it("ProblemDetails routes a unique-constraint changeset to 409 Conflict", async () => {
     const files = await generateSystemFiles(SOURCE);
-    const pd = files.get([...files.keys()].find((k) => k.endsWith("_web/platform/problem_details.ex"))!)!;
+    const pd = files.get(
+      [...files.keys()].find((k) => k.endsWith("_web/platform/problem_details.ex"))!,
+    )!;
     expect(pd).toBeDefined();
 
     // The changeset-error chokepoint branches on a unique-constraint error.

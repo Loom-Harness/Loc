@@ -19,8 +19,8 @@
 import { rowVersionGuarded } from "../../../ir/enrich/version-check.js";
 import type { AggregateIR } from "../../../ir/types/loom-ir.js";
 import { ROW_VERSION_COLUMN } from "../../../util/row-version.js";
-import { preconditionTokenColumn, recordAtExpectedToken } from "./save-precondition-ex.js";
 import { kernelModule } from "../layout.js";
+import { preconditionTokenColumn, recordAtExpectedToken } from "./save-precondition-ex.js";
 
 /** True when the aggregate's row save runs the `optimistic_lock(:version)`
  *  guard — the decision every write-path emitter renders. */

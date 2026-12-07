@@ -62,6 +62,7 @@ import { DOMAIN_NAMES } from "../../_symbols/plan.js";
 import type { SourceMapRecorder } from "../../_trace/sourcemap.js";
 import type { ApiRoute } from "../api-emit.js";
 import { projectionRowModule, stateModule } from "../dispatch-emit.js";
+import { apiFile, apiModule, contextAreaFile, webPlatformModule } from "../layout.js";
 import { ECTO_INTRINSIC_FRAGMENTS, type RenderCtx, renderExpr } from "../render-expr.js";
 import {
   DOC_DENY_HELPER,
@@ -81,7 +82,6 @@ import { readOpts } from "./read-scope-emit.js";
 import { withRecordsAlias } from "./records-emit.js";
 import { hasRefColls, preloadSuffix } from "./ref-collection-emit.js";
 import { renderWireSerialize } from "./wire-serialize.js";
-import { apiFile, apiModule, contextAreaFile, webPlatformModule } from "../layout.js";
 
 const N = DOMAIN_NAMES.elixir;
 

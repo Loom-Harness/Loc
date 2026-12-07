@@ -3,8 +3,8 @@ import * as fs from "node:fs";
 import * as os from "node:os";
 import * as path from "node:path";
 import { describe, expect, it } from "vitest";
-import { generateSystemFilesFromProject } from "../../_helpers/generate.js";
 import { exGet } from "../../_helpers/elixir-layout.js";
+import { generateSystemFilesFromProject } from "../../_helpers/generate.js";
 
 // ---------------------------------------------------------------------------
 // Phoenix OIDC verifier emission (D-AUTH-OIDC).  An `auth { oidc }` block

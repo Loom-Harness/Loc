@@ -8,8 +8,8 @@
 
 import type { EventIR, TypeIR } from "../../ir/types/loom-ir.js";
 import { snake, upperFirst } from "../../util/naming.js";
-import { renderTypespec } from "./render-expr.js";
 import { areaNamespace } from "./layout.js";
+import { renderTypespec } from "./render-expr.js";
 
 export function renderEventModule(ev: EventIR, contextModule: string, typesModule: string): string {
   const moduleName = `${areaNamespace(contextModule, "events")}.${upperFirst(ev.name)}`;

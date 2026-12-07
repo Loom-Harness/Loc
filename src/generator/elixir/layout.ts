@@ -52,7 +52,12 @@ export function routesApiOf(layout: CodeLayout, context: string): string {
 export const hostFile = (app: string, rel: string): string => `lib/${app}/${rel}`;
 
 /** The `Telemetry`-style modules of the `platform` unit. */
-export type PlatformModule = "Telemetry" | "RequestContext" | "LogFormatter" | "PostCommit" | "Records";
+export type PlatformModule =
+  | "Telemetry"
+  | "RequestContext"
+  | "LogFormatter"
+  | "PostCommit"
+  | "Records";
 
 const PLATFORM_FILE: Readonly<Record<PlatformModule, string>> = {
   Telemetry: "telemetry",

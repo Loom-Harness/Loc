@@ -105,9 +105,7 @@ describe("phoenix wire — `serialize/1` ships every key the published schema re
 
   it("projects a derived that READS another derived, inlined to the stored columns", async () => {
     const files = await generateSystemFiles(SRC);
-    const ctrl = files.get(
-      [...files.keys()].find((k) => k.endsWith("/order_controller.ex"))!,
-    )!;
+    const ctrl = files.get([...files.keys()].find((k) => k.endsWith("/order_controller.ex"))!)!;
     const keys = serializeKeys(ctrl);
     expect(keys).toContain("withTax");
     expect(keys).toContain("label");
@@ -152,9 +150,7 @@ system Shop {
   }
 }
 `);
-    const ctrl = files.get(
-      [...files.keys()].find((k) => k.endsWith("/order_controller.ex"))!,
-    )!;
+    const ctrl = files.get([...files.keys()].find((k) => k.endsWith("/order_controller.ex"))!)!;
     const keys = serializeKeys(ctrl);
     expect(keys).not.toContain("viaFn");
     expect(keys).not.toContain("alsoViaFn");

@@ -18,6 +18,7 @@ import { walkTestStmtExprsDeep } from "../../../ir/util/walk.js";
 import { elixirString, snake, upperFirst } from "../../../util/naming.js";
 import { DOMAIN_NAMES } from "../../_symbols/plan.js";
 import { exprUsesParam, opUsesCurrentUser, stmtUsesParam } from "../domain/predicates.js";
+import { areaNamespace } from "../layout.js";
 import { type RenderCtx, renderExpr } from "../render-expr.js";
 import { opPersistInvariantPipes } from "./changeset-emit.js";
 import {
@@ -37,7 +38,6 @@ import {
   renderReturningStmt,
   returningOpHasSuccessPath,
 } from "./operation-returns-emit.js";
-import { areaNamespace } from "../layout.js";
 
 // ---------------------------------------------------------------------------
 // Pure domain core for the vanilla (Ecto/Phoenix) aggregate module — the seam

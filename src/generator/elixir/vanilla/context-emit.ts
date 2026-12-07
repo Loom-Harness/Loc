@@ -53,6 +53,7 @@ import { contextHasDispatcher } from "../dispatch-emit.js";
 import { opBodyStmtsDeep, opUsesCurrentUser, stmtUsesParam } from "../domain/predicates.js";
 import { renderReadingServiceContextFns } from "../domain-service-emit.js";
 import { elixirFindFacadeFn } from "../find-facade-name.js";
+import { areaNamespace, contextModuleFile, platformModule } from "../layout.js";
 import { createIsGuarded, destroyIsGuarded, unguardedName } from "../lifecycle-seam.js";
 import { type RenderCtx, renderExpr } from "../render-expr.js";
 import { exFieldCode, exFieldMessage, exLit, exValuePrefix } from "../wire-policy-ex.js";
@@ -141,7 +142,6 @@ import { usesRelationalContainments } from "./schema-emit.js";
 import { stampUsesPrincipal } from "./stamp-emit.js";
 import { valueCollectionsWithVo, valueRowFieldsOf } from "./value-collection-schema-emit.js";
 import { savesLockVersion } from "./version-check-ex.js";
-import { areaNamespace, contextModuleFile, platformModule } from "../layout.js";
 
 // ---------------------------------------------------------------------------
 // The canonical `create` / `destroy` authorization gate — IN THE CONTEXT.

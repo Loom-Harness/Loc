@@ -41,6 +41,7 @@ import { isServerSourcedDefault } from "../../_frontend/server-default.js";
 import { namedRuleText } from "../../_i18n/rule-text.js";
 import { ELIXIR_RUNTIME as RT } from "../../_symbols/plan.js";
 import { serverSeededFields } from "../../construction-default.js";
+import { contextFile } from "../layout.js";
 import { renderExpr as renderElixirExpr } from "../render-expr.js";
 import { exFieldCode, exFieldMessage, exLit, exValuePrefix } from "../wire-policy-ex.js";
 import {
@@ -76,7 +77,6 @@ import { usesRelationalContainments } from "./schema-emit.js";
 import { stampedFieldNames } from "./stamp-emit.js";
 import { valueCollectionsWithVo } from "./value-collection-schema-emit.js";
 import { savesLockVersion } from "./version-check-ex.js";
-import { contextFile } from "../layout.js";
 
 /** The cast/required derivations below run over real `FieldIR`s so they can
  *  consume the canonical create/update required-ness rules from

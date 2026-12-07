@@ -74,6 +74,14 @@ import { renderEventModule } from "../events-emit.js";
 import { formTextExPath, liveViewFormTextModule } from "../form-text.js";
 import { heexI18nUi } from "../i18n.js";
 import type { GenerateVanillaElixirArgs } from "../index.js";
+import {
+  contextAreaFile,
+  hostAreaFile,
+  hostFile,
+  routesApiOf,
+  webFile,
+  webPlatformFile,
+} from "../layout.js";
 import { emitLiveViewPages, type LiveRoute } from "../liveview-emit.js";
 import { phoenixLocaleModel } from "../locale.js";
 import { emitMigrations } from "../migrations-emit.js";
@@ -137,14 +145,6 @@ import {
 } from "./workflow-execution-emit.js";
 import { emitVanillaWorkflowInstances } from "./workflow-instances-emit.js";
 import { contextsHoldSteps, renderWorkflowStepsModule } from "./workflow-steps.js";
-import {
-  contextAreaFile,
-  hostAreaFile,
-  hostFile,
-  routesApiOf,
-  webFile,
-  webPlatformFile,
-} from "../layout.js";
 
 /** `items` grouped by the api unit `apiOf` assigns each, in first-seen order. */
 function groupByApi<T>(items: readonly T[], apiOf: (item: T) => string): Map<string, T[]> {

@@ -78,6 +78,7 @@ import { namedRuleText } from "../../_i18n/rule-text.js";
 import { camelId, opOperation } from "../../_symbols/plan.js";
 import { statementSubRegions } from "../../_trace/sourcemap.js";
 import { opUsesCurrentUser, stmtUsesParam } from "../domain/predicates.js";
+import { platformModule } from "../layout.js";
 import {
   elixirPagedSort,
   elixirRuntimeKeySort,
@@ -115,7 +116,6 @@ import { renderEctoDefault } from "./schema-emit.js";
 import { stampAssignmentPairs, stampUsesPrincipal, stampUsesPrincipalFor } from "./stamp-emit.js";
 import { decideArmBeforePersist, returnCanFail } from "./union-return-emit.js";
 import { savesLockVersion } from "./version-check-ex.js";
-import { platformModule } from "../layout.js";
 /** True iff the aggregate's effective saving shape is `document` (binding-aware,
  *  matching the migration + validator).  `sys` may be absent in a few legacy
  *  test paths — then the header alone decides (`agg.savingShape`). */

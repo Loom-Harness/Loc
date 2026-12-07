@@ -45,6 +45,7 @@ import { elixirString } from "../../../util/naming.js";
 import { domainFloorPointer } from "../../_i18n/domain-floor.js";
 import { floorRuleText, ruleCode, ruleText } from "../../_i18n/rule-text.js";
 import { singleFieldMessage } from "../../zod-refine.js";
+import { kernelModule } from "../layout.js";
 import {
   type DenialRung,
   exFieldCode,
@@ -57,7 +58,6 @@ import {
   exTitleText,
   RUNG_CLASS,
 } from "../wire-policy-ex.js";
-import { kernelModule } from "../layout.js";
 
 type GuardStmt = Extract<StmtIR | WorkflowStmtIR, { kind: "requires" | "precondition" }>;
 

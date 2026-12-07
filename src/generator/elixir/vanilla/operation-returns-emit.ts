@@ -56,6 +56,7 @@ import {
 } from "../channels-emit.js";
 import { contextHasDispatcher } from "../dispatch-emit.js";
 import { opBodyStmtsDeep, opUsesCurrentUser, stmtUsesParam } from "../domain/predicates.js";
+import { areaNamespace, platformModule } from "../layout.js";
 import { type RenderCtx, renderExpr } from "../render-expr.js";
 import { exErrorVariant, exFixedDetail, exProblemResponse } from "../wire-policy-ex.js";
 import { auditRecordCall, wireSnapshot } from "./audit-emit.js";
@@ -93,7 +94,6 @@ import {
 } from "./union-return-emit.js";
 import { valueRowFieldsOf } from "./value-collection-schema-emit.js";
 import { EXPECTED_VERSION_BIND, recordAtExpected, savesLockVersion } from "./version-check-ex.js";
-import { areaNamespace, platformModule } from "../layout.js";
 
 /** One operation body's exact emitted text plus its per-statement
  *  sub-regions — surfaced by `renderReturningOpFunction` (and the sibling
@@ -706,7 +706,9 @@ function emitParts(
     out.push({
       bind: [`${indents.bind}${evVar} = ${struct}`, `${indents.bind}${logCall}`],
       dispatch: dispatchCall ? [`${indents.dispatch}${dispatchCall}`] : [],
-      broadcast: [`${indents.broadcast}${platformModule(appModule, "PostCommit")}.broadcast(${evVar})`],
+      broadcast: [
+        `${indents.broadcast}${platformModule(appModule, "PostCommit")}.broadcast(${evVar})`,
+      ],
       origin: s.origin,
       eventName: s.eventName,
     });

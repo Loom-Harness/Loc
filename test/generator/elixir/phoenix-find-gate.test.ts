@@ -6,8 +6,8 @@
 // (`platform: elixir` is plain Phoenix LiveView on Ecto.)
 
 import { describe, expect, it } from "vitest";
-import { generateSystemFiles } from "../../_helpers/generate.js";
 import { exGet } from "../../_helpers/elixir-layout.js";
+import { generateSystemFiles } from "../../_helpers/generate.js";
 
 function system(readClause: string): string {
   return `

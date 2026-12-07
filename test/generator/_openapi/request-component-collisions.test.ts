@@ -227,8 +227,12 @@ describe("phoenix request-component modules (F-026)", () => {
     expect(opFile).toBeDefined();
     expect(wfFile).toBeDefined();
 
-    expect(opFile).toContain("defmodule ApiWeb.WorkApi.Schemas.WorkOrdersScheduleWorkOrderRequest do");
-    expect(wfFile).toContain("defmodule ApiWeb.WorkApi.Schemas.WorkflowsScheduleWorkOrderRequest do");
+    expect(opFile).toContain(
+      "defmodule ApiWeb.WorkApi.Schemas.WorkOrdersScheduleWorkOrderRequest do",
+    );
+    expect(wfFile).toContain(
+      "defmodule ApiWeb.WorkApi.Schemas.WorkflowsScheduleWorkOrderRequest do",
+    );
     // Each carries its OWN params — the operation's `at`, the workflow's `note`.
     expect(opFile).toContain("required: [:at]");
     expect(wfFile).toContain("required: [:note]");

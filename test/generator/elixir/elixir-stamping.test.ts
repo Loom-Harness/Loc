@@ -12,9 +12,9 @@
 
 import { describe, expect, it } from "vitest";
 import { validateLoomModel } from "../../../src/ir/validate/validate.js";
+import { exGet } from "../../_helpers/elixir-layout.js";
 import { generateSystemFiles } from "../../_helpers/generate.js";
 import { buildLoomModel } from "../../_helpers/ir.js";
-import { exGet } from "../../_helpers/elixir-layout.js";
 
 // Non-principal stamps (now()), on a vanilla elixir deployable.
 const NON_PRINCIPAL = `system ST {

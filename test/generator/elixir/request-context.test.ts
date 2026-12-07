@@ -8,9 +8,9 @@
 // code.  Emitted identically on both the ash and vanilla foundations.
 
 import { describe, expect, it } from "vitest";
+import { exGet } from "../../_helpers/elixir-layout.js";
 import { generateSystemFiles } from "../../_helpers/generate.js";
 import { platformSource } from "../../fixtures/corpus/backends.js";
-import { exGet } from "../../_helpers/elixir-layout.js";
 
 const SYSTEM = (platform: string) => `
 system S {

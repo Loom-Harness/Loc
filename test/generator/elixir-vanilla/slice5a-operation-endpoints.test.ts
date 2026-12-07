@@ -53,9 +53,7 @@ describe("vanilla — Slice P4.0 per-operation endpoints", () => {
 
   it("controller emits a member action that loads, runs the op, and returns 204", async () => {
     const files = await generateSystemFiles(VANILLA_SOURCE);
-    const ctl = files.get(
-      [...files.keys()].find((k) => k.endsWith("/account_controller.ex"))!,
-    )!;
+    const ctl = files.get([...files.keys()].find((k) => k.endsWith("/account_controller.ex"))!)!;
     expect(ctl).toContain('def deposit(conn, %{"id" => id} = params)');
     expect(ctl).toContain("Accounts.get_account(id)");
     expect(ctl).toContain(

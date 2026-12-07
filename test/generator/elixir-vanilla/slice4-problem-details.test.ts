@@ -104,9 +104,7 @@ describe("vanilla — Slice 4 RFC 7807 ProblemDetails parity", () => {
 
   it("Controller now aliases <App>Web.ProblemDetails and uses the shared helpers", async () => {
     const files = await generateSystemFiles(VANILLA_SOURCE);
-    const ctl = files.get(
-      [...files.keys()].find((k) => k.endsWith("/task_controller.ex"))!,
-    )!;
+    const ctl = files.get([...files.keys()].find((k) => k.endsWith("/task_controller.ex"))!)!;
     expect(ctl).toContain("alias ApiWeb.Platform.ProblemDetails");
     expect(ctl).toContain('ProblemDetails.not_found_response(conn, "Task", id)');
     expect(ctl).toContain("ProblemDetails.validation_error_response(conn, changeset)");

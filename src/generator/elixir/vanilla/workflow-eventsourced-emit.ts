@@ -42,6 +42,7 @@ import { DOMAIN_NAMES, ELIXIR_RUNTIME as RT } from "../../_symbols/plan.js";
 import type { SourceMapRecorder } from "../../_trace/sourcemap.js";
 import type { WorkflowPipelineTarget } from "../../_workflow/stmt-target.js";
 import { type ElixirChannelsCfg, elixirDispatchCall } from "../channels-emit.js";
+import { areaNamespace, contextAreaFile, platformModule } from "../layout.js";
 import { reactorSteps, reactorTarget, renderReactorBody } from "../reactor-target.js";
 import { type RenderCtx, renderExpr } from "../render-expr.js";
 import { stateDefault } from "../state-default.js";
@@ -50,7 +51,6 @@ import { foldStmtsUseParam, renderFoldStatement } from "./fold-stmt-emit.js";
 import { withRecordsAlias } from "./records-emit.js";
 import type { ReactionPin } from "./workflow-execution-emit.js";
 import type { SentRecordResolver } from "./workflow-steps.js";
-import { areaNamespace, contextAreaFile, platformModule } from "../layout.js";
 
 const N = DOMAIN_NAMES.elixir;
 

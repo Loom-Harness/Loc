@@ -48,6 +48,22 @@ import {
   shellChromeAria,
   shellChromeText,
 } from "../i18n.js";
+import {
+  apiNamespace,
+  hostFile,
+  IMPLICIT_API,
+  kernelColumnTypeFile,
+  kernelFile,
+  kernelModule,
+  platformFile,
+  platformModule,
+  WEB_SCHEMAS_PATH_PATTERN,
+  webControllerFile,
+  webEntryFile,
+  webFile,
+  webPlatformFile,
+  webPlatformModule,
+} from "../layout.js";
 import type { LiveRoute } from "../liveview-emit.js";
 import {
   gettextLocale,
@@ -91,22 +107,6 @@ import {
 import { renderObanConfig } from "./scheduler-emit.js";
 import { renderVanillaSecurityHeaders } from "./security-headers-emit.js";
 import { renderLoomValueObjectModule } from "./value-object-type-emit.js";
-import {
-  hostFile,
-  kernelColumnTypeFile,
-  kernelFile,
-  kernelModule,
-  platformFile,
-  platformModule,
-  WEB_SCHEMAS_PATH_PATTERN,
-  apiNamespace,
-  IMPLICIT_API,
-  webControllerFile,
-  webEntryFile,
-  webFile,
-  webPlatformFile,
-  webPlatformModule,
-} from "../layout.js";
 
 export function emitVanillaShellFiles(
   appName: string,
@@ -500,14 +500,8 @@ export function emitVanillaShellFiles(
     webPlatformFile(appName, "NotFoundController"),
     renderVanillaNotFoundController(appModule),
   );
-  out.set(
-    webPlatformFile(appName, "HealthController"),
-    renderVanillaHealthController(appModule),
-  );
-  out.set(
-    webPlatformFile(appName, "MetricsController"),
-    renderVanillaMetricsController(appModule),
-  );
+  out.set(webPlatformFile(appName, "HealthController"), renderVanillaHealthController(appModule));
+  out.set(webPlatformFile(appName, "MetricsController"), renderVanillaMetricsController(appModule));
   out.set(
     webPlatformFile(appName, "TestResetController"),
     renderVanillaTestResetController(appModule, seedModules),

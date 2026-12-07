@@ -31,6 +31,7 @@ import { snake } from "../../../util/naming.js";
 import { renderPhoenixLogCall } from "../../_obs/render-phoenix.js";
 import { collectLeaves, type ProvLeaf } from "../../_stmt/leaves.js";
 import { ELIXIR_RUNTIME as RT } from "../../_symbols/plan.js";
+import { hostFile, platformModule } from "../layout.js";
 import { type RenderCtx, renderExpr } from "../render-expr.js";
 import {
   exLineageValue,
@@ -38,7 +39,6 @@ import {
   exRecordInstantType,
   exRecordNow,
 } from "./codec-spelling-ex.js";
-import { hostFile, platformModule } from "../layout.js";
 
 /** The provenanced fields declared on an aggregate (root fields only —
  *  named-operation write sites, which target root columns, are captured). */

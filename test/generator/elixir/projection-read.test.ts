@@ -27,8 +27,8 @@
 //     last load would win.
 
 import { describe, expect, it } from "vitest";
-import { generateSystemFiles } from "../../_helpers/index.js";
 import { exGet } from "../../_helpers/elixir-layout.js";
+import { generateSystemFiles } from "../../_helpers/index.js";
 
 /** One singleton + one grouped + one shorthand projection, all read by a page
  *  hosted on the SAME elixir deployable that serves the context. */

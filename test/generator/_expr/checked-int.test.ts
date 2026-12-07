@@ -91,7 +91,9 @@ describe("checked integer arithmetic (RS-48)", () => {
   it("elixir raises the typed GuardError outside the range", () => {
     const out = renderEx(intSum, { thisName: "record", contextModule: "App.Stock" });
     expect(out).toContain("case stock + n do v when v >= -2147483648 and v <= 2147483647 -> v");
-    expect(out).toContain('raise(App.Kernel.GuardError, kind: :overflow, message: "Value out of range")');
+    expect(out).toContain(
+      'raise(App.Kernel.GuardError, kind: :overflow, message: "Value out of range")',
+    );
     expect(renderEx(longProduct, { thisName: "record", contextModule: "App.Stock" })).toContain(
       "v >= -9223372036854775808 and v <= 9223372036854775807",
     );

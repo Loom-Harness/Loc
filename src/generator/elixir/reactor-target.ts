@@ -21,6 +21,7 @@ import {
   type WorkflowPipelineTarget,
 } from "../_workflow/stmt-target.js";
 import type { ElixirChannelsCfg } from "./channels-emit.js";
+import { areaNamespace, platformModule } from "./layout.js";
 import { internalCreateFn, internalDeleteFn } from "./lifecycle-seam.js";
 import { type RenderCtx, renderExpr } from "./render-expr.js";
 import { denialTerm } from "./vanilla/denial.js";
@@ -39,7 +40,6 @@ import {
   type ElixirStepRendering,
   type SentRecordResolver,
 } from "./vanilla/workflow-steps.js";
-import { areaNamespace, platformModule } from "./layout.js";
 
 const N = DOMAIN_NAMES.elixir;
 

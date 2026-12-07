@@ -117,7 +117,10 @@ const SEAMS: Record<(typeof PLATFORMS)[number], { why: string; shape: RegExp; fi
     // The ErrorJSON view renders the 7807 BODY, but phoenix renders it through
     // the `json` format — `application/json`.  A controller is the only place
     // the content type can be set, hence the catch-all route.
-    { why: "catch-all route", shape: /match :\*, "\/\*path", \w+Web\.Platform\.NotFoundController, :not_found/ },
+    {
+      why: "catch-all route",
+      shape: /match :\*, "\/\*path", \w+Web\.Platform\.NotFoundController, :not_found/,
+    },
     // Same 405 split as node, through phoenix's own router lookup.  The
     // `%{plug: __MODULE__}` arm is load-bearing: this controller IS the
     // catch-all, registered for `:*`, so route_info matches it for every method

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
+import { exGet, exPath } from "../../_helpers/elixir-layout.js";
 import { elixirDocumentedOperations } from "../../_helpers/elixir-openapi-ops.js";
 import { generateSystemFiles } from "../../_helpers/generate.js";
-import { exGet, exPath } from "../../_helpers/elixir-layout.js";
 
 // ---------------------------------------------------------------------------
 // F15 — `serves:` is optional, and it only ever named the spec MODULE.
@@ -64,7 +64,9 @@ describe("vanilla OpenAPI spec — a deployable without `serves:` (F15)", () => 
     expect(spec).toContain("OpenApiSpex.resolve_schema_modules()");
     // The schema modules its paths reference come with it.
     expect(files.has("api/lib/api_web/api/schemas/order_response.ex")).toBe(true);
-    expect(files.has(exPath(files, "api/lib/api_web/platform/schemas/problem_details.ex"))).toBe(true);
+    expect(files.has(exPath(files, "api/lib/api_web/platform/schemas/problem_details.ex"))).toBe(
+      true,
+    );
   });
 
   it("still emits the OpenapiController and the ROOT /openapi.json route", async () => {
@@ -121,8 +123,6 @@ describe("vanilla OpenAPI spec — a deployable without `serves:` (F15)", () => 
 
   it("names the one spec module ApiSpec whether or not `serves:` is declared", async () => {
     const served = await generateSystemFiles(f15Source({ serves: true }));
-    expect(exGet(served, "api/lib/api_web/api_spec.ex")!).toContain(
-      "defmodule ApiWeb.ApiSpec do",
-    );
+    expect(exGet(served, "api/lib/api_web/api_spec.ex")!).toContain("defmodule ApiWeb.ApiSpec do");
   });
 });

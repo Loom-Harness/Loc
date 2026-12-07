@@ -29,12 +29,12 @@ import type {
 import { exprUsesCurrentUser } from "../../../ir/types/loom-ir.js";
 import { listReadGate } from "../../../ir/util/read-gates.js";
 import { snake, upperFirst } from "../../../util/naming.js";
+import { platformModule } from "../layout.js";
 import { renderExpr } from "../render-expr.js";
 import { aggregateUsesPrincipalContextFilter } from "./capability-filter.js";
 import { isVanillaDocAgg } from "./document-emit.js";
 import { isEventSourced } from "./eventsourced-emit.js";
 import { isAbstractBase } from "./inheritance-emit.js";
-import { platformModule } from "../layout.js";
 
 /** Whether the aggregate's rows load as plain Ecto structs with one key per
  *  declared field (not a jsonb document, an event log, or a polymorphic base). */

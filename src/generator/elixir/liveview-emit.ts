@@ -84,6 +84,7 @@ import {
   walkBodyToHeex,
 } from "./heex-walker.js";
 import { chromeExpr, heexI18nEnabled, pgettextCall } from "./i18n.js";
+import { areaNamespace, kernelModule, webFile } from "./layout.js";
 import { createIsGuarded, destroyIsGuarded } from "./lifecycle-seam.js";
 import { buildPlaywrightPageObject, pageObjectPathFor } from "./page-objects-emit.js";
 import { exprUsesBind, REALTIME_TOPIC, renderMessageExprElixir } from "./realtime-liveview.js";
@@ -101,7 +102,6 @@ import { isReturningOperation } from "./vanilla/operation-returns-emit.js";
 import { isRelationalRowAgg, servesRefLabel, servesRefLabels } from "./vanilla/ref-label.js";
 import { stampUsesPrincipal, stampUsesPrincipalFor } from "./vanilla/stamp-emit.js";
 import { workflowThreadsActor } from "./vanilla/workflow-execution-emit.js";
-import { areaNamespace, kernelModule, webFile } from "./layout.js";
 
 /** One router entry the orchestrator splices into router.ex. */
 export interface LiveRoute {
@@ -270,7 +270,10 @@ export function emitLiveViewPages(args: {
   for (const ctx of contexts) {
     const ctxModule = `${appModule}.${upperFirst(ctx.name)}`;
     for (const wf of ctx.workflows ?? []) {
-      workflowModuleByName.set(wf.name, `${areaNamespace(ctxModule, "workflows")}.${upperFirst(wf.name)}`);
+      workflowModuleByName.set(
+        wf.name,
+        `${areaNamespace(ctxModule, "workflows")}.${upperFirst(wf.name)}`,
+      );
       // The REST route passes the principal exactly when `run` takes one.
       if (workflowThreadsActor(wf, ctx)) workflowsTakingActor.add(wf.name);
     }
@@ -885,7 +888,10 @@ function buildActionHandlers(
     // refused form shows.  The page stays where it is — no `then:` navigation,
     // no crash.
     const toast = (msg: string): string => `{:noreply, put_flash(socket, :error, ${msg})}`;
-    const guardErrorModule = kernelModule(ctxModule?.slice(0, ctxModule.lastIndexOf(".")) ?? "", "GuardError");
+    const guardErrorModule = kernelModule(
+      ctxModule?.slice(0, ctxModule.lastIndexOf(".")) ?? "",
+      "GuardError",
+    );
     const rescueArms = [
       "  rescue",
       `    error in [${guardErrorModule}, RuntimeError] ->`,
@@ -2329,7 +2335,10 @@ function renderNamedOpClauses(
   const op = fb.op!;
   const { human, succeeded, gateRefresh, labelRefresh, reload } = parts;
   const errorAssign = `${op}_form_error`;
-  const guardErrorModule = kernelModule(ctxModule.slice(0, ctxModule.lastIndexOf(".")), "GuardError");
+  const guardErrorModule = kernelModule(
+    ctxModule.slice(0, ctxModule.lastIndexOf(".")),
+    "GuardError",
+  );
   const cu = opUsesCurrentUser(opIR);
   const params = opIR.params;
   const rawVar = params.length > 0 ? "raw" : "_raw";

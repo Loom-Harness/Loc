@@ -14,8 +14,8 @@
 import { describe, expect, it } from "vitest";
 import { emitVanillaWorkflowInstances } from "../../../src/generator/elixir/vanilla/workflow-instances-emit.js";
 import type { EnrichedBoundedContextIR, WorkflowIR } from "../../../src/ir/types/loom-ir.js";
-import { generateSystemFiles } from "../../_helpers/generate.js";
 import { exPath } from "../../_helpers/elixir-layout.js";
+import { generateSystemFiles } from "../../_helpers/generate.js";
 
 function ctxWith(workflows: WorkflowIR[]): EnrichedBoundedContextIR {
   return {
@@ -44,7 +44,9 @@ describe("vanilla foundation — workflow-instance read endpoints", () => {
   it("emits nothing controller-side when no workflow is observable", () => {
     const { out, routes } = emit([]);
     expect(routes).toEqual([]);
-    expect(out.has(exPath(out, "lib/acme_web/controllers/workflow_instances_controller.ex"))).toBe(false);
+    expect(out.has(exPath(out, "lib/acme_web/controllers/workflow_instances_controller.ex"))).toBe(
+      false,
+    );
   });
 
   it("wires through the full pipeline (parse → lower → generateSystems)", async () => {

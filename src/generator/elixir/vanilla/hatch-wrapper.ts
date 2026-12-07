@@ -21,9 +21,9 @@ import type {
 import { requestRecordFor } from "../../../ir/util/handler-contracts.js";
 import { renderPhoenixLogCall } from "../../_obs/render-phoenix.js";
 import { DOMAIN_NAMES } from "../../_symbols/plan.js";
+import { areaNamespace, platformModule } from "../layout.js";
 import type { RenderCtx } from "../render-expr.js";
 import { lowerStatements } from "./workflow-execution-emit.js";
-import { areaNamespace, platformModule } from "../layout.js";
 
 const N = DOMAIN_NAMES.elixir;
 
@@ -123,7 +123,11 @@ export function renderHatchWrapper(
     unit = [`${env.appModule}.Repo.transaction(fn ->`, ...indent(unit), "end)"];
   }
   if (dispatchesEvents) {
-    unit = [`${platformModule(env.appModule, "PostCommit")}.transaction(fn ->`, ...indent(unit), "end)"];
+    unit = [
+      `${platformModule(env.appModule, "PostCommit")}.transaction(fn ->`,
+      ...indent(unit),
+      "end)",
+    ];
   }
   const gated =
     clauses.length === 0

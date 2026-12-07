@@ -38,6 +38,7 @@ import { snake } from "../../../util/naming.js";
 import { ROW_VERSION_COLUMN } from "../../../util/row-version.js";
 import { DOMAIN_NAMES } from "../../_symbols/plan.js";
 import type { SourceMapRecorder } from "../../_trace/sourcemap.js";
+import { contextFile } from "../layout.js";
 import { type RenderCtx, renderExpr } from "../render-expr.js";
 import {
   renderVanillaHistoryMapper,
@@ -79,7 +80,6 @@ import {
   stampUsesPrincipalFor,
 } from "./stamp-emit.js";
 import { savesLockVersion } from "./version-check-ex.js";
-import { contextFile } from "../layout.js";
 
 const N = DOMAIN_NAMES.elixir;
 

@@ -2,8 +2,8 @@ import { describe, expect, it } from "vitest";
 import { loadPack, resolvePackDir } from "../../../src/generator/_packs/loader-fs.js";
 import { generateVanillaElixirProject } from "../../../src/generator/elixir/vanilla/index.js";
 import type { DeployableIR, SystemIR } from "../../../src/ir/types/loom-ir.js";
-import { deployableIR, systemIR } from "../../_helpers/ir-builders.js";
 import { exGet } from "../../_helpers/elixir-layout.js";
+import { deployableIR, systemIR } from "../../_helpers/ir-builders.js";
 
 // ---------------------------------------------------------------------------
 // Slice 0 of https://github.com/Loom-Harness/Loc/blob/cadbe3ba12fb833565704cb9d628c8f41b2090a8/docs/old/plans/vanilla-foundation-tdd-plan.md — orchestrator

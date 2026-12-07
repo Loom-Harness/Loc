@@ -34,6 +34,7 @@ import { contextHasAuditedTarget } from "../../../ir/util/audit-capability.js";
 import { snake } from "../../../util/naming.js";
 import { renderPhoenixLogCall } from "../../_obs/render-phoenix.js";
 import { camelId, opCreate, opDestroy, ELIXIR_RUNTIME as RT } from "../../_symbols/plan.js";
+import { hostFile, platformModule } from "../layout.js";
 import {
   contextsServeHistory,
   renderVanillaAuditHistoryModule,
@@ -41,7 +42,6 @@ import {
 } from "./audit-history-emit.js";
 import { exRecordInstantType, exRecordNow } from "./codec-spelling-ex.js";
 import { renderControllerSerialize } from "./controller-serialize.js";
-import { hostFile, platformModule } from "../layout.js";
 
 /** True iff any aggregate in the given contexts carries an audited command
  *  action — gates the runtime helper module + the per-action capture. */

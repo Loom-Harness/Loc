@@ -45,6 +45,7 @@ import { DOMAIN_NAMES, ELIXIR_RUNTIME as RT } from "../_symbols/plan.js";
 import { lineCount, type SourceMapRecorder } from "../_trace/sourcemap.js";
 import { buildPhoenixResourceModules } from "./adapters/resource-clients.js";
 import type { ElixirChannelsCfg } from "./channels-emit.js";
+import { areaNamespace, contextAreaFile, contextFile, platformModule } from "./layout.js";
 import { reactorSteps, reactorTarget, renderReactorBody } from "./reactor-target.js";
 import { type RenderCtx, renderExpr } from "./render-expr.js";
 import { type StateDefaultDecls, stateDefault, stateDefaultDecls } from "./state-default.js";
@@ -57,7 +58,6 @@ import { mapTypeToEcto, renderValueColumnsFn, valueObjectColumns } from "./vanil
 import { elixirClaimWrap, renderEsWorkflowHandler } from "./vanilla/workflow-eventsourced-emit.js";
 import { type ReactionPin, reactionPin } from "./vanilla/workflow-execution-emit.js";
 import { type SentRecordResolver, sendsNeedUser } from "./vanilla/workflow-steps.js";
-import { areaNamespace, contextAreaFile, contextFile, platformModule } from "./layout.js";
 
 const N = DOMAIN_NAMES.elixir;
 
@@ -332,7 +332,12 @@ export function emitDispatch(
           records,
           reactionIsolation(appModule, sub, ctx, sys),
         );
-    const path = contextAreaFile(appName, ctxSnake, "workflows", `${N.stem(sub.workflow.name)}/${verb}_${N.stem(sub.event)}.ex`);
+    const path = contextAreaFile(
+      appName,
+      ctxSnake,
+      "workflows",
+      `${N.stem(sub.workflow.name)}/${verb}_${N.stem(sub.event)}.ex`,
+    );
     out.set(path, content);
     const construct = `${ctx.name}.${sub.workflow.name}`;
     sourcemap?.file(path, content, sub.workflow.origin, construct);
@@ -361,7 +366,12 @@ export function emitDispatch(
         : undefined,
       channels?.foreignEventModules.get(ps.event) ?? contextModule,
     );
-    const path = contextAreaFile(appName, ctxSnake, "projections", `${N.stem(ps.projection.name)}/on_${N.stem(ps.event)}.ex`);
+    const path = contextAreaFile(
+      appName,
+      ctxSnake,
+      "projections",
+      `${N.stem(ps.projection.name)}/on_${N.stem(ps.event)}.ex`,
+    );
     out.set(path, content);
     sourcemap?.file(path, content, ps.projection.origin, `${ctx.name}.${ps.projection.name}`);
   }

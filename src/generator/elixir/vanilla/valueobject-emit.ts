@@ -2,6 +2,7 @@ import type { BoundedContextIR, ValueObjectIR } from "../../../ir/types/loom-ir.
 import { enumPool, valueObjectPool } from "../../../ir/util/reachable-types.js";
 import { snake, upperFirst } from "../../../util/naming.js";
 import { ELIXIR_RUNTIME as RT } from "../../_symbols/plan.js";
+import { contextFile } from "../layout.js";
 import { isStringField } from "./changeset-ingress.js";
 import { renderInvariantValidatorFn } from "./changeset-invariant-emit.js";
 import {
@@ -11,7 +12,6 @@ import {
   voUncarriedInvariants,
 } from "./changeset-validators.js";
 import { renderValueObjectFunctions } from "./function-emit.js";
-import { contextFile } from "../layout.js";
 
 // ---------------------------------------------------------------------------
 // Validating value-object constructor (Ecto/Phoenix)

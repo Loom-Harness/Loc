@@ -35,6 +35,7 @@ import {
 import { isValueCollectionType } from "../../../ir/util/value-collections.js";
 import { elixirString, snake, upperFirst } from "../../../util/naming.js";
 import type { SourceMapRecorder } from "../../_trace/sourcemap.js";
+import { contextFile, platformTestFile } from "../layout.js";
 import { quantifiesOver } from "./capability-filter.js";
 import { namedRoutesToResidual, renderInvariantValidatorFn } from "./changeset-invariant-emit.js";
 import { partConstraintLines } from "./changeset-validators.js";
@@ -64,7 +65,6 @@ import {
 } from "./ref-collection-emit.js";
 import { valueCollectionModule, valueCollectionsWithVo } from "./value-collection-schema-emit.js";
 import { valueObjectColumnType } from "./value-object-type-emit.js";
-import { contextFile, platformTestFile } from "../layout.js";
 /** An aggregate's nested entity-part containments are persisted RELATIONALLY
  *  (each part a child table the root `has_many`s + `cast_assoc`s, §11c) rather
  *  than folded inline as `embeds_many` jsonb — true only for a relational-shaped

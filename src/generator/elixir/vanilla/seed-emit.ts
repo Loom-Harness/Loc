@@ -39,8 +39,8 @@ import {
   usedAggregates,
 } from "../../_persistence/seed-datasets.js";
 import { renderSeedRowInsert } from "../../sql-pg.js";
-import { renderExpr } from "../render-expr.js";
 import { contextFile } from "../layout.js";
+import { renderExpr } from "../render-expr.js";
 
 // A `.ddd`-sourced string reaching this file's emitted Elixir routes through
 // `elixirString` (src/util/naming.ts) — the ONE escape funnel every Elixir

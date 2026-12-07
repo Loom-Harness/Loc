@@ -142,6 +142,14 @@ import type { ApiRoute } from "../api-emit.js";
 import { contextHasDispatcher } from "../dispatch-emit.js";
 import { inlineMutatingServiceCall } from "../domain-service-emit.js";
 import { elixirFindFacadeFn } from "../find-facade-name.js";
+import {
+  apiFile,
+  apiModule,
+  areaNamespace,
+  contextAreaFile,
+  platformModule,
+  webPlatformModule,
+} from "../layout.js";
 import { internalCreateFn, internalDeleteFn } from "../lifecycle-seam.js";
 import { optionalReadLookup, type RenderCtx, renderExpr } from "../render-expr.js";
 import { stateDefault, stateDefaultDecls } from "../state-default.js";
@@ -208,7 +216,6 @@ import {
   sentRecordLiteral,
   stepsModule,
 } from "./workflow-steps.js";
-import { apiFile, apiModule, areaNamespace, contextAreaFile, platformModule, webPlatformModule } from "../layout.js";
 
 const N = DOMAIN_NAMES.elixir;
 

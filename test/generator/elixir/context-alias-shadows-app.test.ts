@@ -21,9 +21,9 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
+import { exGet } from "../../_helpers/elixir-layout.js";
 import { generateSystemFiles } from "../../_helpers/generate.js";
 import { platformSource } from "../../fixtures/corpus/backends.js";
-import { exGet } from "../../_helpers/elixir-layout.js";
 
 const FIXTURE = join(
   import.meta.dirname,

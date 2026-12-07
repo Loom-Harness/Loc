@@ -124,9 +124,7 @@ describe("vanilla — Slice 5c workflow execution", () => {
 
   it("emits a WorkflowsController with per-variant ProblemDetails dispatch", async () => {
     const files = await generateSystemFiles(SOURCE);
-    const ctl = files.get(
-      [...files.keys()].find((k) => k.endsWith("/workflows_controller.ex"))!,
-    )!;
+    const ctl = files.get([...files.keys()].find((k) => k.endsWith("/workflows_controller.ex"))!)!;
     expect(ctl).toMatch(/defmodule ApiWeb\.\w+\.WorkflowsController/);
     expect(ctl).toContain("alias ApiWeb.Platform.ProblemDetails");
     expect(ctl).toContain("def mark_all_done(conn, params)");

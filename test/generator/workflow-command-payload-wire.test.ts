@@ -198,7 +198,9 @@ describe("a command-typed workflow create param carries a wire type (#2864 D7/T2
   });
 
   it("elixir: the referenced schema module is emitted", async () => {
-    expect((await fileNames("elixir")).some((n) => n.endsWith("/schemas/file_claim_response.ex"))).toBe(true);
+    expect(
+      (await fileNames("elixir")).some((n) => n.endsWith("/schemas/file_claim_response.ex")),
+    ).toBe(true);
     const out = await allFiles("elixir");
     expect(out).toContain(`defmodule DWeb.ClaimsApi.Schemas.FileClaimResponse do`);
     expect(out).toContain(`c: DWeb.ClaimsApi.Schemas.FileClaimResponse`);

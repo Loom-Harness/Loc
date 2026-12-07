@@ -10,6 +10,7 @@ import { singleFieldConstraints } from "../../../ir/util/invariant-classify.js";
 import { enumPool, valueObjectPool } from "../../../ir/util/reachable-types.js";
 import { type ValueCollectionIR, valueCollectionsFor } from "../../../ir/util/value-collections.js";
 import { snake, upperFirst } from "../../../util/naming.js";
+import { contextFile } from "../layout.js";
 import { renderInvariantValidatorFn } from "./changeset-invariant-emit.js";
 import { taggedConstraintLines } from "./changeset-validators.js";
 import { exEctoIdType, exEctoScalarType } from "./codec-spelling-ex.js";
@@ -20,7 +21,6 @@ import {
   usesRelationalContainments,
   valueObjectColumns,
 } from "./schema-emit.js";
-import { contextFile } from "../layout.js";
 
 // ---------------------------------------------------------------------------
 // Vanilla (Ecto) value-object COLLECTION child schema (`charges: Money[]`).

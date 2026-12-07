@@ -23,13 +23,13 @@ import { decodeField, type WireDecodeTarget } from "../_channels/wire-codec.js";
 import { numericEncode } from "../_numeric/target.js";
 import { renderPhoenixLogCall } from "../_obs/render-phoenix.js";
 import { ELIXIR_RUNTIME as RT } from "../_symbols/plan.js";
+import { areaNamespace, hostFile, platformModule } from "./layout.js";
 import {
   exCalendarDateWire,
   exEnvelopeInstant,
   exLogInstantType,
 } from "./vanilla/codec-spelling-ex.js";
 import { ELIXIR_NUMERIC } from "./vanilla/numeric-codec.js";
-import { areaNamespace, hostFile, platformModule } from "./layout.js";
 
 // ---------------------------------------------------------------------------
 // Broker transport for Phoenix/Elixir (M-T4.4 slices 6c + 7d — the Elixir

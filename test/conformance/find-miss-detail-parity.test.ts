@@ -280,11 +280,7 @@ describe("a predicate-read miss answers the canonical `not_found` token, all fiv
       ["dotnet", "Api/OrdersController.cs", '$"Order {id} not found"'],
       ["java", "features/orders/OrderService.java", '"Order " + id + " not found"'],
       ["python", "db/repositories/order_repository.py", 'f"Order {id} not found"'],
-      [
-        "elixir",
-        "api_web/orders_api/order_controller.ex",
-        'not_found_response(conn, "Order", id)',
-      ],
+      ["elixir", "api_web/orders_api/order_controller.ex", 'not_found_response(conn, "Order", id)'],
     ];
     for (const [platform, file, sentence] of byId) {
       expect(

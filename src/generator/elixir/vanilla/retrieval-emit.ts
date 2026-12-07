@@ -41,6 +41,7 @@ import { exprUsesCurrentUser } from "../../../ir/types/loom-ir.js";
 import { walkExprDeep } from "../../../ir/util/walk.js";
 import { upperFirst } from "../../../util/naming.js";
 import { DOMAIN_NAMES } from "../../_symbols/plan.js";
+import { areaNamespace, contextAreaFile } from "../layout.js";
 import { type RenderCtx, renderExpr } from "../render-expr.js";
 import {
   aggregateUsesPrincipalContextFilter,
@@ -53,7 +54,6 @@ import { docFilterLambdaArg, docPredReadsRecord, isVanillaDocAgg } from "./docum
 import { isEventSourced } from "./eventsourced-emit.js";
 import { readPreloadRels } from "./read-preload.js";
 import { withRecordsAlias } from "./records-emit.js";
-import { areaNamespace, contextAreaFile } from "../layout.js";
 
 const N = DOMAIN_NAMES.elixir;
 

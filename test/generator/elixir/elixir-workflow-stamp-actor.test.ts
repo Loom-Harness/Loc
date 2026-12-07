@@ -11,8 +11,8 @@
 // never read the principal keeps the actor-free call.
 
 import { describe, expect, it } from "vitest";
-import { generateSystemFiles } from "../../_helpers/generate.js";
 import { exGet } from "../../_helpers/elixir-layout.js";
+import { generateSystemFiles } from "../../_helpers/generate.js";
 
 const SRC = `
 system W {

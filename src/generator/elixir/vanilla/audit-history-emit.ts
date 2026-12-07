@@ -44,10 +44,10 @@ import {
 } from "../../../ir/util/audit-history.js";
 import { snake, upperFirst } from "../../../util/naming.js";
 import { ELIXIR_RUNTIME as RT } from "../../_symbols/plan.js";
+import { hostAreaFile } from "../layout.js";
 import { type RenderCtx, renderExpr } from "../render-expr.js";
 import { denialOverrides, denialResponse } from "./denial.js";
 import { effectiveGate } from "./gate.js";
-import { hostAreaFile } from "../layout.js";
 
 /** Path of the shared shape module inside the generated project. */
 export function vanillaHistoryModulePath(appName: string): string {

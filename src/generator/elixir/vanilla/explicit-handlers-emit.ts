@@ -96,6 +96,16 @@ import {
 import type { PipelineStep } from "../../_workflow/stmt-target.js";
 import type { ApiRoute } from "../api-emit.js";
 import { projectionRowModule } from "../dispatch-emit.js";
+import {
+  apiFile,
+  apiModule,
+  areaNamespace,
+  contextAreaFile,
+  contextFile,
+  kernelModule,
+  platformModule,
+  webPlatformModule,
+} from "../layout.js";
 import { type RenderCtx, renderExpr } from "../render-expr.js";
 import { type StrictIngressField, strictIngressFields } from "../wire-policy-ex.js";
 import { aggregateUsesPrincipalContextFilter, findUsesPrincipal } from "./capability-filter.js";
@@ -156,7 +166,6 @@ import {
   tagsNotFoundMiss,
 } from "./workflow-execution-emit.js";
 import { type SentRecordResolver, workflowBodies } from "./workflow-steps.js";
-import { apiFile, apiModule, areaNamespace, contextAreaFile, contextFile, kernelModule, platformModule, webPlatformModule } from "../layout.js";
 
 const N = DOMAIN_NAMES.elixir;
 

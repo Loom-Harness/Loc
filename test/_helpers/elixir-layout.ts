@@ -30,7 +30,13 @@ export function exPath(files: ReadonlyMap<string, string>, legacy: string): stri
   if (files.has(legacy)) return legacy;
   const m = /^(.*?)lib\/(\w+?)(_web)?\/(.*)$/.exec(legacy);
   if (!m) return legacy;
-  const [, pre, app, web, rel] = m as unknown as [string, string, string, string | undefined, string];
+  const [, pre, app, web, rel] = m as unknown as [
+    string,
+    string,
+    string,
+    string | undefined,
+    string,
+  ];
   const base = `${pre}lib/${app}${web ?? ""}`;
   const stem = rel.replace(/^.*\//, "").replace(/\.ex$/, "");
   const find = (pred: (p: string) => boolean): string => {

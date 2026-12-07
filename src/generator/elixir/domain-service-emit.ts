@@ -51,13 +51,13 @@ import {
 import { mapExprChildren } from "../../ir/util/walk.js";
 import { elixirMatchRefusal } from "../../ir/validate/checks/elixir-match-stmt-checks.js";
 import { elixirLocal, escapeElixirIdent, snake, upperFirst } from "../../util/naming.js";
+import { hostAreaFile } from "./layout.js";
 import { type RenderCtx, renderExpr, renderTypespec } from "./render-expr.js";
 import { appModuleOf, guardRaiseLine } from "./vanilla/denial.js";
 import { renderElixirIfStmt } from "./vanilla/if-stmt-emit.js";
 import { renderElixirMatchStmt } from "./vanilla/match-stmt-emit.js";
 import { renderElixirUnionReturn } from "./vanilla/union-return-emit.js";
 import { opCallParamFields } from "./vanilla/workflow-execution-emit.js";
-import { hostAreaFile } from "./layout.js";
 
 // ---------------------------------------------------------------------------
 // Tier-driven placement (domain-services.md rev. 4; Elixir decision B)

@@ -55,6 +55,7 @@ import { renderPhoenixDomainOperation, renderPhoenixLogCall } from "../../_obs/r
 import type { SourceMapRecorder } from "../../_trace/sourcemap.js";
 import type { ApiRoute } from "../api-emit.js";
 import { opUsesCurrentUser } from "../domain/predicates.js";
+import { apiFile, apiModule, webPlatformModule } from "../layout.js";
 import { createIsGuarded, destroyIsGuarded } from "../lifecycle-seam.js";
 import { renderExpr as renderElixirExpr } from "../render-expr.js";
 import { exCode, exSentence, exStatus, exTitle, strictIngressFields } from "../wire-policy-ex.js";
@@ -127,7 +128,6 @@ import {
   savesLockVersion,
 } from "./version-check-ex.js";
 import { renderWireSerialize } from "./wire-serialize.js";
-import { apiFile, apiModule, webPlatformModule } from "../layout.js";
 
 /** Public operations that earn a dedicated `POST /<plural>/:id/<op>`
  *  member endpoint.  CRUD-verb-named ops (create/update/destroy/…) are

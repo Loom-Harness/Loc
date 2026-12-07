@@ -43,7 +43,9 @@ describe("phoenix/ash workflow own-state assignment", () => {
       k.endsWith("workflows/order_fulfillment/start_order_placed.ex"),
     )?.[1];
     expect(start, "start handler not emitted").toBeDefined();
-    expect(start).toContain("D.Platform.Records.update!(Ecto.Changeset.change(state, %{attempts: 1}))");
+    expect(start).toContain(
+      "D.Platform.Records.update!(Ecto.Changeset.change(state, %{attempts: 1}))",
+    );
     // The update is the last statement and nothing reads its result, so it is a
     // discarded `_state` bind — NOT a `state = …` rebind, which `mix compile
     // --warnings-as-errors` would reject as an unused variable.
