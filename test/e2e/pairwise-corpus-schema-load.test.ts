@@ -35,7 +35,7 @@ import {
 // ---------------------------------------------------------------------------
 
 const ENABLED = process.env.LOOM_PAIRWISE === "1" && process.env.LOOM_SCHEMA_LOAD === "1";
-// `default` (drizzle) only: MikroORM emits `db/entities.ts` and derives its DDL
+// `default` (drizzle) only: MikroORM emits `<context>/entities.ts` and derives its DDL
 // through its own schema generator at boot, so a mikroorm case has no `.sql`
 // chain for `psql -f` to read.  Its schema correctness is a different oracle
 // (the mikroorm behavioral leg boots against a real Postgres) — asserting it

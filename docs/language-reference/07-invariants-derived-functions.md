@@ -917,7 +917,7 @@ aggregate Employee {
 ```
 
 ```ts
-// node — db/repositories/employee-repository.ts, on the read projection
+// node — <ctx>/employee.repository.ts, on the read projection
 if (!(currentUser !== null && (currentUser.role === "admin"))) wire.salary = null;
 // <api>/employee.routes.ts:  salary: z.string().nullable(),
 ```

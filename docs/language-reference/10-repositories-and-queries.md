@@ -189,7 +189,7 @@ queryHandler AccountEvents(id: Account id): AccountEvent paged {
 ```
 
 ```ts
-// db/repositories/account-repository.ts
+// <ctx>/account.repository.ts
 async readEventStream(id: Ids.AccountId, page: number, pageSize: number) {
   if (!(await this.findById(id))) return null;
   // count, then one page ordered by version; each row → eventStreamElement(…)
@@ -1186,7 +1186,7 @@ projection OrderBoard keyed by orderRef {
 ::: tabs backend
 == node
 ```ts
-// http/projections.ts — load-or-allocate the row by key, fold, upsert
+// host/projections.ts — load-or-allocate the row by key, fold, upsert
 export async function foldOrderConfirmedIntoOrderBoard(db, e: Events.OrderConfirmed): Promise<void> {
   const __key = e.orderRef;
   const state = (await loadOrderBoard(db, __key)) ?? { orderRef: __key };

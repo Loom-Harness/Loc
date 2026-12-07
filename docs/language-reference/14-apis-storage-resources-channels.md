@@ -185,7 +185,7 @@ A handler that is the one catcher of its record is reached through one generated
 
 | backend | entry for `ShipOrder` | route call |
 |---|---|---|
-| node | `dispatchShipOrder(db, events, record, currentUser?)` in `http/<api>-routes.ts` | `await dispatchShipOrder(db, events, cmd)` |
+| node | `dispatchShipOrder(db, events, record, currentUser?)` in `<api>/routes.ts` | `await dispatchShipOrder(db, events, cmd)` |
 | .NET | the Mediator request `ShipOrderHandlerCommand`, fields in record order | `await _mediator.Send(new ShipOrderHandlerCommand(new OrderId(id), body.Carrier))` |
 | java | `OrderingDispatch.shipOrder(ShipOrder record)` on a `@Service` bean, with `record ShipOrder(OrderId id, String carrier)` | `orderingDispatch.shipOrder(new ShipOrder(new OrderId(id), body.carrier()))` |
 | python | `dispatch_ship_order(session, record, current_user=None)` with `@dataclass(frozen=True) class ShipOrder` in the handler module | `await dispatch_ship_order(session, ShipOrder(id=OrderId(id), carrier=body.carrier))` |
@@ -513,7 +513,7 @@ A `delivery: broadcast` channel emits a **realtime SSE wire** on the backend —
 ::: tabs backend
 == node
 ```ts
-// http/realtime.ts — the carried event set becomes the UI-observable allow-list
+// host/realtime.ts — the carried event set becomes the UI-observable allow-list
 export const REALTIME_EVENT_TYPES: ReadonlySet<string> = new Set(["OrderPlaced", "OrderShipped"]);
 
 // realtimeTee wraps the event dispatcher so every dispatched carried event

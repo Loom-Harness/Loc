@@ -169,7 +169,7 @@ The SQL the migration emitter derives from the shared `MigrationsIR` is the clea
 ::: tabs inheritance
 == TPH
 ```sql
--- db/migrations/…_registry_initial.sql
+-- migrations/…_registry_initial.sql
 -- sharedTable: ONE table named for the base + a `kind` discriminator.
 -- Every concrete's columns live here; per-concrete columns are forced NULL.
 CREATE SCHEMA IF NOT EXISTS "parties";

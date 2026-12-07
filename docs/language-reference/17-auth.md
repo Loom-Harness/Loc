@@ -167,7 +167,7 @@ export const authMiddleware = createMiddleware<{ Variables: { currentUser: User 
   // … verifyUserOrThrow(c.req.raw) → 401 on failure, then c.set("currentUser", user)
 });
 ```
-The verifier is a registry (`auth/verifier.ts`: `registerUserVerifier(fn)` / `verifyUserOrThrow(req)`); `boot.ts` fills it with the generated OIDC verifier under an `auth { oidc }` block, otherwise with the [dev stub](#dev-stub-verifier-x-dev-claims). `requireCurrentUser()` reads the ambient principal from any layer — that is what lets an always-on tenant filter scope a repository read without threading a parameter.
+The verifier is a registry (`platform/auth/verifier.ts`: `registerUserVerifier(fn)` / `verifyUserOrThrow(req)`); `host/boot.ts` fills it with the generated OIDC verifier under an `auth { oidc }` block, otherwise with the [dev stub](#dev-stub-verifier-x-dev-claims). `requireCurrentUser()` reads the ambient principal from any layer — that is what lets an always-on tenant filter scope a repository read without threading a parameter.
 == dotnet
 ```csharp
 // Auth/UserMiddleware.cs — UseMiddleware<UserMiddleware>() between UseSwagger() and MapControllers()
@@ -277,7 +277,7 @@ system Desk {
 ```
 
 ```ts
-// boot.ts (node) — the other four backends gate their stub the same way
+// host/boot.ts (node) — the other four backends gate their stub the same way
 const devAuth = opts.verifier === "dev-stub" || process.env.DEV_AUTH === "1";
 registerDevStubVerifier(devAuth);
 if (devAuth) {
@@ -533,7 +533,7 @@ Each rule rides the query seams the tenant floor already uses — no new backend
 ::: tabs backend
 == node
 ```ts
-// db/read-scopes.ts — `allow local on Ticket`: the floor
+// <ctx>/read-scopes.ts — `allow local on Ticket`: the floor
 export function ticketScope(use: ScopeUse = {}): SQL | undefined {
   return and(
     drops(use, "tenantOwned") ? undefined : eq(schema.tickets.tenantId, requireCurrentUser().tenantId),
@@ -622,7 +622,7 @@ policy {
 ::: tabs backend
 == node
 ```ts
-// db/read-scopes.ts
+// <ctx>/read-scopes.ts
 or(eq(schema.memos.tenantId, requireCurrentUser().operatingOrg), inArray(schema.memos.reader, requireCurrentUser().operatingAncestors))
 ```
 == python
@@ -683,7 +683,7 @@ policy { allow share on Category when currentUser.role == "manager" }
 ::: tabs backend
 == node
 ```ts
-// db/read-scopes.ts — Category's read scope: the floor OR a live share addressed to the caller
+// <ctx>/read-scopes.ts — Category's read scope: the floor OR a live share addressed to the caller
 or(eq(schema.categories.tenantId, requireCurrentUser().operatingOrg), sql`exists (select 1 from ${schema.categoryShares} where ${and(and(and(eq(schema.categoryShares.category, schema.categories.id), eq(schema.categoryShares.tenantId, schema.categories.tenantId)), and(not(eq(schema.categoryShares.revoked, true)), or(or(and(eq(schema.categoryShares.granteeKind, "Org"), sql`${schema.categoryShares.org}::text = ${requireCurrentUser().operatingOrg}`), and(eq(schema.categoryShares.granteeKind, "Subtree"), inArray(schema.categoryShares.org, requireCurrentUser().operatingAncestors))), and(eq(schema.categoryShares.granteeKind, "User"), eq(schema.categoryShares.user, requireCurrentUser().id))))), /* CategoryShare's own read scope */)})`)
 // <api>/categoryShare.routes.ts — the share gate, then write access to the row
 if (!(currentUser.role === "manager")) throw new ForbiddenError("Forbidden: allow share on Category");

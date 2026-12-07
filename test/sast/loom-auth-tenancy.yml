@@ -43,7 +43,7 @@ rules:
       A query-time aggregation (count/sum/avg/min/max) reads a table with no
       tenant floor — a cross-tenant COUNT/SUM (audit A1,
       `projection-agg-filters`).  The floor is the aggregate's read-scope helper
-      (`<agg>Scope()`, db/read-scopes.ts), or a `tenantId` conjunct, ANDed into
+      (`<agg>Scope()`, <ctx>/read-scopes.ts), or a `tenantId` conjunct, ANDed into
       the same read; a helper call that drops `tenantOwned` / `tenancy` / `*`
       is no floor.
     paths:

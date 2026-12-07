@@ -490,7 +490,7 @@ queryHandler FulfillmentAttempts(orderId: Order id): int {
 ::: tabs backend
 == node
 ```ts
-// http/<api>-routes.ts — readers exported from http/workflows.ts
+// <api>/routes.ts — readers exported from host/workflows.ts
 const all = await readOrderFulfillmentInstances(db);
 const one = await readOrderFulfillmentInstance(db, orderId);
 if (!one) throw new AggregateNotFoundError(`OrderFulfillment ${orderId} not found`);
@@ -540,7 +540,7 @@ queryHandler BoardRow(accountId: Account id): AccountBoard {
 ::: tabs backend
 == node
 ```ts
-// http/<api>-routes.ts — readers and the wire step exported from http/projections.ts
+// <api>/routes.ts — readers and the wire step exported from host/projections.ts
 const one = await readAccountBoardRow(db, accountId);
 if (!one) throw new AggregateNotFoundError(`AccountBoard ${accountId} not found`);
 return httpCtx.json(accountBoardWire(one) as unknown, 200);

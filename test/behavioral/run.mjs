@@ -103,7 +103,7 @@ function findNodeDeployable(genDir) {
 function entrySource({ deplDir, e2eFile, unitFiles, traceFile, serviceSlugs, authMode, bearerToken, unauthorizedToken, authzLadder, seedFile, mountsFiles, channelBoot, outboxDrain }) {
   const J = JSON.stringify;
   // When the deployable is `auth: required` the generated boot module
-  // (index.ts) registers a verifier before serving — but we boot via
+  // (host/index.ts) registers a verifier before serving — but we boot via
   // `createApp` (host/app.ts), which does NOT, so `verifyUserOrThrow` would
   // throw "No user verifier is registered".  Re-register the SAME verifier the
   // generated boot module would, matched to the auth flavour:
@@ -128,7 +128,7 @@ function entrySource({ deplDir, e2eFile, unitFiles, traceFile, serviceSlugs, aut
     // (`user { id  role }`) the harness answered `tenantId` and dropped `role`.
     // Every `/api/auth/me` this leg records is the oracle for the other four,
     // so a hand-copied identity means the answer key is fiction.  Importing
-    // `auth/dev-stub.ts` — the module `index.ts` itself calls — makes the boot
+    // `platform/auth/dev-stub.ts` — the module `host/index.ts` itself calls — makes the boot
     // path the harness takes and the boot path a real deployment takes register
     // the same thing, the way the OIDC arm above already does.
     authImport = `import { registerDevStubVerifier } from ${J(join(deplDir, "platform", "auth", "dev-stub.ts"))};`;
@@ -140,7 +140,7 @@ function entrySource({ deplDir, e2eFile, unitFiles, traceFile, serviceSlugs, aut
   const unauthorizedCreds = unauthorizedCredentials(authMode, unauthorizedToken);
   // The CROSS-TENANT principal (wave-3 row 3.3): granting claims, other tenant.
   const otherTenantCreds = otherTenantCredentials(authMode);
-  // FIRST-BOOT SEEDS.  The generated entrypoint (index.ts) runs
+  // FIRST-BOOT SEEDS.  The generated entrypoint (host/index.ts) runs
   // `migrate` → `runSeeds` → `createApp`; booting via `createApp` skipped the
   // middle step, so a system carrying `seed` datasets started with EMPTY tables
   // here and with the `default` dataset's rows on the four cross-backend legs
@@ -152,7 +152,7 @@ function entrySource({ deplDir, e2eFile, unitFiles, traceFile, serviceSlugs, aut
   // oracle leg start from the same table as the others; it also gives `seed`
   // datasets their first runtime coverage on this leg at all.
   // CHANNEL BINDINGS.  A broker-bound event reaches the broker only through
-  // the transports the generated `bootApp` (boot.ts) creates — `createApp`
+  // the transports the generated `bootApp` (host/boot.ts) creates — `createApp`
   // alone hands every event to the in-process dispatcher, so the oracle would
   // record no publish where the four entrypoint-booted legs record one.  A
   // deployable with channel bindings therefore boots through `bootApp`, like
@@ -411,7 +411,7 @@ async function runCase(c) {
     // the four cross-backend legs use, so the ORACLE and the legs comparing
     // against its golden cannot disagree about whether the probe fired.
     const mountsFiles = mountsFileRoutes(c.source);
-    // `db/seed.ts` exists iff the system declares `seed` datasets — same
+    // `host/seed.ts` exists iff the system declares `seed` datasets — same
     // derived-from-the-file-map rule as the tiers above, so a system without
     // seeds boots byte-identically to before.
     const seedPath = join(deplDir, "host", "seed.ts");
