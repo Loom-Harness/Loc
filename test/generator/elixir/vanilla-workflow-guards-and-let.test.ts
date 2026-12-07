@@ -179,7 +179,7 @@ describe("vanilla — WorkflowsController maps precondition failure to 422", () 
   it("emits a `:precondition_failed` → 422 case in the controller", async () => {
     const files = await generateSystemFiles(SOURCE);
     const ctrl = files.get(
-      [...files.keys()].find((k) => k.endsWith("/controllers/workflows_controller.ex"))!,
+      [...files.keys()].find((k) => k.endsWith("/workflows_controller.ex"))!,
     )!;
     expect(ctrl).toMatch(/def respond\(conn, \{:error, \{:precondition_failed, detail\}\}\)/);
     expect(ctrl).toMatch(/problem_response\(conn, 422,/);

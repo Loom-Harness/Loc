@@ -103,7 +103,7 @@ const BACKENDS = [
   },
   {
     name: "elixir",
-    file: "controllers/workflow_instances_controller.ex",
+    file: "/workflow_instances_controller.ex",
     guard: '"Forbidden: workflow Fulfilment instances"',
     list: { at: "def fulfilment_instances(", read: ".fulfilment_instances()" },
     byKey: { at: "def fulfilment_instance(", read: ".fulfilment_instance(id)" },

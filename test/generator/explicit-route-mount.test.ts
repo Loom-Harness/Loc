@@ -169,7 +169,7 @@ describe("M-T6.73 — an explicit route serves under API_BASE_PATH on every back
     // the path was fixed: `{"result":"hi"}` against node's `"hi"`.
     const ctrl = await fileEndingWith(
       CLEAN_SRC("elixir"),
-      "lib/d_web/controllers/a_routes_controller.ex",
+      "lib/d_web/a/a_routes_controller.ex",
     );
     expect(ctrl).toContain("|> json(serialize(result))");
     expect(ctrl).not.toContain("json(%{result:");

@@ -397,14 +397,14 @@ const SITES: Record<Platform, Site[]> = {
     {
       rung: "NotFound",
       what: "getById's DECLARED OpenApiSpex operation response set",
-      file: "controllers/line_controller.ex",
+      file: "/line_controller.ex",
       // Skips past the 200 success entry — the error entry is the SECOND.
       at: /operation_id: "getLineById",[\s\S]{0,600}?200 => %OpenApiSpex\.Response\{[^\n]*\n\s*(\d+) => %OpenApiSpex\.Response\{/,
     },
     {
       rung: "Disallowed",
       what: "the `{:disallowed, detail}` arm of the operation action",
-      file: "controllers/item_controller.ex",
+      file: "/item_controller.ex",
       at: /\{:error, \{:disallowed, detail\}\} ->\s*\n\s*ProblemDetails\.problem_response\(conn, (\d+),/,
     },
     {
@@ -422,19 +422,19 @@ const SITES: Record<Platform, Site[]> = {
     {
       rung: "ReferencedInUse",
       what: "the Ecto.ConstraintError rescue in the destroy action",
-      file: "controllers/item_controller.ex",
+      file: "/item_controller.ex",
       at: /(\d+),\n\s*"[^"]*",\n\s*"Item is still referenced and cannot be deleted\."/,
     },
     {
       rung: "Forbidden",
       what: "the read gate of the by-id read",
-      file: "controllers/item_controller.ex",
+      file: "/item_controller.ex",
       at: /problem_response\(conn, (\d+), "[^"]*", "Forbidden: find byId", "problem\.forbidden"\)/,
     },
     {
       rung: "Forbidden",
       what: "the read gate of the AUDIT-HISTORY controller (was a literal until this PR)",
-      file: "controllers/item_controller.ex",
+      file: "/item_controller.ex",
       at: /problem_response\(conn, (\d+), "[^"]*", "Forbidden: find history", "problem\.forbidden"\)/,
     },
     {
@@ -446,13 +446,13 @@ const SITES: Record<Platform, Site[]> = {
     {
       rung: "NotFound",
       what: "the absent-row arm of a routed single-row read (its handler's `notFound`)",
-      file: "controllers/a_routes_controller.ex",
+      file: "/a_routes_controller.ex",
       at: /def respond\(conn, \{:error, \{:not_found, detail\}\}\),\s+do: ProblemDetails\.problem_response\(conn, (\d+),/,
     },
     {
       rung: "Forbidden",
       what: "the gated list read's DECLARED OpenApiSpex operation response set",
-      file: "controllers/item_controller.ex",
+      file: "/item_controller.ex",
       // Skips past the 200 success entry — the error entry is the SECOND.
       at: /operation_id: "allItem",[\s\S]{0,1600}?200 => %OpenApiSpex\.Response\{[^\n]*\n\s*(?:422 => [^\n]*\n\s*)?(\d+) => %OpenApiSpex\.Response\{/,
     },

@@ -7,6 +7,7 @@
 
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../../_helpers/index.js";
+import { exGet } from "../../_helpers/elixir-layout.js";
 
 const system = (opts: { storage: string; cache: boolean }) => `
 system C {
@@ -59,7 +60,7 @@ describe("by-id read cache — phoenix", () => {
 
   it("wires the read-through into show and the eviction into every repository write", async () => {
     const files = await generateSystemFiles(system({ storage: "inMemory", cache: true }));
-    const controller = files.get("d/lib/d_web/controllers/item_controller.ex") ?? "";
+    const controller = exGet(files, "d/lib/d_web/controllers/item_controller.ex") ?? "";
     expect(controller).toContain("D.ByIdCache.Item.read(id, scope)");
     expect(controller).toContain("D.ByIdCache.Item.write(id, scope");
     const repo = files.get("d/lib/d/catalog/item_repository.ex") ?? "";
@@ -84,7 +85,7 @@ describe("by-id read cache — phoenix", () => {
     const files = await generateSystemFiles(system({ storage: "inMemory", cache: false }));
     expect(files.has("d/lib/d/by_id_cache.ex")).toBe(false);
     expect(files.get("d/lib/d/catalog/item_repository.ex")).not.toContain("ByIdCache");
-    expect(files.get("d/lib/d_web/controllers/item_controller.ex")).not.toContain("ByIdCache");
+    expect(exGet(files, "d/lib/d_web/controllers/item_controller.ex")).not.toContain("ByIdCache");
     expect(files.get("d/lib/d/application.ex")).not.toContain("ByIdCache");
   });
 });

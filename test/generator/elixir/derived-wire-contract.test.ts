@@ -83,7 +83,7 @@ describe("phoenix wire — `serialize/1` ships every key the published schema re
     // list carriers, whose shapes are the create-input and the paged envelope.
     const aggNames = ["coupon", "order"];
     const schemas = aggNames.map((a) => {
-      const k = [...files.keys()].find((x) => x.endsWith(`api/schemas/${a}_response.ex`));
+      const k = [...files.keys()].find((x) => x.endsWith(`/schemas/${a}_response.ex`));
       if (!k) throw new Error(`no response schema for ${a}`);
       return k;
     });
@@ -106,7 +106,7 @@ describe("phoenix wire — `serialize/1` ships every key the published schema re
   it("projects a derived that READS another derived, inlined to the stored columns", async () => {
     const files = await generateSystemFiles(SRC);
     const ctrl = files.get(
-      [...files.keys()].find((k) => k.endsWith("controllers/order_controller.ex"))!,
+      [...files.keys()].find((k) => k.endsWith("/order_controller.ex"))!,
     )!;
     const keys = serializeKeys(ctrl);
     expect(keys).toContain("withTax");
@@ -153,7 +153,7 @@ system Shop {
 }
 `);
     const ctrl = files.get(
-      [...files.keys()].find((k) => k.endsWith("controllers/order_controller.ex"))!,
+      [...files.keys()].find((k) => k.endsWith("/order_controller.ex"))!,
     )!;
     const keys = serializeKeys(ctrl);
     expect(keys).not.toContain("viaFn");
@@ -171,7 +171,7 @@ system Shop {
     // accepts — its own slice.  Pinned here so it is visible and so the day it
     // is fixed (or widened) this test says so.
     const schema = files.get(
-      [...files.keys()].find((k) => k.endsWith("api/schemas/order_response.ex"))!,
+      [...files.keys()].find((k) => k.endsWith("/schemas/order_response.ex"))!,
     )!;
     expect(requiredKeys(schema)).toContain("viaFn");
     expect(requiredKeys(schema)).toContain("alsoViaFn");

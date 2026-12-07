@@ -67,7 +67,7 @@ describe("vanilla — T2.c operation-return emit", () => {
   });
 
   it("controller translates the tagged result to HTTP (200 / ProblemDetails)", async () => {
-    const ctl = get(await files(), "/controllers/order_controller.ex");
+    const ctl = get(await files(), "/order_controller.ex");
     expect(ctl).toContain('def reserve(conn, %{"id" => id} = params) do');
     expect(ctl).toContain(
       "reserve_order_result(conn, Orders.reserve_order(%{record | row_version: expected_version || record.row_version}, attrs))",
@@ -106,7 +106,7 @@ system P {
 }
 `;
     const f = await generateSystemFiles(plain);
-    const ctl = f.get([...f.keys()].find((k) => k.endsWith("/controllers/task_controller.ex"))!)!;
+    const ctl = f.get([...f.keys()].find((k) => k.endsWith("/task_controller.ex"))!)!;
     expect(ctl).not.toContain("defp problem_variant");
   });
 
@@ -132,7 +132,7 @@ system P {
 }
 `;
     const f = await generateSystemFiles(scalar);
-    const ctl = f.get([...f.keys()].find((k) => k.endsWith("/controllers/task_controller.ex"))!)!;
+    const ctl = f.get([...f.keys()].find((k) => k.endsWith("/task_controller.ex"))!)!;
     // the returning op IS emitted (its result dispatch + {:ok, …} clause)...
     expect(ctl).toContain("describe_task_result(conn, {:ok, success})");
     // ...but the error-variant responder is NOT (no error variant calls it).

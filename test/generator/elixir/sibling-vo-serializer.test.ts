@@ -69,7 +69,7 @@ const defined = (src: string): Set<string> =>
 describe("elixir controllers define every wire serializer they call", () => {
   it("including a value object declared in a sibling context, and the VO nested in it", async () => {
     const files = await generateSystemFiles(SRC);
-    const receipt = [...files.keys()].find((k) => k.endsWith("controllers/receipt_controller.ex"));
+    const receipt = [...files.keys()].find((k) => k.endsWith("/receipt_controller.ex"));
     expect(receipt, "no receipt controller was emitted").toBeDefined();
 
     // Vacuity guard: the consuming context's controller really serializes the

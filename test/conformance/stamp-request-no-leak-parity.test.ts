@@ -106,10 +106,10 @@ const BACKENDS: Backend[] = [
   {
     platform: "elixir",
     requests: [
-      { file: "d/lib/d_web/api/schemas/create_order_request.ex" },
-      { file: "d/lib/d_web/api/schemas/update_order_request.ex" },
+      { file: "d/lib/d_web/platform/schemas/create_order_request.ex" },
+      { file: "d/lib/d_web/platform/schemas/update_order_request.ex" },
     ],
-    response: "d/lib/d_web/api/schemas/order_response.ex",
+    response: "d/lib/d_web/platform/schemas/order_response.ex",
   },
 ];
 

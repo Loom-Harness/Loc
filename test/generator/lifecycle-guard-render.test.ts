@@ -310,7 +310,7 @@ const SPECS: Record<Backend, BackendSpec> = {
       );
       // The CONTROLLER's job is now to thread the principal and answer the typed
       // denial — not to hold the gate.
-      const controller = read(files, "controllers/shipment_controller.ex");
+      const controller = read(files, "/shipment_controller.ex");
       expect(controller).toContain("Warehouse.create_shipment(params, current_user)");
       expect(controller).toContain("Warehouse.delete_shipment(record, current_user)");
       expect(controller).toContain("{:error, {:forbidden, detail}} ->");

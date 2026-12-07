@@ -4,6 +4,7 @@ import * as os from "node:os";
 import * as path from "node:path";
 import { describe, expect, it } from "vitest";
 import { generateSystemFilesFromProject } from "../../_helpers/generate.js";
+import { exGet } from "../../_helpers/elixir-layout.js";
 
 // ---------------------------------------------------------------------------
 // Phoenix OIDC verifier emission (D-AUTH-OIDC).  An `auth { oidc }` block
@@ -283,7 +284,7 @@ describe("Phoenix OIDC verifier emission", () => {
 
   it("emits the /auth/me probe controller + route", async () => {
     const files = await build(source({ oidc: true }));
-    expect(files.get("api/lib/api_web/controllers/auth_controller.ex")).toContain(
+    expect(exGet(files, "api/lib/api_web/controllers/auth_controller.ex")).toContain(
       "def me(conn, _params)",
     );
     const router = files.get("api/lib/api_web/router.ex")!;
@@ -293,7 +294,7 @@ describe("Phoenix OIDC verifier emission", () => {
 
   it("emits the /auth/login|callback|logout redirect handshake under OIDC", async () => {
     const files = await build(source({ oidc: true }));
-    const ctrl = files.get("api/lib/api_web/controllers/auth_controller.ex")!;
+    const ctrl = exGet(files, "api/lib/api_web/controllers/auth_controller.ex")!;
     // The three handshake actions + the code→token exchange.
     expect(ctrl).toContain("def login(conn, _params)");
     expect(ctrl).toContain('def callback(conn, %{"code" => code, "state" => state})');
@@ -317,7 +318,7 @@ describe("Phoenix OIDC verifier emission", () => {
 
   it("drives login with PKCE and rotates refresh tokens under OIDC", async () => {
     const files = await build(source({ oidc: true }));
-    const ctrl = files.get("api/lib/api_web/controllers/auth_controller.ex")!;
+    const ctrl = exGet(files, "api/lib/api_web/controllers/auth_controller.ex")!;
     // PKCE (RFC 7636): S256 challenge, verifier cookie, code_verifier on exchange.
     expect(ctrl).toContain(":crypto.hash(:sha256, verifier)");
     expect(ctrl).toContain('"code_challenge_method" => "S256"');
@@ -337,7 +338,7 @@ describe("Phoenix OIDC verifier emission", () => {
 
   it("emits NO handshake on the dev-stub path (auth required, no oidc)", async () => {
     const files = await build(source({ oidc: false }));
-    const ctrl = files.get("api/lib/api_web/controllers/auth_controller.ex")!;
+    const ctrl = exGet(files, "api/lib/api_web/controllers/auth_controller.ex")!;
     expect(ctrl).not.toContain("def login(");
     expect(ctrl).not.toContain("def callback(");
     const auth = files.get("api/lib/api_web/auth.ex")!;
@@ -369,7 +370,7 @@ describe("Phoenix OIDC verifier emission", () => {
     expect(files.has("api/lib/api_web/auth/token.ex")).toBe(false);
     expect(files.has("api/lib/api_web/auth/jwks_strategy.ex")).toBe(false);
     // The /auth/me probe is still emitted (works for both verifier + stub).
-    expect(files.get("api/lib/api_web/controllers/auth_controller.ex")).toBeDefined();
+    expect(exGet(files, "api/lib/api_web/controllers/auth_controller.ex")).toBeDefined();
   });
 });
 

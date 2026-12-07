@@ -307,6 +307,6 @@ describe("elixir: tenant-scoped fold", async () => {
   it("every read applies the floor; the exempt fold does not", () => {
     expect(reads).toContain("where: r.tenant_id == ^scope0");
     expect(reads).toContain("acct: key, tenant_id: scope0");
-    expect(reads).toContain("Api.Repo.Records.all(Api.Main.Projections.BookingsRow)");
+    expect(reads).toContain("Api.Platform.Records.all(Api.Main.Projections.BookingsRow)");
   });
 });

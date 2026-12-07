@@ -16,7 +16,7 @@ import { generateSystemFiles } from "../../_helpers/generate.js";
 //
 // This pins the emitted surface:
 //   - the per-Api spec module           (lib/<app>_web/api/<api>_spec.ex)
-//   - a per-aggregate schema module      (lib/<app>_web/api/schemas/<name>.ex)
+//   - a per-aggregate schema module      (lib/<app>_web/platform/schemas/<name>.ex)
 //   - the OpenapiController              (.../controllers/openapi_controller.ex)
 //   - the `open_api_spex` hex dep        (mix.exs)
 //   - the ROOT `/openapi.json` route     (router.ex — NOT under /api)
@@ -71,12 +71,12 @@ describe("vanilla OpenAPI spec (§11f)", () => {
 
   it("emits a per-aggregate schema module", async () => {
     const files = await generateSystemFiles(SOURCE);
-    const schema = file(files, "/api/schemas/order_response.ex");
+    const schema = file(files, "/schemas/order_response.ex");
     expect(schema).toContain("OpenApiSpex.schema(%{");
   });
 
   it("emits the OpenapiController serving the spec as JSON", async () => {
-    const ctrl = file(await generateSystemFiles(SOURCE), "/controllers/openapi_controller.ex");
+    const ctrl = file(await generateSystemFiles(SOURCE), "/openapi_controller.ex");
     expect(ctrl).toContain("defmodule");
     expect(ctrl).toContain(".OpenapiController do");
     expect(ctrl).toContain("def index(conn, _params) do");

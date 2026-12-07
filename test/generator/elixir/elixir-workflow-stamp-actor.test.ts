@@ -12,6 +12,7 @@
 
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../../_helpers/generate.js";
+import { exGet } from "../../_helpers/elixir-layout.js";
 
 const SRC = `
 system W {
@@ -67,7 +68,7 @@ describe("elixir — workflow creates thread the principal into stamped inserts"
     expect(wf).toContain(
       "{:ok, t} <- Context.create_ticket_unguarded(%{subject: subject, priority: priority}, current_user)",
     );
-    const ctl = files.get("api/lib/api_web/controllers/workflows_controller.ex")!;
+    const ctl = exGet(files, "api/lib/api_web/controllers/workflows_controller.ex")!;
     expect(ctl).toContain(
       [
         "  def open_ticket(conn, params) do",
@@ -91,7 +92,7 @@ describe("elixir — workflow creates thread the principal into stamped inserts"
     const wf = files.get("api/lib/api/c/workflows/tag_it.ex")!;
     expect(wf).toContain("Context.create_tag(%{label: label})");
     expect(wf).not.toContain("current_user");
-    const ctl = files.get("api/lib/api_web/controllers/workflows_controller.ex")!;
+    const ctl = exGet(files, "api/lib/api_web/controllers/workflows_controller.ex")!;
     expect(ctl).toContain("respond(conn, Api.C.Workflows.TagIt.run(params))");
   });
 });

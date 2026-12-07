@@ -155,7 +155,7 @@ describe("scaffoldGet — generated on every backend", () => {
     const handler = files.get("api/lib/api/sales/handlers/get_item_by_sku.ex") as string;
     expect(handler).toContain('{:error, :not_found} -> {:error, {:not_found, "not_found"}}');
     const controller = files.get(
-      "api/lib/api_web/controllers/sales_api_routes_controller.ex",
+      "api/lib/api_web/sales_api/sales_api_routes_controller.ex",
     ) as string;
     expect(controller).toContain("def respond(conn, {:error, {:not_found, detail}})");
   });

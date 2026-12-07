@@ -176,7 +176,7 @@ describe("vanilla — Slice P4.2 event-sourcing emit", () => {
 
   it("ES controller maps atom command errors; routes drop generic update/delete", async () => {
     const f = await files();
-    const ctl = get(f, "/controllers/account_controller.ex");
+    const ctl = get(f, "/account_controller.ex");
     expect(ctl).toContain('def deposit(conn, %{"id" => id} = params)');
     expect(ctl).toContain("send_resp(conn, 204");
     expect(ctl).toContain("defp command_error(conn, {:forbidden, ");
@@ -217,7 +217,7 @@ system L {
 }
 `;
     const f = await generateSystemFiles(esCamel);
-    const ctl = get(f, "/controllers/account_controller.ex");
+    const ctl = get(f, "/account_controller.ex");
     // wireShape-driven serialize: camelCase JSON key, snake struct-field read.
     expect(ctl).toContain('"currentBalance" => record.current_balance');
     expect(ctl).toContain('"owner" => record.owner');

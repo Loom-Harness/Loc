@@ -90,7 +90,7 @@ describe("entity history — elixir route surface", () => {
     expect(spec).toContain("403 => %OpenApiSpex.Response{");
     // The body schema is built from the platform-neutral `auditEntryWireShape`,
     // so the published keys cannot drift from the mapper's.
-    const schema = fileEndingWith(files, "api/schemas/audit_entry.ex");
+    const schema = fileEndingWith(files, "/schemas/audit_entry.ex");
     expect(schema).toContain('title: "AuditEntry"');
     expect(schema).toContain("changes: %OpenApiSpex.Schema{type: :array");
     expect(schema).toContain("required: [:auditId, :at, :action, :operationId, :changes]");
@@ -118,7 +118,7 @@ describe("entity history — aggregates that serve none", () => {
   it("emits no history module, schema or spec path when nothing is audited", async () => {
     const files = await emit(MASKED.replace("aggregate Employee audited", "aggregate Employee"));
     expect([...files.keys()].some((p) => p.endsWith("lib/api/audit/history.ex"))).toBe(false);
-    expect([...files.keys()].some((p) => p.endsWith("api/schemas/audit_entry.ex"))).toBe(false);
+    expect([...files.keys()].some((p) => p.endsWith("/schemas/audit_entry.ex"))).toBe(false);
     expect([...elixirDocumentedOperations(files).keys()].join("\n")).not.toContain("/history");
   });
 });

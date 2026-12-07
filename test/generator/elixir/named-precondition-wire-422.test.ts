@@ -147,7 +147,7 @@ describe("elixir/vanilla — messaged precondition answers the wire-validation 4
 
   it("the shared workflow respond/2 tail carries the arm, so an op-call denial keeps its 422", async () => {
     const files = await generateSystemFiles(WORKFLOW);
-    const ctrl = file(files, "/controllers/workflows_controller.ex");
+    const ctrl = file(files, "/workflows_controller.ex");
     expect(ctrl).toContain("def respond(conn, {:error, {:validation_failed, errors}}),");
     expect(ctrl).toContain("do: ProblemDetails.validation_errors_response(conn, errors)");
     // Still ahead of the sanitized catch-all, which must stay LAST.
@@ -159,7 +159,7 @@ describe("elixir/vanilla — messaged precondition answers the wire-validation 4
 
   it("is gated: a project with no wire-translatable param precondition tags no wire denial", async () => {
     const files = await generateSystemFiles(PLAIN);
-    const ctrl = file(files, "/controllers/widget_controller.ex");
+    const ctrl = file(files, "/widget_controller.ex");
     // The CONTROLLER side is what M-T6.20 gates: without a param-only
     // precondition nothing is tagged `:validation_failed`, so nothing reaches
     // the wire rung and the denial stays on the domain floor.
@@ -243,7 +243,7 @@ describe("elixir/vanilla — the RAISE path carries the rule's text (M-T6.20 pat
   it("emits the typed guard exception in the DOMAIN layer", async () => {
     const files = await generateSystemFiles(RAISE_PATH);
     const mod = file(files, "/api/guard_error.ex");
-    expect(mod).toContain("defmodule Api.GuardError do");
+    expect(mod).toContain("defmodule Api.Kernel.GuardError do");
     expect(mod).toContain("defexception [:message, :kind]");
     expect(mod).toContain("@type kind :: :forbidden | :precondition");
     // Domain layer, NOT `<App>Web.*` — the raise sites live under `lib/<app>/`
@@ -256,7 +256,7 @@ describe("elixir/vanilla — the RAISE path carries the rule's text (M-T6.20 pat
   it("a `function` precondition raises with the AUTHOR'S message, not the derived form", async () => {
     const ctx = file(await generateSystemFiles(RAISE_PATH), "/api/cat.ex");
     expect(ctx).toContain(
-      'raise(Api.GuardError, kind: :precondition, message: "Pure function rule")',
+      'raise(Api.Kernel.GuardError, kind: :precondition, message: "Pure function rule")',
     );
     // The derived form is what shipped while the prefix was the routing key.
     expect(ctx, "derived detail emitted despite an rule text").not.toContain(
@@ -267,13 +267,13 @@ describe("elixir/vanilla — the RAISE path carries the rule's text (M-T6.20 pat
   it("a `domainService` requires raises the same typed exception", async () => {
     const svc = file(await generateSystemFiles(RAISE_PATH), "/domain/services/quotes.ex");
     expect(svc).toContain(
-      'raise(Api.GuardError, kind: :forbidden, message: "Forbidden: p.quantity > 2")',
+      'raise(Api.Kernel.GuardError, kind: :forbidden, message: "Forbidden: p.quantity > 2")',
     );
   });
 
   it("the controller rescue routes on the :kind FIELD, and reads the message nowhere", async () => {
-    const ctrl = file(await generateSystemFiles(RAISE_PATH), "/controllers/product_controller.ex");
-    expect(ctrl).toContain("guard_error in Api.GuardError ->");
+    const ctrl = file(await generateSystemFiles(RAISE_PATH), "/product_controller.ex");
+    expect(ctrl).toContain("guard_error in Api.Kernel.GuardError ->");
     expect(ctrl).toContain("case guard_error.kind do");
     expect(ctrl).toContain(":forbidden ->\n          ProblemDetails.problem_response(conn, 403,");
     expect(ctrl).toContain("_ ->\n          ProblemDetails.problem_response(conn, 422,");

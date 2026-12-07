@@ -7,6 +7,7 @@
 
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../../_helpers/generate.js";
+import { exGet } from "../../_helpers/elixir-layout.js";
 
 function system(readClause: string): string {
   return `
@@ -36,7 +37,7 @@ system Acme {
 
 async function controller(readClause: string): Promise<string> {
   const files = await generateSystemFiles(system(readClause));
-  const ctrl = files.get("api/lib/api_web/controllers/ticket_controller.ex");
+  const ctrl = exGet(files, "api/lib/api_web/controllers/ticket_controller.ex");
   expect(ctrl, "ticket controller not emitted").toBeDefined();
   return ctrl!;
 }
@@ -47,7 +48,7 @@ describe("phoenix — read requires gate", () => {
     expect(ctrl).toContain("current_user = Map.get(conn.assigns, :current_user)");
     expect(ctrl).toContain('if not (current_user.role == "agent") do');
     expect(ctrl).toContain(
-      'ApiWeb.ProblemDetails.problem_response(conn, 403, "Forbidden", "Forbidden: find all", "problem.forbidden")',
+      'ApiWeb.Platform.ProblemDetails.problem_response(conn, 403, "Forbidden", "Forbidden: find all", "problem.forbidden")',
     );
     const gateIdx = ctrl.indexOf("problem_response(conn, 403");
     const queryIdx = ctrl.indexOf("Tickets.list_tickets(");

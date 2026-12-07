@@ -97,7 +97,7 @@ describe("vanilla — workflow body lowering (emit)", () => {
       "finish",
     );
     expect(wf).toContain(
-      `Api.PostCommit.broadcast(%Context.Events.TaskFinished{task: task_id, at: DateTime.utc_now()})`,
+      `Api.Platform.PostCommit.broadcast(%Context.Events.TaskFinished{task: task_id, at: DateTime.utc_now()})`,
     );
   });
 
@@ -162,7 +162,7 @@ describe("vanilla — workflow body lowering (emit)", () => {
       }`,
       "finish",
     );
-    expect(wf).toContain("Api.PostCommit.broadcast(");
+    expect(wf).toContain("Api.Platform.PostCommit.broadcast(");
     // The struct module routes through the Context alias.
     expect(wf).toContain("%Context.Events.TaskFinished");
   });

@@ -159,12 +159,12 @@ describe("elixir pure core — event-sourced aggregates", () => {
     expect(mod).toContain(
       ':ok <- if(owner != "", do: :ok, else: {:error, {:precondition_failed, "Business rule violated"}})',
     );
-    expect(mod).toContain("raise(D.GuardError, kind: :precondition");
+    expect(mod).toContain("raise(D.Kernel.GuardError, kind: :precondition");
     const test = file(files, "test/ledger/account_test.exs");
     expect(test).toContain(
       'assert {:error, _} = D.Ledger.Account.create(%{owner: "", balance: 0})',
     );
-    expect(test).toContain("assert_raise D.GuardError, fn -> D.Ledger.Account.deposit(a, %{");
+    expect(test).toContain("assert_raise D.Kernel.GuardError, fn -> D.Ledger.Account.deposit(a, %{");
   });
 
   it("a SIBLING's test that constructs the aggregate reaches the same core", async () => {

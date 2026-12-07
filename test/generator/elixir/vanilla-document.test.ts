@@ -147,7 +147,7 @@ describe("vanilla shape: document persistence (DEBT-07)", () => {
     const schema = file(await generateSystemFiles(RELATIONAL), "/carts/cart.ex");
     expect(schema).toContain("field :reference, :string");
     expect(schema).not.toContain("field :data, :map");
-    const ctrl = file(await generateSystemFiles(RELATIONAL), "/controllers/cart_controller.ex");
+    const ctrl = file(await generateSystemFiles(RELATIONAL), "/cart_controller.ex");
     // The relational serializer projects from the aggregate's wireShape (the
     // canonical cross-backend wire), NOT a raw `Map.from_struct` struct dump.
     expect(ctrl).not.toContain("Map.from_struct()");
@@ -652,7 +652,7 @@ describe("vanilla shape: document op guards deny 403/422 (not raise → 500)", (
 
   it("the document-op controller maps the denial atoms to 403 / 422", async () => {
     const files = await generateSystemFiles(DOC_GUARDS);
-    const ctl = file(files, "/controllers/note_controller.ex");
+    const ctl = file(files, "/note_controller.ex");
     // NAMED op → `else` arms; RETURNING op → result-fn clauses.  Same status +
     // ProblemDetails body as the relational / ES-command path.
     expect(ctl).toContain(

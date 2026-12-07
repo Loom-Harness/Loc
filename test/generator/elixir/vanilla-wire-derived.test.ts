@@ -48,7 +48,7 @@ system DerivedWire {
 `;
 
 function ctrlOf(files: Map<string, string>): string {
-  const key = [...files.keys()].find((k) => k.endsWith("/controllers/customer_controller.ex"))!;
+  const key = [...files.keys()].find((k) => k.endsWith("/customer_controller.ex"))!;
   expect(key, "customer controller not emitted").toBeDefined();
   return files.get(key)!;
 }

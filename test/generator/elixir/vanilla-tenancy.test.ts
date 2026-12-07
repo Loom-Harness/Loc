@@ -100,7 +100,7 @@ describe("vanilla tenancy — principal filter threaded + pinned", () => {
   });
 
   it("extracts conn.assigns.current_user in the controller and passes it to reads", async () => {
-    const ctrl = file(await gen(), "/controllers/account_controller.ex");
+    const ctrl = file(await gen(), "/account_controller.ex");
     expect(ctrl).toContain("current_user = Map.get(conn.assigns, :current_user)");
     // The paging controls are bound by `with` clauses ahead of the read (audit
     // A16 — an out-of-range window 422s instead of being clamped), so the call

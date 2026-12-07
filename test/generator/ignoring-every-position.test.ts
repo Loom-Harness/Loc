@@ -349,7 +349,7 @@ describe("elixir — a workflow forwards the actor to a read that scopes by it",
     expect(wf).toContain(
       "Context.run_find_all_by_by_code_order(c, limit: 1, current_user: current_user)",
     );
-    expect(file(files, "controllers/workflows_controller.ex")).toContain(
+    expect(file(files, "/workflows_controller.ex")).toContain(
       "Api.C.Workflows.W.run(params, current_user)",
     );
   });

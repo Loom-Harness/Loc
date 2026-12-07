@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { elixirDocumentedOperations } from "../../_helpers/elixir-openapi-ops.js";
 import { generateSystemFiles } from "../../_helpers/generate.js";
+import { exGet, exPath } from "../../_helpers/elixir-layout.js";
 
 // ---------------------------------------------------------------------------
 // F15 — `serves:` is optional, and it only ever named the spec MODULE.
@@ -56,20 +57,20 @@ describe("vanilla OpenAPI spec — a deployable without `serves:` (F15)", () => 
     const files = await generateSystemFiles(f15Source({ serves: false }));
     const specKey = [...files.keys()].find((k) => k.endsWith("_spec.ex") && k.includes("/api/"));
     expect(specKey, "spec module not emitted for a contexts-only deployable").toBeDefined();
-    expect(specKey).toBe("api/lib/api_web/api/api_spec.ex");
+    expect(specKey).toBe("api/lib/api_web/api_spec.ex");
     const spec = files.get(specKey!)!;
     expect(spec).toContain("defmodule ApiWeb.Api.ApiSpec do");
     expect(spec).toContain("@behaviour OpenApi");
     expect(spec).toContain("OpenApiSpex.resolve_schema_modules()");
     // The schema modules its paths reference come with it.
-    expect(files.has("api/lib/api_web/api/schemas/order_response.ex")).toBe(true);
-    expect(files.has("api/lib/api_web/api/schemas/problem_details.ex")).toBe(true);
+    expect(files.has(exPath(files, "api/lib/api_web/platform/schemas/order_response.ex"))).toBe(true);
+    expect(files.has(exPath(files, "api/lib/api_web/platform/schemas/problem_details.ex"))).toBe(true);
   });
 
   it("still emits the OpenapiController and the ROOT /openapi.json route", async () => {
     const files = await generateSystemFiles(f15Source({ serves: false }));
-    const ctrl = file(files, "/controllers/openapi_controller.ex");
-    expect(ctrl).toContain("defmodule ApiWeb.OpenapiController do");
+    const ctrl = file(files, "/openapi_controller.ex");
+    expect(ctrl).toContain("defmodule ApiWeb.Platform.OpenapiController do");
     expect(ctrl).toContain("ApiWeb.Api.ApiSpec.spec()");
     const router = file(files, "/router.ex");
     expect(router).toMatch(/get "\/openapi\.json", \w+Web\.OpenapiController, :index/);
@@ -91,7 +92,7 @@ describe("vanilla OpenAPI spec — a deployable without `serves:` (F15)", () => 
   it("publishes every route the router actually mounts under /api", async () => {
     const files = await generateSystemFiles(f15Source({ serves: true }));
     const router = file(files, "/router.ex");
-    const spec = files.get("api/lib/api_web/api/orders_api_spec.ex")!;
+    const spec = exGet(files, "api/lib/api_web/api_spec.ex")!;
     // The paths come from the router itself, so each key path-embeds the
     // `/api` scope like node/dotnet/java/python — no `servers` base a client
     // given an explicit `--url` would replace (M-T6.70).
@@ -120,7 +121,7 @@ describe("vanilla OpenAPI spec — a deployable without `serves:` (F15)", () => 
 
   it("names the spec module after the api when `serves:` IS declared", async () => {
     const served = await generateSystemFiles(f15Source({ serves: true }));
-    expect(served.get("api/lib/api_web/api/orders_api_spec.ex")!).toContain(
+    expect(exGet(served, "api/lib/api_web/api_spec.ex")!).toContain(
       "defmodule ApiWeb.Api.OrdersApiSpec do",
     );
   });

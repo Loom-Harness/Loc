@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../../_helpers/generate.js";
+import { exGet } from "../../_helpers/elixir-layout.js";
 
 // ---------------------------------------------------------------------------
 // Observability surface on vanilla — parity with the Ash shell.
@@ -64,9 +65,9 @@ describe("vanilla — application boot emits the catalog server lifecycle", () =
 describe("vanilla — log_formatter.ex carries the JSON envelope", () => {
   it("emits lib/<app>/log_formatter.ex with the format/4 entrypoint", async () => {
     const files = await load();
-    const formatter = files.get("api/lib/api/log_formatter.ex");
+    const formatter = exGet(files, "api/lib/api/platform/log_formatter.ex");
     expect(formatter).toBeDefined();
-    expect(formatter!).toContain("defmodule Api.LogFormatter do");
+    expect(formatter!).toContain("defmodule Api.Platform.LogFormatter do");
     expect(formatter!).toContain("def format(level, message, timestamp, metadata)");
   });
 
@@ -74,7 +75,7 @@ describe("vanilla — log_formatter.ex carries the JSON envelope", () => {
     const files = await load();
     const cfg = files.get("api/config/config.exs")!;
     expect(cfg).toContain("config :logger, :default_formatter");
-    expect(cfg).toContain("format: {Api.LogFormatter, :format}");
+    expect(cfg).toContain("format: {Api.Platform.LogFormatter, :format}");
     expect(cfg).toContain("metadata: :all");
   });
 });
@@ -115,14 +116,14 @@ describe("vanilla — OpenTelemetry tracing (M-T7.1)", () => {
 
   it("the RequestContext plug opens a SERVER span + threads trace_id/span_id onto metadata", async () => {
     const files = await load();
-    const rc = files.get("api/lib/api/request_context.ex")!;
+    const rc = exGet(files, "api/lib/api/platform/request_context.ex")!;
     expect(rc).toContain("require OpenTelemetry.Tracer");
     expect(rc).toContain('OpenTelemetry.Tracer.start_span("#{conn.method} #{conn.request_path}"');
     expect(rc).toContain("trace_id: format_trace_id(Span.trace_id(span_ctx))");
     expect(rc).toContain("Span.end_span(span_ctx)");
     // The LogFormatter dumps every metadata key, so trace_id/span_id surface as
     // top-level JSON fields with no whitelist needed.
-    const formatter = files.get("api/lib/api/log_formatter.ex")!;
+    const formatter = exGet(files, "api/lib/api/platform/log_formatter.ex")!;
     expect(formatter).toContain("metadata");
   });
 });
@@ -130,13 +131,13 @@ describe("vanilla — OpenTelemetry tracing (M-T7.1)", () => {
 describe("vanilla — telemetry.ex translates Phoenix endpoint events into the catalog", () => {
   it("emits lib/<app>/telemetry.ex (relocated from lib/<app>_web/telemetry.ex)", async () => {
     const files = await load();
-    expect(files.get("api/lib/api/telemetry.ex")).toBeDefined();
-    expect(files.get("api/lib/api_web/telemetry.ex")).toBeUndefined();
+    expect(exGet(files, "api/lib/api/platform/telemetry.ex")).toBeDefined();
+    expect(exGet(files, "api/lib/api_web/platform/telemetry.ex")).toBeUndefined();
   });
 
   it("attaches to phoenix.endpoint events and renders request_start / request_end log calls", async () => {
     const files = await load();
-    const tel = files.get("api/lib/api/telemetry.ex")!;
+    const tel = exGet(files, "api/lib/api/platform/telemetry.ex")!;
     expect(tel).toContain("defmodule Api.Telemetry do");
     expect(tel).toContain("[:phoenix, :endpoint, :start]");
     expect(tel).toContain("[:phoenix, :endpoint, :stop]");
@@ -147,7 +148,7 @@ describe("vanilla — telemetry.ex translates Phoenix endpoint events into the c
 
   it("defines the catalog-driven Prometheus metrics + serves /metrics (M-T7.1)", async () => {
     const files = await load();
-    const tel = files.get("api/lib/api/telemetry.ex")!;
+    const tel = exGet(files, "api/lib/api/platform/telemetry.ex")!;
     // Catalog-named Telemetry.Metrics defs fed by the endpoint stop event.
     expect(tel).toContain("import Telemetry.Metrics");
     expect(tel).toContain('counter("http.requests.total"');
@@ -157,18 +158,18 @@ describe("vanilla — telemetry.ex translates Phoenix endpoint events into the c
     // Route label = matched template via route_info.
     expect(tel).toContain("Phoenix.Router.route_info(");
     // The scrape controller + route + deps.
-    const ctrl = files.get("api/lib/api_web/controllers/metrics_controller.ex")!;
+    const ctrl = exGet(files, "api/lib/api_web/platform/controllers/metrics_controller.ex")!;
     expect(ctrl).toContain("TelemetryMetricsPrometheus.Core.scrape()");
     const router = files.get("api/lib/api_web/router.ex")!;
     expect(router).toContain('scope "/metrics" do');
-    expect(router).toContain("ApiWeb.MetricsController, :index");
+    expect(router).toContain("ApiWeb.Platform.MetricsController, :index");
     const mix = files.get("api/mix.exs")!;
     expect(mix).toContain(":telemetry_metrics_prometheus_core");
   });
 
   it("does NOT subscribe to Ash domain events (foundation-agnostic — emitTrace stays off on vanilla)", async () => {
     const files = await load();
-    const tel = files.get("api/lib/api/telemetry.ex")!;
+    const tel = exGet(files, "api/lib/api/platform/telemetry.ex")!;
     expect(tel).not.toContain("[:ash, :validation");
     expect(tel).not.toContain("[:ash, :change");
     expect(tel).not.toContain("invariant_evaluated");
@@ -180,9 +181,9 @@ describe("vanilla — observability surface is foundation-agnostic", () => {
     const files = await load();
     for (const p of [
       "api/lib/api/application.ex",
-      "api/lib/api/log_formatter.ex",
-      "api/lib/api/telemetry.ex",
-      "api/lib/api/request_context.ex",
+      "api/lib/api/platform/log_formatter.ex",
+      "api/lib/api/platform/telemetry.ex",
+      "api/lib/api/platform/request_context.ex",
       "api/config/config.exs",
     ]) {
       const body = files.get(p)!;

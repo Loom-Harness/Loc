@@ -128,7 +128,7 @@ const BACKENDS = [
   },
   {
     name: "elixir",
-    file: "controllers/projections_controller.ex",
+    file: "/projections_controller.ex",
     guard: '"Forbidden: projection OrderBook"',
     list: { at: "def order_book_index(", read: "ProjectionReads.order_book_rows(" },
     byKey: { at: "def order_book_show(", read: "ProjectionReads.order_book_row(" },

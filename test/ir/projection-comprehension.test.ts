@@ -325,7 +325,7 @@ describe("projection comprehension — Hono emission", () => {
     expect(mod).toContain("lineCount: record.line_count");
     // A project-wide controller exposes `GET /api/projections/orders_view`.
     const ctrl = [...files.entries()].find(([p]) =>
-      p.endsWith("controllers/query_projections_controller.ex"),
+      p.endsWith("/query_projections_controller.ex"),
     )?.[1];
     expect(ctrl).toContain("def orders_view(conn, _params) do");
     expect(ctrl).toContain("D.Orders.QueryProjections.OrdersView.run(current_user)");

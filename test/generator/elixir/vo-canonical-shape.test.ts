@@ -94,7 +94,7 @@ describe("elixir vanilla: one canonical value-object shape at the column", () =>
     expect(schema).toContain(`field :alt, Loom.ValueObject, fields: ${berthSpec}`);
     expect(schema).not.toMatch(/field :(berth|alt|tag), :map/);
     // The runtime module ships once per app.
-    const mod = file(files, "lib/d/loom_value_object.ex");
+    const mod = file(files, "lib/d/kernel/loom_value_object.ex");
     expect(mod).toContain("defmodule Loom.ValueObject do");
     expect(mod).toContain("use Ecto.ParameterizedType");
     expect(mod).toContain("def load(value, _loader, fields) when is_map(value)");
