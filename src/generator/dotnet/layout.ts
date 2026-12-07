@@ -34,6 +34,7 @@ import {
   type CodeLayout,
   codeLayout,
   type Home,
+  namedTypes,
   type Placement,
   type PublishedGroup,
 } from "../../ir/plan/code-layout.js";
@@ -150,6 +151,9 @@ export class DotnetLayout {
   private readonly contextOfAggregatePlural = new Map<string, string>();
   private readonly contextOfAggregate = new Map<string, string>();
   private readonly contextOfCriterion = new Map<string, string>();
+  /** The types the principal (`user { … }`) names: they sit in the kernel
+   *  with it, below every context that reads `currentUser`. */
+  private readonly principalTypes = new Set<string>();
   private readonly groupOf = new Map<string, PublishedGroup>();
   private readonly apiOfContext = new Map<string, string>();
   /** The project each placed namespace lives in (`relocate` fills it). */
@@ -179,6 +183,9 @@ export class DotnetLayout {
       for (const k of c.criteria ?? [])
         this.contextOfCriterion.set(`${upperFirst(k.name)}Criterion`, c.name);
     }
+    for (const f of input.sys.user?.fields ?? [])
+      for (const n of namedTypes(f.type)) this.principalTypes.add(n);
+    if (input.sys.user?.registry) this.principalTypes.add(input.sys.user.registry);
     for (const g of this.plan.publishedGroups) for (const c of g.contexts) this.groupOf.set(c, g);
     for (const c of this.plan.contexts)
       this.apiOfContext.set(c.name, this.plan.derivedRoutesApi(c.name) ?? IMPLICIT_API);
@@ -383,11 +390,14 @@ export class DotnetLayout {
       case ROLE.ids: {
         const agg = stem.replace(/Id$/, "");
         const c = this.contextOfAggregate.get(agg);
-        return c === undefined ? this.kernel(file) : this.contracts(c, file);
+        return c === undefined || this.principalTypes.has(agg)
+          ? this.kernel(file)
+          : this.contracts(c, file);
       }
       case ROLE.enums:
       case ROLE.valueObjects: {
         if (stem === "_namespace") return undefined;
+        if (this.principalTypes.has(stem)) return this.kernel(file);
         const kind = dir === ROLE.enums ? "enum" : "value-object";
         const home = L.homeOf(kind, stem);
         const published = home?.unit === "context" && isPublished(L.placeOf(kind, home, stem));
@@ -458,7 +468,9 @@ export class DotnetLayout {
       case ROLE.auth:
         // The principal is a domain type: the ambient request context and
         // `currentUser` rules name it.
-        return file === "User.cs" ? this.kernel(file) : this.platform(dir, file);
+        return file === "User.cs" || file === "EventOrigin.cs"
+          ? this.kernel(file)
+          : this.platform(dir, file);
       case ROLE.middleware:
       case ROLE.observability:
       case ROLE.serialization:

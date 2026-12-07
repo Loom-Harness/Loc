@@ -352,7 +352,7 @@ export function codeLayout(input: CodeLayoutInput): CodeLayout {
 
 /** The named types `t` mentions: `X id` names X; a value object, enum or
  *  record names itself. */
-function namedTypes(t: TypeIR): string[] {
+export function namedTypes(t: TypeIR): string[] {
   switch (t.kind) {
     case "id":
       return [t.targetName];
