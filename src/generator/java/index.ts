@@ -293,10 +293,20 @@ import {
 } from "./explicit-handlers-emit.js";
 import { collectMangledNames, mangledEnumNames } from "./java-ident.js";
 import { JavaOutputMap } from "./java-output.js";
+import {
+  authPkg,
+  configPkg,
+  hostPkg,
+  type JavaArtifact,
+  type JavaArtifactCategory,
+  javaPathFor,
+  javaPlacer,
+  resourcesPkg,
+  webPkg,
+} from "./layout.js";
 import { basePackageFor, javaPackageSegment, mainSourcePath } from "./naming.js";
 import { API_CLIENT_CLASS as JAVA_API_CLIENT_CLASS } from "./render-expr.js";
 import { javaRequestComponentOwners } from "./request-component-owners.js";
-import { type JavaArtifact, type JavaArtifactCategory, authPkg, configPkg, hostPkg, javaPathFor, javaPlacer, resourcesPkg, webPkg } from "./layout.js";
 
 // ---------------------------------------------------------------------------
 // Java backend entry point — Spring Boot 3 / Spring Data JPA / Postgres.
@@ -372,9 +382,7 @@ function emitProjectFromContexts(
   // Where each class lives: one package per hosted context and per served api,
   // beside host / platform / kernel (layout.ts).
   const codePlan = codeLayout({
-    deployable:
-      system?.deployable ??
-      ({ name: ns, contextNames: contexts.map((c) => c.name), serves: [] } as unknown as DeployableIR),
+    deployable: system?.deployable ?? { contextNames: contexts.map((c) => c.name), serves: [] },
     contexts,
     subdomains: system?.sys.subdomains ?? [],
     apis: system?.sys.apis ?? [],
@@ -518,19 +526,11 @@ function emitProjectFromContexts(
   place("ForbiddenException.java", "kernel", renderForbiddenException(basePkg));
   place("DisallowedException.java", "kernel", renderDisallowedException(basePkg));
   place("NotImplementedException.java", "kernel", renderNotImplementedException(basePkg));
-  place(
-    "AggregateNotFoundException.java",
-    "kernel",
-    renderAggregateNotFoundException(basePkg),
-  );
+  place("AggregateNotFoundException.java", "kernel", renderAggregateNotFoundException(basePkg));
   // A guarded write that matches no row raises it; only an aggregate declaring a
   // save-time precondition carries one.
   if (aggregatesHaveSavePreconditions(contexts.flatMap((c) => c.aggregates))) {
-    place(
-      "SavePreconditionException.java",
-      "kernel",
-      renderSavePreconditionException(basePkg),
-    );
+    place("SavePreconditionException.java", "kernel", renderSavePreconditionException(basePkg));
   }
   // F19 — money and datetime cross the wire as STRINGS and were parsed bare in
   // the service, so a malformed one threw past every advice arm as a 500. This
@@ -857,7 +857,12 @@ function emitProjectFromContexts(
       place(
         `${vo.name}.java`,
         "valueobject",
-        renderJavaValueObject(vo, basePkg, pkgFor("valueobject", vo.name), mangledEnumNames(enumPool(ctx))),
+        renderJavaValueObject(
+          vo,
+          basePkg,
+          pkgFor("valueobject", vo.name),
+          mangledEnumNames(enumPool(ctx)),
+        ),
         vo.name,
         vo.origin,
         `${ctx.name}.${vo.name}`,
@@ -1517,7 +1522,12 @@ function emitProjectFromContexts(
 
   if (hasChannels && system) {
     for (const ev of foreignConsumedEvents) {
-      place(`${ev.name}.java`, "event", renderJavaEvent(ev, basePkg, pkgFor("event", ev.name)), ev.name);
+      place(
+        `${ev.name}.java`,
+        "event",
+        renderJavaEvent(ev, basePkg, pkgFor("event", ev.name)),
+        ev.name,
+      );
     }
     const carriedEvents = [...contexts.flatMap((c) => c.events), ...foreignConsumedEvents];
     for (const [name, content] of renderJavaChannelFiles(

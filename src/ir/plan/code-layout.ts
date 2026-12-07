@@ -181,7 +181,7 @@ export interface CodeLayout {
 }
 
 export interface CodeLayoutInput {
-  readonly deployable: DeployableIR;
+  readonly deployable: Pick<DeployableIR, "contextNames" | "serves">;
   /** The contexts the deployable hosts, as the backend receives them
    *  (enriched: root-level value objects, enums and payloads folded in). */
   readonly contexts: readonly BoundedContextIR[];
