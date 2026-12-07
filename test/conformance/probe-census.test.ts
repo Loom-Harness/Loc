@@ -70,14 +70,14 @@ const RULE_KINDS: readonly RuleKind[] = [
  *  change derives more; raising it is a reviewed act.  Three of them are
  *  principal-copy's masked reads: its masked `phone` is written by an
  *  operation, never by the create, so the planner has no row to read it on;
- *  that fixture's `test e2e` and ladder carry the mask instead.  Twenty-two
- *  are tenant-membership's: under `tenantMembership` the role comes from the
+ *  that fixture's `test e2e` and ladder carry the mask instead.  Twenty are
+ *  tenant-membership's: under `tenantMembership` the role comes from the
  *  caller's membership row, never a claim, so no claim values satisfy a role
- *  gate, and its registry gate, its row-owner `leave` gate, its operation-only
- *  `email` and the built-in dead letters fall outside the planner as well.
- *  Four are access-record's: the switch gate writes that aggregate, which has
- *  no create to seed a row through. */
-const NOT_PROBED_CEILING = 128;
+ *  gate, and its registry gate, its row-owner `leave` gate and its
+ *  operation-only `email` fall outside the planner as well.  Four each are
+ *  access-record's and org-context's: the switch gate writes the access-record
+ *  aggregate, which has no create to seed a row through. */
+const NOT_PROBED_CEILING = 130;
 
 describe("probe decision tables", () => {
   it("decide every entry kind, gate rung, mask point and row-scope route", () => {
