@@ -72,5 +72,58 @@
         "reason": "a frozen backend stamps a save with no user behind it with an empty actor, and keeps a sensitive field's value in its audit snapshots (rulings 239/252 are node-only; row 625)"
       }
     }
+  },
+  "authzGate": {
+    "//": "Every surface here is tenant-floored; the harness principals share the tenant, so the floor refuses neither.  The masked reads answer 200 to both (the mask is a body, not a status).  `call` writes the masked `phone`, so its write gate is driven by the ladder: neither harness role is `clerk`, so both are refused.",
+    "create POST /api/orgs": "sharedTenancyIdentity",
+    "getById GET /api/orgs/{id}": "sharedTenancyIdentity",
+    "destroy DELETE /api/orgs/{id}": "sharedTenancyIdentity",
+    "operation POST /api/orgs/{id}/update": "sharedTenancyIdentity",
+    "find GET /api/orgs": "sharedTenancyIdentity",
+    "create POST /api/notes": "sharedTenancyIdentity",
+    "operation POST /api/notes/{id}/edit": "sharedTenancyIdentity",
+    "operation POST /api/notes/{id}/file": "sharedTenancyIdentity",
+    "create POST /api/receipts": "sharedTenancyIdentity",
+    "getById GET /api/receipts/{id}": "sharedTenancyIdentity",
+    "destroy DELETE /api/receipts/{id}": "sharedTenancyIdentity",
+    "operation POST /api/receipts/{id}/update": "sharedTenancyIdentity",
+    "find GET /api/receipts": "sharedTenancyIdentity",
+    "getById GET /api/notes/{id}": "maskIsNotAStatus",
+    "find GET /api/notes": "maskIsNotAStatus",
+    "history GET /api/notes/{id}/history": "maskIsNotAStatus"
+  },
+  "authzLadder": {
+    "//": [
+      "The write gate on the masked `phone` (`mask unless currentUser.role == \"clerk\"`): a command that changes a field the caller cannot read is refused.  Neither harness principal's role is `clerk`, so both arms are 403; an absent gate answers 204."
+    ],
+    "seed": [
+      {
+        "path": "/api/notes",
+        "body": {
+          "body": "ladder"
+        }
+      }
+    ],
+    "gated": [
+      {
+        "label": "write gate of a masked field",
+        "method": "POST",
+        "path": "/api/notes/{id}/call",
+        "body": {
+          "phone": "555-0100"
+        },
+        "arms": {
+          "anonymous": null,
+          "unauthorized": 403,
+          "authorized": 403
+        }
+      }
+    ],
+    "arms": {
+      "anonymous": null,
+      "unauthorized": 403,
+      "authorized": 200
+    },
+    "anonymousNote": "dev-stub verifier accepts every request — no anonymous caller exists"
   }
 }

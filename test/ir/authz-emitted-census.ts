@@ -1792,7 +1792,9 @@ function tsMask(): MaskLocator {
   return {
     masked: () => /^[ \t]*toWireMasked\(/m,
     rawUse: () => /\btoWire\(/,
-    snapshot: /\b(?:before|after)\b\s*[:=]/,
+    // The audit writer's named `before:`/`after:` snapshots, or the
+    // positional `auditSnapshots(type, before, after)` that builds them.
+    snapshot: /\b(?:before|after)\b\s*[:=]|\bauditSnapshots\(/,
     historyKey: (f) => new RegExp(`auditSnapshotValue\\([^,]+,\\s*"${esc(f)}"\\)`),
   };
 }
