@@ -48,10 +48,13 @@ system S {
   subdomain M {
     context C {
       aggregate Org with crudish { name: string }
-      aggregate Note audited with tenantOwned, auditable, crudish {
+      aggregate Note audited with tenantOwned, auditable {
         body: string
+        create(body: string) { body := body }
         operation file() { emit NoteFiled { note: id } }
+        destroy { }
       }
+      repository Notes for Note { }
       event NoteFiled { note: Note id }
       aggregate Receipt with tenantOwned, crudish { n: int }
       workflow ack {
@@ -62,7 +65,8 @@ system S {
   }
   storage pg { type: postgres }
   resource st { for: C, kind: state, use: pg }
-  deployable api { platform: node contexts: [C] dataSources: [st] port: 3000 auth: required }
+  api A from M
+  deployable api { platform: node contexts: [C] dataSources: [st] serves: A port: 3000 auth: required }
 }
 `;
 
@@ -88,5 +92,19 @@ describe("principalCopy census", () => {
     expect(files.get("api/auth/middleware.ts")).toMatch(/actor: principalCopy\(/);
     for (const p of ["api/auth/principal-copy.ts", "api/audit/actor.ts"])
       expect(files.get(p), p).not.toMatch(/nickname/);
+  });
+
+  // Wiring no booted tier observes: `tenant_id` / `operating_org` are not on
+  // any wire, so this pins that every node audit insert fills both (ruling 249).
+  it("fills tenant_id and operating_org on every node audit insert", async () => {
+    const files = await generateSystemFiles(MODEL);
+    const inserts = [...files.entries()].flatMap(([p, src]) =>
+      p.startsWith("api/http/") ? (src.match(/auditId: [^,]+,[\s\S]*?parentId:/g) ?? []) : [],
+    );
+    expectReach("audit inserts", inserts.length, 3);
+    for (const ins of inserts) {
+      expect(ins).toMatch(/tenantId: \((\w+)\.tenantId \|\| auditOperatingOrg\(\)\) \?\? null,/);
+      expect(ins).toContain("operatingOrg: auditOperatingOrg(),");
+    }
   });
 });

@@ -35,6 +35,7 @@ import {
 } from "../../../generator/typescript/codec-spelling.js";
 import {
   auditSnapshotMembers,
+  auditTenancyMembers,
   historyMapperName,
   historyNeedsPrincipal,
   historyReaderArgs,
@@ -1108,6 +1109,8 @@ export function buildRoutesFile(
         `${T.auditSnapshots}`,
       ))
         lines.push(`          ${m}`);
+      for (const m of auditTenancyMembers(agg, "created", `${T.auditOperatingOrg}()`))
+        lines.push(`          ${m}`);
       lines.push(`          at: new Date(),`);
       lines.push(`          status: "ok",`);
       lines.push(`          correlationId: reqCtx?.correlationId ?? null,`);
@@ -1361,6 +1364,8 @@ export function buildRoutesFile(
       lines.push(`            targetId: id,`);
       lines.push(`            actor,`);
       for (const m of auditSnapshotMembers(agg, "before", "null", `${T.auditSnapshots}`))
+        lines.push(`            ${m}`);
+      for (const m of auditTenancyMembers(agg, "loaded", `${T.auditOperatingOrg}()`))
         lines.push(`            ${m}`);
       lines.push(`            at: new Date(),`);
       lines.push(`            status: "ok",`);
@@ -1836,6 +1841,8 @@ function auditProvTxLines(args: {
     out.push(`        targetId: id,`);
     out.push(`        actor,`);
     for (const m of auditSnapshotMembers(agg, "before", "after", `${T.auditSnapshots}`))
+      out.push(`        ${m}`);
+    for (const m of auditTenancyMembers(agg, "aggregate", `${T.auditOperatingOrg}()`))
       out.push(`        ${m}`);
     out.push(`        at: new Date(),`);
     out.push(`        status: "ok",`);

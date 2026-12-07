@@ -353,6 +353,12 @@ export function principalCopy(user: Record<string, unknown>): Record<string, unk
 }
 ```
 
+Each audit row also records `tenant_id` — the audited row's owner (a registry
+row is its own, a `tenantOwned` row its `tenantId`, null outside tenancy) —
+and `operating_org`, the org the command ran in. A `sensitive(…)` field's value
+never enters the row: only the names of the tagged fields a command changed
+are kept, and the history shows such a change with no values.
+
 A save with no user behind it is still stamped: `createdBy` / `updatedBy`
 take the user whose request caused it (`causedBy`), else the all-zero system
 id, and `updatedAt` moves on every save. The copy and these stamps are

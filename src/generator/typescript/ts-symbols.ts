@@ -79,6 +79,7 @@ const TS_SYM = {
   SpanStatusCode: tsNamed("@opentelemetry/api", "SpanStatusCode"),
   auditActor: tsNamed("~/audit/actor", "auditActor"),
   auditSnapshots: tsNamed("~/audit/actor", "auditSnapshots"),
+  auditOperatingOrg: tsNamed("~/audit/actor", "auditOperatingOrg"),
   auditRecordRowOf: tsNamed("~/db/entities", "auditRecordRowOf"),
   provenanceRecordRowOf: tsNamed("~/db/entities", "provenanceRecordRowOf"),
   sql: tsNamed("drizzle-orm", "sql"),

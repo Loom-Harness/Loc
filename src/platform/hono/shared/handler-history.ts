@@ -18,7 +18,10 @@ import {
 } from "../../../generator/_symbols/plan.js";
 import { afterSavePlacement } from "../../../generator/_workflow/after-save.js";
 import type { WorkflowStmtTarget } from "../../../generator/_workflow/stmt-target.js";
-import { auditSnapshotMembers } from "../../../generator/typescript/emit/audit-history.js";
+import {
+  auditSnapshotMembers,
+  auditTenancyMembers,
+} from "../../../generator/typescript/emit/audit-history.js";
 import { historyTableOf } from "../../../generator/typescript/emit/history-tables.js";
 import { T } from "../../../generator/typescript/ts-symbols.js";
 import {
@@ -119,6 +122,11 @@ export function handlerAnnouncer(
               beforeExpr,
               afterExpr,
               `${T.auditSnapshots}`,
+            ),
+            ...auditTenancyMembers(
+              ctx.aggregates.find((a) => a.name === w.aggregate),
+              subject,
+              `${T.auditOperatingOrg}()`,
             ),
             `at: new Date(),`,
             `status: "ok",`,

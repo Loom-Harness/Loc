@@ -28,7 +28,11 @@
 // number.  Fail-closed on a null principal, exactly like `toWireMasked`.
 // ---------------------------------------------------------------------------
 
-import { AUDIT_SENSITIVE_MARKER, auditSensitiveFields } from "../../../ir/plan/audit-snapshot.js";
+import {
+  AUDIT_SENSITIVE_MARKER,
+  auditRowTenant,
+  auditSensitiveFields,
+} from "../../../ir/plan/audit-snapshot.js";
 import type { CopySource, PrincipalCopyEntry } from "../../../ir/plan/principal-copy.js";
 import type { AggregateIR, EnrichedAggregateIR, PayloadIR } from "../../../ir/types/loom-ir.js";
 import {
@@ -78,6 +82,16 @@ export function renderAuditActorModule(
     "export function auditActor(): Record<string, unknown> | null {",
     ...body,
     "}",
+    "",
+    "/** The audit row's `operating_org`: the org the command ran in, or null. */",
+    "export function auditOperatingOrg(): string | null {",
+    ...(auth
+      ? [
+          "  const user = requestContext()?.currentUser as { operatingOrg?: string } | null | undefined;",
+          "  return user?.operatingOrg || null;",
+        ]
+      : ["  return null;"]),
+    "}",
     ...(sensitive.size > 0 ? ["", ...renderAuditSnapshotsFn(sensitive)] : []),
   );
 }
@@ -119,6 +133,23 @@ function renderAuditSnapshotsFn(sensitive: ReadonlyMap<string, readonly string[]
     "  return { before: strip(b, a === null), after: strip(a, a !== null) };",
     "}",
   ];
+}
+
+/** The `tenantId` / `operatingOrg` members of one audit row insert for a row
+ *  of `agg` bound to `subject` (`auditRowTenant`, ruling 249). */
+export function auditTenancyMembers(
+  agg: AggregateIR | undefined,
+  subject: string,
+  operatingOrg: string,
+): string[] {
+  const t = agg ? auditRowTenant(agg) : undefined;
+  const tenant =
+    t === undefined
+      ? "null"
+      : t.kind === "self"
+        ? `String(${subject}.id)`
+        : `(${subject}.${t.field} || ${operatingOrg}) ?? null`;
+  return [`tenantId: ${tenant},`, `operatingOrg: ${operatingOrg},`];
 }
 
 /** The `before` / `after` members of one audit row insert: the snapshots as

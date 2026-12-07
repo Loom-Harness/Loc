@@ -46,10 +46,10 @@
         "reason": "a frozen backend cannot save a seeded auditable row: no user is behind the save, so its stamp fails (ruling 252 is node-only)"
       },
       "elixir": {
-        "issue": "#7067",
+        "issue": "#7072",
         "expect": "error",
-        "match": "exited early",
-        "reason": "a frozen backend cannot save a seeded auditable row: no user is behind the save, so its stamp fails (ruling 252 is node-only)"
+        "match": "warnings-as-errors",
+        "reason": "the generated elixir controller carries an unused __cast_path_id/2, so the leg stops at compile"
       },
       "java": {
         "issue": "#7067",
@@ -66,9 +66,10 @@
         "issue": "#7067",
         "expect": "fail",
         "tests": {
-          "a save with no user at all is stamped by the system id": "expected \"\" to be \"00000000-0000-0000-0000-000000000000\""
+          "a save with no user at all is stamped by the system id": "expected \"\" to be \"00000000-0000-0000-0000-000000000000\"",
+          "the audit keeps only the name of a changed sensitive field": "expected \"555-0100\" to be null"
         },
-        "reason": "a frozen backend stamps a save with no user behind it with an empty actor (ruling 252 is node-only)"
+        "reason": "a frozen backend stamps a save with no user behind it with an empty actor, and keeps a sensitive field's value in its audit snapshots (rulings 239/252 are node-only; row 625)"
       }
     }
   }

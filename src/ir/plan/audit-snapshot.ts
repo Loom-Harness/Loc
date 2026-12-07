@@ -10,9 +10,21 @@
 // store.  A tagged field under `mask unless` keeps its mask on that entry.
 
 import type { AggregateIR } from "../types/loom-ir.js";
+import { type ScopeTenant, scopeTenant } from "./tenant-scope.js";
 
 /** The snapshot key holding the names of the changed tagged fields. */
 export const AUDIT_SENSITIVE_MARKER = "__sensitiveChanged";
+
+/** Where an audit row's `tenant_id` (the audited row's owner, the shard key;
+ *  ruling 249) comes from: the registry row itself, the tenant-owned row's
+ *  tenant column, or nowhere (null) for a row outside tenancy.  A tenant-owned
+ *  row created by the audited command is stamped at its save, after the
+ *  domain object is built, so a writer reading the column before then takes
+ *  the operating org the stamp writes.  `operating_org` is the request's
+ *  operating org on every row. */
+export function auditRowTenant(agg: AggregateIR): ScopeTenant | undefined {
+  return scopeTenant(agg);
+}
 
 /** The fields of `agg` an audit snapshot never holds, in declaration order. */
 export function auditSensitiveFields(agg: Pick<AggregateIR, "fields">): string[] {
