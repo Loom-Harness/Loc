@@ -261,6 +261,8 @@ export function generatePythonForContexts(args: GeneratePythonArgs): Map<string,
     event: 2,
     aggregate: 3,
     repository: 3,
+    // The polymorphic base union / reader names its concretes, so it follows them.
+    baseUnion: 3.5,
     port: 4,
     domainService: 5,
   } as const;
@@ -1049,10 +1051,10 @@ export function generatePythonForContexts(args: GeneratePythonArgs): Map<string,
       if (concretes.length === 0) continue;
       const baseConstruct = `${ctx.name}.${base.name}`;
       const baseDomain = buildPyBaseUnionFile(base, concretes);
-      addPart(mods.domain, baseDomain, RANK.aggregate);
+      addPart(mods.domain, baseDomain, RANK.baseUnion);
       mapPart(mods.domain, baseDomain, base.origin, baseConstruct);
       const baseRepo = buildPyBaseReaderFile(base, concretes, ctx);
-      addPart(mods.repository, baseRepo, RANK.repository);
+      addPart(mods.repository, baseRepo, RANK.baseUnion);
       mapPart(mods.repository, baseRepo, base.origin, baseConstruct);
       if (routedBases.includes(base)) {
         const baseRoutesPath = apiFiles(apiOfRoutes(base.name)).aggregateRoutes(base.name);

@@ -203,7 +203,10 @@ function renderPySubjectTests(
   }
   const bodyStr = body.join("\n");
 
-  const refs = (n: string): boolean => new RegExp(`\\b${n}\\b`).test(bodyStr);
+  // Scanned on the SPELLED body: a virtual-module marker (`__loom__.ids.Owner`)
+  // names a symbol without binding the word `Owner`.
+  const spelledBody = spellMarkers(bodyStr);
+  const refs = (n: string): boolean => new RegExp(`\\b${n}\\b`).test(spelledBody);
   const subjectNames = subjectImport ? subjectImport.symbols.filter(refs) : [];
   // …and every OTHER aggregate in the context the body names.  A test body may
   // legally reach for a sibling aggregate — the validator admits it, and it is
@@ -219,7 +222,7 @@ function renderPySubjectTests(
     .sort();
   // The module has always set a lone `from typing import cast` flush against
   // the docstring (no blank line) — kept for byte-identity.
-  const spelled = spellMarkers(bodyStr);
+  const spelled = spelledBody;
   const castOnly =
     /\bcast\(/.test(spelled) &&
     !/\b(datetime\.|timedelta\(|Decimal\(|math\.|pytest\.|SimpleNamespace\()/.test(spelled);
