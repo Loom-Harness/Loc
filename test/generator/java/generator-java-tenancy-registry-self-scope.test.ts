@@ -16,8 +16,8 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../../_helpers/generate.js";
-import { platformSource } from "../../fixtures/corpus/backends.js";
 import { javaFile } from "../../_helpers/java-layout.js";
+import { platformSource } from "../../fixtures/corpus/backends.js";
 
 const SRC = readFileSync("test/fixtures/corpus/tenancy-owned.ddd", "utf8").replace(
   "__PLATFORM__",

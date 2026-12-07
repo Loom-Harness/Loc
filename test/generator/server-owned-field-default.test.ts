@@ -70,7 +70,7 @@ const SITES = {
     region: /public static A Create\([\s\S]*?\n {4}\}/,
   },
   java: {
-    file: /\/features\/as\/A\.java$/,
+    file: /\/A\.java$/,
     region: /public static A create\([\s\S]*?\n {4}\}/,
   },
   elixir: {

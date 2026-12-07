@@ -85,7 +85,8 @@ describe("redis broker transport — java leg (M-T4.4 slice 6b)", () => {
     expect(
       javaFile(files, `sales_api/${CFG}/salesapi/config/ChannelConsumerService.java`),
     ).toBeUndefined();
-    const consumer = javaFile(files, `ship_api/${CFG}/shipapi/config/ChannelConsumerService.java`) ?? "";
+    const consumer =
+      javaFile(files, `ship_api/${CFG}/shipapi/config/ChannelConsumerService.java`) ?? "";
     expect(consumer).toContain("implements SmartLifecycle");
     expect(consumer).toContain("shippingDispatcher.onFulfilOnOrderPlaced(e);");
   });

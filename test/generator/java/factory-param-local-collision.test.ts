@@ -6,8 +6,8 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../../_helpers/index.js";
-import { platformSource } from "../../fixtures/corpus/backends.js";
 import { javaFile } from "../../_helpers/java-layout.js";
+import { platformSource } from "../../fixtures/corpus/backends.js";
 
 const SRC = readFileSync(
   new URL("../../fixtures/corpus/factory-param-local-collision.ddd", import.meta.url),

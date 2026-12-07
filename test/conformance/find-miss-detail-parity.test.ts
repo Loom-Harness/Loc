@@ -170,7 +170,7 @@ const SITES: Record<string, Site> = {
   },
   "java `find(C)`": {
     platform: "java",
-    file: "workflows/GetOrderByStatusHandler.java",
+    file: "/GetOrderByStatusHandler.java",
     anchor: "public Order handle(String status)",
     raises: ['throw new AggregateNotFoundException("not_found");'],
     forbidden: [SPACE_SPELLING, "ResponseEntity.notFound().build()"],

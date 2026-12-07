@@ -73,10 +73,7 @@ describe("java projection runtime", () => {
       "    status: OrderStatus?\n    qty: int\n    paid: bool?\n    on(e: OrderPlaced)",
     );
     expect(src).not.toBe(SRC);
-    const row = file(
-      await generateSystemFiles(src),
-      "/OrderBookRow.java",
-    );
+    const row = file(await generateSystemFiles(src), "/OrderBookRow.java");
     // `paid: bool?` can hold the NULL a partial row reads.
     expect(row).toContain("Boolean paid;");
     expect(row).toContain("public void setPaid(Boolean paid) {");

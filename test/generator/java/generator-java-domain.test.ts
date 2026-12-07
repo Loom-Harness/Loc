@@ -78,21 +78,21 @@ async function javaFiles(): Promise<Map<string, string>> {
 
 describe("java generator — domain layer (S3)", () => {
   it("emits the typed id record with a newId factory", async () => {
-    const id = javaFile((await javaFiles()), `${ROOT}/domain/ids/OrderId.java`)!;
+    const id = javaFile(await javaFiles(), `${ROOT}/domain/ids/OrderId.java`)!;
     expect(id).toContain("public record OrderId(UUID value) implements Serializable {");
     expect(id).toContain("import com.fasterxml.uuid.Generators;");
     expect(id).toContain("return new OrderId(Generators.timeBasedEpochGenerator().generate());");
   });
 
   it("emits enums with DSL-cased constants (wire parity)", async () => {
-    const status = javaFile((await javaFiles()), `${ROOT}/domain/enums/Status.java`)!;
+    const status = javaFile(await javaFiles(), `${ROOT}/domain/enums/Status.java`)!;
     expect(status).toContain("public enum Status {");
     expect(status).toContain("    pending,");
     expect(status).toContain("    shipped");
   });
 
   it("emits value objects as records running invariants in the compact constructor", async () => {
-    const vo = javaFile((await javaFiles()), `${ROOT}/domain/valueobjects/Address.java`)!;
+    const vo = javaFile(await javaFiles(), `${ROOT}/domain/valueobjects/Address.java`)!;
     expect(vo).toContain("@ValueObject");
     expect(vo).toContain("public record Address(String city, String zip) {");
     // Compact-constructor scope: bare params, not `this.` (unassignable there).
@@ -103,7 +103,7 @@ describe("java generator — domain layer (S3)", () => {
   });
 
   it("emits events as records implementing the DomainEvent marker", async () => {
-    const ev = javaFile((await javaFiles()), `${ROOT}/domain/events/OrderConfirmed.java`)!;
+    const ev = javaFile(await javaFiles(), `${ROOT}/domain/events/OrderConfirmed.java`)!;
     expect(ev).toContain("@org.jmolecules.event.annotation.DomainEvent");
     expect(ev).toContain(
       "public record OrderConfirmed(OrderId order, Instant at) implements DomainEvent {",
@@ -111,7 +111,7 @@ describe("java generator — domain layer (S3)", () => {
   });
 
   it("emits the aggregate root with fields, accessors, derived, and the create factory", async () => {
-    const order = javaFile((await javaFiles()), `${ROOT}/features/orders/Order.java`)!;
+    const order = javaFile(await javaFiles(), `${ROOT}/features/orders/Order.java`)!;
     expect(order).toContain("@org.jmolecules.ddd.annotation.AggregateRoot");
     expect(order).toContain("public class Order {");
     expect(order).toContain("    OrderId id;");
@@ -135,7 +135,7 @@ describe("java generator — domain layer (S3)", () => {
   });
 
   it("renders operation bodies: preconditions, assignment, emit in declared event order", async () => {
-    const order = javaFile((await javaFiles()), `${ROOT}/features/orders/Order.java`)!;
+    const order = javaFile(await javaFiles(), `${ROOT}/features/orders/Order.java`)!;
     expect(order).toContain(
       'if (!(this.isMutable())) throw new DomainException("Business rule violated", DomainException.Kind.PRECONDITION);',
     );

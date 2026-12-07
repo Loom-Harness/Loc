@@ -28,9 +28,9 @@ import { describe, expect, it } from "vitest";
 import { validateLoomModel } from "../../../src/ir/validate/validate.js";
 import { generateSystemFiles } from "../../_helpers/generate.js";
 import { buildLoomModel } from "../../_helpers/ir.js";
+import { javaFile } from "../../_helpers/java-layout.js";
 import { parseString } from "../../_helpers/parse.js";
 import { platformSource } from "../../fixtures/corpus/backends.js";
-import { javaFile } from "../../_helpers/java-layout.js";
 
 async function codesFor(src: string): Promise<string[]> {
   const loom = await buildLoomModel(src);

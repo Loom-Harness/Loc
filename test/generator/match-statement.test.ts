@@ -200,7 +200,7 @@ describe("statement match — dotnet / java / python handler and workflow bodies
     expectBlock(src, ["switch (q) {", "case ReceiptOrRejected_Receipt rc -> {", "o.touch();"]);
     // The carriers live beside the service, in another package — javac
     // "cannot find symbol" without these imports.
-    expect(src).toMatch(/^import [\w.]+\.domain\.services\.ReceiptOrRejected_Receipt;$/m);
+    expect(src).toMatch(/^import [\w.]+\.domain\.ReceiptOrRejected_Receipt;$/m);
   });
 
   it("python: the handler binds and saves the row only on the present side", async () => {

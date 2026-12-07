@@ -6,6 +6,7 @@ import type {
 } from "../../src/ir/types/migrations-ir.js";
 import { MigrationDestructiveError } from "../../src/system/migrations-builder.js";
 import { buildLoomModel, generateSystemFiles } from "../_helpers/index.js";
+import { fileAt } from "../_helpers/java-layout.js";
 import { chainStore, contextDeltas } from "../_helpers/migration-chains.js";
 import { platformSource } from "../fixtures/corpus/backends.js";
 
@@ -139,8 +140,8 @@ const ORM_FILES: ReadonlyArray<{
 describe("a childless TPH base maps no discriminator on any backend", () => {
   for (const { platform, file, discriminator } of ORM_FILES) {
     it(`${platform}: ${file}`, async () => {
-      const childless = (await generateSystemFiles(src(platform, false))).get(file);
-      const withChild = (await generateSystemFiles(src(platform, true))).get(file);
+      const childless = fileAt(await generateSystemFiles(src(platform, false)), file);
+      const withChild = fileAt(await generateSystemFiles(src(platform, true)), file);
       expect(childless, `${file} not emitted`).toBeDefined();
       expect(childless).not.toMatch(discriminator);
       // Control: the same pattern does match once a subtype shares the table,

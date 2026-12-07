@@ -214,7 +214,7 @@ describe("java — a custom Bean Validation constraint, not @Pattern", () => {
   });
 
   it("request strings carry it, required and optional alike", async () => {
-    const req = await file("java", "orders/CreateOrderRequest.java");
+    const req = await file("java", "/CreateOrderRequest.java");
     expect(req).toContain("@NotNull @NoNulChar String sku");
     expect(req).toContain("@NoNulChar String note");
   });
@@ -223,15 +223,15 @@ describe("java — a custom Bean Validation constraint, not @Pattern", () => {
     // Both cross the wire as strings, and both already have a parse a NUL
     // cannot pass — guarding them would be noise, and the narrowness is what
     // keeps the guard describable as "the plain-string rule".
-    const req = await file("java", "orders/CreateOrderRequest.java");
+    const req = await file("java", "/CreateOrderRequest.java");
     expect(req).toContain("@NotNull String placedAt");
     expect(req).not.toContain("@NoNulChar String placedAt");
   });
 
   it("a value object's request strings carry it; the response record does not", async () => {
-    const money = await file("java", "orders/MoneyRequest.java");
+    const money = await file("java", "/MoneyRequest.java");
     expect(money).toContain("@NotNull @NoNulChar String currency");
-    const resp = await file("java", "orders/OrderResponse.java");
+    const resp = await file("java", "/OrderResponse.java");
     expect(resp).not.toContain("NoNulChar");
   });
 });

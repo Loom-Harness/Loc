@@ -14,8 +14,8 @@ import { describe, expect, it } from "vitest";
 import { validateLoomModel } from "../../../src/ir/validate/validate.js";
 import { generateSystemFiles } from "../../_helpers/generate.js";
 import { buildLoomModel } from "../../_helpers/ir.js";
-import { corpusSourceFor } from "../../fixtures/corpus/harness.js";
 import { javaFile } from "../../_helpers/java-layout.js";
+import { corpusSourceFor } from "../../fixtures/corpus/harness.js";
 
 // The canonical TPH fixture now lives in the shared corpus (deployable `d`).
 const SRC = corpusSourceFor("tph", "java");
@@ -34,7 +34,7 @@ describe("java generator — TPH (sharedTable) inheritance", () => {
   });
 
   it("base is a SINGLE_TABLE @Entity owning the shared table + kind discriminator", async () => {
-    const base = javaFile((await files()), `${ROOT}/features/vehicles/Vehicle.java`)!;
+    const base = javaFile(await files(), `${ROOT}/features/vehicles/Vehicle.java`)!;
     expect(base).toContain('@Table(name = "vehicles", schema = "fleet")');
     expect(base).toContain("@Inheritance(strategy = InheritanceType.SINGLE_TABLE)");
     expect(base).toContain('@DiscriminatorColumn(name = "kind")');
@@ -43,7 +43,7 @@ describe("java generator — TPH (sharedTable) inheritance", () => {
   });
 
   it("concretes carry @DiscriminatorValue and no @Table, extending the base", async () => {
-    const car = javaFile((await files()), `${ROOT}/features/cars/Car.java`)!;
+    const car = javaFile(await files(), `${ROOT}/features/cars/Car.java`)!;
     expect(car).toContain('@DiscriminatorValue("Car")');
     expect(car).not.toContain("@Table(");
     expect(car).toContain("public class Car extends Vehicle {");

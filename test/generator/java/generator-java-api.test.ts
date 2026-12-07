@@ -69,7 +69,7 @@ async function files(): Promise<Map<string, string>> {
 
 describe("java generator — controller routes (S5)", () => {
   it("emits the canonical route set on /<plural_snake>", async () => {
-    const ctrl = javaFile((await files()), `${ROOT}/features/orders/OrdersController.java`)!;
+    const ctrl = javaFile(await files(), `${ROOT}/features/orders/OrdersController.java`)!;
     expect(ctrl).toContain('@RequestMapping("/api/orders")');
     expect(ctrl).toContain("    @PostMapping");
     expect(ctrl).toContain('    @GetMapping("/{id}")');
@@ -79,7 +79,7 @@ describe("java generator — controller routes (S5)", () => {
   });
 
   it("create returns 201 `{ id }` with a Location header; ops return 204", async () => {
-    const ctrl = javaFile((await files()), `${ROOT}/features/orders/OrdersController.java`)!;
+    const ctrl = javaFile(await files(), `${ROOT}/features/orders/OrdersController.java`)!;
     expect(ctrl).toContain('ResponseEntity.created(URI.create("/api/orders/" + id.value()))');
     expect(ctrl).toContain(".body(new CreateOrderResponse(id.value()));");
     expect(ctrl).toContain("@ResponseStatus(HttpStatus.NO_CONTENT)");
@@ -95,11 +95,11 @@ describe("java generator — controller routes (S5)", () => {
   // than deleted so the old contract stays visible as the thing that changed.
   // (docs/conformance-semantics.md § RS-27.)
   it("getById maps a miss to the shared ProblemDetails 404, not a bare one", async () => {
-    const ctrl = javaFile((await files()), `${ROOT}/features/orders/OrdersController.java`)!;
+    const ctrl = javaFile(await files(), `${ROOT}/features/orders/OrdersController.java`)!;
     expect(ctrl).toContain("return ResponseEntity.ok(service.getOrderById(new OrderId(id)));");
     expect(ctrl).not.toContain("ResponseEntity.notFound().build()");
     // The service is what raises it, so the read no longer answers `null`.
-    const svc = javaFile((await files()), `${ROOT}/features/orders/OrderService.java`)!;
+    const svc = javaFile(await files(), `${ROOT}/features/orders/OrderService.java`)!;
     expect(svc).toContain(
       '.orElseThrow(() -> new AggregateNotFoundException("Order " + id + " not found"));',
     );
@@ -108,7 +108,7 @@ describe("java generator — controller routes (S5)", () => {
 
 describe("java generator — DTO records (S5)", () => {
   it("response record follows wireShape order with money/datetime as strings", async () => {
-    const dto = javaFile((await files()), `${ROOT}/features/orders/OrderResponse.java`)!;
+    const dto = javaFile(await files(), `${ROOT}/features/orders/OrderResponse.java`)!;
     expect(dto).toContain(
       "public record OrderResponse(UUID id, String code, Status status, AddressResponse shipTo, String notes, String total, String placedAt, int rowVersion, List<LineItemResponse> lineItems, String lineTotal) {",
     );
@@ -190,7 +190,7 @@ system S {
 
 describe("java generator — layered service (S5)", () => {
   it("create: parse → domain factory → save → publish → id", async () => {
-    const svc = javaFile((await files()), `${ROOT}/features/orders/OrderService.java`)!;
+    const svc = javaFile(await files(), `${ROOT}/features/orders/OrderService.java`)!;
     // Validation lives in the CreateOrderValidator (run at `@Valid`), so the
     // service no longer calls a validator at the floor — parse → factory → save.
     expect(svc).not.toContain("Validator");
@@ -202,7 +202,7 @@ describe("java generator — layered service (S5)", () => {
   });
 
   it("operations follow load-mutate-save", async () => {
-    const svc = javaFile((await files()), `${ROOT}/features/orders/OrderService.java`)!;
+    const svc = javaFile(await files(), `${ROOT}/features/orders/OrderService.java`)!;
     expect(svc).toContain("var aggregate = repository.getById(id);");
     expect(svc).toContain("aggregate.addItem(sku, qty, price);");
   });
@@ -312,7 +312,7 @@ system Demo {
   });
 
   it("advice maps the exception taxonomy to the cross-backend problem envelope", async () => {
-    const advice = javaFile((await files()), `${ROOT}/api/ApiExceptionAdvice.java`)!;
+    const advice = javaFile(await files(), `${ROOT}/api/ApiExceptionAdvice.java`)!;
     expect(advice).toContain("@RestControllerAdvice");
     expect(advice).toContain(
       'problem(422, "Validation failed", "One or more fields are invalid.", "problem.field-invalid", request)',
@@ -336,7 +336,7 @@ system Demo {
     // S1 parity: every fault handler emits its catalog event (warn) at the
     // real HTTP status, alongside the existing internal_error — matching
     // Hono/.NET/Python/vanilla so the log stream is uniform cross-backend.
-    const advice = javaFile((await files()), `${ROOT}/api/ApiExceptionAdvice.java`)!;
+    const advice = javaFile(await files(), `${ROOT}/api/ApiExceptionAdvice.java`)!;
     expect(advice).toContain(
       'CatalogLog.event("domain_error", "warn", "message", "Validation failed", "status", 422);',
     );
@@ -356,7 +356,7 @@ system Demo {
     // S2 parity (domain-seam-log-parity.md): the create route emits
     // `aggregate_created` after persist; every op route emits `operation_invoked`
     // with aggregate/op/id — matching Hono/.NET so the narrative anchors faults.
-    const ctrl = javaFile((await files()), `${ROOT}/features/orders/OrdersController.java`)!;
+    const ctrl = javaFile(await files(), `${ROOT}/features/orders/OrdersController.java`)!;
     expect(ctrl).toContain(
       'CatalogLog.event("aggregate_created", "info", "aggregate", "Order", "id", id.value());',
     );
@@ -415,7 +415,10 @@ describe("java generator — single-row read absence 404 (RS-22/RS-27)", () => {
     // Premise: the route really is mounted, so the assertions below are about
     // its absence arm and not about a route the emitter dropped.
     expect(routes).toContain('@GetMapping("/api/orders/by_code")');
-    const handler = javaFile(files_, `${ABS_ROOT}/application/workflows/GetOrderByCodeHandler.java`)!;
+    const handler = javaFile(
+      files_,
+      `${ABS_ROOT}/application/workflows/GetOrderByCodeHandler.java`,
+    )!;
     expect(handler).toContain('throw new AggregateNotFoundException("not_found");');
     // NOT the bare Spring 404, on either side of the route.
     expect(routes).not.toContain("ResponseEntity.notFound().build()");

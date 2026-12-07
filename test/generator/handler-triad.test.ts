@@ -118,10 +118,7 @@ describe("A — .NET emits a handler that touches no aggregate", () => {
 
 describe("B — java calls a declared `byId` read by its declared name", () => {
   it("renders the declared method verbatim, with the argument NOT re-wrapped", async () => {
-    const h = fileEndingWith(
-      await files("java"),
-      "/CountReplacingHandler.java",
-    );
+    const h = fileEndingWith(await files("java"), "/CountReplacingHandler.java");
     expect(h).toContain("public int handle(OrderId orderId)");
     expect(h).toContain("var matches = ordersRepository.runFindAllByOrdersById(orderId);");
     // The two halves of the old special case, each independently fatal:

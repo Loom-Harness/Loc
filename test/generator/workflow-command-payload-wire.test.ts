@@ -275,7 +275,7 @@ describe("a value object reached only through a payload param still resolves", (
 
   it("java: the payload wire record imports Money2Request and the mapper exists", async () => {
     const out = await voFieldFiles("java");
-    expect(out).toContain(`import com.loom.d.features.claims.Money2Request;`);
+    expect(out).toContain(`import com.loom.d.s.application.requests.Money2Request;`);
     expect(out).toContain(`private static Money2 toMoney2(Money2Request request, String at) {`);
     expect(out).toContain(`return new FileClaim(toMoney2(request.total(), at + "/total"));`);
   });

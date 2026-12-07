@@ -31,8 +31,8 @@ import {
   TEST_RESET_TOKEN_ENV,
 } from "../../src/util/test-reset.js";
 import { generateSystemFiles } from "../_helpers/index.js";
+import { fileAt, javaFile } from "../_helpers/java-layout.js";
 import { platformSource } from "../fixtures/corpus/backends.js";
-import { javaFile } from "../_helpers/java-layout.js";
 
 const SYS = (extra = "") => `
   system Shop {
@@ -462,7 +462,7 @@ describe("the backend only registers the reset route when told to", () => {
         }
       }
     `);
-    const mw = out.get(path)!;
+    const mw = fileAt(out, path)!;
     // The three spell the list differently (node's anonymous-route set, a
     // python tuple, a C# `new[]` initializer over several lines), so the
     // assertion is on the list REGION rather than one line of it.
@@ -567,7 +567,7 @@ describe("the reset preserves every backend's migration ledger", () => {
       const out = await files(
         WITH_E2E.replace("platform: node", `platform: ${platformSource(platform)}`),
       );
-      const src = out.get(path)!;
+      const src = fileAt(out, path)!;
       expect(src, `${platform} emits the reset`).toContain(TEST_RESET_PATH);
       expect(src, `${platform} preserves the ledgers`).toContain(resetTableDiscoverySql());
       expect(src, `${platform} guards the route`).toMatch(gate);

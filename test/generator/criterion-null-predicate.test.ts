@@ -20,8 +20,8 @@
 
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../_helpers/generate.js";
-import { platformSource } from "../fixtures/corpus/backends.js";
 import { javaFile } from "../_helpers/java-layout.js";
+import { platformSource } from "../fixtures/corpus/backends.js";
 
 const SOURCE = (platform: string) => `
   system NullFilter {
@@ -88,7 +88,10 @@ describe("F-039 — a null test in a criterion", () => {
 
   it("java: JPA `cb.isNull` / `cb.isNotNull`", async () => {
     const files = await generateSystemFiles(SOURCE("java"));
-    const criteria = javaFile(files, "api/src/main/java/com/loom/api/domain/criteria/StepCriteria.java")!;
+    const criteria = javaFile(
+      files,
+      "api/src/main/java/com/loom/api/domain/criteria/StepCriteria.java",
+    )!;
     expect(criteria).toContain('cb.isNull(root.<Instant>get("answeredAt"))');
     expect(criteria).toContain('cb.isNotNull(root.<Instant>get("answeredAt"))');
   });

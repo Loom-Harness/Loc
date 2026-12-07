@@ -40,7 +40,7 @@ describe("java generator — event sourcing", () => {
   });
 
   it("the entity is a plain domain class folding the stream (no JPA bindings)", async () => {
-    const e = javaFile((await files()), `${ROOT}/features/accounts/Account.java`)!;
+    const e = javaFile(await files(), `${ROOT}/features/accounts/Account.java`)!;
     expect(e).not.toContain("@Table(");
     expect(e).not.toContain("@EmbeddedId");
     expect(e).toContain(

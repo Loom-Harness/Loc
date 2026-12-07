@@ -9,8 +9,8 @@
 
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../../_helpers/generate.js";
-import { corpusSourceFor } from "../../fixtures/corpus/harness.js";
 import { javaFile } from "../../_helpers/java-layout.js";
+import { corpusSourceFor } from "../../fixtures/corpus/harness.js";
 
 const ROOT = "d/src/main/java/com/loom/d/features";
 
@@ -20,7 +20,10 @@ async function files(id: string): Promise<Map<string, string>> {
 
 describe("java generator — polymorphic base read", () => {
   it("TPH: one query over the root, ordered by id, paged in SQL, plus a by-id query", async () => {
-    const ctl = javaFile(await files("inheritance-base-reads"), `${ROOT}/equipments/EquipmentsController.java`)!;
+    const ctl = javaFile(
+      await files("inheritance-base-reads"),
+      `${ROOT}/equipments/EquipmentsController.java`,
+    )!;
     expect(ctl).toContain('@RequestMapping("/api/equipments")');
     expect(ctl).toContain('"select e from Equipment e order by e.id"');
     expect(ctl).toContain(".setFirstResult((page - 1) * pageSize)");
@@ -38,7 +41,10 @@ describe("java generator — polymorphic base read", () => {
   });
 
   it("TPC: each concrete's scoped findAll, merged in id order, then paged", async () => {
-    const ctl = javaFile((await files("inheritance-base-reads")), `${ROOT}/crews/CrewsController.java`)!;
+    const ctl = javaFile(
+      await files("inheritance-base-reads"),
+      `${ROOT}/crews/CrewsController.java`,
+    )!;
     expect(ctl).toContain('@RequestMapping("/api/crews")');
     expect(ctl).toContain("drivers.findAll()");
     expect(ctl).toContain("dispatchers.findAll()");

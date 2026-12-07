@@ -58,7 +58,7 @@ describe("a match arm over a scalar variant binds its value", () => {
   });
 
   it("java reads the record's value()", async () => {
-    const src = await fileOf("java", "things/Thing.java");
+    const src = await fileOf("java", "/Thing.java");
     expect(src).toContain("case stringOrNope_string s -> s.value();");
     expect(src).toContain("case stringOrNope_Nope e -> e.resource();");
   });

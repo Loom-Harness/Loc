@@ -110,8 +110,8 @@ const BACKENDS: {
   },
   {
     platform: "java",
-    domain: /\/features\/orders\/Order\.java$/,
-    caller: /\/application\/workflows\/OrdersDispatcher\.java$/,
+    domain: /\/Order\.java$/,
+    caller: /\/OrdersDispatcher\.java$/,
     call: "o.cancel();",
   },
   {

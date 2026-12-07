@@ -21,8 +21,8 @@
 
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../../_helpers/generate.js";
-import { corpusSourceFor } from "../../fixtures/corpus/harness.js";
 import { javaFile } from "../../_helpers/java-layout.js";
+import { corpusSourceFor } from "../../fixtures/corpus/harness.js";
 
 const SRC = corpusSourceFor("tph-crossings", "java");
 const ROOT = "d/src/main/java/com/loom/d";
@@ -33,7 +33,7 @@ async function files(): Promise<Map<string, string>> {
 
 describe("java generator — TPH subtype capability filter is hoisted to the root", () => {
   it("the soft-deletable concrete carries NO @SQLRestriction of its own", async () => {
-    const parcel = javaFile((await files()), `${ROOT}/features/parcels/Parcel.java`)!;
+    const parcel = javaFile(await files(), `${ROOT}/features/parcels/Parcel.java`)!;
     expect(parcel).toBeDefined();
     expect(parcel).toContain('@DiscriminatorValue("Parcel")');
     expect(parcel).not.toContain("@SQLRestriction");
@@ -41,7 +41,7 @@ describe("java generator — TPH subtype capability filter is hoisted to the roo
   });
 
   it("the abstract root declares the fragment, guarded by the subtype's discriminator", async () => {
-    const base = javaFile((await files()), `${ROOT}/features/shipments/Shipment.java`)!;
+    const base = javaFile(await files(), `${ROOT}/features/shipments/Shipment.java`)!;
     expect(base).toBeDefined();
     expect(base).toContain("import org.hibernate.annotations.SQLRestriction;");
     expect(base).toContain("@Inheritance(strategy = InheritanceType.SINGLE_TABLE)");
@@ -49,7 +49,7 @@ describe("java generator — TPH subtype capability filter is hoisted to the roo
   });
 
   it("the capability-less sibling concrete is untouched", async () => {
-    const crate = javaFile((await files()), `${ROOT}/features/crates/Crate.java`)!;
+    const crate = javaFile(await files(), `${ROOT}/features/crates/Crate.java`)!;
     expect(crate).toBeDefined();
     expect(crate).not.toContain("@SQLRestriction");
   });

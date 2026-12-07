@@ -99,7 +99,7 @@ async function files(): Promise<Map<string, string>> {
 
 describe("java generator — reading-tier domainService", () => {
   it("emits the reading service as a @Service bean with an injected repository", async () => {
-    const svc = javaFile((await files()), `${ROOT}/domain/services/Registration.java`);
+    const svc = javaFile(await files(), `${ROOT}/domain/services/Registration.java`);
     expect(svc).toBeDefined();
     expect(svc!).toContain("@Service");
     expect(svc!).toContain("public class Registration {");
@@ -118,7 +118,7 @@ describe("java generator — reading-tier domainService", () => {
   });
 
   it("renders the repo-read against the injected repository field", async () => {
-    const svc = javaFile((await files()), `${ROOT}/domain/services/Registration.java`)!;
+    const svc = javaFile(await files(), `${ROOT}/domain/services/Registration.java`)!;
     expect(svc).toContain(
       "return accountsRepository.runFindAllByAccountsByHolder(holder).stream().findFirst().orElse(null) == null;",
     );
@@ -127,7 +127,7 @@ describe("java generator — reading-tier domainService", () => {
   });
 
   it("injects the reading service into the workflow and calls it as an instance call", async () => {
-    const wf = javaFile((await files()), `${ROOT}/application/workflows/AccountsWorkflows.java`)!;
+    const wf = javaFile(await files(), `${ROOT}/application/workflows/AccountsWorkflows.java`)!;
     // Constructor-injected bean (field name lowerFirst(service)).
     expect(wf).toContain("private final Registration registration;");
     expect(wf).toContain(
@@ -144,7 +144,7 @@ describe("java generator — reading-tier domainService", () => {
   });
 
   it("keeps a PURE service byte-identical (static utility class, no bean)", async () => {
-    const fee = javaFile((await files()), `${ROOT}/domain/services/FeeQuote.java`)!;
+    const fee = javaFile(await files(), `${ROOT}/domain/services/FeeQuote.java`)!;
     // Static utility class envelope — unchanged from the pre-rev.4 shell.
     expect(fee).toContain("public final class FeeQuote {");
     expect(fee).toContain("private FeeQuote() {");

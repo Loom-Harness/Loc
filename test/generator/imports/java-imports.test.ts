@@ -339,10 +339,7 @@ describe("finalizeJavaUnit — a platform name a type of the unit's own takes", 
     ["c/Table.java", "package com.loom.d.features.lists;\n\npublic class Table {}\n"],
     ["d/Paged.java", "package com.loom.d.kernel;\n\npublic record Paged<T>() {}\n"],
     ["e/Paged.java", "package com.loom.d.features.pageds;\n\npublic class Paged {}\n"],
-    [
-      "f/DomainException.java",
-      "package com.loom.d.kernel;\n\npublic class DomainException {}\n",
-    ],
+    ["f/DomainException.java", "package com.loom.d.kernel;\n\npublic class DomainException {}\n"],
     [
       "g/DomainException.java",
       "package com.loom.d.domain.valueobjects;\n\npublic record DomainException() {}\n",

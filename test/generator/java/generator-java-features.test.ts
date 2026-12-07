@@ -71,7 +71,9 @@ describe("java generator — auth surface (S6)", () => {
       "public record User(UUID id, String role, boolean isSystem, String causedBy) {",
     );
     // The claims-only constructor every verifier calls (ruling D1 system principal).
-    expect(javaFile(f, `${ROOT}/auth/User.java`)).toContain("    public User(UUID id, String role) {");
+    expect(javaFile(f, `${ROOT}/auth/User.java`)).toContain(
+      "    public User(UUID id, String role) {",
+    );
     expect(javaFile(f, `${ROOT}/auth/UserVerifier.java`)).toContain(
       "User verify(HttpServletRequest request);",
     );
@@ -125,7 +127,7 @@ describe("java generator — extern operations (domain extension point, Phase 2)
   });
 
   it("the aggregate op runs preconditions → delegates to the hook → re-asserts invariants", async () => {
-    const proj = javaFile((await files()), `${ROOT}/features/projects/Project.java`)!;
+    const proj = javaFile(await files(), `${ROOT}/features/projects/Project.java`)!;
     expect(proj).toContain("public void syncFromVcs() {");
     // preconditions inline, then delegate, then invariants — the framework flow.
     expect(proj).toContain(
@@ -150,7 +152,9 @@ describe("java generator — extern operations (domain extension point, Phase 2)
     // ExternHandlerException itself is deleted (grep-confirmed not shared with the
     // Phase 1 `extern commandHandler`/`queryHandler` feature).
     expect(hasJavaFile(f, `${ROOT}/domain/common/ExternHandlerException.java`)).toBe(false);
-    expect(javaFile(f, `${ROOT}/api/ApiExceptionAdvice.java`)!).not.toContain("ExternHandlerException");
+    expect(javaFile(f, `${ROOT}/api/ApiExceptionAdvice.java`)!).not.toContain(
+      "ExternHandlerException",
+    );
   });
 });
 

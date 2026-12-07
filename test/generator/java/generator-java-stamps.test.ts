@@ -26,7 +26,7 @@ const ROOT = "api1/src/main/java/com/loom/api1";
 
 describe("java generator — lifecycle stamps (persist-time JPA auditing)", () => {
   it("annotates the stamp fields + composes the auditing listener, no _stampOn* method", async () => {
-    const entity = javaFile((await generateSystemFiles(SRC)), `${ROOT}/features/orders/Order.java`)!;
+    const entity = javaFile(await generateSystemFiles(SRC), `${ROOT}/features/orders/Order.java`)!;
     // now()-valued stamps → @CreatedDate / @LastModifiedDate.
     expect(entity).toContain("    @CreatedDate");
     expect(entity).toContain('    @Column(name = "created_at", updatable = false)');
@@ -44,7 +44,10 @@ describe("java generator — lifecycle stamps (persist-time JPA auditing)", () =
   });
 
   it("the service no longer calls a stamp method before save", async () => {
-    const svc = javaFile((await generateSystemFiles(SRC)), `${ROOT}/features/orders/OrderService.java`)!;
+    const svc = javaFile(
+      await generateSystemFiles(SRC),
+      `${ROOT}/features/orders/OrderService.java`,
+    )!;
     expect(svc).not.toContain("_stampOnCreate");
     expect(svc).not.toContain("_stampOnUpdate");
     // create still flows straight to repository.save (the listener stamps at flush).
@@ -72,14 +75,20 @@ describe("java generator — lifecycle stamps (persist-time JPA auditing)", () =
     expect(entity).toContain("import org.springframework.data.annotation.CreatedBy;");
     expect(entity).not.toContain("_stampOnCreate");
     // The auditor provider resolves @CreatedBy through the request-scoped principal.
-    const config = javaFile(files, "api1/src/main/java/com/loom/api1/config/JpaAuditingConfig.java")!;
+    const config = javaFile(
+      files,
+      "api1/src/main/java/com/loom/api1/config/JpaAuditingConfig.java",
+    )!;
     expect(config).toContain('@EnableJpaAuditing(auditorAwareRef = "auditorProvider")');
     expect(config).toContain(
       "public AuditorAware<UUID> auditorProvider(CurrentUserAccessor accessor)",
     );
     expect(config).toContain("Optional.ofNullable(accessor.user()).map(u -> u.id())");
     // The service no longer threads currentUser for stamping.
-    const svc = javaFile(files, "api1/src/main/java/com/loom/api1/features/orders/OrderService.java")!;
+    const svc = javaFile(
+      files,
+      "api1/src/main/java/com/loom/api1/features/orders/OrderService.java",
+    )!;
     expect(svc).not.toContain("aggregate._stampOnCreate");
   });
 

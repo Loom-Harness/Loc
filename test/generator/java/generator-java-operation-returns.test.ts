@@ -50,14 +50,14 @@ describe("java generator — exception-less operation returns", () => {
   });
 
   it("renders the domain method returning tagged variant records", async () => {
-    const entity = javaFile((await files()), `${ROOT}/features/orders/Order.java`)!;
+    const entity = javaFile(await files(), `${ROOT}/features/orders/Order.java`)!;
     expect(entity).toContain("public stringOrNotFound reject() {");
     expect(entity).toContain("return new stringOrNotFound_NotFound(this.code);");
     expect(entity).toContain("return new stringOrNotFound_string(this.code);");
   });
 
   it("emits the Jackson-polymorphic wire union with the pinned `type` tag", async () => {
-    const wire = javaFile((await files()), `${ROOT}/features/orders/stringOrNotFoundResponse.java`)!;
+    const wire = javaFile(await files(), `${ROOT}/features/orders/stringOrNotFoundResponse.java`)!;
     expect(wire).toContain(
       '@JsonTypeInfo(use = JsonTypeInfo.Id.NAME, include = JsonTypeInfo.As.PROPERTY, property = "type")',
     );
@@ -70,7 +70,7 @@ describe("java generator — exception-less operation returns", () => {
   });
 
   it("service threads the union through: capture, save, publish, return", async () => {
-    const svc = javaFile((await files()), `${ROOT}/features/orders/OrderService.java`)!;
+    const svc = javaFile(await files(), `${ROOT}/features/orders/OrderService.java`)!;
     expect(svc).toContain("    public stringOrNotFound accept(OrderId id, Integer ifMatch) {");
     expect(svc).toContain("        var result = aggregate.accept();");
     expect(svc).toContain("        repository.save(aggregate);");
@@ -78,7 +78,7 @@ describe("java generator — exception-less operation returns", () => {
   });
 
   it("controller switches the union: error → ProblemDetail at status, success → 200 wire DTO", async () => {
-    const c = javaFile((await files()), `${ROOT}/features/orders/OrdersController.java`)!;
+    const c = javaFile(await files(), `${ROOT}/features/orders/OrdersController.java`)!;
     expect(c).toContain(
       'public ResponseEntity<?> rejectOrder(@PathVariable UUID id, @io.swagger.v3.oas.annotations.Parameter(hidden = true) @RequestHeader(value = "If-Match", required = false) String ifMatch) {',
     );

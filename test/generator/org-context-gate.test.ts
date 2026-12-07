@@ -66,9 +66,9 @@ const BACKENDS: BackendExpectation[] = [
   },
   {
     platform: "java",
-    gateFile: /auth\/UserFilter\.java$/,
+    gateFile: /\/UserFilter\.java$/,
     member: "currentUser.operatingOrg()",
-    stampFile: /accounts\/Account\.java$/,
+    stampFile: /\/Account\.java$/,
     equality: "!requestedOrgContext.equals(homeOrg)",
   },
   {

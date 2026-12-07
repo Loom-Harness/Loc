@@ -649,7 +649,7 @@ const LEAK_DENY: Record<VariantId, Edit[]> = {
   ],
   java: [
     {
-      file: /features\/secrets\/Secret\.java$/,
+      file: /\/Secret\.java$/,
       from: '@SQLRestriction("1 = 0")',
       to: '@FilterDef(name = "deny")\n@Filter(name = "deny", condition = "1 = 0")',
     },

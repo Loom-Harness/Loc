@@ -42,7 +42,7 @@ describe("java generator — resource clients", () => {
   });
 
   it("workflow bodies dispatch resource-ops through the client classes", async () => {
-    const wf = javaFile((await files()), `${ROOT}/application/workflows/SalesWorkflows.java`)!;
+    const wf = javaFile(await files(), `${ROOT}/application/workflows/SalesWorkflows.java`)!;
     expect(wf).toContain('var prev = S3Resources.salesFilesGet("orders/" + name);');
     expect(wf).toContain('S3Resources.salesFilesPut("orders/" + name, name);');
     expect(wf).toContain("RabbitmqResources.salesJobsEnqueue(name);");

@@ -39,10 +39,7 @@ function find(files: Map<string, string>, suffix: string): string {
 
 describe("java seed — datetime literals", () => {
   it("seed datetime string literals parse to Instant", async () => {
-    const seed = find(
-      await generateSystemFiles(SRC),
-      "/CatalogSeedRunner.java",
-    );
+    const seed = find(await generateSystemFiles(SRC), "/CatalogSeedRunner.java");
     expect(seed).toContain('Instant.parse("2024-01-01T00:00:00Z")');
     expect(seed).toContain("import java.time.Instant;");
   });

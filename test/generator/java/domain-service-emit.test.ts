@@ -59,7 +59,7 @@ async function files(): Promise<Map<string, string>> {
 
 describe("java generator — domainService", () => {
   it("emits a public final class with a private ctor and a public static method", async () => {
-    const svc = javaFile((await files()), `${ROOT}/domain/services/Pricing.java`);
+    const svc = javaFile(await files(), `${ROOT}/domain/services/Pricing.java`);
     expect(svc).toBeDefined();
     expect(svc!).toContain("public final class Pricing {");
     expect(svc!).toContain("private Pricing() {");
@@ -71,7 +71,7 @@ describe("java generator — domainService", () => {
   });
 
   it("imports the service into a calling aggregate", async () => {
-    const cart = javaFile((await files()), `${ROOT}/features/carts/Cart.java`)!;
+    const cart = javaFile(await files(), `${ROOT}/features/carts/Cart.java`)!;
     // The service shares the aggregate's package, so no import is needed.
     expect(cart).toContain("package com.loom.pricingapi.sales.domain;");
     expect(cart).not.toContain("import com.loom.pricingapi.sales.domain.Pricing;");
@@ -79,7 +79,7 @@ describe("java generator — domainService", () => {
   });
 
   it("renders a require as the DomainException guard shape", async () => {
-    const svc = javaFile((await files()), `${ROOT}/domain/services/Pricing.java`)!;
+    const svc = javaFile(await files(), `${ROOT}/domain/services/Pricing.java`)!;
     expect(svc).toMatch(/if \(!\(.*\)\) throw new DomainException\(/);
     expect(svc).toContain("return cart.subtotal();");
   });

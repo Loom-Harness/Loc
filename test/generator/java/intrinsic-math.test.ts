@@ -14,8 +14,8 @@
 
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../../_helpers/generate.js";
-import { parseString } from "../../_helpers/parse.js";
 import { javaFile } from "../../_helpers/java-layout.js";
+import { parseString } from "../../_helpers/parse.js";
 
 const SRC = `
 system Bank {

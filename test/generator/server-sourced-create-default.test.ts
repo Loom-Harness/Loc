@@ -223,7 +223,7 @@ const JAVA = (field: string, extra = "") => `
 describe("server-sourced create-path defaults — Java", () => {
   it("a now() default coalesces to Instant.now() in the create service", async () => {
     const files = await generateSystemFiles(JAVA("createdAt: datetime = now()"));
-    const svc = fileEndingWith(files, "orders/OrderService.java");
+    const svc = fileEndingWith(files, "/OrderService.java");
     expect(svc).toMatch(
       // The parse half is the GUARDED form since F19 (a malformed datetime is a
       // 422 naming the field, not a DateTimeParseException past every advice
@@ -236,7 +236,7 @@ describe("server-sourced create-path defaults — Java", () => {
     const files = await generateSystemFiles(
       JAVA("ownerId: string = currentUser.tenantId", "user { tenantId: string }"),
     );
-    const svc = fileEndingWith(files, "orders/OrderService.java");
+    const svc = fileEndingWith(files, "/OrderService.java");
     // The accessor is injected and bound in the create method (was undefined before).
     expect(svc).toMatch(/private final CurrentUserAccessor currentUserAccessor;/);
     expect(svc).toMatch(/var currentUser = currentUserAccessor\.user\(\);/);
@@ -247,7 +247,7 @@ describe("server-sourced create-path defaults — Java", () => {
 
   it("a now()-only default does NOT inject the user accessor", async () => {
     const files = await generateSystemFiles(JAVA("createdAt: datetime = now()"));
-    const svc = fileEndingWith(files, "orders/OrderService.java");
+    const svc = fileEndingWith(files, "/OrderService.java");
     expect(svc).not.toMatch(/CurrentUserAccessor/);
   });
 });

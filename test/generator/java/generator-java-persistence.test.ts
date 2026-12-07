@@ -77,7 +77,7 @@ async function files(): Promise<Map<string, string>> {
 
 describe("java generator — JPA mapping (S4)", () => {
   it("annotates the root against the schema the migrations create", async () => {
-    const order = javaFile((await files()), `${ROOT}/features/orders/Order.java`)!;
+    const order = javaFile(await files(), `${ROOT}/features/orders/Order.java`)!;
     expect(order).toContain('@Table(name = "orders", schema = "orders")');
     expect(order).toContain("    @EmbeddedId");
     expect(order).toContain(
@@ -86,7 +86,7 @@ describe("java generator — JPA mapping (S4)", () => {
   });
 
   it("maps enums STRING and flattens embedded value objects onto prefixed columns", async () => {
-    const order = javaFile((await files()), `${ROOT}/features/orders/Order.java`)!;
+    const order = javaFile(await files(), `${ROOT}/features/orders/Order.java`)!;
     expect(order).toContain("    @Enumerated(EnumType.STRING)");
     expect(order).toContain("    @Embedded");
     expect(order).toContain(
@@ -98,14 +98,14 @@ describe("java generator — JPA mapping (S4)", () => {
   });
 
   it("maps `X id` references as embedded id records over one column", async () => {
-    const order = javaFile((await files()), `${ROOT}/features/orders/Order.java`)!;
+    const order = javaFile(await files(), `${ROOT}/features/orders/Order.java`)!;
     expect(order).toContain(
       '    @AttributeOverride(name = "value", column = @Column(name = "customer"))',
     );
   });
 
   it("maps reference collections onto the association join table, ordered by the target FK id", async () => {
-    const order = javaFile((await files()), `${ROOT}/features/orders/Order.java`)!;
+    const order = javaFile(await files(), `${ROOT}/features/orders/Order.java`)!;
     expect(order).toContain(
       '    @CollectionTable(name = "order_tag_ids", schema = "orders", joinColumns = @JoinColumn(name = "order_id"))',
     );
@@ -147,7 +147,7 @@ describe("java generator — JPA mapping (S4)", () => {
 
 describe("java generator — repository triple (S4)", () => {
   it("domain port: save / findById / getById / findAll / delete + criterion reads", async () => {
-    const port = javaFile((await files()), `${ROOT}/features/orders/OrderRepository.java`)!;
+    const port = javaFile(await files(), `${ROOT}/features/orders/OrderRepository.java`)!;
     expect(port).toContain("@org.jmolecules.ddd.annotation.Repository");
     expect(port).toContain("public interface OrderRepository {");
     expect(port).toContain("Order save(Order aggregate);");
@@ -160,7 +160,7 @@ describe("java generator — repository triple (S4)", () => {
   });
 
   it("Spring Data interface renders the paged criterion reads as @Query JPQL", async () => {
-    const jpa = javaFile((await files()), `${ROOT}/features/orders/OrderJpaRepository.java`)!;
+    const jpa = javaFile(await files(), `${ROOT}/features/orders/OrderJpaRepository.java`)!;
     expect(jpa).toContain(
       // A criterion is reified as a Specification, so the interface also
       // extends the Specification executor.
@@ -179,7 +179,7 @@ describe("java generator — repository triple (S4)", () => {
   });
 
   it("impl maps the getById miss to AggregateNotFoundException", async () => {
-    const impl = javaFile((await files()), `${ROOT}/features/orders/OrderRepositoryImpl.java`)!;
+    const impl = javaFile(await files(), `${ROOT}/features/orders/OrderRepositoryImpl.java`)!;
     expect(impl).toContain("@Repository");
     expect(impl).toContain("public class OrderRepositoryImpl implements OrderRepository {");
     // getById now captures the optional (to log aggregate_loaded) then throws
@@ -276,7 +276,10 @@ system Shop {
 `;
 
   it("names the STRING mapping on the record components (default is ORDINAL → 23514)", async () => {
-    const vo = javaFile(await generateSystemFiles(VO_ENUM_SRC), `${ROOT}/domain/valueobjects/Rule.java`)!;
+    const vo = javaFile(
+      await generateSystemFiles(VO_ENUM_SRC),
+      `${ROOT}/domain/valueobjects/Rule.java`,
+    )!;
     expect(vo).toContain("@Enumerated(EnumType.STRING) Effect effect");
     expect(vo).toContain("@Enumerated(EnumType.STRING) Effect maybe");
     // A reserved-word enum persists through its generated codec instead.
@@ -285,7 +288,10 @@ system Shop {
   });
 
   it("maps an enum ARRAY component like the root array arm (by name, native array)", async () => {
-    const vo = javaFile(await generateSystemFiles(VO_ENUM_SRC), `${ROOT}/domain/valueobjects/Rule.java`)!;
+    const vo = javaFile(
+      await generateSystemFiles(VO_ENUM_SRC),
+      `${ROOT}/domain/valueobjects/Rule.java`,
+    )!;
     expect(vo).toContain(
       "@Enumerated(EnumType.STRING) @JdbcTypeCode(SqlTypes.ARRAY) List<Effect> effects",
     );

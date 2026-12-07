@@ -166,7 +166,7 @@ describe("RS-39 — an empty request body is `{}`; a parameterless command's bod
     // The hidden body leaves springdoc with no request body to read; the
     // method names the empty request the other four publish.
     const emptyBody = (name: string): string =>
-      `@io.swagger.v3.oas.annotations.parameters.RequestBody(content = @io.swagger.v3.oas.annotations.media.Content(schema = @io.swagger.v3.oas.annotations.media.Schema(implementation = com.loom.d.api.contract.${name}.class)))`;
+      `@io.swagger.v3.oas.annotations.parameters.RequestBody(content = @io.swagger.v3.oas.annotations.media.Content(schema = @io.swagger.v3.oas.annotations.media.Schema(implementation = com.loom.d.platform.web.${name}.class)))`;
     expect(controller).not.toContain(emptyBody("CloseOrderRequest"));
     expect(workflows).toContain(emptyBody("HousekeepingRequest"));
     expect(fileEndingWith(m, "ApiExceptionAdvice.java")).toContain(

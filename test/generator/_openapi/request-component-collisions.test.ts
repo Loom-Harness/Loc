@@ -35,8 +35,8 @@ import {
 } from "../../../src/generator/_openapi/request-component-names.js";
 import { elixirOperationsText } from "../../_helpers/elixir-openapi-ops.js";
 import { generateSystemFiles } from "../../_helpers/generate.js";
-import { nodeFile } from "../../_helpers/node-layout.js";
 import { javaFile } from "../../_helpers/java-layout.js";
+import { nodeFile } from "../../_helpers/node-layout.js";
 
 // `operation schedule` on `WorkOrder` + `workflow scheduleWorkOrder`: the
 // F-026 reproduction, verbatim from https://github.com/Loom-Harness/Loc/tree/cadbe3ba12fb833565704cb9d628c8f41b2090a8/eval-fieldops/repro/f026.
@@ -473,8 +473,8 @@ describe("java request components (F-026)", () => {
   const JAVA_CLEAN = JAVA_COLLIDES.replaceAll("scheduleWorkOrder", "bookWorkOrder");
 
   const SRC_ROOT = "api/src/main/java/com/loom/api";
-  const AGG_REQ = `${SRC_ROOT}/features/workorders/ScheduleWorkOrderRequest.java`;
-  const WF_REQ = `${SRC_ROOT}/application/workflows/ScheduleWorkOrderRequest.java`;
+  const AGG_REQ = `${SRC_ROOT}/work/application/requests/ScheduleWorkOrderRequest.java`;
+  const WF_REQ = `${SRC_ROOT}/work/application/ScheduleWorkOrderRequest.java`;
 
   it("publishes each colliding record under an owner-qualified name, keeping the class name", async () => {
     const files = await generateSystemFiles(JAVA_COLLIDES);
@@ -505,7 +505,7 @@ describe("java request components (F-026)", () => {
   it("leaves a non-colliding record's published name alone", async () => {
     const files = await generateSystemFiles(JAVA_CLEAN);
     const agg = javaFile(files, AGG_REQ);
-    const wf = javaFile(files, `${SRC_ROOT}/application/workflows/BookWorkOrderRequest.java`);
+    const wf = javaFile(files, `${SRC_ROOT}/work/application/BookWorkOrderRequest.java`);
     expect(agg).toBeDefined();
     expect(wf).toBeDefined();
     // No collision => no qualification, and so no annotation and no import: the

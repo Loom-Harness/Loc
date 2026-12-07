@@ -120,9 +120,14 @@ describe("A — a unit-test body may name a second aggregate", () => {
     expect(src).toContain("Ship.Create(");
   });
 
-  it("java imports the sibling aggregate's root class", async () => {
-    const src = fileEndingWith(await generateSystemFiles(SIBLING("java")), "DockTests.java");
-    expect(src).toMatch(/import [\w.]+\.Ship;/);
+  it("java names the sibling aggregate's root class from the context's own domain package", async () => {
+    // Both aggregates sit in one context, so the tests and `Ship` share the
+    // `<ctx>.domain` package: the class is in scope with no import.
+    const files = await generateSystemFiles(SIBLING("java"));
+    const src = fileEndingWith(files, "DockTests.java");
+    const pkg = (t: string) => /^package (.+);$/m.exec(t)?.[1];
+    expect(pkg(src)).toBeDefined();
+    expect(pkg(src)).toBe(pkg(fileEndingWith(files, "/Ship.java")));
     expect(src).toContain("Ship.create(");
   });
 

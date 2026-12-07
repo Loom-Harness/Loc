@@ -116,9 +116,7 @@ describe("java errors[] pointer is RFC 6901", () => {
 
   it("the validator still pushes the java-notation nested path (the converter's input)", async () => {
     const files = await generateSystemFiles(SOURCE);
-    const validator = [...files.entries()].find(([p]) =>
-      p.endsWith("/CreateOrderValidator.java"),
-    );
+    const validator = [...files.entries()].find(([p]) => p.endsWith("/CreateOrderValidator.java"));
     expect(validator).toBeDefined();
     // Unchanged on purpose: Spring's BindingResult owns this notation, and the
     // conversion happens once, at the envelope.

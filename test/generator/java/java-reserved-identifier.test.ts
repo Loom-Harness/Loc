@@ -45,8 +45,8 @@
 
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../../_helpers/generate.js";
-import { platformSource } from "../../fixtures/corpus/backends.js";
 import { javaFile } from "../../_helpers/java-layout.js";
+import { platformSource } from "../../fixtures/corpus/backends.js";
 
 /** Every position the `loom.java-reserved-identifier-unsupported` gate used to
  *  refuse, in one model: aggregate field (scalar / bool / money / VO / VO array
@@ -110,7 +110,7 @@ async function javaFiles(): Promise<Map<string, string>> {
 }
 
 const file = async (path: string): Promise<string> => {
-  const f = javaFile((await javaFiles()), path);
+  const f = javaFile(await javaFiles(), path);
   expect(f, `${path} was not emitted`).toBeTruthy();
   return f!;
 };

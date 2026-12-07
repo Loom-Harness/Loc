@@ -37,13 +37,13 @@ describe("java generator — embedded-SPA fullstack mount", () => {
   });
 
   it("controllers move under /api and the Location header carries the prefix", async () => {
-    const c = javaFile((await files()), `${ROOT}/features/products/ProductsController.java`)!;
+    const c = javaFile(await files(), `${ROOT}/features/products/ProductsController.java`)!;
     expect(c).toContain('@RequestMapping("/api/products")');
     expect(c).toContain('URI.create("/api/products/" + id.value())');
   });
 
   it("emits SpaWebConfig with the / forward and the index.html fallback resolver", async () => {
-    const cfg = javaFile((await files()), `${ROOT}/config/SpaWebConfig.java`)!;
+    const cfg = javaFile(await files(), `${ROOT}/config/SpaWebConfig.java`)!;
     expect(cfg).toContain('registry.addViewController("/").setViewName("forward:/index.html");');
     expect(cfg).toContain('registry.addResourceHandler("/**")');
     expect(cfg).toContain('System.getenv().getOrDefault("UI_DIR", "/app/ui")');

@@ -89,7 +89,7 @@ system FieldOps {
 const BACKENDS: { platform: string; file: string; dangling: string }[] = [
   { platform: "node", file: "ops/job.ts", dangling: "Technicians.get(assignTo)" },
   { platform: "dotnet", file: "Domain/Jobs/Job.cs", dangling: "Technicians.Get(assignTo)" },
-  { platform: "java", file: "jobs/Job.java", dangling: "Technicians.get(assignTo)" },
+  { platform: "java", file: "/Job.java", dangling: "Technicians.get(assignTo)" },
   { platform: "python", file: "domain/job.py", dangling: "Technicians.get(assign_to)" },
   { platform: "elixir", file: "lib/api/ops.ex", dangling: "technicians.get(assign_to)" },
 ];

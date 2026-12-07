@@ -182,7 +182,7 @@ const OP_DETAIL: Record<Platform, { file: string; at: RegExp }> = {
     at: /ForbiddenException\("(Forbidden: currentUser\.level > 2)"\)/,
   },
   java: {
-    file: "items/ItemService.java",
+    file: "/ItemService.java",
     at: /ForbiddenException\("(Forbidden: currentUser\.level > 2)"\)/,
   },
   // The domain context module `s.ex` carries the guard tuple.
@@ -333,7 +333,7 @@ const FIND_DETAIL: Record<Platform, { file: string; at: RegExp }> = {
     at: /ForbiddenException\("(Forbidden: find byId)"\)/,
   },
   java: {
-    file: "items/ItemsController.java",
+    file: "/ItemsController.java",
     at: /ForbiddenException\("(Forbidden: find byId)"\)/,
   },
   elixir: {

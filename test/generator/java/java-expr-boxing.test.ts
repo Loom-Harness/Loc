@@ -69,7 +69,7 @@ const COND = "jsvc/src/main/java/com/loom/jsvc/features/conds/Cond.java";
 const WORKFLOWS = "jsvc/src/main/java/com/loom/jsvc/application/workflows/ShopWorkflows.java";
 
 async function file(path: string): Promise<string> {
-  const text = javaFile((await generateSystemFiles(SRC)), path);
+  const text = javaFile(await generateSystemFiles(SRC), path);
   expect(text, `${path} not emitted`).toBeDefined();
   return text as string;
 }

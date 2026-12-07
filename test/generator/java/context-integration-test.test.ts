@@ -46,7 +46,10 @@ describe("java: context integration test emission (Phase 3b)", () => {
   });
 
   it("renders create→save, find→findById().orElseThrow(), and the assertion", async () => {
-    const f = javaFile(await generateSystemFiles(SRC), "api/src/test/java/com/loom/api/OrderingIntegrationTests.java")!;
+    const f = javaFile(
+      await generateSystemFiles(SRC),
+      "api/src/test/java/com/loom/api/OrderingIntegrationTests.java",
+    )!;
     expect(f).toMatch(/var o = Order\.create\([^)]*\);/);
     expect(f).toContain("orderRepository.save(o);");
     expect(f).toContain("var found = orderRepository.findById(o.id()).orElseThrow();");

@@ -190,7 +190,7 @@ describe("matched op result — java", () => {
       "LedgerWorkflows.java",
     ]);
     for (const [p, c] of bodies) {
-      expect(c, p).toContain("import com.loom.d.features.accounts.intOrInsufficient_Insufficient;");
+      expect(c, p).toContain("import com.loom.d.ledger.domain.intOrInsufficient_Insufficient;");
     }
   });
 

@@ -77,7 +77,7 @@ async function files(): Promise<Map<string, string>> {
 
 describe("java document-shape retrievals (in-memory hydrate-then-filter)", () => {
   async function impl(): Promise<string> {
-    return javaFile((await files()), `${ROOT}/features/products/ProductRepositoryImpl.java`)!;
+    return javaFile(await files(), `${ROOT}/features/products/ProductRepositoryImpl.java`)!;
   }
 
   it("emits both run<Name> overloads (no throw)", async () => {
@@ -113,7 +113,7 @@ describe("java document-shape retrievals (in-memory hydrate-then-filter)", () =>
 
 describe("java event-sourced retrievals (fold-all then filter in memory)", () => {
   async function impl(): Promise<string> {
-    return javaFile((await files()), `${ROOT}/features/accounts/AccountRepositoryImpl.java`)!;
+    return javaFile(await files(), `${ROOT}/features/accounts/AccountRepositoryImpl.java`)!;
   }
 
   it("emits both run<Name> overloads folding through findAll() (no throw)", async () => {

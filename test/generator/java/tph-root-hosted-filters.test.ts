@@ -19,8 +19,8 @@
 
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../../_helpers/generate.js";
-import { corpusSourceFor } from "../../fixtures/corpus/harness.js";
 import { javaFile } from "../../_helpers/java-layout.js";
+import { corpusSourceFor } from "../../fixtures/corpus/harness.js";
 
 const ROOT = "d/src/main/java/com/loom/d";
 

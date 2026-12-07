@@ -48,3 +48,9 @@ export function javaFile(files: ReadonlyMap<string, string>, legacy: string): st
 export function hasJavaFile(files: ReadonlyMap<string, string>, legacy: string): boolean {
   return javaPath(files, legacy) !== undefined;
 }
+
+/** The text at a path of any backend's tree: a java source path resolves by
+ *  what the class is (see `javaFile`), every other path is read exactly. */
+export function fileAt(files: ReadonlyMap<string, string>, path: string): string | undefined {
+  return /\/src\/(?:main|test)\/java\//.test(path) ? javaFile(files, path) : files.get(path);
+}

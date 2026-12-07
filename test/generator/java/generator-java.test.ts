@@ -51,14 +51,20 @@ describe("java generator — project shell (S1)", () => {
   });
 
   it("emits Application.java under the base package", async () => {
-    const app = javaFile((await files()), "shop_api/src/main/java/com/loom/shopapi/Application.java")!;
+    const app = javaFile(
+      await files(),
+      "shop_api/src/main/java/com/loom/shopapi/Application.java",
+    )!;
     expect(app).toContain("package com.loom.shopapi;");
     expect(app).toContain("@SpringBootApplication");
     expect(app).toContain("SpringApplication.run(Application.class, args);");
   });
 
   it("emits /health (static) and /ready (DB-aware) probes", async () => {
-    const health = javaFile(await files(), "shop_api/src/main/java/com/loom/shopapi/api/HealthController.java")!;
+    const health = javaFile(
+      await files(),
+      "shop_api/src/main/java/com/loom/shopapi/api/HealthController.java",
+    )!;
     expect(health).toContain('@GetMapping("/health")');
     expect(health).toContain('@GetMapping("/ready")');
     expect(health).toContain("dataSource.getConnection()");
