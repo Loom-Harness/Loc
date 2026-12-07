@@ -123,7 +123,7 @@ system ProjectionAggFilters {
         name: string
       }
       // Who may found a tenant: the registry's create is the root-org create.
-      policy { write Organization requires currentUser.role == "admin" }
+      policy { write Organization requires currentUser.role == "agent" }
     }
   }
 
