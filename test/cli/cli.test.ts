@@ -60,7 +60,7 @@ describe("CLI", () => {
     // `src/system/manifest.ts`).  No `LICENSE`: the licence belongs to
     // `ddd new`, the command that OWNS the project shell
     // (test/system/generation-defaults.test.ts § G9).
-    expect(real.stdout).toMatch(/Wrote 70 file\(s\)/);
+    expect(real.stdout).toMatch(/Wrote 71 file\(s\)/);
 
     // A dry run over the up-to-date tree must classify everything as
     // unchanged — 0 would-writes, matching what a real re-run does.
@@ -130,7 +130,7 @@ describe("CLI", () => {
     const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "loom-inc-"));
     const first = runCli(["generate", "system", example, "-o", tmp]);
     expect(first.status).toBe(0);
-    expect(first.stdout).toMatch(/Wrote 70 file\(s\)/);
+    expect(first.stdout).toMatch(/Wrote 71 file\(s\)/);
     // Capture mtimes after the first run so we can verify the second
     // run doesn't re-touch anything.
     const sample = path.join(tmp, proj, "domain", "order.ts");

@@ -59,7 +59,7 @@ describe("unknown-type hint candidates are declared types, not every named node"
     const { errors } = await parseString(`
       context C {
         valueobject Cost { amount: decimal }
-        aggregate A with crudish { m: Monye  name: string }
+        aggregate A with crudish { m: Cosst  name: string }
         repository As for A { }
       }
     `);

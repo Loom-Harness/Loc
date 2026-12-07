@@ -96,7 +96,7 @@ describe("loom.unknown-primitive-member — invented member read on a primitive"
     expect(text).toMatch(/'amount' is not a member of 'money'/);
     expect(text).toMatch(/'money' is a PRIMITIVE — a precise decimal/);
     expect(text).toMatch(/no '\.amount' and no '\.currency'/);
-    expect(text).toMatch(/valueobject Cost \{ amount: money currency: string \}/);
+    expect(text).toMatch(/type the field with the built-in 'Money'/);
   });
 
   it("flags the never-firing invariant — the shape that made this worth a gate", async () => {

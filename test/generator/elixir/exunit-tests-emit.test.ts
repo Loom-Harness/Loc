@@ -149,7 +149,7 @@ system G {
   it("vanilla: emits a validating value-object constructor + enforces it in base_changeset (F5)", async () => {
     const files = await generateSystemFiles(FIXTURE);
     // The VO module runs its invariant in a schemaless changeset.
-    const vo = findFile(files, /van_api\/lib\/van_api\/selling\/money\.ex$/);
+    const vo = findFile(files, /van_api\/lib\/van_api\/selling\/cost\.ex$/);
     expect(vo).toContain("defmodule VanApi.Selling.Cost do");
     expect(vo).toContain("@types %{amount: :decimal, currency: :string}");
     expect(vo).toContain(

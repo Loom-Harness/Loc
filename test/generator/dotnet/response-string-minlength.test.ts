@@ -127,6 +127,6 @@ describe("dotnet — a response string publishes no length bound it cannot keep"
     // and would carry the same phantom bound.
     const responses = await emitted("Customers/Responses/CustomerResponses.cs");
     const money = responses.slice(responses.indexOf("record CostResponse("));
-    expect(money).toContain("[property: Required(AllowEmptyStrings = true)] string CurrencyCode");
+    expect(money).toContain("[property: Required(AllowEmptyStrings = true)] string Currency");
   });
 });

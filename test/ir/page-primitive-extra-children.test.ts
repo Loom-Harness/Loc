@@ -33,12 +33,10 @@ const wrap = (uiBody: string) => `
 system Demo {
   subdomain S {
     context C {
-      valueobject Cost {
-        amount: decimal
-        currency: string
-      }
+      valueobject Stat { label: string  count: int }
       aggregate Customer {
         name: string
+        price: Money?
         operation archive() { }
       }
       repository Customers for Customer { }
@@ -113,7 +111,7 @@ describe("loom.page-primitive-extra-children — the gate", () => {
     ['EnumBadge { "x", "dropped" }', "EnumBadge"],
     ['Image { "/a.png", "/dropped.png", alt: "a" }', "Image"],
     ['Text { "keep", Badge { "dropped" } }', "Text"],
-    ['Cost { 10, "dropped" }', "Cost"],
+    ['Money { 10, "dropped" }', "Money"],
     ['Heading { "H", "dropped" }', "Heading"],
     ['Anchor { "L", "dropped", to: "/x" }', "Anchor"],
     ['Alert { "msg", "dropped" }', "Alert"],
@@ -224,15 +222,16 @@ describe("loom.page-primitive-extra-children — what it must NOT flag", () => {
   });
 
   it("POSITIVE CONTROL: a value object sharing a primitive's NAME is not the primitive", async () => {
-    // `Cost(9.99, "USD").currency` in `web/src/examples/expression-showcase.ddd`
-    // constructs the VO `Cost`; the walker hands the whole member access to
-    // `emitExpr` and never dispatches the `Cost` PRIMITIVE.  Reading it as one
-    // rejected shipped source over an arity that does not apply to it.
+    // `Stat("a", 1).label` constructs the VO `Stat`; the walker hands the whole
+    // member access to `emitExpr` and never dispatches the `Stat` PRIMITIVE.
+    // Reading it as one rejected shipped source over an arity that does not
+    // apply to it.  (`Money` itself is built in and cannot be redeclared, so
+    // the control uses another primitive's name.)
     expect(
       await codes(`
         page X {
           route: "/x"
-          body: Stat { "vo", Cost(9.99, "USD").currency }
+          body: Stat { "vo", Stat("a", 1).label }
         }
       `),
     ).not.toContain(CODE);

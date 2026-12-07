@@ -8,7 +8,7 @@
 // contexts into one synthetic `merged` context to emit the shared domain
 // files.  A naive `flatMap` then carried one copy of each ambient type
 // per hosted context, producing duplicate top-level declarations —
-// `export const currencyValues = [...] as const` twice — which the Hono
+// `export const currencyCodeValues = [...] as const` twice — which the Hono
 // bundler rejects with "Multiple exports with the same name".
 //
 // This reproduces the Acme ERP playground failure (coreApi hosts five
@@ -78,7 +78,7 @@ describe("multi-context Hono deployable — ambient root types are emitted once"
     // `text(col, { enum: <Enum>Values })` — the TEXT the migration actually
     // creates — rather than `pgEnum(...)`, which claimed a `CREATE TYPE` no
     // migration emits.  The dedupe this test guards is unchanged.
-    expect(countExports(schema, "const currencyValues")).toBe(1);
+    expect(countExports(schema, "const currencyCodeValues")).toBe(1);
   });
 
   it("emits the ambient value object exactly once in domain/value-objects.ts", async () => {

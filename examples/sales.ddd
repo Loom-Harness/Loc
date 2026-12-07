@@ -26,6 +26,11 @@ context Sales {
   aggregate Product with crudish {
     sku: string check skuIsRequired: sku.trim().length > 0
     price: Money
+    invariant priceCannotBeNegative: price.amount >= money("0")
+
+    test "negative price rejected" {
+      expect(Product.create(sku: "S-1", price: Money { amount: -1.0, currency: USD })).toThrow()
+    }
   }
 
   aggregate Order with crudish {
@@ -76,12 +81,13 @@ context Sales {
 
     test "money literal builds" {
       let m = Money { amount: 10.5, currency: USD }
-      expect(m.amount).toBe(10.5)
+      expect(m.amount).toBe(money("10.5"))
       expect(m.currency).toBe("USD")
     }
 
-    test "negative money rejected" {
-      expect(Money { amount: -1.0, currency: USD }).toThrow()
+    test "money carries a second currency" {
+      let n = Money { amount: 3.25, currency: EUR }
+      expect(n.currency).toBe("EUR")
     }
   }
 

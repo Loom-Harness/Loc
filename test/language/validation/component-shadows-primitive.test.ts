@@ -23,7 +23,7 @@
 // user's module").  The component arm was simply missing.
 //
 // D-PAGE-PRIMITIVE-SHADOW records why the ruling is COMPONENTS ONLY: a
-// `valueobject Cost` does not shadow the `Cost` primitive (the primitive
+// `valueobject Money` does not shadow the `Money` primitive (the primitive
 // still wins, and its own arity gate still fires), and refusing it would reject
 // `web/src/examples/sales-system.ddd`, which declares exactly that.
 // ---------------------------------------------------------------------------
@@ -36,8 +36,7 @@ const CODE = "loom.component-shadows-stdlib";
 const uiWith = (decls: string, body: string): string => `
 system S {
   subdomain Sales { context Orders {
-    valueobject Cost { amount: decimal  currency: string }
-    aggregate Order { code: string  derived display: string = code }
+    aggregate Order { code: string  price: Money?  derived display: string = code }
     repository Orders for Order { }
   } }
   api SalesApi from Sales
@@ -94,20 +93,20 @@ describe("loom.component-shadows-stdlib", () => {
 
   it("a `valueobject` sharing a primitive name is NOT refused", async () => {
     // The scope line of D-PAGE-PRIMITIVE-SHADOW, asserted rather than asserted
-    // in prose: `Cost` is both a walker primitive and a value object in the
+    // in prose: `Money` is both a walker primitive and a value object in the
     // shipped `sales-system.ddd`.  The fixture above declares it in every case,
     // so a widening of this gate to value objects fails HERE, not only in the
     // examples corpus.
-    const src = uiWith("", `Cost(10)`);
+    const src = uiWith("", `Money(10)`);
     expect(await codes(src)).not.toContain(CODE);
   });
 
   it("the primitive's own gates still apply to the shadowed name", async () => {
     // The premise of the ruling: the PRIMITIVE wins the call, which is why the
     // component is dead — so the primitive's arity gate must still be the one
-    // that fires on a bad call.  If a `valueobject Cost` were capturing the
+    // that fires on a bad call.  If a `valueobject Money` were capturing the
     // name, this would come back clean.
-    const src = uiWith("", `Cost { 10, "dropped" }`);
+    const src = uiWith("", `Money { 10, "dropped" }`);
     expect(await codes(src)).toContain("loom.page-primitive-extra-children");
   });
 });

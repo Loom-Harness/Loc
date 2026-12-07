@@ -398,9 +398,9 @@ aggregate Cover {
 9:23 error: 'amount' is not a member of 'money'. 'money' is a PRIMITIVE — a precise
 decimal (decimal.js / decimal / BigDecimal / Decimal per backend), not a record: it
 carries an amount and nothing else, so it has no '.amount' and no '.currency' to read.
-Available on 'money': abs, min, max, round, floor, ceil. Compare or arithmetic the
-value directly ('limit > deductible'); if you wanted a record, declare one and use it
-as the field's type — 'valueobject Money { amount: money currency: string }'.
+Available on 'money': abs, min, max, round, floor, ceil, format. Compare or arithmetic the
+value directly ('limit > deductible'); if you wanted an amount with its currency, type
+the field with the built-in 'Money' ('{ amount: money, currency: Currency }').
 ```
 
 Left un-rejected it reached the emitters verbatim — node `this._m.amount`, .NET `this.M.Amount`, Java `this.m.amount()` (all three fail the generated project's own compile), but python `self._m.amount` on a `Decimal` and elixir `record.m.amount` on a `Decimal` struct compile fine and blow up at request time, which turned the invariant into a rule that can never fire. Write the comparison on the values themselves:

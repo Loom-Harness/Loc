@@ -109,7 +109,7 @@ describe("HEEx form — value-object field renders as plain leaf inputs", () => 
     const leaf = heex
       .split("<.input ")
       .find((tag) => tag.startsWith('name={@form[:price].name <> "[currency]"}'));
-    expect(leaf).toContain('type="select" label="CurrencyCode" options={["USD", "EUR", "GBP"]}');
+    expect(leaf).toContain('type="select" label="Currency" options={["USD", "EUR", "GBP"]}');
   });
 
   it("an optional `Cost?` field renders no <.inputs_for> either (absence)", async () => {

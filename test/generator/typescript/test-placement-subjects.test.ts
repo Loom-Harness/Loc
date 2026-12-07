@@ -32,14 +32,14 @@ const file = (files: Map<string, string>, suffix: string): string | undefined =>
 };
 
 describe("Hono: value-object + domain-service unit-test emission", () => {
-  it("emits domain/money.test.ts importing the VO from ./value-objects", async () => {
+  it("emits domain/cost.test.ts importing the VO from ./value-objects", async () => {
     const files = await generateSystemFiles(
       system({
         voTest: `test "neg" { expect(Cost { amount: -1.0, currency: "USD" }).toThrow() }`,
       }),
     );
-    const vo = file(files, "domain/money.test.ts");
-    expect(vo, "expected domain/money.test.ts").toBeDefined();
+    const vo = file(files, "domain/cost.test.ts");
+    expect(vo, "expected domain/cost.test.ts").toBeDefined();
     expect(vo).toContain('import { Cost } from "./value-objects";');
     expect(vo).toContain('describe("Cost"');
     expect(vo).toContain("expectDomainRejection(() => { new Cost(");
@@ -57,7 +57,7 @@ describe("Hono: value-object + domain-service unit-test emission", () => {
 
   it("emits nothing when no VO/service test is declared", async () => {
     const files = await generateSystemFiles(system({}));
-    expect(file(files, "domain/money.test.ts")).toBeUndefined();
+    expect(file(files, "domain/cost.test.ts")).toBeUndefined();
     expect(file(files, "domain/pricing.test.ts")).toBeUndefined();
   });
 
@@ -68,7 +68,7 @@ describe("Hono: value-object + domain-service unit-test emission", () => {
           voTest: `test "neg" { expect(Cost { amount: -1.0, currency: "USD" }).toThrow() }`,
         }),
       ),
-      "domain/money.test.ts",
+      "domain/cost.test.ts",
     );
     const hoisted = file(
       await generateSystemFiles(
@@ -76,7 +76,7 @@ describe("Hono: value-object + domain-service unit-test emission", () => {
           ctx: `test "neg" for Cost { expect(Cost { amount: -1.0, currency: "USD" }).toThrow() }`,
         }),
       ),
-      "domain/money.test.ts",
+      "domain/cost.test.ts",
     );
     expect(hoisted).toBe(nested);
   });

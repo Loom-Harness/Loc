@@ -49,7 +49,9 @@ describe("python schema emission", () => {
     // Index name keys off the real FK column, matching the migration.
     expect(schema).toContain('Index("order_lines_order_id_idx", "order_id")');
     // VO fields flatten to prefixed columns.
-    expect(schema).toContain("    unit_price_amount: Mapped[Decimal] = mapped_column(Numeric)");
+    expect(schema).toContain(
+      "    unit_price_amount: Mapped[Decimal] = mapped_column(Numeric(19, 4))",
+    );
     expect(schema).toContain("    unit_price_currency: Mapped[str] = mapped_column(Text)");
   });
 
@@ -91,7 +93,7 @@ describe("python repository emission", () => {
     const repo = files.get("api/app/db/repositories/order_repository.py")!;
     expect(repo).toContain("status=OrderStatus(row.status),");
     expect(repo).toContain(
-      "unit_price=Money(float(row.unit_price_amount), row.unit_price_currency),",
+      "unit_price=Money(row.unit_price_amount, Currency(row.unit_price_currency)),",
     );
     // Ref collection loads join rows ordered by the target FK id and brands ids.
     expect(repo).toContain(".order_by(OrderWatchersRow.customer_id)");
@@ -153,7 +155,7 @@ describe("python repository emission", () => {
   it("decimal domain floats persist via a Decimal(str(…)) round-trip", async () => {
     const files = await build();
     const repo = files.get("api/app/db/repositories/order_repository.py")!;
-    expect(repo).toContain('"unit_price_amount": Decimal(str(child.unit_price.amount)),');
+    expect(repo).toContain('"unit_price_amount": child.unit_price.amount,');
   });
 
   it("to_wire projects the canonical wire shape with nested parts + ISO datetimes", async () => {
@@ -165,7 +167,7 @@ describe("python repository emission", () => {
     expect(repo).toContain('"lines": [self._wire_order_line(__e) for __e in root.lines],');
     // Derived VO rides the wire as a nested object.
     expect(repo).toContain(
-      '"total": {"amount": root.total.amount, "currency": root.total.currency},',
+      '"total": {"amount": money_str(root.total.amount), "currency": root.total.currency},',
     );
     expect(repo).toContain("def _wire_order_line(self, e: OrderLine) -> dict[str, object]:");
   });

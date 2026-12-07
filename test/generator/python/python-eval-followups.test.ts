@@ -57,16 +57,16 @@ describe("B-A3a — a value-object workflow-state field agrees with its columns"
   it("gives the state row a property pair over the flattened leaf columns", () => {
     const schema = file("/app/db/schema.py");
     const row = schema.slice(schema.indexOf("class BillingRow(Base):"));
-    expect(row).toContain("    total_amount: Mapped[Decimal] = mapped_column(Numeric)");
+    expect(row).toContain("    total_amount: Mapped[Decimal] = mapped_column(Numeric(19, 4))");
     expect(row).toContain(
       [
         "    @property",
         "    def total(self) -> Money:",
-        "        return Money(float(self.total_amount), self.total_currency)",
+        "        return Money(self.total_amount, Currency(self.total_currency))",
         "",
         "    @total.setter",
         "    def total(self, value: Money) -> None:",
-        "        self.total_amount = Decimal(str(value.amount))",
+        "        self.total_amount = value.amount",
         "        self.total_currency = value.currency",
       ].join("\n"),
     );
@@ -77,16 +77,16 @@ describe("B-A3a — a value-object workflow-state field agrees with its columns"
     // Optional value object: absent when its probe column is null.
     expect(row).toContain("    def alt(self) -> Money | None:");
     expect(row).toContain(
-      "        self.alt_amount = (Decimal(str(value.amount)) if value is not None else None)",
+      "        self.alt_amount = (value.amount if value is not None else None)",
     );
-    expect(schema).toContain("from app.domain.value_objects import Addr, Geo, Money");
+    expect(schema).toContain("from app.domain.value_objects import Addr, Currency, Geo, Money");
     expect(schema).toContain("from app.db.wire import required");
   });
 
   it("allocates the leaf columns, not a string for the value object", () => {
     const dispatch = file("/app/dispatch.py");
     expect(dispatch).toContain(
-      'state = BillingRow(order_id=__key, total_amount=Decimal("0"), total_currency="", ship_line1="", ship_geo_lat=Decimal("0"), ship_geo_lng=Decimal("0"))',
+      'state = BillingRow(order_id=__key, total_amount=Decimal("0"), total_currency=Currency.AED, ship_line1="", ship_geo_lat=Decimal("0"), ship_geo_lng=Decimal("0"))',
     );
     expect(dispatch).not.toContain('total=""');
     expect(dispatch).not.toContain('ship=""');

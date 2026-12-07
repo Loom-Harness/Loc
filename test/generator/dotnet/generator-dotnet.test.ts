@@ -42,7 +42,7 @@ describe(".NET generator", () => {
     expect(keys).toContain("Domain/Orders/Order.cs");
     expect(keys).toContain("Domain/Orders/OrderLine.cs");
     expect(keys).toContain("Domain/Orders/IOrderRepository.cs");
-    expect(keys).toContain("Domain/ValueObjects/Cost.cs");
+    expect(keys).toContain("Domain/ValueObjects/Money.cs");
     expect(keys).toContain("Domain/Enums/OrderStatus.cs");
     expect(keys).toContain("Domain/Events/OrderConfirmed.cs");
     expect(keys).toContain("Infrastructure/Persistence/AppDbContext.cs");
@@ -112,10 +112,11 @@ describe(".NET generator", () => {
     const tests = files.get("Tests/Sales.Tests/Orders/OrderTests.cs")!;
     expect(tests).toMatch(/using Xunit;/);
     expect(tests).toMatch(/\[Fact\(DisplayName = "money literal builds"\)\]/);
-    // sales.ddd's only `toThrow()` is a Cost literal: a value object's
-    // invariant throws `ValueObjectInvariantException`, and xUnit's
-    // `Assert.Throws<T>` matches the exact type.
-    expect(tests).toMatch(/Assert\.Throws<ValueObjectInvariantException>/);
+    // sales.ddd's only `toThrow()` is `Product.create` against the
+    // `price.amount >= money("0")` invariant: an aggregate invariant is not a
+    // value-object invariant, so xUnit gets `Assert.ThrowsAny<Exception>`.
+    const productTests = files.get("Tests/Sales.Tests/Products/ProductTests.cs")!;
+    expect(productTests).toMatch(/Assert\.ThrowsAny<Exception>/);
     const testCsproj = files.get("Tests/Sales.Tests/Sales.Tests.csproj")!;
     expect(testCsproj).toMatch(/Microsoft\.NET\.Test\.Sdk/);
     expect(testCsproj).toMatch(/<PackageReference Include="xunit"/);

@@ -32,10 +32,10 @@ const get = (files: Map<string, string>, suffix: string): string | undefined =>
   [...files.entries()].find(([p]) => p.endsWith(suffix))?.[1];
 
 describe("python: value-object + domain-service unit tests", () => {
-  it("emits tests/test_money.py importing the VO", async () => {
+  it("emits tests/test_cost.py importing the VO", async () => {
     const files = await generateSystemFiles(SRC);
-    const vo = get(files, "tests/test_money.py");
-    expect(vo, "test_money.py").toBeDefined();
+    const vo = get(files, "tests/test_cost.py");
+    expect(vo, "test_cost.py").toBeDefined();
     expect(vo).toContain("from app.domain.value_objects import Cost");
     expect(vo).toContain("def test_rejects_negative(_title: str)");
   });

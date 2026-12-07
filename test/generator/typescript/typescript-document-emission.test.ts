@@ -44,7 +44,7 @@ describe("Hono/Drizzle document-persistence emission (normalised(false))", () =>
     expect(repo).toContain("Cart._rehydrate({");
     expect(repo).toContain("items: (d.items ?? []).map((x) => cartItemFromDoc(x))");
     expect(repo).toContain(
-      "unitPrice: new Money(Number(d.unitPrice.amount), d.unitPrice.currency)",
+      "unitPrice: new Money(new Decimal(d.unitPrice.amount), d.unitPrice.currency as Currency)",
     );
     // version is CAS-bumped on update (versioned is default-on): the guarded
     // UPDATE conditions on the expected version and a lost race (0 rows) raises
@@ -68,7 +68,9 @@ describe("Hono/Drizzle document-persistence emission (normalised(false))", () =>
   it("reuses the unchanged toWire (wire contract independent of saving shape)", () => {
     const repo = files.get("db/repositories/cart-repository.ts")!;
     expect(repo).toContain("toWire(root: Cart): unknown {");
-    expect(repo).toContain("total: { amount: root.total.amount, currency: root.total.currency }");
+    expect(repo).toContain(
+      "total: { amount: root.total.amount.toFixed(4), currency: root.total.currency as string }",
+    );
   });
 
   it("leaves the sibling normalised aggregate on the table-tree path", () => {

@@ -453,7 +453,7 @@ describe("scaffoldDetails — aggregate read view + related cards", () => {
       'KeyValueRow(label(Order.reference), Text(data.reference), testid: "orders-detail-reference")',
     );
     expect(src).toContain('KeyValueRow("Total Amount", Text(data.total.amount))');
-    expect(src).toContain('KeyValueRow("Total CurrencyCode", Text(data.total.currency))');
+    expect(src).toContain('KeyValueRow("Total Currency", Text(data.total.currency))');
     // related collection → a framed table card over data.lines
     expect(src).toContain("Heading(label(Order.lines), level: 4)");
     expect(src).toContain("Column(label(OrderLine.sku), row => Text(row.sku))");

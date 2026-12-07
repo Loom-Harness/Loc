@@ -111,9 +111,9 @@ describe("dotnet — a required VALUE-TYPE member is actually enforced", () => {
     );
     expect(create).toContain("[Required] CostRequest Price");
     expect(create).not.toContain("[property: JsonRequired] [Required] CostRequest Price");
-    expect(money).toContain("[Required(AllowEmptyStrings = true)] string CurrencyCode");
+    expect(money).toContain("[Required(AllowEmptyStrings = true)] string Currency");
     expect(money).not.toContain(
-      "[property: JsonRequired] [Required(AllowEmptyStrings = true)] string CurrencyCode",
+      "[property: JsonRequired] [Required(AllowEmptyStrings = true)] string Currency",
     );
   });
 

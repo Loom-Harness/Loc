@@ -85,7 +85,7 @@ describe("Frontend Contract surface gate", () => {
       "wire.aggregates.Order: create request 'GhostCommand' is not a declared record",
       "wire.aggregates.Order: part 'GhostLine' is not one of its parts",
       "wire.valueObjects.Money: context 'Elsewhere' does not declare it",
-      "wire.enums.OrderStatus: context 'Elsewhere' does not declare it",
+      "wire.enums.Currency: context 'Elsewhere' does not declare it",
       "wire.records.GetProductByIdQuery: context 'Elsewhere' does not declare it",
     ]);
   });

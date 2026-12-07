@@ -93,7 +93,7 @@ describe("phoenix vanilla — mutating-tier domainService (domain-services.md re
 
   it("inlines the service call as the with-chain of in-memory op steps and one save per row", async () => {
     const files = await generateSystemFiles(MUTATING);
-    const wf = bySuffix(files, "workflows/move_money.ex");
+    const wf = bySuffix(files, "workflows/move_cost.ex");
 
     // The two loaded aggregate args run the service's ops in memory, in
     // service-body order — the same apply step an INLINE `s.withdraw(amount)`
@@ -120,7 +120,7 @@ describe("phoenix vanilla — mutating-tier domainService (domain-services.md re
 
   it("destructures the workflow's scalar param so the inlined clause resolves", async () => {
     const files = await generateSystemFiles(MUTATING);
-    const wf = bySuffix(files, "workflows/move_money.ex");
+    const wf = bySuffix(files, "workflows/move_cost.ex");
     // `amount` is referenced only through the service call args; it must be
     // bound off run/1 (the pre-Slice-3 placeholder left it undefined).
     expect(wf).toContain(`"amount" => amount`);

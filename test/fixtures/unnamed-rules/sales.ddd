@@ -9,6 +9,13 @@ context Sales {
 
   enum OrderStatus { Draft, Confirmed, Shipped, Cancelled }
 
+  valueobject Cost {
+    amount: decimal
+    currency: string
+    invariant amount >= 0
+    invariant currency.length == 3
+  }
+
   event OrderConfirmed {
     order: Order id,
     at: datetime
@@ -30,7 +37,7 @@ context Sales {
 
   aggregate Product with crudish {
     sku: string
-    price: Money
+    price: Cost
   }
 
   aggregate Order with crudish {
@@ -39,8 +46,8 @@ context Sales {
     placedAt: datetime
     contains lines: OrderLine[]
 
-    derived total: Money =
-      Money { amount: lines.sum(l => l.subtotal.amount), currency: USD }
+    derived total: Cost =
+      Cost { amount: lines.sum(l => l.subtotal.amount), currency: "USD" }
 
     invariant lines.count > 0 when status == Confirmed
 
@@ -50,7 +57,7 @@ context Sales {
       precondition isMutable()
     }
 
-    operation addLine(productId: Product id, qty: int, price: Money) {
+    operation addLine(productId: Product id, qty: int, price: Cost) {
       precondition isMutable()
       precondition qty > 0
       lines += OrderLine {
@@ -69,24 +76,24 @@ context Sales {
     entity OrderLine {
       productId: Product id
       quantity: int
-      unitPrice: Money
+      unitPrice: Cost
 
-      function subtotalAmount(): money = unitPrice.amount * quantity
+      function subtotalAmount(): decimal = unitPrice.amount * quantity
 
-      derived subtotal: Money =
-        Money { amount: subtotalAmount(), currency: unitPrice.currency }
+      derived subtotal: Cost =
+        Cost { amount: subtotalAmount(), currency: unitPrice.currency }
 
       invariant quantity > 0
     }
 
     test "money literal builds" {
-      let m = Money { amount: 10.5, currency: USD }
+      let m = Cost { amount: 10.5, currency: "USD" }
       expect(m.amount).toBe(10.5)
       expect(m.currency).toBe("USD")
     }
 
     test "negative money rejected" {
-      expect(Money { amount: -1.0, currency: USD }).toThrow()
+      expect(Cost { amount: -1.0, currency: "USD" }).toThrow()
     }
   }
 

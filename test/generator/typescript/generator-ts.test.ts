@@ -52,7 +52,10 @@ describe("typescript generator", () => {
     const tests = files.get("domain/order.test.ts")!;
     expect(tests).toMatch(/import { describe, it, expect } from "vitest"/);
     expect(tests).toMatch(/it\("money literal builds"/);
-    expect(tests).toMatch(/expectDomainRejection\(\(\) => \{ new Cost\(-1\.0, "USD"\); \}\);/);
+    const productTests = files.get("domain/product.test.ts")!;
+    expect(productTests).toMatch(
+      /expectDomainRejection\(\(\) => \{ Product\.create\(\{ sku: "S-1", price: new Money\(-1\.0, Currency\.USD\) \}\); \}\);/,
+    );
   });
 
   it("lowers collection `.count` on a let-bound aggregate to `.length`", async () => {
@@ -648,7 +651,7 @@ describe("typescript generator", () => {
     expect(orderRoutes).toMatch(/OrderResponse = z\.object/);
     expect(orderRoutes).toMatch(/customerId:/);
     expect(orderRoutes).toMatch(/lines: z\.array\(OrderLineResponse\)/);
-    expect(orderRoutes).toMatch(/total: CostSchema/);
+    expect(orderRoutes).toMatch(/total: MoneySchema/);
     // GET /  (the auto-included `all` find).
     expect(orderRoutes).toMatch(/path: "\/",[\s\S]+?operationId: "allOrder"/);
     // Repository emits a serializer used by route handlers.
@@ -1642,7 +1645,7 @@ describe("typescript generator", () => {
       // `.length(3)` — and the routes re-attach the `minLength`/`maxLength`
       // the OpenAPI schema published all along (RS-31).
       expect(orderRoutes).toMatch(
-        /currency: z\.string\(\)\.refine\(\(v: any\) => \[\.\.\.v\]\.length === 3, \{ message: "CurrencyCode must be exactly 3 characters", params: \{ code: "field\.length", values: \{"length":3\} \} \}\)\.openapi\(\{ minLength: 3, maxLength: 3 \}\)/,
+        /currency: z\.string\(\)\.refine\(\(v: any\) => \[\.\.\.v\]\.length === 3, \{ message: "Currency must be exactly 3 characters", params: \{ code: "field\.length", values: \{"length":3\} \} \}\)\.openapi\(\{ minLength: 3, maxLength: 3 \}\)/,
       );
       // No leftover OBJECT-level `.refine(` for the single-field shapes.
       const moneyBlock = orderRoutes.match(

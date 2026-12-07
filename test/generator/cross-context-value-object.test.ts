@@ -167,7 +167,7 @@ describe("a value object declared in another context is DECLARED where it is use
     // it fails at the first read.
     const cfg = await emitted("Persistence/Configurations/PaymentConfiguration.cs");
     expect(cfg).toContain('o.Property(x => x.Amount).HasColumnName("paid_amount");');
-    expect(cfg).toContain('o.Property(x => x.CurrencyCode).HasColumnName("paid_currency");');
+    expect(cfg).toContain('o.Property(x => x.Currency).HasColumnName("paid_currency");');
   });
 
   it("dotnet: the read handler projects the VO instead of passing the domain type", async () => {
@@ -196,7 +196,7 @@ describe("a value object declared in another context is DECLARED where it is use
     // Flutter's miss was HONEST but still a drop: the field became
     // `// TODO(flutter form-field): paid — unresolved value-object Cost field
     // dropped`, while the same VO on the same-context aggregate flattened into
-    // its `<field>Amount` / `<field>CurrencyCode` inputs.
+    // its `<field>Amount` / `<field>Currency` inputs.
     const forms = await emitted("web_fl/lib/forms.dart");
     expect(forms).toContain("_paidAmountController");
     expect(forms).toContain("_paidCurrencyController");

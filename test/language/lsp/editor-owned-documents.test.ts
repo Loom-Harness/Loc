@@ -11,7 +11,16 @@ import { EditorOwnedDocumentsModule } from "../../../src/language/lsp/editor-own
 // workspace, or its declarations keep competing with the next workspace's
 // same-named ones.
 
-const ACME = readFileSync(resolve(__dirname, "../../../web/src/examples/acme.ddd"), "utf8");
+// The built-in `Money` is one shared declaration, so two live copies of the
+// source only clash over a value object the file declares itself: swap the
+// built-in for a declared `Cost`.
+const ACME = readFileSync(resolve(__dirname, "../../../web/src/examples/acme.ddd"), "utf8")
+  .replace(/currency: ([A-Z]{3})\b/g, 'currency: "$1"')
+  .replace(/\bMoney\b/g, "Cost")
+  .replace(
+    "aggregate Product",
+    "valueobject Cost { amount: decimal  currency: string }\n            aggregate Product",
+  );
 
 type Shared = ReturnType<typeof createDddServices>["shared"];
 

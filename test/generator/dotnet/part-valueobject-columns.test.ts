@@ -6,7 +6,7 @@
 //
 //     builder.OwnsOne<Cost>(x => x.Price, o => {
 //         o.Property(x => x.Amount).HasColumnName("price_amount");
-//         o.Property(x => x.CurrencyCode).HasColumnName("price_currency");
+//         o.Property(x => x.Currency).HasColumnName("price_currency");
 //     });
 //
 // `containmentConfigLines` did NOT. Its part fields went through the same
@@ -97,7 +97,7 @@ describe("dotnet — a value object on a containment part names its columns", ()
     const part = partBlock(await orderConfig());
     expect(part).toContain("o.OwnsOne<Cost>(x => x.UnitPrice, o => {");
     expect(part).toContain('o.Property(x => x.Amount).HasColumnName("unit_price_amount");');
-    expect(part).toContain('o.Property(x => x.CurrencyCode).HasColumnName("unit_price_currency");');
+    expect(part).toContain('o.Property(x => x.Currency).HasColumnName("unit_price_currency");');
   });
 
   it("the unnamed fallback is not emitted for the part", async () => {

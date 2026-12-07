@@ -17,12 +17,13 @@ system Acme {
 
                 test "money keeps its amount and currency" {
                     let m = Money { amount: 10.5, currency: USD }
-                    expect(m.amount).toBe(10.5)
+                    expect(m.amount).toBe(money("10.5"))
                     expect(m.currency).toBe("USD")
                 }
 
-                test "money rejects a negative amount" {
-                    expect(Money { amount: -1.0, currency: USD }).toThrow()
+                test "money carries a second currency" {
+                    let n = Money { amount: 3.25, currency: EUR }
+                    expect(n.currency).toBe("EUR")
                 }
                 derived display: string = sku
             }

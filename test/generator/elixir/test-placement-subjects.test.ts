@@ -36,8 +36,8 @@ const file = (files: Map<string, string>, suffix: string): string | undefined =>
 describe("elixir: value-object + domain-service unit tests", () => {
   it("emits a VO test module asserting the <VO>.new/1 invariant", async () => {
     const files = await generateSystemFiles(SRC);
-    const vo = file(files, "test/orders/money_test.exs");
-    expect(vo, "money_test.exs").toBeDefined();
+    const vo = file(files, "test/orders/cost_test.exs");
+    expect(vo, "cost_test.exs").toBeDefined();
     expect(vo).toContain("defmodule Api.Orders.CostTest do");
     expect(vo).toContain("assert {:error, _} = Api.Orders.Cost.new(%{");
   });

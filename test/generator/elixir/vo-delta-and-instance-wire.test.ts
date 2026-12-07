@@ -128,7 +128,7 @@ describe("elixir workflow-instance read — typed wire, not the raw row (B-A3b)"
     expect(ctl).not.toMatch(/total: row\.total/);
     // …which ships the VO through its own helper, whose decimal leaf is a
     // number whether the jsonb held a JSON number or a Decimal-as-string.
-    expect(ctl).toContain(`"total" => serialize_money_billing(record.total)`);
+    expect(ctl).toContain(`"total" => serialize_cost_billing(record.total)`);
     expect(ctl).toContain(
       `"amount" => __decimal_num(Map.get(record, :amount, Map.get(record, "amount")))`,
     );
