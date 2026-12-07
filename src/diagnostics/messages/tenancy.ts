@@ -104,6 +104,20 @@ export const messages = {
   "loom.shareable-not-tenant-owned": (p: { name: unknown }) =>
     `aggregate '${p.name}' is \`shareable\` but not \`tenantOwned\`: its rows are already visible to every ` +
     `caller, so a share opens nothing.  Add \`with tenantOwned\`, or drop \`shareable\`.`,
+  // ----------------------------------------------------------------------
+  // `tenantMembership` — src/macros/stdlib/tenantMembership/tenantMembership.ts
+  // ----------------------------------------------------------------------
+  "loom.tenant-membership-no-tenancy": (p: { name: unknown }) =>
+    `aggregate '${p.name}' is a \`tenantMembership\`, but the system declares no \`tenancy by user.<claim> of <Registry>\`: ` +
+    `a membership is one row per tenant the user belongs to, and without a tenancy there is no tenant to hold it in.  ` +
+    `Declare the tenancy, or drop \`tenantMembership\`.`,
+  "loom.tenant-membership-not-tenant-owned": (p: { name: unknown }) =>
+    `aggregate '${p.name}' is a \`tenantMembership\` but not \`tenantOwned\`: a membership belongs to one tenant, ` +
+    `and erasing a user fans out across those tenants.  Add \`with tenantOwned\`, or drop \`tenantMembership\`.`,
+  "loom.tenant-membership-no-readers": (p: { name: unknown }) =>
+    `aggregate '${p.name}' is a \`tenantMembership\` with no \`profileReaders\`: its \`name\` and \`email\` are served, ` +
+    `and a served sensitive field must say who reads it.  \`mask unless\` sees only \`currentUser\`, so name the policy: ` +
+    `\`tenantMembership(profileReaders: <Policy>)\`, where \`policy <Policy>(): bool = …\` holds for a caller allowed to read profiles.`,
   "loom.share-host-bypass": (p: {
     deployable: unknown;
     projection: unknown;

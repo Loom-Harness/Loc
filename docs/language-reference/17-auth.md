@@ -705,6 +705,20 @@ if (!(((await new CategoryRepository(db, events).existsForCategoryShareCreate0(I
 | `shareable` on an aggregate in an inheritance hierarchy | `loom.policy-scope-inheritance-unsupported` |
 | `implements shareable`, or `with shareable` on a context | `loom.unknown-capability` / `loom.macro-target-mismatch` |
 
+### Membership — `tenantMembership`
+
+`with tenantOwned, tenantMembership(profileReaders: P)` on aggregate H makes H one person's membership of one tenant: the same user holds a row in each tenant they belong to, and erasing the user fans out across them. `tenantMembership` is a marker macro; its names carry H, and every member is an ordinary declaration (an authored one of the same name wins, `unfold` ejects the lot).
+
+Into H: `user`, `role`, `name`, `email` (the last two `sensitive(pii)` and `mask unless P()`), `status: HStatus = active`, a `create`, `operation leave()` (the member's own act) and `operation erase()` (blanks `name` and `email`, status `erased`). Beside H: `enum HStatus { active left erased }`, `aggregate HErasure crossTenant` (the data subject's request; its `create` emits `HUserErased`), `event HUserErased crossTenant`, a repository over H, `criterion HOfUser`, and `workflow HEraseEverywhere`, which reads the user's memberships `ignoring tenantOwned` and runs `erase()` on each inside `as tenant m { … }`.
+
+`P` is the author's own parameterless function policy and is not emitted: a served sensitive field must say who reads it, and `mask unless` reads only `currentUser`.
+
+| Situation | Diagnostic |
+| --- | --- |
+| `tenantMembership` in a system with no `tenancy by … of <Registry>` | `loom.tenant-membership-no-tenancy` |
+| `tenantMembership` on an aggregate that is not `tenantOwned` | `loom.tenant-membership-not-tenant-owned` |
+| `tenantMembership` without `profileReaders` | `loom.tenant-membership-no-readers` |
+
 ### `read` — who may read an aggregate
 
 The same block holds each aggregate's **read gate**: one `read <Aggregate> requires <expr>` line that covers every read of it — the list `GET /<plural>`, the by-id `GET /<plural>/{id}`, each repository find's route, the audit history read, the scaffolded List page, and every `queryHandler` / `commandHandler` whose body reads the aggregate (a hand-written routed handler gets the gate as a leading `requires`, so it answers the same 403 as the derived routes; a handler reading several gated aggregates carries one gate per aggregate, in first-read order). It is evaluated **before** the load (403, so `/{id}` answers the same for an existing and a missing id — no existence oracle) and may read only `currentUser` and constants. An exposure gate (`scaffoldPaged(requires:)`, a route / handler `requires`) still ANDs on top. A repository `find` carries no `requires` of its own.

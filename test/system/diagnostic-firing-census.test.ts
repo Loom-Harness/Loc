@@ -4691,6 +4691,39 @@ system S {
   // with a bare `RangeError: Maximum call stack size exceeded`.
   // A tenancy registry nothing can create — the signup loop's step one is
   // missing, so the first tenant can never exist.
+  // `tenantMembership` without the policy that names who reads the profile.
+  "loom.tenant-membership-no-readers": `
+system S {
+  user { id: string  tenantId: string  email: string? }
+  tenancy by user.tenantId of Org
+  subdomain M {
+    context C {
+      aggregate Org with crudish { name: string }
+      aggregate Member with tenantOwned, tenantMembership { }
+      policy { write Org requires currentUser.tenantId == "root" }
+    }
+  }
+}`,
+  // `tenantMembership` with no `tenancy by … of <Registry>` to hold a membership per tenant.
+  "loom.tenant-membership-no-tenancy": `
+context C {
+  policy Readers(): bool = currentUser.email != null
+  aggregate Member with tenantOwned, tenantMembership(profileReaders: Readers) { }
+}`,
+  // `tenantMembership` on an aggregate every caller already reads.
+  "loom.tenant-membership-not-tenant-owned": `
+system S {
+  user { id: string  tenantId: string  email: string? }
+  tenancy by user.tenantId of Org
+  subdomain M {
+    context C {
+      aggregate Org with crudish { name: string }
+      policy Readers(): bool = currentUser.email != null
+      aggregate Member with tenantMembership(profileReaders: Readers) { }
+      policy { write Org requires currentUser.tenantId == "root" }
+    }
+  }
+}`,
   "loom.tenant-registry-not-constructible": `
 system Billder {
   user { id: guid  email: string  tenantId: string }
