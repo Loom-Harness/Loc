@@ -37,8 +37,13 @@ system Shop {
   subdomain Identity {
     context Auth {
       aggregate LoginSession {
-        operation start() {}
-        test "successful login" verifies TC-001 {}
+        attempts: int
+        operation start() { attempts := attempts + 1 }
+        test "successful login" verifies TC-001 {
+          let s = LoginSession.create(attempts: 0)
+          s.start()
+          expect(s.attempts).toBe(1)
+        }
       }
     }
   }
@@ -120,7 +125,7 @@ not contracts; regenerated every build):
 |---|---|
 | `traceability.md` | The spec: requirement tree with each requirement's solution, tests, and covered code; each requirement's long-form body; the solution and test-case catalogues. |
 | `coverage.md` | Code coverage, requirement coverage (rolled up through child requirements), and solution coverage, each with an overall percentage. |
-| `gaps.md` | User stories without a solution, requirements without tests, referenced code without a covering test, test cases without an executable test. |
+| `gaps.md` | User stories without a solution, requirements without tests, entitled code no test case of its requirement covers (per requirement), test cases without an executable test. |
 | `traceability-matrix.md` | Requirements × test cases and code × test cases grids. |
 | `traceability.mmd` | A Mermaid graph of the full chain (`Requirement → Solution → Code`, `TestCase → Code`). |
 | `traceability.json` | Machine-readable index + coverage summary, for CI gates and external tooling. |
@@ -140,7 +145,10 @@ reference code across systems).
   requirements. So a test on an `AcceptanceCriteria` counts toward its
   parent `UserStory`.
 - **Solution coverage** — the fraction of a solution's `entitles`
-  symbols that are covered by some test case.
+  symbols covered by a test case that verifies the solution's requirement
+  (or one of its children). A test of an unrelated requirement covering
+  the same code does not count; `gaps.md` lists each such symbol per
+  requirement.
 
 ## Verification — Definition of Done
 

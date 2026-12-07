@@ -24,12 +24,14 @@ import {
   POST_FREEZE_CONSTRUCTS,
   type PostFreezeConstruct,
 } from "../../../util/post-freeze-constructs.js";
+import { QUEUE_STATS_VERB } from "../../../util/queue-stats.js";
 import { builtinNamesIn, withBuiltinsWhereLive } from "../../enrich/builtin-hosting.js";
 import { appliesProducerPolicy, gatheredRead, subdomainLookup } from "../../plan/gathered-read.js";
 import { historySchemas, keepsHistory } from "../../plan/history-tables.js";
 import { readsAfterDelete } from "../../plan/workflow-own-reads.js";
 import type { BoundedContextIR, DeployableIR, SystemIR, UiIR } from "../../types/loom-ir.js";
 import { entryResult } from "../../util/entry-result.js";
+import { forEachContextExpr } from "../../util/model-exprs.js";
 import { walkWorkflowStmtsDeep } from "../../util/walk.js";
 import type { LoomDiagnostic } from "./diagnostic.js";
 import type { ConstructUse } from "./target-capability-checks.js";
@@ -202,6 +204,34 @@ export const POST_FREEZE_ROWS: Readonly<Record<PostFreezeConstruct, PostFreezeRo
               },
             ];
       }),
+  },
+  "verb:stats@queue": {
+    label: "a queue's `stats()`",
+    backend: (ctx) => {
+      const uses: ConstructUse[] = [];
+      forEachContextExpr(ctx, ({ expr, source }) => {
+        if (expr.kind !== "call" || expr.callKind !== "resource-op") return;
+        if (expr.resourceOp?.resourceKind !== "queue" || expr.resourceOp.verb !== QUEUE_STATS_VERB)
+          return;
+        uses.push({ what: source, source, origin: expr.origin });
+      });
+      return uses;
+    },
+  },
+  "gate:read@resource": {
+    label: "a read gate on a resource (`policy { read <resource> requires … }`)",
+    backend: (ctx, sys) => {
+      const resources = new Set(
+        sys.dataSources.filter((d) => d.contextName === ctx.name).map((d) => d.name),
+      );
+      return (ctx.policyReadGates ?? [])
+        .filter((g) => resources.has(g.aggregate))
+        .map((g) => ({
+          what: `context '${ctx.name}' (\`read ${g.aggregate} requires …\`)`,
+          source: `${ctx.name}/policy/read ${g.aggregate}`,
+          origin: g.origin,
+        }));
+    },
   },
 };
 

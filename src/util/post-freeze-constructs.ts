@@ -55,7 +55,12 @@ export type PostFreezeConstruct =
   /** A plain (`end`) workflow body that reads an aggregate after it deleted
    *  one of its rows: the read answers the deleted row as absent through the
    *  body's own copies (`readsAfterDelete`, `src/ir/plan/workflow-own-reads.ts`). */
-  | "read:afterDelete@workflow";
+  | "read:afterDelete@workflow"
+  /** A queue's `stats()` verb (`QueueStats`, `src/util/queue-stats.ts`). */
+  | "verb:stats@queue"
+  /** `policy { read <resource> requires … }` — a read gate on a resource,
+   *  run ahead of a handler that reads it (`bodyReadResources`). */
+  | "gate:read@resource";
 
 /** Every post-freeze construct, in a stable order. */
 export const POST_FREEZE_CONSTRUCTS: readonly PostFreezeConstruct[] = [
@@ -66,6 +71,8 @@ export const POST_FREEZE_CONSTRUCTS: readonly PostFreezeConstruct[] = [
   "result:declaredError@externHandler",
   "history:multiSchema@deployable",
   "read:afterDelete@workflow",
+  "verb:stats@queue",
+  "gate:read@resource",
 ];
 
 /** Pack primitive-template ids a post-freeze primitive adds.  A frozen pack

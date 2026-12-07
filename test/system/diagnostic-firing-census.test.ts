@@ -1978,6 +1978,27 @@ system S {
   // pipeline) were missing from the rule entirely: feliz crashed codegen with a
   // raw `Error`, flutter emitted a placeholder app at exit 0.
   "loom.feliz-deployable-missing-ui": spaMissingUi("feliz"),
+  // An event's own masked field on a channel bound to a broker: published in
+  // the clear, so a warning.
+  "loom.field-mask-event-broker": `
+system S {
+  user { id: string  role: string }
+  subdomain M { context C {
+    aggregate P with crudish {
+      name: string
+      operation ping(ssn: string) { emit Pinged { p: id, ssn: ssn } }
+    }
+    repository Ps for P
+    event Pinged { p: P id  ssn: string mask unless currentUser.role == "hr" }
+    channel Out { carries: Pinged  delivery: queue  retention: work }
+  } }
+  api A from M
+  storage pg { type: postgres }
+  storage bus { type: kafka }
+  resource st { for: C, kind: state, use: pg }
+  channelSource outBus { for: Out, use: bus }
+  deployable api { platform: node contexts: [C] dataSources: [st] serves: A channels: [outBus] port: 8080 auth: required }
+}`,
   // A masked value emitted on an event a channel publishes: every subscriber
   // would receive it in the clear.
   "loom.field-mask-event-channel": `
@@ -3577,6 +3598,28 @@ system P {
   "loom.published-root-level": `
 published enum Currency { EUR, USD }
 system P { context Orders { aggregate Order with crudish { c: Currency } } }`,
+  // A context calling `stats()` that declares its own `QueueStats`.
+  "loom.queue-stats-name-reserved": `
+system S {
+  user { id: string  role: string }
+  subdomain D {
+    context C {
+      aggregate N with crudish { t: string }
+      repository Ns for N
+      payload QueueStats { depth: int }
+      queryHandler Depth(): int {
+        let s = jobs.stats()
+        return 1
+      }
+    }
+  }
+  api A from D
+  storage pg { type: postgres }
+  storage mq { type: rabbitmq }
+  resource st { for: C, kind: state, use: pg }
+  resource jobs { for: C, kind: queue, use: mq }
+  deployable d { platform: node, contexts: [C], dataSources: [st, jobs], serves: A, port: 4000 }
+}`,
   "loom.reactor-gate-unsatisfiable": `
 system ReactorGate {
   user { id: guid  permissions: string[] }
@@ -3822,6 +3865,29 @@ system S {
     serves: Api
     port: 3000
   }
+}`,
+  // A workflow body reading a resource its policy gates.
+  "loom.resource-read-gate-placement": `
+system S {
+  user { id: string  role: string }
+  subdomain D {
+    context C {
+      aggregate N with crudish { t: string }
+      repository Ns for N
+      policy { read jobs requires currentUser.role == "agent" }
+      workflow Peek {
+        create(t: string) {
+          let s = jobs.stats()
+        }
+      }
+    }
+  }
+  api A from D
+  storage pg { type: postgres }
+  storage mq { type: rabbitmq }
+  resource st { for: C, kind: state, use: pg }
+  resource jobs { for: C, kind: queue, use: mq }
+  deployable d { platform: node, contexts: [C], dataSources: [st, jobs], serves: A, port: 4000 }
 }`,
   "loom.retrieval-where-column-column":
     repoOnly(`    aggregate Thing with crudish { name: string  other: string }
@@ -4677,6 +4743,11 @@ system S {
   resource st { for: C, kind: state, use: pg }
   deployable d { platform: elixir design: coreComponents contexts: [C] dataSources: [st] serves: A port: 4000 }
 }`,
+  "loom.test-verifies-without-expect": requirements(
+    'requirement R13 { type: UserStory title: "t" }\n' +
+      "testCase T13 verifies R13 {}\n" +
+      'system Q { subdomain E { context F { aggregate G { n: int  test "g" verifies T13 {} } } } }',
+  ),
   "loom.theme-color-invalid": themed('neutral: "not-a-hex"'),
   "loom.theme-color-scheme-invalid": themed('colorScheme: "sepia"'),
   // Mantine honours `fontFamily`; Helvetica Neue is not a Fontsource family.

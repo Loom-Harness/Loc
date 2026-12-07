@@ -20,6 +20,7 @@ outline(source: string): Promise<Outline>
 readModel(source: string): Promise<ModelView>        // resolved deployables + each aggregate's wire (declared record) and members + requirements
 listPrimitives(): PrimitiveCatalog                   // the closed page-body primitive vocabulary
 applyPatches(source: string, patches: ModelPatch[]): Promise<PatchResult>   // re-exported from src/language/model-patch.ts
+scaffoldTestStubs(source: string, { against? }): Promise<TestStubResult>    // a test e2e stub per testCase with no test, as applyPatches inserts
 
 // Evolution family (src/api/evolve.ts, src/api/migrate.ts)
 snapshot(source: string, options?: { commitHash?: string }): Promise<SnapshotReport>    // provenance rule snapshots `ddd snapshot` writes

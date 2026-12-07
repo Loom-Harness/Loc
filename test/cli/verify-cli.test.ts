@@ -14,7 +14,7 @@ const DDL = `
   requirement AC-001 parent US-001 { type: AcceptanceCriteria  title: "valid creds" }
   system Shop {
     subdomain M { context C {
-      aggregate A { operation go() {}  test "go works" verifies TC-001 {} }
+      aggregate A { operation go() {}  test "go works" verifies TC-001 { expect(1 + 1).toBe(2) } }
     } }
     storage pg { type: postgres }
     resource cState { for: C, kind: state, use: pg }
@@ -56,6 +56,15 @@ function writeResults(name: string, status: "pass" | "fail"): string {
 }
 
 describe("ddd verify", () => {
+  it("refuses a verifying test that asserts nothing, so it never counts as VERIFIED", () => {
+    const empty = path.join(tmp, "empty.ddd");
+    fs.writeFileSync(empty, DDL.replace("{ expect(1 + 1).toBe(2) }", "{}"), "utf8");
+    const r = run(["verify", empty, "--results", writeResults("go works", "pass"), "--out", tmp]);
+    expect(r.status).not.toBe(0);
+    expect(r.stderr).toContain('test "go works" verifies TC-001 but asserts nothing');
+    expect(r.stdout).not.toMatch(/Verified/);
+  });
+
   it("with no --out writes verification/ beside the .ddd", () => {
     const results = writeResults("go works", "pass");
     const r = run(["verify", ddd, "--results", results]);
@@ -250,7 +259,7 @@ describe("ddd verify — missing evidence fails the gate", () => {
         deployable api {
           platform: node  contexts: [Core]  dataSources: [coreState]
         }
-        test e2e "creates a widget" against api verifies TC-001 {}
+        test e2e "creates a widget" against api verifies TC-001 { expect(1 + 1).toBe(2) }
       }
       testCase TC-001 verifies R-001 { covers [ Core.Core.Widget.touch ] }
       `,
@@ -433,13 +442,13 @@ describe("ddd verify — several runner reports (N6)", () => {
       subdomain Core { context Ops {
         aggregate WorkOrder {
           operation complete() {}
-          test "complete works" verifies TC-001 {}
+          test "complete works" verifies TC-001 { expect(1 + 1).toBe(2) }
         }
       } }
       storage pg { type: postgres }
       resource opsState { for: Ops, kind: state, use: pg }
       deployable api { platform: node  contexts: [Ops]  dataSources: [opsState] }
-      test e2e "lifecycle round-trips" against api verifies TC-002 {}
+      test e2e "lifecycle round-trips" against api verifies TC-002 { expect(1 + 1).toBe(2) }
       test e2e "no technician" against api {}
     }
     testCase TC-001 verifies R-001 { covers [ Core.Ops.WorkOrder.complete ] }

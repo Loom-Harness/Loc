@@ -74,6 +74,9 @@ const KEYWORD_BY_TYPE: Record<string, string> = {
   Create: "create",
   Destroy: "destroy",
   Apply: "apply",
+  Requirement: "requirement",
+  Solution: "solution",
+  TestCase: "testCase",
 };
 
 /** Leaf members that carry an address of their own but no keyword — they read
