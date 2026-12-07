@@ -26,6 +26,8 @@ import type {
   WorkflowIR,
   WorkflowStmtIR,
 } from "../types/loom-ir.js";
+import { type HandlerActionContext, handlerAction } from "../util/handler-action.js";
+import { BY_ID_FIND_NAME } from "../util/read-gates.js";
 import { walkWorkflowStmtExprsDeep, walkWorkflowStmtsDeep } from "../util/walk.js";
 
 export function applyPolicyReadGates(
@@ -141,6 +143,9 @@ const sameExpr = (a: unknown, b: unknown): boolean =>
 function withReadGates<H extends QueryHandlerIR | CommandHandlerIR>(
   h: H,
   byAggregate: Map<string, PolicyReadGateIR>,
+  /** The gate's source text when the handler is one aggregate read: the
+   *  read's name, which the 403 detail spells. */
+  read?: string,
 ): H {
   if (h.extern) return h;
   const leading: WorkflowStmtIR[] = [];
@@ -156,7 +161,7 @@ function withReadGates<H extends QueryHandlerIR | CommandHandlerIR>(
     gates.push({
       kind: "requires",
       expr: structuredClone(rule.gate),
-      source: rule.source,
+      source: read ?? rule.source,
       readGateOf: agg,
     });
   }
@@ -164,15 +169,31 @@ function withReadGates<H extends QueryHandlerIR | CommandHandlerIR>(
 }
 
 /** Put the aggregate's `policy { read X requires … }` gate ahead of every
- *  hand-written handler whose body reads X. */
+ *  hand-written handler whose body reads X.  A handler whose body is one
+ *  aggregate write (an operation or a destroy, `handlerAction`) is that write
+ *  behind a route: its write gates and row scope decide it, as they decide the
+ *  aggregate's own route for it, so the read policy is not put ahead of it. */
 export function applyHandlerReadGates<H extends QueryHandlerIR | CommandHandlerIR>(
   handlers: H[],
   gates: PolicyReadGateIR[] | undefined,
+  ctx: HandlerActionContext,
 ): H[] {
   if (!gates || gates.length === 0) return handlers;
   const byAggregate = new Map<string, PolicyReadGateIR>();
   for (const g of gates) if (!byAggregate.has(g.aggregate)) byAggregate.set(g.aggregate, g);
-  return handlers.map((h) => withReadGates(h, byAggregate));
+  return handlers.map((h) => {
+    const action = handlerAction(h, ctx);
+    if (action?.kind === "operation" || action?.kind === "destroy") return h;
+    // A one-action read refuses with the read's own sentence, as the
+    // aggregate's route for that read does (`Forbidden: find byId`).
+    const read =
+      action?.kind === "getById"
+        ? `find ${BY_ID_FIND_NAME}`
+        : action?.kind === "find"
+          ? `find ${action.find.name}`
+          : undefined;
+    return withReadGates(h, byAggregate, read);
+  });
 }
 
 /** Put a workflow's instance read gate (`workflow W requires <expr>`, the gate

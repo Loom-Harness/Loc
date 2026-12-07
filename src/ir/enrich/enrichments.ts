@@ -896,7 +896,7 @@ export function enrichContext(
   const queryHandlers = applyMaskHandlerGates(
     applyHandlerProjectionReadGates(
       applyHandlerInstanceReadGates(
-        applyHandlerReadGates(ctx.queryHandlers, ctx.policyReadGates),
+        applyHandlerReadGates(ctx.queryHandlers, ctx.policyReadGates, { aggregates, repositories }),
         ctx.workflows,
       ),
       ctx.projections ?? [],
@@ -904,7 +904,7 @@ export function enrichContext(
     maskScope,
   );
   const commandHandlers = applyMaskHandlerGates(
-    applyHandlerReadGates(ctx.commandHandlers, ctx.policyReadGates),
+    applyHandlerReadGates(ctx.commandHandlers, ctx.policyReadGates, { aggregates, repositories }),
     maskScope,
   );
   // One null rule for an ordinary query predicate (`nullSafeFilter`): a

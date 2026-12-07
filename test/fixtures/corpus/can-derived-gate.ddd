@@ -1,0 +1,43 @@
+// shape: a permission query whose operation's `when` reads a DERIVED member.
+// `scaffoldHandlers` writes `return CanResult { allowed: can o.escalate() }`;
+// the gate inlines the derived member's body read off the loaded row
+// (`o.status == "open"`), so every target answers it from the row's fields.
+system CanDerivedGate {
+  subdomain Desk {
+    context Support with scaffoldHandlers {
+      aggregate Ticket with crudish(updateOnly: true) {
+        title: string
+        status: string managed = "open"
+        derived isOpen: bool = status == "open"
+        create(title: string) {
+          title := title
+        }
+        operation escalate() when isOpen {
+          status := "escalated"
+        }
+      }
+      repository Tickets for Ticket { }
+    }
+  }
+  api DeskApi with scaffoldApi(of: Desk)
+  storage primary { type: postgres }
+  resource supportState { for: Support, kind: state, use: primary }
+  deployable d {
+    platform: __PLATFORM__
+    contexts: [Support]
+    dataSources: [supportState]
+    serves: DeskApi
+    port: 4000
+  }
+
+  test e2e "a permission query reads the derived member its gate names" against d {
+    api.support.createTicket({ title: "Printer" })
+    let t = api.tickets.all().items.first()
+    expect(api.support.canEscalateTicket({ id: t.id }).allowed).toBe(true)
+    api.support.escalateTicket({ id: t.id })
+    expect(api.support.canEscalateTicket({ id: t.id }).allowed).toBe(false)
+    expect(api.support.escalateTicket({ id: t.id })).toThrow(409)
+    api.support.updateTicket({ id: t.id, title: "Scanner" })
+    expect(api.support.getTicketById({ id: t.id }).isOpen).toBe(false)
+  }
+}
