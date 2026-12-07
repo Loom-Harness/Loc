@@ -50,7 +50,6 @@ system HistoryActors {
         Member { id: "00000000-0000-4000-8000-0000000000a2", tenantId: "a0000000-0000-4000-8000-000000000001", user: "carol", role: "clerk", name: "Carol Member", status: "active" }
         Member { id: "00000000-0000-4000-8000-0000000000a3", tenantId: "a0000000-0000-4000-8000-000000000001", user: "dana", role: "clerk", name: "Dana Left", status: "active" }
         Member { id: "00000000-0000-4000-8000-0000000000a4", tenantId: "a0000000-0000-4000-8000-000000000001", user: "erin", role: "clerk", name: "Erin Erased", status: "active" }
-        Member { id: "00000000-0000-4000-8000-0000000000a5", tenantId: "a0000000-0000-4000-8000-000000000001", user: "support-7f3", role: "support", name: "Sam Support", email: "sam.support@b1.test", status: "active" }
         Member { id: "00000000-0000-4000-8000-0000000000a6", tenantId: "a0000000-0000-4000-8000-000000000001", user: "kim", role: "clerk", name: "Kim Kid", status: "active" }
         Member { id: "00000000-0000-4000-8000-0000000000a7", tenantId: "a0000000-0000-4000-8000-000000000001", user: "vera", role: "clerk", name: "Vera Viewer", status: "active" }
         Member { id: "00000000-0000-4000-8000-0000000000a8", tenantId: "a0000000-0000-4000-8000-000000000001", user: "bea", role: "clerk", name: "Bea Guest", status: "active" }

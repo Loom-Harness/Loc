@@ -5,7 +5,9 @@
 // is not a token claim: it is the `role` of the caller's ACTIVE membership row —
 // `user == currentUser.id`, `tenantId` the request's operating org (the org the
 // `tenantOwned` floor uses).  A caller without one is refused 403 on every
-// request into that org, whether or not the request reads the role; three
+// request into that org, whether or not the request reads the role, unless a
+// crossTenant rule on the registry admitted their switch into it (an
+// access-recorded entry, role absent); three
 // routes admit such a caller and read the role as absent: the registry's create
 // (founding an org, so the founder's own gate decides), the caller's own
 // memberships feed, and the session probe.

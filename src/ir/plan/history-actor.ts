@@ -9,19 +9,16 @@
 //
 // Each actor of an entry resolves to one of three kinds, tried in this order:
 //
-//   pseudonym  the actor's home top-level org is not the viewed tenant's top
-//              org (a support engineer who switched in from another tree), and
-//              either holds no membership in the viewed tenant or entered by a
-//              crossTenant rule (an access record that UTC day).  A member from
-//              another tree who entered by their membership is a `member`.
-//              Their name, email and raw id never reach the tenant: the entry
-//              carries an opaque per-tenant id, their role in the viewed
-//              tenant when they hold a membership there (else null) and the
-//              reason on their access record for that UTC day (else null).
 //   member     the actor holds a membership in the viewed tenant, active or
-//              left (an erased one is blanked and counts as none).  The entry
-//              shows its `name`, masked exactly as the membership's own read
-//              masks it for this caller.
+//              left (an erased one is blanked and counts as none), whatever
+//              their home org.  The entry shows its `name`, masked exactly as
+//              the membership's own read masks it for this caller.
+//   pseudonym  no membership, and the actor's home top-level org is not the
+//              viewed tenant's top org (a support engineer admitted by a
+//              crossTenant rule).  Their name, email and raw id never reach
+//              the tenant: the entry carries an opaque per-tenant id, a null
+//              role and the reason on their access record for that UTC day
+//              (else null).
 //   unknown    anything else: the stored copy, with `name` null.
 //
 // The pseudonym id is the first `HISTORY_PSEUDONYM.hexChars` hex digits of

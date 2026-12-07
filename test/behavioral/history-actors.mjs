@@ -13,15 +13,16 @@
 //   viewed tenant a user's membership in another tenant is not used
 //   same top org an actor from a child org of the tenant's top org is a member
 //   masked       a caller the reader rule refuses sees the name as null
-//   pseudonym    an actor from another top org who entered by a crossTenant
-//                rule (a switch with a reason) is an opaque id with the role
-//                they hold here and their access reason; their name, email,
-//                raw id and home org are nowhere in the response body → HMAC id
+//   pseudonym    an actor from another top org admitted by a crossTenant rule
+//                (a switch with a reason) acts with no membership here, and is
+//                an opaque id with no role and their access reason; their
+//                name, email, raw id and home org are nowhere in the response
+//                body                                           → HMAC id
 //   batched      one membership statement per history read, however many actors
 //   member switch an active membership in an org admits the switch into it,
-//                whatever the caller's home org; entered that way it needs no
-//                reason, leaves no access record and their entries name them
-//                as a member; a caller
+//                whatever the caller's home org; a member needs no reason,
+//                leaves no access record and their entries name them as a
+//                member; a caller
 //                with none there (or one who left) is refused 403
 //
 // Not a corpus `test e2e`: the pseudonym arm needs the `x-org-context` and
@@ -162,8 +163,8 @@ export async function run() {
     // pseudonym
     const pseudo = by(asAdmin, "five");
     const expectId = "actor_" + createHmac("sha256", KEY).update(A1 + "\\u0000" + "support-7f3").digest("hex").slice(0, 24);
-    check("pseudonym: an actor from another top org who entered by a crossTenant rule is an opaque id with the role they hold here and their access reason",
-      pseudo?.kind === "pseudonym" && pseudo.id === expectId && pseudo.role === "support" && pseudo.reason === "ticket-42" && pseudo.name === null, pseudo);
+    check("pseudonym: an actor admitted by a crossTenant rule, with no membership here, is an opaque id with no role and their access reason",
+      pseudo?.kind === "pseudonym" && pseudo.id === expectId && pseudo.role === null && pseudo.reason === "ticket-42" && pseudo.name === null, pseudo);
     const hidden = ["Sam Support", "sam.support", "support-7f3", B1].filter((s) => asAdmin.text.includes(s));
     check("pseudonym: the actor's name, email, raw id and home org are nowhere in the response body", hidden.length === 0, hidden);
     const again = await history(admin);
@@ -179,6 +180,11 @@ export async function run() {
     // batched
     check("batched: one membership read per history read, however many actors", reads === 1, reads);
 
+    // rule entry: no membership, so no role — a role gate refuses
+    const samRename = await send(sam, "POST", "/api/members/00000000-0000-4000-8000-0000000000a7/rename", { to: "x" }, { "x-org-context": A1, "x-access-reason": "ticket-42" });
+    check("rule entry: a caller admitted by a crossTenant rule acts with no membership, and a role gate refuses them",
+      samRename.status === 403 && !/no active membership/.test(samRename.text), samRename.body);
+
     // member switch
     const bea = claims("bea", B1, "bea@b1.test");
     const lea = claims("lea", B1, "lea@b1.test");
@@ -189,7 +195,7 @@ export async function run() {
       asBea.status === 200 && JSON.stringify(asBea.body).includes(acct), { status: asBea.status });
     await ok(bea, "POST", "/api/accounts/" + acct + "/update", { label: "six" }, into);
     const beaRecords = await q("select count(*)::int as n from people.access_records where actor = 'bea'");
-    check("member switch: a switch admitted by membership alone needs no reason and leaves no access record", beaRecords[0]?.n === 0, beaRecords);
+    check("member switch: a member needs no reason and leaves no access record", beaRecords[0]?.n === 0, beaRecords);
     const beaActor = by(await history(admin), "six");
     check("member switch: a member from another top org is named as a member in the history",
       beaActor?.kind === "member" && beaActor?.name === "Bea Guest", beaActor);

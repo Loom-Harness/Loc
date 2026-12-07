@@ -573,12 +573,19 @@ function renderMiddleware(
         '  if (operatingOrg === null) return orgContextForbidden(c, requestedOrgContext ?? "", homeOrg);',
         ...(recordsAccess
           ? [
-              // A switch the registry's read rules admit is access; one admitted
-              // by an active membership alone is a member entering their own
-              // org: no reason, no record.
-              admitsMember
-                ? "  if (operatingOrg !== homeOrg && (await leavesTopOrg(homeOrg, operatingOrg)) && orgRegistry !== null && (await orgRegistry.canRead(operatingOrg))) {"
-                : "  if (operatingOrg !== homeOrg && (await leavesTopOrg(homeOrg, operatingOrg))) {",
+              // A caller with an active membership in the org is a member there:
+              // no reason, no record.  Anyone else outside their top org was
+              // admitted by a crossTenant rule, and that entry is access: it
+              // needs a reason, is recorded, and needs no membership.
+              ...(admitsMember
+                ? [
+                    "  let viaAccess = false;",
+                    `  if (operatingOrg !== homeOrg && (await leavesTopOrg(homeOrg, operatingOrg)) && !(orgRegistry !== null && (await orgRegistry.isMember(String(claims.${idField ?? "id"}), operatingOrg)))) {`,
+                    "    viaAccess = true;",
+                  ]
+                : [
+                    "  if (operatingOrg !== homeOrg && (await leavesTopOrg(homeOrg, operatingOrg))) {",
+                  ]),
               `    const reason = (c.req.header("${ACCESS_REASON_HEADER}") ?? "").trim();`,
               '    if (reason === "" || reason.length > ACCESS_REASON_MAX_LENGTH) return accessReasonRefused(c);',
               `    await recordAccess(String(claims.${idField ?? "id"}), operatingOrg, reason);`,
@@ -588,6 +595,7 @@ function renderMiddleware(
         ancestors
           ? "  const user: User = { ...homeUser, operatingOrg, operatingAncestors: await operatingAncestorsOf(operatingOrg) };"
           : "  const user: User = { ...homeUser, operatingOrg };",
+        ...(recordsAccess && admitsMember ? ["  if (viaAccess) ACCESS_ENTRIES.add(user);"] : []),
       ].join("\n")
     : arrayClaimDefaults.length > 0
       ? `const user: User = { ${claimsSpread} };`
@@ -788,7 +796,16 @@ function malformedDevClaims(c: Context, detail: string) {
       ? `String(user.${tenantClaim} ?? "")`
       : `""`;
   const membershipMiddleware = `
-/** The routes that admit a caller with no membership, reading their role as
+${
+  recordsAccess && admitsMember
+    ? `/** The principals that entered the operating org by a crossTenant rule (an
+ *  access-recorded switch): they need no membership there, and their role reads
+ *  null, so a role gate refuses them. */
+const ACCESS_ENTRIES = new WeakSet<object>();
+
+`
+    : ""
+}/** The routes that admit a caller with no membership, reading their role as
  *  null: the registry's create route (the founder has no membership yet and the
  *  route's own gate decides), the caller's own memberships feed, and the
  *  session probe \`/api/auth/me\`. */
@@ -817,7 +834,7 @@ export function membershipRoleMiddleware(roles: MembershipRoles) {
       const exempt = matchedRoutes(c).some(
         (r) => r.method !== "ALL" && MEMBERSHIP_ROLE_EXEMPT_ROUTES.has(routeKey(r.method, r.path)),
       );
-      if (!exempt) return membershipForbidden(c);
+      if (!exempt${recordsAccess && admitsMember ? " && !ACCESS_ENTRIES.has(user)" : ""}) return membershipForbidden(c);
     }
     (user as { role?: string | null }).role = role;
     await next();
