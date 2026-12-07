@@ -1,1 +1,87 @@
-{"title":"draft","doc":"tenancy","backends":["node"]}
+{
+  "title": "`tenantMembership` — one membership row per tenant, a data subject's erasure fanning out across every tenant and blanking each row, and the profile masked from callers the authored reader policy refuses",
+  "doc": "auth",
+  "backends": [
+    "node"
+  ],
+  "apiCaller": {
+    "//": "The fixture's subject is the erase-everywhere fan-out and the masked profile; the CRUD surface `crudish` derives around the registry, and the list and by-id reads the scenarios do not need, are driven elsewhere.  `erase` runs only through the workflow's `as tenant` scope.",
+    "uncalled": {
+      "createOrg": "tenantRegistryRow",
+      "getOrgById": "tenantRegistryRow",
+      "destroyOrg": "tenantRegistryRow",
+      "updateOrg": "tenantRegistryRow",
+      "allOrg": "tenantRegistryRow",
+      "eraseMember": "domainOp",
+      "allMember": "autoFindAll",
+      "getMemberErasureById": "getById",
+      "allMemberErasure": "autoFindAll"
+    }
+  },
+  "authzGate": {
+    "//": "The tenant floor is shared by both harness principals, so it refuses neither; the masked reads answer 200 to both (the mask is a body, not a status).  `leave` and the erasure request compare the caller with a row or request field: the ladder drives each with a subject neither harness principal is, so both arms are refused.",
+    "create POST /api/orgs": "sharedTenancyIdentity",
+    "getById GET /api/orgs/{id}": "sharedTenancyIdentity",
+    "destroy DELETE /api/orgs/{id}": "sharedTenancyIdentity",
+    "operation POST /api/orgs/{id}/update": "sharedTenancyIdentity",
+    "find GET /api/orgs": "sharedTenancyIdentity",
+    "create POST /api/members": "sharedTenancyIdentity",
+    "operation POST /api/members/{id}/erase": "sharedTenancyIdentity",
+    "getById GET /api/members/{id}": "maskIsNotAStatus",
+    "find GET /api/members": "maskIsNotAStatus"
+  },
+  "authzLadder": {
+    "//": [
+      "`leave` requires the caller to be the member; `create` of an erasure requires the caller to be the data subject.  Both harness principals differ from the seeded subject, so both arms are 403."
+    ],
+    "seed": [
+      {
+        "path": "/api/members",
+        "body": {
+          "user": "ladder-subject",
+          "role": "clerk",
+          "name": "Ladder",
+          "email": null
+        }
+      }
+    ],
+    "gated": [
+      {
+        "label": "leave is the member's own act",
+        "method": "POST",
+        "path": "/api/members/{id}/leave",
+        "body": {},
+        "arms": {
+          "anonymous": null,
+          "unauthorized": 403,
+          "authorized": 403
+        }
+      },
+      {
+        "label": "an erasure request is the data subject's own act",
+        "method": "POST",
+        "path": "/api/member_erasures",
+        "body": {
+          "user": "ladder-subject"
+        },
+        "arms": {
+          "anonymous": null,
+          "unauthorized": 403,
+          "authorized": 403
+        }
+      }
+    ],
+    "anonymousNote": "dev-stub verifier accepts every request — no anonymous caller exists"
+  },
+  "typing": {
+    "ir-differs": {
+      "n": 2,
+      "why": "bare `null` literals (the erase operation's `email := null`, and one synthesised beside it): the pass types them never?, the IR's untyped null literal carries the string placeholder"
+    },
+    "unknown{no-rule}": {
+      "n": 1,
+      "why": "the `page: { offset, limit }` object literal of the fan-out's paged repository read: the pass has no rule for it",
+      "issue": "#5931"
+    }
+  }
+}

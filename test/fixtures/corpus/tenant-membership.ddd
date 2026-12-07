@@ -1,3 +1,8 @@
+// A user holds one membership row per tenant they belong to.  `tenantMembership`
+// unfolds to the member fields and operations, the cross-tenant erasure request
+// and the workflow that blanks every membership of the erased user, each inside
+// that row's own tenant.  The member's name and email are masked from callers the
+// authored `MemberProfileReader` policy refuses.
 system Mem {
   user { id: string  tenantId: string  email: string? }
 
@@ -10,53 +15,8 @@ system Mem {
         name: string
       }
 
-      // ---- what `aggregate Member with tenantOwned, tenantMembership { }` unfolds to
-      enum MemberStatus { active left erased }
-      aggregate Member with tenantOwned {
-        user: string
-        role: string
-        name: string sensitive(pii) mask unless MemberProfileReader()
-        email: string? sensitive(pii) mask unless MemberProfileReader()
-        status: MemberStatus = MemberStatus.active
-        create(user: string, role: string, name: string, email: string?) {
-          user := user
-          role := role
-          name := name
-          email := email
-        }
-        operation leave() {
-          requires user == currentUser.id
-          precondition status == MemberStatus.active
-          status := MemberStatus.left
-        }
-        operation erase() {
-          name := ""
-          email := null
-          status := MemberStatus.erased
-        }
-      }
-      // The data subject's request to erase every membership they hold.
-      aggregate MemberErasure crossTenant {
-        user: string
-        create(user: string) {
-          requires user == currentUser.id
-          emit MemberUserErased { erasure: id, user: user }
-        }
-      }
-      event MemberUserErased crossTenant { erasure: MemberErasure id  user: string }
       policy MemberProfileReader(): bool = currentUser.email != null
-      repository Members for Member { }
-      criterion MemberOfUser(u: string) of Member = user == u
-      workflow MemberEraseEverywhere {
-        erasure: MemberErasure id
-        create(e: MemberUserErased) by e.erasure {
-          let rows = Members.all(MemberOfUser(e.user), page: { offset: 0, limit: 1000 }) ignoring tenantOwned
-          for m in rows {
-            as tenant m { m.erase() }
-          }
-        }
-      }
-      // ---- end of the expansion
+      aggregate Member with tenantOwned, tenantMembership(profileReaders: MemberProfileReader) { }
 
       policy {
         write Org requires currentUser.tenantId == "root"
