@@ -85,7 +85,7 @@ const BLOCKS: Readonly<Record<string, BlockKeys>> = {
 
 /** A required clause is present when its AST property holds a value. */
 function present(node: AstNode, prop: string): boolean {
-  const v = (node as unknown as Record<string, unknown>)[prop];
+  const v: unknown = Reflect.get(node, prop);
   return Array.isArray(v) ? v.length > 0 : v !== undefined && v !== false;
 }
 
@@ -116,8 +116,12 @@ const COMMA_BLOCKS: ReadonlySet<string> = new Set([
  *  comma separates them.  A member is a nested composite node, or a `key:`
  *  clause (a leaf followed by `:`) at the block's own depth. */
 function separatorFlags(block: CstNode): boolean[] {
-  if (!isCompositeCstNode(block)) return [];
-  const children = [...block.content];
+  let cur: CstNode = block;
+  // The rule's own composite may wrap a single child spanning the same text.
+  while (isCompositeCstNode(cur) && cur.content.length === 1 && isCompositeCstNode(cur.content[0]!))
+    cur = cur.content[0]!;
+  if (!isCompositeCstNode(cur)) return [];
+  const children = [...cur.content];
   const open = children.findIndex((c) => c.text === "{");
   if (open < 0) return [];
   const flags: boolean[] = [];

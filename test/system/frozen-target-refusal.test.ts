@@ -51,7 +51,7 @@ const uiSystem = (framework: string, design: string | undefined): string => {
     framework === "phoenixLiveView"
       ? `deployable app { platform: elixir design: coreComponents, contexts: [Orders], dataSources: [st], serves: SalesApi, ui: WebApp { Sales: app }, port: 4000 }`
       : `deployable api { platform: node, contexts: [Orders], dataSources: [st], serves: SalesApi, port: 3000 }
-  deployable web { platform: ${framework === "feliz" || framework === "flutter" ? framework : "web"}${designClauseFor(framework)}, targets: api, port: 3001${designClause}, ui: WebApp { Sales: api } }`;
+  deployable web { platform: ${framework === "feliz" || framework === "flutter" ? framework : "web"}${design ? "" : designClauseFor(framework)}, targets: api, port: 3001${designClause}, ui: WebApp { Sales: api } }`;
   return `
 system W {${domain}
   ui WebApp {

@@ -536,7 +536,7 @@ function printDeployable(node: Deployable): string {
     items.push(`hosts: [${node.hosts.map((h) => h.$refText).join(", ")}]`);
   }
   if (node.serves.length > 0) {
-    items.push(`serves: ${node.serves.map((s) => s.$refText).join(", ")}`);
+    items.push(`serves: [${node.serves.map((s) => s.$refText).join(", ")}]`);
   }
   if (node.uiSugar) {
     items.push(`ui: ${node.uiSugar.ref.$refText}`);
@@ -890,7 +890,7 @@ function printPayloadDecl(node: import("../generated/ast.js").PayloadDecl): stri
 /** `channel <Name> { carries: … delivery: … retention: … key: … }`
  *  (channels.md). */
 function printChannel(node: import("../generated/ast.js").Channel): string {
-  const items: string[] = [`carries: ${node.carries.map((c) => c.$refText).join(", ")}`];
+  const items: string[] = [`carries: [${node.carries.map((c) => c.$refText).join(", ")}]`];
   if (node.delivery) items.push(`delivery: ${node.delivery}`);
   if (node.retention) items.push(`retention: ${node.retention}`);
   if (node.key) items.push(`key: ${node.key}`);

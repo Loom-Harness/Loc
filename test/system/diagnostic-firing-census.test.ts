@@ -844,6 +844,12 @@ system S {
   } }
 }`,
   "loom.bare-statement-invalid": orderOps("operation p() { name }"),
+  // A property block's clauses come in any order; a repeated or absent one is
+  // reported, and a block mixing commas with none is warned.
+  "loom.block-comma-mixed": 'system S { theme { a: "x", b: "y" c: "z" } }',
+  "loom.block-key-duplicate": "system S { storage pg { type: postgres, type: postgres } }",
+  "loom.block-key-missing": "system S { storage pg { } }",
+
   // V8 — a `Button { icon: }` name the builtin registry lacks.
   "loom.builtin-position": repoOnly(`    aggregate Order with crudish { code: string }
     repository Orders for Order
