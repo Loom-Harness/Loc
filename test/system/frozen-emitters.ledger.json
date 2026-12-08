@@ -133,5 +133,14 @@
       "src/generator/python/read-scope-builder.ts": "06ac263bd51aeea1ba456e1a1afb08027874ca4889a9603a7092352e93c809a5",
       "src/generator/python/ref-admission.ts": "bb48715b2e8e942ce01921b5d3072429cbd6f3a95d2a207c3ec935c89d7afcad"
     }
+  },
+  {
+    "kind": "flow-through",
+    "why": "row 726 layout exception: comment-only path text in dotnet/java metrics.ts",
+    "reviewUntil": "2027-01-07",
+    "files": {
+      "src/generator/dotnet/emit/metrics.ts": "e8cc6b393d2939ed8b897df060696b641a61e4a82e5b45877410066119b27254",
+      "src/generator/java/emit/metrics.ts": "6a9d06805d8f2bb25a9752c1f2a780dc971fdca285b85bf87843c6244c4de010"
+    }
   }
 ]
