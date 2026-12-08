@@ -91,6 +91,7 @@ system TenantRealtime {
       delivery: broadcast
       retention: ephemeral
     }
+    policy { write Organization requires currentUser.isSystem }
   }
   }
   api FulfillmentApi from Core

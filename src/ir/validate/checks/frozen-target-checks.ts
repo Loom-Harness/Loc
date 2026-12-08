@@ -26,13 +26,17 @@ import {
 } from "../../../util/post-freeze-constructs.js";
 import { QUEUE_STATS_VERB } from "../../../util/queue-stats.js";
 import { builtinNamesIn, withBuiltinsWhereLive } from "../../enrich/builtin-hosting.js";
+import { accessRecord } from "../../plan/access-record.js";
 import { appliesProducerPolicy, gatheredRead, subdomainLookup } from "../../plan/gathered-read.js";
+import { historyActor, resolvesHistoryActors } from "../../plan/history-actor.js";
 import { historySchemas, keepsHistory } from "../../plan/history-tables.js";
+import { membershipRole } from "../../plan/membership-role.js";
 import { moneyDisplayValue, moneyOpPlan, moneySumPlan } from "../../plan/money-ops.js";
 import { readsAfterDelete } from "../../plan/workflow-own-reads.js";
 import type { BoundedContextIR, DeployableIR, SystemIR, UiIR } from "../../types/loom-ir.js";
 import { entryResult } from "../../util/entry-result.js";
 import { forEachContextExpr, forEachUiExpr } from "../../util/model-exprs.js";
+import { isPrincipalRoleRead } from "../../util/system-principal.js";
 import { walkWorkflowStmtsDeep } from "../../util/walk.js";
 import type { LoomDiagnostic } from "./diagnostic.js";
 import type { ConstructUse } from "./target-capability-checks.js";
@@ -293,6 +297,51 @@ export const POST_FREEZE_ROWS: Readonly<Record<PostFreezeConstruct, PostFreezeRo
       [...(ctx.policyReadLevels ?? []), ...(ctx.policyWriteLevels ?? [])]
         .filter((l) => l.level === "crossTenant")
         .map((l) => ({ what: `\`${l.source}\``, source: `${ctx.name}/policy` })),
+  },
+  "read:membershipRole@principal": {
+    label: "a tenant membership (`currentUser.role` and the membership check on every request)",
+    backend: (ctx, sys) => {
+      const plan = membershipRole(sys);
+      if (plan === undefined) return [];
+      const uses: ConstructUse[] = [];
+      if (plan.context.name === ctx.name)
+        uses.push({
+          what: `aggregate '${plan.aggregate.name}'`,
+          source: `${ctx.name}/${plan.aggregate.name}`,
+          origin: plan.aggregate.origin,
+        });
+      forEachContextExpr(ctx, ({ expr, source }) => {
+        if (isPrincipalRoleRead(expr)) uses.push({ what: source, source });
+      });
+      return uses;
+    },
+  },
+  "aggregate:accessRecord@context": {
+    label: "an access record (a reason for a switch outside the top org, and the record it writes)",
+    backend: (ctx, sys) => {
+      const plan = accessRecord(sys);
+      if (plan === undefined || plan.context.name !== ctx.name) return [];
+      return [
+        {
+          what: `aggregate '${plan.aggregate.name}'`,
+          source: `${ctx.name}/${plan.aggregate.name}`,
+          origin: plan.aggregate.origin,
+        },
+      ];
+    },
+  },
+  "read:historyActors@context": {
+    label: "an audited aggregate's history with each actor resolved from the tenant's memberships",
+    backend: (ctx, sys) => {
+      const plan = historyActor(sys);
+      return ctx.aggregates
+        .filter((a) => resolvesHistoryActors(plan, ctx, a))
+        .map((a) => ({
+          what: `aggregate '${a.name}' (its history)`,
+          source: `${ctx.name}/${a.name}/history`,
+          origin: a.origin,
+        }));
+    },
   },
 };
 

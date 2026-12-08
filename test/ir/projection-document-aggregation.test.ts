@@ -340,6 +340,7 @@ system S {
       repository Tenants for Tenant { }
       repository Docs for Doc { }
       repository Rels for Rel { }
+      policy { write Tenant requires currentUser.isSystem }
     }
   }
   api A from Sales

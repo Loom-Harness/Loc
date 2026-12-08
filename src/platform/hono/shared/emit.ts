@@ -5,6 +5,7 @@ import {
 } from "../../../generator/typescript/emit/by-id-cache.js";
 import { historyTargets } from "../../../generator/typescript/emit/history-tables.js";
 import type { ForeignProbe } from "../../../generator/typescript/ref-admission.js";
+import { auditSensitiveFields } from "../../../ir/plan/audit-snapshot.js";
 import { cachePlanFor } from "../../../ir/plan/cache.js";
 import { deliveryRows } from "../../../ir/plan/delivery.js";
 import { keepsIdempotencyStore } from "../../../ir/plan/effect-key.js";
@@ -14,19 +15,26 @@ import {
   channelPlan,
   deployableNeedsInbox,
   hasDurableEvents,
+  type MembershipRolePlan,
+  membershipAdmitsSwitch,
+  membershipRole,
+  membershipRoleExemptRoutes,
   polymorphicReadMasked,
   QUERY_PARAM_MISMATCH_MESSAGES,
   routedPolymorphicRead,
 } from "../../../ir/plan/index.js";
+import { principalCopy, systemPrincipalIdValue } from "../../../ir/plan/principal-copy.js";
 import { foreignReferences } from "../../../ir/plan/ref-scope.js";
 import {
   handlersDeleteRows,
   referencedDeleteAnswer,
   workflowsReachDelete,
 } from "../../../ir/plan/referenced-delete.js";
+import { principalIdType } from "../../../ir/plan/row-scope.js";
 import { testPrincipalShape } from "../../../ir/plan/test-principal.js";
 import { IF_MATCH_ANY, IF_MATCH_PATTERN } from "../../../ir/plan/version-rung.js";
 import { contextKeepsRuns } from "../../../ir/plan/workflow-run.js";
+import { aggHasAuditedTarget } from "../../../ir/util/audit-capability.js";
 import { hatchStub } from "../../../util/hatch.js";
 import { NODE_RUNTIME_IMAGE } from "../../../util/node-image.js";
 // This orchestrator (project assembly: which files, framework wiring,
@@ -47,6 +55,12 @@ import { tsImportSlot, tsNamed } from "../../../generator/_imports/ts.js";
 import { numericEncode } from "../../../generator/_numeric/target.js";
 import { BOOT_DB_RETRY } from "../../../generator/_obs/boot-db-retry.js";
 import { renderHonoBaseLogCall } from "../../../generator/_obs/render-hono.js";
+import {
+  accessRecordParams,
+  accessRecordStatements,
+  accessRecordTableSql,
+} from "../../../generator/_persistence/access-record-sql.js";
+import { activeMembershipSql } from "../../../generator/_persistence/membership-sql.js";
 import {
   registryAncestorsSql,
   registryTableSql,
@@ -77,6 +91,7 @@ import {
 } from "../../../generator/typescript/emit/audit-stamp.js";
 import { renderChannelsModule } from "../../../generator/typescript/emit/channels.js";
 import { renderDomainServices } from "../../../generator/typescript/emit/domain-service.js";
+import { renderHistoryActorsModule } from "../../../generator/typescript/emit/history-actors.js";
 import { emitTypescriptMigrations } from "../../../generator/typescript/emit/migrations.js";
 import {
   MIKRO_INDEX_IMPORTS,
@@ -155,6 +170,7 @@ import { anyRouteReadsIfMatch } from "../../../ir/enrich/version-check.js";
 import { codeLayout, isKernelDecl } from "../../../ir/plan/code-layout.js";
 import { handlerFor } from "../../../ir/plan/command-bus.js";
 import { anonymousRoutes, entrySurface } from "../../../ir/plan/entry-surface.js";
+import { historyActorsOn, resolvesHistoryActors } from "../../../ir/plan/history-actor.js";
 import {
   type BoundedContextIR,
   contextUsesMoney,
@@ -1533,6 +1549,13 @@ export function generateTypeScriptForContexts(
       outbox: chPlan.hasOutbox,
       forwardCallerCredential: !!system && forwardsCallerCredential(system.deployable, system.sys),
       idempotencyKeys: keepsKeys,
+      // `currentUser.role` reads the caller's membership row; the lookup is
+      // bound to this deployable's db, so it is wired only where the
+      // membership's context is hosted (elsewhere a role reads as absent).
+      membershipRole:
+        authRequired && system
+          ? hostedMembershipRole(system.sys, system.deployable.contextNames)
+          : undefined,
     }),
   );
   // Realtime SSE wire (channels.md Part I): any `delivery: broadcast`
@@ -1877,11 +1900,13 @@ export function generateTypeScriptForContexts(
   }
 
   if (authRequired) {
+    const surface = entrySurface({ deployable: system.deployable, contexts, sys: system.sys });
     emitAuthFiles(
       system.sys,
       out,
       system.deployable.contextNames,
-      anonymousRoutes(entrySurface({ deployable: system.deployable, contexts, sys: system.sys })),
+      anonymousRoutes(surface),
+      membershipRoleExemptRoutes(surface, system.sys),
     );
   }
   // The OTel `service.name` resource attribute default — the deployable's
@@ -1897,7 +1922,13 @@ export function generateTypeScriptForContexts(
   {
     const audited = merged.aggregates.filter((a) => !a.isAbstract && aggregateIsAudited(a));
     if (audited.length > 0) {
-      out.set(NODE_FILES.auditStamp, renderAuditStampHelper(audited));
+      out.set(
+        NODE_FILES.auditStamp,
+        renderAuditStampHelper(
+          audited,
+          JSON.stringify(systemPrincipalIdValue(principalIdType(system.sys))),
+        ),
+      );
     }
   }
   // Entity history (docs/audit.md) — the shape + helpers the per-aggregate
@@ -1907,13 +1938,34 @@ export function generateTypeScriptForContexts(
   // builder gates its import on.
   if (emitAudit && contexts.some((c) => c.repositories.some((r) => r.historyFind !== undefined))) {
     out.set(NODE_FILES.entityHistory, renderAuditHistoryModule());
+    // Each entry's actor, resolved from the viewed tenant's memberships when
+    // the trail is read (`src/ir/plan/history-actor.ts`).
+    const actorHosts = historyActorsOn(system.sys, system.deployable);
+    if (
+      actorHosts &&
+      contexts.some((c) => c.aggregates.some((a) => resolvesHistoryActors(actorHosts, c, a)))
+    ) {
+      out.set(
+        NODE_FILES.historyActors,
+        renderHistoryActorsModule(system.sys, actorHosts, usingMikro),
+      );
+    }
   }
   // The audit row's `actor` projection — one copy for every audit write site
   // (routes and workflow bodies alike).
   if (emitAudit) {
     out.set(
       NODE_FILES.auditActor,
-      renderAuditActorModule(authRequired ? system.sys.user : undefined),
+      renderAuditActorModule(
+        authRequired && principalCopy(system.sys) !== undefined,
+        new Map(
+          contexts
+            .flatMap((c) => c.aggregates)
+            .filter(aggHasAuditedTarget)
+            .map((a) => [a.name, auditSensitiveFields(a)] as const)
+            .filter(([, fields]) => fields.length > 0),
+        ),
+      ),
     );
   }
   // Per-module Postgres migrations + journal — emitted whenever the system
@@ -2144,6 +2196,9 @@ export function generateTypeScriptForContexts(
       out.get(NODE_FILES.projections) ?? "",
     ),
     orgRegistry: authRequired ? hostedOrgRegistry(system.sys, system.deployable) : undefined,
+    accessRecordTable: authRequired
+      ? hostedAccessRecordTable(system.sys, system.deployable)
+      : undefined,
   };
   out.set(NODE_FILES.hostBoot, renderProjectBootTs(entryConfig));
   out.set(NODE_FILES.hostIndex, renderProjectIndexTs(entryConfig));
@@ -2659,7 +2714,19 @@ interface ProjectEntryConfig {
     readonly name: string;
     /** The quoted, schema-qualified registry table. */
     readonly tableSql: string;
+    /** The caller's active membership in an org (`activeMembershipSql`), when
+     *  a membership admits the switch on this deployable. */
+    readonly memberSql?: string;
   };
+  /** The quoted, schema-qualified access-record table, when the switch gate
+   *  records a switch outside the caller's top org: boot binds the write. */
+  readonly accessRecordTable?: string;
+}
+
+/** The access-record table the switch gate writes — present only where the gate
+ *  hosts the registry (the record lives in the registry's context). */
+function hostedAccessRecordTable(sys: SystemIR, dep: DeployableIR): string | undefined {
+  return orgContextPlan(sys, dep.contextNames).registry ? accessRecordTableSql(sys) : undefined;
 }
 
 /** The registry the switch gate reads on this deployable — present only when
@@ -2668,7 +2735,21 @@ function hostedOrgRegistry(sys: SystemIR, dep: DeployableIR): ProjectEntryConfig
   const plan = orgContextPlan(sys, dep.contextNames);
   const tableSql = registryTableSql(sys);
   if (!plan.registry || !tableSql) return undefined;
-  return { name: plan.registry.name, tableSql };
+  const member = membershipAdmitsSwitch(sys, dep.contextNames);
+  return {
+    name: plan.registry.name,
+    tableSql,
+    ...(member ? { memberSql: activeMembershipSql(sys, member) } : {}),
+  };
+}
+
+/** The membership aggregate's role lookup, when this deployable hosts its context. */
+function hostedMembershipRole(
+  sys: SystemIR,
+  contextNames: readonly string[],
+): MembershipRolePlan | undefined {
+  const plan = membershipRole(sys);
+  return plan && contextNames.includes(plan.context.name) ? plan : undefined;
 }
 
 /** Indent every non-empty line of `text` by two spaces. */
@@ -2746,6 +2827,46 @@ function renderProjectBootTs(cfg: ProjectEntryConfig): string {
   // so the registry's own read rules decide which orgs a caller may switch
   // into.  `ancestors` is the shared recursive walk (`registry-walk.ts`).  A
   // value that is not a uuid names no registry row; it never reaches the db.
+  // The access-record write (`src/generator/_persistence/access-record-sql.ts`):
+  // one transaction holding an advisory lock on the (org, actor, reason, UTC day)
+  // key, so two concurrent first switches of a day make one row.
+  const accessRecorderRegistration: string[] = (() => {
+    if (!cfg.accessRecordTable) return [];
+    const st = accessRecordStatements(cfg.accessRecordTable);
+    const drizzleText = (t: string): string => t.replace(/\{(org|actor|reason)\}/g, "${$1}");
+    const mikroText = (t: string): string => t.replace(/\{(org|actor|reason)\}/g, "?");
+    const mikroArgs = (t: string): string => `[${accessRecordParams(t).join(", ")}]`;
+    const body = usingMikro
+      ? [
+          "    await db.fork().transactional(async (em) => {",
+          "      const conn = em.getConnection();",
+          "      const trx = em.getTransactionContext();",
+          `      await conn.execute(${JSON.stringify(mikroText(st.lock))}, ${mikroArgs(st.lock)}, "run", trx);`,
+          `      const updated = (await conn.execute(${JSON.stringify(mikroText(st.update))}, ${mikroArgs(st.update)}, "all", trx)) as unknown[];`,
+          "      if (updated.length === 0) {",
+          `        await conn.execute(${JSON.stringify(mikroText(st.insert))}, ${mikroArgs(st.insert)}, "run", trx);`,
+          "      }",
+          "    });",
+        ]
+      : [
+          "    await db.transaction(async (tx) => {",
+          `      await tx.execute(${T.sql}\`${drizzleText(st.lock)}\`);`,
+          `      const updated = (await tx.execute(${T.sql}\`${drizzleText(st.update)}\`)) as unknown as { rows: unknown[] };`,
+          "      if (updated.rows.length === 0) {",
+          `        await tx.execute(${T.sql}\`${drizzleText(st.insert)}\`);`,
+          "      }",
+          "    });",
+        ];
+    return [
+      "",
+      "// A switch outside the caller's top org writes the access record.",
+      `${ref(tsNamed(authModule("middleware"), "registerAccessRecorder"))}({`,
+      "  async record(actor, org, reason) {",
+      ...body,
+      "  },",
+      "});",
+    ];
+  })();
   const orgRegistryRegistration = !cfg.orgRegistry
     ? ""
     : (() => {
@@ -2774,7 +2895,17 @@ function renderProjectBootTs(cfg: ProjectEntryConfig): string {
           "    if (!ORG_ID.test(org)) return [];",
           `    return ${walkCall};`,
           "  },",
+          ...(reg.memberSql === undefined
+            ? []
+            : [
+                "  async isMember(user, org) {",
+                usingMikro
+                  ? `    return ((await db.fork().getConnection().execute(${JSON.stringify(reg.memberSql.replace(/\{(user|org)\}/g, "?"))}, [user, org])) as unknown[]).length > 0;`
+                  : `    return ((await db.execute(${T.sql}\`${reg.memberSql.replace(/\{(user|org)\}/g, "${$1}")}\`)) as unknown as { rows: unknown[] }).rows.length > 0;`,
+                "  },",
+              ]),
           "});",
+          ...accessRecorderRegistration,
           "",
         ].join("\n");
       })();

@@ -33,6 +33,7 @@ system P {
         let r = Note.find(n.id)
         expect(r).toBeNull()
       }
+      policy { write Org requires currentUser.isSystem }
     }
   }
   api A from S

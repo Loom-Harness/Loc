@@ -314,7 +314,9 @@ export function checkUnknownMemberAccess(model: Model, accept: ValidationAccepto
         // hand-written access always has a CST node, and where a macro CLONES
         // a user expression the original still carries its own CST and is
         // reported exactly once.
-        const claims = ms.$cstNode ? absentUserClaim(recvType, ms.member) : undefined;
+        const claims = ms.$cstNode
+          ? absentUserClaim(recvType, ms.member, typingFor(chain).index.hasTenantMembership())
+          : undefined;
         if (claims) {
           const declared =
             recvType.kind === "record" &&

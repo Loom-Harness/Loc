@@ -18,6 +18,7 @@ import scaffoldWorkflow from "./scaffold/scaffoldWorkflow.macro.js";
 import shareable from "./shareable/shareable.js";
 import softDelete from "./softDelete/softDelete.macro.js";
 import softDeleteByDefault from "./softDelete/softDeleteByDefault.macro.js";
+import tenantMembership from "./tenantMembership/tenantMembership.js";
 
 let _loaded = false;
 
@@ -78,6 +79,8 @@ export function loadStdlibMacros(): void {
   registerMacro(scaffoldDashboard);
   // Row sharing (D-SHARING): emits the share surface as siblings of its host.
   registerMacro(shareable);
+  // Tenant membership: the member surface plus the erase-everywhere fan-out.
+  registerMacro(tenantMembership);
 }
 
 /** Test/harness hook: allow tests that reset the registry to

@@ -39,6 +39,7 @@ const CROSS_TENANT = (platform: string) => `system X {
       aggregate Org with crudish { name: string }
       repository Ledgers for Ledger { }
       repository Orgs for Org { }
+      policy { write Org requires currentUser.isSystem }
     }
   }
   api A from S

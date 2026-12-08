@@ -160,10 +160,10 @@ describe("Hono (node) generator — lifecycle stamps", () => {
 
   it("emits a per-project audit-stamp helper that stamps insert (all) + update (mutable only)", async () => {
     const helper = find(await build(SRC), /platform\/audit-stamp\.ts$/);
-    expect(helper).toContain('import { requestContext } from "./obs/als";');
-    // Request-scoped only — a non-request save (seed/system) returns the row
-    // unstamped.
-    expect(helper).toContain("if (!ctx) return row;");
+    // now()-only stamps read no principal, so the helper binds no request
+    // context and stamps every save, request-scoped or not.
+    expect(helper).not.toContain("requestContext");
+    expect(helper).not.toContain("actorId");
     // now()-only stamps → `new Date()` on both branches; no actor (no auth).
     expect(helper).toContain("export function stampInsertOrder");
     expect(helper).toContain("createdAt: new Date()");
@@ -205,8 +205,8 @@ describe("Hono (node) generator — lifecycle stamps", () => {
     // The full principal is bound from the ambient context (typed via the
     // auth user shape) and a principal-less save stays unstamped.
     expect(helper).toContain('import type { User } from "./auth/user-types";');
-    expect(helper).toContain("const currentUser = ctx.currentUser as User | null;");
-    expect(helper).toContain("if (!currentUser) return row;");
+    expect(helper).toContain("const currentUser = (ctx?.currentUser ?? null) as User | null;");
+    expect(helper).toContain("if (!currentUser) return { ...row };");
     // The stamp is the CLAIM, not the actor id.
     expect(helper).toContain("tenantId: currentUser.tenantId");
     expect(helper).not.toContain("tenantId: ctx.actorId");
@@ -227,7 +227,7 @@ describe("Hono (node) generator — lifecycle stamps", () => {
     expect(ticketInsert).not.toContain("updatedAt");
     expect(ticketInsert).not.toContain("updatedBy");
     const noteInsert = fn("stampInsertNote");
-    expect(noteInsert).toContain("updatedBy: ctx.actorId");
+    expect(noteInsert).toContain("updatedBy: actorId");
     expect(noteInsert).not.toContain("ownerRole");
     expect(noteInsert).not.toContain('"role"');
     expect(fn("stampUpdateTicket")).not.toContain("updatedAt");
@@ -239,9 +239,8 @@ describe("Hono (node) generator — lifecycle stamps", () => {
 
   it("a BARE currentUser stamp keeps the actor-id shape (no principal binding)", async () => {
     const helper = find(await build(PRINCIPAL_SRC), /platform\/audit-stamp\.ts$/);
-    // Byte-identical to the pre-claim-fix output: actor id only, no full
-    // principal bind, no User import.
-    expect(helper).toContain("createdBy: ctx.actorId");
+    // Actor id only: no full principal bind, no User import.
+    expect(helper).toContain("createdBy: actorId");
     expect(helper).not.toContain("ctx.currentUser");
     expect(helper).not.toContain("user-types");
   });

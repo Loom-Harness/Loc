@@ -29,6 +29,7 @@ system Multi {
     context C {
       aggregate Org with crudish { name: string }
       aggregate Widget with tenantOwned, crudish { label: string }
+      policy { write Org requires currentUser.isSystem }
     }
   }
 

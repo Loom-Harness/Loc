@@ -45,6 +45,7 @@ import {
   PRINCIPAL_IS_SYSTEM,
   PRINCIPAL_OPERATING_ANCESTORS,
   PRINCIPAL_OPERATING_ORG,
+  PRINCIPAL_ROLE,
 } from "../../util/principal.js";
 import { PROVENANCE_LINEAGE_FIELD } from "../../util/provenance-carrier.js";
 import { QUEUE_STATS_TYPE } from "../../util/queue-stats.js";
@@ -2142,6 +2143,8 @@ export class Elaborator {
         }
         // `currentUser.isSystem` — the built-in system-principal flag (ruling D1).
         if (name === PRINCIPAL_IS_SYSTEM) return Ty.prim("bool");
+        // The membership role is a string whether or not `user { }` declares it.
+        if (name === PRINCIPAL_ROLE && this.index.hasTenantMembership()) return Ty.prim("string");
         const f = shape.ref?.fields.find((x) => x.name === name);
         return f ? this.resolveType(f.type, scope) : Ty.unknown("unresolved-member");
       }

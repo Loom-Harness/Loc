@@ -35,6 +35,7 @@ import {
 } from "../types/loom-ir.js";
 import { canonicalCreate, canonicalDestroy } from "./canonical-lifecycle.js";
 import { isMergePatchUpdate } from "./merge-patch.js";
+import { isPrincipalRoleRead } from "./system-principal.js";
 import {
   walkExprDeep,
   walkStmtExprsDeep,
@@ -392,6 +393,46 @@ export function createBodyParams(agg: {
   return (canonicalCreate(agg)?.params ?? []).filter((p) => read.has(p.name));
 }
 
+/** True when the canonical create's REMAINING body (the rendered statements,
+ *  the hoisted `requires` gates excluded) references `currentUser` — the
+ *  predicate that decides whether the emitted create factory still takes a
+ *  principal argument.  Twin of {@link operationBodyUsesCurrentUser}: an
+ *  operation's body and a create's body read the principal the same way, so
+ *  they are threaded the same way.  The gates are the caller's
+ *  ({@link lifecycleGatesUseCurrentUser}). */
+export function createBodyUsesCurrentUser(agg: {
+  readonly creates?: readonly OperationIR[];
+  readonly persistedAs?: string;
+}): boolean {
+  return createBodyStatements(agg).some(stmtUsesCurrentUser);
+}
+
+/** True when a workflow / handler body constructs (`let x = Agg.create(…)`) an
+ *  aggregate whose create body reads `currentUser`, at any depth — the body
+ *  must then bind a principal to pass the factory.  Complements
+ *  {@link workflowNeedsCurrentUser}, which answers for the operations a body
+ *  calls. */
+export function bodyCreatesNeedCurrentUser(
+  statements: readonly WorkflowStmtIR[],
+  ctx: {
+    aggregates: readonly {
+      name: string;
+      creates?: readonly OperationIR[];
+      persistedAs?: string;
+    }[];
+  },
+): boolean {
+  let found = false;
+  for (const top of statements) {
+    walkWorkflowStmtsDeep(top, (s) => {
+      if (found || s.kind !== "factory-let") return;
+      const agg = ctx.aggregates.find((a) => a.name === s.aggName);
+      if (agg && createBodyUsesCurrentUser(agg)) found = true;
+    });
+  }
+  return found;
+}
+
 /** The `requires` predicates that decide whether a caller may issue `op` AT
  *  ALL — what a frontend mirrors to hide an action trigger.  A mask WRITE gate
  *  (`maskWriteOf`, `src/ir/enrich/mask-taint.ts`) decides only whether this
@@ -408,7 +449,12 @@ export function operationActionGates(op: OperationIR): ExprIR[] {
  *  record, a param).  Only such a gate can be decided in the browser, from the
  *  verified session claims; a frontend hides the trigger on it and keeps every
  *  other trigger visible, leaving the gate to the backend. */
-export function clientActionGates(op: OperationIR): ExprIR[] | undefined {
+export function clientActionGates(
+  op: OperationIR,
+  /** `currentUser.role` is read server-side only: the session probe does not
+   *  carry it (a role taken from a tenant membership with no `role` claim). */
+  serverOnlyRole = false,
+): ExprIR[] | undefined {
   const gates = operationActionGates(op);
   if (gates.length === 0) return undefined;
   const clientOnly = gates.every((g) => {
@@ -417,6 +463,7 @@ export function clientActionGates(op: OperationIR): ExprIR[] | undefined {
       if (e.kind === "ref" && e.refKind !== "current-user" && e.refKind !== "enum-value") {
         ok = false;
       }
+      if (serverOnlyRole && isPrincipalRoleRead(e)) ok = false;
     });
     return ok;
   });
