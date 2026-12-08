@@ -159,7 +159,7 @@ public sealed class DomainExceptionFilter : IExceptionFilter
             {
                 var __entry = __dbx.Entries[0];
                 var __type = __entry.Metadata.ClrType;
-                var __name = __type.Namespace?.EndsWith(".Infrastructure.Persistence.Documents") == true && __type.Name.EndsWith("Document") ? __type.Name[..^"Document".Length] : __type.Name;
+                var __name = __type.Namespace?.EndsWith(".Infrastructure.Documents") == true && __type.Name.EndsWith("Document") ? __type.Name[..^"Document".Length] : __type.Name;
                 var __key = __entry.Metadata.FindPrimaryKey();
                 var __idVal = __key is { Properties.Count: > 0 } ? __entry.Property(__key.Properties[0].Name).CurrentValue : null;
                 __conflictDetail = $"{__name} {__idVal} was modified by another request";

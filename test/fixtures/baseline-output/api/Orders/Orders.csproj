@@ -2,11 +2,14 @@
 <Project Sdk="Microsoft.NET.Sdk.Web">
   <PropertyGroup>
     <OutputType>Library</OutputType>
+    <StaticWebAssetsEnabled>false</StaticWebAssetsEnabled>
     <AssemblyName>Api.Orders</AssemblyName>
     <RootNamespace>Api.Orders</RootNamespace>
   </PropertyGroup>
   <ItemGroup>
     <Compile Remove="Contracts/**" />
+    <Content Remove="Contracts/**" />
+    <EmbeddedResource Remove="Contracts/**" />
     <None Remove="Contracts/**" />
   </ItemGroup>
   <ItemGroup>

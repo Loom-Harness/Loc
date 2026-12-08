@@ -194,8 +194,9 @@ describe("a command-typed workflow create param carries a wire type (#2864 D7/T2
   it("dotnet: the domain record survives the ambient-kernel prune", async () => {
     // `pruneUnreferencedAmbientKernel` reads `Domain/ValueObjects/<X>.cs` as
     // "declares the type X" and drops the file when nothing else names X — so
-    // the record must live in a file named for the type, not in a pooled one.
-    expect(await fileNames("dotnet")).toContain("d/Kernel/FileClaim.cs");
+    // the record must live in a file named for the type, not in a pooled one
+    // (in whichever project the layout places it).
+    expect((await fileNames("dotnet")).some((f) => f.endsWith("/FileClaim.cs"))).toBe(true);
   });
 
   it("elixir: the referenced schema module is emitted", async () => {

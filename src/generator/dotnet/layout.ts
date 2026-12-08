@@ -560,7 +560,12 @@ export class DotnetLayout {
       if (nested.length > 0) {
         lines.push("  <ItemGroup>");
         for (const n of nested)
-          lines.push(`    <Compile Remove="${n}/**" />`, `    <None Remove="${n}/**" />`);
+          lines.push(
+            `    <Compile Remove="${n}/**" />`,
+            `    <Content Remove="${n}/**" />`,
+            `    <EmbeddedResource Remove="${n}/**" />`,
+            `    <None Remove="${n}/**" />`,
+          );
         lines.push("  </ItemGroup>");
       }
       if (p.kind === "kernel" || p.kind === "contracts")

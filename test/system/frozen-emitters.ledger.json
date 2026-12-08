@@ -12,7 +12,7 @@
   },
   {
     "kind": "flow-through",
-    "why": "#5380 (declared freeze exception): one database per deployable and migration chains per context and per deployable — the one-migrator-per-database branches go, migration files move to per-chain names, compose wires one database per backend; proven by each backend's migration-evolution leg",
+    "why": "#5380 (declared freeze exception): one database per deployable and migration chains per context and per deployable \u2014 the one-migrator-per-database branches go, migration files move to per-chain names, compose wires one database per backend; proven by each backend's migration-evolution leg",
     "reviewUntil": "2027-01-01",
     "files": {
       "src/generator/elixir/index.ts": "72159fe5710e11f7d45ad864d5c716f642998d95abeb752a040134b00112077e",
@@ -114,7 +114,6 @@
       "src/generator/dotnet/handler-history.ts": "c17c0b2361598d3937b56c025443bb96e7930842c2cdda0bd39858fc351467f3",
       "src/generator/dotnet/hatch-wrapper.ts": "351cd2f480910cf0e4c5f479bd4e4c82352ce52c008efd034fc7ccea1e792c29",
       "src/generator/dotnet/index.ts": "029a13ee4bc6fc94c5e49a4bf19fc209d0ebeb4c05f35ad755821c9a03f859a6",
-      "src/generator/dotnet/layout.ts": "4738cf77b299669125043e25aa822eabe9ad94611d883e962a0182e9e8966437",
       "src/generator/dotnet/projection-emit.ts": "9794fde6771217659f09ed688686d7d6a14fe461072d544c1f1ba675100f6992",
       "src/generator/dotnet/projection-state-emit.ts": "653ab9db36df230bd42d043e6035462c69665c6568984dfe5dd65e4c5e8ddfb3",
       "src/generator/dotnet/query-projection-emit.ts": "8af357dfb4d4c6259bd3d1592df4bddcfacb8624214cc9c9c6d0bcd30c6aea05",
@@ -132,10 +131,10 @@
   },
   {
     "kind": "flow-through",
-    "why": "row 726 layout exception: .NET csproj disables static web assets (SDK 11 library bundle endpoints)",
+    "why": "row 726 layout exception: .NET csproj disables static web assets and removes nested project content from the parent",
     "reviewUntil": "2027-01-07",
     "files": {
-      "src/generator/dotnet/layout.ts": "9b5e68e6ec99acc99d7f6d25b1ac1d585cfc3910b61f2b6b1d6d958b14990bd5"
+      "src/generator/dotnet/layout.ts": "0170542494055ce349fa57fe0add4954e224532157264c4163cd5f36abc66e7f"
     }
   }
 ]
