@@ -60,13 +60,22 @@ describe("transactional outbox emission (retention: log)", () => {
     expect(boot).toContain("stopOutboxRelay();");
   });
 
-  it("an ephemeral channel keeps the inline at-most-once path (no outbox)", async () => {
+  it("an ephemeral channel's in-process listeners are still delivered through the outbox", async () => {
+    // Listeners are durable by default on node: the fixture's saga reactors
+    // consume events no broker carries, so the channel's `ephemeral` retention
+    // does not keep them at most once.
     const files = await generate("test/fixtures/dispatch-sample.ddd");
-    expect(nodeFile(files, "db/schema.ts") ?? "").not.toContain("_outbox");
-    expect(files.get("host/workflows.ts") ?? "").not.toContain("createOutboxDispatcher");
+    expect(nodeFile(files, "db/schema.ts") ?? "").toContain("_outbox");
+    expect(files.get("host/workflows.ts") ?? "").toContain("createOutboxDispatcher");
     expect(files.get("host/app.ts") ?? "").toContain(
-      "events: DomainEventDispatcher = realtimeTee(createInProcessDispatcher(db, { isolateReactorFailures: true })),",
+      "events: DomainEventDispatcher = createOutboxDispatcher(db, realtimeTee(createInProcessDispatcher(db, { isolateReactorFailures: true }))),",
     );
+    expect(files.get("host/boot.ts") ?? "").toContain("startOutboxRelay");
+  });
+
+  it("an event no listener consumes keeps the inline path (no outbox)", async () => {
+    const files = await generate("examples/sales.ddd");
+    expect(nodeFile(files, "db/schema.ts") ?? "").not.toContain("_outbox");
     expect(files.get("host/boot.ts") ?? "").not.toContain("startOutboxRelay");
   });
 });
@@ -137,11 +146,11 @@ describe("consumer inbox — Hono", () => {
     );
   });
 
-  it("an ephemeral channel emits no marker (byte-identical saga shape)", async () => {
+  it("an ephemeral channel's listeners claim in the consumer inbox too; no marker column", async () => {
     const files = await generate("test/fixtures/dispatch-sample.ddd");
     expect(nodeFile(files, "db/schema.ts") ?? "").not.toContain("last_event_id");
-    // Absence: no handler claims a delivery (its `__eventId` claim local).
-    expect(files.get("host/workflows.ts") ?? "").not.toContain("const __eventId");
+    // The listeners are outbox-delivered on node, so each handler claims its delivery.
+    expect(files.get("host/workflows.ts") ?? "").toContain("const __eventId");
   });
 });
 

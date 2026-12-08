@@ -94,7 +94,6 @@ import {
   contextReceivesDurable,
   esStarterSharesEvent,
   eventSourcedWorkflows,
-  hasDurableEvents,
   hasStateRow,
   inboxClaimSql,
   isStatelessWorkflow,
@@ -455,9 +454,13 @@ export function buildWorkflowsFile(
   sentRecords: ReadonlyMap<string, SentRecord> = new Map(),
   /** The delivery rows each durable event writes (`deliveryRows`), by event. */
   delivery: ReadonlyMap<string, readonly DeliveryRow[]> = new Map(),
+  /** The deployable's durable events (`channelPlan(...).hostedDurable`): the
+   *  channel-carried ones plus the events an in-process listener consumes.
+   *  Absent → the context's own durable channels. */
+  durable: ReadonlySet<string> = durableEventTypes(ctx),
 ): string {
   if (ctx.workflows.length === 0)
-    return buildProducerOutboxFile(ctx, usingMikro, carriesOrigin, delivery);
+    return buildProducerOutboxFile(ctx, usingMikro, carriesOrigin, delivery, durable);
   // Build the body first; imports are derived from what the body actually
   // references (keeps the generated import line free of dead names per the
   // generated-code Biome gate). Aggregate / repository / VO / enum imports
@@ -686,6 +689,7 @@ export function buildWorkflowsFile(
         sentRecords,
         (agg) => resolveStreamContext?.(agg) ?? ctx.name,
         runs,
+        durable,
       ).map((l) => `  ${l}`),
     );
     body.push("");
@@ -876,9 +880,10 @@ export function buildWorkflowsFile(
         sentRecords,
         delivery,
         runs,
+        durable,
       ),
     );
-  } else if (hasDurableEvents(ctx)) {
+  } else if (durable.size > 0) {
     // PRODUCER-ONLY, but this context HAS a workflow — so the early return to
     // `buildProducerOutboxFile` above did not fire, and the branch that would
     // have emitted the machinery (`emitSubscriptionHandlers`) is skipped
@@ -898,7 +903,7 @@ export function buildWorkflowsFile(
     body.push("");
     body.push(...emitDispatcherFactory(new Map(), usingMikro));
     body.push("");
-    body.push(...emitOutboxMachinery(durableEventTypes(ctx), usingMikro, carriesOrigin, delivery));
+    body.push(...emitOutboxMachinery(durable, usingMikro, carriesOrigin, delivery));
   }
   // The run helpers go ahead of the routes once a command route or a reactor
   // keeps a run.
@@ -1312,6 +1317,7 @@ function emitWorkflowRoute(
     readonly hoisted: string[];
     readonly undos: RunUndoEntry[];
   },
+  durable?: ReadonlySet<string>,
 ): string[] {
   const out: string[] = [];
   out.push(`app.openapi(`);
@@ -1493,7 +1499,7 @@ function emitWorkflowRoute(
   // workflow holds its transaction from the first read; any other body works
   // in memory, stages the writes it reaches, and writes everything in one
   // short transaction at its end.
-  const writePoint = workflowWritePoint(wf, ctx);
+  const writePoint = workflowWritePoint(wf, ctx, undefined, durable);
   const holdsTx = writePoint.transaction === "held";
   // A body that commits more than once keeps a run (`workflowRun`): each step
   // records itself on it, and its undos are module functions the run sweep
@@ -2134,6 +2140,7 @@ function emitSubscriptionHandlers(
   /** Present where runs render (drizzle, in a system): a reactor that asks
    *  another deployable keeps one (`reactionRun`). */
   runs?: ReactionRunsSink,
+  durable: ReadonlySet<string> = durableEventTypes(ctx),
 ): string[] {
   const subs = ctx.eventSubscriptions;
   const out: string[] = [];
@@ -2250,7 +2257,6 @@ function emitSubscriptionHandlers(
   out.push(
     ...emitDispatcherFactory(byEvent, usingMikro, delivery.size > 0 ? destinations : undefined),
   );
-  const durable = durableEventTypes(ctx);
   if (durable.size > 0) {
     out.push("");
     out.push(...emitOutboxMachinery(durable, usingMikro, carriesOrigin, delivery));
@@ -3603,8 +3609,8 @@ function buildProducerOutboxFile(
   usingMikro = false,
   carriesOrigin = false,
   delivery: ReadonlyMap<string, readonly DeliveryRow[]> = new Map(),
+  durable: ReadonlySet<string> = durableEventTypes(ctx),
 ): string {
-  const durable = durableEventTypes(ctx);
   if (durable.size === 0) return "";
   const out: string[] = [
     "// Auto-generated.  Do not edit by hand.",

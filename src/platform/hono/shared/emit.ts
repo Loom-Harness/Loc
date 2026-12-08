@@ -13,9 +13,9 @@ import {
   bodyIsolation,
   channelPlan,
   deployableNeedsInbox,
-  hasDurableEvents,
   polymorphicReadMasked,
   QUERY_PARAM_MISMATCH_MESSAGES,
+  raisesDurableEvents,
   routedPolymorphicRead,
 } from "../../../ir/plan/index.js";
 import { foreignReferences } from "../../../ir/plan/ref-scope.js";
@@ -1248,8 +1248,9 @@ export function generateTypeScriptForContexts(
           (ev) => [ev, deliveryRows(chPlan, contexts, system.sys, ev)] as const,
         ),
   );
-  // Some hosted channel is durable: the deployable maps the outbox table.
-  const durableEvents = hasDurableEvents(merged);
+  // Some hosted event is durable (a hosted channel carries it, or a listener
+  // consumes it): the deployable maps the outbox table.
+  const durableEvents = chPlan.hostedDurable.size > 0;
   const mikroShapeOf = (agg: import("../../../ir/types/loom-ir.js").EnrichedAggregateIR) =>
     effectiveSavingShape(agg, resolveDataSource(agg));
   if (usingMikro) {
@@ -1402,6 +1403,7 @@ export function generateTypeScriptForContexts(
       system.sys,
       sentRecords,
       delivery,
+      chPlan.hostedDurable,
     );
     out.set(NODE_FILES.workflows, workflowsContent);
     if (sourcemap && workflowOpFragments) {
@@ -1698,14 +1700,20 @@ export function generateTypeScriptForContexts(
           // whole tree into one jsonb blob; `shape: embedded` folds only the
           // containments into jsonb columns.
           agg.persistedAs === "eventLog"
-          ? renderMikroEventSourcedRepository(agg, repo, ctx)
+          ? renderMikroEventSourcedRepository(agg, repo, ctx, raisesDurableEvents(ctx, chPlan))
           : shape === "document"
             ? renderMikroDocumentRepository(agg, repo, ctx)
             : shape === "embedded"
               ? renderMikroEmbeddedRepository(agg, repo, ctx)
               : renderMikroRepository(agg, repo, ctx, foreignProbesFor(agg, ctx))
         : agg.persistedAs === "eventLog"
-          ? buildEventSourcedRepositoryFile(agg, repo, ctx, emitTrace)
+          ? buildEventSourcedRepositoryFile(
+              agg,
+              repo,
+              ctx,
+              emitTrace,
+              raisesDurableEvents(ctx, chPlan),
+            )
           : shape === "document"
             ? buildDocumentRepositoryFile(agg, repo, ctx, emitTrace)
             : shape === "embedded"
@@ -2801,10 +2809,11 @@ function renderProjectBootTs(cfg: ProjectEntryConfig): string {
     ? "const app = createApp(db);\n"
     : `${
         outboxRelay
-          ? `// Transactional outbox (docs/channels.md): durable events
-// (channels with retention: log | work) are recorded in ${RUNTIME_TABLES.outbox} by
-// the app's dispatcher; the relay drains them through the in-process
-// dispatcher at-least-once.  Consumers must tolerate redelivery.
+          ? `// Transactional outbox (docs/channels.md): durable events (carried by a
+// channel with retention: log | work, or consumed by an in-process listener)
+// are recorded in ${RUNTIME_TABLES.outbox} by the app's dispatcher; the relay
+// drains them through the in-process dispatcher at-least-once.  Consumers
+// must tolerate redelivery.
 `
           : `// In-process event dispatcher — shared with the timer scheduler
 // (scheduling.md): tick events dispatch through the same routing sagas use.

@@ -43,10 +43,12 @@ export {
   type ChannelPlan,
   type ChannelPlanSystem,
   channelPlan,
+  contextHasOutbox,
   contextReceivesDurable,
   deliversLocally,
   type EventRoute,
   eventRoute,
+  listenerDurableEvents,
 } from "./channel-plan.js";
 export {
   type CodeLayout,
@@ -83,7 +85,7 @@ export {
   workflowConsumerKey,
   workflowsDedupe,
 } from "./consumer-inbox.js";
-export { hasDurableEvents } from "./context-events.js";
+export { hasDurableEvents, raisesDurableEvents } from "./context-events.js";
 export { type DerivedSurface, derivedSurfaceOf, mountedSurfaceView } from "./derived-surface.js";
 export {
   ENTRY_KINDS,

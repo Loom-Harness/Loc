@@ -20,9 +20,9 @@ import {
 } from "../ir/plan/effect-key.js";
 import { keepsHistory } from "../ir/plan/history-tables.js";
 import {
+  contextHasOutbox,
   contextReceivesDurable,
   eventLogTable,
-  hasDurableEvents,
   hasStateRow,
   INBOX_TABLE,
   inboxDedupes,
@@ -207,6 +207,11 @@ export function schemaFromModule(
    *  (`keepsIdempotencyStore`): another deployable calls its api.  Resolved
    *  from the system by `buildMigrations`; false for schema-only callers. */
   keepsIdempotencyKeys = false,
+  /** Whether a deployable hosting the context maps the outbox table
+   *  (`contextHasOutbox`, answered over the system by `buildMigrations`).
+   *  Defaults to the context's own durable channels for schema-only unit
+   *  tests. */
+  hasOutbox: (ctx: EnrichedBoundedContextIR) => boolean = (ctx) => contextHasOutbox(ctx),
 ): SchemaSnapshot {
   const tables: TableShape[] = [];
   const withContext = include !== "runtime";
@@ -436,7 +441,7 @@ export function schemaFromModule(
   // The dispatcher records durable events here; the relay drains rows in
   // insert order (the serial id) through the in-process dispatcher.
   const runtimeContexts = withRuntime ? module.contexts : [];
-  if (runtimeContexts.some((c) => hasDurableEvents(c))) {
+  if (runtimeContexts.some((c) => hasOutbox(c))) {
     tables.push(outboxTableShape(module.name));
   }
   // Consumer inbox (D-CONSUMER-INBOX): one shared table when some consumer
@@ -2900,6 +2905,7 @@ export function buildMigrations(
         u.kind === "context" ? "context" : "runtime",
         (ctx) => contextKeepsRuns(ctx, allSystemContexts),
         u.kind === "deployable" && keepsIdempotencyHost(u.host),
+        (ctx) => contextHasOutbox(ctx, sys),
       ),
     );
   }

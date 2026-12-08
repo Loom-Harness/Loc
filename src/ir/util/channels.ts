@@ -17,6 +17,12 @@ export function backendServesRealtime(platform: Platform | undefined): boolean {
   return factsFor(platform)?.servesRealtime ?? false;
 }
 
+/** Whether a platform delivers an in-process listener of an event no broker
+ *  carries through the outbox — its `durableListeners` fact. */
+export function backendListenersDurable(platform: Platform | undefined): boolean {
+  return factsFor(platform)?.durableListeners ?? false;
+}
+
 /** Event types carried by a channel that asks for durability
  *  (`retention: log | work`).  These route through the transactional
  *  outbox (`_outbox` + relay) instead of the inline in-process

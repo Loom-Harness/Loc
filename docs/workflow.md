@@ -925,8 +925,10 @@ How each backend gets there:
 | python | after the request transaction commits (`PostCommitDispatcher` queues it on the request's post-commit list) | the deferred work runs in a fresh transaction on the same session; each reaction runs in a SAVEPOINT (`session.begin_nested()`) |
 
 **No inline retry.** A reaction's side effects, such as an email already sent,
-are not idempotent, so the request path does not re-run it. When a reaction
-must happen eventually, carry its event on a **durable** channel
+are not idempotent, so the request path does not re-run it. On node every
+in-process reaction is delivered through the outbox, whether or not a channel
+carries its event. On the other backends, when a reaction must happen
+eventually, carry its event on a **durable** channel
 (`retention: work | log`, [channels.md](channels.md)). The event is then
 recorded in `_outbox` in the command's own transaction, and the relay
 delivers it at-least-once: it retries a failing reactor up to `maxAttempts`

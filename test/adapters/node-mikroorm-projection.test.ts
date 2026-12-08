@@ -81,7 +81,7 @@ describe("MikroORM folded-projection read model", () => {
     // the fold allocates a fresh typed Row on a not-yet-seen key (no cast), then
     // applies the carried assigns.
     expect(proj).toContain(
-      "const state = (await loadOrderBoard(__em, __key)) ?? Object.assign(new OrderBoardRow(), { orderRef: __key });",
+      "const state = (await loadOrderBoard(__tx, __key)) ?? Object.assign(new OrderBoardRow(), { orderRef: __key });",
     );
     // no type-erasing cast on the allocate.
     expect(proj).not.toContain("as unknown as OrderBoardState");
@@ -119,7 +119,7 @@ describe("MikroORM folded-projection read model", () => {
   it("stays byte-identical to drizzle's projection routes on the default adapter", async () => {
     const proj = (await emit(sys("drizzle"))).get("api/host/projections.ts")!;
     // The default adapter is untouched: Drizzle table select/insert, no EntityManager.
-    expect(proj).toContain('import { eq } from "drizzle-orm";');
+    expect(proj).toContain('import { eq, sql } from "drizzle-orm";');
     expect(proj).toContain(
       "return (await db.select().from(schema.orderBoards)) as OrderBoardRow[];",
     );

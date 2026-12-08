@@ -39,7 +39,7 @@ import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, 
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
-import { AUTHZ_LADDERS, declaresE2e, DEV_CLAIMS, featureCases, mountsFileRoutes, otherTenantCredentials, resetDatabase, awaitOutboxDrained, settlesOutbox, sharedSystemCases, unauthorizedCredentials } from "./cases.mjs";
+import { AUTHZ_LADDERS, declaresE2e, DEV_CLAIMS, featureCases, mountsFileRoutes, otherTenantCredentials, resetDatabase, awaitOutboxDrained, sharedSystemCases, unauthorizedCredentials } from "./cases.mjs";
 import { copyHatches, writeCaseSource } from "./case-source.mjs";
 import { optInTestReset, stopServer, waitForPort, waitForPortFree } from "./proc.mjs";
 import { startSidecars } from "../support/fakes/index.mjs";
@@ -336,7 +336,11 @@ async function runCase(c) {
       ),
     );
     await build({ entryPoints: [entry], outfile: bundle, bundle: true, platform: "node", format: "esm", target: "node20", packages: "external", logLevel: "warning" });
-    globalThis.__loomSettle = !EXTERNAL_BASE && settlesOutbox(c.source) ? () => awaitOutboxDrained(DATABASE_URL) : undefined;
+    // The generated boot starts the outbox relay whenever some listener or
+    // channel owes a delivery (every in-process listener is outbox-delivered
+    // on node), so the generated text — not the model's channels — decides
+    // whether a request settles.
+    globalThis.__loomSettle = !EXTERNAL_BASE && startsOutboxRelay(deplDir) ? () => awaitOutboxDrained(DATABASE_URL) : undefined;
     const { run } = await import(pathToFileURL(bundle).href);
     const api = await run();
     const indexProbe = EXTERNAL_BASE ? [] : await outboxIndexProbe(deplDir);
@@ -354,6 +358,12 @@ async function runCase(c) {
     await fakes?.stop();
     rmSync(genDir, { recursive: true, force: true });
   }
+}
+
+/** The deployable's boot module starts the outbox relay. */
+function startsOutboxRelay(deplDir) {
+  const boot = join(deplDir, "host", "boot.ts");
+  return existsSync(boot) && /\bstartOutboxRelay\(/.test(readFileSync(boot, "utf8"));
 }
 
 /** The relay polls `_outbox` through its pending-row partial index, which
