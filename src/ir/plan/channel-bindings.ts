@@ -136,3 +136,15 @@ export function channelTransportStorageNames(sys: SystemIR): Set<string> {
   }
   return out;
 }
+
+/** The events that reach browsers on every replica (ruling 797): carried by a
+ *  `delivery: broadcast` channel that some deployable binds to a broker
+ *  through a listed `channelSource`.  Any other event a ui listens to reaches
+ *  only the browsers connected to the replica that raised it. */
+export function browserBackplaneEvents(sys: SystemIR): ReadonlySet<string> {
+  const out = new Set<string>();
+  for (const d of sys.deployables)
+    for (const b of brokerChannelBindings(d, sys))
+      if (b.delivery === "broadcast") for (const ev of b.events) out.add(ev);
+  return out;
+}

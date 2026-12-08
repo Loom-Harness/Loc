@@ -10,7 +10,7 @@ import { generateBackendFromFile } from "../../_helpers/generate.js";
 
 async function workflowsFile(file: string): Promise<string> {
   const files = await generateBackendFromFile(file, "node");
-  return files.get("http/workflows.ts") ?? "";
+  return files.get("host/workflows.ts") ?? "";
 }
 
 describe("Hono workflow instance routes", () => {

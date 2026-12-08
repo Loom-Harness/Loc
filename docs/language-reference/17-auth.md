@@ -158,7 +158,7 @@ The `user` block declares the shape; `auth: required` on a **deployable** opts i
 ::: tabs backend
 == node
 ```ts
-// auth/middleware.ts — mounted in http/index.ts as app.use("*", authMiddleware)
+// platform/auth/middleware.ts — mounted in host/app.ts as app.use("*", authMiddleware)
 export const authMiddleware = createMiddleware<{ Variables: { currentUser: User } }>(async (c, next) => {
   const path = c.req.path; // the path the router dispatched on (percent-decoded)
   if (path === new URL(c.req.url).pathname) // a bypass matches only its canonical spelling
@@ -167,7 +167,7 @@ export const authMiddleware = createMiddleware<{ Variables: { currentUser: User 
   // … verifyUserOrThrow(c.req.raw) → 401 on failure, then c.set("currentUser", user)
 });
 ```
-The verifier is a registry (`auth/verifier.ts`: `registerUserVerifier(fn)` / `verifyUserOrThrow(req)`); `boot.ts` fills it with the generated OIDC verifier under an `auth { oidc }` block, otherwise with the [dev stub](#dev-stub-verifier-x-dev-claims). `requireCurrentUser()` reads the ambient principal from any layer — that is what lets an always-on tenant filter scope a repository read without threading a parameter.
+The verifier is a registry (`platform/auth/verifier.ts`: `registerUserVerifier(fn)` / `verifyUserOrThrow(req)`); `host/boot.ts` fills it with the generated OIDC verifier under an `auth { oidc }` block, otherwise with the [dev stub](#dev-stub-verifier-x-dev-claims). `requireCurrentUser()` reads the ambient principal from any layer — that is what lets an always-on tenant filter scope a repository read without threading a parameter.
 == dotnet
 ```csharp
 // Auth/UserMiddleware.cs — UseMiddleware<UserMiddleware>() between UseSwagger() and MapControllers()
@@ -277,7 +277,7 @@ system Desk {
 ```
 
 ```ts
-// boot.ts (node) — the other four backends gate their stub the same way
+// host/boot.ts (node) — the other four backends gate their stub the same way
 const devAuth = opts.verifier === "dev-stub" || process.env.DEV_AUTH === "1";
 registerDevStubVerifier(devAuth);
 if (devAuth) {
@@ -328,7 +328,7 @@ The transitive closure is precomputed at lowering (`impliedBy` on the permission
 ::: tabs backend
 == node
 ```ts
-// http/ticket.routes.ts — the gate written as `contains(permissions.ticketsReassign)`
+// <api>/ticket.routes.ts — the gate written as `contains(permissions.ticketsReassign)`
 if (!((currentUser.permissions).includes("support.ticketsReassign")
    || (currentUser.permissions).includes("support.ticketsAdmin")))
   throw new ForbiddenError("Forbidden: currentUser.permissions.contains(permissions.ticketsReassign)");
@@ -363,7 +363,7 @@ subdomain Sales {
 }
 ```
 ```ts
-// node — d/http/customer.routes.ts
+// node — d/<api>/customer.routes.ts
 if (!(((currentUser.permissions).includes("ops.cancel") || (currentUser.permissions).includes("ops.admin")))) throw new ForbiddenError(…);
 ```
 
@@ -396,7 +396,7 @@ The gate is **not domain logic and is not emitted into the aggregate**: the lead
 ::: tabs backend
 == node
 ```ts
-// http/ticket.routes.ts — post-load, pre-call; note the gate is here, not in domain/ticket.ts
+// <api>/ticket.routes.ts — post-load, pre-call; note the gate is here, not in <context>/ticket.ts
 const currentUser = c.get("currentUser") as User;
 const aggregate = await repo.getById(Ids.TicketId(id));
 if (!(currentUser.role === "agent" || (currentUser.permissions).includes("support.ticketsClose")
@@ -405,7 +405,7 @@ if (!(currentUser.role === "agent" || (currentUser.permissions).includes("suppor
 aggregate.close();
 ```
 ```ts
-// domain/ticket.ts — the entity method carries the precondition only
+// <context>/ticket.ts — the entity method carries the precondition only
 public close(): void {
   if (!(this._status !== TicketStatus.Closed)) throw new DomainError("Business rule violated");
   this._status = TicketStatus.Closed;
@@ -413,7 +413,7 @@ public close(): void {
 }
 ```
 ```ts
-// http/ticket.routes.ts — the shared catch
+// <api>/ticket.routes.ts — the shared catch
 if (err instanceof ForbiddenError) return problem(403, "Forbidden", err.message);
 if (err instanceof DomainError)    return problem(422, "Unprocessable Entity", err.message);
 ```
@@ -462,7 +462,7 @@ end
 **Read-side gates are `currentUser`-only.** An aggregate's policy read gate, a `projection`'s gate and a workflow's header gate all run *before* any row is loaded, so referencing an aggregate field is a compile error — `loom.policy-read-gate-not-current-user`, `loom.projection-gate-not-current-user`, `loom.workflow-gate-not-current-user` respectively (each names the offending reference and points at the alternative). The policy read gate (see [below](#read--who-may-read-an-aggregate)) emits an in-handler 403 at the top of every read route of its aggregate:
 
 ```ts
-// http/ticket.routes.ts — GET /open, under `policy { read Ticket requires currentUser.role == "agent" }`
+// <api>/ticket.routes.ts — GET /open, under `policy { read Ticket requires currentUser.role == "agent" }`
 if (!(currentUser.role === "agent")) throw new ForbiddenError("Forbidden: find open");
 const result = await repo.open();
 ```
@@ -533,7 +533,7 @@ Each rule rides the query seams the tenant floor already uses — no new backend
 ::: tabs backend
 == node
 ```ts
-// db/read-scopes.ts — `allow local on Ticket`: the floor
+// <ctx>/read-scopes.ts — `allow local on Ticket`: the floor
 export function ticketScope(use: ScopeUse = {}): SQL | undefined {
   return and(
     drops(use, "tenantOwned") ? undefined : eq(schema.tickets.tenantId, requireCurrentUser().tenantId),
@@ -581,6 +581,7 @@ Visibility composes per aggregate and per access as `Base ∧ ((Reach ∧ Floor)
 - `own` is `local` AND `createdBy == currentUser.id`; the aggregate needs `with auditable`.
 - `allow [read|write] on X as x where <predicate>` is a **share**: it shows the rows the predicate admits whatever the caller's reach. Each alternative goes through a share record — an `exists S as s where …` tied to the row's own org (`s.tenantId == x.tenantId`), naming the caller (a column of `s` compared with `currentUser` or `organizationContext`), with `S` `tenantOwned` and no rule widening who may write it. A rule on `S` itself that names the caller lets a grantee read its grants. When a share grants write, every `create` of `S` requires `exists X for write as x where x.id == …`.
 - `allow crossTenant [read|write] on X as x where <predicate>` reaches rows outside the floor, through the caller's reach. Each alternative ties the row to the caller's tenancy data: a column compared with the tenancy claim or `organizationContext.org`, a column tested with `organizationContext.ancestors.contains(…)`, or a share record.
+- `allow crossTenant on X when <cond>` is the **cross-tenant rung**: the callers `<cond>` admits read every tenant's `X` rows — their arm of the reach stands without the floor. `when` is required. The rung only widens (every other caller keeps its reach, the `local` fallback included) and opens reads only. `X` is a `tenantOwned` aggregate, the tenant registry, or a tenant-scoped folded projection.
 - `x` is the row; a predicate is compiled into the query, so it uses field comparisons, `exists <Aggregate> as s where …` and policy functions — which take the row's aggregate or an `X id` and are inlined.
 - A read rule never widens the write scope: a mutation loads its row through the read scope AND the write scope.
 - `organizationContext.ancestors.contains(<column>)` tests a row column (`x.<field>`, or an `exists` row's `s.<field>`) against the operating org and every org above it — `<column> = ANY(<lineage>)` in the query, the lineage bound from the request. A row opened to an org this way opens to its whole subtree, and an org moved under it sees the row on its next request. A value argument stays in operation bodies; the membership is not available in a `find` / retrieval `where`.
@@ -622,7 +623,7 @@ policy {
 ::: tabs backend
 == node
 ```ts
-// db/read-scopes.ts
+// <ctx>/read-scopes.ts
 or(eq(schema.memos.tenantId, requireCurrentUser().operatingOrg), inArray(schema.memos.reader, requireCurrentUser().operatingAncestors))
 ```
 == python
@@ -657,6 +658,7 @@ Ecto.Query.where(query, [record], (record.tenant_id == ^(current_user && current
 | A composing rule on an aggregate in an inheritance hierarchy | `loom.policy-scope-inheritance-unsupported` |
 | Read scopes that reach each other through `exists` | `loom.policy-row-cycle` |
 | A share not going through a share record, or a `crossTenant` rule not tied to the caller's tenancy data | `loom.policy-cross-tenant-unanchored` |
+| A `crossTenant` rung with no `when` | `loom.cross-tenant-rung-ungated` |
 | A write share whose record's `create` does not require write access to the shared row | `loom.share-create-ungated` |
 | A row-rule verb other than `read` / `write` | `loom.policy-unknown-rule` |
 
@@ -683,9 +685,9 @@ policy { allow share on Category when currentUser.role == "manager" }
 ::: tabs backend
 == node
 ```ts
-// db/read-scopes.ts — Category's read scope: the floor OR a live share addressed to the caller
+// <ctx>/read-scopes.ts — Category's read scope: the floor OR a live share addressed to the caller
 or(eq(schema.categories.tenantId, requireCurrentUser().operatingOrg), sql`exists (select 1 from ${schema.categoryShares} where ${and(and(and(eq(schema.categoryShares.category, schema.categories.id), eq(schema.categoryShares.tenantId, schema.categories.tenantId)), and(not(eq(schema.categoryShares.revoked, true)), or(or(and(eq(schema.categoryShares.granteeKind, "Org"), sql`${schema.categoryShares.org}::text = ${requireCurrentUser().operatingOrg}`), and(eq(schema.categoryShares.granteeKind, "Subtree"), inArray(schema.categoryShares.org, requireCurrentUser().operatingAncestors))), and(eq(schema.categoryShares.granteeKind, "User"), eq(schema.categoryShares.user, requireCurrentUser().id))))), /* CategoryShare's own read scope */)})`)
-// http/categoryShare.routes.ts — the share gate, then write access to the row
+// <api>/categoryShare.routes.ts — the share gate, then write access to the row
 if (!(currentUser.role === "manager")) throw new ForbiddenError("Forbidden: allow share on Category");
 if (!(((await new CategoryRepository(db, events).existsForCategoryShareCreate0(Ids.CategoryId(body.category), currentUser.operatingOrg, /* … */ currentUser)) !== null))) throw new ForbiddenError("Forbidden: exists Category for write as x where x.id == category && x.tenantId == organizationContext.org");
 ```
@@ -717,7 +719,7 @@ policy {
 ::: tabs backend
 == node
 ```ts
-// http/order.routes.ts — GET /orders/{id}
+// <api>/order.routes.ts — GET /orders/{id}
 if (!(currentUser.role === "clerk")) throw new ForbiddenError("Forbidden: find byId");
 ```
 == dotnet
@@ -767,7 +769,7 @@ Redaction lands at the **response boundary** — every read route and explicit q
 ::: tabs backend
 == node
 ```ts
-// db/repositories/ticket-repository.ts
+// <context>/ticket.repository.ts
 toWireMasked(root: Ticket, currentUser: User | null): unknown {
   const wire = this.toWire(root) as Record<string, unknown>;
   if (!(currentUser !== null && ((currentUser.permissions).includes("support.salaryUnmask")))) wire.salary = null;
@@ -775,7 +777,7 @@ toWireMasked(root: Ticket, currentUser: User | null): unknown {
 }
 ```
 ```ts
-// http/ticket.routes.ts — every read route projects through it
+// <api>/ticket.routes.ts — every read route projects through it
 const __maskUser = c.get("currentUser") ?? null;
 return c.json(result.map((r) => repo.toWireMasked(r, __maskUser)), 200);
 ```
@@ -812,7 +814,7 @@ criterion TicketsMine of Ticket = assignee == currentUser.id
 ::: tabs backend
 == node
 ```ts
-// db/repositories/ticket-repository.ts — currentUser is a method param, parametrised into the bind
+// <context>/ticket.repository.ts — currentUser is a method param, parametrised into the bind
 async mine(currentUser: User): Promise<Ticket[]> {
   const rootRows = await this.db.select().from(schema.tickets)
     .where(eq(schema.tickets.assignee, currentUser.id));
@@ -820,7 +822,7 @@ async mine(currentUser: User): Promise<Ticket[]> {
 }
 ```
 ```ts
-// http/ticket.routes.ts — the route threads the verified principal in
+// <api>/ticket.routes.ts — the route threads the verified principal in
 const currentUser = c.get("currentUser") as User;
 const result = await repo.mine(currentUser);
 ```
@@ -872,7 +874,7 @@ workflow closeOrder {
 ::: tabs backend
 == node
 ```ts
-// http/workflows.ts
+// host/workflows.ts
 export async function closeOrderStartShipped(db, events, e: Events.Shipped): Promise<void> {
   const currentUser = systemPrincipal();          // auth/middleware.ts
   // …
@@ -993,7 +995,7 @@ aggregate Ticket {
 ::: tabs backend
 == node
 ```ts
-// domain/ticket.ts — auto-generated inspect; ssn is redacted, salary is not
+// <context>/ticket.ts — auto-generated inspect; ssn is redacted, salary is not
 get inspect(): string { return "Ticket(" + "id: " + String(this._id) + ", " + "subject: " + "'" + this._subject + "'"
   + ", " + "ssn: " + "<redacted>" + ", " + "salary: " + String(this._salary) + /* … */ ")"; }
 ```

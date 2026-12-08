@@ -290,6 +290,9 @@ describe("validators", () => {
     });
     const hit = alone.find((d) => d.code === "loom.workflow-send-outbox-unsupported");
     expect(hit?.message).toContain("'api' does not host context 'Billing'");
+    // Ruling 783: the text points at the two ways between deployables.
+    expect(hit?.message).toContain("through its api");
+    expect(hit?.message).toContain("an event it listens to");
   });
 
   it("refuses a send in a handler body and in an operation body", async () => {

@@ -36,20 +36,20 @@ function file(files: Map<string, string>, suffix: string): string {
 describe("enum-typed user claim (node)", () => {
   it("imports the enum where the claim shape and the requires gate spell it", async () => {
     const files = await generateSystemFiles(SRC);
-    expect(file(files, "auth/user-types.ts")).toContain(
-      'import type { Tier } from "../domain/value-objects";',
+    expect(file(files, "platform/auth/user-types.ts")).toContain(
+      'import type { Tier } from "../../host/value-objects";',
     );
-    const routes = file(files, "http/note.routes.ts");
+    const routes = file(files, "/s-api/note.routes.ts");
     expect(routes).toContain("Tier.Gold");
-    expect(routes).toMatch(/import \{[^}]*\bTier\b[^}]*\} from "\.\.\/domain\/value-objects";/);
+    expect(routes).toMatch(/import \{[^}]*\bTier\b[^}]*\} from "\.\.\/host\/value-objects";/);
   });
 
   it("casts the empty enum claim to the claim type", async () => {
     const files = await generateSystemFiles(SRC);
-    expect(file(files, "auth/dev-stub.ts")).toContain(
+    expect(file(files, "platform/auth/dev-stub.ts")).toContain(
       'tier: null as unknown as UserClaims["tier"]',
     );
-    expect(file(files, "auth/middleware.ts")).toContain(
+    expect(file(files, "platform/auth/middleware.ts")).toContain(
       'tier: null as unknown as UserClaims["tier"]',
     );
   });

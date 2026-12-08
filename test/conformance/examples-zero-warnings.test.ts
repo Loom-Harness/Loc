@@ -23,6 +23,18 @@ const MODELS = ["examples", "journey"].flatMap((dir) =>
 /** Warnings a teaching model carries on purpose, per model, with the reason.
  *  Ratchets both ways: an entry the model no longer raises fails the test. */
 const EXPECTED_WARNINGS: Readonly<Record<string, Readonly<Record<string, string>>>> = {
+  "examples/showcase.ddd": {
+    "loom.ui-event-single-replica":
+      "the example deploys one replica of its backend, so a browser listener needs no broker; the warning is the scale-out reminder",
+  },
+  "examples/svelte-shop.ddd": {
+    "loom.ui-event-single-replica":
+      "the example deploys one replica of its backend, so a browser listener needs no broker; the warning is the scale-out reminder",
+  },
+  "examples/vue-showcase.ddd": {
+    "loom.ui-event-single-replica":
+      "the example deploys one replica of its backend, so a browser listener needs no broker; the warning is the scale-out reminder",
+  },
   "journey/04-saas.ddd": {
     "loom.auth-dev-login-only":
       "the stage teaches `auth: required` on the local dev login; the warning is the deploy reminder the stage is meant to surface",

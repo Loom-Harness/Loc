@@ -1,0 +1,135 @@
+{
+  "title": "a scaffolded delete is admitted by the write gate, not the read policy (ruling 718)",
+  "doc": "auth",
+  "backends": [
+    "node"
+  ],
+  "note": "A handler whose body is one destroy is that write behind a route: `policy { write X requires \u2026 }` and the destroy's own `requires` decide it, and the read policy is not put ahead of it, as the aggregate's own destroy route does not run it.",
+  "authzLadder": {
+    "//": "Both policy rules on every route of Order: the ladder's `agent` may read and write, its `visitor` neither.  The split the ruling turns on (write without read, read without write) is the fixture's own `test e2e`, which needs principals this ladder does not have.",
+    "seed": {
+      "path": "/api/orders",
+      "body": {
+        "code": "authz ladder probe"
+      }
+    },
+    "gated": [
+      {
+        "label": "gated list read",
+        "method": "GET",
+        "path": "/api/orders",
+        "arms": {
+          "anonymous": null,
+          "unauthorized": 403,
+          "authorized": 200
+        }
+      },
+      {
+        "label": "gated by-id read",
+        "method": "GET",
+        "path": "/api/orders/{id}",
+        "arms": {
+          "anonymous": null,
+          "unauthorized": 403,
+          "authorized": 200
+        }
+      },
+      {
+        "label": "gated create",
+        "method": "POST",
+        "path": "/api/orders",
+        "body": {
+          "code": "ladder create"
+        },
+        "arms": {
+          "anonymous": null,
+          "unauthorized": 403,
+          "authorized": 201
+        }
+      },
+      {
+        "label": "gated update",
+        "method": "POST",
+        "path": "/api/orders/{id}/update",
+        "body": {
+          "code": "ladder update"
+        },
+        "arms": {
+          "anonymous": null,
+          "unauthorized": 403,
+          "authorized": 204
+        }
+      },
+      {
+        "label": "gated destroy",
+        "method": "DELETE",
+        "path": "/api/orders/{id}",
+        "arms": {
+          "anonymous": null,
+          "unauthorized": 403,
+          "authorized": 204
+        }
+      }
+    ],
+    "arms": {
+      "anonymous": null,
+      "unauthorized": 403,
+      "authorized": 200
+    },
+    "anonymousNote": "dev-stub verifier accepts every request \u2014 no anonymous caller exists"
+  },
+  "behavioural": {
+    "xfail": {
+      "python": {
+        "issue": "#6925",
+        "expect": "fail",
+        "tests": {
+          "a delete is admitted by the write gate, not the read policy": "expected the call to reject, but it resolved",
+          "gated create \u2014 authenticated-but-unauthorized \u2192 403": "expected 403, got 201",
+          "gated destroy \u2014 authenticated-but-unauthorized \u2192 403": "expected 403, got 204",
+          "gated destroy \u2014 authorized \u2192 204": "expected 204, got 404"
+        },
+        "reason": "frozen target: a scaffolded create/destroy handler drops the aggregate's write gate"
+      },
+      "dotnet": {
+        "issue": "#6925",
+        "expect": "fail",
+        "tests": {
+          "a delete is admitted by the write gate, not the read policy": "expected the call to reject, but it resolved",
+          "gated create \u2014 authenticated-but-unauthorized \u2192 403": "expected 403, got 201",
+          "gated destroy \u2014 authenticated-but-unauthorized \u2192 403": "expected 403, got 204",
+          "gated destroy \u2014 authorized \u2192 204": "expected 204, got 404"
+        },
+        "reason": "frozen target: a scaffolded create/destroy handler drops the aggregate's write gate"
+      },
+      "dapper": {
+        "issue": "#6925",
+        "expect": "fail",
+        "tests": {
+          "a delete is admitted by the write gate, not the read policy": "expected the call to reject, but it resolved",
+          "gated create \u2014 authenticated-but-unauthorized \u2192 403": "expected 403, got 201",
+          "gated destroy \u2014 authenticated-but-unauthorized \u2192 403": "expected 403, got 204",
+          "gated destroy \u2014 authorized \u2192 204": "expected 204, got 404"
+        },
+        "reason": "frozen target: a scaffolded create/destroy handler drops the aggregate's write gate"
+      },
+      "java": {
+        "issue": "#6925",
+        "expect": "fail",
+        "tests": {
+          "a delete is admitted by the write gate, not the read policy": "expected the call to reject, but it resolved",
+          "gated create \u2014 authenticated-but-unauthorized \u2192 403": "expected 403, got 201",
+          "gated destroy \u2014 authenticated-but-unauthorized \u2192 403": "expected 403, got 204",
+          "gated destroy \u2014 authorized \u2192 204": "expected 204, got 404"
+        },
+        "reason": "frozen target: a scaffolded create/destroy handler drops the aggregate's write gate"
+      },
+      "elixir": {
+        "issue": "#7004",
+        "expect": "error",
+        "match": "variable \"current_user\" is unused",
+        "reason": "frozen target: a scaffolded create/destroy handler leaves current_user unused, which fails mix compile --warnings-as-errors"
+      }
+    }
+  }
+}

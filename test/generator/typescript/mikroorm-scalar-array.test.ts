@@ -31,6 +31,7 @@ import { enrichLoomModel } from "../../../src/ir/enrich/enrichments.js";
 import { lowerModel } from "../../../src/ir/lower/lower.js";
 import { validateLoomModel } from "../../../src/ir/validate/validate.js";
 import { generateSystemFiles } from "../../_helpers/generate.js";
+import { nodeFile } from "../../_helpers/node-layout.js";
 import { parseString } from "../../_helpers/parse.js";
 
 const SOURCE = `
@@ -64,7 +65,7 @@ system M {
 describe("scalar-collection columns round-trip on mikroorm", () => {
   it("declares a native array property per element kind", async () => {
     const files = await generateSystemFiles(SOURCE);
-    const entities = files.get("d/db/entities.ts")!;
+    const entities = nodeFile(files, "d/db/entities.ts")!;
     // money/decimal keep their scale-preserving explicit columnType, with the
     // trailing `[]` MikroORM's own auto-append would otherwise supply — set
     // explicitly here because an explicit `columnType` suppresses it.
@@ -97,7 +98,7 @@ describe("scalar-collection columns round-trip on mikroorm", () => {
 
   it("hydrates money[]/decimal[] elements and leaves int[]/string[]/enum[] bare — same as drizzle", async () => {
     const files = await generateSystemFiles(SOURCE);
-    const repo = files.get("d/db/repositories/cart-repository.ts")!;
+    const repo = nodeFile(files, "d/db/repositories/cart-repository.ts")!;
     expect(repo).toContain("prices: (row.prices ?? []).map((__v) => new Decimal(__v))");
     expect(repo).toContain("rates: (row.rates ?? []).map((__v) => Number(__v))");
     expect(repo).toContain("counts: row.counts");

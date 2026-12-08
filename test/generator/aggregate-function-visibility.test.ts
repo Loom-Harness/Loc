@@ -14,7 +14,7 @@
 // validated `0 error(s)`:
 //
 //   node    TS2341  "Property 'isOpen' is private and only accessible within
-//                    class 'Doc'"                        — api/http/doc.routes.ts
+//                    class 'Doc'"                        — api/s-api/doc.routes.ts
 //   dotnet  CS0122  "'Doc.IsOpen()' is inaccessible due to its protection
 //                    level"                              — CanCloseHandler.cs
 //   java            "isOpen() has private access in Doc" — DocService.java
@@ -103,11 +103,11 @@ async function emitted(src: string, ...suffixes: string[]): Promise<string> {
 describe("an aggregate `function` is callable from the code that calls it", () => {
   describe("the `when` gate + its `can_<op>` companion", () => {
     it("node: public method, and the route reaches it", async () => {
-      const domain = await emitted(WHEN_GATE("node"), "domain/doc.ts");
+      const domain = await emitted(WHEN_GATE("node"), "c/doc.ts");
       expect(domain).toContain("public isOpen(): boolean");
       expect(domain).not.toContain("private isOpen(");
 
-      const routes = await emitted(WHEN_GATE("node"), "http/doc.routes.ts");
+      const routes = await emitted(WHEN_GATE("node"), "s-api/doc.routes.ts");
       // The call sites that were TS2341.
       expect(routes).toContain("aggregate.isOpen()");
     });
@@ -153,11 +153,11 @@ describe("an aggregate `function` is callable from the code that calls it", () =
 
   describe("a workflow calling a function on ANOTHER aggregate", () => {
     it("node: the workflow reaches a public method", async () => {
-      const domain = await emitted(CROSS_AGGREGATE("node"), "domain/tech.ts");
+      const domain = await emitted(CROSS_AGGREGATE("node"), "c/tech.ts");
       expect(domain).toContain("public hasSkill(s: string): boolean");
       expect(domain).not.toContain("private hasSkill(");
 
-      const wf = await emitted(CROSS_AGGREGATE("node"), "http/workflows.ts");
+      const wf = await emitted(CROSS_AGGREGATE("node"), "host/workflows.ts");
       expect(wf).toContain('t.hasSkill("physio")');
     });
 

@@ -306,20 +306,20 @@ export const AMBIENT_TS_NAMES: ReadonlySet<string> = new Set([
 ]);
 
 /** Directories the emitted tree shows to be a BACKEND project root: one that
- *  holds both a `domain/` and a `db/` directory.  Derived from the file map
+ *  holds both a `host/` and a `platform/` directory.  Derived from the file map
  *  rather than matched by name, because a frontend project also has `lib/` and
  *  `api/` segments and a path-shaped filter picks those up (measured: it
  *  reported SvelteKit's `$types` generics and `import.meta.env` keys). */
 export function backendRoots(files: ReadonlyMap<string, string>): string[] {
-  const domains = new Set<string>();
-  const dbs = new Set<string>();
+  const hosts = new Set<string>();
+  const platforms = new Set<string>();
   for (const path of files.keys()) {
-    const d = /^(.*)\/domain\//.exec(path);
-    if (d) domains.add(d[1] as string);
-    const b = /^(.*)\/db\//.exec(path);
-    if (b) dbs.add(b[1] as string);
+    const h = /^(.*)\/host\//.exec(path);
+    if (h) hosts.add(h[1] as string);
+    const p = /^(.*)\/platform\//.exec(path);
+    if (p) platforms.add(p[1] as string);
   }
-  return [...domains].filter((r) => dbs.has(r)).sort();
+  return [...hosts].filter((r) => platforms.has(r)).sort();
 }
 
 /** Emitted backend TypeScript, excluding ambient `.d.ts` declarations. */

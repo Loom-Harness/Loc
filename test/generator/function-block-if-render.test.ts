@@ -27,7 +27,7 @@ import { corpusSource, generateCorpusCase } from "../fixtures/corpus/harness.js"
  *  head of the rendered `tier` function.  Five independent observations, not
  *  one shared matcher that could be wrong the same way five times. */
 const EXPECTED: Record<Backend, { file: string; head: RegExp }> = {
-  node: { file: "d/domain/account.ts", head: /public tier\(threshold: number\): string \{/ },
+  node: { file: "d/accounts/account.ts", head: /public tier\(threshold: number\): string \{/ },
   dotnet: {
     file: "d/Domain/Accounts/Account.cs",
     head: /public string Tier\(decimal threshold\)/,

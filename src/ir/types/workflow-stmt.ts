@@ -104,6 +104,18 @@ export type WorkflowStmtIR = (
       id: ExprIR;
     }
   | {
+      // `let e = Accounts.events(id)` — bind one page of an event-sourced
+      // row's stored events, oldest first (`util/event-stream.ts`).  Its own
+      // kind for the reason `history-let` is: the result is not the row, and
+      // it is served through the history read's steps (the read gate,
+      // reachability through the entity read) before the stream is paged.
+      kind: "event-stream-let";
+      name: string;
+      repoName: string;
+      aggName: string;
+      id: ExprIR;
+    }
+  | {
       // `let xs = Fulfillment.instances()` / `let x = Fulfillment.instance(k)`
       // — a workflow's instance rows, read the way the workflow's instance
       // routes read them (the workflow's read gate, the instance wire shape).

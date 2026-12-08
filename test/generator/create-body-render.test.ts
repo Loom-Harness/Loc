@@ -37,7 +37,7 @@ function at(hay: string, needle: string): number {
 
 describe("the canonical create body runs on every backend", () => {
   it("node — the factory calls a private body method after construction", async () => {
-    const src = file(await on("node"), "d/domain/appointment.ts");
+    const src = file(await on("node"), "d/scheduling/appointment.ts");
     const call = at(src, "inst._createBody(input.patient, input.minutes);");
     expect(call).toBeGreaterThan(at(src, "const inst = new Appointment({"));
     expect(src).toContain("private _createBody(patient: string, minutes: number): void {");

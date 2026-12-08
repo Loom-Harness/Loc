@@ -1,0 +1,75 @@
+// The read-only resource verbs, called from handlers: a queue's counters
+// (`jobs.stats()`, the built-in `QueueStats` record) and an object store's keys
+// under a prefix (`files.list(prefix)`).  `policy { read jobs requires … }`
+// gates every read of the queue: a handler that reads it answers 403 to a
+// caller who fails the gate, before the read.  The object store has no gate.
+system ResourceVerbs {
+  user { id: string  role: string }
+  subdomain Ops {
+    context Desk {
+      aggregate Note with crudish { text: string }
+      repository Notes for Note
+
+      policy { read jobs requires currentUser.role == "agent" }
+
+      commandHandler Submit(text: string): int {
+        files.put("note-" + text, text)
+        jobs.enqueue(text)
+        return 1
+      }
+      queryHandler JobStats(): QueueStats {
+        let s = jobs.stats()
+        return s
+      }
+      queryHandler Backlog(): int {
+        let s = jobs.stats()
+        return s.depth
+      }
+      queryHandler NoteKeys(prefix: string): string[] {
+        let keys = files.list(prefix)
+        return keys
+      }
+    }
+  }
+  api DeskApi from Ops {
+    route POST "/notes/{text}" -> Desk.Submit
+    route GET "/jobs/stats" -> Desk.JobStats
+    route GET "/jobs/backlog" -> Desk.Backlog
+    route GET "/note-keys" -> Desk.NoteKeys
+  }
+  storage pg { type: postgres }
+  storage disk { type: localDisk }
+  storage mq { type: rabbitmq }
+  resource deskState { for: Desk, kind: state, use: pg }
+  resource files { for: Desk, kind: objectStore, use: disk }
+  resource jobs { for: Desk, kind: queue, use: mq }
+  deployable d {
+    platform: __PLATFORM__
+    contexts: [Desk]
+    dataSources: [deskState, files, jobs]
+    serves: DeskApi
+    port: 4000
+    auth: required
+  }
+
+  test e2e "a handler reads a queue's counters and an object store's keys" against d {
+    expect(api.desk.submit("a")).toBe(1)
+    expect(api.desk.submit("b")).toBe(1)
+
+    // Nothing consumes the queue: both messages wait.
+    let stats = api.desk.jobStats()
+    expect(stats.depth).toBe(2)
+    expect(stats.consumers).toBe(0)
+    expect(api.desk.backlog()).toBe(2)
+
+    let keys = api.desk.noteKeys("note-")
+    expect(keys.length).toBe(2)
+    expect(api.desk.noteKeys("other-").length).toBe(0)
+
+    let n = api.notes.create({ text: "x" })
+    api.notes.update(n, { text: "y" })
+    expect(api.notes.getById(n).text).toBe("y")
+    expect(api.notes.all().total).toBe(1)
+    api.notes.destroy(n)
+  }
+}

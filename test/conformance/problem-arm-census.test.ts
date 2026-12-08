@@ -95,6 +95,13 @@ async function joined(platform: string): Promise<string> {
   return [...(await emit(platform)).values()].join("\n");
 }
 
+/** A node file that mounts routes or answers on them: the api unit's routers,
+ *  the host's router families, each context's command dispatch and bus. */
+const isRouter = (k: string): boolean =>
+  /^api\/(?:a\/[^/]+|host\/(?:app|workflows|projections|query-projections|realtime|channels)|s\/(?:dispatch|bus)|platform\/inbox-purge)\.ts$/.test(
+    k,
+  );
+
 describe("M-T9.25 — the 7807 arm census", () => {
   it("cross-backend: the wire-validation rung is identical on all five", async () => {
     // RS-29.  Python answered `"Unprocessable Entity"` / `"Request validation
@@ -152,9 +159,7 @@ describe("M-T9.25 — the 7807 arm census", () => {
     const files = await generateSystemFiles(
       SOURCE("node").replace("api A from S", "api A from S { httpStatus DomainError -> 418 }"),
     );
-    const routers = [...files.keys()].filter(
-      (k) => /http\/.*\.ts$/.test(k) && !k.endsWith("index.ts"),
-    );
+    const routers = [...files.keys()].filter((k) => isRouter(k) && !k.endsWith("host/app.ts"));
     expect(
       routers.length,
       "no http routers emitted — fixture no longer covers this",
@@ -175,14 +180,14 @@ describe("M-T9.25 — the 7807 arm census", () => {
   // ── M-T6.28: the per-FILE ladder COVERAGE claim ───────────────────────
   // The census above asks whether each router honours an override.  This asks
   // the prior question: does each router have the rung AT ALL?  node installs no
-  // single app-global handler — `http/index.ts` mounts five sub-apps and each
+  // single app-global handler — `host/app.ts` mounts five sub-apps and each
   // carries its own copy of the ladder — so the answer differed per file:
   //
   //   * `projections.ts` (built on a bare `new OpenAPIHono()`) and `realtime.ts`
   //     declared NO ladder, so a domain fault raised there fell to the root
   //     handler, which carried only the FRAMEWORK arms: a missing projection row
   //     answered **500** where the other four backends answered 404.
-  //   * `a-routes.ts` (the extern-handler WRITE path — `POST /api/place`) and
+  //   * `a/routes.ts` (the extern-handler WRITE path — `POST /api/place`) and
   //     `workflows.ts` declared a ladder whose `problem` signature was literally
   //     typed `400 | 403 | 404 | 422 | 500`, so **no 409 was expressible**, and
   //     neither file imported `DisallowedError` or `ConcurrencyError`.  A saga
@@ -237,15 +242,18 @@ system LadderCensus {
 
   it("intra-backend: every node router that declares a ladder can express 409", async () => {
     const files = await generateSystemFiles(LADDER_SOURCE);
-    const routers = [...files.keys()].filter(
-      (k) => /http\/.*\.ts$/.test(k) && !k.endsWith("problem-details.ts"),
-    );
+    const routers = [...files.keys()].filter(isRouter);
     // The fixture must really produce the several router families this claim is
     // about — otherwise the assertion below is vacuous.
-    for (const expected of ["a-routes.ts", "workflows.ts", "item.routes.ts", "index.ts"]) {
+    for (const expected of [
+      "a/routes.ts",
+      "host/workflows.ts",
+      "a/item.routes.ts",
+      "host/app.ts",
+    ]) {
       expect(
         routers.some((k) => k.endsWith(expected)),
-        `fixture no longer emits http/${expected} — this census stopped covering it`,
+        `fixture no longer emits ${expected} — this census stopped covering it`,
       ).toBe(true);
     }
     // A file that declares `app.onError` owns its own ladder, so ITS `problem`
@@ -267,13 +275,9 @@ system LadderCensus {
 
   it("intra-backend: the ladder-less node routers are covered by the root floor", async () => {
     const files = await generateSystemFiles(LADDER_SOURCE);
-    const root = files.get([...files.keys()].find((k) => k.endsWith("http/index.ts"))!)!;
+    const root = files.get([...files.keys()].find((k) => k.endsWith("host/app.ts"))!)!;
     const ladderless = [...files.keys()].filter(
-      (k) =>
-        /http\/.*\.ts$/.test(k) &&
-        !k.endsWith("index.ts") &&
-        !k.endsWith("problem-details.ts") &&
-        !files.get(k)!.includes("app.onError("),
+      (k) => isRouter(k) && !k.endsWith("host/app.ts") && !files.get(k)!.includes("app.onError("),
     );
     // The premise: such routers exist (realtime, and folded projections in a
     // projection-bearing system).  If they ever all grow their own handler this
@@ -293,7 +297,7 @@ system LadderCensus {
     ]) {
       expect(
         root,
-        `http/index.ts is the FLOOR for ${ladderless.join(", ")} and carries no ${rung} arm`,
+        `host/app.ts is the FLOOR for ${ladderless.join(", ")} and carries no ${rung} arm`,
       ).toContain(rung);
     }
     // And the floor answers each with the same status its per-router siblings do.

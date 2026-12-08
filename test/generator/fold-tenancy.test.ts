@@ -15,6 +15,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../_helpers/index.js";
+import { nodeFile } from "../_helpers/node-layout.js";
 import { platformSource } from "../fixtures/corpus/backends.js";
 
 const FIXTURE = fs.readFileSync(
@@ -27,8 +28,13 @@ const on = (platform: string): string =>
 
 function file(files: Map<string, string>, suffix: string): string {
   const hit = [...files.entries()].find(([k]) => k.endsWith(suffix));
-  if (!hit) throw new Error(`no generated file ending in ${suffix}`);
-  return hit[1];
+  if (hit) return hit[1];
+  // A node path names its file in the pre-split layout; `nodeFile` finds it
+  // (and joins a barrel's per-context pieces).
+  const dep = [...files.keys()].find((k) => k.endsWith("/host/app.ts"))?.split("/host/")[0];
+  const moved = dep === undefined ? undefined : nodeFile(files, `${dep}/${suffix}`);
+  if (moved === undefined) throw new Error(`no generated file ending in ${suffix}`);
+  return moved;
 }
 
 /** The block of `text` from the first line containing `start` up to the next
@@ -47,7 +53,7 @@ describe("node (drizzle): tenant-scoped fold", async () => {
 
   it("the migration keys the fold row by (tenant_id, key)", () => {
     const sql = [...files.entries()]
-      .filter(([k]) => k.includes("/db/migrations/") && k.endsWith(".sql"))
+      .filter(([k]) => k.includes("/migrations/") && k.endsWith(".sql"))
       .map(([, v]) => v)
       .join("\n");
     const totals = between(sql, `"totalses"`, ");");

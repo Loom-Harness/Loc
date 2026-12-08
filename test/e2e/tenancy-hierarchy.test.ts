@@ -58,7 +58,7 @@ describe.skipIf(!ENABLED)(
 
         installGeneratedProject(appDir, { timeout: 180_000 });
         const port = await freePort();
-        child = spawn("npx", ["tsx", "index.ts"], {
+        child = spawn("npx", ["tsx", "host/index.ts"], {
           cwd: appDir,
           env: { ...process.env, DATABASE_URL: pgUrl, PORT: String(port) },
           stdio: ["ignore", "pipe", "pipe"],

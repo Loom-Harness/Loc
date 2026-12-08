@@ -46,7 +46,7 @@ const nodeDriver: BackendDriver = {
   },
   boot(appDir, pg: PgConn, port) {
     const url = `postgres://${pg.user}:${pg.password}@${pg.host}:${pg.port}/${pg.db}`;
-    const child = spawn("npx", ["tsx", "index.ts"], {
+    const child = spawn("npx", ["tsx", "host/index.ts"], {
       cwd: appDir,
       env: { ...process.env, DATABASE_URL: url, PORT: String(port) },
       stdio: ["ignore", "pipe", "pipe"],

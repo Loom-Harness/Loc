@@ -26,7 +26,7 @@ describe("a projection-only broker consumer runs a broker consumer on every back
   const fixture = "channels-broker-projection";
 
   it("node: boot starts the consumer into a chain that folds", async () => {
-    const boot = file(await files(fixture, "node"), "ship_api/boot.ts");
+    const boot = file(await files(fixture, "node"), "ship_api/host/boot.ts");
     expect(boot).toMatch(/startChannelConsumers\(channelTransports, inProcessEvents\)/);
     expect(boot).toMatch(/const inProcessEvents = projectionTee\(db, /);
   });
@@ -66,7 +66,7 @@ describe("node: the outbox relay runs whenever the deployable has an outbox tier
   // saga-redelivery-e2e; the corpus `test e2e` vocabulary cannot wait on the
   // asynchronous relay.
   it("a cross-context consumer starts the relay", async () => {
-    const boot = file(await files("saga-durable-cross-context", "node"), "d/boot.ts");
+    const boot = file(await files("saga-durable-cross-context", "node"), "d/host/boot.ts");
     expect(boot).toContain(
       "const stopOutboxRelay = startOutboxRelay(db, (handle) => createInProcessDispatcher(handle));",
     );
@@ -121,7 +121,7 @@ describe("node: a consumer of a foreign durable channel dedupes its folds", () =
   // here.
   it("claims in the consumer inbox and boots the inbox purge", async () => {
     const out = await files("channels-broker-projection", "node");
-    expect(file(out, "ship_api/http/projections.ts")).toContain("_inbox");
-    expect(file(out, "ship_api/boot.ts")).toContain("startInboxPurge(db)");
+    expect(file(out, "ship_api/host/projections.ts")).toContain("_inbox");
+    expect(file(out, "ship_api/host/boot.ts")).toContain("startInboxPurge(db)");
   });
 });

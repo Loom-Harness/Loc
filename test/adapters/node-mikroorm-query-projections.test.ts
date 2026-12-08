@@ -1,7 +1,7 @@
 // node MikroORM adapter — query-time projection reads (M-T6.23 slice 4).
 //
 // A QUERY-TIME projection (`from <Agg> … select …`, no `on(e)` folds) is the
-// always-current read model: `http/query-projections.ts` mounts `GET
+// always-current read model: `host/query-projections.ts` mounts `GET
 // /projections/<name>` per projection.  On the MikroORM adapter the file was
 // never emitted (`emit.ts` gated it on `!usingMikro`), so every one of those
 // routes 404'd — the R1 case from `integrity-audit-2026-07-residue.md`, and a
@@ -147,26 +147,26 @@ ${filtered ? '        where f.stage == "Open"' : ""}
 }`;
 
 describe("MikroORM query-time projections", () => {
-  it("emits http/query-projections.ts over the EntityManager", async () => {
+  it("emits host/query-projections.ts over the EntityManager", async () => {
     const files = await emit(sys("mikroorm"));
-    const qp = files.get("d/http/query-projections.ts");
-    expect(qp, "http/query-projections.ts was not emitted on the mikroorm adapter").toBeDefined();
+    const qp = files.get("d/host/query-projections.ts");
+    expect(qp, "host/query-projections.ts was not emitted on the mikroorm adapter").toBeDefined();
     const src = qp as string;
     expect(src).toContain('import { EntityManager } from "@mikro-orm/postgresql";');
     expect(src).toContain('import { raw } from "@mikro-orm/core";');
-    expect(src).toContain('import { OrderRow } from "../db/entities";');
+    expect(src).toContain('import { OrderRow } from "./entities";');
     expect(src).toContain("export function queryProjectionsRoutes(\n  db: EntityManager,");
     // No drizzle anywhere: no schema module, no drizzle operators.
     expect(src).not.toContain("drizzle");
-    expect(src).not.toContain("../db/schema");
+    expect(src).not.toContain("./schema");
     // …and the router is mounted, so the routes are reachable.
-    const app = files.get("d/http/index.ts") as string;
+    const app = files.get("d/host/app.ts") as string;
     expect(app).toContain('import { queryProjectionsRoutes } from "./query-projections";');
     expect(app).toContain('app.route("/api/projections", queryProjectionsRoutes(db, events));');
   });
 
   it("pushes a whole-table aggregation down to SQL, with the filter in the query", async () => {
-    const src = (await emit(sys("mikroorm"))).get("d/http/query-projections.ts") as string;
+    const src = (await emit(sys("mikroorm"))).get("d/host/query-projections.ts") as string;
     expect(src).toContain('const qb = db.createQueryBuilder(OrderRow, "src");');
     expect(src).toContain('raw("count(*) as \\"orders\\"")');
     expect(src).toContain('raw("sum(src.\\"total\\") as \\"revenue\\"")');
@@ -192,7 +192,7 @@ describe("MikroORM query-time projections", () => {
   });
 
   it("groups in SQL and repeats the computed key across SELECT/GROUP BY/ORDER BY", async () => {
-    const src = (await emit(sys("mikroorm"))).get("d/http/query-projections.ts") as string;
+    const src = (await emit(sys("mikroorm"))).get("d/host/query-projections.ts") as string;
     const trunc = "date_trunc('day', src.\\\"placed_at\\\")";
     // The SAME expression in all three positions — Postgres only accepts the
     // grouped select when they match — but as THREE separate `raw()` calls,
@@ -211,10 +211,10 @@ describe("MikroORM query-time projections", () => {
     // which the mikro repository emits too — so this route body is identical on
     // both adapters, and the mikro repo really does declare the method.
     const mikro = await emit(sys("mikroorm"));
-    const qp = mikro.get("d/http/query-projections.ts") as string;
+    const qp = mikro.get("d/host/query-projections.ts") as string;
     expect(qp).toContain("const repo = new OrderRepository(db, events);");
     expect(qp).toContain("const rows = await repo.openOrders();");
-    const repo = mikro.get("d/db/repositories/order-repository.ts") as string;
+    const repo = mikro.get("d/orders/order.repository.ts") as string;
     expect(repo).toContain("async openOrders(");
     expect(repo).toContain("EntityManager");
   });
@@ -225,15 +225,15 @@ describe("MikroORM query-time projections", () => {
     // aggregation branch matches it, so before the fix it fell through to
     // drizzle's `db.select().from(schema.…)`.
     const files = await emit(wfSourced("mikroorm"));
-    const src = files.get("d/http/query-projections.ts") as string;
+    const src = files.get("d/host/query-projections.ts") as string;
     // The Row entity, imported and read through the EntityManager.
-    expect(src).toContain('import { FulfillmentRow } from "../db/entities";');
+    expect(src).toContain('import { FulfillmentRow } from "./entities";');
     expect(src).toContain('const rows = await db.find(FulfillmentRow, { stage: "Open" });');
     // The `where` rides the same FilterQuery lowering every mikro find uses.
     expect(src).not.toContain("db.select(");
     // The regression itself: no `schema` value/type import, and no reference to
     // one — that combination is what failed `tsc` with TS2304.
-    expect(src).not.toContain("../db/schema");
+    expect(src).not.toContain("./schema");
     expect(src).not.toMatch(/\bschema\./);
     // The projection body is UNCHANGED from the drizzle arm — the entity's
     // property names are exactly what `select` reads off `r`.
@@ -243,22 +243,22 @@ describe("MikroORM query-time projections", () => {
 
   it("passes an empty FilterQuery when the raw-table projection has no `where`", async () => {
     const src = (await emit(wfSourced("mikroorm", false))).get(
-      "d/http/query-projections.ts",
+      "d/host/query-projections.ts",
     ) as string;
     expect(src).toContain("const rows = await db.find(FulfillmentRow, {});");
   });
 
   it("keeps the drizzle raw-table arm byte-identical", async () => {
-    const src = (await emit(wfSourced("drizzle"))).get("d/http/query-projections.ts") as string;
+    const src = (await emit(wfSourced("drizzle"))).get("d/host/query-projections.ts") as string;
     expect(src).toContain("await db.select().from(schema.fulfillments)");
-    expect(src).toContain('import * as schema from "../db/schema";');
+    expect(src).toContain('import * as schema from "./schema";');
     expect(src).not.toContain("db.find(");
   });
 
   it("keeps the drizzle projection routes byte-identical", async () => {
-    const src = (await emit(sys("drizzle"))).get("d/http/query-projections.ts") as string;
+    const src = (await emit(sys("drizzle"))).get("d/host/query-projections.ts") as string;
     expect(src).toContain("  db: NodePgDatabase<typeof schema>,");
-    expect(src).toContain('import * as schema from "../db/schema";');
+    expect(src).toContain('import * as schema from "./schema";');
     expect(src).toContain("await db.select({");
     expect(src).not.toContain("EntityManager");
     expect(src).not.toContain("createQueryBuilder");
@@ -410,9 +410,7 @@ system M2 {
     port: 8080
   }
 }`);
-    const repo = [...files.entries()].find(([k]) =>
-      k.endsWith("db/repositories/order-repository.ts"),
-    )?.[1];
+    const repo = [...files.entries()].find(([k]) => k.endsWith("/order.repository.ts"))?.[1];
     expect(repo, "no order-repository.ts emitted").toBeDefined();
     expect(repo).toContain(
       'raw("id in (select __j.order_id from order_tags __j where __j.tag_id = ?)", [t])',

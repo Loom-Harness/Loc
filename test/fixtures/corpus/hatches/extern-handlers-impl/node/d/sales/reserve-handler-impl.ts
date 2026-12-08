@@ -1,10 +1,10 @@
 // Hand-written body the corpus ships for the node behavioural leg: it saves an
 // order, then answers the declared `OutOfStock` error for `sku: "none"`, so the
 // fixture observes that a declared error rolls the write back.
-import type * as Ids from "../domain/ids";
-import type { OrderRepository } from "../db/repositories/order-repository";
-import type * as Events from "../domain/events";
-import { Order } from "../domain/order";
+import type * as Ids from "./ids";
+import type { OrderRepository } from "./order.repository";
+import type * as Events from "./events";
+import { Order } from "./order";
 
 export interface ReserveCtx {
   repositories: { orders: OrderRepository };

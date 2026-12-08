@@ -57,7 +57,9 @@ describe("a mock deployable in the deployable analysis", () => {
     const node = analyzeDeployables(await tree(mockSystem("node")));
     expect(mock.mocks).toEqual(["api"]);
     expect(node.mocks).toEqual([]);
-    expect(node.backends).toEqual(mock.backends);
+    // The mock serves from its flat app module, node from its host unit's app.
+    expect(mock.backends).toEqual(["api/http/index.ts"]);
+    expect(node.backends).toEqual(["api/host/app.ts"]);
   });
 });
 

@@ -6,6 +6,9 @@ import { AstUtils, type ValidationAcceptor } from "langium";
 import { diagMessage } from "../../diagnostics/messages.js";
 import type { DddServices } from "../ddd-module.js";
 import {
+  isExpectStmt,
+  isTestBlock,
+  isTestE2E,
   type ListLit,
   type Model,
   type Requirement,
@@ -14,6 +17,7 @@ import {
   type TestCase,
 } from "../generated/ast.js";
 import { composedRoots } from "./composition.js";
+import { modelContents } from "./model-contents.js";
 
 /** Validate `requirement` traceability artifacts: the allowed keys,
  *  the value shape of each, that each declared `type`/`status` is one of
@@ -177,6 +181,7 @@ export function checkTraceability(
   }
 
   checkAmbiguousTargets(model, accept, services);
+  checkVerifyingTestsAssert(model, accept);
 }
 
 /** A `covers`/`entitles` name that two declarations export resolves to
@@ -225,5 +230,23 @@ function checkAmbiguousTargets(
         if (msg) accept("error", msg, { node: link, property: "covers", index, code });
       });
     }
+  }
+}
+
+/** A `test` / `test e2e` that `verifies` a test case is that test case's
+ *  evidence, so it must assert something: with no `expect` it would pass
+ *  by doing nothing and roll its requirement up to VERIFIED. */
+function checkVerifyingTestsAssert(model: Model, accept: ValidationAcceptor): void {
+  for (const node of modelContents(model)) {
+    if (!isTestBlock(node) && !isTestE2E(node)) continue;
+    if (!node.verifies || node.body.some(isExpectStmt)) continue;
+    accept(
+      "error",
+      diagMessage("loom.test-verifies-without-expect", {
+        name: JSON.stringify(node.name),
+        testCase: node.verifies.$refText,
+      }),
+      { node, property: "verifies", code: "loom.test-verifies-without-expect" },
+    );
   }
 }

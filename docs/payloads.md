@@ -401,7 +401,7 @@ operation decide(kind: string, notes: string): Repaired or Rejected {
 ```
 
 ```ts
-// node — domain/ticket.ts
+// node — <context>/ticket.ts
 if (kind === "reject") {
   return { type: "Rejected", ...(({ reason: this._title })) };
 } else {
@@ -451,7 +451,7 @@ workflow Settle {
 ```
 
 ```ts
-// http/workflows.ts (node) — the union's `type` discriminates; the exit save
+// host/workflows.ts (node) — the union's `type` discriminates; the exit save
 // follows the match
 const o = await orders.getById(orderId);
 const q = Pricing.quote(code);

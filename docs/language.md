@@ -507,7 +507,7 @@ test "build them" {
 ```
 
 ```ts
-// domain/order.test.ts — both spellings build the factory's one input record
+// <context>/order.test.ts — both spellings build the factory's one input record
 const m = new Money(5, "USD");
 const o = Order.create({ customerId: "c1", total: m });
 const p = Order.create({ customerId: "c1", total: m });
@@ -704,7 +704,7 @@ ddd snapshot path/to/system.ddd -o out
 # → out/provenance/<ts>-<guid>.json  (one entry per write-site)
 ```
 
-The TypeScript/Hono backend additionally emits a `domain/provenance.ts`
+The TypeScript/Hono backend additionally emits a `kernel/provenance.ts`
 runtime SDK and a `recordTrace(...)` call after each write, so a value can be
 traced back to the snapshot that produced it at runtime. The provenance
 runtime (co-located lineage column, per-write trace capture, transactional
@@ -824,7 +824,7 @@ The client still **reads** `status`, `create` still **seeds** it, and only
 `approve()` can move it afterwards:
 
 ```ts
-// generated: api/domain/claim.ts  (node — the other four backends are the same shape)
+// generated: api/<context>/claim.ts  (node — the other four backends are the same shape)
 public approve(): void {
   if (!(this._status === ClaimStatus.UnderReview)) throw new DomainError("Business rule violated");
   this._status = ClaimStatus.Approved;                 // immutable ≠ unassignable
@@ -882,7 +882,7 @@ assignable by `resolve()`/`close()`:
 ```
 
 ```ts
-// generated: api/domain/ticket.ts (node)
+// generated: api/<context>/ticket.ts (node)
 public resolve(): void {
   if (!(this._status === TicketStatus.Open)) throw new DisallowedError("operation 'resolve' is not allowed in the current state of Ticket.");
   this._status = TicketStatus.Resolved;      // the gated operation still moves it …
@@ -1751,9 +1751,9 @@ field, separate from the message, so a rule's name and its English text cost
 the assertion nothing.
 
 ```ts
-// generated (node) — domain/workOrder.ts
+// generated (node) — <context>/workOrder.ts
 if (!(this._status === WorkStatus.InProgress)) throw new DomainError("Finish work first", "precondition", "Fleet.WorkOrder.rule.finishWorkFirst", "");
-// generated (node) — domain/workOrder.test.ts
+// generated (node) — <context>/workOrder.test.ts
 expectDomainRejection(() => { wo.complete(); }, "precondition");   // reads err.kind
 ```
 

@@ -93,7 +93,7 @@ const SITES: Record<
   node: {
     platform: "node",
     port: 3140,
-    file: "http/index.ts",
+    file: "host/app.ts",
     raises: ["if (!obj) throw new AggregateNotFoundError(`File ${key} not found`);"],
     forbidden: ['c.json({ error: "not found" }, 404)'],
   },
@@ -229,7 +229,7 @@ describe("M-T6.39 — an absent /files object answers the service's one 404 enve
   > = {
     node: {
       port: 3148,
-      producerFile: "http/index.ts",
+      producerFile: "host/app.ts",
       // The `onError` not-found arm, not merely the digit somewhere in the file
       // — a bare "410" would also match the `problem(status: … | 410 | …)`
       // signature, which is present whether or not the arm resolves.
@@ -237,7 +237,7 @@ describe("M-T6.39 — an absent /files object answers the service's one 404 enve
         'baseLogger.warn({ event: "not_found", status: 410 });',
         'return problem(410, "Gone", err.message, "problem.not-found");',
       ],
-      routeFile: "http/index.ts",
+      routeFile: "host/app.ts",
     },
     python: {
       port: 3149,

@@ -86,7 +86,7 @@ function projectionSources(files: Map<string, string>, suffixes: string[]): stri
 
 describe("money aggregate — the fixed wire scale, all five backends (#2549)", () => {
   it("node formats through decimal.js at the canonical scale, and imports it", async () => {
-    const src = file(await build("node"), "http/query-projections.ts");
+    const src = file(await build("node"), "host/query-projections.ts");
     // The defect: `String(row?.revenue ?? "0")` — no formatting, and a bare
     // `"0"` for the empty table where money's zero is `"0.0000"`.
     expect(src).not.toContain(`String(row?.revenue`);
@@ -158,7 +158,7 @@ describe("money aggregate — the fixed wire scale, all five backends (#2549)", 
   // was left unformatted on three backends after #2549 fixed the aggregates —
   // java and .NET already routed their key through the money renderer.
   it("pins a money grouping KEY at the same scale on all five backends", async () => {
-    const node = file(await build("node"), "http/query-projections.ts");
+    const node = file(await build("node"), "host/query-projections.ts");
     expect(node).toContain(
       `total: new Decimal(r.total).toFixed(${MONEY_WIRE_SCALE}, Decimal.ROUND_HALF_EVEN)`,
     );
@@ -192,7 +192,7 @@ describe("money aggregate — the fixed wire scale, all five backends (#2549)", 
     // swallow the other coercions.  `guid` shares money's `asString` arm and
     // must keep its unformatted stringification, which is why `isMoney` is a
     // separate flag rather than a widening of `asString`.
-    const node = file(await build("node"), "http/query-projections.ts");
+    const node = file(await build("node"), "host/query-projections.ts");
     expect(node).toContain('__intWire(row?.orders ?? 0, -2147483648, 2147483647, "orders")');
     expect(node).not.toContain("new Decimal(row?.orders");
   });

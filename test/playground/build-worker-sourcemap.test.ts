@@ -57,7 +57,7 @@ describe("generateSystems sourcemap sidecars (playground fixture)", () => {
     });
 
     const mapEntries = [...withFlag.entries()].filter(
-      ([path]) => path.endsWith(".ts.map") && path.includes("/domain/"),
+      ([path]) => path.endsWith(".ts.map") && /\/(products|orders)\//.test(path),
     );
     expect(mapEntries.length).toBeGreaterThan(0);
 

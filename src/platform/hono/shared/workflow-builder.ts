@@ -77,6 +77,7 @@ import {
   tsNotFoundThrow,
   tsRuleParams,
 } from "../../../generator/typescript/wire-policy-ts.js";
+import { apiCallSteps, EFFECT_KEY_HEADER } from "../../../ir/plan/effect-key.js";
 import {
   type BodyGatePlan,
   bodyGatePlan,
@@ -127,7 +128,15 @@ import {
 } from "../../../ir/plan/referenced-delete.js";
 import { mergePatchArgs, patchGatePresenceArg } from "../../../ir/plan/request-slot.js";
 import { scopeTenant } from "../../../ir/plan/tenant-scope.js";
-import { RUN_STATUS, runClaimSql, workflowRun } from "../../../ir/plan/workflow-run.js";
+import {
+  type ReactionRun,
+  RUN_STATUS,
+  type RunSegment,
+  reactionRun,
+  resumePosition,
+  runClaimSql,
+  workflowRun,
+} from "../../../ir/plan/workflow-run.js";
 import { isScalarVariant, variantTag } from "../../../ir/stdlib/unions.js";
 import {
   type BoundedContextIR,
@@ -208,6 +217,16 @@ const wfDbType = (usingMikro: boolean): string =>
 
 import { spellMarkers } from "../../../generator/_imports/symbol.js";
 import {
+  aggregateModule,
+  authModule,
+  barrel,
+  NODE_MODULES,
+  obsModule,
+  repositoryModule,
+  resourceModule,
+  routesModule,
+} from "../../../generator/typescript/layout.js";
+import {
   DELIVERY_ENVELOPE,
   type DeliveryRow,
   deliveryPickSql,
@@ -224,6 +243,7 @@ import {
 import {
   honoStepLeaves,
   type RunRendering,
+  type RunResumeEntry,
   type RunScope,
   type RunUndoEntry,
   runHelperLines,
@@ -312,6 +332,25 @@ function reviveTs(t: TypeIR, json: string, contexts: readonly BoundedContextIR[]
   }
 }
 
+/** `json` (an event a reaction run saved) as the event `event`: its fields
+ *  revived by type, its `type` tag kept. */
+function reviveEventTs(event: string, json: string, contexts: readonly BoundedContextIR[]): string {
+  const ev = contexts.flatMap((c) => c.events).find((e) => e.name === event);
+  const o = `(${json} as Record<string, unknown>)`;
+  const fields = (ev?.fields ?? []).map(
+    (f) =>
+      `${f.name}: ${reviveTs(f.optional ? { kind: "optional", inner: f.type } : f.type, `${o}[${JSON.stringify(f.name)}]`, contexts)}`,
+  );
+  return `({ ...${o}${fields.map((f) => `, ${f}`).join("")} } as Events.${event})`;
+}
+
+/** Where the reactors of a file that keep a run leave what the run helpers
+ *  need: each reactor's resume function, by workflow and handler. */
+interface ReactionRunsSink {
+  readonly contexts: readonly BoundedContextIR[];
+  readonly resumes: RunResumeEntry[];
+}
+
 /** The module function that runs `step`'s undo of workflow `wf`. */
 function runUndoFunction(wf: string, step: string): string {
   return `undo${DOMAIN_NAMES.ts.type(wf)}${DOMAIN_NAMES.ts.type(step)}`;
@@ -338,7 +377,7 @@ function sendResultTypes(
 function principalBinding(body: { reaction: boolean }, indent: string): string {
   return sendPrincipal(body) === "system"
     ? `${indent}const currentUser = systemPrincipal();`
-    : `${indent}const currentUser = (httpCtx as unknown as { get(k: "currentUser"): import("../auth/user-types").User }).get("currentUser");`;
+    : `${indent}const currentUser = (httpCtx as unknown as { get(k: "currentUser"): import("${authModule("user-types")}").User }).get("currentUser");`;
 }
 
 /** The drizzle const of the transactional outbox (`schema.<const>`). */
@@ -621,6 +660,7 @@ export function buildWorkflowsFile(
           contexts: sys.subdomains.flatMap((sd) => sd.contexts),
           hoisted: [] as string[],
           undos: [] as RunUndoEntry[],
+          resumes: [] as RunResumeEntry[],
         };
   // Where `ownCopies` goes, once a route is known to read through it.
   const ownCopiesAt = body.length;
@@ -651,20 +691,6 @@ export function buildWorkflowsFile(
     body.push("");
   }
 
-  if (runs && body.some((l) => l.includes("= newRun("))) {
-    body.splice(
-      runHelpersAt,
-      0,
-      ...runHelperLines({
-        carriesOrigin,
-        undos: runs.undos,
-        claimSql: runClaimSql("${owner}", "${leaseMs}"),
-        status: RUN_STATUS,
-      }),
-      "",
-      ...runs.hoisted,
-    );
-  }
   if (body.some((l) => l.includes("ownCopies(new ")))
     body.splice(ownCopiesAt, 0, ...ownCopiesHelperLines(), "");
 
@@ -849,6 +875,7 @@ export function buildWorkflowsFile(
         sys,
         sentRecords,
         delivery,
+        runs,
       ),
     );
   } else if (hasDurableEvents(ctx)) {
@@ -872,6 +899,24 @@ export function buildWorkflowsFile(
     body.push(...emitDispatcherFactory(new Map(), usingMikro));
     body.push("");
     body.push(...emitOutboxMachinery(durableEventTypes(ctx), usingMikro, carriesOrigin, delivery));
+  }
+  // The run helpers go ahead of the routes once a command route or a reactor
+  // keeps a run.
+  if (runs && body.some((l) => l.includes("= newRun("))) {
+    body.splice(
+      runHelpersAt,
+      0,
+      ...runHelperLines({
+        carriesOrigin,
+        undos: runs.undos,
+        resumes: runs.resumes,
+        stepErrors: hasSteps,
+        claimSql: runClaimSql("${owner}", "${leaseMs}"),
+        status: RUN_STATUS,
+      }),
+      "",
+      ...runs.hoisted,
+    );
   }
   // Now derive imports from what the body actually references.
   const rawBodyStr = body.join("\n");
@@ -942,7 +987,7 @@ export function buildWorkflowsFile(
     /\brequireJsonContentType\(/.test(bodyStr) ? "requireJsonContentType" : null,
     /\bdomainFloorProblem\(/.test(bodyStr) ? "domainFloorProblem" : null,
   ].filter((n): n is string => n !== null);
-  imports.push(`import { ${problemNamed.join(", ")} } from "./problem-details";`);
+  imports.push(`import { ${problemNamed.join(", ")} } from "${NODE_MODULES.problemDetails}";`);
   if (hasSymbolRef("HTTPException"))
     imports.push(`import { HTTPException } from "hono/http-exception";`);
   // A `money` field inside a workflow param's VO / payload wire schema renders
@@ -952,18 +997,18 @@ export function buildWorkflowsFile(
   // Body-scan-gated like every other import here, so a workflow file without a
   // money-carrying param stays byte-identical.
   if (/(?<!\.)\bmoneySchema\b/.test(bodyStr))
-    imports.push(`import { moneySchema } from "../lib/schemas";`);
-  imports.push(tsImportSlot("~/domain/ids"));
+    imports.push(`import { moneySchema } from "${NODE_MODULES.libSchemas}";`);
+  imports.push(tsImportSlot(barrel("ids")));
   if (errorClasses.length > 0) {
-    imports.push(`import { ${errorClasses.join(", ")} } from "../domain/errors";`);
+    imports.push(`import { ${errorClasses.join(", ")} } from "${NODE_MODULES.errors}";`);
   }
   if (usesDispatcher)
     imports.push(
       /(?<!\.)\bdeferredDispatcher\(/.test(bodyStr)
-        ? `import { deferredDispatcher, type DomainEventDispatcher } from "../domain/events";`
-        : `import type { DomainEventDispatcher } from "../domain/events";`,
+        ? `import { deferredDispatcher, type DomainEventDispatcher } from "${barrel("events")}";`
+        : `import type { DomainEventDispatcher } from "${barrel("events")}";`,
     );
-  if (usesEvents) imports.push(`import type * as Events from "../domain/events";`);
+  if (usesEvents) imports.push(`import type * as Events from "${barrel("events")}";`);
   // An event-sourced workflow's folded state may carry a money field, whose
   // typed default (`new Decimal(0)`) and arithmetic need decimal.js.
   if (refsTsSymbol(bodyStr, "Decimal")) imports.push(`import Decimal from "decimal.js";`);
@@ -1014,7 +1059,7 @@ export function buildWorkflowsFile(
     ...provenanceRowReferenced,
   ];
   if (entityImports.length > 0)
-    imports.push(`import { ${entityImports.join(", ")} } from "../db/entities";`);
+    imports.push(`import { ${entityImports.join(", ")} } from "${barrel("entities")}";`);
   // The persisted-workflow load helper filters by the correlation column.
   const drizzleOps = ["and", "asc", "eq", "isNull", "lt"].filter((op) =>
     new RegExp(`(?<!\\.)\\b${op}\\(`).test(bodyStr),
@@ -1024,7 +1069,8 @@ export function buildWorkflowsFile(
   if (drizzleOps.length > 0)
     imports.push(`import { ${drizzleOps.join(", ")} } from "drizzle-orm";`);
   // The outbox relay logs event_dead_lettered on the module-scope logger.
-  if (/\bbaseLogger\./.test(bodyStr)) imports.push(`import { baseLogger } from "../obs/log";`);
+  if (/\bbaseLogger\./.test(bodyStr))
+    imports.push(`import { baseLogger } from "${obsModule("log")}";`);
   // ALS accessors used by the reactor drop+log path (`requestLog`), the
   // workflow provenance flush (`requestContext`), and the per-workflow child
   // frame that gives those rows their call-structure scope (`runInChildContext`).
@@ -1033,10 +1079,11 @@ export function buildWorkflowsFile(
     /(?<!\.)\brequestLog\(/.test(bodyStr) ? "requestLog" : null,
     /(?<!\.)\brunInChildContext\(/.test(bodyStr) ? "runInChildContext" : null,
   ].filter((x): x is string => x !== null);
-  if (alsImports.length > 0) imports.push(`import { ${alsImports.join(", ")} } from "../obs/als";`);
+  if (alsImports.length > 0)
+    imports.push(`import { ${alsImports.join(", ")} } from "${obsModule("als")}";`);
   // An audited op-call's row carries the principal's declared shape.
   if (/(?<!\.)\bauditActor\(/.test(bodyStr))
-    imports.push(`import { auditActor } from "../audit/actor";`);
+    imports.push(`import { auditActor } from "${NODE_MODULES.auditActor}";`);
   // A reactor that reads the principal binds the system principal (ruling D1).
   const authImports = [
     /(?<!\.)\bcurrentEventOrigin\(/.test(bodyStr) ? "currentEventOrigin" : null,
@@ -1045,7 +1092,7 @@ export function buildWorkflowsFile(
     /(?<!\.)\bsystemPrincipal\(/.test(bodyStr) ? "systemPrincipal" : null,
   ].filter((x): x is string => x !== null);
   if (authImports.length > 0)
-    imports.push(`import { ${authImports.join(", ")} } from "../auth/middleware";`);
+    imports.push(`import { ${authImports.join(", ")} } from "${authModule("middleware")}";`);
   // The provenance flush stamps a fresh per-row trace id.
   if (/(?<!\.)\brandomUUID\(/.test(bodyStr))
     imports.push(`import { randomUUID } from "node:crypto";`);
@@ -1058,20 +1105,18 @@ export function buildWorkflowsFile(
     const schemaAsValue = /(?:db|tx)\.(?:select|insert|update)\(/.test(bodyStr);
     imports.push(
       schemaAsValue
-        ? `import * as schema from "../db/schema";`
-        : `import type * as schema from "../db/schema";`,
+        ? `import * as schema from "${barrel("schema")}";`
+        : `import type * as schema from "${barrel("schema")}";`,
     );
   }
   for (const aggName of aggsReferenced) {
-    imports.push(`import { ${aggName} } from "../domain/${DOMAIN_NAMES.ts.stem(aggName)}";`);
+    imports.push(`import { ${aggName} } from "${aggregateModule(aggName)}";`);
   }
   for (const aggName of reposReferenced) {
-    imports.push(
-      `import { ${aggName}Repository } from "../db/repositories/${DOMAIN_NAMES.ts.stem(aggName)}-repository";`,
-    );
+    imports.push(`import { ${aggName}Repository } from "${repositoryModule(aggName)}";`);
   }
   if (voEnumReferenced.length > 0) {
-    imports.push(`import { ${voEnumReferenced.join(", ")} } from "../domain/value-objects";`);
+    imports.push(`import { ${voEnumReferenced.join(", ")} } from "${barrel("value-objects")}";`);
   }
   // Domain-service namespaces a workflow body calls (`Registration.…`,
   // `Pricing.…`) — imported from the generated `domain/services.ts`.  Filtered
@@ -1082,7 +1127,9 @@ export function buildWorkflowsFile(
     .map((s) => s.name)
     .filter((n) => new RegExp(`\\b${n}\\.\\w`).test(bodyStr));
   if (servicesReferenced.length > 0) {
-    imports.push(`import { ${servicesReferenced.sort().join(", ")} } from "../domain/services";`);
+    imports.push(
+      `import { ${servicesReferenced.sort().join(", ")} } from "${barrel("services")}";`,
+    );
   }
   // Resource-op verb helpers: `<resource>$<verb>` exported by
   // the client module at `../resources/<sourceType>`.  Group the
@@ -1093,7 +1140,7 @@ export function buildWorkflowsFile(
     for (const op of resourceCalls(workflowBodyStmts(wf)).resourceOps) {
       const sourceType = resourceSourceTypes.get(op.resourceName);
       if (!sourceType) continue;
-      const mod = `../resources/${sourceType}`;
+      const mod = resourceModule(sourceType);
       const set = helperByModule.get(mod) ?? new Set<string>();
       set.add(`${op.resourceName}$${op.verb}`);
       helperByModule.set(mod, set);
@@ -1110,9 +1157,16 @@ export function buildWorkflowsFile(
       apiHelpers.add(`${op.resourceName}$${op.operationId}`);
     }
   }
+  // A create body that calls another deployable keys its calls
+  // (`src/ir/plan/effect-key.ts`).
+  if (
+    ctx.workflows.some((wf) => apiCallSteps(createBodyStmts(wf)).length > 0) ||
+    body.some((l) => l.includes("beginEffectKeys("))
+  )
+    apiHelpers.add("beginEffectKeys");
   if (apiHelpers.size > 0) {
     imports.push(
-      `import { ${[...apiHelpers].sort().join(", ")} } from "../resources/api-clients";`,
+      `import { ${[...apiHelpers].sort().join(", ")} } from "${resourceModule("api-clients")}";`,
     );
   }
 
@@ -1126,6 +1180,12 @@ export function buildWorkflowsFile(
 /** Every statement list a workflow renders into this file: each `create`
  *  (command- AND event-triggered — `wf.statements` is only a facade over the
  *  primary) and each `on(e)` reactor. */
+/** The statements of a workflow's command bodies. */
+function createBodyStmts(wf: WorkflowIR): WorkflowStmtIR[] {
+  const creates = wf.creates ?? [];
+  return creates.length > 0 ? creates.flatMap((c) => c.statements) : wf.statements;
+}
+
 function workflowBodyStmts(wf: WorkflowIR): WorkflowStmtIR[] {
   const creates = wf.creates ?? [];
   return [
@@ -1462,6 +1522,12 @@ function emitWorkflowRoute(
     runRendering,
   );
   if (runRendering) out.push(`    const __run = newRun(${JSON.stringify(wf.name)});`);
+  // The body's calls to other deployables are keyed under the run, else the
+  // request's own key, else this execution (`EFFECT_KEY_BASES`).
+  if (apiCallSteps(wf.statements).length > 0)
+    out.push(
+      `    beginEffectKeys(${runRendering ? "__run.id" : `httpCtx.req.header(${JSON.stringify(EFFECT_KEY_HEADER)}) ?? randomUUID()`});`,
+    );
   if (runPlan && runs) {
     for (const rs of runPlan.steps) {
       if (rs.compensation !== "undo") continue;
@@ -1951,7 +2017,7 @@ function emitInstanceRoutes(
     const gl: string[] = [];
     if (exprUsesCurrentUser(gate)) {
       gl.push(
-        `${pad}const currentUser = (httpCtx as unknown as { get(k: "currentUser"): import("../auth/user-types").User }).get("currentUser");`,
+        `${pad}const currentUser = (httpCtx as unknown as { get(k: "currentUser"): import("${authModule("user-types")}").User }).get("currentUser");`,
       );
     }
     gl.push(
@@ -2065,6 +2131,9 @@ function emitSubscriptionHandlers(
   sys?: SystemIR,
   records: ReadonlyMap<string, SentRecord> = new Map(),
   delivery: ReadonlyMap<string, readonly DeliveryRow[]> = new Map(),
+  /** Present where runs render (drizzle, in a system): a reactor that asks
+   *  another deployable keeps one (`reactionRun`). */
+  runs?: ReactionRunsSink,
 ): string[] {
   const subs = ctx.eventSubscriptions;
   const out: string[] = [];
@@ -2104,47 +2173,65 @@ function emitSubscriptionHandlers(
     const { statements, saves, correlation } = handler;
     const fn = handlerName(sub.workflow, sub.trigger, sub.event);
     const isolation = bodyIsolation({ kind: "reaction", wf }, ctx, sys).level;
+    const runPlan =
+      runs && sub.trigger === "on" ? reactionRun(wf, sub.event, sub.param, ctx) : undefined;
     out.push(
-      ...(wf.eventSourced
-        ? emitEventSourcedHandlerFn(
+      ...(runPlan && runs
+        ? emitReactionRunFn(
             fn,
             wf,
-            sub.trigger,
             sub.event,
             sub.param,
-            correlation,
-            statements,
-            saves,
+            runPlan,
             ctx,
-            sub.trigger === "create" && esStarterSharesEvent(wf, sub.event),
-            opFragments,
-            usingMikro,
             reactionBoundary(wf, receivesDurable).claimsInbox
               ? workflowConsumerKey(sys, ctx, sub, subs)
               : undefined,
             records,
             isolation,
             (agg) => resolveStreamContext?.(agg) ?? ctx.name,
+            runs,
           )
-        : emitHandlerFn(
-            fn,
-            wf,
-            sub.trigger,
-            sub.event,
-            sub.param,
-            correlation,
-            statements,
-            saves,
-            ctx,
-            reactionBoundary(wf, receivesDurable).claimsInbox
-              ? workflowConsumerKey(sys, ctx, sub, subs)
-              : undefined,
-            opFragments,
-            usingMikro,
-            records,
-            isolation,
-            (agg) => resolveStreamContext?.(agg) ?? ctx.name,
-          )),
+        : wf.eventSourced
+          ? emitEventSourcedHandlerFn(
+              fn,
+              wf,
+              sub.trigger,
+              sub.event,
+              sub.param,
+              correlation,
+              statements,
+              saves,
+              ctx,
+              sub.trigger === "create" && esStarterSharesEvent(wf, sub.event),
+              opFragments,
+              usingMikro,
+              reactionBoundary(wf, receivesDurable).claimsInbox
+                ? workflowConsumerKey(sys, ctx, sub, subs)
+                : undefined,
+              records,
+              isolation,
+              (agg) => resolveStreamContext?.(agg) ?? ctx.name,
+            )
+          : emitHandlerFn(
+              fn,
+              wf,
+              sub.trigger,
+              sub.event,
+              sub.param,
+              correlation,
+              statements,
+              saves,
+              ctx,
+              reactionBoundary(wf, receivesDurable).claimsInbox
+                ? workflowConsumerKey(sys, ctx, sub, subs)
+                : undefined,
+              opFragments,
+              usingMikro,
+              records,
+              isolation,
+              (agg) => resolveStreamContext?.(agg) ?? ctx.name,
+            )),
     );
     out.push("");
     const list = byEvent.get(sub.event) ?? [];
@@ -3100,6 +3187,218 @@ function emitHandlerFn(
   return out;
 }
 
+/** A reactor whose body asks another deployable keeps a run that resumes
+ *  forward (`reactionRun`).  The exported handler commits segment 0 with the
+ *  consumer-inbox claim and the run's first row, then hands the run to
+ *  `<fn>Resume`, which makes each remaining call (keyed under the run id at its
+ *  position) and commits the segment after it together with the run's record.
+ *  The sweep calls `<fn>Resume` with the run it claimed and the values the last
+ *  segment saved, so nothing before the recorded position runs again. */
+function emitReactionRunFn(
+  fn: string,
+  wf: WorkflowIR,
+  eventName: string,
+  paramName: string,
+  plan: ReactionRun,
+  ctx: BoundedContextIR,
+  consumerKey: string | undefined,
+  records: ReadonlyMap<string, SentRecord>,
+  isolation: IsolationLevel | undefined,
+  historyContextOf: HistoryContextOf,
+  runs: ReactionRunsSink,
+): string[] {
+  const db = wfDbType(false);
+  const txOpts = reactionTxOpts(isolation, false);
+  const resumeFn = `${fn}Resume`;
+  const noParams = new Map<string, string>();
+  const key = consumerKey !== undefined ? JSON.stringify(consumerKey) : "";
+  const tsName = (n: string): string => DOMAIN_NAMES.ts.binding(n);
+  // The value's TypeScript type where a segment reads it back.
+  const tsTypeOf = (v: ReactionRun["values"][number]): string =>
+    v.source === "param"
+      ? `Events.${eventName}`
+      : v.answerOf
+        ? `Awaited<ReturnType<typeof ${v.answerOf.resource}$${v.answerOf.operationId}>>`
+        : renderTsType(v.type);
+  // The segment's statements, rendered on its transaction handle, then the
+  // rows it binds written.
+  const segmentLines = (
+    stmts: readonly WorkflowStmtIR[],
+    ind: string,
+    rowSaves: ReactionRun["segments"][number]["rowSaves"] = [],
+  ): string[] => {
+    const repos = collectReposFromStmts([...stmts], [...rowSaves]);
+    const steps = bodySteps(
+      wf,
+      [...stmts],
+      true,
+      {
+        body: { handle: "__db", events: "__deferred" },
+        fresh: { handle: "__db", events: "__deferred" },
+      },
+      false,
+      records,
+    );
+    const out = repos.map(
+      (r) =>
+        `${ind}const ${DOMAIN_NAMES.ts.stem(r.repoName)} = new ${r.aggName}Repository(__db, __deferred);`,
+    );
+    const hasEmit = workflowEmits([...stmts]).length > 0;
+    if (hasEmit) out.push(`${ind}const workflowEvents: Events.DomainEvent[] = [];`);
+    const chunks = renderWorkflowStmtChunks(
+      [...stmts],
+      honoWorkflowStmtTarget(
+        ctx,
+        bodyGatePlan([...stmts], ctx, "in-process"),
+        noParams,
+        byIdLoadScope("reaction"),
+        "this",
+        {
+          dbHandle: "__db",
+          repoVarByAgg: new Map(repos.map((r) => [r.aggName, DOMAIN_NAMES.ts.stem(r.repoName)])),
+          usingMikro: false,
+        },
+        undefined,
+        "__db",
+        steps?.cx,
+        false,
+        historyContextOf,
+      ),
+      ind,
+    );
+    out.push(...chunks.flat());
+    for (const save of rowSaves)
+      out.push(
+        `${ind}await ${DOMAIN_NAMES.ts.stem(save.repoName)}.save(${DOMAIN_NAMES.ts.binding(save.name)});`,
+      );
+    if (hasEmit) out.push(`${ind}for (const ev of workflowEvents) await __deferred.dispatch(ev);`);
+    return out;
+  };
+  // The values the segment saves: bound here or read back from the last save.
+  const savedObject = (seg: ReactionRun["segments"][number], local: ReadonlySet<string>): string =>
+    `{ ${seg.saves
+      .map((v) =>
+        local.has(v.name) ? tsName(v.name) : `${tsName(v.name)}: __saved.${tsName(v.name)}`,
+      )
+      .join(", ")} }`.replace("{  }", "{}");
+  const record = (
+    seg: ReactionRun["segments"][number],
+    last: boolean,
+    local: ReadonlySet<string>,
+    ind: string,
+  ): string[] => [
+    `${ind}const __next: Record<string, unknown> = ${savedObject(seg, local)};`,
+    `${ind}await recordSegment(__db, __run, ${JSON.stringify(seg.name)}, __next, ${last});`,
+    `${ind}return __next;`,
+  ];
+  const bound = (stmts: readonly WorkflowStmtIR[]): string[] =>
+    stmts.flatMap((st) => (st.kind === "expr-let" ? [st.name] : []));
+  const principal = (stmts: readonly WorkflowStmtIR[]): string[] =>
+    bindSystemPrincipal([...stmts], ctx, records);
+
+  // A run's first segment always exists; every later one opens with its call.
+  const [first, ...rest] = plan.segments as [RunSegment, ...RunSegment[]];
+  const out: string[] = [
+    `export async function ${fn}(`,
+    `  db: ${db},`,
+    `  events: ${TT.DomainEventDispatcher},`,
+    `  ${paramName}: Events.${eventName},`,
+    `): Promise<void> {`,
+  ];
+  if (consumerKey !== undefined)
+    out.push(
+      `  const __eventId = (${paramName} as { ${DELIVERY_ENVELOPE.eventIdKey}?: string }).${DELIVERY_ENVELOPE.eventIdKey};`,
+    );
+  out.push(...principal(first.statements));
+  out.push(
+    `  const __run = newRun(${JSON.stringify(wf.name)}, ${JSON.stringify(plan.handler)});`,
+    `  const __deferred = deferredDispatcher(events);`,
+    `  const __saved = await db.transaction(async (__tx) => {`,
+    `    const __db = __tx as unknown as ${TT.NodePgDatabase}<typeof schema>;`,
+  );
+  if (consumerKey !== undefined)
+    out.push(
+      `    if (__eventId !== undefined) {`,
+      `      const __claimed = await __db.execute(${T.sql}\`${inboxClaimSql(`\${${key}}`, "${__eventId}", true)}\`);`,
+      `      if (__claimed.rows.length === 0) return undefined;`,
+      `    }`,
+    );
+  const firstLocal = new Set([paramName, ...bound(first.statements)]);
+  out.push(
+    ...segmentLines(first.statements, "    ", first.rowSaves),
+    ...record(first, false, firstLocal, "    "),
+  );
+  out.push(
+    `  }${txOpts});`,
+    `  await __deferred.flush();`,
+    `  if (__saved !== undefined) await ${resumeFn}(db, events, __run, __saved);`,
+    `}`,
+    ``,
+    `async function ${resumeFn}(`,
+    `  db: ${db},`,
+    `  events: ${TT.DomainEventDispatcher},`,
+    `  __run: WorkflowRun,`,
+    `  __resumed: Record<string, unknown>,`,
+    `): Promise<void> {`,
+    `  let __saved = __resumed;`,
+    `  const __at = ${resumePosition("__run.seq")};`,
+  );
+  out.push(
+    ...principal(rest.flatMap((sg) => [...(sg.call ? [sg.call.stmt] : []), ...sg.statements])),
+  );
+  out.push(`  try {`);
+  for (const [i, seg] of rest.entries()) {
+    const call = seg.call;
+    if (!call) continue;
+    out.push(`    if (__at <= ${i}) {`);
+    for (const v of seg.inputs)
+      out.push(`      const ${tsName(v.name)} = __saved.${tsName(v.name)} as ${tsTypeOf(v)};`);
+    out.push(`      beginEffectKeys(__run.id, ${call.position});`);
+    out.push(...segmentLines([call.stmt], "      "));
+    out.push(
+      `      const __deferred = deferredDispatcher(events);`,
+      `      __saved = await db.transaction(async (__tx) => {`,
+      `        const __db = __tx as unknown as ${TT.NodePgDatabase}<typeof schema>;`,
+    );
+    const local = new Set([
+      ...seg.inputs.map((v) => v.name),
+      ...bound([call.stmt, ...seg.statements]),
+    ]);
+    out.push(
+      ...segmentLines(seg.statements, "        ", seg.rowSaves),
+      ...record(seg, i === rest.length - 1, local, "        "),
+      `      }${txOpts});`,
+      `      await __deferred.flush();`,
+      `    }`,
+    );
+  }
+  out.push(
+    `  } catch (err) {`,
+    `    // A call that failed for good, or a segment that failed, fails the run (row 788).`,
+    `    await failRun(db, __run, err, true);`,
+    `    throw err;`,
+    `  }`,
+    `}`,
+  );
+  runs.resumes.push({
+    workflow: wf.name,
+    handler: plan.handler,
+    fn: resumeFn,
+    values: plan.values.map((v) => ({
+      name: v.name,
+      // An answer is the callee's wire record, read back as the JSON it was;
+      // the resume function gives it the client's type.
+      revive: (json) =>
+        v.source === "param"
+          ? reviveEventTs(eventName, json, runs.contexts)
+          : v.answerOf
+            ? json
+            : reviveTs(v.type, json, runs.contexts),
+    })),
+  });
+  return out;
+}
+
 /** One reactor / event-create handler for an **event-sourced** workflow
  *  (workflow-and-applier.md A2-S5b).  The saga analogue of an event-sourced
  *  aggregate's command: instead of loading-or-allocating a mutable state row,
@@ -3309,27 +3608,27 @@ function buildProducerOutboxFile(
   if (durable.size === 0) return "";
   const out: string[] = [
     "// Auto-generated.  Do not edit by hand.",
-    `import type { DomainEventDispatcher } from "../domain/events";`,
-    `import type * as Events from "../domain/events";`,
+    `import type { DomainEventDispatcher } from "${barrel("events")}";`,
+    `import type * as Events from "${barrel("events")}";`,
     ...(usingMikro
       ? [
           // The relay claims its batch with LockMode (the shared claim policy).
           `import { EntityManager, LockMode } from "@mikro-orm/postgresql";`,
           `import { randomUUID } from "node:crypto";`,
-          `import { ${MIKRO_OUTBOX_ROW_CLASS} } from "../db/entities";`,
+          `import { ${MIKRO_OUTBOX_ROW_CLASS} } from "${barrel("entities")}";`,
         ]
       : [
           `import type { NodePgDatabase } from "drizzle-orm/node-postgres";`,
           `import { eq, lt, sql } from "drizzle-orm";`,
           `import { randomUUID } from "node:crypto";`,
-          `import * as schema from "../db/schema";`,
+          `import * as schema from "${barrel("schema")}";`,
         ]),
     ...(carriesOrigin
       ? [
-          `import { currentEventOrigin, type EventOrigin, runAsEventOrigin } from "../auth/middleware";`,
+          `import { currentEventOrigin, type EventOrigin, runAsEventOrigin } from "${authModule("middleware")}";`,
         ]
       : []),
-    `import { baseLogger } from "../obs/log";`,
+    `import { baseLogger } from "${obsModule("log")}";`,
     "",
   ];
   out.push(...emitDispatcherFactory(new Map(), usingMikro));
@@ -4046,15 +4345,13 @@ export function honoWorkflowStmtTarget(
       const agg = ctx.aggregates.find((a) => a.name === st.aggName);
       if (!agg) throw new Error(`history read over unknown aggregate '${st.aggName}'`);
       const name = DOMAIN_NAMES.ts.binding(st.name);
-      const reader = ref(
-        tsNamed(`~/http/${DOMAIN_NAMES.ts.stem(agg.name)}.routes`, historyReaderName(agg)),
-      );
+      const reader = ref(tsNamed(`${routesModule(agg.name)}`, historyReaderName(agg)));
       const masked = historyNeedsPrincipal(ctx.payloads, agg);
       const user = `__${name}User`;
       return [
         ...(masked
           ? [
-              `${indent}const ${user} = (httpCtx as unknown as { get(k: "currentUser"): import("../auth/user-types").User | undefined }).get("currentUser") ?? null;`,
+              `${indent}const ${user} = (httpCtx as unknown as { get(k: "currentUser"): import("${authModule("user-types")}").User | undefined }).get("currentUser") ?? null;`,
             ]
           : []),
         `${indent}const ${name} = await ${reader}(${historyReaderArgs(ctx.payloads, agg, "db", DOMAIN_NAMES.ts.stem(st.repoName), renderArg(st.id), user)});`,
@@ -4068,12 +4365,12 @@ export function honoWorkflowStmtTarget(
       const name = DOMAIN_NAMES.ts.binding(st.name);
       if (st.read.op === "all") {
         const reader = ref(
-          tsNamed("~/http/workflows", instancesReaderName({ name: st.workflowName })),
+          tsNamed(NODE_MODULES.workflows, instancesReaderName({ name: st.workflowName })),
         );
         return [`${indent}const ${name} = await ${reader}(db);`];
       }
       const reader = ref(
-        tsNamed("~/http/workflows", instanceReaderName({ name: st.workflowName })),
+        tsNamed(NODE_MODULES.workflows, instanceReaderName({ name: st.workflowName })),
       );
       const key = renderArg(st.read.key);
       return [
@@ -4087,10 +4384,10 @@ export function honoWorkflowStmtTarget(
       const name = DOMAIN_NAMES.ts.binding(st.name);
       const p = { name: st.projectionName };
       if (st.read.op === "all") {
-        const reader = ref(tsNamed("~/http/projections", projectionRowsReaderName(p)));
+        const reader = ref(tsNamed(NODE_MODULES.projections, projectionRowsReaderName(p)));
         return [`${indent}const ${name} = await ${reader}(db);`];
       }
-      const reader = ref(tsNamed("~/http/projections", projectionRowReaderName(p)));
+      const reader = ref(tsNamed(NODE_MODULES.projections, projectionRowReaderName(p)));
       const key = renderArg(st.read.key);
       return [
         `${indent}const ${name} = await ${reader}(db, ${key});`,

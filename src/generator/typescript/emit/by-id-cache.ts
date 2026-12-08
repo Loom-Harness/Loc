@@ -39,10 +39,11 @@ import { resourceEnvUrlVar, resourceSidecarUrl } from "../../../util/resource-en
 import { ref } from "../../_imports/symbol.js";
 import { tsNamed } from "../../_imports/ts.js";
 import { renderHonoStoreLogCall } from "../../_obs/render-hono.js";
+import { NODE_FILES, NODE_MODULES, obsModule, repositoryModule } from "../layout.js";
 import { T } from "../ts-symbols.js";
 
 /** Where the module lives, relative to the project root. */
-export const BY_ID_CACHE_PATH = "cache/by-id-cache.ts";
+export const BY_ID_CACHE_PATH = NODE_FILES.byIdCache;
 
 /** The exported `ByIdCache` constant of one cached aggregate. */
 function byIdCacheName(read: Pick<CachedByIdRead, "aggregate">): string {
@@ -70,7 +71,7 @@ function scopeFingerprintTs(read: CachedByIdRead): string {
 /** The lines that open a cached `GET /{id}` handler: a hit answers here.
  *  `idExpr` is the route's id, `indent` the handler body's indentation. */
 function cacheRef(read: CachedByIdRead): string {
-  return ref(tsNamed(`~/${BY_ID_CACHE_PATH.replace(/\.ts$/, "")}`, byIdCacheName(read)));
+  return ref(tsNamed(NODE_MODULES.byIdCache, byIdCacheName(read)));
 }
 
 /** `responseType` is the route's declared 200 body type: the stored answer is
@@ -143,7 +144,7 @@ export function renderByIdCacheModule(
     "//",
     "// The by-id read cache: a `GET /{id}` answer per caller scope, evicted by",
     "// every write of the aggregate.",
-    `import { requestLog } from "../obs/als";`,
+    `import { requestLog } from "${obsModule("als")}";`,
     "",
     "/** The key-value store the entries live in. */",
     "interface CacheStore {",
@@ -330,7 +331,7 @@ export function renderByIdCacheModule(
     "  installed = true;",
     ...reads.map(
       (r) =>
-        `  evictOnWrite(${ref(tsNamed(`~/db/repositories/${lowerFirst(r.aggregate)}-repository`, `${r.aggregate}Repository`))}, ${byIdCacheName(r)}, ${JSON.stringify(r.evictOn)});`,
+        `  evictOnWrite(${ref(tsNamed(`${repositoryModule(r.aggregate)}`, `${r.aggregate}Repository`))}, ${byIdCacheName(r)}, ${JSON.stringify(r.evictOn)});`,
     ),
     "}",
     "",

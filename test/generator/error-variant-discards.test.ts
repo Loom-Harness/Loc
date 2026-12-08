@@ -72,7 +72,7 @@ function expectBefore(body: string, first: string, then: string): void {
 
 describe("an error variant discards the operation's writes", () => {
   it("node answers the error before repo.save", async () => {
-    const src = await fileOf("node", EARLY, "api/http/account.routes.ts");
+    const src = await fileOf("node", EARLY, "api/a/account.routes.ts");
     const route = slice(src, "aggregate.withdraw(", "return c.json(result, 200)");
     expectBefore(route, 'result.type === "InsufficientCredit"', "await repo.save(aggregate");
   });

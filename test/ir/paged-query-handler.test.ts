@@ -81,7 +81,7 @@ describe("paged queryHandler — validation", () => {
 describe("paged queryHandler — Hono emission", () => {
   it("emits ONE paged route calling the paged repo method + returning the envelope", async () => {
     const files = await generateSystemFiles(SYS("node"));
-    const routeFiles = [...files.entries()].filter(([p]) => p.endsWith("-routes.ts"));
+    const routeFiles = [...files.entries()].filter(([p]) => p.endsWith("/routes.ts"));
     const joined = routeFiles.map(([, c]) => c).join("\n");
     // The queryHandler's own route is the only `in_region` route (the
     // synthesized find is NOT auto-exposed → no `/orders/in_region`).

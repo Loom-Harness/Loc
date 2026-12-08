@@ -55,6 +55,7 @@ export {
   validateProvenancedStorage,
 } from "./storage-inheritance-checks.js";
 export {
+  validateBrowserBackplane,
   validateChannelWiring,
   validateComposeUniqueness,
   validateRelayTargetNotSubscribed,

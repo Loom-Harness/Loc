@@ -36,8 +36,8 @@ interface BackendLayout {
 const BACKEND_LAYOUTS: Readonly<Record<string, BackendLayout>> = {
   node: {
     roots: ["src/platform/hono/shared", "src/generator/typescript"],
-    layoutModule: "src/platform/hono/shared/adapters/by-layer-layout.ts",
-    folder: /(?:^|\/)(?:domain|db|http|obs)\//g,
+    layoutModule: "src/generator/typescript/layout.ts",
+    folder: /(?:^|\/)(?:domain|db|http|obs|host|platform|kernel)\//g,
   },
   dotnet: {
     roots: ["src/generator/dotnet"],

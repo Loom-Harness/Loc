@@ -196,9 +196,10 @@ the event log lives on the existing relational stores.
 
 `persistence:` is the only user-selectable axis. Each backend has one fixed
 emission style (`cqrs` on dotnet, `layered` elsewhere) and one directory layout,
-neither selectable: node and dotnet lay out by layer (`domain/` · `db/` ·
-`http/` on node; `Domain/` · `Application/` · `Infrastructure/` · `Api/` on
-dotnet), java packages by feature (`features/<plural>/`), elixir follows
+neither selectable: node lays out context-first (`host/` · `platform/` ·
+`kernel/` beside one folder per context and one per served api,
+`src/generator/typescript/layout.ts`), dotnet by layer (`Domain/` ·
+`Application/` · `Infrastructure/` · `Api/`), java packages by feature (`features/<plural>/`), elixir follows
 Phoenix contexts (`lib/<app>/<context>/`), and python lays out by layer
 (`app/domain/` · `app/db/` · `app/http/`). So a `platform { … }` block accepts
 only `persistence:` (`ddd.langium`; validator `RealizationAxis`). See

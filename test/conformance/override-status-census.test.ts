@@ -189,50 +189,50 @@ const SITES: Record<Platform, Site[]> = {
     {
       rung: "NotFound",
       what: "the AggregateNotFound arm of the aggregate router's onError",
-      file: "http/item.routes.ts",
+      file: "/item.routes.ts",
       at: /err instanceof AggregateNotFoundError\)[\s\S]{0,700}?return problem\((\d+),/,
     },
     {
       rung: "NotFound",
       what: "getById's DECLARED OpenAPI response set",
-      file: "http/line.routes.ts",
+      file: "/line.routes.ts",
       // Skips past the 200 success entry — the error entry is the SECOND.
       at: /operationId: "getLineById",[\s\S]{0,400}?200: \{ description: "OK"[^\n]*\n\s*(\d+): \{ description:/,
     },
     {
       rung: "Disallowed",
       what: "the `when` state-gate arm of the aggregate router's onError",
-      file: "http/item.routes.ts",
+      file: "/item.routes.ts",
       at: /err instanceof DisallowedError\)[\s\S]{0,700}?return problem\((\d+),/,
     },
     {
       rung: "UniquenessConflict",
       what: "the 23505 arm of the aggregate router's onError",
-      file: "http/item.routes.ts",
+      file: "/item.routes.ts",
       at: /=== "23505"\)[\s\S]{0,900}?return problem\((\d+),/,
     },
     {
       rung: "ConcurrencyConflict",
       what: "the optimistic-lock arm of the aggregate router's onError",
-      file: "http/item.routes.ts",
+      file: "/item.routes.ts",
       at: /err instanceof ConcurrencyError\)[\s\S]{0,700}?return problem\((\d+),/,
     },
     {
       rung: "ReferencedInUse",
       what: "the FK-restrict (23503) arm inlined in the destroy route",
-      file: "http/item.routes.ts",
+      file: "/item.routes.ts",
       at: /status: (\d+), detail: "Item is still referenced and cannot be deleted\."/,
     },
     {
       rung: "Forbidden",
       what: "the `requires` arm of the aggregate router's onError",
-      file: "http/item.routes.ts",
+      file: "/item.routes.ts",
       at: /err instanceof ForbiddenError\)[\s\S]{0,700}?return problem\((\d+),/,
     },
     {
       rung: "Forbidden",
       what: "the gated list read's DECLARED OpenAPI response set",
-      file: "http/item.routes.ts",
+      file: "/item.routes.ts",
       // Skips past the 200 success entry.  The list read is the paged `all`, so
       // its set also declares 422 for a malformed page window — not a rung
       // here — and the entries are in status order, which puts that 422 first

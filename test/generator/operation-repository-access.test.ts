@@ -74,7 +74,7 @@ system FieldOps {
  * DANGLING IDENTIFIER it renders for the unresolved repository receiver.
  * Captured 2026-09-13 by generating this exact system on each backend:
  *
- *   TS      `Technicians.get(assignTo).name` in `domain/job.ts`, a file
+ *   TS      `Technicians.get(assignTo).name` in `ops/job.ts`, a file
  *           that defines/imports no `Technicians`      → TS2304.
  *   .NET    `Technicians.Get(assignTo).Name` in `Domain/Jobs/Job.cs`
  *                                                      → CS0103.
@@ -87,7 +87,7 @@ system FieldOps {
  * gate is what has to change first — this table is the evidence it rests on.
  */
 const BACKENDS: { platform: string; file: string; dangling: string }[] = [
-  { platform: "node", file: "domain/job.ts", dangling: "Technicians.get(assignTo)" },
+  { platform: "node", file: "ops/job.ts", dangling: "Technicians.get(assignTo)" },
   { platform: "dotnet", file: "Domain/Jobs/Job.cs", dangling: "Technicians.Get(assignTo)" },
   { platform: "java", file: "jobs/Job.java", dangling: "Technicians.get(assignTo)" },
   { platform: "python", file: "domain/job.py", dangling: "Technicians.get(assign_to)" },

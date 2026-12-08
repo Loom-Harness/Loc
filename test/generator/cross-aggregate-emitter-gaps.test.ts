@@ -103,7 +103,7 @@ const BARE_CREATE_SHIP = "aggregate Ship { name: string  create(name: string) { 
 
 describe("A — a unit-test body may name a second aggregate", () => {
   it("node imports the sibling aggregate from its own module", async () => {
-    const src = fileEndingWith(await generateSystemFiles(SIBLING("node")), "domain/dock.test.ts");
+    const src = fileEndingWith(await generateSystemFiles(SIBLING("node")), "docking/dock.test.ts");
     expect(src).toContain('import { Ship } from "./ship";');
     expect(src).toContain("Ship.create(");
   });
@@ -256,7 +256,7 @@ describe("A — a unit-test body may name a second aggregate", () => {
     port: 4000
   }
 }`),
-      "domain/widget.test.ts",
+      "c/widget.test.ts",
     );
     expect(src).not.toContain("./unrelated");
   });

@@ -57,7 +57,7 @@ function expectOnlyParams(schema: string, spell: (n: string) => string, label: s
 describe("the create request schema is the declared param list", () => {
   it("node — the zod request schema and the factory", async () => {
     const files = await generateSystemFiles(withPlatform("node"));
-    const routes = file(files, "d/http/appointment.routes.ts");
+    const routes = file(files, "d/scheduling-api/appointment.routes.ts");
     expectOnlyParams(
       slice(
         routes,
@@ -67,7 +67,7 @@ describe("the create request schema is the declared param list", () => {
       (n) => `${n}:`,
       "zod",
     );
-    const domain = file(files, "d/domain/appointment.ts");
+    const domain = file(files, "d/scheduling/appointment.ts");
     expect(domain).toContain(
       "static create(input: { patient: string; minutes: number; fee: Fee }): Appointment {",
     );

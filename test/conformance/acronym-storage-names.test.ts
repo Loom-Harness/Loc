@@ -35,7 +35,7 @@ const EXPECTED_TABLES = [
 
 /** Each mapped table must appear in this set; the ORM's own spelling. */
 const ORM_TABLE: Record<string, { file: RegExp; table: RegExp }> = {
-  drizzle: { file: /\/db\/schema\.ts$/, table: /\.table\(\s*"([a-z_]+)"/g },
+  drizzle: { file: /\/schema\.ts$/, table: /\.table\(\s*"([a-z_]+)"/g },
   mikroorm: { file: /\.ts$/, table: /tableName: "([a-z_]+)"/g },
   efcore: { file: /\.cs$/, table: /ToTable\("([a-z_]+)"/g },
   dapper: { file: /Repository\.cs$/, table: /\b(?:FROM|INTO|UPDATE|JOIN) \\?"?([a-z_]+)\b/g },
@@ -109,7 +109,7 @@ describe("acronym-named declarations: one table name, one route segment", () => 
   /** Where each backend mounts an aggregate's routes, and how it spells the
    *  mount — read from the router, not from a shared constant. */
   const ROUTE_MOUNT: Record<Backend, { file: RegExp; mount: RegExp }> = {
-    node: { file: /\/http\/index\.ts$/, mount: /app\.route\("\/api\/(\w+)"/g },
+    node: { file: /\/host\/app\.ts$/, mount: /app\.route\("\/api\/(\w+)"/g },
     dotnet: { file: /Controller\.cs$/, mount: /\[Route\("api\/(\w+)"\)\]/g },
     java: { file: /Controller\.java$/, mount: /@RequestMapping\("\/api\/(\w+)"\)/g },
     python: { file: /_routes\.py$/, mount: /APIRouter\(prefix="\/(\w+)"/g },

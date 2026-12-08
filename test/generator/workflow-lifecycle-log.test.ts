@@ -58,7 +58,7 @@ const fileEndingWith = async (deployable: string, suffix: string): Promise<strin
 
 describe("workflow lifecycle log events — emitted on every backend (S3)", () => {
   it("Hono logs workflow_started + workflow_completed via the request logger", async () => {
-    const wf = await fileEndingWith("platform: node", "http/workflows.ts");
+    const wf = await fileEndingWith("platform: node", "host/workflows.ts");
     expect(wf).toContain(
       'requestLog().info({ event: "workflow_started", workflow: "shipOrder" });',
     );
@@ -114,7 +114,7 @@ describe("workflow lifecycle log events — emitted on every backend (S3)", () =
 
 describe("workflow_failed — the terminal event of a FAILED run", () => {
   it("Hono logs it from the router's onError, naming the workflow off the context", async () => {
-    const wf = await fileEndingWith("platform: node", "http/workflows.ts");
+    const wf = await fileEndingWith("platform: node", "host/workflows.ts");
     // The command route parks its name on the request context...
     expect(wf).toContain('httpCtx.set("workflow", "shipOrder");');
     // ...and the ONE onError serving every route in the file reads it back, so

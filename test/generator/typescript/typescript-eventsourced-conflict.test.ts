@@ -93,7 +93,7 @@ const fileEndingWith = (files: Map<string, string>, suffix: string): string => {
 describe("hono/drizzle generator — event-sourced concurrency rider", () => {
   it("append site catches a 23505 unique-violation and rethrows ConcurrencyError", async () => {
     const files = await generateSystemFiles(esSystem("node"));
-    const repo = fileEndingWith(files, "account-repository.ts");
+    const repo = fileEndingWith(files, "/account.repository.ts");
 
     // The append is wrapped so a duplicate (stream_type, stream_id, version) →
     // ConcurrencyError.
@@ -109,7 +109,7 @@ describe("hono/drizzle generator — event-sourced concurrency rider", () => {
     expect(repo).toContain('throw new ConcurrencyError("Account", aggregate.id as string);');
     // ConcurrencyError is imported from the domain errors module.
     expect(repo).toContain(
-      'import { AggregateNotFoundError, ConcurrencyError } from "../../domain/errors";',
+      'import { AggregateNotFoundError, ConcurrencyError } from "../kernel/errors";',
     );
   });
 
@@ -122,22 +122,22 @@ describe("hono/drizzle generator — event-sourced concurrency rider", () => {
     );
   });
 
-  it("emits the ConcurrencyError class in domain/errors.ts", async () => {
+  it("emits the ConcurrencyError class in kernel/errors.ts", async () => {
     const files = await generateSystemFiles(esSystem("node"));
-    const errors = fileEndingWith(files, "domain/errors.ts");
+    const errors = fileEndingWith(files, "kernel/errors.ts");
     expect(errors).toContain("export class ConcurrencyError extends Error {");
   });
 
   it("a plain relational sibling is versioned by default and carries the 409 arm — default-on (M-T3.4)", async () => {
     const files = await generateSystemFiles(relationalSystem);
-    const repo = fileEndingWith(files, "customer-repository.ts");
+    const repo = fileEndingWith(files, "/customer.repository.ts");
     const routes = fileEndingWith(files, "customer.routes.ts");
     expect(repo).toContain("ConcurrencyError");
     expect(routes).toContain("ConcurrencyError");
     expect(routes).toContain('event: "conflict"');
     // The ConcurrencyError class is emitted since the project is now versioned.
-    expect([...files.keys()].some((p) => p.endsWith("domain/errors.ts"))).toBe(true);
-    const errors = fileEndingWith(files, "domain/errors.ts");
+    expect([...files.keys()].some((p) => p.endsWith("kernel/errors.ts"))).toBe(true);
+    const errors = fileEndingWith(files, "kernel/errors.ts");
     expect(errors).toContain("ConcurrencyError");
   });
 });

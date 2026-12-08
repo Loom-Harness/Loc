@@ -54,7 +54,7 @@ async function fileEndingWith(src: string, suffix: string): Promise<string> {
 const BACKENDS = [
   {
     name: "node",
-    file: "http/order.routes.ts",
+    file: "sales-api/order.routes.ts",
     region: (out: string): string => sliceFrom(out, 'operationId: "getOrderById"', "\n  );"),
     guard: 'if (!(currentUser.role === "admin")) throw new ForbiddenError("Forbidden: find byId");',
     read: "repo.findById(",
@@ -127,8 +127,8 @@ describe("an UNGATED by-id read emits no gate machinery", () => {
 
 describe("the by-id route declares 403 only when gated", () => {
   it("node: 403 in the /{id} route's declared responses", async () => {
-    const gated = await fileEndingWith(system("node", "", GATE), "http/order.routes.ts");
-    const ungated = await fileEndingWith(system("node"), "http/order.routes.ts");
+    const gated = await fileEndingWith(system("node", "", GATE), "sales-api/order.routes.ts");
+    const ungated = await fileEndingWith(system("node"), "sales-api/order.routes.ts");
     const responses = (s: string): string => sliceFrom(s, 'operationId: "getOrderById"', "}),");
     expect(responses(gated)).toContain("403:");
     expect(responses(ungated)).not.toContain("403:");
@@ -206,7 +206,7 @@ describe("denyByDefault: an UNGATED by-id read is refused at runtime (403)", () 
   it("node: the ungated LIST read is denied too, and both routes declare 403", async () => {
     const out = await fileEndingWith(
       withAuth(system("node"), "denyByDefault"),
-      "http/order.routes.ts",
+      "sales-api/order.routes.ts",
     );
     expect(out).toContain('if (!(false)) throw new ForbiddenError("Forbidden: find all");');
     expect(sliceFrom(out, 'operationId: "getOrderById"', "}),")).toContain("403:");

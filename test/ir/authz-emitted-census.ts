@@ -38,6 +38,8 @@
 // over `generateSystems` output — no boot, no docker.
 
 import { maskedReadPredicates } from "../../src/ir/enrich/mask-taint.js";
+import { resolveRoute } from "../../src/ir/plan/route-handler.js";
+import { pagedReturn } from "../../src/ir/stdlib/generics.js";
 import {
   type AggregateIR,
   type BoundedContextIR,
@@ -1087,14 +1089,14 @@ function javaPrincipalFilterNames(
 }
 
 /** The MikroORM schema filter that renders conjunct `f` on the entity a read of
- *  `storage` queries, read off the emitted `db/entities.ts`.  A TPH concrete
+ *  `storage` queries, read off the emitted `host/entities.ts`.  A TPH concrete
  *  (`class CarRow extends VehicleRow`) is filtered by its ROOT's schema. */
 function mikroFilterName(
   f: FilterFact,
   storage: string,
   files: ReadonlyMap<string, string>,
 ): string | undefined {
-  const entities = [...files.entries()].find(([p]) => p.endsWith("db/entities.ts"))?.[1];
+  const entities = [...files.entries()].find(([p]) => p.endsWith("host/entities.ts"))?.[1];
   if (!entities) return undefined;
   const cls = storage.split(/[.\s]/).filter(Boolean).pop() ?? storage;
   const host = entities.match(new RegExp(`export class ${esc(cls)} extends (\\w+)`))?.[1] ?? cls;
@@ -1193,7 +1195,7 @@ export function readSites(variant: VariantId, files: ReadonlyMap<string, string>
         // delegating document find): its storage is the repository's name.
         const own = (file.split("/").pop() ?? file)
           .replace(/\.[^.]+$/, "")
-          .replace(/(?:RepositoryImpl|Repository|_repository|-repository)$/, "");
+          .replace(/(?:RepositoryImpl|Repository|_repository|-repository|\.repository)$/, "");
         hits.push({ at: m.index ?? 0, storage: m[1] ? m[1] : own });
       }
     }
@@ -1478,6 +1480,14 @@ const isLiteralTrue = (e: ExprIR): boolean =>
 export function gateFacts(model: LoomModel): GateFact[] {
   const out: GateFact[] = [];
   for (const sys of model.systems) {
+    const contexts = sys.subdomains.flatMap((sd) => sd.contexts);
+    const routedHandlers = new Set<string>();
+    for (const api of sys.apis ?? []) {
+      for (const route of api.routes) {
+        const r = resolveRoute(route, contexts);
+        if (r) routedHandlers.add(`${r.context.name}.${r.routed.handler.name}`);
+      }
+    }
     for (const sd of sys.subdomains) {
       for (const ctx of sd.contexts) {
         for (const agg of ctx.aggregates) {
@@ -1562,6 +1572,14 @@ export function gateFacts(model: LoomModel): GateFact[] {
           }
         }
         for (const h of [...(ctx.commandHandlers ?? []), ...(ctx.queryHandlers ?? [])]) {
+          // A paged handler is reached only through a route; one no route
+          // reaches is emitted nowhere, so its gate has nothing to guard.
+          if (
+            h.returnType &&
+            pagedReturn(h.returnType) &&
+            !routedHandlers.has(`${ctx.name}.${h.name}`)
+          )
+            continue;
           for (const src of workflowRequiresIn(h.statements)) {
             out.push({
               key: `handler ${h.name}`,

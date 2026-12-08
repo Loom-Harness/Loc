@@ -89,13 +89,13 @@ describe("the emitted textual-bool schema parses text, never `Boolean(input)`", 
 describe("every textual-bool slot uses it — query params and path segments", () => {
   it("a `bool` QUERY parameter is not coerced", async () => {
     // `GET /orders/projections/orders_by_flag?f=…` — the criterion's param.
-    const router = await file("http/salesApi-routes.ts");
+    const router = await file("sales-api/routes.ts");
     expect(router).toContain(`f: ${QUERY_BOOL}`);
     expect(router, "no query/path slot may coerce a bool").not.toContain("z.coerce.boolean()");
   });
 
   it("a `bool` PATH segment is not coerced either", async () => {
-    const router = await file("http/salesApi-routes.ts");
+    const router = await file("sales-api/routes.ts");
     expect(router).toContain(QUERY_BOOL);
     expect(router).not.toContain("z.coerce.boolean()");
   });
@@ -103,7 +103,7 @@ describe("every textual-bool slot uses it — query params and path segments", (
   it("a BODY bool stays the strict, UNCOERCED `z.boolean()` it already was", async () => {
     // The two halves must not converge on the query spelling: JSON carries
     // real booleans, so a body has nothing to parse from text.
-    const routes = await file("http/order.routes.ts");
+    const routes = await file("/order.routes.ts");
     expect(routes).toMatch(/flagged: z\.boolean\(\)/);
   });
 });

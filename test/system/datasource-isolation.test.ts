@@ -259,8 +259,8 @@ describe("resource isolationLevel — end-to-end emit", () => {
   `;
   const nodeWorkflows = async (src: string) => {
     const files = await emit(src);
-    const key = [...files.keys()].find((k) => k.endsWith("http/workflows.ts"));
-    expect(key, "http/workflows.ts emitted").toBeDefined();
+    const key = [...files.keys()].find((k) => k.endsWith("host/workflows.ts"));
+    expect(key, "host/workflows.ts emitted").toBeDefined();
     return files.get(key!)!;
   };
 

@@ -108,7 +108,7 @@ function expectBlock(src: string, lines: string[]): void {
 
 describe("matched op result — node", () => {
   it("the workflow binds the result, stages the save in the success arm, nothing in the error arm", async () => {
-    const src = await fileOf("node", "d/http/workflows.ts");
+    const src = await fileOf("node", "d/host/workflows.ts");
     expectBlock(src, [
       "const r = a.withdraw(amt);",
       "switch (r.type) {",
@@ -128,7 +128,7 @@ describe("matched op result — node", () => {
   });
 
   it("the command handler saves in the success-only `else`", async () => {
-    const src = await fileOf("node", "d/http/a-routes.ts");
+    const src = await fileOf("node", "d/a/routes.ts");
     expectBlock(src, ["default: {", "await accounts.save(a);", "break;", "}"]);
   });
 });

@@ -361,6 +361,19 @@ the shared chart Secret with an in-cluster default and a per-deployable
 `.Values.<deployable>.channels.<ENV>` override for managed brokers. See
 [`kubernetes.md`](kubernetes.md) § Broker channels.
 
+## Browser listeners across replicas
+
+A ui listener (`on Orders.OrderPlaced(e) { … }`) reads the deployable's browser stream (`GET /api/realtime/events`).  Several replicas of one deployable share that stream through a channel, never through anything else: an event reaches the browsers of every replica when a `delivery: broadcast` channel carries it, a `channelSource` binds that channel to a broker storage, and the deployable lists the source in `channels:`.
+
+```
+channel Live { carries: OrderAccepted  delivery: broadcast  retention: ephemeral }
+storage cache { type: redis }
+channelSource liveBus { for: Live, use: cache }
+deployable api { … channels: [liveBus] }
+```
+
+The producing replica hands the event to the broker only, and every replica, the producer included, consumes it back and writes it to its own browsers once (`channelPlan(...).streamedFromBroker`; node runs the consumer for it even when no server-side reactor listens).  Without such a binding the event reaches only the browsers connected to the replica that raised it, and the validator warns (`loom.ui-event-single-replica`).
+
 ## Testing
 
 Opt-in runtime gates, per broker × backend (docker sidecars; each boots a

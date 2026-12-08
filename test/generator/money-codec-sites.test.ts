@@ -38,7 +38,7 @@ describe("money seed literals (#3535)", () => {
       }`;
 
   it("node: money seed literal is a Decimal", async () => {
-    const seed = pick(await gen(sys("node", SEED)), /\/db\/seed\.ts$/);
+    const seed = pick(await gen(sys("node", SEED)), /\/host\/seed\.ts$/);
     expect(seed).toContain('minRent: new Decimal("500.00")');
     expect(seed).toContain('maxRent: new Decimal("7").neg()');
     expect(seed).not.toMatch(/minRent: 500/);

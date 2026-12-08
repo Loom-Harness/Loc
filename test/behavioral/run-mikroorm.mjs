@@ -19,7 +19,7 @@
 // `orm.schema.update()` at boot, CRUD round-trips) on the same contract
 // the drizzle backend passes, not merely that it tsc-compiles.
 //
-// Schema: the generated `index.ts` calls `await orm.schema.update()`
+// Schema: the generated `host/index.ts` calls `await orm.schema.update()`
 // before `serve(...)`, so a listening port already implies a migrated schema —
 // no separate migration CLI to run.
 //
@@ -157,11 +157,11 @@ function forceMikroorm(src) {
   return out;
 }
 
-/** The one `platform: node` deployable dir: has index.ts + mikro-orm.config.ts
+/** The one `platform: node` deployable dir: has host/index.ts + mikro-orm.config.ts
  *  (the MikroORM server entry + config the generated boot imports). */
 function findNodeDeployable(genDir) {
   const configs = walk(genDir, (p) => p.endsWith("/mikro-orm.config.ts")).map((p) => dirname(p));
-  const dirs = [...new Set(configs)].filter((d) => existsSync(join(d, "index.ts")));
+  const dirs = [...new Set(configs)].filter((d) => existsSync(join(d, "host/index.ts")));
   if (dirs.length !== 1) {
     throw new Error(`expected exactly one node (mikroorm) deployable, found ${dirs.length}: ${dirs.join(", ")}`);
   }
@@ -298,7 +298,7 @@ async function runCase(c) {
       // rows/columns it didn't create.
       await resetDatabase(DATABASE_URL);
 
-      // Boot the generated Hono server (`tsx index.ts`).  `schema.update()` runs
+      // Boot the generated Hono server (`npm run dev`).  `schema.update()` runs
       // before serve(), so a listening port implies a migrated schema.
       // Nothing may still be listening on PORT: `waitForPort` below cannot tell
       // this case's server from a previous case's leftover, and answering with
@@ -361,7 +361,7 @@ async function runCase(c) {
  *  declare it, so boot creates it.  Probed on the booted database for every
  *  deployable that maps the outbox table. */
 async function outboxIndexProbe(deplDir) {
-  const entities = join(deplDir, "db", "entities.ts");
+  const entities = join(deplDir, "host", "entities.ts");
   if (!existsSync(entities) || !readFileSync(entities, "utf8").includes('"_outbox"')) return [];
   const client = new pg.Client({ connectionString: DATABASE_URL });
   await client.connect();

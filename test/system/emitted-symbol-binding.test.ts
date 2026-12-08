@@ -189,25 +189,25 @@ const FIXTURES: ReadonlyArray<{ label: string; source: string; spells: RegExp; f
     label: "a projection `where … != …` (F-009 — drizzle `ne`)",
     source: PROJECTION_NE,
     spells: /(?<![.\w$])ne\(/,
-    file: /\/db\/repositories\/.*-repository\.ts$/,
+    file: /\/[^/]+\.repository\.ts$/,
   },
   {
     label: "a `money` field with a literal default (F-030 — `Decimal`)",
     source: MONEY_DEFAULT,
     spells: /new Decimal\(/,
-    file: /\/http\/.*\.routes\.ts$/,
+    file: /\/[^/]+\.routes\.ts$/,
   },
   {
     label: "a projection `where … != …` over `shape: embedded` (F-009's third emitter)",
     source: PROJECTION_NE_EMBEDDED,
     spells: /(?<![.\w$])ne\(/,
-    file: /\/db\/repositories\/.*-repository\.ts$/,
+    file: /\/[^/]+\.repository\.ts$/,
   },
   {
     label: "both, plus a paged find",
     source: COMBINED,
     spells: /(?<![.\w$])ne\(/,
-    file: /\/db\/repositories\/.*-repository\.ts$/,
+    file: /\/[^/]+\.repository\.ts$/,
   },
 ];
 

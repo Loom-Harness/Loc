@@ -31,6 +31,7 @@ The tools (`src/tools/catalog.ts`) come in three families. Every tool is a **pur
 | `loom_list_primitives` | `{}` | The closed page-body primitive vocabulary the UI walker admits — the only names valid as component types without declaring a domain type. |
 | `loom_generate` | `{ source }` | Validate, and report the deployable manifest (name / platform / port). Writes no files. |
 | `loom_apply_patch` | `{ source, patches[] }` | Apply node-addressed edits atomically. Each patch is `{ op: add\|replace\|remove\|insert\|rename, target, source?, position? }` (`rename` takes the new name as `source` and rewrites every cross-reference). If any patch fails to resolve, nothing is applied. Returns `{ ok, text, applied, errors }` — `text` is the patched source, or the original when a patch failed. |
+| `loom_scaffold_tests` | `{ source, against? }` | Insert a `test e2e "<TC>: <title>" against <deployable> verifies <TC>` stub after every `testCase` with no executable test, from its title and requirement — the same operation `ddd scaffold` writes. A stub's body is comments only, so the patched model is refused (`loom.test-verifies-without-expect`) until its `expect(…)` is written; an existing test is never edited. Returns `{ ok, source, stubs: [{ testCase, patch }], reason? }`; each `patch` is a `loom_apply_patch` insert. `against` defaults to the model's only backend. |
 
 **Navigational family** — over the LSP providers, addressed by symbol name:
 

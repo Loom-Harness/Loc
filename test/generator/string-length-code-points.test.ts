@@ -94,7 +94,7 @@ const REGEX_AND_LENGTH = `
 
 describe("string .length is code points — node/Hono", () => {
   it("the native chain is a code-point refine, not zod's code-unit .min/.max", async () => {
-    const routes = await file("node_api/http/product.routes.ts");
+    const routes = await file("node_api/cat-api/product.routes.ts");
     expect(routes).toContain("[...v].length >= 3");
     expect(routes).toContain("[...v].length <= 16");
     // The code-unit primitives must be gone from the length constraint.
@@ -103,17 +103,17 @@ describe("string .length is code points — node/Hono", () => {
   });
 
   it("still PUBLISHES minLength/maxLength — a refine is invisible to the OpenAPI emitter", async () => {
-    const routes = await file("node_api/http/product.routes.ts");
+    const routes = await file("node_api/cat-api/product.routes.ts");
     expect(routes).toContain(".openapi({ minLength: 3, maxLength: 16 })");
   });
 
   it("the named refine carrier counts code points too", async () => {
-    const routes = await file("node_api/http/product.routes.ts");
+    const routes = await file("node_api/cat-api/product.routes.ts");
     expect(routes).toContain("[...data.label].length >= 4");
   });
 
   it("the domain floor counts code points", async () => {
-    const domain = await file("node_api/domain/product.ts");
+    const domain = await file("node_api/cat/product.ts");
     expect(domain).toContain("[...this._code].length >= 3");
     expect(domain).not.toContain("this._code.length >= 3");
   });
@@ -125,7 +125,7 @@ describe("string .length is code points — node/Hono", () => {
     // fixture; the emitter must still order the refine last.
     const all = await generateSystemFiles(REGEX_AND_LENGTH);
     const routes = all.get(
-      [...all.keys()].find((k) => k.endsWith("node_api/http/person.routes.ts"))!,
+      [...all.keys()].find((k) => k.endsWith("node_api/cat-api/person.routes.ts"))!,
     )!;
     expect(routes).toContain(
       'email: z.string().refine((v: any) => /^[^@]+@[^@]+$/.test(v), { message: "Email is not in the expected format", params: { code: "field.pattern" } })' +

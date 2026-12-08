@@ -56,7 +56,7 @@ type Backend = {
 };
 
 const BACKENDS: Backend[] = [
-  { platform: "node", file: "d/http/order.routes.ts", present: /code/ },
+  { platform: "node", file: "d/orders-api/order.routes.ts", present: /code/ },
   { platform: "python", file: "d/app/http/order_routes.py", present: /code/ },
   {
     platform: "dotnet",

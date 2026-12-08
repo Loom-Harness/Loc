@@ -129,7 +129,7 @@ describe(".vscode/launch.json", () => {
     expect(javaCfg!.name).toBe("Debug javaApi (Java)");
   });
 
-  it("node config is byte-identical to the pre-M26 shape (refactor pin)", async () => {
+  it("node config launches the host entry, host/index.ts", async () => {
     const files = await filesFor(THREE_BACKEND_SOURCE, { sourcemap: true });
     const launchJson = JSON.parse(findFile(files, ".vscode/launch.json")) as {
       configurations: Array<Record<string, unknown>>;
@@ -140,7 +140,7 @@ describe(".vscode/launch.json", () => {
       type: "node",
       request: "launch",
       name: "Debug honoApi (node --enable-source-maps)",
-      program: `\${workspaceFolder}/${slug}/index.ts`,
+      program: `\${workspaceFolder}/${slug}/host/index.ts`,
       cwd: `\${workspaceFolder}/${slug}`,
       runtimeArgs: ["--enable-source-maps"],
       outFiles: [`\${workspaceFolder}/${slug}/**/*.ts`],

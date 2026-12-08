@@ -21,6 +21,7 @@ export const segments = [
   "hosted",
   "config",
   "resource",
+  "queue",
   "datasource",
   "storage",
   "capability",
@@ -240,10 +241,26 @@ export const messages = {
   "loom.serves-context-unhosted#route": (p: {
     name: unknown;
     apiName: unknown;
-    label: unknown;
+    labels: unknown;
+    plural: boolean;
     context: unknown;
   }) =>
-    `Deployable '${p.name}' serves api '${p.apiName}', whose route '${p.label}' targets context '${p.context}', but '${p.context}' is not in the deployable's 'contexts:', so the route would not be mounted. Add '${p.context}' to 'contexts:', or serve the api from the deployable that hosts it.`,
+    `Deployable '${p.name}' serves api '${p.apiName}', whose ${p.plural ? "routes" : "route"} ${p.labels} ${p.plural ? "target" : "targets"} context '${p.context}', but '${p.context}' is not in the deployable's 'contexts:', so ${p.plural ? "they" : "it"} would not be mounted. Add '${p.context}' to 'contexts:', or serve the api from the deployable that hosts it.`,
+  "loom.serves-route-duplicate": (p: {
+    name: unknown;
+    first: unknown;
+    second: unknown;
+    labels: unknown;
+    plural: boolean;
+  }) =>
+    `Deployable '${p.name}' serves ${p.plural ? "routes" : "route"} ${p.labels} from both api '${p.first}' and api '${p.second}', but a deployable mounts each method and path once. Serve one of the two apis, or remove the shared ${p.plural ? "routes" : "route"} from one of them.`,
+  "loom.serves-route-duplicate#same": (p: {
+    name: unknown;
+    first: unknown;
+    labels: unknown;
+    plural: boolean;
+  }) =>
+    `Api '${p.first}', served by deployable '${p.name}', declares ${p.plural ? "routes" : "route"} ${p.labels} more than once, but a deployable mounts each method and path once. Remove the repeated ${p.plural ? "routes" : "route"}.`,
   "loom.route-send-record": (p: { label: unknown; record: unknown; context: unknown }) =>
     `route '${p.label}' sends '${p.context}.${p.record}', but '${p.context}' declares no \`command\` or \`query\` record named '${p.record}'.`,
   "loom.route-send-placeholder": (p: { label: unknown; record: unknown; placeholder: unknown }) =>
@@ -418,6 +435,13 @@ export const messages = {
     apiName: unknown;
   }) =>
     `${p.location}: '${p.resourceName}.${p.verb}(...)' — '${p.resourceName}' is bound to the in-system api '${p.apiName}', so its client is derived from that api's operations and has no raw '${p.verb}' verb.  Call one of the operations of '${p.apiName}' by its id instead (e.g. '${p.resourceName}.<operationId>(...)'), or bind the resource to a 'storage' (an external HTTP endpoint) to call it by raw verb.`,
+  "loom.queue-stats-name-reserved": (p: { context: unknown }) =>
+    `context '${p.context}' calls a queue's \`stats()\`, whose answer is the built-in record ` +
+    `'QueueStats' (\`{ depth, consumers }\`), so no declaration there may take the name. Rename the declaration.`,
+  "loom.resource-read-gate-placement": (p: { workflow: unknown; resource: unknown }) =>
+    `workflow '${p.workflow}' reads '${p.resource}', which \`policy { read ${p.resource} requires … }\` ` +
+    `gates; a gated resource is read from a queryHandler or commandHandler, where the gate runs ` +
+    `ahead of the read (a workflow's \`on(…)\` reactor has no caller to check). Move the read into a handler.`,
   "loom.resource-op-outside-workflow": (p: {
     location: unknown;
     resourceName: unknown;

@@ -31,7 +31,7 @@ const file = (files: Map<string, string>, suffix: string): string => {
 
 describe("mikroorm entities — TPH as native single-table inheritance", () => {
   it("declares an abstract root with the discriminator column and map", async () => {
-    const e = file(await emitted("inheritance-read-restrictions"), "db/entities.ts");
+    const e = file(await emitted("inheritance-read-restrictions"), "host/entities.ts");
     expect(e).toContain("export const VehicleRowSchema = new EntitySchema<VehicleRow>({");
     expect(e).toContain("abstract: true,");
     expect(e).toContain('discriminatorColumn: "kind",');
@@ -39,7 +39,7 @@ describe("mikroorm entities — TPH as native single-table inheritance", () => {
   });
 
   it("declares each concrete as an `extends` schema with only its own columns", async () => {
-    const e = file(await emitted("inheritance-read-restrictions"), "db/entities.ts");
+    const e = file(await emitted("inheritance-read-restrictions"), "host/entities.ts");
     expect(e).toContain("export class CarRow extends VehicleRow {");
     expect(e).toContain("new EntitySchema<CarRow, VehicleRow>({");
     expect(e).toContain("extends: VehicleRow,");
@@ -54,7 +54,7 @@ describe("mikroorm entities — TPH as native single-table inheritance", () => {
   });
 
   it("declares every class before the first schema (the map names classes)", async () => {
-    const e = file(await emitted("inheritance-read-restrictions"), "db/entities.ts");
+    const e = file(await emitted("inheritance-read-restrictions"), "host/entities.ts");
     expect(e.indexOf("export class TruckRow")).toBeLessThan(
       e.indexOf("export const VehicleRowSchema"),
     );
@@ -63,7 +63,7 @@ describe("mikroorm entities — TPH as native single-table inheritance", () => {
 
 describe("mikroorm entities — the read scope as named default filters", () => {
   it("hosts the root's and every subtype's restrictions on the root, subtype ones kind-guarded", async () => {
-    const e = file(await emitted("inheritance-read-restrictions"), "db/entities.ts");
+    const e = file(await emitted("inheritance-read-restrictions"), "host/entities.ts");
     const root = e.slice(
       e.indexOf("export const VehicleRowSchema"),
       e.indexOf("export const CarRowSchema"),
@@ -83,14 +83,14 @@ describe("mikroorm entities — the read scope as named default filters", () => 
   it("joins a concrete's condition only for a query of the root or of that concrete", async () => {
     // `seats` exists only on Car; MikroORM rejects a condition on a property the
     // QUERIED entity lacks, so Truck's queries must not see Car's condition.
-    const e = file(await emitted("inheritance-read-restrictions"), "db/entities.ts");
+    const e = file(await emitted("inheritance-read-restrictions"), "host/entities.ts");
     expect(e).toContain('if (entity === "VehicleRow" || entity === "CarRow") parts.push(');
     expect(e).not.toContain('entity === "TruckRow"');
     expect(e).toContain("args: false,");
   });
 
   it("declares a TPC concrete's filters on its own schema, unguarded", async () => {
-    const e = file(await emitted("inheritance-read-restrictions"), "db/entities.ts");
+    const e = file(await emitted("inheritance-read-restrictions"), "host/entities.ts");
     const driver = e.slice(
       e.indexOf("export const DriverRowSchema"),
       e.indexOf("export class DispatcherRow"),
@@ -103,7 +103,7 @@ describe("mikroorm entities — the read scope as named default filters", () => 
   });
 
   it("names no filter on an aggregate with no restriction", async () => {
-    const e = file(await emitted("tph"), "db/entities.ts");
+    const e = file(await emitted("tph"), "host/entities.ts");
     expect(e).not.toContain("filters:");
   });
 });
@@ -111,7 +111,7 @@ describe("mikroorm entities — the read scope as named default filters", () => 
 describe("mikroorm repositories — reads state only their own where", () => {
   it("scopes a concrete's reads by its Row class, not by a hand-written kind", async () => {
     const f = await emitted("inheritance-read-restrictions");
-    const cars = file(f, "db/repositories/car-repository.ts");
+    const cars = file(f, "/car.repository.ts");
     expect(cars).toContain("em.findOne(CarRow, { id: id as string })");
     expect(cars).toContain("em.count(CarRow, {})");
     expect(cars).toContain("em.find(CarRow, {}, { limit: pageSize");
@@ -119,10 +119,7 @@ describe("mikroorm repositories — reads state only their own where", () => {
   });
 
   it("renders `ignoring X` as a filter switch on the named filter only", async () => {
-    const cars = file(
-      await emitted("inheritance-read-restrictions"),
-      "db/repositories/car-repository.ts",
-    );
+    const cars = file(await emitted("inheritance-read-restrictions"), "/car.repository.ts");
     expect(cars).toContain('{ orderBy: { id: "asc" }, filters: { "softDeletable": false } }');
     expect(cars).toContain('{ orderBy: { id: "asc" }, filters: { "tenantOwned": false } }');
     // …each on its own widened read…
@@ -140,14 +137,14 @@ describe("mikroorm repositories — reads state only their own where", () => {
 
   it("bypasses the read filters on the writes it scopes by id", async () => {
     const f = await emitted("inheritance-read-restrictions");
-    const drivers = file(f, "db/repositories/driver-repository.ts");
+    const drivers = file(f, "/driver.repository.ts");
     // A soft-deleted row is still the row: the existence probe must see it, or
     // the save would INSERT a duplicate key.
     expect(drivers).toContain(
       "em.findOne(DriverRow, { id: aggregate.id as string }, { filters: false })",
     );
     expect(drivers).toContain("{ filters: false });");
-    const trucks = file(f, "db/repositories/truck-repository.ts");
+    const trucks = file(f, "/truck.repository.ts");
     expect(trucks).toContain("nativeDelete(TruckRow, { id: id as string }, { filters: false })");
   });
 });
@@ -155,7 +152,7 @@ describe("mikroorm repositories — reads state only their own where", () => {
 describe("mikroorm polymorphic base reader", () => {
   it("reads the whole TPH hierarchy with ONE root find, ordered by id and paged", async () => {
     const f = await emitted("inheritance-base-reads");
-    const reader = file(f, "db/repositories/equipment-repository.ts");
+    const reader = file(f, "/equipment.repository.ts");
     expect(reader).toContain('em.find(EquipmentRow, {}, { orderBy: { id: "asc" } })');
     expect(reader).toContain("em.count(EquipmentRow, {})");
     expect(reader).toContain("limit: pageSize, offset: (page - 1) * pageSize");
@@ -167,10 +164,10 @@ describe("mikroorm polymorphic base reader", () => {
 
   it("routes the base read (list, and by-id for TPH) on the mikroorm adapter", async () => {
     const f = await emitted("inheritance-base-reads");
-    const routes = file(f, "http/equipment.routes.ts");
+    const routes = file(f, "/equipment.routes.ts");
     expect(routes).toContain("repo.findPage(");
     expect(routes).toContain("repo.findById(");
-    expect(file(f, "http/index.ts")).toContain(
+    expect(file(f, "host/app.ts")).toContain(
       "equipmentRoutes(new EquipmentRepository(db, events))",
     );
   });

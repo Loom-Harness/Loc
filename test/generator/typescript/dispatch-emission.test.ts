@@ -1,21 +1,22 @@
 // In-process event dispatch (channels.md): the Hono backend turns each
 // channel-routed `on(e: Event)` reactor / event-triggered `create(e: Event) by`
-// starter into a handler function in `http/workflows.ts`, plus a
+// starter into a handler function in `host/workflows.ts`, plus a
 // `createInProcessDispatcher(db)` factory that routes emitted events to them —
 // and `createApp` defaults its dispatcher to that factory instead of the
 // no-op.  A channel-less project emits none of this (byte-identical, Noop).
 
 import { describe, expect, it } from "vitest";
 import { generateBackendFromFile } from "../../_helpers/generate.js";
+import { nodeFile } from "../../_helpers/node-layout.js";
 
 async function generate(file: string): Promise<Map<string, string>> {
   return generateBackendFromFile(file, "node");
 }
 
 describe("in-process event dispatch emission", () => {
-  it("emits create + on handlers and a dispatcher in http/workflows.ts", async () => {
+  it("emits create + on handlers and a dispatcher in host/workflows.ts", async () => {
     const files = await generate("test/fixtures/dispatch-sample.ddd");
-    const wf = files.get("http/workflows.ts") ?? "";
+    const wf = files.get("host/workflows.ts") ?? "";
 
     // create(OrderPlaced) starter + on(ShipmentRequested) continuation.
     expect(wf).toContain("export async function orderFulfillmentStartOrderPlaced(");
@@ -36,7 +37,7 @@ describe("in-process event dispatch emission", () => {
 
   it("createApp defaults its dispatcher to the in-process factory", async () => {
     const files = await generate("test/fixtures/dispatch-sample.ddd");
-    const idx = files.get("http/index.ts") ?? "";
+    const idx = files.get("host/app.ts") ?? "";
     expect(idx).toContain(
       'import { createInProcessDispatcher, workflowsRoutes } from "./workflows";',
     );
@@ -51,15 +52,16 @@ describe("in-process event dispatch emission", () => {
 
   it("emits no dispatch wiring for a channel-less project (byte-identical / Noop)", async () => {
     const files = await generate("examples/sales.ddd");
-    const wf = files.get("http/workflows.ts") ?? "";
-    const idx = files.get("http/index.ts") ?? "";
+    const wf = files.get("host/workflows.ts") ?? "";
+    const idx = files.get("host/app.ts") ?? "";
     expect(wf).not.toContain("createInProcessDispatcher");
     expect(idx).toContain("NoopDomainEventDispatcher");
     expect(idx).not.toContain("createInProcessDispatcher");
   });
 
-  it("emits a persisted state table keyed by the correlation field (db/schema.ts)", async () => {
-    const schema = (await generate("test/fixtures/dispatch-sample.ddd")).get("db/schema.ts") ?? "";
+  it("emits a persisted state table keyed by the correlation field (the drizzle schema)", async () => {
+    const schema =
+      nodeFile(await generate("test/fixtures/dispatch-sample.ddd"), "db/schema.ts") ?? "";
     // The system path places each context's tables in its own Postgres schema.
     expect(schema).toMatch(
       /export const orderFulfillments = fulfillmentSchema\.table\("order_fulfillments", \{/,
@@ -70,7 +72,7 @@ describe("in-process event dispatch emission", () => {
   });
 
   it("create starter loads-or-allocates (typed defaults), on continuation routes-or-drops+logs", async () => {
-    const wf = (await generate("test/fixtures/dispatch-sample.ddd")).get("http/workflows.ts") ?? "";
+    const wf = (await generate("test/fixtures/dispatch-sample.ddd")).get("host/workflows.ts") ?? "";
     // load/save helpers + the row type.
     expect(wf).toContain(
       "type OrderFulfillmentState = typeof schema.orderFulfillments.$inferInsert;",
@@ -95,6 +97,6 @@ describe("in-process event dispatch emission", () => {
       /requestLog\(\)\.warn\(\{ event: "event_unrouted", workflow: "OrderFulfillment", event_type: "ShipmentRequested", key: __key \}\);/,
     );
     // The `requestLog` import is wired at the file top.
-    expect(wf).toContain('import { requestLog } from "../obs/als";');
+    expect(wf).toContain('import { requestLog } from "../platform/obs/als";');
   });
 });

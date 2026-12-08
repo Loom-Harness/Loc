@@ -59,7 +59,7 @@ async function errors(src: string): Promise<string[]> {
 
 async function repo(src: string): Promise<string> {
   const files = await generateSystemFiles(src);
-  const key = [...files.keys()].find((k) => k.endsWith("db/repositories/item-repository.ts"));
+  const key = [...files.keys()].find((k) => k.endsWith("/item.repository.ts"));
   expect(key, "item-repository.ts not emitted").toBeDefined();
   return files.get(key!)!;
 }
@@ -231,9 +231,7 @@ describe("drizzle: the other lowering positions commute", () => {
     expect(scope).toContain("gt(schema.items.qty, 0)");
     expect(scope).not.toContain("lt(schema.items.qty, 0)");
     // …and it rides the by-id read (where a wrong filter is least visible) via the helper.
-    const src = files.get(
-      [...files.keys()].find((k) => k.endsWith("db/repositories/item-repository.ts"))!,
-    )!;
+    const src = files.get([...files.keys()].find((k) => k.endsWith("/item.repository.ts"))!)!;
     expect(src).not.toContain("gt(schema.items.qty, 0)");
     const byId = src
       .split("\n")

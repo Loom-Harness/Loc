@@ -677,7 +677,7 @@ export async function runMoneyBoundsCatchUpGate(): Promise<void> {
   let server: PgServer | undefined;
   try {
     generate(base, "node", tree);
-    const migDir = path.join(tree, "d", "db", "migrations");
+    const migDir = path.join(tree, "d", "migrations");
     const initial = migrationEntries(migDir).find((f) => f.endsWith(".sql"));
     if (!initial) throw new Error(`no initial migration emitted under ${migDir}`);
     const initialSql = fs.readFileSync(path.join(migDir, initial), "utf8");
@@ -812,7 +812,7 @@ export async function runValueCollectionEvolutionGate(): Promise<void> {
   let server: PgServer | undefined;
   try {
     generate(v1, "node", tree);
-    const migDir = path.join(tree, "d", "db", "migrations");
+    const migDir = path.join(tree, "d", "migrations");
     const initial = migrationEntries(migDir).find((f) => f.endsWith(".sql"));
     if (!initial) throw new Error(`no initial migration emitted under ${migDir}`);
 
@@ -928,7 +928,7 @@ export async function runChildlessTphEvolutionGate(): Promise<void> {
     migrationEntries(dir)
       .filter((f) => f.endsWith(".sql"))
       .sort();
-  const migDirOf = (t: string): string => path.join(t, "d", "db", "migrations");
+  const migDirOf = (t: string): string => path.join(t, "d", "migrations");
   // Fingerprint of a fresh create of `source`, loaded into its own database.
   const freshFingerprint = (pg: PgServer, source: string, db: string): string => {
     const fresh = fs.mkdtempSync(path.join(os.tmpdir(), "loom-mev-childless-tph-fresh-"));
@@ -1053,7 +1053,7 @@ export async function runGuidBackfillEvolutionGate(): Promise<void> {
   let server: PgServer | undefined;
   try {
     generate(v1, "node", tree);
-    const migDir = path.join(tree, "d", "db", "migrations");
+    const migDir = path.join(tree, "d", "migrations");
     const initial = migrationEntries(migDir).find((f) => f.endsWith(".sql"));
     if (!initial) throw new Error(`no initial migration emitted under ${migDir}`);
     const pg = await startPgServer();
@@ -1127,7 +1127,7 @@ export async function runSingleChildUniqueGate(): Promise<void> {
   };
   try {
     generate(v1, "node", tree);
-    const migDir = path.join(tree, "d", "db", "migrations");
+    const migDir = path.join(tree, "d", "migrations");
     const before = new Set(migrationEntries(migDir).filter((f) => f.endsWith(".sql")));
     const pg = await startPgServer();
     server = pg;
@@ -1209,7 +1209,7 @@ export async function runReshapeFkGate(): Promise<void> {
   };
   try {
     generate(v1, "node", tree);
-    const migDir = path.join(tree, "d", "db", "migrations");
+    const migDir = path.join(tree, "d", "migrations");
     const before = new Set(migrationEntries(migDir).filter((f) => f.endsWith(".sql")));
     const pg = await startPgServer();
     server = pg;
@@ -1286,7 +1286,7 @@ export async function runFieldDefaultEvolutionGate(): Promise<void> {
   let server: PgServer | undefined;
   try {
     generate(v1, "node", tree);
-    const migDir = path.join(tree, "d", "db", "migrations");
+    const migDir = path.join(tree, "d", "migrations");
     const initial = migrationEntries(migDir).find((f) => f.endsWith(".sql"));
     if (!initial) throw new Error(`no initial migration emitted under ${migDir}`);
     const initialSql = fs.readFileSync(path.join(migDir, initial), "utf8");
@@ -1333,7 +1333,7 @@ export async function runFieldDefaultEvolutionGate(): Promise<void> {
     // built independently from the v2 source, so this is "the two databases are
     // the same", not "the string I expected came back".
     generate(v2, "node", freshTree);
-    const freshMigDir = path.join(freshTree, "d", "db", "migrations");
+    const freshMigDir = path.join(freshTree, "d", "migrations");
     const freshInitial = migrationEntries(freshMigDir).find((f) => f.endsWith(".sql"));
     if (!freshInitial) throw new Error(`no initial migration emitted under ${freshMigDir}`);
     const freshSql = fs
@@ -1449,14 +1449,14 @@ interface JournalEntry {
   idx: number;
   when: number;
   tag: string;
-  /** The chain's folder under `db/migrations/` and its ledger's schema. */
+  /** The chain's folder under `migrations/` and its ledger's schema. */
   folder: string;
   schema: string;
 }
 
 /** Every chain's journal entries, chain by chain in `chains.json` order. */
 function readJournal(appDir: string): JournalEntry[] {
-  const root = path.join(appDir, "db", "migrations");
+  const root = path.join(appDir, "migrations");
   const { chains } = JSON.parse(fs.readFileSync(path.join(root, "chains.json"), "utf8")) as {
     chains: { folder: string; schema: string }[];
   };
@@ -1508,7 +1508,7 @@ export async function runJournalOrderingGate(driver: BackendDriver): Promise<voi
     expect(billingInitial, `journal: ${v1Journal.map((e) => e.tag).join(", ")}`).toBeDefined();
     expect(
       fs.readFileSync(
-        path.join(appDir, "db", "migrations", billingInitial!.folder, `${billingInitial!.tag}.sql`),
+        path.join(appDir, "migrations", billingInitial!.folder, `${billingInitial!.tag}.sql`),
         "utf8",
       ),
       "the provenanced field's lineage column ships in the context's Initial",
@@ -1938,7 +1938,7 @@ migration "harden" { sql before "DELETE FROM ledger.accounts WHERE is_deleted = 
 
 /** Where a platform writes its migration files, and their extension. */
 const MIGRATION_FILES: Readonly<Record<string, { dir: string[]; ext: string }>> = {
-  node: { dir: ["db", "migrations"], ext: ".sql" },
+  node: { dir: ["migrations"], ext: ".sql" },
   elixir: { dir: ["priv", "repo", "migrations"], ext: ".exs" },
 };
 

@@ -16,6 +16,7 @@ import { type AstNode, AstUtils } from "langium";
 import type { PrimitiveName } from "../../ir/types/loom-ir.js";
 import { AUDIT_ENTRY_TYPE, AUDIT_HISTORY_FIND } from "../../util/audit-names.js";
 import { collectionOpSignature, isCollectionOp } from "../../util/collection-ops.js";
+import { EVENT_STREAM_META_FIELDS, eventStreamUnionName } from "../../util/event-stream.js";
 import { FILE_REF_MEMBERS } from "../../util/file-ref.js";
 import { isIntrinsicMatcher } from "../../util/intrinsic-matchers.js";
 import { intrinsicFor, intrinsicReturnType, isIntrinsicName } from "../../util/intrinsics.js";
@@ -37,6 +38,7 @@ import {
   PRINCIPAL_OPERATING_ORG,
 } from "../../util/principal.js";
 import { PROVENANCE_LINEAGE_FIELD } from "../../util/provenance-carrier.js";
+import { QUEUE_STATS_TYPE } from "../../util/queue-stats.js";
 import { isRepoVerbAt, repositoryVerb } from "../../util/repository-contract.js";
 import { findVerb } from "../../util/resource-verbs.js";
 import { PERSISTED_NAME } from "../../util/save-precondition.js";
@@ -44,6 +46,7 @@ import { durationUnitOf } from "../../util/temporal.js";
 import { isValueObjectEqualsIntrinsic } from "../../util/value-object-intrinsics.js";
 import { walkerPrimitiveArgValues } from "../../util/walker-primitive-arg-values.js";
 import { isWalkerPrimitive } from "../../util/walker-primitive-names.js";
+import { eventStreamUnionAggregate } from "../event-stream-ast.js";
 import { factoryArgs } from "../factory-call.js";
 import type {
   Aggregate,
@@ -165,6 +168,7 @@ import {
   isValueObject,
   isWorkflow,
   isWorkflowCreateDecl,
+  type PayloadDecl,
 } from "../generated/ast.js";
 import { stdFunction } from "../stdlib.js";
 import type { DeclIndex } from "./decl-index.js";
@@ -1890,6 +1894,16 @@ export class Elaborator {
         return Ty.array(row);
       case "audit-trail":
         return Ty.array(AUDIT_ENTRY);
+      // A page of the row's stored events, each one arm of the aggregate's
+      // built-in `<Aggregate>Event` union (`util/event-stream.ts`).  An
+      // aggregate that keeps no event stream has no such union; the read is
+      // refused there in phase ⑦ (`loom.event-stream-not-event-sourced`).
+      case "event-stream": {
+        const union = this.index.find("payload", eventStreamUnionName(agg.name), agg);
+        return union
+          ? { kind: "generic", ctor: "paged", arg: Ty.record({ of: "payload", ref: union }) }
+          : Ty.unknown("unresolved-member");
+      }
       case "none":
       case undefined:
         return Ty.unknown("unresolved-member");
@@ -2062,6 +2076,25 @@ export class Elaborator {
     }
   }
 
+  /** A member of one element of an event stream (`<Aggregate>Event`,
+   *  `util/event-stream.ts`): its `type` tag, the log row's `occurredAt` /
+   *  `version`, or a field one of its events declares.  Undefined for any
+   *  other union, or a name no arm carries. */
+  private eventStreamMember(union: PayloadDecl, name: string, scope: Scope): Ty | undefined {
+    if (!eventStreamUnionAggregate(union)) return undefined;
+    if (name === "type") return Ty.prim("string");
+    const meta = EVENT_STREAM_META_FIELDS.find((m) => m.name === name);
+    if (meta) return Ty.prim(meta.type);
+    const found: Ty[] = [];
+    for (const v of union.variants) {
+      const ev = this.resolveAtom(v, scope);
+      if (ev.kind !== "record" || ev.shape.of !== "event") continue;
+      const f = ev.shape.ref.fields.find((x) => x.name === name);
+      if (f) found.push(this.propertyType(f, scope));
+    }
+    return found.length === 0 ? undefined : found.reduce((a, b) => join(a, b) ?? a);
+  }
+
   private recordMember(shape: RecordShape, ms: MemberSuffix, scope: Scope): Ty {
     const name = ms.member;
     switch (shape.of) {
@@ -2073,7 +2106,11 @@ export class Elaborator {
       case "event":
       case "payload": {
         const f = shape.ref.fields.find((x) => x.name === name);
-        return f ? this.propertyType(f, scope) : Ty.unknown("unresolved-member");
+        if (f) return this.propertyType(f, scope);
+        return (
+          (shape.of === "payload" && !ms.call && this.eventStreamMember(shape.ref, name, scope)) ||
+          Ty.unknown("unresolved-member")
+        );
       }
       case "principal": {
         if (name === PRINCIPAL_OPERATING_ORG || name === ORG_CONTEXT_ORG) return Ty.prim("string");
@@ -2116,6 +2153,12 @@ export class Elaborator {
             return Ty.prim("string");
           case "string[]":
             return Ty.array(Ty.prim("string"));
+          case "QueueStats": {
+            const rec = this.index.find("payload", QUEUE_STATS_TYPE, ms);
+            return rec && isPayloadDecl(rec)
+              ? Ty.record({ of: "payload", ref: rec })
+              : Ty.unknown("unresolved-type");
+          }
           default:
             return Ty.never;
         }

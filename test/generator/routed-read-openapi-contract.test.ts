@@ -38,7 +38,7 @@ async function fileEndingWith(platform: string, suffix: string): Promise<string>
 
 describe("routed read — the OpenAPI contract every backend declares", () => {
   it("node: operationId is the bare handler name", async () => {
-    const routes = await fileEndingWith("node", "http/a-routes.ts");
+    const routes = await fileEndingWith("node", "/a/routes.ts");
     expect(routes).toContain('operationId: "getOrderByCode",');
     expect(routes).toContain("schema: OrderResponse");
   });

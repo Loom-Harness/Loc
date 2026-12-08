@@ -57,7 +57,7 @@ function source(persistence?: string): string {
 
 async function routesFor(persistence?: string): Promise<string> {
   const files = await generateSystemFiles(source(persistence));
-  const routes = [...files.entries()].find(([p]) => p.endsWith("http/parcel.routes.ts"));
+  const routes = [...files.entries()].find(([p]) => p.endsWith("yard-api/parcel.routes.ts"));
   expect(routes, "no parcel.routes.ts emitted").toBeDefined();
   return routes![1];
 }
@@ -152,7 +152,7 @@ describe("an audited operation that returns a value gets the returning route", (
     port: 4000
   }
 }`);
-    const src = [...files.entries()].find(([p]) => p.endsWith("http/parcel.routes.ts"))![1];
+    const src = [...files.entries()].find(([p]) => p.endsWith("yard-api/parcel.routes.ts"))![1];
     const start = src.indexOf('operationId: "retotalParcel"');
     expect(start, "no retotalParcel route emitted").toBeGreaterThan(-1);
     const end = src.indexOf("app.openapi(", start);
@@ -172,7 +172,7 @@ describe("an audited operation that returns a value gets the returning route", (
     const files = await generateSystemFiles(
       source().replace("aggregate Parcel audited", "aggregate Parcel"),
     );
-    const src = [...files.entries()].find(([p]) => p.endsWith("http/parcel.routes.ts"))![1];
+    const src = [...files.entries()].find(([p]) => p.endsWith("yard-api/parcel.routes.ts"))![1];
     const handler = settleHandler(src);
     expect(handler).toContain("const result = aggregate.settle(body.fee);");
     expect(handler).toContain("await repo.save(aggregate, expectedVersion);");

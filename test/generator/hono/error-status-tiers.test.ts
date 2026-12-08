@@ -55,7 +55,9 @@ system S {
 describe("hono — two-tier error→status contract (validation-error-extension.md)", () => {
   it("tier 1: Zod validation failures map to 422 with per-field errors[]", async () => {
     const files = await generateSystemFiles(SYSTEM);
-    const problem = [...files.entries()].find(([p]) => p.endsWith("http/problem-details.ts"))?.[1];
+    const problem = [...files.entries()].find(([p]) =>
+      p.endsWith("platform/problem-details.ts"),
+    )?.[1];
     expect(problem, "problem-details.ts").toBeDefined();
     // The defaultHook rejects bad input with 422 + the §3.2 errors[] extension.
     expect(problem).toContain("status: 422");

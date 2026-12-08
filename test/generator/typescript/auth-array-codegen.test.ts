@@ -63,7 +63,7 @@ function findFile(files: Map<string, string>, pattern: RegExp): string {
 describe("hono backend codegen — showcase regressions", () => {
   it("a scalar T[] field maps to a native Postgres array column", async () => {
     const files = await generateSystemFiles(FIXTURE);
-    const schema = findFile(files, /db\/schema\.ts$/);
+    const schema = findFile(files, /\/c\/schema\.ts$/);
     // `.array()` types as `string[] | null`; a bare `text("tags")` would type
     // as `string | null`, which the repository's `T[]` assignment rejects.
     expect(schema).toMatch(/tags:\s*text\("tags"\)\.array\(\)/);
@@ -72,7 +72,7 @@ describe("hono backend codegen — showcase regressions", () => {
 
   it("a workflow calling a gated op evaluates the gate rather than threading a principal", async () => {
     const files = await generateSystemFiles(FIXTURE);
-    const wf = findFile(files, /http\/workflows\.ts$/);
+    const wf = findFile(files, /host\/workflows\.ts$/);
     // The binding is still read via the context cast — the gate needs it — but
     // it is consumed HERE now (op-gates.ts) instead of being handed to the
     // entity, so the call itself is argument-free.

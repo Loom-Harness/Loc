@@ -95,7 +95,7 @@ describe("id-typed user claim — the id type is IMPORTED where it is named", ()
     for (const suffix of ["auth/user-types.ts", "auth/oidc.ts"]) {
       const src = file(files, suffix);
       expect(src, `${suffix} names Ids.`).toContain("Ids.CustomerId");
-      expect(src, `${suffix} imports Ids`).toContain('import * as Ids from "../domain/ids";');
+      expect(src, `${suffix} imports Ids`).toContain('import * as Ids from "../../host/ids";');
     }
   });
 
@@ -164,7 +164,7 @@ describe("NON-optional id claim — the dev-stub principal CONSTRUCTS the id", (
     // A bare literal is `Type 'string' is not assignable to type 'CustomerId'`.
     expect(stub).not.toContain(`customerId: "${ZERO_ID}"`);
     // …and the factory has to be in scope — the ids live in a sibling tree.
-    expect(stub).toContain('import * as Ids from "../domain/ids";');
+    expect(stub).toContain('import * as Ids from "../../host/ids";');
     // The OPTIONAL claim beside it stays null: the declaration allows it.
     expect(stub).toContain("referrerId: null");
   });
@@ -216,10 +216,10 @@ async function emitPayments(backend: Backend): Promise<Map<string, string>> {
 }
 
 describe("id claim naming a NON-hosted aggregate — the brand is declared locally", () => {
-  it("node: domain/ids.ts exports the AgentId brand the auth modules name", async () => {
+  it("node: kernel/ids.ts exports the AgentId brand the auth modules name", async () => {
     const files = await emitPayments("node");
     expect(file(files, "auth/user-types.ts")).toContain("Ids.AgentId");
-    expect(file(files, "domain/ids.ts")).toContain("export type AgentId =");
+    expect(file(files, "kernel/ids.ts")).toContain("export type AgentId =");
   });
 
   it("python: app/domain/ids.py declares the AgentId NewType user.py imports", async () => {

@@ -61,8 +61,8 @@ const CARRIES_ONE = `channel Lifecycle { carries: OrderPlaced  delivery: broadca
 
 async function projections(channel: string): Promise<string> {
   const files = await generateSystemFiles(sys(channel));
-  const k = [...files.keys()].find((key) => key.endsWith("http/projections.ts"));
-  expect(k, "http/projections.ts not emitted").toBeDefined();
+  const k = [...files.keys()].find((key) => key.endsWith("host/projections.ts"));
+  expect(k, "host/projections.ts not emitted").toBeDefined();
   return files.get(k!)!;
 }
 
@@ -85,7 +85,7 @@ describe("node folds a projection whether or not a channel carries the event", (
     // and the tee must be a real decorator rather than the identity.
     expect(src).toContain("async function loadOrderBook");
     expect(src).not.toContain("  return inner;\n}");
-    expect(src).toContain('import type * as Events from "../domain/events"');
+    expect(src).toContain('import type * as Events from "./events"');
   });
 
   it("declaring a channel changes nothing about the emitted folds", async () => {

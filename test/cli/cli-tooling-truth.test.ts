@@ -197,7 +197,7 @@ describe("ddd trace / breakpoints — say what resolved", () => {
       log,
       [
         "Error: boom",
-        "    at OrderDomain.rename (api/domain/order.ts:2:3)",
+        "    at OrderDomain.rename (api/orders/order.ts:2:3)",
         "    at /nowhere/does-not-exist.ts:1:1",
       ].join("\n"),
       "utf8",
@@ -227,7 +227,7 @@ describe("ddd trace / breakpoints — say what resolved", () => {
     for (const line of printed) {
       expect(line, `whole-file fallback survived: ${line}`).not.toMatch(/:1$/);
     }
-    expect(printed.some((l) => l.includes("domain/order.ts:"))).toBe(true);
+    expect(printed.some((l) => l.includes("orders/order.ts:"))).toBe(true);
   });
 
   it("a line with no finer mapping still resolves to its declaration's files", () => {
@@ -361,7 +361,7 @@ const SHARED_DDL = `
     aggregate Order {
       total: int
       operation bump() { total := total + 1 }
-      test "bump works" verifies TC-001 {}
+      test "bump works" verifies TC-001 { expect(1 + 1).toBe(2) }
     }
     repository Orders for Order { }
   }
@@ -554,7 +554,7 @@ const VERIFY_JSON_DDL = `
         aggregate Order {
           total: int
           operation bump() { total := total + 1 }
-          test "bump works" verifies TC-001 {}
+          test "bump works" verifies TC-001 { expect(1 + 1).toBe(2) }
         }
         repository Orders for Order { }
       }

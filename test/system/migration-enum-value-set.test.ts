@@ -54,7 +54,7 @@ const ENUM3 = "enum Skill { physio, gp, dentist }";
 
 async function initialSql(src: string): Promise<string> {
   const files = await generateSystemFiles(src);
-  const hit = [...files.entries()].find(([p]) => /db\/migrations\/.*\.sql$/.test(p));
+  const hit = [...files.entries()].find(([p]) => /(^|\/)migrations\/.*\.sql$/.test(p));
   expect(hit, "no initial migration emitted").toBeDefined();
   return hit![1];
 }

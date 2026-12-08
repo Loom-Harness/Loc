@@ -223,7 +223,9 @@ import { fenceProblem } from "../_helpers/live-fences.js";
 //               → render `workflowWritePoint`.
 //
 //   run         which bodies keep a run, its recorded steps and the values an
-//               undo saves are `workflowRun`'s; the run table exists where
+//               undo saves are `workflowRun`'s; a reactor's run, its segments,
+//               the values it saves and the position it resumes at are
+//               `reactionRun`'s and `resumePosition`'s; the run table exists where
 //               `contextKeepsRuns` says.  A live backend's workflow envelope
 //               (`RUN_READERS`) reads `workflowRun`, and the migration builder
 //               and the node project emitter read `contextKeepsRuns`.
@@ -549,20 +551,37 @@ function writePointViolations(): Violation[] {
   return out;
 }
 
-/** The files that must read the run plan, and the fact each reads. */
-const RUN_READERS: Readonly<Record<string, string>> = {
-  "src/platform/hono/shared/workflow-builder.ts": "workflowRun",
-  "src/platform/hono/shared/emit.ts": "contextKeepsRuns",
-  "src/system/migrations-builder.ts": "contextKeepsRuns",
+/** The files that must read the run plan, and the facts each reads. */
+const RUN_READERS: Readonly<Record<string, readonly string[]>> = {
+  "src/platform/hono/shared/workflow-builder.ts": ["workflowRun", "reactionRun", "resumePosition"],
+  "src/platform/hono/shared/emit.ts": ["contextKeepsRuns"],
+  "src/system/migrations-builder.ts": ["contextKeepsRuns"],
 };
 
-/** A run reader that never asks the plan. */
+/** What a backend would spell if it decided a reactor run itself: the
+ *  position it resumes at (`resumePosition`), or the handler a run records
+ *  (`reactionHandler` / `CREATE_HANDLER`). */
+const RUN_RESPELLINGS: readonly RegExp[] = [/\bseq - 1\b/, /["'`]on:/, /handler: "create"/];
+
+/** A run reader that never asks the plan, or a backend that re-spells it. */
 function runViolations(): Violation[] {
-  return Object.entries(RUN_READERS).flatMap(([file, fact]) =>
-    new RegExp(`\\b${fact}\\(`).test(fs.readFileSync(path.join(repoRoot, file), "utf8"))
-      ? []
-      : [{ rule: "run" as const, where: file, text: `never calls ${fact}` }],
-  );
+  const missing = Object.entries(RUN_READERS).flatMap(([file, facts]) => {
+    const text = fs.readFileSync(path.join(repoRoot, file), "utf8");
+    return facts
+      .filter((fact) => !new RegExp(`\\b${fact}\\(`).test(text))
+      .map((fact) => ({ rule: "run" as const, where: file, text: `never calls ${fact}` }));
+  });
+  const respelled = Object.keys(RUN_READERS)
+    .filter((file) => !file.startsWith("src/system/"))
+    .flatMap((file) => {
+      const text = fs.readFileSync(path.join(repoRoot, file), "utf8");
+      return RUN_RESPELLINGS.filter((re) => re.test(text)).map((re) => ({
+        rule: "run" as const,
+        where: file,
+        text: `re-spells a run decision (${re.source})`,
+      }));
+    });
+  return [...missing, ...respelled];
 }
 
 /** A deferral may not be parked further out than this. */

@@ -1,0 +1,358 @@
+// ---------------------------------------------------------------------------
+// The node backend's one layout module: where every generated file of a Hono
+// deployable lives, and the project-root module name (`~/…`) every emitter
+// imports it by.  The finalizer (`finalizeTsModule`) spells a `~/` module
+// relative to the importing file, so no emitter knows a folder or a distance.
+//
+// Context-first (`src/ir/plan/code-layout.ts`): the shared units beside one
+// folder per hosted context and one per served api.
+//
+//   host/       boot, the app shell that mounts every api unit, wiring of the
+//               pooled cross-context runtime (workflows, channels,
+//               projections, timers, seeds), and the deployable-wide model
+//               barrels (`host/ids.ts`, …) code outside a context reads
+//   platform/   technical runtime: problem details, the database type and
+//               migration runner, obs/, auth/, audit/, cache/, resources/, lib/
+//   kernel/     domain base types: errors, the event base and dispatcher, the
+//               root-level value objects and enums, foreign id brands
+//   <context>/  the context's aggregates, ids, value objects, events,
+//               repositories, schema, command bus — flat feature files, with
+//               `public.ts` naming its published part
+//   <api>/      every route of one served api
+//   migrations/ the migration chains (`contexts/<Context>/`,
+//               `deployables/<deployable>/`, `chains.json`), mirroring the
+//               committed chains beside the model
+//   <root>      package.json, tsconfig, tsup/vitest/drizzle config, Dockerfile
+// ---------------------------------------------------------------------------
+
+import type { CodeLayout } from "../../ir/plan/code-layout.js";
+import { lowerFirst, snake } from "../../util/naming.js";
+import type { EmitCtx, EmittedArtifact } from "../_adapters/index.js";
+
+/** A context or api folder: the name in kebab case (`CustomerMgmt` →
+ *  `customer-mgmt`, `SalesApi` → `sales-api`). */
+export function unitFolder(name: string): string {
+  return snake(name).replace(/_/g, "-");
+}
+
+const mod = (path: string): string => `~/${path.replace(/\.ts$/, "")}`;
+
+/** Files of the shared units and the project root. */
+export const NODE_FILES = {
+  hostIndex: "host/index.ts",
+  hostBoot: "host/boot.ts",
+  hostApp: "host/app.ts",
+  scheduler: "host/scheduler.ts",
+  workflows: "host/workflows.ts",
+  idempotency: "host/idempotency.ts",
+  projections: "host/projections.ts",
+  queryProjections: "host/query-projections.ts",
+  channels: "host/channels.ts",
+  realtime: "host/realtime.ts",
+  seed: "host/seed.ts",
+  seedCli: "host/seed-cli.ts",
+  hostIds: "host/ids.ts",
+  hostValueObjects: "host/value-objects.ts",
+  hostEvents: "host/events.ts",
+  hostSchema: "host/schema.ts",
+  hostEntities: "host/entities.ts",
+  hostServices: "host/services.ts",
+  hostRepositoryPorts: "host/repository-ports.ts",
+  hostReadScopes: "host/read-scopes.ts",
+  problemDetails: "platform/problem-details.ts",
+  db: "platform/db.ts",
+  migrate: "platform/migrate.ts",
+  migrateCli: "platform/migrate-cli.ts",
+  platformSchema: "platform/schema.ts",
+  platformEntities: "platform/entities.ts",
+  inboxPurge: "platform/inbox-purge.ts",
+  auditStamp: "platform/audit-stamp.ts",
+  entityHistory: "platform/audit/history.ts",
+  auditActor: "platform/audit/actor.ts",
+  byIdCache: "platform/cache/by-id-cache.ts",
+  libSchemas: "platform/lib/schemas.ts",
+  decimalSetup: "platform/lib/decimal-setup.ts",
+  errors: "kernel/errors.ts",
+  kernelEvents: "kernel/events.ts",
+  kernelIds: "kernel/ids.ts",
+  kernelValueObjects: "kernel/value-objects.ts",
+  provenance: "kernel/provenance.ts",
+  mikroConfig: "mikro-orm.config.ts",
+  migrations: "migrations",
+  chains: "migrations/chains.json",
+} as const;
+
+/** `platform/obs/<name>.ts`. */
+export const obsFile = (name: string): string => `platform/obs/${name}.ts`;
+/** `platform/auth/<name>.ts`. */
+export const authFile = (name: string): string => `platform/auth/${name}.ts`;
+/** `platform/resources/<name>.ts`. */
+export const resourceFile = (name: string): string => `platform/resources/${name}.ts`;
+
+/** The project-root module (`~/kernel/errors`) of a shared file. */
+export const NODE_MODULES: { readonly [K in keyof typeof NODE_FILES]: string } = Object.fromEntries(
+  Object.entries(NODE_FILES).map(([k, p]) => [k, mod(p)]),
+) as never;
+export const obsModule = (name: string): string => mod(obsFile(name));
+export const authModule = (name: string): string => mod(authFile(name));
+export const resourceModule = (name: string): string => mod(resourceFile(name));
+
+/** The files one context owns. */
+export const contextFiles = (context: string) => {
+  const dir = unitFolder(context);
+  const agg = (a: string, suffix: string): string => `${dir}/${lowerFirst(a)}${suffix}`;
+  return {
+    dir,
+    aggregate: (a: string) => agg(a, ".ts"),
+    aggregateBase: (a: string) => agg(a, ".base.ts"),
+    aggregateExtern: (a: string) => agg(a, ".extern.ts"),
+    domainTest: (subject: string) => agg(subject, ".test.ts"),
+    repository: (a: string) => agg(a, ".repository.ts"),
+    handlerImpl: (slug: string) => `${dir}/${slug}-handler-impl.ts`,
+    ids: `${dir}/ids.ts`,
+    published: `${dir}/public.ts`,
+    valueObjects: `${dir}/value-objects.ts`,
+    events: `${dir}/events.ts`,
+    services: `${dir}/services.ts`,
+    repositoryPorts: `${dir}/repository-ports.ts`,
+    schema: `${dir}/schema.ts`,
+    entities: `${dir}/entities.ts`,
+    readScopes: `${dir}/read-scopes.ts`,
+    dispatch: `${dir}/dispatch.ts`,
+    bus: `${dir}/bus.ts`,
+  };
+};
+
+/** The project-root modules of one context's files. */
+export const contextModules = (context: string) => {
+  const f = contextFiles(context);
+  return {
+    aggregate: (a: string) => mod(f.aggregate(a)),
+    aggregateBase: (a: string) => mod(f.aggregateBase(a)),
+    aggregateExtern: (a: string) => mod(f.aggregateExtern(a)),
+    repository: (a: string) => mod(f.repository(a)),
+    handlerImpl: (slug: string) => mod(f.handlerImpl(slug)),
+    ids: mod(f.ids),
+    published: mod(f.published),
+    valueObjects: mod(f.valueObjects),
+    events: mod(f.events),
+    services: mod(f.services),
+    repositoryPorts: mod(f.repositoryPorts),
+    schema: mod(f.schema),
+    entities: mod(f.entities),
+    readScopes: mod(f.readScopes),
+    dispatch: mod(f.dispatch),
+    bus: mod(f.bus),
+  };
+};
+
+/** The files of one served api's unit. */
+export const apiFiles = (api: string) => {
+  const dir = unitFolder(api);
+  return {
+    dir,
+    /** The routes derived for one aggregate of a context the api exposes. */
+    aggregateRoutes: (a: string) => `${dir}/${lowerFirst(a)}.routes.ts`,
+    /** The api's explicit `route`s. */
+    routes: `${dir}/routes.ts`,
+  };
+};
+
+export const apiModules = (api: string) => {
+  const f = apiFiles(api);
+  return {
+    aggregateRoutes: (a: string) => mod(f.aggregateRoutes(a)),
+    routes: mod(f.routes),
+  };
+};
+
+/** The unit of a deployable that serves no declared api: the routes it
+ *  derives for its contexts still form one api. */
+const IMPLICIT_API = "Api";
+
+/** The api whose unit holds the routes derived for `context`'s aggregates
+ *  (`codeLayout(...).derivedRoutesApi`), or the implicit api of a deployable
+ *  that serves none. */
+export function routesApiOf(layout: CodeLayout, context: string): string {
+  return layout.derivedRoutesApi(context) ?? IMPLICIT_API;
+}
+
+/** Categories every hono artifact placed through `pathFor` carries. */
+export type HonoArtifactCategory =
+  | "domain-aggregate"
+  | "domain-aggregate-base"
+  | "domain-aggregate-extern"
+  | "domain-test"
+  | "drizzle-repository"
+  | "http-routes";
+
+/** An artifact placed per aggregate: its context, and for its routes the api
+ *  unit that serves them. */
+export interface HonoArtifact extends EmittedArtifact {
+  category: HonoArtifactCategory;
+  aggregateName: string;
+  context: string;
+  api?: string;
+}
+
+function pathForCategory(a: HonoArtifact): string {
+  const ctx = contextFiles(a.context);
+  switch (a.category) {
+    case "domain-aggregate":
+      return ctx.aggregate(a.aggregateName);
+    case "domain-aggregate-base":
+      return ctx.aggregateBase(a.aggregateName);
+    case "domain-aggregate-extern":
+      return ctx.aggregateExtern(a.aggregateName);
+    case "domain-test":
+      return ctx.domainTest(a.aggregateName);
+    case "drizzle-repository":
+      return ctx.repository(a.aggregateName);
+    case "http-routes":
+      if (!a.api)
+        throw new Error(`context layout: routes of '${a.aggregateName}' have no api unit`);
+      return apiFiles(a.api).aggregateRoutes(a.aggregateName);
+    default: {
+      const unknown: never = a.category;
+      throw new Error(`context layout: artifact '${a.name}' has an unknown category '${unknown}'.`);
+    }
+  }
+}
+
+export const contextLayoutAdapter = {
+  pathFor(artifact: EmittedArtifact, _ctx: EmitCtx): string {
+    if (!(artifact as HonoArtifact).category) {
+      throw new Error(
+        `context layout: artifact '${artifact.name}' is missing a category (HonoArtifactCategory).`,
+      );
+    }
+    return pathForCategory(artifact as HonoArtifact);
+  },
+};
+
+// ---------------------------------------------------------------------------
+// The modules a piece of model code imports, named by WHAT they are and
+// resolved by WHERE the importing file lives (`nodeModuleResolver`, applied
+// by the finalizer):
+//
+//   `~@ids`, `~@value-objects`, `~@events`, `~@schema`, `~@entities`,
+//   `~@services`, `~@repository-ports`, `~@read-scopes`
+//       a file inside a context folder reads its context's barrel (the
+//       context's own declarations, re-exporting the kernel's and the other
+//       hosted contexts'); any other file reads the host's deployable-wide
+//       barrel.
+//   `~@aggregate/<Name>`, `~@repository/<Name>`
+//       the class / repository module of an aggregate or entity part, in
+//       the context declaring it.
+//   `~@dispatch/<Context>`, `~@bus/<Context>`
+//       a context's command dispatch and bus.
+// ---------------------------------------------------------------------------
+
+export type ModelBarrel =
+  | "ids"
+  | "value-objects"
+  | "events"
+  | "schema"
+  | "entities"
+  | "services"
+  | "repository-ports"
+  | "read-scopes";
+
+/** The virtual module of a model barrel. */
+export const barrel = (b: ModelBarrel): string => `~@${b}`;
+/** The virtual module of aggregate (or part) `name`'s class. */
+export const aggregateModule = (name: string): string => `~@aggregate/${name}`;
+/** The virtual module of extern aggregate `name`'s generated base. */
+export const aggregateBaseModule = (name: string): string => `~@aggregate-base/${name}`;
+/** The virtual module of extern aggregate `name`'s hand-written subclass. */
+export const aggregateExternModule = (name: string): string => `~@aggregate-extern/${name}`;
+/** The virtual module of aggregate `name`'s repository. */
+export const repositoryModule = (name: string): string => `~@repository/${name}`;
+/** The virtual module of aggregate `name`'s derived routes, in the api unit
+ *  that serves its context. */
+export const routesModule = (name: string): string => `~@routes/${name}`;
+/** The virtual module of `context`'s extern handler implementation `slug`. */
+export const handlerImplModule = (context: string, slug: string): string =>
+  `~@handler-impl/${context}/${slug}`;
+/** The virtual module of `context`'s command dispatch. */
+export const dispatchModule = (context: string): string => `~@dispatch/${context}`;
+/** The virtual module of `context`'s command bus. */
+export const busModule = (context: string): string => `~@bus/${context}`;
+
+const KERNEL_BARRELS: ReadonlySet<ModelBarrel> = new Set<ModelBarrel>([
+  "ids",
+  "value-objects",
+  "events",
+]);
+
+const BARREL_FILE: Readonly<Record<ModelBarrel, string>> = {
+  ids: "ids",
+  "value-objects": "value-objects",
+  events: "events",
+  schema: "schema",
+  entities: "entities",
+  services: "services",
+  "repository-ports": "repository-ports",
+  "read-scopes": "read-scopes",
+};
+
+/** Resolves virtual modules for files of a deployable hosting `contexts`
+ *  (aggregates and parts by name). */
+export function nodeModuleResolver(
+  contexts: readonly {
+    name: string;
+    aggregates: readonly { name: string; parts: readonly { name: string }[] }[];
+  }[],
+  /** The api unit serving a context's derived routes. */
+  routesApi: (context: string) => string = () => IMPLICIT_API,
+): (module: string, fromFile: string | undefined) => string {
+  const ownerOf = new Map<string, string>();
+  const folders = new Map<string, string>();
+  for (const c of contexts) {
+    folders.set(unitFolder(c.name), c.name);
+    for (const a of c.aggregates) {
+      ownerOf.set(a.name, c.name);
+      for (const p of a.parts) ownerOf.set(p.name, c.name);
+    }
+  }
+  const owner = (name: string): string => {
+    const c = ownerOf.get(name);
+    if (c === undefined) throw new Error(`context layout: no hosted context declares '${name}'`);
+    return c;
+  };
+  return (module, fromFile) => {
+    const m = /^~@([a-z-]+)(?:\/(.+))?$/.exec(module);
+    if (!m) return module;
+    const [, kind, name] = m;
+    switch (kind) {
+      case "routes": {
+        return apiModules(routesApi(owner(name!))).aggregateRoutes(name!);
+      }
+      case "handler-impl": {
+        const [ctx, slug] = name!.split("/");
+        return contextModules(ctx!).handlerImpl(slug!);
+      }
+      case "aggregate":
+        return contextModules(owner(name!)).aggregate(name!);
+      case "aggregate-base":
+        return contextModules(owner(name!)).aggregateBase(name!);
+      case "aggregate-extern":
+        return contextModules(owner(name!)).aggregateExtern(name!);
+      case "repository":
+        return contextModules(owner(name!)).repository(name!);
+      case "dispatch":
+        return contextModules(name!).dispatch;
+      case "bus":
+        return contextModules(name!).bus;
+    }
+    const file = BARREL_FILE[kind as ModelBarrel];
+    if (file === undefined) throw new Error(`context layout: unknown module '${module}'`);
+    const top = fromFile?.split("/")[0];
+    const ctx = top !== undefined && fromFile!.includes("/") ? folders.get(top) : undefined;
+    if (ctx !== undefined) return mod(`${unitFolder(ctx)}/${file}`);
+    // The kernel reads only itself: its value objects and events name its
+    // own ids, value objects and events.
+    if (top === "kernel" && KERNEL_BARRELS.has(kind as ModelBarrel)) return mod(`kernel/${file}`);
+    return mod(`host/${file}`);
+  };
+}

@@ -98,7 +98,7 @@ describe("node checksVersion census — emitted routes and saves", () => {
     for (const ctx of enrichedContexts(loom)) {
       for (const agg of ctx.aggregates) {
         const routes = [...files].find(([p]) =>
-          p.endsWith(`/http/${lowerFirst(agg.name)}.routes.ts`),
+          p.endsWith(`/${lowerFirst(agg.name)}.routes.ts`),
         )?.[1];
         if (!routes) continue;
         const blocks = routeBlocks(routes);
@@ -138,7 +138,7 @@ describe("node checksVersion census — emitted routes and saves", () => {
     // Workflow / handler bodies are `handle`-checked: the save is the
     // repository's own guarded write against the version it loaded.
     for (const [p, text] of files) {
-      if (!/\/http\/(workflows|channels|[\w-]+-routes)\.ts$/.test(p)) continue;
+      if (!/\/(host\/(workflows|channels)|[\w-]+\/routes)\.ts$/.test(p)) continue;
       expect(text, p).not.toMatch(/\.save\(\w+, /);
     }
   });

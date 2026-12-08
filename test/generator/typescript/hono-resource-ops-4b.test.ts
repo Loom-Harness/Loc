@@ -34,7 +34,7 @@ system Sys {
 describe("hono 4b verb emission", () => {
   it("emits objectStore list/signedUrl/delete helpers + presigner import/dep", async () => {
     const files = await generateSystemFiles(SRC);
-    const s3 = files.get("api/resources/s3.ts")!;
+    const s3 = files.get("api/platform/resources/s3.ts")!;
     expect(s3).toMatch(/getSignedUrl/);
     expect(s3).toMatch(/ListObjectsV2Command/);
     expect(s3).toMatch(/DeleteObjectCommand/);
@@ -46,7 +46,7 @@ describe("hono 4b verb emission", () => {
 
   it("emits queue enqueue/publish helpers", async () => {
     const files = await generateSystemFiles(SRC);
-    const mq = files.get("api/resources/rabbitmq.ts")!;
+    const mq = files.get("api/platform/resources/rabbitmq.ts")!;
     expect(mq).toMatch(/export async function salesJobs\$enqueue/);
     expect(mq).toMatch(/export async function salesJobs\$publish/);
     expect(mq).toMatch(/assertQueue\("salesJobs"/);
@@ -54,17 +54,17 @@ describe("hono 4b verb emission", () => {
 
   it("emits api get/post helpers", async () => {
     const files = await generateSystemFiles(SRC);
-    const api = files.get("api/resources/restApi.ts")!;
+    const api = files.get("api/platform/resources/restApi.ts")!;
     expect(api).toMatch(/export async function salesApi\$get/);
     expect(api).toMatch(/export async function salesApi\$post/);
   });
 
   it("imports every used helper into the workflow file", async () => {
     const files = await generateSystemFiles(SRC);
-    const wf = files.get("api/http/workflows.ts")!;
-    expect(wf).toMatch(/from "\.\.\/resources\/s3"/);
-    expect(wf).toMatch(/from "\.\.\/resources\/rabbitmq"/);
-    expect(wf).toMatch(/from "\.\.\/resources\/restApi"/);
+    const wf = files.get("api/host/workflows.ts")!;
+    expect(wf).toMatch(/from "\.\.\/platform\/resources\/s3"/);
+    expect(wf).toMatch(/from "\.\.\/platform\/resources\/rabbitmq"/);
+    expect(wf).toMatch(/from "\.\.\/platform\/resources\/restApi"/);
     expect(wf).toMatch(/await salesFiles\$signedUrl\(/);
     expect(wf).toMatch(/await salesJobs\$publish\(/);
     expect(wf).toMatch(/await salesApi\$post\(/);

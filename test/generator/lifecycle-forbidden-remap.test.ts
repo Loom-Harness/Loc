@@ -79,7 +79,7 @@ interface Spelling {
 
 const SPELLINGS: Record<string, Spelling> = {
   node: {
-    declFile: "api/http/order.routes.ts",
+    declFile: "api/sales-api/order.routes.ts",
     createSlice: ['operationId: "createOrder"', "async (c) =>"],
     destroySlice: ['operationId: "destroyOrder"', "async (c) =>"],
     arm: (s, t) => `return problem(${s}, "${t}", err.detail, "problem.forbidden");`,

@@ -38,7 +38,7 @@ describe("Hono: context integration test emission (Phase 3a)", () => {
     // wires its repositories inside a transaction rolled back at its end.
     expect(f).toContain("process.env.TEST_DATABASE_URL");
     expect(f).toContain(
-      'await migrate(drizzle(pool, { schema }), { migrationsFolder: "./db/migrations" });',
+      'await migrate(drizzle(pool, { schema }), { migrationsFolder: "./migrations" });',
     );
     expect(f).toContain("repos = { order: new OrderRepository(scoped, events) };");
     expect(f).toContain('describe("Ordering (integration)"');
@@ -90,7 +90,7 @@ system Ship {
     const files = await generateSystemFiles(withWorkflow);
     const f = get(files, "test/fulfillment.integration.test.ts");
     expect(f, "fulfillment.integration.test.ts").toBeDefined();
-    expect(f).toContain('import { createInProcessDispatcher } from "../http/workflows";');
+    expect(f).toContain('import { createInProcessDispatcher } from "../host/workflows";');
     expect(f).toContain("const events = createInProcessDispatcher(scoped);");
     // op → RELOAD fresh (optimistic-concurrency version) → mutate → save (the
     // emit fans out through the dispatcher).  The mutated binding is `let`, and
@@ -101,7 +101,7 @@ system Ship {
     expect(f).toContain("await repos.order.save(o);");
   });
 
-  // `http/workflows.ts` exports `createInProcessDispatcher` only for a
+  // `host/workflows.ts` exports `createInProcessDispatcher` only for a
   // deployable with event subscriptions or durable events; a workflow alone
   // (a command-started one, nothing reacting) does not emit it.  The test must
   // not import a factory that is not there (TS2305 in the generated project).
@@ -130,12 +130,12 @@ system Shop {
   deployable api { platform: node contexts: [Ordering] serves: ShopApi dataSources: [st] port: 8080 }
 }`;
     const files = await generateSystemFiles(noReactor);
-    const wf = get(files, "http/workflows.ts");
-    expect(wf, "http/workflows.ts").toBeDefined();
+    const wf = get(files, "host/workflows.ts");
+    expect(wf, "host/workflows.ts").toBeDefined();
     expect(wf).not.toContain("createInProcessDispatcher");
     const f = get(files, "test/ordering.integration.test.ts") ?? "";
     expect(f).not.toContain("createInProcessDispatcher");
-    expect(f).toContain('import { NoopDomainEventDispatcher } from "../domain/events";');
+    expect(f).toContain('import { NoopDomainEventDispatcher } from "../host/events";');
     expect(f).toContain("const events = NoopDomainEventDispatcher;");
   });
 });
@@ -166,7 +166,7 @@ ${body}
 }`;
 
 describe("Hono: context integration test imports the value objects / enums its body uses", () => {
-  it("imports a constructed value object and a named enum from domain/value-objects", async () => {
+  it("imports a constructed value object and a named enum from host/value-objects", async () => {
     const f =
       get(
         await generateSystemFiles(
@@ -179,8 +179,8 @@ describe("Hono: context integration test imports the value objects / enums its b
       ) ?? "";
     expect(f).toContain("new Berth(s.id, 3)");
     expect(f).toContain("Size.Large");
-    expect(f).toContain('import { Berth } from "../domain/value-objects";');
-    expect(f).toContain('import { Size } from "../domain/value-objects";');
+    expect(f).toContain('import { Berth } from "../host/value-objects";');
+    expect(f).toContain('import { Size } from "../host/value-objects";');
   });
 
   it("imports neither when the body names neither", async () => {

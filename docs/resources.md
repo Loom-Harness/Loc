@@ -187,7 +187,7 @@ Each resource `use:`s a `storage` whose connection settings sit under
 | kind | verbs (→ capability) |
 |---|---|
 | `objectStore` | `put(key, json)`→blob · `get(key): json?`→blob · `list(prefix): string[]`→list · `signedUrl(key): string`→signedUrl · `delete(key)`→blob |
-| `queue` | `enqueue(message)`→enqueue · `publish(topic, message)`→publish |
+| `queue` | `enqueue(message)`→enqueue · `publish(topic, message)`→publish · `stats(): QueueStats`→stats |
 | `api` | `get(path): json`→request · `post(path, body): json`→request |
 | `mailer` | `send(to, subject, body)`→send |
 
@@ -240,6 +240,43 @@ only for them: an `api` resource bound to an in-system `api` has no raw-verb
 client, so `orders.get("/orders")` on one is `loom.resource-verb-invalid`. (A
 typed surface over an *external* OpenAPI spec is still only proposed —
 [`proposals/contract-typed-resources.md`](https://github.com/Loom-Harness/Loc/blob/cadbe3ba12fb833565704cb9d628c8f41b2090a8/docs/old/proposals/contract-typed-resources.md).)
+
+### Reading a queue's counters and a store's keys
+
+`jobs.stats()` reads a queue's counters and touches no message. It answers the
+built-in record `QueueStats` — `depth` (messages ready for delivery) and
+`consumers` (consumers attached). The record is spliced into a context that
+calls the verb, so it is typed like any payload (`s.depth`) and a handler may
+return it; the name is reserved there (`loom.queue-stats-name-reserved`).
+`files.list(prefix)` answers the keys of an object store under a prefix.
+
+Both are reads, so `policy { read <resource> requires … }` gates them — the
+same rule that gates an aggregate's reads, naming a resource of the context
+instead. The gate runs ahead of a handler that calls any read verb of the
+resource (`get`, `list`, `signedUrl`, `stats`, the `api` `get`) and answers
+403 before the read. A gated resource is read from a `queryHandler` or
+`commandHandler` only: a workflow body has no caller to check
+(`loom.resource-read-gate-placement`). A page body never reaches a resource.
+
+```ddd
+policy { read jobs requires currentUser.role == "agent" }
+queryHandler JobStats(): QueueStats {
+  let s = jobs.stats()
+  return s
+}
+```
+
+```ts
+// node — the leading gate, then the rabbitmq client's counters
+if (!(currentUser.role === "agent")) throw new ForbiddenError("Forbidden: read jobs requires currentUser.role == \"agent\"");
+const s = (await jobs$stats());          // { depth: q.messageCount, consumers: q.consumerCount }
+// GET /api/jobs/stats → { "depth": 2, "consumers": 0 }
+```
+
+The frozen backends refuse `stats()` and a resource read gate with
+`loom.target-frozen-unsupported` (`verb:stats@queue`, `gate:read@resource`).
+
+<!-- gate: `test/fixtures/corpus/resource-verbs.ddd` -->
 
 ### Resource calls inside a transaction
 
@@ -459,7 +496,7 @@ The node read, for `Item with tenantOwned` and a `cost` masked unless
 `currentUser.role == "manager"`:
 
 ```ts
-// http/item.routes.ts — GET /{id}
+// <api>/item.routes.ts — GET /{id}
 const __scope = JSON.stringify([requireCurrentUser().operatingOrg, requireCurrentUser().role]);
 const __hit = await itemCache.read(id, __scope);
 if (__hit) {
@@ -634,6 +671,125 @@ generated source rather than against this table, so the two cannot drift.
   (`loom.resource-api-target-kind`).
 - Failures raise, they do not return a sentinel. Each backend's client throws a
   status-carrying `RemoteCallError` / `RemoteCallException`.
+
+### A call inside a workflow is a durable step
+
+Between deployables a workflow asks through the api and tells through events;
+a `send` never crosses deployables. Each typed call a workflow body makes is a
+durable step, named `<resource>.<operationId>`:
+
+- **It carries an effect key.** A mutating call (`POST`, `PUT`, `PATCH`,
+  `DELETE`) sends `Idempotency-Key: <base>:<step>:<position>`, where the
+  position counts the body's calls from 0. The base is the body's run id, else
+  the id of the message that started it, else the `Idempotency-Key` the
+  workflow's own request carried, else a fresh id for the one execution. A body
+  run again under the same base sends the same keys in the same order.
+- **The callee answers each key once.** A deployable another deployable calls
+  keeps a `_idempotency_key` table in its deployable migration chain, keyed by
+  the caller's principal and the key. The same key with the same request
+  replays the first answer; with a different request it answers `422`; while
+  the first request still runs it answers `409`. A server failure (`5xx`) keeps
+  no answer, so a retry runs again. Keys are kept 24 hours. A request without
+  the header runs as before.
+- **Retries keep the key.** A network error, a `5xx` or a `429` is tried again
+  with the same key under the one retry policy (5 attempts, backoff from
+  500 ms doubling); any other `4xx` is final.
+- **A failure fails the step.** A call that fails for good raises
+  `RemoteCallError`, and the body fails like any failed step: the undos of the
+  committed steps run newest first, the run ends `failed`, and its failure
+  names the step (`orders.createOrder`) and the status. There are no outcome
+  arms to match on.
+
+```ddd
+workflow placeOrder {
+  create(code: string) {
+    let created = orders.createOrder({ code: code, status: "Draft" })   // a durable step
+    let s = Shipment.create(orderCode: code, status: "Placed")
+  }
+}
+```
+
+```ts
+// shipping_svc/http/workflows.ts (excerpt)
+beginEffectKeys(httpCtx.req.header("idempotency-key") ?? randomUUID());
+const created = (await orders$createOrder(({ code: code, status: "Draft" })));
+// shipping_svc/resources/api-clients.ts (excerpt)
+const key = nextEffectKey("orders.createOrder");
+const res = await remoteFetch(url, {
+  method: "POST",
+  headers: { ...keyHeader(key), "content-type": "application/json" },
+  body: JSON.stringify(body),
+});
+```
+
+A client that retries `POST /api/workflows/place_order` with the same
+`Idempotency-Key` after the caller died between the call and its own commit
+calls `orders` again with the same effect key, and `orders` replays the first
+`201`: one order, one shipment. `test/behavioral/api-call-steps.mjs` holds this
+on node. The keys and the store render on `platform: node`; the frozen backends
+send no key and keep no answers.
+
+#### A reactor that asks resumes forward after a crash
+
+An `on(e)` reactor whose body makes typed calls keeps a run (`_workflow_run`,
+handler `on:<Event>`). Its body splits at each call into segments:
+
+- **Segment 0** is the statements before the first call. It commits in one
+  transaction with the consumer-inbox claim and the run's first row, so a
+  redelivered event finds the claim and starts no second run.
+- **Each later segment** is one call, made outside any transaction and keyed
+  `<run id>:<step>:<position>`, then the statements up to the next call,
+  committed in one transaction together with the run's record and the values a
+  later segment reads (the event, the answers, any other binding still read).
+- **A crash resumes at the recorded position.** The run sweep claims a run
+  whose lease expired and re-enters the reactor after the last committed
+  segment: no earlier call is sent again and no earlier statement runs again;
+  the next call sends the key it sent before the crash, so the callee replays
+  its answer.
+- **A call that fails for good fails the run.** It ends `failed` and names the
+  step; a segment has no undo.
+
+```ddd
+workflow fulfil {
+  on(e: ShipmentRequested) {
+    let first = orders.createOrder({ code: e.code, status: "Draft" })
+    let second = orders.createOrder({ code: e.code + "-B", status: "after " + first.id })
+    let s = Shipment.create(orderCode: e.code + "-B", status: "Fulfilled " + second.id)
+  }
+}
+```
+
+```ts
+// shipping_svc/http/workflows.ts (excerpt)
+async function fulfilOnShipmentRequestedResume(db, events, __run, __resumed) {
+  let __saved = __resumed;
+  const __at = __run.seq - 1;
+  try {
+    if (__at <= 0) {
+      const e = __saved.e as Events.ShipmentRequested;
+      beginEffectKeys(__run.id, 0);
+      const first = (await orders$createOrder(({ code: e.code, status: "Draft" })));
+      __saved = await db.transaction(async (__tx) => {
+        const __next: Record<string, unknown> = { e, first };
+        await recordSegment(__db, __run, "orders.createOrder", __next, false);
+        return __next;
+      });
+    }
+    if (__at <= 1) { /* the second call, the shipment, the run ends done */ }
+  } catch (err) {
+    await failRun(db, __run, err, true);
+    throw err;
+  }
+}
+```
+
+A reactor run records no path, so a call under `if`, `match` or a loop, or inside
+a larger expression, a stateful workflow's reactor, a `step` block in such a
+reactor, an aggregate read before a call and used after it, and a
+`persistence: mikroorm` deployable are refused
+(`loom.workflow-run-resume-unsupported`). `test/behavioral/api-call-steps.mjs`
+holds the resume on node: a reactor killed after its first call's segment
+committed is resumed by the sweep, which never sends the first call again.
 
 ### Absence
 

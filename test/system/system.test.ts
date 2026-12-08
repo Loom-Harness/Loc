@@ -74,15 +74,15 @@ describe("system / module / deployable", () => {
     // Hono deployable under catalog_web/ (camelCase deployable name
     // slugged for docker / filesystem use).
     expect(keys).toContain("catalog_web/package.json");
-    expect(keys).toContain("catalog_web/index.ts");
+    expect(keys).toContain("catalog_web/host/index.ts");
     expect(keys).toContain("catalog_web/Dockerfile");
   });
 
   it("scopes each deployable to its declared modules", async () => {
     const split = await generateSystemFiles(SPLIT);
     // catalog_web (Hono, contexts: [Products]) sees Product but NOT Order.
-    expect(split.has("catalog_web/domain/product.ts")).toBe(true);
-    expect(split.has("catalog_web/domain/order.ts")).toBe(false);
+    expect(split.has("catalog_web/products/product.ts")).toBe(true);
+    expect(split.has("catalog_web/orders/order.ts")).toBe(false);
     // Acme's api (.NET, contexts: [Products, Orders, Customers]) sees both.
     const files = await filesFor("examples/acme.ddd");
     const apiFiles = [...files.keys()].filter((k) => k.startsWith("api/"));
@@ -168,7 +168,7 @@ describe("system / module / deployable", () => {
 
   it("emits a /health endpoint on each deployable", async () => {
     const files = await filesFor("examples/acme.ddd");
-    const honoIndex = (await acmeOnNode()).get("catalog_web/http/index.ts")!;
+    const honoIndex = (await acmeOnNode()).get("catalog_web/host/app.ts")!;
     expect(honoIndex).toMatch(/app\.get\("\/health"/);
     const dotnetProgram = files.get("api/Program.cs")!;
     expect(dotnetProgram).toMatch(/app\.MapGet\("\/health"/);
@@ -177,7 +177,7 @@ describe("system / module / deployable", () => {
   describe("container basics (/ready, SIGTERM, fail-fast)", () => {
     it("Hono backend gets a /ready route that pings the DB", async () => {
       const files = await acmeOnNode();
-      const honoIndex = files.get("catalog_web/http/index.ts")!;
+      const honoIndex = files.get("catalog_web/host/app.ts")!;
       expect(honoIndex).toMatch(/app\.get\("\/ready"/);
       // Drizzle DB ping using sql`select 1`.
       expect(honoIndex).toMatch(/db\.execute\(sql`select 1`\)/);
@@ -196,7 +196,7 @@ describe("system / module / deployable", () => {
 
     it("Hono root index.ts captures the server handle and listens for SIGTERM/SIGINT", async () => {
       const files = await acmeOnNode();
-      const idx = files.get("catalog_web/index.ts")!;
+      const idx = files.get("catalog_web/host/index.ts")!;
       // Captured `const server = serve(...)` so shutdown can close it.
       expect(idx).toMatch(/const server = serve\(/);
       // Both signals registered.
@@ -209,7 +209,7 @@ describe("system / module / deployable", () => {
 
     it("Hono root index.ts fails fast on missing DATABASE_URL", async () => {
       const files = await acmeOnNode();
-      const idx = files.get("catalog_web/index.ts")!;
+      const idx = files.get("catalog_web/host/index.ts")!;
       expect(idx).toMatch(/if \(!process\.env\.DATABASE_URL\)/);
       expect(idx).toMatch(/DATABASE_URL is required/);
     });
@@ -238,12 +238,12 @@ describe("system / module / deployable", () => {
       // quickstart's node `api` is the first deployable on its storage, so it
       // is the database's migrator.
       const files = await filesFor("examples/quickstart.ddd");
-      const idx = files.get("api/index.ts")!;
+      const idx = files.get("api/host/index.ts")!;
       // drizzle's migrate() runs the whole batch in one opaque call, so
       // starting/complete bracket it and failed sits in the catch — no
       // per-migration migration_applied seam (Python/.NET emit that).
       expect(idx).toMatch(/baseLogger\.info\(\{ event: "migrations_starting" \}\)/);
-      expect(idx).toMatch(/await migrate\(db, \{ migrationsFolder: "\.\/db\/migrations" \}\)/);
+      expect(idx).toMatch(/await migrate\(db, \{ migrationsFolder: "\.\/migrations" \}\)/);
       expect(idx).toMatch(/baseLogger\.info\(\{ event: "migrations_complete" \}\)/);
       expect(idx).toMatch(
         /baseLogger\.error\(\{ event: "migration_failed", error: bootMigrationError\(err\) \}\)/,

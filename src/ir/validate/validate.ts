@@ -8,6 +8,7 @@ import {
   validateApplicationHandlers,
   validateRoutes,
   validateServedApiContexts,
+  validateServedRouteDuplicates,
   validateUnservedApis,
 } from "./checks/api-checks.js";
 import {
@@ -26,6 +27,10 @@ import type { LoomDiagnostic } from "./checks/diagnostic.js";
 import { validateDomainServices } from "./checks/domain-service-checks.js";
 import { validateElixirMatchStatements } from "./checks/elixir-match-stmt-checks.js";
 import { validateEntityPartParams } from "./checks/entity-part-param-checks.js";
+import {
+  validateApplierMaskSources,
+  validateEventStreamReads,
+} from "./checks/event-stream-checks.js";
 import { validateExistsQuantifiers } from "./checks/exists-checks.js";
 import { validateFrozenTargets } from "./checks/frozen-target-checks.js";
 import { validateGatewayParts } from "./checks/gateway-checks.js";
@@ -35,7 +40,7 @@ import { validateHostedTypeNames } from "./checks/hosted-type-name-checks.js";
 import { validateIfStatementPlacement } from "./checks/if-stmt-checks.js";
 import { validateIndexSuggestions } from "./checks/index-suggestion-checks.js";
 import { validateLoopGateImplication } from "./checks/loop-gate-implication-checks.js";
-import { validateMaskSinks } from "./checks/mask-sink-checks.js";
+import { validateBrokerEventMasks, validateMaskSinks } from "./checks/mask-sink-checks.js";
 import { validateMemberResolution } from "./checks/member-resolution-checks.js";
 import {
   validateMigrationDataSteps,
@@ -65,6 +70,7 @@ import { validateRequiresPlacement } from "./checks/requires-placement-checks.js
 import { validateReservedFieldNames } from "./checks/reserved-field-name-checks.js";
 import { validateReservedSurfaces } from "./checks/reserved-surfaces.js";
 import { validateResourceOpPlacement } from "./checks/resource-op-positions.js";
+import { validateResourceReadGates } from "./checks/resource-read-gate-checks.js";
 import { validateResponseRecords } from "./checks/response-record-checks.js";
 import { validateSavePreconditions } from "./checks/save-precondition-checks.js";
 import { validateSensitiveWireSupport } from "./checks/sensitivity-checks.js";
@@ -95,6 +101,7 @@ import {
   validateAuditedOperationSupport,
   validateAuth,
   validateAuthUiFramework,
+  validateBrowserBackplane,
   validateChannelWiring,
   validateColumnlessProjectionSources,
   validateComponentChildrenSupport,
@@ -258,6 +265,7 @@ export function validateLoomModel(
     validateSystem(sys, diags);
     validateUnservedApis(sys, diags);
     validateServedApiContexts(sys, diags);
+    validateServedRouteDuplicates(sys, diags);
     // A custom `design:` pack is loaded and checked here, when the host can
     // read it — the loader would otherwise be the first to find its defects.
     validateCustomDesignPacks(sys, options.designPacks, diags);
@@ -277,6 +285,7 @@ export function validateLoomModel(
     validateCacheTopology(sys, diags);
     validateFileFieldObjectStorage(sys, diags);
     validateChannelWiring(sys, diags);
+    validateBrowserBackplane(sys, diags);
     validateSavingShapeSupport(sys, diags);
     validateVanillaDocumentScope(sys, diags);
     validateElixirInvariantCoverage(sys, diags);
@@ -312,6 +321,7 @@ export function validateLoomModel(
     // the capability table (`src/util/target-capabilities.ts`).
     validateTargetCapabilities(sys, diags);
     validateFrozenTargets(sys, diags);
+    validateBrokerEventMasks(sys, diags);
     validateAnonymousRoutes(sys, diags);
     validateLiveViewHoisting(sys, diags);
     validateFrontendPropTypes(sys, diags);
@@ -407,7 +417,8 @@ export function validateLoomModel(
   // bundled in a system's modules or sits at the top level.
   for (const c of allContexts(loom)) {
     validateQueryableWheres(c, diags);
-    validatePolicyReadGates(c, diags);
+    validatePolicyReadGates(c, diags, systemOfContext.get(c));
+    validateResourceReadGates(c, diags);
     validateProjectionGates(c, diags);
     validateWorkflowInstanceReadGates(c, diags);
     validateRetrievals(c, diags);
@@ -415,6 +426,8 @@ export function validateLoomModel(
     validatePagedParamNames(c, diags);
     validateUnknownRepositoryReads(c, diags);
     validateHistoryReads(c, diags);
+    validateEventStreamReads(c, diags);
+    validateApplierMaskSources(c, diags);
     validatePersistedTableCollisions(c, diags);
     validateReservedTableNames(c, diags);
     validateEntityPartParams(c, diags);

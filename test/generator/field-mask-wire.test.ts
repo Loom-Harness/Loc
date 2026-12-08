@@ -85,7 +85,7 @@ describe("mask unless — node response schema", () => {
       "serves: A  port: 8080",
     );
     const files = await generateSystemFiles(src);
-    const routes = [...files.entries()].find(([p]) => p.endsWith("http/p.routes.ts"))?.[1];
+    const routes = [...files.entries()].find(([p]) => p.endsWith("/p.routes.ts"))?.[1];
     expect(routes).toBeDefined();
     // Every backend leaves a nullable response property out of `required`; a
     // `.nullable()` (present-but-null) spelling would keep it required on node.

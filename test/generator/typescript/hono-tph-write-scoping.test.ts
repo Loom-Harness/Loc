@@ -77,8 +77,8 @@ const PLAIN = `
 describe("TPH write paths carry the kind discriminator (Hono/Drizzle)", () => {
   it("delete scopes by kind as well as id", async () => {
     const files = await gen(TPH);
-    const car = files.get("db/repositories/car-repository.ts") ?? "";
-    const truck = files.get("db/repositories/truck-repository.ts") ?? "";
+    const car = files.get("fleet/car.repository.ts") ?? "";
+    const truck = files.get("fleet/truck.repository.ts") ?? "";
     expect(car, "concrete repository emitted").not.toEqual("");
 
     const carDelete = car.split("\n").find((l) => l.includes("this.db.delete(")) ?? "";
@@ -96,7 +96,7 @@ describe("TPH write paths carry the kind discriminator (Hono/Drizzle)", () => {
 
   it("the guarded UPDATE in save scopes by kind, so a foreign row is never rewritten", async () => {
     const files = await gen(TPH);
-    const car = files.get("db/repositories/car-repository.ts") ?? "";
+    const car = files.get("fleet/car.repository.ts") ?? "";
     const update = car.split("\n").find((l) => l.includes("tx.update(schema.vehicles)")) ?? "";
     expect(update, "guarded update emitted").not.toEqual("");
     expect(update).toContain("eq(schema.vehicles.rowVersion, expected)");
@@ -108,7 +108,7 @@ describe("TPH write paths carry the kind discriminator (Hono/Drizzle)", () => {
 
   it("the existence probe stays unscoped — it is a primary-key question", async () => {
     const files = await gen(TPH);
-    const car = files.get("db/repositories/car-repository.ts") ?? "";
+    const car = files.get("fleet/car.repository.ts") ?? "";
     const probe = car.split("\n").find((l) => l.includes("const existingRow =")) ?? "";
     expect(probe, "existence probe emitted").not.toEqual("");
     expect(probe).toContain("eq(schema.vehicles.id, aggregate.id)");
@@ -119,7 +119,7 @@ describe("TPH write paths carry the kind discriminator (Hono/Drizzle)", () => {
 
   it("a non-TPH aggregate's writes are untouched", async () => {
     const files = await gen(PLAIN);
-    const bike = files.get("db/repositories/bike-repository.ts") ?? "";
+    const bike = files.get("fleet/bike.repository.ts") ?? "";
     expect(bike, "repository emitted").not.toEqual("");
     const del = bike.split("\n").find((l) => l.includes("this.db.delete(")) ?? "";
     expect(del).toContain("where(eq(schema.bikes.id, id))");

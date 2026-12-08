@@ -257,7 +257,7 @@ system S {
   });
 
   it("node drizzle declares the jsonb column the migration creates", async () => {
-    const schema = file(await generateSystemFiles(src("node")), "d/db/schema.ts");
+    const schema = file(await generateSystemFiles(src("node")), "d/c/schema.ts");
     expect(schema).toContain(`refs: jsonb("refs").$type<string[]>(),`);
     expect(schema).toContain(`refs: jsonb("refs").$type<string[]>().notNull(),`);
   });
@@ -386,7 +386,7 @@ system S {
 }`);
     // The membership predicate is part of A's read scope: a default schema
     // filter, rendered through the join table.
-    expect(file(files, "db/entities.ts")).toContain(
+    expect(file(files, "host/entities.ts")).toContain(
       "id in (select __j.a_id from a_owners __j where __j.u_id = ?)",
     );
   });

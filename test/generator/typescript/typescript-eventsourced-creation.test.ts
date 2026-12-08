@@ -52,7 +52,7 @@ function routesFile(files: Map<string, string>): string {
 
 describe("Hono/Drizzle event-sourced creation (persistedAs: eventLog + create)", () => {
   it("renders create(...) as a shell + emit-body factory, not a state writer", async () => {
-    const domain = (await generate()).get("domain/account.ts")!;
+    const domain = (await generate()).get("accounts/account.ts")!;
     // Factory takes the create action's params (owner), news an empty shell,
     // and runs the body via _init.
     expect(domain).toContain("static create(input: { owner: string }): Account {");
@@ -71,7 +71,7 @@ describe("Hono/Drizzle event-sourced creation (persistedAs: eventLog + create)",
   });
 
   it("folds the creation event BEFORE asserting invariants (B1)", async () => {
-    const domain = (await generate()).get("domain/account.ts")!;
+    const domain = (await generate()).get("accounts/account.ts")!;
     // The shell is built with `trustStore = true` so the constructor does NOT
     // assert `balance >= 0` against the pre-fold (empty) state; invariants run
     // ONCE after `_init` emits-and-folds the creation event.  Order:

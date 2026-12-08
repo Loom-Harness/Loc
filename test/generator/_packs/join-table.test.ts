@@ -2,6 +2,7 @@
 import { describe, expect, it } from "vitest";
 import { validateLoomModel } from "../../../src/ir/validate/validate.js";
 import { generateBackendFiles, parseString, toLoomModel } from "../../_helpers/index.js";
+import { nodeFile } from "../../_helpers/node-layout.js";
 
 // Reference collections (`field: Target id[]`) persist as many-to-many
 // join tables (zero new grammar — any aggregate field whose type is a
@@ -28,7 +29,7 @@ const SRC = `
 
 describe("reference-collection join tables (TS/Hono)", () => {
   it("emits a join table per T id[] field with a composite PK (set semantics, no ordinal), off the owner row", async () => {
-    const schema = (await generateBackendFiles(SRC, "node")).get("db/schema.ts")!;
+    const schema = nodeFile(await generateBackendFiles(SRC, "node"), "db/schema.ts")!;
     expect(schema).toMatch(/rosterSchema\.table\("trainer_party"/);
     expect(schema).toMatch(/rosterSchema\.table\("trainer_caught"/);
     expect(schema).toMatch(/primaryKey\(\{ columns: \[table\.trainerId, table\.pokemonId\] \}\)/);
@@ -52,9 +53,7 @@ describe("reference-collection join tables (TS/Hono)", () => {
   });
 
   it("hydrates from the join table ordered by the target FK id and diff-syncs rows on save", async () => {
-    const repo = (await generateBackendFiles(SRC, "node")).get(
-      "db/repositories/trainer-repository.ts",
-    )!;
+    const repo = (await generateBackendFiles(SRC, "node")).get("roster/trainer.repository.ts")!;
     // load: select target ids for the owner, ordered by the target FK id
     // (deterministic, content-addressed), branded back
     expect(repo).toMatch(
@@ -71,9 +70,7 @@ describe("reference-collection join tables (TS/Hono)", () => {
   });
 
   it("lowers this.<refColl>.contains(param) to a join-table subquery", async () => {
-    const repo = (await generateBackendFiles(SRC, "node")).get(
-      "db/repositories/trainer-repository.ts",
-    )!;
+    const repo = (await generateBackendFiles(SRC, "node")).get("roster/trainer.repository.ts")!;
     expect(repo).toMatch(
       /inArray\(schema\.trainers\.id, this\.db\.select\(\{ id: schema\.trainerParty\.trainerId \}\)/,
     );

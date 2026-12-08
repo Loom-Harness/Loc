@@ -37,7 +37,7 @@ function get(files: Map<string, string>, suffix: string): string {
 describe("Hono domain metrics (M-T7.1)", () => {
   it("emits the catalog-driven domain counters + record helpers in obs/metrics.ts", async () => {
     const files = await generateSystemFiles(SYSTEM);
-    const metrics = get(files, "/obs/metrics.ts");
+    const metrics = get(files, "/platform/obs/metrics.ts");
     expect(metrics).toContain('"domain_operations_total"');
     expect(metrics).toContain('"domain_faults_total"');
     expect(metrics).toContain('labelNames: ["aggregate", "op"]');
@@ -51,9 +51,9 @@ describe("Hono domain metrics (M-T7.1)", () => {
 
   it("records operations + faults at the domain seams in the routes file", async () => {
     const files = await generateSystemFiles(SYSTEM);
-    const routes = get(files, "/http/order.routes.ts");
+    const routes = get(files, "/order.routes.ts");
     expect(routes).toContain(
-      'import { recordDomainFault, recordDomainOperation } from "../obs/metrics"',
+      'import { recordDomainFault, recordDomainOperation } from "../platform/obs/metrics"',
     );
     // Operation invoked → operation counter (op name), create → op="create".
     expect(routes).toContain('recordDomainOperation("Order", "confirm")');

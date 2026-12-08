@@ -122,7 +122,7 @@ describe("a collection create-input field may be omitted (#2864 G4)", () => {
     expect(routes.match(/legs: z\.array\(LegSchema\)\.default\(\[\]\)/g)).toHaveLength(1);
     expect(routes).toMatch(/legs: z\.array\(LegSchema\),/);
 
-    const domain = await emitted("node", "domain/voyage.ts");
+    const domain = await emitted("node", "c/voyage.ts");
     expect(domain).toContain("legs: input.legs ?? []");
     expect(domain).toContain("tags: input.tags ?? []");
     expect(domain, "the nullable collection still coalesces to null").toContain(

@@ -92,7 +92,7 @@ const fileEndingWith = (files: Map<string, string>, suffix: string): string => {
 describe("conditional requests — ETag out, If-Match in", () => {
   it("a versioned aggregate's by-id read publishes the tag the write expects back", async () => {
     const files = await emit(SRC(", versioned"));
-    const routes = fileEndingWith(files, "http/order.routes.ts");
+    const routes = fileEndingWith(files, "/order.routes.ts");
     // The read hands the client a tag...
     expect(routes).toContain('c.header("etag", versionETag(found.rowVersion));');
     // ...and the write parses the header it gets back through the shared
@@ -102,13 +102,17 @@ describe("conditional requests — ETag out, If-Match in", () => {
     );
     expect(routes).not.toContain("Number(ifMatch)");
     // Both helpers are imported (the import list is patched by usage).
-    expect(routes).toMatch(/import \{[^}]*\bparseIfMatch\b[^}]*\} from "\.\/problem-details";/);
-    expect(routes).toMatch(/import \{[^}]*\bversionETag\b[^}]*\} from "\.\/problem-details";/);
+    expect(routes).toMatch(
+      /import \{[^}]*\bparseIfMatch\b[^}]*\} from "\.\.\/platform\/problem-details";/,
+    );
+    expect(routes).toMatch(
+      /import \{[^}]*\bversionETag\b[^}]*\} from "\.\.\/platform\/problem-details";/,
+    );
   });
 
   it("parseIfMatch accepts the RFC forms and rejects the rest with a 400", async () => {
     const files = await emit(SRC(", versioned"));
-    const problem = fileEndingWith(files, "http/problem-details.ts");
+    const problem = fileEndingWith(files, "platform/problem-details.ts");
     expect(problem).toContain("export function versionETag(version: number): string {");
     expect(problem).toContain('return `"${version}"`;');
     expect(problem).toContain("export function parseIfMatch(");
@@ -168,10 +172,10 @@ describe("conditional requests — ETag out, If-Match in", () => {
     // makes this the one shape where the helpers must not be emitted — the
     // "the feature off pays nothing" rule the rest of the emitters follow.
     const files = await emit(ES_SRC);
-    const problem = fileEndingWith(files, "http/problem-details.ts");
+    const problem = fileEndingWith(files, "platform/problem-details.ts");
     expect(problem).not.toContain("versionETag");
     expect(problem).not.toContain("parseIfMatch");
-    const routes = fileEndingWith(files, "http/account.routes.ts");
+    const routes = fileEndingWith(files, "/account.routes.ts");
     expect(routes).not.toContain('c.header("etag"');
   });
 });

@@ -15,7 +15,7 @@ import type { DataSourceKind, LoomInterface } from "../ir/types/loom-ir.js";
 
 /** A primitive type name as it appears in a verb signature, plus the
  *  `?`-optional and `[]`-array shapes the vocabulary needs. */
-export type VerbType = "string" | "json" | "json?" | "string[]" | "void";
+export type VerbType = "string" | "json" | "json?" | "string[]" | "void" | "QueueStats";
 
 export interface VerbParam {
   readonly name: string;
@@ -110,6 +110,16 @@ export const RESOURCE_VERBS: readonly ResourceVerbDef[] = [
     ],
     result: "void",
     effect: true,
+  },
+  {
+    // The queue's counters (`QueueStats`, `src/util/queue-stats.ts`): touches
+    // no message.
+    kind: "queue",
+    verb: "stats",
+    capability: "stats",
+    params: [],
+    result: "QueueStats",
+    effect: false,
   },
   {
     kind: "api",

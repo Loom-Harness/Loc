@@ -862,7 +862,7 @@ emitters that the registered package calls.
 | `generator/typescript/emit/events.ts` | Domain-event union + dispatcher. |
 | `generator/typescript/emit/aggregate.ts` | Aggregate / part class shape. |
 | `generator/typescript/emit/schema.ts` | Drizzle `pgTable` declarations + per-enum value tuples (an enum column is `TEXT`, as the migration emits). |
-| `generator/typescript/emit/routes.ts` | `http/index.ts` composer (CORS + sub-router mount + `/openapi.json`). |
+| `generator/typescript/emit/routes.ts` | `host/app.ts` composer (CORS + sub-router mount + `/openapi.json`). |
 | `generator/typescript/emit/tests.ts` | Per-aggregate vitest spec when `test` blocks present. |
 | `generator/typescript/emit/migrations.ts` | Per-module Drizzle SQL migration file from the `MigrationsIR` slice. |
 | `generator/typescript/repository-builder.ts` | Per-aggregate repository — find-by-id (load + hydrate), get-by-id (throws), save (upsert + diff-sync + dispatch), find-all + user finds (with Drizzle `where`-clause lowering), `toWire` serializer. |
@@ -1141,7 +1141,7 @@ reserved `'ui'` modifier (which would shadow the body's
    without touching the filesystem.
 
 **Non-responsibilities**
-- Migration directories (`api/db/migrations/*.sql`,
+- Migration directories (`api/migrations/*.sql`,
   `api_net/Migrations/*.cs`) are emitted, but a migration already
   written to disk is not re-emitted, so hand edits survive regeneration.
   The output layer doesn't need a special exclusion rule.

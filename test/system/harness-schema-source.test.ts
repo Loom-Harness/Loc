@@ -5,8 +5,8 @@
 // The defect class (#2773, #2919, #2988): the node behavioural leg — the oracle
 // every wire golden is captured on — created its PGlite tables with
 // `synthDDL(schema)` (web/src/runtime/ddl.ts), which walks the drizzle SCHEMA
-// OBJECT.  No deployed node app ever runs that DDL: the generated `index.ts`
-// applies `db/migrations/*.sql`.  The synthesised schema had no foreign keys,
+// OBJECT.  No deployed node app ever runs that DDL: the generated `host/index.ts`
+// applies `migrations/**/*.sql`.  The synthesised schema had no foreign keys,
 // unique constraints, composite PKs or CHECKs, and read an enum column as a
 // `CREATE TYPE … AS ENUM` while the migration created TEXT — so the harness
 // was green on a schema nobody ships, and a broken migration was invisible to
@@ -23,6 +23,7 @@
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join, relative } from "node:path";
 import { describe, expect, it } from "vitest";
+import { NODE_FILES } from "../../src/generator/typescript/layout.js";
 
 const REPO = join(__dirname, "..", "..");
 
@@ -107,12 +108,13 @@ describe("harness schema source — the emitted migrations, not the ORM schema",
   });
 
   it("the helper applies the folder the shipped entrypoint migrates from", () => {
-    // The generated node index.ts migrates `./db/migrations`; the helper must
+    // The generated node host/index.ts migrates `./migrations`; the helper must
     // read the same folder through drizzle's own reader, not a re-implementation.
     const helper = readFileSync(join(REPO, "test/behavioral/emitted-schema.mjs"), "utf8");
-    expect(helper).toContain('join(deplDir, "db", "migrations")');
+    expect(helper).toContain('join(deplDir, "migrations")');
     expect(helper).toContain('from "drizzle-orm/migrator"');
     const emitter = readFileSync(join(REPO, "src/platform/hono/shared/emit.ts"), "utf8");
-    expect(emitter).toContain('migrationsFolder: "./db/migrations"');
+    expect(emitter).toContain('migrationsFolder: "./${NODE_FILES.migrations}"');
+    expect(NODE_FILES.migrations).toBe("migrations");
   });
 });

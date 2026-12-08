@@ -84,8 +84,8 @@ function entrySource(deplDir, pgUrl) {
   const J = JSON.stringify;
   const common = `
 ${MIGRATOR_IMPORT}
-import { createApp } from ${J(join(deplDir, "http/index.ts"))};
-import * as schema from ${J(join(deplDir, "db/schema.ts"))};
+import { createApp } from ${J(join(deplDir, "host/app.ts"))};
+import * as schema from ${J(join(deplDir, "host/schema.ts"))};
 `;
   if (!pgUrl) {
     return `${common}

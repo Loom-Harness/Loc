@@ -14,7 +14,7 @@ export interface BundleRequest {
   /** Files emitted by the generator (Map<path, content> flattened). */
   files: VirtualFile[];
   /** Path of the deployable's entry file — for hono this is
-   *  `http/index.ts` or `<slug>/http/index.ts`; for react it's
+   *  `host/app.ts` or `<slug>/host/app.ts` (a mock's `http/index.ts`); for react it's
    *  `<slug>/src/main.tsx`. */
   entryPath: string;
 }

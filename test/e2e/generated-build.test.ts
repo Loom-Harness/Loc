@@ -24,6 +24,28 @@ const here = path.dirname(fileURLToPath(import.meta.url));
 const repoRoot = path.resolve(here, "..", "..");
 const cli = path.join(repoRoot, "bin", "cli.js");
 
+// The node layout is context-first (src/generator/typescript/layout.ts): a file
+// lives under its context / api folder, so the harness looks a generated file
+// up by its path suffix anywhere in the project instead of a fixed folder.
+function genFiles(proj: string, rel: string): string[] {
+  const out: string[] = [];
+  const walk = (dir: string): void => {
+    for (const e of fs.readdirSync(dir, { withFileTypes: true })) {
+      if (e.name === "node_modules" || e.name === "dist") continue;
+      const f = path.join(dir, e.name);
+      if (e.isDirectory()) walk(f);
+      else if (f === path.join(proj, rel) || f.endsWith(`${path.sep}${rel}`)) out.push(f);
+    }
+  };
+  walk(proj);
+  return out;
+}
+const hasGen = (proj: string, rel: string): boolean => genFiles(proj, rel).length > 0;
+const readGen = (proj: string, rel: string): string =>
+  genFiles(proj, rel)
+    .map((f) => fs.readFileSync(f, "utf8"))
+    .join("\n");
+
 const ENABLED = process.env.LOOM_TS_BUILD === "1";
 
 describe.skipIf(!ENABLED)(
@@ -41,8 +63,8 @@ describe.skipIf(!ENABLED)(
       // Document-persistence path (`normalised(false)`): jsonb column +
       // JSON round-trip through `_create` (toDoc / fromDoc).
       "examples/document.ddd",
-      // First-boot seeding (database-seeding.md): compiles db/seed.ts + the
-      // boot.ts runSeeds wiring + the db:seed package.json script.
+      // First-boot seeding (database-seeding.md): compiles host/seed.ts + the
+      // host/boot.ts runSeeds wiring + the db:seed package.json script.
       "examples/seeding.ddd",
       // Value-object array (`Money[]`): the id-less child table + the repo
       // load/save round-trip (bulk-load → `new Money(...)`, delete + re-insert
@@ -78,7 +100,7 @@ describe.skipIf(!ENABLED)(
       // F2: an `<Agg> id` / `datetime` LITERAL written in a `test` block, in
       // BOTH positions that take a declared type — an operation parameter and
       // a `create({ ... })` create-input field, required and optional.  The
-      // emitted `domain/*.test.ts` is inside this project's `tsc --noEmit`
+      // emitted `<context>/*.test.ts` is inside this project's `tsc --noEmit`
       // (the generated tsconfig is `include: ["**/*.ts"]`), so this is the cell
       // that typechecks an EMITTED TEST FILE.  Nothing did before: the
       // behavioral tier transpiles the emitted tests through esbuild without
@@ -128,7 +150,7 @@ describe.skipIf(!ENABLED)(
           { stdio: "inherit", cwd: repoRoot },
         );
         const proj = path.join(outDir, "api");
-        const routes = fs.readFileSync(path.join(proj, "http", "query-projections.ts"), "utf8");
+        const routes = readGen(proj, "host/query-projections.ts");
         // The aggregation is a SQL query, not a fold over materialised rows —
         // the whole point of the shape.  Pin both halves: the push-down itself,
         // and the absence of the `SELECT *` + rehydrate path it replaced.
@@ -166,7 +188,7 @@ describe.skipIf(!ENABLED)(
         );
         const proj = path.join(outDir, "api");
         // Sanity: the explicit router imports the response schema cross-file.
-        const router = fs.readFileSync(path.join(proj, "http", "salesApi-routes.ts"), "utf8");
+        const router = readGen(proj, "sales-api/routes.ts");
         expect(router).toContain('import { OrderResponse } from "./order.routes";');
         expect(router).toContain("schema: OrderResponse");
         installGeneratedProject(proj, { timeout: 180_000 });
@@ -198,10 +220,7 @@ describe.skipIf(!ENABLED)(
           },
         );
         const proj = path.join(outDir, "api");
-        const repo = fs.readFileSync(
-          path.join(proj, "db", "repositories", "product-repository.ts"),
-          "utf8",
-        );
+        const repo = readGen(proj, "product.repository.ts");
         expect(repo).toContain("async getBySku(sku: string): Promise<Product>");
         expect(repo).toContain("async findByRegionAndName(region: string, name: string)");
         installGeneratedProject(proj, { timeout: 180_000 });
@@ -219,8 +238,8 @@ describe.skipIf(!ENABLED)(
 
     // OIDC turnkey auth (D-AUTH-OIDC, Phase 1): a system with an
     // `auth { oidc { … } }` block emits the generated jose-backed verifier
-    // (auth/oidc.ts) + the /auth/* handshake (auth/handshake.ts) + the
-    // boot.ts registerOidcVerifier wiring + the `jose` dep.  Generated via
+    // (platform/auth/oidc.ts) + the /auth/* handshake (platform/auth/handshake.ts) + the
+    // host/boot.ts registerOidcVerifier wiring + the `jose` dep.  Generated via
     // `generate system` (auth files are system-mode only) and type-checked
     // against the real `jose` types — the gate that proves the emitted
     // verifier + handshake compile (content tests can't see a type error).
@@ -268,19 +287,14 @@ describe.skipIf(!ENABLED)(
         // Sanity: auth middleware was emitted (the principal source the persist
         // hook reads), the persist-time stamp helper was emitted, and the
         // domain entity is pure (no `_stampOn*` method).
-        expect(fs.existsSync(path.join(proj, "auth", "middleware.ts"))).toBe(true);
-        expect(fs.existsSync(path.join(proj, "db", "audit-stamp.ts"))).toBe(true);
-        expect(fs.readFileSync(path.join(proj, "domain", "order.ts"), "utf8")).not.toContain(
-          "_stampOnCreate",
-        );
+        expect(hasGen(proj, "platform/auth/middleware.ts")).toBe(true);
+        expect(hasGen(proj, "platform/audit-stamp.ts")).toBe(true);
+        expect(readGen(proj, "order.ts")).not.toContain("_stampOnCreate");
         // Default-on versioning (M-T3.4) turns the audited save into the guarded
         // write: the create branch stamps via `stampInsertOrder({... version: 1})` and
         // the version-CAS update branch via `stampUpdateOrder({... version: expected + 1})`.
         {
-          const repoSrc = fs.readFileSync(
-            path.join(proj, "db", "repositories", "order-repository.ts"),
-            "utf8",
-          );
+          const repoSrc = readGen(proj, "order.repository.ts");
           expect(repoSrc).toContain("stampInsertOrder({");
           expect(repoSrc).toContain("stampUpdateOrder({");
         }
@@ -313,22 +327,20 @@ describe.skipIf(!ENABLED)(
         );
         const proj = path.join(outDir, "api");
         // The localDisk resource adapter module was emitted with its bytes verbs.
-        const adapterSrc = fs.readFileSync(path.join(proj, "resources", "localDisk.ts"), "utf8");
+        const adapterSrc = readGen(proj, "resources/localDisk.ts");
         expect(adapterSrc).toContain("docsFiles$putBytes");
         expect(adapterSrc).toContain("docsFiles$getBytes");
         // The global upload/download routes were mounted in createApp.
-        const indexSrc = fs.readFileSync(path.join(proj, "http", "index.ts"), "utf8");
+        const indexSrc = fs.readFileSync(path.join(proj, "host", "app.ts"), "utf8");
         expect(indexSrc).toContain('app.post("/files"');
         expect(indexSrc).toContain('app.get("/files/:key"');
         // The File field serialises as the fixed FileRef object in the aggregate
         // Response schema, and stores as a JSONB column.
-        const routesSrc = fs.readFileSync(path.join(proj, "http", "attachment.routes.ts"), "utf8");
+        const routesSrc = readGen(proj, "attachment.routes.ts");
         expect(routesSrc).toContain(
           "z.object({ url: z.string(), key: z.string(), contentType: z.string(), size: z.number().int() })",
         );
-        expect(fs.readFileSync(path.join(proj, "db", "schema.ts"), "utf8")).toContain(
-          'jsonb("blob")',
-        );
+        expect(readGen(proj, "schema.ts")).toContain('jsonb("blob")');
         installGeneratedProject(proj, { timeout: 180_000 });
         execSync(`npx tsc --noEmit`, { cwd: proj, stdio: "inherit", timeout: 120_000 });
         execSync(`npm run build`, { cwd: proj, stdio: "inherit", timeout: 60_000 });
@@ -356,7 +368,7 @@ describe.skipIf(!ENABLED)(
           { stdio: "inherit", cwd: repoRoot },
         );
         const proj = path.join(outDir, "api");
-        const router = fs.readFileSync(path.join(proj, "http", "salesApi-routes.ts"), "utf8");
+        const router = readGen(proj, "sales-api/routes.ts");
         // Every scaffolded handler takes one record: the create handler's
         // command record binds from the body, and the get-by-id handler's query
         // record binds its `id` from the path.
@@ -419,8 +431,8 @@ describe.skipIf(!ENABLED)(
         );
         const proj = path.join(outDir, CORPUS_DEPLOYABLE);
         // Sanity: the OIDC files were actually emitted into this project.
-        expect(fs.existsSync(path.join(proj, "auth", "oidc.ts"))).toBe(true);
-        expect(fs.existsSync(path.join(proj, "auth", "handshake.ts"))).toBe(true);
+        expect(hasGen(proj, "platform/auth/oidc.ts")).toBe(true);
+        expect(hasGen(proj, "platform/auth/handshake.ts")).toBe(true);
         installGeneratedProject(proj, { timeout: 180_000 });
         execSync(`npx tsc --noEmit`, { cwd: proj, stdio: "inherit", timeout: 60_000 });
         execSync(`npm run build`, { cwd: proj, stdio: "inherit", timeout: 60_000 });
@@ -453,7 +465,7 @@ describe.skipIf(!ENABLED)(
           { stdio: "inherit", cwd: repoRoot },
         );
         const proj = path.join(outDir, "api");
-        expect(fs.existsSync(path.join(proj, "auth", "middleware.ts"))).toBe(true);
+        expect(hasGen(proj, "platform/auth/middleware.ts")).toBe(true);
         installGeneratedProject(proj, { timeout: 180_000 });
         execSync(`npx tsc --noEmit`, { cwd: proj, stdio: "inherit", timeout: 120_000 });
       } finally {
@@ -477,9 +489,7 @@ describe.skipIf(!ENABLED)(
           { stdio: "inherit", cwd: repoRoot },
         );
         const proj = path.join(outDir, "api");
-        expect(fs.readFileSync(path.join(proj, "db", "read-scopes.ts"), "utf8")).toContain(
-          "ledgerStreamScope",
-        );
+        expect(readGen(proj, "read-scopes.ts")).toContain("ledgerStreamScope");
         installGeneratedProject(proj, { timeout: 180_000 });
         execSync(`npx tsc --noEmit`, { cwd: proj, stdio: "inherit", timeout: 120_000 });
       } finally {
@@ -505,10 +515,7 @@ describe.skipIf(!ENABLED)(
           { stdio: "inherit", cwd: repoRoot },
         );
         const proj = path.join(outDir, "api");
-        const repo = fs.readFileSync(
-          path.join(proj, "db", "repositories", "account-repository.ts"),
-          "utf8",
-        );
+        const repo = readGen(proj, "account.repository.ts");
         // The criterion fn binds the ambient principal — no unbound `currentUser`.
         expect(repo).toMatch(/requireCurrentUser\(\)\.tenantId/);
         expect(repo).not.toMatch(/eq\(schema\.accounts\.tenantId, currentUser\./);
@@ -527,8 +534,8 @@ describe.skipIf(!ENABLED)(
     // `shape: embedded` aggregate.  The embedded aggregate's root scalars are
     // real columns, so it reuses the relational-principal path — the embedded
     // repository reads every embedded root through `orderScope()`, whose
-    // `db/read-scopes.ts` helper weaves `requireCurrentUser().tenantId` in and
-    // imports `requireCurrentUser` from `../auth/middleware`.
+    // `<context>/read-scopes.ts` helper weaves `requireCurrentUser().tenantId` in and
+    // imports `requireCurrentUser` from `../platform/auth/middleware`.
     // Previously gated by `loom.context-filter-no-principal`.  Generated via
     // `generate system` (the user block + auth/middleware.ts are system-level);
     // this gate compiles the emitted embedded repository + the import.
@@ -540,17 +547,16 @@ describe.skipIf(!ENABLED)(
           { stdio: "inherit", cwd: repoRoot },
         );
         const proj = path.join(outDir, "api");
-        expect(fs.existsSync(path.join(proj, "auth", "middleware.ts"))).toBe(true);
-        const repo = fs.readFileSync(
-          path.join(proj, "db", "repositories", "order-repository.ts"),
-          "utf8",
-        );
+        expect(hasGen(proj, "platform/auth/middleware.ts")).toBe(true);
+        const repo = readGen(proj, "order.repository.ts");
         // The embedded repository reads through the scope helper, and the
         // helper carries the principal weave.
-        expect(repo).toContain('import { orderScope } from "../read-scopes"');
+        expect(repo).toContain('import { orderScope } from "./read-scopes"');
         expect(repo).toContain("orderScope()");
-        const scopes = fs.readFileSync(path.join(proj, "db", "read-scopes.ts"), "utf8");
-        expect(scopes).toContain('import { requireCurrentUser } from "../auth/middleware"');
+        const scopes = readGen(proj, "read-scopes.ts");
+        expect(scopes).toContain(
+          'import { requireCurrentUser } from "../platform/auth/middleware"',
+        );
         expect(scopes).toContain("requireCurrentUser().tenantId");
         installGeneratedProject(proj, { timeout: 180_000 });
         execSync(`npx tsc --noEmit`, { cwd: proj, stdio: "inherit", timeout: 120_000 });
@@ -580,13 +586,10 @@ describe.skipIf(!ENABLED)(
           { stdio: "inherit", cwd: repoRoot },
         );
         const proj = path.join(outDir, "api");
-        expect(fs.existsSync(path.join(proj, "auth", "middleware.ts"))).toBe(true);
-        const repo = fs.readFileSync(
-          path.join(proj, "db", "repositories", "order-repository.ts"),
-          "utf8",
-        );
+        expect(hasGen(proj, "platform/auth/middleware.ts")).toBe(true);
+        const repo = readGen(proj, "order.repository.ts");
         // The fail-closed principal weave is present in the document repository.
-        expect(repo).toContain('import { requireCurrentUser } from "../../auth/middleware"');
+        expect(repo).toContain('import { requireCurrentUser } from "../platform/auth/middleware"');
         expect(repo).toContain("const currentUser = requireCurrentUser();");
         expect(repo).toContain("rec.tenantId === currentUser.tenantId");
         installGeneratedProject(proj, { timeout: 180_000 });
@@ -644,12 +647,8 @@ describe.skipIf(!ENABLED)(
         const proj = path.join(outDir, "api");
         // Sanity: the per-context event-log table + the fold rehydrator made it
         // out (context `Accounts` → the shared `accounts_events` stream).
-        expect(fs.readFileSync(path.join(proj, "db", "schema.ts"), "utf8")).toContain(
-          "accounts_events",
-        );
-        expect(fs.readFileSync(path.join(proj, "domain", "account.ts"), "utf8")).toContain(
-          "_fromEvents",
-        );
+        expect(readGen(proj, "schema.ts")).toContain("accounts_events");
+        expect(readGen(proj, "account.ts")).toContain("_fromEvents");
         installGeneratedProject(proj, { timeout: 180_000 });
         execSync(`npx tsc --noEmit`, { cwd: proj, stdio: "inherit", timeout: 60_000 });
       } finally {
@@ -684,9 +683,9 @@ describe.skipIf(!ENABLED)(
         // table).  The ES workflow shares the per-context `<ctx>_events` log
         // (context `Fulfillment` → `fulfillment_events`), discriminated by
         // stream_type.
-        const schema = fs.readFileSync(path.join(proj, "db", "schema.ts"), "utf8");
+        const schema = readGen(proj, "schema.ts");
         expect(schema).toContain("fulfillment_events");
-        const wf = fs.readFileSync(path.join(proj, "http", "workflows.ts"), "utf8");
+        const wf = readGen(proj, "host/workflows.ts");
         expect(wf).toContain("function foldOrderFulfillment");
         expect(wf).toContain("appendOrderFulfillmentEvents");
         installGeneratedProject(proj, { timeout: 180_000 });
@@ -725,7 +724,7 @@ describe.skipIf(!ENABLED)(
           true,
         );
         // Sanity: it hosts the cross-file ambient Money VO + a generated test.
-        expect(fs.existsSync(path.join(proj, "domain", "salesOrder.test.ts"))).toBe(true);
+        expect(hasGen(proj, "salesOrder.test.ts")).toBe(true);
         installGeneratedProject(proj, { timeout: 180_000 });
         execSync(`npx tsc --noEmit`, { cwd: proj, stdio: "inherit", timeout: 120_000 });
         execSync(`npm run build`, { cwd: proj, stdio: "inherit", timeout: 60_000 });
@@ -757,9 +756,9 @@ describe.skipIf(!ENABLED)(
         );
         const proj = path.join(outDir, "api");
         // Sanity: mikroorm replaced the drizzle schema with the EntitySchema model.
-        expect(fs.existsSync(path.join(proj, "db", "entities.ts"))).toBe(true);
+        expect(hasGen(proj, "entities.ts")).toBe(true);
         expect(fs.existsSync(path.join(proj, "mikro-orm.config.ts"))).toBe(true);
-        expect(fs.existsSync(path.join(proj, "db", "schema.ts"))).toBe(false);
+        expect(hasGen(proj, "schema.ts")).toBe(false);
         installGeneratedProject(proj, { timeout: 180_000 });
         execSync(`npx tsc --noEmit`, { cwd: proj, stdio: "inherit", timeout: 60_000 });
         execSync(`npm run build`, { cwd: proj, stdio: "inherit", timeout: 60_000 });
@@ -786,12 +785,8 @@ describe.skipIf(!ENABLED)(
           { stdio: "inherit", cwd: repoRoot },
         );
         const proj = path.join(outDir, "api");
-        expect(fs.readFileSync(path.join(proj, "db", "entities.ts"), "utf8")).toContain(
-          "AccountsEventRow",
-        );
-        expect(
-          fs.readFileSync(path.join(proj, "db", "repositories", "account-repository.ts"), "utf8"),
-        ).toContain("_fromEvents");
+        expect(readGen(proj, "entities.ts")).toContain("AccountsEventRow");
+        expect(readGen(proj, "account.repository.ts")).toContain("_fromEvents");
         installGeneratedProject(proj, { timeout: 180_000 });
         execSync(`npx tsc --noEmit`, { cwd: proj, stdio: "inherit", timeout: 60_000 });
       } finally {
@@ -814,7 +809,7 @@ describe.skipIf(!ENABLED)(
           { stdio: "inherit", cwd: repoRoot },
         );
         const proj = path.join(outDir, "api");
-        const entities = fs.readFileSync(path.join(proj, "db", "entities.ts"), "utf8");
+        const entities = readGen(proj, "entities.ts");
         // No pivot Row entity for the folded reference collection.
         expect(entities).not.toContain("SquadRosterRow");
         installGeneratedProject(proj, { timeout: 180_000 });
@@ -839,7 +834,7 @@ describe.skipIf(!ENABLED)(
           { stdio: "inherit", cwd: repoRoot },
         );
         const proj = path.join(outDir, "api");
-        const entities = fs.readFileSync(path.join(proj, "db", "entities.ts"), "utf8");
+        const entities = readGen(proj, "entities.ts");
         // No relational child tables for the folded containment tree.
         expect(entities).not.toContain("BoxRow");
         expect(entities).not.toContain("ItemRow");
@@ -867,7 +862,7 @@ describe.skipIf(!ENABLED)(
           { stdio: "inherit", cwd: repoRoot },
         );
         const proj = path.join(outDir, "api");
-        const entities = fs.readFileSync(path.join(proj, "db", "entities.ts"), "utf8");
+        const entities = readGen(proj, "entities.ts");
         // No pivot Row entity — the reference collection folds onto the root.
         expect(entities).not.toContain("TeamRosterRow");
         expect(entities).toContain("roster!: string[];");
@@ -894,7 +889,7 @@ describe.skipIf(!ENABLED)(
           { stdio: "inherit", cwd: repoRoot },
         );
         const proj = path.join(outDir, "api");
-        const entities = fs.readFileSync(path.join(proj, "db", "entities.ts"), "utf8");
+        const entities = readGen(proj, "entities.ts");
         // The concrete's contained parts get child tables even though it owns no
         // Row of its own under TPH (they FK the shared base row).
         expect(entities).toContain("export class ChargeRow");

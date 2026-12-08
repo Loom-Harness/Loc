@@ -86,7 +86,7 @@ export const SEEDS: readonly Seed[] = [
     rule: "loom-aggregation-without-tenant-floor-ts",
     fixture: LEAK_SHAPES_ID,
     backend: "node",
-    file: /http\/query-projections\.ts$/,
+    file: /host\/query-projections\.ts$/,
     from: "const [row] = await db.select({ total: count() }).from(schema.orders).where(orderScope());",
     to: "const [row] = await db.select({ total: count() }).from(schema.orders);",
     defect: "audit A1: the aggregation read the source table with only its own `where`",

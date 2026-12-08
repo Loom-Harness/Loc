@@ -55,9 +55,9 @@ describe("analyzeDeployables", () => {
     expect(allNode).not.toContain("platform: dotnet");
     const out = analyzeDeployables(await tree(allNode));
     expect(out.backends).toEqual([
-      "api/http/index.ts",
-      "catalog_api/http/index.ts",
-      "catalog_web/http/index.ts",
+      "api/host/app.ts",
+      "catalog_api/host/app.ts",
+      "catalog_web/host/app.ts",
     ]);
     expect(out.frontends).toEqual([
       { slug: "web_app", entry: "web_app/src/main.tsx", framework: "react", apiTarget: "api" },
@@ -75,9 +75,9 @@ describe("analyzeDeployables", () => {
     expect(source).toContain("scaffold(subdomains: [Catalog])");
     const out = analyzeDeployables(await tree(source));
     expect(out.backends).toEqual([
-      "catalog_web/http/index.ts",
-      "api/http/index.ts",
-      "catalog_api/http/index.ts",
+      "catalog_web/host/app.ts",
+      "api/host/app.ts",
+      "catalog_api/host/app.ts",
     ]);
     expect(out.unsupported).toEqual([]);
   });
@@ -90,7 +90,7 @@ describe("analyzeDeployables", () => {
 
   it("a mixed system boots its only Hono backend and lists the .NET ones", async () => {
     const out = analyzeDeployables(await tree(SHOP));
-    expect(out.backends).toEqual(["catalog_web/http/index.ts"]);
+    expect(out.backends).toEqual(["catalog_web/host/app.ts"]);
     expect(out.unsupported).toEqual([
       { slug: "api", platform: "dotnet" },
       { slug: "catalog_api", platform: "dotnet" },
@@ -141,7 +141,7 @@ describe("analyzeDeployables lists every frontend", () => {
     ]);
     // The first frontend's backend leads the boot order (the console's
     // default target).
-    expect(out.backends).toEqual(["writer/http/index.ts", "reader/http/index.ts"]);
+    expect(out.backends).toEqual(["writer/host/app.ts", "reader/host/app.ts"]);
     expect(out.unsupported).toEqual([]);
   });
 });

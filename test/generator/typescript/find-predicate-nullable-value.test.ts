@@ -60,8 +60,8 @@ system X {
 
 async function repo(): Promise<string> {
   const files = await generateSystemFiles(src);
-  const key = [...files.keys()].find((k) => k.endsWith("db/repositories/workOrder-repository.ts"));
-  expect(key, "workOrder-repository.ts not emitted").toBeDefined();
+  const key = [...files.keys()].find((k) => k.endsWith("/c/workOrder.repository.ts"));
+  expect(key, "workOrder.repository.ts not emitted").toBeDefined();
   return files.get(key!)!;
 }
 

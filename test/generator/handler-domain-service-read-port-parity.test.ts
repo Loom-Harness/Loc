@@ -127,9 +127,9 @@ interface Expectation {
 
 const EXPECTED: Record<string, Expectation> = {
   node: {
-    oneHandler: "d/http/a-routes.ts",
-    twoHandler: "d/http/a-routes.ts",
-    pureHandler: "d/http/a-routes.ts",
+    oneHandler: "d/a/routes.ts",
+    twoHandler: "d/a/routes.ts",
+    pureHandler: "d/a/routes.ts",
     oneCall: "await Registration.isHolderFree(accounts, holder)",
     twoCall: "await Audit.bothFree(accounts, ledgers, holder, code)",
     pureCall: "FeeQuote.forAmount(amount)",
@@ -137,7 +137,7 @@ const EXPECTED: Record<string, Expectation> = {
     pureReach: "FeeQuote",
     declaration:
       "async function registration_isHolderFree(accounts: AccountRepositoryPort, holder: string): Promise<boolean> {",
-    declaredIn: "d/domain/services.ts",
+    declaredIn: "d/c/services.ts",
   },
   dotnet: {
     oneHandler: "d/Application/Handlers/CheckHolderHandler.cs",

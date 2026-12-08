@@ -5,6 +5,7 @@
 
 import { describe, expect, it } from "vitest";
 import { generateBackendFiles } from "../../_helpers/generate.js";
+import { nodeFile } from "../../_helpers/node-layout.js";
 
 const SRC = `
   context Logistics {
@@ -29,14 +30,14 @@ describe("typescript generator — part-in-part containment", () => {
   it("FKs a nested part to its direct parent (schema + domain branding)", async () => {
     const files = await generateBackendFiles(SRC, "node");
 
-    const schema = files.get("db/schema.ts")!;
+    const schema = nodeFile(files, "db/schema.ts")!;
     // Shipment (root-level) → order_id → orders; Label (nested) → shipment_id → shipments.
     expect(schema).toContain('parentId: uuid("order_id").notNull().references(() => orders.id');
     expect(schema).toContain(
       'parentId: uuid("shipment_id").notNull().references(() => shipments.id',
     );
 
-    const domain = files.get("domain/order.ts")!;
+    const domain = nodeFile(files, "domain/order.ts")!;
     // Label's parentId brands to ShipmentId (its direct parent), not OrderId.
     expect(domain).toContain("private _parentId: Ids.ShipmentId;");
     // A freshly-built Shipment defaults its own labels (no required arg).
@@ -45,7 +46,7 @@ describe("typescript generator — part-in-part containment", () => {
 
   it("recursively saves + hydrates the nested level keyed by the direct parent", async () => {
     const files = await generateBackendFiles(SRC, "node");
-    const repo = files.get("db/repositories/order-repository.ts")!;
+    const repo = nodeFile(files, "db/repositories/order-repository.ts")!;
 
     // Save: labels diff-synced under each shipment, keyed by child.id (the
     // shipment), inserted into schema.labels (mapped to shipment_id).
@@ -79,7 +80,7 @@ describe("typescript generator — part-in-part containment", () => {
     `,
       "node",
     );
-    const domain = files.get("domain/order.ts")!;
+    const domain = nodeFile(files, "domain/order.ts")!;
     // The nested Label is constructed WITHOUT parentId (no shipment id yet); the
     // outer Shipment keeps the ambient (order) parent.
     expect(domain).toContain("Label._create({ id: Ids.newLabelId(), zpl: zpl })");
@@ -87,7 +88,7 @@ describe("typescript generator — part-in-part containment", () => {
     // A nested part defaults its parentId in the ctor (never observed pre-save).
     expect(domain).toContain("this._parentId = state.parentId ?? Ids.newShipmentId();");
     // Save stamps the nested label FK from tree position (the shipment loop var).
-    const repo = files.get("db/repositories/order-repository.ts")!;
+    const repo = nodeFile(files, "db/repositories/order-repository.ts")!;
     expect(repo).toContain("parentId: child.id");
   });
 });

@@ -49,7 +49,7 @@ const SOURCE = `system Depot {
 describe("audited routes defer dispatch past their own transaction", () => {
   it("hands the repo a deferring dispatcher and flushes after the tx closes", async () => {
     const files = await generateSystemFiles(SOURCE);
-    const routes = [...files.entries()].find(([p]) => p.endsWith("http/parcel.routes.ts"));
+    const routes = [...files.entries()].find(([p]) => p.endsWith("/parcel.routes.ts"));
     expect(routes, "no parcel.routes.ts emitted").toBeDefined();
     const src = routes![1];
 
@@ -71,8 +71,8 @@ describe("audited routes defer dispatch past their own transaction", () => {
 
   it("emits a deferredDispatcher whose flush runs only after commit", async () => {
     const files = await generateSystemFiles(SOURCE);
-    const events = [...files.entries()].find(([p]) => p.endsWith("domain/events.ts"));
-    expect(events, "no domain/events.ts emitted").toBeDefined();
+    const events = [...files.entries()].find(([p]) => p.endsWith("host/events.ts"));
+    expect(events, "no host/events.ts emitted").toBeDefined();
     const src = events![1];
     expect(src).toContain("export function deferredDispatcher(");
     // Durable capture must still go INSIDE the transaction — the outbox row is

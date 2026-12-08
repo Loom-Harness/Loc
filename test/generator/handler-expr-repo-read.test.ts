@@ -76,7 +76,7 @@ function file(path: string): string {
 const CASES: { backend: string; path: string; expect: string[]; never: string[] }[] = [
   {
     backend: "node",
-    path: "api/http/a-routes.ts",
+    path: "api/a/routes.ts",
     expect: [
       "const readItems = await items.getBySku(sku);",
       "const readItems = await items.getById(itemId);",
@@ -149,14 +149,14 @@ describe("a repository read in expression position runs as a hoisted let (all fi
   }
 
   it("node: a read in a precondition and a requires gate runs ahead of its statement", () => {
-    const src = file("api/http/a-routes.ts");
+    const src = file("api/a/routes.ts");
     expect(src).toContain("if (!(readItems.qty >= 0))");
     expect(src).toContain("const readItems2 = await items.runFindAllByBig(0);");
     expect(src).toContain("readItems2.length >= 0");
   });
 
   it.each([
-    ["node", "api/http/a-routes.ts", "for (const o of readItems) {"],
+    ["node", "api/a/routes.ts", "for (const o of readItems) {"],
     ["python", "apy/app/application/sweep.py", "for o in read_items:"],
     [
       "java",

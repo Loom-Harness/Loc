@@ -1,4 +1,3 @@
-import { spellMarkers } from "../../../generator/_imports/symbol.js";
 import { refType, tsImportSlot, tsNamed, tsNamespace } from "../../../generator/_imports/ts.js";
 import { numericEncode } from "../../../generator/_numeric/target.js";
 import { renderHonoLogCall } from "../../../generator/_obs/render-hono.js";
@@ -53,6 +52,14 @@ import {
   historyRowOf,
   historyTableOf,
 } from "../../../generator/typescript/emit/history-tables.js";
+import {
+  aggregateModule,
+  authModule,
+  barrel,
+  NODE_MODULES,
+  obsModule,
+  repositoryModule,
+} from "../../../generator/typescript/layout.js";
 import { TS_NUMERIC } from "../../../generator/typescript/numeric-codec.js";
 import { renderTsExpr } from "../../../generator/typescript/render-expr.js";
 import { refsTsSymbol, T, TT } from "../../../generator/typescript/ts-symbols.js";
@@ -143,11 +150,9 @@ import {
   apiStatusContext,
   deriveAggregateOperations,
   derivedRouteTag,
-  explicitStaticSubpaths,
   findValidatesRequest,
   relativeOpPath,
   servedOperations,
-  staticSubpathMethods,
 } from "../../../ir/util/api-surface.js";
 import {
   canonicalCreate,
@@ -186,7 +191,6 @@ import {
   fieldFixedMessage,
   noneVariantResponse,
   reasonPhrase,
-  wireStatus,
 } from "../../../ir/util/wire-policy.js";
 import { walkExpr } from "../../../ir/validate/checks/shared.js";
 import { lowerFirst, upperFirst } from "../../../util/naming.js";
@@ -292,7 +296,9 @@ function emitHistoryReader(
   dbType: string,
 ): string[] {
   const masked = historyNeedsPrincipal(ctx.payloads, agg);
-  const principal = masked ? `, currentUser: import("../auth/user-types").User | null` : "";
+  const principal = masked
+    ? `, currentUser: import("${authModule("user-types")}").User | null`
+    : "";
   return [
     `export async function ${historyReaderName(agg)}(db: ${dbType}, repo: ${agg.name}Repository, id: string${principal}): Promise<AuditEntry[] | null> {`,
     `  const __target = await repo.findById(${T.Ids}.${agg.name}Id(id));`,
@@ -339,7 +345,7 @@ function emitHistoryRoute(
   out.push(`    const { id } = c.req.valid("param");`);
   if (findGateUsesCurrentUser(find)) {
     out.push(
-      `    const currentUser = (c as unknown as { get(k: "currentUser"): import("../auth/user-types").User }).get("currentUser");`,
+      `    const currentUser = (c as unknown as { get(k: "currentUser"): import("${authModule("user-types")}").User }).get("currentUser");`,
     );
   }
   if (findGate) {
@@ -356,7 +362,7 @@ function emitHistoryRoute(
   // `auth/user-types` module at all).
   if (historyNeedsPrincipal(payloads, agg)) {
     out.push(
-      `    const __histUser = (c as unknown as { get(k: "currentUser"): import("../auth/user-types").User | undefined }).get("currentUser") ?? null;`,
+      `    const __histUser = (c as unknown as { get(k: "currentUser"): import("${authModule("user-types")}").User | undefined }).get("currentUser") ?? null;`,
     );
   }
   // (2) and (3) above — the shared reader resolves the row through the entity
@@ -378,7 +384,7 @@ function emitHistoryRoute(
 function maskUserBind(agg: AggregateIR, pad: string): string[] {
   return aggregateWireMasked(agg)
     ? [
-        `${pad}const __maskUser = (c as unknown as { get(k: "currentUser"): import("../auth/user-types").User | undefined }).get("currentUser") ?? null;`,
+        `${pad}const __maskUser = (c as unknown as { get(k: "currentUser"): import("${authModule("user-types")}").User | undefined }).get("currentUser") ?? null;`,
       ]
     : [];
 }
@@ -435,79 +441,6 @@ export function problemResponseLines(
       : T.ProblemDetails;
     return `${pad}${s}: { description: ${JSON.stringify(reasonPhrase(s))}, content: { "application/problem+json": { schema: ${schema} } } },`;
   });
-}
-
-/** The STATIC one-segment sub-paths THIS aggregate router mounts, mapped to
- *  the methods each serves — `{ by_email: ["GET"] }`.
- *
- *  The derivation is shared (`staticSubpathMethods`, `src/ir/util/api-surface.ts`),
- *  because the swallowed-verb defect it feeds is the router-resolution fact
- *  every backend shares, not a Hono one — python, java and .NET carry the same
- *  guard off the same table.  An explicit route's static segment rides in as
- *  an `extra`.
- */
-function honoStaticSubpathMethods(
-  agg: EnrichedAggregateIR,
-  repo: RepositoryIR | undefined,
-  ctx: EnrichedBoundedContextIR,
-): Record<string, string[]> {
-  const explicit = explicitStaticSubpaths(ctx)
-    .filter((r) => r.aggregate === agg.name)
-    .map((r): [string, string] => [r.segment, r.method]);
-  return staticSubpathMethods(
-    deriveAggregateOperations(agg, repo, apiStatusContext(ctx)),
-    explicit,
-  );
-}
-
-/** The router-level guard that turns a wrong verb on a static sub-path into the
- *  honest 405 + `Allow` instead of the `/{id}` validator's 422.
- *
- *  It has to be a MIDDLEWARE, and it has to sit at the top of the router: the
- *  `@hono/zod-openapi` param validator runs as part of the matched route's own
- *  handler chain, so any check inside the `/{id}` handlers is already too late
- *  — the 422 has been answered.  `app.use` registers under method `ALL`, which
- *  the root router's `allowedFor` probe skips by construction, so `app.notFound`
- *  keeps answering exactly what it answered before for every other path. */
-function emitStaticSubpathMethodGuard(statics: Record<string, string[]>): string[] {
-  if (Object.keys(statics).length === 0) return [];
-  // `snake(...)` segments are identifier-safe, and Biome's formatter strips a
-  // redundant quote from an object key — so emit the bare form it would.
-  const entries = Object.entries(statics)
-    .map(
-      ([segment, methods]) =>
-        `${/^[A-Za-z_$][A-Za-z0-9_$]*$/.test(segment) ? segment : JSON.stringify(segment)}: ${JSON.stringify(methods)}`,
-    )
-    .join(", ");
-  return [
-    "  // A STATIC sub-path is captured by the sibling `/{id}` route under any",
-    "  // verb it does not itself serve, and the param validator then answers 422",
-    "  // for a path that has no such method at all.  405 is the honest answer and",
-    "  // the only one that can carry an `Allow` the caller can act on (RFC 9110",
-    "  // §15.5.6).  Runs BEFORE the param validator, which is why it is a",
-    "  // middleware; registered under method ALL, so the root router's",
-    "  // method probe (http/index.ts) is unaffected.",
-    `  const staticSubpathMethods: Record<string, string[]> = { ${entries} };`,
-    '  app.use("/:__seg", async (c, next) => {',
-    '    const __seg = c.req.path.slice(c.req.path.lastIndexOf("/") + 1);',
-    "    // `Object.hasOwn`, never a bare index: the segment is CALLER-supplied,",
-    "    // so a plain lookup reaches Object.prototype — `/api/items/constructor`",
-    "    // resolved to a function, passed the truthiness guard, and threw on",
-    "    // `.includes` (a 500 from an ordinary URL).  Own keys only.",
-    "    const allow = Object.hasOwn(staticSubpathMethods, __seg)",
-    "      ? staticSubpathMethods[__seg]",
-    "      : undefined;",
-    "    if (allow && !allow.includes(c.req.method)) {",
-    "      return c.body(",
-    `        frameworkProblemBody(${wireStatus("method-not-allowed")}, \`method \${c.req.method} is not supported for \${c.req.path}\`, c.req.path),`,
-    `        ${wireStatus("method-not-allowed")},`,
-    '        { "content-type": "application/problem+json", allow: allow.join(", ") },',
-    "      );",
-    "    }",
-    "    await next();",
-    "  });",
-    "",
-  ];
 }
 
 export function buildRoutesFile(
@@ -585,7 +518,7 @@ export function buildRoutesFile(
     // `Decimal`; the routes consume that by type inference.  This import is
     // about the SCHEMA, and is why the file used to get away with never
     // importing the class itself.
-    lines.push(`import { moneySchema } from "../lib/schemas";`);
+    lines.push(`import { moneySchema } from "${NODE_MODULES.libSchemas}";`);
   }
   lines.push(`import { OpenAPIHono, createRoute, z } from "@hono/zod-openapi";`);
   // Deferred: `requireJsonContentType` joins the named imports only when this
@@ -597,17 +530,17 @@ export function buildRoutesFile(
   lines.push(`import { HTTPException } from "hono/http-exception";`);
   // Domain metrics (M-T7.1): per-operation + per-fault counters, recorded at
   // the same seams as the operation_invoked / fault log lines below.
-  lines.push(`import { recordDomainFault, recordDomainOperation } from "../obs/metrics";`);
-  lines.push(`import { ${agg.name} } from "../domain/${lowerFirst(agg.name)}";`);
+  lines.push(`import { recordDomainFault, recordDomainOperation } from "${obsModule("metrics")}";`);
+  lines.push(`import { ${agg.name} } from "${aggregateModule(agg.name)}";`);
   lines.push(
     // Audited / provenanced routes instantiate the repo inside a
     // transaction (`new ${agg.name}Repository(tx, events)`), so the class
     // must be a value import there; otherwise it's only a parameter type.
     needsTx || existsReads.includes(agg.name)
-      ? `import { ${agg.name}Repository } from "../db/repositories/${lowerFirst(agg.name)}-repository";`
-      : `import type { ${agg.name}Repository } from "../db/repositories/${lowerFirst(agg.name)}-repository";`,
+      ? `import { ${agg.name}Repository } from "${repositoryModule(agg.name)}";`
+      : `import type { ${agg.name}Repository } from "${repositoryModule(agg.name)}";`,
   );
-  lines.push(tsImportSlot("~/domain/ids"));
+  lines.push(tsImportSlot(barrel("ids")));
   // `ConcurrencyError` only when this aggregate is `versioned` OR event-sourced — a
   // non-versioned aggregate's route file stays byte-identical.  `NotImplementedError`
   // rides the same rule on `extern` operations: only their scaffold-once stub
@@ -623,7 +556,7 @@ export function buildRoutesFile(
     ...(hasSavePreconditions(agg) ? ["SavePreconditionError"] : []),
     ...(hasExternOp ? ["NotImplementedError"] : []),
   ];
-  lines.push(`import { ${errorNames.join(", ")} } from "../domain/errors";`);
+  lines.push(`import { ${errorNames.join(", ")} } from "${NODE_MODULES.errors}";`);
   // Domain-service namespaces the module's GATE expressions call.  A
   // `requires` gate is HOISTED out of the operation body to the caller
   // (`src/ir/util/op-gates.ts`), so it renders `Rules.fee(...)` INTO this file
@@ -639,7 +572,7 @@ export function buildRoutesFile(
   ];
   const gateServices = domainServiceNamesInExprs(gateExprs);
   if (gateServices.length > 0) {
-    lines.push(`import { ${gateServices.join(", ")} } from "../domain/services";`);
+    lines.push(`import { ${gateServices.join(", ")} } from "${barrel("services")}";`);
   }
   // Every gate that renders into this file (`when` state gates, their
   // can-query companions, hoisted `requires` gates, find read-gates) may spell
@@ -654,7 +587,7 @@ export function buildRoutesFile(
     });
   }
   if (whenEnums.size > 0) {
-    lines.push(`import { ${[...whenEnums].sort().join(", ")} } from "../domain/value-objects";`);
+    lines.push(`import { ${[...whenEnums].sort().join(", ")} } from "${barrel("value-objects")}";`);
   }
   // Extern operations (extern (b)) are now aggregate-owned hooks: the
   // route calls `aggregate.<op>(...)` like any other operation, so there is no
@@ -665,7 +598,7 @@ export function buildRoutesFile(
     // Needs the schema tables (runtime value), a UUID, and the db/events
     // types for the transactional repo (mirrors the workflow routes' imports).
     lines.push(`import { randomUUID } from "node:crypto";`);
-    if (fileHasAudit) lines.push(`import { auditActor } from "../audit/actor";`);
+    if (fileHasAudit) lines.push(`import { auditActor } from "${NODE_MODULES.auditActor}";`);
     if (usingMikro) {
       // MikroORM edition: `db` is the EntityManager and the history rows are
       // its Row entities (`em.insert(<Row>, …)`), so pull the entity classes +
@@ -674,17 +607,17 @@ export function buildRoutesFile(
         ...(fileHasAudit ? [HISTORY_ROWS_OF.audit] : []),
         ...(fileHasProv || fileHasProvField ? [HISTORY_ROWS_OF.provenance] : []),
       ];
-      lines.push(`import { ${histRows.join(", ")} } from "../db/entities";`);
-      lines.push(`import { requestContext } from "../obs/als";`);
+      lines.push(`import { ${histRows.join(", ")} } from "${barrel("entities")}";`);
+      lines.push(`import { requestContext } from "${obsModule("als")}";`);
       lines.push(
-        `import { deferredDispatcher, type DomainEventDispatcher } from "../domain/events";`,
+        `import { deferredDispatcher, type DomainEventDispatcher } from "${barrel("events")}";`,
       );
       lines.push(`import type { EntityManager } from "@mikro-orm/postgresql";`);
     } else {
-      lines.push(`import * as schema from "../db/schema";`);
-      lines.push(`import { requestContext } from "../obs/als";`);
+      lines.push(`import * as schema from "${barrel("schema")}";`);
+      lines.push(`import { requestContext } from "${obsModule("als")}";`);
       lines.push(
-        `import { deferredDispatcher, type DomainEventDispatcher } from "../domain/events";`,
+        `import { deferredDispatcher, type DomainEventDispatcher } from "${barrel("events")}";`,
       );
       lines.push(`import type { NodePgDatabase } from "drizzle-orm/node-postgres";`);
       // The history read filters `audit_records` by (target_type, target_id) —
@@ -695,7 +628,7 @@ export function buildRoutesFile(
   }
   if (historyFind) {
     lines.push(
-      `import { type AuditEntry, type AuditFieldChange, type AuditHistoryRow, AuditEntryResponse, auditSnapshotValue, auditValueChanged } from "../audit/history";`,
+      `import { type AuditEntry, type AuditFieldChange, type AuditHistoryRow, AuditEntryResponse, auditSnapshotValue, auditValueChanged } from "${NODE_MODULES.entityHistory}";`,
     );
   }
 
@@ -1070,10 +1003,10 @@ export function buildRoutesFile(
       : `${TT.NodePgDatabase}<typeof schema>`
     : usingMikro
       ? refType(tsNamed("@mikro-orm/postgresql", "EntityManager"))
-      : `${refType(tsNamed("drizzle-orm/node-postgres", "NodePgDatabase"))}<typeof ${refType(tsNamespace("~/db/schema", "schema"))}>`;
+      : `${refType(tsNamed("drizzle-orm/node-postgres", "NodePgDatabase"))}<typeof ${refType(tsNamespace(barrel("schema"), "schema"))}>`;
   const eventsType = needsTx
     ? `${TT.DomainEventDispatcher}`
-    : refType(tsNamed("~/domain/events", "DomainEventDispatcher"));
+    : refType(tsNamed(barrel("events"), "DomainEventDispatcher"));
   if (historyFind) {
     lines.push(...emitHistoryReader(ctx, agg, usingMikro, dbType), "");
   }
@@ -1087,7 +1020,6 @@ export function buildRoutesFile(
   // 422 ProblemDetails with `errors[]` for the frontend ACL.
   lines.push(`  const app = newApp();`);
   lines.push("");
-  lines.push(...emitStaticSubpathMethodGuard(honoStaticSubpathMethods(agg, repo, ctx)));
 
   // Create — gated on `hasCreate` (no canonical create ⇒ no POST route).
   if (emitCreate && derivedCreate) {
@@ -1254,7 +1186,7 @@ export function buildRoutesFile(
     if (byIdFind && byIdGate) {
       if (findGateUsesCurrentUser(byIdFind)) {
         lines.push(
-          `      const currentUser = (c as unknown as { get(k: "currentUser"): import("../auth/user-types").User }).get("currentUser");`,
+          `      const currentUser = (c as unknown as { get(k: "currentUser"): import("${authModule("user-types")}").User }).get("currentUser");`,
         );
       }
       lines.push(
@@ -1530,9 +1462,11 @@ export function buildRoutesFile(
   // `requireJsonContentType`).
   const problemNamed = ["ProblemDetails", "frameworkProblemBody", "newApp", "problemParams"];
   const assembledSoFar = lines.join("\n");
-  // The shared guid wire schema, only when a route actually declares one.
-  // ASCII order puts it between the two `P`/`f` names above.
-  if (/\bUuidString\b/.test(spellMarkers(assembledSoFar))) problemNamed.splice(1, 0, "UuidString");
+  // The shared guid wire schema, only when a route actually declares one:
+  // keyed on its import symbol, never the spelled word, so a model type named
+  // `UuidString` does not mint the library import beside its own.  ASCII
+  // order puts it between the two `P`/`f` names above.
+  if (refsTsSymbol(assembledSoFar, "UuidString")) problemNamed.splice(1, 0, "UuidString");
   if (/\bparseIfMatch\(/.test(assembledSoFar)) problemNamed.push("parseIfMatch");
   if (/\brequireJsonContentType\(/.test(assembledSoFar))
     problemNamed.push("requireJsonContentType");
@@ -1556,7 +1490,7 @@ export function buildRoutesFile(
     .join("\n")
     .replace(
       PROBLEM_IMPORT_PLACEHOLDER,
-      `import { ${problemNamed.join(", ")} } from "./problem-details";`,
+      `import { ${problemNamed.join(", ")} } from "${NODE_MODULES.problemDetails}";`,
     )
     .replace(`${DECIMAL_IMPORT_PLACEHOLDER}\n`, decimalImport);
   // Patch the deferred VO import: keep only names the body actually
@@ -1579,10 +1513,10 @@ export function buildRoutesFile(
     // `type` qualifiers when all named imports are type-only).
     let replacement = "";
     if (referenced.length > 0 && !anyValue) {
-      replacement = `import type { ${referenced.join(", ")} } from "../domain/value-objects";`;
+      replacement = `import type { ${referenced.join(", ")} } from "${barrel("value-objects")}";`;
     } else if (referenced.length > 0) {
       const symbols = referenced.map((n) => (isValue(n) ? n : `type ${n}`));
-      replacement = `import { ${symbols.join(", ")} } from "../domain/value-objects";`;
+      replacement = `import { ${symbols.join(", ")} } from "${barrel("value-objects")}";`;
     }
     return assembled.replace(VO_IMPORT_PLACEHOLDER, replacement) + "\n";
   }
@@ -1690,7 +1624,7 @@ function lifecycleGateLine(
  *  `const currentUser` is a redeclaration (TS2451) on an aggregate that has
  *  both a principal default and a principal gate. */
 function currentUserBindLine(pad: string): string {
-  return `${pad}const currentUser = (c as unknown as { get(k: "currentUser"): import("../auth/user-types").User }).get("currentUser");`;
+  return `${pad}const currentUser = (c as unknown as { get(k: "currentUser"): import("${authModule("user-types")}").User }).get("currentUser");`;
 }
 
 /** The `when` canCommand gate (criterion.md use site 2): evaluate the
@@ -2083,7 +2017,7 @@ function emitOperationRoute(
   // handler (they are stamped persist-time in the drizzle save()).
   if (usesUser || operationGatesUseCurrentUser(op)) {
     out.push(
-      `    const currentUser = (c as unknown as { get(k: "currentUser"): import("../auth/user-types").User }).get("currentUser");`,
+      `    const currentUser = (c as unknown as { get(k: "currentUser"): import("${authModule("user-types")}").User }).get("currentUser");`,
     );
   }
   // A merge-patch update (RS-47) passes the stored value for every key the
@@ -2221,7 +2155,7 @@ function emitReturningOperationRoute(
   const usesUser = operationBodyUsesCurrentUser(op);
   if (usesUser || operationGatesUseCurrentUser(op)) {
     out.push(
-      `    const currentUser = (c as unknown as { get(k: "currentUser"): import("../auth/user-types").User }).get("currentUser");`,
+      `    const currentUser = (c as unknown as { get(k: "currentUser"): import("${authModule("user-types")}").User }).get("currentUser");`,
     );
   }
   const baseCallArgs = op.params.map((p) => wireToDomainExpr(`body.${p.name}`, p.type, ctx));
@@ -2405,7 +2339,7 @@ function emitFindRoute(
   const needsUser = usesUser || findGateUsesCurrentUser(find);
   if (needsUser) {
     out.push(
-      `    const currentUser = (c as unknown as { get(k: "currentUser"): import("../auth/user-types").User }).get("currentUser");`,
+      `    const currentUser = (c as unknown as { get(k: "currentUser"): import("${authModule("user-types")}").User }).get("currentUser");`,
     );
   }
   // Authorization gate (default-deny): a 403 when the `requires` predicate
