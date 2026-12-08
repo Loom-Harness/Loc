@@ -1,5 +1,5 @@
 {
-  "title": "`principalCopy` — the audit actor is `{ id, role, permissions, homeOrg, operatingOrg, isSystem, causedBy }` and nothing else; a save with no user behind it is stamped by `causedBy`",
+  "title": "`principalCopy` \u2014 the audit actor is `{ id, role, permissions, homeOrg, operatingOrg, isSystem, causedBy }` and nothing else; a save with no user behind it is stamped by `causedBy`",
   "doc": "auth",
   "backends": "ALL",
   "apiCaller": {
@@ -27,7 +27,7 @@
   "typing": {
     "unknown{no-rule}": {
       "n": 1,
-      "why": "the `seed { Topic { … } }` row: the pass has no rule for a seed row",
+      "why": "the `seed { Topic { \u2026 } }` row: the pass has no rule for a seed row",
       "issue": "#6425"
     }
   },
@@ -53,13 +53,8 @@
       },
       "java": {
         "issue": "#7067",
-        "expect": "fail",
-        "tests": {
-          "the audit actor is the fixed copy of the caller": "fetch failed",
-          "a save with no user behind it is stamped by the user who caused it": "fetch failed",
-          "a save with no user at all is stamped by the system id": "fetch failed",
-          "the audit keeps only the name of a changed sensitive field": "fetch failed"
-        },
+        "expect": "error",
+        "match": "fetch failed",
         "reason": "a frozen backend cannot save a seeded auditable row: no user is behind the save, so its stamp fails (ruling 252 is node-only)"
       },
       "python": {
@@ -124,6 +119,6 @@
       "unauthorized": 403,
       "authorized": 200
     },
-    "anonymousNote": "dev-stub verifier accepts every request — no anonymous caller exists"
+    "anonymousNote": "dev-stub verifier accepts every request \u2014 no anonymous caller exists"
   }
 }

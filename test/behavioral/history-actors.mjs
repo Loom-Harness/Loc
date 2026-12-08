@@ -56,8 +56,8 @@ ${MIGRATOR_IMPORT}
 import { drizzle } from "drizzle-orm/pglite";
 import { PGlite } from "@electric-sql/pglite";
 import { createHmac } from "node:crypto";
-import * as schema from ${J(join(deplDir, "db/schema.ts"))};
-import { bootApp } from ${J(join(deplDir, "boot.ts"))};
+import * as schema from ${J(join(deplDir, "host/schema.ts"))};
+import { bootApp } from ${J(join(deplDir, "host/boot.ts"))};
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const A1 = ${J(A1)}, A2 = ${J(A2)}, B1 = ${J(B1)}, KEY = ${J(KEY)};
