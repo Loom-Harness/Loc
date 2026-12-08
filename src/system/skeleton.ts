@@ -39,6 +39,7 @@ import type { SystemIR } from "../ir/types/loom-ir.js";
 import type { MigrationsIR } from "../ir/types/migrations-ir.js";
 import { splitTransactionalSteps } from "../ir/util/migration-steps.js";
 import { descriptorFor } from "../platform/metadata.js";
+import { emissionSink } from "../util/emission-sink.js";
 import { serviceSlug } from "../util/service-slug.js";
 import { TOOLCHAIN_VERSION } from "../util/toolchain-version.js";
 import { ARTIFACT_PATHS, openApiPath } from "./artifact-paths.js";
@@ -147,7 +148,7 @@ const EVIDENCE = [
 export function renderSkeleton(input: SkeletonInput): Map<string, string> {
   const { files, sys, deployable } = input;
   const slug = serviceSlug(deployable);
-  const out = new Map<string, string>();
+  const out = emissionSink("system/skeleton");
   for (const s of input.sources) out.set(`${SKELETON_MODEL_DIR}/${s.path}`, s.text);
   for (const { from, to } of picks(files, slug)) out.set(to, files.get(from)!);
   for (const [p, text] of renderSchema(sys, input.migrations)) out.set(p, text);
@@ -192,7 +193,7 @@ const SKELETON_SCHEMA_MANIFEST = "schema/manifest.json";
  * file names are the ones node's migration files carry.
  */
 function renderSchema(sys: SystemIR, migrations: readonly MigrationsIR[]): Map<string, string> {
-  const out = new Map<string, string>();
+  const out = emissionSink("system/skeleton");
   const sql = (statements: readonly string[]) => `${statements.join("\n\n")}\n`;
   const statementsOf = (steps: Parameters<typeof renderPgStep>[0][]) =>
     steps.flatMap((step) => splitPgStatements(renderPgStep(step)));
