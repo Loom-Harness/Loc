@@ -2,8 +2,8 @@
 // on the Java/Spring backend — abs/min/max on int/long/decimal/money and
 // round/floor/ceil on decimal/money.  In-memory rendering in derived
 // bodies (Math.* for the primitive receivers, the BigDecimal method API
-// for decimal/money — RoundingMode.HALF_UP is Java's half-away-from-zero,
-// the catalogue's commercial-rounding contract), JPQL rendering in
+// for decimal/money — RoundingMode.HALF_EVEN is Java's banker's rounding,
+// the catalogue's half-even contract), JPQL rendering in
 // queryable criterion positions (a paged `queryHandler`'s `@Query`) (abs/round/floor/ceiling +
 // two-value least/greatest), and the Criteria/Specification path
 // (cb.abs / JPA 3.1's cb.round + cb.function("least", …) for a reified
@@ -91,12 +91,12 @@ describe("java generator — math intrinsics batch (stdlib A3)", () => {
     expect(domain).toContain("this.balance.min(this.cap)");
   });
 
-  it("renders round/floor/ceil in-memory via setScale — HALF_UP is half-away-from-zero", async () => {
+  it("renders round/floor/ceil in-memory via setScale — HALF_EVEN is banker's rounding", async () => {
     const files = await generateSystemFiles(SRC);
     const domain = files.get(`${ROOT}/features/accounts/Account.java`)!;
-    expect(domain).toContain("this.balance.setScale(2, java.math.RoundingMode.HALF_UP)");
+    expect(domain).toContain("this.balance.setScale(2, java.math.RoundingMode.HALF_EVEN)");
     // places defaults to 0 when omitted.
-    expect(domain).toContain("this.balance.setScale(0, java.math.RoundingMode.HALF_UP)");
+    expect(domain).toContain("this.balance.setScale(0, java.math.RoundingMode.HALF_EVEN)");
     expect(domain).toContain("this.balance.setScale(0, java.math.RoundingMode.FLOOR)");
     expect(domain).toContain("this.balance.setScale(0, java.math.RoundingMode.CEILING)");
   });

@@ -102,10 +102,10 @@ describe("a declaration in the wrong scope says where it belongs", () => {
 
     it("a SOFT keyword (`valueobject`) is reported on the keyword, not the name after it", async () => {
       // `valueobject` is a legal field name, so the parser reads it as one and
-      // trips on `Money` wanting a `:` — the cause is the word before it.
+      // trips on `Cost` wanting a `:` — the cause is the word before it.
       expect(
         await onlyError(
-          `context Lib {\n  aggregate Task {\n    done: bool\n    valueobject Money { a: int }\n  }\n}`,
+          `context Lib {\n  aggregate Task {\n    done: bool\n    valueobject Cost { a: int }\n  }\n}`,
         ),
       ).toBe(
         "4:5 'valueobject' declarations belong at the top level of the file or inside " +

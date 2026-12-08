@@ -16,7 +16,7 @@ import { generateSystemFiles } from "../../_helpers/generate.js";
 const AGG_SRC = `system EsFold {
   subdomain Core {
     context Orders {
-      valueobject Money { amount: int  currency: string }
+      valueobject Cost { amount: int  currency: string }
       event Placed { order: Order id, customer: string }
       event Tagged { order: Order id, tag: string }
       event Discounted { order: Order id, amount: int }
@@ -26,7 +26,7 @@ const AGG_SRC = `system EsFold {
         customer: string
         total: int
         tags: string[]
-        charges: Money[]
+        charges: Cost[]
         contains boxes: Box[]
         entity Box { label: string  contains items: Item[] }
         entity Item { sku: string }
@@ -38,7 +38,7 @@ const AGG_SRC = `system EsFold {
         apply(e: Placed) { customer := e.customer }
         apply(e: Tagged) { tags += e.tag }
         apply(e: Discounted) { total -= e.amount }
-        apply(e: Charged) { charges += Money { amount: e.amt, currency: "USD" } }
+        apply(e: Charged) { charges += Cost { amount: e.amt, currency: "USD" } }
         apply(e: Boxed) { boxes += Box { label: e.label } }
       }
       repository Orders for Order { }

@@ -14,7 +14,10 @@ import type {
 import { membersOfType, T, type Ty } from "../../../src/language/type-system.js";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
-const sales = readFileSync(path.join(here, "..", "..", "..", "examples", "sales.ddd"), "utf8");
+const sales = readFileSync(
+  path.join(here, "..", "..", "fixtures", "sales-declared-vo.ddd"),
+  "utf8",
+);
 
 // `membersOfType` resolves the AST node behind each type, so it needs a *linked*
 // document (cross-references resolved), not the bare parser.
@@ -60,7 +63,7 @@ describe("type-system — membersOfType (single source for member completion)", 
   });
 
   it("value object → properties (no id) + the `equals` value-equality intrinsic", () => {
-    const money = find<ValueObject>("ValueObject", "Money");
+    const money = find<ValueObject>("ValueObject", "Cost");
     expect(names({ kind: "valueobject", ref: money, name: money.name })).toEqual([
       "amount",
       "currency",
@@ -69,7 +72,7 @@ describe("type-system — membersOfType (single source for member completion)", 
   });
 
   it("array → the collection ops", () => {
-    const money = find<ValueObject>("ValueObject", "Money");
+    const money = find<ValueObject>("ValueObject", "Cost");
     expect(
       names({ kind: "array", element: { kind: "valueobject", ref: money, name: money.name } }),
     ).toEqual([
@@ -143,7 +146,7 @@ describe("type-system — membersOfType (single source for member completion)", 
   });
 
   it("optional → unwraps the inner type", () => {
-    const money = find<ValueObject>("ValueObject", "Money");
+    const money = find<ValueObject>("ValueObject", "Cost");
     expect(
       names({ kind: "optional", inner: { kind: "valueobject", ref: money, name: money.name } }),
     ).toEqual(["amount", "currency", "equals"]);

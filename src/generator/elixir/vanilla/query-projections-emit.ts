@@ -668,9 +668,9 @@ end
  *  is a compile error under `--warnings-as-errors`, so the two are derived from
  *  the same list at the one call site below.
  *
- *  `Decimal.round/2` defaults to `:half_up` (matching node/.NET/Java/Python)
- *  and sets the exponent to `-scale`, so trailing zeros survive
- *  (`Decimal.round(Decimal.new("40.00"), 4)` → `"40.0000"`).  The non-Decimal
+ *  `Decimal.round/3` (`:half_even`, the money wire rounding on every backend)
+ *  sets the exponent to `-scale`, so trailing zeros survive
+ *  (`Decimal.new("40.00")` → `"40.0000"`).  The non-Decimal
  *  clause catches the `|| 0` zero-default a non-optional field applies over an
  *  empty table, which must read `"0.0000"` and not a bare `"0"`. */
 function moneyWireHelper(

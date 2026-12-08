@@ -1,5 +1,5 @@
 // "Newest features" tour — a multi-file project that imports the shared
-// kernel (root-level Money VO + Priority enum) and exercises the language
+// kernel (root-level Price VO + Priority enum) and exercises the language
 // surface added most recently, none of which the older playground
 // examples touch:
 //
@@ -49,7 +49,7 @@ system FulfillmentSystem {
         reference: string check referenceIsTooLong: reference.length <= 40
         status: OrderStatus
         priority: Priority         // the imported root-level enum
-        total: Money               // the imported root-level value object
+        total: Price               // the imported root-level value object
         placedAt: datetime
 
         invariant referenceIsRequired: reference.trim().length > 0

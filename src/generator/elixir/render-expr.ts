@@ -920,9 +920,9 @@ export const ELIXIR_INTRINSIC_RENDERERS: Record<string, (recv: string, args: str
     // ---- numerics (A3 math batch) -----------------------------------------
     // int/long are native Elixir integers → Kernel abs/min/max.  Loom decimal
     // AND money both map to the Decimal struct (hex `decimal`, pinned ~> 2.0
-    // transitively via ecto_sql) → Decimal.* calls.  Decimal's `:half_up`
-    // rounding mode IS half-away-from-zero, matching the catalogue's
-    // commercial-rounding contract; floor/ceil keep the receiver type as
+    // transitively via ecto_sql) → Decimal.* calls.  `round` forces
+    // `:half_even` (the catalogue contract; Decimal's context default is
+    // `:half_up`); floor/ceil keep the receiver type as
     // whole-valued Decimals via Decimal.round/3's `:floor`/`:ceiling` modes.
     "int.abs": (recv) => `abs(${recv})`,
     "long.abs": (recv) => `abs(${recv})`,
@@ -940,8 +940,8 @@ export const ELIXIR_INTRINSIC_RENDERERS: Record<string, (recv: string, args: str
     "decimal.max": (recv, args) => `Decimal.max(${recv}, ${args[0]})`,
     "money.max": (recv, args) => `Decimal.max(${recv}, ${args[0]})`,
     // `places` is optional (defaults to 0 per the catalogue signature).
-    "decimal.round": (recv, args) => `Decimal.round(${recv}, ${args[0] ?? "0"}, :half_up)`,
-    "money.round": (recv, args) => `Decimal.round(${recv}, ${args[0] ?? "0"}, :half_up)`,
+    "decimal.round": (recv, args) => `Decimal.round(${recv}, ${args[0] ?? "0"}, :half_even)`,
+    "money.round": (recv, args) => `Decimal.round(${recv}, ${args[0] ?? "0"}, :half_even)`,
     "decimal.floor": (recv) => `Decimal.round(${recv}, 0, :floor)`,
     "money.floor": (recv) => `Decimal.round(${recv}, 0, :floor)`,
     "decimal.ceil": (recv) => `Decimal.round(${recv}, 0, :ceiling)`,
@@ -1007,8 +1007,9 @@ export const ECTO_INTRINSIC_FRAGMENTS: Record<string, (recv: string, args: strin
   "long.max": (recv, args) => `fragment("greatest(?, ?)", ${recv}, ${args[0]})`,
   "decimal.max": (recv, args) => `fragment("greatest(?, ?)", ${recv}, ${args[0]})`,
   "money.max": (recv, args) => `fragment("greatest(?, ?)", ${recv}, ${args[0]})`,
-  // Postgres round(numeric, n) is already half-away-from-zero on numeric —
-  // matches the catalogue contract and the in-memory `:half_up`.
+  // Postgres round(numeric, n) is half-away-from-zero: a pushed-down `round`
+  // differs from the in-memory `:half_even` on an exact half (a listed known
+  // difference of this frozen backend).
   "decimal.round": (recv, args) =>
     args.length > 0
       ? `fragment("round(?, ?)", ${recv}, ${args[0]})`

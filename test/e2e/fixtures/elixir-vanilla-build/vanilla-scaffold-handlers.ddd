@@ -13,11 +13,6 @@
 system HandlerScaffold {
   subdomain Sales {
     context Ordering with scaffoldHandlers {
-      valueobject Money {
-        amount: decimal
-        currency: string
-        invariant amount >= 0
-      }
       enum Priority { low  high }
 
       aggregate Order {

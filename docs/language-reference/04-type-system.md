@@ -186,7 +186,7 @@ follow-up if the ceiling ever pinches.
 
 ## `money` — precise column, string on the wire
 
-`money` is **not** `decimal`. It is a distinct primitive with two guarantees: the **column is `DECIMAL(19, 4)`** (`MONEY_WIRE_SCALE`, `src/generator/money-scale.ts`), and the **wire representation is a string at a fixed scale of 4** (`"12.5"`, `"12.50"` and `"12"` all read back as `"12.5000"`, rounded half-away-from-zero) — never a float, so no JSON-number rounding can corrupt an amount in transit. The matching literal form is `money("10.50")` (a `STRING` argument, never a `DECIMAL`); see [Lexical structure](01-lexical-structure.md). `money` carries no currency dimension; pair it with a `Currency` enum in a value object when you need one.
+`money` is **not** `decimal`. It is a distinct primitive with two guarantees: the **column is `DECIMAL(19, 4)`** (`MONEY_WIRE_SCALE`, `src/generator/money-scale.ts`), and the **wire representation is a string at a fixed scale of 4** (`"12.5"`, `"12.50"` and `"12"` all read back as `"12.5000"`, quantized half-even, so `0.12345` reads back as `"0.1234"` and `0.12355` as `"0.1236"`; `round` on `money` and `decimal` is half-even on the exact value on every backend) — never a float, so no JSON-number rounding can corrupt an amount in transit. The matching literal form is `money("10.50")` (a `STRING` argument, never a `DECIMAL`); see [Lexical structure](01-lexical-structure.md). `money` carries no currency dimension; pair it with a `Currency` enum in a value object when you need one.
 
 ```ddd
 aggregate Order {
@@ -236,7 +236,7 @@ export const OrderResponse = z.object({
   total: z.string(),    // money   → string
   // …
 });
-// <context>/order.repository.ts — toWire(): rate: root.rate, total: root.total.toFixed(4)
+// <context>/order.repository.ts — toWire(): rate: root.rate, total: root.total.toFixed(4, Decimal.ROUND_HALF_EVEN)
 ```
 == dotnet
 ```csharp
@@ -247,7 +247,7 @@ public sealed record OrderResponse(
     /* … */);
 // GetOrderByIdHandler.cs projects it:
 //   double.Parse(found.Rate.ToString(InvariantCulture), InvariantCulture),
-//   found.Total.ToString("F4", InvariantCulture)
+//   global::System.Math.Round(found.Total, 4, global::System.MidpointRounding.ToEven).ToString("F4", InvariantCulture)
 ```
 == java
 ```java
@@ -256,7 +256,7 @@ public record OrderResponse(double rate, String total, /* … */) {
   public static OrderResponse from(Order value) {
     return new OrderResponse(
         value.rate().doubleValue(),                                            // decimal → double
-        value.total().setScale(4, java.math.RoundingMode.HALF_UP).toPlainString(), // money → string
+        value.total().setScale(4, java.math.RoundingMode.HALF_EVEN).toPlainString(), // money → string
         /* … */);
   }
 }
@@ -270,7 +270,7 @@ class OrderResponse(BaseModel):
 
 # app/platform/db/wire.py — to_wire() calls money_str(root.total)
 def money_str(amount: Decimal) -> str:
-    return format(amount.quantize(Decimal("1e-4"), rounding="ROUND_HALF_UP"), "f")
+    return format(amount.quantize(Decimal("1e-4"), rounding="ROUND_HALF_EVEN"), "f")
 ```
 == elixir
 ```elixir
@@ -280,7 +280,7 @@ total: %OpenApiSpex.Schema{type: :string, format: :decimal},
 
 # lib/api_elixir_web/<api>/order_controller.ex — serialize/1
 "rate"  => __decimal_num(record.rate),     # Decimal.to_float/1
-"total" => __money_round(record.total),    # Decimal.round(dec, 4); Jason encodes a Decimal as a string
+"total" => __money_round(record.total),    # Decimal.round(dec, 4, :half_even); Jason encodes a Decimal as a string
 ```
 ::: end
 

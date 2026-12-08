@@ -14,13 +14,6 @@ system Banking {
   subdomain Accounts {
     context Accounts {
 
-      valueobject Money {
-        amount: decimal
-        currency: string
-        invariant amountCannotBeNegative: amount >= 0
-        invariant currencyMustBeThreeUppercaseLetters: currency.matches("^[A-Z]{3}$")
-      }
-
       aggregate Account with crudish {
         holder: string check holderIsRequired: holder.trim().length > 0
         balance: Money
@@ -66,7 +59,7 @@ system Banking {
   // api e2e (Hono → vitest + fetch).  Seeds an account, then reads it back by
   // id — runtime proof on PGlite.
   test e2e "a created account reads back" against api {
-    let a = api.accounts.create({ holder: "alice", balance: { amount: 100, currency: "USD" } })
+    let a = api.accounts.create({ holder: "alice", balance: { amount: money("100"), currency: "USD" } })
     let found = api.accounts.getById(a.id)
     expect(found.holder).toBe("alice")
   }

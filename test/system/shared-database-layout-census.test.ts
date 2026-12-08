@@ -49,14 +49,14 @@ system Shared {
   subdomain Sales {
     context Catalog {
       enum Tier { Basic, Pro }
-      valueobject Money { amount: decimal  currency: string }
+      valueobject Cost { amount: decimal  currency: string }
       aggregate Tag with crudish { label: string }
       aggregate Item with crudish, versioned {
         name: string
         note: string?
         tier: Tier
-        price: Money
-        charges: Money[]
+        price: Cost
+        charges: Cost[]
         contains lines: Line[]
         tag: Tag id?
         tags: Tag id[]

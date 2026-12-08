@@ -58,7 +58,7 @@ system Acme {
     subdomain Catalog {
         context Products {
 
-            valueobject Money {
+            valueobject Cost {
                 amount: decimal
                 currency: string
                 invariant amount >= 0
@@ -67,7 +67,7 @@ system Acme {
 
             aggregate Product with crudish {
                 sku: string
-                price: Money
+                price: Cost
                 invariant sku.length > 0
                 derived display: string = sku
             }

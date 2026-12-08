@@ -20,7 +20,7 @@
         "display": "WIDGET-1",
         "id": "<volatile:key>",
         "price": {
-          "amount": 9.99,
+          "amount": "9.9900",
           "currency": "USD"
         },
         "rowVersion": 1,
@@ -43,7 +43,7 @@
         "display": "WIDGET-1B",
         "id": "<volatile:key>",
         "price": {
-          "amount": 12.5,
+          "amount": "12.5000",
           "currency": "EUR"
         },
         "rowVersion": 2,
@@ -61,7 +61,7 @@
             "display": "WIDGET-1B",
             "id": "<volatile:key>",
             "price": {
-              "amount": 12.5,
+              "amount": "12.5000",
               "currency": "EUR"
             },
             "rowVersion": 2,

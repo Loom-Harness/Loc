@@ -51,19 +51,25 @@ export function csDecimalToWireDouble(domainExpr: string): string {
   );
 }
 
+/** A money value quantized to the wire scale, half-even: `ToString("F4")`
+ *  alone rounds a fifth-digit tie away from zero. */
+function csMoneyHalfEven(e: string): string {
+  return `global::System.Math.Round(${e}, ${moneyWire().scale}, global::System.MidpointRounding.ToEven)`;
+}
+
 export const CS_NUMERIC: NumericTarget = {
   lang: "dotnet",
   money: {
     // An aggregate's own wire projection reads a fully-qualified culture ref
     // (the DTO mapper carries no `using System.Globalization;` of its own).
     "dto-map": (e) =>
-      `${e}.ToString("F${moneyWire().scale}", System.Globalization.CultureInfo.InvariantCulture)`,
+      `${csMoneyHalfEven(e)}.ToString("F${moneyWire().scale}", System.Globalization.CultureInfo.InvariantCulture)`,
     // The projection read path spells the short form through `ref`, so the
     // hosting file derives its `using System.Globalization;` — same fixed
     // scale (RS-12), same rounding (a projection read must not disagree with
     // the aggregate's own `ToWire`).
     "projection-read": (e) =>
-      `${e}.ToString("F${moneyWire().scale}", ${CS.CultureInfo}.InvariantCulture)`,
+      `${csMoneyHalfEven(e)}.ToString("F${moneyWire().scale}", ${CS.CultureInfo}.InvariantCulture)`,
   },
   decimal: {
     "dto-map": csDecimalToWireDouble,

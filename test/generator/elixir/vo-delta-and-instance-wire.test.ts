@@ -16,7 +16,7 @@ import { generateEvolvedSystemFiles, generateSystemFiles } from "../../_helpers/
 const system = (billBody: string, money = "amount: decimal  currency: string") => `system S {
   subdomain C {
     context C {
-      valueobject Money { ${money} }
+      valueobject Cost { ${money} }
       aggregate Bill with crudish {
         ${billBody}
       }
@@ -30,7 +30,7 @@ const system = (billBody: string, money = "amount: decimal  currency: string") =
 }`;
 
 const WITHOUT = system("label: string");
-const WITH = system("label: string\n        total: Money?\n        price: Money");
+const WITH = system("label: string\n        total: Cost?\n        price: Cost");
 
 /** The single DELTA migration generated for `next` once `prev` is recorded,
  *  or `undefined` when none was emitted. */
@@ -79,7 +79,7 @@ describe("elixir delta migration — a value-object field is its leaf columns", 
     const body = await delta(
       WITH,
       system(
-        "label: string\n        total: Money?\n        price: Money",
+        "label: string\n        total: Cost?\n        price: Cost",
         "amount: decimal  currency: string  note: string?",
       ),
     );
@@ -91,7 +91,7 @@ describe("elixir delta migration — a value-object field is its leaf columns", 
 const WORKFLOW = `system S {
   subdomain C {
     context C {
-      valueobject Money { amount: decimal  currency: string }
+      valueobject Cost { amount: decimal  currency: string }
       aggregate Order {
         status: string
         operation place() { status := "Placed"  emit OrderPlaced { order: id, at: now() } }
@@ -101,10 +101,10 @@ const WORKFLOW = `system S {
       channel Lifecycle { carries: OrderPlaced  delivery: broadcast  retention: ephemeral }
       workflow Billing {
         orderId: Order id
-        total: Money
+        total: Cost
         rate: decimal
         related: Order id[]
-        create(p: OrderPlaced) by p.order { total := Money { amount: 1.0, currency: "EUR" } }
+        create(p: OrderPlaced) by p.order { total := Cost { amount: 1.0, currency: "EUR" } }
       }
     }
   }
@@ -128,7 +128,7 @@ describe("elixir workflow-instance read — typed wire, not the raw row (B-A3b)"
     expect(ctl).not.toMatch(/total: row\.total/);
     // …which ships the VO through its own helper, whose decimal leaf is a
     // number whether the jsonb held a JSON number or a Decimal-as-string.
-    expect(ctl).toContain(`"total" => serialize_money_billing(record.total)`);
+    expect(ctl).toContain(`"total" => serialize_cost_billing(record.total)`);
     expect(ctl).toContain(
       `"amount" => __decimal_num(Map.get(record, :amount, Map.get(record, "amount")))`,
     );

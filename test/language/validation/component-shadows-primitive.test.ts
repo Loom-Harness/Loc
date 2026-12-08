@@ -24,8 +24,8 @@
 //
 // D-PAGE-PRIMITIVE-SHADOW records why the ruling is COMPONENTS ONLY: a
 // `valueobject Money` does not shadow the `Money` primitive (the primitive
-// still wins, and its own arity gate still fires), and refusing it would reject
-// `web/src/examples/sales-system.ddd`, which declares exactly that.
+// still wins, and its own arity gate still fires), and the built-in `Money`
+// value object shares the primitive's name in every model that names it.
 // ---------------------------------------------------------------------------
 
 import { describe, expect, it } from "vitest";
@@ -36,8 +36,7 @@ const CODE = "loom.component-shadows-stdlib";
 const uiWith = (decls: string, body: string): string => `
 system S {
   subdomain Sales { context Orders {
-    valueobject Money { amount: decimal  currency: string }
-    aggregate Order { code: string  derived display: string = code }
+    aggregate Order { code: string  price: Money?  derived display: string = code }
     repository Orders for Order { }
   } }
   api SalesApi from Sales

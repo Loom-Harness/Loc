@@ -6,10 +6,10 @@ const SRC = `
   system S { subdomain M {
     context Catalog {
       enum Status { Draft, Active }
-      valueobject Money { amount: decimal  currency: string }
+      valueobject Cost { amount: decimal  currency: string }
       aggregate Product {
         sku: string
-        price: Money
+        price: Cost
         status: Status
       }
       repository Products for Product { }
@@ -43,11 +43,11 @@ describe("seed — lowering", () => {
     });
     // A bare object literal in a value-object-typed create field coerces to a
     // value-object ctor call (not a plain `kind: "object"` expr, which isn't
-    // assignable to the VO class) — field-ordered, ready for `new Money(…)`.
+    // assignable to the VO class) — field-ordered, ready for `new Cost(…)`.
     expect(first.fields[1].value).toMatchObject({
       kind: "call",
       callKind: "value-object-ctor",
-      name: "Money",
+      name: "Cost",
       argNames: ["amount", "currency"],
     });
   });

@@ -4,6 +4,7 @@
 import { type AstNode, AstUtils, type ValidationAcceptor } from "langium";
 import { diagMessage } from "../../diagnostics/messages.js";
 import { nearestName } from "../../util/edit-distance.js";
+import { contextMembers } from "../builtin-libraries.js";
 import { isInferredContainment } from "../containment.js";
 import type { DddServices } from "../ddd-module.js";
 import {
@@ -276,7 +277,7 @@ export function resolveRecordDecl(
   const isRecordPayload = (m: unknown): m is PayloadDecl =>
     isPayloadDecl(m) && m.name === name && m.variants.length === 0;
   const ctx = AstUtils.getContainerOfType(bc, isBoundedContext);
-  for (const m of ctx?.members ?? []) {
+  for (const m of ctx ? contextMembers(ctx) : []) {
     if (isValueObject(m) && m.name === name) return m;
     if (isRecordPayload(m)) return m;
     if (isAggregate(m)) {

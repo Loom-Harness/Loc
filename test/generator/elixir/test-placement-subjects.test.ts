@@ -11,11 +11,11 @@ import { generateSystemFiles } from "../../_helpers/generate.js";
 const SRC = `
 system Shop {
   subdomain Sales { context Orders {
-    valueobject Money {
+    valueobject Cost {
       amount: decimal  currency: string  invariant amount >= 0.0
-      test "rejects negative" { expect(Money { amount: -1.0, currency: "USD" }).toThrow() }
+      test "rejects negative" { expect(Cost { amount: -1.0, currency: "USD" }).toThrow() }
     }
-    aggregate Order { code: string  total: Money }
+    aggregate Order { code: string  total: Cost }
     domainService Pricing {
       operation withTax(amt: decimal): decimal { return amt * 1.1 }
       test "adds ten percent" { expect(Pricing.withTax(100.0)).toBe(110.0) }
@@ -36,10 +36,10 @@ const file = (files: Map<string, string>, suffix: string): string | undefined =>
 describe("elixir: value-object + domain-service unit tests", () => {
   it("emits a VO test module asserting the <VO>.new/1 invariant", async () => {
     const files = await generateSystemFiles(SRC);
-    const vo = file(files, "test/orders/money_test.exs");
-    expect(vo, "money_test.exs").toBeDefined();
-    expect(vo).toContain("defmodule Api.Orders.MoneyTest do");
-    expect(vo).toContain("assert {:error, _} = Api.Orders.Money.new(%{");
+    const vo = file(files, "test/orders/cost_test.exs");
+    expect(vo, "cost_test.exs").toBeDefined();
+    expect(vo).toContain("defmodule Api.Orders.CostTest do");
+    expect(vo).toContain("assert {:error, _} = Api.Orders.Cost.new(%{");
   });
 
   it("emits a service test module calling the pure Domain.Services fn", async () => {

@@ -167,15 +167,15 @@ const SCALAR_SRC = `
 system Shop {
   subdomain Sales {
     context Ordering {
-      valueobject Money { amount: decimal  currencyCode: string }
+      valueobject Cost { amount: decimal  currencyCode: string }
       aggregate Order {
         code: string
-        total: Money
+        total: Cost
         placedAt: datetime
         operation cancel() { code := "x" }
       }
       repository Orders for Order { }
-      queryHandler GetTotal(orderId: Order id): Money {
+      queryHandler GetTotal(orderId: Order id): Cost {
         let o = Orders.get(orderId)
         return o.total
       }
@@ -206,10 +206,10 @@ const NO_SCALAR_SRC = `
 system Shop {
   subdomain Sales {
     context Ordering {
-      valueobject Money { amount: decimal  currencyCode: string }
+      valueobject Cost { amount: decimal  currencyCode: string }
       aggregate Order {
         code: string
-        total: Money
+        total: Cost
         placedAt: datetime
         operation cancel() { code := "x" }
       }
@@ -254,10 +254,10 @@ describe("vanilla <Api>RoutesController serialize — non-aggregate declared res
     // Both stored key shapes — atom-keyed off a struct field read, string-keyed
     // straight off jsonb.
     expect(c).toContain(
-      "defp serialize(%{amount: _, currency_code: _} = value), do: serialize_money_ordering_order(value)",
+      "defp serialize(%{amount: _, currency_code: _} = value), do: serialize_cost_ordering_order(value)",
     );
     expect(c).toContain(
-      'defp serialize(%{"amount" => _, "currency_code" => _} = value), do: serialize_money_ordering_order(value)',
+      'defp serialize(%{"amount" => _, "currency_code" => _} = value), do: serialize_cost_ordering_order(value)',
     );
     // The target helper projects the VO's camelCase wire keys.
     expect(c).toContain('"currencyCode" => Map.get(record, :currency_code');

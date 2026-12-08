@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../../_helpers/generate.js";
 
-// A value-object COLLECTION field (`Money[]`) that reaches a domain field
+// A value-object COLLECTION field (`Cost[]`) that reaches a domain field
 // through a wire→domain conversion must arrive as a MUTABLE list.
 //
 // The field is mapped `@ElementCollection`, and Hibernate REPLACES an element
@@ -31,11 +31,11 @@ const SRC = `
 system Billing {
   subdomain Sales {
     context Invoicing {
-      valueobject Money { amount: decimal  currency: string }
+      valueobject Cost { amount: decimal  currency: string }
       aggregate Invoice with crudish {
         reference: string
-        lineItems: Money[]
-        surcharges: Money[]?
+        lineItems: Cost[]
+        surcharges: Cost[]?
       }
       repository Invoices for Invoice { }
     }
@@ -60,10 +60,10 @@ describe("java generator — value-object collections arrive mutable", () => {
     expect(update).toContain(
       // The update is a merge patch (RS-47): an absent required key reads null
       // and converts only when carried.
-      'var lineItems = request.lineItems() == null ? null : new java.util.ArrayList<>(request.lineItems().stream().map(__x -> toMoney(__x, "/lineItems/0")).toList());',
+      'var lineItems = request.lineItems() == null ? null : new java.util.ArrayList<>(request.lineItems().stream().map(__x -> toCost(__x, "/lineItems/0")).toList());',
     );
     expect(update).toContain(
-      'var surcharges = request.surcharges() == null ? null : new java.util.ArrayList<>(request.surcharges().stream().map(__x -> toMoney(__x, "/surcharges/0")).toList());',
+      'var surcharges = request.surcharges() == null ? null : new java.util.ArrayList<>(request.surcharges().stream().map(__x -> toCost(__x, "/surcharges/0")).toList());',
     );
     // …and the defect shape must be gone: a bare `.toList()` assigned straight
     // to a local that is then passed into the aggregate.
@@ -74,7 +74,7 @@ describe("java generator — value-object collections arrive mutable", () => {
     const service = (await generateSystemFiles(SRC)).get(SERVICE)!;
     const create = service.slice(0, service.indexOf("public void update("));
     expect(create).toContain(
-      'new java.util.ArrayList<>(request.lineItems().stream().map(__x -> toMoney(__x, "/lineItems/0")).toList())',
+      'new java.util.ArrayList<>(request.lineItems().stream().map(__x -> toCost(__x, "/lineItems/0")).toList())',
     );
   });
 
@@ -83,10 +83,10 @@ describe("java generator — value-object collections arrive mutable", () => {
     // collection was mapped some other way and the bug lived elsewhere.
     const entity = (await generateSystemFiles(SRC)).get(ENTITY)!;
     expect(entity).toMatch(
-      /@ElementCollection\(fetch = FetchType\.EAGER\)[\s\S]*?List<Money> lineItems;/,
+      /@ElementCollection\(fetch = FetchType\.EAGER\)[\s\S]*?List<Cost> lineItems;/,
     );
     expect(entity).toContain(
-      "public void update(String reference, List<Money> lineItems, List<Money> surcharges) {",
+      "public void update(String reference, List<Cost> lineItems, List<Cost> surcharges) {",
     );
     expect(entity).toContain("this.lineItems = new java.util.ArrayList<>(lineItems);");
   });

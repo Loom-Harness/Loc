@@ -374,12 +374,11 @@ export function dartMoneyBinary(
 // exists as a DECLARED set rather than an assumed one: a confirmation is
 // still a claim, and the plan this table closes out is about not assuming.
 
-/** `dart:math`'s `min`/`max`/`pow` are used by three arms below (`min`, `max`,
- *  `round`).  The emitter injects `import 'dart:math' as math;` structurally —
+/** `dart:math`'s `min`/`max` are used by two arms below.  The emitter injects `import 'dart:math' as math;` structurally —
  *  by scanning the rendered page/component source for the literal `"math."`
  *  substring, the same technique `usesIntl`/`usesI18n` already use for their
  *  own on-demand imports (`src/generator/flutter/index.ts`,
- *  `component-emit.ts`) — so a page that never calls one of these three never
+ *  `component-emit.ts`) — so a page that never calls one of these two never
  *  carries an unused import under `flutter analyze`. */
 export const DART_INTRINSIC_RENDERERS: Record<string, (recv: string, args: string[]) => string> = {
   "string.uncheckedInt": (recv) => `(int.parse(${recv}))`,
@@ -426,16 +425,11 @@ export const DART_INTRINSIC_RENDERERS: Record<string, (recv: string, args: strin
   "long.max": (recv, args) => `(math.max(${recv}, ${args[0]}))`,
   "decimal.max": (recv, args) => `(math.max(${recv}, ${args[0]}))`,
   "money.max": (recv, args) => `LoomMoney.max(${recv}, ${args[0]})`,
-  // HALF-AWAY-FROM-ZERO ("commercial") rounding per the catalogue — Dart's
-  // native `.round()` rounds `.5` toward POSITIVE INFINITY (`-0.5` → `0`,
-  // not `-1`), so the mode is forced via sign/abs, exactly as the JS and F#
-  // tables do for the same reason.  `places` defaults to 0.
-  "decimal.round": (recv, args) =>
-    args.length > 0
-      ? `(${recv}.sign * (((${recv}).abs() * math.pow(10, ${args[0]})).round() / math.pow(10, ${args[0]})))`
-      : `(${recv}.sign * ((${recv}).abs()).round())`,
-  // HALF-AWAY-FROM-ZERO is the runtime's own rounding mode (BigInt units), so
-  // the sign/abs dance the `double` arms need does not apply here.
+  // HALF-EVEN per the catalogue, on the double's own decimal digits (the
+  // runtime's `format`), narrowed back: Dart's native `.round()` rounds `.5`
+  // away from zero.  `places` defaults to 0.
+  "decimal.round": (recv, args) => `double.parse(LoomMoney.format(${recv}, ${args[0] ?? "0"}))`,
+  // HALF-EVEN on the runtime's BigInt units.
   "money.round": (recv, args) =>
     args.length > 0 ? `LoomMoney.round(${recv}, ${args[0]})` : `LoomMoney.round(${recv})`,
   // floor/ceil KEEP the receiver type (a whole-valued double, not an int) —

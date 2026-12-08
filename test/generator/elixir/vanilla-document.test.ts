@@ -22,12 +22,12 @@ const DOC = `
 system Carting {
   subdomain Sales {
     context Carts {
-      valueobject Money { amount: int  currency: string }
+      valueobject Cost { amount: int  currency: string }
       enum CartStatus { open, checkedOut }
       aggregate Cart shape: document with crudish {
         reference: string
         status: CartStatus
-        subtotal: Money
+        subtotal: Cost
         itemCount: int
         invariant itemCount >= 0
       }
@@ -256,10 +256,10 @@ const DOC_RICH = `
 system Carting {
   subdomain Sales {
     context Carts {
-      valueobject Money { amount: int  currency: string }
+      valueobject Cost { amount: int  currency: string }
       error AlreadyClosed { message: string }
       aggregate Cart shape: document with crudish {
-        subtotal: Money
+        subtotal: Cost
         itemCount: int
         function isCheap(): bool = subtotal.amount < 100
         operation discount() {

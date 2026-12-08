@@ -1,4 +1,5 @@
 import { spellMarkers } from "../../../generator/_imports/symbol.js";
+import { numericEncode } from "../../../generator/_numeric/target.js";
 import { renderHonoLogCall, renderHonoStoreLogCall } from "../../../generator/_obs/render-hono.js";
 import {
   camelId,
@@ -9,6 +10,7 @@ import {
 } from "../../../generator/_symbols/plan.js";
 import { mikroProjectionRowClass } from "../../../generator/typescript/emit/mikroorm.js";
 import { authModule, barrel, NODE_MODULES } from "../../../generator/typescript/layout.js";
+import { TS_NUMERIC } from "../../../generator/typescript/numeric-codec.js";
 import {
   needsWireProjection,
   RAW_INSTANT_FN,
@@ -623,7 +625,7 @@ function voLeafValues(
 function toColumn(t: TypeIR | undefined, value: string): string {
   const p = unwrapOptional(t);
   if (p?.kind !== "primitive") return value;
-  if (p.name === "money") return `(${value}).toString()`;
+  if (p.name === "money") return numericEncode(TS_NUMERIC, "money", "repo-write", `(${value})`);
   if (p.name === "decimal") return `String(${value})`;
   return value;
 }
@@ -637,7 +639,12 @@ function accumulate(t: TypeIR | undefined, field: string, op: "+" | "-", value: 
   const cur = `state.${field}`;
   if (p?.kind === "primitive" && p.name === "money") {
     const verb = op === "+" ? "plus" : "minus";
-    return `new ${TS.Decimal}(${cur} ?? 0).${verb}(${value}).toString()`;
+    return numericEncode(
+      TS_NUMERIC,
+      "money",
+      "repo-write",
+      `new ${TS.Decimal}(${cur} ?? 0).${verb}(${value})`,
+    );
   }
   if (p?.kind === "primitive" && p.name === "decimal") {
     return `String(Number(${cur} ?? 0) ${op} ${value})`;

@@ -119,11 +119,11 @@ describe("lowerType — named types (enum / valueobject / entity)", () => {
 
   it("resolves a value-object name to `{kind: 'valueobject', name}`", async () => {
     const agg = await aggregate(
-      `valueobject Money { amount: decimal  currency: string }
-       aggregate A { price: Money }`,
+      `valueobject Cost { amount: decimal  currency: string }
+       aggregate A { price: Cost }`,
       "A",
     );
-    expect(fieldType(agg, "price")).toEqual({ kind: "valueobject", name: "Money" });
+    expect(fieldType(agg, "price")).toEqual({ kind: "valueobject", name: "Cost" });
   });
 
   it("resolves an entity-part name to `{kind: 'entity', name}` via the containment path", async () => {

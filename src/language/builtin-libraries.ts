@@ -8,6 +8,9 @@
 //                    — seen by a context holding an aggregate `with shareable`
 //                      (the `<X>Share` aggregates that macro emits type their
 //                      `granteeKind` by it)
+//   LoomMoney        enum Currency { <ISO 4217> }, valueobject Money
+//                    — seen by a context that names either
+//                    (`builtin-money.ts`)
 //   LoomDeadLetters  aggregate DeadLetter, repository DeadLetters,
 //                    response DeadLetterResponse — seen by a context that
 //                    declares a durable channel; tenant-owned under a
@@ -36,6 +39,7 @@ import {
   declaresDurableChannel,
   underTenancy,
 } from "./builtin-dead-letters.js";
+import { moneyMembers, namesMoney } from "./builtin-money.js";
 import { callsParseMethod, parseMembers, wire } from "./builtin-parse.js";
 import {
   type BoundedContext,
@@ -78,6 +82,12 @@ const SPECS: readonly LibrarySpec[] = [
       (ctx.members ?? []).some(
         (m) => isAggregate(m) && (m.withClause?.calls ?? []).some((c) => c.name === SHAREABLE),
       ),
+  },
+  {
+    name: "LoomMoney",
+    document: builtinDocument("money.ddd"),
+    members: moneyMembers,
+    usedBy: namesMoney,
   },
   {
     name: "LoomDeadLetters",

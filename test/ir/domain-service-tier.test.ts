@@ -15,12 +15,12 @@ import { buildLoomModel } from "../_helpers/ir.js";
 
 const SRC = `
   context Banking {
-    valueobject Money { amount: decimal currency: string invariant amount >= 0 }
+    valueobject Cost { amount: decimal currency: string invariant amount >= 0 }
     aggregate Account {
       holder: string
-      balance: Money
-      operation withdraw(amount: Money) {
-        balance := Money { amount: balance.amount - amount.amount, currency: balance.currency }
+      balance: Cost
+      operation withdraw(amount: Cost) {
+        balance := Cost { amount: balance.amount - amount.amount, currency: balance.currency }
       }
       derived label: string = holder
     }
@@ -28,8 +28,8 @@ const SRC = `
     criterion AccountsByHolder(holder: string) of Account = this.holder == holder
 
     domainService FeeQuote {
-      operation forAmount(amount: Money): Money {
-        return Money { amount: amount.amount, currency: amount.currency }
+      operation forAmount(amount: Cost): Cost {
+        return Cost { amount: amount.amount, currency: amount.currency }
       }
     }
     domainService Registration {
@@ -38,7 +38,7 @@ const SRC = `
       }
     }
     domainService Transfer {
-      operation run(src: Account, dst: Account, amount: Money) {
+      operation run(src: Account, dst: Account, amount: Cost) {
         src.withdraw(amount)
         dst.withdraw(amount)
       }

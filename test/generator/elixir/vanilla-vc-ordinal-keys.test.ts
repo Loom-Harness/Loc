@@ -9,10 +9,10 @@ import { generateSystemFiles } from "../../_helpers/generate.js";
 const SRC = `system Inv {
   subdomain Billing {
     context Invoicing {
-      valueobject Money { amount: decimal  currency: string }
+      valueobject Cost { amount: decimal  currency: string }
       aggregate Invoice with crudish {
         reference: string
-        lineItems: Money[]
+        lineItems: Cost[]
       }
       repository Invoices for Invoice { }
     }

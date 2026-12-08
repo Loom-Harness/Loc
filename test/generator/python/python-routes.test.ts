@@ -140,7 +140,7 @@ describe("python routes", () => {
     );
     expect(routes).toContain("found = await repo.get_by_id(OrderId(id))");
     expect(routes).toContain(
-      "found.add_line(body.qty, Money(body.price.amount, body.price.currency))",
+      "found.add_line(body.qty, Money(Decimal(body.price.amount), body.price.currency))",
     );
     // Versioning is default-on (M-T3.4): the update path threads the If-Match
     // precondition into a guarded save.

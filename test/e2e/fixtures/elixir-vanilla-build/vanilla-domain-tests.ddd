@@ -10,12 +10,12 @@
 //
 // Also pins F6 (field defaults): `status` defaults to "open", so `create` may
 // omit it and the validated struct still carries the default; and F5 (value-
-// object invariant enforcement): `Money` has a validating constructor, so a
+// object invariant enforcement): `Price` has a validating constructor, so a
 // negative amount is rejected both standalone and through the aggregate create.
 system Shop {
   subdomain Sales {
     context Selling {
-      valueobject Money {
+      valueobject Price {
         amount: money
         currency: string
         invariant amount >= 0.0
@@ -27,7 +27,7 @@ system Shop {
         customer: string
         status: string = "open"
         total: int = 0
-        price: Money?
+        price: Price?
         clerkId: Clerk id?
         dispatchedAt: datetime?
         invariant customer.length > 0
@@ -62,14 +62,14 @@ system Shop {
         // F5 — value-object invariant enforced at construction AND through the
         // aggregate create (validate_vo over the `:map` price field).
         test "a negative money is rejected" {
-          expect(Money { amount: -1.0, currency: "USD" }).toThrow()
+          expect(Price { amount: -1.0, currency: "USD" }).toThrow()
         }
         test "a valid money builds" {
-          let m = Money { amount: 10.5, currency: "USD" }
+          let m = Price { amount: 10.5, currency: "USD" }
           expect(m.currency).toBe("USD")
         }
         test "an order with a negative price is rejected" {
-          expect(Order.create(customer: "acme", price: Money { amount: -5.0, currency: "USD" })).toThrow()
+          expect(Order.create(customer: "acme", price: Price { amount: -5.0, currency: "USD" })).toThrow()
         }
         // F2 — an `<Agg> id` / `datetime` LITERAL passed to an operation
         // parameter.  The op's PURE CORE (the Repo-free entry point this suite
@@ -88,7 +88,7 @@ system Shop {
           expect(o.dispatchedAt).toBe("2026-02-02T12:30:00Z")
         }
         test "an order with a valid price is created" {
-          let o = Order.create(customer: "acme", price: Money { amount: 5.0, currency: "USD" })
+          let o = Order.create(customer: "acme", price: Price { amount: 5.0, currency: "USD" })
           expect(o.customer).toBe("acme")
         }
       }
