@@ -28,11 +28,11 @@ import { QUEUE_STATS_VERB } from "../../../util/queue-stats.js";
 import { builtinNamesIn, withBuiltinsWhereLive } from "../../enrich/builtin-hosting.js";
 import { appliesProducerPolicy, gatheredRead, subdomainLookup } from "../../plan/gathered-read.js";
 import { historySchemas, keepsHistory } from "../../plan/history-tables.js";
-import { moneyOpPlan, moneySumPlan } from "../../plan/money-ops.js";
+import { moneyDisplayValue, moneyOpPlan, moneySumPlan } from "../../plan/money-ops.js";
 import { readsAfterDelete } from "../../plan/workflow-own-reads.js";
 import type { BoundedContextIR, DeployableIR, SystemIR, UiIR } from "../../types/loom-ir.js";
 import { entryResult } from "../../util/entry-result.js";
-import { forEachContextExpr } from "../../util/model-exprs.js";
+import { forEachContextExpr, forEachUiExpr } from "../../util/model-exprs.js";
 import { walkWorkflowStmtsDeep } from "../../util/walk.js";
 import type { LoomDiagnostic } from "./diagnostic.js";
 import type { ConstructUse } from "./target-capability-checks.js";
@@ -257,6 +257,17 @@ export const POST_FREEZE_ROWS: Readonly<Record<PostFreezeConstruct, PostFreezeRo
         const zero = expr.kind === "call" && expr.moneyZero === true;
         const sum = expr.kind === "method-call" && moneySumPlan(expr) !== undefined;
         if (zero || sum) uses.push({ what: source, source, origin: expr.origin });
+      });
+      return uses;
+    },
+  },
+  "expr:moneyDisplay@ui": {
+    label: "`Money(m)` over a built-in `Money`",
+    ui: (ui) => {
+      const uses: ConstructUse[] = [];
+      forEachUiExpr(ui, ({ expr, source }) => {
+        if (expr.kind === "call" && moneyDisplayValue(expr))
+          uses.push({ what: source, source, origin: expr.origin });
       });
       return uses;
     },

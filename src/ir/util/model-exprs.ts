@@ -734,6 +734,11 @@ export function forEachContextExpr(ctx: BoundedContextIR, visit: ExprVisitor): v
   visitContext(ctx, visit);
 }
 
+/** Every expression a ui holds (pages, components, stores, menu, …), deep. */
+export function forEachUiExpr(ui: UiIR, visit: ExprVisitor): void {
+  visitUi(ui, ui.name, visit);
+}
+
 export function forEachModelExpr(model: LoomModel, visit: ExprVisitor): void {
   for (const sys of model.systems) visitSystem(sys, visit);
   for (const c of model.contexts) visitContext(c, visit);

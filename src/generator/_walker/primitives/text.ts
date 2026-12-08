@@ -3,6 +3,7 @@
 // renders through the active design pack; KeyValueRow recurses into a
 // value child via the shared `walk`.
 
+import { moneyDisplayValue } from "../../../ir/plan/money-ops.js";
 import type { ExprIR, TypeIR } from "../../../ir/types/loom-ir.js";
 import { isMoneyLocaleFormatCall } from "../../../ir/util/money-locale-format.js";
 import { rowShapeByKey } from "../../_frontend/optional-member.js";
@@ -120,16 +121,20 @@ export function emitMoney(
 ): string {
   void depth;
   const value = namedArgValue(call, "value") ?? positionalArgs(call)[0];
-  const valueExpr = value ? emitExpr(value, ctx) : "0";
-  const currency = stringNamed(call, "currency");
+  // A built-in `Money` value shows its amount with its own currency code.
+  const moneyValue = moneyDisplayValue(call);
+  const moneyText = moneyValue ? emitExpr(moneyValue, ctx) : undefined;
+  const valueExpr = moneyText ? `${moneyText}.amount` : value ? emitExpr(value, ctx) : "0";
+  const currency = moneyText ? undefined : stringNamed(call, "currency");
   const decimals = numericNamed(call, "decimals");
   const localeFormat = moneyLocaleFormat(call);
   const currencyLit = currency !== undefined ? JSON.stringify(currency) : "";
   const decimalsLit = decimals !== undefined ? String(decimals) : "";
   return renderPrimitive(ctx, "primitive-money", {
     valueExpr,
-    hasCurrency: currency !== undefined,
-    currency: currencyLit,
+    hasCurrency: currency !== undefined || moneyText !== undefined,
+    currency: moneyText ? `${moneyText}.currency` : currencyLit,
+    currencyDynamic: moneyText !== undefined,
     hasDecimals: decimals !== undefined,
     decimals: decimalsLit,
     hasLocaleFormat: localeFormat,
@@ -139,7 +144,7 @@ export function emitMoney(
     // The positional tail the call-style packs append to `formatMoney(value…)`:
     // `(currency?, decimals?, localized?)`, trimmed of trailing gaps.
     moneyTail: positionalTail([
-      currency !== undefined ? currencyLit : undefined,
+      moneyText ? `${moneyText}.currency` : currency !== undefined ? currencyLit : undefined,
       decimals !== undefined ? decimalsLit : undefined,
       localeFormat ? "true" : undefined,
     ]),

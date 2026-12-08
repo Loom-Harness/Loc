@@ -59,3 +59,13 @@ export function moneySumPlan(
     zero: zeroAt >= 0 ? e.args[zeroAt] : undefined,
   };
 }
+
+/** The built-in `Money` a `Money(m)` page display call reads, or undefined
+ *  when its value is not one (a `money` amount, which `Money(x, currency: …)`
+ *  formats). */
+export function moneyDisplayValue(call: Extract<ExprIR, { kind: "call" }>): ExprIR | undefined {
+  if (call.name !== "Money") return undefined;
+  const named = call.argNames?.indexOf("value") ?? -1;
+  const value = named >= 0 ? call.args[named] : call.args.find((_, i) => !call.argNames?.[i]);
+  return value && isMoneyType(bodyTypeOf(value)) ? value : undefined;
+}
