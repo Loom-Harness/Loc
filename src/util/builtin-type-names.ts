@@ -20,13 +20,7 @@
 /** Built-in names that stand in a type position (`f: File`,
  *  `int or ParseError`).  The ones the grammar spells as keywords of
  *  `PrimitiveType` are `BUILTIN_TYPE_KEYWORDS`. */
-export const BUILTIN_TYPE_NAMES = [
-  "File",
-  "AuditEntry",
-  "bytes",
-  "ParseError",
-  "EventMeta",
-] as const;
+export const BUILTIN_TYPE_NAMES = ["File", "AuditEntry", "bytes", "ParseError"] as const;
 
 /** The built-in type names that are keywords of the `PrimitiveType` rule. */
 export const BUILTIN_TYPE_KEYWORDS = ["File", "AuditEntry"] as const;
