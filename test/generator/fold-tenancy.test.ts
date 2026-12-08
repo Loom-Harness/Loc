@@ -75,7 +75,7 @@ describe("node (drizzle): tenant-scoped fold", async () => {
     const fold = between(projections, "export async function foldPaidIntoTotals", "\n}\n");
     expect(fold).toContain("const __origin = currentEventOrigin();");
     expect(fold).toContain("if (__tenant == null) return;");
-    expect(fold).toContain("await loadTotals(db, __key, __tenant)");
+    expect(fold).toContain("await loadTotals(__db, __key, __tenant)");
     expect(fold).toContain("?? { acct: __key, tenantId: __tenant, paid: 0, deposited: 0 }");
     expect(projections).toContain(
       "onConflictDoUpdate({ target: [schema.totalses.tenantId, schema.totalses.acct], set: state })",
