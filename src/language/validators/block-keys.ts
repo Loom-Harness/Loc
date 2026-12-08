@@ -112,10 +112,14 @@ const COMMA_BLOCKS: ReadonlySet<string> = new Set([
   "Deployable",
 ]);
 
+/** A projection's members end where its query clauses begin; their commas are list commas. */
+const QUERY_CLAUSES: ReadonlySet<string> = new Set(["from", "where", "group", "select"]);
+const NO_STOP: ReadonlySet<string> = new Set();
+
 /** For each boundary between two consecutive members of the block, whether a
  *  comma separates them.  A member is a nested composite node, or a `key:`
  *  clause (a leaf followed by `:`) at the block's own depth. */
-function separatorFlags(block: CstNode): boolean[] {
+function separatorFlags(block: CstNode, stopAt: ReadonlySet<string>): boolean[] {
   let cur: CstNode = block;
   // The rule's own composite may wrap a single child spanning the same text.
   while (isCompositeCstNode(cur) && cur.content.length === 1 && isCompositeCstNode(cur.content[0]!))
@@ -132,7 +136,8 @@ function separatorFlags(block: CstNode): boolean[] {
     const c = children[i]!;
     const t = c.text;
     if (isCompositeCstNode(c)) {
-      if (depth === 0) {
+      // A composite right after `:` is a clause's value, not a member.
+      if (depth === 0 && children[i - 1]?.text !== ":") {
         if (members > 0) flags.push(comma);
         members++;
         comma = false;
@@ -144,6 +149,7 @@ function separatorFlags(block: CstNode): boolean[] {
       if (depth === 0) break;
       depth--;
     } else if (depth === 0) {
+      if (stopAt.has(t)) break;
       if (t === ",") comma = true;
       else if (children[i + 1]?.text === ":") {
         if (members > 0) flags.push(comma);
@@ -180,7 +186,10 @@ export function checkBlockKeys(model: Model, accept: ValidationAcceptor): void {
       }
     }
     if (COMMA_BLOCKS.has(node.$type) && node.$cstNode) {
-      const flags = separatorFlags(node.$cstNode);
+      const flags = separatorFlags(
+        node.$cstNode,
+        node.$type === "Projection" ? QUERY_CLAUSES : NO_STOP,
+      );
       if (flags.includes(true) && flags.includes(false)) {
         accept("warning", diagMessage("loom.block-comma-mixed", { block: node.$type }), {
           node,
