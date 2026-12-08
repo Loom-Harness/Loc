@@ -150,7 +150,7 @@ describe("event origin rides the outbox row and the envelope (ruling D1, item 3d
   });
 
   describe("python", () => {
-    it("app/auth/user.py: origin snapshot, origin → system principal, the delivery frame", async () => {
+    it("app/platform/auth/user.py: origin snapshot, origin → system principal, the delivery frame", async () => {
       const u = get(await gen("python"), "ship_api/app/platform/auth/user.py");
       expect(u).toContain("def current_event_origin() -> dict[str, str | None] | None:");
       expect(u).toContain(

@@ -7,7 +7,7 @@ same compilation units that hold the model's types. A domain type of the same
 name gives one simple name two bindings: `aggregate Page` beside Spring Data's
 `Page`, `aggregate Request` beside FastAPI's `Request`, `valueobject Promise`
 beside the TypeScript global, `aggregate Errors` beside the generated module
-`app/domain/errors.py`. Spell such names around per backend, or refuse them?
+`app/kernel/errors.py`. Spell such names around per backend, or refuse them?
 
 **Decision.** **Refuse what no emitter can spell around, identically on
 every target; spell around everything else.** A declaration that becomes a

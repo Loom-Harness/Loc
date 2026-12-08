@@ -143,7 +143,7 @@ describe("loom.resource-op-outside-workflow — the gate", () => {
   //   TS     — `domain/services.ts:6` gets `(await salesFiles$list(…))` inside
   //       a non-async `export function`, in a file importing no resource
   //       client → TS1308 + TS2304.
-  //   Python — `app/domain/services/archiver.py:9` gets the same `await` in a
+  //   Python — `app/<context>/domain.py:9` gets the same `await` in a
   //       bare `def` → SyntaxError + F821.
   // ---------------------------------------------------------------------
   it("flags a LET-BOUND resource-op in a domainService operation body", async () => {

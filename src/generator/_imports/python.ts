@@ -356,8 +356,8 @@ function renderBlock(symbols: readonly ImportSymbol[]): string[] {
   return out;
 }
 
-/** The dotted module a project-relative path defines (`app/domain/ids.py`
- *  → `app.domain.ids`, `app/x/__init__.py` → `app.x`). */
+/** The dotted module a project-relative path defines (`app/<context>/contracts.py`
+ *  → `app.<context>.contracts`, `app/x/__init__.py` → `app.x`). */
 export function moduleOfPath(path: string): string {
   return path
     .replace(/\.py$/, "")

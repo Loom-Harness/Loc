@@ -9,7 +9,7 @@
 //   - `language`: a language-level global every module sees and the emitted
 //     code calls (the TypeScript `Promise`), which no emitter can re-spell;
 //   - `generated`: a generated type, module file or member the model's types
-//     share a namespace with (`app/domain/errors.py` beside a domain `Errors`,
+//     share a namespace with (`app/kernel/errors.py` beside a domain `Errors`,
 //     the .NET factory member `Create`);
 //   - `import-style`: a name an emitter still spells bare where it could alias
 //     it — parked work, so the entry carries an expiring `deferral`.

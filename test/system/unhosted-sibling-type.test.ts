@@ -6,7 +6,7 @@
 // and declared neither:
 //
 //   node    domain/value-objects.ts empty → TS2306 "is not a module"
-//   python  app/domain/value_objects.py without Addr / Kind → mypy attr-defined
+//   python  app/<context>/contracts.py without Addr / Kind → mypy attr-defined
 //   java    no Kind.java / Addr.java → javac "cannot find symbol"
 //   .NET    no Domain/Enums/Kind.cs, Domain/ValueObjects/Addr.cs → CS0246
 //   elixir  clm_response.ex names Schemas.Kind / $ref Addr; neither module

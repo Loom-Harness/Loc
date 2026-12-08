@@ -60,7 +60,7 @@ system R {
 `;
 
 // Both contexts on one deployable: python merges the hosted contexts, so the
-// sibling enum is declared in this service's `app/domain/value_objects.py`.
+// sibling enum is declared in this service's `app/<context>/contracts.py`.
 const SRC = src(
   "deployable api { platform: python, contexts: [A, B], dataSources: [a, b], port: 3000 }",
 );

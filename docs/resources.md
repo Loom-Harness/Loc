@@ -468,7 +468,7 @@ eviction is logged (`cache_unavailable`) and expires at its ttl.
 | node | `ioredis` / a bounded `Map` with expiry (`cache/by-id-cache.ts`) | `save` / `delete` of every repository class, wrapped once at `createApp` |
 | .NET | `StackExchange.Redis` / a bounded `ConcurrentDictionary` with expiry (`Infrastructure/Caching/ByIdCache.cs`) | a `DispatchProxy` decorator over `I<Agg>Repository`, registered in DI |
 | Java | Lettuce / a bounded `ConcurrentHashMap` with expiry (`config/ByIdCaches.java`) | the repository's `save` / `delete`, after commit when a transaction is active |
-| Python | `redis.asyncio` / a bounded dict with expiry (`app/by_id_cache.py`) | the repository's `save` / `delete`, wrapped at app startup |
+| Python | `redis.asyncio` / a bounded dict with expiry (`app/host/by_id_cache.py`) | the repository's `save` / `delete`, wrapped at app startup |
 | Phoenix | `Redix` / a bounded ETS table with expiry (`lib/<app>/by_id_cache.ex`) | the repository's insert / update / delete, after commit through `PostCommit` |
 
 A backend that sends an `ETag` on `GET /{id}` (node) stores it in the
@@ -578,7 +578,7 @@ name cannot drift.
 ### What gets generated
 
 The caller gets one typed function **per operation the callee actually mounts**,
-in a module of its own (`resources/api-clients.ts`, `app/resources/api_clients.py`,
+in a module of its own (`resources/api-clients.ts`, `app/platform/resources/api_clients.py`,
 `Resources/ApiClients.cs`, …):
 
 ```ts
@@ -612,7 +612,7 @@ is a compile error in your `.ddd`, not a runtime `undefined`.
 | | client module | boundary check |
 |---|---|---|
 | hono | `resources/api-clients.ts` | `zod.parse` |
-| python | `app/resources/api_clients.py` | pydantic `model_validate` |
+| python | `app/platform/resources/api_clients.py` | pydantic `model_validate` |
 | .NET | `Resources/ApiClients.cs` | `JsonSerializer` + null guard |
 | java | `ApiClients.java` | Jackson 3 `readValue` |
 | phoenix | `<App>.Resources.ApiClients` | atom-key projection of the wire shape |
