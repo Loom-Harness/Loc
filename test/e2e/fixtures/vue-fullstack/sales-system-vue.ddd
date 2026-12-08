@@ -14,6 +14,10 @@
 // widening every design-pack build of the playground corpus.  The expected
 // rendered texts come from test/behavioral/numeric-ui-contract.mjs, and
 // numeric-ui-legs.test.ts ratchets this file against that table.
+//
+// Listed known difference of this frozen target (#7115): the Vuetify currency
+// select is virtualized, so the page object cannot reach a named currency
+// option; the UI creates below leave `currency` at its form default.
 
 requirement US-001 {
   type: UserStory
@@ -206,7 +210,7 @@ system SalesSystem {
   // under `vue-tsc` and fails only here.  The expected strings are the `vue`
   // column of test/behavioral/numeric-ui-contract.mjs — MEASURED, not guessed.
   test e2e "a product's numeric fields survive the UI round-trip" against webApp {
-    let prod = ui.products.create({ sku: "NUM-WIDGET", price: { amount: money("1.00"), currency: "USD" }, listPrice: money("98.7600"), weight: 1.25, stock: 4242, barcode: 1234567890123456 })
+    let prod = ui.products.create({ sku: "NUM-WIDGET", price: { amount: money("1.00") }, listPrice: money("98.7600"), weight: 1.25, stock: 4242, barcode: 1234567890123456 })
     let read = ui.products.getById(prod)
     // "98.7600", the wire's own digits: the backend returns the fixed-scale
     // string, the read schema's decimal.js value keeps that scale in its own
@@ -220,7 +224,7 @@ system SalesSystem {
   }
 
   test e2e "place and confirm an order through the UI" against webApp verifies TC-003 {
-    let prod = ui.products.create({ sku: "UI-WIDGET", price: { amount: money("5.00"), currency: "USD" }, listPrice: money("5.0000"), weight: 0.50, stock: 3, barcode: 1234567890123457 })
+    let prod = ui.products.create({ sku: "UI-WIDGET", price: { amount: money("5.00") }, listPrice: money("5.0000"), weight: 0.50, stock: 3, barcode: 1234567890123457 })
     let cust = ui.customers.create({ name: "UI Buyer", email: "ui@buyer.test" })
     let ord = ui.orders.create({ customerId: cust.id, status: "Draft", placedAt: "2024-01-01T00:00:00Z" })
     ui.orders.addLine(ord, { productId: prod.id, qty: 2 })
