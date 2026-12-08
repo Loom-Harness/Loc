@@ -80,7 +80,8 @@ describe("B-A3a — a value-object workflow-state field agrees with its columns"
     expect(row).toContain(
       "        self.alt_amount = (value.amount if value is not None else None)",
     );
-    expect(schema).toMatch(/from app\.\w+\.(?:contracts|domain) import Addr, Currency, Geo, Money/);
+    expect(schema).toContain("from app.kernel.value_objects import Currency, Money");
+    expect(schema).toMatch(/from app\.\w+\.(?:contracts|domain) import Addr, Geo/);
     expect(schema).toContain("from app.platform.db.wire import required");
   });
 
