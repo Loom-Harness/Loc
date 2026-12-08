@@ -50,7 +50,7 @@ system DaisyuiPack {
     design: daisyui
     contexts: [Sales, Shopping]
     dataSources: [salesState, shoppingState]
-    serves: SalesApi, ShoppingApi
+    serves: [SalesApi, ShoppingApi]
     ui: SalesAdmin
     port: 4000
   }

@@ -39,7 +39,7 @@ system InventorySystem {
       // the dispatcher wires its create/on reactors (which append to the
       // saga's stream).
       channel Reservations {
-        carries: ItemReserved, ReservationRecorded
+        carries: [ItemReserved, ReservationRecorded]
         delivery: broadcast
         retention: ephemeral
       }

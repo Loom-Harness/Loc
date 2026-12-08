@@ -59,7 +59,7 @@ ${channel}
 
 const BROADCAST = `
     channel Lifecycle {
-      carries: OrderPlaced, ShipmentRequested
+      carries: [OrderPlaced, ShipmentRequested]
       delivery: broadcast
       retention: ephemeral
     }
@@ -67,7 +67,7 @@ const BROADCAST = `
 
 const QUEUE = `
     channel Lifecycle {
-      carries: OrderPlaced, ShipmentRequested
+      carries: [OrderPlaced, ShipmentRequested]
       delivery: queue
       retention: ephemeral
     }
@@ -141,7 +141,7 @@ system TenantShop {
       repository Plans for Plan { }
       event OrderPlaced { order: Order id, at: datetime }
       event PlanPublished { plan: Plan id, at: datetime }
-      channel Lifecycle { carries: OrderPlaced, PlanPublished  delivery: broadcast  retention: ephemeral }
+      channel Lifecycle { carries: [OrderPlaced, PlanPublished]  delivery: broadcast  retention: ephemeral }
     }
     context Accounts {
       aggregate Organization with crudish { name: string }

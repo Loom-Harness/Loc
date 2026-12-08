@@ -263,7 +263,7 @@ describe("builder lossless edits — deployable bindings", () => {
       SRC,
       setDeployableServes(SRC, "api", ["SalesApi", "AdminApi"]),
       ["    serves: SalesApi"],
-      ["    serves: SalesApi, AdminApi"],
+      ["    serves: [SalesApi, AdminApi]"],
     );
   });
 

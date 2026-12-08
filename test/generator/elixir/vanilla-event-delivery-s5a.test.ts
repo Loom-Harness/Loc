@@ -67,7 +67,7 @@ system FulfillmentSys {
       event ShipmentRequested { order: Order id, at: datetime }
 
       channel Lifecycle {
-        carries: OrderPlaced, ShipmentRequested
+        carries: [OrderPlaced, ShipmentRequested]
         delivery: broadcast
         retention: ephemeral
       }
@@ -156,7 +156,7 @@ system FulfillmentSys {
       event ShipmentRequested { order: Order id, at: datetime }
 
       channel Lifecycle {
-        carries: OrderPlaced, ShipmentRequested
+        carries: [OrderPlaced, ShipmentRequested]
         delivery: broadcast
         retention: ephemeral
       }
@@ -249,7 +249,7 @@ system Durable {
       }
       repository Orders for Order { }
       channel Lifecycle {
-        carries: OrderPlaced, OrderSettled
+        carries: [OrderPlaced, OrderSettled]
         delivery: broadcast
         retention: log
       }

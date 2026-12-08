@@ -395,7 +395,7 @@ system S {
       repository Shipments for Shipment { }
       event OrderPlaced { order: Order id, at: datetime }
       event ShipmentRequested { shipment: Shipment id, order: Order id, at: datetime }
-      channel Lifecycle { carries: OrderPlaced, ShipmentRequested  delivery: broadcast  retention: ephemeral }
+      channel Lifecycle { carries: [OrderPlaced, ShipmentRequested]  delivery: broadcast  retention: ephemeral }
       workflow Fulfillment {
         orderId: Order id
         create(p: OrderPlaced) by p.order {

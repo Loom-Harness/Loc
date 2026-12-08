@@ -47,7 +47,7 @@ system MultiCtxWf {
     design: coreComponents
     contexts: [Orders, Shipments]
     dataSources: [ordersState, shipmentsState]
-    serves: SalesApi, DeliveryApi
+    serves: [SalesApi, DeliveryApi]
     port: 4000
   }
 }

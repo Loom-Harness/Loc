@@ -107,7 +107,7 @@ describe("print-structural round-trip — payload / channel / inheritance / axes
       event OrderPlaced    { at: datetime }
       event OrderEscalated { at: datetime }
       channel OrderEvents {
-        carries: OrderPlaced, OrderEscalated
+        carries: [OrderPlaced, OrderEscalated]
         delivery: broadcast
         retention: log
         key: order

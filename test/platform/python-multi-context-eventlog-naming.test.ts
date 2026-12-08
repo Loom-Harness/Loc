@@ -34,7 +34,7 @@ system MC {
       repository Jobs for Job { }
       event Started { job: Job id }
       event Ticked { job: Job id, by: int }
-      channel L { carries: Started, Ticked  delivery: broadcast  retention: ephemeral }
+      channel L { carries: [Started, Ticked]  delivery: broadcast  retention: ephemeral }
       workflow Counter eventSourced {
         jobId: Job id
         total: int

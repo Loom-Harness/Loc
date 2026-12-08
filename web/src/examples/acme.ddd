@@ -109,7 +109,7 @@ system Acme {
         platform: dotnet
         contexts: [Products, Orders]
         dataSources: [productsState, ordersState]
-        serves: CatalogApi, SalesApi
+        serves: [CatalogApi, SalesApi]
         port: 8080
     }
 

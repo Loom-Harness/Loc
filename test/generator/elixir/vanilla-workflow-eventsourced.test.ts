@@ -23,7 +23,7 @@ const SRC = `system FulfillmentSys {
         create() { }
       }
       repository Orders for Order { }
-      channel Lifecycle { carries: OrderPlaced, PaymentRegistered, FulfillmentCancelled  delivery: broadcast  retention: ephemeral }
+      channel Lifecycle { carries: [OrderPlaced, PaymentRegistered, FulfillmentCancelled]  delivery: broadcast  retention: ephemeral }
       workflow OrderFulfillment eventSourced {
         orderId: Order id
         paid: int

@@ -23,7 +23,7 @@ system Sales {
         apply(e: Fulfilled) { status := "fulfilled" }
       }
       repository Orders for Order { }
-      channel Lifecycle { carries: OrderPlaced, Fulfilled  delivery: broadcast  retention: ephemeral }
+      channel Lifecycle { carries: [OrderPlaced, Fulfilled]  delivery: broadcast  retention: ephemeral }
       workflow Tracking {
         orderId: Order id
         attempts: int

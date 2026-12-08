@@ -64,7 +64,7 @@ system Ops {
         }
       }
       repository WorkOrders for WorkOrder { }
-      channel WorkOrderLifecycle { carries: WorkOrderCompleted, WorkOrderCancelled  delivery: broadcast  retention: ephemeral }
+      channel WorkOrderLifecycle { carries: [WorkOrderCompleted, WorkOrderCancelled]  delivery: broadcast  retention: ephemeral }
     }
     context Notify {
       aggregate Notification with crudish {

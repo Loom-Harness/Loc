@@ -194,7 +194,7 @@ deployable api {
     platform: dotnet
     contexts: [Products, Orders, Customers]
     dataSources: [productsState, ordersState, customersState]
-    serves: CatalogApi, SalesApi, CustomerMgmtApi
+    serves: [CatalogApi, SalesApi, CustomerMgmtApi]
     port: 8080
 }
 
@@ -202,7 +202,7 @@ deployable catalogWeb {
     platform: node
     contexts: [Products, Customers]
     dataSources: [productsState, customersState]
-    serves: CatalogApi, CustomerMgmtApi
+    serves: [CatalogApi, CustomerMgmtApi]
     port: 3000
 }
 
@@ -210,7 +210,7 @@ deployable catalogApi {
     platform: dotnet
     contexts: [Products, Customers]
     dataSources: [productsState, customersState]
-    serves: CatalogApi, CustomerMgmtApi
+    serves: [CatalogApi, CustomerMgmtApi]
     port: 8081
 }
 

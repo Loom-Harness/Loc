@@ -64,7 +64,7 @@ system TenantClaimName {
       // `type`-only ticket when the tenant key can't be derived.
       event InvoiceReminderSent { note: string  at: datetime }
       channel Lifecycle {
-        carries: InvoiceIssued, InvoiceReminderSent
+        carries: [InvoiceIssued, InvoiceReminderSent]
         delivery: broadcast
         retention: ephemeral
       }

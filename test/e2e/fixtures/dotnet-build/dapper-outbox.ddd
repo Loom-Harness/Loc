@@ -47,7 +47,7 @@ system DapperOutbox {
       // A DURABLE channel routes its events through the outbox + at-least-once
       // relay (retention: log).
       channel Lifecycle {
-        carries: OrderPlaced, ShipmentRequested, Reconciled
+        carries: [OrderPlaced, ShipmentRequested, Reconciled]
         delivery: queue
         retention: log
       }

@@ -508,7 +508,7 @@ function printDeployable(node: Deployable): string {
   // D-REALIZATION-AXES: `platform: <p>` may carry an optional `{ … }` block
   // holding the `persistence:` axis.  Print the block only when it is set
   // (bare `platform: dotnet` otherwise).
-  const platformLine = `platform: ${enumOrString(node.platform, PLATFORM_KEYWORDS)}`;
+  const platformLine = `platform: ${enumOrString(node.platform ?? "", PLATFORM_KEYWORDS)}`;
   const persistence = node.persistence;
   const items: string[] = [
     persistence ? block(platformLine, () => [`persistence: ${persistence}`]) : platformLine,
@@ -906,7 +906,7 @@ function printChannelSource(node: import("../generated/ast.js").ChannelSource): 
 }
 
 function printTimerSource(node: import("../generated/ast.js").TimerSource): string {
-  const items: string[] = [`for: ${node.event.$refText}`];
+  const items: string[] = [`for: ${node.event?.$refText ?? ""}`];
   // STRING props (cron / timezone) had their delimiters stripped by Langium —
   // re-quote on emission.  `every` is a DURATION token, printed verbatim.
   if (node.cron) items.push(`cron: ${JSON.stringify(node.cron)}`);

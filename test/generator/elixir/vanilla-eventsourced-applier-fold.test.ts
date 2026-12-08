@@ -114,7 +114,7 @@ const WF_SRC = `system EsFoldWf {
         create() { }
       }
       repository Orders for Order { }
-      channel Lifecycle { carries: OrderPlaced, LineAdded, Refunded  delivery: broadcast  retention: ephemeral }
+      channel Lifecycle { carries: [OrderPlaced, LineAdded, Refunded]  delivery: broadcast  retention: ephemeral }
       workflow OrderFulfillment eventSourced {
         orderId: Order id
         skus: string[]

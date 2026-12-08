@@ -129,7 +129,7 @@ system DevPlatform {
             event CatalogSweepTick { project: Project id, at: datetime }
 
             // Channel — the event-transport contract carrying a context's events.
-            channel ProjectEvents { carries: ProjectArchived, CatalogSweepTick }
+            channel ProjectEvents { carries: [ProjectArchived, CatalogSweepTick] }
 
             // Payload family (PayloadDecl record forms) — the four sugar
             // keywords carry intent over the same record shape.
@@ -807,7 +807,7 @@ system DevPlatform {
         platform: node
         contexts: [Catalog, Builds, People]
         dataSources: [catalogState, buildsState, peopleState, catalogCache]
-        serves: ProjectsApi, DeliveryApi, AccountsApi
+        serves: [ProjectsApi, DeliveryApi, AccountsApi]
         port: 3000
         auth: required
     }

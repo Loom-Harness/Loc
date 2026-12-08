@@ -98,7 +98,7 @@ system SourceMapDemo {
       }
 
       channel Lifecycle {
-        carries: OrderPlaced, PaymentTaken
+        carries: [OrderPlaced, PaymentTaken]
       }
 
       // Correlated (by) deliberately: Java's dispatcher silently skips

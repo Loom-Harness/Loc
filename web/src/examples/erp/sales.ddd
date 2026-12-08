@@ -185,7 +185,7 @@ subdomain Sales {
     // ── Channel — the publisher-side transport contract for this
     // context's events; bound to the Kafka bus by `salesBus` (system scope).
     channel SalesEvents {
-      carries: SalesOrderConfirmed, SalesOrderFulfilled
+      carries: [SalesOrderConfirmed, SalesOrderFulfilled]
       delivery: broadcast
       retention: log
       key: order

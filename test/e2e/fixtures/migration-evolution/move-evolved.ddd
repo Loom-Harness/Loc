@@ -37,7 +37,7 @@ system MoveEvo {
     platform: __PLATFORM__
     contexts: [A, B]
     dataSources: [aState, bState, bLog]
-    serves: NotesApi, ArchiveApi
+    serves: [NotesApi, ArchiveApi]
     port: 4000
   }
 }

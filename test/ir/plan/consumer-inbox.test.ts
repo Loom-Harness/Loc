@@ -30,7 +30,7 @@ system Acme {
       repository Orders for Order {}
       published event OrderPlaced { order: Order id }
       published event OrderCancelled { order: Order id }
-      channel Lifecycle { carries: OrderPlaced, OrderCancelled delivery: queue retention: work }
+      channel Lifecycle { carries: [OrderPlaced, OrderCancelled] delivery: queue retention: work }
       projection Book keyed by order {
         order: Order id
         n: int

@@ -99,7 +99,7 @@ system FulfillmentSystem {
       // partitioned stream; `key` is the ordering/partition field.
       // `channelSource` (system scope, below) binds it to a storage.
       channel OrderEvents {
-        carries: OrderPlaced, OrderEscalated
+        carries: [OrderPlaced, OrderEscalated]
         delivery: broadcast
         retention: log
         key: order

@@ -24,9 +24,20 @@ export const segments = [
   "top",
   "foreign",
   "published",
+  "block",
 ] as const;
 
 export const messages = {
+  // ----------------------------------------------------------------------
+  // src/language/validators/block-keys.ts
+  // ----------------------------------------------------------------------
+  "loom.block-key-missing": (p: { block: unknown; key: unknown }) =>
+    `This ${p.block} has no '${p.key}:' clause.  Its clauses may come in any order, but '${p.key}:' is required.`,
+  "loom.block-key-duplicate": (p: { block: unknown; key: unknown }) =>
+    `This ${p.block} sets '${p.key}:' more than once.  Keep one.`,
+  "loom.block-comma-mixed": (p: { block: unknown }) =>
+    `This ${p.block} puts a comma after some members and not after others.  The comma between members is optional; use it after every member or after none.`,
+
   // ----------------------------------------------------------------------
   // src/language/validators/builder-call.ts
   // ----------------------------------------------------------------------

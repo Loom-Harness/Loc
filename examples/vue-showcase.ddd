@@ -289,7 +289,7 @@ system AcmeVue {
         platform: dotnet
         contexts: [Products, Orders, Customers]
         dataSources: [productsState, ordersState, customersState]
-        serves: CatalogApi, SalesApi, CustomerMgmtApi
+        serves: [CatalogApi, SalesApi, CustomerMgmtApi]
         port: 8080
     }
 

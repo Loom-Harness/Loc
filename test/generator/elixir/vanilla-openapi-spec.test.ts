@@ -287,7 +287,7 @@ system S {
       repository Shipments for Shipment
       event OrderPlaced { order: Order id }
       event ShipmentRequested { shipment: Shipment id, order: Order id }
-      channel L { carries: OrderPlaced, ShipmentRequested  delivery: broadcast  retention: ephemeral }
+      channel L { carries: [OrderPlaced, ShipmentRequested]  delivery: broadcast  retention: ephemeral }
       workflow OrderFulfillment { orderId: Order id  attempts: int
         create(p: OrderPlaced) by p.order { let s = Shipment.create(orderRef: p.order, status: "P") emit ShipmentRequested { shipment: s.id, order: p.order } }
         on(s: ShipmentRequested) by s.order { let sh = Shipments.get(s.shipment) sh.mark() } }
