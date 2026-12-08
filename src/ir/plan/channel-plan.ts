@@ -126,7 +126,7 @@ export function listenerDurableEvents(
   contexts: readonly BoundedContextIR[],
   system?: ChannelPlanSystem,
 ): ReadonlySet<string> {
-  if (!system || !backendListenersDurable(system.deployable.platform)) {
+  if (!system || !backendListenersDurable(system.deployable.platform, system.deployable.persistence)) {
     return new Set();
   }
   const brokerEvents = new Set(

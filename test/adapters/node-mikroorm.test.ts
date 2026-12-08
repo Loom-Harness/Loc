@@ -1656,10 +1656,8 @@ describe("mikroorm — workflow (saga) correlation store is persistence-neutral"
     expect(wf).not.toContain("NodePgDatabase");
     expect(wf).not.toMatch(/\bschema\./);
     // The correlation store runs on the EntityManager + Row entity.
-    // The reactors are listeners, outbox-delivered on node, so the relay's
-    // `LockMode` and the outbox row ride the same imports.
-    expect(wf).toContain('import { EntityManager, LockMode } from "@mikro-orm/postgresql";');
-    expect(wf).toContain('import { OrderFulfillmentRow, LoomOutboxRow } from "./entities";');
+    expect(wf).toContain('import { EntityManager } from "@mikro-orm/postgresql";');
+    expect(wf).toContain('import { OrderFulfillmentRow } from "./entities";');
     expect(wf).toContain("await db.findOne(OrderFulfillmentRow, { orderId: key });");
     expect(wf).toContain("await db.upsert(OrderFulfillmentRow, state);");
   });
@@ -1668,7 +1666,7 @@ describe("mikroorm — workflow (saga) correlation store is persistence-neutral"
     const { files } = await emit(SAGA_SRC);
     const httpIndex = files.get("api/host/app.ts")!;
     expect(httpIndex).toContain(
-      'import { createInProcessDispatcher, createOutboxDispatcher, workflowsRoutes } from "./workflows";',
+      'import { createInProcessDispatcher, workflowsRoutes } from "./workflows";',
     );
     // The in-process dispatcher is the DEFAULT `events`, which is what makes the
     // saga cascade fire without boot-side wiring.  It is now wrapped in the
@@ -1677,9 +1675,8 @@ describe("mikroorm — workflow (saga) correlation store is persistence-neutral"
     // matches drizzle's instead of being a mikro-only shape.  The assertion still
     // pins the same fact (the cascade's dispatcher is the default); it just no
     // longer pins the ABSENCE of the tee.
-    // The reactors are listeners, outbox-delivered on node: the outbox wraps it.
     expect(httpIndex).toContain(
-      "events: DomainEventDispatcher = createOutboxDispatcher(db, realtimeTee(createInProcessDispatcher(db, { isolateReactorFailures: true }))),",
+      "events: DomainEventDispatcher = realtimeTee(createInProcessDispatcher(db, { isolateReactorFailures: true })),",
     );
   });
 });

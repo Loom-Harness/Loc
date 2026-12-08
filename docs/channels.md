@@ -136,8 +136,12 @@ deployables and brokers, not about durability. `listenerDurableEvents` names
 those events from the target's `durableListeners` fact; the plan unions them
 into the deployable's durable set, so the outbox tier, the inbox and the
 delivery rows follow from the one answer. An explicitly `ephemeral` broker
-channel stays at most once. The other four backends keep the inline at-most-once
-delivery for an event no durable channel carries: this is a known difference.
+channel stays at most once. A relayed listener runs at the isolation its
+workflow declares, and the relay revives the drained payload to the event's
+declared field types before the listener sees it. Two known differences keep
+the inline at-most-once delivery for an event no durable channel carries: the
+other four backends, and a node deployable on `persistence: mikroorm`, whose
+relay delivers one row per event rather than one per listener.
 
 The plan also decides:
 
