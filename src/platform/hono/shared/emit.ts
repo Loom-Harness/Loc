@@ -152,7 +152,7 @@ import {
 import { polymorphicReadFor } from "../../../ir/enrich/read-scope.js";
 import { eventsKeepOriginFrame } from "../../../ir/enrich/stream-tenancy.js";
 import { anyRouteReadsIfMatch } from "../../../ir/enrich/version-check.js";
-import { codeLayout } from "../../../ir/plan/code-layout.js";
+import { codeLayout, isKernelDecl } from "../../../ir/plan/code-layout.js";
 import { handlerFor } from "../../../ir/plan/command-bus.js";
 import { anonymousRoutes, entrySurface } from "../../../ir/plan/entry-surface.js";
 import {
@@ -337,6 +337,10 @@ function domainErrorTs(domainFloorCodes: boolean): string {
   static arithmeticOverflow(): DomainError {
     return new DomainError(${JSON.stringify(wireFixedDetail("arithmetic-overflow"))}, undefined, undefined, undefined, undefined, ${JSON.stringify(wireCode("arithmetic-overflow"))});
   }
+  /** Two Money values of different currencies met (\`currency-mismatch\`). */
+  static currencyMismatch(): DomainError {
+    return new DomainError(${JSON.stringify(wireFixedDetail("currency-mismatch"))}, undefined, undefined, undefined, undefined, ${JSON.stringify(wireCode("currency-mismatch"))});
+  }
 }
 `
     : `${DOMAIN_ERROR_KIND_TS}export class DomainError extends Error {
@@ -355,6 +359,10 @@ function domainErrorTs(domainFloorCodes: boolean): string {
   /** Integer arithmetic in domain code left its declared range (RS-48). */
   static arithmeticOverflow(): DomainError {
     return new DomainError(${JSON.stringify(wireFixedDetail("arithmetic-overflow"))}, undefined, ${JSON.stringify(wireCode("arithmetic-overflow"))});
+  }
+  /** Two Money values of different currencies met (\`currency-mismatch\`). */
+  static currencyMismatch(): DomainError {
+    return new DomainError(${JSON.stringify(wireFixedDetail("currency-mismatch"))}, undefined, ${JSON.stringify(wireCode("currency-mismatch"))});
   }
 }
 `;
@@ -1288,7 +1296,7 @@ export function generateTypeScriptForContexts(
     // context declares), and the host's namespace of all of them.
     const enumOwner = new Map(
       contexts.flatMap((c) =>
-        c.enums.filter((e) => !e.systemLevel).map((e) => [e.name, c.name] as const),
+        c.enums.filter((e) => !isKernelDecl(e)).map((e) => [e.name, c.name] as const),
       ),
     );
     const ownEnums = new Set(enumOwner.keys());

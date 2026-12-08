@@ -436,7 +436,7 @@ function renderThrows(expr: ExprIR, env: Env, kind?: ThrowKindName, index = 0): 
     return [`assert ${term} = ${renderCreate(inner, env)}`];
   }
   if (inner.kind === "method-call" && isAggOp(inner, env)) {
-    // A failed `precondition` / `requires` raises the typed `<App>.GuardError`
+    // A failed `precondition` / `requires` raises the typed `<App>.Kernel.GuardError`
     // before any persist.  ONE exception type for both rungs (the `:kind` field
     // separates them) is what lets the BARE assertion stay shape-agnostic — a
     // `toThrow()` expression doesn't say which rung the op will trip.

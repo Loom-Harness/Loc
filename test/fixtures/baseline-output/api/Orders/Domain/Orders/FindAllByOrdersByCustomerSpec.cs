@@ -1,5 +1,6 @@
 // Auto-generated.
 using Ardalis.Specification;
+using Api.Kernel;
 using Api.Orders.Domain.Enums;
 using Api.Products.Contracts;
 using Api.Orders.Contracts;

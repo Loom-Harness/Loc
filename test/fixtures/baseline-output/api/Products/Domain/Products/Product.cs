@@ -7,7 +7,6 @@ using Api.Products.Contracts;
 using Api.Orders.Contracts;
 using Api.Customers.Contracts;
 using Api.Kernel;
-using Api.Products.Domain.ValueObjects;
 
 namespace Api.Products.Domain.Products;
 
@@ -29,7 +28,7 @@ public sealed class Product
     }
 
     public string Display => this.Sku;
-    public string Inspect => "Product(" + "id: " + this.Id.ToString() + ", " + "sku: " + "'" + this.Sku + "'" + ", " + "price: " + "Money(" + "amount: " + this.Price.Amount.ToString(System.Globalization.CultureInfo.InvariantCulture) + ", " + "currency: " + "'" + this.Price.Currency + "'" + ")" + ", " + "rowVersion: " + this.RowVersion.ToString(System.Globalization.CultureInfo.InvariantCulture) + ")";
+    public string Inspect => "Product(" + "id: " + this.Id.ToString() + ", " + "sku: " + "'" + this.Sku + "'" + ", " + "price: " + "Money(" + "amount: " + this.Price.Amount.ToString(System.Globalization.CultureInfo.InvariantCulture) + ", " + "currency: " + this.Price.Currency.ToString() + ")" + ", " + "rowVersion: " + this.RowVersion.ToString(System.Globalization.CultureInfo.InvariantCulture) + ")";
     public override string ToString() => Inspect;
     public void Update(string sku, Money price)
     {

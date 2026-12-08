@@ -296,7 +296,7 @@ describe("Acme e2e", () => {
   it("create a product, look it up by id against api", async () => {
     const base = ENDPOINTS.api;
     await __resetState(base);
-    const p = await __post(`${base}/api/products`, ({ sku: "WIDGET-1", price: ({ amount: 9.99, currency: "USD" }) }));
+    const p = await __post(`${base}/api/products`, ({ sku: "WIDGET-1", price: ({ amount: "9.99", currency: "USD" }) }));
     const read = await __get(`${base}/api/products/${p.id}`);
     expect(read.sku).toBe("WIDGET-1");
   });
@@ -304,7 +304,7 @@ describe("Acme e2e", () => {
   it("create then confirm an order with one line against api", async () => {
     const base = ENDPOINTS.api;
     await __resetState(base);
-    const prod = await __post(`${base}/api/products`, ({ sku: "WIDGET-2", price: ({ amount: 5.00, currency: "USD" }) }));
+    const prod = await __post(`${base}/api/products`, ({ sku: "WIDGET-2", price: ({ amount: "5.00", currency: "USD" }) }));
     const ord = await __post(`${base}/api/orders`, ({ customerId: "cust-001", status: "Draft", placedAt: "2024-01-01T00:00:00Z" }));
     await __post(`${base}/api/orders/${ord.id}/add_line`, ({ productId: prod.id, qty: 3 }));
     await __post(`${base}/api/orders/${ord.id}/confirm`, {});

@@ -41,7 +41,7 @@
             "quantity": 2,
             "sku": "WIDGET-1",
             "unitPrice": {
-              "amount": 9.99,
+              "amount": "9.9900",
               "currency": "USD"
             }
           }
@@ -95,7 +95,7 @@
               "quantity": 2,
               "sku": "WIDGET-1",
               "unitPrice": {
-                "amount": 9.99,
+                "amount": "9.9900",
                 "currency": "USD"
               }
             }

@@ -168,10 +168,7 @@ describe("M-T6.73 — an explicit route serves under API_BASE_PATH on every back
     // route sat at the root, every request to `/api/echo/hi` 404'd, so no caller
     // ever saw `respond/2`'s body.  Measured on a booted Phoenix app the moment
     // the path was fixed: `{"result":"hi"}` against node's `"hi"`.
-    const ctrl = await fileEndingWith(
-      CLEAN_SRC("elixir"),
-      "lib/d_web/controllers/a_routes_controller.ex",
-    );
+    const ctrl = await fileEndingWith(CLEAN_SRC("elixir"), "lib/d_web/a/a_routes_controller.ex");
     expect(ctrl).toContain("|> json(serialize(result))");
     expect(ctrl).not.toContain("json(%{result:");
   });

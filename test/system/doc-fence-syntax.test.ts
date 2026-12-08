@@ -59,6 +59,16 @@ const WAIVERS: readonly Waiver[] = [
     marker: "total: int = 0 provenanced",
     why: "intentional: shows the parse error next to the fix",
   },
+  {
+    doc: "docs/language.md",
+    marker: "What the toolchain provides — not written in a model:",
+    why: "intentional: shows the library the toolchain provides, which a model cannot declare",
+  },
+  {
+    doc: "docs/stdlib.md",
+    marker: "enum Currency { <the ISO 4217 codes> }",
+    why: "intentional: shows the library the toolchain provides, which a model cannot declare",
+  },
   // Stale syntax, tracked per doc.
   { doc: "docs/workflow.md", marker: "workflow transferCredit(...)", why: "#3631" },
 ];

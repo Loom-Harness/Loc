@@ -78,7 +78,7 @@ describe("vanilla LiveView operation-action bang seams (§13)", () => {
 
   it("the operation controller action maps a raised guard to 403/422 (not 500)", async () => {
     // `confirm` has `requires currentUser.role == "manager"` — its domain core
-    // raises `<App>.GuardError, kind: :forbidden` on rejection.  Without a rescue
+    // raises `<App>.Kernel.GuardError, kind: :forbidden` on rejection.  Without a rescue
     // that propagates to Phoenix's default 500; the controller action must map it
     // to 403 (requires) / 422 (precondition, RS-15), the statuses the other
     // backends return.
@@ -91,7 +91,7 @@ describe("vanilla LiveView operation-action bang seams (§13)", () => {
     // M-T6.20 — routed on the exception's `:kind` FIELD, not on the message
     // prefix.  The prefix `cond` made the detail the routing key, which is why
     // a rule's own text could not be emitted on the raise path at all.
-    expect(confirm).toContain("guard_error in Api.GuardError ->");
+    expect(confirm).toContain("guard_error in Api.Kernel.GuardError ->");
     expect(confirm).toContain("case guard_error.kind do");
     expect(confirm).toContain(":forbidden ->");
     expect(confirm).toContain(

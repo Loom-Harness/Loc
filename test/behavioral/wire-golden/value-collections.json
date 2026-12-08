@@ -20,11 +20,11 @@
         "id": "<volatile:key>",
         "lineItems": [
           {
-            "amount": 9.99,
+            "amount": "9.9900",
             "currency": "USD"
           },
           {
-            "amount": 5,
+            "amount": "5.0000",
             "currency": "USD"
           }
         ],
@@ -49,7 +49,7 @@
         "id": "<volatile:key>",
         "lineItems": [
           {
-            "amount": 7.25,
+            "amount": "7.2500",
             "currency": "USD"
           }
         ],
@@ -57,7 +57,7 @@
         "rowVersion": 2,
         "surcharges": [
           {
-            "amount": 1,
+            "amount": "1.0000",
             "currency": "USD"
           }
         ]
@@ -74,7 +74,7 @@
             "id": "<volatile:key>",
             "lineItems": [
               {
-                "amount": 7.25,
+                "amount": "7.2500",
                 "currency": "USD"
               }
             ],
@@ -82,7 +82,7 @@
             "rowVersion": 2,
             "surcharges": [
               {
-                "amount": 1,
+                "amount": "1.0000",
                 "currency": "USD"
               }
             ]

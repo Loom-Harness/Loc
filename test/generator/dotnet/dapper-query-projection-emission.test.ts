@@ -127,7 +127,7 @@ describe("Dapper query-time projection handlers", () => {
     // That sharing is the property under test here: a second copy would have
     // shipped `"40.00"` where the EF path ships `"40.0000"`.
     expect(src!).toContain(
-      "return new SalesTotalsRow(agg?.orders ?? 0, (agg?.revenue ?? 0m)" +
+      "return new SalesTotalsRow(agg?.orders ?? 0, global::System.Math.Round((agg?.revenue ?? 0m), 4, global::System.MidpointRounding.ToEven)" +
         // `(double)`, not `(decimal)`: a wire `decimal` leaves the .NET
         // response as the float64 the other four backends send (#2563), so
         // the LINQ/Dapper average crosses without narrowing.

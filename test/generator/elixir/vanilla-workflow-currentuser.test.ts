@@ -83,7 +83,7 @@ async function loadWorkflows() {
     approve: get("/workflows/approve_order.ex"),
     auto: get("/workflows/auto_confirm.ex"),
     plain: get("/workflows/plain_create.ex"),
-    controller: get("/controllers/workflows_controller.ex"),
+    controller: get("/workflows_controller.ex"),
   };
 }
 

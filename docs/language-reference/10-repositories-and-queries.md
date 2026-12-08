@@ -710,7 +710,7 @@ async def list_big(session: AsyncSession, min: Decimal, page: int, page_size: in
 ```
 == elixir
 ```elixir
-# lib/d_web/controllers/catalog_api_routes_controller.ex
+# lib/d_web/<api>/catalog_api_routes_controller.ex
 def list_big(conn, params) do
   with {:ok, page_arg} <- page_param(params, "page", 1, 1000000),
        {:ok, page_size_arg} <- page_param(params, "pageSize", 20, 500),
@@ -937,7 +937,7 @@ projection OrderVolume {
 ```ts
 const OrderVolumeResponse = OrderVolumeRow.openapi("OrderVolumeResponse");   // one object, not an array
 const [row] = await db.select({ total: count(), revenue: sum(schema.orders.total) }).from(schema.orders).where(and(eq(schema.orders.status, "Confirmed"), not(eq(schema.orders.isDeleted, true))));
-const projected = { total: Number(row?.total ?? 0), revenue: new Decimal(row?.revenue ?? 0).toFixed(4) };
+const projected = { total: Number(row?.total ?? 0), revenue: new Decimal(row?.revenue ?? 0).toFixed(4, Decimal.ROUND_HALF_EVEN) };
 ```
 == dotnet
 ```csharp
@@ -945,12 +945,12 @@ var agg = await _db.Orders.AsNoTracking().Where(o => o.Status == OrderStatus.Con
     .GroupBy(_ => 1)
     .Select(g => new { Total = g.Count(), Revenue = g.Sum(o => o.Total) })
     .FirstOrDefaultAsync(cancellationToken);
-return new OrderVolumeRow(agg?.Total ?? 0, (agg?.Revenue ?? 0m).ToString("F4", CultureInfo.InvariantCulture));
+return new OrderVolumeRow(agg?.Total ?? 0, global::System.Math.Round((agg?.Revenue ?? 0m), 4, global::System.MidpointRounding.ToEven).ToString("F4", CultureInfo.InvariantCulture));
 ```
 == java
 ```java
 Object[] r = (Object[]) entityManager.createQuery("select count(e), sum(e.total) from Order e where e.status = com.loom.d.domain.enums.OrderStatus.Confirmed").getSingleResult();
-return new OrderVolumeRow(((Number) r[0]).intValue(), r[1] == null ? "0.0000" : new java.math.BigDecimal(r[1].toString()).setScale(4, java.math.RoundingMode.HALF_UP).toPlainString());
+return new OrderVolumeRow(((Number) r[0]).intValue(), r[1] == null ? "0.0000" : new java.math.BigDecimal(r[1].toString()).setScale(4, java.math.RoundingMode.HALF_EVEN).toPlainString());
 ```
 == python
 ```python
@@ -991,7 +991,7 @@ that wants declaration order selects an explicit rank column.)
 == node
 ```ts
 const rows = await db.select({ status: schema.orders.status, orders: count(), revenue: sum(schema.orders.total) }).from(schema.orders).where(not(eq(schema.orders.isDeleted, true))).groupBy(schema.orders.status).orderBy(schema.orders.status);
-const projected = rows.map((r) => ({ status: r.status, orders: Number(r.orders ?? 0), revenue: new Decimal(r.revenue ?? 0).toFixed(4) }));
+const projected = rows.map((r) => ({ status: r.status, orders: Number(r.orders ?? 0), revenue: new Decimal(r.revenue ?? 0).toFixed(4, Decimal.ROUND_HALF_EVEN) }));
 ```
 == dotnet
 ```csharp
@@ -1098,10 +1098,10 @@ public TopRankedRow topRanked(int maxRank) {
 ```
 == elixir
 ```elixir
-# lib/d_web/controllers/query_projections_controller.ex
+# lib/d_web/<api>/query_projections_controller.ex
 case __check_find_params(params, [{"maxRank", {:integer, -2147483648, 2147483647}, true}]) do
   {:error, param_errors} ->
-    DWeb.ProblemDetails.validation_errors_response(conn, param_errors)
+    DWeb.Platform.ProblemDetails.validation_errors_response(conn, param_errors)
 
   :ok ->
     data = D.Runs.QueryProjections.TopRanked.run(__find_int(params["maxRank"]), current_user)

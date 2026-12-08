@@ -22,9 +22,9 @@
 //      for the five backends.
 //   2. THE CATALOGUE CONTRACT — the snippets are checked against the
 //      contract in `src/util/intrinsics.ts`, not against Dart's own
-//      defaults.  Two arms deliberately diverge: `round` forces
-//      away-from-zero where Dart's `.round()` rounds `.5` toward +infinity,
-//      and `floor`/`ceil` use `floorToDouble`/`ceilToDouble` — the bare
+//      defaults.  Two arms deliberately diverge: `round` is half-even
+//      (through `LoomMoney.format`) where Dart's `.round()` rounds `.5` toward
+//      +infinity, and `floor`/`ceil` use `floorToDouble`/`ceilToDouble` — the bare
 //      `num` methods return `int`, which would silently narrow `decimal`'s
 //      Dart representation (`double`, per `dart-types.ts`).  The MONEY arms
 //      of those ops route through the generated `LoomMoney` runtime instead:
@@ -97,11 +97,11 @@ describe("Flutter Dart intrinsic table — the catalogue contract", () => {
     expect(r("n", "divTrunc", "int", "2")).toBe("(n ~/ 2)");
   });
 
-  it("`round` forces AWAY-FROM-ZERO — Dart's `.round()` rounds .5 toward +infinity", () => {
-    expect(r("d", "round", "decimal", "2")).toContain(".sign * (((d).abs()");
-    expect(r("d", "round", "decimal")).toBe("(d.sign * ((d).abs()).round())");
+  it("`round` is HALF-EVEN — Dart's `.round()` rounds .5 toward +infinity", () => {
+    expect(r("d", "round", "decimal", "2")).toBe("double.parse(LoomMoney.format(d, 2))");
+    expect(r("d", "round", "decimal")).toBe("double.parse(LoomMoney.format(d, 0))");
     // MONEY diverges: it is the wire STRING here (M-T1.21), so the mode is the
-    // runtime's own BigInt rounding rather than the double sign/abs dance.
+    // runtime's own BigInt half-even rounding.
     expect(r("m", "round", "money", "2")).toBe("LoomMoney.round(m, 2)");
     expect(r("m", "round", "money")).toBe("LoomMoney.round(m)");
   });

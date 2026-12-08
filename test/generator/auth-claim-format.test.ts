@@ -130,7 +130,7 @@ print(json.dumps([verify(p) for p in cases]))
   );
 
   it("elixir: build_user decodes, and a required claim gates verify_token", async () => {
-    const auth = file(await generateSystemFiles(src("elixir")), /_web\/auth\.ex$/);
+    const auth = file(await generateSystemFiles(src("elixir")), /_web\/platform\/auth\.ex$/);
     expect(auth).toContain('customer_id: claim_as(get_claim(claims, "customerId"), :uuid)');
     expect(auth).toContain('owner: claim_as(get_claim(claims, "owner"), :uuid)');
     expect(auth).toContain('watched: claim_list(get_claim(claims, "watched"), :uuid)');
@@ -150,7 +150,7 @@ print(json.dumps([verify(p) for p in cases]))
       );
     const node = file(await generateSystemFiles(plain("node")), /auth\/oidc\.ts$/);
     const py = file(await generateSystemFiles(plain("python")), /auth\/oidc\.py$/);
-    const ex = file(await generateSystemFiles(plain("elixir")), /_web\/auth\.ex$/);
+    const ex = file(await generateSystemFiles(plain("elixir")), /_web\/platform\/auth\.ex$/);
     expect(node).not.toContain("claimAs");
     // `import re` stays: the handshake's `returnTo` rule compiles a pattern.
     expect(py).not.toContain("_claim_as");

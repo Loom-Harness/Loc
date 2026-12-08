@@ -1,5 +1,6 @@
 // Auto-generated.
 using System.ComponentModel.DataAnnotations;
+using Api.Kernel;
 using Api.Orders.Domain.Enums;
 using Api.Platform.Http;
 

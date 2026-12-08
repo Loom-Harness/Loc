@@ -173,7 +173,7 @@ export function requestComponentOwners(ctx: BoundedContextIR): RequestComponentO
  * Takes the owner LIST because the right SCOPE is the emitter's to decide, and
  * the backends genuinely differ: Hono writes one `http/workflows.ts` per
  * deployable but one routes file per aggregate, while Phoenix publishes every
- * schema into ONE `<App>Web.Api.Schemas` namespace for the whole deployable. A
+ * schema into the `<App>Web.<Api>.Schemas` / `<App>Web.Platform.Schemas` namespaces of the whole deployable. A
  * namespace that spans contexts has to be resolved across them, so a
  * context-shaped entry point would be the wrong tool there.
  *

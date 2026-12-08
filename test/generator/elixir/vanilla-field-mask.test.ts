@@ -44,7 +44,7 @@ function file(files: Map<string, string>, suffix: string): string {
 
 describe("vanilla mask unless — read redaction", () => {
   it("makes serialize/1 redact fail-closed, delegating to an unmasked serialize_unmasked/1", async () => {
-    const ctrl = file(await generateSystemFiles(SOURCE), "/controllers/p_controller.ex");
+    const ctrl = file(await generateSystemFiles(SOURCE), "/p_controller.ex");
     // serialize/1 reads the ambient principal and delegates to the raw map.
     expect(ctrl).toContain("current_user = Process.get(:current_principal)");
     expect(ctrl).toContain("wire = serialize_unmasked(record)");

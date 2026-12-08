@@ -18,14 +18,14 @@ const SRC = `
 system Banking {
   subdomain Accounts {
     context Accounts {
-      valueobject Money {
+      valueobject Cost {
         amount: decimal
         currency: string
         invariant amount >= 0
       }
       aggregate Account with crudish {
         holder: string
-        balance: Money
+        balance: Cost
       }
       repository Accounts for Account { }
       criterion AccountsByHolder(holder: string) of Account = this.holder == holder
@@ -37,12 +37,12 @@ system Banking {
       }
       // pure tier — no infrastructure; stays byte-identical.
       domainService FeeQuote {
-        operation forAmount(amount: Money): Money {
-          return Money { amount: amount.amount, currency: amount.currency }
+        operation forAmount(amount: Cost): Cost {
+          return Cost { amount: amount.amount, currency: amount.currency }
         }
       }
       workflow RegisterAccount transactional {
-        create(source: string, dest: string, balance: Money) {
+        create(source: string, dest: string, balance: Cost) {
           precondition Registration.isEmailAvailable(source)
           let acct = Account.create(holder: dest, balance: balance)
         }
@@ -146,7 +146,7 @@ describe("java generator — reading-tier domainService", () => {
     // Static utility class envelope — unchanged from the pre-rev.4 shell.
     expect(fee).toContain("public final class FeeQuote {");
     expect(fee).toContain("private FeeQuote() {");
-    expect(fee).toContain("public static Money forAmount(Money amount) {");
+    expect(fee).toContain("public static Cost forAmount(Cost amount) {");
     // No bean machinery leaks into the pure service.
     expect(fee).not.toContain("@Service");
     expect(fee).not.toContain("@Transactional");

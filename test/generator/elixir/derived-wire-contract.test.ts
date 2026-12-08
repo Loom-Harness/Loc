@@ -83,7 +83,7 @@ describe("phoenix wire — `serialize/1` ships every key the published schema re
     // list carriers, whose shapes are the create-input and the paged envelope.
     const aggNames = ["coupon", "order"];
     const schemas = aggNames.map((a) => {
-      const k = [...files.keys()].find((x) => x.endsWith(`api/schemas/${a}_response.ex`));
+      const k = [...files.keys()].find((x) => x.endsWith(`/schemas/${a}_response.ex`));
       if (!k) throw new Error(`no response schema for ${a}`);
       return k;
     });
@@ -94,7 +94,7 @@ describe("phoenix wire — `serialize/1` ships every key the published schema re
     }
     for (const schemaKey of schemas) {
       const agg = schemaKey.split("/").pop()!.replace("_response.ex", "");
-      const ctrlKey = [...files.keys()].find((k) => k.endsWith(`controllers/${agg}_controller.ex`));
+      const ctrlKey = [...files.keys()].find((k) => k.endsWith(`/${agg}_controller.ex`));
       expect(ctrlKey, `no controller for ${agg}`).toBeDefined();
       expect(
         serializeKeys(files.get(ctrlKey!)!),
@@ -105,9 +105,7 @@ describe("phoenix wire — `serialize/1` ships every key the published schema re
 
   it("projects a derived that READS another derived, inlined to the stored columns", async () => {
     const files = await generateSystemFiles(SRC);
-    const ctrl = files.get(
-      [...files.keys()].find((k) => k.endsWith("controllers/order_controller.ex"))!,
-    )!;
+    const ctrl = files.get([...files.keys()].find((k) => k.endsWith("/order_controller.ex"))!)!;
     const keys = serializeKeys(ctrl);
     expect(keys).toContain("withTax");
     expect(keys).toContain("label");
@@ -152,9 +150,7 @@ system Shop {
   }
 }
 `);
-    const ctrl = files.get(
-      [...files.keys()].find((k) => k.endsWith("controllers/order_controller.ex"))!,
-    )!;
+    const ctrl = files.get([...files.keys()].find((k) => k.endsWith("/order_controller.ex"))!)!;
     const keys = serializeKeys(ctrl);
     expect(keys).not.toContain("viaFn");
     expect(keys).not.toContain("alsoViaFn");
@@ -171,7 +167,7 @@ system Shop {
     // accepts — its own slice.  Pinned here so it is visible and so the day it
     // is fixed (or widened) this test says so.
     const schema = files.get(
-      [...files.keys()].find((k) => k.endsWith("api/schemas/order_response.ex"))!,
+      [...files.keys()].find((k) => k.endsWith("/schemas/order_response.ex"))!,
     )!;
     expect(requiredKeys(schema)).toContain("viaFn");
     expect(requiredKeys(schema)).toContain("alsoViaFn");

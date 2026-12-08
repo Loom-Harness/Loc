@@ -602,7 +602,7 @@ function primitiveMoney(c: Ctx): string {
  *  literal, or a currency code the runtime rejects, falls back to the verbatim
  *  spelling. */
 const FELIZ_LOCALE_MONEY_JS =
-  "(function(v,l,c,d){var raw=c?c+' '+v:v;var m=/^([+-]?)([0-9]+)(?:[.]([0-9]*))?/.exec(v);if(!m||m[0]!==v)return raw;var f=m[3]||'';try{var o={};if(c){o.style='currency';o.currency=c}var mn=0;if(d>=0){mn=d}else if(c){mn=new Intl.NumberFormat(l||undefined,o).resolvedOptions().minimumFractionDigits}o.minimumFractionDigits=mn;o.maximumFractionDigits=d>=0?d:Math.max(f.length,mn);return new Intl.NumberFormat(l||undefined,o).format((m[1]==='-'?'-':'')+m[2]+(f?'.'+f:''))}catch(e){return raw}})($0,$1,$2,$3)";
+  "(function(v,l,c,d){var raw=c?c+' '+v:v;var m=/^([+-]?)([0-9]+)(?:[.]([0-9]*))?/.exec(v);if(!m||m[0]!==v)return raw;var f=m[3]||'';try{var o={};if(c){o.style='currency';o.currency=c}var mn=0;if(d>=0){mn=d}else if(c){mn=new Intl.NumberFormat(l||undefined,o).resolvedOptions().minimumFractionDigits}o.minimumFractionDigits=mn;o.maximumFractionDigits=d>=0?d:Math.max(f.length,mn);o.roundingMode='halfEven';return new Intl.NumberFormat(l||undefined,o).format((m[1]==='-'?'-':'')+m[2]+(f?'.'+f:''))}catch(e){return raw}})($0,$1,$2,$3)";
 function primitiveDateDisplay(c: Ctx): string {
   const value = String(c.valueExpr ?? '""');
   return `Html.time [ prop.className "whitespace-nowrap text-sm text-base-content/70"; prop.text (string (${value})) ]`;

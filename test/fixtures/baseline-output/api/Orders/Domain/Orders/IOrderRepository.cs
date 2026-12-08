@@ -2,8 +2,8 @@
 using Api.Products.Contracts;
 using Api.Orders.Contracts;
 using Api.Customers.Contracts;
-using Api.Orders.Domain.Enums;
 using Api.Kernel;
+using Api.Orders.Domain.Enums;
 
 namespace Api.Orders.Domain.Orders;
 

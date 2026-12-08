@@ -64,12 +64,12 @@ describe("DddCompletionProvider — member access", () => {
     await expectComp({
       text: `
         context Sales {
-          valueobject Money {
+          valueobject Cost {
             amount: decimal
             currency: string
           }
           aggregate Order {
-            price: Money
+            price: Cost
             derived priceCurrency: string = this.price.<|>
           }
         }`,
@@ -145,7 +145,7 @@ describe("DddCompletionProvider — cross-reference enrichment", () => {
     await expectComp({
       text: `
         context Sales {
-          valueobject Money {
+          valueobject Cost {
             amount: decimal
             currency: string
           }
@@ -155,7 +155,7 @@ describe("DddCompletionProvider — cross-reference enrichment", () => {
         }`,
       index: 0,
       assert: (list) => {
-        const money = list.items.find((i) => i.label === "Money");
+        const money = list.items.find((i) => i.label === "Cost");
         expect(money).toBeDefined();
         expect(money!.detail).toBe("valueobject");
       },

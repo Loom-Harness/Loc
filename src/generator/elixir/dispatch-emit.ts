@@ -45,6 +45,7 @@ import { DOMAIN_NAMES, ELIXIR_RUNTIME as RT } from "../_symbols/plan.js";
 import { lineCount, type SourceMapRecorder } from "../_trace/sourcemap.js";
 import { buildPhoenixResourceModules } from "./adapters/resource-clients.js";
 import type { ElixirChannelsCfg } from "./channels-emit.js";
+import { areaNamespace, contextAreaFile, contextFile, platformModule } from "./layout.js";
 import { reactorSteps, reactorTarget, renderReactorBody } from "./reactor-target.js";
 import { type RenderCtx, renderExpr } from "./render-expr.js";
 import { type StateDefaultDecls, stateDefault, stateDefaultDecls } from "./state-default.js";
@@ -193,7 +194,7 @@ export function contextHasDispatcher(
 
 /** The saga-state module name (`<App>.<Ctx>.Workflows.<Wf>State`). */
 export function stateModule(contextModule: string, wf: WorkflowIR): string {
-  return `${contextModule}.Workflows.${N.type(wf.name)}State`;
+  return `${areaNamespace(contextModule, "workflows")}.${N.type(wf.name)}State`;
 }
 
 /** The projection read-model row module (`<App>.<Ctx>.Projections.<Proj>Row`) —
@@ -230,7 +231,7 @@ export function emitWorkflowStateSchemas(
   for (const wf of ctx.workflows) {
     if (!hasStateRow(wf)) continue;
     out.set(
-      `lib/${appName}/${ctxSnake}/workflows/${N.stem(wf.name)}_state.ex`,
+      contextAreaFile(appName, ctxSnake, "workflows", `${N.stem(wf.name)}_state.ex`),
       renderStateSchema(contextModule, wf, enumPool(ctx), valueObjectPool(ctx), schema),
     );
   }
@@ -240,7 +241,7 @@ export function emitWorkflowStateSchemas(
  *  (`<App>.<Ctx>.Workflows.<Wf>.Start<Event>` / `.On<Event>`). */
 function handlerModule(contextModule: string, sub: Subscription): string {
   const verb = sub.trigger === "on" ? "On" : "Start";
-  return `${contextModule}.Workflows.${N.type(sub.workflow.name)}.${verb}${N.type(sub.event)}`;
+  return `${areaNamespace(contextModule, "workflows")}.${N.type(sub.workflow.name)}.${verb}${N.type(sub.event)}`;
 }
 
 export function emitDispatch(
@@ -256,7 +257,7 @@ export function emitDispatch(
   sourcemap?: SourceMapRecorder,
   /** Broker channels (M-T4.4): presence widens the subscription
    *  derivation with the wired-but-foreign channels and re-routes handler
-   *  re-emits through the `<App>.Channels` tee. */
+   *  re-emits through the `<App>.Platform.Channels` tee. */
   channels?: ElixirChannelsCfg,
   extraChannels: ChannelIR[] = [],
   /** See `emitWorkflowStateSchemas`' `durable`. */
@@ -287,7 +288,7 @@ export function emitDispatch(
   const dispatchSchema = sys ? resolveContextSchema(ctx, sys) : undefined;
   for (const wf of correlationWfs.values()) {
     out.set(
-      `lib/${appName}/${ctxSnake}/workflows/${N.stem(wf.name)}_state.ex`,
+      contextAreaFile(appName, ctxSnake, "workflows", `${N.stem(wf.name)}_state.ex`),
       renderStateSchema(contextModule, wf, enumPool(ctx), valueObjectPool(ctx), dispatchSchema),
     );
   }
@@ -331,7 +332,12 @@ export function emitDispatch(
           records,
           reactionIsolation(appModule, sub, ctx, sys),
         );
-    const path = `lib/${appName}/${ctxSnake}/workflows/${N.stem(sub.workflow.name)}/${verb}_${N.stem(sub.event)}.ex`;
+    const path = contextAreaFile(
+      appName,
+      ctxSnake,
+      "workflows",
+      `${N.stem(sub.workflow.name)}/${verb}_${N.stem(sub.event)}.ex`,
+    );
     out.set(path, content);
     const construct = `${ctx.name}.${sub.workflow.name}`;
     sourcemap?.file(path, content, sub.workflow.origin, construct);
@@ -360,14 +366,19 @@ export function emitDispatch(
         : undefined,
       channels?.foreignEventModules.get(ps.event) ?? contextModule,
     );
-    const path = `lib/${appName}/${ctxSnake}/projections/${N.stem(ps.projection.name)}/on_${N.stem(ps.event)}.ex`;
+    const path = contextAreaFile(
+      appName,
+      ctxSnake,
+      "projections",
+      `${N.stem(ps.projection.name)}/on_${N.stem(ps.event)}.ex`,
+    );
     out.set(path, content);
     sourcemap?.file(path, content, ps.projection.origin, `${ctx.name}.${ps.projection.name}`);
   }
 
   // --- Dispatcher — routes each event struct to its handler(s). ----------
   out.set(
-    `lib/${appName}/${ctxSnake}/dispatcher.ex`,
+    contextFile(appName, ctxSnake, "dispatcher.ex"),
     renderDispatcher(contextModule, ctx, subs, projSubs, channels),
   );
 }
@@ -425,7 +436,7 @@ function renderStateSchema(
   const pkType = corrField && corrField.type.kind === "id" ? ectoIdType() : ":string";
   const table = workflowStateTableName(wf.name);
   // A value object is its leaf columns plus a virtual field (D-ONE-SCHEMA),
-  // as on an aggregate; `<App>.Repo.Records` composes and decomposes it.
+  // as on an aggregate; `<App>.Platform.RepoRecords` composes and decomposes it.
   const enumsByName = new Map(enums.map((e) => [e.name, e]));
   const voPools = { vos: new Map(valueObjects.map((v) => [v.name, v])), enums: enumsByName };
   const valueSpecs: string[] = [];
@@ -486,7 +497,7 @@ function renderDispatcher(
     // context's module (M-T4.4) — qualify the match accordingly.
     const evModule = channels?.foreignEventModules.get(event) ?? contextModule;
     clauses.push(
-      `  def dispatch(%${evModule}.Events.${N.type(event)}{} = event) do\n${calls.join("\n")}\n    :ok\n  end`,
+      `  def dispatch(%${areaNamespace(evModule, "events")}.${N.type(event)}{} = event) do\n${calls.join("\n")}\n    :ok\n  end`,
     );
   }
   return `# Auto-generated.
@@ -510,9 +521,9 @@ defmodule ${contextModule}.Dispatcher.AfterCommit do
   require Logger
 
   # Inside a transactional workflow the event waits for the workflow's commit
-  # (\`${contextModule.split(".")[0]}.PostCommit\`) and is dropped on its rollback.
+  # (\`${platformModule(contextModule.split(".")[0]!, "PostCommit")}\`) and is dropped on its rollback.
   def dispatch(event) do
-    ${contextModule.split(".")[0]}.PostCommit.run(fn -> deliver(event) end)
+    ${platformModule(contextModule.split(".")[0]!, "PostCommit")}.run(fn -> deliver(event) end)
   end
 
   defp deliver(event) do
@@ -638,14 +649,14 @@ function renderHandler(
 defmodule ${handlerModule(contextModule, sub)} do
   @moduledoc "${sub.trigger === "on" ? "Reactor" : "Starter"} for ${N.type(sub.event)} → ${N.type(wf.name)}."
 
-${requireLogger}  def handle(%${channels?.foreignEventModules.get(sub.event) ?? contextModule}.Events.${N.type(sub.event)}{} = event) do
+${requireLogger}  def handle(%${areaNamespace(channels?.foreignEventModules.get(sub.event) ?? contextModule, "events")}.${N.type(sub.event)}{} = event) do
     # A reactor is a per-dispatch boundary: run it in a child execution frame
     # (parent_id <- the dispatching request's scope) so its audit / provenance
     # rows record their call-structure position.  The reaction is ATOMIC
     # (workflow.md § Reactor failures): a raise / throw part-way rolls back
     # the saga-state row and every write before it, then propagates.
-    ${appModule}.RequestContext.with_child_frame(fn ->
-${bindsPrincipal ? `    current_user = ${appModule}Web.Auth.system_principal()\n\n` : ""}${pin ? `    ${pin.pre}\n` : ""}    ${appModule}.Repo.transaction(fn ->
+    ${platformModule(appModule, "RequestContext")}.with_child_frame(fn ->
+${bindsPrincipal ? `    current_user = ${appModule}Web.Platform.Auth.system_principal()\n\n` : ""}${pin ? `    ${pin.pre}\n` : ""}    ${appModule}.Repo.transaction(fn ->
 ${inner}
     end)
     end)
@@ -768,8 +779,8 @@ function renderPersistedBody(
     const load = [
       `    key = ${keyExpr}`,
       `    ${bind} =`,
-      `      case ${appModule}.Repo.Records.get(${stateMod}, key) do`,
-      `        nil -> ${appModule}.Repo.Records.insert!(%${stateMod}{${allocFields.join(", ")}})`,
+      `      case ${platformModule(appModule, "RepoRecords")}.get(${stateMod}, key) do`,
+      `        nil -> ${platformModule(appModule, "RepoRecords")}.insert!(%${stateMod}{${allocFields.join(", ")}})`,
       `        existing -> existing`,
       `      end`,
       "",
@@ -784,7 +795,7 @@ function renderPersistedBody(
   ]);
   return [
     `    key = ${keyExpr}`,
-    `    case ${appModule}.Repo.Records.get(${stateMod}, key) do`,
+    `    case ${platformModule(appModule, "RepoRecords")}.get(${stateMod}, key) do`,
     `      nil ->`,
     `        ${logCall}`,
     `        :ok`,
@@ -873,8 +884,8 @@ function renderProjectionFoldHandler(
   const cols = tenancy ? foldTenantColumns(tenancy) : undefined;
   const tenantCol = cols ? N.prop(cols.tenant.field) : "";
   const lookup = cols
-    ? `${appModule}.Repo.Records.get_by(${rowMod}, ${N.prop(corr)}: key, ${tenantCol}: tenant)`
-    : `${appModule}.Repo.Records.get(${rowMod}, key)`;
+    ? `${platformModule(appModule, "RepoRecords")}.get_by(${rowMod}, ${N.prop(corr)}: key, ${tenantCol}: tenant)`
+    : `${platformModule(appModule, "RepoRecords")}.get(${rowMod}, key)`;
   // A fresh row: the key, the tenant, and each column's starting value
   // (`foldRowSeeds`); every other column starts nil.
   const seed = [
@@ -894,10 +905,10 @@ function renderProjectionFoldHandler(
     // A fold that writes no column still binds `state` only when a step reads it.
     ...(steps.length > 0 ? [`    state = loaded`, ...stepLines] : []),
     ...(steps.length > 0 && written.length === 0 ? [`    _ = state`] : []),
-    `    {:ok, _} = ${appModule}.Repo.Records.insert_or_update(${changeset})`,
+    `    {:ok, _} = ${platformModule(appModule, "RepoRecords")}.insert_or_update(${changeset})`,
     `    :ok`,
   ];
-  const event = `%${eventModule}.Events.${N.type(on.event)}{} = event`;
+  const event = `%${areaNamespace(eventModule, "events")}.${N.type(on.event)}{} = event`;
   const args = cols ? "event, tenant" : "event";
   // A durably delivered event folds once: the consumer-inbox claim commits
   // with the row write, in one transaction.  An event dispatched inline has no
@@ -929,7 +940,7 @@ ${body.join("\n")}
       : undefined;
   const handle = cols
     ? `  def handle(${event}) do
-    origin = ${appModule}Web.Auth.current_event_origin() || %{}
+    origin = ${appModule}Web.Platform.Auth.current_event_origin() || %{}
 
     case Map.get(origin, "tenant") do
       nil -> :ok

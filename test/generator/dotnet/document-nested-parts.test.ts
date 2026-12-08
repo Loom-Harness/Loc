@@ -13,7 +13,7 @@ import { generateBackendFiles } from "../../_helpers/generate.js";
 
 const SRC = `
   context Carts {
-    valueobject Money { amount: int currency: string }
+    valueobject Cost { amount: int currency: string }
     aggregate Cart shape: document with crudish {
       customer: string
       contains boxes: Box[]
@@ -23,7 +23,7 @@ const SRC = `
         contains items: Item[]
       }
       entity Slip { note: string }
-      entity Item { sku: string price: Money }
+      entity Item { sku: string price: Cost }
     }
     repository Carts for Cart { }
     criterion CartsByCustomer(customer: string) of Cart = this.customer == customer

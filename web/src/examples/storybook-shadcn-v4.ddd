@@ -29,13 +29,6 @@ system Storybook {
 
       enum TaskStatus { Draft, Active, Archived }
 
-      valueobject Money {
-        amount: decimal
-        currency: string
-        invariant amountCannotBeNegative: amount >= 0
-        invariant currencyMustBeThreeUppercaseLetters: currency.matches("^[A-Z]{3}$")
-      }
-
       // ---------------------------------------------------------
       // STORY: scalar fields — string + datetime.
       //   List page: text + relative-time cells

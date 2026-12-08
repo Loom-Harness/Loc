@@ -89,8 +89,8 @@ describe("vanilla — Slice 2 CRUD write path + Changeset", () => {
     );
     expect(repo).toContain("def delete(%Api.Tracker.Task{} = record)");
     expect(repo).toContain("Api.Tracker.TaskChangeset.base_changeset");
-    expect(repo).toContain("|> Records.insert()");
-    expect(repo).toContain("|> Records.update(force: true)");
+    expect(repo).toContain("|> RepoRecords.insert()");
+    expect(repo).toContain("|> RepoRecords.update(force: true)");
     expect(repo).toContain("Repo.delete(record)");
     expect(repo).toContain("{:error, Ecto.Changeset.t()}");
   });
@@ -108,9 +108,7 @@ describe("vanilla — Slice 2 CRUD write path + Changeset", () => {
 
   it("Controller emits create/update/delete actions with with-block dispatch", async () => {
     const files = await generateSystemFiles(VANILLA_SOURCE);
-    const ctl = files.get(
-      [...files.keys()].find((k) => k.endsWith("/controllers/task_controller.ex"))!,
-    )!;
+    const ctl = files.get([...files.keys()].find((k) => k.endsWith("/task_controller.ex"))!)!;
     expect(ctl).toContain("def create(conn, params)");
     expect(ctl).toContain('def update(conn, %{"id" => id} = params)');
     expect(ctl).toContain('def delete(conn, %{"id" => id})');
@@ -136,7 +134,7 @@ describe("vanilla — Slice 2 CRUD write path + Changeset", () => {
     expect(updateAction).toContain('send_resp(conn, 204, "")');
     expect(updateAction).not.toContain("json(conn, serialize(");
     // Slice 4: validation errors delegate to shared
-    // <App>Web.ProblemDetails (422 emitted by the helper, with the
+    // <App>Web.Platform.ProblemDetails (422 emitted by the helper, with the
     // RFC 7807 envelope byte-aligned with Ash / Hono / .NET).
     expect(ctl).toContain("ProblemDetails.validation_error_response(conn, changeset)");
   });
@@ -161,9 +159,7 @@ describe("vanilla — Slice 2 CRUD write path + Changeset", () => {
 
   it("Slice 1 read-path contract still holds", async () => {
     const files = await generateSystemFiles(VANILLA_SOURCE);
-    const ctl = files.get(
-      [...files.keys()].find((k) => k.endsWith("/controllers/task_controller.ex"))!,
-    )!;
+    const ctl = files.get([...files.keys()].find((k) => k.endsWith("/task_controller.ex"))!)!;
     expect(ctl).toContain("def index(conn, params)");
     expect(ctl).toContain('def show(conn, %{"id" => id})');
   });

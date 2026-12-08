@@ -62,6 +62,10 @@ export type PostFreezeConstruct =
   | "read:eventStream@queryHandler"
   /** A queue's `stats()` verb (`QueueStats`, `src/util/queue-stats.ts`). */
   | "verb:stats@queue"
+  /** An operator over the built-in `Money` (`src/util/money-algebra.ts`):
+   *  the currency check, then the amount arithmetic (`moneyOpPlan`,
+   *  `src/ir/plan/money-ops.ts`). */
+  | "expr:moneyOp@body"
   /** `policy { read <resource> requires … }` — a read gate on a resource,
    *  run ahead of a handler that reads it (`bodyReadResources`). */
   | "gate:read@resource"
@@ -82,6 +86,7 @@ export const POST_FREEZE_CONSTRUCTS: readonly PostFreezeConstruct[] = [
   "read:eventStream@queryHandler",
   "verb:stats@queue",
   "gate:read@resource",
+  "expr:moneyOp@body",
   "policy:crossTenantRung@context",
 ];
 

@@ -4,13 +4,6 @@ context Sales {
 
   enum OrderStatus { Draft, Confirmed, Shipped, Cancelled }
 
-  valueobject Money {
-    amount: decimal
-    currency: string
-    invariant amountCannotBeNegative: amount >= 0
-    invariant currencyMustBeThreeUppercaseLetters: currency.matches("^[A-Z]{3}$")
-  }
-
   event OrderConfirmed {
     order: Order id,
     at: datetime
@@ -33,6 +26,11 @@ context Sales {
   aggregate Product with crudish {
     sku: string check skuIsRequired: sku.trim().length > 0
     price: Money
+    invariant priceCannotBeNegative: price.amount >= money("0")
+
+    test "negative price rejected" {
+      expect(Product.create(sku: "S-1", price: Money { amount: -1.0, currency: USD })).toThrow()
+    }
   }
 
   aggregate Order with crudish {
@@ -42,7 +40,7 @@ context Sales {
     contains lines: OrderLine[]
 
     derived total: Money =
-      Money { amount: lines.sum(l => l.subtotal.amount), currency: "USD" }
+      Money { amount: lines.sum(l => l.subtotal.amount), currency: USD }
 
     invariant confirmedOrderMustHaveLines: lines.count > 0 when status == Confirmed
 
@@ -73,7 +71,7 @@ context Sales {
       quantity: int
       unitPrice: Money
 
-      function subtotalAmount(): decimal = unitPrice.amount * quantity
+      function subtotalAmount(): money = unitPrice.amount * quantity
 
       derived subtotal: Money =
         Money { amount: subtotalAmount(), currency: unitPrice.currency }
@@ -82,13 +80,14 @@ context Sales {
     }
 
     test "money literal builds" {
-      let m = Money { amount: 10.5, currency: "USD" }
-      expect(m.amount).toBe(10.5)
-      expect(m.currency).toBe("USD")
+      let m = Money { amount: 10.5, currency: USD }
+      expect(m.amount).toBe(money("10.5"))
+      expect(m.currency).toBe(USD)
     }
 
-    test "negative money rejected" {
-      expect(Money { amount: -1.0, currency: "USD" }).toThrow()
+    test "money carries a second currency" {
+      let n = Money { amount: 3.25, currency: EUR }
+      expect(n.currency).toBe(EUR)
     }
   }
 

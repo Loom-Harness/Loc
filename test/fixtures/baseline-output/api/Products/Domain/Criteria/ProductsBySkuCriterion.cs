@@ -1,7 +1,6 @@
 // Auto-generated.
 using Api.Kernel;
 using Api.Products.Domain.Products;
-using Api.Products.Domain.ValueObjects;
 using Api.Products.Contracts;
 using Api.Orders.Contracts;
 using Api.Customers.Contracts;

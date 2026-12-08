@@ -2,6 +2,7 @@
 using System;
 using System.Collections.Generic;
 using System.ComponentModel.DataAnnotations;
+using Api.Kernel;
 using Api.Orders.Domain.Enums;
 
 

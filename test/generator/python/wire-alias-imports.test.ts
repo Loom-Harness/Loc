@@ -40,7 +40,7 @@ const src = `
 system S {
   subdomain D {
     context C {
-      valueobject Money { amount: decimal  currency: string }
+      valueobject Cost { amount: decimal  currency: string }
       aggregate Customer with crudish {
         name: string
       }
@@ -50,7 +50,7 @@ system S {
         qty: int
         seq: long
         rate: decimal
-        price: Money
+        price: Cost
         billed: money
         placedAt: datetime
       }

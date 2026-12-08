@@ -1,13 +1,14 @@
 // Auto-generated.  Do not edit by hand.
 import { z } from "zod";
-import { formNumber } from "../lib/form-text";
+import { moneyText } from "../lib/schemas";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { api, ifMatch, seg } from "./client";
 
+export const CurrencySchema = z.enum(["AED", "AFN", "ALL", "AMD", "ANG", "AOA", "ARS", "AUD", "AWG", "AZN", "BAM", "BBD", "BDT", "BGN", "BHD", "BIF", "BMD", "BND", "BOB", "BRL", "BSD", "BTN", "BWP", "BYN", "BZD", "CAD", "CDF", "CHF", "CLP", "CNY", "COP", "CRC", "CUP", "CVE", "CZK", "DJF", "DKK", "DOP", "DZD", "EGP", "ERN", "ETB", "EUR", "FJD", "FKP", "GBP", "GEL", "GHS", "GIP", "GMD", "GNF", "GTQ", "GYD", "HKD", "HNL", "HTG", "HUF", "IDR", "ILS", "INR", "IQD", "IRR", "ISK", "JMD", "JOD", "JPY", "KES", "KGS", "KHR", "KMF", "KPW", "KRW", "KWD", "KYD", "KZT", "LAK", "LBP", "LKR", "LRD", "LSL", "LYD", "MAD", "MDL", "MGA", "MKD", "MMK", "MNT", "MOP", "MRU", "MUR", "MVR", "MWK", "MXN", "MYR", "MZN", "NAD", "NGN", "NIO", "NOK", "NPR", "NZD", "OMR", "PAB", "PEN", "PGK", "PHP", "PKR", "PLN", "PYG", "QAR", "RON", "RSD", "RUB", "RWF", "SAR", "SBD", "SCR", "SDG", "SEK", "SGD", "SHP", "SLE", "SOS", "SRD", "SSP", "STN", "SVC", "SYP", "SZL", "THB", "TJS", "TMT", "TND", "TOP", "TRY", "TTD", "TWD", "TZS", "UAH", "UGX", "USD", "UYU", "UZS", "VES", "VND", "VUV", "WST", "XAF", "XCD", "XCG", "XOF", "XPF", "YER", "ZAR", "ZMW", "ZWG"]);
 export const MoneySchema = z.object({
-  amount: formNumber("decimal"),
-  currency: z.string(),
-}).refine((data: any) => data.amount >= 0, { path: ["amount"], message: "Amount cannot be negative", params: { code: "Products.Money.rule.amountCannotBeNegative", reads: ["amount"], pointed: true } }).refine((data: any) => /^[A-Z]{3}$/.test(data.currency), { path: ["currency"], message: "Currency must be three uppercase letters", params: { code: "Products.Money.rule.currencyMustBeThreeUppercaseLetters", reads: ["currency"], pointed: true } });
+  amount: moneyText,
+  currency: CurrencySchema,
+});
 
 export const CreateProductRequest = z.object({
   sku: z.string(),

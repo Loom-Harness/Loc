@@ -1453,6 +1453,12 @@ for high-magnitude / high-precision values).
 | Source-level literal | `10.50` | `money("10.50")` |
 | Widening | participates in `int < long < decimal` widening | **closed**: see below |
 
+**Rounding.**  `round(places?)` on `money` and `decimal` is half-even
+(banker's rounding) on the exact value, on every backend: `money("2.5").round()`
+is `2`, `money("3.5").round()` is `4`, `money("0.125").round(2)` is `0.12`.  A
+money value is quantized half-even to scale 4 at the wire (`0.12345` is sent as
+`"0.1234"`, `0.12355` as `"0.1236"`).
+
 **Closed arithmetic.**  `money` does NOT participate in the
 `int → long → decimal` widening chain.  Permitted:
 * `money ± money → money`
@@ -1480,6 +1486,56 @@ percentages, and other multiplicands where JS-number precision is
 acceptable.  The two types compose naturally in scaling: `taxAmount:
 money = subtotal * taxRate` where `subtotal: money`, `taxRate:
 decimal`.
+
+### `Money` and `Currency` — an amount with its currency
+
+`Money` and `Currency` are built-in: a model names them without declaring
+them, and a declaration of either name is refused (`loom.parse-error`).
+
+```ddd
+// What the toolchain provides — not written in a model:
+enum Currency { AED, AFN, …, EUR, …, USD, … }        // the ISO 4217 codes
+valueobject Money { amount: money  currency: Currency }
+```
+
+A code is written bare, never as a string:
+
+```ddd
+aggregate Invoice {
+  total: Money
+  billing: Currency = EUR
+  invariant total.amount >= money("0")              // no built-in sign rule
+
+  operation add(line: Money) {
+    total := total + line                           // EUR + USD → 422
+  }
+}
+let fee = Money { amount: money("2.50"), currency: USD }
+```
+
+| Aspect | `Money` |
+|---|---|
+| JSON wire | `{"amount": "12.5000", "currency": "EUR"}` — the amount is a `money` string, the code a string |
+| Storage (Postgres) | flattened: `<f>_amount NUMERIC(19,4)`, `<f>_currency TEXT` with a `CHECK` over the codes (an ordinary enum column) |
+| Equality `==` / `!=` | by value: the amounts compare as decimals (`10 == 10.00`) and the codes must match; two currencies are unequal, never an error |
+
+**Operators.**  The currency check comes first; two different codes are a
+domain error, answered `422` with code `problem.currency-mismatch`:
+
+* `Money ± Money → Money`
+* `Money × {int|long|decimal} → Money` (commutative)
+* `Money ÷ {int|long|decimal} → Money`
+* `Money ÷ Money → decimal` (a ratio)
+* `Money < <= > >= Money → bool`
+
+Everything else over `Money` is rejected at the type-system layer
+(`loom.operator-operand-mismatch`).  The algebra is one table,
+`src/util/money-algebra.ts`.
+
+The operators render on the reference pair; a frozen backend refuses them
+with `loom.target-frozen-unsupported` (`expr:moneyOp@body`).  A `Money`
+field, its construction and its equality render on every backend, through
+ordinary value-object and enum emission.
 
 ---
 
@@ -1582,7 +1638,7 @@ operation statements are allowed plus:
 | Form | Lowers to |
 | --- | --- |
 | `expect(<actual>).<matcher>(…)` | vitest `expect(<actual>).<matcher>(…)` / xUnit `Assert.*` / Playwright matcher. |
-| `expect(<call>).toThrow()` | the call is **refused by the domain** — see *what a bare `toThrow()` accepts* below.  node `expectDomainRejection(() => { <call>; })` / python `pytest.raises((DisallowedError, DomainError, ForbiddenError))` / xUnit `Assert.ThrowsAny<Exception>(…)` + an `is DomainException or DisallowedException or ForbiddenException` check / JUnit `assertThrows(RuntimeException.class, …)` + the same `instanceof` family check (a `create(...)` keeps the exact `DomainException` assertion, and a value-object literal the exact `ValueObjectInvariantException` one, since its invariant throws that type) / ExUnit `assert_raise <App>.GuardError` or `assert {:error, _} =`. |
+| `expect(<call>).toThrow()` | the call is **refused by the domain** — see *what a bare `toThrow()` accepts* below.  node `expectDomainRejection(() => { <call>; })` / python `pytest.raises((DisallowedError, DomainError, ForbiddenError))` / xUnit `Assert.ThrowsAny<Exception>(…)` + an `is DomainException or DisallowedException or ForbiddenException` check / JUnit `assertThrows(RuntimeException.class, …)` + the same `instanceof` family check (a `create(...)` keeps the exact `DomainException` assertion, and a value-object literal the exact `ValueObjectInvariantException` one, since its invariant throws that type) / ExUnit `assert_raise <App>.Kernel.GuardError` or `assert {:error, _} =`. |
 | `expect(<call>).toThrow(<kind>)` | unit `test` only — additionally pins WHICH rung rejected (`precondition` / `invariant`).  See below. |
 | `expect(<api-call>).toThrow(<status>)` | api e2e only — `.rejects.toThrow(/→ <status>\b/)` (pins the rejected HTTP status).  Rejected in a ui e2e body. |
 | `expect(<actual>).toBeNull()` | vitest `.toBeNull()` / `.Should().BeNull()` / `assertNull` / `assert x is None` / `assert is_nil(x)`. |
@@ -1772,7 +1828,7 @@ Assert.Equal(DomainErrorKind.Precondition, __thrown1.Kind);
 
 ```elixir
 # generated (elixir)
-rejected1 = assert_raise Api.GuardError, fn -> Api.Ops.WorkOrder.complete(wo, %{}) end
+rejected1 = assert_raise Api.Kernel.GuardError, fn -> Api.Ops.WorkOrder.complete(wo, %{}) end
 assert rejected1.kind == :precondition
 ```
 
@@ -2132,8 +2188,8 @@ The validator runs after parsing and reports errors for:
   `{ amount, currency }` record, and `invariant limit.amount > deductible.amount`
   used to validate clean and reach the emitters verbatim: node/.NET/Java then
   failed their *own* compile, python and elixir did not, leaving a business
-  rule that can never fire.  If you wanted the record, declare it —
-  `valueobject Money { amount: money  currency: string }`.  A reachable name
+  rule that can never fire.  If you wanted an amount with its currency, type
+  the field with the built-in [`Money`](#money-and-currency--an-amount-with-its-currency).  A reachable name
   written without its parens (`s.trim`) stays `loom.intrinsic-bare`, and an
   unknown *call* stays `loom.intrinsic-unknown`.
 - Access to a claim the principal doesn't carry — `currentUser.totallyBogus`

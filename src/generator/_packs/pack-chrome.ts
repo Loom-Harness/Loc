@@ -294,7 +294,7 @@ ${aggregateClauses}
 
   defp aggregate_sentence(code, opts, english, generic) do
     with name when is_binary(name) <- Keyword.get(opts, :constraint_name),
-         type when is_binary(type) <- ${webModule}.ProblemDetails.constraint_type(name),
+         type when is_binary(type) <- ${webModule}.Platform.ProblemDetails.constraint_type(name),
          {:ok, text} <-
            ${webModule}.Gettext.lgettext(
              Gettext.get_locale(${webModule}.Gettext),

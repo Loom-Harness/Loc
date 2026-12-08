@@ -94,7 +94,9 @@ describe("wire", () => {
   it("reads the money bound, grammar, scale and integer ranges off the fact", () => {
     expect(exMoneyMaxExclusive()).toBe('"1000000000000000"');
     expect(exMoneyGrammarRegex()).toBe("~r/^-?\\d+(\\.\\d+)?$/");
-    expect(numericEncode(ELIXIR_NUMERIC, "money", "dto-map", "v")).toBe("Decimal.round(v, 4)");
+    expect(numericEncode(ELIXIR_NUMERIC, "money", "dto-map", "v")).toBe(
+      "Decimal.round(v, 4, :half_even)",
+    );
     expect(exInt32Range()).toEqual({ min: -2147483648, max: 2147483647 });
     expect(exIntegerRange("long")).toEqual({ min: -9007199254740991, max: 9007199254740991 });
   });
@@ -139,7 +141,9 @@ describe("lineage (owner rulings on #3527 / #3593)", () => {
   it("encodes money at the fixed scale, a decimal as a number, through the wire encoders", () => {
     const mod = exProvWireModule("App");
     expect(mod).toContain("defmodule App.Provenance.Wire do");
-    expect(mod).toContain("def money(%Decimal{} = v), do: v |> Decimal.round(4) |> to_string()");
+    expect(mod).toContain(
+      "def money(%Decimal{} = v), do: v |> Decimal.round(4, :half_even) |> to_string()",
+    );
     expect(mod).toContain("def decimal(%Decimal{} = v), do: Decimal.to_float(v)");
     expect(mod).toContain("def instant(v), do: Loom.Datetime.wire(v)");
     expect(mod).toContain("def date(%Date{} = v), do: Date.to_iso8601(v)");

@@ -106,7 +106,7 @@ jobs:
     # for review -- see docs/ci-gating.md, "Draft PRs and the runner queue".
     if: github.event_name != 'pull_request' || github.event.pull_request.draft == false
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 90
     name: corpus × dotnet (.NET)
     steps:
       - uses: actions/checkout@v6
@@ -143,7 +143,7 @@ jobs:
     # for review -- see docs/ci-gating.md, "Draft PRs and the runner queue".
     if: github.event_name != 'pull_request' || github.event.pull_request.draft == false
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 90
     name: corpus × dotnet (Dapper)
     steps:
       - uses: actions/checkout@v6

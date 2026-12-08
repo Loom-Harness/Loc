@@ -348,9 +348,13 @@ export function surfaceViolations(
     ["events", "event"],
   ] as const) {
     for (const t of (wire[where] as Json[]) ?? []) {
-      if (t.context === undefined) continue;
-      if (!s.owners.get(`${kind}:${t.name}`)?.has(t.context as string))
-        out.push(`wire.${where}.${t.name}: context '${t.context}' does not declare it`);
+      const claimed = [
+        ...(t.context === undefined ? [] : [t.context as string]),
+        ...((t.carriers as string[] | undefined) ?? []),
+      ];
+      for (const c of claimed)
+        if (!s.owners.get(`${kind}:${t.name}`)?.has(c))
+          out.push(`wire.${where}.${t.name}: context '${c}' does not declare it`);
     }
   }
   against(wire.events, "events", s.events);

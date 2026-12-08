@@ -71,7 +71,7 @@ describe("elixir event-sourced commands — aggregate invariants", () => {
       ':ok <- if(folded.balance >= 0, do: :ok, else: {:error, {:invariant_failed, "Business rule violated"}})',
     );
     expect(mod).toContain(
-      'if not (folded.balance <= 100), do: raise(D.GuardError, kind: :invariant, message: "Balance cap")',
+      'if not (folded.balance <= 100), do: raise(D.Kernel.GuardError, kind: :invariant, message: "Balance cap")',
     );
   });
 

@@ -62,8 +62,9 @@ const BACKEND_LAYOUTS: Readonly<Record<string, BackendLayout>> = {
   vanilla: {
     roots: ["src/generator/elixir"],
     layoutModule: "src/generator/elixir/layout.ts",
+    // `lib/` of the mix project, not the OS's `/var/lib/apt`.
     folder:
-      /(?:^|\/)lib\/|_web\/(?:api|controllers)\/|Web\.Api\.|\.(?:Events|Workflows|Handlers|Retrievals)\./g,
+      /(?:^|(?<!\/var)\/)lib\/|_web\/(?:api|controllers)\/|Web\.Api\.|\.(?:Events|Workflows|Handlers|Retrievals)\./g,
   },
 };
 

@@ -70,7 +70,9 @@ describe("redis broker transport — dotnet leg (M-T4.4 slice 6a)", () => {
       // `.ToString(culture)` echoing the domain `decimal`'s own scale
       // (M-T9.36 seam; a bare `.ToString(CultureInfo.InvariantCulture)` here
       // is the un-fixed shape).
-      expect(mod).toContain('["total"] = e.Total.ToString("F4", CultureInfo.InvariantCulture)');
+      expect(mod).toContain(
+        '["total"] = global::System.Math.Round(e.Total, 4, global::System.MidpointRounding.ToEven).ToString("F4", CultureInfo.InvariantCulture)',
+      );
       expect(
         dotnetFile(files, `${dep}/${dep === "sales_api" ? "SalesApi" : "ShipApi"}.csproj`),
       ).toContain('"StackExchange.Redis"');

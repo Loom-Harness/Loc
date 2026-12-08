@@ -7,9 +7,8 @@ using Api.Products.Domain.Products;
 using Api.Products.Contracts;
 using Api.Orders.Contracts;
 using Api.Customers.Contracts;
-using Api.Products.Domain.ValueObjects;
-using Api.Products.Application.Products.Responses;
 using Api.Kernel;
+using Api.Products.Application.Products.Responses;
 
 namespace Api.Products.Application.Products.Queries;
 
@@ -24,6 +23,6 @@ public sealed class AllHandler : IQueryHandler<AllQuery, Paged<ProductResponse>>
     public async ValueTask<Paged<ProductResponse>> Handle(AllQuery query, CancellationToken cancellationToken)
     {
         var domain = await _repo.All(query.Page, query.PageSize, query.Sort, query.Dir, cancellationToken);
-        return new Paged<ProductResponse>(domain.Items.Select(d => new ProductResponse(d.Id.Value, d.Sku, new MoneyResponse(double.Parse(d.Price.Amount.ToString(System.Globalization.CultureInfo.InvariantCulture), System.Globalization.CultureInfo.InvariantCulture), d.Price.Currency), d.RowVersion, d.Display)).ToList(), domain.Page, domain.PageSize, domain.Total, domain.TotalPages);
+        return new Paged<ProductResponse>(domain.Items.Select(d => new ProductResponse(d.Id.Value, d.Sku, new MoneyResponse(global::System.Math.Round(d.Price.Amount, 4, global::System.MidpointRounding.ToEven).ToString("F4", System.Globalization.CultureInfo.InvariantCulture), d.Price.Currency), d.RowVersion, d.Display)).ToList(), domain.Page, domain.PageSize, domain.Total, domain.TotalPages);
     }
 }

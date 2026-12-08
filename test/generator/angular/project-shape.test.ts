@@ -243,10 +243,10 @@ describe("angular generator — per-operation mutations", () => {
       system Shop {
         subdomain Sales { context Orders {
           enum OrderStatus { Draft, Confirmed }
-          valueobject Money { amount: decimal  currency: string  invariant amount >= 0 }
+          valueobject Cost { amount: decimal  currency: string  invariant amount >= 0 }
           aggregate Order with crudish {
             status: OrderStatus
-            price: Money
+            price: Cost
           }
         } }
         ui Web { framework: angular }
@@ -258,10 +258,10 @@ describe("angular generator — per-operation mutations", () => {
     const all = await generateSystemFiles(SRC);
     const api = all.get("web/src/api/order.ts")!;
     // Nested interfaces / enum union emitted before the response interface.
-    expect(api).toContain("export interface MoneyResponse {");
+    expect(api).toContain("export interface CostResponse {");
     expect(api).toContain('export type OrderStatus = "Draft" | "Confirmed";');
     // Response interface references them precisely.
-    expect(api).toMatch(/export interface OrderResponse \{[\s\S]*price: MoneyResponse;/);
+    expect(api).toMatch(/export interface OrderResponse \{[\s\S]*price: CostResponse;/);
     expect(api).toMatch(/export interface OrderResponse \{[\s\S]*status: OrderStatus;/);
     // Request/create side stays `unknown` (FormControl(null) is assignable to it).
     expect(api).toMatch(/export interface CreateOrderRequest \{[\s\S]*price: unknown;/);

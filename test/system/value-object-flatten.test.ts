@@ -12,10 +12,10 @@ const FIXTURE = `
 system TV {
   subdomain S {
     context C {
-      valueobject Money { amount: decimal currency: string }
+      valueobject Cost { amount: decimal currency: string }
       aggregate Order with crudish {
         name: string
-        price: Money
+        price: Cost
       }
       repository Orders for Order { }
     }
@@ -59,7 +59,7 @@ describe("value-object migration — flatten into columns on every backend", () 
     const cfg = findFile(files, /Configurations\/OrderConfiguration\.cs$/);
     // EF's default would be `Price_Amount`; the owned columns are named to
     // the migration's snake (`price_amount`) so the runtime schema agrees.
-    expect(cfg).toMatch(/OwnsOne<Money>\(x => x\.Price, o => \{/);
+    expect(cfg).toMatch(/OwnsOne<Cost>\(x => x\.Price, o => \{/);
     expect(cfg).toMatch(/\.HasColumnName\("price_amount"\)/);
     expect(cfg).toMatch(/\.HasColumnName\("price_currency"\)/);
     const migration = findFile(files, /d\/.*\/Migrations\/(?:.*\/)?\d+_[^/]*\.cs$/);

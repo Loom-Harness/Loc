@@ -132,7 +132,7 @@ describe("the per-row response funnel narrows decimal correctly", () => {
     // money is a FIXED-scale wire STRING (RS-12) — never a JSON number, so it
     // never narrows.  Parsing it into a double is precisely the bug.
     expect(all).toContain(
-      'd.Fee.ToString("F4", System.Globalization.CultureInfo.InvariantCulture)',
+      'global::System.Math.Round(d.Fee, 4, global::System.MidpointRounding.ToEven).ToString("F4", System.Globalization.CultureInfo.InvariantCulture)',
     );
     expect(all).not.toContain("double.Parse(d.Fee");
     // `int` crosses as itself.

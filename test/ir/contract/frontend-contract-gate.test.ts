@@ -72,8 +72,9 @@ describe("Frontend Contract surface gate", () => {
     const v = await gate("examples/acme.ddd", (c) => {
       const order = wire(c).aggregates!.find((a) => a.name === "Order")!;
       order.parts = [...((order.parts as string[] | undefined) ?? []), "GhostLine"];
-      const vo = wire(c).valueObjects!.find((x) => x.context !== undefined)!;
-      vo.context = "Elsewhere";
+      // The built-in Money is carried by the contexts that name it.
+      const vo = wire(c).valueObjects!.find((x) => x.carriers !== undefined)!;
+      vo.carriers = ["Elsewhere"];
       const en = wire(c).enums!.find((x) => x.context !== undefined)!;
       en.context = "Elsewhere";
       order.createRequest = "GhostCommand";

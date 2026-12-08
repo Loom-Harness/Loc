@@ -5,7 +5,7 @@ import { generateSystemFiles } from "../../_helpers/generate.js";
 // (S1 of the observability parity drain, https://github.com/Loom-Harness/Loc/blob/cadbe3ba12fb833565704cb9d628c8f41b2090a8/docs/audits/domain-seam-log-parity.md).
 //
 // The vanilla foundation emitted NO domain-seam catalog log events. The
-// shared `<App>Web.ProblemDetails` module is the single chokepoint every
+// shared `<App>Web.Platform.ProblemDetails` module is the single chokepoint every
 // fault response flows through (incl. not_found_response/3, which delegates
 // to problem_response/4), so logging there gives the whole fault tier in one
 // place. Events match the cross-backend catalog (src/generator/_obs/
@@ -37,7 +37,9 @@ system ObsFault {
 describe("vanilla — fault-tier catalog logging", () => {
   it("ProblemDetails requires Logger and logs the fault events by status", async () => {
     const files = await generateSystemFiles(SOURCE);
-    const pd = files.get([...files.keys()].find((k) => k.endsWith("_web/problem_details.ex"))!)!;
+    const pd = files.get(
+      [...files.keys()].find((k) => k.endsWith("_web/platform/problem_details.ex"))!,
+    )!;
     expect(pd).toBeDefined();
     expect(pd).toContain("require Logger");
 

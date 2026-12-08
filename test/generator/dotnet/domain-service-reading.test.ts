@@ -23,8 +23,8 @@ import { generateBackendFiles, generateSystemFiles } from "../../_helpers/genera
 // service in a precondition.  Avoids the reserved params `from`/`to`.
 const SRC = `
   context Banking {
-    valueobject Money { amount: decimal currency: string invariant amount >= 0 }
-    aggregate Account with crudish { holder: string balance: Money }
+    valueobject Cost { amount: decimal currency: string invariant amount >= 0 }
+    aggregate Account with crudish { holder: string balance: Cost }
     repository Accounts for Account { }
     criterion AccountsByHolder(holder: string) of Account = this.holder == holder
     domainService Registration {
@@ -33,12 +33,12 @@ const SRC = `
       }
     }
     domainService FeeQuote {
-      operation forAmount(amount: Money): Money {
-        return Money { amount: amount.amount, currency: amount.currency }
+      operation forAmount(amount: Cost): Cost {
+        return Cost { amount: amount.amount, currency: amount.currency }
       }
     }
     workflow RegisterAccount transactional {
-      create(holder: string, balance: Money) {
+      create(holder: string, balance: Cost) {
         precondition Registration.isEmailAvailable(holder)
         let acct = Account.create(holder: holder, balance: balance)
       }
@@ -51,15 +51,15 @@ const SRC = `
 // Program.cs registers no domain service.
 const PURE_SRC = `
   context Sales {
-    valueobject Money { amount: decimal currency: string invariant amount >= 0 }
-    aggregate Cart with crudish { total: Money }
+    valueobject Cost { amount: decimal currency: string invariant amount >= 0 }
+    aggregate Cart with crudish { total: Cost }
     domainService FeeQuote {
-      operation forAmount(amount: Money): Money {
-        return Money { amount: amount.amount, currency: amount.currency }
+      operation forAmount(amount: Cost): Cost {
+        return Cost { amount: amount.amount, currency: amount.currency }
       }
     }
     workflow Recompute transactional {
-      create(amount: Money) {
+      create(amount: Cost) {
         let q = FeeQuote.forAmount(amount)
         let c = Cart.create(total: q)
       }
@@ -82,8 +82,8 @@ const GETBYID_SRC = `
 system Banking {
   subdomain Banking {
     context Banking {
-      valueobject Money { amount: decimal currency: string invariant amount >= 0 }
-      aggregate Account with crudish { holder: string balance: Money }
+      valueobject Cost { amount: decimal currency: string invariant amount >= 0 }
+      aggregate Account with crudish { holder: string balance: Cost }
       repository Accounts for Account { }
       criterion AccountsByHolder(holder: string) of Account = this.holder == holder
       domainService Lookup {
@@ -199,7 +199,7 @@ describe(".NET generator — reading-tier domainService (domain-services.md rev.
     const svc = dotnetFile(await files(), "Domain/Services/FeeQuote.cs")!;
     // The pure service in the SAME context is unchanged — static class, static method.
     expect(svc).toMatch(/public static class FeeQuote/);
-    expect(svc).toMatch(/public static Money ForAmount\(Money amount\)/);
+    expect(svc).toMatch(/public static Cost ForAmount\(Cost amount\)/);
     expect(svc).not.toMatch(/private readonly/);
     expect(svc).not.toMatch(/public FeeQuote\(/);
 

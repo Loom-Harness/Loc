@@ -4,6 +4,7 @@ using System.Text.RegularExpressions;
 using Api.Products.Contracts;
 using Api.Orders.Contracts;
 using Api.Customers.Contracts;
+using Api.Kernel;
 
 namespace Api.Customers.Application.Customers.Commands;
 

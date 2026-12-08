@@ -302,14 +302,16 @@ describe("Elixir emitters route `.ddd` strings through the escaping funnel", () 
     const files = await generateSystemFiles(HOSTILE_AUTH);
     // Both emit sites: the auth module and the auth controller read the same
     // declared literal through their own copy of the `System.get_env/2` default.
-    expectNoLiveInterpolation(findLine(files, "lib/d_web/auth.ex", "def issuer,"));
+    expectNoLiveInterpolation(findLine(files, "lib/d_web/platform/auth.ex", "def issuer,"));
     expectNoLiveInterpolation(
-      findLine(files, "lib/d_web/controllers/auth_controller.ex", "defp client_id,"),
+      findLine(files, "lib/d_web/platform/controllers/auth_controller.ex", "defp client_id,"),
     );
   });
 
   it("a declared claim PATH does not interpolate", async () => {
     const files = await generateSystemFiles(HOSTILE_AUTH);
-    expectNoLiveInterpolation(findLine(files, "lib/d_web/auth.ex", "role: get_claim(claims,"));
+    expectNoLiveInterpolation(
+      findLine(files, "lib/d_web/platform/auth.ex", "role: get_claim(claims,"),
+    );
   });
 });

@@ -28,6 +28,7 @@
 // `test/system/code-layout-census.test.ts` keeps emitters from spelling a
 // layout folder outside their backend's layout module.
 
+import { isBuiltinShared } from "../../util/builtin-type-names.js";
 import type {
   ApiIR,
   BoundedContextIR,
@@ -41,6 +42,13 @@ import { declaringContext } from "./gathered-read.js";
 import { isPublishedDecl, type PublishableDeclIR } from "./published-part.js";
 
 /** The units no single context owns. */
+/** A value object or enum the kernel declares rather than a context: a
+ *  root-level declaration, or a built-in (`Money`, `Currency`) that every
+ *  context naming it carries the same copy of. */
+export function isKernelDecl(d: { readonly name: string; readonly systemLevel: boolean }): boolean {
+  return d.systemLevel || isBuiltinShared(d.name);
+}
+
 export type SharedUnit = "host" | "platform" | "kernel";
 
 /** Where a piece of code lives: a shared unit, or one hosted context.  Inside
@@ -236,11 +244,11 @@ export function codeLayout(input: CodeLayoutInput): CodeLayout {
         return c.events.some((e) => e.name === name) ? "own" : undefined;
       case "enum": {
         const e = c.enums.find((x) => x.name === name);
-        return e ? (e.systemLevel ? "root" : "own") : undefined;
+        return e ? (isKernelDecl(e) ? "root" : "own") : undefined;
       }
       case "value-object": {
         const v = c.valueObjects.find((x) => x.name === name);
-        return v ? (v.systemLevel ? "root" : "own") : undefined;
+        return v ? (isKernelDecl(v) ? "root" : "own") : undefined;
       }
       case "record": {
         const p = c.payloads.find((x) => x.name === name);
@@ -303,8 +311,8 @@ export function codeLayout(input: CodeLayoutInput): CodeLayout {
     // Root-level declarations folded into the context are the kernel's.
     const decls: PublishableDeclIR[] = [
       ...c.events,
-      ...c.enums.filter((d) => !d.systemLevel),
-      ...c.valueObjects.filter((d) => !d.systemLevel),
+      ...c.enums.filter((d) => !isKernelDecl(d)),
+      ...c.valueObjects.filter((d) => !isKernelDecl(d)),
       ...c.payloads.filter((d) => !rootPayloads.has(d)),
     ];
     for (const d of decls.filter(isPublishedDecl)) {

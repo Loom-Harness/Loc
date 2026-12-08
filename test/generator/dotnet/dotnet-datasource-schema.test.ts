@@ -131,7 +131,7 @@ system Fleet {
   });
 });
 
-// B4 — an inline value-object array (`Money[]`) maps to a child table.  The
+// B4 — an inline value-object array (`Cost[]`) maps to a child table.  The
 // owned-collection `ToTable` must be schema-qualified, and the positional
 // `ordinal` key is assigned by the shared value generator (EF has no positional
 // key for a table-mapped owned collection).
@@ -140,10 +140,10 @@ describe("value-object array child table (.NET, B4)", () => {
 system Billing {
   subdomain Sales {
     context Invoicing {
-      valueobject Money { amount: decimal  currency: string }
+      valueobject Cost { amount: decimal  currency: string }
       aggregate Invoice with crudish {
         reference: string
-        lineItems: Money[]
+        lineItems: Cost[]
       }
       repository Invoices for Invoice {}
     }

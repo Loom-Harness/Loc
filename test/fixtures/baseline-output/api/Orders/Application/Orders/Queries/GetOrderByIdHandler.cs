@@ -7,6 +7,7 @@ using Api.Orders.Domain.Orders;
 using Api.Products.Contracts;
 using Api.Orders.Contracts;
 using Api.Customers.Contracts;
+using Api.Kernel;
 using Api.Orders.Domain.Enums;
 using Api.Orders.Application.Orders.Responses;
 

@@ -7,7 +7,7 @@ using Api.Products.Domain.Products;
 using Api.Products.Contracts;
 using Api.Orders.Contracts;
 using Api.Customers.Contracts;
-using Api.Products.Domain.ValueObjects;
+using Api.Kernel;
 using Api.Products.Application.Products.Responses;
 
 namespace Api.Products.Application.Products.Queries;
@@ -23,6 +23,6 @@ public sealed class GetProductByIdHandler : IQueryHandler<GetProductByIdQuery, P
     public async ValueTask<ProductResponse?> Handle(GetProductByIdQuery query, CancellationToken cancellationToken)
     {
         var found = await _repo.GetByIdAsync(query.Id, cancellationToken);
-        return found is null ? null : new ProductResponse(found.Id.Value, found.Sku, new MoneyResponse(double.Parse(found.Price.Amount.ToString(System.Globalization.CultureInfo.InvariantCulture), System.Globalization.CultureInfo.InvariantCulture), found.Price.Currency), found.RowVersion, found.Display);
+        return found is null ? null : new ProductResponse(found.Id.Value, found.Sku, new MoneyResponse(global::System.Math.Round(found.Price.Amount, 4, global::System.MidpointRounding.ToEven).ToString("F4", System.Globalization.CultureInfo.InvariantCulture), found.Price.Currency), found.RowVersion, found.Display);
     }
 }

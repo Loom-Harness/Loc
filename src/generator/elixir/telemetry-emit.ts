@@ -1,5 +1,6 @@
 import { Metrics } from "../_obs/metrics.js";
 import { phoenixDomainEvent, renderPhoenixLogCall } from "../_obs/render-phoenix.js";
+import { platformModule } from "./layout.js";
 
 // ---------------------------------------------------------------------------
 // Telemetry module emission for Phoenix LiveView.
@@ -7,7 +8,7 @@ import { phoenixDomainEvent, renderPhoenixLogCall } from "../_obs/render-phoenix
 // Phoenix's `Endpoint` already mounts `plug Plug.Telemetry,
 // event_prefix: [:phoenix, :endpoint]`, which fires
 // `[:phoenix, :endpoint, :start]` and `[:phoenix, :endpoint, :stop]` on every
-// request.  This emitter renders a `<AppModule>.Telemetry` module that
+// request.  This emitter renders a `<AppModule>.Platform.Telemetry` module that
 // attaches handlers to those events and translates them into the neutral
 // log-event catalog identity (`request_start` / `request_end`) — so the same
 // envelope shape and `event:` key surface on the Phoenix backend as on
@@ -30,7 +31,7 @@ export interface TelemetryEmitArgs {
 }
 
 /**
- * Emits the source for `lib/<app>/telemetry.ex`.  Endpoint events are
+ * Emits the source for `lib/<app>/platform/telemetry.ex`.  Endpoint events are
  * always-on infrastructure translated to the catalog's request envelope.
  */
 export function renderTelemetry(args: TelemetryEmitArgs): string {
@@ -52,7 +53,7 @@ export function renderTelemetry(args: TelemetryEmitArgs): string {
   ]);
 
   return `# Auto-generated.
-defmodule ${appModule}.Telemetry do
+defmodule ${platformModule(appModule, "Telemetry")} do
   @moduledoc """
   Observability bridge — attaches \`:telemetry\` handlers that translate
   Phoenix endpoint events into the neutral log-event catalog.
@@ -87,7 +88,7 @@ defmodule ${appModule}.Telemetry do
 
     # The Prometheus aggregator listens to the same [:phoenix, :endpoint, :stop]
     # event as the log handler above and serves the exposition at GET /metrics
-    # (<AppModule>Web.MetricsController -> TelemetryMetricsPrometheus.Core.scrape/0).
+    # (<AppModule>Web.Platform.MetricsController -> TelemetryMetricsPrometheus.Core.scrape/0).
     children = [
       {TelemetryMetricsPrometheus.Core, metrics: metrics()}
     ]

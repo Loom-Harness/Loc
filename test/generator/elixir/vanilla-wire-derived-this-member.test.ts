@@ -42,7 +42,7 @@ system DerivedThis {
 describe("vanilla wire projection — a derived spelled `this.<prop>` projects like the bare form", () => {
   it("every spelling renders the same record read, including the this.<derived> read", async () => {
     const files = await generateSystemFiles(SOURCE);
-    const key = [...files.keys()].find((k) => k.endsWith("/controllers/ticket_controller.ex"))!;
+    const key = [...files.keys()].find((k) => k.endsWith("/ticket_controller.ex"))!;
     expect(key, "ticket controller not emitted").toBeDefined();
     const ctrl = files.get(key)!;
     expect(uncheckedInt(ctrl)).toContain('"throws" => record.synchronized + 1');

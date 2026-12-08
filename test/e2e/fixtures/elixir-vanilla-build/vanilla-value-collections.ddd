@@ -10,11 +10,6 @@
 system Billing {
   subdomain Sales {
     context Invoicing {
-      valueobject Money {
-        amount: decimal
-        currency: string
-        invariant amount >= 0
-      }
       aggregate Invoice with crudish {
         reference: string
         total: Money

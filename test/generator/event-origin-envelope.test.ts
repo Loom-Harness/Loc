@@ -252,7 +252,7 @@ describe("event origin rides the outbox row and the envelope (ruling D1, item 3d
 
   describe("elixir", () => {
     it("auth.ex: origin snapshot, origin → system principal, the delivery frame", async () => {
-      const auth = get(await gen("elixir"), "ship_api/lib/ship_api_web/auth.ex");
+      const auth = get(await gen("elixir"), "ship_api/lib/ship_api_web/platform/auth.ex");
       expect(auth).toContain("  def current_event_origin do");
       expect(auth).toContain('"tenant" => blank_to_nil(origin_claim(user, :operating_org)),');
       expect(auth).toContain(
@@ -263,10 +263,10 @@ describe("event origin rides the outbox row and the envelope (ruling D1, item 3d
     });
 
     it("producer: the outbox row records the origin; the relay publishes inside it", async () => {
-      const ch = get(await gen("elixir"), "sales_api/lib/sales_api/channels.ex");
+      const ch = get(await gen("elixir"), "sales_api/lib/sales_api/platform/channels.ex");
       expect(ch).toContain("      payload: with_origin(encode_data(ev)),");
       expect(ch).toContain(
-        "    SalesApiWeb.Auth.with_event_origin(origin, fn -> publish_relayed(type, data, event_id) end)",
+        "    SalesApiWeb.Platform.Auth.with_event_origin(origin, fn -> publish_relayed(type, data, event_id) end)",
       );
       expect(ch).toContain(
         "        envelope = envelope_for(address, context, type, event_id, data) |> put_origin()",
@@ -275,20 +275,20 @@ describe("event origin rides the outbox row and the envelope (ruling D1, item 3d
 
     it("envelope carries the origin attributes; the consumer routes inside it", async () => {
       const files = await gen("elixir");
-      expect(get(files, "ship_api/lib/ship_api/channels.ex")).toContain(
+      expect(get(files, "ship_api/lib/ship_api/platform/channels.ex")).toContain(
         '        |> put_present("tenantid", origin["tenant"])',
       );
-      expect(get(files, "ship_api/lib/ship_api/channel_consumer.ex")).toContain(
-        "ShipApi.Channels.as_envelope_origin(envelope, fn -> route(ev) end)",
+      expect(get(files, "ship_api/lib/ship_api/platform/channel_consumer.ex")).toContain(
+        "ShipApi.Platform.Channels.as_envelope_origin(envelope, fn -> route(ev) end)",
       );
     });
 
     it("an auth-less deployable keeps the bare row and envelope", async () => {
       const files = await gen("elixir", false);
-      expect(get(files, "sales_api/lib/sales_api/channels.ex")).toContain(
+      expect(get(files, "sales_api/lib/sales_api/platform/channels.ex")).toContain(
         "      payload: encode_data(ev),",
       );
-      expect(get(files, "ship_api/lib/ship_api/channels.ex")).not.toContain("tenantid");
+      expect(get(files, "ship_api/lib/ship_api/platform/channels.ex")).not.toContain("tenantid");
     });
   });
 
@@ -370,7 +370,7 @@ describe("event origin rides the outbox row and the envelope (ruling D1, item 3d
     it("elixir: system_principal_for reads no tenant", async () => {
       const auth = get(
         await generateSystemFiles(untenanted("elixir")),
-        "ship_api/lib/ship_api_web/auth.ex",
+        "ship_api/lib/ship_api_web/platform/auth.ex",
       );
       expect(auth).toContain("  def system_principal_for(origin) do");
       expect(auth).not.toContain('tenant = string_or_nil(Map.get(origin, "tenant"))');

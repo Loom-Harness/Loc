@@ -87,7 +87,7 @@ const BACKENDS = [
   },
   {
     name: "elixir",
-    file: "controllers/order_controller.ex",
+    file: "/order_controller.ex",
     guard: (): string => '"Forbidden: find all"',
     read: "Orders.list_orders(",
   },

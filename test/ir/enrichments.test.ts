@@ -23,7 +23,7 @@ const SRC = `
       entity OrderLine { quantity: int }
     }
     repository Orders for Order { }
-    valueobject Money { amount: int  currency: string }
+    valueobject Cost { amount: int  currency: string }
   }
 `;
 
@@ -62,7 +62,7 @@ describe("enrichment — wireShape", () => {
     const loom = await buildLoomModel(SRC);
     const money = enrichedContexts(loom)
       .flatMap((c) => c.valueObjects)
-      .find((v) => v.name === "Money")!;
+      .find((v) => v.name === "Cost")!;
     for (const f of valueObjectWire(money)) {
       expect(f.source).not.toBe("id");
       expect(f.source).not.toBe("containment");
@@ -144,7 +144,7 @@ describe("enrichment — idempotency", () => {
           }
           repository Orders for Order { }
           repository Catalogs for Catalog { }
-          valueobject Money { amount: int  currency: string }
+          valueobject Cost { amount: int  currency: string }
         }
       }
       deployable api { platform: node, contexts: [Orders], port: 3000 }

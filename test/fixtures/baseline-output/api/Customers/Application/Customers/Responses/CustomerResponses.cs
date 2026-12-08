@@ -2,6 +2,7 @@
 using System;
 using System.Collections.Generic;
 using System.ComponentModel.DataAnnotations;
+using Api.Kernel;
 
 
 namespace Api.Customers.Application.Customers.Responses;

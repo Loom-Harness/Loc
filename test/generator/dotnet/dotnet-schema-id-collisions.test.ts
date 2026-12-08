@@ -2,8 +2,8 @@
 //
 // The emitter writes one wire-DTO namespace PER AGGREGATE, so a value object
 // used by two aggregates emits two CLR types with the same SHORT name
-// (`Api.Catalog.Application.Products.Requests.MoneyRequest` /
-// `…Orders.Requests.MoneyRequest`).  Swashbuckle's default schemaId selector is
+// (`Api.Catalog.Application.Products.Requests.CostRequest` /
+// `…Orders.Requests.CostRequest`).  Swashbuckle's default schemaId selector is
 // that short name, and a duplicate throws — taking the WHOLE
 // `GET /openapi.json` document down with a 500, so the deployable publishes no
 // contract at all (which is why `storefront-system` had to be skipped in the
@@ -21,22 +21,22 @@ import { dotnetFile } from "../../_helpers/dotnet-layout.js";
 import { generateBackendFromSource } from "../../_helpers/generate.js";
 
 // One value object, two aggregates carrying it, one deployable.  The DTO
-// namespaces are per aggregate, so that is two `MoneyRequest` / `MoneyResponse`
+// namespaces are per aggregate, so that is two `CostRequest` / `CostResponse`
 // CLR types in one assembly: the F14 reproduction.  (Two contexts each
-// declaring their own `Money` on one deployable is rejected up front by
+// declaring their own `Cost` on one deployable is rejected up front by
 // `loom.hosted-type-name-collision`, so the shared value object is the shape a
 // user can actually reach.)
 const SHARED_VO_SRC = `system S {
   subdomain M {
     context Catalog {
-      valueobject Money { amount: decimal  currency: string }
+      valueobject Cost { amount: decimal  currency: string }
       aggregate Product with crudish {
         sku: string
-        price: Money
+        price: Cost
       }
       aggregate Order with crudish {
         reference: string
-        total: Money
+        total: Cost
       }
     }
   }
@@ -54,10 +54,10 @@ const SHARED_VO_SRC = `system S {
 const COLLISION_FREE_SRC = `system S {
   subdomain M {
     context Catalog {
-      valueobject Money { amount: decimal  currency: string }
+      valueobject Cost { amount: decimal  currency: string }
       aggregate Product with crudish {
         sku: string
-        price: Money
+        price: Cost
       }
     }
   }
@@ -103,25 +103,25 @@ describe(".NET OpenAPI schema ids (F14)", () => {
 
     // Precondition: the two same-named CLR types really are emitted.
     expect(dotnetFile(files, "Application/Products/Requests/ProductRequests.cs")).toContain(
-      "public sealed record MoneyRequest(",
+      "public sealed record CostRequest(",
     );
     expect(dotnetFile(files, "Application/Orders/Requests/OrderRequests.cs")).toContain(
-      "public sealed record MoneyRequest(",
+      "public sealed record CostRequest(",
     );
 
     const overrides = dotnetSchemaIdOverrides(files);
     const byFullName = new Map(overrides.map((o) => [o.clrFullName, o.schemaId]));
-    expect(byFullName.get("Api.Catalog.Application.Products.Requests.MoneyRequest")).toBe(
-      "ProductsMoneyRequest",
+    expect(byFullName.get("Api.Catalog.Application.Products.Requests.CostRequest")).toBe(
+      "ProductsCostRequest",
     );
-    expect(byFullName.get("Api.Catalog.Application.Orders.Requests.MoneyRequest")).toBe(
-      "OrdersMoneyRequest",
+    expect(byFullName.get("Api.Catalog.Application.Orders.Requests.CostRequest")).toBe(
+      "OrdersCostRequest",
     );
-    expect(byFullName.get("Api.Catalog.Application.Products.Responses.MoneyResponse")).toBe(
-      "ProductsMoneyResponse",
+    expect(byFullName.get("Api.Catalog.Application.Products.Responses.CostResponse")).toBe(
+      "ProductsCostResponse",
     );
-    expect(byFullName.get("Api.Catalog.Application.Orders.Responses.MoneyResponse")).toBe(
-      "OrdersMoneyResponse",
+    expect(byFullName.get("Api.Catalog.Application.Orders.Responses.CostResponse")).toBe(
+      "OrdersCostResponse",
     );
 
     // NARROW: a DTO whose short name is unique keeps it, so the component set
@@ -129,7 +129,7 @@ describe(".NET OpenAPI schema ids (F14)", () => {
     const qualifiedNames = overrides.map((o) => o.clrFullName.split(".").pop());
     expect(qualifiedNames).not.toContain("CreateProductRequest");
     expect(qualifiedNames).not.toContain("ProductResponse");
-    expect(new Set(qualifiedNames)).toEqual(new Set(["MoneyRequest", "MoneyResponse"]));
+    expect(new Set(qualifiedNames)).toEqual(new Set(["CostRequest", "CostResponse"]));
 
     // Every published id is still unique — the point of the exercise.
     expect(new Set(overrides.map((o) => o.schemaId)).size).toBe(overrides.length);
@@ -139,10 +139,10 @@ describe(".NET OpenAPI schema ids (F14)", () => {
     const program = dotnetFile(await filesFrom(SHARED_VO_SRC), "Program.cs") ?? "";
 
     expect(program).toContain(
-      '["Api.Catalog.Application.Products.Requests.MoneyRequest"] = "ProductsMoneyRequest",',
+      '["Api.Catalog.Application.Products.Requests.CostRequest"] = "ProductsCostRequest",',
     );
     expect(program).toContain(
-      '["Api.Catalog.Application.Orders.Requests.MoneyRequest"] = "OrdersMoneyRequest",',
+      '["Api.Catalog.Application.Orders.Requests.CostRequest"] = "OrdersCostRequest",',
     );
     // The lookup runs INSIDE CustomSchemaIds, after the Paged<> arm, and the
     // short-name fallback still stands for everything else.

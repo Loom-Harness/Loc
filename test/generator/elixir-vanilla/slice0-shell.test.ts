@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { loadPack, resolvePackDir } from "../../../src/generator/_packs/loader-fs.js";
 import { generateVanillaElixirProject } from "../../../src/generator/elixir/vanilla/index.js";
 import type { DeployableIR, SystemIR } from "../../../src/ir/types/loom-ir.js";
+import { exGet } from "../../_helpers/elixir-layout.js";
 import { deployableIR, systemIR } from "../../_helpers/ir-builders.js";
 
 // ---------------------------------------------------------------------------
@@ -51,14 +52,14 @@ describe("vanilla orchestrator — Slice 0 shell skeleton", () => {
     const paths = [...out.keys()];
     expect(paths).toContain("mix.exs");
     expect(paths).toContain(".formatter.exs");
-    // M-T6.3 — the .formatter.exs excludes the generated OpenApiSpex contract
-    // layer (lib/<app>_web/api/**), machine-emitted nested-struct data that
-    // `mix format` would reflow by width; every hand-extendable file stays
-    // formatted.  `inputs` is computed (rejecting `_web/api/`) so it stays
-    // correct for any app name.
+    // The .formatter.exs excludes the generated OpenApiSpex schema modules
+    // (every `schemas/` folder under lib/<app>_web/), machine-emitted
+    // nested-struct data that `mix format` would reflow by width; every
+    // hand-extendable file stays formatted.  `inputs` is computed (rejecting
+    // those folders) so it stays correct for any app name.
     const formatter = out.get(".formatter.exs")!;
     expect(formatter).toContain("import_deps: [:ecto, :ecto_sql, :phoenix]");
-    expect(formatter).toContain('Enum.reject(&String.contains?(&1, "_web/api/"))');
+    expect(formatter).toContain("Enum.reject(&Regex.match?(~r{_web/[^/]+/schemas/}, &1))");
     expect(paths).toContain("lib/api/application.ex");
     expect(paths).toContain("lib/api/repo.ex");
     expect(paths).toContain("lib/api_web.ex");
@@ -131,9 +132,9 @@ describe("vanilla orchestrator — Slice 0 shell skeleton", () => {
     const app = out.get("lib/api/application.ex")!;
     expect(app).toContain("Api.Repo");
     expect(app).toContain("Phoenix.PubSub");
-    // Telemetry lives at lib/<app>/telemetry.ex (matching the Ash convention)
+    // Telemetry lives at lib/<app>/platform/telemetry.ex (matching the Ash convention)
     // so the shared `renderApplication` works for both foundations.
-    expect(app).toContain("Api.Telemetry");
+    expect(app).toContain("Api.Platform.Telemetry");
     expect(app).toContain("ApiWeb.Endpoint");
   });
 
@@ -165,7 +166,7 @@ describe("vanilla orchestrator — Slice 0 shell skeleton", () => {
     expect(router).toContain("HealthController, :liveness");
     expect(router).toContain("HealthController, :readiness");
     // Readiness pings the DB through Ecto and 503s when it is unreachable.
-    const health = out.get("lib/api_web/controllers/health_controller.ex")!;
+    const health = exGet(out, "lib/api_web/platform/controllers/health_controller.ex")!;
     expect(health).toContain("def liveness(");
     expect(health).toContain("def readiness(");
     expect(health).toContain("Ecto.Adapters.SQL.query!(Api.Repo");

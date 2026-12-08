@@ -18,18 +18,17 @@ Every tab below is from one five-deployable generation (node / dotnet / python /
 
 ```ddd
 context Accounts {
-  valueobject Money { amount: decimal  currency: string  invariant amount >= 0 }
   aggregate Account with crudish {
     holder: string
     balance: Money
-    operation withdraw(amount: Money) { balance := Money { amount: balance.amount - amount.amount, currency: balance.currency } }
-    operation deposit(amount: Money)  { balance := Money { amount: balance.amount + amount.amount, currency: balance.currency } }
+    operation withdraw(amount: Money) { balance := balance - amount }
+    operation deposit(amount: Money)  { balance := balance + amount }
   }
   repository Accounts for Account { }
   criterion AccountsByHolder(holder: string) of Account = this.holder == holder
 
   domainService FeeQuote {                        // pure
-    operation forAmount(amount: Money): Money { return Money { amount: amount.amount, currency: amount.currency } }
+    operation forAmount(amount: Money): Money { return amount }
   }
   domainService Registration {                    // reading
     operation isHolderFree(holder: string): bool { return Accounts.find(AccountsByHolder(holder)) == null }

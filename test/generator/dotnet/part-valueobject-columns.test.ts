@@ -4,14 +4,14 @@
 // The aggregate-root path has always threaded the system's `valueObjects` into
 // `fieldConfigLines`, which emits
 //
-//     builder.OwnsOne<Money>(x => x.Price, o => {
+//     builder.OwnsOne<Cost>(x => x.Price, o => {
 //         o.Property(x => x.Amount).HasColumnName("price_amount");
 //         o.Property(x => x.Currency).HasColumnName("price_currency");
 //     });
 //
 // `containmentConfigLines` did NOT. Its part fields went through the same
 // function with `voLookup` undefined, so a part's VO field fell to the unnamed
-// fallback arm — `o.OwnsOne<Money>(x => x.UnitPrice);` — and EF applied its
+// fallback arm — `o.OwnsOne<Cost>(x => x.UnitPrice);` — and EF applied its
 // DEFAULT owned-type naming, `UnitPrice_Amount` / `UnitPrice_Currency`, while
 // the migration had created `unit_price_amount` / `unit_price_currency`.
 //
@@ -23,7 +23,7 @@
 //     GET /api/orders  →  500
 //
 // So the ENTIRE `Order` route family 500s on .NET — list, detail, and destroy
-// (which loads before deleting) — while `Product` and `Wallet`, whose Money
+// (which loads before deleting) — while `Product` and `Wallet`, whose Cost
 // sits on the aggregate root, are fine. That asymmetry is the signature.
 // Schemathesis reported it as six findings (three routes × `not_a_server_error`
 // + `status_code_conformance`), unwaived, on every nightly.
@@ -51,12 +51,12 @@ import { generateBackendFiles, generateSystemFiles } from "../../_helpers/genera
 
 const SRC = `
   context Shop {
-    valueobject Money { amount: decimal  currency: string }
+    valueobject Cost { amount: decimal  currency: string }
     aggregate Order {
       code: string
-      price: Money
+      price: Cost
       contains lines: OrderLine[]
-      entity OrderLine { productCode: string  unitPrice: Money }
+      entity OrderLine { productCode: string  unitPrice: Cost }
     }
     repository Orders for Order { }
   }
@@ -86,7 +86,7 @@ async function orderConfig(): Promise<string> {
 }
 
 /** Just the `OwnsMany<OrderLine>` block — the part's own configuration. The
- *  aggregate root configures a `Money` too, so a whole-file assertion cannot
+ *  aggregate root configures a `Cost` too, so a whole-file assertion cannot
  *  tell which of the two emitted a given line. */
 function partBlock(cfg: string): string {
   const start = cfg.indexOf('builder.OwnsMany<OrderLine>("_lines"');
@@ -95,9 +95,9 @@ function partBlock(cfg: string): string {
 }
 
 describe("dotnet — a value object on a containment part names its columns", () => {
-  it("the part's Money maps to the migration's snake_case columns", async () => {
+  it("the part's Cost maps to the migration's snake_case columns", async () => {
     const part = partBlock(await orderConfig());
-    expect(part).toContain("o.OwnsOne<Money>(x => x.UnitPrice, o => {");
+    expect(part).toContain("o.OwnsOne<Cost>(x => x.UnitPrice, o => {");
     expect(part).toContain('o.Property(x => x.Amount).HasColumnName("unit_price_amount");');
     expect(part).toContain('o.Property(x => x.Currency).HasColumnName("unit_price_currency");');
   });
@@ -106,7 +106,7 @@ describe("dotnet — a value object on a containment part names its columns", ()
     const part = partBlock(await orderConfig());
     // The exact broken output. With no column names EF defaults to
     // `UnitPrice_Amount`, which no migration ever creates.
-    expect(part).not.toContain("o.OwnsOne<Money>(x => x.UnitPrice);");
+    expect(part).not.toContain("o.OwnsOne<Cost>(x => x.UnitPrice);");
   });
 
   it("the column names match what the migration actually creates", async () => {
@@ -136,7 +136,7 @@ describe("dotnet — a value object on a containment part names its columns", ()
   it("the aggregate ROOT's own value object still maps as before", async () => {
     // Narrowness guard: the root path was already correct and must not move.
     const cfg = await orderConfig();
-    expect(cfg).toContain("builder.OwnsOne<Money>(x => x.Price, o => {");
+    expect(cfg).toContain("builder.OwnsOne<Cost>(x => x.Price, o => {");
     expect(cfg).toContain('o.Property(x => x.Amount).HasColumnName("price_amount");');
   });
 });

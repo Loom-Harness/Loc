@@ -97,7 +97,7 @@ describe("vanilla — workflow body lowering (emit)", () => {
       "finish",
     );
     expect(wf).toContain(
-      `Api.PostCommit.broadcast(%Context.Events.TaskFinished{task: task_id, at: DateTime.utc_now()})`,
+      `Api.Platform.PostCommit.broadcast(%Context.Events.TaskFinished{task: task_id, at: DateTime.utc_now()})`,
     );
   });
 
@@ -114,7 +114,7 @@ describe("vanilla — workflow body lowering (emit)", () => {
     // The broadcast line appears AFTER `with ... do` and BEFORE the
     // success `{:ok, _}` return — so a failed with-clause skips it.
     expect(wf).toMatch(
-      /with \{:ok, t\} <- \(case Context\.get_task\(task_id\) do[\s\S]*?end\) do\n\s+Api\.PostCommit\.broadcast[\s\S]+\n\s+\{:ok, t\}\n\s+end/,
+      /with \{:ok, t\} <- \(case Context\.get_task\(task_id\) do[\s\S]*?end\) do\n\s+Api\.Platform\.PostCommit\.broadcast[\s\S]+\n\s+\{:ok, t\}\n\s+end/,
     );
   });
 
@@ -147,7 +147,7 @@ describe("vanilla — workflow body lowering (emit)", () => {
       "announce",
     );
     // No with-chain — broadcast runs unconditionally then return {:ok, :emitted}.
-    expect(wf).toMatch(/Api\.PostCommit\.broadcast[\s\S]+\n\s+\{:ok, :emitted\}/);
+    expect(wf).toMatch(/Api\.Platform\.PostCommit\.broadcast[\s\S]+\n\s+\{:ok, :emitted\}/);
     // ...and `with` is NOT present.
     expect(wf).not.toMatch(/\n\s+with /);
   });
@@ -162,7 +162,7 @@ describe("vanilla — workflow body lowering (emit)", () => {
       }`,
       "finish",
     );
-    expect(wf).toContain("Api.PostCommit.broadcast(");
+    expect(wf).toContain("Api.Platform.PostCommit.broadcast(");
     // The struct module routes through the Context alias.
     expect(wf).toContain("%Context.Events.TaskFinished");
   });
@@ -198,7 +198,7 @@ describe("vanilla — the post-body order (`workflowPostBody`)", () => {
       }`,
       "track",
     );
-    const row = wf.indexOf("Repo.Records.insert_or_update!");
+    const row = wf.indexOf("RepoRecords.insert_or_update!");
     expect(row).toBeGreaterThan(-1);
     expect(wf.indexOf("PostCommit.broadcast")).toBeGreaterThan(row);
   });

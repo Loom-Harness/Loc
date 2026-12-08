@@ -71,10 +71,10 @@ describe("vanilla tenancy — principal filter threaded + pinned", () => {
     expect(repo).toContain(
       'def list(page \\\\ 1, page_size \\\\ 20, sort \\\\ "id", dir \\\\ "asc", current_user \\\\ nil) do',
     );
-    expect(repo).toContain("Records.all(current_user: current_user)");
+    expect(repo).toContain("RepoRecords.all(current_user: current_user)");
     expect(repo).toContain("def find_by_id(id, current_user \\\\ nil) when is_binary(id) do");
     expect(repo).toContain(
-      "Records.one(from(record in Api.Ledger.Account.base_query(), where: record.id == ^id), current_user: current_user)",
+      "RepoRecords.one(from(record in Api.Ledger.Account.base_query(), where: record.id == ^id), current_user: current_user)",
     );
     // A criterion's find carries the actor too.
     expect(repo).toContain(
@@ -100,7 +100,7 @@ describe("vanilla tenancy — principal filter threaded + pinned", () => {
   });
 
   it("extracts conn.assigns.current_user in the controller and passes it to reads", async () => {
-    const ctrl = file(await gen(), "/controllers/account_controller.ex");
+    const ctrl = file(await gen(), "/account_controller.ex");
     expect(ctrl).toContain("current_user = Map.get(conn.assigns, :current_user)");
     // The paging controls are bound by `with` clauses ahead of the read (audit
     // A16 — an out-of-range window 422s instead of being clamped), so the call
@@ -126,12 +126,12 @@ describe("vanilla tenancy — principal filter threaded + pinned", () => {
   it("emits the Auth plug and splices it into the :api router pipeline", async () => {
     const files = await gen();
     // The plug that populates conn.assigns.current_user from the JWT.
-    const plug = file(files, "/api_web/auth.ex");
+    const plug = file(files, "/api_web/platform/auth.ex");
     expect(plug).toContain("assign(conn, :current_user, user)");
     expect(plug).toContain('tenant_id: get_claim(claims, "tenant_id")');
     const router = file(files, "/api_web/router.ex");
-    expect(router).toContain("plug ApiWeb.Auth");
-    expect(router).toContain('get "/me", AuthController, :me');
+    expect(router).toContain("plug ApiWeb.Platform.Auth");
+    expect(router).toContain('get "/me", Platform.AuthController, :me');
   });
 });
 
@@ -189,7 +189,7 @@ describe("vanilla embedded principal (tenancy) capability filter (DEBT-02 Slice 
     // single-table relational aggregates), so no page/pageSize/sort/dir args —
     // just the threaded principal.
     expect(repo).toContain("def list(current_user \\\\ nil) do");
-    expect(repo).toContain("Records.all(current_user: current_user)");
+    expect(repo).toContain("RepoRecords.all(current_user: current_user)");
     expect(repo).toContain("where: record.id == ^id), current_user: current_user)");
     // A criterion's find carries the actor too.
     expect(repo).toContain(

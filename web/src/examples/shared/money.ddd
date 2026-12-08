@@ -1,8 +1,8 @@
 // Root-level value object — ambient across every context in the
 // project.  Lives in its own file so multiple bounded contexts can
-// share the same Money shape without copying it.
+// share the same Price shape without copying it.
 
-valueobject Money {
+valueobject Price {
   amount: decimal
   currency: string
   invariant amountCannotBeNegative: amount >= 0

@@ -62,7 +62,7 @@ const src = (platform: string): string => `
 system S {
   subdomain D {
     context C {
-      valueobject Money { amount: decimal  currency: string }
+      valueobject Cost { amount: decimal  currency: string }
       aggregate Customer with crudish {
         name: string
       }
@@ -74,13 +74,13 @@ system S {
         placedAt: datetime
         contains lines: OrderLine[]
 
-        operation addLine(productId: Product id, unitPrice: Money, qty: int) {
+        operation addLine(productId: Product id, unitPrice: Cost, qty: int) {
           lines += OrderLine { productId: productId, unitPrice: unitPrice, quantity: qty }
         }
 
         entity OrderLine {
           productId: Product id
-          unitPrice: Money
+          unitPrice: Cost
           quantity: int
         }
       }

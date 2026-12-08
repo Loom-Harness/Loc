@@ -125,7 +125,7 @@ describe("vanilla elixir event-sourced workflows", () => {
     );
     expect(h).toContain("OrderFulfillmentStream.append(sid, [emitted_1])");
     expect(h).toContain("Api.Fulfillment.Dispatcher.AfterCommit.dispatch(emitted_1)");
-    expect(h).toContain("Api.PostCommit.transaction(fn ->");
+    expect(h).toContain("Api.Platform.PostCommit.transaction(fn ->");
   });
 
   it("the on-reactor drops + logs on an empty stream and reads folded state", async () => {

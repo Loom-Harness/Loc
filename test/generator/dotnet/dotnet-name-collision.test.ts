@@ -17,7 +17,7 @@
 //
 // The BOUNDARY is the interesting half: C#'s "Color Color" rule (§12.8.7.2)
 // deliberately permits a field/property whose own type is the type it shadows,
-// so `public Kind Kind` and `public Money Money` compile — probed against the
+// so `public Kind Kind` and `public Cost Cost` compile — probed against the
 // real compiler, and pinned below so the gate can't drift into refusing models
 // that build today.  The dotnet compile-tier fixture
 // `test/e2e/fixtures/dotnet-build/name-collision-neighbours.ddd` is the other
@@ -131,7 +131,7 @@ describe("loom.dotnet-name-collision", () => {
         `
         title: string
         kind: Kind
-        money: Money
+        money: Cost
         contains comments: Comment[]
         entity Comment {
           author: string
@@ -139,7 +139,7 @@ describe("loom.dotnet-name-collision", () => {
         }`,
         "dotnet",
         `enum Kind { Bug, Feature }
-         valueobject Money { amount: int currency: string }`,
+         valueobject Cost { amount: int currency: string }`,
       ),
     );
     expect(diags).toEqual([]);

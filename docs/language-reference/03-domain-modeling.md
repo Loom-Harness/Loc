@@ -105,13 +105,8 @@ A `valueobject` is an immutable record with no identity, no table, and no reposi
 
 ```ddd
 context Orders {
-  enum Currency { USD, EUR, GBP }
-  valueobject Money {
-    amount: decimal
-    currency: Currency
-  }
   aggregate Order {
-    total: Money
+    total: Money            // built-in: { amount: money, currency: Currency }
   }
 }
 ```
@@ -175,17 +170,17 @@ field :total, Loom.ValueObject, fields: [...], virtual: true
 field :total_amount, :decimal
 field :total_currency, Ecto.Enum, values: [:USD, :EUR]
 
-# lib/api_elixir_web/api/schemas/money.ex — the wire shape is an OpenApiSpex schema
+# lib/api_elixir_web/<api>/schemas/money.ex — the wire shape is an OpenApiSpex schema
 OpenApiSpex.schema(%{
   title: "Money", type: :object,
   properties: %{amount: %OpenApiSpex.Schema{type: :number, format: :double},
-                currency: ApiElixirWeb.Api.Schemas.Currency},
+                currency: ApiElixirWeb.<Api>.Schemas.Currency},
   required: [:amount, :currency]
 })
 ```
 ::: end
 
-> **Elixir.** The Ecto schema maps the same flattened columns as the other four backends (`total_amount` / `total_currency`, D-ONE-SCHEMA) and carries the value object as a virtual field, filled from those columns on every read and written back to them on every write by the generated `<App>.Repo.Records` module. A value object inside an `embedded_schema` part or a `shape: document` aggregate is part of that json value. Saga-state and projection rows map their value objects the same way ([D-ONE-SCHEMA](../decisions/D-ONE-SCHEMA.md)). The *wire* (a nested `{ amount, currency }` object) is the same on every backend.
+> **Elixir.** The Ecto schema maps the same flattened columns as the other four backends (`total_amount` / `total_currency`, D-ONE-SCHEMA) and carries the value object as a virtual field, filled from those columns on every read and written back to them on every write by the generated `<App>.Platform.RepoRecords` module. A value object inside an `embedded_schema` part or a `shape: document` aggregate is part of that json value. Saga-state and projection rows map their value objects the same way ([D-ONE-SCHEMA](../decisions/D-ONE-SCHEMA.md)). The *wire* (a nested `{ amount, currency }` object) is the same on every backend.
 >
 > There is no `embedded_schema` for a composite VO; a VO carrying a `check` gets a *schemaless-changeset validator module* beside the owner (a `@types` map + `cast/3` + the invariant validators + `new/1`), and an unconstrained VO gets no module at all.
 
@@ -357,13 +352,13 @@ Raising one (`emit OrderPlaced { … }`) and the `apply(e: OrderPlaced) { … }`
 
 ## `enum`
 
-An `enum` is a closed set of bare-identifier values, referenced bare in expressions and defaults (`status := Confirmed`). It emits as a native enum on every backend and as a **`TEXT` column** for the DB layer on every backend (`mapTypeToColumn` maps `enum → text`; node keeps the literal union via `text(col, { enum: … })`, .NET via `HasConversion<string>()`, java via `@Enumerated(STRING)`, Ecto via `Ecto.Enum`) — members re-quoted into string literals (the source `USD` arrives at the compiler as the 3-char string `USD`; see [Lexical structure](01-lexical-structure.md) §Literals). Duplicate members are `loom.duplicate-enum-value`; an enum may not share a name with an aggregate (`loom.enum-shadows-root`).
+An `enum` is a closed set of bare-identifier values, referenced bare in expressions and defaults (`status := Confirmed`). It emits as a native enum on every backend and as a **`TEXT` column** for the DB layer on every backend (`mapTypeToColumn` maps `enum → text`; node keeps the literal union via `text(col, { enum: … })`, .NET via `HasConversion<string>()`, java via `@Enumerated(STRING)`, Ecto via `Ecto.Enum`) — members re-quoted into string literals (the source `US` arrives at the compiler as the 2-char string `US`; see [Lexical structure](01-lexical-structure.md) §Literals). Duplicate members are `loom.duplicate-enum-value`; an enum may not share a name with an aggregate (`loom.enum-shadows-root`).
 
 ```ddd
 context Orders {
-  enum Currency { USD, EUR, GBP }
+  enum Region { EU, US, UK }
   aggregate Order {
-    currency: Currency
+    region: Region
   }
 }
 ```
@@ -372,54 +367,54 @@ context Orders {
 == node
 ```ts
 // <context>/value-objects.ts — const object + literal-union type
-export const Currency = { USD: "USD", EUR: "EUR", GBP: "GBP" } as const;
-export type Currency = "USD" | "EUR" | "GBP";
+export const Region = { EU: "EU", US: "US", UK: "UK" } as const;
+export type Region = "EU" | "US" | "UK";
 ```
 ```ts
 // <context>/schema.ts — bare members re-quoted into the column's value tuple
-export const currencyValues = ["USD", "EUR", "GBP"] as const;
+export const regionValues = ["EU", "US", "UK"] as const;
 // …and the column itself, TEXT with the literal union kept on the TS side:
-//   currency: text("currency", { enum: currencyValues }).notNull(),
+//   region: text("region", { enum: regionValues }).notNull(),
 ```
 == dotnet
 ```csharp
-// <Context>/Domain/Enums/Currency.cs — a real CLR enum
-public enum Currency { USD, EUR, GBP }
+// <Context>/Domain/Enums/Region.cs — a real CLR enum
+public enum Region { EU, US, UK }
 ```
 ```csharp
 // <Context>/Infrastructure/Configurations/OrderConfiguration.cs — stored as its string name
-builder.Property(x => x.Currency).HasConversion<string>().HasColumnName("currency");
+builder.Property(x => x.Region).HasConversion<string>().HasColumnName("region");
 ```
 == java
 ```java
-// domain/enums/Currency.java
-public enum Currency { USD, EUR, GBP }
+// domain/enums/Region.java
+public enum Region { EU, US, UK }
 ```
 ```java
 // features/orders/Order.java
 @Enumerated(EnumType.STRING)
-@Column(name = "currency")
-Currency currency;
+@Column(name = "region")
+Region region;
 ```
 == python
 ```python
 # app/<context>/contracts.py
-class Currency(StrEnum):
-    USD = "USD"
-    EUR = "EUR"
-    GBP = "GBP"
+class Region(StrEnum):
+    EU = "EU"
+    US = "US"
+    UK = "UK"
 ```
 == elixir
 ```elixir
 # lib/api_elixir/orders/order.ex — an inline Ecto.Enum; members keep their case
-field :currency, Ecto.Enum, values: [:USD, :EUR, :GBP]
+field :region, Ecto.Enum, values: [:EU, :US, :UK]
 
-# lib/api_elixir_web/api/schemas/currency.ex
-OpenApiSpex.schema(%{title: "Currency", type: :string, enum: ["USD", "EUR", "GBP"]})
+# lib/api_elixir_web/<api>/schemas/region.ex
+OpenApiSpex.schema(%{title: "Region", type: :string, enum: ["EU", "US", "UK"]})
 ```
 ::: end
 
-Member names are kept verbatim on every backend (`USD` on the wire everywhere; the shared DDL stores the column as `TEXT`).
+Member names are kept verbatim on every backend (`US` on the wire everywhere; the shared DDL stores the column as `TEXT`).
 
 ### Bare values across two enums
 
@@ -684,7 +679,7 @@ class OrderResponse(BaseModel):
 ```
 == elixir
 ```elixir
-# lib/api_elixir_web/controllers/order_controller.ex — serialize/1 lists the wire fields
+# lib/api_elixir_web/<api>/order_controller.ex — serialize/1 lists the wire fields
 defp serialize(record) do
   %{"id" => record.id, "reference" => record.reference, "total" => serialize_money(record.total),
     "currency" => record.currency, "note" => record.note, "slug" => record.slug,

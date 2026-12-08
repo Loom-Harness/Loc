@@ -52,12 +52,12 @@ describe("multi-file project loader", () => {
         import "./shared/money.ddd"
         context Orders {
           aggregate Order {
-            total: Money
+            total: Cost
           }
         }
       `,
       "shared/money.ddd": `
-        valueobject Money {
+        valueobject Cost {
           amount: decimal
           currency: string
         }
@@ -80,7 +80,7 @@ describe("multi-file project loader", () => {
     const loom = enrichLoomModel(merged);
 
     expect(loom.systems.map((s) => s.name)).toEqual(["Shop"]);
-    expect(loom.rootValueObjects.map((v) => v.name)).toEqual(["Money"]);
+    expect(loom.rootValueObjects.map((v) => v.name)).toEqual(["Cost"]);
     // Orders context lives inside the Shop system's Sales module via
     // composition; the project loader does not move it.  Whether the
     // context is in `system.modules` or `loom.contexts` depends on
@@ -140,17 +140,17 @@ describe("multi-file project loader", () => {
         }
       `,
       "shared.ddd": `
-        valueobject Money {
+        valueobject Cost {
           amount: decimal
           currency: string
         }
-        enum Currency { USD, EUR }
+        enum CurrencyCode { USD, EUR }
       `,
       "catalog.ddd": `
         context Catalog {
           aggregate Product {
-            price: Money
-            currency: Currency
+            price: Cost
+            currency: CurrencyCode
           }
         }
       `,
@@ -161,8 +161,8 @@ describe("multi-file project loader", () => {
     expect(collectErrors(all)).toEqual([]);
 
     const merged = mergeLoomModels(all.map((d) => lowerModel(d.parseResult.value as Model)));
-    expect(merged.rootValueObjects.map((v) => v.name)).toEqual(["Money"]);
-    expect(merged.rootEnums.map((e) => e.name)).toEqual(["Currency"]);
+    expect(merged.rootValueObjects.map((v) => v.name)).toEqual(["Cost"]);
+    expect(merged.rootEnums.map((e) => e.name)).toEqual(["CurrencyCode"]);
     // The Catalog context has the Product aggregate with two
     // root-level type references; the linker should have resolved
     // them, hence no errors above.

@@ -3,8 +3,8 @@ using Mediator;
 using Api.Products.Contracts;
 using Api.Orders.Contracts;
 using Api.Customers.Contracts;
-using Api.Customers.Application.Customers.Responses;
 using Api.Kernel;
+using Api.Customers.Application.Customers.Responses;
 
 namespace Api.Customers.Application.Customers.Queries;
 

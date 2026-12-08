@@ -10,6 +10,7 @@ import { singleFieldConstraints } from "../../../ir/util/invariant-classify.js";
 import { enumPool, valueObjectPool } from "../../../ir/util/reachable-types.js";
 import { type ValueCollectionIR, valueCollectionsFor } from "../../../ir/util/value-collections.js";
 import { snake, upperFirst } from "../../../util/naming.js";
+import { contextFile } from "../layout.js";
 import { renderInvariantValidatorFn } from "./changeset-invariant-emit.js";
 import { taggedConstraintLines } from "./changeset-validators.js";
 import { exEctoIdType, exEctoScalarType } from "./codec-spelling-ex.js";
@@ -105,7 +106,7 @@ export function emitVanillaValueCollectionSchemas(
     if (isVanillaDocAgg(agg, ctx, sys)) continue;
     for (const { vc, vo } of valueCollectionsWithVo(agg, ctx)) {
       out.set(
-        `lib/${appSnake}/${ctxSnake}/${vc.childTable}.ex`,
+        contextFile(appSnake, ctxSnake, `${vc.childTable}.ex`),
         renderChildSchema(appModule, ctx, agg, vc, vo, enumsByName),
       );
     }
@@ -115,7 +116,7 @@ export function emitVanillaValueCollectionSchemas(
     for (const part of agg.parts) {
       for (const { vc, vo } of valueCollectionsWithVo(part, ctx)) {
         out.set(
-          `lib/${appSnake}/${ctxSnake}/${vc.childTable}.ex`,
+          contextFile(appSnake, ctxSnake, `${vc.childTable}.ex`),
           renderChildSchema(appModule, ctx, part, vc, vo, enumsByName),
         );
       }

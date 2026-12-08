@@ -36,11 +36,6 @@ context Tracking {
 
   enum Kind { Bug, Feature, Chore }
 
-  valueobject Money {
-    amount: int
-    currency: string
-  }
-
   valueobject Amount {
     scale: int
   }
@@ -87,7 +82,7 @@ context Tracking {
     }
 
     operation reprice(amount: int, currency: string) {
-      money := Money { amount: amount, currency: currency }
+      money := Money { amount: money(amount), currency: USD }
     }
 
     entity Comment {

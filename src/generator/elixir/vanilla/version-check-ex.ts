@@ -19,6 +19,7 @@
 import { rowVersionGuarded } from "../../../ir/enrich/version-check.js";
 import type { AggregateIR } from "../../../ir/types/loom-ir.js";
 import { ROW_VERSION_COLUMN } from "../../../util/row-version.js";
+import { kernelModule } from "../layout.js";
 import { preconditionTokenColumn, recordAtExpectedToken } from "./save-precondition-ex.js";
 
 /** True when the aggregate's row save runs the `optimistic_lock(:version)`
@@ -62,7 +63,7 @@ export function expectedVersionHelper(appModule: string): string {
           true -> nil
           [_, "", bare] -> String.to_integer(bare)
           [_, quoted] -> String.to_integer(quoted)
-          _ -> raise ${appModule}.MalformedIfMatchError, value
+          _ -> raise ${kernelModule(appModule, "MalformedIfMatchError")}, value
         end
 
       _ ->

@@ -8,12 +8,6 @@
 // `equals()` (money → Decimal.equals, nested VO recursion, optional guard).
 
 context Listings {
-  valueobject Money {
-    amount: money
-    currency: string
-    invariant currency.length == 3
-  }
-
   valueobject Offer {
     price: Money
     label: string?

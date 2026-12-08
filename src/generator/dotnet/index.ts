@@ -2140,7 +2140,7 @@ function emitProject(
   out.set(".dockerignore", renderDockerignore());
   out.set("certs/.gitkeep", "");
   // Catalog-identity request log — always-on.  Cross-backend parity
-  // with Phoenix's <App>.Telemetry and Hono's pino access log.
+  // with Phoenix's <App>.Platform.Telemetry and Hono's pino access log.
   out.set(
     `${ROLE_ROOT.Middleware}/RequestLoggingMiddleware.cs`,
     renderRequestLoggingMiddleware(ns),

@@ -55,12 +55,12 @@ describe("cross-context query-time projection — elixir", () => {
     const all = [...files.values()].join("\n");
     expect(all).not.toContain("D.Reports.Order");
     for (const [mod, terminal] of [
-      ["volume", "Records.one(current_user: current_user)"],
-      ["volume_by_code", "Records.all(current_user: current_user)"],
-      ["large_orders", "Records.all(current_user: current_user)"],
+      ["volume", "RepoRecords.one(current_user: current_user)"],
+      ["volume_by_code", "RepoRecords.all(current_user: current_user)"],
+      ["large_orders", "RepoRecords.all(current_user: current_user)"],
       [
         "all_time_volume",
-        "Records.one(current_user: current_user, skip_filters: [:soft_deletable])",
+        "RepoRecords.one(current_user: current_user, skip_filters: [:soft_deletable])",
       ],
     ] as const) {
       const src = file(files, `lib/d/reports/query_projections/${mod}.ex`);

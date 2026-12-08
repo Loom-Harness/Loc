@@ -309,7 +309,7 @@ describe("projection comprehension — Hono emission", () => {
     expect(mod).toContain(
       'from(record in D.Orders.Order.base_query(), where: record.status == ^"Confirmed")',
     );
-    expect(mod).toContain("|> Records.all(current_user: current_user)");
+    expect(mod).toContain("|> RepoRecords.all(current_user: current_user)");
     // `join Customer as c on o.customerId` → a batched id→struct map…
     expect(mod).toContain("customer_by_id =");
     expect(mod).toContain(
@@ -325,7 +325,9 @@ describe("projection comprehension — Hono emission", () => {
     expect(mod).toContain("orderId: record.id");
     expect(mod).toContain("lineCount: record.line_count");
     // A project-wide controller exposes `GET /api/projections/orders_view`.
-    const ctrl = dotnetFile(files, "controllers/query_projections_controller.ex");
+    const ctrl = [...files.entries()].find(([p]) =>
+      p.endsWith("/query_projections_controller.ex"),
+    )?.[1];
     expect(ctrl).toContain("def orders_view(conn, _params) do");
     expect(ctrl).toContain("D.Orders.QueryProjections.OrdersView.run(current_user)");
   });

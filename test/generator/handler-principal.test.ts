@@ -189,7 +189,7 @@ describe("a routed handler that reads currentUser binds it", () => {
         "def run(params, current_user \\\\ nil) when is_map(params) do",
       );
     }
-    const ctl = fileEndingWith(files, "controllers/api_routes_controller.ex");
+    const ctl = fileEndingWith(files, "/api_routes_controller.ex");
     expect(ctl).toContain(
       "Handlers.FindForAgent.run(params, Map.get(conn.assigns, :current_user))",
     );
@@ -238,7 +238,7 @@ system Ten {
     );
     // The route sends the query record to the dispatch entry with the actor,
     // which hands both to the handler.
-    expect(fileEndingWith(files, "controllers/orders_api_routes_controller.ex")).toContain(
+    expect(fileEndingWith(files, "/orders_api_routes_controller.ex")).toContain(
       "Dispatch.get_order_by_code_query(params, Map.get(conn.assigns, :current_user))",
     );
     expect(fileEndingWith(files, "orders/dispatch.ex")).toContain(

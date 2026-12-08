@@ -5,6 +5,7 @@ using Api.Customers.Domain.Customers;
 using Api.Products.Contracts;
 using Api.Orders.Contracts;
 using Api.Customers.Contracts;
+using Api.Kernel;
 
 using Api.Platform.Persistence;
 namespace Api.Customers.Infrastructure.Configurations;

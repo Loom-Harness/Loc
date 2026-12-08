@@ -13,8 +13,8 @@ import { pyFile } from "../../_helpers/python-layout.js";
 // the invariant).  The wire shape stays the array of VO objects — byte
 // identical with the other backends.
 //
-// The fixture mixes a SINGLE VO field (`total: Money`) with VO[] fields
-// (`charges: Money[]` + optional `surcharges: Money[]?`): that combination
+// The fixture mixes a SINGLE VO field (`total: Cost`) with VO[] fields
+// (`charges: Cost[]` + optional `surcharges: Cost[]?`): that combination
 // exposed the original bug, where VO[] was dropped while the single VO field
 // was fine.
 // ---------------------------------------------------------------------------
@@ -23,12 +23,12 @@ const FIXTURE = `
 system Billing {
   subdomain Sales {
     context Invoicing {
-      valueobject Money { amount: decimal  currency: string }
+      valueobject Cost { amount: decimal  currency: string }
       aggregate Invoice with crudish {
         reference: string
-        total: Money
-        charges: Money[]
-        surcharges: Money[]?
+        total: Cost
+        charges: Cost[]
+        surcharges: Cost[]?
       }
       repository Invoices for Invoice { }
     }
@@ -104,10 +104,10 @@ describe("python value-object collection — id-less child-table persistence", (
     expect(repo).toContain(".where(InvoiceChargesRow.invoice_id == row.id)");
     expect(repo).toContain(".order_by(InvoiceChargesRow.ordinal)");
     expect(repo).toContain(
-      "charges=[Money(float(__r.amount), __r.currency) for __r in charges_rows]",
+      "charges=[Cost(float(__r.amount), __r.currency) for __r in charges_rows]",
     );
     // The single VO field still hydrates from the flattened parent columns.
-    expect(repo).toContain("total=Money(float(row.total_amount), row.total_currency)");
+    expect(repo).toContain("total=Cost(float(row.total_amount), row.total_currency)");
   });
 
   it("the wire shape stays an array of VO objects (byte-identical)", async () => {

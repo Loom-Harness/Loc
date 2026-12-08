@@ -170,44 +170,6 @@ public sealed class DomainExceptionFilter : IExceptionFilter
             context.ExceptionHandled = true;
             return;
         }
-        if (context.Exception is ValueObjectInvariantException voe)
-        {
-            _log.LogWarning("{Event} message={Message} status={Status}", "domain_error", voe.Message, 422);
-            global::Api.Platform.Observability.HttpMetrics.RecordDomainFault("domain_error");
-            context.HttpContext.Response.Headers["x-request-id"] = trace_id;
-            var voProblem = new ProblemDetails
-            {
-                Type = "about:blank",
-                Title = "Unprocessable Entity",
-                Status = 422,
-                Detail = voe.Message,
-                Instance = context.HttpContext.Request.Path,
-            };
-            // The rule's catalog code (its identity key, or the generic key of
-            // an unnamed one) names both the body and its one errors[] entry;
-            // the values the rule read ride as params.
-            var voProblemCode = voe.RuleCode ?? "problem.domain-floor";
-            voProblem.Extensions["code"] = voProblemCode;
-            var voProblemEntry = new System.Collections.Generic.Dictionary<string, object?>
-            {
-                ["pointer"] = "",
-                ["message"] = voe.Message,
-                ["code"] = voProblemCode,
-            };
-            if (voe.RuleParams is { Count: > 0 })
-            {
-                voProblem.Extensions["params"] = voe.RuleParams;
-                voProblemEntry["params"] = voe.RuleParams;
-            }
-            voProblem.Extensions["errors"] = new object[] { voProblemEntry };
-            context.Result = new ObjectResult(voProblem)
-            {
-                StatusCode = 422,
-                ContentTypes = { "application/problem+json" },
-            };
-            context.ExceptionHandled = true;
-            return;
-        }
         if (context.Exception is DomainException dfe && dfe.RuleCode != null)
         {
             _log.LogWarning("{Event} message={Message} status={Status}", "domain_error", dfe.Message, 422);

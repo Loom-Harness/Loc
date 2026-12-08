@@ -42,13 +42,6 @@ single source of truth.  Each backend's full surface is `GET /openapi.json`.
 ```ddd
 context Products {
 
-    valueobject Money {
-        amount: decimal
-        currency: string
-        invariant amountCannotBeNegative: amount >= 0
-        invariant currencyMustBeThreeUppercaseLetters: currency.matches("^[A-Z]{3}$")
-    }
-
     aggregate Product with crudish {
         sku: string check skuMustBeUpToFortyUppercaseLettersDigitsOrDashes: sku.matches("^[A-Z0-9][A-Z0-9-]*$") && sku.length <= 40
         price: Money

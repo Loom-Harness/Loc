@@ -18,7 +18,7 @@
 //                             whose OPERANDS are inexact in binary — "double division is
 //                             correctly rounded" only holds for binary-exact inputs)
 //   mixed    (0.1 + 0.2) * 3 - 0.3   double 0.6000000000000001   exact 0.6
-//   rounded  1.005.round(2)   double 1 (1.005 is 1.00499… in binary)   exact 1.01 (half-up)
+//   rounded  1.015.round(2)   double 1.01 (1.015 is 1.01499… in binary)   exact 1.02 (half-even)
 //   partsWeight [0.1, 0.2].sum double 0.30000000000000004   exact 0.3     (a collection fold)
 //   total    0.1, then accumulate(0.2) — the value an OPERATION writes to a
 //            stored column, read back from the database: 0.3, not 0.30000000000000004
@@ -89,7 +89,7 @@ system DecimalExact {
         }
 
         test "decimal arithmetic is exact, not binary floating point" {
-          let s = Sample.create(a: 0.1, b: 0.2, c: 1.1, d: 0.3, tie: 1.005, total: 0.1)
+          let s = Sample.create(a: 0.1, b: 0.2, c: 1.1, d: 0.3, tie: 1.015, total: 0.1)
           expect(s.sum).toBe(0.3)
           expect(s.cube).toBe(1.331)
           // `3.0`, not `3`: java's unit-test emitter renders an INT literal
@@ -100,7 +100,7 @@ system DecimalExact {
           // No `thirds` here: in-process the value is the DOMAIN type, and on
           // the decimal-typed backends that is the un-narrowed 0.0999…9 — the
           // 0.1 is the RS-24 wire narrowing, so only the `test e2e` asserts it.
-          expect(s.rounded).toBe(1.01)
+          expect(s.rounded).toBe(1.02)
           s.accumulate(0.2)
           expect(s.total).toBe(0.3)
           s.addPart(0.1)
@@ -124,14 +124,14 @@ system DecimalExact {
   }
 
   test e2e "decimal arithmetic is exact on the wire and in storage" against d {
-    let s = api.samples.create({ a: 0.1, b: 0.2, c: 1.1, d: 0.3, tie: 1.005, total: 0.1 })
+    let s = api.samples.create({ a: 0.1, b: 0.2, c: 1.1, d: 0.3, tie: 1.015, total: 0.1 })
     let read = api.samples.getById(s)
     expect(read.sum).toBe(0.3)
     expect(read.cube).toBe(1.331)
     expect(read.ratio).toBe(3)
     expect(read.mixed).toBe(0.6)
     expect(read.thirds).toBe(0.1)
-    expect(read.rounded).toBe(1.01)
+    expect(read.rounded).toBe(1.02)
 
     // The list route runs the collection serializer over the same derived
     // values — its golden entry carries every row above a second time.

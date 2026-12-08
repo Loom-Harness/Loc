@@ -12,11 +12,6 @@ system DapperParts {
     context Orders {
       enum LineKind { Physical, Digital }
 
-      valueobject Money {
-        amount:   int
-        currency: string
-      }
-
       aggregate Order with crudish {
         customer: string
         placedAt: datetime

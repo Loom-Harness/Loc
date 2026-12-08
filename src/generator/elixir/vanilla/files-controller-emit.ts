@@ -1,5 +1,6 @@
 import { MISSING_FILE_PART_DETAIL } from "../../../ir/util/wire-policy.js";
 import type { ApiRoute } from "../api-emit.js";
+import { webControllerFile, webPlatformModule } from "../layout.js";
 import { exLit, exProblemResponse } from "../wire-policy-ex.js";
 
 // ---------------------------------------------------------------------------
@@ -11,7 +12,7 @@ import { exLit, exProblemResponse } from "../wire-policy-ex.js";
 // bytes via the bound objectStore's `<fn>_put_bytes` / `_get_bytes` adapter.
 // ---------------------------------------------------------------------------
 
-/** Emit `lib/<app>_web/controllers/files_controller.ex` and return its two
+/** Emit the files controller and return its two
  *  root-scoped routes.  `resourceModule` is the bound store's helper module
  *  (e.g. `MyApp.Resources.LocalDisk`); `resourceFn` its per-resource verb
  *  prefix (the snake resource name). */
@@ -24,12 +25,12 @@ export function emitVanillaFilesController(
 ): ApiRoute[] {
   const webModule = `${appModule}Web`;
   out.set(
-    `lib/${appName}_web/controllers/files_controller.ex`,
+    webControllerFile(appName, "files_controller.ex"),
     `# Auto-generated.
 defmodule ${webModule}.FilesController do
   use ${webModule}, :controller
 
-  alias ${webModule}.ProblemDetails
+  alias ${webPlatformModule(webModule, "ProblemDetails")}
 
   @moduledoc """
   App-level file upload/download over the bound objectStore.

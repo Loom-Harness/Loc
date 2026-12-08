@@ -71,7 +71,7 @@ describe("dotnet — scalar operation returns (BUG-003)", () => {
     expect(h).toContain("ICommandHandler<RestatedCommand, string>");
     // Money → wire string at the FIXED NUMERIC(19,4) scale (RS-12).
     expect(h).toContain(
-      'return result.ToString("F4", System.Globalization.CultureInfo.InvariantCulture);',
+      'return global::System.Math.Round(result, 4, global::System.MidpointRounding.ToEven).ToString("F4", System.Globalization.CultureInfo.InvariantCulture);',
     );
     const c = find(f, "InvoicesController.cs");
     expect(c).toContain("[ProducesResponseType(typeof(string), 200)]");

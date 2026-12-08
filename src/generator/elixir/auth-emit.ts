@@ -41,6 +41,7 @@ import { claimFromOriginString } from "../_auth/origin-claim.js";
 import { renderPhoenixLogCall } from "../_obs/render-phoenix.js";
 import { registryAncestorsSql, registryTableSql } from "../_persistence/registry-walk.js";
 import { ELIXIR_RUNTIME as RT } from "../_symbols/plan.js";
+import { webFile, webPlatformModule } from "./layout.js";
 
 // ---------------------------------------------------------------------------
 // Phoenix LiveView auth scaffolding — emitted per deployable when
@@ -48,7 +49,7 @@ import { ELIXIR_RUNTIME as RT } from "../_symbols/plan.js";
 //
 // Files:
 //
-//   lib/<app>_web/auth.ex            — Plug; decodes the Authorization
+//   lib/<app>_web/platform/auth.ex            — Plug; decodes the Authorization
 //                                      Bearer token into
 //                                      `conn.assigns.current_user`.  When the
 //                                      system declares an `auth { oidc }`
@@ -60,17 +61,17 @@ import { ELIXIR_RUNTIME as RT } from "../_symbols/plan.js";
 //                                      Hono / .NET dev-stub verifiers so a
 //                                      fresh stack boots end-to-end).
 //
-//   lib/<app>_web/auth/token.ex      — (OIDC) Joken.Config token config:
+//   lib/<app>_web/platform/auth/token.ex      — (OIDC) Joken.Config token config:
 //                                      signature via the JokenJwks hook +
 //                                      iss/aud/exp/nbf validation.
-//   lib/<app>_web/auth/jwks_strategy.ex
+//   lib/<app>_web/platform/auth/jwks_strategy.ex
 //                                    — (OIDC) joken_jwks strategy: the cached,
 //                                      periodically-refreshed JWKS keyed by kid.
 //
 //   lib/<app>_web/live_auth.ex       — Phoenix.LiveView on_mount hook for the
 //                                      WebSocket path (session-based stub).
 //
-//   lib/<app>_web/controllers/auth_controller.ex
+//   lib/<app>_web/platform/controllers/auth_controller.ex
 //                                    — GET /auth/me session probe; returns the
 //                                      verified `current_user` as JSON (the
 //                                      `auth: ui` frontend guard reads it).
@@ -121,7 +122,7 @@ export function emitAuth(args: AuthEmitArgs): AuthEmitResult {
   const forwardCaller = forwardsCallerCredential(deployable, sys);
 
   files.set(
-    `lib/${appName}_web/auth.ex`,
+    webFile(appName, "platform/auth.ex"),
     renderAuthPlug(
       sys.user,
       webModule,
@@ -135,24 +136,28 @@ export function emitAuth(args: AuthEmitArgs): AuthEmitResult {
       orgRegistryModules(sys, appModule),
     ),
   );
-  files.set(`lib/${appName}_web/live_auth.ex`, renderLiveAuth(webModule, auth, forwardCaller));
+  files.set(webFile(appName, "live_auth.ex"), renderLiveAuth(webModule, auth, forwardCaller));
   // OIDC only: the :browser-pipeline plug that seeds the Phoenix session's
   // `current_user` from the verified session cookie so LiveAuth can gate
   // LiveViews (the `auth: ui` frontend guard).  The dev stub needs none —
   // LiveAuth's dev_user fallback grants LiveViews out of the box.
   // Dev stub: the :browser-pipeline plug that seeds the LiveView session from a
   // \`x-dev-claims\` header, when a request carries one.
-  if (!auth) files.set(`lib/${appName}_web/dev_browser_auth.ex`, renderDevBrowserAuth(webModule));
+  if (!auth)
+    files.set(webFile(appName, "platform/dev_browser_auth.ex"), renderDevBrowserAuth(webModule));
   if (auth) {
-    files.set(`lib/${appName}_web/browser_auth.ex`, renderBrowserAuth(webModule, forwardCaller));
+    files.set(
+      webFile(appName, "platform/browser_auth.ex"),
+      renderBrowserAuth(webModule, forwardCaller),
+    );
     // OIDC verifier engine (D-AUTH-OIDC): the Joken.Config token config and the
     // joken_jwks strategy the plug's `verify_token/1` delegates to — the
     // idiomatic library JWKS client the other four backends get out of the box.
-    files.set(`lib/${appName}_web/auth/token.ex`, renderOidcToken(webModule));
-    files.set(`lib/${appName}_web/auth/jwks_strategy.ex`, renderJwksStrategy(webModule));
+    files.set(webFile(appName, "platform/auth/token.ex"), renderOidcToken(webModule));
+    files.set(webFile(appName, "platform/auth/jwks_strategy.ex"), renderJwksStrategy(webModule));
   }
   files.set(
-    `lib/${appName}_web/controllers/auth_controller.ex`,
+    webFile(appName, "platform/controllers/auth_controller.ex"),
     renderAuthController(webModule, sys.user, auth, deployable.port ?? 4000),
   );
 
@@ -630,7 +635,7 @@ ${
     : "";
 
   return `# Auto-generated.
-defmodule ${webModule}.Auth do
+defmodule ${webModule}.Platform.Auth do
   @moduledoc """
   Plug that decodes the inbound Authorization: Bearer <token> JWT and
   populates \`conn.assigns.current_user\` from the system's user shape.
@@ -639,7 +644,7 @@ defmodule ${webModule}.Auth do
 
       pipeline :api do
         plug :accepts, ["json"]
-        plug ${webModule}.Auth
+        plug ${webModule}.Platform.Auth
       end
 
   \`verify_token/1\` ${verifierDoc}.
@@ -799,7 +804,7 @@ ${audienceFn}
     # so no symmetric/\`none\` alg-confusion path) + validates iss / exp / nbf
     # (+ aud when configured); \`require_claims/1\` enforces required-claim
     # presence.
-    with ${audienceGate}{:ok, claims} <- ${webModule}.Auth.Token.verify_and_validate(token),
+    with ${audienceGate}{:ok, claims} <- ${webModule}.Platform.Auth.Token.verify_and_validate(token),
          :ok <- require_claims(claims) do
       {:ok, claims}
     else
@@ -859,39 +864,39 @@ function renderOidcToken(webModule: string): string {
   // whether the check applies; see renderOidcVerifier (CR1-b / P0-4).
   const audClaim = `
     |> add_claim("aud", nil, fn aud, _claims, _ctx ->
-      case ${webModule}.Auth.audience() do
+      case ${webModule}.Platform.Auth.audience() do
         "" -> true
         expected -> aud |> List.wrap() |> Enum.member?(expected)
       end
     end)`;
   return `# Auto-generated.
-defmodule ${webModule}.Auth.Token do
+defmodule ${webModule}.Platform.Auth.Token do
   @moduledoc """
   Joken token config for the inbound OIDC access token.
 
   Signature verification is supplied per-request by the \`JokenJwks\` hook +
-  \`${webModule}.Auth.JwksStrategy\` (the cached, periodically-refreshed JWKS,
+  \`${webModule}.Platform.Auth.JwksStrategy\` (the cached, periodically-refreshed JWKS,
   keyed by the token's \`kid\`).  The strategy derives each signer from the
   issuer's PUBLISHED asymmetric keys, so only the IdP's real signing
   algorithms verify — there is no symmetric / \`none\` alg-confusion path.
 
   \`token_config/0\` validates the standard claims (iss / exp / nbf, plus aud
   when an audience is configured) with a small clock-skew leeway; required-claim
-  PRESENCE is enforced by \`${webModule}.Auth.verify_token/1\` (joken skips
+  PRESENCE is enforced by \`${webModule}.Platform.Auth.verify_token/1\` (joken skips
   validators for absent claims).
   """
 
   use Joken.Config
 
   # The JWKS strategy supplies the signer keyed by the token's \`kid\`.
-  add_hook(JokenJwks, strategy: ${webModule}.Auth.JwksStrategy)
+  add_hook(JokenJwks, strategy: ${webModule}.Platform.Auth.JwksStrategy)
 
   # Clock-skew leeway (seconds) applied to the exp / nbf time checks.
   @leeway 30
 
   def token_config do
     %{}
-    |> add_claim("iss", nil, fn iss, _claims, _ctx -> iss == ${webModule}.Auth.issuer() end)
+    |> add_claim("iss", nil, fn iss, _claims, _ctx -> iss == ${webModule}.Platform.Auth.issuer() end)
     |> add_claim("exp", nil, fn exp, _claims, _ctx ->
       is_integer(exp) and exp + @leeway > System.system_time(:second)
     end)
@@ -912,7 +917,7 @@ end
 
 function renderJwksStrategy(webModule: string): string {
   return `# Auto-generated.
-defmodule ${webModule}.Auth.JwksStrategy do
+defmodule ${webModule}.Platform.Auth.JwksStrategy do
   @moduledoc """
   \`joken_jwks\` strategy: fetches the issuer's JWKS, caches the
   signers keyed by \`kid\`, and refreshes them periodically — so IdP key
@@ -923,7 +928,7 @@ defmodule ${webModule}.Auth.JwksStrategy do
   use JokenJwks.DefaultStrategyTemplate
 
   # Resolve the JWKS URL from the issuer's OIDC discovery document at strategy
-  # start (the env override rides through \`${webModule}.Auth.issuer/0\`).  Falls
+  # start (the env override rides through \`${webModule}.Platform.Auth.issuer/0\`).  Falls
   # back to the standard certs path when discovery is unreachable at boot — the
   # \`depends_on: keycloak\` compose ordering only waits for the container to
   # START, so the first request can race the realm import; the polling fetcher
@@ -933,7 +938,7 @@ defmodule ${webModule}.Auth.JwksStrategy do
   end
 
   defp jwks_url do
-    issuer = ${webModule}.Auth.issuer()
+    issuer = ${webModule}.Platform.Auth.issuer()
 
     case discover(issuer <> "/.well-known/openid-configuration") do
       {:ok, %{"jwks_uri" => uri}} when is_binary(uri) -> uri
@@ -1373,12 +1378,12 @@ ${meProjection}
 
   if (!auth) {
     return `# Auto-generated.
-defmodule ${webModule}.AuthController do
+defmodule ${webModule}.Platform.AuthController do
   use ${webModule}, :controller
 
   @moduledoc """
   Session probe for the \`auth: ui\` frontend guard.  GET /auth/me runs
-  through the :api pipeline (so ${webModule}.Auth has verified the principal
+  through the :api pipeline (so ${webModule}.Platform.Auth has verified the principal
   or returned 401) and echoes the resolved current_user as JSON.
   """
 
@@ -1404,7 +1409,7 @@ end
   const scopes = scopeList.join(" ");
 
   return `# Auto-generated.
-defmodule ${webModule}.AuthController do
+defmodule ${webModule}.Platform.AuthController do
   use ${webModule}, :controller
 
   @moduledoc """
@@ -1413,7 +1418,7 @@ defmodule ${webModule}.AuthController do
   GET  /auth/me      — the verified current_user (the \`auth: ui\` guard reads it).
   GET  /auth/login   — starts the authorization-code flow with PKCE (redirect to the IdP).
   GET  /auth/callback — exchanges the code, sets the HttpOnly \`session\` + \`refresh\`
-                     cookies ${webModule}.Auth reads, redirects post-login.
+                     cookies ${webModule}.Platform.Auth reads, redirects post-login.
   POST /auth/refresh — rotates the refresh token → a fresh session, no IdP round-trip.
   GET  /auth/logout  — clears the \`session\` + \`refresh\` cookies.
 
@@ -1547,7 +1552,7 @@ ${me}
   # them), and Secure unless ${SECURE_TRANSPORT_ENV} is off (the local compose stack
   # serves plain http), so the tokens never ride cleartext in a TLS deployment.
   defp cookie_opts do
-    [http_only: true, same_site: "Lax", secure: ${webModule}.SecurityHeaders.secure_transport?()]
+    [http_only: true, same_site: "Lax", secure: ${webPlatformModule(webModule, "SecurityHeaders")}.secure_transport?()]
   end
 
   # --- OIDC config (read at runtime) -----------------------------------------
@@ -1703,7 +1708,7 @@ function renderLiveAuth(
   // redirects to /login, where the real handshake populates it.
   const missingSessionArm = auth
     ? `_ -> {:error, :unauthenticated}`
-    : `_ -> if user = ${webModule}.Auth.dev_user(), do: {:ok, user}, else: {:error, :unauthenticated}`;
+    : `_ -> if user = ${webModule}.Platform.Auth.dev_user(), do: {:ok, user}, else: {:error, :unauthenticated}`;
   // Where an unauthenticated LiveView bounces.  OIDC → the real login handshake
   // (which 302s to the IdP); dev-stub never reaches this arm (dev_user always
   // grants), so "/" is a harmless placeholder.
@@ -1780,7 +1785,7 @@ end
 
 function renderBrowserAuth(webModule: string, forwardCaller = false): string {
   return `# Auto-generated.
-defmodule ${webModule}.BrowserAuth do
+defmodule ${webModule}.Platform.BrowserAuth do
   @moduledoc """
   Plug (\`:browser\` pipeline) that seeds the Phoenix session's \`current_user\`
   from the verified \`session\` cookie the /auth/callback handshake issued, so
@@ -1797,14 +1802,14 @@ defmodule ${webModule}.BrowserAuth do
 
   @impl Plug
   def call(conn, _opts) do
-    case ${webModule}.Auth.session_user(conn) do
+    case ${webModule}.Platform.Auth.session_user(conn) do
       nil -> conn
 ${
   forwardCaller
     ? `      user ->
         conn
         |> put_session("current_user", user)
-        |> put_session("${RT.callerCredential}", ${webModule}.Auth.caller_credential(conn))
+        |> put_session("${RT.callerCredential}", ${webModule}.Platform.Auth.caller_credential(conn))
     end`
     : `      user -> put_session(conn, "current_user", user)
     end`
@@ -1820,7 +1825,7 @@ end
  *  session is untouched and LiveAuth falls back to the built-in admin. */
 function renderDevBrowserAuth(webModule: string): string {
   return `# Auto-generated.
-defmodule ${webModule}.DevBrowserAuth do
+defmodule ${webModule}.Platform.DevBrowserAuth do
   @moduledoc """
   DEV STUB plug (\`:browser\` pipeline): seeds the Phoenix session's
   \`current_user\` from the \`${DEV_CLAIMS_HEADER}\` header, the same claims
@@ -1835,7 +1840,7 @@ defmodule ${webModule}.DevBrowserAuth do
 
   @impl Plug
   def call(conn, _opts) do
-    case ${webModule}.Auth.dev_browser_user(conn) do
+    case ${webModule}.Platform.Auth.dev_browser_user(conn) do
       nil -> conn
       user -> put_session(conn, "current_user", user)
     end

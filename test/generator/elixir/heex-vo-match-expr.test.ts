@@ -5,13 +5,13 @@
 // broken output at the same lines).
 //
 // D5 — a VALUE-OBJECT construction collided with a WALKER PRIMITIVE of the
-// same name.  `Money(9.99, "USD").currency` lowers to a `member` access on a
+// same name.  `Cost(9.99, "USD").currency` lowers to a `member` access on a
 // `call` node with `callKind: "free"` (page-body call-kind resolution never
 // sees the VO — see `resolveCallKind` in lower-expr.ts, which only resolves
 // `"value-object-ctor"` when `env.ctx` is set, which UI/page-body lowering
 // never sets).  `heex-walker-core.ts`'s `renderCall` therefore fell straight
-// to the `WALKER_PRIMITIVES["Money"]` registry lookup — a REAL primitive
-// (`Money(value, currency?, decimals?)` renders a `<span class="money">…`
+// to the `WALKER_PRIMITIVES["Cost"]` registry lookup — a REAL primitive
+// (`Cost(value, currency?, decimals?)` renders a `<span class="money">…`
 // display widget) — producing that
 // primitive's raw HEEx MARKUP in a VALUE position, with the trailing
 // `.currency` appended as literal text after the closing tag:
@@ -58,7 +58,7 @@ const SYSTEM = (body: string): string => `
 system Shop {
   subdomain S {
     context Sales {
-      valueobject Money {
+      valueobject Cost {
         amount: decimal
         currency: string
       }
@@ -98,8 +98,8 @@ async function homeLive(body: string): Promise<string> {
 }
 
 describe("HEEx page bodies — a value-object construction does not collide with a same-named primitive", () => {
-  it('renders `Money(9.99, "USD").currency` as a plain map, not the Money display primitive\'s markup', async () => {
-    const live = await homeLive('Text(Money(9.99, "USD").currency)');
+  it('renders `Cost(9.99, "USD").currency` as a plain map, not the Cost display primitive\'s markup', async () => {
+    const live = await homeLive('Text(Cost(9.99, "USD").currency)');
     expect(live).toContain('%{amount: Decimal.new("9.99"), currency: "USD"}.currency');
     // The bug's signature: the display primitive's markup leaking into an
     // expression slot.
@@ -109,7 +109,7 @@ describe("HEEx page bodies — a value-object construction does not collide with
   it("backfills positional args from the VO's declared field order", async () => {
     // Field order is amount, currency — a positional ctor binds by that
     // order even though this call passes them positionally, not by name.
-    const live = await homeLive('Text(Money(9.99, "USD").amount)');
+    const live = await homeLive('Text(Cost(9.99, "USD").amount)');
     expect(live).toContain('%{amount: Decimal.new("9.99"), currency: "USD"}.amount');
   });
 });

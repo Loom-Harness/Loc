@@ -2,6 +2,7 @@ import type { BoundedContextIR, ValueObjectIR } from "../../../ir/types/loom-ir.
 import { enumPool, valueObjectPool } from "../../../ir/util/reachable-types.js";
 import { snake, upperFirst } from "../../../util/naming.js";
 import { ELIXIR_RUNTIME as RT } from "../../_symbols/plan.js";
+import { contextFile } from "../layout.js";
 import { isStringField } from "./changeset-ingress.js";
 import { renderInvariantValidatorFn } from "./changeset-invariant-emit.js";
 import {
@@ -57,7 +58,7 @@ export function emitVanillaValueObjects(
     const fns = renderValueObjectFunctions(`${appModule}.${upperFirst(ctx.name)}`, vo);
     if (!rules && fns.length === 0) continue;
     out.set(
-      `lib/${appSnake}/${ctxSnake}/${snake(vo.name)}.ex`,
+      contextFile(appSnake, ctxSnake, `${snake(vo.name)}.ex`),
       rules
         ? renderValueObjectModule(appModule, ctx, vo, fns)
         : renderFunctionsOnlyModule(voModule(appModule, ctx, vo), fns),

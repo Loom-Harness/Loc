@@ -108,7 +108,7 @@ const SPELLINGS: Record<string, Spelling> = {
   },
   elixir: {
     // Each action's `operation` spec sits on the controller; a blank line ends it.
-    declFile: "api/lib/api_web/controllers/order_controller.ex",
+    declFile: "api/lib/api_web/sales_api/order_controller.ex",
     createSlice: ['operation_id: "createOrder"', "\n\n"],
     destroySlice: ['operation_id: "destroyOrder"', "\n\n"],
     // Phoenix gates in the CONTEXT and the controller maps the typed tuple.

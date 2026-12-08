@@ -96,13 +96,6 @@ system Acme {
 
       enum OrderStatus { Draft, Confirmed, Shipped, Cancelled }
 
-      published valueobject Money {
-        amount: decimal
-        currency: string
-        invariant amountCannotBeNegative: amount >= 0
-        invariant currencyMustBeThreeUppercaseLetters: currency.matches("^[A-Z]{3}$")
-      }
-
       event OrderConfirmed { order: Order id, at: datetime }
 
       aggregate Order with crudish {
@@ -112,7 +105,7 @@ system Acme {
         contains lines: OrderLine[]
 
         derived total: Money =
-          Money { amount: lines.sum(l => l.subtotal.amount), currency: "USD" }
+          Money { amount: lines.sum(l => l.subtotal.amount), currency: USD }
 
         invariant confirmedOrderMustHaveLines: lines.count > 0 when status == Confirmed
 
@@ -149,7 +142,7 @@ system Acme {
     context Products {
       aggregate Product with crudish {
         sku: string check skuIsRequired: sku.trim().length > 0
-        price: Orders.Money
+        price: Money
         derived display: string = sku
       }
       repository Products for Product { }
@@ -177,9 +170,9 @@ system Acme {
   }
 
   test e2e "create and confirm an order" against api {
-    let prod = api.products.create({ sku: "W-1", price: { amount: 5.0, currency: "USD" } })
+    let prod = api.products.create({ sku: "W-1", price: { amount: money("5.0"), currency: "USD" } })
     let ord  = api.orders.create({ customerId: "c-1", status: "Draft", placedAt: "2024-01-01T00:00:00Z" })
-    api.orders.addLine(ord, { productId: prod.id, qty: 3, price: { amount: 5.0, currency: "USD" } })
+    api.orders.addLine(ord, { productId: prod.id, qty: 3, price: { amount: money("5.0"), currency: "USD" } })
     api.orders.confirm(ord)
     let read = api.orders.getById(ord)
     expect(read.status).toBe("Confirmed")
@@ -286,7 +279,7 @@ test runs against whichever runtime you point it at.
 
 | Example | Highlights |
 | --- | --- |
-| [`sales.ddd`](examples/sales.ddd) | DDD basics &mdash; `Order` aggregate with `OrderLine` parts, `Money` value object, `OrderStatus` enum, `OrderConfirmed` event, `Orders` repository with an `OrdersByCustomer` criterion, test blocks. |
+| [`sales.ddd`](examples/sales.ddd) | DDD basics &mdash; `Order` aggregate with `OrderLine` parts, built-in `Money` value object, `OrderStatus` enum, `OrderConfirmed` event, `Orders` repository with an `OrdersByCustomer` criterion, test blocks. |
 | [`banking.ddd`](examples/banking.ddd) | Optional fields, multiple aggregates with cross-references via `X id`, richer `where`-filter on a repository find. |
 | [`inventory.ddd`](examples/inventory.ddd) | Nested parts, explicit `ids guid` override on an aggregate. |
 | [`money-primitive.ddd`](examples/money-primitive.ddd) | The `Money` primitive and how decimal arithmetic is preserved across backends. |

@@ -110,7 +110,7 @@ describe("vanilla — in-process event dispatch", () => {
     expect(onH!).toContain("def handle(%Api.Fulfillment.Events.ShipmentRequested{} = event) do");
     // A reactor is a per-dispatch boundary: its body runs in a child execution
     // frame (parent_id <- the dispatching request's scope).
-    expect(onH!).toContain("Api.RequestContext.with_child_frame(fn ->");
+    expect(onH!).toContain("Api.Platform.RequestContext.with_child_frame(fn ->");
     expect(onH!).toContain("Api.Fulfillment.get_shipment(event.shipment)");
     // Vanilla context facade ops are arity-2 (`(record, params)`); the
     // op has no params so the trailing map is empty.
@@ -150,10 +150,10 @@ describe("vanilla — in-process event dispatch", () => {
     const start = files.get(`${base}/workflows/order_fulfillment/start_order_placed.ex`) ?? "";
     expect(start).toContain("key = event.order");
     expect(start).toContain(
-      "case Api.Repo.Records.get(Api.Fulfillment.Workflows.OrderFulfillmentState, key) do",
+      "case Api.Platform.RepoRecords.get(Api.Fulfillment.Workflows.OrderFulfillmentState, key) do",
     );
     expect(start).toContain(
-      "nil -> Api.Repo.Records.insert!(%Api.Fulfillment.Workflows.OrderFulfillmentState{order_id: key, attempts: 0})",
+      "nil -> Api.Platform.RepoRecords.insert!(%Api.Fulfillment.Workflows.OrderFulfillmentState{order_id: key, attempts: 0})",
     );
 
     const onH = files.get(`${base}/workflows/order_fulfillment/on_shipment_requested.ex`) ?? "";

@@ -31,7 +31,7 @@ import {
  *  head of the rendered `tier` function.  Five independent observations, not
  *  one shared matcher that could be wrong the same way five times. */
 const EXPECTED: Record<Backend, { file: string; head: RegExp }> = {
-  node: { file: "d/accounts/account.ts", head: /public tier\(threshold: number\): string \{/ },
+  node: { file: "d/accounts/account.ts", head: /public tier\(threshold: Decimal\): string \{/ },
   dotnet: {
     file: "d/Domain/Accounts/Account.cs",
     head: /public string Tier\(decimal threshold\)/,
@@ -50,7 +50,7 @@ const EXPECTED: Record<Backend, { file: string; head: RegExp }> = {
 describe("block-body `function` with a branching tail — all five backends", () => {
   it("the fixture still carries the shape (vacuity guard)", () => {
     const src = corpusSource("domain-services");
-    expect(src).toMatch(/function tier\(threshold: decimal\): string \{/);
+    expect(src).toMatch(/function tier\(threshold: money\): string \{/);
     expect(src).toMatch(
       /if balance\.amount > threshold \{ return "gold" \} else \{ return "bronze" \}/,
     );

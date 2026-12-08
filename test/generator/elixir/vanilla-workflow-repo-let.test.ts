@@ -94,7 +94,7 @@ describe("vanilla — workflow body lowering (repo-let / getById)", () => {
     const wf = await workflowFor(GET_BY_ID, "complete_existing");
     const ctrlFiles = await generateSystemFiles(sys(GET_BY_ID));
     const ctrl = ctrlFiles.get(
-      [...ctrlFiles.keys()].find((k) => k.endsWith("/controllers/workflows_controller.ex"))!,
+      [...ctrlFiles.keys()].find((k) => k.endsWith("/workflows_controller.ex"))!,
     )!;
     expect(wf).toContain("{:ok, t} <- (case Context.get_task(task_id) do");
     expect(ctrl).toMatch(/def respond\(conn, \{:error, :not_found\}\)/);

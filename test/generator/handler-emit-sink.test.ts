@@ -119,7 +119,7 @@ describe("an `emit` in a commandHandler goes to a declared, dispatched sink", ()
 
   it("elixir: broadcasts after commit (unchanged)", () => {
     expect(file("ae/lib/ae/shop/handlers/touch.ex")).toContain(
-      "Ae.PostCommit.broadcast(%Context.Events.Touched{qty: i.qty})",
+      "Ae.Platform.PostCommit.broadcast(%Context.Events.Touched{qty: i.qty})",
     );
   });
 });

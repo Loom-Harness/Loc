@@ -12,7 +12,7 @@ import { parseString } from "../../_helpers/parse.js";
 const build = (p: { voBody?: string; svcBody?: string; ctx?: string; root?: string }): string => `
   system S {
     subdomain M { context C {
-      valueobject Money { amount: decimal  currency: string  invariant amount >= 0.0  ${p.voBody ?? ""} }
+      valueobject Cost { amount: decimal  currency: string  invariant amount >= 0.0  ${p.voBody ?? ""} }
       aggregate Order { code: string }
       domainService Pricing {
         operation withTax(base: decimal): decimal { return base * 1.1 }
@@ -42,7 +42,7 @@ describe("validator: test placement — value object + domain service anchors", 
   it("ACCEPTS a hoisted test `for <ValueObject>` and `for <DomainService>`", async () => {
     const { errors } = await parseString(
       build({
-        ctx: `test "a" for Money { expect(1).toBe(1) }  test "b" for Pricing { expect(1).toBe(1) }`,
+        ctx: `test "a" for Cost { expect(1).toBe(1) }  test "b" for Pricing { expect(1).toBe(1) }`,
       }),
     );
     expect(errors, errors.join("\n")).toEqual([]);
@@ -50,14 +50,14 @@ describe("validator: test placement — value object + domain service anchors", 
 
   it("ACCEPTS a root-hoisted test `for <ValueObject>`", async () => {
     const { errors } = await parseString(
-      build({ root: `test "a" for Money { expect(1).toBe(1) }` }),
+      build({ root: `test "a" for Cost { expect(1).toBe(1) }` }),
     );
     expect(errors, errors.join("\n")).toEqual([]);
   });
 
   it("loom.test-redundant-for — nested value-object test that restates `for`", async () => {
     const { diagnostics } = await parseString(
-      build({ voBody: `test "vo" for Money { expect(1).toBe(1) }` }),
+      build({ voBody: `test "vo" for Cost { expect(1).toBe(1) }` }),
     );
     expect(codes(diagnostics)).toContain("loom.test-redundant-for");
   });

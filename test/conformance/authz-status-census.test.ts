@@ -158,9 +158,9 @@ const SITES_403: Record<Platform, Producer403> = {
   elixir: {
     // Phoenix passes the status to the shared responder, so the 403 + title live
     // at the CALL site (the controller) and the envelope in problem_details.ex.
-    file: "controllers/item_controller.ex",
+    file: "/item_controller.ex",
     statusAt: /problem_response\(conn, (\d+), "Forbidden"/,
-    envelopeFile: "api_web/problem_details.ex",
+    envelopeFile: "api_web/platform/problem_details.ex",
     envelope: ['type: "about:blank"', 'put_resp_content_type("application/problem+json")'],
   },
 };
@@ -284,7 +284,7 @@ const SITES_401: Record<Platform, { authFile: string; mustContain: string[] }> =
     ],
   },
   elixir: {
-    authFile: "api_web/auth.ex",
+    authFile: "api_web/platform/auth.ex",
     mustContain: [
       'title: "Unauthorized"',
       'put_resp_header("www-authenticate", ~s(Bearer realm="api", error="invalid_token"))',
@@ -338,7 +338,7 @@ const FIND_DETAIL: Record<Platform, { file: string; at: RegExp }> = {
     at: /ForbiddenException\("(Forbidden: find byId)"\)/,
   },
   elixir: {
-    file: "controllers/item_controller.ex",
+    file: "/item_controller.ex",
     at: /"Forbidden", "(Forbidden: find byId)"/,
   },
 };
