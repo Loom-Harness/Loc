@@ -184,7 +184,7 @@ describe("elixir generator — numeric intrinsics batch (stdlib A3)", () => {
 
   it("renders round in-memory via Decimal.round/:half_even — with and without places", async () => {
     const files = await generateSystemFiles(A3_SRC);
-    const ctrl = fileEndingWith(files, "/controllers/product_controller.ex");
+    const ctrl = fileEndingWith(files, "/product_controller.ex");
     expect(ctrl).toContain(
       '"rateRounded" => __decimal_num(Decimal.round(record.rate, 2, :half_even))',
     );
@@ -198,7 +198,7 @@ describe("elixir generator — numeric intrinsics batch (stdlib A3)", () => {
 
   it("renders abs in-memory — Decimal.abs on money, Kernel abs on int", async () => {
     const files = await generateSystemFiles(A3_SRC);
-    const ctrl = fileEndingWith(files, "/controllers/product_controller.ex");
+    const ctrl = fileEndingWith(files, "/product_controller.ex");
     // A money-typed derived is pinned to the fixed wire scale (RS-12).
     expect(ctrl).toContain('"absAmount" => __money_round(Decimal.abs(record.amount))');
     expect(ctrl).toContain('"absQty" => abs(record.qty)');
@@ -206,7 +206,7 @@ describe("elixir generator — numeric intrinsics batch (stdlib A3)", () => {
 
   it("renders min/max in-memory — Kernel min/max on int, Decimal.min on money", async () => {
     const files = await generateSystemFiles(A3_SRC);
-    const ctrl = fileEndingWith(files, "/controllers/product_controller.ex");
+    const ctrl = fileEndingWith(files, "/product_controller.ex");
     expect(ctrl).toContain('"qtyCap" => min(record.qty, 100)');
     expect(ctrl).toContain('"qtyFloor" => max(record.qty, 0)');
     expect(ctrl).toContain(
@@ -216,7 +216,7 @@ describe("elixir generator — numeric intrinsics batch (stdlib A3)", () => {
 
   it("renders floor/ceil in-memory via Decimal.round modes (receiver-typed whole values)", async () => {
     const files = await generateSystemFiles(A3_SRC);
-    const ctrl = fileEndingWith(files, "/controllers/product_controller.ex");
+    const ctrl = fileEndingWith(files, "/product_controller.ex");
     expect(ctrl).toContain(
       '"amountDown" => __money_round(Decimal.round(record.amount, 0, :floor))',
     );

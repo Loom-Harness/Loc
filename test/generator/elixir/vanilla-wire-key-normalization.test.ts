@@ -58,7 +58,7 @@ describe("vanilla CRUD wire-key normalization + changeset-error rendering", () =
   });
 
   it("the ProblemDetails renderer stringifies non-String.Chars opt values safely", async () => {
-    const pd = file(await generateSystemFiles(SOURCE), "_web/problem_details.ex");
+    const pd = file(await generateSystemFiles(SOURCE), "_web/platform/problem_details.ex");
     // Composite-type opts (e.g. type: {:array, :string}) must not crash the
     // 422 renderer — they fall through to inspect/1, not a bare to_string/1.
     expect(pd).toContain("error_opt_to_string(value)");

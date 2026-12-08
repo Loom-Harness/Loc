@@ -12,7 +12,7 @@
 //         query = if opts[:limit], do: limit(query, ^opts[:limit]), else: query
 //         query = if opts[:offset], do: offset(query, ^opts[:offset]), else: query
 //         query = order_by(query, [record], [asc: record.<field>, ...])
-//         {:ok, Records.all(query)}
+//         {:ok, RepoRecords.all(query)}
 //       end
 //     end
 //
@@ -41,6 +41,7 @@ import { exprUsesCurrentUser } from "../../../ir/types/loom-ir.js";
 import { walkExprDeep } from "../../../ir/util/walk.js";
 import { upperFirst } from "../../../util/naming.js";
 import { DOMAIN_NAMES } from "../../_symbols/plan.js";
+import { areaNamespace, contextAreaFile } from "../layout.js";
 import { type RenderCtx, renderExpr } from "../render-expr.js";
 import {
   aggregateUsesPrincipalContextFilter,
@@ -120,20 +121,20 @@ export function emitVanillaRetrievals(
     // over the rehydrated embed, exactly as its repository's reads do.
     if (target && isEventSourced(target)) {
       out.set(
-        `lib/${appName}/${ctxSnake}/retrievals/${N.stem(r.name)}.ex`,
+        contextAreaFile(appName, ctxSnake, "retrievals", `${N.stem(r.name)}.ex`),
         renderEsRetrievalModule(r, target, contextModule),
       );
       continue;
     }
     if (target && isVanillaDocAgg(target, ctx, sys)) {
       out.set(
-        `lib/${appName}/${ctxSnake}/retrievals/${N.stem(r.name)}.ex`,
+        contextAreaFile(appName, ctxSnake, "retrievals", `${N.stem(r.name)}.ex`),
         renderDocRetrievalModule(r, target, contextModule, appModule),
       );
       continue;
     }
     out.set(
-      `lib/${appName}/${ctxSnake}/retrievals/${N.stem(r.name)}.ex`,
+      contextAreaFile(appName, ctxSnake, "retrievals", `${N.stem(r.name)}.ex`),
       renderRetrievalModule(
         r,
         contextModule,
@@ -164,7 +165,7 @@ function renderRetrievalModule(
   pool: readonly AggregateIR[] = [],
 ): string {
   const aggName = (r.targetType as { kind: "entity"; name: string }).name;
-  const moduleName = `${contextModule}.Retrievals.${N.type(r.name)}`;
+  const moduleName = `${areaNamespace(contextModule, "retrievals")}.${N.type(r.name)}`;
   const aggModule = `${contextModule}.${N.type(aggName)}`;
   const renderCtx: RenderCtx = {
     thisName: "record",
@@ -203,10 +204,10 @@ function renderRetrievalModule(
   // A call-site `ignoring` arrives as `skip_filters:` and the actor as
   // `current_user:`; `Repo.prepare_query/3` reads both.
   const read =
-    "Records.all(query, current_user: opts[:current_user], skip_filters: opts[:skip_filters])";
+    "RepoRecords.all(query, current_user: opts[:current_user], skip_filters: opts[:skip_filters])";
   pipeline.push(
     preloadRels.length > 0
-      ? `    {:ok, query |> ${read.replace("Records.all(query, ", "Records.all(")} |> Records.preload([${preloadRels.join(", ")}])}`
+      ? `    {:ok, query |> ${read.replace("RepoRecords.all(query, ", "RepoRecords.all(")} |> RepoRecords.preload([${preloadRels.join(", ")}])}`
       : `    {:ok, ${read}}`,
   );
 
@@ -252,7 +253,7 @@ function renderDocRetrievalModule(
   contextModule: string,
   appModule: string,
 ): string {
-  const moduleName = `${contextModule}.Retrievals.${N.type(r.name)}`;
+  const moduleName = `${areaNamespace(contextModule, "retrievals")}.${N.type(r.name)}`;
   const aggModule = `${contextModule}.${N.type(target.name)}`;
   const own = renderDocPredicate(r.where, target, contextModule, "row");
   const cap = vanillaDocCapabilityFilter(target, contextModule, "row", { actor: true });
@@ -270,7 +271,7 @@ function renderDocRetrievalModule(
     "    rows =",
     `      ${aggModule}`,
     "      |> Ecto.Query.order_by([r], r.id)",
-    "      |> Records.all()",
+    "      |> RepoRecords.all()",
     `      |> Enum.filter(fn ${docFilterLambdaArg(pred)} ->`,
     ...(docPredReadsRecord(pred) ? ["        record = row.data"] : []),
     `        ${pred}`,
@@ -317,7 +318,7 @@ function renderEsRetrievalModule(
   target: AggregateIR,
   contextModule: string,
 ): string {
-  const moduleName = `${contextModule}.Retrievals.${N.type(r.name)}`;
+  const moduleName = `${areaNamespace(contextModule, "retrievals")}.${N.type(r.name)}`;
   const repoModule = `${contextModule}.${N.type(target.name)}Repository`;
   const pred = renderExpr(r.where, { thisName: "a", contextModule });
   // Stable sorts applied last term first give the declared multi-key order.

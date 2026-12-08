@@ -1,0 +1,173 @@
+// A user holds one membership row per tenant they belong to.  `tenantMembership`
+// unfolds to the member fields and operations, the cross-tenant erasure request
+// and the workflow that blanks every membership of the erased user, each inside
+// that row's own tenant.  The member's name and email are masked from callers the
+// authored `MemberProfileReader` policy refuses.
+//
+// `currentUser.role` is the role of the caller's active membership row in the
+// operating org, never a token claim, and a caller with no active membership
+// there is refused on every request, except the own-memberships feed and the
+// session probe, which read the role as null.  Each org's first administrator is seeded:
+// the membership table cannot bootstrap itself.
+//
+// A membership is `audited`, and its history names each entry's actor when it
+// is READ, from the viewed tenant's membership rows: a member by name (masked
+// as the profile is), anyone else as the stored copy with no name.  The name is
+// never in the audit row.  An actor from outside the tenant's top org is shown
+// as a pseudonym.  The entry's `actor` is an open object the `test e2e`
+// vocabulary cannot read into, and the pseudonym arm needs an org switch it
+// cannot send; the wire golden holds the resolved actors of the reads below, and
+// `test/behavioral/history-actors.mjs` asserts each arm on the raw body.
+system Mem {
+  user { id: string  tenantId: string  email: string? }
+
+  tenancy by user.tenantId of Org
+
+  subdomain Core {
+    sensitivity { pii }
+    context People {
+      aggregate Org with crudish {
+        name: string
+      }
+
+      policy MemberProfileReader(): bool = currentUser.email != null
+      aggregate Member audited with tenantOwned, tenantMembership(profileReaders: MemberProfileReader) {
+        operation rename(to: string) {
+          requires currentUser.role == "admin"
+          name := to
+        }
+      }
+
+      seed default raw {
+        Member { id: "00000000-0000-4000-8000-000000000001", tenantId: "acme", user: "admin", role: "admin", name: "Admin", status: "active" }
+        Member { id: "00000000-0000-4000-8000-000000000002", tenantId: "globex", user: "admin", role: "admin", name: "Admin", status: "active" }
+        Member { id: "00000000-0000-4000-8000-000000000004", tenantId: "initech", user: "admin", role: "admin", name: "Admin", status: "active" }
+        Member { id: "00000000-0000-4000-8000-000000000003", tenantId: "acme", user: "anon", role: "viewer", name: "Anon", status: "active" }
+      }
+
+      policy {
+        write Org requires currentUser.tenantId == "root"
+      }
+    }
+  }
+  api MemApi from Core {
+    route GET "/members/mine" -> People.ListMyMembers
+  }
+  storage primary { type: postgres }
+  resource state { for: People, kind: state, use: primary }
+  deployable d {
+    platform: __PLATFORM__
+    contexts: [People]
+    dataSources: [state]
+    serves: MemApi
+    port: 4000
+    auth: required
+  }
+
+  test e2e "erase-everywhere blanks every membership the user holds" against d {
+    as { id: "admin", tenantId: "acme", email: "a@acme.test" }
+    let a = api.members.create({ user: "bob", role: "clerk", name: "Bob", email: "bob@x.test" })
+    as { id: "admin", tenantId: "globex", email: "a@globex.test" }
+    let g = api.members.create({ user: "bob", role: "owner", name: "Bob", email: "bob@x.test" })
+    as { id: "bob", tenantId: "acme", email: "bob@x.test" }
+    api.memberErasures.create({ user: "bob" })
+    as { id: "admin", tenantId: "acme", email: "a@acme.test" }
+    let ra = api.members.getById(a)
+    expect(ra.status).toBe("erased")
+    expect(ra.name).toBe("")
+    as { id: "admin", tenantId: "globex", email: "a@globex.test" }
+    let rg = api.members.getById(g)
+    expect(rg.status).toBe("erased")
+    expect(rg.email).toBe(null)
+  }
+
+  test e2e "a member's profile is masked for a caller the reader rule refuses" against d {
+    as { id: "admin", tenantId: "acme", email: "a@acme.test" }
+    let a = api.members.create({ user: "carol", role: "clerk", name: "Carol", email: "carol@x.test" })
+    expect(api.members.getById(a).name).toBe("Carol")
+    as { id: "anon", tenantId: "acme" }
+    expect(api.members.getById(a).name).toBe(null)
+  }
+
+  test e2e "leave is the member's own act" against d {
+    as { id: "admin", tenantId: "acme", email: "a@acme.test" }
+    let a = api.members.create({ user: "dave", role: "clerk", name: "Dave", email: null })
+    expect(api.members.leave(a)).toThrow(403)
+    as { id: "dave", tenantId: "acme", email: "dave@x.test" }
+    api.members.leave(a)
+    as { id: "admin", tenantId: "acme", email: "a@acme.test" }
+    expect(api.members.getById(a).status).toBe("left")
+  }
+
+  test e2e "the role is the membership row's, not the token's" against d {
+    as { id: "admin", tenantId: "acme", email: "a@acme.test" }
+    let t = api.members.create({ user: "tess", role: "admin", name: "Tess", email: null })
+    api.members.create({ user: "cleo", role: "clerk", name: "Cleo", email: null })
+    as { id: "tess", tenantId: "acme", email: "tess@x.test" }
+    api.members.rename(t, { to: "Tessa" })
+    expect(api.members.getById(t).name).toBe("Tessa")
+    as { id: "cleo", tenantId: "acme", email: "cleo@x.test" }
+    expect(api.members.rename(t, { to: "Nope" })).toThrow(403)
+  }
+
+  test e2e "a caller with no active membership in the org is refused on every request" against d {
+    as { id: "admin", tenantId: "acme", email: "a@acme.test" }
+    let t = api.members.create({ user: "tom", role: "admin", name: "Tom", email: null })
+    let l = api.members.create({ user: "lee", role: "admin", name: "Lee", email: null })
+    as { id: "lee", tenantId: "acme", email: "lee@x.test" }
+    api.members.leave(l)
+    expect(api.members.rename(t, { to: "Nope" })).toThrow(403)
+    as { id: "tom", tenantId: "globex", email: "tom@x.test" }
+    expect(api.members.rename(t, { to: "Nope" })).toThrow(403)
+    as { id: "zed", tenantId: "acme", email: "zed@x.test" }
+    expect(api.members.getById(t)).toThrow(403)
+    expect(api.members.create({ user: "zed", role: "admin", name: "Zed", email: null })).toThrow(403)
+  }
+
+  test e2e "the feed lists the caller's own active memberships in every org" against d {
+    as { id: "admin", tenantId: "acme", email: "a@acme.test" }
+    api.members.create({ user: "bob", role: "clerk", name: "Bob", email: "bob@x.test" })
+    api.members.create({ user: "eve", role: "owner", name: "Eve", email: "eve@x.test" })
+    as { id: "admin", tenantId: "globex", email: "a@globex.test" }
+    api.members.create({ user: "bob", role: "owner", name: "Bob", email: "bob@x.test" })
+    as { id: "admin", tenantId: "initech", email: "a@initech.test" }
+    let l = api.members.create({ user: "bob", role: "clerk", name: "Bob", email: "bob@x.test" })
+    as { id: "bob", tenantId: "initech", email: "bob@x.test" }
+    api.members.leave(l)
+    as { id: "bob", tenantId: "acme", email: "bob@x.test" }
+    let mine = api.people.listMyMembers()
+    expect(mine.count()).toBe(2)
+    expect(mine.where(m => m.org == "acme").first().role).toBe("clerk")
+    expect(mine.where(m => m.org == "globex").first().role).toBe("owner")
+    expect(mine.where(m => m.org == "initech").count()).toBe(0)
+    as { id: "eve", tenantId: "acme", email: "eve@x.test" }
+    let hers = api.people.listMyMembers()
+    expect(hers.count()).toBe(1)
+    expect(hers.first().role).toBe("owner")
+  }
+
+  test e2e "a caller with no membership in the operating org still reaches the own-memberships feed" against d {
+    as { id: "admin", tenantId: "globex", email: "a@globex.test" }
+    api.members.create({ user: "nina", role: "clerk", name: "Nina", email: null })
+    as { id: "nina", tenantId: "acme", email: "nina@x.test" }
+    expect(api.members.all()).toThrow(403)
+    let mine = api.people.listMyMembers()
+    expect(mine.count()).toBe(1)
+    expect(mine.first().org).toBe("globex")
+  }
+
+  test e2e "history reads for a member, for a masked caller and after the actor's membership is erased" against d {
+    as { id: "admin", tenantId: "acme", email: "a@acme.test" }
+    let t = api.members.create({ user: "tess", role: "admin", name: "Tess", email: null })
+    as { id: "tess", tenantId: "acme", email: "tess@x.test" }
+    api.members.rename(t, { to: "Tessa" })
+    as { id: "admin", tenantId: "acme", email: "a@acme.test" }
+    expect(api.members.history(t).count).toBe(2)
+    as { id: "anon", tenantId: "acme" }
+    expect(api.members.history(t).count).toBe(2)
+    as { id: "tess", tenantId: "acme", email: "tess@x.test" }
+    api.memberErasures.create({ user: "tess" })
+    as { id: "admin", tenantId: "acme", email: "a@acme.test" }
+    expect(api.members.history(t).where(e => e.action == "rename").count).toBe(1)
+  }
+}

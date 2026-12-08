@@ -94,6 +94,8 @@ system PolicyDocument {
         implements tenantRegistry
       }
       repository Orgs for Org { }
+      // Who may found a tenant: the registry's create is the root-org create.
+      policy { write Org requires currentUser.role == "admin" }
     }
   }
 

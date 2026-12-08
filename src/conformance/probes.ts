@@ -1080,9 +1080,8 @@ class Generator {
       const others = this.grantAll(entry).filter((w) => printGateExpr(w.expr) !== refusedAs);
       const setupGates = owner ? this.grantAll(this.createEntry(owner.agg.name)) : [];
       const refused = this.principal([...others, { expr: gate.expr, want: false }], "A");
-      const granted = deny
-        ? undefined
-        : this.principal([...others, { expr: gate.expr, want: true }], "A");
+      const grantedWants: Want[] = [...others, { expr: gate.expr, want: true }];
+      let granted = deny ? undefined : this.principal(grantedWants, "A");
       const seeder = this.principal(setupGates, "A");
       const steps: ProbeStep[] = [];
       let concrete = path;
@@ -1092,6 +1091,8 @@ class Generator {
         const s = this.seed(owner.agg.name, "S", "row");
         steps.push(...s.steps);
         concrete = path.replace("{id}", `{{${s.idVar}}}`);
+        // On the tenant registry the granted caller must be the tenant the row is.
+        if (granted) granted = this.owner(owner.agg.name, grantedWants, s.idVar);
         const read = this.entryOf("getById", owner.agg.name);
         if (read?.trigger.via === "http" && entry.kind !== "getById" && entry.kind !== "find") {
           readBack = {

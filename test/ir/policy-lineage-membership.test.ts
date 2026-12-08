@@ -18,6 +18,7 @@ system S {
       aggregate Grant with tenantOwned, crudish { memo: Memo id  org: Org id }
       policy InLineage(o: Org id): bool = organizationContext.ancestors.contains(o)
       ${body}
+      policy { write Org requires currentUser.isSystem }
     }
   }
   storage primary { type: postgres }

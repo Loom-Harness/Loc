@@ -115,7 +115,7 @@ describe("mask unless — the response required set agrees on every backend", ()
 
   it("phoenix leaves the masked field out of the response's required set", async () => {
     const files = await generateSystemFiles(served("elixir"));
-    const schema = fileEnding(files, "api/schemas/p_response.ex");
+    const schema = fileEnding(files, "/schemas/p_response.ex");
     const req = schema.split("\n").find((l) => l.trim().startsWith("required:"));
     expect(req).toContain(":name");
     expect(req).not.toContain(":salary");

@@ -196,7 +196,7 @@ def reserve(self, sku: str) -> dict[str, object]:
 ```
 == elixir
 ```elixir
-# lib/d_web/controllers/order_controller.ex — one clause per variant
+# lib/d_web/<api>/order_controller.ex — one clause per variant
 def reserve_order_result(conn, {:ok, success}), do: json(conn, success)
 def reserve_order_result(conn, {:error, "OutOfStock", data}),
   do: problem_variant(conn, 409, "/errors/out-of-stock", "Out Of Stock", data)
@@ -310,7 +310,7 @@ if result["type"] == "OutOfStock":
 ```
 == elixir
 ```elixir
-# lib/d_web/controllers/order_controller.ex
+# lib/d_web/<api>/order_controller.ex
 def reserve_order_result(conn, {:error, "OutOfStock", data}),
   do: problem_variant(conn, 409, "/errors/out-of-stock", "Out Of Stock", data)
 

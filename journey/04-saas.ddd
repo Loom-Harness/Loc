@@ -106,6 +106,8 @@ system Todo {
         where: InProject(projectId) && this.status != Done
         sort:  [priority desc]
       }
+      // Who may found a tenant: the registry's create is the root-org create.
+      policy { write Organization requires currentUser.role == "admin" }
     }
   }
 

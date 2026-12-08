@@ -60,7 +60,7 @@ function claimLiterals(files: Map<string, string>): string[] {
   const out: string[] = [];
   for (const [path, text] of files) {
     // `auth` can be a DIRECTORY (node `api/auth/oidc.ts`, .NET `Auth/`) or a
-    // FILE (elixir `api_web/auth.ex`) — matching only the directory form
+    // FILE (elixir `api_web/platform/auth.ex`) — matching only the directory form
     // silently skipped elixir, which is the backend this gate exists for.
     if (!/(^|\/)[Aa]uth[^/]*(\/|\.[a-z]+$)/.test(path)) continue;
     // The per-backend accessor names differ; the ARGUMENT is what matters.

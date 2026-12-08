@@ -84,6 +84,7 @@ import {
   walkBodyToHeex,
 } from "./heex-walker.js";
 import { chromeExpr, heexI18nEnabled, pgettextCall } from "./i18n.js";
+import { areaNamespace, kernelModule, webFile } from "./layout.js";
 import { createIsGuarded, destroyIsGuarded } from "./lifecycle-seam.js";
 import { buildPlaywrightPageObject, pageObjectPathFor } from "./page-objects-emit.js";
 import { exprUsesBind, REALTIME_TOPIC, renderMessageExprElixir } from "./realtime-liveview.js";
@@ -207,7 +208,7 @@ export function emitLiveViewPages(args: {
   // `update/3` calls) is wired per-page below from `walked.usedStores`.
   for (const store of ui.stores) {
     out.set(
-      `lib/${appName}_web/stores/${snake(store.name)}.ex`,
+      webFile(appName, `stores/${snake(store.name)}.ex`),
       renderStoreModule(store, webModule),
     );
   }
@@ -269,7 +270,10 @@ export function emitLiveViewPages(args: {
   for (const ctx of contexts) {
     const ctxModule = `${appModule}.${upperFirst(ctx.name)}`;
     for (const wf of ctx.workflows ?? []) {
-      workflowModuleByName.set(wf.name, `${ctxModule}.Workflows.${upperFirst(wf.name)}`);
+      workflowModuleByName.set(
+        wf.name,
+        `${areaNamespace(ctxModule, "workflows")}.${upperFirst(wf.name)}`,
+      );
       // The REST route passes the principal exactly when `run` takes one.
       if (workflowThreadsActor(wf, ctx)) workflowsTakingActor.add(wf.name);
     }
@@ -450,7 +454,7 @@ export function emitLiveViewPages(args: {
     // role-scoped page name (`List`) — which would collide across aggregates.
     const emitName = pageEmitName(page, nameCtx);
     const liveModule = `${appModule}Web.${upperFirst(emitName)}Live`;
-    const filePath = `lib/${appName}_web/live/${snake(emitName)}_live.ex`;
+    const filePath = webFile(appName, `live/${snake(emitName)}_live.ex`);
     const { source, usesChart, usesTableHelpers } = renderLiveView({
       page,
       liveModule,
@@ -533,7 +537,7 @@ export function emitLiveViewPages(args: {
   // the page LiveView — deferred.)
   if (ui.components.some((c) => !c.extern)) {
     out.set(
-      `lib/${appName}_web/components/ui_components.ex`,
+      webFile(appName, "components/ui_components.ex"),
       renderUiComponents({
         ui,
         appModule,
@@ -554,7 +558,7 @@ export function emitLiveViewPages(args: {
   // invoke fully qualified (M-T1.3).  One per deployable, and only when
   // a chart is actually rendered — a chartless app is byte-identical.
   if (anyChart) {
-    out.set(`lib/${appName}_web/components/loom_chart.ex`, renderLoomChartComponent(webModule));
+    out.set(webFile(appName, "components/loom_chart.ex"), renderLoomChartComponent(webModule));
   }
 
   // The client-side `Table` transforms (filter / sort / page window), shared by
@@ -562,7 +566,7 @@ export function emitLiveViewPages(args: {
   // when a non-server-paged Table actually asks for one — a project whose
   // tables are all server-paged (or control-less) is byte-identical.
   if (anyTableHelpers) {
-    out.set(`lib/${appName}_web/components/loom_table.ex`, renderLoomTableModule(webModule));
+    out.set(webFile(appName, "components/loom_table.ex"), renderLoomTableModule(webModule));
   }
 
   return { files: out, routes };
@@ -884,7 +888,10 @@ function buildActionHandlers(
     // refused form shows.  The page stays where it is — no `then:` navigation,
     // no crash.
     const toast = (msg: string): string => `{:noreply, put_flash(socket, :error, ${msg})}`;
-    const guardErrorModule = `${ctxModule?.slice(0, ctxModule.lastIndexOf("."))}.GuardError`;
+    const guardErrorModule = kernelModule(
+      ctxModule?.slice(0, ctxModule.lastIndexOf(".")) ?? "",
+      "GuardError",
+    );
     const rescueArms = [
       "  rescue",
       `    error in [${guardErrorModule}, RuntimeError] ->`,
@@ -1481,7 +1488,7 @@ function renderRealtimeHandleInfo(
   )) {
     const contextName = contextByParam.get(handlers[0]!.paramName);
     if (!contextName) continue; // unresolved channel param — validator catches
-    const eventModule = `${appModule}.${upperFirst(contextName)}.Events.${upperFirst(eventType)}`;
+    const eventModule = `${appModule}.${areaNamespace(upperFirst(contextName), "events")}.${upperFirst(eventType)}`;
     const bind = handlers[0]!.bind;
     const toastExprs = handlers.flatMap((h) => h.toasts);
     // Only capture the struct when a toast reads it — otherwise `%…{}` (no
@@ -2328,7 +2335,10 @@ function renderNamedOpClauses(
   const op = fb.op!;
   const { human, succeeded, gateRefresh, labelRefresh, reload } = parts;
   const errorAssign = `${op}_form_error`;
-  const guardErrorModule = `${ctxModule.slice(0, ctxModule.lastIndexOf("."))}.GuardError`;
+  const guardErrorModule = kernelModule(
+    ctxModule.slice(0, ctxModule.lastIndexOf(".")),
+    "GuardError",
+  );
   const cu = opUsesCurrentUser(opIR);
   const params = opIR.params;
   const rawVar = params.length > 0 ? "raw" : "_raw";

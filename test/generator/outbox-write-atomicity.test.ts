@@ -280,7 +280,7 @@ describe("outbox write atomicity — elixir/Phoenix", () => {
 
     const txOpen = op.indexOf("D.Repo.transaction(fn ->");
     const persist = op.indexOf("D.Shop.OrderRepository.persist_change(changeset)");
-    const dispatch = op.indexOf("D.Channels.dispatch(loom_event_0");
+    const dispatch = op.indexOf("D.Platform.Channels.dispatch(loom_event_0");
     const txClose = op.indexOf("    end)");
     expect(txOpen, "the persist tail opens a Repo.transaction").toBeGreaterThan(-1);
     // THE PROPERTY: persist AND the outbox-recording dispatch are both inside

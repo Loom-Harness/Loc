@@ -62,7 +62,7 @@ describe("File field references the FileRef component", () => {
   it("elixir: the property is the FileRef schema module", async () => {
     const files = await generateSystemFiles(sys("elixir"));
     expect(pick(files, /schemas\/product_response\.ex$/)).toContain(
-      "photo: DWeb.Api.Schemas.FileRef",
+      "photo: DWeb.Platform.Schemas.FileRef",
     );
     expect(pick(files, /schemas\/file_ref\.ex$/)).toContain('title: "FileRef"');
   });

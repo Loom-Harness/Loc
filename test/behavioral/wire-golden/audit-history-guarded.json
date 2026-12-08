@@ -76,7 +76,11 @@
         {
           "action": "create",
           "actor": {
+            "causedBy": null,
+            "homeOrg": null,
             "id": "<volatile:key>",
+            "isSystem": false,
+            "operatingOrg": null,
             "permissions": [
               "ops.manage"
             ],
@@ -107,7 +111,11 @@
         {
           "action": "rename",
           "actor": {
+            "causedBy": null,
+            "homeOrg": null,
             "id": "<volatile:key>",
+            "isSystem": false,
+            "operatingOrg": null,
             "permissions": [
               "ops.manage"
             ],
@@ -128,7 +136,11 @@
         {
           "action": "raise",
           "actor": {
+            "causedBy": null,
+            "homeOrg": null,
             "id": "<volatile:key>",
+            "isSystem": false,
+            "operatingOrg": null,
             "permissions": [
               "ops.manage"
             ],
@@ -166,7 +178,11 @@
         {
           "action": "create",
           "actor": {
+            "causedBy": null,
+            "homeOrg": null,
             "id": "<volatile:key>",
+            "isSystem": false,
+            "operatingOrg": null,
             "permissions": [
               "ops.manage"
             ],
@@ -484,7 +500,11 @@
         {
           "action": "create",
           "actor": {
+            "causedBy": null,
+            "homeOrg": null,
             "id": "<volatile:key>",
+            "isSystem": false,
+            "operatingOrg": null,
             "permissions": [
               "ops.manage"
             ],
@@ -510,7 +530,11 @@
         {
           "action": "raise",
           "actor": {
+            "causedBy": null,
+            "homeOrg": null,
             "id": "<volatile:key>",
+            "isSystem": false,
+            "operatingOrg": null,
             "permissions": [
               "ops.manage"
             ],
@@ -533,7 +557,11 @@
         {
           "action": "create",
           "actor": {
+            "causedBy": null,
+            "homeOrg": null,
             "id": "<volatile:key>",
+            "isSystem": false,
+            "operatingOrg": null,
             "permissions": [
               "ops.manage"
             ],
@@ -564,7 +592,11 @@
         {
           "action": "raise",
           "actor": {
+            "causedBy": null,
+            "homeOrg": null,
             "id": "<volatile:key>",
+            "isSystem": false,
+            "operatingOrg": null,
             "permissions": [
               "ops.manage"
             ],
@@ -692,7 +724,11 @@
         {
           "action": "create",
           "actor": {
+            "causedBy": null,
+            "homeOrg": null,
             "id": "<volatile:key>",
+            "isSystem": false,
+            "operatingOrg": null,
             "permissions": [
               "ops.manage"
             ],

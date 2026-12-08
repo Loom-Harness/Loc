@@ -1859,6 +1859,16 @@
     "paramName",
     "stateField"
   ],
+  "sensitivity": [
+    "fieldName",
+    "fieldNameAfterField",
+    "lValue",
+    "memberAccess",
+    "migrationField",
+    "nameRef",
+    "paramName",
+    "stateField"
+  ],
   "serializable": [
     "fieldName",
     "fieldNameAfterField",

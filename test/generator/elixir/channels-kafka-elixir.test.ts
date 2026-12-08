@@ -81,7 +81,7 @@ system Acme {
 describe("kafka log transport — elixir leg (M-T4.4 slice 8d)", () => {
   it("routes log events through the outbox tee and stamps partitionkey on the envelope", async () => {
     const files = await generateSystemFiles(FIXTURE);
-    const tee = files.get("sales_api/lib/sales_api/channels.ex") ?? "";
+    const tee = files.get("sales_api/lib/sales_api/platform/channels.ex") ?? "";
     // log retention is durable: both events ride the 7d outbox tier.
     expect(tee).toContain(
       '"OrderPlaced" => {"acme.Orders.Lifecycle", "Orders", :loom_channels_0, :kafka}',
@@ -100,13 +100,13 @@ describe("kafka log transport — elixir leg (M-T4.4 slice 8d)", () => {
     );
     expect(tee).toContain("defp transmit(:kafka, conn, address, key, json) do");
     expect(tee).toContain("call_broker(conn, {:publish, address, key, json}, 30_000)");
-    const outbox = files.get("sales_api/lib/sales_api/loom_outbox.ex") ?? "";
+    const outbox = files.get("sales_api/lib/sales_api/platform/loom_outbox.ex") ?? "";
     expect(outbox).toContain('schema "_outbox"');
   });
 
   it("emits the brod publisher: keyed produce_sync via :hash + idempotent topic ensure", async () => {
     const files = await generateSystemFiles(FIXTURE);
-    const broker = files.get("sales_api/lib/sales_api/kafka_broker.ex") ?? "";
+    const broker = files.get("sales_api/lib/sales_api/platform/kafka_broker.ex") ?? "";
     expect(broker).toContain("[auto_start_producers: true] ++ state.conn_config");
     // One aggregate's events keep order: :hash partitioner over the key.
     expect(broker).toContain("case :brod.produce_sync(state.client, address, :hash, key, json) do");
@@ -124,19 +124,19 @@ describe("kafka log transport — elixir leg (M-T4.4 slice 8d)", () => {
     );
     const app = files.get("sales_api/lib/sales_api/application.ex") ?? "";
     expect(app).toContain(
-      'Supervisor.child_spec({SalesApi.KafkaBroker, [env_var: "CHANNEL_LIFECYCLE_BUS_URL", name: :loom_channels_0]}, id: :loom_channels_0)',
+      'Supervisor.child_spec({SalesApi.Platform.KafkaBroker, [env_var: "CHANNEL_LIFECYCLE_BUS_URL", name: :loom_channels_0]}, id: :loom_channels_0)',
     );
   });
 
   it("emits the group subscriber with the §4 group topology and the two brod runtime pins", async () => {
     const files = await generateSystemFiles(FIXTURE);
-    const wiring = files.get("ship_api/lib/ship_api/channel_consumer.ex") ?? "";
+    const wiring = files.get("ship_api/lib/ship_api/platform/channel_consumer.ex") ?? "";
     // Consumption is ALWAYS on the deployable's group.
     expect(wiring).toContain(
-      '{:ok, _} = ShipApi.KafkaConsumer.start("CHANNEL_LIFECYCLE_BUS_URL", :loom_kafka_sub_0, "acme.Orders.Lifecycle", "acme.Orders.Lifecycle.shipApi", :latest)',
+      '{:ok, _} = ShipApi.Platform.KafkaConsumer.start("CHANNEL_LIFECYCLE_BUS_URL", :loom_kafka_sub_0, "acme.Orders.Lifecycle", "acme.Orders.Lifecycle.shipApi", :latest)',
     );
     expect(wiring).toContain("def route_decoded(ev), do: route(ev)");
-    const consumer = files.get("ship_api/lib/ship_api/kafka_consumer.ex") ?? "";
+    const consumer = files.get("ship_api/lib/ship_api/platform/kafka_consumer.ex") ?? "";
     expect(consumer).toContain("@behaviour :brod_group_subscriber_v2");
     // Runtime finding #1: single-message delivery, not message sets.
     expect(consumer).toContain("message_type: :message");
@@ -171,9 +171,9 @@ describe("kafka log transport — elixir leg (M-T4.4 slice 8d)", () => {
         "retention: work",
       ),
     );
-    const wiring = files.get("ship_api/lib/ship_api/channel_consumer.ex") ?? "";
+    const wiring = files.get("ship_api/lib/ship_api/platform/channel_consumer.ex") ?? "";
     expect(wiring).toContain(
-      '{:ok, _} = ShipApi.KafkaConsumer.start("CHANNEL_LIFECYCLE_BUS_URL", :loom_kafka_sub_0, "acme.Orders.Lifecycle", "acme.Orders.Lifecycle.shipApi", :earliest)',
+      '{:ok, _} = ShipApi.Platform.KafkaConsumer.start("CHANNEL_LIFECYCLE_BUS_URL", :loom_kafka_sub_0, "acme.Orders.Lifecycle", "acme.Orders.Lifecycle.shipApi", :earliest)',
     );
   });
 
@@ -212,14 +212,14 @@ describe("kafka log transport — elixir leg (M-T4.4 slice 8d)", () => {
       .replace(/\s*carries: \[OrderPlaced, OrderShipped\]/, "\n        carries: OrderPlaced")
       .replace(/\s*event OrderShipped \{[^}]*\}/, "");
     const files = await generateSystemFiles(rabbitFixture);
-    const tee = files.get("sales_api/lib/sales_api/channels.ex") ?? "";
+    const tee = files.get("sales_api/lib/sales_api/platform/channels.ex") ?? "";
     // No kafka in the wiring → the transmit spine stays 4-arity and
     // key-less, byte-identical to the 7d shape.
     expect(tee).toContain("call_broker(conn, {:publish, address, json}, 5_000)");
     expect(tee).not.toContain("@channel_keys");
     expect(tee).not.toContain("partitionkey");
-    expect(files.has("sales_api/lib/sales_api/kafka_broker.ex")).toBe(false);
-    expect(files.has("ship_api/lib/ship_api/kafka_consumer.ex")).toBe(false);
+    expect(files.has("sales_api/lib/sales_api/platform/kafka_broker.ex")).toBe(false);
+    expect(files.has("ship_api/lib/ship_api/platform/kafka_consumer.ex")).toBe(false);
     const mix = files.get("sales_api/mix.exs") ?? "";
     expect(mix).toContain('{:amqp, "4.3.0"}');
     expect(mix).not.toContain(":brod");
@@ -244,7 +244,7 @@ describe("kafka log transport — elixir leg (M-T4.4 slice 8d)", () => {
     // The fix is ordering: ensure the dlq topic alongside the address topic
     // BEFORE the client is ever asked to produce to it.
     const files = await generateSystemFiles(FIXTURE);
-    const consumer = files.get("ship_api/lib/ship_api/kafka_consumer.ex") ?? "";
+    const consumer = files.get("ship_api/lib/ship_api/platform/kafka_consumer.ex") ?? "";
 
     const startBody = consumer.slice(
       consumer.indexOf("def start(env_var, client, address, group, begin_offset) do"),
@@ -270,7 +270,7 @@ describe("kafka log transport — elixir leg (M-T4.4 slice 8d)", () => {
     // (Observed on the .NET leg as `expected 2 to be 1` in
     // channels-e2e-kafka's per-key ownership assertion.)
     const files = await generateSystemFiles(FIXTURE);
-    const consumer = files.get("ship_api/lib/ship_api/kafka_consumer.ex") ?? "";
+    const consumer = files.get("ship_api/lib/ship_api/platform/kafka_consumer.ex") ?? "";
 
     // brod creates one worker per ASSIGNED partition, so a non-empty worker
     // map is the assignment — that is what start/4 blocks on.

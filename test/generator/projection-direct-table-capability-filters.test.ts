@@ -90,6 +90,7 @@ const tenancySystem = (platform: string) => `
           from Order as o ignoring *
           select total = count()
         }
+        policy { write Org requires currentUser.isSystem }
       }
     }
     api SalesApi from Sales

@@ -79,6 +79,7 @@ system F3 {
         if let l = Ledgers.find(lid) { l.touch() }
       }
       policy { ${policy} }
+      policy { write Org requires currentUser.isSystem }
     }
   }
   api BooksApi from Core {

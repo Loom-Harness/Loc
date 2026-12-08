@@ -28,6 +28,7 @@ system Helpdesk {
       ticketsReassign,
       salaryUnmask
     }
+    sensitivity { pii }
 
     context Support {
       enum TicketStatus { Open, Pending, Closed }
@@ -38,7 +39,7 @@ system Helpdesk {
 
       aggregate Ticket with tenantOwned, crudish {
         subject: string
-        ssn: string sensitive(pii)
+        ssn: string sensitive(pii) internal
         salary: int mask unless currentUser.permissions.contains(permissions.salaryUnmask)
         status: TicketStatus
         assignee: string
@@ -135,7 +136,7 @@ class User:
 ```
 == elixir
 ```elixir
-# lib/<app>_web/auth.ex — the principal is a plain map built from the claims
+# lib/<app>_web/platform/auth.ex — the principal is a plain map built from the claims
 defp build_user(claims) do
   %{
     id: get_claim(claims, "sub"),
@@ -193,7 +194,7 @@ if (RequestContext.Current is { } rc) rc.CurrentUser = user;
 ```
 == elixir
 ```elixir
-# api_elixir_web/auth.ex — a Plug in the :api pipeline (and a BrowserAuth plug + LiveAuth.on_mount for LiveViews)
+# api_elixir_web/platform/auth.ex — a Plug in the :api pipeline (and a BrowserAuth plug + LiveAuth.on_mount for LiveViews)
 if bypass_path?(conn.request_path), do: conn, else:
   case verify_token(extract_token(conn)) do
     {:ok, claims} -> assign(conn, :current_user, build_user(claims))
@@ -254,7 +255,7 @@ return new User(
 ```
 == elixir
 ```elixir
-# api_elixir_web/auth.ex
+# api_elixir_web/platform/auth.ex
 defp build_user(claims) do
   %{id: get_claim(claims, "sub"), role: get_claim(claims, "realm_access.roles"),
     permissions: get_claim(claims, "resource_access.helpdesk.roles") || [], tenant_id: get_claim(claims, "tenant_id")}
@@ -704,6 +705,24 @@ if (!(((await new CategoryRepository(db, events).existsForCategoryShareCreate0(I
 | `shareable` on an aggregate in an inheritance hierarchy | `loom.policy-scope-inheritance-unsupported` |
 | `implements shareable`, or `with shareable` on a context | `loom.unknown-capability` / `loom.macro-target-mismatch` |
 
+### Membership — `tenantMembership`
+
+`with tenantOwned, tenantMembership(profileReaders: P)` on aggregate H makes H one person's membership of one tenant: the same user holds a row in each tenant they belong to, and erasing the user fans out across them. `tenantMembership` is a marker macro; its names carry H, and every member is an ordinary declaration (an authored one of the same name wins, `unfold` ejects the lot).
+
+Into H: `user`, `role`, `name`, `email` (the last two `sensitive(pii)` and `mask unless P()`), `status: HStatus managed = active` (only `leave` and `erase` move it), a `create`, `operation leave()` (the member's own act) and `operation erase()` (blanks `name` and `email`, status `erased`). Beside H: `enum HStatus { active left erased }`, `aggregate HErasure crossTenant` (the data subject's request; its `create` emits `HUserErased`), `event HUserErased crossTenant`, a repository over H, `criterion HOfUser`, and `workflow HEraseEverywhere`, which reads the user's memberships `ignoring tenantOwned` and runs `erase()` on each inside `as tenant m { … }`. H also carries `derived org: string = tenantId` (the row's tenant on the wire), and the context gets `queryHandler ListMy<Hs>(): H[]` — the caller's own active memberships in every tenant, read `ignoring tenantOwned` for an org switcher — which the author mounts with `route GET "/…" -> Ctx.ListMy<Hs>` on an `api`; on node a signed-in caller with no membership in the operating org still reaches that feed and `GET /api/auth/me` (`currentUser.role` reads null there), and no other route — unless a `crossTenant` rung or row rule on the registry admitted their switch into that org, an access-recorded entry that needs no membership (`currentUser.role` reads null, so a role gate refuses them).
+
+An active membership also admits the operating-org switch: a caller whose `x-org-context` names an org in which they hold an active row of H operates in that org, whatever their home org ([`tenancy.md`](../tenancy.md)).
+
+`tenantMembership` writes no founder membership: creating an org writes no row of H in it, so the model's own code writes an org's first membership (a seed row, or a `create` by a caller already admitted there).
+
+`P` is the author's own parameterless function policy and is not emitted: a served sensitive field must say who reads it, and `mask unless` reads only `currentUser`.
+
+| Situation | Diagnostic |
+| --- | --- |
+| `tenantMembership` in a system with no `tenancy by … of <Registry>` | `loom.tenant-membership-no-tenancy` |
+| `tenantMembership` on an aggregate that is not `tenantOwned` | `loom.tenant-membership-not-tenant-owned` |
+| `tenantMembership` without `profileReaders` | `loom.tenant-membership-no-readers` |
+
 ### `read` — who may read an aggregate
 
 The same block holds each aggregate's **read gate**: one `read <Aggregate> requires <expr>` line that covers every read of it — the list `GET /<plural>`, the by-id `GET /<plural>/{id}`, each repository find's route, the audit history read, the scaffolded List page, and every `queryHandler` / `commandHandler` whose body reads the aggregate (a hand-written routed handler gets the gate as a leading `requires`, so it answers the same 403 as the derived routes; a handler reading several gated aggregates carries one gate per aggregate, in first-read order). It is evaluated **before** the load (403, so `/{id}` answers the same for an existing and a missing id — no existence oracle) and may read only `currentUser` and constants. An exposure gate (`scaffoldPaged(requires:)`, a route / handler `requires`) still ANDs on top. A repository `find` carries no `requires` of its own.
@@ -729,7 +748,7 @@ if (!(currentUser.Role == "clerk")) throw new ForbiddenException("Forbidden: fin
 ```
 == elixir
 ```elixir
-# lib/<app>_web/controllers/order_controller.ex — show/2
+# lib/<app>_web/<api>/order_controller.ex — show/2
 if not (current_user.role == "clerk") do
 ```
 == python
@@ -793,7 +812,7 @@ def to_wire_masked(self, root: Ticket) -> dict[str, object]:
 ```
 == elixir
 ```elixir
-# api_elixir_web/controllers/ticket_controller.ex — the principal comes off the process dictionary
+# api_elixir_web/<api>/ticket_controller.ex — the principal comes off the process dictionary
 wire = serialize_unmasked(record)
 wire = if current_user != nil and (Enum.member?(current_user.permissions, "support.salaryUnmask")),
          do: wire, else: Map.put(wire, "salary", nil)
@@ -905,7 +924,7 @@ if not (current_user.is_system or "d.close" in current_user.permissions):
 == elixir
 ```elixir
 # lib/api/ord/workflows/close_order/start_shipped.ex
-current_user = ApiWeb.Auth.system_principal()
+current_user = ApiWeb.Platform.Auth.system_principal()
 with {:ok, o} <- Api.Ord.get_order(event.order),
      {:ok, _} <- Api.Ord.finish_order(o, %{}, current_user) do
 ```
@@ -983,12 +1002,17 @@ A `crossTenant` event is raised only by its timer, an operation of a `crossTenan
 
 ## `sensitive(...)` — field tagging
 
-A property carries `sensitive(tag, …)` (`pii`/`phi`/`cred`/`audited` by convention — any identifiers; multiple tags allowed) to declare it holds protected data. The load-bearing effect today is **redaction in the auto-generated `inspect` form**: the field prints as `<redacted>` in structural stringification, so it never lands in a log line or stack dump. The value still rides the wire normally — `sensitive` is a logging tag, not a wire-exclusion or read-mask (that is `mask unless`).
+A property carries `sensitive(tag, …)` (`pii`/`phi`/`cred`/`audited` by convention — any identifiers; multiple tags allowed) to declare it holds protected data. The tag redacts the auto-generated `inspect` form: the field prints as `<redacted>` in structural stringification, so it never lands in a log line or stack dump. It does not redact the wire, so a field a read serves must also say who reads it: `mask unless <predicate>` (redacted for every caller the predicate does not admit), or `internal` / `secret` (never served). A served tagged field with none of the three is `loom.sensitive-served-unmasked`. Every tag is a category the field's subdomain declares in its catalogue, `subdomain HR { sensitivity { pii, phi } … }` (blocks merge); an undeclared tag is `loom.sensitive-tag-unknown`. A tagged value never reaches a log line, a span or an audit row: an audit row keeps only the names of the tagged fields a command changed (the history shows such a change with no values), and a workflow routed by a tagged value — its routing key is logged — is `loom.sensitive-flow`.
 
 ```ddd
-aggregate Ticket {
-  subject: string
-  ssn: string sensitive(pii)
+subdomain Support {
+  sensitivity { pii }
+  context Desk {
+    aggregate Ticket {
+      subject: string
+      ssn: string sensitive(pii) internal
+    }
+  }
 }
 ```
 

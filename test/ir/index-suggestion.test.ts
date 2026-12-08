@@ -127,6 +127,7 @@ describe("loom.index-suggestion", () => {
               let r = Invoices.all(ForTenant(t))
               return r
             }
+            policy { write Org requires currentUser.isSystem }
           }
         }
         api BillingApi from Billing

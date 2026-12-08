@@ -40,12 +40,12 @@ into their row and build the value through the record's `FromStored`, which
 skips the invariants (a stored row is trusted).  An ORM whose schema type cannot
 span several columns maps a value object as its
 leaf columns plus an in-memory value composed from them: Ecto declares the leaf
-fields and a virtual value-object field, and the generated `<App>.Repo.Records`
+fields and a virtual value-object field, and the generated `<App>.Platform.RepoRecords`
 composes it on every read and decomposes it on every write.  `<App>.Repo` stays
 the plain Ecto repo; the seam is a module of its own, so nothing about the repo
 behaves differently from what a Phoenix developer expects.  Hand-written Elixir
 beside the generated code (an `extern` body, an ejected file) reads and writes
-an aggregate through `<App>.Repo.Records` for the same reason the emitters do:
+an aggregate through `<App>.Platform.RepoRecords` for the same reason the emitters do:
 a raw `Repo.all` returns the struct with its value objects unset, and a raw
 `Repo.insert` of a changed value object writes none of its columns.
 
@@ -68,7 +68,7 @@ answers the same on every row the CHECK admits.
   not in the list must emit the shared DDL statement for statement; one in it
   must have its refusal.
 - `test/system/elixir-records-seam-census.test.ts` forbids a raw `Repo` read or
-  write in the elixir emitters outside `<App>.Repo.Records`, the one place a stored
+  write in the elixir emitters outside `<App>.Platform.RepoRecords`, the one place a stored
   value object is composed from and decomposed into its leaf columns.
 - The multi-backend leg (`npm run test:multi-backend`) boots every backend and
   adapter on one database and one cache, rotates the owner of the migrations,

@@ -325,10 +325,12 @@ function printSystem(node: System): string {
 }
 
 function printSubdomain(node: Subdomain): string {
-  // `contexts` and `permissions` are interleaved in source but stored in two
-  // arrays; AST equality is per-array, so textual order between them is free.
+  // `contexts`, `permissions` and `sensitivity` are interleaved in source but
+  // stored in separate arrays; AST equality is per-array, so textual order
+  // between them is free.
   const items = [
     ...node.permissions.map(printPermissionsBlock),
+    ...node.sensitivity.map((b) => `sensitivity { ${b.tags.join(", ")} }`),
     ...node.contexts.map(printBoundedContext),
   ];
   return declBlock(`subdomain ${node.name}`, () => items);

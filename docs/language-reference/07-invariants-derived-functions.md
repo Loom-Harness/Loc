@@ -649,7 +649,7 @@ def total(self) -> Decimal:
 ```
 == elixir
 ```elixir
-# lib/ex_api_web/controllers/order_controller.ex — no schema function; a derived is
+# lib/ex_api_web/<api>/order_controller.ex — no schema function; a derived is
 # computed inline in the serializer map
 "tax" => __money_round(Decimal.mult(record.subtotal, record.tax_rate)),
 ```

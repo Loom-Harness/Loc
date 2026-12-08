@@ -1,6 +1,6 @@
 // ---------------------------------------------------------------------------
 // Vanilla workflow execution emit — `lib/<app>/<ctx>/workflows/<wf>.ex` +
-// `lib/<app>_web/controllers/workflows_controller.ex`
+// `lib/<app>_web/<api>/workflows_controller.ex`
 // (vanilla-foundation-tdd-plan.md).
 //
 // Workflows are plain Elixir modules.  A workflow becomes a module with
@@ -142,6 +142,14 @@ import type { ApiRoute } from "../api-emit.js";
 import { contextHasDispatcher } from "../dispatch-emit.js";
 import { inlineMutatingServiceCall } from "../domain-service-emit.js";
 import { elixirFindFacadeFn } from "../find-facade-name.js";
+import {
+  apiFile,
+  apiModule,
+  areaNamespace,
+  contextAreaFile,
+  platformModule,
+  webPlatformModule,
+} from "../layout.js";
 import { internalCreateFn, internalDeleteFn } from "../lifecycle-seam.js";
 import { optionalReadLookup, type RenderCtx, renderExpr } from "../render-expr.js";
 import { stateDefault, stateDefaultDecls } from "../state-default.js";
@@ -181,6 +189,7 @@ import {
 } from "./problem-details-emit.js";
 import { projectionReadsModule, projectionRowFn, projectionRowsFn } from "./projections-emit.js";
 import { skipFiltersOption } from "./read-scope-emit.js";
+import { withRecordsAlias } from "./records-emit.js";
 import { retrievalReadsActor } from "./retrieval-emit.js";
 import {
   applyFnName,
@@ -343,7 +352,7 @@ export function emitVanillaWorkflowExecution(
   // gets one controller with all actions rather than per-context overwrites.
   for (const wf of commandWorkflows) {
     const wfSnake = N.stem(wf.name);
-    const path = `lib/${appSnake}/${ctxSnake}/workflows/${wfSnake}.ex`;
+    const path = contextAreaFile(appSnake, ctxSnake, "workflows", `${wfSnake}.ex`);
     const { content, statementRegions } = renderWorkflowModule(
       appModule,
       ctxModule,
@@ -393,6 +402,8 @@ export interface WorkflowControllerGroup {
 export function emitVanillaWorkflowsController(
   appName: string,
   appModule: string,
+  /** The api unit holding the controller. */
+  api: string,
   groups: WorkflowControllerGroup[],
   out: Map<string, string>,
   uses: ElixirHelperUses,
@@ -400,8 +411,8 @@ export function emitVanillaWorkflowsController(
   const nonEmpty = groups.filter((g) => g.workflows.length > 0);
   if (nonEmpty.length === 0) return;
   out.set(
-    `lib/${appName}_web/controllers/workflows_controller.ex`,
-    renderWorkflowsController(appModule, nonEmpty, uses),
+    apiFile(appName, api, "workflows_controller.ex"),
+    renderWorkflowsController(appModule, api, nonEmpty, uses),
   );
 }
 
@@ -708,7 +719,7 @@ export function elixirWorkflowTarget(
   const fieldsOf = (fields: readonly { name: string; value: ExprIR }[]): string =>
     fields.map((f) => `${N.prop(f.name)}: ${expr(f.value)}`).join(", ");
   const broadcast = (eventName: string, fields: string): string =>
-    `${contextModule.split(".")[0]!}.PostCommit.broadcast(%${contextModule}.Events.${N.type(eventName)}{${fields}})`;
+    `${platformModule(contextModule.split(".")[0]!, "PostCommit")}.broadcast(%${areaNamespace(contextModule, "events")}.${N.type(eventName)}{${fields}})`;
   // The names bound to an aggregate op's result tuple.  A context op answers a
   // union success variant on the tagged wire (`%{type: "int", value: v}` for a
   // scalar), so a `match` over one unwraps a scalar arm's value.
@@ -977,10 +988,10 @@ export function elixirWorkflowTarget(
 
     // `emit E { … }` reaches the context's in-process reactors through
     // `Dispatcher.AfterCommit` and broadcasts, both on success only; inside a
-    // transaction `<App>.PostCommit` holds them until the commit and drops
+    // transaction `<App>.Platform.PostCommit` holds them until the commit and drops
     // them on a rollback.
     emit: (st) => {
-      const struct = `%${contextModule}.Events.${N.type(st.eventName)}{${fieldsOf(st.fields)}}`;
+      const struct = `%${areaNamespace(contextModule, "events")}.${N.type(st.eventName)}{${fieldsOf(st.fields)}}`;
       const dispatch =
         ctx && contextHasDispatcher(ctx as EnrichedBoundedContextIR)
           ? [
@@ -1803,7 +1814,7 @@ function renderWorkflowModule(
   records?: SentRecordResolver,
 ): WorkflowModuleResult {
   const wfPascal = N.type(wf.name);
-  const moduleName = `${appModule}.${ctxModule}.Workflows.${wfPascal}`;
+  const moduleName = `${appModule}.${areaNamespace(ctxModule, "workflows")}.${wfPascal}`;
   const contextModuleFq = `${appModule}.${ctxModule}`;
   const repoMod = `${appModule}.Repo`;
   const writeScope = ctx ? writeScopeContext(wf.statements, ctx) : undefined;
@@ -1935,7 +1946,7 @@ function renderWorkflowModule(
   // (`state = %{state | f: v}`), and `Ecto.Changeset.change(state, …)` against
   // the already-updated struct would diff to nothing and the update would be a
   // silent no-op (the trap `projection-fold` documents).
-  const stateMod = `${contextModuleFq}.Workflows.${wfPascal}State`;
+  const stateMod = `${areaNamespace(contextModuleFq, "workflows")}.${wfPascal}State`;
   const allocFields = corrParam
     ? [
         `${N.prop(wf.correlationField as string)}: key`,
@@ -1952,7 +1963,7 @@ function renderWorkflowModule(
     ? [
         `    key = params[${JSON.stringify(corrParam.name)}]`,
         `    loom_state =`,
-        `      case Repo.Records.get(${stateMod}, key) do`,
+        `      case RepoRecords.get(${stateMod}, key) do`,
         `        nil -> %${stateMod}{${allocFields.join(", ")}}`,
         `        existing -> existing`,
         `      end`,
@@ -1971,8 +1982,8 @@ function renderWorkflowModule(
   const persistLines = corrParam
     ? [
         writesState
-          ? `Repo.Records.insert_or_update!(Ecto.Changeset.change(loom_state, Map.take(state, [${mutableStateFields.join(", ")}])))`
-          : `Repo.Records.insert_or_update!(Ecto.Changeset.change(loom_state))`,
+          ? `RepoRecords.insert_or_update!(Ecto.Changeset.change(loom_state, Map.take(state, [${mutableStateFields.join(", ")}])))`
+          : `RepoRecords.insert_or_update!(Ecto.Changeset.change(loom_state))`,
       ]
     : [];
   // An expected-failure result (`T or E`) or the workflow answering itself
@@ -2305,8 +2316,8 @@ ${defaultsHeader}  def run(params${clauseUserParam}) when is_map(params)${requir
     # \`PostCommit.transaction\` holds every event this body announces — the
     # reactor fan-out and the PubSub broadcast — until the
     # transaction commits, and drops them on a rollback (M-T4.3 item 6).
-    ${appModule}.RequestContext.with_child_frame(fn ->
-      ${appModule}.PostCommit.transaction(fn ->
+    ${platformModule(appModule, "RequestContext")}.with_child_frame(fn ->
+      ${platformModule(appModule, "PostCommit")}.transaction(fn ->
         Repo.transaction(fn ->${txnBody}end)
       end)
     end)
@@ -2326,7 +2337,7 @@ ${finalBody}
   end${helperDefs}${moneyGuardHelper}${voRulesHelper}
 end
 `;
-    return { content, statementRegions };
+    return { content: withRecordsAlias(appModule, content), statementRegions };
   }
 
   const content = `# Auto-generated.
@@ -2342,7 +2353,7 @@ ${defaultsHeader}  def run(params${clauseUserParam}) when is_map(params)${requir
     # A workflow is a per-dispatch boundary: run it in a child execution frame
     # (parent_id <- the request's root scope) so its audit / provenance rows
     # record their call-structure position.
-    ${appModule}.RequestContext.with_child_frame(fn ->
+    ${platformModule(appModule, "RequestContext")}.with_child_frame(fn ->
 ${finalBody}
     end)
     |> report_result()
@@ -2350,7 +2361,7 @@ ${finalBody}
 ${missingParamsClause}${failureReporter}${helperDefs}${moneyGuardHelper}${voRulesHelper}
 end
 `;
-  return { content, statementRegions };
+  return { content: withRecordsAlias(appModule, content), statementRegions };
 }
 
 /** Does any body of this workflow load through `getById` or answer `notFound`
@@ -2388,6 +2399,7 @@ function workflowLoadsById(wf: WorkflowIR): boolean {
 
 function renderWorkflowsController(
   appModule: string,
+  api: string,
   groups: WorkflowControllerGroup[],
   uses: ElixirHelperUses,
 ): string {
@@ -2403,7 +2415,7 @@ function renderWorkflowsController(
       const ctxModule = N.type(g.ctx.name);
       return g.workflows.map((wf) => {
         const wfSnake = N.stem(wf.name);
-        const wfMod = `${appModule}.${ctxModule}.Workflows.${N.type(wf.name)}`;
+        const wfMod = `${appModule}.${areaNamespace(ctxModule, "workflows")}.${N.type(wf.name)}`;
         // When the workflow threads `current_user` (it names `currentUser` or
         // calls a `currentUser`-gated op), bind it off `conn.assigns` and pass it
         // through — mirrors the per-op controller action (api-emit.ts).
@@ -2513,9 +2525,9 @@ ${[...entrySerializers(entries).values()].join("\n\n")}
 ${entries.some((e) => e.r.arms.some((a) => a.kind === "error")) ? `\n${renderProblemVariantHelper()}\n` : ""}`;
 
   return `# Auto-generated.
-defmodule ${webModule}.WorkflowsController do
+defmodule ${apiModule(webModule, api, "WorkflowsController")} do
   use ${webModule}, :controller
-  alias ${webModule}.ProblemDetails
+  alias ${webPlatformModule(webModule, "ProblemDetails")}
 
   @moduledoc """
   HTTP entry points for command-triggered workflows

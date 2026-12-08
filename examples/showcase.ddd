@@ -439,6 +439,9 @@ system DevPlatform {
     // Accounts module — engineers (wire-validation showcase).
     // -----------------------------------------------------------------
     subdomain Accounts {
+        // SensitivityCatalogue — the data categories this subdomain's fields
+        // may be tagged with.
+        sensitivity { pii }
         context People with scaffoldGet(of: ByHandle) {
 
             aggregate Engineer with crudish {

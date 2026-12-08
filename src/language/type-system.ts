@@ -4,7 +4,7 @@ import type { PrimitiveName } from "../ir/types/loom-ir.js";
 import { COLLECTION_OP_SIGNATURES, isCollectionOp } from "../util/collection-ops.js";
 import { intrinsicsForReceiver } from "../util/intrinsics.js";
 import { PARSE_METHODS } from "../util/parse-methods.js";
-import { PRINCIPAL_IS_SYSTEM } from "../util/principal.js";
+import { PRINCIPAL_IS_SYSTEM, PRINCIPAL_ROLE } from "../util/principal.js";
 import { durationUnitOf } from "../util/temporal.js";
 import {
   isValueObjectEqualsIntrinsic,
@@ -348,10 +348,16 @@ export function suffixType(suffix: PostfixSuffix): Ty {
  *
  *  Valid members = the declared `UserField`s (none without a `user { }`
  *  block) PLUS the built-in `isSystem` flag. */
-export function absentUserClaim(recvType: Ty, name: string): string[] | undefined {
+export function absentUserClaim(
+  recvType: Ty,
+  name: string,
+  hasMembership = false,
+): string[] | undefined {
   const t = recvType.kind === "optional" ? recvType.inner : recvType;
   if (t.kind !== "record" || t.shape.of !== "principal") return undefined;
   if (name === PRINCIPAL_IS_SYSTEM) return undefined;
+  // `role` is the caller's membership role in a system with a membership aggregate.
+  if (name === PRINCIPAL_ROLE && hasMembership) return undefined;
   // No `user { }` block: the principal declares no claim at all.
   const user = t.shape.ref;
   if (!user) return [];

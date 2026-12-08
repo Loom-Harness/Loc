@@ -102,7 +102,7 @@ describe("named policy functions — per-backend requires enforcement", () => {
     // INSIDE the denial tuple so the ProblemDetails `detail` names the failed
     // predicate (RS-15) — so the negative has to target the `raise`, not the
     // string.  Tracks the CURRENT raise shape (M-T6.20 retyped it from
-    // `ArgumentError` to `<App>.GuardError`): pinned against the stale spelling
+    // `ArgumentError` to `<App>.Kernel.GuardError`): pinned against the stale spelling
     // this assertion would pass vacuously.
     expect(text).not.toMatch(/raise\([^)]*"Forbidden: CanApprove\(amount\)"/);
   });

@@ -18,6 +18,7 @@ import {
   SECURE_TRANSPORT_ENV,
   SECURE_TRANSPORT_OFF_VALUES,
 } from "../../../util/security-headers.js";
+import { webPlatformModule } from "../layout.js";
 
 /** Render `lib/<app>_web/security_headers.ex`. */
 export function renderVanillaSecurityHeaders(appModule: string): string {
@@ -26,7 +27,7 @@ export function renderVanillaSecurityHeaders(appModule: string): string {
   ).join(",\n");
   const offValues = SECURE_TRANSPORT_OFF_VALUES.map((v) => JSON.stringify(v)).join(", ");
   return `# Auto-generated.
-defmodule ${appModule}Web.SecurityHeaders do
+defmodule ${webPlatformModule(`${appModule}Web`, "SecurityHeaders")} do
   @moduledoc """
   Baseline security headers on every response the endpoint sends.
 

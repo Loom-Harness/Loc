@@ -61,7 +61,7 @@ export function renderPhoenixLogCall(eventKey: LogEventKey, fields: PhoenixField
 // Domain-metric emission for Phoenix — the declarative sibling of the
 // manual-increment `recordDomainOperation`/`recordDomainFault` calls the
 // other four backends paste at their seams.  Phoenix counters are defined
-// declaratively in `<App>.Telemetry.metrics/0` and fed by `:telemetry`
+// declaratively in `<App>.Platform.Telemetry.metrics/0` and fed by `:telemetry`
 // events, so the SEAM just emits the event; the aggregation is wired in the
 // Telemetry supervisor (`telemetry-emit.ts`).  The event prefix is the app's
 // own name, so two apps' events stay apart on one node; the seam sites and the

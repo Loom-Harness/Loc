@@ -609,6 +609,46 @@ const FIRING_FIXTURES: Record<string, string> = {
     }
     aggregate Customer extends Party with crudish { creditLimit: int }
     repository Customers for Customer`),
+  // An `accessRecord` that is not `tenantOwned`: the record's tenant is the operating org.
+  "loom.access-record-not-tenant-owned": `
+system S {
+  user { id: guid  tenantId: string  role: string }
+  tenancy by user.tenantId of Org
+  subdomain M { context C {
+    aggregate Org with crudish { name: string  implements tenantRegistry }
+    aggregate Note with tenantOwned, crudish { text: string }
+    policy { allow crossTenant on Org when currentUser.role == "support"  write Org requires true }
+    aggregate Record with accessRecord { }
+    policy { read Record requires true }
+  } }
+}`,
+  // A `crossTenant` rung on the registry lets a caller switch outside its top org, and nothing records it.
+  "loom.access-record-required": `
+system S {
+  user { id: guid  tenantId: string  role: string }
+  tenancy by user.tenantId of Org
+  subdomain M { context C {
+    aggregate Org with crudish { name: string  implements tenantRegistry }
+    aggregate Note with tenantOwned, crudish { text: string }
+    policy { allow crossTenant on Org when currentUser.role == "support"  write Org requires true }
+
+  } }
+}`,
+  // An `accessRecord` outside the registry's context: the gate writes it where the registry is hosted.
+  "loom.access-record-wrong-context": `
+system S {
+  user { id: guid  tenantId: string  role: string }
+  tenancy by user.tenantId of Org
+  subdomain M { context C {
+    aggregate Org with crudish { name: string  implements tenantRegistry }
+    aggregate Note with tenantOwned, crudish { text: string }
+    policy { allow crossTenant on Org when currentUser.role == "support"  write Org requires true }
+  } }
+  subdomain N { context D {
+    aggregate Record with tenantOwned, accessRecord { }
+    policy { read Record requires true }
+  } }
+}`,
   // F-114.  An aggregate with no `create`, no `with crudish`, nothing that
   // builds one and no seed row: `POST /policies` is 405 and the table can only
   // ever be empty.  The `Claim` beside it is the control — it carries
@@ -645,6 +685,7 @@ system S {
     aggregate Org with crudish { name: string }
     aggregate Note with tenantOwned, crudish { text: string }
     policy { read Note requires true  read Org requires true }
+    policy { write Org requires currentUser.isSystem }
   } }
   api A from M
   storage pg { type: postgres }
@@ -893,6 +934,7 @@ system S {
     policy {
       allow on Doc as d where exists Share as s where s.grantee == currentUser.tenantId
     }
+    policy { write Org requires currentUser.isSystem }
   } }
   api A from D
   storage primary { type: postgres }
@@ -1228,6 +1270,7 @@ system S {
         name: string
         operation ping(p: Plan id) { emit Repriced { plan: p } }
       }
+      policy { write Org requires currentUser.role == "admin" }
     }
   }
 }`,
@@ -1270,6 +1313,7 @@ system S {
       aggregate Org with crudish { name: string }
       aggregate Doc with tenantOwned, crudish { title: string }
       policy { allow crossTenant on Doc }
+      policy { write Org requires currentUser.role == "admin" }
     }
   }
 }`,
@@ -3004,6 +3048,7 @@ system OrgAncReactor {
           n.probe(e.org)
         }
       }
+      policy { write Org requires currentUser.isSystem }
     }
   }
   storage primary { type: postgres }
@@ -3047,6 +3092,7 @@ system OrgCtx {
       aggregate Org with crudish { name: string  implements tenantRegistry }
       repository Accounts for Account
       repository Orgs for Org
+      policy { write Org requires currentUser.isSystem }
     }
   }
   storage primary { type: postgres }
@@ -3320,6 +3366,7 @@ system S {
       policy {
         allow on Doc as d where exists DocShare as s where s.doc == d.id && s.grantee == currentUser.tenantId
       }
+      policy { write Org requires currentUser.role == "admin" }
     }
   }
 }`,
@@ -3351,6 +3398,7 @@ system S {
       aggregate Org with crudish { name: string }
       aggregate Doc with tenantOwned, crudish { title: string }
       policy { allow own on Doc }
+      policy { write Org requires currentUser.role == "admin" }
     }
   }
 }`,
@@ -3381,6 +3429,7 @@ system S {
         allow on A as a where exists B as b where b.key == a.key
         allow on B as b where exists A as a where a.key == b.key
       }
+      policy { write Org requires currentUser.role == "admin" }
     }
   }
 }`,
@@ -3394,6 +3443,7 @@ system S {
       aggregate Org with crudish { name: string }
       aggregate Doc with tenantOwned, crudish { title: string }
       policy { allow on Doc as d where currentUser.role == "admin" }
+      policy { write Org requires currentUser.role == "admin" }
     }
   }
 }`,
@@ -3408,6 +3458,7 @@ system S {
       abstract aggregate Doc inheritanceUsing: sharedTable with tenantOwned { title: string }
       aggregate Memo extends Doc with tenantOwned, crudish { body: string }
       policy { allow on Memo as m where m.body == currentUser.role }
+      policy { write Org requires currentUser.role == "admin" }
     }
   }
 }`,
@@ -3421,6 +3472,7 @@ system S {
       aggregate Org with crudish { name: string }
       aggregate Doc with tenantOwned, crudish { title: string }
       policy { allow share on Doc }
+      policy { write Org requires currentUser.role == "admin" }
     }
   }
 }`,
@@ -3446,6 +3498,7 @@ system S {
       aggregate Org with crudish { name: string }
       aggregate Doc with tenantOwned, crudish { title: string }
       policy { allow local on Doc when currentUser.role == "a" && 1 > 0 }
+      policy { write Org requires currentUser.role == "admin" }
     }
   }
 }`,
@@ -3561,6 +3614,7 @@ system S {
       from Order as o
       select rows = count()
     }
+    policy { write Tenant requires currentUser.isSystem }
   } }
   api Api from Sales
   storage pg { type: postgres }
@@ -4202,6 +4256,7 @@ system S {
     aggregate Org with crudish { name: string }
     repository Invoices for Invoice
     seed default { Invoice { label: "Seeded" } }
+    policy { write Org requires currentUser.isSystem }
   } }
 }`,
 
@@ -4209,12 +4264,40 @@ system S {
   // response DTO serves `ssn` in cleartext to every caller (M-T3.8).  The
   // second field pins the suppression side — `mask unless` IS wired, so a
   // masked sensitive field must not warn.
-  "loom.sensitive-wire-unsupported": repoOnly(`    aggregate Person with crudish {
+  // Ruling 240: a workflow routed by a tagged value (the key is logged).
+  "loom.sensitive-flow": `
+system S {
+  user { id: string  role: string }
+  subdomain M {
+    context C {
+      aggregate Lead with crudish {
+        name: string
+        operation nudge() { emit Nudged { lead: id } }
+      }
+      event Nudged { lead: Lead id sensitive(pii) }
+      workflow follow {
+        lead: Lead id
+        create(e: Nudged) by e.lead { }
+      }
+    }
+  }
+}`,
+  "loom.sensitive-served-unmasked": repoOnly(`    aggregate Person with crudish {
       ssn: string sensitive(pii)
       salary: money sensitive(pii) mask unless currentUser.role == "hr"
     }
     repository People for Person`),
   // A deployable serving `AApi from A` while hosting none of A's contexts.
+  // Ruling 579: a tag no `sensitivity { … }` catalogue declares.
+  "loom.sensitive-tag-unknown": `
+system S {
+  subdomain M {
+    sensitivity { phi }
+    context C {
+      aggregate Person with crudish { ssn: string sensitive(pii) internal }
+    }
+  }
+}`,
   "loom.serves-context-unhosted": `
 system S {
   subdomain A { context Ca { aggregate Foo with crudish { name: string } repository Foos for Foo } }
@@ -4270,6 +4353,7 @@ system S {
       policy {
         allow write on Doc as d where exists DocShare as s where s.doc == d.id && s.tenantId == d.tenantId && s.grantee == currentUser.tenantId
       }
+      policy { write Org requires currentUser.role == "admin" }
     }
   }
 }`,
@@ -4282,6 +4366,7 @@ system S {
     context A {
       aggregate Org with crudish { name: string  implements tenantRegistry }
       aggregate Doc with tenantOwned, shareable, crudish { title: string }
+      policy { write Org requires currentUser.role == "admin" }
     }
     context B {
       projection DocCount {
@@ -4309,6 +4394,7 @@ system S {
     context C {
       aggregate Org with crudish { name: string }
       aggregate Doc with shareable, crudish { title: string }
+      policy { write Org requires currentUser.role == "admin" }
     }
   }
 }`,
@@ -4500,6 +4586,7 @@ system S {
       from WorkOrder as w ignoring tenantOwned
       select revenue = sum(w.amount)
     }
+    policy { write Org requires currentUser.isSystem }
   } }
   api Api from Ops
   storage pg { type: postgres }
@@ -4532,6 +4619,7 @@ system S {
       paid: int
       on(e: Paid) { paid := e.amount }
     }
+    policy { write Org requires currentUser.isSystem }
   } }
   api Api from D
   storage pg { type: postgres }
@@ -4552,6 +4640,7 @@ system S {
     aggregate Car extends Vehicle crossTenant with crudish { doors: int }
     repository Cars for Car
     repository Orgs for Org
+    policy { write Org requires currentUser.isSystem }
   } }
   api Api from Fleet
   storage pg { type: postgres }
@@ -4584,6 +4673,7 @@ system S {
       from Totals as t
       select n = count()
     }
+    policy { write Org requires currentUser.isSystem }
   } }
   api Api from D
   storage pg { type: postgres }
@@ -4599,6 +4689,7 @@ system S {
     context A {
       aggregate Org with crudish { name: string }
       aggregate Invoice with tenantOwned, crudish { number: string }
+      policy { write Org requires currentUser.isSystem }
     }
     context B {
       aggregate Claim with tenantOwned, crudish { invoice: Invoice id }
@@ -4618,6 +4709,7 @@ system OrgAnc {
     context Registry {
       aggregate Org with crudish { name: string  implements tenantRegistry }
       repository Orgs for Org
+      policy { write Org requires currentUser.isSystem }
     }
     context Books {
       aggregate Note with tenantOwned, crudish {
@@ -4633,11 +4725,61 @@ system OrgAnc {
   deployable reg { platform: node, contexts: [Registry], dataSources: [r], port: 3001, auth: required }
   deployable books { platform: node, contexts: [Books], dataSources: [b], port: 3002, auth: required }
 }`,
+  // The tenant registry's canonical create is the root-org create: with no
+  // `requires` on it and no `policy { write Org requires … }`, any signed-in
+  // caller could found a tenant.
+  "loom.tenancy-root-create-ungated": `
+system S {
+  user { id: guid  tenantId: string }
+  tenancy by user.tenantId of Org
+  subdomain Ops { context Work {
+    aggregate Org with crudish { name: string }
+    repository Orgs for Org
+  } }
+  api Api from Ops
+  storage pg { type: postgres }
+  resource st { for: Work, kind: state, use: pg }
+  deployable api { platform: node contexts: [Work] dataSources: [st] serves: Api port: 3000 auth: required }
+}`,
+
   // A part that contains itself.  The natural domain is ordinary (a sub-task
   // tree), and before the check this parsed clean and then killed `generate`
   // with a bare `RangeError: Maximum call stack size exceeded`.
   // A tenancy registry nothing can create — the signup loop's step one is
   // missing, so the first tenant can never exist.
+  // `tenantMembership` without the policy that names who reads the profile.
+  "loom.tenant-membership-no-readers": `
+system S {
+  user { id: string  tenantId: string  email: string? }
+  tenancy by user.tenantId of Org
+  subdomain M {
+    context C {
+      aggregate Org with crudish { name: string }
+      aggregate Member with tenantOwned, tenantMembership { }
+      policy { write Org requires currentUser.tenantId == "root" }
+    }
+  }
+}`,
+  // `tenantMembership` with no `tenancy by … of <Registry>` to hold a membership per tenant.
+  "loom.tenant-membership-no-tenancy": `
+context C {
+  policy Readers(): bool = currentUser.email != null
+  aggregate Member with tenantOwned, tenantMembership(profileReaders: Readers) { }
+}`,
+  // `tenantMembership` on an aggregate every caller already reads.
+  "loom.tenant-membership-not-tenant-owned": `
+system S {
+  user { id: string  tenantId: string  email: string? }
+  tenancy by user.tenantId of Org
+  subdomain M {
+    context C {
+      aggregate Org with crudish { name: string }
+      policy Readers(): bool = currentUser.email != null
+      aggregate Member with tenantMembership(profileReaders: Readers) { }
+      policy { write Org requires currentUser.tenantId == "root" }
+    }
+  }
+}`,
   "loom.tenant-registry-not-constructible": `
 system Billder {
   user { id: guid  email: string  tenantId: string }
@@ -4677,6 +4819,7 @@ system S {
           for o in owing { as tenant o { let n = Note.create(text: "x") } }
         }
       }
+      policy { write Org requires currentUser.role == "admin" }
     }
   }
 }`,
@@ -4707,6 +4850,7 @@ system S {
           for p in ps { as tenant p { let n = Note.create(text: "x") } }
         }
       }
+      policy { write Org requires currentUser.role == "admin" }
     }
   }
 }`,
@@ -4754,6 +4898,7 @@ system S {
         plan: Plan id
         create(e: Repriced) by e.plan { let n = Note.create(text: "x") }
       }
+      policy { write Org requires currentUser.role == "admin" }
     }
   }
 }`,
@@ -4918,6 +5063,7 @@ system TimerTenant {
         }
       }
       aggregate Organization with crudish { name: string }
+      policy { write Organization requires currentUser.isSystem }
     }
   }
   timerSource nightly { for: SweepTick, cron: "0 3 * * *" }

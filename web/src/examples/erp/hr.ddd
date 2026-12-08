@@ -17,6 +17,9 @@ capability tenantScoped {
 
 subdomain People {
 
+  // The data categories a People field may be tagged with (`sensitive(pii)`).
+  sensitivity { pii }
+
   // Typed permission catalogue.  `permissions.employeesManage` lowers to
   // the stable string "people.employeesManage" on both sides of the wire.
   permissions {
@@ -43,11 +46,11 @@ subdomain People {
     aggregate Employee with auditable, softDeletable, softDelete, tenantScoped {
       tenantId: string
       name: PersonName
-      email: string sensitive(pii) check emailMustBeValid: email.matches("^[^@]+@[^@]+\\.[^@]+$")
-      phone: string? sensitive(pii)
+      email: string sensitive(pii) check emailMustBeValid: email.matches("^[^@]+@[^@]+\\.[^@]+$") mask unless currentUser.role == "hr"
+      phone: string? sensitive(pii) mask unless currentUser.role == "hr"
       departmentRef: Department id
       status: EmployeeStatus = Active
-      salary: money sensitive(pii) check salaryCannotBeNegative: salary >= 0
+      salary: money sensitive(pii) check salaryCannotBeNegative: salary >= 0 mask unless currentUser.role == "hr"
 
       invariant tenantIsRequired: tenantId.length > 0
       derived display: string = name.display

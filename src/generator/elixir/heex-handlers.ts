@@ -26,6 +26,7 @@ import {
   type WalkContext,
 } from "./heex-walker-core.js";
 import { chromeExpr } from "./i18n.js";
+import { areaNamespace } from "./layout.js";
 
 /** Pre-hoist the handlers a body's markup refers to by name: its declared
  *  `action`s and its bare store-action handler refs.  Runs before the body
@@ -249,7 +250,7 @@ export function renderStmt(stmt: StmtIR, ctx: WalkContext): string {
         .map((f) => `${snake(f.name)}: ${renderExpr(f.value, { ...ctx, position: "handler" })}`)
         .join(", ");
       const moduleName = upperFirst(stmt.eventName);
-      return `|> tap(fn _ -> Phoenix.PubSub.broadcast(${ctx.appModule}.PubSub, "events", %${ctx.appModule}.Events.${moduleName}{${fields}}) end)`;
+      return `|> tap(fn _ -> Phoenix.PubSub.broadcast(${ctx.appModule}.PubSub, "events", %${areaNamespace(ctx.appModule, "events")}.${moduleName}{${fields}}) end)`;
     }
     case "call": {
       if (stmt.target === "store-action" && stmt.store) {

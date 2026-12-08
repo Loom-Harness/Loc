@@ -6,6 +6,7 @@
 // (`platform: elixir` is plain Phoenix LiveView on Ecto.)
 
 import { describe, expect, it } from "vitest";
+import { exGet } from "../../_helpers/elixir-layout.js";
 import { generateSystemFiles } from "../../_helpers/generate.js";
 
 function system(readClause: string): string {
@@ -36,7 +37,7 @@ system Acme {
 
 async function controller(readClause: string): Promise<string> {
   const files = await generateSystemFiles(system(readClause));
-  const ctrl = files.get("api/lib/api_web/controllers/ticket_controller.ex");
+  const ctrl = exGet(files, "api/lib/api_web/controllers/ticket_controller.ex");
   expect(ctrl, "ticket controller not emitted").toBeDefined();
   return ctrl!;
 }
@@ -47,7 +48,7 @@ describe("phoenix — read requires gate", () => {
     expect(ctrl).toContain("current_user = Map.get(conn.assigns, :current_user)");
     expect(ctrl).toContain('if not (current_user.role == "agent") do');
     expect(ctrl).toContain(
-      'ApiWeb.ProblemDetails.problem_response(conn, 403, "Forbidden", "Forbidden: find all", "problem.forbidden")',
+      'ApiWeb.Platform.ProblemDetails.problem_response(conn, 403, "Forbidden", "Forbidden: find all", "problem.forbidden")',
     );
     const gateIdx = ctrl.indexOf("problem_response(conn, 403");
     const queryIdx = ctrl.indexOf("Tickets.list_tickets(");
@@ -71,7 +72,7 @@ describe("phoenix — read requires gate", () => {
     //
     //     typing violation found at:
     //      106 │     if not (true) do
-    //          └─ lib/api_web/controllers/foo_controller.ex:106
+    //          └─ lib/api_web/<api>/foo_controller.ex:106
     //
     // So on this backend an always-true gate emits no guard at all: identical
     // to an ungated read, and semantically exact, since it could never fire.

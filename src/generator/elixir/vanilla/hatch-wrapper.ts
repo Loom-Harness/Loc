@@ -8,7 +8,7 @@
 // lowering a bodied handler's `requires` use, opens the unit of work as the
 // ambient `Repo.transaction`, calls the user-owned body as `handle(request,
 // ctx)` through the generated `<Handler>Port` behaviour inside a log event and a
-// span named by the hatch's owner key, and lets `<App>.PostCommit` dispatch what
+// span named by the hatch's owner key, and lets `<App>.Platform.PostCommit` dispatch what
 // `ctx.emit` raised once the transaction has committed.
 
 import type { HandlerHatch, HatchGateIR } from "../../../ir/plan/handler-hatch.js";
@@ -21,6 +21,7 @@ import type {
 import { requestRecordFor } from "../../../ir/util/handler-contracts.js";
 import { renderPhoenixLogCall } from "../../_obs/render-phoenix.js";
 import { DOMAIN_NAMES } from "../../_symbols/plan.js";
+import { areaNamespace, platformModule } from "../layout.js";
 import type { RenderCtx } from "../render-expr.js";
 import { lowerStatements } from "./workflow-execution-emit.js";
 
@@ -35,7 +36,7 @@ export function hatchModules(
   ctx: EnrichedBoundedContextIR,
   h: Handler,
 ): { handler: string; port: string; impl: string } {
-  const handler = `${appModule}.${N.type(ctx.name)}.Handlers.${N.type(h.name)}`;
+  const handler = `${appModule}.${areaNamespace(N.type(ctx.name), "handlers")}.${N.type(h.name)}`;
   return { handler, port: `${handler}Port`, impl: `${handler}Impl` };
 }
 
@@ -122,7 +123,11 @@ export function renderHatchWrapper(
     unit = [`${env.appModule}.Repo.transaction(fn ->`, ...indent(unit), "end)"];
   }
   if (dispatchesEvents) {
-    unit = [`${env.appModule}.PostCommit.transaction(fn ->`, ...indent(unit), "end)"];
+    unit = [
+      `${platformModule(env.appModule, "PostCommit")}.transaction(fn ->`,
+      ...indent(unit),
+      "end)",
+    ];
   }
   const gated =
     clauses.length === 0
@@ -181,7 +186,7 @@ function callLines(
   return [
     "ctx = %{",
     `  repositories: %{${repositories}},`,
-    `  emit: &${env.appModule}.PostCommit.broadcast/1${hatch.ctx.principal ? "," : ""}`,
+    `  emit: &${platformModule(env.appModule, "PostCommit")}.broadcast/1${hatch.ctx.principal ? "," : ""}`,
     ...(hatch.ctx.principal ? ["  current_user: current_user"] : []),
     "}",
     "",
@@ -259,7 +264,7 @@ export function renderHatchPortModule(
 ): string {
   const mods = hatchModules(appModule, ctx, h);
   const events = hatch.ctx.events.map(
-    (e) => `%${appModule}.${N.type(ctx.name)}.Events.${N.type(e)}{}`,
+    (e) => `%${appModule}.${areaNamespace(N.type(ctx.name), "events")}.${N.type(e)}{}`,
   );
   const fields = requestFields(hatch, ctx);
   const repos = hatch.ctx.repositories.map((r) => `${N.prop(r.repoName)}: module()`);

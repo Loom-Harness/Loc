@@ -133,9 +133,9 @@ public ResponseEntity<?> getOrder(@PathVariable UUID orderId) { … }
 == elixir
 ```elixir
 # lib/d_elixir_web/router.ex
-post "/orders/place", DElixirWeb.OrdersApiRoutesController, :place_order
-get "/orders/:order_id/view", DElixirWeb.OrdersApiRoutesController, :get_order
-get "/quotes/:sku", DElixirWeb.OrdersApiRoutesController, :get_quote
+post "/orders/place", DElixirWeb.OrdersApi.OrdersApiRoutesController, :place_order
+get "/orders/:order_id/view", DElixirWeb.OrdersApi.OrdersApiRoutesController, :get_order
+get "/quotes/:sku", DElixirWeb.OrdersApi.OrdersApiRoutesController, :get_quote
 ```
 ::: end
 

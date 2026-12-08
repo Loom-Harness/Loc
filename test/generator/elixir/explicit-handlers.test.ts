@@ -223,7 +223,7 @@ describe("elixir — scaffolded record-param handlers flatten wire-preservingly"
   it("controller serialize/1 projects a collection element-wise (find returns an entity list)", async () => {
     const ctrl = fileEndingWith(
       await generateSystemFiles(SCAFFOLD_SRC),
-      "lib/api_web/controllers/sales_api_routes_controller.ex",
+      "lib/api_web/sales_api/sales_api_routes_controller.ex",
     );
     // A list result maps serialize over each element — a bare Ecto-struct list is
     // not Jason-encodable, so without this a find would 500 on encode.
@@ -275,7 +275,7 @@ describe("elixir — extern commandHandler / queryHandler", () => {
     const impl = fileEndingWith(m, "lib/api/ordering/handlers/place_order_impl.ex");
     expect(impl.split("\n")[0]).toContain("This file is yours");
     expect(impl).toContain("defmodule Api.Ordering.Handlers.PlaceOrderImpl do");
-    expect(impl).toContain("raise Api.NotImplementedError,");
+    expect(impl).toContain("raise Api.Kernel.NotImplementedError,");
   });
 });
 
@@ -307,7 +307,7 @@ system S {
 describe("elixir — paged-run queryHandler over run(criterion)", () => {
   it("the routes controller action bounds page/pageSize from the query string", async () => {
     const m = await generateSystemFiles(PAGED_SRC);
-    const ctrl = fileEndingWith(m, "lib/d_web/controllers/a_routes_controller.ex");
+    const ctrl = fileEndingWith(m, "lib/d_web/a/a_routes_controller.ex");
     expect(ctrl).toContain('page_param(params, "page", 1, 1000000)');
     expect(ctrl).toContain("defp page_param(params, key, default, limit) do");
   });
@@ -423,7 +423,7 @@ function actionBody(ctrl: string, action: string): string {
 describe("elixir — a routed action checks and coerces its query/path params", () => {
   it("checks every query/path param before run/1 and coerces by wire name", async () => {
     const m = await generateSystemFiles(CHECKED_SRC);
-    const ctrl = fileEndingWith(m, "lib/api_web/controllers/catalog_api_routes_controller.ex");
+    const ctrl = fileEndingWith(m, "lib/api_web/catalog_api/catalog_api_routes_controller.ex");
     const sum = actionBody(ctrl, "sum");
     expect(sum).toContain(
       'case __check_find_params(params, [{"leftValue", {:integer, -2147483648, 2147483647}, true}, {"rightValue", {:integer, -2147483648, 2147483647}, true}, {"note", :string, false}]) do',
@@ -448,13 +448,13 @@ describe("elixir — a routed action checks and coerces its query/path params", 
 
     expect(ctrl).toContain("defp __check_find_params(params, specs) do");
     expect(ctrl).toContain("defp __find_int(v) when is_binary(v) do");
-    const pd = fileEndingWith(m, "lib/api_web/problem_details.ex");
+    const pd = fileEndingWith(m, "lib/api_web/platform/problem_details.ex");
     expect(pd).toContain("def validation_errors_response(conn, errors) when is_list(errors) do");
   });
 
   it("a body-carrying route checks only its path params", async () => {
     const m = await generateSystemFiles(SRC);
-    const ctrl = fileEndingWith(m, "lib/api_web/controllers/sales_api_routes_controller.ex");
+    const ctrl = fileEndingWith(m, "lib/api_web/sales_api/sales_api_routes_controller.ex");
     expect(actionBody(ctrl, "cancel_order")).toContain(
       'case __check_find_params(params, [{"orderId", :uuid, true}]) do',
     );
@@ -491,7 +491,7 @@ system Ledger {
 describe("elixir — a routed date param is checked, not passed through", () => {
   it("checks a date query param as an ISO 8601 date", async () => {
     const m = await generateSystemFiles(DATE_PARAM_SRC);
-    const ctrl = fileEndingWith(m, "lib/api_web/controllers/ledger_api_routes_controller.ex");
+    const ctrl = fileEndingWith(m, "lib/api_web/ledger_api/ledger_api_routes_controller.ex");
     expect(actionBody(ctrl, "count_on")).toContain(
       'case __check_find_params(params, [{"day", :date, true}]) do',
     );

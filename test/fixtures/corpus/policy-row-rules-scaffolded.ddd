@@ -40,6 +40,8 @@ system PolicyRowRulesScaffolded {
       aggregate Ledger with tenantOwned, crudish {
         label: string
       }
+      // Who may found a tenant: the registry's create is the root-org create.
+      policy { write Org requires currentUser.role == "manager" }
       repository OrgRepo for Org { }
       repository CategoryRepo for Category { }
       repository CategoryShareRepo for CategoryShare { }
