@@ -104,6 +104,7 @@ design record.  You do not need it to use Loom.
 | [`mcp.md`](mcp.md) | The MCP stdio server (`ddd-mcp`) + the transport-neutral `loom_*` agent-tool catalog — the three-layer tools/api/mcp stack and how to wire it into an MCP host. |
 | [`conformance.md`](conformance.md) | The cross-generator OpenAPI parity harness — the parity dimensions, strict vs report-only mode (the **structural** wire contract). |
 | [`harness-contract.md`](harness-contract.md) | What the conformance gate needs from a server under test beyond HTTP — base URL, trust of the gate's own OIDC issuer, claims as the principal, UUID ids, an optional reset entry — versioned, with its machine-readable form [`harness-contract.json`](harness-contract.json). |
+| [`skeleton.md`](skeleton.md) | Skeleton form A: `ddd generate skeleton` / `loom_skeleton` — one bundle per backend deployable (model, reference contract, briefs, backend tests, schema, evidence, harness contract) a team builds against in any stack. |
 | [`conformance-semantics.md`](conformance-semantics.md) | The **runtime-value** contract the spec-diff is blind to — named RS-rules (camelCase keys, enum casing, no leaked timestamps, association round-trip) seeded from the #1620–#1660 wire-parity sweep. |
 | [`agent-runbook.md`](agent-runbook.md) | How a work session picks up, claims and lands one GitHub issue (also the train protocol for fleets). |
 
