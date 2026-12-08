@@ -31,9 +31,14 @@ plus USD type-check.
 - `==` / `!=` are value equality and never raise: different codes are unequal,
   and the amounts compare as decimals.
 
-**Consequences.**  The operators are a post-freeze construct: they render on
-the reference pair and a frozen backend refuses them
-(`loom.target-frozen-unsupported`, `expr:moneyOp@body`).  A `Money` field, its
+- `Money.zero(c)` builds the zero amount in currency `c`; `.sum(λ)` over Money is
+  `Money?`, `.sum(λ, zero: z)` is `Money` and checks every element against `z`'s
+  currency.
+
+**Consequences.**  The operators, `Money.zero` and the Money `.sum` are
+post-freeze constructs: they render on the reference pair and a frozen backend
+refuses them (`loom.target-frozen-unsupported`, `expr:moneyOp@body`,
+`expr:moneyFold@body`).  A `Money` field, its
 construction and its equality render on every backend.
 
 **Enforced by:** `test/fixtures/corpus/money-builtin.ddd`, `test/fixtures/corpus/money-ops.ddd`, `test/system/money-ops-census.test.ts`

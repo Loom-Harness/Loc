@@ -3,7 +3,7 @@
 // context (no clock, no principal, no lookup, no value-object constructor).
 //
 // The set: a literal (`"A1"`, `7`, `true`, `null`, `money("2.50")`), an enum
-// member (`Requested`), and a paren / unary over one (`-1`, `!true`).
+// member (`Requested`), `Money.zero(EUR)`, and a paren / unary over one (`-1`, `!true`).
 //
 // Two consumers ask the same question, so it is answered once here:
 //   * the emitters' construction seed (`src/generator/construction-default.ts`)
@@ -35,11 +35,13 @@ export function isConstantDefault(e: ExprIR): boolean {
       return isConstantDefault(e.inner);
     case "unary":
       return isConstantDefault(e.operand);
+    case "call":
+      // `Money.zero(EUR)`: a construction of two constants.
+      return e.moneyZero === true && e.args.every(isConstantDefault);
     case "exists":
     case "action-ref":
     case "authz-filter":
     case "binary":
-    case "call":
     case "convert":
     case "duration":
     case "i18nFormat":

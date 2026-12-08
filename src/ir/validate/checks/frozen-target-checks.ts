@@ -28,7 +28,7 @@ import { QUEUE_STATS_VERB } from "../../../util/queue-stats.js";
 import { builtinNamesIn, withBuiltinsWhereLive } from "../../enrich/builtin-hosting.js";
 import { appliesProducerPolicy, gatheredRead, subdomainLookup } from "../../plan/gathered-read.js";
 import { historySchemas, keepsHistory } from "../../plan/history-tables.js";
-import { moneyOpPlan } from "../../plan/money-ops.js";
+import { moneyOpPlan, moneySumPlan } from "../../plan/money-ops.js";
 import { readsAfterDelete } from "../../plan/workflow-own-reads.js";
 import type { BoundedContextIR, DeployableIR, SystemIR, UiIR } from "../../types/loom-ir.js";
 import { entryResult } from "../../util/entry-result.js";
@@ -245,6 +245,18 @@ export const POST_FREEZE_ROWS: Readonly<Record<PostFreezeConstruct, PostFreezeRo
       forEachContextExpr(ctx, ({ expr, source }) => {
         if (expr.kind === "binary" && moneyOpPlan(expr))
           uses.push({ what: source, source, origin: expr.origin });
+      });
+      return uses;
+    },
+  },
+  "expr:moneyFold@body": {
+    label: "`Money.zero(c)` and a `.sum` over `Money`",
+    backend: (ctx) => {
+      const uses: ConstructUse[] = [];
+      forEachContextExpr(ctx, ({ expr, source }) => {
+        const zero = expr.kind === "call" && expr.moneyZero === true;
+        const sum = expr.kind === "method-call" && moneySumPlan(expr) !== undefined;
+        if (zero || sum) uses.push({ what: source, source, origin: expr.origin });
       });
       return uses;
     },

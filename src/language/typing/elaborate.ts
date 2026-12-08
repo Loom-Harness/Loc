@@ -15,6 +15,7 @@
 import { type AstNode, AstUtils } from "langium";
 import type { PrimitiveName } from "../../ir/types/loom-ir.js";
 import { AUDIT_ENTRY_TYPE, AUDIT_HISTORY_FIND } from "../../util/audit-names.js";
+import { CURRENCY } from "../../util/builtin-type-names.js";
 import { collectionOpSignature, isCollectionOp } from "../../util/collection-ops.js";
 import { EVENT_STREAM_META_FIELDS, eventStreamUnionName } from "../../util/event-stream.js";
 import { FILE_REF_MEMBERS } from "../../util/file-ref.js";
@@ -22,7 +23,9 @@ import { isIntrinsicMatcher } from "../../util/intrinsic-matchers.js";
 import { intrinsicFor, intrinsicReturnType, isIntrinsicName } from "../../util/intrinsics.js";
 import {
   isMoneyName,
+  isMoneyZeroCall,
   MONEY_SCALARS,
+  MONEY_SUM_ZERO_ARG,
   type MoneyOperand,
   moneyOp,
 } from "../../util/money-algebra.js";
@@ -1767,6 +1770,17 @@ export class Elaborator {
       if (en?.values.some((v) => v.name === ms.member))
         return { t: { kind: "enum", ref: en, name: en.name }, consumed: 1 };
     }
+    // `Money.zero(c)`: the built-in Money of no amount in currency `c`.
+    if (ms.call && isMoneyZeroCall(name, String(ms.member))) {
+      const vo = this.index.find("valueobject", name, node);
+      const cur = this.index.find("enum", CURRENCY, node);
+      if (vo && cur) {
+        const arg = ms.args[0];
+        if (arg) this.synthAgainst(arg.value, scope, { kind: "enum", ref: cur, name: cur.name });
+        this.synthArgs(ms.args, scope);
+        return { t: { kind: "valueobject", ref: vo, name: vo.name }, consumed: 1 };
+      }
+    }
     if (ms.call && ms.member === "create") {
       const vo = this.index.find("valueobject", name, node);
       if (vo) {
@@ -2277,8 +2291,14 @@ export class Elaborator {
       case "count":
       case "length":
         return Ty.prim("int");
-      case "sum":
-        return body ?? element;
+      case "sum": {
+        const t = body ?? element;
+        // A Money sum is absent on an empty list unless `zero:` names the
+        // currency (and the empty answer).
+        if (t.kind === "valueobject" && isMoneyName(t.name))
+          return ms.args.some((a) => a.name === MONEY_SUM_ZERO_ARG) ? t : Ty.opt(t);
+        return t;
+      }
       case "all":
       case "any":
       case "contains":

@@ -17,6 +17,17 @@
 
 import { MONEY } from "./builtin-type-names.js";
 
+/** The static constructor `Money.zero(c)`: no amount, in currency `c`. */
+export const MONEY_ZERO = "zero";
+
+/** Is `receiver.member(…)` the static constructor `Money.zero(…)`? */
+export function isMoneyZeroCall(receiver: string, member: string): boolean {
+  return receiver === MONEY && member === MONEY_ZERO;
+}
+
+/** The named argument of `.sum(λ, zero: Money)`. */
+export const MONEY_SUM_ZERO_ARG = "zero";
+
 /** An operand of a Money operator, by its type. */
 export type MoneyOperand = "money" | "scalar" | "other";
 
