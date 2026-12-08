@@ -28,7 +28,7 @@ export function checkPageLinks(model: Model, accept: ValidationAcceptor): void {
       // `Admin.Nope()` — the head names an area, so the author meant a page.
       const shape = pageLinkShape(node);
       const ui = shape && shape.path.length > 1 && AstUtils.getContainerOfType(node, isUi);
-      if (shape && ui && namesArea(ui, shape.path[0]!)) {
+      if (shape && ui && namesArea(ui, shape.path[0]!) && isLinkPosition(node)) {
         accept(
           "error",
           diagMessage("loom.link-unknown-page", { link: shape.path.join("."), ui: ui.name }),

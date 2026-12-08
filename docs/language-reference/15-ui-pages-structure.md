@@ -555,7 +555,7 @@ ui WebApp {
 | `loom.link-no-route` | the page has no `route:` |
 | `loom.link-position` | a page link written anywhere but a link target |
 
-A walker primitive, component or ui function keeps its name over a top-level page of the same name, and a store over an area of the same name.
+A walker primitive, component or ui function keeps its name over a top-level page of the same name, and a store, api or channel parameter over an area of the same name.
 
 ## `layout` — named app frames
 
