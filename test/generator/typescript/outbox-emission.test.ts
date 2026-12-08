@@ -53,7 +53,8 @@ describe("transactional outbox emission (retention: log)", () => {
       "events: DomainEventDispatcher = createOutboxDispatcher(db, realtimeTee(createInProcessDispatcher(db, { isolateReactorFailures: true }))),",
     );
     const boot = files.get("host/boot.ts") ?? "";
-    expect(boot).toContain("const inProcessEvents = realtimeTee(createInProcessDispatcher(db));");
+    // Absence: nothing on this boot reads a shared dispatcher instance.
+    expect(boot).not.toContain("const inProcessEvents");
     expect(boot).toContain(
       "const stopOutboxRelay = startOutboxRelay(db, (handle) => realtimeTee(createInProcessDispatcher(handle)));",
     );

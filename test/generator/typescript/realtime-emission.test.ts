@@ -56,7 +56,8 @@ describe("realtime SSE wire — Hono (delivery: broadcast)", () => {
     // (durable) events also reach connected SSE subscribers.
     const boot = files.get("host/boot.ts") ?? "";
     expect(boot).toContain('import { realtimeTee } from "./realtime";');
-    expect(boot).toContain("const inProcessEvents = realtimeTee(createInProcessDispatcher(db));");
+    // Absence: nothing on this boot reads a shared dispatcher instance.
+    expect(boot).not.toContain("const inProcessEvents");
     expect(boot).toContain(
       "const stopOutboxRelay = startOutboxRelay(db, (handle) => realtimeTee(createInProcessDispatcher(handle)));",
     );

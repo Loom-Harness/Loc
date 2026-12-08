@@ -44,7 +44,8 @@ describe("reactor failure isolation — node", () => {
 
   it("the relay drives the raising instance; the request path its isolating twin", async () => {
     const boot = file(await generateSystemFiles(source("node", true)), "d/host/boot.ts");
-    expect(boot).toContain("const inProcessEvents = realtimeTee(createInProcessDispatcher(db));");
+    // Absence: nothing on this boot reads a shared dispatcher instance.
+    expect(boot).not.toContain("const inProcessEvents");
     expect(boot).toContain(
       "const requestEvents = realtimeTee(createInProcessDispatcher(db, { isolateReactorFailures: true }));",
     );
