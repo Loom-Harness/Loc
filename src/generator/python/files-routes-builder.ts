@@ -1,13 +1,14 @@
 import { MISSING_FILE_PART_DETAIL, wireStatus } from "../../ir/util/wire-policy.js";
 import { lines } from "../../util/code-builder.js";
+import { PYM } from "./layout.js";
 import { pyNotFoundRaise } from "./wire-policy-py.js";
 
-/** `app/domain/file_ref.py` — the shared `FileRef` wire/JSONB shape a `File`
+/** `app/kernel/file_ref.py` — the shared `FileRef` wire/JSONB shape a `File`
  *  field round-trips (M-T1.2).  A `TypedDict` (a plain dict at runtime) so it
  *  stores into a JSONB column with no serde and `Mapped[FileRef]` types the
  *  repository read.  Emitted once per project whenever any hosted aggregate /
  *  value object declares a `File` field; imported as
- *  `from app.domain.file_ref import FileRef`. */
+ *  `from app.kernel.file_ref import FileRef`. */
 export function renderPyFileRefModel(): string {
   return lines(
     '"""Shared FileRef wire model.  Auto-generated."""',
@@ -26,13 +27,13 @@ export function renderPyFileRefModel(): string {
   );
 }
 
-/** `app/http/files_routes.py` — the app-level File upload/download endpoints
+/** `app/host/files_routes.py` — the app-level File upload/download endpoints
  *  (M-T1.2).  Mounted at the ROOT `/files` (NOT under `/api`) to match the Hono
  *  backend and the frontend api-client (`api.upload("/files", …)` and the
  *  `FileRef.url = "/files/<key>"` download anchor).
  *
  *  `fn` is the bound objectStore resource's snake name; `module` its
- *  `app.resources.<sourceType>` client module — the resource emitter guarantees
+ *  `app.platform.resources.<sourceType>` client module — the resource emitter guarantees
  *  `<fn>_put_bytes` / `<fn>_get_bytes` exist there (s3 + localDisk). */
 export function renderPyFilesRoutes(fn: string, module: string): string {
   return lines(
@@ -43,7 +44,7 @@ export function renderPyFilesRoutes(fn: string, module: string): string {
     "from fastapi import APIRouter, HTTPException, Response, UploadFile",
     "from fastapi.responses import JSONResponse",
     "",
-    "from app.domain.errors import AggregateNotFoundError",
+    `from ${PYM.errors} import AggregateNotFoundError`,
     `from ${module} import ${fn}_get_bytes, ${fn}_put_bytes`,
     "",
     'router = APIRouter(prefix="/files", tags=["files"])',

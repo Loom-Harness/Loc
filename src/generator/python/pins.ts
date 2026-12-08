@@ -21,7 +21,7 @@ export const PYTHON_PINS = {
     "prometheus-client==0.26.0",
     // OpenTelemetry tracing (M-T7.1): the request middleware opens a SERVER
     // span per request; exported via OTLP/HTTP only when a collector endpoint
-    // is set (app/obs/tracing.py).
+    // is set (app/platform/obs/tracing.py).
     "opentelemetry-api==1.45.1",
     "opentelemetry-sdk==1.45.1",
     "opentelemetry-exporter-otlp-proto-http==1.45.1",

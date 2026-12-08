@@ -426,7 +426,7 @@ envelope contract is unchanged).
   The full principal stays on `request.state.current_user` — only the id rides the
   carrier. Auth runs inside the obs middleware, so the context is already open.
 - **Accessors** — `correlation_id()`/`scope_id()`/`parent_id()`/`actor_id()`/`locale()`/`started_at()`
-  (module functions in `app/obs/log.py`) read the `ContextVar` for non-HTTP
+  (module functions in `app/platform/obs/log.py`) read the `ContextVar` for non-HTTP
   callers; `None` / `"en"` / `0.0` outside a request.
 
 **Deferred on Python**: per-dispatch child frames (`parent_id` stays `None`), and

@@ -24,7 +24,7 @@
 // this can't pass by emitting a gate unconditionally.
 
 import { describe, expect, it } from "vitest";
-import { generateSystemFiles } from "../_helpers/index.js";
+import { generateSystemFilesPyRoles as generateSystemFiles } from "../_helpers/index.js";
 import { platformSource } from "../fixtures/corpus/backends.js";
 
 const GATE = 'requires currentUser.role == "admin"';

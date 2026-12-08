@@ -34,10 +34,7 @@
       "src/generator/java/emit/migrations.ts": "4f2919521665e3a0f026acdb28f6e84148026873eff9a79d468e168a3d761919",
       "src/generator/java/emit/observability.ts": "58781fdbf972766912d464710703e9bffcc9cf4410cd1a204f36644899d47c4e",
       "src/generator/java/emit/provenance.ts": "6acd246515b460933c46b000216a1087c31df9c1b18e11d2f979fa99b8ec1acd",
-      "src/generator/java/index.ts": "5281ea471cb44f07853468cc70d6604c29fa99ea1a3bb8783c586fe45216d1e7",
-      "src/generator/python/emit/audit.ts": "7fdf69a945e2a76b87d54af18473fc3a20b835fbdeb3b1bd19aabafc9351b795",
-      "src/generator/python/emit/provenance.ts": "2ed3a0009885ed8e16f2077c29ea08ea4c52d31422dcddd96ec727ab3ecb4af6",
-      "src/generator/python/index.ts": "eb102e59d6e8805181a6c7120c591636ff0d4ffa5d103c8570e46b026d0f0015"
+      "src/generator/java/index.ts": "5281ea471cb44f07853468cc70d6604c29fa99ea1a3bb8783c586fe45216d1e7"
     }
   },
   {
@@ -46,8 +43,7 @@
     "reviewUntil": "2027-01-02",
     "files": {
       "src/generator/dotnet/emit/integration-tests.ts": "7ce5148380d7d528fde1f093f3f646025e0e76c8e278660dd7497536691aecfb",
-      "src/generator/dotnet/emit/migrations.ts": "67a6f00d29c97671f915479dc68552b17cb19a54ea78324dd623a1b419d1402b",
-      "src/generator/python/emit/migrations.ts": "aefac9dbab738bb3c1b75158b09ebb65f4c575a1383c2770ccf79598bd560922"
+      "src/generator/dotnet/emit/migrations.ts": "67a6f00d29c97671f915479dc68552b17cb19a54ea78324dd623a1b419d1402b"
     }
   },
   {
@@ -55,9 +51,104 @@
     "why": "row 726 layout exception: context-first layout (#5377)",
     "reviewUntil": "2027-01-06",
     "files": {
+      "src/generator/python/emit/errors.ts": "230f890bb57ccd493ba87c882f83d489f1f0e52b6684ab5b1565cbd3fc136f9f",
+      "src/generator/python/emit/ids.ts": "580b7d0c621bf3220955a397278de9b27c90864efb19d47c825dd5cd1269ab8f",
+      "src/generator/python/emit/metrics.ts": "062e39a067ee06cc22963b0f95736cfe4da9c605f706612ad2836cf41ddc38f9",
+      "src/generator/python/emit/migrations.ts": "83e7e729b53b09767c0ec3fce65546189bf3bd68a23558cc2895dcbdb8a99d3c",
+      "src/generator/python/emit/obs.ts": "c002262d7a7f03e7011e7e4cf5a25bdd12d0d34257b888a05fffd57cd13af6de",
+      "src/generator/python/emit/provenance.ts": "2f5bdd41a23670a92ece13139f569bdbe792668dad65680085d6cfb3d984c76e",
+      "src/generator/python/emit/value-objects.ts": "e9253a4aeb031e6c832b734b19e4ac57a2c8d5bd921122cf5a6ceb5f26516229",
+      "src/generator/python/pins.ts": "b8e1b5aa8bb810e2ddd5b3b4fe954a40e0b35258deac969be12c9a49026ae905",
+      "src/generator/python/py-symbols.ts": "97cd167710a106f4c55c94b0d97b586501267bdffa4d1d02e4873ed7c0ee8891",
+      "src/generator/python/realtime-builder.ts": "05b65c2f16c2c0d1564f76ee7581d63e1a89fd106f694df24258cf3c6285fcbf",
+      "src/generator/python/repository-document-builder.ts": "8659b879ea75a1c9f351abb30f60aa466d2d1a2f4d939d88b724ea1b7d2d5888",
+      "src/generator/python/repository-port-builder.ts": "03c7e739c074f60ed5572e48d07448661404d055864d0f0e3bfb3b37d7f8e3ec",
+      "src/generator/python/resource-clients.ts": "addfa20585f6507f8089c9767884804da08c88dbb6ec9eaa7c7392b9fa1a908c",
+      "src/generator/python/security-headers.ts": "35bd8dd0e82a45ef9e11a5ac36f6dbf77446b79d63e6b97c049955c95edc7171",
+      "src/generator/python/stamp-call.ts": "a5837bc14e0df948a7932b97a3af53b714d1be6d09b97684c3c7905275dd4e4c",
+      "src/generator/python/wire-policy-py.ts": "af5ac56ee446dd5483b1a00bb362fd9a11f0bcf555917e399519b29d28d36630"
+    }
+  },
+  {
+    "kind": "flow-through",
+    "why": "row 726 layout exception: context-first layout (#5377)",
+    "reviewUntil": "2027-01-06",
+    "files": {
+      "src/generator/python/api-client.ts": "e6cc42aea03481879f2d2973acd87c3278daca85ebbb938d0dbc3815e4ab04da",
+      "src/generator/python/base-reader-builder.ts": "05359739a783dd5f73d4b261155c10d5ec1215af5c5f06f0a1696d04d9b7220f",
+      "src/generator/python/by-id-cache-builder.ts": "dbdca27965333f8b8d68f39730c7c23398ed64c0a02bfc9ec12948c1ff9c2261",
+      "src/generator/python/channels-builder.ts": "034fcf94c2de5cbe644e40e54eb0abc41727fcbf81ed90279d42f7a2d153e979",
+      "src/generator/python/codec-spelling.ts": "349be5a6cb336c5873c4a2d508831be66d7dc3db42b4feca1223b438694f7582",
+      "src/generator/python/dispatch-builder.ts": "c1f5fcfa12a85f7ff8c930c2829152a1cbf000d5afc0c45ed86895926ef042f2",
+      "src/generator/python/emit/aggregate.ts": "57035c3f309db46903330e6582fe024ad7dc92be52fe791ac0d45c2190b0a21b",
+      "src/generator/python/emit/audit-history.ts": "72219208d5a1069c99baa4ae77634ab28e2605a278a60176c4956aaa5c11fb3a",
+      "src/generator/python/emit/audit.ts": "190c6cbe11d936e633fb940638951b98e808fda721823ea7f0b98d29995d1430",
+      "src/generator/python/emit/domain-service.ts": "0525d404735c1e73df6ff8bb07d1d29dfd18973042d91cd194a4e4d2048fcf1a",
+      "src/generator/python/emit/events.ts": "533301fed6017de0ff01fba4c037b8843d7ea749ebdafa2244d966daa275c699",
+      "src/generator/python/emit/http-models.ts": "d3512d7bf8b6d030d0000ce06323cb761e3166d430cbfc6a419313b751a307bc",
+      "src/generator/python/emit/integration-tests.ts": "b6c1c8aebeca36790f75e5c4ddbf9b0eeb11ebfc6a5615ff896a12395433501e",
+      "src/generator/python/emit/migrations.ts": "83e7e729b53b09767c0ec3fce65546189bf3bd68a23558cc2895dcbdb8a99d3c",
+      "src/generator/python/emit/numeric.ts": "64e2f3b6d7f0da4a9ac27c8e1b34b7d3677e021db1dc569a72b9e6ceddf26131",
+      "src/generator/python/emit/provenance.ts": "2f5bdd41a23670a92ece13139f569bdbe792668dad65680085d6cfb3d984c76e",
+      "src/generator/python/emit/schema.ts": "0104076a660bad7764698722de871786a25d1dc318fd78f04596386c814dc1fb",
+      "src/generator/python/emit/seed.ts": "2c8ee77a911730ef973c77a313e90da5d542b1103ddf5df3ac15f5063b8a3612",
+      "src/generator/python/emit/tests.ts": "918597ae5b9935017a8b24c08be3b165f4b3f049aa660391e1a26b9fdcb1b02e",
+      "src/generator/python/explicit-handlers-emit.ts": "b2e2a7b03ca3cf04cf8f97822d5387b5b1748331900629305ae69d18b2028f7d",
+      "src/generator/python/extern-builder.ts": "bcbe368cd2d3393d0fcf8350a33acf4c19d24a636c2a8a5e7288769628fdb2a7",
+      "src/generator/python/files-routes-builder.ts": "ea59fa16bd06f9613193c24be586a22a582ee4f41c2841d14c2a2163eb790577",
+      "src/generator/python/find-predicate.ts": "cb327c6475db6cfc4d9c33b9c413e72ea47195d6bbc7b23486ea94e82603b0fb",
+      "src/generator/python/handler-history.ts": "c286b9bb063c43c9630cd5ac338a6f2829c0839da7f1557b8476da2c9f9dc73f",
+      "src/generator/python/hatch-wrapper.ts": "a5234e050bf844fc7f9dcb8aac5322dd8eb27aa5a0564b153402fcb559c53042",
+      "src/generator/python/numeric-codec.ts": "11111618899e2992572cae782fe39bd8ccb95f864be20f79f16470aaa7f8df43",
+      "src/generator/python/openapi-responses-py.ts": "6a8e8ced37bc5a1dc6145d03926db07817d3cfcb99ff018e852eee6676b7747f",
+      "src/generator/python/projections-builder.ts": "77852cde364573044c6fb70ac0bbbd11fc8474b8277f740ba2363b3705a3b08c",
+      "src/generator/python/query-projections-builder.ts": "9287451200f6dbc56c201208dd6de292b17ef9162275b8260f7040dc370609bb",
+      "src/generator/python/render-expr.ts": "c366a9f2099ba5b4cd93f6dafc22ecc92cebfaafc89cc010f6f112c625c95b5b",
+      "src/generator/python/render-stmt.ts": "672961d0517f163a7f3a732e6edff3ffb40625b57435f3233541ecf19019c1a1",
+      "src/generator/python/repository-builder.ts": "b976770cf22379ac29154916aeaadaaad7a4f5d2936234bffab5b9bda05e72ea",
+      "src/generator/python/repository-eventsourced-builder.ts": "7e020dbc0efaa1581d451235deaf85e781bdf247a7f62bc041feea3cb46497bd",
+      "src/generator/python/routes-builder.ts": "5eaf10231c18693ffb365410efe721cdce377f53d618e03e8f41dde28d36104e",
+      "src/generator/python/save-precondition.ts": "1334612810b42522e0b6a10ca7d5a96db05328c979981e53784c88dc0ff59292",
+      "src/generator/python/scheduler-builder.ts": "2d521f925a159a41407c2554426398b34d5eadd0d41f17d4fb35b46785ceb7fd",
+      "src/generator/python/workflow-eventsourced-emit.ts": "5d713d3769831154713e64ab5db71854a9288f602e1444e32f27b8a0582b0061",
+      "src/generator/python/workflow-steps-emit.ts": "fe583aa18a70c7e994759af353b204104d787f21bf164b668e79a234fee33744",
+      "src/generator/python/workflows-builder.ts": "aec6048bae0e22914ff859696b82157ed2f88846a5fe05c5397eed88781155cd"
+    }
+  },
+  {
+    "kind": "flow-through",
+    "why": "row 726 layout exception: context-first layout (#5377); the read-scope hook and the auth middleware (both name every context's rows) live in host and the entrypoint installs the hook, and an id-typed user claim reaches its context through host/ids; proven by the python behavioral, build and corpus legs",
+    "reviewUntil": "2027-01-06",
+    "files": {
+      "src/generator/python/auth-emit.ts": "857e0a6c6e3030a2c4e98bbed1536a14522bcab4c738c9bfe9df1ff02327380e",
+      "src/generator/python/index.ts": "5c9ded9fe283fd0b4f201063f96616a1bb437bf0a8d5f0b8d114c7947f21f5f7",
+      "src/generator/python/layout.ts": "db133795d85b32cb578e6aca7c76f34f6137040ca509655b480fe46c8a1827fb",
+      "src/generator/python/py-output.ts": "e29c6d0ee506067a9da3ee4cbb5b166a28fbeda691c5acbe370dbb663bc27a50",
+      "src/generator/python/read-scope-builder.ts": "06ac263bd51aeea1ba456e1a1afb08027874ca4889a9603a7092352e93c809a5",
+      "src/generator/python/ref-admission.ts": "bb48715b2e8e942ce01921b5d3072429cbd6f3a95d2a207c3ec935c89d7afcad"
+    }
+  },
+  {
+    "kind": "flow-through",
+    "why": "row 726 layout exception: comment-only path text in dotnet/java metrics.ts",
+    "reviewUntil": "2027-01-07",
+    "files": {
+      "src/generator/dotnet/emit/metrics.ts": "e8cc6b393d2939ed8b897df060696b641a61e4a82e5b45877410066119b27254",
+      "src/generator/java/emit/metrics.ts": "6a9d06805d8f2bb25a9752c1f2a780dc971fdca285b85bf87843c6244c4de010"
+    }
+  },
+  {
+    "kind": "flow-through",
+    "why": "row 726 layout exception: context-first layout (#5377), merged with main",
+    "reviewUntil": "2027-01-07",
+    "files": {
+      "src/generator/dotnet/emit/request-logging.ts": "ecb257d5a416455b54d699d9082f5f3fcbd9bbe1b133236a5d257e6d92e2a2a2",
+      "src/generator/dotnet/index.ts": "fc12b69b0997ba29713e50580f4238851e14ae88efdf3381cf6ae8c845866bd3",
       "src/generator/elixir/adapters/resource-clients.ts": "def52e22e5c2705e9628bbc50068dfeb75e2d0a1fd055a66d07156f52c9d545f",
       "src/generator/elixir/api-emit.ts": "574376182f67ed2385fabece8250e34fe0f12f7f1a5a5bdc85d1eb8442a7b879",
       "src/generator/elixir/auth-emit.ts": "1bd2f1b16eb16dbcd1d0b86fcfc5f456033be334212d44f7ced27905d31c386c",
+      "src/generator/elixir/channels-emit.ts": "c951a2eac74f87c972ac0ab2c46afff1abe24ec4bdf285535e4df9a1de26a9b4",
+      "src/generator/elixir/dispatch-emit.ts": "ddd425e7cdfd34faebbf2d47a587de4b9ca1bb71d69eeca75c38540f4e9f727d",
       "src/generator/elixir/domain-service-emit.ts": "94201003130052bd3fd9b83db6e50dd31472de9cd1633a2b0e1abc15ce3bef55",
       "src/generator/elixir/events-emit.ts": "8658643f1e411671d39cbaab3fd0faacae07f5bb8ccf0d88b9d79de724f49a1a",
       "src/generator/elixir/form-text.ts": "5879582f58e8f1c83bb541268f18648e8c6e9fdc2c83f41740994fcb5c0b1540",
@@ -68,6 +159,7 @@
       "src/generator/elixir/reactor-target.ts": "624583beecc50e38bafd9360fb6f98e5b45af29497ea287fe0cb05a56648c829",
       "src/generator/elixir/render-expr.ts": "d71712a9109ae3768d54a04b53c16419b209e1f64594dd5c7fc9c416e7eb7013",
       "src/generator/elixir/shell/runtime.ts": "ead4344df3225e9adc30c0298559bb7c0a51c2fa9f4556d0bb469b7becd4037a",
+      "src/generator/elixir/telemetry-emit.ts": "60ff1c8a76c546c43c063abacd3ae74a4c8b3fc9756c6cb96c61ff55d7c4020f",
       "src/generator/elixir/vanilla/api-emit.ts": "df0661e4fe419ea768ce317562f1feb12dcaa17c2aa6ccea83874997bf2f88d8",
       "src/generator/elixir/vanilla/audit-emit.ts": "6271b658541efdaab2345df8993d2ccd72a7236a2c21f31fb789ad5429d09385",
       "src/generator/elixir/vanilla/audit-history-emit.ts": "ec489109c165779dcf66a5e10710e0a517ba301cba3418beeb27ebb1f14c5d9a",
@@ -75,17 +167,22 @@
       "src/generator/elixir/vanilla/by-id-cache-emit.ts": "0333abb19dfecb8a303f415b3de81b0f265073afe09491c2c7307018f2549c4e",
       "src/generator/elixir/vanilla/changeset-emit.ts": "b471ae5980ee85ad24588b3d01d92c221febfef11277f1ae09afc255b815a74d",
       "src/generator/elixir/vanilla/changeset-invariant-emit.ts": "f7e63ff3980ce115f50d85ab14b5fece3a9ddf3a2d5036574459295c50105b84",
+      "src/generator/elixir/vanilla/context-emit.ts": "75e27d1c33dd682e052babe8678ece32082639f3b6610a167408ce6215da44fc",
+      "src/generator/elixir/vanilla/denial.ts": "fcc005a627709459085be2bea3a126fe50862d599dc2d023ef61229c0e8f52df",
       "src/generator/elixir/vanilla/document-emit.ts": "f3b95baa412fe684adf199105cb2f3e9489aa70fb53ed533c2e49ca88293f8f0",
       "src/generator/elixir/vanilla/domain-core-emit.ts": "bd83d0dd7a6537b7a8f2d07e9b1f7c29ab714527227846fb1b30d3ab13fe55a3",
       "src/generator/elixir/vanilla/events-emit.ts": "0566d4f7a395d8bbe6d9d8191c42cb78eebca48a9106ebf83fad4465a9d57346",
+      "src/generator/elixir/vanilla/eventsourced-emit.ts": "5ca0b0b7bace360420d7ea30a90e76f7dc18c51b5c46c89836c01f6eccafb24e",
       "src/generator/elixir/vanilla/explicit-handlers-emit.ts": "bd003ccfd9f9e26f17cb25a77ac65c969c7b4eeabc8b8ff50c86753f916e0516",
       "src/generator/elixir/vanilla/extern-emit.ts": "e5aba267e5df36068e1aa36e51a90795d9c72f8eafa846d5ca6fa386a721ebf7",
       "src/generator/elixir/vanilla/files-controller-emit.ts": "0730ebb0ffcf614ff3712bd3d6632eb486f084b8a99bb9ee715f9916b46f929e",
       "src/generator/elixir/vanilla/function-emit.ts": "a072347f25d5898218290fd70079f782bbdea43683d12c8f9c36f9678eff0592",
       "src/generator/elixir/vanilla/hatch-wrapper.ts": "9a829b67c03d2f62b75f51890525fd159af6da4fc973636d02210c2888a91b45",
+      "src/generator/elixir/vanilla/index.ts": "d84e90f4c77168d8deeffda53bdddb5ef561def96b20581ca617d4a611489a9c",
       "src/generator/elixir/vanilla/integration-tests-emit.ts": "3c931b81ad15653e43dcf91a671fc466920e48b7b99d3e9375f87504036f3f94",
       "src/generator/elixir/vanilla/op-in-memory.ts": "bbddfa6b8fe58caf48d1deae8f7e43b1649ed2ebb3aaff0fbdb8ae902f0592f1",
       "src/generator/elixir/vanilla/openapi-emit.ts": "40bbc28e2744ff528124d354d8b0ea49cb14b262b9241082c969656f06f22851",
+      "src/generator/elixir/vanilla/operation-returns-emit.ts": "5a4125a2c602e34815365660c3c77bcd150c1a91aa8cd0cb1f54dee7201be4ca",
       "src/generator/elixir/vanilla/problem-details-emit.ts": "97692f5d995187d19dd54be505fa66b9bb19eb1df4f13e2c42df3bba2227bc25",
       "src/generator/elixir/vanilla/projections-emit.ts": "9132c15b05432d4c5cedd70c1aa8ebcf05a07b7f9b7dcf1db3be371c6f0a5085",
       "src/generator/elixir/vanilla/provenance-emit.ts": "3a2d158192a9f526e19c40a7bf6b013ebe9fcff5146929be426025ec8aa480a1",
@@ -97,38 +194,21 @@
       "src/generator/elixir/vanilla/ref-label.ts": "a78a5056391feb659bfe7a06f22aa10418cc594a488095e701692055c5112f6a",
       "src/generator/elixir/vanilla/repository-emit.ts": "2737cb76aec7db0609511563527e3e16f65237054bf7de316aa4bcbb13af7491",
       "src/generator/elixir/vanilla/retrieval-emit.ts": "37de07510157ab36b5f745812759f8a9b59174521dc5ebf1437c4637b6a1cca2",
+      "src/generator/elixir/vanilla/save-precondition-ex.ts": "484cfed6313df76e6b1f494f4b69a73cc47a8e9d4e8dfcf981acefdf095a4730",
+      "src/generator/elixir/vanilla/scheduler-emit.ts": "c4b27fb3ba7c4ca5bd505f12a026c7b711d4574eae4c56756574aab3f7da93a6",
       "src/generator/elixir/vanilla/schema-emit.ts": "6c837fa23f2d5857af60748df81a182389a8e67e85f7c9598b196f93023def73",
       "src/generator/elixir/vanilla/security-headers-emit.ts": "7dbc69a64cc7c453c6632fc5319218cdddd4ffd5d359e0eb29871bbac45eb998",
       "src/generator/elixir/vanilla/seed-emit.ts": "652067a948a75a9dcbc4f6f19ef943f0c5902c28c10d7e49b12c6918db24df2e",
+      "src/generator/elixir/vanilla/shell-emit.ts": "c84aaab650af84acaa5d80a40539cb960d7c306c587a0b305b9d86cb26a28cb6",
       "src/generator/elixir/vanilla/tests-emit.ts": "7b61964af40bd83c1f13c0ec256fec1c81dc3d4956755a26512da646832289a1",
       "src/generator/elixir/vanilla/value-collection-schema-emit.ts": "c85b95a354320137fb486417f000a641fb95919c91f23e951e8a1e6508d409e2",
       "src/generator/elixir/vanilla/value-object-type-emit.ts": "f8e4f477f98f52b19a31991ec64dab146229038200e516da31afa1f71807b3ae",
       "src/generator/elixir/vanilla/valueobject-emit.ts": "dcc8b696c341ac368793cf0d891b189be286570727c0447239cd3d04df007614",
       "src/generator/elixir/vanilla/version-check-ex.ts": "b829c0a329501dba7cc824c34e3a3f3ee5a162215348e360b800de0e39083293",
+      "src/generator/elixir/vanilla/workflow-eventsourced-emit.ts": "f1135b2ced3714ceecb3089ddd569f4052bdd5e3f8dd9df9f4d4c6e7d6db73c1",
+      "src/generator/elixir/vanilla/workflow-execution-emit.ts": "3086f5d226a593959ffdcc4df71f521801a7d7a5d2cad9960ac2ba90ebdbeb6a",
       "src/generator/elixir/vanilla/workflow-instances-emit.ts": "d9a10c4df29b5e83b87aeaa93e9a26a420c6ca09b97d24e5da4fdb919d692c2a",
       "src/generator/elixir/vanilla/workflow-steps.ts": "2e800fe5c1429bdef7968b426a012b6ab56f09d506baef2543a69e1b289bf773"
-    }
-  },
-  {
-    "kind": "flow-through",
-    "why": "row 726 layout exception: context-first layout (#5377), comment-path text refreshed",
-    "reviewUntil": "2027-01-07",
-    "files": {
-      "src/generator/dotnet/emit/request-logging.ts": "ecb257d5a416455b54d699d9082f5f3fcbd9bbe1b133236a5d257e6d92e2a2a2",
-      "src/generator/dotnet/index.ts": "fc12b69b0997ba29713e50580f4238851e14ae88efdf3381cf6ae8c845866bd3",
-      "src/generator/elixir/channels-emit.ts": "c951a2eac74f87c972ac0ab2c46afff1abe24ec4bdf285535e4df9a1de26a9b4",
-      "src/generator/elixir/dispatch-emit.ts": "ddd425e7cdfd34faebbf2d47a587de4b9ca1bb71d69eeca75c38540f4e9f727d",
-      "src/generator/elixir/telemetry-emit.ts": "60ff1c8a76c546c43c063abacd3ae74a4c8b3fc9756c6cb96c61ff55d7c4020f",
-      "src/generator/elixir/vanilla/context-emit.ts": "75e27d1c33dd682e052babe8678ece32082639f3b6610a167408ce6215da44fc",
-      "src/generator/elixir/vanilla/denial.ts": "fcc005a627709459085be2bea3a126fe50862d599dc2d023ef61229c0e8f52df",
-      "src/generator/elixir/vanilla/eventsourced-emit.ts": "5ca0b0b7bace360420d7ea30a90e76f7dc18c51b5c46c89836c01f6eccafb24e",
-      "src/generator/elixir/vanilla/index.ts": "d84e90f4c77168d8deeffda53bdddb5ef561def96b20581ca617d4a611489a9c",
-      "src/generator/elixir/vanilla/operation-returns-emit.ts": "5a4125a2c602e34815365660c3c77bcd150c1a91aa8cd0cb1f54dee7201be4ca",
-      "src/generator/elixir/vanilla/save-precondition-ex.ts": "484cfed6313df76e6b1f494f4b69a73cc47a8e9d4e8dfcf981acefdf095a4730",
-      "src/generator/elixir/vanilla/scheduler-emit.ts": "c4b27fb3ba7c4ca5bd505f12a026c7b711d4574eae4c56756574aab3f7da93a6",
-      "src/generator/elixir/vanilla/shell-emit.ts": "c84aaab650af84acaa5d80a40539cb960d7c306c587a0b305b9d86cb26a28cb6",
-      "src/generator/elixir/vanilla/workflow-eventsourced-emit.ts": "f1135b2ced3714ceecb3089ddd569f4052bdd5e3f8dd9df9f4d4c6e7d6db73c1",
-      "src/generator/elixir/vanilla/workflow-execution-emit.ts": "3086f5d226a593959ffdcc4df71f521801a7d7a5d2cad9960ac2ba90ebdbeb6a"
     }
   }
 ]

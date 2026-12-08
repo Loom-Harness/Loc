@@ -201,8 +201,8 @@ neither selectable: node lays out context-first (`host/` · `platform/` ·
 `src/generator/typescript/layout.ts`), dotnet by layer (`Domain/` ·
 `Application/` · `Infrastructure/` · `Api/`), java packages by feature (`features/<plural>/`), elixir follows
 Phoenix contexts (`lib/<app>/<context>/` beside `platform/` and `kernel/`, one web unit per served api under `lib/<app>_web/`,
-`src/generator/elixir/layout.ts`), and python lays out by layer
-(`app/domain/` · `app/db/` · `app/http/`). So a `platform { … }` block accepts
+`src/generator/elixir/layout.ts`), and python lays out by context
+(`app/<context>/` · `app/kernel/` · `app/platform/` · `app/host/`). So a `platform { … }` block accepts
 only `persistence:` (`ddd.langium`; validator `RealizationAxis`). See
 D-REALIZATION-AXES in `decisions/`.
 

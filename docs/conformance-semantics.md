@@ -1793,7 +1793,7 @@ the conforming backends, and the fix that established it.
   body: { content: { "application/json": { schema: ConfirmAppointmentRequest } }, required: false },
   ```
   ```python
-  # python — app/http/appointment_routes.py
+  # python — app/<api>/<segment>.py
   body: Annotated[ConfirmAppointmentRequest, Body(default_factory=ConfirmAppointmentRequest)]
   ```
 - **The split when measured** (the booking DX trial's `confirm()`, each backend
@@ -1812,7 +1812,7 @@ the conforming backends, and the fix that established it.
   had no 415 at all.
 - **Where it lives.** One normaliser per backend, ahead of routing: hono
   `emptyBodyAsEmptyObject` (`http/problem-details.ts`), python
-  `JsonBodyMiddleware` (`app/http/problem.py`), .NET
+  `JsonBodyMiddleware` (`app/platform/http/problem.py`), .NET
   `Middleware/EmptyJsonBodyMiddleware.cs` (which also resets
   `IHttpRequestBodyDetectionFeature` — MVC's binder reads that, not the stream),
   java `config/EmptyJsonBodyFilter.java` plus a body-reading zero-arg route, and
@@ -2071,7 +2071,7 @@ the conforming backends, and the fix that established it.
 - **Per-backend shape.** node `audit/actor.ts` → `auditActor()`; .NET
   `RequestContext.PrincipalJson()` over a declared-name dictionary; java a
   per-service `auditActor()` building a `LinkedHashMap`; python
-  `app/db/audit.py` → `audit_actor()`, read inside `record_audit`; elixir
+  `app/platform/db/audit.py` → `audit_actor()`, read inside `record_audit`; elixir
   `Audit.record/2`'s `actor/0`, over the principal the Auth plug stashes in the
   process dictionary.
 - **Conforms.** node, dotnet, java, python, elixir.
@@ -2176,7 +2176,7 @@ the conforming backends, and the fix that established it.
   aggregate.update((body.title === undefined ? aggregate.title : body.title), (body.note === undefined ? aggregate.note : (body.note == null ? null : body.note)), /* … */);
   ```
   ```python
-  # python — app/http/memo_routes.py: absence is `model_fields_set`
+  # python — app/<api>/<segment>.py: absence is `model_fields_set`
   found.update((body.title if body.title is not None else found.title), (body.note if "note" in body.model_fields_set else found.note), ...)
   ```
 

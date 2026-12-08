@@ -290,8 +290,11 @@ export function deriveBoundNames(): Record<BoundTarget, BoundNames> {
         if (name) addTo(out.python, (alias ?? name).trim(), `${modulePath(m[1]!)}.${name.trim()}`);
       }
     }
-    for (const m of text.matchAll(/\bpy(?:Ref|From)\(\s*"([\w.]+)",\s*"(\w+)"(?:,\s*"(\w+)")?/g)) {
-      addTo(out.python, m[3] ?? m[2]!, `${m[1]}.${m[2]}`);
+    // The module is a string literal or a layout constant (`PYM.httpWire`).
+    for (const m of text.matchAll(
+      /\bpy(?:Ref|From)\(\s*(?:"([\w.]+)"|([A-Za-z_][\w.]*)),\s*"(\w+)"(?:,\s*"(\w+)")?/g,
+    )) {
+      addTo(out.python, m[4] ?? m[3]!, `${m[1] ?? m[2]}.${m[3]}`);
     }
     if (file.includes("/generator/python/") || /python/i.test(path.basename(file))) {
       wordsOf("python", mentions);

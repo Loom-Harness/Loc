@@ -34,7 +34,7 @@
 // `mix compile --warnings-as-errors`, .NET and java would throw ambiguity
 // errors at request time, node and python would serve whichever mounted first).
 import { describe, expect, it } from "vitest";
-import { generateSystemFiles } from "../_helpers/generate.js";
+import { generateSystemFilesPyRoles as generateSystemFiles } from "../_helpers/generate.js";
 import { platformSource } from "../fixtures/corpus/backends.js";
 
 /** A route that collides with NOTHING — the shape #2984 measured. */

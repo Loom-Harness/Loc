@@ -29,7 +29,8 @@
 // renders the throw into `services.ts` itself.
 
 import { describe, expect, it } from "vitest";
-import { generateSystemFiles } from "../_helpers/generate.js";
+import { generateSystemFilesPyRoles as generateSystemFiles } from "../_helpers/generate.js";
+import { pyFile } from "../_helpers/python-layout.js";
 import { platformSource } from "../fixtures/corpus/backends.js";
 
 const SRC = (platform: string) => `
@@ -58,6 +59,10 @@ system Svc5 {
 `;
 
 function bySuffix(files: Map<string, string>, suffix: string): string {
+  if (suffix.endsWith(".py")) {
+    const py = pyFile(files, suffix);
+    if (py !== undefined) return py;
+  }
   const key = [...files.keys()].find((k) => k.endsWith(suffix));
   if (!key) throw new Error(`no generated file ending in ${suffix}`);
   return files.get(key)!;
@@ -91,7 +96,7 @@ const ROWS = [
     platform: "python",
     file: "app/domain/services/calc.py",
     throws: 'raise DomainError("Business rule violated", "precondition")',
-    requiredImport: "from app.domain.errors import DomainError",
+    requiredImport: "from app.kernel.errors import DomainError",
   },
 ] as const;
 

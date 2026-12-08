@@ -5,7 +5,7 @@
 // shares, so `aggregate Page` or `aggregate Request` builds.  What is left is
 // a name the generated code binds on its own account: a TypeScript global the
 // emitted code calls (`Promise`), a generated module an aggregate of the name
-// would overwrite (`app/domain/errors.py` for `Errors`), a generated member a
+// would overwrite (`app/kernel/errors.py` for `Errors`), a generated member a
 // type of the name cannot hold (the .NET factory `Create`).  Two bindings of
 // one simple name do not build, so the name is refused here, on every target
 // alike, and the model stays portable across the backend matrix; nothing is

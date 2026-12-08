@@ -3,6 +3,7 @@ import * as path from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../../_helpers/index.js";
+import { pyFile } from "../../_helpers/python-layout.js";
 
 // ---------------------------------------------------------------------------
 // Python backend — HTTP layer (plan S7): Pydantic wire DTOs (camelCase
@@ -24,7 +25,7 @@ async function build(fixture: string) {
 describe("python wire DTOs", () => {
   it("VO wire models live in wire_models.py with wire-cased fields", async () => {
     const files = await build("shell.ddd");
-    const models = files.get("api/app/http/wire_models.py")!;
+    const models = pyFile(files, "api/app/http/wire_models.py")!;
     expect(models).toContain("class Price(BaseModel):");
     // `WireNum`, not a bare `float` — the F17 numeric-type guard (a JSON boolean
     // or string is not a number, whatever python's `bool <: int` says).
@@ -34,7 +35,7 @@ describe("python wire DTOs", () => {
 
   it("response models mirror the wire shape (camelCase keys, ISO datetimes as str)", async () => {
     const files = await build("domain.ddd");
-    const routes = files.get("api/app/http/order_routes.py")!;
+    const routes = pyFile(files, "api/app/http/order_routes.py")!;
     expect(routes).toContain("class OrderResponse(BaseModel):");
     expect(routes).toContain("    placedAt: str");
     // Money crosses as its canonical decimal STRING (cross-backend wire).
@@ -43,18 +44,18 @@ describe("python wire DTOs", () => {
     expect(routes).toContain("    lines: list[OrderLineResponse]");
     // Derived VO rides the response; domain VO + wire model coexist via alias.
     expect(routes).toContain("    total: MoneyModel");
-    expect(routes).toContain("from app.http.wire_models import Money as MoneyModel");
+    expect(routes).toMatch(/from app\.\w+\.schemas import Money as MoneyModel/);
   });
 
   it("request models: create input set + per-op param sets", async () => {
     const files = await build("domain.ddd");
-    const routes = files.get("api/app/http/order_routes.py")!;
+    const routes = pyFile(files, "api/app/http/order_routes.py")!;
     expect(routes).toContain("class AddLineOrderRequest(BaseModel):");
     expect(routes).toContain("    price: MoneyModel");
     // Param-less op gets an empty body model.
     expect(routes).toContain("class ConfirmOrderRequest(BaseModel):");
     // Constructible aggregate carries the create request/response pair.
-    const customer = files.get("api/app/http/customer_routes.py")!;
+    const customer = pyFile(files, "api/app/http/customer_routes.py")!;
     expect(customer).toContain("class CreateCustomerRequest(BaseModel):");
     expect(customer).toContain("    name: str");
   });
@@ -80,7 +81,7 @@ system Demo {
 }
 `;
     const files = await generateSystemFiles(src);
-    const routes = [...files.entries()].find(([k]) => /account_routes\.py$/i.test(k))?.[1];
+    const routes = pyFile(files, "account_routes.py");
     expect(routes).toBeDefined();
     if (!routes) throw new Error("account_routes.py not emitted");
     // Single-field invariant → Pydantic Field constraint (FastAPI 422 on bad input).
@@ -116,11 +117,11 @@ system Demo {
 describe("python routes", () => {
   it("create route only on aggregates with a canonical create (201 + {id})", async () => {
     const files = await build("domain.ddd");
-    const order = files.get("api/app/http/order_routes.py")!;
-    const customer = files.get("api/app/http/customer_routes.py")!;
+    const order = pyFile(files, "api/app/http/order_routes.py")!;
+    const customer = pyFile(files, "api/app/http/customer_routes.py")!;
     // Order declares no canonical create — no POST create route, no domain import.
     expect(order).not.toContain('@router.post("", status_code=201');
-    expect(order).not.toContain("from app.domain.order import Order\n");
+    expect(order).not.toMatch(/from app\.\w+\.domain import [^\n]*\bOrder\b/);
     // Customer is — full create route.
     expect(customer).toContain(
       '@router.post("", status_code=201, response_model=CreateCustomerResponse, operation_id="createCustomer", responses={400: {"model": ProblemDetails, "description": "Bad Request", "content": PROBLEM_JSON}, 415: {"model": ProblemDetails, "description": "Unsupported Media Type", "content": PROBLEM_JSON}, 422: {"model": ProblemDetails, "description": "Unprocessable Entity", "content": PROBLEM_JSON}})',
@@ -133,7 +134,7 @@ describe("python routes", () => {
 
   it("operation routes load, invoke with coerced args, save, 204", async () => {
     const files = await build("domain.ddd");
-    const routes = files.get("api/app/http/order_routes.py")!;
+    const routes = pyFile(files, "api/app/http/order_routes.py")!;
     expect(routes).toContain(
       '@router.post("/{id}/add_line", status_code=204, operation_id="addLineOrder", responses={400: {"model": ProblemDetails, "description": "Bad Request", "content": PROBLEM_JSON}, 404: {"model": ProblemDetails, "description": "Not Found", "content": PROBLEM_JSON}, 409: {"model": ProblemDetails, "description": "Conflict", "content": PROBLEM_JSON}, 415: {"model": ProblemDetails, "description": "Unsupported Media Type", "content": PROBLEM_JSON}, 422: {"model": ProblemDetails, "description": "Unprocessable Entity", "content": PROBLEM_JSON}})',
     );
@@ -150,7 +151,7 @@ describe("python routes", () => {
 
   it("all + byId routes project through to_wire with parity operationIds", async () => {
     const files = await build("domain.ddd");
-    const routes = files.get("api/app/http/order_routes.py")!;
+    const routes = pyFile(files, "api/app/http/order_routes.py")!;
     // The implicit findAll is paged (M-T2.6) for this plain relational
     // aggregate — the list GET carries the `OrderPaged` envelope.
     // Both declare the 422 they answer for a bad `?page=` / a non-uuid `{id}`
@@ -166,18 +167,18 @@ describe("python routes", () => {
 
   it("routers mount at the plural slug and main.py wires them + error handlers", async () => {
     const files = await build("domain.ddd");
-    const routes = files.get("api/app/http/order_routes.py")!;
+    const routes = pyFile(files, "api/app/http/order_routes.py")!;
     // The router's routes are tagged with the api whose surface they belong to.
     expect(routes).toMatch(/router = APIRouter\(prefix="\/orders", tags=\["\w+Api"\]\)/);
-    const main = files.get("api/app/main.py")!;
-    expect(main).toContain("from app.http.order_routes import router as order_router");
-    expect(main).toContain('app.include_router(order_router, prefix="/api")');
+    const main = pyFile(files, "api/app/main.py")!;
+    expect(main).toMatch(/from app\.\w+\.router import router as \w+_router/);
+    expect(main).toMatch(/app\.include_router\(\w+_router, prefix="\/api"\)/);
     expect(main).toContain("install_error_handlers(app)");
   });
 
   it("problem.py carries the RFC 7807 envelope + 422 errors[] pointers", async () => {
     const files = await build("shell.ddd");
-    const problem = files.get("api/app/http/problem.py")!;
+    const problem = pyFile(files, "api/app/http/problem.py")!;
     expect(problem).toContain('"type": "about:blank",');
     expect(problem).toContain('"instance": request.url.path,');
     expect(problem).toContain("@app.exception_handler(DomainError)");

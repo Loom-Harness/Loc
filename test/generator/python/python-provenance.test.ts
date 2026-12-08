@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { generateEvolvedSystemFiles, generateSystemFiles } from "../../_helpers/generate.js";
+import { pyFile, pyHas } from "../../_helpers/python-layout.js";
 
 // ---------------------------------------------------------------------------
 // Provenance runtime on the Python (FastAPI / SQLAlchemy 2 async) backend — W2.
@@ -84,9 +85,9 @@ system Plain {
 `;
 
 function file(files: Map<string, string>, suffix: string): string {
-  const key = [...files.keys()].find((k) => k.endsWith(suffix));
+  const key = pyHas(files, suffix) ? suffix : undefined;
   expect(key, `${suffix} not emitted`).toBeDefined();
-  return files.get(key!)!;
+  return pyFile(files, key!)!;
 }
 
 describe("python provenance runtime (W2)", () => {
@@ -145,7 +146,7 @@ describe("python provenance runtime (W2)", () => {
     expect(initial).toContain('CREATE TABLE "ordering"."provenance_records"');
     expect(initial).toContain('CREATE INDEX "provenance_records_correlation_idx"');
     // The model maps the same schema.
-    expect(files.get("d/app/db/provenance.py")).toContain('{"schema": "ordering"},');
+    expect(pyFile(files, "d/app/db/provenance.py")).toContain('{"schema": "ordering"},');
   });
 
   it("marking an existing field `provenanced` adds its column in a NEW migration", async () => {

@@ -36,6 +36,7 @@ import { lowerModel } from "../../src/ir/lower/lower.js";
 import { validateLoomModel } from "../../src/ir/validate/validate.js";
 import { generateSystemFilesUnchecked } from "../_helpers/generate.js";
 import { parseString } from "../_helpers/parse.js";
+import { pyFile } from "../_helpers/python-layout.js";
 import { platformSource } from "../fixtures/corpus/backends.js";
 
 /** Both contexts ride ONE deployable over ONE database, so this is not a
@@ -136,6 +137,10 @@ const BACKENDS: {
 ];
 
 function bySuffix(files: Map<string, string>, suffix: string): string {
+  if (suffix.endsWith(".py")) {
+    const py = pyFile(files, suffix);
+    if (py !== undefined) return py;
+  }
   const key = [...files.keys()].find((k) => k.endsWith(suffix));
   if (!key) {
     throw new Error(`no generated file ending in ${suffix}; got:\n${[...files.keys()].join("\n")}`);

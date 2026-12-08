@@ -1,26 +1,18 @@
-import type { BoundedContextIR } from "../../../ir/types/loom-ir.js";
 import { lines } from "../../../util/code-builder.js";
 import { snake } from "../../../util/naming.js";
 
 // ---------------------------------------------------------------------------
-// `app/domain/ids.py` — NewType-branded str ids, one per aggregate and
-// per part, plus a `new_<name>_id()` uuid4 factory each.  The Python
-// analogue of the TS branded-string ids.
+// Branded ids — NewType-branded str ids, one per aggregate and per part, plus
+// a `new_<name>_id()` uuid7 factory each.  The Python analogue of the TS
+// branded-string ids.  A context's ids are part of its `contracts.py`; the
+// brands of contexts hosted elsewhere live in the kernel (`app/kernel/ids.py`).
 // ---------------------------------------------------------------------------
 
-export function renderPyIds(
-  ctx: BoundedContextIR,
-  /** Foreign id brands (M-T4.4): id targets referenced by broker-consumed
-   *  foreign events / correlating workflow state whose owning aggregate this
-   *  deployable doesn't host.  Mirrors the Hono `renderIds` extra param. */
-  extraIdNames: readonly string[] = [],
-): string {
-  const names: string[] = [];
-  for (const a of ctx.aggregates) {
-    names.push(a.name);
-    for (const p of a.parts) names.push(p.name);
-  }
-  for (const n of extraIdNames) if (!names.includes(n)) names.push(n);
+/** The module text declaring the id brands of `names` (aggregates, their parts
+ *  and — for the kernel — id targets this deployable does not host), or null
+ *  when there is none. */
+export function renderPyIds(names: readonly string[]): string | null {
+  if (names.length === 0) return null;
   return lines(
     `"""Branded id types — one NewType per aggregate / part.  Auto-generated."""`,
     "",

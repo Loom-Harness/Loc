@@ -3,6 +3,7 @@ import * as path from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../../_helpers/generate.js";
+import { pyFile } from "../../_helpers/python-layout.js";
 
 // ---------------------------------------------------------------------------
 // Python backend — `test "…" { … }` blocks → pytest (plan S5).
@@ -21,7 +22,7 @@ async function build() {
 describe("python test emission", () => {
   it("emits one pytest function per test block, slugged from the name", async () => {
     const files = await build();
-    const tests = files.get("api/tests/test_widget.py")!;
+    const tests = pyFile(files, "api/tests/test_widget.py")!;
     expect(tests).toContain("def test_widget_activates_from_draft(_title: str) -> None:");
     expect(tests).toContain("def test_activate_requires_draft(_title: str) -> None:");
     expect(tests).toContain(
@@ -31,7 +32,7 @@ describe("python test emission", () => {
 
   it("coerces create-input literals: kwargs, enum refs, positional VO ctor", async () => {
     const files = await build();
-    const tests = files.get("api/tests/test_widget.py")!;
+    const tests = pyFile(files, "api/tests/test_widget.py")!;
     expect(tests).toContain(
       'w = Widget.create(label="gizmo", size=1, status=WidgetStatus.Draft, price=Price(1.0, "USD"))',
     );
@@ -39,7 +40,7 @@ describe("python test emission", () => {
 
   it("maps comparison matchers onto operators and expectThrows onto pytest.raises", async () => {
     const files = await build();
-    const tests = files.get("api/tests/test_widget.py")!;
+    const tests = pyFile(files, "api/tests/test_widget.py")!;
     expect(tests).toContain("    assert w.status == WidgetStatus.Active");
     expect(tests).toContain("    assert w.size > 0");
     expect(tests).toContain(
@@ -51,7 +52,7 @@ describe("python test emission", () => {
   it("emits no test file for aggregates without test blocks", async () => {
     const files = await build();
     const testFiles = [...files.keys()].filter((k) => k.startsWith("api/tests/"));
-    expect(testFiles).toEqual(["api/tests/test_widget.py"]);
+    expect(testFiles).toEqual(["api/tests/ops/test_widget.py"]);
   });
 });
 
@@ -84,7 +85,7 @@ system S {
 }
 `;
     const files = await generateSystemFiles(src);
-    const tests = [...files.entries()].find(([p]) => /tests\/test_order\.py$/.test(p))?.[1];
+    const tests = pyFile(files, "tests/test_order.py");
     expect(tests).toBeDefined();
     expect(tests!).toContain("assert (o.count < o.factor) == False");
     // The defect, stated so a regression reads as itself: unparenthesized,

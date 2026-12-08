@@ -123,7 +123,7 @@ public record User(String id, String role, List<String> permissions, String tena
 ```
 == python
 ```python
-# app/auth/user.py
+# app/platform/auth/user.py
 @dataclass(frozen=True)
 class User:
     id: str
@@ -187,7 +187,7 @@ if (RequestContext.Current is { } rc) rc.CurrentUser = user;
 ```
 == python
 ```python
-# app/auth/middleware.py — Starlette middleware; app/auth/verifier.py is the seam.
+# app/host/auth_middleware.py — Starlette middleware; app/platform/auth/verifier.py is the seam.
 # The principal also lands in a ContextVar (`current_user_var`); require_current_user() reads it
 # from any layer, fail-closed.
 ```
@@ -439,7 +439,7 @@ aggregate.close();
 `ApiExceptionAdvice` maps `ForbiddenException` → 403 via `ProblemDetail`.
 == python
 ```python
-# app/http/ticket_routes.py
+# app/<api>/<segment>.py
 if not (current_user.role == "agent" or "support.ticketsClose" in current_user.permissions
         or "support.ticketsAdmin" in current_user.permissions and found.priority < 10):
     raise ForbiddenError("Forbidden: IsAgent() || CanClose(priority)")
@@ -559,7 +559,7 @@ builder.HasQueryFilter("Filter2", x => false);
 ```
 == python
 ```python
-# app/db/read_scope.py
+# app/host/read_scope.py
 out.append(with_loader_criteria(TicketRow, (TicketRow.tenant_id == user.tenant_id), include_aliases=True))
 ```
 ::: end
@@ -628,7 +628,7 @@ or(eq(schema.memos.tenantId, requireCurrentUser().operatingOrg), inArray(schema.
 ```
 == python
 ```python
-# app/db/read_scope.py
+# app/host/read_scope.py
 or_((MemoRow.tenant_id == user.operating_org), MemoRow.reader.in_(user.operating_ancestors))
 ```
 == dotnet
@@ -734,7 +734,7 @@ if not (current_user.role == "clerk") do
 ```
 == python
 ```python
-# app/http/order_routes.py — GET /orders/{id}
+# app/<api>/<segment>.py — GET /orders/{id}
 if not (current_user.role == "clerk"):
 ```
 == java
@@ -783,7 +783,7 @@ return c.json(result.map((r) => repo.toWireMasked(r, __maskUser)), 200);
 ```
 == python
 ```python
-# app/db/repositories/ticket_repository.py — reads the ambient principal, no caller-passed arg
+# app/<context>/repository.py — reads the ambient principal, no caller-passed arg
 def to_wire_masked(self, root: Ticket) -> dict[str, object]:
     d = self.to_wire(root)
     _mask_user = current_user()
@@ -897,8 +897,8 @@ if (!(currentUser.isSystem() || currentUser.permissions().contains("d.close"))) 
 ```
 == python
 ```python
-# app/dispatch.py
-current_user = system_principal()          # app/auth/user.py
+# app/host/dispatch.py
+current_user = system_principal()          # app/platform/auth/user.py
 if not (current_user.is_system or "d.close" in current_user.permissions):
     raise ForbiddenError("…")
 ```

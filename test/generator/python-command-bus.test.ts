@@ -8,6 +8,7 @@
 
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../_helpers/index.js";
+import { pyFile } from "../_helpers/python-layout.js";
 
 const system = (handlers: string): string => `system Shop {
   subdomain Sales {
@@ -50,9 +51,9 @@ const ONE = system(`      command ShipOrder { id: Order id  carrier: string }
 
 async function bus(source: string): Promise<string> {
   const files = await generateSystemFiles(source);
-  const hit = [...files.entries()].find(([p]) => /app\/application\/ordering_bus\.py$/.test(p));
+  const hit = pyFile(files, "app/application/ordering_bus.py");
   expect(hit, "no ordering_bus.py emitted").toBeDefined();
-  return hit![1];
+  return hit!;
 }
 
 describe("python command bus", () => {

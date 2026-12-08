@@ -31,6 +31,7 @@
 
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../_helpers/generate.js";
+import { pyFile } from "../_helpers/python-layout.js";
 import { platformSource } from "../fixtures/corpus/backends.js";
 
 /** One canonical single-backend system per platform: a natural-key read
@@ -84,6 +85,10 @@ function emission(platform: string): Promise<Map<string, string>> {
 
 async function fileOf(platform: string, suffix: string): Promise<string> {
   const files = await emission(platform);
+  if (suffix.endsWith(".py")) {
+    const py = pyFile(files, suffix);
+    if (py !== undefined) return py;
+  }
   const hits = [...files.entries()].filter(([k]) => k.endsWith(suffix));
   expect(hits.length, `${platform}: no emitted file ends with ${suffix}`).toBeGreaterThan(0);
   return hits.map(([, v]) => v).join("\n");

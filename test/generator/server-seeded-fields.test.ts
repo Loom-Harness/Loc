@@ -16,7 +16,7 @@
 // The runtime half is the `corpus/managed-seeds` wire golden on all seven
 // legs; these are the emitted-code assertions per backend.
 import { describe, expect, it } from "vitest";
-import { generateSystemFiles } from "../_helpers/generate.js";
+import { generateSystemFilesPyRoles as generateSystemFiles } from "../_helpers/generate.js";
 import { platformSource } from "../fixtures/corpus/backends.js";
 
 const src = (platform: string): string => `

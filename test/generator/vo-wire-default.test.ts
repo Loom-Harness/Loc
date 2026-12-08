@@ -22,7 +22,7 @@
 // fast unit failure rather than a five-minute docker build.
 
 import { describe, expect, it } from "vitest";
-import { generateCorpusCase } from "../fixtures/corpus/harness.js";
+import { generateCorpusCasePyRoles as generateCorpusCase } from "../fixtures/corpus/harness.js";
 
 const FEATURE = "vo-field-default";
 

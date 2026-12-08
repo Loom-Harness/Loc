@@ -415,7 +415,7 @@ Per-backend client library (the standard OTel SDK for each platform):
 | **Hono** | `@opentelemetry/{api,sdk-trace-base,exporter-trace-otlp-http,resources,semantic-conventions}` | the request-id middleware (`obs/tracing.ts`) |
 | **.NET** | `OpenTelemetry.{Extensions.Hosting,Instrumentation.AspNetCore,Exporter.OpenTelemetryProtocol}` | AspNetCore instrumentation + `RequestContextMiddleware` tags `Activity.Current` |
 | **Java** | `io.opentelemetry:opentelemetry-{api,sdk,exporter-otlp}` (BOM-aligned) | `config/Tracing.java` + `ExecutionContextFilter` |
-| **Python** | `opentelemetry-{api,sdk,exporter-otlp-proto-http}` | `app/obs/tracing.py` + the ASGI `ObservabilityMiddleware` |
+| **Python** | `opentelemetry-{api,sdk,exporter-otlp-proto-http}` | `app/platform/obs/tracing.py` + the ASGI `ObservabilityMiddleware` |
 | **Phoenix** | `opentelemetry_api` / `opentelemetry` / `opentelemetry_exporter` | the `RequestContext` Plug (`register_before_send` closes the span) |
 
 **Bundled collector (opt-in).** The system composer wires a **Jaeger

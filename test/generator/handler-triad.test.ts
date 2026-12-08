@@ -23,7 +23,8 @@
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
-import { generateSystemFiles } from "../_helpers/generate.js";
+import { generateSystemFilesPyRoles as generateSystemFiles } from "../_helpers/generate.js";
+import { pyFunction } from "../_helpers/python-layout.js";
 import { uncheckedInt } from "../_helpers/unchecked-int.js";
 import { platformSource } from "../fixtures/corpus/backends.js";
 
@@ -98,11 +99,13 @@ describe("A — .NET emits a handler that touches no aggregate", () => {
     // constructed, and an aggregate-less handler constructs none.
     const echo = fileEndingWith(m, "app/application/echo.py");
     expect(echo).toContain("async def echo(session: AsyncSession, text: str) -> str:");
-    expect(echo).not.toContain("NoopDomainEventDispatcher");
-    expect(fileEndingWith(m, "app/application/sum_.py")).not.toContain("NoopDomainEventDispatcher");
+    expect(pyFunction(echo, "echo")).not.toContain("NoopDomainEventDispatcher");
+    expect(pyFunction(fileEndingWith(m, "app/application/sum_.py"), "sum_")).not.toContain(
+      "NoopDomainEventDispatcher",
+    );
     // CONTROL — the handler that DOES build a repository still imports it.
     const counted = fileEndingWith(m, "app/application/count_replacing.py");
-    expect(counted).toContain("from app.domain.events import NoopDomainEventDispatcher");
+    expect(counted).toContain("from app.platform.events import NoopDomainEventDispatcher");
     expect(counted).toContain("OrderRepository(session, NoopDomainEventDispatcher())");
   });
 

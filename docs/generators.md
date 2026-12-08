@@ -1154,15 +1154,15 @@ Per deployable it emits:
 
 | Piece | Files |
 |---|---|
-| Project shell | `pyproject.toml` (uv, pinned deps, ruff/mypy/pytest config), `app/main.py` (lifespan: verifier/extern asserts → migrations → seeds; CORS; `/health` + `/ready`), `app/settings.py`, `app/db/engine.py`, uv-based Dockerfile |
+| Project shell | `pyproject.toml` (uv, pinned deps, ruff/mypy/pytest config), `app/main.py` (lifespan: verifier/extern asserts → migrations → seeds; CORS; `/health` + `/ready`), `app/platform/settings.py`, `app/platform/db/engine.py`, uv-based Dockerfile |
 | Domain | `NewType`-branded str ids, `StrEnum`s, VO classes with invariant ctors, frozen-dataclass events + dispatcher protocol, aggregate/part classes (private state, `@property` accessors, `create` factory, `pull_events()`) |
-| Persistence | `app/db/schema.py` SQLAlchemy models (`Mapped[...]`, dataSource-routed `__table_args__` schema, `Uuid(as_uuid=False)` ids, flattened VO columns, join tables), per-aggregate repositories (`find_by_id`/`get_by_id`/`all`/declared finds/`save` diff-sync/`to_wire` from `wireShape`), `where` clauses lowered to SQLAlchemy predicates incl. correlated-EXISTS `contains` |
-| Migrations | `MigrationsIR` → `migrations/*.sql` via the shared Postgres-SQL renderer + `app/db/migrate.py`, a `_migrations`-tracked boot-time runner (also `python -m app.db.migrate`) |
+| Persistence | `app/<context>/models.py` SQLAlchemy models (`Mapped[...]`, dataSource-routed `__table_args__` schema, `Uuid(as_uuid=False)` ids, flattened VO columns, join tables), per-aggregate repositories (`find_by_id`/`get_by_id`/`all`/declared finds/`save` diff-sync/`to_wire` from `wireShape`), `where` clauses lowered to SQLAlchemy predicates incl. correlated-EXISTS `contains` |
+| Migrations | `MigrationsIR` → `migrations/*.sql` via the shared Postgres-SQL renderer + `app/platform/db/migrate.py`, a `_migrations`-tracked boot-time runner (also `python -m app.platform.db.migrate`) |
 | API | APIRouter per aggregate (`POST /` 201 `{id}`, `GET /`, `GET /{id}`, `POST /{id}/<op_snake>` 204, `GET /<find_snake>`, `DELETE /{id}` with 409), Pydantic wire DTOs in `wireShape` order, named `<Agg>ListResponse` array components, paged carriers, discriminated-union operation returns (union finds are untagged, optional-style), RFC 7807 handlers (+ §3.2 `errors[]` on 422), the shared per-route error matrix declared per route in `responses=` under `application/problem+json` (an op-return union names its tagged 200 body and its error arms' problem bodies as declared-schema Pydantic models) |
 | Inheritance / ES | TPC + TPH (`kind`-scoped shared table, base readers), `persistedAs: eventLog` append-only stream + applier folds |
-| Sagas | `app/dispatch.py` in-process dispatcher when a channel routes a subscribed event — `create(e) by …` load-or-allocates the persisted correlation row, `on(e) by …` routes or drops + logs `event_unrouted`; handler emits re-enter |
+| Sagas | `app/host/dispatch.py` in-process dispatcher when a channel routes a subscribed event — `create(e) by …` load-or-allocates the persisted correlation row, `on(e) by …` routes or drops + logs `event_unrouted`; handler emits re-enter |
 | Auth | `auth: required` + `user {}` → `app/auth/` (frozen `User` dataclass, verifier registry, middleware with the cross-backend bypass list) + a dev-stub verifier registered in `main.py`; `current_user` threads into ops/finds/workflows as a trailing parameter |
-| Seeds / extern | `app/db/seed.py` (`_seed` ship-once marker, SEED_DATA gating, schema-qualified raw INSERTs); `app/domain/<agg>_handlers.py` extern registries (TypedDict requests, dev-stubs, boot verify) with routes running load → `check_<op>` → handler → `assert_invariants` → save |
+| Seeds / extern | `app/host/seed.py` (`_seed` ship-once marker, SEED_DATA gating, schema-qualified raw INSERTs); `app/domain/<agg>_handlers.py` extern registries (TypedDict requests, dev-stubs, boot verify) with routes running load → `check_<op>` → handler → `assert_invariants` → save |
 | Fullstack | `ui:` embeds the React SPA (dotnet parity): routers under `/api/*`, ClientApp/ generation, wwwroot FileResponse fallback, multi-stage Dockerfile |
 | Tests | `test "…"` → pytest under `tests/` (synthetic admin actor threads into gated ops) |
 | Observability | `app/obs/` — flat-JSON catalog envelope (`ts`/`level`/`event`/`request_id`) on stdout, lifecycle bracket, request bracket middleware with `x-request-id` correlation, fault warns in the problem handlers |
@@ -1282,7 +1282,7 @@ module, the TypeScript scanner's reserved-word range).
 |---|---|
 | node | every parameter declaration + `param` reference (`break_: number`); operation / helper method names `then` / `constructor` |
 | .NET | enum members (`@break`, `@base` — the runtime name and the wire value stay `break`); domain-service, workflow-function and extern-hook parameters (`@event`, `@base`); `CA1720` stays in the csproj `NoWarn` (member names are domain vocabulary) |
-| python | receivers + builtin names via the existing funnel; the repository's SQLAlchemy / `app.db.wire` imports are detected by CALL, not by word (an escaped field `and_` is not `sqlalchemy.and_`) |
+| python | receivers + builtin names via the existing funnel; the repository's SQLAlchemy / `app.platform.db.wire` imports are detected by CALL, not by word (an escaped field `and_` is not `sqlalchemy.and_`) |
 | elixir | `elixirLocal(name)` for every parameter / bound op input (`do_`); `elixirOpAction(name)` for a controller action (`def do_`, and `show` / `index` step aside to `show_op` from the CRUD read actions); an OpenApiSpex schema with a reserved property key opts out of the derived struct (`struct?: false`) |
 | java | already clean through `jid` (M-T6.36) |
 

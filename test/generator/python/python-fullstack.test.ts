@@ -3,6 +3,7 @@ import * as path from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../../_helpers/generate.js";
+import { pyFile, pyHas } from "../../_helpers/python-layout.js";
 
 // ---------------------------------------------------------------------------
 // Fullstack `platform: python, ui: WebApp` mode (plan S18 — dotnet embed
@@ -29,7 +30,7 @@ async function build(source: string) {
 describe("fullstack python — embedded SPA alongside the API", () => {
   it("generates ClientApp/ next to the app and hits /api on its own origin", async () => {
     const files = await build(FIXTURE);
-    expect(files.has("app/app/main.py")).toBe(true);
+    expect(pyHas(files, "app/app/main.py")).toBe(true);
     expect(files.has("app/ClientApp/src/main.tsx")).toBe(true);
     expect(files.get("app/ClientApp/.gitignore")).toContain("node_modules");
     // The python project owns the container surfaces.
@@ -41,8 +42,8 @@ describe("fullstack python — embedded SPA alongside the API", () => {
 
   it("routers mount under /api and the SPA fallback registers last", async () => {
     const files = await build(FIXTURE);
-    const main = files.get("app/app/main.py")!;
-    expect(main).toContain('app.include_router(order_router, prefix="/api")');
+    const main = pyFile(files, "app/app/main.py")!;
+    expect(main).toMatch(/app\.include_router\(\w+_router, prefix="\/api"\)/);
     expect(main).toContain('_WWWROOT = FilePath(__file__).resolve().parent.parent / "wwwroot"');
     expect(main).toContain('@app.get("/{spa_path:path}", include_in_schema=False)');
     expect(main).toContain('return FileResponse(_WWWROOT / "index.html")');
@@ -63,8 +64,8 @@ describe("fullstack python — embedded SPA alongside the API", () => {
   it("backend-only python serves /api routes and emits no SPA surface", async () => {
     const source = FIXTURE.replace(/ {2}ui WebApp[^\n]*\n\n?/, "").replace(/\n {4}ui: WebApp/, "");
     const files = await build(source);
-    const main = files.get("app/app/main.py")!;
-    expect(main).toContain('app.include_router(order_router, prefix="/api")');
+    const main = pyFile(files, "app/app/main.py")!;
+    expect(main).toMatch(/app\.include_router\(\w+_router, prefix="\/api"\)/);
     expect(main).not.toContain("spa_path");
     expect(main).not.toContain("wwwroot");
     expect([...files.keys()].some((k) => k.includes("ClientApp"))).toBe(false);
@@ -102,7 +103,7 @@ describe("fullstack python — non-react embed dispatch", () => {
     expect(docker).toContain("COPY --from=spa-build /spa/dist/browser ./wwwroot");
     expect(docker).not.toContain("/spa/dist ./wwwroot");
     // Same-origin SPA serving is wired into main.py.
-    const main = files.get("app/app/main.py")!;
+    const main = pyFile(files, "app/app/main.py")!;
     expect(main).toContain('_WWWROOT = FilePath(__file__).resolve().parent.parent / "wwwroot"');
     expect(main).toContain('@app.get("/{spa_path:path}", include_in_schema=False)');
     // The embedded .gitignore is Angular's, not react's.
@@ -167,10 +168,10 @@ describe("fullstack python — feliz embed dispatch", () => {
 
   it("wires same-origin SPA serving into main.py", async () => {
     const files = await build(FELIZ_FIXTURE);
-    const main = files.get("app/app/main.py")!;
+    const main = pyFile(files, "app/app/main.py")!;
     expect(main).toContain('_WWWROOT = FilePath(__file__).resolve().parent.parent / "wwwroot"');
     expect(main).toContain('@app.get("/{spa_path:path}", include_in_schema=False)');
-    expect(main).toContain('app.include_router(product_router, prefix="/api")');
+    expect(main).toMatch(/app\.include_router\(\w+_router, prefix="\/api"\)/);
   });
 
   it("standalone: no feliz surface leaks into the react embed", async () => {

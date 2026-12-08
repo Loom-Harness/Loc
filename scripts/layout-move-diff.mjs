@@ -31,7 +31,8 @@
 //                 qualifies a name;
 //   .java         `package` / `import` lines dropped; every package declared on
 //                 either side stripped where it qualifies a name;
-//   .py           import lines (parenthesised ones included) dropped; every
+//   .py           the module docstring and import lines (parenthesised ones
+//                 included) dropped; every
 //                 module path of either tree (`app.x.y`) replaced by a
 //                 placeholder;
 //   .ex/.exs/.heex `alias` lines dropped; every module declared on either side
@@ -242,6 +243,9 @@ function normalise(p, text, q) {
       .replace(/^import\s+(?:static\s+)?[\w.*]+\s*;[ \t]*$/gm, "");
     t = stripPrefixes(t, q.javaPkg);
   } else if (e === ".py") {
+    // A module's docstring is its header: a file split into several, or
+    // several merged into one, carries one each.
+    t = t.replace(/^(?:#[^\n]*\n)*\s*[rRbBuU]?("""|''')[\s\S]*?\1[ \t]*\n/, "");
     t = t.replace(/^from\s+[\w.]+\s+import\s+\([\s\S]*?\)[ \t]*$/gm, "");
     t = t.replace(/^(?:from\s+[\w.]+\s+)?import\s+[^\n(]+$/gm, "");
     const mods = [...new Set(q.pyMod)].sort((a, b) => b.length - a.length);
@@ -284,7 +288,10 @@ function chunks(norm) {
   // comment lines under it) and the empty-module marker repeat in every file
   // a barrel splits into; how many files carry them is the layout's business.
   return out
-    .filter((c) => !/^(?:\/\/ Auto-generated\.[^\n]*(?:\n\/\/[^\n]*)*|export \{\};)$/.test(c))
+    .filter(
+      (c) =>
+        !/^(?:\/\/ Auto-generated\.[^\n]*(?:\n\/\/[^\n]*)*|export \{\};|"""[^\n]*""")$/.test(c),
+    )
     .map(sha);
 }
 
