@@ -72,7 +72,7 @@ const BACKENDS: Backend[] = [
   {
     // The §14 site: `defp serialize(record)` builds the wire map explicitly.
     platform: "elixir",
-    file: "d/lib/d_web/controllers/order_controller.ex",
+    file: "d/lib/d_web/orders_api/order_controller.ex",
     present: /"code"/,
   },
 ];

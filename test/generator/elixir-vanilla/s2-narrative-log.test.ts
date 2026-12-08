@@ -47,7 +47,7 @@ system Sales {
 
 async function controller(): Promise<string> {
   const files = await generateSystemFiles(SOURCE);
-  return files.get([...files.keys()].find((k) => k.endsWith("/controllers/order_controller.ex"))!)!;
+  return files.get([...files.keys()].find((k) => k.endsWith("/order_controller.ex"))!)!;
 }
 
 async function context(): Promise<string> {

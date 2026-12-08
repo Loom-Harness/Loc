@@ -10,7 +10,7 @@
 //     `emitWorkflowStateSchemas`, called by the orchestrator (not here); plain
 //     Ecto that agrees byte-for-byte with the saga table the migrations
 //     builder derives.
-//   - `<App>Web.WorkflowInstancesController` — `GET /workflows/<snake>/
+//   - `<App>Web.<Api>.WorkflowInstancesController` — `GET /workflows/<snake>/
 //     instances` (list) + `.../instances/:id` (by-id) reading that schema
 //     via `<App>.Repo.all` / `.get`, projecting the cross-backend
 //     `instanceWireShape` (camelCase keys ← snake struct fields).  A missing
@@ -36,6 +36,14 @@ import { upperFirst } from "../../../util/naming.js";
 import { DOMAIN_NAMES } from "../../_symbols/plan.js";
 import type { ApiRoute } from "../api-emit.js";
 import { stateModule } from "../dispatch-emit.js";
+import {
+  apiFile,
+  apiModule,
+  areaNamespace,
+  contextFile,
+  platformModule,
+  webPlatformModule,
+} from "../layout.js";
 import { renderExpr } from "../render-expr.js";
 import { denialOverrides, denialResponse } from "./denial.js";
 import { effectiveGate } from "./gate.js";
@@ -51,6 +59,8 @@ const N = DOMAIN_NAMES.elixir;
 export function emitVanillaWorkflowInstances(
   appName: string,
   appModule: string,
+  /** The api unit holding the controller. */
+  api: string,
   ctx: EnrichedBoundedContextIR,
   out: Map<string, string>,
 ): ApiRoute[] {
@@ -66,7 +76,7 @@ export function emitVanillaWorkflowInstances(
 
   const contextModule = `${appModule}.${N.type(ctx.name)}`;
   out.set(
-    `lib/${appName}/${N.stem(ctx.name)}/workflow_instance_reads.ex`,
+    contextFile(appName, N.stem(ctx.name), "workflow_instance_reads.ex"),
     renderInstanceReads(appModule, contextModule, observable),
   );
   const webModule = `${appModule}Web`;
@@ -87,11 +97,11 @@ export function emitVanillaWorkflowInstances(
   }
 
   out.set(
-    `lib/${appName}_web/controllers/workflow_instances_controller.ex`,
+    apiFile(appName, api, "workflow_instances_controller.ex"),
     `# Auto-generated.
-defmodule ${webModule}.WorkflowInstancesController do
+defmodule ${apiModule(webModule, api, "WorkflowInstancesController")} do
   use ${webModule}, :controller
-  alias ${webModule}.ProblemDetails
+  alias ${webPlatformModule(webModule, "ProblemDetails")}
 
   @moduledoc """
   Read-only HTTP entry points for running workflow instances (saga state),
@@ -228,7 +238,7 @@ function renderInstanceReads(
     const all = instancesReaderName(wf);
     const one = instanceReaderName(wf);
     if (wf.eventSourced) {
-      const streamMod = `${contextModule}.Workflows.${N.type(wf.name)}Stream`;
+      const streamMod = `${areaNamespace(contextModule, "workflows")}.${N.type(wf.name)}Stream`;
       return `  @doc "Every ${wf.name} instance, folded from its event stream."
   def ${all}, do: ${streamMod}.list_instances()
 
@@ -237,10 +247,10 @@ function renderInstanceReads(
     }
     const stateMod = stateModule(contextModule, wf);
     return `  @doc "Every ${wf.name} instance."
-  def ${all}, do: ${appModule}.Repo.Records.all(${stateMod})
+  def ${all}, do: ${platformModule(appModule, "RepoRecords")}.all(${stateMod})
 
   @doc "One ${wf.name} instance by its correlation key, or nil."
-  def ${one}(id), do: ${appModule}.Repo.Records.get(${stateMod}, id)`;
+  def ${one}(id), do: ${platformModule(appModule, "RepoRecords")}.get(${stateMod}, id)`;
   });
   return `# Auto-generated.
 defmodule ${instanceReadsModule(contextModule)} do

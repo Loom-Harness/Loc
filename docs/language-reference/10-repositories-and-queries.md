@@ -710,7 +710,7 @@ async def list_big(session: AsyncSession, min: Decimal, page: int, page_size: in
 ```
 == elixir
 ```elixir
-# lib/d_web/controllers/catalog_api_routes_controller.ex
+# lib/d_web/<api>/catalog_api_routes_controller.ex
 def list_big(conn, params) do
   with {:ok, page_arg} <- page_param(params, "page", 1, 1000000),
        {:ok, page_size_arg} <- page_param(params, "pageSize", 20, 500),
@@ -1098,10 +1098,10 @@ public TopRankedRow topRanked(int maxRank) {
 ```
 == elixir
 ```elixir
-# lib/d_web/controllers/query_projections_controller.ex
+# lib/d_web/<api>/query_projections_controller.ex
 case __check_find_params(params, [{"maxRank", {:integer, -2147483648, 2147483647}, true}]) do
   {:error, param_errors} ->
-    DWeb.ProblemDetails.validation_errors_response(conn, param_errors)
+    DWeb.Platform.ProblemDetails.validation_errors_response(conn, param_errors)
 
   :ok ->
     data = D.Runs.QueryProjections.TopRanked.run(__find_int(params["maxRank"]), current_user)

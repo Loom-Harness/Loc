@@ -102,7 +102,7 @@ const CARRIERS: readonly Carrier[] = [
       dotnet: "Application/Invoices/Queries/ListInvoicesInRegionHandler.cs",
       java: "/ListInvoicesInRegionHandler.java",
       python: "app/application/list_invoices_in_region.py",
-      vanilla: "controllers/ledger_api_routes_controller.ex",
+      vanilla: "/ledger_api_routes_controller.ex",
     },
   },
   {
@@ -135,7 +135,7 @@ const CARRIERS: readonly Carrier[] = [
       dotnet: "Application/Accounts/Queries/ListAccountsByOwnerHandler.cs",
       java: "/ListAccountsByOwnerHandler.java",
       python: "app/application/list_accounts_by_owner.py",
-      vanilla: "controllers/ledger_api_routes_controller.ex",
+      vanilla: "/ledger_api_routes_controller.ex",
     },
   },
 ];

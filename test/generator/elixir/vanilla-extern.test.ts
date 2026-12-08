@@ -70,10 +70,10 @@ describe("vanilla extern seam", () => {
     expect(impl).toContain("@impl true");
     // Loud failure when unimplemented — NOT a silent success.
     expect(impl).toContain(
-      'raise Api.NotImplementedError,\n          "extern operation `confirm` on Order is not implemented',
+      'raise Api.Kernel.NotImplementedError,\n          "extern operation `confirm` on Order is not implemented',
     );
     expect(impl).toContain(
-      'raise Api.NotImplementedError,\n          "extern operation `flag` on Order is not implemented',
+      'raise Api.Kernel.NotImplementedError,\n          "extern operation `flag` on Order is not implemented',
     );
   });
 

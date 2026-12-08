@@ -13,19 +13,20 @@ export function elixirDocumentedOperations(files: Map<string, string>): Map<stri
   for (const [routerPath, router] of files) {
     if (!routerPath.endsWith("_web/router.ex")) continue;
     const root = routerPath.slice(0, routerPath.lastIndexOf("/lib/") + 1);
-    const web = router.match(/^defmodule (\w+)\.Router do$/m)?.[1];
-    const scope = router.match(/scope "\/api", \w+ do[\s\S]*?\n {2}end/)?.[0] ?? "";
-    for (const m of scope.matchAll(
-      /^ {4}(get|post|put|patch|delete) "([^"]*)", (\w+), :(\w+)$/gm,
-    )) {
-      const [, method, path, controller, action] = m;
-      const module = [...files].find(
-        ([p, c]) => p.startsWith(root) && c.includes(`\ndefmodule ${web}.${controller} do\n`),
-      )?.[1];
-      const spec = module?.match(
-        new RegExp(`^ {2}operation :${action},\\n[\\s\\S]*?(?=\\n\\n)`, "m"),
-      )?.[0];
-      if (spec) out.set(`${method} /api${path.replace(/:(\w+)/g, "{$1}")}`, spec);
+    for (const scope of router.matchAll(/scope "\/api", ([\w.]+) do[\s\S]*?\n {2}end/g)) {
+      const unit = scope[1];
+      for (const m of scope[0].matchAll(
+        /^ {4}(get|post|put|patch|delete) "([^"]*)", (\w+), :(\w+)$/gm,
+      )) {
+        const [, method, path, controller, action] = m;
+        const module = [...files].find(
+          ([p, c]) => p.startsWith(root) && c.includes(`\ndefmodule ${unit}.${controller} do\n`),
+        )?.[1];
+        const spec = module?.match(
+          new RegExp(`^ {2}operation :${action},\\n[\\s\\S]*?(?=\\n\\n)`, "m"),
+        )?.[0];
+        if (spec) out.set(`${method} /api${path.replace(/:(\w+)/g, "{$1}")}`, spec);
+      }
     }
   }
   return out;

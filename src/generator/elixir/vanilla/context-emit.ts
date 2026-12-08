@@ -53,6 +53,7 @@ import { contextHasDispatcher } from "../dispatch-emit.js";
 import { opBodyStmtsDeep, opUsesCurrentUser, stmtUsesParam } from "../domain/predicates.js";
 import { renderReadingServiceContextFns } from "../domain-service-emit.js";
 import { elixirFindFacadeFn } from "../find-facade-name.js";
+import { areaNamespace, contextModuleFile, platformModule } from "../layout.js";
 import { createIsGuarded, destroyIsGuarded, unguardedName } from "../lifecycle-seam.js";
 import { type RenderCtx, renderExpr } from "../render-expr.js";
 import { exFieldCode, exFieldMessage, exLit, exValuePrefix } from "../wire-policy-ex.js";
@@ -296,7 +297,7 @@ export function emitVanillaContextModule(
   sys?: SystemIR,
   sourcemap?: SourceMapRecorder,
   /** Broker channels (M-T4.4) — re-routes op-emit dispatch lines
-   *  through the `<App>.Channels` tee (see channels-emit.ts). */
+   *  through the `<App>.Platform.Channels` tee (see channels-emit.ts). */
   channels?: ElixirChannelsCfg,
   extraChannels: ChannelIR[] = [],
   cached: ByIdCacheReads = new Map(),
@@ -304,7 +305,7 @@ export function emitVanillaContextModule(
   const ctxSnake = snake(ctx.name);
   const ctxModule = upperFirst(ctx.name);
   const appSnake = appModule.replace(/([A-Z])/g, (_, c, i) => (i ? "_" : "") + c.toLowerCase());
-  const path = `lib/${appSnake}/${ctxSnake}.ex`;
+  const path = contextModuleFile(appSnake, ctxSnake);
   // This is the POOLED per-context module — every aggregate's CRUD facade
   // plus named/returning-op bodies land in ONE file, so (unlike a
   // per-aggregate file) there is no single IR node whose `origin` a
@@ -1248,7 +1249,7 @@ ${findBlock}${opBlocks.length > 0 ? `\n${opBlocks.join("\n\n")}\n` : ""}${privat
       const aggName = (r.targetType as { kind: "entity"; name: string }).name;
       const retSnake = snake(r.name);
       const aggSnake = snake(aggName);
-      const retMod = `${facadeMod}.Retrievals.${upperFirst(r.name)}`;
+      const retMod = `${areaNamespace(facadeMod, "retrievals")}.${upperFirst(r.name)}`;
       // `defdelegate` carries the function arity through to the target.
       // `\\\\ []` is the default for the trailing `opts` arg.
       const args = r.params.map((p) => elixirLocal(p.name));
@@ -1700,7 +1701,7 @@ function renderContextRefCollHelpers(appModule: string, includeResolve: boolean)
   # write, so it resolves them outside the read scope.
   defp __resolve_refs(ids, target_mod) do
     ids = ids |> List.wrap() |> Enum.map(&to_string/1)
-    ${appModule}.Repo.Records.all(from(t in target_mod, where: t.id in ^ids), skip_filters: :all)
+    ${platformModule(appModule, "RepoRecords")}.all(from(t in target_mod, where: t.id in ^ids), skip_filters: :all)
   end`;
   return includeResolve ? refIdList + resolveRefs : refIdList;
 }
@@ -1879,7 +1880,7 @@ function renderSaveFunction(
     const preloads = readPreloadRels(agg, ctx, sys);
     const loaded =
       preloads.length > 0
-        ? `${appModule}.Repo.Records.preload(stored, [${preloads.join(", ")}])`
+        ? `${platformModule(appModule, "RepoRecords")}.preload(stored, [${preloads.join(", ")}])`
         : "stored";
     const base = versioned
       ? `%{${loaded} | ${ROW_VERSION_COLUMN}: record.${ROW_VERSION_COLUMN}}`
@@ -1896,7 +1897,7 @@ function renderSaveFunction(
   @spec ${fn}(${aggModule}.t(), boolean()${staged ? `, [(${aggModule}.t() -> term())]` : ""}) ::
           {:ok, ${aggModule}.t()} | {:error, Ecto.Changeset.t() | term()}
   def ${fn}(%${aggModule}{} = record, ${insertedArg}${staged ? ", staged \\\\ []" : ""}) do
-    case ${appModule}.Repo.Records.get(${aggModule}, record.id) do
+    case ${platformModule(appModule, "RepoRecords")}.get(${aggModule}, record.id) do
       nil ->
         {:error, :conflict}
 
@@ -2052,7 +2053,7 @@ function renderNamedOpFunction(
     const emits = opEmitsEvent(op);
     const hasDispatcher = contextHasDispatcher(ctx as EnrichedBoundedContextIR, extraChannels);
     // Transactional outbox (docs/channels.md):
-    // when one of the emitted events is DURABLE, `<App>.Channels.dispatch/2` does
+    // when one of the emitted events is DURABLE, `<App>.Platform.Channels.dispatch/2` does
     // not fan out — it INSERTs an `_outbox` row, and that row has to commit
     // with the aggregate change.  So the persist + emit pair is wrapped in one
     // `Repo.transaction`; the emit lines then sit two columns deeper.  An

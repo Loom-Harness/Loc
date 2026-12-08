@@ -3,9 +3,9 @@
 // `deployable claims` hosting `context Claims` makes the elixir app module
 // `Claims` and the context facade `Claims.Claims`.  Every controller used to
 // open with `alias Claims.Claims` — which rebinds the bare `Claims` to the
-// facade, so the same file's `rescue guard_error in Claims.GuardError`
-// resolved to `Claims.Claims.GuardError` and `mix compile
-// --warnings-as-errors` failed ("struct Claims.Claims.GuardError is
+// facade, so the same file's `rescue guard_error in Claims.Kernel.GuardError`
+// resolved to `Claims.Claims.Kernel.GuardError` and `mix compile
+// --warnings-as-errors` failed ("struct Claims.Claims.Kernel.GuardError is
 // undefined"), while `generate system` reported 0 errors.
 //
 // The scan is general rather than GuardError-specific: NO emitted module may
@@ -21,6 +21,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
+import { exGet } from "../../_helpers/elixir-layout.js";
 import { generateSystemFiles } from "../../_helpers/generate.js";
 import { platformSource } from "../../fixtures/corpus/backends.js";
 
@@ -53,11 +54,11 @@ describe("elixir: a context named like the app does not shadow the app module", 
 
   it("both controller shapes call the facade fully qualified and rescue <App>.GuardError", async () => {
     const files = await elixirFiles();
-    const clm = files.get("claims/lib/claims_web/controllers/clm_controller.ex");
-    const ledger = files.get("claims/lib/claims_web/controllers/ledger_controller.ex");
+    const clm = exGet(files, "claims/lib/claims_web/controllers/clm_controller.ex");
+    const ledger = exGet(files, "claims/lib/claims_web/controllers/ledger_controller.ex");
     expect(clm, "relational controller").toBeDefined();
     expect(ledger, "event-sourced controller").toBeDefined();
-    expect(clm).toContain("guard_error in Claims.GuardError");
+    expect(clm).toContain("guard_error in Claims.Kernel.GuardError");
     expect(clm).toContain("Claims.Claims.relink_clm(");
     expect(ledger).toContain("Claims.Claims.get_ledger(");
   });

@@ -6,7 +6,7 @@
 //   enum → `Ecto.Enum` with a values list;
 //   valueobject → its leaf columns (`price_amount`, …, the shared schema) plus
 //     a virtual `Loom.ValueObject` field in the constructor shape, composed and
-//     decomposed by `<App>.Repo.Records` (records-emit.ts); inside an embed, the
+//     decomposed by `<App>.Platform.RepoRecords` (records-emit.ts); inside an embed, the
 //     jsonb value itself; id (foreign key reference) →
 //     `:binary_id` column; optional wrapper unwraps the inner type.
 // ---------------------------------------------------------------------------
@@ -35,6 +35,7 @@ import {
 import { isValueCollectionType } from "../../../ir/util/value-collections.js";
 import { elixirString, snake, upperFirst } from "../../../util/naming.js";
 import type { SourceMapRecorder } from "../../_trace/sourcemap.js";
+import { contextFile, platformTestFile } from "../layout.js";
 import { quantifiesOver } from "./capability-filter.js";
 import { namedRoutesToResidual, renderInvariantValidatorFn } from "./changeset-invariant-emit.js";
 import { partConstraintLines } from "./changeset-validators.js";
@@ -131,7 +132,7 @@ export function emitVanillaSchemas(
     if (!isDoc) {
       for (const rc of foreignRefCollFields(agg, pool)) {
         out.set(
-          `lib/${appSnake}/${ctxSnake}/${rc.assoc.joinTable}.ex`,
+          contextFile(appSnake, ctxSnake, `${rc.assoc.joinTable}.ex`),
           renderRefRowSchema(appModule, ctxModule, rc, schemaPrefix),
         );
       }
@@ -143,12 +144,12 @@ export function emitVanillaSchemas(
     // the redaction contract matches the TS/.NET backends exactly.
     const inspectImpl = renderInspectImpl(appModule, ctxModule, agg as EnrichedAggregateIR, ctx);
     // An app that stores a value object as leaf columns carries the generated
-    // test of the rule `<App>.Repo.Records` composes it by.
+    // test of the rule `<App>.Platform.RepoRecords` composes it by.
     if (schemaModule.includes("def __value_columns__")) {
-      out.set("test/repo/records_test.exs", renderRecordsTest(appModule));
+      out.set(platformTestFile("RepoRecords"), renderRecordsTest(appModule));
       out.set("test/test_helper.exs", "ExUnit.start()\n");
     }
-    const schemaPath = `lib/${appSnake}/${ctxSnake}/${aggSnake}.ex`;
+    const schemaPath = contextFile(appSnake, ctxSnake, `${aggSnake}.ex`);
     const schemaContent = inspectImpl ? `${schemaModule}\n${inspectImpl}` : schemaModule;
     out.set(schemaPath, schemaContent);
     sourcemap?.file(schemaPath, schemaContent, agg.origin, `${ctx.name}.${agg.name}`);
@@ -160,7 +161,7 @@ export function emitVanillaSchemas(
     const relational = usesRelationalContainments(agg, ctx, sys);
     for (const part of agg.parts) {
       out.set(
-        `lib/${appSnake}/${ctxSnake}/${snake(part.name)}.ex`,
+        contextFile(appSnake, ctxSnake, `${snake(part.name)}.ex`),
         renderPartSchema(
           appModule,
           ctxModule,
@@ -570,7 +571,7 @@ function voColumnsOf(ctx: BoundedContextIR, leafColumns: boolean): VoColumns {
  *  (`field :price_amount, :decimal`, a nested value object prefix-chained —
  *  exactly the columns `MigrationsIR` flattens it into) and the virtual field
  *  domain code reads (`field :price, Loom.ValueObject, …, virtual: true`), plus
- *  the `__value_columns__/0` entry `<App>.Repo.Records` composes and decomposes it
+ *  the `__value_columns__/0` entry `<App>.Platform.RepoRecords` composes and decomposes it
  *  through (records-emit.ts). */
 export interface ValueObjectColumns {
   readonly lines: readonly string[];
@@ -650,7 +651,7 @@ export function renderValueColumnsFn(specs: readonly string[]): string {
   if (specs.length === 0) return "";
   return `
   @doc false
-  # The stored value objects as leaf columns — read by ${"`"}<App>.Repo.Records${"`"}.
+  # The stored value objects as leaf columns — read by ${"`"}<App>.Platform.RepoRecords${"`"}.
   def __value_columns__, do: [${specs.join(", ")}]
 `;
 }

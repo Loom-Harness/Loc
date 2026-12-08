@@ -56,7 +56,7 @@ function file(files: Map<string, string>, suffix: string): string {
 
 describe("vanilla wireShape-driven serialize (camelCase keys, no timestamps)", () => {
   it("projects multi-word fields under their camelCase wire keys, not snake_case", async () => {
-    const ctrl = file(await generateSystemFiles(SOURCE), "/controllers/build_controller.ex");
+    const ctrl = file(await generateSystemFiles(SOURCE), "/build_controller.ex");
     // wireShape-driven map, not the raw struct dump.
     expect(ctrl).not.toContain("Map.from_struct()");
     expect(ctrl).toContain("defp serialize(record) do");
@@ -70,13 +70,13 @@ describe("vanilla wireShape-driven serialize (camelCase keys, no timestamps)", (
   });
 
   it("does not leak Ecto's auto-timestamp columns onto the wire", async () => {
-    const ctrl = file(await generateSystemFiles(SOURCE), "/controllers/build_controller.ex");
+    const ctrl = file(await generateSystemFiles(SOURCE), "/build_controller.ex");
     expect(ctrl).not.toContain("inserted_at");
     expect(ctrl).not.toContain("updated_at");
   });
 
   it("emits a nested serialize helper for a contained part with camelCase keys", async () => {
-    const ctrl = file(await generateSystemFiles(SOURCE), "/controllers/build_controller.ex");
+    const ctrl = file(await generateSystemFiles(SOURCE), "/build_controller.ex");
     // The containment routes through a nil-safe nested serializer.
     expect(ctrl).toContain("defp serialize_stage(nil), do: nil");
     expect(ctrl).toContain("defp serialize_stage(record) do");
@@ -86,7 +86,7 @@ describe("vanilla wireShape-driven serialize (camelCase keys, no timestamps)", (
   });
 
   it("keeps a bare single-word field as-is", async () => {
-    const ctrl = file(await generateSystemFiles(SOURCE), "/controllers/build_controller.ex");
+    const ctrl = file(await generateSystemFiles(SOURCE), "/build_controller.ex");
     expect(ctrl).toContain('"name" => record.name');
     expect(ctrl).toContain('"id" => record.id');
   });

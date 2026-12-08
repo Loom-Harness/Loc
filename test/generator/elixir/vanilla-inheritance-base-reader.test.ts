@@ -105,7 +105,7 @@ describe("elixir/vanilla — abstract base reader applies the concretes' read re
     expect(facade).toContain(
       "defdelegate get_vehicle(id, current_user \\\\ nil), to: Api.Fleet.VehicleRepository, as: :find_by_id",
     );
-    const ctl = file(files, "/controllers/vehicle_controller.ex");
+    const ctl = file(files, "/vehicle_controller.ex");
     expect(ctl).toContain("Fleet.list_vehicles(page_arg, page_size_arg, current_user)");
     expect(ctl).toContain("Fleet.get_vehicle(id, current_user)");
     // Each row is its concrete's wire body, tagged.
@@ -123,7 +123,7 @@ describe("elixir/vanilla — abstract base reader applies the concretes' read re
     expect(repo).toContain("query = Api.Fleet.Machine.base_query()");
     expect(repo).toContain("{:ok, rows} = Api.Fleet.RigRepository.list(current_user)");
     expect(repo).toContain("|> Enum.sort_by(& &1.id)");
-    const ctl = file(files, "/controllers/asset_controller.ex");
+    const ctl = file(files, "/asset_controller.ex");
     expect(ctl).toContain(
       'defp serialize(%Api.Fleet.Rig{} = record),\n    do: Map.put(serialize_rig(record), "type", "Rig")',
     );
@@ -144,7 +144,7 @@ describe("elixir/vanilla — abstract base reader applies the concretes' read re
     expect(gated).not.toBe(TPH);
     const files = await generateSystemFiles(gated);
     expect(file(files, "/api_web/router.ex")).toContain('get "/vehicles"');
-    const ctl = file(files, "/controllers/vehicle_controller.ex");
+    const ctl = file(files, "/vehicle_controller.ex");
     const index = ctl.slice(ctl.indexOf("def index("), ctl.indexOf("def show("));
     expect(index).toContain('not (current_user.tenant_id == "root") ->');
     expect(index.indexOf("Forbidden: find all")).toBeLessThan(index.indexOf("list_vehicles("));

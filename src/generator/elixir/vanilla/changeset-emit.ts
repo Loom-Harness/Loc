@@ -41,6 +41,7 @@ import { isServerSourcedDefault } from "../../_frontend/server-default.js";
 import { namedRuleText } from "../../_i18n/rule-text.js";
 import { ELIXIR_RUNTIME as RT } from "../../_symbols/plan.js";
 import { serverSeededFields } from "../../construction-default.js";
+import { contextFile } from "../layout.js";
 import { renderExpr as renderElixirExpr } from "../render-expr.js";
 import { exFieldCode, exFieldMessage, exLit, exValuePrefix } from "../wire-policy-ex.js";
 import {
@@ -250,7 +251,7 @@ export function emitVanillaChangesets(
     const ctxSnake = snake(ctx.name);
     const appSnake = appModule.replace(/([A-Z])/g, (_, c, i) => (i ? "_" : "") + c.toLowerCase());
     out.set(
-      `lib/${appSnake}/${ctxSnake}/${aggSnake}_changeset.ex`,
+      contextFile(appSnake, ctxSnake, `${aggSnake}_changeset.ex`),
       isVanillaDocAgg(agg, ctx, sys)
         ? renderDocChangeset(appModule, ctxModule, agg)
         : renderChangeset(appModule, ctxModule, agg, ctx, sys),

@@ -131,7 +131,7 @@ describe("a malformed path {id} answers the DECLARED 422, not a framework defaul
   // 422, answered with a body naming no field.
   it("elixir: the aggregate controller refuses a non-uuid {id} at its edge", async () => {
     const files = await generateSystemFiles(src("elixir"));
-    const ctrl = fileEndingWith(files, "controllers/order_controller.ex");
+    const ctrl = fileEndingWith(files, "/order_controller.ex");
     // A controller PLUG, not a per-action `case`: `show` / `delete` / `update` /
     // each named op / each `can_<op>` / `history` all bind `{id}`, and a
     // per-action guard is the one the next action's emitter forgets.

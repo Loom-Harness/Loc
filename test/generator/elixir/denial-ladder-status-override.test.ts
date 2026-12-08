@@ -72,7 +72,7 @@ async function emit(apiBody: string): Promise<{ all: string; spec: string; probl
   return {
     all: [...files.values()].join("\n"),
     spec: elixirOperationsText(files),
-    problem: pick("_web/problem_details.ex"),
+    problem: pick("_web/platform/problem_details.ex"),
   };
 }
 

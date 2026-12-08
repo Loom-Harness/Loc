@@ -189,27 +189,27 @@ const SITES: Record<Platform, Site[]> = {
     {
       rung: "Forbidden",
       what: "the `requires` gate refusal on the gated list read",
-      file: "controllers/item_controller.ex",
+      file: "/item_controller.ex",
       at: /problem_response\(conn, \d+, "([^"]*)", "Forbidden: find all", "problem\.forbidden"\)/,
     },
     {
       rung: "Disallowed",
       what: "the `when` state-gate refusal on the named operation",
-      file: "controllers/item_controller.ex",
+      file: "/item_controller.ex",
       at: /\{:error, \{:disallowed, detail\}\}[\s\S]{0,300}?problem_response\(conn, \d+, "([^"]*)"/,
     },
     {
       rung: "NotFound",
       what: "the routed single-row read's absence arm (its handler's `notFound`)",
-      file: "controllers/a_routes_controller.ex",
+      file: "/a_routes_controller.ex",
       at: /def respond\(conn, \{:error, \{:not_found, detail\}\}\),\s+do: ProblemDetails\.problem_response\(conn, \d+, "([^"]*)", detail, "problem\.not-found"\)/,
     },
     {
       rung: "NotFound",
       what: "the SHARED not_found_response/3 every controller delegates to",
-      // `api_web/problem_details.ex`, not the OpenAPI schema module of the
-      // same basename under `api_web/api/schemas/`.
-      file: "api_web/problem_details.ex",
+      // `api_web/platform/problem_details.ex`, not the OpenAPI schema module of the
+      // same basename under `api_web/platform/schemas/`.
+      file: "api_web/platform/problem_details.ex",
       at: /def not_found_response[\s\S]{0,300}?problem_response\(conn, \d+, "([^"]*)"/,
     },
   ],

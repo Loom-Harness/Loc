@@ -56,6 +56,7 @@ import {
 } from "../channels-emit.js";
 import { contextHasDispatcher } from "../dispatch-emit.js";
 import { opBodyStmtsDeep, opUsesCurrentUser, stmtUsesParam } from "../domain/predicates.js";
+import { areaNamespace, platformModule } from "../layout.js";
 import { type RenderCtx, renderExpr } from "../render-expr.js";
 import { exErrorVariant, exFixedDetail, exProblemResponse } from "../wire-policy-ex.js";
 import { auditRecordCall, wireSnapshot } from "./audit-emit.js";
@@ -623,7 +624,7 @@ export function renderEmitDispatchLines(
    *  the caller when a recorder is present (zero cost otherwise). */
   opFragments?: OpFragment[],
   /** Broker channels — presence re-routes the dispatch
-   *  line through the `<App>.Channels` tee (see channels-emit.ts). */
+   *  line through the `<App>.Platform.Channels` tee (see channels-emit.ts). */
   channels?: ElixirChannelsCfg,
 ): string[] {
   const flat = { bind: baseIndent, dispatch: baseIndent, broadcast: baseIndent };
@@ -649,11 +650,11 @@ interface OneEmitParts {
    *  transaction — which is what puts the event variable in scope on BOTH
    *  sides of it. */
   bind: string[];
-  /** The `Dispatcher` / `<App>.Channels` call.  For a DURABLE channel this is
+  /** The `Dispatcher` / `<App>.Platform.Channels` call.  For a DURABLE channel this is
    *  the `_outbox` INSERT, so it MUST run inside the persist transaction:
    *  "row saved" and "event owed" commit or roll back as one. */
   dispatch: string[];
-  /** `<App>.PostCommit.broadcast(...)` — the SSE / LiveView wire.  MUST run AFTER
+  /** `<App>.Platform.PostCommit.broadcast(...)` — the SSE / LiveView wire.  MUST run AFTER
    *  the transaction commits — the op's own persist transaction here, and the
    *  enclosing transactional workflow's, which `PostCommit` waits for when one
    *  is open (M-T4.3 item 6).  Inside it, a commit failure still rolls the write
@@ -686,7 +687,7 @@ function emitParts(
   for (const s of op.statements) {
     if (s.kind !== "emit") continue;
     const fields = s.fields.map((f) => `${snake(f.name)}: ${renderExpr(f.value, rc)}`).join(", ");
-    const struct = `%${rc.contextModule}.Events.${upperFirst(s.eventName)}{${fields}}`;
+    const struct = `%${areaNamespace(rc.contextModule, "events")}.${upperFirst(s.eventName)}{${fields}}`;
     const evVar = `loom_event_${i}`;
     // Narrative line at the dispatch seam — event_type stays a per-event LITERAL
     // (byte-similar to the pre-hoist emit arm; asserted by the obs / narrative-log
@@ -700,12 +701,14 @@ function emitParts(
     // dispatch runs in the row tenant's event-origin frame.
     const dispatchCall =
       call && rc.agg && eventsCarryRowTenant(rc.agg)
-        ? `${appModule}Web.Auth.in_row_tenant(record.tenant_id, fn -> ${call} end)`
+        ? `${appModule}Web.Platform.Auth.in_row_tenant(record.tenant_id, fn -> ${call} end)`
         : call;
     out.push({
       bind: [`${indents.bind}${evVar} = ${struct}`, `${indents.bind}${logCall}`],
       dispatch: dispatchCall ? [`${indents.dispatch}${dispatchCall}`] : [],
-      broadcast: [`${indents.broadcast}${appModule}.PostCommit.broadcast(${evVar})`],
+      broadcast: [
+        `${indents.broadcast}${platformModule(appModule, "PostCommit")}.broadcast(${evVar})`,
+      ],
       origin: s.origin,
       eventName: s.eventName,
     });
@@ -784,7 +787,7 @@ function renderStagedEmitParts(
     for (const d of p.dispatch) {
       after.push(
         channels && !durable
-          ? `${indents.after}${appModule}.PostCommit.run(fn -> ${d} end)`
+          ? `${indents.after}${platformModule(appModule, "PostCommit")}.run(fn -> ${d} end)`
           : `${indents.after}${d}`,
       );
     }
@@ -1597,7 +1600,7 @@ export function renderReturningStmt(
     case "requires":
       // Raise form — reached only by the pure-core / document / function paths
       // (HTTP-boundary ops hoist guards to `with ensure(…)` for a 422 / 403
-      // denial).  The typed `<App>.GuardError` carries the classification in its
+      // denial).  The typed `<App>.Kernel.GuardError` carries the classification in its
       // `:kind` field, so the `:message` is the SAME `denialMessage(s)` the
       // `ensure` path emits — a named rule's text when it has one.
       return guardRaiseLine(s, renderExpr(s.expr, rc), appModuleOf(rc.contextModule));
@@ -1655,14 +1658,14 @@ export function renderReturningStmt(
       // Broadcast a domain event — same form the vanilla workflow body emits.
       const fields = s.fields.map((f) => `${snake(f.name)}: ${renderExpr(f.value, rc)}`).join(", ");
       const appModule = rc.contextModule.split(".")[0]!;
-      const struct = `%${rc.contextModule}.Events.${upperFirst(s.eventName)}{${fields}}`;
+      const struct = `%${areaNamespace(rc.contextModule, "events")}.${upperFirst(s.eventName)}{${fields}}`;
       // Narrative line at the dispatch seam (catalog `event_dispatched`) before
       // the broadcast.  The host module declares `require Logger`.
       const logCall = renderPhoenixLogCall("eventDispatched", [
         { name: "event_type", valueExpr: `"${upperFirst(s.eventName)}"` },
         ...(rc.agg ? [{ name: "aggregate", valueExpr: `"${upperFirst(rc.agg.name)}"` }] : []),
       ]);
-      return `    ${logCall}\n    ${appModule}.PostCommit.broadcast(${struct})`;
+      return `    ${logCall}\n    ${platformModule(appModule, "PostCommit")}.broadcast(${struct})`;
     }
     case "expression":
       return `    _ = ${renderExpr(s.expr, rc)}`;
@@ -1787,7 +1790,7 @@ function renderProvenancedAssign(
  *  load the aggregate, run the op, then translate the tagged result — a success
  *  to 200 + body, each error variant to its RFC-7807 ProblemDetails status. */
 // A rejected `requires` / `precondition` in an operation / function /
-// domain-service body RAISES the typed `<App>.GuardError` (`guardRaise` in
+// domain-service body RAISES the typed `<App>.Kernel.GuardError` (`guardRaise` in
 // `denial.ts`, shared with the `function-emit` / `domain-service-emit`
 // siblings).  A controller action appends this `rescue` clause so the raise maps
 // to the same HTTP status the other backends return — `requires` → 403 (Hono
@@ -1800,7 +1803,7 @@ function renderProvenancedAssign(
 // therefore unwritable: a named rule's text carries no fixed prefix and would
 // fall to the `reraise` → 500.  With the
 // classification out of band the detail is free text, and no `reraise`
-// arm is needed either — an exception that is not a `<App>.GuardError` is
+// arm is needed either — an exception that is not a `<App>.Kernel.GuardError` is
 // simply not rescued and propagates with its own stacktrace (still a 500 for a
 // genuine bug, one construct less to keep in lockstep).  Only the STATUS +
 // TITLE are resolved.
@@ -1823,7 +1826,7 @@ export function guardRescue(appModule: string, overrides?: ErrorStatusMap): stri
 
 export function renderReturningOpControllerAction(
   /** The APP module (`Api`), not the aliased context (`Sales`) — the rescue
-   *  below names `<App>.GuardError`, which lives in the domain root. */
+   *  below names `<App>.Kernel.GuardError`, which lives in the domain root. */
   appModule: string,
   ctxModule: string,
   agg: AggregateIR,

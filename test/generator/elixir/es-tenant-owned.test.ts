@@ -94,7 +94,7 @@ describe("elixir: a tenantOwned event-sourced stream carries and scopes its tena
     expect(repo).toContain('"tenant" => tenant.tenant_id,');
     // Absence check: the event origin is `{tenant, causedBy}` only.
     expect(repo).not.toContain('"orgPath"');
-    expect(repo).toContain("ApiWeb.Auth.with_event_origin(");
+    expect(repo).toContain("ApiWeb.Platform.Auth.with_event_origin(");
   });
 });
 

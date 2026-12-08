@@ -87,11 +87,11 @@ describe("a sibling-context enum / VO the deployable does not host is declared (
 
   it("elixir: the OpenAPI Kind / Addr schema modules the responses reference exist", async () => {
     const files = await generateSystemFiles(src("elixir"));
-    const resp = bySuffix(files, "api/schemas/clm_response.ex") ?? "";
+    const resp = bySuffix(files, "/schemas/clm_response.ex") ?? "";
     expect(resp).toContain("Schemas.Kind");
     expect(resp).toContain("Schemas.Addr");
-    expect(bySuffix(files, "api/schemas/kind.ex")).toMatch(/defmodule \S+\.Schemas\.Kind\b/);
-    expect(bySuffix(files, "api/schemas/addr.ex")).toMatch(/defmodule \S+\.Schemas\.Addr\b/);
-    expect(bySuffix(files, "api/schemas/unused.ex")).toBeUndefined();
+    expect(bySuffix(files, "/schemas/kind.ex")).toMatch(/defmodule \S+\.Schemas\.Kind\b/);
+    expect(bySuffix(files, "/schemas/addr.ex")).toMatch(/defmodule \S+\.Schemas\.Addr\b/);
+    expect(bySuffix(files, "/schemas/unused.ex")).toBeUndefined();
   });
 });

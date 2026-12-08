@@ -77,7 +77,7 @@ describe("vanilla `paged` wire envelope (§1)", () => {
   });
 
   it("the controller reads page/pageSize params and serialises the envelope items", async () => {
-    const ctrl = file(await generateSystemFiles(SOURCE), "/controllers/order_controller.ex");
+    const ctrl = file(await generateSystemFiles(SOURCE), "/order_controller.ex");
 
     expect(ctrl).toContain('page_param(params, "page", 1, 1000000)');
     expect(ctrl).toContain('page_param(params, "pageSize", 20, 500)');

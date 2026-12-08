@@ -343,7 +343,7 @@ they do not open their own ambient channel.
 ## Emitted (Phoenix)
 
 The Phoenix carrier ships today, emitted as a
-`<App>.RequestContext` module (pure Plug + `Logger` —
+`<App>.Platform.RequestContext` module (pure Plug + `Logger` —
 `src/generator/elixir/shell/runtime.ts`).
 
 - **Carrier = `Logger.metadata`.** The BEAM has no `AsyncLocal`; the per-process

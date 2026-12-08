@@ -40,7 +40,7 @@ async function files(cap: string) {
   return {
     repo: get("/teams/squad_repository.ex"),
     ctx: get("lib/api/teams.ex"),
-    ctl: get("/controllers/squad_controller.ex"),
+    ctl: get("/squad_controller.ex"),
     router: get("/router.ex"),
   };
 }

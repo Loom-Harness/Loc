@@ -80,7 +80,7 @@ const BACKENDS: BackendExpectation[] = [
   },
   {
     platform: "elixir",
-    gateFile: /_web\/auth\.ex$/,
+    gateFile: /_web\/platform\/auth\.ex$/,
     member: "current_user.operating_org",
     stampFile: /account_repository\.ex$/,
     equality: "requested == home ->",

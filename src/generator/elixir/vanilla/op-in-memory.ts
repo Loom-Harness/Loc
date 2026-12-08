@@ -5,6 +5,7 @@ import type { AggregateIR, OperationIR } from "../../../ir/types/loom-ir.js";
 import { opHasProvSite } from "../../../ir/util/prov-id.js";
 import { snake } from "../../../util/naming.js";
 import { opBodyStmtsDeep } from "../domain/predicates.js";
+import { platformModule } from "../layout.js";
 import { CRUD_RESERVED_NAMES } from "./context-emit.js";
 import { isEventSourced } from "./eventsourced-emit.js";
 import { isOpTree } from "./op-tree.js";
@@ -94,7 +95,7 @@ export function saveFnName(aggName: string): string {
  *  the commit and drops them on a rollback. */
 export function stagedSaveTransaction(appModule: string, repoMod: string, indent: string): string {
   return [
-    `${appModule}.PostCommit.transaction(fn ->`,
+    `${platformModule(appModule, "PostCommit")}.transaction(fn ->`,
     `  ${appModule}.Repo.transaction(fn ->`,
     `    case ${repoMod}.persist_change(changeset) do`,
     `      {:ok, saved} ->`,

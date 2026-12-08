@@ -234,7 +234,7 @@ describe(".NET generator", () => {
     });
 
     // Bite 4: catalog-identity request log via a custom middleware.
-    // Mirrors Phoenix's <App>.Telemetry and Hono's pino access log so the
+    // Mirrors Phoenix's <App>.Platform.Telemetry and Hono's pino access log so the
     // same `request_start` / `request_end` events surface on every
     // backend.  Coexists with UseHttpLogging (the framework's stream is
     // structurally different — both can run, the catalog stream is the

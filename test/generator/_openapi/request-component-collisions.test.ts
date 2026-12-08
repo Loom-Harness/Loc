@@ -179,9 +179,8 @@ describe("shipped examples publish unique request components", () => {
 // survived carrying the WORKFLOW's fields, and both `$ref`s in `<api>_spec.ex`
 // pointed at it.
 //
-// Resolution is deployable-scoped here, not per context, because
-// `<App>Web.Api.Schemas` is ONE namespace (and the schema dir one directory) for
-// the whole deployable — a per-context scope would leave two hosted contexts
+// Resolution is deployable-scoped here, not per context: a schema namespace is
+// one per api unit, and the component names are resolved over the whole deployable — a per-context scope would leave two hosted contexts
 // free to collide inside it.
 describe("phoenix request-component modules (F-026)", () => {
   const ELIXIR_SRC = `system Dispatch {
@@ -219,9 +218,9 @@ describe("phoenix request-component modules (F-026)", () => {
 
   it("emits BOTH schema modules to distinct files, each with its own fields", async () => {
     const files = await generateSystemFiles(ELIXIR_SRC);
-    const dir = "api/lib/api_web/api/schemas";
-    const opFile = javaFile(files, `${dir}/work_orders_schedule_work_order_request.ex`);
-    const wfFile = javaFile(files, `${dir}/workflows_schedule_work_order_request.ex`);
+    const dir = "api/lib/api_web/work_api/schemas";
+    const opFile = files.get(`${dir}/work_orders_schedule_work_order_request.ex`);
+    const wfFile = files.get(`${dir}/workflows_schedule_work_order_request.ex`);
 
     // The defect: exactly one of these used to exist, under the shared path
     // `schedule_work_order_request.ex`, carrying the workflow's fields.
@@ -229,8 +228,12 @@ describe("phoenix request-component modules (F-026)", () => {
     expect(opFile).toBeDefined();
     expect(wfFile).toBeDefined();
 
-    expect(opFile).toContain("defmodule ApiWeb.Api.Schemas.WorkOrdersScheduleWorkOrderRequest do");
-    expect(wfFile).toContain("defmodule ApiWeb.Api.Schemas.WorkflowsScheduleWorkOrderRequest do");
+    expect(opFile).toContain(
+      "defmodule ApiWeb.WorkApi.Schemas.WorkOrdersScheduleWorkOrderRequest do",
+    );
+    expect(wfFile).toContain(
+      "defmodule ApiWeb.WorkApi.Schemas.WorkflowsScheduleWorkOrderRequest do",
+    );
     // Each carries its OWN params — the operation's `at`, the workflow's `note`.
     expect(opFile).toContain("required: [:at]");
     expect(wfFile).toContain("required: [:note]");
@@ -240,8 +243,8 @@ describe("phoenix request-component modules (F-026)", () => {
     const files = await generateSystemFiles(ELIXIR_SRC);
     const spec = elixirOperationsText(files);
     expect(spec).not.toBe("");
-    expect(spec).toContain("ApiWeb.Api.Schemas.WorkOrdersScheduleWorkOrderRequest");
-    expect(spec).toContain("ApiWeb.Api.Schemas.WorkflowsScheduleWorkOrderRequest");
+    expect(spec).toContain("ApiWeb.WorkApi.Schemas.WorkOrdersScheduleWorkOrderRequest");
+    expect(spec).toContain("ApiWeb.WorkApi.Schemas.WorkflowsScheduleWorkOrderRequest");
 
     // A renamed module the spec still references by its old name is a COMPILE
     // error, not a spec defect — so pin that every referenced schema module is
@@ -295,7 +298,7 @@ describe("phoenix create request is an owner too (F-026)", () => {
 
   it("splits the create schema from a workflow named create<Agg>", async () => {
     const files = await generateSystemFiles(ELIXIR_CREATE_COLLIDES);
-    const dir = "api/lib/api_web/api/schemas";
+    const dir = "api/lib/api_web/s_api/schemas";
 
     // The defect: one `create_work_order_request.ex`, carrying whichever the
     // second loop wrote.
@@ -304,8 +307,8 @@ describe("phoenix create request is an owner too (F-026)", () => {
     const wfFile = javaFile(files, `${dir}/workflows_create_work_order_request.ex`);
     expect(aggFile).toBeDefined();
     expect(wfFile).toBeDefined();
-    expect(aggFile).toContain("defmodule ApiWeb.Api.Schemas.WorkOrdersCreateWorkOrderRequest do");
-    expect(wfFile).toContain("defmodule ApiWeb.Api.Schemas.WorkflowsCreateWorkOrderRequest do");
+    expect(aggFile).toContain("defmodule ApiWeb.SApi.Schemas.WorkOrdersCreateWorkOrderRequest do");
+    expect(wfFile).toContain("defmodule ApiWeb.SApi.Schemas.WorkflowsCreateWorkOrderRequest do");
     // Each carries its own input: the aggregate's create field, the workflow's param.
     expect(aggFile).toContain("required: [:title]");
     expect(wfFile).toContain("required: [:note]");

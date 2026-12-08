@@ -84,11 +84,11 @@ describe("vanilla — T2.c returning-op body statements", () => {
     expect(ctx).toContain(
       "loom_event_0 = %Api.Stock.Events.Adjusted{sku: record.sku, delta: delta}",
     );
-    expect(ctx).toContain("Api.PostCommit.broadcast(loom_event_0)");
+    expect(ctx).toContain("Api.Platform.PostCommit.broadcast(loom_event_0)");
     // Ordering: persist_change comes BEFORE the broadcast (no phantom event on a
     // failed write).
     const persistAt = ctx.indexOf("ItemRepository.persist_change(changeset)");
-    const bcastAt = ctx.indexOf("Api.PostCommit.broadcast(loom_event_0)");
+    const bcastAt = ctx.indexOf("Api.Platform.PostCommit.broadcast(loom_event_0)");
     expect(persistAt).toBeGreaterThan(-1);
     expect(persistAt).toBeLessThan(bcastAt);
     // No saga in this context → no Dispatcher routing (broadcast-only).
@@ -105,7 +105,7 @@ describe("vanilla — T2.c returning-op body statements", () => {
   });
 
   it("controller still translates the tagged result to HTTP", async () => {
-    const ctl = get(await files(), "/controllers/item_controller.ex");
+    const ctl = get(await files(), "/item_controller.ex");
     expect(ctl).toContain(
       "adjust_item_result(conn, Stock.adjust_item(%{record | row_version: expected_version || record.row_version}, attrs))",
     );
@@ -116,7 +116,7 @@ describe("vanilla — T2.c returning-op body statements", () => {
   });
 
   it("controller maps the guard denials to 403 / 422 (parity with the workflow/ES path)", async () => {
-    const ctl = get(await files(), "/controllers/item_controller.ex");
+    const ctl = get(await files(), "/item_controller.ex");
     // `requires` → 403 Forbidden; `precondition` → 422 — matching the atoms the
     // context fn's `with ensure(...)` chain short-circuits to.
     expect(ctl).toContain(
@@ -233,7 +233,7 @@ describe("vanilla — S12 returning-op mutations persist", () => {
   });
 
   it("the controller gains the 422 validation clause for the now-persisting fall-through op", async () => {
-    const ctl = get(await files(), "/controllers/item_controller.ex");
+    const ctl = get(await files(), "/item_controller.ex");
     expect(ctl).toContain("def adjust_item_result(conn, {:error, %Ecto.Changeset{} = changeset})");
     // The pure op persists its version bump too, so it gains the same clause.
     expect(ctl).toContain("def peek_item_result(conn, {:error, %Ecto.Changeset{} = changeset})");

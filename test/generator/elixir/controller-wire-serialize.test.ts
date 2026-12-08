@@ -107,14 +107,14 @@ async function fileEndingWith(src: string, suffix: string): Promise<string> {
 // into this controller means a body did too.
 describe("vanilla WorkflowsController", () => {
   it("projects nothing — the 204 success contract carries no body", async () => {
-    const c = await fileEndingWith(WORKFLOW_SRC, "controllers/workflows_controller.ex");
+    const c = await fileEndingWith(WORKFLOW_SRC, "/workflows_controller.ex");
     expect(c).toContain('def respond(conn, {:ok, _result}), do: send_resp(conn, 204, "")');
     expect(c, "a result body is being projected again").not.toContain("defp serialize");
     expect(c).not.toContain("put_status(202)");
   });
 
   it("still dispatches every ERROR variant through ProblemDetails", async () => {
-    const c = await fileEndingWith(DOCUMENT_SRC, "controllers/workflows_controller.ex");
+    const c = await fileEndingWith(DOCUMENT_SRC, "/workflows_controller.ex");
     expect(c).toContain("ProblemDetails.validation_error_response(conn, changeset)");
     expect(c).toContain('ProblemDetails.problem_response(conn, 404, "Not Found"');
     expect(c).toContain('ProblemDetails.problem_response(conn, 403, "Forbidden"');
@@ -123,7 +123,7 @@ describe("vanilla WorkflowsController", () => {
 
 describe("vanilla <Api>RoutesController serialize", () => {
   it("dispatches an aggregate result through its wireShape serializer", async () => {
-    const c = await fileEndingWith(HANDLER_SRC, "controllers/sales_api_routes_controller.ex");
+    const c = await fileEndingWith(HANDLER_SRC, "/sales_api_routes_controller.ex");
     expect(c).toContain(
       "defp serialize(%Api.Ordering.Order{} = record), do: serialize_ordering_order(record)",
     );
@@ -231,7 +231,7 @@ system Shop {
 
 describe("vanilla <Api>RoutesController serialize — non-aggregate declared results", () => {
   it("hands a bare temporal result to Jason instead of exploding its calendar internals", async () => {
-    const c = await fileEndingWith(SCALAR_SRC, "controllers/sales_api_routes_controller.ex");
+    const c = await fileEndingWith(SCALAR_SRC, "/sales_api_routes_controller.ex");
     expect(c).toContain("defp serialize(%DateTime{} = value), do: value");
     expect(c).toContain("defp serialize(%NaiveDateTime{} = value), do: value");
     // Both must WIN over the struct-dump fallback.
@@ -242,7 +242,7 @@ describe("vanilla <Api>RoutesController serialize — non-aggregate declared res
   });
 
   it("projects a bare decimal result as a JSON number (RS-24), not %{coef:, exp:, sign:}", async () => {
-    const c = await fileEndingWith(SCALAR_SRC, "controllers/sales_api_routes_controller.ex");
+    const c = await fileEndingWith(SCALAR_SRC, "/sales_api_routes_controller.ex");
     expect(c).toContain("defp serialize(%Decimal{} = value), do: Decimal.to_float(value)");
     const decAt = c.indexOf("defp serialize(%Decimal{}");
     expect(decAt).toBeGreaterThan(-1);
@@ -250,7 +250,7 @@ describe("vanilla <Api>RoutesController serialize — non-aggregate declared res
   });
 
   it("dispatches a bare value-object result to its wireShape serializer (camelCase keys)", async () => {
-    const c = await fileEndingWith(SCALAR_SRC, "controllers/sales_api_routes_controller.ex");
+    const c = await fileEndingWith(SCALAR_SRC, "/sales_api_routes_controller.ex");
     // Both stored key shapes — atom-keyed off a struct field read, string-keyed
     // straight off jsonb.
     expect(c).toContain(
@@ -271,7 +271,7 @@ describe("vanilla <Api>RoutesController serialize — non-aggregate declared res
   });
 
   it("is gated: a system whose handlers all return aggregates emits no scalar/VO clauses", async () => {
-    const c = await fileEndingWith(NO_SCALAR_SRC, "controllers/sales_api_routes_controller.ex");
+    const c = await fileEndingWith(NO_SCALAR_SRC, "/sales_api_routes_controller.ex");
     expect(c).not.toContain("%DateTime{}");
     expect(c).not.toContain("%Decimal{} = value");
     expect(c).not.toContain("defp serialize(%{amount: _");

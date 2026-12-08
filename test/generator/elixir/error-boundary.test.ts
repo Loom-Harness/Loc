@@ -70,10 +70,10 @@ system ErrBoundaryApi {
 describe("HEEx error boundary (M-T1.8) — LiveView deployable", () => {
   it("emits an ErrorHTML view rendering a styled fallback page, not the framework default", async () => {
     const files = await generateSystemFiles(LIVEVIEW_SYS);
-    const key = [...files.keys()].find((p) => p.endsWith("controllers/error_html.ex"));
+    const key = [...files.keys()].find((p) => p.endsWith("/error_html.ex"));
     expect(key, "error_html.ex emitted").toBeDefined();
     const src = files.get(key!)!;
-    expect(src).toContain("defmodule PhoenixAppWeb.ErrorHTML do");
+    expect(src).toContain("defmodule PhoenixAppWeb.Platform.ErrorHTML do");
     expect(src).toContain("def render(template, assigns) do");
     expect(src).toContain('status = template |> String.split(".") |> hd() |> String.to_integer()');
     expect(src).toContain("title = Phoenix.Controller.status_message_from_template(template)");
@@ -91,7 +91,7 @@ describe("HEEx error boundary (M-T1.8) — LiveView deployable", () => {
     const key = [...files.keys()].find((p) => p.endsWith("config/config.exs"));
     const src = files.get(key!)!;
     expect(src).toContain(
-      "formats: [json: PhoenixAppWeb.ErrorJSON, html: PhoenixAppWeb.ErrorHTML]",
+      "formats: [json: PhoenixAppWeb.Platform.ErrorJSON, html: PhoenixAppWeb.Platform.ErrorHTML]",
     );
   });
 });
@@ -99,10 +99,10 @@ describe("HEEx error boundary (M-T1.8) — LiveView deployable", () => {
 describe("HEEx error boundary (M-T1.8) — JSON-API-only deployable (strict additivity)", () => {
   it("ships no ErrorHTML module and no html render_errors format", async () => {
     const files = await generateSystemFiles(API_ONLY_SYS);
-    expect([...files.keys()].some((p) => p.endsWith("controllers/error_html.ex"))).toBe(false);
+    expect([...files.keys()].some((p) => p.endsWith("/error_html.ex"))).toBe(false);
     const key = [...files.keys()].find((p) => p.endsWith("config/config.exs"));
     const src = files.get(key!)!;
-    expect(src).toContain("formats: [json: ApiWeb.ErrorJSON]");
+    expect(src).toContain("formats: [json: ApiWeb.Platform.ErrorJSON]");
     expect(src).not.toContain("ErrorHTML");
   });
 });

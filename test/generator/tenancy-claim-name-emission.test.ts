@@ -83,7 +83,7 @@ describe("tenancy claim name — emitted principal reads follow the declaration"
     const repo = await emitted("elixir", /invoice_repository\.ex$/);
     expect(repo).toContain("current_user.operating_org");
     expect(repo).not.toContain("current_user.tenant_id");
-    const gate = await emitted("elixir", /_web\/auth\.ex$/);
+    const gate = await emitted("elixir", /_web\/platform\/auth\.ex$/);
     expect(gate).toContain('defp home_org(user), do: to_string(user[:org_id] || "")');
   });
 

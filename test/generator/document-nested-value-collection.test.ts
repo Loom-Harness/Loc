@@ -67,7 +67,7 @@ describe("shape: document — a value-object collection nested in a value object
     const schema = await emitted("vanilla", "lib/d/cms/policy.ex");
     expect(schema).toContain("field :rules, {:array, :map}");
     expect(schema).toContain("field :box, :map");
-    const controller = await emitted("vanilla", "controllers/policy_controller.ex");
+    const controller = await emitted("vanilla", "/policy_controller.ex");
     expect(controller).toContain(
       '"thresholds" => Enum.map(Map.get(record, :thresholds, Map.get(record, "thresholds")) || [], &serialize_threshold/1)',
     );

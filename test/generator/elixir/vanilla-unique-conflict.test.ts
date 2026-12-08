@@ -11,7 +11,7 @@ import { generateSystemFiles } from "../../_helpers/generate.js";
 //      deterministic index name the migration emits (`<table>_<cols>_uq`), so
 //      the DB violation surfaces as `{:error, changeset}` (a `constraint:
 //      :unique` error) instead of raising `Ecto.ConstraintError` → 500.
-//   2. `<App>Web.ProblemDetails.validation_error_response/2` — the single
+//   2. `<App>Web.Platform.ProblemDetails.validation_error_response/2` — the single
 //      changeset-error chokepoint every write path funnels through — routes a
 //      unique-constraint changeset to 409 Conflict (else the usual 422).
 
@@ -63,7 +63,9 @@ describe("vanilla — unique (...) → 409 Conflict", () => {
 
   it("ProblemDetails routes a unique-constraint changeset to 409 Conflict", async () => {
     const files = await generateSystemFiles(SOURCE);
-    const pd = files.get([...files.keys()].find((k) => k.endsWith("_web/problem_details.ex"))!)!;
+    const pd = files.get(
+      [...files.keys()].find((k) => k.endsWith("_web/platform/problem_details.ex"))!,
+    )!;
     expect(pd).toBeDefined();
 
     // The changeset-error chokepoint branches on a unique-constraint error.

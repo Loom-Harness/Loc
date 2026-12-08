@@ -57,7 +57,7 @@ import { opCallParamFields } from "./workflow-execution-emit.js";
 interface PrincipalScope {
   /** The system's `user { … }` fields; absent ⇒ no principal is bound. */
   user: TestPrincipalShape | undefined;
-  /** `<App>Web.Auth`, which derives a principal from a claims map. */
+  /** `<App>Web.Platform.Auth`, which derives a principal from a claims map. */
   authModule: string;
   /** The context's enum pool, for an enum claim's value. */
   enums: readonly EnumIR[];
@@ -296,7 +296,7 @@ export function renderVanillaContextIntegrationTest(
     derivedAccessors: new Set(),
   };
 
-  const base = { user, authModule: `${appModule}Web.Auth`, enums: enumPool(ctx) };
+  const base = { user, authModule: `${appModule}Web.Platform.Auth`, enums: enumPool(ctx) };
   const blocks = ctx.tests.map((t) => renderTest(t, ctx, ctxMod, env, base));
   const body = blocks.flatMap((block) => ["", ...block.map((l) => (l === "" ? "" : `  ${l}`))]);
 

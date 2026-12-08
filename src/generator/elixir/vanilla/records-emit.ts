@@ -1,5 +1,6 @@
+import { platformModule, platformTestModule } from "../layout.js";
 // ---------------------------------------------------------------------------
-// `<App>.Repo.Records` — the one place a table-backed schema is read or written.
+// `<App>.Platform.RepoRecords` — the one place a table-backed schema is read or written.
 // It lives under `<App>.Repo` (beside the Ecto repo, never inside it), where no
 // context module can land: a context is `<App>.<Context>`, one segment deep.
 //
@@ -35,10 +36,10 @@
 // cleared optional value object reaches the leaves as a CHANGE to nil.
 // ---------------------------------------------------------------------------
 
-/** `lib/<app>/records.ex`. */
+/** `lib/<app>/platform/repo_records.ex`. */
 export function renderRecordsModule(appModule: string): string {
   return `# Auto-generated.
-defmodule ${appModule}.Repo.Records do
+defmodule ${platformModule(appModule, "RepoRecords")} do
   @moduledoc """
   Every read and write of a table-backed schema.  A stored value object is its
   leaf columns; the schema carries it as a virtual field, composed here on
@@ -222,7 +223,7 @@ end
 }
 
 /** `module` with its `alias <App>.Repo` line rewritten to alias exactly what
- *  the module calls unqualified — `Records`, `Repo`, both, or neither — so a
+ *  the module calls unqualified — `RepoRecords`, `Repo`, both, or neither — so a
  *  module whose reads all moved to the seam carries no unused alias (a
  *  `--warnings-as-errors` failure). */
 export function withRecordsAlias(appModule: string, module: string): string {
@@ -234,22 +235,22 @@ export function withRecordsAlias(appModule: string, module: string): string {
     new RegExp(`(?<![\\w.])${name}\\.[a-z_]+[!?]?\\(`).test(rest);
   const replacement = [
     calls("Repo") ? `  alias ${appModule}.Repo\n` : "",
-    calls("Records") ? `  alias ${appModule}.Repo.Records\n` : "",
+    calls("RepoRecords") ? `  alias ${platformModule(appModule, "RepoRecords")}\n` : "",
   ].join("");
   return module.slice(0, at) + replacement + module.slice(at + aliasLine.length);
 }
 
-/** `test/records_test.exs` — the null rule `<App>.Repo.Records` composes an
+/** `test/platform/repo_records_test.exs` — the null rule `<App>.Platform.RepoRecords` composes an
  *  optional value object by, pinned on a schema of its own (no database): an
  *  optional value object is absent when its required leaves are all NULL
  *  (when it has none, when every leaf is) — the shared rule (`absenceProbe`),
  *  which the null-consistency CHECK makes exact for every row it admits. */
 export function renderRecordsTest(appModule: string): string {
   return `# Auto-generated.
-defmodule ${appModule}.Repo.RecordsTest do
+defmodule ${platformTestModule(appModule, "RepoRecords")} do
   use ExUnit.Case, async: true
 
-  alias ${appModule}.Repo.Records
+  alias ${platformModule(appModule, "RepoRecords")}
 
   defmodule Row do
     @moduledoc false
@@ -282,40 +283,40 @@ defmodule ${appModule}.Repo.RecordsTest do
   end
 
   test "an optional value object whose leaves are all NULL reads as nil" do
-    assert %Row{home: nil, tag: nil} = Records.compose(%Row{})
+    assert %Row{home: nil, tag: nil} = RepoRecords.compose(%Row{})
   end
 
   test "a present value object composes its leaves, an absent nested one is nil" do
-    row = Records.compose(%Row{home_line1: "1 Main", home_city: "Oslo"})
+    row = RepoRecords.compose(%Row{home_line1: "1 Main", home_city: "Oslo"})
     assert row.home == %{line1: "1 Main", line2: nil, city: "Oslo", geo: nil}
   end
 
   test "required leaves NULL while an optional leaf is set reads as absent" do
-    assert Records.compose(%Row{home_line2: "Flat 2"}).home == nil
+    assert RepoRecords.compose(%Row{home_line2: "Flat 2"}).home == nil
   end
 
   test "a value object with no required leaf is present when any leaf is set" do
-    assert Records.compose(%Row{tag_note: "x"}).tag == %{note: "x"}
+    assert RepoRecords.compose(%Row{tag_note: "x"}).tag == %{note: "x"}
   end
 
   test "a field already set is kept on a read and recomposed on a write" do
     set = %Row{home: :in_memory, home_line1: "a", home_city: "b"}
-    assert Records.compose(set).home == :in_memory
-    assert Records.compose(set, :written).home.line1 == "a"
+    assert RepoRecords.compose(set).home == :in_memory
+    assert RepoRecords.compose(set, :written).home.line1 == "a"
   end
 
   test "compose is total over what a read returns" do
-    assert Records.compose(nil) == nil
-    assert {:ok, %Row{home: nil}} = Records.compose({:ok, %Row{}})
-    assert %Ecto.Association.NotLoaded{} = Records.compose(%Ecto.Association.NotLoaded{})
-    assert Records.compose(Decimal.new("1.5")) == Decimal.new("1.5")
+    assert RepoRecords.compose(nil) == nil
+    assert {:ok, %Row{home: nil}} = RepoRecords.compose({:ok, %Row{}})
+    assert %Ecto.Association.NotLoaded{} = RepoRecords.compose(%Ecto.Association.NotLoaded{})
+    assert RepoRecords.compose(Decimal.new("1.5")) == Decimal.new("1.5")
   end
 
   test "a write turns the value object back into its leaf columns" do
     changeset =
       %Row{}
       |> Ecto.Changeset.change(%{home: %{line1: "x", city: "y", geo: %{lat: "1.5", lng: 2}}})
-      |> Records.decompose()
+      |> RepoRecords.decompose()
 
     assert changeset.changes.home_line1 == "x"
     assert changeset.changes.home_line2 == nil

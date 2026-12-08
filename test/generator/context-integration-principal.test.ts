@@ -130,17 +130,17 @@ describe("context integration tests bind a principal", () => {
     const files = await generateSystemFiles(src("elixir"));
     const t = get(files, "test/c_integration_test.exs");
     expect(t).toContain(
-      `current_user = DWeb.Auth.as_principal(%{id: "00000000-0000-0000-0000-000000000001", tenant_id: "tenantId", roles: ["roles"]})`,
+      `current_user = DWeb.Platform.Auth.as_principal(%{id: "00000000-0000-0000-0000-000000000001", tenant_id: "tenantId", roles: ["roles"]})`,
     );
     expect(t).toContain(
-      `current_user = DWeb.Auth.as_principal(%{id: "00000000-0000-0000-0000-000000000001", tenant_id: "acme", roles: ["agent"]})`,
+      `current_user = DWeb.Platform.Auth.as_principal(%{id: "00000000-0000-0000-0000-000000000001", tenant_id: "acme", roles: ["agent"]})`,
     );
     expect(t).toContain(
-      `current_user = DWeb.Auth.as_principal(%{id: "00000000-0000-0000-0000-000000000001", tenant_id: "beta", roles: ["roles"]})`,
+      `current_user = DWeb.Platform.Auth.as_principal(%{id: "00000000-0000-0000-0000-000000000001", tenant_id: "beta", roles: ["roles"]})`,
     );
     expect(t).toContain(`D.C.create_note(%{text: "acme only"}, current_user)`);
     expect(t).toContain(`case D.C.get_note(n.id, current_user) do`);
-    expect(get(files, "lib/d_web/auth.ex")).toContain(
+    expect(get(files, "lib/d_web/platform/auth.ex")).toContain(
       "def as_principal(claims) when is_map(claims)",
     );
   });

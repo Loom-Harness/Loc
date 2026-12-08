@@ -33,7 +33,7 @@ describe("elixir vanilla — actor + skip_filters on a bypassing read", () => {
     expect(run).toContain("def run(c, opts \\\\ []) do");
     expect(run).toContain("from(record in D.Orders.Order.base_query(), where: record.code == ^c)");
     expect(run).toContain(
-      "Records.all(query, current_user: opts[:current_user], skip_filters: opts[:skip_filters])",
+      "RepoRecords.all(query, current_user: opts[:current_user], skip_filters: opts[:skip_filters])",
     );
   });
 
@@ -77,7 +77,7 @@ describe("elixir vanilla — actor + skip_filters on a bypassing read", () => {
 // `tenant_id == ^nil`, which Ecto refuses at runtime (a 500 on every request).
 const READS_SRC = corpusSourceFor("inheritance-read-restrictions", "vanilla");
 const HANDLERS = "d/lib/d/fleet/handlers";
-const CONTROLLER = "d/lib/d_web/controllers/fleet_api_routes_controller.ex";
+const CONTROLLER = "d/lib/d_web/fleet_api/fleet_api_routes_controller.ex";
 
 describe("elixir vanilla — a routed handler passes the actor to a bypassing find", () => {
   it("`ignoring softDeletable` on a tenantOwned TPH / TPC subtype passes current_user", async () => {

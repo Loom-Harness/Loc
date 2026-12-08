@@ -295,9 +295,9 @@ describe("elixir: tenant-scoped fold", async () => {
   });
 
   it("the fold reads the event origin, keys and stamps the row", () => {
-    expect(fold).toContain("origin = ApiWeb.Auth.current_event_origin() || %{}");
+    expect(fold).toContain("origin = ApiWeb.Platform.Auth.current_event_origin() || %{}");
     expect(fold).toContain(
-      "Repo.Records.get_by(Api.Main.Projections.TotalsRow, acct: key, tenant_id: tenant)",
+      "RepoRecords.get_by(Api.Main.Projections.TotalsRow, acct: key, tenant_id: tenant)",
     );
     expect(fold).toContain(
       "nil -> %Api.Main.Projections.TotalsRow{acct: key, tenant_id: tenant, paid: 0, deposited: 0}",
@@ -307,6 +307,6 @@ describe("elixir: tenant-scoped fold", async () => {
   it("every read applies the floor; the exempt fold does not", () => {
     expect(reads).toContain("where: r.tenant_id == ^scope0");
     expect(reads).toContain("acct: key, tenant_id: scope0");
-    expect(reads).toContain("Api.Repo.Records.all(Api.Main.Projections.BookingsRow)");
+    expect(reads).toContain("Api.Platform.RepoRecords.all(Api.Main.Projections.BookingsRow)");
   });
 });
