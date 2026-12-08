@@ -30,6 +30,7 @@ makes the shorthand real for a shell session.)
 ddd new <name> [--platform …] [--template …]      # scaffold a starter project
 ddd parse <file.ddd>                              # parse + validate (AST + IR), multi-file aware
 ddd generate system <file.ddd> -o <outdir>        # emit every deployable + docker-compose.yml
+ddd generate skeleton <file.ddd> -o <outdir> [--deployable <d>]  # skeleton form A of one backend deployable: model, contract, briefs, backend tests, evidence, harness contract; no generated code (skeleton.md)
 ddd scaffold <file.ddd> -o <outdir> [--against <d>] # write the missing extern implementation (hatch) files and a test stub per test case with no test; never touches an existing file or test
 ddd render <file.ddd> <path>                      # print one output path as generate renders it (a generated file or a hatch stub); writes nothing
 ddd render <file.ddd> --hatches [-o <outdir>] [--json]  # every hatch file with its expected signatures (present / pending with -o)

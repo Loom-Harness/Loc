@@ -17,6 +17,7 @@ import { type GiveUpReport, partitionGiveUps } from "../../system/give-up-report
 import { generateSystemsFromLoom } from "../../system/index.js";
 import { refusalText } from "../../system/migration-diff.js";
 import type { MigrationWarning } from "../../system/migrations-builder.js";
+import { renderSkeleton, SkeletonTargetError, skeletonTarget } from "../../system/skeleton.js";
 import type { HatchFile } from "../../util/hatch.js";
 import { checkGenerated, GeneratedLineError, mergeGenerated } from "../generated-line.js";
 import { loadSourceOverrides, loadTranslations } from "../i18n/index.js";
@@ -863,6 +864,100 @@ export function registerGenerateCommand(program: Command): void {
         }
       },
     );
+
+  generate
+    .command("skeleton <file>")
+    .description(
+      "Write skeleton form A of one backend deployable: the model, the reference contract, the briefs, the model's backend tests, the traceability evidence and diagrams, and the harness contract, as one bundle a team builds against in any stack. No generated code. See docs/skeleton.md.",
+    )
+    .requiredOption("-o, --out <dir>", "output directory of the bundle")
+    .option(
+      "--deployable <name>",
+      "the backend deployable to build it for (required when the system has more than one)",
+    )
+    .option("--dry-run", "list the paths that would be written, write nothing")
+    .option(
+      "--locales <dir>",
+      "translator tree root (default: <.ddd file's dir>/locales), as for `generate system`",
+    )
+    .action(
+      async (
+        file: string,
+        options: { out: string; deployable?: string; dryRun?: boolean; locales?: string },
+      ) => {
+        await runSkeleton(file, options.out, {
+          dryRun: options.dryRun,
+          localesDir: options.locales,
+          deployable: options.deployable,
+        });
+      },
+    );
+}
+
+/** `generate skeleton`: skeleton form A of one backend deployable
+ *  (`src/system/skeleton.ts`), written to `outDir`.  The model sources land
+ *  under `model/` at their paths relative to the entry's directory. */
+async function runSkeleton(
+  file: string,
+  outDir: string,
+  options: RunOptions & { deployable?: string },
+): Promise<void> {
+  const rendered = await renderModel(file, options);
+  if (!rendered) process.exit(1);
+  const sys = rendered.loom.systems[0];
+  if (!sys) {
+    console.error(`${file}: the model declares no system`);
+    process.exit(1);
+  }
+  let deployable: string;
+  try {
+    deployable = skeletonTarget(sys, options.deployable);
+  } catch (err) {
+    if (!(err instanceof SkeletonTargetError)) throw err;
+    console.error(`${file}: ${err.message}`);
+    process.exit(1);
+  }
+  const entryDir = path.dirname(path.resolve(file));
+  const sources = [...rendered.sourceTexts]
+    .map(([p, text]) => {
+      const rel = path.relative(entryDir, path.resolve(p));
+      // A source outside the entry's directory keeps its name only.
+      const inside = !rel.startsWith("..") && !path.isAbsolute(rel);
+      return { path: (inside ? rel : path.basename(p)).split(path.sep).join("/"), text };
+    })
+    .sort((a, b) => a.path.localeCompare(b.path));
+  const bundle = renderSkeleton({
+    files: rendered.files,
+    sys,
+    deployable,
+    sources,
+    entry: path.basename(file),
+  });
+  const escaped = firstEscape(outDir, bundle.keys());
+  if (escaped !== undefined) {
+    console.error(`Refusing to write '${escaped}': path escapes the output directory ${outDir}.`);
+    process.exit(1);
+  }
+  let written = 0;
+  let unchanged = 0;
+  for (const [relPath, content] of bundle) {
+    const full = path.join(outDir, relPath);
+    const wouldChange = !fileContentMatches(full, content);
+    if (wouldChange) written++;
+    else unchanged++;
+    if (options.dryRun) {
+      console.log(`${wouldChange ? "  write    " : "  unchanged"}  ${relPath}`);
+      continue;
+    }
+    if (!wouldChange) continue;
+    fs.mkdirSync(path.dirname(full), { recursive: true });
+    fs.writeFileSync(full, content, "utf8");
+  }
+  const parts = [
+    `${options.dryRun ? "Would write" : "Wrote"} the skeleton of ${deployable}: ${written} file(s) in ${outDir}`,
+  ];
+  if (unchanged > 0) parts.push(`unchanged: ${unchanged}`);
+  console.log(parts.join(", "));
 }
 
 /** Registers `ddd scaffold` on the CLI program. */

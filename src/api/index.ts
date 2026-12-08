@@ -42,6 +42,8 @@ import { applyPatches as applyPatchesTo } from "../language/model-patch.js";
 import { buildOutline } from "../language/print/index.js";
 import { withSharedDocument } from "../language/shared-services.js";
 import { systemBriefs } from "../system/briefs.js";
+import { generateSystemsFromLoom } from "../system/index.js";
+import { renderSkeleton, SkeletonTargetError, skeletonTarget } from "../system/skeleton.js";
 import { WALKER_LAYOUT_PRIMITIVES, WALKER_SUB_PRIMITIVES } from "../util/walker-primitive-names.js";
 import {
   buildGenerateReport,
@@ -83,6 +85,13 @@ export type {
   PatchTextEdit,
 } from "../language/model-patch.js";
 export { applyPatches, resolvePatchEdits } from "../language/model-patch.js";
+export {
+  renderSkeleton,
+  SKELETON_FILES,
+  SkeletonTargetError,
+  skeletonDeployables,
+  skeletonTarget,
+} from "../system/skeleton.js";
 export type { ConformanceProbesReport } from "./conformance.js";
 export { conformanceProbes } from "./conformance.js";
 export type {
@@ -439,6 +448,64 @@ export async function briefs(
       }
     }
     return { briefs: out };
+  });
+}
+
+/** A skeleton bundle, as {@link skeleton} answers it. */
+export interface SkeletonReport {
+  /** The deployable the bundle is built for; absent when none was built. */
+  deployable?: string;
+  /** The bundle's files, sorted by path; empty when none was built. */
+  files: { path: string; content: string }[];
+  /** Why no bundle was built: a model that does not validate, or no single
+   *  backend deployable to build it for. */
+  error?: string;
+}
+
+/**
+ * Skeleton form A of one backend deployable: the reference contract, the
+ * briefs, the model's backend `test e2e` suite, the traceability evidence and
+ * the diagrams (each as `generate system` emits it), the model source and the
+ * harness contract, as one bundle a team builds against in any stack
+ * (`src/system/skeleton.ts`).  `deployable` is required when the system has
+ * more than one backend.  `modelPath` names the source under `model/`
+ * (default `model.ddd`).  The CLI's `generate skeleton` writes the same files.
+ */
+export async function skeleton(
+  source: string,
+  opts: { deployable?: string; modelPath?: string } = {},
+): Promise<SkeletonReport> {
+  return withParsed(source, ({ model, diagnostics }) => {
+    if (!model || hasParseError(diagnostics)) {
+      return { files: [], error: "the model does not parse" };
+    }
+    const loom = enrichLoomModel(mergeLoomModels([lowerModel(model)]));
+    const errors = validateLoomModel(loom).filter((d) => d.severity === "error");
+    if (errors.length > 0) {
+      return { files: [], error: `the model has ${errors.length} validation error(s)` };
+    }
+    const sys = loom.systems[0];
+    if (!sys) return { files: [], error: "the model declares no system" };
+    let deployable: string;
+    try {
+      deployable = skeletonTarget(sys, opts.deployable);
+    } catch (err) {
+      if (err instanceof SkeletonTargetError) return { files: [], error: err.message };
+      throw err;
+    }
+    const { files } = generateSystemsFromLoom(loom);
+    const entry = opts.modelPath ?? "model.ddd";
+    const bundle = renderSkeleton({
+      files,
+      sys,
+      deployable,
+      sources: [{ path: entry, text: source }],
+      entry,
+    });
+    return {
+      deployable,
+      files: [...bundle].map(([path, content]) => ({ path, content })),
+    };
   });
 }
 
