@@ -1,11 +1,20 @@
 import type { Api, ApiStatus, Route, Subdomain } from "../../../language/generated/ast.js";
-import { defineMacro, httpStatus, sendRoute } from "../../api/index.js";
+import { defineMacro, handlerRef, httpStatus, route, sendRoute } from "../../api/index.js";
 import {
   canHandlerName,
   canRecordName,
   canRoutePath,
   handlerTargets,
+  historyHandlerName,
+  historyReadTargets,
+  historyRoutePath,
+  PROJECTION_KEY_PARAM,
   permissionQueryTargets,
+  projectionGetHandlerName,
+  projectionListHandlerName,
+  projectionReadTargets,
+  projectionRoutePath,
+  queryRecordName,
   routeSlotOf,
   scaffoldNameConflicts,
   targetMethod,
@@ -83,6 +92,37 @@ export default defineMacro({
             ctx.name,
             canRecordName(op.name, agg.name),
           ),
+        );
+      }
+      // The history reads and a folded projection's reads, at the paths the
+      // derived surface serves them on.  A read with a request record is sent
+      // its record; the list read takes none and is routed to its handler.
+      const reads: { path: string; handler: string; record: boolean }[] = [
+        ...historyReadTargets(ctx).map(({ agg }) => ({
+          path: historyRoutePath(agg.name),
+          handler: historyHandlerName(agg.name),
+          record: true,
+        })),
+        ...projectionReadTargets(ctx).flatMap(({ projection: p }) => [
+          {
+            path: projectionRoutePath(p.name),
+            handler: projectionListHandlerName(p.name),
+            record: false,
+          },
+          {
+            path: `${projectionRoutePath(p.name)}/{${PROJECTION_KEY_PARAM}}`,
+            handler: projectionGetHandlerName(p.name),
+            record: true,
+          },
+        ]),
+      ];
+      for (const { path, handler, record } of reads) {
+        if (taken.has(handler) || (record && taken.has(queryRecordName(handler)))) continue;
+        if (authored.has(routeSlotOf("GET", path))) continue;
+        out.push(
+          record
+            ? sendRoute("GET", path, ctx.name, queryRecordName(handler))
+            : route("GET", path, handlerRef(ctx.name, handler)),
         );
       }
     }

@@ -32,10 +32,17 @@ import {
   errorNames,
   type HandlerTarget,
   handlerTargets,
+  historyHandlerName,
+  historyReadTargets,
   ID_PARAM,
   listHandlerName,
   listReadTargets,
+  PROJECTION_KEY_PARAM,
   permissionQueryTargets,
+  projectionGetHandlerName,
+  projectionListHandlerName,
+  projectionReadTargets,
+  queryRecordName,
   scaffoldNameTakenMessages,
   targetHandlerName,
   targetRecordName,
@@ -155,6 +162,66 @@ export default defineMacro({
         ],
       ),
     );
+    // The history read: `GetOrderHistory(query) { let h = Orders.history(query.id) }`.
+    const histories = historyReadTargets(ctx).filter(
+      ({ agg }) =>
+        !taken.has(historyHandlerName(agg.name)) &&
+        !taken.has(queryRecordName(historyHandlerName(agg.name))),
+    );
+    const historyRecords = histories.map(({ agg }) =>
+      query(queryRecordName(historyHandlerName(agg.name)), [idField(agg.name)]),
+    );
+    const historyReads = histories.map(({ agg, repo }) =>
+      queryHandler(
+        historyHandlerName(agg.name),
+        [param(QUERY, namedType(queryRecordName(historyHandlerName(agg.name))))],
+        primType("AuditEntry", { array: true }),
+        [
+          letStmt(
+            "h",
+            memberAccess(nameRef(repo.name), "history", {
+              call: true,
+              args: [memberAccess(nameRef(QUERY), ID_PARAM)],
+            }),
+          ),
+          returnStmt(nameRef("h")),
+        ],
+      ),
+    );
+    // A folded projection's reads: `ListTotals() { let r = Totals.all() }` and
+    // `GetTotals(query) { let r = Totals.get(query.key) }`.
+    const projections = projectionReadTargets(ctx).filter(
+      ({ projection: p }) =>
+        !taken.has(projectionListHandlerName(p.name)) &&
+        !taken.has(projectionGetHandlerName(p.name)) &&
+        !taken.has(queryRecordName(projectionGetHandlerName(p.name))),
+    );
+    const projectionRecords = projections.map(({ projection: p, key }) =>
+      query(queryRecordName(projectionGetHandlerName(p.name)), [
+        field(PROJECTION_KEY_PARAM, cloneTypeRef(key.type)),
+      ]),
+    );
+    const projectionReads = projections.flatMap(({ projection: p }) => [
+      queryHandler(projectionListHandlerName(p.name), [], namedType(p.name, { array: true }), [
+        letStmt("r", memberAccess(nameRef(p.name), "all", { call: true, args: [] })),
+        returnStmt(nameRef("r")),
+      ]),
+      queryHandler(
+        projectionGetHandlerName(p.name),
+        [param(QUERY, namedType(queryRecordName(projectionGetHandlerName(p.name))))],
+        namedType(p.name),
+        [
+          letStmt(
+            "r",
+            memberAccess(nameRef(p.name), "get", {
+              call: true,
+              args: [memberAccess(nameRef(QUERY), PROJECTION_KEY_PARAM)],
+            }),
+          ),
+          returnStmt(nameRef("r")),
+        ],
+      ),
+    ]);
     const canRecord =
       cans.length > 0 && !taken.has(CAN_RESULT)
         ? [payload(CAN_RESULT, [field("allowed", primType("bool"))])]
@@ -163,9 +230,13 @@ export default defineMacro({
       ...contractRecords(ctx, taken),
       ...canRecord,
       ...canRecords,
+      ...historyRecords,
+      ...projectionRecords,
       ...handlers,
       ...lists,
       ...cans,
+      ...historyReads,
+      ...projectionReads,
     ];
   },
 });

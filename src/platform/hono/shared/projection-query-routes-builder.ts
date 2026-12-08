@@ -33,6 +33,7 @@ import {
   wireProjectionValue,
 } from "../../../generator/typescript/repository-wire-builder.js";
 import { T, T as TS, TT } from "../../../generator/typescript/ts-symbols.js";
+import { servesDerivedRoute } from "../../../ir/plan/derived-surface.js";
 import {
   type GatheredSource,
   type ProducerReadContract,
@@ -76,6 +77,7 @@ import {
 } from "../../../ir/util/reachable-types.js";
 import { mapExprChildren, walkExprDeep } from "../../../ir/util/walk.js";
 import { wireCode, wireFixedDetail, wireStatus, wireTitle } from "../../../ir/util/wire-policy.js";
+import { API_BASE_PATH } from "../../../util/api-base.js";
 import { plural, snake } from "../../../util/naming.js";
 import { routeSegmentFor } from "../../../util/storage-names.js";
 import { wireToDomainExpr, zodFor } from "./routes-builder.js";
@@ -420,6 +422,8 @@ export function buildQueryProjectionsFile(
   lines.push("");
 
   for (const p of projections) {
+    // Mounted only where the deployable serves it (`servesDerivedRoute`).
+    if (!servesDerivedRoute(ctx, "get", `${API_BASE_PATH}/projections/${snake(p.name)}`)) continue;
     lines.push(
       ...emitQueryProjectionRoute(
         p,

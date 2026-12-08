@@ -36,7 +36,7 @@ import {
 import { contextForDeployable } from "../ir/enrich/builtin-hosting.js";
 import { createRequestRecord } from "../ir/plan/create-request.js";
 import { createRequestRequiredNames } from "../ir/plan/create-request-required.js";
-import { mountedSurfaceView } from "../ir/plan/derived-surface.js";
+import { mountedSurfaceView, servesDerivedRoute } from "../ir/plan/derived-surface.js";
 import { orgContextDeclared } from "../ir/plan/entry-rules.js";
 import { anonymousRoutes, entrySurface, requiresSignIn } from "../ir/plan/entry-surface.js";
 import { eventStreamUnionAggregate } from "../ir/plan/event-stream.js";
@@ -710,7 +710,8 @@ function workflowRoutes(
 ): void {
   const base = `${API_BASE_PATH}/workflows`;
   for (const wf of ctx.workflows) {
-    if (workflowEmitsCommandRoute(wf)) {
+    const wfPath = `${base}/${snake(wf.name)}`;
+    if (workflowEmitsCommandRoute(wf) && servesDerivedRoute(ctx, "post", wfPath)) {
       const name = reqName({ kind: "workflow", workflow: wf.name });
       doc.schemas.set(
         name,
@@ -736,7 +737,7 @@ function workflowRoutes(
           200: { description: "OK", content: json(schemaFor(result.type, "response", doc.used)) },
         };
       for (const st of workflowRouteErrorStatuses(wf, ctx)) responses[st] ??= problem(st);
-      addOperation(doc, `${base}/${snake(wf.name)}`, "post", {
+      addOperation(doc, wfPath, "post", {
         tags: ["workflows"],
         operationId: camelId(opWorkflow(wf.name)),
         requestBody: {
@@ -753,21 +754,23 @@ function workflowRoutes(
         200: { description: "OK", content: json(ref(SCHEMA_NAMES.instanceListResponse(wf.name))) },
       };
       for (const st of statuses.list) list[st] = problem(st);
-      addOperation(doc, `${base}/${snake(wf.name)}/instances`, "get", {
-        tags: ["workflows"],
-        operationId: camelId(opWorkflowInstances(wf.name)),
-        responses: list,
-      });
+      if (servesDerivedRoute(ctx, "get", `${wfPath}/instances`))
+        addOperation(doc, `${wfPath}/instances`, "get", {
+          tags: ["workflows"],
+          operationId: camelId(opWorkflowInstances(wf.name)),
+          responses: list,
+        });
       const one: Record<string, Schema> = {
         200: { description: "OK", content: json(ref(SCHEMA_NAMES.instanceResponse(wf.name))) },
       };
       for (const st of statuses.byId) one[st] = problem(st);
-      addOperation(doc, `${base}/${snake(wf.name)}/instances/{id}`, "get", {
-        tags: ["workflows"],
-        operationId: camelId(opWorkflowInstanceById(wf.name)),
-        parameters: [{ name: "id", in: "path", required: true, schema: UUID }],
-        responses: one,
-      });
+      if (servesDerivedRoute(ctx, "get", `${wfPath}/instances/{id}`))
+        addOperation(doc, `${wfPath}/instances/{id}`, "get", {
+          tags: ["workflows"],
+          operationId: camelId(opWorkflowInstanceById(wf.name)),
+          parameters: [{ name: "id", in: "path", required: true, schema: UUID }],
+          responses: one,
+        });
     }
   }
 }
@@ -790,22 +793,28 @@ function projectionRoutes(ctx: EnrichedBoundedContextIR, doc: Document): void {
         200: { description: "OK", content: json(ref(SCHEMA_NAMES.listResponse(p.name))) },
       };
       for (const st of statuses.list) list[st] = problem(st);
-      addOperation(doc, `${base}/${snake(p.name)}`, "get", {
-        tags: ["projections"],
-        operationId: camelId(opProjectionList(T)),
-        responses: list,
-      });
+      if (servesDerivedRoute(ctx, "get", `${base}/${snake(p.name)}`))
+        addOperation(doc, `${base}/${snake(p.name)}`, "get", {
+          tags: ["projections"],
+          operationId: camelId(opProjectionList(T)),
+          responses: list,
+        });
       const one: Record<string, Schema> = {
         200: { description: "OK", content: json(ref(`${T}Response`)) },
       };
       for (const st of statuses.byKey) one[st] = problem(st);
-      addOperation(doc, `${base}/${snake(p.name)}/{key}`, "get", {
-        tags: ["projections"],
-        operationId: camelId(opProjectionGet(T)),
-        parameters: [{ name: "key", in: "path", required: true, schema: { type: "string" } }],
-        responses: one,
-      });
-    } else if (isQueryTimeProjection(p) && p.query?.source) {
+      if (servesDerivedRoute(ctx, "get", `${base}/${snake(p.name)}/{key}`))
+        addOperation(doc, `${base}/${snake(p.name)}/{key}`, "get", {
+          tags: ["projections"],
+          operationId: camelId(opProjectionGet(T)),
+          parameters: [{ name: "key", in: "path", required: true, schema: { type: "string" } }],
+          responses: one,
+        });
+    } else if (
+      isQueryTimeProjection(p) &&
+      p.query?.source &&
+      servesDerivedRoute(ctx, "get", `${base}/${snake(p.name)}`)
+    ) {
       const row = queryRowSchema(p.wireShape ?? [], doc);
       // A whole-table aggregation answers its one row; any other read a list of rows.
       if (wholeTableAggregates(p)) doc.schemas.set(`${T}Response`, row);
@@ -846,13 +855,14 @@ function historyRoutes(ctx: EnrichedBoundedContextIR, doc: Document): void {
   for (const agg of ctx.aggregates) {
     if (agg.isAbstract) continue;
     const find = ctx.repositories.find((r) => r.aggregateName === agg.name)?.historyFind;
-    if (!find) continue;
+    const path = `${API_BASE_PATH}/${aggregateSegment(agg.name)}/{id}/history`;
+    if (!find || !servesDerivedRoute(ctx, "get", path)) continue;
     auditSchemas(doc);
     const responses: Record<string, Schema> = {
       200: { description: "OK", content: json({ type: "array", items: ref("AuditEntry") }) },
     };
     for (const st of historyRouteStatuses(find, ctx)) responses[st] = problem(st);
-    addOperation(doc, `${API_BASE_PATH}/${aggregateSegment(agg.name)}/{id}/history`, "get", {
+    addOperation(doc, path, "get", {
       tags: [routeSegmentFor(agg.name)],
       operationId: camelId(opFind(agg.name, "history")),
       parameters: [{ name: "id", in: "path", required: true, schema: UUID }],

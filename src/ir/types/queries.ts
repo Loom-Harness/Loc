@@ -171,8 +171,17 @@ export function workflowCanAnswerNotFound(
     // Producer 1 — the statement form.  Deep, so a read inside a `for-each`
     // body or an `if-let` branch counts; a hand-rolled recursion here is the
     // drifting copy `ir/util/walk.ts` exists to prevent.
+    // A history or event-stream read answers not-found for a row the caller
+    // cannot reach (it is read through the entity read), and a keyed instance
+    // or projection-row read for an absent key.
     walkWorkflowStmtsDeep(top, (s) => {
-      if ((s.kind === "repo-let" && s.returnType.kind !== "optional") || s.kind === "not-found")
+      if (
+        (s.kind === "repo-let" && s.returnType.kind !== "optional") ||
+        s.kind === "not-found" ||
+        s.kind === "history-let" ||
+        s.kind === "event-stream-let" ||
+        ((s.kind === "instance-let" || s.kind === "projection-let") && s.read.op === "one")
+      )
         canNotFound = true;
     });
     // Producer 2 — the expression form (a `reading` domain service's own

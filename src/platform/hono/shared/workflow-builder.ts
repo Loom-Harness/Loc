@@ -77,6 +77,7 @@ import {
   tsNotFoundThrow,
   tsRuleParams,
 } from "../../../generator/typescript/wire-policy-ts.js";
+import { servesDerivedRoute } from "../../../ir/plan/derived-surface.js";
 import { apiCallSteps, EFFECT_KEY_HEADER } from "../../../ir/plan/effect-key.js";
 import {
   type BodyGatePlan,
@@ -186,6 +187,7 @@ import {
   emitsCommandRoute,
 } from "../../../ir/util/workflow-command-route.js";
 import { type WriteScopeContext, writeScopeContext } from "../../../ir/util/write-scope-guards.js";
+import { API_BASE_PATH } from "../../../util/api-base.js";
 import {
   OUTBOX_PURGE_INTERVAL_SECONDS,
   OUTBOX_RETENTION_DEFAULT_DAYS,
@@ -645,8 +647,21 @@ export function buildWorkflowsFile(
     body.push(...emitInstanceReaders(wf, usingMikro), "");
   }
 
-  const hasHttpRoutes =
-    ctx.workflows.some(emitsCommandRoute) || ctx.workflows.some((w) => !!w.instanceWireShape);
+  // A derived workflow route is mounted only where the deployable serves it
+  // (`servesDerivedRoute`): an api covers the context and no explicit route
+  // owns the slot.
+  const served = (wf: WorkflowIR, method: string, sub: string): boolean =>
+    servesDerivedRoute(ctx, method, `${API_BASE_PATH}/workflows/${snake(wf.name)}${sub}`);
+  const commandRouted = (wf: WorkflowIR): boolean =>
+    emitsCommandRoute(wf) && served(wf, "post", "");
+  const instanceRoutes = (wf: WorkflowIR) => ({
+    list: !!wf.instanceWireShape && served(wf, "get", "/instances"),
+    byId: !!wf.instanceWireShape && served(wf, "get", "/instances/{id}"),
+  });
+  const hasHttpRoutes = ctx.workflows.some((w) => {
+    const inst = instanceRoutes(w);
+    return commandRouted(w) || inst.list || inst.byId;
+  });
   // A step that fails answers the failure's own problem plus the step's name;
   // the helpers carry the step through to the file's one `onError`.
   const hasSteps = ctx.workflows.some((w) => hasSendOrStep(workflowBodyStmts(w)));
@@ -674,7 +689,7 @@ export function buildWorkflowsFile(
   body.push("");
 
   for (const wf of ctx.workflows) {
-    if (!emitsCommandRoute(wf)) continue;
+    if (!commandRouted(wf)) continue;
     body.push(
       ...emitWorkflowRoute(
         wf,
@@ -699,9 +714,12 @@ export function buildWorkflowsFile(
   // Driven off `instanceWireShape` independently of the command route — an
   // event-triggered-only saga still has instances to observe.
   for (const wf of ctx.workflows) {
-    if (!wf.instanceWireShape) continue;
+    const routes = instanceRoutes(wf);
+    if (!routes.list && !routes.byId) continue;
     body.push(
-      ...emitInstanceRoutes(wf, workflowInstanceRouteStatuses(wf, ctx)).map((l) => `  ${l}`),
+      ...emitInstanceRoutes(wf, workflowInstanceRouteStatuses(wf, ctx), routes).map(
+        (l) => `  ${l}`,
+      ),
     );
     body.push("");
   }
@@ -2005,6 +2023,8 @@ function emitInstanceRoutes(
   wf: WorkflowIR,
   /** The declared statuses of the two reads (`read-route-status.ts`). */
   statuses: { readonly list: readonly number[]; readonly byId: readonly number[] },
+  /** Which of the two reads the deployable serves (`servesDerivedRoute`). */
+  routes: { readonly list: boolean; readonly byId: boolean },
 ): string[] {
   const T = DOMAIN_NAMES.ts.type(wf.name);
   // The instance-READ gate (`workflow X requires <expr>`).  Both routes below
@@ -2030,7 +2050,8 @@ function emitInstanceRoutes(
   const problemLine = (status: number): string =>
     `      ${status}: { description: ${JSON.stringify(reasonPhrase(status))}, content: { "application/problem+json": { schema: ${TS.ProblemDetails} } } },`;
   const slug = snake(wf.name);
-  const out: string[] = [];
+  const all: string[] = [];
+  let out: string[] = [];
   // List.
   out.push(`app.openapi(`);
   out.push(`  createRoute({`);
@@ -2050,6 +2071,8 @@ function emitInstanceRoutes(
   out.push(`    return httpCtx.json(await ${instancesReaderName(wf)}(db), 200);`);
   out.push(`  },`);
   out.push(`);`);
+  if (routes.list) all.push(...out);
+  out = [];
   // By correlation id.
   out.push(`app.openapi(`);
   out.push(`  createRoute({`);
@@ -2079,7 +2102,8 @@ function emitInstanceRoutes(
   out.push(`    return httpCtx.json(row, 200);`);
   out.push(`  },`);
   out.push(`);`);
-  return out;
+  if (routes.byId) all.push(...out);
+  return all;
 }
 
 /** Deterministic handler-function name for an event subscription —

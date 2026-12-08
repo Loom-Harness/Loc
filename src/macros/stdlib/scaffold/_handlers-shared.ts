@@ -27,6 +27,7 @@ import type {
   HttpMethod,
   Operation,
   Parameter,
+  Projection,
   Property,
   Repository,
   TypeAtom,
@@ -39,11 +40,15 @@ import {
   isDestroy,
   isOperation,
   isPayloadDecl,
+  isProjection,
+  isProjectionOn,
+  isProperty,
   isQueryHandler,
   isRepository,
 } from "../../../language/generated/ast.js";
 import { originOf } from "../../../language/macro-origin.js";
 import { gatesReadRepository, hasPermissionQuery } from "../../../language/op-gate-params.js";
+import { aggregateServesHistory } from "../../../util/audit-ast.js";
 import { plural, snake, upperFirst } from "../../../util/naming.js";
 import { routeSegmentFor } from "../../../util/storage-names.js";
 import { createInputProperties } from "../../api/index.js";
@@ -268,6 +273,17 @@ export function scaffoldNameConflicts(ctx: BoundedContext): ScaffoldNameConflict
     claim(canRecordName(op.name, agg.name), target);
   }
   if (queries.length > 0) claim(CAN_RESULT, "the answer of the permission queries");
+  for (const { agg } of historyReadTargets(ctx)) {
+    const target = `the history read of ${agg.name}`;
+    claim(historyHandlerName(agg.name), target);
+    claim(queryRecordName(historyHandlerName(agg.name)), target);
+  }
+  for (const { projection } of projectionReadTargets(ctx)) {
+    const target = `the reads of projection ${projection.name}`;
+    claim(projectionListHandlerName(projection.name), target);
+    claim(projectionGetHandlerName(projection.name), target);
+    claim(queryRecordName(projectionGetHandlerName(projection.name)), target);
+  }
   return out;
 }
 
@@ -553,3 +569,58 @@ function isUnservedUnion(result: TypeRef | undefined, errors: ReadonlySet<string
 export function routeSlotOf(method: string, path: string): string {
   return `${method.toLowerCase()} ${path.replace(/\{\w+\}/g, "{}")}`;
 }
+
+/** Every served aggregate whose repository carries the history read
+ *  (`aggregateServesHistory`).  The scaffold reads the trail with
+ *  `Orders.history(id)` and routes it at `GET /orders/{id}/history`. */
+export function historyReadTargets(
+  ctx: BoundedContext,
+): readonly { readonly agg: Aggregate; readonly repo: Repository }[] {
+  return partitionAggregates(ctx).served.filter(({ agg }) => aggregateServesHistory(agg));
+}
+
+/** `Get<Agg>History` — the history read's handler name. */
+export function historyHandlerName(aggName: string): string {
+  return `Get${upperFirst(aggName)}History`;
+}
+
+/** `/<coll>/{id}/history` — the history read's route path. */
+export function historyRoutePath(aggName: string): string {
+  return `${collectionPath(aggName)}/{${ID_PARAM}}/history`;
+}
+
+/** Every folded projection of the context (a `keyed by` key and an `on`
+ *  fold), with its key property.  Its rows are read with `P.all()` and
+ *  `P.get(key)`; a query-time projection has no handler read and keeps its
+ *  derived route. */
+export function projectionReadTargets(
+  ctx: BoundedContext,
+): readonly { readonly projection: Projection; readonly key: Property }[] {
+  const out: { projection: Projection; key: Property }[] = [];
+  for (const projection of (ctx.members ?? []).filter(isProjection)) {
+    if ((projection.params ?? []).length > 0) continue;
+    if (!projection.members.some(isProjectionOn)) continue;
+    const key = projection.members.filter(isProperty).find((m) => m.name === projection.key);
+    if (key?.type) out.push({ projection, key });
+  }
+  return out;
+}
+
+/** `List<P>` — a folded projection's list read. */
+export function projectionListHandlerName(name: string): string {
+  return `List${upperFirst(name)}`;
+}
+
+/** `Get<P>` — a folded projection's by-key read. */
+export function projectionGetHandlerName(name: string): string {
+  return `Get${upperFirst(name)}`;
+}
+
+/** `/projections/<p>` — a folded projection's list route path; its by-key read
+ *  is `<path>/{key}`. */
+export function projectionRoutePath(name: string): string {
+  return `/projections/${snake(name)}`;
+}
+
+/** The path parameter (and record field) a by-key projection read binds. */
+export const PROJECTION_KEY_PARAM = "key";
