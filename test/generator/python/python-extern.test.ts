@@ -3,6 +3,7 @@ import * as path from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../../_helpers/generate.js";
+import { pyFile } from "../../_helpers/python-layout.js";
 
 // ---------------------------------------------------------------------------
 // Python backend — extern operations (extern (b) Phase 2, docs/extern.md).
@@ -34,7 +35,7 @@ async function build() {
 describe("python extern operations", () => {
   it("aggregate exposes the extern op as a real method that delegates to the hook", async () => {
     const files = await build();
-    const domain = files.get("api/app/domain/order.py")!;
+    const domain = pyFile(files, "api/app/domain/order.py")!;
     // A real `<op>` method (not a `check_<op>` precondition-only shim).
     expect(domain).toContain("def confirm(self) -> None:");
     expect(domain).toContain("def flag(self, score: int) -> None:");
@@ -43,7 +44,7 @@ describe("python extern operations", () => {
     // The op body: preconditions → hook call → invariants re-run.
     expect(domain).toContain("order_extern.confirm(self)");
     expect(domain).toContain("order_extern.flag(self, score)");
-    expect(domain).toContain("from app.domain.extern import order_extern");
+    expect(domain).toMatch(/from app\.\w+\.extern import [^\n]*\border_extern\b/);
     // Invariants re-run after the hook mutates (§3c).
     const confirmBody = domain.slice(
       domain.indexOf("def confirm(self)"),
@@ -60,7 +61,7 @@ describe("python extern operations", () => {
 
   it("aggregate mints NO per-field setters — fields stay private (encapsulation)", async () => {
     const files = await build();
-    const domain = files.get("api/app/domain/order.py")!;
+    const domain = pyFile(files, "api/app/domain/order.py")!;
     expect(domain).not.toContain(".setter");
     expect(domain).not.toContain("@status.setter");
     // `raise_event` stays (the hook's event API); the public `assert_invariants`
@@ -71,7 +72,7 @@ describe("python extern operations", () => {
 
   it("scaffold-once hook module: marker + loud NotImplementedError stubs, no import cycle", async () => {
     const files = await build();
-    const hook = files.get("api/app/domain/extern/order_extern.py")!;
+    const hook = pyFile(files, "api/app/domain/extern/order_extern.py")!;
     // Preserved-across-regen marker on line 1 (src/util/scaffold-once.ts).
     expect(hook.split("\n")[0]).toContain("This file is yours");
     // One raising stub per extern op — loud, mirroring the Elixir analog.
@@ -83,14 +84,14 @@ describe("python extern operations", () => {
     // TYPE_CHECKING-only (no runtime cycle).
     expect(hook).toContain("from __future__ import annotations");
     expect(hook).toContain("if TYPE_CHECKING:");
-    expect(hook).toContain("    from app.domain.order import Order");
+    expect(hook).toMatch(/ {4}from app\.\w+\.domain import [^\n]*\bOrder\b/);
     // The extern package is a real module.
-    expect(files.get("api/app/domain/extern/__init__.py")).toBe("");
+    expect(pyFile(files, "api/app/domain/extern/__init__.py")).toBe("");
   });
 
   it("route drives the op like any other operation — no registry dispatch", async () => {
     const files = await build();
-    const routes = files.get("api/app/http/order_routes.py")!;
+    const routes = pyFile(files, "api/app/http/order_routes.py")!;
     expect(routes).toContain("found.confirm()");
     expect(routes).toContain("found.flag(");
     // None of the deleted injected-handler apparatus survives.
@@ -103,12 +104,12 @@ describe("python extern operations", () => {
   it("deleted apparatus: no handlers module, no boot verify, no ExternHandlerError", async () => {
     const files = await build();
     // The old typed-registry module is gone.
-    expect(files.get("api/app/domain/order_handlers.py")).toBeUndefined();
+    expect(pyFile(files, "api/app/domain/order_handlers.py")).toBeUndefined();
     // No boot-time registration verify in the lifespan.
-    expect(files.get("api/app/main.py")!).not.toContain("extern_handlers_registered");
+    expect(pyFile(files, "api/app/main.py")!).not.toContain("extern_handlers_registered");
     // The 500-wrapping error type is deleted (not shared with Phase 1).
-    expect(files.get("api/app/domain/errors.py")!).not.toContain("ExternHandlerError");
-    expect(files.get("api/app/http/problem.py")!).not.toContain("ExternHandlerError");
+    expect(pyFile(files, "api/app/domain/errors.py")!).not.toContain("ExternHandlerError");
+    expect(pyFile(files, "api/app/http/problem.py")!).not.toContain("ExternHandlerError");
   });
 
   it("extern-less aggregates emit no hook module and no setters", async () => {
@@ -118,8 +119,8 @@ describe("python extern operations", () => {
     );
     expect(source).not.toMatch(/operation \w+\([^)]*\) extern/);
     const files = await generateSystemFiles(source);
-    expect(files.get("api/app/domain/extern/order_extern.py")).toBeUndefined();
-    const domain = files.get("api/app/domain/order.py")!;
+    expect(pyFile(files, "api/app/domain/extern/order_extern.py")).toBeUndefined();
+    const domain = pyFile(files, "api/app/domain/order.py")!;
     expect(domain).not.toContain(".setter");
     expect(domain).not.toContain("def raise_event");
   });

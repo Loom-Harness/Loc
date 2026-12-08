@@ -10,6 +10,7 @@
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../../_helpers/generate.js";
 import { parseString } from "../../_helpers/index.js";
+import { pyFile } from "../../_helpers/python-layout.js";
 
 const DOMAIN = "api/app/domain/product.py";
 const REPO = "api/app/db/repositories/product_repository.py";
@@ -39,7 +40,7 @@ system Shop {
   deployable api { platform: python, contexts: [Catalog], dataSources: [catalogState], serves: CatalogApi, port: 4000 }
 }
 `;
-    const repo = (await build(src)).get(REPO)!;
+    const repo = pyFile(await build(src), REPO)!;
     expect(repo).toBeDefined();
     expect(repo).toContain("select(ProductRow).where((ProductRow.name == q.strip()))");
   });
@@ -136,7 +137,7 @@ system Shop {
   });
 
   it("renders abs/min/floor/ceil keeping the receiver type", async () => {
-    const domain = (await build(SRC_A3)).get(DOMAIN)!;
+    const domain = pyFile(await build(SRC_A3), DOMAIN)!;
     expect(domain).toContain("abs(self._qty)");
     expect(domain).toContain("min(self._qty, 5)");
     expect(domain).toContain("min(self._price, self._cap)");
@@ -145,13 +146,13 @@ system Shop {
   });
 
   it("threads the math + Decimal imports through the domain module header", async () => {
-    const domain = (await build(SRC_A3)).get(DOMAIN)!;
+    const domain = pyFile(await build(SRC_A3), DOMAIN)!;
     expect(domain).toContain("import math");
     expect(domain).toContain("from decimal import Decimal");
   });
 
   it("renders queryable math as func.round/least in the criterion where-clauses", async () => {
-    const repo = (await build(SRC_A3)).get(REPO)!;
+    const repo = pyFile(await build(SRC_A3), REPO)!;
     expect(repo).toContain("select(ProductRow).where((func.round(ProductRow.price, 2) == q))");
     expect(repo).toContain("select(ProductRow).where((func.round(ProductRow.weight) == q))");
     expect(repo).toContain("select(ProductRow).where((func.least(ProductRow.qty, 5) == q))");
@@ -159,7 +160,7 @@ system Shop {
   });
 
   it("renders a value-side decimal.round (param receiver) as host Python and imports Decimal", async () => {
-    const repo = (await build(SRC_A3)).get(REPO)!;
+    const repo = pyFile(await build(SRC_A3), REPO)!;
     expect(repo).toContain(
       '(ProductRow.weight == float(Decimal(str(q)).quantize(Decimal(1).scaleb(-(1)), rounding="ROUND_HALF_UP")))',
     );

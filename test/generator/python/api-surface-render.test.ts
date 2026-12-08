@@ -21,6 +21,7 @@ import {
 } from "../../../src/ir/util/api-surface.js";
 import { generateSystemFiles } from "../../_helpers/generate.js";
 import { buildLoomModel } from "../../_helpers/ir.js";
+import { pyFile } from "../../_helpers/python-layout.js";
 
 /** Same surface as the dotnet fidelity fixture, plus an ERROR-PAYLOAD absence
  *  union find (`byRef`) — python's union arm is a SEPARATE emitter path from
@@ -69,9 +70,9 @@ function normalisePath(p: string): string {
 
 /** The routes module + its full mount prefix, read from the emitted source. */
 function routerSource(files: Map<string, string>): { src: string; prefix: string } {
-  const src = [...files].find(([p]) => p.endsWith("order_routes.py"))?.[1] ?? "";
-  const main = [...files].find(([p]) => p.endsWith("app/main.py"))?.[1] ?? "";
-  const mount = main.match(/include_router\(\s*order_router[^)]*prefix\s*=\s*"([^"]*)"/)?.[1] ?? "";
+  const src = pyFile(files, "order_routes.py") ?? "";
+  const main = pyFile(files, "app/main.py") ?? "";
+  const mount = main.match(/include_router\(\s*\w+_router[^)]*prefix\s*=\s*"([^"]*)"/)?.[1] ?? "";
   return {
     src,
     prefix: `${mount}${src.match(/APIRouter\([^)]*prefix\s*=\s*"([^"]*)"/)?.[1] ?? ""}`,

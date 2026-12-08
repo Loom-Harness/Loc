@@ -18,8 +18,9 @@
 
 import { describe, expect, it } from "vitest";
 import { validateLoomModel } from "../../src/ir/validate/validate.js";
-import { generateSystemFiles } from "../_helpers/index.js";
+import { generateSystemFilesPyRoles as generateSystemFiles } from "../_helpers/index.js";
 import { buildLoomModel } from "../_helpers/ir.js";
+import { pyClass } from "../_helpers/python-layout.js";
 import { platformSource } from "../fixtures/corpus/backends.js";
 
 const source = (platform: string, shape = ""): string => `system Desk {
@@ -184,7 +185,7 @@ describe("dotnet / python — the reference shapes stay per-aggregate and self-b
     expect(ticket).toMatch(
       /def _stamp_on_create\(self[^)]*\) -> None:\s+self\._due_at = [^\n]*self\.sla_hours\(\)/,
     );
-    expect(find(files, /domain\/note\.py$/)).not.toContain("_due_at");
+    expect(pyClass(find(files, /domain\/note\.py$/), "Note")).not.toContain("_due_at");
   });
 });
 

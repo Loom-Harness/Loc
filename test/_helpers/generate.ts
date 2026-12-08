@@ -30,6 +30,7 @@ import {
   renameDeployable,
 } from "./backend-system.js";
 import { extractErrors, parseString } from "./parse.js";
+import { withLegacyPyPaths } from "./python-layout.js";
 import { overridesBeside, overridesOf } from "./source-overrides.js";
 
 export { HONO_PINS };
@@ -148,6 +149,16 @@ export async function generateSystemFiles(
   );
 }
 
+/** {@link generateSystemFiles}, with every python deployable also listed under
+ *  the flat-layout paths the context-first tree replaced (see
+ *  `withLegacyPyPaths`): for a test that reads a module by its role. */
+export async function generateSystemFilesPyRoles(
+  source: string,
+  options: GenerateSystemOptions = {},
+): Promise<Map<string, string>> {
+  return withLegacyPyPaths(await generateSystemFiles(source, options));
+}
+
 /**
  * One model, shown on several backends.  A context belongs to exactly one
  * deployable, so a fixture that compares backends declares ONE backend
@@ -174,6 +185,17 @@ export async function generateSystemFilesOnBackends(
     }
   }
   return merged;
+}
+
+/** {@link generateSystemFilesOnBackends} with the python flat-layout role paths
+ *  (see `withLegacyPyPaths`). */
+export async function generateSystemFilesOnBackendsPyRoles(
+  source: string,
+  deployable: string,
+  names: Partial<Record<AnyBackendPlatform, string>>,
+  options: GenerateSystemOptions = {},
+): Promise<Map<string, string>> {
+  return withLegacyPyPaths(await generateSystemFilesOnBackends(source, deployable, names, options));
 }
 
 /** `options` carrying the source-language text of the translator tree beside the

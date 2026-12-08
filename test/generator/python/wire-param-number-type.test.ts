@@ -23,6 +23,7 @@
 
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../../_helpers/generate.js";
+import { pyFile, pyHas } from "../../_helpers/python-layout.js";
 
 const src = `
 system S {
@@ -71,9 +72,9 @@ async function files(): Promise<Map<string, string>> {
 
 async function file(suffix: string): Promise<string> {
   const all = await files();
-  const key = [...all.keys()].find((k) => k.endsWith(suffix));
+  const key = pyHas(all, suffix) ? suffix : undefined;
   expect(key, `${suffix} not emitted`).toBeDefined();
-  return all.get(key as string) as string;
+  return pyFile(all, key!) as string;
 }
 
 /** The `async def …(…)` signature of one route function. */

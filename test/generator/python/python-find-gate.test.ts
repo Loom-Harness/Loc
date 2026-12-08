@@ -7,6 +7,7 @@
 
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../../_helpers/generate.js";
+import { pyFile } from "../../_helpers/python-layout.js";
 
 function src(readGate: string): string {
   return `system Acme {
@@ -25,8 +26,8 @@ function src(readGate: string): string {
 
 async function emitted(readGate: string): Promise<{ handler: string; routes: string }> {
   const files = await generateSystemFiles(src(readGate));
-  const handler = files.get("api/app/application/get_ticket_by_subject.py");
-  const routes = files.get("api/app/http/api_routes.py");
+  const handler = pyFile(files, "api/app/application/get_ticket_by_subject.py");
+  const routes = pyFile(files, "api/app/http/api_routes.py");
   expect(handler, "get_ticket_by_subject.py not emitted").toBeDefined();
   expect(routes, "api_routes.py not emitted").toBeDefined();
   expect(routes).toContain(
@@ -39,7 +40,7 @@ describe("python single-row read gate (policy read)", () => {
   it("emits a 403 ForbiddenError gate before the query", async () => {
     const { handler } = await emitted('requires currentUser.role == "agent"');
     expect(handler).toContain(
-      "from app.domain.errors import AggregateNotFoundError, ForbiddenError",
+      "from app.kernel.errors import AggregateNotFoundError, ForbiddenError",
     );
     expect(handler).toContain('    if not (current_user.role == "agent"):');
     expect(handler).toContain(

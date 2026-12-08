@@ -696,7 +696,7 @@ export const LOCATORS: Record<VariantId, Locator> = {
 
   // ── FastAPI + SQLAlchemy ──────────────────────────────────────────────────
   // Relational conjuncts are SESSION-level: one `do_orm_execute` hook
-  // (`app/db/read_scope.py`) adds them to every ORM SELECT as
+  // (`app/host/read_scope.py`) adds them to every ORM SELECT as
   // `with_loader_criteria`, a TPH subtype's own ones hosted on the root and
   // guarded by `kind`.  So a site carries one iff the hook hosts it for the
   // aggregate AND the site does not lift it — a read's `ignoring`
@@ -880,9 +880,9 @@ interface PyHookCriterion {
 }
 
 /** The criteria the hook's `_<table>_scope` adds — read off the emitted
- *  `app/db/read_scope.py`, so a mutation of the hook is what the census sees. */
+ *  `app/host/read_scope.py`, so a mutation of the hook is what the census sees. */
 function pyHookCriteria(agg: AggFacts, files: ReadonlyMap<string, string>): PyHookCriterion[] {
-  const scope = [...files].find(([p]) => p.endsWith("/app/db/read_scope.py"))?.[1];
+  const scope = [...files].find(([p]) => p.endsWith("/app/host/read_scope.py"))?.[1];
   if (!scope) return [];
   const lines = scope.split("\n");
   const start = lines.indexOf(

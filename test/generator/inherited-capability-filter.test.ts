@@ -16,6 +16,7 @@ import { inlineDapperScope } from "../_helpers/dapper-scope.js";
 import { inlineDrizzleScope } from "../_helpers/drizzle-scope.js";
 import { ectoScope } from "../_helpers/ecto-scope.js";
 import { generateSystemFilesUnchecked } from "../_helpers/index.js";
+import { pyFile } from "../_helpers/python-layout.js";
 import { platformSource } from "../fixtures/corpus/backends.js";
 
 type Layout = "sharedTable" | "ownTable";
@@ -56,6 +57,10 @@ async function gen(platform: string, layout: Layout): Promise<Map<string, string
 }
 
 const file = (files: Map<string, string>, suffix: string): string => {
+  if (suffix.endsWith(".py")) {
+    const py = pyFile(files, suffix);
+    if (py !== undefined) return py;
+  }
   const hit = [...files].find(([p]) => p.endsWith(suffix));
   expect(hit, `${suffix} emitted`).toBeDefined();
   return hit![1];

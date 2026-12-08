@@ -117,7 +117,7 @@ function honoIdPattern(files: Map<string, string>): string {
 
 /** The same, from python's `Path(pattern=r"…")` annotation. */
 function pythonIdPattern(files: Map<string, string>): string {
-  const py = sourceFor(files, "_routes.py");
+  const py = sourceFor(files, ".py");
   const m = /Path\(pattern=r"(\^\[0-9a-fA-F\].+?\$)"/.exec(py);
   expect(m, "python's `{id}` Path carries a uuid pattern").not.toBeNull();
   return m![1];

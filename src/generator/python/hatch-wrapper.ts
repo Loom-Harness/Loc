@@ -20,8 +20,9 @@ import { requestRecordFor } from "../../ir/util/handler-contracts.js";
 import { lines } from "../../util/code-builder.js";
 import { PY_IMPORTS, pyRef } from "../_imports/python.js";
 import { LogEvents } from "../_obs/log-events.js";
-import { DOMAIN_NAMES, pythonModuleFnName } from "../_symbols/plan.js";
+import { DOMAIN_NAMES } from "../_symbols/plan.js";
 import { renderWorkflowStmtChunks } from "../_workflow/stmt-target.js";
+import { PYM, vImplCtx } from "./layout.js";
 import { PY } from "./py-symbols.js";
 import { type PyRenderContext, renderPyType } from "./render-expr.js";
 import { PY_HTTP as H, repoClassRef } from "./routes-builder.js";
@@ -30,16 +31,13 @@ import { pyWorkflowStmtTarget } from "./workflows-builder.js";
 
 type Handler = CommandHandlerIR | QueryHandlerIR;
 
-const DOMAIN_EVENT = pyRef("app.domain.events", "DomainEvent");
-const TRACER = pyRef("app.obs.tracing", "tracer");
+const DOMAIN_EVENT = pyRef(PYM.kernelEvents, "DomainEvent");
+const TRACER = pyRef(PYM.obsTracing, "tracer");
 
 /** The generated module holding the request class, the repositories and the
  *  `<Handler>Ctx` the hand-written body is typed with.  It sits apart from the
  *  dispatch module so the user-owned impl can import it without a cycle. */
-export const hatchCtxModule = (h: Handler): string =>
-  `app.application.${pythonModuleFnName(h.name)}_ctx`;
-export const hatchCtxPath = (h: Handler): string =>
-  `app/application/${pythonModuleFnName(h.name)}_ctx.py`;
+export const hatchCtxModule = (h: Handler): string => vImplCtx(h.name);
 export const hatchCtxName = (h: Handler): string => `${h.name}Ctx`;
 const hatchReposName = (h: Handler): string => `${h.name}Repositories`;
 

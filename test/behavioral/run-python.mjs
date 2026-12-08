@@ -212,7 +212,7 @@ async function runCase(c) {
     // JWT against the issuer's JWKS.  Point the backend at the in-process mock
     // issuer (OIDC_ISSUER) and forward its signed token via E2E_BEARER_TOKEN.
     // Detect from the SOURCE (backend-agnostic) — the emitted verifier path
-    // differs per backend (app/auth/oidc.py, src/…/Oidc.cs, …).
+    // differs per backend (app/platform/auth/oidc.py, src/…/Oidc.cs, …).
     const isOidc = /\n\s*auth\s*\{/.test(c.source);
     // Does this case's backend deployable enforce auth (either flavour —
     // dev stub or OIDC)?  A frontend's `auth: ui` rides its target's.

@@ -35,6 +35,7 @@ import { responseMaskPlan, responseWireFor } from "../../ir/util/response-wire.j
 import { defaultSortOrder } from "../../ir/util/sortable-fields.js";
 import { ROW_VERSION_COLUMN } from "../../util/row-version.js";
 import { pyGuardedSaveTail } from "./guarded-save-py.js";
+import { authModule, PYM, vAgg, vRow } from "./layout.js";
 import { pyRefAdmissionHelper, pyRefAdmissionLines } from "./ref-admission.js";
 import {
   deleteGuardParams,
@@ -110,10 +111,10 @@ import { renderPyExpr, renderPyType } from "./render-expr.js";
 // event-sourced builders.  A repository module's import block is derived from
 // the markers that survive into its text (`PY_IMPORTS`), never predicated.
 const sa = (name: string): string => pyRef("sqlalchemy", name);
-const authUser = (name: string): string => pyRef("app.auth.user", name);
-const errors = (name: string): string => pyRef("app.domain.errors", name);
-const obsLog = (name: string): string => pyRef("app.obs.log", name);
-const wire = (name: string): string => pyRef("app.db.wire", name);
+const authUser = (name: string): string => pyRef(authModule("user"), name);
+const errors = (name: string): string => pyRef(PYM.errors, name);
+const obsLog = (name: string): string => pyRef(PYM.obsLog, name);
+const wire = (name: string): string => pyRef(PYM.dbWire, name);
 const N = DOMAIN_NAMES.python;
 export const R = {
   select: sa("select"),
@@ -128,39 +129,37 @@ export const R = {
   User: authUser("User"),
   current_user: authUser("current_user"),
   require_current_user: authUser("require_current_user"),
-  AuditRecordRow: pyRef("app.db.audit", "AuditRecordRow"),
-  audit_actor: pyRef("app.db.audit", "audit_actor"),
-  ProvenanceRecord: pyRef("app.db.provenance", "ProvenanceRecord"),
+  AuditRecordRow: pyRef(PYM.dbAudit, "AuditRecordRow"),
+  audit_actor: pyRef(PYM.dbAudit, "audit_actor"),
+  ProvenanceRecord: pyRef(PYM.dbProvenance, "ProvenanceRecord"),
   iso: wire("iso"),
   money_str: wire("money_str"),
   required: wire("required"),
   AggregateNotFoundError: errors("AggregateNotFoundError"),
   ConcurrencyError: errors("ConcurrencyError"),
-  DomainEvent: pyRef("app.domain.events", "DomainEvent"),
-  DomainEventDispatcher: pyRef("app.domain.events", "DomainEventDispatcher"),
-  PagedResult: pyRef("app.domain.paging", "PagedResult"),
-  ProvLineage: pyRef("app.domain.provenance", "ProvLineage"),
-  drain: pyRef("app.domain.provenance", "drain"),
+  DomainEvent: pyRef(PYM.kernelEvents, "DomainEvent"),
+  DomainEventDispatcher: pyRef(PYM.events, "DomainEventDispatcher"),
+  PagedResult: pyRef(PYM.paging, "PagedResult"),
+  ProvLineage: pyRef(PYM.provenance, "ProvLineage"),
+  drain: pyRef(PYM.provenance, "drain"),
   actor_id: obsLog("actor_id"),
   correlation_id: obsLog("correlation_id"),
   parent_id: obsLog("parent_id"),
   scope_id: obsLog("scope_id"),
 } as const;
 
-/** `from app.db.schema import <Row>` — a SQLAlchemy row class. */
-export const schemaRow = (name: string): string => pyRef("app.db.schema", name);
+/** `from app.platform.db.schema import <Row>` — a SQLAlchemy row class. */
+export const schemaRow = (name: string): string => pyRef(vRow(name), name);
 
-/** `from app.domain.<snake(agg)> import <Agg>` — the aggregate class. */
-export const aggRef = (agg: { name: string }): string =>
-  pyRef(`app.domain.${N.stem(agg.name)}`, agg.name);
+/** `from <context>.domain import <Agg>` — the aggregate class. */
+export const aggRef = (agg: { name: string }): string => pyRef(vAgg(agg.name), agg.name);
 
-/** `from app.domain.<snake(agg)> import <Part>` — a part lives in its
+/** `from <context>.domain import <Part>` — a part lives in its
  *  aggregate's module. */
-export const partRef = (agg: { name: string }, part: string): string =>
-  pyRef(`app.domain.${N.stem(agg.name)}`, part);
+export const partRef = (agg: { name: string }, part: string): string => pyRef(vAgg(agg.name), part);
 
 // ---------------------------------------------------------------------------
-// Repository emission — `app/db/repositories/<snake(agg)>_repository.py`.
+// Repository emission — `<context>/repository.py`.
 //
 // Fixed shape (parity with the Hono/.NET repositories):
 //   - `find_by_id(id)` loads root + every contained collection + every
@@ -338,7 +337,7 @@ export function buildPyRepositoryFile(
   const aggVar = "aggregate";
   // Reads name the aggregate's own row class: a TPH concrete's is the mapped
   // subclass of its root's, so SQLAlchemy adds the discriminator itself.
-  // Every read restriction is the read-scope hook's (`app/db/read_scope.py`).
+  // Every read restriction is the read-scope hook's (`app/platform/db/read_scope.py`).
   const root = schemaRow(rowClassName(agg.name));
   // The WRITE-scope guard predicate (authorization) — null unless
   // the aggregate's write scope is narrower than its read scope.

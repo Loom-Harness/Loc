@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../../_helpers/generate.js";
+import { pyFile, pyHas } from "../../_helpers/python-layout.js";
 
 // ---------------------------------------------------------------------------
 // Python backend — project-shell emission (plan S2).
@@ -51,9 +52,9 @@ describe("python project shell", () => {
       "api/certs/.gitkeep",
       "api/app/__init__.py",
       "api/app/main.py",
-      "api/app/settings.py",
-      "api/app/db/__init__.py",
-      "api/app/db/engine.py",
+      "api/app/platform/settings.py",
+      "api/app/platform/db/__init__.py",
+      "api/app/platform/db/engine.py",
     ]) {
       expect(files.has(path), `missing ${path}`).toBe(true);
     }
@@ -87,12 +88,12 @@ describe("python project shell", () => {
     );
     expect(pyproject).toContain('[tool.setuptools.packages.find]\ninclude = ["app*"]\n');
     // The include names the package the app actually ships.
-    expect(files.has("api/app/main.py")).toBe(true);
+    expect(pyHas(files, "api/app/main.py")).toBe(true);
   });
 
   it("main.py exposes the app with /health and a DB-aware /ready", async () => {
     const files = await build();
-    const main = files.get("api/app/main.py")!;
+    const main = pyFile(files, "api/app/main.py")!;
     expect(main).toContain("app = FastAPI(");
     expect(main).toContain('title="PyShell"');
     expect(main).toContain("lifespan=lifespan");
@@ -106,14 +107,14 @@ describe("python project shell", () => {
 
   it("settings default the asyncpg DSN to the deployable slug database", async () => {
     const files = await build();
-    const settings = files.get("api/app/settings.py")!;
+    const settings = pyFile(files, "api/app/settings.py")!;
     expect(settings).toContain('"DATABASE_URL"');
     expect(settings).toContain("postgresql+asyncpg://postgres:postgres@localhost:5432/api");
   });
 
   it("engine.py builds the async engine + session dependency", async () => {
     const files = await build();
-    const engine = files.get("api/app/db/engine.py")!;
+    const engine = pyFile(files, "api/app/db/engine.py")!;
     expect(engine).toContain("create_async_engine(DATABASE_URL)");
     expect(engine).toContain("async_sessionmaker(engine, expire_on_commit=False)");
     expect(engine).toContain("async def get_session() -> AsyncIterator[AsyncSession]:");
@@ -142,6 +143,6 @@ describe("python project shell", () => {
       ),
     );
     expect(files.get("ops_api/pyproject.toml")!).toContain('name = "ops_api"');
-    expect(files.get("ops_api/app/settings.py")!).toContain("5432/ops_api");
+    expect(pyFile(files, "ops_api/app/settings.py")!).toContain("5432/ops_api");
   });
 });

@@ -7,6 +7,7 @@ import { type LoomDiagnostic, validateLoomModel } from "../../../src/ir/validate
 import { generateSystems, withHatchStubs } from "../../../src/system/index.js";
 import { parseString } from "../../_helpers/parse.js";
 import { overridesBeside, readWithOverrides } from "../../_helpers/source-overrides.js";
+import { withLegacyPyPaths } from "../../_helpers/python-layout.js";
 import { type Backend, PLATFORM_CLAUSE, platformSource } from "./backends.js";
 import { CORPUS } from "./manifest.js";
 
@@ -99,6 +100,16 @@ export async function generateCorpusCase(
   return withHatchStubs(
     generateSystems(model, { sourceOverrides: overridesBeside(corpusPath(featureId)) }),
   );
+}
+
+/** {@link generateCorpusCase} with the python flat-layout role paths (see
+ *  `withLegacyPyPaths`). */
+export async function generateCorpusCasePyRoles(
+  featureId: string,
+  backend: Backend,
+  persistence?: string,
+): Promise<Map<string, string>> {
+  return withLegacyPyPaths(await generateCorpusCase(featureId, backend, persistence));
 }
 
 /**

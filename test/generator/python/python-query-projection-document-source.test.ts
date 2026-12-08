@@ -18,6 +18,7 @@
 
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../../_helpers/index.js";
+import { pyFile } from "../../_helpers/python-layout.js";
 
 const SRC = `
   system S {
@@ -59,9 +60,9 @@ async function files(): Promise<Map<string, string>> {
 
 async function file(suffix: string): Promise<string> {
   const f = await files();
-  const k = [...f.keys()].find((key) => key.endsWith(suffix));
-  expect(k, `${suffix} not emitted`).toBeDefined();
-  return f.get(k!)!;
+  const text = pyFile(f, suffix);
+  expect(text, `${suffix} not emitted`).toBeDefined();
+  return text!;
 }
 
 describe("python — query-time projection over a `shape: document` source", () => {

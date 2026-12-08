@@ -54,23 +54,23 @@ describe("validator: loom.reserved-type-name", () => {
   ];
 
   for (const [keyword, decl] of KINDS) {
-    it(`refuses ${keyword} Errors (the generated module app/domain/errors.py)`, async () => {
-      const msgs = await reservedCodes(inContext(decl("Errors")));
+    it(`refuses ${keyword} Ids (the generated module <context>/ids.ts)`, async () => {
+      const msgs = await reservedCodes(inContext(decl("Ids")));
       expect(msgs, msgs.join("\n")).toHaveLength(1);
-      expect(msgs[0]).toContain(`${keyword} 'Errors'`);
-      expect(msgs[0]).toContain("app/domain/errors.py");
+      expect(msgs[0]).toContain(`${keyword} 'Ids'`);
+      expect(msgs[0]).toContain("<context>/ids.ts");
     });
   }
 
   it("refuses a root-level value object, payload and enum too", async () => {
     const msgs = await reservedCodes(`
 valueobject Promise { v: string }
-payload Paging { v: string }
+payload Ids { v: string }
 enum Record { A }
 ${inContext("")}`);
     expect(msgs.map((m) => m.split(" is named")[0]).sort()).toEqual([
       "enum 'Record'",
-      "payload 'Paging'",
+      "payload 'Ids'",
       "valueobject 'Promise'",
     ]);
   });
@@ -85,9 +85,9 @@ ${inContext("")}`);
   });
 
   it("names every target and binder of the entry", async () => {
-    const entry = RESERVED_TYPE_NAMES.find((e) => e.name === "Events");
+    const entry = RESERVED_TYPE_NAMES.find((e) => e.name === "DomainEvent");
     expect(entry?.bindings.length).toBeGreaterThan(1);
-    const [msg] = await reservedCodes(inContext("    valueobject Events { v: string }"));
+    const [msg] = await reservedCodes(inContext("    valueobject DomainEvent { v: string }"));
     for (const b of entry!.bindings) expect(msg).toContain(`${b.binder} (${b.target})`);
   });
 

@@ -19,6 +19,7 @@
 
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../../_helpers/generate.js";
+import { pyFile } from "../../_helpers/python-layout.js";
 
 const src = (home: string, geo: string): string => `
   system S {
@@ -47,9 +48,9 @@ const src = (home: string, geo: string): string => `
 async function emit(home: string, geo: string): Promise<{ repo: string; schema: string }> {
   const files = await generateSystemFiles(src(home, geo));
   const pick = (suffix: string): string => {
-    const k = [...files.keys()].find((key) => key.endsWith(suffix));
-    expect(k, `${suffix} not emitted`).toBeDefined();
-    return files.get(k!)!;
+    const f = pyFile(files, suffix);
+    expect(f, `${suffix} not emitted`).toBeDefined();
+    return f!;
   };
   return {
     repo: pick("app/db/repositories/person_repository.py"),
@@ -103,7 +104,7 @@ describe("python repository — a value object inside a value object", () => {
     expect(repo).not.toContain("row.home_geo)");
 
     // The nested VO's ctor is called, so its name must be imported.
-    expect(repo).toContain("from app.domain.value_objects import Addr, Geo");
+    expect(repo).toMatch(/from app\.\w+\.(?:contracts|domain) import Addr, Geo/);
   });
 
   it("names only columns the row model declares, on both halves", async () => {

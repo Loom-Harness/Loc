@@ -28,6 +28,7 @@ import { describe, expect, it } from "vitest";
 import { buildCreateInput } from "../../src/ir/enrich/wire-projection.js";
 import { buildLoomModel } from "../_helpers/ir.js";
 import { javaRequiredSets } from "../_helpers/java-openapi-annotations.js";
+import { pyFile } from "../_helpers/python-layout.js";
 import { platformSource } from "../fixtures/corpus/backends.js";
 
 /** One aggregate covering every reachable `= default` shape plus the bare
@@ -76,6 +77,10 @@ async function filesFor(platform: string): Promise<Map<string, string>> {
 }
 
 function fileEndingWith(files: Map<string, string>, suffix: string): string {
+  if (suffix.endsWith(".py")) {
+    const py = pyFile(files, suffix);
+    if (py !== undefined) return py;
+  }
   const key = [...files.keys()].find((k) => k.endsWith(suffix));
   expect(key, `no emitted file ending in ${suffix}`).toBeDefined();
   return files.get(key!)!;

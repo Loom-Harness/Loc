@@ -1,4 +1,4 @@
-// `app/db/read_scope.py` — every declared read restriction, applied by ONE
+// `app/host/read_scope.py` — every declared read restriction, applied by ONE
 // SQLAlchemy ORM hook rather than ANDed into each repository read.
 //
 // The restrictions are the `readScope` fact (`src/ir/enrich/read-scope.ts`):
@@ -56,18 +56,19 @@ import { refuseOutOfVocabulary } from "../_expr/target.js";
 import { PY_IMPORTS, pyRef } from "../_imports/python.js";
 import { PYTHON_RUNTIME } from "../_symbols/plan.js";
 import { lowerRestrictionToSqlAlchemy } from "./find-predicate.js";
+import { authModule, PYM, vRow } from "./layout.js";
 import { rowClassName } from "./py-columns.js";
 
 const sa = (name: string): string => pyRef("sqlalchemy", name);
 const orm = (name: string): string => pyRef("sqlalchemy.orm", name);
-const schemaRow = (name: string): string => pyRef("app.db.schema", name);
+const schemaRow = (name: string): string => pyRef(vRow(name), name);
 const COLLECTION = pyRef("collections.abc", "Collection");
 
 /** The execution option a read's `ignoring` clause rides on. */
 export const PY_IGNORING_OPTION = PYTHON_RUNTIME.ignoringOption;
 
-/** `install_read_scope` — the hook's installer, called from `app/db/__init__.py`. */
-export const PY_INSTALL_READ_SCOPE = pyRef("app.db.read_scope", "install_read_scope");
+/** `install_read_scope` — the hook's installer, called once from `app/main.py`. */
+export const PY_INSTALL_READ_SCOPE = pyRef(PYM.readScope, "install_read_scope");
 
 /** The `.execution_options(ignoring=…)` suffix a read with an `ignoring`
  *  clause carries, or "" when it carries none. */
@@ -112,7 +113,7 @@ function scopeHosts(
   return hosts;
 }
 
-/** `app/db/read_scope.py`, or null when no aggregate carries a restriction. */
+/** `app/host/read_scope.py`, or null when no aggregate carries a restriction. */
 export function buildPyReadScopeFile(
   contexts: readonly EnrichedBoundedContextIR[],
   sqlScoped: (agg: EnrichedAggregateIR) => boolean,
@@ -174,7 +175,7 @@ function renderScopeFn(h: ScopeHost): string {
   ];
   const principal = entries.some((e) => exprUsesCurrentUser(e.restriction.predicate));
   const body: string[] = [];
-  if (principal) body.push(`    user = ${pyRef("app.auth.user", "current_user")}()`);
+  if (principal) body.push(`    user = ${pyRef(authModule("user"), "current_user")}()`);
   for (const e of entries) {
     const usesPrincipal = exprUsesCurrentUser(e.restriction.predicate);
     const criterion = usesPrincipal

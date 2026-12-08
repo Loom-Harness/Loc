@@ -1821,7 +1821,7 @@ export const SEMANTICS_RULES: readonly SemanticsRule[] = [
     // Per-backend shape — each projects the declared field list explicitly,
     // the `/auth/me` projection: node `audit/actor.ts` `auditActor()`; .NET
     // `RequestContext.PrincipalJson()` over a declared-name dictionary; java a
-    // per-service `auditActor()` LinkedHashMap; python `app/db/audit.py`
+    // per-service `auditActor()` LinkedHashMap; python `app/platform/db/audit.py`
     // `audit_actor()` read by `record_audit`; elixir `Audit.record/2`'s
     // `actor/0` over the principal the Auth plug stashes.
     conforms: ["node", "dotnet", "java", "python", "elixir"],

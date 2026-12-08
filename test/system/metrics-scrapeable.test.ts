@@ -57,7 +57,7 @@ describe("a generated Prometheus job can actually scrape the generated app", () 
       from: "BYPASS_PREFIXES",
       to: "};",
     },
-    python: { file: "api/app/auth/middleware.py", from: "BYPASS", to: ")" },
+    python: { file: "api/app/host/auth_middleware.py", from: "BYPASS", to: ")" },
   };
 
   for (const [platform, site] of Object.entries(BYPASS_SITES)) {
