@@ -14,6 +14,7 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../../_helpers/generate.js";
+import { javaFile } from "../../_helpers/java-layout.js";
 
 const SRC = readFileSync("test/e2e/fixtures/java-build/resources.ddd", "utf8");
 
@@ -26,29 +27,29 @@ async function files(): Promise<Map<string, string>> {
 describe("java generator — resource clients", () => {
   it("emits one client class per consumable sourceType under <base>.resources", async () => {
     const files_ = await files();
-    const s3 = files_.get(`${ROOT}/resources/S3Resources.java`)!;
+    const s3 = javaFile(files_, `${ROOT}/resources/S3Resources.java`)!;
     expect(s3).toContain("public static void salesFilesPut(String key, Object body) {");
     expect(s3).toContain("public static String salesFilesGet(String key) {");
     expect(s3).toContain("public static String salesFilesSignedUrl(String key) {");
     expect(s3).toContain('System.getenv().getOrDefault("SALES_FILES_URL_BUCKET", "app-files")');
-    const mq = files_.get(`${ROOT}/resources/RabbitmqResources.java`)!;
+    const mq = javaFile(files_, `${ROOT}/resources/RabbitmqResources.java`)!;
     expect(mq).toContain("public static void salesJobsEnqueue(Object message) {");
     expect(mq).toContain("public static void salesJobsPublish(String topic, Object message) {");
-    const api = files_.get(`${ROOT}/resources/RestApiResources.java`)!;
+    const api = javaFile(files_, `${ROOT}/resources/RestApiResources.java`)!;
     expect(api).toContain("public static JsonNode crmGet(String path) {");
     expect(api).toContain("public static JsonNode crmPost(String path, Object body) {");
     expect(api).toContain('System.getenv().getOrDefault("CRM_URL", "http://crm:9000")');
   });
 
   it("workflow bodies dispatch resource-ops through the client classes", async () => {
-    const wf = (await files()).get(`${ROOT}/application/workflows/SalesWorkflows.java`)!;
+    const wf = javaFile(await files(), `${ROOT}/application/workflows/SalesWorkflows.java`)!;
     expect(wf).toContain('var prev = S3Resources.salesFilesGet("orders/" + name);');
     expect(wf).toContain('S3Resources.salesFilesPut("orders/" + name, name);');
     expect(wf).toContain("RabbitmqResources.salesJobsEnqueue(name);");
     expect(wf).toContain('var info = RestApiResources.crmGet("/customers");');
-    expect(wf).toContain("import com.loom.rcapi.resources.S3Resources;");
-    expect(wf).toContain("import com.loom.rcapi.resources.RabbitmqResources;");
-    expect(wf).toContain("import com.loom.rcapi.resources.RestApiResources;");
+    expect(wf).toContain("import com.loom.rcapi.platform.resources.S3Resources;");
+    expect(wf).toContain("import com.loom.rcapi.platform.resources.RabbitmqResources;");
+    expect(wf).toContain("import com.loom.rcapi.platform.resources.RestApiResources;");
   });
 
   it("merges adapter Gradle deps into build.gradle.kts (restApi adds none)", async () => {

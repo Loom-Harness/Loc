@@ -3,7 +3,7 @@
 // reserved word, EMITTED rather than refused.
 //
 // `aggregate Ticket with crudish { case: string  do: int }` on `platform: java`
-// used to emit, in `features/tickets/Ticket.java`:
+// used to emit, in `/Ticket.java`:
 //
 //     String case;                        // <- javac: <identifier> expected
 //     public String case() { … }
@@ -45,6 +45,7 @@
 
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../../_helpers/generate.js";
+import { javaFile } from "../../_helpers/java-layout.js";
 import { platformSource } from "../../fixtures/corpus/backends.js";
 
 /** Every position the `loom.java-reserved-identifier-unsupported` gate used to
@@ -109,7 +110,7 @@ async function javaFiles(): Promise<Map<string, string>> {
 }
 
 const file = async (path: string): Promise<string> => {
-  const f = (await javaFiles()).get(path);
+  const f = javaFile(await javaFiles(), path);
   expect(f, `${path} was not emitted`).toBeTruthy();
   return f!;
 };
@@ -133,7 +134,7 @@ describe("M-T6.36 — a java reserved word is emitted, mangled, with the wire pi
     expect(src).toContain("public String case_() {");
     expect(src).toContain("public int do_() {");
     // …and the containment part's own fields, one level down.
-    const part = await file("d/src/main/java/com/loom/d/features/tickets/Note.java");
+    const part = await file("/Note.java");
     expect(part).toContain("String throws_;");
     expect(part).toContain("public int synchronized_() {");
   });

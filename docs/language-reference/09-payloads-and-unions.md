@@ -99,7 +99,7 @@ public async ValueTask<OrderId> Handle(PlaceCommand command, CancellationToken c
 ```
 == java
 ```java
-// application/workflows/PlaceHandler.java
+// <context>/application/PlaceHandler.java
 public OrderId handle(String code, String region) {
     var o = Order.create(code, region);
     ordersRepository.save(o);
@@ -178,7 +178,7 @@ public sealed record stringOrOutOfStock_OutOfStock([property: Required] string S
 ```
 == java
 ```java
-// features/orders/stringOrOutOfStockResponse.java — sealed interface + Jackson polymorphism
+// orders/application/responses/stringOrOutOfStockResponse.java — sealed interface + Jackson polymorphism
 @JsonTypeInfo(use = JsonTypeInfo.Id.NAME, include = JsonTypeInfo.As.PROPERTY, property = "type")
 @JsonSubTypes({
     @JsonSubTypes.Type(value = stringOrOutOfStockResponse_string.class, name = "string"),
@@ -288,7 +288,7 @@ switch (result)
 ```
 == java
 ```java
-// features/orders/OrdersController.java
+// <api>/OrdersController.java
 return switch (result) {
     case stringOrOutOfStock_string v ->
         ResponseEntity.ok((stringOrOutOfStockResponse) new stringOrOutOfStockResponse_string(v.value()));

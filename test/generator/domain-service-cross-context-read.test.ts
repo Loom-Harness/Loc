@@ -84,7 +84,7 @@ system Shop {
 const BACKENDS: { platform: string; file: string; dangling: string }[] = [
   { platform: "node", file: "ordering/services.ts", dangling: "Customers.findBy(r)" },
   { platform: "dotnet", file: "Domain/Services/Naming.cs", dangling: "Customers.FindBy(r)" },
-  { platform: "java", file: "domain/services/Naming.java", dangling: "Customers.findBy(r)" },
+  { platform: "java", file: "/Naming.java", dangling: "Customers.findBy(r)" },
   { platform: "python", file: "app/domain/services/naming.py", dangling: "Customers.find_by(r)" },
   { platform: "elixir", file: "domain/services/naming.ex", dangling: "customers.find_by(r)" },
 ];

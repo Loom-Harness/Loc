@@ -23,6 +23,7 @@ import {
   generateSystemFilesPyRoles as generateSystemFiles,
   generateSystemFilesOnBackendsPyRoles as generateSystemFilesOnBackends,
 } from "../_helpers/index.js";
+import { fileAt } from "../_helpers/java-layout.js";
 
 const FIXTURE = `
 system Ops {
@@ -359,7 +360,7 @@ describe("F-019 — every backend revives a carried datetime", () => {
     DATETIME_DECODE,
   )("%s converts it rather than passing the string through", async (_backend, path, expected) => {
     const files = await multiFiles;
-    const codec = files.get(path);
+    const codec = fileAt(files, path);
     expect(codec, `missing emitted codec at ${path}`).toBeDefined();
     expect(codec).toContain(expected);
   });

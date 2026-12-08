@@ -126,11 +126,11 @@ describe("an aggregate `function` is callable from the code that calls it", () =
     });
 
     it("java: public method, and the service reaches it", async () => {
-      const domain = await emitted(WHEN_GATE("java"), "features/docs/Doc.java");
+      const domain = await emitted(WHEN_GATE("java"), "/Doc.java");
       expect(domain).toContain("public boolean isOpen()");
       expect(domain).not.toContain("private boolean isOpen(");
 
-      const service = await emitted(WHEN_GATE("java"), "features/docs/DocService.java");
+      const service = await emitted(WHEN_GATE("java"), "/DocService.java");
       expect(service).toContain("aggregate.isOpen()");
     });
 
@@ -171,11 +171,11 @@ describe("an aggregate `function` is callable from the code that calls it", () =
     });
 
     it("java: the workflow reaches a public method", async () => {
-      const domain = await emitted(CROSS_AGGREGATE("java"), "features/teches/Tech.java");
+      const domain = await emitted(CROSS_AGGREGATE("java"), "/Tech.java");
       expect(domain).toContain("public boolean hasSkill(String s)");
       expect(domain).not.toContain("private boolean hasSkill(");
 
-      const wf = await emitted(CROSS_AGGREGATE("java"), "application/workflows/CWorkflows.java");
+      const wf = await emitted(CROSS_AGGREGATE("java"), "/CWorkflows.java");
       expect(wf).toContain('t.hasSkill("physio")');
     });
 

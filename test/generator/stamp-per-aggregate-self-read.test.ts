@@ -151,7 +151,7 @@ describe("elixir — a self-reading stamp binds the record it reads", () => {
 describe("java — a computed stamp is not handed to Spring auditing", () => {
   it("assigns the computed value in @PrePersist instead of @CreatedDate", async () => {
     const files = await build("java");
-    const ticket = find(files, /features\/tickets\/Ticket\.java$/);
+    const ticket = find(files, /\/Ticket\.java$/);
     const dueAtDecl = ticket.slice(ticket.indexOf('@Column(name = "due_at"') - 40);
     expect(dueAtDecl.split("\n").slice(0, 3).join("\n")).not.toContain("@CreatedDate");
     expect(ticket).toMatch(

@@ -30,7 +30,7 @@ import { expectReach } from "../_helpers/census-reach.js";
 // `src/generator/**` and `src/platform/**` whose receiver's STATIC TYPE is a
 // `BoundedContextIR` (incl. `EnrichedBoundedContextIR`, and `| undefined`) —
 // verified with the real TypeScript checker, so `used.enums`,
-// `reachable.enums`, `foreignValueTypes.enums`, a Java `"….domain.enums.*"`
+// `reachable.enums`, `foreignValueTypes.enums`, a Java `"….domain.*"`
 // string, or a comment are never counted.  `enumPool` itself lives under
 // `src/ir/util/`, outside the scanned trees.
 //

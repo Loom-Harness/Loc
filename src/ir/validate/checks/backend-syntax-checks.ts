@@ -329,7 +329,7 @@ function stmtReadsCurrentUser(s: StmtIR): boolean {
 
 // `shape: embedded` reference collections (`X id[]`) map on java: the jsonb
 // id-array column rides a per-target `AttributeConverter`
-// (`<Target>IdJsonListConverter`, emitted in domain.ids) that unwraps the
+// (`<Target>IdJsonListConverter`, emitted in the context package) that unwraps the
 // `List<XId>` to its bare `value`s, so the Jackson FormatMapper serialises
 // `["v1","v2"]` — the same physical jsonb shape .NET / node / elixir produce.
 // Nested part-in-part containments (single AND collection) likewise map

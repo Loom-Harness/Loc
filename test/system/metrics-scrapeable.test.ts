@@ -18,6 +18,7 @@
 import { describe, expect, it } from "vitest";
 import { DEV_SCRAPE_TOKEN } from "../../src/util/runtime-wire-names.js";
 import { generateSystemFiles } from "../_helpers/generate.js";
+import { fileAt } from "../_helpers/java-layout.js";
 import { platformSource } from "../fixtures/corpus/backends.js";
 
 /** One `auth: required` backend on `platform`, with a system `user {}` block
@@ -63,7 +64,7 @@ describe("a generated Prometheus job can actually scrape the generated app", () 
   for (const [platform, site] of Object.entries(BYPASS_SITES)) {
     it(`${platform}: /metrics is on the auth-bypass list beside /health`, async () => {
       const files = await filesFor(platform);
-      const content = files.get(site.file);
+      const content = fileAt(files, site.file);
       expect(content, `${platform} emits ${site.file}`).toBeDefined();
       const start = content!.indexOf(site.from);
       expect(start, `${site.file} declares ${site.from}`).toBeGreaterThanOrEqual(0);

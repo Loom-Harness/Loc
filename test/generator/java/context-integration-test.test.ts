@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../../_helpers/index.js";
+import { javaFile } from "../../_helpers/java-layout.js";
 
 // ---------------------------------------------------------------------------
 // Context integration test emission on the Java/Spring Boot backend
@@ -41,11 +42,12 @@ describe("java: context integration test emission (Phase 3b)", () => {
     expect(f).toContain("@DynamicPropertySource");
     expect(f).toContain('System.getenv("TEST_DATABASE_URL")');
     expect(f).toContain('registry.add("spring.datasource.url"');
-    expect(f).toContain("import com.loom.api.features.orders.Order;");
+    expect(f).toContain("import com.loom.api.ordering.domain.Order;");
   });
 
   it("renders create→save, find→findById().orElseThrow(), and the assertion", async () => {
-    const f = (await generateSystemFiles(SRC)).get(
+    const f = javaFile(
+      await generateSystemFiles(SRC),
       "api/src/test/java/com/loom/api/OrderingIntegrationTests.java",
     )!;
     expect(f).toMatch(/var o = Order\.create\([^)]*\);/);
@@ -117,7 +119,7 @@ describe("java: context integration test reaches the value objects / enums its b
     const f = get(await generateSystemFiles(DOCKING), "DockingIntegrationTests.java") ?? "";
     expect(f).toContain("new Berth(s.id(), 3)");
     expect(f).toContain("Size.Large");
-    expect(f).toContain("import com.loom.d.domain.enums.Size;");
-    expect(f).toContain("import com.loom.d.domain.valueobjects.Berth;");
+    expect(f).toContain("import com.loom.d.docking.domain.Size;");
+    expect(f).toContain("import com.loom.d.docking.domain.Berth;");
   });
 });

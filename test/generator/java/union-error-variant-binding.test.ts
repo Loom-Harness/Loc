@@ -56,7 +56,7 @@ system S {
 
 async function workflows(): Promise<string> {
   const files = await generateSystemFiles(SRC);
-  const key = [...files.keys()].find((k) => k.endsWith("application/workflows/ShopWorkflows.java"));
+  const key = [...files.keys()].find((k) => k.endsWith("/ShopWorkflows.java"));
   expect(key, "ShopWorkflows.java not emitted").toBeDefined();
   return files.get(key as string) as string;
 }
@@ -84,7 +84,7 @@ describe("java — a match over an `error` variant binds the arm's name", () => 
     // very thing the collapsed form assumed they did not.
     const files = await generateSystemFiles(SRC);
     const carrier = (n: string): string => {
-      const key = [...files.keys()].find((k) => k.endsWith(`domain/services/${n}.java`));
+      const key = [...files.keys()].find((k) => k.endsWith(`/${n}.java`));
       expect(key, `${n}.java not emitted`).toBeDefined();
       return files.get(key as string) as string;
     };

@@ -49,13 +49,13 @@ function find(map: Map<string, string>, suffix: string): string {
 describe("java — VO invariant → 422 at the wire", () => {
   it("emits a `<VO>Validator` (Spring Validator) per VO carrying its invariants", async () => {
     const map = await files();
-    const q = find(map, "features/items/QuantityValidator.java");
+    const q = find(map, "/QuantityValidator.java");
     expect(q).toContain("public final class QuantityValidator implements Validator");
     expect(q).toContain("return QuantityRequest.class.equals(clazz);");
     // int `value > 0` folds to the sound inclusive `value >= 1`.
     expect(q).toContain('if (!(value >= 1)) errors.rejectValue("value"');
 
-    const e = find(map, "features/items/ExtentValidator.java");
+    const e = find(map, "/ExtentValidator.java");
     // Cross-field / named rule carries the stable wire code + author message.
     expect(e).toContain(
       'if (!(lo < hi)) errors.rejectValue("lo", "Catalog.Extent.rule.loBelowHi", new Object[] {"hi", hi, "lo", lo}, "Lo below hi");',
@@ -64,7 +64,7 @@ describe("java — VO invariant → 422 at the wire", () => {
   });
 
   it("the command validator nest-invokes each VO-typed field's validator", async () => {
-    const c = find(await files(), "features/items/CreateItemValidator.java");
+    const c = find(await files(), "/CreateItemValidator.java");
     expect(c).toContain("import org.springframework.validation.ValidationUtils;");
     expect(c).toContain('errors.pushNestedPath("qty");');
     expect(c).toContain(
@@ -78,7 +78,7 @@ describe("java — VO invariant → 422 at the wire", () => {
   it("registers the command validator on @InitBinder even with no aggregate invariant", async () => {
     // The VO-only aggregate still emits + registers CreateItemValidator, so the
     // nested VO validators run at `@Valid` → MethodArgumentNotValidException 422.
-    const ctrl = find(await files(), "features/items/ItemsController.java");
+    const ctrl = find(await files(), "/ItemsController.java");
     expect(ctrl).toContain(
       "if (target instanceof CreateItemRequest) binder.addValidators(new CreateItemValidator());",
     );

@@ -44,6 +44,7 @@ import { constructionSeededFields, serverSeededFields } from "../../construction
 import type { RestrictionHost } from "../capability-filter.js";
 import { javaInstantTruncate } from "../codec-spelling.js";
 import { javaEventRef, javaIdRef } from "../java-symbols.js";
+import { authPkg, kernelPkg, projectTypesImport } from "../layout.js";
 import {
   buildJavaRegexFields,
   collectJavaRegexLiterals,
@@ -376,8 +377,8 @@ export function renderJavaEntity(
     eventFields: options.eventFields,
     regexFields: regex.fields,
   };
-  const userType = javaRef(`${basePkg}.auth`, "User");
-  const currentUserAccessor = javaRef(`${basePkg}.auth`, "CurrentUserAccessor");
+  const userType = javaRef(authPkg(basePkg), "User");
+  const currentUserAccessor = javaRef(authPkg(basePkg), "CurrentUserAccessor");
   // A body that calls a domain service (`Pricing.quote(...)`) needs the
   // `domain.services.*` import so the generated static class resolves.
   const callsDomainService =
@@ -1230,8 +1231,9 @@ export function renderJavaEntity(
     if (createStamps.length > 0) {
       claimStampHookLines.push(
         ...(plainStampHooks ? [] : [`    @${JPA("PrePersist")}`]),
-        // An event stream's repository stamps a new stream across packages.
-        `    ${eventSourced ? "public " : ""}void _stampOnCreate() {`,
+        // An event stream's repository and a document service stamp a new aggregate
+        // from another package.
+        `    ${eventSourced || plainStampHooks ? "public " : ""}void _stampOnCreate() {`,
         ...hookBody(createStamps, "create"),
         `    }`,
         ``,
@@ -1282,12 +1284,12 @@ export function renderJavaEntity(
     ``,
     `import java.util.List;`,
     ``,
-    `import ${basePkg}.domain.common.*;`,
-    `import ${basePkg}.domain.enums.*;`,
-    `import ${basePkg}.domain.events.*;`,
-    `import ${basePkg}.domain.ids.*;`,
-    `import ${basePkg}.domain.valueobjects.*;`,
-    callsDomainService ? `import ${basePkg}.domain.services.*;` : null,
+    `import ${kernelPkg(basePkg)}.*;`,
+    projectTypesImport(basePkg),
+    projectTypesImport(basePkg),
+    projectTypesImport(basePkg),
+    projectTypesImport(basePkg),
+    callsDomainService ? projectTypesImport(basePkg) : null,
     ``,
     // TPH concretes (sharesIdentity) inherit the base's shared @Table —
     // they carry only @Entity + their @DiscriminatorValue (= the kind
@@ -1365,7 +1367,7 @@ function renderFilterParamResolvers(host: RestrictionHost | undefined, basePkg: 
   const params = new Map<string, FilterParam>();
   for (const f of host.filters) for (const prm of f.params) params.set(prm.name, prm);
   if (params.size === 0) return [];
-  const accessor = javaRef(`${basePkg}.auth`, "CurrentUserAccessor");
+  const accessor = javaRef(authPkg(basePkg), "CurrentUserAccessor");
   return [...params.values()].flatMap((prm) => [
     ``,
     `    /** Resolves the \`${prm.name}\` filter parameter from the request principal. */`,
@@ -1491,10 +1493,10 @@ export function renderJavaAbstractBaseEntity(
   return lines(
     `package ${pkg};`,
     ``,
-    `import ${basePkg}.domain.common.*;`,
-    `import ${basePkg}.domain.enums.*;`,
-    `import ${basePkg}.domain.ids.*;`,
-    `import ${basePkg}.domain.valueobjects.*;`,
+    `import ${kernelPkg(basePkg)}.*;`,
+    projectTypesImport(basePkg),
+    projectTypesImport(basePkg),
+    projectTypesImport(basePkg),
     ``,
     options.tph
       ? `// Abstract TPH base — the hierarchy maps to one shared table owning the id`

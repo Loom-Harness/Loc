@@ -24,6 +24,7 @@ import type { AggregateIR, ExprIR, StmtIR } from "../../src/ir/types/loom-ir.js"
 import { allAggregates } from "../../src/ir/types/loom-ir.js";
 import { generateSystemFiles, generateSystemFilesUnchecked } from "../_helpers/generate.js";
 import { buildLoomModel } from "../_helpers/index.js";
+import { fileAt } from "../_helpers/java-layout.js";
 import { pyFile } from "../_helpers/python-layout.js";
 import { platformSource } from "../fixtures/corpus/backends.js";
 
@@ -144,7 +145,8 @@ describe("`this.<member>(…)` self-calls lower to the bare-call IR", () => {
   it("node / java / .NET spell the self-call the same as the bare form", async () => {
     const node = (await generateSystemFiles(SYSTEM("node"))).get("d/orders/ticket.ts")!;
     expect(node).toContain("this.bump(by)");
-    const java = (await generateSystemFiles(SYSTEM("java"))).get(
+    const java = fileAt(
+      await generateSystemFiles(SYSTEM("java")),
       "d/src/main/java/com/loom/d/features/tickets/Ticket.java",
     )!;
     expect(java).toContain("this.bump(by)");

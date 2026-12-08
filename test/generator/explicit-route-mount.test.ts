@@ -147,7 +147,7 @@ describe("M-T6.73 — an explicit route serves under API_BASE_PATH on every back
   });
 
   it("java puts /api on the @*Mapping", async () => {
-    const ctrl = await fileEndingWith(CLEAN_SRC("java"), "api/ARoutesController.java");
+    const ctrl = await fileEndingWith(CLEAN_SRC("java"), "/ARoutesController.java");
     expect(ctrl).toContain('@PostMapping("/api/echo/{text}")');
     expect(ctrl).not.toContain('@PostMapping("/echo/{text}")');
   });
@@ -229,7 +229,7 @@ describe("D-EXPLICIT-ROUTE-WINS — an explicit route owns its slot; the derived
 
   it("java maps the explicit routes under /api and drops the derived mappings", async () => {
     const files = await generateSystemFiles(SCAFFOLD_SRC("java"));
-    const explicit = [...files].find(([k]) => k.endsWith("api/SalesApiRoutesController.java"))![1];
+    const explicit = [...files].find(([k]) => k.endsWith("/SalesApiRoutesController.java"))![1];
     const derived = [...files].find(([k]) => /\/Orders?Controller\.java$/.test(k))![1];
     expect(explicit).toContain('@GetMapping("/api/orders/{id}")');
     expect(explicit).toContain('@DeleteMapping("/api/orders/{id}")');

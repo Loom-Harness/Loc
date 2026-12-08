@@ -19,6 +19,7 @@ import { javaLogEvent } from "../../_obs/render-java.js";
 import type { FilterBypass } from "../capability-filter.js";
 import { javaJsonSqlType } from "../codec-spelling.js";
 import { javaLocals, localOf } from "../java-ident.js";
+import { authPkg, configPkg, kernelPkg, projectTypesImport } from "../layout.js";
 import { renderJavaExpr, renderJavaType } from "../render-expr.js";
 import { renderJavaCacheEvict } from "./by-id-cache.js";
 import { javaNotFoundThrow } from "./common.js";
@@ -154,8 +155,8 @@ export function renderJavaDocumentRepositoryImpl(
   const aggregateLoadedLog = `        CatalogLog.event(${javaLogEvent("aggregateLoaded")}, "aggregate", "${agg.name}", "id", String.valueOf(id.value()), "found", found.isPresent());`;
   const writeGuardLines = javaBlobWriteGuardLines(agg, idClass, aggregateLoadedLog);
 
-  const paged = javaRef(`${ctx.basePkg}.domain.common`, "Paged");
-  const accessorType = javaRef(`${ctx.basePkg}.auth`, "CurrentUserAccessor");
+  const paged = javaRef(kernelPkg(ctx.basePkg), "Paged");
+  const accessorType = javaRef(authPkg(ctx.basePkg), "CurrentUserAccessor");
 
   // Retrievals (`retrieval` bundles) can't query the jsonb document, so each
   // `run<Name>` rehydrates every row and evaluates its `where` + `sort` in
@@ -287,10 +288,10 @@ export function renderJavaDocumentRepositoryImpl(
     `import org.springframework.jdbc.core.JdbcTemplate;`,
     `import org.springframework.stereotype.Repository;`,
     ``,
-    `import ${ctx.basePkg}.config.CatalogLog;`,
-    ctx.cache ? `import ${ctx.basePkg}.config.ByIdCaches;` : null,
-    `import ${ctx.basePkg}.domain.common.AggregateNotFoundException;`,
-    `import ${ctx.basePkg}.domain.ids.*;`,
+    `import ${configPkg(ctx.basePkg)}.CatalogLog;`,
+    ctx.cache ? `import ${configPkg(ctx.basePkg)}.ByIdCaches;` : null,
+    `import ${kernelPkg(ctx.basePkg)}.AggregateNotFoundException;`,
+    projectTypesImport(ctx.basePkg),
     // The enums wildcard, matching the RELATIONAL impl (repository.ts:305).
     // A declared find's params are rendered with `renderJavaType`, which spells
     // an enum param as the bare enum name — so `find byGrade(grade: Grade)` on a
@@ -298,7 +299,7 @@ export function renderJavaDocumentRepositoryImpl(
     // grade)` with nothing importing `Grade`, and `javac` answered "cannot find
     // symbol".  Found by compiling the F2-W-07 fixture; the defect is older and
     // independent of paging.
-    `import ${ctx.basePkg}.domain.enums.*;`,
+    projectTypesImport(ctx.basePkg),
     ``,
     `/** Document repository — the whole aggregate round-trips one jsonb`,
     ` *  column in ${table} via a field-visibility Jackson mapper. */`,

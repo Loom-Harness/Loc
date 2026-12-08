@@ -6,6 +6,7 @@
 
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../../_helpers/generate.js";
+import { javaFile } from "../../_helpers/java-layout.js";
 
 const SRC = `
 system Shop {
@@ -44,7 +45,7 @@ async function fileEndingWith(suffix: string): Promise<string> {
     throw new Error(
       `no generated file ending with ${suffix}; keys=${[...files.keys()].join(", ")}`,
     );
-  return files.get(key)!;
+  return javaFile(files, key)!;
 }
 
 describe("java — regex Pattern hoisting", () => {

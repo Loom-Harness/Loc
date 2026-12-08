@@ -310,7 +310,7 @@ Java uses the same **co-located domain extension point** as Elixir — the exter
 op is a member of the aggregate's own lifecycle, delegating to a hatch
 hook you own.  One file is generated per aggregate that declares an extern op:
 
-- **`<Agg>Extern`** (`.../features/<plural>/<Agg>Extern.java`) — a **hatch**
+- **`<Agg>Extern`** (`.../<context>/domain/<Agg>Extern.java`) — a **hatch**
   class co-located with the aggregate (SAME package → it reaches the entity's
   package-private fields + `_raiseEvent` natively; Java never had the .NET/Hono
   S10 setter leak, so no widening is needed).  One `static` method per extern op,
@@ -334,13 +334,10 @@ The scaffolded hook **fails loudly** until you fill it in — a missing
 implementation is a 500 with a clear message, never a silent success:
 
 ```java
-// Order/OrderExtern.java — a hatch file, yours to edit
+// orders/domain/OrderExtern.java — a hatch file, yours to edit
 // This file is yours: it is written only when it is missing, and
 // regeneration never overwrites it …
-package com.example.features.orders;
-
-import com.example.domain.enums.*;
-import com.example.domain.events.*;
+package com.example.orders.domain;
 
 final class OrderExtern {
     private OrderExtern() {}

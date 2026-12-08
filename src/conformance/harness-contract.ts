@@ -93,7 +93,7 @@ export const HARNESS_REQUIREMENTS: readonly HarnessRequirement[] = [
 ];
 
 /** What the gate deliberately does NOT need, each with the reason. */
-const HARNESS_NOT_REQUIRED: readonly { readonly item: string; readonly why: string }[] = [
+export const HARNESS_NOT_REQUIRED: readonly { readonly item: string; readonly why: string }[] = [
   {
     item: "A database URL, a migration runner, a schema in a given place",
     why: "The gate reaches the server only through its HTTP surface; how the server stores rows is its own business.",

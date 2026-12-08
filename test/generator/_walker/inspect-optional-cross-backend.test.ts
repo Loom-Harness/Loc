@@ -27,6 +27,7 @@
 
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles, generateSystemFilesOnBackends } from "../../_helpers/index.js";
+import { fileAt } from "../../_helpers/java-layout.js";
 import { nodeFile } from "../../_helpers/node-layout.js";
 import { pyFile } from "../../_helpers/python-layout.js";
 
@@ -119,7 +120,8 @@ describe("cross-backend inspect: an optional scalar prints its VALUE, not `[stri
 
   it("java: guards each optional leaf", async () => {
     const files = await generateOptional();
-    const person = files.get(
+    const person = fileAt(
+      files,
       "java_api/src/main/java/com/loom/javaapi/features/persons/Person.java",
     )!;
     expect(person, "java Person.java missing — system emission shape changed").toBeDefined();

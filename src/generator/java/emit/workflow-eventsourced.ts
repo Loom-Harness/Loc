@@ -3,6 +3,7 @@ import type { EnrichedBoundedContextIR, WorkflowIR } from "../../../ir/types/loo
 import { lines } from "../../../util/code-builder.js";
 import { DOMAIN_NAMES } from "../../_symbols/plan.js";
 import { javaEventRef, javaIdRef } from "../java-symbols.js";
+import { projectTypesImport } from "../layout.js";
 import { renderJavaType } from "../render-expr.js";
 import { renderJavaStatements } from "../render-stmt.js";
 import { javaStateDefault } from "./workflow-state.js";
@@ -127,10 +128,10 @@ export function renderEsWorkflowFoldClass(
     ``,
     `import tools.jackson.databind.json.JsonMapper;`,
     ``,
-    `import ${basePkg}.domain.enums.*;`,
-    `import ${basePkg}.domain.events.*;`,
-    `import ${basePkg}.domain.ids.*;`,
-    `import ${basePkg}.domain.valueobjects.*;`,
+    projectTypesImport(basePkg),
+    projectTypesImport(basePkg),
+    projectTypesImport(basePkg),
+    projectTypesImport(basePkg),
     ``,
     `/** The folded saga state of an event-sourced workflow.  The truth is the`,
     ` *  ${esEventLogTable(ctx.name)} stream (its \`stream_type = "${wf.name}"\` rows);`,

@@ -72,7 +72,7 @@ describe("dotnet (Dapper) — a paged read over a non-relational carrier impleme
 describe("java — the correlation key is never re-set through a setter the state entity lacks", () => {
   it("workflow-create-state: `escalatedOrder := order` renders no `setEscalatedOrder`", async () => {
     const files = await generateCorpusCase("workflow-create-state", "java");
-    const svc = bySuffix(files, "application/workflows/FulfilWorkflows.java");
+    const svc = bySuffix(files, "/FulfilWorkflows.java");
     expect(svc).toContain("var __key = order;");
     expect(svc).not.toContain("setEscalatedOrder(");
     // The non-key own-state write still goes through its setter.
@@ -83,9 +83,9 @@ describe("java — the correlation key is never re-set through a setter the stat
 describe("java — a VO-typed workflow param gets its Request record in the workflows package", () => {
   it("workflow-primitive-params: `MoneyRequest` is emitted beside the workflow request", async () => {
     const files = await generateCorpusCase("workflow-primitive-params", "java");
-    const rec = bySuffix(files, "application/workflows/MoneyRequest.java");
+    const rec = bySuffix(files, "/MoneyRequest.java");
     expect(rec).toContain("public record MoneyRequest(");
-    const req = bySuffix(files, "application/workflows/TopUpRequest.java");
+    const req = bySuffix(files, "/TopUpRequest.java");
     expect(req).toContain("@Valid MoneyRequest amount");
   });
 });

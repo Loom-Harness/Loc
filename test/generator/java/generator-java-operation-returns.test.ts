@@ -16,6 +16,7 @@ import { describe, expect, it } from "vitest";
 import { validateLoomModel } from "../../../src/ir/validate/validate.js";
 import { generateSystemFiles } from "../../_helpers/generate.js";
 import { buildLoomModel } from "../../_helpers/ir.js";
+import { javaFile } from "../../_helpers/java-layout.js";
 
 const SRC = readFileSync("test/e2e/fixtures/java-build/operation-returns.ddd", "utf8");
 
@@ -34,29 +35,29 @@ describe("java generator — exception-less operation returns", () => {
 
   it("emits the sealed domain union + variant records in the entity package", async () => {
     const files_ = await files();
-    const iface = files_.get(`${ROOT}/features/orders/stringOrNotFound.java`)!;
+    const iface = javaFile(files_, `${ROOT}/features/orders/stringOrNotFound.java`)!;
     expect(iface).toContain(
       "public sealed interface stringOrNotFound permits stringOrNotFound_string, stringOrNotFound_NotFound {",
     );
-    const err = files_.get(`${ROOT}/features/orders/stringOrNotFound_NotFound.java`)!;
+    const err = javaFile(files_, `${ROOT}/features/orders/stringOrNotFound_NotFound.java`)!;
     expect(err).toContain(
       "public record stringOrNotFound_NotFound(String resource) implements stringOrNotFound {",
     );
-    const ok = files_.get(`${ROOT}/features/orders/stringOrNotFound_string.java`)!;
+    const ok = javaFile(files_, `${ROOT}/features/orders/stringOrNotFound_string.java`)!;
     expect(ok).toContain(
       "public record stringOrNotFound_string(String value) implements stringOrNotFound {",
     );
   });
 
   it("renders the domain method returning tagged variant records", async () => {
-    const entity = (await files()).get(`${ROOT}/features/orders/Order.java`)!;
+    const entity = javaFile(await files(), `${ROOT}/features/orders/Order.java`)!;
     expect(entity).toContain("public stringOrNotFound reject() {");
     expect(entity).toContain("return new stringOrNotFound_NotFound(this.code);");
     expect(entity).toContain("return new stringOrNotFound_string(this.code);");
   });
 
   it("emits the Jackson-polymorphic wire union with the pinned `type` tag", async () => {
-    const wire = (await files()).get(`${ROOT}/features/orders/stringOrNotFoundResponse.java`)!;
+    const wire = javaFile(await files(), `${ROOT}/features/orders/stringOrNotFoundResponse.java`)!;
     expect(wire).toContain(
       '@JsonTypeInfo(use = JsonTypeInfo.Id.NAME, include = JsonTypeInfo.As.PROPERTY, property = "type")',
     );
@@ -69,7 +70,7 @@ describe("java generator — exception-less operation returns", () => {
   });
 
   it("service threads the union through: capture, save, publish, return", async () => {
-    const svc = (await files()).get(`${ROOT}/features/orders/OrderService.java`)!;
+    const svc = javaFile(await files(), `${ROOT}/features/orders/OrderService.java`)!;
     expect(svc).toContain("    public stringOrNotFound accept(OrderId id, Integer ifMatch) {");
     expect(svc).toContain("        var result = aggregate.accept();");
     expect(svc).toContain("        repository.save(aggregate);");
@@ -77,7 +78,7 @@ describe("java generator — exception-less operation returns", () => {
   });
 
   it("controller switches the union: error → ProblemDetail at status, success → 200 wire DTO", async () => {
-    const c = (await files()).get(`${ROOT}/features/orders/OrdersController.java`)!;
+    const c = javaFile(await files(), `${ROOT}/features/orders/OrdersController.java`)!;
     expect(c).toContain(
       'public ResponseEntity<?> rejectOrder(@PathVariable UUID id, @io.swagger.v3.oas.annotations.Parameter(hidden = true) @RequestHeader(value = "If-Match", required = false) String ifMatch) {',
     );

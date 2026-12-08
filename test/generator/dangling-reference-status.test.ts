@@ -148,7 +148,7 @@ describe("the dangling-reference arm answers the declared domain floor", () => {
   });
 
   it("java maps 23503 to 422 in the integrity advice", async () => {
-    const advice = await file(src("java"), "api/ApiExceptionAdvice.java");
+    const advice = await file(src("java"), "/ApiExceptionAdvice.java");
     expect(advice).toContain('if ("23503".equals(sqlState(e))) {');
     expect(advice).toContain(
       `typed(problem(422, "Unprocessable Entity", "${DETAIL}", "problem.dangling-reference", request), request), 422`,
@@ -173,7 +173,7 @@ describe("the still-referenced arm reads a DELETE's foreign-key violation, the d
   it("java's app-global ReferencedInUse arm takes 23503 only on a DELETE, so a write's 23503 stays the dangling case", async () => {
     // Postgres raises 23503 for a DELETE refused by ON DELETE RESTRICT, not
     // 23001 (`src/generator/_persistence/pg-sqlstate.ts`).
-    const advice = await file(src("java"), "api/ApiExceptionAdvice.java");
+    const advice = await file(src("java"), "/ApiExceptionAdvice.java");
     const restrictAt = advice.indexOf(
       'if ("23001".equals(sqlState(e)) || ("23503".equals(sqlState(e)) && isDelete(request))) {',
     );
@@ -236,7 +236,7 @@ describe("a reference-free project is byte-identical", () => {
   });
 
   it("java emits no integrity advice", async () => {
-    const advice = await file(refFree("java"), "api/ApiExceptionAdvice.java");
+    const advice = await file(refFree("java"), "/ApiExceptionAdvice.java");
     expect(advice).not.toContain("DataIntegrityViolationException");
   });
 

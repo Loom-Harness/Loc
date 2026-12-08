@@ -148,7 +148,7 @@ describe("a collection create-input field may be omitted (#2864 G4)", () => {
   });
 
   it("java: a null-coalesce to an empty MUTABLE list", async () => {
-    const src = await emitted("java", "features/voyages/Voyage.java");
+    const src = await emitted("java", "/Voyage.java");
     expect(src).toContain("e.legs = legs != null ? new ArrayList<>(legs) : new ArrayList<>()");
     expect(src).toContain("e.tags = tags != null ? new ArrayList<>(tags) : new ArrayList<>()");
     // `List.of()` is immutable and Hibernate manages these fields after

@@ -59,7 +59,7 @@ describe("shape: document — a value-object collection nested in a value object
   }
 
   it("java: the Jackson-serialized aggregate holds the nested list in the record", async () => {
-    const rule = await emitted("java", "domain/valueobjects/Rule.java");
+    const rule = await emitted("java", "/Rule.java");
     expect(rule).toContain("public record Rule(String ruleKey, List<Threshold> thresholds)");
   });
 

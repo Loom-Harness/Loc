@@ -8,6 +8,7 @@
 
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../../_helpers/generate.js";
+import { hasJavaFile, javaFile } from "../../_helpers/java-layout.js";
 
 const SRC = `
 system Hub {
@@ -66,25 +67,27 @@ async function files(): Promise<Map<string, string>> {
 describe("java generator — auth surface (S6)", () => {
   it("emits the typed User record, verifier boundary, dev stub, and 401 filter", async () => {
     const f = await files();
-    expect(f.get(`${ROOT}/auth/User.java`)).toContain(
+    expect(javaFile(f, `${ROOT}/auth/User.java`)).toContain(
       "public record User(UUID id, String role, boolean isSystem, String causedBy) {",
     );
     // The claims-only constructor every verifier calls (ruling D1 system principal).
-    expect(f.get(`${ROOT}/auth/User.java`)).toContain("    public User(UUID id, String role) {");
-    expect(f.get(`${ROOT}/auth/UserVerifier.java`)).toContain(
+    expect(javaFile(f, `${ROOT}/auth/User.java`)).toContain(
+      "    public User(UUID id, String role) {",
+    );
+    expect(javaFile(f, `${ROOT}/auth/UserVerifier.java`)).toContain(
       "User verify(HttpServletRequest request);",
     );
-    expect(f.get(`${ROOT}/auth/DevStubUserVerifier.java`)).toContain(
+    expect(javaFile(f, `${ROOT}/auth/DevStubUserVerifier.java`)).toContain(
       'return new User(new UUID(0L, 0L), "admin");',
     );
-    const filter = f.get(`${ROOT}/auth/UserFilter.java`)!;
+    const filter = javaFile(f, `${ROOT}/auth/UserFilter.java`)!;
     expect(filter).toContain('"/health",');
     expect(filter).toContain("response.setStatus(401);");
   });
 
   it("evaluates the hoisted gate in the service — the entity takes no principal", async () => {
     const f = await files();
-    const svc = f.get(`${ROOT}/features/projects/ProjectService.java`)!;
+    const svc = javaFile(f, `${ROOT}/features/projects/ProjectService.java`)!;
     // The accessor binding stays — the GATE needs it — but it is consumed here
     // (op-gates.ts) instead of being handed to the entity.
     expect(svc).toContain("var currentUser = currentUserAccessor.user();");
@@ -99,7 +102,7 @@ describe("java generator — auth surface (S6)", () => {
     expect(gate).toBeLessThan(load);
     expect(load).toBeLessThan(call);
     // Authorization is not an invariant — the aggregate is clean.
-    const entity = f.get(`${ROOT}/features/projects/Project.java`)!;
+    const entity = javaFile(f, `${ROOT}/features/projects/Project.java`)!;
     expect(entity).not.toContain("ForbiddenException");
   });
 });
@@ -110,11 +113,11 @@ describe("java generator — extern operations (domain extension point, Phase 2)
   // (extern-domain-extension-point.md §3a; mirrors the Elixir analog #1841).
   it("scaffolds a co-located <Agg>Extern hook — same package, loud throw, marker", async () => {
     const f = await files();
-    const hook = f.get(`${ROOT}/features/projects/ProjectExtern.java`)!;
+    const hook = javaFile(f, `${ROOT}/features/projects/ProjectExtern.java`)!;
     // Scaffold-once marker on line 1 so the CLI writer preserves it on regen.
     expect(hook.split("\n")[0]).toContain("This file is yours");
     // Same package as the aggregate → native package-private field access.
-    expect(hook).toContain("package com.loom.hub.features.projects;");
+    expect(hook).toContain("package com.loom.hub.catalog.domain;");
     expect(hook).toContain("final class ProjectExtern {");
     // One static method per extern op, taking the loaded aggregate; loud default.
     expect(hook).toContain("static void syncFromVcs(Project project) {");
@@ -124,7 +127,7 @@ describe("java generator — extern operations (domain extension point, Phase 2)
   });
 
   it("the aggregate op runs preconditions → delegates to the hook → re-asserts invariants", async () => {
-    const proj = (await files()).get(`${ROOT}/features/projects/Project.java`)!;
+    const proj = javaFile(await files(), `${ROOT}/features/projects/Project.java`)!;
     expect(proj).toContain("public void syncFromVcs() {");
     // preconditions inline, then delegate, then invariants — the framework flow.
     expect(proj).toContain(
@@ -138,7 +141,7 @@ describe("java generator — extern operations (domain extension point, Phase 2)
 
   it("the service calls the op directly — no injected handler, no ExternHandlerException", async () => {
     const f = await files();
-    const svc = f.get(`${ROOT}/features/projects/ProjectService.java`)!;
+    const svc = javaFile(f, `${ROOT}/features/projects/ProjectService.java`)!;
     expect(svc).toContain("var aggregate = repository.getById(id);");
     expect(svc).toContain("aggregate.syncFromVcs();");
     // The injected apparatus is gone: no handler field/injection, no check<Op>,
@@ -148,19 +151,21 @@ describe("java generator — extern operations (domain extension point, Phase 2)
     expect(svc).not.toContain("ExternHandlerException");
     // ExternHandlerException itself is deleted (grep-confirmed not shared with the
     // Phase 1 `extern commandHandler`/`queryHandler` feature).
-    expect(f.has(`${ROOT}/domain/common/ExternHandlerException.java`)).toBe(false);
-    expect(f.get(`${ROOT}/api/ApiExceptionAdvice.java`)!).not.toContain("ExternHandlerException");
+    expect(hasJavaFile(f, `${ROOT}/domain/common/ExternHandlerException.java`)).toBe(false);
+    expect(javaFile(f, `${ROOT}/api/ApiExceptionAdvice.java`)!).not.toContain(
+      "ExternHandlerException",
+    );
   });
 });
 
 describe("java generator — workflows (S6)", () => {
   it("routes POST /workflows/<snake> through the per-context workflows service", async () => {
     const f = await files();
-    const ctrl = f.get(`${ROOT}/api/CatalogWorkflowsController.java`)!;
+    const ctrl = javaFile(f, `${ROOT}/api/CatalogWorkflowsController.java`)!;
     expect(ctrl).toContain('@RequestMapping("/api/workflows")');
     expect(ctrl).toContain('@PostMapping("/register_project")');
     expect(ctrl).toContain("workflows.registerProject(request);");
-    const svc = f.get(`${ROOT}/application/workflows/CatalogWorkflows.java`)!;
+    const svc = javaFile(f, `${ROOT}/application/workflows/CatalogWorkflows.java`)!;
     expect(svc).toContain(
       'if (!(Objects.equals(currentUser.role(), "admin"))) throw new ForbiddenException',
     );

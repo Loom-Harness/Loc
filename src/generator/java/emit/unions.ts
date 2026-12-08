@@ -8,6 +8,7 @@ import type {
 import { lines } from "../../../util/code-builder.js";
 import { type UnionMember, unionMembers } from "../../_payload/union-wire.js";
 import { jid } from "../java-ident.js";
+import { projectTypesImport } from "../layout.js";
 import { renderJavaType } from "../render-expr.js";
 import { domainToWire, wireJavaType } from "./wire.js";
 
@@ -108,9 +109,9 @@ export function renderJavaDomainUnionFiles(
       content: lines(
         `package ${pkg};`,
         ``,
-        `import ${basePkg}.domain.enums.*;`,
-        `import ${basePkg}.domain.ids.*;`,
-        `import ${basePkg}.domain.valueobjects.*;`,
+        projectTypesImport(basePkg),
+        projectTypesImport(basePkg),
+        projectTypesImport(basePkg),
         ``,
         `public record ${spec.name}_${m.tag}(${params}) implements ${spec.name} {`,
         `}`,
@@ -158,7 +159,7 @@ export function renderJavaUnionWireFiles(
       content: lines(
         `package ${pkg};`,
         ``,
-        `import ${basePkg}.domain.enums.*;`,
+        projectTypesImport(basePkg),
         ``,
         `public record ${spec.name}Response_${m.tag}(${params}) implements ${spec.name}Response {`,
         `}`,

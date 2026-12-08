@@ -59,7 +59,7 @@ describe("timerSource → Java durable scheduler", () => {
 
     // cron: → a JobRunr job bean (no advisory lock — JobRunr owns single-fire;
     // rethrows so JobRunr's automatic retry engages).
-    const job = g("d/src/main/java/com/loom/d/SweepTimerJob.java");
+    const job = g("/SweepTimerJob.java");
     expect(job).not.toBe("");
     expect(job).toContain("public class SweepTimerJob");
     expect(job).toContain("public void execute()");
@@ -69,7 +69,7 @@ describe("timerSource → Java durable scheduler", () => {
 
     // JobRunrConfig wires the core (no SB starter): SQL storage + background
     // server + Spring activator + a recurring job with the STANDARD cron verbatim.
-    const cfg = g("d/src/main/java/com/loom/d/config/JobRunrConfig.java");
+    const cfg = g("/JobRunrConfig.java");
     expect(cfg).not.toBe("");
     expect(cfg).toContain("JobRunr.configure()");
     expect(cfg).toContain(".useJobActivator(ctx::getBean)");
@@ -86,7 +86,7 @@ describe("timerSource → Java durable scheduler", () => {
   it("keeps every: timers in-process (@Scheduled + period claim), not JobRunr", async () => {
     const g = get(await generateSystemFiles(WITH_TIMERS));
 
-    const scheduler = g("d/src/main/java/com/loom/d/TimerScheduler.java");
+    const scheduler = g("/TimerScheduler.java");
     expect(scheduler).not.toBe("");
     expect(scheduler).toContain("@EnableScheduling");
     expect(scheduler).toContain("@Scheduled(fixedRate = 7500)");
