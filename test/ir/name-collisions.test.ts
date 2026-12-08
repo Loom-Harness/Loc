@@ -164,6 +164,26 @@ describe("loom.hosted-type-name-collision — one deployable, one namespace per 
     });
   }
 
+  it("reports a scaffolded aggregate once: its scaffolded handlers and routes collide with it", async () => {
+    const src = `
+system S {
+  subdomain O {
+    context Sales with scaffoldHandlers { aggregate Order with crudish { n: int } repository Orders for Order { } }
+    context Billing with scaffoldHandlers { aggregate Order with crudish { n: int } repository BO for Order { } }
+  }
+  api A with scaffoldApi(of: O)
+  storage pg { type: postgres }
+  resource s1 { for: Sales, kind: state, use: pg }
+  resource s2 { for: Billing, kind: state, use: pg }
+  deployable d { platform: node  contexts: [Sales, Billing]  serves: A  dataSources: [s1, s2]  port: 8080 }
+}`;
+    const all = await irDiagnostics(src);
+    expect(codes(all).map((d) => d.message.split(" ").slice(0, 2).join(" "))).toEqual([
+      "aggregate 'Order'",
+    ]);
+    expect(all.map((d) => d.code)).not.toContain("loom.serves-route-duplicate");
+  });
+
   it("compares names case-insensitively (a case-insensitive filesystem merges the files)", async () => {
     const ds = codes(await irDiagnostics(twoContexts("enum STATUS { a, b }")));
     expect(ds).toHaveLength(1);

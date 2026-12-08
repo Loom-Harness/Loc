@@ -463,20 +463,105 @@ export function validateServedApiContexts(sys: SystemIR, diags: LoomDiagnostic[]
           source: `${sys.name}/${d.name}`,
         });
       }
+      // One diagnostic per unhosted context: hosting the context is the one
+      // fix, however many of its routes the api declares.
+      const unhosted = new Map<string, string[]>();
       for (const route of api.routes) {
-        if (hosted.has(routeContext(route))) continue;
+        const context = routeContext(route);
+        if (hosted.has(context)) continue;
+        const labels = unhosted.get(context) ?? [];
+        labels.push(`'${route.method} ${route.path}'`);
+        unhosted.set(context, labels);
+      }
+      for (const [context, labels] of unhosted)
         diags.push({
           severity: "error",
           code: "loom.serves-context-unhosted",
           message: diagMessage("loom.serves-context-unhosted#route", {
             name: d.name,
             apiName: api.name,
-            label: `${route.method} ${route.path}`,
-            context: routeContext(route),
+            labels: labels.join(", "),
+            plural: labels.length > 1,
+            context,
           }),
           source: `${sys.name}/${d.name}`,
         });
+    }
+  }
+}
+
+/** The method and path a route is mounted at; path parameters compare by
+ *  position, since `/orders/{id}` and `/orders/{orderId}` are one mount. */
+function mountKey(route: { method: string; path: string }): string {
+  return `${route.method.toUpperCase()} ${route.path.replace(/\{[^}]*\}/g, "{}")}`;
+}
+
+/** The handler a route reaches, or its context and path when no one handler
+ *  catches the record it sends. */
+function routeTarget(route: RouteIR, contexts: ReadonlyMap<string, BoundedContextIR>): string {
+  const ctx = contexts.get(routeContext(route));
+  return (ctx && routeHandlerName(route, ctx)) ?? `${routeContext(route)}:${route.path}`;
+}
+
+/** `loom.serves-route-duplicate`: a backend deployable mounts every route of
+ *  the apis it serves on one router, so two routes with the same method and
+ *  path — two apis scaffolding the same subdomain, or one api declaring a
+ *  route twice — would mount twice and clobber each other's generated files.
+ *  One diagnostic per pair of apis, naming every shared route.  Two routes to
+ *  same-named handlers of two hosted contexts are left to
+ *  `loom.hosted-type-name-collision`, which reports the clashing names: renaming
+ *  them renames the scaffolded routes too. */
+export function validateServedRouteDuplicates(sys: SystemIR, diags: LoomDiagnostic[]): void {
+  const contexts = new Map(sys.subdomains.flatMap((sd) => sd.contexts).map((c) => [c.name, c]));
+  for (const d of sys.deployables) {
+    if (descriptorFor(d.platform).isFrontend) continue;
+    const owner = new Map<string, { api: string; context: string; handler: string }>();
+    const shared = new Map<string, { first: string; second: string; labels: string[] }>();
+    for (const apiName of new Set(d.serves)) {
+      const api = sys.apis.find((a) => a.name === apiName);
+      if (!api) continue;
+      for (const route of api.routes) {
+        const key = mountKey(route);
+        const mount = {
+          api: api.name,
+          context: routeContext(route),
+          handler: routeTarget(route, contexts),
+        };
+        const seen = owner.get(key);
+        if (seen === undefined) {
+          owner.set(key, mount);
+          continue;
+        }
+        if (seen.context !== mount.context && seen.handler === mount.handler) continue;
+        const first = seen.api;
+        const pair = `${first}/${api.name}`;
+        const entry = shared.get(pair) ?? { first, second: api.name, labels: [] };
+        entry.labels.push(`'${route.method} ${route.path}'`);
+        shared.set(pair, entry);
       }
+    }
+    for (const { first, second, labels } of shared.values()) {
+      const plural = labels.length > 1;
+      diags.push({
+        severity: "error",
+        code: "loom.serves-route-duplicate",
+        message:
+          first === second
+            ? diagMessage("loom.serves-route-duplicate#same", {
+                name: d.name,
+                first,
+                labels: labels.join(", "),
+                plural,
+              })
+            : diagMessage("loom.serves-route-duplicate", {
+                name: d.name,
+                first,
+                second,
+                labels: labels.join(", "),
+                plural,
+              }),
+        source: `${sys.name}/${d.name}`,
+      });
     }
   }
 }

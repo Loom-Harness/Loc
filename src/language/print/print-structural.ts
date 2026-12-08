@@ -776,7 +776,7 @@ function printPolicyDecl(node: import("../generated/ast.js").PolicyDecl): string
       const across = r.crossTenant ? "crossTenant " : "";
       if (r.row)
         return `allow ${across}${verb}on ${r.target} as ${r.binding} where ${printExpr(r.row)}`;
-      return `allow ${verb}on ${r.target}${when}`;
+      return `allow ${across}${verb}on ${r.target}${when}`;
     }),
   );
 }
