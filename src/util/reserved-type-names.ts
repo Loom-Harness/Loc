@@ -185,7 +185,9 @@ export const RESERVED_TYPE_NAMES: readonly ReservedTypeName[] = [
   {
     name: "FileRef",
     category: "generated",
-    bindings: [n("elixir", "the generated OpenAPI schema module <App>Web.Platform.Schemas.FileRef")],
+    bindings: [
+      n("elixir", "the generated OpenAPI schema module <App>Web.Platform.Schemas.FileRef"),
+    ],
   },
   {
     name: "Id",
