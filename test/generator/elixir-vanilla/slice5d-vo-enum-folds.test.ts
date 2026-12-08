@@ -13,18 +13,18 @@ const SRC = `
 system L {
   subdomain Core {
     context Accounts {
-      valueobject Money { amount: int  currency: string }
+      valueobject Cost { amount: int  currency: string }
       enum Status { active  closed }
       event Opened { account: Account id }
-      event Funded { account: Account id, m: Money }
+      event Funded { account: Account id, m: Cost }
       aggregate Account persistedAs: eventLog {
         status: Status
-        balance: Money
+        balance: Cost
         create open() { emit Opened { account: id } }
-        operation fund(m: Money) { emit Funded { account: id, m: m } }
+        operation fund(m: Cost) { emit Funded { account: id, m: m } }
         apply(e: Opened) {
           status := active
-          balance := Money { amount: 0, currency: "USD" }
+          balance := Cost { amount: 0, currency: "USD" }
         }
         apply(e: Funded) { balance := e.m }
       }
@@ -51,9 +51,9 @@ describe("vanilla — ES applier folds over VO / enum fields (P4.3)", () => {
     const fold = files.get(
       [...files.keys()].find((k) => k.endsWith("/accounts/account_fold.ex"))!,
     )!;
-    // VO ctor → map (no undefined `%Api.Accounts.Money{}` struct reference).
+    // VO ctor → map (no undefined `%Api.Accounts.Cost{}` struct reference).
     expect(fold).toContain('balance: %{amount: 0, currency: "USD"}');
-    expect(fold).not.toContain("%Api.Accounts.Money{");
+    expect(fold).not.toContain("%Api.Accounts.Cost{");
     // enum value → the declared-case atom (the in-memory fold builds the struct
     // whose Ecto.Enum field is the atom; serialization dumps it back to "active").
     // Unquoted — value names are identifiers; `:"active"` would warn under -Werror.
@@ -66,6 +66,6 @@ describe("vanilla — ES applier folds over VO / enum fields (P4.3)", () => {
     const files = await generateSystemFiles(SRC);
     const ev = files.get([...files.keys()].find((k) => k.endsWith("/events/funded.ex"))!)!;
     expect(ev).toContain("m: map()");
-    expect(ev).not.toContain("Money.t()");
+    expect(ev).not.toContain("Cost.t()");
   });
 });

@@ -114,7 +114,7 @@ describe("java generator — DTO records (S5)", () => {
     );
     // Money → wire string at the FIXED NUMERIC(19,4) scale (RS-12).
     expect(dto).toContain(
-      "value.total().setScale(4, java.math.RoundingMode.HALF_UP).toPlainString()",
+      "value.total().setScale(4, java.math.RoundingMode.HALF_EVEN).toPlainString()",
     );
     // RS-38: the canonical millisecond wire form (`Instant.toString()` alone
     // printed a stored microsecond fraction in six digits).

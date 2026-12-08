@@ -153,9 +153,9 @@ system Shop {
 system Shop {
   subdomain Sales {
     context Shop {
-      valueobject Money { amount: int  currency: string }
+      valueobject Cost { amount: int  currency: string }
       aggregate Cart shape: document with crudish {
-        price: Money
+        price: Cost
         total: int
         function affordable(): bool = price.amount < 100
         operation discount() {
@@ -441,14 +441,14 @@ ${body}
 system Shop {
   subdomain Sales {
     context Shop {
-      valueobject Money {
+      valueobject Cost {
         amount: int
         currency: string
         function caption(): string = currency
       }
       aggregate Cart shape: document with crudish {
         qty: int
-        price: Money
+        price: Cost
         derived tag: string = price.caption()
         derived shout: string = tag + "!"
         operation bump() {

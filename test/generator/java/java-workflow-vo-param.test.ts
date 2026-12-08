@@ -1,6 +1,6 @@
 // Java workflow value-object params + int money-literals.  Two
 // pre-existing gradle-compile defects, surfaced together because they both
-// bite a `workflow X { create(amount: Money) }`-shaped workflow:
+// bite a `workflow X { create(amount: Cost) }`-shaped workflow:
 //
 //   1. The workflow Request DTO references `<Vo>Request` (the VO's request
 //      record) but lives in a DIFFERENT package than the aggregate that
@@ -16,14 +16,14 @@ import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../../_helpers/index.js";
 
 const SRC = `system S { subdomain Core { context Wallet {
-  valueobject Money { amount: decimal  currency: string  invariant amount >= 0 }
+  valueobject Cost { amount: decimal  currency: string  invariant amount >= 0 }
   aggregate Account with crudish {
-    balance: Money
+    balance: Cost
     threshold: decimal = 0
   }
   repository Accounts for Account { }
   workflow topUp {
-    create(amount: Money) {
+    create(amount: Cost) {
       let acct = Account.create(balance: amount, threshold: 0)
     }
   }
@@ -45,24 +45,24 @@ describe("java workflow value-object params + int money-literals", () => {
   it("imports the VO request record into the workflow Request DTO", async () => {
     const files = await gen();
     const req = fileEndingWith(files, "TopUpRequest.java");
-    // The component references MoneyRequest...
+    // The component references CostRequest...
     // F32: the workflow body is a wire boundary — the required VO param carries
     // `@NotNull @Valid`, so an omitted `amount` is a 422 and not an NPE in the
-    // generated `toMoney`.
-    expect(req).toContain("public record TopUpRequest(@NotNull @Valid MoneyRequest amount)");
+    // generated `toCost`.
+    expect(req).toContain("public record TopUpRequest(@NotNull @Valid CostRequest amount)");
     // ...which lives in the aggregate's application package, so it's imported
     // (not left to the `domain.valueobjects.*` wildcard, where it isn't).
-    expect(req).toContain("import com.loom.api.wallet.application.requests.MoneyRequest;");
+    expect(req).toContain("import com.loom.api.wallet.application.requests.CostRequest;");
   });
 
   it("emits the to<Vo> mapper + its request import in the workflow service", async () => {
     const files = await gen();
     const svc = fileEndingWith(files, "WalletWorkflows.java");
-    expect(svc).toContain("import com.loom.api.wallet.application.requests.MoneyRequest;");
-    expect(svc).toContain("private static Money toMoney(MoneyRequest request, String at)");
-    expect(svc).toContain("return new Money(request.amount(), request.currency());");
+    expect(svc).toContain("import com.loom.api.wallet.application.requests.CostRequest;");
+    expect(svc).toContain("private static Cost toCost(CostRequest request, String at)");
+    expect(svc).toContain("return new Cost(request.amount(), request.currency());");
     // The param is converted through that mapper.
-    expect(svc).toContain('var amount = toMoney(request.amount(), "/amount");');
+    expect(svc).toContain('var amount = toCost(request.amount(), "/amount");');
   });
 
   it("promotes a bare int literal in a decimal create-input to BigDecimal", async () => {

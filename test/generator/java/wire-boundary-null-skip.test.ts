@@ -44,7 +44,7 @@
 // Create bodies got `@NotNull` with F23 and operation bodies with RS-26; the
 // WORKFLOW request record got neither, and its controller never carried
 // `@Valid`.  So a checkout missing `unitPrice` bound null and the generated
-// `toMoney(MoneyRequest request)` dereferenced it.
+// `toCost(CostRequest request)` dereferenced it.
 //
 // ── F33: every create route published 200 and answered 201 ────────────────
 // springdoc infers the success status from the controller's return TYPE, which
@@ -60,16 +60,16 @@ system Bank {
   subdomain D {
     context Bank {
       enum WalletStatus { Open, Frozen }
-      valueobject Money { amount: decimal  currency: string }
+      valueobject Cost { amount: decimal  currency: string }
       aggregate Wallet with crudish {
         status: WalletStatus
-        balance: Money
+        balance: Cost
         units: int
         invariant balance.amount >= 0
 
-        operation topUp(amount: Money) {
+        operation topUp(amount: Cost) {
           precondition amount.amount > 0
-          balance := Money { amount: balance.amount + amount.amount, currency: balance.currency }
+          balance := Cost { amount: balance.amount + amount.amount, currency: balance.currency }
         }
 
         operation addUnits(qty: int) {
@@ -80,7 +80,7 @@ system Bank {
       repository Wallets for Wallet { }
 
       workflow settle transactional {
-        create(walletId: Wallet id, amount: Money, qty: int) {
+        create(walletId: Wallet id, amount: Cost, qty: int) {
           precondition qty > 0
           let wallet = Wallets.get(walletId)
           wallet.topUp(amount)
@@ -151,7 +151,7 @@ describe("java — F31: the invariant validator guards every value it dereferenc
 describe("java — F32: the workflow body is a wire boundary like every other", () => {
   it("required workflow params carry @NotNull, and a nested record @Valid", async () => {
     const req = await file("/SettleRequest.java");
-    expect(req).toContain("@NotNull @Valid MoneyRequest amount");
+    expect(req).toContain("@NotNull @Valid CostRequest amount");
     expect(req).toContain("@NotNull UUID walletId");
   });
 

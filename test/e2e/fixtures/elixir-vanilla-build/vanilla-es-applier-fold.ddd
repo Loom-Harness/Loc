@@ -15,8 +15,6 @@
 system Ledger {
   subdomain Core {
     context Accounts {
-      valueobject Money { amount: int  currency: string }
-
       event Opened { account: Account id, owner: string }
       event Deposited { account: Account id, amount: int }
       event Withdrawn { account: Account id, amount: int }
@@ -84,7 +82,7 @@ system Ledger {
         // value-object-collection `+=` — folds as a plain map (Drain B: no child
         // schema emitted for the ES aggregate).
         apply(e: Charged) {
-          charges += Money { amount: e.amt, currency: "USD" }
+          charges += Money { amount: e.amt, currency: USD }
         }
 
         // contained-entity-part `+=` with part-in-part (Drain A) — folds to a map

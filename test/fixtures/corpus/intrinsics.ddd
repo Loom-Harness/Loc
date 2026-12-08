@@ -15,13 +15,20 @@
 // fixture asserts, on every leg:
 //
 //   - a derived `trim()`, a chained `trim().toLower()`, a money `round(0)`
-//     (half-away-from-zero: 18.50 → 19, where banker's rounding answers 18)
-//     and an int `abs()`;
+//     (half-even: 18.50 → 18, where half-away-from-zero answers 19), a
+//     decimal `round()` on a tie (0.5 → 0), a money quotient whose fifth
+//     decimal is a tie the wire scale rounds half-even (18.50 / 10000 =
+//     0.00185 → "0.0018"), and an int `abs()`;
 //   - `trim()`, `toLower()`, `floor()` and `abs()` on the COLUMN side of a
 //     find, matched against the stored value;
 //   - `trim()` and `toLower()` on the VALUE side (`q.trim()`), computed before
 //     the query — the arm the MikroORM adapter once answered with a 500;
-//   - the same column-side `trim()` through a reified criterion.
+//   - the same column-side `trim()` through a reified criterion;
+//   - `round(0)` on the COLUMN side, half-even in SQL too, and a computed
+//     money tie written to its NUMERIC(19,4) column quantized half-even
+//     (0.00165 → 0.0016, where Postgres's own cast answers 0.0017) — a second
+//     block, so the frozen backends, which leave both to Postgres, record it
+//     as their listed known difference.
 //
 // …and two string arms whose UNIT used to differ per backend: `substring`
 // counts code points like `length` (an astral character is one position), and
@@ -41,10 +48,15 @@ system IntrinsicsSystem {
         derived cleanName: string = name.trim()
         derived slug: string = name.trim().toLower()
         derived wholePrice: money = price.round(0)
+        derived perTenThousand: money = price / 10000
+        derived halfQtyRounded: decimal = (qty * 0.5).round()
         derived absQty: int = qty.abs()
         derived middle: string = name.substring(1, 2)
         derived shout: string = name.toUpper()
         invariant name.trim().length > 0
+        operation tenThousandth() {
+          price := price / 10000
+        }
       }
       criterion Bobbish of Product as p = p.name.trim() == "Bob"
       repository Products for Product { }
@@ -64,6 +76,11 @@ system IntrinsicsSystem {
       criterion ProductsByFloorPrice(whole: money) of Product = this.price.floor() == whole
       queryHandler ListProductsByFloorPrice(whole: money): Product[] {
         let r = Products.all(ProductsByFloorPrice(whole))
+        return r
+      }
+      criterion ProductsByRoundedPrice(whole: money) of Product = this.price.round(0) == whole
+      queryHandler ListProductsByRoundedPrice(whole: money): Product[] {
+        let r = Products.all(ProductsByRoundedPrice(whole))
         return r
       }
       criterion ProductsByAbsQty(n: int) of Product = this.qty.abs() == n
@@ -91,6 +108,7 @@ system IntrinsicsSystem {
     route GET "/products/by_exact_name/{q}" -> Catalog.ListProductsByExactName
     route GET "/products/by_lower_name/{q}" -> Catalog.ListProductsByLowerName
     route GET "/products/by_floor_price/{whole}" -> Catalog.ListProductsByFloorPrice
+    route GET "/products/by_rounded_price/{whole}" -> Catalog.ListProductsByRoundedPrice
     route GET "/products/by_abs_qty/{n}" -> Catalog.ListProductsByAbsQty
     route GET "/bobbish_products" -> Catalog.ListBobbish
     route GET "/products/by_trimmed_query/{q}" -> Catalog.ListProductsByTrimmedQuery
@@ -116,6 +134,7 @@ system IntrinsicsSystem {
     // ── string units: code points, and the full upper-case mapping ─────────
     let astral = api.products.create({ name: "a😀bc", price: money("1.00"), qty: 1 })
     expect(api.products.getById(astral).middle).toBe("😀b")
+    expect(api.products.getById(astral).halfQtyRounded).toBe(0)
     let street = api.products.create({ name: "straße", price: money("1.00"), qty: 1 })
     expect(api.products.getById(street).shout).toBe("STRASSE")
     api.products.destroy(astral)
@@ -126,7 +145,8 @@ system IntrinsicsSystem {
     expect(read.name).toBe("  Ada  ")
     expect(read.cleanName).toBe("Ada")
     expect(read.slug).toBe("ada")
-    expect(decimal(read.wholePrice)).toBe(19)
+    expect(decimal(read.wholePrice)).toBe(18)
+    expect(read.perTenThousand).toBe("0.0018")
     expect(read.absQty).toBe(3)
 
     // ── in SQL: column side, value side, both sides ─────────────────────────
@@ -165,5 +185,23 @@ system IntrinsicsSystem {
     api.products.destroy(bob)
     expect(api.products.getById(bob)).toThrow(404)
     expect(api.catalog.listBobbish().count()).toBe(0)
+  }
+
+  test e2e "SQL round and the stored scale are half-even" against d {
+    // Prices no row of the first block shares (it leaves Ada at 18.50).
+    let tie = api.products.create({ name: "Tie", price: money("16.50"), qty: 1 })
+    let other = api.products.create({ name: "Other", price: money("17.50"), qty: 1 })
+    // 16.50 → 16 half-even; half-away-from-zero answers 17, so the 16 probe
+    // would find nothing and the 17 probe the tie.
+    let even = api.catalog.listProductsByRoundedPrice(money("16"))
+    expect(even.count()).toBe(1)
+    expect(even.first().name).toBe("Tie")
+    expect(api.catalog.listProductsByRoundedPrice(money("17")).count()).toBe(0)
+    // A computed tie written to the column (16.50 / 10000 = 0.00165) is
+    // quantized half-even before the write, not by Postgres's cast (0.0017).
+    api.products.tenThousandth(tie)
+    expect(api.products.getById(tie).price).toBe("0.0016")
+    api.products.destroy(tie)
+    api.products.destroy(other)
   }
 }

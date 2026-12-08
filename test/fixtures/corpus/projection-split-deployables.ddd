@@ -32,10 +32,6 @@ system ProjectionSplitSys {
   }
   subdomain Billing {
     context Billing {
-      valueobject Money {
-        amount: decimal
-        currency: string
-      }
       aggregate Invoice {
         reference: string
         charged: Money

@@ -448,7 +448,7 @@ currency?, decimals?)`:
   `Number()` coercion, no locale grouping, no currency, no re-scaling, so the
   stored 4th decimal is visible on screen;
 - **`decimals: n`** re-scales the digit string to exactly *n* fraction digits,
-  half away from zero (the backends' and Postgres' rounding family), never
+  half-even (banker's rounding, the backends' `money`/`decimal` `round` mode), never
   through a float;
 - **`currency: "EUR"`** prefixes the code the page source passed, verbatim
   (`EUR 12.3456`) — never a symbol the toolchain guessed;

@@ -581,7 +581,7 @@ export function findEntityByName(env: Env, name: string): Aggregate | EntityPart
 
 export function findValueObjectByName(env: Env, name: string): ValueObject | undefined {
   if (env.ctx) {
-    for (const m of env.ctx.members) {
+    for (const m of contextMembers(env.ctx)) {
       if (isValueObject(m) && m.name === name) return m;
     }
     // Fall back to root-level value objects declared at the top of the same

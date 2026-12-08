@@ -34,7 +34,7 @@ system P {
   subdomain D {
     context Orders {
       enum Priority { low  high }
-      valueobject Money { amount: decimal  currency: string }
+      valueobject Cost { amount: decimal  currency: string }
 ${agg}
       repository Orders for Order
     }
@@ -56,7 +56,7 @@ system P {
   subdomain D {
     context Orders {
       enum Priority { low  high }
-      valueobject Money { amount: decimal  currency: string }
+      valueobject Cost { amount: decimal  currency: string }
 ${agg}
       repository Orders for Order
       policy { read Order requires true }
@@ -293,8 +293,8 @@ describe("validator — the lifecycle body no backend renders", () => {
       }`,
       `aggregate Order {
         code: string
-        total: Money = Money { amount: 0, currency: "USD" }
-        create(code: string) { code := code  total := Money { amount: 0, currency: "USD" } }
+        total: Cost = Cost { amount: 0, currency: "USD" }
+        create(code: string) { code := code  total := Cost { amount: 0, currency: "USD" } }
       }`,
     ]) {
       expect(await codesFor(agg), agg).not.toContain(CODE);

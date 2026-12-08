@@ -25,7 +25,7 @@
 //    crm.ddd ................ subdomain Crm
 //    finance.ddd ............ subdomain Finance (Billing + Ledger contexts)
 //    hr.ddd ................. subdomain People
-//    shared/money.ddd ....... Currency + Money + Percentage (ambient kernel)
+//    shared/money.ddd ....... Percentage (ambient kernel; Money is built in)
 //    shared/geo.ddd ......... Country + Address + GeoPoint
 //    shared/common.ddd ...... Priority/ApprovalStatus/UnitOfMeasure + names
 //    ui/components.ddd ...... reusable top-level UI components

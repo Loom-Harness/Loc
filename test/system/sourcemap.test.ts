@@ -45,7 +45,7 @@ const HEAD = `
 system SourceMapDemo {
   subdomain Sales {
     context Orders {
-      valueobject Money {
+      valueobject Cost {
         amount: int
         currency: string
       }
@@ -56,7 +56,7 @@ system SourceMapDemo {
 
       aggregate Order {
         customerName: string
-        total: Money
+        total: Cost
         operation confirm() {
           let note = customerName
           emit OrderPlaced { order: id }

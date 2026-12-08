@@ -31,13 +31,15 @@ export const TS_NUMERIC: NumericTarget = {
     // wire scale (RS-12): decimal.js `.toJSON()` strips trailing zeros
     // (`"12.50"` → `"12.5"`), so every dto-map / operation-scalar-return
     // boundary formats explicitly instead.
-    "dto-map": (e) => `${e}.toFixed(${MONEY_WIRE_SCALE})`,
+    "dto-map": (e) => `${e}.toFixed(${MONEY_WIRE_SCALE}, ${T.Decimal}.ROUND_HALF_EVEN)`,
+    "repo-write": (e) => `${e}.toFixed(${MONEY_WIRE_SCALE}, ${T.Decimal}.ROUND_HALF_EVEN)`,
     // A query-time projection reads a RAW driver value (not yet a `Decimal`
     // instance) for an aggregate select or a GROUP BY key — re-wrap before
     // formatting to the same fixed scale the per-row `dto-map` path uses
     // (#2549: an aggregate/grouped read must not disagree with the
     // aggregate's own `toWire`).
-    "projection-read": (e) => `new ${T.Decimal}(${e}).toFixed(${MONEY_WIRE_SCALE})`,
+    "projection-read": (e) =>
+      `new ${T.Decimal}(${e}).toFixed(${MONEY_WIRE_SCALE}, ${T.Decimal}.ROUND_HALF_EVEN)`,
   },
   decimal: {
     // `numeric` (decimal) columns hydrate lossy through JS `number` by

@@ -55,8 +55,8 @@ describe("DefaultWorkspaceSymbolProvider with DddNodeKindProvider", () => {
   it("returns value objects with Class kind", async () => {
     const services = await buildWorkspaceFromExamples();
     const provider = services.shared.lsp.WorkspaceSymbolProvider!;
-    const symbols = await provider.getSymbols({ query: "Money" }, CancellationToken.None);
-    const money = symbols.find((s) => s.name === "Money");
+    const symbols = await provider.getSymbols({ query: "Quantity" }, CancellationToken.None);
+    const money = symbols.find((s) => s.name === "Quantity");
     expect(money).toBeDefined();
     expect(money!.kind).toBe(SymbolKind.Class);
   });

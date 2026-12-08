@@ -34,6 +34,7 @@ import {
   isNamedType,
   isProperty,
   isRetrieval,
+  isUnaryExpr,
   type LValue,
   type Subdomain,
   type ValueObject,
@@ -148,6 +149,7 @@ function canPromoteAstLitTo(
   target: string,
 ): boolean {
   if (!expr) return false;
+  if (isUnaryExpr(expr) && expr.op === "-") return canPromoteAstLitTo(expr.operand, target);
   if (target === "money") return isIntLit(expr) || isDecLit(expr);
   if (target === "long" || target === "decimal") return isIntLit(expr);
   return false;

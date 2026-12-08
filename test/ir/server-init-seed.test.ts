@@ -33,7 +33,7 @@ const SYS = (field: string) => `
 system Acct {
   subdomain S {
     context C {
-      valueobject Money { amount: money  currency: string }
+      valueobject Cost { amount: money  currency: string }
       enum Tier { Free, Paid }
       aggregate Account with crudish {
         email: string
@@ -86,7 +86,7 @@ describe("loom.unconstructible-server-field", () => {
     it.each([
       ["a managed money", "total: money managed"],
       ["an internal money", "total: money internal"],
-      ["a managed value object", "price: Money managed"],
+      ["a managed value object", "price: Cost managed"],
       ["a managed enum", "tier: Tier managed"],
       ["a managed guid", "token: guid managed"],
     ] as const)("%s", async (_label, field) => {

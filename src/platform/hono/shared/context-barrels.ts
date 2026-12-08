@@ -41,7 +41,7 @@ import {
   NODE_FILES,
   NODE_MODULES,
 } from "../../../generator/typescript/layout.js";
-import type { CodeLayout } from "../../../ir/plan/code-layout.js";
+import { type CodeLayout, isKernelDecl } from "../../../ir/plan/code-layout.js";
 import type { BoundedContextIR, EventIR } from "../../../ir/types/loom-ir.js";
 import { emissionSink } from "../../../util/emission-sink.js";
 
@@ -102,8 +102,8 @@ export function renderContextBarrels(input: ContextBarrelsInput): Map<string, st
   const { contexts, merged } = input;
   const own = contexts.map((c) => ({
     ctx: c,
-    enums: c.enums.filter((e) => !e.systemLevel),
-    valueObjects: c.valueObjects.filter((v) => !v.systemLevel),
+    enums: c.enums.filter((e) => !isKernelDecl(e)),
+    valueObjects: c.valueObjects.filter((v) => !isKernelDecl(v)),
   }));
   const ownedValues = new Set(
     own.flatMap((o) => [...o.enums, ...o.valueObjects].map((d) => d.name)),
@@ -111,7 +111,7 @@ export function renderContextBarrels(input: ContextBarrelsInput): Map<string, st
   const kernelEnums = merged.enums.filter((e) => !ownedValues.has(e.name));
   const kernelValueObjects = merged.valueObjects.filter((v) => !ownedValues.has(v.name));
   const kernelValues = kernelEnums.length + kernelValueObjects.length > 0;
-  const kernelIds = input.foreignIdNames.length > 0 || kernelValues;
+  const kernelIds = input.foreignIdNames.length > 0;
 
   const others = (c: BoundedContextIR, pick: (m: ReturnType<typeof contextModules>) => string) =>
     contexts.filter((o) => o !== c).map((o) => pick(contextModules(o.name)));
@@ -226,7 +226,7 @@ export function renderContextBarrels(input: ContextBarrelsInput): Map<string, st
       .map((n) => `${n}Id`);
     const events = c.events.filter((e) => published.has(e.name)).map((e) => e.name);
     const values = [...c.enums, ...c.valueObjects]
-      .filter((d) => !d.systemLevel && published.has(d.name))
+      .filter((d) => !isKernelDecl(d) && published.has(d.name))
       .map((d) => d.name);
     out.set(
       contextFiles(c.name).published,

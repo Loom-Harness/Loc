@@ -23,13 +23,6 @@ system Shapes {
 
       enum CartStatus { Open, CheckedOut }
 
-      valueobject Money {
-        amount: decimal
-        currency: string
-        invariant amount >= 0
-        invariant currency.length == 3
-      }
-
       aggregate Customer {
         name: string
         invariant name.length > 0
@@ -113,7 +106,7 @@ system Shapes {
   test e2e "create a document Cart, add an item, read the jsonb blob back" against api {
     let cust = api.customers.create({ name: "Buyer" })
     let cart = api.carts.create({ customerId: cust.id, status: "Open" })
-    api.carts.addItem(cart, { sku: "WIDGET-1", qty: 2, price: { amount: 9.99, currency: "USD" } })
+    api.carts.addItem(cart, { sku: "WIDGET-1", qty: 2, price: { amount: money("9.99"), currency: "USD" } })
     let read = api.carts.getById(cart)
     expect(read.status).toBe("Open")
     expect(read.items.length).toBe(1)

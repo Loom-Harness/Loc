@@ -691,7 +691,7 @@ export function renderVuePage(input: VuePageShellInput): string {
   // money-usage flag in package.json).  This narrow trigger is the FALLBACK;
   // the authoritative decision is a scan of the assembled SFC below, which
   // also catches a `Decimal` produced by the body (a cast to money, or the
-  // shared intrinsic table's `Decimal.min`/`max`/`ROUND_HALF_UP`).
+  // shared intrinsic table's `Decimal.min`/`max`/`ROUND_HALF_EVEN`).
   const moneyStateImport = result.usesState && page.state.some((f) => typeUsesMoney(f.type));
   if (moneyStateImport) {
     script.push(`import Decimal from "decimal.js";`);
@@ -926,7 +926,7 @@ ${templateBody}
  *  a `Decimal` can enter from several places that are stitched together at
  *  different points — a money `state {}` field (the narrow `already` trigger),
  *  a body cast to money (`jsExprLeaves.exprConvert` → `new Decimal(…)`), the
- *  shared intrinsic table (`Decimal.min`/`max`/`ROUND_HALF_UP`), a hoisted
+ *  shared intrinsic table (`Decimal.min`/`max`/`ROUND_HALF_EVEN`), a hoisted
  *  dialog block, a form template.  Scanning the finished artifact cannot miss
  *  one, and cannot drift as those tables change.
  *

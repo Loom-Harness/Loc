@@ -147,15 +147,15 @@ const SCAFFOLD_SRC = `
 system HandlerScaffold {
   subdomain Sales {
     context Ordering with scaffoldHandlers {
-      valueobject Money { amount: decimal  currency: string  invariant amount >= 0 }
+      valueobject Cost { amount: decimal  currency: string  invariant amount >= 0 }
       enum Priority { low  high }
       aggregate Order {
         code: string
         status: string
         priority: Priority
-        total: Money
-        create(code: string, priority: Priority, status: string, total: Money) { }
-        operation reprice(newTotal: Money) { total := newTotal }
+        total: Cost
+        create(code: string, priority: Priority, status: string, total: Cost) { }
+        operation reprice(newTotal: Cost) { total := newTotal }
         operation cancel() { status := "cancelled" }
         destroy { }
       }

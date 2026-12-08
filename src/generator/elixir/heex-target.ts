@@ -544,7 +544,12 @@ function heexWalkContext(heex: HeexWalkContext, shared: SharedWalkContext): Heex
  *  construction instead), or a `match` / ternary whose branches are markup. */
 function rendersAsMarkup(expr: ExprIR, ctx: HeexWalkContext): boolean {
   if (expr.kind === "call") {
-    if (ctx.valueObjectsByName.has(expr.name)) return false;
+    // A bare call in text/child position is a child, never a value: a value
+    // object sharing a primitive's name (the built-in `Money`) is the
+    // primitive here, as in the shared walker's text path.
+    if (ctx.valueObjectsByName.has(expr.name) && WALKER_PRIMITIVES[expr.name] === undefined) {
+      return false;
+    }
     return (
       WALKER_PRIMITIVES[expr.name] !== undefined ||
       ctx.ui.components.some((c) => c.name === expr.name)

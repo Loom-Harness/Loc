@@ -45,7 +45,7 @@ export function javaJsonSqlType(): string {
 // ---------------------------------------------------------------------------
 
 /** Fractional digits a money wire string carries (RS-12) — the
- *  `setScale(n, HALF_UP)` every egress pins. */
+ *  `setScale(n, HALF_EVEN)` every egress pins. */
 function javaMoneyScale(): number {
   return moneyWire().scale;
 }

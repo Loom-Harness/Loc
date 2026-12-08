@@ -25,35 +25,35 @@ const MUTATING = `
 system Banking {
   subdomain Accounts {
     context Accounts {
-      valueobject Money {
+      valueobject Cost {
         amount: decimal
         currency: string
         invariant amount >= 0
       }
       aggregate Account with crudish {
         holder: string
-        balance: Money
-        operation withdraw(amount: Money) {
-          balance := Money { amount: balance.amount - amount.amount, currency: balance.currency }
+        balance: Cost
+        operation withdraw(amount: Cost) {
+          balance := Cost { amount: balance.amount - amount.amount, currency: balance.currency }
         }
-        operation deposit(amount: Money) {
-          balance := Money { amount: balance.amount + amount.amount, currency: balance.currency }
+        operation deposit(amount: Cost) {
+          balance := Cost { amount: balance.amount + amount.amount, currency: balance.currency }
         }
       }
       repository Accounts for Account { }
       domainService Transfer {
-        operation run(source: Account, dest: Account, amount: Money) {
+        operation run(source: Account, dest: Account, amount: Cost) {
           source.withdraw(amount)
           dest.deposit(amount)
         }
       }
       domainService FeeQuote {
-        operation forAmount(amount: Money): Money {
-          return Money { amount: amount.amount, currency: amount.currency }
+        operation forAmount(amount: Cost): Cost {
+          return Cost { amount: amount.amount, currency: amount.currency }
         }
       }
-      workflow MoveMoney transactional {
-        create(src: Account id, dst: Account id, amount: Money) {
+      workflow MoveCost transactional {
+        create(src: Account id, dst: Account id, amount: Cost) {
           let s = Accounts.get(src)
           let d = Accounts.get(dst)
           Transfer.run(s, d, amount)
@@ -93,7 +93,7 @@ describe("phoenix vanilla — mutating-tier domainService (domain-services.md re
 
   it("inlines the service call as the with-chain of in-memory op steps and one save per row", async () => {
     const files = await generateSystemFiles(MUTATING);
-    const wf = bySuffix(files, "workflows/move_money.ex");
+    const wf = bySuffix(files, "workflows/move_cost.ex");
 
     // The two loaded aggregate args run the service's ops in memory, in
     // service-body order — the same apply step an INLINE `s.withdraw(amount)`
@@ -120,7 +120,7 @@ describe("phoenix vanilla — mutating-tier domainService (domain-services.md re
 
   it("destructures the workflow's scalar param so the inlined clause resolves", async () => {
     const files = await generateSystemFiles(MUTATING);
-    const wf = bySuffix(files, "workflows/move_money.ex");
+    const wf = bySuffix(files, "workflows/move_cost.ex");
     // `amount` is referenced only through the service call args; it must be
     // bound off run/1 (the pre-Slice-3 placeholder left it undefined).
     expect(wf).toContain(`"amount" => amount`);

@@ -228,16 +228,16 @@ describe("validation", () => {
   // ---------------------------------------------------------------------------
 
   describe("a record type is not callable", () => {
-    it('rejects a value-object call (Money(10, "USD"))', async () => {
+    it('rejects a value-object call (Cost(10, "USD"))', async () => {
       const { errors } = await parse(`
         context Sales {
-          valueobject Money { amount: decimal  currency: string }
+          valueobject Cost { amount: decimal  currency: string }
           aggregate Order {
-            derived total: Money = Money(0.0, "USD")
+            derived total: Cost = Cost(0.0, "USD")
           }
         }
       `);
-      expect(errors.some((e) => /'Money' is not callable/.test(e))).toBe(true);
+      expect(errors.some((e) => /'Cost' is not callable/.test(e))).toBe(true);
     });
 
     it("rejects an entity-part call (LineItem(...))", async () => {
@@ -258,9 +258,9 @@ describe("validation", () => {
     it("accepts the BuilderCall form", async () => {
       const { errors } = await parse(`
         context Sales {
-          valueobject Money { amount: decimal  currency: string }
+          valueobject Cost { amount: decimal  currency: string }
           aggregate Order {
-            derived total: Money = Money { amount: 0.0, currency: "USD" }
+            derived total: Cost = Cost { amount: 0.0, currency: "USD" }
           }
         }
       `);
@@ -272,9 +272,9 @@ describe("validation", () => {
     it("rejects a typo on a VO name", async () => {
       const { errors } = await parse(`
         context Sales {
-          valueobject Money { amount: decimal  currency: string }
+          valueobject Cost { amount: decimal  currency: string }
           aggregate Order {
-            derived total: Money = Mony { amount: 0.0, currency: "USD" }
+            derived total: Cost = Mony { amount: 0.0, currency: "USD" }
           }
         }
       `);
@@ -1750,12 +1750,12 @@ describe("Loom IR validation (post-lowering)", async () => {
   it("accepts well-formed aggregate-level test blocks (let + expect only)", async () => {
     const loom = await loomFrom(`
       context T {
-        valueobject Money { amount: decimal, currency: string }
+        valueobject Cost { amount: decimal, currency: string }
         aggregate Order {
           sku: string
           derived display: string = sku
           test "money builds" {
-            let m = Money { amount: 1.0, currency: "USD" }
+            let m = Cost { amount: 1.0, currency: "USD" }
             expect m.amount == 1.0
           }
         }

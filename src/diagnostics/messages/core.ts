@@ -229,7 +229,7 @@ export const messages = {
   "loom.unknown-primitive-member": (p: { member: unknown; prim: unknown; known: unknown }) =>
     `'${p.member}' is not a member of '${p.prim}'. '${p.prim}' is a PRIMITIVE value, not a record — it has no fields.${p.known} An invented member is not caught anywhere downstream: it reaches the generated code verbatim, where node/.NET/Java fail their own compile and python/elixir do not — so an invariant written over one silently never fires.`,
   "loom.unknown-primitive-member#money": (p: { member: unknown; known: unknown }) =>
-    `'${p.member}' is not a member of 'money'. 'money' is a PRIMITIVE — a precise decimal (decimal.js / decimal / BigDecimal / Decimal per backend), not a record: it carries an amount and nothing else, so it has no '.amount' and no '.currency' to read.${p.known} Compare or arithmetic the value directly ('limit > deductible'); if you wanted a record, declare one and use it as the field's type — 'valueobject Money { amount: money currency: string }'. Left un-rejected, '.${p.member}' reaches the generated code verbatim: node/.NET/Java fail their own compile, python/elixir do not, so an invariant over it silently never fires.`,
+    `'${p.member}' is not a member of 'money'. 'money' is a PRIMITIVE — a precise decimal (decimal.js / decimal / BigDecimal / Decimal per backend), not a record: it carries an amount and nothing else, so it has no '.amount' and no '.currency' to read.${p.known} Compare or arithmetic the value directly ('limit > deductible'); if you wanted an amount with its currency, type the field with the built-in 'Money' ('{ amount: money, currency: Currency }'). Left un-rejected, '.${p.member}' reaches the generated code verbatim: node/.NET/Java fail their own compile, python/elixir do not, so an invariant over it silently never fires.`,
   "loom.unknown-primitive-member#json": (p: { member: unknown }) =>
     `'${p.member}' is not a member of 'json'. 'json' is an OPAQUE blob — Loom does not model its interior, so no member of it can be typed, validated, or rendered. Declare a 'valueobject' (or an entity part) when the shape is known, and keep 'json' for genuinely freeform payloads.`,
   "loom.unknown-primitive-member#file": (p: { member: unknown }) =>
@@ -456,6 +456,12 @@ export const messages = {
   "loom.parse-error#reserved-name": (p: { found: unknown; expected: unknown }) =>
     `'${p.found}' is a Loom keyword, so it cannot be used as a ${p.expected} here. ` +
     `Rename it — '${p.found}Ref' or a domain-specific synonym.`,
+  // A declaration of a built-in library type: the model already sees the
+  // built-in, so the fix is deleting the declaration, not renaming it.
+  "loom.parse-error#builtin-money": (p: { found: unknown }) =>
+    `'${p.found}' is a built-in type (\`valueobject Money { amount: money  currency: Currency }\`, ` +
+    `\`Currency\` the ISO 4217 codes written bare, e.g. \`currency: EUR\`), so it cannot be declared. ` +
+    `Delete this declaration and use the built-in.`,
   // The ASYMMETRIC half of the reserved-word case: a keyword the grammar
   // admits where a name is DECLARED (`LooseName`) but not where one is READ
   // (`NameRefIdent`).  The declaration is accepted, so the author has no

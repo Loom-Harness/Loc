@@ -96,7 +96,7 @@ describe("python aggregate emission", () => {
     // A `decimal` fold is exact (RS-37): Decimal(str(…)) elements from a
     // Decimal(0) seed, narrowed back to the float domain type once.
     expect(order).toContain(
-      'Money(float(sum((Decimal(str((lambda l: l.subtotal.amount)(__x))) for __x in self._lines), Decimal(0))), "USD")',
+      "Money(sum(((lambda l: l.subtotal.amount)(__x) for __x in self._lines), Decimal(0)), Currency.USD)",
     );
   });
 

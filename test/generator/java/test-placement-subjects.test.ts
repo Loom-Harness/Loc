@@ -10,11 +10,11 @@ import { generateSystemFiles } from "../../_helpers/index.js";
 const SRC = `
 system Shop {
   subdomain Sales { context Orders {
-    valueobject Money {
+    valueobject Cost {
       amount: decimal  currency: string  invariant amount >= 0.0
-      test "rejects negative" { expect(Money { amount: -1.0, currency: "USD" }).toThrow() }
+      test "rejects negative" { expect(Cost { amount: -1.0, currency: "USD" }).toThrow() }
     }
-    aggregate Order { code: string  total: Money }
+    aggregate Order { code: string  total: Cost }
     domainService Pricing {
       operation withTax(base: decimal): decimal { return base * 1.1 }
       test "adds ten percent" { expect(Pricing.withTax(100.0)).toBe(110.0) }
@@ -33,12 +33,12 @@ const get = (files: Map<string, string>, suffix: string): string | undefined =>
 describe("java: value-object + domain-service unit tests", () => {
   it("emits a VO test class", async () => {
     const files = await generateSystemFiles(SRC);
-    const vo = get(files, "MoneyTests.java");
-    expect(vo, "MoneyTests.java").toBeDefined();
-    expect(vo).toContain("public class MoneyTests {");
+    const vo = get(files, "CostTests.java");
+    expect(vo, "CostTests.java").toBeDefined();
+    expect(vo).toContain("public class CostTests {");
     // The test sits in the value object's own package, so it imports nothing for it.
     expect(vo).toContain("package com.loom.api.orders.domain;");
-    expect(vo).not.toContain("import com.loom.api.orders.domain.Money;");
+    expect(vo).not.toContain("import com.loom.api.orders.domain.Cost;");
     expect(vo).toContain("assertThrows(DomainException.class");
   });
 

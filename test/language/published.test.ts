@@ -55,16 +55,16 @@ ${body}
   it("accepts root-level types", async () => {
     expect(
       await codes(`
-valueobject Money { amount: decimal }
-system S { context Orders { published event E { total: Money } } }`),
+valueobject Cost { amount: decimal }
+system S { context Orders { published event E { total: Cost } } }`),
     ).toEqual([]);
   });
 });
 
 describe("loom.published-root-level", () => {
   it.each([
-    "published enum Currency { EUR }",
-    "published valueobject Money { amount: decimal }",
+    "published enum CurrencyCode { EUR }",
+    "published valueobject Cost { amount: decimal }",
     "published payload Page { n: int }",
   ])("warns on `%s`, and accepts it", async (decl) => {
     const src = `${decl}\nsystem S { context C { } }`;

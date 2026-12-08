@@ -10,7 +10,6 @@
 system Shop {
   subdomain Sales {
     context Ordering {
-      valueobject Money { amount: int  currency: string }
       aggregate Order {
         code: string
         total: Money

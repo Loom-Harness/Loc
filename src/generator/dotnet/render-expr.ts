@@ -1138,17 +1138,17 @@ export const CS_INTRINSIC_RENDERERS: Record<string, CsIntrinsicRenderer> = {
   "long.max": (recv, args, q = bareCsBcl) => `${q("Math")}.Max(${recv}, ${args[0]})`,
   "decimal.max": (recv, args, q = bareCsBcl) => `${q("Math")}.Max(${recv}, ${args[0]})`,
   "money.max": (recv, args, q = bareCsBcl) => `${q("Math")}.Max(${recv}, ${args[0]})`,
-  // HALF-AWAY-FROM-ZERO ("commercial") rounding per the catalogue contract —
-  // .NET's native default is banker's half-even, so the mode is forced.
+  // HALF-EVEN rounding per the catalogue contract, spelled out rather than
+  // left to `Math.Round`'s default.
   // `places` defaults to 0 (the parameterless ${q("Math")}.Round overload).
   "decimal.round": (recv, args, q = bareCsBcl) =>
     args.length > 0
-      ? `${q("Math")}.Round(${recv}, ${args[0]}, ${q("MidpointRounding")}.AwayFromZero)`
-      : `${q("Math")}.Round(${recv}, ${q("MidpointRounding")}.AwayFromZero)`,
+      ? `${q("Math")}.Round(${recv}, ${args[0]}, ${q("MidpointRounding")}.ToEven)`
+      : `${q("Math")}.Round(${recv}, ${q("MidpointRounding")}.ToEven)`,
   "money.round": (recv, args, q = bareCsBcl) =>
     args.length > 0
-      ? `${q("Math")}.Round(${recv}, ${args[0]}, ${q("MidpointRounding")}.AwayFromZero)`
-      : `${q("Math")}.Round(${recv}, ${q("MidpointRounding")}.AwayFromZero)`,
+      ? `${q("Math")}.Round(${recv}, ${args[0]}, ${q("MidpointRounding")}.ToEven)`
+      : `${q("Math")}.Round(${recv}, ${q("MidpointRounding")}.ToEven)`,
   // floor/ceil keep the receiver type (whole-valued decimal, not int) — the
   // decimal overloads of ${q("Math")}.Floor/Ceiling do exactly that.
   "decimal.floor": (recv, _args, q = bareCsBcl) => `${q("Math")}.Floor(${recv})`,
@@ -1231,9 +1231,9 @@ export const CS_INTRINSIC_QUERY_RENDERERS: Record<string, CsIntrinsicRenderer> =
   // The MidpointRounding overloads of ${q("Math")}.Round are NOT translatable — only
   // the bare ${q("Math")}.Round(x) / ${q("Math")}.Round(x, n) forms lower to SQL round()
   // (verified against EF Core 10.0.9 + Npgsql 10.0.2 via ToQueryString).
-  // Postgres round(numeric[, n]) is half-away-from-zero already, so the
-  // catalogue's commercial-rounding contract holds; the banker's-default C#
-  // SPELLING never actually executes.  (${q("Math")}.Abs/Min/Max/Floor/Ceiling all
+  // Postgres round(numeric[, n]) is half-away-from-zero: a pushed-down `round`
+  // differs from the in-memory half-even on an exact half (a listed known
+  // difference of this frozen backend).  (${q("Math")}.Abs/Min/Max/Floor/Ceiling all
   // translate as-is — abs()/LEAST()/GREATEST()/floor()/ceiling() — so no
   // other numeric row needs a query override.)
   "decimal.round": (recv, args, q = bareCsBcl) => `${q("Math")}.Round(${recv}, ${args[0] ?? "0"})`,

@@ -137,11 +137,11 @@ qualifiers the emitters write in full:
 
 | Backend | `money` → string | `decimal` → number |
 |---|---|---|
-| node / Hono | `root.amount.toFixed(4)` | `root.taxRate` (already a JS `number`) |
-| .NET | `found.Amount.ToString("F4", CultureInfo.InvariantCulture)` | `double.Parse(found.TaxRate.ToString(CultureInfo.InvariantCulture), CultureInfo.InvariantCulture)` |
-| Phoenix | `__money_round(record.amount)` → `Decimal.round(dec, 4)` | `__decimal_num(record.tax_rate)` → `Decimal.to_float(dec)` |
-| Python | `money_str(root.amount)` → `format(amount.quantize(Decimal("1e-4"), rounding="ROUND_HALF_UP"), "f")` | `root.tax_rate` (already a `float`) |
-| Java | `value.amount().setScale(4, RoundingMode.HALF_UP).toPlainString()` | `value.taxRate().doubleValue()` |
+| node / Hono | `root.amount.toFixed(4, Decimal.ROUND_HALF_EVEN)` | `root.taxRate` (already a JS `number`) |
+| .NET | `global::System.Math.Round(found.Amount, 4, global::System.MidpointRounding.ToEven).ToString("F4", CultureInfo.InvariantCulture)` | `double.Parse(found.TaxRate.ToString(CultureInfo.InvariantCulture), CultureInfo.InvariantCulture)` |
+| Phoenix | `__money_round(record.amount)` → `Decimal.round(dec, 4, :half_even)` | `__decimal_num(record.tax_rate)` → `Decimal.to_float(dec)` |
+| Python | `money_str(root.amount)` → `format(amount.quantize(Decimal("1e-4"), rounding="ROUND_HALF_EVEN"), "f")` | `root.tax_rate` (already a `float`) |
+| Java | `value.amount().setScale(4, RoundingMode.HALF_EVEN).toPlainString()` | `value.taxRate().doubleValue()` |
 
 The response DTO declares the same split, so it is visible in the served
 OpenAPI too — node's Zod schema, for instance:

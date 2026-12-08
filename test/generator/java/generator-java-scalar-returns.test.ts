@@ -97,7 +97,7 @@ describe("java generator — scalar (non-union) operation returns (BUG-003)", ()
     expect(svc).toContain("var result = aggregate.quote();");
     // Money scalar return → wire string at the FIXED NUMERIC(19,4) scale (RS-12).
     expect(svc).toContain(
-      "return result.setScale(4, java.math.RoundingMode.HALF_UP).toPlainString();",
+      "return result.setScale(4, java.math.RoundingMode.HALF_EVEN).toPlainString();",
     );
     // definitely NOT the old void/discard shape
     expect(svc).not.toContain("public void describe(");

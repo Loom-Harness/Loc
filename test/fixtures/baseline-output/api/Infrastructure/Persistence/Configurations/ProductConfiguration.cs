@@ -18,7 +18,7 @@ public sealed class ProductConfiguration : IEntityTypeConfiguration<Product>
         builder.Property(x => x.Sku).HasColumnName("sku");
         builder.OwnsOne<Money>(x => x.Price, o => {
             o.Property(x => x.Amount).HasColumnName("price_amount");
-            o.Property(x => x.Currency).HasColumnName("price_currency");
+            o.Property(x => x.Currency).HasConversion<string>().HasColumnName("price_currency");
         });
         builder.Property(x => x.RowVersion).HasColumnName("row_version").IsConcurrencyToken();
         builder.Ignore(x => x.DomainEvents);
