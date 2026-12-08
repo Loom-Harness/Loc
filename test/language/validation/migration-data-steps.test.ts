@@ -14,11 +14,11 @@ system Shop {
   subdomain Sales {
     context Orders {
       enum OrderStatus { Pending, Confirmed }
-      valueobject Money { amount: decimal  currency: string }
+      valueobject Cost { amount: decimal  currency: string }
       aggregate Order {
         quantity: int
         status: OrderStatus
-        price: Money
+        price: Cost
         note: string?
         label: string
         placedAt: datetime

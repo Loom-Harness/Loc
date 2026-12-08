@@ -18,6 +18,7 @@ import { guidFromStringSelfScope } from "../../../ir/util/tenant-stance.js";
 import { intrinsicFor, intrinsicKey, isQueryableBoolIntrinsic } from "../../../util/intrinsics.js";
 import { snake } from "../../../util/naming.js";
 import { MAKE_INTERVAL_ARG, temporalInterval } from "../../_expr/pg-interval.js";
+import { pgRoundHalfEven } from "../../_expr/pg-intrinsics.js";
 import { renderPrincipalTest } from "../../_expr/principal-term.js";
 import { QueryEmissionRefusal, refuseOutOfVocabulary } from "../../_expr/target.js";
 import { DOMAIN_NAMES } from "../../_symbols/plan.js";
@@ -120,8 +121,8 @@ export const MIKRO_INTRINSIC_SQL: Record<string, (recv: string, args: string[]) 
   "long.max": (r, a) => `greatest(${r}, ${a[0]})`,
   "decimal.max": (r, a) => `greatest(${r}, ${a[0]})`,
   "money.max": (r, a) => `greatest(${r}, ${a[0]})`,
-  "decimal.round": (r, a) => (a.length > 0 ? `round(${r}, ${a[0]})` : `round(${r})`),
-  "money.round": (r, a) => (a.length > 0 ? `round(${r}, ${a[0]})` : `round(${r})`),
+  "decimal.round": (r, a) => pgRoundHalfEven(r, a[0]),
+  "money.round": (r, a) => pgRoundHalfEven(r, a[0]),
   "decimal.floor": (r) => `floor(${r})`,
   "money.floor": (r) => `floor(${r})`,
   "decimal.ceil": (r) => `ceil(${r})`,

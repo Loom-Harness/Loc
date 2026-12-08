@@ -15,8 +15,8 @@ import { generateSystemFiles } from "../../_helpers/generate.js";
 const here = path.dirname(fileURLToPath(import.meta.url));
 const SOURCE = fs.readFileSync(path.resolve(here, "../../../examples/vue-showcase.ddd"), "utf-8");
 
-async function vueFiles(): Promise<Map<string, string>> {
-  const all = await generateSystemFiles(SOURCE);
+async function vueFiles(source: string = SOURCE): Promise<Map<string, string>> {
+  const all = await generateSystemFiles(source);
   const out = new Map<string, string>();
   for (const [p, c] of all) {
     if (p.startsWith("web_app/")) out.set(p.slice("web_app/".length), c);
@@ -49,10 +49,17 @@ describe("vue showcase — workflows parity", () => {
   });
 
   it("money-free project stays lean: no schemas helper, no decimal.js", async () => {
-    // The conditional-dep gate mirrors the React orchestrator: acme
-    // carries no money fields, so the Decimal machinery must not
-    // leak into the Vue project either.
-    const files = await vueFiles();
+    // The conditional-dep gate mirrors the React orchestrator: a model with
+    // no `money` field must not leak the Decimal machinery into the Vue
+    // project.  The built-in `Money` carries a `money` amount, so the model
+    // swaps it for a root-level value object with a `decimal` amount.
+    const lean = `valueobject Cost { amount: decimal  currency: string }\n${SOURCE.replace(
+      /currency: USD/g,
+      'currency: "USD"',
+    )
+      .replace(/\bMoney\b/g, "Cost")
+      .replace(/\(\): money =/g, "(): decimal =")}`;
+    const files = await vueFiles(lean);
     expect(files.has("src/lib/schemas.ts")).toBe(false);
     const pkg = JSON.parse(files.get("package.json")!) as {
       dependencies: Record<string, string>;

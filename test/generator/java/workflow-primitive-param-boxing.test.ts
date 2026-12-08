@@ -28,7 +28,7 @@ import { generateSystemFiles } from "../../_helpers/index.js";
 /** Every param kind in one command workflow: the boxable primitives, the ones
  *  already reference-typed, an optional, and a value object. */
 const SRC = `system S { subdomain Core { context Wallet {
-  valueobject Money { amount: decimal  currency: string }
+  valueobject Cost { amount: decimal  currency: string }
   enum Tier { Gold, Silver }
   aggregate Account with crudish {
     holder: string
@@ -37,7 +37,7 @@ const SRC = `system S { subdomain Core { context Wallet {
   }
   repository Accounts for Account { }
   workflow topUp {
-    create(holder: string, qty: int, serial: long, flag: bool, ratio: decimal, at: datetime, tier: Tier, amount: Money, memo: string?) {
+    create(holder: string, qty: int, serial: long, flag: bool, ratio: decimal, at: datetime, tier: Tier, amount: Cost, memo: string?) {
       let acct = Account.create(holder: holder, balance: qty, active: flag)
     }
   }
@@ -82,7 +82,7 @@ describe("java workflow request DTO — RS-26 boxing of primitive params", () =>
     expect(comps).toContain("@NotNull String at");
     expect(comps).toContain("@NotNull Tier tier");
     // A nested record gets @Valid so the walk DESCENDS into it.
-    expect(comps).toContain("@NotNull @Valid MoneyRequest amount");
+    expect(comps).toContain("@NotNull @Valid CostRequest amount");
   });
 
   it("leaves an OPTIONAL param unannotated — absence is its declared meaning", async () => {

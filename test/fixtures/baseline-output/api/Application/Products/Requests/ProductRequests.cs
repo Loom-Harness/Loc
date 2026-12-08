@@ -10,7 +10,7 @@ using Api.Api;
 namespace Api.Application.Products.Requests;
 
 [global::Swashbuckle.AspNetCore.Annotations.SwaggerSchema(Required = new[] { "amount", "currency" })]
-public sealed record MoneyRequest([property: JsonRequired] [Required] decimal Amount, [NoNulChar] [Required(AllowEmptyStrings = true)] string Currency);
+public sealed record MoneyRequest([NoNulChar] [Required(AllowEmptyStrings = true)] string Amount, [property: JsonRequired] [Required] Currency Currency);
 
 [global::Swashbuckle.AspNetCore.Annotations.SwaggerSchema(Required = new[] { "sku", "price" })]
 public sealed record CreateProductRequest([NoNulChar] [Required(AllowEmptyStrings = true)] string Sku, [Required] MoneyRequest Price);

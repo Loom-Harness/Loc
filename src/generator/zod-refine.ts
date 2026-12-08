@@ -618,9 +618,9 @@ function renderMethodCall(e: Extract<ExprIR, { kind: "method-call" }>, decimal: 
     return `${fold}${DECIMAL_NARROW}`;
   }
   if (isDecimalRound(e)) {
-    // Exact half-away-from-zero rounding (RS-37; decimal.js ROUND_HALF_UP).
+    // Exact half-even rounding (RS-37; decimal.js ROUND_HALF_EVEN).
     const recvDec = decimalChainOperand(recv, e.receiver) ?? `new ${decimal}(${recv})`;
-    return `${recvDec}.toDecimalPlaces(${args[0] ?? "0"}, ${decimal}.ROUND_HALF_UP)${DECIMAL_NARROW}`;
+    return `${recvDec}.toDecimalPlaces(${args[0] ?? "0"}, ${decimal}.ROUND_HALF_EVEN)${DECIMAL_NARROW}`;
   }
   if (e.isCollectionOp) {
     return renderCollectionOp(`(${recv})`, e.member, args);

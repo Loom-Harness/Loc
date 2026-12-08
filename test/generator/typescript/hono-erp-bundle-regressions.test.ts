@@ -56,29 +56,29 @@ async function genHosted(src: string): Promise<Map<string, string>> {
 
 describe("Hono ERP-bundle generator regressions", () => {
   it("a root value object's own function constructs itself with `new` and numeric arithmetic", async () => {
-    // `Money.plus` returns a `Money { … }` literal referencing `Money` (and
+    // `Cost.plus` returns a `Cost { … }` literal referencing `Cost` (and
     // its own `amount` field) from inside its own body — lowered with no
     // `env.ctx`.  Before the ambient decl index it lowered to a `free` call
-    // (`Money(…)`, missing `new`) with the `+` mis-rendered as string concat.
+    // (`Cost(…)`, missing `new`) with the `+` mis-rendered as string concat.
     const files = await gen(`
-      valueobject Money {
+      valueobject Cost {
         amount: decimal
         currency: string
-        function plus(other: Money): Money =
-          Money { amount: amount + other.amount, currency: currency }
+        function plus(other: Cost): Cost =
+          Cost { amount: amount + other.amount, currency: currency }
       }
       context Ledger {
         aggregate Entry {
-          balance: Money
-          create(balance: Money) { balance := balance }
+          balance: Cost
+          create(balance: Cost) { balance := balance }
         }
         repository Entries for Entry { }
       }
     `);
     const vo = nodeFile(files, "domain/value-objects.ts") ?? "";
-    const plus = vo.match(/plus\(other: Money\)[^\n]*/)?.[0] ?? "";
+    const plus = vo.match(/plus\(other: Cost\)[^\n]*/)?.[0] ?? "";
     expect(plus, "plus body located").not.toEqual("");
-    expect(plus, "constructs with new").toContain("new Money(");
+    expect(plus, "constructs with new").toContain("new Cost(");
     // Numeric — and, `amount` being a `decimal`, EXACT (RS-37): decimal.js,
     // narrowed once.  Either way not a string concat.
     expect(plus, "exact numeric add, not string concat").toContain(
@@ -214,12 +214,12 @@ describe("Hono ERP-bundle generator regressions", () => {
     // unimported (TS2304).  The restrictions it applies are pinned in
     // `hono-tph-capability-filter.test.ts`.
     const files = await genHosted(`
-      valueobject Money { amount: money  currency: string }
+      valueobject Cost { amount: money  currency: string }
       system Sys {
         subdomain D {
           context Catalog {
             abstract aggregate Product inheritanceUsing: sharedTable { title: string }
-            aggregate Car extends Product { price: Money }
+            aggregate Car extends Product { price: Cost }
             aggregate Bike extends Product { note: string }
             aggregate Depot { anchor: Product id }
             repository Cars for Car { }
@@ -253,7 +253,7 @@ describe("Hono ERP-bundle generator regressions", () => {
       'import Decimal from "decimal.js";',
     );
     expect(baseReader, "and the value object it constructs").toMatch(
-      /import \{ Money \} from "\.\/value-objects";/,
+      /import \{ Cost \} from "\.\/value-objects";/,
     );
     // The concrete repository is where the VO's money is hydrated, and it must
     // still carry its own decimal.js import.

@@ -17,11 +17,6 @@ system MikroNode {
     context Orders {
       enum Status { Draft, Confirmed, Shipped }
 
-      valueobject Money {
-        amount:   int
-        currency: string
-      }
-
       aggregate Customer with crudish {
         name:   string
         active: bool

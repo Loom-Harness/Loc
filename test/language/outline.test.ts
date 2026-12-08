@@ -11,7 +11,7 @@ import { parseString } from "../_helpers/parse.js";
 
 const MODEL = `system Shop {
   context Sales {
-    valueobject Money { amount: int }
+    valueobject Cost { amount: int }
     aggregate Order { total: int }
     enum Status { Open }
     event Placed { at: int }
@@ -53,9 +53,9 @@ describe("buildOutline — comprehensive addressing", () => {
     expect(ctx).toBeDefined();
     expect(ctx?.aggregates.map((a) => a.node)).toContain("aggregate Sales.Order");
 
-    const money = ctx?.valueObjects.find((v) => v.node === "valueobject Sales.Money");
+    const money = ctx?.valueObjects.find((v) => v.node === "valueobject Sales.Cost");
     expect(money).toBeDefined();
-    expect(money?.members).toContain("valueobject Sales.Money.amount");
+    expect(money?.members).toContain("valueobject Sales.Cost.amount");
 
     expect(ctx?.enums).toContain("enum Sales.Status");
     expect(ctx?.events).toContain("event Sales.Placed");

@@ -57,7 +57,7 @@ describe("derived display (user-facing label)", () => {
   it("rejects `derived display` on a value object", async () => {
     const { errors } = await parseString(`
       context X {
-        valueobject Money {
+        valueobject Cost {
           amount: int
           currency: string
           derived display: string = currency
@@ -206,25 +206,25 @@ describe("auto-injected `derived inspect`", () => {
     expect(wireNames).not.toContain("inspect");
   });
 
-  it("VO fields are expanded inline structurally — `[Money]` placeholder is gone", async () => {
-    // First-cut synth (PR #524) emitted `[Money]` for any VO-typed
-    // field — the developer saw `Product(price: [Money])` in their
+  it("VO fields are expanded inline structurally — `[Cost]` placeholder is gone", async () => {
+    // First-cut synth (PR #524) emitted `[Cost]` for any VO-typed
+    // field — the developer saw `Product(price: [Cost])` in their
     // logs.  PR C inlines the VO's own fields through `member`-access
     // expressions so the debug form shows the contents:
-    //   Product(price: Money(amount: 99, currency: 'USD'))
+    //   Product(price: Cost(amount: 99, currency: 'USD'))
     // Depth-1: VO fields whose own type is another VO / array /
     // optional still fall back to the placeholder, bounding the
     // expression and ducking cycle hazards on self-recursive VO
     // shapes.
     const loom = await buildLoomModel(`
       context X {
-        valueobject Money {
+        valueobject Cost {
           amount: int
           currency: string
         }
         aggregate Product {
           sku: string
-          price: Money
+          price: Cost
         }
         repository Products for Product { }
       }
@@ -249,14 +249,14 @@ describe("auto-injected `derived inspect`", () => {
     };
     walk(p.inspectDerived!.expr);
     // Structural envelope of the inlined VO.
-    expect(seen).toContain("Money(");
+    expect(seen).toContain("Cost(");
     expect(seen).toContain("amount: ");
     expect(seen).toContain("currency: ");
     // Member-access through the VO field — both VO fields reachable.
     expect(seen).toContain("member:amount");
     expect(seen).toContain("member:currency");
     // The legacy opaque placeholder is gone.
-    expect(seen).not.toContain("[Money]");
+    expect(seen).not.toContain("[Cost]");
   });
 
   it("a sensitive VO field on the parent redacts the whole VO (no inlining leaks fields)", async () => {

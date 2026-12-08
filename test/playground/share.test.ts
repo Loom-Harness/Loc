@@ -30,7 +30,7 @@ describe("share.ts — base64url round-trip", () => {
       "hello world",
       "context X { aggregate A { sku: string } }",
       "💀 — non-ASCII — 漢字 — 🦊",
-      "//\n// comment\nvalueobject Money { amount: decimal }\n",
+      "//\n// comment\nvalueobject Cost { amount: decimal }\n",
     ];
     for (const s of samples) {
       expect(decodeSource(encodeSource(s))).toBe(s);
@@ -45,7 +45,7 @@ describe("share.ts — base64url round-trip", () => {
     const project: SharedProject = {
       files: {
         [MAIN]: "context S { aggregate A {} }",
-        "/workspace/shared.ddd": "valueobject Money { amount: decimal }",
+        "/workspace/shared.ddd": "valueobject Cost { amount: decimal }",
         "/workspace/sub/nested.ddd": "// nested",
       },
       active: "/workspace/shared.ddd",

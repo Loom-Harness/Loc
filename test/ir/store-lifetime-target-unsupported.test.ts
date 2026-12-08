@@ -52,7 +52,7 @@ const wrap = (framework: string, platform: string, lifetime: string, cells = "co
 system Demo {
   subdomain S {
     context C {
-      valueobject Money { amount: int  currency: string }
+      valueobject Cost { amount: int  currency: string }
       aggregate Customer { name: string }
       repository Customers for Customer { }
     }
@@ -99,7 +99,7 @@ describe("loom.store-lifetime-target-unsupported — the feliz FIELD-scoped half
   // is the canonical one: restoring it means a RECORD codec, which the store
   // path does not emit.
   it("flags a value-object cell in a persisted feliz store", async () => {
-    const d = (await diagnostics("feliz", "feliz", "local", "count: int = 0  price: Money")).find(
+    const d = (await diagnostics("feliz", "feliz", "local", "count: int = 0  price: Cost")).find(
       (x) => x.code === CODE,
     );
     expect(d?.severity).toBe("error");
@@ -112,9 +112,7 @@ describe("loom.store-lifetime-target-unsupported — the feliz FIELD-scoped half
 
   it("flags a File cell and an array of value objects", async () => {
     expect(await codes("feliz", "feliz", "local", "count: int = 0  doc: File")).toContain(CODE);
-    expect(await codes("feliz", "feliz", "local", "count: int = 0  lines: Money[]")).toContain(
-      CODE,
-    );
+    expect(await codes("feliz", "feliz", "local", "count: int = 0  lines: Cost[]")).toContain(CODE);
   });
 
   it("does NOT flag the covered scalar / array types — they ride the ladder", async () => {
@@ -138,7 +136,7 @@ describe("loom.store-lifetime-target-unsupported — the feliz FIELD-scoped half
   });
 
   it("does NOT fire on a feliz `memory` store, whatever the cell type", async () => {
-    expect(await codes("feliz", "feliz", "", "count: int = 0  price: Money")).not.toContain(CODE);
+    expect(await codes("feliz", "feliz", "", "count: int = 0  price: Cost")).not.toContain(CODE);
   });
 });
 
@@ -154,7 +152,7 @@ describe("loom.store-lifetime-target-unsupported — the flutter FIELD-scoped ha
   // because it would silently vanish from the stored state.  `fromJson` throws
   // on junk, which is what rules the record shapes out.
   for (const [what, cells] of [
-    ["a value-object cell", "count: int = 0  price: Money"],
+    ["a value-object cell", "count: int = 0  price: Cost"],
     ["a File cell", "count: int = 0  doc: File"],
   ] as const) {
     it(`flags ${what}`, async () => {
@@ -196,7 +194,7 @@ describe("loom.store-lifetime-target-unsupported — the flutter FIELD-scoped ha
 
   it("names the offending FIELD, not just the store", async () => {
     const d = (
-      await diagnostics("flutter", "flutter", "local", "count: int = 0  price: Money")
+      await diagnostics("flutter", "flutter", "local", "count: int = 0  price: Cost")
     ).find((x) => x.code === CODE);
     expect(d?.severity).toBe("error");
     expect(d?.source).toBe("store 'Cart'");

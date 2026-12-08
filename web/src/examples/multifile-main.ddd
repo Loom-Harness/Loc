@@ -14,8 +14,8 @@ system MultiFileStore {
     context Products {
       aggregate Product with crudish {
         sku: string check skuIsTooLong: sku.length <= 64
-        price: Money
-        currency: Currency
+        price: Price
+        currency: CurrencyCode
         invariant skuIsRequired: sku.trim().length > 0
         derived display: string = sku
       }

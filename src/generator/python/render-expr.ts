@@ -475,20 +475,19 @@ export const PY_INTRINSIC_RENDERERS: Record<string, (recv: string, args: string[
   "long.max": (recv, args) => `max(${recv}, ${args[0]})`,
   "decimal.max": (recv, args) => `max(${recv}, ${args[0]})`,
   "money.max": (recv, args) => `max(${recv}, ${args[0]})`,
-  // `round(places?)` is HALF-AWAY-FROM-ZERO by catalogue contract — Python's
-  // builtin round() is banker's (half-even), so it must NOT appear here.
+  // `round(places?)` is HALF-EVEN by catalogue contract, on the exact decimal
+  // value — Python's builtin round() works on the binary float, so it must NOT
+  // appear here.
   // `decimal` is a `float` in the domain, but rounding is decimal ARITHMETIC
   // (RS-37): the float path (`floor(|x|·10^p + 0.5)`) rounded a tie the double
-  // cannot represent DOWN — `1.005` is 1.00499… in binary, so `1.005.round(2)`
-  // answered `1.0` where the decimal-typed backends answer `1.01`.  Quantize
-  // the shortest-repr `Decimal` half-away-from-zero (`ROUND_HALF_UP` is
-  // away-from-zero in Python's decimal module) and narrow back to `float`.
+  // cannot represent — `1.005` is 1.00499… in binary.  Quantize the
+  // shortest-repr `Decimal` half-even and narrow back to `float`.
   "decimal.round": (recv, args) =>
-    `float(${PY.Decimal}(str(${recv})).quantize(${PY.Decimal}(1).scaleb(-(${args[0] ?? "0"})), rounding="ROUND_HALF_UP"))`,
-  // Decimal path: quantize to 10^-places with the explicit ROUND_HALF_UP mode
-  // (Decimal's own default is context-dependent half-even).  Stays Decimal.
+    `float(${PY.Decimal}(str(${recv})).quantize(${PY.Decimal}(1).scaleb(-(${args[0] ?? "0"})), rounding="ROUND_HALF_EVEN"))`,
+  // Decimal path: quantize to 10^-places with the explicit ROUND_HALF_EVEN
+  // mode (never the ambient context's).  Stays Decimal.
   "money.round": (recv, args) =>
-    `${recv}.quantize(${PY.Decimal}(1).scaleb(-(${args[0] ?? "0"})), rounding="ROUND_HALF_UP")`,
+    `${recv}.quantize(${PY.Decimal}(1).scaleb(-(${args[0] ?? "0"})), rounding="ROUND_HALF_EVEN")`,
   // floor/ceil KEEP the receiver type (catalogue contract): float-wrapped on
   // the float-backed decimal (math.floor/ceil return int), to_integral_value
   // on money so the result stays Decimal.

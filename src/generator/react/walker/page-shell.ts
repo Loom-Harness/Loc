@@ -638,7 +638,7 @@ ${gate.import}${reactImport}${decimalImportFor(belowImports, decimalImport)}${re
  *  `useState<Decimal>(new Decimal("0"))` needs the binding.  That misses every
  *  OTHER way a page body produces a `Decimal`: `jsExprLeaves.exprConvert`
  *  emits `new Decimal(…)` for a cast to money, and the shared intrinsic table
- *  emits `Decimal.min`/`Decimal.max`/`Decimal.ROUND_HALF_UP`.
+ *  emits `Decimal.min`/`Decimal.max`/`Decimal.ROUND_HALF_EVEN`.
  *
  *  Deciding it by scanning the RENDERED file body covers all three producers
  *  at once and cannot drift as the tables change — the same detect-once shape

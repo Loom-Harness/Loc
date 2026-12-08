@@ -7,7 +7,6 @@ system Wallet {
   subdomain Core {
     context Methods {
       enum CardNetwork { Visa, Mastercard, Amex }
-      valueobject Money { amount: int  currency: string }
       abstract aggregate PaymentMethod inheritanceUsing: sharedTable {
         holderName: string
         last4: string

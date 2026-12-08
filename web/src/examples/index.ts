@@ -126,7 +126,7 @@ export const examples: LoomExample[] = [
       "shared/currency.ddd": multifileSharedCurrencySource,
     },
     blurb:
-      "Tiny Hono backend that imports a root-level Money valueobject and Currency enum from sibling files — exercises the multi-file workspace + tabs strip.",
+      "Tiny Hono backend that imports a root-level Price valueobject and CurrencyCode enum from sibling files — exercises the multi-file workspace + tabs strip.",
   },
   {
     id: "multifile-landing",
@@ -146,7 +146,7 @@ export const examples: LoomExample[] = [
       "shared/kernel.ddd": fulfillmentKernelSource,
     },
     blurb:
-      "Imports a shared kernel (root-level Money VO + Priority enum) and exercises the most recently-added surface: channel + channelSource, the payload family (command/query/response/error), criterion, retrieval + Repo.run, the workflow `for … in` loop, and declarative seed datasets. Hono + React, previews live.",
+      "Imports a shared kernel (root-level Price VO + Priority enum) and exercises the most recently-added surface: channel + channelSource, the payload family (command/query/response/error), criterion, retrieval + Repo.run, the workflow `for … in` loop, and declarative seed datasets. Hono + React, previews live.",
   },
   // Storybook entries lead with the discriminator (pack name or
   // "components") so the eye lands on what makes each one different,

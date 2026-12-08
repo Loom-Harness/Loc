@@ -36,14 +36,14 @@ function sys(platform: string, applierAdd: string, boxExtra = ""): string {
 system Shop {
   subdomain Sales {
     context Orders {
-      valueobject Money { amount: int  currency: string }
+      valueobject Cost { amount: int  currency: string }
       event Placed { order: Order id, customer: string }
       event Boxed { order: Order id, label: string }
       aggregate Order persistedAs: eventLog {
         customer: string
         total: int
         tags: string[]
-        charges: Money[]
+        charges: Cost[]
         contains boxes: Box[]
         entity Box { label: string${boxExtra} }
         entity Item { sku: string }
@@ -88,7 +88,7 @@ describe("vanilla elixir ES applier — drained, not gated", () => {
       "loom.vanilla-es-applier-unsupported",
     );
     expect(
-      await errorCodes(sys("elixir", 'charges += Money { amount: 1, currency: "USD" }')),
+      await errorCodes(sys("elixir", 'charges += Cost { amount: 1, currency: "USD" }')),
     ).not.toContain("loom.vanilla-es-applier-unsupported");
   });
 });

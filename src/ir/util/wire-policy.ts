@@ -114,6 +114,7 @@ export type WireRejectionClass =
   | "state-gate"
   | "domain-floor"
   | "arithmetic-overflow"
+  | "currency-mismatch"
   | "version-conflict"
   | "unique-conflict"
   | "dangling-reference"
@@ -182,6 +183,9 @@ const INTERNAL_DETAIL = "internal";
 
 /** The `detail` of an `arithmetic-overflow` refusal (RS-48). */
 const INTEGER_OVERFLOW_DETAIL = "Value out of range";
+
+/** The `detail` of a `currency-mismatch` refusal. */
+const CURRENCY_MISMATCH_DETAIL = "Currency mismatch";
 
 const TABLE: Readonly<Record<WireRejectionClass, WireRejectionRow>> = {
   // The routing tier (RS-9): a path no router serves, and a served path asked
@@ -263,6 +267,16 @@ const TABLE: Readonly<Record<WireRejectionClass, WireRejectionRow>> = {
     status: { resolves: "DomainError" },
     title: "reason-phrase",
     detail: { kind: "fixed", text: INTEGER_OVERFLOW_DETAIL },
+    errors: "none",
+    stage: "domain",
+  },
+  // Two Money values of different currencies met in arithmetic, an ordering
+  // or a ratio (`src/util/money-algebra.ts`): the domain floor's status and
+  // title, one fixed sentence on every backend.
+  "currency-mismatch": {
+    status: { resolves: "DomainError" },
+    title: "reason-phrase",
+    detail: { kind: "fixed", text: CURRENCY_MISMATCH_DETAIL },
     errors: "none",
     stage: "domain",
   },

@@ -3,26 +3,26 @@ import { generateSystemFiles } from "../../_helpers/generate.js";
 
 // A context with an aggregate covering the field kinds a seed renders:
 // string, int, enum (bare ref), and a value-object field (BuilderCall →
-// `new Money(...)`).  Two datasets: `default` (always) + `demo` (SEED_DATA).
+// `new Cost(...)`).  Two datasets: `default` (always) + `demo` (SEED_DATA).
 const FIXTURE = `system AcmeSeed {
   subdomain Shop {
     context Catalog {
       enum Tier { Free, Pro }
-      valueobject Money { amount: decimal currency: string }
+      valueobject Cost { amount: decimal currency: string }
       aggregate Product with crudish {
         sku: string
-        price: Money
+        price: Cost
         tier: Tier
         stock: int
       }
       repository Products for Product { }
 
       seed default {
-        Product { sku: "BASE-1", price: Money { amount: 1.0, currency: "USD" }, tier: Free, stock: 1 }
+        Product { sku: "BASE-1", price: Cost { amount: 1.0, currency: "USD" }, tier: Free, stock: 1 }
       }
       seed demo {
-        Product { sku: "DEMO-1", price: Money { amount: 9.99, currency: "USD" }, tier: Pro, stock: 10 }
-        Product { sku: "DEMO-2", price: Money { amount: 19.99, currency: "USD" }, tier: Pro, stock: 5 }
+        Product { sku: "DEMO-1", price: Cost { amount: 9.99, currency: "USD" }, tier: Pro, stock: 10 }
+        Product { sku: "DEMO-2", price: Cost { amount: 19.99, currency: "USD" }, tier: Pro, stock: 5 }
       }
     }
   }

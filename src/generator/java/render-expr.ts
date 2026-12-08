@@ -597,8 +597,7 @@ export const JAVA_INTRINSIC_RENDERERS: Record<string, (recv: string, args: strin
   // int/long are Java primitives (java.lang.Math); decimal/money are
   // BigDecimal (method API — arithmetic receivers already render as method
   // chains, so appending `.abs()` etc. never hits a precedence issue).
-  // RoundingMode.HALF_UP is Java's HALF-AWAY-FROM-ZERO — exactly the
-  // catalogue's commercial-rounding contract; floor/ceil keep the receiver
+  // `round` is RoundingMode.HALF_EVEN, the catalogue contract; floor/ceil keep the receiver
   // type (whole-valued BigDecimal via setScale, NOT an int).  Fully-qualified
   // RoundingMode avoids import wiring (same trick as string.split above).
   "int.abs": (recv) => `Math.abs(${recv})`,
@@ -617,9 +616,9 @@ export const JAVA_INTRINSIC_RENDERERS: Record<string, (recv: string, args: strin
   "money.min": (recv, args) => `${recv}.min(${args[0]})`,
   "money.max": (recv, args) => `${recv}.max(${args[0]})`,
   "decimal.round": (recv, args) =>
-    `${recv}.setScale(${args[0] ?? "0"}, java.math.RoundingMode.HALF_UP)`,
+    `${recv}.setScale(${args[0] ?? "0"}, java.math.RoundingMode.HALF_EVEN)`,
   "money.round": (recv, args) =>
-    `${recv}.setScale(${args[0] ?? "0"}, java.math.RoundingMode.HALF_UP)`,
+    `${recv}.setScale(${args[0] ?? "0"}, java.math.RoundingMode.HALF_EVEN)`,
   "decimal.floor": (recv) => `${recv}.setScale(0, java.math.RoundingMode.FLOOR)`,
   "money.floor": (recv) => `${recv}.setScale(0, java.math.RoundingMode.FLOOR)`,
   "decimal.ceil": (recv) => `${recv}.setScale(0, java.math.RoundingMode.CEILING)`,

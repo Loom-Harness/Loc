@@ -1,0 +1,13 @@
+{
+  "//": "Gate for D-MONEY-V2 (docs/decisions).",
+  "title": "the built-in `Money` value object and `Currency` enum — named without a declaration, a Money field round-trips `{amount, currency}` on the wire and in storage, a bare ISO 4217 code assigns and compares",
+  "doc": "language",
+  "backends": "ALL",
+  "note": "Money v2 (#4135): `Money` and `Currency` are a built-in library every backend renders through its ordinary value-object and enum emission (rows 675, 677). The `test` block is the in-memory proof; the `test e2e` block is the wire proof and carries this fixture's golden",
+  "typing": {
+    "ir-differs": {
+      "n": 1,
+      "why": "a bare `null` literal (`discount: null`) in a create call: the pass types it never?, the IR's untyped null literal carries the string placeholder"
+    }
+  }
+}

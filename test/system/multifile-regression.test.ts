@@ -71,8 +71,8 @@ describe("multi-file regression — byte-identical with the single-file baseline
             context Catalog {
               aggregate Product {
                 sku: string
-                price: Money
-                create(sku: string, price: Money) { sku := sku  price := price }
+                price: Cost
+                create(sku: string, price: Cost) { sku := sku  price := price }
               }
               repository Products for Product { }
             }
@@ -84,7 +84,7 @@ describe("multi-file regression — byte-identical with the single-file baseline
         }
       `,
       "shared/money.ddd": `
-        valueobject Money {
+        valueobject Cost {
           amount: decimal
           currency: string
         }
@@ -97,15 +97,15 @@ describe("multi-file regression — byte-identical with the single-file baseline
 
     const files = await generateProject(path.join(tmp, "main.ddd"));
     // The hono backend declares a root-level VO in the deployable's
-    // `kernel/value-objects.ts`.  Confirm the root VO (Money) made it
+    // `kernel/value-objects.ts`.  Confirm the root VO (Cost) made it
     // there, *and* that the Product emission imports and references it —
     // proves the injection reaches generators and that the type reference
     // resolves through the linker.
     const vos = files.get("api/kernel/value-objects.ts") ?? "";
-    expect(vos, "expected value-objects.ts to contain Money").toContain("Money");
+    expect(vos, "expected value-objects.ts to contain Cost").toContain("Cost");
     const productRoutes = files.get("api/m-api/product.routes.ts") ?? "";
-    expect(productRoutes, "expected product routes to import Money").toContain(
-      'import { Money } from "../host/value-objects"',
+    expect(productRoutes, "expected product routes to import Cost").toContain(
+      'import { Cost } from "../host/value-objects"',
     );
   });
 

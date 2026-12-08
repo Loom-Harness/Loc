@@ -90,10 +90,16 @@ describe("money aggregate — the fixed wire scale, all five backends (#2549)", 
     // The defect: `String(row?.revenue ?? "0")` — no formatting, and a bare
     // `"0"` for the empty table where money's zero is `"0.0000"`.
     expect(src).not.toContain(`String(row?.revenue`);
-    expect(src).toContain(`new Decimal(row?.revenue ?? 0).toFixed(${MONEY_WIRE_SCALE})`);
-    expect(src).toContain(`new Decimal(row?.biggest ?? 0).toFixed(${MONEY_WIRE_SCALE})`);
+    expect(src).toContain(
+      `new Decimal(row?.revenue ?? 0).toFixed(${MONEY_WIRE_SCALE}, Decimal.ROUND_HALF_EVEN)`,
+    );
+    expect(src).toContain(
+      `new Decimal(row?.biggest ?? 0).toFixed(${MONEY_WIRE_SCALE}, Decimal.ROUND_HALF_EVEN)`,
+    );
     // Grouped arm — same treatment off the per-group row.
-    expect(src).toContain(`new Decimal(r.revenue ?? 0).toFixed(${MONEY_WIRE_SCALE})`);
+    expect(src).toContain(
+      `new Decimal(r.revenue ?? 0).toFixed(${MONEY_WIRE_SCALE}, Decimal.ROUND_HALF_EVEN)`,
+    );
     // Emitting the call without the import is a TS2304.
     expect(src).toContain(`import Decimal from "decimal.js";`);
   });
@@ -109,10 +115,10 @@ describe("money aggregate — the fixed wire scale, all five backends (#2549)", 
     expect(src).toMatch(/from app\.platform\.db\.wire import .*money_str/);
   });
 
-  it("java pins the scale with setScale(HALF_UP), including the empty-table zero", async () => {
+  it("java pins the scale with setScale(HALF_EVEN), including the empty-table zero", async () => {
     const src = file(await build("java"), "OrdersQueryProjections.java");
     expect(src).toContain(
-      `.setScale(${MONEY_WIRE_SCALE}, java.math.RoundingMode.HALF_UP).toPlainString()`,
+      `.setScale(${MONEY_WIRE_SCALE}, java.math.RoundingMode.HALF_EVEN).toPlainString()`,
     );
     expect(src).toContain(`"${MONEY_WIRE_ZERO}"`);
   });
@@ -143,7 +149,7 @@ describe("money aggregate — the fixed wire scale, all five backends (#2549)", 
       // A `--warnings-as-errors` compile fails on a call to an undefined
       // private fn, so the helper must travel with the call.
       expect(src).toContain(
-        `defp __money_wire(%Decimal{} = dec), do: dec |> Decimal.round(${MONEY_WIRE_SCALE}) |> to_string()`,
+        `defp __money_wire(%Decimal{} = dec), do: dec |> Decimal.round(${MONEY_WIRE_SCALE}, :half_even) |> to_string()`,
       );
     }
   });
@@ -153,7 +159,9 @@ describe("money aggregate — the fixed wire scale, all five backends (#2549)", 
   // java and .NET already routed their key through the money renderer.
   it("pins a money grouping KEY at the same scale on all five backends", async () => {
     const node = file(await build("node"), "host/query-projections.ts");
-    expect(node).toContain(`total: new Decimal(r.total).toFixed(${MONEY_WIRE_SCALE})`);
+    expect(node).toContain(
+      `total: new Decimal(r.total).toFixed(${MONEY_WIRE_SCALE}, Decimal.ROUND_HALF_EVEN)`,
+    );
     expect(node).not.toContain("total: String(r.total)");
 
     const py = file(await build("python"), "query_projections_routes.py");

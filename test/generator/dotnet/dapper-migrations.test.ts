@@ -20,15 +20,15 @@ const SOURCE = (persistence: string) => `
 system Dm {
   subdomain Sales {
     context Orders {
-      valueobject Money { amount: int  currency: string }
+      valueobject Cost { amount: int  currency: string }
       enum Kind { A, B }
       aggregate Order with crudish {
         code: string
-        total: Money
-        discount: Money?
+        total: Cost
+        discount: Cost?
         tags: string[]
         kinds: Kind[]
-        charges: Money[]
+        charges: Cost[]
         unique (code)
       }
       repository Orders for Order { }

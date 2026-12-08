@@ -106,11 +106,11 @@ describe("seed — raw explicit-id path", () => {
   it("flags a value-object column on a raw row", async () => {
     const { errors } = await parseString(
       wrap(`
-        valueobject Money { amount: decimal  currency: string }
-        aggregate Product with crudish { price: Money }
+        valueobject Cost { amount: decimal  currency: string }
+        aggregate Product with crudish { price: Cost }
         repository Products for Product { }
         seed reference raw {
-          Product { id: "p1", price: Money { amount: 1.0, currency: "USD" } }
+          Product { id: "p1", price: Cost { amount: 1.0, currency: "USD" } }
         }
       `),
     );

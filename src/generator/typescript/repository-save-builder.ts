@@ -29,11 +29,13 @@ import { builtinDescriptor } from "../../util/builtin-aggregates.js";
 import { lines } from "../../util/code-builder.js";
 import { plural } from "../../util/naming.js";
 import { ROW_VERSION_FIELD } from "../../util/row-version.js";
+import { numericEncode } from "../_numeric/target.js";
 import { renderHonoStoreLogCall } from "../_obs/render-hono.js";
 import { DOMAIN_NAMES, TS_RUNTIME } from "../_symbols/plan.js";
 import { aggregateIsAudited, stampInsertCall, stampUpdateCall } from "./emit/audit-stamp.js";
 import { camelizeSnake } from "./emit/schema.js";
 import { joinColumnName, joinTableConstName } from "./emit.js";
+import { TS_NUMERIC } from "./numeric-codec.js";
 import { type ForeignProbe, refAdmissionLines } from "./ref-admission.js";
 import { associationsOf } from "./repository-associations-builder.js";
 import {
@@ -498,17 +500,11 @@ function projectValueEntries(
       ];
     }
     if (t.name === "money") {
-      // Persist as a precise-decimal string — decimal.js's `.toString()`
-      // returns the canonical form `numeric(19, 4)` accepts.  An optional
-      // money is `Decimal | null`, so guard the deref (tsc-strict).
-      return [
-        {
-          fieldName,
-          expr: optional
-            ? `${valueExpr} === null ? null : ${valueExpr}.toString()`
-            : `${valueExpr}.toString()`,
-        },
-      ];
+      // Persist as a precise-decimal string at the column's scale, quantized
+      // half-even here (the `repo-write` leaf) rather than by Postgres's cast.
+      // An optional money is `Decimal | null`, so guard the deref (tsc-strict).
+      const write = numericEncode(TS_NUMERIC, "money", "repo-write", valueExpr);
+      return [{ fieldName, expr: optional ? `${valueExpr} === null ? null : ${write}` : write }];
     }
     return [{ fieldName, expr: valueExpr }];
   }
@@ -528,7 +524,7 @@ function projectValueEntries(
     const money = el.kind === "primitive" && el.name === "money";
     const dec = el.kind === "primitive" && el.name === "decimal";
     if (!money && !dec) return [{ fieldName, expr: valueExpr }];
-    const mapped = `${valueExpr}.map((__v) => ${money ? "__v.toString()" : "String(__v)"})`;
+    const mapped = `${valueExpr}.map((__v) => ${money ? numericEncode(TS_NUMERIC, "money", "repo-write", "__v") : "String(__v)"})`;
     return [{ fieldName, expr: optional ? `${valueExpr} === null ? null : ${mapped}` : mapped }];
   }
   if (t.kind === "valueobject") {

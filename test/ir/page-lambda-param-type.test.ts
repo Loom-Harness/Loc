@@ -16,7 +16,7 @@
 //          `loom.money-in-text-slot` gate could not see a money field to
 //          refuse, because there was no money type to see.
 //   F-106  `s.gross.round(0)` emitted decimal.js's ZERO-argument `.round(0)`
-//          (`TS2554`) instead of `toDecimalPlaces(0, Decimal.ROUND_HALF_UP)` —
+//          (`TS2554`) instead of `toDecimalPlaces(0, Decimal.ROUND_HALF_EVEN)` —
 //          the shared `money.round` intrinsic never matched a `string`
 //          receiver.
 //

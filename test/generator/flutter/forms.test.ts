@@ -28,7 +28,7 @@ system FormsDemo {
   subdomain S {
     context Shop {
       enum Status { draft active archived }
-      valueobject Money { amount: int  currency: string }
+      valueobject Cost { amount: int  currency: string }
       aggregate Product with crudish {
         name: string
         price: int
@@ -37,7 +37,7 @@ system FormsDemo {
         status: Status
         launchedAt: datetime
         note: string?
-        cost: Money
+        cost: Cost
         operation discount(percent: int) { }
       }
       repository Products for Product { }
@@ -118,7 +118,7 @@ describe("flutter form projector", () => {
     expect(byName.get("launchedAt")!.kind).toBe("datetime");
     // An optional field isn't required (no validator / null-on-empty).
     expect(byName.get("note")!.required).toBe(false);
-    // The `cost: Money` value object flattens into scalar sub-fields grouped
+    // The `cost: Cost` value object flattens into scalar sub-fields grouped
     // under the `cost` JSON object key.
     const amount = byName.get("costAmount")!;
     expect(amount.kind).toBe("number-int");
@@ -194,7 +194,7 @@ describe("flutter form pages (generate system)", () => {
 // the form-spec-ui corpus fixture; this pins the absence arm no tier boots.
 describe("flutter optional value-object group", () => {
   it("gates the leaves and the body object on a presence switch", async () => {
-    const src = SRC.replace("cost: Money\n", "cost: Money\n        vehicle: Money?\n");
+    const src = SRC.replace("cost: Cost\n", "cost: Cost\n        vehicle: Cost?\n");
     const { model } = await parseString(src, { validate: false });
     const m = enrichLoomModel(lowerModel(model));
     const dart = renderFormWidget(flutterCreateForm("Product", contractWalkerModel(m)));
