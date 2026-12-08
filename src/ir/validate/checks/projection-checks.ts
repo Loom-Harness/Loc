@@ -21,6 +21,7 @@
 import { diagMessage } from "../../../diagnostics/messages.js";
 import { nearestName } from "../../../util/edit-distance.js";
 import { assignsFoldKey, foldRowUnseeded } from "../../plan/index.js";
+import { isMoneyType } from "../../plan/money-ops.js";
 import type {
   BoundedContextIR,
   ExprIR,
@@ -68,6 +69,27 @@ function misAritiedAggregation(e: ExprIR): { op: string; argCount: number } | nu
   }
   const ok = e.name === "count" ? e.args.length === 0 : e.args.length === 1;
   return ok ? null : { op: e.name, argCount: e.args.length };
+}
+
+/** The member path an expression reads (`this.amount` → `this.amount`), or
+ *  undefined when it is not a plain chain of member reads. */
+function memberPath(e: ExprIR): string | undefined {
+  if (e.kind === "member") {
+    const head = memberPath(e.receiver);
+    return head === undefined ? undefined : `${head}.${e.member}`;
+  }
+  return e.kind === "this" ? "this" : undefined;
+}
+
+/** An aggregate over the `amount` leaf of a built-in `Money` column that no
+ *  `group by` key splits by that column's `currency` leaf: the SQL sums
+ *  amounts across currencies. */
+function unsegregatedMoneyAmount(arg: ExprIR, groupBy: readonly ExprIR[]): boolean {
+  if (arg.kind !== "member" || arg.member !== "amount" || !isMoneyType(arg.receiverType))
+    return false;
+  const column = memberPath(arg.receiver);
+  if (column === undefined) return false;
+  return !groupBy.some((g) => memberPath(g) === `${column}.currency`);
 }
 
 /** First unresolved NAME anywhere in a `select` expression, or `null` when
@@ -412,6 +434,19 @@ function validateQueryComprehension(
         continue;
       }
       checkAggregateDeclaredType(ctx, proj, s, diags);
+      if (arg && unsegregatedMoneyAmount(arg, q.groupBy ?? [])) {
+        diags.push({
+          severity: "warning",
+          code: "loom.projection-money-sum-mixed-currency",
+          message: diagMessage("loom.projection-money-sum-mixed-currency", {
+            name: proj.name,
+            field: s.field,
+            op: s.aggregate.op,
+          }),
+          source: `${ctx.name}/${proj.name}`,
+          origin: proj.origin,
+        });
+      }
       continue;
     }
     // A select-only row takes each field's type from its expression, and

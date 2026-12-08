@@ -25,6 +25,12 @@ export function isMoneyZeroCall(receiver: string, member: string): boolean {
   return receiver === MONEY && member === MONEY_ZERO;
 }
 
+/** The tail of the refusal of an aggregate over a whole `Money` column: how to
+ *  total it per currency.  Empty for any other value object. */
+export function moneyAggregateAdvice(voName: string, column: string): string {
+  return voName === MONEY ? `; sum '${column}.amount' and 'group by ${column}.currency'` : "";
+}
+
 /** The named argument of `.sum(λ, zero: Money)`. */
 export const MONEY_SUM_ZERO_ARG = "zero";
 
