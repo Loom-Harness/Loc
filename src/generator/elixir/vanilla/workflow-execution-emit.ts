@@ -1,6 +1,6 @@
 // ---------------------------------------------------------------------------
 // Vanilla workflow execution emit — `lib/<app>/<ctx>/workflows/<wf>.ex` +
-// `lib/<app>_web/controllers/workflows_controller.ex`
+// `lib/<app>_web/<api>/workflows_controller.ex`
 // (vanilla-foundation-tdd-plan.md).
 //
 // Workflows are plain Elixir modules.  A workflow becomes a module with

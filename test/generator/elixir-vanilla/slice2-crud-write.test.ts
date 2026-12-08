@@ -134,7 +134,7 @@ describe("vanilla — Slice 2 CRUD write path + Changeset", () => {
     expect(updateAction).toContain('send_resp(conn, 204, "")');
     expect(updateAction).not.toContain("json(conn, serialize(");
     // Slice 4: validation errors delegate to shared
-    // <App>Web.ProblemDetails (422 emitted by the helper, with the
+    // <App>Web.Platform.ProblemDetails (422 emitted by the helper, with the
     // RFC 7807 envelope byte-aligned with Ash / Hono / .NET).
     expect(ctl).toContain("ProblemDetails.validation_error_response(conn, changeset)");
   });

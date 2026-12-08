@@ -6,7 +6,7 @@
 // declared in `Directory`.  The helper for that value object must be emitted in
 // the consuming controller too, or the call names an undefined function:
 //
-//   ** (CompileError) lib/d_web/controllers/receipt_controller.ex:
+//   ** (CompileError) lib/d_web/<api>/receipt_controller.ex:
 //      undefined function serialize_addr/1
 //
 // so `mix compile --warnings-as-errors` fails on ordinary shared-type modelling.

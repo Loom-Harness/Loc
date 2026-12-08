@@ -193,7 +193,7 @@ export function renderSaveGuards(agg: AggregateIR, aggModule: string, appModule:
   return blocks.length === 0 ? "" : `\n\n${blocks.join("\n\n")}\n`;
 }
 
-/** The `lib/<app>/save_precondition_error.ex` source — the exception a guarded
+/** The `lib/<app>/kernel/save_precondition_error.ex` source — the exception a guarded
  *  write raises when the stored row no longer satisfies a precondition.  The
  *  fault handler answers it with the declared error's problem document. */
 export function renderSavePreconditionErrorModule(

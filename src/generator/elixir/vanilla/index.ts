@@ -339,7 +339,7 @@ export function generateVanillaElixirProject(args: GenerateVanillaElixirArgs): M
   // and rabbitmq queue/work.  A wired-but-foreign channel joins the
   // per-context dispatcher derivation as a stub with its REAL semantics
   // knobs (the Hono/Python/.NET/Java pattern); every broker-carried event
-  // routes through the `<App>.Channels` tee at the emit seams.
+  // routes through the `<App>.Platform.Channels` tee at the emit seams.
   const chPlan = channelPlan(contexts, sys ? { deployable, sys } : undefined);
   // Some consumer claims in the consumer inbox (`src/ir/plan/consumer-inbox.ts`).
   const consumerDedupes = deployableNeedsInbox(contexts, chPlan);
@@ -352,7 +352,7 @@ export function generateVanillaElixirProject(args: GenerateVanillaElixirArgs): M
   // Local outbox tier (channels.md "Event routing"): the plan's outbox events
   // no wired binding carries are recorded and redelivered in-process by the
   // LocalOutboxRelay — on a broker-wired deployable too, where the tier is
-  // `<App>.LocalOutbox` (the broker tee's local fallthrough) and the two relays
+  // `<App>.Platform.LocalOutbox` (the broker tee's local fallthrough) and the two relays
   // split _outbox by event type, so each row has one relay.
   const brokerCarried = new Set(channelBindings.flatMap((b) => b.events));
   const localDurable: ReadonlySet<string> = new Set(
@@ -961,7 +961,7 @@ export function generateVanillaElixirProject(args: GenerateVanillaElixirArgs): M
     channelChildren = emission.children;
   }
   if (standaloneOutbox || localOutboxBesideBroker) {
-    // Standalone (no-broker) outbox: the `<App>.Channels` tee records durable
+    // Standalone (no-broker) outbox: the `<App>.Platform.Channels` tee records durable
     // events; `LocalOutboxRelay` drains → decodes → broadcasts to the hosted
     // context dispatchers post-commit.
     const durableEventIrs = contexts.flatMap((c) =>

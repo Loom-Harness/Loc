@@ -219,7 +219,7 @@ export function emitVanillaShellFiles(
   // `server_drained` events at the supervisor boundary.  Its children
   // list references `${appModule}.Repo`, `Phoenix.PubSub`,
   // `${platformModule(appModule, "Telemetry")}`, `${appModule}Web.Endpoint` — vanilla
-  // emits each of those (Telemetry is at lib/<app>/telemetry.ex,
+  // emits each of those (Telemetry is at lib/<app>/platform/telemetry.ex,
   // not lib/<app>_web/telemetry.ex).
   out.set(
     hostFile(appName, "application.ex"),

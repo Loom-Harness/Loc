@@ -233,7 +233,7 @@ export function guardRaiseLine(s: GuardStmt, predicate: string, appModule: strin
   return `    if not (${predicate}), do: ${guardRaise(s, appModule)}`;
 }
 
-/** The `lib/<app>/guard_error.ex` source — the one `defexception` both the
+/** The `lib/<app>/kernel/guard_error.ex` source — the one `defexception` both the
  *  raise sites and the controller rescue go through. */
 export function renderGuardErrorModule(appModule: string): string {
   return `# Auto-generated.
@@ -262,7 +262,7 @@ end
 `;
 }
 
-/** The `lib/<app>/not_implemented_error.ex` source — the exception an unfilled
+/** The `lib/<app>/kernel/not_implemented_error.ex` source — the exception an unfilled
  *  `extern` operation stub raises.  The fault handler answers it `501
  *  problem.not-implemented` with its own message (the file to fill in), where
  *  any other unmodelled raise is the sanitized 500. */
@@ -277,7 +277,7 @@ end
 `;
 }
 
-/** The `lib/<app>/malformed_if_match_error.ex` source — the exception a
+/** The `lib/<app>/kernel/malformed_if_match_error.ex` source — the exception a
  *  controller raises for an `If-Match` header that names no version.  The fault
  *  handler answers it `400 problem.malformed-if-match` with the sentence the
  *  wire-policy fact owns. */

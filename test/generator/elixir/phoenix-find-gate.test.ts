@@ -72,7 +72,7 @@ describe("phoenix — read requires gate", () => {
     //
     //     typing violation found at:
     //      106 │     if not (true) do
-    //          └─ lib/api_web/controllers/foo_controller.ex:106
+    //          └─ lib/api_web/<api>/foo_controller.ex:106
     //
     // So on this backend an always-true gate emits no guard at all: identical
     // to an ungated read, and semantically exact, since it could never fire.

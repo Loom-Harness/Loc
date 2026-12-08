@@ -102,7 +102,7 @@ describe("vanilla — Slice 1 CRUD read path", () => {
     expect(ctl).toContain("case Tracker.get_task(id) do");
     expect(ctl).toContain("{:ok, record}");
     expect(ctl).toContain("{:error, :not_found}");
-    // Slice 4: controller delegates to shared <App>Web.ProblemDetails
+    // Slice 4: controller delegates to shared <App>Web.Platform.ProblemDetails
     // helper instead of inline `/errors/not-found` envelope.
     expect(ctl).toContain('ProblemDetails.not_found_response(conn, "Task", id)');
   });

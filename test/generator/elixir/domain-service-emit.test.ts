@@ -80,7 +80,7 @@ describe("phoenix generator — domainService (domain-services.md)", () => {
     expect(svc).toContain("def quote(cart, customer) do");
     // A plain return is the bare value (Elixir last-expression result).
     expect(svc).toContain("cart.subtotal");
-    // `precondition` raises the same typed `<App>.GuardError` guard the
+    // `precondition` raises the same typed `<App>.Kernel.GuardError` guard the
     // aggregate op body emits — `:kind` carries the rung, `:message` the detail
     // (M-T6.20).
     expect(svc).toMatch(

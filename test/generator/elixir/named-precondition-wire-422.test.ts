@@ -191,7 +191,7 @@ describe("elixir/vanilla — messaged precondition answers the wire-validation 4
 // comment saying so and shipped the derived text instead.
 //
 // The classification is now out of band, in the `:kind` field of a typed
-// `<App>.GuardError`.  Three things must hold together, and each is asserted on
+// `<App>.Kernel.GuardError`.  Three things must hold together, and each is asserted on
 // the ONE file that owns it (a joined search over all files would be satisfied
 // by any sibling that happens to carry the shape):
 //   1. the exception module exists in the DOMAIN layer (`lib/<app>/`, not

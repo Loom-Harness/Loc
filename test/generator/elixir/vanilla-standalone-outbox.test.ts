@@ -7,9 +7,9 @@ import { generateSystemFiles } from "../../_helpers/generate.js";
 // (retention: log|work) with NO channelSource used to silently downgrade to
 // at-most-once inline dispatch on elixir; now it gets crash-safe in-process
 // delivery (parity with node/dotnet/python/java):
-//   - `<App>.Channels.dispatch/2` records a durable event in _outbox
+//   - `<App>.Platform.Channels.dispatch/2` records a durable event in _outbox
 //     (the emit seams route through it) instead of fanning out inline;
-//   - `<App>.LocalOutboxRelay` drains → decodes → broadcasts to the hosted
+//   - `<App>.Platform.LocalOutboxRelay` drains → decodes → broadcasts to the hosted
 //     dispatcher post-commit, parking the row id for the saga marker.
 // ---------------------------------------------------------------------------
 

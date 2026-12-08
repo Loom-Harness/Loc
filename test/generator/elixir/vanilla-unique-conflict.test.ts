@@ -11,7 +11,7 @@ import { generateSystemFiles } from "../../_helpers/generate.js";
 //      deterministic index name the migration emits (`<table>_<cols>_uq`), so
 //      the DB violation surfaces as `{:error, changeset}` (a `constraint:
 //      :unique` error) instead of raising `Ecto.ConstraintError` → 500.
-//   2. `<App>Web.ProblemDetails.validation_error_response/2` — the single
+//   2. `<App>Web.Platform.ProblemDetails.validation_error_response/2` — the single
 //      changeset-error chokepoint every write path funnels through — routes a
 //      unique-constraint changeset to 409 Conflict (else the usual 422).
 

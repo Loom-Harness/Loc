@@ -4,7 +4,7 @@ import { SpanAttr } from "../../_obs/tracing.js";
 // ---------------------------------------------------------------------------
 // Request-logging middleware emission for the .NET backend.
 //
-// Sister to Phoenix's `<App>.Telemetry` (Bite 1) and Hono's pino access
+// Sister to Phoenix's `<App>.Platform.Telemetry` (Bite 1) and Hono's pino access
 // log — produces a single ASP.NET Core middleware class that logs the
 // catalog `request_start` and `request_end` events for every request,
 // with the SAME envelope shape and `event:` key the other backends emit.

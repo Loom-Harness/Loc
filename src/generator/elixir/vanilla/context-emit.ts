@@ -297,7 +297,7 @@ export function emitVanillaContextModule(
   sys?: SystemIR,
   sourcemap?: SourceMapRecorder,
   /** Broker channels (M-T4.4) — re-routes op-emit dispatch lines
-   *  through the `<App>.Channels` tee (see channels-emit.ts). */
+   *  through the `<App>.Platform.Channels` tee (see channels-emit.ts). */
   channels?: ElixirChannelsCfg,
   extraChannels: ChannelIR[] = [],
   cached: ByIdCacheReads = new Map(),
@@ -2053,7 +2053,7 @@ function renderNamedOpFunction(
     const emits = opEmitsEvent(op);
     const hasDispatcher = contextHasDispatcher(ctx as EnrichedBoundedContextIR, extraChannels);
     // Transactional outbox (docs/channels.md):
-    // when one of the emitted events is DURABLE, `<App>.Channels.dispatch/2` does
+    // when one of the emitted events is DURABLE, `<App>.Platform.Channels.dispatch/2` does
     // not fan out — it INSERTs an `_outbox` row, and that row has to commit
     // with the aggregate change.  So the persist + emit pair is wrapped in one
     // `Repo.transaction`; the emit lines then sit two columns deeper.  An

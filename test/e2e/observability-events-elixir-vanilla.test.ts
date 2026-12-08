@@ -13,7 +13,7 @@ import { mixDepsGet, mixLocalInstall } from "./support/mix-retry.js";
 // `observability-events-elixir-ash.test.ts` (Ash).  Generates a vanilla
 // Phoenix project, brings up a throwaway postgres container, `mix
 // deps.get && mix phx.server`, hits /health, SIGTERMs, then asserts the
-// JSON-per-line stream from the rendered <App>.LogFormatter carries the
+// JSON-per-line stream from the rendered <App>.Platform.LogFormatter carries the
 // catalog envelope (`server_starting` / `_listening` / `_shutdown` /
 // `_drained` + `request_start` / `_end`).
 //
@@ -68,7 +68,7 @@ interface PhoenixLogLine {
 }
 
 /** Parse the JSON-per-line output emitted by the rendered
- *  `<App>.LogFormatter`. */
+ *  `<App>.Platform.LogFormatter`. */
 function parseLines(raw: string): PhoenixLogLine[] {
   const out: PhoenixLogLine[] = [];
   for (const line of raw.split("\n")) {
@@ -294,7 +294,7 @@ describe.skipIf(!ENABLED)(
         expect(eventsByName.has("server_shutdown"), ctx).toBe(true);
         expect(eventsByName.has("server_drained"), ctx).toBe(true);
 
-        // Request bracket — :telemetry handlers from <App>.Telemetry
+        // Request bracket — :telemetry handlers from <App>.Platform.Telemetry
         // translate phoenix endpoint events into request_start /
         // request_end.
         const start = eventsByName.get("request_start")?.[0];

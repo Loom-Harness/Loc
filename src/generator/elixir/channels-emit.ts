@@ -41,7 +41,7 @@ import { ELIXIR_NUMERIC } from "./vanilla/numeric-codec.js";
 // byte-identical.
 //
 // Phoenix has no listener annotation to drop, so the design-§4 delivery-
-// uniformity rule lives in ONE seam: `<App>.Channels.dispatch/2` replaces
+// uniformity rule lives in ONE seam: `<App>.Platform.Channels.dispatch/2` replaces
 // the producer-side `<Ctx>.Dispatcher.dispatch/1` call sites when channels
 // are wired — an ephemeral broker-routed event encodes to the CloudEvents
 // envelope and publishes inline, never fanning out locally; a durable
@@ -53,7 +53,7 @@ import { ELIXIR_NUMERIC } from "./vanilla/numeric-codec.js";
 // emit site with no enclosing write (timer tick, relay re-entry) has no
 // transaction to join and inserts on its own checkout.  Everything else
 // forwards to the local dispatcher (nil for a context without one).
-// The `<App>.ChannelConsumer`
+// The `<App>.Platform.ChannelConsumer`
 // GenServer subscribes (Redix.PubSub for redis; a durable competing group
 // queue with manual ack + bounded retry + DLX parking for rabbit — §4) and
 // feeds decoded events into the LOCAL `<Ctx>.Dispatcher` directly
@@ -68,7 +68,7 @@ export interface ElixirChannelsCfg {
   appModule: string;
   /** Event type names carried by a wired broker-bound channel. */
   brokerEvents: ReadonlySet<string>;
-  /** Event type names the `<App>.Channels` tee routes to `record_durable/2` —
+  /** Event type names the `<App>.Platform.Channels` tee routes to `record_durable/2` —
    *  i.e. the ones whose dispatch is an `_outbox` INSERT rather than a
    *  fan-out.  The emit sites read this to decide whether the persist + emit
    *  pair has to run inside one `Repo.transaction` (docs/channels.md:
@@ -103,7 +103,7 @@ export function elixirDispatchCall(
   return hasDispatcher ? `${dispatcher}.dispatch(${evVar})` : null;
 }
 
-/** Does this operation `emit` an event the `<App>.Channels` tee records in
+/** Does this operation `emit` an event the `<App>.Platform.Channels` tee records in
  *  `_outbox`?  Such an emit site is an outbox INSERT, and design §1
  *  requires it to ride the SAME `Repo.transaction` as the aggregate write —
  *  so the persist tail wraps itself in one.  An op that emits only ephemeral
@@ -230,7 +230,7 @@ export interface ElixirConsumerRoute {
  *  LocalOutboxRelay.  A durable (`retention: log | work`) channel with NO
  *  `channelSource` still gets crash-safe in-process delivery:
  *
- *   - `<App>.Channels.dispatch/2` (the same tee seam the emit sites already
+ *   - `<App>.Platform.Channels.dispatch/2` (the same tee seam the emit sites already
  *     call) routes a DURABLE event to `record_durable/2` — an Ecto insert into
  *     `_outbox` — instead of fanning it out inline (closing the crash
  *     window); ephemeral events dispatch locally as before.  The atomicity half
@@ -242,7 +242,7 @@ export interface ElixirConsumerRoute {
  *     write-less emit site (timer tick, relay re-entry) has no transaction to
  *     join; its insert is a standalone statement, which is all §1 asks for since
  *     there is no aggregate change to be atomic with.
- *   - `<App>.LocalOutboxRelay` (a GenServer poll loop) drains undispatched rows,
+ *   - `<App>.Platform.LocalOutboxRelay` (a GenServer poll loop) drains undispatched rows,
  *     decodes each back to its struct, parks the row id on the process
  *     dictionary (every consumer claims it in the consumer inbox), and
  *     broadcasts it to every hosted context Dispatcher — the subscriber handles
@@ -252,7 +252,7 @@ export interface ElixirConsumerRoute {
  *
  *  Emitted only when hosted durable events ride NO broker; the broker path owns
  *  the `channels:`-wired case (one relay drains `_outbox`). */
-/** The `<App>.Channels` helpers carrying the EVENT ORIGIN (ruling D1) — the
+/** The `<App>.Platform.Channels` helpers carrying the EVENT ORIGIN (ruling D1) — the
  *  outbox payload stamp (`with_origin/1`), the relay's origin split, and the
  *  envelope extension attributes.  Empty without auth. */
 function originHelpers(webModule: string, outbox: boolean, envelope: boolean): string {
@@ -504,8 +504,8 @@ export function emitElixirStandaloneOutbox(
   /** The deployable carries auth: rows record the EVENT ORIGIN and the relay
    *  delivers each as its system principal (ruling D1). */
   carriesOrigin = false,
-  /** On a broker-wired deployable the broker tee owns `<App>.Channels` and the
-   *  `LoomOutbox` schema: this tier is then `<App>.LocalOutbox`, the broker
+  /** On a broker-wired deployable the broker tee owns `<App>.Platform.Channels` and the
+   *  `LoomOutbox` schema: this tier is then `<App>.Platform.LocalOutbox`, the broker
    *  tee's local fallthrough, and its relay takes only its own event types. */
   besideBroker?: { emitsSchema: boolean },
 ): ElixirChannelFiles {
@@ -662,7 +662,7 @@ export function emitElixirChannelFiles(
     durableBroker: boolean;
     carriesOrigin?: boolean;
     /** The deployable also hosts durable events no binding carries: the tee's
-     *  local fallthrough goes through `<App>.LocalOutbox`, which records them,
+     *  local fallthrough goes through `<App>.Platform.LocalOutbox`, which records them,
      *  and the broker relay takes only the broker-routed rows. */
     localOutbox?: boolean;
     /** The consumer parks the envelope id in the process dictionary for the
@@ -1865,7 +1865,7 @@ end
   return { files, children };
 }
 
-/** `lib/<app>/inbox_purge.ex`: the consumer inbox's retention purge, started
+/** `lib/<app>/platform/inbox_purge.ex`: the consumer inbox's retention purge, started
  *  at boot wherever the deployable carries the inbox.  Same window and
  *  interval as the outbox relay's purge. */
 export function emitElixirInboxPurge(appName: string, appModule: string): ElixirChannelFiles {

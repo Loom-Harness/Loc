@@ -220,7 +220,7 @@ export function emitVanillaEventSourcedFiles(
    *  `@schema_prefix` (matches the migration `prefix:`); undefined ⇒ public. */
   ctxSchema?: string,
   /** Broker tee config (channels.md) — presence routes the append-time
-   *  fan-out through `<App>.Channels.dispatch/2` instead of the local
+   *  fan-out through `<App>.Platform.Channels.dispatch/2` instead of the local
    *  dispatcher, so ES-appended broker events publish like state-path ones. */
   channels?: ElixirChannelsCfg,
   /** Wired-but-foreign channels widening the dispatcher-existence check. */

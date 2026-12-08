@@ -3,10 +3,10 @@
 // Python/.NET/Java legs.
 //
 // An elixir deployable that wires a redis-bound `broadcast`/`ephemeral`
-// channelSource via `channels:` gets: `lib/<app>/channels.ex` (the
+// channelSource via `channels:` gets: `lib/<app>/platform/channels.ex` (the
 // CloudEvents envelope codec + Redix publish + the §4 delivery-uniformity
 // tee `Channels.dispatch/2` that every producer-side emit seam routes
-// through), the `channel_consumer.ex` GenServer where a hosted reactor
+// through), the `platform/channel_consumer.ex` GenServer where a hosted reactor
 // subscribes, the supervision children + wiring-gated `redix` hex dep, and
 // the foreign event struct under the OWNING context's namespace.
 

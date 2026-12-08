@@ -10,7 +10,7 @@
 //         `PostCommitDispatcher` that queues on the request's `post_commit`
 //         list; the middleware runs it after `session.commit()` and clears it
 //         on a rollback.
-// elixir: a transactional workflow opens `<App>.PostCommit.transaction/1`
+// elixir: a transactional workflow opens `<App>.Platform.PostCommit.transaction/1`
 //         around its `Repo.transaction`; the op tail's `Dispatcher.AfterCommit`
 //         and the PubSub broadcast route through `PostCommit.run/1`.
 // java:   the `<Ctx>Workflows` command path never published a workflow-raised

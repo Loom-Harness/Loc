@@ -368,7 +368,7 @@ export function renderEsWorkflowHandler(
    *  to `event`, the system principal) — shared with the saga-row handler. */
   renderCtx: RenderCtx,
   /** Broker tee config (channels.md) — presence routes the post-append
-   *  re-publish through `<App>.Channels.dispatch/2`, so broker-carried
+   *  re-publish through `<App>.Platform.Channels.dispatch/2`, so broker-carried
    *  saga events publish instead of fanning out locally. */
   channels?: ElixirChannelsCfg,
   /** The handler's consumer-inbox key when it claims: the claim and the

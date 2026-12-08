@@ -624,7 +624,7 @@ export function renderEmitDispatchLines(
    *  the caller when a recorder is present (zero cost otherwise). */
   opFragments?: OpFragment[],
   /** Broker channels — presence re-routes the dispatch
-   *  line through the `<App>.Channels` tee (see channels-emit.ts). */
+   *  line through the `<App>.Platform.Channels` tee (see channels-emit.ts). */
   channels?: ElixirChannelsCfg,
 ): string[] {
   const flat = { bind: baseIndent, dispatch: baseIndent, broadcast: baseIndent };
@@ -650,7 +650,7 @@ interface OneEmitParts {
    *  transaction — which is what puts the event variable in scope on BOTH
    *  sides of it. */
   bind: string[];
-  /** The `Dispatcher` / `<App>.Channels` call.  For a DURABLE channel this is
+  /** The `Dispatcher` / `<App>.Platform.Channels` call.  For a DURABLE channel this is
    *  the `_outbox` INSERT, so it MUST run inside the persist transaction:
    *  "row saved" and "event owed" commit or roll back as one. */
   dispatch: string[];

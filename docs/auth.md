@@ -2088,9 +2088,9 @@ if _AUDIENCE is None:
 ```
 
 ```elixir
-# generated (Phoenix) — lib/<app>_web/auth.ex
+# generated (Phoenix) — lib/<app>_web/platform/auth.ex
 with :ok <- audience_configured(),
-     {:ok, claims} <- MyAppWeb.Auth.Token.verify_and_validate(token),
+     {:ok, claims} <- MyAppWeb.Platform.Auth.Token.verify_and_validate(token),
      :ok <- require_claims(claims) do
 ```
 

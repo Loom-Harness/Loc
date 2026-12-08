@@ -479,7 +479,7 @@ export function emitVanillaScheduler(
   sys: SystemIR,
   out: Map<string, string>,
   /** Broker tee config (channels.md) — presence routes a tick's dispatch
-   *  through `<App>.Channels.dispatch/2` so broker-carried tick events
+   *  through `<App>.Platform.Channels.dispatch/2` so broker-carried tick events
    *  publish instead of fanning out locally. */
   channels?: ElixirChannelsCfg,
   /** Wired-but-foreign channels widening the dispatcher-existence check. */

@@ -15,7 +15,7 @@ import { generateSystemFiles } from "../../_helpers/generate.js";
 // 5-backend conformance-parity diff.
 //
 // This pins the emitted surface:
-//   - the per-Api spec module           (lib/<app>_web/api/<api>_spec.ex)
+//   - the single spec module            (lib/<app>_web/api_spec.ex)
 //   - a per-aggregate schema module      (lib/<app>_web/platform/schemas/<name>.ex)
 //   - the OpenapiController              (.../controllers/openapi_controller.ex)
 //   - the `open_api_spex` hex dep        (mix.exs)

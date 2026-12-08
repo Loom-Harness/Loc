@@ -70,7 +70,7 @@ public List<FulfillmentInstanceResponse> allFulfillmentInstances() {
 ```
 == elixir
 ```elixir
-# lib/api_elixir_web/controllers/workflow_instances_controller.ex
+# lib/api_elixir_web/<api>/workflow_instances_controller.ex
 def fulfillment_instances(conn, _params) do
   current_user = Map.get(conn.assigns, :current_user)
   if not (current_user.role == "supervisor") do
@@ -187,7 +187,7 @@ public void placeOrder(PlaceOrderRequest request) {
 ```elixir
 # lib/api_elixir/sales/workflows/place_order.ex — a `with` chain over the context API
 def run(params) when is_map(params) do
-  ApiElixir.RequestContext.with_child_frame(fn ->
+  ApiElixir.Platform.RequestContext.with_child_frame(fn ->
   Logger.info("workflow_started", event: "workflow_started", workflow: "placeOrder")
   %{"customerId" => customer_id, "placedAt" => placed_at} = params
   with {:ok, _customer} <- Context.get_customer(customer_id),
@@ -291,7 +291,7 @@ public UUID openAccount(@Valid @RequestBody OpenAccountRequest request) {
 with {:ok, account} <- Context.create_account(%{owner: owner, number: number, balance: 0}) do
   {:ok, account.id}
 end
-# lib/d_web/controllers/workflows_controller.ex
+# lib/d_web/<api>/workflows_controller.ex
 def open_account(conn, params), do: respond_result(conn, D.Banking.Workflows.OpenAccount.run(params))
 def respond_result(conn, {:ok, result}), do: conn |> put_status(200) |> json(result)
 def respond_result(conn, other), do: respond(conn, other)

@@ -1256,7 +1256,7 @@ else
     record = %{record | status: :Failed}
     record
   else
-    record = %{record | attempts: (case record.attempts + 1 do v when v >= -2147483648 and v <= 2147483647 -> v; _ -> raise(E.GuardError, kind: :overflow, message: "Value out of range") end)}
+    record = %{record | attempts: (case record.attempts + 1 do v when v >= -2147483648 and v <= 2147483647 -> v; _ -> raise(E.Kernel.GuardError, kind: :overflow, message: "Value out of range") end)}
     record
   end
   record

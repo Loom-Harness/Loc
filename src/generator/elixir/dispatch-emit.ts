@@ -257,7 +257,7 @@ export function emitDispatch(
   sourcemap?: SourceMapRecorder,
   /** Broker channels (M-T4.4): presence widens the subscription
    *  derivation with the wired-but-foreign channels and re-routes handler
-   *  re-emits through the `<App>.Channels` tee. */
+   *  re-emits through the `<App>.Platform.Channels` tee. */
   channels?: ElixirChannelsCfg,
   extraChannels: ChannelIR[] = [],
   /** See `emitWorkflowStateSchemas`' `durable`. */

@@ -78,7 +78,7 @@ describe("vanilla LiveView operation-action bang seams (§13)", () => {
 
   it("the operation controller action maps a raised guard to 403/422 (not 500)", async () => {
     // `confirm` has `requires currentUser.role == "manager"` — its domain core
-    // raises `<App>.GuardError, kind: :forbidden` on rejection.  Without a rescue
+    // raises `<App>.Kernel.GuardError, kind: :forbidden` on rejection.  Without a rescue
     // that propagates to Phoenix's default 500; the controller action must map it
     // to 403 (requires) / 422 (precondition, RS-15), the statuses the other
     // backends return.

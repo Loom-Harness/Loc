@@ -2230,7 +2230,7 @@ the conforming backends, and the fix that established it.
   `src/generator/_expr/checked-int.ts`) selects the checked nodes for all five.
   node wraps the result in an inline range guard throwing `DomainError`;
   python in `check_int(value, lo, hi)` raising `DomainError`; elixir in a `case`
-  raising `<App>.GuardError, kind: :precondition`; java renders
+  raising `<App>.Kernel.GuardError, kind: :precondition`; java renders
   `Math.addExact` / `subtractExact` / `multiplyExact` / `negateExact`, mapped
   from `ArithmeticException("integer overflow" | "long overflow")` by
   `ApiExceptionAdvice`; .NET renders `checked(...)`, mapped from

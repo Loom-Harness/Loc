@@ -54,7 +54,7 @@ describe("vanilla — application boot emits the catalog server lifecycle", () =
     expect(app).toContain('event: "server_listening"');
   });
 
-  it("references Api.Telemetry (the catalog translator) in the children list, not the legacy ApiWeb.Telemetry", async () => {
+  it("references Api.Platform.Telemetry (the catalog translator) in the children list, not the legacy ApiWeb.Telemetry", async () => {
     const files = await load();
     const app = files.get("api/lib/api/application.ex")!;
     expect(app).toContain("Api.Platform.Telemetry");
@@ -63,7 +63,7 @@ describe("vanilla — application boot emits the catalog server lifecycle", () =
 });
 
 describe("vanilla — log_formatter.ex carries the JSON envelope", () => {
-  it("emits lib/<app>/log_formatter.ex with the format/4 entrypoint", async () => {
+  it("emits lib/<app>/platform/log_formatter.ex with the format/4 entrypoint", async () => {
     const files = await load();
     const formatter = exGet(files, "api/lib/api/platform/log_formatter.ex");
     expect(formatter).toBeDefined();
@@ -129,7 +129,7 @@ describe("vanilla — OpenTelemetry tracing (M-T7.1)", () => {
 });
 
 describe("vanilla — telemetry.ex translates Phoenix endpoint events into the catalog", () => {
-  it("emits lib/<app>/telemetry.ex (relocated from lib/<app>_web/telemetry.ex)", async () => {
+  it("emits lib/<app>/platform/telemetry.ex", async () => {
     const files = await load();
     expect(exGet(files, "api/lib/api/platform/telemetry.ex")).toBeDefined();
     expect(exGet(files, "api/lib/api_web/platform/telemetry.ex")).toBeUndefined();

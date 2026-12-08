@@ -31,7 +31,7 @@ export interface TelemetryEmitArgs {
 }
 
 /**
- * Emits the source for `lib/<app>/telemetry.ex`.  Endpoint events are
+ * Emits the source for `lib/<app>/platform/telemetry.ex`.  Endpoint events are
  * always-on infrastructure translated to the catalog's request envelope.
  */
 export function renderTelemetry(args: TelemetryEmitArgs): string {

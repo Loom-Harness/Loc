@@ -175,17 +175,17 @@ field :total, Loom.ValueObject, fields: [...], virtual: true
 field :total_amount, :decimal
 field :total_currency, Ecto.Enum, values: [:USD, :EUR]
 
-# lib/api_elixir_web/api/schemas/money.ex — the wire shape is an OpenApiSpex schema
+# lib/api_elixir_web/<api>/schemas/money.ex — the wire shape is an OpenApiSpex schema
 OpenApiSpex.schema(%{
   title: "Money", type: :object,
   properties: %{amount: %OpenApiSpex.Schema{type: :number, format: :double},
-                currency: ApiElixirWeb.Api.Schemas.Currency},
+                currency: ApiElixirWeb.<Api>.Schemas.Currency},
   required: [:amount, :currency]
 })
 ```
 ::: end
 
-> **Elixir.** The Ecto schema maps the same flattened columns as the other four backends (`total_amount` / `total_currency`, D-ONE-SCHEMA) and carries the value object as a virtual field, filled from those columns on every read and written back to them on every write by the generated `<App>.Repo.Records` module. A value object inside an `embedded_schema` part or a `shape: document` aggregate is part of that json value. Saga-state and projection rows map their value objects the same way ([D-ONE-SCHEMA](../decisions/D-ONE-SCHEMA.md)). The *wire* (a nested `{ amount, currency }` object) is the same on every backend.
+> **Elixir.** The Ecto schema maps the same flattened columns as the other four backends (`total_amount` / `total_currency`, D-ONE-SCHEMA) and carries the value object as a virtual field, filled from those columns on every read and written back to them on every write by the generated `<App>.Platform.RepoRecords` module. A value object inside an `embedded_schema` part or a `shape: document` aggregate is part of that json value. Saga-state and projection rows map their value objects the same way ([D-ONE-SCHEMA](../decisions/D-ONE-SCHEMA.md)). The *wire* (a nested `{ amount, currency }` object) is the same on every backend.
 >
 > There is no `embedded_schema` for a composite VO; a VO carrying a `check` gets a *schemaless-changeset validator module* beside the owner (a `@types` map + `cast/3` + the invariant validators + `new/1`), and an unconstrained VO gets no module at all.
 
@@ -414,7 +414,7 @@ class Currency(StrEnum):
 # lib/api_elixir/orders/order.ex — an inline Ecto.Enum; members keep their case
 field :currency, Ecto.Enum, values: [:USD, :EUR, :GBP]
 
-# lib/api_elixir_web/api/schemas/currency.ex
+# lib/api_elixir_web/<api>/schemas/currency.ex
 OpenApiSpex.schema(%{title: "Currency", type: :string, enum: ["USD", "EUR", "GBP"]})
 ```
 ::: end
@@ -684,7 +684,7 @@ class OrderResponse(BaseModel):
 ```
 == elixir
 ```elixir
-# lib/api_elixir_web/controllers/order_controller.ex — serialize/1 lists the wire fields
+# lib/api_elixir_web/<api>/order_controller.ex — serialize/1 lists the wire fields
 defp serialize(record) do
   %{"id" => record.id, "reference" => record.reference, "total" => serialize_money(record.total),
     "currency" => record.currency, "note" => record.note, "slug" => record.slug,

@@ -4,7 +4,7 @@ import { generateSystemFiles } from "../../_helpers/generate.js";
 // ---------------------------------------------------------------------------
 // Slice 4 of https://github.com/Loom-Harness/Loc/blob/cadbe3ba12fb833565704cb9d628c8f41b2090a8/docs/old/plans/vanilla-foundation-tdd-plan.md — exception-less
 // alignment: per-variant `with`-block / `case` dispatch + shared
-// `<App>Web.ProblemDetails` module emitting RFC 7807 envelopes
+// `<App>Web.Platform.ProblemDetails` module emitting RFC 7807 envelopes
 // byte-aligned with the Ash backend's helper module (and Hono / .NET).
 //
 // The envelope shape that has to match across backends:
@@ -44,7 +44,7 @@ system Tasks {
 `;
 
 describe("vanilla — Slice 4 RFC 7807 ProblemDetails parity", () => {
-  it("emits a shared <App>Web.ProblemDetails module", async () => {
+  it("emits a shared <App>Web.Platform.ProblemDetails module", async () => {
     const files = await generateSystemFiles(VANILLA_SOURCE);
     const pdKey = [...files.keys()].find((k) => k.endsWith("/problem_details.ex"));
     expect(pdKey).toBeDefined();
@@ -102,7 +102,7 @@ describe("vanilla — Slice 4 RFC 7807 ProblemDetails parity", () => {
     expect(pd).toContain('String.replace("/", "~1")');
   });
 
-  it("Controller now aliases <App>Web.ProblemDetails and uses the shared helpers", async () => {
+  it("Controller now aliases <App>Web.Platform.ProblemDetails and uses the shared helpers", async () => {
     const files = await generateSystemFiles(VANILLA_SOURCE);
     const ctl = files.get([...files.keys()].find((k) => k.endsWith("/task_controller.ex"))!)!;
     expect(ctl).toContain("alias ApiWeb.Platform.ProblemDetails");
