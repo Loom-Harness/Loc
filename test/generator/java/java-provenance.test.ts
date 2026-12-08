@@ -123,7 +123,7 @@ describe("java provenance — no-op without a provenanced field", () => {
 
   it("keeps the SDK + flush + migration absent", async () => {
     const f = await generateSystemFiles(PLAIN);
-    expect([...f.keys()].some((k) => k.endsWith("/domain/common/ProvLineage.java"))).toBe(false);
+    expect([...f.keys()].some((k) => k.endsWith("/ProvLineage.java"))).toBe(false);
     const ddl = [...f.entries()].filter(([k]) => /db\/migration\/.*\/V[^/]+\.sql$/.test(k));
     expect(ddl.length).toBeGreaterThan(0);
     expect(ddl.some(([, sql]) => sql.includes("provenance"))).toBe(false);
