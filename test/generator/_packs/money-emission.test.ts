@@ -21,6 +21,7 @@ import type {
   EnrichedBoundedContextIR,
 } from "../../../src/ir/types/loom-ir.js";
 import { buildLoomModel, enrichedContexts } from "../../_helpers/index.js";
+import { nodeFile } from "../../_helpers/node-layout.js";
 
 async function billingFixture(): Promise<{
   ctx: EnrichedBoundedContextIR;
@@ -112,7 +113,7 @@ describe("money emission — Hono lib/schemas.ts helper", () => {
 
   it("emits `lib/schemas.ts` exporting `moneySchema` when a context uses money", async () => {
     const files = await generateHonoFiles();
-    const schemas = files.get("lib/schemas.ts");
+    const schemas = files.get("platform/lib/schemas.ts");
     expect(schemas).toBeDefined();
     expect(schemas!).toContain("export const moneySchema");
     expect(schemas!).toContain("z.string().transform");
@@ -133,14 +134,14 @@ describe("money emission — Hono lib/schemas.ts helper", () => {
     `,
       "node",
     );
-    expect(files.get("lib/schemas.ts")).toBeUndefined();
+    expect(files.get("platform/lib/schemas.ts")).toBeUndefined();
   });
 
   it("a money-bearing route file imports `moneySchema` from `../lib/schemas`", async () => {
     const files = await generateHonoFiles();
-    const route = files.get("http/invoice.routes.ts");
+    const route = nodeFile(files, "http/invoice.routes.ts");
     expect(route).toBeDefined();
-    expect(route!).toContain(`import { moneySchema } from "../lib/schemas";`);
+    expect(route!).toContain(`import { moneySchema } from "../platform/lib/schemas";`);
     // The route file no longer imports `Decimal` directly — the
     // shared helper owns the decimal.js dep; route handlers receive
     // `Decimal` instances by Zod inference.
@@ -155,7 +156,7 @@ describe("money emission — repository persist drops redundant parens", () => {
   it("emits `aggregate.subtotal.toString()` (no wrapping parens)", async () => {
     const { generateBackendFromFile } = await import("../../_helpers/generate.js");
     const files = await generateBackendFromFile("examples/money-primitive.ddd", "node");
-    const repo = files.get("db/repositories/invoice-repository.ts");
+    const repo = files.get("billing/invoice.repository.ts");
     expect(repo).toBeDefined();
     // Defensive (value).toString() is gone — money persists as plain
     // <expr>.toString().  Method-call already binds tightly enough

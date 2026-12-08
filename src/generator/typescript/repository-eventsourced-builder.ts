@@ -2,7 +2,7 @@ import {
   type StreamTenantMetadataField,
   streamTenancyFor,
 } from "../../ir/enrich/stream-tenancy.js";
-import { hasDurableEvents } from "../../ir/plan/index.js";
+import { eventStreamReadAggregates, hasDurableEvents } from "../../ir/plan/index.js";
 import { aggregateWireMasked } from "../../ir/plan/mask-points.js";
 import { pagedReturn } from "../../ir/stdlib/generics.js";
 import type {
@@ -19,7 +19,13 @@ import { tsImportSlot } from "../_imports/ts.js";
 import { renderHonoStoreLogCall } from "../_obs/render-hono.js";
 import { DOMAIN_NAMES } from "../_symbols/plan.js";
 import { stampImportLine, stampInsertCall } from "./emit/audit-stamp.js";
+import {
+  drizzleEventStreamMethod,
+  eventStreamElementFn,
+  eventStreamMasked,
+} from "./event-stream-read.js";
 import { eventLogRunMethods } from "./in-memory-run.js";
+import { aggregateModule, authModule, barrel, NODE_MODULES, obsModule } from "./layout.js";
 import {
   blobGetByIdLines,
   deserializeField,
@@ -113,6 +119,10 @@ export function buildEventSourcedRepositoryFile(
     ),
   );
   const runMethods = eventLogRunMethods(agg, ctx);
+  // `Repo.events(id)` — one page of a row's stored events, when a handler of
+  // the context reads this aggregate's stream.
+  const readsStream = eventStreamReadAggregates(ctx).has(agg.name);
+  const streamMasked = readsStream && eventStreamMasked(streamEvents);
 
   const bodyStr = lines(
     `export class ${agg.name}Repository implements ${repoPortName(agg.name)} {`,
@@ -298,6 +308,7 @@ export function buildEventSourcedRepositoryFile(
     "",
     ...findMethods.flatMap((m) => [m, ""]),
     ...runMethods.flatMap((m) => [m, ""]),
+    ...(readsStream ? [...drizzleEventStreamMethod(agg.name, table, streamMasked), ""] : []),
     toWireMethod(agg, ctx),
     "",
     // `mask unless` response redaction — the routes call
@@ -314,6 +325,7 @@ export function buildEventSourcedRepositoryFile(
     eventToDataFn(streamEvents, ctx),
     "",
     rowToEventFn(streamEvents, ctx),
+    ...(readsStream ? ["", ...eventStreamElementFn(streamEvents, ctx)] : []),
   );
 
   // Import narrowing — mirror buildRepositoryFile / the document builder so
@@ -336,8 +348,8 @@ export function buildEventSourcedRepositoryFile(
   if (voOrEnumReferenced.length > 0) {
     const anyValue = voOrEnumReferenced.some(isValueUsed);
     voOrEnumImportLine = anyValue
-      ? `import { ${voOrEnumReferenced.map((n) => (isValueUsed(n) ? n : `type ${n}`)).join(", ")} } from "../../domain/value-objects";`
-      : `import type { ${voOrEnumReferenced.join(", ")} } from "../../domain/value-objects";`;
+      ? `import { ${voOrEnumReferenced.map((n) => (isValueUsed(n) ? n : `type ${n}`)).join(", ")} } from "${barrel("value-objects")}";`
+      : `import type { ${voOrEnumReferenced.join(", ")} } from "${barrel("value-objects")}";`;
   }
   const domainImports = [agg.name].join(", ");
 
@@ -349,18 +361,18 @@ export function buildEventSourcedRepositoryFile(
     `import type { NodePgDatabase } from "drizzle-orm/node-postgres";`,
     `import { and, eq } from "drizzle-orm";`,
     tenancy && stampImportLine(agg, { update: false }),
-    `import * as schema from "../schema";`,
-    repoUsesUser && tsImportSlot("~/auth/user-types"),
-    `import { ${domainImports} } from "../../domain/${N.stem(agg.name)}";`,
+    `import * as schema from "${barrel("schema")}";`,
+    (repoUsesUser || streamMasked) && tsImportSlot(authModule("user-types")),
+    `import { ${domainImports} } from "${aggregateModule(agg.name)}";`,
     voOrEnumImportLine,
-    `import * as Ids from "../../domain/ids";`,
-    `import type * as Events from "../../domain/events";`,
+    `import * as Ids from "${barrel("ids")}";`,
+    `import type * as Events from "${barrel("events")}";`,
     // A principal-referencing WRITE scope binds the ambient accessor in the
     // `getById` command load — key the import off the emitted body (F2-ADP-5).
     authImportLine(bodyScan),
-    tsImportSlot("~/domain/errors", { order: ["AggregateNotFoundError", "ConcurrencyError"] }),
-    `import type { DomainEventDispatcher } from "../../domain/events";`,
-    `import { requestLog } from "../../obs/als";`,
+    tsImportSlot(NODE_MODULES.errors, { order: ["AggregateNotFoundError", "ConcurrencyError"] }),
+    `import type { DomainEventDispatcher } from "${barrel("events")}";`,
+    `import { requestLog } from "${obsModule("als")}";`,
     "",
     `type Db = ${TT.NodePgDatabase}<typeof schema>;`,
     "",
@@ -374,7 +386,7 @@ export function buildEventSourcedRepositoryFile(
 function authImportLine(bodyScan: string): string | false {
   return (
     /\brequireCurrentUser\(/.test(bodyScan) &&
-    `import { requireCurrentUser } from "../../auth/middleware";`
+    `import { requireCurrentUser } from "${authModule("middleware")}";`
   );
 }
 

@@ -12,6 +12,7 @@ import type { AggregateIR, ExprIR } from "../../src/ir/types/loom-ir.js";
 import { allAggregates } from "../../src/ir/types/loom-ir.js";
 import { generateBackendFiles } from "../_helpers/generate.js";
 import { buildLoomModel } from "../_helpers/index.js";
+import { nodeFile } from "../_helpers/node-layout.js";
 
 // A money-typed containment element (`OrderLine.price`) read inside an `any`
 // lambda, doing money arithmetic (`+ 10.00`) and a money comparison (`> total`).
@@ -68,7 +69,7 @@ describe("B9 — collection-op lambda params carry the element type", () => {
 
   it("renders money `.plus`/`.gt` (not `String(...)` + raw `>`) on Hono/TS", async () => {
     const files = await generateBackendFiles(SRC, "node");
-    const order = files.get("domain/order.ts")!;
+    const order = nodeFile(files, "domain/order.ts")!;
     expect(order).toBeDefined();
     // The `expensive` getter body: money arithmetic + comparison inside the
     // `.some(...)` lambda render as decimal.js method forms, keyed off the

@@ -43,21 +43,21 @@ function find(files: Map<string, string>, suffix: string): string {
 
 describe("seed datetime string literals coerce to real datetime values", () => {
   it("hono: new Date(...) for a drizzle timestamp column", async () => {
-    const seed = find(await build("node", 3000), "db/seed.ts");
+    const seed = find(await build("node", 3000), "host/seed.ts");
     expect(seed).toContain('startedAt: new Date("2024-01-01T00:00:00Z")');
     expect(seed).not.toContain('startedAt: "2024-01-01T00:00:00Z"');
   });
 
-  it("hono: db/seed.ts carries no self-run guard (the CLI entry owns direct runs)", async () => {
+  it("hono: host/seed.ts carries no self-run guard (the CLI entry owns direct runs)", async () => {
     // db/seed.ts is BUNDLED into dist/index.js, where any self-run guard on
     // `import.meta.url` can misfire and race the app's own migrate+seed boot
     // (the conformance-parity ECONNREFUSED on :3000).  The structure fix:
     // seed.ts only EXPORTS runSeeds; the standalone `npm run db:seed` entry
     // lives in db/seed-cli.ts, which never rides the bundle.
     const files = await build("node", 3000);
-    const seed = find(files, "db/seed.ts");
+    const seed = find(files, "host/seed.ts");
     expect(seed).not.toContain("import.meta.url");
-    const cli = find(files, "db/seed-cli.ts");
+    const cli = find(files, "host/seed-cli.ts");
     expect(cli).toContain("runSeeds(db)");
   });
 

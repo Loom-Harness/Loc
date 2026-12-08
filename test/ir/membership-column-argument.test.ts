@@ -168,7 +168,7 @@ describe("a reference-collection membership needs a BINDABLE argument", () => {
     }`,
       ),
     );
-    const key = [...files.keys()].find((k) => k.endsWith("http/query-projections.ts"));
+    const key = [...files.keys()].find((k) => k.endsWith("host/query-projections.ts"));
     expect(key, "query-projections.ts not emitted").toBeDefined();
   });
 });

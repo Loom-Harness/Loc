@@ -36,6 +36,7 @@ import { polymorphicReadFor } from "../../ir/enrich/read-scope.js";
 import type { EnrichedAggregateIR, EnrichedBoundedContextIR } from "../../ir/types/loom-ir.js";
 import { lines } from "../../util/code-builder.js";
 import { drizzleImportLine, stripStringLiterals } from "./drizzle-imports.js";
+import { authModule, barrel } from "./layout.js";
 import {
   aggregateHasReadScope,
   type DrizzleScopeConjunct,
@@ -44,9 +45,6 @@ import {
   drizzleStreamScopeConjuncts,
   drizzleStreamScopeFnName,
 } from "./repository-find-predicate.js";
-
-/** Path of the pooled helper module, relative to the generated project root. */
-export const READ_SCOPES_PATH = "db/read-scopes.ts";
 
 /** One aggregate whose repository (or base reader) calls a scope helper.
  *  `stream` marks a tenant-scoped event stream: its helper is
@@ -110,7 +108,8 @@ function renderScopeFn(spec: ReadScopeSpec): string {
   return lines(`/** The read scope of ${who}. */`, body);
 }
 
-/** The pooled `db/read-scopes.ts`, or null when no aggregate has a scope. */
+/** One context's read-scope helpers, or null when none of its aggregates has
+ *  a scope. */
 export function renderReadScopesFile(specs: readonly ReadScopeSpec[]): string | null {
   if (specs.length === 0) return null;
   const fns = specs.map(renderScopeFn);
@@ -128,13 +127,13 @@ export function renderReadScopesFile(specs: readonly ReadScopeSpec[]): string | 
   const usesDrops = fns.some((f) => f.includes("drops(use,"));
   const used = [typeDecl, ...(usesDrops ? [dropsDecl] : []), ...fns].join("\n\n");
   const scan = stripStringLiterals(used);
-  const accessorImport = `import { requireCurrentUser } from "../auth/middleware";`;
+  const accessorImport = `import { requireCurrentUser } from "${authModule("middleware")}";`;
   const principalImport = /\brequireCurrentUser\(/.test(scan) ? accessorImport : false;
   return lines(
     "// Auto-generated.  Do not edit by hand.",
     `import type { SQL } from "drizzle-orm";`,
     drizzleImportLine(used),
-    `import * as schema from "./schema";`,
+    `import * as schema from "${barrel("schema")}";`,
     principalImport,
     "",
     used,

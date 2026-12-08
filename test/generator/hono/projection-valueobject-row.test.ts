@@ -77,7 +77,7 @@ describe("node folded projection — a value-object row field", () => {
   ] as const) {
     describe(label, () => {
       it("declares the value-object schemas its response DTO references", async () => {
-        const proj = (await generateSystemFiles(SOURCE(persistence))).get("d/http/projections.ts")!;
+        const proj = (await generateSystemFiles(SOURCE(persistence))).get("d/host/projections.ts")!;
         // The TS2304 half: the DTO names these, so the file must declare them —
         // including `Audit`, reachable only as a sibling, and `Stamp`, reachable
         // BOTH directly and through `Audit`.
@@ -91,7 +91,7 @@ describe("node folded projection — a value-object row field", () => {
       });
 
       it("folds a value-object write into the row's LEAF props", async () => {
-        const proj = (await generateSystemFiles(SOURCE(persistence))).get("d/http/projections.ts")!;
+        const proj = (await generateSystemFiles(SOURCE(persistence))).get("d/host/projections.ts")!;
         // The TS2339 half: the domain value is bound once, then spread over the
         // leaves the row actually has.
         expect(proj).toContain("const __st = e.st;");
@@ -109,7 +109,7 @@ describe("node folded projection — a value-object row field", () => {
       });
 
       it("rebuilds the nest in the row's wire object, and canonicalises a datetime leaf", async () => {
-        const proj = (await generateSystemFiles(SOURCE(persistence))).get("d/http/projections.ts")!;
+        const proj = (await generateSystemFiles(SOURCE(persistence))).get("d/host/projections.ts")!;
         // A REQUIRED value object is built unconditionally; its `datetime` leaf
         // rides the RS-4 instant helper exactly as a top-level one does.
         expect(proj).toContain("st: { atTime: __wireInstant(row.st_atTime), who: row.st_who }");
@@ -159,7 +159,7 @@ system N {
   resource state { for: C, kind: state, use: pg }
   deployable d { platform: node  contexts: [C]  dataSources: [state]  serves: A  port: 4000 }
 }`)
-    ).get("d/http/projections.ts")!;
+    ).get("d/host/projections.ts")!;
     expect(proj).toContain("{ ...row, at: __wireInstant(row.at) }");
     expect(proj).not.toContain("Schema = z.object({");
   });
@@ -191,10 +191,10 @@ system N {
     ]);
 
     // …and the same names really are the emitted row props, on each adapter.
-    const drizzle = (await generateSystemFiles(SOURCE())).get("d/db/schema.ts")!;
+    const drizzle = (await generateSystemFiles(SOURCE())).get("d/c/schema.ts")!;
     const table = drizzle.slice(drizzle.indexOf("orderBoards = "));
     const mikro = (await generateSystemFiles(SOURCE(" { persistence: mikroorm }"))).get(
-      "d/db/entities.ts",
+      "d/host/entities.ts",
     )!;
     const entity = mikro.slice(mikro.indexOf("class OrderBoardRow"));
     for (const prop of derived) {

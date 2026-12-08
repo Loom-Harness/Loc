@@ -58,9 +58,9 @@ describe.each([
 
   it("the boot-time migrate() and the migrations COPY agree", async () => {
     const files = await generateSystemFiles(source(persistence));
-    const copies = /COPY --from=build \/app\/db\/migrations/.test(files.get("d/Dockerfile") ?? "");
-    const migrates = /await migrate\(db, \{ migrationsFolder: "\.\/db\/migrations" \}\)/.test(
-      files.get("d/index.ts") ?? "",
+    const copies = /COPY --from=build \/app\/migrations/.test(files.get("d/Dockerfile") ?? "");
+    const migrates = /await migrate\(db, \{ migrationsFolder: "\.\/migrations" \}\)/.test(
+      files.get("d/host/index.ts") ?? "",
     );
     // Both adapters apply the shared migration chain at boot.
     expect(copies).toBe(true);

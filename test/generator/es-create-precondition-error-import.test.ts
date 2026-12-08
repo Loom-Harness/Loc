@@ -54,10 +54,10 @@ function find(files: Map<string, string>, suffix: string): string {
 }
 
 describe("event-sourced create precondition pulls its error import", () => {
-  it("node: domain/ledger.ts imports the DomainError it throws", async () => {
-    const ledger = find(await generateSystemFiles(src("node")), "domain/ledger.ts");
+  it("node: c/ledger.ts imports the DomainError it throws", async () => {
+    const ledger = find(await generateSystemFiles(src("node")), "c/ledger.ts");
     expect(ledger).toContain("throw new DomainError(");
-    expect(ledger).toMatch(/import \{[^}]*\bDomainError\b[^}]*\} from "\.\/errors";/);
+    expect(ledger).toMatch(/import \{[^}]*\bDomainError\b[^}]*\} from "\.\.\/kernel\/errors";/);
   });
 
   it("python: the ledger module imports the DomainError it raises", async () => {

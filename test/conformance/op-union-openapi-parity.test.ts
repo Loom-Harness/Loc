@@ -115,7 +115,7 @@ const jsonAnyOfRefs = (schema: { anyOf: { $ref: string }[] }): string[] =>
   sorted(schema.anyOf.map((r) => r.$ref.replace("#/components/schemas/", "")));
 
 function fromNode(out: Map<string, string>): Published {
-  const src = fileEnding(out, "http/order.routes.ts");
+  const src = fileEnding(out, "a/order.routes.ts");
   const ops: Published["ops"] = {};
   for (const op of OPS) {
     const i = src.indexOf(`operationId: "${op}Order"`);

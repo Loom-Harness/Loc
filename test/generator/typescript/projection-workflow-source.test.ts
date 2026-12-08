@@ -34,7 +34,7 @@ const SRC = `
 let cache: Map<string, string> | undefined;
 async function routes(): Promise<string> {
   cache ??= await generateSystemFiles(SRC);
-  const k = [...cache.keys()].find((key) => key.endsWith("http/query-projections.ts"));
+  const k = [...cache.keys()].find((key) => key.endsWith("host/query-projections.ts"));
   expect(k, "query-projections.ts not emitted").toBeDefined();
   return cache.get(k!)!;
 }

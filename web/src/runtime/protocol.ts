@@ -41,7 +41,7 @@ export interface SerializedResponse {
 // not recorded leaves the database as it is.
 
 /** One migration file of the recorded chain, as the runtime applies it — the
- *  same file the generated Hono backend carries in `db/migrations/`. */
+ *  same file the generated Hono backend carries in `migrations/`. */
 export interface MigrationUnitPlan {
   /** The file's tag: `<version>_<module>_<name>`, with `_concurrent` for a
    *  generation's non-transactional unit.  `__loom.schema_meta` records the

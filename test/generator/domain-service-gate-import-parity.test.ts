@@ -11,7 +11,7 @@
 //   | backend | call rendered            | import needed                                |
 //   |---------|--------------------------|----------------------------------------------|
 //   | dotnet  | `Rules.Fee(...)`         | `using D.Domain.Services;`                   |
-//   | node    | `Rules.fee(...)`         | `import { Rules } from "../domain/services"` |
+//   | node    | `Rules.fee(...)`         | `import { Rules } from "../host/services"`   |
 //   | java    | `Rules.fee(...)`         | `import com.loom.d.domain.services.Rules;`   |
 //   | python  | `fee(...)`               | `from app.domain.services.rules import fee`  |
 //   | elixir  | fully qualified          | — (nothing to import)                        |
@@ -86,9 +86,9 @@ const QUALIFIED_BY_IMPORT = [
   },
   {
     platform: "node",
-    file: "http/order.routes.ts",
+    file: "ord-api/order.routes.ts",
     call: "Rules.fee(",
-    requiredImport: 'import { Rules } from "../domain/services";',
+    requiredImport: 'import { Rules } from "../host/services";',
   },
   {
     platform: "java",

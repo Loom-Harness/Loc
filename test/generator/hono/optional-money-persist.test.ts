@@ -35,8 +35,8 @@ describe("optional money/decimal persist (Hono repository save)", () => {
   it("null-guards the row projection of optional money and decimal fields", async () => {
     const files = await generateSystemFiles(FIXTURE);
     let repo: string | undefined;
-    for (const [k, v] of files) if (/\/db\/repositories\/invoice-repository\.ts$/.test(k)) repo = v;
-    if (!repo) throw new Error("invoice-repository.ts not emitted");
+    for (const [k, v] of files) if (/\/billing\/invoice\.repository\.ts$/.test(k)) repo = v;
+    if (!repo) throw new Error("billing/invoice.repository.ts not emitted");
 
     // money? — guarded Decimal.toString().
     expect(repo).toContain("cost: aggregate.cost === null ? null : aggregate.cost.toString()");

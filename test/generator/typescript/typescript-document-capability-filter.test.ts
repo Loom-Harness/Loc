@@ -34,7 +34,7 @@ system DocFilter {
 
 async function repo(): Promise<string> {
   const files = await generateSystemFiles(SOURCE);
-  const key = [...files.keys()].find((k) => /repositories\/.*cart/i.test(k))!;
+  const key = [...files.keys()].find((k) => /shop\/cart\.repository\.ts$/.test(k))!;
   expect(key, "Cart document repository not emitted").toBeDefined();
   return files.get(key!)!;
 }
@@ -49,7 +49,7 @@ describe("node document capability filter (DEBT-02 slice 1)", () => {
   it("leaves a filter-free document aggregate's findById byte-identical", async () => {
     const noFilter = SOURCE.replace("        filter !this.isDeleted\n", "");
     const files = await generateSystemFiles(noFilter);
-    const key = [...files.keys()].find((k) => /repositories\/.*cart/i.test(k))!;
+    const key = [...files.keys()].find((k) => /shop\/cart\.repository\.ts$/.test(k))!;
     const r = files.get(key!)!;
     expect(r).toContain("return cartFromDoc(row.data as CartDoc, row.rowVersion);");
     expect(r).not.toContain("const rec =");
@@ -92,7 +92,7 @@ system DocTenancy {
 
 async function principalRepo(): Promise<string> {
   const files = await generateSystemFiles(PRINCIPAL_SOURCE);
-  const key = [...files.keys()].find((k) => /repositories\/.*order/i.test(k))!;
+  const key = [...files.keys()].find((k) => /shop\/order\.repository\.ts$/.test(k))!;
   expect(key, "Order document repository not emitted").toBeDefined();
   return files.get(key!)!;
 }
@@ -100,7 +100,7 @@ async function principalRepo(): Promise<string> {
 describe("node document principal capability filter (DEBT-02 Slice B)", () => {
   it("imports requireCurrentUser from the auth middleware", async () => {
     expect(await principalRepo()).toContain(
-      'import { requireCurrentUser } from "../../auth/middleware";',
+      'import { requireCurrentUser } from "../platform/auth/middleware";',
     );
   });
 

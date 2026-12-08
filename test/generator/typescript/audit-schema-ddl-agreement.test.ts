@@ -70,7 +70,7 @@ function drizzleNullability(schemaTs: string): Map<string, boolean> {
   // Lazy up to the first line-leading `}` — `[^}]*` would stop at the inner
   // brace of `timestamp("at", { withTimezone: true })` and drop 5 columns.
   const m = schemaTs.match(/orderingSchema\.table\("audit_records", \{([\s\S]*?)\n\}/);
-  expect(m, "db/schema.ts contains the auditRecords pgTable").toBeTruthy();
+  expect(m, "the schema contains the auditRecords pgTable").toBeTruthy();
   const out = new Map<string, boolean>();
   for (const line of (m as RegExpMatchArray)[1].split("\n")) {
     const col = line.match(/^\s*\w+:\s*\w+\("(\w+)"[^)]*\)(.*),\s*$/);
@@ -90,11 +90,10 @@ describe("audit_records — drizzle table ≡ migration DDL", () => {
     );
     const schemaPath = [...files.keys()].find(
       (p) =>
-        p.endsWith("db/schema.ts") &&
-        files.get(p)?.includes('orderingSchema.table("audit_records"'),
+        p.endsWith("/schema.ts") && files.get(p)?.includes('orderingSchema.table("audit_records"'),
     );
     expect(sqlPath, "an emitted migration creates audit_records").toBeTruthy();
-    expect(schemaPath, "db/schema.ts declares auditRecords").toBeTruthy();
+    expect(schemaPath, "a schema module declares auditRecords").toBeTruthy();
 
     const sql = sqlNullability(files.get(sqlPath as string) as string);
     const drizzle = drizzleNullability(files.get(schemaPath as string) as string);

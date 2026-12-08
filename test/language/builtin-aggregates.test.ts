@@ -10,6 +10,7 @@ import { validateLoomModel } from "../../src/ir/validate/validate.js";
 import { DEAD_LETTER_AGGREGATE } from "../../src/util/builtin-aggregates.js";
 import { generateSystemFiles } from "../_helpers/generate.js";
 import { buildLoomModel, buildLoomModelUnchecked, enrichedContexts } from "../_helpers/ir.js";
+import { nodeFile } from "../_helpers/node-layout.js";
 import { parseString } from "../_helpers/parse.js";
 import { platformSource } from "../fixtures/corpus/backends.js";
 
@@ -64,7 +65,7 @@ describe("built-in aggregates", () => {
 
   it("node serves it over the outbox, with no table of its own", async () => {
     const files = await generateSystemFiles(system());
-    const schema = files.get("d/db/schema.ts") ?? "";
+    const schema = nodeFile(files, "d/db/schema.ts") ?? "";
     expect(schema).toMatch(/export const deadLetters = pgTable\("_outbox"/);
     const sql = [...files]
       .filter(([p]) => p.endsWith(".sql"))
@@ -109,7 +110,7 @@ describe("built-in aggregates", () => {
     expect(elixir.map(([p]) => p)).toEqual([]);
     expect(files.get("contracts/e.openapi.json") ?? "").not.toMatch(/dead_letters/);
     expect(files.get("contracts/d.openapi.json") ?? "").toMatch(/dead_letters/);
-    expect(files.get("d/db/schema.ts") ?? "").toMatch(/deadLetters = pgTable\("_outbox"/);
+    expect(nodeFile(files, "d/db/schema.ts") ?? "").toMatch(/deadLetters = pgTable\("_outbox"/);
   });
 
   it("refuses a write from Loom code (loom.builtin-readonly)", async () => {

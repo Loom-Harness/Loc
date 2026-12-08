@@ -89,7 +89,7 @@ function pick(files: Map<string, string>, re: RegExp): string {
  *  every case, so a status declared on the list cannot be miscounted here. */
 const DECLARED: Record<Platform, (files: Map<string, string>) => number[]> = {
   node: (files) => {
-    const src = pick(files, /\/http\/workflows\.ts$/);
+    const src = pick(files, /\/host\/workflows\.ts$/);
     const at = src.indexOf('path: "/tracker/instances/{id}"');
     expect(at, "hono instance-by-id route").toBeGreaterThan(-1);
     const block = src.slice(at, src.indexOf("app.openapi(", at + 1));

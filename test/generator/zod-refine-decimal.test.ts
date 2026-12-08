@@ -99,8 +99,8 @@ describe("zod-refine — decimal arithmetic (RS-37)", () => {
 describe("decimal-exact fixture — node's route schema refines exactly", () => {
   it("the create request's refine is the exact decimal.js chain, and the file imports decimal.js", async () => {
     const files = await generateCorpusCase("decimal-exact", "node");
-    const routes = files.get("d/http/sample.routes.ts");
-    expect(routes, "d/http/sample.routes.ts").toBeDefined();
+    const routes = files.get("d/lab-api/sample.routes.ts");
+    expect(routes, "d/lab-api/sample.routes.ts").toBeDefined();
     expect(routes).toContain(
       ".refine((data: any) => new Decimal(data.a).plus(data.b).toNumber() <= 0.3,",
     );

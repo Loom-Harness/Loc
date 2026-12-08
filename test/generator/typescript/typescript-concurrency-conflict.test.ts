@@ -49,7 +49,7 @@ const fileEndingWith = (files: Map<string, string>, suffix: string): string => {
 describe("hono/drizzle generator — versioned optimistic-concurrency", () => {
   it("repository save() guards the UPDATE on the expected version", async () => {
     const files = await generateSystemFiles(nodeSystem("with versioned"));
-    const repo = fileEndingWith(files, "customer-repository.ts");
+    const repo = fileEndingWith(files, "/customer.repository.ts");
 
     // save() accepts the client's expected version (threaded from If-Match).
     expect(repo).toContain(
@@ -125,7 +125,7 @@ describe("hono/drizzle generator — versioned optimistic-concurrency", () => {
 
   it("an aggregate without `with versioned` still gets the guarded write — default-on (M-T3.4)", async () => {
     const files = await generateSystemFiles(nodeSystem(""));
-    const repo = fileEndingWith(files, "customer-repository.ts");
+    const repo = fileEndingWith(files, "/customer.repository.ts");
     const routes = fileEndingWith(files, "customer.routes.ts");
     // Versioning is default-on: the guarded write + 409 arm appear without the
     // capability spelled out in source.

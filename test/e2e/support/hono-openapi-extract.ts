@@ -1,5 +1,5 @@
 // The extraction path the OpenAPI-as-reference-contract work relies on: a
-// generated `platform: node` backend is installed, `http/index.ts` is imported
+// generated `platform: node` backend is installed, `host/app.ts` is imported
 // in-process, `createApp` is called with no database, and the served
 // `/openapi.json` is read back.  The result is the document a client sees.
 
@@ -18,7 +18,7 @@ export type OpenApiDoc = {
 };
 
 const PROBE = `import { writeFileSync } from "node:fs";
-const { createApp } = await import("./http/index.ts");
+const { createApp } = await import("./host/app.ts");
 const app = createApp({} as never);
 const res = await app.request("/openapi.json");
 writeFileSync("openapi-out.json", await res.text());
@@ -32,10 +32,10 @@ export async function withHonoProject<T>(
   const root = mkdtempSync(join(tmpdir(), "loom-hono-openapi-"));
   try {
     const files = await generateSystemFiles(source);
-    // The node deployable is the directory that carries the generated `http/index.ts`.
+    // The node deployable is the directory that carries the generated `host/app.ts`.
     const prefix = [...files.keys()]
-      .find((p) => p.endsWith("/http/index.ts"))
-      ?.replace(/http\/index\.ts$/, "");
+      .find((p) => p.endsWith("/host/app.ts"))
+      ?.replace(/host\/app\.ts$/, "");
     if (!prefix) throw new Error("no node deployable emitted");
     for (const [path, content] of files) {
       if (!path.startsWith(prefix)) continue;

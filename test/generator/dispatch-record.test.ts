@@ -48,11 +48,11 @@ const SOURCE = `system SendRoutes {
 describe("node dispatch<Record> (wiring)", () => {
   it("exports one dispatch function per record from the context's dispatch module, which the routes call", async () => {
     const files = await generateSystemFiles(SOURCE);
-    const routes = [...files.entries()].find(([p]) => /http\/salesApi-routes\.ts$/.test(p));
-    expect(routes, "no salesApi-routes.ts emitted").toBeDefined();
+    const routes = [...files.entries()].find(([p]) => /sales-api\/routes\.ts$/.test(p));
+    expect(routes, "no sales-api/routes.ts emitted").toBeDefined();
     const src = routes![1];
-    const dispatch = [...files.entries()].find(([p]) => /http\/ordering-dispatch\.ts$/.test(p));
-    expect(dispatch, "no ordering-dispatch.ts emitted").toBeDefined();
+    const dispatch = [...files.entries()].find(([p]) => /ordering\/dispatch\.ts$/.test(p));
+    expect(dispatch, "no ordering/dispatch.ts emitted").toBeDefined();
     const mod = dispatch![1];
 
     const ship = mod.match(/^export async function dispatchShipOrder\(/gm) ?? [];
@@ -62,7 +62,7 @@ describe("node dispatch<Record> (wiring)", () => {
       /^export async function dispatch/m,
     );
     expect(src).toContain(
-      'import { dispatchGetOrderCarrier, dispatchShipOrder } from "./ordering-dispatch";',
+      'import { dispatchGetOrderCarrier, dispatchShipOrder } from "../ordering/dispatch";',
     );
 
     // The handler loads a versioned row by the path id, so the route hands the

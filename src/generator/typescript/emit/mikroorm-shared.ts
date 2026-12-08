@@ -18,6 +18,7 @@ import type {
 import { findUsesCurrentUser } from "../../../ir/types/loom-ir.js";
 import { snake } from "../../../util/naming.js";
 import { tsImportSlot } from "../../_imports/ts.js";
+import { authModule } from "../layout.js";
 import { renderTsType } from "../render-expr.js";
 import { TT } from "../ts-symbols.js";
 
@@ -56,7 +57,7 @@ export const maskUserImport = (agg: EnrichedAggregateIR, repo?: RepositoryIR): s
   // this out (`repoUsesUser`); folding it in here keeps the other three from
   // rediscovering it one at a time.
   (aggregateWireMasked(agg) || (repo?.finds ?? []).some(findUsesCurrentUser)) &&
-  tsImportSlot("~/auth/user-types");
+  tsImportSlot(authModule("user-types"));
 
 /** TS type for a find parameter (id params are branded; scalars pass through). */
 

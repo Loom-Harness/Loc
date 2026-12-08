@@ -116,10 +116,10 @@ const ORM_FILES: ReadonlyArray<{
   file: string;
   discriminator: RegExp;
 }> = [
-  { platform: "node", file: "d/db/schema.ts", discriminator: /text\("kind"\)/ },
+  { platform: "node", file: "d/shop/schema.ts", discriminator: /text\("kind"\)/ },
   {
     platform: "node { persistence: mikroorm }",
-    file: "d/db/entities.ts",
+    file: "d/host/entities.ts",
     discriminator: /"kind"|discriminatorColumn/,
   },
   { platform: "python", file: "d/app/db/schema.py", discriminator: /"kind"|polymorphic_on/ },

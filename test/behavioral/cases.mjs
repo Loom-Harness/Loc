@@ -291,7 +291,7 @@ export function unauthorizedCredentials(authMode, unauthorizedToken) {
  *              `anonymousNote`), never silently passed.
  *
  *  `anonymous: null` on the dev-stub cases is not an oversight: the emitted
- *  dev-stub verifier (`index.ts`, `registerUserVerifier`) accepts EVERY request
+ *  dev-stub verifier (`host/index.ts`, `registerUserVerifier`) accepts EVERY request
  *  and falls back to its built-in identity when no `x-dev-claims` header is
  *  present.  Under the dev stub there is therefore no anonymous caller to
  *  express — omitting credentials yields the built-in admin, not a 401.  Only

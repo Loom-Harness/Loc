@@ -6,8 +6,9 @@ import { renderHonoStoreLogCall } from "../../../generator/_obs/render-hono.js";
 import { DOMAIN_NAMES } from "../../../generator/_symbols/plan.js";
 import { TS_RUNTIME } from "../../../generator/_symbols/runtime-names/ts.js";
 import type { WorkflowStmtTarget } from "../../../generator/_workflow/stmt-target.js";
+import { authModule } from "../../../generator/typescript/layout.js";
 import { renderTsType } from "../../../generator/typescript/render-expr.js";
-import type { RunStep } from "../../../ir/plan/workflow-run.js";
+import { CREATE_HANDLER, type RunStep } from "../../../ir/plan/workflow-run.js";
 import { STEP_PROBLEM_MEMBER, type WorkflowStep } from "../../../ir/plan/workflow-steps.js";
 import { variantTag } from "../../../ir/stdlib/unions.js";
 import type {
@@ -53,7 +54,7 @@ function savedInput(i: RunStep["undoInputs"][number]): string {
 /** The database handle an undo function and the run helpers take. */
 const RUN_DB_TYPE = "NodePgDatabase<typeof schema>";
 /** The principal an undo function's sends are checked against. */
-const RUN_USER_TYPE = `import("../auth/user-types").User`;
+const RUN_USER_TYPE = `import("${authModule("user-types")}").User`;
 
 /** The record a send dispatches to: its declared fields and whether its
  *  `dispatch<Record>` takes the caller's user. */
@@ -428,6 +429,15 @@ export interface RunUndoEntry {
   readonly usesUser: boolean;
 }
 
+/** One reactor run the sweep can resume: the workflow, the run's handler, the
+ *  reactor's resume function and how each saved value is read back. */
+export interface RunResumeEntry {
+  readonly workflow: string;
+  readonly handler: string;
+  readonly fn: string;
+  readonly values: readonly { readonly name: string; readonly revive: (json: string) => string }[];
+}
+
 /** The module helpers of a file whose workflows keep runs: the in-memory run,
  *  its recording (`advanceRun` / `retreatRun` / `finishRun` / `releaseRun`,
  *  every write a compare-and-set on `seq` and the lease), the undo registry and
@@ -435,6 +445,9 @@ export interface RunUndoEntry {
 export function runHelperLines(opts: {
   readonly carriesOrigin: boolean;
   readonly undos: readonly RunUndoEntry[];
+  readonly resumes: readonly RunResumeEntry[];
+  /** The file declares \`StepFailedError\` (it holds a send or a step). */
+  readonly stepErrors: boolean;
   readonly claimSql: string;
   readonly status: Readonly<Record<string, string>>;
 }): string[] {
@@ -455,11 +468,28 @@ export function runHelperLines(opts: {
     }),
     `  },`,
   ]);
+  const resumesByWorkflow = new Map<string, RunResumeEntry[]>();
+  for (const r of opts.resumes)
+    resumesByWorkflow.set(r.workflow, [...(resumesByWorkflow.get(r.workflow) ?? []), r]);
+  const resumeRegistry = [...resumesByWorkflow].flatMap(([wf, entries]) => [
+    `  ${JSON.stringify(wf)}: {`,
+    ...entries.map((r) => {
+      const values = r.values
+        .map(
+          (v) =>
+            `...(${JSON.stringify(v.name)} in saved ? { ${v.name}: ${v.revive(`saved.${v.name}`)} } : {})`,
+        )
+        .join(", ");
+      return `    ${JSON.stringify(r.handler)}: (db, events, run, saved) => ${r.fn}(db, events, run, { ${values} }),`;
+    }),
+    `  },`,
+  ]);
+  const forward = opts.resumes.length > 0;
   return [
     `/** A committed step a run records, with the values its undo reads when it has one. */`,
-    `type WorkflowRunStep = { step: string; undo?: Record<string, unknown> };`,
+    `type WorkflowRunStep = { step: string; undo?: Record<string, unknown>; resume?: Record<string, unknown> };`,
     `/** A workflow run as its body or the sweep holds it: the \`${RUNTIME_TABLES.workflowRun}\` row's id, its compare-and-set guard \`seq\`, its committed steps and the lease owner. */`,
-    `type WorkflowRun = { id: string; workflow: string; seq: number; steps: WorkflowRunStep[]; origin: ${opts.carriesOrigin ? "EventOrigin | null" : "null"}; owner: string };`,
+    `type WorkflowRun = { id: string; workflow: string; handler: string; seq: number; steps: WorkflowRunStep[]; origin: ${opts.carriesOrigin ? "EventOrigin | null" : "null"}; owner: string };`,
     `type WorkflowRunState = { seq: number; steps: WorkflowRunStep[] };`,
     ``,
     `/** The lease owner of every run this process drives. */`,
@@ -467,8 +497,8 @@ export function runHelperLines(opts: {
     `/** How long a run's lease lasts past its last recorded step. */`,
     `const runLeaseMs = (): number => Number(process.env.WORKFLOW_RUN_LEASE_MS ?? ${WORKFLOW_RUN_SWEEP.leaseMs});`,
     ``,
-    `function newRun(workflow: string): WorkflowRun {`,
-    `  return { id: randomUUID(), workflow, seq: 0, steps: [], origin: ${opts.carriesOrigin ? "currentEventOrigin()" : "null"}, owner: RUN_OWNER };`,
+    `function newRun(workflow: string, handler = ${JSON.stringify(CREATE_HANDLER)}): WorkflowRun {`,
+    `  return { id: randomUUID(), workflow, handler, seq: 0, steps: [], origin: ${opts.carriesOrigin ? "currentEventOrigin()" : "null"}, owner: RUN_OWNER };`,
     `}`,
     ``,
     `/** Move the run row by compare-and-set: a run another instance took over moves no row, and the transaction fails. */`,
@@ -482,13 +512,32 @@ export function runHelperLines(opts: {
     `  const next = { seq: run.seq + 1, steps: [...run.steps, step] };`,
     `  const leaseUntil = new Date(Date.now() + runLeaseMs());`,
     `  if (run.seq === 0) {`,
-    `    await tx.insert(${t}).values({ id: run.id, workflow: run.workflow, handler: "create", tenant: ${opts.carriesOrigin ? "run.origin?.tenant ?? null" : "null"}, origin: run.origin, status: "${st.running}", direction: "forward", seq: next.seq, steps: next.steps, leaseOwner: run.owner, leaseUntil });`,
+    `    await tx.insert(${t}).values({ id: run.id, workflow: run.workflow, handler: run.handler, tenant: ${opts.carriesOrigin ? "run.origin?.tenant ?? null" : "null"}, origin: run.origin, status: "${st.running}", direction: "forward", seq: next.seq, steps: next.steps, leaseOwner: run.owner, leaseUntil });`,
     `  } else {`,
     `    await moveRun(tx, run, { seq: next.seq, steps: next.steps, leaseUntil });`,
     `  }`,
     `  return next;`,
     `}`,
     ``,
+    ...(forward
+      ? [
+          `/** Record a reactor run's committed segment inside its transaction, with the values the segments after it read: the first writes the run row, every later one moves it, and the last ends the run \`${st.done}\`. */`,
+          `async function recordSegment(tx: ${RUN_DB_TYPE}, run: WorkflowRun, step: string, resume: Record<string, unknown>, last: boolean): Promise<void> {`,
+          `  const steps: WorkflowRunStep[] = [...run.steps.map((s) => ({ step: s.step })), { step, resume }];`,
+          `  const leaseUntil = last ? null : new Date(Date.now() + runLeaseMs());`,
+          `  const status = last ? "${st.done}" : "${st.running}";`,
+          `  const leaseOwner = last ? null : run.owner;`,
+          `  if (run.seq === 0) {`,
+          `    await tx.insert(${t}).values({ id: run.id, workflow: run.workflow, handler: run.handler, tenant: ${opts.carriesOrigin ? "run.origin?.tenant ?? null" : "null"}, origin: run.origin, status, direction: "forward", seq: 1, steps, leaseOwner, leaseUntil });`,
+          `  } else {`,
+          `    await moveRun(tx, run, { seq: run.seq + 1, steps, status, leaseOwner, leaseUntil });`,
+          `  }`,
+          `  run.seq += 1;`,
+          `  run.steps = steps;`,
+          `}`,
+          ``,
+        ]
+      : []),
     `/** Remove \`step\`'s record inside the transaction its undo commits in. */`,
     `async function retreatRun(tx: ${RUN_DB_TYPE}, run: WorkflowRun, step: string): Promise<WorkflowRunState> {`,
     `  const at = run.steps.map((s) => s.step).lastIndexOf(step);`,
@@ -503,9 +552,12 @@ export function runHelperLines(opts: {
     `  run.steps = state.steps;`,
     `}`,
     ``,
-    `/** The step and the problem that turned a run backward. */`,
+    `/** The step and the problem that turned a run backward: a failed step block, or the api-call step whose call failed for good (it names its step and status). */`,
     `function runFailure(err: unknown): { step: string | null; problem: string } {`,
-    `  return { step: err instanceof StepFailedError ? err.step : null, problem: err instanceof Error ? err.message : String(err) };`,
+    opts.stepErrors
+      ? `  const step = err instanceof StepFailedError ? err.step : (err as { step?: unknown } | null)?.step;`
+      : `  const step = (err as { step?: unknown } | null)?.step;`,
+    `  return { step: typeof step === "string" ? step : null, problem: err instanceof Error ? err.message : String(err) };`,
     `}`,
     ``,
     `/** End the run: \`${st.done}\` in the body's own write, \`${st.failed}\` once every undo ran.  A body no step of which committed has no run row. */`,
@@ -537,7 +589,16 @@ export function runHelperLines(opts: {
     ...registry,
     `};`,
     ``,
-    `/** The run sweep: claims a run whose lease expired — its process died — and undoes it, newest step first, each undo in its own transaction with the step's removal.  An undo that fails is retried with backoff; after \`maxAttempts\` the run parks as \`${st.failedToUndo}\`. */`,
+    ...(forward
+      ? [
+          `/** The resume of each reactor run, by workflow and handler: the sweep re-enters it at the recorded position with the values the last segment saved. */`,
+          `const RUN_RESUMES: Record<string, Record<string, (db: ${RUN_DB_TYPE}, events: DomainEventDispatcher, run: WorkflowRun, saved: Record<string, unknown>) => Promise<void>>> = {`,
+          ...resumeRegistry,
+          `};`,
+          ``,
+        ]
+      : []),
+    `/** The run sweep: claims a run whose lease expired — its process died — and undoes it, newest step first, each undo in its own transaction with the step's removal.  An undo that fails is retried with backoff; after \`maxAttempts\` the run parks as \`${st.failedToUndo}\`.${forward ? " A reactor's run goes on forward from its recorded position instead." : ""} */`,
     `export function startRunSweep(`,
     `  db: ${RUN_DB_TYPE},`,
     `  events: DomainEventDispatcher,`,
@@ -548,8 +609,22 @@ export function runHelperLines(opts: {
     `  const owner = opts.owner ?? RUN_OWNER;`,
     `  let sweeping = false;`,
     `  const resume = async (row: Record<string, unknown>): Promise<void> => {`,
-    `    const run: WorkflowRun = { id: String(row.id), workflow: String(row.workflow), seq: Number(row.seq), steps: row.steps as WorkflowRunStep[], origin: ${opts.carriesOrigin ? "(row.origin ?? null) as EventOrigin | null" : "null"}, owner };`,
+    `    const run: WorkflowRun = { id: String(row.id), workflow: String(row.workflow), handler: String(row.handler), seq: Number(row.seq), steps: row.steps as WorkflowRunStep[], origin: ${opts.carriesOrigin ? "(row.origin ?? null) as EventOrigin | null" : "null"}, owner };`,
     `    const attempts = Number(row.attempts);`,
+    ...(forward
+      ? [
+          `    const forward = RUN_RESUMES[run.workflow]?.[run.handler];`,
+          `    if (forward !== undefined) {`,
+          `      const saved = run.steps[run.steps.length - 1]?.resume ?? {};`,
+          `      try {`,
+          `        await ${opts.carriesOrigin ? "runAsEventOrigin(run.origin, () => forward(db, events, run, saved))" : "forward(db, events, run, saved)"};`,
+          `      } catch (err) {`,
+          `        ${`baseLogger.${LogEvents.workflowFailed.level}({ event: "${LogEvents.workflowFailed.event}", workflow: run.workflow, error: err instanceof Error ? err.message : String(err) });`}`,
+          `      }`,
+          `      return;`,
+          `    }`,
+        ]
+      : []),
     `    try {`,
     `      const undoAll = async (): Promise<void> => {`,
     `        for (const s of [...run.steps].reverse()) {`,

@@ -23,9 +23,7 @@ const SRC = `
 
 describe("typescript generator — retrieval", () => {
   it("emits a runActiveInRegion method with where + sort + paging", async () => {
-    const repo = (await generateBackendFiles(SRC, "node")).get(
-      "db/repositories/customer-repository.ts",
-    )!;
+    const repo = (await generateBackendFiles(SRC, "node")).get("sales/customer.repository.ts")!;
 
     // Method signature: retrieval params + optional page arg, returns array.
     expect(repo).toMatch(
@@ -59,7 +57,7 @@ describe("typescript generator — retrieval", () => {
     `,
         "node",
       )
-    ).get("db/repositories/order-repository.ts")!;
+    ).get("sales/order.repository.ts")!;
     expect(repo).not.toMatch(/async run/);
   });
 
@@ -76,7 +74,7 @@ describe("typescript generator — retrieval", () => {
     `,
         "node",
       )
-    ).get("db/repositories/customer-repository.ts")!;
+    ).get("sales/customer.repository.ts")!;
     expect(repo).toMatch(/async runAllActive\(page\?: /);
     expect(repo).toMatch(
       /runAllActive[^\n]*\n[^\n]*\.orderBy\(asc\(schema\.customers\.id\)\)\.\$dynamic\(\)/,
@@ -160,7 +158,7 @@ describe("typescript generator — retrieval loadPlan (whole/explicit parity)", 
         "explicit `loads:` is refused by loom.retrieval-loads-unsupported; that the " +
           "emitter still loads the WHOLE aggregate is the property under test",
       )
-    ).get("api/db/repositories/order-repository.ts")!;
+    ).get("api/sales/order.repository.ts")!;
     // `Slim` declares `loads: [this.lines]` but still loads `notes` too —
     // owned containments are always materialised (no narrowing).
     const slim = runBody(repo, "runSlim");

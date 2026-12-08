@@ -88,7 +88,7 @@ async function genBoth(expr: string, framework = "react", backendDerived = false
   `);
   let page = "";
   for (const [k, v] of files) if (k.includes(PAGE_OF[framework]!)) page = v;
-  const backend = files.get("api/domain/customer.ts") ?? "";
+  const backend = files.get("api/orders/customer.ts") ?? "";
   return { page, backend, files };
 }
 

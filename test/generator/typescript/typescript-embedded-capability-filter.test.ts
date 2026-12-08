@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { scopeFn } from "../../_helpers/drizzle-scope.js";
 import { generateSystemFiles } from "../../_helpers/generate.js";
+import { nodeFile } from "../../_helpers/node-layout.js";
 
 // ---------------------------------------------------------------------------
 // DEBT-02 (slice 2) — capability `filter` on a `shape: embedded` aggregate
@@ -39,7 +40,7 @@ system EmbFilter {
 
 async function repo(src = SOURCE): Promise<string> {
   const files = await generateSystemFiles(src);
-  const key = [...files.keys()].find((k) => /repositories\/.*wishlist/i.test(k))!;
+  const key = [...files.keys()].find((k) => /\/wishlist\.repository\.ts$/i.test(k))!;
   expect(key, "Wishlist embedded repository not emitted").toBeDefined();
   return files.get(key!)!;
 }
@@ -87,7 +88,7 @@ describe("node embedded capability filter (DEBT-02 slice 2)", () => {
 // aggregate (node).  The embedded root scalars are real columns, so the
 // principal predicate reuses the relational-principal path: every embedded
 // root read AND-s `eq(schema.<agg>.tenantId, requireCurrentUser().tenantId)`,
-// and the repository imports `requireCurrentUser` from `../../auth/middleware`.
+// and the repository imports `requireCurrentUser` from `../platform/auth/middleware`.
 // Previously gated by `loom.context-filter-no-principal`; the system needs a
 // `user {}` block AND `auth: required`.
 // ---------------------------------------------------------------------------
@@ -121,7 +122,7 @@ system EmbTenancy {
 
 async function principalRepo(): Promise<string> {
   const files = await generateSystemFiles(PRINCIPAL_SOURCE);
-  const key = [...files.keys()].find((k) => /repositories\/.*order/i.test(k));
+  const key = [...files.keys()].find((k) => /\/order\.repository\.ts$/i.test(k));
   expect(key, "Order embedded repository not emitted").toBeDefined();
   return files.get(key!)!;
 }
@@ -129,8 +130,8 @@ async function principalRepo(): Promise<string> {
 describe("node embedded principal (tenancy) capability filter (DEBT-02 Slice A)", () => {
   it("the scope helper imports requireCurrentUser from the auth middleware; the repository does not", async () => {
     const files = await generateSystemFiles(PRINCIPAL_SOURCE);
-    expect(files.get("api/db/read-scopes.ts")).toContain(
-      'import { requireCurrentUser } from "../auth/middleware"',
+    expect(nodeFile(files, "api/db/read-scopes.ts")).toContain(
+      'import { requireCurrentUser } from "../platform/auth/middleware"',
     );
     expect(await principalRepo()).not.toContain("requireCurrentUser");
   });

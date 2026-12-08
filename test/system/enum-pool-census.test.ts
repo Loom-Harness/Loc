@@ -171,6 +171,13 @@ const WAIVERS: Record<string, Waiver> = {
   // STANDING — the context's own declarations, or a union over all contexts.
   // =========================================================================
   "src/generator/typescript/emit/value-objects.ts#renderEnumsAndValueObjects": DECLARES_OWN,
+  "src/platform/hono/shared/context-barrels.ts#renderContextBarrels": DECLARES_OWN,
+  "src/platform/hono/shared/context-barrels.ts#renderContextBarrels$2": DECLARES_OWN,
+  "src/platform/hono/shared/context-barrels.ts#renderContextBarrels$3": ALL_CONTEXTS,
+  "src/platform/hono/shared/context-barrels.ts#renderContextBarrels$4": DECLARES_OWN,
+  "src/platform/hono/shared/context-barrels.ts#renderContextBarrels$5": DECLARES_OWN,
+  "src/platform/hono/shared/context-barrels.ts#renderContextBarrels$6": DECLARES_OWN,
+  "src/platform/hono/shared/emit.ts#generateTypeScriptForContexts": DECLARES_OWN,
   "src/generator/python/emit/value-objects.ts#renderPyEnumsAndValueObjects": DECLARES_OWN,
   "src/generator/java/index.ts#emitProjectFromContexts": DECLARES_OWN,
   "src/generator/dotnet/context-scaffolding-emit.ts#emitEnums": DECLARES_OWN,

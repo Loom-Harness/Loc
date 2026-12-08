@@ -40,7 +40,7 @@ async function fileOf(platform: string, suffix: string): Promise<string> {
 
 describe("a match arm over a scalar variant binds its value", () => {
   it("node reads the carrier's value", async () => {
-    const src = await fileOf("node", "api/domain/thing.ts");
+    const src = await fileOf("node", "api/c/thing.ts");
     expect(src).toContain('const msg = (r.type === "string" ? r.value : r.resource);');
   });
 

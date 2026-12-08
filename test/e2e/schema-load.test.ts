@@ -62,7 +62,7 @@ async function migrationChains(
   const files = await generateSystemFiles(source);
   const byDeployable = new Map<string, { name: string; sql: string }[]>();
   for (const [p, sql] of [...files].sort(([a], [b]) => a.localeCompare(b))) {
-    const m = /^([^/]+)\/db\/migrations\/.*\.sql$/.exec(p);
+    const m = /^([^/]+)\/migrations\/.*\.sql$/.exec(p);
     if (!m) continue;
     const deployable = m[1]!;
     const list = byDeployable.get(deployable) ?? [];

@@ -12,6 +12,7 @@ import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import { expectEmitted } from "../../_helpers/emitted.js";
 import { generateBackendFromFile } from "../../_helpers/generate.js";
+import { nodeFile } from "../../_helpers/node-layout.js";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const root = path.resolve(here, "..", "..", "..");
@@ -23,11 +24,11 @@ async function generate(file: string): Promise<Map<string, string>> {
 describe("transactional outbox emission (retention: log)", () => {
   it("emits the _outbox table, the outbox dispatcher, and the relay", async () => {
     const files = await generate("test/fixtures/outbox-sample.ddd");
-    const schema = files.get("db/schema.ts") ?? "";
+    const schema = nodeFile(files, "db/schema.ts") ?? "";
     expect(schema).toContain('export const outbox = pgTable("_outbox", {');
     expect(schema).toContain('dispatchedAt: timestamp("dispatched_at", { withTimezone: true }),');
 
-    const wf = files.get("http/workflows.ts") ?? "";
+    const wf = files.get("host/workflows.ts") ?? "";
     expect(wf).toContain(
       'export const DURABLE_EVENT_TYPES: ReadonlySet<string> = new Set(["OrderPlaced", "ShipmentRequested"]);',
     );
@@ -45,13 +46,13 @@ describe("transactional outbox emission (retention: log)", () => {
 
   it("createApp defaults to the outbox-wrapped dispatcher; index starts/stops the relay", async () => {
     const files = await generate("test/fixtures/outbox-sample.ddd");
-    const idx = files.get("http/index.ts") ?? "";
+    const idx = files.get("host/app.ts") ?? "";
     // The fixture's channel is `delivery: broadcast`, so the in-process leg
     // rides through the realtime tee (durable events reach SSE via the relay).
     expect(idx).toContain(
       "events: DomainEventDispatcher = createOutboxDispatcher(db, realtimeTee(createInProcessDispatcher(db, { isolateReactorFailures: true }))),",
     );
-    const boot = files.get("boot.ts") ?? "";
+    const boot = files.get("host/boot.ts") ?? "";
     expect(boot).toContain("const inProcessEvents = realtimeTee(createInProcessDispatcher(db));");
     expect(boot).toContain(
       "const stopOutboxRelay = startOutboxRelay(db, (handle) => realtimeTee(createInProcessDispatcher(handle)));",
@@ -61,12 +62,12 @@ describe("transactional outbox emission (retention: log)", () => {
 
   it("an ephemeral channel keeps the inline at-most-once path (no outbox)", async () => {
     const files = await generate("test/fixtures/dispatch-sample.ddd");
-    expect(files.get("db/schema.ts") ?? "").not.toContain("_outbox");
-    expect(files.get("http/workflows.ts") ?? "").not.toContain("createOutboxDispatcher");
-    expect(files.get("http/index.ts") ?? "").toContain(
+    expect(nodeFile(files, "db/schema.ts") ?? "").not.toContain("_outbox");
+    expect(files.get("host/workflows.ts") ?? "").not.toContain("createOutboxDispatcher");
+    expect(files.get("host/app.ts") ?? "").toContain(
       "events: DomainEventDispatcher = realtimeTee(createInProcessDispatcher(db, { isolateReactorFailures: true })),",
     );
-    expect(files.get("boot.ts") ?? "").not.toContain("startOutboxRelay");
+    expect(files.get("host/boot.ts") ?? "").not.toContain("startOutboxRelay");
   });
 });
 
@@ -127,8 +128,8 @@ describe("transactional outbox emission — .NET (retention: log)", () => {
 describe("consumer inbox — Hono", () => {
   it("handlers claim in the consumer inbox; the relay threads the row id; no marker column", async () => {
     const files = await generate("test/fixtures/outbox-sample.ddd");
-    expect(files.get("db/schema.ts") ?? "").not.toContain("last_event_id");
-    const wf = files.get("http/workflows.ts") ?? "";
+    expect(nodeFile(files, "db/schema.ts") ?? "").not.toContain("last_event_id");
+    const wf = files.get("host/workflows.ts") ?? "";
     expect(wf).toContain("const __eventId = (p as { __eventId?: string }).__eventId;");
     expect(wf).not.toContain("lastEventId");
     expect(wf).toContain(
@@ -138,9 +139,9 @@ describe("consumer inbox — Hono", () => {
 
   it("an ephemeral channel emits no marker (byte-identical saga shape)", async () => {
     const files = await generate("test/fixtures/dispatch-sample.ddd");
-    expect(files.get("db/schema.ts") ?? "").not.toContain("last_event_id");
+    expect(nodeFile(files, "db/schema.ts") ?? "").not.toContain("last_event_id");
     // Absence: no handler claims a delivery (its `__eventId` claim local).
-    expect(files.get("http/workflows.ts") ?? "").not.toContain("const __eventId");
+    expect(files.get("host/workflows.ts") ?? "").not.toContain("const __eventId");
   });
 });
 

@@ -5,7 +5,7 @@
 // Drizzle has no global query filter, so every read AND write site must apply
 // the `kind` scope and the filters.  The guarantee that no site forgets one, or
 // spells one differently, is that the predicate is rendered ONCE per aggregate
-// into a generated scope helper (`db/read-scopes.ts`, `<agg>Scope(...)`) and
+// into a generated scope helper (the context's `read-scopes.ts`, `<agg>Scope(...)`) and
 // every site calls it, and that no drizzle source reads the raw IR arrays the
 // fact is derived from:
 //
@@ -17,7 +17,7 @@
 //      retrieval and tenancy reads, every root-table read in a generated
 //      repository that is not a by-id lookup carries an `.orderBy(`.
 //   3. SCOPE census — over the same fixtures, no generated file other than
-//      `db/read-scopes.ts` spells a `kind` equality or any predicate the scope
+//      a context's `read-scopes.ts` spells a `kind` equality or any predicate the scope
 //      helpers carry: repositories, base readers and projection routes name the
 //      helper and nothing else.
 
@@ -133,7 +133,7 @@ describe("drizzle read-scope census — emitted order", () => {
     const unordered: string[] = [];
     let reads = 0;
     for (const [p, src] of files) {
-      if (!/\/db\/repositories\/[^/]+\.ts$/.test(p)) continue;
+      if (!/\.repository\.ts$/.test(p)) continue;
       for (const line of src.split("\n")) {
         if (!ROOT_READ.test(line) || BY_ID.test(line) || CHILD.test(line)) continue;
         reads++;
@@ -174,15 +174,16 @@ function scopePredicates(readScopes: string): string[] {
 describe("drizzle read-scope census — emitted scope helpers", () => {
   it.each(
     SCOPE_FIXTURES,
-  )("%s: no file but db/read-scopes.ts spells a scope predicate", async (feature) => {
+  )("%s: no file but a read-scopes.ts spells a scope predicate", async (feature) => {
     const files = await generateSystemFiles(corpusSourceFor(feature, "node"));
-    const scopesKey = [...files.keys()].find((k) => k.endsWith("db/read-scopes.ts"));
-    if (!scopesKey) return; // a fixture whose reads are all in-process (document) has no helper
-    const predicates = scopePredicates(files.get(scopesKey)!);
+    // Each context's helpers live in its own `<context>/read-scopes.ts`.
+    const scopesKeys = [...files.keys()].filter((k) => k.endsWith("/read-scopes.ts"));
+    if (scopesKeys.length === 0) return; // a fixture whose reads are all in-process (document) has no helper
+    const predicates = [...new Set(scopesKeys.flatMap((k) => scopePredicates(files.get(k)!)))];
     expect(predicates.length, `${feature}: the helper spells some predicate`).toBeGreaterThan(0);
     const leaks: string[] = [];
     for (const [p, src] of files) {
-      if (p === scopesKey || !p.endsWith(".ts")) continue;
+      if (scopesKeys.includes(p) || !p.endsWith(".ts")) continue;
       for (const pred of predicates) {
         if (src.includes(pred)) leaks.push(`${p}: ${pred}`);
       }
@@ -196,9 +197,10 @@ describe("drizzle read-scope census — emitted scope helpers", () => {
     let polymorphic = false;
     for (const feature of SCOPE_FIXTURES) {
       const files = await generateSystemFiles(corpusSourceFor(feature, "node"));
-      const key = [...files.keys()].find((k) => k.endsWith("db/read-scopes.ts"));
-      if (!key) continue;
-      const src = files.get(key)!;
+      const src = [...files.entries()]
+        .filter(([k]) => k.endsWith("/read-scopes.ts"))
+        .map(([, v]) => v)
+        .join("\n");
       kind ||= /eq\(schema\.\w+\.kind, "/.test(src);
       filter ||= /drops\(use, /.test(src);
       polymorphic ||= /polymorphic read of/.test(src);
@@ -208,7 +210,7 @@ describe("drizzle read-scope census — emitted scope helpers", () => {
 
   it("a TPH concrete's read sites call its helper bare and its write sites ask for the write scope", async () => {
     const files = await generateSystemFiles(corpusSourceFor("inheritance-base-reads", "node"));
-    const src = files.get("d/db/repositories/forklift-repository.ts")!;
+    const src = files.get("d/fleet/forklift.repository.ts")!;
     expect(src).toMatch(/forkliftScope\(\)/);
     expect(src).toMatch(/forkliftScope\(\{ write: true \}\)/);
   });

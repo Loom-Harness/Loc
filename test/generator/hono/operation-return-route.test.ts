@@ -6,6 +6,7 @@
 
 import { describe, expect, it } from "vitest";
 import { generateBackendFiles } from "../../_helpers/generate.js";
+import { nodeFile } from "../../_helpers/node-layout.js";
 
 const SRC = `
   context Shop {
@@ -21,7 +22,7 @@ const SRC = `
 
 async function routes(): Promise<string> {
   const files = await generateBackendFiles(SRC, "node");
-  return files.get("http/order.routes.ts")!;
+  return nodeFile(files, "http/order.routes.ts")!;
 }
 
 describe("hono routes — exception-less operation returns (spike)", () => {

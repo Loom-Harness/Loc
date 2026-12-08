@@ -83,7 +83,7 @@ function fileAt(files: Map<string, string>, path: string): string {
 
 /** The per-backend aggregate class, where an operation body lands. */
 const PRODUCT = {
-  node: "hono_api/domain/product.ts",
+  node: "hono_api/catalog/product.ts",
   dotnet: "dotnet_api/Domain/Products/Product.cs",
   java: "java_api/src/main/java/com/loom/javaapi/features/products/Product.java",
   python: "py_api/app/domain/product.py",

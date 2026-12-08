@@ -20,6 +20,7 @@ import { describe, expect, it } from "vitest";
 import { genericShape } from "../../src/ir/stdlib/generics.js";
 import { lowerFirst } from "../../src/util/naming.js";
 import { generateBackendFiles, generateSystemFiles } from "../_helpers/generate.js";
+import { nodeFile } from "../_helpers/node-layout.js";
 
 // The canonical wire key order, straight from the single source of truth.
 const CANONICAL = genericShape("paged")
@@ -60,7 +61,7 @@ system PagedShop {
 /** Ordered keys of the Hono `OrderPaged` zod object. */
 async function honoKeys(): Promise<string[]> {
   const files = await generateBackendFiles(CONTEXT, "node");
-  const routes = files.get("http/order.routes.ts")!;
+  const routes = nodeFile(files, "http/order.routes.ts")!;
   const body = routes.match(/export const OrderPaged = z\.object\(\{([^}]*)\}\)/)![1]!;
   return [...body.matchAll(/(\w+):/g)].map((m) => m[1]!);
 }

@@ -26,7 +26,7 @@ async function emitted(backend: Backend, suffix: string, persistence?: string): 
 describe("shape: document — a value-object collection nested in a value object", () => {
   for (const persistence of [undefined, "mikroorm"]) {
     it(`node${persistence ? ` (${persistence})` : ""}: the doc mapper writes and reads the nested array`, async () => {
-      const repo = await emitted("node", "db/repositories/policy-repository.ts", persistence);
+      const repo = await emitted("node", "/policy.repository.ts", persistence);
       expect(repo).toContain("thresholds: x.thresholds.map((x) => ({ minValue: x.minValue }))");
       expect(repo).toContain(
         "thresholds: a.box.primary.thresholds.map((x) => ({ minValue: x.minValue }))",

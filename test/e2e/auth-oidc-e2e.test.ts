@@ -142,7 +142,7 @@ describe.skipIf(!RUN)("auth OIDC e2e: real Keycloak token flow (LOOM_AUTH_E2E=1)
     // project with one env var changed (CR1-b / P0-4) — env is fixed at boot,
     // so the check cannot be exercised against the primary.
     startBackend = (port, extraEnv) =>
-      spawn("npx", ["tsx", "index.ts"], {
+      spawn("npx", ["tsx", "host/index.ts"], {
         cwd: apiDir,
         env: {
           ...process.env,

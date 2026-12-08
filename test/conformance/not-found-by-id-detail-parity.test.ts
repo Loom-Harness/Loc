@@ -94,7 +94,7 @@ const EXPECTED: Record<
   nodeRepository: {
     platform: "node",
     port: 3006,
-    exts: ["-repository.ts"],
+    exts: [".repository.ts"],
     needles: ["throw new AggregateNotFoundError(`Order ${id} not found`);"],
   },
   dotnet: {

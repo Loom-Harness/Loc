@@ -41,6 +41,7 @@ import {
 } from "../../../ir/util/audit-history.js";
 import { lines } from "../../../util/code-builder.js";
 import { lowerFirst } from "../../../util/naming.js";
+import { authModule, obsModule } from "../layout.js";
 import { renderTsExpr } from "../render-expr.js";
 import { canonicalIsoExpr } from "../repository-wire-builder.js";
 import { historyRowOf, historyTableOf } from "./history-tables.js";
@@ -71,7 +72,7 @@ export function renderAuditActorModule(user: UserIR | undefined): string {
     : ["  return null;"];
   return lines(
     "// Auto-generated.  Do not edit by hand.",
-    ...(user ? ['import { requestContext } from "../obs/als";', ""] : []),
+    ...(user ? [`import { requestContext } from "${obsModule("als")}";`, ""] : []),
     "/** The audit row's `actor`: the request principal in its declared `user`",
     " *  shape (the `/api/auth/me` body), or null when no principal is bound. */",
     "export function auditActor(): Record<string, unknown> | null {",
@@ -185,7 +186,7 @@ export function renderHistoryEntryMapper(
     // inline rather than via a top-level import, matching how the mask-aware
     // response routes bind `__maskUser`.
     masked.length > 0
-      ? `function ${historyMapperName(agg)}(row: AuditHistoryRow, currentUser: import("../auth/user-types").User | null): AuditEntry {`
+      ? `function ${historyMapperName(agg)}(row: AuditHistoryRow, currentUser: import("${authModule("user-types")}").User | null): AuditEntry {`
       : `function ${historyMapperName(agg)}(row: AuditHistoryRow): AuditEntry {`,
     `  const changes: AuditFieldChange[] = [];`,
   ];

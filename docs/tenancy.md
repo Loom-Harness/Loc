@@ -100,7 +100,7 @@ system Billder {
   ```
 
   ```sql
-  -- db/migrations/…_billing_initial.sql (generated)
+  -- migrations/…_billing_initial.sql (generated)
   CREATE TABLE "invoicing"."invoices" (
     …
     "tenant_id" TEXT NOT NULL,
@@ -141,7 +141,7 @@ aggregate Organization { name: string }   // you write only this
 ```
 
 ```ts
-// node — db/repositories/organization-repository.ts (generated)
+// node — <context>/organization.repository.ts (generated)
 async all(): Promise<Organization[]> {
   const rootRows = await this.db.select().from(schema.organizations)
     .where(eq(schema.organizations.id, requireCurrentUser().tenantId));
@@ -476,14 +476,14 @@ The fact is `streamTenancyFor` / `eventTenantMetadataFor`
 as:
 
 ```ts
-// db/read-scopes.ts
+// <ctx>/read-scopes.ts
 export function ledgerStreamScope(use: ScopeUse = {}): SQL | undefined {
   return and(
     drops(use, "tenantOwned") ? undefined : eq(schema.invoicingEvents.tenantId, requireCurrentUser().tenantId),
   );
 }
 
-// db/repositories/ledger-repository.ts — findById
+// <context>/ledger.repository.ts — findById
 .where(and(eq(schema.invoicingEvents.streamType, "Ledger"), eq(schema.invoicingEvents.streamId, id as string), ledgerStreamScope()))
 
 // save — a new stream is stamped, an append carries the stream's tenant
@@ -539,7 +539,7 @@ projection Totals keyed by acct {
 ```
 
 ```ts
-// node — http/projections.ts
+// node — host/projections.ts
 const __origin = currentEventOrigin();
 const __tenant = __origin?.tenant;
 if (__tenant == null) return;
@@ -627,7 +627,7 @@ aggregate Organization with crudish {
 ```
 
 ```sql
--- db/migrations/…_billing_initial.sql (generated, node)
+-- migrations/…_billing_initial.sql (generated, node)
 CREATE TABLE "accounts"."organizations" (
   …
   "parent" UUID NULL,
@@ -680,7 +680,7 @@ A `policy {}` context member sets, per tenant-owned aggregate, what the caller
 may read and write. Visibility composes per aggregate and per access (D-SHARING):
 
 ```text
-scope = Base ∧ ((Reach ∧ Floor) ∨ Shares ∨ (Reach ∧ CrossTenantRules)) ∧ ¬Deny
+scope = Base ∧ ((Reach ∧ Floor) ∨ Rungs ∨ Shares ∨ (Reach ∧ CrossTenantRules)) ∧ ¬Deny
 Reach = the union of the levels whose `when` admits the caller, else `local`
 ```
 
@@ -699,7 +699,35 @@ Reach = the union of the levels whose `when` admits the caller, else `local`
 - **`allow crossTenant [read|write] on X as x where <predicate>`** reaches rows
   outside the floor, through the caller's reach. Each alternative ties the row
   to the caller's tenancy data.
+- **`allow crossTenant on X when <cond>`** — the **cross-tenant rung** — shows
+  the callers `<cond>` admits every tenant's `X` rows: their arm of the reach
+  stands without the floor. `when` is required
+  (`loom.cross-tenant-rung-ungated`): the rung names its callers. It only
+  widens — every other caller keeps the reach it had, the `local` fallback
+  included — and it opens reads only. Its target is a `tenantOwned`
+  aggregate, the tenant registry (so the callers it admits may switch into any
+  org), or a tenant-scoped folded projection (the fold's tenant floor drops
+  for them).
 - **`deny`** removes access and always wins.
+
+```ddd
+policy {
+  allow crossTenant on Customer when currentUser.role == "admin"   // admins read every org's customers
+  allow crossTenant on Tags when currentUser.role == "admin"       // …and every org's rows of the Tags fold
+}
+```
+
+Generated (node, the Customer read scope and the fold read):
+
+```ts
+or(eq(schema.customers.tenantId, requireCurrentUser().operatingOrg),
+   (requireCurrentUser().role === "admin" ? sql`true` : sql`false`))
+db.select().from(schema.tagses).where(((requireCurrentUser().role === "admin") ? undefined
+  : eq(schema.tagses.tenantId, String(requireCurrentUser().tenantId))))
+```
+
+The rung is rendered on `platform: node`; the frozen backends refuse it
+(`loom.target-frozen-unsupported`).
 
 ```ddd
 context Books {
@@ -722,6 +750,7 @@ context Books {
 | `allow [read] on X as x where …` | a share: the rows the predicate admits are readable too. |
 | `allow write on X as x where …` | a write share: the rows the predicate admits are writable too, when they are also readable. |
 | `allow crossTenant [read\|write] on X as x where …` | rows outside the org that the predicate ties to the caller's tenancy data, for the callers the reach admits. |
+| `allow crossTenant on X when …` | the callers `when` admits read every tenant's `X` rows; every other caller keeps its reach. |
 | `deny write on X` | `X` stays readable; every mutation (update, delete, operation) answers the op route's 404. |
 | `deny on X` | no read and no write of `X` at all. |
 
@@ -788,7 +817,7 @@ The composite takes the tenant floor's place in the read scope, so
 `ignoring tenantOwned` still drops the whole tenant scope. On node:
 
 ```ts
-// db/read-scopes.ts
+// <ctx>/read-scopes.ts
 export function productScope(use: ScopeUse = {}): SQL | undefined {
   return and(
     drops(use, "tenantOwned") ? undefined : or(eq(schema.products.tenantId, requireCurrentUser().operatingOrg), sql`exists (select 1 from ${schema.categoryShares} where ${and(and(and(eq(schema.categoryShares.category, schema.products.category), eq(schema.categoryShares.tenantId, schema.products.tenantId)), eq(schema.categoryShares.grantee, requireCurrentUser().tenantId)), or(eq(schema.categoryShares.tenantId, requireCurrentUser().operatingOrg), eq(schema.categoryShares.grantee, requireCurrentUser().tenantId)))})`),
@@ -812,14 +841,14 @@ JPA `@Filter`, Ecto `prepare_query`). On node, `deny write on Note` keeps the
 floor on reads and makes the mutation load find nothing:
 
 ```ts
-// db/read-scopes.ts — reads: the floor
+// <ctx>/read-scopes.ts — reads: the floor
 export function noteScope(use: ScopeUse = {}): SQL | undefined {
   return and(
     drops(use, "tenantOwned") ? undefined : eq(schema.notes.tenantId, requireCurrentUser().tenantId),
   );
 }
 
-// db/repositories/note-repository.ts — the load every mutation runs first
+// <context>/note.repository.ts — the load every mutation runs first
 async getById(id: Ids.NoteId): Promise<Note> {
   const inScope = await this.db.select({ id: schema.notes.id }).from(schema.notes).where(and(eq(schema.notes.id, id), and(isNull(schema.notes.id), isNotNull(schema.notes.id)))).limit(1);
   if (inScope.length === 0) throw new AggregateNotFoundError(`Note ${id} not found`);
@@ -964,11 +993,11 @@ const operatingOrg = await orgContextFor(homeOrg, requestedOrgContext);
 if (operatingOrg === null) return orgContextForbidden(c, requestedOrgContext ?? "", homeOrg);
 const user: User = { ...homeUser, operatingOrg, operatingAncestors: await operatingAncestorsOf(operatingOrg) };
 
-// db/read-scopes.ts — the floor anchors on the operating org
+// <ctx>/read-scopes.ts — the floor anchors on the operating org
 eq(schema.accounts.tenantId, requireCurrentUser().operatingOrg)
 // db/audit-stamp.ts — so does the stamp
 return { ...row, tenantId: currentUser.operatingOrg };
-// domain/account.ts — probe()
+// <context>/account.ts — probe()
 this._lineage = (currentUser.operatingAncestors).length;
 this._underOrg = (currentUser.operatingAncestors).includes(org);
 ```
@@ -1011,7 +1040,7 @@ SELECT id FROM up
 
 | Backend | Where the gate runs | Admission read | Where the operating org / ancestors live |
 |---|---|---|---|
-| node (Hono) | `authMiddleware` | `registerOrgRegistry` in `boot.ts` (drizzle `orgScope()` / MikroORM filters) | `User.operatingOrg` / `User.operatingAncestors` |
+| node (Hono) | `authMiddleware` | `registerOrgRegistry` in `host/boot.ts` (drizzle `orgScope()` / MikroORM filters) | `User.operatingOrg` / `User.operatingAncestors` |
 | .NET | `UserMiddleware` | `I<Registry>Repository.GetByIdAsync` (EF query filters / Dapper scope) | `User.OperatingOrg` / `User.OperatingAncestors` |
 | Java (Spring) | `UserFilter` | `OrgRegistry.canRead` → `<Registry>Repository.findById` (Hibernate filters) | record components `operatingOrg()` / `operatingAncestors()`, set via `User.inOrg(…)` |
 | Python (FastAPI) | `AuthMiddleware` | an ORM `select` under the home principal (the `do_orm_execute` read scope) | `user.operating_org` / `user.operating_ancestors` (off `asdict()` / `/auth/me`) |

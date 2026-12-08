@@ -34,8 +34,8 @@ function entrySource(deplDir) {
   const J = JSON.stringify;
   return `
 ${MIGRATOR_IMPORT}
-import { createApp } from ${J(join(deplDir, "http/index.ts"))};
-import * as schema from ${J(join(deplDir, "db/schema.ts"))};
+import { createApp } from ${J(join(deplDir, "host/app.ts"))};
+import * as schema from ${J(join(deplDir, "host/schema.ts"))};
 import { drizzle } from "drizzle-orm/pglite";
 import { PGlite } from "@electric-sql/pglite";
 

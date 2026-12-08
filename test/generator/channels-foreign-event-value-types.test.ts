@@ -20,6 +20,7 @@
 import ts from "typescript";
 import { describe, expect, it } from "vitest";
 import { generateSystemFilesOnBackends } from "../_helpers/index.js";
+import { nodeFile } from "../_helpers/node-layout.js";
 
 const FIXTURE = `
 system Acme {
@@ -88,7 +89,7 @@ async function files(): Promise<Map<string, string>> {
 }
 
 function file(all: Map<string, string>, path: string): string {
-  const content = all.get(path);
+  const content = all.get(path) ?? nodeFile(all, path);
   expect(content, `missing emitted file ${path}`).toBeDefined();
   return content ?? "";
 }
@@ -96,7 +97,7 @@ function file(all: Map<string, string>, path: string): string {
 const JAVA = "ship_java/src/main/java/com/loom/shipjava";
 
 describe("item 11 — the consumer DECLARES a foreign event's value objects + enums (transitively)", () => {
-  it("node: domain/value-objects.ts declares every VO/enum domain/events.ts imports", async () => {
+  it("node: the value-objects modules declare every VO/enum the events modules import", async () => {
     const all = await files();
     const vos = file(all, "ship_api/domain/value-objects.ts");
     for (const decl of [
@@ -191,9 +192,9 @@ describe("item 11 — a carried value object is rebuilt field-by-field, never ha
   });
 
   it("node rebuilds the VO instance — executed, not grepped", async () => {
-    const mod = file(await files(), "ship_api/http/channels.ts");
+    const mod = file(await files(), "ship_api/host/channels.ts");
     expect(mod).toMatch(
-      /import \{ Band, Price, type Level, type Tier \} from "\.\.\/domain\/value-objects";/,
+      /import \{ Band, Price, type Level, type Tier \} from "\.\/value-objects";/,
     );
     const decode = loadNodeDecoder(mod);
     const event = decode(
@@ -254,7 +255,7 @@ describe("item 12 — .NET and python decoders guard an optional event field", (
 
 describe("F-046 — node envelopeFor destructures the event as its own type", () => {
   it("no `as unknown as` in the emitted channels module", async () => {
-    const mod = file(await files(), "ship_api/http/channels.ts");
+    const mod = file(await files(), "ship_api/host/channels.ts");
     expect(mod).not.toContain("as unknown as");
     expect(mod).toContain(
       "event: DomainEvent & { readonly __eventId?: string; readonly __destination?: string; readonly __frame?: boolean },",

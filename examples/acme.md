@@ -65,12 +65,12 @@ What you get, on the Hono deployable (`catalog_web/`):
 
 | File | Role |
 | --- | --- |
-| `domain/value-objects.ts` | `Money` with constructor-checked invariants |
-| `domain/product.ts` | `Product` with private setters and a `create` factory |
-| `domain/ids.ts` | Branded `ProductId` |
-| `db/schema.ts` | Drizzle table: `id`, `sku`, `price_amount`, `price_currency` |
-| `db/repositories/` | `findById`, `save`, `findAll`, … |
-| `http/product.routes.ts` | OpenAPI-typed `POST /api/products`, `GET /api/products`, `GET /api/products/{id}`, plus the `crudish` update and destroy routes |
+| `products/value-objects.ts` | `Money` with constructor-checked invariants |
+| `products/product.ts` | `Product` with private setters and a `create` factory |
+| `products/ids.ts` | Branded `ProductId` |
+| `products/schema.ts` | Drizzle table: `id`, `sku`, `price_amount`, `price_currency` |
+| `products/product.repository.ts` | `findById`, `save`, `findAll`, … |
+| `<api>/product.routes.ts` | OpenAPI-typed `POST /api/products`, `GET /api/products`, `GET /api/products/{id}`, plus the `crudish` update and destroy routes |
 
 `with crudish` is a macro that adds the create / update / destroy
 lifecycle.  The .NET deployables produce the same wire shape on EF Core,

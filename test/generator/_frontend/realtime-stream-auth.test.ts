@@ -160,7 +160,7 @@ describe("realtime SSE stream carries the api client's credential (M-T4.12)", ()
     // verifier 401s the stream even WITH `withCredentials`.  Four backends
     // already read this cookie; node was the outlier.
     const all = await generateSystemFiles(authedSystem("react"));
-    const oidc = all.get("backend/auth/oidc.ts") ?? "";
+    const oidc = all.get("backend/platform/auth/oidc.ts") ?? "";
     expect(oidc).not.toBe("");
     expect(oidc).toContain('const cookies = req.headers.get("cookie");');
     expect(oidc).toContain('if (pair.slice(0, eq).trim() !== "session") continue;');

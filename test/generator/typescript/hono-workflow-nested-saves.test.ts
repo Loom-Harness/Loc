@@ -47,7 +47,7 @@ const SRC = `
 
 describe("typescript generator — outer binding mutated inside a for-each persists", () => {
   it("saves the loop-local `o` per iteration AND the outer `acct` at exit", async () => {
-    const wf = (await generateBackendFiles(SRC, "node")).get("http/workflows.ts")!;
+    const wf = (await generateBackendFiles(SRC, "node")).get("host/workflows.ts")!;
     expect(wf).toBeDefined();
     // The loop-local order is staged per iteration, for the one end commit.
     expect(wf).toContain("await new OrderRepository(tx, __deferred).save(o);");

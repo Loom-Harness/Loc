@@ -41,7 +41,7 @@ const section = (text: string, start: string, end: string): string => {
 
 describe("expected-failure entry result — node", () => {
   it("rolls the transaction back on the error, answers 409 and dispatches only on success", async () => {
-    const wf = await fileEnding("node", "http/workflows.ts");
+    const wf = await fileEnding("node", "host/workflows.ts");
     const pay = section(wf, 'path: "/pay"', 'path: "/hold"');
     expect(pay).toContain("schema: z.union([ProblemDetails, PaymentDeclinedProblem])");
     expect(pay).toContain('if (workflowResult.type === "PaymentDeclined") throw __rollback;');
@@ -56,13 +56,13 @@ describe("expected-failure entry result — node", () => {
   });
 
   it("answers the correlated workflow's instance state for `return this`", async () => {
-    const wf = await fileEnding("node", "http/workflows.ts");
+    const wf = await fileEnding("node", "host/workflows.ts");
     const hold = section(wf, 'path: "/hold"', "app.openapi(");
     expect(hold).toMatch(/type: "Hold", \.\.\.\(/);
   });
 
   it("a commandHandler answers the aggregate arm through toWire", async () => {
-    const routes = await fileEnding("node", "http/bankApi-routes.ts");
+    const routes = await fileEnding("node", "/bank-api/routes.ts");
     expect(routes).toContain('handlerResult = { type: "Account", ...(accounts.toWire(');
     expect(routes).toContain("throw __rollback;");
   });
@@ -148,7 +148,7 @@ describe("expected-failure entry result — node on MikroORM", () => {
       ),
     );
     const key = [...all.keys()].find(
-      (k) => /http\/\w+-routes\.ts$/.test(k) && all.get(k)!.includes("handlerResult"),
+      (k) => /\/[\w-]+\/routes\.ts$/.test(k) && all.get(k)!.includes("handlerResult"),
     )!;
     const routes = all.get(key)!;
     expect(routes).toContain("await db.transactional(async (tx) => {");

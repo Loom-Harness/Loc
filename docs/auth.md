@@ -415,7 +415,7 @@ What gets emitted:
 A `queryHandler` runs it with `Orders.all(OrdersMine())`:
 
 ```ts
-// db/repositories/order-repository.ts (Hono)
+// <context>/order.repository.ts (Hono)
 const ordersMineCriterion = () => eq(schema.orders.customerId, requireCurrentUser().customerId);
 
 async runFindAllByOrdersMine(page?: { offset?: number; limit?: number }): Promise<Order[]> {
@@ -606,12 +606,12 @@ operation cancel(reason: string) requires currentUser.role == "manager" && reaso
 ```
 
 ```ts
-// generated (Hono) — http/order.routes.ts, post-load and pre-call
+// generated (Hono) — <api>/order.routes.ts, post-load and pre-call
 const aggregate = await repo.getById(Ids.OrderId(id));
 if (!(currentUser.role === "manager" && body.reason !== "")) throw new ForbiddenError("Forbidden: currentUser.role == \"manager\" && reason != \"\"");
 aggregate.cancel(body.reason);
 
-// domain/order.ts — no gate, no principal parameter
+// <context>/order.ts — no gate, no principal parameter
 public cancel(reason: string): void {
   this._status = "cancelled";
   this._assertInvariants();
@@ -945,6 +945,11 @@ write = the same, over the write rules
   `organizationContext.ancestors.contains(…)`, or a share record. A role or a
   user id alone never decides cross-tenant reach
   (`loom.policy-cross-tenant-unanchored`).
+- **The cross-tenant rung** — `allow crossTenant on X when <cond>` — shows the
+  callers `<cond>` admits every tenant's rows of `X` (a `tenantOwned`
+  aggregate, the tenant registry, or a tenant-scoped folded projection). The
+  `when` is required (`loom.cross-tenant-rung-ungated`); the rung only
+  widens and opens reads only. See [`tenancy.md`](tenancy.md#the-policy--block--levels-row-rules-and-deny).
 
 A named policy function called inside a `where` (on the row, or on an `X id` it
 dereferences with `exists`) is inlined into the query predicate:
@@ -1361,7 +1366,7 @@ aggregate Employee with crudish {
 ```
 
 ```ts
-// generated (Hono) — http/employee.routes.ts: gated on the KEY, not its value
+// generated (Hono) — <api>/employee.routes.ts: gated on the KEY, not its value
 if (body.salary !== undefined && !((currentUser.permissions).includes("hr.unmask"))) throw new ForbiddenError("Forbidden: mask unless — only a caller who can read Employee.salary may change it");
 aggregate.update((body.name === undefined ? aggregate.name : body.name), (body.salary === undefined ? aggregate.salary : body.salary));
 ```
@@ -1581,12 +1586,12 @@ under `auth/`:
 | --- | --- |
 | `auth/user-types.ts` | `User` interface matching the user block |
 | `auth/verifier.ts` | `registerUserVerifier(...)` registry + `verifyUserOrThrow(req)` helper |
-| `auth/middleware.ts` | Hono middleware mounted in `http/index.ts` |
-| `auth/dev-stub.ts` | The [dev stub](#dev-stub-verifier-x-dev-claims) — registered by `boot.ts` without an `auth { oidc }` block (on only under `DEV_AUTH=1`); under one, used only by the playground preview, and only when its Auth tab selects the dev stub |
-| `auth/oidc.ts` + `auth/handshake.ts` | With an `auth { oidc }` block: the generated OIDC verifier and the `/api/auth/*` handshake |
+| `platform/auth/middleware.ts` | Hono middleware mounted in `host/app.ts` |
+| `platform/auth/dev-stub.ts` | The [dev stub](#dev-stub-verifier-x-dev-claims) — registered by `host/boot.ts` without an `auth { oidc }` block (on only under `DEV_AUTH=1`); under one, used only by the playground preview, and only when its Auth tab selects the dev stub |
+| `platform/auth/oidc.ts` + `platform/auth/handshake.ts` | With an `auth { oidc }` block: the generated OIDC verifier and the `/api/auth/*` handshake |
 
-`http/index.ts` mounts `app.use("*", authMiddleware)` after
-`cors()`.  `boot.ts` registers the verifier — the OIDC one under an
+`host/app.ts` mounts `app.use("*", authMiddleware)` after
+`cors()`.  `host/boot.ts` registers the verifier — the OIDC one under an
 `auth { oidc }` block, otherwise the dev stub — so the app never needs a
 hand-written verifier to boot; without an `oidc` block it must **replace the
 dev stub** before production.
@@ -1758,7 +1763,7 @@ public Task<User?> VerifyAsync(HttpContext httpContext, CancellationToken cancel
 }
 ```
 
-The other backends gate the same way: node's `boot.ts` passes
+The other backends gate the same way: node's `host/boot.ts` passes
 `opts.verifier === "dev-stub" || process.env.DEV_AUTH === "1"` to
 `registerDevStubVerifier(...)` (the playground preview boots with
 `verifier: "dev-stub"` unless the system declares `auth { oidc }`), Java's `DevStubUserVerifier.verify` and Python's
@@ -1833,9 +1838,9 @@ the stub's built-in identity.
 <!-- tracked: #6018 — a booted leg per backend sending a malformed x-dev-claims header and asserting the 400 problem body (only node's stub is executed today) -->
 
 **Under `auth { oidc }` the stub is preview-only.** The Hono backend still
-emits `auth/dev-stub.ts`, but its start-up sequence (`bootApp` in `boot.ts`)
+emits `platform/auth/dev-stub.ts`, but its start-up sequence (`bootApp` in `host/boot.ts`)
 registers the stub only when the host passes `verifier: "dev-stub"`, which the
-server's `index.ts` never does, so a running app ignores the header. The
+server's `host/index.ts` never does, so a running app ignores the header. The
 playground preview boots the generated OIDC verifier against its in-browser
 identity provider (see [Playground: the in-browser identity
 provider](#playground-the-in-browser-identity-provider)); its Auth tab can
@@ -1844,8 +1849,8 @@ system honours `x-dev-claims` (a malformed header there answers 401, not
 400, since the OIDC middleware does not know the stub).
 
 ```ts
-// generated (node, auth { oidc }) — index.ts
-registerOidcVerifier();          // auth/dev-stub.ts is never imported here
+// generated (node, auth { oidc }) — host/index.ts
+registerOidcVerifier();          // platform/auth/dev-stub.ts is never imported here
 ```
 
 With no header the stub returns its **built-in identity**: one value per field

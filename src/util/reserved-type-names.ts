@@ -47,6 +47,9 @@ export type ReservedTypeTarget = "node" | "dotnet" | "java" | "python" | "elixir
 export type ReservedCategory = "language" | "generated" | "import-style";
 
 /** One binding of a reserved name in one target's generated code. */
+/** A persistence adapter that binds names its target's default does not. */
+export type ReservedPersistence = "dapper" | "drizzle" | "mikroorm";
+
 export interface ReservedTypeBinding {
   readonly target: ReservedTypeTarget;
   /** What binds the name there — the global, or the generated type, module or
@@ -54,7 +57,7 @@ export interface ReservedTypeBinding {
   readonly binder: string;
   /** The one persistence adapter whose generated code binds the name, when
    *  the target's others do not (the compile proof builds each adapter). */
-  readonly persistence?: "dapper";
+  readonly persistence?: ReservedPersistence;
 }
 
 /** Parked work behind an `import-style` entry: the emitter fix that frees the
@@ -79,7 +82,7 @@ export interface ReservedTypeName {
 const n = (
   target: ReservedTypeTarget,
   binder: string,
-  persistence?: "dapper",
+  persistence?: ReservedPersistence,
 ): ReservedTypeBinding => (persistence ? { target, binder, persistence } : { target, binder });
 
 const tsGlobal = (name: string): ReservedTypeName => ({
@@ -103,8 +106,14 @@ const domainModule = (
   ],
 });
 
+/** The generated module an aggregate of `name` would write over: node puts an
+ *  aggregate's class at `<context>/<name>.ts`, beside the context's own
+ *  modules (`src/generator/typescript/layout.ts`). */
+const contextModule = (name: string, file: string) =>
+  n("node", `the generated module <context>/${file}, which an aggregate ${name} would write`);
+
 const EVENTS_MODULE: Readonly<Partial<Record<ReservedTypeTarget, string>>> = {
-  node: "domain/events.ts",
+  node: "host/events.ts",
   python: "app/domain/events.py",
   java: "<project>.domain.events",
 };
@@ -130,7 +139,10 @@ export const RESERVED_TYPE_NAMES: readonly ReservedTypeName[] = [
   {
     name: "Bus",
     category: "generated",
-    bindings: [n("elixir", "the generated context bus module <App>.<Context>.Bus")],
+    bindings: [
+      contextModule("Bus", "bus.ts"),
+      n("elixir", "the generated context bus module <App>.<Context>.Bus"),
+    ],
   },
   {
     name: "Create",
@@ -146,7 +158,10 @@ export const RESERVED_TYPE_NAMES: readonly ReservedTypeName[] = [
   {
     name: "Dispatch",
     category: "generated",
-    bindings: [n("elixir", "the generated context dispatch module <App>.<Context>.Dispatch")],
+    bindings: [
+      contextModule("Dispatch", "dispatch.ts"),
+      n("elixir", "the generated context dispatch module <App>.<Context>.Dispatch"),
+    ],
   },
   eventsRuntime(
     "DomainEvent",
@@ -154,8 +169,19 @@ export const RESERVED_TYPE_NAMES: readonly ReservedTypeName[] = [
     "the type every event of the context has",
   ),
   eventsRuntime("DomainEventDispatcher", ["node", "python"], "the dispatcher boundary"),
-  domainModule("Errors", "domain/errors.ts", "app/domain/errors.py"),
-  domainModule("Events", "domain/events.ts", "app/domain/events.py"),
+  {
+    name: "Entities",
+    category: "generated",
+    bindings: [
+      n(
+        "node",
+        "the generated module <context>/entities.ts, which an aggregate Entities would write",
+        "mikroorm",
+      ),
+    ],
+  },
+  domainModule("Errors", undefined, "app/domain/errors.py"),
+  domainModule("Events", "<context>/events.ts", "app/domain/events.py"),
   {
     name: "FileRef",
     category: "generated",
@@ -171,7 +197,7 @@ export const RESERVED_TYPE_NAMES: readonly ReservedTypeName[] = [
       ),
     ],
   },
-  domainModule("Ids", "domain/ids.ts", "app/domain/ids.py"),
+  domainModule("Ids", "<context>/ids.ts", "app/domain/ids.py"),
   tsGlobal("JSON"),
   tsGlobal("Math"),
   eventsRuntime("NoopDomainEventDispatcher", ["python"], "the default dispatcher"),
@@ -185,8 +211,29 @@ export const RESERVED_TYPE_NAMES: readonly ReservedTypeName[] = [
     bindings: [n("elixir", "the generated module <App>.ProblemDetails")],
   },
   tsGlobal("Promise"),
+  {
+    name: "Public",
+    category: "generated",
+    bindings: [contextModule("Public", "public.ts")],
+  },
   tsGlobal("Record"),
   domainModule("RepositoryPorts", undefined, "app/domain/repository_ports.py"),
+  {
+    name: "Schema",
+    category: "generated",
+    bindings: [
+      n(
+        "node",
+        "the generated module <context>/schema.ts, which an aggregate Schema would write",
+        "drizzle",
+      ),
+    ],
+  },
+  {
+    name: "Services",
+    category: "generated",
+    bindings: [contextModule("Services", "services.ts")],
+  },
   tsGlobal("String"),
   tsGlobal("Symbol"),
   domainModule("ValueObjects", undefined, "app/domain/value_objects.py"),

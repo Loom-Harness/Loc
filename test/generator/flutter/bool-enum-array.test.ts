@@ -121,7 +121,7 @@ describe("flutter value-object array with non-scalar cells", () => {
     // Hono backend generated alongside declares the element types, so a Flutter
     // change that submits (say) enum rows as ints fails here.
     const files = await generateSystemFiles(SRC);
-    const routes = [...files.entries()].find(([k]) => k.endsWith("http/order.routes.ts"));
+    const routes = [...files.entries()].find(([k]) => k.endsWith("/order.routes.ts"));
     expect(routes, "no order.routes.ts").toBeDefined();
     const api = routes![1];
     expect(api).toContain("flags: z.array(z.boolean())");

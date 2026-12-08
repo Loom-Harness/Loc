@@ -1,0 +1,152 @@
+// The browser backplane on node (ruling 797), checked on the generated code of
+// `browser-backplane.ddd`: two replicas of one deployable boot over one
+// database and one broker (the in-memory transport standing in for redis
+// pub/sub), each with a browser on its `/api/realtime/events` stream.  The
+// order is placed through replica A.
+//
+//   every-replica   the browsers of A and B each receive the event exactly
+//                   once                                      → the consumer the
+//                                                               deployable runs for an
+//                                                               event it streams
+//                                                               (`streamedFromBroker`)
+//
+//   node browser-backplane.mjs     (from test/behavioral, after `npm ci`)
+//
+// `run.mjs` runs it after the corpus, so the node behavioural leg gates it.
+
+import { build } from "esbuild";
+import { execFileSync } from "node:child_process";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { dirname, join, resolve } from "node:path";
+import { fileURLToPath, pathToFileURL } from "node:url";
+import { MIGRATOR_IMPORT, applyMigrationsStmt } from "./emitted-schema.mjs";
+
+const HERE = dirname(fileURLToPath(import.meta.url));
+const REPO = resolve(HERE, "..", "..");
+const J = JSON.stringify;
+
+/** One replica: the generated app, bundled on its own so each replica holds
+ *  its own module state (its own browser subscribers), as a process does. */
+function replicaSource(deplDir) {
+  return `
+${MIGRATOR_IMPORT}
+import { drizzle } from "drizzle-orm/pglite";
+import * as schema from ${J(join(deplDir, "host/schema.ts"))};
+import { bootApp } from ${J(join(deplDir, "host/boot.ts"))};
+export { createInProcessTransport } from ${J(join(deplDir, "host/channels.ts"))};
+
+export async function migrate(pglite) {
+  ${applyMigrationsStmt(deplDir)}
+}
+
+export function boot(pglite, broker) {
+  return bootApp(drizzle(pglite, { schema }), { channelTransport: () => broker });
+}
+`;
+}
+
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+/** A browser on \`app\`'s stream: counts the frames of \`type\` it reads. */
+async function browser(app, type) {
+  const abort = new AbortController();
+  const res = await app.fetch(new Request("http://x/api/realtime/events", { signal: abort.signal }));
+  const reader = res.body.getReader();
+  const decoder = new TextDecoder();
+  const state = { frames: 0, status: res.status };
+  let text = "";
+  void (async () => {
+    for (;;) {
+      const { value, done } = await reader.read().catch(() => ({ done: true }));
+      if (done) return;
+      text += decoder.decode(value, { stream: true });
+      state.frames = text.split("\n").filter((l) => l === "event: " + type).length;
+    }
+  })();
+  return {
+    state,
+    close: () => {
+      abort.abort();
+      void reader.cancel().catch(() => undefined);
+    },
+  };
+}
+
+async function run(a, b) {
+  const { PGlite } = await import("@electric-sql/pglite");
+  const pglite = new PGlite();
+  const checks = [];
+  const check = (name, ok, detail) => checks.push({ name, ok: !!ok, detail });
+  const stops = [];
+  const browsers = [];
+  try {
+    await a.migrate(pglite);
+    const broker = a.createInProcessTransport();
+    const replicaA = await a.boot(pglite, broker);
+    const replicaB = await b.boot(pglite, broker);
+    stops.push(replicaA.stop, replicaB.stop);
+    const onA = await browser(replicaA.app, "OrderPlaced");
+    const onB = await browser(replicaB.app, "OrderPlaced");
+    browsers.push(onA, onB);
+    const post = async (path, body) => {
+      const r = await replicaA.app.fetch(
+        new Request("http://x" + path, {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify(body ?? {}),
+        }),
+      );
+      const t = await r.text();
+      return t ? JSON.parse(t) : null;
+    };
+    const { id } = await post("/api/orders", { customerId: "c1" });
+    await post("/api/orders/" + id + "/place");
+    for (let i = 0; i < 100 && (onA.state.frames < 1 || onB.state.frames < 1); i += 1) await sleep(20);
+    await sleep(100);
+    check(
+      "every-replica: the browsers of both replicas receive the event exactly once",
+      onA.state.frames === 1 && onB.state.frames === 1,
+      { a: onA.state, b: onB.state },
+    );
+  } catch (err) {
+    check("harness", false, err instanceof Error ? err.stack : String(err));
+  } finally {
+    for (const br of browsers) br.close();
+    for (const stop of stops) await stop().catch(() => undefined);
+    await pglite.close().catch(() => undefined);
+  }
+  return checks;
+}
+
+/** Generate the model, bundle the entry, run the checks; returns the checks. */
+export async function runBrowserBackplaneChecks() {
+  const genDir = mkdtempSync(join(tmpdir(), "loom-backplane-"));
+  const workDir = join(HERE, ".work", "browser-backplane");
+  mkdirSync(workDir, { recursive: true });
+  try {
+    const src = join(HERE, "browser-backplane.ddd");
+    execFileSync("node", [join(REPO, "bin/cli.js"), "generate", "system", src, "-o", genDir], { stdio: "pipe" });
+    const deplDir = join(genDir, "d");
+    const entry = join(workDir, "replica.mts");
+    writeFileSync(entry, replicaSource(deplDir));
+    process.env.LOG_LEVEL ??= "silent";
+    const replicas = [];
+    for (const name of ["a", "b"]) {
+      const bundle = join(workDir, `replica-${name}-${Date.now()}.mjs`);
+      await build({ entryPoints: [entry], outfile: bundle, bundle: true, platform: "node", format: "esm", target: "node20", packages: "external", logLevel: "warning" });
+      replicas.push(await import(pathToFileURL(bundle).href));
+    }
+    return await run(replicas[0], replicas[1]);
+  } finally {
+    rmSync(genDir, { recursive: true, force: true });
+  }
+}
+
+if (import.meta.url === pathToFileURL(process.argv[1]).href) {
+  const checks = await runBrowserBackplaneChecks();
+  for (const c of checks) console.log(`${c.ok ? "✓" : "✗"} ${c.name}${c.ok ? "" : `\n    ${JSON.stringify(c.detail)}`}`);
+  const failed = checks.filter((c) => !c.ok).length;
+  console.log(`${checks.length - failed}/${checks.length} browser-backplane checks passed`);
+  process.exit(failed === 0 && checks.length > 0 ? 0 : 1);
+}

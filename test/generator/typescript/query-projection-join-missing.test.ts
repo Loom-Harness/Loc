@@ -84,8 +84,8 @@ async function handler(platform: string): Promise<string> {
   let src = cache.get(platform);
   if (src === undefined) {
     const files = await generateSystemFiles(SRC(platform));
-    const key = [...files.keys()].find((k) => k.endsWith("http/query-projections.ts"));
-    expect(key, "http/query-projections.ts not emitted").toBeDefined();
+    const key = [...files.keys()].find((k) => k.endsWith("host/query-projections.ts"));
+    expect(key, "host/query-projections.ts not emitted").toBeDefined();
     src = files.get(key!)!;
     cache.set(platform, src);
   }
@@ -134,7 +134,7 @@ describe("a join-free query projection keeps the expression-bodied map", () => {
         .replace(/ *customerDiscount: decimal\n/, "")
         .replace(/ *customerCredit: money\n/, ""),
     );
-    const key = [...files.keys()].find((k) => k.endsWith("http/query-projections.ts"));
+    const key = [...files.keys()].find((k) => k.endsWith("host/query-projections.ts"));
     const src = files.get(key!)!;
     // Byte-for-byte the pre-existing shape: `rows.map((r) => ({ … }))`.
     expect(src).toContain("const projected = rows.map((r) => ({");

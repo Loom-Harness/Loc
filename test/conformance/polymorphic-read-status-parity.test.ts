@@ -42,7 +42,7 @@ const DECLARED: Record<
   (files: Map<string, string>, base: string, seg: string, kind: "find" | "getById") => number[]
 > = {
   node: (files, base, _seg, kind) => {
-    const src = pick(files, new RegExp(`/http/${base.toLowerCase()}\\.routes\\.ts$`));
+    const src = pick(files, new RegExp(`/${base.toLowerCase()}\\.routes\\.ts$`));
     const at = src.indexOf(`operationId: "${kind === "find" ? `all${base}` : `get${base}ById`}"`);
     expect(at, `node ${base} ${kind}`).toBeGreaterThan(-1);
     const block = src.slice(at, src.indexOf("async (c) =>", at));

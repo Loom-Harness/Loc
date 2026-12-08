@@ -98,8 +98,8 @@ const BACKENDS: {
 }[] = [
   {
     platform: "node",
-    domain: /\/domain\/order\.ts$/,
-    caller: /\/http\/workflows\.ts$/,
+    domain: /\/orders\/order\.ts$/,
+    caller: /\/host\/workflows\.ts$/,
     call: "o.cancel();",
   },
   {

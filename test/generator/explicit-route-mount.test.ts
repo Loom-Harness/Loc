@@ -106,10 +106,10 @@ async function fileEndingWith(src: string, suffix: string): Promise<string> {
 
 describe("M-T6.73 — an explicit route serves under API_BASE_PATH on every backend", () => {
   it("node mounts its route module at /api (the oracle, unchanged)", async () => {
-    const routes = await fileEndingWith(CLEAN_SRC("node"), "http/a-routes.ts");
+    const routes = await fileEndingWith(CLEAN_SRC("node"), "/a/routes.ts");
     expect(routes).toContain('path: "/echo/{text}"');
     // …and the module itself is mounted under the api base.
-    const index = await fileEndingWith(CLEAN_SRC("node"), "http/index.ts");
+    const index = await fileEndingWith(CLEAN_SRC("node"), "host/app.ts");
     expect(index).toContain('app.route("/api", aRoutes(');
     // The scalar return crosses the wire BARE — no envelope.
     expect(routes).toContain("httpCtx.json(text as unknown, 200)");
@@ -245,7 +245,7 @@ describe("D-EXPLICIT-ROUTE-WINS — an explicit route owns its slot; the derived
 
   it("node and python register each slot once, on the explicit router", async () => {
     const node = await generateSystemFiles(SCAFFOLD_SRC("node"));
-    const nodeDerived = [...node].find(([k]) => k.endsWith("http/order.routes.ts"))![1];
+    const nodeDerived = [...node].find(([k]) => k.endsWith("/order.routes.ts"))![1];
     for (const id of ["getOrderById", "createOrder", "destroyOrder", "cancelOrder"])
       expect(nodeDerived).not.toContain(`operationId: "${id}"`);
     expect(nodeDerived).not.toContain('operationId: "can_cancelOrder"');

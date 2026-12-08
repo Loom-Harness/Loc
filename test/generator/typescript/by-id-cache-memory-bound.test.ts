@@ -28,7 +28,7 @@ type Cache = {
 };
 
 async function loadThingCache(): Promise<Cache> {
-  const source = (await generateSystemFiles(SRC)).get("d/cache/by-id-cache.ts")!;
+  const source = (await generateSystemFiles(SRC)).get("d/platform/cache/by-id-cache.ts")!;
   // The module's imports (the request logger, the repositories its eviction
   // wraps) are stubbed: the store and the cache are what is under test.
   const body = source.replace(/^import .*$/gm, "");

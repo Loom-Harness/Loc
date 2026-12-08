@@ -61,8 +61,8 @@ describe("typescript migrations emitter", () => {
     );
     // The file sits in its chain's folder; the tag stays module-qualified
     // ("sales"), naming the chain in the file itself.
-    expect(out.has("db/migrations/contexts/Sales/20260101000000_sales_initial.sql")).toBe(true);
-    const sql = out.get("db/migrations/contexts/Sales/20260101000000_sales_initial.sql")!;
+    expect(out.has("migrations/contexts/Sales/20260101000000_sales_initial.sql")).toBe(true);
+    const sql = out.get("migrations/contexts/Sales/20260101000000_sales_initial.sql")!;
     expect(sql).toMatch(/CREATE TABLE "orders" \(/);
     expect(sql).toMatch(/PRIMARY KEY \("id"\)/);
     // Drizzle splits on the sentinel — both statements need to be
@@ -80,8 +80,8 @@ describe("typescript migrations emitter", () => {
       ],
       out,
     );
-    expect(out.has("db/migrations/contexts/Sales/meta/_journal.json")).toBe(true);
-    const journal = JSON.parse(out.get("db/migrations/contexts/Sales/meta/_journal.json")!);
+    expect(out.has("migrations/contexts/Sales/meta/_journal.json")).toBe(true);
+    const journal = JSON.parse(out.get("migrations/contexts/Sales/meta/_journal.json")!);
     expect(journal).toMatchObject({
       version: "7",
       dialect: "postgresql",
@@ -119,14 +119,14 @@ describe("typescript migrations emitter", () => {
       ],
       out,
     );
-    // `index.ts` imports `./db/migrate` whenever the project migrates at boot,
-    // and `npm run db:migrate` runs it through `db/migrate-cli.ts`.
+    // `host/index.ts` imports `../platform/migrate` whenever the project migrates at boot,
+    // and `npm run db:migrate` runs it through `platform/migrate-cli.ts`.
     expect([...out.keys()]).toEqual([
-      "db/migrate.ts",
-      "db/migrate-cli.ts",
-      "db/migrations/chains.json",
+      "platform/migrate.ts",
+      "platform/migrate-cli.ts",
+      "migrations/chains.json",
     ]);
-    expect(JSON.parse(out.get("db/migrations/chains.json")!)).toEqual({ chains: [] });
+    expect(JSON.parse(out.get("migrations/chains.json")!)).toEqual({ chains: [] });
   });
 
   it("gives each chain its own folder, journal and ledger schema, the deployable chain first", () => {
@@ -143,7 +143,7 @@ describe("typescript migrations emitter", () => {
       ],
       out,
     );
-    expect(JSON.parse(out.get("db/migrations/chains.json")!)).toEqual({
+    expect(JSON.parse(out.get("migrations/chains.json")!)).toEqual({
       chains: [
         { folder: "deployables/api", schema: "public" },
         { folder: "contexts/Billing", schema: "billing" },
@@ -151,12 +151,12 @@ describe("typescript migrations emitter", () => {
       ],
     });
     for (const folder of ["deployables/api", "contexts/Billing", "contexts/Sales"]) {
-      const journal = JSON.parse(out.get(`db/migrations/${folder}/meta/_journal.json`)!);
+      const journal = JSON.parse(out.get(`migrations/${folder}/meta/_journal.json`)!);
       expect(journal.entries, folder).toHaveLength(1);
     }
     // The runner keeps one ledger per chain, in the chain's schema.
-    expect(out.get("db/migrate.ts")).toContain('"__drizzle_migrations"');
-    expect(out.get("db/migrate.ts")).toContain("readChains(config.migrationsFolder)");
+    expect(out.get("platform/migrate.ts")).toContain('"__drizzle_migrations"');
+    expect(out.get("platform/migrate.ts")).toContain("readChains(config.migrationsFolder)");
   });
 
   it("keeps two chains' generations apart (a folder and a journal each)", () => {
@@ -179,7 +179,7 @@ describe("typescript migrations emitter", () => {
       out,
     );
     const tags = (folder: string): string[] =>
-      JSON.parse(out.get(`db/migrations/${folder}/meta/_journal.json`)!).entries.map(
+      JSON.parse(out.get(`migrations/${folder}/meta/_journal.json`)!).entries.map(
         (e: { tag: string }) => e.tag,
       );
     expect(tags("contexts/ModuleA")).toEqual([
@@ -224,7 +224,7 @@ describe("typescript migrations emitter", () => {
         gens.map((g, i) => ir([{ op: "dropTable", name: `t${i}` }], g)),
         out,
       );
-      return JSON.parse(out.get("db/migrations/contexts/ModuleA/meta/_journal.json")!).entries;
+      return JSON.parse(out.get("migrations/contexts/ModuleA/meta/_journal.json")!).entries;
     }
 
     it("(1) is strictly increasing", () => {

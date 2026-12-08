@@ -10,6 +10,7 @@
 
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../_helpers/generate.js";
+import { nodeFile } from "../_helpers/node-layout.js";
 
 async function emit(src: string): Promise<Map<string, string>> {
   return generateSystemFiles(src);
@@ -55,7 +56,7 @@ system M {
 
 describe("MikroORM folded-projection read model", () => {
   it("emits a nullable-non-key read-model Row EntitySchema keyed by the correlation id", async () => {
-    const entities = (await emit(sys("mikroorm"))).get("api/db/entities.ts")!;
+    const entities = nodeFile(await emit(sys("mikroorm")), "api/db/entities.ts")!;
     expect(entities).toContain("export class OrderBoardRow {");
     expect(entities).toContain("new EntitySchema<OrderBoardRow>({");
     expect(entities).toContain('tableName: "order_boards",');
@@ -68,9 +69,9 @@ describe("MikroORM folded-projection read model", () => {
   });
 
   it("folds via the EntityManager (findOne/upsert), not drizzle", async () => {
-    const proj = (await emit(sys("mikroorm"))).get("api/http/projections.ts")!;
+    const proj = (await emit(sys("mikroorm"))).get("api/host/projections.ts")!;
     expect(proj).toContain('import { EntityManager } from "@mikro-orm/postgresql";');
-    expect(proj).toContain('import { OrderBoardRow } from "../db/entities";');
+    expect(proj).toContain('import { OrderBoardRow } from "./entities";');
     // no drizzle imports on the mikro path.
     expect(proj).not.toContain('from "drizzle-orm"');
     expect(proj).not.toContain("import * as schema");
@@ -89,7 +90,7 @@ describe("MikroORM folded-projection read model", () => {
   });
 
   it("reads the projection over the EntityManager (find/findOne)", async () => {
-    const proj = (await emit(sys("mikroorm"))).get("api/http/projections.ts")!;
+    const proj = (await emit(sys("mikroorm"))).get("api/host/projections.ts")!;
     expect(proj).toContain("export function projectionsRoutes(db: EntityManager): OpenAPIHono {");
     // The queries live in the readers the routes call.
     expect(proj).toContain(
@@ -109,14 +110,14 @@ describe("MikroORM folded-projection read model", () => {
   });
 
   it("mounts /projections + composes the fold tee on the mikro dispatcher", async () => {
-    const app = (await emit(sys("mikroorm"))).get("api/http/index.ts")!;
+    const app = (await emit(sys("mikroorm"))).get("api/host/app.ts")!;
     expect(app).toContain('import { projectionsRoutes, projectionTee } from "./projections";');
     expect(app).toContain("projectionTee(db, NoopDomainEventDispatcher)");
     expect(app).toContain('app.route("/api/projections", projectionsRoutes(db));');
   });
 
   it("stays byte-identical to drizzle's projection routes on the default adapter", async () => {
-    const proj = (await emit(sys("drizzle"))).get("api/http/projections.ts")!;
+    const proj = (await emit(sys("drizzle"))).get("api/host/projections.ts")!;
     // The default adapter is untouched: Drizzle table select/insert, no EntityManager.
     expect(proj).toContain('import { eq } from "drizzle-orm";');
     expect(proj).toContain(

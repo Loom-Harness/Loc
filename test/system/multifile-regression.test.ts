@@ -96,16 +96,16 @@ describe("multi-file regression — byte-identical with the single-file baseline
     });
 
     const files = await generateProject(path.join(tmp, "main.ddd"));
-    // The hono backend bundles every VO into a single
-    // `domain/value-objects.ts` per deployable.  Confirm the root VO
-    // (Money) made it there, *and* that the Product emission imports
-    // and references it — proves the injection reaches generators
-    // and that the type reference resolves through the linker.
-    const vos = files.get("api/domain/value-objects.ts") ?? "";
+    // The hono backend declares a root-level VO in the deployable's
+    // `kernel/value-objects.ts`.  Confirm the root VO (Money) made it
+    // there, *and* that the Product emission imports and references it —
+    // proves the injection reaches generators and that the type reference
+    // resolves through the linker.
+    const vos = files.get("api/kernel/value-objects.ts") ?? "";
     expect(vos, "expected value-objects.ts to contain Money").toContain("Money");
-    const productRoutes = files.get("api/http/product.routes.ts") ?? "";
+    const productRoutes = files.get("api/m-api/product.routes.ts") ?? "";
     expect(productRoutes, "expected product routes to import Money").toContain(
-      'import { Money } from "../domain/value-objects"',
+      'import { Money } from "../host/value-objects"',
     );
   });
 

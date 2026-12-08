@@ -94,6 +94,7 @@ export {
   matchStmt,
   memberAccess,
   namedType,
+  namedUnionPayload,
   nameRef,
   not,
   notFoundStmt,

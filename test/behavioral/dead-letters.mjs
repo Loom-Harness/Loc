@@ -48,9 +48,9 @@ function entrySource(deplDir) {
 ${MIGRATOR_IMPORT}
 import { drizzle } from "drizzle-orm/pglite";
 import { PGlite } from "@electric-sql/pglite";
-import * as schema from ${J(join(deplDir, "db/schema.ts"))};
-import { bootApp } from ${J(join(deplDir, "boot.ts"))};
-import { createInProcessDispatcher, startOutboxRelay } from ${J(join(deplDir, "http/workflows.ts"))};
+import * as schema from ${J(join(deplDir, "host/schema.ts"))};
+import { bootApp } from ${J(join(deplDir, "host/boot.ts"))};
+import { createInProcessDispatcher, startOutboxRelay } from ${J(join(deplDir, "host/workflows.ts"))};
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const claims = (tenantId, permissions) =>

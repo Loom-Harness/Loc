@@ -1,0 +1,100 @@
+// `allow crossTenant on X when …` — the cross-tenant rung
+// (docs/tenancy.md → "Cross-tenant rung").
+//
+// The callers the rung's `when` admits read every tenant's customers: their
+// arm of the row scope stands without the tenant floor.  Every other caller
+// keeps the default `local` reach — the rung only widens — so a clerk reads
+// its own org's customers and nothing else.  The rung opens reads only:
+// writes keep the floor for everyone.  A rung on a folded projection (`Tags`)
+// opens that fold's rows the same way.
+//
+// The deployable platform is substituted per leg.
+system CrossTenantRung {
+  user { id: string  tenantId: string  role: string }
+
+  tenancy by user.tenantId of Org
+
+  subdomain Core {
+    context Sales {
+      aggregate Org with crudish {
+        name: string
+      }
+      aggregate Customer with tenantOwned, crudish {
+        name: string
+        operation tag(label: string) {
+          emit CustomerTagged { customer: id, label: label }
+        }
+      }
+      event CustomerTagged { customer: Customer id  label: string }
+
+      // A tenant-scoped fold: each row is folded under the tagging org.
+      projection Tags keyed by customer {
+        customer: Customer id
+        label: string
+        on(e: CustomerTagged) {
+          label := e.label
+        }
+      }
+
+      policy {
+        allow crossTenant on Customer when currentUser.role == "admin"
+        allow crossTenant on Tags when currentUser.role == "admin"
+      }
+    }
+  }
+  api SalesApi from Core
+  storage primary { type: postgres }
+  resource salesState { for: Sales, kind: state, use: primary }
+  deployable d {
+    platform: __PLATFORM__
+    contexts: [Sales]
+    dataSources: [salesState]
+    serves: SalesApi
+    port: 4000
+    auth: required
+  }
+
+  test e2e "an admin reads every tenant's customers; a clerk reads its own" against d {
+    as { id: "alice", tenantId: "acme", role: "clerk" }
+    let a1 = api.customers.create({ name: "Ann" })
+    as { id: "bob", tenantId: "globex", role: "clerk" }
+    let g1 = api.customers.create({ name: "Gus" })
+    let g2 = api.customers.create({ name: "Gil" })
+
+    // Each clerk reads only its own org's customers.
+    expect(api.customers.all().total).toBe(2)
+    expect(api.customers.getById(a1)).toThrow(404)
+    as { id: "alice", tenantId: "acme", role: "clerk" }
+    expect(api.customers.all().total).toBe(1)
+    expect(api.customers.getById(g1)).toThrow(404)
+
+    // The admin, whose home org is acme, reads every tenant's customers.
+    as { id: "root", tenantId: "acme", role: "admin" }
+    expect(api.customers.all().total).toBe(3)
+    expect(api.customers.getById(g1).name).toBe("Gus")
+    expect(api.customers.getById(a1).name).toBe("Ann")
+
+    // The rung opens reads, not writes: globex's rows stay closed to the
+    // admin's updates and deletes.
+    expect(api.customers.update(g2, { name: "Gail" })).toThrow(404)
+    expect(api.customers.destroy(g2)).toThrow(404)
+    as { id: "bob", tenantId: "globex", role: "clerk" }
+    expect(api.customers.getById(g2).name).toBe("Gil")
+  }
+
+  test e2e "an admin reads every tenant's fold rows; a clerk reads its own" against d {
+    as { id: "alice", tenantId: "acme", role: "clerk" }
+    let a1 = api.customers.create({ name: "Ann" })
+    api.customers.tag(a1, { label: "vip" })
+    as { id: "bob", tenantId: "globex", role: "clerk" }
+    let g1 = api.customers.create({ name: "Gus" })
+    api.customers.tag(g1, { label: "new" })
+
+    expect(api.tags.list().length).toBe(1)
+    expect(api.tags.byKey(a1.id)).toThrow(404)
+    as { id: "root", tenantId: "acme", role: "admin" }
+    expect(api.tags.list().length).toBe(2)
+    expect(api.tags.byKey(g1.id).label).toBe("new")
+    expect(api.tags.byKey(a1.id).label).toBe("vip")
+  }
+}

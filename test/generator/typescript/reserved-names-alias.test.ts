@@ -39,7 +39,7 @@ const RICH = [
   "tags: string[]",
 ];
 
-function model(variant: Variant, names: readonly string[]): string {
+function model(variant: Variant, names: readonly string[], scaffolded = false): string {
   const rich = RICH.map((f) => `        ${f}`).join("\n");
   const decls: string[] = [];
   if (variant === "valueobject") {
@@ -62,11 +62,11 @@ function model(variant: Variant, names: readonly string[]): string {
   }
   return `system Proof {
   subdomain S {
-    context C {
+    context C${scaffolded ? " with scaffoldHandlers" : ""} {
 ${decls.join("\n")}
     }
   }
-  api ProofApi from S
+  api ProofApi ${scaffolded ? "with scaffoldApi(of: S)" : "from S"}
   storage pg { type: postgres }
   resource st { for: C, kind: state, use: pg }
   deployable d {
@@ -127,19 +127,28 @@ function doubleBound(files: ReadonlyMap<string, string>): string[] {
 
 describe("a domain type named like a library or runtime symbol the node backend imports", () => {
   it.each([
-    "valueobject",
-    "aggregate",
-    "enum",
-  ] as const)("no generated module binds a name twice (%s)", async (variant) => {
-    const files = await generateSystemFilesUnchecked(
-      model(variant, FREED),
-      "the model reuses names loom.reserved-type-name refuses until the node imports are aliased",
-    );
-    expect(doubleBound(files)).toEqual([]);
-    // The aliasing happened: some module imports a symbol under an alias.
-    const aliased = [...files.values()].some((t) => /\bas _[A-Za-z]+\b/.test(t));
-    expect(aliased).toBe(true);
-  }, 120_000);
+    ["valueobject", false],
+    ["aggregate", false],
+    ["enum", false],
+    // The routes `scaffoldApi` writes dispatch into `scaffoldHandlers` bodies
+    // through a module of their own, which imports the same library names.
+    ["valueobject", true],
+    ["aggregate", true],
+    ["enum", true],
+  ] as const)(
+    "no generated module binds a name twice (%s, scaffolded: %s)",
+    async (variant, scaffolded) => {
+      const files = await generateSystemFilesUnchecked(
+        model(variant, FREED, scaffolded),
+        "the model reuses names loom.reserved-type-name refuses until the node imports are aliased",
+      );
+      expect(doubleBound(files)).toEqual([]);
+      // The aliasing happened: some module imports a symbol under an alias.
+      const aliased = [...files.values()].some((t) => /\bas _[A-Za-z]+\b/.test(t));
+      expect(aliased).toBe(true);
+    },
+    120_000,
+  );
 
   it("a model without such a name emits no alias", async () => {
     const files = await generateSystemFilesUnchecked(

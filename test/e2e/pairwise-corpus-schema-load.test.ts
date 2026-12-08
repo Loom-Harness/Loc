@@ -35,7 +35,7 @@ import {
 // ---------------------------------------------------------------------------
 
 const ENABLED = process.env.LOOM_PAIRWISE === "1" && process.env.LOOM_SCHEMA_LOAD === "1";
-// `default` (drizzle) only: MikroORM emits `db/entities.ts` and derives its DDL
+// `default` (drizzle) only: MikroORM emits `<context>/entities.ts` and derives its DDL
 // through its own schema generator at boot, so a mikroorm case has no `.sql`
 // chain for `psql -f` to read.  Its schema correctness is a different oracle
 // (the mikroorm behavioral leg boots against a real Postgres) — asserting it
@@ -49,7 +49,7 @@ const CASES = pairwiseCover("node", ["default"]);
 function chainsOf(files: Map<string, string>): Map<string, { name: string; sql: string }[]> {
   const byDeployable = new Map<string, { name: string; sql: string }[]>();
   for (const [p, sql] of [...files].sort(([a], [b]) => a.localeCompare(b))) {
-    const m = /^([^/]+)\/db\/migrations\/.*\.sql$/.exec(p);
+    const m = /^([^/]+)\/migrations\/.*\.sql$/.exec(p);
     if (!m) continue;
     const list = byDeployable.get(m[1]!) ?? [];
     list.push({ name: path.basename(p), sql });

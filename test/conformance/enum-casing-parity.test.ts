@@ -63,7 +63,7 @@ type Backend = {
 const BACKENDS: Backend[] = [
   {
     platform: "node",
-    file: "d/db/schema.ts",
+    file: "d/orders/schema.ts",
     // pgEnum("order_status", ["Draft", "Confirmed", "Cancelled"])
     present: /"Confirmed"/,
     reCased: /"confirmed"|"CONFIRMED"/,

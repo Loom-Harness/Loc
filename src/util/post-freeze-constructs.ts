@@ -56,6 +56,10 @@ export type PostFreezeConstruct =
    *  one of its rows: the read answers the deleted row as absent through the
    *  body's own copies (`readsAfterDelete`, `src/ir/plan/workflow-own-reads.ts`). */
   | "read:afterDelete@workflow"
+  /** A query handler reading an event-sourced row's stored events
+   *  (`Accounts.events(id)`, `src/util/event-stream.ts`): the stream read and
+   *  its `<Aggregate>Event` elements render on the live targets only. */
+  | "read:eventStream@queryHandler"
   /** A queue's `stats()` verb (`QueueStats`, `src/util/queue-stats.ts`). */
   | "verb:stats@queue"
   /** `policy { read <resource> requires … }` — a read gate on a resource,
@@ -64,7 +68,11 @@ export type PostFreezeConstruct =
   /** `X.create(…)` on an event-sourced aggregate whose `create(…)` action
    *  declares parameters: the call binds to the action's parameters and runs
    *  the action (`declaredCreateParams`, `src/language/factory-call.ts`). */
-  | "call:createAction@eventLog";
+  | "call:createAction@eventLog"
+  /** A `crossTenant` rung (`allow crossTenant [write] on X when …`): the
+   *  callers its `when` admits reach every tenant's rows, an arm of the row
+   *  scope that stands without the tenant floor (`src/ir/util/row-scope.ts`). */
+  | "policy:crossTenantRung@context";
 
 /** Every post-freeze construct, in a stable order. */
 export const POST_FREEZE_CONSTRUCTS: readonly PostFreezeConstruct[] = [
@@ -75,9 +83,11 @@ export const POST_FREEZE_CONSTRUCTS: readonly PostFreezeConstruct[] = [
   "result:declaredError@externHandler",
   "history:multiSchema@deployable",
   "read:afterDelete@workflow",
+  "read:eventStream@queryHandler",
   "verb:stats@queue",
   "gate:read@resource",
   "call:createAction@eventLog",
+  "policy:crossTenantRung@context",
 ];
 
 /** Pack primitive-template ids a post-freeze primitive adds.  A frozen pack

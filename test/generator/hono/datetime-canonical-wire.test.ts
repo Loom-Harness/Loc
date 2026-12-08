@@ -25,6 +25,7 @@
 
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../../_helpers/generate.js";
+import { nodeFile } from "../../_helpers/node-layout.js";
 
 const SOURCE = `
 system W {
@@ -59,7 +60,10 @@ const TRIM = '.toISOString().replace(/\\.000Z$/, "Z")';
 
 describe("node datetime wire form", () => {
   it("trims the zero fraction on required and optional datetime fields", async () => {
-    const repo = (await generateSystemFiles(SOURCE)).get("d/db/repositories/widget-repository.ts")!;
+    const repo = nodeFile(
+      await generateSystemFiles(SOURCE),
+      "d/db/repositories/widget-repository.ts",
+    )!;
     expect(repo).toContain(`releasedAt: (root.releasedAt as Date)${TRIM}`);
     expect(repo).toContain(
       `retiredAt: (root.retiredAt == null ? null : (root.retiredAt as Date)${TRIM})`,
@@ -152,7 +156,7 @@ describe("node datetime wire form — raw persistence rows", () => {
     describe(label, () => {
       it("canonicalises a folded projection's list and by-key rows", async () => {
         const files = await generateSystemFiles(RAW_SOURCE(persistence));
-        const proj = files.get("d/http/projections.ts")!;
+        const proj = files.get("d/host/projections.ts")!;
         // Declared once at module level, built from `canonicalIsoExpr` …
         expect(proj).toContain(RAW_HELPER);
         // … and called on EVERY datetime prop of the row's wire object — the
@@ -170,7 +174,7 @@ describe("node datetime wire form — raw persistence rows", () => {
 
       it("canonicalises a workflow instance's list and by-id rows", async () => {
         const files = await generateSystemFiles(RAW_SOURCE(persistence));
-        const wf = files.get("d/http/workflows.ts")!;
+        const wf = files.get("d/host/workflows.ts")!;
         expect(wf).toContain(RAW_HELPER);
         expect(wf).toContain("rows.map((r) => ({ ...r, startedAt: __wireInstant(r.startedAt) }))");
         expect(wf).toContain("{ ...row, startedAt: __wireInstant(row.startedAt) }");
@@ -180,7 +184,7 @@ describe("node datetime wire form — raw persistence rows", () => {
 
       it("canonicalises a `datetime` selected off a raw-table query projection", async () => {
         const files = await generateSystemFiles(RAW_SOURCE(persistence));
-        const q = files.get("d/http/query-projections.ts")!;
+        const q = files.get("d/host/query-projections.ts")!;
         expect(q).toContain(RAW_HELPER);
         // The `select`ed column, wrapped in place — the arm whose own comment used
         // to say this was the one coercion it might still need.
@@ -192,9 +196,9 @@ describe("node datetime wire form — raw persistence rows", () => {
       it("leaves a raw `toISOString()` nowhere on any of the three surfaces", async () => {
         const files = await generateSystemFiles(RAW_SOURCE(persistence));
         for (const path of [
-          "d/http/projections.ts",
-          "d/http/workflows.ts",
-          "d/http/query-projections.ts",
+          "d/host/projections.ts",
+          "d/host/workflows.ts",
+          "d/host/query-projections.ts",
         ]) {
           // Comments stripped first: the emitted helper's own doc-comment NAMES
           // the un-trimmed spelling (it explains why the trim exists), and a gate
@@ -238,7 +242,7 @@ system N {
     port: 4000
   }
 }`);
-    const proj = files.get("d/http/projections.ts")!;
+    const proj = files.get("d/host/projections.ts")!;
     expect(proj).not.toContain("__wireInstant");
     expect(proj).toContain("json(rows as unknown as z.infer<typeof LabelsListResponse>, 200)");
     // The by-key route goes through the wire function, which hands the row over verbatim.
@@ -310,7 +314,7 @@ describe("node datetime wire form — operation returns", () => {
   const at = () => new Date(whole);
 
   it("answers a whole-second instant inside a union success variant without a fraction", async () => {
-    const routes = (await generateSystemFiles(OP_SOURCE)).get("d/http/order.routes.ts")!;
+    const routes = nodeFile(await generateSystemFiles(OP_SOURCE), "d/http/order.routes.ts")!;
     const body = answerOf(routes, "quote", {
       type: "Quote",
       at: at(),
@@ -333,7 +337,7 @@ describe("node datetime wire form — operation returns", () => {
   });
 
   it("answers a whole-second scalar datetime return without a fraction", async () => {
-    const routes = (await generateSystemFiles(OP_SOURCE)).get("d/http/order.routes.ts")!;
+    const routes = nodeFile(await generateSystemFiles(OP_SOURCE), "d/http/order.routes.ts")!;
     expect(answerOf(routes, "clock", at())).toBe(whole);
   });
 });

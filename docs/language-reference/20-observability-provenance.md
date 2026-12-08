@@ -100,7 +100,7 @@ Each provenanced write site is wrapped: the generator snapshots the RHS leaf inp
 ::: tabs backend
 == node
 ```ts
-// domain/order.ts — operation reprice, the inlined trace capture
+// <context>/order.ts — operation reprice, the inlined trace capture
 this._quantity = qty;
 this._unitPrice = price;
 const __prov_4 = [{ path: "qty", value: qty }, { path: "price", value: price }, { path: "discount", value: this._discount }];
@@ -111,7 +111,7 @@ this._provTraces.push(__lin_4);     // history buffer, drained at save
 ```
 The buffer is emptied by `drainProv()`, called inside the operation's save transaction so the history commits atomically:
 ```ts
-// http/order.routes.ts
+// <api>/order.routes.ts
 await db.transaction(async (tx) => {
   const repoTx = new OrderRepository(tx, events);
   const aggregate = await repoTx.getById(Ids.OrderId(id));

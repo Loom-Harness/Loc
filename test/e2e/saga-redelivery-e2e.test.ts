@@ -206,7 +206,7 @@ describe.skipIf(!ENABLED).each(LEGS)(
           PORT: String(appPort),
         };
         cmd = join(out, "node_modules/.bin/tsx");
-        args = ["index.ts"];
+        args = ["host/index.ts"];
       } else if (boot === "python") {
         sh("uv sync --quiet", out);
         env = {

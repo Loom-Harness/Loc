@@ -1,20 +1,21 @@
 // M-T4.4 slice 2 — Redis/Valkey broker transport on the Hono backend.
 //
 // A deployable that wires a redis-bound `broadcast`/`ephemeral`
-// channelSource via `channels:` gets: the generated `http/channels.ts`
+// channelSource via `channels:` gets: the generated `host/channels.ts`
 // transport module (ChannelTransport seam + ioredis driver + producer tee +
-// consumer loop), the boot wiring in index.ts, the `ioredis` dep, and — in
+// consumer loop), the boot wiring in host/index.ts, the `ioredis` dep, and — in
 // docker-compose.yml — a `valkey/valkey` sidecar (design §6a licensing:
 // never the relicensed `redis:` images) plus the `CHANNEL_*_URL` env.
 //
 // The cross-deployable half: the CONSUMER deployable does not host the
 // channel's owning context — the wired binding carries the routing
-// knowledge, the foreign event joins its `domain/events.ts` vocabulary
-// (with the foreign id brand in `domain/ids.ts`), and the in-process
+// knowledge, the foreign event joins the `host/events.ts` vocabulary
+// (with the foreign id brand in `kernel/ids.ts`), and the in-process
 // dispatcher routes the received event to the hosted reactor.
 
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../_helpers/index.js";
+import { nodeFile } from "../_helpers/node-layout.js";
 
 const FIXTURE = `
 system Acme {
@@ -57,8 +58,8 @@ describe("redis broker transport (M-T4.4 slice 2)", () => {
   it("emits the transport module on both wired deployables", async () => {
     const files = await generateSystemFiles(FIXTURE);
     for (const dep of ["sales_api", "ship_api"]) {
-      const mod = files.get(`${dep}/http/channels.ts`);
-      expect(mod, `${dep}/http/channels.ts`).toBeDefined();
+      const mod = files.get(`${dep}/host/channels.ts`);
+      expect(mod, `${dep}/host/channels.ts`).toBeDefined();
       expect(mod).toContain("export interface ChannelTransport");
       expect(mod).toContain("channel: string;");
       expect(mod).toContain('address: "acme.Orders.Lifecycle"');
@@ -72,21 +73,21 @@ describe("redis broker transport (M-T4.4 slice 2)", () => {
     }
   });
 
-  it("boots the tee in both deployables; the consumer loop only where reactors live", async () => {
+  it("boots the tee in both deployables; the consumer loop where a reactor or browser stream consumes", async () => {
     const files = await generateSystemFiles(FIXTURE);
     for (const dep of ["sales_api", "ship_api"]) {
-      const boot = files.get(`${dep}/boot.ts`) ?? "";
+      const boot = files.get(`${dep}/host/boot.ts`) ?? "";
       expect(boot).toContain("const channelTransports = createChannelTransports(");
       expect(boot).toContain("channelPublishTee(channelTransports,");
     }
-    // salesApi is a pure producer (no hosted reactor): no consumer loop, and
-    // boot's stop closes the transports directly.
-    const producer = files.get("sales_api/boot.ts") ?? "";
-    expect(producer).not.toContain("startChannelConsumers");
-    expect(producer).toContain("closeChannelTransports(channelTransports)");
+    // salesApi hosts no reactor, but `Lifecycle` is a broadcast channel its
+    // browser stream serves: the publish goes to the broker only, so the
+    // consumer loop brings it back to every replica's browsers.
+    const producer = files.get("sales_api/host/boot.ts") ?? "";
+    expect(producer).toContain("await startChannelConsumers(channelTransports, inProcessEvents)");
     // shipApi hosts the Fulfil reactor: the consumer loop starts at boot and
     // its stop function (which closes the transports) runs at shutdown.
-    const consumer = files.get("ship_api/boot.ts") ?? "";
+    const consumer = files.get("ship_api/host/boot.ts") ?? "";
     expect(consumer).toContain("await startChannelConsumers(channelTransports, inProcessEvents)");
     expect(consumer).toContain("stopChannelConsumers()");
   });
@@ -99,9 +100,9 @@ describe("redis broker transport (M-T4.4 slice 2)", () => {
     // them, so no consumer-side timeout recovers the loss.  `subscribe`
     // must therefore resolve on the broker's ACK, and boot must await it.
     const files = await generateSystemFiles(FIXTURE);
-    const mod = files.get("ship_api/http/channels.ts") ?? "";
-    const boot = files.get("ship_api/boot.ts") ?? "";
-    const index = files.get("ship_api/index.ts") ?? "";
+    const mod = files.get("ship_api/host/channels.ts") ?? "";
+    const boot = files.get("ship_api/host/boot.ts") ?? "";
+    const index = files.get("ship_api/host/index.ts") ?? "";
 
     // The seam is awaitable — a synchronous unsubscribe handle cannot
     // carry "the broker has acknowledged me".
@@ -125,9 +126,9 @@ describe("redis broker transport (M-T4.4 slice 2)", () => {
     const files = await generateSystemFiles(FIXTURE);
     // shipApi does NOT host Orders, yet consumes OrderPlaced via the wired
     // channel: the event type + id brand + dispatcher arm must all exist.
-    expect(files.get("ship_api/domain/events.ts")).toContain("export interface OrderPlaced");
-    expect(files.get("ship_api/domain/ids.ts")).toContain("export type OrderId");
-    const workflows = files.get("ship_api/http/workflows.ts") ?? "";
+    expect(nodeFile(files, "ship_api/domain/events.ts")).toContain("export interface OrderPlaced");
+    expect(nodeFile(files, "ship_api/domain/ids.ts")).toContain("export type OrderId");
+    const workflows = files.get("ship_api/host/workflows.ts") ?? "";
     expect(workflows).toContain('case "OrderPlaced"');
   });
 
@@ -158,9 +159,9 @@ system Bare {
 }
 `;
     const files = await generateSystemFiles(bare);
-    expect(files.get("api/http/channels.ts")).toBeUndefined();
+    expect(files.get("api/host/channels.ts")).toBeUndefined();
     expect(files.get("api/package.json")).not.toContain("ioredis");
-    expect(files.get("api/index.ts")).not.toContain("channelPublishTee");
+    expect(files.get("api/host/index.ts")).not.toContain("channelPublishTee");
     expect(files.get("docker-compose.yml")).not.toContain("valkey");
   });
 });

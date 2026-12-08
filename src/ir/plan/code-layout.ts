@@ -169,6 +169,11 @@ export interface CodeLayout {
   publishedTypes(context: string): ReadonlySet<string>;
   /** The published groups, ordered by their first member's position. */
   readonly publishedGroups: readonly PublishedGroup[];
+  /** The api unit holding the routes DERIVED today for `context`'s
+   *  aggregates: the first served api exposing it, else the first served
+   *  api; undefined when the deployable serves none.  An interim rule: once
+   *  an api declares its routes, each api unit holds its own. */
+  derivedRoutesApi(context: string): string | undefined;
   homeOf(kind: TypeKind, name: string): Home | undefined;
   /** `name` is the declaration playing `role` (the aggregate, for
    *  `aggregate-id`); without it nothing but an id is published. */
@@ -319,6 +324,7 @@ export function codeLayout(input: CodeLayoutInput): CodeLayout {
       ordered.map((c) => c.name),
       (n) => [...(reaches.get(n) ?? [])],
     ).map((members) => ({ name: [...members].sort().join(""), contexts: members })),
+    derivedRoutesApi: (context) => (apis.find((a) => a.exposes.includes(context)) ?? apis[0])?.name,
     homeOf,
     placeOf(role, home, name) {
       return home.unit === "kernel"

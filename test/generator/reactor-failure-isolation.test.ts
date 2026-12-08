@@ -33,17 +33,17 @@ const file = (files: Map<string, string>, suffix: string): string => {
 describe("reactor failure isolation — node", () => {
   it("createApp's default dispatcher isolates; the factory logs reactor_failed", async () => {
     const files = await generateSystemFiles(source("node"));
-    expect(file(files, "http/index.ts")).toContain(
+    expect(file(files, "host/app.ts")).toContain(
       "createInProcessDispatcher(db, { isolateReactorFailures: true })",
     );
-    const wf = file(files, "http/workflows.ts");
+    const wf = file(files, "host/workflows.ts");
     expect(wf).toContain("if (!opts.isolateReactorFailures) return run();");
     expect(wf).toContain('event: "reactor_failed"');
     expect(wf).toMatch(/await runReactor\(opts, "askForRatingStartTicketResolved", event, /);
   });
 
   it("the relay drives the raising instance; the request path its isolating twin", async () => {
-    const boot = file(await generateSystemFiles(source("node", true)), "d/boot.ts");
+    const boot = file(await generateSystemFiles(source("node", true)), "d/host/boot.ts");
     expect(boot).toContain("const inProcessEvents = realtimeTee(createInProcessDispatcher(db));");
     expect(boot).toContain(
       "const requestEvents = realtimeTee(createInProcessDispatcher(db, { isolateReactorFailures: true }));",

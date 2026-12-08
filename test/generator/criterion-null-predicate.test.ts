@@ -47,7 +47,7 @@ const SOURCE = (platform: string) => `
 describe("F-039 — a null test in a criterion", () => {
   it("node: emits drizzle `isNull` / `isNotNull`, never `eq(col, null)`", async () => {
     const files = await generateSystemFiles(SOURCE("node"));
-    const repo = files.get("api/db/repositories/step-repository.ts")!;
+    const repo = files.get("api/c/step.repository.ts")!;
 
     expect(repo).toContain("const openStepsCriterion = () => isNull(schema.steps.answeredAt);");
     expect(repo).toContain(
@@ -81,7 +81,7 @@ describe("F-039 — a null test in a criterion", () => {
         deployable api { platform: node contexts: [C] dataSources: [st] port: 3000 }
       }
     `);
-    const repo = files.get("api/db/repositories/step-repository.ts")!;
+    const repo = files.get("api/c/step.repository.ts")!;
     expect(repo).toContain('eq(schema.steps.label, "x")');
   });
 

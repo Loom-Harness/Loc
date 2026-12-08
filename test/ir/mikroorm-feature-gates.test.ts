@@ -134,7 +134,7 @@ const TIMER_EVENT = `
       event SweepTick { at: datetime }`;
 const TIMER_TAIL = `  timerSource sweep { for: SweepTick, cron: "0 3 * * *" }`;
 
-/** A broker-bound `channelSource` — `http/channels.ts`.  CLOSED by M-T6.23
+/** A broker-bound `channelSource` — `host/channels.ts`.  CLOSED by M-T6.23
  *  slice 2 (kept here as the ratchet). */
 const BROKER_CHANNEL = `
       channel Bus { carries: OrderPlaced  delivery: queue  retention: work }`;

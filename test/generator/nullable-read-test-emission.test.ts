@@ -57,7 +57,7 @@ const generated = generateSystemFilesOnBackends(FIXTURE, "nodeApi", {
 describe("null-safe nullable-field reads in domain tests", () => {
   it("TS: a single-containment read gets a non-null assertion (`!`)", async () => {
     const files = await generated;
-    const src = findFile(files, /node_api\/.*domain\/order\.test\.ts$/);
+    const src = findFile(files, /node_api\/shop\/order\.test\.ts$/);
     expect(src).toContain('expect(o.shipment!.carrier).toBe("UPS")');
     expect(src).toContain('expect(o.shipment!.trackingCode).toBe("1Z999")');
     // The non-null bang is only on the nullable receiver, not the leaf.

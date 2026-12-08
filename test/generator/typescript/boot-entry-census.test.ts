@@ -46,16 +46,16 @@ const STARTUP_SYMBOLS = [
 /** The project modules `index.ts` may import: the server's own concerns. */
 const INDEX_LOCAL_IMPORTS = [
   /^\.\/boot$/,
-  /^\.\/db\/migrate$/,
-  /^\.\/db\/schema$/,
-  /^\.\/obs\/log$/,
-  /^\.\/obs\/tracing$/,
-  /^\.\/mikro-orm\.config$/,
+  /^\.\.\/platform\/migrate$/,
+  /^\.\/schema$/,
+  /^\.\.\/platform\/obs\/log$/,
+  /^\.\.\/platform\/obs\/tracing$/,
+  /^\.\.\/mikro-orm\.config$/,
   // mikroorm's schema bootstrap: the FK DDL applied right after
   // `schema.update()`, part of the connection block like the config.
-  /^\.\/db\/entities$/,
-  /^\.\/lib\/decimal-setup$/,
-  /^\.\/resources\/[\w-]+$/,
+  /^\.\/entities$/,
+  /^\.\.\/platform\/lib\/decimal-setup$/,
+  /^\.\.\/platform\/resources\/[\w-]+$/,
 ];
 
 const CORPUS_CASES = [
@@ -94,10 +94,10 @@ async function nodeEntries(
   const files = await generateSystemFiles(sourceFor(name, persistence));
   const out = new Map<string, { index: string; boot: string }>();
   for (const [p, content] of files) {
-    const m = /^([^/]+)\/boot\.ts$/.exec(p);
+    const m = /^([^/]+)\/host\/boot\.ts$/.exec(p);
     if (!m) continue;
-    const index = files.get(`${m[1]}/index.ts`);
-    expect(index, `${m[1]}/index.ts beside its boot.ts`).toBeDefined();
+    const index = files.get(`${m[1]}/host/index.ts`);
+    expect(index, `${m[1]}/host/index.ts beside its boot.ts`).toBeDefined();
     out.set(m[1] as string, { index: index as string, boot: content });
   }
   expect(out.size, `${name} (${persistence}) emits a Node deployable`).toBeGreaterThan(0);
@@ -155,7 +155,7 @@ describe("Node entry census: index.ts holds no start-up logic outside bootApp", 
       for (const name of ALL_CASES) {
         it(name, async () => {
           for (const [dir, { index, boot }] of await nodeEntries(name, persistence)) {
-            expect(indexViolations(index), `${name} → ${dir}/index.ts`).toEqual([]);
+            expect(indexViolations(index), `${name} → ${dir}/host/index.ts`).toEqual([]);
             for (const s of namesUsed(codeOnly(boot), STARTUP_SYMBOLS)) reached.add(s);
           }
         });

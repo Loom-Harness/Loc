@@ -40,7 +40,7 @@ system S {
 describe("node — a one-sided declared bound keeps the other int32 side", () => {
   it("min-only keeps the ceiling, max-only keeps the floor, two-sided drops both", async () => {
     const files = await generateSystemFiles(src);
-    const key = [...files.keys()].find((k) => k.endsWith("http/product.routes.ts"));
+    const key = [...files.keys()].find((k) => k.endsWith("/product.routes.ts"));
     const routes = files.get(key as string) as string;
     const line = (re: RegExp): string => {
       const l = routes.split("\n").find((x) => re.test(x));

@@ -17,7 +17,7 @@ import type { Locator, Page } from "@playwright/test";
 import { expect, test } from "./_test";
 import {
   readEditorSource,
-  revealTreeRow,
+  revealTreePath,
   selectExample,
   waitForPlaygroundReady,
 } from "./_helpers";
@@ -160,10 +160,10 @@ test("a file added in the tree persists, survives reload, and reaches Generate",
   // --- the emitted project reflects the new file ------------------------
   await page.getByTestId("explorer-mode").getByText("Generated").click();
   const generated = page.getByTestId("explorer-tree");
-  const voRow = await revealTreeRow(page, generated, "value-objects.ts");
+  const voRow = await revealTreePath(page, generated, "/kernel/value-objects.ts");
   await voRow.click();
   // Root-level enums are ambient across every context, so `Grade` lands at
-  // the top of the deployable's value-objects module — first viewport, no
+  // the top of the kernel's value-objects module — first viewport, no
   // Monaco virtualization to scroll past.
   await expect(page.getByTestId("file-viewer")).toContainText("Grade", { timeout: 15_000 });
 });

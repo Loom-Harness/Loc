@@ -9,6 +9,7 @@
 
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../_helpers/generate.js";
+import { nodeFile } from "../_helpers/node-layout.js";
 
 const SRC = `
   system Billder {
@@ -60,7 +61,7 @@ describe("tenantRegistry — the registry tree column flows through migrations +
 
   it("`parent` is settable on create (immutable)", async () => {
     const files = await generateSystemFiles(SRC);
-    const domain = files.get("api/domain/organization.ts")!;
+    const domain = nodeFile(files, "api/domain/organization.ts")!;
     expect(domain).toMatch(/static create\(input: \{ name: string; parent\?/);
   });
 });

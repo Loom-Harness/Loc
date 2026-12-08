@@ -40,7 +40,7 @@ async function fileOf(platform: string, suffix: string): Promise<string> {
 
 describe("unsorted criterion retrieval reads in id order on every backend", () => {
   it("node: drizzle orderBy(asc(id))", async () => {
-    const repo = await fileOf("node", "db/repositories/req-repository.ts");
+    const repo = await fileOf("node", "/req.repository.ts");
     expect(repo).toContain(
       ".where(byUnitCriterion(code)).orderBy(asc(schema.reqs.id)).$dynamic();",
     );

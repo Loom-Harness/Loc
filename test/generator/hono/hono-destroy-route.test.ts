@@ -75,7 +75,7 @@ describe("Hono canonical-destroy → DELETE route", () => {
 
   it("emits an `async delete(id)` method on the crudish aggregate's repository", async () => {
     const files = await build();
-    const repo = find(files, /widget-repository\.ts$/i);
+    const repo = find(files, /widget\.repository\.ts$/i);
     expect(repo).toContain("async delete(id: Ids.WidgetId): Promise<void>");
     expect(repo).toContain("this.db.delete(schema.widgets).where(eq(schema.widgets.id, id))");
   });
@@ -85,7 +85,7 @@ describe("Hono canonical-destroy → DELETE route", () => {
     const routes = find(files, /gadget\.routes\.ts$/);
     expect(routes).not.toContain('method: "delete"');
     expect(routes).not.toContain("repo.delete(");
-    const repo = find(files, /gadget-repository\.ts$/i);
+    const repo = find(files, /gadget\.repository\.ts$/i);
     expect(repo).not.toContain("async delete(");
   });
 });

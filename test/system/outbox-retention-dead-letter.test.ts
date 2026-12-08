@@ -216,7 +216,7 @@ describe("outbox relay retention + dead letters", () => {
       platformSource("node"),
     );
     const files = await generateSystemFiles(src);
-    const workflows = [...files.entries()].filter(([p]) => p.endsWith("http/workflows.ts"));
+    const workflows = [...files.entries()].filter(([p]) => p.endsWith("host/workflows.ts"));
     expect(workflows.length).toBeGreaterThan(0);
     for (const [path, content] of workflows) {
       if (/(?<!\.)\brandomUUID\(/.test(content)) {

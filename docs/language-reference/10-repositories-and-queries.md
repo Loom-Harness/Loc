@@ -82,7 +82,7 @@ queryHandler OrderChangeCount(orderId: Order id): int {
 ::: tabs backend
 == node
 ```ts
-// http/order.routes.ts — the reader the history route and the handler share
+// <api>/order.routes.ts — the reader the history route and the handler share
 export async function readOrderHistory(db: NodePgDatabase<typeof schema>, repo: OrderRepository, id: string): Promise<AuditEntry[] | null> {
   const __target = await repo.findById(Ids.OrderId(id));
   if (!__target) return null;
@@ -173,6 +173,36 @@ end
 
 The emitted repository methods keep their own names (`getById`, `findById`, `findAll`, `run<Retrieval>`, `findAllBy<Criterion>`). Those are generated code, never `.ddd` spellings.
 
+### `events(id)` — an event-sourced row's stream
+
+`events(id)` reads the stored events of one row of an event-sourced aggregate (`persistedAs: eventLog`), one page at a time, oldest first. It stands only as the whole body of a paged `queryHandler` — its `requires` gates, the read, returned (`loom.event-stream-read-placement` anywhere else) — and only over an event-sourced aggregate (`loom.event-stream-not-event-sourced`). No route is derived for it: the stream is reachable through the handler's own `route`. The page window is the route's `page` / `pageSize`; the read takes no `page:` argument and no sort.
+
+Each element is one arm of the built-in union `<Aggregate>Event`, whose arms are the events the aggregate's appliers fold. The name is reserved for an event-sourced aggregate's stream (`loom.event-stream-name-reserved`) and stands only as the element of that paged return (`loom.event-stream-position`). On the wire an element is flat, like every union: `type` names the event, the event's own fields sit beside it, then `occurredAt` (when the event was stored) and `version` (its place in the row's stream, from 1). An event the aggregate folds may not declare a field named `occurredAt` or `version` (`loom.event-stream-field-reserved`).
+
+The read is gated like every read of the row: the aggregate's `policy { read … }` gate runs first, then the row is resolved through the entity read, so an absent or out-of-scope row answers the by-id 404 — after the gate, never before it. An event field's `mask unless` answers `null` to a caller who fails it. A masked state field is masked only in the aggregate's own reads: when an applier assigns it from an event field that carries no mask, the stream answers that event field in clear, and the compiler warns (`loom.applier-mask-unmasked-source`) — give the event field the same `mask unless` if the value is sensitive. A stored event whose type the aggregate no longer folds (its applier was removed) fails the read with a 500, as the fold of that row does.
+
+```ddd
+queryHandler AccountEvents(id: Account id): AccountEvent paged {
+  let e = Accounts.events(id)
+  return e
+}
+```
+
+```ts
+// <ctx>/account.repository.ts
+async readEventStream(id: Ids.AccountId, page: number, pageSize: number) {
+  if (!(await this.findById(id))) return null;
+  // count, then one page ordered by version; each row → eventStreamElement(…)
+}
+// GET /api/accounts/{id}/events?page=2&pageSize=2
+// { "items": [{ "type": "Deposited", "account": "…", "amount": 3, "occurredAt": "…", "version": 3 }],
+//   "page": 2, "pageSize": 2, "total": 3, "totalPages": 2 }
+```
+
+The frozen backends refuse the read with `loom.target-frozen-unsupported` (`read:eventStream@queryHandler`).
+
+<!-- gate: `test/fixtures/corpus/event-stream.ddd` -->
+
 ### Sorting an `all` over a criterion
 
 `sort:` orders an `all` over a criterion. It takes the same `SortItem`s a declared `retrieval` does: a structural path over the candidate (columnar only), each with an optional `asc` / `desc`. The order is completed by `id`, so it is total:
@@ -213,7 +243,7 @@ Each backend emits **one repository method per used (verb, tuple, `ignoring` sta
 ::: tabs backend
 == node
 ```ts
-// db/repositories/product-repository.ts
+// <context>/product.repository.ts
 async getBySku(sku: string): Promise<Product> {
   const rootRows = await this.db.select().from(schema.products).where(and(eq(schema.products.sku, sku), not(eq(schema.products.isDeleted, true)))).orderBy(asc(schema.products.id)).limit(1);
   if (rootRows.length === 0) throw new AggregateNotFoundError("not_found");
@@ -224,7 +254,7 @@ async getBySkuIgnoringAll(sku: string): Promise<Product> {
   const rootRows = await this.db.select().from(schema.products).where(eq(schema.products.sku, sku)).orderBy(asc(schema.products.id)).limit(1);
   // …
 }
-// http/workflows.ts — the call site
+// host/workflows.ts — the call site
 const p = await products.getBySku(sku);
 ```
 == dotnet
@@ -488,7 +518,7 @@ The reification target differs per backend — this is `HighValue` reified:
 ::: tabs backend
 == node
 ```ts
-// db/repositories/order-repository.ts — module-level predicate function
+// <context>/order.repository.ts — module-level predicate function
 const highValueCriterion = (min: Decimal) => gte(schema.orders.total, min);
 // …consumed by runBigActive / findAllByHighValue below
 ```
@@ -1156,7 +1186,7 @@ projection OrderBoard keyed by orderRef {
 ::: tabs backend
 == node
 ```ts
-// http/projections.ts — load-or-allocate the row by key, fold, upsert
+// host/projections.ts — load-or-allocate the row by key, fold, upsert
 export async function foldOrderConfirmedIntoOrderBoard(db, e: Events.OrderConfirmed): Promise<void> {
   const __key = e.orderRef;
   const state = (await loadOrderBoard(db, __key)) ?? { orderRef: __key };

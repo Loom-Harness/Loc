@@ -28,7 +28,7 @@ system F7 {
 
 /** The seed file each backend writes the raw INSERT into. */
 const SEED_FILE: Record<string, RegExp> = {
-  node: /\/db\/seed\.ts$/,
+  node: /\/host\/seed\.ts$/,
   python: /\/db\/seed\.py$/,
   java: /SeedRunner\.java$/,
   dotnet: /\/Seed\.cs$/,

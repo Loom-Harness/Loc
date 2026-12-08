@@ -45,8 +45,8 @@ system PS {
 describe("RS-10 · rehydration trusts the store (static, node + python)", () => {
   it("node: repo hydrates via non-asserting _rehydrate; create/ops still assert", async () => {
     const files = await generateSystemFiles(system("node"));
-    const domain = files.get("d/domain/order.ts");
-    const repo = files.get("d/db/repositories/order-repository.ts");
+    const domain = files.get("d/shop/order.ts");
+    const repo = files.get("d/shop/order.repository.ts");
     expect(domain).toBeDefined();
     expect(repo).toBeDefined();
     // The repository's row→domain path uses _rehydrate, never the asserting
@@ -99,7 +99,7 @@ system PS {
   resource st { for: Shop, kind: state, use: primary }
   deployable d { platform: node, contexts: [Shop], dataSources: [st], serves: A, port: 8080 }
 }`);
-    const domain = files.get("d/domain/order.ts");
+    const domain = files.get("d/shop/order.ts");
     expect(domain).toBeDefined();
     // The op body builds the new part via the ASSERTING _create — a freshly
     // constructed part is a transition, not a load.

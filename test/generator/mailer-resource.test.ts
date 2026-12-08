@@ -49,7 +49,7 @@ const find = (files: Map<string, string>, re: RegExp): string | undefined =>
 describe("mailer resource — hono/node", () => {
   it("emits an smtp client module with a mail$send helper + nodemailer dep", async () => {
     const files = await generateSystemFiles(src("node", "smtp"));
-    const mod = files.get("d/resources/smtp.ts")!;
+    const mod = files.get("d/platform/resources/smtp.ts")!;
     expect(mod).toMatch(/import nodemailer from "nodemailer";/);
     expect(mod).toMatch(/mailFrom = process\.env\.MAIL_FROM \?\? "no-reply@acme.test"/);
     expect(mod).toMatch(
@@ -62,17 +62,19 @@ describe("mailer resource — hono/node", () => {
   it("renders the resource-op call site awaited inline", async () => {
     const files = await generateSystemFiles(src("node", "smtp"));
     const wf = find(files, /workflows\.ts$/)!;
-    expect(wf).toMatch(/import \{ mail\$send \} from "\.\.\/resources\/smtp"/);
+    expect(wf).toMatch(/import \{ mail\$send \} from "\.\.\/platform\/resources\/smtp"/);
     expect(wf).toMatch(
       /await mail\$send\(customerEmail, "Order received", "Thanks for your order."\)/,
     );
   });
 
   it("ses uses the SES SDK; sendgrid uses @sendgrid/mail", async () => {
-    const ses = (await generateSystemFiles(src("node", "ses"))).get("d/resources/ses.ts")!;
+    const ses = (await generateSystemFiles(src("node", "ses"))).get("d/platform/resources/ses.ts")!;
     expect(ses).toMatch(/@aws-sdk\/client-ses/);
     expect(ses).toMatch(/new SendEmailCommand/);
-    const sg = (await generateSystemFiles(src("node", "sendgrid"))).get("d/resources/sendgrid.ts")!;
+    const sg = (await generateSystemFiles(src("node", "sendgrid"))).get(
+      "d/platform/resources/sendgrid.ts",
+    )!;
     expect(sg).toMatch(/import \{ MailService \} from "@sendgrid\/mail";/);
     expect(sg).toMatch(/mailMail\.send\(\{ to, from: mailFrom, subject, text: body \}\)/);
   });
