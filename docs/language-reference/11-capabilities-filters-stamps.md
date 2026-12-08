@@ -69,7 +69,7 @@ Optional<Order> findById(@Param("id") OrderId id);
 ```
 == python
 ```python
-# app/db/repositories/order_repository.py
+# app/<context>/repository.py
 from app.auth.user import require_current_user
 
 row = (await self._session.execute(select(OrderRow).where(and_(OrderRow.id == id, (OrderRow.tenant_id == require_current_user().tenant_id))))).scalars().first()
@@ -160,13 +160,13 @@ public class Order {
 == python
 A `_stamp_on_create` / `_stamp_on_update` method on the aggregate, called by the route right before persist (`current_user` passed only when a stamp reads it):
 ```python
-# app/domain/order.py
+# app/<context>/domain.py
 def _stamp_on_create(self) -> None:
     self._created_at = datetime.now(UTC)
     self._touched_at = datetime.now(UTC)
 def _stamp_on_update(self) -> None:
     self._touched_at = datetime.now(UTC)
-# app/http/order_routes.py:  created._stamp_on_create()  …  found._stamp_on_update()
+# app/<api>/<segment>.py:  created._stamp_on_create()  …  found._stamp_on_update()
 ```
 == elixir
 `Ecto.Changeset.put_change` in the repository's `insert` / `update` (insert applies the `onCreate` stamps, update the `onUpdate` stamps); a principal stamp reads the threaded `current_user`:
@@ -358,7 +358,7 @@ public class Item { … }
 ```
 == python
 ```python
-# app/db/repositories/item_repository.py
+# app/<context>/repository.py
 rows = (await self._session.execute(select(ItemRow).where(not_(ItemRow.is_deleted)).order_by(_order).limit(page_size).offset(offset))).scalars().all()
 ```
 == elixir
@@ -404,10 +404,10 @@ case Item e:
 ```
 == python
 ```python
-# app/domain/item.py
+# app/<context>/domain.py
 def _stamp_on_create(self, current_user: User) -> None: …
 def _stamp_on_update(self, current_user: User) -> None: …
-# app/http/item_routes.py:  created._stamp_on_create(current_user)  /  found._stamp_on_update(current_user)
+# app/<api>/<segment>.py:  created._stamp_on_create(current_user)  /  found._stamp_on_update(current_user)
 ```
 == elixir
 ```elixir

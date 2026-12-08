@@ -22,8 +22,8 @@
 
 import { describe, expect, it } from "vitest";
 import { dotnetPaths } from "../_helpers/dotnet-layout.js";
-import { generateSystemFiles } from "../_helpers/generate.js";
-import { generateCorpusCase } from "../fixtures/corpus/harness.js";
+import { generateSystemFilesPyRoles as generateSystemFiles } from "../_helpers/generate.js";
+import { generateCorpusCasePyRoles as generateCorpusCase } from "../fixtures/corpus/harness.js";
 
 const FEATURE = "vo-id-reference";
 
@@ -109,7 +109,7 @@ describe("a value object holding a cross-aggregate reference imports its id type
       await generateCorpusCase(FEATURE, "python"),
       "domain/value_objects.py",
     );
-    expect(src).toContain("from app.domain.ids import ShipId");
+    expect(src).toMatch(/from app\.\w+\.contracts import [^\n]*\bShipId\b/);
     expect(src).toContain("ship: ShipId");
   });
 
@@ -191,7 +191,8 @@ describe("a value object holding a cross-aggregate reference imports its id type
 }`),
       "repositories/dock_repository.py",
     );
-    expect(src).toContain("from app.domain.ids import DockId, ShipId");
+    expect(src).toMatch(/from app\.\w+\.contracts import [^\n]*\bDockId\b/);
+    expect(src).toMatch(/from app\.\w+\.contracts import [^\n]*\bShipId\b/);
     expect(src).toContain("ShipId(");
   });
 
@@ -208,7 +209,8 @@ describe("a value object holding a cross-aggregate reference imports its id type
       await generateCorpusCase(FEATURE, "python"),
       "repositories/dock_repository.py",
     );
-    expect(src).toContain("from app.domain.ids import DockId, ShipId");
+    expect(src).toMatch(/from app\.\w+\.contracts import [^\n]*\bDockId\b/);
+    expect(src).toMatch(/from app\.\w+\.contracts import [^\n]*\bShipId\b/);
     expect(src).toContain("Berth(ShipId(row.berth_ship), row.berth_position)");
   });
 

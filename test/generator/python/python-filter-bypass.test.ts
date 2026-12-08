@@ -13,6 +13,7 @@
 
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../../_helpers/generate.js";
+import { pyFile } from "../../_helpers/python-layout.js";
 
 const REPO = "api/app/db/repositories/doc_repository.py";
 const SCOPE = "api/app/db/read_scope.py";
@@ -83,7 +84,7 @@ system Sys {
 
 describe("python filter-bypass (ignoring <Cap> / *)", () => {
   it("a bypassing read names the capability it drops; a normal read names none", async () => {
-    const repo = (await build(sys(read("Recent", "softDeletable") + read("Normal")))).get(REPO)!;
+    const repo = pyFile(await build(sys(read("Recent", "softDeletable") + read("Normal"))), REPO)!;
     expect(repo).toBeDefined();
     const recent = method(repo, "find_first_recent_ignoring_soft_deletable");
     expect(recent).toContain('.execution_options(ignoring=frozenset({"softDeletable"}))');
@@ -93,7 +94,7 @@ describe("python filter-bypass (ignoring <Cap> / *)", () => {
   });
 
   it("`ignoring *` carries the wildcard", async () => {
-    const repo = (await build(sys(read("AllRows", "*") + read("Normal")))).get(REPO)!;
+    const repo = pyFile(await build(sys(read("AllRows", "*") + read("Normal"))), REPO)!;
     expect(method(repo, "find_first_all_rows_ignoring_all")).toContain(
       '.execution_options(ignoring=frozenset({"*"}))',
     );
@@ -101,7 +102,7 @@ describe("python filter-bypass (ignoring <Cap> / *)", () => {
   });
 
   it("the hook drops a capability restriction only when the read names it", async () => {
-    const scope = (await build(sys(read("Recent", "softDeletable")))).get(SCOPE)!;
+    const scope = pyFile(await build(sys(read("Recent", "softDeletable"))), SCOPE)!;
     expect(scope).toContain('    return "*" in ignoring or capability in ignoring');
     expect(scope).toContain(
       '    if not _bypassed("softDeletable", ignoring):\n        out.append(with_loader_criteria(DocRow, lambda cls: (cls.is_deleted == False), include_aliases=True))',
@@ -112,7 +113,7 @@ describe("python filter-bypass (ignoring <Cap> / *)", () => {
   });
 
   it("a bare (non-capability) filter is NEVER dropped, even by `ignoring *`", async () => {
-    const scope = (await build(sys(read("AllRows", "*"), `filter this.total > 0`))).get(SCOPE)!;
+    const scope = pyFile(await build(sys(read("AllRows", "*"), `filter this.total > 0`)), SCOPE)!;
     // Unconditional: no `_bypassed` guard precedes it.
     expect(scope).toContain(
       "    # filter\n    out.append(with_loader_criteria(DocRow, lambda cls: (cls.total > 0), include_aliases=True))",

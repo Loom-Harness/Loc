@@ -63,7 +63,7 @@ function model(platform: Backend): string {
  *  also stop this test from expecting a recipe for it. */
 const UNIT_TEST_FILE: Record<Backend, RegExp> = {
   node: /\.test\.ts$/,
-  python: /^tests\/test_[^/]+\.py$/,
+  python: /^tests\/(?:[^/]+\/)?test_[^/]+\.py$/,
   dotnet: /^Tests\/[^/]+\/.*Tests\.cs$/,
   java: /^src\/test\/java\/.*Tests\.java$/,
   elixir: /^test\/.*_test\.exs$/,

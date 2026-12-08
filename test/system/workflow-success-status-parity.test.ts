@@ -105,9 +105,9 @@ const BACKENDS: {
   },
   {
     platform: "python",
-    handler: "app/http/workflows_routes.py",
+    handler: "app/host/workflows_routes.py",
     serves: /return Response\(status_code=204\)/,
-    spec: "app/http/workflows_routes.py",
+    spec: "app/host/workflows_routes.py",
     declaredSuccess: (src) =>
       successOf(
         sliceAfter(src, /@router\.post\("\/place_order"/),

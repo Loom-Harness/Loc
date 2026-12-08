@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../../_helpers/index.js";
+import { pyFile } from "../../_helpers/python-layout.js";
 
 // An optional scalar event field is `None` when unset: the stream codec must
 // guard BOTH directions (`.isoformat()` / `str()` on None crash on encode;
@@ -43,7 +44,7 @@ system S {
 describe("python event-sourced codec — optional scalar event fields", () => {
   it("guards every optional scalar on encode and decode", async () => {
     const files = await generateSystemFiles(FIXTURE);
-    const src = files.get("api/app/db/repositories/booking_repository.py") ?? "";
+    const src = pyFile(files, "api/app/db/repositories/booking_repository.py") ?? "";
     expect(src).toContain('"at": (None if ev.at is None else ev.at.isoformat())');
     expect(src).toContain('"day": (None if ev.day is None else ev.day.isoformat())');
     expect(src).toContain('"price": (None if ev.price is None else str(ev.price))');

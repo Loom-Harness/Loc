@@ -71,7 +71,7 @@ const BACKENDS: Backend[] = [
   },
   {
     platform: "python",
-    file: "d/app/domain/value_objects.py",
+    file: "d/app/orders/domain.py",
     // Confirmed = "Confirmed"  (StrEnum member value IS the wire value)
     present: /Confirmed\s*=\s*"Confirmed"/,
     reCased: /=\s*"confirmed"|=\s*"CONFIRMED"/,

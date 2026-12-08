@@ -27,7 +27,7 @@
 //           `Pattern.compile(...)` to a static field.
 //   elixir  `Regex`/`=~` are in Elixir's Kernel, nothing to import.
 //   python  the renderer writes `re` through a `ref()` marker, so every module
-//           that spells it (`app/http/wire_models.py` included) derives its own
+//           that spells it (`app/platform/http/wire_models.py` included) derives its own
 //           import; a missing one is ruff F821.
 //
 // The compile legs gate the imports; the `test e2e` block gates the wire

@@ -37,6 +37,7 @@ import { validateLoomModel } from "../../src/ir/validate/validate.js";
 import { dotnetPaths } from "../_helpers/dotnet-layout.js";
 import { generateSystemFilesUnchecked } from "../_helpers/generate.js";
 import { parseString } from "../_helpers/parse.js";
+import { pyFile } from "../_helpers/python-layout.js";
 import { platformSource } from "../fixtures/corpus/backends.js";
 
 /** Both contexts ride ONE deployable over ONE database, so this is not a
@@ -137,6 +138,10 @@ const BACKENDS: {
 ];
 
 function bySuffix(files: Map<string, string>, suffix: string): string {
+  if (suffix.endsWith(".py")) {
+    const py = pyFile(files, suffix);
+    if (py !== undefined) return py;
+  }
   const key = dotnetPaths(files, suffix)[0];
   if (!key) {
     throw new Error(`no generated file ending in ${suffix}; got:\n${[...files.keys()].join("\n")}`);

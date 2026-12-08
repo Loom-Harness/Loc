@@ -115,13 +115,14 @@ import {
   pyHistoryReaderName,
   renderPyHistoryMapper,
 } from "./emit/audit-history.js";
-import { paramPyType, requestPyType, responsePyType, wireModelRef } from "./emit/http-models.js";
+import { paramPyType, requestPyType, responsePyType, wireVoRef } from "./emit/http-models.js";
 import {
   createFieldConstraints,
   createFieldMessageValidator,
   createModelValidator,
   withFieldConstraint,
 } from "./emit/wire-constraints.js";
+import { authModule, PYM, vAgg, vRepo } from "./layout.js";
 import { PY_NUMERIC } from "./numeric-codec.js";
 import { type PyResponseUnion, pyResponsesKwarg } from "./openapi-responses-py.js";
 import { PY, pyIdType, pyVoOrEnum } from "./py-symbols.js";
@@ -150,19 +151,19 @@ export const PY_HTTP = {
   AsyncSession: pyRef("sqlalchemy.ext.asyncio", "AsyncSession"),
   JSON: pyRef("sqlalchemy", "JSON"),
   IntegrityError: pyRef("sqlalchemy.exc", "IntegrityError"),
-  get_session: pyRef("app.db.engine", "get_session"),
-  iso: pyRef("app.db.wire", "iso"),
-  make_dispatcher: pyRef("app.dispatch", "make_dispatcher"),
-  NoopDomainEventDispatcher: pyRef("app.domain.events", "NoopDomainEventDispatcher"),
-  AggregateNotFoundError: pyRef("app.domain.errors", "AggregateNotFoundError"),
-  ConcurrencyError: pyRef("app.domain.errors", "ConcurrencyError"),
-  User: pyRef("app.auth.user", "User"),
-  require_current_user: pyRef("app.auth.user", "require_current_user"),
-  AuditEntryListResponse: pyRef("app.audit.history", "AuditEntryListResponse"),
-  ProblemDetails: pyRef("app.http.problem", "ProblemDetails"),
-  problem: pyRef("app.http.problem", "problem"),
-  parse_if_match: pyRef("app.http.problem", "parse_if_match"),
-  record_domain_operation: pyRef("app.obs.metrics", "record_domain_operation"),
+  get_session: pyRef(PYM.dbEngine, "get_session"),
+  iso: pyRef(PYM.dbWire, "iso"),
+  make_dispatcher: pyRef(PYM.dispatch, "make_dispatcher"),
+  NoopDomainEventDispatcher: pyRef(PYM.events, "NoopDomainEventDispatcher"),
+  AggregateNotFoundError: pyRef(PYM.errors, "AggregateNotFoundError"),
+  ConcurrencyError: pyRef(PYM.errors, "ConcurrencyError"),
+  User: pyRef(authModule("user"), "User"),
+  require_current_user: pyRef(authModule("user"), "require_current_user"),
+  AuditEntryListResponse: pyRef(PYM.auditHistoryLog, "AuditEntryListResponse"),
+  ProblemDetails: pyRef(PYM.httpProblem, "ProblemDetails"),
+  problem: pyRef(PYM.httpProblem, "problem"),
+  parse_if_match: pyRef(PYM.httpProblem, "parse_if_match"),
+  record_domain_operation: pyRef(PYM.obsMetrics, "record_domain_operation"),
 } as const;
 const H = PY_HTTP;
 
@@ -173,18 +174,18 @@ export const PY_USER_BIND = `    current_user: ${H.User} = request.state.current
 /** `SessionDep = Annotated[AsyncSession, Depends(get_session)]`. */
 export const PY_SESSION_DEP = `SessionDep = ${H.Annotated}[${H.AsyncSession}, ${H.Depends}(${H.get_session})]`;
 
-/** The aggregate's domain class (`from app.domain.<agg> import <Agg>`). */
+/** The aggregate's domain class (`from <context>.domain import <Agg>`). */
 export function aggClassRef(name: string): string {
-  return pyRef(`app.domain.${snake(name)}`, name);
+  return pyRef(vAgg(name), name);
 }
 
 /** The aggregate's repository class. */
 export function repoClassRef(name: string): string {
-  return pyRef(`app.db.repositories.${snake(name)}_repository`, `${name}Repository`);
+  return pyRef(vRepo(name), `${name}Repository`);
 }
 
 // ---------------------------------------------------------------------------
-// Routes emission — `app/http/<snake(agg)>_routes.py`.  One APIRouter
+// Routes emission — `<api>/<aggregates>.py`.  One APIRouter
 // per aggregate with the canonical route set (parity with the Hono
 // routes file):
 //   POST   ""              → create (201, {id})           [hasCreate]
@@ -219,7 +220,7 @@ export function buildPyRoutesFile(
   repo: RepositoryIR | undefined,
   ctx: EnrichedBoundedContextIR,
   hasDispatch = false,
-  /** Non-hosted id targets branded in app/domain/ids.py (M-T4.4).  Unused
+  /** Non-hosted id targets branded in <context>/contracts.py (M-T4.4).  Unused
    *  since the id imports derive from the `ref()` markers the id spellings
    *  write (M-T9.84) — kept so the orchestrator's call shape is unchanged. */
   _extraIdNames: readonly string[] = [],
@@ -367,7 +368,7 @@ export function buildPyRoutesFile(
   );
 }
 
-/** `app.http.problem` names this routes file references. */
+/** `app.platform.http.problem` names this routes file references. */
 /** The repo method a MUTATION route loads through: `get_by_id_for_write` when
  *  the aggregate carries a `writeScopeFilter` (authorization — the
  *  write scope is narrower than the read scope), else `get_by_id` (byte-
@@ -663,7 +664,7 @@ export function requestFieldDecl(
         return `${slot ? `${slot}=` : ""}${renderPyExpr(a)}`;
       })
       .join(", ");
-    return `${base} = ${wireModelRef(defaultExpr.name, `${defaultExpr.name}Model`)}(${args})`;
+    return `${base} = ${wireVoRef(defaultExpr.name, `${defaultExpr.name}Model`)}(${args})`;
   }
   if (defaultExpr) return `${base} = ${renderPyExpr(defaultExpr)}`;
   const isOpt = optional || t.kind === "optional";
@@ -948,7 +949,7 @@ function byIdRoute(
   );
 }
 
-/** The `app.auth.user` accessor import the history path needs, or `null`.
+/** The `app.platform.auth.user` accessor import the history path needs, or `null`.
  *
  *  Two readers, two accessors (see the call site): the mapper's mask blocks
  *  take the non-raising `current_user`, the route's `requires` gate takes the

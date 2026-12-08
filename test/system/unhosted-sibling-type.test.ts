@@ -6,7 +6,7 @@
 // and declared neither:
 //
 //   node    domain/value-objects.ts empty → TS2306 "is not a module"
-//   python  app/domain/value_objects.py without Addr / Kind → mypy attr-defined
+//   python  app/<context>/contracts.py without Addr / Kind → mypy attr-defined
 //   java    no Kind.java / Addr.java → javac "cannot find symbol"
 //   .NET    no Domain/Enums/Kind.cs, Domain/ValueObjects/Addr.cs → CS0246
 //   elixir  clm_response.ex names Schemas.Kind / $ref Addr; neither module
@@ -20,6 +20,7 @@ import { describe, expect, it } from "vitest";
 import { dotnetPaths } from "../_helpers/dotnet-layout.js";
 import { generateSystemFiles } from "../_helpers/generate.js";
 import { nodeFile } from "../_helpers/node-layout.js";
+import { pyFile } from "../_helpers/python-layout.js";
 import { platformSource } from "../fixtures/corpus/backends.js";
 
 const src = (platform: string): string => `
@@ -45,6 +46,10 @@ system R {
 `;
 
 function bySuffix(files: Map<string, string>, suffix: string): string | undefined {
+  if (suffix.endsWith(".py")) {
+    const py = pyFile(files, suffix);
+    if (py !== undefined) return py;
+  }
   const key = dotnetPaths(files, suffix)[0];
   return key ? files.get(key) : undefined;
 }

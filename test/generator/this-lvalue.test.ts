@@ -28,7 +28,10 @@ import { beforeAll, describe, expect, it } from "vitest";
 import { isAggregate } from "../../src/language/generated/ast.js";
 import { printStructural } from "../../src/language/print/index.js";
 import { dotnetFile } from "../_helpers/dotnet-layout.js";
-import { generateSystemFilesOnBackends, parseString } from "../_helpers/index.js";
+import {
+  generateSystemFilesOnBackendsPyRoles as generateSystemFilesOnBackends,
+  parseString,
+} from "../_helpers/index.js";
 
 /** The whole point: the parameter and the field share a name. */
 const SHADOWED = `

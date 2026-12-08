@@ -15,7 +15,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
 import { dotnetPaths } from "../_helpers/dotnet-layout.js";
-import { generateSystemFiles } from "../_helpers/index.js";
+import { generateSystemFiles, generateSystemFilesPyRoles } from "../_helpers/index.js";
 import { nodeFile } from "../_helpers/node-layout.js";
 import { platformSource } from "../fixtures/corpus/backends.js";
 
@@ -200,7 +200,7 @@ describe("dotnet (Dapper): tenant-scoped fold", async () => {
 });
 
 describe("python: tenant-scoped fold", async () => {
-  const files = await generateSystemFiles(on("python"));
+  const files = await generateSystemFilesPyRoles(on("python"));
   const schema = file(files, "app/db/schema.py");
   const dispatch = file(files, "app/dispatch.py");
   const routes = file(files, "app/http/projections_routes.py");

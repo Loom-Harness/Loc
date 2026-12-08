@@ -12,7 +12,7 @@
 
 import { describe, expect, it } from "vitest";
 import { dotnetPaths } from "../_helpers/dotnet-layout.js";
-import { generateSystemFiles } from "../_helpers/index.js";
+import { generateSystemFilesPyRoles as generateSystemFiles } from "../_helpers/index.js";
 import type { Backend } from "../fixtures/corpus/backends.js";
 import { corpusSourceFor } from "../fixtures/corpus/harness.js";
 
@@ -45,7 +45,7 @@ describe("an id naming a NON-hosted sibling aggregate — the brand is declared 
     expect(file(files, "app/domain/ids.py")).toContain('PolId = NewType("PolId", str)');
     const ports = file(files, "app/domain/repository_ports.py");
     expect(ports).toContain("p: PolId");
-    expect(ports).toMatch(/^from app\.domain\.ids import .*\bPolId\b/m);
+    expect(ports).toMatch(/^from app\.(?:\w+\.contracts|kernel\.ids) import .*\bPolId\b/m);
   });
 
   it("dotnet: Domain/Ids/PolId.cs exists", async () => {

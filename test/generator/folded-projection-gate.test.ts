@@ -23,7 +23,7 @@
 
 import { describe, expect, it } from "vitest";
 import { dotnetFile } from "../_helpers/dotnet-layout.js";
-import { generateSystemFiles } from "../_helpers/index.js";
+import { generateSystemFilesPyRoles as generateSystemFiles } from "../_helpers/index.js";
 import { platformSource } from "../fixtures/corpus/backends.js";
 
 const system = (platform: string, gate: string) => `system Shop {

@@ -105,7 +105,7 @@ public System.Text.Json.JsonElement Meta { get; private set; } = default!;
 ```
 == python
 ```python
-# app/db/schema.py — SQLAlchemy mapped columns
+# app/<context>/models.py — SQLAlchemy mapped columns
 qty:         Mapped[int]      = mapped_column(Integer)
 big_qty:     Mapped[int]      = mapped_column(BigInteger)
 rate:        Mapped[Decimal]  = mapped_column(Numeric)
@@ -115,7 +115,7 @@ active:      Mapped[bool]     = mapped_column(Boolean)
 placed_at:   Mapped[datetime] = mapped_column(DateTime(timezone=True))
 external_id: Mapped[str]      = mapped_column(Uuid(as_uuid=False))
 meta:        Mapped[object]   = mapped_column(JSONB)
-# app/domain/order.py holds rate as float, total as Decimal, meta as object
+# app/<context>/domain.py holds rate as float, total as Decimal, meta as object
 ```
 == elixir
 ```elixir
@@ -215,7 +215,7 @@ public decimal Total { get; private set; } = default!;
 ```
 == python
 ```python
-# app/db/schema.py — Numeric(19, 4), unlike bare `Numeric` for decimal
+# app/<context>/models.py — Numeric(19, 4), unlike bare `Numeric` for decimal
 total: Mapped[Decimal] = mapped_column(Numeric(19, 4))
 ```
 == elixir
@@ -263,12 +263,12 @@ public record OrderResponse(double rate, String total, /* … */) {
 ```
 == python
 ```python
-# app/http/order_routes.py
+# app/<api>/<segment>.py
 class OrderResponse(BaseModel):
     rate: float
     total: str
 
-# app/db/wire.py — to_wire() calls money_str(root.total)
+# app/platform/db/wire.py — to_wire() calls money_str(root.total)
 def money_str(amount: Decimal) -> str:
     return format(amount.quantize(Decimal("1e-4"), rounding="ROUND_HALF_UP"), "f")
 ```
@@ -362,7 +362,7 @@ value.birthDate().toString()
 ```
 == python
 ```python
-# app/domain/patient.py
+# app/<context>/domain.py
 from datetime import date as CalendarDate
 def days_to_visit(self) -> int:
     return (((self._birth_date if self._next_visit is None else self._next_visit)) - (self._birth_date)).days
@@ -412,7 +412,7 @@ public boolean overdue() { return Duration.between(this.placedAt, Instant.now())
 ```
 == python
 ```python
-# app/domain/order.py — timedelta
+# app/<context>/domain.py — timedelta
 def due_at(self) -> datetime:
     return self._placed_at + timedelta(days=(3))
 def overdue(self) -> bool:
@@ -462,9 +462,9 @@ FileRef attachment;
 ```
 == python
 ```python
-# app/domain/file_ref.py
+# app/kernel/file_ref.py
 class FileRef(TypedDict): ...
-# app/db/schema.py
+# app/<context>/models.py
 attachment: Mapped[FileRef] = mapped_column(JSONB)
 ```
 == elixir
@@ -555,9 +555,9 @@ CustomerId customer;
 ```
 == python
 ```python
-# app/domain/order.py holds the wrapped id; the row column is a plain uuid string
+# app/<context>/domain.py holds the wrapped id; the row column is a plain uuid string
 customer: CustomerId
-# app/db/schema.py
+# app/<context>/models.py
 customer: Mapped[str] = mapped_column(Uuid(as_uuid=False))
 ```
 == elixir
@@ -807,11 +807,11 @@ public record Paged<T>(List<T> items, int page, int pageSize, int total, int tot
 ```
 == python
 ```python
-# app/domain/paging.py
+# app/kernel/paging.py
 @dataclass(frozen=True)
 class PagedResult[T]:
     items: list[T]; page: int; page_size: int; total: int; total_pages: int
-# app/http/order_routes.py — OrderPaged(BaseModel): items / page / pageSize / total / totalPages
+# app/<api>/<segment>.py — OrderPaged(BaseModel): items / page / pageSize / total / totalPages
 ```
 == elixir
 ```elixir
@@ -869,7 +869,7 @@ return httpCtx.json(orders.toWire(__found) as z.infer<typeof OrderResponse>, 200
 ```
 == python
 ```python
-# app/application/order_by_ref.py
+# app/<context>/service.py
 read_orders = __read_orders_hits[0] if __read_orders_hits else None
 __found = read_orders
 if __found is None:

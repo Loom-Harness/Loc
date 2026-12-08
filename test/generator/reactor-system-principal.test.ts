@@ -16,7 +16,8 @@
 import { describe, expect, it } from "vitest";
 import { dotnetPaths } from "../_helpers/dotnet-layout.js";
 import { honoProjectDirs, unboundSymbols } from "../_helpers/emitted-binding.js";
-import { generateSystemFiles } from "../_helpers/index.js";
+import { generateSystemFilesPyRoles as generateSystemFiles } from "../_helpers/index.js";
+import { pyFile } from "../_helpers/python-layout.js";
 import { platformSource } from "../fixtures/corpus/backends.js";
 
 const system = (platform: string, gate: string) => `
@@ -105,12 +106,12 @@ describe("reactor binds the system principal (ruling D1)", () => {
   it("python: binds `system_principal()` and KEEPS the operation's gate", async () => {
     const d = await file("python", "app/dispatch.py");
     expect(d).toContain("    current_user = system_principal()");
-    expect(d).toContain("from app.auth.user import system_principal");
+    expect(d).toContain("from app.platform.auth.user import system_principal");
     // The gate the route enforces is enforced here too — it was dropped before.
     expect(d).toContain(
       'raise ForbiddenError("Forbidden: currentUser.isSystem || currentUser.permissions.contains(permissions.close)")',
     );
-    expect(d).toContain("from app.domain.errors import ForbiddenError");
+    expect(d).toContain("from app.kernel.errors import ForbiddenError");
   });
 
   it("python, `tenantRegistry` tenancy: `system_principal_for()` returns a flat User", async () => {
@@ -132,7 +133,7 @@ system S {
   resource st { for: Acc, kind: state, use: primary }
   deployable api { platform: python, contexts: [Acc], dataSources: [st], port: 3000, auth: required }
 }`);
-    const u = files.get("api/app/auth/user.py") ?? "";
+    const u = pyFile(files, "api/app/auth/user.py") ?? "";
     expect(u).toContain("def system_principal_for(origin: Mapping[str, object] | None) -> User:");
     expect(u).toContain("    return User(");
     // Absence check: the principal carries no hierarchy path.

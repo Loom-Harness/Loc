@@ -2,7 +2,7 @@ import { Metrics } from "../../_obs/metrics.js";
 
 // ---------------------------------------------------------------------------
 // Prometheus HTTP metrics for the .NET backend — the catalog-driven sibling
-// of Hono's `obs/metrics.ts` and Python's `app/obs/metrics.py`.
+// of Hono's `obs/metrics.ts` and Python's `app/platform/obs/metrics.py`.
 //
 // prometheus-net is the de-facto Prometheus client for ASP.NET Core: its
 // `Metrics.CreateCounter/CreateHistogram` register on the default registry,

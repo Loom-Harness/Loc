@@ -178,7 +178,7 @@ const WAIVERS: Record<string, Waiver> = {
   "src/platform/hono/shared/context-barrels.ts#renderContextBarrels$5": DECLARES_OWN,
   "src/platform/hono/shared/context-barrels.ts#renderContextBarrels$6": DECLARES_OWN,
   "src/platform/hono/shared/emit.ts#generateTypeScriptForContexts": DECLARES_OWN,
-  "src/generator/python/emit/value-objects.ts#renderPyEnumsAndValueObjects": DECLARES_OWN,
+  "src/generator/python/index.ts#generatePythonForContexts": ALL_CONTEXTS,
   "src/generator/java/index.ts#emitProjectFromContexts": DECLARES_OWN,
   "src/generator/dotnet/context-scaffolding-emit.ts#emitEnums": DECLARES_OWN,
   "src/generator/java/index.ts#emitProjectFromContexts$2": ALL_CONTEXTS,

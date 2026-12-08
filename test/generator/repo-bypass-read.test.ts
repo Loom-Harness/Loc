@@ -15,7 +15,10 @@ import { fileURLToPath } from "node:url";
 import { beforeAll, describe, expect, it } from "vitest";
 import { dotnetPaths } from "../_helpers/dotnet-layout.js";
 import { ectoScope } from "../_helpers/ecto-scope.js";
-import { generateSystemFiles, generateSystemFilesOnBackends } from "../_helpers/index.js";
+import {
+  generateSystemFilesPyRoles as generateSystemFiles,
+  generateSystemFilesOnBackendsPyRoles as generateSystemFilesOnBackends,
+} from "../_helpers/index.js";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const FIXTURE = path.join(here, "..", "e2e", "fixtures", "elixir-vanilla-build", "key-lookup.ddd");

@@ -175,7 +175,7 @@ const OP_DETAIL: Record<Platform, { file: string; at: RegExp }> = {
     at: /ForbiddenError\("(Forbidden: currentUser\.level > 2)"\)/,
   },
   python: {
-    file: "http/item_routes.py",
+    file: "a/items.py",
     at: /ForbiddenError\("(Forbidden: currentUser\.level > 2)"\)/,
   },
   dotnet: {
@@ -277,7 +277,7 @@ const SITES_401: Record<Platform, { authFile: string; mustContain: string[] }> =
     ],
   },
   python: {
-    authFile: "auth/middleware.py",
+    authFile: "host/auth_middleware.py",
     mustContain: [
       '"title": "Unauthorized"',
       `headers={"WWW-Authenticate": 'Bearer realm="api", error="invalid_token"'}`,
@@ -326,7 +326,7 @@ const FIND_DETAIL: Record<Platform, { file: string; at: RegExp }> = {
     at: /ForbiddenError\("(Forbidden: find byId)"\)/,
   },
   python: {
-    file: "http/item_routes.py",
+    file: "a/items.py",
     at: /ForbiddenError\("(Forbidden: find byId)"\)/,
   },
   dotnet: {

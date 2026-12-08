@@ -1,5 +1,5 @@
 // ---------------------------------------------------------------------------
-// `app/domain/numeric.py` — cross-backend numeric semantics for the Python
+// `app/kernel/numeric.py` — cross-backend numeric semantics for the Python
 // backend.
 //
 // THREE cross-backend divergences live here — two about INTEGER division, one
@@ -38,6 +38,7 @@
 // ---------------------------------------------------------------------------
 
 import { pyRef } from "../../_imports/python.js";
+import { PY_FILES, PYM } from "../layout.js";
 import type { PyOutputMap } from "../py-output.js";
 
 /** The generated helper module.  Value-restricted TypeVar (not `float`) so
@@ -96,8 +97,8 @@ def present_order(a: Decimal | float | None, op: str, b: Decimal | float | None)
     return a >= b
 `;
 
-const HELPER_PATH = "app/domain/numeric.py";
-const NUMERIC_MODULE = "app.domain.numeric";
+const HELPER_PATH = PY_FILES.numeric;
+const NUMERIC_MODULE = PYM.numeric;
 
 /** A call to one of this module's helpers, as the renderer writes it — a
  *  `ref()` marker, so the import is derived from the call. */
@@ -105,7 +106,7 @@ export function numericHelper(name: "trunc_mod" | "trunc_div" | "present_order")
   return pyRef(NUMERIC_MODULE, name);
 }
 
-/** Emit `app/domain/numeric.py` when some module referenced one of its helpers
+/** Emit `app/kernel/numeric.py` when some module referenced one of its helpers
  *  — a no-op when nothing in the project uses `%`, `divTrunc` or an absent-aware
  *  ordering.  Runs after every module has been written. */
 export function emitNumericHelpers(out: PyOutputMap): void {

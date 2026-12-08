@@ -4,6 +4,7 @@ import { operationBodyUsesCurrentUser } from "../../ir/util/op-gates.js";
 import { lines } from "../../util/code-builder.js";
 import { pythonIdent, snake } from "../../util/naming.js";
 import { spellMarkers } from "../_imports/symbol.js";
+import { authModule, contextFiles, PYM, vAgg, vIds, vVo } from "./layout.js";
 import { emptyPyTypeImports, visitPyTypeImports } from "./py-type-imports.js";
 import { renderPyType } from "./render-expr.js";
 
@@ -27,7 +28,7 @@ import { renderPyType } from "./render-expr.js";
 // never succeeds silently.
 //
 //   * one MODULE per aggregate with an extern op:
-//       `app/domain/extern/<agg>_extern.py` — one `def <op>(<agg>, …)` per
+//       `<context>/extern/<agg>_extern.py` — one `def <op>(<agg>, …)` per
 //       extern op, each raising `NotImplementedError` until filled in.  It
 //       carries the `loom:scaffold-once` marker so `ddd generate system`
 //       re-runs PRESERVE the user's filled-in implementation (see
@@ -50,14 +51,8 @@ export function aggHasExternOp(agg: AggregateIR): boolean {
   return externOpsOf(agg).length > 0;
 }
 
-/** The user-owned hook module path (`out.set` key, minus the project prefix).
- *  DETERMINISTIC and stable forever — a rename orphans the user's code. */
-export function externHookModulePath(aggName: string): string {
-  return `app/domain/extern/${snake(aggName)}_extern.py`;
-}
-
 /** The name the aggregate imports the hook module under
- *  (`from app.domain.extern import <agg>_extern`). */
+ *  (`from <context>.extern import <agg>_extern`). */
 export function externHookModuleName(aggName: string): string {
   return `${snake(aggName)}_extern`;
 }
@@ -76,7 +71,7 @@ export function externHookCall(aggName: string, op: OperationIR): string {
 /** Build the scaffold-once user-owned hook module for an aggregate that
  *  declares at least one extern op, or `null` when it has none (byte-identical
  *  output for the common case). */
-export function buildPyExternHookModule(agg: AggregateIR): string | null {
+export function buildPyExternHookModule(agg: AggregateIR, ctxName: string): string | null {
   const ops = externOpsOf(agg);
   if (ops.length === 0) return null;
 
@@ -109,7 +104,7 @@ export function buildPyExternHookModule(agg: AggregateIR): string | null {
       `def ${pythonIdent(op.name)}(${params}) -> ${ret}:`,
       "    raise ExternNotImplementedError(",
       `        "extern operation '${op.name}' on ${agg.name} is not implemented — "`,
-      `        "write its body in ${externHookModulePath(agg.name)}"`,
+      `        "write its body in ${contextFiles(ctxName).extern(agg.name)}"`,
       "    )",
     );
   });
@@ -130,17 +125,13 @@ export function buildPyExternHookModule(agg: AggregateIR): string | null {
     "",
     "from typing import TYPE_CHECKING",
     "",
-    "from app.domain.errors import ExternNotImplementedError",
+    `from ${PYM.errors} import ExternNotImplementedError`,
     "",
     "if TYPE_CHECKING:",
-    usesUser ? "    from app.auth.user import User" : null,
-    `    from app.domain.${snake(agg.name)} import ${agg.name}`,
-    idNames.length > 0
-      ? `    from app.domain.ids import ${idNames.map((n) => `${n}Id`).join(", ")}`
-      : null,
-    voEnumNames.length > 0
-      ? `    from app.domain.value_objects import ${voEnumNames.join(", ")}`
-      : null,
+    usesUser ? `    from ${authModule("user")} import User` : null,
+    `    from ${vAgg(agg.name)} import ${agg.name}`,
+    ...idNames.map((n) => `    from ${vIds(n)} import ${n}Id`),
+    ...voEnumNames.map((n) => `    from ${vVo(n)} import ${n}`),
     "",
     "",
     fns.join("\n\n\n"),

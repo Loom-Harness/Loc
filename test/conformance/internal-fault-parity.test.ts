@@ -302,12 +302,12 @@ const FLOOR: Record<(typeof PLATFORMS)[number], FileAssertion[]> = {
   python: [
     {
       why: "the catch-all Exception handler",
-      file: /app\/http\/problem\.py$/,
+      file: /app\/platform\/http\/problem\.py$/,
       shape: /@app\.exception_handler\(Exception\)/,
     },
     {
       why: "the sanitized 500 it sends",
-      file: /app\/http\/problem\.py$/,
+      file: /app\/platform\/http\/problem\.py$/,
       shape: /problem\(\s*request,\s*500,\s*"Internal Server Error",\s*"internal",/,
     },
     {

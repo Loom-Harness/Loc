@@ -110,14 +110,14 @@ public class Registration {
 `FeeQuote.java` / `Transfer.java` are static utility classes with a private constructor.
 == python
 ```python
-# app/domain/services/registration.py — reading: the repository port is a parameter
-from app.domain.repository_ports import AccountRepositoryPort
+# app/<context>/domain.py — reading: the repository port is a parameter
+from app.<context>.domain import AccountRepositoryPort
 
 async def is_holder_free(accounts: AccountRepositoryPort, holder: str) -> bool:
     return ((lambda __r: __r[0] if __r else None)(await accounts.run_find_all_by_accounts_by_holder(holder))) is None
 ```
 ```python
-# app/domain/services/transfer.py — mutating: bare module functions, no class, no self
+# app/<context>/domain.py — mutating: bare module functions, no class, no self
 def run(source: Account, dest: Account, amount: Money) -> None:
     source.withdraw(amount)
     dest.deposit(amount)
@@ -249,7 +249,7 @@ private void seedDefault(Set<String> requested) {
 ```
 == python
 ```python
-# app/db/seed.py
+# app/host/seed.py
 async def _seed_default(session: AsyncSession, requested: set[str]) -> None:
     if not _dataset_enabled("default", requested):
         return
@@ -305,7 +305,7 @@ jdbc.execute("INSERT INTO \"catalog\".\"widgets\" (\"id\", \"name\", \"size\", \
 ```
 == python
 ```python
-# app/db/seed.py
+# app/host/seed.py
 await (await session.connection()).exec_driver_sql("INSERT INTO \"catalog\".\"widgets\" (\"id\", \"name\", \"size\", \"tier\") VALUES ('11111111-1111-1111-1111-111111111111', 'Anchor', 4, 'Free')")
 ```
 == elixir

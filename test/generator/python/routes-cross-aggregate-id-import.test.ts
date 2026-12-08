@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../../_helpers/generate.js";
+import { pyFile } from "../../_helpers/python-layout.js";
 
 // Regression: an operation whose param is a cross-aggregate `X id` emits
 // `XId(...)` in the FastAPI route, so the route must import `XId`. The import
@@ -32,12 +33,12 @@ system S {
 describe("python routes — cross-aggregate operation-param id import", () => {
   it("imports the foreign id type referenced only through an operation param", async () => {
     const files = await generateSystemFiles(SRC);
-    const routes = files.get("api/app/http/order_routes.py");
+    const routes = pyFile(files, "api/app/http/order_routes.py");
     expect(routes, "order_routes.py should be emitted").toBeDefined();
     // The op body wraps the param as ProductId(...) — that reference must be imported.
     expect(routes).toMatch(/ProductId\(/);
     expect(routes, "ProductId referenced but not imported (NameError at runtime)").toMatch(
-      /from app\.domain\.ids import[^\n]*\bProductId\b/,
+      /from app\.\w+\.contracts import[^\n]*\bProductId\b/,
     );
   });
 });

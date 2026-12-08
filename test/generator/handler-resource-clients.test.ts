@@ -27,7 +27,8 @@
 // /warnaserror / gradle testClasses / ruff + mypy --strict / mix compile.
 import { describe, expect, it } from "vitest";
 import { dotnetPaths } from "../_helpers/dotnet-layout.js";
-import { generateSystemFiles } from "../_helpers/generate.js";
+import { generateSystemFilesPyRoles as generateSystemFiles } from "../_helpers/generate.js";
+import { pyFunction } from "../_helpers/python-layout.js";
 import { platformSource } from "../fixtures/corpus/backends.js";
 
 const src = (platform: string): string => `
@@ -160,12 +161,13 @@ system Plain {
   it("python: the handler module imports every `<resource>_<verb>` helper it awaits", async () => {
     const files = await generateSystemFiles(src("python"));
     const cmd = fileEndingWith(files, "app/application/archive_order.py");
-    expect(cmd).toContain("from app.resources.s3 import sales_files_put");
-    expect(cmd).toContain("from app.resources.rabbitmq import sales_jobs_enqueue");
-    expect(cmd).toContain("from app.resources.smtp import mail_send");
+    expect(cmd).toMatch(/from app\.platform\.resources\.s3 import [^\n]*\bsales_files_put\b/);
+    expect(cmd).toContain("from app.platform.resources.rabbitmq import sales_jobs_enqueue");
+    expect(cmd).toContain("from app.platform.resources.smtp import mail_send");
     expect(cmd).toContain("await sales_files_put(");
-    const qry = fileEndingWith(files, "app/application/peek_archive.py");
-    expect(qry).toContain("from app.resources.s3 import sales_files_get");
+    const service = fileEndingWith(files, "app/application/peek_archive.py");
+    expect(service).toContain("from app.platform.resources.s3 import sales_files_get");
+    const qry = pyFunction(service, "peek_archive");
     // The command leg's verbs must NOT leak into the query leg's imports —
     // ruff F401 would fail the generated project.
     expect(qry).not.toContain("sales_jobs_enqueue");

@@ -17,7 +17,7 @@ import { inlineDapperScope } from "../_helpers/dapper-scope.js";
 import { dotnetFile } from "../_helpers/dotnet-layout.js";
 import { inlineDrizzleScope } from "../_helpers/drizzle-scope.js";
 import { ectoScope } from "../_helpers/ecto-scope.js";
-import { generateSystemFiles } from "../_helpers/index.js";
+import { generateSystemFilesPyRoles as generateSystemFiles } from "../_helpers/index.js";
 import { platformSource } from "../fixtures/corpus/backends.js";
 
 const source = (platform: string): string => `

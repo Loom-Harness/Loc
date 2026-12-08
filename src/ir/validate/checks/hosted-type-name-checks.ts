@@ -4,7 +4,7 @@
 //
 // A deployable generates ONE project for every context it hosts, and every
 // backend lays the domain types of that project out in a flat, per-kind
-// namespace: `Domain/Enums/Status.cs`, `domain/order.ts`, `app/domain/order.py`,
+// namespace: `Domain/Enums/Status.cs`, `domain/order.ts`, `app/<context>/domain.py`,
 // a single `value-objects.ts` / `events.py` module.  Two hosted contexts that
 // each declare an `aggregate Order`, a `valueobject Money`, an `enum Status`,
 // an `event Done`, a `workflow place`, a handler or a payload therefore write the same output path (java / .NET refuse

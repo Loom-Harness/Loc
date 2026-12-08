@@ -34,7 +34,7 @@
 import { describe, expect, it } from "vitest";
 import { errorStatuses, UNPROCESSABLE_ENTITY } from "../../src/ir/util/openapi-errors.js";
 import { dotnetPaths } from "../_helpers/dotnet-layout.js";
-import { generateSystemFiles } from "../_helpers/generate.js";
+import { generateSystemFilesPyRoles as generateSystemFiles } from "../_helpers/generate.js";
 import { platformSource } from "../fixtures/corpus/backends.js";
 
 const src = (platform: string): string => `

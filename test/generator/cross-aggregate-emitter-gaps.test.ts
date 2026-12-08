@@ -28,10 +28,15 @@
 import { describe, expect, it } from "vitest";
 import { dotnetPaths } from "../_helpers/dotnet-layout.js";
 import { generateSystemFiles } from "../_helpers/generate.js";
+import { pyFile } from "../_helpers/python-layout.js";
 import { platformSource } from "../fixtures/corpus/backends.js";
 import { generateCorpusCase } from "../fixtures/corpus/harness.js";
 
 function fileEndingWith(files: Map<string, string>, suffix: string): string {
+  if (suffix.endsWith(".py")) {
+    const py = pyFile(files, suffix);
+    if (py !== undefined) return py;
+  }
   const hitPath = dotnetPaths(files, suffix)[0];
   const hit = hitPath === undefined ? undefined : ([hitPath, files.get(hitPath)!] as const);
   expect(hit, `no emitted file ends with ${suffix} — the probe is stale`).toBeDefined();
@@ -112,7 +117,7 @@ describe("A — a unit-test body may name a second aggregate", () => {
 
   it("python imports the sibling aggregate from its own module", async () => {
     const src = fileEndingWith(await generateSystemFiles(SIBLING("python")), "tests/test_dock.py");
-    expect(src).toContain("from app.domain.ship import Ship");
+    expect(src).toMatch(/from app\.\w+\.domain import [^\n]*\bShip\b/);
     expect(src).toContain("Ship.create(");
   });
 
@@ -275,11 +280,11 @@ describe("B — a cross-context value object hydrates from its flattened columns
     expect(src).toContain("berth=Berth(ShipId(row.berth_ship), row.berth_position)");
     // …and the brand it now spells is imported (the sibling-context branch of
     // `valueObjectPool`, unobservable until this hydrate was fixed).
-    expect(src).toContain("from app.domain.ids import DockId, ShipId");
+    expect(src).toMatch(/from app\.\w+\.contracts import [^\n]*\bShipId\b/);
   });
 
   it("the flattened columns it reads are the ones the schema declares", async () => {
-    const schema = fileEndingWith(await generateSystemFiles(CROSS_CONTEXT), "db/schema.py");
+    const schema = fileEndingWith(await generateSystemFiles(CROSS_CONTEXT), "app/db/schema.py");
     expect(schema).toContain("berth_ship");
     expect(schema).toContain("berth_position");
     expect(schema).not.toMatch(/^\s*berth:\s/m);

@@ -33,6 +33,7 @@ import { dotnetPaths } from "../_helpers/dotnet-layout.js";
 import { elixirDocumentedOperations } from "../_helpers/elixir-openapi-ops.js";
 import { generateSystemFiles } from "../_helpers/generate.js";
 import { javaDocumentedRoutes, javaRequiredSets } from "../_helpers/java-openapi-annotations.js";
+import { pyFile } from "../_helpers/python-layout.js";
 import { platformSource } from "../fixtures/corpus/backends.js";
 
 const SOURCE = (platform: string): string => `
@@ -97,6 +98,10 @@ async function files(platform: string): Promise<Map<string, string>> {
 }
 
 function fileEnding(out: Map<string, string>, suffix: string): string {
+  if (suffix.endsWith(".py")) {
+    const py = pyFile(out, suffix);
+    if (py !== undefined) return py;
+  }
   const key = dotnetPaths(out, suffix)[0];
   if (!key) throw new Error(`no emitted file ends with ${suffix}`);
   return out.get(key)!;
@@ -144,7 +149,7 @@ function fromNode(out: Map<string, string>): Published {
 }
 
 function fromPython(out: Map<string, string>): Published {
-  const src = fileEnding(out, "app/http/problem.py");
+  const src = fileEnding(out, "app/platform/http/problem.py");
   const routes = fileEnding(out, "app/http/order_routes.py");
   // Each body is a `DeclaredSchema` model carrying its JSON schema; the route
   // names the models in its own `responses=`.

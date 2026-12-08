@@ -25,6 +25,7 @@
 
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../../_helpers/generate.js";
+import { pyFile, pyHas } from "../../_helpers/python-layout.js";
 
 /** Every alias `wireFieldType` can return. Kept as literals rather than
  *  imported from the emitter so the test states the contract independently of
@@ -85,11 +86,11 @@ system S {
 }
 `;
 
-/** The alias names a module imports from `app.http.wire_models`. */
+/** The alias names a module imports from the wire primitives module. */
 function importedAliases(source: string): Set<string> {
   const out = new Set<string>();
   for (const line of source.split("\n")) {
-    const m = /^from app\.http\.wire_models import (.+)$/.exec(line.trim());
+    const m = /^from app\.platform\.http\.wire_models import (.+)$/.exec(line.trim());
     if (!m) continue;
     for (const part of (m[1] as string).split(",")) {
       out.add((part.split(" as ")[0] as string).trim());
@@ -103,14 +104,14 @@ describe("a wire alias is never referenced without its import", () => {
     const files = await generateSystemFiles(src);
     const offenders: string[] = [];
     for (const [path, content] of files) {
-      // `wire_models.py` is where the aliases are DEFINED.
+      // The wire primitives module is where the aliases are DEFINED.
       if (!path.endsWith(".py") || path.endsWith("wire_models.py")) continue;
       const imported = importedAliases(content);
       // Drop the import lines themselves before scanning, so naming an alias
       // in its own import does not count as a reference.
       const body = content
         .split("\n")
-        .filter((l) => !/^from app\.http\.wire_models import /.test(l.trim()))
+        .filter((l) => !/^from app\.platform\.http\.wire_models import /.test(l.trim()))
         .join("\n");
       for (const alias of WIRE_ALIASES) {
         if (new RegExp(`\\b${alias}\\b`).test(body) && !imported.has(alias)) {
@@ -140,9 +141,11 @@ describe("a wire alias is never referenced without its import", () => {
     // stops routing its imports through `wireModelImport` fails HERE, with the
     // reason, rather than in the opt-in corpus tier hours later.
     const files = await generateSystemFiles(src);
-    const key = [...files.keys()].find((k) => k.endsWith("app/http/query_projections_routes.py"));
+    const key = pyHas(files, "app/http/query_projections_routes.py")
+      ? "app/http/query_projections_routes.py"
+      : undefined;
     expect(key, "the query-projection module is not emitted").toBeDefined();
-    const mod = files.get(key as string) as string;
-    expect(mod).toMatch(/^from app\.http\.wire_models import .*\bInt32\b/m);
+    const mod = pyFile(files, key!) as string;
+    expect(mod).toMatch(/^from app\.platform\.http\.wire_models import .*\bInt32\b/m);
   });
 });

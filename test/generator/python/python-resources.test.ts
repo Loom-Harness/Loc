@@ -3,6 +3,7 @@ import * as path from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../../_helpers/generate.js";
+import { pyFile } from "../../_helpers/python-layout.js";
 
 // ---------------------------------------------------------------------------
 // Python backend — resource verb clients (F1, resources.md).  A
@@ -27,16 +28,16 @@ async function build() {
 describe("python resource verb clients", () => {
   it("emits one async client module per sourceType the deployable wires", async () => {
     const files = await build();
-    const s3 = files.get("api/app/resources/s3.py")!;
+    const s3 = pyFile(files, "api/app/resources/s3.py")!;
     expect(s3).toContain("import boto3");
     expect(s3).toContain("async def sales_files_put(key: str, body: object) -> None:");
     expect(s3).toContain("async def sales_files_get(key: str) -> object | None:");
     expect(s3).toContain("async def sales_files_signed_url(key: str) -> str:");
-    const mq = files.get("api/app/resources/rabbitmq.py")!;
+    const mq = pyFile(files, "api/app/resources/rabbitmq.py")!;
     expect(mq).toContain("import aio_pika");
     expect(mq).toContain("async def sales_jobs_enqueue(message: object) -> None:");
     expect(mq).toContain("async def sales_jobs_publish(topic: str, message: object) -> None:");
-    const api = files.get("api/app/resources/rest_api.py")!;
+    const api = pyFile(files, "api/app/resources/rest_api.py")!;
     expect(api).toContain("import httpx");
     expect(api).toContain("async def sales_api_get(path: str) -> object:");
     expect(api).toContain("async def sales_api_post(path: str, body: object) -> object:");
@@ -44,10 +45,12 @@ describe("python resource verb clients", () => {
 
   it("the workflow imports + awaits the verb helpers (no NotImplementedError)", async () => {
     const files = await build();
-    const wf = files.get("api/app/http/workflows_routes.py")!;
-    expect(wf).toContain("from app.resources.s3 import sales_files_get, sales_files_put");
-    expect(wf).toContain("from app.resources.rabbitmq import sales_jobs_enqueue");
-    expect(wf).toContain("from app.resources.rest_api import sales_api_get, sales_api_post");
+    const wf = pyFile(files, "api/app/http/workflows_routes.py")!;
+    expect(wf).toContain("from app.platform.resources.s3 import sales_files_get, sales_files_put");
+    expect(wf).toContain("from app.platform.resources.rabbitmq import sales_jobs_enqueue");
+    expect(wf).toContain(
+      "from app.platform.resources.rest_api import sales_api_get, sales_api_post",
+    );
     expect(wf).toContain('await sales_files_put("orders/" + name, name)');
     expect(wf).toContain("await sales_jobs_enqueue(name)");
     expect(wf).toContain('await sales_api_get("/rate")');

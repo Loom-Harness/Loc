@@ -3,6 +3,7 @@ import * as path from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../../_helpers/generate.js";
+import { pyFile } from "../../_helpers/python-layout.js";
 
 // ---------------------------------------------------------------------------
 // Python backend — `when` state gate (F4, criterion.md use site 2).  A
@@ -27,8 +28,8 @@ async function build() {
 describe("python when gate + can-query", () => {
   it("injects the DisallowedError state gate before the operation body", async () => {
     const files = await build();
-    const routes = files.get("api/app/http/order_routes.py")!;
-    expect(routes).toContain("from app.domain.errors import DisallowedError");
+    const routes = pyFile(files, "api/app/http/order_routes.py")!;
+    expect(routes).toContain("from app.kernel.errors import DisallowedError");
     expect(routes).toContain('if not (found.status == "Draft"):');
     expect(routes).toContain(
       "raise DisallowedError(\"operation 'submit' is not allowed in the current state of Order.\")",
@@ -40,7 +41,7 @@ describe("python when gate + can-query", () => {
 
   it("emits the side-effect-free can_<op> companion returning { allowed }", async () => {
     const files = await build();
-    const routes = files.get("api/app/http/order_routes.py")!;
+    const routes = pyFile(files, "api/app/http/order_routes.py")!;
     expect(routes).toContain("class CanResponse(BaseModel):");
     expect(routes).toContain("    allowed: bool");
     expect(routes).toContain(
@@ -59,7 +60,7 @@ describe("python when gate + can-query", () => {
 
   it("maps DisallowedError to a 409 Disallowed problem response in the app", async () => {
     const files = await build();
-    const problem = files.get("api/app/http/problem.py")!;
+    const problem = pyFile(files, "api/app/http/problem.py")!;
     expect(problem).toContain("DisallowedError");
     expect(problem).toContain("@app.exception_handler(DisallowedError)");
     // RS-17 — the 7807 title is the ERROR NAME (`errorTitle` humanises
@@ -69,7 +70,7 @@ describe("python when gate + can-query", () => {
     expect(problem).toContain(
       'return problem(request, 409, "Disallowed", str(err), code="problem.state-gate", params=_type_params(request))',
     );
-    const errors = files.get("api/app/domain/errors.py")!;
+    const errors = pyFile(files, "api/app/domain/errors.py")!;
     expect(errors).toContain("class DisallowedError(Exception):");
   });
 });

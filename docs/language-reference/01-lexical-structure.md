@@ -83,17 +83,13 @@ Such a name is refused at validation with `loom.reserved-type-name`, on every pl
 
 ```ddd
 context Shop {
-  aggregate Errors with crudish { path: string }    // error: loom.reserved-type-name
-  aggregate ErrorLog with crudish { path: string }  // fine
+  aggregate Schema with crudish { path: string }    // error: loom.reserved-type-name
+  aggregate SchemaLog with crudish { path: string } // fine
   aggregate Request with crudish { path: string }   // fine: the python routes alias FastAPI's Request
 }
 ```
 
-With the refusal ignored, `aggregate Errors` on python would be written to `app/domain/errors.py`, the generated module of the domain errors, and generation stops:
-
-```text
-[generator/python/index] two producers wrote different content to the same output path "app/domain/errors.py"
-```
+With the refusal ignored, `aggregate Schema` on node would be written to `<context>/schema.ts`, the generated Drizzle schema module of its context, and generation stops with a `two producers wrote different content to the same output path` error.
 
 The table of refused names, each with its category, the targets and what binds it there, is `src/util/reserved-type-names.ts`. Its categories:
 

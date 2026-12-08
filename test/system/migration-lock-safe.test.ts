@@ -25,6 +25,7 @@ import {
 } from "../../src/system/migration-chain.js";
 import { dotnetFile } from "../_helpers/dotnet-layout.js";
 import { generateSystemFiles, recordChain } from "../_helpers/generate.js";
+import { pyFile } from "../_helpers/python-layout.js";
 import { platformSource } from "../fixtures/corpus/backends.js";
 
 const shop = (platform: string, v2: boolean, backfill = "Order.priority = 1") => `system Market {
@@ -367,7 +368,7 @@ describe("the boot runners apply a no-transaction unit outside a transaction", (
     const files = await generateSystemFiles(shop("python", true), {
       migrationChain: await recordChain([shop("python", false), shop("python", true)]),
     });
-    const runner = files.get("api/app/db/migrate.py")!;
+    const runner = pyFile(files, "api/app/db/migrate.py")!;
     expect(runner).toContain(`_NO_TRANSACTION = "-- migrate:no-transaction"`);
     expect(runner).toMatch(
       /if not _in_transaction\(sql\):\n\s+async with target\.connect\(\) as raw:\n\s+conn = await raw\.execution_options\(isolation_level="AUTOCOMMIT"\)/,

@@ -43,7 +43,7 @@ import { describe, expect, it } from "vitest";
 import { enrichLoomModel } from "../../src/ir/enrich/enrichments.js";
 import { lowerModel, mergeLoomModels } from "../../src/ir/lower/lower.js";
 import { dotnetPaths } from "../_helpers/dotnet-layout.js";
-import { generateSystemFilesOnBackends } from "../_helpers/generate.js";
+import { generateSystemFilesOnBackendsPyRoles as generateSystemFilesOnBackends } from "../_helpers/generate.js";
 import { parseValid } from "../_helpers/parse.js";
 
 /** `Money` lives in `context Alpha`; `Payment` in `context Beta` references it.
@@ -233,7 +233,7 @@ describe("the backends with a shared value-object module import it where it is u
   it("python: the consuming aggregate's domain module imports the VO class", async () => {
     const payment = await emitted("api_py/app/domain/payment.py");
     expect(payment).toContain("paid: Money");
-    expect(payment).toContain("from app.domain.value_objects import Money");
+    expect(payment).toMatch(/from app\.\w+\.(?:contracts|domain) import [^\n]*\bMoney\b/);
   });
 
   it("python: the route module aliases the VO wire model it annotates with", async () => {

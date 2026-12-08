@@ -1345,6 +1345,30 @@ export const CLASSIFICATIONS: Record<string, ThrowClassification> = {
       "Exhaustive switch over the authz-filter kind union with a `never` default; TypeScript guarantees every variant has an arm. (src/generator/python/find-predicate.ts:313-315)",
   },
 
+  "src/generator/python/layout.ts#<module>": {
+    invariant:
+      "A row marker is only written for a class a models module declared first (models are emitted before every module that names a row).",
+  },
+  "src/generator/python/layout.ts#<module>$2": {
+    invariant:
+      "The owner table is built from the same hosted contexts every emitter iterates; a name that no hosted context declares is an emitter-side bug, not reachable from valid IR.",
+  },
+  "src/generator/python/layout.ts#<module>$3": {
+    invariant:
+      "Virtual module kinds are the closed set the layout's own builders mint; no .ddd input produces another.",
+  },
+  "src/generator/python/layout.ts#contextOfAggregate": {
+    invariant:
+      "The owner table is built from the same hosted contexts every emitter iterates; a name that no hosted context declares is an emitter-side bug, not reachable from valid IR.",
+  },
+  "src/generator/python/layout.ts#contextOfHandler": {
+    invariant:
+      "The owner table is built from the same hosted contexts every emitter iterates; a name that no hosted context declares is an emitter-side bug, not reachable from valid IR.",
+  },
+  "src/generator/python/layout.ts#declareRows": {
+    invariant:
+      "Row classes are named after their aggregate and part, which are unique across the deployable's contexts (cross-context name uniqueness is validated), so no two models modules declare one.",
+  },
   "src/generator/python/py-columns.ts#columnsFor": {
     guardedBy: [
       "loom.generic-position",
@@ -1358,6 +1382,10 @@ export const CLASSIFICATIONS: Record<string, ThrowClassification> = {
   "src/generator/python/py-columns.ts#columnsFor$2": {
     guardedBy: ["loom.audit-entry-position"],
     note: "`AuditEntry` stands only as a queryHandler's `AuditEntry[]` return; in a field, a parameter, a payload, an event or a projection column it is refused (src/language/validators/type-positions.ts#checkAuditEntryPositions).",
+  },
+  "src/generator/python/py-output.ts#assertFinal": {
+    invariant:
+      "The orchestrator seals every merged module before writing; a leftover part is an emitter-side ordering bug, not reachable from valid IR.",
   },
   "src/generator/python/query-projections-builder.ts#keyCol": {
     guardedBy: [

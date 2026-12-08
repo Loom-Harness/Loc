@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../../_helpers/generate.js";
+import { pyFile } from "../../_helpers/python-layout.js";
 
 // ---------------------------------------------------------------------------
 // Context integration test emission on the Python/FastAPI backend
@@ -33,7 +34,7 @@ async function gen(src: string): Promise<Map<string, string>> {
 }
 
 const find = (files: Map<string, string>, suffix: string): string | undefined =>
-  [...files.entries()].find(([p]) => p.endsWith(suffix))?.[1];
+  pyFile(files, suffix);
 
 describe("Python: context integration test emission (Phase 3b)", () => {
   it("emits tests/test_<ctx>_integration.py with the in-process boot + persist/read body", async () => {
@@ -43,7 +44,7 @@ describe("Python: context integration test emission (Phase 3b)", () => {
     // Provisioning-agnostic boot: reads TEST_DATABASE_URL, migrates, per-test session.
     expect(f).toContain('"TEST_DATABASE_URL", "postgresql+asyncpg://');
     expect(f).toContain("await run_migrations(engine)");
-    expect(f).toContain("from app.domain.events import NoopDomainEventDispatcher");
+    expect(f).toContain("from app.platform.events import NoopDomainEventDispatcher");
     expect(f).toContain("order_repo = OrderRepository(session, events)");
   });
 
@@ -51,13 +52,13 @@ describe("Python: context integration test emission (Phase 3b)", () => {
   // `ruff format --check` rewraps any line past it — the boot fixture's
   // `TEST_DATABASE_URL` default read was one.
   it("stays within the project's ruff line length", async () => {
-    const f = (await gen(SRC)).get("api/tests/test_ordering_integration.py") ?? "";
+    const f = pyFile(await gen(SRC), "api/tests/test_ordering_integration.py") ?? "";
     const long = f.split("\n").filter((l) => l.length > 100);
     expect(long).toEqual([]);
   });
 
   it("renders create→save, find→await (nullable asserted), and the assertion", async () => {
-    const f = (await gen(SRC)).get("api/tests/test_ordering_integration.py") ?? "";
+    const f = pyFile(await gen(SRC), "api/tests/test_ordering_integration.py") ?? "";
     expect(f).toMatch(/o = Order\.create\([^)]*\)/);
     expect(f).toContain("await order_repo.save(o)");
     expect(f).toContain("found = await order_repo.find_by_id(o.id)");
@@ -93,7 +94,7 @@ describe("Python: context integration test emission (Phase 3b)", () => {
   };
 
   it("a body that reads no repository declares no events / repo / session", async () => {
-    const f = (await gen(MIXED)).get("api/tests/test_ordering_integration.py") ?? "";
+    const f = pyFile(await gen(MIXED), "api/tests/test_ordering_integration.py") ?? "";
     const vo = fnBlock(f, "test_an_address_holds_its_city");
     expect(vo).toContain("async def test_an_address_holds_its_city(_title: str) -> None:");
     expect(vo).not.toMatch(/\bevents\b/);
@@ -102,7 +103,7 @@ describe("Python: context integration test emission (Phase 3b)", () => {
   });
 
   it("each test constructs only the repositories its own body reads", async () => {
-    const f = (await gen(MIXED)).get("api/tests/test_ordering_integration.py") ?? "";
+    const f = pyFile(await gen(MIXED), "api/tests/test_ordering_integration.py") ?? "";
     const cust = fnBlock(f, "test_persists_a_customer");
     expect(cust).toContain("(_title: str, session: AsyncSession) -> None:");
     expect(cust).toContain("events = NoopDomainEventDispatcher()");
@@ -123,13 +124,13 @@ describe("Python: context integration test emission (Phase 3b)", () => {
     }
 `,
     );
-    const f = (await gen(voOnly)).get("api/tests/test_ordering_integration.py") ?? "";
+    const f = pyFile(await gen(voOnly), "api/tests/test_ordering_integration.py") ?? "";
     expect(f).toContain("async def test_an_address_holds_its_city(_title: str) -> None:");
     expect(f).not.toContain("NoopDomainEventDispatcher");
     expect(f).not.toContain("InProcessDispatcher");
     expect(f).not.toContain("OrderRepository");
     expect(f).not.toMatch(/\bevents\b/);
-    expect(f).toContain("from app.domain.value_objects import Address");
+    expect(f).toMatch(/from app\.\w+\.(?:contracts|domain) import [^\n]*\bAddress\b/);
   });
 
   it("emits nothing for a context with no integration test", async () => {
@@ -168,7 +169,7 @@ system Ship {
 }`;
     const f = find(await gen(withWorkflow), "tests/test_fulfillment_integration.py");
     expect(f, "test_fulfillment_integration.py").toBeDefined();
-    expect(f).toContain("from app.dispatch import InProcessDispatcher");
+    expect(f).toContain("from app.host.dispatch import InProcessDispatcher");
     expect(f).toContain("events = InProcessDispatcher(session)");
     // op → mutate-in-place + save (the emit fans out through the dispatcher).
     expect(f).toContain("o.place()");
@@ -207,8 +208,8 @@ system Shop {
     const files = await gen(NO_REACTOR);
     expect(find(files, "app/dispatch.py")).toBeUndefined();
     const f = find(files, "tests/test_ordering_integration.py") ?? "";
-    expect(f).not.toContain("app.dispatch");
-    expect(f).toContain("from app.domain.events import NoopDomainEventDispatcher");
+    expect(f).not.toContain("app.host.dispatch");
+    expect(f).toContain("from app.platform.events import NoopDomainEventDispatcher");
     expect(f).toContain("events = NoopDomainEventDispatcher()");
   });
 

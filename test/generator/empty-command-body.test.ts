@@ -28,6 +28,7 @@ import { fieldSentenceSuffix } from "../../src/ir/util/wire-policy.js";
 import { dotnetFile, dotnetPaths } from "../_helpers/dotnet-layout.js";
 import { elixirOperationsText } from "../_helpers/elixir-openapi-ops.js";
 import { generateSystemFiles } from "../_helpers/generate.js";
+import { pyFile } from "../_helpers/python-layout.js";
 import { platformSource } from "../fixtures/corpus/backends.js";
 
 const src = (platform: string): string => `
@@ -76,6 +77,10 @@ async function files(platform: string): Promise<Map<string, string>> {
 }
 
 function fileEndingWith(m: Map<string, string>, suffix: string): string {
+  if (suffix.endsWith(".py")) {
+    const py = pyFile(m, suffix);
+    if (py !== undefined) return py;
+  }
   const key = dotnetPaths(m, suffix)[0];
   expect(key, `${suffix} not emitted`).toBeDefined();
   return m.get(key!)!;

@@ -20,7 +20,8 @@
 // /warnaserror / gradle -Werror / mix compile --warnings-as-errors).
 import { describe, expect, it } from "vitest";
 import { dotnetPaths } from "../_helpers/dotnet-layout.js";
-import { generateSystemFiles } from "../_helpers/generate.js";
+import { generateSystemFilesPyRoles as generateSystemFiles } from "../_helpers/generate.js";
+import { pyFunction } from "../_helpers/python-layout.js";
 import { platformSource } from "../fixtures/corpus/backends.js";
 
 const USER_HANDLERS = `
@@ -92,8 +93,13 @@ function fileEndingWith(m: Map<string, string>, suffix: string): string {
 /** The control handler's file is byte-identical whether or not the model
  *  also declares principal-reading handlers. */
 async function expectPlainUnchanged(platform: string, suffix: string): Promise<void> {
-  const withUser = fileEndingWith(await generateSystemFiles(handWritten(platform)), suffix);
-  const without = fileEndingWith(await generateSystemFiles(handWritten(platform, false)), suffix);
+  // A python handler shares its context's `service.py` with the others.
+  const only = (text: string): string =>
+    platform === "python" ? pyFunction(text, suffix.split("/").pop()!.replace(/\.py$/, "")) : text;
+  const withUser = only(fileEndingWith(await generateSystemFiles(handWritten(platform)), suffix));
+  const without = only(
+    fileEndingWith(await generateSystemFiles(handWritten(platform, false)), suffix),
+  );
   expect(withUser).toBe(without);
   expect(withUser).not.toMatch(/current_?user/i);
 }

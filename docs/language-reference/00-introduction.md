@@ -68,7 +68,7 @@ public sealed class Product
 ```
 == python
 ```python
-# app/db/schema.py — the SQLAlchemy row (excerpt)
+# app/<context>/models.py — the SQLAlchemy row (excerpt)
 class ProductRow(Base):
     __tablename__ = "products"
     id: Mapped[str] = mapped_column(Uuid(as_uuid=False), primary_key=True)

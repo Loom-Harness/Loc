@@ -88,7 +88,7 @@ public void confirm() {
 ```
 == python
 ```python
-# app/domain/order.py
+# app/<context>/domain.py
 def confirm(self) -> None:
     if not (self._status == Status.Draft):
         raise DisallowedError("operation 'confirm' is not allowed in the current state of Order (when status == Status.Draft).")
@@ -202,7 +202,7 @@ aggregate.addLine(price, isStaff);
 ```
 == python
 ```python
-# app/http/order_routes.py — inside add_line_order
+# app/<api>/<segment>.py — inside add_line_order
 if not (body.isStaff):
     raise ForbiddenError("Forbidden: isStaff")
 ```
@@ -214,7 +214,7 @@ with :ok <- ensure(is_staff, {:forbidden, "Forbidden: isStaff"}),
 ```
 ::: end
 
-The route layer turns each failure into RFC-7807 `application/problem+json`. On the Hono backend the `app.onError` handler checks `ForbiddenError` **before** `DomainError`; the same ladder is `DomainExceptionFilter` (.NET), `ApiExceptionAdvice` (Java), `app/http/problem.py` (Python), and the controller's `{:error, {:forbidden | :disallowed | :precondition_failed, detail}}` clauses (Elixir):
+The route layer turns each failure into RFC-7807 `application/problem+json`. On the Hono backend the `app.onError` handler checks `ForbiddenError` **before** `DomainError`; the same ladder is `DomainExceptionFilter` (.NET), `ApiExceptionAdvice` (Java), `app/platform/http/problem.py` (Python), and the controller's `{:error, {:forbidden | :disallowed | :precondition_failed, detail}}` clauses (Elixir):
 
 ```ts
 // http/ledgerApi-routes.ts — the generated `app.onError` ladder (node).
@@ -274,7 +274,7 @@ request: {
 ```
 
 ```python
-# app/http/appointment_routes.py
+# app/<api>/<segment>.py
 async def confirm_appointment(id: …, body: Annotated[ConfirmAppointmentRequest, Body(default_factory=ConfirmAppointmentRequest)], …)
 ```
 
@@ -764,7 +764,7 @@ public static Account _fromEvents(AccountId id, List<DomainEvent> events) {
 ```
 == python
 ```python
-# app/domain/account.py — isinstance ladder
+# app/<context>/domain.py — isinstance ladder
 def _apply_opened(self, e: Opened) -> None:
     self._owner = e.owner
     self._balance = 0
@@ -845,7 +845,7 @@ public OrderOrNotAllowed place() {
 ```
 == python
 ```python
-# app/domain/order.py — a dict carrying the wire keys
+# app/<context>/domain.py — a dict carrying the wire keys
 def place(self) -> dict[str, object]:
     if not (self._status == Status.Draft):
         raise DomainError("Business rule violated")
@@ -998,7 +998,7 @@ switch (r) {
 ```
 == python
 ```python
-# app/domain/order.py — the tagged dict's `type` per arm; the last arm of an
+# app/<context>/domain.py — the tagged dict's `type` per arm; the last arm of an
 # exhaustive match is the unconditional tail
 r = self.probe()
 if r["type"] == "string":
@@ -1150,7 +1150,7 @@ public Wallet handle(WalletId walletId, String name) {
 ```
 == python
 ```python
-# app/application/rename_wallet.py
+# app/<context>/service.py
 async def rename_wallet(session: AsyncSession, wallet_id: WalletId, name: str) -> dict[str, object]:
     wallets = WalletRepository(session, NoopDomainEventDispatcher())
     w = await wallets.get_by_id(wallet_id)

@@ -14,6 +14,7 @@
 
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../../_helpers/index.js";
+import { pyFile } from "../../_helpers/python-layout.js";
 
 const FIXTURE = `
 system Acme {
@@ -67,7 +68,7 @@ describe("kafka log transport — python leg (M-T4.4 slice 8a)", () => {
   it("emits the aiokafka driver with the §4 topology on both wired deployables", async () => {
     const files = await generateSystemFiles(FIXTURE);
     for (const dep of ["sales_api", "ship_api"]) {
-      const mod = files.get(`${dep}/app/channels.py`) ?? "";
+      const mod = pyFile(files, `${dep}/app/channels.py`) ?? "";
       expect(mod).toContain("from aiokafka import AIOKafkaConsumer, AIOKafkaProducer");
       expect(mod).toContain("class KafkaChannelTransport:");
       // Partition key = partitionkey ?? envelope id (per-key ordering); the
@@ -97,7 +98,7 @@ describe("kafka log transport — python leg (M-T4.4 slice 8a)", () => {
 
   it("routes broadcast/log events through the outbox and stamps partitionkey", async () => {
     const files = await generateSystemFiles(FIXTURE);
-    const mod = files.get("sales_api/app/channels.py") ?? "";
+    const mod = pyFile(files, "sales_api/app/channels.py") ?? "";
     // `log` retention is durable — the §5 split: the inline tee routes
     // nothing, the relay publishes with the outbox row id.
     expect(mod).toContain(
@@ -108,7 +109,7 @@ describe("kafka log transport — python leg (M-T4.4 slice 8a)", () => {
     expect(mod).toContain('envelope["partitionkey"] = str(key_value)');
     // Pure producer + realtime (broadcast) compose: the outbox wraps the
     // realtime tee, typed accordingly.
-    const dispatch = files.get("sales_api/app/dispatch.py") ?? "";
+    const dispatch = pyFile(files, "sales_api/app/dispatch.py") ?? "";
     expect(dispatch).toContain(
       "ChannelTeeDispatcher(OutboxDispatcher(session, RealtimeDispatcher(NoopDomainEventDispatcher())))",
     );
@@ -119,7 +120,7 @@ describe("kafka log transport — python leg (M-T4.4 slice 8a)", () => {
 
   it("subscribes the consumer on its group and logs the partition key", async () => {
     const files = await generateSystemFiles(FIXTURE);
-    const mod = files.get("ship_api/app/channels.py") ?? "";
+    const mod = pyFile(files, "ship_api/app/channels.py") ?? "";
     expect(mod).toContain(
       'binding["address"], binding["group"], _consume_one, offset_reset=binding["offset_reset"]',
     );
@@ -139,7 +140,7 @@ describe("kafka log transport — python leg (M-T4.4 slice 8a)", () => {
         "retention: work",
       ),
     );
-    const mod = files.get("ship_api/app/channels.py") ?? "";
+    const mod = pyFile(files, "ship_api/app/channels.py") ?? "";
     expect(mod).toContain('"offset_reset": "earliest"}');
     expect(mod).not.toContain('"offset_reset": "latest"}');
   });
@@ -150,12 +151,12 @@ describe("kafka log transport — python leg (M-T4.4 slice 8a)", () => {
       .replace("retention: log", "retention: work")
       .replace(/\s*key: order/, "");
     const files = await generateSystemFiles(rabbitFixture);
-    const mod = files.get("sales_api/app/channels.py") ?? "";
+    const mod = pyFile(files, "sales_api/app/channels.py") ?? "";
     expect(mod).toContain("RabbitChannelTransport");
     expect(mod).not.toContain("Kafka");
     expect(mod).not.toContain("partitionkey");
     expect(mod).not.toContain('"key"');
-    const dispatch = files.get("sales_api/app/dispatch.py") ?? "";
+    const dispatch = pyFile(files, "sales_api/app/dispatch.py") ?? "";
     expect(dispatch).toContain(
       "ChannelTeeDispatcher(OutboxDispatcher(session, NoopDomainEventDispatcher()))",
     );

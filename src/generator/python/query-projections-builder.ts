@@ -36,6 +36,7 @@ import {
   type PyPredicate,
   SQLALCHEMY_INTRINSIC_SQL,
 } from "./find-predicate.js";
+import { authModule, PYM, vRepo, vRow } from "./layout.js";
 import { PY_NUMERIC } from "./numeric-codec.js";
 import { rowClassName } from "./py-columns.js";
 import { PY } from "./py-symbols.js";
@@ -45,7 +46,7 @@ import { wireValue } from "./repository-builder.js";
 import { pyWireToDomain } from "./routes-builder.js";
 
 // ---------------------------------------------------------------------------
-// Query-time projection routes — `app/http/query_projections_routes.py`,
+// Query-time projection routes — `app/host/query_projections_routes.py`,
 // mounted at `/projections` (read-path-architecture.md rev.13).
 //
 // A QUERY-TIME projection (`from <Agg> where … join … select …`, no folds) is
@@ -90,13 +91,12 @@ function projectionParamSig(proj: ProjectionIR, ctx: EnrichedBoundedContextIR): 
       : `${ident}: ${pyRef("typing", "Annotated")}[${type}, ${pyRef("fastapi", "Query")}(alias=${JSON.stringify(p.name)})]`;
   });
 }
-const USER = pyRef("app.auth.user", "User");
+const USER = pyRef(authModule("user"), "User");
 const SELECT = pyRef("sqlalchemy", "select");
 const ROOT_MODEL = pyRef("pydantic", "RootModel");
 const FUNC = pyRef("sqlalchemy", "func");
-const schemaRow = (name: string): string => pyRef("app.db.schema", name);
-const repoClass = (agg: string): string =>
-  pyRef(`app.db.repositories.${N.stem(agg)}_repository`, `${agg}Repository`);
+const schemaRow = (name: string): string => pyRef(vRow(name), name);
+const repoClass = (agg: string): string => pyRef(vRepo(agg), `${agg}Repository`);
 
 export function buildPyQueryProjectionsFile(
   ctx: EnrichedBoundedContextIR,
@@ -106,8 +106,8 @@ export function buildPyQueryProjectionsFile(
   if (projections.length === 0) return null;
 
   const dispatcherExpr = hasDispatch
-    ? `${pyRef("app.dispatch", "make_dispatcher")}(session)`
-    : `${pyRef("app.domain.events", "NoopDomainEventDispatcher")}()`;
+    ? `${pyRef(PYM.dispatch, "make_dispatcher")}(session)`
+    : `${pyRef(PYM.events, "NoopDomainEventDispatcher")}()`;
 
   // A `from <Workflow>` projection reads the workflow's persisted saga-state
   // table (`<Wf>Row`) directly — workflows have no repository — applying the
@@ -196,7 +196,7 @@ export function buildPyQueryProjectionsFile(
     // `require_current_user()` accessor into the query (the repository path's
     // rule), so the import is gated on ACTUAL usage — an unused one is ruff
     // F401 on the generated project.
-    "from app.db.engine import get_session",
+    `from ${PYM.dbEngine} import get_session`,
     // `iso()` — a `datetime` grouping key crosses the wire as its ISO-8601
     // string (see `pyKeyCoerce`).  `money_str()` — the RS-12 money scale a
     // money aggregate is pinned to (`pyCoerce`).  `refersTo` drops each name
@@ -580,7 +580,7 @@ function pyKeyCoerce(k: GroupKeySelect, expr: string): string {
       ? // The FIXED money scale (RS-12), not a bare `str`: a grouping KEY reads
         // the stored column, so it shipped whatever scale the row was written
         // at — the group-key twin of the aggregate fix in #2549.
-        pyRef("app.db.wire", "money_str")
+        pyRef(PYM.dbWire, "money_str")
       : inner.kind === "primitive" && inner.name === "decimal"
         ? "float"
         : // A `datetime` key reads back as an aware `datetime` off the driver,
@@ -589,7 +589,7 @@ function pyKeyCoerce(k: GroupKeySelect, expr: string): string {
           // bucket serialises `2026-08-01T00:00:00Z` like the four other
           // backends instead of failing FastAPI's response validation.
           inner.kind === "primitive" && inner.name === "datetime"
-          ? pyRef("app.db.wire", "iso")
+          ? pyRef(PYM.dbWire, "iso")
           : null;
   // A `date` key is a `datetime.date` off the driver; its wire form is its own
   // ISO text, so the conversion is a method call rather than a helper.

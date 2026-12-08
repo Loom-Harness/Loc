@@ -19,6 +19,7 @@
 // this fired on any model with more than one context in a deployable.
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../../_helpers/index.js";
+import { pyFile } from "../../_helpers/python-layout.js";
 
 const SYSTEM = `
   system P {
@@ -55,21 +56,22 @@ const SYSTEM = `
 describe("python — a cross-context id brand is imported where it is constructed", () => {
   it("imports the sibling context's brand into the route module that wraps it", async () => {
     const files = await generateSystemFiles(SYSTEM);
-    const routes = files.get("api/app/http/thing_routes.py");
+    const routes = pyFile(files, "api/app/http/thing_routes.py");
     expect(routes, "thing_routes.py was emitted").toBeDefined();
     const src = routes ?? "";
     // It CONSTRUCTS the foreign brand …
     expect(src).toContain("OwnerId(body.owner)");
     // … so it must import it.  This is the assertion that fails without the fix.
-    const importLine = src.split("\n").find((l) => l.startsWith("from app.domain.ids import"));
-    expect(importLine, "the module imports its id brands").toBeDefined();
-    expect(importLine).toContain("OwnerId");
-    expect(importLine).toContain("ThingId");
+    // Each brand comes from the contracts of the context declaring it.
+    const importLines = src.split("\n").filter((l) => /^from app\.\w+\.contracts import/.test(l));
+    expect(importLines.length, "the module imports its id brands").toBeGreaterThan(0);
+    expect(importLines.join("\n")).toContain("OwnerId");
+    expect(importLines.join("\n")).toContain("ThingId");
   });
 
   it("still brands the sibling aggregate's id in ids.py", async () => {
     const files = await generateSystemFiles(SYSTEM);
-    const ids = files.get("api/app/domain/ids.py") ?? "";
+    const ids = pyFile(files, "api/app/domain/ids.py") ?? "";
     expect(ids).toContain("OwnerId");
   });
 });

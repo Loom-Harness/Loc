@@ -38,7 +38,7 @@ CatalogLog.event(
 ```
 == python
 ```python
-# app/obs/middleware.py — stdlib logging + JSON formatter
+# app/platform/obs/middleware.py — stdlib logging + JSON formatter
 log(
     "info",
     "request_end",
@@ -194,14 +194,14 @@ for (var __lin : __prov) {
 ```
 == python
 ```python
-# app/domain/order.py — reprice(...)
+# app/<context>/domain.py — reprice(...)
 self._quantity = qty
 self._unit_price = price
 __prov_0 = [ProvInput(path="qty", value=qty), ProvInput(path="price", value=price), ProvInput(path="discount", value=self._discount)]
 self._total = qty * price - self._discount
 __lin_0 = ProvLineage(snapshot_id="13d60464", target=ProvTarget(type="Order", field="total"), inputs=__prov_0, computed_value=self._total)
 self._total_provenance = __lin_0
-record(__lin_0)          # app/domain/provenance.py — the per-request trace buffer
+record(__lin_0)          # app/kernel/provenance.py — the per-request trace buffer
 self._assert_invariants()
 ```
 The repository's `save` drains the buffer into `provenance_records` inside the session transaction (`log("debug", "provenance_recorded", aggregate="Order", count=…)` marks the flush).
