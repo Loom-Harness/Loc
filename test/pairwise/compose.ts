@@ -282,9 +282,8 @@ export function composeSource(c: SourceCase): string {
       "        name: string",
       "      }",
       "      repository Orgs for Org { }",
-      // Who may found a tenant: the registry's create is the root-org create,
-      // which `loom.tenancy-root-create-ungated` refuses ungated.
-      "      policy { write Org requires currentUser.isSystem }",
+      // Founding a tenant is a gated act: a registry create nothing gates is refused.
+      '      policy { write Org requires currentUser.role == "admin" }',
       "    }",
     );
   }
