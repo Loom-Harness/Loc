@@ -32,9 +32,9 @@ function replicaSource(deplDir) {
   return `
 ${MIGRATOR_IMPORT}
 import { drizzle } from "drizzle-orm/pglite";
-import * as schema from ${J(join(deplDir, "db/schema.ts"))};
-import { bootApp } from ${J(join(deplDir, "boot.ts"))};
-export { createInProcessTransport } from ${J(join(deplDir, "http/channels.ts"))};
+import * as schema from ${J(join(deplDir, "host/schema.ts"))};
+import { bootApp } from ${J(join(deplDir, "host/boot.ts"))};
+export { createInProcessTransport } from ${J(join(deplDir, "host/channels.ts"))};
 
 export async function migrate(pglite) {
   ${applyMigrationsStmt(deplDir)}

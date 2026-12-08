@@ -376,7 +376,7 @@ resource ordersState {
 ```
 
 ```sql
--- orders_svc/db/migrations/20260101000000_orders_initial.sql
+-- orders_svc/migrations/contexts/Orders/20260101000000_orders_initial.sql
 CREATE INDEX "orders_code_idx" ON "orders"."orders" ("code");
 CREATE INDEX "orders_status_code_idx" ON "orders"."orders" ("status", "code");
 ```
@@ -412,7 +412,7 @@ async def orders_create_order(body: object) -> OrderCreated:
 The `File` primitive is [chapter 4](04-type-system.md#file--a-stored-object-reference); the binding it needs is here. A deployable hosting a `File`-bearing aggregate must wire a `kind: objectStore` resource or it is `loom.file-field-needs-object-storage`. With one wired, the backend emits the store client plus the root-mounted upload/download routes:
 
 ```ts
-// orders_svc/http/index.ts
+// orders_svc/host/app.ts
 app.post("/files", async (c) => { /* multipart → ordersFiles$putBytes(key, bytes, contentType) */ });
 app.get("/files/:key", async (c) => { /* → ordersFiles$getBytes(key) */ });
 
