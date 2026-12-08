@@ -54,7 +54,7 @@ export const SKELETON_FILES = {
 } as const;
 
 /** The directory model sources are written under. */
-export const SKELETON_MODEL_DIR = "model";
+const SKELETON_MODEL_DIR = "model";
 
 /** The backend deployables of `sys`: the ones a skeleton is built for. */
 export function skeletonDeployables(sys: SystemIR): string[] {
@@ -178,7 +178,7 @@ export function renderSkeleton(input: SkeletonInput): Map<string, string> {
 }
 
 /** The schema manifest: the chains in apply order. */
-export const SKELETON_SCHEMA_MANIFEST = "schema/manifest.json";
+const SKELETON_SCHEMA_MANIFEST = "schema/manifest.json";
 
 /**
  * The deployable's migration chains as plain Postgres SQL (owner ruling on
