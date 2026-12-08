@@ -1,0 +1,106 @@
+// Typed page links (`Board()`, `Admin.Users()`, `Customers.Detail(c.id)`) —
+// the link names a page of its ui and passes exactly the parameters the page
+// declares.  A page whose route has `:placeholders` declares them as
+// parameters; a link to it is checked against that declaration.  The resolver
+// is shared with lowering (`../page-link.ts`).
+
+import type { ValidationAcceptor } from "langium";
+import { AstUtils } from "langium";
+import { diagMessage } from "../../diagnostics/messages.js";
+import { isPostfixChain, isUi, type Model } from "../generated/ast.js";
+import {
+  isLinkPosition,
+  namesArea,
+  pageLinkShape,
+  pageRoute,
+  resolvePageLink,
+  routePlaceholders,
+} from "../page-link.js";
+import { envForNode, isAssignable, resolveTypeRef, typeOf, typeToString } from "../type-system.js";
+import { canPromoteLiteralTo } from "./_shared.js";
+import { modelContents } from "./model-contents.js";
+
+export function checkPageLinks(model: Model, accept: ValidationAcceptor): void {
+  for (const node of modelContents(model)) {
+    if (!isPostfixChain(node)) continue;
+    const link = resolvePageLink(node);
+    if (!link) {
+      // `Admin.Nope()` — the head names an area, so the author meant a page.
+      const shape = pageLinkShape(node);
+      const ui = shape && shape.path.length > 1 && AstUtils.getContainerOfType(node, isUi);
+      if (shape && ui && namesArea(ui, shape.path[0]!)) {
+        accept(
+          "error",
+          diagMessage("loom.link-unknown-page", { link: shape.path.join("."), ui: ui.name }),
+          { node, code: "loom.link-unknown-page" },
+        );
+      }
+      continue;
+    }
+    const name = link.path.join(".");
+    if (!isLinkPosition(node)) {
+      accept("error", diagMessage("loom.link-position", { link: name }), {
+        node,
+        code: "loom.link-position",
+      });
+      continue;
+    }
+    const route = pageRoute(link.page);
+    if (route === undefined) {
+      accept("error", diagMessage("loom.link-no-route", { link: name }), {
+        node,
+        code: "loom.link-no-route",
+      });
+      continue;
+    }
+    const params = link.page.params ?? [];
+    const placeholders = routePlaceholders(route);
+    if (params.length === 0 && placeholders.length > 0) {
+      accept(
+        "error",
+        diagMessage("loom.link-params-undeclared", {
+          link: name,
+          page: link.page.name,
+          route,
+          placeholders: placeholders.join(", "),
+        }),
+        { node, code: "loom.link-params-undeclared" },
+      );
+      continue;
+    }
+    if (link.args.some((a) => a.name) || link.args.length !== params.length) {
+      accept(
+        "error",
+        diagMessage("loom.link-args", {
+          link: name,
+          expected: params.map((p) => p.name).join(", "),
+          count: params.length,
+        }),
+        { node, code: "loom.link-args" },
+      );
+      continue;
+    }
+    link.args.forEach((arg, i) => {
+      const param = params[i]!;
+      const declared = resolveTypeRef(param.type);
+      if (declared.kind === "unknown") return;
+      const actual = typeOf(arg.value, envForNode(arg.value));
+      if (
+        actual.kind !== "unknown" &&
+        !isAssignable(actual, declared) &&
+        !canPromoteLiteralTo(arg.value, declared)
+      ) {
+        accept(
+          "error",
+          diagMessage("loom.link-arg-type", {
+            link: name,
+            param: param.name,
+            actual: typeToString(actual),
+            declared: typeToString(declared),
+          }),
+          { node: arg, code: "loom.link-arg-type" },
+        );
+      }
+    });
+  }
+}

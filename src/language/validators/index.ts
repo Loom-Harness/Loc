@@ -53,6 +53,7 @@ export { checkModelText } from "./model-text.js";
 export { checkUnknownNameRefs } from "./names.js";
 export { checkNullableReceivers } from "./nullable-receiver.js";
 export { checkIntegerLiteralPrecision } from "./numeric-literals.js";
+export { checkPageLinks } from "./page-link.js";
 export { checkPayloads } from "./payload.js";
 export { checkPermissionImplies } from "./permissions.js";
 export { checkPolicyFns } from "./policy-fn.js";

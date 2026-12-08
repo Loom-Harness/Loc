@@ -20,9 +20,38 @@ export const segments = [
   "menu",
   "button",
   "sub",
+  "link",
 ] as const;
 
 export const messages = {
+  "loom.link-unknown-page": (p: { link: unknown; ui: unknown }) =>
+    `\`${p.link}(…)\` names no page of ui '${p.ui}'.  A link spells the page's path from the ui: ` +
+    `\`Board()\` for a page declared in the ui, \`Admin.Users()\` for a page in \`area Admin\`.`,
+  "loom.link-position": (p: { link: unknown }) =>
+    `\`${p.link}(…)\` is a page link, and a page link goes only where a link target does: ` +
+    `the \`to:\` of an \`Anchor\` or \`Button\`, or the first argument of \`navigate(…)\`.`,
+  "loom.link-no-route": (p: { link: unknown }) =>
+    `\`${p.link}(…)\` links to a page with no \`route:\`, so there is no address to go to.  ` +
+    `Give the page a \`route:\`.`,
+  "loom.link-params-undeclared": (p: {
+    link: unknown;
+    page: unknown;
+    route: unknown;
+    placeholders: unknown;
+  }) =>
+    `\`${p.link}(…)\` links to page '${p.page}', whose route '${p.route}' has the placeholders ` +
+    `${p.placeholders} but which declares no parameters, so the link cannot be checked.  ` +
+    `Declare them on the page — \`page ${p.page}(id: Customer id) { … }\` — and pass them in the link.`,
+  "loom.link-args": (p: { link: unknown; expected: unknown; count: unknown }) =>
+    `\`${p.link}(…)\` must pass the page's ${p.count} declared parameter(s), in order and ` +
+    `unnamed: (${p.expected}).`,
+  "loom.link-arg-type": (p: {
+    link: unknown;
+    param: unknown;
+    actual: unknown;
+    declared: unknown;
+  }) =>
+    `\`${p.link}(…)\` passes ${p.actual} for parameter '${p.param}', which the page declares as ${p.declared}.`,
   "loom.ui-event-single-replica": (p: { ui: unknown; event: unknown }) =>
     `ui '${p.ui}' listens to '${p.event}', which no broadcast channel bound to a broker carries, so it reaches only the browsers connected to the replica that raised it.  With more than one replica, carry it on a \`delivery: broadcast\` channel, bind that channel to a broker storage with a \`channelSource\`, and list it in the deployable's \`channels:\`.`,
   // ----------------------------------------------------------------------
