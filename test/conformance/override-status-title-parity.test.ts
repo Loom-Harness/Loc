@@ -35,6 +35,7 @@
 
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../_helpers/generate.js";
+import { pyFile } from "../_helpers/python-layout.js";
 import { platformSource } from "../fixtures/corpus/backends.js";
 
 /** The overrides this suite declares.  `451` is chosen for `Forbidden`
@@ -168,19 +169,19 @@ const SITES: Record<Platform, Site[]> = {
     {
       rung: "Forbidden",
       what: "the ForbiddenError exception handler",
-      file: "app/http/problem.py",
+      file: "app/platform/http/problem.py",
       at: /exception_handler\(ForbiddenError\)[\s\S]{0,700}?problem\(request, \d+, "([^"]*)"/,
     },
     {
       rung: "Disallowed",
       what: "the DisallowedError exception handler",
-      file: "app/http/problem.py",
+      file: "app/platform/http/problem.py",
       at: /exception_handler\(DisallowedError\)[\s\S]{0,700}?problem\(request, \d+, "([^"]*)"/,
     },
     {
       rung: "NotFound",
       what: "the AggregateNotFoundError exception handler",
-      file: "app/http/problem.py",
+      file: "app/platform/http/problem.py",
       at: /exception_handler\(AggregateNotFoundError\)[\s\S]{0,700}?problem\(request, \d+, "([^"]*)"/,
     },
   ],
@@ -229,6 +230,10 @@ function emit(platform: Platform, overridden: boolean): Promise<Map<string, stri
  *  ambiguous match, so a site whose file moved fails rather than skips. */
 async function fileOf(platform: Platform, overridden: boolean, suffix: string): Promise<string> {
   const files = await emit(platform, overridden);
+  if (suffix.endsWith(".py")) {
+    const py = pyFile(files, suffix);
+    if (py !== undefined) return py;
+  }
   const keys = [...files.keys()].filter((k) => k.endsWith(suffix));
   expect(keys, `${platform}: expected exactly one emitted file ending "${suffix}"`).toHaveLength(1);
   return files.get(keys[0]!)!;

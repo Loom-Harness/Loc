@@ -3,6 +3,7 @@ import * as path from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../../_helpers/generate.js";
+import { pyFile, pyHas } from "../../_helpers/python-layout.js";
 
 // ---------------------------------------------------------------------------
 // Python backend — aggregate inheritance (plan S13).  TPH: one shared
@@ -26,7 +27,7 @@ async function build() {
 describe("python TPH inheritance", () => {
   it("the base owns ONE shared table with kind + nullable own columns", async () => {
     const files = await build();
-    const schema = files.get("api/app/db/schema.py")!;
+    const schema = pyFile(files, "api/app/db/schema.py")!;
     expect(schema).toContain("class PartyRow(Base):");
     expect(schema).toContain('    __tablename__ = "parties"');
     expect(schema).toContain("    kind: Mapped[str] = mapped_column(Text)");
@@ -36,7 +37,7 @@ describe("python TPH inheritance", () => {
   });
 
   it("maps the hierarchy natively: polymorphic_on the root, one identity per concrete", async () => {
-    const schema = (await build()).get("api/app/db/schema.py")!;
+    const schema = pyFile(await build(), "api/app/db/schema.py")!;
     expect(schema).toContain(
       '    __mapper_args__ = {"polymorphic_on": "kind", "polymorphic_abstract": True}',
     );
@@ -50,7 +51,7 @@ describe("python TPH inheritance", () => {
 
   it("concrete repos read their mapped subclass, stamp kind on save, assert-narrow own fields", async () => {
     const files = await build();
-    const repo = files.get("api/app/db/repositories/customer_repository.py")!;
+    const repo = pyFile(files, "api/app/db/repositories/customer_repository.py")!;
     // SQLAlchemy adds `kind IN ('Customer')` to every `select(CustomerRow)`.
     expect(repo).toContain("select(CustomerRow).where((CustomerRow.email == email))");
     expect(repo).not.toMatch(/\.kind == "Customer"\)\)\)/);
@@ -61,13 +62,13 @@ describe("python TPH inheritance", () => {
 
   it("the TPH base reader is one polymorphic select, hydrating each row as its subclass", async () => {
     const files = await build();
-    const reader = files.get("api/app/db/repositories/party_repository.py")!;
+    const reader = pyFile(files, "api/app/db/repositories/party_repository.py")!;
     expect(reader).toContain("class PartyRepository:");
     expect(reader).toContain("select(PartyRow).order_by(PartyRow.id.asc())");
     expect(reader).toContain("if isinstance(row, CustomerRow):");
     expect(reader).toContain("if isinstance(row, VendorRow):");
     expect(reader).not.toContain("row.kind ==");
-    const union = files.get("api/app/domain/party.py")!;
+    const union = pyFile(files, "api/app/domain/party.py")!;
     expect(union).toContain("Party = Customer | Vendor");
   });
 });
@@ -75,7 +76,7 @@ describe("python TPH inheritance", () => {
 describe("python TPC inheritance", () => {
   it("each concrete is standalone; the base owns no table", async () => {
     const files = await build();
-    const schema = files.get("api/app/db/schema.py")!;
+    const schema = pyFile(files, "api/app/db/schema.py")!;
     expect(schema).toContain("class MachineRow(Base):");
     expect(schema).toContain("class VehicleRow(Base):");
     expect(schema).not.toContain("class AssetRow");
@@ -83,14 +84,14 @@ describe("python TPC inheritance", () => {
 
   it("the TPC base reader unions the concrete repositories", async () => {
     const files = await build();
-    const reader = files.get("api/app/db/repositories/asset_repository.py")!;
+    const reader = pyFile(files, "api/app/db/repositories/asset_repository.py")!;
     expect(reader).toContain(
       "out.extend(await MachineRepository(self._session, self._events).all())",
     );
     expect(reader).toContain(
       "out.extend(await VehicleRepository(self._session, self._events).all())",
     );
-    const union = files.get("api/app/domain/asset.py")!;
+    const union = pyFile(files, "api/app/domain/asset.py")!;
     expect(union).toContain("Asset = Machine | Vehicle");
   });
 });
@@ -100,7 +101,7 @@ describe("python TPC inheritance", () => {
 // the load and the reader masks that concrete's rows.  A base with a concrete
 // that serves no list read of its own has no `GET /<bases>` route, so nothing
 // pages it and its reader renders no `find_page`.  Whichever way that predicate
-// falls, every module importing `app.domain.paging` must find it emitted.
+// falls, every module importing `app.kernel.paging` must find it emitted.
 const MASKED_BASE = (inheritance: "sharedTable" | "ownTable", withRepository = true) => `
 system S {
   user { id: guid  role: string  permissions: string[] }
@@ -123,9 +124,9 @@ system S {
 `;
 
 function pagingImportersWithoutModule(files: Map<string, string>, root: string): string[] {
-  if (files.has(`${root}/app/domain/paging.py`)) return [];
+  if (pyHas(files, `${root}/app/domain/paging.py`)) return [];
   return [...files]
-    .filter(([p, c]) => p.endsWith(".py") && c.includes("app.domain.paging"))
+    .filter(([p, c]) => p.endsWith(".py") && c.includes("app.kernel.paging"))
     .map(([p]) => p);
 }
 
@@ -133,8 +134,8 @@ describe("python base reader paging", () => {
   for (const inheritance of ["sharedTable", "ownTable"] as const) {
     it(`a masked ${inheritance} base is routed: it pages, masks per row, and its paging module is emitted`, async () => {
       const files = await generateSystemFiles(MASKED_BASE(inheritance));
-      const reader = files.get("d/app/db/repositories/thing_base_repository.py")!;
-      expect(files.has("d/app/http/thing_base_routes.py")).toBe(true);
+      const reader = pyFile(files, "d/app/db/repositories/thing_base_repository.py")!;
+      expect(pyHas(files, "d/app/http/thing_base_routes.py")).toBe(true);
       expect(pagingImportersWithoutModule(files, "d")).toEqual([]);
       expect(reader).toContain("def find_page(");
       // String tier: the wire effect (a null `ssn` for a caller without the
@@ -145,8 +146,12 @@ describe("python base reader paging", () => {
 
   it("a routed base reader keeps find_page and its paging module", async () => {
     const files = await build();
-    expect(files.get("api/app/db/repositories/party_repository.py")).toContain("def find_page(");
-    expect(files.get("api/app/db/repositories/asset_repository.py")).toContain("def find_page(");
-    expect(files.has("api/app/domain/paging.py")).toBe(true);
+    expect(pyFile(files, "api/app/db/repositories/party_repository.py")).toContain(
+      "def find_page(",
+    );
+    expect(pyFile(files, "api/app/db/repositories/asset_repository.py")).toContain(
+      "def find_page(",
+    );
+    expect(pyHas(files, "api/app/domain/paging.py")).toBe(true);
   });
 });

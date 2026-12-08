@@ -32,7 +32,7 @@ import {
   pythonWireIdent,
   pythonWireNeedsAlias,
 } from "../../src/util/naming.js";
-import { generateSystemFiles } from "../_helpers/generate.js";
+import { generateSystemFilesPyRoles as generateSystemFiles } from "../_helpers/generate.js";
 import { parseString } from "../_helpers/parse.js";
 import { uncheckedInt } from "../_helpers/unchecked-int.js";
 import { platformSource } from "../fixtures/corpus/backends.js";

@@ -239,7 +239,7 @@ describe("F13 (runtime) — every backend ANSWERS the not-found rung on a miss",
   });
 
   it("python raises it from the repository method", async () => {
-    const repo = await fileMatching(/wallet_repository\.py$/);
+    const repo = await fileMatching(/repository\.py$/);
     expect(repo).toMatch(
       /async def get_by_owner_ref\([^)]*\)[\s\S]*?if row is None:\n\s+raise AggregateNotFoundError/,
     );
@@ -297,7 +297,7 @@ describe("F13 — a routed single-row read declares the 404 it answers", () => {
   });
 
   it("python", async () => {
-    expect(await statuses.python(/n_api_routes\.py$/, "/wallets/by_owner_ref")).toContain(404);
+    expect(await statuses.python(/n_api\/routes\.py$/, "/wallets/by_owner_ref")).toContain(404);
   });
 
   it("dotnet", async () => {

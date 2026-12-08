@@ -268,7 +268,7 @@ backend-independent (see *What the validator gates* below).
   over the rehydrated `document`, or AND-s into the SQL read for an
   `embedded` root (whose scalars are real columns).
 - **Python / SQLAlchemy** — SQLAlchemy's native global-criteria hook: one
-  `do_orm_execute` listener (`app/db/read_scope.py`,
+  `do_orm_execute` listener (`app/host/read_scope.py`,
   `src/generator/python/read-scope-builder.ts`) adds each restriction to every
   ORM SELECT as `with_loader_criteria(<Row>, …)`, so no repository read
   spells one.  A read's `ignoring` clause rides on the `ignoring` execution option.  A

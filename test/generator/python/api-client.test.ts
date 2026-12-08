@@ -14,6 +14,7 @@
 import { describe, expect, it } from "vitest";
 import { resourceEnvUrlVar } from "../../../src/util/resource-env.js";
 import { generateSystemFiles } from "../../_helpers/generate.js";
+import { pyFile, pyHas } from "../../_helpers/python-layout.js";
 
 async function emit(src: string) {
   return generateSystemFiles(src);
@@ -57,7 +58,7 @@ system Acme {
 
 async function client(paramType = "string"): Promise<string> {
   const files = await emit(system(paramType));
-  return files.get("shipping_svc/app/resources/api_clients.py") ?? "";
+  return pyFile(files, "shipping_svc/app/resources/api_clients.py") ?? "";
 }
 
 /** A callee whose aggregate carries an OPTIONAL `File` field (F7).  The field
@@ -156,8 +157,10 @@ describe("Python typed in-system api client", () => {
 
   it("wires the call site and its import into the workflow routes", async () => {
     const files = await emit(system("string"));
-    const routes = files.get("shipping_svc/app/http/workflows_routes.py") ?? "";
-    expect(routes).toContain("from app.resources.api_clients import orders_get_order_by_id");
+    const routes = pyFile(files, "shipping_svc/app/http/workflows_routes.py") ?? "";
+    expect(routes).toContain(
+      "from app.platform.resources.api_clients import orders_get_order_by_id",
+    );
     expect(routes).toContain("(await orders_get_order_by_id(order_id))");
   });
 
@@ -166,11 +169,11 @@ describe("Python typed in-system api client", () => {
     // import explicitly, so a branded-but-unimported `OrderId` still fails
     // `mypy` / ruff F821 on the canonical `create(orderId: Order id)` shape.
     const files = await emit(system("Orders.Order id"));
-    expect(files.get("shipping_svc/app/domain/ids.py") ?? "").toContain(
+    expect(pyFile(files, "shipping_svc/app/domain/ids.py") ?? "").toContain(
       'OrderId = NewType("OrderId"',
     );
-    expect(files.get("shipping_svc/app/http/workflows_routes.py") ?? "").toContain(
-      "from app.domain.ids import OrderId",
+    expect(pyFile(files, "shipping_svc/app/http/workflows_routes.py") ?? "").toContain(
+      "from app.kernel.ids import OrderId",
     );
   });
 
@@ -193,20 +196,20 @@ describe("Python typed in-system api client", () => {
     // the half that can see a regression; a `toContain` on the good spelling
     // matches the bad one too.
     const files = await emit(fileSystem());
-    const src = files.get("shipping_svc/app/resources/api_clients.py") ?? "";
+    const src = pyFile(files, "shipping_svc/app/resources/api_clients.py") ?? "";
     expect(src).toContain("    spec: FileRef | None\n");
     expect(src).not.toContain("| None | None");
   });
 
   it("IMPORTS FileRef, and emits the module the import resolves to (F7)", async () => {
     // `FileRef` is an undefined name at import time without both halves: the
-    // `from app.domain.file_ref import FileRef` line, and the module itself —
+    // `from app.kernel.file_ref import FileRef` line, and the module itself —
     // which was previously emitted only when a LOCAL aggregate declared a File
     // field, and this caller declares none.
     const files = await emit(fileSystem());
-    const src = files.get("shipping_svc/app/resources/api_clients.py") ?? "";
-    expect(src).toContain("from app.domain.file_ref import FileRef");
-    expect(files.get("shipping_svc/app/domain/file_ref.py") ?? "").toContain(
+    const src = pyFile(files, "shipping_svc/app/resources/api_clients.py") ?? "";
+    expect(src).toContain("from app.kernel.file_ref import FileRef");
+    expect(pyFile(files, "shipping_svc/app/domain/file_ref.py") ?? "").toContain(
       "class FileRef(TypedDict):",
     );
   });
@@ -215,7 +218,7 @@ describe("Python typed in-system api client", () => {
     // The shared TypedDict is all the caller needs.  Mounting the upload
     // endpoints would need an objectStore dataSource it never binds.
     const files = await emit(fileSystem());
-    expect(files.has("shipping_svc/app/http/files_routes.py")).toBe(false);
+    expect(pyHas(files, "shipping_svc/app/http/files_routes.py")).toBe(false);
     expect(files.get("shipping_svc/pyproject.toml") ?? "").not.toContain("python-multipart");
   });
 
@@ -227,6 +230,6 @@ describe("Python typed in-system api client", () => {
 
   it("emits no client module for a deployable that binds no api", async () => {
     const files = await emit(system("string"));
-    expect(files.has("orders_svc/app/resources/api_clients.py")).toBe(false);
+    expect(pyHas(files, "orders_svc/app/resources/api_clients.py")).toBe(false);
   });
 });

@@ -29,6 +29,7 @@ import { describe, expect, it } from "vitest";
 import { generateSystemFiles, generateSystemFilesOnBackends } from "../../_helpers/index.js";
 import { fileAt } from "../../_helpers/java-layout.js";
 import { nodeFile } from "../../_helpers/node-layout.js";
+import { pyFile } from "../../_helpers/python-layout.js";
 
 const OPTIONAL_SOURCE = `
   system Directory {
@@ -136,7 +137,7 @@ describe("cross-backend inspect: an optional scalar prints its VALUE, not `[stri
 
   it("python: guards each optional leaf with `is None`", async () => {
     const files = await generateOptional();
-    const person = files.get("python_api/app/domain/person.py")!;
+    const person = pyFile(files, "python_api/app/domain/person.py")!;
     expect(person, "python person.py missing — system emission shape changed").toBeDefined();
     const line = inspectLine(person, 'return "Person(');
 

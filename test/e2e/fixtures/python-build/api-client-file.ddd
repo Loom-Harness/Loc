@@ -1,9 +1,9 @@
 // Typed in-system api client (M-T4.8) over a callee whose wire shape carries an
 // OPTIONAL `File` field — the shape behind F7 of the 2026-09-03 language-docs
 // audit.  `spec: File?` reaches the python CALLER only through the generated
-// `app/resources/api_clients.py` response model, where it annotates as
+// `app/platform/resources/api_clients.py` response model, where it annotates as
 // `FileRef`: a name the emitter neither spelled once (`FileRef | None | None`)
-// nor imported, and whose module `app/domain/file_ref.py` was not emitted into
+// nor imported, and whose module `app/kernel/file_ref.py` was not emitted into
 // a caller that declares no File field of its own.  ruff F821 + mypy
 // name-defined both catch it, and no python-build fixture reached the typed
 // api client before this one.

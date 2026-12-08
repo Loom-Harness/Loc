@@ -24,7 +24,7 @@
 // catalog's `auth_token_rejected` at debug with the reason.
 
 import { describe, expect, it } from "vitest";
-import { generateSystemFiles } from "../_helpers/generate.js";
+import { generateSystemFilesPyRoles as generateSystemFiles } from "../_helpers/generate.js";
 import { platformSource } from "../fixtures/corpus/backends.js";
 
 const DECLARED = ' audience: env("OIDC_AUDIENCE")';
@@ -166,7 +166,7 @@ describe("OIDC verifier — a rejected token is logged at debug, not swallowed s
   it("python", async () => {
     const src = await file("python", "app/auth/oidc.py");
     expect(src).toContain('log("debug", "auth_token_rejected", reason=str(err))');
-    expect(src).toContain("from app.obs.log import log");
+    expect(src).toContain("from app.platform.obs.log import log");
   });
 
   it("dotnet", async () => {

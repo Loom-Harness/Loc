@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../../_helpers/generate.js";
+import { pyFile } from "../../_helpers/python-layout.js";
 
 // The Python by-id read cache (`kind: cache`, src/ir/plan/cache.ts).  What the
 // cache DOES — hits, eviction on every write path, scope isolation — is the
@@ -34,24 +35,24 @@ describe("python by-id read cache wiring", () => {
   it("a deployable with no cache resource emits no cache module, route read-through or dependency", async () => {
     const files = await generateSystemFiles(src("redis", false));
     expect([...files.keys()].some((p) => p.endsWith("app/by_id_cache.py"))).toBe(false);
-    const routes = files.get("d/app/http/doc_routes.py")!;
+    const routes = pyFile(files, "d/app/http/doc_routes.py")!;
     expect(routes).not.toContain("by_id_cache");
-    expect(files.get("d/app/main.py")).not.toContain("install_by_id_cache_eviction");
+    expect(pyFile(files, "d/app/main.py")).not.toContain("install_by_id_cache_eviction");
     expect(files.get("d/pyproject.toml")).not.toContain("redis==");
   });
 
   it("an inMemory cache needs no redis client dependency", async () => {
     const files = await generateSystemFiles(src("inMemory", true));
-    expect(files.get("d/app/by_id_cache.py")).toContain("class MemoryStore");
-    expect(files.get("d/app/by_id_cache.py")).not.toContain("RedisStore");
+    expect(pyFile(files, "d/app/by_id_cache.py")).toContain("class MemoryStore");
+    expect(pyFile(files, "d/app/by_id_cache.py")).not.toContain("RedisStore");
     expect(files.get("d/pyproject.toml")).not.toContain("redis==");
   });
 
   it("a redis cache adds the redis client and installs eviction from the lifespan", async () => {
     const files = await generateSystemFiles(src("redis", true));
-    expect(files.get("d/app/by_id_cache.py")).toContain("class RedisStore");
+    expect(pyFile(files, "d/app/by_id_cache.py")).toContain("class RedisStore");
     expect(files.get("d/pyproject.toml")).toContain("redis==");
-    expect(files.get("d/app/main.py")).toContain("install_by_id_cache_eviction()");
+    expect(pyFile(files, "d/app/main.py")).toContain("install_by_id_cache_eviction()");
   });
 
   // Import hygiene: a deployable without auth has no `app.auth` package, so a
@@ -59,6 +60,6 @@ describe("python by-id read cache wiring", () => {
   it("a deployable without auth imports nothing from app.auth", async () => {
     const files = await generateSystemFiles(src("redis", true));
     expect([...files.keys()].some((p) => p.startsWith("d/app/auth/"))).toBe(false);
-    expect(files.get("d/app/by_id_cache.py")).not.toContain("app.auth");
+    expect(pyFile(files, "d/app/by_id_cache.py")).not.toContain("app.auth");
   });
 });

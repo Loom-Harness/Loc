@@ -111,7 +111,7 @@ final class OrderExtern {
 ```
 == python
 ```python
-# app/domain/order.py
+# app/<context>/domain.py
 def confirm(self) -> None:
     if not (self._is_mutable()):
         raise DomainError("Business rule violated")
@@ -121,11 +121,11 @@ def confirm(self) -> None:
     self._assert_invariants()
 ```
 ```python
-# app/domain/extern/order_extern.py — yours
+# app/<context>/extern/order_extern.py — yours
 def confirm(order: Order) -> None:
     raise NotImplementedError(
         "extern operation `confirm` on Order is not implemented — "
-        "fill in app/domain/extern/order_extern.py"
+        "fill in app/<context>/extern/order_extern.py"
     )
 
 def flag(order: Order, score: int) -> None: ...
@@ -236,10 +236,10 @@ public class GetQuoteHandlerImpl implements GetQuotePort {
 ```
 == python
 ```python
-# app/application/impl/get_quote_impl.py — yours
+# app/<context>/impl/get_quote_impl.py — yours
 async def get_quote_impl(sku: str) -> str:
     raise NotImplementedError(
-        "extern queryHandler 'GetQuote' is not implemented — fill in app/application/impl/get_quote_impl.py"
+        "extern queryHandler 'GetQuote' is not implemented — fill in app/<context>/impl/get_quote_impl.py"
     )
 ```
 == elixir

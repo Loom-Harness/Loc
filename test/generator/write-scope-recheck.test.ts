@@ -17,7 +17,7 @@ import {
   writeScopeContext,
   writeScopeGuards,
 } from "../../src/ir/util/write-scope-guards.js";
-import { generateSystemFiles } from "../_helpers/generate.js";
+import { generateSystemFilesPyRoles as generateSystemFiles } from "../_helpers/generate.js";
 import { parseValid } from "../_helpers/parse.js";
 import { platformSource } from "../fixtures/corpus/backends.js";
 

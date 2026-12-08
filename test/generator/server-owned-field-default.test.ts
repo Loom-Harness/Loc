@@ -31,7 +31,7 @@
 // fix did not disturb the create-INPUT half of the same emitters.
 
 import { describe, expect, it } from "vitest";
-import { generateSystemFilesOnBackends } from "../_helpers/generate.js";
+import { generateSystemFilesOnBackendsPyRoles as generateSystemFilesOnBackends } from "../_helpers/generate.js";
 
 const FIXTURE = `
 system D2 {

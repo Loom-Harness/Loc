@@ -30,6 +30,7 @@
 
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../../_helpers/generate.js";
+import { pyFile } from "../../_helpers/python-layout.js";
 
 const SRC = `
   system S {
@@ -71,9 +72,9 @@ const SRC = `
 `;
 
 function pick(files: Map<string, string>, suffix: string): string {
-  const k = [...files.keys()].find((key) => key.endsWith(suffix));
-  expect(k, `${suffix} not emitted`).toBeDefined();
-  return files.get(k!)!;
+  const f = pyFile(files, suffix);
+  expect(f, `${suffix} not emitted`).toBeDefined();
+  return f!;
 }
 
 /** Every `<attr>: Mapped[...]` the named row model declares. */

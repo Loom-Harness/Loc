@@ -1,13 +1,13 @@
 // ---------------------------------------------------------------------------
 // Observability (docs/observability.md) + the ambient execution-context
-// carrier (docs/architecture/request-context.md) — `app/obs/` for the
+// carrier (docs/architecture/request-context.md) — `app/platform/obs/` for the
 // Python backend.  One JSON object per log line on stdout with the catalog
 // envelope (`ts` / `level` / `event` / `request_id`); structured fields
 // ride as additional top-level snake_case keys — the same flat shape
 // the Hono backend's pino stream produces, so the per-backend obs e2e
 // suites assert one contract.
 //
-//   app/obs/log.py        — CatalogFormatter + the `log(level, event,
+//   app/platform/obs/log.py        — CatalogFormatter + the `log(level, event,
 //                           **fields)` facade + the RequestContext carrier
 //                           (a ContextVar usable from any layer).  The
 //                           carrier SUBSUMES the request-id contextvar:
@@ -15,7 +15,7 @@
 //                           "subsume, don't add a second channel") — the
 //                           log line's `request_id` is the carrier's
 //                           correlation_id.
-//   app/obs/middleware.py — request bracket: opens the carrier (correlation
+//   app/platform/obs/middleware.py — request bracket: opens the carrier (correlation
 //                           id from x-correlation-id || x-request-id ||
 //                           minted, root scope id, locale, start time),
 //                           logs request_start/request_end, echoes the
@@ -32,8 +32,9 @@ import {
   SpanAttr,
 } from "../../_obs/tracing.js";
 import { PYTHON_RUNTIME } from "../../_symbols/plan.js";
+import { PY_FILES, PYM } from "../layout.js";
 
-/** `app/obs/tracing.py` — the OTel tracer provider (conditional OTLP export)
+/** `app/platform/obs/tracing.py` — the OTel tracer provider (conditional OTLP export)
  *  + hex-id formatters the request middleware consumes.  A SERVER span opens
  *  on every request (so trace_id rides the logs); spans EXPORT via OTLP/HTTP
  *  only when `OTEL_EXPORTER_OTLP_ENDPOINT` is set. */
@@ -324,7 +325,7 @@ Opens the ambient RequestContext at the HTTP edge — correlation id from
 x-correlation-id || x-request-id || minted, a fresh root scope id, the
 request locale, and the start time — brackets the request with
 request_start / request_end, and echoes the correlation id back on both
-x-correlation-id and x-request-id.  Added last in app/main.py so it runs
+x-correlation-id and x-request-id.  Added last in ${PY_FILES.main} so it runs
 outermost: the context is open before auth (which stamps actor_id) runs.
 
 Pure-ASGI (NOT BaseHTTPMiddleware): BaseHTTPMiddleware runs the inner app
@@ -341,9 +342,9 @@ from starlette.datastructures import MutableHeaders
 from starlette.requests import Request
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
-from app.obs.log import RequestContext, actor_id, log, new_id, open_context, reset_context
-from app.obs.metrics import record_http_request
-from app.obs.tracing import format_span_id, format_trace_id, tracer
+from ${PYM.obsLog} import RequestContext, actor_id, log, new_id, open_context, reset_context
+from ${PYM.obsMetrics} import record_http_request
+from ${PYM.obsTracing} import format_span_id, format_trace_id, tracer
 
 
 class ObservabilityMiddleware:

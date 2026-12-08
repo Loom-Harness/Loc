@@ -34,7 +34,7 @@
 // Keeping the workflow stateless keeps the two concerns from overlapping.
 
 import { describe, expect, it } from "vitest";
-import { generateSystemFiles } from "../_helpers/index.js";
+import { generateSystemFilesPyRoles as generateSystemFiles } from "../_helpers/index.js";
 import { javaRequiredSets } from "../_helpers/java-openapi-annotations.js";
 import { platformSource } from "../fixtures/corpus/backends.js";
 
@@ -282,7 +282,7 @@ describe("a value object reached only through a payload param still resolves", (
 
   it("python: the VO wire model is imported and the domain VO constructed", async () => {
     const out = await voFieldFiles("python");
-    expect(out).toContain(`from app.http.wire_models import Money2 as Money2Model`);
+    expect(out).toMatch(/from app\.\w+\.schemas import Money2 as Money2Model/);
     expect(out).toContain(`    total: Money2Model`);
     expect(out).toContain(`c = FileClaim(Money2(body.c.total.amount, body.c.total.currency))`);
   });

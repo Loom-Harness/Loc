@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../../_helpers/generate.js";
+import { pyFile } from "../../_helpers/python-layout.js";
 
 // ---------------------------------------------------------------------------
 // Python backend — domain primitives emission (plan S3): NewType ids,
@@ -67,7 +68,7 @@ async function build() {
 describe("python domain primitives", () => {
   it("ids.py brands one NewType + uuid7 factory per aggregate and part", async () => {
     const files = await build();
-    const ids = files.get("api/app/domain/ids.py")!;
+    const ids = pyFile(files, "api/app/domain/ids.py")!;
     expect(ids).toContain('WidgetId = NewType("WidgetId", str)');
     expect(ids).toContain('WidgetNoteId = NewType("WidgetNoteId", str)');
     expect(ids).toContain("def new_widget_id() -> WidgetId:");
@@ -78,7 +79,7 @@ describe("python domain primitives", () => {
 
   it("errors.py carries the three-status error taxonomy", async () => {
     const files = await build();
-    const errors = files.get("api/app/domain/errors.py")!;
+    const errors = pyFile(files, "api/app/domain/errors.py")!;
     expect(errors).toContain("class DomainError(Exception):");
     expect(errors).toContain("class AggregateNotFoundError(Exception):");
     expect(errors).toContain("class ForbiddenError(Exception):");
@@ -86,7 +87,7 @@ describe("python domain primitives", () => {
 
   it("enums render as StrEnum with member name == wire value", async () => {
     const files = await build();
-    const vos = files.get("api/app/domain/value_objects.py")!;
+    const vos = pyFile(files, "api/app/domain/value_objects.py")!;
     expect(vos).toContain("class WidgetStatus(StrEnum):");
     expect(vos).toContain('    Draft = "Draft"');
     expect(vos).toContain('    Retired = "Retired"');
@@ -94,7 +95,7 @@ describe("python domain primitives", () => {
 
   it("value objects are frozen dataclasses with __post_init__ invariants (S9)", async () => {
     const files = await build();
-    const vos = files.get("api/app/domain/value_objects.py")!;
+    const vos = pyFile(files, "api/app/domain/value_objects.py")!;
     // frozen=True gives field-wise __eq__/__hash__ (value semantics — the
     // defining VO property) and rejects post-construction mutation; the
     // dataclass __init__ keeps the declaration-order signature, so every
@@ -115,7 +116,7 @@ describe("python domain primitives", () => {
 
   it("VO derived render as @property, functions as public methods", async () => {
     const files = await build();
-    const vos = files.get("api/app/domain/value_objects.py")!;
+    const vos = pyFile(files, "api/app/domain/value_objects.py")!;
     expect(vos).toContain("    @property");
     expect(vos).toContain("    def short_label(self) -> str:");
     expect(vos).toContain('        return self.currency + " " + str(self.amount)');
@@ -127,33 +128,35 @@ describe("python domain primitives", () => {
 
   it("events render as frozen dataclasses with a ClassVar wire tag", async () => {
     const files = await build();
-    const events = files.get("api/app/domain/events.py")!;
+    const events = pyFile(files, "api/app/domain/events.py")!;
     expect(events).toContain("@dataclass(frozen=True)");
     expect(events).toContain("class WidgetActivated:");
     expect(events).toContain('    type: ClassVar[str] = "WidgetActivated"');
     expect(events).toContain("    widget: WidgetId");
     expect(events).toContain("    at: datetime");
-    expect(events).toContain("from app.domain.ids import WidgetId");
+    expect(events).toMatch(/from app\.\w+\.contracts import [^\n]*\bWidgetId\b/);
   });
 
-  it("events module exposes the DomainEvent alias + dispatcher boundary", async () => {
+  it("the kernel declares the DomainEvent protocol, the platform the dispatcher boundary", async () => {
     const files = await build();
-    const events = files.get("api/app/domain/events.py")!;
-    expect(events).toContain("DomainEvent = WidgetActivated");
-    expect(events).toContain("class DomainEventDispatcher(Protocol):");
-    expect(events).toContain("    async def dispatch(self, event: DomainEvent) -> None: ...");
-    expect(events).toContain("class NoopDomainEventDispatcher:");
+    const kernel = pyFile(files, "api/app/kernel/events.py")!;
+    expect(kernel).toContain("class DomainEvent(Protocol):");
+    expect(kernel).toContain("    type: ClassVar[str]");
+    const platform = pyFile(files, "api/app/platform/events.py")!;
+    expect(platform).toContain("class DomainEventDispatcher(Protocol):");
+    expect(platform).toContain("    async def dispatch(self, event: DomainEvent) -> None: ...");
+    expect(platform).toContain("class NoopDomainEventDispatcher:");
   });
 
-  it("an event-less context degrades DomainEvent to Never", async () => {
+  it("an event-less context declares no event class; the kernel protocol stays", async () => {
     const files = await generateSystemFiles(
       FIXTURE.replace(/event WidgetActivated \{[\s\S]*?\}\n/, "").replace(
         /\s*emit WidgetActivated \{ widget: id, at: now\(\) \}/,
         "",
       ),
     );
-    const events = files.get("api/app/domain/events.py")!;
-    expect(events).toContain("DomainEvent = Never");
-    expect(events).toContain("from typing import Never, Protocol");
+    expect(pyFile(files, "api/app/kernel/events.py")!).toContain("class DomainEvent(Protocol):");
+    const modules = [...files].filter(([p]) => /\/app\/\w+\/(?:contracts|domain)\.py$/.test(p));
+    expect(modules.some(([, c]) => c.includes('type: ClassVar[str] = "'))).toBe(false);
   });
 });

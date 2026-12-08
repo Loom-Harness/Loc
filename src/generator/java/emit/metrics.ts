@@ -5,7 +5,7 @@ import { configPkg } from "../layout.js";
 // ---------------------------------------------------------------------------
 // Prometheus HTTP metrics for the Java/Spring Boot backend — the
 // catalog-driven sibling of Hono's `obs/metrics.ts`, Python's
-// `app/obs/metrics.py`, and .NET's `Observability/HttpMetrics.cs`.
+// `app/platform/obs/metrics.py`, and .NET's `Observability/HttpMetrics.cs`.
 //
 // Micrometer is the Spring-native metrics facade: Actuator (added to the
 // build) auto-binds the JVM/process meters and a PrometheusMeterRegistry,

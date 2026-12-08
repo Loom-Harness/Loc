@@ -626,7 +626,7 @@ The bare `platform: dotnet` form is unchanged — the block is optional, and an 
 | `dotnet` | `efcore` (default), `dapper` | by layer — `Domain/`, `Application/`, `Infrastructure/`, `Api/` |
 | `java` | `jpa` | by context — `<context>/domain/`, `application/`, `persistence/` |
 | `elixir` | `ecto` | by Phoenix context — `lib/<app>/<context>/` |
-| `python` | no adapter menu — the clause is rejected | by layer — `app/domain/`, `app/db/`, `app/http/` |
+| `python` | no adapter menu — the clause is rejected | by context — `app/<context>/`, `app/kernel/`, `app/platform/`, `app/host/` |
 
 An out-of-menu value is `loom.platform-knob-out-of-menu` (`'persistence: efcore' on deployable 'apiNode' is not available on platform 'node'. Available: 'drizzle', 'mikroorm'.`). Frontends carry **no** axis — `platform: web { persistence: drizzle }` is rejected with the same out-of-menu code (`Platform 'web' exposes no 'persistence:'`). Any other clause in the block — `directoryLayout:`, `application:`, `foundation:`, `transport:`, `runtime:` — does not parse (`Expecting token of type '}' but found 'directoryLayout'`).
 

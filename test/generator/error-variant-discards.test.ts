@@ -9,7 +9,7 @@
 // backend that saved or broadcast first would persist both.
 
 import { describe, expect, it } from "vitest";
-import { generateSystemFiles } from "../_helpers/generate.js";
+import { generateSystemFilesPyRoles as generateSystemFiles } from "../_helpers/generate.js";
 import { platformSource } from "../fixtures/corpus/backends.js";
 
 /** The `if` early return is the shape node/dotnet/java/python accept; Elixir

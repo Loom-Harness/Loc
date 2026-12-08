@@ -21,6 +21,7 @@
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../_helpers/generate.js";
 import { javaFile } from "../_helpers/java-layout.js";
+import { pyFile } from "../_helpers/python-layout.js";
 import { platformSource } from "../fixtures/corpus/backends.js";
 
 const SOURCE = (platform: string) => `
@@ -106,7 +107,7 @@ describe("F-039 — a null test in a criterion", () => {
 
   it("python: SQLAlchemy's `.is_(None)` / `.is_not(None)` (which render IS [NOT] NULL)", async () => {
     const files = await generateSystemFiles(SOURCE("python"));
-    const repo = files.get("api/app/db/repositories/step_repository.py")!;
+    const repo = pyFile(files, "api/app/db/repositories/step_repository.py")!;
     // `.is_(None)`, not `== None`: both build `IS NULL` (SQLAlchemy overloads
     // `__eq__` on a column), but the explicit method needs no E711 waiver and
     // cannot be mistaken for the `is None` that would compare the COLUMN

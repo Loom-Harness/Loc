@@ -36,7 +36,7 @@
 // either one alone leaves the pair broken in the other direction.
 
 import { describe, expect, it } from "vitest";
-import { generateSystemFiles } from "../_helpers/generate.js";
+import { generateSystemFilesPyRoles as generateSystemFiles } from "../_helpers/generate.js";
 import { platformSource } from "../fixtures/corpus/backends.js";
 
 /** `operation … when <function>()` — the route re-check + the `can_<op>` companion. */

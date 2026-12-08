@@ -25,6 +25,7 @@ import { renderPrincipalTest } from "../_expr/principal-term.js";
 import { refuseOutOfVocabulary } from "../_expr/target.js";
 import { pyRef } from "../_imports/python.js";
 import { DOMAIN_NAMES } from "../_symbols/plan.js";
+import { authModule, vRow } from "./layout.js";
 import { columnsForFields, joinRowClassName, rowClassName } from "./py-columns.js";
 import { PY_INTRINSIC_RENDERERS, renderPyExpr } from "./render-expr.js";
 
@@ -40,8 +41,8 @@ const SELECT = pyRef("sqlalchemy", "select");
 const LITERAL = pyRef("sqlalchemy", "literal");
 const TRUE_ = pyRef("sqlalchemy", "true");
 const LITERAL_COLUMN = pyRef("sqlalchemy", "literal_column");
-const REQUIRE_CURRENT_USER = pyRef("app.auth.user", "require_current_user");
-const schemaRow = (name: string): string => pyRef("app.db.schema", name);
+const REQUIRE_CURRENT_USER = pyRef(authModule("user"), "require_current_user");
+const schemaRow = (name: string): string => pyRef(vRow(name), name);
 
 // ---------------------------------------------------------------------------
 // `where` predicate lowering — typed find-filter ExprIR → a SQLAlchemy
@@ -753,7 +754,7 @@ function isColumnRooted(e: ExprIR): boolean {
 // A relational (or embedded) aggregate's read restrictions are not ANDed into
 // its repository reads: SQLAlchemy's global-criteria hook — `do_orm_execute`
 // + `with_loader_criteria` — applies them to every ORM read, generated once in
-// `app/db/read_scope.py` (`read-scope-builder.ts`).  What stays here is the
+// `app/platform/db/read_scope.py` (`read-scope-builder.ts`).  What stays here is the
 // in-app form for the blob shapes (`shape: document`, the event-sourced
 // stream), whose rows expose no queryable columns, and the WRITE-scope guard,
 // which narrows command loads only.

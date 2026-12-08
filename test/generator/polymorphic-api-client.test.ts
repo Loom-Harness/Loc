@@ -13,7 +13,7 @@
 
 import { describe, expect, it } from "vitest";
 import { snake, upperFirst } from "../../src/util/naming.js";
-import { generateSystemFiles } from "../_helpers/generate.js";
+import { generateSystemFilesPyRoles as generateSystemFiles } from "../_helpers/generate.js";
 import { fileAt } from "../_helpers/java-layout.js";
 import { platformSource } from "../fixtures/corpus/backends.js";
 

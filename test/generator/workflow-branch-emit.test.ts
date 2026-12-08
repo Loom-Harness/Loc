@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { generateSystemFiles } from "../_helpers/generate.js";
+import { generateSystemFilesPyRoles as generateSystemFiles } from "../_helpers/generate.js";
+import { pyFile } from "../_helpers/python-layout.js";
 import { platformSource } from "../fixtures/corpus/backends.js";
 
 // ---------------------------------------------------------------------------
@@ -104,8 +105,11 @@ describe("workflow emit inside a branch (D4)", () => {
   });
 
   it("python: routes declare + dispatch the branch events and import their classes", async () => {
-    const routes = (await build("python")).get("api/app/http/workflows_routes.py")!;
-    const imp = routes.split("\n").find((l) => l.startsWith("from app.domain.events import"))!;
+    const routes = pyFile(await build("python"), "api/app/http/workflows_routes.py")!;
+    const imp = routes
+      .split("\n")
+      .filter((l) => l.startsWith("from app."))
+      .join("\n");
     for (const ev of ["DomainEvent", "Hit", "Missed", "Looped"])
       expect(imp).toMatch(new RegExp(`\\b${ev}\\b`));
     for (const [fn, event] of [
@@ -124,10 +128,13 @@ describe("workflow emit inside a branch (D4)", () => {
   });
 
   it("python: a subscription handler with an `if let` constructs its repo, imports + dispatches the event", async () => {
-    const dispatch = (await build("python")).get("api/app/dispatch.py")!;
-    const imp = dispatch.split("\n").find((l) => l.startsWith("from app.domain.events import"))!;
+    const dispatch = pyFile(await build("python"), "api/app/dispatch.py")!;
+    const imp = dispatch
+      .split("\n")
+      .filter((l) => l.startsWith("from app."))
+      .join("\n");
     expect(imp).toMatch(/\bReacted\b/);
-    expect(dispatch).toContain("from app.db.repositories.p_repository import PRepository");
+    expect(dispatch).toMatch(/from app\.\w+\.repository import [^\n]*\bPRepository\b/);
     const fn = slice(dispatch, "async def _react_create_kick(", "\nclass ");
     expect(fn).toContain("ps = PRepository(session, events)");
     expect(fn).toContain("workflow_events: list[DomainEvent] = []");

@@ -21,6 +21,7 @@
 
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../../_helpers/index.js";
+import { pyFile } from "../../_helpers/python-layout.js";
 
 const SRC = `system S {
   user { id: string  role: string  permissions: string[] }
@@ -63,7 +64,10 @@ async function files(): Promise<Map<string, string>> {
 }
 
 async function fileEndingWith(suffix: string): Promise<string> {
-  for (const [p, c] of await files()) if (p.endsWith(suffix)) return c;
+  {
+    const f = pyFile(await files(), suffix);
+    if (f !== undefined) return f;
+  }
   throw new Error(`no generated file ending with ${suffix}`);
 }
 

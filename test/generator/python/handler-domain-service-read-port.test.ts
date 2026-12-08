@@ -25,6 +25,7 @@
 
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../../_helpers/generate.js";
+import { pyFile, pyFunction, pyHas } from "../../_helpers/python-layout.js";
 
 const src = `
 system RP {
@@ -93,17 +94,15 @@ async function files(): Promise<Map<string, string>> {
 async function handler(name: string): Promise<string> {
   const all = await files();
   const suffix = `app/application/${name}.py`;
-  const key = [...all.keys()].find((k) => k.endsWith(suffix));
+  const key = pyHas(all, suffix) ? suffix : undefined;
   expect(key, `${suffix} not emitted`).toBeDefined();
-  return all.get(key as string) as string;
+  return pyFile(all, key!) as string;
 }
 
 describe("a reading domain service called from an explicit handler (M-T5.14 python)", () => {
   it("the service DECLARES the read-port parameter — the premise, not an assumption", async () => {
     const all = await files();
-    const svc = all.get(
-      [...all.keys()].find((k) => k.endsWith("app/domain/services/registration.py")) as string,
-    )!;
+    const svc = pyFile(all, "app/domain/services/registration.py")!;
     expect(svc).toContain(
       "async def is_holder_free(accounts: AccountRepositoryPort, holder: str) -> bool:",
     );
@@ -111,7 +110,7 @@ describe("a reading domain service called from an explicit handler (M-T5.14 pyth
 
   it("the handler imports the service function, supplies the port and awaits it", async () => {
     const py = await handler("check_holder");
-    expect(py).toContain("from app.domain.services.registration import is_holder_free");
+    expect(py).toMatch(/from app\.\w+\.domain import [^\n]*\bis_holder_free\b/);
     expect(py).toContain("accounts = AccountRepository(session, NoopDomainEventDispatcher())");
     expect(py).toContain("await is_holder_free(accounts, holder)");
   });
@@ -126,8 +125,9 @@ describe("a reading domain service called from an explicit handler (M-T5.14 pyth
   it("a PURE service call takes no port and no await", async () => {
     // The control: a `pure` operation has zero ports, so its declaration is a
     // plain `def quote(amount)` and the call site must stay byte-identical.
-    const py = await handler("quote_fee");
-    expect(py).toContain("from app.domain.services.fee_quote import for_amount");
+    const mod = await handler("quote_fee");
+    expect(mod).toMatch(/from app\.\w+\.domain import [^\n]*\bfor_amount\b/);
+    const py = pyFunction(mod, "quote_fee");
     expect(py).toContain("for_amount(amount)");
     expect(py).not.toContain("await for_amount");
     expect(py).not.toContain("Repository(session");
@@ -143,7 +143,7 @@ describe("a reading domain service called from an explicit handler (M-T5.14 pyth
     const offenders: string[] = [];
     let scanned = 0;
     for (const [path, content] of all) {
-      if (!path.includes("app/application/")) continue;
+      if (!/\/app\/\w+\/service\.py$/.test(path)) continue;
       scanned++;
       const body = content.slice(content.indexOf("async def "));
       for (const fn of serviceFns) {
@@ -153,8 +153,8 @@ describe("a reading domain service called from an explicit handler (M-T5.14 pyth
         }
       }
     }
-    // Three handlers plus the package `__init__.py`.
-    expect(scanned, "no handler modules emitted — the sweep would be vacuous").toBe(4);
+    // The three handlers share their context's `service.py`.
+    expect(scanned, "no handler modules emitted — the sweep would be vacuous").toBe(1);
     expect(offenders, "these handlers call a service function they never imported").toEqual([]);
   });
 });

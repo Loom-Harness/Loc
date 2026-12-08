@@ -18,6 +18,7 @@
 
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../_helpers/generate.js";
+import { pyFile } from "../_helpers/python-layout.js";
 import { platformSource } from "../fixtures/corpus/backends.js";
 
 /** An invariant-carrying aggregate with a mutator — the S6 shape. */
@@ -66,8 +67,8 @@ describe("RS-10 · rehydration trusts the store (static, node + python)", () => 
 
   it("python: repo hydrates via non-asserting _rehydrate; create/ops still assert", async () => {
     const files = await generateSystemFiles(system("python"));
-    const domain = files.get("d/app/domain/order.py");
-    const repo = files.get("d/app/db/repositories/order_repository.py");
+    const domain = pyFile(files, "d/app/domain/order.py");
+    const repo = pyFile(files, "d/app/db/repositories/order_repository.py");
     expect(domain).toBeDefined();
     expect(repo).toBeDefined();
     expect(repo).toMatch(/Order\._rehydrate\(/);

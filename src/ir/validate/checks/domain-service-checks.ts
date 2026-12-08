@@ -244,7 +244,7 @@ function checkOperationBody(
 //   .NET   — `Domain/Services/Naming.cs`: `Customers.ByName(r)` → CS0103.
 //   Java   — `<context>/domain/Naming.java`: `Customers.byName(r)`
 //            → "cannot find symbol".
-//   Python — `app/domain/services/naming.py`: `Customers.by_name(r)`
+//   Python — `app/<context>/domain.py`: `Customers.by_name(r)`
 //            → NameError / F821.
 //   Phoenix— `lib/<app>/domain/services/naming.ex`:
 //            `is_nil(customers.by_name(r))` → "undefined variable customers"

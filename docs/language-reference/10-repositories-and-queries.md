@@ -104,7 +104,7 @@ var h = orderHistoryService.historyOrder(orderId);
 ```
 == python
 ```python
-# app/application/order_change_count.py — the reader the history route calls
+# app/<context>/service.py — the reader the history route calls
 h = await read_order_history(orders, order_id)
 ```
 == elixir
@@ -153,7 +153,7 @@ public List<AuditEntry> handle(OrderId orderId) {
 ```
 == python
 ```python
-# app/application/order_trail.py — each entry is the wire dict the history route serves
+# app/<context>/service.py — each entry is the wire dict the history route serves
 async def order_trail(session: AsyncSession, order_id: OrderId) -> list[dict[str, object]]:
     orders = OrderRepository(session, NoopDomainEventDispatcher())
     h = await read_order_history(orders, order_id)
@@ -285,7 +285,7 @@ public Product getBySku(String sku) {
 ```
 == python
 ```python
-# app/db/repositories/product_repository.py
+# app/<context>/repository.py
 async def get_by_sku(self, sku: str) -> Product:
     row = (await self._session.execute(select(ProductRow).where(and_((ProductRow.sku == sku), not_(ProductRow.is_deleted))))).scalars().first()
     if row is None:
@@ -702,7 +702,7 @@ public Paged<Order> handle(BigDecimal min, int page, int pageSize, String sort, 
 ```
 == python
 ```python
-# app/application/list_big.py
+# app/<context>/service.py
 async def list_big(session: AsyncSession, min: Decimal, page: int, page_size: int, sort: str, dir: str) -> dict[str, object]:
     orders = OrderRepository(session, make_dispatcher(session))
     result = await orders.find_all_by_high_value(min, page, page_size, sort, dir)
@@ -884,7 +884,7 @@ public List<OrderWithCustomerRow> orderWithCustomer() {
 ```
 == python
 ```python
-# app/http/query_projections_routes.py
+# app/host/query_projections_routes.py
 rows = await repo.order_with_customer()
 customer_by_id = {str(a.id): a for a in await customer_repo.find_many_by_ids([r.customer_id for r in rows])}
 return [{"orderId": r.id, "ref": r.ref, "customerName": customer_by_id[str(r.customer_id)].name} for r in rows]
@@ -1078,7 +1078,7 @@ const TopRankedQuery = z.object({
 ```
 == python
 ```python
-# app/http/query_projections_routes.py
+# app/host/query_projections_routes.py
 async def top_ranked_projection(max_rank: Annotated[Int32Param, Query(alias="maxRank")], session: SessionDep) -> dict[str, object]:
     row = (await session.execute(select(func.count()).select_from(MatchResultRow).where((MatchResultRow.rank <= max_rank)))).one()
 ```
@@ -1206,7 +1206,7 @@ export async function foldOrderConfirmedIntoOrderBoard(db, e: Events.OrderConfir
 ```
 == python
 ```python
-# app/http/projections_routes.py — the fold + GET /projections/order_board[/{key}]
+# app/host/projections_routes.py — the fold + GET /projections/order_board[/{key}]
 ```
 == elixir
 ```elixir

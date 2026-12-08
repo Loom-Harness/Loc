@@ -18,6 +18,7 @@
 
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../../_helpers/index.js";
+import { pyFile } from "../../_helpers/python-layout.js";
 
 const SYSTEM = (body: string): string => `
 system PyFleet {
@@ -63,8 +64,8 @@ const build = (src: string): Promise<Map<string, string>> => generateSystemFiles
 describe("python TPH write paths carry the kind discriminator", () => {
   it("delete goes through the mapped subclass, which scopes it to its kind", async () => {
     const files = await build(TPH);
-    const car = files.get("api/app/db/repositories/car_repository.py") ?? "";
-    const truck = files.get("api/app/db/repositories/truck_repository.py") ?? "";
+    const car = pyFile(files, "api/app/db/repositories/car_repository.py") ?? "";
+    const truck = pyFile(files, "api/app/db/repositories/truck_repository.py") ?? "";
     expect(car, "concrete repository emitted").not.toEqual("");
     // An ORM DELETE of a single-table subclass carries `kind IN ('Car')`.
     expect(car).toContain("await self._session.execute(delete(CarRow).where(CarRow.id == id))");
@@ -76,7 +77,7 @@ describe("python TPH write paths carry the kind discriminator", () => {
 
   it("the guarded upsert's DO UPDATE branch scopes by kind", async () => {
     const files = await build(TPH);
-    const car = files.get("api/app/db/repositories/car_repository.py") ?? "";
+    const car = pyFile(files, "api/app/db/repositories/car_repository.py") ?? "";
     const guard = car.split("\n").find((l) => l.trim().startsWith("where=")) ?? "";
     expect(guard, "guarded upsert emitted").not.toEqual("");
     expect(guard).toContain("VehicleRow.row_version == _expected");
@@ -91,13 +92,13 @@ describe("python TPH write paths carry the kind discriminator", () => {
     // `index_elements` would make a foreign-subtype id miss the conflict and
     // attempt a duplicate-key INSERT instead.
     const files = await build(TPH);
-    const car = files.get("api/app/db/repositories/car_repository.py") ?? "";
+    const car = pyFile(files, "api/app/db/repositories/car_repository.py") ?? "";
     expect(car).toContain('index_elements=["id"]');
   });
 
   it("a non-TPH aggregate's writes are untouched", async () => {
     const files = await build(PLAIN);
-    const bike = files.get("api/app/db/repositories/bike_repository.py") ?? "";
+    const bike = pyFile(files, "api/app/db/repositories/bike_repository.py") ?? "";
     expect(bike, "repository emitted").not.toEqual("");
     const del = bike.split("\n").find((l) => l.includes("delete(BikeRow)")) ?? "";
     expect(del).toContain("delete(BikeRow).where(BikeRow.id == id)");

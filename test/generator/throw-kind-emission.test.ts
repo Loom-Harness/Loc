@@ -21,7 +21,7 @@
 // asserted exactly like an unnamed one (the `named` probe below).
 
 import { describe, expect, it } from "vitest";
-import { generateSystemFiles } from "../_helpers/generate.js";
+import { generateSystemFilesPyRoles as generateSystemFiles } from "../_helpers/generate.js";
 import { platformSource } from "../fixtures/corpus/backends.js";
 
 /** The audit's probe, reduced: ONE operation carrying BOTH rungs — a
@@ -128,7 +128,7 @@ const PINS: Record<string, { precondition: string[]; invariant: string[] }> = {
   },
   python: {
     precondition: [
-      "from app.domain.errors import DomainError",
+      "from app.kernel.errors import DomainError",
       "with pytest.raises(DomainError) as rejected:",
       'assert rejected.value.kind == "precondition", str(rejected.value)',
     ],
@@ -242,7 +242,7 @@ const BARE_PINS: Record<string, { must: string[]; mustNot: string[] }> = {
   },
   python: {
     must: [
-      "from app.domain.errors import DisallowedError, DomainError, ForbiddenError",
+      "from app.kernel.errors import DisallowedError, DomainError, ForbiddenError",
       "with pytest.raises((DisallowedError, DomainError, ForbiddenError)):",
     ],
     mustNot: ["pytest.raises(Exception)"],

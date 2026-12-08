@@ -21,6 +21,7 @@ import {
 } from "../../../src/ir/plan/handler-hatch.js";
 import { generateSystemFiles } from "../../_helpers/generate.js";
 import { parseString } from "../../_helpers/parse.js";
+import { pyFile } from "../../_helpers/python-layout.js";
 
 const SRC = `
 system S {
@@ -46,9 +47,9 @@ system S {
 }`;
 
 const file = (files: Map<string, string>, suffix: string): string => {
-  const hit = [...files.entries()].find(([p]) => p.endsWith(suffix));
-  expect(hit, `no file ending ${suffix}`).toBeDefined();
-  return hit![1];
+  const hit = pyFile(files, suffix);
+  expect(hit, `no file for ${suffix}`).toBeDefined();
+  return hit!;
 };
 
 describe("python hand-written handler wrapper", () => {
