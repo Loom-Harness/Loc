@@ -26,8 +26,8 @@ const LEGS = [
   ["behavioral-e2e.yml", 40],
   ["behavioral-e2e-python.yml", 40],
   ["behavioral-e2e-java.yml", 80],
-  ["behavioral-e2e-dotnet.yml", 60],
-  ["behavioral-e2e-dapper.yml", 55],
+  ["behavioral-e2e-dotnet.yml", 90],
+  ["behavioral-e2e-dapper.yml", 90],
   ["behavioral-e2e-mikroorm.yml", 70],
   ["behavioral-e2e-elixir.yml", 65],
 ];

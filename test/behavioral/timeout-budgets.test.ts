@@ -43,8 +43,8 @@ const BUDGETS: ReadonlyArray<readonly [workflow: string, minutes: number]> = [
   ["behavioral-e2e.yml", 40],
   ["behavioral-e2e-python.yml", 40],
   ["behavioral-e2e-java.yml", 80],
-  ["behavioral-e2e-dotnet.yml", 60],
-  ["behavioral-e2e-dapper.yml", 55],
+  ["behavioral-e2e-dotnet.yml", 90],
+  ["behavioral-e2e-dapper.yml", 90],
   ["behavioral-e2e-mikroorm.yml", 70],
   ["behavioral-e2e-elixir.yml", 65],
 ];
@@ -65,6 +65,17 @@ const MEASURED_P95_SECONDS: Readonly<Record<string, number>> = {
   "behavioral-e2e-mikroorm.yml": 2610, // 43m30s (2026-11-22, n=29)
   "behavioral-e2e-elixir.yml": 2473, // 41m13s
 };
+
+/**
+ * Legs whose budget the owner set above what the rule yields (ruling 826): the
+ * project-per-context .NET build is slower than the single-project one the
+ * measured p95 was taken on, so these two carry a fixed 90 until a fresh
+ * measurement replaces them.  A leg listed here skips the rule check below.
+ */
+const OWNER_SET: ReadonlySet<string> = new Set([
+  "behavioral-e2e-dotnet.yml",
+  "behavioral-e2e-dapper.yml",
+]);
 
 /**
  * Legs that run as more than one job, and how many.  `behavioral-e2e-elixir.yml`
@@ -122,6 +133,7 @@ describe("behavioral tier timeout budgets", () => {
     // drift from the one the report prints.
     const { budgetFor } = await import("./ci-budget-report.mjs");
     for (const [workflow, minutes] of BUDGETS) {
+      if (OWNER_SET.has(workflow)) continue;
       const p95 = MEASURED_P95_SECONDS[workflow];
       expect(p95, `no measured p95 recorded for ${workflow}`).toBeGreaterThan(0);
       expect(budgetFor(p95), `rule applied to ${workflow}'s measured p95 (${p95}s)`).toBe(minutes);
