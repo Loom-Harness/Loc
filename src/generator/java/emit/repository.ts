@@ -31,6 +31,7 @@ import {
 } from "../capability-filter.js";
 import { isMangled, javaLocals, localOf, movedLocalOrUndefined } from "../java-ident.js";
 import { J } from "../java-symbols.js";
+import { configPkg, kernelPkg, projectTypesImport } from "../layout.js";
 import {
   boxedJavaType,
   javaSortComparator,
@@ -72,7 +73,7 @@ const OPTIMISTIC_LOCK_FAILURE = javaRef(
 
 /** The cross-backend `Paged<T>` carrier (`domain.common`). */
 function pagedRef(basePkg: string): string {
-  return javaRef(`${basePkg}.domain.common`, "Paged");
+  return javaRef(kernelPkg(basePkg), "Paged");
 }
 
 // ---------------------------------------------------------------------------
@@ -92,6 +93,8 @@ function pagedRef(basePkg: string): string {
 
 export interface JavaRepoCtx {
   basePkg: string;
+  /** The package of a generated enum, by name (enum literals in JPQL). */
+  enumPkgOf: (enumName: string) => string;
   /** The aggregate's cached by-id read (`src/ir/plan/cache.ts`): its `save` /
    *  `delete` evict the written id's entry. */
   cache?: CachedByIdRead;
@@ -575,8 +578,8 @@ export function renderJavaRepositoryInterface(
     `import java.util.List;`,
     `import java.util.Optional;`,
     ``,
-    `import ${ctx.basePkg}.domain.ids.*;`,
-    `import ${ctx.basePkg}.domain.enums.*;`,
+    projectTypesImport(ctx.basePkg),
+    projectTypesImport(ctx.basePkg),
     ``,
     `@org.jmolecules.ddd.annotation.Repository`,
     `public interface ${agg.name}Repository {`,
@@ -591,7 +594,7 @@ export function renderJavaRepositoryInterface(
     ``,
     `    Optional<${javaProjectRef(agg.name)}> findById(${idClass} id);`,
     ``,
-    `    /** @throws ${ctx.basePkg}.domain.common.AggregateNotFoundException on a miss (→ 404). */`,
+    `    /** @throws ${kernelPkg(ctx.basePkg)}.AggregateNotFoundException on a miss (→ 404). */`,
     `    ${javaProjectRef(agg.name)} getById(${idClass} id);`,
     ``,
     `    List<${javaProjectRef(agg.name)}> findAll();`,
@@ -634,7 +637,7 @@ export function renderJavaSpringDataRepository(
   const finds = declaredFinds(repo).map((f) => domainFindShape(f, agg.name));
   const retrievals = ctx.retrievals ?? [];
   const anyReified = retrievals.some((r) => ctx.isReified?.(r));
-  const enumsPkg = `${ctx.basePkg}.domain.enums`;
+  const enumPkgOf = ctx.enumPkgOf;
   // Every read restriction — tenancy included — is a Hibernate filter or
   // `@SQLRestriction` on the entity (capability-filter.ts `restrictionHostFor`),
   // which Hibernate applies to every query below and to Spring Data's own
@@ -652,7 +655,7 @@ export function renderJavaSpringDataRepository(
       own
         ? renderJpqlWhere(own, {
             alias: "e",
-            enumsPkg,
+            enumPkgOf,
             mode: "jpql-spring-data",
             aggs: ctx.pool,
           })
@@ -703,7 +706,7 @@ export function renderJavaSpringDataRepository(
       const where = jpqlWhere(
         renderJpqlWhere(r.where, {
           alias: "e",
-          enumsPkg,
+          enumPkgOf,
           mode: "jpql-spring-data",
           aggs: ctx.pool,
         }),
@@ -787,8 +790,8 @@ export function renderJavaSpringDataRepository(
     ``,
     `import org.springframework.data.jpa.repository.JpaRepository;`,
     ``,
-    `import ${ctx.basePkg}.domain.ids.*;`,
-    `import ${ctx.basePkg}.domain.enums.*;`,
+    projectTypesImport(ctx.basePkg),
+    projectTypesImport(ctx.basePkg),
     ``,
     `public interface ${agg.name}JpaRepository extends JpaRepository<${javaRef(ctx.entityPkg, agg.name)}, ${idClass}>${anyReified ? `, ${JPA_SPECIFICATION_EXECUTOR}<${javaProjectRef(agg.name)}>` : ""} {`,
     ...allMethodLines,
@@ -809,7 +812,7 @@ export function renderJavaRepositoryImpl(
   const persistencePkg = ctx.persistencePkg ?? ctx.infraPkg;
   const criteria = javaRef(ctx.criteriaPkg ?? ctx.infraPkg, `${agg.name}Criteria`);
   const offsetLimitPageRequest = javaRef(persistencePkg, "OffsetLimitPageRequest");
-  const requestContext = javaRef(`${ctx.basePkg}.config`, "RequestContext");
+  const requestContext = javaRef(configPkg(ctx.basePkg), "RequestContext");
   const provenance = !!ctx.provenance;
   const versioned = rowVersionGuarded(agg);
   const versionField = ROW_VERSION_FIELD;
@@ -1015,12 +1018,12 @@ export function renderJavaRepositoryImpl(
     ``,
     `import org.springframework.stereotype.Repository;`,
     ``,
-    `import ${ctx.basePkg}.config.CatalogLog;`,
-    ctx.cache ? `import ${ctx.basePkg}.config.ByIdCaches;` : null,
-    `import ${ctx.basePkg}.domain.common.AggregateNotFoundException;`,
-    guarded ? `import ${ctx.basePkg}.domain.common.SavePreconditionException;` : null,
-    `import ${ctx.basePkg}.domain.ids.*;`,
-    `import ${ctx.basePkg}.domain.enums.*;`,
+    `import ${configPkg(ctx.basePkg)}.CatalogLog;`,
+    ctx.cache ? `import ${configPkg(ctx.basePkg)}.ByIdCaches;` : null,
+    `import ${kernelPkg(ctx.basePkg)}.AggregateNotFoundException;`,
+    guarded ? `import ${kernelPkg(ctx.basePkg)}.SavePreconditionException;` : null,
+    projectTypesImport(ctx.basePkg),
+    projectTypesImport(ctx.basePkg),
     ``,
     `@Repository`,
     `public class ${agg.name}RepositoryImpl implements ${javaRef(ctx.domainPkg, `${agg.name}Repository`)} {`,

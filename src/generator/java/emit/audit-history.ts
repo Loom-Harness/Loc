@@ -45,6 +45,7 @@ import { lines } from "../../../util/code-builder.js";
 import { lowerFirst } from "../../../util/naming.js";
 import { javaRef } from "../../_imports/java.js";
 import { javaInstantWire } from "../codec-spelling.js";
+import { webPkg } from "../layout.js";
 import { renderJavaExpr } from "../render-expr.js";
 import { javaNotFoundThrow } from "./common.js";
 
@@ -70,11 +71,11 @@ export function javaHistoryMapperName(agg: EnrichedAggregateIR): string {
   return `${lowerFirst(agg.name)}AuditEntry`;
 }
 
-/** Package the shared history wire records + helpers live in — `<base>.api`,
- *  the `api-common` category's home, so the one copy is reachable from every
- *  aggregate's service and controller. */
+/** Package the shared history wire records + helpers live in — the platform's
+ *  web package, so the one copy is reachable from every aggregate's service
+ *  and controller. */
 export function javaAuditApiPkg(basePkg: string): string {
-  return `${basePkg}.api`;
+  return webPkg(basePkg);
 }
 
 /** `AuditFieldChange` — one field-level change derived from an entry's two

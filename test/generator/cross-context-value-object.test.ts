@@ -245,7 +245,7 @@ describe("the backends with a shared value-object module import it where it is u
 
   it("java: the service materialises the domain VO from the request record", async () => {
     // The degraded branch emitted `return new Cost();` against a two-arg record.
-    const svc = await emitted("features/payments/PaymentService.java");
+    const svc = await emitted("/PaymentService.java");
     expect(svc).toContain("return new Cost(request.amount(), request.currency());");
   });
 });

@@ -14,6 +14,7 @@ import { describe, expect, it } from "vitest";
 import { validateLoomModel } from "../../../src/ir/validate/validate.js";
 import { generateSystemFiles } from "../../_helpers/generate.js";
 import { buildLoomModel } from "../../_helpers/ir.js";
+import { javaFile } from "../../_helpers/java-layout.js";
 import { corpusSourceFor } from "../../fixtures/corpus/harness.js";
 
 // The canonical TPH fixture now lives in the shared corpus (deployable `d`).
@@ -33,7 +34,7 @@ describe("java generator — TPH (sharedTable) inheritance", () => {
   });
 
   it("base is a SINGLE_TABLE @Entity owning the shared table + kind discriminator", async () => {
-    const base = (await files()).get(`${ROOT}/features/vehicles/Vehicle.java`)!;
+    const base = javaFile(await files(), `${ROOT}/features/vehicles/Vehicle.java`)!;
     expect(base).toContain('@Table(name = "vehicles", schema = "fleet")');
     expect(base).toContain("@Inheritance(strategy = InheritanceType.SINGLE_TABLE)");
     expect(base).toContain('@DiscriminatorColumn(name = "kind")');
@@ -42,7 +43,7 @@ describe("java generator — TPH (sharedTable) inheritance", () => {
   });
 
   it("concretes carry @DiscriminatorValue and no @Table, extending the base", async () => {
-    const car = (await files()).get(`${ROOT}/features/cars/Car.java`)!;
+    const car = javaFile(await files(), `${ROOT}/features/cars/Car.java`)!;
     expect(car).toContain('@DiscriminatorValue("Car")');
     expect(car).not.toContain("@Table(");
     expect(car).toContain("public class Car extends Vehicle {");
@@ -53,11 +54,11 @@ describe("java generator — TPH (sharedTable) inheritance", () => {
 
   it("repos / service / controller share the base id class", async () => {
     const files_ = await files();
-    const jpa = files_.get(`${ROOT}/features/cars/CarJpaRepository.java`)!;
+    const jpa = javaFile(files_, `${ROOT}/features/cars/CarJpaRepository.java`)!;
     expect(jpa).toContain("extends JpaRepository<Car, VehicleId>");
-    const svc = files_.get(`${ROOT}/features/cars/CarService.java`)!;
+    const svc = javaFile(files_, `${ROOT}/features/cars/CarService.java`)!;
     expect(svc).toContain("public VehicleId createCar(CreateCarRequest request) {");
-    const c = files_.get(`${ROOT}/features/cars/CarsController.java`)!;
+    const c = javaFile(files_, `${ROOT}/features/cars/CarsController.java`)!;
     // The needle lost its trailing `;` when the getById route stopped binding a
     // nullable local (RS-27: `var response = service.getCarById(…);` →
     // `return ResponseEntity.ok(service.getCarById(…));`).  What this test is

@@ -943,7 +943,7 @@ const REALIZATION_WITNESSES: Partial<
   // The by-id read cache module (`src/ir/plan/cache.ts` rendered).
   "resource:cache@resource": {
     node: (paths) => paths.some((p) => p.endsWith("cache/by-id-cache.ts")),
-    java: (paths) => paths.some((p) => p.endsWith("config/ByIdCaches.java")),
+    java: (paths) => paths.some((p) => p.endsWith("/ByIdCaches.java")),
     dotnet: (paths) => paths.some((p) => p.endsWith("Infrastructure/Caching/ByIdCache.cs")),
     python: (paths) => paths.some((p) => p.endsWith("app/host/by_id_cache.py")),
     elixir: (paths) => paths.some((p) => p.endsWith("by_id_cache.ex")),

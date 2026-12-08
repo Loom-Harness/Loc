@@ -28,6 +28,7 @@
 
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../../_helpers/generate.js";
+import { javaFile } from "../../_helpers/java-layout.js";
 
 const javaSystem = (cap: string) => `
   system Shop {
@@ -59,7 +60,8 @@ const feature = `${ROOT}/features/customers`;
 
 describe("java generator — versioned optimistic-concurrency", () => {
   it("entity maps version as a PLAIN column — never JPA @Version (RS-20)", async () => {
-    const entity = (await generateSystemFiles(javaSystem("with versioned"))).get(
+    const entity = javaFile(
+      await generateSystemFiles(javaSystem("with versioned")),
       `${feature}/Customer.java`,
     )!;
     expect(entity, "Customer.java missing").toBeTruthy();
@@ -78,7 +80,8 @@ describe("java generator — versioned optimistic-concurrency", () => {
   });
 
   it("Spring Data repository declares the GUARDED version bump", async () => {
-    const jpa = (await generateSystemFiles(javaSystem("with versioned"))).get(
+    const jpa = javaFile(
+      await generateSystemFiles(javaSystem("with versioned")),
       `${feature}/CustomerJpaRepository.java`,
     )!;
     expect(jpa, "CustomerJpaRepository.java missing").toBeTruthy();
@@ -104,7 +107,8 @@ describe("java generator — versioned optimistic-concurrency", () => {
   });
 
   it("repository save bumps once per persisted command and 409s on a lost race", async () => {
-    const impl = (await generateSystemFiles(javaSystem("with versioned"))).get(
+    const impl = javaFile(
+      await generateSystemFiles(javaSystem("with versioned")),
       `${feature}/CustomerRepositoryImpl.java`,
     )!;
     expect(impl, "CustomerRepositoryImpl.java missing").toBeTruthy();
@@ -161,14 +165,15 @@ describe("java generator — versioned optimistic-concurrency", () => {
         }
       }
     `);
-    const entity = files.get(`${ROOT}/features/ledgers/Ledger.java`)!;
+    const entity = javaFile(files, `${ROOT}/features/ledgers/Ledger.java`)!;
     expect(entity, "Ledger.java missing").toBeTruthy();
     expect(entity).not.toContain("@Version");
     expect(entity).not.toContain("_applyVersion");
   });
 
   it("service compares the If-Match version and throws OptimisticLockingFailure", async () => {
-    const service = (await generateSystemFiles(javaSystem("with versioned"))).get(
+    const service = javaFile(
+      await generateSystemFiles(javaSystem("with versioned")),
       `${feature}/CustomerService.java`,
     )!;
     expect(service).toContain(
@@ -183,7 +188,8 @@ describe("java generator — versioned optimistic-concurrency", () => {
   });
 
   it("controller binds the If-Match header and passes it to the service", async () => {
-    const controller = (await generateSystemFiles(javaSystem("with versioned"))).get(
+    const controller = javaFile(
+      await generateSystemFiles(javaSystem("with versioned")),
       `${feature}/CustomersController.java`,
     )!;
     // Bound as a STRING and parsed by the shared helper, not converted by
@@ -198,7 +204,8 @@ describe("java generator — versioned optimistic-concurrency", () => {
   });
 
   it("advice maps OptimisticLockingFailure to 409 with a distinct `conflict` event", async () => {
-    const advice = (await generateSystemFiles(javaSystem("with versioned"))).get(
+    const advice = javaFile(
+      await generateSystemFiles(javaSystem("with versioned")),
       `${ROOT}/api/ApiExceptionAdvice.java`,
     )!;
     expect(advice).toContain(
@@ -256,7 +263,7 @@ describe("java generator — versioned optimistic-concurrency", () => {
   ] as const) {
     it(`a ${label} abstract base owns the counter mutator and carries no @Version`, async () => {
       const files = await generateSystemFiles(inheritedSystem(using));
-      const base = files.get(`${ROOT}/features/vehicles/Vehicle.java`)!;
+      const base = javaFile(files, `${ROOT}/features/vehicles/Vehicle.java`)!;
       expect(base, "Vehicle.java (abstract base) missing").toBeTruthy();
       expect(base).toContain(
         using === "sharedTable"
@@ -270,13 +277,13 @@ describe("java generator — versioned optimistic-concurrency", () => {
       expect(base).toContain("public void _applyVersion(int next) {");
       expect(base).toContain("this.rowVersion = next;");
       // The concrete redeclares neither the field nor the mutator.
-      const concrete = files.get(`${ROOT}/features/cars/Car.java`)!;
+      const concrete = javaFile(files, `${ROOT}/features/cars/Car.java`)!;
       expect(concrete, "Car.java missing").toBeTruthy();
       expect(concrete).not.toContain("int rowVersion;");
       expect(concrete).not.toContain("@Version");
       expect(concrete).not.toContain("_applyVersion");
       // …and the concrete's repository drives the bump through the shared id.
-      const jpa = files.get(`${ROOT}/features/cars/CarJpaRepository.java`)!;
+      const jpa = javaFile(files, `${ROOT}/features/cars/CarJpaRepository.java`)!;
       // TPH: the shared root table, guarded by the concrete's discriminator
       // (what JPQL `update Car` applied implicitly); TPC: the concrete's own.
       expect(jpa).toContain(
@@ -294,10 +301,10 @@ describe("java generator — versioned optimistic-concurrency", () => {
 
   it("an aggregate without a `with versioned` clause still gets the counter + CAS — default-on (M-T3.4)", async () => {
     const files = await generateSystemFiles(javaSystem(""));
-    const entity = files.get(`${feature}/Customer.java`)!;
-    const jpa = files.get(`${feature}/CustomerJpaRepository.java`)!;
-    const service = files.get(`${feature}/CustomerService.java`)!;
-    const advice = files.get(`${ROOT}/api/ApiExceptionAdvice.java`)!;
+    const entity = javaFile(files, `${feature}/Customer.java`)!;
+    const jpa = javaFile(files, `${feature}/CustomerJpaRepository.java`)!;
+    const service = javaFile(files, `${feature}/CustomerService.java`)!;
+    const advice = javaFile(files, `${ROOT}/api/ApiExceptionAdvice.java`)!;
     expect(entity).not.toContain("@Version");
     expect(entity).toContain("int rowVersion;");
     expect(entity).toContain("_applyVersion");

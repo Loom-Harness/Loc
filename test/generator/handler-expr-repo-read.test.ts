@@ -18,6 +18,7 @@ import {
   unboundSymbols,
 } from "../_helpers/emitted-binding.js";
 import { generateSystemFilesOnBackendsPyRoles as generateSystemFilesOnBackends } from "../_helpers/generate.js";
+import { fileAt } from "../_helpers/java-layout.js";
 
 const SRC = `
 system S {
@@ -63,7 +64,7 @@ beforeAll(async () => {
 }, 120_000);
 
 function file(path: string): string {
-  const content = files.get(path);
+  const content = fileAt(files, path);
   if (content === undefined) {
     const near = [...files.keys()].filter((k) => k.startsWith(path.split("/")[0]!));
     throw new Error(`no generated ${path}; near:\n${near.slice(0, 40).join("\n")}`);

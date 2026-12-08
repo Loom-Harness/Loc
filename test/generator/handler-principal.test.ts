@@ -169,7 +169,7 @@ describe("a routed handler that reads currentUser binds it", () => {
     const files = await generateSystemFiles(handWritten("java"));
     for (const suffix of ["/FindForAgentHandler.java", "/WhoAmIHandler.java"]) {
       const h = fileEndingWith(files, suffix);
-      expect(h).toContain("import com.loom.api.auth.CurrentUserAccessor;");
+      expect(h).toContain("import com.loom.api.platform.auth.CurrentUserAccessor;");
       expect(h).toContain("    private final CurrentUserAccessor currentUserAccessor;");
       expect(h).toContain("this.currentUserAccessor = currentUserAccessor;");
       expect(h).toContain("        var currentUser = currentUserAccessor.user();\n");

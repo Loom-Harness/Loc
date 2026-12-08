@@ -54,6 +54,13 @@ import { javaLogEvent } from "../../_obs/render-java.js";
 import { DOMAIN_NAMES } from "../../_symbols/plan.js";
 import { javaLocals, localOf } from "../java-ident.js";
 import { J } from "../java-symbols.js";
+import {
+  authPkg,
+  configPkg,
+  kernelPkg,
+  platformPersistencePkg,
+  projectTypesImport,
+} from "../layout.js";
 import { javaExistsReadField, renderJavaExpr, renderJavaType } from "../render-expr.js";
 import {
   javaAuditApiPkg,
@@ -303,7 +310,7 @@ export function renderJavaService(
     });
     return reads;
   });
-  const forbidden = javaRef(`${ctx.basePkg}.domain.common`, "ForbiddenException");
+  const forbidden = javaRef(kernelPkg(ctx.basePkg), "ForbiddenException");
   /** One line per lifecycle `requires`.  `thisName` is undefined for a create
    *  (no instance exists yet — the guard reads the principal only) and the
    *  loaded local for a destroy.  The gate's own expression imports are
@@ -426,7 +433,7 @@ export function renderJavaService(
   // imported here — nothing else scans a history mask predicate.
   // RS-27 — every service throws it from the by-id read now, so the import is
   // unconditional rather than history-gated.
-  imports.add(`${ctx.basePkg}.domain.common.AggregateNotFoundException`);
+  imports.add(`${kernelPkg(ctx.basePkg)}.AggregateNotFoundException`);
   const findLines = declaredFinds(repo)
     .map((f) => domainFindShape(f, agg.name))
     .flatMap((f) => {
@@ -530,7 +537,7 @@ export function renderJavaService(
     locals: ReadonlyMap<string, string>,
   ): string | null =>
     op.when
-      ? `        if (!(${renderJavaExpr(op.when, { thisName: "aggregate", accessorProps: true, paramExpr: (n) => locals.get(n) })})) throw new ${javaRef(`${ctx.basePkg}.domain.common`, "DisallowedException")}(${JSON.stringify(disallowedDetail(op.name, agg.name))});`
+      ? `        if (!(${renderJavaExpr(op.when, { thisName: "aggregate", accessorProps: true, paramExpr: (n) => locals.get(n) })})) throw new ${javaRef(kernelPkg(ctx.basePkg), "DisallowedException")}(${JSON.stringify(disallowedDetail(op.name, agg.name))});`
       : null;
   const anyOpUsesUser =
     !!ctx.authed &&
@@ -916,26 +923,26 @@ export function renderJavaService(
         return pkg !== ctx.pkg ? `import ${pkg}.${n}Repository;` : null;
       }),
     needsUserAccessor || historyMasks || publishesInRowTenant(agg)
-      ? `import ${ctx.basePkg}.auth.CurrentUserAccessor;`
+      ? `import ${authPkg(ctx.basePkg)}.CurrentUserAccessor;`
       : null,
     needsUserAccessor || historyMasks || publishesInRowTenant(agg)
-      ? `import ${ctx.basePkg}.auth.User;`
+      ? `import ${authPkg(ctx.basePkg)}.User;`
       : null,
-    publishesInRowTenant(agg) ? `import ${ctx.basePkg}.auth.EventOrigin;` : null,
-    anyAudited ? `import ${ctx.basePkg}.config.RequestContext;` : null,
+    publishesInRowTenant(agg) ? `import ${authPkg(ctx.basePkg)}.EventOrigin;` : null,
+    anyAudited ? `import ${configPkg(ctx.basePkg)}.RequestContext;` : null,
     // Entity history — the shared wire records + read-time helpers
     // (`api-common`, so one copy serves every audited aggregate).
     historyFind ? `import ${javaAuditApiPkg(ctx.basePkg)}.AuditEntry;` : null,
     historyFind ? `import ${javaAuditApiPkg(ctx.basePkg)}.AuditFieldChange;` : null,
     historyFind ? `import ${javaAuditApiPkg(ctx.basePkg)}.AuditHistory;` : null,
-    anyAudited ? `import ${ctx.basePkg}.infrastructure.persistence.AuditRecord;` : null,
-    anyAudited ? `import ${ctx.basePkg}.infrastructure.persistence.AuditRecordRepository;` : null,
+    anyAudited ? `import ${platformPersistencePkg(ctx.basePkg)}.AuditRecord;` : null,
+    anyAudited ? `import ${platformPersistencePkg(ctx.basePkg)}.AuditRecordRepository;` : null,
     declaredFinds(repo).some(isPagedFind) || isPagedAutoAll(repo)
-      ? `import ${ctx.basePkg}.domain.common.Paged;`
+      ? `import ${kernelPkg(ctx.basePkg)}.Paged;`
       : null,
-    `import ${ctx.basePkg}.domain.enums.*;`,
-    `import ${ctx.basePkg}.domain.ids.*;`,
-    `import ${ctx.basePkg}.domain.valueobjects.*;`,
+    projectTypesImport(ctx.basePkg),
+    projectTypesImport(ctx.basePkg),
+    projectTypesImport(ctx.basePkg),
     // Domain services the module's GATE expressions call.  A `requires` gate is
     // HOISTED out of the operation body to the caller
     // (`src/ir/util/op-gates.ts`), so it renders `Rules.fee(...)` INTO this
@@ -950,9 +957,9 @@ export function renderJavaService(
       ...agg.operations.map((o) => o.when),
       ...declaredFinds(repo).map((f) => f.requires),
     ])
-      ? `import ${ctx.basePkg}.domain.services.*;`
+      ? projectTypesImport(ctx.basePkg)
       : null,
-    `import ${ctx.basePkg}.config.CatalogLog;`,
+    `import ${configPkg(ctx.basePkg)}.CatalogLog;`,
     ``,
     `@Service`,
     `@Transactional`,

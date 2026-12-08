@@ -115,11 +115,11 @@ const BACKENDS: {
   },
   {
     platform: "java",
-    handler: "api/CWorkflowsController.java",
+    handler: "/CWorkflowsController.java",
     serves: /@ResponseStatus\(HttpStatus\.NO_CONTENT\)\s*\n\s*public void placeOrder/,
     // springdoc derives the declared status from that annotation, and the
     // contract customizer leaves it alone (`retargetSuccess` no-ops on its 0).
-    spec: "api/CWorkflowsController.java",
+    spec: "/CWorkflowsController.java",
     declaredSuccess: (src) =>
       [
         ...sliceAfter(src, /@PostMapping\("\/place_order"\)/).matchAll(

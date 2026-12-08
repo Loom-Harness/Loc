@@ -21,6 +21,7 @@
 
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../_helpers/generate.js";
+import { fileAt } from "../_helpers/java-layout.js";
 import { platformSource } from "../fixtures/corpus/backends.js";
 
 /** A plain aggregate — no declared timestamp field. */
@@ -84,7 +85,7 @@ describe("RS-3 · no persistence-internal columns leak to the wire (static, all 
   for (const b of BACKENDS) {
     it(`${b.platform}: wire response carries only declared fields`, async () => {
       const files = await generateSystemFiles(system(b.platform));
-      const src = files.get(b.file);
+      const src = fileAt(files, b.file);
       expect(src, `expected ${b.file} in the generated ${b.platform} project`).toBeDefined();
       expect(src, `${b.platform}: wire site ${b.file} missing declared field`).toMatch(b.present);
       expect(

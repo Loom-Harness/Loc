@@ -19,6 +19,7 @@ import {
   javaMoneyGrammarLiteral,
   javaMoneyIntegerDigits,
 } from "../codec-spelling.js";
+import { configPkg, kernelPkg } from "../layout.js";
 import { javaIngressCoercions, javaLit, javaSentence } from "../wire-policy-java.js";
 
 /**
@@ -54,7 +55,7 @@ export const JAVA_PAGED_QUERY_PARAMS: readonly string[] = javaPagedQueryParams()
  *  status plus one RFC 7807 `errors[]` entry. */
 export function renderValueObjectInvariantException(basePkg: string): string {
   return lines(
-    `package ${basePkg}.domain.common;`,
+    `package ${kernelPkg(basePkg)};`,
     ``,
     `/** A value object's invariant refused a value.  Answered with the domain-floor`,
     ` *  status plus one RFC 7807 errors[] entry: the whole-request pointer "" (a`,
@@ -111,7 +112,7 @@ export function renderValueObjectInvariantException(basePkg: string): string {
 export function renderDomainException(basePkg: string, domainFloorCodes = false): string {
   if (!domainFloorCodes) {
     return lines(
-      `package ${basePkg}.domain.common;`,
+      `package ${kernelPkg(basePkg)};`,
       ``,
       `/** Domain-rule violation (preconditions, invariants) — maps to HTTP 400.`,
       ` *  {@link #getKind()} names the refusing rung; null outside the`,
@@ -146,7 +147,7 @@ export function renderDomainException(basePkg: string, domainFloorCodes = false)
   // `ApiExceptionAdvice.onDomain` answers the same errors[] entry the wire rung
   // carries.  Emitted only when a named aggregate rule exists.
   return lines(
-    `package ${basePkg}.domain.common;`,
+    `package ${kernelPkg(basePkg)};`,
     ``,
     `/** Domain-rule violation (preconditions, invariants) — maps to HTTP 400.`,
     ` *  {@link #getKind()} names the refusing rung (null outside the precondition /`,
@@ -232,7 +233,7 @@ export function renderDomainException(basePkg: string, domainFloorCodes = false)
  *  bodies across backends. */
 export function renderWireFormatException(basePkg: string): string {
   return lines(
-    `package ${basePkg}.domain.common;`,
+    `package ${kernelPkg(basePkg)};`,
     ``,
     `import java.math.BigDecimal;`,
     `import java.util.regex.Pattern;`,
@@ -343,7 +344,7 @@ export function renderWireFormatException(basePkg: string): string {
 
 export function renderForbiddenException(basePkg: string): string {
   return lines(
-    `package ${basePkg}.domain.common;`,
+    `package ${kernelPkg(basePkg)};`,
     ``,
     `/**`,
     ` * Authorization failure — raised by {@code requires} expressions when the`,
@@ -362,7 +363,7 @@ export function renderForbiddenException(basePkg: string): string {
 
 export function renderDisallowedException(basePkg: string): string {
   return lines(
-    `package ${basePkg}.domain.common;`,
+    `package ${kernelPkg(basePkg)};`,
     ``,
     `/**`,
     ` * Operation state-gate failure — raised when a {@code when} predicate is`,
@@ -384,7 +385,7 @@ export function renderDisallowedException(basePkg: string): string {
  *  `problem.not-implemented`. */
 export function renderNotImplementedException(basePkg: string): string {
   return lines(
-    `package ${basePkg}.domain.common;`,
+    `package ${kernelPkg(basePkg)};`,
     ``,
     `/**`,
     ` * An {@code extern} operation or handler whose hand-written body was never filled in.`,
@@ -402,7 +403,7 @@ export function renderNotImplementedException(basePkg: string): string {
 
 export function renderAggregateNotFoundException(basePkg: string): string {
   return lines(
-    `package ${basePkg}.domain.common;`,
+    `package ${kernelPkg(basePkg)};`,
     ``,
     `/** Lookup miss on a getById-style read — maps to HTTP 404. */`,
     `public class AggregateNotFoundException extends RuntimeException {`,
@@ -420,7 +421,7 @@ export function renderAggregateNotFoundException(basePkg: string): string {
  *  error the advice answers with that error's resolved status. */
 export function renderSavePreconditionException(basePkg: string): string {
   return lines(
-    `package ${basePkg}.domain.common;`,
+    `package ${kernelPkg(basePkg)};`,
     ``,
     `/** A save-time precondition failed: the repository's guarded write matched no row. */`,
     `public class SavePreconditionException extends RuntimeException {`,
@@ -489,7 +490,7 @@ export const JAVA_FIND_ABSENCE_THROW = `new AggregateNotFoundException(${javaLit
 
 export function renderPagedRecord(basePkg: string): string {
   return lines(
-    `package ${basePkg}.domain.common;`,
+    `package ${kernelPkg(basePkg)};`,
     ``,
     `import java.util.List;`,
     ``,
@@ -508,7 +509,7 @@ export function renderPagedRecord(basePkg: string): string {
  *  aggregate declares a File field. */
 export function renderFileRefRecord(basePkg: string): string {
   return lines(
-    `package ${basePkg}.domain.common;`,
+    `package ${kernelPkg(basePkg)};`,
     ``,
     `/** The {url, key, contentType, size} an object-store upload returns for a`,
     ` *  \`File\` field. */`,
@@ -526,7 +527,7 @@ export function renderFileRefRecord(basePkg: string): string {
  *  See §5a of https://github.com/Loom-Harness/Loc/blob/cadbe3ba12fb833565704cb9d628c8f41b2090a8/docs/old/plans/capability-stamp-dedup-simulation.md. */
 export function renderAuditableInterface(basePkg: string): string {
   return lines(
-    `package ${basePkg}.domain.common;`,
+    `package ${kernelPkg(basePkg)};`,
     ``,
     `/** Pure tag: this aggregate carries audit columns. Zero members. */`,
     `public interface Auditable {`,
@@ -537,26 +538,10 @@ export function renderAuditableInterface(basePkg: string): string {
 
 export function renderDomainEventInterface(basePkg: string): string {
   return lines(
-    `package ${basePkg}.domain.events;`,
+    `package ${kernelPkg(basePkg)};`,
     ``,
     `/** Marker for domain events recorded by aggregates and drained via pullEvents(). */`,
     `public interface DomainEvent {`,
-    `}`,
-    ``,
-  );
-}
-
-/** Package marker — keeps `import <pkg>.*;` wildcard imports valid even
- *  when a deployable's contexts contribute no types to the package (the
- *  Java analog of the dotnet `_namespace.cs` markers). */
-export function renderPackageMarker(pkg: string): string {
-  return lines(
-    `package ${pkg};`,
-    ``,
-    `/** Auto-generated package marker — keeps wildcard imports of this package valid. */`,
-    `public final class _Namespace {`,
-    `    private _Namespace() {`,
-    `    }`,
     `}`,
     ``,
   );
@@ -583,7 +568,7 @@ export function renderPackageMarker(pkg: string): string {
  *  malformed body, the same rung the other backends put it on. */
 export function renderWireNumberStrictness(basePkg: string): string {
   return lines(
-    `package ${basePkg}.config;`,
+    `package ${configPkg(basePkg)};`,
     ``,
     `import org.springframework.boot.jackson.autoconfigure.JsonMapperBuilderCustomizer;`,
     `import org.springframework.context.annotation.Bean;`,

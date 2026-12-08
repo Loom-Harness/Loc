@@ -10,6 +10,7 @@
 
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../../_helpers/generate.js";
+import { javaFile } from "../../_helpers/java-layout.js";
 
 const SRC = `
 system Shop {
@@ -68,7 +69,7 @@ async function files(): Promise<Map<string, string>> {
 
 describe("java generator — controller routes (S5)", () => {
   it("emits the canonical route set on /<plural_snake>", async () => {
-    const ctrl = (await files()).get(`${ROOT}/features/orders/OrdersController.java`)!;
+    const ctrl = javaFile(await files(), `${ROOT}/features/orders/OrdersController.java`)!;
     expect(ctrl).toContain('@RequestMapping("/api/orders")');
     expect(ctrl).toContain("    @PostMapping");
     expect(ctrl).toContain('    @GetMapping("/{id}")');
@@ -78,7 +79,7 @@ describe("java generator — controller routes (S5)", () => {
   });
 
   it("create returns 201 `{ id }` with a Location header; ops return 204", async () => {
-    const ctrl = (await files()).get(`${ROOT}/features/orders/OrdersController.java`)!;
+    const ctrl = javaFile(await files(), `${ROOT}/features/orders/OrdersController.java`)!;
     expect(ctrl).toContain('ResponseEntity.created(URI.create("/api/orders/" + id.value()))');
     expect(ctrl).toContain(".body(new CreateOrderResponse(id.value()));");
     expect(ctrl).toContain("@ResponseStatus(HttpStatus.NO_CONTENT)");
@@ -94,11 +95,11 @@ describe("java generator — controller routes (S5)", () => {
   // than deleted so the old contract stays visible as the thing that changed.
   // (docs/conformance-semantics.md § RS-27.)
   it("getById maps a miss to the shared ProblemDetails 404, not a bare one", async () => {
-    const ctrl = (await files()).get(`${ROOT}/features/orders/OrdersController.java`)!;
+    const ctrl = javaFile(await files(), `${ROOT}/features/orders/OrdersController.java`)!;
     expect(ctrl).toContain("return ResponseEntity.ok(service.getOrderById(new OrderId(id)));");
     expect(ctrl).not.toContain("ResponseEntity.notFound().build()");
     // The service is what raises it, so the read no longer answers `null`.
-    const svc = (await files()).get(`${ROOT}/features/orders/OrderService.java`)!;
+    const svc = javaFile(await files(), `${ROOT}/features/orders/OrderService.java`)!;
     expect(svc).toContain(
       '.orElseThrow(() -> new AggregateNotFoundException("Order " + id + " not found"));',
     );
@@ -107,7 +108,7 @@ describe("java generator — controller routes (S5)", () => {
 
 describe("java generator — DTO records (S5)", () => {
   it("response record follows wireShape order with money/datetime as strings", async () => {
-    const dto = (await files()).get(`${ROOT}/features/orders/OrderResponse.java`)!;
+    const dto = javaFile(await files(), `${ROOT}/features/orders/OrderResponse.java`)!;
     expect(dto).toContain(
       "public record OrderResponse(UUID id, String code, Status status, AddressResponse shipTo, String notes, String total, String placedAt, int rowVersion, List<LineItemResponse> lineItems, String lineTotal) {",
     );
@@ -156,7 +157,7 @@ system S {
 
   it("create request takes wire types; the service parses them to domain values", async () => {
     const files_ = await files();
-    const req = files_.get(`${ROOT}/features/orders/CreateOrderRequest.java`)!;
+    const req = javaFile(files_, `${ROOT}/features/orders/CreateOrderRequest.java`)!;
     // The request record is plain wire types (money/datetime as String);
     // validation lives in a Spring Validator, not on the DTO.
     expect(req).toContain(
@@ -170,7 +171,7 @@ system S {
       // cannot pass, so neither carries the guard (F20 narrowness).
       "public record CreateOrderRequest(@NotNull @NoNulChar String code, @NotNull Status status, @NotNull @Valid AddressRequest shipTo, @NoNulChar String notes, @NotNull String total, @NotNull String placedAt) {",
     );
-    const svc = files_.get(`${ROOT}/features/orders/OrderService.java`)!;
+    const svc = javaFile(files_, `${ROOT}/features/orders/OrderService.java`)!;
     // Since M-T6.48 the money parse is guarded and carries its RFC 6901
     // pointer: the bare `new BigDecimal(...)` this pinned threw
     // NumberFormatException on `"12,50"` and answered 500. `Instant.parse`
@@ -189,7 +190,7 @@ system S {
 
 describe("java generator — layered service (S5)", () => {
   it("create: parse → domain factory → save → publish → id", async () => {
-    const svc = (await files()).get(`${ROOT}/features/orders/OrderService.java`)!;
+    const svc = javaFile(await files(), `${ROOT}/features/orders/OrderService.java`)!;
     // Validation lives in the CreateOrderValidator (run at `@Valid`), so the
     // service no longer calls a validator at the floor — parse → factory → save.
     expect(svc).not.toContain("Validator");
@@ -201,7 +202,7 @@ describe("java generator — layered service (S5)", () => {
   });
 
   it("operations follow load-mutate-save", async () => {
-    const svc = (await files()).get(`${ROOT}/features/orders/OrderService.java`)!;
+    const svc = javaFile(await files(), `${ROOT}/features/orders/OrderService.java`)!;
     expect(svc).toContain("var aggregate = repository.getById(id);");
     expect(svc).toContain("aggregate.addItem(sku, qty, price);");
   });
@@ -213,16 +214,16 @@ describe("java generator — paged reads", () => {
 
   it("emits the Paged<T> envelope, Pageable repository path, and the paged route", async () => {
     const f = await generateSystemFiles(PAGED_SRC);
-    expect(f.get(`${ROOT}/domain/common/Paged.java`)).toContain(
+    expect(javaFile(f, `${ROOT}/domain/common/Paged.java`)).toContain(
       "public record Paged<T>(List<T> items, int page, int pageSize, int total, int totalPages) {",
     );
-    const port = f.get(`${ROOT}/features/orders/OrderRepository.java`)!;
+    const port = javaFile(f, `${ROOT}/features/orders/OrderRepository.java`)!;
     expect(port).toContain(
       "Paged<Order> findAllPaged(int page, int pageSize, String sort, String dir);",
     );
-    const jpa = f.get(`${ROOT}/features/orders/OrderJpaRepository.java`)!;
+    const jpa = javaFile(f, `${ROOT}/features/orders/OrderJpaRepository.java`)!;
     expect(jpa).toContain("Page<Order> findAllPaged(Pageable pageable);");
-    const impl = f.get(`${ROOT}/features/orders/OrderRepositoryImpl.java`)!;
+    const impl = javaFile(f, `${ROOT}/features/orders/OrderRepositoryImpl.java`)!;
     // Server-side sort (M-T2.6): a whitelisted Sort built into the PageRequest.
     expect(impl).toContain(
       "var result = jpa.findAllPaged(PageRequest.of(page - 1, pageSize, __sort));",
@@ -238,7 +239,7 @@ describe("java generator — paged reads", () => {
     // (`PagedOrderResponse`), which is a name no sibling backend publishes for
     // the same route. The service/repository layers keep `Paged<T>` — asserted
     // above — and the controller wraps at the boundary.
-    const ctrl = f.get(`${ROOT}/features/orders/OrdersController.java`)!;
+    const ctrl = javaFile(f, `${ROOT}/features/orders/OrdersController.java`)!;
     expect(ctrl).toContain(
       'public OrderPaged allOrder(@RequestParam(defaultValue = "1") @jakarta.validation.constraints.Min(1) @jakarta.validation.constraints.Max(1000000) int page, @RequestParam(defaultValue = "20") @jakarta.validation.constraints.Min(1) @jakarta.validation.constraints.Max(500) int pageSize, @RequestParam(defaultValue = "id") String sort, @RequestParam(defaultValue = "asc") String dir) {',
     );
@@ -257,7 +258,7 @@ describe("java generator — wire validators + advice (S5)", () => {
     // controller registers it via `@InitBinder`; `@Valid @RequestBody` triggers
     // it; MethodArgumentNotValidException maps to the 422 envelope.
     const files_ = await files();
-    const v = files_.get(`${ROOT}/features/orders/CreateOrderValidator.java`)!;
+    const v = javaFile(files_, `${ROOT}/features/orders/CreateOrderValidator.java`)!;
     expect(v).toContain("public final class CreateOrderValidator implements Validator {");
     expect(v).toContain("return CreateOrderRequest.class.equals(clazz);");
     expect(v).toContain(
@@ -265,14 +266,14 @@ describe("java generator — wire validators + advice (S5)", () => {
       // Validator runs ALONGSIDE the record's @NotNull, not after it.
       'if (!(code == null || ((int) code.codePoints().count()) >= 1)) errors.rejectValue("code", "field.min-length", new Object[] {"min", 1}, "Code must be at least 1 character");',
     );
-    const ctrl = files_.get(`${ROOT}/features/orders/OrdersController.java`)!;
+    const ctrl = javaFile(files_, `${ROOT}/features/orders/OrdersController.java`)!;
     expect(ctrl).toContain("@Valid @RequestBody CreateOrderRequest request");
     expect(ctrl).toContain("import jakarta.validation.Valid;");
     expect(ctrl).toContain("@InitBinder");
     expect(ctrl).toContain(
       "if (target instanceof CreateOrderRequest) binder.addValidators(new CreateOrderValidator());",
     );
-    const advice = files_.get(`${ROOT}/api/ApiExceptionAdvice.java`)!;
+    const advice = javaFile(files_, `${ROOT}/api/ApiExceptionAdvice.java`)!;
     expect(advice).toContain("@ExceptionHandler(MethodArgumentNotValidException.class)");
     // The pointer is built by `pointerOf` since the RFC-6901 fix — a nested
     // path is `/lineTotals/0/unitPrice`, not `/lineTotals[0].unitPrice`.
@@ -311,7 +312,7 @@ system Demo {
   });
 
   it("advice maps the exception taxonomy to the cross-backend problem envelope", async () => {
-    const advice = (await files()).get(`${ROOT}/api/ApiExceptionAdvice.java`)!;
+    const advice = javaFile(await files(), `${ROOT}/api/ApiExceptionAdvice.java`)!;
     expect(advice).toContain("@RestControllerAdvice");
     expect(advice).toContain(
       'problem(422, "Validation failed", "One or more fields are invalid.", "problem.field-invalid", request)',
@@ -335,7 +336,7 @@ system Demo {
     // S1 parity: every fault handler emits its catalog event (warn) at the
     // real HTTP status, alongside the existing internal_error — matching
     // Hono/.NET/Python/vanilla so the log stream is uniform cross-backend.
-    const advice = (await files()).get(`${ROOT}/api/ApiExceptionAdvice.java`)!;
+    const advice = javaFile(await files(), `${ROOT}/api/ApiExceptionAdvice.java`)!;
     expect(advice).toContain(
       'CatalogLog.event("domain_error", "warn", "message", "Validation failed", "status", 422);',
     );
@@ -355,7 +356,7 @@ system Demo {
     // S2 parity (domain-seam-log-parity.md): the create route emits
     // `aggregate_created` after persist; every op route emits `operation_invoked`
     // with aggregate/op/id — matching Hono/.NET so the narrative anchors faults.
-    const ctrl = (await files()).get(`${ROOT}/features/orders/OrdersController.java`)!;
+    const ctrl = javaFile(await files(), `${ROOT}/features/orders/OrdersController.java`)!;
     expect(ctrl).toContain(
       'CatalogLog.event("aggregate_created", "info", "aggregate", "Order", "id", id.value());',
     );
@@ -410,11 +411,14 @@ const ABS_ROOT = "api/src/main/java/com/loom/api";
 describe("java generator — single-row read absence 404 (RS-22/RS-27)", () => {
   it("a scaffoldGet miss throws through the shared producer", async () => {
     const files_ = await generateSystemFiles(ABSENCE_SRC);
-    const routes = files_.get(`${ABS_ROOT}/api/ARoutesController.java`)!;
+    const routes = javaFile(files_, `${ABS_ROOT}/api/ARoutesController.java`)!;
     // Premise: the route really is mounted, so the assertions below are about
     // its absence arm and not about a route the emitter dropped.
     expect(routes).toContain('@GetMapping("/api/orders/by_code")');
-    const handler = files_.get(`${ABS_ROOT}/application/workflows/GetOrderByCodeHandler.java`)!;
+    const handler = javaFile(
+      files_,
+      `${ABS_ROOT}/application/workflows/GetOrderByCodeHandler.java`,
+    )!;
     expect(handler).toContain('throw new AggregateNotFoundException("not_found");');
     // NOT the bare Spring 404, on either side of the route.
     expect(routes).not.toContain("ResponseEntity.notFound().build()");
@@ -426,7 +430,7 @@ describe("java generator — single-row read absence 404 (RS-22/RS-27)", () => {
     // does build the RS-22 envelope, so the two assertions compose into "the
     // absence 404 carries type/title/status/detail/instance".
     const files_ = await generateSystemFiles(ABSENCE_SRC);
-    const advice = files_.get(`${ABS_ROOT}/api/ApiExceptionAdvice.java`)!;
+    const advice = javaFile(files_, `${ABS_ROOT}/api/ApiExceptionAdvice.java`)!;
     expect(advice).toContain("@ExceptionHandler(AggregateNotFoundException.class)");
     expect(advice).toContain(
       'return respond(typed(problem(404, "Not Found", e.getMessage(), "problem.not-found", request), request), 404);',
@@ -440,7 +444,7 @@ describe("java generator — single-row read absence 404 (RS-22/RS-27)", () => {
     // Scope guard: the list read answers an empty page, never a 404 (RS-23), so
     // its arm must not have grown a throw.
     const files_ = await generateSystemFiles(ABSENCE_SRC);
-    const ctrl = files_.get(`${ABS_ROOT}/features/orders/OrdersController.java`)!;
+    const ctrl = javaFile(files_, `${ABS_ROOT}/features/orders/OrdersController.java`)!;
     const at = ctrl.indexOf("@GetMapping\n");
     expect(at).toBeGreaterThan(-1);
     const listArm = ctrl.slice(at);

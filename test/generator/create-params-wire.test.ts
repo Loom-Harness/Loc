@@ -93,13 +93,13 @@ describe("the create request schema is the declared param list", () => {
 
   it("java — the request record and the domain factory", async () => {
     const files = await generateSystemFiles(withPlatform("java"));
-    const req = file(files, "appointments/CreateAppointmentRequest.java");
+    const req = file(files, "/CreateAppointmentRequest.java");
     expectOnlyParams(
       slice(req, "public record CreateAppointmentRequest(", ")"),
       (n) => ` ${n}`,
       "java",
     );
-    const domain = file(files, "appointments/Appointment.java");
+    const domain = file(files, "/Appointment.java");
     expect(domain).toContain(
       "public static Appointment create(String patient, int minutes, Fee fee)",
     );

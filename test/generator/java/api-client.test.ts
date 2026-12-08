@@ -16,6 +16,7 @@ import { describe, expect, it } from "vitest";
 import { resourceEnvUrlVar } from "../../../src/util/resource-env.js";
 import { expectEmitted } from "../../_helpers/emitted.js";
 import { generateSystemFiles } from "../../_helpers/generate.js";
+import { hasJavaFile, javaFile } from "../../_helpers/java-layout.js";
 
 async function emit(src: string) {
   return generateSystemFiles(src);
@@ -60,7 +61,7 @@ const WORKFLOW =
   "shipping_svc/src/main/java/com/loom/shippingsvc/application/workflows/ShippingWorkflows.java";
 
 async function client(paramType = "string"): Promise<string> {
-  return (await emit(system(paramType))).get(CLIENT) ?? "";
+  return javaFile(await emit(system(paramType)), CLIENT) ?? "";
 }
 
 describe("Java typed in-system api client", () => {
@@ -104,14 +105,14 @@ describe("Java typed in-system api client", () => {
 
   it("calls SYNCHRONOUSLY — no await wrapper, unlike the .NET sibling", async () => {
     const files = await emit(system("string"));
-    const wf = files.get(WORKFLOW) ?? "";
+    const wf = javaFile(files, WORKFLOW) ?? "";
     expect(wf).toContain("ApiClients.ordersGetOrderById(");
     expect(wf).not.toContain("await ApiClients");
   });
 
   it("coerces a Java id argument to its wire string at the call site", async () => {
     const files = await emit(system("Orders.Order id"));
-    expect(files.get(WORKFLOW) ?? "").toContain(
+    expect(javaFile(files, WORKFLOW) ?? "").toContain(
       "ApiClients.ordersGetOrderById(orderId.toString())",
     );
   });
@@ -120,8 +121,8 @@ describe("Java typed in-system api client", () => {
     // An api-bound resource has no `storage`, so `resourceClasses` stays empty
     // and the resource-op import gate never fires for it.
     const files = await emit(system("string"));
-    expect(files.get(WORKFLOW) ?? "").toContain(
-      "import com.loom.shippingsvc.resources.ApiClients;",
+    expect(javaFile(files, WORKFLOW) ?? "").toContain(
+      "import com.loom.shippingsvc.platform.resources.ApiClients;",
     );
   });
 
@@ -130,7 +131,7 @@ describe("Java typed in-system api client", () => {
     // so any channel-less project referencing a foreign id failed javac.
     const files = await emit(system("Orders.Order id"));
     expect(
-      files.has("shipping_svc/src/main/java/com/loom/shippingsvc/domain/ids/OrderId.java"),
+      hasJavaFile(files, "shipping_svc/src/main/java/com/loom/shippingsvc/domain/ids/OrderId.java"),
     ).toBe(true);
   });
 

@@ -20,6 +20,7 @@
 import ts from "typescript";
 import { describe, expect, it } from "vitest";
 import { generateSystemFilesOnBackendsPyRoles as generateSystemFilesOnBackends } from "../_helpers/index.js";
+import { fileAt } from "../_helpers/java-layout.js";
 import { nodeFile } from "../_helpers/node-layout.js";
 
 const FIXTURE = `
@@ -89,7 +90,7 @@ async function files(): Promise<Map<string, string>> {
 }
 
 function file(all: Map<string, string>, path: string): string {
-  const content = all.get(path) ?? nodeFile(all, path);
+  const content = fileAt(all, path) ?? nodeFile(all, path);
   expect(content, `missing emitted file ${path}`).toBeDefined();
   return content ?? "";
 }
@@ -144,10 +145,10 @@ describe("item 11 — the consumer DECLARES a foreign event's value objects + en
   it("java: emits the VO and enum classes the event record names", async () => {
     const all = await files();
     for (const p of [
-      `${JAVA}/domain/valueobjects/Price.java`,
-      `${JAVA}/domain/valueobjects/Band.java`,
-      `${JAVA}/domain/enums/Level.java`,
-      `${JAVA}/domain/enums/Tier.java`,
+      `${JAVA}/kernel/Price.java`,
+      `${JAVA}/kernel/Band.java`,
+      `${JAVA}/kernel/Level.java`,
+      `${JAVA}/kernel/Tier.java`,
     ]) {
       expect(all.has(p), `missing ${p}`).toBe(true);
     }
@@ -183,7 +184,7 @@ describe("item 11 — a carried value object is rebuilt field-by-field, never ha
   });
 
   it("java decodes through the record constructor and encodes through encode<Vo>", async () => {
-    const jv = file(await files(), `${JAVA}/config/ChannelCodec.java`);
+    const jv = file(await files(), `${JAVA}/ChannelCodec.java`);
     expect(jv).toContain(
       'new Price(new BigDecimal((String) ((Map<?, ?>) data.get("price")).get("amount"))',
     );
@@ -193,7 +194,7 @@ describe("item 11 — a carried value object is rebuilt field-by-field, never ha
     expect(jv).not.toContain('(String) data.get("price")');
     expect(jv).toContain('m.put("price", encodePrice(e.price()));');
     expect(jv).toContain("private static Map<String, Object> encodeBand(Band v) {");
-    expect(jv).toContain(`import com.loom.shipjava.domain.valueobjects.Band;`);
+    expect(jv).toContain(`import com.loom.shipjava.kernel.Band;`);
   });
 
   it("node rebuilds the VO instance — executed, not grepped", async () => {

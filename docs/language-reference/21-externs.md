@@ -91,7 +91,7 @@ public sealed partial class Order
 A missing implementation is `CS8795` at build time (an extended partial method must be implemented).
 == java
 ```java
-// features/orders/Order.java — the extern op is a real aggregate method
+// orders/domain/Order.java — the extern op is a real aggregate method
 public void confirm() {
     if (!(this.isMutable())) throw new DomainException("Business rule violated");
     if (!(this.riskScore < 80)) throw new DomainException("Invalid value");
@@ -100,7 +100,7 @@ public void confirm() {
 }
 ```
 ```java
-// features/orders/OrderExtern.java — yours; same package → package-private fields + _raiseEvent
+// orders/domain/OrderExtern.java — yours; same package → package-private fields + _raiseEvent
 final class OrderExtern {
     private OrderExtern() {}
     static void confirm(Order order) {
@@ -225,7 +225,7 @@ public sealed class GetQuoteExternHandler : IGetQuoteHandler
 ```
 == java
 ```java
-// application/workflows/GetQuoteHandlerImpl.java — yours; a @Service implementing GetQuotePort
+// <context>/application/GetQuoteHandlerImpl.java — yours; a @Service implementing GetQuotePort
 @Service
 public class GetQuoteHandlerImpl implements GetQuotePort {
     @Override
