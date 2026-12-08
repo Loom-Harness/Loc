@@ -76,13 +76,13 @@ describe("DddHoverProvider", () => {
     await expectHoverFor({
       text: `
         context Sales {
-          valueobject <|>Money {
+          valueobject <|>Cost {
             amount: decimal
             currency: string
           }
         }`,
       index: 0,
-      hover: /valueobject Money[\s\S]*2 properties/,
+      hover: /valueobject Cost[\s\S]*2 properties/,
     });
   });
 

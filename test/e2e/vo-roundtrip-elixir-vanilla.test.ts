@@ -86,7 +86,7 @@ function isListening(raw: string): boolean {
   return false;
 }
 
-// A vanilla Phoenix fixture whose aggregate embeds a value object (`Money`)
+// A vanilla Phoenix fixture whose aggregate embeds a value object (`Cost`)
 // as a SINGLE field — the exact #1660 shape: a single VO field persists as a
 // jsonb `:map` column and reloads STRING-keyed, which is what crashed the
 // struct-dot serializer.  (A VO *collection* takes a different path on
@@ -106,7 +106,7 @@ const FIXTURE_DDD = `system VoRoundTrip {
   subdomain Sales {
     context Sales {
       enum Grade { Gold, Silver }
-      valueobject Money { amount: int  currency: string }
+      valueobject Cost { amount: int  currency: string }
       valueobject Tag {
         label: string
         grade: Grade
@@ -115,13 +115,13 @@ const FIXTURE_DDD = `system VoRoundTrip {
       }
       aggregate Invoice with crudish {
         ref: string
-        total: Money
+        total: Cost
         tag: Tag
-        lines: Money[]
-        derived totalIsFortyTwo: bool = total == Money { amount: 4200, currency: "USD" }
+        lines: Cost[]
+        derived totalIsFortyTwo: bool = total == Cost { amount: 4200, currency: "USD" }
         derived tagIsGoldHeavy: bool = tag == Tag { label: "vip", grade: Gold, weight: 1.5 }
         derived tagIsGold: bool = tag.grade == Gold
-        derived hasFortyTwoLine: bool = lines.any(l => l == Money { amount: 4200, currency: "USD" })
+        derived hasFortyTwoLine: bool = lines.any(l => l == Cost { amount: 4200, currency: "USD" })
       }
       repository Invoices for Invoice { }
     }

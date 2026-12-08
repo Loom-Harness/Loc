@@ -63,12 +63,12 @@ describe("strip-erasable constructors (Node type-stripping compatibility)", () =
       system PP {
         subdomain D {
           context Shop {
-            valueobject Money {
+            valueobject Cost {
               amount: int
               currency: string
             }
             aggregate Item with crudish {
-              price: Money
+              price: Cost
             }
             repository Items for Item { }
           }

@@ -70,7 +70,7 @@ describe("`money` inside a value object survives the jsonb round-trip", () => {
     // Parsed, then rounded to the SAME fixed RS-12 wire scale the
     // `%Decimal{}` clause uses — not passed through unrounded, which would be
     // a wire divergence rather than a crash.
-    expect(controller).toMatch(/\{dec, ""\} -> Decimal\.round\(dec, \d+\)/);
+    expect(controller).toMatch(/\{dec, ""\} -> Decimal\.round\(dec, \d+, :half_even\)/);
     // A JSON number is the wire's other legal spelling of money.
     expect(controller).toContain("defp __money_round(num) when is_integer(num) or is_float(num),");
     // The original two clauses are intact and still FIRST, so a real

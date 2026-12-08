@@ -58,14 +58,14 @@ const SCAFFOLD_SRC = `
 system Shop {
   subdomain Sales {
     context Ordering with scaffoldHandlers {
-      valueobject Money { amount: decimal  currency: string }
+      valueobject Cost { amount: decimal  currency: string }
       aggregate Order {
         code: string
         status: string
-        total: Money
-        create(code: string, status: string, total: Money) { }
+        total: Cost
+        create(code: string, status: string, total: Cost) { }
         operation setNote(note: string) { status := note }
-        operation reprice(newTotal: Money) { total := newTotal }
+        operation reprice(newTotal: Cost) { total := newTotal }
         operation cancel() { status := "cancelled" }
         destroy { }
       }
@@ -86,7 +86,7 @@ describe("java — scaffolded handlers consume command/query record params", () 
     // Create: the command record's fields flatten into the handle() params, and
     // `cmd.<field>` reads them bare (no `cmd.code()` accessor).
     const createH = fileEndingWith(m, "CreateOrderHandler.java");
-    expect(createH).toContain("public OrderId handle(String code, String status, Money total) {");
+    expect(createH).toContain("public OrderId handle(String code, String status, Cost total) {");
     expect(createH).toContain("var o = Order.create(code, status, total);");
     expect(createH).not.toContain("cmd.");
     // Operation: the id stays a flat param, the op's params ride the record.
@@ -112,7 +112,7 @@ describe("java — scaffolded handlers consume command/query record params", () 
     );
     // Body records carry the flattened fields, byte-identical to the flat form.
     expect(ctrl).toContain(
-      "record CreateOrderBody(@NotNull String code, @NotNull String status, @NotNull Money total) {}",
+      "record CreateOrderBody(@NotNull String code, @NotNull String status, @NotNull Cost total) {}",
     );
     expect(ctrl).toContain("@RequestBody CreateOrderBody body");
     // The request record builds from the body's fields, and the route

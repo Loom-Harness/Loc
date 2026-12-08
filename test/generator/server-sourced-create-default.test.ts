@@ -10,7 +10,7 @@
 // server-side, so a raw client that omits the field still gets the real value.
 
 import { describe, expect, it } from "vitest";
-import { generateSystemFiles } from "../_helpers/index.js";
+import { generateSystemFilesPyRoles as generateSystemFiles } from "../_helpers/index.js";
 
 const HONO = (field: string, extra = "") => `
   system S {

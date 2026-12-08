@@ -55,7 +55,7 @@ public void _assertInvariants() {
 ```
 == python
 ```python
-# app/domain/order.py
+# app/<context>/domain.py
 def _assert_invariants(self) -> None:
     if not (self._qty <= 1000):
         raise DomainError("At most 1000 items per order")
@@ -127,7 +127,7 @@ setError(target, { type: "server", message: localizeProblem(code ?? "field.rule"
 ```
 
 ```python
-# python — app/domain/project.py
+# python — app/<context>/domain.py
 raise DomainError("A project cannot exceed its budget", "invariant", "Projects.Project.rule.withinBudget", "/total")
 ```
 
@@ -264,9 +264,9 @@ public ResponseEntity<ProblemDetail> onValueObjectInvariant(ValueObjectInvariant
 ```
 == python
 ```python
-# app/domain/value_objects.py — a DomainError subclass
+# app/<context>/contracts.py — a DomainError subclass
 raise ValueObjectInvariantError("Qty", "Quantity must be positive", "Demo.Qty.rule.quantityPositive")
-# app/http/problem.py
+# app/platform/http/problem.py
 @app.exception_handler(ValueObjectInvariantError)
 ```
 == elixir
@@ -336,9 +336,9 @@ if (e.getRuleCode() != null) return domainFloorWithEntry(e, e.getRuleCode(), e.g
 ```
 == python
 ```python
-# app/domain/account.py
+# app/<context>/domain.py
 raise DomainError("Insufficient funds", "Demo.Account.rule.insufficientFunds", "")
-# app/http/problem.py — _domain shares _domain_floor_with_entry with the value-object handler
+# app/platform/http/problem.py — _domain shares _domain_floor_with_entry with the value-object handler
 if err.code is not None:
     return _domain_floor_with_entry(request, err, err.pointer if err.pointer is not None else "")
 ```
@@ -427,7 +427,7 @@ if (!(taxRate.compareTo(new java.math.BigDecimal("0")) >= 0)) errors.rejectValue
 ```
 == python
 ```python
-# app/http/order_routes.py — Pydantic Field constraints + a model_validator
+# app/<api>/<segment>.py — Pydantic Field constraints + a model_validator
 class CreateOrderRequest(BaseModel):
     note: str = Field(min_length=1)
     qty: int
@@ -553,12 +553,12 @@ if (!(note == null || taxRate == null || !(taxRate.compareTo(new BigDecimal("0")
 ```
 == python
 ```python
-# app/domain/order.py
+# app/<context>/domain.py
 if (self._tax_rate > 0) and not (len(self._note) > 0):
     raise DomainError("Business rule violated")
 ```
 ```python
-# app/http/order_routes.py — model_validator, implication form
+# app/<api>/<segment>.py — model_validator, implication form
 if not (not (self.taxRate > 0) or (len(self.note) > 0)):
     raise ValueError("Business rule violated")
 ```
@@ -630,7 +630,7 @@ public decimal Total => this.Subtotal + this.Tax;
 ```
 ```csharp
 // Application/Orders/Queries/GetOrderByIdHandler.cs — projected onto the response record
-new OrderResponse(found.Id.Value, /* … */, found.Tax.ToString("F4", CultureInfo.InvariantCulture), found.Total.ToString("F4", CultureInfo.InvariantCulture), /* … */)
+new OrderResponse(found.Id.Value, /* … */, global::System.Math.Round(found.Tax, 4, global::System.MidpointRounding.ToEven).ToString("F4", CultureInfo.InvariantCulture), global::System.Math.Round(found.Total, 4, global::System.MidpointRounding.ToEven).ToString("F4", CultureInfo.InvariantCulture), /* … */)
 ```
 == java
 ```java
@@ -638,11 +638,11 @@ new OrderResponse(found.Id.Value, /* … */, found.Tax.ToString("F4", CultureInf
 public BigDecimal total() {
     return this.subtotal.add(this.tax());
 }
-// OrderResponse.from(value) maps it: value.total().setScale(4, java.math.RoundingMode.HALF_UP).toPlainString()
+// OrderResponse.from(value) maps it: value.total().setScale(4, java.math.RoundingMode.HALF_EVEN).toPlainString()
 ```
 == python
 ```python
-# app/domain/order.py — @property, surfaced into the response model via wireShape
+# app/<context>/domain.py — @property, surfaced into the response model via wireShape
 @property
 def total(self) -> Decimal:
     return self._subtotal + self.tax
@@ -700,7 +700,7 @@ public String toString() { return inspect(); }
 ```
 == python
 ```python
-# app/domain/order.py
+# app/<context>/domain.py
 @property
 def display(self) -> str:
     return "Order " + self._note
@@ -790,7 +790,7 @@ public BigDecimal withTax(BigDecimal rate) {
 ```
 == python
 ```python
-# app/domain/order.py — decimal is a float
+# app/<context>/domain.py — decimal is a float
 def is_mutable(self) -> bool:
     return self._status == Status.Draft
 
@@ -798,7 +798,7 @@ def fee(self, q: int) -> float:
     base = float(q) * 2.5
     return base + self._tax_rate
 
-# app/domain/value_objects.py
+# app/<context>/contracts.py
 def with_tax(self, rate: float) -> float:
     return self.amount * (1 + rate)
 ```

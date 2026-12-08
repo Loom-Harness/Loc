@@ -129,7 +129,7 @@ jobs:
             subdomain Catalog {
               context Cat {
                 enum Status { active inactive archived }
-                valueobject Money { amount: int  currency: string }
+                valueobject Cost { amount: int  currency: string }
                 valueobject LineItem { sku: string  qty: int }
                 aggregate Category {
                   name: string
@@ -144,7 +144,7 @@ jobs:
                 // create is refused, `loom.create-form-no-create`) and the
                 // canonical destroy ProductAdmin's DestroyForm submits.
                 aggregate Product with crudish {
-                  name: string  price: int  inStock: bool  status: Status  note: string?  cost: Money
+                  name: string  price: int  inStock: bool  status: Status  note: string?  cost: Cost
                   // The `money` PRIMITIVE (M-T1.21).  Until this landed, the
                   // whole class was unwitnessed here: `price` is an `int` and
                   // `cost` is a hand-rolled VALUE OBJECT, so no gate ever put a

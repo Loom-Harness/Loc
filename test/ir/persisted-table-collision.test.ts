@@ -54,11 +54,11 @@ describe("loom.persisted-table-collision", () => {
   });
 
   it("refuses a value-collection table that lands on a sibling aggregate's table", async () => {
-    // `Order.charges: Money[]` → child table `order_charges`; aggregate
+    // `Order.charges: Cost[]` → child table `order_charges`; aggregate
     // `OrderCharge` → `order_charges` too.
     const msgs = await collisions(`
-      valueobject Money { amount: int }
-      aggregate Order with crudish { charges: Money[] }
+      valueobject Cost { amount: int }
+      aggregate Order with crudish { charges: Cost[] }
       aggregate OrderCharge with crudish { n: int }
       repository Orders for Order { }
       repository OrderCharges for OrderCharge { }`);
@@ -113,13 +113,13 @@ const INFRA = new Set(["_outbox", "audit_records", "provenance_records"]);
 const EVERY_KIND = `
 system K {
   subdomain S { context Ctx {
-    valueobject Money { amount: int }
+    valueobject Cost { amount: int }
     aggregate Tag with crudish { name: string }
     aggregate Order with crudish {
       tags: Tag id[]
-      charges: Money[]
+      charges: Cost[]
       contains lines: Line[]
-      entity Line { q: int  fees: Money[] }
+      entity Line { q: int  fees: Cost[] }
       operation place() { emit Placed { order: id, total: 1 } }
     }
     aggregate Ledger persistedAs: eventLog {

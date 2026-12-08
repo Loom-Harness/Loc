@@ -22,6 +22,7 @@ import { DOMAIN_NAMES } from "../_symbols/plan.js";
 import { pyCalendarDateWire } from "./codec-spelling.js";
 import { PY_CALENDAR_DATE } from "./emit/calendar-date.js";
 import { lowerRestrictionToSqlAlchemy } from "./find-predicate.js";
+import { authModule, vEvent } from "./layout.js";
 import { PY_NUMERIC, pyEventSourcedDecimalDecode } from "./numeric-codec.js";
 import { contextEventRowClassName } from "./py-columns.js";
 import { PY, pyIdType, pyVoOrEnum } from "./py-symbols.js";
@@ -44,11 +45,11 @@ import { pyConflictRaise, pyNotFoundRaise } from "./wire-policy-py.js";
 
 const sa = (name: string): string => pyRef("sqlalchemy", name);
 const COLLECTION = pyRef("collections.abc", "Collection");
-const authUser = (name: string): string => pyRef("app.auth.user", name);
+const authUser = (name: string): string => pyRef(authModule("user"), name);
 const N = DOMAIN_NAMES.python;
 
-/** `from app.domain.events import <Event>` — an event dataclass. */
-const eventRef = (name: string): string => pyRef("app.domain.events", name);
+/** `from app.platform.events import <Event>` — an event dataclass. */
+const eventRef = (name: string): string => pyRef(vEvent(name), name);
 
 // ---------------------------------------------------------------------------
 // Event-sourced repository — `persistedAs: eventLog` aggregates persist

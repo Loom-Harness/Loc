@@ -9,6 +9,7 @@
 
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../../_helpers/generate.js";
+import { pyFile } from "../../_helpers/python-layout.js";
 
 const MUTATING = `system PyMutating {
   subdomain Banking {
@@ -58,10 +59,10 @@ async function build(src: string): Promise<Map<string, string>> {
 
 describe("python generator — domainService mutating tier", () => {
   it("calls the bare module fn and saves the mutated args in the session UoW", async () => {
-    const wf = (await build(MUTATING)).get("api/app/http/workflows_routes.py")!;
+    const wf = pyFile(await build(MUTATING), "api/app/http/workflows_routes.py")!;
     expect(wf).toBeDefined();
     // The service module function is imported by name (bare-fn call resolves).
-    expect(wf).toContain("from app.domain.services.transfer import run");
+    expect(wf).toMatch(/from app\.\w+\.domain import [^\n]*\brun\b/);
     // The service op renders as a bare module function call with the loaded args.
     expect(wf).toContain("run(s, d, amount)");
     // The mutated aggregate args persist via the repository save (session UoW).

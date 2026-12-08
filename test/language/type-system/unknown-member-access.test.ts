@@ -32,11 +32,11 @@ describe("loom.unknown-member — undefined field access", () => {
   });
 
   it("flags a typo on a value object", async () => {
-    const e = await errs(`valueobject Money { amount: int currency: string
+    const e = await errs(`valueobject Cost { amount: int currency: string
       derived label: string = currency }
-      aggregate A { m: Money operation f() { let x = this.m.amont } }`);
+      aggregate A { m: Cost operation f() { let x = this.m.amont } }`);
     expect(unknownMember(e), e.join("\n")).toHaveLength(1);
-    expect(e.join("\n")).toMatch(/'amont' is not a member of 'Money'/);
+    expect(e.join("\n")).toMatch(/'amont' is not a member of 'Cost'/);
   });
 
   it("flags a typo on an event/payload param field", async () => {

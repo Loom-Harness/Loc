@@ -13,7 +13,7 @@ const SOURCE = `
   system Shop {
     subdomain Sales {
       context Orders {
-        valueobject Money {
+        valueobject Cost {
           amount: int
           currency: string
         }
@@ -22,7 +22,7 @@ const SOURCE = `
         }
         aggregate Order {
           reference: string
-          total: Money
+          total: Cost
           operation confirm() {}
         }
         repository Orders for Order { }
@@ -76,10 +76,10 @@ describe("origin spine — source capture at lowering", () => {
     }
 
     // ValueObjectIR
-    const vo = ctx.valueObjects.find((v) => v.name === "Money")!;
+    const vo = ctx.valueObjects.find((v) => v.name === "Cost")!;
     expect(vo.origin?.kind).toBe("source");
     if (vo.origin?.kind === "source") {
-      expect(SOURCE.slice(vo.origin.span.start, vo.origin.span.end)).toContain("valueobject Money");
+      expect(SOURCE.slice(vo.origin.span.start, vo.origin.span.end)).toContain("valueobject Cost");
     }
 
     // EventIR

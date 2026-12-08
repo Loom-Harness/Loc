@@ -98,7 +98,7 @@ const DECLARED: Record<Platform, (files: Map<string, string>) => number[]> = {
       .filter((s) => s !== 200);
   },
   python: (files) => {
-    const src = pick(files, /\/http\/workflows_routes\.py$/);
+    const src = pick(files, /\/host\/workflows_routes\.py$/);
     const line = src.split("\n").find((l) => l.includes('@router.get("/tracker/instances/{id}"'));
     expect(line, "python instance-by-id route").toBeDefined();
     return [...(line ?? "").matchAll(/(\d{3}): \{"model": ProblemDetails/g)].map((m) =>

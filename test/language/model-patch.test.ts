@@ -195,19 +195,19 @@ describe("applyPatches", () => {
 
   it("targets value-object members and adds into a value object", async () => {
     const vo = `context Sales {
-  valueobject Money {
+  valueobject Cost {
     amount: int
   }
 }
 `;
     const replaced = await applyPatches(vo, [
-      { op: "replace", target: "valueobject Sales.Money.amount", source: "amount: decimal" },
+      { op: "replace", target: "valueobject Sales.Cost.amount", source: "amount: decimal" },
     ]);
     expect(replaced.ok).toBe(true);
     expect(replaced.text).toContain("amount: decimal");
 
     const added = await applyPatches(vo, [
-      { op: "add", target: "valueobject Sales.Money", source: "currency: string" },
+      { op: "add", target: "valueobject Sales.Cost", source: "currency: string" },
     ]);
     expect(added.ok).toBe(true);
     expect(added.text).toContain("currency: string");

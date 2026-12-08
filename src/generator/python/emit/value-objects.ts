@@ -1,4 +1,4 @@
-import type { BoundedContextIR, EnumIR, ValueObjectIR } from "../../../ir/types/loom-ir.js";
+import type { EnumIR, ValueObjectIR } from "../../../ir/types/loom-ir.js";
 import { orderValueObjectsByDependency } from "../../../ir/util/reachable-types.js";
 import { lines } from "../../../util/code-builder.js";
 import { pythonWireIdent } from "../../../util/naming.js";
@@ -11,7 +11,7 @@ import { renderPyStatements } from "../render-stmt.js";
 import { pyRuleParams } from "../wire-policy-py.js";
 
 // ---------------------------------------------------------------------------
-// `app/domain/value_objects.py` — enums as `StrEnum` subclasses (member
+// Enums as `StrEnum` subclasses (member
 // name == wire value, parity with the other backends' string-coded
 // enums) + value objects as plain classes with constructor-enforced
 // invariants, `@property` per derived, and a public method per
@@ -22,7 +22,14 @@ import { pyRuleParams } from "../wire-policy-py.js";
 /** Render context for VO bodies. */
 const VO_CTX = { thisName: "self" };
 
-export function renderPyEnumsAndValueObjects(ctx: BoundedContextIR): string {
+/** The module text of the enums and value objects filed together in one
+ *  module (a context's `contracts.py` or `domain.py`, the kernel's
+ *  `value_objects.py`), or null when there is none. */
+export function renderPyEnumsAndValueObjects(
+  enums: readonly EnumIR[],
+  valueObjects: readonly ValueObjectIR[],
+): string | null {
+  if (enums.length === 0 && valueObjects.length === 0) return null;
   // Every import is derived from the body (M-T9.84): the type / expression /
   // statement renderers and the templates below spell their symbols through
   // `PY` markers, which the module finalizer turns into this module's block.
@@ -37,11 +44,10 @@ export function renderPyEnumsAndValueObjects(ctx: BoundedContextIR): string {
     "from __future__ import annotations",
     "",
     PY_IMPORTS,
-    ...ctx.enums.flatMap(renderPyEnum),
-    // Dependency order: `ctx.valueObjects` lists context-local VOs before the
-    // root-level (shared-kernel) ones folded in at enrichment, and a class
-    // annotated with another VO must be defined after it (ruff F821).
-    ...orderValueObjectsByDependency(ctx.valueObjects).flatMap(renderPyValueObject),
+    ...enums.flatMap(renderPyEnum),
+    // Dependency order: a class annotated with another VO must be defined
+    // after it (ruff F821).
+    ...orderValueObjectsByDependency([...valueObjects]).flatMap(renderPyValueObject),
     "",
   );
 }

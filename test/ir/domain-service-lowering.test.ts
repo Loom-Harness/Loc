@@ -10,7 +10,7 @@ import { buildLoomModel } from "../_helpers/index.js";
 
 const SRC = `
   context Sales {
-    valueobject Money { amount: decimal }
+    valueobject Cost { amount: decimal }
     aggregate Customer { tier: string }
     aggregate Cart {
       subtotal: money

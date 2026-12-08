@@ -16,12 +16,6 @@ system DomainSvc {
   subdomain Accounts {
     context Accounts with scaffoldGet(of: ByHolder) {
 
-      valueobject Money {
-        amount: decimal
-        currency: string
-        invariant amount >= 0
-      }
-
       aggregate Account with crudish {
         holder: string
         balance: Money
@@ -58,7 +52,7 @@ system DomainSvc {
         // member, python's `def _tier` disagreed with the `t.tier(…)` the
         // workflow renders (AttributeError at request time), and elixir
         // rendered `s.tier(…)` — a remote call on a struct, which raises.
-        function tier(threshold: decimal): string {
+        function tier(threshold: money): string {
           if balance.amount > threshold { return "gold" } else { return "bronze" }
         }
 
@@ -68,14 +62,14 @@ system DomainSvc {
         // stress: a `Money` VO reconstructed from `balance.amount ± amount.amount`
         // and read back, exercising cross-backend decimal coercion in a pure op.
         test "deposit and withdraw adjust the decimal Money balance" {
-          let a = Account.create(holder: "alice", balance: Money { amount: 100.00, currency: "USD" })
-          expect(a.balance.amount).toBe(100.00)
-          let credit = Money { amount: 50.00, currency: "USD" }
+          let a = Account.create(holder: "alice", balance: Money { amount: 100.00, currency: USD })
+          expect(a.balance.amount).toBe(money("100"))
+          let credit = Money { amount: 50.00, currency: USD }
           a.deposit(credit)
-          expect(a.balance.amount).toBe(150.00)
-          let debit = Money { amount: 30.00, currency: "USD" }
+          expect(a.balance.amount).toBe(money("150"))
+          let debit = Money { amount: 30.00, currency: USD }
           a.withdraw(debit)
-          expect(a.balance.amount).toBe(120.00)
+          expect(a.balance.amount).toBe(money("120"))
         }
       }
 
@@ -97,7 +91,7 @@ system DomainSvc {
           // checking them.
           //
           // Note this fixture ALREADY had two preconditions — `Registration.
-          // isHolderFree(holder)` and `s.tier(0.00) != ""` — and neither reaches
+          // isHolderFree(holder)` and `s.tier(money("0")) != ""` — and neither reaches
           // the shape: both sit in WORKFLOW bodies, emitted into the workflow
           // module, which already collected its service imports.  One level in,
           // different emitter, different import sweep.  That near-miss is why
@@ -148,7 +142,7 @@ system DomainSvc {
           // true — `tier` returns "gold" or "bronze" — so the precondition
           // never changes what this workflow does; the point is that the call
           // is EMITTED, and compiles.
-          precondition s.tier(0.00) != ""
+          precondition s.tier(money("0")) != ""
           Transfer.run(s, d, amount)
         }
       }
@@ -172,7 +166,7 @@ system DomainSvc {
   // MUTATING tier moves money between two loaded accounts and the workflow's
   // save-at-exit persists both.
   test e2e "byHolder returns the account the reading service would find" against d {
-    let a = api.accounts.create({ holder: "alice", balance: { amount: 100, currency: "USD" } })
+    let a = api.accounts.create({ holder: "alice", balance: { amount: money("100"), currency: "USD" } })
     let found = api.accounts.getAccountByHolder({ holder: "alice" })
     expect(found.holder).toBe("alice")
 
@@ -181,7 +175,7 @@ system DomainSvc {
     // (`isHolderFree`) sees the moved name: the old holder stops resolving and
     // the new one starts.  The by-id read in between is the account route the
     // workflows load through, and had no caller either.
-    api.accounts.update(a, { holder: "alice2", balance: { amount: 100, currency: "USD" } })
+    api.accounts.update(a, { holder: "alice2", balance: { amount: money("100"), currency: "USD" } })
     let read = api.accounts.getById(a)
     expect(read.holder).toBe("alice2")
     let moved = api.accounts.getAccountByHolder({ holder: "alice2" })
@@ -193,24 +187,24 @@ system DomainSvc {
     // JSON object on the way in and a decimal on the way back.  Deposit then
     // withdraw so the balance returns to its starting value — a coercion that
     // rounds or string-widens on one leg shows as an inequality here.
-    api.accounts.deposit(a, { amount: { amount: 25, currency: "USD" } })
+    api.accounts.deposit(a, { amount: { amount: money("25"), currency: "USD" } })
     let deposited = api.accounts.getById(a)
-    expect(deposited.balance.amount).toBe(125)
-    api.accounts.withdraw(a, { amount: { amount: 25, currency: "USD" } })
+    expect(deposited.balance.amount).toBe("125.0000")
+    api.accounts.withdraw(a, { amount: { amount: money("25"), currency: "USD" } })
     let withdrawn = api.accounts.getById(a)
-    expect(withdrawn.balance.amount).toBe(100)
+    expect(withdrawn.balance.amount).toBe("100.0000")
 
     // The two `transactional` workflows.  RegisterAccount's precondition asks
     // the READING service whether the holder is free, then creates the
     // account; MoveMoney loads both accounts, hands them to the MUTATING
     // service, and persists both at exit — a transfer is only right if BOTH
     // balances moved.
-    api.registerAccount.run({ holder: "bob", balance: { amount: 40, currency: "USD" } })
+    api.registerAccount.run({ holder: "bob", balance: { amount: money("40"), currency: "USD" } })
     let bob = api.accounts.getAccountByHolder({ holder: "bob" })
-    expect(bob.balance.amount).toBe(40)
-    api.moveMoney.run({ source: a.id, dest: bob.id, amount: { amount: 15, currency: "USD" } })
-    expect(api.accounts.getById(a).balance.amount).toBe(85)
-    expect(api.accounts.getById(bob.id).balance.amount).toBe(55)
+    expect(bob.balance.amount).toBe("40.0000")
+    api.moveMoney.run({ source: a.id, dest: bob.id, amount: { amount: money("15"), currency: "USD" } })
+    expect(api.accounts.getById(a).balance.amount).toBe("85.0000")
+    expect(api.accounts.getById(bob.id).balance.amount).toBe("55.0000")
 
     // The LIST route carries the same nested value object in bulk.
     let listed = api.accounts.all()

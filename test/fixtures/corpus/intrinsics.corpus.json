@@ -1,6 +1,50 @@
 {
-  "title": "scalar intrinsics in memory (derived trim / trim().toLower() / money round / int abs, an invariant over trim().length) and in SQL (column-side and value-side trim, toLower both sides, floor, abs, a reified criterion)",
+  "title": "scalar intrinsics in memory (derived trim / trim().toLower() / money round / decimal round / int abs, a money tie quantized to the wire scale, an invariant over trim().length) and in SQL (column-side and value-side trim, toLower both sides, floor, abs, a half-even round, a reified criterion), plus a computed money tie written to its column",
   "doc": "stdlib",
   "backends": "ALL",
-  "note": "M-T9.42 promotion of the five `intrinsic-trim.test.ts` string copies; the in-memory arms are also rows of the evaluated value table (M-T9.43), the query side is what only a booted backend can answer."
+  "note": "M-T9.42 promotion of the five `intrinsic-trim.test.ts` string copies; the in-memory arms are also rows of the evaluated value table (M-T9.43), the query side is what only a booted backend can answer.  `round` is half-even everywhere (rows 89, 696): 18.50 → 18 in memory and on the wire on all five.  The second block (SQL-pushed `round` and the write-side quantize) is node's; the frozen backends leave both to Postgres, which rounds half away from zero — a listed known difference (#7064).",
+  "behavioural": {
+    "xfail": {
+      "dotnet": {
+        "issue": "#7064",
+        "expect": "fail",
+        "tests": {
+          "SQL round and the stored scale are half-even": "expected 0 to be 1"
+        },
+        "reason": "a frozen backend pushes `round` into SQL as Postgres `round(numeric)` and lets the NUMERIC(19,4) cast round a stored tie, both half away from zero (a listed known difference)"
+      },
+      "dapper": {
+        "issue": "#7064",
+        "expect": "fail",
+        "tests": {
+          "SQL round and the stored scale are half-even": "expected 0 to be 1"
+        },
+        "reason": "a frozen backend pushes `round` into SQL as Postgres `round(numeric)` and lets the NUMERIC(19,4) cast round a stored tie, both half away from zero (a listed known difference)"
+      },
+      "java": {
+        "issue": "#7064",
+        "expect": "fail",
+        "tests": {
+          "SQL round and the stored scale are half-even": "expected 0 to be 1"
+        },
+        "reason": "a frozen backend pushes `round` into SQL as Postgres `round(numeric)` and lets the NUMERIC(19,4) cast round a stored tie, both half away from zero (a listed known difference)"
+      },
+      "python": {
+        "issue": "#7064",
+        "expect": "fail",
+        "tests": {
+          "SQL round and the stored scale are half-even": "expected 0 to be 1"
+        },
+        "reason": "a frozen backend pushes `round` into SQL as Postgres `round(numeric)` and lets the NUMERIC(19,4) cast round a stored tie, both half away from zero (a listed known difference)"
+      },
+      "elixir": {
+        "issue": "#7064",
+        "expect": "fail",
+        "tests": {
+          "SQL round and the stored scale are half-even": "expected 0 to be 1"
+        },
+        "reason": "a frozen backend pushes `round` into SQL as Postgres `round(numeric)` and lets the NUMERIC(19,4) cast round a stored tie, both half away from zero (a listed known difference)"
+      }
+    }
+  }
 }

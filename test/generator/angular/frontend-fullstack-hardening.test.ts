@@ -5,7 +5,7 @@
 // any of them fails a fast per-PR generator test rather than only the nightly
 // full-stack matrix.
 //
-// The system mirrors `web/src/examples/sales-system-angular.ddd`: a `Money`
+// The system mirrors `web/src/examples/sales-system-angular.ddd`: a `Cost`
 // value object on `Product`, an `Order` with a `contains lines: OrderLine[]`
 // containment + an `addLine(productId, qty)` operation.
 
@@ -17,14 +17,14 @@ system Sales {
   api SalesApi from Sales
   subdomain Sales {
     context Sales {
-      valueobject Money { amount: decimal  currency: string }
+      valueobject Cost { amount: decimal  currency: string }
       aggregate Customer with crudish {
         name: string
         derived display: string = name
       }
       aggregate Product with crudish {
         sku: string
-        price: Money
+        price: Cost
         derived display: string = sku
       }
       aggregate Order with crudish {
@@ -78,7 +78,7 @@ describe("angular api-module — containment-part response typing", () => {
   it("keeps request-side value objects `unknown` (request precision is separate)", async () => {
     const api = file(await files(), "api/product.ts");
     // Response-side VO is precise; request-side (create input) stays `unknown`.
-    expect(api).toContain("export interface MoneyResponse {");
+    expect(api).toContain("export interface CostResponse {");
     expect(api).toMatch(/export interface CreateProductRequest \{[^}]*price: unknown;[^}]*\}/s);
   });
 });

@@ -12,15 +12,16 @@
 
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../../_helpers/generate.js";
+import { pyFile, pyFunction, pyFunctions } from "../../_helpers/python-layout.js";
 
 const READING = `system PyReading {
   subdomain Banking {
     context Banking {
-      valueobject Money { amount: decimal currency: string }
+      valueobject Cost { amount: decimal currency: string }
 
       aggregate Account with crudish {
         holder: string
-        balance: Money
+        balance: Cost
       }
 
       repository Accounts for Account
@@ -35,13 +36,13 @@ const READING = `system PyReading {
 
       // pure tier — no repo read; must stay byte-identical.
       domainService FeeQuote {
-        operation forAmount(amount: Money): Money {
-          return Money { amount: amount.amount, currency: amount.currency }
+        operation forAmount(amount: Cost): Cost {
+          return Cost { amount: amount.amount, currency: amount.currency }
         }
       }
 
       workflow RegisterAccount transactional {
-        create(source: string, dest: string, balance: Money) {
+        create(source: string, dest: string, balance: Cost) {
           precondition Registration.bothAvailable(source, dest)
           let acct = Account.create(holder: source, balance: balance)
         }
@@ -71,7 +72,7 @@ async function build(src: string): Promise<Map<string, string>> {
 describe("python generator — domainService reading tier", () => {
   it("declares read-port params and renders the read against the handle (async def)", async () => {
     const files = await build(READING);
-    const svc = files.get("api/app/domain/services/registration.py");
+    const svc = pyFile(files, "api/app/domain/services/registration.py");
     expect(svc).toBeDefined();
     // Reading op: read-port param ahead of the user params, `async def`.  The
     // handle is annotated with the domain-side PORT (Protocol) — audit S7 — not
@@ -85,17 +86,18 @@ describe("python generator — domainService reading tier", () => {
       "((lambda __r: __r[0] if __r else None)(await accounts.run_find_all_by_accounts_by_holder(source))) is None",
     );
     expect(svc!).toContain("await accounts.run_find_all_by_accounts_by_holder(dest)");
-    // The PORT Protocol is imported from the domain layer — the concrete
-    // `app.db.repositories` class is NOT (that backward edge is the S7 defect).
-    expect(svc!).toContain("from app.domain.repository_ports import AccountRepositoryPort");
-    expect(svc!).not.toContain("app.db.repositories");
+    // The PORT Protocol is declared in the domain module beside the service —
+    // the concrete repository class is NOT imported (that backward edge is the
+    // S7 defect).
+    expect(svc!).toContain("class AccountRepositoryPort(Protocol):");
+    expect(svc!).not.toMatch(/from app\.\w+\.repository import/);
   });
 
   it("keeps the PURE-tier operation byte-identical (no port, no async, no await)", async () => {
     const files = await build(READING);
-    const svc = files.get("api/app/domain/services/fee_quote.py")!;
+    const svc = pyFunction(pyFile(files, "api/app/domain/services/fee_quote.py")!, "for_amount");
     // Plain `def` (not `async def`), no read-port repository in the signature.
-    expect(svc).toContain("def for_amount(amount: Money) -> Money:");
+    expect(svc).toContain("def for_amount(amount: Cost) -> Cost:");
     expect(svc).not.toContain("async def for_amount");
     expect(svc).not.toMatch(/for_amount\([^)]*Repository/);
     expect(svc).not.toContain("Repository");
@@ -104,14 +106,14 @@ describe("python generator — domainService reading tier", () => {
 
   it("wires the read-port handle at the workflow call site", async () => {
     const files = await build(READING);
-    const wf = files.get("api/app/http/workflows_routes.py")!;
+    const wf = pyFile(files, "api/app/http/workflows_routes.py")!;
     expect(wf).toBeDefined();
     // The workflow constructs the read-port repo even though its own body never
     // reads it directly, and supplies it ahead of the user args, await-wrapped.
     expect(wf).toContain("accounts = AccountRepository(session, ");
     expect(wf).toContain("(await both_available(accounts, source, dest))");
     // The bare service function is imported by name (PY call-site convention).
-    expect(wf).toContain("from app.domain.services.registration import both_available");
+    expect(wf).toMatch(/from app\.\w+\.domain import [^\n]*\bboth_available\b/);
   });
 });
 
@@ -152,7 +154,7 @@ describe("python generator — pure domainService stays byte-identical", () => {
 
   it("emits no read-port import and no async for a pure-only context", async () => {
     const files = await build(PURE);
-    const svc = files.get("api/app/domain/services/pricing.py")!;
+    const svc = pyFunctions(files, "api/app/domain/services/pricing.py")!;
     expect(svc).toContain("def quote(cart: Cart, customer: Customer) -> Decimal:");
     expect(svc).not.toContain("Repository");
     expect(svc).not.toContain("async");

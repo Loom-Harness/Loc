@@ -17,7 +17,7 @@ describe("SemanticTokenProvider", () => {
     const tokens = await highlight(`
       context Sales {
         enum <|Status|> { <|Open|>, Closed }
-        valueobject <|Money|> {
+        valueobject <|Cost|> {
           <|amount|>: decimal
         }
         aggregate <|Order|> {
@@ -28,7 +28,7 @@ describe("SemanticTokenProvider", () => {
 
     expectSemanticToken(tokens, { rangeIndex: 0, tokenType: SemanticTokenTypes.enum }); // Status
     expectSemanticToken(tokens, { rangeIndex: 1, tokenType: SemanticTokenTypes.enumMember }); // Open
-    expectSemanticToken(tokens, { rangeIndex: 2, tokenType: SemanticTokenTypes.struct }); // Money
+    expectSemanticToken(tokens, { rangeIndex: 2, tokenType: SemanticTokenTypes.struct }); // Cost
     expectSemanticToken(tokens, { rangeIndex: 3, tokenType: SemanticTokenTypes.property }); // amount
     expectSemanticToken(tokens, { rangeIndex: 4, tokenType: SemanticTokenTypes.class }); // Order
     expectSemanticToken(tokens, { rangeIndex: 5, tokenType: SemanticTokenTypes.property }); // total

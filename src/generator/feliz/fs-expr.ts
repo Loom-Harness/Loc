@@ -490,17 +490,16 @@ export const FS_INTRINSIC_RENDERERS: Record<string, (recv: string, args: string[
   "long.max": (recv, args) => `(max ${recv} ${args[0]})`,
   "decimal.max": (recv, args) => `(max ${recv} ${args[0]})`,
   "money.max": (recv, args) => `(max ${recv} ${args[0]})`,
-  // HALF-AWAY-FROM-ZERO ("commercial") rounding per the catalogue — .NET's
-  // native default is banker's half-even, so the mode is forced, exactly as the
-  // C# table does.  `places` defaults to 0.
+  // HALF-EVEN per the catalogue, spelled out as the C# table does.  `places`
+  // defaults to 0.
   "decimal.round": (recv, args) =>
     args.length > 0
-      ? `(System.Math.Round(${recv}, ${args[0]}, System.MidpointRounding.AwayFromZero))`
-      : `(System.Math.Round(${recv}, System.MidpointRounding.AwayFromZero))`,
+      ? `(System.Math.Round(${recv}, ${args[0]}, System.MidpointRounding.ToEven))`
+      : `(System.Math.Round(${recv}, System.MidpointRounding.ToEven))`,
   "money.round": (recv, args) =>
     args.length > 0
-      ? `(System.Math.Round(${recv}, ${args[0]}, System.MidpointRounding.AwayFromZero))`
-      : `(System.Math.Round(${recv}, System.MidpointRounding.AwayFromZero))`,
+      ? `(System.Math.Round(${recv}, ${args[0]}, System.MidpointRounding.ToEven))`
+      : `(System.Math.Round(${recv}, System.MidpointRounding.ToEven))`,
   // floor/ceil KEEP the receiver type (a whole-valued decimal, not an int) —
   // the decimal overloads of Math.Floor/Ceiling do exactly that.
   "decimal.floor": (recv) => `(System.Math.Floor(${recv}))`,

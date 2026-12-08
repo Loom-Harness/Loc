@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { generateCorpusCase } from "../fixtures/corpus/harness.js";
+import { generateCorpusCasePyRoles as generateCorpusCase } from "../fixtures/corpus/harness.js";
 
 // ---------------------------------------------------------------------------
 // RS-37 (M-T5.22, D-DECIMAL-EXACT-MOMENT) — `decimal` arithmetic is EXACT.
@@ -63,12 +63,12 @@ describe("RS-37 — node computes decimal arithmetic through decimal.js", () => 
     }
   });
 
-  it("folds a decimal `sum` and rounds a decimal half-away-from-zero on the exact value", async () => {
+  it("folds a decimal `sum` and rounds a decimal half-even on the exact value", async () => {
     const src = await file("node", "d/lab/sample.ts");
     expect(tsGetter(src, "partsWeight")).toContain("new Decimal(0)");
     expect(tsGetter(src, "partsWeight")).toMatch(/acc\.plus\(/);
     expect(tsGetter(src, "rounded")).toBe(
-      "new Decimal(this._tie).toDecimalPlaces(2, Decimal.ROUND_HALF_UP).toNumber()",
+      "new Decimal(this._tie).toDecimalPlaces(2, Decimal.ROUND_HALF_EVEN).toNumber()",
     );
   });
 
@@ -113,10 +113,10 @@ describe("RS-37 — python computes decimal arithmetic on Decimal(str(x))", () =
     }
   });
 
-  it("folds a decimal `sum` from Decimal(0) and rounds by quantize(ROUND_HALF_UP)", async () => {
+  it("folds a decimal `sum` from Decimal(0) and rounds by quantize(ROUND_HALF_EVEN)", async () => {
     const src = await file("python", "d/app/domain/sample.py");
     expect(pyProperty(src, "parts_weight")).toContain("Decimal(0)");
-    expect(pyProperty(src, "rounded")).toContain('rounding="ROUND_HALF_UP"');
+    expect(pyProperty(src, "rounded")).toContain('rounding="ROUND_HALF_EVEN"');
     expect(pyProperty(src, "rounded")).not.toContain("math.");
     expect(src).toContain("from decimal import Decimal");
   });

@@ -28,11 +28,6 @@ system SymbolCollisions {
     context Providers {
       enum TaskStatus { Open, Done }
 
-      valueobject Money {
-        amount: decimal
-        currency: string
-      }
-
       valueobject Risk {
         score: decimal
       }

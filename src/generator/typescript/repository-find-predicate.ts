@@ -44,6 +44,7 @@ import { builtinDescriptor } from "../../util/builtin-aggregates.js";
 import { intrinsicFor, intrinsicKey, isQueryableBoolIntrinsic } from "../../util/intrinsics.js";
 import { plural } from "../../util/naming.js";
 import { DURATION_UNIT_MS, type DurationUnit } from "../../util/temporal.js";
+import { pgRoundHalfEven } from "../_expr/pg-intrinsics.js";
 import { renderPrincipalTest } from "../_expr/principal-term.js";
 import { refuseOutOfVocabulary } from "../_expr/target.js";
 import { ref } from "../_imports/symbol.js";
@@ -66,6 +67,11 @@ const N = DOMAIN_NAMES.ts;
 // intrinsic applications (a param receiver) render through the plain TS
 // snippet table instead — the value side is host-language JS.  Exported
 // for the intrinsic completeness test.
+/** Half-even `round` as a drizzle `sql` tag over the rendered JS operands. */
+function drizzleRoundHalfEven(recv: string, places: string | undefined): string {
+  return `sql\`${pgRoundHalfEven(`\${${recv}}`, places === undefined ? undefined : `\${${places}}`)}\``;
+}
+
 export const DRIZZLE_INTRINSIC_SQL: Record<string, (recv: string, args: string[]) => string> = {
   "string.trim": (recv) => `sql\`trim(\${${recv}})\``,
   "string.toUpper": (recv) => `sql\`upper(\${${recv}})\``,
@@ -79,8 +85,8 @@ export const DRIZZLE_INTRINSIC_SQL: Record<string, (recv: string, args: string[]
   "string.contains": (recv, args) => `sql\`strpos(\${${recv}}, \${${args[0]}}) > 0\``,
   // Numerics (A3) — int/long map to integer/bigint columns, decimal/money
   // both to `numeric`, so the same Postgres function applies per op.
-  // `round(numeric, n)` is half-away-from-zero on Postgres, matching the
-  // catalogue contract; LEAST/GREATEST are the two-value forms.
+  // `round` is half-even (`pgRoundHalfEven`: Postgres's own `round(numeric)`
+  // rounds a half away from zero); LEAST/GREATEST are the two-value forms.
   "int.abs": (recv) => `sql\`abs(\${${recv}})\``,
   "long.abs": (recv) => `sql\`abs(\${${recv}})\``,
   "decimal.abs": (recv) => `sql\`abs(\${${recv}})\``,
@@ -93,10 +99,8 @@ export const DRIZZLE_INTRINSIC_SQL: Record<string, (recv: string, args: string[]
   "long.max": (recv, args) => `sql\`greatest(\${${recv}}, \${${args[0]}})\``,
   "decimal.max": (recv, args) => `sql\`greatest(\${${recv}}, \${${args[0]}})\``,
   "money.max": (recv, args) => `sql\`greatest(\${${recv}}, \${${args[0]}})\``,
-  "decimal.round": (recv, args) =>
-    args.length > 0 ? `sql\`round(\${${recv}}, \${${args[0]}})\`` : `sql\`round(\${${recv}})\``,
-  "money.round": (recv, args) =>
-    args.length > 0 ? `sql\`round(\${${recv}}, \${${args[0]}})\`` : `sql\`round(\${${recv}})\``,
+  "decimal.round": (recv, args) => drizzleRoundHalfEven(recv, args[0]),
+  "money.round": (recv, args) => drizzleRoundHalfEven(recv, args[0]),
   "decimal.floor": (recv) => `sql\`floor(\${${recv}})\``,
   "money.floor": (recv) => `sql\`floor(\${${recv}})\``,
   "decimal.ceil": (recv) => `sql\`ceil(\${${recv}})\``,

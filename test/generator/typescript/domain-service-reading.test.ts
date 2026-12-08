@@ -13,10 +13,10 @@ import { generateBackendFiles } from "../../_helpers/generate.js";
 
 const READING_SRC = `
   context Banking {
-    valueobject Money { amount: decimal currency: string }
+    valueobject Cost { amount: decimal currency: string }
     aggregate Account with crudish {
       holder: string
-      balance: Money
+      balance: Cost
     }
     repository Accounts for Account { }
     criterion AccountsByHolder(holder: string) of Account = this.holder == holder
@@ -26,12 +26,12 @@ const READING_SRC = `
       }
     }
     domainService FeeQuote {
-      operation forAmount(amount: Money): Money {
-        return Money { amount: amount.amount, currency: amount.currency }
+      operation forAmount(amount: Cost): Cost {
+        return Cost { amount: amount.amount, currency: amount.currency }
       }
     }
     workflow RegisterAccount transactional {
-      create(holder: string, balance: Money) {
+      create(holder: string, balance: Cost) {
         precondition Registration.isEmailAvailable(holder)
         let acct = Account.create(holder: holder, balance: balance)
       }
@@ -67,7 +67,7 @@ describe("typescript generator — domainService reading tier", () => {
     expect(services).toContain("export const FeeQuote = {");
     // Plain `export function` (not `async`), value return (not `Promise<…>`),
     // and no read-port repository in the signature — the pure-tier shell.
-    expect(services).toContain("function feeQuote_forAmount(amount: Money): Money {");
+    expect(services).toContain("function feeQuote_forAmount(amount: Cost): Cost {");
     expect(services).not.toContain("async function feeQuote_forAmount");
     expect(services).not.toMatch(/feeQuote_forAmount\([^)]*Repository/);
   });

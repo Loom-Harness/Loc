@@ -108,7 +108,7 @@ describe("fix-hints", () => {
 
   it("reserved-derived-on-vo: dropping 'derived' fixes it (round-trip clean)", async () => {
     const VO = `context Sales {
-  valueobject Money {
+  valueobject Cost {
     amount: int
     derived display: string = "x"
   }
@@ -124,7 +124,7 @@ describe("fix-hints", () => {
     const hint = report.diagnostics.find((d) => d.code === "loom.reserved-derived-on-vo");
     expect(hint?.fixHint?.patch).toMatchObject({
       op: "replace",
-      target: "valueobject Sales.Money.display",
+      target: "valueobject Sales.Cost.display",
       source: 'display: string = "x"',
     });
 
@@ -317,7 +317,7 @@ describe("fix-hints", () => {
   it("unknown-name: fixes a typo inside a value object member (was unaddressable)", async () => {
     const fixed = await closesTheLoop(
       `context Sales {
-  valueobject Money {
+  valueobject Cost {
     amount: int
     derived doubled: int = amountt * 2
   }

@@ -125,14 +125,14 @@ describe("versioned → 409 declared on the update op (cross-backend OpenAPI par
 
   it("Python declares 409 on the updateCustomer route", async () => {
     const files = await generateSystemFiles(system("python", "with versioned"));
-    const routes = fileMatching(files, (p) => p.endsWith("customer_routes.py"));
+    const routes = fileMatching(files, (p) => p.endsWith("/customers.py"));
     const win = updateWindow(routes, /operation_id="updateCustomer"/);
     expect(win).toContain('409: {"model": ProblemDetails');
   });
 
   it("Python declares 409 on updateCustomer by DEFAULT (versioning default-on)", async () => {
     const files = await generateSystemFiles(system("python", ""));
-    const routes = fileMatching(files, (p) => p.endsWith("customer_routes.py"));
+    const routes = fileMatching(files, (p) => p.endsWith("/customers.py"));
     const win = updateWindow(routes, /operation_id="updateCustomer"/);
     expect(win).toContain('409: {"model": ProblemDetails');
   });

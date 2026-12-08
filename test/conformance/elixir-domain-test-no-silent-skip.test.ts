@@ -87,7 +87,7 @@ describe("vanilla Elixir domain-test emitter — no silent skips", () => {
   it("full-ports the breadth of the domain-test idiom (inline corpus)", async () => {
     const files = await generateSystemFiles(
       elixirSystem(`
-      valueobject Money { amount: money  currency: string  invariant amount >= 0.0 }
+      valueobject Cost { amount: money  currency: string  invariant amount >= 0.0 }
       aggregate Order {
         customer: string
         total: money
@@ -102,7 +102,7 @@ describe("vanilla Elixir domain-test emitter — no silent skips", () => {
           expect(Order.create(customer: "", total: 10.0)).toThrow()
         }
         test "money invariant rejects negative" {
-          expect(Money { amount: -1.0, currency: "USD" }).toThrow()
+          expect(Cost { amount: -1.0, currency: "USD" }).toThrow()
         }
         test "scalar and money matchers" {
           let o = Order.create(customer: "acme", total: 10.0)

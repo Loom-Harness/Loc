@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../../_helpers/generate.js";
+import { pyFile } from "../../_helpers/python-layout.js";
 
 // ---------------------------------------------------------------------------
 // M-T6.48, python arm — a malformed money string is a 422, not a 500.
@@ -43,8 +44,7 @@ system S {
 
 const filesFor = async () => {
   const files = await generateSystemFiles(SRC);
-  const get = (suffix: string) =>
-    [...files.entries()].find(([p]) => p.endsWith(suffix))?.[1] as string;
+  const get = (suffix: string) => pyFile(files, suffix) as string;
   return { wire: get("app/http/wire_models.py"), routes: get("app/http/product_routes.py") };
 };
 
@@ -65,7 +65,7 @@ describe("python money ingress (M-T6.48)", () => {
     // Create + update bodies and the operation parameter.
     expect([...routes.matchAll(/price: MoneyStr/g)].length).toBeGreaterThanOrEqual(2);
     expect(routes).toContain("newPrice: MoneyStr");
-    expect(routes).toContain("from app.http.wire_models import");
+    expect(routes).toContain("from app.platform.http.wire_models import");
     expect(routes).toContain("MoneyStr");
   });
 

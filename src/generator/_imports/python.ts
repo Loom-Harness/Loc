@@ -65,6 +65,12 @@ export interface FinalizePyOptions {
   /** Where the module is emitted (project-relative) — named in errors, and
    *  the module whose own symbols are spelled bare with no import. */
   readonly path?: string;
+  /** The first-party modules whose members the generator fixes: they alias
+   *  like third-party members when a model type claims the name. */
+  readonly isFixedModule?: (module: string) => boolean;
+  /** Names the layout's virtual modules (`__loom__.ids.Order`) in a module's
+   *  text as the dotted modules they are for the deployable being emitted. */
+  readonly resolve?: (text: string) => string;
 }
 
 // ---------------------------------------------------------------------------
@@ -143,6 +149,94 @@ function leadingRegion(lines: readonly string[]): Region | null {
   }
   if (statements.length === 0 && !hasSlot) return null;
   return { start, end, statements, hasSlot };
+}
+
+/** The body of a module text: everything after its docstring and leading
+ *  import region, trimmed. */
+export function pyModuleBody(text: string): string {
+  const lines = text.split("\n");
+  const region = leadingRegion(lines);
+  return lines
+    .slice(region !== null ? region.end : preambleEnd(lines))
+    .join("\n")
+    .trim();
+}
+
+const DECLARATION = /^(?:async def|def|class|[A-Za-z_]\w*\s*[:=])/;
+
+/** A module body cut into its top-level statements: a chunk opens at a
+ *  column-0 line that is not a closer, a comment or a decorated definition's
+ *  `def` / `class`; the comments and blank lines before it ride along. */
+function topLevelChunks(body: string): string[] {
+  const chunks: string[] = [];
+  let cur: string[] = [];
+  let hasCode = false;
+  let afterDecorator = false;
+  for (const line of body.split("\n")) {
+    const opens = /^\S/.test(line) && !/^(?:[)\]}]|#)/.test(line);
+    if (opens && hasCode && !afterDecorator) {
+      chunks.push(cur.join("\n").trim());
+      cur = [];
+      hasCode = false;
+    }
+    if (opens) {
+      hasCode = true;
+      afterDecorator = line.startsWith("@");
+    }
+    cur.push(line);
+  }
+  if (cur.length > 0) chunks.push(cur.join("\n").trim());
+  return chunks.filter((c) => c !== "");
+}
+
+/**
+ * One module made of several: `parts` are module texts (a docstring, a
+ * leading import region, a body).  The result carries `docstring`, every
+ * part's import statements once and every body in order, so the finalizer
+ * derives ONE import block over the whole.  Parts that carry no import region
+ * contribute their body unchanged.
+ */
+export function mergePyModules(docstring: string, parts: readonly string[]): string {
+  const statements: string[] = [];
+  const seen = new Set<string>();
+  const seenChunks = new Set<string>();
+  let slot = false;
+  const bodies: string[] = [];
+  for (const part of parts) {
+    const lines = part.split("\n");
+    const region = leadingRegion(lines);
+    if (region !== null) {
+      for (const st of region.statements) {
+        if (!seen.has(st)) {
+          seen.add(st);
+          statements.push(st);
+        }
+      }
+      slot ||= region.hasSlot;
+    }
+    const body = lines.slice(region !== null ? region.end : preambleEnd(lines));
+    // A top-level definition several parts carry identically (a helper each
+    // repository needs) is declared once.
+    const text = topLevelChunks(body.join("\n"))
+      .filter((c) => {
+        if (!DECLARATION.test(c.replace(/^(?:#.*\n|\s*\n)*/, ""))) return true;
+        if (seenChunks.has(c)) return false;
+        seenChunks.add(c);
+        return true;
+      })
+      .join("\n\n\n");
+    if (text !== "") bodies.push(text);
+  }
+  return [
+    docstring,
+    "",
+    ...statements,
+    ...(slot ? [PY_IMPORTS] : []),
+    "",
+    "",
+    bodies.join("\n\n\n"),
+    "",
+  ].join("\n");
 }
 
 function parseStatement(stmt: string, where: string): ImportSymbol[] {
@@ -262,9 +356,9 @@ function renderBlock(symbols: readonly ImportSymbol[]): string[] {
   return out;
 }
 
-/** The dotted module a project-relative path defines (`app/domain/ids.py`
- *  → `app.domain.ids`, `app/x/__init__.py` → `app.x`). */
-function moduleOfPath(path: string): string {
+/** The dotted module a project-relative path defines (`app/<context>/contracts.py`
+ *  → `app.<context>.contracts`, `app/x/__init__.py` → `app.x`). */
+export function moduleOfPath(path: string): string {
   return path
     .replace(/\.py$/, "")
     .replace(/\/__init__$/, "")
@@ -279,7 +373,7 @@ function moduleOfPath(path: string): string {
 // imports of one module bind the same name, the one the model does not choose —
 // a stdlib / third-party member (`fastapi.Request`, `pydantic.BaseModel`,
 // `decimal.Decimal`) or a member of a fixed generated runtime module
-// (`app.domain.errors`, `app.http.problem`, …) — is imported under a
+// (`app.kernel.errors`, `app.platform.http.problem`, …) — is imported under a
 // deterministic alias, and every reference to it in the module (a marker or a
 // hand-written bare name) is spelled with that alias.  The model-side symbol
 // keeps its bare name.  The alias is `_<module, '.' as '_'>_<name>`: unique per
@@ -288,39 +382,10 @@ function moduleOfPath(path: string): string {
 // binding one name stay an error: neither may be renamed.
 // ---------------------------------------------------------------------------
 
-/** First-party modules whose members the generator fixes — they alias like
- *  third-party members. */
-const FIXED_FIRST_PARTY = new Set([
-  "app.auth.user",
-  "app.db.schema",
-  "app.domain.errors",
-  "app.domain.events",
-  "app.domain.file_ref",
-  "app.domain.paging",
-  "app.http.problem",
-  "app.obs.log",
-]);
+type IsFixed = (module: string) => boolean;
 
-/** A fixed first-party module that also declares the model's own types, with
- *  the members the generator fixes there: `app.domain.events` declares every
- *  event class beside its dispatcher runtime, so an event imported from it is
- *  model-side and keeps its bare name. */
-const MIXED_FIRST_PARTY: ReadonlyMap<string, ReadonlySet<string>> = new Map([
-  [
-    "app.domain.events",
-    new Set([
-      "DomainEvent",
-      "DomainEventDispatcher",
-      "NoopDomainEventDispatcher",
-      "PostCommitDispatcher",
-    ]),
-  ],
-]);
-
-function isFramework(s: ImportSymbol): boolean {
-  const fixed = MIXED_FIRST_PARTY.get(s.module);
-  if (fixed && s.name !== undefined && /^[A-Z]/.test(s.name)) return fixed.has(s.name);
-  return section(s.module) !== 3 || FIXED_FIRST_PARTY.has(s.module);
+function isFramework(s: ImportSymbol, fixed: IsFixed): boolean {
+  return section(s.module) !== 3 || fixed(s.module);
 }
 
 /** Builtins the emitters name in generated code (`raise ValueError(…)`).  A
@@ -406,6 +471,7 @@ function aliasLocalImports(
 function collisionAliases(
   symbols: Iterable<ImportSymbol>,
   where: string,
+  isFixed: IsFixed,
 ): Map<string, { sym: ImportSymbol; alias: string }> {
   const byBinding = new Map<string, ImportSymbol[]>();
   for (const s of symbols) {
@@ -419,7 +485,7 @@ function collisionAliases(
     // `import a.b` and `import a.c` both bind `a` — legal, the same package.
     if (group.every((s) => s.name === undefined && s.alias === undefined)) continue;
     if (group.length < 2) continue;
-    const movable = group.filter((s) => s.name !== undefined && isFramework(s));
+    const movable = group.filter((s) => s.name !== undefined && isFramework(s, isFixed));
     const fixed = group.filter((s) => !movable.includes(s));
     if (movable.length === 0 || fixed.length !== 1) {
       throw new Error(
@@ -444,7 +510,9 @@ const DEF_START = /^(def |async def |class |@)/;
  * the `PY_IMPORTS` slot) with the canonical block of every import it uses.
  * A module with neither a marker nor a leading import comes back unchanged.
  */
-export function finalizePyModule(text: string, opts: FinalizePyOptions = {}): string {
+export function finalizePyModule(input: string, opts: FinalizePyOptions = {}): string {
+  const text = opts.resolve ? opts.resolve(input) : input;
+  const fixed: IsFixed = opts.isFixedModule ?? (() => false);
   const where = opts.path ?? "<python module>";
   const own = opts.path === undefined ? undefined : moduleOfPath(opts.path);
   const localNames = new Set<string>();
@@ -471,16 +539,21 @@ export function finalizePyModule(text: string, opts: FinalizePyOptions = {}): st
 
   let symbols = new Map<string, ImportSymbol>();
   for (const stmt of region.statements) {
-    for (const s of parseStatement(stmt, where)) symbols.set(symbolKey(s), s);
+    for (const s of parseStatement(stmt, where)) {
+      // A hand-written import of the module's own symbol (the layout filed a
+      // declaration in the module that names it) is the module's own name.
+      if (isLocal(s)) continue;
+      symbols.set(symbolKey(s), s);
+    }
   }
   for (const s of used) symbols.set(symbolKey(s), s);
 
   // A name two imports bind, or an import binds that the module defines
   // itself: the framework side takes an alias (never the model's type).
-  const aliases = collisionAliases(symbols.values(), where);
+  const aliases = collisionAliases(symbols.values(), where, fixed);
   for (const s of symbols.values()) {
     if (aliases.has(symbolKey(s)) || s.name === undefined) continue;
-    if (isFramework(s) && localNames.has(binding(s))) {
+    if (isFramework(s, fixed) && localNames.has(binding(s))) {
       aliases.set(symbolKey(s), { sym: s, alias: pyCollisionAlias(s.module, binding(s)) });
     }
   }
@@ -489,7 +562,7 @@ export function finalizePyModule(text: string, opts: FinalizePyOptions = {}): st
     (b) =>
       localNames.has(b) ||
       [...symbols.values()].some(
-        (s) => !aliases.has(symbolKey(s)) && !isFramework(s) && binding(s) === b,
+        (s) => !aliases.has(symbolKey(s)) && !isFramework(s, fixed) && binding(s) === b,
       ),
   );
   if (aliases.size > 0 || shadowed.length > 0) {
@@ -522,14 +595,17 @@ export function finalizePyModule(text: string, opts: FinalizePyOptions = {}): st
     };
     symbols = new Map<string, ImportSymbol>();
     for (const stmt of region.statements) {
-      for (const sym of parseStatement(stmt, where)) symbols.set(symbolKey(sym), withAlias(sym));
+      for (const sym of parseStatement(stmt, where)) {
+        if (isLocal(sym)) continue;
+        symbols.set(symbolKey(sym), withAlias(sym));
+      }
     }
     for (const sym of used) symbols.set(symbolKey(sym), withAlias(sym));
     if (/(^|[^\w.])builtins\.[A-Za-z]/m.test(spelled)) {
       const b = pyModule("builtins");
       symbols.set(symbolKey(b), b);
     }
-    const still = collisionAliases(symbols.values(), where);
+    const still = collisionAliases(symbols.values(), where, fixed);
     if (still.size > 0) {
       throw new Error(`${where}: aliasing '${[...still.keys()][0]}' left a collision`);
     }

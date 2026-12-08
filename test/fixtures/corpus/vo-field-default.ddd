@@ -1,17 +1,17 @@
-// A VALUE-OBJECT-typed field default — `total: Money = Money { … }`.
+// A VALUE-OBJECT-typed field default — `total: Cost = Cost { … }`.
 //
 // Why this fixture exists: a field default is rendered by each backend's DOMAIN
 // expression renderer, and on the backends with a distinct WIRE DTO it lands in
 // a slot typed as the wire model.  The result is a domain class sitting in a
 // wire-typed field:
 //
-//   python  total: MoneyModel = Money(0, "USD")
+//   python  total: CostModel = Cost(0, "USD")
 //           → Incompatible types in assignment (expression has type
-//             "app.domain.value_objects.Money", variable has type
-//             "app.http.wire_models.Money")            [mypy --strict]
-//   .NET    new Money(...) into a MoneyRequest slot
+//             "app.domain.value_objects.Cost", variable has type
+//             "app.http.wire_models.Cost")            [mypy --strict]
+//   .NET    new Cost(...) into a CostRequest slot
 //           → CS0246: the domain type is not in scope in the request file
-//   hono    MoneySchema.default(new Money(0, "USD"))
+//   hono    CostSchema.default(new Cost(0, "USD"))
 //           → COMPILES, by structural typing alone
 //
 // That last line is why this is a COMPILE-tier fixture rather than a unit
@@ -32,16 +32,16 @@
 // default.  On .NET it rendered `IReadOnlyList<string> Tags = []` — a
 // collection expression is an allocation, not a compile-time constant, even
 // when empty (CS1736) — so it takes the same nullable-param + controller
-// coalesce.  `discount: Money?` is the declared-OPTIONAL counterpart of the
-// nullable VO request param — `MoneyRequest? Discount`, with no default involved,
+// coalesce.  `discount: Cost?` is the declared-OPTIONAL counterpart of the
+// nullable VO request param — `CostRequest? Discount`, with no default involved,
 // so its FluentValidation rule must narrow and guard exactly like `total`'s
-// (CS8620 under /warnaserror otherwise — `Money` carries a wire rule).
+// (CS8620 under /warnaserror otherwise — `Cost` carries a wire rule).
 system VoFieldDefault {
   subdomain Billing {
     context Invoicing {
       enum Tier { free  paid }
 
-      valueobject Money {
+      valueobject Cost {
         amount: decimal
         currency: string
         invariant amount >= 0
@@ -50,11 +50,11 @@ system VoFieldDefault {
       aggregate Invoice with crudish {
         reference: string
         // The subject of the fixture: a VO-typed default.
-        total: Money = Money { amount: 0, currency: "USD" }
+        total: Cost = Cost { amount: 0, currency: "USD" }
         // A nested-VO slot whose inner value is an integer literal — crosses
         // the wire default with the decimal-slot promotion, so a backend that
         // fixes one and not the other is caught here rather than downstream.
-        credit: Money = Money { amount: 0, currency: "EUR" }
+        credit: Cost = Cost { amount: 0, currency: "EUR" }
         // The forms that already worked, kept as the contrast.
         tier: Tier = Tier.free
         note: string = "none"
@@ -62,7 +62,7 @@ system VoFieldDefault {
         // A list-literal default (CS1736 on .NET as a record param default).
         tags: string[] = []
         // An optional VO whose type carries a wire rule (CS8620 on .NET).
-        discount: Money?
+        discount: Cost?
       }
 
       repository Invoices for Invoice { }

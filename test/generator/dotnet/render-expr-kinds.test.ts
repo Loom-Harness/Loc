@@ -229,7 +229,7 @@ describe("dotnet renderCsExpr — member + method-call", () => {
     ).toBe("Math.Max(this.Rate, 1.5m)");
   });
 
-  it("renders `round` in-memory forcing MidpointRounding.AwayFromZero (both arities)", () => {
+  it("renders `round` in-memory forcing MidpointRounding.ToEven (both arities)", () => {
     expect(
       renderCsExpr({
         kind: "method-call",
@@ -239,7 +239,7 @@ describe("dotnet renderCsExpr — member + method-call", () => {
         receiverType: MONEY,
         isCollectionOp: false,
       }),
-    ).toBe("Math.Round(this.Amount, 2, MidpointRounding.AwayFromZero)");
+    ).toBe("Math.Round(this.Amount, 2, MidpointRounding.ToEven)");
     expect(
       renderCsExpr({
         kind: "method-call",
@@ -249,7 +249,7 @@ describe("dotnet renderCsExpr — member + method-call", () => {
         receiverType: DECIMAL,
         isCollectionOp: false,
       }),
-    ).toBe("Math.Round(this.Rate, MidpointRounding.AwayFromZero)");
+    ).toBe("Math.Round(this.Rate, MidpointRounding.ToEven)");
   });
 
   it("renders `round` in EF-query position WITHOUT MidpointRounding (untranslatable; Postgres round() is half-away-from-zero)", () => {

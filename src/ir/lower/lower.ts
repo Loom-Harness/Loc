@@ -186,6 +186,7 @@ import {
   collectUnresolvedTypes,
   criterionRefOf,
   lowerExpr,
+  lowerExprInContext,
   setAmbientEnumIndex,
   setModelTextIndex,
   setTopLevelFnIndex,
@@ -1598,14 +1599,15 @@ function lowerSeed(s: Seed, env: Env, context: string): SeedIR {
  *  assignable to the VO type (missing its derived getters / methods).  Other
  *  values lower normally.  Nested value objects coerce recursively. */
 function lowerSeedValue(value: Expression, expected: TypeRef | undefined, env: Env): ExprIR {
-  if (expected && isObjectLit(value)) {
-    const t = lowerType(expected, env);
-    if (t.kind === "valueobject") {
-      const vo = findValueObjectByName(env, t.name);
-      if (vo) return objectLitToVoCtor(value, vo, env);
-    }
+  if (!expected) return lowerExpr(value, env);
+  const t = lowerType(expected, env);
+  if (isObjectLit(value) && t.kind === "valueobject") {
+    const vo = findValueObjectByName(env, t.name);
+    if (vo) return objectLitToVoCtor(value, vo, env);
   }
-  return lowerExpr(value, env);
+  // A bare numeric literal promotes against the declared slot (`amount:
+  // 50000.00` in a `money` slot), as every other typed position does.
+  return lowerExprInContext(value, t, env);
 }
 
 /** Build a `value-object-ctor` call IR from a bare object literal and its

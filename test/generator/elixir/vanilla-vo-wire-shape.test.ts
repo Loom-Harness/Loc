@@ -12,13 +12,13 @@ const SRC = `
 system S {
   subdomain D {
     context Pay {
-      valueobject Money { amount: decimal  currency: string  note: string? }
+      valueobject Cost { amount: decimal  currency: string  note: string? }
       aggregate Wallet with crudish {
         owner: string
-        balance: Money
+        balance: Cost
         invariant balance.amount >= 0
-        operation topUp(amount: Money) {
-          balance := Money { amount: balance.amount + amount.amount, currency: balance.currency }
+        operation topUp(amount: Cost) {
+          balance := Cost { amount: balance.amount + amount.amount, currency: balance.currency }
         }
       }
       repository Wallets for Wallet { }

@@ -8,14 +8,14 @@ import { isPublishedDecl } from "../../../src/ir/plan/published-part.js";
 import { parseValid } from "../../_helpers/parse.js";
 
 const SRC = `
-valueobject Money { amount: decimal  currency: string }
+valueobject Cost { amount: decimal  currency: string }
 system S {
   context Orders {
     published enum Priority { Low, High }
     enum Stage { Draft, Done }
     published valueobject Line { qty: int  priority: Priority }
     valueobject Note { text: string }
-    published command PlaceOrder { total: Money }
+    published command PlaceOrder { total: Cost }
     query OrdersByStage { stage: Stage }
     published event OrderPlaced { order: Order id  priority: Priority  line: Line }
     event OrderDrafted { order: Order id  stage: Stage }
@@ -49,7 +49,7 @@ describe("isPublishedDecl", () => {
 
   it("leaves out a root-level declaration folded into the context", async () => {
     const c = await orders();
-    const money = c.valueObjects.find((v) => v.name === "Money")!;
+    const money = c.valueObjects.find((v) => v.name === "Cost")!;
     expect(money.systemLevel).toBe(true);
     expect(isPublishedDecl(money)).toBe(false);
   });

@@ -32,14 +32,14 @@ const SOURCE = `
 system NodeDebugDemo {
   subdomain Sales {
     context Orders {
-      valueobject Money {
+      valueobject Cost {
         amount: int
         currency: string
       }
 
       aggregate Order {
         customerName: string
-        total: Money
+        total: Cost
         operation confirm() {
           precondition total.amount > 0
         }
@@ -127,13 +127,13 @@ describe("Node debug wiring (--sourcemap only)", () => {
     const files = await generateSystemFiles(SOURCE, { sourcemap: true });
 
     const orderTs = files.get(`${HONO_SLUG}/orders/order.ts`)!;
-    // `Ids` is a value import (runtime-used); `Money` stays `import type` (an
+    // `Ids` is a value import (runtime-used); `Cost` stays `import type` (an
     // erasable, whole-statement-elided import — Node never loads
     // value-objects.ts through it, which is exactly why the aggregate-only
     // debugging story holds even though value-objects.ts itself doesn't
     // load under type stripping, see the design note).
     expect(orderTs).toContain(`from "./ids.ts"`);
-    expect(orderTs).toMatch(/import type \{ Money \} from ".\/value-objects\.ts"/);
+    expect(orderTs).toMatch(/import type \{ Cost \} from ".\/value-objects\.ts"/);
 
     const indexTs = files.get(`${HONO_SLUG}/host/index.ts`)!;
     expect(indexTs).toContain(`from "./boot.ts"`);

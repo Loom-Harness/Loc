@@ -9,7 +9,7 @@
 // default can even BE.
 //
 //   python  a Pydantic default is an ordinary runtime expression → it can be
-//           the wire model itself: `MoneyModel(amount=0, currency="USD")`.
+//           the wire model itself: `CostModel(amount=0, currency="USD")`.
 //   .NET    a record parameter default must be a COMPILE-TIME CONSTANT
 //           (CS1736), and no constructor call is one → the param goes nullable
 //           and the controller coalesces, reusing the escape hatch
@@ -22,7 +22,7 @@
 // fast unit failure rather than a five-minute docker build.
 
 import { describe, expect, it } from "vitest";
-import { generateCorpusCase } from "../fixtures/corpus/harness.js";
+import { generateCorpusCasePyRoles as generateCorpusCase } from "../fixtures/corpus/harness.js";
 
 const FEATURE = "vo-field-default";
 
@@ -35,30 +35,30 @@ function fileEndingWith(files: Map<string, string>, suffix: string): string {
 describe("a value-object field default renders in the WIRE shape", () => {
   it("python: the request model default is the wire model, not the domain class", async () => {
     const src = fileEndingWith(await generateCorpusCase(FEATURE, "python"), "invoice_routes.py");
-    expect(src).toContain('total: MoneyModel = MoneyModel(amount=0, currency="USD")');
-    expect(src).toContain('credit: MoneyModel = MoneyModel(amount=0, currency="EUR")');
+    expect(src).toContain('total: CostModel = CostModel(amount=0, currency="USD")');
+    expect(src).toContain('credit: CostModel = CostModel(amount=0, currency="EUR")');
     // The defect: the DOMAIN class in a wire-typed slot.
-    expect(src).not.toMatch(/total: MoneyModel = Money\(/);
+    expect(src).not.toMatch(/total: CostModel = Cost\(/);
   });
 
   it("hono: the zod default is a wire object literal, not a domain instance", async () => {
     const src = fileEndingWith(await generateCorpusCase(FEATURE, "node"), "invoice.routes.ts");
-    expect(src).toContain('total: MoneySchema.default({ amount: 0, currency: "USD" })');
+    expect(src).toContain('total: CostSchema.default({ amount: 0, currency: "USD" })');
     // This is the one that COMPILES either way — structural typing — so
     // nothing but this assertion stands between it and silent reintroduction.
-    expect(src).not.toContain("MoneySchema.default(new Money(");
+    expect(src).not.toContain("CostSchema.default(new Cost(");
   });
 
   it(".NET: the request param goes nullable and the controller coalesces", async () => {
     const files = await generateCorpusCase(FEATURE, "dotnet");
     const req = fileEndingWith(files, "InvoiceRequests.cs");
-    expect(req).toContain("MoneyRequest? Total = null");
-    // `new Money(...)` is not a compile-time constant (CS1736) and the request
+    expect(req).toContain("CostRequest? Total = null");
+    // `new Cost(...)` is not a compile-time constant (CS1736) and the request
     // file cannot even name the domain type (CS0246).
-    expect(req).not.toContain("= new Money(");
+    expect(req).not.toContain("= new Cost(");
 
     const ctl = fileEndingWith(files, "InvoicesController.cs");
-    expect(ctl).toContain('request.Total is null ? new Money(0m, "USD")');
+    expect(ctl).toContain('request.Total is null ? new Cost(0m, "USD")');
   });
 
   it(".NET: a nullable VO field's FluentValidation rule narrows and guards", async () => {
@@ -70,7 +70,7 @@ describe("a value-object field default renders in the WIRE shape", () => {
       "InvoiceRequestValidators.cs",
     );
     expect(src).toContain(
-      "RuleFor(x => x.Total!).SetValidator(new MoneyRequestValidator()).When(x => x.Total is not null);",
+      "RuleFor(x => x.Total!).SetValidator(new CostRequestValidator()).When(x => x.Total is not null);",
     );
   });
 
@@ -88,15 +88,15 @@ describe("a value-object field default renders in the WIRE shape", () => {
   });
 
   it(".NET: a declared-optional VO field's FluentValidation rule narrows and guards", async () => {
-    // `discount: Money?` is a nullable `MoneyRequest?` with no default at all;
-    // `SetValidator(new MoneyRequestValidator())` on it is CS8620 under
+    // `discount: Cost?` is a nullable `CostRequest?` with no default at all;
+    // `SetValidator(new CostRequestValidator())` on it is CS8620 under
     // /warnaserror exactly as for the VO-default case above.
     const src = fileEndingWith(
       await generateCorpusCase(FEATURE, "dotnet"),
       "InvoiceRequestValidators.cs",
     );
     expect(src).toContain(
-      "RuleFor(x => x.Discount!).SetValidator(new MoneyRequestValidator()).When(x => x.Discount is not null);",
+      "RuleFor(x => x.Discount!).SetValidator(new CostRequestValidator()).When(x => x.Discount is not null);",
     );
     expect(src).not.toContain("RuleFor(x => x.Discount).SetValidator(");
   });
@@ -120,6 +120,6 @@ describe("a value-object field default renders in the WIRE shape", () => {
     // decimal-bearing default emitted `new BigDecimal(...)` with no import.
     const src = fileEndingWith(await generateCorpusCase(FEATURE, "java"), "Invoice.java");
     expect(src).toContain("import java.math.BigDecimal;");
-    expect(src).toContain('new Money(new BigDecimal("0"), "USD")');
+    expect(src).toContain('new Cost(new BigDecimal("0"), "USD")');
   });
 });

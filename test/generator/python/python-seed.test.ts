@@ -3,6 +3,7 @@ import * as path from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../../_helpers/generate.js";
+import { pyFile } from "../../_helpers/python-layout.js";
 
 // ---------------------------------------------------------------------------
 // Python backend — first-boot seeding (plan S16, database-seeding.md).
@@ -28,7 +29,7 @@ async function build() {
 describe("python seeding", () => {
   it("datasets are ship-once: marker table + SEED_DATA gating", async () => {
     const files = await build();
-    const seed = files.get("api/app/db/seed.py")!;
+    const seed = pyFile(files, "api/app/db/seed.py")!;
     expect(seed).toContain('return dataset == "default" or dataset in requested');
     expect(seed).toContain('if await _already_seeded(session, "Catalog/demo"):');
     expect(seed).toContain('await _mark_seeded(session, "Catalog/demo")');
@@ -38,7 +39,7 @@ describe("python seeding", () => {
 
   it("raw rows emit schema-qualified driver-level INSERTs with explicit ids", async () => {
     const files = await build();
-    const seed = files.get("api/app/db/seed.py")!;
+    const seed = pyFile(files, "api/app/db/seed.py")!;
     expect(seed).toContain("exec_driver_sql(");
     expect(seed).toContain(
       'INSERT INTO \\"catalog\\".\\"suppliers\\" (\\"id\\", \\"name\\") VALUES (\'11111111-1111-1111-1111-111111111111\', \'Acme\')',
@@ -69,7 +70,7 @@ describe("python seeding", () => {
       resource bankLog { for: Bank, kind: eventLog, use: pg }
       deployable api { platform: python contexts: [Bank] dataSources: [bankLog] serves: A port: 3000 }
     }`;
-    const seed = (await generateSystemFiles(src)).get("api/app/db/seed.py")!;
+    const seed = pyFile(await generateSystemFiles(src), "api/app/db/seed.py")!;
     expect(seed).toContain('Account.create(owner="seeded-alice")');
     expect(seed).not.toContain("balance=");
     expect(seed).toContain("await account_repo.save(");
@@ -79,7 +80,7 @@ describe("python seeding", () => {
     const source = FIXTURE.replace(/ {6}seed[\s\S]*?\n {6}\}\n/g, "");
     expect(source).not.toMatch(/^\s*seed[ \w]*\{/m);
     const files = await generateSystemFiles(source);
-    expect(files.get("api/app/db/seed.py")).toBeUndefined();
-    expect(files.get("api/app/main.py")!).not.toContain("run_seeds");
+    expect(pyFile(files, "api/app/db/seed.py")).toBeUndefined();
+    expect(pyFile(files, "api/app/main.py")!).not.toContain("run_seeds");
   });
 });

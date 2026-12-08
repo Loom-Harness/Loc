@@ -12,6 +12,7 @@
 
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../../_helpers/generate.js";
+import { pyFile } from "../../_helpers/python-layout.js";
 
 const pySystem = (cap: string) => `
   system Shop {
@@ -39,9 +40,9 @@ const pySystem = (cap: string) => `
 `;
 
 const fileEndingWith = (files: Map<string, string>, suffix: string): string => {
-  const entry = [...files.entries()].find(([p]) => p.endsWith(suffix));
+  const entry = pyFile(files, suffix);
   expect(entry, `${suffix} missing`).toBeDefined();
-  return entry![1];
+  return entry!;
 };
 
 describe("python generator — versioned optimistic-concurrency", () => {
@@ -50,7 +51,7 @@ describe("python generator — versioned optimistic-concurrency", () => {
     const repo = fileEndingWith(files, "customer_repository.py");
 
     expect(repo).toContain(
-      "from app.domain.errors import AggregateNotFoundError, ConcurrencyError",
+      "from app.kernel.errors import AggregateNotFoundError, ConcurrencyError",
     );
     expect(repo).toContain(
       "async def save(self, aggregate: Customer, expected_version: int | None = None) -> None:",
@@ -70,7 +71,7 @@ describe("python generator — versioned optimistic-concurrency", () => {
   it("route parses the expected version off the If-Match header", async () => {
     const routes = fileEndingWith(
       await generateSystemFiles(pySystem("with versioned")),
-      "routes.py",
+      "customer_routes.py",
     );
     expect(routes).toContain("_expected = parse_if_match(request)");
     expect(routes).toContain("await repo.save(found, expected_version=_expected)");
@@ -79,7 +80,7 @@ describe("python generator — versioned optimistic-concurrency", () => {
   it("registers a ConcurrencyError handler → 409 with a distinct `conflict` event", async () => {
     const problem = fileEndingWith(
       await generateSystemFiles(pySystem("with versioned")),
-      "problem.py",
+      "app/http/problem.py",
     );
     expect(problem).toContain("@app.exception_handler(ConcurrencyError)");
     expect(problem).toContain(
@@ -92,7 +93,7 @@ describe("python generator — versioned optimistic-concurrency", () => {
   it("declares the ConcurrencyError domain exception", async () => {
     const errors = fileEndingWith(
       await generateSystemFiles(pySystem("with versioned")),
-      "errors.py",
+      "app/domain/errors.py",
     );
     expect(errors).toContain("class ConcurrencyError(Exception):");
   });
@@ -100,7 +101,7 @@ describe("python generator — versioned optimistic-concurrency", () => {
   it("routes the version token onto reads but off create/update bodies", async () => {
     const routes = fileEndingWith(
       await generateSystemFiles(pySystem("with versioned")),
-      "routes.py",
+      "customer_routes.py",
     );
     // Read model carries the token.
     // `Int32`: a declared `int` carries its int4 bound + published format
@@ -114,7 +115,7 @@ describe("python generator — versioned optimistic-concurrency", () => {
     // guarded upsert + ConcurrencyError → 409 wiring.
     const files = await generateSystemFiles(pySystem(""));
     const repo = fileEndingWith(files, "customer_repository.py");
-    const problem = fileEndingWith(files, "problem.py");
+    const problem = fileEndingWith(files, "app/http/problem.py");
     expect(repo).toContain(
       "async def save(self, aggregate: Customer, expected_version: int | None = None) -> None:",
     );

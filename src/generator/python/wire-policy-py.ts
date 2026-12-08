@@ -13,6 +13,7 @@ import {
   wireSentence,
 } from "../../ir/util/wire-policy.js";
 import { pyRef } from "../_imports/python.js";
+import { PYM } from "./layout.js";
 
 /** A Python f-string for a sentence detail, the subject given as f-string
  *  CONTENT (`{id}`): `pySentence("not-found", "Order {id}")` →
@@ -37,7 +38,7 @@ export function pyNotFoundRaise(excRef: string, aggName: string, idExpr: string)
 export function pyProblemResponseEntry(
   status: number,
   problemDetailsRef: string,
-  content: string = pyRef("app.http.problem", "PROBLEM_JSON"),
+  content: string = pyRef(PYM.httpProblem, "PROBLEM_JSON"),
 ): string {
   return `${status}: {"model": ${problemDetailsRef}, "description": ${JSON.stringify(reasonPhrase(status))}, "content": ${content}}`;
 }

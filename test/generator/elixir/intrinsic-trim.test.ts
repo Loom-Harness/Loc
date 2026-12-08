@@ -103,7 +103,7 @@ describe("elixir generator — string intrinsics batch (stdlib A2)", () => {
 // A3 math batch — abs/min/max on int/long/decimal/money + round/floor/ceil on
 // decimal/money.  int/long are native integers (Kernel abs/min/max); decimal
 // AND money both map to the Decimal struct, so their arms go through
-// Decimal.* — `:half_up` IS half-away-from-zero (verified against decimal
+// Decimal.* — `:half_even` is banker's rounding (verified against decimal
 // 3.1.1, the version ecto_sql resolves).  In queryable positions everything
 // renders as a SQL fragment (Kernel `abs/1` etc. are not Ecto query exprs).
 const A3_SRC = `
@@ -182,14 +182,16 @@ describe("elixir generator — numeric intrinsics batch (stdlib A3)", () => {
     expect(errors).toEqual([]);
   });
 
-  it("renders round in-memory via Decimal.round/:half_up — with and without places", async () => {
+  it("renders round in-memory via Decimal.round/:half_even — with and without places", async () => {
     const files = await generateSystemFiles(A3_SRC);
     const ctrl = fileEndingWith(files, "/controllers/product_controller.ex");
     expect(ctrl).toContain(
-      '"rateRounded" => __decimal_num(Decimal.round(record.rate, 2, :half_up))',
+      '"rateRounded" => __decimal_num(Decimal.round(record.rate, 2, :half_even))',
     );
     // Omitted places defaults to 0 (whole-value commercial rounding).
-    expect(ctrl).toContain('"rateWhole" => __decimal_num(Decimal.round(record.rate, 0, :half_up))');
+    expect(ctrl).toContain(
+      '"rateWhole" => __decimal_num(Decimal.round(record.rate, 0, :half_even))',
+    );
     // Never the invalid method-call fallthrough.
     expect(ctrl).not.toContain(".round()");
   });

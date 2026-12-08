@@ -57,7 +57,7 @@ describe("crudish update params resolve cross-document shared-kernel types", () 
     writeProject(tmp, {
       // Ambient shared kernel in its own document — referenced by bare name.
       "shared.ddd": `
-        valueobject Money {
+        valueobject Cost {
           amount: decimal
           currency: string
           invariant amount >= 0
@@ -70,7 +70,7 @@ describe("crudish update params resolve cross-document shared-kernel types", () 
           subdomain Sales { context Orders {
             aggregate Order with crudish {
               reference: string
-              price: Money
+              price: Cost
               priority: Priority = Normal
             }
           }}
@@ -86,7 +86,7 @@ describe("crudish update params resolve cross-document shared-kernel types", () 
     expect(byName.get("reference")).toMatchObject({ kind: "primitive", name: "string" });
     // The cross-document value object keeps its VO type — the bug rendered
     // this as `{ kind: "primitive", name: "string" }`.
-    expect(byName.get("price")).toMatchObject({ kind: "valueobject", name: "Money" });
+    expect(byName.get("price")).toMatchObject({ kind: "valueobject", name: "Cost" });
     // The cross-document enum keeps its enum type.
     expect(byName.get("priority")).toMatchObject({ kind: "enum", name: "Priority" });
   });

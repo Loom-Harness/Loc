@@ -32,6 +32,7 @@
 
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../../_helpers/generate.js";
+import { pyFile } from "../../_helpers/python-layout.js";
 
 const SYSTEM = `system OptVo {
   subdomain S {
@@ -64,7 +65,10 @@ const SYSTEM = `system OptVo {
 
 async function emitted(suffix: string): Promise<string> {
   const files = await generateSystemFiles(SYSTEM);
-  for (const [p, c] of files) if (p.endsWith(suffix)) return c;
+  {
+    const f = pyFile(files, suffix);
+    if (f !== undefined) return f;
+  }
   throw new Error(`${suffix} not found in: ${[...files.keys()].join(", ")}`);
 }
 
@@ -87,7 +91,7 @@ describe("python: an optional value object hydrates and deserialises", () => {
 
   it("imports `required` only where a hydrate uses it", async () => {
     const repo = await emitted("/person_repository.py");
-    expect(repo).toMatch(/^from app\.db\.wire import .*\brequired\b/m);
+    expect(repo).toMatch(/^from app\.platform\.db\.wire import .*\brequired\b/m);
     // The helper itself is a runtime guard, not a bare cast: reaching `None`
     // there means a half-written leaf group, i.e. a corrupt row.
     const wire = await emitted("/app/db/wire.py");

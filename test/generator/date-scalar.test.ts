@@ -10,7 +10,7 @@ import { describe, expect, it } from "vitest";
 import { renderI18nModule } from "../../src/generator/_frontend/i18n-runtime.js";
 import { finalizePyModule, PY_IMPORTS } from "../../src/generator/_imports/python.js";
 import { PY_CALENDAR_DATE } from "../../src/generator/python/emit/calendar-date.js";
-import { generateSystemFiles } from "../_helpers/index.js";
+import { generateSystemFilesPyRoles as generateSystemFiles } from "../_helpers/index.js";
 import { parseString } from "../_helpers/parse.js";
 import { platformSource } from "../fixtures/corpus/backends.js";
 

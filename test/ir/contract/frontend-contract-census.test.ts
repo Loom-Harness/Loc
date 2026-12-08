@@ -29,6 +29,7 @@ const SHIPPED: Record<string, string[] | null> = {
   ApiOperationParamIR: ["location", "name", "type"],
   ComponentIR: ["actions", "body", "derived", "extern", "externPath", "name", "params", "state"],
   ContractAggregate: ["context", "createRequest", "display", "history", "name", "parts"],
+  ContractEnum: ["carriers", "context", "name", "values"],
   ContractField: ["default", "name", "optional", "type"],
   ContractInvariant: ["expr", "guard", "message"],
   ContractFind: ["aggregate", "name", "params", "returnType", "routes", "sortDefault"],

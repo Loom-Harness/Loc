@@ -76,7 +76,7 @@ describe("projection over a TPH concrete reads the shared table, scoped by `kind
     const src = await projectionSource("python", /query_projections_routes\.py$/);
     expect(src.match(/\.select_from\(AutoClaimRow\)/g)?.length).toBe(2);
     expect(src).not.toContain("select_from(ClaimRow)");
-    const schema = await projectionSource("python", /app\/db\/schema\.py$/);
+    const schema = await projectionSource("python", /app\/\w+\/models\.py$/);
     expect(schema).toContain(
       'class AutoClaimRow(ClaimRow):\n    __mapper_args__ = {"polymorphic_identity": "AutoClaim"}',
     );

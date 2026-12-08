@@ -6,10 +6,6 @@
 system DaisyuiPack {
   subdomain Sales {
     context Sales {
-      valueobject Money {
-        amount: decimal
-        currency: string
-      }
       aggregate Customer {
         name: string
         derived display: string = name

@@ -1,6 +1,6 @@
 // ---------------------------------------------------------------------------
 // Python/prometheus_client renderer for the neutral metric catalog (see
-// `src/generator/_obs/metrics.ts`).  Emits `app/obs/metrics.py` — the
+// `src/generator/_obs/metrics.ts`).  Emits `app/platform/obs/metrics.py` — the
 // module the generated FastAPI backend serves at `GET /metrics`.
 //
 // prometheus_client is the standard for a Python service: it auto-registers
@@ -14,7 +14,7 @@
 import { lines } from "../../../util/code-builder.js";
 import { Metrics } from "../../_obs/metrics.js";
 
-/** Render `app/obs/metrics.py` — the prometheus_client Counter + Histogram
+/** Render `app/platform/obs/metrics.py` — the prometheus_client Counter + Histogram
  *  (default process/GC collectors ride the default REGISTRY automatically),
  *  a `record_http_request(...)` helper the observability middleware calls at
  *  the `request_end` seam, and `render_metrics()` for the route handler. */

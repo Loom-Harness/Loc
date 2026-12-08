@@ -131,8 +131,11 @@ describe("built-in type names census", () => {
       const { diagnostics } = await parseString(`context C { ${declarationOf(name)} }`);
       // A keyword is refused by the parser (whose diagnostics carry the code
       // only once reported); any other listed name by the validator.
-      const refused = diagnostics.filter((d) =>
-        String(d.message).startsWith(`'${name}' is a Loom keyword`),
+      // `Money` / `Currency` are built-in types, refused with their own wording.
+      const refused = diagnostics.filter(
+        (d) =>
+          String(d.message).startsWith(`'${name}' is a Loom keyword`) ||
+          String(d.message).startsWith(`'${name}' is a built-in type`),
       );
       expect(refused.length, diagnostics.map((d) => d.message).join("\n")).toBeGreaterThan(0);
     });

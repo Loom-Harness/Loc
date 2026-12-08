@@ -52,12 +52,12 @@ describe("DefinitionProvider — built-in cross references", () => {
     await expectDef({
       text: `
         context Sales {
-          valueobject <|Money|> {
+          valueobject <|Cost|> {
             amount: decimal
             currency: string
           }
           aggregate Order {
-            price: <|>Money
+            price: <|>Cost
           }
         }`,
       index: 0,
@@ -189,12 +189,12 @@ describe("DefinitionProvider — member access", () => {
     await expectDef({
       text: `
         context Sales {
-          valueobject Money {
+          valueobject Cost {
             <|amount|>: decimal
             currency: string
           }
           aggregate Order {
-            price: Money
+            price: Cost
             derived priceAmount: decimal = this.price.<|>amount
           }
         }`,

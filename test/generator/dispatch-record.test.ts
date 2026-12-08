@@ -6,7 +6,7 @@
 // command bus, a workflow `send`) reaches, and the route calling it.
 
 import { describe, expect, it } from "vitest";
-import { generateSystemFiles } from "../_helpers/index.js";
+import { generateSystemFilesPyRoles as generateSystemFiles } from "../_helpers/index.js";
 
 const SOURCE = `system SendRoutes {
   subdomain Sales {

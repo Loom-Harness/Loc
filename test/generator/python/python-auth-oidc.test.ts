@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../../_helpers/generate.js";
+import { pyFile } from "../../_helpers/python-layout.js";
 
 // ---------------------------------------------------------------------------
 // Python/FastAPI OIDC verifier + handshake (D-AUTH-OIDC).  An `auth { oidc }`
@@ -62,7 +63,7 @@ async function build(opts: { oidc: boolean }): Promise<Map<string, string>> {
 describe("python OIDC verifier + handshake", () => {
   it("emits a PyJWT/JWKS verifier under an auth { oidc } block", async () => {
     const files = await build({ oidc: true });
-    const oidc = files.get("api/app/auth/oidc.py");
+    const oidc = pyFile(files, "api/app/auth/oidc.py");
     expect(oidc, "oidc.py should be emitted").toBeDefined();
     expect(oidc!).toContain("import jwt");
     expect(oidc!).toContain("jwt.PyJWKClient");
@@ -74,7 +75,7 @@ describe("python OIDC verifier + handshake", () => {
   });
 
   it("maps claims onto User via dotted paths (id ← sub)", async () => {
-    const oidc = (await build({ oidc: true })).get("api/app/auth/oidc.py")!;
+    const oidc = pyFile(await build({ oidc: true }), "api/app/auth/oidc.py")!;
     expect(oidc).toContain('id=cast(str, _claim(payload, "sub"))');
     expect(oidc).toContain('roles=cast(list[str], _claim(payload, "realm_access.roles") or [])');
     expect(oidc).toContain('email=cast(str, _claim(payload, "email"))');
@@ -82,18 +83,18 @@ describe("python OIDC verifier + handshake", () => {
 
   it("emits the /auth/login|callback|logout handshake + /auth/me probe", async () => {
     const files = await build({ oidc: true });
-    const oidc = files.get("api/app/auth/oidc.py")!;
+    const oidc = pyFile(files, "api/app/auth/oidc.py")!;
     expect(oidc).toContain('@router.get("/login"');
     expect(oidc).toContain('@router.get("/callback"');
     expect(oidc).toContain('@router.get("/logout"');
     expect(oidc).toContain('"grant_type": "authorization_code"');
     expect(oidc).toContain('_set_cookie(response, "session"');
     // /auth/me probe (always present under auth) reads the verified user.
-    expect(files.get("api/app/auth/routes.py")!).toContain('@router.get("/me"');
+    expect(pyFile(files, "api/app/auth/routes.py")!).toContain('@router.get("/me"');
   });
 
   it("drives login with PKCE and rotates refresh tokens", async () => {
-    const oidc = (await build({ oidc: true })).get("api/app/auth/oidc.py")!;
+    const oidc = pyFile(await build({ oidc: true }), "api/app/auth/oidc.py")!;
     // PKCE (RFC 7636): S256 challenge, verifier cookie, code_verifier on exchange.
     expect(oidc).toContain("hashlib.sha256");
     expect(oidc).toContain('"code_challenge_method": "S256"');
@@ -107,8 +108,8 @@ describe("python OIDC verifier + handshake", () => {
   });
 
   it("auto-registers the OIDC verifier (not the dev stub) + mounts both routers", async () => {
-    const main = (await build({ oidc: true })).get("api/app/main.py")!;
-    expect(main).toContain("from app.auth.oidc import register_oidc_verifier");
+    const main = pyFile(await build({ oidc: true }), "api/app/main.py")!;
+    expect(main).toContain("from app.platform.auth.oidc import register_oidc_verifier");
     expect(main).toContain("register_oidc_verifier()");
     expect(main).not.toContain("_dev_stub_verifier");
     expect(main).toContain("app.include_router(auth_router)");
@@ -118,13 +119,13 @@ describe("python OIDC verifier + handshake", () => {
   it("adds pyjwt[crypto] to pyproject only under OIDC, and bypasses the handshake", async () => {
     const oidcFiles = await build({ oidc: true });
     expect(oidcFiles.get("api/pyproject.toml")!).toContain("pyjwt[crypto]");
-    expect(oidcFiles.get("api/app/auth/middleware.py")!).toContain('"/api/auth/login"');
+    expect(pyFile(oidcFiles, "api/app/auth/middleware.py")!).toContain('"/api/auth/login"');
 
     const stub = await build({ oidc: false });
     expect(stub.get("api/pyproject.toml")!).not.toContain("pyjwt");
-    expect(stub.get("api/app/auth/oidc.py")).toBeUndefined();
-    expect(stub.get("api/app/main.py")!).toContain("_dev_stub_verifier");
+    expect(pyFile(stub, "api/app/auth/oidc.py")).toBeUndefined();
+    expect(pyFile(stub, "api/app/main.py")!).toContain("_dev_stub_verifier");
     // /auth/me still emitted on the dev-stub path (the guard reads it).
-    expect(stub.get("api/app/auth/routes.py")).toBeDefined();
+    expect(pyFile(stub, "api/app/auth/routes.py")).toBeDefined();
   });
 });

@@ -3,6 +3,7 @@ import * as path from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../../_helpers/generate.js";
+import { pyFile } from "../../_helpers/python-layout.js";
 
 // ---------------------------------------------------------------------------
 // Python backend — observability (plan S17, docs/observability.md).
@@ -33,7 +34,7 @@ async function build(source: string) {
 describe("python observability", () => {
   it("emits the obs module: CatalogFormatter envelope + log facade + middleware", async () => {
     const files = await build(FIXTURE);
-    const log = files.get("api/app/obs/log.py")!;
+    const log = pyFile(files, "api/app/obs/log.py")!;
     expect(log).toContain("class CatalogFormatter(logging.Formatter):");
     expect(log).toContain('"ts": datetime.now(UTC)');
     // request_id on every line is the carrier's correlation id (subsumed channel).
@@ -44,7 +45,7 @@ describe("python observability", () => {
     expect(log).toContain(
       'logger.setLevel(_LEVELNO.get(os.environ.get("LOG_LEVEL", "info").lower(), logging.INFO))',
     );
-    const mw = files.get("api/app/obs/middleware.py")!;
+    const mw = pyFile(files, "api/app/obs/middleware.py")!;
     // Pure-ASGI (NOT BaseHTTPMiddleware): BaseHTTPMiddleware runs the endpoint
     // in a child task and defers the yield-dependency DB commit until after the
     // response is sent — the read-after-create race.  Pure ASGI keeps it inline.
@@ -61,7 +62,7 @@ describe("python observability", () => {
     expect(mw).toContain('log("info", "request_start", method=method, path=path)');
     expect(mw).toContain("duration_ms = int((time.monotonic() - started) * 1000)");
     // Metrics recorded at the same seam as request_end (M-T7.1).
-    expect(mw).toContain("from app.obs.metrics import record_http_request");
+    expect(mw).toContain("from app.platform.obs.metrics import record_http_request");
     expect(mw).toContain("record_http_request(method, _route_template(scope, path)");
     // Correlation echoed via the ASGI response-start headers (MutableHeaders).
     expect(mw).toContain('headers["x-request-id"] = correlation');
@@ -70,7 +71,7 @@ describe("python observability", () => {
 
   it("emits the Prometheus metrics module + /metrics route (M-T7.1)", async () => {
     const files = await build(FIXTURE);
-    const metrics = files.get("api/app/obs/metrics.py")!;
+    const metrics = pyFile(files, "api/app/obs/metrics.py")!;
     expect(metrics).toBeDefined();
     // Catalog-driven names/labels — the neutral src/generator/_obs/metrics.ts.
     expect(metrics).toContain('"http_requests_total"');
@@ -81,8 +82,8 @@ describe("python observability", () => {
     );
     expect(metrics).toContain("def render_metrics() -> tuple[bytes, str]:");
     // The route is mounted in main.py, serving the exposition.
-    const main = files.get("api/app/main.py")!;
-    expect(main).toContain("from app.obs.metrics import render_metrics");
+    const main = pyFile(files, "api/app/main.py")!;
+    expect(main).toContain("from app.platform.obs.metrics import render_metrics");
     // include_in_schema=False keeps the scrape target out of the OpenAPI doc
     // (the conformance-parity contract — no other backend lists /metrics).
     expect(main).toContain('@app.get("/metrics", include_in_schema=False)');
@@ -91,7 +92,7 @@ describe("python observability", () => {
 
   it("emits the RequestContext carrier (subsumes the request-id contextvar)", async () => {
     const files = await build(FIXTURE);
-    const log = files.get("api/app/obs/log.py")!;
+    const log = pyFile(files, "api/app/obs/log.py")!;
     // One ambient channel: a frozen RequestContext in a single ContextVar.
     expect(log).toContain("class RequestContext:");
     expect(log).toContain("    correlation_id: str");
@@ -104,7 +105,7 @@ describe("python observability", () => {
     expect(log).toContain("def set_actor_id(value: str) -> None:");
     expect(log).toContain("request_context_var.set(replace(ctx, actor_id=value))");
     // The middleware opens the carrier with a root scope id + locale + start.
-    const mw = files.get("api/app/obs/middleware.py")!;
+    const mw = pyFile(files, "api/app/obs/middleware.py")!;
     expect(mw).toContain("open_context(");
     expect(mw).toContain("correlation_id=correlation");
     // scope_id is hoisted (minted once, shared by the span attribute + carrier).
@@ -120,7 +121,7 @@ describe("python observability", () => {
 
   it("emits the OTel tracing module: conditional OTLP export + hex-id formatters", async () => {
     const files = await build(FIXTURE);
-    const tracing = files.get("api/app/obs/tracing.py")!;
+    const tracing = pyFile(files, "api/app/obs/tracing.py")!;
     expect(tracing).toBeDefined();
     // Tracer provider with the service.name resource; the tracer the seam uses.
     expect(tracing).toContain("_provider = TracerProvider(");
@@ -135,14 +136,14 @@ describe("python observability", () => {
     expect(tracing).toContain('return format(trace_id, "032x")');
     expect(tracing).toContain('return format(span_id, "016x")');
     // The carrier + formatter carry trace_id/span_id onto every line.
-    const log = files.get("api/app/obs/log.py")!;
+    const log = pyFile(files, "api/app/obs/log.py")!;
     expect(log).toContain('    trace_id: str = ""');
     expect(log).toContain('body["trace_id"] = tid');
   });
 
   it("emits the per-dispatch child-frame seam (parent_id chaining)", async () => {
     const files = await build(FIXTURE);
-    const log = files.get("api/app/obs/log.py")!;
+    const log = pyFile(files, "api/app/obs/log.py")!;
     // The carrier carries the parent_id tier + an accessor for it.
     expect(log).toContain("    parent_id: str | None = None");
     expect(log).toContain("def parent_id() -> str | None:");
@@ -162,7 +163,7 @@ describe("python observability", () => {
 
   it("the dispatcher's reactor handlers open a child frame", async () => {
     const files = await build(SAGA);
-    const dispatch = files.get("api/app/dispatch.py")!;
+    const dispatch = pyFile(files, "api/app/dispatch.py")!;
     // Every reactor handler carries the decorator directly above its def, so it
     // runs in a child execution-context frame under the dispatching request.
     expect(dispatch).toMatch(/@in_child_context\nasync def _order_fulfillment_/);
@@ -170,7 +171,7 @@ describe("python observability", () => {
 
   it("lifespan brackets the lifecycle; obs middleware mounts outermost", async () => {
     const files = await build(FIXTURE);
-    const main = files.get("api/app/main.py")!;
+    const main = pyFile(files, "api/app/main.py")!;
     expect(main).toContain('log("info", "server_starting", port=_PORT)');
     expect(main).toContain('log("info", "server_listening", port=_PORT)');
     expect(main).toContain('log("info", "server_shutdown", signal="SIGTERM")');
@@ -184,7 +185,7 @@ describe("python observability", () => {
 
   it("problem handlers emit the catalog fault warns", async () => {
     const files = await build(FIXTURE);
-    const problem = files.get("api/app/http/problem.py")!;
+    const problem = pyFile(files, "api/app/http/problem.py")!;
     expect(problem).toContain('log("warn", "domain_error", message=str(err), status=422)');
     expect(problem).toContain('log("warn", "forbidden", message=str(err), status=403)');
     expect(problem).toContain('log("warn", "not_found", message=str(err), status=404)');
@@ -204,8 +205,8 @@ describe("python observability", () => {
 
   it("the dispatcher's drop path logs event_unrouted on the catalog stream", async () => {
     const files = await build(SAGA);
-    const dispatch = files.get("api/app/dispatch.py")!;
-    expect(dispatch).toContain("from app.obs.log import in_child_context, log");
+    const dispatch = pyFile(files, "api/app/dispatch.py")!;
+    expect(dispatch).toContain("from app.platform.obs.log import in_child_context, log");
     expect(dispatch).toContain(
       'log("warn", "event_unrouted", workflow="OrderFulfillment", event_type="ShipmentRequested", key=__key)',
     );
@@ -216,14 +217,14 @@ describe("python observability", () => {
   // event_dispatched (repository publish loop).
   it("the create route logs aggregate_created after persist", async () => {
     const files = await build(SAGA);
-    const routes = files.get("api/app/http/order_routes.py")!;
-    expect(routes).toContain("from app.obs.log import log");
+    const routes = pyFile(files, "api/app/http/order_routes.py")!;
+    expect(routes).toContain("from app.platform.obs.log import log");
     expect(routes).toContain('log("info", "aggregate_created", aggregate="Order", id=created.id)');
   });
 
   it("each operation route logs operation_invoked with aggregate/op/id", async () => {
     const files = await build(SAGA);
-    const routes = files.get("api/app/http/order_routes.py")!;
+    const routes = pyFile(files, "api/app/http/order_routes.py")!;
     expect(routes).toContain(
       'log("info", "operation_invoked", aggregate="Order", op="place", id=id)',
     );
@@ -231,8 +232,8 @@ describe("python observability", () => {
 
   it("the repository publish loop logs event_dispatched per pulled event", async () => {
     const files = await build(SAGA);
-    const repo = files.get("api/app/db/repositories/order_repository.py")!;
-    expect(repo).toContain("from app.obs.log import log");
+    const repo = pyFile(files, "api/app/db/repositories/order_repository.py")!;
+    expect(repo).toContain("from app.platform.obs.log import log");
     expect(repo).toContain(
       'log("info", "event_dispatched", event_type=type(event).__name__, aggregate="Order", id=str(aggregate.id))',
     );

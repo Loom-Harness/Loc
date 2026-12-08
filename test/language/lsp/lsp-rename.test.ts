@@ -176,14 +176,14 @@ describe("RenameProvider — cross-reference categories", () => {
   it("renames a value object referenced by name in a field type", async () => {
     const result = await renameAt(
       `context Sales {
-  valueobject <|>Money { amount: int }
-  aggregate Order { price: Money }
+  valueobject <|>Cost { amount: int }
+  aggregate Order { price: Cost }
 }`,
       "Cash",
     );
     expect(result).toContain("valueobject Cash {");
     expect(result).toContain("price: Cash");
-    expect(result).not.toMatch(/\bMoney\b/);
+    expect(result).not.toMatch(/\bCost\b/);
   });
 
   // Regression for the soft-keyword field-name gap: a field named `state`

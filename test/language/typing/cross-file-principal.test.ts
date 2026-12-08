@@ -36,7 +36,7 @@ const HR = `subdomain People {
   context Hr {
     aggregate Employee {
       title: string
-      derived pay: Money = Money { amount: 1.0, currency: "USD" }
+      derived pay: Cost = Cost { amount: 1.0, currency: "USD" }
       operation promote() {
         requires currentUser.permissions.contains("people.manage")
         title := "lead"
@@ -46,11 +46,11 @@ const HR = `subdomain People {
 }
 `;
 
-// A root-level value object in a third file.  `Money` is also a walker
+// A root-level value object in a third file.  `Cost` is also a walker
 // primitive name, so before declarations resolved across the closure the
-// builder in hr.ddd typed `slot` (erp's `order.addLine(…, Money { … }, …)`
+// builder in hr.ddd typed `slot` (erp's `order.addLine(…, Cost { … }, …)`
 // in a unit test then failed #3092's argument check).
-const MONEY = `valueobject Money {
+const MONEY = `valueobject Cost {
   amount: decimal
   currency: string
 }
@@ -83,15 +83,15 @@ describe("M-T5.47 — the principal resolves across the import closure", () => {
     });
   });
 
-  it("types a `Money { … }` builder in hr.ddd as money.ddd's value object", async () => {
+  it("types a `Cost { … }` builder in hr.ddd as money.ddd's value object", async () => {
     const services = createDddServices(NodeFileSystem);
     const { all } = await loadProject(URI.file(path.join(tmp, "main.ddd")), services.shared);
     const hr = all.find((d) => d.uri.path.endsWith("/hr.ddd"));
     const builder = AstUtils.streamAllContents(hr!.parseResult.value as Model).find(isBuilderCall);
-    expect(builder, "the Money builder").toBeDefined();
+    expect(builder, "the Cost builder").toBeDefined();
     expect(typingFor(builder!).synthAt(builder!)).toMatchObject({
       kind: "valueobject",
-      name: "Money",
+      name: "Cost",
     });
   });
 });

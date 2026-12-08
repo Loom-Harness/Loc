@@ -104,7 +104,7 @@ var h = orderHistoryService.historyOrder(orderId);
 ```
 == python
 ```python
-# app/application/order_change_count.py — the reader the history route calls
+# app/<context>/service.py — the reader the history route calls
 h = await read_order_history(orders, order_id)
 ```
 == elixir
@@ -153,7 +153,7 @@ public List<AuditEntry> handle(OrderId orderId) {
 ```
 == python
 ```python
-# app/application/order_trail.py — each entry is the wire dict the history route serves
+# app/<context>/service.py — each entry is the wire dict the history route serves
 async def order_trail(session: AsyncSession, order_id: OrderId) -> list[dict[str, object]]:
     orders = OrderRepository(session, NoopDomainEventDispatcher())
     h = await read_order_history(orders, order_id)
@@ -285,7 +285,7 @@ public Product getBySku(String sku) {
 ```
 == python
 ```python
-# app/db/repositories/product_repository.py
+# app/<context>/repository.py
 async def get_by_sku(self, sku: str) -> Product:
     row = (await self._session.execute(select(ProductRow).where(and_((ProductRow.sku == sku), not_(ProductRow.is_deleted))))).scalars().first()
     if row is None:
@@ -702,7 +702,7 @@ public Paged<Order> handle(BigDecimal min, int page, int pageSize, String sort, 
 ```
 == python
 ```python
-# app/application/list_big.py
+# app/<context>/service.py
 async def list_big(session: AsyncSession, min: Decimal, page: int, page_size: int, sort: str, dir: str) -> dict[str, object]:
     orders = OrderRepository(session, make_dispatcher(session))
     result = await orders.find_all_by_high_value(min, page, page_size, sort, dir)
@@ -884,7 +884,7 @@ public List<OrderWithCustomerRow> orderWithCustomer() {
 ```
 == python
 ```python
-# app/http/query_projections_routes.py
+# app/host/query_projections_routes.py
 rows = await repo.order_with_customer()
 customer_by_id = {str(a.id): a for a in await customer_repo.find_many_by_ids([r.customer_id for r in rows])}
 return [{"orderId": r.id, "ref": r.ref, "customerName": customer_by_id[str(r.customer_id)].name} for r in rows]
@@ -937,7 +937,7 @@ projection OrderVolume {
 ```ts
 const OrderVolumeResponse = OrderVolumeRow.openapi("OrderVolumeResponse");   // one object, not an array
 const [row] = await db.select({ total: count(), revenue: sum(schema.orders.total) }).from(schema.orders).where(and(eq(schema.orders.status, "Confirmed"), not(eq(schema.orders.isDeleted, true))));
-const projected = { total: Number(row?.total ?? 0), revenue: new Decimal(row?.revenue ?? 0).toFixed(4) };
+const projected = { total: Number(row?.total ?? 0), revenue: new Decimal(row?.revenue ?? 0).toFixed(4, Decimal.ROUND_HALF_EVEN) };
 ```
 == dotnet
 ```csharp
@@ -945,12 +945,12 @@ var agg = await _db.Orders.AsNoTracking().Where(o => o.Status == OrderStatus.Con
     .GroupBy(_ => 1)
     .Select(g => new { Total = g.Count(), Revenue = g.Sum(o => o.Total) })
     .FirstOrDefaultAsync(cancellationToken);
-return new OrderVolumeRow(agg?.Total ?? 0, (agg?.Revenue ?? 0m).ToString("F4", CultureInfo.InvariantCulture));
+return new OrderVolumeRow(agg?.Total ?? 0, global::System.Math.Round((agg?.Revenue ?? 0m), 4, global::System.MidpointRounding.ToEven).ToString("F4", CultureInfo.InvariantCulture));
 ```
 == java
 ```java
 Object[] r = (Object[]) entityManager.createQuery("select count(e), sum(e.total) from Order e where e.status = com.loom.d.domain.enums.OrderStatus.Confirmed").getSingleResult();
-return new OrderVolumeRow(((Number) r[0]).intValue(), r[1] == null ? "0.0000" : new java.math.BigDecimal(r[1].toString()).setScale(4, java.math.RoundingMode.HALF_UP).toPlainString());
+return new OrderVolumeRow(((Number) r[0]).intValue(), r[1] == null ? "0.0000" : new java.math.BigDecimal(r[1].toString()).setScale(4, java.math.RoundingMode.HALF_EVEN).toPlainString());
 ```
 == python
 ```python
@@ -991,7 +991,7 @@ that wants declaration order selects an explicit rank column.)
 == node
 ```ts
 const rows = await db.select({ status: schema.orders.status, orders: count(), revenue: sum(schema.orders.total) }).from(schema.orders).where(not(eq(schema.orders.isDeleted, true))).groupBy(schema.orders.status).orderBy(schema.orders.status);
-const projected = rows.map((r) => ({ status: r.status, orders: Number(r.orders ?? 0), revenue: new Decimal(r.revenue ?? 0).toFixed(4) }));
+const projected = rows.map((r) => ({ status: r.status, orders: Number(r.orders ?? 0), revenue: new Decimal(r.revenue ?? 0).toFixed(4, Decimal.ROUND_HALF_EVEN) }));
 ```
 == dotnet
 ```csharp
@@ -1078,7 +1078,7 @@ const TopRankedQuery = z.object({
 ```
 == python
 ```python
-# app/http/query_projections_routes.py
+# app/host/query_projections_routes.py
 async def top_ranked_projection(max_rank: Annotated[Int32Param, Query(alias="maxRank")], session: SessionDep) -> dict[str, object]:
     row = (await session.execute(select(func.count()).select_from(MatchResultRow).where((MatchResultRow.rank <= max_rank)))).one()
 ```
@@ -1206,7 +1206,7 @@ export async function foldOrderConfirmedIntoOrderBoard(db, e: Events.OrderConfir
 ```
 == python
 ```python
-# app/http/projections_routes.py — the fold + GET /projections/order_board[/{key}]
+# app/host/projections_routes.py — the fold + GET /projections/order_board[/{key}]
 ```
 == elixir
 ```elixir
