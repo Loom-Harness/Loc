@@ -31,7 +31,7 @@ import { platformSource } from "../../fixtures/corpus/backends.js";
 // bulk load while the `Order` rows referencing it stay readable.  `signedUpAt`
 // (datetime), `discount` (decimal) and `credit` (money) are joined too: each of
 // their wire projections wraps the value in a CALL (the canonical-instant trim,
-// `Number(...)`, `.toFixed(4)`), and that wrap must sit INSIDE the guard — on a
+// `Number(...)`, `.toFixed(4, Decimal.ROUND_HALF_EVEN)`), and that wrap must sit INSIDE the guard — on a
 // null receiver it would throw at exactly the point the guard exists to make
 // safe.
 const SRC = (platform: string) => `
@@ -118,7 +118,7 @@ for (const [adapter, platform] of [
       // datetime → the canonical RS-4 trim; money → the fixed wire scale.
       // Both are CALLS on the joined value, so both would throw on `null`.
       expect(armFor("signedUpAt")).toContain('.toISOString().replace(/\\.000Z$/, "Z")');
-      expect(armFor("credit")).toContain(".toFixed(4)");
+      expect(armFor("credit")).toContain(".toFixed(4, Decimal.ROUND_HALF_EVEN)");
     });
   });
 }

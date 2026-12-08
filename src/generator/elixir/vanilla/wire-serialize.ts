@@ -593,9 +593,9 @@ function renderShapeSerialize(
   const preludeBind = opts.bind ? `${opts.bind}\n` : "";
 
   // RS-12 money-scale helper — emitted once when the wire shape carries money.
-  // `Decimal.round/2` defaults to `:half_up` (matching node/.NET/Java/Python)
-  // and sets the exponent to `-scale`, so trailing zeros are preserved
-  // (`Decimal.round(Decimal.new("12.5"), 4)` → `"12.5000"`).
+  // `Decimal.round/3` (`:half_even`, the money wire rounding on every
+  // backend) sets the exponent to `-scale`, so trailing zeros are preserved
+  // (`Decimal.new("12.5")` → `"12.5000"`).
   if (usedMoney) {
     helpers.set("__money_round", elixirMoneyRoundHelper());
   }

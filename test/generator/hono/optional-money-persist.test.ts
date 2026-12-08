@@ -3,7 +3,7 @@ import { generateSystemFiles } from "../../_helpers/index.js";
 
 // Optional money / decimal fields are `Decimal | null` / `number | null` on
 // the domain object, so the repository save row must guard the persist
-// conversion: an unguarded `aggregate.cost.toString()` fails `tsc --strict`
+// conversion: an unguarded `aggregate.cost.toFixed(4, Decimal.ROUND_HALF_EVEN)` fails `tsc --strict`
 // (TS18047) and `String(null)` would persist the literal string "null".
 // Caught by the showcase tsc gate (S3 of
 // https://github.com/Loom-Harness/Loc/blob/cadbe3ba12fb833565704cb9d628c8f41b2090a8/docs/audits/generated-code-ddd-review-2026-07.md).
@@ -38,9 +38,11 @@ describe("optional money/decimal persist (Hono repository save)", () => {
     for (const [k, v] of files) if (/\/db\/repositories\/invoice-repository\.ts$/.test(k)) repo = v;
     if (!repo) throw new Error("invoice-repository.ts not emitted");
 
-    // money? — guarded Decimal.toString().
-    expect(repo).toContain("cost: aggregate.cost === null ? null : aggregate.cost.toString()");
-    expect(repo).not.toContain("cost: aggregate.cost.toString()");
+    // money? — guarded Decimal.toFixed(4, ROUND_HALF_EVEN).
+    expect(repo).toContain(
+      "cost: aggregate.cost === null ? null : aggregate.cost.toFixed(4, Decimal.ROUND_HALF_EVEN)",
+    );
+    expect(repo).not.toContain("cost: aggregate.cost.toFixed(4, Decimal.ROUND_HALF_EVEN)");
     // decimal? — guarded String(...), never String(null).
     expect(repo).toContain(
       "discount: aggregate.discount === null ? null : String(aggregate.discount)",

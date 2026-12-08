@@ -36,6 +36,10 @@ import type { NumericKind } from "./codec.js";
  *   - `find-param`      — an inbound numeric value from a request (body,
  *     query string) parsed INTO the domain type, the mirror direction of
  *     `dto-map`.
+ *   - `repo-write`      — a domain value written to its column.  The column's
+ *     own scale (`NUMERIC(19,4)`) would round a finer money value, and Postgres
+ *     rounds that cast half away from zero; a backend that declares this leaf
+ *     quantizes half-even itself first.
  *   - `seed-read`       — first-boot seed datasets constructing numeric field
  *     values.  Documented here for completeness: every backend renders seed
  *     values through the shared expression renderer (`_expr/target.ts`'s
@@ -49,6 +53,7 @@ export type NumericBoundary =
   | "projection-read"
   | "dto-map"
   | "find-param"
+  | "repo-write"
   | "seed-read";
 
 /** One leaf: render `expr` (a source-text expression already known to hold a

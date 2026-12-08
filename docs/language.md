@@ -1453,6 +1453,12 @@ for high-magnitude / high-precision values).
 | Source-level literal | `10.50` | `money("10.50")` |
 | Widening | participates in `int < long < decimal` widening | **closed**: see below |
 
+**Rounding.**  `round(places?)` on `money` and `decimal` is half-even
+(banker's rounding) on the exact value, on every backend: `money("2.5").round()`
+is `2`, `money("3.5").round()` is `4`, `money("0.125").round(2)` is `0.12`.  A
+money value is quantized half-even to scale 4 at the wire (`0.12345` is sent as
+`"0.1234"`, `0.12355` as `"0.1236"`).
+
 **Closed arithmetic.**  `money` does NOT participate in the
 `int → long → decimal` widening chain.  Permitted:
 * `money ± money → money`

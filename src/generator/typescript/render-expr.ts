@@ -421,19 +421,16 @@ function renderMethodCall(
     }
     return `new RegExp(${args[0]}).test(${recv})`;
   }
-  // `decimal.round(n)` is decimal ARITHMETIC (RS-37).  The shared JS intrinsic
-  // scales in binary floating point, so a tie the double cannot represent
-  // (`1.005` is 1.00499… in binary) rounds DOWN — `1.005.round(2)` answered `1`
-  // where the four decimal-typed backends answer `1.01`.  Round the exact value
-  // half-away-from-zero (the catalogue contract; decimal.js ROUND_HALF_UP) and
-  // narrow once.  Node-only, like the `sum` fold above.
+  // `decimal.round(n)` is decimal ARITHMETIC (RS-37): a `decimal` chain is a
+  // decimal.js value until its root, so round the exact value half-even (the
+  // catalogue contract; decimal.js ROUND_HALF_EVEN) and narrow once.
   if (
     e.member === "round" &&
     e.receiverType.kind === "primitive" &&
     e.receiverType.name === "decimal"
   ) {
     const recvDec = decimalChainOperand(recv, e.receiver) ?? toDecimal(recv);
-    return `${recvDec}.toDecimalPlaces(${args[0] ?? "0"}, ${T.Decimal}.ROUND_HALF_UP)${DECIMAL_NARROW}`;
+    return `${recvDec}.toDecimalPlaces(${args[0] ?? "0"}, ${T.Decimal}.ROUND_HALF_EVEN)${DECIMAL_NARROW}`;
   }
   if (e.receiverType.kind === "primitive") {
     const intrinsic = TS_INTRINSIC_RENDERERS[intrinsicKey(e.receiverType.name, e.member)];

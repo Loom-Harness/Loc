@@ -71,7 +71,9 @@ describe("scaffoldDashboard — the projection half", () => {
     // …and a money sum is formatted to the FIXED wire scale, not shipped at
     // whatever scale SQL returned (RS-12 / #2549), so the dashboard tile reads
     // the same value the aggregate's own route sends.
-    expect(routes).toContain("totalSum: new Decimal(row?.totalSum ?? 0).toFixed(4),");
+    expect(routes).toContain(
+      "totalSum: new Decimal(row?.totalSum ?? 0).toFixed(4, Decimal.ROUND_HALF_EVEN),",
+    );
   });
 
   it("skips a nullable column, whose SUM would describe a different row set", async () => {

@@ -41,8 +41,7 @@
       "src/generator/java/emit/provenance.ts": "6acd246515b460933c46b000216a1087c31df9c1b18e11d2f979fa99b8ec1acd",
       "src/generator/java/index.ts": "5281ea471cb44f07853468cc70d6604c29fa99ea1a3bb8783c586fe45216d1e7",
       "src/generator/python/emit/audit.ts": "7fdf69a945e2a76b87d54af18473fc3a20b835fbdeb3b1bd19aabafc9351b795",
-      "src/generator/python/emit/provenance.ts": "2ed3a0009885ed8e16f2077c29ea08ea4c52d31422dcddd96ec727ab3ecb4af6",
-      "src/generator/python/index.ts": "eb102e59d6e8805181a6c7120c591636ff0d4ffa5d103c8570e46b026d0f0015"
+      "src/generator/python/emit/provenance.ts": "2ed3a0009885ed8e16f2077c29ea08ea4c52d31422dcddd96ec727ab3ecb4af6"
     }
   },
   {
@@ -54,6 +53,33 @@
       "src/generator/dotnet/emit/migrations.ts": "67a6f00d29c97671f915479dc68552b17cb19a54ea78324dd623a1b419d1402b",
       "src/generator/dotnet/index.ts": "2b7c48553ea935b81750ab4df7b0924bc32ba233a2af2f3617eb6c3fb0b09a6f",
       "src/generator/python/emit/migrations.ts": "aefac9dbab738bb3c1b75158b09ebb65f4c575a1383c2770ccf79598bd560922"
+    }
+  },
+  {
+    "kind": "flow-through",
+    "why": "Row 696 declared freeze exception: the rounding constants flip to half-even on every backend (rows 89, 178); the frozen SQL round pushdown and persisted-scale cast stay half-away as listed known differences (#7064, intrinsics.corpus.json xfail rows).",
+    "reviewUntil": "2027-01-06",
+    "files": {
+      "src/generator/angular/walker/page-shell.ts": "628d657c246adf56dfa274fd717149973e587058f443ebe00f6b1ca7bdc7e3fa",
+      "src/generator/dotnet/numeric-codec.ts": "a50bfede62bf7d75552b255727eea03dd4e8b22bc453021202e3df5cea9a7f39",
+      "src/generator/dotnet/render-expr.ts": "716ea2b57917f9a6b7c9aec34c02422fff93d5c6c84d16ae9e71ca9fe1b6a044",
+      "src/generator/elixir/render-expr.ts": "0f25238f42bbafd64fe3ebd5fa0e6b7e2d38ad5b49ff595fff9c00a1b9ea830d",
+      "src/generator/elixir/vanilla/numeric-codec.ts": "2b9e80b730ece3bffc9db9678dd0d45be0942aa1d757cebff0febab6c287586a",
+      "src/generator/elixir/vanilla/query-projections-emit.ts": "708487f9fa89096f9e4a18ad4b19e4440f66a325bb09064f5372e5cf8e93c228",
+      "src/generator/elixir/vanilla/realtime-emit.ts": "7074e14c55d52d3adb4d33b8211a8fdb53a17ac0be1f6b266a05c5fbbd963c93",
+      "src/generator/elixir/vanilla/wire-serialize.ts": "b847f75486f6c110203123ddbcc46e065a5bbd18204fc490810eda40e39777e7",
+      "src/generator/feliz/fs-expr.ts": "37f4878d1380a25534c47beccf295db20a7b0e083e0ebd9598a3d2120927f342",
+      "src/generator/feliz/pack.ts": "f3c2f7a6934085b1c4c143e9b8f5b142552ce32be10883c43b71a9593f380efc",
+      "src/generator/flutter/dart-expr.ts": "07a92a79cbd2905bb5bc1eb7e2abddaa273404b216c80b007a8cc374d71c893a",
+      "src/generator/flutter/money-runtime.ts": "07be370b1cab604c58f39a97e2062ef9aa74e472bd7acba87fb6cc838e924af9",
+      "src/generator/java/codec-spelling.ts": "45d3153d29d38210415c0992c6d93f87b528a048b5a338cb1a5ef5e65c8c32f2",
+      "src/generator/java/numeric-codec.ts": "c986db0cc22ba05f7c8666c165722a169e4f419ba6d60d367464b45173821fc1",
+      "src/generator/java/render-expr.ts": "12efaec76dc52458a8cf256d25c532ce51a6c7ee731ba781a8182f89ed713457",
+      "src/generator/java/render-jpql.ts": "bafd842bf1d4b4b64c1c7cc8186548f85d6bbdb4197229a4a91e9bf175dd53a7",
+      "src/generator/python/index.ts": "868cca2fc5f8dfa9e3e10c5576cfb60e1d48855b1222837036dcccb87e22922c",
+      "src/generator/python/render-expr.ts": "4634a611c4499e306028901d11ea01f623551d80ce111cc5f313e2c53edc600c",
+      "src/generator/svelte/walker/page-shell.ts": "3889255919354e80be891f020affc73f84c241469d10fc6c10a74edbf92daa75",
+      "src/generator/vue/walker/page-shell.ts": "13064aa58189259efe982a0b901aeedf3b0e0fc8e6035292ce243ad9067bc125"
     }
   }
 ]
