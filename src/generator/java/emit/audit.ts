@@ -2,6 +2,7 @@ import type { EnrichedBoundedContextIR } from "../../../ir/types/loom-ir.js";
 import { aggHasAuditedTarget } from "../../../ir/util/audit-capability.js";
 import { lines } from "../../../util/code-builder.js";
 import { J } from "../java-symbols.js";
+import { platformPersistencePkg } from "../layout.js";
 
 // ---------------------------------------------------------------------------
 // Per-operation audit runtime — Java / Spring counterpart of the Hono
@@ -55,7 +56,7 @@ export function renderAuditRecordEntity(
   schema?: string,
 ): string {
   return lines(
-    `package ${basePkg}.infrastructure.persistence;`,
+    `package ${platformPersistencePkg(basePkg)};`,
     ``,
     `import java.time.OffsetDateTime;`,
     ``,
@@ -181,7 +182,7 @@ export function renderAuditRecordEntity(
  *  `at` plus that index make it the natural scan order. */
 export function renderAuditRecordRepository(basePkg: string, withHistory = false): string {
   return lines(
-    `package ${basePkg}.infrastructure.persistence;`,
+    `package ${platformPersistencePkg(basePkg)};`,
     ``,
     `import org.springframework.data.jpa.repository.JpaRepository;`,
     ``,

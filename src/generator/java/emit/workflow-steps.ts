@@ -4,6 +4,7 @@ import { walkWorkflowStmtsDeep } from "../../../ir/util/walk.js";
 import { lines } from "../../../util/code-builder.js";
 import { javaLogEvent } from "../../_obs/render-java.js";
 import type { WorkflowStmtTarget } from "../../_workflow/stmt-target.js";
+import { configPkg } from "../layout.js";
 
 // ---------------------------------------------------------------------------
 // Workflow `send` and `step` -> Spring.
@@ -153,7 +154,7 @@ export function renderJavaWorkflowSteps(basePkg: string): string {
   const failed = (step: string) =>
     `CatalogLog.event(${javaLogEvent("stepFailed")}, "workflow", workflow, "step", ${step}, "error", String.valueOf(err.getMessage()));`;
   return lines(
-    `package ${basePkg}.config;`,
+    `package ${configPkg(basePkg)};`,
     ``,
     `import java.util.List;`,
     `import org.springframework.stereotype.Component;`,
@@ -226,7 +227,7 @@ export function renderJavaWorkflowSteps(basePkg: string): string {
  *  writes stand and the handler's own do not. */
 export function renderJavaTxSavepoint(basePkg: string): string {
   return lines(
-    `package ${basePkg}.config;`,
+    `package ${configPkg(basePkg)};`,
     ``,
     `import jakarta.persistence.EntityManager;`,
     `import org.hibernate.Session;`,

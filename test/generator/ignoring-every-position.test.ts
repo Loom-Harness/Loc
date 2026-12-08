@@ -176,14 +176,14 @@ describe("python — the widened retrieval carries its own stance", () => {
 describe("java — the widened retrieval disables its filters, handlers included", () => {
   it("a handler-only `ignoring` promotes and disables the filter on its own retrieval", async () => {
     const files = await gen(SOFT, "java");
-    const impl = file(files, "features/orders/OrderRepositoryImpl.java");
+    const impl = file(files, "/OrderRepositoryImpl.java");
     expect(
       block(impl, "public List<Order> runFindAllByBigIgnoringSoftDeletable() {", "\n    }\n"),
     ).toContain('__session.disableFilter("softDeletable");');
     expect(block(impl, "public List<Order> runFindAllByBig() {", "\n    }\n")).not.toContain(
       "disableFilter",
     );
-    const handler = file(files, "application/workflows/CloseItHandler.java");
+    const handler = file(files, "/CloseItHandler.java");
     expect(handler).toContain("var j = ordersRepository.findFirstByCodeIgnoringSoftDeletable(c);");
     expect(handler).toContain("var m = ordersRepository.findByIdIgnoringAll(oid);");
   });
@@ -200,7 +200,7 @@ describe("java — a handler-only `ignoring` promotes the capability", () => {
   it("the capability becomes a bypassable @Filter the widened retrieval disables", async () => {
     expect(HANDLER_ONLY).not.toContain("CloseIt");
     const files = await gen(HANDLER_ONLY, "java");
-    const impl = file(files, "features/orders/OrderRepositoryImpl.java");
+    const impl = file(files, "/OrderRepositoryImpl.java");
     expect(
       block(impl, "public List<Order> runFindAllByBigIgnoringSoftDeletable() {", "\n    }\n"),
     ).toContain('__session.disableFilter("softDeletable");');
@@ -483,10 +483,10 @@ describe("domainService — a widened list read runs its own retrieval, on every
 
   it("java: the widened retrievals disable the filter", async () => {
     const files = await gen(SERVICE, "java");
-    const svc = file(files, "domain/services/Q.java");
+    const svc = file(files, "/Q.java");
     expect(svc).toContain("var xs = ordersRepository.runFindAllByBigIgnoringSoftDeletable(min);");
     expect(svc).toContain("var ys = ordersRepository.runRecentIgnoringAll();");
-    const impl = file(files, "features/orders/OrderRepositoryImpl.java");
+    const impl = file(files, "/OrderRepositoryImpl.java");
     expect(
       block(
         impl,

@@ -25,6 +25,7 @@
 
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../_helpers/generate.js";
+import { javaFile } from "../_helpers/java-layout.js";
 import { platformSource } from "../fixtures/corpus/backends.js";
 
 /** One TPH base with TWO concretes: `Solid` shares the table (the untouched
@@ -58,10 +59,15 @@ const src = (platform: string) => `system Mix {
 }`;
 
 /** Every id class named anywhere in the files whose path contains `needle`. */
-function idClassesIn(files: Map<string, string>, needle: string, ext: string): Set<string> {
+function idClassesIn(
+  files: Map<string, string>,
+  needle: string | RegExp,
+  ext: string,
+): Set<string> {
   const found = new Set<string>();
   for (const [path, content] of files) {
-    if (!path.endsWith(ext) || !path.includes(needle)) continue;
+    if (!path.endsWith(ext)) continue;
+    if (typeof needle === "string" ? !path.includes(needle) : !needle.test(path)) continue;
     for (const m of content.matchAll(/\b(Thing|Solid|Doc)Id\b/g)) found.add(m[1]);
   }
   return found;
@@ -72,12 +78,14 @@ describe("a forced-ownTable concrete under a TPH base owns its own id class", ()
     const files = await generateSystemFiles(src("java"));
     // The document concrete: entity, service and controller agree on `DocId`,
     // and the base's `ThingId` never appears in any of them.
-    for (const dir of ["features/docs/"]) {
-      expect(idClassesIn(files, dir, ".java")).toEqual(new Set(["Doc"]));
+    for (const cls of [/\/Doc[A-Za-z]*\.java$/]) {
+      expect(idClassesIn(files, cls, ".java")).toEqual(new Set(["Doc"]));
     }
     // The genuine TPH concrete is untouched: it shares the base's id.
-    expect(idClassesIn(files, "features/solids/", ".java")).toEqual(new Set(["Thing"]));
-    const doc = files.get("d/src/main/java/com/loom/d/features/docs/Doc.java") as string;
+    expect(idClassesIn(files, /\/Solid(?!Id\.)[A-Za-z]*\.java$/, ".java")).toEqual(
+      new Set(["Thing"]),
+    );
+    const doc = javaFile(files, "d/src/main/java/com/loom/d/features/docs/Doc.java") as string;
     expect(doc).toContain("public DocId id()");
     expect(doc).not.toContain("extends Thing");
   });

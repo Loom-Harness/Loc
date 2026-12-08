@@ -17,6 +17,7 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../../_helpers/generate.js";
+import { javaFile } from "../../_helpers/java-layout.js";
 
 const SRC = readFileSync("test/e2e/fixtures/java-build/filter-bypass.ddd", "utf8");
 const ROOT = "api/src/main/java/com/loom/api/features/products";
@@ -25,7 +26,7 @@ const WORKFLOWS = "api/src/main/java/com/loom/api/application/workflows";
 describe("java generator — `ignoring` filter bypass (§11.6 triage)", () => {
   it("(a) a never-bypassed bare filter stays in @SQLRestriction; the promoted cap leaves it", async () => {
     const files = await generateSystemFiles(SRC);
-    const entity = files.get(`${ROOT}/Product.java`)!;
+    const entity = javaFile(files, `${ROOT}/Product.java`)!;
     // The bare `filter this.price > 0` is never bypassable → @SQLRestriction.
     expect(entity).toContain('@SQLRestriction("price > 0")');
     // softDeletable is bypassed by the `Recent`/`AllRows` reads → it does
@@ -35,7 +36,7 @@ describe("java generator — `ignoring` filter bypass (§11.6 triage)", () => {
 
   it("(b) a bypassed cap becomes @FilterDef(autoEnabled, applyToLoadByKey) + @Filter", async () => {
     const files = await generateSystemFiles(SRC);
-    const entity = files.get(`${ROOT}/Product.java`)!;
+    const entity = javaFile(files, `${ROOT}/Product.java`)!;
     expect(entity).toContain(
       '@FilterDef(name = "softDeletable", autoEnabled = true, applyToLoadByKey = true)',
     );
@@ -46,7 +47,7 @@ describe("java generator — `ignoring` filter bypass (§11.6 triage)", () => {
 
   it("(c) a bypassing read wraps its impl body with disableFilter/enableFilter", async () => {
     const files = await generateSystemFiles(SRC);
-    const impl = files.get(`${ROOT}/ProductRepositoryImpl.java`)!;
+    const impl = javaFile(files, `${ROOT}/ProductRepositoryImpl.java`)!;
     // EntityManager injected to reach the Hibernate Session.
     expect(impl).toContain("@PersistenceContext");
     expect(impl).toContain("private EntityManager em;");
@@ -55,13 +56,13 @@ describe("java generator — `ignoring` filter bypass (§11.6 triage)", () => {
       /public Product findFirstProductsRecentIgnoringSoftDeletable\(\) \{[\s\S]*em\.unwrap\(org\.hibernate\.Session\.class\)[\s\S]*disableFilter\("softDeletable"\)[\s\S]*var result = jpa\.findFirstProductsRecentIgnoringSoftDeletable\(PageRequest\.of\(0, 1\)\)\.stream\(\)\.findFirst\(\)\.orElse\(null\);[\s\S]*return result;[\s\S]*finally[\s\S]*enableFilter\("softDeletable"\)/,
     );
     // The handler reads through the widened method.
-    const handler = files.get(`${WORKFLOWS}/RecentHandler.java`)!;
+    const handler = javaFile(files, `${WORKFLOWS}/RecentHandler.java`)!;
     expect(handler).toContain("productsRepository.findFirstProductsRecentIgnoringSoftDeletable()");
   });
 
   it("(d) `ignoring *` disables every promoted filter for that read", async () => {
     const files = await generateSystemFiles(SRC);
-    const impl = files.get(`${ROOT}/ProductRepositoryImpl.java`)!;
+    const impl = javaFile(files, `${ROOT}/ProductRepositoryImpl.java`)!;
     expect(impl).toMatch(
       /public Product findFirstProductsAllRowsIgnoringAll\(\) \{[\s\S]*disableFilter\("softDeletable"\)[\s\S]*var result = jpa\.findFirstProductsAllRowsIgnoringAll\(PageRequest\.of\(0, 1\)\)[\s\S]*return result;[\s\S]*enableFilter\("softDeletable"\)/,
     );
@@ -69,13 +70,13 @@ describe("java generator — `ignoring` filter bypass (§11.6 triage)", () => {
 
   it("(e) a non-bypassing read delegates plainly (the @Filter stays armed)", async () => {
     const files = await generateSystemFiles(SRC);
-    const impl = files.get(`${ROOT}/ProductRepositoryImpl.java`)!;
+    const impl = javaFile(files, `${ROOT}/ProductRepositoryImpl.java`)!;
     // `Normal`'s read has no `ignoring` clause → a bare Specification delegate,
     // no Session unwrap.
     expect(impl).toMatch(
       /public List<Product> runFindAllByProductsNormal\(Integer offset, Integer limit\) \{\s*var result = jpa\.findAll\(ProductCriteria\.ProductsNormal\(\), new OffsetLimitPageRequest\(offset, limit, Sort\.by\(Sort\.Order\.asc\("id"\)\)\)\)\.getContent\(\);\s*CatalogLog\.event\([^;]*\);\s*return result;\s*\}/,
     );
-    const handler = files.get(`${WORKFLOWS}/NormalHandler.java`)!;
+    const handler = javaFile(files, `${WORKFLOWS}/NormalHandler.java`)!;
     expect(handler).toContain("productsRepository.runFindAllByProductsNormal(null, 1)");
   });
 });

@@ -167,7 +167,7 @@ const SITES: Record<string, Site> = {
   // arm, so it carries no `detail` to be canonical about.
   "java `getBy`": {
     platform: "java",
-    file: "features/orders/OrderRepositoryImpl.java",
+    file: "/OrderRepositoryImpl.java",
     anchor: "public Order getByCode(String code)",
     end: "\n    }",
     raises: ['if (result == null) throw new AggregateNotFoundException("not_found");'],
@@ -175,7 +175,7 @@ const SITES: Record<string, Site> = {
   },
   "java `find(C)`": {
     platform: "java",
-    file: "workflows/GetOrderByStatusHandler.java",
+    file: "/GetOrderByStatusHandler.java",
     anchor: "public Order handle(String status)",
     raises: ['throw new AggregateNotFoundException("not_found");'],
     forbidden: [SPACE_SPELLING, "ResponseEntity.notFound().build()"],
@@ -283,7 +283,7 @@ describe("a predicate-read miss answers the canonical `not_found` token, all fiv
     const byId: Array<[string, string, string]> = [
       ["node", "/order.repository.ts", "`Order ${id} not found`"],
       ["dotnet", "Api/OrdersController.cs", '$"Order {id} not found"'],
-      ["java", "features/orders/OrderService.java", '"Order " + id + " not found"'],
+      ["java", "/OrderService.java", '"Order " + id + " not found"'],
       ["python", "db/repositories/order_repository.py", 'f"Order {id} not found"'],
       ["elixir", "api_web/orders_api/order_controller.ex", 'not_found_response(conn, "Order", id)'],
     ];

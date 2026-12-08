@@ -31,7 +31,7 @@ system S {
 describe("Java migration failure detail", () => {
   it("logs migration_failed with the cause chain from a FlywayMigrationStrategy", async () => {
     const files = await generateSystemFiles(SYSTEM);
-    const key = [...files.keys()].find((k) => k.endsWith("/config/MigrationCatalogConfig.java"));
+    const key = [...files.keys()].find((k) => k.endsWith("/host/MigrationCatalogConfig.java"));
     expect(key).toBeDefined();
     const src = files.get(key!)!;
     expect(src).toContain("FlywayMigrationStrategy migrationCatalogStrategy()");

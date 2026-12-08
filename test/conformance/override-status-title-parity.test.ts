@@ -149,19 +149,19 @@ const SITES: Record<Platform, Site[]> = {
     {
       rung: "Forbidden",
       what: "@ExceptionHandler(ForbiddenException) in ApiExceptionAdvice",
-      file: "api/ApiExceptionAdvice.java",
+      file: "/ApiExceptionAdvice.java",
       at: /ExceptionHandler\(ForbiddenException\.class\)[\s\S]{0,700}?problem\(\d+, "([^"]*)"/,
     },
     {
       rung: "Disallowed",
       what: "@ExceptionHandler(DisallowedException) in ApiExceptionAdvice",
-      file: "api/ApiExceptionAdvice.java",
+      file: "/ApiExceptionAdvice.java",
       at: /ExceptionHandler\(DisallowedException\.class\)[\s\S]{0,700}?problem\(\d+, "([^"]*)"/,
     },
     {
       rung: "NotFound",
       what: "@ExceptionHandler(AggregateNotFoundException) in ApiExceptionAdvice",
-      file: "api/ApiExceptionAdvice.java",
+      file: "/ApiExceptionAdvice.java",
       at: /ExceptionHandler\(AggregateNotFoundException\.class\)[\s\S]{0,700}?problem\(\d+, "([^"]*)"/,
     },
   ],

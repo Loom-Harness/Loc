@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../../_helpers/generate.js";
+import { javaFile } from "../../_helpers/java-layout.js";
 
 // ---------------------------------------------------------------------------
 // DEBT-02 — capability `filter` on a `shape: embedded` aggregate (java).
@@ -17,7 +18,7 @@ const ROOT = "emb_api/src/main/java/com/loom/embapi";
 
 async function orderEntity(src: string): Promise<string> {
   const files = await generateSystemFiles(src);
-  return files.get(`${ROOT}/features/orders/Order.java`)!;
+  return javaFile(files, `${ROOT}/features/orders/Order.java`)!;
 }
 
 describe("java embedded capability filter (DEBT-02)", () => {
@@ -57,7 +58,7 @@ const TENANCY_SRC = readFileSync("test/e2e/fixtures/java-build/embedded-tenancy.
 
 async function orderRepo(): Promise<string> {
   const files = await generateSystemFiles(TENANCY_SRC);
-  return files.get(`${ROOT}/features/orders/OrderJpaRepository.java`)!;
+  return javaFile(files, `${ROOT}/features/orders/OrderJpaRepository.java`)!;
 }
 
 describe("java embedded principal (tenancy) capability filter (DEBT-02 Slice A)", () => {
@@ -70,7 +71,7 @@ describe("java embedded principal (tenancy) capability filter (DEBT-02 Slice A)"
 
   it("hosts the tenancy filter on the embedded root entity", async () => {
     const files = await generateSystemFiles(TENANCY_SRC);
-    const entity = files.get(`${ROOT}/features/orders/Order.java`)!;
+    const entity = javaFile(files, `${ROOT}/features/orders/Order.java`)!;
     expect(entity).toMatch(
       /@Filter\(name = "Order_\w+", condition = "tenant_id = :__cuTenantId"\)/,
     );
@@ -78,7 +79,7 @@ describe("java embedded principal (tenancy) capability filter (DEBT-02 Slice A)"
 
   it("does NOT put the principal filter on the embedded entity @SQLRestriction", async () => {
     const files = await generateSystemFiles(TENANCY_SRC);
-    const entity = files.get(`${ROOT}/features/orders/Order.java`)!;
+    const entity = javaFile(files, `${ROOT}/features/orders/Order.java`)!;
     expect(entity).not.toContain("@SQLRestriction");
   });
 });

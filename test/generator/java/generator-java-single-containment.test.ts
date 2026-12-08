@@ -15,6 +15,7 @@ import { describe, expect, it } from "vitest";
 import { validateLoomModel } from "../../../src/ir/validate/validate.js";
 import { generateSystemFiles } from "../../_helpers/generate.js";
 import { buildLoomModel } from "../../_helpers/ir.js";
+import { javaFile } from "../../_helpers/java-layout.js";
 
 const SRC = readFileSync("test/e2e/fixtures/java-build/single-containment.ddd", "utf8");
 
@@ -32,7 +33,7 @@ describe("java generator — single containment (root-declared)", () => {
   });
 
   it("part carries the hidden owning _parent @OneToOne writing the FK column", async () => {
-    const part = (await files()).get(`${ROOT}/features/orders/Shipment.java`)!;
+    const part = javaFile(await files(), `${ROOT}/features/orders/Shipment.java`)!;
     expect(part).toContain("    @OneToOne(fetch = FetchType.LAZY)");
     expect(part).toContain('    @JoinColumn(name = "order_id", nullable = false)');
     expect(part).toContain("    Order _parent;");
@@ -43,7 +44,7 @@ describe("java generator — single containment (root-declared)", () => {
   });
 
   it("part factory takes the parent entity and sets both the relation and the id mirror", async () => {
-    const part = (await files()).get(`${ROOT}/features/orders/Shipment.java`)!;
+    const part = javaFile(await files(), `${ROOT}/features/orders/Shipment.java`)!;
     expect(part).toContain(
       "public static Shipment _create(Order parent, String carrier, String trackingCode) {",
     );
@@ -52,7 +53,7 @@ describe("java generator — single containment (root-declared)", () => {
   });
 
   it("root maps the inverse with mappedBy + cascade + orphanRemoval", async () => {
-    const root = (await files()).get(`${ROOT}/features/orders/Order.java`)!;
+    const root = javaFile(await files(), `${ROOT}/features/orders/Order.java`)!;
     expect(root).toContain(
       '    @OneToOne(mappedBy = "_parent", cascade = CascadeType.ALL, orphanRemoval = true, fetch = FetchType.EAGER)',
     );
@@ -62,7 +63,7 @@ describe("java generator — single containment (root-declared)", () => {
   });
 
   it("response mapping null-guards the containment (created empty until an op fills it)", async () => {
-    const resp = (await files()).get(`${ROOT}/features/orders/OrderResponse.java`)!;
+    const resp = javaFile(await files(), `${ROOT}/features/orders/OrderResponse.java`)!;
     expect(resp).toContain(
       "value.shipment() == null ? null : ShipmentResponse.from(value.shipment())",
     );

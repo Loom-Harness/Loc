@@ -42,8 +42,8 @@ const filesFor = async () => {
   const get = (suffix: string) =>
     [...files.entries()].find(([p]) => p.endsWith(suffix))?.[1] as string;
   return {
-    ex: get("domain/common/WireFormatException.java"),
-    service: get("features/products/ProductService.java"),
+    ex: get("/WireFormatException.java"),
+    service: get("/ProductService.java"),
   };
 };
 
@@ -80,7 +80,7 @@ describe("java money ingress (M-T6.48)", () => {
   it("makes numeric request fields strict — no float→int truncation, no stringified numbers", async () => {
     const files = await generateSystemFiles(SRC);
     const cfg = [...files.entries()].find(([p]) =>
-      p.endsWith("config/WireNumberStrictness.java"),
+      p.endsWith("/WireNumberStrictness.java"),
     )?.[1] as string;
     expect(cfg).toBeDefined();
     // MEASURED on the generated project before this existed, with the app's own
@@ -115,7 +115,7 @@ describe("java money ingress (M-T6.48)", () => {
   it("refuses a JSON number / boolean where the schema declares a string", async () => {
     const files = await generateSystemFiles(SRC);
     const cfg = [...files.entries()].find(([p]) =>
-      p.endsWith("config/WireNumberStrictness.java"),
+      p.endsWith("/WireNumberStrictness.java"),
     )?.[1] as string;
     expect(cfg).toBeDefined();
     expect(cfg).toContain("LogicalType.Textual,");

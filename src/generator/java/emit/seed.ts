@@ -19,6 +19,7 @@ import {
 } from "../../_persistence/seed-datasets.js";
 import { renderSeedRowInsert } from "../../sql-pg.js";
 import { javaCalendarDateParse } from "../codec-spelling.js";
+import { configPkg, projectTypesImport } from "../layout.js";
 import { renderJavaExpr } from "../render-expr.js";
 
 const INSTANT = javaRef("java.time", "Instant");
@@ -91,10 +92,10 @@ export function renderJavaSeedRunner(ctx: EnrichedBoundedContextIR, sctx: SeedCt
     `import org.springframework.jdbc.core.JdbcTemplate;`,
     `import org.springframework.stereotype.Component;`,
     ``,
-    `import ${sctx.basePkg}.domain.enums.*;`,
-    `import ${sctx.basePkg}.domain.ids.*;`,
-    `import ${sctx.basePkg}.domain.valueobjects.*;`,
-    `import ${sctx.basePkg}.config.CatalogLog;`,
+    projectTypesImport(sctx.basePkg),
+    projectTypesImport(sctx.basePkg),
+    projectTypesImport(sctx.basePkg),
+    `import ${configPkg(sctx.basePkg)}.CatalogLog;`,
     ``,
     `/** First-boot seed data (database-seeding.md).  Ship-once per dataset`,
     ` *  via the ${RUNTIME_TABLES.seed} marker; re-runs are no-ops.`,

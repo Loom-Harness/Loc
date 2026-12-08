@@ -337,12 +337,9 @@ describe("finalizeJavaUnit — a platform name a type of the unit's own takes", 
     ["c/List.java", "package com.loom.d.features.lists;\n\npublic class List {}\n"],
     ["c/ListRepo.java", "package com.loom.d.features.lists;\n\npublic interface ListRepo {}\n"],
     ["c/Table.java", "package com.loom.d.features.lists;\n\npublic class Table {}\n"],
-    ["d/Paged.java", "package com.loom.d.domain.common;\n\npublic record Paged<T>() {}\n"],
+    ["d/Paged.java", "package com.loom.d.kernel;\n\npublic record Paged<T>() {}\n"],
     ["e/Paged.java", "package com.loom.d.features.pageds;\n\npublic class Paged {}\n"],
-    [
-      "f/DomainException.java",
-      "package com.loom.d.domain.common;\n\npublic class DomainException {}\n",
-    ],
+    ["f/DomainException.java", "package com.loom.d.kernel;\n\npublic class DomainException {}\n"],
     [
       "g/DomainException.java",
       "package com.loom.d.domain.valueobjects;\n\npublic record DomainException() {}\n",
@@ -446,9 +443,9 @@ describe("finalizeJavaUnit — a platform name a type of the unit's own takes", 
       "",
       JAVA_IMPORTS,
       "",
-      `interface R { ${javaRef("com.loom.d.domain.common", "Paged")}<${javaProjectRef("Paged")}> all(); }`,
+      `interface R { ${javaRef("com.loom.d.kernel", "Paged")}<${javaProjectRef("Paged")}> all(); }`,
     );
-    expect(out).toContain("interface R { com.loom.d.domain.common.Paged<Paged> all(); }");
+    expect(out).toContain("interface R { com.loom.d.kernel.Paged<Paged> all(); }");
   });
 
   // Wiring no booted tier names: no corpus fixture declares an event named
@@ -469,11 +466,11 @@ describe("finalizeJavaUnit — a platform name a type of the unit's own takes", 
     const out = fin(
       "package com.loom.d.features.holders;",
       "",
-      "import com.loom.d.domain.common.DomainException;",
+      "import com.loom.d.kernel.DomainException;",
       "",
       `class A { ${javaProjectRef("DomainException", "valueobject")} v; DomainException e; }`,
     );
-    expect(out).toContain("import com.loom.d.domain.common.DomainException;");
+    expect(out).toContain("import com.loom.d.kernel.DomainException;");
     expect(out).toContain(
       "class A { com.loom.d.domain.valueobjects.DomainException v; DomainException e; }",
     );

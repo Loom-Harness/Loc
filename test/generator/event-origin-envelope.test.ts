@@ -13,6 +13,7 @@
 import { describe, expect, it } from "vitest";
 import { honoProjectDirs, unboundSymbols } from "../_helpers/emitted-binding.js";
 import { generateSystemFiles } from "../_helpers/index.js";
+import { javaFile } from "../_helpers/java-layout.js";
 import { platformSource } from "../fixtures/corpus/backends.js";
 
 const fixture = (platform: string, auth = true): string => `
@@ -90,6 +91,8 @@ async function gen(platform: string, auth = true): Promise<Map<string, string>> 
 }
 
 function get(files: Map<string, string>, suffix: string): string {
+  const java = /\/src\/main\/java\//.test(suffix) ? javaFile(files, suffix) : undefined;
+  if (java !== undefined) return java;
   const hit = [...files.entries()].find(([k]) => k.endsWith(suffix));
   expect(hit, `${suffix} not emitted; got:\n${[...files.keys()].join("\n")}`).toBeDefined();
   return hit![1];

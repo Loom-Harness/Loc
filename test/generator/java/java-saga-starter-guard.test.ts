@@ -33,7 +33,7 @@ const file = (files: Map<string, string>, suffix: string): string =>
 
 describe("java event-sourced saga double-append (S5b)", () => {
   it("create+on on DIFFERENT events stay two independent @EventListener methods", async () => {
-    const d = file(await generateSystemFiles(UNPAIRED), "workflows/ODispatcher.java");
+    const d = file(await generateSystemFiles(UNPAIRED), "/ODispatcher.java");
     expect(d).toContain("onTallyStartOrderPlaced");
     expect(d).toContain("onTallyOnPaymentRegistered");
   });

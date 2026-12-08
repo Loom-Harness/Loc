@@ -41,7 +41,7 @@
 // guid identity) is decided once for all five.
 //
 // Each backend still owns its own IMPORT of the id class — `Ids` on node,
-// `using <ns>.Domain.Ids` on dotnet, `<basePkg>.domain.ids.*` on java — behind
+// `using <ns>.Domain.Ids` on dotnet, `<basePkg>.<context>.*` on java — behind
 // the same `claimsReferenceIds` gate `./claim-types.ts` already defines.  On
 // java the id class is a project reference, which derives that import.
 

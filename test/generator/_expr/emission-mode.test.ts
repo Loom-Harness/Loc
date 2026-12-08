@@ -304,7 +304,7 @@ describe("emission mode — reachability through the REAL renderer entry points"
   const outOfVocab: ExprIR = { kind: "call", callKind: "free", name: "mystery", args: [] };
 
   it("JPQL (jpql-spring-data) refuses a bare call", () => {
-    expect(() => renderJpqlWhere(outOfVocab, { alias: "e", enumsPkg: "com.acme" })).toThrow(
+    expect(() => renderJpqlWhere(outOfVocab, { alias: "e", enumPkgOf: () => "com.acme" })).toThrow(
       QueryEmissionRefusal,
     );
   });
@@ -313,7 +313,7 @@ describe("emission mode — reachability through the REAL renderer entry points"
     expect(() =>
       renderJpqlWhere(outOfVocab, {
         alias: "e",
-        enumsPkg: "com.acme",
+        enumPkgOf: () => "com.acme",
         mode: "jpql-entity-manager",
         principalAccessors: new Set(),
       }),
@@ -357,7 +357,7 @@ describe("emission mode — reachability through the REAL renderer entry points"
   it("every reachability throw carries the loom.query-emission-invalid code", () => {
     let caught: unknown;
     try {
-      renderJpqlWhere(outOfVocab, { alias: "e", enumsPkg: "com.acme" });
+      renderJpqlWhere(outOfVocab, { alias: "e", enumPkgOf: () => "com.acme" });
     } catch (e) {
       caught = e;
     }

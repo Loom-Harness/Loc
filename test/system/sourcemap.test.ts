@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { resolveToSource } from "../../src/ir/types/origin.js";
 import { toOriginRef, type WireOriginRef, type WireSourceRef } from "../../src/trace/resolve.js";
 import { generateSystemFiles, generateSystemFilesWithSourceText } from "../_helpers/generate.js";
+import { javaPath as locateJava } from "../_helpers/java-layout.js";
 
 // ---------------------------------------------------------------------------
 // Round-trip test for the `--sourcemap` artifact (https://github.com/Loom-Harness/Loc/blob/cadbe3ba12fb833565704cb9d628c8f41b2090a8/docs/old/plans/source-map-debug-kickoff.md
@@ -623,7 +624,7 @@ describe("debug/sourcemap.json", () => {
     },
     {
       platform: "java",
-      file: "features/orders/Order.java",
+      file: "/Order.java",
       tokens: ["customerName", "emit OrderPlaced"],
       wholeFile: true,
     },
@@ -798,7 +799,7 @@ describe("debug/sourcemap.json", () => {
     { platform: "python", file: "app/host/workflows_routes.py", wholeFile: false },
     {
       platform: "java",
-      file: "application/workflows/OrdersWorkflows.java",
+      file: "/OrdersWorkflows.java",
       wholeFile: false,
     },
     {
@@ -947,7 +948,7 @@ describe("debug/sourcemap.json", () => {
     },
     {
       platform: "java",
-      file: "application/workflows/OrdersDispatcher.java",
+      file: "/OrdersDispatcher.java",
       construct: "Orders.notifyPlaced",
       wholeFile: false,
     },
@@ -1112,7 +1113,7 @@ describe("debug/sourcemap.json", () => {
       // context — no single honest whole-file origin (same milestone-1
       // reasoning as the other pooled dispatch files).
       platform: "java",
-      file: "application/workflows/OrdersDispatcher.java",
+      file: "/OrdersDispatcher.java",
       construct: "Orders.fulfillOrder",
       token: "emit PaymentTaken",
       wholeFile: false,
@@ -1436,8 +1437,11 @@ describe("JSR-45 SMAP sidecars (java)", () => {
       sourcemap: true,
     });
 
-    const javaPath = "java_api/src/main/java/com/loom/javaapi/features/orders/Order.java";
-    expect(files.has(javaPath), `expected ${javaPath} in output`).toBe(true);
+    const javaPath = locateJava(
+      files,
+      "java_api/src/main/java/com/loom/javaapi/features/orders/Order.java",
+    ) as string;
+    expect(javaPath, "expected the java Order.java in output").toBeDefined();
     const smapPath = `${javaPath}.smap`;
     const raw = files.get(smapPath);
     expect(raw, `${smapPath} not emitted`).toBeDefined();
