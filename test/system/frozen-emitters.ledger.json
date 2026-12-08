@@ -129,5 +129,13 @@
       "src/generator/dotnet/workflow-steps-emit.ts": "0367c08e1c3eed90e725182375df4876d56bc0ac820d080a2ded6416fc59a48f",
       "src/platform/dotnet.ts": "f70e3c3cc4074b640686e8ceedbec1a56d46b7b723c1110a724da1426c39d29b"
     }
+  },
+  {
+    "kind": "flow-through",
+    "why": "row 726 layout exception: .NET csproj disables static web assets (SDK 11 library bundle endpoints)",
+    "reviewUntil": "2027-01-07",
+    "files": {
+      "src/generator/dotnet/layout.ts": "9b5e68e6ec99acc99d7f6d25b1ac1d585cfc3910b61f2b6b1d6d958b14990bd5"
+    }
   }
 ]

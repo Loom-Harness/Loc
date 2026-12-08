@@ -550,6 +550,9 @@ export class DotnetLayout {
         '<Project Sdk="Microsoft.NET.Sdk.Web">',
         "  <PropertyGroup>",
         ...(p.kind === "host" ? [] : ["    <OutputType>Library</OutputType>"]),
+        // No project serves static files; SDK 11 refuses a library's scoped-css
+        // bundle endpoints otherwise.
+        "    <StaticWebAssetsEnabled>false</StaticWebAssetsEnabled>",
         `    <AssemblyName>${p.assemblyName}</AssemblyName>`,
         `    <RootNamespace>${p.kind === "host" ? this.root : p.assemblyName}</RootNamespace>`,
         "  </PropertyGroup>",
