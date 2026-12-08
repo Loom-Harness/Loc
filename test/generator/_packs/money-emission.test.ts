@@ -152,15 +152,15 @@ describe("money emission — Hono lib/schemas.ts helper", () => {
 });
 
 describe("money emission — repository persist drops redundant parens", () => {
-  it("emits `aggregate.subtotal.toString()` (no wrapping parens)", async () => {
+  it("emits `aggregate.subtotal.toFixed(4, Decimal.ROUND_HALF_EVEN)` (no wrapping parens)", async () => {
     const { generateBackendFromFile } = await import("../../_helpers/generate.js");
     const files = await generateBackendFromFile("examples/money-primitive.ddd", "node");
     const repo = files.get("db/repositories/invoice-repository.ts");
     expect(repo).toBeDefined();
     // Defensive (value).toString() is gone — money persists as plain
-    // <expr>.toString().  Method-call already binds tightly enough
+    // <expr>.toFixed(4, ROUND_HALF_EVEN).  Method-call already binds tightly enough
     // for the receiver shape repository-builder constructs.
-    expect(repo!).toContain("aggregate.subtotal.toString()");
-    expect(repo!).not.toContain("(aggregate.subtotal).toString()");
+    expect(repo!).toContain("aggregate.subtotal.toFixed(4, Decimal.ROUND_HALF_EVEN)");
+    expect(repo!).not.toContain("(aggregate.subtotal).toFixed(4, Decimal.ROUND_HALF_EVEN)");
   });
 });

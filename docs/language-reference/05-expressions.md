@@ -427,13 +427,13 @@ aggregate Order {
 == node
 ```ts
 get shout(): string { return this._note.toUpperCase(); }
-get rounded(): Decimal { return this._subtotal.toDecimalPlaces(2, Decimal.ROUND_HALF_UP); }
+get rounded(): Decimal { return this._subtotal.toDecimalPlaces(2, Decimal.ROUND_HALF_EVEN); }
 get isCode(): boolean { return /^[A-Z]{3}$/.test(this._note); }
 ```
 == dotnet
 ```csharp
 public string Shout => this.Note.ToUpperInvariant();
-public decimal Rounded => Math.Round(this.Subtotal, 2, MidpointRounding.AwayFromZero);
+public decimal Rounded => Math.Round(this.Subtotal, 2, MidpointRounding.ToEven);
 public bool IsCode => Regex.IsMatch(this.Note, "^[A-Z]{3}$");
 ```
 == java
@@ -442,7 +442,7 @@ public String shout() {
     return this.note.toUpperCase(java.util.Locale.ROOT);
 }
 public BigDecimal rounded() {
-    return this.subtotal.setScale(2, java.math.RoundingMode.HALF_UP);
+    return this.subtotal.setScale(2, java.math.RoundingMode.HALF_EVEN);
 }
 public boolean isCode() {
     return MATCHES_PATTERN_0.matcher(this.note).find();   // a hoisted static Pattern
@@ -455,7 +455,7 @@ def shout(self) -> str:
     return self._note.upper()
 @property
 def rounded(self) -> Decimal:
-    return self._subtotal.quantize(Decimal(1).scaleb(-(2)), rounding="ROUND_HALF_UP")
+    return self._subtotal.quantize(Decimal(1).scaleb(-(2)), rounding="ROUND_HALF_EVEN")
 @property
 def is_code(self) -> bool:
     return re.search("^[A-Z]{3}$", self._note) is not None
@@ -463,7 +463,7 @@ def is_code(self) -> bool:
 == elixir
 ```elixir
 "shout" => String.upcase(record.note),
-"rounded" => __money_round(Decimal.round(record.subtotal, 2, :half_up)),
+"rounded" => __money_round(Decimal.round(record.subtotal, 2, :half_even)),
 "isCode" => Regex.match?(~r/^[A-Z]{3}$/, record.note),
 ```
 ::: end

@@ -496,7 +496,7 @@ DateDisplay { "2026-01-02T03:04:05Z" }
 EnumBadge { "Public" }
 ```
 
-`Money` renders the wire's **own digits**, verbatim and locale-neutral — no `Number()` hop, no grouping, no invented currency symbol, no 2-dp truncation (a `NUMERIC(19,4)` value shows its 4th decimal). `decimals: n` re-scales the digit string (half away from zero, never through a float); `currency: "EUR"` prefixes exactly the code you passed. One implementation, `moneyText` in `src/generator/_frontend/money-format.ts`, is spliced into every JS pack's `lib/format` helper.
+`Money` renders the wire's **own digits**, verbatim and locale-neutral — no `Number()` hop, no grouping, no invented currency symbol, no 2-dp truncation (a `NUMERIC(19,4)` value shows its 4th decimal). `decimals: n` re-scales the digit string (half-even, never through a float); `currency: "EUR"` prefixes exactly the code you passed. One implementation, `moneyText` in `src/generator/_frontend/money-format.ts`, is spliced into every JS pack's `lib/format` helper.
 
 ::: tabs frontend
 == react

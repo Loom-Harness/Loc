@@ -799,12 +799,12 @@ describe("symbol-plan census: decimal.js's Decimal is spelled through its hook",
 
   it("the detector sees each bare spelling and ignores the hooks", () => {
     expect(bareDecimalLines("x(`new Decimal(${v})`);\n")).toHaveLength(1);
-    expect(bareDecimalLines("x(`${r}.toDecimalPlaces(2, Decimal.ROUND_HALF_UP)`);\n")).toHaveLength(
-      1,
-    );
+    expect(
+      bareDecimalLines("x(`${r}.toDecimalPlaces(2, Decimal.ROUND_HALF_EVEN)`);\n"),
+    ).toHaveLength(1);
     expect(bareDecimalLines('      return "Decimal";\n')).toHaveLength(1);
     expect(bareDecimalLines("x(`new ${T.Decimal}(${v})`);\n")).toEqual([]);
-    expect(bareDecimalLines("x(`${r}.toDecimalPlaces(2, ${decimal}.ROUND_HALF_UP)`);\n")).toEqual(
+    expect(bareDecimalLines("x(`${r}.toDecimalPlaces(2, ${decimal}.ROUND_HALF_EVEN)`);\n")).toEqual(
       [],
     );
     expect(bareDecimalLines('if (refsTsSymbol(scan, "Decimal")) go();\n')).toEqual([]);

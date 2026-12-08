@@ -10,6 +10,7 @@
 // asserted at run time by `corpus/intrinsics` on every leg, MikroORM included.
 
 import { describe, expect, it } from "vitest";
+import { pgRoundHalfEven } from "../../../src/generator/_expr/pg-intrinsics.js";
 import { generateBackendFiles } from "../../_helpers/generate.js";
 
 describe("typescript generator — A2 string intrinsics end-to-end", () => {
@@ -69,14 +70,14 @@ describe("typescript generator — A3 math intrinsics end-to-end", () => {
     const domain = (await generateBackendFiles(SRC3, "node")).get("domain/invoice.ts")!;
     // int → Math.*, money → decimal.js Decimal methods.
     expect(domain).toContain("Math.abs(this._qty)");
-    // A `decimal` round is decimal ARITHMETIC (RS-37): half-away-from-zero on
+    // A `decimal` round is decimal ARITHMETIC (RS-37): half-even on
     // the exact value, not the float-scaled `Math.round` (which rounds the
     // binary-inexact tie 1.005 DOWN).
     expect(domain).toContain(
-      "new Decimal(this._amount).toDecimalPlaces(2, Decimal.ROUND_HALF_UP).toNumber()",
+      "new Decimal(this._amount).toDecimalPlaces(2, Decimal.ROUND_HALF_EVEN).toNumber()",
     );
     expect(domain).toContain("Math.floor(this._amount)");
-    expect(domain).toContain(".toDecimalPlaces(0, Decimal.ROUND_HALF_UP)");
+    expect(domain).toContain(".toDecimalPlaces(0, Decimal.ROUND_HALF_EVEN)");
     expect(domain).toContain("Decimal.min(this._price,");
     expect(domain).toContain("Decimal.max(");
     expect(domain).toContain(".ceil().abs()");
@@ -86,7 +87,9 @@ describe("typescript generator — A3 math intrinsics end-to-end", () => {
     const repo = (await generateBackendFiles(SRC3, "node")).get(
       "db/repositories/invoice-repository.ts",
     )!;
-    expect(repo).toContain("gt(sql`round(${schema.invoices.price}, ${2})`, m)");
+    // Half-even in SQL too: Postgres `round(numeric)` is half-away, so the push-down
+    // is the tie-corrected scalar subquery.
+    expect(repo).toContain(`gt(sql\`${pgRoundHalfEven("${schema.invoices.price}", "${2}")}\`, m)`);
     // Value-side abs (param receiver) stays host JS while the column side is SQL.
     expect(repo).toContain("eq(sql`abs(${schema.invoices.qty})`, Math.abs(n))");
     // Column-side LEAST with a value arg.

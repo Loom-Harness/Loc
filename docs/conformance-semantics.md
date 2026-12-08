@@ -314,10 +314,13 @@ the conforming backends, and the fix that established it.
   (`"0.00"`) — and node *cannot* echo a submitted scale at all (decimal.js
   normalizes at parse time). A fixed scale is the only representable consistent
   choice, and 4 (the storage scale) is the lossless one. Each backend now
-  formats money to 4 dp at the wire boundary: node `.toFixed(4)`, .NET
-  `ToString("F4")`, Java `setScale(4, HALF_UP).toPlainString()`, Python
-  `quantize(Decimal("1e-4"), ROUND_HALF_UP)`, Elixir `Decimal.round(d, 4)` (the
-  `__money_round/1` wire helper). This subsumes the `seqTag` derived-money
+  quantizes money half-even (banker's rounding) to 4 dp at the wire boundary
+  (`0.12345` → `"0.1234"`, `0.12355` → `"0.1236"`): node
+  `.toFixed(4, Decimal.ROUND_HALF_EVEN)`, .NET
+  `Math.Round(x, 4, MidpointRounding.ToEven).ToString("F4")`, Java
+  `setScale(4, RoundingMode.HALF_EVEN).toPlainString()`, Python
+  `quantize(Decimal("1e-4"), ROUND_HALF_EVEN)`, Elixir
+  `Decimal.round(d, 4, :half_even)` (the `__money_round/1` wire helper). This subsumes the `seqTag` derived-money
   candidate: a money value carries scale 4 in every wire context.
 - **Conforms.** node, dotnet, java, python, elixir. (node/python/java/dotnet
   runtime round-trip verified byte-identical on a real postgres boot — stored
@@ -1602,8 +1605,8 @@ the conforming backends, and the fix that established it.
 - **Guarantee.** Every backend computes `decimal` arithmetic in DECIMAL, not in
   binary floating point: `+`, `-`, `*`, `/`, `%` whose result types as `decimal`
   (including the `int / int` division the type system widens to `decimal`), a
-  `decimal` `sum` fold, and `decimal.round(n)` (half away from zero on the
-  exact value). `0.1 + 0.2` answers `0.3`, and so does the value an operation
+  `decimal` `sum` fold, and `decimal.round(n)` (half-even on the exact
+  value, the same as money: `1.015.round(2)` is `1.02`). `0.1 + 0.2` answers `0.3`, and so does the value an operation
   writes to a stored column and a later read returns. RS-24 is unchanged — the result still *serializes* as a float64 JSON number; only
   the *computation* moved.
 - **Trigger.** `test/fixtures/corpus/decimal-exact.ddd`:
@@ -1614,7 +1617,7 @@ the conforming backends, and the fix that established it.
   | `c * c * c` (1.1³ — a chain) | `1.3310000000000004` | `1.331` |
   | `d / a` (0.3 / 0.1) | `2.9999999999999996` | `3` |
   | `(a + b) * 3 - d` | `0.6000000000000001` | `0.6` |
-  | `tie.round(2)` (1.005) | `1` | `1.01` |
+  | `tie.round(2)` (1.015) | `1.01` | `1.02` |
   | `parts.sum(p => p.weight)` over 0.1, 0.2 | `0.30000000000000004` | `0.3` |
   | `total := total + x` (0.1 + 0.2, stored, read back) | `0.30000000000000004` | `0.3` |
 

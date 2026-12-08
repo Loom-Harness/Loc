@@ -76,8 +76,8 @@ system Shop {
 
 // A3 math batch — abs/min/max on the four numeric receivers plus
 // round/floor/ceil on decimal (float-backed) and money (Decimal-backed).
-// Round is HALF-AWAY-FROM-ZERO by catalogue contract: the money path forces
-// ROUND_HALF_UP on quantize (Decimal's default is context half-even), and so
+// Round is HALF-EVEN by catalogue contract: the money path names
+// ROUND_HALF_EVEN on quantize explicitly (not the context default), and so
 // does the float-backed decimal path, on its shortest-repr `Decimal` (RS-37 —
 // builtin round() is banker's and must not appear).  SQL side: func.round/floor/ceil + two-value
 // least/greatest.
@@ -161,7 +161,7 @@ system Shop {
   it("renders a value-side decimal.round (param receiver) as host Python and imports Decimal", async () => {
     const repo = (await build(SRC_A3)).get(REPO)!;
     expect(repo).toContain(
-      '(ProductRow.weight == float(Decimal(str(q)).quantize(Decimal(1).scaleb(-(1)), rounding="ROUND_HALF_UP")))',
+      '(ProductRow.weight == float(Decimal(str(q)).quantize(Decimal(1).scaleb(-(1)), rounding="ROUND_HALF_EVEN")))',
     );
     expect(repo).toContain("from decimal import Decimal");
   });

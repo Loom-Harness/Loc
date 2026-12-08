@@ -67,8 +67,10 @@ describe("union-variant money payload (#3544)", () => {
   it("node: the success arm's money rides as the 4-dp string", async () => {
     const r = pick(await gen(sys("node", UNION)), /ticket\.routes\.ts$/);
     expect(r).toContain('if (result.type === "Repaired") {');
-    expect(r).toContain("unitCost: result.unitCost.toFixed(4)");
-    expect(r).toContain("extra: result.extra == null ? null : result.extra.toFixed(4)");
+    expect(r).toContain("unitCost: result.unitCost.toFixed(4, Decimal.ROUND_HALF_EVEN)");
+    expect(r).toContain(
+      "extra: result.extra == null ? null : result.extra.toFixed(4, Decimal.ROUND_HALF_EVEN)",
+    );
   });
 
   it("python: the success arm's money rides as money_str()", async () => {
@@ -83,8 +85,8 @@ describe("union-variant money payload (#3544)", () => {
   it("elixir: the success arm's money is rounded to the 4-dp wire scale", async () => {
     const r = pick(await gen(sys("elixir", UNION)), /ticket_controller\.ex$/);
     expect(r).toContain('{:ok, %{type: "Repaired"} = success}');
-    expect(r).toContain("Map.update!(:unitCost, &(Decimal.round(&1, 4)))");
-    expect(r).toContain("Map.update(:extra, nil, &(&1 && Decimal.round(&1, 4)))");
+    expect(r).toContain("Map.update!(:unitCost, &(Decimal.round(&1, 4, :half_even)))");
+    expect(r).toContain("Map.update(:extra, nil, &(&1 && Decimal.round(&1, 4, :half_even)))");
   });
 });
 
