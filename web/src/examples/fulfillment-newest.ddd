@@ -133,9 +133,9 @@ system FulfillmentSystem {
 
   api FulfillmentApi from Fulfillment
   deployable api {
-    platform: node, contexts: [Orders],
-    dataSources: [ordersState], port: 3000
+    platform: node contexts: [Orders]
+    dataSources: [ordersState] port: 3000
     serves: FulfillmentApi
   }
-  deployable webApp { platform: web design: mantine, targets: api, ui: WebApp, port: 3001 }
+  deployable webApp { platform: web design: mantine targets: api ui: WebApp port: 3001 }
 }

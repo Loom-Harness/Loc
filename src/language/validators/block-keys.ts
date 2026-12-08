@@ -140,7 +140,8 @@ function separatorFlags(block: CstNode, stopAt: ReadonlySet<string>): boolean[] 
       if (depth === 0 && children[i - 1]?.text !== ":") {
         if (members > 0) flags.push(comma);
         members++;
-        comma = false;
+        // A member rule may swallow its own trailing comma.
+        comma = t.trimEnd().endsWith(",");
       }
       continue;
     }
