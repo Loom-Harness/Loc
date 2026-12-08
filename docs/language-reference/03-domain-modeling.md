@@ -51,7 +51,7 @@ export const newOrderId = (): OrderId => uuidv7() as OrderId;
 ```
 == dotnet
 ```csharp
-// Domain/Orders/Order.cs
+// <Context>/Domain/Orders/Order.cs
 public sealed class Order
 {
     public OrderId Id { get; private set; }
@@ -138,7 +138,7 @@ total_currency: currencyEnum("total_currency").notNull(),
 ```
 == dotnet
 ```csharp
-// Domain/ValueObjects/Money.cs — record with init-only props
+// <Context>/Domain/ValueObjects/Money.cs — record with init-only props
 public sealed record Money
 {
     public decimal Amount { get; init; }
@@ -233,7 +233,7 @@ get lines(): readonly Line[] { return this._lines; }
 ```
 == dotnet
 ```csharp
-// Domain/Orders/Line.cs — own entity, parent id, check → AssertInvariants
+// <Context>/Domain/Orders/Line.cs — own entity, parent id, check → AssertInvariants
 public sealed class Line
 {
     public LineId Id { get; private set; }
@@ -247,7 +247,7 @@ public sealed class Line
 }
 ```
 ```csharp
-// Domain/Orders/Order.cs — owned collection, exposed read-only
+// <Context>/Domain/Orders/Order.cs — owned collection, exposed read-only
 private readonly List<Line> _lines = new();
 public IReadOnlyList<Line> Lines => _lines.AsReadOnly();
 ```
@@ -324,7 +324,7 @@ export type DomainEvent = OrderPlaced;
 ```
 == dotnet
 ```csharp
-// Domain/Events/OrderPlaced.cs — record implementing the marker interface
+// <Context>/Domain/Events/OrderPlaced.cs — record implementing the marker interface
 public sealed record OrderPlaced(string OrderId, decimal Total) : IDomainEvent;
 ```
 == java
@@ -383,11 +383,11 @@ export const currencyValues = ["USD", "EUR", "GBP"] as const;
 ```
 == dotnet
 ```csharp
-// Domain/Enums/Currency.cs — a real CLR enum
+// <Context>/Domain/Enums/Currency.cs — a real CLR enum
 public enum Currency { USD, EUR, GBP }
 ```
 ```csharp
-// Infrastructure/Persistence/Configurations/OrderConfiguration.cs — stored as its string name
+// <Context>/Infrastructure/Configurations/OrderConfiguration.cs — stored as its string name
 builder.Property(x => x.Currency).HasConversion<string>().HasColumnName("currency");
 ```
 == java
@@ -480,12 +480,12 @@ static create(input: { reference: string; note?: string; /* … */ }): Order {
 ```
 == dotnet
 ```csharp
-// Application/Orders/Requests/OrderRequests.cs — default on the record param
+// <Context>/Application/Orders/Requests/OrderRequests.cs — default on the record param
 public sealed record CreateOrderRequest(
     [Required(AllowEmptyStrings = true)] string Reference,
     /* … */
     string Note = "pending");
-// Domain/Orders/Order.cs — Create(…, string? note = null) { e.Note = note ?? "pending"; }
+// <Context>/Domain/Orders/Order.cs — Create(…, string? note = null) { e.Note = note ?? "pending"; }
 ```
 == python
 ```python
@@ -620,7 +620,7 @@ static create(input: { reference: string; /* total, currency, note? */ slug: str
 ```
 == dotnet
 ```csharp
-// Domain/Orders/Order.cs — Create signature omits managed/token/internal
+// <Context>/Domain/Orders/Order.cs — Create signature omits managed/token/internal
 public static Order Create(string reference, Money total, Currency currency, string slug, string couponCode, string email, string? note = null)
 // CreateOrderRequest record likewise: CouponCode + Slug present; CreatedAt/Version/InternalScore absent
 ```
@@ -657,7 +657,7 @@ toWire(root: Order): unknown {
 ```
 == dotnet
 ```csharp
-// Application/Orders/Responses/OrderResponses.cs — no CouponCode, no InternalScore
+// <Context>/Application/Orders/Responses/OrderResponses.cs — no CouponCode, no InternalScore
 public sealed record OrderResponse(
     [property: Required] Guid Id, [property: Required] string Reference, /* … */
     [property: Required] string Slug, [property: Required] string CreatedAt, [property: Required] int Version,
@@ -818,7 +818,7 @@ get inspect(): string {
 ```
 == dotnet
 ```csharp
-// Domain/Orders/Order.cs (excerpt of the Inspect string)
+// <Context>/Domain/Orders/Order.cs (excerpt of the Inspect string)
 public string Inspect => "Order(" + "id: " + this.Id.ToString() + ", "
     + "reference: " + "'" + this.Reference + "'" + ", "
     + "email: " + "<redacted>" + ", " + /* … */ + ")";
@@ -890,7 +890,7 @@ app.openapi(
 ```
 == dotnet
 ```csharp
-// Application/Orders/Commands/CloseOrderHandler.cs — a Mediator handler
+// <Context>/Application/Orders/Commands/CloseOrderHandler.cs — a Mediator handler
 public sealed class CloseOrderHandler : ICommandHandler<CloseOrderCommand, Order>
 {
     public async ValueTask<Order> Handle(CloseOrderCommand command, CancellationToken cancellationToken)
@@ -902,7 +902,7 @@ public sealed class CloseOrderHandler : ICommandHandler<CloseOrderCommand, Order
         return o;
     }
 }
-// Api/OrdersApiRoutesController.cs
+// <Api>/Controllers/OrdersApiRoutesController.cs
 [HttpPost("/orders/close")]
 public async Task<IActionResult> CloseOrder([FromBody] CloseOrderBody body)
 {

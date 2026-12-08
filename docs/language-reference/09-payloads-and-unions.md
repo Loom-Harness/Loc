@@ -88,7 +88,7 @@ return httpCtx.json(o.id as unknown, 200);
 ```
 == dotnet
 ```csharp
-// Application/Orders/Commands/PlaceCommand.cs + PlaceHandler.cs (Mediator)
+// <Context>/Application/Orders/Commands/PlaceCommand.cs + PlaceHandler.cs (Mediator)
 public sealed record PlaceCommand(string Code, string Region) : ICommand<OrderId>;
 public async ValueTask<OrderId> Handle(PlaceCommand command, CancellationToken cancellationToken)
 {
@@ -167,7 +167,7 @@ public reserve(sku: string): ({ type: "string"; value: string } | { type: "OutOf
 ```
 == dotnet
 ```csharp
-// Application/Orders/Responses/stringOrOutOfStock.cs
+// <Context>/Application/Orders/Responses/stringOrOutOfStock.cs
 [JsonPolymorphic(TypeDiscriminatorPropertyName = "type")]
 [JsonDerivedType(typeof(stringOrOutOfStock_string), "string")]
 [JsonDerivedType(typeof(stringOrOutOfStock_OutOfStock), "OutOfStock")]
@@ -275,7 +275,7 @@ return c.json(result, 200);
 ```
 == dotnet
 ```csharp
-// Api/OrdersController.cs
+// <Api>/Controllers/OrdersController.cs
 switch (result)
 {
     case D.Domain.Orders.stringOrOutOfStock_string v:

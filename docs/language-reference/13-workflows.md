@@ -46,7 +46,7 @@ return httpCtx.json(rows as unknown as z.infer<typeof FulfillmentInstanceListRes
 ```
 == dotnet
 ```csharp
-// Api/SalesWorkflowInstancesController.cs
+// <Api>/Controllers/SalesWorkflowInstancesController.cs
 [HttpGet("fulfillment/instances")]
 public async Task<IActionResult> AllFulfillmentInstances()
 {
@@ -136,7 +136,7 @@ async (httpCtx) => {
 ```
 == dotnet
 ```csharp
-// Application/Workflows/PlaceOrderHandler.cs — Mediator command handler
+// <Context>/Application/Workflows/PlaceOrderHandler.cs — Mediator command handler
 public async ValueTask<Unit> Handle(PlaceOrderCommand command, CancellationToken cancellationToken)
 {
     var _workflowEvents = new List<IDomainEvent>();
@@ -242,7 +242,7 @@ async (httpCtx) => {
 ```
 == dotnet
 ```csharp
-// Application/Workflows/OpenAccountCommand.cs + the handler returns the value
+// <Context>/Application/Workflows/OpenAccountCommand.cs + the handler returns the value
 public sealed record OpenAccountCommand(CustomerId Owner, string Number) : ICommand<AccountId>;
 public async ValueTask<AccountId> Handle(OpenAccountCommand command, CancellationToken cancellationToken)
 {
@@ -252,7 +252,7 @@ public async ValueTask<AccountId> Handle(OpenAccountCommand command, Cancellatio
     workflowResult = account.Id;
     return workflowResult;
 }
-// Api/BankingWorkflowsController.cs
+// <Api>/Controllers/BankingWorkflowsController.cs
 [ProducesResponseType(typeof(Guid), 200)]
 …
 var result = await _mediator.Send(cmd);
@@ -364,7 +364,7 @@ return httpCtx.json(workflowResult as unknown as z.infer<typeof ReceiptOrPayment
 ```
 == dotnet
 ```csharp
-// Application/Workflows/PayHandler.cs — answers the Application.EntryResults union
+// <Context>/Application/Workflows/PayHandler.cs — answers the Application.EntryResults union
 using var __deferral = DomainEventDeferral.Begin();
 await using var tx = await _uow.BeginTransactionAsync(cancellationToken);
 try
@@ -381,7 +381,7 @@ try
 catch { await tx.RollbackAsync(cancellationToken); throw; }
 if (workflowResult is global::D.Application.EntryResults.ReceiptOrPaymentDeclined_PaymentDeclined) return workflowResult;
 await __deferral.FlushAsync(cancellationToken);
-// Api/LedgerWorkflowsController.cs
+// <Api>/Controllers/LedgerWorkflowsController.cs
 case global::D.Application.EntryResults.ReceiptOrPaymentDeclined_PaymentDeclined __e:
 {
     var problem = new Microsoft.AspNetCore.Mvc.ProblemDetails { Status = 409, Title = "Payment Declined", Type = "/errors/payment-declined", Detail = "Payment Declined", Instance = HttpContext.Request.Path };
@@ -497,7 +497,7 @@ if (!one) throw new AggregateNotFoundError(`OrderFulfillment ${orderId} not foun
 ```
 == dotnet
 ```csharp
-// Application/Handlers/FulfillmentAttemptsHandler.cs
+// <Context>/Application/Handlers/FulfillmentAttemptsHandler.cs
 var all = await global::D.Infrastructure.Persistence.FulfillmentWorkflowInstanceReads.ListOrderFulfillmentInstancesAsync(_instanceDb);
 var one = await global::D.Infrastructure.Persistence.FulfillmentWorkflowInstanceReads.GetOrderFulfillmentInstanceAsync(_instanceDb, command.OrderId.Value);
 if (one is null) throw new AggregateNotFoundException($"OrderFulfillment {command.OrderId.Value} not found");
@@ -547,7 +547,7 @@ return httpCtx.json(accountBoardWire(one) as unknown, 200);
 ```
 == dotnet
 ```csharp
-// Application/Handlers/BoardRowHandler.cs — the static LedgerProjectionReads the routes call
+// <Context>/Application/Handlers/BoardRowHandler.cs — the static LedgerProjectionReads the routes call
 var one = await global::D.Infrastructure.Persistence.LedgerProjectionReads.GetAccountBoardRowAsync(_readDb, command.AccountId.Value);
 if (one is null) throw new AggregateNotFoundException($"AccountBoard {command.AccountId.Value} not found");
 return global::D.Infrastructure.Persistence.LedgerProjectionReads.AccountBoardWire(one);
@@ -780,7 +780,7 @@ order.scheduleShipment(fulfilSlaDays(order.priority));
 ```
 == dotnet
 ```csharp
-// Application/Workflows/FulfilFunctions.cs
+// <Context>/Application/Workflows/FulfilFunctions.cs
 public static int SlaDays(int priority) => priority > 5 ? 1 : 5;
 // FulfilHandler.cs
 order.ScheduleShipment(FulfilFunctions.SlaDays(order.Priority));
@@ -1175,7 +1175,7 @@ await db.transaction(async (tx) => {
 ```
 == dotnet
 ```csharp
-// Application/Workflows/TransferCreditHandler.cs
+// <Context>/Application/Workflows/TransferCreditHandler.cs
 await using var tx = await _uow.BeginTransactionAsync(IsolationLevel.Serializable, cancellationToken);
 try
 {

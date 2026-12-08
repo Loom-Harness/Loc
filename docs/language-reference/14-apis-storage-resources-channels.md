@@ -98,7 +98,7 @@ const result = await getQuoteImpl(sku);
 ```
 == dotnet
 ```csharp
-// Api/OrdersApiRoutesController.cs — one action per route, each a Mediator send
+// <Api>/Controllers/OrdersApiRoutesController.cs — one action per route, each a Mediator send
 public sealed record PlaceOrderBody(string Code);
 
 [HttpPost("/orders/place")]

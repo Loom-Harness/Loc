@@ -56,7 +56,7 @@ export const products = catalogSchema.table("products", {
 ```
 == dotnet
 ```csharp
-// Domain/Products/Product.cs — the aggregate entity (excerpt)
+// <Context>/Domain/Products/Product.cs — the aggregate entity (excerpt)
 public sealed class Product
 {
     public ProductId Id { get; private set; }

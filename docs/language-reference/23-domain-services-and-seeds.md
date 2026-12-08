@@ -70,7 +70,7 @@ export namespace Transfer {                       // mutating: plain calls on th
 ```
 == dotnet
 ```csharp
-// Domain/Services/Transfer.cs — pure / mutating: constructor-less static class
+// <Context>/Domain/Services/Transfer.cs — pure / mutating: constructor-less static class
 public static class Transfer
 {
     public static void Run(Account source, Account dest, Money amount)
@@ -81,7 +81,7 @@ public static class Transfer
 }
 ```
 ```csharp
-// Domain/Services/Registration.cs — reading: a DI'd class over the scoped repository (AsNoTracking)
+// <Context>/Domain/Services/Registration.cs — reading: a DI'd class over the scoped repository (AsNoTracking)
 public sealed class Registration
 {
     private readonly IAccountRepository _accounts;

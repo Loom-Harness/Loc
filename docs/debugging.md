@@ -228,7 +228,7 @@ layer finer regions on top of it. So:
 | a **property, `invariant`, or `derived` field** of an aggregate | `file:1` — the enclosing whole-file region, once per file the construct fanned out into (42 of them for one property, on `examples/acme.ddd`) |
 | a repository `find` declaration | `file:1`, likewise |
 | an `aggregate Order {` header | `file:1`, which for a whole-declaration line is the right answer |
-| **anything inside a `valueobject`** — the header, a member, an `invariant` | *nothing at all*: `No generated location maps to …`. The emitted file (e.g. `Domain/ValueObjects/Money.cs`) is never recorded, so the valueobject has no map entry to fall back on |
+| **anything inside a `valueobject`** — the header, a member, an `invariant` | *nothing at all*: `No generated location maps to …`. The emitted file (e.g. `<Context>/Domain/ValueObjects/Money.cs`) is never recorded, so the valueobject has no map entry to fall back on |
 
 The `file:1` rows are not a resolver failure: those constructs record no region
 of their own, so the enclosing file region is the only true thing the map knows.

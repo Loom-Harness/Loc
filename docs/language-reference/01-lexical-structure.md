@@ -57,7 +57,7 @@ order_total: numeric("order_total", { precision: 19, scale: 4 }).notNull(),
 ```
 == dotnet
 ```csharp
-// Domain/Orders/Order.cs — upperFirst: first char only, underscore kept
+// <Context>/Domain/Orders/Order.cs — upperFirst: first char only, underscore kept
 public static Order Create(decimal order_total, Currency currency)
 {
     e.Order_total = order_total;   // property is PascalCase-of-first-char
@@ -65,7 +65,7 @@ public static Order Create(decimal order_total, Currency currency)
 }
 ```
 ```csharp
-// Application/Orders/Responses/OrderResponses.cs — wire record property
+// <Context>/Application/Orders/Responses/OrderResponses.cs — wire record property
 public sealed record OrderResponse(
     [property: Required] Guid Id,
     [property: Required] string Order_total,
@@ -142,7 +142,7 @@ export const currencyValues = ["USD", "EUR", "GBP"] as const;
 ```
 == dotnet
 ```csharp
-// Domain/Enums/Currency.cs — emitted as a real CLR enum, members verbatim
+// <Context>/Domain/Enums/Currency.cs — emitted as a real CLR enum, members verbatim
 public enum Currency
 {
     USD,

@@ -419,7 +419,7 @@ if (err instanceof DomainError)    return problem(422, "Unprocessable Entity", e
 ```
 == dotnet
 ```csharp
-// Application/Tickets/Commands/CloseHandler.cs — the Mediator handler owns the gate
+// <Context>/Application/Tickets/Commands/CloseHandler.cs — the Mediator handler owns the gate
 var aggregate = await _repo.GetByIdForWriteAsync(command.Id, cancellationToken) ?? throw new AggregateNotFoundException(…);
 var currentUser = _currentUser.User;
 if (!(currentUser.Role == "agent" || (currentUser.Permissions).Contains("support.ticketsClose")
@@ -554,7 +554,7 @@ modelBuilder.Entity<Ticket>().HasQueryFilter("TenantIdFilter", x => x.TenantId =
 modelBuilder.Entity<Organization>().HasQueryFilter("IdFilter", x => x.Id == __SelfScopeId_Organization_0);  // registry self-scope
 ```
 ```csharp
-// Infrastructure/Persistence/Configurations/SecretConfiguration.cs — `deny on Secret`
+// <Context>/Infrastructure/Configurations/SecretConfiguration.cs — `deny on Secret`
 builder.HasQueryFilter("Filter2", x => false);
 ```
 == python
@@ -724,7 +724,7 @@ if (!(currentUser.role === "clerk")) throw new ForbiddenError("Forbidden: find b
 ```
 == dotnet
 ```csharp
-// Application/Orders/Queries/GetOrderByIdHandler.cs
+// <Context>/Application/Orders/Queries/GetOrderByIdHandler.cs
 if (!(currentUser.Role == "clerk")) throw new ForbiddenException("Forbidden: find byId");
 ```
 == elixir
@@ -885,7 +885,7 @@ export async function closeOrderStartShipped(db, events, e: Events.Shipped): Pro
 ```
 == dotnet
 ```csharp
-// Application/Workflows/CloseOrderStartShippedHandler.cs
+// <Context>/Application/Workflows/CloseOrderStartShippedHandler.cs
 var currentUser = global::Api.Auth.User.SystemPrincipal(RequestContext.Current?.CurrentUser);
 if (!(currentUser.IsSystem || (currentUser.Permissions).Contains("d.close"))) throw new ForbiddenException("…");
 ```

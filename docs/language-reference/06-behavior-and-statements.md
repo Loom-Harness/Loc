@@ -61,7 +61,7 @@ public confirm(): void {
 ```
 == dotnet
 ```csharp
-// Domain/Orders/Order.cs
+// <Context>/Domain/Orders/Order.cs
 public void Confirm()
 {
     if (!(this.Status == Status.Draft)) throw new DisallowedException("operation 'confirm' is not allowed in the current state of Order (when status == Status.Draft).");
@@ -186,7 +186,7 @@ aggregate.addLine(body.price, body.isStaff);
 ```
 == dotnet
 ```csharp
-// Application/Orders/Commands/AddLineHandler.cs
+// <Context>/Application/Orders/Commands/AddLineHandler.cs
 var aggregate = await _repo.GetByIdAsync(command.Id, cancellationToken)
     ?? throw new AggregateNotFoundException($"Order {command.Id} not found");
 if (!(command.IsStaff)) throw new ForbiddenException("Forbidden: isStaff");
@@ -645,9 +645,9 @@ return c.body(null, 204);
 ```
 == dotnet
 ```csharp
-// Domain/Wallets/Wallet.cs
+// <Context>/Domain/Wallets/Wallet.cs
 public static Wallet Create(string name, int balance) { var e = new Wallet(); /* … */ e.AssertInvariants(); return e; }
-// Application/Wallets/Commands/DestroyWalletHandler.cs
+// <Context>/Application/Wallets/Commands/DestroyWalletHandler.cs
 public async ValueTask<Unit> Handle(DestroyWalletCommand command, CancellationToken cancellationToken)
 {
     var aggregate = await _repo.GetByIdAsync(command.Id, cancellationToken)
@@ -717,7 +717,7 @@ static _fromEvents(id: Ids.AccountId, events: Events.DomainEvent[]): Account {
 ```
 == dotnet
 ```csharp
-// Domain/Accounts/Account.cs
+// <Context>/Domain/Accounts/Account.cs
 private void _ApplyOpened(Opened e)
 {
     Owner = e.Owner;
@@ -828,7 +828,7 @@ public place(): ({ type: "Order"; id: string; /* …the Order wire shape… */ }
 ```
 == dotnet
 ```csharp
-// Domain/Orders/Order.cs — constructs the union variant record <Union>_<Tag>(…)
+// <Context>/Domain/Orders/Order.cs — constructs the union variant record <Union>_<Tag>(…)
 public OrderOrNotAllowed Place()
 {
     if (!(this.Status == Status.Draft)) throw new DomainException("Business rule violated");
@@ -965,7 +965,7 @@ if (o != null) {
 ```
 == dotnet
 ```csharp
-// Domain/Orders/Order.cs — a switch STATEMENT over the carrier records
+// <Context>/Domain/Orders/Order.cs — a switch STATEMENT over the carrier records
 switch (r)
 {
     case stringOrRejected_string __sCarrier:
@@ -1128,7 +1128,7 @@ return httpCtx.json(wallets.toWire(w) as z.infer<typeof WalletResponse>, 200);
 ```
 == dotnet
 ```csharp
-// Application/Wallets/Commands/RenameWalletHandler.cs
+// <Context>/Application/Wallets/Commands/RenameWalletHandler.cs
 public async ValueTask<Wallet> Handle(RenameWalletCommand command, CancellationToken cancellationToken)
 {
     var w = await _wallets.GetByIdAsync(command.WalletId, cancellationToken)

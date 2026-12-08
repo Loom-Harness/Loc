@@ -94,7 +94,7 @@ if (!h) throw new AggregateNotFoundError(`Order ${orderId} not found`);
 ```
 == dotnet
 ```csharp
-// Application/Orders/Queries/OrderChangeCountHandler.cs — sends the history route's query
+// <Context>/Application/Orders/Queries/OrderChangeCountHandler.cs — sends the history route's query
 var h = new List<AuditEntry>(await _mediator.Send(new global::Shop.Application.Orders.Queries.GetOrderHistoryQuery(command.OrderId), cancellationToken));
 ```
 == java
@@ -136,7 +136,7 @@ return httpCtx.json(h as unknown, 200);
 ```
 == dotnet
 ```csharp
-// Application/Orders/Queries/OrderTrailHandler.cs — AuditEntry is a global alias of Application.Common.AuditEntry
+// <Context>/Application/Orders/Queries/OrderTrailHandler.cs — AuditEntry is a global alias of Application.Common.AuditEntry
 public async ValueTask<List<AuditEntry>> Handle(OrderTrailQuery command, CancellationToken cancellationToken)
 {
     var h = new List<AuditEntry>(await _mediator.Send(new global::Shop.Application.Orders.Queries.GetOrderHistoryQuery(command.OrderId), cancellationToken));
@@ -524,7 +524,7 @@ const highValueCriterion = (min: Decimal) => gte(schema.orders.total, min);
 ```
 == dotnet
 ```csharp
-// Domain/Criteria/HighValueCriterion.cs — Criterion<T> with both a runtime
+// <Context>/Domain/Criteria/HighValueCriterion.cs — Criterion<T> with both a runtime
 // check and a query-side expression tree
 public sealed class HighValueCriterion : Criterion<Order>
 {
@@ -580,7 +580,7 @@ async runBigActive(min: Decimal, page?: { offset?: number; limit?: number }): Pr
 ```
 == dotnet
 ```csharp
-// Domain/Orders/BigActiveSpec.cs — an Ardalis Specification bundling the criterion + sort
+// <Context>/Domain/Orders/BigActiveSpec.cs — an Ardalis Specification bundling the criterion + sort
 public sealed class BigActiveSpec : Specification<Order>
 {
     public BigActiveSpec(decimal min)
@@ -686,7 +686,7 @@ return httpCtx.json({ ...result, items: result.items.map((__e) => orders.toWire(
 ```
 == dotnet
 ```csharp
-// Application/Orders/Queries/ListBigHandler.cs
+// <Context>/Application/Orders/Queries/ListBigHandler.cs
 public async ValueTask<Paged<OrderResponse>> Handle(ListBigQuery query, CancellationToken cancellationToken)
 {
     var domain = await _orders.FindAllByHighValue(query.Min, query.Page, query.PageSize, query.Sort, query.Dir, cancellationToken);
@@ -867,7 +867,7 @@ const projected = rows.map((r) => ({ orderId: r.id as string, ref: r.ref, custom
 ```
 == dotnet
 ```csharp
-// Application/Projections/OrderWithCustomerQpHandler.cs
+// <Context>/Application/Projections/OrderWithCustomerQpHandler.cs
 var domain = await _repo.OrderWithCustomer(cancellationToken);
 var customerById = (await _customerRepo.FindManyByIdsAsync(domain.Select(d => d.CustomerId).ToList(), cancellationToken)).ToDictionary(__a => __a.Id);
 return domain.Select(d => new OrderWithCustomerRow(d.Id.Value, d.Ref, customerById[d.CustomerId].Name)).ToList();
@@ -1084,7 +1084,7 @@ async def top_ranked_projection(max_rank: Annotated[Int32Param, Query(alias="max
 ```
 == dotnet
 ```csharp
-// Api/RunsQueryProjectionsController.cs + Application/Projections/TopRankedQpHandler.cs
+// <Api>/Controllers/RunsQueryProjectionsController.cs + <Context>/Application/Projections/TopRankedQpHandler.cs
 public async Task<ActionResult<TopRankedRow>> TopRanked([FromQuery] int maxRank) { … }
 // …
         var maxRank = query.maxRank;
@@ -1197,8 +1197,8 @@ export async function foldOrderConfirmedIntoOrderBoard(db, e: Events.OrderConfir
 ```
 == dotnet
 ```csharp
-// Application/Workflows/OrderBoardOnOrderConfirmedHandler.cs folds into
-// Infrastructure/Persistence/Projections/OrderBoardRow.cs; served by Api/CatalogProjectionsController.cs
+// <Context>/Application/Workflows/OrderBoardOnOrderConfirmedHandler.cs folds into
+// Infrastructure/Persistence/Projections/OrderBoardRow.cs; served by <Api>/Controllers/CatalogProjectionsController.cs
 ```
 == java
 ```java
