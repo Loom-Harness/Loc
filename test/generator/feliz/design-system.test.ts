@@ -18,7 +18,7 @@ system ShopApp {
     page Home { route: "/"  body: Heading { "Home", level: 1 } }
   }
   deployable api { platform: node contexts: [C] port: 3000 }
-  deployable web { platform: feliz design: corporate targets: api ui: WebApp ${design} port: 3005 }
+  deployable web { platform: feliz ${design.includes("design:") ? "" : "design: corporate"} targets: api ui: WebApp ${design} port: 3005 }
 }
 `;
 

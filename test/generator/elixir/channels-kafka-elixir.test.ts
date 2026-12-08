@@ -209,7 +209,7 @@ describe("kafka log transport — elixir leg (M-T4.4 slice 8d)", () => {
         "delivery: queue\n        retention: work",
       )
       .replace(/\s*operation shipIt\(\) \{[\s\S]*?\n {8}\}/, "")
-      .replace(/\s*carries: [OrderPlaced, OrderShipped]/, "\n        carries: OrderPlaced")
+      .replace(/\s*carries: \[OrderPlaced, OrderShipped\]/, "\n        carries: OrderPlaced")
       .replace(/\s*event OrderShipped \{[^}]*\}/, "");
     const files = await generateSystemFiles(rabbitFixture);
     const tee = files.get("sales_api/lib/sales_api/channels.ex") ?? "";
