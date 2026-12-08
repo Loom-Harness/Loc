@@ -1245,7 +1245,8 @@ describe("mikroorm — persist-time audit stamping", () => {
     // Adapter-agnostic principal source.
     expect(helper).toContain('import { requestContext } from "./obs/als";');
     expect(helper).toContain("export function stampInsertOrder");
-    expect(helper).toContain("createdBy: ctx.actorId");
+    expect(helper).toContain("const actorId = ctx?.actorId ??");
+    expect(helper).toContain("createdBy: actorId");
   });
 
   it("the mikro versioned save wraps insert in stampInsert and the CAS update in stampUpdate (M-T3.4)", async () => {

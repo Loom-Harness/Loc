@@ -72,7 +72,19 @@ export type PostFreezeConstruct =
   /** A `crossTenant` rung (`allow crossTenant [write] on X when …`): the
    *  callers its `when` admits reach every tenant's rows, an arm of the row
    *  scope that stands without the tenant floor (`src/ir/util/row-scope.ts`). */
-  | "policy:crossTenantRung@context";
+  | "policy:crossTenantRung@context"
+  /** A `tenantMembership` aggregate: every request into an org needs the
+   *  caller's active membership there, and `currentUser.role` is that
+   *  membership's role, not a token claim (`src/ir/plan/membership-role.ts`). */
+  | "read:membershipRole@principal"
+  /** An `accessRecord` aggregate: a switch of the operating org outside the
+   *  caller's top-level org needs a reason and writes the record
+   *  (`src/ir/plan/access-record.ts`). */
+  | "aggregate:accessRecord@context"
+  /** An audited aggregate's history in a system with a `tenantMembership`
+   *  aggregate: each entry's actor is resolved when the trail is read, from the
+   *  viewed tenant's memberships (`src/ir/plan/history-actor.ts`). */
+  | "read:historyActors@context";
 
 /** Every post-freeze construct, in a stable order. */
 export const POST_FREEZE_CONSTRUCTS: readonly PostFreezeConstruct[] = [
@@ -88,6 +100,9 @@ export const POST_FREEZE_CONSTRUCTS: readonly PostFreezeConstruct[] = [
   "gate:read@resource",
   "expr:moneyOp@body",
   "policy:crossTenantRung@context",
+  "read:membershipRole@principal",
+  "aggregate:accessRecord@context",
+  "read:historyActors@context",
 ];
 
 /** Pack primitive-template ids a post-freeze primitive adds.  A frozen pack

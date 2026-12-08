@@ -81,6 +81,8 @@ function catalogedSources(): string[] {
   out.push(path.join("src", "macros", "stdlib", "scaffold", "_handlers-shared.ts"));
   // `shareable`'s `error(...)` refusal (`loom.shareable-no-tenancy`) likewise.
   out.push(path.join("src", "macros", "stdlib", "shareable", "shareable.ts"));
+  // `tenantMembership`'s refusals (`loom.tenant-membership-*`) render from the catalog at the macro.
+  out.push(path.join("src", "macros", "stdlib", "tenantMembership", "tenantMembership.ts"));
   out.push(path.join("src", "api", "evolve.ts"));
   out.push(path.join("src", "api", "migrate.ts"));
   out.push(path.join("src", "api", "index.ts"));

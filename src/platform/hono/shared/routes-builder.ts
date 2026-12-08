@@ -34,6 +34,8 @@ import {
   tsIntegerRange,
 } from "../../../generator/typescript/codec-spelling.js";
 import {
+  auditSnapshotMembers,
+  auditTenancyMembers,
   historyMapperName,
   historyNeedsPrincipal,
   historyReaderArgs,
@@ -95,6 +97,11 @@ import {
   operationLadder,
   probeUndecided,
 } from "../../../ir/plan/gate-ladder.js";
+import {
+  type HistoryActorHosts,
+  historyActorTenant,
+  resolvesHistoryActors,
+} from "../../../ir/plan/history-actor.js";
 import {
   hasSavePreconditions,
   QUERY_PARAM_MISMATCH_MESSAGES,
@@ -168,6 +175,7 @@ import type { ClassifyContext, SingleFieldPattern } from "../../../ir/util/invar
 import { isMergePatchUpdate, ruleMembers } from "../../../ir/util/merge-patch.js";
 import {
   callerGates,
+  createBodyUsesCurrentUser,
   lifecycleGatesReadRow,
   lifecycleGatesUseCurrentUser,
   maskWritePresenceParam,
@@ -296,17 +304,30 @@ function emitHistoryReader(
   agg: EnrichedAggregateIR,
   usingMikro: boolean,
   dbType: string,
+  resolvesActors = false,
 ): string[] {
   const masked = historyNeedsPrincipal(ctx.payloads, agg);
   const principal = masked
     ? `, currentUser: import("${authModule("user-types")}").User | null`
     : "";
+  const mapped = `__rows.map((r) => ${historyMapperName(agg)}(${masked ? "r, currentUser" : "r"}))`;
+  const tenant = historyActorTenant(agg);
   return [
     `export async function ${historyReaderName(agg)}(db: ${dbType}, repo: ${agg.name}Repository, id: string${principal}): Promise<AuditEntry[] | null> {`,
     `  const __target = await repo.findById(${T.Ids}.${agg.name}Id(id));`,
     `  if (!__target) return null;`,
     ...historySelectStatement(ctx.name, agg, usingMikro).map((l) => `  ${l}`),
-    `  return __rows.map((r) => ${historyMapperName(agg)}(${masked ? "r, currentUser" : "r"}));`,
+    // The actors are resolved when the trail is read, against the tenant that
+    // owns the viewed row: the name is never in the audit row.
+    ...(resolvesActors && tenant
+      ? [
+          `  return ${T.resolveHistoryActors}(db, ${mapped}, ${
+            tenant.kind === "self"
+              ? "String(__target.id)"
+              : `String(__target.${tenant.field} ?? "")`
+          });`,
+        ]
+      : [`  return ${mapped};`]),
     `}`,
   ];
 }
@@ -460,6 +481,9 @@ export function buildRoutesFile(
   // The aggregate's cached by-id read (`src/ir/plan/cache.ts`), when a
   // `kind: cache` resource on this deployable caches it.
   cache?: CachedByIdRead,
+  // What this deployable resolves a history actor against
+  // (`src/ir/plan/history-actor.ts`); absent when it resolves none.
+  historyActors?: HistoryActorHosts,
 ): string {
   // An audited public command action instruments its route handler with an
   // `audit_records` insert; the schema table is only emitted when some
@@ -1010,7 +1034,16 @@ export function buildRoutesFile(
     ? `${TT.DomainEventDispatcher}`
     : refType(tsNamed(barrel("events"), "DomainEventDispatcher"));
   if (historyFind) {
-    lines.push(...emitHistoryReader(ctx, agg, usingMikro, dbType), "");
+    lines.push(
+      ...emitHistoryReader(
+        ctx,
+        agg,
+        usingMikro,
+        dbType,
+        resolvesHistoryActors(historyActors, ctx, agg),
+      ),
+      "",
+    );
   }
   const routerParams =
     needsTx || existsReads.length > 0
@@ -1061,11 +1094,13 @@ export function buildRoutesFile(
     // This makes the default authoritative server-side (a raw client that omits
     // it still gets the real value) and fixes the boot-time-frozen `now()`.
     // A `currentUser.*` default needs the ambient principal bound (a bare
-    // `now()` does not); so does the canonical create's `requires` gate, and
-    // ONE binding serves both.
+    // `now()` does not); so does the canonical create's `requires` gate and its
+    // body, and ONE binding serves all of them.
+    const createUsesUser = createBodyUsesCurrentUser(agg);
     if (
       serverDefaultsReadPrincipal(requiredFields) ||
-      lifecycleGatesUseCurrentUser(canonicalCreate(agg))
+      lifecycleGatesUseCurrentUser(canonicalCreate(agg)) ||
+      createUsesUser
     ) {
       lines.push(currentUserBindLine("      "));
     }
@@ -1088,7 +1123,9 @@ export function buildRoutesFile(
         return `${f.name}: ${d ? serverDefaultCoalesce(`body.${f.name}`, wire, d) : wire}`;
       })
       .join(", ");
-    lines.push(`      const created = ${agg.name}.create({ ${createArgs} });`);
+    lines.push(
+      `      const created = ${agg.name}.create({ ${createArgs} }${createUsesUser ? ", currentUser" : ""});`,
+    );
     // Lifecycle stamps (createdAt/createdBy/…) are NOT set here: stamping
     // happens persist-time in the drizzle save() (db/audit-stamp.ts), which
     // reads the principal from the ambient request context, so the handler is
@@ -1112,8 +1149,15 @@ export function buildRoutesFile(
       lines.push(`          targetType: "${agg.name}",`);
       lines.push(`          targetId: created.id as string,`);
       lines.push(`          actor,`);
-      lines.push(`          before: null,`);
-      lines.push(`          after: repoTx.toWire(created),`);
+      for (const m of auditSnapshotMembers(
+        agg,
+        "null",
+        "repoTx.toWire(created)",
+        `${T.auditSnapshots}`,
+      ))
+        lines.push(`          ${m}`);
+      for (const m of auditTenancyMembers(agg, "created", `${T.auditOperatingOrg}()`))
+        lines.push(`          ${m}`);
       lines.push(`          at: new Date(),`);
       lines.push(`          status: "ok",`);
       lines.push(`          correlationId: reqCtx?.correlationId ?? null,`);
@@ -1371,8 +1415,10 @@ export function buildRoutesFile(
       lines.push(`            targetType: "${agg.name}",`);
       lines.push(`            targetId: id,`);
       lines.push(`            actor,`);
-      lines.push(`            before,`);
-      lines.push(`            after: null,`);
+      for (const m of auditSnapshotMembers(agg, "before", "null", `${T.auditSnapshots}`))
+        lines.push(`            ${m}`);
+      for (const m of auditTenancyMembers(agg, "loaded", `${T.auditOperatingOrg}()`))
+        lines.push(`            ${m}`);
       lines.push(`            at: new Date(),`);
       lines.push(`            status: "ok",`);
       lines.push(`            correlationId: reqCtx?.correlationId ?? null,`);
@@ -1846,8 +1892,10 @@ function auditProvTxLines(args: {
     out.push(`        targetType: "${agg.name}",`);
     out.push(`        targetId: id,`);
     out.push(`        actor,`);
-    out.push(`        before,`);
-    out.push(`        after,`);
+    for (const m of auditSnapshotMembers(agg, "before", "after", `${T.auditSnapshots}`))
+      out.push(`        ${m}`);
+    for (const m of auditTenancyMembers(agg, "aggregate", `${T.auditOperatingOrg}()`))
+      out.push(`        ${m}`);
     out.push(`        at: new Date(),`);
     out.push(`        status: "ok",`);
     out.push(`        correlationId: reqCtx?.correlationId ?? null,`);

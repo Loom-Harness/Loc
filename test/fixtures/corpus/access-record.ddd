@@ -1,0 +1,62 @@
+// `accessRecord` — a switch of the operating org (`x-org-context`) to an org
+// OUTSIDE the caller's own top-level org needs a reason (`x-access-reason`) and
+// leaves a record in the operating org.
+//
+//   - `Org` is the registry tree.  `allow crossTenant on Org when …` lets a
+//     support caller read — and so switch into — every org, including one under
+//     another top-level org.  A switch inside the caller's own top-level org
+//     (to a child) needs no reason and writes nothing.
+//   - `AccessRecord` implements `accessRecord`: per actor, reason and UTC day
+//     the gate writes one row in the operating org (first and last time seen,
+//     and a count).  It is `tenantOwned`, so the operating org is the row's
+//     tenant, and the author's read gate decides who reads it: the org's
+//     admins and support.
+//   - Without such an aggregate the system is refused
+//     (`loom.access-record-required`).
+//
+// The header is a request fact the `test e2e` vocabulary cannot set, so the
+// runtime half is the booted `accessRecord` case of the node `tenancy-org-context` leg of tenancy-e2e.
+system AccessRecords {
+  user { id: guid  tenantId: string  role: string }
+
+  tenancy by user.tenantId of Org
+
+  subdomain Core {
+    context Books {
+      aggregate Account with tenantOwned, crudish {
+        label: string
+      }
+      // Populated out of band: the switch gate writes it, no request creates one.
+      aggregate AccessRecord with tenantOwned, accessRecord { }
+      aggregate Org with crudish {
+        name: string
+        implements tenantRegistry
+      }
+
+      repository Accounts for Account { }
+      repository AccessRecords for AccessRecord { }
+      repository Orgs for Org { }
+
+      policy {
+        // Support reads every org's registry row, so may switch into any org.
+        allow crossTenant on Org when currentUser.role == "support"
+        // The records are read by the org's admins and by support.
+        read AccessRecord requires currentUser.role == "admin" || currentUser.role == "support"
+        // Who may found a tenant: the registry's create is the root-org create.
+        write Org requires currentUser.role == "admin"
+      }
+    }
+  }
+
+  api BooksApi from Core
+  storage primary { type: postgres }
+  resource booksState { for: Books, kind: state, use: primary }
+  deployable d {
+    platform: __PLATFORM__
+    contexts: [Books]
+    dataSources: [booksState]
+    serves: BooksApi
+    port: 4000
+    auth: required
+  }
+}

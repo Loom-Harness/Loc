@@ -57,6 +57,12 @@ import {
 } from "./tenant-stance.js";
 import { walkExprDeep } from "./walk.js";
 
+/** Whether a `crossTenant` rung leaves the `local` fallback in place for the
+ *  callers it does not admit (owner question Q2, recommended (b)).  `false`
+ *  makes a rung displace the fallback like every other level rule, so a model
+ *  then spells `allow local on X` for everyone else. */
+const RUNG_KEEPS_LOCAL_FALLBACK = true;
+
 /** The creator column `own` compares — `auditable`'s `createdBy`. */
 export const OWN_CREATOR_FIELD = "createdBy";
 
@@ -163,10 +169,15 @@ export function rowScope(
     fallback: false,
   }));
   // A `crossTenant` rung widens the callers it admits and nothing else, so it
-  // does not displace the `local` fallback the other callers keep.
-  const reachArms = declared.some((a) => a.level !== "crossTenant")
-    ? declared
-    : [{ level: "local" as const, when: [], fallback: true }, ...declared];
+  // does not displace the `local` fallback the other callers keep
+  // (`RUNG_KEEPS_LOCAL_FALLBACK`).
+  const displacing = RUNG_KEEPS_LOCAL_FALLBACK
+    ? declared.filter((a) => a.level !== "crossTenant")
+    : declared;
+  const reachArms =
+    displacing.length > 0
+      ? declared
+      : [{ level: "local" as const, when: [], fallback: true }, ...declared];
   const creator = agg.fields.find((f) => f.name === OWN_CREATOR_FIELD);
   return {
     target: agg.name,

@@ -695,12 +695,18 @@ export async function assertOrgContextGate(
   // the registry row rule (`steward == currentUser.tenantId`) puts S in A's
   // registry read scope, so A may act in S.  The write is stamped with S, is
   // read back under the switch and by S itself, and never shows in A's own
-  // org.  Z, which names no steward, stays refused (2). ===
+  // org.  Z, which names no steward, stays refused (2).  S is outside A's top
+  // org, so the switch needs a reason and leaves an access record: without
+  // one it is 400 with no write. ===
   const orgS = await createOrg("S", undefined, orgA);
-  const switched = await create(actingAs(orgA, orgS), "switched-s");
+  const intoS = { ...actingAs(orgA, orgS), "x-access-reason": "stewardship" };
+  const unreasoned = await create(actingAs(orgA, orgS), "unreasoned-s");
+  expect(unreasoned.status, unreasoned.body).toBe(400);
+  expect(rowCount("unreasoned-s")).toBe("0");
+  const switched = await create(intoS, "switched-s");
   expect(switched.status, switched.body).toBe(201);
   expect(tenantOf("switched-s")).toBe(orgS);
-  expect(await labels(actingAs(orgA, orgS))).toContain("switched-s");
+  expect(await labels(intoS)).toContain("switched-s");
   expect(await labels(actingAs(orgS))).toContain("switched-s");
   expect(await labels(actingAs(orgA))).not.toContain("switched-s");
   // The steward relation is one-way: S cannot act in A.
@@ -1010,4 +1016,155 @@ export async function assertShareable(base: string): Promise<void> {
   expect(await names(mgr(orgW))).toEqual([]);
   expect(await names(mgr(orgZ))).toEqual([]);
   expect(await names(sharer)).toEqual([]);
+}
+
+// ---------------------------------------------------------------------------
+// `accessRecord` — the access reason and the access record (docs/tenancy.md →
+// "The access reason and the access record").  Driven over the `access-record`
+// corpus fixture, on node (the only backend that renders the gate).
+//
+// A support caller (the registry's `crossTenant` rung) switches the operating
+// org with `x-org-context`; `x-access-reason` is required when the target is
+// outside the caller's own top-level org.  Each arm is asserted on the wire AND
+// in the table:
+//
+//   a. a switch to the other top-level org with no reason, an empty one or one
+//      over the limit is 400 problem+json, and writes nothing;
+//   b. with a reason it is admitted, and an admin of that org reads one record
+//      (actor, reason, count 1);
+//   c. the same switch again the same day is the same row, count 2;
+//   d. a different reason is a second row;
+//   e. a switch within the caller's own top-level org (to a child) needs no
+//      reason and writes no record, and neither does no switch at all;
+//   f. a caller who is neither admin nor support cannot read the records;
+//   g. concurrent first switches of a day still make one row.
+// ---------------------------------------------------------------------------
+
+const ACCESS_REASON_HEADER = "x-access-reason";
+
+export async function assertAccessRecord(base: string, pg: Postgres): Promise<void> {
+  const uuid = (): string => crypto.randomUUID();
+  const supportId = uuid();
+
+  async function createOrg(name: string, parent?: string): Promise<string> {
+    const r = await fetch(`${base}/api/orgs`, {
+      method: "POST",
+      headers: { "content-type": "application/json" }, // claim-less signup
+      body: JSON.stringify({ name, ...(parent ? { parent } : {}) }),
+    });
+    expect(r.status, await r.clone().text()).toBe(201);
+    return ((await r.json()) as { id: string }).id;
+  }
+
+  // Two top-level orgs, and a child under the first.
+  const top1 = await createOrg("Top1");
+  const child1 = await createOrg("Top1.Child", top1);
+  const top2 = await createOrg("Top2");
+
+  /** A support caller from `top1`, operating in `org` for `reason`. */
+  function support(org?: string, reason?: string): Record<string, string> {
+    return {
+      ...principal(top1, "support", supportId),
+      ...(org === undefined ? {} : { [ORG_CONTEXT_HEADER]: org }),
+      ...(reason === undefined ? {} : { [ACCESS_REASON_HEADER]: reason }),
+    };
+  }
+  const list = (headers: Record<string, string>) =>
+    fetch(`${base}/api/access_records`, { headers });
+  type Record_ = { actor: string; reason: string; count: number };
+  async function recordsIn(org: string): Promise<Record_[]> {
+    const r = await list(principal(org, "admin", uuid()));
+    expect(r.status, await r.clone().text()).toBe(200);
+    return rows<Record_>(await r.json());
+  }
+
+  const table = runSql(
+    pg,
+    "SELECT format('%I.%I', table_schema, table_name) FROM information_schema.columns WHERE lower(column_name) = 'first_seen' LIMIT 1",
+  );
+  expect(table, "could not locate the access records table via information_schema").toBeTruthy();
+  const rowCount = (org?: string): number =>
+    Number(
+      runSql(
+        pg,
+        `SELECT count(*) FROM ${table}${org === undefined ? "" : ` WHERE tenant_id = '${org}'`}`,
+      ),
+    );
+
+  // === (e) No switch, and a switch inside the caller's own top-level org,
+  // need no reason and write nothing. ===
+  const noSwitch = await list(support());
+  expect(noSwitch.status, await noSwitch.clone().text()).toBe(200);
+  const toChild = await list(support(child1));
+  expect(toChild.status, await toChild.clone().text()).toBe(200);
+  const toSelf = await list(support(top1));
+  expect(toSelf.status, await toSelf.clone().text()).toBe(200);
+  expect(rowCount(), "no record for a switch within the top org").toBe(0);
+
+  // === (a) A switch outside the top org without a usable reason: 400. ===
+  const noReason: [string, Record<string, string>][] = [
+    ["no reason", support(top2)],
+    ["an empty reason", support(top2, "")],
+    ["a blank reason", support(top2, "   ")],
+    ["a reason over the limit", support(top2, "x".repeat(201))],
+  ];
+  for (const [label, headers] of noReason) {
+    const r = await list(headers);
+    const body = await r.text();
+    expect(r.status, `${label}: ${body}`).toBe(400);
+    expect(r.headers.get("content-type"), label).toContain("application/problem+json");
+    expect((JSON.parse(body) as { code?: string }).code, label).toBe("problem.malformed-body");
+  }
+  expect(rowCount(), "a refused switch writes nothing").toBe(0);
+  // A refused org stays a 403 whatever the reason (the reason is read after admission).
+  const outsider = await list({
+    ...principal(top1, "clerk", uuid()),
+    [ORG_CONTEXT_HEADER]: top2,
+    [ACCESS_REASON_HEADER]: "audit",
+  });
+  expect(outsider.status).toBe(403);
+  expect(rowCount()).toBe(0);
+
+  // === (b) With a reason: admitted, and recorded in the operating org. ===
+  const first = await list(support(top2, "audit-1"));
+  expect(first.status, await first.clone().text()).toBe(200);
+  const seen = await recordsIn(top2);
+  expect(seen).toHaveLength(1);
+  expect(seen[0]).toMatchObject({ actor: supportId, reason: "audit-1", count: 1 });
+  expect(rowCount(top2)).toBe(1);
+  expect(rowCount(top1), "the record is in the operating org, not the home org").toBe(0);
+
+  // === (c) The same switch again the same day: the same row, counted. ===
+  const again = await list(support(top2, "  audit-1  ")); // trimmed to the same reason
+  expect(again.status, await again.clone().text()).toBe(200);
+  const counted = await recordsIn(top2);
+  expect(counted).toHaveLength(1);
+  expect(counted[0]).toMatchObject({ actor: supportId, reason: "audit-1", count: 2 });
+
+  // === (d) A different reason is a second row. ===
+  const other = await list(support(top2, "audit-2"));
+  expect(other.status, await other.clone().text()).toBe(200);
+  const two = (await recordsIn(top2)).sort((a, b) => a.reason.localeCompare(b.reason));
+  expect(two.map((r) => [r.reason, r.count])).toEqual([
+    ["audit-1", 2],
+    ["audit-2", 1],
+  ]);
+
+  // === (f) Neither admin nor support: no read of the records. ===
+  const clerk = await list(principal(top2, "clerk", uuid()));
+  expect(clerk.status).toBe(403);
+  const clerkSwitch = await list({
+    ...principal(top2, "clerk", uuid()),
+    [ORG_CONTEXT_HEADER]: top2,
+  });
+  expect(clerkSwitch.status).toBe(403);
+
+  // === (g) Concurrent first switches of a day make one row. ===
+  const burst = await Promise.all(
+    Array.from({ length: 8 }, () => list(support(top2, "audit-burst"))),
+  );
+  for (const r of burst) expect(r.status, await r.clone().text()).toBe(200);
+  const burstRows = (await recordsIn(top2)).filter((r) => r.reason === "audit-burst");
+  expect(burstRows).toHaveLength(1);
+  expect(burstRows[0]?.count).toBe(8);
 }

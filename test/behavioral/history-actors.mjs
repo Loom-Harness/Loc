@@ -1,0 +1,245 @@
+// History actors on node (docs/tenancy.md → "Who acted, in a tenant's history"),
+// checked on the generated code against PGlite.
+//
+// `history-actors.ddd` audits `Account` and keeps memberships in `Member`.  Six
+// actors each change one account of the tenant `A1`; the trail is then read as
+// the viewed tenant's callers.  Each check names the rule it rests on:
+//
+//   member       a member's entry carries the membership's name
+//   read time    the name is the membership's CURRENT name, and the audit row
+//                holds no name                                 → resolved when read
+//   left         a member who left is still named
+//   erased       an erased membership names nobody: the stored copy, no name
+//   viewed tenant a user's membership in another tenant is not used
+//   same top org an actor from a child org of the tenant's top org is a member
+//   masked       a caller the reader rule refuses sees the name as null
+//   pseudonym    an actor from another top org admitted by a crossTenant rule
+//                (a switch with a reason) acts with no membership here, and is
+//                an opaque id with no role and their access reason; their
+//                name, email, raw id and home org are nowhere in the response
+//                body                                           → HMAC id
+//   batched      one membership statement per history read, however many actors
+//   member switch an active membership in an org admits the switch into it,
+//                whatever the caller's home org; a member needs no reason,
+//                leaves no access record and their entries name them as a
+//                member; a caller
+//                with none there (or one who left) is refused 403
+//
+// Not a corpus `test e2e`: the pseudonym arm needs the `x-org-context` and
+// `x-access-reason` headers, which that vocabulary cannot send.
+//
+//   node history-actors.mjs        (from test/behavioral, after `npm ci`)
+//
+// `run.mjs` runs it after the corpus, so the node behavioural leg gates it.
+
+import { build } from "esbuild";
+import { execFileSync } from "node:child_process";
+import { createHmac } from "node:crypto";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { dirname, join, resolve } from "node:path";
+import { fileURLToPath, pathToFileURL } from "node:url";
+import { MIGRATOR_IMPORT, applyMigrationsStmt } from "./emitted-schema.mjs";
+
+const HERE = dirname(fileURLToPath(import.meta.url));
+const REPO = resolve(HERE, "..", "..");
+const J = JSON.stringify;
+
+const A1 = "a0000000-0000-4000-8000-000000000001";
+const A2 = "a0000000-0000-4000-8000-000000000002";
+const B1 = "b0000000-0000-4000-8000-000000000001";
+const KEY = "history-actors-test-key";
+
+function entrySource(deplDir) {
+  return `
+${MIGRATOR_IMPORT}
+import { drizzle } from "drizzle-orm/pglite";
+import { PGlite } from "@electric-sql/pglite";
+import { createHmac } from "node:crypto";
+import * as schema from ${J(join(deplDir, "host/schema.ts"))};
+import { bootApp } from ${J(join(deplDir, "host/boot.ts"))};
+
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const A1 = ${J(A1)}, A2 = ${J(A2)}, B1 = ${J(B1)}, KEY = ${J(KEY)};
+const claims = (id, tenantId, email, staff = false) =>
+  Buffer.from(JSON.stringify({ id, tenantId, ...(email ? { email } : {}), staff })).toString("base64");
+
+export async function run() {
+  process.env.HISTORY_PSEUDONYM_KEY = KEY;
+  const pglite = new PGlite();
+  const checks = [];
+  const check = (name, ok, detail) => checks.push({ name, ok: !!ok, detail });
+  try {
+    // Count the statements that read the membership table.
+    let memberReads = 0;
+    const query = pglite.query.bind(pglite);
+    pglite.query = (text, ...rest) => {
+      if (typeof text === "string" && text.includes('FROM "people"."members" WHERE "tenant_id"::text')) memberReads++;
+      return query(text, ...rest);
+    };
+    const db = drizzle(pglite, { schema });
+    ${applyMigrationsStmt(deplDir)}
+    const booted = await bootApp(db, { verifier: "dev-stub", infra: "in-process" });
+    await booted.stop();
+    const app = booted.app;
+    const send = async (who, method, path, body, headers = {}) => {
+      const r = await app.fetch(new Request("http://x" + path, {
+        method,
+        headers: { "content-type": "application/json", "x-dev-claims": who, ...headers },
+        body: body === undefined ? undefined : JSON.stringify(body),
+      }));
+      const text = await r.text();
+      return { status: r.status, text, body: text ? JSON.parse(text) : null };
+    };
+    const ok = async (who, method, path, body, headers) => {
+      const r = await send(who, method, path, body, headers);
+      if (r.status >= 300) throw new Error(method + " " + path + " → " + r.status + " " + r.text);
+      return r.body;
+    };
+    const q = async (sql) => (await pglite.query(sql)).rows;
+    const until = async (pred, ms = 20000) => {
+      const end = Date.now() + ms;
+      for (;;) {
+        if (await pred()) return true;
+        if (Date.now() > end) return false;
+        await sleep(25);
+      }
+    };
+
+    const admin = claims("admin-a", A1, "admin@a1.test");
+    const carol = claims("carol", A1, "carol@a1.test");
+    const dana = claims("dana", A1, "dana@a1.test");
+    const erin = claims("erin", A1, "erin@a1.test");
+    const kim = claims("kim", A2, "kim@a2.test", true);
+    const sam = claims("support-7f3", B1, "sam.support@b1.test", true);
+    const vera = claims("vera", A1); // no email: the profile reader rule refuses her
+
+    // Six actors change one account of A1.
+    const acct = (await ok(carol, "POST", "/api/accounts", { label: "one" })).id;
+    await ok(dana, "POST", "/api/accounts/" + acct + "/update", { label: "two" });
+    await ok(erin, "POST", "/api/accounts/" + acct + "/update", { label: "three" });
+    await ok(kim, "POST", "/api/accounts/" + acct + "/update", { label: "four" }, { "x-org-context": A1 });
+    const noReason = await send(sam, "POST", "/api/accounts/" + acct + "/update", { label: "x" }, { "x-org-context": A1 });
+    await ok(sam, "POST", "/api/accounts/" + acct + "/update", { label: "five" }, { "x-org-context": A1, "x-access-reason": "ticket-42" });
+    // Dana leaves; Erin asks to be erased everywhere.
+    await ok(dana, "POST", "/api/members/00000000-0000-4000-8000-0000000000a3/leave", {});
+    await ok(erin, "POST", "/api/member_erasures", { user: "erin" });
+    const erased = await until(async () => (await q("select status from people.members where \\"user\\" = 'erin'")).every((r) => r.status === "erased"));
+    check("setup: the switch outside the top org needs a reason, and Erin's memberships are erased", noReason.status === 400 && erased, { noReason: noReason.status, erased });
+
+    const history = async (who) => send(who, "GET", "/api/accounts/" + acct + "/history");
+    const by = (r, label) => r.body.find((e) => e.changes.some((c) => c.field === "label" && c.after === label))?.actor;
+
+    memberReads = 0;
+    const asAdmin = await history(admin);
+    const reads = memberReads;
+    check("history reads for the admin", asAdmin.status === 200 && asAdmin.body.length === 5, asAdmin);
+
+    // member
+    check("member: a member's entry carries the membership's name",
+      by(asAdmin, "one")?.kind === "member" && by(asAdmin, "one")?.name === "Carol Member", by(asAdmin, "one"));
+    // left
+    check("left: a member who left is still named",
+      by(asAdmin, "two")?.kind === "member" && by(asAdmin, "two")?.name === "Dana Left", by(asAdmin, "two"));
+    // erased
+    const erasedActor = by(asAdmin, "three");
+    check("erased: an erased membership names nobody — the stored copy with no name",
+      erasedActor?.kind === "unknown" && erasedActor?.id === "erin" && erasedActor?.name === null && !asAdmin.text.includes("Erin Erased"), erasedActor);
+    // same top org
+    check("same top org: an actor from a child org of the tenant's top org is a member",
+      by(asAdmin, "four")?.kind === "member" && by(asAdmin, "four")?.name === "Kim Kid", by(asAdmin, "four"));
+    // viewed tenant
+    check("viewed tenant: the name is the membership in the viewed tenant, not the same user's in another",
+      !asAdmin.text.includes("Carol Elsewhere"), by(asAdmin, "one"));
+
+    // read time
+    await ok(admin, "POST", "/api/members/00000000-0000-4000-8000-0000000000a2/rename", { to: "Carol Renamed" });
+    const renamed = await history(admin);
+    const auditText = JSON.stringify(await q("select actor::text as actor, before::text as before, after::text as after from people.audit_records"));
+    check("read time: the name is the membership's current one, and no audit row holds a name",
+      by(renamed, "one")?.name === "Carol Renamed" && !auditText.includes("Carol") && !auditText.includes("Sam Support") && !auditText.includes("Kim Kid"),
+      { actor: by(renamed, "one") });
+
+    // pseudonym
+    const pseudo = by(asAdmin, "five");
+    const expectId = "actor_" + createHmac("sha256", KEY).update(A1 + "\\u0000" + "support-7f3").digest("hex").slice(0, 24);
+    check("pseudonym: an actor admitted by a crossTenant rule, with no membership here, is an opaque id with no role and their access reason",
+      pseudo?.kind === "pseudonym" && pseudo.id === expectId && pseudo.role === null && pseudo.reason === "ticket-42" && pseudo.name === null, pseudo);
+    const hidden = ["Sam Support", "sam.support", "support-7f3", B1].filter((s) => asAdmin.text.includes(s));
+    check("pseudonym: the actor's name, email, raw id and home org are nowhere in the response body", hidden.length === 0, hidden);
+    const again = await history(admin);
+    check("pseudonym: the id is stable across reads", by(again, "five")?.id === expectId, by(again, "five"));
+
+    // masked
+    const asVera = await history(vera);
+    check("masked: a caller the reader rule refuses sees the name as null",
+      asVera.status === 200 && by(asVera, "one")?.kind === "member" && by(asVera, "one")?.name === null && by(asVera, "four")?.name === null &&
+        !asVera.text.includes("Carol") && !asVera.text.includes("Kim Kid") && by(asVera, "five")?.kind === "pseudonym",
+      asVera.body?.map((e) => e.actor));
+
+    // batched
+    check("batched: one membership read per history read, however many actors", reads === 1, reads);
+
+    // rule entry: no membership, so no role — a role gate refuses
+    const samRename = await send(sam, "POST", "/api/members/00000000-0000-4000-8000-0000000000a7/rename", { to: "x" }, { "x-org-context": A1, "x-access-reason": "ticket-42" });
+    check("rule entry: a caller admitted by a crossTenant rule acts with no membership, and a role gate refuses them",
+      samRename.status === 403 && !/no active membership/.test(samRename.text), samRename.body);
+
+    // member switch
+    const bea = claims("bea", B1, "bea@b1.test");
+    const lea = claims("lea", B1, "lea@b1.test");
+    const nate = claims("nate", B1, "nate@b1.test");
+    const into = { "x-org-context": A1 };
+    const asBea = await send(bea, "GET", "/api/accounts", undefined, into);
+    check("member switch: an active member of A1 whose home org is B1 operates in A1",
+      asBea.status === 200 && JSON.stringify(asBea.body).includes(acct), { status: asBea.status });
+    await ok(bea, "POST", "/api/accounts/" + acct + "/update", { label: "six" }, into);
+    const beaRecords = await q("select count(*)::int as n from people.access_records where actor = 'bea'");
+    check("member switch: a member needs no reason and leaves no access record", beaRecords[0]?.n === 0, beaRecords);
+    const beaActor = by(await history(admin), "six");
+    check("member switch: a member from another top org is named as a member in the history",
+      beaActor?.kind === "member" && beaActor?.name === "Bea Guest", beaActor);
+    const asLea = await send(lea, "GET", "/api/accounts", undefined, into);
+    const asNate = await send(nate, "GET", "/api/accounts", undefined, into);
+    check("member switch: a caller who left A1, and one who never joined, is refused the switch",
+      [asLea, asNate].every((r) => r.status === 403 && !r.text.includes(acct) && /organization context/.test(r.body?.detail ?? "")),
+      { lea: asLea.body, nate: asNate.body });
+  } catch (err) {
+    check("harness", false, err instanceof Error ? err.stack : String(err));
+  } finally {
+    await sleep(50);
+    await pglite.close();
+  }
+  return checks;
+}
+`;
+}
+
+/** Generate the model, bundle the entry, run the checks; returns the checks. */
+export async function runHistoryActorChecks() {
+  const genDir = mkdtempSync(join(tmpdir(), "loom-history-actors-"));
+  const workDir = join(HERE, ".work", "history-actors");
+  mkdirSync(workDir, { recursive: true });
+  try {
+    const src = join(HERE, "history-actors.ddd");
+    execFileSync("node", [join(REPO, "bin/cli.js"), "generate", "system", src, "-o", genDir], { stdio: "pipe" });
+    const deplDir = join(genDir, "d");
+    const entry = join(workDir, "entry.mts");
+    const bundle = join(workDir, `bundle-${Date.now()}.mjs`);
+    writeFileSync(entry, entrySource(deplDir));
+    await build({ entryPoints: [entry], outfile: bundle, bundle: true, platform: "node", format: "esm", target: "node20", packages: "external", logLevel: "warning" });
+    process.env.LOG_LEVEL ??= "silent";
+    const { run } = await import(pathToFileURL(bundle).href);
+    return await run();
+  } finally {
+    rmSync(genDir, { recursive: true, force: true });
+  }
+}
+
+if (import.meta.url === pathToFileURL(process.argv[1]).href) {
+  const checks = await runHistoryActorChecks();
+  for (const c of checks) console.log(`${c.ok ? "✓" : "✗"} ${c.name}${c.ok ? "" : `\n    ${JSON.stringify(c.detail)}`}`);
+  const failed = checks.filter((c) => !c.ok).length;
+  console.log(`${checks.length - failed}/${checks.length} history-actor checks passed`);
+  process.exit(failed === 0 && checks.length > 0 ? 0 : 1);
+}

@@ -36,9 +36,19 @@ system CrossTenantRung {
         }
       }
 
+      // Read and write rungs: the admin reads and changes every org's
+      // accounts; a clerk keeps its own org for both.
+      aggregate Account with tenantOwned, crudish {
+        label: string
+      }
+
       policy {
         allow crossTenant on Customer when currentUser.role == "admin"
         allow crossTenant on Tags when currentUser.role == "admin"
+        allow crossTenant on Account when currentUser.role == "admin"
+        allow crossTenant write on Account when currentUser.role == "admin"
+        // A new tenant (a root org) is founded by an admin only (A2).
+        write Org requires currentUser.role == "admin"
       }
     }
   }
@@ -96,5 +106,18 @@ system CrossTenantRung {
     expect(api.tags.list().length).toBe(2)
     expect(api.tags.byKey(g1.id).label).toBe("new")
     expect(api.tags.byKey(a1.id).label).toBe("vip")
+  }
+
+  test e2e "a write rung lets the admin change every tenant's rows" against d {
+    as { id: "bob", tenantId: "globex", role: "clerk" }
+    let g = api.accounts.create({ label: "ops" })
+    as { id: "alice", tenantId: "acme", role: "clerk" }
+    expect(api.accounts.update(g, { label: "hijack" })).toThrow(404)
+
+    as { id: "root", tenantId: "acme", role: "admin" }
+    api.accounts.update(g, { label: "audited" })
+    expect(api.accounts.getById(g).label).toBe("audited")
+    as { id: "bob", tenantId: "globex", role: "clerk" }
+    expect(api.accounts.getById(g).label).toBe("audited")
   }
 }

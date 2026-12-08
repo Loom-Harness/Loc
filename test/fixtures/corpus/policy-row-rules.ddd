@@ -83,6 +83,8 @@ system PolicyRowRules {
         allow local on Note as n when currentUser.role == "reviewer" where n.body != "draft"
         write Product requires currentUser.role != "intern"
       }
+      // Who may found a tenant: the registry's create is the root-org create.
+      policy { write Org requires currentUser.role == "manager" }
     }
   }
   api CatalogApi from Core
