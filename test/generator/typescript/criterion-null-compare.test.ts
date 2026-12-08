@@ -24,7 +24,7 @@
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../../_helpers/index.js";
 
-const REPO = "ops_svc/db/repositories/workOrder-repository.ts";
+const REPO = "ops_svc/ops/workOrder.repository.ts";
 
 function system(body: string): string {
   return `system Acme {

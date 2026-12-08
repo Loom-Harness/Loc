@@ -25,6 +25,7 @@ import * as path from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles, generateSystemFilesFromProject } from "../../_helpers/generate.js";
+import { nodeFile } from "../../_helpers/node-layout.js";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const repoRoot = path.resolve(here, "..", "..", "..");
@@ -78,7 +79,7 @@ describe("strip-erasable constructors (Node type-stripping compatibility)", () =
         deployable d { platform: node, contexts: [Shop], dataSources: [st], serves: A, port: 3000 }
       }
     `);
-    const vo = files.get("d/domain/value-objects.ts")!;
+    const vo = nodeFile(files, "d/domain/value-objects.ts")!;
     expect(vo).toBeDefined();
     expect(vo).not.toMatch(PARAMETER_PROPERTY_RE);
     expect(vo).toContain("readonly amount: number;");

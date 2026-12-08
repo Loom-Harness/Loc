@@ -109,7 +109,7 @@ describe("defaulted aggregate — parameterized create (invariant gate)", () => 
     expect(routes).not.toMatch(/CreateCounterRequest/);
     expect(routes).not.toMatch(/Counter\.create\(/);
     // The domain factory is still emitted for seeds/tests.
-    const domain = findFile(files, /domain\/counter\.ts$/i)!;
+    const domain = findFile(files, /catalog\/counter\.ts$/i)!;
     expect(domain).toMatch(/static create\(/);
   });
 
@@ -138,7 +138,7 @@ describe("defaulted aggregate — parameterized create (invariant gate)", () => 
     // The DOMAIN factory now owns the default too: an omittable input is `?` and
     // materializes its declared value, so `Counter.create({})` is legal in-process
     // (a seed, a unit test, another aggregate) and applies 0 / "untitled".
-    const domain = findFile(files, /domain\/counter\.ts$/i)!;
+    const domain = findFile(files, /catalog\/counter\.ts$/i)!;
     expect(domain).toMatch(
       /static create\(input: \{ count\?: number; label\?: string \}\): Counter/,
     );

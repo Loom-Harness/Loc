@@ -46,7 +46,7 @@ context Catalog {
 ::: tabs backend
 == node
 ```ts
-// db/schema.ts — the emitted Drizzle table (excerpt)
+// <context>/schema.ts — the emitted Drizzle table (excerpt)
 export const products = catalogSchema.table("products", {
   id: uuid("id").primaryKey(),
   name: text("name").notNull(),

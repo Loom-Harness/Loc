@@ -44,8 +44,8 @@ const SRC = `
 let cache: Map<string, string> | undefined;
 async function repo(): Promise<string> {
   cache ??= await generateSystemFiles(SRC);
-  const k = [...cache.keys()].find((key) => key.endsWith("db/repositories/order-repository.ts"));
-  expect(k, "order-repository.ts not emitted").toBeDefined();
+  const k = [...cache.keys()].find((key) => key.endsWith("c/order.repository.ts"));
+  expect(k, "c/order.repository.ts not emitted").toBeDefined();
   return cache.get(k!)!;
 }
 
@@ -132,8 +132,8 @@ describe("node/Drizzle projection `ignoring` emission", () => {
   let pcache: Map<string, string> | undefined;
   async function projRepo(): Promise<string> {
     pcache ??= await generateSystemFiles(PROJ_SRC);
-    const k = [...pcache.keys()].find((key) => key.endsWith("db/repositories/order-repository.ts"));
-    expect(k, "order-repository.ts not emitted").toBeDefined();
+    const k = [...pcache.keys()].find((key) => key.endsWith("c/order.repository.ts"));
+    expect(k, "c/order.repository.ts not emitted").toBeDefined();
     return pcache.get(k!)!;
   }
 

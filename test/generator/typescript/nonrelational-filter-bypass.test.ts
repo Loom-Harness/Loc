@@ -63,8 +63,8 @@ function src(shape: string, persistence = ""): string {
 
 async function repoFile(shape: string, persistence = ""): Promise<string> {
   const files = await generateSystemFiles(src(shape, persistence));
-  const k = [...files.keys()].find((key) => key.endsWith("db/repositories/order-repository.ts"));
-  expect(k, "order-repository.ts not emitted").toBeDefined();
+  const k = [...files.keys()].find((key) => key.endsWith("c/order.repository.ts"));
+  expect(k, "c/order.repository.ts not emitted").toBeDefined();
   return files.get(k!)!;
 }
 

@@ -10,7 +10,7 @@ async function gen(src: string): Promise<Map<string, string>> {
 }
 
 function valueObjectsImport(file: string): string {
-  const m = /import (?:type )?\{([^}]*)\} from "\.\.\/\.\.\/domain\/value-objects";/.exec(file);
+  const m = /import (?:type )?\{([^}]*)\} from "\.\/value-objects";/.exec(file);
   expect(m, file).not.toBeNull();
   return m?.[1] ?? "";
 }
@@ -23,7 +23,7 @@ context C {
   valueobject Rule { key: string  effect: Effect }
   aggregate Set with crudish { name: string  rules: Rule[] }
 }`);
-    const repo = out.get("db/repositories/set-repository.ts") ?? "";
+    const repo = out.get("c/set.repository.ts") ?? "";
     expect(repo).toContain("as Effect");
     expect(valueObjectsImport(repo)).toMatch(/\bEffect\b/);
   });
@@ -40,7 +40,7 @@ context C {
   }
   repository Accounts for Account { }
 }`);
-    const repo = out.get("db/repositories/account-repository.ts") ?? "";
+    const repo = out.get("c/account.repository.ts") ?? "";
     expect(valueObjectsImport(repo)).toMatch(/\bKind\b/);
   });
 });

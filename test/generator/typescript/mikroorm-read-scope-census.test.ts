@@ -153,7 +153,14 @@ describe("mikroorm read-scope census — emitted reads", () => {
     const hits: string[] = [];
     let scoped = 0;
     for (const [p, src] of files) {
-      if (!/\/(db\/repositories|http)\/[^/]+\.ts$/.test(p)) continue;
+      // The repositories and the http layer: routes, dispatchers, buses and the
+      // host's / platform's route modules.
+      if (
+        !/(\.repository|\.routes|\/routes|\/dispatch|\/bus|\/host\/(app|workflows|projections|query-projections|channels|realtime)|\/platform\/(problem-details|inbox-purge))\.ts$/.test(
+          p,
+        )
+      )
+        continue;
       for (const line of src.split("\n")) {
         if (!SCOPED_CALL.test(line)) continue;
         scoped++;
@@ -177,7 +184,7 @@ describe("mikroorm read-scope census — emitted reads", () => {
       corpusSourceFor("inheritance-read-restrictions", "node", "mikroorm"),
     );
     for (const [p, src] of files) {
-      if (!/db\/repositories\/(car|truck)-repository\.ts$/.test(p)) continue;
+      if (!/\/(car|truck)\.repository\.ts$/.test(p)) continue;
       const offenders = src
         .split("\n")
         .filter(

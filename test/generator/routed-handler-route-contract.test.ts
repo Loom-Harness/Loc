@@ -57,7 +57,7 @@ async function file(platform: Platform, suffix: string, repo?: string): Promise<
 
 describe("a routed `T?` entity return answers its miss as the find-absence 404", () => {
   it("node: refuses null before projecting it", async () => {
-    const routes = await file("node", "http/a-routes.ts");
+    const routes = await file("node", "/a/routes.ts");
     expect(routes).toContain("const __found = x;");
     expect(routes).toContain('if (__found == null) throw new AggregateNotFoundError("not_found");');
     expect(routes).toContain("orders.toWire(__found)");
@@ -112,7 +112,7 @@ system S {
   deployable d { platform: node, contexts: [Orders], dataSources: [s], serves: A, port: 5001 }
 }
 `);
-    const routes = [...files].find(([k]) => k.endsWith("http/a-routes.ts"))![1];
+    const routes = [...files].find(([k]) => k.endsWith("/a/routes.ts"))![1];
     expect(routes).not.toContain("__found");
   });
 });

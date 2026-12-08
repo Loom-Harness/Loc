@@ -41,11 +41,11 @@ The contract mounts under `/api/<aggregate-plural>`; CRUD routes are derived fro
 ::: tabs backend
 == node
 ```ts
-// http/index.ts — the api's aggregates each mount a sub-router under /api
+// host/app.ts — the api's aggregates each mount a sub-router under /api
 app.route("/api/orders", orderRoutes(new OrderRepository(db, events)));
 app.route("/api/realtime", realtimeRoutes());   // present only when a channel is declared
 
-// http/order.routes.ts — derived CRUD, one createRoute() per operation
+// <api>/order.routes.ts — derived CRUD, one createRoute() per operation
 createRoute({ method: "post", path: "/",      operationId: "createOrder", /* … */ });
 createRoute({ method: "get",  path: "/{id}",  operationId: "getOrder",    /* … */ });
 createRoute({ method: "get",  path: "/",      operationId: "listOrders",  /* … */ });
@@ -185,7 +185,7 @@ A handler that is the one catcher of its record is reached through one generated
 
 | backend | entry for `ShipOrder` | route call |
 |---|---|---|
-| node | `dispatchShipOrder(db, events, record, currentUser?)` in `http/<api>-routes.ts` | `await dispatchShipOrder(db, events, cmd)` |
+| node | `dispatchShipOrder(db, events, record, currentUser?)` in `<api>/routes.ts` | `await dispatchShipOrder(db, events, cmd)` |
 | .NET | the Mediator request `ShipOrderHandlerCommand`, fields in record order | `await _mediator.Send(new ShipOrderHandlerCommand(new OrderId(id), body.Carrier))` |
 | java | `OrderingDispatch.shipOrder(ShipOrder record)` on a `@Service` bean, with `record ShipOrder(OrderId id, String carrier)` | `orderingDispatch.shipOrder(new ShipOrder(new OrderId(id), body.carrier()))` |
 | python | `dispatch_ship_order(session, record, current_user=None)` with `@dataclass(frozen=True) class ShipOrder` in the handler module | `await dispatch_ship_order(session, ShipOrder(id=OrderId(id), carrier=body.carrier))` |
@@ -376,7 +376,7 @@ resource ordersState {
 ```
 
 ```sql
--- orders_svc/db/migrations/20260101000000_orders_initial.sql
+-- orders_svc/migrations/contexts/Orders/20260101000000_orders_initial.sql
 CREATE INDEX "orders_code_idx" ON "orders"."orders" ("code");
 CREATE INDEX "orders_status_code_idx" ON "orders"."orders" ("status", "code");
 ```
@@ -412,7 +412,7 @@ async def orders_create_order(body: object) -> OrderCreated:
 The `File` primitive is [chapter 4](04-type-system.md#file--a-stored-object-reference); the binding it needs is here. A deployable hosting a `File`-bearing aggregate must wire a `kind: objectStore` resource or it is `loom.file-field-needs-object-storage`. With one wired, the backend emits the store client plus the root-mounted upload/download routes:
 
 ```ts
-// orders_svc/http/index.ts
+// orders_svc/host/app.ts
 app.post("/files", async (c) => { /* multipart → ordersFiles$putBytes(key, bytes, contentType) */ });
 app.get("/files/:key", async (c) => { /* → ordersFiles$getBytes(key) */ });
 
@@ -521,7 +521,7 @@ A `delivery: broadcast` channel emits a **realtime SSE wire** on the backend —
 ::: tabs backend
 == node
 ```ts
-// http/realtime.ts — the carried event set becomes the UI-observable allow-list
+// host/realtime.ts — the carried event set becomes the UI-observable allow-list
 export const REALTIME_EVENT_TYPES: ReadonlySet<string> = new Set(["OrderPlaced", "OrderShipped"]);
 
 // realtimeTee wraps the event dispatcher so every dispatched carried event

@@ -138,7 +138,7 @@ The generated `update` operation lowers exactly like a hand-written one: a domai
 ::: tabs backend
 == node
 ```ts
-// domain/product.ts — operation update lowered to a method
+// <context>/product.ts — operation update lowered to a method
 public update(name: string, price: number): void {
   this._name = name;
   this._price = price;
@@ -146,7 +146,7 @@ public update(name: string, price: number): void {
 }
 ```
 ```ts
-// http/product.routes.ts — request schema is the writable update fields
+// <api>/product.routes.ts — request schema is the writable update fields
 const UpdateProductRequest = z.object({
   name: z.string(),
   price: z.number(),
@@ -191,18 +191,18 @@ The capability's `isDeleted` / `deletedAt` fields and its `!this.isDeleted` read
 ::: tabs backend
 == node
 ```ts
-// db/repositories/order-repository.ts — every read carries the capability filter
+// <context>/order.repository.ts — every read carries the capability filter
 const rootRows = await this.db.select().from(schema.orders)
   .where(not(eq(schema.orders.isDeleted, true)))
   .orderBy(orderBy).limit(pageSize).offset(offset);
 ```
 ```ts
-// domain/order.ts — the two operations
+// <context>/order.ts — the two operations
 public softDelete(): void { this._isDeleted = true; this._deletedAt = new Date(); }
 public restore(): void   { this._isDeleted = false; this._deletedAt = null; }
 ```
 ```sql
--- db/migrations/…_initial.sql — the capability fields are real columns
+-- migrations/…_initial.sql — the capability fields are real columns
 "is_deleted" BOOLEAN NOT NULL,
 "deleted_at" TIMESTAMP WITH TIME ZONE NULL,
 ```
@@ -488,7 +488,7 @@ if (!(currentUser.role === "staff")) throw new ForbiddenError("Forbidden: Staff(
 const products = new ProductRepository(db, events);
 const result = await products.pageCheapest(query.needle, __query.page, __query.pageSize, __query.sort, __query.dir);
 
-// db/repositories/product-repository.ts — a whitelisted `sort` wins, else the declared terms + `id`
+// <context>/product.repository.ts — a whitelisted `sort` wins, else the declared terms + `id`
 const orderBy = Object.hasOwn(sortColumns, sort)
   ? [dir === "desc" ? desc(sortColumns[sort]!) : asc(sortColumns[sort]!)]
   : [asc(schema.products.price), asc(schema.products.id)];

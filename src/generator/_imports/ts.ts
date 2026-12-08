@@ -116,6 +116,20 @@ export function tsSpecifier(module: string, fromFile: string | undefined): strin
   return rel.startsWith(".") ? rel : `./${rel}`;
 }
 
+/** A hand-written specifier naming a project-root module (`from "~/kernel/errors"`,
+ *  `import("~/orders/ids")`) spelled relative to the module's own path, as the
+ *  derived imports are: an emitter names a module by where it lives, never by
+ *  its distance from the importing file. */
+const HAND_ROOT_SPECIFIER = /(\bfrom\s+|\bimport\s*\(\s*|^import\s+)(["'])(~\/[^"']+)\2/gm;
+
+function relativizeHandSpecifiers(text: string, path: string | undefined): string {
+  if (!text.includes("~/")) return text;
+  return text.replace(
+    HAND_ROOT_SPECIFIER,
+    (_w, head: string, q: string, module: string) => `${head}${q}${tsSpecifier(module, path)}${q}`,
+  );
+}
+
 /** One imported binding, whatever position (value or type) references it. */
 const bindingKey = (s: ImportSymbol): string => `${s.module}|${s.name ?? ""}|${s.alias ?? ""}`;
 
@@ -283,7 +297,12 @@ export interface FinalizeTsOptions {
   /** Where the module is emitted (project-relative) — the base of every
    *  project-root specifier, and the module whose own symbols are bare. */
   readonly path?: string;
+  /** Names a virtual module (`~@ids`) as the project-root module it is for
+   *  a file at `path`; the backend's layout module supplies it. */
+  readonly resolve?: (module: string, path: string | undefined) => string;
 }
+
+const VIRTUAL_MODULE = /~@[a-z-]+(?:\/[A-Za-z0-9_$-]+)*/g;
 
 /**
  * Finalize one TypeScript module: spell every `ref()` marker, and write the
@@ -291,7 +310,13 @@ export interface FinalizeTsOptions {
  * import already provides — at its module's slot, or after the leading
  * imports.  Unused slots are removed.
  */
-export function finalizeTsModule(text: string, opts: FinalizeTsOptions = {}): string {
+export function finalizeTsModule(input: string, opts: FinalizeTsOptions = {}): string {
+  const resolve = opts.resolve;
+  const named =
+    resolve !== undefined && input.includes("~@")
+      ? input.replace(VIRTUAL_MODULE, (m) => resolve(m, opts.path))
+      : input;
+  const text = relativizeHandSpecifiers(named, opts.path);
   if (!hasMarkers(text) && !hasSlots(text)) return text;
   const where = opts.path ?? "<ts module>";
   const self = opts.path !== undefined ? `~/${opts.path.replace(/\.tsx?$/, "")}` : undefined;

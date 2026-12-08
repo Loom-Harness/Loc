@@ -70,7 +70,7 @@ describe("workflow factory call — positional and named are one create", () => 
 
   it("node: the positional create is constructed from a record and saved", async () => {
     const files = await generateSystemFiles(sys("node", "Survey.create(e.ticket, e.subject)"));
-    const wf = files.get("api/http/workflows.ts") ?? "";
+    const wf = files.get("api/host/workflows.ts") ?? "";
     expect(wf).toContain("const s = Survey.create({ ticket: e.ticket, note: e.subject });");
     expect(wf).toContain("await surveys.save(s);");
   });
@@ -83,7 +83,7 @@ describe("workflow factory call — positional and named are one create", () => 
       sys("node", NAMED, `let p = Poll.create(label: e.subject, ticket: e.ticket)`),
     );
     expect(differing(named, declared)).toStrictEqual([]);
-    const wf = declared.get("api/http/workflows.ts") ?? "";
+    const wf = declared.get("api/host/workflows.ts") ?? "";
     expect(wf).toContain("const p = Poll.create({ label: e.subject, ticket: e.ticket });");
     expect(wf).toContain("await polls.save(p);");
   });
@@ -144,7 +144,7 @@ describe("unit-test factory call — positional and named are one create", () =>
 
   it("node: the test builds the factory's input record", async () => {
     const files = await generateSystemFiles(unit("node", `Order.create("a", 2)`));
-    expect(files.get("api/domain/order.test.ts")).toContain(
+    expect(files.get("api/desk/order.test.ts")).toContain(
       'const o = Order.create({ code: "a", qty: 2 });',
     );
   });

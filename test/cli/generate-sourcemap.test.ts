@@ -60,7 +60,7 @@ describe("ddd generate system --sourcemap (CLI wiring)", () => {
       encoding: "utf8",
     });
 
-    const mapPath = path.join(outDir, "hono_api", "domain", "order.ts.map");
+    const mapPath = path.join(outDir, "hono_api", "orders", "order.ts.map");
     expect(fs.existsSync(mapPath), `${mapPath} not written`).toBe(true);
     const v3 = JSON.parse(fs.readFileSync(mapPath, "utf8")) as {
       version: number;
@@ -74,7 +74,7 @@ describe("ddd generate system --sourcemap (CLI wiring)", () => {
     expect(v3.sources).toContain(dddPath);
     expect(v3.sourcesContent).toBeUndefined();
 
-    const tsContent = fs.readFileSync(path.join(outDir, "hono_api", "domain", "order.ts"), "utf8");
+    const tsContent = fs.readFileSync(path.join(outDir, "hono_api", "orders", "order.ts"), "utf8");
     expect(tsContent.endsWith("//# sourceMappingURL=order.ts.map\n")).toBe(true);
   });
 
@@ -92,7 +92,7 @@ describe("ddd generate system --sourcemap (CLI wiring)", () => {
     });
 
     const inlined = JSON.parse(
-      fs.readFileSync(path.join(fat, "hono_api", "domain", "order.ts.map"), "utf8"),
+      fs.readFileSync(path.join(fat, "hono_api", "orders", "order.ts.map"), "utf8"),
     ) as { sources: string[]; sourcesContent: string[] };
     expect(inlined.sourcesContent[inlined.sources.indexOf(dddPath)]).toBe(SOURCE);
 

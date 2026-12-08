@@ -1,6 +1,6 @@
 // Realtime SSE wire (channels.md, Part I): events carried by a
 // `delivery: broadcast` channel stream to connected browsers.  The Hono
-// backend emits `http/realtime.ts` (REALTIME_EVENT_TYPES + publishRealtime +
+// backend emits `host/realtime.ts` (REALTIME_EVENT_TYPES + publishRealtime +
 // realtimeTee + GET /realtime/events via streamSSE) and createApp wraps its
 // default dispatcher in the tee; the React generator emits the matching
 // `src/api/realtime.ts` EventSource client when the targeted backend is
@@ -19,9 +19,9 @@ async function generate(file: string): Promise<Map<string, string>> {
 }
 
 describe("realtime SSE wire — Hono (delivery: broadcast)", () => {
-  it("emits http/realtime.ts with the event-type set, the tee, and the SSE route", async () => {
+  it("emits host/realtime.ts with the event-type set, the tee, and the SSE route", async () => {
     const files = await generate("test/fixtures/dispatch-sample.ddd");
-    const rt = files.get("http/realtime.ts") ?? "";
+    const rt = files.get("host/realtime.ts") ?? "";
     expect(rt).toContain(
       'export const REALTIME_EVENT_TYPES: ReadonlySet<string> = new Set(["OrderPlaced", "ShipmentRequested"]);',
     );
@@ -37,7 +37,7 @@ describe("realtime SSE wire — Hono (delivery: broadcast)", () => {
 
   it("createApp tees its default dispatcher and mounts /realtime", async () => {
     const files = await generate("test/fixtures/dispatch-sample.ddd");
-    const idx = files.get("http/index.ts") ?? "";
+    const idx = files.get("host/app.ts") ?? "";
     expect(idx).toContain('import { realtimeRoutes, realtimeTee } from "./realtime";');
     expect(idx).toContain(
       "events: DomainEventDispatcher = realtimeTee(createInProcessDispatcher(db, { isolateReactorFailures: true })),",
@@ -47,13 +47,13 @@ describe("realtime SSE wire — Hono (delivery: broadcast)", () => {
 
   it("a durable broadcast channel composes outbox → tee → in-process (relay included)", async () => {
     const files = await generate("test/fixtures/outbox-sample.ddd");
-    expect(files.get("http/index.ts") ?? "").toContain(
+    expect(files.get("host/app.ts") ?? "").toContain(
       "events: DomainEventDispatcher = createOutboxDispatcher(db, realtimeTee(createInProcessDispatcher(db, { isolateReactorFailures: true }))),",
     );
     // The relay's inner dispatcher rides through the tee too, so relayed
     // (durable) events also reach connected SSE subscribers.
-    const boot = files.get("boot.ts") ?? "";
-    expect(boot).toContain('import { realtimeTee } from "./http/realtime";');
+    const boot = files.get("host/boot.ts") ?? "";
+    expect(boot).toContain('import { realtimeTee } from "./realtime";');
     expect(boot).toContain("const inProcessEvents = realtimeTee(createInProcessDispatcher(db));");
     expect(boot).toContain(
       "const stopOutboxRelay = startOutboxRelay(db, (handle) => realtimeTee(createInProcessDispatcher(handle)));",
@@ -62,8 +62,8 @@ describe("realtime SSE wire — Hono (delivery: broadcast)", () => {
 
   it("a project with no broadcast channel keeps the wire-free output", async () => {
     const files = await generate("examples/sales.ddd");
-    expect(files.has("http/realtime.ts")).toBe(false);
-    const idx = files.get("http/index.ts") ?? "";
+    expect(files.has("host/realtime.ts")).toBe(false);
+    const idx = files.get("host/app.ts") ?? "";
     expect(idx).not.toContain("realtimeTee");
     expect(idx).not.toContain("/realtime");
   });
@@ -110,7 +110,7 @@ system TenantRealtime {
 describe("realtime rooms — Hono (tenant-scoped delivery)", () => {
   async function backendRealtime(source: string): Promise<string> {
     const files = await generateSystemFiles(source);
-    const key = [...files.keys()].find((k) => k.endsWith("backend/http/realtime.ts"));
+    const key = [...files.keys()].find((k) => k.endsWith("backend/host/realtime.ts"));
     expect(key, "backend realtime.ts emitted").toBeTruthy();
     return files.get(key ?? "") ?? "";
   }
@@ -129,7 +129,7 @@ describe("realtime rooms — Hono (tenant-scoped delivery)", () => {
     expect(rt).toContain('OrderPlaced: ["order"],');
     // The tenant room key comes from the ambient principal at publish and the
     // verified principal at connect.
-    expect(rt).toContain('import { requestContext } from "../obs/als";');
+    expect(rt).toContain('import { requestContext } from "../platform/obs/als";');
     expect(rt).toContain("const rooms = new Map<string, Set<Subscriber>>();");
     expect(rt).toContain("function ambientTenant(): string | undefined {");
     expect(rt).toContain(
@@ -241,7 +241,7 @@ describe("realtime SSE client — React", () => {
     );
     expect(client).toContain("return () => source.close();");
     // The backend side of the same system carries the wire.
-    expect([...files.keys()].some((k) => k.endsWith("backend/http/realtime.ts"))).toBe(true);
+    expect([...files.keys()].some((k) => k.endsWith("backend/host/realtime.ts"))).toBe(true);
   });
 
   it("emits no client when the system has no broadcast channel", async () => {
@@ -249,7 +249,7 @@ describe("realtime SSE client — React", () => {
       REALTIME_SYSTEM.replace("delivery: broadcast", "delivery: queue"),
     );
     expect([...files.keys()].some((k) => k.endsWith("/src/api/realtime.ts"))).toBe(false);
-    expect([...files.keys()].some((k) => k.endsWith("/http/realtime.ts"))).toBe(false);
+    expect([...files.keys()].some((k) => k.endsWith("/host/realtime.ts"))).toBe(false);
   });
 });
 

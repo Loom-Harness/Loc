@@ -91,31 +91,28 @@ function block(src: string, start: string, end: string): string {
 describe("node — a widened list read runs its own retrieval", () => {
   it("the handler's `all(C) ignoring softDeletable` drops the conjunct; the plain read keeps it", async () => {
     const files = await gen(SOFT, "node");
-    const repo = file(files, "db/repositories/order-repository.ts");
+    const repo = file(files, "/order.repository.ts");
     expect(block(repo, "async runFindAllByBigIgnoringSoftDeletable(", "\n  }\n")).toContain(
       ".where(bigCriterion())",
     );
     expect(block(repo, "async runFindAllByBig(", "\n  }\n")).toContain(
       ".where(and(bigCriterion(), orderScope()))",
     );
-    const routes = file(files, "http/sApi-routes.ts");
+    const routes = file(files, "/s-api/routes.ts");
     expect(routes).toContain("const xs = await orders.runFindAllByBigIgnoringSoftDeletable();");
     expect(routes).toContain("const xs = await orders.runFindAllByBig();");
   });
 
   it("a paged handler over `all(C) ignoring *` pages its own unscoped find", async () => {
     const files = await gen(SOFT, "node");
-    const repo = file(files, "db/repositories/order-repository.ts");
+    const repo = file(files, "/order.repository.ts");
     const paged = block(repo, "async findAllByBigIgnoringAll(", "\n  }\n");
     expect(paged).toContain(".where(bigCriterion())");
     expect(paged).not.toContain("orderScope");
   });
 
   it("MikroORM switches the bypassed filter off on the widened retrieval only", async () => {
-    const repo = file(
-      await gen(SOFT, "node { persistence: mikroorm }"),
-      "db/repositories/order-repository.ts",
-    );
+    const repo = file(await gen(SOFT, "node { persistence: mikroorm }"), "/order.repository.ts");
     expect(block(repo, "async runFindAllByBigIgnoringSoftDeletable(", "\n  }\n")).toContain(
       'filters: { "softDeletable": false }',
     );
@@ -130,7 +127,7 @@ describe("node — a widened list read runs its own retrieval", () => {
     expect(embedded).not.toBe(SOFT);
     const repo = file(
       await gen(embedded, "node { persistence: mikroorm }"),
-      "db/repositories/order-repository.ts",
+      "/order.repository.ts",
     );
     expect(block(repo, "async runFindAllByBigIgnoringSoftDeletable(", "\n  }\n")).toContain(
       'filters: { "softDeletable": false }',
@@ -140,10 +137,10 @@ describe("node — a widened list read runs its own retrieval", () => {
 
   it("`let x = find(C) ignoring …` in a workflow / handler calls the widened method", async () => {
     const files = await gen(SOFT, "node");
-    expect(file(files, "http/workflows.ts")).toContain(
+    expect(file(files, "host/workflows.ts")).toContain(
       "const j = await orders.findFirstByCodeIgnoringSoftDeletable(c);",
     );
-    const routes = file(files, "http/sApi-routes.ts");
+    const routes = file(files, "/s-api/routes.ts");
     expect(routes).toContain("const j = await orders.findFirstByCodeIgnoringSoftDeletable(c);");
     expect(routes).toContain("const m = await orders.findByIdIgnoringAll(");
   });
@@ -450,12 +447,12 @@ system S {
 describe("domainService — a widened list read runs its own retrieval, on every backend", () => {
   it("node: the service calls the widened retrievals, which drop the bypassed filter", async () => {
     const files = await gen(SERVICE, "node");
-    const svc = file(files, "domain/services.ts");
+    const svc = file(files, "/c/services.ts");
     expect(svc).toContain("const xs = (await orders.runFindAllByBigIgnoringSoftDeletable(min));");
     expect(svc).toContain("(await orders.runFindAllByBigIgnoringSoftDeletable(min))).length > 0");
     expect(svc).toContain("const ys = (await orders.runRecentIgnoringAll());");
     expect(svc).toContain("const zs = (await orders.runFindAllByBig(min));");
-    const repo = file(files, "db/repositories/order-repository.ts");
+    const repo = file(files, "/order.repository.ts");
     expect(block(repo, "async runFindAllByBigIgnoringSoftDeletable(", "\n  }\n")).toContain(
       ".where(bigCriterion(min))",
     );

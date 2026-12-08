@@ -29,6 +29,7 @@ import {
   stampInsertCall,
   stampUpdateCall,
 } from "./emit/audit-stamp.js";
+import { aggregateModule, authModule, barrel, NODE_MODULES, obsModule } from "./layout.js";
 import { findParamBindings, pagedEnvelopeLiteral, pagedLocalNames } from "./paged-locals.js";
 import { synthProjectionFinds } from "./projection-finds.js";
 import {
@@ -371,8 +372,8 @@ export function buildEmbeddedRepositoryFile(
   if (voOrEnumReferenced.length > 0) {
     const anyValue = voOrEnumReferenced.some(isValueUsed);
     voOrEnumImportLine = anyValue
-      ? `import { ${voOrEnumReferenced.map((n) => (isValueUsed(n) ? n : `type ${n}`)).join(", ")} } from "../../domain/value-objects";`
-      : `import type { ${voOrEnumReferenced.join(", ")} } from "../../domain/value-objects";`;
+      ? `import { ${voOrEnumReferenced.map((n) => (isValueUsed(n) ? n : `type ${n}`)).join(", ")} } from "${barrel("value-objects")}";`
+      : `import type { ${voOrEnumReferenced.join(", ")} } from "${barrel("value-objects")}";`;
   }
   const partNames = agg.parts.map((p) => p.name);
   const domainImports = [agg.name, ...partNames].join(", ");
@@ -388,21 +389,21 @@ export function buildEmbeddedRepositoryFile(
     /\bAnyPgColumn\b/.test(spellMarkers(bodyScan)) &&
       `import type { AnyPgColumn } from "drizzle-orm/pg-core";`,
     drizzleImportLine(renderedBody),
-    `import * as schema from "../schema";`,
+    `import * as schema from "${barrel("schema")}";`,
     scopeImportLine(agg, bodyScan),
-    repoUsesUser && tsImportSlot("~/auth/user-types"),
-    `import { ${domainImports} } from "../../domain/${N.stem(agg.name)}";`,
+    repoUsesUser && tsImportSlot(authModule("user-types")),
+    `import { ${domainImports} } from "${aggregateModule(agg.name)}";`,
     voOrEnumImportLine,
-    `import * as Ids from "../../domain/ids";`,
-    tsImportSlot("~/domain/errors", { order: ["AggregateNotFoundError", "ConcurrencyError"] }),
-    `import type { DomainEventDispatcher } from "../../domain/events";`,
+    `import * as Ids from "${barrel("ids")}";`,
+    tsImportSlot(NODE_MODULES.errors, { order: ["AggregateNotFoundError", "ConcurrencyError"] }),
+    `import type { DomainEventDispatcher } from "${barrel("events")}";`,
     audited && stampImportLine(agg, { update: true }),
     // A principal-referencing WRITE scope binds the ambient accessor in the
     // `getById` pre-guard (a principal read filter lives in the scope helper), so
     // key off the emitted body (F2-ADP-5).
     /\brequireCurrentUser\(/.test(bodyScan) &&
-      `import { requireCurrentUser } from "../../auth/middleware";`,
-    `import { requestLog } from "../../obs/als";`,
+      `import { requireCurrentUser } from "${authModule("middleware")}";`,
+    `import { requestLog } from "${obsModule("als")}";`,
     "",
     `type Db = ${TT.NodePgDatabase}<typeof schema>;`,
     "",

@@ -298,7 +298,7 @@ describe("broker auth — kafka (SASL/PLAIN)", () => {
 
   it("parses the URL userinfo into kafkajs SASL config (hono driver)", async () => {
     const files = await generateSystemFiles(KAFKA);
-    const channels = files.get("sales_api/http/channels.ts") ?? "";
+    const channels = files.get("sales_api/host/channels.ts") ?? "";
     expect(channels).toContain('mechanism: "plain" as const');
     expect(channels).toContain("username: decodeURIComponent(userinfo.slice(0, colon))");
     // Credential-less URLs keep sasl undefined — the pre-auth contract.

@@ -2,8 +2,7 @@ import { EmissionSink } from "../../util/emission-sink.js";
 import { assertNoMarkers } from "../_imports/symbol.js";
 import { assertNoSlots, finalizeTsModule } from "../_imports/ts.js";
 
-const finalize = (path: string, content: string): string =>
-  /\.tsx?$/.test(path) ? finalizeTsModule(content, { path }) : content;
+type Resolve = (module: string, path: string | undefined) => string;
 
 /**
  * The node backend's output map: the write-once `EmissionSink`, with every
@@ -13,12 +12,26 @@ const finalize = (path: string, content: string): string =>
  * specifiers.  Readers that need the final text read it back with `get`.
  */
 export class TsOutputMap extends EmissionSink {
+  /** `resolve` names the layout's virtual modules (`~@ids`) for each file. */
+  private readonly resolve: Resolve | undefined;
+
+  constructor(label: string, resolve?: Resolve) {
+    super(label);
+    this.resolve = resolve;
+  }
+
+  private finalize(path: string, content: string): string {
+    return /\.tsx?$/.test(path)
+      ? finalizeTsModule(content, { path, ...(this.resolve ? { resolve: this.resolve } : {}) })
+      : content;
+  }
+
   override set(path: string, content: string): this {
-    return super.set(path, finalize(path, content));
+    return super.set(path, this.finalize(path, content));
   }
 
   override replace(path: string, content: string): this {
-    return super.replace(path, finalize(path, content));
+    return super.replace(path, this.finalize(path, content));
   }
 
   /** Fail closed: no emitted file may carry an unresolved marker or slot. */

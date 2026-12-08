@@ -1,5 +1,5 @@
 // A `transactional` workflow on `platform: node { persistence: mikroorm }`
-// emitted drizzle's `db.transaction(async (tx) => …)` into `http/workflows.ts`
+// emitted drizzle's `db.transaction(async (tx) => …)` into `host/workflows.ts`
 // — but the handle there is a MikroORM EntityManager, which has no
 // `transaction` (TS2551 on every mikro + transactional-workflow project).  The
 // workflow wrapper now rides the adapter's transaction seam (`txWrapperCall`,
@@ -53,8 +53,8 @@ system MikroWf {
 
 async function workflowsTs(platform: string): Promise<string> {
   const files = await generateSystemFiles(src(platform));
-  const f = [...files].find(([p]) => p.endsWith("d/http/workflows.ts"))?.[1];
-  expect(f, "no http/workflows.ts emitted").toBeDefined();
+  const f = [...files].find(([p]) => p.endsWith("d/host/workflows.ts"))?.[1];
+  expect(f, "no host/workflows.ts emitted").toBeDefined();
   return f!;
 }
 

@@ -36,7 +36,7 @@ The implicit `id` is a branded/strongly-typed key (`guid` → UUID), the root ge
 ::: tabs backend
 == node
 ```ts
-// db/schema.ts — every context is its own Postgres schema
+// <context>/schema.ts — every context is its own Postgres schema
 export const ordersSchema = pgSchema("orders");
 export const orders = ordersSchema.table("orders", {
   id: uuid("id").primaryKey(),
@@ -45,7 +45,7 @@ export const orders = ordersSchema.table("orders", {
 });
 ```
 ```ts
-// domain/ids.ts — id is a branded string, minted by newOrderId()
+// <context>/ids.ts — id is a branded string, minted by newOrderId()
 export type OrderId = string & { readonly __brand: "OrderId" };
 export const newOrderId = (): OrderId => uuidv7() as OrderId;
 ```
@@ -116,7 +116,7 @@ context Orders {
 ::: tabs backend
 == node
 ```ts
-// domain/value-objects.ts — readonly fields, no setters
+// <context>/value-objects.ts — readonly fields, no setters
 export class Money {
   readonly amount: number;
   readonly currency: Currency;
@@ -127,7 +127,7 @@ export class Money {
 }
 ```
 ```ts
-// db/schema.ts — flattened, prefixed onto the owner's table
+// <context>/schema.ts — flattened, prefixed onto the owner's table
 total_amount: numeric("total_amount").notNull(),
 total_currency: currencyEnum("total_currency").notNull(),
 ```
@@ -208,7 +208,7 @@ context Orders {
 ::: tabs backend
 == node
 ```ts
-// db/schema.ts — child table, FK to parent, cascade + index
+// <context>/schema.ts — child table, FK to parent, cascade + index
 export const lines = ordersSchema.table("lines", {
   id: uuid("id").primaryKey(),
   parentId: uuid("order_id").notNull().references(() => orders.id, { onDelete: "cascade" }),
@@ -219,7 +219,7 @@ export const lines = ordersSchema.table("lines", {
 }));
 ```
 ```ts
-// domain/order.ts — the check lowers to an invariant on Line's ctor
+// <context>/order.ts — the check lowers to an invariant on Line's ctor
 private _assertInvariants(): void {
   if (!(this._qty > 0)) throw new DomainError("Invalid value");
 }
@@ -309,7 +309,7 @@ context Orders {
 ::: tabs backend
 == node
 ```ts
-// domain/events.ts — interface + a "type" tag + the context union
+// <context>/events.ts — interface + a "type" tag + the context union
 export interface OrderPlaced {
   readonly type: "OrderPlaced";
   readonly orderId: string;
@@ -366,12 +366,12 @@ context Orders {
 ::: tabs backend
 == node
 ```ts
-// domain/value-objects.ts — const object + literal-union type
+// <context>/value-objects.ts — const object + literal-union type
 export const Region = { EU: "EU", US: "US", UK: "UK" } as const;
 export type Region = "EU" | "US" | "UK";
 ```
 ```ts
-// db/schema.ts — bare members re-quoted into the column's value tuple
+// <context>/schema.ts — bare members re-quoted into the column's value tuple
 export const regionValues = ["EU", "US", "UK"] as const;
 // …and the column itself, TEXT with the literal union kept on the TS side:
 //   region: text("region", { enum: regionValues }).notNull(),
@@ -460,7 +460,7 @@ The default surfaces in the input DTO (the field becomes optional, defaulting se
 ::: tabs backend
 == node
 ```ts
-// http/order.routes.ts — default lands on the zod input schema
+// <api>/order.routes.ts — default lands on the zod input schema
 const CreateOrderRequest = z.object({
   reference: z.string(),
   note: z.string().default("pending"),
@@ -468,7 +468,7 @@ const CreateOrderRequest = z.object({
 });
 ```
 ```ts
-// domain/order.ts — and the factory coalesces it
+// <context>/order.ts — and the factory coalesces it
 static create(input: { reference: string; note?: string; /* … */ }): Order {
   return new Order({ id: Ids.newOrderId(), reference: input.reference, note: input.note ?? "pending", /* … */ });
 }
@@ -561,7 +561,7 @@ aggregate Claim with crudish {
 ```
 
 ```ts
-// generated: api/domain/claim.ts (node; the other four backends are the same shape)
+// generated: api/<context>/claim.ts (node; the other four backends are the same shape)
 public approve(): void {
   if (!(this._status === ClaimStatus.UnderReview)) throw new DomainError("Business rule violated");
   this._status = ClaimStatus.Approved;       // immutable ≠ unassignable
@@ -600,7 +600,7 @@ The **create input** drops `managed` / `token` / `internal` (`createdAt`, `versi
 ::: tabs backend
 == node
 ```ts
-// domain/order.ts — create takes only the client-writable fields;
+// <context>/order.ts — create takes only the client-writable fields;
 // managed/token/internal are seeded server-side
 static create(input: { reference: string; /* total, currency, note? */ slug: string; couponCode: string; email: string }): Order {
   return new Order({
@@ -643,7 +643,7 @@ The **read projection** drops `secret` and `internal` (`couponCode`, `internalSc
 ::: tabs backend
 == node
 ```ts
-// db/repositories/order-repository.ts — toWire() omits couponCode + internalScore
+// <context>/order.repository.ts — toWire() omits couponCode + internalScore
 toWire(root: Order): unknown {
   return { id: root.id as string, reference: root.reference, /* total, currency, note */
            slug: root.slug, createdAt: (root.createdAt as Date).toISOString().replace(/\.?0+Z$/, "Z"),
@@ -743,7 +743,7 @@ CREATE UNIQUE INDEX "orders_reference_uq" ON "orders"."orders" ("reference");
 ::: tabs backend
 == node
 ```ts
-// http/index.ts — the app-level error boundary
+// host/app.ts — the app-level error boundary
 if (err && typeof err === "object" && (((err as { code?: string }).code ?? (err as { cause?: { code?: string } }).cause?.code) === "23505")) {
   recordDomainFault("disallowed");
   return problem(409, "Conflict", "A record with these values already exists.");
@@ -804,7 +804,7 @@ The generated `inspect` renders `email` as `<redacted>` while other fields show 
 ::: tabs backend
 == node
 ```ts
-// domain/order.ts (excerpt of the inspect getter)
+// <context>/order.ts (excerpt of the inspect getter)
 get inspect(): string {
   return "Order(" + "id: " + String(this._id) + ", "
        + "reference: " + "'" + this._reference + "'" + ", "

@@ -256,7 +256,7 @@ describe("projection comprehension — validation gates", () => {
 describe("projection comprehension — Hono emission", () => {
   it("emits a `/projections/<name>` route reading through the synthesised repo find + join map", async () => {
     const files = await generateSystemFiles(SYS("node"));
-    const qp = [...files.entries()].find(([p]) => p.endsWith("http/query-projections.ts"))?.[1];
+    const qp = [...files.entries()].find(([p]) => p.endsWith("host/query-projections.ts"))?.[1];
     expect(qp, "query-projections file emitted").toBeDefined();
     // Route + response schema.
     expect(qp).toContain(`path: "/orders_view"`);
@@ -273,7 +273,7 @@ describe("projection comprehension — Hono emission", () => {
     expect(qp).toContain("const __j0 = customerById.get(r.customerId as string);");
     expect(qp).toContain("customerName: __j0 === undefined ? null : __j0.name");
     // The synthesised find lands on the Order repository.
-    const repo = [...files.entries()].find(([p]) => p.endsWith("order-repository.ts"))?.[1];
+    const repo = [...files.entries()].find(([p]) => p.endsWith("/order.repository.ts"))?.[1];
     expect(repo).toContain("async ordersView(): Promise<Order[]>");
   });
 

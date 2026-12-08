@@ -46,8 +46,8 @@ system Acme {
 describe("hono drizzle schema — id columns are uuid, matching the migration", () => {
   it("aggregate PK, the `X id` reference, and the containment FK all use uuid()", async () => {
     const files = await generateSystemFiles(SRC);
-    const schema = [...files.entries()].find(([p]) => p.endsWith("db/schema.ts"))?.[1];
-    expect(schema, "db/schema.ts").toBeDefined();
+    const schema = [...files.entries()].find(([p]) => p.endsWith("/s/schema.ts"))?.[1];
+    expect(schema, "s/schema.ts").toBeDefined();
     // Aggregate PK.
     expect(schema).toContain('id: uuid("id").primaryKey()');
     // `owner: Engineer id` reference field.

@@ -40,7 +40,7 @@ describe("typescript generator — single-result read hydrates in place", () => 
   it("does NOT re-fetch via findById; hydrates from the selected row", async () => {
     const files = await generateBackendFiles(SRC, "node");
 
-    const warehouses = method(files.get("db/repositories/warehouse-repository.ts")!, "findByCode");
+    const warehouses = method(files.get("inventory/warehouse.repository.ts")!, "findByCode");
     // The redundant re-fetch is gone.
     expect(warehouses).not.toContain("await this.findById(rootRows[0]!.id");
     // The row in hand is hydrated directly, and its containment is bulk-loaded
@@ -50,7 +50,7 @@ describe("typescript generator — single-result read hydrates in place", () => 
     expect(warehouses).toContain('find: "findByCode", rows: 1');
 
     // A child-less aggregate becomes a single query (no rootIds / bulk-load).
-    const skus = method(files.get("db/repositories/sku-repository.ts")!, "findByName");
+    const skus = method(files.get("inventory/sku.repository.ts")!, "findByName");
     expect(skus).not.toContain("await this.findById(rootRows[0]!.id");
     expect(skus).toMatch(/const result = Sku\._rehydrate\(\{[\s\S]*rootRows\[0\]!/);
     expect(skus).not.toContain("const rootIds");

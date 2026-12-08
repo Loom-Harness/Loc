@@ -15,6 +15,7 @@
 
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../../_helpers/generate.js";
+import { nodeFile } from "../../_helpers/node-layout.js";
 
 const SOURCE = `
 system M {
@@ -45,8 +46,8 @@ system M {
 describe("scalar-collection columns round-trip on drizzle", () => {
   it("hydrates money[]/decimal[] elements and leaves int[]/string[] bare", async () => {
     const files = await generateSystemFiles(SOURCE);
-    const repo = files.get("d/db/repositories/cart-repository.ts")!;
-    const schema = files.get("d/db/schema.ts")!;
+    const repo = nodeFile(files, "d/db/repositories/cart-repository.ts")!;
+    const schema = nodeFile(files, "d/db/schema.ts")!;
     // The column really is a numeric array — the premise of the whole fix.
     expect(schema).toContain('prices: numeric("prices", { precision: 19, scale: 4 }).array()');
 

@@ -103,7 +103,7 @@ const BOOTS: Record<string, { env: string; tool?: string; readyMs: number; boot:
     readyMs: 90_000,
     boot: async (appDir, pg, port) => {
       installGeneratedProject(appDir, { timeout: 180_000 });
-      return spawn("npx", ["tsx", "index.ts"], {
+      return spawn("npx", ["tsx", "host/index.ts"], {
         cwd: appDir,
         env: {
           ...process.env,

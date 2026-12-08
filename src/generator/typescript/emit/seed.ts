@@ -38,6 +38,7 @@ import {
   usedAggregates,
 } from "../../_persistence/seed-datasets.js";
 import { renderSeedRowInsert } from "../../sql-pg.js";
+import { aggregateModule, barrel, NODE_FILES, NODE_MODULES, repositoryModule } from "../layout.js";
 import { renderTsExpr } from "../render-expr.js";
 import { refsTsSymbol, TT } from "../ts-symbols.js";
 
@@ -149,10 +150,10 @@ function emitSeeds(
     ...enumPool(ctx).map((e) => e.name),
   ];
   out.set(
-    "db/seed.ts",
+    NODE_FILES.seed,
     backend.renderFile(body, callLines, usedAggregates(datasets, seedable), voEnumNames),
   );
-  out.set("db/seed-cli.ts", backend.renderCli());
+  out.set(NODE_FILES.seedCli, backend.renderCli());
 }
 
 /** Render one `async function seed<Dataset>(db, requested)`. */
@@ -240,13 +241,11 @@ function renderSeedFile(
     usesDecimal && `import Decimal from "decimal.js";`,
     `import { sql } from "drizzle-orm";`,
     `import type { NodePgDatabase } from "drizzle-orm/node-postgres";`,
-    `import * as schema from "./schema";`,
-    `import { NoopDomainEventDispatcher } from "../domain/events";`,
-    ...aggs.map((a) => `import { ${a} } from "../domain/${lowerFirst(a)}";`),
-    ...aggs.map(
-      (a) => `import { ${a}Repository } from "./repositories/${lowerFirst(a)}-repository";`,
-    ),
-    voEnum.length > 0 && `import { ${voEnum.join(", ")} } from "../domain/value-objects";`,
+    `import * as schema from "${barrel("schema")}";`,
+    `import { NoopDomainEventDispatcher } from "${barrel("events")}";`,
+    ...aggs.map((a) => `import { ${a} } from "${aggregateModule(a)}";`),
+    ...aggs.map((a) => `import { ${a}Repository } from "${repositoryModule(a)}";`),
+    voEnum.length > 0 && `import { ${voEnum.join(", ")} } from "${barrel("value-objects")}";`,
   );
 
   return (
@@ -304,8 +303,8 @@ function renderSeedCliFile(): string {
       "// Auto-generated.  Do not edit by hand.",
       `import { drizzle } from "drizzle-orm/node-postgres";`,
       `import pg from "pg";`,
-      `import * as schema from "./schema";`,
-      `import { runSeeds } from "./seed";`,
+      `import * as schema from "${barrel("schema")}";`,
+      `import { runSeeds } from "${NODE_MODULES.seed}";`,
       "",
       "// Standalone seeding (`npm run db:seed`) — the server boot path calls",
       "// the exported `runSeeds(db)` from boot.ts instead, after migrations.",
@@ -351,12 +350,10 @@ function renderMikroSeedFile(
     "// Auto-generated.  Do not edit by hand.",
     usesDecimal && `import Decimal from "decimal.js";`,
     `import { EntityManager } from "@mikro-orm/postgresql";`,
-    `import { NoopDomainEventDispatcher } from "../domain/events";`,
-    ...aggs.map((a) => `import { ${a} } from "../domain/${lowerFirst(a)}";`),
-    ...aggs.map(
-      (a) => `import { ${a}Repository } from "./repositories/${lowerFirst(a)}-repository";`,
-    ),
-    voEnum.length > 0 && `import { ${voEnum.join(", ")} } from "../domain/value-objects";`,
+    `import { NoopDomainEventDispatcher } from "${barrel("events")}";`,
+    ...aggs.map((a) => `import { ${a} } from "${aggregateModule(a)}";`),
+    ...aggs.map((a) => `import { ${a}Repository } from "${repositoryModule(a)}";`),
+    voEnum.length > 0 && `import { ${voEnum.join(", ")} } from "${barrel("value-objects")}";`,
   );
 
   return (
@@ -406,8 +403,8 @@ function renderMikroSeedCliFile(): string {
     lines(
       "// Auto-generated.  Do not edit by hand.",
       `import { MikroORM } from "@mikro-orm/postgresql";`,
-      `import mikroConfig from "../mikro-orm.config";`,
-      `import { runSeeds } from "./seed";`,
+      `import mikroConfig from "${NODE_MODULES.mikroConfig}";`,
+      `import { runSeeds } from "${NODE_MODULES.seed}";`,
       "",
       "// Standalone seeding (`npm run db:seed`) — the server boot path calls",
       "// the exported `runSeeds(db)` from boot.ts instead, after migrations.",

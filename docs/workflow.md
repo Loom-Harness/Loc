@@ -391,7 +391,7 @@ POST /api/workflows/open_account  {"owner": "…", "number": "A-1"}   → 200 "0
 POST /api/workflows/transfer      {"fromAccount": "…", "toAccount": "…", "amount": 30} → 200 70
 ```
 
-Generated (node, `http/workflows.ts`):
+Generated (node, `host/workflows.ts`):
 
 ```ts
 responses: { 200: { description: "OK", content: { "application/json": { schema: z.number().int().openapi({ format: "int32" }) } } }, … },
@@ -692,7 +692,7 @@ workflow ReadTwice {
 ```
 
 ```ts
-// node — http/workflows.ts: the repositories of the aggregates the body changes
+// node — host/workflows.ts: the repositories of the aggregates the body changes
 // read through its own copies (`ownCopyAggregates`)
 const orders = ownCopies(new OrderRepository(db, events), (row): row is Order => row instanceof Order);
 const first = await orders.findById(o);           // kept
@@ -718,7 +718,7 @@ workflow DeleteThenRead {
 ```
 
 ```ts
-// node — http/workflows.ts
+// node — host/workflows.ts
 orders.forget(gone.id);                                  // reads as absent from here on
 __writes.push(async (tx) => { await new OrderRepository(tx, __deferred).delete(gone.id); });
 ```
@@ -771,7 +771,7 @@ workflow Pay {
 ```
 
 ```ts
-// node — http/workflows.ts (`workflowRun`): each step records itself on the run
+// node — host/workflows.ts (`workflowRun`): each step records itself on the run
 const __stepRun1 = await db.transaction(async (__stepTx1) => {
   await dispatchCredit(__stepTx1, __stepEvents1, { acct: acct, n: 1 });
   return await advanceRun(__stepTx1, __run, { step: "first", undo: { acct } });
@@ -780,7 +780,7 @@ settleRun(__run, __stepRun1);
 // …
 // the undo is a module function the request and the sweep both run
 async function undoPayFirst(db, events, run, inputs: { acct: Ids.AccountId }) { … retreatRun(tx, run, "first") … }
-// boot.ts
+// host/boot.ts
 const stopRunSweep = startRunSweep(db, events);
 ```
 
@@ -959,8 +959,8 @@ source generator.
 ### Hono (TypeScript + Drizzle)
 
 ```
-http/workflows.ts             — POST /workflows/<snake_workflow> per workflow
-http/index.ts                 — mounts the workflows router under /workflows
+host/workflows.ts             — POST /workflows/<snake_workflow> per workflow
+host/app.ts                   — mounts the workflows router under /workflows
 ```
 
 A plain workflow's handler reads through repositories on the request's `db`

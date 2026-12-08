@@ -537,7 +537,8 @@ describe("translateBreakpoint — column round trip over examples/showcase.ddd",
     // "admin"` guard, four fine regions -> two distinct columns).
     let found: { genFile: string; genLine: number } | undefined;
     for (const genFile of Object.keys(map.files)) {
-      if (!/domain\/.*\.ts$/.test(genFile)) continue;
+      // A node aggregate file sits in its context's folder (`api/catalog/<agg>.ts`).
+      if (!/^api\/(catalog|builds|people)\/[a-z]\w*\.ts$/.test(genFile)) continue;
       const byLine = new Map<number, Set<number>>();
       for (const r of map.files[genFile]!) {
         if (!r.targetCol) continue;
@@ -555,7 +556,7 @@ describe("translateBreakpoint — column round trip over examples/showcase.ddd",
     }
     expect(
       found,
-      "expected some domain/*.ts line with >=2 distinct targetCol starts",
+      "expected some aggregate .ts line with >=2 distinct targetCol starts",
     ).toBeDefined();
     const { genFile, genLine } = found!;
 

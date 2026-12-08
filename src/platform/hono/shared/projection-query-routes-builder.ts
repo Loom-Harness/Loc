@@ -8,6 +8,12 @@ import {
   mikroBypassedFilters,
   whereToMikroFilter,
 } from "../../../generator/typescript/emit/mikroorm.js";
+import {
+  authModule,
+  barrel,
+  NODE_MODULES,
+  repositoryModule,
+} from "../../../generator/typescript/layout.js";
 import { TS_NUMERIC } from "../../../generator/typescript/numeric-codec.js";
 import {
   isInstantWireType,
@@ -293,12 +299,14 @@ export function buildQueryProjectionsFile(
   const lines: string[] = [];
   lines.push("// Auto-generated.  Do not edit by hand.");
   lines.push(`import { OpenAPIHono, createRoute, z } from "@hono/zod-openapi";`);
-  lines.push(`import { frameworkProblemBody, newApp, problemParams } from "./problem-details";`);
+  lines.push(
+    `import { frameworkProblemBody, newApp, problemParams } from "${NODE_MODULES.problemDetails}";`,
+  );
   lines.push(`import { HTTPException } from "hono/http-exception";`);
   lines.push(
-    `import { DomainError, AggregateNotFoundError, ForbiddenError, ExternHandlerError } from "../domain/errors";`,
+    `import { DomainError, AggregateNotFoundError, ForbiddenError, ExternHandlerError } from "${NODE_MODULES.errors}";`,
   );
-  lines.push(`import { type DomainEventDispatcher } from "../domain/events";`);
+  lines.push(`import { type DomainEventDispatcher } from "${barrel("events")}";`);
   if (usingMikro) {
     // The direct-table shapes need the Row entity classes + `raw`; the
     // repository-sourced shape needs neither.  Both are body-scan-gated below.
@@ -317,23 +325,21 @@ export function buildQueryProjectionsFile(
   if (!usingMikro) {
     lines.push(
       schemaAsValue
-        ? `import * as schema from "../db/schema";`
-        : `import type * as schema from "../db/schema";`,
+        ? `import * as schema from "${barrel("schema")}";`
+        : `import type * as schema from "${barrel("schema")}";`,
     );
     if (rawDrizzleOps.size > 0) {
       lines.push(`import { ${[...rawDrizzleOps].sort().join(", ")} } from "drizzle-orm";`);
     }
     if (scopeFns.size > 0) {
-      const scopeImport = `import { ${[...scopeFns].sort().join(", ")} } from "../db/read-scopes";`;
+      const scopeImport = `import { ${[...scopeFns].sort().join(", ")} } from "${barrel("read-scopes")}";`;
       lines.push(scopeImport);
     }
   }
   if (anyMoneyAggregate(projections)) lines.push(`import Decimal from "decimal.js";`);
-  lines.push(tsImportSlot("~/domain/ids"));
+  lines.push(tsImportSlot(barrel("ids")));
   for (const aggName of [...allAggs].sort()) {
-    lines.push(
-      `import { ${aggName}Repository } from "../db/repositories/${N.stem(aggName)}-repository";`,
-    );
+    lines.push(`import { ${aggName}Repository } from "${repositoryModule(aggName)}";`);
   }
   // Resolve through the POOLS, then keep only what these projections actually
   // REACH — the second half is what was missing, and `loom-ir.ts` states it as
@@ -363,7 +369,7 @@ export function buildQueryProjectionsFile(
     .filter((e) => reachable.enums.has(e.name))
     .map((e) => e.name);
   if (vos.length + enums.length > 0) {
-    lines.push(`import { ${[...vos, ...enums].join(", ")} } from "../domain/value-objects";`);
+    lines.push(`import { ${[...vos, ...enums].join(", ")} } from "${barrel("value-objects")}";`);
   }
   lines.push("");
   if (anyIntegralAggregate(projections)) lines.push(...INT_WIRE_HELPER);
@@ -494,8 +500,8 @@ export function buildQueryProjectionsFile(
   const withPrincipal = (body: string): string =>
     /\brequireCurrentUser\(/.test(body)
       ? body.replace(
-          `import { type DomainEventDispatcher } from "../domain/events";`,
-          `import { type DomainEventDispatcher } from "../domain/events";\nimport { requireCurrentUser } from "../auth/middleware";`,
+          `import { type DomainEventDispatcher } from "${barrel("events")}";`,
+          `import { type DomainEventDispatcher } from "${barrel("events")}";\nimport { requireCurrentUser } from "${authModule("middleware")}";`,
         )
       : body;
   // An `X id` / `guid` parameter's query schema is the shared `UuidString`
@@ -503,8 +509,8 @@ export function buildQueryProjectionsFile(
   const withUuid = (body: string): string =>
     /\bUuidString\b/.test(body)
       ? body.replace(
-          `import { frameworkProblemBody, newApp, problemParams } from "./problem-details";`,
-          `import { UuidString, frameworkProblemBody, newApp, problemParams } from "./problem-details";`,
+          `import { frameworkProblemBody, newApp, problemParams } from "${NODE_MODULES.problemDetails}";`,
+          `import { UuidString, frameworkProblemBody, newApp, problemParams } from "${NODE_MODULES.problemDetails}";`,
         )
       : body;
   const file = withUuid(withPrincipal(lines.join("\n")));
@@ -524,7 +530,7 @@ export function buildQueryProjectionsFile(
   const extra: string[] = [];
   if (/(?<!\.)\braw\(/.test(file)) extra.push(`import { raw } from "@mikro-orm/core";`);
   if (rowClasses.length > 0)
-    extra.push(`import { ${rowClasses.join(", ")} } from "../db/entities";`);
+    extra.push(`import { ${rowClasses.join(", ")} } from "${barrel("entities")}";`);
   if (extra.length === 0) return `${file}\n`;
   // Splice after the EntityManager import, keeping the import block contiguous.
   const marker = `import { EntityManager } from "@mikro-orm/postgresql";`;
@@ -606,7 +612,7 @@ function emitQueryProjectionRoute(
     [...joinContracts.values()].some((c) => c.gate !== undefined || c.masks.length > 0);
   if (usesUser || gate || producerPolicy) {
     out.push(
-      `    const currentUser = (httpCtx as unknown as { get(k: "currentUser"): import("../auth/user-types").User }).get("currentUser");`,
+      `    const currentUser = (httpCtx as unknown as { get(k: "currentUser"): import("${authModule("user-types")}").User }).get("currentUser");`,
     );
   }
   if (gate) {

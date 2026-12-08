@@ -1,5 +1,5 @@
 // `npm run db:migrate` in a generated node project runs the generated
-// migration runner (`db/migrate-cli.ts` → `db/migrate.ts`), the one the boot
+// migration runner (`platform/migrate-cli.ts` → `platform/migrate.ts`), the one the boot
 // path calls.  `drizzle-kit migrate` wraps every pending file in one
 // transaction, so it fails on a `-- migrate:no-transaction` file — the
 // `CREATE INDEX CONCURRENTLY` unit a chain emits when a generation adds an
@@ -27,7 +27,7 @@ async function generateEvolved(): Promise<Map<string, string>> {
 }
 
 describe("node `db:migrate` runs the generated migration runner", () => {
-  it("wires `db:migrate` to `tsx db/migrate-cli.ts`, never to drizzle-kit migrate", async () => {
+  it("wires `db:migrate` to `tsx platform/migrate-cli.ts`, never to drizzle-kit migrate", async () => {
     const files = await generateEvolved();
     // The chain does hold a non-transactional unit — the case drizzle-kit fails on.
     const concurrent = [...files.keys()].find((p) => p.endsWith("_concurrent.sql"));
@@ -38,7 +38,7 @@ describe("node `db:migrate` runs the generated migration runner", () => {
       scripts: Record<string, string>;
       devDependencies: Record<string, string>;
     };
-    expect(pkg.scripts["db:migrate"]).toBe("tsx db/migrate-cli.ts");
+    expect(pkg.scripts["db:migrate"]).toBe("tsx platform/migrate-cli.ts");
     expect(Object.values(pkg.scripts)).not.toContain("drizzle-kit migrate");
     // tsx runs it; drizzle-kit stays for the introspection scripts.
     expect(pkg.devDependencies.tsx).toBeDefined();
@@ -47,16 +47,18 @@ describe("node `db:migrate` runs the generated migration runner", () => {
 
   it("the entry opens a pool from DATABASE_URL and calls the boot runner's migrate()", async () => {
     const files = await generateEvolved();
-    const cli = files.get("api/db/migrate-cli.ts");
+    const cli = files.get("api/platform/migrate-cli.ts");
     expect(cli).toBeDefined();
     expect(cli).toContain(`import { migrate } from "./migrate";`);
     expect(cli).toContain("new pg.Pool({ connectionString: process.env.DATABASE_URL })");
-    expect(cli).toContain(`await migrate(drizzle(pool), { migrationsFolder: "./db/migrations" });`);
+    expect(cli).toContain(`await migrate(drizzle(pool), { migrationsFolder: "./migrations" });`);
     expect(cli).toContain("await pool.end();");
     // A failure exits non-zero, so a deploy step running it stops.
     expect(cli).toContain("process.exitCode = 1;");
     // Boot uses the same runner and the same folder.
-    expect(files.get("api/index.ts")).toContain(`import { migrate } from "./db/migrate";`);
-    expect(files.get("api/index.ts")).toContain(`migrationsFolder: "./db/migrations"`);
+    expect(files.get("api/host/index.ts")).toContain(
+      `import { migrate } from "../platform/migrate";`,
+    );
+    expect(files.get("api/host/index.ts")).toContain(`migrationsFolder: "./migrations"`);
   });
 });

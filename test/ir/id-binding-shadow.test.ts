@@ -216,7 +216,7 @@ system FindShadow {
   deployable honoApi { platform: node contexts: [Work] dataSources: [workState] serves: WorkApi port: 3000 }
 }
 `);
-    const repo = files.get("hono_api/db/repositories/workOrder-repository.ts");
+    const repo = files.get("hono_api/work/workOrder.repository.ts");
     expect(repo).toBeDefined();
     // The predicate compares the DECLARED column to the parameter…
     expect(repo).toContain("schema.workOrders.title, id)");

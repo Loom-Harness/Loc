@@ -23,6 +23,7 @@
 import { describe, expect, it } from "vitest";
 import { scopeFn } from "../../_helpers/drizzle-scope.js";
 import { generateSystemFiles } from "../../_helpers/index.js";
+import { nodeFile } from "../../_helpers/node-layout.js";
 
 // TPH is a HOSTED capability — `validateInheritanceStorage` reports
 // `loom.tph-backend-unsupported` when no TPH-capable backend deployable hosts
@@ -72,7 +73,7 @@ const hierarchy = (criterionBody: string): string => `
 describe("TPH × capability filter (Hono/Drizzle)", () => {
   it("a criterion reading a BASE-declared field still emits its predicate", async () => {
     const files = await gen(hierarchy("!this.retired"));
-    const repo = files.get("db/repositories/car-repository.ts") ?? "";
+    const repo = nodeFile(files, "db/repositories/car-repository.ts") ?? "";
     expect(repo, "concrete repository emitted").not.toEqual("");
     // The criterion body is rendered into Car's scope helper, and `retired`
     // must be typed `bool` for the boolean-column path to accept it.  Before the
@@ -87,12 +88,12 @@ describe("TPH × capability filter (Hono/Drizzle)", () => {
 
   it("the predicate targets the shared TPH table, not the subtype's own plural", async () => {
     const files = await gen(hierarchy("this.doors > 0"));
-    const repo = files.get("db/repositories/car-repository.ts") ?? "";
+    const repo = nodeFile(files, "db/repositories/car-repository.ts") ?? "";
     expect(repo, "concrete repository emitted").not.toEqual("");
     // `schema.cars` is not exported by the generated schema at all under TPH —
     // the hierarchy has ONE table, `vehicles`.
     expect(repo, "no read references a subtype table object").not.toContain("schema.cars");
-    const schema = files.get("db/schema.ts") ?? "";
+    const schema = nodeFile(files, "db/schema.ts") ?? "";
     expect(schema, "the schema exports the shared base table").toContain("export const vehicles");
     expect(schema, "and exports no subtype table").not.toContain("export const cars");
   });
@@ -141,7 +142,7 @@ describe("TPH × capability filter (Hono/Drizzle)", () => {
       ["d/db/repositories/car-repository.ts", "cars"],
       ["d/db/repositories/truck-repository.ts", "trucks"],
     ] as const) {
-      const repo = files.get(file) ?? "";
+      const repo = nodeFile(files, file) ?? "";
       expect(repo, `${file} emitted`).not.toEqual("");
       const fn = `${table.slice(0, -1)}Scope`;
       expect(repo, `${file} reads through its scope helper`).toContain(`${fn}()`);
@@ -154,7 +155,7 @@ describe("TPH × capability filter (Hono/Drizzle)", () => {
 
   it("the polymorphic base reader applies each concrete's filter, guarded by its kind", async () => {
     const files = await gen(hierarchy("!this.retired"));
-    const base = files.get("db/repositories/vehicle-repository.ts") ?? "";
+    const base = nodeFile(files, "db/repositories/vehicle-repository.ts") ?? "";
     expect(base, "base reader emitted").not.toEqual("");
     // One select over the shared table per read …
     const reads = base.match(/\.from\(schema\.vehicles\)[^;]*;/g) ?? [];
@@ -181,7 +182,7 @@ describe("TPH × capability filter (Hono/Drizzle)", () => {
     }`,
     );
     const files = await gen(src);
-    const proj = files.get("http/query-projections.ts") ?? "";
+    const proj = files.get("host/query-projections.ts") ?? "";
     expect(proj, "query projections emitted").not.toEqual("");
     expect(proj, "the count reads through the polymorphic scope helper").toContain(
       "vehicleScope()",

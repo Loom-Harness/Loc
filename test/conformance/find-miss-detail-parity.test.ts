@@ -122,7 +122,7 @@ const SITES: Record<string, Site> = {
   // ── node ────────────────────────────────────────────────────────────────
   "node `getBy`": {
     platform: "node",
-    file: "db/repositories/order-repository.ts",
+    file: "/order.repository.ts",
     anchor: "async getByCode(",
     end: "\n  async ",
     raises: ['if (rootRows.length === 0) throw new AggregateNotFoundError("not_found");'],
@@ -132,7 +132,7 @@ const SITES: Record<string, Site> = {
   // which runs the handler body, so the miss is raised there.
   "node `find(C)`": {
     platform: "node",
-    file: "http/c-dispatch.ts",
+    file: "/c/dispatch.ts",
     anchor: "export async function dispatchGetOrderByStatusQuery(",
     end: "\n}",
     raises: ["if (x === null) {", 'throw new AggregateNotFoundError("not_found");'],
@@ -234,8 +234,8 @@ describe("a predicate-read miss answers the canonical `not_found` token, all fiv
   // said `"not found"`.  This says what the matrix cannot: the two arms of ONE
   // service agree, and they agree on the token.
   it("node's repository arm and its route arm spell the one 404 class the one way", async () => {
-    const repo = await fileOf("node", "db/repositories/order-repository.ts");
-    const routes = await fileOf("node", "http/c-dispatch.ts");
+    const repo = await fileOf("node", "/order.repository.ts");
+    const routes = await fileOf("node", "/c/dispatch.ts");
     expect(repo).toContain('throw new AggregateNotFoundError("not_found");');
     expect(routes).toContain('throw new AggregateNotFoundError("not_found");');
     expect(repo, "node repository spells the token with a space").not.toContain(
@@ -276,7 +276,7 @@ describe("a predicate-read miss answers the canonical `not_found` token, all fiv
   // per-route pins; this is only the non-collapse assertion.)
   it("each backend still emits the by-id SENTENCE beside the predicate-miss TOKEN", async () => {
     const byId: Array<[string, string, string]> = [
-      ["node", "db/repositories/order-repository.ts", "`Order ${id} not found`"],
+      ["node", "/order.repository.ts", "`Order ${id} not found`"],
       ["dotnet", "Api/OrdersController.cs", '$"Order {id} not found"'],
       ["java", "features/orders/OrderService.java", '"Order " + id + " not found"'],
       ["python", "db/repositories/order_repository.py", 'f"Order {id} not found"'],

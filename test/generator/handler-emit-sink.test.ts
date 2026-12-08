@@ -62,8 +62,8 @@ function inOrder(src: string, needles: string[]): void {
 
 describe("an `emit` in a commandHandler goes to a declared, dispatched sink", () => {
   it("node: declares `workflowEvents`, pushes, then dispatches", () => {
-    const routes = file("api/http/a-routes.ts");
-    expect(routes).toContain('import type * as Events from "../domain/events";');
+    const routes = file("api/a/routes.ts");
+    expect(routes).toContain('import type * as Events from "../host/events";');
     // The handler runs in one transaction: its answer is built inside it and
     // the collected events go out after the commit.
     inOrder(routes, [

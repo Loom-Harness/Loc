@@ -107,7 +107,7 @@ describe("return match — lowering tags each arm", () => {
 
 describe("return match — every backend answers the arm's own variant", () => {
   it("node: a tagged `return` per arm", async () => {
-    const ticket = find(await files("node"), "domain/ticket.ts");
+    const ticket = find(await files("node"), "desk/ticket.ts");
     const close = body(ticket, "public close(");
     expect(close).toContain('return { type: "Rejected", ...(({ reason: this._title })) };');
     expect(close).toContain('return { type: "Repaired", ...(({ notes: notes })) };');
@@ -176,7 +176,7 @@ describe("return match — every backend answers the arm's own variant", () => {
   });
 
   it("domain services answer each arm's own variant", async () => {
-    const node = find(await files("node", SERVICE), "domain/services.ts");
+    const node = find(await files("node", SERVICE), "desk/services.ts");
     expect(body(node, "triage(")).toContain(
       'return { type: "Rejected", ...(({ reason: notes })) };',
     );

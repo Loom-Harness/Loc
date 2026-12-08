@@ -57,7 +57,7 @@ async function file(platform: string, suffix: string): Promise<string> {
 
 describe("node — a `money?` comparison is null-safe", () => {
   it("`x == null` / `x != null` are plain null checks, never `x.eq(null)`", async () => {
-    const inv = await file("node", "domain/inv.ts");
+    const inv = await file("node", "/inv.ts");
     expect(inv).toContain("public hasFee(): boolean { return this._fee !== null; }");
     expect(inv).toContain("public noFee(): boolean { return this._fee === null; }");
     // A plain `money` vs the `null` literal — the shape that rendered
@@ -67,7 +67,7 @@ describe("node — a `money?` comparison is null-safe", () => {
   });
 
   it("a nullable side compares canonical text on either side, not `.eq` / `===`", async () => {
-    const inv = await file("node", "domain/inv.ts");
+    const inv = await file("node", "/inv.ts");
     expect(inv).toContain("return (this._fee)?.toString() === (this._subtotal).toString();");
     expect(inv).toContain("return (this._subtotal).toString() === (this._fee)?.toString();");
     expect(inv).toContain("return (this._fee)?.toString() === (x)?.toString();");
@@ -75,7 +75,7 @@ describe("node — a `money?` comparison is null-safe", () => {
   });
 
   it("an ordering on a `money?` dispatches through the Decimal method, false when absent", async () => {
-    const inv = await file("node", "domain/inv.ts");
+    const inv = await file("node", "/inv.ts");
     // An unguarded ordering against an absent side answers false (`?.` → `?? false`).
     expect(inv).toContain('return ((this._fee)?.gt(new Decimal("0")) ?? false);');
     // Behind `fee == null ||` the operand is narrowed to `money`: a plain call.
@@ -83,7 +83,7 @@ describe("node — a `money?` comparison is null-safe", () => {
   });
 
   it("`decimal?` (a JS number) keeps native strict equality", async () => {
-    const inv = await file("node", "domain/inv.ts");
+    const inv = await file("node", "/inv.ts");
     expect(inv).toContain("return r === this._rate;");
   });
 });

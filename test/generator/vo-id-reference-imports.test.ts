@@ -62,10 +62,10 @@ function systemWith(body: string): string {
 }
 
 describe("a value object holding a cross-aggregate reference imports its id type", () => {
-  it("node: `domain/value-objects.ts` imports the Ids namespace it references", async () => {
+  it("node: `docking/value-objects.ts` imports the Ids namespace it references", async () => {
     const src = fileEndingWith(
       await generateCorpusCase(FEATURE, "node"),
-      "domain/value-objects.ts",
+      "docking/value-objects.ts",
     );
     // The defect, stated as the thing that was missing.  Only type positions
     // reference it, so the derived import is type-only.
@@ -82,7 +82,7 @@ describe("a value object holding a cross-aggregate reference imports its id type
     // dead import into nearly every generated project (the corpus is almost
     // entirely scalar-only VOs).
     const files = await generateSystemFiles(systemWith("position: int\n        label: string"));
-    const src = fileEndingWith(files, "domain/value-objects.ts");
+    const src = fileEndingWith(files, "docking/value-objects.ts");
     expect(src).not.toContain("./ids");
   });
 
@@ -96,7 +96,7 @@ describe("a value object holding a cross-aggregate reference imports its id type
   ])("node: an id in %s alone drives the import", async (_label, body) => {
     const src = fileEndingWith(
       await generateSystemFiles(systemWith(body)),
-      "domain/value-objects.ts",
+      "docking/value-objects.ts",
     );
     expect(src).toContain('import type * as Ids from "./ids";');
     expect(src).toContain("Ids.ShipId");
@@ -138,7 +138,7 @@ describe("a value object holding a cross-aggregate reference imports its id type
     port: 4000
   }
 }`),
-      "domain/value-objects.ts",
+      "billing/value-objects.ts",
     );
     expect(src).toContain('import Decimal from "decimal.js";');
     expect(src).toContain("new Decimal(this.rate)");
@@ -152,7 +152,7 @@ describe("a value object holding a cross-aggregate reference imports its id type
       await generateSystemFiles(
         systemWith("position: int\n        invariant berthPositive: position > 0"),
       ),
-      "domain/value-objects.ts",
+      "docking/value-objects.ts",
     );
     expect(src).not.toContain("decimal.js");
     expect(src).not.toContain("./ids");

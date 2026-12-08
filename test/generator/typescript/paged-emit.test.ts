@@ -9,6 +9,7 @@
 
 import { describe, expect, it } from "vitest";
 import { generateBackendFiles } from "../../_helpers/generate.js";
+import { nodeFile } from "../../_helpers/node-layout.js";
 
 const SRC = `
   context Inventory {
@@ -24,7 +25,8 @@ const SRC = `
 
 describe("typescript generator — paged reads (P3b)", () => {
   it("emits a paged repository method: count + limit/offset + wrapped return", async () => {
-    const repo = (await generateBackendFiles(SRC, "node")).get(
+    const repo = nodeFile(
+      await generateBackendFiles(SRC, "node"),
       "db/repositories/warehouse-repository.ts",
     )!;
 
@@ -60,7 +62,8 @@ describe("typescript generator — paged reads (P3b)", () => {
   });
 
   it("threads the criterion into both the count and the page query", async () => {
-    const repo = (await generateBackendFiles(SRC, "node")).get(
+    const repo = nodeFile(
+      await generateBackendFiles(SRC, "node"),
       "db/repositories/warehouse-repository.ts",
     )!;
     expect(repo).toContain(
@@ -77,7 +80,7 @@ describe("typescript generator — paged reads (P3b)", () => {
   });
 
   it("emits a named <Agg>Paged response DTO + page/pageSize query + toWire mapping", async () => {
-    const routes = (await generateBackendFiles(SRC, "node")).get("http/warehouse.routes.ts")!;
+    const routes = nodeFile(await generateBackendFiles(SRC, "node"), "http/warehouse.routes.ts")!;
 
     // Named paged DTO wrapping the response items.
     expect(routes).toContain(

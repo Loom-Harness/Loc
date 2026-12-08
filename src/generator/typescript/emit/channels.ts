@@ -37,6 +37,7 @@ import { decodeField, type WireValueObjectFields } from "../../_channels/wire-co
 import { tsImportSlot } from "../../_imports/ts.js";
 import { freshName, TS_RUNTIME } from "../../_symbols/plan.js";
 import { tsEnvelopeInstant } from "../codec-spelling.js";
+import { authModule, barrel, obsModule } from "../layout.js";
 import { T, TT } from "../ts-symbols.js";
 import { TS_WIRE_DECODE } from "../wire-codec.js";
 
@@ -150,15 +151,15 @@ export function renderChannelsModule(
       decoderUsesDecimal ? 'import Decimal from "decimal.js";' : null,
       tsImportSlot("ioredis"),
       tsImportSlot("kafkajs"),
-      `import type { ${eventImports.join(", ")} } from "../domain/events";`,
-      tsImportSlot("~/domain/ids"),
+      `import type { ${eventImports.join(", ")} } from "${barrel("events")}";`,
+      tsImportSlot(barrel("ids")),
       domainValueImports.length > 0
-        ? `import { ${[...domainValueImports, ...domainTypeImports.map((n) => `type ${n}`)].join(", ")} } from "../domain/value-objects";`
+        ? `import { ${[...domainValueImports, ...domainTypeImports.map((n) => `type ${n}`)].join(", ")} } from "${barrel("value-objects")}";`
         : domainTypeImports.length > 0
-          ? `import type { ${domainTypeImports.join(", ")} } from "../domain/value-objects";`
+          ? `import type { ${domainTypeImports.join(", ")} } from "${barrel("value-objects")}";`
           : null,
-      tsImportSlot("~/auth/middleware"),
-      'import { baseLogger } from "../obs/log";',
+      tsImportSlot(authModule("middleware")),
+      `import { baseLogger } from "${obsModule("log")}";`,
       "",
       "/** CloudEvents 1.0 JSON envelope — the cross-backend wire contract",
       " * (loom envelope pin, src/util/channels.ts).  `id` doubles as the",

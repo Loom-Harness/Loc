@@ -169,8 +169,8 @@ function sorted(matches: IterableIterator<RegExpMatchArray>): number[] {
 
 describe("F10 — a workflow that reads declares the 404 it answers", () => {
   it("node", async () => {
-    expect(await statuses.node(/http\/workflows\.ts$/, "/spend")).toContain(404);
-    expect(await statuses.node(/http\/workflows\.ts$/, "/spend_by_ref")).toContain(404);
+    expect(await statuses.node(/host\/workflows\.ts$/, "/spend")).toContain(404);
+    expect(await statuses.node(/host\/workflows\.ts$/, "/spend_by_ref")).toContain(404);
   });
 
   it("python", async () => {
@@ -197,7 +197,7 @@ describe("F10 — a workflow that reads declares the 404 it answers", () => {
     // The half that makes the rung a predicate rather than a new constant.  If
     // this ever flips, the fix has traded an undeclared reachable status for a
     // declared unreachable one and the contract is no more honest than before.
-    expect(await statuses.node(/http\/workflows\.ts$/, "/jot")).not.toContain(404);
+    expect(await statuses.node(/host\/workflows\.ts$/, "/jot")).not.toContain(404);
     expect(await statuses.python(/workflows_routes\.py$/, "/jot")).not.toContain(404);
     expect(await statuses.dotnet(/WorkflowsController\.cs$/, "JotWorkflow(")).not.toContain(404);
     expect(await statuses.java("/api/workflows/jot")).not.toContain(404);
@@ -217,7 +217,7 @@ describe("F10 — a workflow that reads declares the 404 it answers", () => {
       ],
       ["/jot", "/api/workflows/jot", "/workflows/jot", "JotWorkflow("],
     ] as const) {
-      const node = (await statuses.node(/http\/workflows\.ts$/, nodePath)).filter((s) => s >= 400);
+      const node = (await statuses.node(/host\/workflows\.ts$/, nodePath)).filter((s) => s >= 400);
       const py = await statuses.python(/workflows_routes\.py$/, nodePath);
       const net = await statuses.dotnet(/WorkflowsController\.cs$/, netAttr);
       const java = await statuses.java(javaPath);
@@ -232,7 +232,7 @@ describe("F13 (runtime) — every backend ANSWERS the not-found rung on a miss",
   // These read the emitted `getBy` read, which is where the split once lived
   // (.NET's `FirstAsync` 500, elixir's `200 null`).
   it("node throws the shared carrier from the repository method", async () => {
-    const repo = await fileMatching(/wallet-repository\.ts$/);
+    const repo = await fileMatching(/\/wallet\.repository\.ts$/);
     expect(repo).toMatch(
       /async getByOwnerRef\([^)]*\)[\s\S]*?if \(rootRows\.length === 0\) throw new AggregateNotFoundError/,
     );
@@ -293,7 +293,7 @@ describe("F13 (runtime) — every backend ANSWERS the not-found rung on a miss",
 
 describe("F13 — a routed single-row read declares the 404 it answers", () => {
   it("node", async () => {
-    expect(await statuses.node(/nApi-routes\.ts$/, "/wallets/by_owner_ref")).toContain(404);
+    expect(await statuses.node(/\/n-api\/routes\.ts$/, "/wallets/by_owner_ref")).toContain(404);
   });
 
   it("python", async () => {
@@ -323,6 +323,8 @@ describe("F13 — a routed single-row read declares the 404 it answers", () => {
 
   it("an OPTIONAL read answered with `notFound` declares its 404 too", async () => {
     expect(await statuses.java("/api/wallets/wallets_maybe_by_ref")).toContain(404);
-    expect(await statuses.node(/nApi-routes\.ts$/, "/wallets/wallets_maybe_by_ref")).toContain(404);
+    expect(await statuses.node(/\/n-api\/routes\.ts$/, "/wallets/wallets_maybe_by_ref")).toContain(
+      404,
+    );
   });
 });

@@ -82,7 +82,7 @@ queryHandler OrderChangeCount(orderId: Order id): int {
 ::: tabs backend
 == node
 ```ts
-// http/order.routes.ts — the reader the history route and the handler share
+// <api>/order.routes.ts — the reader the history route and the handler share
 export async function readOrderHistory(db: NodePgDatabase<typeof schema>, repo: OrderRepository, id: string): Promise<AuditEntry[] | null> {
   const __target = await repo.findById(Ids.OrderId(id));
   if (!__target) return null;
@@ -189,7 +189,7 @@ queryHandler AccountEvents(id: Account id): AccountEvent paged {
 ```
 
 ```ts
-// db/repositories/account-repository.ts
+// <ctx>/account.repository.ts
 async readEventStream(id: Ids.AccountId, page: number, pageSize: number) {
   if (!(await this.findById(id))) return null;
   // count, then one page ordered by version; each row → eventStreamElement(…)
@@ -243,7 +243,7 @@ Each backend emits **one repository method per used (verb, tuple, `ignoring` sta
 ::: tabs backend
 == node
 ```ts
-// db/repositories/product-repository.ts
+// <context>/product.repository.ts
 async getBySku(sku: string): Promise<Product> {
   const rootRows = await this.db.select().from(schema.products).where(and(eq(schema.products.sku, sku), not(eq(schema.products.isDeleted, true)))).orderBy(asc(schema.products.id)).limit(1);
   if (rootRows.length === 0) throw new AggregateNotFoundError("not_found");
@@ -254,7 +254,7 @@ async getBySkuIgnoringAll(sku: string): Promise<Product> {
   const rootRows = await this.db.select().from(schema.products).where(eq(schema.products.sku, sku)).orderBy(asc(schema.products.id)).limit(1);
   // …
 }
-// http/workflows.ts — the call site
+// host/workflows.ts — the call site
 const p = await products.getBySku(sku);
 ```
 == dotnet
@@ -518,7 +518,7 @@ The reification target differs per backend — this is `HighValue` reified:
 ::: tabs backend
 == node
 ```ts
-// db/repositories/order-repository.ts — module-level predicate function
+// <context>/order.repository.ts — module-level predicate function
 const highValueCriterion = (min: Decimal) => gte(schema.orders.total, min);
 // …consumed by runBigActive / findAllByHighValue below
 ```
@@ -1186,7 +1186,7 @@ projection OrderBoard keyed by orderRef {
 ::: tabs backend
 == node
 ```ts
-// http/projections.ts — load-or-allocate the row by key, fold, upsert
+// host/projections.ts — load-or-allocate the row by key, fold, upsert
 export async function foldOrderConfirmedIntoOrderBoard(db, e: Events.OrderConfirmed): Promise<void> {
   const __key = e.orderRef;
   const state = (await loadOrderBoard(db, __key)) ?? { orderRef: __key };

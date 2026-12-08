@@ -58,7 +58,7 @@ system D2 {
  *  field, so its "region" is the `schema` block. */
 const SITES = {
   node: {
-    file: /\/domain\/a\.ts$/,
+    file: /\/d\/a\.ts$/,
     region: /static create\(input:[\s\S]*?\n {2}\}/,
   },
   python: {

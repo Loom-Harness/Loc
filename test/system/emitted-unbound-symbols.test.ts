@@ -13,12 +13,12 @@
 //
 //   * a `valueobject` holding an `X id` emits `domain/value-objects.ts` with
 //     ZERO import statements and `Ids.<Agg>Id` in its field types (TS2503).
-//   * a `user { … : X id? }` claim emits `Ids.` into `auth/user-types.ts` and
-//     `auth/oidc.ts`, also unimported — and on the typed backends the same
+//   * a `user { … : X id? }` claim emits `Ids.` into `platform/auth/user-types.ts` and
+//     `platform/auth/oidc.ts`, also unimported — and on the typed backends the same
 //     defect is a `CustomerId??` that is not valid C# and a java `cannot find
 //     symbol`.
 //   * a workflow whose state field is an enum emits `<Enum>Schema` into
-//     `http/workflows.ts`, a symbol defined nowhere in the tree (TS2304).
+//     `host/workflows.ts`, a symbol defined nowhere in the tree (TS2304).
 //
 // WHY THE CORPUS NEVER SAW THEM.  The sweep below runs the same scan over
 // every example the repo ships and reports zero names.  That is not the gate

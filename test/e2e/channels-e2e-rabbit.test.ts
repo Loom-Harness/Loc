@@ -42,7 +42,7 @@ const ENABLED = process.env.LOOM_CHANNELS_E2E_RABBIT === "1";
 // here as well as on the redis suite.  The channel below is `queue`/`work`, the
 // only shipped durable broker combo (SHIPPED_COMBOS.redis is
 // `broadcast/ephemeral` only), so on the producer `durableBrokerEvents` is
-// non-empty ⇒ `outboxRelay` is TRUE ⇒ the emitted `boot.ts` really does wire
+// non-empty ⇒ `outboxRelay` is TRUE ⇒ the emitted `host/boot.ts` really does wire
 //
 //   createApp(db, channelPublishTee(t, createOutboxDispatcher(db, inProcess)))
 //   startOutboxRelay(db, channelPublishTee(t, inProcess, { fromRelay: true }))
@@ -171,7 +171,7 @@ describe.skipIf(!ENABLED)(`rabbitmq queue semantics (channels-e2e, M-T4.4 slice 
     // Project-local tsx in a detached process group (see channels-e2e.test.ts
     // — the npx wrapper orphans the server; detached lets teardown kill the
     // whole tree).
-    const child = spawn(join(dir, "out", app, "node_modules/.bin/tsx"), ["index.ts"], {
+    const child = spawn(join(dir, "out", app, "node_modules/.bin/tsx"), ["host/index.ts"], {
       cwd: join(dir, "out", app),
       detached: true,
       env: {

@@ -39,7 +39,8 @@ escaped, and shipped models that used a refused name were rewritten.
     `JSON`, `Math`, `Object`, `String`, `Number`, `Symbol` (node).
   - **generated** — a generated module, type or member the model's types
     share a namespace with: the module files an aggregate of the name would
-    overwrite (`Errors`, `Events`, `Ids` on node and python; `Paging`,
+    overwrite (`Events`, `Ids` on node and python; `Bus`, `Dispatch`,
+    `Entities`, `Public`, `Schema`, `Services` on node; `Errors`, `Paging`,
     `RepositoryPorts`, `ValueObjects` on python); the runtime the events
     module declares beside every event (`DomainEvent` on node, python and
     Java; `DomainEventDispatcher` on node and python;

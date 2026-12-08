@@ -118,7 +118,7 @@ interface Subject {
 const errorStatuses: Record<string, (s: Subject) => Promise<number[]>> = {
   /** Hono: the `createRoute({ … responses: { … } })` block of the route. */
   async node({ method, path }) {
-    const src = await fileMatching(/rApi-routes\.ts$/);
+    const src = await fileMatching(/\/r-api\/routes\.ts$/);
     const at = src.search(new RegExp(`method: "${method}",\\n\\s+path: "${reEscape(path)}",`));
     expect(at, `node: no route for ${method} ${path}`).toBeGreaterThan(-1);
     const from = src.indexOf("responses: {", at);

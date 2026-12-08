@@ -151,7 +151,7 @@ describe.skipIf(!ENABLED)("kafka log semantics (M-T4.4 slice 4)", () => {
 
   const boot = (app: string, port: number, db: string): void => {
     // Detached process group so teardown can kill the whole tree.
-    const child = spawn(join(dir, "out", app, "node_modules/.bin/tsx"), ["index.ts"], {
+    const child = spawn(join(dir, "out", app, "node_modules/.bin/tsx"), ["host/index.ts"], {
       cwd: join(dir, "out", app),
       detached: true,
       env: {
@@ -423,7 +423,7 @@ describe.skipIf(!ENABLED)("kafka work queue: a late-joining group starts at earl
   let kafkaUrl: string;
 
   const boot = (app: string, port: number, db: string): void => {
-    const child = spawn(join(dir, "out", app, "node_modules/.bin/tsx"), ["index.ts"], {
+    const child = spawn(join(dir, "out", app, "node_modules/.bin/tsx"), ["host/index.ts"], {
       cwd: join(dir, "out", app),
       detached: true,
       env: {

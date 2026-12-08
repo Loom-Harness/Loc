@@ -62,7 +62,7 @@ system M {
 
 describe("MikroORM transactional outbox", () => {
   it("emits the _outbox Row EntitySchema and registers it for schema.update()", async () => {
-    const entities = (await emit(sys("mikroorm"))).get("api/db/entities.ts")!;
+    const entities = (await emit(sys("mikroorm"))).get("api/host/entities.ts")!;
     expect(entities).toContain("export class LoomOutboxRow {");
     expect(entities).toContain("new EntitySchema<LoomOutboxRow>({");
     expect(entities).toContain('tableName: "_outbox",');
@@ -80,10 +80,10 @@ describe("MikroORM transactional outbox", () => {
   it("maps the consumer inbox and claims in a transaction; the saga Row carries no marker", async () => {
     // MikroORM owns its schema through `schema.update()`, so the inbox table
     // must be an entity; the saga row holds only the declared state.
-    const entities = (await emit(sys("mikroorm"))).get("api/db/entities.ts")!;
+    const entities = (await emit(sys("mikroorm"))).get("api/host/entities.ts")!;
     expect(entities).toContain("export class OrderFulfillmentRow {");
     expect(entities).not.toContain("lastEventId");
-    const wf = (await emit(sys("mikroorm"))).get("api/http/workflows.ts")!;
+    const wf = (await emit(sys("mikroorm"))).get("api/host/workflows.ts")!;
     expect(wf).toContain(
       "const state = (await loadOrderFulfillment(db, __key)) ?? { orderId: __key, attempts: 0 };",
     );
@@ -91,10 +91,10 @@ describe("MikroORM transactional outbox", () => {
   });
 
   it("captures durable events on the EntityManager, not drizzle", async () => {
-    const wf = (await emit(sys("mikroorm"))).get("api/http/workflows.ts")!;
+    const wf = (await emit(sys("mikroorm"))).get("api/host/workflows.ts")!;
     expect(wf).toContain('import { EntityManager, LockMode } from "@mikro-orm/postgresql";');
     expect(wf).toContain('import { randomUUID } from "node:crypto";');
-    expect(wf).toMatch(/import \{[^}]*LoomOutboxRow[^}]*\} from "\.\.\/db\/entities";/);
+    expect(wf).toMatch(/import \{[^}]*LoomOutboxRow[^}]*\} from "\.\/entities";/);
     expect(wf).not.toContain('from "drizzle-orm"');
     expect(wf).toContain(
       'export const DURABLE_EVENT_TYPES: ReadonlySet<string> = new Set(["OrderPlaced"]);',
@@ -110,7 +110,7 @@ describe("MikroORM transactional outbox", () => {
   });
 
   it("drains undispatched rows oldest-first and threads the row id onto redelivery", async () => {
-    const wf = (await emit(sys("mikroorm"))).get("api/http/workflows.ts")!;
+    const wf = (await emit(sys("mikroorm"))).get("api/host/workflows.ts")!;
     expect(wf).toContain("export function startOutboxRelay(\n  db: EntityManager,");
     // A FRESH fork per drain — the relay outlives every request.
     expect(wf).toContain("const em = db.fork();");
@@ -136,29 +136,29 @@ describe("MikroORM transactional outbox", () => {
 
   it("wraps createApp's dispatcher and starts the relay at boot", async () => {
     const files = await emit(sys("mikroorm"));
-    const app = files.get("api/http/index.ts")!;
+    const app = files.get("api/host/app.ts")!;
     expect(app).toContain(
       'import { createInProcessDispatcher, createOutboxDispatcher, workflowsRoutes } from "./workflows";',
     );
     expect(app).toContain(
       "createOutboxDispatcher(db, createInProcessDispatcher(db, { isolateReactorFailures: true }))",
     );
-    const index = files.get("api/index.ts")!;
-    const boot = files.get("api/boot.ts")!;
+    const index = files.get("api/host/index.ts")!;
+    const boot = files.get("api/host/boot.ts")!;
     expect(boot).toContain(
-      'import { createInProcessDispatcher, createOutboxDispatcher, startOutboxRelay } from "./http/workflows";',
+      'import { createInProcessDispatcher, createOutboxDispatcher, startOutboxRelay } from "./workflows";',
     );
     expect(boot).toContain("const app = createApp(db, createOutboxDispatcher(db, requestEvents));");
     expect(boot).toContain("const stopOutboxRelay = startOutboxRelay(db, inProcessEvents);");
     expect(boot).toContain("stopOutboxRelay();");
     // …still on the mikro connection, not a pg pool.
     expect(index).toContain("const db = orm.em;");
-    expect(index).not.toContain('import * as schema from "./db/schema";');
+    expect(index).not.toContain('import * as schema from "./schema";');
   });
 
   it("leaves the drizzle adapter's outbox byte-identical", async () => {
     const files = await emit(sys("drizzle"));
-    const wf = files.get("api/http/workflows.ts")!;
+    const wf = files.get("api/host/workflows.ts")!;
     expect(wf).toContain("db: NodePgDatabase<typeof schema>,");
     expect(wf).toContain("if (rows.length > 0) await db.insert(schema.outbox).values(rows);");
     expect(wf).not.toContain("EntityManager");

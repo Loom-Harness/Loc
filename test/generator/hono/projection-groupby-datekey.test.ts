@@ -40,7 +40,7 @@ const KEY_SQL = "sql`date_trunc('day', ${schema.orders.placedAt})`";
 
 async function routes(): Promise<string> {
   const files = await generateBackendFiles(SRC, "node");
-  return files.get("http/query-projections.ts")!;
+  return files.get("host/query-projections.ts")!;
 }
 
 describe("hono grouped aggregation with a computed date key", () => {

@@ -29,19 +29,14 @@ import { lines } from "../../util/code-builder.js";
 import { resolveMarkers } from "../_imports/symbol.js";
 import { tsImportSlot } from "../_imports/ts.js";
 import { DOMAIN_NAMES } from "../_symbols/plan.js";
+import { aggregateModule, authModule, barrel } from "./layout.js";
 import { refsTsSymbol } from "./ts-symbols.js";
 
-const N = DOMAIN_NAMES.ts;
+const _N = DOMAIN_NAMES.ts;
 
-/** Pooled port file — a raw `out.set` domain-layer sibling of
- *  `domain/ids.ts`. */
-export const PORT_POOL_PATH = "domain/repository-ports.ts";
-/** Module specifier (extensionless) other DOMAIN files import the pooled
- *  ports by — `domain/services.ts` → `./repository-ports`. */
-export const PORT_POOL_DOMAIN_SPEC = "./repository-ports";
-/** Module specifier a `db/repositories/<agg>-repository.ts` imports the
- *  pooled ports by. */
-export const PORT_POOL_REPO_SPEC = "../../domain/repository-ports";
+/** The module every importer reads the repository ports by — its own
+ *  context's ports from inside a context, the host's outside one. */
+export const PORT_POOL_MODULE = barrel("repository-ports");
 
 /** The port interface name for an aggregate — distinct from the concrete
  *  `<Agg>Repository` class so the concrete file can import + `implements` it
@@ -51,10 +46,10 @@ export function repoPortName(aggName: string): string {
   return `${aggName}RepositoryPort`;
 }
 
-/** The `import type { <Agg>RepositoryPort } from "../../domain/repository-ports";`
+/** The `import type { <Agg>RepositoryPort } from …`
  *  line a concrete repository file adds so it can `implements` its port. */
 export function repoPortImportLine(aggName: string): string {
-  return `import type { ${repoPortName(aggName)} } from "${PORT_POOL_REPO_SPEC}";`;
+  return `import type { ${repoPortName(aggName)} } from "${PORT_POOL_MODULE}";`;
 }
 
 /** One aggregate's contribution to the pooled port file. */
@@ -137,13 +132,13 @@ export function renderRepositoryPortsFile(
     lines(
       "// Auto-generated.  Do not edit by hand.",
       "// Domain-owned repository ports (hexagonal architecture — audit S7).",
-      tsImportSlot("~/domain/ids"),
+      tsImportSlot(barrel("ids")),
       usesDecimal ? 'import type Decimal from "decimal.js";' : null,
-      tsImportSlot("~/auth/user-types"),
+      tsImportSlot(authModule("user-types")),
       voEnumNames.length > 0
-        ? `import type { ${voEnumNames.join(", ")} } from "./value-objects";`
+        ? `import type { ${voEnumNames.join(", ")} } from "${barrel("value-objects")}";`
         : null,
-      ...aggNames.map((n) => `import type { ${n} } from "./${N.stem(n)}";`),
+      ...aggNames.map((n) => `import type { ${n} } from "${aggregateModule(n)}";`),
       "",
       ...nonEmpty.flatMap((s) => [
         `export interface ${repoPortName(s.aggName)} {`,

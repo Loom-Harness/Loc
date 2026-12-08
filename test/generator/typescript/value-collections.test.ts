@@ -37,7 +37,7 @@ function findFile(files: Map<string, string>, pattern: RegExp): string {
 describe("value-object collection — child-table persistence (Hono)", () => {
   it("emits an id-less child table with the VO's flattened columns", async () => {
     const files = await generateBoth();
-    const schema = findFile(files, /db\/schema\.ts$/);
+    const schema = findFile(files, /api\/c\/schema\.ts$/);
     // No scalar text() fallback for the VO array …
     expect(schema).not.toMatch(/charges:\s*text\(/);
     // … a dedicated child table instead.
@@ -56,7 +56,7 @@ describe("value-object collection — child-table persistence (Hono)", () => {
 
   it("the repository loads child rows into the VO list and replaces them on save", async () => {
     const files = await generateBoth();
-    const repo = findFile(files, /order-repository\.ts$/);
+    const repo = findFile(files, /order\.repository\.ts$/);
     expect(repo).toMatch(
       /from\(schema\.orderCharges\)\.where\(eq\(schema\.orderCharges\.parentId, id\)\)\.orderBy\(schema\.orderCharges\.ordinal\)/,
     );
@@ -73,7 +73,7 @@ describe("value-object collection — child-table persistence (Hono)", () => {
 describe("value-object collection — migration (relational child table, all backends)", () => {
   it("the Hono migration creates the child table and drops the parent column", async () => {
     const files = await generateBoth();
-    const sql = findFile(files, /api\/db\/migrations\/.*\.sql$/);
+    const sql = findFile(files, /api\/migrations\/.*\.sql$/);
     expect(sql).toMatch(/CREATE TABLE "c"\."order_charges" \(/);
     expect(sql).toMatch(/"amount"\s+DECIMAL/i);
     expect(sql).toMatch(/PRIMARY KEY \("order_id", "ordinal"\)/);

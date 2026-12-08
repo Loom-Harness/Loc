@@ -89,7 +89,7 @@ describe("request hardening — reference fields are uuid-validated (F2/F3)", ()
   });
 
   it("node: the routed read's reference QUERY parameter is uuid-validated too (F3)", async () => {
-    const routes = await fileMatching(/fApi-routes\.ts$/);
+    const routes = await fileMatching(/\/f-api\/routes\.ts$/);
     expect(routes).toContain("request: { query: z.object({ order: UuidString }) },");
   });
 

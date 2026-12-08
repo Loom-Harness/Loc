@@ -93,10 +93,10 @@ const ROWS = [
     // One file per schema-emitting builder: routes, workflows, folded
     // projections, explicit handlers.
     files: [
-      "d/http/freightApi-routes.ts",
-      "d/http/projections.ts",
-      "d/http/shipment.routes.ts",
-      "d/http/workflows.ts",
+      "d/freight-api/routes.ts",
+      "d/freight-api/shipment.routes.ts",
+      "d/host/projections.ts",
+      "d/host/workflows.ts",
     ],
   },
   {

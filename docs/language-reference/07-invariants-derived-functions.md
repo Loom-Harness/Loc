@@ -29,7 +29,7 @@ The check is rendered as a guarded throw — `if (!(<pred>)) throw …` — carr
 ::: tabs backend
 == node
 ```ts
-// domain/order.ts
+// <context>/order.ts
 private _assertInvariants(): void {
   if (!(this._qty <= 1000)) throw new DomainError("At most 1000 items per order");
   if (!(this._taxRate >= 0)) throw new DomainError("Invalid value");
@@ -242,9 +242,9 @@ With `locales/en/Demo.json` holding `{ "Qty.rule.quantityPositive": "Quantity mu
 ::: tabs backend
 == node
 ```ts
-// domain/value-objects.ts
+// <context>/value-objects.ts
 if (!(this.value > 0)) throw new ValueObjectInvariantError("Qty", "Quantity must be positive", "Demo.Qty.rule.quantityPositive");
-// http/order.routes.ts — the DomainError arm
+// <api>/order.routes.ts — the DomainError arm
 return domainFloorProblem(c, err, 422, "Unprocessable Entity") ?? problem(422, "Unprocessable Entity", err.message);
 ```
 == dotnet
@@ -314,10 +314,10 @@ With `locales/en/Demo.json` holding `Account.rule.insufficientFunds` → "Insuff
 ::: tabs backend
 == node
 ```ts
-// domain/account.ts — the throw carries the rule's code and pointer
+// <context>/account.ts — the throw carries the rule's code and pointer
 if (!(this._balance >= amount)) throw new DomainError("Insufficient funds", "Demo.Account.rule.insufficientFunds", "");
 if (!(this._balance >= 0)) throw new DomainError("Balance cannot be negative", "Demo.Account.rule.balanceNonNegative", "/balance");
-// http/account.routes.ts — the DomainError arm (one serializer for both refusals)
+// <api>/account.routes.ts — the DomainError arm (one serializer for both refusals)
 return domainFloorProblem(c, err, 422, "Unprocessable Entity") ?? problem(422, "Unprocessable Entity", err.message);
 ```
 == dotnet
@@ -394,7 +394,7 @@ A non-private invariant is **also** projected to the request-validation layer th
 ::: tabs backend
 == node
 ```ts
-// http/order.routes.ts — Zod request schema; the code-point length is an explicit
+// <api>/order.routes.ts — Zod request schema; the code-point length is an explicit
 // refine plus the minLength the OpenAPI schema publishes
 const CreateOrderRequest = z.object({
   note: z.string().refine((s) => [...s].length >= 1).openapi({ minLength: 1 }),
@@ -472,14 +472,14 @@ Both rules appear in the domain floor; only the non-private one reaches the requ
 ::: tabs backend
 == node
 ```ts
-// domain/order.ts — BOTH invariants present in the floor
+// <context>/order.ts — BOTH invariants present in the floor
 private _assertInvariants(): void {
   if (!(this._qty >= 0)) throw new DomainError("Invalid value");
   if (!(this._taxRate >= 0)) throw new DomainError("Invalid value");
 }
 ```
 ```ts
-// http/order.routes.ts — the request schema carries ONLY the non-private rule
+// <api>/order.routes.ts — the request schema carries ONLY the non-private rule
 const CreateOrderRequest = z.object({
   qty: z.number().int(),      // no .min(0): the private rule is absent
   taxRate: z.number().min(0),
@@ -524,11 +524,11 @@ The guard is evaluated first; the predicate is only asserted when the guard is t
 ::: tabs backend
 == node
 ```ts
-// domain/order.ts
+// <context>/order.ts
 if ((this._taxRate > 0) && !([...this._note].length > 0)) throw new DomainError("Business rule violated");
 ```
 ```ts
-// http/order.routes.ts — the wire layer renders it as a Zod refine (implication form)
+// <api>/order.routes.ts — the wire layer renders it as a Zod refine (implication form)
 .refine((data: any) => !(data.taxRate > 0) || ([...data.note].length > 0), { path: ["note"], message: "Business rule violated" })
 ```
 == dotnet
@@ -607,12 +607,12 @@ Emitted as a read-only getter on the domain object **and** a member of the respo
 ::: tabs backend
 == node
 ```ts
-// domain/order.ts — getters, no backing field
+// <context>/order.ts — getters, no backing field
 get tax(): Decimal { return this._subtotal.times(this._taxRate); }
 get total(): Decimal { return this._subtotal.plus(this.tax); }
 ```
 ```ts
-// http/order.routes.ts — present on the wire response (money → string)
+// <api>/order.routes.ts — present on the wire response (money → string)
 export const OrderResponse = z.object({
   id: z.string(),
   taxRate: z.number(),
@@ -677,7 +677,7 @@ aggregate Order {
 ::: tabs backend
 == node
 ```ts
-// domain/order.ts — `display` getter + the SYNTHESISED `inspect`/toString
+// <context>/order.ts — `display` getter + the SYNTHESISED `inspect`/toString
 get display(): string { return "Order " + this._note; }
 get inspect(): string { return "Order(" + "id: " + String(this._id) + ", " + "note: " + "'" + this._note + "'" + ", " + "qty: " + String(this._qty) + ", " + "ssn: " + "<redacted>" + ", " + "version: " + String(this._version) + ")"; }
 toString(): string { return this.inspect; }
@@ -752,13 +752,13 @@ valueobject Price {
 ::: tabs backend
 == node
 ```ts
-// domain/order.ts — decimal is a plain number on node
+// <context>/order.ts — decimal is a plain number on node
 public isMutable(): boolean { return this._status === Status.Draft; }
 public fee(q: number): number {
   const base = q * 2.5;
   return base + this._taxRate;
 }
-// domain/value-objects.ts
+// <context>/value-objects.ts
 withTax(rate: number): number { return this.amount * (1 + rate); }
 ```
 == dotnet
@@ -845,7 +845,7 @@ aggregate Order {
 ```
 
 ```ts
-// domain/order.ts — the value form over a `T?` is a presence ternary
+// <context>/order.ts — the value form over a `T?` is a presence ternary
 public caption(): string {
   const shown = this._note !== null ? this._note : this._code;
   return shown;
@@ -917,9 +917,9 @@ aggregate Employee {
 ```
 
 ```ts
-// node — db/repositories/employee-repository.ts, on the read projection
+// node — <ctx>/employee.repository.ts, on the read projection
 if (!(currentUser !== null && (currentUser.role === "admin"))) wire.salary = null;
-// http/employee.routes.ts:  salary: z.string().nullable(),
+// <api>/employee.routes.ts:  salary: z.string().nullable(),
 ```
 
 The full contract (per-backend serializers, projections, the `policy` rules it composes with) is in [`../auth.md`](../auth.md) § *Field masking — `mask unless`* and [Auth](17-auth.md) — not duplicated here.

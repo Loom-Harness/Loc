@@ -2,6 +2,7 @@ import { beforeAll, describe, expect, it } from "vitest";
 import { dddSourceOf } from "../../_helpers/ddd-corpus.js";
 import { generateBackendFromFile, generateBackendFromSource } from "../../_helpers/generate.js";
 import { generateSystemFiles } from "../../_helpers/index.js";
+import { nodeFile } from "../../_helpers/node-layout.js";
 
 // ---------------------------------------------------------------------------
 // Hono/Drizzle document-persistence emission (`normalised(false)`).
@@ -22,7 +23,7 @@ describe("Hono/Drizzle document-persistence emission (normalised(false))", () =>
   });
 
   it("emits a single jsonb document table (no part/join tables) for the document aggregate", () => {
-    const schema = files.get("db/schema.ts")!;
+    const schema = nodeFile(files, "db/schema.ts")!;
     expect(schema).toContain('export const carts = shoppingSchema.table("carts", {');
     expect(schema).toContain('data: jsonb("data").notNull(),');
     expect(schema).toContain('rowVersion: integer("row_version").notNull(),');
@@ -33,7 +34,7 @@ describe("Hono/Drizzle document-persistence emission (normalised(false))", () =>
   });
 
   it("repository round-trips through toDoc/fromDoc + _rehydrate", () => {
-    const repo = files.get("db/repositories/cart-repository.ts")!;
+    const repo = nodeFile(files, "db/repositories/cart-repository.ts")!;
     expect(repo).toContain("const data = cartToDoc(aggregate);");
     // Versioned root: fromDoc takes the authoritative `version` COLUMN, not the
     // stale blob copy — so `aggregate.version` is correct after a load and the
@@ -57,7 +58,7 @@ describe("Hono/Drizzle document-persistence emission (normalised(false))", () =>
   });
 
   it("reads evaluate in-memory over rehydrated documents", () => {
-    const repo = files.get("db/repositories/cart-repository.ts")!;
+    const repo = nodeFile(files, "db/repositories/cart-repository.ts")!;
     expect(repo).toContain(
       "const all = rows.map((r) => cartFromDoc(r.data as CartDoc, r.rowVersion));",
     );
@@ -66,7 +67,7 @@ describe("Hono/Drizzle document-persistence emission (normalised(false))", () =>
   });
 
   it("reuses the unchanged toWire (wire contract independent of saving shape)", () => {
-    const repo = files.get("db/repositories/cart-repository.ts")!;
+    const repo = nodeFile(files, "db/repositories/cart-repository.ts")!;
     expect(repo).toContain("toWire(root: Cart): unknown {");
     expect(repo).toContain(
       "total: { amount: root.total.amount.toFixed(4, Decimal.ROUND_HALF_EVEN), currency: root.total.currency as string }",
@@ -74,7 +75,7 @@ describe("Hono/Drizzle document-persistence emission (normalised(false))", () =>
   });
 
   it("leaves the sibling normalised aggregate on the table-tree path", () => {
-    const repo = files.get("db/repositories/customer-repository.ts")!;
+    const repo = nodeFile(files, "db/repositories/customer-repository.ts")!;
     // Normalised repo hydrates from rows, not a jsonb document.
     expect(repo).not.toContain("FromDoc");
     expect(repo).not.toContain("as CustomerDoc");
@@ -83,7 +84,7 @@ describe("Hono/Drizzle document-persistence emission (normalised(false))", () =>
   // shape: embedded: queryable root columns + containment folded into a
   // jsonb column.  Unlike document, root reads are REAL SQL on the root.
   it("embedded: root columns + one jsonb containment column, no part table", () => {
-    const schema = files.get("db/schema.ts")!;
+    const schema = nodeFile(files, "db/schema.ts")!;
     expect(schema).toContain('export const wishlists = shoppingSchema.table("wishlists", {');
     // `customerId: Customer id` (guid) → uuid, in lockstep with the migration.
     expect(schema).toContain('customerId: uuid("customer_id").notNull(),');
@@ -92,7 +93,7 @@ describe("Hono/Drizzle document-persistence emission (normalised(false))", () =>
   });
 
   it("embedded: root via columns, containment via jsonb; root reads are real SQL", () => {
-    const repo = files.get("db/repositories/wishlist-repository.ts")!;
+    const repo = nodeFile(files, "db/repositories/wishlist-repository.ts")!;
     // Root hydrated from columns + items rebuilt from the jsonb column.
     expect(repo).toContain(
       "const items = ((row.items ?? []) as WishItemDoc[]).map((x) => wishItemFromDoc(x));",
@@ -138,7 +139,7 @@ describe("Hono/Drizzle document — optional single containment is null-safe", (
 
   it("guards the optional containment in the Doc type + toDoc + fromDoc", async () => {
     const files = await generateBackendFromSource(SRC, "node");
-    const repo = files.get("db/repositories/cart-repository.ts")!;
+    const repo = nodeFile(files, "db/repositories/cart-repository.ts")!;
     expect(repo, "cart-repository.ts generated").toBeDefined();
     // Type alias: nullable single containment is `PartDoc | null`.
     expect(repo).toContain("coupon: CouponDoc | null");
@@ -159,7 +160,7 @@ describe("Hono/Drizzle document — optional single containment is null-safe", (
 //
 // `tenantOwned` (and `auditable`, and a hand-written `stamp onCreate`) declare
 // stamps the create must apply.  On the RELATIONAL path node lands them in
-// `db/audit-stamp.ts` — `.values(stampInsert(row))`.  The document repository
+// `platform/audit-stamp.ts` — `.values(stampInsert(row))`.  The document repository
 // never imported it, so a tenant-owned document row was written with an EMPTY
 // `tenantId` and became invisible to every principal INCLUDING ITS CREATOR: the
 // read filter is correct, `"" === currentUser.tenantId` is false, and a 201
@@ -190,14 +191,14 @@ describe("document save() applies the onCreate stamps", () => {
   });
 
   const thingRepo = (): string => {
-    const key = [...stamped.keys()].find((k) => /repositories\/thing-repository\.ts$/.test(k));
+    const key = [...stamped.keys()].find((k) => /\/thing\.repository\.ts$/.test(k));
     expect(key, "the document repository file was not emitted").toBeDefined();
     return stamped.get(key as string) as string;
   };
 
   it("stamps the doc payload on the INSERT branch", () => {
     const src = thingRepo();
-    expect(src).toContain('import { stampInsertThing } from "../audit-stamp";');
+    expect(src).toContain('import { stampInsertThing } from "../platform/audit-stamp";');
     // The insert carries the stamped payload…
     expect(src).toMatch(
       /\.insert\(schema\.things\)\.values\(\{[^}]*data: stampInsertThing\(data\)/,
@@ -216,7 +217,7 @@ describe("document save() applies the onCreate stamps", () => {
   });
 
   it("emits the helper it imports", () => {
-    const key = [...stamped.keys()].find((k) => /(^|\/)db\/audit-stamp\.ts$/.test(k));
+    const key = [...stamped.keys()].find((k) => /platform\/audit-stamp\.ts$/.test(k));
     expect(key, "the stamp helper the repository imports was not emitted").toBeDefined();
   });
 
@@ -224,7 +225,7 @@ describe("document save() applies the onCreate stamps", () => {
     // `examples/document.ddd`'s `Cart` carries no lifecycle stamps, so its
     // repository must neither import the helper nor call it — the gate would
     // otherwise pass by stamping everything.
-    const src = unstamped.get("db/repositories/cart-repository.ts") as string;
+    const src = nodeFile(unstamped, "db/repositories/cart-repository.ts") as string;
     expect(src, "the unstamped control repository was not emitted").toBeDefined();
     expect(src).not.toContain("stampInsert");
     // EXACT: the property shorthand, not `data: data`.  A loose regex here

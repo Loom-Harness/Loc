@@ -94,7 +94,7 @@ describe("node per-row wire encoder — RS-12 (money) / RS-24 (decimal)", () => 
       if (!key) throw new Error(`${suffix} not emitted`);
       return files.get(key) as string;
     };
-    const body = extractToWire(get("/db/repositories/invoice-repository.ts"));
+    const body = extractToWire(get("/invoice.repository.ts"));
     const js = ts.transpileModule(`export function toWire(root: any): unknown ${body}`, {
       compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
     }).outputText;
@@ -103,7 +103,7 @@ describe("node per-row wire encoder — RS-12 (money) / RS-24 (decimal)", () => 
     if (!exports.toWire) throw new Error("transpiled toWire did not export");
     toWire = exports.toWire;
 
-    const routes = get("/http/invoice.routes.ts");
+    const routes = get("/invoice.routes.ts");
     const start = routes.indexOf("export const InvoiceResponse = z.object({");
     responseSchema = routes.slice(start, routes.indexOf("})", start));
   });

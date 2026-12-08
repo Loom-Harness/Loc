@@ -2,7 +2,7 @@
 // the five).
 //
 // A `delivery: broadcast` channel makes its carried events UI-observable at
-// `GET /realtime/events`: `http/realtime.ts` exports `realtimeTee(inner)` (the
+// `GET /realtime/events`: `host/realtime.ts` exports `realtimeTee(inner)` (the
 // dispatcher decorator that copies every dispatched event onto the stream) and
 // `realtimeRoutes()` (the SSE endpoint).  On the MikroORM adapter neither was
 // emitted, so a `broadcast` channel lost the wire while keeping its routing half
@@ -88,10 +88,10 @@ ${
 }`;
 
 describe("MikroORM realtime SSE wire", () => {
-  it("emits http/realtime.ts with the tee and the SSE route", async () => {
+  it("emits host/realtime.ts with the tee and the SSE route", async () => {
     const files = await emit(sys("mikroorm", false));
-    const rt = files.get("d/http/realtime.ts");
-    expect(rt, "http/realtime.ts was not emitted on the mikroorm adapter").toBeDefined();
+    const rt = files.get("d/host/realtime.ts");
+    expect(rt, "host/realtime.ts was not emitted on the mikroorm adapter").toBeDefined();
     const src = rt as string;
     expect(src).toContain("export function realtimeTee(inner: DomainEventDispatcher)");
     expect(src).toContain("export function realtimeRoutes()");
@@ -103,7 +103,7 @@ describe("MikroORM realtime SSE wire", () => {
   });
 
   it("composes the tee over the projection fold on the mikro dispatcher", async () => {
-    const app = (await emit(sys("mikroorm", false))).get("d/http/index.ts") as string;
+    const app = (await emit(sys("mikroorm", false))).get("d/host/app.ts") as string;
     expect(app).toContain('import { realtimeRoutes, realtimeTee } from "./realtime";');
     // Order matters: the tee wraps the fold, so a folded event still reaches the
     // wire (the fold runs, then the copy).
@@ -116,7 +116,7 @@ describe("MikroORM realtime SSE wire", () => {
     // persistence — which is exactly why the missing wire used to be a hard
     // ERROR for this shape.  Both halves must now exist.
     const files = await emit(sys("mikroorm", true));
-    expect(files.get("d/http/realtime.ts")).toBeDefined();
+    expect(files.get("d/host/realtime.ts")).toBeDefined();
     const client = files.get("web/src/api/realtime.ts");
     expect(client, "the frontend realtime client was not emitted").toBeDefined();
     expect(client as string).toContain("EventSource");
@@ -124,8 +124,8 @@ describe("MikroORM realtime SSE wire", () => {
 
   it("emits the same module on the default (drizzle) adapter", async () => {
     // The gate keyed on the ADAPTER, so drizzle is the control: byte-identical.
-    const mikro = (await emit(sys("mikroorm", false))).get("d/http/realtime.ts") as string;
-    const drizzle = (await emit(sys("drizzle", false))).get("d/http/realtime.ts") as string;
+    const mikro = (await emit(sys("mikroorm", false))).get("d/host/realtime.ts") as string;
+    const drizzle = (await emit(sys("drizzle", false))).get("d/host/realtime.ts") as string;
     expect(drizzle).toBeDefined();
     expect(mikro).toBe(drizzle);
   });

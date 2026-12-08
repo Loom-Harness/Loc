@@ -149,12 +149,12 @@ for (const [label, persistence] of [
       assertNodeTypesAvailable();
       const dirs = honoProjectDirs(files);
       expect(dirs).toEqual(["d"]);
-      const dup = unboundSymbols(files, "d").filter((f) => f.file.startsWith("db/repositories/"));
+      const dup = unboundSymbols(files, "d").filter((f) => f.file.endsWith(".repository.ts"));
       expect(dup, formatUnbound(dup)).toEqual([]);
     });
 
     it("keeps the param name and renames the local, envelope keys unchanged", () => {
-      const order = files.get("d/db/repositories/order-repository.ts")!;
+      const order = files.get("d/c/order.repository.ts")!;
       expect(order).toContain("async findAllByOrderByTotal(total: number, totalPages: number,");
       expect(order).toContain("total: __total, totalPages: __totalPages }");
       // A find with no collision is untouched (byte-identity for every model
@@ -168,7 +168,7 @@ for (const [label, persistence] of [
     });
 
     it("renames a run method's call-site page and locals, never its params", () => {
-      const order = files.get("d/db/repositories/order-repository.ts")!;
+      const order = files.get("d/c/order.repository.ts")!;
       const run = order.slice(order.indexOf("async runFindAllByOrderRun("));
       expect(run).toMatch(
         /^async runFindAllByOrderRun\(query: number, result: number, rootRows: number, rootIds: number, page: number, __page\?: \{/,

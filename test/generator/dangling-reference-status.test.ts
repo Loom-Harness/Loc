@@ -125,7 +125,7 @@ const DETAIL = "The request references a record that does not exist.";
 
 describe("the dangling-reference arm answers the declared domain floor", () => {
   it("node maps 23503 to 422 in the router's shared onError", async () => {
-    const routes = await file(src("node"), "http/order.routes.ts");
+    const routes = await file(src("node"), "/order.routes.ts");
     const onError = routes.slice(routes.indexOf("app.onError("));
     expect(onError).toContain('.cause?.code) === "23503")');
     expect(onError).toContain(
@@ -165,7 +165,7 @@ describe("the dangling-reference arm answers the declared domain floor", () => {
 
 describe("the still-referenced arm reads a DELETE's foreign-key violation, the dangling arm a write's", () => {
   it("node's delete-path arm accepts 23001", async () => {
-    const routes = await file(src("node"), "http/customer.routes.ts");
+    const routes = await file(src("node"), "/customer.routes.ts");
     expect(routes).toContain('["23001", "23503"].includes(');
     expect(routes).toContain("Customer is still referenced and cannot be deleted.");
   });
@@ -224,7 +224,7 @@ describe("a reference-free project is byte-identical", () => {
   });
 
   it("node's onError carries no 23503 arm", async () => {
-    const routes = await file(refFree("node"), "http/customer.routes.ts");
+    const routes = await file(refFree("node"), "/customer.routes.ts");
     const onError = routes.slice(routes.indexOf("app.onError("));
     expect(onError).not.toContain("23503");
   });

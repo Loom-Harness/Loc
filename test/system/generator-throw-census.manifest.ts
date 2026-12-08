@@ -1531,6 +1531,26 @@ export const CLASSIFICATIONS: Record<string, ThrowClassification> = {
     note: "A unit-test statement outside let/expression/call/expect/expect-throws — refused since #3133 (the test-tier statement vocabulary).",
   },
 
+  "src/generator/typescript/layout.ts#nodeModuleResolver": {
+    invariant:
+      "Every `~@<kind>` an emitter spells comes from the layout module's own constructors (`barrel`, `aggregateModule`, …), whose kinds the resolver lists. (src/generator/typescript/layout.ts)",
+  },
+  "src/generator/typescript/layout.ts#owner": {
+    invariant:
+      "Emitters name `~@aggregate/<Name>` / `~@repository/<Name>` / `~@routes/<Name>` only for aggregates and parts of the contexts the deployable hosts, which the resolver is built from. (src/platform/hono/shared/emit.ts TsOutputMap)",
+  },
+  "src/generator/typescript/layout.ts#pathFor": {
+    invariant:
+      "Every hono artifact is placed via `place(ctx, category, aggregateName, ...)` or `placeArtifact`, which always tag a category; a missing one is a programmer error in our own emit sites. (src/platform/hono/shared/emit.ts placeArtifact)",
+  },
+  "src/generator/typescript/layout.ts#pathForCategory": {
+    invariant:
+      "emit.ts places derived routes through `placeArtifact`, which fills in the api unit from `routesApiOf` (never undefined: the first served api, else the implicit one) for every `http-routes` artifact; only a direct caller that omits it reaches this. (src/platform/hono/shared/emit.ts placeArtifact)",
+  },
+  "src/generator/typescript/layout.ts#pathForCategory$2": {
+    invariant:
+      "Every node emit site tags a `HonoArtifactCategory`; only a threaded style adapter returning another category reaches this, and it names the artifact rather than writing to an undefined path. (src/generator/typescript/layout.ts HonoArtifactCategory)",
+  },
   "src/generator/typescript/render-expr.ts#renderMoneyBinary": {
     guardedBy: ["loom.operator-non-bool-operands"],
     note: "The only BinOps without a MONEY_METHOD entry are && and ||, which the type validator rejects unless both operands are bool, so a money operand never reaches them.",
@@ -1557,34 +1577,6 @@ export const CLASSIFICATIONS: Record<string, ThrowClassification> = {
   "src/generator/zod-refine.ts#unrenderable": {
     invariant:
       "refineClauseFor/takeSingleFieldChain screen with classifyForWire + refineRenderable before rendering; renderRefineExpr has no other production caller. (src/generator/zod-refine.ts:320, :338-339)",
-  },
-  "src/platform/hono/shared/adapters/by-layer-layout.ts#pathFor": {
-    invariant:
-      "Every hono artifact is placed via `place(category, aggregateName: string, ...)` (emit.ts:1082), which always tags a category and a non-empty aggregate name for per-aggregate categories like 'any'; a missing one is a programmer error in our own emit sites. (src/platform/hono/shared/emit.ts:1082-1095)",
-  },
-  "src/platform/hono/shared/adapters/by-layer-layout.ts#pathForCategory": {
-    invariant:
-      "Every hono artifact is placed via `place(category, aggregateName: string, ...)` (emit.ts:1082), which always tags a category and a non-empty aggregate name for per-aggregate categories like 'domain-aggregate'; a missing one is a programmer error in our own emit sites. (src/platform/hono/shared/emit.ts:1082-1095)",
-  },
-  "src/platform/hono/shared/adapters/by-layer-layout.ts#pathForCategory$2": {
-    invariant:
-      "Every hono artifact is placed via `place(category, aggregateName: string, ...)` (emit.ts:1082), which always tags a category and a non-empty aggregate name for per-aggregate categories like 'domain-aggregate-base'; a missing one is a programmer error in our own emit sites. (src/platform/hono/shared/emit.ts:1082-1095)",
-  },
-  "src/platform/hono/shared/adapters/by-layer-layout.ts#pathForCategory$3": {
-    invariant:
-      "Every hono artifact is placed via `place(category, aggregateName: string, ...)` (emit.ts:1082), which always tags a category and a non-empty aggregate name for per-aggregate categories like 'domain-aggregate-extern'; a missing one is a programmer error in our own emit sites. (src/platform/hono/shared/emit.ts:1082-1095)",
-  },
-  "src/platform/hono/shared/adapters/by-layer-layout.ts#pathForCategory$4": {
-    invariant:
-      "Every hono artifact is placed via `place(category, aggregateName: string, ...)` (emit.ts:1082), which always tags a category and a non-empty aggregate name for per-aggregate categories like 'domain-test'; a missing one is a programmer error in our own emit sites. (src/platform/hono/shared/emit.ts:1082-1095)",
-  },
-  "src/platform/hono/shared/adapters/by-layer-layout.ts#pathForCategory$5": {
-    invariant:
-      "Every hono artifact is placed via `place(category, aggregateName: string, ...)` (emit.ts:1082), which always tags a category and a non-empty aggregate name for per-aggregate categories like 'drizzle-repository'; a missing one is a programmer error in our own emit sites. (src/platform/hono/shared/emit.ts:1082-1095)",
-  },
-  "src/platform/hono/shared/adapters/by-layer-layout.ts#pathForCategory$6": {
-    invariant:
-      "Every hono artifact is placed via `place(category, aggregateName: string, ...)` (emit.ts:1082), which always tags a category and a non-empty aggregate name for per-aggregate categories like 'http-routes'; a missing one is a programmer error in our own emit sites. (src/platform/hono/shared/emit.ts:1082-1095)",
   },
 
   "src/platform/hono/shared/explicit-handlers-builder.ts#contextDispatchBlocks": {

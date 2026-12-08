@@ -8,6 +8,7 @@
 
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../../_helpers/index.js";
+import { nodeFile } from "../../_helpers/node-layout.js";
 
 const SRC = `
 system Acme {
@@ -46,7 +47,7 @@ system Acme {
 function migrationIndexNames(files: Map<string, string>): Set<string> {
   const out = new Set<string>();
   for (const [path, body] of files) {
-    if (path.endsWith("db/schema.ts")) continue;
+    if (path.endsWith("/schema.ts")) continue;
     for (const m of body.matchAll(
       /CREATE (?:UNIQUE )?INDEX (?:IF NOT EXISTS )?"?([a-z0-9_]+)"?/g,
     )) {
@@ -59,8 +60,8 @@ function migrationIndexNames(files: Map<string, string>): Set<string> {
 describe("hono drizzle schema — index set matches the migrations", () => {
   it("declares only indexes a migration creates, and every root FK index", async () => {
     const files = await generateSystemFiles(SRC);
-    const schema = [...files.entries()].find(([p]) => p.endsWith("db/schema.ts"))?.[1];
-    expect(schema, "db/schema.ts").toBeDefined();
+    const schema = nodeFile(files, "api/db/schema.ts");
+    expect(schema, "the drizzle schema").toBeDefined();
     const migrated = migrationIndexNames(files);
     expect(migrated.size, "migration CREATE INDEX statements").toBeGreaterThan(0);
 

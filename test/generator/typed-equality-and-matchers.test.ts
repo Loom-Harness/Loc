@@ -64,7 +64,7 @@ async function file(platform: string, suffix: string): Promise<string> {
 
 describe("B-13 — node `datetime ==` compares instants, not references", () => {
   it("non-null datetime equality / inequality go through getTime()", async () => {
-    const acct = await file("node", "domain/acct.ts");
+    const acct = await file("node", "c/acct.ts");
     const sameDay = acct.split("\n").find((l) => l.includes("public sameDay("));
     const differentDay = acct.split("\n").find((l) => l.includes("public differentDay("));
     expect(sameDay).toMatch(/\)\.getTime\(\) === \(.*\)\.getTime\(\);/);
@@ -72,7 +72,7 @@ describe("B-13 — node `datetime ==` compares instants, not references", () => 
   });
 
   it("a nullable side optional-chains; a `null` literal stays a null check", async () => {
-    const acct = await file("node", "domain/acct.ts");
+    const acct = await file("node", "c/acct.ts");
     expect(acct).toContain("return (this._closedAt)?.getTime() === (d).getTime();");
     expect(acct).toContain("return this._closedAt === null;");
   });
@@ -80,7 +80,7 @@ describe("B-13 — node `datetime ==` compares instants, not references", () => 
 
 describe("B-01 — unit-test value matchers are subject-type aware", () => {
   it("node: money toBe compares canonical decimal strings; ordering via comparedTo", async () => {
-    const t = await file("node", "domain/acct.test.ts");
+    const t = await file("node", "c/acct.test.ts");
     expect(t).toContain(
       'expect(String(a.balance)).toBe(new Decimal(new Decimal("15")).toString());',
     );
@@ -97,7 +97,7 @@ describe("B-01 — unit-test value matchers are subject-type aware", () => {
   });
 
   it("node: datetime toBe / ordering compare epoch milliseconds", async () => {
-    const t = await file("node", "domain/acct.test.ts");
+    const t = await file("node", "c/acct.test.ts");
     expect(t).toContain("expect((a.lastDay)?.getTime()).toBe(new Date(a.lastDay).getTime());");
     expect(t).toContain(
       "expect((a.lastDay)?.getTime()).toBeLessThanOrEqual(new Date().getTime());",

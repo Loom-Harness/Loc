@@ -62,7 +62,7 @@ let cache: string | undefined;
 async function routes(): Promise<string> {
   if (cache === undefined) {
     const files = await generateSystemFiles(SRC);
-    const k = [...files.keys()].find((key) => key.endsWith("http/a-routes.ts"));
+    const k = [...files.keys()].find((key) => key.endsWith("/a/routes.ts"));
     expect(k, "a-routes.ts not emitted").toBeDefined();
     cache = files.get(k!)!;
   }
@@ -94,7 +94,7 @@ describe("node/Hono handler → reading domain service", () => {
 
   it("the service namespace is imported — it was TS2304 before", async () => {
     const src = await routes();
-    expect(src).toContain('import { Fees, Registration } from "../domain/services";');
+    expect(src).toContain('import { Fees, Registration } from "../host/services";');
   });
 
   it("a PURE service call stays byte-identical: no handle, no await", async () => {

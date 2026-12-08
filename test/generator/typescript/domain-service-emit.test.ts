@@ -1,10 +1,11 @@
 // Generator coverage for `domainService` on the TS / Hono backend
-// (domain-services.md, v1 Shape A): the `domain/services.ts` file emits an
+// (domain-services.md, v1 Shape A): a context's `services.ts` file emits an
 // exported namespace of pure functions, and a member call from an aggregate
 // operation renders as `Pricing.quote(...)`.
 
 import { describe, expect, it } from "vitest";
 import { generateBackendFiles } from "../../_helpers/generate.js";
+import { nodeFile } from "../../_helpers/node-layout.js";
 
 const SRC = `
   context Sales {
@@ -33,7 +34,7 @@ const SRC = `
 describe("typescript generator — domainService", () => {
   it("emits erasable module-level functions behind an exported const in domain/services.ts", async () => {
     const files = await generateBackendFiles(SRC, "node");
-    const services = files.get("domain/services.ts");
+    const services = nodeFile(files, "domain/services.ts");
     expect(services).toBeDefined();
     expect(services!).not.toContain("namespace");
     expect(services!).toContain("export const Pricing = {");
@@ -46,7 +47,7 @@ describe("typescript generator — domainService", () => {
   it("renders a domain-service member call as Pricing.quote(...)", async () => {
     const files = await generateBackendFiles(SRC, "node");
     // The aggregate file carries the lowered call site.
-    const cart = files.get("domain/cart.ts")!;
+    const cart = nodeFile(files, "domain/cart.ts")!;
     expect(cart).toContain("Pricing.quote(");
   });
 });

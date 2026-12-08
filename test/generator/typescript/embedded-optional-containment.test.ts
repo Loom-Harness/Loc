@@ -40,7 +40,7 @@ async function file(re: RegExp): Promise<string> {
 
 describe("B14 — node embedded optional single containment", () => {
   it("emits a NULLABLE jsonb column for the optional single containment", async () => {
-    const schema = await file(/db\/schema\.ts$/);
+    const schema = await file(/shop\/schema\.ts$/);
     // `note` (optional single) → no `.notNull()`.
     expect(schema).toContain(`note: jsonb("note"),`);
     // `lines` (collection) → still `.notNull()`.
@@ -48,7 +48,7 @@ describe("B14 — node embedded optional single containment", () => {
   });
 
   it("null-guards the optional single containment on hydrate", async () => {
-    const repo = await file(/repositories\/.*order/i);
+    const repo = await file(/shop\/order\.repository\.ts$/);
     expect(repo).toContain(
       "const note = row.note == null ? null : memoFromDoc(row.note as MemoDoc);",
     );

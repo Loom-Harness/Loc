@@ -163,14 +163,14 @@ const SITES: Record<
   "node projection show": {
     platform: "node",
     port: 3106,
-    file: "http/projections.ts",
+    file: "host/projections.ts",
     raises: ["throw new AggregateNotFoundError(`OrderBoard ${key} not found`)"],
     forbidden: ['c.json({ error: "not found" }, 404)'],
   },
   "node workflow-instance show": {
     platform: "node",
     port: 3107,
-    file: "http/workflows.ts",
+    file: "host/workflows.ts",
     raises: ["throw new AggregateNotFoundError(`Fulfil ${id} not found`)"],
     forbidden: ['c.json({ error: "not found" }, 404)'],
   },
@@ -242,13 +242,13 @@ describe("M-T6.31 — an absent read raises the service's one 404 producer, all 
   });
 
   // node's projection router declares NO `app.onError`, so its throw is rendered
-  // by the ROOT ladder in `http/index.ts` (M-T6.28).  Without that floor the
+  // by the ROOT ladder in `host/app.ts` (M-T6.28).  Without that floor the
   // same throw answered 500 `"internal"` — a 404 raised correctly and reported
   // as a server fault — so the two halves of this family are pinned together.
   it("node renders a projection-router throw as 404, not 500 — router ladder or root floor", async () => {
     const files = await generateSystemFiles(systemFor("node", 3114));
-    const projections = sourceFor(files, "http/projections.ts");
-    const index = sourceFor(files, "http/index.ts");
+    const projections = sourceFor(files, "host/projections.ts");
+    const index = sourceFor(files, "host/app.ts");
     // The reasoning MOVED once already, by design: this arm originally pinned
     // projections.ts ladder-less with the root floor carrying the 404.  #2523's
     // read gates gave the router its own onError (a gated projection needs the

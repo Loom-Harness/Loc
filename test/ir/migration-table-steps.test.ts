@@ -378,7 +378,7 @@ describe("table step — a move to a new context through the migration chain", (
         ],
         { allowDestructive: false },
       );
-      const migrations = [...files].filter(([p]) => /\/(db|priv\/repo)\/migrations\//.test(p));
+      const migrations = [...files].filter(([p]) => /\/(?:priv\/repo\/)?migrations\//.test(p));
       const all = migrations.map(([, c]) => c).join("\n");
       expect(all).not.toMatch(/DROP TABLE|drop table/);
       if (platform === "node") {

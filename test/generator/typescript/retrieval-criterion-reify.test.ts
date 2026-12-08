@@ -19,9 +19,7 @@ const SRC = `
 
 describe("typescript generator — reified criteria (retrieval)", () => {
   it("emits a module-level criterion fn the run method calls", async () => {
-    const repo = (await generateBackendFiles(SRC, "node")).get(
-      "db/repositories/customer-repository.ts",
-    )!;
+    const repo = (await generateBackendFiles(SRC, "node")).get("sales/customer.repository.ts")!;
     // The predicate is reified once, outside the class.
     expect(repo).toMatch(
       /const inRegionCriterion = \(rgn: string\) => eq\(schema\.customers\.region, rgn\);/,
@@ -72,7 +70,7 @@ describe("typescript generator — reified criteria principal binding (DEBT-24)"
   it("binds currentUser through requireCurrentUser() in the criterion fn", async () => {
     const files = await generateSystemFiles(PRINCIPAL_SYS);
     const repo = [...files.entries()].find(([k]) =>
-      k.endsWith("/db/repositories/account-repository.ts"),
+      k.endsWith("/ledger/account.repository.ts"),
     )?.[1];
     expect(repo).toBeDefined();
     // The module-level fn binds the ambient principal — no unbound `currentUser`.
@@ -81,7 +79,9 @@ describe("typescript generator — reified criteria principal binding (DEBT-24)"
     );
     expect(repo!).not.toMatch(/eq\(schema\.accounts\.tenantId, currentUser\.tenantId\)/);
     // The accessor is imported, and both the find and the retrieval consume the fn.
-    expect(repo!).toMatch(/import \{ requireCurrentUser \} from "\.\.\/\.\.\/auth\/middleware";/);
+    expect(repo!).toMatch(
+      /import \{ requireCurrentUser \} from "\.\.\/platform\/auth\/middleware";/,
+    );
     expect(repo!).toMatch(/\.where\(myTenantCriterion\(\)\)/);
   });
 });

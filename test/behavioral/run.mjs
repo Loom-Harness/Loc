@@ -86,12 +86,12 @@ function walk(dir, pred, out = []) {
   return out;
 }
 
-/** The one `platform: node` deployable dir: has both http/index.ts and db/schema.ts. */
+/** The one `platform: node` deployable dir: has both host/app.ts and host/schema.ts. */
 function findNodeDeployable(genDir) {
-  const hits = walk(genDir, (p) => p.endsWith("/http/index.ts")).map((p) =>
+  const hits = walk(genDir, (p) => p.endsWith("/host/app.ts")).map((p) =>
     resolve(p, "..", ".."),
   );
-  const dirs = [...new Set(hits)].filter((d) => existsSync(join(d, "db", "schema.ts")));
+  const dirs = [...new Set(hits)].filter((d) => existsSync(join(d, "host", "schema.ts")));
   if (dirs.length !== 1) {
     throw new Error(
       `expected exactly one node (Hono) deployable, found ${dirs.length}: ${dirs.join(", ")}`,
@@ -104,8 +104,8 @@ function findNodeDeployable(genDir) {
 function entrySource({ deplDir, e2eFile, unitFiles, traceFile, serviceSlugs, authMode, bearerToken, unauthorizedToken, authzLadder, seedFile, mountsFiles, channelBoot, outboxDrain }) {
   const J = JSON.stringify;
   // When the deployable is `auth: required` the generated boot module
-  // (index.ts) registers a verifier before serving — but we boot via
-  // `createApp` (http/index.ts), which does NOT, so `verifyUserOrThrow` would
+  // (host/index.ts) registers a verifier before serving — but we boot via
+  // `createApp` (host/app.ts), which does NOT, so `verifyUserOrThrow` would
   // throw "No user verifier is registered".  Re-register the SAME verifier the
   // generated boot module would, matched to the auth flavour:
   //   • devstub — no `auth {}` block: re-register the dev-stub (accept every
@@ -119,7 +119,7 @@ function entrySource({ deplDir, e2eFile, unitFiles, traceFile, serviceSlugs, aut
   let authImport = "";
   let authRegister = "";
   if (authMode === "oidc") {
-    authImport = `import { registerOidcVerifier } from ${J(join(deplDir, "auth", "oidc.ts"))};`;
+    authImport = `import { registerOidcVerifier } from ${J(join(deplDir, "platform", "auth", "oidc.ts"))};`;
     authRegister = "registerOidcVerifier();";
   } else if (authMode === "devstub") {
     // The GENERATED registrar, not a copy of it (#2548).  This used to inline
@@ -129,10 +129,10 @@ function entrySource({ deplDir, e2eFile, unitFiles, traceFile, serviceSlugs, aut
     // (`user { id  role }`) the harness answered `tenantId` and dropped `role`.
     // Every `/api/auth/me` this leg records is the oracle for the other four,
     // so a hand-copied identity means the answer key is fiction.  Importing
-    // `auth/dev-stub.ts` — the module `index.ts` itself calls — makes the boot
+    // `platform/auth/dev-stub.ts` — the module `host/index.ts` itself calls — makes the boot
     // path the harness takes and the boot path a real deployment takes register
     // the same thing, the way the OIDC arm above already does.
-    authImport = `import { registerDevStubVerifier } from ${J(join(deplDir, "auth", "dev-stub.ts"))};`;
+    authImport = `import { registerDevStubVerifier } from ${J(join(deplDir, "platform", "auth", "dev-stub.ts"))};`;
     authRegister = "registerDevStubVerifier(true);";
   }
   const bearerEnv = bearerToken ? `, E2E_BEARER_TOKEN: ${J(bearerToken)}` : "";
@@ -141,7 +141,7 @@ function entrySource({ deplDir, e2eFile, unitFiles, traceFile, serviceSlugs, aut
   const unauthorizedCreds = unauthorizedCredentials(authMode, unauthorizedToken);
   // The CROSS-TENANT principal (wave-3 row 3.3): granting claims, other tenant.
   const otherTenantCreds = otherTenantCredentials(authMode);
-  // FIRST-BOOT SEEDS.  The generated entrypoint (index.ts) runs
+  // FIRST-BOOT SEEDS.  The generated entrypoint (host/index.ts) runs
   // `migrate` → `runSeeds` → `createApp`; booting via `createApp` skipped the
   // middle step, so a system carrying `seed` datasets started with EMPTY tables
   // here and with the `default` dataset's rows on the four cross-backend legs
@@ -153,7 +153,7 @@ function entrySource({ deplDir, e2eFile, unitFiles, traceFile, serviceSlugs, aut
   // oracle leg start from the same table as the others; it also gives `seed`
   // datasets their first runtime coverage on this leg at all.
   // CHANNEL BINDINGS.  A broker-bound event reaches the broker only through
-  // the transports the generated `bootApp` (boot.ts) creates — `createApp`
+  // the transports the generated `bootApp` (host/boot.ts) creates — `createApp`
   // alone hands every event to the in-process dispatcher, so the oracle would
   // record no publish where the four entrypoint-booted legs record one.  A
   // deployable with channel bindings therefore boots through `bootApp`, like
@@ -164,8 +164,8 @@ function entrySource({ deplDir, e2eFile, unitFiles, traceFile, serviceSlugs, aut
   const seedImport = seedFile && !channelBoot ? `import { runSeeds } from ${J(seedFile)};` : "";
   const seedRun = seedFile && !channelBoot ? "await runSeeds(db);" : "";
   const appImport = channelBoot
-    ? `import { bootApp } from ${J(join(deplDir, "boot.ts"))};`
-    : `import { createApp } from ${J(join(deplDir, "http/index.ts"))};`;
+    ? `import { bootApp } from ${J(join(deplDir, "host/boot.ts"))};`
+    : `import { createApp } from ${J(join(deplDir, "host/app.ts"))};`;
   const bootedDecl = channelBoot ? "\n  let booted;" : "";
   // A producer-only deployable's broker publisher connects asynchronously
   // and nothing holds boot for it, so the harness gives it a moment before
@@ -200,7 +200,7 @@ import { loadApiTests } from ${J(join(REPO, "web/src/testing/run-api-tests.ts"))
 import { createHarness, runTests } from ${J(join(REPO, "web/src/testing/harness.ts"))};
 import { computeVerification } from ${J(join(REPO, "src/verify/verification.ts"))};
 ${appImport}
-import * as schema from ${J(join(deplDir, "db/schema.ts"))};
+import * as schema from ${J(join(deplDir, "host/schema.ts"))};
 ${authImport}
 ${authMode === "oidc" ? `import { probeCodeFlow } from ${J(join(REPO, "test/support/oidc-code-flow.mjs"))};` : ""}
 ${seedImport}
@@ -400,9 +400,9 @@ async function runCase(c) {
     //     verifier + forward a mock-issuer bearer token.
     //   • auth/verifier.ts only → dev-stub (`auth: required`, no block).
     //   • neither → auth-less.
-    const authMode = existsSync(join(deplDir, "auth", "oidc.ts"))
+    const authMode = existsSync(join(deplDir, "platform", "auth", "oidc.ts"))
       ? "oidc"
-      : existsSync(join(deplDir, "auth", "verifier.ts"))
+      : existsSync(join(deplDir, "platform", "auth", "verifier.ts"))
         ? "devstub"
         : "none";
     const bearerToken = authMode === "oidc" ? oidc?.token ?? null : null;
@@ -412,15 +412,15 @@ async function runCase(c) {
     // the four cross-backend legs use, so the ORACLE and the legs comparing
     // against its golden cannot disagree about whether the probe fired.
     const mountsFiles = mountsFileRoutes(c.source);
-    // `db/seed.ts` exists iff the system declares `seed` datasets — same
+    // `host/seed.ts` exists iff the system declares `seed` datasets — same
     // derived-from-the-file-map rule as the tiers above, so a system without
     // seeds boots byte-identically to before.
-    const seedPath = join(deplDir, "db", "seed.ts");
+    const seedPath = join(deplDir, "host", "seed.ts");
     const seedFile = existsSync(seedPath) ? seedPath : null;
     // Channel-bound deployables boot through the generated `bootApp` (see
     // entrySource): the transports exist only there.
-    const channelsPath = join(deplDir, "http", "channels.ts");
-    const bootPath = join(deplDir, "boot.ts");
+    const channelsPath = join(deplDir, "host", "channels.ts");
+    const bootPath = join(deplDir, "host/boot.ts");
     const relayBoot = existsSync(bootPath) && /\bstartOutboxRelay\(db, \(handle\)/.test(readFileSync(bootPath, "utf8"));
     const channelBoot =
       (existsSync(channelsPath) &&
@@ -429,7 +429,9 @@ async function runCase(c) {
       relayBoot;
     // The outbox a channel-bound deployable's relay drains: its table as the
     // generated schema names it, its pending rows as every backend selects them.
-    const schemaSrc = channelBoot ? readFileSync(join(deplDir, "db", "schema.ts"), "utf8") : "";
+    // `host/schema.ts` is the barrel over the contexts' and the platform's
+    // schema modules, so the table is read from what it re-exports.
+    const schemaSrc = channelBoot ? schemaSourceOf(join(deplDir, "host", "schema.ts")) : "";
     const outboxTable = /pgTable\("([^"]*outbox[^"]*)"/.exec(schemaSrc)?.[1];
     const outboxDrain = outboxTable ? { table: outboxTable, predicate: OUTBOX_PENDING_PREDICATE, settle: relayBoot } : null;
     const entry = join(workDir, "entry.mts");
@@ -602,3 +604,17 @@ const wireBad = await wire.finish();
 process.exit(
   loop.finish(wireBad, reqFailing ? `, ${reqFailing} requirement(s) FAILING` : "") || deliveryFailed,
 );
+
+/** A schema module's source with the modules it re-exports (`export * from`)
+ *  inlined, so a table declared behind the barrel is visible. */
+function schemaSourceOf(file, seen = new Set()) {
+  // Context schema modules re-export one another, so each is read once.
+  if (seen.has(file)) return "";
+  seen.add(file);
+  const src = readFileSync(file, "utf8");
+  const reexported = [...src.matchAll(/^export \* from "([^"]+)";/gm)].map((m) => {
+    const target = resolve(dirname(file), `${m[1]}.ts`);
+    return existsSync(target) ? schemaSourceOf(target, seen) : "";
+  });
+  return [src, ...reexported].join("\n");
+}

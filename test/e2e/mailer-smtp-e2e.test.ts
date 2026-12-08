@@ -78,7 +78,7 @@ describe.skipIf(!ENABLED)(
         const port = await freePort();
         // detached: own process group so a single kill(-pid) reaches the
         // tsx-wrapped node child on teardown.
-        child = spawn("npx", ["tsx", "index.ts"], {
+        child = spawn("npx", ["tsx", "host/index.ts"], {
           cwd: apiDir,
           env: {
             ...process.env,

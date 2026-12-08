@@ -6,6 +6,7 @@
 
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../../_helpers/index.js";
+import { nodeFile } from "../../_helpers/node-layout.js";
 
 /**
  * Emit the Hono project for a fixture of one `context { … }` block, optionally
@@ -74,7 +75,7 @@ describe("Hono ERP-bundle generator regressions", () => {
         repository Entries for Entry { }
       }
     `);
-    const vo = files.get("domain/value-objects.ts") ?? "";
+    const vo = nodeFile(files, "domain/value-objects.ts") ?? "";
     const plus = vo.match(/plus\(other: Cost\)[^\n]*/)?.[0] ?? "";
     expect(plus, "plus body located").not.toEqual("");
     expect(plus, "constructs with new").toContain("new Cost(");
@@ -107,7 +108,7 @@ describe("Hono ERP-bundle generator regressions", () => {
         repository Deals for Deal { }
       }
     `);
-    const vo = files.get("domain/value-objects.ts") ?? "";
+    const vo = nodeFile(files, "domain/value-objects.ts") ?? "";
     expect(vo, "asFraction emitted").toMatch(/asFraction\(\)/);
     expect(vo, "asFraction must NOT be private").not.toMatch(/private\s+asFraction/);
   });
@@ -123,7 +124,7 @@ describe("Hono ERP-bundle generator regressions", () => {
         repository Ledgers for Ledger { }
       }
     `);
-    const events = files.get("domain/events.ts") ?? "";
+    const events = nodeFile(files, "domain/events.ts") ?? "";
     expect(events, "event uses Decimal").toContain("Decimal");
     expect(events, "Decimal is imported").toMatch(/import Decimal from "decimal\.js"/);
   });
@@ -154,7 +155,7 @@ describe("Hono ERP-bundle generator regressions", () => {
         repository Orders for Order { }
       }
     `);
-    const test = files.get("domain/order.test.ts") ?? "";
+    const test = nodeFile(files, "domain/order.test.ts") ?? "";
     const create = test.match(/Order\.create\([\s\S]*?\}\);/)?.[0] ?? "";
     expect(create, "create call located").not.toEqual("");
     // `X id` string → branded ctor.
@@ -196,7 +197,7 @@ describe("Hono ERP-bundle generator regressions", () => {
         }
       }
     `);
-    const repo = files.get("db/repositories/personContact-repository.ts") ?? "";
+    const repo = nodeFile(files, "db/repositories/personContact-repository.ts") ?? "";
     const del = repo.match(/async delete\([\s\S]*?\n {2}\}/)?.[0] ?? "";
     expect(del, "delete method located").not.toEqual("");
     // The shared table is the base name pluralised (`contacts`), not the
@@ -236,7 +237,7 @@ describe("Hono ERP-bundle generator regressions", () => {
         }
       }
     `);
-    const baseReader = files.get("db/repositories/product-repository.ts") ?? "";
+    const baseReader = nodeFile(files, "db/repositories/product-repository.ts") ?? "";
     expect(baseReader, "TPH base reader emitted").not.toEqual("");
     // The reader is ONE select over the shared table that hydrates each row as
     // its `kind`; a VO-nested money field hydrates inline, so the reader must
@@ -252,11 +253,11 @@ describe("Hono ERP-bundle generator regressions", () => {
       'import Decimal from "decimal.js";',
     );
     expect(baseReader, "and the value object it constructs").toMatch(
-      /import \{ Cost \} from "\.\.\/\.\.\/domain\/value-objects";/,
+      /import \{ Cost \} from "\.\/value-objects";/,
     );
     // The concrete repository is where the VO's money is hydrated, and it must
     // still carry its own decimal.js import.
-    const carRepo = files.get("db/repositories/car-repository.ts") ?? "";
+    const carRepo = nodeFile(files, "db/repositories/car-repository.ts") ?? "";
     expect(carRepo, "concrete repository emitted").not.toEqual("");
     expect(carRepo, "concrete repository hydrates money via Decimal").toContain("new Decimal(");
     expect(carRepo, "concrete repository imports decimal.js").toContain('from "decimal.js"');

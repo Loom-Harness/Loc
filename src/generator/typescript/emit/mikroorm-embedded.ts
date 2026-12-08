@@ -26,6 +26,7 @@ import { FIND_ABSENT_DETAIL } from "../../../util/repository-contract.js";
 import { ROW_VERSION_FIELD } from "../../../util/row-version.js";
 import { tsImportSlot } from "../../_imports/ts.js";
 import { DOMAIN_NAMES } from "../../_symbols/plan.js";
+import { aggregateModule, authModule, barrel, NODE_MODULES, obsModule } from "../layout.js";
 import { findParamBindings, pagedEnvelopeLiteral, pagedLocalNames } from "../paged-locals.js";
 import { synthProjectionFinds } from "../projection-finds.js";
 import {
@@ -451,8 +452,8 @@ export function renderMikroEmbeddedRepository(
   if (referenced.length > 0) {
     const anyValue = referenced.some(isValueUsed);
     voImportLine = anyValue
-      ? `import { ${referenced.map((n) => (isValueUsed(n) ? n : `type ${n}`)).join(", ")} } from "../../domain/value-objects";`
-      : `import type { ${referenced.join(", ")} } from "../../domain/value-objects";`;
+      ? `import { ${referenced.map((n) => (isValueUsed(n) ? n : `type ${n}`)).join(", ")} } from "${barrel("value-objects")}";`
+      : `import type { ${referenced.join(", ")} } from "${barrel("value-objects")}";`;
   }
   const usesDecimal = refsTsSymbol(bodyScan, "Decimal");
   const usesPrincipal = /\brequireCurrentUser\(/.test(bodyScan);
@@ -463,18 +464,18 @@ export function renderMikroEmbeddedRepository(
       "// Auto-generated.  Do not edit by hand.",
       usesDecimal && `import Decimal from "decimal.js";`,
       repoPortImportLine(agg.name),
-      usesPrincipal && `import { requireCurrentUser } from "../../auth/middleware";`,
+      usesPrincipal && `import { requireCurrentUser } from "${authModule("middleware")}";`,
       usesRaw && `import { raw } from "@mikro-orm/core";`,
       `import { EntityManager } from "@mikro-orm/postgresql";`,
-      `import { ${row} } from "../entities";`,
+      `import { ${row} } from "${barrel("entities")}";`,
       maskUserImport(agg, repo),
       audited && stampImportLine(agg, { update: versioned || guarded }),
-      `import { ${[agg.name, ...agg.parts.map((p) => p.name)].join(", ")} } from "../../domain/${N.stem(agg.name)}";`,
+      `import { ${[agg.name, ...agg.parts.map((p) => p.name)].join(", ")} } from "${aggregateModule(agg.name)}";`,
       voImportLine,
-      `import * as Ids from "../../domain/ids";`,
-      tsImportSlot("~/domain/errors", { order: ["AggregateNotFoundError", "ConcurrencyError"] }),
-      `import type { DomainEventDispatcher } from "../../domain/events";`,
-      `import { requestLog } from "../../obs/als";`,
+      `import * as Ids from "${barrel("ids")}";`,
+      tsImportSlot(NODE_MODULES.errors, { order: ["AggregateNotFoundError", "ConcurrencyError"] }),
+      `import type { DomainEventDispatcher } from "${barrel("events")}";`,
+      `import { requestLog } from "${obsModule("als")}";`,
       "",
       body,
       "",

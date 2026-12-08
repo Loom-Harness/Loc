@@ -55,7 +55,7 @@ function find(
 describe("Hono database seeding (Phase 2, domain path)", () => {
   it("is ship-once per dataset via the _seed marker (D-SEED-IDEMPOTENCY)", async () => {
     const files = await build();
-    const seed = find(files, /\/db\/seed\.ts$/);
+    const seed = find(files, /\/host\/seed\.ts$/);
     expect(seed).toContain('CREATE TABLE IF NOT EXISTS "_seed"');
     expect(seed).toContain("if (await alreadySeeded(db,");
     expect(seed).toContain("await markSeeded(db,");
@@ -63,7 +63,7 @@ describe("Hono database seeding (Phase 2, domain path)", () => {
 
   it("gates non-default datasets on SEED_DATA; default always runs", async () => {
     const files = await build();
-    const seed = find(files, /\/db\/seed\.ts$/);
+    const seed = find(files, /\/host\/seed\.ts$/);
     expect(seed).toContain("process.env.SEED_DATA");
     expect(seed).toContain('return dataset === "default" || requested.has(dataset);');
     expect(seed).toContain("async function seedDefault(");
@@ -73,18 +73,18 @@ describe("Hono database seeding (Phase 2, domain path)", () => {
   it("wires the seeder into package.json and the boot sequence", async () => {
     const files = await build();
     const pkg = JSON.parse(find(files, /\/package\.json$/));
-    expect(pkg.scripts["db:seed"]).toBe("tsx db/seed-cli.ts");
+    expect(pkg.scripts["db:seed"]).toBe("tsx host/seed-cli.ts");
 
-    // Seeds run inside bootApp (boot.ts), which the project-root index.ts
-    // (not http/index.ts) calls after migrating — and the playground runs too.
-    const boot = find(files, /(^|\/)boot\.ts$/);
-    expect(boot).toContain('import { runSeeds } from "./db/seed"');
+    // Seeds run inside bootApp (host/boot.ts), which host/index.ts (not the
+    // app shell, host/app.ts) calls after migrating — and the playground runs too.
+    const boot = find(files, /(^|\/)host\/boot\.ts$/);
+    expect(boot).toContain('import { runSeeds } from "./seed"');
     expect(boot).toContain("await runSeeds(db);");
-    const index = find(files, /(^|\/)index\.ts$/, (k) => !/\/http\//.test(k));
+    const index = find(files, /(^|\/)host\/index\.ts$/);
     expect(index.indexOf("await migrate(")).toBeLessThan(index.indexOf("await bootApp(db)"));
   });
 
-  it("keeps db/seed.ts a pure module — the CLI entry lives in db/seed-cli.ts", async () => {
+  it("keeps host/seed.ts a pure module — the CLI entry lives in host/seed-cli.ts", async () => {
     // A run-directly guard INSIDE the importable module misfires once tsup
     // bundles seed.ts into dist/index.js (there `import.meta.url` IS the
     // entrypoint), seeding at module load BEFORE the top-level migrate —
@@ -92,10 +92,10 @@ describe("Hono database seeding (Phase 2, domain path)", () => {
     // conformance-parity).  The self-executing entry must stay in its own,
     // never-imported file.
     const files = await build();
-    const seed = find(files, /\/db\/seed\.ts$/);
+    const seed = find(files, /\/host\/seed\.ts$/);
     expect(seed).not.toContain("import.meta.url");
     expect(seed).not.toContain("void main()");
-    const cli = find(files, /\/db\/seed-cli\.ts$/);
+    const cli = find(files, /\/host\/seed-cli\.ts$/);
     expect(cli).toContain('import { runSeeds } from "./seed"');
     expect(cli).toContain("void main();");
   });
@@ -106,7 +106,7 @@ describe("Hono database seeding (Phase 2, domain path)", () => {
       "",
     );
     const files = await generateSystemFiles(noSeed);
-    for (const k of files.keys()) expect(k).not.toMatch(/\/db\/seed\.ts$/);
+    for (const k of files.keys()) expect(k).not.toMatch(/\/host\/seed\.ts$/);
     const pkg = JSON.parse(find(files, /\/package\.json$/));
     expect(pkg.scripts["db:seed"]).toBeUndefined();
   });
@@ -131,7 +131,7 @@ describe("Hono seeding — raw explicit-id path", () => {
   }`;
 
   it("emits direct INSERTs via db.execute(sql.raw(...)) with explicit id + FK", async () => {
-    const seed = find(await generateSystemFiles(RAW), /\/db\/seed\.ts$/);
+    const seed = find(await generateSystemFiles(RAW), /\/host\/seed\.ts$/);
     // Schema-qualified, because every accepted model qualifies: a backend
     // deployable hosting a context MUST bind a dataSource for it
     // (`loom.datasource-binding-missing`), and that binding puts the
@@ -174,11 +174,11 @@ describe("Hono seeding — the raw INSERT is schema-qualified", () => {
 
   it("qualifies the raw INSERT with the aggregate's dataSource schema", async () => {
     const files = await generateSystemFiles(RAW_WITH_SCHEMA);
-    const seed = find(files, /\/db\/seed\.ts$/);
+    const seed = find(files, /\/host\/seed\.ts$/);
     expect(seed).toContain('INSERT INTO \\"sales\\".\\"customers\\"');
     // …the same qualifier the drizzle schema and the migration DDL use, which is
     // the invariant that matters: three emitted views of one table must agree.
-    expect(find(files, /\/db\/schema\.ts$/)).toContain('pgSchema("sales")');
+    expect(find(files, /\/sales\/schema\.ts$/)).toContain('pgSchema("sales")');
     expect(find(files, /migrations\/.*\.sql$/)).toContain('"sales"."customers"');
   });
 });
@@ -206,7 +206,7 @@ describe("Hono seeding — event-sourced aggregate (M-T6.52)", () => {
   }`;
 
   it("appends the creation event through the domain create + repository save", async () => {
-    const seed = find(await generateSystemFiles(ES), /\/db\/seed\.ts$/);
+    const seed = find(await generateSystemFiles(ES), /\/host\/seed\.ts$/);
     // The object-literal create call carries ONLY the create action's own
     // param (`owner`) — never `balance`, which forCreateInput(agg.fields)
     // would have included.

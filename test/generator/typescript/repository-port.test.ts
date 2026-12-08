@@ -1,6 +1,6 @@
 // Repository PORTS (hexagonal architecture — audit S7).  The generated domain
 // layer must depend on a domain-owned repository PORT, not the concrete infra
-// repository.  These pins assert: the pooled `domain/repository-ports.ts` is
+// repository.  These pins assert: the context's `repository-ports.ts` is
 // emitted, the concrete `<Agg>Repository` `implements` its port, the port is
 // ORM-neutral (no Drizzle vocabulary), and presentation (`toWire`) is excluded.
 
@@ -37,8 +37,8 @@ function get(map: Map<string, string>, suffix: string): string {
 }
 
 describe("repository ports (audit S7)", () => {
-  it("emits a pooled domain/repository-ports.ts with a per-aggregate interface", async () => {
-    const port = get(await files(), "domain/repository-ports.ts");
+  it("emits the context's repository-ports.ts with a per-aggregate interface", async () => {
+    const port = get(await files(), "c/repository-ports.ts");
     expect(port).toBeDefined();
     expect(port).toContain("export interface OrderRepositoryPort {");
     // The full domain-facing surface (CRUD + each criterion read), in domain terms.
@@ -53,7 +53,7 @@ describe("repository ports (audit S7)", () => {
   });
 
   it("the port is ORM-neutral (no Drizzle vocabulary) and excludes presentation (toWire)", async () => {
-    const port = get(await files(), "domain/repository-ports.ts");
+    const port = get(await files(), "c/repository-ports.ts");
     expect(port).not.toContain("drizzle");
     expect(port).not.toContain("NodePgDatabase");
     expect(port).not.toContain("schema");
@@ -61,10 +61,8 @@ describe("repository ports (audit S7)", () => {
   });
 
   it("the concrete repository implements its port (compile-proven adapter)", async () => {
-    const repo = get(await files(), "db/repositories/order-repository.ts");
+    const repo = get(await files(), "c/order.repository.ts");
     expect(repo).toContain("export class OrderRepository implements OrderRepositoryPort {");
-    expect(repo).toContain(
-      'import type { OrderRepositoryPort } from "../../domain/repository-ports";',
-    );
+    expect(repo).toContain('import type { OrderRepositoryPort } from "./repository-ports";');
   });
 });

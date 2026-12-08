@@ -53,6 +53,7 @@ import { RUNTIME_TABLES } from "../../../util/runtime-tables.js";
 import { TIMER_CLAIM_TABLE } from "../../../util/timer.js";
 import { type MikroScalar, mikroScalar } from "../codec-spelling.js";
 import { joinColumnName, joinTableConstName } from "../emit.js";
+import { authModule, NODE_MODULES } from "../layout.js";
 import { docFieldType } from "../repository-document-builder.js";
 import {
   HISTORY_ROWS_OF,
@@ -234,7 +235,7 @@ function provColumnsOf(fields: readonly FieldIR[]): MikroColumn[] {
     .map((f) => ({
       prop: `${f.name}_provenance`,
       mikroType: "json",
-      tsType: `import("../domain/provenance").ProvLineage`,
+      tsType: `import("${NODE_MODULES.provenance}").ProvLineage`,
       nullable: true,
       primary: false,
       columnType: "jsonb",
@@ -1284,7 +1285,7 @@ export function renderMikroEntities(
         .join(", ")} } from "@mikro-orm/core";`,
       // The filters read the request principal when a query RUNS.
       blocks.some((b) => /\brequireCurrentUser\(/.test(b)) &&
-        `import { requireCurrentUser } from "../auth/middleware";`,
+        `import { requireCurrentUser } from "${authModule("middleware")}";`,
       "",
       ...blocks,
       `export const entities = [${schemaNames.join(", ")}];`,

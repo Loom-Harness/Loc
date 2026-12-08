@@ -6,7 +6,7 @@
 // https://github.com/Loom-Harness/Loc/blob/cadbe3ba12fb833565704cb9d628c8f41b2090a8/docs/old/proposals/validation-error-extension.md).
 //
 // What this protects (Phase A — runtime only):
-//  - A single shared `http/problem-details.ts` module is emitted (not
+//  - A single shared `platform/problem-details.ts` module is emitted (not
 //    duplicated per router file).
 //  - Per-router files import `ProblemDetails` + `newApp` from it; the
 //    inline ProblemDetails Zod schema is gone.
@@ -51,25 +51,25 @@ async function buildAcme(): Promise<{ files: Map<string, string> }> {
 }
 
 function honoRootOf(files: Map<string, string>): string {
-  const indexKey = [...files.keys()].find((k) => k.endsWith("/http/index.ts"))!;
-  return indexKey.slice(0, -"/http/index.ts".length);
+  const indexKey = [...files.keys()].find((k) => k.endsWith("/host/app.ts"))!;
+  return indexKey.slice(0, -"/host/app.ts".length);
 }
 
 describe("Hono validation-error extension — emission", () => {
-  it("emits http/problem-details.ts once per Hono deployable", async () => {
+  it("emits platform/problem-details.ts once per Hono deployable", async () => {
     const { files } = await buildAcme();
-    const indexKeys = [...files.keys()].filter((k) => k.endsWith("/http/index.ts"));
+    const indexKeys = [...files.keys()].filter((k) => k.endsWith("/host/app.ts"));
     expect(indexKeys.length).toBeGreaterThan(0);
     for (const indexKey of indexKeys) {
-      const root = indexKey.slice(0, -"/http/index.ts".length);
-      expect(files.has(`${root}/http/problem-details.ts`)).toBe(true);
+      const root = indexKey.slice(0, -"/host/app.ts".length);
+      expect(files.has(`${root}/platform/problem-details.ts`)).toBe(true);
     }
   });
 
   it("problem-details.ts exports ProblemDetails with the 5 base RFC 7807 fields", async () => {
     const { files } = await buildAcme();
     const root = honoRootOf(files);
-    const src = files.get(`${root}/http/problem-details.ts`)!;
+    const src = files.get(`${root}/platform/problem-details.ts`)!;
     // Base ProblemDetails fields per RFC 7807.
     expect(src).toMatch(/type:\s*z\.string\(\)\.nullish\(\)/);
     expect(src).toMatch(/title:\s*z\.string\(\)\.nullish\(\)/);
@@ -91,7 +91,7 @@ describe("Hono validation-error extension — emission", () => {
   it("problem-details.ts implements the validation defaultHook with RFC 6901 pointers", async () => {
     const { files } = await buildAcme();
     const root = honoRootOf(files);
-    const src = files.get(`${root}/http/problem-details.ts`)!;
+    const src = files.get(`${root}/platform/problem-details.ts`)!;
     // The hook returns 422 (RFC 7807 standard for input validation).
     expect(src).toMatch(/422/);
     expect(src).toMatch(/"Validation failed"/);
@@ -134,19 +134,20 @@ describe("Hono validation-error extension — emission", () => {
   it("router files import ProblemDetails + newApp from problem-details", async () => {
     const { files } = await buildAcme();
     const root = honoRootOf(files);
-    // Spot-check every emitted router file under http/.
+    // Spot-check every emitted router file: the api units' routes and the
+    // host's workflow / projection routers.
     const routerFiles = [...files.keys()].filter(
       (k) =>
-        k.startsWith(`${root}/http/`) &&
-        k.endsWith(".ts") &&
-        !k.endsWith("/problem-details.ts") &&
-        !k.endsWith("/index.ts"),
+        k.startsWith(`${root}/`) &&
+        /(\.routes\.ts|\/routes\.ts|\/host\/(workflows|projections|query-projections)\.ts)$/.test(
+          k,
+        ),
     );
     expect(routerFiles.length).toBeGreaterThan(0);
     for (const k of routerFiles) {
       const src = files.get(k)!;
       expect(src, `router ${k} should import from problem-details`).toMatch(
-        /from "\.\/problem-details"/,
+        /from "\.\.\/platform\/problem-details"/,
       );
       // Inline ProblemDetails schema should be gone.
       expect(src).not.toMatch(/const ProblemDetails = z\.object\(\{ type:/);
@@ -158,10 +159,10 @@ describe("Hono validation-error extension — emission", () => {
     const root = honoRootOf(files);
     const routerFiles = [...files.keys()].filter(
       (k) =>
-        k.startsWith(`${root}/http/`) &&
-        k.endsWith(".ts") &&
-        !k.endsWith("/problem-details.ts") &&
-        !k.endsWith("/index.ts"),
+        k.startsWith(`${root}/`) &&
+        /(\.routes\.ts|\/routes\.ts|\/host\/(workflows|projections|query-projections)\.ts)$/.test(
+          k,
+        ),
     );
     for (const k of routerFiles) {
       const src = files.get(k)!;
@@ -182,7 +183,7 @@ describe("Hono validation-error extension — emission", () => {
     // alongside 400.  See https://github.com/Loom-Harness/Loc/blob/cadbe3ba12fb833565704cb9d628c8f41b2090a8/docs/old/proposals/validation-error-extension.md.
     const { files } = await buildAcme();
     const root = honoRootOf(files);
-    const customerSrc = files.get(`${root}/http/customer.routes.ts`)!;
+    const customerSrc = files.get(`${root}/customer-mgmt-api/customer.routes.ts`)!;
     const fourHundreds = customerSrc.match(
       /400:\s*\{ description: "Bad Request", content: \{ "application\/problem\+json": \{ schema: ProblemDetails \} \} \}/g,
     );

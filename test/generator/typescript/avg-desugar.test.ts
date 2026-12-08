@@ -28,7 +28,7 @@ describe("typescript generator — avg(λ) desugar", () => {
   });
 
   it("desugars a money `avg` to an empty-guarded decimal.js `.plus`/`.div` mean", async () => {
-    const domain = (await generateBackendFiles(SRC, "node")).get("domain/order.ts")!;
+    const domain = (await generateBackendFiles(SRC, "node")).get("sales/order.ts")!;
     const line = domain.split("\n").find((l) => l.includes("get a("))!;
     expect(line).toBeDefined();
     // empty collection → null
@@ -41,7 +41,7 @@ describe("typescript generator — avg(λ) desugar", () => {
   });
 
   it("desugars a plain-numeric (int) `avg` to a native int sum over an exact division", async () => {
-    const domain = (await generateBackendFiles(SRC, "node")).get("domain/order.ts")!;
+    const domain = (await generateBackendFiles(SRC, "node")).get("sales/order.ts")!;
     const line = domain.split("\n").find((l) => l.includes("get b("))!;
     expect(line).toBeDefined();
     expect(line).toContain("length === 0 ? null");

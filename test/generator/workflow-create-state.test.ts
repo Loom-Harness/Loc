@@ -65,7 +65,7 @@ const fileEndingWith = async (deployable: string, suffix: string): Promise<strin
 
 describe("command-triggered create on a state-bearing workflow (F58)", () => {
   it("Hono binds the loaded saga row, not `this`", async () => {
-    const wf = await fileEndingWith("platform: node", "http/workflows.ts");
+    const wf = await fileEndingWith("platform: node", "host/workflows.ts");
     // The defect: `this` inside the route's arrow function.
     expect(wf).not.toContain("this.status");
     // Load-or-allocate keyed by the correlation param, then write through it.
@@ -235,7 +235,7 @@ const assignedFile = async (deployable: string, suffix: string): Promise<string>
 
 describe("a create that ASSIGNS the correlation field from a param (F58 residue)", () => {
   it("Hono keys the row off the assigned param, not `this`", async () => {
-    const wf = await assignedFile("platform: node", "http/workflows.ts");
+    const wf = await assignedFile("platform: node", "host/workflows.ts");
     expect(wf).not.toContain("this.orderId");
     expect(wf).toContain("const state = (await loadFulfilment(db, order)) ??");
     expect(wf).toContain('state.stage = "started";');
