@@ -77,6 +77,8 @@ const KNOWN: Record<string, string> = {
     "#7120: a frozen backend mounts the derived history route beside the scaffolded one",
   "test/fixtures/corpus/lifecycle-guard-scaffolded.ddd [java] | d routes | GET /api/crates/{}/history":
     "#7120: a frozen backend mounts the derived history route beside the scaffolded one",
+  "test/fixtures/corpus/lifecycle-guard-scaffolded.ddd [vanilla] | d routes | GET /api/crates/{}/history":
+    "#7120: a frozen backend mounts the derived history route beside the scaffolded one",
 };
 
 interface Sweep {
