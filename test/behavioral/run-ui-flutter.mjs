@@ -118,7 +118,7 @@ async function seed(origin) {
   // does not fail: it goes vacuous.
   const product = await create(origin, "products", {
     sku: "FLUTTER-WIDGET",
-    price: { amount: 12.5, currency: "USD" },
+    price: { amount: "12.5", currency: "USD" },
     ...numericSeedBody(),
   });
   const order = await create(origin, "orders", {

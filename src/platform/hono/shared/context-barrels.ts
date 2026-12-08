@@ -111,7 +111,7 @@ export function renderContextBarrels(input: ContextBarrelsInput): Map<string, st
   const kernelEnums = merged.enums.filter((e) => !ownedValues.has(e.name));
   const kernelValueObjects = merged.valueObjects.filter((v) => !ownedValues.has(v.name));
   const kernelValues = kernelEnums.length + kernelValueObjects.length > 0;
-  const kernelIds = input.foreignIdNames.length > 0 || kernelValues;
+  const kernelIds = input.foreignIdNames.length > 0;
 
   const others = (c: BoundedContextIR, pick: (m: ReturnType<typeof contextModules>) => string) =>
     contexts.filter((o) => o !== c).map((o) => pick(contextModules(o.name)));

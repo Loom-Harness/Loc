@@ -29,7 +29,7 @@
         "seed": {
           "sku": "LIST-WIDGET",
           "price": {
-            "amount": 12.5,
+            "amount": "12.50",
             "currency": "USD"
           }
         },
