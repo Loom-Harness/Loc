@@ -67,7 +67,7 @@ describe("routed read — the OpenAPI contract every backend declares", () => {
     expect(item, "routed action declares no operation").not.toBe("");
     expect(item).toContain('operation_id: "getOrderByCode"');
     expect(item).toContain("name: :code, in: :query, required: true");
-    expect(item).toMatch(/schema: \w+Web\.Api\.Schemas\.OrderResponse\}/);
+    expect(item).toMatch(/schema: \w+Web\.A\.Schemas\.OrderResponse\}/);
     expect(item).not.toMatch(/400 => %OpenApiSpex\.Response/);
     expect(item).toMatch(/404 => %OpenApiSpex\.Response/);
   });

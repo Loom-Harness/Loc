@@ -50,7 +50,7 @@ log(
 ```
 == elixir
 ```elixir
-# lib/<app>/telemetry.ex — :telemetry handler + the custom LogFormatter
+# lib/<app>/platform/telemetry.ex — :telemetry handler + the custom LogFormatter
 Logger.info("request_end", event: "request_end", method: conn.method, path: conn.request_path, status: conn.status, duration_ms: duration_ms)
 ```
 ::: end

@@ -97,7 +97,7 @@ describe("vanilla elixir generator — event-sourced concurrency rider", () => {
   });
 
   it("the event-sourced controller maps {:error, :conflict} onto conflict_response/3", async () => {
-    const controller = at(await generateSystemFiles(ES), "controllers/account_controller.ex");
+    const controller = at(await generateSystemFiles(ES), "/account_controller.ex");
     expect(controller).toContain("defp command_error(conn, :conflict) do");
     expect(controller).toContain(
       'ProblemDetails.conflict_response(conn, "Account", conn.path_params["id"])',

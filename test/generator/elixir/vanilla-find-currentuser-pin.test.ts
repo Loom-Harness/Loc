@@ -120,7 +120,7 @@ describe("vanilla — an author-written `currentUser` read filter (F-013)", () =
   });
 
   it("reads the actor off conn.assigns and passes it at the controller call", async () => {
-    const body = await file("/lib/api_web/controllers/work_api_routes_controller.ex");
+    const body = await file("/lib/api_web/work_api/work_api_routes_controller.ex");
     const mine = body.slice(
       body.indexOf("def list_work_order_by_mine("),
       body.indexOf("def list_work_order_by_by_title("),

@@ -66,7 +66,7 @@ describe("Elixir hand-written handler wrapper", () => {
     const files = await generateSystemFiles(SRC);
     const handler = file(files, "lib/api/c/handlers/place_order.ex");
     expect(handler).toContain("repositories: %{orders: Api.C.OrderRepository},");
-    expect(handler).toContain("emit: &Api.PostCommit.broadcast/1,");
+    expect(handler).toContain("emit: &Api.Platform.PostCommit.broadcast/1,");
     expect(handler).toContain("handler_impl().handle(request, ctx)");
     // The port the user's module implements takes exactly the request and ctx.
     const port = file(files, "lib/api/c/handlers/place_order_port.ex");
@@ -78,7 +78,7 @@ describe("Elixir hand-written handler wrapper", () => {
     const impl = file(files, "lib/api/c/handlers/place_order_impl.ex");
     expect(impl).toContain("@behaviour Api.C.Handlers.PlaceOrderPort");
     expect(impl).toContain("def handle(request, ctx) do");
-    expect(impl).toContain("raise Api.NotImplementedError,");
+    expect(impl).toContain("raise Api.Kernel.NotImplementedError,");
   });
 
   it("a handler declaring plain parameters receives them as one request keyed by name", async () => {
@@ -100,7 +100,7 @@ describe("Elixir hand-written handler wrapper", () => {
       "def dispatch({:place, record}, current_user)",
     );
     // The route reaches the handler through the same entry.
-    expect(file(files, "lib/api_web/controllers/api_routes_controller.ex")).toContain(
+    expect(file(files, "lib/api_web/api/api_routes_controller.ex")).toContain(
       "respond_id(conn, Api.C.Dispatch.place(params, Map.get(conn.assigns, :current_user)), 200)",
     );
   });
@@ -109,7 +109,7 @@ describe("Elixir hand-written handler wrapper", () => {
     const files = await generateSystemFiles(SRC);
     const handler = file(files, "lib/api/c/handlers/place_order.ex");
     const at = positions(handler, [
-      "Api.PostCommit.transaction(fn ->",
+      "Api.Platform.PostCommit.transaction(fn ->",
       "Api.Repo.transaction(fn ->",
       'Logger.info("extern_handler_invoked", event: "extern_handler_invoked", handler: "C.PlaceOrder")',
       'OpenTelemetry.Tracer.with_span "C.PlaceOrder" do',

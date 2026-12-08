@@ -19,6 +19,7 @@ import {
   resourceSidecarUrl,
   SENDGRID_SEND_PATH,
 } from "../../../util/resource-env.js";
+import { hostAreaFile } from "../layout.js";
 
 export interface PhoenixResourceAdapter {
   readonly name: string;
@@ -515,7 +516,7 @@ export function emitPhoenixResourceFiles(
   for (const [sourceType, group] of bySourceType) {
     const adapter = phoenixResourceAdapterFor(sourceType)!;
     files.set(
-      `lib/${appName}/resources/${snake(sourceType)}.ex`,
+      hostAreaFile(appName, "resources", `${snake(sourceType)}.ex`),
       adapter.emitClientModule(group, sys.storages, appModule),
     );
     Object.assign(hexDeps, adapter.hexDeps());

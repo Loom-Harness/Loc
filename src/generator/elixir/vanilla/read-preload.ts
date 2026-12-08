@@ -1,7 +1,7 @@
 // Shared read-path preload list for the vanilla Phoenix backend.
 //
 // A read that returns aggregate STRUCTS and then projects them through the
-// canonical `wireShape` serializer must `Records.preload(...)` every collection
+// canonical `wireShape` serializer must `RepoRecords.preload(...)` every collection
 // association the serializer touches — a `has_many` / `many_to_many` left
 // unloaded comes back as `%Ecto.Association.NotLoaded{}`, which the serializer
 // then either `Enum.map`s over (→ `Protocol.UndefinedError`) or hands to Jason
@@ -31,7 +31,7 @@ import { valueCollectionsWithVo } from "./value-collection-schema-emit.js";
 const N = DOMAIN_NAMES.elixir;
 
 /**
- * The association atoms a struct-returning read must `Records.preload(...)` so the
+ * The association atoms a struct-returning read must `RepoRecords.preload(...)` so the
  * wireShape serializer materialises every collection wire field:
  *
  *   - value-object collections (`charges: Money[]`) — `has_many` child tables,

@@ -274,7 +274,7 @@ const ELIXIR = (field: string, extra = "") => `
 describe("server-sourced create-path defaults — Elixir (Phoenix)", () => {
   it("a now() default coalesces into the wire params before the changeset", async () => {
     const files = await generateSystemFiles(ELIXIR("createdAt: datetime = now()"));
-    const ctrl = fileEndingWith(files, "controllers/order_controller.ex");
+    const ctrl = fileEndingWith(files, "/order_controller.ex");
     expect(ctrl).toMatch(
       /\|> Map\.put\("createdAt", params\["createdAt"\] \|\| DateTime\.utc_now\(\)\)/,
     );
@@ -286,7 +286,7 @@ describe("server-sourced create-path defaults — Elixir (Phoenix)", () => {
     const files = await generateSystemFiles(
       ELIXIR("ownerId: string = currentUser.tenantId", "user { tenantId: string }"),
     );
-    const ctrl = fileEndingWith(files, "controllers/order_controller.ex");
+    const ctrl = fileEndingWith(files, "/order_controller.ex");
     expect(ctrl).toMatch(/current_user = Map\.get\(conn\.assigns, :current_user\)/);
     expect(ctrl).toMatch(
       /\|> Map\.put\("ownerId", params\["ownerId"\] \|\| current_user\.tenant_id\)/,

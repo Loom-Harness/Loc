@@ -2,13 +2,13 @@ import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../../_helpers/generate.js";
 
 // ---------------------------------------------------------------------------
-// The vanilla `WorkflowsController` is a DEPLOYABLE-level artifact: a deployable
-// hosting N contexts that each declare a command workflow must emit ONE
-// `workflows_controller.ex` aggregating every context's actions.  It used to be
-// emitted per-context to a fixed path, so the last context clobbered the rest —
-// the routed action was then undefined → runtime 500 (compile-clean, since
+// The vanilla `WorkflowsController` fronts the command workflows of the
+// contexts one api unit holds.  A deployable hosting N contexts that each
+// declare a command workflow emits one `workflows_controller.ex` per api unit,
+// holding only that api's contexts' actions, so no context clobbers another's
+// (the routed action would then be undefined -> runtime 500, compile-clean since
 // Phoenix doesn't verify route actions at compile).  Each workflow stays
-// context-local; the controller only composes the deployable's contexts.
+// context-local; the controller only composes the contexts of its api.
 // ---------------------------------------------------------------------------
 
 const SOURCE = `
@@ -59,25 +59,32 @@ function file(files: Map<string, string>, suffix: string): string {
   return files.get(key!)!;
 }
 
-describe("vanilla WorkflowsController aggregates across the deployable's contexts", () => {
-  it("emits exactly ONE workflows_controller.ex (no per-context clobber)", async () => {
+describe("vanilla WorkflowsController per api unit", () => {
+  it("emits one workflows_controller.ex per api unit (no per-context clobber)", async () => {
     const files = await generateSystemFiles(SOURCE);
     const controllers = [...files.keys()].filter((k) => k.endsWith("workflows_controller.ex"));
-    expect(controllers.length).toBe(1);
+    expect(controllers.sort()).toEqual([
+      "api/lib/api_web/delivery_api/workflows_controller.ex",
+      "api/lib/api_web/sales_api/workflows_controller.ex",
+    ]);
   });
 
-  it("the single controller defines BOTH contexts' actions, each routed to its own context module", async () => {
-    const ctrl = file(await generateSystemFiles(SOURCE), "workflows_controller.ex");
-    // Orders' workflow.
-    expect(ctrl).toContain("def place_order(conn, params)");
-    expect(ctrl).toContain("Api.Orders.Workflows.PlaceOrder.run(params)");
-    // Shipments' workflow — the one the old per-context emit clobbered.
-    expect(ctrl).toContain("def schedule_shipment(conn, params)");
-    expect(ctrl).toContain("Api.Shipments.Workflows.ScheduleShipment.run(params)");
+  it("each controller defines its api's context actions, routed to the context's own module", async () => {
+    const files = await generateSystemFiles(SOURCE);
+    const sales = files.get("api/lib/api_web/sales_api/workflows_controller.ex")!;
+    expect(sales).toContain("def place_order(conn, params)");
+    expect(sales).toContain("Api.Orders.Workflows.PlaceOrder.run(params)");
+    expect(sales).not.toContain("schedule_shipment");
+    const delivery = files.get("api/lib/api_web/delivery_api/workflows_controller.ex")!;
+    expect(delivery).toContain("def schedule_shipment(conn, params)");
+    expect(delivery).toContain("Api.Shipments.Workflows.ScheduleShipment.run(params)");
+    expect(delivery).not.toContain("place_order");
   });
 
-  it("both routes mount on the one controller", async () => {
+  it("each route mounts on its api's controller", async () => {
     const router = file(await generateSystemFiles(SOURCE), "router.ex");
+    expect(router).toContain('scope "/api", ApiWeb.SalesApi do');
+    expect(router).toContain('scope "/api", ApiWeb.DeliveryApi do');
     expect(router).toContain('post "/workflows/place_order", WorkflowsController, :place_order');
     expect(router).toContain(
       'post "/workflows/schedule_shipment", WorkflowsController, :schedule_shipment',

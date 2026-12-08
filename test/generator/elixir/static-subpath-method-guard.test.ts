@@ -65,7 +65,7 @@ function apiScope(router: string): string[] {
 }
 
 const ROUTE_RE = /^(get|post|put|patch|delete) "([^"]+)"/;
-const GUARD_RE = /^match :\*, "([^"]+)", NotFoundController, :not_found$/;
+const GUARD_RE = /^match :\*, "([^"]+)", \w+Web\.Platform\.NotFoundController, :not_found$/;
 
 async function router(): Promise<string> {
   const files = await generateSystemFiles(SRC);

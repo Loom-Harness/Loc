@@ -85,7 +85,7 @@ function file(files: Map<string, string>, suffix: string): string {
 
 describe("vanilla paging bounds — refuse, don't clamp (A16)", () => {
   it("page_param returns a tagged error outside the published bounds instead of clamping", async () => {
-    const ctrl = file(await generateSystemFiles(SOURCE), "/controllers/order_controller.ex");
+    const ctrl = file(await generateSystemFiles(SOURCE), "/order_controller.ex");
 
     // The clamp is GONE — neither `min(v, limit)` nor the `>= 1`-only guard
     // that silently defaulted a `page=0`.
@@ -104,7 +104,7 @@ describe("vanilla paging bounds — refuse, don't clamp (A16)", () => {
   });
 
   it("the paged action answers the refusal as the shared errors[] 422", async () => {
-    const ctrl = file(await generateSystemFiles(SOURCE), "/controllers/order_controller.ex");
+    const ctrl = file(await generateSystemFiles(SOURCE), "/order_controller.ex");
 
     // The auto-findAll `index` validates BEFORE the repository call — the page
     // controls are bound by `with` clauses, so an out-of-range window never
@@ -136,19 +136,19 @@ describe("vanilla paging bounds — refuse, don't clamp (A16)", () => {
     // Adding an `else` to a `with` turns every previously-RETURNED non-matching
     // term into a WithClauseError.  The catch-all keeps that path behaving
     // exactly as it did before the refusal arm existed.
-    const ctrl = file(await generateSystemFiles(SOURCE), "/controllers/order_controller.ex");
+    const ctrl = file(await generateSystemFiles(SOURCE), "/order_controller.ex");
     expect(ctrl).toContain("      other ->\n        other");
   });
 
   it("the page_param helper is defined exactly once per controller, from one source", async () => {
-    const ctrl = file(await generateSystemFiles(SOURCE), "/controllers/order_controller.ex");
+    const ctrl = file(await generateSystemFiles(SOURCE), "/order_controller.ex");
     expect((ctrl.match(/defp page_param\(/g) ?? []).length).toBe(1);
     expect((ctrl.match(/defp __page_bounds\(/g) ?? []).length).toBe(2); // two clauses, one fn
   });
 
   it("the paged-run queryHandler controller refuses identically (the de-duplication)", async () => {
     const files = await generateSystemFiles(HANDLER_SOURCE);
-    const ctrl = file(files, "lib/d_web/controllers/a_routes_controller.ex");
+    const ctrl = file(files, "lib/d_web/a/a_routes_controller.ex");
 
     // Same reader, same refusal, same sender — this controller carried its OWN
     // clamping copy before the helper was hoisted into `page-param.ts`.
@@ -164,7 +164,7 @@ describe("vanilla paging bounds — refuse, don't clamp (A16)", () => {
 
     // …and the aggregate controller in the SAME app agrees byte-for-byte — one
     // definition, two emitters.
-    const agg = file(files, "/controllers/order_controller.ex");
+    const agg = file(files, "/order_controller.ex");
     const grab = (s: string) =>
       s.slice(s.indexOf("defp page_param("), s.indexOf("]}}\n  end") + "]}}\n  end".length);
     expect(grab(ctrl)).toBe(grab(agg));

@@ -135,7 +135,7 @@ class User:
 ```
 == elixir
 ```elixir
-# lib/<app>_web/auth.ex — the principal is a plain map built from the claims
+# lib/<app>_web/platform/auth.ex — the principal is a plain map built from the claims
 defp build_user(claims) do
   %{
     id: get_claim(claims, "sub"),
@@ -193,7 +193,7 @@ if (RequestContext.Current is { } rc) rc.CurrentUser = user;
 ```
 == elixir
 ```elixir
-# api_elixir_web/auth.ex — a Plug in the :api pipeline (and a BrowserAuth plug + LiveAuth.on_mount for LiveViews)
+# api_elixir_web/platform/auth.ex — a Plug in the :api pipeline (and a BrowserAuth plug + LiveAuth.on_mount for LiveViews)
 if bypass_path?(conn.request_path), do: conn, else:
   case verify_token(extract_token(conn)) do
     {:ok, claims} -> assign(conn, :current_user, build_user(claims))
@@ -254,7 +254,7 @@ return new User(
 ```
 == elixir
 ```elixir
-# api_elixir_web/auth.ex
+# api_elixir_web/platform/auth.ex
 defp build_user(claims) do
   %{id: get_claim(claims, "sub"), role: get_claim(claims, "realm_access.roles"),
     permissions: get_claim(claims, "resource_access.helpdesk.roles") || [], tenant_id: get_claim(claims, "tenant_id")}
@@ -729,7 +729,7 @@ if (!(currentUser.Role == "clerk")) throw new ForbiddenException("Forbidden: fin
 ```
 == elixir
 ```elixir
-# lib/<app>_web/controllers/order_controller.ex — show/2
+# lib/<app>_web/<api>/order_controller.ex — show/2
 if not (current_user.role == "clerk") do
 ```
 == python
@@ -793,7 +793,7 @@ def to_wire_masked(self, root: Ticket) -> dict[str, object]:
 ```
 == elixir
 ```elixir
-# api_elixir_web/controllers/ticket_controller.ex — the principal comes off the process dictionary
+# api_elixir_web/<api>/ticket_controller.ex — the principal comes off the process dictionary
 wire = serialize_unmasked(record)
 wire = if current_user != nil and (Enum.member?(current_user.permissions, "support.salaryUnmask")),
          do: wire, else: Map.put(wire, "salary", nil)
@@ -905,7 +905,7 @@ if not (current_user.is_system or "d.close" in current_user.permissions):
 == elixir
 ```elixir
 # lib/api/ord/workflows/close_order/start_shipped.ex
-current_user = ApiWeb.Auth.system_principal()
+current_user = ApiWeb.Platform.Auth.system_principal()
 with {:ok, o} <- Api.Ord.get_order(event.order),
      {:ok, _} <- Api.Ord.finish_order(o, %{}, current_user) do
 ```

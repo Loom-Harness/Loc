@@ -61,10 +61,14 @@ export interface ApiRoute {
    */
   path: string;
   /**
-   * Controller module local name (without `<App>Web.` prefix),
-   * e.g. "WorkflowsController".
+   * Controller module local name within its api unit (`<App>Web.<Api>.`),
+   * e.g. "WorkflowsController"; for a route outside `scope "/api"`, the name
+   * relative to `<App>Web.`.
    */
   controller: string;
+  /** The api unit whose scope mounts this route; absent for a route outside
+   *  `scope "/api"` (the `!root:` and `!sse:` routes). */
+  api?: string;
   /** Action atom, e.g. ":place_order". */
   action: string;
   /** A body-carrying method whose action reads no request body: the endpoint's

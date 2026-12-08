@@ -143,7 +143,7 @@ describe("vanilla aggregate inheritance — TPH (sharedTable)", () => {
   });
 
   it("the abstract base's controller is read-only (index + show, no write actions)", async () => {
-    const ctl = file(await generateSystemFiles(TPH), "/controllers/party_controller.ex");
+    const ctl = file(await generateSystemFiles(TPH), "/party_controller.ex");
     expect(ctl).toContain("def index(conn");
     expect(ctl).toContain("def show(conn");
     expect(ctl).not.toContain("def create(conn");

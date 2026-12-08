@@ -109,7 +109,7 @@ describe("elixir checksVersion census — emitted controllers and saves", () => 
     const files = await generateCorpusCase(id, "vanilla");
     const loom = await buildLoomModel(corpusSourceFor(id, "vanilla"));
     const controllers = [...files].filter(([p]) =>
-      /\/lib\/.*_web\/controllers\/\w+_controller\.ex$/.test(p),
+      /\/lib\/.*_web\/\w+\/\w+_controller\.ex$/.test(p),
     );
     let judged = 0;
     for (const ctx of enrichedContexts(loom)) {
