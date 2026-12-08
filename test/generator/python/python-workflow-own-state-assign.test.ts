@@ -4,6 +4,7 @@
 // (`state.<snake>`) in app/dispatch.py — flushed at handler exit.
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../../_helpers/index.js";
+import { pyFile } from "../../_helpers/python-layout.js";
 
 // Scalar COMPOUND own-state mutation (`field += value` / `field -= value`).  It
 // lowers to the same `assign` node with the value rewritten to a `binary` over
@@ -39,7 +40,7 @@ const COMPOUND_SRC = `
 describe("Python workflow own-state compound assignment", () => {
   it("emits Decimal arithmetic for a money `total -= money(...)`", async () => {
     const files = await generateSystemFiles(COMPOUND_SRC);
-    const dispatch = [...files.entries()].find(([k]) => k.endsWith("app/dispatch.py"))?.[1];
+    const dispatch = pyFile(files, "app/dispatch.py");
     expect(dispatch).toContain('state.total = state.total - Decimal("5.00")');
   });
 });

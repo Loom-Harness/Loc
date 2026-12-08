@@ -4,6 +4,7 @@ import * as path from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../../_helpers/generate.js";
+import { pyFile } from "../../_helpers/python-layout.js";
 
 // ---------------------------------------------------------------------------
 // Python backend — SQLAlchemy persistence + repositories (plan S6).
@@ -26,7 +27,7 @@ async function build() {
 describe("python schema emission", () => {
   it("emits typed declarative rows with drizzle-parity naming", async () => {
     const files = await build();
-    const schema = files.get("api/app/db/schema.py")!;
+    const schema = pyFile(files, "api/app/db/schema.py")!;
     expect(schema).toContain("class OrderRow(Base):");
     expect(schema).toContain('    __tablename__ = "orders"');
     expect(schema).toContain(
@@ -41,7 +42,7 @@ describe("python schema emission", () => {
 
   it("part tables FK the parent via <parent>_id behind the parent_id attr", async () => {
     const files = await build();
-    const schema = files.get("api/app/db/schema.py")!;
+    const schema = pyFile(files, "api/app/db/schema.py")!;
     expect(schema).toContain('    __tablename__ = "order_lines"');
     expect(schema).toContain(
       '    parent_id: Mapped[str] = mapped_column("order_id", Uuid(as_uuid=False))',
@@ -49,13 +50,15 @@ describe("python schema emission", () => {
     // Index name keys off the real FK column, matching the migration.
     expect(schema).toContain('Index("order_lines_order_id_idx", "order_id")');
     // VO fields flatten to prefixed columns.
-    expect(schema).toContain("    unit_price_amount: Mapped[Decimal] = mapped_column(Numeric)");
+    expect(schema).toContain(
+      "    unit_price_amount: Mapped[Decimal] = mapped_column(Numeric(19, 4))",
+    );
     expect(schema).toContain("    unit_price_currency: Mapped[str] = mapped_column(Text)");
   });
 
   it("ref collections emit a join table with composite PK + reverse index (set semantics, no ordinal)", async () => {
     const files = await build();
-    const schema = files.get("api/app/db/schema.py")!;
+    const schema = pyFile(files, "api/app/db/schema.py")!;
     expect(schema).toContain("class OrderWatchersRow(Base):");
     expect(schema).toContain('    __tablename__ = "order_watchers"');
     expect(schema).toContain('PrimaryKeyConstraint("order_id", "customer_id")');
@@ -74,7 +77,7 @@ describe("python schema emission", () => {
 describe("python repository emission", () => {
   it("find_by_id / get_by_id / all with hydration through _rehydrate", async () => {
     const files = await build();
-    const repo = files.get("api/app/db/repositories/order_repository.py")!;
+    const repo = pyFile(files, "api/app/db/repositories/order_repository.py")!;
     expect(repo).toContain("async def find_by_id(self, id: OrderId) -> Order | None:");
     expect(repo).toContain("async def get_by_id(self, id: OrderId) -> Order:");
     expect(repo).toContain('raise AggregateNotFoundError(f"Order {id} not found")');
@@ -88,10 +91,10 @@ describe("python repository emission", () => {
 
   it("hydration converts enums / decimals / VO flattened columns", async () => {
     const files = await build();
-    const repo = files.get("api/app/db/repositories/order_repository.py")!;
+    const repo = pyFile(files, "api/app/db/repositories/order_repository.py")!;
     expect(repo).toContain("status=OrderStatus(row.status),");
     expect(repo).toContain(
-      "unit_price=Money(float(row.unit_price_amount), row.unit_price_currency),",
+      "unit_price=Money(row.unit_price_amount, Currency(row.unit_price_currency)),",
     );
     // Ref collection loads join rows ordered by the target FK id and brands ids.
     expect(repo).toContain(".order_by(OrderWatchersRow.customer_id)");
@@ -100,7 +103,7 @@ describe("python repository emission", () => {
 
   it("list reads bulk-hydrate through _hydrate_many (no per-row N+1 child SELECT)", async () => {
     const files = await build();
-    const repo = files.get("api/app/db/repositories/order_repository.py")!;
+    const repo = pyFile(files, "api/app/db/repositories/order_repository.py")!;
     // Every list-returning read routes through the batch hydrator instead of a
     // per-row `[await self._hydrate(row) …]` comprehension.
     expect(repo).toContain(
@@ -130,7 +133,7 @@ describe("python repository emission", () => {
 
   it("save upserts the root, diff-syncs parts and join tables, drains events", async () => {
     const files = await build();
-    const repo = files.get("api/app/db/repositories/order_repository.py")!;
+    const repo = pyFile(files, "api/app/db/repositories/order_repository.py")!;
     // Versioning is default-on (M-T3.4): the upsert is the guarded form —
     // bump `version`, gate on the expected value, RETURNING id for the CAS check.
     expect(repo).toContain("insert(OrderRow)");
@@ -152,20 +155,20 @@ describe("python repository emission", () => {
 
   it("decimal domain floats persist via a Decimal(str(…)) round-trip", async () => {
     const files = await build();
-    const repo = files.get("api/app/db/repositories/order_repository.py")!;
-    expect(repo).toContain('"unit_price_amount": Decimal(str(child.unit_price.amount)),');
+    const repo = pyFile(files, "api/app/db/repositories/order_repository.py")!;
+    expect(repo).toContain('"unit_price_amount": child.unit_price.amount,');
   });
 
   it("to_wire projects the canonical wire shape with nested parts + ISO datetimes", async () => {
     const files = await build();
-    const repo = files.get("api/app/db/repositories/order_repository.py")!;
+    const repo = pyFile(files, "api/app/db/repositories/order_repository.py")!;
     expect(repo).toContain("def to_wire(self, root: Order) -> dict[str, object]:");
     expect(repo).toContain('"id": root.id,');
     expect(repo).toContain('"placedAt": iso(root.placed_at),');
     expect(repo).toContain('"lines": [self._wire_order_line(__e) for __e in root.lines],');
     // Derived VO rides the wire as a nested object.
     expect(repo).toContain(
-      '"total": {"amount": root.total.amount, "currency": root.total.currency},',
+      '"total": {"amount": money_str(root.total.amount), "currency": root.total.currency},',
     );
     expect(repo).toContain("def _wire_order_line(self, e: OrderLine) -> dict[str, object]:");
   });
@@ -178,15 +181,15 @@ describe("python repository emission", () => {
     // quantized to the FIXED NUMERIC(19,4) scale (RS-12) so the wire value is
     // byte-consistent with the other backends' 4-dp money.
     const files = await build();
-    const repo = files.get("api/app/db/repositories/order_repository.py")!;
+    const repo = pyFile(files, "api/app/db/repositories/order_repository.py")!;
     expect(repo).toContain('"unitBudget": money_str(root.unit_budget),');
     // Request side: the wire string re-parses into Decimal for the domain
     // (a money-typed query param crosses as `str` and converts at the call).
-    const routes = files.get("api/app/http/order_routes.py")!;
+    const routes = pyFile(files, "api/app/http/order_routes.py")!;
     expect(routes).toContain("unitBudget: str");
     // `MoneyStr`, the wire-format guard that makes the downstream
     // `Decimal(ceiling)` total — a bare `str` would answer a 500.
-    const read = files.get("api/app/http/sales_api_routes.py")!;
+    const read = pyFile(files, "api/app/http/sales_api_routes.py")!;
     expect(read).toContain(
       "async def get_order_by_cheaper_than_route(ceiling: MoneyStr, session: SessionDep)",
     );
@@ -213,14 +216,14 @@ describe("python nested part containment", () => {
   }
 
   it("FKs a nested part to its direct parent, not the root", async () => {
-    const schema = (await buildNested()).get("api/app/db/schema.py")!;
+    const schema = pyFile(await buildNested(), "api/app/db/schema.py")!;
     // Shipment (root-level) → order_id; Label (nested) → shipment_id.
     expect(schema).toContain('    parent_id: Mapped[str] = mapped_column("order_id", Uuid');
     expect(schema).toContain('    parent_id: Mapped[str] = mapped_column("shipment_id", Uuid');
   });
 
   it("brands the nested part parent_id to the direct-parent id type", async () => {
-    const domain = (await buildNested()).get("api/app/domain/order.py")!;
+    const domain = pyFile(await buildNested(), "api/app/domain/order.py")!;
     // Label's parent is Shipment, so parent_id is ShipmentId (not OrderId).
     expect(domain).toContain("id: LabelId, parent_id: ShipmentId");
     // Children-first emission: Label defined before the Shipment that lists it.
@@ -230,7 +233,7 @@ describe("python nested part containment", () => {
   });
 
   it("recursively saves + hydrates the nested level keyed by the direct parent", async () => {
-    const repo = (await buildNested()).get("api/app/db/repositories/order_repository.py")!;
+    const repo = pyFile(await buildNested(), "api/app/db/repositories/order_repository.py")!;
     // Save: labels diff-synced under each shipment (the depth-0 loop var stays
     // `child` for byte-identity; the nested level uniquifies to __c1), FK
     // column shipment_id.

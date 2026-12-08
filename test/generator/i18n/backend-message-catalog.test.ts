@@ -90,7 +90,7 @@ describe("python/FastAPI — no catalog: the 422 answers the code, the client lo
   it("ships no message catalog and no locale lookup", async () => {
     const files = await filesFor("python");
     expect(bySuffix(files, "app/i18n.py")).toBeUndefined();
-    const problem = bySuffix(files, "app/http/problem.py")!;
+    const problem = bySuffix(files, "app/platform/http/problem.py")!;
     expect(problem).not.toContain("localize_message");
     expect(problem).toContain('"code": _wire_code(e),');
   });

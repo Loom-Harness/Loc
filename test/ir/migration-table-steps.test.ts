@@ -112,11 +112,11 @@ const NOTES = (noteIn: "A" | "B", name = "Note") => {
   const note = `
       aggregate ${name} {
         text: string
-        charges: Money[]
+        charges: Cost[]
         contains lines: Line[]
         entity Line { sku: string }
       }
-      valueobject Money { amount: int  currency: string }
+      valueobject Cost { amount: int  currency: string }
       repository ${name}s for ${name} { }`;
   return `
 system Shop {

@@ -114,7 +114,7 @@ public async Task<IActionResult> GetOrder(Guid orderId)
 ```
 == python
 ```python
-# app/http/orders_api_routes.py
+# app/orders_api/router.py
 @router.post("/orders/place", operation_id="placeOrder")
 async def place_order_route(body: PlaceOrderBody, session: SessionDep) -> dict[str, object]: ...
 

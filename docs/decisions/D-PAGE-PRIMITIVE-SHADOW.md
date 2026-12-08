@@ -33,10 +33,9 @@ enum / domain-service one.**
   was simply missing. New code: **`loom.component-shadows-stdlib`**, an error
   at phase ④ (`src/language/validators/ui.ts`, `checkComponent`).
 * A `valueobject` / `enum` / `domainService` is not reached by the dispatcher
-  at all, so it shadows nothing — and refusing it would reject
-  `web/src/examples/sales-system.ddd`, which declares `valueobject Money`
-  beside pages that use the `Money` primitive. A gate there would be a
-  regression dressed as a fix. (Corpus scan at decision time: zero `.ddd` in
+  at all, so it shadows nothing. The built-in `valueobject Money`
+  (D-MONEY-V2) shares its name with the `Money` primitive in every model that
+  names it, so a gate there would refuse the built-in itself. (Corpus scan at decision time: zero `.ddd` in
   `examples/`, `web/src/examples/`, `journey/` or `test/` declares a
   *component* named after a primitive, so the new gate breaks nothing.)
 

@@ -25,13 +25,6 @@ system Sales {
 
       enum OrderStatus { Draft, Confirmed, Shipped, Cancelled }
 
-      valueobject Money {
-        amount: decimal
-        currency: string
-        invariant amount >= 0
-        invariant currency.length == 3
-      }
-
       event OrderConfirmed { order: Order id, at: datetime }
 
       aggregate Customer with crudish {
@@ -132,17 +125,17 @@ system Sales {
 
   // RS-7 (value-object survives round-trip) + RS-3 (no leaked columns).
   test e2e "create a product and read it back" against api {
-    let p = api.products.create({ sku: "WIDGET-1", price: { amount: 9.99, currency: "USD" } })
+    let p = api.products.create({ sku: "WIDGET-1", price: { amount: money("9.99"), currency: "USD" } })
     let read = api.products.getById(p)
     expect(read.sku).toBe("WIDGET-1")
     // RS-7 on the WRITE path: the canonical `update` (204, empty body) carries
     // the same `Money` value object INBOUND and it must survive the round-trip
     // a second time.  Create-only coverage never proved the VO decomposes
     // correctly on an update projection.
-    api.products.update(p, { sku: "WIDGET-1B", price: { amount: 12.50, currency: "EUR" } })
+    api.products.update(p, { sku: "WIDGET-1B", price: { amount: money("12.50"), currency: "EUR" } })
     let updated = api.products.getById(p)
     expect(updated.sku).toBe("WIDGET-1B")
-    expect(updated.price.amount).toBe(12.50)
+    expect(updated.price.amount).toBe("12.5000")
     expect(updated.price.currency).toBe("EUR")
 
     // The root LIST route carries the value object too — a separate projection
@@ -225,7 +218,7 @@ system Sales {
 
   // RS-8 (association round-trip via an operation) + RS-2 (enum "Confirmed").
   test e2e "create, add a line to, and confirm an order" against api {
-    let prod = api.products.create({ sku: "WIDGET-2", price: { amount: 5.00, currency: "USD" } })
+    let prod = api.products.create({ sku: "WIDGET-2", price: { amount: money("5.00"), currency: "USD" } })
     let cust = api.customers.create({ name: "Buyer2", email: "buyer2@acme.test", externalRef: "ext-b2" })
     let ord = api.orders.create({ customerId: cust.id, status: "Draft", placedAt: "2024-01-01T00:00:00Z" })
     api.orders.addLine(ord, { productId: prod.id, qty: 3 })

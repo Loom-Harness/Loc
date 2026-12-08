@@ -27,11 +27,12 @@ export const ELIXIR_NUMERIC: NumericTarget = {
     // an aggregate's own `to_wire` (`wire-serialize.ts`), and a query-time
     // projection's per-ROW money select (`query-projections-emit.ts`'s
     // `__money_round`) all render through this one shape.
-    "dto-map": (e) => `Decimal.round(${e}, ${MONEY_WIRE_SCALE})`,
+    "dto-map": (e) => `Decimal.round(${e}, ${MONEY_WIRE_SCALE}, :half_even)`,
     // projection-read: a query-time projection's aggregate / GROUP BY key
     // result (`__money_wire/1`) — explicitly piped through `to_string()`
     // rather than left to Jason's encoder.
-    "projection-read": (e) => `${e} |> Decimal.round(${MONEY_WIRE_SCALE}) |> to_string()`,
+    "projection-read": (e) =>
+      `${e} |> Decimal.round(${MONEY_WIRE_SCALE}, :half_even) |> to_string()`,
     // find-param: an operation param binds straight off the decoded request
     // map (`coerceOpParam`) — `to_string` first so a JSON number and a JSON
     // string both land on the same `%Decimal{}`, the wire allowing either.

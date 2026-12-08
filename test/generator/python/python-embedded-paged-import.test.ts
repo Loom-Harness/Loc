@@ -17,6 +17,7 @@
 
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../../_helpers/generate.js";
+import { pyFile } from "../../_helpers/python-layout.js";
 
 const source = (read: string) => `
   system Shop {
@@ -52,11 +53,9 @@ const source = (read: string) => `
 
 const repoFor = async (read: string): Promise<string> => {
   const files = await generateSystemFiles(source(read));
-  const entry = [...files.entries()].find(([p]) =>
-    p.endsWith("app/db/repositories/order_repository.py"),
-  );
+  const entry = pyFile(files, "app/db/repositories/order_repository.py");
   expect(entry, "order_repository.py missing").toBeDefined();
-  return entry![1];
+  return entry!;
 };
 
 describe("python shape: embedded × a paged read", () => {
@@ -66,7 +65,7 @@ describe("python shape: embedded × a paged read", () => {
     expect(repo).toContain("-> PagedResult[Order]:");
     expect(repo).toContain("return PagedResult(");
     // … so the import must be too (ruff F821 otherwise).
-    expect(repo).toContain("from app.domain.paging import PagedResult");
+    expect(repo).toContain("from app.kernel.paging import PagedResult");
   });
 
   it("does not import it when no read is paged (ruff F401)", async () => {

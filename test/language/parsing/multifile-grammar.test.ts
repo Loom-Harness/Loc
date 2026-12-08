@@ -34,7 +34,7 @@ describe("multi-file grammar surface", () => {
 
   it("parses a root-level valueobject", async () => {
     const { model, errors } = await parse(`
-      valueobject Money {
+      valueobject Cost {
         amount: decimal
         currency: string
       }
@@ -42,29 +42,29 @@ describe("multi-file grammar surface", () => {
     expect(errors).toEqual([]);
     const vos = model.members.filter((m): m is ValueObject => m.$type === "ValueObject");
     expect(vos).toHaveLength(1);
-    expect(vos[0]!.name).toBe("Money");
+    expect(vos[0]!.name).toBe("Cost");
   });
 
   it("parses a root-level enum", async () => {
     const { model, errors } = await parse(`
-      enum Currency { USD, EUR, GBP }
+      enum CurrencyCode { USD, EUR, GBP }
     `);
     expect(errors).toEqual([]);
     const enums = model.members.filter((m): m is EnumDecl => m.$type === "EnumDecl");
     expect(enums).toHaveLength(1);
-    expect(enums[0]!.name).toBe("Currency");
+    expect(enums[0]!.name).toBe("CurrencyCode");
     expect(enums[0]!.values.map((v) => v.name)).toEqual(["USD", "EUR", "GBP"]);
   });
 
   it("resolves a root-level valueobject as a field type inside a context", async () => {
     const { errors } = await parse(`
-      valueobject Money {
+      valueobject Cost {
         amount: decimal
         currency: string
       }
       context Sales {
         aggregate Order {
-          total: Money
+          total: Cost
         }
       }
     `);
@@ -86,14 +86,14 @@ describe("multi-file grammar surface", () => {
   it("imports + root decls + context all coexist", async () => {
     const { model, errors } = await parse(`
       import "./other.ddd"
-      valueobject Money {
+      valueobject Cost {
         amount: decimal
         currency: string
       }
       enum OrderStatus { Draft, Confirmed }
       context Sales {
         aggregate Order {
-          total: Money
+          total: Cost
           status: OrderStatus
         }
       }

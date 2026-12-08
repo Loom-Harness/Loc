@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../../_helpers/index.js";
+import { pyFile } from "../../_helpers/python-layout.js";
 
 // ---------------------------------------------------------------------------
 // Python backend — value-object collections (`<VO>[]`).  Unlike a single VO
@@ -12,8 +13,8 @@ import { generateSystemFiles } from "../../_helpers/index.js";
 // the invariant).  The wire shape stays the array of VO objects — byte
 // identical with the other backends.
 //
-// The fixture mixes a SINGLE VO field (`total: Money`) with VO[] fields
-// (`charges: Money[]` + optional `surcharges: Money[]?`): that combination
+// The fixture mixes a SINGLE VO field (`total: Cost`) with VO[] fields
+// (`charges: Cost[]` + optional `surcharges: Cost[]?`): that combination
 // exposed the original bug, where VO[] was dropped while the single VO field
 // was fine.
 // ---------------------------------------------------------------------------
@@ -22,12 +23,12 @@ const FIXTURE = `
 system Billing {
   subdomain Sales {
     context Invoicing {
-      valueobject Money { amount: decimal  currency: string }
+      valueobject Cost { amount: decimal  currency: string }
       aggregate Invoice with crudish {
         reference: string
-        total: Money
-        charges: Money[]
-        surcharges: Money[]?
+        total: Cost
+        charges: Cost[]
+        surcharges: Cost[]?
       }
       repository Invoices for Invoice { }
     }
@@ -46,7 +47,7 @@ async function build(): Promise<Map<string, string>> {
 describe("python value-object collection — id-less child-table persistence", () => {
   it("emits a child table per VO[] field (flattened VO cols, (parent_fk, ordinal) PK)", async () => {
     const files = await build();
-    const schema = files.get("d/app/db/schema.py")!;
+    const schema = pyFile(files, "d/app/db/schema.py")!;
 
     // The single VO field stays flattened on the parent row — NOT a child table.
     expect(schema).toContain("class InvoiceRow(Base):");
@@ -71,7 +72,7 @@ describe("python value-object collection — id-less child-table persistence", (
 
   it("save replaces each VO[] wholesale (delete + ordinal-ordered reinsert)", async () => {
     const files = await build();
-    const repo = files.get("d/app/db/repositories/invoice_repository.py")!;
+    const repo = pyFile(files, "d/app/db/repositories/invoice_repository.py")!;
 
     expect(repo).toContain(
       "delete(InvoiceChargesRow).where(InvoiceChargesRow.invoice_id == aggregate.id)",
@@ -90,28 +91,28 @@ describe("python value-object collection — id-less child-table persistence", (
 
   it("each save loop binds its own variables (mypy --strict forbids rebinding to another element type)", async () => {
     const files = await build();
-    const repo = files.get("d/app/db/repositories/invoice_repository.py")!;
+    const repo = pyFile(files, "d/app/db/repositories/invoice_repository.py")!;
     expect(repo).not.toMatch(/for __i, __e in enumerate/);
     expect(repo.match(/for (__i_\w+), (__e_\w+) in enumerate/g)).toHaveLength(2);
   });
 
   it("hydrate loads child rows ordered by ordinal and rebuilds the VO list", async () => {
     const files = await build();
-    const repo = files.get("d/app/db/repositories/invoice_repository.py")!;
+    const repo = pyFile(files, "d/app/db/repositories/invoice_repository.py")!;
 
     expect(repo).toContain("select(InvoiceChargesRow)");
     expect(repo).toContain(".where(InvoiceChargesRow.invoice_id == row.id)");
     expect(repo).toContain(".order_by(InvoiceChargesRow.ordinal)");
     expect(repo).toContain(
-      "charges=[Money(float(__r.amount), __r.currency) for __r in charges_rows]",
+      "charges=[Cost(float(__r.amount), __r.currency) for __r in charges_rows]",
     );
     // The single VO field still hydrates from the flattened parent columns.
-    expect(repo).toContain("total=Money(float(row.total_amount), row.total_currency)");
+    expect(repo).toContain("total=Cost(float(row.total_amount), row.total_currency)");
   });
 
   it("the wire shape stays an array of VO objects (byte-identical)", async () => {
     const files = await build();
-    const repo = files.get("d/app/db/repositories/invoice_repository.py")!;
+    const repo = pyFile(files, "d/app/db/repositories/invoice_repository.py")!;
     // to_wire projects the list element-by-element — no child-table leakage.
     expect(repo).toContain(
       '"charges": [{"amount": __e.amount, "currency": __e.currency} for __e in root.charges]',

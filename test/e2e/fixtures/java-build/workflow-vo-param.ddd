@@ -14,12 +14,6 @@
 system WalletSys {
   subdomain Banking {
     context Wallet {
-      valueobject Money {
-        amount: decimal
-        currency: string
-        invariant amount >= 0
-      }
-
       aggregate Account with crudish {
         balance: Money
         threshold: decimal = 0

@@ -216,7 +216,7 @@ describe("what renderJsIntrinsic declines", () => {
     expect(renderJsIntrinsic(money, "min", "m", ["c"])).toBe("Decimal.min(m, c)");
     expect(renderJsIntrinsic(money, "max", "m", ["c"])).toBe("Decimal.max(m, c)");
     expect(renderJsIntrinsic(money, "round", "m", ["2"])).toBe(
-      "m.toDecimalPlaces(2, Decimal.ROUND_HALF_UP)",
+      "m.toDecimalPlaces(2, Decimal.ROUND_HALF_EVEN)",
     );
   });
 
@@ -225,7 +225,7 @@ describe("what renderJsIntrinsic declines", () => {
     // must catch the intrinsic table's statics AND `exprConvert`'s
     // constructor, without firing on the word in user-authored page copy.
     expect(usesDecimalBinding("Decimal.min(m, c)")).toBe(true);
-    expect(usesDecimalBinding("m.toDecimalPlaces(2, Decimal.ROUND_HALF_UP)")).toBe(true);
+    expect(usesDecimalBinding("m.toDecimalPlaces(2, Decimal.ROUND_HALF_EVEN)")).toBe(true);
     expect(usesDecimalBinding("new Decimal(v)")).toBe(true);
     expect(usesDecimalBinding("<Text>Decimal precision matters</Text>")).toBe(false);
     expect(usesDecimalBinding("const x = m.abs();")).toBe(false);

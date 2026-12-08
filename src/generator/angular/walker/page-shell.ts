@@ -746,7 +746,7 @@ export function renderAngularPage(input: AngularPageShellInput): string {
   // fix: Angular needs the binding on the class.
   //
   // The producers are the shared intrinsic table's money arms —
-  // `Decimal.min` / `Decimal.max` / `toDecimalPlaces(…, Decimal.ROUND_HALF_UP)`
+  // `Decimal.min` / `Decimal.max` / `toDecimalPlaces(…, Decimal.ROUND_HALF_EVEN)`
   // — which `renderJsIntrinsic` renders only because the page shell brings the
   // binding into scope here.  Declining them instead falls through to a
   // verbatim `amt.min(x)`, which decimal.js has no instance method for.

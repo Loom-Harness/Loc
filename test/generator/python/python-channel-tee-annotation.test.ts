@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../../_helpers/index.js";
+import { pyFile } from "../../_helpers/python-layout.js";
 
 // ---------------------------------------------------------------------------
 // M-T6.68 (audit #2864 T6) — the Python channel tee must accept what its own
@@ -72,9 +73,9 @@ system PyTee {
 
 async function dispatchPy(src: string): Promise<string> {
   const files = await generateSystemFiles(src);
-  const entry = [...files.entries()].find(([p]) => p.endsWith("app/dispatch.py"));
-  expect(entry, "expected the deployable to emit app/dispatch.py").toBeDefined();
-  return entry?.[1] ?? "";
+  const entry = pyFile(files, "app/dispatch.py");
+  expect(entry, "expected the deployable to emit app/host/dispatch.py").toBeDefined();
+  return entry ?? "";
 }
 
 describe("Python channel tee — the wrapped-dispatcher annotation (M-T6.68)", () => {
@@ -86,7 +87,7 @@ describe("Python channel tee — the wrapped-dispatcher annotation (M-T6.68)", (
     expect(py).toContain("def __init__(self, inner: DomainEventDispatcher) -> None:");
     // …and the protocol is actually imported, or the annotation is a NameError
     // waiting to happen at import time.
-    expect(py).toMatch(/from app\.domain\.events import (?:\([^)]*|.*)\bDomainEventDispatcher\b/);
+    expect(py).toMatch(/from app\.platform\.events import (?:\([^)]*|.*)\bDomainEventDispatcher\b/);
 
     // The narrow annotation is what made the file reject its own construction.
     expect(py).not.toContain("def __init__(self, inner: NoopDomainEventDispatcher) -> None:");

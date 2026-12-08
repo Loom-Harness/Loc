@@ -27,7 +27,8 @@
     "@mantine/notifications": "9.7.3",
     "@mantine/dates": "9.7.3",
     "@mantine/modals": "9.7.3",
-    "@tabler/icons-react": "3.49.0"
+    "@tabler/icons-react": "3.49.0",
+    "decimal.js": "10.6.0"
   },
   "devDependencies": {
     "@types/react": "19.3.0",

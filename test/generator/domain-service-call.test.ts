@@ -38,10 +38,10 @@ describe("domain-service call rendering — every backend leaf", () => {
   });
 
   it("Python: bare module function quote(cart, customer)", () => {
-    // Spelled bare; the marker also derives `from app.domain.services.pricing
-    // import quote` into the calling module (M-T9.84).
+    // Spelled bare; the marker also derives `from <context domain module>
+    // import quote` into the calling module, the layout naming the module.
     expect(spellMarkers(renderPyExpr(CALL))).toBe("quote(cart, customer)");
-    expect(pyDerivedImports(renderPyExpr(CALL))).toEqual(["app.domain.services.pricing.quote"]);
+    expect(pyDerivedImports(renderPyExpr(CALL))).toEqual(["__loom__.dsvc.Pricing.quote"]);
   });
 
   it("Elixir: fully-qualified MyApp.Domain.Services.Pricing.quote(...)", () => {

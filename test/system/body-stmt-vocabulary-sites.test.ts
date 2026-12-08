@@ -153,7 +153,7 @@ system WF {
 
   it("python workflow-eventsourced-emit#renderApplierStmt: `let` and `if` in a workflow applier render", async () => {
     const files = await generateSystemFiles(sweep("python", FOLD));
-    const py = fileMatching(files, /app\/dispatch\.py$/);
+    const py = fileMatching(files, /app\/host\/dispatch\.py$/);
     expect(uncheckedInt(py)).toContain(
       [
         "    a = r.at",

@@ -1,5 +1,5 @@
 // ---------------------------------------------------------------------------
-// `app/http/security_headers.py` — the FastAPI half of the shared baseline
+// `app/platform/http/security_headers.py` — the FastAPI half of the shared baseline
 // security headers (`src/util/security-headers.ts`).
 //
 // A pure ASGI middleware rather than `BaseHTTPMiddleware`: it only rewrites the
@@ -23,7 +23,7 @@ import {
 
 const pyBytes = (s: string): string => `b${JSON.stringify(s)}`;
 
-/** Render `app/http/security_headers.py`. */
+/** Render `app/platform/http/security_headers.py`. */
 export function renderPySecurityHeaders(): string {
   const offValues = SECURE_TRANSPORT_OFF_VALUES.map((v) => JSON.stringify(v)).join(", ");
   return `${lines(

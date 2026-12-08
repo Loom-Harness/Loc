@@ -127,7 +127,7 @@ const errorStatuses: Record<string, (s: Subject) => Promise<number[]>> = {
   },
   /** FastAPI: `responses={NNN: {"model": ProblemDetails, …}}` on the decorator. */
   async python({ method, path }) {
-    const src = await fileMatching(/r_api_routes\.py$/);
+    const src = await fileMatching(/r_api\/routes\.py$/);
     // FastAPI spells a path token in snake case.
     const pyPath = path.replace(/\{(\w+)\}/g, (_, n: string) => `{${snake(n)}}`);
     const line = src.split("\n").find((l) => l.startsWith(`@router.${method}("${pyPath}"`));

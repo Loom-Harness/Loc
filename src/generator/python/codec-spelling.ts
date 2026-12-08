@@ -24,11 +24,12 @@ import type { ColumnType } from "../../ir/types/migrations-ir.js";
 import { pyRef } from "../_imports/python.js";
 import { numericEncode } from "../_numeric/target.js";
 import { PY_CALENDAR_DATE_NAME } from "./emit/calendar-date.js";
+import { PYM } from "./layout.js";
 import { PY_NUMERIC } from "./numeric-codec.js";
 
-/** The runtime wire helper every generated project carries (`app/db/wire.py`,
+/** The runtime wire helper every generated project carries (`app/platform/db/wire.py`,
  *  `WIRE_PY` in `index.ts`). */
-const ISO = pyRef("app.db.wire", "iso");
+const ISO = pyRef(PYM.dbWire, "iso");
 
 // ---------------------------------------------------------------------------
 // Columns — SQLAlchemy
@@ -121,7 +122,7 @@ export function pyCalendarDateWire(expr: string): string {
   return `${expr}.isoformat()`;
 }
 
-/** The body of the runtime `iso` helper (`app/db/wire.py`).  A python
+/** The body of the runtime `iso` helper (`app/platform/db/wire.py`).  A python
  *  `datetime` is microsecond-resolution, so the fact's "three digits, none on a
  *  whole second, truncated" is `timespec="milliseconds"` (which truncates) plus
  *  a whole-second branch below one millisecond.  A fact asking for any other

@@ -114,7 +114,7 @@ const EXPECTED: Record<
   python: {
     platform: "python",
     port: 4104,
-    exts: ["_routes.py"],
+    exts: [".py"],
     needles: ["except IntegrityError:", '"Project is still referenced and cannot be deleted."'],
   },
   elixir: {

@@ -196,7 +196,7 @@ export function buildPyDocumentRepositoryFile(
     // parameterless `repo.<snake(projName)>()` read the RELATIONAL builder emits
     // (`queryProjectionViews` → `viewFindMethod`).  The projection route calls it
     // by name whatever the saving shape, so a document-shaped source without
-    // these emitted `app/http/query_projections_routes.py` against a repository
+    // these emitted `app/host/query_projections_routes.py` against a repository
     // method that does not exist — an AttributeError on the first request, with
     // nothing said at generate time.  Rendered through the document `findMethod`
     // so the read stays hydrate-then-filter-in-app, with the projection's own

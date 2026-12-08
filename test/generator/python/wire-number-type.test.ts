@@ -32,16 +32,17 @@
 
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../../_helpers/generate.js";
+import { pyFile, pyHas } from "../../_helpers/python-layout.js";
 
 const src = `
 system S {
   subdomain D {
     context C {
-      valueobject Money { amount: decimal  currency: string }
+      valueobject Cost { amount: decimal  currency: string }
       aggregate Order with crudish {
         qty: int
         seq: long
-        price: Money
+        price: Cost
         placedAt: datetime
       }
       repository Orders for Order { }
@@ -56,9 +57,9 @@ system S {
 
 async function file(suffix: string): Promise<string> {
   const files = await generateSystemFiles(src);
-  const key = [...files.keys()].find((k) => k.endsWith(suffix));
+  const key = pyHas(files, suffix) ? suffix : undefined;
   expect(key, `${suffix} not emitted`).toBeDefined();
-  return files.get(key as string) as string;
+  return pyFile(files, key!) as string;
 }
 
 describe("the numeric guard rejects the JSON types a number is not", () => {
@@ -83,7 +84,7 @@ describe("the numeric guard rejects the JSON types a number is not", () => {
 
   it("a value object's decimal field uses the guarded alias", async () => {
     const wire = await file("app/http/wire_models.py");
-    const money = wire.slice(wire.indexOf("class Money("));
+    const money = wire.slice(wire.indexOf("class Cost("));
     expect(money.split("\n\n")[0]).toContain("amount: WireNum");
   });
 

@@ -2,6 +2,7 @@ import type { AggregateIR, BoundedContextIR, FieldIR } from "../../../ir/types/l
 import { snake } from "../../../util/naming.js";
 import { PYTHON_RUNTIME } from "../../_symbols/plan.js";
 import { pyInstantColumnType } from "../codec-spelling.js";
+import { PY_FILES, PYM } from "../layout.js";
 
 // ---------------------------------------------------------------------------
 // Python provenance runtime — the FastAPI / SQLAlchemy counterpart of the
@@ -10,13 +11,13 @@ import { pyInstantColumnType } from "../codec-spelling.js";
 // when the project declares at least one `provenanced` field on a python
 // deployable.
 //
-//   - `app/domain/provenance.py` — the `ProvLineage` dataclass + a
+//   - `app/kernel/provenance.py` — the `ProvLineage` dataclass + a
 //     **`contextvars.ContextVar`** trace buffer (`record/1` push, `drain/0`
 //     clear).  The FastAPI session is request-scoped, so the buffer rides a
 //     per-request ContextVar exactly as the BEAM buffer rides the process
 //     dictionary; the named-operation save drains it inside the request's
 //     single transaction.
-//   - `app/db/provenance.py` — the `ProvenanceRecord` SQLAlchemy model (the
+//   - `app/platform/db/provenance.py` — the `ProvenanceRecord` SQLAlchemy model (the
 //     append-only history table), mirroring the Hono `provenance_records`
 //     Drizzle table / the .NET `ProvenanceRecord` EF entity column-for-column
 //     (governance stamps included).
@@ -57,7 +58,7 @@ export function provColumn(fieldName: string): string {
  *  re-spelling it. */
 export const PY_PROV_SUFFIX = "_provenance";
 
-/** `app/domain/provenance.py` — the `ProvLineage` dataclass + ContextVar
+/** `app/kernel/provenance.py` — the `ProvLineage` dataclass + ContextVar
  *  trace buffer.  Pure (no db imports), so it stays in the domain layer. */
 export const PROVENANCE_DOMAIN_PY = `"""Provenance lineage + per-request trace buffer.  Auto-generated.
 
@@ -148,7 +149,7 @@ def drain() -> list[ProvLineage]:
     return buf
 `;
 
-/** `app/db/provenance.py` — the append-only `provenance_records` history
+/** `app/platform/db/provenance.py` — the append-only `provenance_records` history
  *  table (SQLAlchemy model), in the schema of the context whose fields it
  *  records.  Lives in the db layer (it needs `Base`), so the
  *  repository imports `ProvenanceRecord` from here.  Column-for-column parity
@@ -167,7 +168,7 @@ from sqlalchemy import DateTime, Index, Text
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column
 
-from app.db.schema import Base
+from ${PYM.dbSchema} import Base
 
 
 class ProvenanceRecord(Base):
@@ -201,6 +202,6 @@ export function emitPyProvenance(
   schema?: string,
 ): void {
   if (!contextsHaveProvenanced(contexts)) return;
-  out.set("app/domain/provenance.py", PROVENANCE_DOMAIN_PY);
-  out.set("app/db/provenance.py", provenanceDbPy(schema));
+  out.set(PY_FILES.provenance, PROVENANCE_DOMAIN_PY);
+  out.set(PY_FILES.dbProvenance, provenanceDbPy(schema));
 }

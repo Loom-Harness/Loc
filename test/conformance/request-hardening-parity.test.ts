@@ -99,12 +99,12 @@ describe("request hardening — reference fields are uuid-validated (F2/F3)", ()
     expect(wire).toContain('WithJsonSchema({"type": "string", "format": "uuid"})');
     expect(wire).toMatch(/StringConstraints\(pattern=r"\^\[0-9a-fA-F\]\{8\}-/);
 
-    const routes = await fileMatching(/shipment_routes\.py$/);
-    expect(routes).toMatch(/^from app\.http\.wire_models import [^\n]*\bUuidStr\b/m);
+    const routes = await fileMatching(/shipments\.py$/);
+    expect(routes).toMatch(/^from app\.platform\.http\.wire_models import [^\n]*\bUuidStr\b/m);
     // Body field (F2) and the routed read's query parameter (F3) both take
     // the constraint.
     expect(routes).toMatch(/^\s+orderRef: UuidStr$/m);
-    const handlerRoutes = await fileMatching(/f_api_routes\.py$/);
+    const handlerRoutes = await fileMatching(/f_api\/routes\.py$/);
     expect(handlerRoutes).toMatch(/get_shipment_by_shipments_by_order_route\(order: UuidStr/);
   });
 
@@ -150,7 +150,7 @@ describe("request hardening — the paged controls carry declared upper bounds (
   });
 
   it("python declares Query(ge=…, le=…) on both controls", async () => {
-    const routes = await fileMatching(/shipment_routes\.py$/);
+    const routes = await fileMatching(/shipments\.py$/);
     expect(routes).toContain(`page: Annotated[int, Query(ge=1, le=${PAGED_MAX_PAGE})] = 1`);
     expect(routes).toContain(
       `pageSize: Annotated[int, Query(ge=1, le=${PAGED_MAX_PAGE_SIZE})] = 20`,

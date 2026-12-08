@@ -9,7 +9,7 @@ import { codeLayout, sharedPlace } from "../../../src/ir/plan/code-layout.js";
 import { parseValid } from "../../_helpers/parse.js";
 
 const SRC = `
-valueobject Money { amount: decimal  currency: string }
+valueobject Cost { amount: decimal  currency: string }
 enum Region { North, South }
 error Overdrawn { reason: string }
 system S {
@@ -17,7 +17,7 @@ system S {
     context Products {
       enum Tier { Basic, Premium }
       valueobject Dimensions { width: int  height: int }
-      aggregate Product with crudish { name: string  price: Money  tier: Tier }
+      aggregate Product with crudish { name: string  price: Cost  tier: Tier }
       repository Products for Product
     }
   }
@@ -74,7 +74,7 @@ describe("codeLayout", () => {
       context: "Products",
     });
     // Folded into every context by enrichment, declared at the root.
-    expect(l.homeOf("value-object", "Money")).toEqual({ unit: "kernel" });
+    expect(l.homeOf("value-object", "Cost")).toEqual({ unit: "kernel" });
     expect(l.homeOf("enum", "Region")).toEqual({ unit: "kernel" });
     expect(l.homeOf("record", "Overdrawn")).toEqual({ unit: "kernel" });
     expect(l.homeOf("aggregate", "Nope")).toBeUndefined();
@@ -90,7 +90,7 @@ describe("codeLayout", () => {
       published: false,
       entryPoint: false,
     });
-    expect(l.placeOf("value-object", l.homeOf("value-object", "Money")!)).toEqual({
+    expect(l.placeOf("value-object", l.homeOf("value-object", "Cost")!)).toEqual({
       unit: "kernel",
     });
   });

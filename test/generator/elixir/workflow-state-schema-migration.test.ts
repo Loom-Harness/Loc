@@ -2,7 +2,7 @@
 // state-table migration must describe the SAME columns.
 //
 // `ectoStateFieldType` used to map every non-primitive state field to
-// `:string`: a value object (`total: Money`) became `field :total, :string`
+// `:string`: a value object (`total: Cost`) became `field :total, :string`
 // while the migration flattened it into `total_amount` / `total_currency`, so
 // the schema named a column that did not exist and the starter's
 // `Repo.insert!(%…State{total: nil})` wrote NULL into NOT NULL leaves.  An
@@ -19,7 +19,7 @@ import { generateSystemFiles } from "../../_helpers/generate.js";
 const SRC = `system S {
   subdomain C {
     context C {
-      valueobject Money { amount: decimal  currency: string }
+      valueobject Cost { amount: decimal  currency: string }
       enum Stage { Open, Closed }
       aggregate Order {
         status: string
@@ -30,8 +30,8 @@ const SRC = `system S {
       channel Lifecycle { carries: OrderPlaced  delivery: broadcast  retention: ephemeral }
       workflow Billing {
         orderId: Order id
-        total: Money
-        refund: Money?
+        total: Cost
+        refund: Cost?
         placedAt: datetime
         closedAt: datetime?
         stage: Stage
@@ -39,7 +39,7 @@ const SRC = `system S {
         note: string?
         flagged: bool
         related: Order id[]
-        create(p: OrderPlaced) by p.order { total := Money { amount: 1.0, currency: "EUR" }  placedAt := p.at }
+        create(p: OrderPlaced) by p.order { total := Cost { amount: 1.0, currency: "EUR" }  placedAt := p.at }
       }
     }
   }

@@ -31,7 +31,7 @@ const SOURCE = `
 system Bank {
   subdomain Core {
     context Accounts {
-      valueobject Money {
+      valueobject Cost {
         amount: decimal
         currency: string
       }
@@ -40,10 +40,10 @@ system Bank {
       }
       aggregate Account with crudish {
         holder: string
-        balance: Money
+        balance: Cost
         fee: Fee
-        operation deposit(amount: Money) {
-          balance := Money { amount: balance.amount + amount.amount, currency: balance.currency }
+        operation deposit(amount: Cost) {
+          balance := Cost { amount: balance.amount + amount.amount, currency: balance.currency }
         }
       }
       repository Accounts for Account { }

@@ -4,7 +4,7 @@
 //
 // A deployable generates ONE project for every context it hosts, and every
 // backend lays the domain types of that project out in a flat, per-kind
-// namespace: `Domain/Enums/Status.cs`, `domain/order.ts`, `app/domain/order.py`,
+// namespace: `Domain/Enums/Status.cs`, `domain/order.ts`, `app/<context>/domain.py`,
 // a single `value-objects.ts` / `events.py` module.  Two hosted contexts that
 // each declare an `aggregate Order`, a `valueobject Money`, an `enum Status`,
 // an `event Done`, a `workflow place`, a handler or a payload therefore write the same output path (java / .NET refuse
@@ -19,6 +19,7 @@
 // -------------------------------------------------------------------------
 
 import { diagMessage } from "../../../diagnostics/messages.js";
+import { isBuiltinShared } from "../../../util/builtin-type-names.js";
 import { plural } from "../../../util/naming.js";
 import type { BoundedContextIR, PayloadIR, SystemIR } from "../../types/loom-ir.js";
 import type { LoomDiagnostic } from "./diagnostic.js";
@@ -35,12 +36,16 @@ type TypeKind =
 /** The domain types a context declares, by kind.  A value object or enum
  *  declared at the root of a file (the shared kernel) is folded into every
  *  context but is ONE declaration that every backend emits once, so it is not a
- *  per-context declaration. */
+ *  per-context declaration.  The built-in `Money` / `Currency` are reserved
+ *  names, so every context that names them carries the same declaration and
+ *  each backend emits identical content at the shared path. */
 function declaredTypes(ctx: BoundedContextIR): [TypeKind, string, string?][] {
   const out: [TypeKind, string, string?][] = [];
   for (const a of ctx.aggregates) out.push(["aggregate", a.name]);
-  for (const v of ctx.valueObjects) if (!v.systemLevel) out.push(["value object", v.name]);
-  for (const e of ctx.enums) if (!e.systemLevel) out.push(["enum", e.name]);
+  for (const v of ctx.valueObjects)
+    if (!v.systemLevel && !isBuiltinShared(v.name)) out.push(["value object", v.name]);
+  for (const e of ctx.enums)
+    if (!e.systemLevel && !isBuiltinShared(e.name)) out.push(["enum", e.name]);
   for (const e of ctx.events) out.push(["event", e.name]);
   for (const w of ctx.workflows) out.push(["workflow", w.name]);
   for (const h of [...(ctx.commandHandlers ?? []), ...(ctx.queryHandlers ?? [])])

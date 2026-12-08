@@ -17,6 +17,7 @@
 
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../_helpers/generate.js";
+import { pyFile } from "../_helpers/python-layout.js";
 
 const SRC = `
 system MC {
@@ -54,8 +55,7 @@ system MC {
 describe("multi-context event-log naming (Python, merged contexts)", () => {
   it("names the <Ctx>EventRow model + table by the stream's OWNING context, not the merge", async () => {
     const files = await generateSystemFiles(SRC);
-    const get = (suffix: string): string =>
-      [...files.entries()].find(([k]) => k.endsWith(suffix))?.[1] ?? "";
+    const get = (suffix: string): string => pyFile(files, suffix) ?? "";
 
     const schema = get("api/app/db/schema.py");
     const jobRepo = get("api/app/db/repositories/job_repository.py");
@@ -65,7 +65,7 @@ describe("multi-context event-log naming (Python, merged contexts)", () => {
     expect(schema).toContain("class BetaEventRow(Base):");
     expect(schema).toContain('__tablename__ = "beta_events"');
     // The aggregate repository AND the ES-workflow dispatch import that class...
-    expect(jobRepo).toContain("from app.db.schema import BetaEventRow");
+    expect(jobRepo).toMatch(/from app\.\w+\.models import [^\n]*\bBetaEventRow\b/);
     expect(dispatch).toContain("BetaEventRow");
 
     // The merge name (Alpha, the first context) must never appear as an event

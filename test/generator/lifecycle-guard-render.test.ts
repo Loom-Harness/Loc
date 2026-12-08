@@ -44,7 +44,7 @@ import { validateLoomModel } from "../../src/ir/validate/validate.js";
 import { toLoomModel } from "../_helpers/ir.js";
 import { parseString } from "../_helpers/parse.js";
 import type { Backend } from "../fixtures/corpus/backends.js";
-import { generateCorpusCase } from "../fixtures/corpus/harness.js";
+import { generateCorpusCasePyRoles as generateCorpusCase } from "../fixtures/corpus/harness.js";
 
 const FEATURE = "lifecycle-guard";
 

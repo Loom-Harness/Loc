@@ -19,9 +19,13 @@ import type { ExprIR, StmtIR } from "../../../src/ir/types/loom-ir.js";
 import { validateLoomModel } from "../../../src/ir/validate/validate.js";
 import { buildLoomModelUnchecked, generateSystemFiles } from "../../_helpers/index.js";
 import { pyDerivedImports } from "../../_helpers/py-imports.js";
+import { pyFile } from "../../_helpers/python-layout.js";
 
 const fileEndingWith = (files: Map<string, string>, suffix: string): string => {
-  for (const [p, c] of files) if (p.endsWith(suffix)) return c;
+  {
+    const f = pyFile(files, suffix);
+    if (f !== undefined) return f;
+  }
   throw new Error(`no file ending in ${suffix}; have ${[...files.keys()].join(", ")}`);
 };
 
@@ -54,7 +58,7 @@ describe("M-T6.50 (a) — dispatch.py imports a saga on()-handler's domain-servi
   it("emits the from app.domain.services.retry import next_attempt line", async () => {
     const dispatch = fileEndingWith(await generateSystemFiles(SAGA_SVC_SRC), "app/dispatch.py");
     expect(dispatch).toContain("next_attempt(state.attempts)");
-    expect(dispatch).toContain("from app.domain.services.retry import next_attempt");
+    expect(dispatch).toMatch(/from app\.\w+\.domain import [^\n]*\bnext_attempt\b/);
   });
 });
 

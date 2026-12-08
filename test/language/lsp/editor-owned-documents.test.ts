@@ -11,7 +11,16 @@ import { EditorOwnedDocumentsModule } from "../../../src/language/lsp/editor-own
 // workspace, or its declarations keep competing with the next workspace's
 // same-named ones.
 
-const ACME = readFileSync(resolve(__dirname, "../../../web/src/examples/acme.ddd"), "utf8");
+// The built-in `Money` is one shared declaration, so two live copies of the
+// source only clash over a value object the file declares itself: swap the
+// built-in for a declared `Cost`.
+const ACME = readFileSync(resolve(__dirname, "../../../web/src/examples/acme.ddd"), "utf8")
+  .replace(/currency: ([A-Z]{3})\b/g, 'currency: "$1"')
+  .replace(/\bMoney\b/g, "Cost")
+  .replace(
+    "aggregate Product",
+    "valueobject Cost { amount: decimal  currency: string }\n            aggregate Product",
+  );
 
 type Shared = ReturnType<typeof createDddServices>["shared"];
 
@@ -30,7 +39,7 @@ async function setup(withModule: boolean) {
   const factory = shared.workspace.LangiumDocumentFactory;
   const docs = shared.workspace.LangiumDocuments;
   // The previous workspace's file, still in the server, then the new one's —
-  // both declare `valueobject Money` and a `with crudish` aggregate using it.
+  // both declare `valueobject Cost` and a `with crudish` aggregate using it.
   const stale = factory.fromString(ACME, URI.parse("inmemory:///old/main.ddd"));
   const current = factory.fromString(ACME, URI.parse("inmemory:///workspace/main.ddd"));
   docs.addDocument(stale);
@@ -53,9 +62,7 @@ describe("EditorOwnedDocumentsModule", () => {
     const { docs, stale, close, errors } = await setup(true);
     // Two live copies of the same declarations: the precondition the
     // playground hit after a workspace switch.
-    expect(errors()).toContain(
-      "Cannot assign 'Money' to 'Money' (in code synthesised by 'crudish')",
-    );
+    expect(errors()).toContain("Cannot assign 'Cost' to 'Cost' (in code synthesised by 'crudish')");
     await close();
     expect(docs.hasDocument(stale.uri)).toBe(false);
     expect(errors()).toEqual([]);
@@ -65,8 +72,6 @@ describe("EditorOwnedDocumentsModule", () => {
     const { docs, stale, close, errors } = await setup(false);
     await close();
     expect(docs.hasDocument(stale.uri)).toBe(true);
-    expect(errors()).toContain(
-      "Cannot assign 'Money' to 'Money' (in code synthesised by 'crudish')",
-    );
+    expect(errors()).toContain("Cannot assign 'Cost' to 'Cost' (in code synthesised by 'crudish')");
   });
 });

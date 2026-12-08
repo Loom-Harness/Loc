@@ -9,6 +9,7 @@
 
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../../_helpers/generate.js";
+import { pyFile } from "../../_helpers/python-layout.js";
 import { uncheckedInt } from "../../_helpers/unchecked-int.js";
 
 const SRC = `system S { subdomain O { context O {
@@ -32,8 +33,7 @@ async function gen(): Promise<Map<string, string>> {
   return generateSystemFiles(SRC);
 }
 
-const file = (files: Map<string, string>, suffix: string): string =>
-  [...files.entries()].find(([k]) => k.endsWith(suffix))?.[1] ?? "";
+const file = (files: Map<string, string>, suffix: string): string => pyFile(files, suffix) ?? "";
 
 describe("python event-sourced workflows", () => {
   it("emits a <Wf>State fold block (appliers + _fold + codec) in dispatch.py", async () => {

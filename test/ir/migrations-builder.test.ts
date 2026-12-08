@@ -123,13 +123,13 @@ describe("schemaFromModule", () => {
     // so it rides the same column kind as `decimal`.
     const loom = await buildLoomModel(`
       system Billing {
-        subdomain Money {
-          context Money {
+        subdomain Cost {
+          context Cost {
             aggregate Invoice { subtotal: money }
             repository Invoices for Invoice { }
           }
         }
-        deployable api { platform: node, contexts: [Money], port: 3000 }
+        deployable api { platform: node, contexts: [Cost], port: 3000 }
       }
     `);
     const snap = schemaFromModule(loom.systems[0]!.subdomains[0]!);
@@ -725,12 +725,12 @@ system Shop {
       aggregate ${aggName} {
         total: int
         tags: Tag id[]
-        charges: Money[]
+        charges: Cost[]
         contains lines: Line[]
         entity Line { sku: string }
       }
       aggregate Tag { label: string }
-      valueobject Money {
+      valueobject Cost {
         amount: int
         currency: string
       }
@@ -2579,7 +2579,7 @@ system Shop {
   /** The exact pre-#2575 shape: same schema, but the money column's bounds
    *  stripped — what every baseline snapshot captured while the DDL emitted
    *  bare `DECIMAL`. */
-  function stripMoneyBounds(snap: SchemaSnapshot): SchemaSnapshot {
+  function stripCostBounds(snap: SchemaSnapshot): SchemaSnapshot {
     return withModifiedTable(snap, "orders", (t) => ({
       ...t,
       columns: t.columns.map((c) =>
@@ -2590,7 +2590,7 @@ system Shop {
 
   it("a pre-#2575 baseline (bare DECIMAL money column) diffs out an alterColumnType to NUMERIC(19,4)", async () => {
     const next = schemaFromModule(await moduleOf(MONEY_SOURCE));
-    const prev = stripMoneyBounds(next);
+    const prev = stripCostBounds(next);
     const raw = diffSchema(prev, next);
     const alters = raw.filter(
       (s): s is Extract<MigrationStep, { op: "alterColumnType" }> => s.op === "alterColumnType",

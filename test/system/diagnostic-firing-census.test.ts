@@ -3683,8 +3683,8 @@ system P {
 }`,
   // `published` on a root-level declaration, the shared kernel.
   "loom.published-root-level": `
-published enum Currency { EUR, USD }
-system P { context Orders { aggregate Order with crudish { c: Currency } } }`,
+published enum CurrencyCode { EUR, USD }
+system P { context Orders { aggregate Order with crudish { c: CurrencyCode } } }`,
   // A context calling `stats()` that declares its own `QueueStats`.
   "loom.queue-stats-name-reserved": `
 system S {
@@ -3877,7 +3877,7 @@ testCase T12 verifies R12 { covers [ D.C.Order.ship ] }`,
 
   // `display`/`inspect` are reserved derived names that only mean something on
   // an aggregate — on a value object they are rejected.
-  "loom.reserved-derived-on-vo": repoOnly(`    valueobject Money {
+  "loom.reserved-derived-on-vo": repoOnly(`    valueobject Cost {
       amount: int
       derived display: string = "x"
     }`),
@@ -4398,14 +4398,14 @@ system S {
   "loom.store-lifetime-target-unsupported": `
 system S {
   subdomain Sub { context C {
-    valueobject Money { amount: int  currency: string }
+    valueobject Cost { amount: int  currency: string }
     aggregate Thing with crudish { name: string }
   } }
   api Api from Sub
   ui WebApp {
     framework: feliz
     api C: Api
-    store Cart persist: local { state { price: Money } }
+    store Cart persist: local { state { price: Cost } }
     page Home { route: "/"  body: Stack { Heading { "hi", level: 3 } } }
   }
   storage pg { type: postgres }

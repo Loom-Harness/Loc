@@ -99,7 +99,9 @@ describe("lineage — every scalar is its wire encoding", () => {
   it("emits the helper from the same wire encoders the DTO mapper uses", () => {
     const cls = spellMarkers(csProvWireClass());
     expect(cls).toContain(`public static class ${CS_PROV_WIRE}`);
-    expect(cls).toContain(`Money(decimal? v) => v is null ? null : v.Value.ToString("F4"`);
+    expect(cls).toContain(
+      `Money(decimal? v) => v is null ? null : global::System.Math.Round(v.Value, 4, global::System.MidpointRounding.ToEven).ToString("F4"`,
+    );
     expect(cls).toContain("Decimal(decimal? v) => v is null ? null : double.Parse(");
     expect(cls).toContain(`Instant(DateTime? v) => v is null ? null : ${csInstantWire("v.Value")}`);
     expect(cls).toContain(`Date(IFormattable? v) => ${csCalendarDateWire("v?")}`);

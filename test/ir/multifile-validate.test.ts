@@ -46,14 +46,14 @@ describe("workspace-uniqueness validation (multi-file)", () => {
         import "./b.ddd"
         context Z { }
       `,
-      "a.ddd": `valueobject Money { amount: decimal }`,
-      "b.ddd": `valueobject Money { amount: decimal }`,
+      "a.ddd": `valueobject Cost { amount: decimal }`,
+      "b.ddd": `valueobject Cost { amount: decimal }`,
     });
     const diags = await validateProject(path.join(tmp, "main.ddd"));
     const errors = diags.filter((d) => d.severity === "error");
-    expect(
-      errors.some((e) => e.message.includes("duplicate root-level value object 'Money'")),
-    ).toBe(true);
+    expect(errors.some((e) => e.message.includes("duplicate root-level value object 'Cost'"))).toBe(
+      true,
+    );
   });
 
   it("rejects duplicate root-level enums across files", async () => {
@@ -63,13 +63,14 @@ describe("workspace-uniqueness validation (multi-file)", () => {
         import "./b.ddd"
         context Z { }
       `,
-      "a.ddd": `enum Currency { USD, EUR }`,
-      "b.ddd": `enum Currency { USD, JPY }`,
+      "a.ddd": `enum CurrencyCode { USD, EUR }`,
+      "b.ddd": `enum CurrencyCode { USD, JPY }`,
     });
     const diags = await validateProject(path.join(tmp, "main.ddd"));
     expect(
       diags.some(
-        (d) => d.severity === "error" && d.message.includes("duplicate root-level enum 'Currency'"),
+        (d) =>
+          d.severity === "error" && d.message.includes("duplicate root-level enum 'CurrencyCode'"),
       ),
     ).toBe(true);
   });
@@ -116,10 +117,10 @@ describe("workspace-uniqueness validation (multi-file)", () => {
         import "./shared.ddd"
         import "./sales.ddd"
       `,
-      "shared.ddd": `valueobject Money { amount: decimal }`,
+      "shared.ddd": `valueobject Cost { amount: decimal }`,
       "sales.ddd": `
         context Sales {
-          valueobject Money { amount: decimal, currency: string }
+          valueobject Cost { amount: decimal, currency: string }
         }
       `,
     });
@@ -128,7 +129,7 @@ describe("workspace-uniqueness validation (multi-file)", () => {
       diags.some(
         (d) =>
           d.severity === "error" &&
-          d.message.includes("declares value object 'Money' that shadows the root-level"),
+          d.message.includes("declares value object 'Cost' that shadows the root-level"),
       ),
     ).toBe(true);
   });
@@ -146,14 +147,14 @@ describe("workspace-uniqueness validation (multi-file)", () => {
         }
       `,
       "shared.ddd": `
-        valueobject Money { amount: decimal, currency: string }
-        enum Currency { USD, EUR }
+        valueobject Cost { amount: decimal, currency: string }
+        enum CurrencyCode { USD, EUR }
       `,
       "sales.ddd": `
         context Sales {
           aggregate Order {
-            total: Money
-            currency: Currency
+            total: Cost
+            currency: CurrencyCode
           }
         }
       `,

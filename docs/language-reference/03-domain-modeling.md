@@ -105,13 +105,8 @@ A `valueobject` is an immutable record with no identity, no table, and no reposi
 
 ```ddd
 context Orders {
-  enum Currency { USD, EUR, GBP }
-  valueobject Money {
-    amount: decimal
-    currency: Currency
-  }
   aggregate Order {
-    total: Money
+    total: Money            // built-in: { amount: money, currency: Currency }
   }
 }
 ```
@@ -162,7 +157,7 @@ Money total;
 ```
 == python
 ```python
-# app/domain/value_objects.py — frozen dataclass
+# app/<context>/contracts.py — frozen dataclass
 @dataclass(frozen=True)
 class Money:
     amount: float
@@ -260,7 +255,7 @@ List<Line> lines = new ArrayList<>();
 ```
 == python
 ```python
-# app/domain/order.py — the check on Line's constructor
+# app/<context>/domain.py — the check on Line's constructor
 def _assert_invariants(self) -> None:
     if not (self._qty > 0):
         raise DomainError("Invalid value")
@@ -335,7 +330,7 @@ public record OrderPlaced(String orderId, BigDecimal total) implements DomainEve
 ```
 == python
 ```python
-# app/domain/events.py — frozen dataclass with a class-level type tag
+# app/kernel/events.py — frozen dataclass with a class-level type tag
 class OrderPlaced:
     type: ClassVar[str] = "OrderPlaced"
     order_id: str
@@ -357,13 +352,13 @@ Raising one (`emit OrderPlaced { … }`) and the `apply(e: OrderPlaced) { … }`
 
 ## `enum`
 
-An `enum` is a closed set of bare-identifier values, referenced bare in expressions and defaults (`status := Confirmed`). It emits as a native enum on every backend and as a **`TEXT` column** for the DB layer on every backend (`mapTypeToColumn` maps `enum → text`; node keeps the literal union via `text(col, { enum: … })`, .NET via `HasConversion<string>()`, java via `@Enumerated(STRING)`, Ecto via `Ecto.Enum`) — members re-quoted into string literals (the source `USD` arrives at the compiler as the 3-char string `USD`; see [Lexical structure](01-lexical-structure.md) §Literals). Duplicate members are `loom.duplicate-enum-value`; an enum may not share a name with an aggregate (`loom.enum-shadows-root`).
+An `enum` is a closed set of bare-identifier values, referenced bare in expressions and defaults (`status := Confirmed`). It emits as a native enum on every backend and as a **`TEXT` column** for the DB layer on every backend (`mapTypeToColumn` maps `enum → text`; node keeps the literal union via `text(col, { enum: … })`, .NET via `HasConversion<string>()`, java via `@Enumerated(STRING)`, Ecto via `Ecto.Enum`) — members re-quoted into string literals (the source `US` arrives at the compiler as the 2-char string `US`; see [Lexical structure](01-lexical-structure.md) §Literals). Duplicate members are `loom.duplicate-enum-value`; an enum may not share a name with an aggregate (`loom.enum-shadows-root`).
 
 ```ddd
 context Orders {
-  enum Currency { USD, EUR, GBP }
+  enum Region { EU, US, UK }
   aggregate Order {
-    currency: Currency
+    region: Region
   }
 }
 ```
@@ -372,54 +367,54 @@ context Orders {
 == node
 ```ts
 // <context>/value-objects.ts — const object + literal-union type
-export const Currency = { USD: "USD", EUR: "EUR", GBP: "GBP" } as const;
-export type Currency = "USD" | "EUR" | "GBP";
+export const Region = { EU: "EU", US: "US", UK: "UK" } as const;
+export type Region = "EU" | "US" | "UK";
 ```
 ```ts
 // <context>/schema.ts — bare members re-quoted into the column's value tuple
-export const currencyValues = ["USD", "EUR", "GBP"] as const;
+export const regionValues = ["EU", "US", "UK"] as const;
 // …and the column itself, TEXT with the literal union kept on the TS side:
-//   currency: text("currency", { enum: currencyValues }).notNull(),
+//   region: text("region", { enum: regionValues }).notNull(),
 ```
 == dotnet
 ```csharp
-// Domain/Enums/Currency.cs — a real CLR enum
-public enum Currency { USD, EUR, GBP }
+// Domain/Enums/Region.cs — a real CLR enum
+public enum Region { EU, US, UK }
 ```
 ```csharp
 // Infrastructure/Persistence/Configurations/OrderConfiguration.cs — stored as its string name
-builder.Property(x => x.Currency).HasConversion<string>().HasColumnName("currency");
+builder.Property(x => x.Region).HasConversion<string>().HasColumnName("region");
 ```
 == java
 ```java
-// domain/enums/Currency.java
-public enum Currency { USD, EUR, GBP }
+// domain/enums/Region.java
+public enum Region { EU, US, UK }
 ```
 ```java
 // features/orders/Order.java
 @Enumerated(EnumType.STRING)
-@Column(name = "currency")
-Currency currency;
+@Column(name = "region")
+Region region;
 ```
 == python
 ```python
-# app/domain/value_objects.py
-class Currency(StrEnum):
-    USD = "USD"
-    EUR = "EUR"
-    GBP = "GBP"
+# app/<context>/contracts.py
+class Region(StrEnum):
+    EU = "EU"
+    US = "US"
+    UK = "UK"
 ```
 == elixir
 ```elixir
 # lib/api_elixir/orders/order.ex — an inline Ecto.Enum; members keep their case
-field :currency, Ecto.Enum, values: [:USD, :EUR, :GBP]
+field :region, Ecto.Enum, values: [:EU, :US, :UK]
 
-# lib/api_elixir_web/api/schemas/currency.ex
-OpenApiSpex.schema(%{title: "Currency", type: :string, enum: ["USD", "EUR", "GBP"]})
+# lib/api_elixir_web/api/schemas/region.ex
+OpenApiSpex.schema(%{title: "Region", type: :string, enum: ["EU", "US", "UK"]})
 ```
 ::: end
 
-Member names are kept verbatim on every backend (`USD` on the wire everywhere; the shared DDL stores the column as `TEXT`).
+Member names are kept verbatim on every backend (`US` on the wire everywhere; the shared DDL stores the column as `TEXT`).
 
 ### Bare values across two enums
 
@@ -489,7 +484,7 @@ public sealed record CreateOrderRequest(
 ```
 == python
 ```python
-# app/http/order_routes.py — pydantic default
+# app/<api>/<segment>.py — pydantic default
 class CreateOrderRequest(BaseModel):
     reference: str
     note: str = "pending"
@@ -626,7 +621,7 @@ public static Order Create(string reference, Money total, Currency currency, str
 ```
 == python
 ```python
-# app/http/order_routes.py
+# app/<api>/<segment>.py
 class CreateOrderRequest(BaseModel):
     reference: str
     # …
@@ -671,7 +666,7 @@ public record OrderResponse(UUID id, String reference, MoneyResponse total, Curr
 ```
 == python
 ```python
-# app/http/order_routes.py — OrderResponse omits couponCode + internalScore
+# app/<api>/<segment>.py — OrderResponse omits couponCode + internalScore
 class OrderResponse(BaseModel):
     id: str
     reference: str
@@ -774,7 +769,7 @@ return respond(problem(409, "Conflict", "A resource with these values already ex
 ```
 == python
 ```python
-# app/http/problem.py
+# app/platform/http/problem.py
 @app.exception_handler(IntegrityError)
 async def _integrity(request: Request, err: IntegrityError) -> JSONResponse:
     sqlstate = getattr(getattr(err, "orig", None), "sqlstate", None)

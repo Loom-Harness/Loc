@@ -443,8 +443,8 @@ export const VALUE_ROWS: readonly ValueRow[] = [
     arm: "intrinsic money.round",
     expr: call(m, "round", [litInt("1")], MONEY),
     params: { m: { type: "money", value: "-2.25" } },
-    expected: { kind: "money", value: "-2.3" },
-    why: "HALF-AWAY-FROM-ZERO on a negative midpoint — banker's rounding answers -2.2",
+    expected: { kind: "money", value: "-2.2" },
+    why: "HALF-EVEN on a negative midpoint — the tie goes to the even digit (-2.2), not away from zero (-2.3)",
   },
   {
     id: "decimal_round_half_up",

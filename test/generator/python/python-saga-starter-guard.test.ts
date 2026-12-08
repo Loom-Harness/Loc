@@ -8,6 +8,7 @@
 
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../../_helpers/generate.js";
+import { pyFile } from "../../_helpers/python-layout.js";
 
 const UNPAIRED = `system S { subdomain O { context O {
   aggregate Order { status: string  operation place() { status := "P"  emit OrderPlaced { order: id } } }
@@ -30,8 +31,7 @@ async function gen(src: string): Promise<Map<string, string>> {
   return generateSystemFiles(src);
 }
 
-const file = (files: Map<string, string>, suffix: string): string =>
-  [...files.entries()].find(([k]) => k.endsWith(suffix))?.[1] ?? "";
+const file = (files: Map<string, string>, suffix: string): string => pyFile(files, suffix) ?? "";
 
 const fn = (src: string, name: string): string => {
   const start = src.indexOf(`async def ${name}(`);

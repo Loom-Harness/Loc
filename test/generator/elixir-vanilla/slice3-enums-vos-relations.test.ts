@@ -21,7 +21,7 @@ system Catalog {
     context Storefront {
       enum OrderStatus { Pending Confirmed Shipped Cancelled }
 
-      valueobject Money {
+      valueobject Cost {
         amount: decimal
         currency: string
       }
@@ -33,7 +33,7 @@ system Catalog {
       aggregate Order with crudish {
         customerId: Customer id
         status: OrderStatus
-        total: Money
+        total: Cost
         tags: string[]
         notes: string?
       }

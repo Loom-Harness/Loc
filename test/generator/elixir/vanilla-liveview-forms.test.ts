@@ -16,16 +16,16 @@ const SOURCE = `
   system FormShop {
     subdomain Sales {
       context Sales {
-        valueobject Money {
+        valueobject Cost {
           amount: decimal
           currency: string
         }
         aggregate Customer {
           name: string
           email: string
-          creditLimit: Money
+          creditLimit: Cost
           invariant email.length > 0
-          create(name: string, email: string, creditLimit: Money) {
+          create(name: string, email: string, creditLimit: Cost) {
             name := name
             email := email
             creditLimit := creditLimit

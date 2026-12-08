@@ -19,6 +19,7 @@ import { snake } from "../../util/naming.js";
 import { routeSegmentFor } from "../../util/storage-names.js";
 import { PY_IMPORTS, pyRef } from "../_imports/python.js";
 import { camelId, opGetById, opList, SCHEMA_NAMES } from "../_symbols/plan.js";
+import { vAgg, vRepo, vRoutes } from "./layout.js";
 import { rowClassName } from "./py-columns.js";
 import { PY, pyIdType } from "./py-symbols.js";
 import { renderPyNegatedGuard } from "./render-expr.js";
@@ -33,9 +34,8 @@ import {
 } from "./routes-builder.js";
 import { pyNotFoundRaise, pyProblemResponseEntry } from "./wire-policy-py.js";
 
-/** `from app.db.repositories.<snake(agg)>_repository import <Agg>Repository`. */
-const repoRef = (name: string): string =>
-  pyRef(`app.db.repositories.${snake(name)}_repository`, `${name}Repository`);
+/** `<Agg>Repository`, from the repository module of the aggregate's context. */
+const repoRef = (name: string): string => pyRef(vRepo(name), `${name}Repository`);
 
 // ---------------------------------------------------------------------------
 // Polymorphic base reader (aggregate-inheritance.md), and the route that
@@ -45,9 +45,9 @@ const repoRef = (name: string): string =>
 // polymorphic access — "query all Equipment, dereference any `Equipment id`".
 // Three artifacts per abstract base:
 //
-//   app/domain/<base>.py                     — `Equipment = Crane | Forklift`
-//   app/db/repositories/<base>_repository.py — the read-only reader
-//   app/http/<base>_routes.py                — `GET /<bases>` (+ `/{id}` on TPH)
+//   <context>/domain.py                     — `Equipment = Crane | Forklift`
+//   <context>/repository.py — the read-only reader
+//   <api>/<aggregates>.py                — `GET /<bases>` (+ `/{id}` on TPH)
 //
 // The read is the polymorphic-read fact (`polymorphicReadFor`,
 // `src/ir/enrich/read-scope.ts`) rendered on SQLAlchemy:
@@ -79,7 +79,7 @@ export function concretesOf(
   ) as EnrichedAggregateIR[];
 }
 
-/** `app/domain/<snake(base)>.py` — the tagged union of concrete subtypes. */
+/** `<context>/domain.py` — the tagged union of concrete subtypes. */
 export function buildPyBaseUnionFile(
   base: EnrichedAggregateIR,
   concretes: EnrichedAggregateIR[],
@@ -97,7 +97,7 @@ export function buildPyBaseUnionFile(
 /** Read-only `<Base>Repository` — `find_by_id` and `all` over the hierarchy,
  *  returning the union, plus its tagged `to_wire`.  `find_page` exists only
  *  for its one caller, the `GET /<bases>` route, so it (and with it the
- *  `app.domain.paging` import) is rendered exactly when `routesPolymorphicRead`
+ *  `app.kernel.paging` import) is rendered exactly when `routesPolymorphicRead`
  *  holds — the same predicate that decides whether `paging.py` is emitted. */
 export function buildPyBaseReaderFile(
   base: EnrichedAggregateIR,
@@ -157,7 +157,7 @@ function toWireLines(
     "",
     `    def to_wire(self, root: ${aggRef(base)}) -> dict[str, object]:`,
     ...read.variants.flatMap((v) => [
-      `        if isinstance(root, ${pyRef(`app.domain.${snake(v.aggregate)}`, v.aggregate)}):`,
+      `        if isinstance(root, ${pyRef(vAgg(v.aggregate), v.aggregate)}):`,
       `            return {"type": ${JSON.stringify(v.tag)}, **${repoCall(v.aggregate)}.${masked.has(v.aggregate) ? "to_wire_masked" : "to_wire"}(root)}`,
     ]),
     `        raise ValueError(f"unknown ${base.name} subtype: {type(root).__name__}")`,
@@ -251,7 +251,7 @@ function tpcReader(
   );
 }
 
-/** `app/http/<snake(base)>_routes.py` — `GET /<bases>?page=&pageSize=`, the
+/** `<api>/<aggregates>.py` — `GET /<bases>?page=&pageSize=`, the
  *  paged polymorphic read, and under TPH `GET /<bases>/{id}`.  Each item is the
  *  tagged union of the concretes' own response models (`{"type": "Crane",
  *  …CraneResponse}`), so a client reads a row's subtype off `type` exactly as it
@@ -267,7 +267,7 @@ export function buildPyBaseRoutesFile(
   const itemClass = (v: string): string => `${B}${v}Item`;
   const items = read.variants.map((v) =>
     lines(
-      `class ${itemClass(v.aggregate)}(${pyRef(`app.http.${snake(v.aggregate)}_routes`, `${v.aggregate}Response`)}):`,
+      `class ${itemClass(v.aggregate)}(${pyRef(vRoutes(v.aggregate), `${v.aggregate}Response`)}):`,
       `    type: ${literal}[${JSON.stringify(v.tag)}]`,
       "",
       "",

@@ -14,6 +14,7 @@ import * as path from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../../_helpers/index.js";
+import { pyFile } from "../../_helpers/python-layout.js";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const SRC = fs.readFileSync(
@@ -22,7 +23,10 @@ const SRC = fs.readFileSync(
 );
 
 const fileEndingWith = (files: Map<string, string>, suffix: string): string => {
-  for (const [p, c] of files) if (p.endsWith(suffix)) return c;
+  {
+    const f = pyFile(files, suffix);
+    if (f !== undefined) return f;
+  }
   throw new Error(`no file ending in ${suffix}; have ${[...files.keys()].join(", ")}`);
 };
 

@@ -46,6 +46,20 @@ export const SHARE_GRANTEE_KINDS = ["Org", "Subtree", "User"] as const;
 /** The sharing library's declarations. */
 export const SHARING_DECLARATION_NAMES = [SHARE_GRANTEE_KIND] as const;
 
+/** The money library: the ISO 4217 `Currency` enum and the `Money` value
+ *  object (`amount: money`, `currency: Currency`) — seen by a context that
+ *  names either. */
+export const MONEY = "Money";
+export const CURRENCY = "Currency";
+export const MONEY_DECLARATION_NAMES = [MONEY, CURRENCY] as const;
+
+/** A value object or enum the money library lowers into every context that
+ *  names it.  Each copy is the same declaration, so no one context owns it and
+ *  two contexts on one deployable do not collide over it. */
+export function isBuiltinShared(name: string): boolean {
+  return (MONEY_DECLARATION_NAMES as readonly string[]).includes(name);
+}
+
 /** The dead-letter built-in aggregate, its ambient repository and its read
  *  record — seen by a context that publishes on a durable channel
  *  (`src/util/builtin-aggregates.ts`). */
@@ -65,6 +79,7 @@ export const BUILTIN_AGGREGATE_DECLARATION_NAMES = [
 const BUILTIN_DECLARATION_NAMES = [
   ...PARSE_DECLARATION_NAMES,
   ...SHARING_DECLARATION_NAMES,
+  ...MONEY_DECLARATION_NAMES,
   ...BUILTIN_AGGREGATE_DECLARATION_NAMES,
 ] as const;
 

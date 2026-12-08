@@ -1365,7 +1365,7 @@ function typeRefAsTsString(
  *  `Decimal` can enter from a money `state {}` field (the narrow `already`
  *  trigger), a body cast to money (`jsExprLeaves.exprConvert` → `new
  *  Decimal(…)`), or the shared intrinsic table
- *  (`Decimal.min`/`max`/`ROUND_HALF_UP`).  Scanning the finished artifact
+ *  (`Decimal.min`/`max`/`ROUND_HALF_EVEN`).  Scanning the finished artifact
  *  cannot miss one, and cannot drift as those tables change.
  *
  *  Svelte markup reads module-scoped `<script>` bindings directly, so the

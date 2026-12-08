@@ -50,12 +50,12 @@ describe("SignatureHelpProvider", () => {
   it("shows a value-object constructor's properties as parameters", async () => {
     const help = await sigAt(`
       context Sales {
-        valueobject Money { amount: decimal currency: string }
+        valueobject Cost { amount: decimal currency: string }
         aggregate Order {
-          derived total: Money = Money { amount: 0.0, currency: <|>"USD" }
+          derived total: Cost = Cost { amount: 0.0, currency: <|>"USD" }
         }
       }`);
-    expect(help?.signatures[0].label).toBe("Money { amount: decimal, currency: string }");
+    expect(help?.signatures[0].label).toBe("Cost { amount: decimal, currency: string }");
     expect(help?.activeParameter).toBe(1);
   });
 });

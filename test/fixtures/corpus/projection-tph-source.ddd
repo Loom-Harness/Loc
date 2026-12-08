@@ -25,8 +25,6 @@ system ProjectionTphSource {
   subdomain Claims {
     context Claims {
       enum ClaimStatus { Intake, Closed }
-      valueobject Money { amount: money  currency: string }
-
       abstract aggregate Claim inheritanceUsing: sharedTable {
         reference: string
         status: ClaimStatus = Intake
@@ -123,14 +121,14 @@ system ProjectionTphSource {
     let empty = api.billTotals.list()
     expect(empty.bills).toBe(0)
 
-    let b1 = api.bills.create({ amount: { amount: "10.50", currency: "EUR" } })
-    let b2 = api.bills.create({ amount: { amount: "4.25", currency: "EUR" } })
+    let b1 = api.bills.create({ amount: { amount: money("10.50"), currency: "EUR" } })
+    let b2 = api.bills.create({ amount: { amount: money("4.25"), currency: "EUR" } })
     let totals = api.billTotals.list()
     expect(totals.bills).toBe(2)
     expect(totals.total).toBe("14.7500")
 
     // The sum follows a rewrite of the jsonb leaf and a delete.
-    api.bills.update(b1, { amount: { amount: "20.00", currency: "EUR" } })
+    api.bills.update(b1, { amount: { amount: money("20.00"), currency: "EUR" } })
     expect(api.bills.getById(b1).amount.currency).toBe("EUR")
     expect(api.billTotals.list().total).toBe("24.2500")
     let listed = api.bills.all()

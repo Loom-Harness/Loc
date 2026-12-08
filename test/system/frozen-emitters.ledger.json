@@ -39,10 +39,7 @@
       "src/generator/java/emit/migrations.ts": "4f2919521665e3a0f026acdb28f6e84148026873eff9a79d468e168a3d761919",
       "src/generator/java/emit/observability.ts": "58781fdbf972766912d464710703e9bffcc9cf4410cd1a204f36644899d47c4e",
       "src/generator/java/emit/provenance.ts": "6acd246515b460933c46b000216a1087c31df9c1b18e11d2f979fa99b8ec1acd",
-      "src/generator/java/index.ts": "5281ea471cb44f07853468cc70d6604c29fa99ea1a3bb8783c586fe45216d1e7",
-      "src/generator/python/emit/audit.ts": "7fdf69a945e2a76b87d54af18473fc3a20b835fbdeb3b1bd19aabafc9351b795",
-      "src/generator/python/emit/provenance.ts": "2ed3a0009885ed8e16f2077c29ea08ea4c52d31422dcddd96ec727ab3ecb4af6",
-      "src/generator/python/index.ts": "eb102e59d6e8805181a6c7120c591636ff0d4ffa5d103c8570e46b026d0f0015"
+      "src/generator/java/index.ts": "5281ea471cb44f07853468cc70d6604c29fa99ea1a3bb8783c586fe45216d1e7"
     }
   },
   {
@@ -52,8 +49,139 @@
     "files": {
       "src/generator/dotnet/emit/integration-tests.ts": "7ce5148380d7d528fde1f093f3f646025e0e76c8e278660dd7497536691aecfb",
       "src/generator/dotnet/emit/migrations.ts": "67a6f00d29c97671f915479dc68552b17cb19a54ea78324dd623a1b419d1402b",
-      "src/generator/dotnet/index.ts": "2b7c48553ea935b81750ab4df7b0924bc32ba233a2af2f3617eb6c3fb0b09a6f",
-      "src/generator/python/emit/migrations.ts": "aefac9dbab738bb3c1b75158b09ebb65f4c575a1383c2770ccf79598bd560922"
+      "src/generator/dotnet/index.ts": "2b7c48553ea935b81750ab4df7b0924bc32ba233a2af2f3617eb6c3fb0b09a6f"
+    }
+  },
+  {
+    "kind": "flow-through",
+    "why": "row 726 layout exception: context-first layout (#5377)",
+    "reviewUntil": "2027-01-06",
+    "files": {
+      "src/generator/python/emit/errors.ts": "230f890bb57ccd493ba87c882f83d489f1f0e52b6684ab5b1565cbd3fc136f9f",
+      "src/generator/python/emit/ids.ts": "580b7d0c621bf3220955a397278de9b27c90864efb19d47c825dd5cd1269ab8f",
+      "src/generator/python/emit/metrics.ts": "062e39a067ee06cc22963b0f95736cfe4da9c605f706612ad2836cf41ddc38f9",
+      "src/generator/python/emit/migrations.ts": "83e7e729b53b09767c0ec3fce65546189bf3bd68a23558cc2895dcbdb8a99d3c",
+      "src/generator/python/emit/obs.ts": "c002262d7a7f03e7011e7e4cf5a25bdd12d0d34257b888a05fffd57cd13af6de",
+      "src/generator/python/emit/provenance.ts": "2f5bdd41a23670a92ece13139f569bdbe792668dad65680085d6cfb3d984c76e",
+      "src/generator/python/emit/value-objects.ts": "e9253a4aeb031e6c832b734b19e4ac57a2c8d5bd921122cf5a6ceb5f26516229",
+      "src/generator/python/pins.ts": "b8e1b5aa8bb810e2ddd5b3b4fe954a40e0b35258deac969be12c9a49026ae905",
+      "src/generator/python/py-symbols.ts": "97cd167710a106f4c55c94b0d97b586501267bdffa4d1d02e4873ed7c0ee8891",
+      "src/generator/python/realtime-builder.ts": "05b65c2f16c2c0d1564f76ee7581d63e1a89fd106f694df24258cf3c6285fcbf",
+      "src/generator/python/repository-document-builder.ts": "8659b879ea75a1c9f351abb30f60aa466d2d1a2f4d939d88b724ea1b7d2d5888",
+      "src/generator/python/repository-port-builder.ts": "03c7e739c074f60ed5572e48d07448661404d055864d0f0e3bfb3b37d7f8e3ec",
+      "src/generator/python/resource-clients.ts": "addfa20585f6507f8089c9767884804da08c88dbb6ec9eaa7c7392b9fa1a908c",
+      "src/generator/python/security-headers.ts": "35bd8dd0e82a45ef9e11a5ac36f6dbf77446b79d63e6b97c049955c95edc7171",
+      "src/generator/python/stamp-call.ts": "a5837bc14e0df948a7932b97a3af53b714d1be6d09b97684c3c7905275dd4e4c",
+      "src/generator/python/wire-policy-py.ts": "af5ac56ee446dd5483b1a00bb362fd9a11f0bcf555917e399519b29d28d36630"
+    }
+  },
+  {
+    "kind": "flow-through",
+    "why": "row 726 layout exception: context-first layout (#5377)",
+    "reviewUntil": "2027-01-06",
+    "files": {
+      "src/generator/python/api-client.ts": "e6cc42aea03481879f2d2973acd87c3278daca85ebbb938d0dbc3815e4ab04da",
+      "src/generator/python/base-reader-builder.ts": "05359739a783dd5f73d4b261155c10d5ec1215af5c5f06f0a1696d04d9b7220f",
+      "src/generator/python/by-id-cache-builder.ts": "dbdca27965333f8b8d68f39730c7c23398ed64c0a02bfc9ec12948c1ff9c2261",
+      "src/generator/python/channels-builder.ts": "034fcf94c2de5cbe644e40e54eb0abc41727fcbf81ed90279d42f7a2d153e979",
+      "src/generator/python/codec-spelling.ts": "349be5a6cb336c5873c4a2d508831be66d7dc3db42b4feca1223b438694f7582",
+      "src/generator/python/dispatch-builder.ts": "c1f5fcfa12a85f7ff8c930c2829152a1cbf000d5afc0c45ed86895926ef042f2",
+      "src/generator/python/emit/aggregate.ts": "57035c3f309db46903330e6582fe024ad7dc92be52fe791ac0d45c2190b0a21b",
+      "src/generator/python/emit/audit-history.ts": "72219208d5a1069c99baa4ae77634ab28e2605a278a60176c4956aaa5c11fb3a",
+      "src/generator/python/emit/audit.ts": "190c6cbe11d936e633fb940638951b98e808fda721823ea7f0b98d29995d1430",
+      "src/generator/python/emit/domain-service.ts": "0525d404735c1e73df6ff8bb07d1d29dfd18973042d91cd194a4e4d2048fcf1a",
+      "src/generator/python/emit/events.ts": "533301fed6017de0ff01fba4c037b8843d7ea749ebdafa2244d966daa275c699",
+      "src/generator/python/emit/http-models.ts": "d3512d7bf8b6d030d0000ce06323cb761e3166d430cbfc6a419313b751a307bc",
+      "src/generator/python/emit/integration-tests.ts": "b6c1c8aebeca36790f75e5c4ddbf9b0eeb11ebfc6a5615ff896a12395433501e",
+      "src/generator/python/emit/migrations.ts": "83e7e729b53b09767c0ec3fce65546189bf3bd68a23558cc2895dcbdb8a99d3c",
+      "src/generator/python/emit/numeric.ts": "64e2f3b6d7f0da4a9ac27c8e1b34b7d3677e021db1dc569a72b9e6ceddf26131",
+      "src/generator/python/emit/provenance.ts": "2f5bdd41a23670a92ece13139f569bdbe792668dad65680085d6cfb3d984c76e",
+      "src/generator/python/emit/schema.ts": "0104076a660bad7764698722de871786a25d1dc318fd78f04596386c814dc1fb",
+      "src/generator/python/emit/seed.ts": "2c8ee77a911730ef973c77a313e90da5d542b1103ddf5df3ac15f5063b8a3612",
+      "src/generator/python/emit/tests.ts": "918597ae5b9935017a8b24c08be3b165f4b3f049aa660391e1a26b9fdcb1b02e",
+      "src/generator/python/explicit-handlers-emit.ts": "b2e2a7b03ca3cf04cf8f97822d5387b5b1748331900629305ae69d18b2028f7d",
+      "src/generator/python/extern-builder.ts": "bcbe368cd2d3393d0fcf8350a33acf4c19d24a636c2a8a5e7288769628fdb2a7",
+      "src/generator/python/files-routes-builder.ts": "ea59fa16bd06f9613193c24be586a22a582ee4f41c2841d14c2a2163eb790577",
+      "src/generator/python/find-predicate.ts": "cb327c6475db6cfc4d9c33b9c413e72ea47195d6bbc7b23486ea94e82603b0fb",
+      "src/generator/python/handler-history.ts": "c286b9bb063c43c9630cd5ac338a6f2829c0839da7f1557b8476da2c9f9dc73f",
+      "src/generator/python/hatch-wrapper.ts": "a5234e050bf844fc7f9dcb8aac5322dd8eb27aa5a0564b153402fcb559c53042",
+      "src/generator/python/numeric-codec.ts": "11111618899e2992572cae782fe39bd8ccb95f864be20f79f16470aaa7f8df43",
+      "src/generator/python/openapi-responses-py.ts": "6a8e8ced37bc5a1dc6145d03926db07817d3cfcb99ff018e852eee6676b7747f",
+      "src/generator/python/projections-builder.ts": "77852cde364573044c6fb70ac0bbbd11fc8474b8277f740ba2363b3705a3b08c",
+      "src/generator/python/query-projections-builder.ts": "9287451200f6dbc56c201208dd6de292b17ef9162275b8260f7040dc370609bb",
+      "src/generator/python/render-stmt.ts": "672961d0517f163a7f3a732e6edff3ffb40625b57435f3233541ecf19019c1a1",
+      "src/generator/python/repository-builder.ts": "b976770cf22379ac29154916aeaadaaad7a4f5d2936234bffab5b9bda05e72ea",
+      "src/generator/python/repository-eventsourced-builder.ts": "7e020dbc0efaa1581d451235deaf85e781bdf247a7f62bc041feea3cb46497bd",
+      "src/generator/python/routes-builder.ts": "5eaf10231c18693ffb365410efe721cdce377f53d618e03e8f41dde28d36104e",
+      "src/generator/python/save-precondition.ts": "1334612810b42522e0b6a10ca7d5a96db05328c979981e53784c88dc0ff59292",
+      "src/generator/python/scheduler-builder.ts": "2d521f925a159a41407c2554426398b34d5eadd0d41f17d4fb35b46785ceb7fd",
+      "src/generator/python/workflow-eventsourced-emit.ts": "5d713d3769831154713e64ab5db71854a9288f602e1444e32f27b8a0582b0061",
+      "src/generator/python/workflow-steps-emit.ts": "fe583aa18a70c7e994759af353b204104d787f21bf164b668e79a234fee33744",
+      "src/generator/python/workflows-builder.ts": "aec6048bae0e22914ff859696b82157ed2f88846a5fe05c5397eed88781155cd"
+    }
+  },
+  {
+    "kind": "flow-through",
+    "why": "row 726 layout exception: context-first layout (#5377); the read-scope hook and the auth middleware (both name every context's rows) live in host and the entrypoint installs the hook, and an id-typed user claim reaches its context through host/ids; proven by the python behavioral, build and corpus legs",
+    "reviewUntil": "2027-01-06",
+    "files": {
+      "src/generator/python/auth-emit.ts": "857e0a6c6e3030a2c4e98bbed1536a14522bcab4c738c9bfe9df1ff02327380e",
+      "src/generator/python/layout.ts": "db133795d85b32cb578e6aca7c76f34f6137040ca509655b480fe46c8a1827fb",
+      "src/generator/python/py-output.ts": "e29c6d0ee506067a9da3ee4cbb5b166a28fbeda691c5acbe370dbb663bc27a50",
+      "src/generator/python/read-scope-builder.ts": "06ac263bd51aeea1ba456e1a1afb08027874ca4889a9603a7092352e93c809a5",
+      "src/generator/python/ref-admission.ts": "bb48715b2e8e942ce01921b5d3072429cbd6f3a95d2a207c3ec935c89d7afcad"
+    }
+  },
+  {
+    "kind": "flow-through",
+    "why": "row 726 layout exception: comment-only path text in dotnet/java metrics.ts",
+    "reviewUntil": "2027-01-07",
+    "files": {
+      "src/generator/dotnet/emit/metrics.ts": "e8cc6b393d2939ed8b897df060696b641a61e4a82e5b45877410066119b27254",
+      "src/generator/java/emit/metrics.ts": "6a9d06805d8f2bb25a9752c1f2a780dc971fdca285b85bf87843c6244c4de010"
+    }
+  },
+  {
+    "kind": "flow-through",
+    "why": "Row 696 declared freeze exception: the rounding constants flip to half-even on every backend (rows 89, 178); the frozen SQL round pushdown and persisted-scale cast stay half-away as listed known differences (#7064, intrinsics.corpus.json xfail rows).",
+    "reviewUntil": "2027-01-06",
+    "files": {
+      "src/generator/angular/walker/page-shell.ts": "628d657c246adf56dfa274fd717149973e587058f443ebe00f6b1ca7bdc7e3fa",
+      "src/generator/dotnet/numeric-codec.ts": "a50bfede62bf7d75552b255727eea03dd4e8b22bc453021202e3df5cea9a7f39",
+      "src/generator/dotnet/render-expr.ts": "716ea2b57917f9a6b7c9aec34c02422fff93d5c6c84d16ae9e71ca9fe1b6a044",
+      "src/generator/elixir/render-expr.ts": "0f25238f42bbafd64fe3ebd5fa0e6b7e2d38ad5b49ff595fff9c00a1b9ea830d",
+      "src/generator/elixir/vanilla/numeric-codec.ts": "2b9e80b730ece3bffc9db9678dd0d45be0942aa1d757cebff0febab6c287586a",
+      "src/generator/elixir/vanilla/query-projections-emit.ts": "708487f9fa89096f9e4a18ad4b19e4440f66a325bb09064f5372e5cf8e93c228",
+      "src/generator/elixir/vanilla/realtime-emit.ts": "7074e14c55d52d3adb4d33b8211a8fdb53a17ac0be1f6b266a05c5fbbd963c93",
+      "src/generator/elixir/vanilla/wire-serialize.ts": "b847f75486f6c110203123ddbcc46e065a5bbd18204fc490810eda40e39777e7",
+      "src/generator/feliz/fs-expr.ts": "37f4878d1380a25534c47beccf295db20a7b0e083e0ebd9598a3d2120927f342",
+      "src/generator/feliz/pack.ts": "f3c2f7a6934085b1c4c143e9b8f5b142552ce32be10883c43b71a9593f380efc",
+      "src/generator/flutter/dart-expr.ts": "07a92a79cbd2905bb5bc1eb7e2abddaa273404b216c80b007a8cc374d71c893a",
+      "src/generator/flutter/money-runtime.ts": "07be370b1cab604c58f39a97e2062ef9aa74e472bd7acba87fb6cc838e924af9",
+      "src/generator/java/codec-spelling.ts": "45d3153d29d38210415c0992c6d93f87b528a048b5a338cb1a5ef5e65c8c32f2",
+      "src/generator/java/numeric-codec.ts": "c986db0cc22ba05f7c8666c165722a169e4f419ba6d60d367464b45173821fc1",
+      "src/generator/java/render-expr.ts": "12efaec76dc52458a8cf256d25c532ce51a6c7ee731ba781a8182f89ed713457",
+      "src/generator/java/render-jpql.ts": "bafd842bf1d4b4b64c1c7cc8186548f85d6bbdb4197229a4a91e9bf175dd53a7",
+      "src/generator/svelte/walker/page-shell.ts": "3889255919354e80be891f020affc73f84c241469d10fc6c10a74edbf92daa75",
+      "src/generator/vue/walker/page-shell.ts": "13064aa58189259efe982a0b901aeedf3b0e0fc8e6035292ce243ad9067bc125"
+    }
+  },
+  {
+    "kind": "flow-through",
+    "why": "#7095 built-in Money: the display primitive Money wins over the built-in Money value object in HEEx text and child position (the kernel value object shares its name); proven by phoenix-ui-e2e and the elixir vanilla build legs",
+    "reviewUntil": "2027-01-07",
+    "files": {
+      "src/generator/elixir/heex-target.ts": "312f6efd5b99f14d947e3ad5930dac5db1248444aac58617827bd17b4766476d",
+      "src/generator/elixir/heex-walker-core.ts": "5f5bbcf607c51ef31087d74986c286ab0ef7a50da05912daa54ee5f2a06377a2"
+    }
+  },
+  {
+    "kind": "flow-through",
+    "why": "#7095 built-in Money over the context-first python layout and the rounding flip: the shared Money change (built-in value object, string wire amount) flows into python/index.ts and render-expr.ts; proven by the python wire-golden legs",
+    "reviewUntil": "2027-01-07",
+    "files": {
+      "src/generator/python/index.ts": "8e0661db50d178b63423319e2ee70ea2f1f77cb55eb8e3238eb82a648d25be7c",
+      "src/generator/python/render-expr.ts": "92330d6257aabf9d186a2d0c788e69574e387cab4b398235dc74f4822e605b70"
     }
   }
 ]

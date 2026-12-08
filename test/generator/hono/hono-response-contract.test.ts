@@ -50,10 +50,10 @@ const SCAFFOLD = `
   system Shop {
     subdomain Sales {
       context Ordering with scaffoldHandlers {
-        valueobject Money { amount: decimal  currency: string }
+        valueobject Cost { amount: decimal  currency: string }
         aggregate Order {
           code: string
-          total: Money
+          total: Cost
           note: string internal
           apiKey: string secret
           amount: decimal provenanced
@@ -64,7 +64,7 @@ const SCAFFOLD = `
             qty: int
             cost: int internal
           }
-          create(code: string, amount: decimal, apiKey: string, total: Money) { code := code }
+          create(code: string, amount: decimal, apiKey: string, total: Cost) { code := code }
           operation cancel() { code := "x" }
         }
         repository Orders for Order { }
@@ -83,10 +83,10 @@ const BASELINE = `
   system Shop {
     subdomain Sales {
       context Ordering {
-        valueobject Money { amount: decimal  currency: string }
+        valueobject Cost { amount: decimal  currency: string }
         aggregate Order {
           code: string
-          total: Money
+          total: Cost
           note: string internal
           apiKey: string secret
           amount: decimal provenanced
@@ -97,7 +97,7 @@ const BASELINE = `
             qty: int
             cost: int internal
           }
-          create(code: string, amount: decimal, apiKey: string, total: Money) { code := code }
+          create(code: string, amount: decimal, apiKey: string, total: Cost) { code := code }
           operation cancel() { code := "x" }
         }
         repository Orders for Order { }
@@ -116,12 +116,12 @@ const DIVERGENT = `
   system Shop {
     subdomain Sales {
       context Ordering {
-        valueobject Money { amount: decimal  currency: string }
+        valueobject Cost { amount: decimal  currency: string }
         response LineResponse { sku: string  qty: int }
         response OrderResponse { code: string }
         aggregate Order {
           code: string
-          total: Money
+          total: Cost
           note: string internal
           apiKey: string secret
           amount: decimal provenanced
@@ -132,7 +132,7 @@ const DIVERGENT = `
             qty: int
             cost: int internal
           }
-          create(code: string, amount: decimal, apiKey: string, total: Money) { code := code }
+          create(code: string, amount: decimal, apiKey: string, total: Cost) { code := code }
           operation cancel() { code := "x" }
         }
         repository Orders for Order { }
@@ -151,7 +151,7 @@ describe("M-T5.10 PR3 — Hono reads the <Agg>Response contract record", () => {
     const baseline = await generateSystemFiles(BASELINE);
     const scaffoldOrder = responseSchema(routesFile(scaffold), "OrderResponse");
     const baselineOrder = responseSchema(routesFile(baseline), "OrderResponse");
-    // Byte-identical read path: VO → MoneySchema, containment →
+    // Byte-identical read path: VO → CostSchema, containment →
     // z.array(LineResponse) (single-suffixed), internal/secret dropped, leading
     // id, trailing provenance.  M-T3.4: the wireShape baseline carries the
     // default-on synthetic `version` token, and `apiReadFields` gives the

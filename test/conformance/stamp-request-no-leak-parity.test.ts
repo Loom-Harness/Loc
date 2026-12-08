@@ -77,15 +77,15 @@ const BACKENDS: Backend[] = [
     platform: "python",
     requests: [
       {
-        file: "d/app/http/order_routes.py",
+        file: "d/app/a/orders.py",
         extract: /class CreateOrderRequest\(BaseModel\):[\s\S]*?(?=\n\S)/,
       },
       {
-        file: "d/app/http/order_routes.py",
+        file: "d/app/a/orders.py",
         extract: /class UpdateOrderRequest\(BaseModel\):[\s\S]*?(?=\n\S)/,
       },
     ],
-    response: "d/app/http/order_routes.py",
+    response: "d/app/a/orders.py",
   },
   {
     platform: "dotnet",

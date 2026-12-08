@@ -1,6 +1,7 @@
 // Gate for D-MESSAGELESS-RULE-WIRE-MESSAGE (docs/decisions).
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../../_helpers/index.js";
+import { pyFile } from "../../_helpers/python-layout.js";
 import { platformSource } from "../../fixtures/corpus/backends.js";
 
 // ---------------------------------------------------------------------------
@@ -67,6 +68,11 @@ const fixture = (platform: string) => `system S {
 `;
 
 function find(fs: Map<string, string>, suffix: string): string {
+  if (suffix.endsWith(".py")) {
+    const text = pyFile(fs, suffix);
+    if (text === undefined) throw new Error(`no generated file for ${suffix}`);
+    return text;
+  }
   const key = [...fs.keys()].find((k) => k.endsWith(suffix));
   if (!key) throw new Error(`no generated file ending in ${suffix}`);
   return fs.get(key)!;

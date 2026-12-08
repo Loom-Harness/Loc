@@ -1,19 +1,19 @@
 // A `valueobject` declared INSIDE one bounded context and referenced from
-// ANOTHER — the README's own Quick Example shape (`Money` in `context Orders`,
-// `Product.price: Money` in `context Products`).  `ddd parse` and
+// ANOTHER — the README's own Quick Example shape (`Cost` in `context Orders`,
+// `Product.price: Cost` in `context Products`).  `ddd parse` and
 // `ddd generate system` both exit 0 on it, and five targets then emitted a file
 // that USES a type nothing in it (or reachable from it) DECLARES:
 //
 //   dotnet   Application/Payments/Responses/PaymentResponses.cs named
-//            `MoneyResponse`; the record was emitted only into the DECLARING
+//            `CostResponse`; the record was emitted only into the DECLARING
 //            aggregate's `Application/Invoices/Responses/` namespace, and a
 //            per-aggregate DTO file carries no `using` back to a sibling
 //            aggregate's namespace  → CS0246
-//   react    src/api/payment.ts used `MoneySchema`, declared only in
+//   react    src/api/payment.ts used `CostSchema`, declared only in
 //            src/api/invoice.ts, imported from nowhere                → TS2304
 //   vue      src/api/payment.ts — same shape
 //   svelte   src/lib/api/payment.ts — same shape
-//   angular  src/api/payment.ts used `MoneyResponse`, declared only in
+//   angular  src/api/payment.ts used `CostResponse`, declared only in
 //            src/api/invoice.ts
 //
 // Narrowed by experiment, and this is what says where the bug is:
@@ -31,34 +31,34 @@
 // byte-identical.
 //
 // The SECOND half of the same repro: `crudish`'s synthesized
-// `update(paid: Money)` collapsed to `update(paid: string)` — the lowering-time
+// `update(paid: Cost)` collapsed to `update(paid: string)` — the lowering-time
 // ambient decl index walked `members` but never a `subdomain`'s `contexts`, so
 // it was blind to everything nested in `subdomain > context` and the
 // macro-emitted (unlinked) reference had nothing to fall back on.  That one hit
 // ALL FIVE backends: `.NET` emitted `public void Update(string paid) { Paid =
-// paid; }` against a `Money` property (CS0029), java `update(String paid)`
-// against a `Money` field.  Both halves are needed for the repro to compile.
+// paid; }` against a `Cost` property (CS0029), java `update(String paid)`
+// against a `Cost` field.  Both halves are needed for the repro to compile.
 
 import { describe, expect, it } from "vitest";
 import { enrichLoomModel } from "../../src/ir/enrich/enrichments.js";
 import { lowerModel, mergeLoomModels } from "../../src/ir/lower/lower.js";
-import { generateSystemFilesOnBackends } from "../_helpers/generate.js";
+import { generateSystemFilesOnBackendsPyRoles as generateSystemFilesOnBackends } from "../_helpers/generate.js";
 import { parseValid } from "../_helpers/parse.js";
 
-/** `Money` lives in `context Alpha`; `Payment` in `context Beta` references it.
+/** `Cost` lives in `context Alpha`; `Payment` in `context Beta` references it.
  *  One backend, generated once per backend platform, plus every JSX frontend. */
 const src = `
 system Shared {
   subdomain Left {
     context Alpha {
-      published valueobject Money { amount: decimal  currency: string }
-      aggregate Invoice with crudish { total: Money }
+      published valueobject Cost { amount: decimal  currency: string }
+      aggregate Invoice with crudish { total: Cost }
       repository Invoices for Invoice { }
     }
   }
   subdomain Right {
     context Beta {
-      aggregate Payment with crudish { paid: Alpha.Money }
+      aggregate Payment with crudish { paid: Alpha.Cost }
       repository Payments for Payment { }
     }
   }
@@ -81,15 +81,15 @@ system Shared {
 }
 `;
 
-/** The same model with `Money` declared in the SAME context as `Payment` — the
+/** The same model with `Cost` declared in the SAME context as `Payment` — the
  *  control: this shape has always worked, and must keep working identically. */
 const sameContextSrc = `
 system Shared {
   subdomain Left {
     context Alpha {
-      published valueobject Money { amount: decimal  currency: string }
-      aggregate Invoice with crudish { total: Money }
-      aggregate Payment with crudish { paid: Money }
+      published valueobject Cost { amount: decimal  currency: string }
+      aggregate Invoice with crudish { total: Cost }
+      aggregate Payment with crudish { paid: Cost }
       repository Invoices for Invoice { }
       repository Payments for Payment { }
     }
@@ -122,46 +122,46 @@ async function emitted(suffix: string): Promise<string> {
 }
 
 describe("a value object declared in another context is DECLARED where it is used", () => {
-  it("dotnet: the consuming aggregate's response DTO file declares MoneyResponse", async () => {
+  it("dotnet: the consuming aggregate's response DTO file declares CostResponse", async () => {
     const payments = await emitted("Application/Payments/Responses/PaymentResponses.cs");
-    expect(payments).toContain("MoneyResponse Paid");
+    expect(payments).toContain("CostResponse Paid");
     // The reference must resolve: the record is duplicated into THIS namespace,
     // which is exactly what .NET already does for a same-context shared VO.
-    expect(payments).toMatch(/public sealed record MoneyResponse\(/);
+    expect(payments).toMatch(/public sealed record CostResponse\(/);
   });
 
-  it("dotnet: the consuming aggregate's request DTO file declares MoneyRequest", async () => {
+  it("dotnet: the consuming aggregate's request DTO file declares CostRequest", async () => {
     const payments = await emitted("Application/Payments/Requests/PaymentRequests.cs");
-    expect(payments).toContain("MoneyRequest Paid");
-    expect(payments).toMatch(/public sealed record MoneyRequest\(/);
+    expect(payments).toContain("CostRequest Paid");
+    expect(payments).toMatch(/public sealed record CostRequest\(/);
   });
 
-  it("react: the consuming aggregate's api module declares MoneySchema", async () => {
+  it("react: the consuming aggregate's api module declares CostSchema", async () => {
     const payment = await emitted("web_react/src/api/payment.ts");
-    expect(payment).toContain("paid: MoneySchema");
-    expect(payment).toMatch(/export const MoneySchema = z\.object\(/);
+    expect(payment).toContain("paid: CostSchema");
+    expect(payment).toMatch(/export const CostSchema = z\.object\(/);
   });
 
-  it("vue: the consuming aggregate's api module declares MoneySchema", async () => {
+  it("vue: the consuming aggregate's api module declares CostSchema", async () => {
     const payment = await emitted("web_vue/src/api/payment.ts");
-    expect(payment).toContain("paid: MoneySchema");
-    expect(payment).toMatch(/export const MoneySchema = z\.object\(/);
+    expect(payment).toContain("paid: CostSchema");
+    expect(payment).toMatch(/export const CostSchema = z\.object\(/);
   });
 
-  it("svelte: the consuming aggregate's api module declares MoneySchema", async () => {
+  it("svelte: the consuming aggregate's api module declares CostSchema", async () => {
     const payment = await emitted("web_svelte/src/lib/api/payment.ts");
-    expect(payment).toContain("paid: MoneySchema");
-    expect(payment).toMatch(/export const MoneySchema = z\.object\(/);
+    expect(payment).toContain("paid: CostSchema");
+    expect(payment).toMatch(/export const CostSchema = z\.object\(/);
   });
 
-  it("angular: the consuming aggregate's api module declares MoneyResponse", async () => {
+  it("angular: the consuming aggregate's api module declares CostResponse", async () => {
     const payment = await emitted("web_ng/src/api/payment.ts");
-    expect(payment).toContain("paid: MoneyResponse");
-    expect(payment).toMatch(/export interface MoneyResponse \{/);
+    expect(payment).toContain("paid: CostResponse");
+    expect(payment).toMatch(/export interface CostResponse \{/);
   });
 
   it("dotnet: the consuming aggregate's EF config maps the VO's columns", async () => {
-    // `OwnsOne<Money>(x => x.Paid, o => { })` with an EMPTY body is the
+    // `OwnsOne<Cost>(x => x.Paid, o => { })` with an EMPTY body is the
     // degraded branch: EF then names the columns `Paid_Amount` / `Paid_Currency`
     // while the migration created `paid_amount` / `paid_currency`.  It compiles;
     // it fails at the first read.
@@ -171,15 +171,15 @@ describe("a value object declared in another context is DECLARED where it is use
   });
 
   it("dotnet: the read handler projects the VO instead of passing the domain type", async () => {
-    // The degraded branch returned the DOMAIN `Money` straight into a
-    // `MoneyResponse` slot → CS1503.
+    // The degraded branch returned the DOMAIN `Cost` straight into a
+    // `CostResponse` slot → CS1503.
     const handler = await emitted("Application/Payments/Queries/GetPaymentByIdHandler.cs");
-    expect(handler).toContain("new MoneyResponse(");
+    expect(handler).toContain("new CostResponse(");
   });
 
   it("dotnet: the controller materialises the domain VO from the request record", async () => {
     const controller = await emitted("Api/PaymentsController.cs");
-    expect(controller).toContain("new Money(");
+    expect(controller).toContain("new Cost(");
   });
 
   it("react: the scaffolded create form renders the VO's fields, not one text input", async () => {
@@ -194,7 +194,7 @@ describe("a value object declared in another context is DECLARED where it is use
 
   it("flutter: the scaffolded form flattens the VO instead of dropping the field", async () => {
     // Flutter's miss was HONEST but still a drop: the field became
-    // `// TODO(flutter form-field): paid — unresolved value-object Money field
+    // `// TODO(flutter form-field): paid — unresolved value-object Cost field
     // dropped`, while the same VO on the same-context aggregate flattened into
     // its `<field>Amount` / `<field>Currency` inputs.
     const forms = await emitted("web_fl/lib/forms.dart");
@@ -204,7 +204,7 @@ describe("a value object declared in another context is DECLARED where it is use
   });
 
   it("an unreferenced sibling VO is NOT pulled into a file that never names it", async () => {
-    // `Invoice` references `Money` itself, so the pool cannot be proven inert
+    // `Invoice` references `Cost` itself, so the pool cannot be proven inert
     // there — assert instead that the pool is a LOOKUP, not an emission list:
     // no aggregate module gains a schema for a type its wire shape never names.
     const invoice = await emitted("web_react/src/api/invoice.ts");
@@ -219,34 +219,34 @@ describe("a value object declared in another context is DECLARED where it is use
 describe("the backends with a shared value-object module import it where it is used", () => {
   it("node: the consuming aggregate's domain module imports the VO class", async () => {
     const payment = await emitted("api_node/beta/payment.ts");
-    expect(payment).toContain("paid: Money");
-    expect(payment).toMatch(/import .*\bMoney\b.* from "\.\/value-objects"/);
+    expect(payment).toContain("paid: Cost");
+    expect(payment).toMatch(/import .*\bCost\b.* from "\.\/value-objects"/);
   });
 
   it("node: the consuming aggregate's route module declares the VO schema", async () => {
     const routes = await emitted("api_node/right-api/payment.routes.ts");
-    expect(routes).toContain("MoneySchema");
-    expect(routes).toMatch(/const MoneySchema = z\.object\(/);
+    expect(routes).toContain("CostSchema");
+    expect(routes).toMatch(/const CostSchema = z\.object\(/);
   });
 
   it("python: the consuming aggregate's domain module imports the VO class", async () => {
     const payment = await emitted("api_py/app/domain/payment.py");
-    expect(payment).toContain("paid: Money");
-    expect(payment).toContain("from app.domain.value_objects import Money");
+    expect(payment).toContain("paid: Cost");
+    expect(payment).toMatch(/from app\.\w+\.(?:contracts|domain) import [^\n]*\bCost\b/);
   });
 
   it("python: the route module aliases the VO wire model it annotates with", async () => {
     const routes = await emitted("api_py/app/http/payment_routes.py");
-    expect(routes).toContain("MoneyModel");
-    expect(routes).toContain("Money as MoneyModel");
+    expect(routes).toContain("CostModel");
+    expect(routes).toContain("Cost as CostModel");
     // …and converts the wire model to the DOMAIN value object before the call.
-    expect(routes).toContain("Money(body.paid.amount, body.paid.currency)");
+    expect(routes).toContain("Cost(body.paid.amount, body.paid.currency)");
   });
 
   it("java: the service materialises the domain VO from the request record", async () => {
-    // The degraded branch emitted `return new Money();` against a two-arg record.
+    // The degraded branch emitted `return new Cost();` against a two-arg record.
     const svc = await emitted("features/payments/PaymentService.java");
-    expect(svc).toContain("return new Money(request.amount(), request.currency());");
+    expect(svc).toContain("return new Cost(request.amount(), request.currency());");
   });
 });
 
@@ -266,7 +266,7 @@ describe("the ambient decl index reaches into `subdomain > context`", () => {
     const beta = ir.systems[0].subdomains.flatMap((s) => s.contexts).find((c) => c.name === "Beta");
     const payment = beta?.aggregates.find((a) => a.name === "Payment");
     const update = payment?.operations.find((o) => o.name === "update");
-    expect(update?.params[0].type).toEqual({ kind: "valueobject", name: "Money" });
+    expect(update?.params[0].type).toEqual({ kind: "valueobject", name: "Cost" });
   });
 
   it("the consuming context carries its siblings' value objects as a lookup pool", async () => {
@@ -275,7 +275,7 @@ describe("the ambient decl index reaches into `subdomain > context`", () => {
     const beta = contexts.find((c) => c.name === "Beta");
     const alpha = contexts.find((c) => c.name === "Alpha");
     expect(beta?.valueObjects.map((v) => v.name)).toEqual([]);
-    expect(beta?.siblingValueObjects?.map((v) => v.name)).toEqual(["Money"]);
+    expect(beta?.siblingValueObjects?.map((v) => v.name)).toEqual(["Cost"]);
     // Own declarations are never duplicated into the sibling pool.
     expect(alpha?.siblingValueObjects ?? []).toEqual([]);
   });

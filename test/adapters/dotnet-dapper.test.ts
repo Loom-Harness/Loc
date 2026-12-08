@@ -55,11 +55,11 @@ system D {
   subdomain S {
     context O {
       enum Status { Draft, Confirmed }
-      valueobject Money { amount: int  currency: string }
+      valueobject Cost { amount: int  currency: string }
       aggregate Order with crudish {
         customer: string
         status:   Status
-        total:    Money
+        total:    Cost
         note:     string?
         ${body}
       }
@@ -558,12 +558,12 @@ system D {
   api A from S
   subdomain S {
     context O {
-      valueobject Money { amount: int  currency: string }
+      valueobject Cost { amount: int  currency: string }
       aggregate Order with crudish {
         customer: string
         contains lineItems: LineItem[]
         contains shipping: ShipInfo?
-        entity LineItem { sku: string  price: Money  qty: int  note: string? }
+        entity LineItem { sku: string  price: Cost  qty: int  note: string? }
         entity ShipInfo { address: string }
       }
       repository Orders for Order { }
@@ -737,7 +737,7 @@ system D {
   subdomain S {
     context O {
       enum LineKind { Physical, Digital }
-      valueobject Money { amount: int  currency: string }
+      valueobject Cost { amount: int  currency: string }
       aggregate Order with crudish {
         customer: string
         contains lineItems: LineItem[]
@@ -745,7 +745,7 @@ system D {
           sku: string
           tags: string[]
           kinds: LineKind[]
-          charges: Money[]
+          charges: Cost[]
           notes: string[]?
         }
       }
@@ -809,10 +809,10 @@ system D {
   api A from S
   subdomain S {
     context O {
-      valueobject Money { amount: int  currency: string }
+      valueobject Cost { amount: int  currency: string }
       aggregate Cart shape: document with crudish {
         customer: string
-        total:    Money
+        total:    Cost
         contains lines: CartLine[]
         entity CartLine { sku: string  qty: int }
       }
@@ -879,13 +879,13 @@ system D {
   subdomain S {
     context O {
       enum LineKind { Physical, Digital }
-      valueobject Money { amount: int  currency: string }
+      valueobject Cost { amount: int  currency: string }
       aggregate Cart shape: embedded with crudish {
         customer: string
-        total:    Money
+        total:    Cost
         contains lines: CartLine[]
         contains coupon: Coupon?
-        entity CartLine { sku: string  qty: int  kind: LineKind  price: Money }
+        entity CartLine { sku: string  qty: int  kind: LineKind  price: Cost }
         entity Coupon { code: string  percent: int }
       }
       repository Carts for Cart { }

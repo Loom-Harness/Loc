@@ -1,4 +1,4 @@
-// The Python by-id read cache — `app/by_id_cache.py` and the read-through lines
+// The Python by-id read cache — `app/host/by_id_cache.py` and the read-through lines
 // of a cached aggregate's `GET /{id}` route.
 //
 // Everything rendered here is decided by the cache plan (`src/ir/plan/cache.ts`):
@@ -36,11 +36,9 @@ import { lowerFirst, snake } from "../../util/naming.js";
 import { resourceEnvUrlVar, resourceSidecarUrl } from "../../util/resource-env.js";
 import { PY_IMPORTS, pyModule, pyRef } from "../_imports/python.js";
 import { ref } from "../_imports/symbol.js";
+import { authModule, PYM, vRepo } from "./layout.js";
 
-/** Where the module lives, relative to the project root. */
-export const PY_BY_ID_CACHE_PATH = "app/by_id_cache.py";
-
-const MODULE = "app.by_id_cache";
+const MODULE = PYM.byIdCache;
 
 const C = {
   json: ref(pyModule("json")),
@@ -48,16 +46,16 @@ const C = {
   time: ref(pyModule("time")),
   functools: ref(pyModule("functools")),
   asdict: pyRef("dataclasses", "asdict"),
-  User: pyRef("app.auth.user", "User"),
+  User: pyRef(authModule("user"), "User"),
   Any: pyRef("typing", "Any"),
   Protocol: pyRef("typing", "Protocol"),
   Awaitable: pyRef("collections.abc", "Awaitable"),
   Callable: pyRef("collections.abc", "Callable"),
   Sequence: pyRef("collections.abc", "Sequence"),
   aioredis: ref(pyModule("redis.asyncio", "aioredis")),
-  log: pyRef("app.obs.log", "log"),
+  log: pyRef(PYM.obsLog, "log"),
   Response: pyRef("fastapi", "Response"),
-  require_current_user: pyRef("app.auth.user", "require_current_user"),
+  require_current_user: pyRef(authModule("user"), "require_current_user"),
 } as const;
 
 /** The module-level cache object of one cached aggregate. */
@@ -113,7 +111,7 @@ export function renderPyCacheStore(
   ];
 }
 
-/** `app/by_id_cache.py`, or null when the deployable caches nothing. */
+/** `app/host/by_id_cache.py`, or null when the deployable caches nothing. */
 export function renderPyByIdCacheModule(
   sys: SystemIR,
   deployable: Pick<DeployableIR, "dataSourceNames">,
@@ -211,7 +209,7 @@ export function renderPyByIdCacheModule(
         ]
       : []),
     // Only a read keyed on the whole principal calls it, and only a deployable
-    // with auth has `app.auth.user` to import.
+    // with auth has `app.platform.auth.user` to import.
     ...(reads.some((r) => r.scope.some((i) => i.kind === "principal"))
       ? [
           `def principal_scope(user: ${C.User}) -> dict[str, object]:`,
@@ -352,7 +350,7 @@ export function renderPyByIdCacheModule(
     "    _installed = True",
     ...reads.map(
       (r) =>
-        `    _evict_on_write(${pyRef(`app.db.repositories.${snake(r.aggregate)}_repository`, `${r.aggregate}Repository`)}, ${cacheVar(r)}, [${r.evictOn.map((m) => JSON.stringify(m)).join(", ")}])`,
+        `    _evict_on_write(${pyRef(vRepo(r.aggregate), `${r.aggregate}Repository`)}, ${cacheVar(r)}, [${r.evictOn.map((m) => JSON.stringify(m)).join(", ")}])`,
     ),
     "",
   );

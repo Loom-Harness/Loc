@@ -51,7 +51,7 @@
 // operation W11/W12 point at. A reference-free project emits byte-identically.
 
 import { describe, expect, it } from "vitest";
-import { generateSystemFiles } from "../_helpers/generate.js";
+import { generateSystemFilesPyRoles as generateSystemFiles } from "../_helpers/generate.js";
 import { platformSource } from "../fixtures/corpus/backends.js";
 
 /** Two aggregates, `Order` referencing `Customer` at the aggregate level and
@@ -61,7 +61,7 @@ const src = (platform: string): string => `
 system S {
   subdomain D {
     context C {
-      valueobject Money { amount: decimal  currency: string }
+      valueobject Cost { amount: decimal  currency: string }
       aggregate Customer with crudish {
         name: string
       }
@@ -73,13 +73,13 @@ system S {
         placedAt: datetime
         contains lines: OrderLine[]
 
-        operation addLine(productId: Product id, unitPrice: Money, qty: int) {
+        operation addLine(productId: Product id, unitPrice: Cost, qty: int) {
           lines += OrderLine { productId: productId, unitPrice: unitPrice, quantity: qty }
         }
 
         entity OrderLine {
           productId: Product id
-          unitPrice: Money
+          unitPrice: Cost
           quantity: int
         }
       }

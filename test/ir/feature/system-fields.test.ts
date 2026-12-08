@@ -21,7 +21,10 @@ import {
 import { parseRaw as parse } from "../../_helpers/index.js";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
-const sales = readFileSync(path.join(here, "..", "..", "..", "examples", "sales.ddd"), "utf8");
+const sales = readFileSync(
+  path.join(here, "..", "..", "fixtures", "sales-declared-vo.ddd"),
+  "utf8",
+);
 
 const find = <T>(m: Model, type: string, name: string): T => {
   for (const n of [...walk(m)])
@@ -87,19 +90,19 @@ describe("System builder — inline field editing", () => {
     let src = retypeField(sales, "aggregate", "Order", idx, id)!;
     expect(src).toMatch(/customerId: Product id/);
 
-    const vo: TypeSpec = { base: { kind: "named", target: "Money" }, array: true, optional: false };
+    const vo: TypeSpec = { base: { kind: "named", target: "Cost" }, array: true, optional: false };
     src = retypeField(sales, "aggregate", "Order", idx, vo)!;
-    expect(src).toMatch(/customerId: Money\[\]/);
+    expect(src).toMatch(/customerId: Cost\[\]/);
     // Other members (operations, invariants) survive the reprint.
     expect(src).toMatch(/aggregate Order/);
   });
 
   it("deletes a field, leaving the rest intact", () => {
-    const money = find<ValueObject>(parse(sales), "ValueObject", "Money");
+    const money = find<ValueObject>(parse(sales), "ValueObject", "Cost");
     const before = listFields(money);
     const idx = before.findIndex((f) => f.name === "currency");
-    const src = deleteField(sales, "valueobject", "Money", idx)!;
-    const after = listFields(find<ValueObject>(parse(src), "ValueObject", "Money"));
+    const src = deleteField(sales, "valueobject", "Cost", idx)!;
+    const after = listFields(find<ValueObject>(parse(src), "ValueObject", "Cost"));
     expect(after.map((f) => f.name)).toEqual(
       before.filter((f) => f.name !== "currency").map((f) => f.name),
     );
@@ -123,7 +126,7 @@ describe("System builder — inline field editing", () => {
     const labels = opts.map((o) => o.label);
     expect(labels).toContain("string");
     expect(labels).toContain("Order id");
-    expect(labels).toContain("Money");
+    expect(labels).toContain("Cost");
   });
 
   it("returns null for an unknown construct or out-of-range index", () => {

@@ -63,13 +63,13 @@ const VO_SRC = `
 system C7c {
   subdomain S {
     context Ord {
-      valueobject Money {
+      valueobject Cost {
         amount: decimal
         invariant Rules.Fee(1) >= 0
       }
       aggregate Order {
         code: string
-        price: Money
+        price: Cost
       }
       repository Orders for Order { }
       domainService Rules {
@@ -116,7 +116,7 @@ describe(".NET — a domain-service call in a gate imports Domain.Services", () 
 
   it("a value-object invariant calling a domain service imports it", async () => {
     const files = await generateSystemFiles(VO_SRC);
-    const vo = bySuffix(files, "Domain/ValueObjects/Money.cs");
+    const vo = bySuffix(files, "Domain/ValueObjects/Cost.cs");
     expect(vo).toContain("Rules.Fee(1)");
     expect(vo).toContain("using D.Domain.Services;");
   });
