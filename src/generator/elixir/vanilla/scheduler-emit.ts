@@ -50,6 +50,7 @@ import { renderPhoenixLogCall } from "../../_obs/render-phoenix.js";
 import { chainFolder } from "../../_persistence/chain-folders.js";
 import { type ElixirChannelsCfg, elixirDispatchCall } from "../channels-emit.js";
 import { contextHasDispatcher } from "../dispatch-emit.js";
+import { areaNamespace, hostAreaFile } from "../layout.js";
 
 /** The owner of a timer is DERIVED (never stamped): the deployable whose
  *  subdomain `migrationsOwner` owns the for-event's context — the same
@@ -109,7 +110,7 @@ function tickFieldValue(field: FieldIR): string {
 /** The `%Ctx.Events.<Event>{field: val, …}` struct-build for a tick. */
 function tickEventStruct(contextModule: string, ts: TimerSourceIR, event: EventIR): string {
   const fields = event.fields.map((f) => `${snake(f.name)}: ${tickFieldValue(f)}`).join(", ");
-  return `%${contextModule}.Events.${upperFirst(ts.event)}{${fields}}`;
+  return `%${areaNamespace(contextModule, "events")}.${upperFirst(ts.event)}{${fields}}`;
 }
 
 // ── every: — the in-process GenServer (period claim) ───────────────
@@ -478,7 +479,7 @@ export function emitVanillaScheduler(
   sys: SystemIR,
   out: Map<string, string>,
   /** Broker tee config (channels.md) — presence routes a tick's dispatch
-   *  through `<App>.Channels.dispatch/2` so broker-carried tick events
+   *  through `<App>.Platform.Channels.dispatch/2` so broker-carried tick events
    *  publish instead of fanning out locally. */
   channels?: ElixirChannelsCfg,
   /** Wired-but-foreign channels widening the dispatcher-existence check. */
@@ -501,16 +502,16 @@ export function emitVanillaScheduler(
     const hasDispatcher = ctx ? contextHasDispatcher(ctx, wiredForeignChannels) : false;
     if (ts.cadence.kind === "cron") {
       out.set(
-        `lib/${appName}/scheduler/${snake(ts.name)}_worker.ex`,
+        hostAreaFile(appName, "scheduler", `${snake(ts.name)}_worker.ex`),
         renderCronTimerWorker(appModule, ts, event, hasDispatcher, channels),
       );
       out.set(
-        `lib/${appName}/scheduler/${snake(ts.name)}.ex`,
+        hostAreaFile(appName, "scheduler", `${snake(ts.name)}.ex`),
         renderCronTimerScheduler(appModule, ts),
       );
     } else {
       out.set(
-        `lib/${appName}/scheduler/${snake(ts.name)}.ex`,
+        hostAreaFile(appName, "scheduler", `${snake(ts.name)}.ex`),
         renderEveryTimerModule(appModule, ts, event, hasDispatcher, channels),
       );
     }

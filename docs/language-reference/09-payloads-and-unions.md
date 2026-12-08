@@ -108,7 +108,7 @@ public OrderId handle(String code, String region) {
 ```
 == python
 ```python
-# app/application/place.py
+# app/<context>/service.py
 async def place(session: AsyncSession, code: str, region: str) -> OrderId:
     orders = OrderRepository(session, NoopDomainEventDispatcher())
     o = Order.create(code=code, region=region)
@@ -190,13 +190,13 @@ public record stringOrOutOfStockResponse_OutOfStock(String sku) implements strin
 ```
 == python
 ```python
-# app/domain/order.py — a tagged dict
+# app/<context>/domain.py — a tagged dict
 def reserve(self, sku: str) -> dict[str, object]:
     return {"type": "OutOfStock", **{"sku": sku}}
 ```
 == elixir
 ```elixir
-# lib/d_web/controllers/order_controller.ex — one clause per variant
+# lib/d_web/<api>/order_controller.ex — one clause per variant
 def reserve_order_result(conn, {:ok, success}), do: json(conn, success)
 def reserve_order_result(conn, {:error, "OutOfStock", data}),
   do: problem_variant(conn, 409, "/errors/out-of-stock", "Out Of Stock", data)
@@ -301,7 +301,7 @@ return switch (result) {
 ```
 == python
 ```python
-# app/http/order_routes.py
+# app/<api>/<segment>.py
 result = found.reserve(body.sku)
 if result["type"] == "OutOfStock":
     return JSONResponse(
@@ -310,7 +310,7 @@ if result["type"] == "OutOfStock":
 ```
 == elixir
 ```elixir
-# lib/d_web/controllers/order_controller.ex
+# lib/d_web/<api>/order_controller.ex
 def reserve_order_result(conn, {:error, "OutOfStock", data}),
   do: problem_variant(conn, 409, "/errors/out-of-stock", "Out Of Stock", data)
 

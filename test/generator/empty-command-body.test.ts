@@ -27,6 +27,7 @@ import { UNSUPPORTED_MEDIA_TYPE_DETAIL } from "../../src/ir/util/openapi-errors.
 import { fieldSentenceSuffix } from "../../src/ir/util/wire-policy.js";
 import { elixirOperationsText } from "../_helpers/elixir-openapi-ops.js";
 import { generateSystemFiles } from "../_helpers/generate.js";
+import { pyFile } from "../_helpers/python-layout.js";
 import { platformSource } from "../fixtures/corpus/backends.js";
 
 const src = (platform: string): string => `
@@ -75,6 +76,10 @@ async function files(platform: string): Promise<Map<string, string>> {
 }
 
 function fileEndingWith(m: Map<string, string>, suffix: string): string {
+  if (suffix.endsWith(".py")) {
+    const py = pyFile(m, suffix);
+    if (py !== undefined) return py;
+  }
   const key = [...m.keys()].find((k) => k.endsWith(suffix));
   expect(key, `${suffix} not emitted`).toBeDefined();
   return m.get(key!)!;
@@ -244,19 +249,19 @@ describe("RS-39 — an absent required field: one 422 everywhere; a create with 
 
   it("elixir: every command controller refuses an absent required param BEFORE loading anything", async () => {
     const m = await files("elixir");
-    const problem = fileEndingWith(m, "_web/problem_details.ex");
+    const problem = fileEndingWith(m, "_web/platform/problem_details.ex");
     expect(problem).toContain("def missing_params(params, required) when is_map(params) do");
     expect(problem).toContain('message: key <> " is required"');
     // The changeset path (create/update) reads the same sentence for `validate_required`.
     expect(problem).toContain('segment_to_string(List.last(segments)) <> " is required"');
-    const order = fileEndingWith(m, "controllers/order_controller.ex");
+    const order = fileEndingWith(m, "/order_controller.ex");
     expect(order).toContain("@required_params %{rename: ~w(newName)}");
     expect(order).toContain("plug :require_command_params when action in [:rename]");
     // The required-params plug runs after the path-id cast and before any action.
     expect(order.indexOf("plug :__cast_path_id")).toBeLessThan(
       order.indexOf("plug :require_command_params"),
     );
-    const workflows = fileEndingWith(m, "controllers/workflows_controller.ex");
+    const workflows = fileEndingWith(m, "/workflows_controller.ex");
     expect(workflows).toContain("@required_params %{escalate: ~w(note)}");
     const spec = elixirOperationsText(m);
     const at = spec.indexOf('operation_id: "createTicket"');

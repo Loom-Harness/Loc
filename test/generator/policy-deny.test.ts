@@ -9,7 +9,7 @@ import { describe, expect, it } from "vitest";
 import { inlineDapperScope } from "../_helpers/dapper-scope.js";
 import { inlineDrizzleScope } from "../_helpers/drizzle-scope.js";
 import { ectoBaseWhere, ectoModule, ectoScope } from "../_helpers/ecto-scope.js";
-import { generateSystemFiles } from "../_helpers/generate.js";
+import { generateSystemFilesPyRoles as generateSystemFiles } from "../_helpers/generate.js";
 import { platformSource } from "../fixtures/corpus/backends.js";
 
 // `Secret` is READ-denied (invisible); `Account` is WRITE-denied (read-only).
@@ -117,6 +117,7 @@ describe("policy deny write — drizzle non-relational shapes (embedded / docume
         context Registry {
           aggregate Org with crudish { name: string  implements tenantRegistry }
           repository Orgs for Org { }
+          policy { write Org requires currentUser.isSystem }
         }
       }
       api ShopApi from S
@@ -302,6 +303,7 @@ describe("policy deny write — MikroORM blob shapes (document / event-sourced)"
         context Registry {
           aggregate Org with crudish { name: string  implements tenantRegistry }
           repository Orgs for Org { }
+          policy { write Org requires currentUser.isSystem }
         }
       }
       api ShopApi from S

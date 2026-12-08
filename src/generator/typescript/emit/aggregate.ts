@@ -30,6 +30,7 @@ import { readsRepository } from "../../../ir/util/in-app-exists.js";
 import {
   createBodyParams,
   createBodyStatements,
+  createBodyUsesCurrentUser,
   operationBody,
   operationBodyUsesCurrentUser,
 } from "../../../ir/util/op-gates.js";
@@ -105,6 +106,10 @@ interface EntityShape {
    *  nothing to render. */
   createParams: ParamIR[];
   createBody: StmtIR[];
+  /** True when the create body reads `currentUser`: the factory and the
+   *  private body method then take a trailing `currentUser` argument, as an
+   *  operation method does. */
+  createUsesUser: boolean;
   contains: ContainmentIR[];
   derived: DerivedIR[];
   invariants: InvariantIR[];
@@ -164,7 +169,10 @@ export function renderAggregate(
   // stamped persist-time in the drizzle save()), and the leading `requires`
   // gates are hoisted to the calling handler (`src/ir/util/op-gates.ts`), so
   // only what REMAINS of an operation body can pull the principal in here.
-  const usesUser = agg.operations.some(operationBodyUsesCurrentUser);
+  // The canonical create body reads it the same way: its factory takes the
+  // principal as a trailing argument (`createUsesUser`).
+  const usesUser =
+    agg.operations.some(operationBodyUsesCurrentUser) || createBodyUsesCurrentUser(agg);
   const usesMoney = aggregateUsesMoney(agg);
   // Render the body up front so the value-object import can be narrowed
   // to `import type` when no operation constructs a VO (`new Money(...)`),
@@ -264,6 +272,7 @@ function rootShape(a: AggregateIR): EntityShape {
     createInputs: createInputFields(a),
     createParams: createBodyParams(a),
     createBody: createBodyStatements(a),
+    createUsesUser: createBodyUsesCurrentUser(a),
     contains: a.contains,
     derived: a.derived,
     invariants: a.invariants,
@@ -290,6 +299,7 @@ function partShape(p: EntityPartIR, root: AggregateIR): EntityShape {
     createInputs: [],
     createParams: [],
     createBody: [],
+    createUsesUser: false,
     contains: p.contains,
     derived: p.derived,
     invariants: p.invariants,
@@ -945,7 +955,7 @@ function renderEntity(
                 (f) =>
                   `${f.name}${f.optional || factoryDefault(f) !== undefined ? "?" : ""}: ${renderTsType(f.type)}`,
               )
-              .join("; ")} }`,
+              .join("; ")} }${e.createUsesUser ? `, currentUser: ${TT.User}` : ""}`,
             e.name,
           ),
           `    ${createBodyName ? "const inst = " : "return "}${newSelfCallee}({`,
@@ -959,7 +969,10 @@ function renderEntity(
           // locals, unlisted fields already at their declared defaults.
           ...(createBodyName
             ? [
-                `    inst.${createBodyName}(${e.createParams.map((p) => `input.${p.name}`).join(", ")});`,
+                `    inst.${createBodyName}(${[
+                  ...e.createParams.map((p) => `input.${p.name}`),
+                  ...(e.createUsesUser ? ["currentUser"] : []),
+                ].join(", ")});`,
                 "    return inst;",
               ]
             : []),
@@ -967,9 +980,10 @@ function renderEntity(
           ...(createBodyName
             ? [
                 "",
-                `  private ${createBodyName}(${e.createParams
-                  .map((p) => `${p.name}: ${renderTsType(p.type)}`)
-                  .join(", ")}): void {`,
+                `  private ${createBodyName}(${[
+                  ...e.createParams.map((p) => `${p.name}: ${renderTsType(p.type)}`),
+                  ...(e.createUsesUser ? [`currentUser: ${TT.User}`] : []),
+                ].join(", ")}): void {`,
                 renderTsStatements(e.createBody, emitProvenance, {
                   emitTrace,
                   aggregate: e.name,

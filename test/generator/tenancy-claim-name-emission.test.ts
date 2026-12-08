@@ -20,7 +20,7 @@ import { describe, expect, it } from "vitest";
 import { inlineDapperScope } from "../_helpers/dapper-scope.js";
 import { inlineDrizzleScope } from "../_helpers/drizzle-scope.js";
 import { ectoScope } from "../_helpers/ecto-scope.js";
-import { generateSystemFiles } from "../_helpers/generate.js";
+import { generateSystemFilesPyRoles as generateSystemFiles } from "../_helpers/generate.js";
 import { platformSource } from "../fixtures/corpus/backends.js";
 
 const FIXTURE = readFileSync("test/fixtures/corpus/tenancy-claim-name.ddd", "utf8");
@@ -83,7 +83,7 @@ describe("tenancy claim name — emitted principal reads follow the declaration"
     const repo = await emitted("elixir", /invoice_repository\.ex$/);
     expect(repo).toContain("current_user.operating_org");
     expect(repo).not.toContain("current_user.tenant_id");
-    const gate = await emitted("elixir", /_web\/auth\.ex$/);
+    const gate = await emitted("elixir", /_web\/platform\/auth\.ex$/);
     expect(gate).toContain('defp home_org(user), do: to_string(user[:org_id] || "")');
   });
 

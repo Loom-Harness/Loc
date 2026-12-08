@@ -101,6 +101,12 @@ const WAIVERS: Record<string, Waiver> = {
     reviewUntil: "2027-02-28",
     issue: "#5119",
   },
+  "capability accessRecord": {
+    deferred:
+      "needs a `tenancy by` system with a crossTenant registry rule in the composed source before it can be crossed",
+    reviewUntil: "2027-02-28",
+    issue: "#5119",
+  },
   "capability tenantRegistry": {
     deferred: "needs a `tenancy by` system in the composed source before it can be crossed",
     reviewUntil: "2027-02-28",

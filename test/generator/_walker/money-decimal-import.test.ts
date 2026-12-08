@@ -4,7 +4,7 @@
 // `money` is a decimal.js `Decimal` on every JS frontend, so three catalogue
 // arms name the binding itself rather than calling a method on the receiver:
 // `Decimal.min(…)`, `Decimal.max(…)`, and `toDecimalPlaces(…,
-// Decimal.ROUND_HALF_UP)`.  The page shells never imported decimal.js (only
+// Decimal.ROUND_HALF_EVEN)`.  The page shells never imported decimal.js (only
 // `store-builder.ts` did), so `renderJsIntrinsic` DECLINED those three — which
 // did not avoid broken output, it picked a different one: the walker's
 // verbatim `<recv>.<member>(…)` fallthrough emitted `amt.min(x)` / `amt.max(x)`
@@ -78,7 +78,7 @@ describe("money intrinsics render in a page body on every JS frontend", () => {
       for (const [expr, expected] of [
         ["amt.min(cap)", "Decimal.min("],
         ["amt.max(cap)", "Decimal.max("],
-        ["amt.round(2)", "Decimal.ROUND_HALF_UP"],
+        ["amt.round(2)", "Decimal.ROUND_HALF_EVEN"],
       ] as const) {
         const src = await page(framework, `Text(string(${expr}))`);
         expect(src, `${framework}: ${expr} should render as ${expected}`).toContain(expected);

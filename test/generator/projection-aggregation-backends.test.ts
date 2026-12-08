@@ -18,7 +18,7 @@
 //     result type instead would disagree with the response schema.
 
 import { describe, expect, it } from "vitest";
-import { generateSystemFiles } from "../_helpers/index.js";
+import { generateSystemFilesPyRoles as generateSystemFiles } from "../_helpers/index.js";
 import { platformSource } from "../fixtures/corpus/backends.js";
 
 const system = (platform: string) => `system Shop {
@@ -127,7 +127,9 @@ describe("dotnet", () => {
     expect(handler).toContain("(double)(agg?.AvgLines ?? 0)");
     // money formats at the FIXED wire scale rather than echoing the aggregate's
     // own (RS-12 / #2549) — `"F4"`, not a bare `ToString`.
-    expect(handler).toContain('(agg?.Revenue ?? 0m).ToString("F4", CultureInfo.InvariantCulture)');
+    expect(handler).toContain(
+      'global::System.Math.Round((agg?.Revenue ?? 0m), 4, global::System.MidpointRounding.ToEven).ToString("F4", CultureInfo.InvariantCulture)',
+    );
   });
 });
 
@@ -235,7 +237,9 @@ describe("dotnet EF aggregates land on the CLR type their COLUMN produces", () =
   it("money and `count` are untouched", async () => {
     const handler = await decimalColumnFile("Projections/PriceStatsQpHandler.cs");
     // money never becomes a JSON number — it is a fixed-scale string (RS-12).
-    expect(handler).toContain('(agg?.Revenue ?? 0m).ToString("F4", CultureInfo.InvariantCulture)');
+    expect(handler).toContain(
+      'global::System.Math.Round((agg?.Revenue ?? 0m), 4, global::System.MidpointRounding.ToEven).ToString("F4", CultureInfo.InvariantCulture)',
+    );
     expect(handler).not.toContain("double.Parse((agg?.Revenue");
     expect(handler).toContain("agg?.Orders ?? 0");
   });
@@ -288,7 +292,7 @@ describe("java", () => {
     // money is then pinned to the fixed wire scale, and its empty-table zero is
     // `"0.0000"` (RS-12 / #2549).
     expect(svc).toContain(
-      'r[1] == null ? "0.0000" : new java.math.BigDecimal(r[1].toString()).setScale(4, java.math.RoundingMode.HALF_UP).toPlainString()',
+      'r[1] == null ? "0.0000" : new java.math.BigDecimal(r[1].toString()).setScale(4, java.math.RoundingMode.HALF_EVEN).toPlainString()',
     );
     // A plain `decimal` lands on the RESPONSE wire's `double` (RS-24 /
     // M-T6.46), so it reads through `Number` like the count does and its
@@ -356,8 +360,8 @@ describe("elixir", () => {
     );
     // From the source's scoped `base_query/0`, one row back from SQL.
     expect(mod).toContain("from(record in Api.Orders.Order.base_query(), where:");
-    expect(mod).toContain("|> Records.one(current_user: current_user)");
-    expect(mod).not.toContain("Records.all(");
+    expect(mod).toContain("|> RepoRecords.one(current_user: current_user)");
+    expect(mod).not.toContain("RepoRecords.all(");
   });
 
   it("returns one map", async () => {

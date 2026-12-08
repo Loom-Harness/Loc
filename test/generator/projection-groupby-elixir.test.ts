@@ -65,7 +65,7 @@ async function fileEndingWith(suffix: string): Promise<string> {
 
 describe("elixir grouped projection — the controller", () => {
   it("emits the requires gate (403 before the query) for the gated projection only", async () => {
-    const ctrl = await fileEndingWith("controllers/query_projections_controller.ex");
+    const ctrl = await fileEndingWith("/query_projections_controller.ex");
     expect(ctrl).toContain("def admin_sales_by_status(conn, _params) do");
     expect(ctrl).toContain('"Forbidden: projection AdminSalesByStatus"');
     // Exactly one gated action — the ungated grouped siblings stay gate-free.

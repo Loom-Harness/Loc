@@ -11,7 +11,7 @@
 // ---------------------------------------------------------------------------
 
 import { describe, expect, it } from "vitest";
-import { generateSystemFiles } from "../_helpers/generate.js";
+import { generateSystemFilesPyRoles as generateSystemFiles } from "../_helpers/generate.js";
 import type { Backend } from "../fixtures/corpus/backends.js";
 import { corpusSourceFor } from "../fixtures/corpus/harness.js";
 
@@ -87,7 +87,7 @@ describe("a part's value-object collection — the part's child table", () => {
       "belongs_to :rule, D.Matching.Rule, foreign_key: :rule_id, type: :binary_id",
     );
     const repo = await emitted(RELATIONAL, "vanilla", "matching/rule_set_repository.ex");
-    expect(repo).toContain("Records.preload([rules: :conditions])");
+    expect(repo).toContain("RepoRecords.preload([rules: :conditions])");
     const context = await emitted(RELATIONAL, "vanilla", "lib/d/matching.ex");
     expect(context).toContain(
       "defp __put_assoc_field(D.Matching.Rule, :conditions, v), do: __put_value_rows(v, D.Matching.Rule, :conditions)",

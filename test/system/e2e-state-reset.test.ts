@@ -427,7 +427,7 @@ describe("the backend only registers the reset route when told to", () => {
 
   it.each([
     ["node", "d/platform/auth/middleware.ts"],
-    ["python", "d/app/auth/middleware.py"],
+    ["python", "d/app/host/auth_middleware.py"],
     ["dotnet", "d/Auth/UserMiddleware.cs"],
     ["java", "d/src/main/java/com/loom/d/auth/UserFilter.java"],
   ])("is reachable without a principal on an auth-bearing %s system", async (platform, path) => {
@@ -547,7 +547,7 @@ describe("the reset preserves every backend's migration ledger", () => {
         // or dropped by an environment variable read at boot.  The refusal
         // lives in the action instead.
         platform: "elixir",
-        path: "d/lib/d_web/controllers/test_reset_controller.ex",
+        path: "d/lib/d_web/platform/controllers/test_reset_controller.ex",
         gate: /System\.get_env\("TEST_RESET"\) != "1" or expected == "" ->/,
         compare: "Plug.Crypto.secure_compare(",
         inferred: "loom_test_reset_default",

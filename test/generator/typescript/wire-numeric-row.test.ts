@@ -57,7 +57,7 @@ class FakeDecimal {
   toString(): string {
     return this.raw;
   }
-  toFixed(dp: number): string {
+  toFixed(dp: number, _roundingMode?: number): string {
     const neg = this.raw.startsWith("-");
     const [int, frac = ""] = (neg ? this.raw.slice(1) : this.raw).split(".");
     if (frac.length > dp) throw new Error(`FakeDecimal would have to round ${this.raw} to ${dp}dp`);
@@ -99,7 +99,7 @@ describe("node per-row wire encoder — RS-12 (money) / RS-24 (decimal)", () => 
       compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
     }).outputText;
     const exports: { toWire?: ToWire } = {};
-    new Function("exports", js)(exports);
+    new Function("exports", "Decimal", js)(exports, { ROUND_HALF_EVEN: 6 });
     if (!exports.toWire) throw new Error("transpiled toWire did not export");
     toWire = exports.toWire;
 

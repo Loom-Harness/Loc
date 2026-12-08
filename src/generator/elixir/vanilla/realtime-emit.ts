@@ -51,6 +51,7 @@ import { lines } from "../../../util/code-builder.js";
 import { snake, upperFirst } from "../../../util/naming.js";
 import { numericEncode } from "../../_numeric/target.js";
 import type { ApiRoute } from "../api-emit.js";
+import { areaNamespace, webControllerFile } from "../layout.js";
 import { ELIXIR_NUMERIC, elixirMoneyRoundHelper } from "./numeric-codec.js";
 
 /** The SSE endpoint, spelled from the router ROOT (the `:sse` pipeline sits
@@ -121,7 +122,7 @@ function frameClause(
   c: CarriedEvent,
   appModule: string,
 ): { lines: string[]; money: boolean; dec: boolean } {
-  const eventModule = `${appModule}.${upperFirst(c.ctxName)}.Events.${upperFirst(c.ev.name)}`;
+  const eventModule = `${appModule}.${areaNamespace(upperFirst(c.ctxName), "events")}.${upperFirst(c.ev.name)}`;
   const fields = c.ticket ? c.ev.fields.filter((f) => c.idFields.includes(f.name)) : c.ev.fields;
   let money = false;
   let dec = false;
@@ -182,7 +183,7 @@ function renderVanillaRealtimeController(
   const helpers: string[] = [];
   if (money) {
     // RS-12 — the FIXED money wire scale, same coercion the REST serializer
-    // applies (`Decimal.round/2` is `:half_up` and keeps trailing zeros).
+    // applies (`Decimal.round/3`, `:half_even`, keeps trailing zeros).
     helpers.push("", elixirMoneyRoundHelper());
   }
   if (dec) {
@@ -210,7 +211,7 @@ function renderVanillaRealtimeController(
     "  and the frontends' `EventSource` client consumes.",
     "",
     "  The tee is Phoenix's own PubSub: every domain `emit` already broadcasts",
-    '  `%<Ctx>.Events.<E>{}` on the shared "events" topic, so this controller',
+    `  \`%${areaNamespace("<Ctx>", "events")}.<E>{}\` on the shared "events" topic, so this controller`,
     "  subscribes there instead of decorating the dispatcher.  The authorized read",
     "  remains the gate — clients refetch through the API rather than trust",
     "  payloads.",
@@ -297,7 +298,7 @@ export function emitVanillaRealtime(
 ): ApiRoute[] {
   const content = renderVanillaRealtimeController(appModule, contexts, sys);
   if (!content) return [];
-  out.set(`lib/${appName}_web/controllers/realtime_controller.ex`, content);
+  out.set(webControllerFile(appName, "realtime_controller.ex"), content);
   return [
     {
       method: "get",

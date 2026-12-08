@@ -36,6 +36,7 @@ const PROBLEM_TEXT: Readonly<Record<WireRejectionClass, string>> = {
   "not-found": "Not found",
   "state-gate": "Not allowed in the current state.",
   "arithmetic-overflow": "This value is out of range.",
+  "currency-mismatch": "These amounts are in different currencies.",
   // Also the text of an unnamed domain-floor rule (`rule-text.ts`).
   "domain-floor": "Business rule violated",
   "version-conflict": "Someone else changed this. Reload and try again.",

@@ -59,6 +59,7 @@ system S {
       from WorkOrder as w${opts.projectionIgnoring ?? ""}
       select revenue = sum(w.amount)
     }
+    policy { write Org requires currentUser.role == "admin" }
   } }
   api Api from Ops
   storage pg { type: postgres }
@@ -130,6 +131,7 @@ system S {
     repository Orgs for Org { }
     repository Catalogs for Catalog { }
     criterion CatalogsBySku(sku: string) of Catalog = this.sku == sku
+    policy { write Org requires currentUser.isSystem }
   } }
   api Api from Ops
   storage pg { type: postgres }

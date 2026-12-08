@@ -12,6 +12,7 @@
 
 import { describe, expect, it } from "vitest";
 import { validateLoomModel } from "../../../src/ir/validate/validate.js";
+import { exGet } from "../../_helpers/elixir-layout.js";
 import { generateSystemFiles } from "../../_helpers/generate.js";
 import { buildLoomModel } from "../../_helpers/ir.js";
 
@@ -87,7 +88,7 @@ describe("elixir/vanilla generator — lifecycle stamps", () => {
     );
 
     // The controller pulls the actor off conn.assigns and threads it.
-    const controller = files.get("api1/lib/api1_web/controllers/order_controller.ex")!;
+    const controller = exGet(files, "api1/lib/api1_web/controllers/order_controller.ex")!;
     expect(controller).toContain("current_user = Map.get(conn.assigns, :current_user)");
     expect(controller).toContain("Shop.create_order(params, current_user)");
 

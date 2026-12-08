@@ -26,13 +26,6 @@ system StorefrontDotnet {
       enum OrderStatus { Draft, Confirmed, Shipped, Cancelled }
       enum WalletStatus { Open, Frozen, Closed }
 
-      valueobject Money {
-        amount: decimal
-        currency: string
-        invariant amountCannotBeNegative: amount >= 0
-        invariant currencyMustBeThreeUppercaseLetters: currency.matches("^[A-Z]{3}$")
-      }
-
       event OrderConfirmed { order: Order id, at: datetime }
       event WalletToppedUp { wallet: Wallet id, amount: Money, at: datetime }
       event WalletDebited { wallet: Wallet id, amount: Money, at: datetime }

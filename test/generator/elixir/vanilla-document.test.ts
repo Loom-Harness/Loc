@@ -22,12 +22,12 @@ const DOC = `
 system Carting {
   subdomain Sales {
     context Carts {
-      valueobject Money { amount: int  currency: string }
+      valueobject Cost { amount: int  currency: string }
       enum CartStatus { open, checkedOut }
       aggregate Cart shape: document with crudish {
         reference: string
         status: CartStatus
-        subtotal: Money
+        subtotal: Cost
         itemCount: int
         invariant itemCount >= 0
       }
@@ -147,7 +147,7 @@ describe("vanilla shape: document persistence (DEBT-07)", () => {
     const schema = file(await generateSystemFiles(RELATIONAL), "/carts/cart.ex");
     expect(schema).toContain("field :reference, :string");
     expect(schema).not.toContain("field :data, :map");
-    const ctrl = file(await generateSystemFiles(RELATIONAL), "/controllers/cart_controller.ex");
+    const ctrl = file(await generateSystemFiles(RELATIONAL), "/cart_controller.ex");
     // The relational serializer projects from the aggregate's wireShape (the
     // canonical cross-backend wire), NOT a raw `Map.from_struct` struct dump.
     expect(ctrl).not.toContain("Map.from_struct()");
@@ -212,7 +212,7 @@ describe("vanilla shape: document scalar finds + named ops (Route A slice 2 — 
     expect(repo).toContain(
       'def find_all_by_carts_checked_out_ones(page \\\\ 1, page_size \\\\ 20, sort \\\\ "id", dir \\\\ "asc") do',
     );
-    expect(repo).toContain("|> Records.all()");
+    expect(repo).toContain("|> RepoRecords.all()");
     expect(repo).toContain("|> Enum.filter(fn row ->");
     expect(repo).toContain("record = row.data");
     expect(repo).toContain('record.status == "checkedOut"');
@@ -256,10 +256,10 @@ const DOC_RICH = `
 system Carting {
   subdomain Sales {
     context Carts {
-      valueobject Money { amount: int  currency: string }
+      valueobject Cost { amount: int  currency: string }
       error AlreadyClosed { message: string }
       aggregate Cart shape: document with crudish {
-        subtotal: Money
+        subtotal: Cost
         itemCount: int
         function isCheap(): bool = subtotal.amount < 100
         operation discount() {
@@ -375,7 +375,7 @@ system Shop {
       'def find_all_by_by_status(status, page \\\\ 1, page_size \\\\ 20, sort \\\\ "id", dir \\\\ "asc") do',
     );
     // Filter the whole table, then order + slice the page in memory.
-    expect(repo).toContain("|> Records.all()");
+    expect(repo).toContain("|> RepoRecords.all()");
     expect(repo).toContain("total = length(matched)");
     expect(repo).toContain('"title" -> Map.get(row.data, :title)');
     expect(repo).toContain(
@@ -652,7 +652,7 @@ describe("vanilla shape: document op guards deny 403/422 (not raise → 500)", (
 
   it("the document-op controller maps the denial atoms to 403 / 422", async () => {
     const files = await generateSystemFiles(DOC_GUARDS);
-    const ctl = file(files, "/controllers/note_controller.ex");
+    const ctl = file(files, "/note_controller.ex");
     // NAMED op → `else` arms; RETURNING op → result-fn clauses.  Same status +
     // ProblemDetails body as the relational / ES-command path.
     expect(ctl).toContain(

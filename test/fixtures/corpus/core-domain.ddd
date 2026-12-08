@@ -4,23 +4,23 @@ system CoreShop {
   subdomain Sales {
     context Orders {
       enum Status { Draft, Placed, Cancelled }
-      valueobject Money {
+      valueobject Price {
         amount: decimal
         currency: string
         // A VO function naming its OWN type, inside that type's body.  Python
         // evaluated the annotation eagerly there (`def plus(self, other:
-        // Money) -> Money` before `Money` is bound), so the domain module
+        // Price) -> Price` before `Price` is bound), so the domain module
         // raised NameError at import and the app never booted.  Called from
         // an operation body (`addTip`) and from the unit test: elixir has no
         // method on a value-object map, so the function is a module function
         // on the value object's own module.
-        function plus(other: Money): Money = Money { amount: amount + other.amount, currency: currency }
+        function plus(other: Price): Price = Price { amount: amount + other.amount, currency: currency }
       }
       event OrderPlaced { code: string }
       aggregate Order with crudish {
         code: string
         status: Status
-        total: Money
+        total: Price
         contains lines: Line[]
         entity Line { sku: string  qty: int }
         derived isDraft: bool = status == Status.Draft
@@ -34,16 +34,16 @@ system CoreShop {
           status := Status.Placed
         }
         operation addLine(sku: string, qty: int) { lines += Line { sku: sku, qty: qty } }
-        operation addTip(tip: Money) { total := total.plus(tip) }
+        operation addTip(tip: Price) { total := total.plus(tip) }
 
         // Pure-domain (unit) test — exercised on every backend's unit tier.
-        // Stresses enum construction, a `Money` value-object literal (decimal),
+        // Stresses enum construction, a `Price` value-object literal (decimal),
         // a collection containment (`lines` folds a Line), an enum-valued
         // matcher, a decimal matcher, and a derived-field read (`o.isDraft`) —
         // the cross-backend coercion surface.  All five backends expose the
         // derived as a domain accessor (elixir via the B18 pure-core accessor).
         test "place transitions a draft order and folds a line" {
-          let o = Order.create(code: "CD1", status: Draft, total: Money { amount: 10.00, currency: "USD" })
+          let o = Order.create(code: "CD1", status: Draft, total: Price { amount: 10.00, currency: "USD" })
           expect(o.isDraft).toBe(true)
           o.addLine("S1", 2)
           o.place()
@@ -56,7 +56,7 @@ system CoreShop {
 
         // A value object written as an OBJECT LITERAL in a create position.
         // java rendered it `Map.of("amount", …)` and .NET an anonymous
-        // `new { … }` — neither converts to `Money`, so the test projects did
+        // `new { … }` — neither converts to `Price`, so the test projects did
         // not compile.
         test "a value object passed as an object literal is constructed" {
           let o = Order.create(code: "CD9", status: Draft, total: { amount: 5.00, currency: "EUR" })

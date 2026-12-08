@@ -57,7 +57,7 @@ type Backend = {
 
 const BACKENDS: Backend[] = [
   { platform: "node", file: "d/orders-api/order.routes.ts", present: /code/ },
-  { platform: "python", file: "d/app/http/order_routes.py", present: /code/ },
+  { platform: "python", file: "d/app/orders_api/orders.py", present: /code/ },
   {
     platform: "dotnet",
     file: "d/Application/Orders/Responses/OrderResponses.cs",
@@ -71,7 +71,7 @@ const BACKENDS: Backend[] = [
   {
     // The §14 site: `defp serialize(record)` builds the wire map explicitly.
     platform: "elixir",
-    file: "d/lib/d_web/controllers/order_controller.ex",
+    file: "d/lib/d_web/orders_api/order_controller.ex",
     present: /"code"/,
   },
 ];

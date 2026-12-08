@@ -63,7 +63,7 @@ public abstract class Party {
 ```
 == python
 ```python
-# app/domain/party.py — a union alias, like node
+# app/<context>/domain.py — a union alias, like node
 Party = Customer | Supplier
 ```
 == elixir
@@ -135,7 +135,7 @@ public record CustomerResponse(UUID id, String name, String email, double credit
 ```
 == python
 ```python
-# app/domain/customer.py — a plain class; no base class, no inherited `display`
+# app/<context>/domain.py — a plain class; no base class, no inherited `display`
 class Customer:
     def __init__(self, *, id: CustomerId, name: str, email: str, credit_limit: float, version: int, ...):
         ...
@@ -350,7 +350,7 @@ public async Task<IReadOnlyList<Asset>> FindAllAsync(CancellationToken cancellat
 ```
 == python
 ```python
-# TPH — app/db/repositories/party_repository.py: reads the shared table once,
+# TPH — app/<context>/repository.py: reads the shared table once,
 # then dispatches each row to its concrete loader by `kind`
 async def all(self) -> list[Party]:
     rows = (await self._session.execute(select(PartyRow))).scalars().all()
@@ -395,7 +395,7 @@ end
 ```
 ::: end
 
-**Only Phoenix exposes the base over HTTP.** The Elixir backend mounts a read-only base controller (`GET /parties`, `GET /parties/:id` → `DWeb.PartyController`, with its own `PartyResponse`/`PartyListResponse` OpenAPI schemas) and delegates it from the context module (`defdelegate list_partys(), to: D.Parties.PartyRepository, as: :list`). node, .NET, Python and Java emit **no routes and no controller** for the base — their readers are internal infrastructure only.
+**Only Phoenix exposes the base over HTTP.** The Elixir backend mounts a read-only base controller (`GET /parties`, `GET /parties/:id` → `DWeb.<Api>.PartyController`, with its own `PartyResponse`/`PartyListResponse` OpenAPI schemas) and delegates it from the context module (`defdelegate list_partys(), to: D.Parties.PartyRepository, as: :list`). node, .NET, Python and Java emit **no routes and no controller** for the base — their readers are internal infrastructure only.
 
 ## `<Base> id` references — TPH only
 

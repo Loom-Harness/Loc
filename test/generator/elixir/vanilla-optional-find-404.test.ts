@@ -47,7 +47,7 @@ describe("vanilla Phoenix — single-row read absence → 404", () => {
     expect(handler).toContain('{:error, {:not_found, "not_found"}}');
     // The routes controller sends the query record to the context's dispatch
     // entry and routes its result through `respond/2`…
-    const ctrl = file(files, "/controllers/catalog_api_routes_controller.ex");
+    const ctrl = file(files, "/catalog_api_routes_controller.ex");
     expect(ctrl).toContain(
       "respond(conn, D.Catalog.Dispatch.get_item_by_items_by_sku_query(params))",
     );

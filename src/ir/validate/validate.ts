@@ -1,6 +1,7 @@
 import type { DesignPackInspector } from "../../util/design-pack-defects.js";
 import type { BoundedContextIR, EnrichedLoomModel, SystemIR } from "../types/loom-ir.js";
 import { allContexts } from "../types/loom-ir.js";
+import { validateAccessRecord } from "./checks/access-record-checks.js";
 import { validateAggregateConstructible } from "./checks/aggregate-constructible-checks.js";
 import { validateAnonymousRoutes } from "./checks/anonymous-route-checks.js";
 import {
@@ -73,7 +74,11 @@ import { validateResourceOpPlacement } from "./checks/resource-op-positions.js";
 import { validateResourceReadGates } from "./checks/resource-read-gate-checks.js";
 import { validateResponseRecords } from "./checks/response-record-checks.js";
 import { validateSavePreconditions } from "./checks/save-precondition-checks.js";
-import { validateSensitiveWireSupport } from "./checks/sensitivity-checks.js";
+import { validateSensitiveFlow } from "./checks/sensitive-flow-checks.js";
+import {
+  validateSensitiveServed,
+  validateSensitivityCatalogue,
+} from "./checks/sensitivity-checks.js";
 import { validateStores } from "./checks/store-checks.js";
 import {
   validateContainmentCycles,
@@ -362,6 +367,8 @@ export function validateLoomModel(
     // Tenant-less bodies do tenant work only inside `as tenant o { … }`, and
     // `crossTenant` events stay in platform places.
     validateTenantScopes(sys, diags);
+    // The switch outside the caller's top org leaves an access record.
+    validateAccessRecord(sys, diags);
     // Advisory index-suggestion lint (uniqueness-and-indexes.md §11,
     // D-INDEX-SUGGEST) — WARNING-severity `loom.index-suggestion` for a
     // query-filtered column with no covering index.  Never auto-derives; rides
@@ -499,6 +506,7 @@ export function validateLoomModel(
       systemOfContext.get(c)?.subdomains.flatMap((sd) => sd.contexts),
     );
     validateMaskSinks(c, diags);
+    validateSensitiveFlow(c, diags);
     validateAuditedOperationSupport(c, diags, backendPlatformsByContext.get(c.name) ?? new Set());
   }
   validateExprIntegrity(loom, diags);
@@ -526,7 +534,8 @@ export function validateLoomModel(
   // `sensitive(...)` redacts the DEBUG surface (the synthesized `inspect`) and
   // nothing else — the response DTO serves the value in cleartext.  Say so at
   // the declaration until the wire masking lands (M-T3.8 phases 2-4).
-  validateSensitiveWireSupport(loom, diags);
+  validateSensitiveServed(loom, diags);
+  validateSensitivityCatalogue(loom, diags);
   // Explicit transport bindings (unfoldable-api-derivation.md, Layer 4): every
   // `route ... -> Context.Handler` target must resolve.  Whole-model (routes are
   // system-level, their targets cross-context).

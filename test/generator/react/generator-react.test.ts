@@ -734,7 +734,7 @@ describe("react generator", () => {
     it("absorbs single-field VO invariants into idiomatic native chains on <VO>Schema", async () => {
       const files = await buildFiles("test/fixtures/unnamed-rules/acme.ddd");
       const productApi = files.get("web_app/src/api/product.ts")!;
-      // acme Money: invariant amount >= 0 + invariant currency.length == 3
+      // acme Cost: invariant amount >= 0 + invariant currency.length == 3
       expect(productApi).toMatch(
         /amount: formNumber\("decimal"\)\.refine\(\(v: any\) => v >= 0, \{ message: "Amount must be at least 0", params: \{ code: "field\.min", values: \{"min":0\} \} \}\)/,
       );
@@ -744,9 +744,9 @@ describe("react generator", () => {
       expect(productApi).toMatch(
         /currency: z\.string\(\)\.refine\(\(v: any\) => \[\.\.\.v\]\.length === 3, \{ message: "Currency must be exactly 3 characters", params: \{ code: "field\.length", values: \{"length":3\} \} \}\)/,
       );
-      // No leftover object-level refine on MoneySchema.
+      // No leftover object-level refine on CostSchema.
       const moneyBlock = productApi.match(
-        /export const MoneySchema = z\.object\(\{[\s\S]*?\n\}\)([^;]*);/,
+        /export const CostSchema = z\.object\(\{[\s\S]*?\n\}\)([^;]*);/,
       )!;
       expect(moneyBlock[1]).toBe("");
     });

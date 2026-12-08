@@ -10,7 +10,7 @@
 //         `PostCommitDispatcher` that queues on the request's `post_commit`
 //         list; the middleware runs it after `session.commit()` and clears it
 //         on a rollback.
-// elixir: a transactional workflow opens `<App>.PostCommit.transaction/1`
+// elixir: a transactional workflow opens `<App>.Platform.PostCommit.transaction/1`
 //         around its `Repo.transaction`; the op tail's `Dispatcher.AfterCommit`
 //         and the PubSub broadcast route through `PostCommit.run/1`.
 // java:   the `<Ctx>Workflows` command path never published a workflow-raised
@@ -19,7 +19,7 @@
 //         `@TransactionalEventListener(AFTER_COMMIT)` runs them post-commit.
 
 import { describe, expect, it } from "vitest";
-import { generateSystemFiles } from "../_helpers/index.js";
+import { generateSystemFilesPyRoles as generateSystemFiles } from "../_helpers/index.js";
 import { platformSource } from "../fixtures/corpus/backends.js";
 
 const source = (platform: string): string => `system R {
@@ -84,7 +84,7 @@ describe("post-commit dispatch — elixir (transactional-workflow buffer)", () =
     expect(wf).toMatch(/PostCommit\.transaction\(fn ->\n\s+Repo\.transaction\(fn ->/);
     const dispatcher = fileEnding(files, "/dispatcher.ex");
     expect(dispatcher).toMatch(
-      /def dispatch\(event\) do\n\s+Api\.PostCommit\.run\(fn -> deliver\(event\) end\)/,
+      /def dispatch\(event\) do\n\s+Api\.Platform\.PostCommit\.run\(fn -> deliver\(event\) end\)/,
     );
     const pc = fileEnding(files, "/post_commit.ex");
     // Flushed only on a committed result; anything else drops the queue.

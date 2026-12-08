@@ -16,10 +16,11 @@ import {
 import type { TypeIR } from "../../ir/types/loom-ir.js";
 import { elixirString } from "../../util/naming.js";
 import { ELIXIR_RUNTIME as RT } from "../_symbols/plan.js";
+import { webFile } from "./layout.js";
 
 /** The project path of the module. */
 export function formTextExPath(appName: string): string {
-  return `lib/${appName}_web/form_text.ex`;
+  return webFile(appName, "form_text.ex");
 }
 
 /** A parsed field's rule: its kind and whether a blank is its absence. */

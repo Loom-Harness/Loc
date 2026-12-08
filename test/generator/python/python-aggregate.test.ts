@@ -3,6 +3,7 @@ import * as path from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../../_helpers/generate.js";
+import { pyFile } from "../../_helpers/python-layout.js";
 
 // ---------------------------------------------------------------------------
 // Python backend — aggregate emission (plan S5): the domain class shape
@@ -27,14 +28,14 @@ async function build() {
 describe("python aggregate emission", () => {
   it("emits part classes before the root in the aggregate module", async () => {
     const files = await build();
-    const order = files.get("api/app/domain/order.py")!;
+    const order = pyFile(files, "api/app/domain/order.py")!;
     expect(order.indexOf("class OrderLine:")).toBeGreaterThan(-1);
     expect(order.indexOf("class OrderLine:")).toBeLessThan(order.indexOf("class Order:"));
   });
 
   it("__init__ takes keyword-only full state and asserts invariants on domain construction", async () => {
     const files = await build();
-    const order = files.get("api/app/domain/order.py")!;
+    const order = pyFile(files, "api/app/domain/order.py")!;
     expect(order).toContain(
       "def __init__(self, *, id: OrderId, status: OrderStatus, placed_at: datetime, unit_budget: Decimal, watchers: list[CustomerId], row_version: int, lines: list[OrderLine], _trust_store: bool = False) -> None:",
     );
@@ -49,7 +50,7 @@ describe("python aggregate emission", () => {
 
   it("parts carry parent_id and their own invariants", async () => {
     const files = await build();
-    const order = files.get("api/app/domain/order.py")!;
+    const order = pyFile(files, "api/app/domain/order.py")!;
     expect(order).toContain("parent_id: OrderId");
     expect(order).toContain("    def parent_id(self) -> OrderId:");
     // An unnamed rule at the domain floor answers the floor's own sentence.
@@ -58,7 +59,7 @@ describe("python aggregate emission", () => {
 
   it("operations guard preconditions and re-assert invariants when void", async () => {
     const files = await build();
-    const order = files.get("api/app/domain/order.py")!;
+    const order = pyFile(files, "api/app/domain/order.py")!;
     expect(order).toContain("    def add_line(self, qty: int, price: Money) -> None:");
     expect(order).toContain("        if not (self.is_mutable()):");
     expect(order).toContain(
@@ -70,7 +71,7 @@ describe("python aggregate emission", () => {
 
   it("a private OPERATION is _-prefixed; a `function` is public", async () => {
     const files = await build();
-    const order = files.get("api/app/domain/order.py")!;
+    const order = pyFile(files, "api/app/domain/order.py")!;
     expect(order).toContain("    def _require_mutable(self) -> None:");
     // `isMutable` is a `function`, and the route / workflow call sites spell
     // it unprefixed — so the def must too
@@ -81,7 +82,7 @@ describe("python aggregate emission", () => {
 
   it("emit lowers to event dataclass appends; new parts route through _create", async () => {
     const files = await build();
-    const order = files.get("api/app/domain/order.py")!;
+    const order = pyFile(files, "api/app/domain/order.py")!;
     expect(order).toContain("self._events.append(LineAdded(order=self._id, quantity=qty))");
     expect(order).toContain(
       "self._lines.append(OrderLine._create(id=new_order_line_id(), parent_id=self._id, quantity=qty, unit_price=price))",
@@ -90,18 +91,18 @@ describe("python aggregate emission", () => {
 
   it("derived render as properties (collection sum via generator expression)", async () => {
     const files = await build();
-    const order = files.get("api/app/domain/order.py")!;
+    const order = pyFile(files, "api/app/domain/order.py")!;
     expect(order).toContain("    def total(self) -> Money:");
     // A `decimal` fold is exact (RS-37): Decimal(str(…)) elements from a
     // Decimal(0) seed, narrowed back to the float domain type once.
     expect(order).toContain(
-      'Money(float(sum((Decimal(str((lambda l: l.subtotal.amount)(__x))) for __x in self._lines), Decimal(0))), "USD")',
+      "Money(sum(((lambda l: l.subtotal.amount)(__x) for __x in self._lines), Decimal(0)), Currency.USD)",
     );
   });
 
   it("guarded invariants render guard-and-not shape", async () => {
     const files = await build();
-    const order = files.get("api/app/domain/order.py")!;
+    const order = pyFile(files, "api/app/domain/order.py")!;
     expect(order).toContain(
       "        if (self._status == OrderStatus.Confirmed) and not (len(self._lines) > 0):",
     );
@@ -109,7 +110,7 @@ describe("python aggregate emission", () => {
 
   it("the root exposes pull_events and the __repr__ inspect hook", async () => {
     const files = await build();
-    const order = files.get("api/app/domain/order.py")!;
+    const order = pyFile(files, "api/app/domain/order.py")!;
     expect(order).toContain("    def pull_events(self) -> list[DomainEvent]:");
     expect(order).toContain("    def __repr__(self) -> str:");
     expect(order).toContain("        return self.inspect");
@@ -139,7 +140,7 @@ describe("python aggregate emission", () => {
       }
     }`;
     const files = await generateSystemFiles(fixture);
-    const widget = files.get("api/app/domain/widget.py")!;
+    const widget = pyFile(files, "api/app/domain/widget.py")!;
     expect(widget).toContain(
       '    def create(cls, *, label: str, note: str | None = None) -> "Widget":',
     );

@@ -11,8 +11,8 @@ import { generateSystemFiles } from "../../_helpers/generate.js";
 const system = (p: { voTest?: string; svcTest?: string; ctx?: string }): string => `
 system Shop {
   subdomain Sales { context Orders {
-    valueobject Money { amount: decimal  currency: string  invariant amount >= 0.0  ${p.voTest ?? ""} }
-    aggregate Order { code: string  total: Money }
+    valueobject Cost { amount: decimal  currency: string  invariant amount >= 0.0  ${p.voTest ?? ""} }
+    aggregate Order { code: string  total: Cost }
     domainService Pricing {
       operation withTax(base: decimal): decimal { return base * 1.1 }
       ${p.svcTest ?? ""}
@@ -32,17 +32,17 @@ const file = (files: Map<string, string>, suffix: string): string | undefined =>
 };
 
 describe("Hono: value-object + domain-service unit-test emission", () => {
-  it("emits orders/money.test.ts importing the VO from ./value-objects", async () => {
+  it("emits orders/cost.test.ts importing the VO from ./value-objects", async () => {
     const files = await generateSystemFiles(
       system({
-        voTest: `test "neg" { expect(Money { amount: -1.0, currency: "USD" }).toThrow() }`,
+        voTest: `test "neg" { expect(Cost { amount: -1.0, currency: "USD" }).toThrow() }`,
       }),
     );
-    const vo = file(files, "orders/money.test.ts");
-    expect(vo, "expected orders/money.test.ts").toBeDefined();
-    expect(vo).toContain('import { Money } from "./value-objects";');
-    expect(vo).toContain('describe("Money"');
-    expect(vo).toContain("expectDomainRejection(() => { new Money(");
+    const vo = file(files, "orders/cost.test.ts");
+    expect(vo, "expected orders/cost.test.ts").toBeDefined();
+    expect(vo).toContain('import { Cost } from "./value-objects";');
+    expect(vo).toContain('describe("Cost"');
+    expect(vo).toContain("expectDomainRejection(() => { new Cost(");
   });
 
   it("emits orders/pricing.test.ts importing the service from ./services", async () => {
@@ -57,26 +57,26 @@ describe("Hono: value-object + domain-service unit-test emission", () => {
 
   it("emits nothing when no VO/service test is declared", async () => {
     const files = await generateSystemFiles(system({}));
-    expect(file(files, "orders/money.test.ts")).toBeUndefined();
+    expect(file(files, "orders/cost.test.ts")).toBeUndefined();
     expect(file(files, "orders/pricing.test.ts")).toBeUndefined();
   });
 
-  it("hoisted `for Money` emits a byte-identical file to the nested form", async () => {
+  it("hoisted `for Cost` emits a byte-identical file to the nested form", async () => {
     const nested = file(
       await generateSystemFiles(
         system({
-          voTest: `test "neg" { expect(Money { amount: -1.0, currency: "USD" }).toThrow() }`,
+          voTest: `test "neg" { expect(Cost { amount: -1.0, currency: "USD" }).toThrow() }`,
         }),
       ),
-      "orders/money.test.ts",
+      "orders/cost.test.ts",
     );
     const hoisted = file(
       await generateSystemFiles(
         system({
-          ctx: `test "neg" for Money { expect(Money { amount: -1.0, currency: "USD" }).toThrow() }`,
+          ctx: `test "neg" for Cost { expect(Cost { amount: -1.0, currency: "USD" }).toThrow() }`,
         }),
       ),
-      "orders/money.test.ts",
+      "orders/cost.test.ts",
     );
     expect(hoisted).toBe(nested);
   });

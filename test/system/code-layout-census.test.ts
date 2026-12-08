@@ -56,13 +56,14 @@ const BACKEND_LAYOUTS: Readonly<Record<string, BackendLayout>> = {
     roots: ["src/generator/python"],
     layoutModule: "src/generator/python/layout.ts",
     folder:
-      /(?:^|[\s.])app\.(?:domain|db|http|application|obs)\b|(?:^|\/)app\/(?:domain|db|http|application|obs)\/|from \.{1,2}(?:domain|db|http|application|obs)\b/g,
+      /(?:^|[\s.])app\.(?:domain|db|http|application|obs|auth|resources|platform|kernel|host)\b|(?:^|\/)app\/(?:domain|db|http|application|obs|auth|resources|platform|kernel|host)\/|from \.{1,2}(?:domain|db|http|application|obs)\b/g,
   },
   vanilla: {
     roots: ["src/generator/elixir"],
     layoutModule: "src/generator/elixir/layout.ts",
+    // `lib/` of the mix project, not the OS's `/var/lib/apt`.
     folder:
-      /(?:^|\/)lib\/|_web\/(?:api|controllers)\/|Web\.Api\.|\.(?:Events|Workflows|Handlers|Retrievals)\./g,
+      /(?:^|(?<!\/var)\/)lib\/|_web\/(?:api|controllers)\/|Web\.Api\.|\.(?:Events|Workflows|Handlers|Retrievals)\./g,
   },
 };
 

@@ -20,7 +20,10 @@
 // the result was copied on purpose, so the result is JSON-exact — it equals
 // its own `JSON.parse(JSON.stringify(…))`.
 
+import { isBuiltinShared } from "../../util/builtin-type-names.js";
+import { PRINCIPAL_ROLE } from "../../util/principal.js";
 import { createRequestRecord } from "../plan/create-request.js";
+import { membershipRole } from "../plan/membership-role.js";
 import { createWireInvariants, operationWireInvariants } from "../plan/wire-invariants.js";
 import { pagedReturn, pagedSortDefault } from "../stdlib/generics.js";
 import type {
@@ -108,8 +111,10 @@ export interface ContractEnum {
   name: string;
   values: string[];
   /** The bounded context that declares it; absent when it is declared at
-   *  system level. */
+   *  system level or is a built-in. */
   context?: string;
+  /** A built-in (`Money`, `Currency`): the contexts that carry a copy of it. */
+  carriers?: string[];
 }
 
 export interface ContractAggregate {
@@ -211,8 +216,10 @@ export interface ContractRecord {
 export interface ContractValueObject {
   name: string;
   /** The bounded context that declares it; absent when it is declared at
-   *  system level. */
+   *  system level or is a built-in. */
   context?: string;
+  /** A built-in (`Money`, `Currency`): the contexts that carry a copy of it. */
+  carriers?: string[];
   fields: ContractField[];
   derived: ContractField[];
   /** The invariants a client validates before sending (`classifyForWire`). */
@@ -320,6 +327,13 @@ const aggregateRule = record<ContractAggregate>("ContractAggregate", {
   parts: keep,
   createRequest: keep,
   display: keep,
+});
+
+const enumRule = record<ContractEnum>("ContractEnum", {
+  name: keep,
+  values: keep,
+  context: keep,
+  carriers: keep,
 });
 
 const paramRule = record<ContractParam>("ContractParam", { name: keep, type: typeRule });
@@ -438,6 +452,11 @@ export function buildFrontendContract(
 ): FrontendContract {
   const at = `system ${sys.name}`;
   const contexts = exposedContexts(sys);
+  // A membership role is not a session claim: the session probe never carries
+  // it unless the `user { }` block declares `role`, so a gate reading it is the
+  // server's to decide.
+  const serverOnlyRole =
+    membershipRole(sys) !== undefined && !sys.user?.fields.some((f) => f.name === PRINCIPAL_ROLE);
 
   const responses: ContractResponse[] = [];
   const claimed = new Set<string>();
@@ -461,7 +480,7 @@ export function buildFrontendContract(
         responses.push(as(responseRule, r, `${at}.responses.${r.name}`));
       }
     }
-    operations.push(...contractOperations(ctx, at));
+    operations.push(...contractOperations(ctx, at, serverOnlyRole));
     for (const agg of ctx.aggregates) {
       const repo = ctx.repositories.find((r) => r.aggregateName === agg.name);
       aggregates.push(
@@ -632,8 +651,16 @@ function closeOverNamedTypes(
   const vos = new Map<string, ValueObjectIR>();
   const enums = new Map<string, EnumIR>();
   // The context that declares each name: a system-level declaration is folded
-  // into every context, so only a context's own one names it.
+  // into every context, so only a context's own one names it.  The built-in
+  // `Money` / `Currency` are lowered into every context that names them, so no
+  // one context owns them either.
   const owner = new Map<string, string>();
+  const carriers = new Map<string, string[]>();
+  const carry = (key: string, ctx: string): void => {
+    const list = carriers.get(key) ?? [];
+    if (!list.includes(ctx)) list.push(ctx);
+    carriers.set(key, list);
+  };
   // Declaration order: system order of contexts, then each context's own.
   const ordinal = new Map<string, number>();
   const declared = (key: string): void => {
@@ -642,15 +669,17 @@ function closeOverNamedTypes(
   for (const ctx of allContexts) {
     for (const vo of ctx.valueObjects) {
       declared(`vo:${vo.name}`);
+      if (!vo.systemLevel && isBuiltinShared(vo.name)) carry(`vo:${vo.name}`, ctx.name);
       if (vos.has(vo.name)) continue;
       vos.set(vo.name, vo);
-      if (!vo.systemLevel) owner.set(`vo:${vo.name}`, ctx.name);
+      if (!vo.systemLevel && !isBuiltinShared(vo.name)) owner.set(`vo:${vo.name}`, ctx.name);
     }
     for (const en of ctx.enums) {
       declared(`enum:${en.name}`);
+      if (!en.systemLevel && isBuiltinShared(en.name)) carry(`enum:${en.name}`, ctx.name);
       if (enums.has(en.name)) continue;
       enums.set(en.name, en);
-      if (!en.systemLevel) owner.set(`enum:${en.name}`, ctx.name);
+      if (!en.systemLevel && !isBuiltinShared(en.name)) owner.set(`enum:${en.name}`, ctx.name);
     }
   }
   for (const vo of model.rootValueObjects) {
@@ -668,11 +697,19 @@ function closeOverNamedTypes(
     if (!en || seenEnum.has(name)) return;
     seenEnum.add(name);
     const enCtx = owner.get(`enum:${name}`);
-    contract.wire.enums.push({
-      name: en.name,
-      values: [...en.values],
-      ...(enCtx !== undefined ? { context: enCtx } : {}),
-    });
+    const enCarriers = carriers.get(`enum:${name}`);
+    contract.wire.enums.push(
+      as<ContractEnum>(
+        enumRule,
+        {
+          name: en.name,
+          values: [...en.values],
+          ...(enCtx !== undefined ? { context: enCtx } : {}),
+          ...(enCarriers !== undefined ? { carriers: [...enCarriers] } : {}),
+        },
+        `system ${sys.name}.enum ${name}`,
+      ),
+    );
   };
   /** Add value object `name`; returns its projection when newly added. */
   const pushVo = (name: string): ContractValueObject | undefined => {
@@ -683,6 +720,7 @@ function closeOverNamedTypes(
       vo,
       owner.get(`vo:${name}`),
       `system ${sys.name}.valueObject ${name}`,
+      carriers.get(`vo:${name}`),
     );
     contract.wire.valueObjects.push(projected);
     return projected;
@@ -720,11 +758,13 @@ function valueObjectContract(
   vo: ValueObjectIR,
   context: string | undefined,
   at: string,
+  carriers?: readonly string[],
 ): ContractValueObject {
   const available = new Set(vo.fields.map((f) => f.name));
   return {
     name: vo.name,
     ...(context !== undefined ? { context } : {}),
+    ...(carriers !== undefined ? { carriers: [...carriers] } : {}),
     fields: vo.fields.map((f) => as<ContractField>(fieldIR, f, `${at}.${f.name}`)),
     derived: vo.derived.map((d) =>
       as<ContractField>(
@@ -776,23 +816,33 @@ export function renderFrontendContract(contract: FrontendContract): string {
 export function contractOperations(
   ctx: EnrichedBoundedContextIR,
   at = `context ${ctx.name}`,
+  serverOnlyRole = false,
 ): ContractOperation[] {
   return deriveContextOperations(ctx).map((op) => {
     const agg = ctx.aggregates.find((a) => a.name === op.aggregate);
     return as<ContractOperation>(
       operationRule,
-      { ...op, ...operationFacts(op, agg), ...(agg ? createFacts(op, ctx, agg) : {}) },
+      {
+        ...op,
+        ...operationFacts(op, agg, serverOnlyRole),
+        ...(agg ? createFacts(op, ctx, agg) : {}),
+      },
       `${at}.operations.${op.id}`,
     );
   });
 }
 
 /** What a client needs about the domain operation behind `op`. */
-function operationFacts(op: ApiOperationIR, agg: AggregateIR | undefined): OperationFacts {
+function operationFacts(
+  op: ApiOperationIR,
+  agg: AggregateIR | undefined,
+  serverOnlyRole: boolean,
+): OperationFacts {
   const domain = op.operation;
   if (!domain) return {};
   const optional = [...maskedPatchParams(domain)];
-  const clientGates = op.kind === "operation" ? clientActionGates(domain) : undefined;
+  const clientGates =
+    op.kind === "operation" ? clientActionGates(domain, serverOnlyRole) : undefined;
   const paramDefaults =
     op.kind === "operation"
       ? domain.params.flatMap((p) => (p.default ? [{ name: p.name, value: p.default }] : []))

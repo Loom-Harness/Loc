@@ -44,19 +44,19 @@
 // `orderSingleFieldPatterns`, which a custom zod-3 design pack still relies on.
 
 import { describe, expect, it } from "vitest";
-import { generateSystemFiles } from "../_helpers/generate.js";
+import { generateSystemFilesPyRoles as generateSystemFiles } from "../_helpers/generate.js";
 import { platformSource } from "../fixtures/corpus/backends.js";
 
 const src = (platform: string): string => `
 system S {
   subdomain D {
     context C {
-      valueobject Money { amount: decimal  currency: string }
+      valueobject Cost { amount: decimal  currency: string }
       aggregate Order with crudish {
         sku: string
         note: string?
         placedAt: datetime
-        price: Money
+        price: Cost
         invariant sku.matches("^[A-Z]+$")
       }
       repository Orders for Order { }
@@ -76,14 +76,14 @@ const withWorkflow = `
 system S {
   subdomain D {
     context C {
-      valueobject Money { amount: decimal  currency: string }
+      valueobject Cost { amount: decimal  currency: string }
       aggregate Order with crudish {
         sku: string
         placedAt: datetime
       }
       repository Orders for Order { }
       workflow Pay {
-        create(total: Money) {
+        create(total: Cost) {
           let o = Order.create(sku: "x", placedAt: now())
         }
       }
@@ -229,7 +229,7 @@ describe("java — a custom Bean Validation constraint, not @Pattern", () => {
   });
 
   it("a value object's request strings carry it; the response record does not", async () => {
-    const money = await file("java", "orders/MoneyRequest.java");
+    const money = await file("java", "orders/CostRequest.java");
     expect(money).toContain("@NotNull @NoNulChar String currency");
     const resp = await file("java", "orders/OrderResponse.java");
     expect(resp).not.toContain("NoNulChar");

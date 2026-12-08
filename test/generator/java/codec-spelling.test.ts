@@ -87,7 +87,7 @@ describe("lineage — every scalar is its wire encoding", () => {
     expect(cls).toContain("package com.acme.domain.common;");
     expect(cls).toContain("public final class ProvWire {");
     expect(cls).toContain(
-      "return v == null ? null : v.setScale(4, java.math.RoundingMode.HALF_UP).toPlainString();",
+      "return v == null ? null : v.setScale(4, java.math.RoundingMode.HALF_EVEN).toPlainString();",
     );
     expect(cls).toContain("public static Double decimal(java.math.BigDecimal v) {");
     expect(cls).toContain("return v == null ? null : v.doubleValue();");

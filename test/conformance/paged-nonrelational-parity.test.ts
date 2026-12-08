@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { pyFile } from "../_helpers/python-layout.js";
 import { BACKENDS } from "../fixtures/corpus/backends.js";
 import { generateCorpusCase } from "../fixtures/corpus/harness.js";
 
@@ -101,7 +102,7 @@ const CARRIERS: readonly Carrier[] = [
       dotnet: "Application/Invoices/Queries/ListInvoicesInRegionHandler.cs",
       java: "application/workflows/ListInvoicesInRegionHandler.java",
       python: "app/application/list_invoices_in_region.py",
-      vanilla: "controllers/ledger_api_routes_controller.ex",
+      vanilla: "/ledger_api_routes_controller.ex",
     },
   },
   {
@@ -134,12 +135,16 @@ const CARRIERS: readonly Carrier[] = [
       dotnet: "Application/Accounts/Queries/ListAccountsByOwnerHandler.cs",
       java: "application/workflows/ListAccountsByOwnerHandler.java",
       python: "app/application/list_accounts_by_owner.py",
-      vanilla: "controllers/ledger_api_routes_controller.ex",
+      vanilla: "/ledger_api_routes_controller.ex",
     },
   },
 ];
 
 function bySuffix(files: Map<string, string>, suffix: string): string {
+  if (suffix.endsWith(".py")) {
+    const py = pyFile(files, suffix);
+    if (py !== undefined) return py;
+  }
   const key = [...files.keys()].find((k) => k.endsWith(suffix));
   expect(key, `no emitted file ends in ${suffix} — the arms below would pass vacuously`).toBeTypeOf(
     "string",

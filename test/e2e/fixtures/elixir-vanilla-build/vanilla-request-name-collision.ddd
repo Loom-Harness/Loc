@@ -9,7 +9,7 @@
 // On Phoenix the collision landed on the FILE PATH, not the name alone: the two
 // schemas were written to the same `<snake>_request.ex`, the workflow loop ran
 // second, and `files.set` clobbered the operation's module.  One module
-// survived, carrying the WORKFLOW's fields, and BOTH paths in `<api>_spec.ex`
+// survived, carrying the WORKFLOW's fields, and BOTH paths in `api_spec.ex`
 // referenced it — so the published contract documented the operation endpoint
 // as requiring the workflow's body.
 //

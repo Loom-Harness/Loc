@@ -13,7 +13,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { generateSystemFiles } from "../_helpers/index.js";
+import { generateSystemFilesPyRoles as generateSystemFiles } from "../_helpers/index.js";
 import { readWithOverrides } from "../_helpers/source-overrides.js";
 import { platformSource } from "../fixtures/corpus/backends.js";
 
@@ -90,7 +90,7 @@ describe("the canonical create body runs on every backend", () => {
     expect(insert).toBeLessThan(event);
     expect(fn.slice(0, insert)).toContain("patient = record.patient");
     // The controller maps the denial to the domain-floor 422.
-    const ctl = file(files, "controllers/appointment_controller.ex");
+    const ctl = file(files, "/appointment_controller.ex");
     expect(ctl).toContain("{:error, {:precondition_failed, detail}} ->");
     // The pure domain core (the unit tests' `Appointment.create`) guards too,
     // and binds only the param its guard reads.

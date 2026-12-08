@@ -101,7 +101,7 @@ describe("realtime SSE wire — Java (delivery: broadcast)", () => {
     // `toPlainString()` echoing the domain `BigDecimal`'s own scale
     // (M-T9.36 seam; a bare `toPlainString()` here is the un-fixed shape).
     expect(rc).toContain(
-      'm.put("amount", e.amount().setScale(4, java.math.RoundingMode.HALF_UP).toPlainString());',
+      'm.put("amount", e.amount().setScale(4, java.math.RoundingMode.HALF_EVEN).toPlainString());',
     );
 
     // (c) The tee is the @EventListener on the always-published domain-event bus.
@@ -138,6 +138,7 @@ system TenantShop {
     }
     context Accounts {
       aggregate Organization with crudish { name: string }
+      policy { write Organization requires currentUser.isSystem }
     }
   }
   api FulfillmentApi from Core

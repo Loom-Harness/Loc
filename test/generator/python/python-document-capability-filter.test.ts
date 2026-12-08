@@ -3,6 +3,7 @@ import * as path from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../../_helpers/generate.js";
+import { pyFile } from "../../_helpers/python-layout.js";
 
 // ---------------------------------------------------------------------------
 // Python backend — capability `filter` on a shape: document aggregate
@@ -23,12 +24,15 @@ const FIXTURE = fs.readFileSync(
 );
 
 async function repo(): Promise<string> {
-  return (await generateSystemFiles(FIXTURE)).get("api/app/db/repositories/article_repository.py")!;
+  return pyFile(
+    await generateSystemFiles(FIXTURE),
+    "api/app/db/repositories/article_repository.py",
+  )!;
 }
 
 describe("python shape: document capability filter", () => {
   it("imports the ambient principal accessor (not a read-method param)", async () => {
-    expect(await repo()).toContain("from app.auth.user import require_current_user");
+    expect(await repo()).toContain("from app.platform.auth.user import require_current_user");
   });
 
   it("gates find_by_id by the in-app predicate (hidden → not-found)", async () => {
@@ -75,10 +79,10 @@ describe("python shape: document capability filter", () => {
       }`,
     );
     const files = await generateSystemFiles(fixture);
-    expect(files.get("api/app/application/get_popular.py")).toContain(
+    expect(pyFile(files, "api/app/application/get_popular.py")).toContain(
       "await articles.run_find_all_by_articles_popular(min, limit=1)",
     );
-    const r = files.get("api/app/db/repositories/article_repository.py")!;
+    const r = pyFile(files, "api/app/db/repositories/article_repository.py")!;
     expect(r).toContain("    async def run_find_all_by_articles_popular(self, min: int");
     expect(r).toContain(
       "result = [x for x in items if ((not x.archived) and (x.tenant_id == current_user.tenant_id)) and (x.view_count >= min)]",

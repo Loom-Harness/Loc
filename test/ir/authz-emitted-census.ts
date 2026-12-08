@@ -428,6 +428,10 @@ function tsClassify(label: string): ReadKind | undefined {
       // (boot.ts `registerOrgRegistry`): it must carry the registry's full
       // read scope, exactly like a by-id read.
       "canread",
+      // The membership lookup behind `currentUser.role`
+      // (`membershipRoleMiddleware`): the membership table read through its
+      // own read scope, like a by-id read.
+      "roleof",
     ].includes(l)
   )
     return "root";
@@ -696,7 +700,7 @@ export const LOCATORS: Record<VariantId, Locator> = {
 
   // ── FastAPI + SQLAlchemy ──────────────────────────────────────────────────
   // Relational conjuncts are SESSION-level: one `do_orm_execute` hook
-  // (`app/db/read_scope.py`) adds them to every ORM SELECT as
+  // (`app/host/read_scope.py`) adds them to every ORM SELECT as
   // `with_loader_criteria`, a TPH subtype's own ones hosted on the root and
   // guarded by `kind`.  So a site carries one iff the hook hosts it for the
   // aggregate AND the site does not lift it — a read's `ignoring`
@@ -752,9 +756,9 @@ export const LOCATORS: Record<VariantId, Locator> = {
       // narrows the read above it, so it must not cut that read's window.
       // …and never an `exists(Ecto.Query.from(…))` subquery inside a predicate.
       /(?<!exists\(Ecto\.Query\.)\bfrom\(\s*\w+\s+in\s+([A-Z][\w.]*)(?=[\s,)])/,
-      /\b(?:Repo|Records)\.(?:get|get_by|one|all)\(\s*([A-Z][\w.]+)/,
+      /\b(?:Repo|RepoRecords)\.(?:get|get_by|one|all)\(\s*([A-Z][\w.]+)/,
       /\bEcto\.Query\.(?:order_by|where|select|limit)\(\s*([A-Z][\w.]+)/,
-      /^\s*([A-Z][\w.]+)\s*\n\s*\|>[^\n]*\n?(?:\s*\|>[^\n]*\n?)*?\s*\|>\s*(?:Repo|Records)\.all\(\)/m,
+      /^\s*([A-Z][\w.]+)\s*\n\s*\|>[^\n]*\n?(?:\s*\|>[^\n]*\n?)*?\s*\|>\s*(?:Repo|RepoRecords)\.all\(\)/m,
     ],
     // `__denied?/1` is the document deny carve-out's in-app predicate
     // (`Enum.member?([], row)` — membership in the empty set, always false).
@@ -880,9 +884,9 @@ interface PyHookCriterion {
 }
 
 /** The criteria the hook's `_<table>_scope` adds — read off the emitted
- *  `app/db/read_scope.py`, so a mutation of the hook is what the census sees. */
+ *  `app/host/read_scope.py`, so a mutation of the hook is what the census sees. */
 function pyHookCriteria(agg: AggFacts, files: ReadonlyMap<string, string>): PyHookCriterion[] {
-  const scope = [...files].find(([p]) => p.endsWith("/app/db/read_scope.py"))?.[1];
+  const scope = [...files].find(([p]) => p.endsWith("/app/host/read_scope.py"))?.[1];
   if (!scope) return [];
   const lines = scope.split("\n");
   const start = lines.indexOf(
@@ -1792,7 +1796,9 @@ function tsMask(): MaskLocator {
   return {
     masked: () => /^[ \t]*toWireMasked\(/m,
     rawUse: () => /\btoWire\(/,
-    snapshot: /\b(?:before|after)\b\s*[:=]/,
+    // The audit writer's named `before:`/`after:` snapshots, or the
+    // positional `auditSnapshots(type, before, after)` that builds them.
+    snapshot: /\b(?:before|after)\b\s*[:=]|\bauditSnapshots\(/,
     historyKey: (f) => new RegExp(`auditSnapshotValue\\([^,]+,\\s*"${esc(f)}"\\)`),
   };
 }
@@ -1842,13 +1848,16 @@ export function maskSweep(
     for (const fact of facts) {
       // Only files that are about this aggregate (its repository / routes /
       // handlers / controller / response record).
+      // The file NAME, not its folder: a unit folder (`notes-api/`) names an
+      // api or a context, not the aggregate its files are about.
+      const base = norm(file.split("/").pop() ?? file);
       const names = (a: string) => [norm(a), norm(plural(a))];
-      const owns = names(fact.aggregate).some((n) => norm(file).includes(n));
+      const owns = names(fact.aggregate).some((n) => base.includes(n));
       const longer = aggregates.some(
         (a) =>
           a !== fact.aggregate &&
           norm(a).startsWith(norm(fact.aggregate)) &&
-          names(a).some((n) => norm(file).includes(n)),
+          names(a).some((n) => base.includes(n)),
       );
       if (!owns || longer) continue;
       // M1 — every masked serializer carries every masked field's predicate.

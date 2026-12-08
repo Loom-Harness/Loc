@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../../_helpers/generate.js";
+import { pyFile, pyHas } from "../../_helpers/python-layout.js";
 
 // ---------------------------------------------------------------------------
 // M-T9.24 A3 — cross-backend `%` semantics on Python.
@@ -73,7 +74,7 @@ system ModProbe {
 }
 `;
 
-const IMPORT = "from app.domain.numeric import trunc_mod";
+const IMPORT = "from app.kernel.numeric import trunc_mod";
 
 async function build(): Promise<Map<string, string>> {
   return generateSystemFiles(SOURCE);
@@ -83,35 +84,35 @@ describe("python `%` truncates towards zero (cross-backend parity)", () => {
   it("lowers `%` to trunc_mod in every domain-expression emitter", async () => {
     const files = await build();
     // derived + invariant + function + operation body (aggregate emitter)
-    expect(files.get("svc/app/domain/job.py")).toContain("trunc_mod(self._seq, 2)");
+    expect(pyFile(files, "svc/app/domain/job.py")).toContain("trunc_mod(self._seq, 2)");
     // value-object function emitter
-    expect(files.get("svc/app/domain/value_objects.py")).toContain("trunc_mod(self.offset, 7)");
+    expect(pyFile(files, "svc/app/domain/value_objects.py")).toContain("trunc_mod(self.offset, 7)");
     // domain-service emitter
-    expect(files.get("svc/app/domain/services/sharding.py")).toContain("trunc_mod(n, 16)");
+    expect(pyFile(files, "svc/app/domain/services/sharding.py")).toContain("trunc_mod(n, 16)");
     // workflow step emitter
-    expect(files.get("svc/app/http/workflows_routes.py")).toContain("trunc_mod(total, 8)");
+    expect(pyFile(files, "svc/app/http/workflows_routes.py")).toContain("trunc_mod(total, 8)");
     // the invariant re-check on the wire boundary (route module)
-    expect(files.get("svc/app/http/job_routes.py")).toContain("trunc_mod(self.seq, 3)");
+    expect(pyFile(files, "svc/app/http/job_routes.py")).toContain("trunc_mod(self.seq, 3)");
     // the native operator is gone from the domain module
-    expect(files.get("svc/app/domain/job.py")).not.toMatch(/\bself\._seq % /);
+    expect(pyFile(files, "svc/app/domain/job.py")).not.toMatch(/\bself\._seq % /);
   });
 
   it("emits the helper and imports it in every module that calls it", async () => {
     const files = await build();
-    const helper = files.get("svc/app/domain/numeric.py");
+    const helper = pyFile(files, "svc/app/domain/numeric.py");
     expect(helper).toBeDefined();
     expect(helper).toContain("def trunc_mod(a: _N, b: _N) -> _N:");
 
     for (const [path, content] of files) {
       if (!path.startsWith("svc/") || !/\btrunc_mod\(/.test(content)) continue;
-      if (path === "svc/app/domain/numeric.py") continue;
+      if (path === "svc/app/kernel/numeric.py") continue;
       expect(content, `${path} calls trunc_mod without importing it`).toContain(IMPORT);
     }
   });
 
   it("does not emit the helper for a project with no `%`", async () => {
     const files = await generateSystemFiles(SOURCE.replace(/ % \d+/g, " + 1"));
-    expect(files.has("svc/app/domain/numeric.py")).toBe(false);
+    expect(pyHas(files, "svc/app/domain/numeric.py")).toBe(false);
     for (const [, content] of files) expect(content).not.toContain(IMPORT);
   });
 });

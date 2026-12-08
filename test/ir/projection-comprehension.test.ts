@@ -280,7 +280,7 @@ describe("projection comprehension — Hono emission", () => {
   it("emits the Python twin — synthesised find + join map + alias select", async () => {
     const files = await generateSystemFiles(SYS("python"));
     const qp = [...files.entries()].find(([p]) =>
-      p.endsWith("http/query_projections_routes.py"),
+      p.endsWith("host/query_projections_routes.py"),
     )?.[1];
     expect(qp, "python query-projections file emitted").toBeDefined();
     expect(qp).toContain('@router.get("/orders_view"');
@@ -292,7 +292,9 @@ describe("projection comprehension — Hono emission", () => {
     expect(qp).toContain(
       '"customerName": (__j0.name if (__j0 := customer_by_id.get(str(r.customer_id))) is not None else None),',
     );
-    const repo = [...files.entries()].find(([p]) => p.endsWith("order_repository.py"))?.[1];
+    const repo = [...files.entries()].find(([, t]) =>
+      t.includes("async def orders_view(self)"),
+    )?.[1];
     expect(repo).toContain("async def orders_view(self) -> list[Order]:");
   });
 
@@ -308,7 +310,7 @@ describe("projection comprehension — Hono emission", () => {
     expect(mod).toContain(
       'from(record in D.Orders.Order.base_query(), where: record.status == ^"Confirmed")',
     );
-    expect(mod).toContain("|> Records.all(current_user: current_user)");
+    expect(mod).toContain("|> RepoRecords.all(current_user: current_user)");
     // `join Customer as c on o.customerId` → a batched id→struct map…
     expect(mod).toContain("customer_by_id =");
     expect(mod).toContain(
@@ -325,7 +327,7 @@ describe("projection comprehension — Hono emission", () => {
     expect(mod).toContain("lineCount: record.line_count");
     // A project-wide controller exposes `GET /api/projections/orders_view`.
     const ctrl = [...files.entries()].find(([p]) =>
-      p.endsWith("controllers/query_projections_controller.ex"),
+      p.endsWith("/query_projections_controller.ex"),
     )?.[1];
     expect(ctrl).toContain("def orders_view(conn, _params) do");
     expect(ctrl).toContain("D.Orders.QueryProjections.OrdersView.run(current_user)");

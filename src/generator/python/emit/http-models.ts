@@ -1,4 +1,4 @@
-import type { BoundedContextIR, TypeIR } from "../../../ir/types/loom-ir.js";
+import type { BoundedContextIR, TypeIR, ValueObjectIR } from "../../../ir/types/loom-ir.js";
 import { orderValueObjectsByDependency } from "../../../ir/util/reachable-types.js";
 import {
   fieldCode,
@@ -17,6 +17,7 @@ import {
   pyMoneyGrammar,
   pyMoneyIntegerDigits,
 } from "../codec-spelling.js";
+import { PYM, vWire } from "../layout.js";
 import { PY, pyVoOrEnum } from "../py-symbols.js";
 import { PY_CALENDAR_DATE } from "./calendar-date.js";
 import {
@@ -39,18 +40,24 @@ const STRING_CONSTRAINTS = pyd("StringConstraints");
 const WITH_JSON_SCHEMA = pyd("WithJsonSchema");
 const STRICT_BOOL = pyd("StrictBool");
 const PLAIN_SERIALIZER = pyd("PlainSerializer");
-const ISO_HELPER = pyRef("app.db.wire", "iso");
+const ISO_HELPER = pyRef(PYM.dbWire, "iso");
 const PYDANTIC_CUSTOM_ERROR = pyRef("pydantic_core", "PydanticCustomError");
 
-/** A reference to one of the shared wire-model module's names
- *  (`app/http/wire_models.py`): spelled bare inside that module itself, and
- *  imported (under `alias`, when given) everywhere else. */
-export function wireModelRef(name: string, alias?: string): string {
-  return pyRef("app.http.wire_models", name, alias);
+/** A reference to one of the shared wire primitives (`UuidStr`, `Int32`, …):
+ *  spelled bare inside their module itself, and imported (under `alias`, when
+ *  given) everywhere else. */
+function wireModelRef(name: string, alias?: string): string {
+  return pyRef(PYM.httpWire, name, alias);
+}
+
+/** A reference to value object `name`'s wire model, imported from the module
+ *  the layout files it in (under `alias`, when given). */
+export function wireVoRef(name: string, alias?: string): string {
+  return pyRef(vWire(name), name, alias);
 }
 
 // ---------------------------------------------------------------------------
-// `app/http/wire_models.py` — one Pydantic model per value object,
+// One Pydantic model per value object (a context's `schemas.py`),
 // shared by request and response DTOs.  Field names are the wire keys
 // verbatim (DSL camelCase): the generated DTO layer is wire-shaped, so
 // no alias machinery — conversion to snake_case domain happens in the
@@ -59,7 +66,7 @@ export function wireModelRef(name: string, alias?: string): string {
 // ---------------------------------------------------------------------------
 
 /** Name of the shared uuid-constrained string alias emitted into
- *  `app/http/wire_models.py`.  Referenced by every request-side reference
+ *  `app/platform/http/wire_models.py`.  Referenced by every request-side reference
  *  (`X id`) annotation — request DTO fields, find query parameters and
  *  explicit-handler parameters alike — so the constraint and the published
  *  `format: uuid` are declared in exactly one place. */
@@ -80,7 +87,7 @@ const PY_UUID_STR_DEF = [
 ];
 
 /** Name of the shared money-format string alias emitted into
- *  `app/http/wire_models.py`.  Referenced by every REQUEST-side `money`
+ *  `app/platform/http/wire_models.py`.  Referenced by every REQUEST-side `money`
  *  annotation, so the wire grammar is declared in exactly one place. */
 export const PY_MONEY_STR = "MoneyStr";
 
@@ -141,7 +148,7 @@ const PY_MONEY_STR_DEF = [
 ];
 
 /** Name of the shared "this is a JSON number" guard emitted into
- *  `app/http/wire_models.py`, and the aliases that carry it. */
+ *  `app/platform/http/wire_models.py`, and the aliases that carry it. */
 export const PY_WIRE_NUM = "WireNum";
 export const PY_WIRE_INT = "WireInt";
 
@@ -185,7 +192,7 @@ const PY_WIRE_NUM_DEF = [
 ];
 
 /** Name of the shared int32-constrained alias emitted into
- *  `app/http/wire_models.py`.  The twin of `UuidStr`, for the same reason: a
+ *  `app/platform/http/wire_models.py`.  The twin of `UuidStr`, for the same reason: a
  *  declared `int` is an `int4` COLUMN, and both the bound and the published
  *  `format: int32` should be stated in exactly one place. */
 export const PY_INT32 = "Int32";
@@ -258,7 +265,7 @@ const PY_INT32_PARAM_DEF = [
 ];
 
 /** Name of the shared NUL-rejecting string alias emitted into
- *  `app/http/wire_models.py`. */
+ *  `app/platform/http/wire_models.py`. */
 export const PY_WIRE_STR = "WireStr";
 
 /** Python source of the `WireStr` alias.
@@ -312,7 +319,7 @@ const PY_WIRE_INSTANT_DEF = [
 /** A value-object field's wire type: the request spelling, with every
  *  `datetime` (through `?` / `[]`) as `WireInstant`. */
 function voFieldPyType(t: TypeIR, ctx: BoundedContextIR): string {
-  if (t.kind === "primitive" && t.name === "datetime") return PY_WIRE_INSTANT;
+  if (t.kind === "primitive" && t.name === "datetime") return wireModelRef(PY_WIRE_INSTANT);
   if (t.kind === "optional") return `${voFieldPyType(t.inner, ctx)} | None`;
   if (t.kind === "array") return `list[${voFieldPyType(t.element, ctx)}]`;
   return wireFieldType(t, ctx, "request", "");
@@ -444,7 +451,7 @@ function wireFieldType(
       // money), which VOs carry as their declared field types — the
       // VO model uses the response spelling (plain JSON numbers /
       // parsed datetimes accept both directions via coercion).
-      return voSuffix === "" ? wireModelRef(t.name) : wireModelRef(t.name, `${t.name}${voSuffix}`);
+      return voSuffix === "" ? wireVoRef(t.name) : wireVoRef(t.name, `${t.name}${voSuffix}`);
     case "entity":
       return `${t.name}Response`;
     case "array":
@@ -536,13 +543,55 @@ function contextHasRequestMoney(ctx: BoundedContextIR): boolean {
   return inVo || inAgg || inFind;
 }
 
-export function renderPyWireModels(ctx: BoundedContextIR): string {
+/** `UuidStr`, `Int32`, `WireStr`, … — the wire primitives every context's
+ *  request and response models share, plus the `Provenanced[T]` carrier
+ *  (`app/platform/http/wire_models.py`).  Demand-driven off the deployable's
+ *  merged context. */
+export function renderPyWirePrimitives(ctx: BoundedContextIR): string {
   const needsMoney = contextHasRequestMoney(ctx);
   const needsInstant = ctx.valueObjects.some((vo) =>
     vo.fields.some((f) => typeHasDatetime(f.type)),
   );
+  // The `Provenanced[T]` carrier model — emitted here so every routes module
+  // imports one definition instead of re-declaring the shape per aggregate.
+  const hasProv = ctx.aggregates.some(
+    (a) =>
+      a.fields.some((f) => f.provenanced) ||
+      a.parts.some((p) => p.fields.some((f) => f.provenanced)),
+  );
+  return lines(
+    `"""Wire primitives shared by every request and response model.  Auto-generated."""`,
+    "",
+    PY_IMPORTS,
+    "",
+    PY_UUID_STR_DEF,
+    needsMoney ? PY_MONEY_STR_DEF : null,
+    "",
+    PY_WIRE_NUM_DEF,
+    "",
+    PY_INT32_CHECK_DEF,
+    PY_INT32_DEF,
+    "",
+    PY_INT32_PARAM_DEF,
+    "",
+    PY_WIRE_STR_DEF,
+    needsInstant ? ["", "", ...PY_WIRE_INSTANT_DEF] : null,
+    hasProv ? provenancedModel() : null,
+    "",
+  );
+}
+
+/** One Pydantic model per value object in `vos`, shared by request and response
+ *  DTOs — the module text of the context's `schemas.py` (or the kernel's, for
+ *  root-level value objects), or null when there is none.  `ctx` is the
+ *  deployable's merged context, which the field-type renderers read. */
+export function renderPyWireVoModels(
+  vos: readonly ValueObjectIR[],
+  ctx: BoundedContextIR,
+): string | null {
+  if (vos.length === 0) return null;
   // Dependency order — see the value-object emitter (`emit/value-objects.ts`).
-  const models = orderValueObjectsByDependency(ctx.valueObjects).map((vo) => {
+  const models = orderValueObjectsByDependency([...vos]).map((vo) => {
     // A VO's own `invariant`s ride the SAME wire carriers the aggregate
     // command DTOs use (`Field(...)` + `@model_validator`).  Pydantic
     // validates a nested VO model on request parse, so a malformed VO field
@@ -580,33 +629,11 @@ export function renderPyWireModels(ctx: BoundedContextIR): string {
       validator,
     );
   });
-  // The `Provenanced[T]` carrier model — emitted here (beside the VO models) so
-  // every routes module imports one definition instead of re-declaring the
-  // shape per aggregate.
-  const hasProv = ctx.aggregates.some(
-    (a) =>
-      a.fields.some((f) => f.provenanced) ||
-      a.parts.some((p) => p.fields.some((f) => f.provenanced)),
-  );
   return lines(
     `"""Pydantic wire models for value objects.  Auto-generated."""`,
     "",
     PY_IMPORTS,
-    "",
-    PY_UUID_STR_DEF,
-    needsMoney ? PY_MONEY_STR_DEF : null,
-    "",
-    PY_WIRE_NUM_DEF,
-    "",
-    PY_INT32_CHECK_DEF,
-    PY_INT32_DEF,
-    "",
-    PY_INT32_PARAM_DEF,
-    "",
-    PY_WIRE_STR_DEF,
-    needsInstant ? ["", "", ...PY_WIRE_INSTANT_DEF] : null,
     models.join(""),
-    hasProv ? provenancedModel() : null,
     "",
   );
 }

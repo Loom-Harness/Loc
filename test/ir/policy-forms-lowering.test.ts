@@ -10,7 +10,9 @@ import { printStructural } from "../../src/language/print/print-structural.js";
 import { buildLoomModel } from "../_helpers/ir.js";
 import { parseRaw } from "../_helpers/parse.js";
 
-const system = (policy: string) => `
+/** \`founded\` adds the rule that says who may found a tenant — a model that
+ *  validates needs it; one that only lowers does not. */
+const system = (policy: string, founded = false) => `
 system S {
   user { id: string  tenantId: string  role: string }
   tenancy by user.tenantId of Org
@@ -18,7 +20,7 @@ system S {
     context C {
       aggregate Org with crudish { name: string }
       aggregate Doc with tenantOwned, auditable, crudish { title: string  open: bool }
-      policy { ${policy} }
+      policy { ${policy} }${founded ? '\n      policy { write Org requires currentUser.role == "admin" }' : ""}
     }
   }
 }`;
@@ -73,7 +75,7 @@ describe("narrowing policy forms", () => {
 
   it("admits every form", async () => {
     for (const rule of RULES) {
-      const r = await validate(system(rule));
+      const r = await validate(system(rule, true));
       const codes = r.diagnostics.filter((d) => d.severity === "error").map((d) => d.code);
       expect(codes, rule).toEqual([]);
     }

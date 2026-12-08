@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../../_helpers/index.js";
+import { pyFile } from "../../_helpers/python-layout.js";
 
 // ---------------------------------------------------------------------------
 // Python backend — an event-sourced event that carries a value object.  The
@@ -31,7 +32,7 @@ system S {
 
 async function repo(): Promise<string> {
   const files = await generateSystemFiles(FIXTURE);
-  return files.get("api/app/db/repositories/booking_repository.py")!;
+  return pyFile(files, "api/app/db/repositories/booking_repository.py")!;
 }
 
 describe("python event-sourced codec — value-object event fields", () => {

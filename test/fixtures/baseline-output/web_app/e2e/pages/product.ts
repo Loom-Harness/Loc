@@ -67,9 +67,11 @@ export class ProductNewPage {
       }
       if (input.price!.currency !== undefined) {
         {
-          const __f = this.page.getByTestId("products-new-input-price-currency");
-          const __input = this.page.locator("input, textarea");
-          await __f.locator(__input).or(__f.and(__input)).first().fill(input.price!.currency!);
+          const __sel = this.page.getByTestId("products-new-input-price-currency");
+          await __sel.click();
+          const __listbox = this.page.locator('[role="listbox"]').filter({ has: this.page.getByRole("option", { name: input.price!.currency!, exact: true }) });
+          await __listbox.waitFor({ state: "visible" });
+          await __listbox.getByRole("option", { name: input.price!.currency!, exact: true }).click();
         }
       }
     }
@@ -126,9 +128,11 @@ export class ProductDetailPage {
       }
       if (input.price!.currency !== undefined) {
         {
-          const __f = this.page.getByTestId("products-op-update-input-price-currency");
-          const __input = this.page.locator("input, textarea");
-          await __f.locator(__input).or(__f.and(__input)).first().fill(input.price!.currency!);
+          const __sel = this.page.getByTestId("products-op-update-input-price-currency");
+          await __sel.click();
+          const __listbox = this.page.locator('[role="listbox"]').filter({ has: this.page.getByRole("option", { name: input.price!.currency!, exact: true }) });
+          await __listbox.waitFor({ state: "visible" });
+          await __listbox.getByRole("option", { name: input.price!.currency!, exact: true }).click();
         }
       }
     }

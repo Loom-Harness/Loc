@@ -168,7 +168,7 @@ describe.skipIf(!RUN)(
         const token = await passwordGrantToken();
         const bearer = { authorization: `Bearer ${token}` };
 
-        // Authenticated → 200.  ApiWeb.Auth (in its container) validated the
+        // Authenticated → 200.  ApiWeb.Platform.Auth (in its container) validated the
         // token against Keycloak's JWKS reached over host.docker.internal.
         expect((await fetch(`${API_BASE}/api/tickets`, { headers: bearer })).status).toBe(200);
 

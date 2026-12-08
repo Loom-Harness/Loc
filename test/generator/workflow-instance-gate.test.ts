@@ -25,7 +25,7 @@
 // machinery at all, so this cannot pass by gating unconditionally.
 
 import { describe, expect, it } from "vitest";
-import { generateSystemFiles } from "../_helpers/index.js";
+import { generateSystemFilesPyRoles as generateSystemFiles } from "../_helpers/index.js";
 import { platformSource } from "../fixtures/corpus/backends.js";
 
 const READ_GATE = ' requires currentUser.role == "supervisor"';
@@ -103,7 +103,7 @@ const BACKENDS = [
   },
   {
     name: "elixir",
-    file: "controllers/workflow_instances_controller.ex",
+    file: "/workflow_instances_controller.ex",
     guard: '"Forbidden: workflow Fulfilment instances"',
     list: { at: "def fulfilment_instances(", read: ".fulfilment_instances()" },
     byKey: { at: "def fulfilment_instance(", read: ".fulfilment_instance(id)" },

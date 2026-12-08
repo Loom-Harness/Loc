@@ -57,6 +57,8 @@ system Desk {
         }
       }
       repository Notes for Note { }
+      // Who may found a tenant: the registry's create is the root-org create.
+      policy { write Org requires currentUser.permissions.contains(permissions.closeNotes) }
     }
   }
 

@@ -28,6 +28,7 @@ import {
 } from "../../src/generator/_channels/auth.js";
 import { brokerTopology } from "../../src/util/channels.js";
 import { generateSystemFiles } from "../_helpers/index.js";
+import { pyFile } from "../_helpers/python-layout.js";
 import { platformSource } from "../fixtures/corpus/backends.js";
 
 const fixture = (storageType: string, channel: string): string => `
@@ -322,7 +323,7 @@ describe("broker auth — kafka (SASL/PLAIN)", () => {
     };
 
     const py = await generateSystemFiles(on("python"));
-    const pyMod = py.get("sales_api/app/channels.py") ?? "";
+    const pyMod = pyFile(py, "sales_api/app/channels.py") ?? "";
     expect(pyMod).toContain('"sasl_plain_username": unquote(user),');
     expect(pyMod).toContain("AIOKafkaProducer(bootstrap_servers=self._bootstrap, **self._sasl)");
 
@@ -341,7 +342,7 @@ describe("broker auth — kafka (SASL/PLAIN)", () => {
     );
 
     const ex = await generateSystemFiles(on("elixir"));
-    const exMod = ex.get("sales_api/lib/sales_api/kafka_broker.ex") ?? "";
+    const exMod = ex.get("sales_api/lib/sales_api/platform/kafka_broker.ex") ?? "";
     expect(exMod).toContain("[user, pass] -> [sasl: {:plain, URI.decode(user), URI.decode(pass)}]");
   });
 

@@ -30,10 +30,10 @@ const SCAFFOLD = `
   system Shop {
     subdomain Sales {
       context Ordering with scaffoldHandlers {
-        valueobject Money { amount: decimal  currency: string }
+        valueobject Cost { amount: decimal  currency: string }
         aggregate Order {
           code: string
-          total: Money
+          total: Cost
           note: string internal
           apiKey: string secret
           amount: decimal provenanced
@@ -44,7 +44,7 @@ const SCAFFOLD = `
             qty: int
             cost: int internal
           }
-          create(code: string, amount: decimal, apiKey: string, total: Money) { code := code }
+          create(code: string, amount: decimal, apiKey: string, total: Cost) { code := code }
           operation cancel() { code := "x" }
         }
         repository Orders for Order { }
@@ -63,10 +63,10 @@ const BASELINE = `
   system Shop {
     subdomain Sales {
       context Ordering {
-        valueobject Money { amount: decimal  currency: string }
+        valueobject Cost { amount: decimal  currency: string }
         aggregate Order {
           code: string
-          total: Money
+          total: Cost
           note: string internal
           apiKey: string secret
           amount: decimal provenanced
@@ -77,7 +77,7 @@ const BASELINE = `
             qty: int
             cost: int internal
           }
-          create(code: string, amount: decimal, apiKey: string, total: Money) { code := code }
+          create(code: string, amount: decimal, apiKey: string, total: Cost) { code := code }
           operation cancel() { code := "x" }
         }
         repository Orders for Order { }
@@ -96,12 +96,12 @@ const DIVERGENT = `
   system Shop {
     subdomain Sales {
       context Ordering {
-        valueobject Money { amount: decimal  currency: string }
+        valueobject Cost { amount: decimal  currency: string }
         response LineResponse { sku: string  qty: int }
         response OrderResponse { code: string }
         aggregate Order {
           code: string
-          total: Money
+          total: Cost
           note: string internal
           apiKey: string secret
           amount: decimal provenanced
@@ -112,7 +112,7 @@ const DIVERGENT = `
             qty: int
             cost: int internal
           }
-          create(code: string, amount: decimal, apiKey: string, total: Money) { code := code }
+          create(code: string, amount: decimal, apiKey: string, total: Cost) { code := code }
           operation cancel() { code := "x" }
         }
         repository Orders for Order { }
@@ -150,7 +150,7 @@ describe("M-T5.10 PR6 — Elixir reads the <Agg>Response contract record", () =>
     expect(baselineOrder).toContain(VERSION_SCHEMA);
     expect(baselineOrder).toContain(":rowVersion");
     expect(scaffoldOrder).toContain(VERSION_SCHEMA);
-    expect(scaffoldOrder).toContain("items: ApiWeb.Api.Schemas.LineResponse");
+    expect(scaffoldOrder).toContain("Schemas.LineResponse");
     expect(scaffoldOrder).not.toContain("LineResponseResponse");
     expect(scaffoldOrder).toMatch(/\bid: %OpenApiSpex\.Schema\{type: :string, format: :uuid\}/);
     expect(scaffoldOrder).not.toContain("note:");
@@ -167,7 +167,7 @@ describe("M-T5.10 PR6 — Elixir reads the <Agg>Response contract record", () =>
     // fields are gone, proving the record was read.
     expect(divergentOrder).toMatch(/\bid: %OpenApiSpex\.Schema\{type: :string, format: :uuid\}/);
     expect(divergentOrder).toContain("code:");
-    expect(divergentOrder).not.toContain("items: ApiWeb.Api.Schemas.LineResponse");
+    expect(divergentOrder).not.toContain("Schemas.LineResponse");
     expect(divergentOrder).toContain("required: [:id, :code]");
   });
 });

@@ -63,6 +63,8 @@ system TenantGated {
       aggregate Organization with crudish {
         name: string
       }
+      // Who may found a tenant: the registry's create is the root-org create.
+      policy { write Organization requires currentUser.role == "agent" }
     }
   }
   api BillingApi from Core {

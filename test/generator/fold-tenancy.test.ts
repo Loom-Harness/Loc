@@ -14,7 +14,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
-import { generateSystemFiles } from "../_helpers/index.js";
+import { generateSystemFiles, generateSystemFilesPyRoles } from "../_helpers/index.js";
 import { nodeFile } from "../_helpers/node-layout.js";
 import { platformSource } from "../fixtures/corpus/backends.js";
 
@@ -198,7 +198,7 @@ describe("dotnet (Dapper): tenant-scoped fold", async () => {
 });
 
 describe("python: tenant-scoped fold", async () => {
-  const files = await generateSystemFiles(on("python"));
+  const files = await generateSystemFilesPyRoles(on("python"));
   const schema = file(files, "app/db/schema.py");
   const dispatch = file(files, "app/dispatch.py");
   const routes = file(files, "app/http/projections_routes.py");
@@ -295,9 +295,9 @@ describe("elixir: tenant-scoped fold", async () => {
   });
 
   it("the fold reads the event origin, keys and stamps the row", () => {
-    expect(fold).toContain("origin = ApiWeb.Auth.current_event_origin() || %{}");
+    expect(fold).toContain("origin = ApiWeb.Platform.Auth.current_event_origin() || %{}");
     expect(fold).toContain(
-      "Repo.Records.get_by(Api.Main.Projections.TotalsRow, acct: key, tenant_id: tenant)",
+      "RepoRecords.get_by(Api.Main.Projections.TotalsRow, acct: key, tenant_id: tenant)",
     );
     expect(fold).toContain(
       "nil -> %Api.Main.Projections.TotalsRow{acct: key, tenant_id: tenant, paid: 0, deposited: 0}",
@@ -307,6 +307,6 @@ describe("elixir: tenant-scoped fold", async () => {
   it("every read applies the floor; the exempt fold does not", () => {
     expect(reads).toContain("where: r.tenant_id == ^scope0");
     expect(reads).toContain("acct: key, tenant_id: scope0");
-    expect(reads).toContain("Api.Repo.Records.all(Api.Main.Projections.BookingsRow)");
+    expect(reads).toContain("Api.Platform.RepoRecords.all(Api.Main.Projections.BookingsRow)");
   });
 });

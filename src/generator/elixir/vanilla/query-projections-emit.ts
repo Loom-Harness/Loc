@@ -8,12 +8,12 @@
 // reads live, the query-time comprehension:
 //
 //   - source rows come from `from(record in <SourceAgg>, where: <filter+cap>)
-//     |> Records.all()` (the projection `where`, AND-ed with the source
+//     |> RepoRecords.all()` (the projection `where`, AND-ed with the source
 //     aggregate's capability filter — same read guard every other read honours);
 //   - each `join <Agg> as a on <idRef>` is a batched bulk-load-by-id: Elixir
 //     `X id` fields are plain FK columns (`:binary_id`), NOT `belongs_to`
 //     associations, so there is no Ecto preload to follow — the join loads the
-//     referenced aggregates through `Records.all()` into an id→struct `Map` (the
+//     referenced aggregates through `RepoRecords.all()` into an id→struct `Map` (the
 //     analogue of Hono's `findManyByIds` map / Python's `find_many_by_ids`);
 //   - each `select f = <expr>` projects one row: a member read on a join alias
 //     (`c.name`) rewrites to `Map.get(<mapVar>, <idRow>).name`, everything else
@@ -62,6 +62,7 @@ import { DOMAIN_NAMES } from "../../_symbols/plan.js";
 import type { SourceMapRecorder } from "../../_trace/sourcemap.js";
 import type { ApiRoute } from "../api-emit.js";
 import { projectionRowModule, stateModule } from "../dispatch-emit.js";
+import { apiFile, apiModule, contextAreaFile, webPlatformModule } from "../layout.js";
 import { ECTO_INTRINSIC_FRAGMENTS, type RenderCtx, renderExpr } from "../render-expr.js";
 import {
   DOC_DENY_HELPER,
@@ -116,7 +117,7 @@ export function emitVanillaQueryProjectionModules(
   const aggsByName = new Map(ctx.aggregates.map((a) => [a.name, a] as const));
   const refs: VanillaQueryProjectionRef[] = [];
   for (const proj of projs) {
-    const path = `lib/${appName}/${ctxSnake}/query_projections/${N.stem(proj.name)}.ex`;
+    const path = contextAreaFile(appName, ctxSnake, "queryProjections", `${N.stem(proj.name)}.ex`);
     const content = renderQueryProjectionModule(
       proj,
       appModule,
@@ -318,7 +319,7 @@ function renderQueryProjectionModule(
         ? `      from(record in ${from}, where: ${where}, group_by: ${groupClause}, order_by: ${groupClause}, select: %{${selectCols}})`
         : `      from(record in ${from}, group_by: ${groupClause}, order_by: ${groupClause}, select: %{${selectCols}})`,
     );
-    lines.push(`      |> Records.all(${srcOpts})`);
+    lines.push(`      |> RepoRecords.all(${srcOpts})`);
     lines.push(`    Enum.map(rows, fn row ->`);
     lines.push(`      %{`);
     const entries = [
@@ -396,7 +397,7 @@ ${
         ? `      from(record in ${from}, where: ${where}, select: %{${cols}})`
         : `      from(record in ${from}, select: %{${cols}})`,
     );
-    lines.push(`      |> Records.one(${srcOpts})`);
+    lines.push(`      |> RepoRecords.one(${srcOpts})`);
     lines.push("    %{");
     aggregates.forEach((a, i) => {
       const tail = i === aggregates.length - 1 ? "" : ",";
@@ -458,7 +459,7 @@ ${moneyWireHelper(aggregates)}${intWireHelper(aggregates)}end
     // Document source: load, then narrow IN-APP (see `isDocSource` above).
     lines.push(`      ${sourceMod}`);
     lines.push(`      |> Ecto.Query.order_by([r], r.id)`);
-    lines.push(`      |> Records.all()`);
+    lines.push(`      |> RepoRecords.all()`);
     if (docWhere) {
       if (docPredReadsRecord(docWhere)) {
         lines.push(`      |> Enum.filter(fn ${docFilterLambdaArg(docWhere)} ->`);
@@ -471,9 +472,9 @@ ${moneyWireHelper(aggregates)}${intWireHelper(aggregates)}end
     }
   } else if (where) {
     lines.push(`      from(record in ${from}, where: ${where})`);
-    lines.push(`      |> Records.all(${srcOpts})`);
+    lines.push(`      |> RepoRecords.all(${srcOpts})`);
   } else {
-    lines.push(`      Records.all(${from}${srcOpts ? `, ${srcOpts}` : ""})`);
+    lines.push(`      RepoRecords.all(${from}${srcOpts ? `, ${srcOpts}` : ""})`);
   }
   if (preload) lines.push(`      ${preload}`);
 
@@ -517,7 +518,7 @@ ${moneyWireHelper(aggregates)}${intWireHelper(aggregates)}end
         ? `      from(joined in ${followFrom}, where: joined.id in ^Enum.map(rows, ${docRowLambda(idRow)}))`
         : `      from(row in ${followFrom}, where: row.id in ^Enum.map(rows, fn record -> ${idRow} end))`,
     );
-    lines.push(`      |> Records.all(${followOpts})`);
+    lines.push(`      |> RepoRecords.all(${followOpts})`);
     lines.push(`      |> Map.new(&{&1.id, &1})`);
     if (join) aliasMap.set(join.alias, { mapVar, idRow });
   }
@@ -620,7 +621,7 @@ ${moneyWireHelper(aggregates)}${intWireHelper(aggregates)}end
 
   const body = lines.filter((l) => l !== "").join("\n");
   // `import Ecto.Query` only when the body actually builds a query.  The
-  // unfiltered, join-less per-row read is a bare `Records.all(<Mod>)` — and an
+  // unfiltered, join-less per-row read is a bare `RepoRecords.all(<Mod>)` — and an
   // Elixir import nothing uses is a warning, which `mix compile
   // --warnings-as-errors` turns into a failed build.  Every OTHER shape here
   // (both aggregation arms, any `where`, any `join`) emits a `from(...)`, so
@@ -667,9 +668,9 @@ end
  *  is a compile error under `--warnings-as-errors`, so the two are derived from
  *  the same list at the one call site below.
  *
- *  `Decimal.round/2` defaults to `:half_up` (matching node/.NET/Java/Python)
- *  and sets the exponent to `-scale`, so trailing zeros survive
- *  (`Decimal.round(Decimal.new("40.00"), 4)` → `"40.0000"`).  The non-Decimal
+ *  `Decimal.round/3` (`:half_even`, the money wire rounding on every backend)
+ *  sets the exponent to `-scale`, so trailing zeros survive
+ *  (`Decimal.new("40.00")` → `"40.0000"`).  The non-Decimal
  *  clause catches the `|| 0` zero-default a non-optional field applies over an
  *  empty table, which must read `"0.0000"` and not a bare `"0"`. */
 function moneyWireHelper(
@@ -897,6 +898,8 @@ function renderSelectEcto(
 export function emitVanillaQueryProjectionsController(
   appName: string,
   appModule: string,
+  /** The api unit holding the controller. */
+  api: string,
   projections: VanillaQueryProjectionRef[],
   out: Map<string, string>,
 ): ApiRoute[] {
@@ -907,9 +910,9 @@ export function emitVanillaQueryProjectionsController(
     .join("\n\n");
 
   out.set(
-    `lib/${appName}_web/controllers/query_projections_controller.ex`,
+    apiFile(appName, api, "query_projections_controller.ex"),
     `# Auto-generated.
-defmodule ${webModule}.QueryProjectionsController do
+defmodule ${apiModule(webModule, api, "QueryProjectionsController")} do
   use ${webModule}, :controller
 
   @moduledoc """
@@ -991,7 +994,7 @@ json(conn, data)`;
     "forbidden",
     JSON.stringify(`Forbidden: projection ${proj.name}`),
     denialOverrides(ctx),
-    `${webModule}.ProblemDetails`,
+    `${webPlatformModule(webModule, "ProblemDetails")}`,
   )}
 else
 ${indent(read, "  ")}
@@ -1001,7 +1004,7 @@ end`
     params.length > 0
       ? `case __check_find_params(params, ${queryParamSpecs(params, ctx)}) do
   {:error, param_errors} ->
-    ${webModule}.ProblemDetails.validation_errors_response(conn, param_errors)
+    ${webPlatformModule(webModule, "ProblemDetails")}.validation_errors_response(conn, param_errors)
 
   :ok ->
 ${indent(body, "    ")}

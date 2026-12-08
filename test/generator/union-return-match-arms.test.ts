@@ -13,7 +13,7 @@ import { describe, expect, it } from "vitest";
 import { lowerModel } from "../../src/ir/lower/lower.js";
 import { allContexts, type StmtIR } from "../../src/ir/types/loom-ir.js";
 import { distributeUnionReturn } from "../../src/ir/util/union-return.js";
-import { generateSystemFiles } from "../_helpers/generate.js";
+import { generateSystemFilesPyRoles as generateSystemFiles } from "../_helpers/generate.js";
 import { parseString } from "../_helpers/parse.js";
 import { platformSource } from "../fixtures/corpus/backends.js";
 

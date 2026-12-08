@@ -282,6 +282,8 @@ export function composeSource(c: SourceCase): string {
       "        name: string",
       "      }",
       "      repository Orgs for Org { }",
+      // Founding a tenant is a gated act: a registry create nothing gates is refused.
+      '      policy { write Org requires currentUser.role == "admin" }',
       "    }",
     );
   }

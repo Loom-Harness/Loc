@@ -44,6 +44,7 @@ import { validateLoomModel } from "../../src/ir/validate/validate.js";
 import { generateSystemFiles } from "../_helpers/generate.js";
 import { buildLoomModel } from "../_helpers/ir.js";
 import { parseString } from "../_helpers/parse.js";
+import { splitPyRepositories } from "../_helpers/python-layout.js";
 import {
   BACKENDS,
   type Backend,
@@ -163,6 +164,7 @@ const LEAK_SHAPES = `system LeakShapes {
       aggregate Organization with crudish {
         name: string
       }
+      policy { write Organization requires currentUser.role == "admin" }
     }
   }
 
@@ -300,7 +302,8 @@ function cell(c: Case, v: Variant): Promise<Cell> {
       .map((d) => d.code ?? "?");
     if (refused.length > 0) return { refused };
     // Through the gated helper (phases ①/④/⑦ asserted), not the orchestrator.
-    return { files: await generateSystemFiles(source) };
+    const files = await generateSystemFiles(source);
+    return { files: v.backend === "python" ? splitPyRepositories(files) : files };
   })();
   CELLS.set(key, made);
   return made;
@@ -308,8 +311,17 @@ function cell(c: Case, v: Variant): Promise<Cell> {
 
 const declared = (c: Case, v: Variant): boolean => c.backends.includes(v.backend);
 
-const pinsFor = (c: Case, v: Variant): string[] =>
+const GATE_PIN = "gate:";
+const cellPins = (c: Case, v: Variant): string[] =>
   Object.keys(EMITTED_FINDING_PINS[`${c.key} ${v.id}`] ?? {}).sort();
+/** Sweep-S/M pins: every key not reserved for sweep G. */
+const pinsFor = (c: Case, v: Variant): string[] =>
+  cellPins(c, v).filter((k) => !k.startsWith(GATE_PIN));
+/** Sweep-G pins, as the bare gate surfaces the sweep reports. */
+const gatePinsFor = (c: Case, v: Variant): string[] =>
+  cellPins(c, v)
+    .filter((k) => k.startsWith(GATE_PIN))
+    .map((k) => k.slice(GATE_PIN.length));
 
 /** Per-cell sweep results, memoised so every block below (the sweeps, the
  *  vacuity tallies, the pin redirect) reads the SAME computation and none
@@ -398,10 +410,12 @@ describe("M-T9.41 sweep G — every `requires` gate is emitted in a scope its su
           const unapplied = await gateResult(c, v);
           if (unapplied === null) return;
           expect(
-            unapplied,
+            [...unapplied].sort(),
             `${c.key} × ${v.id}: IR \`requires\` gates with NO emitted guard in a scope their surface ` +
-              "names — the #2446 shape (a gate that parses, lowers and emits nothing)",
-          ).toEqual([]);
+              "names — the #2446 shape (a gate that parses, lowers and emits nothing). Fix the " +
+              "emitter, or pin it as `gate:<surface>` in authz-emitted-census-pins.ts; a pinned " +
+              "surface that is now guarded is a fixed defect: delete its pin.",
+          ).toEqual(gatePinsFor(c, v));
         },
         TIMEOUT,
       );
@@ -664,7 +678,7 @@ const LEAK_DENY: Record<VariantId, Edit[]> = {
   // bypass could reach it — the hook gating it like a capability.
   python: [
     {
-      file: /app\/db\/read_scope\.py$/,
+      file: /app\/host\/read_scope\.py$/,
       after: "def _secret_scope(",
       from: "    # policy deny\n    out.append(",
       to: '    # policy deny\n    if not _bypassed("policy", ignoring):\n        out.append(',
@@ -738,8 +752,8 @@ const LEAK_AGG: Record<VariantId, Edit[]> = {
   elixir: [
     {
       file: /order_volume\.ex$/,
-      from: "|> Records.one(current_user: current_user)",
-      to: "|> Records.one(current_user: current_user, skip_filters: [:tenant_owned])",
+      from: "|> RepoRecords.one(current_user: current_user)",
+      to: "|> RepoRecords.one(current_user: current_user, skip_filters: [:tenant_owned])",
     },
   ],
 };
@@ -775,7 +789,7 @@ const NOOP_GATE: Record<VariantId, Edit[]> = {
   ],
   python: [
     {
-      file: /ticket_routes\.py$/,
+      file: /\/tickets\.py$/,
       after: "def close_ticket",
       from: CLOSE_GUARD,
       to: "",
@@ -834,7 +848,7 @@ const MASK_LEAK: Record<VariantId, Edit[]> = {
   ],
   python: [
     {
-      file: /employee_routes\.py$/,
+      file: /\/employees\.py$/,
       from: "return repo.to_wire_masked(await repo.get_by_id(EmployeeId(id)))",
       to: "return repo.to_wire(await repo.get_by_id(EmployeeId(id)))",
     },

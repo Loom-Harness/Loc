@@ -77,15 +77,15 @@ const BACKENDS: Backend[] = [
     platform: "python",
     requests: [
       {
-        file: "d/app/http/order_routes.py",
+        file: "d/app/a/orders.py",
         extract: /class CreateOrderRequest\(BaseModel\):[\s\S]*?(?=\n\S)/,
       },
       {
-        file: "d/app/http/order_routes.py",
+        file: "d/app/a/orders.py",
         extract: /class UpdateOrderRequest\(BaseModel\):[\s\S]*?(?=\n\S)/,
       },
     ],
-    response: "d/app/http/order_routes.py",
+    response: "d/app/a/orders.py",
   },
   {
     platform: "dotnet",
@@ -106,10 +106,10 @@ const BACKENDS: Backend[] = [
   {
     platform: "elixir",
     requests: [
-      { file: "d/lib/d_web/api/schemas/create_order_request.ex" },
-      { file: "d/lib/d_web/api/schemas/update_order_request.ex" },
+      { file: "d/lib/d_web/a/schemas/create_order_request.ex" },
+      { file: "d/lib/d_web/a/schemas/update_order_request.ex" },
     ],
-    response: "d/lib/d_web/api/schemas/order_response.ex",
+    response: "d/lib/d_web/a/schemas/order_response.ex",
   },
 ];
 

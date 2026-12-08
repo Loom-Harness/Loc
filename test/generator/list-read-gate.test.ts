@@ -24,7 +24,7 @@
 // this can't pass by emitting a gate unconditionally.
 
 import { describe, expect, it } from "vitest";
-import { generateSystemFiles } from "../_helpers/index.js";
+import { generateSystemFilesPyRoles as generateSystemFiles } from "../_helpers/index.js";
 import { platformSource } from "../fixtures/corpus/backends.js";
 
 const GATE = 'requires currentUser.role == "admin"';
@@ -87,7 +87,7 @@ const BACKENDS = [
   },
   {
     name: "elixir",
-    file: "controllers/order_controller.ex",
+    file: "/order_controller.ex",
     guard: (): string => '"Forbidden: find all"',
     read: "Orders.list_orders(",
   },

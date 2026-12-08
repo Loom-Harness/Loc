@@ -3,10 +3,11 @@ import { aggHasAuditedTarget } from "../../../ir/util/audit-capability.js";
 import { lines } from "../../../util/code-builder.js";
 import { snake } from "../../../util/naming.js";
 import { pyInstantColumnType } from "../codec-spelling.js";
+import { authModule, PY_FILES, PYM } from "../layout.js";
 import { renderPyAuditHistoryModule } from "./audit-history.js";
 
 /** The `current_user_var` import line, spliced in only on an authed system. */
-const AUTH_USER_IMPORT = "from app.auth.user import current_user_var";
+const AUTH_USER_IMPORT = `from ${authModule("user")} import current_user_var`;
 
 // ---------------------------------------------------------------------------
 // Per-operation audit runtime — Python / FastAPI counterpart of the Hono
@@ -26,7 +27,7 @@ const AUTH_USER_IMPORT = "from app.auth.user import current_user_var";
 // The per-operation capture (before/after wire snapshots either side of the
 // mutation + the record persist) is emitted by routes-builder.ts +
 // repository-builder.ts; this module owns the shared model.  It lands in
-// `app/db/audit.py`.  The DDL ships as one LATE hand-emitted migration
+// `app/platform/db/audit.py`.  The DDL ships as one LATE hand-emitted migration
 // (`emit/migrations.ts`, `emitPythonAuditMigration`) — audit is NOT part of
 // the shared MigrationsIR.
 // ---------------------------------------------------------------------------
@@ -48,7 +49,7 @@ export function contextsHaveAudit(contexts: EnrichedBoundedContextIR[]): boolean
   return false;
 }
 
-/** `app/db/audit.py` — the append-only audit SQLAlchemy model.  Mirrors the
+/** `app/platform/db/audit.py` — the append-only audit SQLAlchemy model.  Mirrors the
  *  Hono `audit_records` Drizzle table / the .NET / Java AuditRecord
  *  column-for-column: snake_case columns, jsonb on the actor / before / after
  *  blobs, indexes on (target_type, target_id) + (correlation_id). */
@@ -74,7 +75,7 @@ function renderPyAudit(user: UserIR | undefined, schema: string | undefined): st
     `aggregate save (atomic).  before/after are the wire-DTO snapshots either`,
     `side of the mutation.  The record is append-only; the operation response`,
     `never carries it, but an audited aggregate serves its trail at`,
-    `GET /<aggregates>/{id}/history (see app/audit/history.py)."""`,
+    `GET /<aggregates>/{id}/history (see ${PY_FILES.auditHistoryLog})."""`,
     ``,
     `from datetime import datetime`,
     ``,
@@ -83,7 +84,7 @@ function renderPyAudit(user: UserIR | undefined, schema: string | undefined): st
     `from sqlalchemy.orm import Mapped, mapped_column`,
     ``,
     user ? AUTH_USER_IMPORT : null,
-    `from app.db.schema import Base`,
+    `from ${PYM.dbSchema} import Base`,
     ``,
     ``,
     `def audit_actor() -> dict[str, object] | None:`,
@@ -131,12 +132,12 @@ export function emitPyAudit(
   schema?: string,
 ): void {
   if (!contextsHaveAudit(contexts)) return;
-  out.set("app/db/audit.py", renderPyAudit(user, schema));
+  out.set(PY_FILES.dbAudit, renderPyAudit(user, schema));
   // Entity history (docs/audit.md) — the shared shape + helpers the per-aggregate
   // mappers call.  Emitted whenever any served repository carries the
   // enrichment-derived history read, which is the same condition the routes
   // builder gates its import on.
   if (contexts.some((c) => c.repositories.some((r) => r.historyFind !== undefined))) {
-    out.set("app/audit/history.py", renderPyAuditHistoryModule());
+    out.set(PY_FILES.auditHistoryLog, renderPyAuditHistoryModule());
   }
 }

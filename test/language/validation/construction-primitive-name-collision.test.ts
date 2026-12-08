@@ -1,9 +1,9 @@
 // F-014 (#2922) — a user record whose name COLLIDES with a walker primitive
-// (`Money`, `Card`, `Table`, `Badge`, `Stack`, …) used to skip every record
+// (`Cost`, `Card`, `Table`, `Badge`, `Stack`, …) used to skip every record
 // construction check.  `resolveRecordDecl` bailed out on `isWalkerPrimitive(name)`
-// unconditionally, so `Money { amount: money("1.00") }` in an aggregate
+// unconditionally, so `Cost { amount: money("1.00") }` in an aggregate
 // operation — `currency` omitted — validated clean and emitted
-// `new Money(new Decimal("1.00"))` against a 2-arg constructor (TS2554).
+// `new Cost(new Decimal("1.00"))` against a 2-arg constructor (TS2554).
 //
 // The skip is POSITION-dependent: a walker primitive is a primitive only inside
 // a `ui` / page / component body, where the walker runs.  Everywhere else the
@@ -46,7 +46,7 @@ const pageSrc = (body: string) => `
 system Demo {
   subdomain S {
     context C {
-      valueobject Money { amount: decimal  currency: string }
+      valueobject Cost { amount: decimal  currency: string }
       aggregate T with crudish { price: decimal }
     }
   }
@@ -68,22 +68,22 @@ async function pageCodes(body: string): Promise<string[]> {
 }
 
 describe("F-014 — a record named after a walker primitive is still a record outside page bodies", () => {
-  it("flags a missing required field on `Money` in an aggregate operation", async () => {
-    expect(await domainCodes("Money", "Money { amount: 1.00 }")).toContain(MISSING);
+  it("flags a missing required field on `Cost` in an aggregate operation", async () => {
+    expect(await domainCodes("Cost", "Cost { amount: 1.00 }")).toContain(MISSING);
   });
 
-  it("flags an unknown field on `Money` in an aggregate operation", async () => {
-    const codes = await domainCodes("Money", 'Money { amount: 1.00, currency: "USD", bogus: 3 }');
+  it("flags an unknown field on `Cost` in an aggregate operation", async () => {
+    const codes = await domainCodes("Cost", 'Cost { amount: 1.00, currency: "USD", bogus: 3 }');
     expect(codes).toContain(UNKNOWN);
   });
 
   it("is CLEAN when the collision-named record is constructed completely", async () => {
-    const codes = await domainCodes("Money", 'Money { amount: 1.00, currency: "USD" }');
+    const codes = await domainCodes("Cost", 'Cost { amount: 1.00, currency: "USD" }');
     expect(codes).not.toContain(MISSING);
     expect(codes).not.toContain(UNKNOWN);
   });
 
-  // The hole is a CLASS, not a `Money` special case: 18 of the 56 walker
+  // The hole is a CLASS, not a `Cost` special case: 18 of the 56 walker
   // primitive names are plausible domain records.  Each one must now be
   // checked in domain position.
   const PLAUSIBLE_RECORD_NAMES = [
@@ -98,7 +98,7 @@ describe("F-014 — a record named after a walker primitive is still a record ou
     "Grid",
     "Image",
     "Modal",
-    "Money",
+    "Cost",
     "Section",
     "Stack",
     "Stat",
@@ -115,16 +115,16 @@ describe("F-014 — a record named after a walker primitive is still a record ou
 
   // ---- the other half: page bodies must NOT regress ----
 
-  it("does not flag `Money { <expr> }` in a page body — it is the formatter primitive", async () => {
-    const codes = await pageCodes("Money { 12.50 }");
+  it("does not flag `Cost { <expr> }` in a page body — it is the formatter primitive", async () => {
+    const codes = await pageCodes("Cost { 12.50 }");
     expect(codes).not.toContain(MISSING);
     expect(codes).not.toContain(UNKNOWN);
   });
 
   it("does not flag a primitive's own named args in a page body", async () => {
-    // `currency:` is a Money-primitive arg, not a field of the user's record;
+    // `currency:` is a Cost-primitive arg, not a field of the user's record;
     // in page position neither check may reach it.
-    const codes = await pageCodes('Money { 12.50, currency: "USD" }');
+    const codes = await pageCodes('Cost { 12.50, currency: "USD" }');
     expect(codes).not.toContain(MISSING);
     expect(codes).not.toContain(UNKNOWN);
   });

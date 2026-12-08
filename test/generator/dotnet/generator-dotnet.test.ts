@@ -112,10 +112,11 @@ describe(".NET generator", () => {
     const tests = files.get("Tests/Sales.Tests/Orders/OrderTests.cs")!;
     expect(tests).toMatch(/using Xunit;/);
     expect(tests).toMatch(/\[Fact\(DisplayName = "money literal builds"\)\]/);
-    // sales.ddd's only `toThrow()` is a Money literal: a value object's
-    // invariant throws `ValueObjectInvariantException`, and xUnit's
-    // `Assert.Throws<T>` matches the exact type.
-    expect(tests).toMatch(/Assert\.Throws<ValueObjectInvariantException>/);
+    // sales.ddd's only `toThrow()` is `Product.create` against the
+    // `price.amount >= money("0")` invariant: an aggregate invariant is not a
+    // value-object invariant, so xUnit gets `Assert.ThrowsAny<Exception>`.
+    const productTests = files.get("Tests/Sales.Tests/Products/ProductTests.cs")!;
+    expect(productTests).toMatch(/Assert\.ThrowsAny<Exception>/);
     const testCsproj = files.get("Tests/Sales.Tests/Sales.Tests.csproj")!;
     expect(testCsproj).toMatch(/Microsoft\.NET\.Test\.Sdk/);
     expect(testCsproj).toMatch(/<PackageReference Include="xunit"/);
@@ -233,7 +234,7 @@ describe(".NET generator", () => {
     });
 
     // Bite 4: catalog-identity request log via a custom middleware.
-    // Mirrors Phoenix's <App>.Telemetry and Hono's pino access log so the
+    // Mirrors Phoenix's <App>.Platform.Telemetry and Hono's pino access log so the
     // same `request_start` / `request_end` events surface on every
     // backend.  Coexists with UseHttpLogging (the framework's stream is
     // structurally different — both can run, the catalog stream is the
@@ -598,7 +599,7 @@ describe(".NET generator", () => {
       const files = await salesFiles({ emitTrace: true });
       const controller = files.get("Api/OrdersController.cs")!;
       // sales.ddd's Order has `addLine(productId: Id<Product>, qty:
-      // int, price: Money)` — three lowerCamel param names.
+      // int, price: Cost)` — three lowerCamel param names.
       // Bound to a local first — an inline constant `new[] { … }` argument
       // trips CA1861 under /warnaserror.
       expect(controller).toContain(
@@ -999,7 +1000,7 @@ describe(".NET generator", () => {
     const files = await generateBackendFiles(
       `
       context Sales {
-        valueobject Money {
+        valueobject Cost {
           amount: decimal
           currency: string
           invariant amount >= 0
@@ -1008,7 +1009,7 @@ describe(".NET generator", () => {
           customerId: string
           status: string
           function isMutable(): bool = status == "Draft"
-          operation addLine(productId: Order id, qty: int, price: Money) extern {
+          operation addLine(productId: Order id, qty: int, price: Cost) extern {
             precondition isMutable()
             precondition qty > 0
           }
@@ -1027,11 +1028,11 @@ describe(".NET generator", () => {
     // And the aggregate declares the partial hook + implements it (scaffold-once).
     const order = files.get("Domain/Orders/Order.cs")!;
     expect(order).toMatch(
-      /private partial void AddLineCore\(OrderId productId, int qty, Money price\);/,
+      /private partial void AddLineCore\(OrderId productId, int qty, Cost price\);/,
     );
     const impl = files.get("Domain/Orders/Order.Extern.cs")!;
     expect(impl).toMatch(
-      /private partial void AddLineCore\(OrderId productId, int qty, Money price\)/,
+      /private partial void AddLineCore\(OrderId productId, int qty, Cost price\)/,
     );
   });
 

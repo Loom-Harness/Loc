@@ -24,14 +24,14 @@ const SRC = `
 system Banking {
   subdomain Accounts {
     context Accounts {
-      valueobject Money {
+      valueobject Cost {
         amount: decimal
         currency: string
         invariant amount >= 0
       }
       aggregate Account with crudish {
         holder: string
-        balance: Money
+        balance: Cost
       }
       repository Accounts for Account { }
       criterion AccountsByHolder(holder: string) of Account = this.holder == holder
@@ -41,12 +41,12 @@ system Banking {
         }
       }
       domainService FeeQuote {
-        operation forAmount(amount: Money): Money {
-          return Money { amount: amount.amount, currency: amount.currency }
+        operation forAmount(amount: Cost): Cost {
+          return Cost { amount: amount.amount, currency: amount.currency }
         }
       }
       workflow RegisterAccount transactional {
-        create(source: string, dest: Money) {
+        create(source: string, dest: Cost) {
           precondition Registration.isEmailAvailable(source)
           let acct = Account.create(holder: source, balance: dest)
         }

@@ -96,6 +96,16 @@ import {
 import type { PipelineStep } from "../../_workflow/stmt-target.js";
 import type { ApiRoute } from "../api-emit.js";
 import { projectionRowModule } from "../dispatch-emit.js";
+import {
+  apiFile,
+  apiModule,
+  areaNamespace,
+  contextAreaFile,
+  contextFile,
+  kernelModule,
+  platformModule,
+  webPlatformModule,
+} from "../layout.js";
 import { type RenderCtx, renderExpr } from "../render-expr.js";
 import { type StrictIngressField, strictIngressFields } from "../wire-policy-ex.js";
 import { aggregateUsesPrincipalContextFilter, findUsesPrincipal } from "./capability-filter.js";
@@ -333,7 +343,7 @@ function renderExternImplModule(
   const mods = hatchModules(appModule, ctx, h);
   const appSnake = appAtom(appModule);
   const ctxSnake = N.stem(ctx.name);
-  const fileRel = `lib/${appSnake}/${ctxSnake}/handlers/${N.stem(h.name)}_impl.ex`;
+  const fileRel = contextAreaFile(appSnake, ctxSnake, "handlers", `${N.stem(h.name)}_impl.ex`);
   return `# This file is yours: it is written only when it is missing, and
 # regeneration never overwrites it, so your implementation survives.
 # Replace the \`raise\` with the extern handler's real logic (the one
@@ -351,7 +361,7 @@ defmodule ${mods.impl} do
   @impl true
   def handle(request, ctx) do
     _ = {request, ctx}
-    raise ${appModule}.NotImplementedError,
+    raise ${kernelModule(appModule, "NotImplementedError")},
           "extern ${kindLabel} \`${h.name}\` is not implemented — fill in ${fileRel}"
   end
 end
@@ -400,7 +410,7 @@ function renderHandlerModule(
   if (hatch) return renderExternHandlerModule(h, hatch, kindLabel, appModule, ctx, resourceModules);
   const ctxModule = N.type(ctx.name);
   const contextModuleFq = `${appModule}.${ctxModule}`;
-  const moduleName = `${contextModuleFq}.Handlers.${N.type(h.name)}`;
+  const moduleName = `${areaNamespace(contextModuleFq, "handlers")}.${N.type(h.name)}`;
 
   // M-T5.10: flatten `command`/`query` record params into their referenced
   // fields (destructured off the string-keyed `run/1` map) and rewrite the
@@ -587,7 +597,7 @@ function renderHandlerModule(
   const wrapped = (inner: string[]): string =>
     entry
       ? [
-          `    ${appModule}.PostCommit.transaction(fn ->`,
+          `    ${platformModule(appModule, "PostCommit")}.transaction(fn ->`,
           ...inner.map((l) => (l === "" ? l : `  ${l}`)),
           `    end)`,
         ].join("\n")
@@ -731,7 +741,7 @@ export function emitExplicitHandlers(
   const appSnake = appModule.replace(/([A-Z])/g, (_, c, i) => (i ? "_" : "") + c.toLowerCase());
   const emit = (h: Handler, kind: "Command handler" | "Query handler"): void => {
     out.set(
-      `lib/${appSnake}/${ctxSnake}/handlers/${N.stem(h.name)}.ex`,
+      contextAreaFile(appSnake, ctxSnake, "handlers", `${N.stem(h.name)}.ex`),
       renderHandlerModule(
         h,
         kind,
@@ -748,11 +758,11 @@ export function emitExplicitHandlers(
     const hatch = handlerHatch(h, ctx, hatchHost);
     if (hatch) {
       out.set(
-        `lib/${appSnake}/${ctxSnake}/handlers/${N.stem(h.name)}_port.ex`,
+        contextAreaFile(appSnake, ctxSnake, "handlers", `${N.stem(h.name)}_port.ex`),
         renderHatchPortModule(h, hatch, ctx, appModule),
       );
       out.set(
-        `lib/${appSnake}/${ctxSnake}/handlers/${N.stem(h.name)}_impl.ex`,
+        contextAreaFile(appSnake, ctxSnake, "handlers", `${N.stem(h.name)}_impl.ex`),
         hatchStub(
           renderExternImplModule(
             h,
@@ -787,7 +797,7 @@ export function emitExplicitHandlers(
       const user = takesActor ? "current_user" : "_current_user";
       const args = takesActor ? "record, current_user" : "record";
       const fn = elixirDispatchFn(record);
-      const handler = `${ctxMod}.Handlers.${N.type(h.name)}`;
+      const handler = `${areaNamespace(ctxMod, "handlers")}.${N.type(h.name)}`;
       const entry = (name: string, call: string): string =>
         `  @spec ${name}(map(), term()) :: {:ok, term()} | {:error, term()}
   def ${name}(record, ${user} \\\\ nil) when is_map(record),
@@ -802,7 +812,7 @@ export function emitExplicitHandlers(
         : [entry(fn, "run")];
     });
     out.set(
-      `lib/${appSnake}/${ctxSnake}/dispatch.ex`,
+      contextFile(appSnake, ctxSnake, "dispatch.ex"),
       `# Auto-generated.
 defmodule ${ctxMod}.Dispatch do
   @moduledoc """
@@ -816,7 +826,7 @@ end
     );
     const tags = dispatched.map(({ record }) => `:${elixirDispatchFn(record)}`);
     out.set(
-      `lib/${appSnake}/${ctxSnake}/bus.ex`,
+      contextFile(appSnake, ctxSnake, "bus.ex"),
       `# Auto-generated.
 defmodule ${ctxMod}.Bus do
   @moduledoc """
@@ -1040,6 +1050,9 @@ export function emitExplicitRoutesController(
   uses: ElixirHelperUses,
   sys?: SystemIR,
   hatchHost?: HatchHost,
+  /** The contexts the api exposes: the controller's `serialize/1` clauses
+   *  are those contexts' aggregates and projection rows. */
+  serializeContexts: readonly EnrichedBoundedContextIR[] = contexts,
 ): ApiRoute[] {
   if (routes.length === 0) return [];
   const byName = new Map<string, EnrichedBoundedContextIR>(contexts.map((c) => [c.name, c]));
@@ -1221,7 +1234,7 @@ ${pagingElseArm("ProblemDetails", "    ")}
       if (handlerLoadsById(handler) || routedAbsenceAnswers404(handler, ctx)) loadsById = true;
       if (!handler.returnType) hasVoid = true;
     }
-    const handlerMod = `${appModule}.${N.type(ctx.name)}.Handlers.${N.type(handler.name)}`;
+    const handlerMod = `${appModule}.${areaNamespace(N.type(ctx.name), "handlers")}.${N.type(handler.name)}`;
     if (["POST", "PUT", "PATCH"].includes(r.method.toUpperCase())) {
       const routeTokens = new Set([...r.path.matchAll(/\{(\w+)\}/g)].map((m) => m[1]!));
       const slots = handler.params.flatMap((p) => requestRecordFor(p.type, ctx)?.fields ?? [p]);
@@ -1280,7 +1293,7 @@ ${checkRouteParams(queryParams, ctx, call)}
   // raw-struct `%_{}` clause stays behind them for a non-aggregate struct.
   const serializeBlock = renderControllerSerialize(
     appModule,
-    contexts,
+    serializeContexts,
     [
       "  # A collection result (a find handler declaring an Agg-Response array, whose",
       "  # body returns the raw entity list) projects each element — an Ecto schema",
@@ -1288,7 +1301,7 @@ ${checkRouteParams(queryParams, ctx, call)}
       "  defp serialize(list) when is_list(list), do: Enum.map(list, &serialize/1)",
       // A folded projection row goes out as its wire map, the one the
       // projection's read routes serve.
-      ...contexts.flatMap((c) =>
+      ...serializeContexts.flatMap((c) =>
         c.projections
           .filter(isMaterializedProjection)
           .map(
@@ -1301,11 +1314,11 @@ ${checkRouteParams(queryParams, ctx, call)}
   );
 
   out.set(
-    `lib/${appName}_web/controllers/${N.stem(api.name)}_routes_controller.ex`,
+    apiFile(appName, api.name, `${N.stem(api.name)}_routes_controller.ex`),
     `# Auto-generated.
-defmodule ${webModule}.${controller} do
+defmodule ${apiModule(webModule, api.name, controller)} do
   use ${webModule}, :controller
-  alias ${webModule}.ProblemDetails
+  alias ${webPlatformModule(webModule, "ProblemDetails")}
 
   @moduledoc """
   HTTP entry points for the explicit \`route ... -> <Ctx>.<Handler>\` bindings

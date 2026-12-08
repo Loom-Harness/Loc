@@ -34,7 +34,7 @@
 // `mix compile --warnings-as-errors`, .NET and java would throw ambiguity
 // errors at request time, node and python would serve whichever mounted first).
 import { describe, expect, it } from "vitest";
-import { generateSystemFiles } from "../_helpers/generate.js";
+import { generateSystemFilesPyRoles as generateSystemFiles } from "../_helpers/generate.js";
 import { platformSource } from "../fixtures/corpus/backends.js";
 
 /** A route that collides with NOTHING — the shape #2984 measured. */
@@ -167,10 +167,7 @@ describe("M-T6.73 — an explicit route serves under API_BASE_PATH on every back
     // route sat at the root, every request to `/api/echo/hi` 404'd, so no caller
     // ever saw `respond/2`'s body.  Measured on a booted Phoenix app the moment
     // the path was fixed: `{"result":"hi"}` against node's `"hi"`.
-    const ctrl = await fileEndingWith(
-      CLEAN_SRC("elixir"),
-      "lib/d_web/controllers/a_routes_controller.ex",
-    );
+    const ctrl = await fileEndingWith(CLEAN_SRC("elixir"), "lib/d_web/a/a_routes_controller.ex");
     expect(ctrl).toContain("|> json(serialize(result))");
     expect(ctrl).not.toContain("json(%{result:");
   });

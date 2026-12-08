@@ -14,6 +14,7 @@
 import { describe, expect, it } from "vitest";
 import { emitVanillaWorkflowInstances } from "../../../src/generator/elixir/vanilla/workflow-instances-emit.js";
 import type { EnrichedBoundedContextIR, WorkflowIR } from "../../../src/ir/types/loom-ir.js";
+import { exPath } from "../../_helpers/elixir-layout.js";
 import { generateSystemFiles } from "../../_helpers/generate.js";
 
 function ctxWith(workflows: WorkflowIR[]): EnrichedBoundedContextIR {
@@ -35,7 +36,7 @@ function emit(workflows: WorkflowIR[]): {
   routes: ReturnType<typeof emitVanillaWorkflowInstances>;
 } {
   const out = new Map<string, string>();
-  const routes = emitVanillaWorkflowInstances("acme", "Acme", ctxWith(workflows), out);
+  const routes = emitVanillaWorkflowInstances("acme", "Acme", "Api", ctxWith(workflows), out);
   return { out, routes };
 }
 
@@ -43,7 +44,9 @@ describe("vanilla foundation — workflow-instance read endpoints", () => {
   it("emits nothing controller-side when no workflow is observable", () => {
     const { out, routes } = emit([]);
     expect(routes).toEqual([]);
-    expect(out.has("lib/acme_web/controllers/workflow_instances_controller.ex")).toBe(false);
+    expect(out.has(exPath(out, "lib/acme_web/controllers/workflow_instances_controller.ex"))).toBe(
+      false,
+    );
   });
 
   it("wires through the full pipeline (parse → lower → generateSystems)", async () => {
@@ -83,7 +86,7 @@ describe("vanilla foundation — workflow-instance read endpoints", () => {
     const files = await generateSystemFiles(SRC);
     const keys = [...files.keys()];
     const schema = keys.find((k) => k.endsWith("/workflows/order_fulfillment_state.ex"));
-    const ctrl = keys.find((k) => k.endsWith("/controllers/workflow_instances_controller.ex"));
+    const ctrl = keys.find((k) => k.endsWith("/workflow_instances_controller.ex"));
     const router = keys.find((k) => k.endsWith("_web/router.ex"));
     expect(schema, "saga-state schema not emitted").toBeDefined();
     expect(ctrl, "instances controller not emitted").toBeDefined();

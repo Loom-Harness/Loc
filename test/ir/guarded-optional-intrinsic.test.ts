@@ -22,7 +22,7 @@ import { describe, expect, it } from "vitest";
 import { lowerModel } from "../../src/ir/lower/lower.js";
 import type { ExprIR } from "../../src/ir/types/loom-ir.js";
 import { allAggregates } from "../../src/ir/types/loom-ir.js";
-import { generateSystemFilesOnBackends } from "../_helpers/generate.js";
+import { generateSystemFilesOnBackendsPyRoles as generateSystemFilesOnBackends } from "../_helpers/generate.js";
 import { parseString } from "../_helpers/parse.js";
 
 /** One aggregate carrying the guarded form and its unguarded twin, on one
@@ -179,7 +179,7 @@ describe("F2 — the recommended form compiles on all five backends", () => {
 
   it("elixir — `String.upcase/1` / `String.trim/1`, never a dotted `.to_upper()`", async () => {
     files ??= await generate();
-    const src = emitted("controllers/note_controller.ex");
+    const src = emitted("/note_controller.ex");
     expect(src).toContain("String.upcase(record.note2)");
     expect(src).toContain("String.trim(record.note2)");
     expect(src).not.toContain("record.note2.to_upper()");

@@ -11,11 +11,11 @@ import { generateSystemFiles } from "../../_helpers/index.js";
 const SRC = `
 system Shop {
   subdomain Sales { context Orders {
-    valueobject Money {
+    valueobject Cost {
       amount: decimal  currency: string  invariant amount >= 0.0
-      test "rejects negative" { expect(Money { amount: -1.0, currency: "USD" }).toThrow() }
+      test "rejects negative" { expect(Cost { amount: -1.0, currency: "USD" }).toThrow() }
     }
-    aggregate Order { code: string  total: Money }
+    aggregate Order { code: string  total: Cost }
     domainService Pricing {
       operation withTax(base: decimal): decimal { return base * 1.1 }
       test "adds ten percent" { expect(Pricing.withTax(100.0)).toBe(110.0) }
@@ -34,10 +34,10 @@ const get = (files: Map<string, string>, suffix: string): string | undefined =>
 describe("dotnet: value-object + domain-service unit tests", () => {
   it("emits a VO test class importing Domain.ValueObjects", async () => {
     const files = await generateSystemFiles(SRC);
-    const vo = get(files, "ValueObjects/MoneyTests.cs");
-    expect(vo, "MoneyTests.cs").toBeDefined();
+    const vo = get(files, "ValueObjects/CostTests.cs");
+    expect(vo, "CostTests.cs").toBeDefined();
     expect(vo).toContain("using Api.Domain.ValueObjects;");
-    expect(vo).toContain("public sealed class MoneyTests");
+    expect(vo).toContain("public sealed class CostTests");
     // The VO invariant's own exception type: `Assert.Throws<T>` is exact-type.
     expect(vo).toContain("Assert.Throws<ValueObjectInvariantException>");
   });

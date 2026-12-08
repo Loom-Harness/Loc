@@ -158,7 +158,7 @@ describe("GitStore: git ops", () => {
 
   it("readTreeAtRef returns every committed .ddd source, sorted", async () => {
     await store.writeFile("/workspace/main.ddd", 'import "./shared/kernel.ddd"\nsystem X {}');
-    await store.writeFile("/workspace/shared/kernel.ddd", "valueobject Money {}");
+    await store.writeFile("/workspace/shared/kernel.ddd", "valueobject Cost {}");
     // A committed generated artifact must be excluded (only .ddd is a diff input).
     await store.writeFile("/workspace/generated/http/index.ts", "export {}");
     await commitOnSave(store, "initial");
@@ -169,7 +169,7 @@ describe("GitStore: git ops", () => {
       "/workspace/shared/kernel.ddd",
     ]);
     expect(tree.every((e) => e.kind === "file")).toBe(true);
-    expect(tree[1].content).toBe("valueobject Money {}");
+    expect(tree[1].content).toBe("valueobject Cost {}");
   });
 
   it("readTreeAtRef reads the tree at an EARLIER commit, not the working tree", async () => {

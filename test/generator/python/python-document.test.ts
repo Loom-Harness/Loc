@@ -3,6 +3,7 @@ import * as path from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../../_helpers/generate.js";
+import { pyFile } from "../../_helpers/python-layout.js";
 
 // ---------------------------------------------------------------------------
 // Python backend — shape: document (F2a).  A document aggregate persists
@@ -25,7 +26,7 @@ async function build() {
 describe("python shape: document", () => {
   it("schema is the document triple (id, data jsonb, version)", async () => {
     const files = await build();
-    const schema = files.get("api/app/db/schema.py")!;
+    const schema = pyFile(files, "api/app/db/schema.py")!;
     expect(schema).toContain("class ArticleRow(Base):");
     expect(schema).toContain("data: Mapped[object] = mapped_column(JSONB)");
     expect(schema).toContain("row_version: Mapped[int] = mapped_column(Integer)");
@@ -35,7 +36,7 @@ describe("python shape: document", () => {
 
   it("repo round-trips one jsonb blob via to_doc / from_doc + version-bumped upsert", async () => {
     const files = await build();
-    const repo = files.get("api/app/db/repositories/article_repository.py")!;
+    const repo = pyFile(files, "api/app/db/repositories/article_repository.py")!;
     // Default-on versioning: the version COLUMN is authoritative — load threads
     // `row.version` into `from_doc` (the blob copy lags a write), and the write
     // is the guarded upsert (seed at the aggregate's version, bump on conflict
@@ -77,10 +78,10 @@ describe("python shape: document", () => {
       }`,
       ),
     );
-    expect(files.get("api/app/application/get_popular.py")).toContain(
+    expect(pyFile(files, "api/app/application/get_popular.py")).toContain(
       "await articles.run_find_all_by_articles_popular(min, limit=1)",
     );
-    const repo = files.get("api/app/db/repositories/article_repository.py")!;
+    const repo = pyFile(files, "api/app/db/repositories/article_repository.py")!;
     expect(repo).toContain("    async def run_find_all_by_articles_popular(self, min: int");
   });
 });
@@ -119,7 +120,7 @@ describe("python document — optional single containment is null-safe", () => {
 
   it("None-guards the optional containment in _to_doc and _from_doc", async () => {
     const files = await generateSystemFiles(SRC);
-    const repo = files.get("api/app/db/repositories/cart_repository.py")!;
+    const repo = pyFile(files, "api/app/db/repositories/cart_repository.py")!;
     expect(repo, "cart_repository.py generated").toBeDefined();
     // Serialize: None-guarded, not a bare `_coupon_to_doc(a.coupon)` (which the
     // `Coupon | None` getter fails mypy --strict against).

@@ -32,7 +32,7 @@ system ExpressionShowcase {
 
       enum Tier { Basic, Plus, Premium }
 
-      valueobject Money {
+      valueobject Price {
         amount: decimal
         currency: string
       }
@@ -236,7 +236,7 @@ system ExpressionShowcase {
         // interpolated template (concat / ICU lowering)
         Text { `Label {label} has {count} items` },
         // value-object construction — a VO is a plain record on the wire
-        Stat { "valueObject", Money(9.99, "USD").currency },
+        Stat { "valueObject", Price(9.99, "USD").currency },
         // user component with named args, passing a NON-STRING param
         TierBadge { label: label, level: count }
       }

@@ -24,7 +24,10 @@ import {
 import { parseRaw as parse } from "../../_helpers/index.js";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
-const sales = readFileSync(path.join(here, "..", "..", "..", "examples", "sales.ddd"), "utf8");
+const sales = readFileSync(
+  path.join(here, "..", "..", "fixtures", "sales-declared-vo.ddd"),
+  "utf8",
+);
 
 function owner<T>(m: Model, type: string, name: string): T {
   for (const n of walk(m))
@@ -43,7 +46,7 @@ function* walk(node: { $type: string }): Generator<{ $type: string }> {
 
 describe("structured expression editor — model", () => {
   it("decomposes an operator tree and re-emits it", () => {
-    const expr = slotExpr(parse(sales), { kind: "invariant", owner: "Money", index: 0 })!;
+    const expr = slotExpr(parse(sales), { kind: "invariant", owner: "Cost", index: 0 })!;
     const tree = seedExpr(expr);
     expect(tree).toEqual({
       kind: "binary",
@@ -55,22 +58,22 @@ describe("structured expression editor — model", () => {
   });
 
   it("structures builder-calls (type + entries), keeping lambdas as raw leaves", () => {
-    // derived total = Money { amount: lines.sum(l => l.subtotal.amount), currency: "USD" }
+    // derived total = Cost { amount: lines.sum(l => l.subtotal.amount), currency: "USD" }
     const tree = seedExpr(
       slotExpr(parse(sales), { kind: "derived", owner: "Order", name: "total" })!,
     );
     if (tree.kind !== "builder") throw new Error("expected a builder-call");
-    expect(tree.type).toBe("Money");
+    expect(tree.type).toBe("Cost");
     expect(tree.entries).toHaveLength(2);
     expect(tree.entries[0].value).toMatchObject({ kind: "member", member: "sum", call: true });
     expect(tree.entries[1].value).toMatchObject({ kind: "lit", lit: "string", value: "USD" });
     expect(emitExpr(tree)).toBe(
-      'Money { amount: lines.sum(l => l.subtotal.amount), currency: "USD" }',
+      'Cost { amount: lines.sum(l => l.subtotal.amount), currency: "USD" }',
     );
   });
 
   it("structures expression-body lambdas (param + body)", () => {
-    // derived total = Money { amount: lines.sum(l => l.subtotal.amount), currency: "USD" }
+    // derived total = Cost { amount: lines.sum(l => l.subtotal.amount), currency: "USD" }
     const tree = seedExpr(
       slotExpr(parse(sales), { kind: "derived", owner: "Order", name: "total" })!,
     );
@@ -82,7 +85,7 @@ describe("structured expression editor — model", () => {
     if (lam.kind !== "lambda") throw new Error("expected a lambda");
     expect(lam.body).toMatchObject({ kind: "member", member: "amount" });
     expect(emitExpr(tree)).toBe(
-      'Money { amount: lines.sum(l => l.subtotal.amount), currency: "USD" }',
+      'Cost { amount: lines.sum(l => l.subtotal.amount), currency: "USD" }',
     );
   });
 
@@ -216,7 +219,7 @@ describe("structured expression editor — model", () => {
   });
 
   it("lists invariants (by predicate) and derived props (by name)", () => {
-    expect(listInvariants(owner<ValueObject>(parse(sales), "ValueObject", "Money"))).toEqual([
+    expect(listInvariants(owner<ValueObject>(parse(sales), "ValueObject", "Cost"))).toEqual([
       "amount >= 0",
       'currency.matches("^[A-Z]{3}$")',
     ]);
@@ -225,7 +228,7 @@ describe("structured expression editor — model", () => {
 });
 
 describe("structured expression editor — slot edits", () => {
-  const inv0: ExprSlot = { kind: "invariant", owner: "Money", index: 0 };
+  const inv0: ExprSlot = { kind: "invariant", owner: "Cost", index: 0 };
   const fnBody: ExprSlot = { kind: "function", owner: "Order", name: "isMutable" };
 
   it("edits an invariant predicate when the result parses", () => {
@@ -405,7 +408,7 @@ describe("structured expression editor — scope-aware name candidates", () => {
   const names = (slot: ExprSlot): string[] => slotCandidates(parse(sales), slot);
 
   it("offers the owning value object's properties + enum values", () => {
-    const c = names({ kind: "invariant", owner: "Money", index: 0 });
+    const c = names({ kind: "invariant", owner: "Cost", index: 0 });
     expect(c).toEqual(expect.arrayContaining(["amount", "currency", "Draft", "Confirmed"]));
   });
 
@@ -417,13 +420,13 @@ describe("structured expression editor — scope-aware name candidates", () => {
 
 describe("structured expression editor — type-directed member candidates", () => {
   it("types member receivers, including through a collection-op lambda", async () => {
-    // derived total = Money { amount: lines.sum(l => l.subtotal.amount), currency: "USD" }
+    // derived total = Cost { amount: lines.sum(l => l.subtotal.amount), currency: "USD" }
     const m = await memberCandidates(sales, { kind: "derived", owner: "Order", name: "total" });
     // `lines` (containment) is an array → collection ops.  Path prefix
     // is `f0` (BuilderCall entry index) instead of pre-v2's `a0` (CallExpr
     // arg index) — the suffix structure under it is unchanged.
     expect(m.get("f0")).toEqual(expect.arrayContaining(["count", "sum", "all"]));
-    // Inside the lambda: `l` binds to OrderLine, `l.subtotal` is Money.
+    // Inside the lambda: `l` binds to OrderLine, `l.subtotal` is Cost.
     expect(m.get("f0a0br")).toEqual(expect.arrayContaining(["subtotal", "quantity", "id"]));
     // …plus `equals`, the value-equality intrinsic every value object answers.
     expect(m.get("f0a0b")).toEqual(["amount", "currency", "equals"]);
@@ -438,7 +441,7 @@ describe("structured expression editor — type-directed member candidates", () 
   });
 
   it("returns an empty map for an expression with no member access", async () => {
-    const m = await memberCandidates(sales, { kind: "invariant", owner: "Money", index: 0 });
+    const m = await memberCandidates(sales, { kind: "invariant", owner: "Cost", index: 0 });
     expect(m.size).toBe(0);
   });
 
@@ -456,7 +459,7 @@ describe("structured expression editor — type-directed member candidates", () 
     expect(mt.get("m0v")).toEqual(expect.arrayContaining(["qty", "status"]));
   });
 
-  // Positional-call argLabels (used pre-v2 to hint Money { amount: 10, currency: "USD" } with
+  // Positional-call argLabels (used pre-v2 to hint Cost { amount: 10, currency: "USD" } with
   // ["amount", "currency"]) no longer applies once every VO construction
   // is a BuilderCall with named slots written into the source.  Slot-name
   // suggestion for empty BuilderCall entries is a separate feature.
@@ -545,7 +548,7 @@ describe("structured expression editor — match-arm enum-case picker", () => {
   });
 
   it("returns an empty map for slots without a match expression", async () => {
-    const m = await enumPickerCandidates(sales, { kind: "invariant", owner: "Money", index: 0 });
+    const m = await enumPickerCandidates(sales, { kind: "invariant", owner: "Cost", index: 0 });
     expect(m.size).toBe(0);
   });
 });

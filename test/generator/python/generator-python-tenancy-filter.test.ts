@@ -15,6 +15,7 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../../_helpers/generate.js";
+import { pyFile } from "../../_helpers/python-layout.js";
 
 const SRC = readFileSync("test/e2e/fixtures/python-build/tenancy-filter.ddd", "utf8");
 const REPO = "api/app/db/repositories/account_repository.py";
@@ -26,8 +27,8 @@ async function build(): Promise<Map<string, string>> {
 
 describe("python generator — principal (tenancy) capability filter", () => {
   it("hosts the principal criterion in the read-scope hook", async () => {
-    const scope = (await build()).get(SCOPE)!;
-    expect(scope).toContain("from app.auth.user import current_user");
+    const scope = pyFile(await build(), SCOPE)!;
+    expect(scope).toContain("from app.platform.auth.user import current_user");
     expect(scope).toContain("    user = current_user()");
     expect(scope).toContain(
       "with_loader_criteria(AccountRow, (AccountRow.tenant_id == user.tenant_id), include_aliases=True)",
@@ -35,13 +36,13 @@ describe("python generator — principal (tenancy) capability filter", () => {
   });
 
   it("fails closed with no principal", async () => {
-    expect((await build()).get(SCOPE)).toContain(
+    expect(pyFile(await build(), SCOPE)).toContain(
       "    if user is None:\n        out.append(with_loader_criteria(AccountRow, false(), include_aliases=True))",
     );
   });
 
   it("leaves every repository read to the hook", async () => {
-    const repo = (await build()).get(REPO)!;
+    const repo = pyFile(await build(), REPO)!;
     expect(repo).not.toContain("tenant_id ==");
     expect(repo).not.toContain("require_current_user");
     expect(repo).toContain("select(AccountRow).where((AccountRow.balance >= min))");
@@ -52,7 +53,7 @@ describe("python generator — principal (tenancy) capability filter", () => {
   });
 
   it("emits the ContextVar carrier + fail-closed accessor in app/auth/user.py", async () => {
-    const user = (await build()).get("api/app/auth/user.py")!;
+    const user = pyFile(await build(), "api/app/auth/user.py")!;
     expect(user).toContain("current_user_var: ContextVar[User | None] = ContextVar(");
     expect(user).toContain("def current_user() -> User | None:");
     expect(user).toContain("def require_current_user() -> User:");

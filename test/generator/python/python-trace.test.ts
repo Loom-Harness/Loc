@@ -3,6 +3,7 @@ import * as path from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../../_helpers/generate.js";
+import { pyFile } from "../../_helpers/python-layout.js";
 
 // ---------------------------------------------------------------------------
 // Python backend — `--trace` domain instrumentation (F5).  Under
@@ -31,16 +32,16 @@ describe("python --trace domain instrumentation", () => {
     for (const [p, c] of files) {
       if (!p.startsWith("api/app/domain/")) continue;
       expect(c).not.toContain('log("trace"');
-      expect(c).not.toContain("from app.obs.log import log");
+      expect(c).not.toContain("from app.platform.obs.log import log");
     }
-    const order = files.get("api/app/domain/order.py")!;
+    const order = pyFile(files, "api/app/domain/order.py")!;
     expect(order).toContain("def _assert_invariants(self) -> None:");
   });
 
   it("emits invariant_evaluated with the threaded __op label", async () => {
     const files = await build(true);
-    const order = files.get("api/app/domain/order.py")!;
-    expect(order).toContain("from app.obs.log import log");
+    const order = pyFile(files, "api/app/domain/order.py")!;
+    expect(order).toContain("from app.platform.obs.log import log");
     // The helper takes the __op label; the ctor threads "<init>".
     expect(order).toContain("def _assert_invariants(self, __op: str) -> None:");
     expect(order).toContain('self._assert_invariants("<init>")');
@@ -53,7 +54,7 @@ describe("python --trace domain instrumentation", () => {
 
   it("emits value_computed after a single-segment field assign", async () => {
     const files = await build(true);
-    const order = files.get("api/app/domain/order.py")!;
+    const order = pyFile(files, "api/app/domain/order.py")!;
     // An operation that assigns a scalar field traces the new value.
     expect(order).toMatch(
       /log\("trace", "value_computed", aggregate="[A-Za-z]+", field="[a-z_]+", value=self\._[a-z_]+\)/,
@@ -63,7 +64,7 @@ describe("python --trace domain instrumentation", () => {
   it("emits precondition_evaluated (temp var + trace + check) where preconditions exist", async () => {
     const files = await build(true);
     const traced = [...files.entries()].find(
-      ([p, c]) => p.startsWith("api/app/domain/") && c.includes('"precondition_evaluated"'),
+      ([p, c]) => /^api\/app\/\w+\/domain\.py$/.test(p) && c.includes('"precondition_evaluated"'),
     );
     expect(traced).toBeDefined();
     const body = traced![1];

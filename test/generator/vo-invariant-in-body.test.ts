@@ -15,7 +15,7 @@
 // invariant emits none of it.
 
 import { describe, expect, it } from "vitest";
-import { generateSystemFiles } from "../_helpers/index.js";
+import { generateSystemFilesPyRoles as generateSystemFiles } from "../_helpers/index.js";
 import { platformSource } from "../fixtures/corpus/backends.js";
 import { corpusSourceFor } from "../fixtures/corpus/harness.js";
 
@@ -135,7 +135,7 @@ describe("M-T5.1 — a value object refused inside a body answers 422 with error
     expect(find(fs, "workflows/bump.ex")).toContain(
       '{:error, :not_found} -> {:error, {:not_found, "Order #{order_id} not found"}}',
     );
-    expect(find(fs, "controllers/workflows_controller.ex")).toContain(
+    expect(find(fs, "/workflows_controller.ex")).toContain(
       "def respond(conn, {:error, {:not_found, detail}}),",
     );
   });

@@ -208,6 +208,20 @@ language: an authored declaration with one of them is refused with
   a share's grantee kind, seen by a context holding an aggregate `with shareable`).
 - Built-in aggregates: `DeadLetter`, `DeadLetters`, `DeadLetterResponse` (each aggregate, its
   repository and its response record; see below).
+- Money: `Money`, `Currency` (see below).
+
+## Money and Currency
+
+An amount with its currency, seen by a context that names either:
+
+```ddd
+enum Currency { <the ISO 4217 codes> }   // written bare: `currency: EUR`
+valueobject Money { amount: money  currency: Currency }
+```
+
+`Currency` declares the 156 active ISO 4217 alphabetic codes.  The
+operators over `Money` and the currency check are in
+[`language.md`](language.md#money-and-currency--an-amount-with-its-currency).
 
 ## Built-in aggregates
 

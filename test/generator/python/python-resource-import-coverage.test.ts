@@ -1,7 +1,7 @@
 // Python resource-verb IMPORT coverage — the import collector must reach every
 // place a `<resource>.<verb>(...)` call can legally sit.
 //
-// `resourceImportLines` emits `from app.resources.<sourceType> import
+// `resourceImportLines` emits `from app.platform.resources.<sourceType> import
 // <resource>_<verb>` for each resource op the workflow body calls.  A statement
 // shape the collector never walks is not a missing nicety: the CALL is still
 // emitted (the statement renderer walks the body properly), so the module ends
@@ -15,9 +15,13 @@
 
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../../_helpers/index.js";
+import { pyFile } from "../../_helpers/python-layout.js";
 
 const fileEndingWith = (files: Map<string, string>, suffix: string): string => {
-  for (const [p, c] of files) if (p.endsWith(suffix)) return c;
+  {
+    const f = pyFile(files, suffix);
+    if (f !== undefined) return f;
+  }
   throw new Error(`no file ending in ${suffix}; have ${[...files.keys()].join(", ")}`);
 };
 
@@ -79,8 +83,8 @@ describe("python resource-verb imports reach every statement shape", () => {
     expect(wf).toContain('await sales_files_put("orders/" + name, name)');
     expect(wf).toContain("await sales_jobs_enqueue(name)");
     // …so their helpers must be imported, or the module is F821/NameError.
-    expect(wf).toContain("from app.resources.s3 import sales_files_put");
-    expect(wf).toContain("from app.resources.rabbitmq import sales_jobs_enqueue");
+    expect(wf).toContain("from app.platform.resources.s3 import sales_files_put");
+    expect(wf).toContain("from app.platform.resources.rabbitmq import sales_jobs_enqueue");
   });
 
   it("still imports the verbs called inside a `for each` body (no regression)", async () => {
@@ -88,7 +92,7 @@ describe("python resource-verb imports reach every statement shape", () => {
       await generateSystemFiles(FOR_EACH_SRC),
       "app/http/workflows_routes.py",
     );
-    expect(wf).toContain("from app.resources.s3 import sales_files_put");
-    expect(wf).toContain("from app.resources.rabbitmq import sales_jobs_enqueue");
+    expect(wf).toContain("from app.platform.resources.s3 import sales_files_put");
+    expect(wf).toContain("from app.platform.resources.rabbitmq import sales_jobs_enqueue");
   });
 });

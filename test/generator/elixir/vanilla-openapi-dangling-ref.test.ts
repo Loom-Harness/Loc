@@ -4,7 +4,7 @@
 //
 // The Phoenix document is assembled at RUNTIME by OpenApiSpex: a schema reaches
 // `components.schemas` only when some path or schema names its MODULE (an
-// atom such as `MyAppWeb.Api.Schemas.Money`), which `resolve_schema_modules`
+// atom such as `MyAppWeb.Platform.Schemas.Money`), which `resolve_schema_modules`
 // walks and registers under the module's `title`.  A raw
 // `%OpenApiSpex.Reference{"$ref": "#/components/schemas/X"}` registers nothing,
 // so it resolves only when X is ALSO pulled in by a module atom somewhere else.
@@ -34,7 +34,7 @@ function danglingRefs(files: Map<string, string>): Array<{ path: string; ref: st
   /** title → defining module name. */
   const titled = new Map<string, string>();
   for (const [, body] of ex) {
-    const mod = /defmodule (\S+\.Api\.Schemas\.\S+) do/.exec(body)?.[1];
+    const mod = /defmodule (\S+\.Schemas\.\S+) do/.exec(body)?.[1];
     const title = /OpenApiSpex\.schema\(%\{\s*title: "([^"]+)"/.exec(body)?.[1];
     if (mod && title) titled.set(title, mod);
   }
@@ -64,7 +64,7 @@ describe("vanilla Phoenix OpenAPI — no dangling component $ref", () => {
     const files = await generateSystemFiles(src);
     // Non-vacuity: the fixture carries a value object the operations reach.
     expect(
-      [...files.values()].some((b) => /defmodule \S+\.Api\.Schemas\.Money do/.test(b)),
+      [...files.values()].some((b) => /defmodule \S+\.Schemas\.Money do/.test(b)),
       "storefront-elixir no longer emits a Money schema module — pick a fixture with a VO",
     ).toBe(true);
     expect(danglingRefs(files)).toEqual([]);

@@ -33,7 +33,7 @@ function system(platform: string): string {
 system S {
   subdomain Sales {
     context Selling {
-      valueobject Money { amount: money  currency: string  invariant amount >= 0.0 }
+      valueobject Cost { amount: money  currency: string  invariant amount >= 0.0 }
       aggregate Order {
         customer: string
         status: string = "open"
@@ -43,7 +43,7 @@ system S {
           expect(Order.create(customer: "")).toThrow()
         }
         test "money builds" {
-          let m = Money { amount: 1.0, currency: "USD" }
+          let m = Cost { amount: 1.0, currency: "USD" }
           expect(m.currency).toBe("USD")
         }
         // A happy-path post-operation STATE assertion — runnable on every
@@ -85,7 +85,7 @@ const CASES: readonly Case[] = [
   { platform: "node", file: /\/selling\/order\.test\.ts$/, shape: "full" },
   { platform: "dotnet", file: /\/Orders\/OrderTests\.cs$/, shape: "full" },
   { platform: "java", file: /\/OrderTests\.java$/, shape: "full" },
-  { platform: "python", file: /\/tests\/test_order\.py$/, shape: "full" },
+  { platform: "python", file: /\/tests\/(?:\w+\/)?test_order\.py$/, shape: "full" },
   // Elixir (vanilla — plain Ecto/Phoenix) — full port via the pure domain
   // core; nothing skips.
   {
@@ -111,7 +111,7 @@ const SKIP_MARKERS = [
 
 /** Separator-insensitive, case-insensitive match of a test description against
  *  emitted content — tolerant of each backend's casing of the description into
- *  an identifier (`moneyBuilds`, `money_builds`, `MoneyBuilds`, "money builds"). */
+ *  an identifier (`moneyBuilds`, `money_builds`, `CostBuilds`, "money builds"). */
 function mentions(content: string, phrase: string): boolean {
   const re = new RegExp(phrase.split(" ").join("[\\s_]?"), "i");
   return re.test(content);

@@ -15,6 +15,14 @@ import { snake, upperFirst } from "../../../util/naming.js";
 import { DOMAIN_NAMES } from "../../_symbols/plan.js";
 import type { ApiRoute } from "../api-emit.js";
 import { ectoIdType, projectionRowModule } from "../dispatch-emit.js";
+import {
+  apiFile,
+  apiModule,
+  contextAreaFile,
+  contextFile,
+  platformModule,
+  webPlatformModule,
+} from "../layout.js";
 import { renderExpr } from "../render-expr.js";
 import { denialOverrides, denialResponse } from "./denial.js";
 import { effectiveGate } from "./gate.js";
@@ -35,7 +43,7 @@ const N = DOMAIN_NAMES.elixir;
 //     `keyed by` correlation column, non-key columns nullable).  Enum fields
 //     map to `Ecto.Enum` exactly like the aggregate schema, so the fold's
 //     `%{state | status: :Placed}` atom round-trips to the declared string.
-//   - `<App>Web.ProjectionsController` — ONE project-wide controller (mirrors
+//   - `<App>Web.<Api>.ProjectionsController` — ONE project-wide controller (mirrors
 //     `ViewsController`) exposing `GET /api/projections/<slug>` (list) +
 //     `/<slug>/:key` (one by correlation id, RFC-7807 404 if absent), reading
 //     the row via `<App>.Repo` and projecting the projection `wireShape`.
@@ -72,7 +80,7 @@ export function emitVanillaProjectionSchemas(
   const refs: VanillaProjectionRef[] = [];
   for (const proj of folded) {
     out.set(
-      `lib/${appName}/${ctxSnake}/projections/${N.stem(proj.name)}_row.ex`,
+      contextAreaFile(appName, ctxSnake, "projections", `${N.stem(proj.name)}_row.ex`),
       renderProjectionRowSchema(contextModule, proj, enumsByName, valueObjectPool(ctx), schema),
     );
     refs.push({ ctx, proj });
@@ -157,6 +165,8 @@ ${renderValueColumnsFn(valueSpecs)}end
 export function emitVanillaProjectionsController(
   appName: string,
   appModule: string,
+  /** The api unit holding the controller. */
+  api: string,
   projections: VanillaProjectionRef[],
   out: Map<string, string>,
 ): ApiRoute[] {
@@ -167,7 +177,7 @@ export function emitVanillaProjectionsController(
   for (const [ctxName, refs] of byCtx) {
     const contextModule = `${appModule}.${N.type(ctxName)}`;
     out.set(
-      `lib/${appName}/${N.stem(ctxName)}/projection_reads.ex`,
+      contextFile(appName, N.stem(ctxName), "projection_reads.ex"),
       renderProjectionReads(appModule, contextModule, refs),
     );
   }
@@ -176,11 +186,11 @@ export function emitVanillaProjectionsController(
     .join("\n\n");
 
   out.set(
-    `lib/${appName}_web/controllers/projections_controller.ex`,
+    apiFile(appName, api, "projections_controller.ex"),
     `# Auto-generated.
-defmodule ${webModule}.ProjectionsController do
+defmodule ${apiModule(webModule, api, "ProjectionsController")} do
   use ${webModule}, :controller
-  alias ${webModule}.ProblemDetails
+  alias ${webPlatformModule(webModule, "ProblemDetails")}
 
   @moduledoc """
   Read-only HTTP entry points for projection read models (projection.md).
@@ -303,12 +313,12 @@ function renderProjectionReads(
     const userParam = floor.length > 0 ? "current_user" : "";
     const all =
       floor.length > 0
-        ? `${appModule}.Repo.Records.all(from(r in ${rowMod}, where: ${floor.map((t, i) => `r.${t.column} == ^scope${i}`).join(" and ")}))`
-        : `${appModule}.Repo.Records.all(${rowMod})`;
+        ? `${platformModule(appModule, "RepoRecords")}.all(from(r in ${rowMod}, where: ${floor.map((t, i) => `r.${t.column} == ^scope${i}`).join(" and ")}))`
+        : `${platformModule(appModule, "RepoRecords")}.all(${rowMod})`;
     const one =
       floor.length > 0
-        ? `${appModule}.Repo.Records.get_by(${rowMod}, ${[`${corrCol}: key`, ...floor.map((t, i) => `${t.column}: scope${i}`)].join(", ")})`
-        : `${appModule}.Repo.Records.get(${rowMod}, key)`;
+        ? `${platformModule(appModule, "RepoRecords")}.get_by(${rowMod}, ${[`${corrCol}: key`, ...floor.map((t, i) => `${t.column}: scope${i}`)].join(", ")})`
+        : `${platformModule(appModule, "RepoRecords")}.get(${rowMod}, key)`;
     return [
       `  @doc "Every ${proj.name} row."`,
       `  def ${projectionRowsFn(proj)}(${userParam}) do`,

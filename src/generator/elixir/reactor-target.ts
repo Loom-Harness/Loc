@@ -21,6 +21,7 @@ import {
   type WorkflowPipelineTarget,
 } from "../_workflow/stmt-target.js";
 import type { ElixirChannelsCfg } from "./channels-emit.js";
+import { areaNamespace, platformModule } from "./layout.js";
 import { internalCreateFn, internalDeleteFn } from "./lifecycle-seam.js";
 import { type RenderCtx, renderExpr } from "./render-expr.js";
 import { denialTerm } from "./vanilla/denial.js";
@@ -163,10 +164,10 @@ export function reactorTarget(
     // (an own-state `:=`, an operation's rebound handle), it is bound first and
     // dispatched after, so it carries the values of its own position.
     emit: (st, scope) => {
-      const struct = `%${contextModule}.Events.${N.type(st.eventName)}{${fieldsOf(st.fields)}}`;
+      const struct = `%${areaNamespace(contextModule, "events")}.${N.type(st.eventName)}{${fieldsOf(st.fields)}}`;
       const dispatch = (ev: string): string =>
         channels
-          ? `${channels.appModule}.Channels.dispatch(${ev}, ${contextModule}.Dispatcher)`
+          ? `${channels.appModule}.Platform.Channels.dispatch(${ev}, ${contextModule}.Dispatcher)`
           : `${contextModule}.Dispatcher.dispatch(${ev})`;
       if (!scope.rest.some((s) => s.kind === "assign" || s.kind === "op-call")) {
         return [{ kind: "effect", text: dispatch(struct) }];
@@ -184,7 +185,7 @@ export function reactorTarget(
       {
         kind: "let",
         pattern: workflowBodyUsesOwnState(scope.rest) ? "state" : "_state",
-        expr: `${appModule}.Repo.Records.update!(Ecto.Changeset.change(state, %{${N.prop(st.target.segments[0]!)}: ${expr(st.value)}}))`,
+        expr: `${platformModule(appModule, "RepoRecords")}.update!(Ecto.Changeset.change(state, %{${N.prop(st.target.segments[0]!)}: ${expr(st.value)}}))`,
       },
     ],
 

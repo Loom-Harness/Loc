@@ -13,7 +13,7 @@ import {
   formatUnbound,
   unboundSymbols,
 } from "../_helpers/emitted-binding.js";
-import { generateSystemFilesOnBackends } from "../_helpers/generate.js";
+import { generateSystemFilesOnBackendsPyRoles as generateSystemFilesOnBackends } from "../_helpers/generate.js";
 
 const SRC = `
 system S {
@@ -94,7 +94,7 @@ describe("an `emit` in a commandHandler goes to a declared, dispatched sink", ()
 
   it("python: declares `workflow_events` and dispatches it", () => {
     const src = file("apy/app/application/touch.py");
-    expect(src).toContain("from app.domain.events import DomainEvent,");
+    expect(src).toContain("from app.kernel.events import DomainEvent");
     inOrder(src, [
       "workflow_events: list[DomainEvent] = []",
       "workflow_events.append(Touched(qty=i.qty))",
@@ -118,7 +118,7 @@ describe("an `emit` in a commandHandler goes to a declared, dispatched sink", ()
 
   it("elixir: broadcasts after commit (unchanged)", () => {
     expect(file("ae/lib/ae/shop/handlers/touch.ex")).toContain(
-      "Ae.PostCommit.broadcast(%Context.Events.Touched{qty: i.qty})",
+      "Ae.Platform.PostCommit.broadcast(%Context.Events.Touched{qty: i.qty})",
     );
   });
 });

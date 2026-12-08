@@ -31,7 +31,6 @@
 system WfPrimSys {
   subdomain Core {
     context Wallet {
-      valueobject Money { amount: decimal  currency: string }
       enum Tier { Gold, Silver }
       aggregate Account with crudish {
         holder: string
@@ -69,12 +68,12 @@ system WfPrimSys {
   }
 
   test e2e "every primitive workflow param crosses the wire and reaches the body" against d {
-    api.topUp.run({ holder: "Ada", qty: 7, serial: 9000000001, flag: true, ratio: 0.5, at: "2026-03-01T10:00:00Z", tier: "Silver", amount: { amount: 12.5, currency: "EUR" }, memo: "first" })
+    api.topUp.run({ holder: "Ada", qty: 7, serial: 9000000001, flag: true, ratio: 0.5, at: "2026-03-01T10:00:00Z", tier: "Silver", amount: { amount: money("12.5"), currency: "EUR" }, memo: "first" })
     // The OPTIONAL param omitted, and the falsy values a scalar default would
     // also produce — `flag: false` and `qty: 0` must arrive as SENT, which is
     // only distinguishable from "defaulted" because the first call sent the
     // opposite values through the same record.
-    api.topUp.run({ holder: "Bo", qty: 0, serial: 1, flag: false, ratio: 2, at: "2026-03-02T10:00:00Z", tier: "Gold", amount: { amount: 1, currency: "USD" } })
+    api.topUp.run({ holder: "Bo", qty: 0, serial: 1, flag: false, ratio: 2, at: "2026-03-02T10:00:00Z", tier: "Gold", amount: { amount: money("1"), currency: "USD" } })
 
     // The canonical create beside the workflow's — the same row shape the
     // workflow body builds, written straight through the aggregate route.

@@ -11,13 +11,13 @@ In-language tests live beside the domain they exercise. A `test "…" { }` block
 `test name=STRING ('for' target)? ('verifies' TraceId)? { TestStatement* }`. Nested in an **aggregate**, **value object** or **domain service**, the enclosing declaration is the subject. The body may `let`, construct (`Order.create(…)`, `Money { … }`), call operations and pure functions, and `expect`. A statement that mutates aggregate state from the test itself (`n := 2`) or guards it (`precondition` / `requires` / `emit`) is rejected with `loom.aggregate-test-context` — the test has no `this`. The optional `verifies TC-xxx` back-links the test to a `testCase` in the traceability graph ([Requirements & traceability](19-requirements-traceability.md)).
 
 ```ddd
-valueobject Money {
+valueobject Quantity {
   amount: decimal
-  currency: string
+  unit: string
   invariant amount >= 0
-  test "money keeps its amount" {
-    let m = Money { amount: 5.00, currency: "USD" }
-    expect(m.amount).toBe(5.00)
+  test "a quantity keeps its amount" {
+    let q = Quantity { amount: 5.00, unit: "kg" }
+    expect(q.amount).toBe(5.00)
   }
 }
 
@@ -302,10 +302,10 @@ assertNull(r);
 
 ```elixir
 # elixir — the actor every scoped context function takes
-current_user = EWeb.Auth.as_principal(%{id: "00000000-0000-0000-0000-000000000001", tenant_id: "acme", roles: ["agent"]})
+current_user = EWeb.Platform.Auth.as_principal(%{id: "00000000-0000-0000-0000-000000000001", tenant_id: "acme", roles: ["agent"]})
 Process.put(:current_principal, current_user)
 {:ok, n} = E.C.create_note(%{text: "acme only"}, current_user)
-current_user = EWeb.Auth.as_principal(%{id: "00000000-0000-0000-0000-000000000001", tenant_id: "beta", roles: ["roles"]})
+current_user = EWeb.Platform.Auth.as_principal(%{id: "00000000-0000-0000-0000-000000000001", tenant_id: "beta", roles: ["roles"]})
 …
 assert is_nil(r)
 ```
@@ -787,7 +787,7 @@ Assert.Equal(DomainErrorKind.Precondition, __thrown1.Kind);
 ```
 == elixir
 ```elixir
-rejected1 = assert_raise D.GuardError, fn -> D.Work.WorkOrder.complete(wo, %{}) end
+rejected1 = assert_raise D.Kernel.GuardError, fn -> D.Work.WorkOrder.complete(wo, %{}) end
 assert rejected1.kind == :precondition
 ```
 ::: end

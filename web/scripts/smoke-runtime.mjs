@@ -340,7 +340,7 @@ async function runCase({
     new Request(productsUrl, {
       method: "POST",
       headers: { "content-type": "application/json" },
-      body: JSON.stringify({ sku: "WIDGET-1", price: { amount: 5.0, currency: "USD" } }),
+      body: JSON.stringify({ sku: "WIDGET-1", price: { amount: "5.00", currency: "USD" } }),
     }),
   );
   if (created.status >= 400)

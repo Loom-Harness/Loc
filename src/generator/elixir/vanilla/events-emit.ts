@@ -13,6 +13,7 @@
 import type { BoundedContextIR } from "../../../ir/types/loom-ir.js";
 import { snake, upperFirst } from "../../../util/naming.js";
 import { renderEventModule } from "../events-emit.js";
+import { contextAreaFile } from "../layout.js";
 
 export function emitVanillaEventModules(
   appModule: string,
@@ -26,7 +27,7 @@ export function emitVanillaEventModules(
   const typesModule = `${appModule}.Types`;
   for (const ev of ctx.events) {
     out.set(
-      `lib/${appSnake}/${ctxSnake}/events/${snake(ev.name)}.ex`,
+      contextAreaFile(appSnake, ctxSnake, "events", `${snake(ev.name)}.ex`),
       renderEventModule(ev, contextModule, typesModule),
     );
   }

@@ -3,6 +3,7 @@ import * as path from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../../_helpers/generate.js";
+import { pyFile } from "../../_helpers/python-layout.js";
 
 // ---------------------------------------------------------------------------
 // Python backend — event sourcing (plan S14, appliers A2).  Verified
@@ -24,7 +25,7 @@ async function build() {
 describe("python event sourcing", () => {
   it("emits the single per-context event-log table instead of a state table", async () => {
     const files = await build();
-    const schema = files.get("api/app/db/schema.py")!;
+    const schema = pyFile(files, "api/app/db/schema.py")!;
     // The single per-context log (event-log-architecture.md): `<ctx>_events`,
     // keyed by (stream_type, stream_id, version), shared by every ES stream.
     expect(schema).toContain("class AccountsEventRow(Base):");
@@ -44,7 +45,7 @@ describe("python event sourcing", () => {
 
   it("the aggregate folds: per-event appliers, _apply dispatch, _from_events, ES create", async () => {
     const files = await build();
-    const acct = files.get("api/app/domain/account.py")!;
+    const acct = pyFile(files, "api/app/domain/account.py")!;
     expect(acct).toContain("def _apply_opened(self, e: Opened) -> None:");
     expect(acct).toContain("def _apply(self, ev: DomainEvent) -> None:");
     expect(acct).toContain("if isinstance(ev, Opened):");
@@ -60,7 +61,7 @@ describe("python event sourcing", () => {
 
   it("the repository folds on load and appends gap-free versions on save", async () => {
     const files = await build();
-    const repo = files.get("api/app/db/repositories/account_repository.py")!;
+    const repo = pyFile(files, "api/app/db/repositories/account_repository.py")!;
     expect(repo).toContain(
       "return Account._from_events(id, [self._row_to_event(row) for row in rows])",
     );
@@ -97,17 +98,17 @@ describe("python event sourcing", () => {
       }`,
       ),
     );
-    expect(files.get("api/app/application/get_by_owner.py")).toContain(
+    expect(pyFile(files, "api/app/application/get_by_owner.py")).toContain(
       "await accounts.run_find_all_by_accounts_by_owner(owner, limit=1)",
     );
-    const repo = files.get("api/app/db/repositories/account_repository.py")!;
+    const repo = pyFile(files, "api/app/db/repositories/account_repository.py")!;
     expect(repo).toContain("    async def run_find_all_by_accounts_by_owner(self, owner: str");
     expect(repo).toContain("result = [x for x in items if (x.owner == owner)]");
   });
 
   it("the create route takes the create ACTION's params", async () => {
     const files = await build();
-    const routes = files.get("api/app/http/account_routes.py")!;
+    const routes = pyFile(files, "api/app/http/account_routes.py")!;
     expect(routes).toContain("class CreateAccountRequest(BaseModel):");
     expect(routes).toContain("    owner: str");
     expect(routes).toContain("created = Account.create(owner=body.owner)");

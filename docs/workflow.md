@@ -329,7 +329,7 @@ order.scheduleShipment(fulfillOrderSlaDays(priority));
 and the Python/FastAPI backend:
 
 ```py
-# generated api/app/http/workflows_routes.py
+# generated api/app/host/workflows_routes.py
 def fulfill_order_sla_days(priority: int) -> int:
     return 1 if priority > 5 else 5
 # … inside the create handler:
@@ -978,8 +978,8 @@ with a `deferredDispatcher`; it flushes the buffered events after the commit.  A
 ```
 lib/<app>/<ctx>/
   workflows/place_order.ex      — context module: run/2 wrapping Repo.transaction
-lib/<app>_web/controllers/
-  workflows_controller.ex       — POST /api/workflows/place_order per command workflow
+lib/<app>_web/<api>/
+  workflows_controller.ex       — POST /api/workflows/place_order per command workflow of the api's contexts
 ```
 
 `run/2` threads `current_user` as its second arg, weaves the body into

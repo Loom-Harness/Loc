@@ -19,6 +19,7 @@
 
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../../_helpers/generate.js";
+import { pyFile } from "../../_helpers/python-layout.js";
 
 const ES = `
 system Bank {
@@ -78,9 +79,9 @@ system Shop {
 `;
 
 const at = (files: Map<string, string>, suffix: string): string => {
-  const entry = [...files.entries()].find(([p]) => p.endsWith(suffix));
+  const entry = pyFile(files, suffix);
   expect(entry, `${suffix} missing`).toBeDefined();
-  return entry![1];
+  return entry!;
 };
 
 describe("python generator — event-sourced concurrency rider", () => {
@@ -94,7 +95,7 @@ describe("python generator — event-sourced concurrency rider", () => {
     );
     expect(repo).toContain("from sqlalchemy.exc import IntegrityError");
     expect(repo).toContain(
-      "from app.domain.errors import AggregateNotFoundError, ConcurrencyError",
+      "from app.kernel.errors import AggregateNotFoundError, ConcurrencyError",
     );
   });
 

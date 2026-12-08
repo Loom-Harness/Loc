@@ -23,7 +23,7 @@ import {
   isBoundedContext,
 } from "../../src/language/generated/ast.js";
 import { printStructural } from "../../src/language/print/index.js";
-import { generateSystemFiles } from "../_helpers/generate.js";
+import { generateSystemFilesPyRoles as generateSystemFiles } from "../_helpers/generate.js";
 import { parseString } from "../_helpers/parse.js";
 import { platformSource } from "../fixtures/corpus/backends.js";
 
@@ -155,7 +155,7 @@ describe("scaffoldGet — generated on every backend", () => {
     const handler = files.get("api/lib/api/sales/handlers/get_item_by_sku.ex") as string;
     expect(handler).toContain('{:error, :not_found} -> {:error, {:not_found, "not_found"}}');
     const controller = files.get(
-      "api/lib/api_web/controllers/sales_api_routes_controller.ex",
+      "api/lib/api_web/sales_api/sales_api_routes_controller.ex",
     ) as string;
     expect(controller).toContain("def respond(conn, {:error, {:not_found, detail}})");
   });
@@ -170,8 +170,8 @@ describe("scaffoldGet — generated on every backend", () => {
 
   it("python: includes the explicit router ahead of the aggregate routers", async () => {
     const main = (await generateSystemFiles(MACRO("python"))).get("api/app/main.py") as string;
-    const explicit = main.indexOf("app.include_router(sales_api_router");
-    const orders = main.indexOf("app.include_router(order_router");
+    const explicit = main.indexOf("app.include_router(sales_api_routes_router");
+    const orders = main.indexOf("app.include_router(sales_api_router");
     expect(explicit).toBeGreaterThan(-1);
     expect(orders).toBeGreaterThan(explicit);
   });

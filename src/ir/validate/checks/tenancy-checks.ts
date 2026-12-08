@@ -4,8 +4,9 @@ import {
   platformOwnsBackend,
 } from "../../../language/validators/data/platform-rules.js";
 import { foldProducersOf, foldTenancyVerdict } from "../../enrich/fold-tenancy.js";
-import type { AggregateIR, ExprIR, SystemIR, TypeIR } from "../../types/loom-ir.js";
+import type { AggregateIR, ExprIR, OperationIR, SystemIR, TypeIR } from "../../types/loom-ir.js";
 import { canonicalCreate } from "../../util/canonical-lifecycle.js";
+import { lifecycleGates } from "../../util/op-gates.js";
 import {
   contextReadsOrgAncestors,
   contextReadsOrgContext,
@@ -535,7 +536,69 @@ function validateFoldedProjectionTenancy(sys: SystemIR, diags: LoomDiagnostic[])
   }
 }
 
+/** Whether a `policy { write <Registry> requires … }` gate counts as the gate
+ *  a root-org create needs (A2; owner question Q3, recommended (b)): it runs
+ *  before every create of the registry, so it gates the root create too.
+ *  `false` admits only a `requires` on the create itself. */
+const ROOT_CREATE_GATED_BY_WRITE_RULE = true;
+
+/** A2: a create of the tenant registry that can produce a ROOT org (one with
+ *  no parent) is gated — it carries its own `requires`, or a
+ *  `write <Registry> requires …` policy gate covers it.  Ungated, any
+ *  signed-in caller (even one with no tenancy claim) founds a new tenant.  A
+ *  create that always sets `parent` from a required value makes sub-orgs only
+ *  and is not asked. */
+function validateRootCreateGated(sys: SystemIR, diags: LoomDiagnostic[]): void {
+  const tenancy = sys.tenancy;
+  if (!tenancy) return;
+  for (const mod of sys.subdomains) {
+    for (const ctx of mod.contexts) {
+      const registry = ctx.aggregates.find((a) => a.name === tenancy.registryName);
+      if (!registry || registry.isAbstract) continue;
+      const writeGated =
+        ROOT_CREATE_GATED_BY_WRITE_RULE &&
+        (ctx.policyWriteGates ?? []).some((g) => g.aggregate === registry.name);
+      if (writeGated) continue;
+      const creates = [
+        ...new Set(
+          [canonicalCreate(registry), ...(registry.creates ?? [])].filter((c) => c != null),
+        ),
+      ];
+      for (const create of creates) {
+        if (lifecycleGates(create).length > 0 || !producesRoot(create)) continue;
+        diags.push({
+          severity: "error",
+          code: "loom.tenancy-root-create-ungated",
+          message: diagMessage("loom.tenancy-root-create-ungated", {
+            registry: registry.name,
+            create: create.name,
+          }),
+          source: `${ctx.name}/${registry.name}.${create.name}`,
+          origin: create.origin ?? registry.origin,
+        });
+      }
+    }
+  }
+}
+
+/** False when the create always assigns `parent` a required value — every org
+ *  it makes has a parent.  True otherwise (no assignment, or an optional one). */
+function producesRoot(create: OperationIR): boolean {
+  const assign = create.statements.find(
+    (s) =>
+      s.kind === "assign" && s.target.segments.length === 1 && s.target.segments[0] === "parent",
+  );
+  if (assign?.kind !== "assign") return true;
+  const v = assign.value;
+  if (v.kind === "ref" && v.refKind === "param") {
+    const param = create.params.find((p) => p.name === v.name);
+    return param === undefined || param.type.kind === "optional";
+  }
+  return v.kind === "literal";
+}
+
 export function validateTenancy(sys: SystemIR, diags: LoomDiagnostic[]): void {
+  validateRootCreateGated(sys, diags);
   validateOrgContextGate(sys, diags);
   validateRegistryHosting(sys, diags);
   validateReactorAncestors(sys, diags);

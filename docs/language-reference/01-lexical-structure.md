@@ -83,17 +83,13 @@ Such a name is refused at validation with `loom.reserved-type-name`, on every pl
 
 ```ddd
 context Shop {
-  aggregate Errors with crudish { path: string }    // error: loom.reserved-type-name
-  aggregate ErrorLog with crudish { path: string }  // fine
+  aggregate Schema with crudish { path: string }    // error: loom.reserved-type-name
+  aggregate SchemaLog with crudish { path: string } // fine
   aggregate Request with crudish { path: string }   // fine: the python routes alias FastAPI's Request
 }
 ```
 
-With the refusal ignored, `aggregate Errors` on python would be written to `app/domain/errors.py`, the generated module of the domain errors, and generation stops:
-
-```text
-[generator/python/index] two producers wrote different content to the same output path "app/domain/errors.py"
-```
+With the refusal ignored, `aggregate Schema` on node would be written to `<context>/schema.ts`, the generated Drizzle schema module of its context, and generation stops with a `two producers wrote different content to the same output path` error.
 
 The table of refused names, each with its category, the targets and what binds it there, is `src/util/reserved-type-names.ts`. Its categories:
 
@@ -119,7 +115,7 @@ String, integer, decimal, boolean, `null`, plus the backtick **template string**
 
 ```ddd
 context Orders {
-  enum Currency { USD, EUR, GBP }
+  enum Region { EU, US, UK }
   aggregate Order {
     note: string = "ships in 2-3 days"   // string literal
     qty: int = 0                          // INT
@@ -132,22 +128,22 @@ context Orders {
 
 **Delimiter stripping (re-quote on emission).** `STRING.value` arrives at the compiler with its quotes already removed — `"USD"` is the 3-character string `USD`, not the 5-character `"USD"`. Anything that emits a string literal must therefore **re-quote**, by convention via `JSON.stringify` or the target's equivalent. Enum members make this visible: written bare in the source, they are emitted as re-quoted string literals in the wire/DB layer.
 
-`enum Currency { USD, EUR, GBP }` emits:
+`enum Region { EU, US, UK }` emits:
 
 ::: tabs backend
 == node
 ```ts
 // <context>/schema.ts — bare members re-quoted into a string array
-export const currencyValues = ["USD", "EUR", "GBP"] as const;
+export const regionValues = ["EU", "US", "UK"] as const;
 ```
 == dotnet
 ```csharp
-// Domain/Enums/Currency.cs — emitted as a real CLR enum, members verbatim
-public enum Currency
+// Domain/Enums/Region.cs — emitted as a real CLR enum, members verbatim
+public enum Region
 {
-    USD,
-    EUR,
-    GBP
+    EU,
+    US,
+    UK
 }
 ```
 ::: end
@@ -207,7 +203,7 @@ ui Web {
 }
 ```
 
-The `CommonSoftKeywords` set today (soft in **every** value position, hard only in its own rule): `abstract`, `action`, `against`, `aggregate`, `aggregates`, `allow`, `angular`, `api`, `app`, `apps`, `area`, `asc`, `at`, `audience`, `audited`, `auth`, `bind`, `body`, `broadcast`, `by`, `cache`, `can`, `canonical`, `capability`, `carries`, `channel`, `channels`, `channelSource`, `check`, `claims`, `clientId`, `clientSecret`, `command`, `commandHandler`, `component`, `config`, `connection`, `context`, `contexts`, `cookie`, `covers`, `criterion`, `cron`, `crossTenant`, `dataSources`, `date`, `delivery`, `deny`, `denyByDefault`, `deployable`, `desc`, `description`, `design`, `document`, `domainService`, `dotnet`, `e2e`, `elixir`, `embedded`, `enforcement`, `entitles`, `enum`, `env`, `ephemeral`, `error`, `event`, `eventLog`, `eventSourced`, `every`, `exists`, `extends`, `extern`, `favicon`, `feliz`, `filter`, `final`, `flutter`, `footer`, `framework`, `gateway`, `gathers`, `group`, `header`, `hosts`, `httpStatus`, `i18n`, `immutable`, `implements`, `implies`, `import`, `index`, `inheritanceUsing`, `instance`, `internal`, `isolationLevel`, `issuer`, `java`, `join`, `jwt`, `key`, `keyed`, `keyPrefix`, `kind`, `label`, `layout`, `link`, `literal`, `loads`, `local`, `log`, `mailer`, `main`, `managed`, `mask`, `menu`, `migration`, `mock`, `modules`, `money`, `node`, `objectStore`, `of`, `ogImage`, `oidc`, `onCreate`, `onDelete`, `onUpdate`, `opt`, `or`, `overlap`, `own`, `ownTable`, `paged`, `parent`, `payload`, `permissions`, `persistedAs`, `persistence`, `phoenixLiveView`, `platform`, `plural`, `policy`, `port`, `projection`, `provenanced`, `provider`, `published`, `python`, `query`, `queryHandler`, `queue`, `raw`, `react`, `readCommitted`, `readonly`, `readUncommitted`, `relational`, `repeatableRead`, `replica`, `repository`, `required`, `requirement`, `resource`, `response`, `retain`, `retention`, `retrieval`, `route`, `schema`, `scopes`, `secret`, `section`, `seed`, `select`, `send`, `sensitive`, `serializable`, `serves`, `service`, `sessions`, `share`, `shape`, `sharedTable`, `sidebar`, `slot`, `snapshot`, `solution`, `sort`, `source`, `sql`, `stamp`, `state`, `step`, `storage`, `store`, `subdomain`, `svelte`, `system`, `tablePrefix`, `targets`, `tenancy`, `tenant`, `testCase`, `theme`, `timerSource`, `title`, `token`, `transactional`, `ttl`, `type`, `ui`, `undo`, `urlStyle`, `use`, `user`, `valueobject`, `verifies`, `views`, `vue`, `web`, `work`, `workflow`, `workflows`, `write`. That list is pinned against the grammar by `test/language/parsing/reserved-field-name-widening.test.ts` (it had already drifted — `key` was missing). The grammar rules are the source of truth — `CommonSoftKeywords` plus the per-rule extras on `Property`, `LooseName`, `NameRefIdent`, `LValueIdent` and `MemberName` in `src/language/ddd.langium`.
+The `CommonSoftKeywords` set today (soft in **every** value position, hard only in its own rule): `abstract`, `action`, `against`, `aggregate`, `aggregates`, `allow`, `angular`, `api`, `app`, `apps`, `area`, `asc`, `at`, `audience`, `audited`, `auth`, `bind`, `body`, `broadcast`, `by`, `cache`, `can`, `canonical`, `capability`, `carries`, `channel`, `channels`, `channelSource`, `check`, `claims`, `clientId`, `clientSecret`, `command`, `commandHandler`, `component`, `config`, `connection`, `context`, `contexts`, `cookie`, `covers`, `criterion`, `cron`, `crossTenant`, `dataSources`, `date`, `delivery`, `deny`, `denyByDefault`, `deployable`, `desc`, `description`, `design`, `document`, `domainService`, `dotnet`, `e2e`, `elixir`, `embedded`, `enforcement`, `entitles`, `enum`, `env`, `ephemeral`, `error`, `event`, `eventLog`, `eventSourced`, `every`, `exists`, `extends`, `extern`, `favicon`, `feliz`, `filter`, `final`, `flutter`, `footer`, `framework`, `gateway`, `gathers`, `group`, `header`, `hosts`, `httpStatus`, `i18n`, `immutable`, `implements`, `implies`, `import`, `index`, `inheritanceUsing`, `instance`, `internal`, `isolationLevel`, `issuer`, `java`, `join`, `jwt`, `key`, `keyed`, `keyPrefix`, `kind`, `label`, `layout`, `link`, `literal`, `loads`, `local`, `log`, `mailer`, `main`, `managed`, `mask`, `menu`, `migration`, `mock`, `modules`, `money`, `node`, `objectStore`, `of`, `ogImage`, `oidc`, `onCreate`, `onDelete`, `onUpdate`, `opt`, `or`, `overlap`, `own`, `ownTable`, `paged`, `parent`, `payload`, `permissions`, `persistedAs`, `persistence`, `phoenixLiveView`, `platform`, `plural`, `policy`, `port`, `projection`, `provenanced`, `provider`, `published`, `python`, `query`, `queryHandler`, `queue`, `raw`, `react`, `readCommitted`, `readonly`, `readUncommitted`, `relational`, `repeatableRead`, `replica`, `repository`, `required`, `requirement`, `resource`, `response`, `retain`, `retention`, `retrieval`, `route`, `schema`, `scopes`, `secret`, `section`, `seed`, `select`, `send`, `sensitive`, `sensitivity`, `serializable`, `serves`, `service`, `sessions`, `share`, `shape`, `sharedTable`, `sidebar`, `slot`, `snapshot`, `solution`, `sort`, `source`, `sql`, `stamp`, `state`, `step`, `storage`, `store`, `subdomain`, `svelte`, `system`, `tablePrefix`, `targets`, `tenancy`, `tenant`, `testCase`, `theme`, `timerSource`, `title`, `token`, `transactional`, `ttl`, `type`, `ui`, `undo`, `urlStyle`, `use`, `user`, `valueobject`, `verifies`, `views`, `vue`, `web`, `work`, `workflow`, `workflows`, `write`. That list is pinned against the grammar by `test/language/parsing/reserved-field-name-widening.test.ts` (it had already drifted — `key` was missing). The grammar rules are the source of truth — `CommonSoftKeywords` plus the per-rule extras on `Property`, `LooseName`, `NameRefIdent`, `LValueIdent` and `MemberName` in `src/language/ddd.langium`.
 
 No generated tab: soft-keyword admission is a parse-time concern; the resulting field/enum/declaration emits exactly as its non-keyword-named sibling would.
 
@@ -226,17 +222,17 @@ system Shop {
 ```
 
 ```ddd
-// shared/money.ddd — declared at model root: ambient across the whole project
-valueobject Money { amount: decimal, currency: string }
-enum Currency { USD, EUR, GBP }
+// shared/quantity.ddd — declared at model root: ambient across the whole project
+valueobject Quantity { amount: decimal, unit: string }
+enum Region { EU, US, UK }
 ```
 
 ```ddd
 // orders.ddd
 context Orders {
   aggregate Order {
-    total: Money         // root-level Money resolves here, across files
-    currency: Currency
+    stock: Quantity      // root-level Quantity resolves here, across files
+    region: Region
   }
 }
 ```

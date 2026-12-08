@@ -19,7 +19,8 @@
 // project building on all five (tsc / ruff + mypy --strict / dotnet build
 // /warnaserror / gradle -Werror / mix compile --warnings-as-errors).
 import { describe, expect, it } from "vitest";
-import { generateSystemFiles } from "../_helpers/generate.js";
+import { generateSystemFilesPyRoles as generateSystemFiles } from "../_helpers/generate.js";
+import { pyFunction } from "../_helpers/python-layout.js";
 import { platformSource } from "../fixtures/corpus/backends.js";
 
 const USER_HANDLERS = `
@@ -91,8 +92,13 @@ function fileEndingWith(m: Map<string, string>, suffix: string): string {
 /** The control handler's file is byte-identical whether or not the model
  *  also declares principal-reading handlers. */
 async function expectPlainUnchanged(platform: string, suffix: string): Promise<void> {
-  const withUser = fileEndingWith(await generateSystemFiles(handWritten(platform)), suffix);
-  const without = fileEndingWith(await generateSystemFiles(handWritten(platform, false)), suffix);
+  // A python handler shares its context's `service.py` with the others.
+  const only = (text: string): string =>
+    platform === "python" ? pyFunction(text, suffix.split("/").pop()!.replace(/\.py$/, "")) : text;
+  const withUser = only(fileEndingWith(await generateSystemFiles(handWritten(platform)), suffix));
+  const without = only(
+    fileEndingWith(await generateSystemFiles(handWritten(platform, false)), suffix),
+  );
   expect(withUser).toBe(without);
   expect(withUser).not.toMatch(/current_?user/i);
 }
@@ -182,7 +188,7 @@ describe("a routed handler that reads currentUser binds it", () => {
         "def run(params, current_user \\\\ nil) when is_map(params) do",
       );
     }
-    const ctl = fileEndingWith(files, "controllers/api_routes_controller.ex");
+    const ctl = fileEndingWith(files, "/api_routes_controller.ex");
     expect(ctl).toContain(
       "Handlers.FindForAgent.run(params, Map.get(conn.assigns, :current_user))",
     );
@@ -231,7 +237,7 @@ system Ten {
     );
     // The route sends the query record to the dispatch entry with the actor,
     // which hands both to the handler.
-    expect(fileEndingWith(files, "controllers/orders_api_routes_controller.ex")).toContain(
+    expect(fileEndingWith(files, "/orders_api_routes_controller.ex")).toContain(
       "Dispatch.get_order_by_code_query(params, Map.get(conn.assigns, :current_user))",
     );
     expect(fileEndingWith(files, "orders/dispatch.ex")).toContain(

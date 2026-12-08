@@ -3,6 +3,7 @@ import * as path from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../../_helpers/generate.js";
+import { pyFile } from "../../_helpers/python-layout.js";
 
 // ---------------------------------------------------------------------------
 // Python backend — per-operation `audited` (audit-and-logging.md), the port
@@ -32,7 +33,7 @@ async function build(): Promise<Map<string, string>> {
 
 describe("python per-operation audit runtime", () => {
   it("emits the AuditRecordRow history model in app/db/audit.py", async () => {
-    const f = (await build()).get("api/app/db/audit.py")!;
+    const f = pyFile(await build(), "api/app/db/audit.py")!;
     expect(f).toContain("class AuditRecordRow(Base):");
     expect(f).toContain('__tablename__ = "audit_records"');
     expect(f).toContain('Index("audit_records_target_idx", "target_type", "target_id")');
@@ -48,9 +49,11 @@ describe("python per-operation audit runtime", () => {
   });
 
   it("emits the record_audit repository helper staged in the request session", async () => {
-    const f = (await build()).get("api/app/db/repositories/order_repository.py")!;
-    expect(f).toContain("from app.db.audit import AuditRecordRow");
-    expect(f).toContain("from app.obs.log import correlation_id, log, parent_id, scope_id");
+    const f = pyFile(await build(), "api/app/db/repositories/order_repository.py")!;
+    expect(f).toContain("from app.platform.db.audit import AuditRecordRow");
+    expect(f).toContain(
+      "from app.platform.obs.log import correlation_id, log, parent_id, scope_id",
+    );
     expect(f).toContain("async def record_audit(");
     expect(f).toContain("self._session.add(");
     expect(f).toContain("AuditRecordRow(");
@@ -67,7 +70,7 @@ describe("python per-operation audit runtime", () => {
   });
 
   it("captures before/after around the mutation and records it in the route", async () => {
-    const f = (await build()).get("api/app/http/order_routes.py")!;
+    const f = pyFile(await build(), "api/app/http/order_routes.py")!;
     // cancel() is a void op → before BEFORE the call, after AFTER save.
     const beforeAt = f.indexOf("__before = repo.to_wire(found)");
     const callAt = f.indexOf("found.cancel(", beforeAt);
@@ -89,7 +92,7 @@ describe("python per-operation audit runtime", () => {
   });
 
   it("never returns the audit record on the operation response", async () => {
-    const f = (await build()).get("api/app/http/order_routes.py")!;
+    const f = pyFile(await build(), "api/app/http/order_routes.py")!;
     // The void audited op still returns the 204 Response, not the record.
     expect(f).toContain("return Response(status_code=204)");
     expect(f).not.toContain("return __after");

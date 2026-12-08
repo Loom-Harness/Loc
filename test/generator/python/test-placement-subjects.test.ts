@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../../_helpers/index.js";
+import { pyFile } from "../../_helpers/python-layout.js";
 
 // ---------------------------------------------------------------------------
 // Python value-object + domain-service unit-test emission (test-placement.md,
@@ -11,11 +12,11 @@ import { generateSystemFiles } from "../../_helpers/index.js";
 const SRC = `
 system Shop {
   subdomain Sales { context Orders {
-    valueobject Money {
+    valueobject Cost {
       amount: decimal  currency: string  invariant amount >= 0.0
-      test "rejects negative" { expect(Money { amount: -1.0, currency: "USD" }).toThrow() }
+      test "rejects negative" { expect(Cost { amount: -1.0, currency: "USD" }).toThrow() }
     }
-    aggregate Order { code: string  total: Money }
+    aggregate Order { code: string  total: Cost }
     domainService Pricing {
       operation withTax(base: decimal): decimal { return base * 1.1 }
       test "adds ten percent" { expect(Pricing.withTax(100.0)).toBe(110.0) }
@@ -29,14 +30,14 @@ system Shop {
 }`;
 
 const get = (files: Map<string, string>, suffix: string): string | undefined =>
-  [...files.entries()].find(([p]) => p.endsWith(suffix))?.[1];
+  pyFile(files, suffix);
 
 describe("python: value-object + domain-service unit tests", () => {
-  it("emits tests/test_money.py importing the VO", async () => {
+  it("emits tests/test_cost.py importing the VO", async () => {
     const files = await generateSystemFiles(SRC);
-    const vo = get(files, "tests/test_money.py");
-    expect(vo, "test_money.py").toBeDefined();
-    expect(vo).toContain("from app.domain.value_objects import Money");
+    const vo = get(files, "tests/test_cost.py");
+    expect(vo, "test_cost.py").toBeDefined();
+    expect(vo).toMatch(/from app\.\w+\.(?:contracts|domain) import [^\n]*\bCost\b/);
     expect(vo).toContain("def test_rejects_negative(_title: str)");
   });
 
@@ -44,7 +45,7 @@ describe("python: value-object + domain-service unit tests", () => {
     const files = await generateSystemFiles(SRC);
     const svc = get(files, "tests/test_pricing.py");
     expect(svc, "test_pricing.py").toBeDefined();
-    expect(svc).toContain("from app.domain.services.pricing import with_tax");
+    expect(svc).toMatch(/from app\.\w+\.domain import [^\n]*\bwith_tax\b/);
     expect(svc).toContain("with_tax(100.0)");
   });
 });

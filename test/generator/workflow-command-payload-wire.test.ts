@@ -34,7 +34,7 @@
 // Keeping the workflow stateless keeps the two concerns from overlapping.
 
 import { describe, expect, it } from "vitest";
-import { generateSystemFiles } from "../_helpers/index.js";
+import { generateSystemFilesPyRoles as generateSystemFiles } from "../_helpers/index.js";
 import { javaRequiredSets } from "../_helpers/java-openapi-annotations.js";
 import { platformSource } from "../fixtures/corpus/backends.js";
 
@@ -198,10 +198,12 @@ describe("a command-typed workflow create param carries a wire type (#2864 D7/T2
   });
 
   it("elixir: the referenced schema module is emitted", async () => {
-    expect(await fileNames("elixir")).toContain("d/lib/d_web/api/schemas/file_claim_response.ex");
+    expect(
+      (await fileNames("elixir")).some((n) => n.endsWith("/schemas/file_claim_response.ex")),
+    ).toBe(true);
     const out = await allFiles("elixir");
-    expect(out).toContain(`defmodule DWeb.Api.Schemas.FileClaimResponse do`);
-    expect(out).toContain(`c: DWeb.Api.Schemas.FileClaimResponse`);
+    expect(out).toContain(`defmodule DWeb.ClaimsApi.Schemas.FileClaimResponse do`);
+    expect(out).toContain(`c: DWeb.ClaimsApi.Schemas.FileClaimResponse`);
   });
 
   it("all five publish the SAME OpenAPI component name for the payload", async () => {
@@ -282,7 +284,7 @@ describe("a value object reached only through a payload param still resolves", (
 
   it("python: the VO wire model is imported and the domain VO constructed", async () => {
     const out = await voFieldFiles("python");
-    expect(out).toContain(`from app.http.wire_models import Money2 as Money2Model`);
+    expect(out).toMatch(/from app\.\w+\.schemas import Money2 as Money2Model/);
     expect(out).toContain(`    total: Money2Model`);
     expect(out).toContain(`c = FileClaim(Money2(body.c.total.amount, body.c.total.currency))`);
   });
@@ -290,7 +292,7 @@ describe("a value object reached only through a payload param still resolves", (
   it("elixir: both schema modules are emitted", async () => {
     const files = await generateSystemFiles(voFieldSystem("elixir"));
     const names = [...files.keys()];
-    expect(names).toContain("d/lib/d_web/api/schemas/file_claim_response.ex");
-    expect(names).toContain("d/lib/d_web/api/schemas/money2.ex");
+    expect(names.some((n) => n.endsWith("/schemas/file_claim_response.ex"))).toBe(true);
+    expect(names).toContain("d/lib/d_web/platform/schemas/money2.ex");
   });
 });

@@ -18,7 +18,7 @@
 // merely that some method exists.
 
 import { describe, expect, it } from "vitest";
-import { generateSystemFiles } from "../_helpers/generate.js";
+import { generateSystemFilesPyRoles as generateSystemFiles } from "../_helpers/generate.js";
 import { platformSource } from "../fixtures/corpus/backends.js";
 
 /** All four saving shapes side by side under `policy { deny write on … }` —
@@ -52,6 +52,7 @@ const denySystem = (platform: string) => `
           deny write on Emb
           deny write on Es
         }
+        policy { write Org requires currentUser.isSystem }
       }
     }
     api ShapesApi from S

@@ -32,6 +32,7 @@ system R {
       repository Invoices for Invoice { }
       repository Plans for Plan { }
       repository Payments for Payment { }
+      policy { write Org requires currentUser.isSystem }
     }
     context Other {
       aggregate Claim with tenantOwned, crudish { invoice: Main.Invoice id }

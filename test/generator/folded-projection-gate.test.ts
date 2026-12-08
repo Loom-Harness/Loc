@@ -22,7 +22,7 @@
 // unconditionally would satisfy every positive assertion.
 
 import { describe, expect, it } from "vitest";
-import { generateSystemFiles } from "../_helpers/index.js";
+import { generateSystemFilesPyRoles as generateSystemFiles } from "../_helpers/index.js";
 import { platformSource } from "../fixtures/corpus/backends.js";
 
 const system = (platform: string, gate: string) => `system Shop {
@@ -128,14 +128,14 @@ const BACKENDS = [
   },
   {
     name: "elixir",
-    file: "controllers/projections_controller.ex",
+    file: "/projections_controller.ex",
     guard: '"Forbidden: projection OrderBook"',
     list: { at: "def order_book_index(", read: "ProjectionReads.order_book_rows(" },
     byKey: { at: "def order_book_show(", read: "ProjectionReads.order_book_row(" },
     reader: {
       file: "orders/projection_reads.ex",
-      list: "Records.all(",
-      byKey: "Records.get(",
+      list: "RepoRecords.all(",
+      byKey: "RepoRecords.get(",
     },
   },
 ] as const;

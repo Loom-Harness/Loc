@@ -119,7 +119,7 @@ const BACKENDS: BackendCensus[] = [
       },
       {
         file: "src/platform/hono/shared/projection-builder.ts",
-        contains: "new ${TS.Decimal}(${cur} ?? 0).${verb}(${value}).toString()",
+        contains: "new ${TS.Decimal}(${cur} ?? 0).${verb}(${value})",
         reason:
           "projection-state ACCUMULATE (read-modify-WRITE of persisted state) — not one of the five read boundaries; handed off, see https://github.com/Loom-Harness/Loc/blob/cadbe3ba12fb833565704cb9d628c8f41b2090a8/docs/new-plan/waves/handoffs/wave-2-numeric-codec.md",
       },
@@ -177,7 +177,7 @@ const BACKENDS: BackendCensus[] = [
       },
       {
         file: "src/generator/java/render-expr.ts",
-        contains: '`${recv}.setScale(${args[0] ?? "0"}, java.math.RoundingMode.HALF_UP)`,',
+        contains: '`${recv}.setScale(${args[0] ?? "0"}, java.math.RoundingMode.HALF_EVEN)`,',
         reason:
           "ExprTarget decimal/money .round() stdlib intrinsic (user-invoked DSL operation), not a read boundary",
       },
@@ -269,14 +269,14 @@ const BACKENDS: BackendCensus[] = [
       {
         file: "src/generator/elixir/render-expr.ts",
         contains:
-          '"decimal.round": (recv, args) => `Decimal.round(${recv}, ${args[0] ?? "0"}, :half_up)`,',
+          '"decimal.round": (recv, args) => `Decimal.round(${recv}, ${args[0] ?? "0"}, :half_even)`,',
         reason:
           "ExprTarget decimal.round() stdlib intrinsic (user-invoked DSL operation), not a read boundary",
       },
       {
         file: "src/generator/elixir/render-expr.ts",
         contains:
-          '"money.round": (recv, args) => `Decimal.round(${recv}, ${args[0] ?? "0"}, :half_up)`,',
+          '"money.round": (recv, args) => `Decimal.round(${recv}, ${args[0] ?? "0"}, :half_even)`,',
         reason: "ExprTarget money.round() stdlib intrinsic, not a read boundary",
       },
       {

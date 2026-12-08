@@ -9,7 +9,7 @@
 // `dotnet/explicit-handlers.test.ts`.)
 import { describe, expect, it } from "vitest";
 import { elixirDocumentedOperations } from "../_helpers/elixir-openapi-ops.js";
-import { generateSystemFiles } from "../_helpers/generate.js";
+import { generateSystemFilesPyRoles as generateSystemFiles } from "../_helpers/generate.js";
 import { javaDocumentedRoutes } from "../_helpers/java-openapi-annotations.js";
 import { platformSource } from "../fixtures/corpus/backends.js";
 
@@ -49,7 +49,7 @@ describe("routed read — the OpenAPI contract every backend declares", () => {
     expect(routes).toContain('200: {"model": OrderResponse, "description": "OK"}');
     expect(routes).not.toContain('400: {"model": ProblemDetails');
     expect(routes).toContain('404: {"model": ProblemDetails');
-    expect(routes).toContain("from app.http.order_routes import OrderResponse");
+    expect(routes).toMatch(/from app\.\w+\.orders import [^\n]*\bOrderResponse\b/);
   });
 
   it("java: the contract customizer pins the 200 body and the error set", async () => {
@@ -67,7 +67,7 @@ describe("routed read — the OpenAPI contract every backend declares", () => {
     expect(item, "routed action declares no operation").not.toBe("");
     expect(item).toContain('operation_id: "getOrderByCode"');
     expect(item).toContain("name: :code, in: :query, required: true");
-    expect(item).toMatch(/schema: \w+Web\.Api\.Schemas\.OrderResponse\}/);
+    expect(item).toMatch(/schema: \w+Web\.A\.Schemas\.OrderResponse\}/);
     expect(item).not.toMatch(/400 => %OpenApiSpex\.Response/);
     expect(item).toMatch(/404 => %OpenApiSpex\.Response/);
   });

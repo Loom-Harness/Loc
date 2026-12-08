@@ -23,7 +23,7 @@
 import { describe, expect, it } from "vitest";
 import { inlineDapperScope } from "../_helpers/dapper-scope.js";
 import { inlineDrizzleScope } from "../_helpers/drizzle-scope.js";
-import { generateSystemFiles } from "../_helpers/generate.js";
+import { generateSystemFilesPyRoles as generateSystemFiles } from "../_helpers/generate.js";
 import { platformSource } from "../fixtures/corpus/backends.js";
 
 /** `softDeletable` contributes a NON-principal filter (`!this.isDeleted`). */
@@ -90,6 +90,7 @@ const tenancySystem = (platform: string) => `
           from Order as o ignoring *
           select total = count()
         }
+        policy { write Org requires currentUser.isSystem }
       }
     }
     api SalesApi from Sales

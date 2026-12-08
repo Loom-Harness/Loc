@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../../_helpers/generate.js";
+import { pyFile } from "../../_helpers/python-layout.js";
 import { platformSource } from "../../fixtures/corpus/backends.js";
 
 // ---------------------------------------------------------------------------
@@ -77,8 +78,7 @@ async function generate(src: string): Promise<Map<string, string>> {
   return generateSystemFiles(src);
 }
 
-const get = (files: Map<string, string>, suffix: string): string =>
-  files.get([...files.keys()].find((k) => k.endsWith(suffix)) ?? "") ?? "";
+const get = (files: Map<string, string>, suffix: string): string => pyFile(files, suffix) ?? "";
 
 describe("realtime SSE wire — Python (delivery: broadcast)", () => {
   it("emits app/realtime.py with the router, the serializer, and the tee", async () => {
@@ -97,7 +97,7 @@ describe("realtime SSE wire — Python (delivery: broadcast)", () => {
     // camelCase JSON with the `type` tag; branded-str ids + StrEnum are wire-safe,
     // and a datetime is the RS-38 wire instant (`Codec` ruling 4).
     expect(rt).toContain('{"type": "OrderPlaced", "order": event.order, "at": iso(event.at)}');
-    expect(rt).toContain("from app.db.wire import iso");
+    expect(rt).toContain("from app.platform.db.wire import iso");
 
     // (c) The tee wraps the in-process dispatcher in make_dispatcher.
     expect(rt).toContain("class RealtimeDispatcher:");
@@ -110,7 +110,7 @@ describe("realtime SSE wire — Python (delivery: broadcast)", () => {
       "return PostCommitDispatcher(RealtimeDispatcher(InProcessDispatcher(session, isolate=True)))",
     );
     const main = get(files, "app/main.py");
-    expect(main).toContain("from app.realtime import realtime_router");
+    expect(main).toContain("from app.host.realtime import realtime_router");
     expect(main).toContain('app.include_router(realtime_router, prefix="/api")');
   });
 
@@ -145,6 +145,7 @@ system TenantShop {
     }
     context Accounts {
       aggregate Organization with crudish { name: string }
+      policy { write Organization requires currentUser.isSystem }
     }
   }
   api FulfillmentApi from Core
@@ -171,7 +172,7 @@ describe("realtime rooms — Python (tenant-scoped delivery)", () => {
     expect(rt).toContain('TENANT_SCOPED_EVENT_TYPES: frozenset[str] = frozenset({"OrderPlaced"})');
     // Per-tenant rooms + the tenant-key helper off the principal.
     expect(rt).toContain("_rooms: dict[str, set[asyncio.Queue[str]]] = {}");
-    expect(rt).toContain("from app.auth.user import User, current_user");
+    expect(rt).toContain("from app.platform.auth.user import User, current_user");
     expect(rt).toContain(
       "return None if user is None or user.tenant_id is None else str(user.tenant_id)",
     );

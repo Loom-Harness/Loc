@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../../_helpers/generate.js";
+import { pyFile, pyHas } from "../../_helpers/python-layout.js";
 
 // ---------------------------------------------------------------------------
 // Python backend — File upload/download (M-T1.2 slice 2a).  A `File` field
@@ -48,7 +49,7 @@ async function build(src = SRC): Promise<Map<string, string>> {
 describe("python File upload (slice 2a)", () => {
   it("emits the shared FileRef TypedDict", async () => {
     const files = await build();
-    const model = files.get("api/app/domain/file_ref.py")!;
+    const model = pyFile(files, "api/app/domain/file_ref.py")!;
     expect(model).toContain("class FileRef(TypedDict):");
     expect(model).toContain("url: str");
     expect(model).toContain("key: str");
@@ -57,23 +58,23 @@ describe("python File upload (slice 2a)", () => {
   });
 
   it("the domain aggregate types the File field as FileRef and imports it", async () => {
-    const doc = (await build()).get("api/app/domain/doc.py")!;
-    expect(doc).toContain("from app.domain.file_ref import FileRef");
+    const doc = pyFile(await build(), "api/app/domain/doc.py")!;
+    expect(doc).toContain("from app.kernel.file_ref import FileRef");
     expect(doc).toContain("blob: FileRef");
   });
 
   it("the schema maps the File field to a JSONB column typed FileRef", async () => {
-    const schema = (await build()).get("api/app/db/schema.py")!;
-    expect(schema).toContain("from app.domain.file_ref import FileRef");
+    const schema = pyFile(await build(), "api/app/db/schema.py")!;
+    expect(schema).toContain("from app.kernel.file_ref import FileRef");
     expect(schema).toContain("blob: Mapped[FileRef] = mapped_column(JSONB)");
   });
 
   it("emits root /files upload + download routes over the objectStore bytes adapter", async () => {
     const files = await build();
-    const routes = files.get("api/app/http/files_routes.py")!;
+    const routes = pyFile(files, "api/app/http/files_routes.py")!;
     expect(routes).toContain('router = APIRouter(prefix="/files"');
     expect(routes).toContain(
-      "from app.resources.local_disk import doc_files_get_bytes, doc_files_put_bytes",
+      "from app.platform.resources.local_disk import doc_files_get_bytes, doc_files_put_bytes",
     );
     expect(routes).toContain("async def upload_file(file: UploadFile | None = None) -> Response:");
     expect(routes).toContain("await doc_files_put_bytes(key, body, content_type)");
@@ -84,15 +85,15 @@ describe("python File upload (slice 2a)", () => {
   });
 
   it("mounts the files router at the root (no /api prefix), matching Hono + the client", async () => {
-    const main = (await build()).get("api/app/main.py")!;
-    expect(main).toContain("from app.http.files_routes import router as files_router");
+    const main = pyFile(await build(), "api/app/main.py")!;
+    expect(main).toContain("from app.host.files_routes import router as files_router");
     // Root mount — no `prefix=` kwarg (aggregate routers get prefix="/api").
     expect(main).toContain("app.include_router(files_router)");
     expect(main).not.toContain('app.include_router(files_router, prefix="/api")');
   });
 
   it("the localDisk adapter emits dependency-free bytes verbs + JSON parity verbs", async () => {
-    const disk = (await build()).get("api/app/resources/local_disk.py")!;
+    const disk = pyFile(await build(), "api/app/resources/local_disk.py")!;
     expect(disk).toContain("from pathlib import Path");
     expect(disk).toContain(
       "async def doc_files_put_bytes(key: str, body: bytes, content_type: str) -> None:",
@@ -105,7 +106,7 @@ describe("python File upload (slice 2a)", () => {
 
   it("the s3 adapter gains raw-bytes verbs alongside the JSON verbs", async () => {
     const s3src = SRC.replace("type: localDisk", 'type: s3, config: { bucket: "docs" }');
-    const s3 = (await build(s3src)).get("api/app/resources/s3.py")!;
+    const s3 = pyFile(await build(s3src), "api/app/resources/s3.py")!;
     expect(s3).toContain(
       "async def doc_files_put_bytes(key: str, body: bytes, content_type: str) -> None:",
     );
@@ -119,8 +120,8 @@ describe("python File upload (slice 2a)", () => {
       .replace("  resource docFiles { for: Docs, kind: objectStore, use: disk }\n", "")
       .replace("dataSources: [docState, docFiles]", "dataSources: [docState]");
     const files = await build(plain);
-    expect(files.has("api/app/http/files_routes.py")).toBe(false);
-    expect(files.has("api/app/domain/file_ref.py")).toBe(false);
-    expect(files.get("api/app/main.py")!).not.toContain("files_router");
+    expect(pyHas(files, "api/app/http/files_routes.py")).toBe(false);
+    expect(pyHas(files, "api/app/domain/file_ref.py")).toBe(false);
+    expect(pyFile(files, "api/app/main.py")!).not.toContain("files_router");
   });
 });

@@ -21,6 +21,12 @@ import { FILE_REF_MEMBERS } from "../../util/file-ref.js";
 import { isIntrinsicMatcher } from "../../util/intrinsic-matchers.js";
 import { intrinsicFor, intrinsicReturnType, isIntrinsicName } from "../../util/intrinsics.js";
 import {
+  isMoneyName,
+  MONEY_SCALARS,
+  type MoneyOperand,
+  moneyOp,
+} from "../../util/money-algebra.js";
+import {
   camelId,
   opCreate,
   opDestroy,
@@ -36,6 +42,7 @@ import {
   PRINCIPAL_IS_SYSTEM,
   PRINCIPAL_OPERATING_ANCESTORS,
   PRINCIPAL_OPERATING_ORG,
+  PRINCIPAL_ROLE,
 } from "../../util/principal.js";
 import { PROVENANCE_LINEAGE_FIELD } from "../../util/provenance-carrier.js";
 import { QUEUE_STATS_TYPE } from "../../util/queue-stats.js";
@@ -2122,6 +2129,8 @@ export class Elaborator {
         }
         // `currentUser.isSystem` — the built-in system-principal flag (ruling D1).
         if (name === PRINCIPAL_IS_SYSTEM) return Ty.prim("bool");
+        // The membership role is a string whether or not `user { }` declares it.
+        if (name === PRINCIPAL_ROLE && this.index.hasTenantMembership()) return Ty.prim("string");
         const f = shape.ref?.fields.find((x) => x.name === name);
         return f ? this.resolveType(f.type, scope) : Ty.unknown("unresolved-member");
       }
@@ -2559,6 +2568,9 @@ function sameType(a: Ty, b: Ty): boolean {
 function arithmetic(a: Ty, b: Ty, op: string): Ty {
   if (a.kind === "unknown") return a;
   if (b.kind === "unknown") return b;
+  const mop = moneyOp(moneyOperand(a), op, moneyOperand(b));
+  if (mop === "ill-typed") return Ty.unknown("ill-typed-operands");
+  if (mop) return mop.result === "money" ? (a.kind === "valueobject" ? a : b) : Ty.prim(mop.result);
   if (op === "+") {
     const aStr = isPrim(a, "string");
     const bStr = isPrim(b, "string");
@@ -2599,6 +2611,13 @@ function arithmetic(a: Ty, b: Ty, op: string): Ty {
     return Ty.prim(w as PrimitiveName);
   }
   return Ty.unknown("ill-typed-operands");
+}
+
+/** A typed operand's place in the Money algebra (`src/util/money-algebra.ts`). */
+function moneyOperand(t: Ty): MoneyOperand {
+  if (t.kind === "valueobject" && isMoneyName(t.name)) return "money";
+  if (t.kind === "primitive" && MONEY_SCALARS.has(t.name)) return "scalar";
+  return "other";
 }
 
 function stringifiable(t: Ty): boolean {

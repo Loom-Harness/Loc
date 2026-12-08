@@ -11,7 +11,7 @@ describe("parsing — domainService declaration", () => {
   it("parses a multi-operation service with cross-aggregate params + or-union return", async () => {
     const { model, errors } = await parseString(`
       context Sales {
-        valueobject Money { amount: decimal }
+        valueobject Cost { amount: decimal }
         error CouponExpired { code: string }
         aggregate Customer { tier: string }
         aggregate Cart { subtotal: money }

@@ -44,7 +44,7 @@ import { validateLoomModel } from "../../src/ir/validate/validate.js";
 import { toLoomModel } from "../_helpers/ir.js";
 import { parseString } from "../_helpers/parse.js";
 import type { Backend } from "../fixtures/corpus/backends.js";
-import { generateCorpusCase } from "../fixtures/corpus/harness.js";
+import { generateCorpusCasePyRoles as generateCorpusCase } from "../fixtures/corpus/harness.js";
 
 const FEATURE = "lifecycle-guard";
 
@@ -310,7 +310,7 @@ const SPECS: Record<Backend, BackendSpec> = {
       );
       // The CONTROLLER's job is now to thread the principal and answer the typed
       // denial — not to hold the gate.
-      const controller = read(files, "controllers/shipment_controller.ex");
+      const controller = read(files, "/shipment_controller.ex");
       expect(controller).toContain("Warehouse.create_shipment(params, current_user)");
       expect(controller).toContain("Warehouse.delete_shipment(record, current_user)");
       expect(controller).toContain("{:error, {:forbidden, detail}} ->");

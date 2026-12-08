@@ -35,6 +35,7 @@ import { pyRef } from "../_imports/python.js";
 import { renderTypeWith, type TypeTarget } from "../_type/target.js";
 import { PY_CALENDAR_DATE } from "./emit/calendar-date.js";
 import { numericHelper } from "./emit/numeric.js";
+import { PYM, vDomainService, vRepo } from "./layout.js";
 import { PY, pyIdType, pyNewId, pyVoOrEnum } from "./py-symbols.js";
 
 // ---------------------------------------------------------------------------
@@ -125,7 +126,7 @@ const PY_TARGET: ExprTarget<PyRenderContext> = {
     // Written through its import marker: the module that renders the call
     // imports the function (M-T9.84 — replaces the domainServiceImportLines
     // mirror walks).
-    return `${pyRef(`app.domain.services.${snake(serviceRef.service)}`, snake(serviceRef.op))}(${args.join(", ")})`;
+    return `${pyRef(vDomainService(serviceRef.service), snake(serviceRef.op))}(${args.join(", ")})`;
   },
   lambda(param, body) {
     const p = escapePythonIdent(snake(param));
@@ -219,11 +220,8 @@ const NOT_NONE = " is not None)";
 
 /** The awaited synthesized-find call behind an in-app `exists`. */
 function existsReadCall(e: ExistsReadNode, args: readonly string[]): string {
-  const repo = pyRef(
-    `app.db.repositories.${snake(e.aggregate)}_repository`,
-    `${e.aggregate}Repository`,
-  );
-  const events = pyRef("app.domain.events", "NoopDomainEventDispatcher");
+  const repo = pyRef(vRepo(e.aggregate), `${e.aggregate}Repository`);
+  const events = pyRef(PYM.events, "NoopDomainEventDispatcher");
   return `(await ${repo}(session, ${events}()).${snake(e.read.find)}(${args.join(", ")}))`;
 }
 
@@ -464,7 +462,7 @@ export const PY_INTRINSIC_RENDERERS: Record<string, (recv: string, args: string[
   // `int(a / b)` would round-trip through a float — exact only below 2**53, and
   // Python's ints are arbitrary precision, so the loss is real and silent.  `//`
   // is exact but FLOORS, which disagrees with java/.NET/elixir/node on negative
-  // operands.  `trunc_div` (app/domain/numeric.py, imported where it is
+  // operands.  `trunc_div` (app/kernel/numeric.py, imported where it is
   // used) is both exact and truncating — the intrinsic's whole
   // contract is a deterministic cross-backend truncating division.
   "int.divTrunc": (recv, args) => `${numericHelper("trunc_div")}(${recv}, ${args[0]})`,
@@ -477,20 +475,19 @@ export const PY_INTRINSIC_RENDERERS: Record<string, (recv: string, args: string[
   "long.max": (recv, args) => `max(${recv}, ${args[0]})`,
   "decimal.max": (recv, args) => `max(${recv}, ${args[0]})`,
   "money.max": (recv, args) => `max(${recv}, ${args[0]})`,
-  // `round(places?)` is HALF-AWAY-FROM-ZERO by catalogue contract — Python's
-  // builtin round() is banker's (half-even), so it must NOT appear here.
+  // `round(places?)` is HALF-EVEN by catalogue contract, on the exact decimal
+  // value — Python's builtin round() works on the binary float, so it must NOT
+  // appear here.
   // `decimal` is a `float` in the domain, but rounding is decimal ARITHMETIC
   // (RS-37): the float path (`floor(|x|·10^p + 0.5)`) rounded a tie the double
-  // cannot represent DOWN — `1.005` is 1.00499… in binary, so `1.005.round(2)`
-  // answered `1.0` where the decimal-typed backends answer `1.01`.  Quantize
-  // the shortest-repr `Decimal` half-away-from-zero (`ROUND_HALF_UP` is
-  // away-from-zero in Python's decimal module) and narrow back to `float`.
+  // cannot represent — `1.005` is 1.00499… in binary.  Quantize the
+  // shortest-repr `Decimal` half-even and narrow back to `float`.
   "decimal.round": (recv, args) =>
-    `float(${PY.Decimal}(str(${recv})).quantize(${PY.Decimal}(1).scaleb(-(${args[0] ?? "0"})), rounding="ROUND_HALF_UP"))`,
-  // Decimal path: quantize to 10^-places with the explicit ROUND_HALF_UP mode
-  // (Decimal's own default is context-dependent half-even).  Stays Decimal.
+    `float(${PY.Decimal}(str(${recv})).quantize(${PY.Decimal}(1).scaleb(-(${args[0] ?? "0"})), rounding="ROUND_HALF_EVEN"))`,
+  // Decimal path: quantize to 10^-places with the explicit ROUND_HALF_EVEN
+  // mode (never the ambient context's).  Stays Decimal.
   "money.round": (recv, args) =>
-    `${recv}.quantize(${PY.Decimal}(1).scaleb(-(${args[0] ?? "0"})), rounding="ROUND_HALF_UP")`,
+    `${recv}.quantize(${PY.Decimal}(1).scaleb(-(${args[0] ?? "0"})), rounding="ROUND_HALF_EVEN")`,
   // floor/ceil KEEP the receiver type (catalogue contract): float-wrapped on
   // the float-backed decimal (math.floor/ceil return int), to_integral_value
   // on money so the result stays Decimal.
@@ -700,7 +697,7 @@ function renderCall(args: string[], e: CallExpr, ctx: PyRenderContext): string {
       return `${ctx.thisName}.${prefix}${pythonIdent(e.name)}(${argList})`;
     }
     case "remote-api-op": {
-      // A typed in-system call (M-T4.8).  `app/resources/api_clients.py`
+      // A typed in-system call (M-T4.8).  `app/platform/resources/api_clients.py`
       // exports one `<resource>_<operation_id>` per operation the callee
       // exposes; awaited inline like `resource-op`.
       const op = e.remoteApiOp!;
@@ -728,7 +725,7 @@ function renderCall(args: string[], e: CallExpr, ctx: PyRenderContext): string {
       // Written through its import marker — every calling module imports the
       // function it spells (M-T9.84; the hoisted-gate import hole F2-CB-C7 was
       // this call missing from a hand walk).
-      const fn = pyRef(`app.domain.services.${snake(ref.service)}`, snake(ref.op));
+      const fn = pyRef(vDomainService(ref.service), snake(ref.op));
       const call = `${fn}(${all})`;
       return ports.length > 0 ? `(await ${call})` : call;
     }
@@ -835,7 +832,7 @@ function renderBinary(left: string, right: string, e: Extract<ExprIR, { kind: "b
   // Python's `%` is a FLOORED modulo — the result takes the sign of the
   // DIVISOR (`-5 % 3 == 1`).  Every other Loom backend truncates towards
   // zero, so `%` routes through the emitted `trunc_mod` helper
-  // (`app/domain/numeric.py`).  A `decimal` `%` never reaches here: it is
+  // (`app/kernel/numeric.py`).  A `decimal` `%` never reaches here: it is
   // decimal arithmetic above, whose `Decimal` remainder already truncates.
   if (e.op === "%") return `${numericHelper("trunc_mod")}(${left}, ${right})`;
   // Same bargain as the money lift above, for the other operand pair Python
@@ -1030,7 +1027,7 @@ const PY_TYPE_TARGET: TypeTarget = {
   // Discriminated union → the tagged-union alias name (S12 emits it).
   union: (t) => unionInstanceName(t.variants),
   none: () => "None",
-  // Enum / value-object classes live in `app.domain.value_objects` — write the
+  // Enum / value-object classes live in `<context>.contracts` — write the
   // reference through its import marker (M-T9.84).  Entities stay bare: a part
   // lives in its aggregate's module, which the emitters import themselves.
   named: (kind, name) => (kind === "entity" ? name : pyVoOrEnum(name)),

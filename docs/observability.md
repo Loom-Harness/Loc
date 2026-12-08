@@ -189,7 +189,7 @@ This list is an excerpt of what the catalog ships; the file
 |---|---|---|---|
 | **Hono** | [pino](https://github.com/pinojs/pino) | Native — pino emits JSON by default | `req.log` child logger; envelope auto-bound |
 | **.NET** | `ILogger<T>` | Custom `JsonLineFormatter` (`ConsoleFormatter`) — the envelope, with catalog fields as top-level snake_case keys | `IHttpContextAccessor` + `BeginScope`; `Activity.Current.TraceId` carries `request_id` |
-| **Phoenix** | Elixir `Logger` | Custom `<App>.LogFormatter` — see [`lib/<app>/log_formatter.ex`](https://github.com/Loom-Harness/Loc/blob/main/src/generator/elixir/index.ts) | `:telemetry` handlers attach `[:phoenix, :endpoint, :start/:stop]` and translate to catalog identity; the `<App>.RequestContext` Plug stamps `correlation_id`/`scope_id` (and `actor_id` post-auth) into `Logger.metadata`, which the LogFormatter dumps onto every line — see [`request-context.md`](architecture/request-context.md) |
+| **Phoenix** | Elixir `Logger` | Custom `<App>.Platform.LogFormatter` — see [`lib/<app>/platform/log_formatter.ex`](https://github.com/Loom-Harness/Loc/blob/main/src/generator/elixir/index.ts) | `:telemetry` handlers attach `[:phoenix, :endpoint, :start/:stop]` and translate to catalog identity; the `<App>.Platform.RequestContext` Plug stamps `correlation_id`/`scope_id` (and `actor_id` post-auth) into `Logger.metadata`, which the LogFormatter dumps onto every line — see [`request-context.md`](architecture/request-context.md) |
 | **Java** | slf4j + Logback | JSON layout; structured fields land on each line | `MDC` carries `request_id`/`scope_id`/`actor_id`, read at log time |
 | **Python** | stdlib `logging` | JSON formatter | a `contextvar` carries the per-frame ids, read by the formatter at log time |
 
@@ -415,7 +415,7 @@ Per-backend client library (the standard OTel SDK for each platform):
 | **Hono** | `@opentelemetry/{api,sdk-trace-base,exporter-trace-otlp-http,resources,semantic-conventions}` | the request-id middleware (`obs/tracing.ts`) |
 | **.NET** | `OpenTelemetry.{Extensions.Hosting,Instrumentation.AspNetCore,Exporter.OpenTelemetryProtocol}` | AspNetCore instrumentation + `RequestContextMiddleware` tags `Activity.Current` |
 | **Java** | `io.opentelemetry:opentelemetry-{api,sdk,exporter-otlp}` (BOM-aligned) | `config/Tracing.java` + `ExecutionContextFilter` |
-| **Python** | `opentelemetry-{api,sdk,exporter-otlp-proto-http}` | `app/obs/tracing.py` + the ASGI `ObservabilityMiddleware` |
+| **Python** | `opentelemetry-{api,sdk,exporter-otlp-proto-http}` | `app/platform/obs/tracing.py` + the ASGI `ObservabilityMiddleware` |
 | **Phoenix** | `opentelemetry_api` / `opentelemetry` / `opentelemetry_exporter` | the `RequestContext` Plug (`register_before_send` closes the span) |
 
 **Bundled collector (opt-in).** The system composer wires a **Jaeger

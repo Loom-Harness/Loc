@@ -10,10 +10,10 @@ const FIXTURE = `
 system VA {
   subdomain S {
     context C {
-      valueobject Money { amount: decimal currency: string }
+      valueobject Cost { amount: decimal currency: string }
       aggregate Order with crudish {
         name: string
-        charges: Money[]
+        charges: Cost[]
       }
       repository Orders for Order { }
     }
@@ -60,7 +60,7 @@ describe("value-object collection — child-table persistence (Hono)", () => {
     expect(repo).toMatch(
       /from\(schema\.orderCharges\)\.where\(eq\(schema\.orderCharges\.parentId, id\)\)\.orderBy\(schema\.orderCharges\.ordinal\)/,
     );
-    expect(repo).toMatch(/new Money\(Number\(r\.amount\), r\.currency\)/);
+    expect(repo).toMatch(/new Cost\(Number\(r\.amount\), r\.currency\)/);
     expect(repo).toMatch(
       /tx\.delete\(schema\.orderCharges\)\.where\(eq\(schema\.orderCharges\.parentId, aggregate\.id\)\)/,
     );
@@ -126,7 +126,7 @@ describe("value-object collection — migration (relational child table, all bac
   });
 });
 
-// Optional fields whose wire type is already nullable (`Money[]?`) must emit
+// Optional fields whose wire type is already nullable (`Cost[]?`) must emit
 // `.nullish()` exactly once in the Hono response schema — `zodForResponse`
 // used to add it for the `optional` flag on top of the type's own
 // nullability, producing a redundant `.nullish().nullish()`.
@@ -134,11 +134,11 @@ const OPT_FIXTURE = `
 system VB {
   subdomain S {
     context C {
-      valueobject Money { amount: decimal currency: string }
+      valueobject Cost { amount: decimal currency: string }
       aggregate Bill with crudish {
         name: string
         note: string?
-        surcharges: Money[]?
+        surcharges: Cost[]?
       }
       repository Bills for Bill { }
     }
@@ -157,6 +157,6 @@ describe("optional response fields — single .nullish()", () => {
     expect(routes).not.toMatch(/\.nullish\(\)\.nullish\(\)/);
     // …and the optional fields are still nullable (single).
     expect(routes).toMatch(/note:\s*z\.string\(\)\.nullish\(\)/);
-    expect(routes).toMatch(/surcharges:\s*z\.array\(MoneySchema\)\.nullish\(\)/);
+    expect(routes).toMatch(/surcharges:\s*z\.array\(CostSchema\)\.nullish\(\)/);
   });
 });

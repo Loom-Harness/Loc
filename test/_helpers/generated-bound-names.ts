@@ -290,8 +290,11 @@ export function deriveBoundNames(): Record<BoundTarget, BoundNames> {
         if (name) addTo(out.python, (alias ?? name).trim(), `${modulePath(m[1]!)}.${name.trim()}`);
       }
     }
-    for (const m of text.matchAll(/\bpy(?:Ref|From)\(\s*"([\w.]+)",\s*"(\w+)"(?:,\s*"(\w+)")?/g)) {
-      addTo(out.python, m[3] ?? m[2]!, `${m[1]}.${m[2]}`);
+    // The module is a string literal or a layout constant (`PYM.httpWire`).
+    for (const m of text.matchAll(
+      /\bpy(?:Ref|From)\(\s*(?:"([\w.]+)"|([A-Za-z_][\w.]*)),\s*"(\w+)"(?:,\s*"(\w+)")?/g,
+    )) {
+      addTo(out.python, m[4] ?? m[3]!, `${m[1] ?? m[2]}.${m[3]}`);
     }
     if (file.includes("/generator/python/") || /python/i.test(path.basename(file))) {
       wordsOf("python", mentions);
@@ -307,6 +310,30 @@ export function deriveBoundNames(): Record<BoundTarget, BoundNames> {
     if (file.includes("/generator/elixir/") || /elixir|phoenix/i.test(path.basename(file))) {
       for (const m of text.matchAll(/defmodule\s+[\w.#{}$]*?\.?([A-Z]\w*)\s+do\b/g)) {
         addTo(out.elixir, m[1]!, `<app>.${m[1]} (generated)`);
+      }
+      // The platform / kernel / web-platform modules are named by the layout
+      // module's unions, not by a `defmodule` literal in an emitter.
+      // A controller or schema an emitter places in an api unit or the
+      // platform's schemas names itself in the call: `apiModule(web, api,
+      // "WorkflowsController")`, `def("platform", "CanResponse", …)`, or a
+      // `…Controller` suffix on a name built from a declaration.
+      for (const m of text.matchAll(/\bapiModule\([^,]+,[^,]+,\s*"([A-Z]\w*)"/g)) {
+        addTo(out.elixir, m[1]!, `<app>Web.<Api>.${m[1]} (generated)`);
+      }
+      for (const m of text.matchAll(/\bapiModule\([^,]+,[^,]+,\s*`\$\{[^}]+\}([A-Z]\w*)`/g)) {
+        addTo(out.elixir, m[1]!, `<app>Web.<Api>.<Name>${m[1]} (generated)`);
+      }
+      for (const m of text.matchAll(/\bdef\("platform",\s*"([A-Z]\w*)"/g)) {
+        addTo(out.elixir, m[1]!, `<app>Web.Platform.Schemas.${m[1]} (generated)`);
+      }
+      if (file.endsWith("/generator/elixir/layout.ts")) {
+        addTo(out.elixir, "ApiSpec", "<app>Web.ApiSpec (generated)");
+        addTo(out.elixir, "RepoRecordsTest", "<app>.Platform.RepoRecordsTest (generated)");
+        for (const u of text.matchAll(/type (?:Platform|Kernel|WebPlatform)Module\b([^;]*);/g)) {
+          for (const n of u[1]!.matchAll(/"([A-Z]\w*)"/g)) {
+            addTo(out.elixir, n[1]!, `<app>.${n[1]} (generated)`);
+          }
+        }
       }
     }
     // Elixir — `alias A.B.C`, `alias A.B.{C, D}`, `alias A.B, as: C`.

@@ -19,7 +19,7 @@
 // must consult the read gate on both `index` and `show`.
 
 import { describe, expect, it } from "vitest";
-import { generateSystemFiles } from "../_helpers/index.js";
+import { generateSystemFilesPyRoles as generateSystemFiles } from "../_helpers/index.js";
 import { platformSource } from "../fixtures/corpus/backends.js";
 
 const GATE = 'requires currentUser.role == "admin"';
@@ -84,7 +84,7 @@ const BACKENDS = [
   },
   {
     name: "elixir",
-    file: "controllers/order_controller.ex",
+    file: "/order_controller.ex",
     region: (out: string): string => sliceFrom(out, "def show(conn", "\n  end\n"),
     guard: '"Forbidden: find byId"',
     read: "Orders.get_order(",
@@ -139,7 +139,7 @@ describe("elixir event-sourced controller honours the list AND by-id gates", () 
   it("gates `index` and `show` before their loads", async () => {
     const out = await fileEndingWith(
       system("elixir", " persistedAs: eventLog", GATE),
-      "controllers/order_controller.ex",
+      "/order_controller.ex",
     );
     const index = sliceFrom(out, "def index(conn", "\n  end\n");
     const show = sliceFrom(out, "def show(conn", "\n  end\n");
@@ -156,7 +156,7 @@ describe("elixir event-sourced controller honours the list AND by-id gates", () 
   it("emits no gate when the aggregate has no read gate", async () => {
     const out = await fileEndingWith(
       system("elixir", " persistedAs: eventLog"),
-      "controllers/order_controller.ex",
+      "/order_controller.ex",
     );
     expect(sliceFrom(out, "def index(conn", "\n  end\n")).not.toContain("Forbidden");
     expect(sliceFrom(out, "def show(conn", "\n  end\n")).not.toContain("Forbidden");

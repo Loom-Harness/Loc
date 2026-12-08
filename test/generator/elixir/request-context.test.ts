@@ -8,6 +8,7 @@
 // code.  Emitted identically on both the ash and vanilla foundations.
 
 import { describe, expect, it } from "vitest";
+import { exGet } from "../../_helpers/elixir-layout.js";
 import { generateSystemFiles } from "../../_helpers/generate.js";
 import { platformSource } from "../../fixtures/corpus/backends.js";
 
@@ -38,9 +39,9 @@ system S {
 function assertCarrier(files: Map<string, string>): void {
   // The carrier module is emitted in the app (non-Web) namespace so non-HTTP
   // code can read it without a Web dependency.
-  const rc = files.get("api/lib/api/request_context.ex")!;
+  const rc = exGet(files, "api/lib/api/platform/request_context.ex")!;
   expect(rc).toBeDefined();
-  expect(rc).toContain("defmodule Api.RequestContext do");
+  expect(rc).toContain("defmodule Api.Platform.RequestContext do");
   expect(rc).toContain("@behaviour Plug");
   // Reads X-Correlation-Id, falls back to X-Request-Id, then the request id.
   expect(rc).toContain('@correlation_header "x-correlation-id"');
@@ -87,9 +88,9 @@ function assertCarrier(files: Map<string, string>): void {
   // request_start / request_end telemetry logs carry the correlation id.
   const endpoint = files.get("api/lib/api_web/endpoint.ex")!;
   expect(endpoint).toBeDefined();
-  expect(endpoint).toContain("plug Api.RequestContext");
+  expect(endpoint).toContain("plug Api.Platform.RequestContext");
   const reqId = endpoint.indexOf("plug Plug.RequestId");
-  const carrier = endpoint.indexOf("plug Api.RequestContext");
+  const carrier = endpoint.indexOf("plug Api.Platform.RequestContext");
   const telemetry = endpoint.indexOf("plug Plug.Telemetry");
   expect(reqId).toBeGreaterThan(-1);
   expect(carrier).toBeGreaterThan(reqId);

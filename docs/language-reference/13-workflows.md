@@ -70,7 +70,7 @@ public List<FulfillmentInstanceResponse> allFulfillmentInstances() {
 ```
 == elixir
 ```elixir
-# lib/api_elixir_web/controllers/workflow_instances_controller.ex
+# lib/api_elixir_web/<api>/workflow_instances_controller.ex
 def fulfillment_instances(conn, _params) do
   current_user = Map.get(conn.assigns, :current_user)
   if not (current_user.role == "supervisor") do
@@ -151,7 +151,7 @@ public async ValueTask<Unit> Handle(PlaceOrderCommand command, CancellationToken
 ```
 == python
 ```python
-# app/http/workflows_routes.py — POST /api/workflows/place_order
+# app/host/workflows_routes.py — POST /api/workflows/place_order
 async def place_order_workflow(body: PlaceOrderRequest, session: SessionDep) -> Response:
     customer_id = CustomerId(body.customerId)
     placed_at = body.placedAt
@@ -187,7 +187,7 @@ public void placeOrder(PlaceOrderRequest request) {
 ```elixir
 # lib/api_elixir/sales/workflows/place_order.ex — a `with` chain over the context API
 def run(params) when is_map(params) do
-  ApiElixir.RequestContext.with_child_frame(fn ->
+  ApiElixir.Platform.RequestContext.with_child_frame(fn ->
   Logger.info("workflow_started", event: "workflow_started", workflow: "placeOrder")
   %{"customerId" => customer_id, "placedAt" => placed_at} = params
   with {:ok, _customer} <- Context.get_customer(customer_id),
@@ -260,7 +260,7 @@ return Ok(result.Value);
 ```
 == python
 ```python
-# app/http/workflows_routes.py
+# app/host/workflows_routes.py
 @router.post("/open_account", status_code=200, operation_id="openAccountWorkflow", …)
 async def open_account_workflow(body: OpenAccountRequest, session: SessionDep) -> str:
     …
@@ -291,7 +291,7 @@ public UUID openAccount(@Valid @RequestBody OpenAccountRequest request) {
 with {:ok, account} <- Context.create_account(%{owner: owner, number: number, balance: 0}) do
   {:ok, account.id}
 end
-# lib/d_web/controllers/workflows_controller.ex
+# lib/d_web/<api>/workflows_controller.ex
 def open_account(conn, params), do: respond_result(conn, D.Banking.Workflows.OpenAccount.run(params))
 def respond_result(conn, {:ok, result}), do: conn |> put_status(200) |> json(result)
 def respond_result(conn, other), do: respond(conn, other)
@@ -393,7 +393,7 @@ default:
 ```
 == python
 ```python
-# app/http/workflows_routes.py — the 4xx answer rolls the request's session back
+# app/host/workflows_routes.py — the 4xx answer rolls the request's session back
 workflow_result: dict[str, object] = {}
 if r["type"] == "int":
     left = cast(int, r["value"])
@@ -511,7 +511,7 @@ var one = workflowInstanceReads.findOrderFulfillmentInstance(orderId.value())
 ```
 == python
 ```python
-# app/application/fulfillment_attempts.py — readers from app/http/workflows_routes.py
+# app/<context>/service.py — readers from app/host/workflows_routes.py
 all = await read_order_fulfillment_instances(session)
 one = await read_order_fulfillment_instance(session, str(order_id))
 if one is None:
@@ -563,7 +563,7 @@ public AccountBoardResponse handle(AccountId accountId) {
 ```
 == python
 ```python
-# app/application/board_row.py — readers from app/http/projections_routes.py
+# app/<context>/service.py — readers from app/host/projections_routes.py
 async def board_row(session: AsyncSession, account_id: AccountId) -> dict[str, object]:
     one = await read_account_board_row(session, str(account_id))
     if one is None:
@@ -787,7 +787,7 @@ order.ScheduleShipment(FulfilFunctions.SlaDays(order.Priority));
 ```
 == python
 ```python
-# app/http/workflows_routes.py
+# app/host/workflows_routes.py
 def fulfil_sla_days(priority: int) -> int:
     return (1 if priority > 5 else 5)
 # …
@@ -1006,7 +1006,7 @@ public async Task ExecuteAsync()
 ```
 == python
 ```python
-# app/scheduling.py — procrastinate periodic task
+# app/host/scheduling.py — procrastinate periodic task
 @timer_app.periodic(cron="*/5 * * * *", periodic_id="sweep")
 @timer_app.task(queueing_lock="timer:sweep", retry=RetryStrategy(max_attempts=3, exponential_wait=2))
 async def _timer_sweep(timestamp: int) -> None:
@@ -1194,7 +1194,7 @@ catch { await tx.RollbackAsync(cancellationToken); throw; }
 ```
 == python
 ```python
-# app/http/workflows_routes.py — POST /api/workflows/transfer_credit
+# app/host/workflows_routes.py — POST /api/workflows/transfer_credit
 async def transfer_credit_workflow(body: TransferCreditRequest, session: SessionDep) -> Response:
     await session.connection(execution_options={"isolation_level": "SERIALIZABLE"})
     payer = CustomerId(body.payer)
@@ -1259,7 +1259,7 @@ const prev = (await files$get("orders/x"));
 ```
 == python
 ```python
-# app/http/workflows_routes.py
+# app/host/workflows_routes.py
 from app.resources.s3 import files_get, files_put
 # …
 target = OrderId(body.target)

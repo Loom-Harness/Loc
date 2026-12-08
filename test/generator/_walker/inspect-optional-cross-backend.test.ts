@@ -28,10 +28,11 @@
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles, generateSystemFilesOnBackends } from "../../_helpers/index.js";
 import { nodeFile } from "../../_helpers/node-layout.js";
+import { pyFile } from "../../_helpers/python-layout.js";
 
 const OPTIONAL_SOURCE = `
   system Directory {
-    subdomain M {
+    subdomain M { sensitivity { pii }
       context People {
         enum Tier { free, paid }
         aggregate Person {
@@ -134,7 +135,7 @@ describe("cross-backend inspect: an optional scalar prints its VALUE, not `[stri
 
   it("python: guards each optional leaf with `is None`", async () => {
     const files = await generateOptional();
-    const person = files.get("python_api/app/domain/person.py")!;
+    const person = pyFile(files, "python_api/app/domain/person.py")!;
     expect(person, "python person.py missing — system emission shape changed").toBeDefined();
     const line = inspectLine(person, 'return "Person(');
 
@@ -151,11 +152,11 @@ describe("cross-backend inspect: an optional scalar prints its VALUE, not `[stri
     // SENSITIVE leaf (it exists to redact), so this case needs one.
     const files = await generateSystemFiles(`
       system Directory {
-        subdomain M {
+        subdomain M { sensitivity { pii }
           context People {
             aggregate Person {
               fullName: string
-              ssn: string sensitive(pii)
+              ssn: string sensitive(pii) internal
               nickname: string?
               score: int?
               derived display: string = fullName

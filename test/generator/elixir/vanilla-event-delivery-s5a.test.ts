@@ -126,7 +126,7 @@ describe("vanilla — S5a persist-then-dispatch", () => {
 
     // Both the saga seam (Dispatcher) and the raw broadcast fire, both post-commit.
     expect(body).toContain("Api.Fulfillment.Dispatcher.AfterCommit.dispatch(loom_event_0)");
-    expect(body).toContain("Api.PostCommit.broadcast(loom_event_0)");
+    expect(body).toContain("Api.Platform.PostCommit.broadcast(loom_event_0)");
     const persistAt = body.indexOf("persist_change(changeset)");
     const dispatchAt = body.indexOf("Dispatcher.AfterCommit.dispatch(loom_event_0)");
     expect(persistAt).toBeGreaterThan(-1);
@@ -298,7 +298,7 @@ describe("vanilla — durable emit: outbox INSERT inside the tx, broadcast after
 
       const bind = lineOf(body, "loom_event_0 = %Api.Ordering.Events.");
       const txOpen = lineOf(body, "Api.Repo.transaction(fn ->");
-      const dispatch = lineOf(body, "Api.Channels.dispatch(loom_event_0");
+      const dispatch = lineOf(body, "Api.Platform.Channels.dispatch(loom_event_0");
       const txClose = lineOf(body, "    end)");
       const commitArm = lineOf(body, "case tx_result do");
       const broadcast = lineOf(body, "PostCommit.broadcast(");
@@ -333,7 +333,7 @@ describe("vanilla — durable emit: outbox INSERT inside the tx, broadcast after
     const ctx = get(await generateSystemFiles(DURABLE), "lib/api/ordering.ex");
     const body = bodyOf(ctx, "place_order");
     expect(body).toContain("tx_result =");
-    expect(body).toContain("      {:ok, saved} ->\n        Api.PostCommit.broadcast");
+    expect(body).toContain("      {:ok, saved} ->\n        Api.Platform.PostCommit.broadcast");
     expect(body).toContain("        {:ok, saved}");
     expect(body).toContain("      {:error, reason} ->\n        {:error, reason}");
   });

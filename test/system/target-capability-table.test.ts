@@ -419,6 +419,7 @@ system W {
         }
       }
       policy { deny write on Ledger }
+      policy { write Org requires currentUser.isSystem }
     }
   }
   api MainApi from Core
@@ -439,6 +440,7 @@ system W {
       policy { allow share on Doc when currentUser.role == "manager" }
       repository Orgs for Org { }
       repository Docs for Doc { }
+      policy { write Org requires currentUser.role == "admin" }
     }
   }
   api MainApi from Core
@@ -463,6 +465,7 @@ system W {
       aggregate Org with crudish { name: string }
       repository Ledgers for Ledger { }
       repository Orgs for Org { }
+      policy { write Org requires currentUser.isSystem }
     }
   }
   api MainApi from Core { }
@@ -535,6 +538,7 @@ system W {
       aggregate Org with crudish { name: string  implements tenantRegistry }
       aggregate Doc with tenantOwned, shareable, crudish { title: string }
       repository Docs for Doc { }
+      policy { write Org requires currentUser.role == "admin" }
     }
     context B {
       projection DocCount {
@@ -558,6 +562,7 @@ system OrgAnc {
     context Registry {
       aggregate Org with crudish { name: string  implements tenantRegistry }
       repository Orgs for Org
+      policy { write Org requires currentUser.isSystem }
     }
     context Books {
       aggregate Note with tenantOwned, crudish {
@@ -631,6 +636,7 @@ system R {
       repository Orgs for Org { }
       repository Invoices for Invoice { }
       repository Payments for Payment { }
+      policy { write Org requires currentUser.isSystem }
     }
   }
   api MainApi from Core
@@ -652,6 +658,7 @@ system R {
       repository Orgs for Org { }
       repository Invoices for Invoice { }
       repository Payments for Payment { }
+      policy { write Org requires currentUser.isSystem }
     }
   }
   api MainApi from Core
@@ -938,7 +945,7 @@ const REALIZATION_WITNESSES: Partial<
     node: (paths) => paths.some((p) => p.endsWith("cache/by-id-cache.ts")),
     java: (paths) => paths.some((p) => p.endsWith("config/ByIdCaches.java")),
     dotnet: (paths) => paths.some((p) => p.endsWith("Infrastructure/Caching/ByIdCache.cs")),
-    python: (paths) => paths.some((p) => p.endsWith("app/by_id_cache.py")),
+    python: (paths) => paths.some((p) => p.endsWith("app/host/by_id_cache.py")),
     elixir: (paths) => paths.some((p) => p.endsWith("by_id_cache.ex")),
   },
 };

@@ -185,7 +185,9 @@ describe("MikroORM query-time projections", () => {
     expect(src).toContain(
       'orders: __intWire(row?.orders ?? 0, -2147483648, 2147483647, "orders"),',
     );
-    expect(src).toContain("revenue: new Decimal(row?.revenue ?? 0).toFixed(4),");
+    expect(src).toContain(
+      "revenue: new Decimal(row?.revenue ?? 0).toFixed(4, Decimal.ROUND_HALF_EVEN),",
+    );
     expect(src).toContain("avgLines: Number(row?.avg_lines ?? 0),");
   });
 

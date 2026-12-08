@@ -53,9 +53,7 @@ describe("vanilla — Slice P4.0 per-operation endpoints", () => {
 
   it("controller emits a member action that loads, runs the op, and returns 204", async () => {
     const files = await generateSystemFiles(VANILLA_SOURCE);
-    const ctl = files.get(
-      [...files.keys()].find((k) => k.endsWith("/controllers/account_controller.ex"))!,
-    )!;
+    const ctl = files.get([...files.keys()].find((k) => k.endsWith("/account_controller.ex"))!)!;
     expect(ctl).toContain('def deposit(conn, %{"id" => id} = params)');
     expect(ctl).toContain("Accounts.get_account(id)");
     expect(ctl).toContain(
@@ -175,7 +173,7 @@ describe("vanilla — guarded NAMED op denies 403/422 (not raise → 500)", () =
   });
 
   it("controller `else` maps the denial atoms to 403 / 422", async () => {
-    const ctl = get(await generateSystemFiles(GUARDED_NAMED), "/controllers/account_controller.ex");
+    const ctl = get(await generateSystemFiles(GUARDED_NAMED), "/account_controller.ex");
     expect(ctl).toContain(
       'ProblemDetails.problem_response(conn, 403, "Forbidden", detail, "problem.forbidden")',
     );

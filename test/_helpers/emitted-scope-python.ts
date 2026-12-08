@@ -249,7 +249,7 @@ function pyModuleScope(content: string): string {
  *  appears as TEXT is not read as a reference.
  *
  *  This is not cosmetic — it is the difference between a usable gate and a
- *  disabled one.  The emitted `app/auth/routes.py` reads the principal off the
+ *  disabled one.  The emitted `app/platform/auth/routes.py` reads the principal off the
  *  request scope by NAME, `getattr(request.state, "current_user", None)`, and
  *  its module docstring says "echoes the verified current_user".  Both are text;
  *  neither is an unbound reference, and a gate that reported them would be

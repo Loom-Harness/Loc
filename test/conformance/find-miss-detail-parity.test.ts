@@ -31,6 +31,7 @@
 
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../_helpers/generate.js";
+import { pyFile } from "../_helpers/python-layout.js";
 import { platformSource } from "../fixtures/corpus/backends.js";
 
 /** One canonical single-backend system per platform: a natural-key read
@@ -84,6 +85,10 @@ function emission(platform: string): Promise<Map<string, string>> {
 
 async function fileOf(platform: string, suffix: string): Promise<string> {
   const files = await emission(platform);
+  if (suffix.endsWith(".py")) {
+    const py = pyFile(files, suffix);
+    if (py !== undefined) return py;
+  }
   const hits = [...files.entries()].filter(([k]) => k.endsWith(suffix));
   expect(hits.length, `${platform}: no emitted file ends with ${suffix}`).toBeGreaterThan(0);
   return hits.map(([, v]) => v).join("\n");
@@ -251,7 +256,7 @@ describe("a predicate-read miss answers the canonical `not_found` token, all fiv
   // drops it (leaving the bare `:not_found` clause's "Resource not found")
   // fails here.
   it("elixir's routes controller renders the detail the handler carries", async () => {
-    const ctrl = await fileOf("elixir", "controllers/orders_api_routes_controller.ex");
+    const ctrl = await fileOf("elixir", "/orders_api_routes_controller.ex");
     expect(ctrl).toContain("def respond(conn, {:error, {:not_found, detail}}),");
     expect(ctrl).toContain(
       'do: ProblemDetails.problem_response(conn, 404, "Not Found", detail, "problem.not-found")',
@@ -280,11 +285,7 @@ describe("a predicate-read miss answers the canonical `not_found` token, all fiv
       ["dotnet", "Api/OrdersController.cs", '$"Order {id} not found"'],
       ["java", "features/orders/OrderService.java", '"Order " + id + " not found"'],
       ["python", "db/repositories/order_repository.py", 'f"Order {id} not found"'],
-      [
-        "elixir",
-        "api_web/controllers/order_controller.ex",
-        'not_found_response(conn, "Order", id)',
-      ],
+      ["elixir", "api_web/orders_api/order_controller.ex", 'not_found_response(conn, "Order", id)'],
     ];
     for (const [platform, file, sentence] of byId) {
       expect(

@@ -105,7 +105,7 @@ public System.Text.Json.JsonElement Meta { get; private set; } = default!;
 ```
 == python
 ```python
-# app/db/schema.py — SQLAlchemy mapped columns
+# app/<context>/models.py — SQLAlchemy mapped columns
 qty:         Mapped[int]      = mapped_column(Integer)
 big_qty:     Mapped[int]      = mapped_column(BigInteger)
 rate:        Mapped[Decimal]  = mapped_column(Numeric)
@@ -115,7 +115,7 @@ active:      Mapped[bool]     = mapped_column(Boolean)
 placed_at:   Mapped[datetime] = mapped_column(DateTime(timezone=True))
 external_id: Mapped[str]      = mapped_column(Uuid(as_uuid=False))
 meta:        Mapped[object]   = mapped_column(JSONB)
-# app/domain/order.py holds rate as float, total as Decimal, meta as object
+# app/<context>/domain.py holds rate as float, total as Decimal, meta as object
 ```
 == elixir
 ```elixir
@@ -186,7 +186,7 @@ follow-up if the ceiling ever pinches.
 
 ## `money` — precise column, string on the wire
 
-`money` is **not** `decimal`. It is a distinct primitive with two guarantees: the **column is `DECIMAL(19, 4)`** (`MONEY_WIRE_SCALE`, `src/generator/money-scale.ts`), and the **wire representation is a string at a fixed scale of 4** (`"12.5"`, `"12.50"` and `"12"` all read back as `"12.5000"`, rounded half-away-from-zero) — never a float, so no JSON-number rounding can corrupt an amount in transit. The matching literal form is `money("10.50")` (a `STRING` argument, never a `DECIMAL`); see [Lexical structure](01-lexical-structure.md). `money` carries no currency dimension; pair it with a `Currency` enum in a value object when you need one.
+`money` is **not** `decimal`. It is a distinct primitive with two guarantees: the **column is `DECIMAL(19, 4)`** (`MONEY_WIRE_SCALE`, `src/generator/money-scale.ts`), and the **wire representation is a string at a fixed scale of 4** (`"12.5"`, `"12.50"` and `"12"` all read back as `"12.5000"`, quantized half-even, so `0.12345` reads back as `"0.1234"` and `0.12355` as `"0.1236"`; `round` on `money` and `decimal` is half-even on the exact value on every backend) — never a float, so no JSON-number rounding can corrupt an amount in transit. The matching literal form is `money("10.50")` (a `STRING` argument, never a `DECIMAL`); see [Lexical structure](01-lexical-structure.md). `money` carries no currency dimension; pair it with a `Currency` enum in a value object when you need one.
 
 ```ddd
 aggregate Order {
@@ -215,7 +215,7 @@ public decimal Total { get; private set; } = default!;
 ```
 == python
 ```python
-# app/db/schema.py — Numeric(19, 4), unlike bare `Numeric` for decimal
+# app/<context>/models.py — Numeric(19, 4), unlike bare `Numeric` for decimal
 total: Mapped[Decimal] = mapped_column(Numeric(19, 4))
 ```
 == elixir
@@ -236,7 +236,7 @@ export const OrderResponse = z.object({
   total: z.string(),    // money   → string
   // …
 });
-// <context>/order.repository.ts — toWire(): rate: root.rate, total: root.total.toFixed(4)
+// <context>/order.repository.ts — toWire(): rate: root.rate, total: root.total.toFixed(4, Decimal.ROUND_HALF_EVEN)
 ```
 == dotnet
 ```csharp
@@ -247,7 +247,7 @@ public sealed record OrderResponse(
     /* … */);
 // GetOrderByIdHandler.cs projects it:
 //   double.Parse(found.Rate.ToString(InvariantCulture), InvariantCulture),
-//   found.Total.ToString("F4", InvariantCulture)
+//   global::System.Math.Round(found.Total, 4, global::System.MidpointRounding.ToEven).ToString("F4", InvariantCulture)
 ```
 == java
 ```java
@@ -256,31 +256,31 @@ public record OrderResponse(double rate, String total, /* … */) {
   public static OrderResponse from(Order value) {
     return new OrderResponse(
         value.rate().doubleValue(),                                            // decimal → double
-        value.total().setScale(4, java.math.RoundingMode.HALF_UP).toPlainString(), // money → string
+        value.total().setScale(4, java.math.RoundingMode.HALF_EVEN).toPlainString(), // money → string
         /* … */);
   }
 }
 ```
 == python
 ```python
-# app/http/order_routes.py
+# app/<api>/<segment>.py
 class OrderResponse(BaseModel):
     rate: float
     total: str
 
-# app/db/wire.py — to_wire() calls money_str(root.total)
+# app/platform/db/wire.py — to_wire() calls money_str(root.total)
 def money_str(amount: Decimal) -> str:
-    return format(amount.quantize(Decimal("1e-4"), rounding="ROUND_HALF_UP"), "f")
+    return format(amount.quantize(Decimal("1e-4"), rounding="ROUND_HALF_EVEN"), "f")
 ```
 == elixir
 ```elixir
-# lib/api_elixir_web/api/schemas/order_response.ex
+# lib/api_elixir_web/<api>/schemas/order_response.ex
 rate:  %OpenApiSpex.Schema{type: :number, format: :double},
 total: %OpenApiSpex.Schema{type: :string, format: :decimal},
 
-# lib/api_elixir_web/controllers/order_controller.ex — serialize/1
+# lib/api_elixir_web/<api>/order_controller.ex — serialize/1
 "rate"  => __decimal_num(record.rate),     # Decimal.to_float/1
-"total" => __money_round(record.total),    # Decimal.round(dec, 4); Jason encodes a Decimal as a string
+"total" => __money_round(record.total),    # Decimal.round(dec, 4, :half_even); Jason encodes a Decimal as a string
 ```
 ::: end
 
@@ -362,7 +362,7 @@ value.birthDate().toString()
 ```
 == python
 ```python
-# app/domain/patient.py
+# app/<context>/domain.py
 from datetime import date as CalendarDate
 def days_to_visit(self) -> int:
     return (((self._birth_date if self._next_visit is None else self._next_visit)) - (self._birth_date)).days
@@ -412,7 +412,7 @@ public boolean overdue() { return Duration.between(this.placedAt, Instant.now())
 ```
 == python
 ```python
-# app/domain/order.py — timedelta
+# app/<context>/domain.py — timedelta
 def due_at(self) -> datetime:
     return self._placed_at + timedelta(days=(3))
 def overdue(self) -> bool:
@@ -420,7 +420,7 @@ def overdue(self) -> bool:
 ```
 == elixir
 ```elixir
-# lib/api_elixir_web/controllers/order_controller.ex — derived values are computed at serialize time
+# lib/api_elixir_web/<api>/order_controller.ex — derived values are computed at serialize time
 "dueAt" => DateTime.add(record.placed_at, ((3) * 86400000), :millisecond),
 ```
 ::: end
@@ -462,9 +462,9 @@ FileRef attachment;
 ```
 == python
 ```python
-# app/domain/file_ref.py
+# app/kernel/file_ref.py
 class FileRef(TypedDict): ...
-# app/db/schema.py
+# app/<context>/models.py
 attachment: Mapped[FileRef] = mapped_column(JSONB)
 ```
 == elixir
@@ -555,9 +555,9 @@ CustomerId customer;
 ```
 == python
 ```python
-# app/domain/order.py holds the wrapped id; the row column is a plain uuid string
+# app/<context>/domain.py holds the wrapped id; the row column is a plain uuid string
 customer: CustomerId
-# app/db/schema.py
+# app/<context>/models.py
 customer: Mapped[str] = mapped_column(Uuid(as_uuid=False))
 ```
 == elixir
@@ -807,11 +807,11 @@ public record Paged<T>(List<T> items, int page, int pageSize, int total, int tot
 ```
 == python
 ```python
-# app/domain/paging.py
+# app/kernel/paging.py
 @dataclass(frozen=True)
 class PagedResult[T]:
     items: list[T]; page: int; page_size: int; total: int; total_pages: int
-# app/http/order_routes.py — OrderPaged(BaseModel): items / page / pageSize / total / totalPages
+# app/<api>/<segment>.py — OrderPaged(BaseModel): items / page / pageSize / total / totalPages
 ```
 == elixir
 ```elixir
@@ -869,7 +869,7 @@ return httpCtx.json(orders.toWire(__found) as z.infer<typeof OrderResponse>, 200
 ```
 == python
 ```python
-# app/application/order_by_ref.py
+# app/<context>/service.py
 read_orders = __read_orders_hits[0] if __read_orders_hits else None
 __found = read_orders
 if __found is None:

@@ -6,6 +6,7 @@
 
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../../_helpers/index.js";
+import { pyFile } from "../../_helpers/python-layout.js";
 
 const SYSTEM = (body: string): string => `
 system PyFleet {
@@ -44,11 +45,11 @@ const build = (src: string): Promise<Map<string, string>> => generateSystemFiles
 describe("python TPH read paths", () => {
   it("find_many_by_ids reads the concrete's mapped subclass", async () => {
     const files = await build(TPH);
-    const car = files.get("api/app/db/repositories/car_repository.py") ?? "";
-    const truck = files.get("api/app/db/repositories/truck_repository.py") ?? "";
+    const car = pyFile(files, "api/app/db/repositories/car_repository.py") ?? "";
+    const truck = pyFile(files, "api/app/db/repositories/truck_repository.py") ?? "";
     expect(car).toContain("select(CarRow).where(CarRow.id.in_(list(ids)))");
     expect(truck).toContain("select(TruckRow).where(TruckRow.id.in_(list(ids)))");
-    const schema = files.get("api/app/db/schema.py") ?? "";
+    const schema = pyFile(files, "api/app/db/schema.py") ?? "";
     expect(schema).toContain(
       'class CarRow(VehicleRow):\n    __mapper_args__ = {"polymorphic_identity": "Car"}',
     );
@@ -56,7 +57,7 @@ describe("python TPH read paths", () => {
 
   it("the base reader hydrates each polymorphic row through its concrete repository", async () => {
     const files = await build(TPH);
-    const reader = files.get("api/app/db/repositories/vehicle_repository.py") ?? "";
+    const reader = pyFile(files, "api/app/db/repositories/vehicle_repository.py") ?? "";
     expect(reader, "base reader emitted").not.toEqual("");
     expect(reader).toContain(
       "select(VehicleRow).where(VehicleRow.id == id).execution_options(populate_existing=True)",

@@ -17,13 +17,6 @@ system SalesBackend {
 
       enum OrderStatus { Draft, Confirmed, Shipped, Cancelled }
 
-      valueobject Money {
-        amount: decimal
-        currency: string
-        invariant amountCannotBeNegative: amount >= 0
-        invariant currencyMustBeThreeUppercaseLetters: currency.matches("^[A-Z]{3}$")
-      }
-
       event OrderConfirmed { order: Order id, at: datetime }
 
       aggregate Customer with crudish {

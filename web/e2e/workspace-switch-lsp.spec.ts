@@ -1,11 +1,11 @@
 // Switching workspace leaves the language server with exactly the new
 // workspace's documents — no network.
 //
-// Acme ERP and Acme (multi-deployable) both declare `valueobject Money`, and
-// Acme's `aggregate Product with crudish { price: Money }` assigns through a
+// Acme ERP and Acme (multi-deployable) both declare `valueobject Cost`, and
+// Acme's `aggregate Product with crudish { price: Cost }` assigns through a
 // macro-synthesised body.  When the previous workspace's documents stayed in
-// the server, that body linked to one `Money` and the field to the other, so
-// the second workspace reported `Cannot assign 'Money' to 'Money'` — though
+// the server, that body linked to one `Cost` and the field to the other, so
+// the second workspace reported `Cannot assign 'Cost' to 'Cost'` — though
 // it is clean on a fresh page, in the CLI and in the toolkit — and Generate
 // stayed blocked.
 

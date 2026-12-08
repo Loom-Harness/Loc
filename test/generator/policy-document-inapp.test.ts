@@ -26,7 +26,7 @@
 // render.
 
 import { describe, expect, it } from "vitest";
-import { generateSystemFiles } from "../_helpers/generate.js";
+import { generateSystemFilesPyRoles as generateSystemFiles } from "../_helpers/generate.js";
 import { platformSource } from "../fixtures/corpus/backends.js";
 
 // `Thing` is tenant-owned + document-shaped under the `local` floor; `Note` is
@@ -61,6 +61,7 @@ const system = (platform: string) => `
           implements tenantRegistry
         }
         repository Orgs for Org
+        policy { write Org requires currentUser.role == "admin" }
       }
     }
     api DocApi from S { route GET "/things/labelled" -> C.GetLabelled }

@@ -17,7 +17,7 @@ import {
   writeScopeContext,
   writeScopeGuards,
 } from "../../src/ir/util/write-scope-guards.js";
-import { generateSystemFiles } from "../_helpers/generate.js";
+import { generateSystemFilesPyRoles as generateSystemFiles } from "../_helpers/generate.js";
 import { parseValid } from "../_helpers/parse.js";
 import { platformSource } from "../fixtures/corpus/backends.js";
 
@@ -79,6 +79,7 @@ system F3 {
         if let l = Ledgers.find(lid) { l.touch() }
       }
       policy { ${policy} }
+      policy { write Org requires currentUser.isSystem }
     }
   }
   api BooksApi from Core {

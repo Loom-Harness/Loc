@@ -261,7 +261,11 @@
         {
           "action": "create",
           "actor": {
+            "causedBy": null,
+            "homeOrg": null,
             "id": "<volatile:key>",
+            "isSystem": false,
+            "operatingOrg": null,
             "permissions": [
               "ops.manage"
             ],
@@ -287,7 +291,11 @@
         {
           "action": "promote",
           "actor": {
+            "causedBy": null,
+            "homeOrg": null,
             "id": "<volatile:key>",
+            "isSystem": false,
+            "operatingOrg": null,
             "permissions": [
               "ops.manage"
             ],
@@ -308,7 +316,11 @@
         {
           "action": "addReview",
           "actor": {
+            "causedBy": null,
+            "homeOrg": null,
             "id": "<volatile:key>",
+            "isSystem": false,
+            "operatingOrg": null,
             "permissions": [
               "ops.manage"
             ],
@@ -323,7 +335,11 @@
         {
           "action": "update",
           "actor": {
+            "causedBy": null,
+            "homeOrg": null,
             "id": "<volatile:key>",
+            "isSystem": false,
+            "operatingOrg": null,
             "permissions": [
               "ops.manage"
             ],

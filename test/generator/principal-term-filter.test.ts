@@ -16,7 +16,7 @@ import { describe, expect, it } from "vitest";
 import { inlineDapperScope } from "../_helpers/dapper-scope.js";
 import { inlineDrizzleScope } from "../_helpers/drizzle-scope.js";
 import { ectoScope } from "../_helpers/ecto-scope.js";
-import { generateSystemFiles } from "../_helpers/index.js";
+import { generateSystemFilesPyRoles as generateSystemFiles } from "../_helpers/index.js";
 import { platformSource } from "../fixtures/corpus/backends.js";
 
 const source = (platform: string): string => `
@@ -136,9 +136,9 @@ describe("capability filter principal terms render on every backend", () => {
     // clause `Repo.prepare_query/3` applies with the read's principal — so the
     // list and the by-id read both start from `base_query/0` and hand it the actor.
     expect(repo).toContain("query = Api.T.Ticket.base_query()");
-    expect(repo).toContain("|> Records.all(current_user: current_user)");
+    expect(repo).toContain("|> RepoRecords.all(current_user: current_user)");
     expect(repo).toContain(
-      "case Records.one(from(record in Api.T.Ticket.base_query(), where: record.id == ^id), current_user: current_user) do",
+      "case RepoRecords.one(from(record in Api.T.Ticket.base_query(), where: record.id == ^id), current_user: current_user) do",
     );
     expect(repo).not.toContain("skip_filters");
     const scope = ectoScope(files, "Api.T.Ticket", "all");

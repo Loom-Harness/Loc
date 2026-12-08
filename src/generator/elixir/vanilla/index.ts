@@ -1,3 +1,4 @@
+import { codeLayout } from "../../../ir/plan/code-layout.js";
 import { historySchemas } from "../../../ir/plan/history-tables.js";
 import { channelPlan, deployableNeedsInbox } from "../../../ir/plan/index.js";
 import { aggregateWireMasked } from "../../../ir/plan/mask-points.js";
@@ -73,6 +74,14 @@ import { renderEventModule } from "../events-emit.js";
 import { formTextExPath, liveViewFormTextModule } from "../form-text.js";
 import { heexI18nUi } from "../i18n.js";
 import type { GenerateVanillaElixirArgs } from "../index.js";
+import {
+  contextAreaFile,
+  hostAreaFile,
+  hostFile,
+  routesApiOf,
+  webFile,
+  webPlatformFile,
+} from "../layout.js";
 import { emitLiveViewPages, type LiveRoute } from "../liveview-emit.js";
 import { phoenixLocaleModel } from "../locale.js";
 import { emitMigrations } from "../migrations-emit.js";
@@ -137,12 +146,35 @@ import {
 import { emitVanillaWorkflowInstances } from "./workflow-instances-emit.js";
 import { contextsHoldSteps, renderWorkflowStepsModule } from "./workflow-steps.js";
 
+/** `items` grouped by the api unit `apiOf` assigns each, in first-seen order. */
+function groupByApi<T>(items: readonly T[], apiOf: (item: T) => string): Map<string, T[]> {
+  const out = new Map<string, T[]>();
+  for (const item of items) {
+    const api = apiOf(item);
+    out.set(api, [...(out.get(api) ?? []), item]);
+  }
+  return out;
+}
+
 export function generateVanillaElixirProject(args: GenerateVanillaElixirArgs): Map<string, string> {
   const { contexts, deployable, sys, sourcemap, pack } = args;
   const out = emissionSink("generator/elixir/vanilla/index");
   const helperUses = new ElixirHelperUses();
   const appName = toSnakeApp(deployable.name);
   const appModule = toModulePrefix(appName);
+  // Where each piece of code lives: one folder per hosted context, one web unit
+  // per served api (`layout.ts`).  A context's controllers sit in the api unit
+  // holding its derived routes.
+  const layout = codeLayout({
+    deployable,
+    contexts,
+    subdomains: sys.subdomains,
+    apis: sys.apis,
+  });
+  const apiOf = (ctxName: string): string => routesApiOf(layout, ctxName);
+  /** A route of `api`'s unit; routes outside `scope "/api"` carry no unit. */
+  const inApi = (api: string, routes: readonly ApiRoute[]): ApiRoute[] =>
+    routes.map((r) => (r.path.startsWith("!") ? r : { ...r, api }));
 
   // i18n (M-T1.11): the mounted ui, but only when it has extractable
   // user-visible strings.  Resolved HERE rather than at the shell-emit call
@@ -270,7 +302,7 @@ export function generateVanillaElixirProject(args: GenerateVanillaElixirArgs): M
         ? exStatus("dangling-reference", structuralStatuses)
         : undefined,
     );
-  out.set(`lib/${appName}_web/problem_details.ex`, renderProblemDetails(false));
+  out.set(webPlatformFile(appName, "ProblemDetails"), renderProblemDetails(false));
 
   // Resource-adapter helper modules — `lib/<app>/resources/<source_type>.ex`.
   // Plain Elixir helper fns from the shared Phoenix adapter set.  Workflows'
@@ -299,7 +331,7 @@ export function generateVanillaElixirProject(args: GenerateVanillaElixirArgs): M
   const apiClients =
     sys && apiBindings.length > 0 ? emitElixirApiClients(apiBindings, sys, appModule) : undefined;
   if (apiClients) {
-    out.set(`lib/${appName}/resources/api_clients.ex`, apiClients);
+    out.set(hostAreaFile(appName, "resources", "api_clients.ex"), apiClients);
   }
 
   // Broker bindings (channels.md; M-T4.4 slices 6c + 7d): the broker-bound
@@ -307,7 +339,7 @@ export function generateVanillaElixirProject(args: GenerateVanillaElixirArgs): M
   // and rabbitmq queue/work.  A wired-but-foreign channel joins the
   // per-context dispatcher derivation as a stub with its REAL semantics
   // knobs (the Hono/Python/.NET/Java pattern); every broker-carried event
-  // routes through the `<App>.Channels` tee at the emit seams.
+  // routes through the `<App>.Platform.Channels` tee at the emit seams.
   const chPlan = channelPlan(contexts, sys ? { deployable, sys } : undefined);
   // Some consumer claims in the consumer inbox (`src/ir/plan/consumer-inbox.ts`).
   const consumerDedupes = deployableNeedsInbox(contexts, chPlan);
@@ -320,7 +352,7 @@ export function generateVanillaElixirProject(args: GenerateVanillaElixirArgs): M
   // Local outbox tier (channels.md "Event routing"): the plan's outbox events
   // no wired binding carries are recorded and redelivered in-process by the
   // LocalOutboxRelay — on a broker-wired deployable too, where the tier is
-  // `<App>.LocalOutbox` (the broker tee's local fallthrough) and the two relays
+  // `<App>.Platform.LocalOutbox` (the broker tee's local fallthrough) and the two relays
   // split _outbox by event type, so each row has one relay.
   const brokerCarried = new Set(channelBindings.flatMap((b) => b.events));
   const localDurable: ReadonlySet<string> = new Set(
@@ -416,7 +448,7 @@ export function generateVanillaElixirProject(args: GenerateVanillaElixirArgs): M
   const sentHandlers = sentHandlerNames(contexts);
   const sentRecords = sentRecordResolver(appModule, contexts, { deployable, sys });
   if (contextsHoldSteps(contexts)) {
-    out.set(`lib/${appName}/workflow_steps.ex`, renderWorkflowStepsModule(appModule));
+    out.set(hostFile(appName, "workflow_steps.ex"), renderWorkflowStepsModule(appModule));
   }
   // The principal id field name a `currentUser` lifecycle stamp resolves to
   // (`current_user.<idKey>`), defaulting to `id` when no `user {}` block —
@@ -484,6 +516,7 @@ export function generateVanillaElixirProject(args: GenerateVanillaElixirArgs): M
     const { routes } = emitVanillaApiControllers(
       appName,
       appModule,
+      apiOf(ctx.name),
       ctx,
       out,
       helperUses,
@@ -491,7 +524,7 @@ export function generateVanillaElixirProject(args: GenerateVanillaElixirArgs): M
       sourcemap,
       cached,
     );
-    apiRoutes.push(...routes);
+    apiRoutes.push(...inApi(apiOf(ctx.name), routes));
     // Retrievals — per-context Ecto query modules at
     // `lib/<app>/<ctx>/retrievals/<name>.ex` plus a matching
     // `defdelegate run_<ret>_<agg>` on the context facade (emitted by
@@ -500,7 +533,12 @@ export function generateVanillaElixirProject(args: GenerateVanillaElixirArgs): M
     emitVanillaRetrievals(appName, appModule, ctx, out, sys);
     // Workflow-instance read endpoints — saga-state Ecto schema + a
     // read-only WorkflowInstancesController (the deferred-Phoenix gap closer).
-    apiRoutes.push(...emitVanillaWorkflowInstances(appName, appModule, ctx, out));
+    apiRoutes.push(
+      ...inApi(
+        apiOf(ctx.name),
+        emitVanillaWorkflowInstances(appName, appModule, apiOf(ctx.name), ctx, out),
+      ),
+    );
     // Workflow EXECUTION — `run/1` modules per command-triggered workflow +
     // a project-wide `WorkflowsController` + POST /workflows/<name> routes.
     // Body lowering covers every WorkflowStmtIR kind; the optional
@@ -515,7 +553,7 @@ export function generateVanillaElixirProject(args: GenerateVanillaElixirArgs): M
       sourcemap,
       sentRecords,
     );
-    apiRoutes.push(...wfExec.routes);
+    apiRoutes.push(...inApi(apiOf(ctx.name), wfExec.routes));
     // Explicit application layer (unfoldable-api-derivation.md A2) — one
     // `<App>.<Ctx>.Handlers.<Name>` module per `commandHandler`/`queryHandler`.
     // The transport bindings (`route ... -> <Ctx>.<Handler>`) ride on the served
@@ -604,33 +642,49 @@ export function generateVanillaElixirProject(args: GenerateVanillaElixirArgs): M
   // One deployable-level ProjectionsController over every hosted context's
   // projections (the per-context schema emit above intentionally does NOT write
   // the controller — sibling of ViewsController).
-  apiRoutes.push(...emitVanillaProjectionsController(appName, appModule, allProjections, out));
+  for (const [api, projections] of groupByApi(allProjections, (r) => apiOf(r.ctx.name))) {
+    apiRoutes.push(
+      ...inApi(api, emitVanillaProjectionsController(appName, appModule, api, projections, out)),
+    );
+  }
   // One deployable-level QueryProjectionsController over every hosted context's
   // query-time projections (sibling of the folded ProjectionsController; the
   // per-context module emit above intentionally does NOT write the controller).
-  apiRoutes.push(
-    ...emitVanillaQueryProjectionsController(appName, appModule, allQueryProjections, out),
-  );
+  for (const [api, projections] of groupByApi(allQueryProjections, (r) => apiOf(r.ctx.name))) {
+    apiRoutes.push(
+      ...inApi(
+        api,
+        emitVanillaQueryProjectionsController(appName, appModule, api, projections, out),
+      ),
+    );
+  }
   // One deployable-level WorkflowsController over every hosted context's command
   // workflows (the per-context emit above intentionally does NOT write it).
-  emitVanillaWorkflowsController(appName, appModule, workflowGroups, out, helperUses);
+  for (const [api, groups] of groupByApi(workflowGroups, (g) => apiOf(g.ctx.name))) {
+    emitVanillaWorkflowsController(appName, appModule, api, groups, out, helperUses);
+  }
   // One `<Api>RoutesController` per served api that declares explicit `route`
   // bindings — resolves each `route ... -> <Ctx>.<Handler>` against the hosted
   // contexts' handler modules and splices its POST/GET/... routes into `/api`.
   for (const apiName of deployable.serves ?? []) {
     const api = sys.apis.find((a) => a.name === apiName);
     if (!api || api.routes.length === 0) continue;
+    const exposed = new Set(layout.apis.find((a) => a.name === apiName)?.exposes ?? []);
     apiRoutes.push(
-      ...emitExplicitRoutesController(
-        appName,
-        appModule,
-        api,
-        api.routes,
-        contexts,
-        out,
-        helperUses,
-        sys,
-        { deployable, sys },
+      ...inApi(
+        apiName,
+        emitExplicitRoutesController(
+          appName,
+          appModule,
+          api,
+          api.routes,
+          contexts,
+          out,
+          helperUses,
+          sys,
+          { deployable, sys },
+          contexts.filter((c) => exposed.has(c.name)),
+        ),
       ),
     );
   }
@@ -651,6 +705,7 @@ export function generateVanillaElixirProject(args: GenerateVanillaElixirArgs): M
     sys,
     appName,
     appModule,
+    apiOf,
   });
   for (const [path, content] of openApiFiles) out.set(path, content);
   apiRoutes.push(...openApiRoutes);
@@ -759,7 +814,7 @@ export function generateVanillaElixirProject(args: GenerateVanillaElixirArgs): M
         workflowNames: contexts.flatMap((c) => c.workflows.map((w) => w.name)),
       };
       out.set(
-        `lib/${appName}_web/components/sidebar.ex`,
+        webFile(appName, "components/sidebar.ex"),
         renderSidebarComponent({
           ui,
           appName,
@@ -863,7 +918,7 @@ export function generateVanillaElixirProject(args: GenerateVanillaElixirArgs): M
     for (const { ev, ctxModule, ctxName } of carriedEventIrs) {
       if (hostedCtxNames.has(ctxName)) continue;
       out.set(
-        `lib/${appName}/${snake(ctxName)}/events/${snake(ev.name)}.ex`,
+        contextAreaFile(appName, snake(ctxName), "events", `${snake(ev.name)}.ex`),
         renderEventModule(ev, ctxModule, typesModule),
       );
     }
@@ -906,7 +961,7 @@ export function generateVanillaElixirProject(args: GenerateVanillaElixirArgs): M
     channelChildren = emission.children;
   }
   if (standaloneOutbox || localOutboxBesideBroker) {
-    // Standalone (no-broker) outbox: the `<App>.Channels` tee records durable
+    // Standalone (no-broker) outbox: the `<App>.Platform.Channels` tee records durable
     // events; `LocalOutboxRelay` drains → decodes → broadcasts to the hosted
     // context dispatchers post-commit.
     const durableEventIrs = contexts.flatMap((c) =>
@@ -988,7 +1043,7 @@ export function generateVanillaElixirProject(args: GenerateVanillaElixirArgs): M
     authEnabled && sys.auth?.oidc
       ? [
           `if(Application.get_env(:${appName}, :start_jwks_strategy, true), ` +
-            `do: {${appModule}Web.Auth.JwksStrategy, first_fetch_sync: true, ` +
+            `do: {${appModule}Web.Platform.Auth.JwksStrategy, first_fetch_sync: true, ` +
             `time_interval: 30_000, http_max_retries_per_fetch: 30, http_delay_per_retry: 1_000})`,
         ]
       : [];
@@ -1080,13 +1135,13 @@ export function generateVanillaElixirProject(args: GenerateVanillaElixirArgs): M
   out.set("certs/.gitkeep", "");
   out.set("rel/env.sh.eex", renderRelEnv(appName));
   out.set("rel/overlays/bin/server", renderRelServer(appName));
-  out.set(`lib/${appName}/release.ex`, renderRelease(appName, appModule, ectoChains));
+  out.set(hostFile(appName, "release.ex"), renderRelease(appName, appModule, ectoChains));
 
   // The strict-ingress responders are emitted iff a controller's plug calls
   // them — `renderStrictParamsPlug` records the call (an app with no
   // int/decimal/money/bool request field is byte-identical).
   if (helperUses.typeMismatches)
-    rewrite(out, `lib/${appName}_web/problem_details.ex`, renderProblemDetails(true));
+    rewrite(out, webPlatformFile(appName, "ProblemDetails"), renderProblemDetails(true));
 
   return out;
 }

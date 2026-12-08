@@ -50,11 +50,11 @@ async function orderTests(src: string): Promise<TestIR[]> {
   return order.tests;
 }
 
-const BODY = `let m = Money { amount: 10.5, currency: "USD" }
+const BODY = `let m = Cost { amount: 10.5, currency: "USD" }
               expect(m.amount).toBe(10.5)
               expect(m.currency).toBe("USD")`;
 
-const money = `valueobject Money { amount: decimal  currency: string  invariant amount >= 0.0 }`;
+const money = `valueobject Cost { amount: decimal  currency: string  invariant amount >= 0.0 }`;
 
 const nestedSrc = `
   system S { subdomain M { context C {

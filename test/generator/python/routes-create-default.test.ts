@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../../_helpers/generate.js";
+import { pyFile } from "../../_helpers/python-layout.js";
 
 // Regression (RS-6): a create field with an explicit declared default must
 // carry that default in the Pydantic create request model — not the type's
@@ -28,7 +29,7 @@ system S {
 describe("python create request model — declared field default", () => {
   it("uses the declared bool default, not the zero value", async () => {
     const files = await generateSystemFiles(SRC);
-    const routes = files.get("api/app/http/customer_routes.py") ?? "";
+    const routes = pyFile(files, "api/app/http/customer_routes.py") ?? "";
     expect(routes, "customer_routes.py should be emitted").not.toBe("");
     // Scope to the Create request class body (up to its Response sibling) so
     // the assertion can't drift into the Update model (which defaults False on
@@ -66,7 +67,7 @@ system S {
   resource s { for: Sales, kind: state, use: pg }
   deployable api { platform: python  contexts: [Sales]  dataSources: [s]  serves: SalesApi  port: 8000 }
 }`);
-    const routes = files.get("api/app/http/attr_routes.py") ?? "";
+    const routes = pyFile(files, "api/app/http/attr_routes.py") ?? "";
     const start = routes.indexOf("class CreateAttrRequest");
     const block = routes.slice(start, routes.indexOf("class CreateAttrResponse", start));
     expect(block).toContain("    options: list[WireStr] = []");

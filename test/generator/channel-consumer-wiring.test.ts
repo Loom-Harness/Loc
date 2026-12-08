@@ -53,7 +53,7 @@ describe("a projection-only broker consumer runs a broker consumer on every back
   it("elixir: the consumer routes the event", async () => {
     const consumer = file(
       await files(fixture, "vanilla"),
-      "ship_api/lib/ship_api/channel_consumer.ex",
+      "ship_api/lib/ship_api/platform/channel_consumer.ex",
     );
     expect(consumer).toContain("Events.OrderPlaced{}");
   });
@@ -102,12 +102,14 @@ describe("java: a broker-wired deployable keeps the outbox for its unbound durab
 describe("elixir: a broker-wired deployable keeps the outbox for its unbound durable channel", () => {
   it("the broker tee falls through to the local outbox and the relays split the table", async () => {
     const out = await files("channels-broker-mixed-durable", "vanilla");
-    expect(file(out, "d/lib/d/channels.ex")).toContain(
-      "D.LocalOutbox.dispatch(ev, local_dispatcher)",
+    expect(file(out, "d/lib/d/platform/channels.ex")).toContain(
+      "D.Platform.LocalOutbox.dispatch(ev, local_dispatcher)",
     );
-    expect(file(out, "d/lib/d/local_outbox.ex")).toContain('@durable MapSet.new(["OrderNoted"])');
-    expect(file(out, "d/lib/d/local_outbox_relay.ex")).toContain('@types ["OrderNoted"]');
-    expect(file(out, "d/lib/d/outbox_relay.ex")).toContain('@types ["OrderPlaced"]');
+    expect(file(out, "d/lib/d/platform/local_outbox.ex")).toContain(
+      '@durable MapSet.new(["OrderNoted"])',
+    );
+    expect(file(out, "d/lib/d/platform/local_outbox_relay.ex")).toContain('@types ["OrderNoted"]');
+    expect(file(out, "d/lib/d/platform/outbox_relay.ex")).toContain('@types ["OrderPlaced"]');
   });
 });
 
