@@ -69,7 +69,7 @@ describe("Hono/Drizzle document-persistence emission (normalised(false))", () =>
     const repo = files.get("db/repositories/cart-repository.ts")!;
     expect(repo).toContain("toWire(root: Cart): unknown {");
     expect(repo).toContain(
-      "total: { amount: root.total.amount.toFixed(4), currency: root.total.currency as string }",
+      "total: { amount: root.total.amount.toFixed(4, Decimal.ROUND_HALF_EVEN), currency: root.total.currency as string }",
     );
   });
 
