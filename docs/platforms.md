@@ -199,7 +199,7 @@ emission style (`cqrs` on dotnet, `layered` elsewhere) and one directory layout,
 neither selectable: node lays out context-first (`host/` · `platform/` ·
 `kernel/` beside one folder per context and one per served api,
 `src/generator/typescript/layout.ts`), dotnet by layer (`Domain/` ·
-`Application/` · `Infrastructure/` · `Api/`), java packages by feature (`features/<plural>/`), elixir follows
+`Application/` · `Infrastructure/` · `Api/`), java packages by context (`<context>/domain/`, `application/`, `persistence/`), elixir follows
 Phoenix contexts (`lib/<app>/<context>/`), and python lays out by layer
 (`app/domain/` · `app/db/` · `app/http/`). So a `platform { … }` block accepts
 only `persistence:` (`ddd.langium`; validator `RealizationAxis`). See

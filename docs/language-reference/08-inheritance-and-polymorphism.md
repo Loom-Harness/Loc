@@ -48,7 +48,7 @@ public abstract class Party
 ```
 == java
 ```java
-// features/parties/Party.java (TPH) — a JPA SINGLE_TABLE entity
+// parties/domain/Party.java (TPH) — a JPA SINGLE_TABLE entity
 @Entity
 @Table(name = "parties", schema = "parties")
 @Inheritance(strategy = InheritanceType.SINGLE_TABLE)
@@ -124,13 +124,13 @@ public sealed class Customer : Party
 ```
 == java
 ```java
-// features/customers/Customer.java — a derived SINGLE_TABLE entity
+// customers/domain/Customer.java — a derived SINGLE_TABLE entity
 @DiscriminatorValue("Customer")
 public class Customer extends Party {
     @Column(name = "credit_limit") BigDecimal creditLimit;
     public void _assertInvariants() { }   // the base's invariant is NOT inherited
 }
-// features/customers/CustomerResponse.java — the merged wire shape
+// customers/application/responses/CustomerResponse.java — the merged wire shape
 public record CustomerResponse(UUID id, String name, String email, double creditLimit, int version) { }
 ```
 == python
@@ -343,8 +343,8 @@ public async Task<IReadOnlyList<Asset>> FindAllAsync(CancellationToken cancellat
 == java
 ```java
 // No polymorphic reader is emitted on Java — the ONLY artifact for the base is
-// the entity itself (features/parties/Party.java @Inheritance(SINGLE_TABLE) under
-// TPH, features/assets/Asset.java @MappedSuperclass under TPC).  There is no
+// the entity itself (parties/domain/Party.java @Inheritance(SINGLE_TABLE) under
+// TPH, assets/domain/Asset.java @MappedSuperclass under TPC).  There is no
 // PartyRepository, no PartyService and no PartiesController: read the base
 // through JPA's own polymorphic `Party` query, or read each concrete repository.
 ```

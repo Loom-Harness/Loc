@@ -8,7 +8,7 @@
 //     javac without the import: cannot find symbol / symbol: class Grade
 //
 // `renderJavaType` spells an enum param as the bare enum name, and the RELATIONAL
-// impl imports `<base>.domain.enums.*` for exactly that reason
+// impl imports the context `domain.*` package for exactly that reason
 // (`emit/repository.ts:305`).  The document and event-store impls assembled their
 // own import list, and each must carry it too — or a model that compiles on the
 // default saving shape stops compiling when the aggregate is `shape: document`

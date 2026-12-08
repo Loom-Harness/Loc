@@ -15,7 +15,7 @@
 //       collapses a nested optional rather than in four call sites.
 //
 //   (b) THE ID TYPE WAS NEVER IMPORTED.  The strong-id class is emitted into
-//       the DOMAIN tree (`domain/ids.ts`, `<basePkg>.domain.ids`,
+//       the DOMAIN tree (`domain/ids.ts`, `<basePkg>.<context>`,
 //       `app/domain/ids`) while `User` is emitted into the AUTH tree, so
 //       naming it without an import is `TS2503: Cannot find namespace 'Ids'`
 //       on node and `cannot find symbol` on java — where it was the ONLY error
@@ -101,7 +101,7 @@ describe("id-typed user claim — the id type is IMPORTED where it is named", ()
 
   it("java: User.java imports the strong id type", async () => {
     const user = file(await emit("java"), "/User.java");
-    // `User` is in `<basePkg>.auth`; `CustomerId` in `<basePkg>.domain.ids`.
+    // `User` is in `<basePkg>.platform.auth`; `CustomerId` in its context package.
     expect(user).toMatch(/^import \S+\.CustomerId;$/m);
   });
 
@@ -234,7 +234,7 @@ describe("id claim naming a NON-hosted aggregate — the brand is declared local
     expect(file(files, "Domain/Ids/AgentId.cs")).toContain("record struct AgentId(");
   });
 
-  it("java: domain/ids/AgentId.java exists", async () => {
+  it("java: AgentId.java exists", async () => {
     const files = await emitPayments("java");
     expect(file(files, "/User.java")).toContain("AgentId agentId");
     expect(file(files, "/AgentId.java")).toContain("public record AgentId(");

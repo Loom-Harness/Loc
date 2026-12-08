@@ -169,7 +169,7 @@ async def place_order_workflow(body: PlaceOrderRequest, session: SessionDep) -> 
 ```
 == java
 ```java
-// application/workflows/SalesWorkflows.java — @Service, class-level @Transactional
+// <context>/application/SalesWorkflows.java — @Service, class-level @Transactional
 public void placeOrder(PlaceOrderRequest request) {
     try (var __frame = RequestContext.openChild()) {
         CatalogLog.event("workflow_started", "info", "workflow", "placeOrder");
@@ -271,7 +271,7 @@ async def open_account_workflow(body: OpenAccountRequest, session: SessionDep) -
 ```
 == java
 ```java
-// application/workflows/BankingWorkflows.java — the service returns the wire value
+// <context>/application/BankingWorkflows.java — the service returns the wire value
 public UUID openAccount(OpenAccountRequest request) {
     …
     var account = Account.create(owner, number, 0);
@@ -414,7 +414,7 @@ return workflow_result
 ```
 == java
 ```java
-// application/workflows/LedgerWorkflows.java — the class is @Transactional
+// <context>/application/LedgerWorkflows.java — the class is @Transactional
 ReceiptOrPaymentDeclinedResponse workflowResult = null;
 switch (r) {
     case intOrInsufficient_int leftCarrier -> { var left = leftCarrier.value(); workflowResult = new ReceiptOrPaymentDeclinedResponse_Receipt(left); }
@@ -504,7 +504,7 @@ if (one is null) throw new AggregateNotFoundException($"OrderFulfillment {comman
 ```
 == java
 ```java
-// application/workflows/FulfillmentAttemptsHandler.java — injects FulfillmentWorkflowInstanceReads
+// <context>/application/FulfillmentAttemptsHandler.java — injects FulfillmentWorkflowInstanceReads
 var all = workflowInstanceReads.listOrderFulfillmentInstances();
 var one = workflowInstanceReads.findOrderFulfillmentInstance(orderId.value())
     .orElseThrow(() -> new AggregateNotFoundException("OrderFulfillment " + orderId.value() + " not found"));
@@ -554,7 +554,7 @@ return global::D.Infrastructure.Persistence.LedgerProjectionReads.AccountBoardWi
 ```
 == java
 ```java
-// application/workflows/BoardRowHandler.java — injects LedgerProjectionReads
+// <context>/application/BoardRowHandler.java — injects LedgerProjectionReads
 public AccountBoardResponse handle(AccountId accountId) {
     var one = projectionReads.findAccountBoardRow(accountId.value())
         .orElseThrow(() -> new AggregateNotFoundException("AccountBoard " + accountId.value() + " not found"));
@@ -795,7 +795,7 @@ order.schedule_shipment(fulfil_sla_days(order.priority))
 ```
 == java
 ```java
-// application/workflows/CWorkflows.java
+// <context>/application/CWorkflows.java
 private int fulfilSlaDays(int priority) { return priority > 5 ? 1 : 5; }
 // …
 order.scheduleShipment(this.fulfilSlaDays(order.priority()));
@@ -1213,7 +1213,7 @@ async def transfer_credit_workflow(body: TransferCreditRequest, session: Session
 ```
 == java
 ```java
-// application/workflows/SalesWorkflows.java
+// <context>/application/SalesWorkflows.java
 @Transactional(isolation = Isolation.SERIALIZABLE)
 public void transferCredit(TransferCreditRequest request) {
     var payer = new CustomerId(request.payer());
@@ -1268,7 +1268,7 @@ await files_put("orders/x", {"id": target})
 ```
 == java
 ```java
-// application/workflows/SalesWorkflows.java
+// <context>/application/SalesWorkflows.java
 public void archiveOrder(ArchiveOrderRequest request) {
     var target = new OrderId(request.target());
     var prev = S3Resources.filesGet("orders/x");

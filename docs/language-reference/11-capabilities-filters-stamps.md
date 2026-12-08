@@ -61,7 +61,7 @@ builder.HasQueryFilter("IsDeletedFilter", x => !x.IsDeleted);
 == java
 A principal predicate AND-s a SpEL-principal JPQL clause into every read of the JPA repository (the non-principal case instead rides a static `@SQLRestriction` on the entity — see `softDeletable` below):
 ```java
-// features/orders/OrderJpaRepository.java
+// orders/persistence/OrderJpaRepository.java
 @Query("select e from Order e where (e.tenantId = :#{@currentUserAccessor.user()?.tenantId()})")
 Page<Order> findAllPaged(Pageable pageable);
 @Query("select e from Order e where e.id = :id and (e.tenantId = :#{@currentUserAccessor.user()?.tenantId()})")
@@ -151,7 +151,7 @@ case Order e:
 == java
 Spring Data JPA auditing: bare `now()` stamps map to `@CreatedDate` / `@LastModifiedDate`, bare `currentUser` stamps to `@CreatedBy` / `@LastModifiedBy` fed by an `AuditorAware<String>` over the `CurrentUserAccessor` (`config/JpaAuditingConfig.java`). Any other value — a claim (`currentUser.tenantId`) or a computed one (`now() + hours(slaHours())`) — is assigned in an explicit `@PrePersist _stampOnCreate()` / `@PreUpdate _stampOnUpdate()` hook on the entity:
 ```java
-// features/orders/Order.java
+// orders/domain/Order.java
 @EntityListeners(AuditingEntityListener.class)
 public class Order {
     @CreatedDate      Instant createdAt;
@@ -352,7 +352,7 @@ builder.HasQueryFilter("IsDeletedFilter", x => !x.IsDeleted);
 ```
 == java
 ```java
-// features/items/Item.java — a static restriction on the entity (+ a Hibernate filter `ignoring` can disable)
+// items/domain/Item.java — a static restriction on the entity (+ a Hibernate filter `ignoring` can disable)
 @SQLRestriction("not (is_deleted)")
 public class Item { … }
 ```
@@ -396,7 +396,7 @@ case Item e:
 ```
 == java
 ```java
-// features/items/Item.java
+// items/domain/Item.java
 @CreatedDate      Instant createdAt;
 @LastModifiedDate Instant updatedAt;
 @CreatedBy        String createdBy;

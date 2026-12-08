@@ -242,7 +242,7 @@ function checkOperationBody(
 //   TS     — `domain/services.ts`: `return Customers.byName(r) === null;`
 //            in a file importing nothing → TS2304.
 //   .NET   — `Domain/Services/Naming.cs`: `Customers.ByName(r)` → CS0103.
-//   Java   — `domain/services/Naming.java`: `Customers.byName(r)`
+//   Java   — `<context>/domain/Naming.java`: `Customers.byName(r)`
 //            → "cannot find symbol".
 //   Python — `app/domain/services/naming.py`: `Customers.by_name(r)`
 //            → NameError / F821.

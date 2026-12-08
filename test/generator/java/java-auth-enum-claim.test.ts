@@ -1,5 +1,5 @@
 // An enum-typed `user {}` claim is spelled in `/User.java` (package
-// `<base>.auth`) while the enum class lives in `<base>.domain.enums`, so the
+// `<base>.platform.auth`) while the enum class lives in `<base>.<context>.domain`, so the
 // record must import it.
 
 import { describe, expect, it } from "vitest";

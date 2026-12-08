@@ -67,7 +67,7 @@ public sealed class Order
 ```
 == java
 ```java
-// domain/ids/OrderId.java — an @Embeddable record; the table key is a UUID
+// <context>/OrderId.java — an @Embeddable record; the table key is a UUID
 public record OrderId(UUID value) implements Serializable {
     public static OrderId newId() {
         return new OrderId(Generators.timeBasedEpochGenerator().generate());
@@ -149,13 +149,13 @@ public sealed record Money
 ```
 == java
 ```java
-// domain/valueobjects/Money.java — JPA-embeddable record
+// <context>/domain/Money.java — JPA-embeddable record
 @Embeddable
 @ValueObject
 public record Money(BigDecimal amount, Currency currency) {}
 ```
 ```java
-// features/orders/Order.java — the owner remaps the embeddable's columns
+// orders/domain/Order.java — the owner remaps the embeddable's columns
 @AttributeOverride(name = "amount",   column = @Column(name = "total_amount"))
 @AttributeOverride(name = "currency", column = @Column(name = "total_currency"))
 Money total;
@@ -253,7 +253,7 @@ public IReadOnlyList<Line> Lines => _lines.AsReadOnly();
 ```
 == java
 ```java
-// features/orders/Order.java — owned, eagerly-loaded, orphan-removed
+// orders/domain/Order.java — owned, eagerly-loaded, orphan-removed
 @OneToMany(cascade = CascadeType.ALL, orphanRemoval = true, fetch = FetchType.EAGER)
 @JoinColumn(name = "order_id", nullable = false)
 List<Line> lines = new ArrayList<>();
@@ -329,7 +329,7 @@ public sealed record OrderPlaced(string OrderId, decimal Total) : IDomainEvent;
 ```
 == java
 ```java
-// domain/events/OrderPlaced.java
+// <context>/domain/OrderPlaced.java
 @org.jmolecules.event.annotation.DomainEvent
 public record OrderPlaced(String orderId, BigDecimal total) implements DomainEvent {}
 ```
@@ -392,11 +392,11 @@ builder.Property(x => x.Currency).HasConversion<string>().HasColumnName("currenc
 ```
 == java
 ```java
-// domain/enums/Currency.java
+// <context>/domain/Currency.java
 public enum Currency { USD, EUR, GBP }
 ```
 ```java
-// features/orders/Order.java
+// orders/domain/Order.java
 @Enumerated(EnumType.STRING)
 @Column(name = "currency")
 Currency currency;
@@ -665,7 +665,7 @@ public sealed record OrderResponse(
 ```
 == java
 ```java
-// features/orders/OrderResponse.java — same omission
+// orders/application/responses/OrderResponse.java — same omission
 public record OrderResponse(UUID id, String reference, MoneyResponse total, Currency currency, String note,
     String slug, String createdAt, int version, String email, List<LineResponse> lines) { /* from(Order) */ }
 ```

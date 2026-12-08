@@ -92,7 +92,7 @@ public System.Text.Json.JsonElement Meta { get; private set; } = default!;
 ```
 == java
 ```java
-// features/orders/Order.java — JPA entity
+// orders/domain/Order.java — JPA entity
 @Column(name = "qty")          int qty;
 @Column(name = "big_qty")      long bigQty;
 @Column(name = "rate")         BigDecimal rate;
@@ -210,7 +210,7 @@ public decimal Total { get; private set; } = default!;
 ```
 == java
 ```java
-// features/orders/Order.java
+// orders/domain/Order.java
 @Column(name = "total") BigDecimal total;
 ```
 == python
@@ -251,7 +251,7 @@ public sealed record OrderResponse(
 ```
 == java
 ```java
-// features/orders/OrderResponse.java
+// orders/application/responses/OrderResponse.java
 public record OrderResponse(double rate, String total, /* … */) {
   public static OrderResponse from(Order value) {
     return new OrderResponse(
@@ -355,9 +355,9 @@ public int DaysToVisit => ((this.NextVisit == null ? this.BirthDate : this.NextV
 ```
 == java
 ```java
-// features/patients/PatientService.java — a non-date is a pointed 422
+// patients/application/PatientService.java — a non-date is a pointed 422
 var birthDate = WireFormatException.date(request.birthDate(), "/birthDate");
-// features/patients/PatientResponse.java — LocalDate.toString() is ISO yyyy-MM-dd
+// patients/application/responses/PatientResponse.java — LocalDate.toString() is ISO yyyy-MM-dd
 value.birthDate().toString()
 ```
 == python
@@ -406,7 +406,7 @@ public bool Overdue => DateTime.UtcNow - this.PlacedAt > TimeSpan.FromHours(48);
 ```
 == java
 ```java
-// features/orders/Order.java — java.time.Duration
+// orders/domain/Order.java — java.time.Duration
 public Instant dueAt() { return this.placedAt.plus(Duration.ofDays(3)); }
 public boolean overdue() { return Duration.between(this.placedAt, Instant.now()).compareTo(Duration.ofHours(48)) > 0; }
 ```
@@ -457,7 +457,7 @@ public FileRef Attachment { get; private set; } = default!;
 ```
 == java
 ```java
-// features/orders/Order.java
+// orders/domain/Order.java
 FileRef attachment;
 ```
 == python
@@ -548,7 +548,7 @@ builder.Property(x => x.Customer).HasConversion(v => v.Value, v => new CustomerI
 ```
 == java
 ```java
-// features/orders/Order.java — @AttributeOverride maps the CustomerId record's
+// orders/domain/Order.java — @AttributeOverride maps the CustomerId record's
 // `value` onto the `customer` column
 @AttributeOverride(name = "value", column = @Column(name = "customer"))
 CustomerId customer;
@@ -801,7 +801,7 @@ public sealed record Paged<T>(IReadOnlyList<T> Items, int Page, int PageSize, in
 ```
 == java
 ```java
-// domain/common/Paged.java
+// kernel/Paged.java
 public record Paged<T>(List<T> items, int page, int pageSize, int total, int totalPages) {}
 // OrderRepositoryImpl.recent: jpa.recent(PageRequest.of(page - 1, pageSize, sort)) → new Paged<>(…)
 ```

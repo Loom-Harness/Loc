@@ -430,7 +430,7 @@ aggregate.Close();
 An exception filter maps `ForbiddenException` → 403, `DomainException` → 422.
 == java
 ```java
-// features/tickets/TicketService.java
+// tickets/application/TicketService.java
 if (!(Objects.equals(currentUser.role(), "agent") || currentUser.permissions().contains("support.ticketsClose")
    || currentUser.permissions().contains("support.ticketsAdmin") && aggregate.priority() < 10))
     throw new ForbiddenException("Forbidden: IsAgent() || CanClose(priority)");
@@ -739,7 +739,7 @@ if not (current_user.role == "clerk"):
 ```
 == java
 ```java
-// features/orders/OrdersController.java — getOrderById
+// <api>/OrdersController.java — getOrderById
 if (!(Objects.equals(currentUser.role(), "clerk"))) throw new ForbiddenException("Forbidden: find byId");
 ```
 ::: end
@@ -891,7 +891,7 @@ if (!(currentUser.IsSystem || (currentUser.Permissions).Contains("d.close"))) th
 ```
 == java
 ```java
-// application/workflows/OrdDispatcher.java — @EventListener, on the publishing thread
+// <context>/application/OrdDispatcher.java — @EventListener, on the publishing thread
 var currentUser = User.systemPrincipal(CurrentUserAccessor.currentOrNull());
 if (!(currentUser.isSystem() || currentUser.permissions().contains("d.close"))) throw new ForbiddenException("…");
 ```

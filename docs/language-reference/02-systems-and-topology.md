@@ -364,9 +364,9 @@ api_dotnet/
 api_java/
   build.gradle.kts  settings.gradle.kts  Dockerfile
   src/main/java/com/loom/apijava/
-    api/  config/
-    domain/{common,enums,events,ids,valueobjects}/
-    features/orders/                    # entity, repository, service, controller, DTOs
+    platform/{auth,config,persistence,web}/  kernel/  host/
+    orders/{domain,application,persistence}/   # entity, repository port, service, DTOs, JPA impl
+    ordersapi/                          # controllers for the served api
   src/main/resources/db/migration/      # Flyway SQL
 ```
 == python
@@ -624,7 +624,7 @@ The bare `platform: dotnet` form is unchanged — the block is optional, and an 
 |---|---|---|
 | `node` | `drizzle` (default), `mikroorm` | by layer — `domain/`, `db/`, `http/` |
 | `dotnet` | `efcore` (default), `dapper` | by layer — `Domain/`, `Application/`, `Infrastructure/`, `Api/` |
-| `java` | `jpa` | by feature — `features/<plural>/` |
+| `java` | `jpa` | by context — `<context>/domain/`, `application/`, `persistence/` |
 | `elixir` | `ecto` | by Phoenix context — `lib/<app>/<context>/` |
 | `python` | no adapter menu — the clause is rejected | by layer — `app/domain/`, `app/db/`, `app/http/` |
 
