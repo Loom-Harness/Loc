@@ -38,11 +38,11 @@ system M {
   subdomain S {
     context O {
       enum Status { Draft, Confirmed }
-      valueobject Money { amount: int  currency: string }
+      valueobject Cost { amount: int  currency: string }
       aggregate Order with crudish {
         customer: string
         status:   Status
-        total:    Money
+        total:    Cost
         note:     string?
         ${body}
       }
@@ -863,13 +863,13 @@ describe("mikroorm — contained entity parts (wave 2)", () => {
   api A from S
   subdomain S {
     context O {
-      valueobject Money { amount: int  currency: string }
+      valueobject Cost { amount: int  currency: string }
       aggregate Order with crudish {
         customer: string
         contains shipping: Address?
         contains lines: OrderLine[]
         entity Address { city: string  zip: string }
-        entity OrderLine { sku: string  price: Money }
+        entity OrderLine { sku: string  price: Cost }
       }
       repository Orders for Order { }
     }
@@ -978,7 +978,7 @@ describe("mikroorm — collection-bearing contained parts", () => {
   api A from S
   subdomain S {
     context O {
-      valueobject Money { amount: int  currency: string }
+      valueobject Cost { amount: int  currency: string }
       enum Tag { Red, Blue }
       aggregate Product with crudish { name: string }
       aggregate Order with crudish {
@@ -987,7 +987,7 @@ describe("mikroorm — collection-bearing contained parts", () => {
         entity OrderLine {
           sku: string
           labels: string[]
-          amounts: Money[]
+          amounts: Cost[]
           flags: Tag[]
           notes: string[]?
         }
@@ -1017,11 +1017,11 @@ describe("mikroorm — shape: embedded (wave 2)", () => {
   api A from S
   subdomain S {
     context O {
-      valueobject Money { amount: int  currency: string }
+      valueobject Cost { amount: int  currency: string }
       aggregate TagList shape: embedded with crudish {
         owner: string
         contains lines: TagItem[]
-        entity TagItem { name: string  price: Money }
+        entity TagItem { name: string  price: Cost }
       }
       repository TagLists for TagList { }
     }
@@ -1461,7 +1461,7 @@ describe("mikroorm — aggregate-inheritance participant + contained parts", () 
   subdomain S {
     context O {
       enum CardNetwork { Visa, Mastercard, Amex }
-      valueobject Money { amount: int  currency: string }
+      valueobject Cost { amount: int  currency: string }
       abstract aggregate PaymentMethod inheritanceUsing: ${layout} {
         holderName: string
         last4: string
@@ -1470,7 +1470,7 @@ describe("mikroorm — aggregate-inheritance participant + contained parts", () 
         network: CardNetwork
         contains charges: Charge[]
         entity Charge {
-          amount: Money
+          amount: Cost
           contains splits: Split[]
         }
         entity Split { label: string }
@@ -1571,11 +1571,11 @@ system M {
   api A from S
   subdomain S {
     context O {
-      valueobject Money { amount: decimal  currency: string }
+      valueobject Cost { amount: decimal  currency: string }
       aggregate Invoice with crudish {
         reference: string
-        lineItems: Money[]
-        surcharges: Money[]?
+        lineItems: Cost[]
+        surcharges: Cost[]?
       }
       repository Invoices for Invoice { }
     }

@@ -373,7 +373,7 @@ describe("WorkspaceSourcesController", () => {
     it("a folder that has .ddd content is NOT in `emptyFolders`", async () => {
       const store = await freshStore({
         "/workspace/main.ddd": "m",
-        "/workspace/shared/money.ddd": "valueobject Money { v: int }",
+        "/workspace/shared/money.ddd": "valueobject Cost { v: int }",
       });
       const c = await makeController(store);
       const snap = c.snapshot();

@@ -13,11 +13,6 @@ system DapperEmbedded {
     context Carts {
       enum LineKind { Physical, Digital }
 
-      valueobject Money {
-        amount:   int
-        currency: string
-      }
-
       aggregate Cart shape: embedded with crudish {
         customer: string
         total:    Money

@@ -1,0 +1,298 @@
+{
+  "case": "money-ops",
+  "oracle": "node",
+  "entries": [
+    {
+      "seq": 0,
+      "method": "POST",
+      "path": "/api/invoices",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 1,
+      "method": "GET",
+      "path": "/api/invoices/{id}",
+      "status": 200,
+      "body": {
+        "atMostThreshold": false,
+        "doubled": {
+          "amount": "200.0000",
+          "currency": "EUR"
+        },
+        "half": {
+          "amount": "50.0000",
+          "currency": "EUR"
+        },
+        "id": "<volatile:key>",
+        "net": {
+          "amount": "80.0000",
+          "currency": "EUR"
+        },
+        "overThreshold": true,
+        "rowVersion": 1,
+        "sameAsTax": false,
+        "subtotal": {
+          "amount": "100.0000",
+          "currency": "EUR"
+        },
+        "tax": {
+          "amount": "20.0000",
+          "currency": "EUR"
+        },
+        "taxShare": 0.2,
+        "threshold": {
+          "amount": "50.0000",
+          "currency": "EUR"
+        },
+        "total": {
+          "amount": "120.0000",
+          "currency": "EUR"
+        },
+        "tripled": {
+          "amount": "300.0000",
+          "currency": "EUR"
+        }
+      }
+    },
+    {
+      "seq": 2,
+      "method": "POST",
+      "path": "/api/invoices/{id}/add_tax",
+      "status": 422,
+      "body": {
+        "code": "problem.currency-mismatch",
+        "detail": "Currency mismatch",
+        "instance": "/api/invoices/{id}/add_tax",
+        "status": 422,
+        "title": "Unprocessable Entity",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 3,
+      "method": "POST",
+      "path": "/api/invoices/{id}/add_tax",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 4,
+      "method": "GET",
+      "path": "/api/invoices/{id}",
+      "status": 200,
+      "body": {
+        "atMostThreshold": false,
+        "doubled": {
+          "amount": "200.0000",
+          "currency": "EUR"
+        },
+        "half": {
+          "amount": "50.0000",
+          "currency": "EUR"
+        },
+        "id": "<volatile:key>",
+        "net": {
+          "amount": "78.5000",
+          "currency": "EUR"
+        },
+        "overThreshold": true,
+        "rowVersion": 2,
+        "sameAsTax": false,
+        "subtotal": {
+          "amount": "100.0000",
+          "currency": "EUR"
+        },
+        "tax": {
+          "amount": "21.5000",
+          "currency": "EUR"
+        },
+        "taxShare": 0.215,
+        "threshold": {
+          "amount": "50.0000",
+          "currency": "EUR"
+        },
+        "total": {
+          "amount": "121.5000",
+          "currency": "EUR"
+        },
+        "tripled": {
+          "amount": "300.0000",
+          "currency": "EUR"
+        }
+      }
+    },
+    {
+      "seq": 5,
+      "method": "POST",
+      "path": "/api/invoices/{id}/scale",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 6,
+      "method": "GET",
+      "path": "/api/invoices/{id}",
+      "status": 200,
+      "body": {
+        "atMostThreshold": false,
+        "doubled": {
+          "amount": "300.0000",
+          "currency": "EUR"
+        },
+        "half": {
+          "amount": "75.0000",
+          "currency": "EUR"
+        },
+        "id": "<volatile:key>",
+        "net": {
+          "amount": "128.5000",
+          "currency": "EUR"
+        },
+        "overThreshold": true,
+        "rowVersion": 3,
+        "sameAsTax": false,
+        "subtotal": {
+          "amount": "150.0000",
+          "currency": "EUR"
+        },
+        "tax": {
+          "amount": "21.5000",
+          "currency": "EUR"
+        },
+        "taxShare": 0.14333333333333334,
+        "threshold": {
+          "amount": "50.0000",
+          "currency": "EUR"
+        },
+        "total": {
+          "amount": "171.5000",
+          "currency": "EUR"
+        },
+        "tripled": {
+          "amount": "450.0000",
+          "currency": "EUR"
+        }
+      }
+    },
+    {
+      "seq": 7,
+      "method": "GET",
+      "path": "/api/invoices",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "atMostThreshold": false,
+            "doubled": {
+              "amount": "300.0000",
+              "currency": "EUR"
+            },
+            "half": {
+              "amount": "75.0000",
+              "currency": "EUR"
+            },
+            "id": "<volatile:key>",
+            "net": {
+              "amount": "128.5000",
+              "currency": "EUR"
+            },
+            "overThreshold": true,
+            "rowVersion": 3,
+            "sameAsTax": false,
+            "subtotal": {
+              "amount": "150.0000",
+              "currency": "EUR"
+            },
+            "tax": {
+              "amount": "21.5000",
+              "currency": "EUR"
+            },
+            "taxShare": 0.14333333333333334,
+            "threshold": {
+              "amount": "50.0000",
+              "currency": "EUR"
+            },
+            "total": {
+              "amount": "171.5000",
+              "currency": "EUR"
+            },
+            "tripled": {
+              "amount": "450.0000",
+              "currency": "EUR"
+            }
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 1,
+        "totalPages": 1
+      }
+    },
+    {
+      "seq": 8,
+      "method": "PATCH",
+      "path": "/api/invoices",
+      "status": 405,
+      "body": {
+        "code": "problem.method-not-allowed",
+        "detail": "method PATCH is not supported for /api/invoices",
+        "instance": "/api/invoices",
+        "status": 405,
+        "title": "Method Not Allowed",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 9,
+      "method": "GET",
+      "path": "/__loom_no_such_path",
+      "status": 404,
+      "body": {
+        "code": "problem.no-route",
+        "detail": "no route for GET /__loom_no_such_path",
+        "instance": "/__loom_no_such_path",
+        "status": 404,
+        "title": "Not Found",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 10,
+      "method": "POST",
+      "path": "/api/invoices",
+      "status": 400,
+      "body": {
+        "code": "problem.malformed-body",
+        "detail": "Malformed JSON in request body",
+        "instance": "/api/invoices",
+        "status": 400,
+        "title": "Bad Request",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 11,
+      "method": "POST",
+      "path": "/api/invoices/{id}/add_tax",
+      "status": 422,
+      "body": {
+        "code": "problem.field-invalid",
+        "detail": "One or more fields are invalid.",
+        "errors": [
+          {
+            "code": "field.missing",
+            "message": "extra is required",
+            "pointer": "/extra"
+          }
+        ],
+        "instance": "/api/invoices/{id}/add_tax",
+        "status": 422,
+        "title": "Validation failed",
+        "type": "about:blank"
+      }
+    }
+  ]
+}

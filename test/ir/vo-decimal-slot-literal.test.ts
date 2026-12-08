@@ -1,13 +1,13 @@
 // An integer-spelled literal in a DECIMAL value-object slot.
 //
-// `Money { amount: 0, currency: "USD" }` is ordinary Loom.  The literal is
+// `Cost { amount: 0, currency: "USD" }` is ordinary Loom.  The literal is
 // honestly an `int` at the token level, but the slot it fills is `decimal` — so
 // an IR that keeps it as `int` is UNDER-RESOLVED, and every backend has to
 // guess.  Three of them guess right by accident (TS `number`, C# implicit
 // numeric conversion, Python duck-typing); Java's `BigDecimal` is a real type
 // with no widening from `int`, so it emitted
 //
-//     new Money(0, "USD")   →   error: incompatible types: int cannot be
+//     new Cost(0, "USD")   →   error: incompatible types: int cannot be
 //                               converted to BigDecimal
 //
 // and failed `gradle testClasses`.  Lowering is the only place the declared
@@ -30,13 +30,13 @@ const SRC = `
 system P {
   subdomain D {
     context Sales {
-      valueobject Money {
+      valueobject Cost {
         amount: decimal
         currency: string
       }
       aggregate Order {
         code: string
-        total: Money = Money { amount: 0, currency: "USD" }
+        total: Cost = Cost { amount: 0, currency: "USD" }
         qty: int = 0
       }
       repository Orders for Order { }

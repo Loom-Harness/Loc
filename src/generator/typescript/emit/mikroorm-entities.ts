@@ -43,7 +43,7 @@ import {
   ownFieldsOf,
   tableOwnerName,
 } from "../../../ir/util/inheritance.js";
-import { findValueObjectInScope } from "../../../ir/util/reachable-types.js";
+import { enumPool, findValueObjectInScope } from "../../../ir/util/reachable-types.js";
 import { isRefCollectionType } from "../../../ir/util/ref-collection.js";
 import { isValueCollectionType, valueCollectionsFor } from "../../../ir/util/value-collections.js";
 import { lines } from "../../../util/code-builder.js";
@@ -151,14 +151,23 @@ function columnsForType(
   type: TypeIR,
   nullable: boolean,
   ctx: EnrichedBoundedContextIR,
+  voSubfield = false,
 ): MikroColumn[] {
   switch (type.kind) {
     case "primitive": {
       const { mikro, ts, columnType } = primTypes(type.name);
       return [{ prop, mikroType: mikro, tsType: ts, nullable, primary: false, columnType }];
     }
-    case "enum":
-      return [{ prop, mikroType: "string", tsType: "string", nullable, primary: false }];
+    case "enum": {
+      // A value object's enum leaf hydrates straight into its constructor (the
+      // shared hydrate casts only a root enum column), so its row property
+      // carries the enum's literal union rather than `string`.
+      const values = voSubfield
+        ? enumPool(ctx).find((e) => e.name === type.name)?.values
+        : undefined;
+      const tsType = values ? values.map((v) => JSON.stringify(v)).join(" | ") : "string";
+      return [{ prop, mikroType: "string", tsType, nullable, primary: false }];
+    }
     case "id":
       return [{ prop, mikroType: "string", tsType: "string", nullable, primary: false }];
     case "valueobject": {
@@ -166,7 +175,7 @@ function columnsForType(
       if (!vo) return [{ prop, mikroType: "string", tsType: "string", nullable, primary: false }];
       return vo.fields.flatMap((sub) => {
         const { type: st, nullable: sn } = unwrapOptional(sub.type);
-        return columnsForType(`${prop}_${sub.name}`, st, nullable || sn, ctx);
+        return columnsForType(`${prop}_${sub.name}`, st, nullable || sn, ctx, true);
       });
     }
     case "array": {

@@ -179,7 +179,7 @@ export function MenuButton({
  *  @param currency  Optional currency CODE, printed verbatim as a prefix
  *                   ("EUR 12.3456").  Only ever what the page source declared.
  *  @param decimals  Optional exact fraction-digit count; re-scales the digit
- *                   string (half away from zero), never through a float.
+ *                   string (half-even), never through a float.
  *  @param localized Opt-in (`format: "locale"`): render in `locale`'s
  *                   conventions instead of the verbatim digits.
  *  @param locale    The BCP 47 tag for `localized`; undefined = the runtime's
@@ -238,10 +238,10 @@ export function localizeDecimalString(
 /** Re-scale a decimal STRING to exactly `digits` fraction digits.
  *
  *  Operates on the digits themselves — pad with zeros when widening, and when
- *  narrowing round half AWAY FROM ZERO by incrementing the retained digit
- *  string.  This is the rounding family every Loom backend and Postgres itself
- *  uses, and it keeps all 19 significant digits of NUMERIC(19,4) intact (a
- *  float hop would not).  A value that is not a plain decimal literal, or a
+ *  narrowing round HALF-EVEN by incrementing the retained digit string: up
+ *  past the half, and on an exact half only when the retained last digit is
+ *  odd.  This is the mode every Loom backend rounds money with, and it keeps
+ *  all 19 significant digits of NUMERIC(19,4) intact (a float hop would not).  A value that is not a plain decimal literal, or a
  *  negative `digits`, is returned untouched.
  */
 export function scaleDecimalString(raw: string, digits: number): string {
@@ -256,13 +256,27 @@ export function scaleDecimalString(raw: string, digits: number): string {
   let kept = frac.slice(0, n);
   if (frac.length <= n) {
     kept = frac + "0".repeat(n - frac.length);
-  } else if (frac.charCodeAt(n) >= 53 /* '5' */) {
+  } else if (roundsUp(frac.slice(n), intPart + kept)) {
     const bumped = bumpDigits(intPart + kept);
     intPart = bumped.slice(0, bumped.length - n);
     kept = bumped.slice(bumped.length - n);
   }
   intPart = intPart.replace(/^0+(?=\d)/, "");
   return sign + intPart + (n > 0 ? "." + kept : "");
+}
+
+/** Half-even: whether the dropped digits `rest` round the retained digit
+ *  string `kept` up — above the half always, on an exact half only when the
+ *  retained last digit is odd. */
+function roundsUp(rest: string, kept: string): boolean {
+  const first = rest.charCodeAt(0) - 48;
+  if (first !== 5) {
+    return first > 5;
+  }
+  if (/[1-9]/.test(rest.slice(1))) {
+    return true;
+  }
+  return (kept.charCodeAt(kept.length - 1) - 48) % 2 === 1;
 }
 
 /** Add one to a string of decimal digits, carrying left and growing a new

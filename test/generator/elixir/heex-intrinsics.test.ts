@@ -116,6 +116,6 @@ describe("scalar intrinsics render in Phoenix HEEx page bodies", () => {
 
   it("`round` on money/decimal carries the bank-rounding mode explicitly", async () => {
     const live = await homeLive("d.round(2)");
-    expect(live).toContain("Decimal.round(@d, 2, :half_up)");
+    expect(live).toContain("Decimal.round(@d, 2, :half_even)");
   });
 });

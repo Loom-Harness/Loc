@@ -115,7 +115,7 @@ String, integer, decimal, boolean, `null`, plus the backtick **template string**
 
 ```ddd
 context Orders {
-  enum Currency { USD, EUR, GBP }
+  enum Region { EU, US, UK }
   aggregate Order {
     note: string = "ships in 2-3 days"   // string literal
     qty: int = 0                          // INT
@@ -128,22 +128,22 @@ context Orders {
 
 **Delimiter stripping (re-quote on emission).** `STRING.value` arrives at the compiler with its quotes already removed — `"USD"` is the 3-character string `USD`, not the 5-character `"USD"`. Anything that emits a string literal must therefore **re-quote**, by convention via `JSON.stringify` or the target's equivalent. Enum members make this visible: written bare in the source, they are emitted as re-quoted string literals in the wire/DB layer.
 
-`enum Currency { USD, EUR, GBP }` emits:
+`enum Region { EU, US, UK }` emits:
 
 ::: tabs backend
 == node
 ```ts
 // <context>/schema.ts — bare members re-quoted into a string array
-export const currencyValues = ["USD", "EUR", "GBP"] as const;
+export const regionValues = ["EU", "US", "UK"] as const;
 ```
 == dotnet
 ```csharp
-// Domain/Enums/Currency.cs — emitted as a real CLR enum, members verbatim
-public enum Currency
+// Domain/Enums/Region.cs — emitted as a real CLR enum, members verbatim
+public enum Region
 {
-    USD,
-    EUR,
-    GBP
+    EU,
+    US,
+    UK
 }
 ```
 ::: end
@@ -222,17 +222,17 @@ system Shop {
 ```
 
 ```ddd
-// shared/money.ddd — declared at model root: ambient across the whole project
-valueobject Money { amount: decimal, currency: string }
-enum Currency { USD, EUR, GBP }
+// shared/quantity.ddd — declared at model root: ambient across the whole project
+valueobject Quantity { amount: decimal, unit: string }
+enum Region { EU, US, UK }
 ```
 
 ```ddd
 // orders.ddd
 context Orders {
   aggregate Order {
-    total: Money         // root-level Money resolves here, across files
-    currency: Currency
+    stock: Quantity      // root-level Quantity resolves here, across files
+    region: Region
   }
 }
 ```

@@ -73,15 +73,13 @@ export function jsIntrinsicRenderers(decimal: string): JsIntrinsicRenderers {
     "long.max": (recv, args) => `Math.max(${recv}, ${args[0]})`,
     "decimal.max": (recv, args) => `Math.max(${recv}, ${args[0]})`,
     "money.max": (recv, args) => `${decimal}.max(${recv}, ${args[0]})`,
-    // HALF-AWAY-FROM-ZERO (catalogue contract) — `Math.round` alone rounds
-    // -2.5 UP to -2, so route through sign/abs on the float path.  Self-
-    // parenthesized: the snippet lands in arbitrary expression slots.
+    // HALF-EVEN on the exact decimal value (the catalogue contract), narrowed
+    // back to a number: `Math.round` rounds a half toward +∞, and scaling in
+    // binary floating point misreads a tie the double cannot represent.
     "decimal.round": (recv, args) =>
-      args.length > 0
-        ? `(Math.sign(${recv}) * (Math.round(Math.abs(${recv}) * 10 ** (${args[0]})) / 10 ** (${args[0]})))`
-        : `(Math.sign(${recv}) * Math.round(Math.abs(${recv})))`,
+      `new ${decimal}(${recv}).toDecimalPlaces(${args[0] ?? "0"}, ${decimal}.ROUND_HALF_EVEN).toNumber()`,
     "money.round": (recv, args) =>
-      `${recv}.toDecimalPlaces(${args[0] ?? "0"}, ${decimal}.ROUND_HALF_UP)`,
+      `${recv}.toDecimalPlaces(${args[0] ?? "0"}, ${decimal}.ROUND_HALF_EVEN)`,
     "decimal.floor": (recv) => `Math.floor(${recv})`,
     "decimal.ceil": (recv) => `Math.ceil(${recv})`,
     "money.floor": (recv) => `${recv}.floor()`,
@@ -184,7 +182,7 @@ function jsShiftMonths(d: string, months: string): string {
 /**
  * True when `source` references decimal.js's `Decimal` binding — either the
  * CONSTRUCTOR (`new Decimal(…)`, which `jsExprLeaves.exprConvert` emits for a
- * cast to money) or a STATIC (`Decimal.min(…)`, `Decimal.ROUND_HALF_UP`, from
+ * cast to money) or a STATIC (`Decimal.min(…)`, `Decimal.ROUND_HALF_EVEN`, from
  * the table above).  Both need the binding in scope wherever the source lands.
  *
  * Matched on RENDERED source rather than on a declaration, because that is the

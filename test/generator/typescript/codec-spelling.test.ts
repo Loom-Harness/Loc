@@ -103,7 +103,10 @@ describe("lineage values (#3527)", () => {
   const prim = (name: string): TypeIR => ({ kind: "primitive", name }) as TypeIR;
 
   it("writes money at the wire scale, null-guarded", () => {
-    expect(tsLineageValue("x", prim("money"))).toBe("(x == null ? null : x.toFixed(4))");
+    // `Decimal` is an import-binding marker here, resolved when the file is finalized.
+    expect(tsLineageValue("x", prim("money"))).toMatch(
+      /^\(x == null \? null : x\.toFixed\(4, [\s\S]*\.ROUND_HALF_EVEN\)\)$/,
+    );
   });
 
   it("writes a datetime as the RS-38 instant, null-guarded (ruling 2)", () => {

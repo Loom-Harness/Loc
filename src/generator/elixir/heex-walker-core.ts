@@ -1869,8 +1869,13 @@ export function renderChild(child: ExprIR, ctx: WalkContext, role?: string): str
   if (localized !== undefined) return localized;
   // If the child is itself a primitive call that returns HEEx markup,
   // render it directly without `<%= %>` wrapping.
+  // A value object sharing a primitive's name (the built-in `Money`) is the
+  // primitive in child position, so it skips the value-object arm of
+  // `renderExpr`.
   if (child.kind === "call" && isHEExCall(child.name, ctx)) {
-    return renderExpr(child, ctx);
+    return ctx.valueObjectsByName.has(child.name)
+      ? renderThroughSharedCore(child, ctx)
+      : renderExpr(child, ctx);
   }
   if (child.kind === "literal" && child.lit === "string") {
     return escapeHeexText(child.value);

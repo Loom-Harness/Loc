@@ -6,7 +6,7 @@
 
 enum Priority { Low, Normal, High }
 
-valueobject Money {
+valueobject Price {
   amount: decimal
   currency: string
   invariant amountCannotBeNegative: amount >= 0

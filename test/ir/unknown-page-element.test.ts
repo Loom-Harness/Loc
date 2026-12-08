@@ -25,7 +25,7 @@ const wrap = (uiBody: string) => `
 system Demo {
   subdomain S {
     context C {
-      valueobject Money { amount: decimal  currency: string }
+      valueobject Cost { amount: decimal  currency: string }
       aggregate Customer { name: string }
       repository Customers for Customer { }
     }
@@ -130,7 +130,7 @@ describe("loom.unknown-page-element — what the walker CAN resolve", () => {
 
   it("a value-object construction is fine — a VO is a plain wire record", async () => {
     expect(
-      await codes(`page X { route: "/x"  body: Text(Money(1.0, "USD").currency) }`),
+      await codes(`page X { route: "/x"  body: Text(Cost(1.0, "USD").currency) }`),
     ).not.toContain(CODE);
   });
 

@@ -13,7 +13,7 @@ import { parseString } from "../../_helpers/parse.js";
 const SRC = `
 system S {
   subdomain M { context C {
-    valueobject Money { amount: decimal  currency: string
+    valueobject Cost { amount: decimal  currency: string
       test "vo nested" { expect(1).toBe(1) }
     }
     aggregate Order { code: string }

@@ -8,8 +8,8 @@
 //
 //   * default = verbatim — the wire's own digits, locale-neutral, no Number()
 //     coercion, no grouping, no symbol, no re-scaling;
-//   * `decimals: n` re-scales the DIGIT STRING half-away-from-zero (the
-//     backends' + Postgres' rounding family), never through a float;
+//   * `decimals: n` re-scales the DIGIT STRING half-even (the
+//     backends' rounding mode), never through a float;
 //   * `currency:` prefixes the code the CALLER passed, verbatim.
 //
 // The regression it locks down: every pack used to do
@@ -92,16 +92,18 @@ describe("moneyText — default rendering is verbatim", () => {
 });
 
 describe("moneyText — declared `decimals:` re-scales the digit string", () => {
-  it("narrows half-away-from-zero: 12.3456 @2 -> 12.35", () => {
+  it("narrows past the half: 12.3456 @2 -> 12.35", () => {
     expect(moneyText("12.3456", undefined, 2)).toBe("12.35");
   });
 
-  it("rounds an exact half away from zero: 12.345 @2 -> 12.35", () => {
-    expect(moneyText("12.345", undefined, 2)).toBe("12.35");
+  it("rounds an exact half to the even digit: 12.345 @2 -> 12.34, 12.355 @2 -> 12.36", () => {
+    expect(moneyText("12.345", undefined, 2)).toBe("12.34");
+    expect(moneyText("12.355", undefined, 2)).toBe("12.36");
   });
 
-  it("rounds a NEGATIVE exact half away from zero: -12.345 @2 -> -12.35", () => {
-    expect(moneyText("-12.345", undefined, 2)).toBe("-12.35");
+  it("rounds a NEGATIVE exact half to the even digit: -12.345 @2 -> -12.34", () => {
+    expect(moneyText("-12.345", undefined, 2)).toBe("-12.34");
+    expect(moneyText("-12.355", undefined, 2)).toBe("-12.36");
   });
 
   it("does not round up below the half: 12.3449 @2 -> 12.34", () => {
@@ -112,8 +114,9 @@ describe("moneyText — declared `decimals:` re-scales the digit string", () => 
     expect(moneyText("12.3456", undefined, 6)).toBe("12.345600");
   });
 
-  it("drops the point entirely at @0: 12.5 -> 13", () => {
-    expect(moneyText("12.5", undefined, 0)).toBe("13");
+  it("drops the point entirely at @0: 12.5 -> 12, 13.5 -> 14", () => {
+    expect(moneyText("12.5", undefined, 0)).toBe("12");
+    expect(moneyText("13.5", undefined, 0)).toBe("14");
   });
 
   it("carries across nines: 9.999 @2 -> 10.00", () => {

@@ -8,21 +8,21 @@
 // contexts into one synthetic `merged` context to emit the shared domain
 // files.  A naive `flatMap` then carried one copy of each ambient type
 // per hosted context, producing duplicate top-level declarations —
-// `export const currencyValues = [...] as const` twice — which the Hono
+// `export const currencyCodeValues = [...] as const` twice — which the Hono
 // bundler rejects with "Multiple exports with the same name".
 //
 // This reproduces the Acme ERP playground failure (coreApi hosts five
-// contexts that all reference the ambient `Currency` enum + `Money` VO).
+// contexts that all reference the ambient `CurrencyCode` enum + `Cost` VO).
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../../_helpers/index.js";
 import { nodeFile } from "../../_helpers/node-layout.js";
 
-// Two contexts on two modules, both referencing the ambient `Currency`
-// enum + `Money` VO, hosted by one Hono deployable.
+// Two contexts on two modules, both referencing the ambient `CurrencyCode`
+// enum + `Cost` VO, hosted by one Hono deployable.
 const SRC = `
-enum Currency { USD, EUR, GBP }
+enum CurrencyCode { USD, EUR, GBP }
 
-valueobject Money {
+valueobject Cost {
   amount: decimal
   currency: string
 }
@@ -31,8 +31,8 @@ system Sys {
   subdomain Sales {
     context Orders {
       aggregate Order {
-        total: Money
-        cur: Currency
+        total: Cost
+        cur: CurrencyCode
       }
       repository Orders for Order {}
     }
@@ -40,8 +40,8 @@ system Sys {
   subdomain Billing {
     context Invoices {
       aggregate Invoice {
-        total: Money
-        cur: Currency
+        total: Cost
+        cur: CurrencyCode
       }
       repository Invoices for Invoice {}
     }
@@ -74,12 +74,12 @@ describe("multi-context Hono deployable — ambient root types are emitted once"
     // `text(col, { enum: <Enum>Values })` — the TEXT the migration actually
     // creates — rather than `pgEnum(...)`, which claimed a `CREATE TYPE` no
     // migration emits.  The dedupe this test guards is unchanged.
-    expect(countExports(schema!, "const currencyValues")).toBe(1);
+    expect(countExports(schema!, "const currencyCodeValues")).toBe(1);
   });
 
   it("emits the ambient value object exactly once across the value-object modules", async () => {
     const vos = nodeFile(await generate(SRC), "api/domain/value-objects.ts");
     expect(vos, "the value-object modules").toBeDefined();
-    expect(countExports(vos!, "class Money")).toBe(1);
+    expect(countExports(vos!, "class Cost")).toBe(1);
   });
 });

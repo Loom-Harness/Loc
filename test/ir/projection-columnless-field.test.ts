@@ -13,7 +13,7 @@
 //                                              is computed in the domain layer
 //                                              on each hydrated row
 //
-//   `amount: Money` + `sum(b.amount.amount)`   node `sum(schema.bills.amount)`
+//   `amount: Cost` + `sum(b.amount.amount)`   node `sum(schema.bills.amount)`
 //                                              → TS2339; the schema FLATTENS a
 //                                              value object to `amount_amount`
 //                                              / `amount_currency`
@@ -58,7 +58,7 @@ const SYS = (platform: string, body: string) => `
 system S {
   subdomain Sales {
     context Orders {
-      valueobject Money { amount: money  currency: string }
+      valueobject Cost { amount: money  currency: string }
       ${body}
     }
   }
@@ -72,7 +72,7 @@ system S {
 const AGG = `aggregate Order {
         qty: int
         unitPrice: money
-        price: Money
+        price: Cost
         tags: string[]
         derived total: money = unitPrice * qty
       }

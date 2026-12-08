@@ -44,7 +44,7 @@ const workflowVoDdd = (platform: string): string => `
 system S {
   subdomain Sales {
     context Orders {
-      valueobject Money {
+      valueobject Cost {
         amount: int
         currency: string
       }
@@ -55,8 +55,8 @@ system S {
       event OrderPlaced { order: Order id }
       workflow Fulfillment {
         orderId: Order id
-        cost: Money
-        create(p: OrderPlaced) by p.order { cost := Money { amount: 0, currency: "USD" } }
+        cost: Cost
+        create(p: OrderPlaced) by p.order { cost := Cost { amount: 0, currency: "USD" } }
       }
     }
   }
@@ -72,7 +72,7 @@ const projectionVoDdd = (platform: string): string => `
 system S {
   subdomain Sales {
     context Orders {
-      valueobject Money {
+      valueobject Cost {
         amount: int
         currency: string
       }
@@ -88,8 +88,8 @@ system S {
       }
       projection OrderBoard keyed by order {
         order: Order id
-        cost: Money?
-        on(e: OrderPlaced) { cost := Money { amount: 0, currency: "USD" } }
+        cost: Cost?
+        on(e: OrderPlaced) { cost := Cost { amount: 0, currency: "USD" } }
       }
     }
   }
@@ -108,13 +108,13 @@ describe("java read-model VO fields (M-T6.4 implementation)", () => {
     );
   });
 
-  it("emits MoneyResponse into application.workflows and the InstanceResponse references it", async () => {
+  it("emits CostResponse into application.workflows and the InstanceResponse references it", async () => {
     const files = await generateSystemFiles(workflowVoDdd("java"));
-    const vo = files.get(`${WF_ROOT}/MoneyResponse.java`);
-    expect(vo, "MoneyResponse.java co-located with the instance DTO").toBeDefined();
-    expect(vo!).toContain("public static MoneyResponse from(Money value)");
+    const vo = files.get(`${WF_ROOT}/CostResponse.java`);
+    expect(vo, "CostResponse.java co-located with the instance DTO").toBeDefined();
+    expect(vo!).toContain("public static CostResponse from(Cost value)");
     const dto = files.get(`${WF_ROOT}/FulfillmentInstanceResponse.java`)!;
-    expect(dto).toContain("MoneyResponse cost");
+    expect(dto).toContain("CostResponse cost");
   });
 
   it("no longer gates a VO-typed projection row field on java", async () => {
@@ -123,11 +123,11 @@ describe("java read-model VO fields (M-T6.4 implementation)", () => {
     );
   });
 
-  it("emits MoneyResponse for a projection row and the ProjectionResponse references it", async () => {
+  it("emits CostResponse for a projection row and the ProjectionResponse references it", async () => {
     const files = await generateSystemFiles(projectionVoDdd("java"));
-    expect(files.get(`${WF_ROOT}/MoneyResponse.java`)).toBeDefined();
+    expect(files.get(`${WF_ROOT}/CostResponse.java`)).toBeDefined();
     const dto = files.get(`${WF_ROOT}/OrderBoardResponse.java`)!;
-    expect(dto).toContain("MoneyResponse cost");
+    expect(dto).toContain("CostResponse cost");
   });
 });
 

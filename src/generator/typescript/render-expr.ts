@@ -1,4 +1,5 @@
 import { type ListEqualityPlan, listEqualityPlan } from "../../ir/plan/list-equality.js";
+import { moneyOpPlan } from "../../ir/plan/money-ops.js";
 import {
   type NumericOperand,
   type NumericOpPlan,
@@ -10,8 +11,10 @@ import { genericShape } from "../../ir/stdlib/generics.js";
 import { variantTag } from "../../ir/stdlib/unions.js";
 import type { BinOp, ExprIR, LiteralKind, TypeIR } from "../../ir/types/loom-ir.js";
 import { isPrincipalIsSystem } from "../../ir/util/system-principal.js";
+import { MONEY } from "../../util/builtin-type-names.js";
 import { bodyTypeOf } from "../../util/expr-body-type.js";
 import { intrinsicKey } from "../../util/intrinsics.js";
+import type { MoneyOp } from "../../util/money-algebra.js";
 import { escapeTsIdent, lowerFirst, upperFirst, workflowFnCamel } from "../../util/naming.js";
 import { escapeTargetFieldMember, escapeTargetMember } from "../../util/target-identifiers.js";
 import { DURATION_UNIT_MS } from "../../util/temporal.js";
@@ -419,19 +422,16 @@ function renderMethodCall(
     }
     return `new RegExp(${args[0]}).test(${recv})`;
   }
-  // `decimal.round(n)` is decimal ARITHMETIC (RS-37).  The shared JS intrinsic
-  // scales in binary floating point, so a tie the double cannot represent
-  // (`1.005` is 1.00499… in binary) rounds DOWN — `1.005.round(2)` answered `1`
-  // where the four decimal-typed backends answer `1.01`.  Round the exact value
-  // half-away-from-zero (the catalogue contract; decimal.js ROUND_HALF_UP) and
-  // narrow once.  Node-only, like the `sum` fold above.
+  // `decimal.round(n)` is decimal ARITHMETIC (RS-37): a `decimal` chain is a
+  // decimal.js value until its root, so round the exact value half-even (the
+  // catalogue contract; decimal.js ROUND_HALF_EVEN) and narrow once.
   if (
     e.member === "round" &&
     e.receiverType.kind === "primitive" &&
     e.receiverType.name === "decimal"
   ) {
     const recvDec = decimalChainOperand(recv, e.receiver) ?? toDecimal(recv);
-    return `${recvDec}.toDecimalPlaces(${args[0] ?? "0"}, ${T.Decimal}.ROUND_HALF_UP)${DECIMAL_NARROW}`;
+    return `${recvDec}.toDecimalPlaces(${args[0] ?? "0"}, ${T.Decimal}.ROUND_HALF_EVEN)${DECIMAL_NARROW}`;
   }
   if (e.receiverType.kind === "primitive") {
     const intrinsic = TS_INTRINSIC_RENDERERS[intrinsicKey(e.receiverType.name, e.member)];
@@ -593,6 +593,8 @@ function renderNew(
 }
 
 function renderBinary(left: string, right: string, e: Extract<ExprIR, { kind: "binary" }>): string {
+  const money = moneyOpPlan(e);
+  if (money) return renderMoneyOp(left, right, money);
   // Which numeric operation this is was decided once (`numericOpPlan`); this
   // backend only spells it.  `money` is a decimal.js `Decimal` here and
   // `decimal` a plain JS `number`.
@@ -669,6 +671,50 @@ function renderBinary(left: string, right: string, e: Extract<ExprIR, { kind: "b
   // Equality comparisons in TS: prefer === / !==
   const opPrint = e.op === "==" ? "===" : e.op === "!=" ? "!==" : e.op;
   return tsCheckedInt(`${left} ${opPrint} ${right}`, checkedBinaryKind(e));
+}
+
+const MONEY_ORDERING: Readonly<Record<string, string>> = {
+  lt: "lt",
+  le: "lte",
+  gt: "gt",
+  ge: "gte",
+};
+
+/** An operator over the built-in Money (`moneyOpPlan`): the currency check,
+ *  then decimal.js arithmetic on the amounts.  Self-contained (an inline
+ *  arrow), each operand evaluated once; a mismatch throws the `DomainError`
+ *  every generated router already answers, with the currency-mismatch code. */
+function renderMoneyOp(left: string, right: string, op: MoneyOp): string {
+  const M = MONEY;
+  const check = `if (__a.currency !== __b.currency) throw ${T.DomainError}.currencyMismatch(); `;
+  const pair = (body: string, ret: string) =>
+    `((__a: ${M}, __b: ${M}): ${ret} => { ${check}return ${body}; })(${left}, ${right})`;
+  switch (op.kind) {
+    case "add":
+      return pair(`new ${M}(__a.amount.plus(__b.amount), __a.currency)`, M);
+    case "sub":
+      return pair(`new ${M}(__a.amount.minus(__b.amount), __a.currency)`, M);
+    case "ratio":
+      return pair(`__a.amount.div(__b.amount)${DECIMAL_NARROW}`, "number");
+    case "lt":
+    case "le":
+    case "gt":
+    case "ge":
+      return pair(`__a.amount.${MONEY_ORDERING[op.kind]}(__b.amount)`, "boolean");
+    case "scale":
+    case "divide": {
+      const [m, s] = op.moneyLeft ? [left, right] : [right, left];
+      const method = op.kind === "scale" ? "times" : "div";
+      return `((__m: ${M}): ${M} => new ${M}(__m.amount.${method}(${s}), __m.currency))(${m})`;
+    }
+    case "eq":
+    case "ne":
+      throw new Error("renderMoneyOp: equality is the value-object equality plan's");
+    default: {
+      const _exhaustive: never = op.kind;
+      return _exhaustive;
+    }
+  }
 }
 
 /** Range-check an integer `+ - *` result (RS-48).  `int` is bounded at int32;

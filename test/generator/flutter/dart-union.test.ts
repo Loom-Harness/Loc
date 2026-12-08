@@ -24,10 +24,10 @@ const SRC = `
   context Shop {
     event OrderPlaced { sku: string  qty: int }
     event OrderCancelled { reason: string }
-    valueobject Money { amount: decimal  currency: string }
+    valueobject Cost { amount: decimal  currency: string }
 
     payload OrderEvent = OrderPlaced | OrderCancelled
-    payload Scored = int | Money
+    payload Scored = int | Cost
 
     aggregate Product { name: string }
     repository Products for Product {}
@@ -99,11 +99,11 @@ describe("flutter Dart discriminated-union emitter", () => {
     expect(dart).toContain("        value: json['value'] as int,");
     expect(dart).toContain("        'type': 'int',");
     expect(dart).toContain("        'value': value,");
-    // `Money` value-object variant → a record (its wire fields flattened).
-    expect(dart).toContain("final class ScoredMoney extends Scored {");
+    // `Cost` value-object variant → a record (its wire fields flattened).
+    expect(dart).toContain("final class ScoredCost extends Scored {");
     expect(dart).toContain("  final double amount;");
     expect(dart).toContain("  final String currency;");
-    expect(dart).toContain("        'type': 'Money',");
+    expect(dart).toContain("        'type': 'Cost',");
   });
 
   it("routes union payloads into the combined models library exactly once", async () => {

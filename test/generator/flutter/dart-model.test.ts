@@ -27,7 +27,7 @@ import { parseString } from "../../_helpers/parse.js";
 // `decimal` rides it as a JSON NUMBER and stays a Dart `double`.  Pinning both
 // in one class is what makes the split a decision rather than an accident.
 const SRC = `
-  valueobject Money {
+  valueobject Cost {
     amount: decimal
     currency: string
   }
@@ -35,7 +35,7 @@ const SRC = `
   context Sales {
     aggregate Product {
       name: string
-      price: Money
+      price: Cost
       listPrice: money
       rebate: money?
       taxRate: decimal
@@ -65,7 +65,7 @@ describe("flutter Dart wire-model emitter", () => {
     // Fields keep the exact wire names and map to Dart types; id is first.
     expect(dart).toContain("  final String id;");
     expect(dart).toContain("  final String name;");
-    expect(dart).toContain("  final Money price;"); // nested value-object type
+    expect(dart).toContain("  final Cost price;"); // nested value-object type
     expect(dart).toContain("  final int stock;");
     expect(dart).toContain("  final String? note;"); // optional → nullable
     // money → String (the wire's digits); decimal → double.  The contrast.
@@ -81,7 +81,7 @@ describe("flutter Dart wire-model emitter", () => {
     expect(dart).toContain("  factory Product.fromJson(Map<String, dynamic> json) => Product(");
     expect(dart).toContain("        id: json['id'] as String,");
     expect(dart).toContain("        stock: json['stock'] as int,");
-    expect(dart).toContain("        price: Money.fromJson(json['price'] as Map<String, dynamic>),");
+    expect(dart).toContain("        price: Cost.fromJson(json['price'] as Map<String, dynamic>),");
     expect(dart).toContain("        note: json['note'] == null ? null : json['note'] as String,");
     // money decodes with NO parse and NO cast — the string IS the value.  The
     // `(x as num).toDouble()` this used to emit threw on every money read.
@@ -106,13 +106,13 @@ describe("flutter Dart wire-model emitter", () => {
 
   it("emits a Dart class for a value object", async () => {
     const contract = await salesContract();
-    const vo = contract.wire.valueObjects.find((v) => v.name === "Money")!;
+    const vo = contract.wire.valueObjects.find((v) => v.name === "Cost")!;
     const dart = renderDartModel(dartRecordForValueObject(vo));
 
-    expect(dart).toContain("class Money {");
+    expect(dart).toContain("class Cost {");
     expect(dart).toContain("  final double amount;"); // decimal → double
     expect(dart).toContain("  final String currency;");
-    expect(dart).toContain("  factory Money.fromJson(Map<String, dynamic> json) => Money(");
+    expect(dart).toContain("  factory Cost.fromJson(Map<String, dynamic> json) => Cost(");
     expect(dart).toContain("        amount: (json['amount'] as num).toDouble(),");
     expect(dart).toContain("        'currency': currency,");
   });
@@ -120,9 +120,9 @@ describe("flutter Dart wire-model emitter", () => {
   it("emits every context model in one library body (deduped)", async () => {
     const lib = renderDartModels(await salesContract(), ["Sales"]);
     // Both the value object and the aggregate appear, each exactly once.
-    expect(lib).toContain("class Money {");
+    expect(lib).toContain("class Cost {");
     expect(lib).toContain("class Product {");
-    expect(lib.match(/class Money \{/g)?.length).toBe(1);
+    expect(lib.match(/class Cost \{/g)?.length).toBe(1);
     expect(lib.match(/class Product \{/g)?.length).toBe(1);
   });
 });

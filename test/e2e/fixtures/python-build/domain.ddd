@@ -6,12 +6,6 @@ system PySales {
                        scaffoldGet(of: WatchedBy), scaffoldGet(of: ByName) {
       enum OrderStatus { Draft, Confirmed, Shipped }
 
-      valueobject Money {
-        amount: decimal
-        currency: string
-        invariant amount >= 0
-      }
-
       error NotFound { resource: string }
 
       event LineAdded {
@@ -50,7 +44,7 @@ system PySales {
         contains lines: OrderLine[]
 
         derived total: Money =
-          Money { amount: lines.sum(l => l.subtotal.amount), currency: "USD" }
+          Money { amount: lines.sum(l => l.subtotal.amount), currency: USD }
 
         invariant lines.count > 0 when status == Confirmed
 
@@ -82,7 +76,7 @@ system PySales {
           quantity: int
           unitPrice: Money
 
-          function subtotalAmount(): decimal = unitPrice.amount * quantity
+          function subtotalAmount(): money = unitPrice.amount * quantity
 
           derived subtotal: Money =
             Money { amount: subtotalAmount(), currency: unitPrice.currency }

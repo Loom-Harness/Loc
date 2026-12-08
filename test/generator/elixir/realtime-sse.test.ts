@@ -269,7 +269,9 @@ describe("realtime SSE wire — vanilla Phoenix (delivery: broadcast)", () => {
     // RS-12 fixed money scale (a JSON string) / RS-24 plain decimal (a number).
     expect(ctrl).toContain(`"total" => __money_round(event.total)`);
     expect(ctrl).toContain(`"rate" => __decimal_num(event.rate)`);
-    expect(ctrl).toContain("defp __money_round(%Decimal{} = dec), do: Decimal.round(dec, 4)");
+    expect(ctrl).toContain(
+      "defp __money_round(%Decimal{} = dec), do: Decimal.round(dec, 4, :half_even)",
+    );
     expect(ctrl).toContain("defp __decimal_num(%Decimal{} = dec), do: Decimal.to_float(dec)");
   });
 

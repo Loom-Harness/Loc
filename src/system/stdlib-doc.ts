@@ -19,12 +19,14 @@ import { BUILTIN_AGGREGATES } from "../util/builtin-aggregates.js";
 import {
   BUILTIN_AGGREGATE_DECLARATION_NAMES,
   BUILTIN_TYPE_NAMES,
+  MONEY_DECLARATION_NAMES,
   PARSE_DECLARATION_NAMES,
   SHARE_GRANTEE_KINDS,
   SHARING_DECLARATION_NAMES,
 } from "../util/builtin-type-names.js";
 import { COLLECTION_OP_SIGNATURES } from "../util/collection-ops.js";
 import { INTRINSIC_SIGNATURES, type IntrinsicReceiver } from "../util/intrinsics.js";
+import { ISO_4217_CODES } from "../util/iso4217.js";
 import {
   VALUE_OBJECT_EQUALS,
   valueObjectEqualsSignature,
@@ -200,6 +202,24 @@ export function renderStdlibMarkdown(): string {
     "  a share's grantee kind, seen by a context holding an aggregate `with shareable`).",
     `- Built-in aggregates: ${code(BUILTIN_AGGREGATE_DECLARATION_NAMES)} (each aggregate, its`,
     "  repository and its response record; see below).",
+    `- Money: ${code(MONEY_DECLARATION_NAMES)} (see below).`,
+    "",
+  );
+
+  // ---- money -------------------------------------------------------------
+  out.push("## Money and Currency");
+  out.push("");
+  out.push(
+    "An amount with its currency, seen by a context that names either:",
+    "",
+    "```ddd",
+    "enum Currency { <the ISO 4217 codes> }   // written bare: `currency: EUR`",
+    "valueobject Money { amount: money  currency: Currency }",
+    "```",
+    "",
+    `\`Currency\` declares the ${ISO_4217_CODES.length} active ISO 4217 alphabetic codes.  The`,
+    "operators over `Money` and the currency check are in",
+    "[`language.md`](language.md#money-and-currency--an-amount-with-its-currency).",
     "",
   );
 

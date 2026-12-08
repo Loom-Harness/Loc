@@ -41,13 +41,13 @@ const SCAFFOLD_SRC = `
 system Shop {
   subdomain Sales {
     context Ordering with scaffoldHandlers {
-      valueobject Money { amount: decimal  currency: string }
+      valueobject Cost { amount: decimal  currency: string }
       aggregate Order {
         code: string
         status: string
-        total: Money
-        create(code: string, status: string, total: Money) { }
-        operation reprice(newTotal: Money) { total := newTotal }
+        total: Cost
+        create(code: string, status: string, total: Cost) { }
+        operation reprice(newTotal: Cost) { total := newTotal }
       }
       repository Orders for Order { }
       criterion OrdersByStatus(status: string) of Order = this.status == status
@@ -67,7 +67,7 @@ describe("python — scaffolded handlers consume record params (M-T5.10)", () =>
     // The `cmd: CreateOrderCommand` record is FLATTENED into its fields as flat
     // domain-typed def params (not a single `cmd` object param).
     expect(h).toContain(
-      "async def create_order(session: AsyncSession, code: str, status: str, total: Money) -> OrderId:",
+      "async def create_order(session: AsyncSession, code: str, status: str, total: Cost) -> OrderId:",
     );
     // Body reads `cmd.code` / `cmd.status` / `cmd.total` as the flat field locals.
     expect(h).toContain("o = Order.create(code=code, status=status, total=total)");
@@ -81,7 +81,7 @@ describe("python — scaffolded handlers consume record params (M-T5.10)", () =>
     const h = fileEndingWith(m, "app/application/reprice_order.py");
     // Path-bound id stays a separate flat param; the record field flattens in.
     expect(h).toContain(
-      "async def reprice_order(session: AsyncSession, id: OrderId, new_total: Money, expected_version: int | None = None) -> None:",
+      "async def reprice_order(session: AsyncSession, id: OrderId, new_total: Cost, expected_version: int | None = None) -> None:",
     );
     expect(h).toContain("o.reprice(new_total)");
   });
@@ -99,14 +99,14 @@ describe("python — scaffolded handlers consume record params (M-T5.10)", () =>
     const m = await generateSystemFiles(SCAFFOLD_SRC);
     const ctrl = fileEndingWith(m, "app/http/sales_api_routes.py");
     // The command record's fields ARE the request body fields (byte-identical to
-    // the flat-param form); Money rides as its wire model MoneyModel.
+    // the flat-param form); Cost rides as its wire model CostModel.
     // The body is the derived router's own request model for the slot.
     expect(ctrl).toContain("body: CreateOrderRequest");
     expect(ctrl).not.toContain("class CreateOrderBody");
     // The record builds from the flat fields in declared order; the VO field
     // coerces to the domain class.
     expect(ctrl).toContain(
-      "result = await dispatch_create_order_command(session, CreateOrderCommand(code=body.code, status=body.status, total=Money(body.total.amount, body.total.currency)))",
+      "result = await dispatch_create_order_command(session, CreateOrderCommand(code=body.code, status=body.status, total=Cost(body.total.amount, body.total.currency)))",
     );
   });
 });

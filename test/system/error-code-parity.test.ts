@@ -61,7 +61,13 @@ const FIXTURES = [
 /** Codes no fixture above reaches on a backend that otherwise carries them
  *  all.  Ratchets: a listed code that IS emitted fails, so a new fixture that
  *  reaches one deletes it here. */
-const NOT_REACHED: Readonly<Record<string, string>> = {};
+const NOT_REACHED_FROZEN: Readonly<Record<string, string>> = {
+  // `Money` operators render on node only; a frozen backend refuses them with
+  // `loom.target-frozen-unsupported`, so no model reaches the 422.
+  "problem.currency-mismatch": "Money operators are refused on a frozen backend",
+};
+const notReached = (platform: string): Readonly<Record<string, string>> =>
+  platform === "node" ? {} : NOT_REACHED_FROZEN;
 
 /** A declared error variant's code (`operation-returns` declares `NotFound`
  *  in context `Orders`), so the harness also pins the `<Ctx>.<Error>.message`
@@ -191,9 +197,10 @@ describe("error-code parity — one row per backend (error-code-rows.ts)", () =>
 
         it("spells every problem.* / field.* code its error paths answer", async () => {
           const spelled = spelledCodes(await load());
-          const missing = expected.filter((c) => !spelled.has(c) && !(c in NOT_REACHED));
+          const skipped = notReached(row.platform);
+          const missing = expected.filter((c) => !spelled.has(c) && !(c in skipped));
           expect(missing, "codes the emitted backend never answers with").toEqual([]);
-          const stale = Object.keys(NOT_REACHED).filter((c) => spelled.has(c));
+          const stale = Object.keys(skipped).filter((c) => spelled.has(c));
           expect(stale, "NOT_REACHED entries a fixture now reaches — delete them").toEqual([]);
         }, 120_000);
 

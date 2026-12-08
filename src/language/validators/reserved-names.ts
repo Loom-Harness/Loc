@@ -7,7 +7,7 @@
 
 import type { AstNode, ValidationAcceptor } from "langium";
 import { diagMessage } from "../../diagnostics/messages.js";
-import { RESERVED_BUILTIN_NAMES } from "../../util/builtin-type-names.js";
+import { MONEY_DECLARATION_NAMES, RESERVED_BUILTIN_NAMES } from "../../util/builtin-type-names.js";
 import { isBoundedContext, type Model } from "../generated/ast.js";
 import { originOf } from "../macro-origin.js";
 import { modelContents } from "./model-contents.js";
@@ -25,6 +25,8 @@ const DECLARATION_TYPES: ReadonlySet<string> = new Set([
   "DomainService",
 ]);
 
+const MONEY_NAMES: ReadonlySet<string> = new Set(MONEY_DECLARATION_NAMES);
+
 /** Was `node` written by the author, rather than built by the toolchain? */
 function isAuthored(node: AstNode): boolean {
   return node.$cstNode !== undefined && originOf(node) === undefined;
@@ -38,7 +40,12 @@ export function checkReservedBuiltinNames(model: Model, accept: ValidationAccept
     if (!isAuthored(node)) continue;
     accept(
       "error",
-      diagMessage("loom.parse-error#reserved-name", { found: name, expected: "declaration name" }),
+      MONEY_NAMES.has(name)
+        ? diagMessage("loom.parse-error#builtin-money", { found: name })
+        : diagMessage("loom.parse-error#reserved-name", {
+            found: name,
+            expected: "declaration name",
+          }),
       { node, property: "name", code: "loom.parse-error" },
     );
   }

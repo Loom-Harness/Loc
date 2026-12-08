@@ -31,6 +31,7 @@ import { appliesProducerPolicy, gatheredRead, subdomainLookup } from "../../plan
 import { historyActor, resolvesHistoryActors } from "../../plan/history-actor.js";
 import { historySchemas, keepsHistory } from "../../plan/history-tables.js";
 import { membershipRole } from "../../plan/membership-role.js";
+import { moneyOpPlan } from "../../plan/money-ops.js";
 import { readsAfterDelete } from "../../plan/workflow-own-reads.js";
 import type { BoundedContextIR, DeployableIR, SystemIR, UiIR } from "../../types/loom-ir.js";
 import { entryResult } from "../../util/entry-result.js";
@@ -237,6 +238,17 @@ export const POST_FREEZE_ROWS: Readonly<Record<PostFreezeConstruct, PostFreezeRo
         if (expr.resourceOp?.resourceKind !== "queue" || expr.resourceOp.verb !== QUEUE_STATS_VERB)
           return;
         uses.push({ what: source, source, origin: expr.origin });
+      });
+      return uses;
+    },
+  },
+  "expr:moneyOp@body": {
+    label: "operators over `Money` (`+ - * /`, a ratio, an ordering)",
+    backend: (ctx) => {
+      const uses: ConstructUse[] = [];
+      forEachContextExpr(ctx, ({ expr, source }) => {
+        if (expr.kind === "binary" && moneyOpPlan(expr))
+          uses.push({ what: source, source, origin: expr.origin });
       });
       return uses;
     },

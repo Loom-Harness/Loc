@@ -630,7 +630,7 @@ public decimal Total => this.Subtotal + this.Tax;
 ```
 ```csharp
 // Application/Orders/Queries/GetOrderByIdHandler.cs — projected onto the response record
-new OrderResponse(found.Id.Value, /* … */, found.Tax.ToString("F4", CultureInfo.InvariantCulture), found.Total.ToString("F4", CultureInfo.InvariantCulture), /* … */)
+new OrderResponse(found.Id.Value, /* … */, global::System.Math.Round(found.Tax, 4, global::System.MidpointRounding.ToEven).ToString("F4", CultureInfo.InvariantCulture), global::System.Math.Round(found.Total, 4, global::System.MidpointRounding.ToEven).ToString("F4", CultureInfo.InvariantCulture), /* … */)
 ```
 == java
 ```java
@@ -638,7 +638,7 @@ new OrderResponse(found.Id.Value, /* … */, found.Tax.ToString("F4", CultureInf
 public BigDecimal total() {
     return this.subtotal.add(this.tax());
 }
-// OrderResponse.from(value) maps it: value.total().setScale(4, java.math.RoundingMode.HALF_UP).toPlainString()
+// OrderResponse.from(value) maps it: value.total().setScale(4, java.math.RoundingMode.HALF_EVEN).toPlainString()
 ```
 == python
 ```python

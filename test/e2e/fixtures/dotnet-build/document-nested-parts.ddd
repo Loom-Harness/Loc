@@ -11,11 +11,6 @@
 // system (`withBackendSystem`), matching the other fixtures in this suite.
 context Carts {
 
-  valueobject Money {
-    amount:   int
-    currency: string
-  }
-
   aggregate Cart shape: document with crudish {
     customer: string
     contains boxes: Box[]

@@ -38,11 +38,11 @@ const src = `
 system S {
   subdomain D {
     context C {
-      valueobject Money { amount: decimal  currency: string }
+      valueobject Cost { amount: decimal  currency: string }
       aggregate Order with crudish {
         qty: int
         seq: long
-        price: Money
+        price: Cost
         placedAt: datetime
       }
       repository Orders for Order { }
@@ -84,7 +84,7 @@ describe("the numeric guard rejects the JSON types a number is not", () => {
 
   it("a value object's decimal field uses the guarded alias", async () => {
     const wire = await file("app/http/wire_models.py");
-    const money = wire.slice(wire.indexOf("class Money("));
+    const money = wire.slice(wire.indexOf("class Cost("));
     expect(money.split("\n\n")[0]).toContain("amount: WireNum");
   });
 

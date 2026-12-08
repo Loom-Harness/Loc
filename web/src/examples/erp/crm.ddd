@@ -83,7 +83,7 @@ subdomain Crm {
       probability: Percentage
       expectedClose: datetime
       invariant nameIsRequired: name.length > 0
-      derived weightedAmount: decimal = amount.amount * probability.asFraction()
+      derived weightedAmount: money = amount.amount * probability.asFraction()
       derived stageLabel: string = match {
         (stage == Won)  => "Closed won",
         (stage == Lost) => "Closed lost",

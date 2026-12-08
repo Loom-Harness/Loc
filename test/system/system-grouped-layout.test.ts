@@ -72,7 +72,7 @@ describe("System grouped layout — legacy top-level context", () => {
   const LEGACY = `context Sales {
   aggregate Order {
   }
-  valueobject Money {
+  valueobject Cost {
     amount: decimal
   }
 }`;
@@ -81,6 +81,6 @@ describe("System grouped layout — legacy top-level context", () => {
   it("renders a module-less context as a top-level group holding its members", () => {
     expect(layout.groups.find((g) => g.id === "group:context:Sales")?.parentId).toBeNull();
     expect(layout.placements.get("aggregate:Order")?.parentId).toBe("group:context:Sales");
-    expect(layout.placements.get("valueobject:Money")?.parentId).toBe("group:context:Sales");
+    expect(layout.placements.get("valueobject:Cost")?.parentId).toBe("group:context:Sales");
   });
 });
