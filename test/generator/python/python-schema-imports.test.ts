@@ -16,6 +16,7 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../../_helpers/generate.js";
+import { pyFile } from "../../_helpers/python-layout.js";
 import { platformSource } from "../../fixtures/corpus/backends.js";
 
 const system = (field: string) => `
@@ -40,7 +41,7 @@ const system = (field: string) => `
 `;
 
 async function schemaPy(field: string): Promise<string> {
-  return (await generateSystemFiles(system(field))).get("d/app/db/schema.py")!;
+  return pyFile(await generateSystemFiles(system(field)), "d/app/db/schema.py")!;
 }
 
 /** The `from sqlalchemy import …` line, or "" when the module has none. */
@@ -69,7 +70,8 @@ describe("python schema — import narrowing", () => {
       "__PLATFORM__",
       platformSource("python"),
     );
-    const schema = (await generateSystemFiles(src)).get("d/app/db/schema.py")!;
+    // The relay table is a runtime table: it sits in the platform's schema module.
+    const schema = pyFile(await generateSystemFiles(src), "d/app/platform/db/schema.py")!;
     expect(schema).toContain("text(");
     expect(saImportLine(schema)).toMatch(/\btext\b/);
   });

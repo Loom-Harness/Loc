@@ -11,7 +11,7 @@
 // null-safe (records/getters return the value type), so they're unchanged.
 
 import { describe, expect, it } from "vitest";
-import { generateSystemFilesOnBackends } from "../_helpers/index.js";
+import { generateSystemFilesOnBackendsPyRoles as generateSystemFilesOnBackends } from "../_helpers/index.js";
 
 // A single containment set through an op, then read; plus an optional scalar.
 const FIXTURE = `
@@ -69,7 +69,7 @@ describe("null-safe nullable-field reads in domain tests", () => {
     const src = findFile(files, /py_api\/.*test_order\.py$/);
     expect(src).toContain("from typing import cast");
     // Shipment is auto-imported alongside Order for the cast target type.
-    expect(src).toMatch(/from app\.domain\.order import [^\n]*\bShipment\b/);
+    expect(src).toMatch(/from app\.\w+\.domain import [^\n]*\bShipment\b/);
     expect(src).toContain('assert cast(Shipment, o.shipment).carrier == "UPS"');
     expect(src).toContain('assert cast(Shipment, o.shipment).tracking_code == "1Z999"');
     expect(src).not.toContain("assert o.shipment.carrier"); // un-cast read would fail mypy --strict

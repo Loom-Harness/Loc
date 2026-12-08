@@ -18,9 +18,13 @@
 
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../../_helpers/index.js";
+import { pyFile } from "../../_helpers/python-layout.js";
 
 const fileEndingWith = (files: Map<string, string>, suffix: string): string => {
-  for (const [p, c] of files) if (p.endsWith(suffix)) return c;
+  {
+    const f = pyFile(files, suffix);
+    if (f !== undefined) return f;
+  }
   throw new Error(`no file ending in ${suffix}; have ${[...files.keys()].join(", ")}`);
 };
 
@@ -209,7 +213,7 @@ describe("python workflow service imports — an `assign` RHS is a call site too
   it("imports the service fn a workflow-state assignment calls", async () => {
     const wf = fileEndingWith(await generateSystemFiles(SRC), "app/http/workflows_routes.py");
     expect(wf).toContain("quote(base)");
-    expect(wf).toContain("from app.domain.services.fee import quote");
+    expect(wf).toMatch(/from app\.\w+\.domain import [^\n]*\bquote\b/);
   });
 });
 
@@ -222,6 +226,6 @@ describe("python workflow read-ports — a BARE domain-service call declares its
     // …so the route must bind it, and the module must import its class —
     // otherwise ruff F821 → runtime NameError on `ledgers`.
     expect(wf).toContain("ledgers = LedgerRepository(session, NoopDomainEventDispatcher())");
-    expect(wf).toContain("from app.db.repositories.ledger_repository import LedgerRepository");
+    expect(wf).toMatch(/from app\.\w+\.repository import [^\n]*\bLedgerRepository\b/);
   });
 });

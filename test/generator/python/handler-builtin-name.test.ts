@@ -7,6 +7,7 @@
 
 import { beforeAll, describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../../_helpers/generate.js";
+import { pyFile } from "../../_helpers/python-layout.js";
 
 const SRC = `
 system S {
@@ -33,12 +34,12 @@ beforeAll(async () => {
 
 describe("python: a handler named like a builtin does not shadow it", () => {
   it("defines the escaped function, whose body still calls the builtin", () => {
-    const mod = files.get("api/app/application/all_.py") ?? "";
+    const mod = pyFile(files, "api/app/application/all_.py") ?? "";
     expect(mod).toContain("async def all_(");
     expect(mod).not.toMatch(/def all\(/);
     expect(mod).toMatch(/return all\(/);
-    expect(files.get("api/app/application/sum_.py") ?? "").toContain("async def sum_(");
-    expect(files.has("api/app/application/all.py")).toBe(false);
+    expect(pyFile(files, "api/app/application/sum_.py") ?? "").toContain("async def sum_(");
+    expect(mod).not.toMatch(/^async def all\(/m);
   });
 
   it("the router imports and calls the escaped name, on the declared route", () => {
@@ -46,7 +47,7 @@ describe("python: a handler named like a builtin does not shadow it", () => {
       ([p, c]) => p.startsWith("api/app/") && c.includes('"/all"'),
     )?.[1];
     expect(routes, "router serving /all").toBeDefined();
-    expect(routes).toContain("from app.application.all_ import all_");
+    expect(routes).toMatch(/from app\.\w+\.service import [^\n]*\ball_\b/);
     expect(routes).not.toMatch(/import all$/m);
     expect(routes).toContain('operation_id="all"');
   });

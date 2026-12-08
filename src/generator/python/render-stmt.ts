@@ -5,9 +5,10 @@ import { pyRef } from "../_imports/python.js";
 import { collectLeaves, indentNested, provTempNames, wrapProvCapture } from "../_stmt/leaves.js";
 import { renderStmtChunksWith, renderStmtsWith, type StmtTarget } from "../_stmt/target.js";
 import { pyLineageValue } from "./codec-spelling.js";
+import { PYM, vEvent } from "./layout.js";
 import { PY } from "./py-symbols.js";
 
-const prov = (n: string): string => pyRef("app.domain.provenance", n);
+const prov = (n: string): string => pyRef(PYM.provenance, n);
 const PROV = {
   ProvInput: prov("ProvInput"),
   ProvLineage: prov("ProvLineage"),
@@ -238,7 +239,7 @@ function pyStmtTarget(i: string, ctx: PyStmtCtx): StmtTarget {
       const kwargs = s.fields
         .map((f) => `${pythonIdent(f.name)}=${renderPyExpr(f.value)}`)
         .join(", ");
-      const ev = `${pyRef("app.domain.events", s.eventName)}(${kwargs})`;
+      const ev = `${pyRef(vEvent(s.eventName), s.eventName)}(${kwargs})`;
       if (ctx.eventSourced) {
         // One temporary per EVENT TYPE: `if` branches that emit different
         // events would otherwise rebind one name to two types, which

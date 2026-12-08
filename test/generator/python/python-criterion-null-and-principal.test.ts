@@ -39,6 +39,7 @@
 
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../../_helpers/index.js";
+import { pyFile } from "../../_helpers/python-layout.js";
 
 const REPO = "ops_svc/app/db/repositories/work_order_repository.py";
 
@@ -68,7 +69,7 @@ ${body}
 
 async function repo(body: string): Promise<string> {
   const files = await generateSystemFiles(system(body));
-  const src = files.get(REPO);
+  const src = pyFile(files, REPO);
   expect(src, `${REPO} was not emitted — the fixture, not the assertion, is broken`).toBeDefined();
   return src!;
 }
@@ -97,7 +98,7 @@ describe("python retrieval reads the principal through require_current_user() (F
       "query = select(WorkOrderRow).where((WorkOrderRow.technician_user_id == require_current_user().id))",
     );
     // …and the accessor has to be imported, or F821 is merely traded for F821.
-    expect(src).toMatch(/^from app\.auth\.user import .*\brequire_current_user\b/m);
+    expect(src).toMatch(/^from app\.platform\.auth\.user import .*\brequire_current_user\b/m);
   });
 });
 

@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../../_helpers/index.js";
+import { pyFile } from "../../_helpers/python-layout.js";
 
 // ---------------------------------------------------------------------------
 // Python value-object + domain-service unit-test emission (test-placement.md,
@@ -29,14 +30,14 @@ system Shop {
 }`;
 
 const get = (files: Map<string, string>, suffix: string): string | undefined =>
-  [...files.entries()].find(([p]) => p.endsWith(suffix))?.[1];
+  pyFile(files, suffix);
 
 describe("python: value-object + domain-service unit tests", () => {
   it("emits tests/test_cost.py importing the VO", async () => {
     const files = await generateSystemFiles(SRC);
     const vo = get(files, "tests/test_cost.py");
     expect(vo, "test_cost.py").toBeDefined();
-    expect(vo).toContain("from app.domain.value_objects import Cost");
+    expect(vo).toMatch(/from app\.\w+\.(?:contracts|domain) import [^\n]*\bCost\b/);
     expect(vo).toContain("def test_rejects_negative(_title: str)");
   });
 
@@ -44,7 +45,7 @@ describe("python: value-object + domain-service unit tests", () => {
     const files = await generateSystemFiles(SRC);
     const svc = get(files, "tests/test_pricing.py");
     expect(svc, "test_pricing.py").toBeDefined();
-    expect(svc).toContain("from app.domain.services.pricing import with_tax");
+    expect(svc).toMatch(/from app\.\w+\.domain import [^\n]*\bwith_tax\b/);
     expect(svc).toContain("with_tax(100.0)");
   });
 });

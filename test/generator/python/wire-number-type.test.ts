@@ -32,6 +32,7 @@
 
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../../_helpers/generate.js";
+import { pyFile, pyHas } from "../../_helpers/python-layout.js";
 
 const src = `
 system S {
@@ -56,9 +57,9 @@ system S {
 
 async function file(suffix: string): Promise<string> {
   const files = await generateSystemFiles(src);
-  const key = [...files.keys()].find((k) => k.endsWith(suffix));
+  const key = pyHas(files, suffix) ? suffix : undefined;
   expect(key, `${suffix} not emitted`).toBeDefined();
-  return files.get(key as string) as string;
+  return pyFile(files, key!) as string;
 }
 
 describe("the numeric guard rejects the JSON types a number is not", () => {

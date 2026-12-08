@@ -11,6 +11,7 @@ import {
   renderChainManifest,
 } from "../../_persistence/chain-folders.js";
 import { NO_TRANSACTION_MARKER, renderPgStep, splitPgStatements } from "../../sql-pg.js";
+import { PY_FILES, PYM } from "../layout.js";
 
 // ---------------------------------------------------------------------------
 // Python migration emitter — the Drizzle-runtime-migrator pattern with
@@ -21,7 +22,7 @@ import { NO_TRANSACTION_MARKER, renderPgStep, splitPgStatements } from "../../sq
 //                                one per MigrationsIR, one folder per chain
 //   migrations/chains.json       the chains in apply order, with the schema
 //                                each chain's history lives in
-//   app/db/migrate.py            boot-time runner (emitted by the
+//   app/platform/db/migrate.py            boot-time runner (emitted by the
 //                                orchestrator)
 //
 // Statements are separated by the `--> statement-breakpoint` sentinel.
@@ -37,7 +38,7 @@ import { NO_TRANSACTION_MARKER, renderPgStep, splitPgStatements } from "../../sq
 // records each tag.  Consecutive pending files share
 // one transaction; a file marked `-- migrate:no-transaction` (a generation's
 // `CREATE INDEX CONCURRENTLY` unit) runs alone on an autocommit
-// connection.  Out of band: `python -m app.db.migrate`.
+// connection.  Out of band: `python -m app.platform.db.migrate`.
 // ---------------------------------------------------------------------------
 
 const STATEMENT_BREAKPOINT = "--> statement-breakpoint";
@@ -78,6 +79,9 @@ export function emitPythonMigrations(
   out.set(`migrations/${CHAIN_MANIFEST}`, renderChainManifest(chains));
 }
 
+/** `.parent` per folder between the migration runner and the project root. */
+const PROJECT_ROOT_FROM_MIGRATE = ".parent".repeat(PY_FILES.dbMigrate.split("/").length);
+
 export const MIGRATE_PY = `"""Boot-time migration runner.  Auto-generated.
 
 Applies the migration chains migrations/${CHAIN_MANIFEST} lists, in order —
@@ -85,7 +89,7 @@ the deployable's own chain, then one per context.  Each chain's pending SQL
 files apply in filename order, its applied tags tracked in its own
 "<schema>".${RUNTIME_TABLES.migrations} (the Drizzle-runtime-migrator
 pattern), so a context's history moves with the context.  Out of band:
-\`python -m app.db.migrate\`.
+\`python -m ${PYM.dbMigrate}\`.
 """
 
 import asyncio
@@ -97,10 +101,10 @@ from sqlalchemy import text
 from sqlalchemy.exc import InterfaceError, OperationalError
 from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine
 
-from app.db.engine import engine
-from app.obs.log import log
+from ${PYM.dbEngine} import engine
+from ${PYM.obsLog} import log
 
-MIGRATIONS_DIR = Path(__file__).resolve().parent.parent.parent / "migrations"
+MIGRATIONS_DIR = Path(__file__).resolve()${PROJECT_ROOT_FROM_MIGRATE} / "migrations"
 
 _BREAKPOINT = "--> statement-breakpoint"
 

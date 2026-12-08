@@ -25,7 +25,7 @@
 // it is asserted here alongside the other four so the property can't regress.
 
 import { describe, expect, it } from "vitest";
-import { generateSystemFiles } from "../_helpers/generate.js";
+import { generateSystemFilesPyRoles as generateSystemFiles } from "../_helpers/generate.js";
 import { platformSource } from "../fixtures/corpus/backends.js";
 
 /** A `when`-gated operation reached from TWO directions: the HTTP route, and an

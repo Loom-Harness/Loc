@@ -20,6 +20,7 @@ import { allContexts } from "../../src/ir/types/loom-ir.js";
 import { validateLoomModel } from "../../src/ir/validate/validate.js";
 import { generateSystemFiles } from "../_helpers/generate.js";
 import { parseString } from "../_helpers/parse.js";
+import { pyFile } from "../_helpers/python-layout.js";
 import { platformSource } from "../fixtures/corpus/backends.js";
 
 const POLICY = `policy { read Order requires currentUser.role == "clerk" }`;
@@ -91,7 +92,7 @@ describe("scaffoldDashboard — projections inherit the aggregate's read gate", 
     expect(nodeRoutes).toContain(`Forbidden: projection OrderPerDay`);
 
     const py = await generateSystemFiles(SYSTEM({ platform: "python" }));
-    const pyRoutes = py.get("d/app/http/query_projections_routes.py") ?? "";
+    const pyRoutes = pyFile(py, "d/app/http/query_projections_routes.py") ?? "";
     expect(pyRoutes).toContain(`if not (current_user.role == "clerk"):`);
     expect(pyRoutes).toContain(`raise ForbiddenError("Forbidden: projection OrderTotals")`);
   });

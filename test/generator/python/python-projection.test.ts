@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../../_helpers/index.js";
+import { pyFile, pyHas } from "../../_helpers/python-layout.js";
 
 // ---------------------------------------------------------------------------
 // Python backend — projection read models (projection.md, v1).  A projection
@@ -35,9 +36,9 @@ async function build(): Promise<Map<string, string>> {
 }
 
 function file(files: Map<string, string>, suffix: string): string {
-  const key = [...files.keys()].find((k) => k.endsWith(suffix));
+  const key = pyHas(files, suffix) ? suffix : undefined;
   if (!key) throw new Error(`no generated file ending in ${suffix}`);
-  return files.get(key)!;
+  return pyFile(files, key!)!;
 }
 
 describe("python projection runtime", () => {

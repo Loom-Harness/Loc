@@ -21,11 +21,12 @@
 //     the synthesized find gets no route of its own.
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../../_helpers/generate.js";
+import { pyFile, pyHas } from "../../_helpers/python-layout.js";
 
 function fileEndingWith(m: Map<string, string>, suffix: string): string {
-  const key = [...m.keys()].find((k) => k.endsWith(suffix));
+  const key = pyHas(m, suffix) ? suffix : undefined;
   expect(key, `${suffix} not emitted`).toBeDefined();
-  return m.get(key!)!;
+  return pyFile(m, key!)!;
 }
 
 // M-T5.10 handler-param rewrite — a scaffolded handler takes a SINGLE
@@ -72,7 +73,7 @@ describe("python — scaffolded handlers consume record params (M-T5.10)", () =>
     expect(h).toContain("o = Order.create(code=code, status=status, total=total)");
     expect(h).toContain("return o.id");
     // The aggregate domain class is imported for the `Order.create(...)` factory.
-    expect(h).toContain("from app.domain.order import Order");
+    expect(h).toMatch(/from app\.\w+\.domain import [^\n]*\bOrder\b/);
   });
 
   it("operation handler flattens the command record + reads the VO field local", async () => {
@@ -135,9 +136,7 @@ describe("python — extern commandHandler / queryHandler", () => {
   it("the dispatch module delegates to the scaffold-once impl", async () => {
     const m = await generateSystemFiles(EXTERN_SRC);
     const dispatch = fileEndingWith(m, "app/application/place_order.py");
-    expect(dispatch).toContain(
-      "from app.application.impl.place_order_impl import place_order_impl",
-    );
+    expect(dispatch).toMatch(/from app\.\w+\.impl\.place_order_impl import place_order_impl/);
     expect(dispatch).toContain("result = await place_order_impl(");
   });
 
@@ -149,7 +148,7 @@ describe("python — extern commandHandler / queryHandler", () => {
       "async def place_order_impl(request: PlaceOrderRequest, ctx: PlaceOrderCtx)",
     );
     expect(impl).toContain("raise ExternNotImplementedError(");
-    expect(impl).toContain("from app.domain.errors import ExternNotImplementedError");
+    expect(impl).toContain("from app.kernel.errors import ExternNotImplementedError");
     // The 501 carrier is emitted for a handler-only extern seam too.
     const errors = fileEndingWith(m, "app/domain/errors.py");
     expect(errors).toContain("class ExternNotImplementedError(NotImplementedError)");

@@ -157,7 +157,7 @@ Money total;
 ```
 == python
 ```python
-# app/domain/value_objects.py — frozen dataclass
+# app/<context>/contracts.py — frozen dataclass
 @dataclass(frozen=True)
 class Money:
     amount: float
@@ -255,7 +255,7 @@ List<Line> lines = new ArrayList<>();
 ```
 == python
 ```python
-# app/domain/order.py — the check on Line's constructor
+# app/<context>/domain.py — the check on Line's constructor
 def _assert_invariants(self) -> None:
     if not (self._qty > 0):
         raise DomainError("Invalid value")
@@ -330,7 +330,7 @@ public record OrderPlaced(String orderId, BigDecimal total) implements DomainEve
 ```
 == python
 ```python
-# app/domain/events.py — frozen dataclass with a class-level type tag
+# app/kernel/events.py — frozen dataclass with a class-level type tag
 class OrderPlaced:
     type: ClassVar[str] = "OrderPlaced"
     order_id: str
@@ -398,7 +398,7 @@ Region region;
 ```
 == python
 ```python
-# app/domain/value_objects.py
+# app/<context>/contracts.py
 class Region(StrEnum):
     EU = "EU"
     US = "US"
@@ -484,7 +484,7 @@ public sealed record CreateOrderRequest(
 ```
 == python
 ```python
-# app/http/order_routes.py — pydantic default
+# app/<api>/<segment>.py — pydantic default
 class CreateOrderRequest(BaseModel):
     reference: str
     note: str = "pending"
@@ -621,7 +621,7 @@ public static Order Create(string reference, Money total, Currency currency, str
 ```
 == python
 ```python
-# app/http/order_routes.py
+# app/<api>/<segment>.py
 class CreateOrderRequest(BaseModel):
     reference: str
     # …
@@ -666,7 +666,7 @@ public record OrderResponse(UUID id, String reference, MoneyResponse total, Curr
 ```
 == python
 ```python
-# app/http/order_routes.py — OrderResponse omits couponCode + internalScore
+# app/<api>/<segment>.py — OrderResponse omits couponCode + internalScore
 class OrderResponse(BaseModel):
     id: str
     reference: str
@@ -769,7 +769,7 @@ return respond(problem(409, "Conflict", "A resource with these values already ex
 ```
 == python
 ```python
-# app/http/problem.py
+# app/platform/http/problem.py
 @app.exception_handler(IntegrityError)
 async def _integrity(request: Request, err: IntegrityError) -> JSONResponse:
     sqlstate = getattr(getattr(err, "orig", None), "sqlstate", None)

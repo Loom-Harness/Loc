@@ -103,7 +103,9 @@ const ROWS = [
     platform: "python",
     local: /^class Outer\b/,
     root: /^class UnLocode\b/,
-    files: ["d/app/domain/value_objects.py", "d/app/http/wire_models.py"],
+    // The root-level VO lives in `app/kernel`, the context-local one in the
+    // context's own modules: the order is an import, not a line order.
+    files: ["d/app/routing/domain.py", "d/app/routing/schemas.py"],
   },
 ] as const;
 
@@ -123,6 +125,12 @@ describe("a root-level value object is declared before the context-local VO that
         const src = files.get(k)!;
         const root = lineOf(src, row.root);
         const local = lineOf(src, row.local);
+        if (row.platform === "python") {
+          expect(src, `${k}: the root-level VO is not imported`).toMatch(
+            /^from app\.kernel\.\w+ import [^\n]*\bUnLocode\b/m,
+          );
+          continue;
+        }
         expect(root, `${k}: the root-level VO is not declared at all`).toBeGreaterThanOrEqual(0);
         expect(
           root,

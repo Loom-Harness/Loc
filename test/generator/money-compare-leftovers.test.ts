@@ -10,7 +10,7 @@
 //   4. Java boxes a nullable `int?` against a `decimal` without unboxing null.
 
 import { describe, expect, it } from "vitest";
-import { generateSystemFiles } from "../_helpers/generate.js";
+import { generateSystemFilesPyRoles as generateSystemFiles } from "../_helpers/generate.js";
 import { designClauseFor, platformSource } from "../fixtures/corpus/backends.js";
 
 const BACKEND = (platform: string) => `
@@ -129,7 +129,7 @@ describe("1 — an ordering against an absent money? / decimal? is false", () =>
     const q = [...files.entries()].find(([p]) => p.endsWith("app/domain/quote.py"))?.[1] ?? "";
     expect(q).toContain('return present_order(self._fee, ">", Decimal("5"))');
     expect(q).toContain('return present_order(self._qty, ">", self._rate)');
-    expect(q).toContain("from app.domain.numeric import present_order");
+    expect(q).toContain("from app.kernel.numeric import present_order");
     const numeric = files.get([...files.keys()].find((p) => p.endsWith("app/domain/numeric.py"))!);
     expect(numeric).toContain("def present_order(");
   });

@@ -14,6 +14,7 @@ import { pyModule, pyRef } from "../_imports/python.js";
 import { ref } from "../_imports/symbol.js";
 import { pyEnvelopeInstant } from "./codec-spelling.js";
 import { fromPayload, type PyVoFields, toPayload } from "./dispatch-builder.js";
+import { eventImportLines, PYM } from "./layout.js";
 import { PY } from "./py-symbols.js";
 
 /** The transport symbols, written as markers so each import is derived from
@@ -34,11 +35,11 @@ const C = {
   NewTopic: pyRef("aiokafka.admin", "NewTopic"),
   TopicAlreadyExistsError: pyRef("aiokafka.errors", "TopicAlreadyExistsError"),
   AsyncSession: pyRef("sqlalchemy.ext.asyncio", "AsyncSession"),
-  engine: pyRef("app.db.engine", "engine"),
+  engine: pyRef(PYM.dbEngine, "engine"),
 } as const;
 
 // ---------------------------------------------------------------------------
-// `app/channels.py` — the broker transport module (M-T4.4 slices 2b + 7a +
+// `app/host/channels.py` — the broker transport module (M-T4.4 slices 2b + 7a +
 // 8a, the Python leg of the Hono reference driver in
 // src/generator/typescript/emit/channels.ts).  Emitted only when the
 // deployable wires a broker-bound channelSource via `channels:`;
@@ -57,7 +58,7 @@ const C = {
 // `<namespace>.dlx` → `<namespace>.dlq.<address>` parking), the producer publish half of
 // the delivery-uniformity rule (design §4: a broker-routed event is
 // PUBLISHED, not fanned out locally — the tee itself lives in
-// app/dispatch.py's `make_dispatcher`), and the consumer side feeding
+// app/host/dispatch.py's `make_dispatcher`), and the consumer side feeding
 // received envelopes into the same in-process dispatcher local reactors use.
 //
 // Producer path split (design §5): `publish_event` (the inline tee half)
@@ -113,7 +114,7 @@ export function buildPyChannelsFile(
   /** The deployable carries auth: every envelope carries the raising frame's
    *  EVENT ORIGIN (`tenantid` / `causedby`, ruling D1)
    *  and the consumer delivers each event inside the system principal of
-   *  that origin (`app.auth.user.event_origin_frame`). */
+   *  that origin (`app.platform.auth.user.event_origin_frame`). */
   carriesOrigin = false,
   /** The consumer parks the envelope id on `_current_event_id` for the
    *  dispatch it runs: a consumer claims in the inbox, or the relay publishes
@@ -184,7 +185,7 @@ export function buildPyChannelsFile(
     "envelopes between deployables; the consumer side feeds received events",
     "into the same in-process dispatcher local reactors use.  The publish",
     "half of the delivery-uniformity tee lives here (`publish_event`); the",
-    "tee itself wraps `make_dispatcher` in app.dispatch.",
+    `tee itself wraps \`make_dispatcher\` in ${PYM.dispatch}.`,
     `"""`,
     "",
     "import json",
@@ -196,8 +197,8 @@ export function buildPyChannelsFile(
     "",
     "from uuid6 import uuid7",
     "",
-    `from app.domain.events import ${["DomainEvent", ...eventNames].join(", ")}`,
-    "from app.obs.log import log",
+    ...eventImportLines({ domainEvent: true, events: eventNames }),
+    `from ${PYM.obsLog} import log`,
     "",
     "# The deployable's wired bindings: broker address per channelSource, with",
     "# the connection URL injected by compose/k8s as CHANNEL_<NAME>_URL.",
@@ -706,11 +707,11 @@ export function buildPyChannelsFile(
           "",
           "",
           "async def _consume_one(envelope: dict[str, object]) -> None:",
-          "    # Deferred import: app.dispatch imports this module for the tee, so",
+          `    # Deferred import: ${PYM.dispatch} imports this module for the tee, so`,
           "    # the reverse edge must not exist at module-load time.",
           ...(parksEventId
-            ? ["    from app.dispatch import InProcessDispatcher, _current_event_id"]
-            : ["    from app.dispatch import InProcessDispatcher"]),
+            ? [`    from ${PYM.dispatch} import InProcessDispatcher, _current_event_id`]
+            : [`    from ${PYM.dispatch} import InProcessDispatcher`]),
           "",
           '    full_type = cast(str, envelope["type"])',
           '    bare = full_type.split(".", 1)[-1]',

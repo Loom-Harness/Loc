@@ -18,7 +18,7 @@ import {
   mergePatchFields,
   ruleMembers,
 } from "../../src/ir/util/merge-patch.js";
-import { generateSystemFiles } from "../_helpers/generate.js";
+import { generateSystemFilesPyRoles as generateSystemFiles } from "../_helpers/generate.js";
 import { buildLoomModel } from "../_helpers/ir.js";
 import { platformSource } from "../fixtures/corpus/backends.js";
 

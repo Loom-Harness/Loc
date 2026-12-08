@@ -22,7 +22,7 @@
 
 import { describe, expect, it } from "vitest";
 import { MONEY_WIRE_SCALE, MONEY_WIRE_ZERO } from "../../src/generator/money-scale.js";
-import { generateSystemFiles } from "../_helpers/generate.js";
+import { generateSystemFilesPyRoles as generateSystemFiles } from "../_helpers/generate.js";
 import { platformSource } from "../fixtures/corpus/backends.js";
 
 const SYSTEM = (platform: string) => `system MoneyAgg {
@@ -112,7 +112,7 @@ describe("money aggregate — the fixed wire scale, all five backends (#2549)", 
     // the same 500 the coercion exists to prevent.
     expect(src).toContain("money_str");
     expect(src).toContain("from decimal import Decimal");
-    expect(src).toMatch(/from app\.db\.wire import .*money_str/);
+    expect(src).toMatch(/from app\.platform\.db\.wire import .*money_str/);
   });
 
   it("java pins the scale with setScale(HALF_EVEN), including the empty-table zero", async () => {

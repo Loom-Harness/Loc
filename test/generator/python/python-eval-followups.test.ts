@@ -2,6 +2,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { beforeAll, describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../../_helpers/generate.js";
+import { pyFile, pyHas } from "../../_helpers/python-layout.js";
 
 // ---------------------------------------------------------------------------
 // Eval-closure Wave B5 — three python emission defects, pinned on the same
@@ -26,9 +27,9 @@ beforeAll(async () => {
 });
 
 function file(suffix: string): string {
-  const key = [...files.keys()].find((k) => k.endsWith(suffix));
+  const key = pyHas(files, suffix) ? suffix : undefined;
   expect(key, `no file ending ${suffix}`).toBeDefined();
-  return files.get(key as string) as string;
+  return pyFile(files, key!) as string;
 }
 
 function method(body: string, name: string): string {
@@ -79,8 +80,8 @@ describe("B-A3a — a value-object workflow-state field agrees with its columns"
     expect(row).toContain(
       "        self.alt_amount = (value.amount if value is not None else None)",
     );
-    expect(schema).toContain("from app.domain.value_objects import Addr, Currency, Geo, Money");
-    expect(schema).toContain("from app.db.wire import required");
+    expect(schema).toMatch(/from app\.\w+\.(?:contracts|domain) import Addr, Currency, Geo, Money/);
+    expect(schema).toContain("from app.platform.db.wire import required");
   });
 
   it("allocates the leaf columns, not a string for the value object", () => {

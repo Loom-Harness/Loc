@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../../_helpers/index.js";
+import { pyFile } from "../../_helpers/python-layout.js";
 
 // ---------------------------------------------------------------------------
 // F2-EXPR-6 — cross-backend `divTrunc` semantics on Python.
@@ -68,22 +69,22 @@ system DivProbe {
 }
 `;
 
-const IMPORT = "from app.domain.numeric import trunc_div";
+const IMPORT = "from app.kernel.numeric import trunc_div";
 
 const build = (): Promise<Map<string, string>> => generateSystemFiles(SOURCE);
 
 describe("python `divTrunc` is exact and truncates towards zero (cross-backend parity)", () => {
   it("lowers divTrunc to trunc_div, never the lossy `int(a / b)` float round-trip", async () => {
     const files = await build();
-    const domain = files.get("svc/app/domain/job.py");
+    const domain = pyFile(files, "svc/app/domain/job.py");
     expect(domain).toContain("trunc_div(self._seq, 2)");
     expect(domain).toContain("trunc_div(self._big, 3)");
-    expect(files.get("svc/app/domain/value_objects.py")).toContain("trunc_div(self.offset, 2)");
-    expect(files.get("svc/app/domain/services/sharding.py")).toContain("trunc_div(n, 16)");
+    expect(pyFile(files, "svc/app/domain/value_objects.py")).toContain("trunc_div(self.offset, 2)");
+    expect(pyFile(files, "svc/app/domain/services/sharding.py")).toContain("trunc_div(n, 16)");
     // The lossy spelling is gone from every emitted module.  (numeric.py is
     // excluded: `trunc_div`'s own docstring NAMES the spelling it replaced.)
     for (const [path, content] of files) {
-      if (!path.startsWith("svc/") || path === "svc/app/domain/numeric.py") continue;
+      if (!path.startsWith("svc/") || path === "svc/app/kernel/numeric.py") continue;
       expect(content, `${path} still emits the float round-trip int(a / b)`).not.toMatch(
         /\bint\([^)]*\s\/\s[^)]*\)/,
       );
@@ -92,7 +93,7 @@ describe("python `divTrunc` is exact and truncates towards zero (cross-backend p
 
   it("emits the helper and imports it in every module that calls it", async () => {
     const files = await build();
-    const helper = files.get("svc/app/domain/numeric.py");
+    const helper = pyFile(files, "svc/app/domain/numeric.py");
     expect(helper).toBeDefined();
     expect(helper).toContain("def trunc_div(a: _N, b: _N) -> _N:");
     // Exact + truncating, NOT the flooring `a // b` alone.
@@ -101,7 +102,7 @@ describe("python `divTrunc` is exact and truncates towards zero (cross-backend p
 
     for (const [path, content] of files) {
       if (!path.startsWith("svc/") || !/\btrunc_div\(/.test(content)) continue;
-      if (path === "svc/app/domain/numeric.py") continue;
+      if (path === "svc/app/kernel/numeric.py") continue;
       expect(content, `${path} calls trunc_div without importing it`).toContain(IMPORT);
     }
   });

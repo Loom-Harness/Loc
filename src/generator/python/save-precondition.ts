@@ -40,6 +40,7 @@ import {
 } from "../_persistence/save-precondition-sql.js";
 import { DOMAIN_NAMES } from "../_symbols/plan.js";
 import { qIdent } from "../sql-pg.js";
+import { PYM } from "./layout.js";
 import { hasStamp } from "./stamp-call.js";
 
 const N = DOMAIN_NAMES.python;
@@ -49,7 +50,7 @@ const X = {
   select: sa("select"),
   func: sa("func"),
   text: sa("text"),
-  SavePreconditionError: pyRef("app.domain.errors", "SavePreconditionError"),
+  SavePreconditionError: pyRef(PYM.errors, "SavePreconditionError"),
 } as const;
 
 /** The local holding the token field's writer value. */

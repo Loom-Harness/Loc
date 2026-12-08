@@ -10,6 +10,7 @@
 
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../../_helpers/generate.js";
+import { pyFile } from "../../_helpers/python-layout.js";
 
 /** Audited, with a masked field, a lifecycle stamp and a `versioned` counter —
  *  one of each thing the diff boundary has to suppress — plus a gated list read
@@ -43,8 +44,9 @@ async function emit(src: string): Promise<Map<string, string>> {
 }
 
 const fileEndingWith = (files: Map<string, string>, suffix: string): string => {
-  for (const [p, c] of files) if (p.endsWith(suffix)) return c;
-  throw new Error(`no file ending in ${suffix}; have ${[...files.keys()].join(", ")}`);
+  const f = pyFile(files, suffix);
+  if (f !== undefined) return f;
+  throw new Error(`no file for ${suffix}; have ${[...files.keys()].join(", ")}`);
 };
 
 describe("entity history — python route surface", () => {
@@ -116,7 +118,9 @@ describe("entity history — the gate is a second reader of the ambient principa
     expect(routes).toContain("current_user_ = require_current_user()");
     // Gating the import on masking alone left this call undefined (ruff F821 →
     // runtime NameError).  Both readers must keep an import alive.
-    expect(routes).toMatch(/^from app\.auth\.user import [^\n]*\brequire_current_user\b/m);
+    expect(routes).toMatch(
+      /^from app\.platform\.auth\.user import [^\n]*\brequire_current_user\b/m,
+    );
   });
 
   it("omits the accessor import when neither reader exists", async () => {

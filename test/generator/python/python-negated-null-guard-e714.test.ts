@@ -24,6 +24,7 @@
 
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../../_helpers/index.js";
+import { pyFile } from "../../_helpers/python-layout.js";
 
 const DOMAIN = "ops_svc/app/domain/work_order.py";
 const ROUTES = "ops_svc/app/http/work_order_routes.py";
@@ -58,8 +59,8 @@ describe("python negated null guards flip `is` rather than wrapping it (E714)", 
         }`),
     );
 
-    const domain = files.get(DOMAIN);
-    const routes = files.get(ROUTES);
+    const domain = pyFile(files, DOMAIN);
+    const routes = pyFile(files, ROUTES);
     expect(domain, `${DOMAIN} was not emitted`).toBeDefined();
     expect(routes, `${ROUTES} was not emitted`).toBeDefined();
 
@@ -77,8 +78,8 @@ describe("python negated null guards flip `is` rather than wrapping it (E714)", 
         }`),
     );
 
-    expect(files.get(DOMAIN)!).toContain("if self._invoiced_at is None:");
-    expect(files.get(ROUTES)!).toContain("if found.invoiced_at is None:");
+    expect(pyFile(files, DOMAIN)!).toContain("if self._invoiced_at is None:");
+    expect(pyFile(files, ROUTES)!).toContain("if found.invoiced_at is None:");
   });
 
   it("NON-VACUITY: a non-null guard still emits the plain `not (…)` wrapper", async () => {
@@ -88,7 +89,7 @@ describe("python negated null guards flip `is` rather than wrapping it (E714)", 
         }`),
     );
 
-    const domain = files.get(DOMAIN)!;
+    const domain = pyFile(files, DOMAIN)!;
     expect(domain).toContain("if not (not self._settled):");
     // …and it emits no identity test at all here, so the first two cases are
     // not just matching whatever this backend always writes.

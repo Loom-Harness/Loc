@@ -51,7 +51,7 @@
 // operation W11/W12 point at. A reference-free project emits byte-identically.
 
 import { describe, expect, it } from "vitest";
-import { generateSystemFiles } from "../_helpers/generate.js";
+import { generateSystemFilesPyRoles as generateSystemFiles } from "../_helpers/generate.js";
 import { platformSource } from "../fixtures/corpus/backends.js";
 
 /** Two aggregates, `Order` referencing `Customer` at the aggregate level and

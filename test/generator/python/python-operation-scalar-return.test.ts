@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../../_helpers/index.js";
+import { pyFile } from "../../_helpers/python-layout.js";
 
 // ---------------------------------------------------------------------------
 // BUG-003 (Python/FastAPI): a scalar (non-void, non-union) operation return
@@ -39,7 +40,7 @@ system Demo {
 
 async function routes(): Promise<string> {
   const files = await generateSystemFiles(SRC);
-  const found = [...files.entries()].find(([k]) => /order_routes\.py$/i.test(k))?.[1];
+  const found = pyFile(files, "order_routes.py");
   if (!found) throw new Error("order_routes.py not emitted");
   return found;
 }
@@ -67,7 +68,7 @@ describe("python scalar operation return (BUG-003)", () => {
     // Money crosses the wire as its canonical decimal string — the same
     // `money_str` helper `to_wire` uses (reused, not reinvented).
     expect(r).toContain("    return money_str(result)");
-    expect(r).toContain("from app.db.wire import money_str");
+    expect(r).toContain("from app.platform.db.wire import money_str");
   });
 
   it("void op stays 204 (unchanged) — no response_model, returns Response", async () => {

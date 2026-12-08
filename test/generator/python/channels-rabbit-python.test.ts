@@ -13,6 +13,7 @@
 
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../../_helpers/index.js";
+import { pyFile } from "../../_helpers/python-layout.js";
 
 const FIXTURE = `
 system Acme {
@@ -65,7 +66,7 @@ describe("rabbitmq queue transport — python leg (M-T4.4 slice 7a)", () => {
   it("emits the aio-pika driver with the §4 topology on both wired deployables", async () => {
     const files = await generateSystemFiles(FIXTURE);
     for (const dep of ["sales_api", "ship_api"]) {
-      const mod = files.get(`${dep}/app/channels.py`) ?? "";
+      const mod = pyFile(files, `${dep}/app/channels.py`) ?? "";
       expect(mod, `${dep}/app/channels.py`).toContain("import aio_pika");
       expect(mod).toContain("class RabbitChannelTransport:");
       // Dead-letter topology: DLX exchange + per-address parking queue,
@@ -83,14 +84,14 @@ describe("rabbitmq queue transport — python leg (M-T4.4 slice 7a)", () => {
       expect(pyproject).not.toContain('"redis==');
     }
     // The consumer group is the deployable's durable queue name.
-    expect(files.get("ship_api/app/channels.py")).toContain(
+    expect(pyFile(files, "ship_api/app/channels.py")).toContain(
       '"group": "acme.Orders.Lifecycle.shipApi"',
     );
   });
 
   it("routes queue/work events through the outbox: tee passes, relay publishes", async () => {
     const files = await generateSystemFiles(FIXTURE);
-    const channels = files.get("sales_api/app/channels.py") ?? "";
+    const channels = pyFile(files, "sales_api/app/channels.py") ?? "";
     // The durable routing table exists and the inline tee half only routes
     // ephemeral events (design §5 producer split).
     expect(channels).toContain("DURABLE_CHANNEL_ROUTING: dict[str, str] = {");
@@ -102,21 +103,23 @@ describe("rabbitmq queue transport — python leg (M-T4.4 slice 7a)", () => {
     );
     // The producer hosts NO workflow, yet gets the outbox + relay: the
     // workflow-less durable-producer shape (the Hono forceOutbox twin).
-    const dispatch = files.get("sales_api/app/dispatch.py") ?? "";
+    const dispatch = pyFile(files, "sales_api/app/dispatch.py") ?? "";
     expect(dispatch).toContain(
       "ChannelTeeDispatcher(OutboxDispatcher(session, NoopDomainEventDispatcher()))",
     );
     expect(dispatch).toContain("await publish_event_from_relay(");
     expect(dispatch).toContain("def start_outbox_relay()");
     // The lifespan boots the relay on the workflow-less producer.
-    expect(files.get("sales_api/app/main.py")).toContain("_outbox_relay = start_outbox_relay()");
+    expect(pyFile(files, "sales_api/app/main.py")).toContain(
+      "_outbox_relay = start_outbox_relay()",
+    );
     // The producer's schema carries the outbox table (module migrations back it).
-    expect(files.get("sales_api/app/db/schema.py")).toContain("class LoomOutboxRow(Base):");
+    expect(pyFile(files, "sales_api/app/db/schema.py")).toContain("class LoomOutboxRow(Base):");
   });
 
   it("subscribes the consumer on its competing-consumer group without a local outbox, parking the delivery id", async () => {
     const files = await generateSystemFiles(FIXTURE);
-    const channels = files.get("ship_api/app/channels.py") ?? "";
+    const channels = pyFile(files, "ship_api/app/channels.py") ?? "";
     expect(channels).toContain(
       'await transport.subscribe(binding["address"], binding["group"], _consume_one)',
     );
@@ -125,11 +128,11 @@ describe("rabbitmq queue transport — python leg (M-T4.4 slice 7a)", () => {
     // tier and no relay; its claim and purge are behavioural
     // (test/e2e/support/redelivery-witness.ts).
     expect(channels).not.toContain("publish_event_from_relay");
-    const dispatch = files.get("ship_api/app/dispatch.py") ?? "";
+    const dispatch = pyFile(files, "ship_api/app/dispatch.py") ?? "";
     expect(dispatch).not.toContain("OutboxDispatcher");
-    expect(files.get("ship_api/app/main.py")).not.toContain("start_outbox_relay");
+    expect(pyFile(files, "ship_api/app/main.py")).not.toContain("start_outbox_relay");
     // Foreign vocabulary still lands: event dataclass + id brand + routing.
-    expect(files.get("ship_api/app/domain/events.py")).toContain("class OrderPlaced:");
+    expect(pyFile(files, "ship_api/app/domain/events.py")).toContain("class OrderPlaced:");
     expect(dispatch).toContain("isinstance(event, OrderPlaced)");
   });
 
@@ -148,13 +151,13 @@ describe("rabbitmq queue transport — python leg (M-T4.4 slice 7a)", () => {
       "delivery: broadcast\n        retention: ephemeral",
     );
     const files = await generateSystemFiles(redisFixture);
-    const mod = files.get("sales_api/app/channels.py") ?? "";
+    const mod = pyFile(files, "sales_api/app/channels.py") ?? "";
     expect(mod).toContain("class RedisChannelTransport:");
     expect(mod).not.toContain("aio_pika");
     // Broadcast/ephemeral events stay on the inline tee; no durable routing.
     expect(mod).toContain('    "OrderPlaced": "acme.Orders.Lifecycle",');
     expect(mod).not.toContain("publish_event_from_relay");
-    expect(files.get("sales_api/app/main.py")).not.toContain("start_outbox_relay");
+    expect(pyFile(files, "sales_api/app/main.py")).not.toContain("start_outbox_relay");
     expect(files.get("sales_api/pyproject.toml")).not.toContain("aio-pika");
   });
 });

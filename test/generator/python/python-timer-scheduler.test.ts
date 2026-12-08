@@ -11,6 +11,7 @@
 
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../../_helpers/generate.js";
+import { pyFile } from "../../_helpers/python-layout.js";
 
 const WITH_TIMERS = `
 system Reaping {
@@ -55,7 +56,7 @@ async function filesFor(src: string): Promise<Map<string, string>> {
 const getter =
   (files: Map<string, string>) =>
   (suffix: string): string =>
-    [...files.entries()].find(([k]) => k.endsWith(suffix))?.[1] ?? "";
+    pyFile(files, suffix) ?? "";
 
 describe("timerSource → Python/FastAPI scheduler", () => {
   it("makes cron timers DURABLE procrastinate periodic tasks (store-coordinated, no advisory lock)", async () => {
@@ -117,7 +118,7 @@ describe("timerSource → Python/FastAPI scheduler", () => {
     const get = getter(await filesFor(WITH_TIMERS));
 
     const main = get("d/app/main.py");
-    expect(main).toContain("from app.scheduling import start_timer_scheduler");
+    expect(main).toContain("from app.host.scheduling import start_timer_scheduler");
     expect(main).toContain("_timer_scheduler = await start_timer_scheduler()");
     expect(main).toContain("await _timer_scheduler.stop()"); // graceful drain
 
@@ -198,7 +199,7 @@ system CronOnly {
     // cron-only module has no such helper, so importing them is ruff F401.
     expect(scheduler).not.toContain("Callable");
     expect(scheduler).not.toContain("DomainEvent");
-    expect(scheduler).toContain("from app.domain.events import SweepTick");
+    expect(scheduler).toMatch(/from app\.\w+\.(?:contracts|domain) import [^\n]*\bSweepTick\b/);
   });
 
   it("is byte-identical for a timer-free deployable (no scheduling artifacts)", async () => {

@@ -75,7 +75,7 @@ node `currentEventOrigin` / `systemPrincipalFor` / `runAsEventOrigin`
 answers a system principal's `CausedBy`); java `User.currentEventOrigin` /
 `systemPrincipalFor`, `CurrentUserAccessor.runAsEventOrigin`,
 `auth/EventOrigin.java`; python `current_event_origin` /
-`system_principal_for` / `event_origin_frame` (`app/auth/user.py`); elixir
+`system_principal_for` / `event_origin_frame` (`app/platform/auth/user.py`); elixir
 `current_event_origin/0` / `system_principal_for/1` / `with_event_origin/2`
 (web `Auth`). Emitted only on a deployable with `auth: required`; an auth-less
 one keeps the bare row and envelope byte-for-byte.

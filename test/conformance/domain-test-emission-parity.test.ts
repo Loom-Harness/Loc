@@ -85,7 +85,7 @@ const CASES: readonly Case[] = [
   { platform: "node", file: /\/selling\/order\.test\.ts$/, shape: "full" },
   { platform: "dotnet", file: /\/Orders\/OrderTests\.cs$/, shape: "full" },
   { platform: "java", file: /\/OrderTests\.java$/, shape: "full" },
-  { platform: "python", file: /\/tests\/test_order\.py$/, shape: "full" },
+  { platform: "python", file: /\/tests\/(?:\w+\/)?test_order\.py$/, shape: "full" },
   // Elixir (vanilla — plain Ecto/Phoenix) — full port via the pure domain
   // core; nothing skips.
   {

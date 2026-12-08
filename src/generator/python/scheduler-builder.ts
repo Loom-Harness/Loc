@@ -33,6 +33,7 @@ import { RUNTIME_TABLES } from "../../util/runtime-tables.js";
 import { timerClaimSql, timerPollMs } from "../../util/timer.js";
 import { pyModule, pyRef } from "../_imports/python.js";
 import { ref } from "../_imports/symbol.js";
+import { eventImportLines, PYM } from "./layout.js";
 import { PY, pyNewId } from "./py-symbols.js";
 
 const PROCRASTINATE = ref(pyModule("procrastinate"));
@@ -111,11 +112,11 @@ function tickEventNames(timers: readonly TimerSourceIR[]): string[] {
 }
 
 /**
- * Render `app/scheduling.py` for a deployable's owned timers.  `eventByName`
+ * Render `app/host/scheduling.py` for a deployable's owned timers.  `eventByName`
  * resolves each timer's `for:` event to its declared field shape (for the tick
  * struct).  `hasDispatch` gates whether the in-process dispatcher exists — a
  * timer whose event nothing reacts to (no carrying channel) dispatches into the
- * no-op default instead of crashing on a missing `app.dispatch` import.
+ * no-op default instead of crashing on a missing `app.host.dispatch` import.
  */
 export function renderPyTimerScheduler(
   timers: readonly TimerSourceIR[],
@@ -130,8 +131,8 @@ export function renderPyTimerScheduler(
   // The dispatcher construction — the in-process router the sagas use when a
   // channel carries a subscribed event, else the no-op default.
   const dispatchExpr = hasDispatch
-    ? `${pyRef("app.dispatch", "make_dispatcher")}(session)`
-    : `${pyRef("app.domain.events", "NoopDomainEventDispatcher")}()`;
+    ? `${pyRef(PYM.dispatch, "make_dispatcher")}(session)`
+    : `${pyRef(PYM.events, "NoopDomainEventDispatcher")}()`;
 
   // ── Durable `cron:` timers: one procrastinate periodic task each ──────────
   // The task body opens its own session (it runs on the procrastinate worker,
@@ -219,9 +220,9 @@ export function renderPyTimerScheduler(
     // `Callable` / `DomainEvent` annotate the interval-loop helpers only.
     ...(hasEvery ? ["from collections.abc import Callable"] : []),
     "",
-    "from app.db.engine import session_factory",
-    `from app.domain.events import ${[...(hasEvery ? ["DomainEvent"] : []), ...eventNames].join(", ")}`,
-    "from app.obs.log import log",
+    `from ${PYM.dbEngine} import session_factory`,
+    ...eventImportLines({ domainEvent: hasEvery, events: eventNames }),
+    `from ${PYM.obsLog} import log`,
     "",
     "",
     ...(hasCron
@@ -229,7 +230,7 @@ export function renderPyTimerScheduler(
           "# procrastinate speaks libpq (psycopg 3); strip SQLAlchemy's async-driver",
           "# suffix off DATABASE_URL to get a plain conninfo.  The durable job store",
           "# shares the app's Postgres database but owns its own connection pool.",
-          `_CONNINFO = ${pyRef("app.settings", "DATABASE_URL")}.replace("+asyncpg", "").replace("+psycopg", "")`,
+          `_CONNINFO = ${pyRef(PYM.settings, "DATABASE_URL")}.replace("+asyncpg", "").replace("+psycopg", "")`,
           "",
           `timer_app = ${PROCRASTINATE}.App(`,
           `    connector=${PROCRASTINATE}.PsycopgConnector(conninfo=_CONNINFO),`,
