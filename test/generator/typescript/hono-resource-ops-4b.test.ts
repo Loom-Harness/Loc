@@ -20,6 +20,7 @@ system Sys {
     }
     }
   } }
+  api SalesApi from Sales
   storage pg { type: postgres }
   storage files { type: s3, config: { bucket: "app-files" } }
   storage bus { type: rabbitmq }
@@ -28,7 +29,7 @@ system Sys {
   resource salesFiles { for: Sales, kind: objectStore, use: files }
   resource salesJobs  { for: Sales, kind: queue, use: bus }
   resource salesApi   { for: Sales, kind: api, use: pay }
-  deployable api { platform: node, contexts: [Sales], dataSources: [salesState, salesFiles, salesJobs, salesApi], port: 3000 }
+  deployable api { platform: node, contexts: [Sales], dataSources: [salesState, salesFiles, salesJobs, salesApi], port: 3000 serves: SalesApi }
 }`;
 
 describe("hono 4b verb emission", () => {

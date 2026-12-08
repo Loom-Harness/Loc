@@ -143,13 +143,13 @@ const SRC = `
     }
     }
    }
+  api BankingApi from Banking
    storage primary { type: postgres }
    resource bankingState { for: Banking, kind: state, use: primary }
-   deployable api {
-     platform: node
+   deployable api { platform: node
      contexts: [Banking]
      dataSources: [bankingState]
-     port: 3000
+     port: 3000 serves: BankingApi
    }
   }
 `;

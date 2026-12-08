@@ -32,13 +32,13 @@ const SRC = `
         }
       }
     }
+  api OpsApi from Ops
     storage primary { type: postgres }
     resource opsState { for: Ops, kind: state, use: primary }
-    deployable api {
-      platform: node
+    deployable api { platform: node
       contexts: [Ops]
       dataSources: [opsState]
-      port: 3000
+      port: 3000 serves: OpsApi
     }
   }
 `;

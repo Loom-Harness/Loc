@@ -36,12 +36,12 @@ describe("resource isolationLevel — end-to-end emit", () => {
     }
           }
         }
+  api MApi from M
         storage pg { type: postgres }
         resource cState {
           for: C, kind: state, use: pg, isolationLevel: serializable
         }
-        deployable api {
-          platform: dotnet, contexts: [C], dataSources: [cState], port: 5000
+        deployable api { platform: dotnet, contexts: [C], dataSources: [cState], port: 5000 serves: MApi
         }
       }
     `);
@@ -77,12 +77,12 @@ describe("resource isolationLevel — end-to-end emit", () => {
     }
           }
         }
+  api MApi from M
         storage pg { type: postgres }
         resource cState {
           for: C, kind: state, use: pg, isolationLevel: serializable
         }
-        deployable api {
-          platform: dotnet, contexts: [C], dataSources: [cState], port: 5000
+        deployable api { platform: dotnet, contexts: [C], dataSources: [cState], port: 5000 serves: MApi
         }
       }
     `);
@@ -118,12 +118,12 @@ describe("resource isolationLevel — end-to-end emit", () => {
     }
           }
         }
+  api MApi from M
         storage pg { type: postgres }
         resource cState {
           for: C, kind: state, use: pg, isolationLevel: serializable
         }
-        deployable api {
-          platform: dotnet, contexts: [C], dataSources: [cState], port: 5000
+        deployable api { platform: dotnet, contexts: [C], dataSources: [cState], port: 5000 serves: MApi
         }
       }
     `);
@@ -252,9 +252,10 @@ describe("resource isolationLevel — end-to-end emit", () => {
           }
         }
       }
+  api MApi from M
       storage pg { type: postgres }
       resource cState { for: C, kind: state, use: pg, isolationLevel: ${dsIsolation} }
-      deployable api { platform: ${platformSource(platform)}, contexts: [C], dataSources: [cState], port: 3000 }
+      deployable api { platform: ${platformSource(platform)}, contexts: [C], dataSources: [cState], port: 3000 serves: MApi }
     }
   `;
   const nodeWorkflows = async (src: string) => {

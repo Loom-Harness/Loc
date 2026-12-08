@@ -25,9 +25,10 @@ const SRC = `
         select orderId = f.orderId, attempts = f.attempts
       }
     }}
+  api DApi from D
     storage primary { type: postgres }
     resource cState { for: C, kind: state, use: primary }
-    deployable api { platform: node  contexts: [C]  dataSources: [cState]  port: 3000 }
+    deployable api { platform: node  contexts: [C]  dataSources: [cState]  port: 3000 serves: DApi }
   }
 `;
 

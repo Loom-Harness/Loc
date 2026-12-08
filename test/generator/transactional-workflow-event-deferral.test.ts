@@ -52,9 +52,10 @@ const source = (platform: string, transactional: boolean): string => `system R {
       }
     }
   } }
+  api SApi from S
   storage pg { type: postgres }
   resource st { for: C, kind: state, use: pg }
-  deployable api { platform: ${platformSource(platform)}, contexts: [C], dataSources: [st], port: 3000 }
+  deployable api { platform: ${platformSource(platform)}, contexts: [C], dataSources: [st], port: 3000 serves: SApi }
 }`;
 
 const fileEnding = (files: Map<string, string>, suffix: string): string => {

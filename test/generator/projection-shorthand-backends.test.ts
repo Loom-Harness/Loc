@@ -20,9 +20,10 @@ const src = (platform: string) => `
       repository Orders for Order { }
       projection ActiveOrders { from Order as o where o.status == "active" }
     }}
+  api DApi from D
     storage primary { type: postgres }
     resource cState { for: C, kind: state, use: primary }
-    deployable api { platform: ${platformSource(platform)}  contexts: [C]  dataSources: [cState] }
+    deployable api { platform: ${platformSource(platform)}  contexts: [C]  dataSources: [cState] serves: DApi }
   }
 `;
 

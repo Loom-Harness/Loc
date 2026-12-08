@@ -65,10 +65,11 @@ system CrossContextTest {
       }
     }
   }
+  api CoreApi from Core
   storage primary { type: postgres }
   resource dirState { for: Directory, kind: state, use: primary }
   resource dispState { for: Dispatch, kind: state, use: primary }
-  deployable api { platform: ${platformSource(platform)}, contexts: [Directory, Dispatch], dataSources: [dirState, dispState], port: 3000 }
+  deployable api { platform: ${platformSource(platform)}, contexts: [Directory, Dispatch], dataSources: [dirState, dispState], port: 3000 serves: CoreApi }
 }
 `;
 

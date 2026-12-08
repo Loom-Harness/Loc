@@ -27,9 +27,10 @@ const src = (platform: string) => `
         select orderId = f.orderId, attempts = f.attempts
       }
     }}
+  api DApi from D
     storage primary { type: postgres }
     resource cState { for: C, kind: state, use: primary }
-    deployable api { platform: ${platformSource(platform)}  contexts: [C]  dataSources: [cState] }
+    deployable api { platform: ${platformSource(platform)}  contexts: [C]  dataSources: [cState] serves: DApi }
   }
 `;
 
