@@ -493,13 +493,14 @@ export async function skeleton(
       if (err instanceof SkeletonTargetError) return { files: [], error: err.message };
       throw err;
     }
-    const { files } = generateSystemsFromLoom(loom);
+    const { files, deployableMigrations } = generateSystemsFromLoom(loom);
     const entry = opts.modelPath ?? "model.ddd";
     const bundle = renderSkeleton({
       files,
       sys,
       deployable,
       sources: [{ path: entry, text: source }],
+      migrations: deployableMigrations.get(deployable) ?? [],
       entry,
     });
     return {

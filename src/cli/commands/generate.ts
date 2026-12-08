@@ -14,7 +14,7 @@ import {
 import { validateLoomModel } from "../../ir/validate/validate.js";
 import { verifyLoomModel } from "../../ir/verify/verify-ir.js";
 import { type GiveUpReport, partitionGiveUps } from "../../system/give-up-report.js";
-import { generateSystemsFromLoom } from "../../system/index.js";
+import { generateSystemsFromLoom, type SystemEmission } from "../../system/index.js";
 import { refusalText } from "../../system/migration-diff.js";
 import type { MigrationWarning } from "../../system/migrations-builder.js";
 import { renderSkeleton, SkeletonTargetError, skeletonTarget } from "../../system/skeleton.js";
@@ -186,6 +186,9 @@ export function printMigrationWarnings(migrationWarnings: readonly MigrationWarn
 interface Rendered {
   files: Map<string, string>;
   hatches: Map<string, HatchFile>;
+  /** Each backend deployable's migration generations
+   *  (`SystemEmission.deployableMigrations`). */
+  deployableMigrations: SystemEmission["deployableMigrations"];
   loom: EnrichedLoomModel;
   /** The model's own files: every `.ddd` the entry imports, plus the
    *  `migrations/` and `locales/` directories beside the entry. */
@@ -259,6 +262,7 @@ async function renderModel(file: string, options: RunOptions): Promise<Rendered 
   let files: Map<string, string>;
   /** Escape-hatch files (`src/util/hatch.ts`): never written by generate. */
   let hatches: Map<string, HatchFile>;
+  let deployableMigrations: SystemEmission["deployableMigrations"];
   /** Frontend constructs the walkers declined to render.  The walkers name a
    *  `loom.*` code beside each one in the emitted source; nothing lifted them
    *  until now, so a page whose body is `undefined.data.items.map(…)` shipped
@@ -296,6 +300,7 @@ async function renderModel(file: string, options: RunOptions): Promise<Rendered 
     });
     files = emission.files;
     hatches = emission.hatches;
+    deployableMigrations = emission.deployableMigrations;
     giveUps = emission.giveUps;
     // Phase-⑨ advisories (F-3).  The only one today announces the drop+add →
     // RENAME inference the migration builder makes deliberately: it fired,
@@ -351,7 +356,7 @@ async function renderModel(file: string, options: RunOptions): Promise<Rendered 
     path.join(dir, "migrations"),
     options.localesDir ? path.resolve(options.localesDir) : path.join(dir, "locales"),
   ];
-  return { files, hatches, loom, sources, sourceTexts };
+  return { files, hatches, deployableMigrations, loom, sources, sourceTexts };
 }
 
 /** Directories inside an output folder that belong to a build tool, not to
@@ -931,6 +936,7 @@ async function runSkeleton(
     sys,
     deployable,
     sources,
+    migrations: rendered.deployableMigrations.get(deployable) ?? [],
     entry: path.basename(file),
   });
   const escaped = firstEscape(outDir, bundle.keys());

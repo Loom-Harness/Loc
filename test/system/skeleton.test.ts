@@ -31,6 +31,8 @@ function generatedPathOf(bundlePath: string, slug: string): string | undefined {
   if (bundlePath.startsWith("briefs/")) return `docs/briefs/${slug}/${bundlePath.slice(7)}`;
   if (bundlePath.startsWith("tests/")) return bundlePath.slice(6);
   if (bundlePath.startsWith("docs/")) return bundlePath;
+  // The schema is rendered, not copied: its own test below holds it to node's.
+  if (bundlePath.startsWith("schema/")) return "";
   return undefined;
 }
 
@@ -53,6 +55,7 @@ describe("skeleton form A on the exit fixture", () => {
       if (OWN.has(p)) continue;
       const from = generatedPathOf(p, "d");
       expect(from, `${p} has no generated source`).toBeDefined();
+      if (from === "") continue;
       expect(content, `${p} differs from ${from}`).toBe(generated.get(from!));
     }
   });
@@ -69,6 +72,7 @@ describe("skeleton form A on the exit fixture", () => {
       "tests/e2e/package.json",
       "docs/diagrams/domain.mmd",
       "docs/architecture.c4",
+      "schema/manifest.json",
       "harness/harness-contract.json",
       "harness/harness.example.json",
       "README.md",
@@ -84,6 +88,7 @@ describe("skeleton form A on the exit fixture", () => {
       "docs",
       "harness",
       "model",
+      "schema",
       "skeleton.json",
       "tests",
     ]);
@@ -107,6 +112,41 @@ describe("skeleton form A on the exit fixture", () => {
     expect(JSON.parse(get("harness/harness.example.json")).deployable).toBe("d");
     expect(get("README.md")).toContain("E2E_D_BASE=");
     expect(get("README.md")).toContain("ddd conform model/model.ddd --config harness.json");
+  });
+});
+
+describe("the schema in the bundle", () => {
+  // The schema is the one place the bundle renders model-derived text, so it
+  // is held to node's migration files: the same chains in the same order,
+  // the same files, the same statements, without the runner's markers.
+  it("carries node's chains, files and statements as plain SQL", async () => {
+    const { files } = await skeleton(SOURCE);
+    const get = (p: string) => files.find((f) => f.path === p)?.content;
+    const generated = await generateSystemFiles(SOURCE);
+    const manifest = JSON.parse(get("schema/manifest.json")!) as {
+      chains: { folder: string; schema: string; files: { file: string; transaction: boolean }[] }[];
+    };
+    const nodeChains = JSON.parse(generated.get("d/migrations/chains.json")!).chains;
+    expect(manifest.chains.map(({ folder, schema }) => ({ folder, schema }))).toEqual(nodeChains);
+    const statements = (sql: string) =>
+      sql
+        .split("\n")
+        .filter((l) => !l.startsWith("--"))
+        .join("\n")
+        .split(/;\s*\n|;\s*$/)
+        .map((x) => x.trim())
+        .filter((x) => x.length > 0);
+    const nodeFiles = [...generated.keys()].filter(
+      (p) => p.startsWith("d/migrations/") && p.endsWith(".sql"),
+    );
+    const listed = manifest.chains.flatMap((c) => c.files);
+    expect(listed.map((f) => `d/migrations/${f.file}`).sort()).toEqual(nodeFiles.sort());
+    for (const f of listed) {
+      const ours = get(`schema/${f.file}`)!;
+      expect(ours).not.toContain("statement-breakpoint");
+      expect(statements(ours)).toEqual(statements(generated.get(`d/migrations/${f.file}`)!));
+      expect(f.transaction).toBe(!f.file.endsWith("_concurrent.sql"));
+    }
   });
 });
 

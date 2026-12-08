@@ -24,10 +24,11 @@ A skeleton is built for one backend deployable. When the system has one, it is c
 | `contract/asyncapi.yaml` | The channels and their events. | `contracts/asyncapi.yaml` |
 | `briefs/` | One brief per unit of work, with `README.md` as the index. | `docs/briefs/<deployable>/` |
 | `tests/e2e/` | The model's backend `test e2e` suite: a vitest + fetch project. | `e2e/` |
+| `schema/` | The deployable's migration chains as plain Postgres SQL: one folder per chain (`contexts/<Context>`, `deployables/<deployable>`), one file per migration unit, every statement `;`-terminated, no runner's markers. `schema/manifest.json` lists the chains in apply order, each with the schema its history table lives in and its files in order; a file with `"transaction": false` (a `CREATE INDEX CONCURRENTLY` unit) runs outside a transaction, one statement at a time. | the migration chain (`migrations/` beside the `.ddd`), rendered |
 | `docs/` | Traceability evidence (`traceability.md`, the matrix, `coverage.md`, `gaps.md`, `traceability.json`) and the Mermaid and LikeC4 views. | `docs/` |
 | `harness/` | The harness contract ([`harness-contract.md`](harness-contract.md)): `README.md`, `harness-contract.json`, and `harness.example.json`, a config naming the deployable. | the harness contract module |
 
-Every model-derived file is the file `generate system` emits for the same model, byte for byte (`test/system/skeleton.test.ts`): a skeleton and a generated tree cannot disagree. A file the model does not produce (no `test e2e` blocks, no requirements) is absent from the bundle too.
+Every model-derived file except the schema is the file `generate system` emits for the same model, byte for byte; the schema carries the chains, files and statements of node's migration files (`test/system/skeleton.test.ts`). A skeleton and a generated tree cannot disagree. A file the model does not produce (no `test e2e` blocks, no requirements) is absent from the bundle too.
 
 ## Running the model's tests
 

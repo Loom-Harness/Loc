@@ -17,6 +17,8 @@
 //   contract/…           reference OpenAPI document, message catalog, AsyncAPI
 //   briefs/…             one page per unit of work, with its index
 //   tests/e2e/…          the model's backend `test e2e` suite (vitest + fetch)
+//   schema/…             the deployable's migration chains as plain Postgres SQL,
+//                        with `manifest.json` giving the apply order
 //   docs/…               traceability evidence and the Mermaid / LikeC4 views
 //   harness/…            the harness contract and an example config
 //
@@ -29,7 +31,13 @@ import {
   HARNESS_REQUIREMENTS,
   harnessContractDocument,
 } from "../conformance/harness-contract.js";
+import { chainFolder } from "../generator/_persistence/chain-folders.js";
+import { renderPgStep, splitPgStatements } from "../generator/sql-pg.js";
+import { migrationTag } from "../generator/typescript/emit/migrations.js";
+import { chainHistories } from "../ir/plan/migration-chains.js";
 import type { SystemIR } from "../ir/types/loom-ir.js";
+import type { MigrationsIR } from "../ir/types/migrations-ir.js";
+import { splitTransactionalSteps } from "../ir/util/migration-steps.js";
 import { descriptorFor } from "../platform/metadata.js";
 import { serviceSlug } from "../util/service-slug.js";
 import { TOOLCHAIN_VERSION } from "../util/toolchain-version.js";
@@ -83,6 +91,9 @@ export interface SkeletonInput {
   readonly deployable: string;
   /** The model's `.ddd` sources, each with its path under `model/`. */
   readonly sources: readonly { readonly path: string; readonly text: string }[];
+  /** The migration generations the deployable applies
+   *  (`SystemEmission.deployableMigrations`). */
+  readonly migrations: readonly MigrationsIR[];
   /** The entry source's path under `model/`: what `ddd conform` is given. */
   readonly entry: string;
 }
@@ -139,6 +150,7 @@ export function renderSkeleton(input: SkeletonInput): Map<string, string> {
   const out = new Map<string, string>();
   for (const s of input.sources) out.set(`${SKELETON_MODEL_DIR}/${s.path}`, s.text);
   for (const { from, to } of picks(files, slug)) out.set(to, files.get(from)!);
+  for (const [p, text] of renderSchema(sys, input.migrations)) out.set(p, text);
   out.set(
     SKELETON_FILES.harnessContract,
     `${JSON.stringify(harnessContractDocument(), null, 2)}\n`,
@@ -163,6 +175,48 @@ export function renderSkeleton(input: SkeletonInput): Map<string, string> {
     )}\n`,
   );
   return new Map([...out.entries()].sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)));
+}
+
+/** The schema manifest: the chains in apply order. */
+export const SKELETON_SCHEMA_MANIFEST = "schema/manifest.json";
+
+/**
+ * The deployable's migration chains as plain Postgres SQL (owner ruling on
+ * #6559): one folder per chain in the generated tree's layout
+ * (`contexts/<Context>`, `deployables/<deployable>`), one file per
+ * generation's unit, every statement `;`-terminated, no runner's markers.
+ * `manifest.json` lists the chains in apply order, each with the schema its
+ * history table lives in and its files in order; a file with
+ * `"transaction": false` (a `CREATE INDEX CONCURRENTLY` unit) is applied
+ * outside a transaction, one statement at a time.  The statements and the
+ * file names are the ones node's migration files carry.
+ */
+function renderSchema(sys: SystemIR, migrations: readonly MigrationsIR[]): Map<string, string> {
+  const out = new Map<string, string>();
+  const sql = (statements: readonly string[]) => `${statements.join("\n\n")}\n`;
+  const statementsOf = (steps: Parameters<typeof renderPgStep>[0][]) =>
+    steps.flatMap((step) => splitPgStatements(renderPgStep(step)));
+  const chains = chainHistories(sys, migrations).map((h) => {
+    const folder = chainFolder(h);
+    const files: { file: string; transaction: boolean }[] = [];
+    for (const m of h.migrations) {
+      const tag = migrationTag(m.version, m.module, m.name);
+      const { transactional, nonTransactional } = splitTransactionalSteps(m.steps);
+      if (transactional.length > 0) {
+        files.push({ file: `${folder}/${tag}.sql`, transaction: true });
+        out.set(`schema/${folder}/${tag}.sql`, sql(statementsOf(transactional)));
+      }
+      if (nonTransactional.length > 0) {
+        files.push({ file: `${folder}/${tag}_concurrent.sql`, transaction: false });
+        out.set(`schema/${folder}/${tag}_concurrent.sql`, sql(statementsOf(nonTransactional)));
+      }
+    }
+    return { folder, schema: h.schema, files };
+  });
+  if (chains.length > 0) {
+    out.set(SKELETON_SCHEMA_MANIFEST, `${JSON.stringify({ chains }, null, 2)}\n`);
+  }
+  return out;
 }
 
 function renderHarnessExample(deployable: string): string {
@@ -219,6 +273,11 @@ function renderReadme(input: SkeletonInput, bundle: ReadonlyMap<string, string>)
   if (has("contract/messages.")) {
     rows.push(
       "| `contract/messages.*.json` | The message catalog: the text behind each message key. |",
+    );
+  }
+  if (bundle.has(SKELETON_SCHEMA_MANIFEST)) {
+    rows.push(
+      '| `schema/` | The database schema as a migration chain in plain Postgres SQL. `schema/manifest.json` lists the chains in apply order, each with its files; a file marked `"transaction": false` runs outside a transaction, one statement at a time. |',
     );
   }
   if (has("briefs/")) {
