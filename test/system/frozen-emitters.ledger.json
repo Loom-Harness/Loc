@@ -81,5 +81,14 @@
       "src/generator/svelte/walker/page-shell.ts": "3889255919354e80be891f020affc73f84c241469d10fc6c10a74edbf92daa75",
       "src/generator/vue/walker/page-shell.ts": "13064aa58189259efe982a0b901aeedf3b0e0fc8e6035292ce243ad9067bc125"
     }
+  },
+  {
+    "kind": "flow-through",
+    "why": "#7095 built-in Money: the display primitive Money wins over the built-in Money value object in HEEx text and child position (the kernel value object shares its name); proven by phoenix-ui-e2e and the elixir vanilla build legs",
+    "reviewUntil": "2027-01-07",
+    "files": {
+      "src/generator/elixir/heex-target.ts": "312f6efd5b99f14d947e3ad5930dac5db1248444aac58617827bd17b4766476d",
+      "src/generator/elixir/heex-walker-core.ts": "5f5bbcf607c51ef31087d74986c286ab0ef7a50da05912daa54ee5f2a06377a2"
+    }
   }
 ]
