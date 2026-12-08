@@ -2288,7 +2288,12 @@ function emitSubscriptionHandlers(
     if (row) destinations.set(fn, row.destination);
   }
   out.push(
-    ...emitDispatcherFactory(byEvent, usingMikro, delivery.size > 0 ? destinations : undefined),
+    ...emitDispatcherFactory(
+      byEvent,
+      usingMikro,
+      delivery.size > 0 ? destinations : undefined,
+      usingMikro && carriesOrigin,
+    ),
   );
   if (durable.size > 0) {
     out.push("");
@@ -3785,6 +3790,11 @@ function emitDispatcherFactory(
    *  event names its row's destination and runs only that handler; an inline
    *  dispatch names none and runs every handler. */
   destinations?: ReadonlyMap<string, string>,
+  /** An inline reactor runs in a frame of its own whose principal is the
+   *  system principal of the dispatching request (ruling D1), as a relayed
+   *  delivery does: audit and history rows it writes name the system
+   *  principal `causedBy` the caller, never the caller. */
+  systemFrame = false,
 ): string[] {
   const out: string[] = [];
   // Reactor failure isolation (H-28, workflow.md § "Reactor failures").  The
@@ -3839,7 +3849,10 @@ function emitDispatcherFactory(
         `          const __destination = (event as { ${DELIVERY_ENVELOPE.destinationKey}?: string }).${DELIVERY_ENVELOPE.destinationKey};`,
       );
     for (const fn of fns) {
-      const run = `await runReactor(opts, "${fn}", event, () => ${fn}(db, dispatcher, event));`;
+      const call = `${fn}(db, dispatcher, event)`;
+      const run = `await runReactor(opts, "${fn}", event, () => ${
+        systemFrame ? `runAsEventOrigin(currentEventOrigin(), () => ${call})` : call
+      });`;
       if (!destinations) {
         out.push(`          ${run}`);
         continue;
