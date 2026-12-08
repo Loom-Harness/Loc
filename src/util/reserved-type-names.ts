@@ -115,7 +115,7 @@ const contextModule = (name: string, file: string) =>
 const EVENTS_MODULE: Readonly<Partial<Record<ReservedTypeTarget, string>>> = {
   node: "host/events.ts",
   python: "app/domain/events.py",
-  java: "<project>.domain.events",
+  java: "<project>.kernel",
 };
 
 /** A runtime name the generated events module declares beside the context's
