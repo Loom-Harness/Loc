@@ -648,10 +648,10 @@
         {
           "action": "erase",
           "actor": {
-            "causedBy": null,
-            "homeOrg": "acme",
+            "causedBy": "tess",
+            "homeOrg": null,
             "id": "<volatile:key>",
-            "isSystem": false,
+            "isSystem": true,
             "kind": "unknown",
             "name": null,
             "operatingOrg": "acme",
