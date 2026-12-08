@@ -143,7 +143,7 @@ describe("consumer inbox — Hono", () => {
     expect(wf).toContain("const __eventId = (p as { __eventId?: string }).__eventId;");
     expect(wf).not.toContain("lastEventId");
     expect(wf).toContain(
-      "{ ...row.payload, __eventId: row.message_id, __destination: row.destination",
+      "{ ...reviveRelayed(row.type, row.payload as Record<string, unknown>), __eventId: row.message_id, __destination: row.destination",
     );
   });
 

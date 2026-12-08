@@ -266,6 +266,17 @@ export function deliveryPickSql(limit: string): string {
   ].join(" ");
 }
 
+/** Re-claims the one row `$1` names, for a delivery that must run in a
+ *  transaction of its own (a listener whose workflow pins an isolation
+ *  level).  The pick's ordering guard keeps later rows of the key held back
+ *  while this one is undelivered, so the re-claim needs none; a row another
+ *  relay holds, or that was delivered or parked since the pick, yields
+ *  nothing. */
+export function deliveryClaimByIdSql(): string {
+  const t = RUNTIME_TABLES.outbox;
+  return `select * from ${t} d where d.id = $1 and d.dispatched_at is null and d.dead_at is null for update skip locked`;
+}
+
 /** The rows written before the delivery columns existed: no destination, so
  *  no relay can deliver them.  A relay parks them so
  *  they surface as dead letters instead of waiting forever. */
