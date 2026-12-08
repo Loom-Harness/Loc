@@ -194,10 +194,15 @@
         {
           "action": "create",
           "actor": {
+            "causedBy": null,
+            "homeOrg": null,
             "id": "<volatile:key>",
+            "isSystem": false,
+            "operatingOrg": null,
             "permissions": [
               "ops.manage"
-            ]
+            ],
+            "role": null
           },
           "at": "<timestamp>",
           "auditId": "<volatile:key>",
@@ -214,10 +219,15 @@
         {
           "action": "release",
           "actor": {
+            "causedBy": null,
+            "homeOrg": null,
             "id": "<volatile:key>",
+            "isSystem": false,
+            "operatingOrg": null,
             "permissions": [
               "ops.manage"
-            ]
+            ],
+            "role": null
           },
           "at": "<timestamp>",
           "auditId": "<volatile:key>",
