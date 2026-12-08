@@ -34,6 +34,8 @@ import {
   tsIntegerRange,
 } from "../../../generator/typescript/codec-spelling.js";
 import {
+  auditSnapshotMembers,
+  auditTenancyMembers,
   historyMapperName,
   historyNeedsPrincipal,
   historyReaderArgs,
@@ -1100,8 +1102,15 @@ export function buildRoutesFile(
       lines.push(`          targetType: "${agg.name}",`);
       lines.push(`          targetId: created.id as string,`);
       lines.push(`          actor,`);
-      lines.push(`          before: null,`);
-      lines.push(`          after: repoTx.toWire(created),`);
+      for (const m of auditSnapshotMembers(
+        agg,
+        "null",
+        "repoTx.toWire(created)",
+        `${T.auditSnapshots}`,
+      ))
+        lines.push(`          ${m}`);
+      for (const m of auditTenancyMembers(agg, "created", `${T.auditOperatingOrg}()`))
+        lines.push(`          ${m}`);
       lines.push(`          at: new Date(),`);
       lines.push(`          status: "ok",`);
       lines.push(`          correlationId: reqCtx?.correlationId ?? null,`);
@@ -1354,8 +1363,10 @@ export function buildRoutesFile(
       lines.push(`            targetType: "${agg.name}",`);
       lines.push(`            targetId: id,`);
       lines.push(`            actor,`);
-      lines.push(`            before,`);
-      lines.push(`            after: null,`);
+      for (const m of auditSnapshotMembers(agg, "before", "null", `${T.auditSnapshots}`))
+        lines.push(`            ${m}`);
+      for (const m of auditTenancyMembers(agg, "loaded", `${T.auditOperatingOrg}()`))
+        lines.push(`            ${m}`);
       lines.push(`            at: new Date(),`);
       lines.push(`            status: "ok",`);
       lines.push(`            correlationId: reqCtx?.correlationId ?? null,`);
@@ -1829,8 +1840,10 @@ function auditProvTxLines(args: {
     out.push(`        targetType: "${agg.name}",`);
     out.push(`        targetId: id,`);
     out.push(`        actor,`);
-    out.push(`        before,`);
-    out.push(`        after,`);
+    for (const m of auditSnapshotMembers(agg, "before", "after", `${T.auditSnapshots}`))
+      out.push(`        ${m}`);
+    for (const m of auditTenancyMembers(agg, "aggregate", `${T.auditOperatingOrg}()`))
+      out.push(`        ${m}`);
     out.push(`        at: new Date(),`);
     out.push(`        status: "ok",`);
     out.push(`        correlationId: reqCtx?.correlationId ?? null,`);

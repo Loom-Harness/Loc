@@ -5,6 +5,7 @@ import {
 } from "../../../generator/typescript/emit/by-id-cache.js";
 import { historyTargets } from "../../../generator/typescript/emit/history-tables.js";
 import type { ForeignProbe } from "../../../generator/typescript/ref-admission.js";
+import { auditSensitiveFields } from "../../../ir/plan/audit-snapshot.js";
 import { cachePlanFor } from "../../../ir/plan/cache.js";
 import { deliveryRows } from "../../../ir/plan/delivery.js";
 import { keepsIdempotencyStore } from "../../../ir/plan/effect-key.js";
@@ -18,15 +19,18 @@ import {
   QUERY_PARAM_MISMATCH_MESSAGES,
   routedPolymorphicRead,
 } from "../../../ir/plan/index.js";
+import { principalCopy, systemPrincipalIdValue } from "../../../ir/plan/principal-copy.js";
 import { foreignReferences } from "../../../ir/plan/ref-scope.js";
 import {
   handlersDeleteRows,
   referencedDeleteAnswer,
   workflowsReachDelete,
 } from "../../../ir/plan/referenced-delete.js";
+import { principalIdType } from "../../../ir/plan/row-scope.js";
 import { testPrincipalShape } from "../../../ir/plan/test-principal.js";
 import { IF_MATCH_ANY, IF_MATCH_PATTERN } from "../../../ir/plan/version-rung.js";
 import { contextKeepsRuns } from "../../../ir/plan/workflow-run.js";
+import { aggHasAuditedTarget } from "../../../ir/util/audit-capability.js";
 import { hatchStub } from "../../../util/hatch.js";
 import { NODE_RUNTIME_IMAGE } from "../../../util/node-image.js";
 // This orchestrator (project assembly: which files, framework wiring,
@@ -1749,7 +1753,13 @@ export function generateTypeScriptForContexts(
   {
     const audited = merged.aggregates.filter((a) => !a.isAbstract && aggregateIsAudited(a));
     if (audited.length > 0) {
-      out.set("db/audit-stamp.ts", renderAuditStampHelper(audited));
+      out.set(
+        "db/audit-stamp.ts",
+        renderAuditStampHelper(
+          audited,
+          JSON.stringify(systemPrincipalIdValue(principalIdType(system.sys))),
+        ),
+      );
     }
   }
   // Entity history (docs/audit.md) — the shape + helpers the per-aggregate
@@ -1763,7 +1773,19 @@ export function generateTypeScriptForContexts(
   // The audit row's `actor` projection — one copy for every audit write site
   // (routes and workflow bodies alike).
   if (emitAudit) {
-    out.set("audit/actor.ts", renderAuditActorModule(authRequired ? system.sys.user : undefined));
+    out.set(
+      "audit/actor.ts",
+      renderAuditActorModule(
+        authRequired && principalCopy(system.sys) !== undefined,
+        new Map(
+          contexts
+            .flatMap((c) => c.aggregates)
+            .filter(aggHasAuditedTarget)
+            .map((a) => [a.name, auditSensitiveFields(a)] as const)
+            .filter(([, fields]) => fields.length > 0),
+        ),
+      ),
+    );
   }
   // Per-module Postgres migrations + journal — emitted whenever the system
   // orchestrator hands us a migrations slice, on both persistence adapters

@@ -362,7 +362,7 @@ describe("audited — workflow capture", () => {
     expect(wf).toContain('targetType: "Cart",');
     expect(wf).toContain("targetId: (__auditAfter0 as { id: string }).id,");
     expect(wf).toContain("actor: auditActor(),");
-    expect(wf).toContain('import { auditActor } from "../audit/actor";');
+    expect(wf).toContain('import { auditActor, auditOperatingOrg } from "../audit/actor";');
     expect(wf).toContain("parentId: __auditCtx0?.parentId ?? null,");
     // Only the audited op is instrumented — the plain `touch` stays a bare call.
     expect(wf.match(/insert\(schema\.auditRecordsOf\.C\.Cart\)/g)).toHaveLength(1);

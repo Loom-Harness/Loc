@@ -28,6 +28,7 @@ system Helpdesk {
       ticketsReassign,
       salaryUnmask
     }
+    sensitivity { pii }
 
     context Support {
       enum TicketStatus { Open, Pending, Closed }
@@ -38,7 +39,7 @@ system Helpdesk {
 
       aggregate Ticket with tenantOwned, crudish {
         subject: string
-        ssn: string sensitive(pii)
+        ssn: string sensitive(pii) internal
         salary: int mask unless currentUser.permissions.contains(permissions.salaryUnmask)
         status: TicketStatus
         assignee: string
@@ -983,12 +984,17 @@ A `crossTenant` event is raised only by its timer, an operation of a `crossTenan
 
 ## `sensitive(...)` — field tagging
 
-A property carries `sensitive(tag, …)` (`pii`/`phi`/`cred`/`audited` by convention — any identifiers; multiple tags allowed) to declare it holds protected data. The load-bearing effect today is **redaction in the auto-generated `inspect` form**: the field prints as `<redacted>` in structural stringification, so it never lands in a log line or stack dump. The value still rides the wire normally — `sensitive` is a logging tag, not a wire-exclusion or read-mask (that is `mask unless`).
+A property carries `sensitive(tag, …)` (`pii`/`phi`/`cred`/`audited` by convention — any identifiers; multiple tags allowed) to declare it holds protected data. The tag redacts the auto-generated `inspect` form: the field prints as `<redacted>` in structural stringification, so it never lands in a log line or stack dump. It does not redact the wire, so a field a read serves must also say who reads it: `mask unless <predicate>` (redacted for every caller the predicate does not admit), or `internal` / `secret` (never served). A served tagged field with none of the three is `loom.sensitive-served-unmasked`. Every tag is a category the field's subdomain declares in its catalogue, `subdomain HR { sensitivity { pii, phi } … }` (blocks merge); an undeclared tag is `loom.sensitive-tag-unknown`. A tagged value never reaches a log line, a span or an audit row: an audit row keeps only the names of the tagged fields a command changed (the history shows such a change with no values), and a workflow routed by a tagged value — its routing key is logged — is `loom.sensitive-flow`.
 
 ```ddd
-aggregate Ticket {
-  subject: string
-  ssn: string sensitive(pii)
+subdomain Support {
+  sensitivity { pii }
+  context Desk {
+    aggregate Ticket {
+      subject: string
+      ssn: string sensitive(pii) internal
+    }
+  }
 }
 ```
 

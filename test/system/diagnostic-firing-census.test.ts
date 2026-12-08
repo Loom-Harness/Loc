@@ -4203,12 +4203,40 @@ system S {
   // response DTO serves `ssn` in cleartext to every caller (M-T3.8).  The
   // second field pins the suppression side — `mask unless` IS wired, so a
   // masked sensitive field must not warn.
-  "loom.sensitive-wire-unsupported": repoOnly(`    aggregate Person with crudish {
+  // Ruling 240: a workflow routed by a tagged value (the key is logged).
+  "loom.sensitive-flow": `
+system S {
+  user { id: string  role: string }
+  subdomain M {
+    context C {
+      aggregate Lead with crudish {
+        name: string
+        operation nudge() { emit Nudged { lead: id } }
+      }
+      event Nudged { lead: Lead id sensitive(pii) }
+      workflow follow {
+        lead: Lead id
+        create(e: Nudged) by e.lead { }
+      }
+    }
+  }
+}`,
+  "loom.sensitive-served-unmasked": repoOnly(`    aggregate Person with crudish {
       ssn: string sensitive(pii)
       salary: money sensitive(pii) mask unless currentUser.role == "hr"
     }
     repository People for Person`),
   // A deployable serving `AApi from A` while hosting none of A's contexts.
+  // Ruling 579: a tag no `sensitivity { … }` catalogue declares.
+  "loom.sensitive-tag-unknown": `
+system S {
+  subdomain M {
+    sensitivity { phi }
+    context C {
+      aggregate Person with crudish { ssn: string sensitive(pii) internal }
+    }
+  }
+}`,
   "loom.serves-context-unhosted": `
 system S {
   subdomain A { context Ca { aggregate Foo with crudish { name: string } repository Foos for Foo } }
