@@ -369,6 +369,10 @@ export function deriveBoundNames(): Record<BoundTarget, BoundNames> {
         for (const m of text.matchAll(/[`"']domain\/([a-z][a-z-]*)\.ts[`"']/g)) {
           addTo(out.node, pascalOf(m[1]!), `domain/${m[1]}.ts (generated module)`);
         }
+        // A context's own modules, spelled by the node layout as `${dir}/<name>.ts`.
+        for (const m of text.matchAll(/\$\{dir\}\/([a-z][a-z-]*)\.ts`/g)) {
+          addTo(out.node, pascalOf(m[1]!), `<context>/${m[1]}.ts (generated module)`);
+        }
       }
     }
   }

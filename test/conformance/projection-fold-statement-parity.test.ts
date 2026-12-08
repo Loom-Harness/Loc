@@ -40,7 +40,7 @@ const FIXTURE = "projection-fold-statements";
  *  — the fixture splits its statement kinds across the two folds on purpose (the
  *  `-=` arms fold `AccountClosed`, the `+=`-only arms fold `AccountOpened`). */
 const FOLD_FILES: Record<string, (p: string) => boolean> = {
-  node: (p) => p.endsWith("/http/projections.ts"),
+  node: (p) => p.endsWith("/host/projections.ts"),
   dotnet: (p) => /AccountBoardOnAccount(Opened|Closed)Handler\.cs$/.test(p),
   java: (p) => p.endsWith("LedgerDispatcher.java"),
   python: (p) => p.endsWith("/app/dispatch.py"),

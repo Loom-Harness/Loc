@@ -8,6 +8,18 @@ import {
   renderCacheStore,
 } from "../../../generator/typescript/emit/by-id-cache.js";
 import { EVENT_STREAM_METHOD } from "../../../generator/typescript/event-stream-read.js";
+import {
+  aggregateModule,
+  authModule,
+  barrel,
+  contextFiles,
+  dispatchModule,
+  handlerImplModule,
+  NODE_MODULES,
+  repositoryModule,
+  resourceModule,
+  routesModule,
+} from "../../../generator/typescript/layout.js";
 import { TS_NUMERIC } from "../../../generator/typescript/numeric-codec.js";
 import { T, TT } from "../../../generator/typescript/ts-symbols.js";
 import { tsNotFoundThrow } from "../../../generator/typescript/wire-policy-ts.js";
@@ -54,7 +66,12 @@ import { projectionWireName } from "./projection-builder.js";
 import { answersReferencedDelete } from "./referenced-delete.js";
 
 /** A route handler body's binding of the request principal. */
-const CURRENT_USER_BIND = `    const currentUser = (httpCtx as unknown as { get(k: "currentUser"): import("../auth/user-types").User }).get("currentUser");`;
+/** The route's masking principal read off the Hono context, which a dispatch
+ *  entry takes as its `currentUser` parameter instead. */
+const MASK_USER_FROM_HTTP = new RegExp(
+  `\\(httpCtx as unknown as \\{ get\\(k: "currentUser"\\): import\\("${authModule("user-types").replace(/[.*+?^${}()|[\]\\/]/g, "\\$&")}"\\)\\.User \\| undefined \\}\\)\\.get\\("currentUser"\\) \\?\\? null`,
+);
+const CURRENT_USER_BIND = `    const currentUser = (httpCtx as unknown as { get(k: "currentUser"): import("${authModule("user-types")}").User }).get("currentUser");`;
 
 // ---------------------------------------------------------------------------
 // Explicit application/transport layer → Hono emission
@@ -199,7 +216,7 @@ import {
 function maskBind(masked: boolean, pad: string): string[] {
   return masked
     ? [
-        `${pad}const __maskUser = (httpCtx as unknown as { get(k: "currentUser"): import("../auth/user-types").User | undefined }).get("currentUser") ?? null;`,
+        `${pad}const __maskUser = (httpCtx as unknown as { get(k: "currentUser"): import("${authModule("user-types")}").User | undefined }).get("currentUser") ?? null;`,
       ]
     : [];
 }
@@ -236,12 +253,12 @@ function cachedIdExpr(cached: CachedHandlerRead): string {
 
 /** The exported impl function name (`PlaceOrder` → `placeOrderImpl`). */
 const externImplFn = (name: string): string => `${DOMAIN_NAMES.ts.stem(name)}Impl`;
-/** Emitted impl file path (`out.set` key), rooted at the project src dir. */
-const externImplFilePath = (name: string): string =>
-  `application/${handlerKebab(name)}-handler-impl.ts`;
+/** Emitted impl file path (`out.set` key): in the handler's context. */
+const externImplFilePath = (context: string, name: string): string =>
+  contextFiles(context).handlerImpl(handlerKebab(name));
 /** The impl function as a reference whose import derives from its use. */
-const externImplRef = (name: string): string =>
-  ref(tsNamed(`~/application/${handlerKebab(name)}-handler-impl`, externImplFn(name)));
+const externImplRef = (context: string, name: string): string =>
+  ref(tsNamed(handlerImplModule(context, handlerKebab(name)), externImplFn(name)));
 /** Path-param zod for a wire-coerced route segment.  An id is a guid — a
  *  uuid string, the same `UuidString` the workflow-instance `{id}` param uses;
  *  scalars split numeric/textual. */
@@ -425,7 +442,7 @@ function emitPagedRunHandler(
   const gates = pagedRunGates(h);
   if (pagedRunGatesUseCurrentUser(h)) {
     out.push(
-      `    const currentUser = (httpCtx as unknown as { get(k: "currentUser"): import("../auth/user-types").User }).get("currentUser");`,
+      `    const currentUser = (httpCtx as unknown as { get(k: "currentUser"): import("${authModule("user-types")}").User }).get("currentUser");`,
     );
   }
   out.push(
@@ -580,7 +597,7 @@ function emitRouteHandler(
         ? { kind: "create", aggregate: slot.aggregate.name }
         : { kind: "operation", aggregate: slot.aggregate.name, operation: slot.operation!.name },
     );
-    requestImports.set(namedBody, `./${DOMAIN_NAMES.ts.stem(slot.aggregate.name)}.routes`);
+    requestImports.set(namedBody, `${routesModule(slot.aggregate.name)}`);
   }
   const patchedFields = handlerPatchedFields(ctx, h);
   for (const p of h.params) {
@@ -800,7 +817,7 @@ function emitRouteHandler(
       hatch.record !== undefined && only?.kind === "record" && record?.kind === "entity";
     const declaredErrors = hatchDeclaredErrors(hatch);
     const wrapper = renderHatchWrapper(hatch, ctx, {
-      implFn: externImplRef(h.name),
+      implFn: externImplRef(ctx.name, h.name),
       paramExprs,
       hasReturn,
       usingMikro,
@@ -812,7 +829,7 @@ function emitRouteHandler(
       dispatchSink.push(dispatchFunction(ctx.name, record.name, only, wrapper, usingMikro));
       const usesUser = wrapper.some((l) => /\bcurrentUser\b/.test(l));
       const userArg = usesUser
-        ? `, (httpCtx as unknown as { get(k: "currentUser"): import("../auth/user-types").User | undefined }).get("currentUser")`
+        ? `, (httpCtx as unknown as { get(k: "currentUser"): import("${authModule("user-types")}").User | undefined }).get("currentUser")`
         : "";
       const call = `${dispatchName(record.name)}(db, events, ${DOMAIN_NAMES.ts.binding(only.name)}${userArg})`;
       if (declaredErrors.length > 0) {
@@ -893,7 +910,7 @@ function emitRouteHandler(
       );
       const usesUser = body.some((l) => /\bcurrentUser\b|__maskUser/.test(l));
       const userArg = usesUser
-        ? `, (httpCtx as unknown as { get(k: "currentUser"): import("../auth/user-types").User | undefined }).get("currentUser")`
+        ? `, (httpCtx as unknown as { get(k: "currentUser"): import("${authModule("user-types")}").User | undefined }).get("currentUser")`
         : "";
       out.push(
         `    const handlerResult = await ${dispatchName(recordParam.name)}(db, events, ${DOMAIN_NAMES.ts.binding(onlyParam.name)}${userArg}${routeCc ? ", __cc" : ""});`,
@@ -1027,7 +1044,7 @@ function emitRouteHandler(
     // the one its read routes use.
     const projRet = projectionReturn(h);
     const projWire = projRet
-      ? ref(tsNamed("~/http/projections", projectionWireName({ name: projRet.name })))
+      ? ref(tsNamed(NODE_MODULES.projections, projectionWireName({ name: projRet.name })))
       : undefined;
     const payload = projRet
       ? projRet.many
@@ -1090,7 +1107,7 @@ function emitRouteHandler(
     dispatchSink.push(dispatchFunction(ctx.name, record.name, only, body, usingMikro));
     const usesUser = body.some((l) => /\bcurrentUser\b|__maskUser/.test(l));
     const userArg = usesUser
-      ? `, (httpCtx as unknown as { get(k: "currentUser"): import("../auth/user-types").User | undefined }).get("currentUser")`
+      ? `, (httpCtx as unknown as { get(k: "currentUser"): import("${authModule("user-types")}").User | undefined }).get("currentUser")`
       : "";
     const ccArg = routeCc ? ", __cc" : "";
     const call = `${dispatchName(record.name)}(db, events, ${DOMAIN_NAMES.ts.binding(only.name)}${userArg}${ccArg})`;
@@ -1155,7 +1172,7 @@ function concurrencyLines(
   const version = `${at.loaded}.${cc.versionField}`;
   if (cc.readsIfMatch) {
     return [
-      `${at.pad}const __expected = ${ref(tsNamed("~/http/problem-details", "parseIfMatch"))}(__cc.ifMatch, ${version});`,
+      `${at.pad}const __expected = ${ref(tsNamed(NODE_MODULES.problemDetails, "parseIfMatch"))}(__cc.ifMatch, ${version});`,
       `${at.pad}if (__expected !== ${version}) throw new ${T.ConcurrencyError}(${JSON.stringify(cc.aggregate.name)}, ${at.id});`,
     ];
   }
@@ -1172,11 +1189,6 @@ function handlerEntry(h: Handler, ctx: EnrichedBoundedContextIR): BodyEntry {
 
 function dispatchName(record: string): string {
   return `dispatch${record}`;
-}
-
-/** A context's dispatch module: `http/<context>-dispatch.ts`. */
-export function dispatchModuleName(context: string): string {
-  return `${DOMAIN_NAMES.ts.stem(context)}-dispatch`;
 }
 
 /** One `dispatch<Record>` entry: its function text, the named record type it
@@ -1210,10 +1222,7 @@ function dispatchFunction(
         .replace(/return httpCtx\.body\(null, \d+\);$/, "return undefined;")
         // The typed 200 is the route's schema; the dispatch answers the value.
         .replace(/ as z\.infer<typeof \w+>/g, " as unknown")
-        .replace(
-          /\(httpCtx as unknown as \{ get\(k: "currentUser"\): import\("\.\.\/auth\/user-types"\)\.User \| undefined \}\)\.get\("currentUser"\) \?\? null/,
-          "currentUser ?? null",
-        )
+        .replace(MASK_USER_FROM_HTTP, "currentUser ?? null")
     );
   });
   const text = body.join("\n");
@@ -1223,7 +1232,7 @@ function dispatchFunction(
     `${/\bdb\b/.test(text) ? "db" : "_db"}: ${usingMikro ? TT.EntityManager : `${TT.NodePgDatabase}<typeof ${TT.schema}>`}`,
     `${/\bevents\b/.test(text) ? "events" : "_events"}: ${TT.DomainEventDispatcher}`,
     `${DOMAIN_NAMES.ts.binding(param.name)}: ${record}`,
-    ...(usesUser ? [`__currentUser?: import("../auth/user-types").User`] : []),
+    ...(usesUser ? [`__currentUser?: import("${authModule("user-types")}").User`] : []),
     ...(/\b__cc\b/.test(text) ? [`__cc: ${CONCURRENCY_CARRIER_TS} = {}`] : []),
   ];
   // The caller passes the request's user, absent on an anonymous call.  The
@@ -1231,7 +1240,9 @@ function dispatchFunction(
   // gate over `currentUser.<claim>` type-checks), with a mask's
   // `currentUser ?? null` still seeing an absent one.
   if (usesUser) {
-    body.unshift(`  const currentUser = __currentUser as import("../auth/user-types").User;`);
+    body.unshift(
+      `  const currentUser = __currentUser as import("${authModule("user-types")}").User;`,
+    );
   }
   return {
     context,
@@ -1447,7 +1458,7 @@ export function buildExplicitRoutesFile(
     for (const op of calls.resourceOps) {
       const sourceType = resourceSourceTypes.get(op.resourceName);
       if (!sourceType) continue;
-      const mod = `../resources/${sourceType}`;
+      const mod = resourceModule(sourceType);
       const set = resourceHelperByModule.get(mod) ?? new Set<string>();
       set.add(`${op.resourceName}$${op.verb}`);
       resourceHelperByModule.set(mod, set);
@@ -1484,7 +1495,7 @@ export function buildExplicitRoutesFile(
     if (!h.extern && !(h.returnType && pagedReturn(h.returnType))) {
       const ent = returnEntity(h, ctx);
       if (ent && !ent.isCollection) {
-        responseImports.set(ent.respName, `./${DOMAIN_NAMES.ts.stem(ent.agg)}.routes`);
+        responseImports.set(ent.respName, `${routesModule(ent.agg)}`);
       }
     }
     // An expected-failure result's OpenAPI split: the 200 success arms and each
@@ -1648,7 +1659,7 @@ export function buildExplicitRoutesFile(
   // `moneySchema` (the shared Decimal parse chain), which lives in the helpers
   // module, not this file.
   if (schemaDecls.some((l) => /\bmoneySchema\b/.test(l)) || /\bmoneySchema\b/.test(bodyStr)) {
-    imports.push(`import { moneySchema } from "../lib/schemas";`);
+    imports.push(`import { moneySchema } from "${NODE_MODULES.libSchemas}";`);
   }
   const problemNamed = [
     /\bframeworkProblemBody\b/.test(bodyStr) ? "frameworkProblemBody" : null,
@@ -1660,16 +1671,16 @@ export function buildExplicitRoutesFile(
     /\bversionETag\(/.test(bodyStr) ? "versionETag" : null,
     /\bdomainFloorProblem\(/.test(bodyStr) ? "domainFloorProblem" : null,
   ].filter((n): n is string => n !== null);
-  imports.push(`import { ${problemNamed.join(", ")} } from "./problem-details";`);
+  imports.push(`import { ${problemNamed.join(", ")} } from "${NODE_MODULES.problemDetails}";`);
   if (hasSymbolRef("HTTPException"))
     imports.push(`import { HTTPException } from "hono/http-exception";`);
-  imports.push(tsImportSlot("~/domain/ids"));
+  imports.push(tsImportSlot(barrel("ids")));
   imports.push(...bodyImports.errors, ...bodyImports.events, ...bodyImports.db);
   // The `dispatch<Record>` entries a route calls live in their context's
   // dispatch module, one per context.
   const dispatchByModule = new Map<string, Set<string>>();
   for (const b of dispatchBlocks) {
-    const mod = `./${dispatchModuleName(b.context)}`;
+    const mod = dispatchModule(b.context);
     dispatchByModule.set(mod, (dispatchByModule.get(mod) ?? new Set()).add(b.fn));
   }
   for (const [mod, fns] of [...dispatchByModule].sort(([a], [b]) => (a < b ? -1 : 1))) {
@@ -1758,7 +1769,7 @@ export function buildContextDispatchFile(
     for (const op of calls.resourceOps) {
       const sourceType = resourceSourceTypes.get(op.resourceName);
       if (!sourceType) continue;
-      const mod = `../resources/${sourceType}`;
+      const mod = resourceModule(sourceType);
       const set = resourceHelperByModule.get(mod) ?? new Set<string>();
       set.add(`${op.resourceName}$${op.verb}`);
       resourceHelperByModule.set(mod, set);
@@ -1786,7 +1797,7 @@ export function buildContextDispatchFile(
   // same-named domain type; only the names no model type can take are
   // imported by hand.
   imports.push(
-    tsImportSlot("~/domain/ids"),
+    tsImportSlot(barrel("ids")),
     ...(/\bdeferredDispatcher\(/.test(bodyStr)
       ? [EVENTS_WITH_DEFERRED.replace(", type DomainEventDispatcher", "")]
       : []),
@@ -1800,32 +1811,31 @@ export function buildContextDispatchFile(
     ...bodyImports.resources,
   );
   return {
-    path: `http/${dispatchModuleName(ctx.name)}.ts`,
+    path: contextFiles(ctx.name).dispatch,
     content: `${[...imports, ...body].join("\n")}\n`,
     entries: blocks.map((b) => b.block),
   };
 }
 
-/** `http/<context>-bus.ts`: the context's typed bus.  `send` takes a tagged
+/** `<context>/bus.ts`: the context's typed bus.  `send` takes a tagged
  *  request (`{ type: "ShipOrder", record }`) and answers that record's
  *  handler result: one overload per bus entry, over an exhaustive `switch`
  *  whose `never` check fails `tsc` when an entry has no case.  Nothing is
  *  looked up by name at run time. */
 export function buildContextBusFile(
   ctx: EnrichedBoundedContextIR,
-  dispatchModule: string,
   entries: readonly DispatchBlock[],
   usingMikro: boolean,
 ): { path: string; content: string } {
   const usesUser = entries.some((e) => e.usesUser);
-  const userType = `import("../auth/user-types").User`;
+  const userType = `import("${authModule("user-types")}").User`;
   const request = (e: DispatchBlock): string => `{ type: "${e.record}"; record: ${e.record} }`;
   const named = entries.flatMap((e) => [e.fn, `type ${e.record}`]).sort();
   const imports = [
     "// Auto-generated.  Do not edit by hand.",
-    'import type { DomainEventDispatcher } from "../domain/events";',
+    `import type { DomainEventDispatcher } from "${barrel("events")}";`,
     ...dbImports(usingMikro),
-    `import { ${named.join(", ")} } from "./${dispatchModule}";`,
+    `import { ${named.join(", ")} } from "${dispatchModule(ctx.name)}";`,
   ];
   const db = usingMikro ? "EntityManager" : `NodePgDatabase<typeof ${TT.schema}>`;
   const user = usesUser ? `, currentUser?: ${userType}` : "";
@@ -1863,7 +1873,7 @@ export function buildContextBusFile(
   out.push(`    }`);
   out.push(`  }`);
   out.push(`}`);
-  return { path: `http/${DOMAIN_NAMES.ts.stem(ctx.name)}-bus.ts`, content: `${out.join("\n")}\n` };
+  return { path: contextFiles(ctx.name).bus, content: `${out.join("\n")}\n` };
 }
 
 /** The database handle's type imports: the `db` parameter's type, and the
@@ -1874,7 +1884,7 @@ function dbImports(usingMikro: boolean): string[] {
     ? ['import type { EntityManager } from "@mikro-orm/postgresql";']
     : [
         'import type { NodePgDatabase } from "drizzle-orm/node-postgres";',
-        tsImportSlot("~/db/schema"),
+        tsImportSlot(barrel("schema")),
       ];
 }
 
@@ -1892,11 +1902,10 @@ interface BodyImports {
   resources: string[];
 }
 
-/** The `domain/events` imports a module holding handler bodies writes. */
-const EVENTS_WITH_DEFERRED =
-  'import { deferredDispatcher, type DomainEventDispatcher } from "../domain/events";';
-const EVENTS_TYPE_ONLY = 'import type { DomainEventDispatcher } from "../domain/events";';
-const EVENTS_NAMESPACE = 'import type * as Events from "../domain/events";';
+/** The events-barrel imports a module holding handler bodies writes. */
+const EVENTS_WITH_DEFERRED = `import { deferredDispatcher, type DomainEventDispatcher } from "${barrel("events")}";`;
+const EVENTS_TYPE_ONLY = `import type { DomainEventDispatcher } from "${barrel("events")}";`;
+const EVENTS_NAMESPACE = `import type * as Events from "${barrel("events")}";`;
 
 function handlerBodyImports(
   bodyStr: string,
@@ -1943,7 +1952,7 @@ function handlerBodyImports(
     resources: [],
   };
   if (errorClasses.length > 0) {
-    out.errors.push(`import { ${errorClasses.join(", ")} } from "../domain/errors";`);
+    out.errors.push(`import { ${errorClasses.join(", ")} } from "${NODE_MODULES.errors}";`);
   }
   // An expected-failure handler buffers its aggregate events
   // (`deferredDispatcher`) and may collect workflow emits (`Events.`).
@@ -1955,16 +1964,14 @@ function handlerBodyImports(
   out.events.push(`${usesDeferred ? withDeferred : typeOnly}${eventsNs}`);
   out.db.push(...dbImports(usingMikro));
   for (const aggName of [...new Set(aggsReferenced)]) {
-    out.aggs.push(`import { ${aggName} } from "../domain/${DOMAIN_NAMES.ts.stem(aggName)}";`);
+    out.aggs.push(`import { ${aggName} } from "${aggregateModule(aggName)}";`);
   }
   for (const aggName of [...new Set(reposReferenced)]) {
-    out.repos.push(
-      `import { ${aggName}Repository } from "../db/repositories/${DOMAIN_NAMES.ts.stem(aggName)}-repository";`,
-    );
+    out.repos.push(`import { ${aggName}Repository } from "${repositoryModule(aggName)}";`);
   }
   if (voEnumReferenced.length > 0) {
     out.valueObjects.push(
-      `import { ${voEnumReferenced.join(", ")} } from "../domain/value-objects";`,
+      `import { ${voEnumReferenced.join(", ")} } from "${barrel("value-objects")}";`,
     );
   }
   // Domain-service namespaces a handler body calls (`Registration.…`), imported
@@ -1974,7 +1981,7 @@ function handlerBodyImports(
     .filter((n) => new RegExp(`\\b${n}\\.\\w`).test(bodyStr));
   if (servicesReferenced.length > 0) {
     out.services.push(
-      `import { ${servicesReferenced.sort().join(", ")} } from "../domain/services";`,
+      `import { ${servicesReferenced.sort().join(", ")} } from "${barrel("services")}";`,
     );
   }
   // Resource-op verb helpers, grouped by client module, one named import per
@@ -1984,7 +1991,7 @@ function handlerBodyImports(
   }
   if (apiHelpers.size > 0) {
     out.resources.push(
-      `import { ${[...apiHelpers].sort().join(", ")} } from "../resources/api-clients";`,
+      `import { ${[...apiHelpers].sort().join(", ")} } from "${resourceModule("api-clients")}";`,
     );
   }
   return out;
@@ -2014,7 +2021,7 @@ function renderExternHandlerImpl(
   const kind = (ctx.queryHandlers ?? []).includes(h as QueryHandlerIR)
     ? "queryHandler"
     : "commandHandler";
-  const throwMsg = `extern ${kind} '${h.name}' is not implemented — fill in src/${externImplFilePath(h.name)}`;
+  const throwMsg = `extern ${kind} '${h.name}' is not implemented — fill in src/${externImplFilePath(ctx.name, h.name)}`;
   // Import scan: blank string literals, then look for whole-word references so
   // the header only imports the domain types the signature actually names.
   // `renderTsType` namespaces ids (`Ids.<Agg>Id`), leaves entities / value
@@ -2030,13 +2037,13 @@ function renderExternHandlerImpl(
   ]
     .filter(refersTo)
     .sort();
-  const imports: string[] = [`import { NotImplementedError } from "../domain/errors";`];
-  imports.push(tsImportSlot("~/domain/ids"));
+  const imports: string[] = [`import { NotImplementedError } from "${NODE_MODULES.errors}";`];
+  imports.push(tsImportSlot(barrel("ids")));
   for (const agg of aggRefs) {
-    imports.push(`import { ${agg} } from "../domain/${DOMAIN_NAMES.ts.stem(agg)}";`);
+    imports.push(`import { ${agg} } from "${aggregateModule(agg)}";`);
   }
   if (voEnumNames.length > 0) {
-    imports.push(`import { ${voEnumNames.join(", ")} } from "../domain/value-objects";`);
+    imports.push(`import { ${voEnumNames.join(", ")} } from "${barrel("value-objects")}";`);
   }
   return `// This file is yours: it is written only when it is missing, and
 // regeneration never overwrites it, so your implementation survives.
@@ -2055,7 +2062,7 @@ ${sig} {
 }
 
 /** Emit the scaffold-once impl module for every extern `commandHandler` /
- *  `queryHandler` in a context (`src/application/<kebab>-handler-impl.ts`).  A
+ *  `queryHandler` in a context (`<context>/<kebab>-handler-impl.ts`).  A
  *  no-op for a context with no extern handler — byte-identical output. */
 export function emitExternHandlerImpls(
   ctx: EnrichedBoundedContextIR,
@@ -2065,7 +2072,7 @@ export function emitExternHandlerImpls(
   for (const h of [...(ctx.commandHandlers ?? []), ...(ctx.queryHandlers ?? [])]) {
     if (!h.extern) continue;
     out.set(
-      externImplFilePath(h.name),
+      externImplFilePath(ctx.name, h.name),
       hatchStub(renderExternHandlerImpl(h, ctx, hatchHost), `${ctx.name}.${h.name}`),
     );
   }

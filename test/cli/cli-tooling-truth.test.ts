@@ -197,7 +197,7 @@ describe("ddd trace / breakpoints — say what resolved", () => {
       log,
       [
         "Error: boom",
-        "    at OrderDomain.rename (api/domain/order.ts:2:3)",
+        "    at OrderDomain.rename (api/orders/order.ts:2:3)",
         "    at /nowhere/does-not-exist.ts:1:1",
       ].join("\n"),
       "utf8",
@@ -227,7 +227,7 @@ describe("ddd trace / breakpoints — say what resolved", () => {
     for (const line of printed) {
       expect(line, `whole-file fallback survived: ${line}`).not.toMatch(/:1$/);
     }
-    expect(printed.some((l) => l.includes("domain/order.ts:"))).toBe(true);
+    expect(printed.some((l) => l.includes("orders/order.ts:"))).toBe(true);
   });
 
   it("a line with no finer mapping still resolves to its declaration's files", () => {

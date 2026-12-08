@@ -63,7 +63,7 @@ interface ClientCase {
 const CASES: readonly ClientCase[] = [
   {
     platform: "node",
-    path: "yard_svc/resources/api-clients.ts",
+    path: "yard_svc/platform/resources/api-clients.ts",
     fn: (id) => `export async function fleet$${id}(`,
     rows: [
       `export const VehicleResponse = z.discriminatedUnion("type", [CarResponse.extend({ type: z.literal("Car") }), TruckResponse.extend({ type: z.literal("Truck") })]);`,

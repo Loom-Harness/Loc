@@ -112,7 +112,7 @@ describe("A — .NET emits a handler that touches no aggregate", () => {
     );
     expect(fileEndingWith(await files("python"), "app/application/echo.py")).toContain("def echo(");
     // node inlines the handler body into the api's own routes file.
-    expect(fileEndingWith(await files("node"), "http/a-routes.ts")).toContain("/echo/");
+    expect(fileEndingWith(await files("node"), "/a/routes.ts")).toContain("/echo/");
   });
 });
 

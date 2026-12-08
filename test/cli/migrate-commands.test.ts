@@ -220,7 +220,7 @@ describe("ddd migrate rebase", () => {
     expect(runCli(["migrate", "status", "app.ddd"], main).out).toMatch(/up to date/);
     expect(runCli(["generate", "system", "app.ddd", "-o", "out"], main).status).toBe(0);
     const sql = (
-      fs.readdirSync(path.join(main, "out", "api", "db", "migrations"), {
+      fs.readdirSync(path.join(main, "out", "api", "migrations"), {
         recursive: true,
       }) as string[]
     ).filter((f) => f.endsWith(".sql"));

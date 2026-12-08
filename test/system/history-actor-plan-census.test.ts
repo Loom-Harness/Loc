@@ -113,14 +113,14 @@ describe("history-actor plan census", () => {
     expect(mod).toContain(HISTORY_PSEUDONYM.keyEnv);
     expect(mod).toContain(`.slice(0, ${HISTORY_PSEUDONYM.hexChars})`);
     for (const s of HISTORY_ACTOR_MEMBER_STATUSES) expect(mod).toContain(`'${s}'`);
-    const routes = [...out].find(([p]) => p.endsWith("http/note.routes.ts"))?.[1] ?? "";
+    const routes = [...out].find(([p]) => p.endsWith("/note.routes.ts"))?.[1] ?? "";
     expect(routes).toContain("resolveHistoryActors(");
   });
 
   it("a system with no membership emits neither the module nor the call", async () => {
     const out = await generateSystemFiles(MODEL(false));
     expect([...out.keys()].filter((p) => p.endsWith("audit/actors.ts"))).toEqual([]);
-    const routes = [...out].find(([p]) => p.endsWith("http/note.routes.ts"))?.[1] ?? "";
+    const routes = [...out].find(([p]) => p.endsWith("/note.routes.ts"))?.[1] ?? "";
     expect(routes).toContain("export async function readNoteHistory");
     expect(routes).not.toContain("resolveHistoryActors");
   });

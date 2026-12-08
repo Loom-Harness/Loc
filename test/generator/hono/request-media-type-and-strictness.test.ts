@@ -54,8 +54,8 @@ system Acme {
 }
 `;
 
-/** `http/order.routes.ts`, `http/workflows.ts` and the api's routed reads
- *  (`http/salesApi-routes.ts`) from one generation. */
+/** `sales-api/order.routes.ts`, `host/workflows.ts` and the api's routed reads
+ *  (`sales-api/routes.ts`) from one generation. */
 async function routers(): Promise<{ agg: string; workflows: string; api: string }> {
   const files = await generateSystemFiles(SRC);
   const pick = (suffix: string): string => {
@@ -64,9 +64,9 @@ async function routers(): Promise<{ agg: string; workflows: string; api: string 
     return hit as string;
   };
   return {
-    agg: pick("http/order.routes.ts"),
-    workflows: pick("http/workflows.ts"),
-    api: pick("http/salesApi-routes.ts"),
+    agg: pick("sales-api/order.routes.ts"),
+    workflows: pick("host/workflows.ts"),
+    api: pick("sales-api/routes.ts"),
   };
 }
 
@@ -104,17 +104,19 @@ describe("hono request boundary — media-type gate (F1)", () => {
     }
   });
 
-  it("the routers import the guard from ./problem-details", async () => {
+  it("the routers import the guard from platform/problem-details", async () => {
     const { agg, workflows } = await routers();
     for (const src of [agg, workflows]) {
-      expect(src).toMatch(/import \{[^}]*requireJsonContentType[^}]*\} from "\.\/problem-details"/);
+      expect(src).toMatch(
+        /import \{[^}]*requireJsonContentType[^}]*\} from "\.\.\/platform\/problem-details"/,
+      );
     }
   });
 
   it("problem-details.ts defines the guard against hono's own json regex", async () => {
     const files = await generateSystemFiles(SRC);
-    const pd = [...files.entries()].find(([p]) => p.endsWith("http/problem-details.ts"))?.[1];
-    expect(pd, "http/problem-details.ts").toBeDefined();
+    const pd = [...files.entries()].find(([p]) => p.endsWith("platform/problem-details.ts"))?.[1];
+    expect(pd, "platform/problem-details.ts").toBeDefined();
     // Character-for-character hono's `jsonRegex` (minus two redundant escapes):
     // a wider test would pass a request whose body the validator never saw.
     expect(pd).toContain(

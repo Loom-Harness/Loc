@@ -1,6 +1,6 @@
 // Seeding regression fixture (database-seeding.md) — top-level context form
 // consumed by the TS + .NET build gates:
-//   - node   → db/seed.ts                         (LOOM_TS_BUILD)
+//   - node   → host/seed.ts                       (LOOM_TS_BUILD)
 //   - dotnet → Infrastructure/Persistence/Seed.cs (LOOM_DOTNET_BUILD)
 //
 // The Phoenix gate uses the system-wrapped twin at

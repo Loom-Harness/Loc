@@ -47,8 +47,8 @@ async function generate(src: string): Promise<Map<string, string>> {
 }
 
 function schemaFile(files: Map<string, string>): string {
-  const path = [...files.keys()].find((k) => k.endsWith("/db/schema.ts"));
-  expect(path, "db/schema.ts not emitted").toBeDefined();
+  const path = [...files.keys()].find((k) => k.endsWith("/orders/schema.ts"));
+  expect(path, "orders/schema.ts not emitted").toBeDefined();
   return files.get(path!)!;
 }
 

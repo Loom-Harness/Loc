@@ -73,7 +73,7 @@ const allSrc = (files: Map<string, string>): string => srcOf(files, () => true);
 describe("parameterised query-time projection — the parameter is threaded", () => {
   it("node: the synthesised read takes it and the route binds it from the query string", async () => {
     const files = await generateSystemFiles(system("node"));
-    const repo = srcOf(files, (p) => p.endsWith("thing-repository.ts"));
+    const repo = srcOf(files, (p) => p.endsWith("thing.repository.ts"));
     // The read BINDS `o` — this is the assertion that fails with `params: []`.
     expect(repo).toMatch(/async myThings\(\s*o: string/);
     const route = srcOf(files, (p) => p.endsWith("query-projections.ts"));

@@ -68,7 +68,7 @@ interface WireRegionLike {
 }
 
 /** Read the emitted map + find the 1-based `.ddd` line hosting `needle`, and
- *  a region in `hono_api/domain/order.ts` that maps THAT LINE (its origin span
+ *  a region in `hono_api/orders/order.ts` that maps THAT LINE (its origin span
  *  sits inside the line's byte range) — mirroring `translateBreakpoint`'s own
  *  test rather than hardcoding line numbers (the #1748 pattern).
  *
@@ -94,8 +94,8 @@ function findDddLineAndDomainTarget(needle: string): {
   const lineStart = index.offsetOfLine(dddLine);
   const lineEnd = index.offsetOfLine(dddLine + 1);
 
-  const domainKey = Object.keys(map.files).find((k) => k.includes("domain/order.ts"));
-  expect(domainKey, "expected a domain/order.ts entry in the sourcemap").toBeDefined();
+  const domainKey = Object.keys(map.files).find((k) => k.endsWith("/orders/order.ts"));
+  expect(domainKey, "expected an orders/order.ts entry in the sourcemap").toBeDefined();
 
   const region = map.files[domainKey!]!.find((r) => {
     if (r.origin.kind !== "source" || !r.origin.span) return false;
@@ -130,8 +130,8 @@ function findColumnBearingDomainTarget(needle: string): {
   const lineStart = index.offsetOfLine(dddLine);
   const lineEnd = index.offsetOfLine(dddLine + 1);
 
-  const domainKey = Object.keys(map.files).find((k) => k.includes("domain/order.ts"));
-  expect(domainKey, "expected a domain/order.ts entry in the sourcemap").toBeDefined();
+  const domainKey = Object.keys(map.files).find((k) => k.endsWith("/orders/order.ts"));
+  expect(domainKey, "expected an orders/order.ts entry in the sourcemap").toBeDefined();
 
   const region = map.files[domainKey!]!.find((r) => {
     if (r.origin.kind !== "source" || !r.origin.span || !r.targetCol) return false;
@@ -173,7 +173,7 @@ describe("ddd breakpoints", () => {
 
   it("prints a count header + narrowest-first list when a line maps to >1 target", () => {
     // `let note = customerName` maps to the fine expression region AND the
-    // coarser statement region in domain/order.ts — so runBreakpoints takes
+    // coarser statement region in orders/order.ts — so runBreakpoints takes
     // its `targets.length > 1` branch (a count header, then every target).
     // The single-region happy-path tests above never exercise it.
     const { dddLine } = findDddLineAndDomainTarget("let note = customerName");
@@ -187,7 +187,7 @@ describe("ddd breakpoints", () => {
     const printed = r.stdout.trim().split("\n").slice(1); // drop the header line
     expect(printed.length).toBeGreaterThan(1);
     // Narrowest-origin-span first: the fine expression region leads.
-    expect(printed[0]).toContain("domain/order.ts:");
+    expect(printed[0]).toContain("orders/order.ts:");
     // …and every listed site maps THIS line — no whole-file `:1` fallback
     // from the enclosing aggregate (M-FT.12).
     for (const line of printed) {

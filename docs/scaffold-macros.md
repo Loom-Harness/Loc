@@ -543,7 +543,7 @@ The route loads the row and passes the stored value for each absent key, so the
 operation, its gates, its invariants and the `If-Match` check run as before:
 
 ```ts
-// generated (Hono) — http/memo.routes.ts
+// generated (Hono) — <api>/memo.routes.ts
 export const UpdateMemoRequest = z.object({
   title: z.string().refine((s: string) => !s.includes("\u0000")).optional(),
   note: z.string().nullish(),

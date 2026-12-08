@@ -261,12 +261,12 @@ const FLOOR: Record<(typeof PLATFORMS)[number], FileAssertion[]> = {
   node: [
     {
       why: "the root app's onError — the floor every mounted sub-app inherits",
-      file: /(^|\/)http\/index\.ts$/,
+      file: /(^|\/)host\/app\.ts$/,
       shape: /app\.onError\(\(err, c\) => \{/,
     },
     {
       why: "the sanitized 500 tail on the ROOT handler (not a sub-router's)",
-      file: /(^|\/)http\/index\.ts$/,
+      file: /(^|\/)host\/app\.ts$/,
       shape: /frameworkProblem\(c, 500, "internal"\)/,
     },
   ],

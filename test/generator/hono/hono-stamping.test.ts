@@ -2,7 +2,7 @@
 // Hono (node) backend — lifecycle stamps (`stamp onCreate`/`onUpdate`, the
 // audit / softDelete capability stamps).  node-persist-time-auditing relocated
 // stamping out of the domain method + handler into the drizzle persistence
-// layer: a per-project `db/audit-stamp.ts` helper exposes one
+// layer: a per-project `platform/audit-stamp.ts` helper exposes one
 // `stampInsert<Agg>` / `stampUpdate<Agg>` pair per stamping aggregate, and the
 // aggregate's `save()` wraps the write (`.values(stampInsertOrder(...))` on the
 // insert branch, `.set(stampUpdateOrder(...))` on the update branch).  M-T3.4 — versioning is default-on, so the save is a
@@ -150,7 +150,7 @@ function find(files: Map<string, string>, re: RegExp): string {
 
 describe("Hono (node) generator — lifecycle stamps", () => {
   it("the domain entity is pure — no _stampOn* methods", async () => {
-    const entity = find(await build(SRC), /domain\/order\.ts$/);
+    const entity = find(await build(SRC), /shop\/order\.ts$/);
     expect(entity).not.toContain("_stampOnCreate");
     expect(entity).not.toContain("_stampOnUpdate");
     // The audit fields + getters remain (only the stamp methods are gone).
@@ -159,7 +159,7 @@ describe("Hono (node) generator — lifecycle stamps", () => {
   });
 
   it("emits a per-project audit-stamp helper that stamps insert (all) + update (mutable only)", async () => {
-    const helper = find(await build(SRC), /db\/audit-stamp\.ts$/);
+    const helper = find(await build(SRC), /platform\/audit-stamp\.ts$/);
     // now()-only stamps read no principal, so the helper binds no request
     // context and stamps every save, request-scoped or not.
     expect(helper).not.toContain("requestContext");
@@ -174,8 +174,10 @@ describe("Hono (node) generator — lifecycle stamps", () => {
   });
 
   it("the save() guarded write stamps via stampInsert (values) + stampUpdate (set) — default-on (M-T3.4)", async () => {
-    const repo = find(await build(SRC), /repositories\/order-repository\.ts$/);
-    expect(repo).toContain('import { stampInsertOrder, stampUpdateOrder } from "../audit-stamp";');
+    const repo = find(await build(SRC), /\/order\.repository\.ts$/);
+    expect(repo).toContain(
+      'import { stampInsertOrder, stampUpdateOrder } from "../platform/audit-stamp";',
+    );
     // Insert branch: the seeded row (version: 1) is wrapped by stampInsert.
     expect(repo).toMatch(
       /\.values\(stampInsertOrder\(\{ id: aggregate\.id as string,[\s\S]*?rowVersion: 1 \}\)\)/,
@@ -199,10 +201,10 @@ describe("Hono (node) generator — lifecycle stamps", () => {
   });
 
   it("a CLAIM-valued principal stamp reads the claim off the ambient principal, not the actor id", async () => {
-    const helper = find(await build(CLAIM_SRC), /db\/audit-stamp\.ts$/);
+    const helper = find(await build(CLAIM_SRC), /platform\/audit-stamp\.ts$/);
     // The full principal is bound from the ambient context (typed via the
     // auth user shape) and a principal-less save stays unstamped.
-    expect(helper).toContain('import type { User } from "../auth/user-types";');
+    expect(helper).toContain('import type { User } from "./auth/user-types";');
     expect(helper).toContain("const currentUser = (ctx?.currentUser ?? null) as User | null;");
     expect(helper).toContain("if (!currentUser) return { ...row };");
     // The stamp is the CLAIM, not the actor id.
@@ -212,7 +214,7 @@ describe("Hono (node) generator — lifecycle stamps", () => {
 
   it("each aggregate stamps only its OWN columns and guards only its OWN claims", async () => {
     const files = await build(MIXED_SRC);
-    const helper = find(files, /db\/audit-stamp\.ts$/);
+    const helper = find(files, /platform\/audit-stamp\.ts$/);
     const fn = (name: string): string => {
       const m = helper.match(new RegExp(`export function ${name}<[\\s\\S]*?\\n}\\n`));
       expect(m, `${name} is emitted`).not.toBeNull();
@@ -230,13 +232,13 @@ describe("Hono (node) generator — lifecycle stamps", () => {
     expect(noteInsert).not.toContain('"role"');
     expect(fn("stampUpdateTicket")).not.toContain("updatedAt");
     // Each repository binds its own pair.
-    expect(find(files, /repositories\/note-repository\.ts$/)).toContain(
-      'import { stampInsertNote, stampUpdateNote } from "../audit-stamp";',
+    expect(find(files, /\/note\.repository\.ts$/)).toContain(
+      'import { stampInsertNote, stampUpdateNote } from "../platform/audit-stamp";',
     );
   });
 
   it("a BARE currentUser stamp keeps the actor-id shape (no principal binding)", async () => {
-    const helper = find(await build(PRINCIPAL_SRC), /db\/audit-stamp\.ts$/);
+    const helper = find(await build(PRINCIPAL_SRC), /platform\/audit-stamp\.ts$/);
     // Actor id only: no full principal bind, no User import.
     expect(helper).toContain("createdBy: actorId");
     expect(helper).not.toContain("ctx.currentUser");

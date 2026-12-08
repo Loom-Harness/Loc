@@ -38,7 +38,7 @@ workflow fulfillment requires currentUser.role == "supervisor" {
 ::: tabs backend
 == node
 ```ts
-// http/workflows.ts — GET /api/workflows/fulfillment/instances
+// host/workflows.ts — GET /api/workflows/fulfillment/instances
 const currentUser = (httpCtx as unknown as { get(k: "currentUser"): User }).get("currentUser");
 if (!(currentUser.role === "supervisor")) throw new ForbiddenError("Forbidden: workflow fulfillment instances");
 const rows = await db.select().from(schema.fulfillments);
@@ -118,7 +118,7 @@ The handler builds each repository, logs `workflow_started`, runs the body, `sav
 ::: tabs backend
 == node
 ```ts
-// http/workflows.ts — POST /api/workflows/place_order
+// host/workflows.ts — POST /api/workflows/place_order
 async (httpCtx) => {
   const body = httpCtx.req.valid("json");
   const customerId = Ids.CustomerId(body.customerId);
@@ -228,7 +228,7 @@ workflow openAccount {
 ::: tabs backend
 == node
 ```ts
-// http/workflows.ts — the 200 is typed from the declared result
+// host/workflows.ts — the 200 is typed from the declared result
 responses: { 200: { description: "OK", content: { "application/json": { schema: z.string() } } }, … },
 async (httpCtx) => {
   …
@@ -334,7 +334,7 @@ The body answers once, after the `match`: lowering keeps each arm's statements i
 ::: tabs backend
 == node
 ```ts
-// http/workflows.ts — POST /api/workflows/pay
+// host/workflows.ts — POST /api/workflows/pay
 let workflowResult!: { type: string } & Record<string, unknown>;
 const __rollback = new Error("expected failure");
 const __deferred = deferredDispatcher(events);
@@ -490,7 +490,7 @@ queryHandler FulfillmentAttempts(orderId: Order id): int {
 ::: tabs backend
 == node
 ```ts
-// http/<api>-routes.ts — readers exported from http/workflows.ts
+// <api>/routes.ts — readers exported from host/workflows.ts
 const all = await readOrderFulfillmentInstances(db);
 const one = await readOrderFulfillmentInstance(db, orderId);
 if (!one) throw new AggregateNotFoundError(`OrderFulfillment ${orderId} not found`);
@@ -540,7 +540,7 @@ queryHandler BoardRow(accountId: Account id): AccountBoard {
 ::: tabs backend
 == node
 ```ts
-// http/<api>-routes.ts — readers and the wire step exported from http/projections.ts
+// <api>/routes.ts — readers and the wire step exported from host/projections.ts
 const one = await readAccountBoardRow(db, accountId);
 if (!one) throw new AggregateNotFoundError(`AccountBoard ${accountId} not found`);
 return httpCtx.json(accountBoardWire(one) as unknown, 200);
@@ -597,7 +597,7 @@ workflow Labeller {
 }
 ```
 ```ts
-// http/workflows.ts (node)
+// host/workflows.ts (node)
 const o = (await orders.runFindAllByByCode(c, { limit: 1 }))[0] ?? null;
 const text = o !== null ? o.status : "missing";
 const n = Note.create({ text: text });
@@ -616,7 +616,7 @@ workflow Bump {
 }
 ```
 ```ts
-// http/workflows.ts (node)
+// host/workflows.ts (node)
 const p = await provs.getById(x);
 if (p.rank > 0) {
   p.bump();
@@ -720,7 +720,7 @@ workflow Pay {
 }
 ```
 ```ts
-// http/workflows.ts (node)
+// host/workflows.ts (node)
 const a = await accounts.getById(id);
 const r = a.withdraw(amt);
 switch (r.type) {
@@ -773,7 +773,7 @@ workflow fulfil {
 ::: tabs backend
 == node
 ```ts
-// http/workflows.ts
+// host/workflows.ts
 function fulfilSlaDays(priority: number): number { return priority > 5 ? 1 : 5; }
 // …
 order.scheduleShipment(fulfilSlaDays(order.priority));
@@ -835,7 +835,7 @@ The reactor lowers to a handler that **loads or allocates** the persisted saga-i
 ::: tabs backend
 == node
 ```ts
-// http/workflows.ts — the on() reactor: load instance by correlation, run, save
+// host/workflows.ts — the on() reactor: load instance by correlation, run, save
 export async function fulfillmentOnPaymentReceived(
   db: NodePgDatabase<typeof schema>,
   events: DomainEventDispatcher,
@@ -893,7 +893,7 @@ workflow ShipOnPlacement {
 ::: tabs backend
 == node
 ```ts
-// http/workflows.ts — no load, no state save, no unrouted outcome
+// host/workflows.ts — no load, no state save, no unrouted outcome
 export async function shipOnPlacementOnOrderPlaced(db, events, e: Events.OrderPlaced): Promise<void> {
   const __deferred = deferredDispatcher(events);
   await db.transaction(async (__tx) => {
@@ -1070,7 +1070,7 @@ The fold rehydrates instance state from the stream; the `on` reactor folds the e
 ::: tabs backend
 == node
 ```ts
-// http/workflows.ts — fold + the eventSourced on() reactor
+// host/workflows.ts — fold + the eventSourced on() reactor
 type SettlementState = { orderId: Ids.OrderId; paid: number };
 function applySettlement(state: SettlementState, ev: Events.DomainEvent): void {
   switch (ev.type) {
@@ -1161,7 +1161,7 @@ The isolation level is threaded into each backend's native transaction API, for 
 ::: tabs backend
 == node
 ```ts
-// http/workflows.ts — POST /api/workflows/transfer_credit
+// host/workflows.ts — POST /api/workflows/transfer_credit
 await db.transaction(async (tx) => {
   const customers = new CustomerRepository(tx, events);
   if (!(amount > 0)) throw new DomainError("Invalid value");
@@ -1250,7 +1250,7 @@ The same vendor-neutral verbs lower to idiomatic native clients per backend (`@a
 ::: tabs backend
 == node
 ```ts
-// http/workflows.ts — POST /api/workflows/archive_order
+// host/workflows.ts — POST /api/workflows/archive_order
 import { files$get, files$put } from "../resources/s3";
 // …
 const target = Ids.OrderId(body.target);

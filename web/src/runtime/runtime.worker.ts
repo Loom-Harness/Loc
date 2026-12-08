@@ -66,7 +66,7 @@ keepCookieHeaders();
 
 interface BundleModule {
   createApp: (db: unknown) => { fetch: (req: Request) => Promise<Response> };
-  /** The generated start-up sequence (`boot.ts`) — absent from a bundle whose
+  /** The generated start-up sequence (`host/boot.ts`) — absent from a bundle whose
    *  backend emits none, which then boots through bare `createApp`. */
   bootApp?: (
     db: unknown,

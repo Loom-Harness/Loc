@@ -51,8 +51,8 @@ system OrderingSystem {
 
 async function workflowsTs(): Promise<string> {
   const files = await generateSystemFiles(model);
-  const key = [...files.keys()].find((k) => k.endsWith("http/workflows.ts"));
-  expect(key, "http/workflows.ts emitted").toBeDefined();
+  const key = [...files.keys()].find((k) => k.endsWith("host/workflows.ts"));
+  expect(key, "host/workflows.ts emitted").toBeDefined();
   return files.get(key!)!;
 }
 

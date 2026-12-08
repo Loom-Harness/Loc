@@ -5,6 +5,7 @@
 
 import { describe, expect, it } from "vitest";
 import { generateBackendFiles } from "../../_helpers/generate.js";
+import { nodeFile } from "../../_helpers/node-layout.js";
 
 const SRC = `
   context Sales {
@@ -28,7 +29,7 @@ const SRC = `
 describe("typescript generator — criterion", () => {
   it("lowers a criterion-composed read to the same Drizzle where as the inline one", async () => {
     const files = await generateBackendFiles(SRC, "node");
-    const repo = files.get("db/repositories/customer-repository.ts")!;
+    const repo = nodeFile(files, "db/repositories/customer-repository.ts")!;
     const expected = "and(eq(schema.customers.active, true), eq(schema.customers.region, r))";
     // Both the composed and the inline criterion reify to the same predicate…
     expect(repo).toContain(

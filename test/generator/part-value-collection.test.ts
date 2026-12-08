@@ -32,7 +32,7 @@ const DOCUMENT = "part-value-collection-document";
 
 describe("a part's value-object collection — the part's child table", () => {
   it("node drizzle loads it per part row and replaces it under each part on save", async () => {
-    const repo = await emitted(RELATIONAL, "node", "db/repositories/ruleSet-repository.ts");
+    const repo = await emitted(RELATIONAL, "node", "/ruleSet.repository.ts");
     expect(repo).toContain(
       "const ruleConditionsRows = await tx.select().from(schema.ruleConditions).where(inArray(schema.ruleConditions.parentId, rulesRows.map((r) => r.id))).orderBy(schema.ruleConditions.ordinal);",
     );

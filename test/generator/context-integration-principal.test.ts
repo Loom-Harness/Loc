@@ -52,7 +52,7 @@ describe("context integration tests bind a principal", () => {
   it("node: runAsUser over the test principal; actAsUser at an `as` line", async () => {
     const files = await generateSystemFiles(src("node"));
     const t = get(files, "test/c.integration.test.ts");
-    expect(t).toContain(`import { actAsUser, runAsUser } from "../auth/middleware";`);
+    expect(t).toContain(`import { actAsUser, runAsUser } from "../platform/auth/middleware";`);
     expect(t).toContain(
       `runAsUser({ id: "00000000-0000-0000-0000-000000000001", tenantId: "tenantId", roles: ["roles"] }, async () => {`,
     );

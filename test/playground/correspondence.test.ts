@@ -94,8 +94,8 @@ describe("correspondence — `.ddd` position → generated files (across targets
     expect(dotnetFiles).toContain("api/Domain/Products/Product.cs");
     // Hono — the same aggregate emitted as TypeScript.
     const nodeFiles = atNode!.files.map((f) => f.file);
-    expect(nodeFiles).toContain("api/domain/product.ts");
-    expect(nodeFiles).toContain("api/http/product.routes.ts");
+    expect(nodeFiles).toContain("api/products/product.ts");
+    expect(nodeFiles).toContain("api/catalog-api/product.routes.ts");
 
     // The "across every target" claim, asserted rather than assumed: each
     // generation lights up its own target language only.
@@ -163,10 +163,10 @@ describe("correspondence — `.ddd` position → generated files (across targets
     // declaration, not the aggregate — the map says what each file came
     // from, and this test does not paper over that.
     const paths = at!.files.map((f) => f.file);
-    expect(paths).toEqual(["api/domain/product.ts", "api/http/product.routes.ts"]);
+    expect(paths).toEqual(["api/sales-api/product.routes.ts", "api/sales/product.ts"]);
 
-    const routes = at!.files.find((f) => f.file === "api/http/product.routes.ts")!;
-    const lines = files.get("api/http/product.routes.ts")!.split("\n").length;
+    const routes = at!.files.find((f) => f.file === "api/sales-api/product.routes.ts")!;
+    const lines = files.get("api/sales-api/product.routes.ts")!.split("\n").length;
     expect(routes.highlights).toHaveLength(1);
     expect(routes.highlights[0]!.startLine).toBe(1);
     expect(routes.highlights[0]!.endLine).toBeGreaterThan(lines / 2);
@@ -178,7 +178,7 @@ describe("correspondence — generated position → `.ddd` span (the reverse)", 
     const { map, source } = await fixture(ACME, "node");
     const declLine = lineOf(source, "aggregate Product");
 
-    const back = sourceSpanFor(map, "api/domain/product.ts", 5, undefined, source);
+    const back = sourceSpanFor(map, "api/products/product.ts", 5, undefined, source);
     expect(back).not.toBeNull();
     expect(back!.construct).toBe("Products.Product");
     expect(back!.startLine).toBe(declLine);
@@ -190,7 +190,7 @@ describe("correspondence — generated position → `.ddd` span (the reverse)", 
   it("resolves a line of the .NET aggregate back to the SAME `.ddd` span", async () => {
     const onDotnet = await fixture(ACME);
     const onNode = await fixture(ACME, "node");
-    const hono = sourceSpanFor(onNode.map, "api/domain/product.ts", 5, undefined, onNode.source);
+    const hono = sourceSpanFor(onNode.map, "api/products/product.ts", 5, undefined, onNode.source);
     const dotnet = sourceSpanFor(
       onDotnet.map,
       "api/Domain/Products/Product.cs",
@@ -228,7 +228,7 @@ describe("correspondence — generated position → `.ddd` span (the reverse)", 
   it("answers null for an unmapped generated file and an unmapped line", async () => {
     const { map, source } = await fixture(ACME, "node");
     expect(sourceSpanFor(map, "docker-compose.yml", 1, undefined, source)).toBeNull();
-    expect(sourceSpanFor(map, "api/domain/product.ts", 100_000, undefined, source)).toBeNull();
+    expect(sourceSpanFor(map, "api/products/product.ts", 100_000, undefined, source)).toBeNull();
   });
 });
 
@@ -244,7 +244,7 @@ describe("correspondence — colour bands (the godbolt toggle)", () => {
       expect(bands[i]!.startLine).toBeGreaterThanOrEqual(bands[i - 1]!.startLine);
     }
 
-    const generated = generatedBands(map, "api/domain/product.ts");
+    const generated = generatedBands(map, "api/products/product.ts");
     expect(generated.some((b) => b.construct === "Products.Product")).toBe(true);
     // The mapping IS the colour: one construct, one hue, both sides.
     expect(constructHue("Products.Product")).toBe(constructHue("Products.Product"));
@@ -257,7 +257,7 @@ describe("correspondence — colour bands (the godbolt toggle)", () => {
   it("lists every mapped generated file", async () => {
     const { map } = await fixture(ACME, "node");
     const listed = mappedFiles(map);
-    expect(listed).toContain("api/domain/product.ts");
+    expect(listed).toContain("api/products/product.ts");
     expect(listed).toEqual([...listed].sort());
   });
 });

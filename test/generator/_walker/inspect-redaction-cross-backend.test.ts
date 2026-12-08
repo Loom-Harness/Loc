@@ -83,7 +83,7 @@ const generateRedaction = () =>
 describe("cross-backend inspect redaction — `sensitive(...)` renders as `<redacted>`", () => {
   it("TS aggregate inspect getter: redacts ssn + nested VO phone, never references field values", async () => {
     const files = await generateRedaction();
-    const personTs = files.get("hono_api/domain/person.ts")!;
+    const personTs = files.get("hono_api/people/person.ts")!;
     expect(personTs, "TS Person domain file missing — system emission shape changed").toBeDefined();
 
     // Locate the synthesized inspect getter body.
@@ -197,7 +197,7 @@ describe("cross-backend inspect redaction — `sensitive(...)` renders as `<reda
     // skips a field, another reorders).  Pin that the human-readable
     // labels appear in the SAME ORDER across both.
     const files = await generateRedaction();
-    const ts = files.get("hono_api/domain/person.ts")!;
+    const ts = files.get("hono_api/people/person.ts")!;
     const cs = files.get("dotnet_api/Domain/Persons/Person.cs")!;
     const ex = files.get("elixir_api/lib/elixir_api/people/person.ex")!;
 

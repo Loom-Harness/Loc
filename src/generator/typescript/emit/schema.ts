@@ -43,6 +43,7 @@ import { ROW_VERSION_COLUMN, ROW_VERSION_FIELD } from "../../../util/row-version
 import { RUNTIME_TABLES } from "../../../util/runtime-tables.js";
 import { TS_RUNTIME } from "../../_symbols/plan.js";
 import { drizzleIdColumn, drizzleRuntimeColumn, drizzleScalarColumn } from "../codec-spelling.js";
+import { authModule, NODE_MODULES } from "../layout.js";
 import { renderTsExpr } from "../render-expr.js";
 import {
   HISTORY_TABLES_OF,
@@ -129,6 +130,14 @@ export function renderSchema(
      *  the merged `ctx.name`.  Absent / undefined → the merged `ctx.name`,
      *  byte-identical for single-context systems. */
     resolveStreamContext?: (streamName: string) => string | undefined;
+    /** One context's schema in a deployable: the deployable's runtime tables
+     *  (outbox, workflow runs) are the platform's (`renderRuntimeSchema`),
+     *  and an enum the context does not declare itself has its values tuple
+     *  in the module `enumModule` names, imported where a column names it. */
+    context?: {
+      readonly ownEnum: (name: string) => boolean;
+      readonly enumModule: (name: string) => string;
+    };
   } = {},
 ): string {
   const lookup = opts.resolveDataSource;
@@ -324,10 +333,10 @@ export function renderSchema(
   // channel asks for durability (`retention: log | work`).  The dispatcher
   // records durable events here; the relay drains undispatched rows in
   // insert order (serial id) through the in-process dispatcher.
-  if (hasDurableEvents(ctx)) tables.push(OUTBOX_TABLE);
+  if (!opts.context && hasDurableEvents(ctx)) tables.push(OUTBOX_TABLE);
   // Workflow runs (`src/ir/plan/workflow-run.ts`): on PGlite the drizzle
   // table is the DDL, so it carries exactly the shared columns.
-  if (opts.workflowRuns) tables.push(workflowRunTable());
+  if (!opts.context && opts.workflowRuns) tables.push(workflowRunTable());
   // Persisted workflow-correlation state (workflow-and-applier.md A2-S2):
   // one row per running workflow instance, keyed by the correlation field, with
   // the saga state fields as columns.  Emitted for any workflow that declares a
@@ -387,12 +396,13 @@ export function renderSchema(
   // an unreferenced sibling enum would be a dead export.
   const tablesText = tables.join("\n\n");
   const siblingEnumNames = new Set((ctx.siblingEnums ?? []).map((e) => e.name));
-  const enumLines = enumPool(ctx)
-    .filter(
-      (e) =>
-        !siblingEnumNames.has(e.name) ||
-        new RegExp(`\\b${lowerFirst(e.name)}Values\\b`).test(tablesText),
-    )
+  const named = (e: { name: string }): boolean =>
+    new RegExp(`\\b${lowerFirst(e.name)}Values\\b`).test(tablesText);
+  const declared = enumPool(ctx).filter((e) => !siblingEnumNames.has(e.name) || named(e));
+  const ownEnum = opts.context?.ownEnum;
+  const shared = ownEnum ? declared.filter((e) => !ownEnum(e.name) && named(e)) : [];
+  const enumLines = declared
+    .filter((e) => !ownEnum || ownEnum(e.name))
     .map(
       (e) =>
         `export const ${lowerFirst(e.name)}Values = [${e.values.map((v) => `"${v}"`).join(", ")}] as const;`,
@@ -430,11 +440,90 @@ export function renderSchema(
       // A built-in's stored-event column redacts by the caller (`storedEventJson`).
       ...(ctx.aggregates.some((a) => a.builtin) && eventPayloadMasks(ctx).length > 0
         ? [
-            'import { requireCurrentUser } from "../auth/middleware";',
-            'import type { User } from "../auth/user-types";',
+            `import { requireCurrentUser } from "${authModule("middleware")}";`,
+            `import type { User } from "${authModule("user-types")}";`,
           ]
         : []),
       `import { ${imports} } from "drizzle-orm/pg-core";`,
+      ...[...new Set(shared.map((e) => opts.context!.enumModule(e.name)))].map(
+        (module) =>
+          `import { ${shared
+            .filter((e) => opts.context!.enumModule(e.name) === module)
+            .map((e) => `${lowerFirst(e.name)}Values`)
+            .join(", ")} } from "${module}";`,
+      ),
+      "",
+      ...(schemaDecls.length > 0 ? [...schemaDecls, ""] : []),
+      ...enumLines,
+      "",
+      tables.join("\n\n"),
+    ) + "\n"
+  );
+}
+
+/** The deployable's own tables and shared values tuples, beside the
+ *  per-context schemas: the transactional outbox (any durable channel), the
+ *  workflow-run table, and the values of each enum `enums` lists that no
+ *  hosted context declares (a root-level or sibling-context enum). */
+export function renderRuntimeSchema(opts: {
+  readonly enums: readonly { name: string; values: readonly string[] }[];
+  readonly outbox: boolean;
+  readonly workflowRuns: boolean;
+  /** The audit / provenance history: one table per context schema and the
+   *  lookup every writer and reader goes through (`renderSchema`'s). */
+  readonly audit?: readonly HistoryTarget[];
+  readonly provenance?: readonly HistoryTarget[];
+}): string {
+  const tables: string[] = [];
+  const schemaNames: string[] = [];
+  for (const [kind, targets, render] of [
+    ["audit", opts.audit, auditTable],
+    ["provenance", opts.provenance, provenanceTable],
+  ] as const) {
+    if (!targets || targets.length === 0) continue;
+    for (const schemaName of historySchemas(targets)) {
+      if (schemaName && !schemaNames.includes(schemaName)) schemaNames.push(schemaName);
+      const factory = schemaName ? `${schemaConstName(schemaName)}.table` : "pgTable";
+      tables.push(render(historyTableConst(kind, schemaName), factory));
+    }
+    tables.push(renderHistoryLookup(kind, targets, historyTableConst, HISTORY_TABLES_OF[kind]));
+  }
+  if (opts.outbox) tables.push(OUTBOX_TABLE);
+  if (opts.workflowRuns) tables.push(workflowRunTable());
+  // The context schemas the history tables live in, as local handles: the
+  // contexts' own schema modules re-export this one.
+  const schemaDecls = schemaNames.map(
+    (name) => `const ${schemaConstName(name)} = pgSchema("${name}");`,
+  );
+  const enumLines = opts.enums.map(
+    (e) =>
+      `export const ${lowerFirst(e.name)}Values = [${e.values.map((v) => `"${v}"`).join(", ")}] as const;`,
+  );
+  const body = [...schemaDecls, tables.join("\n\n")].join("\n");
+  const imports = [
+    "pgTable",
+    "pgSchema",
+    "text",
+    "integer",
+    "bigint",
+    "bigserial",
+    "numeric",
+    "boolean",
+    "timestamp",
+    "date",
+    "uuid",
+    "index",
+    "uniqueIndex",
+    "primaryKey",
+    "jsonb",
+  ].filter((c) => new RegExp(`(?<!\\.)\\b${c}[(<]`).test(body));
+  return (
+    joinLines(
+      "// Auto-generated.",
+      ...(/\bsql`/.test(body) ? ['import { sql } from "drizzle-orm";'] : []),
+      ...(imports.length > 0
+        ? [`import { ${imports.join(", ")} } from "drizzle-orm/pg-core";`]
+        : []),
       "",
       ...(schemaDecls.length > 0 ? [...schemaDecls, ""] : []),
       ...enumLines,
@@ -963,7 +1052,7 @@ function emitTable(
   for (const f of fields) {
     if (!f.provenanced) continue;
     lines.push(
-      `  ${f.name}_provenance: jsonb("${snake(f.name)}_provenance").$type<import("../domain/provenance").ProvLineage>(),`,
+      `  ${f.name}_provenance: jsonb("${snake(f.name)}_provenance").$type<import("${NODE_MODULES.provenance}").ProvLineage>(),`,
     );
   }
   // Index callback — Drizzle's pgTable accepts a second arg

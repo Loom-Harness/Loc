@@ -435,7 +435,7 @@ export function renderLoomignore(): string {
 #
 # Uncomment the entrypoints/config you customise:
 # Program.cs
-# /index.ts
+# /host/index.ts
 # package.json
 # *.csproj
 # tsconfig.json

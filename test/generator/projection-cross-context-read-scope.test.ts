@@ -121,7 +121,7 @@ describe("cross-context query-time projection — .NET", () => {
 
 describe("cross-context query-time projection — merged-context backends", () => {
   it("node applies the source's read scope to every direct-table read", async () => {
-    const qp = file(await generate("node"), "http/query-projections.ts");
+    const qp = file(await generate("node"), "host/query-projections.ts");
     expect(qp).toContain(".from(schema.orders).where(orderScope())");
     expect(qp).toContain('.where(orderScope({ ignoring: ["softDeletable"] }))');
   });

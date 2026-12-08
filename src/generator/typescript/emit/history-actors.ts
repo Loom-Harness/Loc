@@ -24,6 +24,7 @@ import type { SystemIR } from "../../../ir/types/loom-ir.js";
 import { lines } from "../../../util/code-builder.js";
 import { UUID_PATTERN } from "../../_auth/claim-decode.js";
 import { historyActorStatements } from "../../_persistence/history-actor-sql.js";
+import { authModule, NODE_MODULES, obsModule } from "../layout.js";
 import { renderTsExpr } from "../render-expr.js";
 
 /** The per-project `audit/actors.ts` module. */
@@ -66,9 +67,9 @@ export function renderHistoryActorsModule(
     "// never stored in an audit row.",
     'import { createHmac } from "node:crypto";',
     ...(usingMikro ? [] : ['import { sql } from "drizzle-orm";']),
-    'import type { User } from "../auth/user-types";',
-    'import { requestContext } from "../obs/als";',
-    'import type { AuditEntry } from "./history";',
+    `import type { User } from "${authModule("user-types")}";`,
+    `import { requestContext } from "${obsModule("als")}";`,
+    `import type { AuditEntry } from "${NODE_MODULES.entityHistory}";`,
     "",
     "type Row = Record<string, unknown>;",
     "",

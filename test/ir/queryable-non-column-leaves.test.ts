@@ -134,8 +134,8 @@ describe("queryable gate — leaves no query renderer emits are refused, not cra
 
   it("control: datetime ± days(n) still generates a repository on node", async () => {
     const files = await generateSystemFiles(sys(TEMPORAL));
-    const key = [...files.keys()].find((k) => k.endsWith("db/repositories/customer-repository.ts"));
-    expect(key, "customer-repository.ts not emitted").toBeDefined();
+    const key = [...files.keys()].find((k) => k.endsWith("sales/customer.repository.ts"));
+    expect(key, "customer.repository.ts not emitted").toBeDefined();
     // The criterion reifies into the repository module, temporal arithmetic and all.
     expect(files.get(key!)).toContain(
       "lt(schema.customers.dueDate, sql`${q}::timestamptz + make_interval(days => ${2})`)",

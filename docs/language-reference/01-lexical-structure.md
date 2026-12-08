@@ -46,13 +46,13 @@ Casing is **yours to choose in the source, but the backends re-case on emission*
 ::: tabs backend
 == node
 ```ts
-// domain/order.ts — TS keeps the source casing verbatim
+// <context>/order.ts — TS keeps the source casing verbatim
 private _order_total: Decimal;
 get order_total(): Decimal { return this._order_total; }
 static create(input: { order_total: Decimal; currency: Currency }): Order { /* … */ }
 ```
 ```ts
-// db/schema.ts — column name via snake()
+// <context>/schema.ts — column name via snake()
 order_total: numeric("order_total", { precision: 19, scale: 4 }).notNull(),
 ```
 == dotnet
@@ -99,7 +99,7 @@ The table of refused names, each with its category, the targets and what binds i
 
 - **language** — a global the target language binds in every module and the emitted code calls: the TypeScript globals `Promise`, `Record`, `Date`, `JSON`, `Math`, `Object`, `String`, `Number` and `Symbol` (node).
 - **generated** — a generated module, type or member the model's types share a namespace with:
-  - the domain module files an aggregate of the name would overwrite: `Errors`, `Events`, `Ids` (node and python), `Paging`, `RepositoryPorts`, `ValueObjects` (python);
+  - the domain module files an aggregate of the name would overwrite: `Events`, `Ids` (node and python); `Bus`, `Dispatch`, `Entities`, `Public`, `Schema`, `Services` (node, the context's own modules beside `<context>/<aggregate>.ts`); `Errors`, `Paging`, `RepositoryPorts`, `ValueObjects` (python);
   - the runtime the generated events module declares beside every event: `DomainEvent` (node, python and Java), `DomainEventDispatcher` (node and python), `NoopDomainEventDispatcher`, `PostCommitDispatcher` (python);
   - on .NET, the `Id` member of every aggregate and the `Create` factory, which a type of that name cannot hold, and `__Row`, the nested row class of every Dapper repository (`persistence: dapper`), which hides a type of that name inside it;
   - on Elixir, the generated modules `ProblemDetails` and `<Context>.Dispatch` (the context's dispatch module, which an aggregate of that name would overwrite), and the OpenAPI schema `FileRef`.
@@ -137,7 +137,7 @@ context Orders {
 ::: tabs backend
 == node
 ```ts
-// db/schema.ts — bare members re-quoted into a string array
+// <context>/schema.ts — bare members re-quoted into a string array
 export const currencyValues = ["USD", "EUR", "GBP"] as const;
 ```
 == dotnet

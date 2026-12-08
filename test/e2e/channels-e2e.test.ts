@@ -35,7 +35,7 @@ const ENABLED = process.env.LOOM_CHANNELS_E2E === "1";
 // SCOPE, precisely (an owner review caught this claim being wider than the
 // boot): this fixture's `channel Lifecycle { carries: OrderPlaced }` defaults to
 // `broadcast`/`ephemeral`, so NO event here is durable — `outboxRelay` is false
-// on both deployables and the emitted `boot.ts` contains no
+// on both deployables and the emitted `host/boot.ts` contains no
 // `createOutboxDispatcher` / `startOutboxRelay` at all.  What this leg proves is
 // the TRANSPORT half on the mikro adapter: the driver, the producer publish tee
 // composed over the mikro in-process dispatcher, the consumer loop, and a real
@@ -187,7 +187,7 @@ describe.skipIf(!ENABLED)(`cross-deployable broker delivery (channels-e2e, ${LEG
       // orphan then squats the port and poisons the next run.  `detached`
       // puts the server in its own process group so teardown can kill the
       // whole tree.
-      const child = spawn(join(dir, "out", app, "node_modules/.bin/tsx"), ["index.ts"], {
+      const child = spawn(join(dir, "out", app, "node_modules/.bin/tsx"), ["host/index.ts"], {
         cwd: join(dir, "out", app),
         detached: true,
         env: {

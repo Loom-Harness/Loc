@@ -369,7 +369,7 @@ describe("debug/sourcemap.json", () => {
     expect(map.version).toBe(1);
 
     const path = Object.keys(map.files).find(
-      (p) => p.startsWith(`${SLUG_FOR.node}/`) && p.endsWith("domain/order.ts"),
+      (p) => p.startsWith(`${SLUG_FOR.node}/`) && p.endsWith("orders/order.ts"),
     )!;
     const regions = map.files[path]!;
     const marked = regions.filter(
@@ -402,7 +402,7 @@ describe("debug/sourcemap.json", () => {
     // (a) the emit field expr: `order: id` renders as `order: this._id`
     // inside the pushed event object literal.
     const orderPath = Object.keys(map.files).find(
-      (p) => p.startsWith(`${SLUG_FOR.node}/`) && p.endsWith("domain/order.ts"),
+      (p) => p.startsWith(`${SLUG_FOR.node}/`) && p.endsWith("orders/order.ts"),
     )!;
     const orderContent = files.get(orderPath)!;
     const orderRegions = map.files[orderPath]!;
@@ -429,7 +429,7 @@ describe("debug/sourcemap.json", () => {
     // (b) the precondition predicate: `price > 0` renders as
     // `if (!(this._price > 0)) throw ...`.
     const productPath = Object.keys(map.files).find(
-      (p) => p.startsWith(`${SLUG_FOR.node}/`) && p.endsWith("domain/product.ts"),
+      (p) => p.startsWith(`${SLUG_FOR.node}/`) && p.endsWith("orders/product.ts"),
     )!;
     const productContent = files.get(productPath)!;
     const productRegions = map.files[productPath]!;
@@ -605,7 +605,7 @@ describe("debug/sourcemap.json", () => {
   }[] = [
     {
       platform: "node",
-      file: "domain/order.ts",
+      file: "orders/order.ts",
       tokens: ["customerName", "emit OrderPlaced"],
       wholeFile: true,
     },
@@ -770,7 +770,7 @@ describe("debug/sourcemap.json", () => {
   //
   // Unlike the op-body case, three of the four covered backends (node,
   // python, java) emit the workflow body into a POOLED file shared by every
-  // workflow — `http/workflows.ts`, `workflows_routes.py`,
+  // workflow — `host/workflows.ts`, `workflows_routes.py`,
   // `<Ctx>Workflows.java` — so those files carry NO whole-file region, only
   // the fragment-only statement regions.  .NET's `<Wf>Handler.cs` is
   // per-workflow (not pooled), so it keeps its Milestone-1 whole-file region
@@ -793,7 +793,7 @@ describe("debug/sourcemap.json", () => {
      *  none). */
     wholeFile: boolean;
   }[] = [
-    { platform: "node", file: "http/workflows.ts", wholeFile: false },
+    { platform: "node", file: "host/workflows.ts", wholeFile: false },
     { platform: "dotnet", file: "Application/Workflows/ConfirmOrderHandler.cs", wholeFile: true },
     { platform: "python", file: "app/http/workflows_routes.py", wholeFile: false },
     {
@@ -854,7 +854,7 @@ describe("debug/sourcemap.json", () => {
     // whole-file region exists to layer onto — though for every workflow the
     // fixture declares (confirmOrder + the transactional archiveOrder +,
     // node-only, the notifyPlaced reactor sharing node's pooled
-    // http/workflows.ts — Milestone 12), so every region must be
+    // host/workflows.ts — Milestone 12), so every region must be
     // workflow-construct-tagged rather than exactly the confirmOrder set.
     // .NET's handler file is not pooled, so it keeps its whole-file region
     // alongside its own workflow's statement regions.
@@ -903,7 +903,7 @@ describe("debug/sourcemap.json", () => {
   // reactor/event-create dispatch files: .NET's per-subscription
   // `<Wf>On<Event>Handler.cs` (whole-file + fragments), and the pooled
   // node/python/java dispatch files (fragment-only, no whole-file region —
-  // node shares the SAME pooled `http/workflows.ts` the command-workflow
+  // node shares the SAME pooled `host/workflows.ts` the command-workflow
   // case above uses; python and java route reactors to their OWN pooled
   // file, separate from the command-workflow one).  M13 extends elixir's
   // OWN per-subscription handler file (`.../workflows/<wf>/on_<event>.ex`,
@@ -935,7 +935,7 @@ describe("debug/sourcemap.json", () => {
     },
     {
       platform: "node",
-      file: "http/workflows.ts",
+      file: "host/workflows.ts",
       construct: "Orders.notifyPlaced",
       wholeFile: false,
     },
@@ -1037,7 +1037,7 @@ describe("debug/sourcemap.json", () => {
   // `archiveOrder transactional` pins that replay on both backends.
   it.each([
     { platform: "dotnet", file: "Application/Workflows/ArchiveOrderHandler.cs" },
-    { platform: "node", file: "http/workflows.ts" },
+    { platform: "node", file: "host/workflows.ts" },
   ])("transactional workflow bodies anchor through the re-indent on $platform", async ({
     platform,
     file,
@@ -1302,7 +1302,7 @@ describe("Source Map v3 sidecars", () => {
       inlineSources: true,
     });
 
-    const tsPath = "hono_api/domain/order.ts";
+    const tsPath = "hono_api/orders/order.ts";
     const mapPath = `${tsPath}.map`;
     const raw = files.get(mapPath);
     expect(raw, `${mapPath} not emitted`).toBeDefined();

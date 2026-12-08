@@ -1,11 +1,11 @@
 // `audit_records` has TWO node runtime paths built from two DIFFERENT
 // definitions, and green on one says nothing about the other:
 //
-//   real Postgres → `db/migrations/*.sql`, rendered from the shared MigrationsIR
+//   real Postgres → `migrations/**/*.sql`, rendered from the shared MigrationsIR
 //                   companion shape (`auditTableShape`)
 //   PGlite        → `web/src/runtime/ddl.ts` `synthDDL`, which SYNTHESISES the
 //                   DDL from the DRIZZLE `auditRecords` definition in
-//                   `db/schema.ts` (the playground and the behavioral tier's
+//                   the schema modules (the playground and the behavioral tier's
 //                   Hono leg both boot this way)
 //
 // So the Drizzle table is not merely ORM typing: on PGlite it IS the DDL.
@@ -27,6 +27,7 @@
 
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../../_helpers/index.js";
+import { nodeFile } from "../../_helpers/node-layout.js";
 
 const SRC = `
 system Acme {
@@ -85,7 +86,7 @@ function columnsFromDrizzle(schema: string): Map<string, boolean> {
     /export const sAuditRecords = sSchema\.table\("audit_records", \{([\s\S]*?)\n\}/.exec(
       schema,
     )?.[1];
-  expect(body, "auditRecords pgTable in db/schema.ts").toBeDefined();
+  expect(body, "auditRecords pgTable in the drizzle schema").toBeDefined();
   const out = new Map<string, boolean>();
   for (const line of (body as string).split("\n")) {
     const m = /^\s*\w+:\s*\w+\("([a-z_]+)"[^)]*\)(.*)$/.exec(line);
@@ -99,12 +100,12 @@ function columnsFromDrizzle(schema: string): Map<string, boolean> {
 describe("hono audit_records — the SQL migration and the Drizzle schema agree", () => {
   it("declares the same columns with the same nullability on both runtime paths", async () => {
     const files = await generateSystemFiles(SRC);
-    const schema = [...files.entries()].find(([p]) => p.endsWith("db/schema.ts"))?.[1];
+    const schema = nodeFile(files, "api/db/schema.ts");
     const sql = [...files.entries()]
-      .filter(([p]) => p.includes("db/migrations/") && p.endsWith(".sql"))
+      .filter(([p]) => p.includes("migrations/") && p.endsWith(".sql"))
       .map(([, c]) => c)
       .join("\n");
-    expect(schema, "db/schema.ts").toBeDefined();
+    expect(schema, "the drizzle schema").toBeDefined();
 
     const fromSql = columnsFromSql(sql);
     const fromDrizzle = columnsFromDrizzle(schema as string);
@@ -116,7 +117,7 @@ describe("hono audit_records — the SQL migration and the Drizzle schema agree"
 
   it("keeps before/after nullable — a create has no before, a destroy no after", async () => {
     const files = await generateSystemFiles(SRC);
-    const schema = [...files.entries()].find(([p]) => p.endsWith("db/schema.ts"))?.[1] as string;
+    const schema = nodeFile(files, "api/db/schema.ts") as string;
     const fromDrizzle = columnsFromDrizzle(schema);
     // The regression that made every audited create 500 on PGlite while real
     // Postgres stayed green: the writer emits a literal `before: null`, so a

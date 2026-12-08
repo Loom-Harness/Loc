@@ -50,6 +50,7 @@ import { ref } from "../_imports/symbol.js";
 import { tsNamed } from "../_imports/ts.js";
 import { DOMAIN_NAMES } from "../_symbols/plan.js";
 import { joinColumnName, joinTableConstName } from "./emit.js";
+import { barrel } from "./layout.js";
 import { TS_INTRINSIC_RENDERERS } from "./render-expr.js";
 import { associationsOf } from "./repository-associations-builder.js";
 import { TT } from "./ts-symbols.js";
@@ -791,7 +792,7 @@ export function drizzleKindPredicate(
 // ---------------------------------------------------------------------------
 
 /** Where the generated scope helpers live, relative to `db/repositories/`. */
-const READ_SCOPES_MODULE = "../read-scopes";
+const READ_SCOPES_MODULE = barrel("read-scopes");
 
 /** The generated scope helper's name: `<agg>Scope`. */
 export function drizzleScopeFnName(agg: { name: string }): string {
@@ -964,7 +965,7 @@ function ignoringArg(b: FilterBypass | undefined): string {
 /** A reference to `agg`'s stream-scope helper from its repository: the marker
  *  derives the import of the generated `db/read-scopes` module. */
 export function drizzleStreamScopeRef(agg: { name: string }): string {
-  return ref(tsNamed("~/db/read-scopes", drizzleStreamScopeFnName(agg)));
+  return ref(tsNamed(barrel("read-scopes"), drizzleStreamScopeFnName(agg)));
 }
 
 /** The lowered conjuncts of `agg`'s stream scope, bypass not applied. */

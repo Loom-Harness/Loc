@@ -45,7 +45,7 @@ const SRC = (persistence: string) => `
 
 const workflows = async (persistence: string): Promise<string> =>
   [...(await generateSystemFiles(SRC(persistence))).entries()].find(([k]) =>
-    k.endsWith("/http/workflows.ts"),
+    k.endsWith("/host/workflows.ts"),
   )?.[1] ?? "";
 
 describe("Hono workflow own-state — numeric state crosses the persistence boundary typed", () => {

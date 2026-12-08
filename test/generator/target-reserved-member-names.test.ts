@@ -279,7 +279,7 @@ describe("node: keyword VO field + the private invariant helper", async () => {
   const read = (p: string): string => [...files].find(([k]) => k.endsWith(p))![1];
 
   it("binds a strict-mode reserved VO field under an escaped ctor param", () => {
-    const vos = read("domain/value-objects.ts");
+    const vos = read("things/value-objects.ts");
     expect(vos).toContain("    yield_: number,");
     expect(vos).toContain("    this.yield = yield_;");
     // The property itself keeps the declared (wire) name.
@@ -287,7 +287,7 @@ describe("node: keyword VO field + the private invariant helper", async () => {
   });
 
   it("renames the helper only when a backing field takes its name", () => {
-    const thing = read("domain/thing.ts");
+    const thing = read("things/thing.ts");
     expect(thing).toContain("  private _assertInvariants: string;");
     expect(thing).toContain("  private _assertInvariants_(): void {");
   });
@@ -319,7 +319,7 @@ describe("byte-identity: a model with no reserved names keeps the old helper nam
     expect(find(await generateSystemFiles(plain("dotnet")), "Domain/Notes/Note.cs")).toContain(
       "    private void AssertInvariants()",
     );
-    expect(find(await generateSystemFiles(plain("node")), "domain/note.ts")).toContain(
+    expect(find(await generateSystemFiles(plain("node")), "c/note.ts")).toContain(
       "  private _assertInvariants(): void {",
     );
   });
@@ -460,7 +460,7 @@ describe("node + react: JS/TS reserved words as field / parameter names", async 
   };
 
   it("escapes operation / function params and locals, keeps the properties", () => {
-    const thing = read("api/domain/thing.ts");
+    const thing = read("api/things/thing.ts");
     expect(thing).toContain(
       "  public touch(class_: string, new_: number, default_: boolean, interface_: string): void {",
     );
@@ -478,19 +478,19 @@ describe("node + react: JS/TS reserved words as field / parameter names", async 
   });
 
   it("escapes value-object, domain-service and workflow bindings", () => {
-    expect(read("api/domain/value-objects.ts")).toContain(
+    expect(read("api/things/value-objects.ts")).toContain(
       "  within(new_: number, default_: number): boolean { return new_ <= this.yield && default_ >= 0; }",
     );
-    const svc = read("api/domain/services.ts");
+    const svc = read("api/things/services.ts");
     expect(svc).toContain("function calc_sum(new_: number, default_: number): number {");
     expect(uncheckedInt(svc)).toContain("const class_ = new_ + default_;");
-    const wf = read("api/http/workflows.ts");
+    const wf = read("api/host/workflows.ts");
     expect(wf).toContain("const class_ = body.class;");
     expect(wf).toContain("Thing.create({ class: class_, new: new_,");
   });
 
   it("escapes repository-read + criterion params, keeps the column and wire keys", () => {
-    const repo = read("api/db/repositories/thing-repository.ts");
+    const repo = read("api/things/thing.repository.ts");
     expect(repo).toContain(
       "const inClassCriterion = (class_: string) => eq(schema.things.class, class_);",
     );
@@ -499,7 +499,7 @@ describe("node + react: JS/TS reserved words as field / parameter names", async 
     );
     expect(repo).toContain("eq(schema.things.class, class_), gte(schema.things.new, new_)");
     expect(repo).toContain(".where(inClassCriterion(class_))");
-    expect(read("api/domain/repository-ports.ts")).toContain(
+    expect(read("api/things/repository-ports.ts")).toContain(
       "  runFindAllByThingsByClass(class_: string, new_: number",
     );
     // The wire (JSON) key is the declared spelling.
@@ -538,9 +538,9 @@ describe("byte-identity: a model with no reserved names keeps its node bindings"
       }
     `);
     const find = (suffix: string) => [...files].find(([k]) => k.endsWith(suffix))![1];
-    expect(find("domain/note.ts")).toContain("  public retitle(next: string): void {");
-    expect(find("domain/note.ts")).toContain("    const t = next;");
-    expect(find("db/repositories/note-repository.ts")).toContain(
+    expect(find("c/note.ts")).toContain("  public retitle(next: string): void {");
+    expect(find("c/note.ts")).toContain("    const t = next;");
+    expect(find("c/note.repository.ts")).toContain(
       "  async runFindAllByNotesByTitle(title: string, page?: { offset?: number; limit?: number }): Promise<Note[]> {",
     );
   });

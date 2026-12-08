@@ -191,7 +191,7 @@ function guardsBefore(text: string, guard: string, mutation: string): boolean {
 
 describe("node (Hono)", () => {
   it("re-checks before a mutating service call and before a removal", async () => {
-    const text = await fileEnding("node", "http/workflows.ts");
+    const text = await fileEnding("node", "host/workflows.ts");
     expect(
       guardsBefore(
         slice(text, '"/bump_ledgers"', '"/purge_ledgers"'),
@@ -209,7 +209,7 @@ describe("node (Hono)", () => {
   });
   it("re-loads the loop row through getById, inside a transaction", async () => {
     const wf = slice(
-      await fileEnding("node", "http/workflows.ts"),
+      await fileEnding("node", "host/workflows.ts"),
       '"/touch_ledgers"',
       '"/open_ledger"',
     );
@@ -218,12 +218,12 @@ describe("node (Hono)", () => {
     expect(wf).toContain("404:");
   });
   it("leaves a created row and an unnarrowed aggregate alone", async () => {
-    const text = await fileEnding("node", "http/workflows.ts");
+    const text = await fileEnding("node", "host/workflows.ts");
     expect(slice(text, '"/open_ledger"', '"/rename_tags"')).not.toContain("getById");
     expect(slice(text, '"/rename_tags"', '"/bump_ledgers"')).not.toContain("getById");
   });
   it("a command handler re-checks inside a transaction", async () => {
-    const h = await fileEnding("node", "http/booksApi-routes.ts");
+    const h = await fileEnding("node", "books-api/routes.ts");
     expect(h).toContain("const __response = await db.transaction(async (tx) => {");
     guardsBefore(h, "await ledgers.getById(l.id);", "l.touch();");
   });

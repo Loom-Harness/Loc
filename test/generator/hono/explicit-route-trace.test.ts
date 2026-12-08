@@ -23,7 +23,7 @@ system Shop {
 }`;
 
 function routesOf(files: Map<string, string>): string {
-  const key = [...files.keys()].find((k) => k.endsWith("http/shopApi-routes.ts"));
+  const key = [...files.keys()].find((k) => k.endsWith("shop-api/routes.ts"));
   expect(key, "the api routes file is not emitted").toBeDefined();
   return files.get(key!)!;
 }

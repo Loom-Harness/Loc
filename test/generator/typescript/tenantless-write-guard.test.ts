@@ -24,7 +24,7 @@ system S {
 describe("tenant-less insert guard (node)", () => {
   it("refuses a tenant-owned insert with neither a principal nor a tenant", async () => {
     const files = await generateSystemFiles(SRC);
-    const stamp = [...files].find(([p]) => p.endsWith("db/audit-stamp.ts"))?.[1] ?? "";
+    const stamp = [...files].find(([p]) => p.endsWith("platform/audit-stamp.ts"))?.[1] ?? "";
     const insert = stamp.slice(stamp.indexOf("export function stampInsertDoc"));
     expect(insert).toContain(
       '  if (!ctx?.currentUser && (row.tenantId == null || row.tenantId === "")) {',

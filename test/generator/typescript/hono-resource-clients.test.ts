@@ -31,18 +31,18 @@ system Sys {
 describe("hono resource-client emission", () => {
   it("emits one client module per sourceType with the resource's config", async () => {
     const files = await generateSystemFiles(SRC);
-    const s3 = files.get("api/resources/s3.ts")!;
+    const s3 = files.get("api/platform/resources/s3.ts")!;
     expect(s3).toMatch(/S3Client/);
     expect(s3).toMatch(/from "@aws-sdk\/client-s3";/);
     expect(s3).toMatch(/export const salesFiles = new S3Client\(\{/);
     expect(s3).toMatch(/salesFilesBucket = .*"app-files"/);
     expect(s3).toMatch(/"eu-central-1"/);
 
-    const mq = files.get("api/resources/rabbitmq.ts")!;
+    const mq = files.get("api/platform/resources/rabbitmq.ts")!;
     expect(mq).toMatch(/import \* as amqp from "amqplib";/);
     expect(mq).toMatch(/export async function salesJobs\$enqueue\(message: unknown\)/);
 
-    const api = files.get("api/resources/restApi.ts")!;
+    const api = files.get("api/platform/resources/restApi.ts")!;
     expect(api).toMatch(/salesApiBaseUrl = .*"https:\/\/pay.example.com"/);
     expect(api).toMatch(/export async function salesApi\$get\(path: string\)/);
   });
@@ -53,10 +53,10 @@ describe("hono resource-client emission", () => {
     expect(pkg).toMatch(/"@aws-sdk\/client-s3"/);
     expect(pkg).toMatch(/"amqplib"/);
 
-    const index = files.get("api/index.ts")!;
-    expect(index).toMatch(/import "\.\/resources\/s3";/);
-    expect(index).toMatch(/import "\.\/resources\/rabbitmq";/);
-    expect(index).toMatch(/import "\.\/resources\/restApi";/);
+    const index = files.get("api/host/index.ts")!;
+    expect(index).toMatch(/import "\.\.\/platform\/resources\/s3";/);
+    expect(index).toMatch(/import "\.\.\/platform\/resources\/rabbitmq";/);
+    expect(index).toMatch(/import "\.\.\/platform\/resources\/restApi";/);
   });
 
   it("emits nothing extra for a postgres-only deployable (byte-identical path)", async () => {
@@ -71,6 +71,6 @@ system Sys {
     const files = await generateSystemFiles(postgresOnly);
     expect([...files.keys()].some((k) => k.startsWith("api/resources/"))).toBe(false);
     expect(files.get("api/package.json")!).not.toMatch(/aws-sdk|amqplib/);
-    expect(files.get("api/index.ts")!).not.toMatch(/\.\/resources\//);
+    expect(files.get("api/host/index.ts")!).not.toMatch(/\.\/resources\//);
   });
 });

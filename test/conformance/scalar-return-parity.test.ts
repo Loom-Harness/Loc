@@ -45,7 +45,7 @@ const fileEndingWith = (files: Map<string, string>, suffix: string): string => {
 describe("scalar-return operations — 200-with-value across all five backends (BUG-003)", () => {
   it("Hono declares a 200 z.string() body and returns the value (not 204)", async () => {
     const files = await generateSystemFiles(system("node"));
-    const routes = fileEndingWith(files, "http/order.routes.ts");
+    const routes = fileEndingWith(files, "/order.routes.ts");
     // The describe route's 200 schema is the scalar's own zod, not `${Agg}Response`.
     expect(routes).toMatch(/schema: z\.string\(\) \} \} \},/);
     expect(routes).not.toContain("schema: OrderResponse } } },\n      200"); // never the mistyped fallback

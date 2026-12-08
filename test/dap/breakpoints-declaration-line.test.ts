@@ -73,7 +73,7 @@ describe("ddd breakpoints — declaration-level lines resolve to real generated 
         `line ${declLine} must not resolve to a file header`,
       ).toEqual(targets.map((t) => `${t.file}:${t.line}`).filter((s) => !s.endsWith(":1")));
       // …and it points into the aggregate's domain file, where the method is.
-      expect(targets.some((t) => t.file.endsWith("domain/workOrder.ts"))).toBe(true);
+      expect(targets.some((t) => t.file.endsWith("work/workOrder.ts"))).toBe(true);
     }
   }, 120_000);
 
@@ -82,7 +82,7 @@ describe("ddd breakpoints — declaration-level lines resolve to real generated 
     const dddPath = m.sources[0]!;
     const lineFor = (declLine: number): number =>
       translateBreakpoint(m, dddPath, declLine, () => SOURCE).find((t) =>
-        t.file.endsWith("domain/workOrder.ts"),
+        t.file.endsWith("work/workOrder.ts"),
       )!.line;
     expect(lineFor(START_DECL_LINE)).not.toBe(lineFor(COMPLETE_DECL_LINE));
   }, 120_000);
@@ -93,7 +93,7 @@ describe("ddd breakpoints — declaration-level lines resolve to real generated 
     const m = await map();
     const dddPath = m.sources[0]!;
     const targets = translateBreakpoint(m, dddPath, STATEMENT_LINE, () => SOURCE);
-    const domain = targets.filter((t) => t.file.endsWith("domain/workOrder.ts"));
+    const domain = targets.filter((t) => t.file.endsWith("work/workOrder.ts"));
     expect(domain.length).toBeGreaterThan(0);
     // A member region would have swallowed the statement had it been recorded
     // as narrower; the column-bearing expression region must still be first.
@@ -104,7 +104,7 @@ describe("ddd breakpoints — declaration-level lines resolve to real generated 
     const m = await map();
     const dddPath = m.sources[0]!;
     const target = translateBreakpoint(m, dddPath, STATEMENT_LINE, () => SOURCE).find((t) =>
-      t.file.endsWith("domain/workOrder.ts"),
+      t.file.endsWith("work/workOrder.ts"),
     )!;
     const back = resolveFrame({ lineIndex: 0, file: target.file, line: target.line }, m);
     expect(back?.source, "a generated body line chains back to .ddd source").toBeDefined();

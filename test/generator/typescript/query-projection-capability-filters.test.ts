@@ -91,8 +91,8 @@ async function files(persistence: string): Promise<Map<string, string>> {
 
 async function routes(persistence: string): Promise<string> {
   const f = await files(persistence);
-  const k = [...f.keys()].find((key) => key.endsWith("http/query-projections.ts"));
-  expect(k, "query-projections.ts not emitted").toBeDefined();
+  const k = [...f.keys()].find((key) => key.endsWith("host/query-projections.ts"));
+  expect(k, "host/query-projections.ts not emitted").toBeDefined();
   return f.get(k!)!;
 }
 
@@ -149,9 +149,9 @@ describe("node/Hono query-projection aggregations apply the source capability fi
     );
     // The aggregation and the repository read in the SAME run call the same helper —
     // a divergence here is the leak.
-    const repo = [...f.keys()].find((k) => k.endsWith("repositories/order-repository.ts"));
+    const repo = [...f.keys()].find((k) => k.endsWith("/order.repository.ts"));
     expect(f.get(repo!)!).toContain(DRIZZLE_CAPS);
-    expect(r).toContain('import { orderScope } from "../db/read-scopes";');
+    expect(r).toContain('import { orderScope } from "./read-scopes";');
     expect(r).not.toContain("requireCurrentUser");
   });
 

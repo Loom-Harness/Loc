@@ -83,14 +83,14 @@ describe("CORS origin hardening (C8)", () => {
   });
 
   it("hono reads CORS_ORIGIN and, without auth, allows the permissive fallback", async () => {
-    const http = findFile(await filesFor(nodeWithFrontend), "http/index.ts");
+    const http = findFile(await filesFor(nodeWithFrontend), "host/app.ts");
     expect(http).toContain("process.env.CORS_ORIGIN");
     expect(http).toContain("const corsAllowAnyFallback = true;");
     expect(http).not.toContain('app.use("*", cors());');
   });
 
   it("hono denies the permissive fallback when the system requires auth", async () => {
-    const http = findFile(await filesFor(backend("node", true)), "http/index.ts");
+    const http = findFile(await filesFor(backend("node", true)), "host/app.ts");
     expect(http).toContain("const corsAllowAnyFallback = false;");
   });
 

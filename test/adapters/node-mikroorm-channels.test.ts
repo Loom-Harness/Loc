@@ -1,8 +1,8 @@
 // node MikroORM adapter — broker-channel parity (M-T6.23 slice 2).
 //
-// A deployable that wires a broker-bound `channelSource` gets `http/channels.ts`
+// A deployable that wires a broker-bound `channelSource` gets `host/channels.ts`
 // (the driver, the producer publish tee, the consumer loop), the broker deps in
-// `package.json`, and boot-time transport wiring in `index.ts`.  On the MikroORM
+// `package.json`, and boot-time transport wiring in `host/boot.ts`.  On the MikroORM
 // adapter it got NONE of it: `emit.ts` computed `channelBindings` as `[]` for a
 // mikroorm deployable, so the module was never emitted while system compose
 // still provisioned the broker sidecar and injected its URL — a stack that boots
@@ -108,10 +108,10 @@ system M {
 }`;
 
 describe("MikroORM broker channels", () => {
-  it("emits http/channels.ts with the driver, tee and consumer loop", async () => {
+  it("emits host/channels.ts with the driver, tee and consumer loop", async () => {
     const files = await emit(sys("mikroorm"));
-    const ch = files.get("api/http/channels.ts");
-    expect(ch, "http/channels.ts was not emitted on the mikroorm adapter").toBeDefined();
+    const ch = files.get("api/host/channels.ts");
+    expect(ch, "host/channels.ts was not emitted on the mikroorm adapter").toBeDefined();
     const src = ch as string;
     expect(src).toContain('import { Redis } from "ioredis";');
     expect(src).toContain(
@@ -136,10 +136,10 @@ describe("MikroORM broker channels", () => {
 
   it("wires the transports + consumer loop at boot, over the mikro EntityManager", async () => {
     const files = await emit(sys("mikroorm"));
-    const index = files.get("api/index.ts") as string;
-    const boot = files.get("api/boot.ts") as string;
+    const index = files.get("api/host/index.ts") as string;
+    const boot = files.get("api/host/boot.ts") as string;
     expect(boot).toContain(
-      'import { type ChannelBinding, channelPublishTee, type ChannelTransport, createChannelTransports, createInProcessTransport, startChannelConsumers } from "./http/channels";',
+      'import { type ChannelBinding, channelPublishTee, type ChannelTransport, createChannelTransports, createInProcessTransport, startChannelConsumers } from "./channels";',
     );
     expect(boot).toContain("const channelTransports = createChannelTransports(");
     // `db` here is the EntityManager (mikro connection) index.ts hands to
@@ -154,7 +154,7 @@ describe("MikroORM broker channels", () => {
     );
     expect(boot).toContain("await stopChannelConsumers();");
     // No drizzle schema import survives on this adapter.
-    expect(index).not.toContain('import * as schema from "./db/schema";');
+    expect(index).not.toContain('import * as schema from "./schema";');
   });
 
   it("routes a DURABLE broker channel through the outbox relay in RELAY mode", async () => {
@@ -163,7 +163,7 @@ describe("MikroORM broker channels", () => {
     // publish to the broker.  This is the composition that made the outbox the
     // prerequisite slice.
     const files = await emit(durableProducer("mikroorm"));
-    const boot = files.get("api/boot.ts") as string;
+    const boot = files.get("api/host/boot.ts") as string;
     expect(boot).toContain(
       "const stopOutboxRelay = startOutboxRelay(db, channelPublishTee(channelTransports, inProcessEvents, { fromRelay: true }));",
     );
@@ -171,8 +171,8 @@ describe("MikroORM broker channels", () => {
       "const app = createApp(db, channelPublishTee(channelTransports, createOutboxDispatcher(db, requestEvents)));",
     );
     // The workflow-less producer file carries the mikro outbox machinery.
-    const wf = files.get("api/http/workflows.ts") as string;
-    expect(wf).toContain('import { LoomOutboxRow } from "../db/entities";');
+    const wf = files.get("api/host/workflows.ts") as string;
+    expect(wf).toContain('import { LoomOutboxRow } from "./entities";');
     expect(wf).toContain("export function startOutboxRelay(\n  db: EntityManager,");
     expect(wf).not.toContain('from "drizzle-orm"');
     // Import hygiene (no compile tier builds this producer-only shape): every
@@ -184,15 +184,15 @@ describe("MikroORM broker channels", () => {
         );
     }
     // …and the outbox table is in the entity set so `schema.update()` makes it.
-    const entities = files.get("api/db/entities.ts") as string;
+    const entities = files.get("api/host/entities.ts") as string;
     expect(entities).toMatch(/export const entities = \[[^\]]*LoomOutboxRowSchema[^\]]*\];/);
   });
 
   it("emits the same transport module on the default (drizzle) adapter", async () => {
     // The gate keyed on the ADAPTER, so the drizzle leg is the control: both
     // adapters must now produce the same broker module.
-    const mikro = (await emit(sys("mikroorm"))).get("api/http/channels.ts") as string;
-    const drizzle = (await emit(sys("drizzle"))).get("api/http/channels.ts") as string;
+    const mikro = (await emit(sys("mikroorm"))).get("api/host/channels.ts") as string;
+    const drizzle = (await emit(sys("drizzle"))).get("api/host/channels.ts") as string;
     expect(drizzle).toBeDefined();
     expect(mikro).toBe(drizzle);
   });
@@ -217,8 +217,8 @@ describe("MikroORM broker channels", () => {
     // closed it: a `delivery: broadcast` channel now gets BOTH the broker
     // transport and the browser-observable wire, and no diagnostic at all.
     const files = await emit(sys("mikroorm"));
-    expect(files.get("api/http/realtime.ts")).toBeDefined();
-    const app = files.get("api/http/index.ts") as string;
+    expect(files.get("api/host/realtime.ts")).toBeDefined();
+    const app = files.get("api/host/app.ts") as string;
     expect(app).toContain('import { realtimeRoutes, realtimeTee } from "./realtime";');
     expect(app).toContain('app.route("/api/realtime", realtimeRoutes());');
     const services = createDddServices(NodeFileSystem);

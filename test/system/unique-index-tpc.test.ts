@@ -110,7 +110,7 @@ describe("TPC base `unique (…)` → a per-concrete unique index", () => {
     expect(createsIndex(files, "customers_email_uq")).not.toEqual([]);
     const all = [...files.values()].join("\n");
     expect(all).toContain("getByEmail");
-    expect([...files.keys()].some((p) => /party-repository\.ts$/.test(p))).toBe(true);
+    expect([...files.keys()].some((p) => /party\.repository\.ts$/.test(p))).toBe(true);
   });
 });
 

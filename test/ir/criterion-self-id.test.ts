@@ -75,7 +75,7 @@ describe("a criterion on `this.id` is usable, not just declarable", () => {
       `${CRITERION}\n      repository Parts for Part\n      queryHandler ListById(i: Part id): Part[] {\n        let r = Parts.all(ById(i))\n        return r\n      }`,
     );
     const files = await generateSystemFiles(src);
-    const repo = [...files].find(([p]) => p.endsWith("part-repository.ts"))![1];
+    const repo = [...files].find(([p]) => p.endsWith("/part.repository.ts"))![1];
     expect(repo).toContain("eq(schema.parts.id, i)");
   }, 60_000);
 

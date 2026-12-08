@@ -159,7 +159,7 @@ describe("create-input required set — cross-backend parity", () => {
 
   it("node — only undefaulted zod create-schema keys are required", async () => {
     const files = await filesFor("node");
-    const routes = fileEndingWith(files, "/http/thing.routes.ts");
+    const routes = fileEndingWith(files, "/thing.routes.ts");
     const m = routes.match(/const CreateThingRequest = z\.object\(\{([\s\S]*?)\}\)/);
     expect(m).not.toBeNull();
     const required = m![1].split("\n").reduce<string[]>((acc, line) => {

@@ -12,6 +12,7 @@ import {
 } from "../../src/language/generated/ast.js";
 import { diagText } from "../_helpers/diagnostics.js";
 import { generateSystemFiles } from "../_helpers/generate.js";
+import { nodeFile } from "../_helpers/node-layout.js";
 import { platformSource } from "../fixtures/corpus/backends.js";
 
 // ---------------------------------------------------------------------------
@@ -220,7 +221,7 @@ system S {
 
   it("emits the same audit runtime the per-command form does", async () => {
     const files = await generateSystemFiles(AGG_WIDE);
-    const schema = [...files.entries()].find(([p]) => p.endsWith("db/schema.ts"))?.[1] ?? "";
+    const schema = nodeFile(files, "api/db/schema.ts") ?? "";
     expect(schema).toContain("audit_records");
     const routes = [...files.entries()].filter(([p]) => p.includes("routes"));
     expect(routes.some(([, c]) => c.includes("auditRecords"))).toBe(true);
@@ -230,7 +231,7 @@ system S {
     const files = await generateSystemFiles(
       AGG_WIDE.replace("aggregate Cart audited", "aggregate Cart"),
     );
-    const schema = [...files.entries()].find(([p]) => p.endsWith("db/schema.ts"))?.[1] ?? "";
+    const schema = nodeFile(files, "api/db/schema.ts") ?? "";
     expect(schema).not.toContain("audit_records");
   });
 });
@@ -240,14 +241,14 @@ describe("audited — TypeScript emission", () => {
     const files = await generateSystemFiles(SYSTEM());
 
     // DB-only: the audit log is a Drizzle table, not an in-memory SDK file.
-    expect(files.has("api/domain/audit.ts")).toBe(false);
-    const schema = files.get("api/db/schema.ts")!;
+    expect([...files.keys()].some((p) => p.endsWith("/audit.ts"))).toBe(false);
+    const schema = nodeFile(files, "api/db/schema.ts")!;
     // In context C's schema, behind the per-aggregate lookup the writers use.
     expect(schema).toContain('export const cAuditRecords = cSchema.table("audit_records"');
     expect(schema).toContain("export const auditRecordsOf = {\n  C: {\n    Cart: cAuditRecords,");
     expect(schema).toContain('jsonb("before")');
 
-    const routes = files.get("api/http/cart.routes.ts")!;
+    const routes = files.get("api/m-api/cart.routes.ts")!;
     // The save and the audit insert share one transaction (atomic).
     expect(routes).toContain("await db.transaction(async (tx) => {");
     // The repo built on the route's `tx` takes the DEFERRING dispatcher, not
@@ -268,20 +269,20 @@ describe("audited — TypeScript emission", () => {
   it("stamps the request correlation id + scope id onto the audit row from the carrier", async () => {
     const files = await generateSystemFiles(SYSTEM());
     // audit_records carries the governance ids + a correlation index.
-    const schema = files.get("api/db/schema.ts")!;
+    const schema = nodeFile(files, "api/db/schema.ts")!;
     expect(schema).toContain('correlationId: text("correlation_id")');
     expect(schema).toContain('scopeId: text("scope_id")');
     expect(schema).toContain('index("audit_records_correlation_idx").on(t.correlationId)');
     // The route reads the ambient RequestContext and stamps both onto the row.
-    const routes = files.get("api/http/cart.routes.ts")!;
-    expect(routes).toContain('import { requestContext } from "../obs/als";');
+    const routes = files.get("api/m-api/cart.routes.ts")!;
+    expect(routes).toContain('import { requestContext } from "../platform/obs/als";');
     expect(routes).toContain("const reqCtx = requestContext();");
     expect(routes).toContain("correlationId: reqCtx?.correlationId ?? null,");
     expect(routes).toContain("scopeId: reqCtx?.scopeId ?? null,");
   });
 
   it("instruments only the audited operation, not the plain one", async () => {
-    const routes = (await generateSystemFiles(SYSTEM())).get("api/http/cart.routes.ts")!;
+    const routes = (await generateSystemFiles(SYSTEM())).get("api/m-api/cart.routes.ts")!;
     // Exactly one audit insert site (cancel); touch is uninstrumented.
     expect(routes.match(/tx\.insert\(schema\.auditRecordsOf\.C\.Cart\)/g)).toHaveLength(1);
   });
@@ -292,8 +293,8 @@ describe("audited — TypeScript emission", () => {
       "operation cancel(reason: int) {",
     );
     const files = await generateSystemFiles(src);
-    expect(files.get("api/db/schema.ts")).not.toContain("auditRecords");
-    expect(files.get("api/http/cart.routes.ts")).not.toContain(
+    expect(nodeFile(files, "api/db/schema.ts")).not.toContain("auditRecords");
+    expect(files.get("api/m-api/cart.routes.ts")).not.toContain(
       "tx.insert(schema.auditRecordsOf.C.Cart)",
     );
   });
@@ -341,7 +342,7 @@ system S {
 
 describe("audited — workflow capture", () => {
   it("stages an audit_records row for an audited op invoked inline in a workflow", async () => {
-    const wf = (await generateSystemFiles(SYSTEM_WF)).get("api/http/workflows.ts")!;
+    const wf = (await generateSystemFiles(SYSTEM_WF)).get("api/host/workflows.ts")!;
     expect(wf).toBeDefined();
     // The audited op runs inside a child frame so its row carries a distinct
     // scope under the request (parentId chains to the root).
@@ -362,7 +363,9 @@ describe("audited — workflow capture", () => {
     expect(wf).toContain('targetType: "Cart",');
     expect(wf).toContain("targetId: (__auditAfter0 as { id: string }).id,");
     expect(wf).toContain("actor: auditActor(),");
-    expect(wf).toContain('import { auditActor, auditOperatingOrg } from "../audit/actor";');
+    expect(wf).toContain(
+      'import { auditActor, auditOperatingOrg } from "../platform/audit/actor";',
+    );
     expect(wf).toContain("parentId: __auditCtx0?.parentId ?? null,");
     // Only the audited op is instrumented — the plain `touch` stays a bare call.
     expect(wf.match(/insert\(schema\.auditRecordsOf\.C\.Cart\)/g)).toHaveLength(1);
@@ -372,7 +375,7 @@ describe("audited — workflow capture", () => {
   it("leaves audit-free workflows without an insert or child frame", async () => {
     // Drop `audited` → no audited op-call → no audit insert, no child frame.
     const src = SYSTEM_WF.replace("audited ", "");
-    const wf = (await generateSystemFiles(src)).get("api/http/workflows.ts")!;
+    const wf = (await generateSystemFiles(src)).get("api/host/workflows.ts")!;
     expect(wf).not.toContain("schema.auditRecords");
     expect(wf).not.toContain("runInChildContext");
   });
@@ -417,7 +420,7 @@ system S {
 
 describe("audited — reactor capture", () => {
   it("stages an audit_records row for an audited op invoked inline in a reactor", async () => {
-    const wf = (await generateSystemFiles(SYSTEM_REACTOR)).get("api/http/workflows.ts")!;
+    const wf = (await generateSystemFiles(SYSTEM_REACTOR)).get("api/host/workflows.ts")!;
     expect(wf).toBeDefined();
     // The reactor body runs in a child frame; the audited op stages a row
     // bracketed by before/after wire snapshots, exactly like the workflow path.
@@ -432,7 +435,7 @@ describe("audited — reactor capture", () => {
 
   it("leaves an audit-free reactor without an insert or child frame", async () => {
     const src = SYSTEM_REACTOR.replace("audited ", "");
-    const wf = (await generateSystemFiles(src)).get("api/http/workflows.ts")!;
+    const wf = (await generateSystemFiles(src)).get("api/host/workflows.ts")!;
     expect(wf).not.toContain("schema.auditRecords");
     expect(wf).not.toContain("runInChildContext");
   });

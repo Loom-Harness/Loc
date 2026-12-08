@@ -69,8 +69,8 @@ async function fileContaining(platform: string, needle: string): Promise<string>
 
 describe("policy deny — node (Hono/Drizzle)", () => {
   it("renders the always-false Drizzle contradiction for both deny read and deny write", async () => {
-    const secret = await fileContaining("node", "secret-repository");
-    const account = await fileContaining("node", "account-repository");
+    const secret = await fileContaining("node", "secret.repository");
+    const account = await fileContaining("node", "account.repository");
     // Deny read: the contradiction is ANDed into Secret's read predicates.
     expect(secret).toContain("isNull(schema.secrets.id)");
     expect(secret).toContain("isNotNull(schema.secrets.id)");
@@ -141,7 +141,7 @@ describe("policy deny write — drizzle non-relational shapes (embedded / docume
     const pick = (n: string) => [...out].find(([p]) => p.includes(n))?.[1] ?? "";
     // Embedded keeps queryable root columns → the same SQL existence pre-guard
     // the relational shape emits.
-    const emb = pick("emb-repository");
+    const emb = pick("emb.repository");
     expect(emb).toContain(
       "const inScope = await this.db.select({ id: schema.embs.id }).from(schema.embs).where(and(eq(schema.embs.id, id), and(isNull(schema.embs.id), isNotNull(schema.embs.id)))).limit(1);",
     );
@@ -150,8 +150,8 @@ describe("policy deny write — drizzle non-relational shapes (embedded / docume
     );
     // The blob shapes have no queryable columns → an unconditional not-found
     // command load (and no `if (!(false))` constant condition).
-    const doc = pick("doc-repository");
-    const ledger = pick("ledger-repository");
+    const doc = pick("doc.repository");
+    const ledger = pick("ledger.repository");
     expect(doc).toContain("// policy { deny write on Doc } — no row is in write scope.");
     expect(doc).toMatch(
       /async getById\(id: Ids\.DocId\): Promise<Doc> \{\n[^\n]*\n\s*throw new AggregateNotFoundError/,
@@ -163,7 +163,7 @@ describe("policy deny write — drizzle non-relational shapes (embedded / docume
     expect(doc).not.toContain("if (!(false))");
     expect(ledger).not.toContain("if (!(false))");
     // The control: an aggregate with no rule keeps the bare load.
-    const org = pick("org-repository");
+    const org = pick("org.repository");
     expect(org).not.toContain("inScope");
     expect(org).not.toContain("no row is in write scope");
   });
@@ -242,19 +242,19 @@ describe("policy deny — node (Hono/MikroORM)", () => {
     // (findById, findManyByIds, the findAll page and its count, native writes),
     // so no read site can omit it.  No `ignoring` clause can switch it off: the
     // bypassable filters have capability names, this one has a fixed name.
-    const entities = await fileContaining(mikro, "db/entities");
+    const entities = await fileContaining(mikro, "host/entities");
     expect(entities).toContain(
       '"loom.deny": { name: "loom.deny", cond: () => ({ $and: [{ id: null }, { id: { $ne: null } }] }), default: true },',
     );
     // The read sites carry no hand-ANDed copy of it.
-    const secret = await fileContaining(mikro, "repositories/secret-repository");
+    const secret = await fileContaining(mikro, "secret.repository");
     expect(secret).toContain("em.findOne(SecretRow, { id: id as string })");
     expect(secret).not.toContain("{ id: null }");
     expect(secret).not.toContain("loom.deny");
   });
 
   it("emits the write-scope existence pre-guard on getById (deny write)", async () => {
-    const account = await fileContaining(mikro, "repositories/account-repository");
+    const account = await fileContaining(mikro, "account.repository");
     // The command load every mutation route goes through refuses first; the
     // ordinary read filter still hydrates afterwards.
     expect(account).toContain(
@@ -268,7 +268,7 @@ describe("policy deny — node (Hono/MikroORM)", () => {
   });
 
   it("leaves an undenied aggregate's repository untouched", async () => {
-    const org = await fileContaining(mikro, "repositories/org-repository");
+    const org = await fileContaining(mikro, "org.repository");
     expect(org).not.toContain("id: { $ne: null }");
     expect(org).not.toContain("inScope");
   });
@@ -324,8 +324,8 @@ describe("policy deny write — MikroORM blob shapes (document / event-sourced)"
 
   it("answers not-found from the command load on both blob shapes", async () => {
     const out = await generateSystemFiles(blobSystem);
-    const doc = [...out].find(([p]) => p.includes("doc-repository"))?.[1] ?? "";
-    const ledger = [...out].find(([p]) => p.includes("ledger-repository"))?.[1] ?? "";
+    const doc = [...out].find(([p]) => p.includes("doc.repository"))?.[1] ?? "";
+    const ledger = [...out].find(([p]) => p.includes("ledger.repository"))?.[1] ?? "";
     expect(doc).toContain("// policy { deny write on Doc } — no row is in write scope.");
     expect(doc).toMatch(
       /async getById\(id: Ids\.DocId\): Promise<Doc> \{\n[^\n]*\n\s*throw new AggregateNotFoundError/,

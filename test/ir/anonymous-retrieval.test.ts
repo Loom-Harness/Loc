@@ -75,7 +75,7 @@ describe("anonymous retrieval — run(retrieval { where, sort, loads })", () => 
       SYS(`let ys = Orders.all(InRegion(c.region), page: { offset: 0, limit: 10 })
         for o in ys { }`),
     );
-    const repo = [...files].find(([k]) => /order-repository\.ts$/.test(k))?.[1] ?? "";
+    const repo = [...files].find(([k]) => /order\.repository\.ts$/.test(k))?.[1] ?? "";
     const wf = [...files].find(([k]) => /workflows\.ts$/.test(k))?.[1] ?? "";
     expect(repo).toContain("const inRegionCriterion = (rgn: string) =>");
     expect(repo).toContain(".where(inRegionCriterion(rgn))");
@@ -89,7 +89,7 @@ describe("anonymous retrieval — run(retrieval { where, sort, loads })", () => 
       SYS(`let xs = Orders.all(ActiveOrder, sort: [code desc])
         for o in xs { }`),
     );
-    const repo = [...files].find(([k]) => /order-repository\.ts$/.test(k))?.[1] ?? "";
+    const repo = [...files].find(([k]) => /order\.repository\.ts$/.test(k))?.[1] ?? "";
     expect(repo).toContain(
       '.orderBy(desc(sql`${schema.orders.code} collate "C"`), asc(schema.orders.id))',
     );

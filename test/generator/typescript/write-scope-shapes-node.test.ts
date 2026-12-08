@@ -68,7 +68,7 @@ const denySystem = (platform: string) => `
 
 async function repoFile(source: string, agg: string): Promise<string> {
   const files = await generateSystemFiles(source);
-  const suffix = `db/repositories/${agg}-repository.ts`;
+  const suffix = `/${agg}.repository.ts`;
   const hit = [...files.entries()].find(([p]) => p.endsWith(suffix));
   if (!hit) {
     throw new Error(

@@ -18,6 +18,7 @@
 
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../_helpers/generate.js";
+import { nodeFile } from "../_helpers/node-layout.js";
 
 // Alpha (plain CRUD) is declared first so it becomes the merged context name;
 // the event-sourced Job aggregate AND the event-sourced Counter workflow live in
@@ -61,9 +62,9 @@ describe("multi-context event-log naming (Hono, merged contexts)", () => {
     const get = (suffix: string): string =>
       [...files.entries()].find(([k]) => k.endsWith(suffix))?.[1] ?? "";
 
-    const schema = get("api/db/schema.ts");
-    const workflows = get("api/http/workflows.ts");
-    const jobRepo = get("api/db/repositories/job-repository.ts");
+    const schema = nodeFile(files, "api/db/schema.ts") ?? "";
+    const workflows = get("api/host/workflows.ts");
+    const jobRepo = nodeFile(files, "api/db/repositories/job-repository.ts") ?? "";
 
     // Owning context = Beta: const `betaEvents`, physical `beta_events`, in Beta's schema.
     expect(schema).toContain('export const betaEvents = betaSchema.table("beta_events"');

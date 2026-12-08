@@ -4,6 +4,7 @@ import { lowerFirst } from "../../../util/naming.js";
 import { ruleCode, ruleText } from "../../_i18n/rule-text.js";
 import { tsImportSlot } from "../../_imports/ts.js";
 import { DOMAIN_NAMES } from "../../_symbols/plan.js";
+import { barrel, NODE_MODULES } from "../layout.js";
 import { renderTsExpr, renderTsType } from "../render-expr.js";
 import { renderTsStatements } from "../render-stmt.js";
 import { refsTsSymbol, T } from "../ts-symbols.js";
@@ -60,11 +61,11 @@ export function renderEnumsAndValueObjects(ctx: BoundedContextIR): string {
       // the brand constructors alongside the branded types, so this stays
       // correct for the body-scan half — an expression that renders `Ids.x()`
       // needs the runtime binding, which `import type` would erase.
-      tsImportSlot("~/domain/ids"),
+      tsImportSlot(barrel("ids")),
       // A value object's invariant raises `ValueObjectInvariantError` (a
       // DomainError the routers answer with an errors[] entry); a plain
       // `DomainError` stays where the body still spells one.
-      tsImportSlot("~/domain/errors", { order: ["DomainError", "ValueObjectInvariantError"] }),
+      tsImportSlot(NODE_MODULES.errors, { order: ["DomainError", "ValueObjectInvariantError"] }),
       "",
       ...body,
     ) + "\n"
@@ -79,6 +80,45 @@ interface TsTypeUsage {
 /** Every `TypeIR` `renderValueObject` puts through `renderTsType` below.  Kept
  *  next to that function so a new rendered type position cannot be added
  *  without the import header seeing it. */
+/** The value object and enum names `valueObjects` name in their rendered
+ *  types — what a module declaring them must have in scope. */
+export function valueTypesNamed(valueObjects: readonly ValueObjectIR[]): Set<string> {
+  const out = new Set<string>();
+  const visit = (t: TypeIR): void => {
+    switch (t.kind) {
+      case "valueobject":
+      case "enum":
+        out.add(t.name);
+        break;
+      case "array":
+        visit(t.element);
+        break;
+      case "optional":
+        visit(t.inner);
+        break;
+      case "genericInstance":
+        visit(t.arg);
+        break;
+      case "union":
+        for (const v of t.variants) visit(v);
+        break;
+      case "action":
+        if (t.arg) visit(t.arg);
+        break;
+      case "id":
+      case "entity":
+      case "primitive":
+      case "none":
+      case "slot":
+        break;
+      default:
+        t satisfies never;
+    }
+  };
+  for (const v of valueObjects) for (const t of renderedTypes(v)) visit(t);
+  return out;
+}
+
 function* renderedTypes(v: ValueObjectIR): Generator<TypeIR> {
   for (const f of v.fields) yield f.type;
   for (const d of v.derived) yield d.type;

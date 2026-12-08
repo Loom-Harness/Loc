@@ -70,14 +70,14 @@ describe("mikroorm persistence adapter — node/hono (Phase 5d)", () => {
     const { files, errors } = await emit(sys("mikroorm"));
     expect(errors).toEqual([]);
     // EntitySchema model + config replace the drizzle schema + migrations.
-    expect(files.has("api/db/entities.ts")).toBe(true);
+    expect(files.has("api/host/entities.ts")).toBe(true);
     expect(files.has("api/mikro-orm.config.ts")).toBe(true);
-    expect(files.has("api/db/schema.ts")).toBe(false);
+    expect(files.has("api/o/schema.ts")).toBe(false);
     expect(files.has("api/drizzle.config.ts")).toBe(false);
-    const entities = files.get("api/db/entities.ts")!;
+    const entities = files.get("api/host/entities.ts")!;
     expect(entities).toContain("new EntitySchema<OrderRow>");
     expect(entities).toContain("@mikro-orm/core");
-    const repo = files.get("api/db/repositories/order-repository.ts")!;
+    const repo = files.get("api/o/order.repository.ts")!;
     expect(repo).toContain('import { EntityManager } from "@mikro-orm/postgresql"');
     expect(repo).toContain("this.em.fork({ keepTransactionContext: true })"); // idiomatic isolated unit-of-work
     // Versioning is default-on (M-T3.4): the save is the guarded optimistic-
@@ -90,16 +90,16 @@ describe("mikroorm persistence adapter — node/hono (Phase 5d)", () => {
     // package.json + index wiring.
     expect(files.get("api/package.json")).toContain("@mikro-orm/postgresql");
     expect(files.get("api/package.json")).not.toContain("drizzle");
-    expect(files.get("api/index.ts")).toContain("MikroORM.init");
+    expect(files.get("api/host/index.ts")).toContain("MikroORM.init");
     // Boot applies the shared migration chain; it never diffs the schema.
-    expect(files.get("api/index.ts")).not.toContain("schema.update(");
+    expect(files.get("api/host/index.ts")).not.toContain("schema.update(");
   });
 
   it("the drizzle default is unchanged (drizzle schema, no entities)", async () => {
     const { files, errors } = await emit(sys("drizzle"));
     expect(errors).toEqual([]);
-    expect(files.has("api/db/schema.ts")).toBe(true);
-    expect(files.has("api/db/entities.ts")).toBe(false);
+    expect(files.has("api/o/schema.ts")).toBe(true);
+    expect(files.has("api/host/entities.ts")).toBe(false);
   });
 
   // Event sourcing (appliers, MikroORM edition): a `persistence: mikroorm`
@@ -127,7 +127,7 @@ system D {
   it("accepts persistedAs: eventLog and emits the MikroORM event store", async () => {
     const { files, errors } = await emit(esSys);
     expect(errors).toEqual([]);
-    const entities = files.get("api/db/entities.ts")!;
+    const entities = files.get("api/host/entities.ts")!;
     // One shared per-context event-log row, discriminated by stream_type, with
     // a composite (streamType, streamId, version) PK + inert seq cursor.
     expect(entities).toContain("export class OEventRow");
@@ -142,7 +142,7 @@ system D {
     expect(entities).toContain(
       'seq: { type: "number", columnType: "bigserial", autoincrement: true }',
     );
-    const repo = files.get("api/db/repositories/account-repository.ts")!;
+    const repo = files.get("api/o/account.repository.ts")!;
     expect(repo).toContain("Account._fromEvents(");
     expect(repo).toContain("em.persist(r);");
     expect(repo).toContain("function rowToEvent(");
@@ -173,7 +173,7 @@ system M {
 }`;
     const { files, errors } = await emit(src);
     expect(errors).toEqual([]);
-    const entities = files.get("api/db/entities.ts")!;
+    const entities = files.get("api/host/entities.ts")!;
     expect(entities).toContain('amount: { type: "decimal", columnType: "numeric" }');
     expect(entities).not.toContain('columnType: "numeric(10,0)"');
   });
@@ -218,7 +218,7 @@ describe("mikroorm — context retrievals (DEBT-17)", () => {
 
   it("emits a run<Name>(..., page?) method with where + orderBy + limit/offset", async () => {
     const { files } = await emit(RETRIEVAL_SRC);
-    const repo = files.get("api/db/repositories/order-repository.ts")!;
+    const repo = files.get("api/o/order.repository.ts")!;
     expect(repo).toContain(
       "async runBulkOrders(min: number, page?: { offset?: number; limit?: number }): Promise<Order[]>",
     );
@@ -242,7 +242,7 @@ describe("mikroorm — context retrievals (DEBT-17)", () => {
     ).replace("BulkOrders(min: int)", "Active()");
     const { files, errors } = await emit(src);
     expect(errors).toEqual([]);
-    const repo = files.get("api/db/repositories/order-repository.ts")!;
+    const repo = files.get("api/o/order.repository.ts")!;
     expect(repo).toContain("await em.find(OrderRow, { active: true }, ");
   });
 });
@@ -290,7 +290,7 @@ describe("mikroorm — widened find predicates (bare boolean / unary NOT)", () =
   it("lowers bare boolean / negated boolean / ||-of-booleans to FilterQuery", async () => {
     const { files, errors } = await emit(BOOL_SRC);
     expect(errors).toEqual([]);
-    const repo = files.get("api/db/repositories/order-repository.ts")!;
+    const repo = files.get("api/o/order.repository.ts")!;
     // Each criterion's read (`find(C)` runs its `findAllBy<C>`) carries the
     // lowered FilterQuery.
     const PAGE = '{ limit: page?.limit, offset: page?.offset, orderBy: { id: "asc" } }';
@@ -340,13 +340,13 @@ describe("mikroorm — `filter` capability predicates", () => {
 
   it("declares the filters on the schema; reads state only their own where", async () => {
     const { files } = await emit(FILTER_SRC);
-    const entities = files.get("api/db/entities.ts")!;
+    const entities = files.get("api/host/entities.ts")!;
     // Each `filter` is a named default filter on the Order schema (a bare filter
     // takes a fixed name no `ignoring` can name).
     expect(entities).toContain(
       '"loom.filter": { name: "loom.filter", cond: () => ({ $and: [{ status: "Active" }, { deleted: false }] }), default: true },',
     );
-    const repo = files.get("api/db/repositories/order-repository.ts")!;
+    const repo = files.get("api/o/order.repository.ts")!;
     // findById / findManyByIds / a criterion read / the paged auto-findAll
     // carry no hand-ANDed conjunct: the ORM applies the schema filters.
     expect(repo).toContain("await em.findOne(OrderRow, { id: id as string });");
@@ -388,8 +388,8 @@ describe("mikroorm — `filter` capability predicates", () => {
 }`;
     const { files, errors } = await emit(src);
     expect(errors).toEqual([]);
-    const repo = files.get("api/db/repositories/order-repository.ts")!;
-    const entities = files.get("api/db/entities.ts")!;
+    const repo = files.get("api/o/order.repository.ts")!;
+    const entities = files.get("api/host/entities.ts")!;
     // The softDeletable filter (`!this.isDeleted` → `{ isDeleted: false }`) is a
     // named default filter on the schema…
     expect(entities).toContain(
@@ -435,16 +435,16 @@ describe("mikroorm — principal-referencing (tenancy) `filter` predicates", () 
   it("applies (not drops) the tenant scope: a default filter reading the principal when the query runs", async () => {
     const { files, errors } = await emit(PRINCIPAL_SRC);
     expect(errors).toEqual([]);
-    const entities = files.get("api/db/entities.ts")!;
+    const entities = files.get("api/host/entities.ts")!;
     // The principal accessor import is pulled into the schema module…
-    expect(entities).toContain('import { requireCurrentUser } from "../auth/middleware";');
+    expect(entities).toContain('import { requireCurrentUser } from "../platform/auth/middleware";');
     // …where the tenant scope is a function `cond`: evaluated per query, it
     // throws with no principal instead of reading unscoped (fail closed).
     expect(entities).toContain(
       "cond: () => ({ tenantId: requireCurrentUser().tenantId }), default: true",
     );
     // The reads carry no tenant conjunct of their own.
-    const repo = files.get("api/db/repositories/account-repository.ts")!;
+    const repo = files.get("api/o/account.repository.ts")!;
     expect(repo).toContain("await em.findOne(AccountRow, { id: id as string });");
     expect(repo).toContain(
       'await em.find(AccountRow, { balance: { $gte: min } }, { limit: page?.limit, offset: page?.offset, orderBy: { id: "asc" } });',
@@ -489,7 +489,7 @@ describe("mikroorm — reference-collection associations (Id[] pivot tables)", (
 
   it("emits a composite-PK pivot Row entity for the association", async () => {
     const { files } = await emit(ASSOC_SRC);
-    const entities = files.get("api/db/entities.ts")!;
+    const entities = files.get("api/host/entities.ts")!;
     expect(entities).toContain("export class TrainerPartyRow");
     expect(entities).toContain('tableName: "trainer_party"');
     expect(entities).toContain('trainerId: { type: "string", primary: true }');
@@ -500,7 +500,7 @@ describe("mikroorm — reference-collection associations (Id[] pivot tables)", (
 
   it("bulk-loads on read, full-replaces on save, and clears pivot rows on delete", async () => {
     const { files } = await emit(ASSOC_SRC);
-    const repo = files.get("api/db/repositories/trainer-repository.ts")!;
+    const repo = files.get("api/o/trainer.repository.ts")!;
     // findById — inline load of the target-id list.
     expect(repo).toContain(
       'const party = (await em.find(TrainerPartyRow, { trainerId: id as string }, { orderBy: { pokemonId: "asc" } })).map((jr) => Ids.PokemonId(jr.pokemonId));',
@@ -518,7 +518,7 @@ describe("mikroorm — reference-collection associations (Id[] pivot tables)", (
     // Delete — clear pivot rows (no FK cascade) then the root.
     expect(repo).toContain("await em.nativeDelete(TrainerPartyRow, { trainerId: id as string });");
     // The `party` column is NOT on the aggregate Row (it lives in the pivot).
-    const entities = files.get("api/db/entities.ts")!;
+    const entities = files.get("api/host/entities.ts")!;
     expect(entities).not.toContain("party:");
   });
 });
@@ -567,7 +567,7 @@ describe("mikroorm — `seed` data", () => {
 
   it("emits an EntityManager-typed db/seed.ts + mikro seed-cli", async () => {
     const { files } = await emit(SEED_SRC);
-    const seed = files.get("api/db/seed.ts")!;
+    const seed = files.get("api/host/seed.ts")!;
     expect(seed).toBeDefined();
     // EntityManager-typed, no drizzle.
     expect(seed).toContain('import { EntityManager } from "@mikro-orm/postgresql";');
@@ -584,13 +584,13 @@ describe("mikroorm — `seed` data", () => {
     expect(seed).toContain('await db.getConnection().execute("INSERT INTO \\"widgets\\"');
     expect(seed).toContain('db.getConnection().execute(\'SELECT 1 FROM "_seed"');
     // Mikro CLI inits the ORM and seeds the migrated schema; it never diffs it.
-    const cli = files.get("api/db/seed-cli.ts")!;
+    const cli = files.get("api/host/seed-cli.ts")!;
     expect(cli).toContain('import { MikroORM } from "@mikro-orm/postgresql";');
     expect(cli).not.toContain("schema.update(");
     expect(cli).toContain("await runSeeds(orm.em);");
     // Boot path runs the seeds (in bootApp) after the migrations.
-    expect(files.get("api/boot.ts")).toContain("await runSeeds(db);");
-    expect(files.get("api/index.ts")).toContain("await bootApp(db);");
+    expect(files.get("api/host/boot.ts")).toContain("await runSeeds(db);");
+    expect(files.get("api/host/index.ts")).toContain("await bootApp(db);");
   });
 });
 
@@ -628,7 +628,7 @@ describe("mikroorm capability gating (loom.mikroorm-unsupported)", () => {
     const { errors, files } = await emit(sys("mikroorm", "tags: string[]"));
     expect(errors.filter((e) => /persistence: mikroorm/.test(e))).toEqual([]);
     expect(files.size).toBeGreaterThan(0);
-    const entities = files.get("api/db/entities.ts")!;
+    const entities = files.get("api/host/entities.ts")!;
     expect(entities).toContain(
       'tags: { type: "string", columnType: "text[]", customType: new ArrayType() },',
     );
@@ -692,7 +692,7 @@ describe("mikroorm — provenanced fields + audited ops (wave 3)", () => {
   it("emits context O's audit + provenance history row entities, in its schema", async () => {
     const { files, errors } = await emit(AP_SRC);
     expect(errors).toEqual([]);
-    const entities = files.get("api/db/entities.ts")!;
+    const entities = files.get("api/host/entities.ts")!;
     expect(entities).toContain("export class OAuditRecordRow {");
     expect(entities).toContain('  schema: "o",\n  tableName: "audit_records"');
     expect(entities).toContain('auditId: { type: "string", primary: true }');
@@ -708,23 +708,23 @@ describe("mikroorm — provenanced fields + audited ops (wave 3)", () => {
 
   it("rides a co-located <field>_provenance jsonb column on the aggregate Row + save projection", async () => {
     const { files } = await emit(AP_SRC);
-    const entities = files.get("api/db/entities.ts")!;
+    const entities = files.get("api/host/entities.ts")!;
     expect(entities).toContain(
-      'total_provenance!: import("../domain/provenance").ProvLineage | null;',
+      'total_provenance!: import("../kernel/provenance").ProvLineage | null;',
     );
     expect(entities).toContain(
       'total_provenance: { type: "json", columnType: "jsonb", nullable: true }',
     );
-    const repo = files.get("api/db/repositories/order-repository.ts")!;
+    const repo = files.get("api/o/order.repository.ts")!;
     expect(repo).toContain("total_provenance: aggregate.total_provenance");
     expect(repo).toContain("total_provenance: row.total_provenance ?? null");
   });
 
   it("runs the history flush on the EntityManager (db.transactional + em.insert), not drizzle", async () => {
     const { files } = await emit(AP_SRC);
-    const routes = files.get("api/http/order.routes.ts")!;
+    const routes = files.get("api/a/order.routes.ts")!;
     expect(routes).toContain(
-      'import { auditRecordRowOf, provenanceRecordRowOf } from "../db/entities";',
+      'import { auditRecordRowOf, provenanceRecordRowOf } from "../host/entities";',
     );
     expect(routes).toContain('import type { EntityManager } from "@mikro-orm/postgresql";');
     expect(routes).toContain("db: EntityManager");
@@ -739,7 +739,7 @@ describe("mikroorm — provenanced fields + audited ops (wave 3)", () => {
 
   it("the transactional repo joins the ambient transaction (keepTransactionContext fork)", async () => {
     const { files } = await emit(AP_SRC);
-    const repo = files.get("api/db/repositories/order-repository.ts")!;
+    const repo = files.get("api/o/order.repository.ts")!;
     expect(repo).toContain("this.em.fork({ keepTransactionContext: true })");
   });
 });
@@ -788,7 +788,7 @@ describe("mikroorm — aggregate inheritance (wave 2)", () => {
 
   it("TPH emits native single-table inheritance: an abstract root with a discriminator + one subclass schema per concrete", async () => {
     const { files } = await emit(inh("sharedTable"));
-    const entities = files.get("api/db/entities.ts")!;
+    const entities = files.get("api/host/entities.ts")!;
     // The abstract base owns the single shared table and the discriminator…
     expect(entities).toContain('tableName: "payment_methods"');
     expect(entities).toContain("kind!: string;");
@@ -812,7 +812,7 @@ describe("mikroorm — aggregate inheritance (wave 2)", () => {
 
   it("TPH concrete repo reads/writes through its own Row; the ORM scopes it to its kind", async () => {
     const { files } = await emit(inh("sharedTable"));
-    const repo = files.get("api/db/repositories/creditCard-repository.ts")!;
+    const repo = files.get("api/o/creditCard.repository.ts")!;
     expect(repo).toContain("CreditCardRow");
     // No hand-written discriminator conjunct on a read…
     expect(repo).not.toContain('{ kind: "CreditCard" }');
@@ -826,7 +826,7 @@ describe("mikroorm — aggregate inheritance (wave 2)", () => {
     // discriminator hydrates each row as its subclass, and `id` orders the whole
     // hierarchy (the polymorphic-read contract, epic #3954).
     const { files } = await emit(inh("sharedTable"));
-    const reader = files.get("api/db/repositories/paymentMethod-repository.ts")!;
+    const reader = files.get("api/o/paymentMethod.repository.ts")!;
     expect(reader).toContain("class PaymentMethodRepository");
     expect(reader).toContain("new CreditCardRepository(em, events)");
     expect(reader).toContain('em.find(PaymentMethodRow, {}, { orderBy: { id: "asc" } })');
@@ -838,12 +838,12 @@ describe("mikroorm — aggregate inheritance (wave 2)", () => {
   it("TPC gives each concrete its own table + a delegating base reader", async () => {
     const { errors, files } = await emit(inh("ownTable"));
     expect(errors).toEqual([]);
-    const entities = files.get("api/db/entities.ts")!;
+    const entities = files.get("api/host/entities.ts")!;
     expect(entities).toContain('tableName: "credit_cards"');
     expect(entities).toContain('tableName: "bank_accounts"');
     // TPC concrete tables carry the merged base fields.
     expect(entities).toContain("holderName!: string;");
-    const reader = files.get("api/db/repositories/paymentMethod-repository.ts")!;
+    const reader = files.get("api/o/paymentMethod.repository.ts")!;
     expect(reader).toContain("new CreditCardRepository(db, events)");
     expect(reader).toContain("this.creditCardRepo.all()");
     expect(reader).toContain("results.flat()");
@@ -886,7 +886,7 @@ describe("mikroorm — contained entity parts (wave 2)", () => {
 
   it("emits a parent-scoped child Row per part (VO fields flattened)", async () => {
     const { files } = await emit(CONTAINS_SRC);
-    const entities = files.get("api/db/entities.ts")!;
+    const entities = files.get("api/host/entities.ts")!;
     expect(entities).toContain("export class AddressRow");
     expect(entities).toContain("export class OrderLineRow");
     expect(entities).toContain('tableName: "order_lines"');
@@ -896,7 +896,7 @@ describe("mikroorm — contained entity parts (wave 2)", () => {
 
   it("bulk-loads parts by parent on reads and diff-syncs them on save", async () => {
     const { files } = await emit(CONTAINS_SRC);
-    const repo = files.get("api/db/repositories/order-repository.ts")!;
+    const repo = files.get("api/o/order.repository.ts")!;
     // Collection containment → ByParent map on the array reads.
     expect(repo).toContain("const linesByParent = new Map<string, OrderLine[]>();");
     expect(repo).toContain("em.find(OrderLineRow, { parentId: { $in: rootIds } }");
@@ -937,7 +937,7 @@ describe("mikroorm — contained entity parts (wave 2)", () => {
 
   it("emits a child Row per nested part, keyed by its DIRECT parent", async () => {
     const { files } = await emit(NESTED_SRC);
-    const entities = files.get("api/db/entities.ts")!;
+    const entities = files.get("api/host/entities.ts")!;
     expect(entities).toContain("export class BoxRow");
     expect(entities).toContain("export class ItemRow");
     expect(entities).toContain('tableName: "boxes"');
@@ -946,7 +946,7 @@ describe("mikroorm — contained entity parts (wave 2)", () => {
 
   it("recursively bulk-loads + hydrates the nested level keyed by the direct parent", async () => {
     const { files } = await emit(NESTED_SRC);
-    const repo = files.get("api/db/repositories/order-repository.ts")!;
+    const repo = files.get("api/o/order.repository.ts")!;
     // Deepest-first bulk-load: Box rows, then Item rows scoped to the box ids.
     expect(repo).toContain("const itemsByParent = new Map<string, Item[]>();");
     expect(repo).toContain(
@@ -958,7 +958,7 @@ describe("mikroorm — contained entity parts (wave 2)", () => {
 
   it("recursively diff-syncs + cascade-deletes the nested level on save/delete", async () => {
     const { files } = await emit(NESTED_SRC);
-    const repo = files.get("api/db/repositories/order-repository.ts")!;
+    const repo = files.get("api/o/order.repository.ts")!;
     // Save recurses into box.items, stamping the nested FK from tree position.
     expect(repo).toContain("for (const child of aggregate.boxes)");
     expect(repo).toContain("for (const child1 of child.items)");
@@ -1038,7 +1038,7 @@ describe("mikroorm — shape: embedded (wave 2)", () => {
 
   it("emits root columns + a jsonb containment column (typed unknown on the Row)", async () => {
     const { files } = await emit(EMB_SRC);
-    const entities = files.get("api/db/entities.ts")!;
+    const entities = files.get("api/host/entities.ts")!;
     expect(entities).toContain("owner!: string;");
     expect(entities).toContain("lines!: unknown;");
     expect(entities).toContain('lines: { type: "json", columnType: "jsonb" }');
@@ -1048,7 +1048,7 @@ describe("mikroorm — shape: embedded (wave 2)", () => {
 
   it("(de)serialises the containment through <part>ToDoc/<part>FromDoc", async () => {
     const { files } = await emit(EMB_SRC);
-    const repo = files.get("api/db/repositories/tagList-repository.ts")!;
+    const repo = files.get("api/o/tagList.repository.ts")!;
     expect(repo).toContain("type TagItemDoc = {");
     expect(repo).toContain("function tagItemToDoc");
     expect(repo).toContain("function tagItemFromDoc");
@@ -1105,7 +1105,7 @@ describe("mikroorm — shape: document (wave 3)", () => {
 
   it("collapses the aggregate to a single (id, data, row_version) jsonb Row — no child/pivot tables", async () => {
     const { files } = await emit(DOC_SRC);
-    const entities = files.get("api/db/entities.ts")!;
+    const entities = files.get("api/host/entities.ts")!;
     expect(entities).toContain("export class ArticleRow {");
     expect(entities).toContain('id: { type: "string", primary: true }');
     expect(entities).toContain('data: { type: "json", columnType: "jsonb" }');
@@ -1117,7 +1117,7 @@ describe("mikroorm — shape: document (wave 3)", () => {
 
   it("round-trips the whole tree through <agg>ToDoc/<agg>FromDoc on the EntityManager", async () => {
     const { files } = await emit(DOC_SRC);
-    const repo = files.get("api/db/repositories/article-repository.ts")!;
+    const repo = files.get("api/o/article.repository.ts")!;
     // Doc (de)serialisers recurse into the contained part.
     expect(repo).toContain("type ArticleDoc = {");
     expect(repo).toContain("type SectionDoc = {");
@@ -1141,7 +1141,7 @@ describe("mikroorm — shape: document (wave 3)", () => {
   // the id-ordered whole-table load.
   it("evaluates finds in-app over the rehydrated read model (blob fields aren't columns)", async () => {
     const { files } = await emit(DOC_SRC);
-    const repo = files.get("api/db/repositories/article-repository.ts")!;
+    const repo = files.get("api/o/article.repository.ts")!;
     // The whole-table read carries `orderBy: id` — without it the rows come
     // back in Postgres heap order, which MOVES a row when `update` rewrites
     // its tuple, so the same read answers a different order after an unrelated
@@ -1154,9 +1154,7 @@ describe("mikroorm — shape: document (wave 3)", () => {
     // The criterion read the routed handler makes
     // (`runFindAllByArticlesPopular(min, { limit: 1 })`) is a method the
     // repository has, filtering the rehydrated documents in-app.
-    expect(files.get("api/http/a-routes.ts")!).toContain(
-      "articles.runFindAllByArticlesPopular(min,",
-    );
+    expect(files.get("api/a/routes.ts")!).toContain("articles.runFindAllByArticlesPopular(min,");
     expect(repo).toContain("runFindAllByArticlesPopular(");
   });
 });
@@ -1190,12 +1188,12 @@ describe("mikroorm — server-managed access fields round-trip as columns", () =
     const { files, errors } = await emit(MANAGED_SRC);
     expect(errors).toEqual([]);
     // Each server-managed field is a real persisted column on the Row entity…
-    const entities = files.get("api/db/entities.ts")!;
+    const entities = files.get("api/host/entities.ts")!;
     expect(entities).toContain("apiKey!: string");
     expect(entities).toContain("note2!: string");
     expect(entities).toContain("pin!: string");
     // …and rides the save projection + hydrate seam.
-    const repo = files.get("api/db/repositories/order-repository.ts")!;
+    const repo = files.get("api/o/order.repository.ts")!;
     expect(repo).toContain("apiKey: aggregate.apiKey");
     expect(repo).toContain("apiKey: row.apiKey");
   });
@@ -1242,10 +1240,10 @@ describe("mikroorm — persist-time audit stamping", () => {
 
   it("emits the shared db/audit-stamp.ts helper (was drizzle-only)", async () => {
     const { files } = await emit(AUDIT_SRC);
-    const helper = files.get("api/db/audit-stamp.ts")!;
+    const helper = files.get("api/platform/audit-stamp.ts")!;
     expect(helper).toBeDefined();
     // Adapter-agnostic principal source.
-    expect(helper).toContain('import { requestContext } from "../obs/als";');
+    expect(helper).toContain('import { requestContext } from "./obs/als";');
     expect(helper).toContain("export function stampInsertOrder");
     expect(helper).toContain("const actorId = ctx?.actorId ??");
     expect(helper).toContain("createdBy: actorId");
@@ -1253,8 +1251,10 @@ describe("mikroorm — persist-time audit stamping", () => {
 
   it("the mikro versioned save wraps insert in stampInsert and the CAS update in stampUpdate (M-T3.4)", async () => {
     const { files } = await emit(AUDIT_SRC);
-    const repo = files.get("api/db/repositories/order-repository.ts")!;
-    expect(repo).toContain('import { stampInsertOrder, stampUpdateOrder } from "../audit-stamp";');
+    const repo = files.get("api/o/order.repository.ts")!;
+    expect(repo).toContain(
+      'import { stampInsertOrder, stampUpdateOrder } from "../platform/audit-stamp";',
+    );
     // Default-on versioning turns the blind upsert into a guarded write: the
     // create branch stamps + seeds version 1; the update branch is a version-CAS
     // `nativeUpdate` whose `stampUpdate` only touches updatedAt/updatedBy, so the
@@ -1269,7 +1269,7 @@ describe("mikroorm — persist-time audit stamping", () => {
 
   it("a non-audited versioned mikro aggregate emits the guarded save without stamping (M-T3.4)", async () => {
     const { files } = await emit(sys("mikroorm"));
-    const repo = files.get("api/db/repositories/order-repository.ts")!;
+    const repo = files.get("api/o/order.repository.ts")!;
     expect(repo).toContain("await em.insert(OrderRow,");
     expect(repo).toContain("await em.nativeUpdate(OrderRow,");
     expect(repo).toContain('throw new ConcurrencyError("Order",');
@@ -1321,11 +1321,11 @@ describe("mikroorm — event-sourced intersections (in-memory fold)", () => {
     const { files } = await emit(ES_ASSOC_SRC);
     // The ES aggregate contributes no state / pivot table — only the shared
     // per-context event-log Row.
-    const entities = files.get("api/db/entities.ts")!;
+    const entities = files.get("api/host/entities.ts")!;
     expect(entities).not.toContain("SquadRosterRow");
     expect(entities).not.toContain('tableName: "squad_roster"');
     expect(entities).toContain("export class OEventRow");
-    const repo = files.get("api/db/repositories/squad-repository.ts")!;
+    const repo = files.get("api/o/squad.repository.ts")!;
     // Reconstructed purely from the folded stream…
     expect(repo).toContain("Squad._fromEvents(");
     // …and never touches a pivot table (no nativeDelete / insert of join rows).
@@ -1369,15 +1369,15 @@ describe("mikroorm — event-sourced intersections (in-memory fold)", () => {
   it("folds the nested parts in-memory (no child Row tables) and imports the part classes for toWire", async () => {
     const { files } = await emit(ES_PARTS_SRC);
     // No relational child tables for the folded containment tree.
-    const entities = files.get("api/db/entities.ts")!;
+    const entities = files.get("api/host/entities.ts")!;
     expect(entities).not.toContain("BoxRow");
     expect(entities).not.toContain("ItemRow");
     expect(entities).toContain("export class OEventRow");
-    const repo = files.get("api/db/repositories/order-repository.ts")!;
+    const repo = files.get("api/o/order.repository.ts")!;
     expect(repo).toContain("Order._fromEvents(");
     // toWire projects the part shapes, so the part classes must be in scope
     // even though the event store never touches a child table.
-    expect(repo).toContain('import { Order, Box, Item } from "../../domain/order";');
+    expect(repo).toContain('import { Order, Box, Item } from "./order";');
     // No containment child-table plumbing (bulk-load maps / diff-sync upserts).
     expect(repo).not.toContain("ByParent");
     expect(repo).not.toContain("parentId");
@@ -1420,7 +1420,7 @@ describe("mikroorm — shape: embedded + Id[] reference collections (fold)", () 
 
   it("folds the reference collection into a jsonb id-string array on the root Row (no pivot table)", async () => {
     const { files } = await emit(EMB_ASSOC_SRC);
-    const entities = files.get("api/db/entities.ts")!;
+    const entities = files.get("api/host/entities.ts")!;
     // The `Id[]` field is a jsonb column on the embedded root Row…
     expect(entities).toContain('roster: { type: "json", columnType: "jsonb" }');
     expect(entities).toContain("roster!: string[];");
@@ -1433,7 +1433,7 @@ describe("mikroorm — shape: embedded + Id[] reference collections (fold)", () 
 
   it("folds the id-string array on save and re-brands it on read", async () => {
     const { files } = await emit(EMB_ASSOC_SRC);
-    const repo = files.get("api/db/repositories/team-repository.ts")!;
+    const repo = files.get("api/o/team.repository.ts")!;
     // Save: the id[] serialises to a plain string array on the root row.
     expect(repo).toContain("roster: aggregate.roster.map((x) => x as string)");
     // Read: the jsonb array re-brands to the target id (a bare `<field>` local
@@ -1494,7 +1494,7 @@ describe("mikroorm — aggregate-inheritance participant + contained parts", () 
 
   it("TPH emits child Row tables for the concrete's nested parts (FK the shared base row)", async () => {
     const { files } = await emit(inhParts("sharedTable"));
-    const entities = files.get("api/db/entities.ts")!;
+    const entities = files.get("api/host/entities.ts")!;
     // The shared base table + a child table per contained part.
     expect(entities).toContain('tableName: "payment_methods"');
     expect(entities).toContain("export class ChargeRow");
@@ -1502,7 +1502,7 @@ describe("mikroorm — aggregate-inheritance participant + contained parts", () 
     // The concrete is a subclass schema of the shared table's root (its columns
     // live in that one table; it owns no table of its own).
     expect(entities).toContain("class CreditCardRow extends PaymentMethodRow");
-    const repo = files.get("api/db/repositories/creditCard-repository.ts")!;
+    const repo = files.get("api/o/creditCard.repository.ts")!;
     // The repo reads/writes through the concrete's Row; the ORM scopes it to its
     // `kind`, which is only stamped on a write…
     expect(repo).toContain("CreditCardRow");
@@ -1520,7 +1520,7 @@ describe("mikroorm — aggregate-inheritance participant + contained parts", () 
 
   it("TPC emits the concrete's own table + child Row tables for its nested parts", async () => {
     const { files } = await emit(inhParts("ownTable"));
-    const entities = files.get("api/db/entities.ts")!;
+    const entities = files.get("api/host/entities.ts")!;
     // Each concrete owns its table; the parts FK the concrete's own row.
     expect(entities).toContain('tableName: "credit_cards"');
     expect(entities).toContain("export class ChargeRow");
@@ -1642,7 +1642,7 @@ describe("mikroorm — workflow (saga) correlation store is persistence-neutral"
   it("emits a MikroORM Row entity for the workflow correlation table", async () => {
     const { files, errors } = await emit(SAGA_SRC);
     expect(errors).toEqual([]);
-    const entities = files.get("api/db/entities.ts")!;
+    const entities = files.get("api/host/entities.ts")!;
     expect(entities).toContain("export class OrderFulfillmentRow {");
     expect(entities).toContain('tableName: "order_fulfillments"');
     expect(entities).toContain('orderId: { type: "string", primary: true }');
@@ -1651,21 +1651,21 @@ describe("mikroorm — workflow (saga) correlation store is persistence-neutral"
 
   it("workflows.ts uses the EntityManager, never drizzle-orm", async () => {
     const { files } = await emit(SAGA_SRC);
-    const wf = files.get("api/http/workflows.ts")!;
+    const wf = files.get("api/host/workflows.ts")!;
     // No drizzle imports/operators/schema handle leak (the boot-crash cause).
     expect(wf).not.toContain("drizzle-orm");
     expect(wf).not.toContain("NodePgDatabase");
     expect(wf).not.toMatch(/\bschema\./);
     // The correlation store runs on the EntityManager + Row entity.
     expect(wf).toContain('import { EntityManager } from "@mikro-orm/postgresql";');
-    expect(wf).toContain('import { OrderFulfillmentRow } from "../db/entities";');
+    expect(wf).toContain('import { OrderFulfillmentRow } from "./entities";');
     expect(wf).toContain("await db.findOne(OrderFulfillmentRow, { orderId: key });");
     expect(wf).toContain("await db.upsert(OrderFulfillmentRow, state);");
   });
 
   it("createApp defaults events to the in-process dispatcher (saga cascade fires)", async () => {
     const { files } = await emit(SAGA_SRC);
-    const httpIndex = files.get("api/http/index.ts")!;
+    const httpIndex = files.get("api/host/app.ts")!;
     expect(httpIndex).toContain(
       'import { createInProcessDispatcher, workflowsRoutes } from "./workflows";',
     );
@@ -1767,10 +1767,10 @@ describe("mikroorm — a `mask unless` repository imports the User its signature
   it.each(CASES)("%s", async (_label, src) => {
     const { files, errors } = await emit(src);
     expect(errors).toEqual([]);
-    const repo = files.get("api/db/repositories/doc-repository.ts")!;
+    const repo = files.get("api/o/doc.repository.ts")!;
     // The method whose signature names `User` — if this stops being emitted the
     // assertion below would pass vacuously, so pin it first.
     expect(repo).toContain("toWireMasked(root: Doc, currentUser: User | null)");
-    expect(repo).toContain('import type { User } from "../../auth/user-types";');
+    expect(repo).toContain('import type { User } from "../platform/auth/user-types";');
   });
 });

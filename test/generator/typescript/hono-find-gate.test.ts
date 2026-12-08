@@ -37,10 +37,10 @@ async function routesFile(readClause: string): Promise<string> {
     expect(path, `${suffix} not emitted`).toBeDefined();
     return files.get(path!)!;
   };
-  const route = file("http/api-routes.ts");
+  const route = file("api/routes.ts");
   expect(route).toContain('path: "/tickets/by_subject",');
   expect(route).toContain("dispatchGetTicketBySubjectQuery(db, events, query");
-  const dispatch = file("http/tickets-dispatch.ts");
+  const dispatch = file("tickets/dispatch.ts");
   if (readClause.includes("currentUser")) {
     expect(route).toContain('.get("currentUser")');
   }
@@ -65,7 +65,9 @@ describe("Hono single-row read requires gate", () => {
   // the gate reads it — or the project does not type-check.
   it("binds currentUser from the request before the gate reads it", async () => {
     const rf = await routesFile('requires currentUser.role == "agent" ');
-    expect(rf).toContain('const currentUser = __currentUser as import("../auth/user-types").User;');
+    expect(rf).toContain(
+      'const currentUser = __currentUser as import("../platform/auth/user-types").User;',
+    );
     expect(rf).toContain(
       'if (!(currentUser.role === "agent")) throw new ForbiddenError("Forbidden: read Ticket requires currentUser.role == \\"agent\\"");',
     );

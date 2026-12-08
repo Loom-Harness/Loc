@@ -134,7 +134,7 @@ describe("direct-table projection — node (Hono/Drizzle)", () => {
     // The scope helper needs its import — an undefined name would not compile,
     // which is how a filter that is applied differs from one that is merely
     // rendered; the ambient accessor is imported by the helper module.
-    expect(f).toContain(`from "../db/read-scopes";`);
+    expect(f).toContain(`from "./read-scopes";`);
     // `ignoring *` drops the capability predicate for that read ONLY.
     expect(f).toContain("db.select({ total: count() }).from(schema.orders);");
   });
@@ -149,7 +149,7 @@ describe("direct-table projection — node (Hono/MikroORM)", () => {
     // the Order schema declares — a QueryBuilder is not filtered by itself.
     expect([...f.matchAll(/await qb\.applyFilters\(\{\}\);/g)].length).toBe(2);
     expect(f).not.toContain("isDeleted");
-    const entities = await fileContaining(softDeleteSystem(mikro), "db/entities");
+    const entities = await fileContaining(softDeleteSystem(mikro), "host/entities");
     expect(entities).toContain('"softDeletable": { name: "softDeletable"');
   });
 

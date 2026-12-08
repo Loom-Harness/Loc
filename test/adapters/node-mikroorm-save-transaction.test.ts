@@ -74,8 +74,8 @@ const DURABLE_CHANNEL_SYS = `
 
 async function saveMethod(shape: string): Promise<string> {
   const files = await generateSystemFiles(sys(shape));
-  const k = [...files.keys()].find((key) => key.endsWith("db/repositories/order-repository.ts"));
-  expect(k, "order-repository.ts not emitted").toBeDefined();
+  const k = [...files.keys()].find((key) => key.endsWith("/order.repository.ts"));
+  expect(k, "order.repository.ts not emitted").toBeDefined();
   const file = files.get(k!)!;
   const start = file.indexOf("  async save(");
   expect(start, "save() not emitted").toBeGreaterThanOrEqual(0);
@@ -160,7 +160,7 @@ describe("mikroorm relational save — the durable outbox row commits WITH the s
 
   it("the mikro outbox dispatcher exposes the transactional capture hook", async () => {
     const files = await generateSystemFiles(DURABLE_CHANNEL_SYS);
-    const k = [...files.keys()].find((key) => key.endsWith("http/workflows.ts"));
+    const k = [...files.keys()].find((key) => key.endsWith("host/workflows.ts"));
     expect(k, "workflows.ts not emitted").toBeDefined();
     const wf = files.get(k!)!;
     // The mikro half of the tier had ONLY the `dispatch` arm, so the repository's

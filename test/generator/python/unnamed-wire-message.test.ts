@@ -77,7 +77,7 @@ function find(fs: Map<string, string>, suffix: string): string {
  *  `message` clause, so each is a synthesized sentence or the derived default). */
 function nodeMessages(fs: Map<string, string>): Set<string> {
   const out = new Set<string>();
-  const src = find(fs, "http/customer.routes.ts");
+  const src = find(fs, "/customer.routes.ts");
   for (const m of src.matchAll(/message: ("(?:[^"\\]|\\.)*")/g)) {
     out.add(JSON.parse(m[1]!) as string);
   }

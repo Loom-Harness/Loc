@@ -151,7 +151,9 @@ describe("`sql before` ordering (B-20)", () => {
     for (const [backend, files] of Object.entries(outputs)) {
       const paths = [...files.keys()].filter(
         (p) =>
-          !/db\/migrate(-cli)?\.ts$|\.json$|\.conf$|(Context|Deployable)Migrations\.cs$/.test(p),
+          !/platform\/migrate(-cli)?\.ts$|\.json$|\.conf$|(Context|Deployable)Migrations\.cs$/.test(
+            p,
+          ),
       );
       paths.sort(backend === "flyway" ? byFlyway : undefined);
       const applied = paths.map((p) => files.get(p)!).join("\n");

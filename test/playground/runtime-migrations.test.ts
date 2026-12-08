@@ -22,7 +22,7 @@ import { generateSystemFiles } from "../_helpers/generate.js";
 
 // The playground's runtime database evolves only by the recorded migration
 // chain.  `migrationPlan` (build worker) renders the chain to the SQL the
-// generated Hono backend's `db/migrations/` carries; `migrateChain` (runtime
+// generated Hono backend's `migrations/` carries; `migrateChain` (runtime
 // worker) applies the units after the head `__loom.schema_meta` records, and
 // writes nothing while the model has unrecorded changes.  The real-PGlite leg
 // of the same path is `web/scripts/smoke-runtime.mjs`.
@@ -166,10 +166,8 @@ describe("migrationPlan — what a boot may do to the database", () => {
     });
     // The playground applies one stream; the backend lays the same files out
     // in its one context chain's folder.
-    const dir = "api/db/migrations/contexts/Sales";
-    const emitted = [...files.keys()]
-      .filter((k) => /^api\/db\/migrations\/.*\.sql$/.test(k))
-      .sort();
+    const dir = "api/migrations/contexts/Sales";
+    const emitted = [...files.keys()].filter((k) => /^api\/migrations\/.*\.sql$/.test(k)).sort();
     expect(p.units.map((u) => `${dir}/${u.id}.sql`)).toEqual(emitted);
     for (const u of p.units) {
       const sql = files.get(`${dir}/${u.id}.sql`)!;

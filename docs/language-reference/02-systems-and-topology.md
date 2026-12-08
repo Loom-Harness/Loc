@@ -84,7 +84,7 @@ subdomain Sales {
 The qualifier is spelling only: the generated code is the same as for the declaration's own context.
 
 ```ts
-// node — d/domain/order.ts
+// node — d/<context>/order.ts
   private _customer: Ids.CustomerId;
 ```
 
@@ -119,7 +119,7 @@ subdomain Sales {
 `published` decides what another context may use; the generated code of the declaration is the same with or without it.
 
 ```ts
-// node — api/domain/events.ts
+// node — api/<context>/events.ts
 export interface OrderPlaced {
   readonly type: "OrderPlaced";
   readonly order: Ids.OrderId;
@@ -341,14 +341,13 @@ The on-disk shape is idiomatic per ecosystem — each backend lays its project o
 == node
 ```
 api_node/
-  index.ts  package.json  tsconfig.json  drizzle.config.ts  tsup.config.ts  Dockerfile
-  domain/            # aggregate classes, ids, value objects, events, repository ports
-  db/
-    schema.ts
-    migrations/      # drizzle SQL + meta
-    repositories/
-  http/              # Hono routes
-  lib/  obs/  certs/
+  package.json  tsconfig.json  drizzle.config.ts  tsup.config.ts  Dockerfile  certs/
+  migrations/        # drizzle SQL + meta, one chain per context
+  host/              # index.ts (entry), boot.ts, app.ts (mounts every api unit), pooled runtime
+  platform/          # problem details, migrate, obs/, auth/, lib/
+  kernel/            # errors, root-level value objects
+  orders/            # one folder per context: aggregates, ids, events, schema, repositories
+  sales-api/         # one folder per served api: its Hono routes
 ```
 == dotnet
 ```
@@ -849,7 +848,7 @@ const user: User = { ...homeUser, operatingOrg, operatingAncestors: await operat
 
 // db/audit-stamp.ts (generated)
 return { ...row, tenantId: currentUser.operatingOrg };
-// domain/account.ts — probe()
+// <context>/account.ts — probe()
 this._underOrg = (currentUser.operatingAncestors).includes(org);
 ```
 

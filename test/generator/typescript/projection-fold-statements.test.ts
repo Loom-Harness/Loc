@@ -92,8 +92,8 @@ async function filesFor(source: string, amount = "amount: int"): Promise<Map<str
 
 async function foldBody(source: string, amount = "amount: int"): Promise<string> {
   const files = await filesFor(source, amount);
-  const key = [...files.keys()].find((k) => k.endsWith("http/projections.ts"));
-  expect(key, "http/projections.ts not emitted").toBeDefined();
+  const key = [...files.keys()].find((k) => k.endsWith("host/projections.ts"));
+  expect(key, "host/projections.ts not emitted").toBeDefined();
   const src = files.get(key!)!;
   const start = src.indexOf("export async function foldOrderPlacedIntoOrderBook");
   expect(start, "fold handler not emitted").toBeGreaterThanOrEqual(0);
@@ -178,7 +178,7 @@ describe("node/Hono folded-projection body — every statement kind is emitted o
 
   it("the money fold pulls its own `decimal.js` import AND the package dep", async () => {
     const files = await filesFor(sys("total += e.amount", "total: money"), "amount: money");
-    const k = [...files.keys()].find((key) => key.endsWith("http/projections.ts"))!;
+    const k = [...files.keys()].find((key) => key.endsWith("host/projections.ts"))!;
     expect(files.get(k)!).toContain('import Decimal from "decimal.js";');
     // The dep must be DECLARED or the project is TS2307 on install:
     // `contextUsesMoney` scanned aggregates and value objects only, so a system

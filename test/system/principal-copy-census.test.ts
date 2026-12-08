@@ -85,15 +85,15 @@ describe("principalCopy census", () => {
 
   it("renders the plan's copy on node, and the actor and the origin read it", async () => {
     const files = await generateSystemFiles(MODEL);
-    const copy = files.get("api/auth/principal-copy.ts")!;
+    const copy = files.get("api/platform/auth/principal-copy.ts")!;
     expect(copy, "auth/principal-copy.ts").toBeDefined();
     const objects = [...copy.matchAll(/return \{\n([\s\S]*?)\n\s*\};/g)].map((m) =>
       [...m[1]!.matchAll(/^\s*(\w+):/gm)].map((k) => k[1]),
     );
     expect(objects).toEqual([[...PRINCIPAL_COPY_FIELDS], [...PRINCIPAL_COPY_FIELDS]]);
-    expect(files.get("api/audit/actor.ts")).toMatch(/principalCopy\(user\)/);
-    expect(files.get("api/auth/middleware.ts")).toMatch(/actor: principalCopy\(/);
-    for (const p of ["api/auth/principal-copy.ts", "api/audit/actor.ts"])
+    expect(files.get("api/platform/audit/actor.ts")).toMatch(/principalCopy\(user\)/);
+    expect(files.get("api/platform/auth/middleware.ts")).toMatch(/actor: principalCopy\(/);
+    for (const p of ["api/platform/auth/principal-copy.ts", "api/platform/audit/actor.ts"])
       expect(files.get(p), p).not.toMatch(/nickname/);
   });
 
@@ -102,7 +102,9 @@ describe("principalCopy census", () => {
   it("fills tenant_id and operating_org on every node audit insert", async () => {
     const files = await generateSystemFiles(MODEL);
     const inserts = [...files.entries()].flatMap(([p, src]) =>
-      p.startsWith("api/http/") ? (src.match(/auditId: [^,]+,[\s\S]*?parentId:/g) ?? []) : [],
+      p.startsWith("api/") && !p.startsWith("api/platform/")
+        ? (src.match(/auditId: [^,]+,[\s\S]*?parentId:/g) ?? [])
+        : [],
     );
     expectReach("audit inserts", inserts.length, 3);
     for (const ins of inserts) {

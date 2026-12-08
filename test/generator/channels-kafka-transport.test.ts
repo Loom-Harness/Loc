@@ -2,7 +2,7 @@
 // driver; per-backend fan-out rides later slices).
 //
 // A deployable that wires a kafka-bound channelSource via `channels:` gets:
-// the kafkajs driver in the generated `http/channels.ts` (one topic per
+// the kafkajs driver in the generated `host/channels.ts` (one topic per
 // channel address; partition key = `partitionkey` ?? envelope id so one
 // aggregate's events keep per-partition order; consumption ALWAYS rides
 // the deployable's consumer group — broadcast across deployables,
@@ -68,7 +68,7 @@ describe("kafka log transport (M-T4.4 slice 4)", () => {
   it("emits the kafkajs driver with the §4 topology on both wired deployables", async () => {
     const files = await generateSystemFiles(FIXTURE);
     for (const dep of ["sales_api", "ship_api"]) {
-      const mod = files.get(`${dep}/http/channels.ts`) ?? "";
+      const mod = files.get(`${dep}/host/channels.ts`) ?? "";
       expect(mod).toContain(
         'import { type Consumer, Kafka, logLevel, type Producer } from "kafkajs";',
       );
@@ -97,12 +97,12 @@ describe("kafka log transport (M-T4.4 slice 4)", () => {
     }
     // The consumer group is the deployable-suffixed address; the binding
     // carries the channel's declared partition-key field.
-    expect(files.get("ship_api/http/channels.ts")).toContain(
+    expect(files.get("ship_api/host/channels.ts")).toContain(
       'group: "acme.Orders.Lifecycle.shipApi", queue: false, key: "order", fromBeginning: false },',
     );
     // The new-group start offset rides the binding (D3); `retention: log`
     // keeps the latest — a fresh group does not replay the whole log.
-    const ship = files.get("ship_api/http/channels.ts") ?? "";
+    const ship = files.get("ship_api/host/channels.ts") ?? "";
     expect(ship).toContain(
       "await consumer.subscribe({ topic: address, fromBeginning: opts?.fromBeginning === true });",
     );
@@ -116,14 +116,14 @@ describe("kafka log transport (M-T4.4 slice 4)", () => {
         "retention: work",
       ),
     );
-    expect(files.get("ship_api/http/channels.ts")).toContain(
+    expect(files.get("ship_api/host/channels.ts")).toContain(
       'group: "acme.Orders.Lifecycle.shipApi", queue: true, key: "order", fromBeginning: true },',
     );
   });
 
   it("routes broadcast/log events through the outbox: tee defers, relay publishes with partitionkey", async () => {
     const files = await generateSystemFiles(FIXTURE);
-    const mod = files.get("sales_api/http/channels.ts") ?? "";
+    const mod = files.get("sales_api/host/channels.ts") ?? "";
     // `log` retention is durable — the §5 producer split applies.
     expect(mod).toContain("export const DURABLE_CHANNEL_ROUTING: Record<string, string> = {");
     expect(mod).toContain('  OrderPlaced: "acme.Orders.Lifecycle",');
@@ -136,7 +136,7 @@ describe("kafka log transport (M-T4.4 slice 4)", () => {
       "...(keyValue === undefined || keyValue === null ? {} : { partitionkey: String(keyValue) }),",
     );
     // Workflow-less durable producer still boots outbox + relay through the tee.
-    const index = files.get("sales_api/boot.ts") ?? "";
+    const index = files.get("sales_api/host/boot.ts") ?? "";
     expect(index).toContain(
       "startOutboxRelay(db, (handle) => channelPublishTee(channelTransports, ",
     );
@@ -163,7 +163,7 @@ describe("kafka log transport (M-T4.4 slice 4)", () => {
       .replace("retention: log", "retention: ephemeral")
       .replace(/\s*key: order/, "");
     const files = await generateSystemFiles(redisFixture);
-    const mod = files.get("sales_api/http/channels.ts") ?? "";
+    const mod = files.get("sales_api/host/channels.ts") ?? "";
     expect(mod).toContain("createRedisTransport");
     expect(mod).not.toContain("kafka");
     expect(mod).not.toContain("partitionkey");

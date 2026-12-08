@@ -218,13 +218,13 @@ describe("a value object declared in another context is DECLARED where it is use
 // are fine" held only for the module's CONTENT, not for reaching it.
 describe("the backends with a shared value-object module import it where it is used", () => {
   it("node: the consuming aggregate's domain module imports the VO class", async () => {
-    const payment = await emitted("api_node/domain/payment.ts");
+    const payment = await emitted("api_node/beta/payment.ts");
     expect(payment).toContain("paid: Money");
     expect(payment).toMatch(/import .*\bMoney\b.* from "\.\/value-objects"/);
   });
 
   it("node: the consuming aggregate's route module declares the VO schema", async () => {
-    const routes = await emitted("api_node/http/payment.routes.ts");
+    const routes = await emitted("api_node/right-api/payment.routes.ts");
     expect(routes).toContain("MoneySchema");
     expect(routes).toMatch(/const MoneySchema = z\.object\(/);
   });

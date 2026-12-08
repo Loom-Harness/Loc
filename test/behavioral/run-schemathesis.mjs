@@ -66,12 +66,12 @@ const CASES = [
 // Boot (mirrors run.mjs — PGlite in-process, plus a real listening port)
 // ---------------------------------------------------------------------------
 
-/** The one `platform: node` deployable dir: has both http/index.ts and db/schema.ts. */
+/** The one `platform: node` deployable dir: has both host/app.ts and host/schema.ts. */
 function findNodeDeployable(genDir) {
-  const hits = walk(genDir, (p) => p.endsWith("/http/index.ts")).map((p) =>
+  const hits = walk(genDir, (p) => p.endsWith("/host/app.ts")).map((p) =>
     resolve(p, "..", ".."),
   );
-  const dirs = [...new Set(hits)].filter((d) => existsSync(join(d, "db", "schema.ts")));
+  const dirs = [...new Set(hits)].filter((d) => existsSync(join(d, "host", "schema.ts")));
   if (dirs.length !== 1) {
     throw new Error(
       `expected exactly one node (Hono) deployable, found ${dirs.length}: ${dirs.join(", ")}`,
@@ -85,8 +85,8 @@ function findNodeDeployable(genDir) {
  *  the app cannot stay behind `app.fetch`. */
 function entrySource({ deplDir, authMode }) {
   const J = JSON.stringify;
-  // Same verifier re-registration run.mjs does: `createApp` (http/index.ts) does
-  // NOT register one — only the generated boot module (index.ts) does — so an
+  // Same verifier re-registration run.mjs does: `createApp` (host/app.ts) does
+  // NOT register one — only the generated boot module (host/index.ts) does — so an
   // `auth: required` deployable would throw "No user verifier is registered" on
   // the first request and every finding would collapse into that one 500.
   let authImport = "";
@@ -95,13 +95,13 @@ function entrySource({ deplDir, authMode }) {
     // The GENERATED registrar (#2548) — same reason as run.mjs: a hand-written
     // identity is one this backend never actually serves, and here it would
     // also mean fuzzing `/api/auth/me` against a shape the emitter never emits.
-    authImport = `import { registerDevStubVerifier } from ${J(join(deplDir, "auth", "dev-stub.ts"))};`;
+    authImport = `import { registerDevStubVerifier } from ${J(join(deplDir, "platform", "auth", "dev-stub.ts"))};`;
     authRegister = "registerDevStubVerifier(true);";
   }
   return `
 ${MIGRATOR_IMPORT}
-import { createApp } from ${J(join(deplDir, "http/index.ts"))};
-import * as schema from ${J(join(deplDir, "db/schema.ts"))};
+import { createApp } from ${J(join(deplDir, "host/app.ts"))};
+import * as schema from ${J(join(deplDir, "host/schema.ts"))};
 ${authImport}
 import { drizzle } from "drizzle-orm/pglite";
 import { PGlite } from "@electric-sql/pglite";
@@ -174,9 +174,9 @@ async function boot(c) {
     { stdio: "pipe" },
   );
   const deplDir = findNodeDeployable(genDir);
-  const authMode = existsSync(join(deplDir, "auth", "oidc.ts"))
+  const authMode = existsSync(join(deplDir, "platform", "auth", "oidc.ts"))
     ? "oidc"
-    : existsSync(join(deplDir, "auth", "verifier.ts"))
+    : existsSync(join(deplDir, "platform", "auth", "verifier.ts"))
       ? "devstub"
       : "none";
   if (authMode === "oidc") {

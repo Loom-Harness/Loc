@@ -95,19 +95,19 @@ describe("RS-39 — an empty request body is `{}`; a parameterless command's bod
 
   it("node: the normaliser is mounted app-wide; a zero-arg operation reads no body, a zero-arg workflow's is optional", async () => {
     const m = await files("node");
-    const problem = fileEndingWith(m, "http/problem-details.ts");
+    const problem = fileEndingWith(m, "platform/problem-details.ts");
     expect(problem).toContain("export const emptyBodyAsEmptyObject: MiddlewareHandler");
     // A 415 reads the same whichever layer raised it.
     expect(problem).toContain(`status === 415 ? ${JSON.stringify(UNSUPPORTED_MEDIA_TYPE_DETAIL)}`);
-    expect(fileEndingWith(m, "http/index.ts")).toContain('app.use("*", emptyBodyAsEmptyObject);');
+    expect(fileEndingWith(m, "host/app.ts")).toContain('app.use("*", emptyBodyAsEmptyObject);');
 
-    const routes = fileEndingWith(m, "http/order.routes.ts");
+    const routes = fileEndingWith(m, "/order.routes.ts");
     const bodies = routes.split("\n").filter((l) => l.includes("body: { content:"));
     const rename = bodies.find((l) => l.includes("RenameOrderRequest"));
     // `close` takes no parameter: no body schema, and no media-type guard.
     expect(bodies.find((l) => l.includes("CloseOrderRequest"))).toBeUndefined();
     expect(rename).not.toContain("required: false");
-    expect(lineWith(fileEndingWith(m, "http/workflows.ts"), "HousekeepingRequest } }")).toContain(
+    expect(lineWith(fileEndingWith(m, "host/workflows.ts"), "HousekeepingRequest } }")).toContain(
       "required: false",
     );
   });
@@ -201,18 +201,18 @@ describe("RS-39 — an empty request body is `{}`; a parameterless command's bod
 describe("RS-39 — an absent required field: one 422 everywhere; a create with no input is optional", () => {
   it("node: the hook answers the wirePolicy `<field> is required` sentence for an absent key; Ticket's create body is optional", async () => {
     const m = await files("node");
-    const problem = fileEndingWith(m, "http/problem-details.ts");
+    const problem = fileEndingWith(m, "platform/problem-details.ts");
     expect(problem).toContain("if (isMissing(result.data, issue)) {");
     expect(problem).toContain("message: missingFieldMessage(issue.path)");
     expect(problem).toContain(
       `return \`\${String(path[path.length - 1])} ${fieldSentenceSuffix("missing")}\`;`,
     );
-    expect(
-      lineWith(fileEndingWith(m, "http/ticket.routes.ts"), "CreateTicketRequest } }"),
-    ).toContain("required: false");
-    expect(
-      lineWith(fileEndingWith(m, "http/order.routes.ts"), "CreateOrderRequest } }"),
-    ).not.toContain("required: false");
+    expect(lineWith(fileEndingWith(m, "/ticket.routes.ts"), "CreateTicketRequest } }")).toContain(
+      "required: false",
+    );
+    expect(lineWith(fileEndingWith(m, "/order.routes.ts"), "CreateOrderRequest } }")).not.toContain(
+      "required: false",
+    );
   });
 
   it("python: pydantic's `missing` reads '<field> is required'; Ticket's create takes a defaulted body", async () => {

@@ -9,6 +9,7 @@ import type { Model } from "../../src/language/generated/ast.js";
 import { loadProjectFromVfs } from "../../web/src/build/project-loader.js";
 import { MemoryVfs } from "../../web/src/vfs/memory-vfs.js";
 import { generateSystemFilesFromLoom } from "../_helpers/generate.js";
+import { nodeFile } from "../_helpers/node-layout.js";
 
 function makeVfs(files: Record<string, string>): MemoryVfs {
   const vfs = new MemoryVfs();
@@ -206,12 +207,12 @@ describe("playground project loader (VFS-backed)", () => {
     const loom = enrichLoomModel(lowerProject(all.map((d) => d.parseResult?.value as Model)));
     const files = await generateSystemFilesFromLoom(loom);
 
-    // Money emitted into the deployable's value-objects bundle.
-    const vos = files.get("api/domain/value-objects.ts") ?? "";
+    // Money emitted into the deployable's kernel value objects.
+    const vos = nodeFile(files, "api/domain/value-objects.ts") ?? "";
     expect(vos).toContain("Money");
     // Product's routes reference Money via the shared bundle.
-    const routes = files.get("api/http/product.routes.ts") ?? "";
-    expect(routes).toContain('import { Money } from "../domain/value-objects"');
+    const routes = files.get("api/catalog-api/product.routes.ts") ?? "";
+    expect(routes).toContain('import { Money } from "../host/value-objects"');
   });
 
   it("re-generate replays through Langium's reset path (same URI, fresh AST)", async () => {

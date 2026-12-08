@@ -7,6 +7,7 @@
 
 import { describe, expect, it } from "vitest";
 import { generateBackendFiles } from "../../_helpers/generate.js";
+import { nodeFile } from "../../_helpers/node-layout.js";
 
 const SRC = `
   context Orders {
@@ -22,7 +23,7 @@ const SRC = `
 `;
 
 async function routes(): Promise<string> {
-  return (await generateBackendFiles(SRC, "node")).get("http/order.routes.ts")!;
+  return nodeFile(await generateBackendFiles(SRC, "node"), "http/order.routes.ts")!;
 }
 
 describe("hono routes — when canCommand gate", () => {
@@ -65,7 +66,7 @@ describe("hono routes — when canCommand gate", () => {
       `,
       "node",
     );
-    const r = files.get("http/plain.routes.ts")!;
+    const r = nodeFile(files, "http/plain.routes.ts")!;
     expect(r).not.toContain("DisallowedError(");
     expect(r).not.toContain("can_touch");
   });

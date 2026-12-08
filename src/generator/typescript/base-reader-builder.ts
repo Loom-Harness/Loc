@@ -47,6 +47,14 @@ import { tsImportSlot } from "../_imports/ts.js";
 import { camelId, DOMAIN_NAMES, opGetById, opList, SCHEMA_NAMES } from "../_symbols/plan.js";
 import { drizzleImportLine, stripStringLiterals } from "./drizzle-imports.js";
 import { rowClassOf } from "./emit/mikroorm-entities.js";
+import {
+  aggregateModule,
+  authModule,
+  barrel,
+  NODE_MODULES,
+  repositoryModule,
+  routesModule,
+} from "./layout.js";
 import { renderTsExpr } from "./render-expr.js";
 import { hydrateRootExpr } from "./repository-find-hydrate.js";
 import {
@@ -70,7 +78,9 @@ export function buildBaseUnionFile(
   concretes: EnrichedAggregateIR[],
   layout: "sharedTable" | "ownTable" = "sharedTable",
 ): string {
-  const imports = concretes.map((c) => `import type { ${c.name} } from "./${N.stem(c.name)}";`);
+  const imports = concretes.map(
+    (c) => `import type { ${c.name} } from "${aggregateModule(c.name)}";`,
+  );
   const discriminatorNote =
     layout === "sharedTable"
       ? "// (discriminated by the shared table's `kind` column at the data layer)."
@@ -229,24 +239,24 @@ export function buildBaseReaderFile(
     ...derivedImports(fullBody, [{ from: "drizzle-orm/node-postgres", types: ["NodePgDatabase"] }]),
     drizzleImportLine(body),
     ...derivedImports(fullBody, [
-      { from: "../schema", namespace: "schema" },
-      { from: "../read-scopes", values: [drizzleScopeFnName(base)] },
-      { from: "../../domain/events", types: ["DomainEventDispatcher"] },
+      { from: barrel("schema"), namespace: "schema" },
+      { from: barrel("read-scopes"), values: [drizzleScopeFnName(base)] },
+      { from: barrel("events"), types: ["DomainEventDispatcher"] },
     ]),
-    tsImportSlot("~/auth/user-types"),
+    tsImportSlot(authModule("user-types")),
     ...derivedImports(fullBody, [
-      { from: "../../domain/ids", namespace: "Ids" },
-      ...concretes.map((c) => ({ from: `../../domain/${N.stem(c.name)}`, values: [c.name] })),
+      { from: barrel("ids"), namespace: "Ids" },
+      ...concretes.map((c) => ({ from: `${aggregateModule(c.name)}`, values: [c.name] })),
       {
-        from: "../../domain/value-objects",
+        from: barrel("value-objects"),
         values: voOrEnum.filter(isValueUsed),
         types: voOrEnum.filter((n) => !isValueUsed(n)),
       },
       ...concretes.map((c) => ({
-        from: `./${N.stem(c.name)}-repository`,
+        from: `${repositoryModule(c.name)}`,
         values: [repoCtor(c.name)],
       })),
-      { from: `../../domain/${N.stem(base.name)}`, types: [base.name] },
+      { from: `${aggregateModule(base.name)}`, types: [base.name] },
     ]),
     "",
     fullBody,
@@ -339,18 +349,18 @@ export function buildTpcBaseReaderFile(
       mikro
         ? { from: "@mikro-orm/postgresql", values: ["EntityManager"] }
         : { from: "drizzle-orm/node-postgres", types: ["NodePgDatabase"] },
-      ...(mikro ? [] : [{ from: "../schema", namespace: "schema" }]),
-      { from: "../../domain/events", types: ["DomainEventDispatcher"] },
+      ...(mikro ? [] : [{ from: barrel("schema"), namespace: "schema" }]),
+      { from: barrel("events"), types: ["DomainEventDispatcher"] },
     ]),
-    tsImportSlot("~/auth/user-types"),
+    tsImportSlot(authModule("user-types")),
     ...derivedImports(body, [
-      { from: "../../domain/ids", namespace: "Ids" },
-      ...concretes.map((c) => ({ from: `../../domain/${N.stem(c.name)}`, values: [c.name] })),
+      { from: barrel("ids"), namespace: "Ids" },
+      ...concretes.map((c) => ({ from: `${aggregateModule(c.name)}`, values: [c.name] })),
       ...concretes.map((c) => ({
-        from: `./${N.stem(c.name)}-repository`,
+        from: `${repositoryModule(c.name)}`,
         values: [repoCtor(c.name)],
       })),
-      { from: `../../domain/${N.stem(base.name)}`, types: [base.name] },
+      { from: `${aggregateModule(base.name)}`, types: [base.name] },
     ]),
     "",
     body,
@@ -455,26 +465,26 @@ export function buildMikroBaseReaderFile(
     ...derivedImports(body, [
       { from: "@mikro-orm/postgresql", values: ["EntityManager"] },
       {
-        from: "../entities",
+        from: barrel("entities"),
         values: [rootRow],
         types: concretes.map((c) => rowClassOf(c.name)),
       },
-      { from: "../../domain/events", types: ["DomainEventDispatcher"] },
+      { from: barrel("events"), types: ["DomainEventDispatcher"] },
     ]),
-    tsImportSlot("~/auth/user-types"),
+    tsImportSlot(authModule("user-types")),
     ...derivedImports(body, [
-      { from: "../../domain/ids", namespace: "Ids" },
-      ...concretes.map((c) => ({ from: `../../domain/${N.stem(c.name)}`, values: [c.name] })),
+      { from: barrel("ids"), namespace: "Ids" },
+      ...concretes.map((c) => ({ from: `${aggregateModule(c.name)}`, values: [c.name] })),
       {
-        from: "../../domain/value-objects",
+        from: barrel("value-objects"),
         values: voOrEnum.filter(isValueUsed),
         types: voOrEnum.filter((n) => !isValueUsed(n)),
       },
       ...concretes.map((c) => ({
-        from: `./${N.stem(c.name)}-repository`,
+        from: `${repositoryModule(c.name)}`,
         values: [repoCtor(c.name)],
       })),
-      { from: `../../domain/${N.stem(base.name)}`, types: [base.name] },
+      { from: `${aggregateModule(base.name)}`, types: [base.name] },
     ]),
     "",
     body,
@@ -551,12 +561,12 @@ export function buildBaseRoutesFile(
     "// Auto-generated.  Do not edit by hand.",
     ...derivedImports(body, [
       { from: "@hono/zod-openapi", values: ["OpenAPIHono", "createRoute", "z"] },
-      { from: "./problem-details", values: ["ProblemDetails", "UuidString", "newApp"] },
-      { from: `../db/repositories/${N.stem(B)}-repository`, types: [`${B}Repository`] },
-      { from: "../domain/ids", namespace: "Ids" },
-      { from: "../domain/errors", values: ["AggregateNotFoundError", "ForbiddenError"] },
+      { from: NODE_MODULES.problemDetails, values: ["ProblemDetails", "UuidString", "newApp"] },
+      { from: `${repositoryModule(B)}`, types: [`${B}Repository`] },
+      { from: barrel("ids"), namespace: "Ids" },
+      { from: NODE_MODULES.errors, values: ["AggregateNotFoundError", "ForbiddenError"] },
       ...read.variants.map((v) => ({
-        from: `./${N.stem(v.aggregate)}.routes`,
+        from: `${routesModule(v.aggregate)}`,
         values: [`${v.aggregate}Response`],
       })),
     ]),
@@ -570,8 +580,8 @@ export function buildBaseRoutesFile(
  *  reader. */
 export function baseRoutesImports(base: EnrichedAggregateIR): string[] {
   return [
-    `import { ${N.stem(base.name)}Routes } from "./${N.stem(base.name)}.routes";`,
-    `import { ${base.name}Repository } from "../db/repositories/${N.stem(base.name)}-repository";`,
+    `import { ${N.stem(base.name)}Routes } from "${routesModule(base.name)}";`,
+    `import { ${base.name}Repository } from "${repositoryModule(base.name)}";`,
   ];
 }
 
@@ -585,7 +595,7 @@ function baseReadHandlerHead(
 ): string[] {
   if (gates.length === 0 && masked.size === 0) return [];
   return [
-    `${pad}const currentUser = (c as unknown as { get(k: "currentUser"): import("../auth/user-types").User | undefined }).get("currentUser") ?? null;`,
+    `${pad}const currentUser = (c as unknown as { get(k: "currentUser"): import("${authModule("user-types")}").User | undefined }).get("currentUser") ?? null;`,
     ...gates.map(
       (g) =>
         `${pad}if (!currentUser || !(${renderTsExpr(ladderPredicates(findLadder(g.find))[0])})) throw new ${T.ForbiddenError}(${JSON.stringify(`Forbidden: find ${g.find.name}`)});`,

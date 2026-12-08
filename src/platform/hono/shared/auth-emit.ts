@@ -11,6 +11,7 @@ import {
 import { devStubIdExpr } from "../../../generator/_auth/dev-stub-id.js";
 import { renderHonoStoreLogCall } from "../../../generator/_obs/render-hono.js";
 import { renderPrincipalCopyModule } from "../../../generator/typescript/emit/audit-history.js";
+import { authFile, authModule, barrel, obsModule } from "../../../generator/typescript/layout.js";
 import { renderTsType } from "../../../generator/typescript/render-expr.js";
 import { accessRecord } from "../../../ir/plan/access-record.js";
 import { membershipAdmitsSwitch, membershipRole } from "../../../ir/plan/membership-role.js";
@@ -92,14 +93,14 @@ export function emitAuthFiles(
   // the operating scope (a `tenantOwned` floor does).  Otherwise the header is
   // never consulted and the principal is exactly the declared claims.
   const plan = orgContextPlan(sys, hostedContextNames);
-  out.set("auth/user-types.ts", renderUserTypes(sys.user, plan, membership));
-  out.set("auth/verifier.ts", renderVerifier());
-  out.set("auth/principal-copy.ts", renderPrincipalCopyModule(principalCopy(sys) ?? []));
+  out.set(authFile("user-types"), renderUserTypes(sys.user, plan, membership));
+  out.set(authFile("verifier"), renderVerifier());
+  out.set(authFile("principal-copy"), renderPrincipalCopyModule(principalCopy(sys) ?? []));
   // The switch outside the caller's top org records itself where the registry
   // is hosted (the access record lives in the registry's context).
   const recordsAccess = plan.registry !== undefined && accessRecord(sys) !== undefined;
   out.set(
-    "auth/middleware.ts",
+    authFile("middleware"),
     renderMiddleware(
       sys.user,
       !!oidc,
@@ -112,13 +113,13 @@ export function emitAuthFiles(
       membershipAdmitsSwitch(sys, hostedContextNames) !== undefined,
     ),
   );
-  out.set("auth/openapi-security.ts", renderOpenApiSecurity(!!oidc, plan.gate));
+  out.set(authFile("openapi-security"), renderOpenApiSecurity(!!oidc, plan.gate));
   // The session routes (always `/auth/me`, plus the OIDC redirect handshake
   // when an `auth { oidc }` block is present) are emitted whenever a
   // backend has auth — the frontend `auth: ui` guard probes `/auth/me`,
   // which works for both the OIDC verifier and the dev stub.
-  out.set("auth/handshake.ts", renderHandshake(sys.user, oidc, membership));
-  if (oidc) out.set("auth/oidc.ts", renderOidcVerifier(sys.user, oidc));
+  out.set(authFile("handshake"), renderHandshake(sys.user, oidc, membership));
+  if (oidc) out.set(authFile("oidc"), renderOidcVerifier(sys.user, oidc));
   // The dev stub gets its own module for the same reason the OIDC verifier
   // does: anything that boots this project WITHOUT running `index.ts` — the
   // behavioural harness and the playground preview boot `createApp` directly —
@@ -133,7 +134,7 @@ export function emitAuthFiles(
   // stub instead.  `index.ts` registers ONLY the OIDC verifier in that case,
   // so the stub is inert in every real run — the compose stack's bundled dev
   // IdP is what local testing signs in with.
-  out.set("auth/dev-stub.ts", renderDevStubVerifier(sys.user, !!oidc));
+  out.set(authFile("dev-stub"), renderDevStubVerifier(sys.user, !!oidc));
 }
 
 /** `auth/openapi-security.ts` — what the served OpenAPI document says about
@@ -163,7 +164,7 @@ function renderOpenApiSecurity(oidc: boolean, orgContext: boolean): string {
 }`;
   const requirement = oidc ? `[{ bearerAuth: [] }, { sessionCookie: [] }]` : `[{ bearerAuth: [] }]`;
   return `// Auto-generated.
-import { ANONYMOUS_ROUTES } from "./middleware";
+import { ANONYMOUS_ROUTES } from "${authModule("middleware")}";
 
 type Operation = {
   security?: unknown;
@@ -281,8 +282,8 @@ function renderDevStubVerifier(user: UserIR, oidc: boolean): string {
  *  JWT-decoding implementation, or declare an \`auth { oidc { … } }\` block to
  *  get the generated OIDC verifier instead.`;
   return `// Auto-generated.
-${idsImport(user).join("\n")}import type { UserClaims } from "./user-types";
-import { registerUserVerifier } from "./verifier";
+${idsImport(user).join("\n")}import type { UserClaims } from "${authModule("user-types")}";
+import { registerUserVerifier } from "${authModule("verifier")}";
 
 /** Register the DEV-STUB verifier.  \`enabled\` (\`bootApp\` passes it from
  *  ${DEV_AUTH_ENV}=1 or the host's \`verifier: "dev-stub"\`): accept every request
@@ -384,7 +385,7 @@ function envOverridableExpr(envVar: string, v: AuthValueIR | undefined): string 
  *  id-typed, so the common shape keeps its current byte-for-byte output. */
 function idsImport(user: UserIR, ancestors = false): string[] {
   return claimsReferenceIds(user.fields) || ancestors
-    ? ['import * as Ids from "../domain/ids";', ""]
+    ? [`import * as Ids from "${barrel("ids")}";`, ""]
     : [];
 }
 
@@ -393,7 +394,7 @@ function idsImport(user: UserIR, ancestors = false): string[] {
 function enumsImport(user: UserIR): string[] {
   const names = claimEnumNames(user.fields);
   if (names.length === 0) return [];
-  return [`import type { ${names.join(", ")} } from "../domain/value-objects";`, ""];
+  return [`import type { ${names.join(", ")} } from "${barrel("value-objects")}";`, ""];
 }
 
 function renderUserTypes(user: UserIR, plan: OrgContextPlan, membership: boolean): string {
@@ -457,7 +458,7 @@ function renderUserTypes(user: UserIR, plan: OrgContextPlan, membership: boolean
     lines(
       "// Auto-generated.",
       "// User-claim shape decoded from the inbound JWT.  The verifier",
-      "// hook (auth/verifier.ts) returns `UserClaims`; the auth middleware",
+      "// hook (platform/auth/verifier.ts) returns `UserClaims`; the auth middleware",
       "// derives the request principal `User` from it.  Downstream route",
       "// handlers / workflow handlers reference `User` via the magic",
       "// `currentUser` identifier.",
@@ -474,7 +475,7 @@ function renderUserTypes(user: UserIR, plan: OrgContextPlan, membership: boolean
 
 function renderVerifier(): string {
   return `// Auto-generated.
-import type { UserClaims } from "./user-types";
+import type { UserClaims } from "${authModule("user-types")}";
 
 /** Verifier hook the user implements: decode the inbound request's
  *  JWT, return the populated claim shape on success, return null (or
@@ -859,11 +860,11 @@ import { randomUUID } from "node:crypto";
 import type { Context } from "hono";
 import { createMiddleware } from "hono/factory";
 import { matchedRoutes } from "hono/route";
-import { ${orgContext ? "requestContext, requestContextStore, requestLog" : "requestContext, requestContextStore"} } from "../obs/als";
-import { baseLogger } from "../obs/log";
-${oidc ? "" : 'import { MalformedDevClaimsError } from "./dev-stub";\n'}import { principalCopy } from "./principal-copy";
-import type { User, UserClaims } from "./user-types";
-import { verifyUserOrThrow } from "./verifier";
+import { ${orgContext ? "requestContext, requestContextStore, requestLog" : "requestContext, requestContextStore"} } from "${obsModule("als")}";
+import { baseLogger } from "${obsModule("log")}";
+${oidc ? "" : `import { MalformedDevClaimsError } from "${authModule("dev-stub")}";\n`}import { principalCopy } from "${authModule("principal-copy")}";
+import type { User, UserClaims } from "${authModule("user-types")}";
+import { verifyUserOrThrow } from "${authModule("verifier")}";
 
 /** The routes the middleware lets through without sign-in, as \`METHOD /path\`
  *  in the OpenAPI spelling; the served OpenAPI document marks every other
@@ -1272,9 +1273,9 @@ function claimList(value: unknown, format: ClaimFormat): string[] {
     : "claim(payload, path) == null";
   return `// Auto-generated.
 import { createRemoteJWKSet, type JWTPayload, jwtVerify } from "jose";
-${idsImport(user).join("\n")}import { requestLog } from "../obs/als";${bootRequired.length > 0 ? `\nimport { baseLogger } from "../obs/log";` : ""}
-import type { UserClaims } from "./user-types";
-import { registerUserVerifier } from "./verifier";
+${idsImport(user).join("\n")}import { requestLog } from "${obsModule("als")}";${bootRequired.length > 0 ? `\nimport { baseLogger } from "${obsModule("log")}";` : ""}
+import type { UserClaims } from "${authModule("user-types")}";
+import { registerUserVerifier } from "${authModule("verifier")}";
 
 // Resolved from the system \`auth { oidc { … } }\` block.  Env-bound values
 // read process.env at boot; an empty issuer fails loudly at first verify.

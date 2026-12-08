@@ -67,11 +67,11 @@ async function file(platform: string, suffix: string): Promise<string> {
 describe("reactor binds the system principal (ruling D1)", () => {
   it("node: binds `systemPrincipal()` and every emitted symbol is bound", async () => {
     const files = await generateSystemFiles(system("node", GATE));
-    const wf = files.get("api/http/workflows.ts") ?? "";
+    const wf = files.get("api/host/workflows.ts") ?? "";
     expect(wf).toContain("  const currentUser = systemPrincipal();");
-    expect(wf).toContain('import { systemPrincipal } from "../auth/middleware";');
+    expect(wf).toContain('import { systemPrincipal } from "../platform/auth/middleware";');
     expect(wf).toContain("(currentUser.isSystem === true) ||");
-    const mw = files.get("api/auth/middleware.ts") ?? "";
+    const mw = files.get("api/platform/auth/middleware.ts") ?? "";
     expect(mw).toContain("export function systemPrincipal(): User {");
     expect(mw).toContain("    isSystem: true,");
     // Every claim is EMPTY on the system principal — never the dev stub's grant.
@@ -165,7 +165,7 @@ system S {
   resource st { for: Shop, kind: state, use: primary }
   deployable api { platform: node, contexts: [Shop], dataSources: [st], port: 3000, auth: required }
 }`);
-    const mw = files.get("api/auth/middleware.ts") ?? "";
+    const mw = files.get("api/platform/auth/middleware.ts") ?? "";
     const sp = mw.slice(mw.indexOf("export function systemPrincipal"));
     expect(sp).toContain('    customerId: "" as UserClaims["customerId"],');
     expect(sp).not.toContain("Ids.");
@@ -174,6 +174,6 @@ system S {
 
   it("a reactor that never reads the principal binds nothing", async () => {
     const files = await generateSystemFiles(system("node", 'this.code != ""'));
-    expect(files.get("api/http/workflows.ts") ?? "").not.toContain("systemPrincipal");
+    expect(files.get("api/host/workflows.ts") ?? "").not.toContain("systemPrincipal");
   });
 });

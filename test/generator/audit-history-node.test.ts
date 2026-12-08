@@ -46,7 +46,7 @@ async function emitFiles(src: string): Promise<Map<string, string>> {
 }
 
 const routesOf = (files: Map<string, string>, agg: string): string => {
-  for (const [p, c] of files) if (p.endsWith(`http/${agg}.routes.ts`)) return c;
+  for (const [p, c] of files) if (p.endsWith(`/${agg}.routes.ts`)) return c;
   throw new Error(`no routes file for ${agg}; have ${[...files.keys()].join(", ")}`);
 };
 

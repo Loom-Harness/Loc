@@ -14,6 +14,7 @@
 
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../../_helpers/generate.js";
+import { nodeFile } from "../../_helpers/node-layout.js";
 
 const SYSTEM = `
 system PS {
@@ -47,7 +48,7 @@ system PS {
 describe("S9 · Hono value objects carry value semantics", () => {
   it("emits a type-driven field-wise equals()", async () => {
     const files = await generateSystemFiles(SYSTEM);
-    const vos = files.get("d/domain/value-objects.ts")!;
+    const vos = nodeFile(files, "d/domain/value-objects.ts")!;
     expect(vos).toBeDefined();
     // Simple VO: plain === across number fields.
     expect(vos).toContain(
@@ -67,14 +68,14 @@ describe("S9 · Hono value objects carry value semantics", () => {
 
   it("invariant violations throw a DomainError (its value-object subclass), not a bare Error", async () => {
     const files = await generateSystemFiles(SYSTEM);
-    const vos = files.get("d/domain/value-objects.ts")!;
+    const vos = files.get("d/shop/value-objects.ts")!;
     // M-T5.1 — `ValueObjectInvariantError extends DomainError`, answered with the
     // domain-floor status plus one errors[] entry.
-    expect(vos).toContain('import { ValueObjectInvariantError } from "./errors"');
+    expect(vos).toContain('import { ValueObjectInvariantError } from "../kernel/errors"');
     expect(vos).toContain(
       'throw new ValueObjectInvariantError("Listing", "Invalid value", "field.rule")',
     );
-    expect(files.get("d/domain/errors.ts")).toContain(
+    expect(files.get("d/kernel/errors.ts")).toContain(
       "export class ValueObjectInvariantError extends DomainError",
     );
     expect(vos).not.toMatch(/throw new Error\(/);

@@ -66,7 +66,7 @@ async function fileEndingWith(platform: string, gate: string, suffix: string): P
 const BACKENDS = [
   {
     name: "node",
-    file: "http/workflows.ts",
+    file: "host/workflows.ts",
     guard:
       'if (!(currentUser.role === "supervisor")) throw new ForbiddenError("Forbidden: workflow Fulfilment instances");',
     list: {
@@ -141,7 +141,7 @@ describe("workflow instance-read gate", () => {
     // The command is gated on `clerk`, the reads on `supervisor`. A backend
     // that reused one predicate for both — or let the header gate swallow the
     // command — would show the wrong role at one of the two sites.
-    const out = await fileEndingWith("node", READ_GATE, "http/workflows.ts");
+    const out = await fileEndingWith("node", READ_GATE, "host/workflows.ts");
     const cmdAt = out.indexOf('operationId: "fulfilmentWorkflow"');
     const listAt = out.indexOf('operationId: "allFulfilmentInstances"');
     expect(cmdAt).toBeGreaterThan(-1);
@@ -153,7 +153,7 @@ describe("workflow instance-read gate", () => {
   });
 
   it("declares the 403 it can answer, not just enforces it", async () => {
-    expect(await fileEndingWith("node", READ_GATE, "http/workflows.ts")).toContain(
+    expect(await fileEndingWith("node", READ_GATE, "host/workflows.ts")).toContain(
       '403: { description: "Forbidden", content: { "application/problem+json": { schema: ProblemDetails } } },',
     );
     expect(

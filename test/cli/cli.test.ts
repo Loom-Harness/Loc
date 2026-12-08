@@ -60,13 +60,13 @@ describe("CLI", () => {
     // `src/system/manifest.ts`).  No `LICENSE`: the licence belongs to
     // `ddd new`, the command that OWNS the project shell
     // (test/system/generation-defaults.test.ts § G9).
-    expect(real.stdout).toMatch(/Wrote 70 file\(s\)/);
+    expect(real.stdout).toMatch(/Wrote 77 file\(s\)/);
 
     // A dry run over the up-to-date tree must classify everything as
     // unchanged — 0 would-writes, matching what a real re-run does.
     const dry = runCli(["generate", "system", example, "-o", tmp, "--dry-run"]);
     expect(dry.status).toBe(0);
-    expect(dry.stdout).toMatch(/Would write 0 file\(s\) in [^,]+, unchanged: 70/);
+    expect(dry.stdout).toMatch(/Would write 0 file\(s\) in [^,]+, unchanged: 77/);
     fs.rmSync(tmp, { recursive: true });
   });
 
@@ -74,17 +74,17 @@ describe("CLI", () => {
     const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "loom-pin-"));
     fs.writeFileSync(
       path.join(tmp, ".loomignore"),
-      `${proj}/package.json\n/${proj}/index.ts\n`,
+      `${proj}/package.json\n/${proj}/host/ids.ts\n`,
       "utf8",
     );
     const result = runCli(["generate", "system", example, "-o", tmp]);
     expect(result.status).toBe(0);
     expect(result.stdout).toMatch(/skipped \(\.loomignore\): 2/);
     expect(fs.existsSync(path.join(tmp, proj, "package.json"))).toBe(false);
-    expect(fs.existsSync(path.join(tmp, proj, "index.ts"))).toBe(false);
-    // `http/index.ts` survives because `.loomignore` anchored `/sales/index.ts`.
-    expect(fs.existsSync(path.join(tmp, proj, "http", "index.ts"))).toBe(true);
-    expect(fs.existsSync(path.join(tmp, proj, "domain", "order.ts"))).toBe(true);
+    expect(fs.existsSync(path.join(tmp, proj, "host", "ids.ts"))).toBe(false);
+    // `sales/ids.ts` survives because `.loomignore` anchored `/sales/host/ids.ts`.
+    expect(fs.existsSync(path.join(tmp, proj, "sales", "ids.ts"))).toBe(true);
+    expect(fs.existsSync(path.join(tmp, proj, "sales", "order.ts"))).toBe(true);
     fs.rmSync(tmp, { recursive: true });
   });
 
@@ -130,15 +130,15 @@ describe("CLI", () => {
     const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "loom-inc-"));
     const first = runCli(["generate", "system", example, "-o", tmp]);
     expect(first.status).toBe(0);
-    expect(first.stdout).toMatch(/Wrote 70 file\(s\)/);
+    expect(first.stdout).toMatch(/Wrote 77 file\(s\)/);
     // Capture mtimes after the first run so we can verify the second
     // run doesn't re-touch anything.
-    const sample = path.join(tmp, proj, "domain", "order.ts");
+    const sample = path.join(tmp, proj, "sales", "order.ts");
     const mtimeBefore = fs.statSync(sample).mtimeMs;
 
     const second = runCli(["generate", "system", example, "-o", tmp]);
     expect(second.status).toBe(0);
-    expect(second.stdout).toMatch(/Wrote 0 file\(s\) in [^,]+, unchanged: 70$/m);
+    expect(second.stdout).toMatch(/Wrote 0 file\(s\) in [^,]+, unchanged: 77$/m);
     const mtimeAfter = fs.statSync(sample).mtimeMs;
     expect(mtimeAfter).toBe(mtimeBefore);
     fs.rmSync(tmp, { recursive: true });
@@ -147,8 +147,8 @@ describe("CLI", () => {
   it("incremental: only touches files whose content actually changed", () => {
     const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "loom-inc2-"));
     runCli(["generate", "system", example, "-o", tmp]);
-    const idsPath = path.join(tmp, proj, "domain", "ids.ts");
-    const orderPath = path.join(tmp, proj, "domain", "order.ts");
+    const idsPath = path.join(tmp, proj, "sales", "ids.ts");
+    const orderPath = path.join(tmp, proj, "sales", "order.ts");
     const idsMtimeBefore = fs.statSync(idsPath).mtimeMs;
     const orderMtimeBefore = fs.statSync(orderPath).mtimeMs;
 
@@ -165,7 +165,7 @@ describe("CLI", () => {
 
     const result = runCli(["generate", "system", example, "-o", tmp]);
     expect(result.status).toBe(0);
-    expect(result.stdout).toMatch(/Wrote 1 file\(s\) in [^,]+, unchanged: 69$/m);
+    expect(result.stdout).toMatch(/Wrote 1 file\(s\) in [^,]+, unchanged: 76$/m);
     expect(fs.statSync(idsPath).mtimeMs).toBeGreaterThan(idsMtimeBefore);
     expect(fs.statSync(orderPath).mtimeMs).toBe(orderMtimeBefore);
     fs.rmSync(tmp, { recursive: true });

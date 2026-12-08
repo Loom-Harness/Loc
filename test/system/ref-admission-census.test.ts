@@ -62,7 +62,7 @@ const lowerFirst = (n: string): string => n.charAt(0).toLowerCase() + n.slice(1)
 /** Each backend's repository file for an aggregate, and the probe it spells. */
 const PROBE: Record<Backend, { file: (agg: string) => RegExp; probe: string }> = {
   node: {
-    file: (a) => new RegExp(`/db/repositories/${lowerFirst(a)}-repository\\.ts$`),
+    file: (a) => new RegExp(`/${lowerFirst(a)}\\.repository\\.ts$`),
     probe: "throw referenceNotAdmitted()",
   },
   dotnet: { file: (a) => new RegExp(`/${a}Repository\\.cs$`), probe: "__admit0Found" },

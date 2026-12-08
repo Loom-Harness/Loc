@@ -124,7 +124,7 @@ describe.skipIf(!ENABLED)(
         );
         installGeneratedProject(outDir, { timeout: 180_000 });
         const port = await freePort();
-        child = spawn("npx", ["tsx", "index.ts"], {
+        child = spawn("npx", ["tsx", "host/index.ts"], {
           cwd: outDir,
           env: {
             ...process.env,
@@ -218,7 +218,7 @@ describe.skipIf(!ENABLED)(
         // wrapped node process otherwise — without this the catalog's
         // server_shutdown / server_drained lines never get a chance to
         // fire because only the wrapper dies.
-        const child = spawn("npx", ["tsx", "index.ts"], {
+        const child = spawn("npx", ["tsx", "host/index.ts"], {
           cwd: outDir,
           env: {
             ...process.env,
@@ -280,7 +280,7 @@ describe.skipIf(!ENABLED)(
         expect(info.status).toBe(200);
         // Expected: each chain the manifest lists, at its journal's last entry
         // (this boot applied every one).
-        const migrations = path.join(outDir, "db/migrations");
+        const migrations = path.join(outDir, "migrations");
         const manifest = JSON.parse(
           fs.readFileSync(path.join(migrations, "chains.json"), "utf8"),
         ) as { chains: Array<{ folder: string }> };

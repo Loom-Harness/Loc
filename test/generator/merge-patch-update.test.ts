@@ -111,7 +111,7 @@ describe("merge-patch update — the shared predicate", () => {
 
 describe("merge-patch update — node (Hono)", () => {
   it("makes every key optional and merges absent keys from the loaded aggregate", async () => {
-    const routes = fileEndingWith(await filesFor("node"), "http/memo.routes.ts");
+    const routes = fileEndingWith(await filesFor("node"), "/memo.routes.ts");
     const schema = routes.slice(routes.indexOf("const UpdateMemoRequest"));
     expect(schema).toMatch(/title: z\.string\(\)[^\n]*\.optional\(\),/);
     expect(schema).toMatch(/note: z\.string\(\)\.nullish\(\),/);
@@ -125,7 +125,7 @@ describe("merge-patch update — node (Hono)", () => {
   });
 
   it("answers a refused null with the missing-field sentence", async () => {
-    const hook = fileEndingWith(await filesFor("node"), "http/problem-details.ts");
+    const hook = fileEndingWith(await filesFor("node"), "platform/problem-details.ts");
     expect(hook).toContain('issue.code === "invalid_type"');
     expect(hook).toContain("isMissing(result.data, issue)");
   });

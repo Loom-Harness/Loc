@@ -36,7 +36,7 @@ async function emitted(platform: string, match: RegExp): Promise<string> {
 
 describe("tenancy claim name — emitted principal reads follow the declaration", () => {
   it("node: the floor and stamp read the operating org, homed on the DECLARED claim", async () => {
-    const repo = await emitted("node", /invoice-repository\.ts$/);
+    const repo = await emitted("node", /invoice\.repository\.ts$/);
     expect(repo).toContain("eq(schema.invoices.tenantId, requireCurrentUser().operatingOrg)");
     expect(repo).not.toContain("requireCurrentUser().tenantId");
     const stamp = await emitted("node", /audit-stamp\.ts$/);
@@ -116,7 +116,7 @@ describe("tenancy claim name — emitted principal reads follow the declaration"
 
 describe("realtime room key — the SSE backends read the DECLARED claim", () => {
   it("node: the ambient + connect-time room keys read `orgId`", async () => {
-    const rt = await emitted("node", /http\/realtime\.ts$/);
+    const rt = await emitted("node", /host\/realtime\.ts$/);
     expect(rt).toContain("const user = requestContext()?.currentUser as { orgId?: unknown }");
     expect(rt).toContain('typeof principal?.orgId === "string" ? principal.orgId : undefined');
     expect(rt).not.toContain("tenantId");
@@ -151,7 +151,7 @@ describe("realtime room key — the SSE backends read the DECLARED claim", () =>
   // classifier put it in the GLOBAL set and streamed one tenant's invoice
   // number to every connected tenant.
   it("an id-less event out of the tenant-owned context is tenant-scoped, not global", async () => {
-    const rt = await emitted("node", /http\/realtime\.ts$/);
+    const rt = await emitted("node", /host\/realtime\.ts$/);
     expect(rt).toContain(
       'const TENANT_SCOPED_EVENT_TYPES: ReadonlySet<string> = new Set(["InvoiceIssued", "InvoiceReminderSent"]);',
     );

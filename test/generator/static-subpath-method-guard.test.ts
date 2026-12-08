@@ -145,7 +145,7 @@ describe("each backend mounts the guard ahead of routing", () => {
     // run before the `/{id}` param validator, and nothing a booted request
     // answers says which router carried the guard.
     const files = await generateSystemFiles(src("node"));
-    const index = fileEndingWith(files, "http/index.ts");
+    const index = fileEndingWith(files, "host/app.ts");
     expect(index).toContain(
       'const staticSubpathMethods: Record<string, string[]> = { "/api/customers/by_email": ["GET"] }',
     );
@@ -161,7 +161,7 @@ describe("each backend mounts the guard ahead of routing", () => {
       expect(at, `${mount} is not mounted`).toBeGreaterThan(-1);
       expect(guard).toBeLessThan(at);
     }
-    expect(fileEndingWith(files, "http/customer.routes.ts")).not.toContain("staticSubpathMethods");
+    expect(fileEndingWith(files, "/a/customer.routes.ts")).not.toContain("staticSubpathMethods");
   });
 
   it("python — ASGI middleware, added first so it is innermost", async () => {

@@ -67,7 +67,7 @@ function file(files: Map<string, string>, suffix: string): string {
 describe("create body that reads currentUser (node)", () => {
   it("declares the principal on the factory and its body method", async () => {
     const files = await generateSystemFiles(SRC);
-    const org = file(files, "domain/org.ts");
+    const org = file(files, "/org.ts");
     expect(org).toMatch(/static create\(input: \{[^}]*\}, currentUser: User\): Org/);
     expect(org).toMatch(/private _createBody\(currentUser: User\): void/);
     expect(org).toContain("inst._createBody(currentUser);");
@@ -75,29 +75,29 @@ describe("create body that reads currentUser (node)", () => {
 
   it("binds the principal in the create route and passes it", async () => {
     const files = await generateSystemFiles(SRC);
-    const routes = file(files, "http/org.routes.ts");
+    const routes = file(files, "/org.routes.ts");
     expect(routes).toContain('.get("currentUser")');
     expect(routes).toMatch(/Org\.create\(\{[^}]*\}, currentUser\)/);
   });
 
   it("hands a workflow create inside `as tenant` the block's system principal", async () => {
     const files = await generateSystemFiles(SRC);
-    const wf = file(files, "http/workflows.ts");
+    const wf = file(files, "host/workflows.ts");
     expect(wf).toMatch(/runAsEventOrigin\([^\n]*\n\s*const currentUser = systemPrincipal\(\);/);
     expect(wf).toMatch(/Stamp\.create\(\{[^}]*\}, currentUser\)/);
   });
 
   it("seeds the aggregate as the system principal", async () => {
     const files = await generateSystemFiles(SRC);
-    const seed = file(files, "db/seed.ts");
+    const seed = file(files, "host/seed.ts");
     expect(seed).toMatch(/Org\.create\(\{[^}]*\}, systemPrincipalFor\(null\)\)/);
     expect(seed).toMatch(/import \{[^}]*systemPrincipalFor[^}]*\} from "[^"]*auth\/middleware";/);
   });
 
   it("leaves a create that does not read the principal unchanged", async () => {
     const files = await generateSystemFiles(SRC);
-    const plain = file(files, "domain/plain.ts");
+    const plain = file(files, "/plain.ts");
     expect(plain).not.toContain("currentUser");
-    expect(file(files, "http/plain.routes.ts")).toMatch(/Plain\.create\(\{[^}]*\}\);/);
+    expect(file(files, "/plain.routes.ts")).toMatch(/Plain\.create\(\{[^}]*\}\);/);
   });
 });

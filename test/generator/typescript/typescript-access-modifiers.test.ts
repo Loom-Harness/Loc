@@ -5,6 +5,7 @@
 
 import { describe, expect, it } from "vitest";
 import { generateBackendFiles } from "../../_helpers/index.js";
+import { nodeFile } from "../../_helpers/node-layout.js";
 
 async function gen(src: string): Promise<Map<string, string>> {
   return generateBackendFiles(src, "node");
@@ -28,7 +29,7 @@ context Accounts {
 describe("TS/Hono generator — field access modifiers", () => {
   it("toWire serializer excludes `internal` and `secret` from response", async () => {
     const files = await gen(FIXTURE);
-    const repo = files.get("db/repositories/account-repository.ts");
+    const repo = nodeFile(files, "db/repositories/account-repository.ts");
     expect(repo, "account-repository.ts should be emitted").toBeDefined();
     // Locate the toWire body specifically — repository file may
     // contain field names in other contexts (column maps, etc.).
@@ -41,7 +42,7 @@ describe("TS/Hono generator — field access modifiers", () => {
 
   it("CreateAccountRequest Zod schema includes immutable/secret, excludes managed/token/internal", async () => {
     const files = await gen(FIXTURE);
-    const routes = files.get("http/account.routes.ts");
+    const routes = nodeFile(files, "http/account.routes.ts");
     expect(routes, "account.routes.ts should be emitted").toBeDefined();
     // Locate the CreateAccountRequest schema block specifically —
     // ends at the closing call to .openapi("CreateAccountRequest").
@@ -77,7 +78,7 @@ describe("TS/Hono generator — field access modifiers", () => {
         repository Orders for Order { }
       }
     `);
-    const domain = files.get("domain/order.ts") ?? "";
+    const domain = nodeFile(files, "domain/order.ts") ?? "";
     const create = domain.match(/static create\([\s\S]*?\n {2}\}/)?.[0] ?? "";
     expect(create, "create factory block must be located").not.toEqual("");
     expect(create, "managed datetime seeds new Date()").toMatch(/placedAt:\s*new Date\(\)/);

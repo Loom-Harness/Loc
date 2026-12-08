@@ -338,7 +338,7 @@ type Worker = "outboxRelay" | "inboxPurge" | "timer" | "brokerConsumer";
 /** Per backend: the file each worker is started from, and how. */
 const WORKER_MARKERS: Record<MountedBackend, { file: RegExp; workers: Record<Worker, RegExp> }> = {
   node: {
-    file: /^boot\.ts$/,
+    file: /^host\/boot\.ts$/,
     workers: {
       outboxRelay: /\bstartOutboxRelay\(/,
       inboxPurge: /\bstartInboxPurge\(/,
@@ -393,7 +393,7 @@ const EVENT_ARMS: Record<
   { file: RegExp; body?: { start: RegExp; end: RegExp }; arm: RegExp }
 > = {
   node: {
-    file: /^http\/(?:workflows|projections)\.ts$/,
+    file: /^host\/(?:workflows|projections)\.ts$/,
     body: { start: /^export function (?:createInProcessDispatcher|projectionTee)\(/m, end: /^}/m },
     arm: /^\s*case "(\w+)":/gm,
   },

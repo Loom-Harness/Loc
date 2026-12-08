@@ -11,7 +11,7 @@
 //       → `No test files found, exiting with code 1`, printing the ancestor's
 //         include globs — a confusing failure, but a failure.
 //
-//   <out>/<backend>/  (vitest run, the colocated domain/<agg>.test.ts files)
+//   <out>/<backend>/  (vitest run, the colocated <context>/<agg>.test.ts files)
 //       → measured: `numTotalTests = 0` and a clean exit.  Zero tests reads as
 //         a PASS.  The same tree copied to /tmp (no ancestor config above it)
 //         ran `1 passed (1)`.
@@ -20,7 +20,7 @@
 // planted above it:
 //   without the config:  No test files found, exiting with code 1
 //                        include: ancestor/**/*.spec.ts
-//   with the config:     ✓ domain/order.test.ts (1 test) — 1 passed (1)
+//   with the config:     ✓ orders/order.test.ts (1 test) — 1 passed (1)
 //
 // Scope check — the other emitted projects are NOT affected, and for a reason
 // rather than by luck: python ships its own `pyproject.toml` carrying
@@ -131,7 +131,7 @@ describe("generated node backend project is self-contained", () => {
     const files = await generateSystemFiles(SYS);
     // Without this, the config above would be guarding an empty project and
     // every assertion here would be vacuous.
-    expect([...files.keys()]).toContain("api/domain/order.test.ts");
+    expect([...files.keys()]).toContain("api/orders/order.test.ts");
     expect(JSON.parse(files.get("api/package.json")!).scripts.test).toBe("vitest run");
   });
 

@@ -627,7 +627,7 @@ function seed(files: ReadonlyMap<string, string>, edits: readonly Edit[]): Map<s
 const LEAK_DENY: Record<VariantId, Edit[]> = {
   node: [
     {
-      file: /secret-repository\.ts$/,
+      file: /secret\.repository\.ts$/,
       after: "async findFirstSecretsEverythingIgnoringAll(",
       from: 'and(secretsEverythingCriterion(c), secretScope({ ignoring: "*" }))',
       to: "secretsEverythingCriterion(c)",
@@ -637,7 +637,7 @@ const LEAK_DENY: Record<VariantId, Edit[]> = {
   // may switch off; the defect is the bypassing read switching it off too.
   mikroorm: [
     {
-      file: /secret-repository\.ts$/,
+      file: /secret\.repository\.ts$/,
       after: "async findFirstSecretsEverythingIgnoringAll(",
       from: '{ orderBy: { id: "asc" }, filters: { "tenantOwned": false } }',
       to: '{ orderBy: { id: "asc" }, filters: { "tenantOwned": false, "loom.deny": false } }',
@@ -703,7 +703,7 @@ const LEAK_DENY: Record<VariantId, Edit[]> = {
 const LEAK_AGG: Record<VariantId, Edit[]> = {
   node: [
     {
-      file: /http\/query-projections\.ts$/,
+      file: /host\/query-projections\.ts$/,
       after: 'path: "/order_volume"',
       from: ".where(orderScope())",
       to: "",
@@ -712,7 +712,7 @@ const LEAK_AGG: Record<VariantId, Edit[]> = {
   // A QueryBuilder read is filtered only through `qb.applyFilters(…)`.
   mikroorm: [
     {
-      file: /http\/query-projections\.ts$/,
+      file: /host\/query-projections\.ts$/,
       after: 'path: "/order_volume"',
       from: "await qb.applyFilters({});",
       to: "",
@@ -866,14 +866,14 @@ const MASK_LEAK: Record<VariantId, Edit[]> = {
 const MASK_PART_LEAK: Record<VariantId, Edit[]> = {
   node: [
     {
-      file: /employee-repository\.ts$/,
+      file: /employee\.repository\.ts$/,
       from: '"people.unmask")))) __m0.note',
       to: '"people.view")))) __m0.note',
     },
   ],
   mikroorm: [
     {
-      file: /employee-repository\.ts$/,
+      file: /employee\.repository\.ts$/,
       from: '"people.unmask")))) __m0.note',
       to: '"people.view")))) __m0.note',
     },

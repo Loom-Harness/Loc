@@ -13,6 +13,7 @@ import { describe, expect, it } from "vitest";
 import { validateLoomModel } from "../../../src/ir/validate/validate.js";
 import { generateSystemFiles } from "../../_helpers/index.js";
 import { buildLoomModel } from "../../_helpers/ir.js";
+import { nodeFile } from "../../_helpers/node-layout.js";
 
 const FIXTURE = fs.readFileSync(
   path.resolve(__dirname, "../../e2e/fixtures/ts-build/es-tenant-owned.ddd"),
@@ -21,8 +22,13 @@ const FIXTURE = fs.readFileSync(
 
 function file(files: Map<string, string>, suffix: string): string {
   const hit = [...files.entries()].find(([k]) => k.endsWith(suffix));
-  if (!hit) throw new Error(`no generated file ending in ${suffix}`);
-  return hit[1];
+  if (hit) return hit[1];
+  // A node path names its file in the pre-split layout; `nodeFile` finds it
+  // (and joins a barrel's per-context pieces).
+  const dep = [...files.keys()].find((k) => k.endsWith("/host/app.ts"))?.split("/host/")[0];
+  const moved = dep === undefined ? undefined : nodeFile(files, `${dep}/${suffix}`);
+  if (moved === undefined) throw new Error(`no generated file ending in ${suffix}`);
+  return moved;
 }
 
 const CROSS_TENANT = `system X {
@@ -57,7 +63,7 @@ describe("node: a tenantOwned event-sourced stream carries and scopes its tenant
 
   it("the event log carries the tenant metadata column (migration + drizzle schema)", () => {
     const sql = [...files.entries()]
-      .filter(([k]) => k.includes("/db/migrations/") && k.endsWith(".sql"))
+      .filter(([k]) => k.includes("/migrations/") && k.endsWith(".sql"))
       .map(([, v]) => v)
       .join("\n");
     const log = sql.slice(sql.indexOf("main_events"));
@@ -107,7 +113,7 @@ describe("node: a tenantOwned event-sourced stream carries and scopes its tenant
     expect(ledgerRepo).toContain("? stampInsertLedger({ tenantId: aggregate.tenantId })");
     expect(ledgerRepo).toContain(": { tenantId: aggregate.tenantId };");
     expect(ledgerRepo).toMatch(/data: eventToData\(event\),\s*\.\.\.meta,/);
-    expect(ledgerRepo).toContain(`import { stampInsertLedger } from "../audit-stamp";`);
+    expect(ledgerRepo).toContain(`import { stampInsertLedger } from "../platform/audit-stamp";`);
   });
 
   it("the events dispatch in the stream tenant's origin (channel envelope tenantid)", () => {
