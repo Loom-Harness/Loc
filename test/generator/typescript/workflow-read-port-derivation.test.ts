@@ -159,13 +159,13 @@ const SRC = `
  *  asserted as well as ⑤/⑥/⑦. */
 async function workflowsModule(): Promise<string> {
   const files = await generateSystemFiles(SRC);
-  const key = [...files.keys()].find((k) => k.endsWith("/http/workflows.ts"));
-  expect(key, "http/workflows.ts not emitted").toBeDefined();
+  const key = [...files.keys()].find((k) => k.endsWith("/host/workflows.ts"));
+  expect(key, "host/workflows.ts not emitted").toBeDefined();
   return files.get(key as string) as string;
 }
 
 /** The body of one workflow's `db.transaction(async (tx) => { … })` handler,
- *  sliced out of the emitted `http/workflows.ts` by the `workflow:` marker the
+ *  sliced out of the emitted `host/workflows.ts` by the `workflow:` marker the
  *  obs log line carries.  Per-workflow so a handle bound in a DIFFERENT
  *  workflow's handler can never satisfy an assertion here — which is the whole
  *  point: the bug was a MISSING binding, and file-wide `toContain` would be

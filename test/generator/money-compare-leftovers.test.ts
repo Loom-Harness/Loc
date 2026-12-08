@@ -116,7 +116,7 @@ async function fileMatching(source: string, re: RegExp, needle: string): Promise
 
 describe("1 — an ordering against an absent money? / decimal? is false", () => {
   it("node: `?.` → `?? false` on a Decimal, `?? NaN` on a number", async () => {
-    const q = await file(BACKEND("node"), "domain/quote.ts");
+    const q = await file(BACKEND("node"), "c/quote.ts");
     expect(q).toContain('return ((this._fee)?.gt(new Decimal("5")) ?? false);');
     expect(q).toContain('return new Decimal("5").lt((this._fee) ?? NaN);');
     expect(q).toContain("return ((this._cap) ?? NaN) >= this._rate;");

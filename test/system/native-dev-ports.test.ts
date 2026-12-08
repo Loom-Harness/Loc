@@ -110,7 +110,7 @@ describe("native dev servers default to the deployable's declared port", () => {
 
   it("node: index.ts listens on the declared port unless PORT is set; the image sets PORT", async () => {
     const files = await generateSystemFiles(model("node"));
-    expect(portDefault(files.get("api/index.ts")!)).toBe(String(API_PORT));
+    expect(portDefault(files.get("api/host/index.ts")!)).toBe(String(API_PORT));
     expect(files.get("api/Dockerfile")!).toContain("PORT=3000");
   });
 

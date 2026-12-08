@@ -44,13 +44,13 @@ const count = (s: string, needle: string): number => s.split(needle).length - 1;
 
 describe("RS-37 — node computes decimal arithmetic through decimal.js", () => {
   it("lifts a binary and narrows once", async () => {
-    const src = await file("node", "d/domain/sample.ts");
+    const src = await file("node", "d/lab/sample.ts");
     expect(tsGetter(src, "sum")).toBe("new Decimal(this._a).plus(this._b).toNumber()");
     expect(tsGetter(src, "ratio")).toBe("new Decimal(this._d).div(this._a).toNumber()");
   });
 
   it("carries a chain's Decimal to its root — one `.toNumber()`, not one per step", async () => {
-    const src = await file("node", "d/domain/sample.ts");
+    const src = await file("node", "d/lab/sample.ts");
     expect(tsGetter(src, "cube")).toBe(
       "new Decimal(this._c).times(this._c).times(this._c).toNumber()",
     );
@@ -64,7 +64,7 @@ describe("RS-37 — node computes decimal arithmetic through decimal.js", () => 
   });
 
   it("folds a decimal `sum` and rounds a decimal half-away-from-zero on the exact value", async () => {
-    const src = await file("node", "d/domain/sample.ts");
+    const src = await file("node", "d/lab/sample.ts");
     expect(tsGetter(src, "partsWeight")).toContain("new Decimal(0)");
     expect(tsGetter(src, "partsWeight")).toMatch(/acc\.plus\(/);
     expect(tsGetter(src, "rounded")).toBe(
@@ -73,23 +73,25 @@ describe("RS-37 — node computes decimal arithmetic through decimal.js", () => 
   });
 
   it("an operation's computed write is exact too", async () => {
-    const src = await file("node", "d/domain/sample.ts");
+    const src = await file("node", "d/lab/sample.ts");
     expect(src).toContain("this._total = new Decimal(this._total).plus(x).toNumber();");
   });
 
   it("imports decimal.js in a money-free aggregate, and package.json declares it", async () => {
-    const src = await file("node", "d/domain/sample.ts");
+    const src = await file("node", "d/lab/sample.ts");
     expect(src).toContain('import Decimal from "decimal.js";');
     const pkg = JSON.parse(await file("node", "d/package.json"));
     expect(Object.keys(pkg.dependencies)).toContain("decimal.js");
   });
 
   it("configures 28 significant digits at boot and in the vitest setup", async () => {
-    const setup = await file("node", "d/lib/decimal-setup.ts");
+    const setup = await file("node", "d/platform/lib/decimal-setup.ts");
     expect(setup).toContain("Decimal.set({ precision: 28 });");
-    expect(await file("node", "d/index.ts")).toContain('import "./lib/decimal-setup";');
+    expect(await file("node", "d/host/index.ts")).toContain(
+      'import "../platform/lib/decimal-setup";',
+    );
     expect(await file("node", "d/vitest.config.ts")).toContain(
-      'setupFiles: ["./lib/decimal-setup.ts"]',
+      'setupFiles: ["./platform/lib/decimal-setup.ts"]',
     );
   });
 });

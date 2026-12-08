@@ -67,7 +67,7 @@ describe("platform: mock — generated project", () => {
   it("serves the same problem-details module the node backend does", () => {
     // The 422 body every invalid request answers comes from this module.
     expect(files.get("api/http/problem-details.ts")).toBe(
-      nodeFiles.get("api/http/problem-details.ts"),
+      nodeFiles.get("api/platform/problem-details.ts"),
     );
   });
 

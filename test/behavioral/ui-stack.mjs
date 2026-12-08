@@ -39,10 +39,10 @@ export function walk(dir, pred, out = []) {
   return out;
 }
 
-/** The one `platform: node` deployable dir: has both http/index.ts and db/schema.ts. */
+/** The one `platform: node` deployable dir: has both host/app.ts and host/schema.ts. */
 export function findNodeDeployable(genDir) {
-  const hits = walk(genDir, (p) => p.endsWith("/http/index.ts")).map((p) => resolve(p, "..", ".."));
-  const dirs = [...new Set(hits)].filter((d) => existsSync(join(d, "db", "schema.ts")));
+  const hits = walk(genDir, (p) => p.endsWith("/host/app.ts")).map((p) => resolve(p, "..", ".."));
+  const dirs = [...new Set(hits)].filter((d) => existsSync(join(d, "host", "schema.ts")));
   if (dirs.length !== 1) {
     throw new Error(
       `expected exactly one node (Hono) deployable, found ${dirs.length}: ${dirs.join(", ")}`,
@@ -218,8 +218,8 @@ export function preserveArtifacts(genDir, workDir) {
 /** The bundled boot: createApp on PGlite, served (static dist + /api) over one HTTP origin. */
 function serverEntrySource({ deplDir, devStub = false, oidc = false }) {
   const J = JSON.stringify;
-  // `devStub`: register the backend's OWN dev-stub verifier (`auth/dev-stub.ts`,
-  // the module its `index.ts` calls) before `createApp` — an `auth: required`
+  // `devStub`: register the backend's OWN dev-stub verifier (`platform/auth/dev-stub.ts`,
+  // the module its `host/index.ts` calls) before `createApp` — an `auth: required`
   // backend booted through `createApp` alone has no verifier and answers every
   // request 401.  run.mjs does the same for its API tier; run-ui-auth.mjs is the
   // UI-tier caller.  Off by default, so the auth-less cases are byte-identical.
@@ -227,14 +227,14 @@ function serverEntrySource({ deplDir, devStub = false, oidc = false }) {
   // against the issuer the caller put in OIDC_ISSUER before building — its
   // module-level config is read when the bundle is imported.
   const auth = devStub
-    ? `import { registerDevStubVerifier } from ${J(join(deplDir, "auth", "dev-stub.ts"))};\nregisterDevStubVerifier(true);\n`
+    ? `import { registerDevStubVerifier } from ${J(join(deplDir, "platform", "auth", "dev-stub.ts"))};\nregisterDevStubVerifier(true);\n`
     : oidc
-      ? `import { registerOidcVerifier } from ${J(join(deplDir, "auth", "oidc.ts"))};\nregisterOidcVerifier();\n`
+      ? `import { registerOidcVerifier } from ${J(join(deplDir, "platform", "auth", "oidc.ts"))};\nregisterOidcVerifier();\n`
       : "";
   return `
 ${auth}${MIGRATOR_IMPORT}
-import { createApp } from ${J(join(deplDir, "http/index.ts"))};
-import * as schema from ${J(join(deplDir, "db/schema.ts"))};
+import { createApp } from ${J(join(deplDir, "host/app.ts"))};
+import * as schema from ${J(join(deplDir, "host/schema.ts"))};
 import { drizzle } from "drizzle-orm/pglite";
 import { PGlite } from "@electric-sql/pglite";
 import { createServer } from "node:http";

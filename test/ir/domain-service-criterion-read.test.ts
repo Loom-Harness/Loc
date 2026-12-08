@@ -101,15 +101,15 @@ describe("B10 — domain-service criterion read carries the criterion", () => {
     const files = await generateSystemFiles(
       SYS(`operation richOnes(): Account[] { return AccountsRepo.all(Rich) }`),
     );
-    const services = [...files.entries()].find(([k]) => k.endsWith("domain/services.ts"))?.[1];
-    expect(services, "domain/services.ts").toBeDefined();
+    const services = [...files.entries()].find(([k]) => k.endsWith("accounts/services.ts"))?.[1];
+    expect(services, "accounts/services.ts").toBeDefined();
     // The read renders against the synthesized retrieval method — so the query
     // actually applies `Rich` — instead of the whole-table `findAll()`.
     expect(services).toContain("runFindAllByRich(");
     expect(services).not.toMatch(/\.findAll\(\)/);
     // The generated repository actually exposes that method.
-    const repo = [...files.entries()].find(([k]) => /account-repository\.ts$/.test(k))?.[1];
-    expect(repo, "account-repository.ts").toBeDefined();
+    const repo = [...files.entries()].find(([k]) => /\/account\.repository\.ts$/.test(k))?.[1];
+    expect(repo, "account.repository.ts").toBeDefined();
     expect(repo).toContain("runFindAllByRich");
   });
 });

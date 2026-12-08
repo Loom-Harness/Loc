@@ -14,10 +14,10 @@ import { mockSystem } from "../_helpers/mock-system.js";
 // The playground's synthesised bundle entry registers the emitted DEV-STUB
 // verifier (#2571).
 //
-// The preview boots a generated backend through `createApp` (http/index.ts),
-// NOT through the generated `index.ts` — that is what keeps one drizzle
+// The preview boots a generated backend through `createApp` (host/app.ts),
+// NOT through the generated `host/index.ts` — that is what keeps one drizzle
 // instance in play. But `createApp` calls `assertUserVerifierRegistered()` on
-// an `auth: required` deployable, and only `index.ts` registers one. So every
+// an `auth: required` deployable, and only `host/index.ts` registers one. So every
 // `auth: required` system died at boot with
 //
 //   createApp failed: No user verifier is registered.
@@ -27,11 +27,13 @@ import { mockSystem } from "../_helpers/mock-system.js";
 // `auth: required` targets `platform: dotnet` — files-only, never booted.
 //
 // The registration rides the entry (module-evaluation order puts it before the
-// worker's `createApp` call), keyed off the emitted `auth/dev-stub.ts` that
+// worker's `createApp` call), keyed off the emitted `platform/auth/dev-stub.ts` that
 // #2561 split out for exactly this reason.
 // ---------------------------------------------------------------------------
 
-const HONO_ENTRY = "d/http/index.ts";
+const HONO_ENTRY = "d/host/app.ts";
+/** A `mock` deployable keeps the flat layout: its app factory is `http/index.ts`. */
+const MOCK_ENTRY = "d/http/index.ts";
 
 /** The emitted file map as the engine builds it: keys are ABSOLUTE
  *  (`"/" + path`), which is the half that makes the lookup subtle. */
@@ -40,16 +42,16 @@ function vfs(paths: string[]): Map<string, string> {
 }
 
 const AUTH_FILES = [
-  "d/http/index.ts",
-  "d/db/schema.ts",
-  "d/auth/verifier.ts",
-  "d/auth/middleware.ts",
-  "d/auth/dev-stub.ts",
+  "d/host/app.ts",
+  "d/host/schema.ts",
+  "d/platform/auth/verifier.ts",
+  "d/platform/auth/middleware.ts",
+  "d/platform/auth/dev-stub.ts",
 ];
 
 describe("devStubEntryFor", () => {
   it("finds the dev stub beside the deployable's http entry", () => {
-    expect(devStubEntryFor(vfs(AUTH_FILES), HONO_ENTRY)).toBe("d/auth/dev-stub.ts");
+    expect(devStubEntryFor(vfs(AUTH_FILES), HONO_ENTRY)).toBe("d/platform/auth/dev-stub.ts");
   });
 
   // The bug this helper exists to prevent: the virtual fs is keyed by absolute
@@ -63,7 +65,7 @@ describe("devStubEntryFor", () => {
   });
 
   it("is undefined for an auth-less deployable", () => {
-    expect(devStubEntryFor(vfs(["d/http/index.ts", "d/db/schema.ts"]), HONO_ENTRY)).toBeUndefined();
+    expect(devStubEntryFor(vfs(["d/host/app.ts", "d/host/schema.ts"]), HONO_ENTRY)).toBeUndefined();
   });
 
   // An `auth { oidc }` deployable emits the dev stub beside `auth/oidc.ts`: its
@@ -71,20 +73,26 @@ describe("devStubEntryFor", () => {
   // preview worker, so the preview registers the stub instead.
   it("finds the dev stub of an OIDC deployable too", () => {
     const oidc = vfs([
-      "d/http/index.ts",
-      "d/db/schema.ts",
-      "d/auth/verifier.ts",
-      "d/auth/oidc.ts",
-      "d/auth/dev-stub.ts",
+      "d/host/app.ts",
+      "d/host/schema.ts",
+      "d/platform/auth/verifier.ts",
+      "d/platform/auth/oidc.ts",
+      "d/platform/auth/dev-stub.ts",
     ]);
-    expect(devStubEntryFor(oidc, HONO_ENTRY)).toBe("d/auth/dev-stub.ts");
+    expect(devStubEntryFor(oidc, HONO_ENTRY)).toBe("d/platform/auth/dev-stub.ts");
   });
 });
 
 describe("makeEntryStdin", () => {
   it("registers the dev stub BEFORE createApp can be reached", () => {
-    const entry = makeEntryStdin(HONO_ENTRY, schemaPathFor(HONO_ENTRY), "d/auth/dev-stub.ts");
-    expect(entry).toContain('import { registerDevStubVerifier } from "./d/auth/dev-stub.ts";');
+    const entry = makeEntryStdin(
+      HONO_ENTRY,
+      schemaPathFor(HONO_ENTRY),
+      "d/platform/auth/dev-stub.ts",
+    );
+    expect(entry).toContain(
+      'import { registerDevStubVerifier } from "./d/platform/auth/dev-stub.ts";',
+    );
     expect(entry).toContain("registerDevStubVerifier(true);");
     // Order is the whole point: the call is top-level, so it runs at module
     // evaluation — before the worker calls the exported `createApp`.
@@ -96,8 +104,8 @@ describe("makeEntryStdin", () => {
   it("is byte-identical to the pre-auth entry when there is no dev stub", () => {
     expect(makeEntryStdin(HONO_ENTRY, schemaPathFor(HONO_ENTRY), undefined)).toBe(
       [
-        'export { createApp } from "./d/http/index.ts";',
-        'export * as schema from "./d/db/schema.ts";',
+        'export { createApp } from "./d/host/app.ts";',
+        'export * as schema from "./d/host/schema.ts";',
         'export { drizzle } from "drizzle-orm/pglite";',
         'export { PGlite } from "@electric-sql/pglite";',
         'export { is, Table } from "drizzle-orm";',
@@ -113,7 +121,7 @@ describe("makeEntryStdin", () => {
 // project does not install.
 describe("the entry of a backend with no database layer", () => {
   it("omits the schema and the drizzle/PGlite re-exports", () => {
-    expect(makeEntryStdin(HONO_ENTRY, undefined, undefined, "d/boot.ts")).toBe(
+    expect(makeEntryStdin(MOCK_ENTRY, undefined, undefined, "d/boot.ts")).toBe(
       [
         'export { bootApp } from "./d/boot.ts";',
         'export { createApp } from "./d/http/index.ts";',
@@ -128,7 +136,7 @@ describe("the entry of a backend with no database layer", () => {
     expect(schemaEntryFor(vfs, "api/http/index.ts")).toBeUndefined();
     const node = await generateSystemFiles(mockSystem("node"));
     const nodeVfs = new Map([...node].map(([p, c]) => [`/${p}`, c]));
-    expect(schemaEntryFor(nodeVfs, "api/http/index.ts")).toBe("api/db/schema.ts");
+    expect(schemaEntryFor(nodeVfs, "api/host/app.ts")).toBe("api/host/schema.ts");
   });
 });
 
@@ -165,21 +173,23 @@ system Helpdesk {
   deployable d { platform: node contexts: [Tickets] serves: SApi dataSources: [st] port: 4000 auth: required }
 }`;
 
-  // The generated `boot.ts` owns the registration: the preview boots through
+  // The generated `host/boot.ts` owns the registration: the preview boots through
   // `bootApp(db, { verifier: "dev-stub", … })`, so the entry exports it and
   // registers nothing itself (a second registration would race the first).
   it("boots through bootApp, which takes the dev stub on request", async () => {
     const files = await generateSystemFiles(OIDC_SYSTEM);
-    expect(files.has("d/auth/oidc.ts"), "the generated app still verifies OIDC").toBe(true);
+    expect(files.has("d/platform/auth/oidc.ts"), "the generated app still verifies OIDC").toBe(
+      true,
+    );
     const vfsFiles = new Map([...files].map(([p, c]) => [`/${p}`, c]));
     const stub = devStubEntryFor(vfsFiles, HONO_ENTRY);
     const boot = bootEntryFor(vfsFiles, HONO_ENTRY);
-    expect(stub).toBe("d/auth/dev-stub.ts");
-    expect(boot).toBe("d/boot.ts");
+    expect(stub).toBe("d/platform/auth/dev-stub.ts");
+    expect(boot).toBe("d/host/boot.ts");
     const entry = makeEntryStdin(HONO_ENTRY, schemaPathFor(HONO_ENTRY), stub, boot);
-    expect(entry).toContain('export { bootApp } from "./d/boot.ts";');
+    expect(entry).toContain('export { bootApp } from "./d/host/boot.ts";');
     expect(entry).not.toContain("registerDevStubVerifier(true);");
-    const bootTs = files.get("d/boot.ts") ?? "";
+    const bootTs = files.get("d/host/boot.ts") ?? "";
     expect(bootTs).toMatch(
       /if \(opts\.verifier === "dev-stub"\) \{\n\s+registerDevStubVerifier\(true\);[\s\S]*\} else \{\n\s+registerOidcVerifier\(\);/,
     );

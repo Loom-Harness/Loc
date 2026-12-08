@@ -36,10 +36,11 @@
 import { renderHonoMetricsFile } from "../../../generator/_obs/render-hono-metrics.js";
 import { renderHonoTracingFile } from "../../../generator/_obs/render-hono-tracing.js";
 import { HttpSpanAttr, SpanAttr, TraceLogField } from "../../../generator/_obs/tracing.js";
+import { obsFile, obsModule } from "../../../generator/typescript/layout.js";
 
 const LOG_TS = `// Auto-generated.
 import { pino, type Logger } from "pino";
-import { requestContextStore } from "./als";
+import { requestContextStore } from "${obsModule("als")}";
 
 /** Base process logger.  Level is read from \`LOG_LEVEL\` (env), default
  *  \`info\`.  In dev, pipe stdout through \`pino-pretty\` for readable
@@ -145,7 +146,7 @@ declare module "hono" {
 const ALS_TS = `// Auto-generated.
 import { AsyncLocalStorage } from "node:async_hooks";
 import { randomUUID } from "node:crypto";
-import { baseLogger, type RequestLogger } from "./log";
+import { baseLogger, type RequestLogger } from "${obsModule("log")}";
 
 /** The ambient execution context for a single request/flow — the one
  *  AsyncLocalStorage carrier every governance slice reads from
@@ -229,10 +230,10 @@ const REQUEST_ID_TS = `// Auto-generated.
 import { SpanKind, SpanStatusCode } from "@opentelemetry/api";
 import { createMiddleware } from "hono/factory";
 import { randomUUID } from "node:crypto";
-import { type RequestContext, requestContextStore } from "./als";
-import { baseLogger, type RequestLogger } from "./log";
-import { recordHttpRequest } from "./metrics";
-import { tracer } from "./tracing";
+import { type RequestContext, requestContextStore } from "${obsModule("als")}";
+import { baseLogger, type RequestLogger } from "${obsModule("log")}";
+import { recordHttpRequest } from "${obsModule("metrics")}";
+import { tracer } from "${obsModule("tracing")}";
 
 export const CORRELATION_ID_HEADER = "X-Correlation-Id";
 export const REQUEST_ID_HEADER = "X-Request-Id";
@@ -347,15 +348,15 @@ export const requestIdMiddleware = createMiddleware<{
 `;
 
 export function emitObservabilityFiles(out: Map<string, string>, serviceName: string): void {
-  out.set("obs/log.ts", LOG_TS);
-  out.set("obs/als.ts", ALS_TS);
-  out.set("obs/request-id.ts", REQUEST_ID_TS);
+  out.set(obsFile("log"), LOG_TS);
+  out.set(obsFile("als"), ALS_TS);
+  out.set(obsFile("request-id"), REQUEST_ID_TS);
   // obs/metrics.ts — Prometheus registry + default runtime metrics + the
   // catalog's HTTP counter/histogram, served at GET /metrics (mounted in
   // http/index.ts).  Recorded from the request-id middleware above.
-  out.set("obs/metrics.ts", renderHonoMetricsFile());
+  out.set(obsFile("metrics"), renderHonoMetricsFile());
   // obs/tracing.ts — OTel tracer provider (conditional OTLP export); the
   // request-id middleware opens a SERVER span per request from its `tracer`,
   // threading trace_id/span_id onto the frame (M-T7.1).
-  out.set("obs/tracing.ts", renderHonoTracingFile(serviceName));
+  out.set(obsFile("tracing"), renderHonoTracingFile(serviceName));
 }

@@ -65,8 +65,8 @@ function bySuffix(files: Map<string, string>, suffix: string): string | undefine
 describe("node/Hono — no catalog: the 422 answers the code, the client localizes", () => {
   it("ships no message catalog and no locale lookup", async () => {
     const files = await filesFor("node");
-    expect(bySuffix(files, "http/messages.ts")).toBeUndefined();
-    const problem = bySuffix(files, "http/problem-details.ts")!;
+    expect(bySuffix(files, "/messages.ts")).toBeUndefined();
+    const problem = bySuffix(files, "platform/problem-details.ts")!;
     expect(problem).not.toContain("localizeMessage");
     // The entry answers the English message with its catalog code beside it.
     expect(problem).toContain(

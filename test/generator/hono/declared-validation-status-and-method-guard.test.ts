@@ -68,10 +68,10 @@ async function routers(): Promise<{ order: string; tag: string; api: string; ind
     return hit as string;
   };
   return {
-    order: pick("http/order.routes.ts"),
-    tag: pick("http/tag.routes.ts"),
-    api: pick("http/salesApi-routes.ts"),
-    index: pick("http/index.ts"),
+    order: pick("/order.routes.ts"),
+    tag: pick("/tag.routes.ts"),
+    api: pick("sales-api/routes.ts"),
+    index: pick("host/app.ts"),
   };
 }
 

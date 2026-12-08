@@ -304,7 +304,7 @@ system FieldOps {
   api OpsApi from Ops
   deployable api { platform: node contexts: [Work] dataSources: [r] serves: OpsApi auth: required port: 3000 }
 }`);
-    const verifier = files.get("api/auth/oidc.ts")!;
+    const verifier = files.get("api/platform/auth/oidc.ts")!;
     const read = /technicianId: claim\(payload, "([^"]+)"\)/.exec(verifier);
     expect(read, `verifier does not read the claim:\n${verifier}`).not.toBeNull();
 
@@ -342,7 +342,7 @@ system FieldOps {
 
   it("the realm grants every scope the emitted handshake asks for", async () => {
     const files = await filesFor(system(KEYCLOAK));
-    const handshake = files.get("api/auth/handshake.ts");
+    const handshake = files.get("api/platform/auth/handshake.ts");
     expect(handshake, "no handshake emitted").toBeDefined();
 
     // Read the scope list OUT OF THE EMITTED CODE.  Hard-coding

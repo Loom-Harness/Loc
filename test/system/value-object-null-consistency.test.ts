@@ -182,7 +182,7 @@ describe("flattened value object — CHECK reaches the generated schema", () => 
   it("lands inline in CREATE TABLE on all four flattening backends", async () => {
     const files = await generateOnEveryBackend();
     const inline = /CONSTRAINT "+orders_tip_null_consistent"+ CHECK \(/;
-    expect(findFile(files, /h\/db\/migrations\/.*\.sql$/)).toMatch(inline);
+    expect(findFile(files, /h\/migrations\/.*\.sql$/)).toMatch(inline);
     expect(findFile(files, /y\/migrations\/.*\.sql$/)).toMatch(inline);
     expect(findFile(files, /j\/src\/main\/resources\/db\/migration\/.*\.sql$/)).toMatch(inline);
     // Inside the C# verbatim @"…" literal the SQL's double quotes are doubled.

@@ -171,7 +171,7 @@ describe.skipIf(!ENABLED)("cross-backend broker delivery (channels-e2e, elixir c
       child.stderr?.on("data", sink);
       apps.push(child);
     };
-    boot("sales_api", join(dir, "out", "sales_api", "node_modules/.bin/tsx"), ["index.ts"], {
+    boot("sales_api", join(dir, "out", "sales_api", "node_modules/.bin/tsx"), ["host/index.ts"], {
       DATABASE_URL: pgUrl("sales_api"),
       CHANNEL_LIFECYCLE_BUS_URL: redisUrl,
       PORT: String(SALES_PORT),

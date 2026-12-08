@@ -167,7 +167,7 @@ The `extern` operation is a **domain extension point that is a member of the
 aggregate** — not an injected handler.  The generator splits the aggregate into
 two files:
 
-- `domain/<agg>.base.ts` — the regenerated `abstract class <Agg>Base`.  The
+- `<context>/<agg>.base.ts` — the regenerated `abstract class <Agg>Base`.  The
   operation method runs the framework flow and calls a `protected abstract`
   hook; fields are `protected` (no app-wide setter):
 
@@ -186,10 +186,10 @@ two files:
   }
   ```
 
-- `domain/<agg>.extern.ts` — the **hatch** concrete `class <Agg> extends
+- `<context>/<agg>.extern.ts` — the **hatch** concrete `class <Agg> extends
   <Agg>Base` you own.  `ddd scaffold` writes it once (default hook `throw`s loudly)
-  and nothing overwrites it.  `domain/<agg>.ts` stays generated: it re-exports
-  your class, so every import of `domain/<agg>` reaches it, and the path is
+  and nothing overwrites it.  `<context>/<agg>.ts` stays generated: it re-exports
+  your class, so every import of `<context>/<agg>` reaches it, and the path is
   never yours under one model and generated under another.  Fill in each `*Extern` method: it is a MEMBER of the
   aggregate, so it reaches the aggregate's own state directly (no editor, no
   setters):
@@ -207,7 +207,7 @@ two files:
   }
   ```
 
-Everyone still imports the concrete `Order` from `./domain/order.js`, so nothing
+Everyone still imports the concrete `Order` from `<context>/order`, so nothing
 else changes.  Because `confirmExtern` is `abstract`, a **missing implementation
 is a compile error** (and, if a stub is left in, a loud runtime `throw`) — and a
 newly-added `extern` op fails the build until its hook is written.  There is no
@@ -495,13 +495,13 @@ never a silent no-op (Hono answers 501 `problem.not-implemented`). The generated
 Hono impl for the example above:
 
 ```ts
-// src/application/place-order-handler-impl.ts
+// sales/place-order-handler-impl.ts (in the handler's context)
 // This file is yours: it is written only when it is missing, and
 // regeneration never overwrites it …
-import { NotImplementedError } from "../domain/errors";
-import type * as Ids from "../domain/ids";
-import type { OrderRepository } from "../db/repositories/order-repository";
-import type * as Events from "../domain/events";
+import { NotImplementedError } from "../kernel/errors";
+import type * as Ids from "./ids";
+import type * as Events from "./events";
+import type { OrderRepository } from "./order.repository";
 
 export interface PlaceOrderCtx {
   repositories: { orders: OrderRepository };

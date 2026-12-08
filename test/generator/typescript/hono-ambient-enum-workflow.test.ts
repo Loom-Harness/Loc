@@ -45,7 +45,7 @@ const SRC = `
 
 async function workflowsFile(): Promise<string> {
   const files = await generateSystemFiles(SRC);
-  const path = [...files.keys()].find((k) => k.endsWith("/http/workflows.ts"));
+  const path = [...files.keys()].find((k) => k.endsWith("/host/workflows.ts"));
   expect(path, "workflows.ts not emitted").toBeDefined();
   return files.get(path!)!;
 }
@@ -56,8 +56,6 @@ describe("Hono workflow — ambient root-enum value resolves qualified", () => {
     expect(wf).toContain("priority: Priority.Normal");
     expect(wf).not.toMatch(/priority:\s*Normal\b/);
     // The enum const must be imported (it's referenced as a runtime value).
-    expect(wf).toMatch(
-      /import\s*\{[^}]*\bPriority\b[^}]*\}\s*from\s*"\.\.\/domain\/value-objects"/,
-    );
+    expect(wf).toMatch(/import\s*\{[^}]*\bPriority\b[^}]*\}\s*from\s*"\.\/value-objects"/);
   });
 });

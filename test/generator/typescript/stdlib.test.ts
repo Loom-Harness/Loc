@@ -29,7 +29,7 @@ describe("typescript generator — stdlib prelude", () => {
   });
 
   it("inlines prelude function bodies at the call site (no emitted function)", async () => {
-    const domain = (await generateBackendFiles(SRC, "node")).get("domain/order.ts")!;
+    const domain = (await generateBackendFiles(SRC, "node")).get("sales/order.ts")!;
     // isBlank / isPresent / truncate all inlined, paren-wrapped, args substituted.
     // `.length` on a string is a CODE-POINT count (RS-31), so the inlined
     // prelude body spreads before measuring.

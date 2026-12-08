@@ -72,7 +72,7 @@ for (const [label, persistence] of [
   describe(`paged reads on non-relational shapes — ${label}`, () => {
     it("emits a paged repository method the paged route can actually call", async () => {
       const files = await generateSystemFiles(SOURCE(persistence));
-      const get = (n: string) => files.get(`d/db/repositories/${n}-repository.ts`)!;
+      const get = (n: string) => files.get(`d/c/${n}.repository.ts`)!;
 
       // Every one of the three shapes carries the paged arity + wrapper.
       expect(get("emb")).toContain(sig("findAllByEmbsByOwner", "owner: string", "Emb"));
@@ -87,7 +87,7 @@ for (const [label, persistence] of [
 
       // The PORT the concrete implements is extracted from those headers, so it
       // moves with them — this is what the route's `repo` variable is typed as.
-      const ports = files.get("d/domain/repository-ports.ts")!;
+      const ports = files.get("d/c/repository-ports.ts")!;
       expect(ports).toContain(
         "findAllByEmbsByOwner(owner: string, page: number, pageSize: number, sort: string, dir: string): Promise<{ items: Emb[]; page: number; pageSize: number; total: number; totalPages: number }>;",
       );
@@ -96,15 +96,13 @@ for (const [label, persistence] of [
       );
 
       // The call site the repository has to match, unchanged.
-      expect(files.get("d/http/a-routes.ts")!).toContain(
+      expect(files.get("d/a/routes.ts")!).toContain(
         "await docs.findAllByDocsInRegion(region, query.page, query.pageSize, query.sort, query.dir)",
       );
     });
 
     it("pages the BLOB shapes in memory over the `?sort=` whitelist", async () => {
-      const doc = (await generateSystemFiles(SOURCE(persistence))).get(
-        "d/db/repositories/doc-repository.ts",
-      )!;
+      const doc = (await generateSystemFiles(SOURCE(persistence))).get("d/c/doc.repository.ts")!;
       // Filter → sort allowlist (unknown key falls back to `id`) → slice →
       // total over the MATCHED set, not the page.
       expect(doc).toContain("const matched = all.filter((x) => x.region === region);");
@@ -123,7 +121,7 @@ for (const [label, persistence] of [
 
 describe("paged reads on an EMBEDDED shape page in SQL (drizzle)", () => {
   it("counts, orders by the whitelisted column, and limits/offsets", async () => {
-    const emb = (await generateSystemFiles(SOURCE(""))).get("d/db/repositories/emb-repository.ts")!;
+    const emb = (await generateSystemFiles(SOURCE(""))).get("d/c/emb.repository.ts")!;
     // The embedded root keeps real columns, so the page is SQL — the same shape
     // the relational builder emits, not the in-memory fallback.
     expect(emb).toContain(

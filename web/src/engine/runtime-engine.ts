@@ -85,7 +85,7 @@ export interface BackendBundle {
   entry: string;
   bundle: BundleResult;
   /** False when the deployable's project has no database layer (no
-   *  `db/schema.ts`): it boots on no storage.  Unset means it has one. */
+   *  `host/schema.ts`): it boots on no storage.  Unset means it has one. */
   database?: false;
 }
 

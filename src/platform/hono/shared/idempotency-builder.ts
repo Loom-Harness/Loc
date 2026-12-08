@@ -10,6 +10,7 @@
 // whose request never answered (its process died) is taken over once it
 // expires.
 
+import { NODE_MODULES } from "../../../generator/typescript/layout.js";
 import {
   EFFECT_KEY_HEADER,
   IDEMPOTENCY_CLAIM_MS,
@@ -49,7 +50,7 @@ export function renderIdempotencyModule(persistence: "drizzle" | "mikroorm"): st
     `import type { Context } from "hono";`,
     `import { createMiddleware } from "hono/factory";`,
     ...(mikro ? [] : [`import { sql } from "drizzle-orm";`]),
-    `import { frameworkProblemBody } from "./problem-details";`,
+    `import { frameworkProblemBody } from "${NODE_MODULES.problemDetails}";`,
     ``,
     `type Row = { request_hash: string; status: number | null; content_type: string | null; body: string | null };`,
     ``,

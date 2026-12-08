@@ -123,7 +123,7 @@ workflow Move transactional {
 }
 ```
 ```ts
-// http/workflows.ts (node), inside the transaction
+// host/workflows.ts (node), inside the transaction
 const src = await accounts.getById(s);
 const dst = await accounts.getById(d);
 const moved = Transfer.run(src, dst, amt);

@@ -103,7 +103,7 @@ describe("generated stack survives a late database (#24)", async () => {
   });
 
   it("node retries the boot drizzle migrate on connection-shaped failures only", () => {
-    const index = expectEmitted(files, "node_svc/index.ts");
+    const index = expectEmitted(files, "node_svc/host/index.ts");
     expect(index).toContain(`for (let attempt = 1, maxAttempts = ${maxAttempts}; ; attempt++) {`);
     expect(index).toContain(`Math.min(${baseDelayMs} * 2 ** (attempt - 1), ${maxDelayMs})`);
     expect(index).toContain("if (attempt < maxAttempts && reason !== undefined) {");
@@ -122,7 +122,7 @@ describe("generated stack survives a late database (#24)", async () => {
     // <sql>`, and the reason a migration failed (which key collided, which
     // constraint) lives on the `cause`.  Run the emitted helper against that
     // exact chain shape rather than string-matching its source.
-    const index = expectEmitted(files, "node_svc/index.ts");
+    const index = expectEmitted(files, "node_svc/host/index.ts");
     const start = index.indexOf("function bootMigrationError(");
     expect(start).toBeGreaterThan(-1);
     const end = index.indexOf("\n}\n", start) + 2;

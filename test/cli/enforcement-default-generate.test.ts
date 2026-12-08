@@ -64,7 +64,7 @@ function generate(name: string, source: string): { status: number; out: string; 
 }
 
 const routes = (dir: string): string =>
-  fs.readFileSync(path.join(dir, "api", "http", "ticket.routes.ts"), "utf8");
+  fs.readFileSync(path.join(dir, "api", "support-api", "ticket.routes.ts"), "utf8");
 
 describe("the enforcement default on the node leg (`ddd generate system`)", () => {
   it("refuses an ungated route under the DEFAULT and writes no app", () => {

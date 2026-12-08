@@ -161,7 +161,7 @@ describe("scaffoldGet — generated on every backend", () => {
   });
 
   it("node: mounts the explicit routes ahead of the aggregate's `/{id}`", async () => {
-    const index = (await generateSystemFiles(MACRO("node"))).get("api/http/index.ts") as string;
+    const index = (await generateSystemFiles(MACRO("node"))).get("api/host/app.ts") as string;
     const explicit = index.indexOf('app.route("/api", salesApiRoutes(db, events));');
     const orders = index.indexOf('app.route("/api/orders", orderRoutes(');
     expect(explicit).toBeGreaterThan(-1);

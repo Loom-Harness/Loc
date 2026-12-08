@@ -56,7 +56,7 @@ ${READS}
   }
 }`;
 
-const REPO = "d/db/repositories/ticket-repository.ts";
+const REPO = "d/orders/ticket.repository.ts";
 
 describe("MikroORM quotes reserved-word columns in raw() fragments", () => {
   it("quotes the receiver column of every queryable intrinsic", async () => {

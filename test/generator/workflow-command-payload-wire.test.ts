@@ -124,10 +124,10 @@ describe("a command-typed workflow create param carries a wire type (#2864 D7/T2
     // thing it names").  The workflows file is the one that renders
     // `amount: moneySchema` in the payload schema and never imported it.
     const files = await generateSystemFiles(system("node"));
-    const workflows = files.get("d/http/workflows.ts");
+    const workflows = files.get("d/host/workflows.ts");
     expect(workflows, "d/http/workflows.ts emitted").toBeDefined();
     expect(workflows).toContain(`amount: moneySchema,`);
-    expect(workflows).toContain(`import { moneySchema } from "../lib/schemas";`);
+    expect(workflows).toContain(`import { moneySchema } from "../platform/lib/schemas";`);
   });
 
   it("python: the wire model and the domain dataclass are both emitted", async () => {
@@ -252,7 +252,7 @@ const voFieldFiles = async (platform: string): Promise<string> => {
 describe("a value object reached only through a payload param still resolves", () => {
   it("node: the payload schema's VO field references an emitted Money2Schema", async () => {
     const files = await generateSystemFiles(voFieldSystem("node"));
-    const workflows = files.get("d/http/workflows.ts");
+    const workflows = files.get("d/host/workflows.ts");
     expect(workflows).toContain(`const Money2Schema = z.object({`);
     expect(workflows).toContain(`  total: Money2Schema,`);
     expect(workflows).toContain(

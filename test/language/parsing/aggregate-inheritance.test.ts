@@ -17,6 +17,7 @@ import type { Aggregate, Model } from "../../../src/language/generated/ast.js";
 import { diagText } from "../../_helpers/diagnostics.js";
 import { generateSystemFiles } from "../../_helpers/generate.js";
 import { hostSource, responseRows } from "../../_helpers/ir.js";
+import { nodeFile } from "../../_helpers/node-layout.js";
 import { parseValid } from "../../_helpers/parse.js";
 import { platformSource } from "../../fixtures/corpus/backends.js";
 
@@ -461,24 +462,24 @@ system Sys {
     const paths = [...files.keys()];
     expect(paths.some((p) => /customer/i.test(p))).toBe(true);
     expect(paths.some((p) => /party\.routes/i.test(p))).toBe(true);
-    const idx = files.get("api/http/index.ts") ?? "";
+    const idx = files.get("api/host/app.ts") ?? "";
     expect(idx).toMatch(
       /app\.route\("\/api\/parties", partyRoutes\(new PartyRepository\(db, events\)\)\)/,
     );
     // …but on Hono it DOES emit the polymorphic read home: the `Party` union
     // + a read-only `PartyRepository` that delegates to the concrete repos
     // (the `find all Party` reader — covered in detail below).
-    expect(paths).toContain("api/domain/party.ts");
-    expect(paths).toContain("api/db/repositories/party-repository.ts");
+    expect(paths).toContain("api/parties/party.ts");
+    expect(paths).toContain("api/parties/party.repository.ts");
   });
 
   it("emits a TPC base reader: `find all Party` delegates to each concrete repo", async () => {
     const files = await generateSystemFiles(OWN_TABLE);
-    const union = files.get("api/domain/party.ts") ?? "";
+    const union = files.get("api/parties/party.ts") ?? "";
     expect(union).toMatch(/export type Party = Customer/);
     // Not a `kind`-discriminated shared table — resolved per-table.
     expect(union).toMatch(/each concrete is its own table/);
-    const reader = files.get("api/db/repositories/party-repository.ts") ?? "";
+    const reader = files.get("api/parties/party.repository.ts") ?? "";
     expect(reader).toMatch(/export class PartyRepository/);
     // Constructs the concrete repos and delegates.
     expect(reader).toMatch(/new CustomerRepository\(db, events\)/);
@@ -630,7 +631,7 @@ system Sys {
 
   it("emits ONE shared table with a `kind` discriminator + nullable concrete columns", async () => {
     const files = await generateSystemFiles(TPH);
-    const schema = files.get("api/db/schema.ts") ?? "";
+    const schema = nodeFile(files, "api/db/schema.ts") ?? "";
     // One shared `parties` table; no per-concrete tables.
     expect(schema).toMatch(/\.table\("parties"/);
     expect(schema).not.toMatch(/\.table\("customers"/);
@@ -644,13 +645,13 @@ system Sys {
 
   it("targets the shared table, filtering and stamping `kind`, in each concrete repo", async () => {
     const files = await generateSystemFiles(TPH);
-    const repo = files.get("api/db/repositories/customer-repository.ts") ?? "";
+    const repo = files.get("api/parties/customer.repository.ts") ?? "";
     // Reads/writes go to the shared `parties` table…
     expect(repo).toMatch(/from\(schema\.parties\)/);
     expect(repo).toMatch(/insert\(schema\.parties\)/);
     // …filtered by this concrete's `kind` on reads (its scope helper)…
     expect(repo).toMatch(/customerScope\(\)/);
-    expect(files.get("api/db/read-scopes.ts") ?? "").toMatch(
+    expect(nodeFile(files, "api/db/read-scopes.ts") ?? "").toMatch(
       /eq\(schema\.parties\.kind, "Customer"\)/,
     );
     // …and stamped with `kind` on writes.
@@ -663,22 +664,22 @@ system Sys {
   it("mounts the concrete routers, and the abstract base only as a read-only polymorphic read", async () => {
     const files = await generateSystemFiles(TPH);
     const paths = [...files.keys()];
-    expect(paths).toContain("api/http/customer.routes.ts");
-    expect(paths).toContain("api/http/supplier.routes.ts");
+    expect(paths).toContain("api/parties-api/customer.routes.ts");
+    expect(paths).toContain("api/parties-api/supplier.routes.ts");
     // The abstract base is never instantiated, so its router is read-only: the
     // paged list and (TPH) the by-id read, no write route.
-    const baseRoutes = files.get("api/http/party.routes.ts") ?? "";
+    const baseRoutes = files.get("api/parties-api/party.routes.ts") ?? "";
     expect(baseRoutes).toMatch(/method: "get",\s+path: "\/",/);
     expect(baseRoutes).toMatch(/method: "get",\s+path: "\/\{id\}",/);
     expect(baseRoutes).not.toMatch(/method: "(post|put|patch|delete)"/);
-    const idx = files.get("api/http/index.ts") ?? "";
+    const idx = files.get("api/host/app.ts") ?? "";
     expect(idx).toMatch(/app\.route\("\/api\/customers"/);
     expect(idx).toMatch(/app\.route\("\/api\/parties"/);
   });
 
   it("emits a matching shared-table migration (no per-concrete tables)", async () => {
     const files = await generateSystemFiles(TPH);
-    const sql = [...files.entries()].find(([p]) => /db\/migrations\/.*\.sql$/.test(p))?.[1] ?? "";
+    const sql = [...files.entries()].find(([p]) => /^api\/migrations\/.*\.sql$/.test(p))?.[1] ?? "";
     // The Parties context lands in its own `parties` Postgres schema.
     expect(sql).toMatch(/CREATE TABLE "parties"\."parties" \(/);
     expect(sql).toMatch(/"kind" TEXT NOT NULL/);
@@ -702,12 +703,12 @@ system Sys {
   it("emits a polymorphic base reader: <Base> union + read-only <Base>Repository", async () => {
     const files = await generateSystemFiles(TPH);
     // The abstract base's discriminated-union type.
-    const union = files.get("api/domain/party.ts") ?? "";
+    const union = files.get("api/parties/party.ts") ?? "";
     expect(union).toMatch(/export type Party = Customer \| Supplier;/);
     // A read-only repository that reads the shared table ONCE per read and
     // hydrates each row as its `kind` — one global order and page window.  The
     // restrictions it applies are pinned in hono-tph-capability-filter.test.ts.
-    const reader = files.get("api/db/repositories/party-repository.ts") ?? "";
+    const reader = files.get("api/parties/party.repository.ts") ?? "";
     expect(reader).toMatch(/export class PartyRepository/);
     expect(reader).toMatch(/async findById\(id: Ids\.PartyId\): Promise<Party \| null>/);
     expect(reader).toMatch(/async findAll\(\): Promise<Party\[\]>/);
@@ -782,7 +783,7 @@ system Sys {
   deployable api { platform: node contexts: [Parties] dataSources: [partiesState] port: 3000 serves: PartiesApi }
 }`;
     const files = await generateSystemFiles(SRC);
-    const schema = files.get("api/db/schema.ts") ?? "";
+    const schema = nodeFile(files, "api/db/schema.ts") ?? "";
     // The part gets its own table…
     expect(schema).toMatch(/\.table\("addresses"/);
     // …whose parent FK targets the SHARED base table (`party_id`), NOT a
@@ -791,10 +792,10 @@ system Sys {
     expect(schema).toMatch(/parentId: uuid\("party_id"\)/);
     expect(schema).not.toMatch(/text\("customer_id"\)/);
     // The repo loads/saves the part keyed on parentId (= the shared row id).
-    const repo = files.get("api/db/repositories/customer-repository.ts") ?? "";
+    const repo = files.get("api/parties/customer.repository.ts") ?? "";
     expect(repo).toMatch(/from\(schema\.addresses\).+parentId/s);
     // The migration FKs `addresses` to the shared `parties` table.
-    const sql = [...files.entries()].find(([p]) => /db\/migrations\/.*\.sql$/.test(p))?.[1] ?? "";
+    const sql = [...files.entries()].find(([p]) => /^api\/migrations\/.*\.sql$/.test(p))?.[1] ?? "";
     expect(sql).toMatch(/CREATE TABLE "parties"\."addresses"/);
     expect(sql).toMatch(/FOREIGN KEY \("party_id"\) REFERENCES "parties"\."parties"/);
   });

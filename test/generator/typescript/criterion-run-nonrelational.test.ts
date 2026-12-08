@@ -103,16 +103,16 @@ function methodBody(file: string, name: string): string {
 /** Every `run…` name the routes call on `<handle>.` in the emitted http layer. */
 function calledRuns(files: Map<string, string>, handle: string): string[] {
   const http = [...files.entries()]
-    .filter(([k]) => /\/http\/.*\.ts$/.test(k))
+    .filter(([k]) => /\/(shelf-api|host)\/.*\.ts$/.test(k))
     .map(([, v]) => v)
     .join("\n");
   return [...http.matchAll(new RegExp(`\\b${handle}\\.(run\\w+)\\(`, "g"))].map((m) => m[1]!);
 }
 
 const AGGS = [
-  { agg: "Doc", handle: "docs", file: "doc-repository.ts" },
-  { agg: "Emb", handle: "embs", file: "emb-repository.ts" },
-  { agg: "Entry", handle: "entries", file: "entry-repository.ts" },
+  { agg: "Doc", handle: "docs", file: "doc.repository.ts" },
+  { agg: "Emb", handle: "embs", file: "emb.repository.ts" },
+  { agg: "Entry", handle: "entries", file: "entry.repository.ts" },
 ] as const;
 
 describe.each(
@@ -123,7 +123,7 @@ describe.each(
     for (const { handle, file } of AGGS) {
       const runs = calledRuns(files, handle);
       expect(runs.length, `no run call on ${handle}`).toBeGreaterThan(0);
-      const repo = fileEndingWith(files, `/db/repositories/${file}`);
+      const repo = fileEndingWith(files, `/${file}`);
       for (const run of runs) {
         expect(repo, `${file} lacks ${run}`).toContain(
           `  async ${run}(l: string, page?: { offset?: number; limit?: number }): Promise<`,
@@ -134,7 +134,7 @@ describe.each(
 
   it("the document runner re-applies the capability unless the call site ignores it", async () => {
     const files = await generateSystemFiles(src(platform));
-    const repo = fileEndingWith(files, "/db/repositories/doc-repository.ts");
+    const repo = fileEndingWith(files, "/doc.repository.ts");
     expect(methodBody(repo, "runFindAllByDocsByLabel")).toContain(
       "const result = all.filter((x) => ((x.hidden === false)) && (x.label === l));",
     );
@@ -148,10 +148,7 @@ describe.each(
 
   it("the embedded runner is the SQL query, hydrated per row", async () => {
     const files = await generateSystemFiles(src(platform));
-    const body = methodBody(
-      fileEndingWith(files, "/db/repositories/emb-repository.ts"),
-      "runFindAllByEmbsByLabel",
-    );
+    const body = methodBody(fileEndingWith(files, "/emb.repository.ts"), "runFindAllByEmbsByLabel");
     expect(body).toMatch(/limit/);
     expect(body).toContain("lineFromDoc(");
     expect(body).not.toContain(".filter((x) =>");
@@ -160,7 +157,7 @@ describe.each(
   it("the event-log runner filters the folded streams", async () => {
     const files = await generateSystemFiles(src(platform));
     const body = methodBody(
-      fileEndingWith(files, "/db/repositories/entry-repository.ts"),
+      fileEndingWith(files, "/entry.repository.ts"),
       "runFindAllByEntriesByLabel",
     );
     expect(body).toContain("const all = await this._loadAll();");
@@ -172,7 +169,7 @@ describe.each(
   // then the call-site page.
   it("filters, sorts and pages in memory (executed)", async () => {
     const files = await generateSystemFiles(src(platform));
-    const repo = fileEndingWith(files, "/db/repositories/doc-repository.ts");
+    const repo = fileEndingWith(files, "/doc.repository.ts");
     const ranked = "runRanked";
     const body = methodBody(repo, ranked);
     const lines = body.split("\n");

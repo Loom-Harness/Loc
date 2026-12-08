@@ -295,11 +295,11 @@ describe("resolveSetBreakpoints — real round trip over examples/showcase.ddd",
     const dddPath = map.sources[0]!;
 
     // Locate the `requires currentUser.role == "admin"` line the same way
-    // breakpoints.test.ts does: find a domain/*.ts line carrying >=1
-    // targetCol region, then derive the .ddd line from its origin span.
+    // breakpoints.test.ts does: find a line of an aggregate module (a flat
+    // file of a context folder) carrying >=1 targetCol region, then derive the .ddd line from its origin span.
     let found: { genFile: string; genLine: number; column: number } | undefined;
     for (const genFile of Object.keys(map.files)) {
-      if (!/domain\/.*\.ts$/.test(genFile)) continue;
+      if (!/^api\/(catalog|builds|people)\/[a-z]\w*\.ts$/.test(genFile)) continue;
       for (const r of map.files[genFile]!) {
         if (r.targetCol === undefined) continue;
         found = { genFile, genLine: r.target[0], column: r.targetCol[0] };
@@ -307,7 +307,7 @@ describe("resolveSetBreakpoints — real round trip over examples/showcase.ddd",
       }
       if (found) break;
     }
-    expect(found, "expected some domain/*.ts region carrying targetCol").toBeDefined();
+    expect(found, "expected some aggregate-module region carrying targetCol").toBeDefined();
 
     const anyRegion = map.files[found!.genFile]!.find(
       (r) => r.target[0] === found!.genLine && r.targetCol !== undefined,
@@ -326,7 +326,7 @@ describe("resolveSetBreakpoints — real round trip over examples/showcase.ddd",
     expect(out).toHaveLength(1);
     const bp = out[0]!;
     expect(bp.verified).toBe(true);
-    expect(bp.source?.path).toMatch(/domain\/.*\.ts$/);
+    expect(bp.source?.path).toMatch(/^api\/(catalog|builds|people)\/[a-z]\w*\.ts$/);
     expect(bp.column).toBeDefined();
 
     // Back: resolveFrame from the resolved generated file:line:col resolves

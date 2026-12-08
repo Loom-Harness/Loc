@@ -57,12 +57,12 @@ function entrySource(ordersDir, shippingDir) {
 ${MIGRATOR_IMPORT}
 import { drizzle } from "drizzle-orm/pglite";
 import { PGlite } from "@electric-sql/pglite";
-import * as ordersSchema from ${J(join(ordersDir, "db/schema.ts"))};
-import * as shippingSchema from ${J(join(shippingDir, "db/schema.ts"))};
-import { createApp as createOrders } from ${J(join(ordersDir, "http/index.ts"))};
-import { createApp as createShipping } from ${J(join(shippingDir, "http/index.ts"))};
-import { fulfilOnShipmentRequested, startRunSweep } from ${J(join(shippingDir, "http/workflows.ts"))};
-import { NoopDomainEventDispatcher } from ${J(join(shippingDir, "domain/events.ts"))};
+import * as ordersSchema from ${J(join(ordersDir, "host/schema.ts"))};
+import * as shippingSchema from ${J(join(shippingDir, "host/schema.ts"))};
+import { createApp as createOrders } from ${J(join(ordersDir, "host/app.ts"))};
+import { createApp as createShipping } from ${J(join(shippingDir, "host/app.ts"))};
+import { fulfilOnShipmentRequested, startRunSweep } from ${J(join(shippingDir, "host/workflows.ts"))};
+import { NoopDomainEventDispatcher } from ${J(join(shippingDir, "host/events.ts"))};
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 

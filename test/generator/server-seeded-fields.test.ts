@@ -91,7 +91,7 @@ describe("server-owned fields with no default are seeded in every create factory
   });
 
   it("node and python already seeded — and still do, from the same table", async () => {
-    const ts = fileEndingWith(await generateSystemFiles(src("node")), "domain/ticket.ts");
+    const ts = fileEndingWith(await generateSystemFiles(src("node")), "desk/ticket.ts");
     expect(ts).toContain("openedAt: new Date(),");
     expect(ts).toContain('note: "",');
     const py = fileEndingWith(await generateSystemFiles(src("python")), "app/domain/ticket.py");
@@ -126,7 +126,7 @@ system Stamps {
 `;
 
   it('node: createdBy / updatedBy are "", never null', async () => {
-    const ts = fileEndingWith(await generateSystemFiles(stamped("node")), "domain/order.ts");
+    const ts = fileEndingWith(await generateSystemFiles(stamped("node")), "desk/order.ts");
     expect(ts).toContain('createdBy: "",');
     expect(ts).toContain('updatedBy: "",');
     expect(ts).not.toMatch(/(created|updated)By: null,/);

@@ -84,7 +84,6 @@ export const MODULE_LOCAL_ALLOWANCE: Readonly<Record<string, number>> = {
   "src/generator/svelte/routes-emitter.ts": 1,
   "src/generator/typescript/drizzle-imports.ts": 2,
   "src/generator/typescript/emit/mikroorm-entities.ts": 1,
-  "src/generator/typescript/repository-port-builder.ts": 1,
   "src/ir/enrich/mask-taint.ts": 1,
   "src/ir/lower/id-follow.ts": 1,
   "src/ir/lower/lower-members.ts": 2,

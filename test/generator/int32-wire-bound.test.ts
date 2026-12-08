@@ -75,7 +75,7 @@ async function file(platform: string, suffix: string): Promise<string> {
 
 describe("node — a declared int carries its int4 bound onto the wire", () => {
   it("the request schema bounds AND publishes int32", async () => {
-    const routes = await file("node", "http/order.routes.ts");
+    const routes = await file("node", "/order.routes.ts");
     expect(routes).toContain(
       `qty: z.number().int().min(${INT32_MIN}, ${RANGE}).max(${INT32_MAX}, ${RANGE}).openapi({ format: "int32" })`,
     );
@@ -86,7 +86,7 @@ describe("node — a declared int carries its int4 bound onto the wire", () => {
   it("a routed read's int query parameter carries it too", async () => {
     // The coercing twin: `?qty=` (`GET /orders/by_qty`) reaches the same
     // column as the body field.
-    const routes = await file("node", "http/a-routes.ts");
+    const routes = await file("node", "a/routes.ts");
     expect(routes).toContain(
       `qty: z.coerce.number({ error: "Expected an integer." }).int({ error: "Expected an integer." }).min(${INT32_MIN}, ${RANGE}).max(${INT32_MAX}, ${RANGE}).openapi({ format: "int32" })`,
     );
@@ -96,13 +96,13 @@ describe("node — a declared int carries its int4 bound onto the wire", () => {
     // Narrowness: `page`/`pageSize` are coerced ints too, but they are not
     // `int` DOMAIN fields — they carry a deliberately much tighter range, and
     // widening them to int32 would be a regression dressed as consistency.
-    const routes = await file("node", "http/order.routes.ts");
+    const routes = await file("node", "/order.routes.ts");
     expect(routes).toContain("page: z.coerce.number().int().min(1).max(1000000).default(1)");
     expect(routes).toContain("pageSize: z.coerce.number().int().min(1).max(500).default(20)");
   });
 
   it("`long` stays unbounded — a bigint has no int32 bound to state", async () => {
-    const routes = await file("node", "http/order.routes.ts");
+    const routes = await file("node", "/order.routes.ts");
     const big = routes.split("\n").find((l) => l.trim().startsWith("big:"));
     expect(big, "the long field is not emitted").toBeDefined();
     expect(big as string).toContain("z.number().int()");

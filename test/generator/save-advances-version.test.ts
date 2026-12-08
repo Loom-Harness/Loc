@@ -59,7 +59,7 @@ function expectTsAdvances(save: string): void {
 
 describe("node: save() advances the instance's version", () => {
   it("the domain root exposes _applyVersion over its version field", async () => {
-    const domain = await fileOf("node", "", "d/domain/req.ts");
+    const domain = await fileOf("node", "", "d/c/req.ts");
     expect(domain).toContain("_applyVersion(next: number): void { this._rowVersion = next; }");
   });
 
@@ -72,7 +72,7 @@ describe("node: save() advances the instance's version", () => {
     ["mikroorm document", "node { persistence: mikroorm }", "shape: document "],
   ] as const) {
     it(label, async () => {
-      expectTsAdvances(tsSave(await fileOf(platform, shape, "db/repositories/req-repository.ts")));
+      expectTsAdvances(tsSave(await fileOf(platform, shape, "/req.repository.ts")));
     });
   }
 });

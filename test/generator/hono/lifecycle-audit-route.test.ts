@@ -11,6 +11,7 @@
 
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../../_helpers/generate.js";
+import { nodeFile } from "../../_helpers/node-layout.js";
 
 // `audited` is a HOSTED capability: `validateAuditedOperationSupport` refuses
 // an audited lifecycle action that no audit-capable backend deployable hosts
@@ -36,7 +37,7 @@ const SRC = `
 `;
 
 async function routes(): Promise<string> {
-  return (await generateSystemFiles(SRC)).get("api/http/invoice.routes.ts")!;
+  return (await generateSystemFiles(SRC)).get("api/billing-api/invoice.routes.ts")!;
 }
 
 describe("hono routes — audited lifecycle actions", () => {
@@ -45,7 +46,7 @@ describe("hono routes — audited lifecycle actions", () => {
     expect(r).toContain(
       "export function invoiceRoutes(repo: InvoiceRepository, db: NodePgDatabase<typeof schema>, events: DomainEventDispatcher): OpenAPIHono {",
     );
-    expect(r).toContain('import * as schema from "../db/schema";');
+    expect(r).toContain('import * as schema from "../host/schema";');
     expect(r).toContain('import { randomUUID } from "node:crypto";');
   });
 
@@ -97,7 +98,7 @@ describe("hono routes — audited lifecycle actions", () => {
 
   it("emits the audit_records table when ONLY lifecycle actions are audited", async () => {
     const files = await generateSystemFiles(SRC);
-    const schema = files.get("api/db/schema.ts")!;
+    const schema = nodeFile(files, "api/db/schema.ts")!;
     expect(schema).toContain('invoicingSchema.table("audit_records"');
   });
 

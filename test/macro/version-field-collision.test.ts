@@ -49,7 +49,7 @@ describe("a user `version` field is plain data", () => {
       const sql = [...files].find(([p]) => p.endsWith("_ops_initial.sql"))?.[1] ?? "";
       expect(sql).toContain(`"row_version" INTEGER NOT NULL DEFAULT 1`);
       expect(sql).not.toContain(`"version" INTEGER NOT NULL DEFAULT 1`);
-      const repo = files.get("svc/db/repositories/release-repository.ts") ?? "";
+      const repo = files.get("svc/ops/release.repository.ts") ?? "";
       // The read/compare/bump names the counter, never the user's field.
       expect(repo).toContain("const expected = expectedVersion ?? aggregate.rowVersion;");
       expect(repo).toContain("rowVersion: expected + 1");
@@ -123,7 +123,7 @@ describe("loom.version-field-collision — a field on the counter's member or co
     const files = await generateSystemFiles(system("rowVersion: int"));
     const sql = [...files].find(([p]) => p.endsWith("_ops_initial.sql"))?.[1] ?? "";
     expect(sql).toContain(`"row_version" INTEGER NOT NULL DEFAULT 1`);
-    const repo = files.get("svc/db/repositories/release-repository.ts") ?? "";
+    const repo = files.get("svc/ops/release.repository.ts") ?? "";
     expect(repo).toContain("rowVersion: expected + 1");
     const { errors } = await parseString(src("rowVersion: int", "with crudish, versioned"));
     expect(errors).toEqual([]);

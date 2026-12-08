@@ -44,7 +44,7 @@ The body becomes a method whose statements emit in order, opened by the `when` g
 ::: tabs backend
 == node
 ```ts
-// domain/order.ts
+// <context>/order.ts
 private recompute(): void {
   this._qty = this._qty + 0;
   this._assertInvariants();
@@ -179,7 +179,7 @@ aggregate Order {
 ::: tabs backend
 == node
 ```ts
-// http/order.routes.ts — inside the POST /{id}/add_line handler
+// <api>/order.routes.ts — inside the POST /{id}/add_line handler
 const aggregate = await repo.getById(Ids.OrderId(id));
 if (!(body.isStaff)) throw new ForbiddenError("Forbidden: isStaff");
 aggregate.addLine(body.price, body.isStaff);
@@ -218,7 +218,7 @@ The route layer turns each failure into RFC-7807 `application/problem+json`. On 
 
 ```ts
 // http/ledgerApi-routes.ts — the generated `app.onError` ladder (node).
-// Every routed sub-app carries the same ladder; the root `http/index.ts` copy
+// Every routed sub-app carries the same ladder; the root `host/app.ts` copy
 // adds structured logging + a `recordDomainFault(...)` metric per arm.
 if (err instanceof ForbiddenError)         return problem(403, "Forbidden", err.message);
 if (err instanceof DisallowedError)        return problem(409, "Disallowed", err.message);
@@ -266,7 +266,7 @@ operation confirm() when status == Requested { status := Confirmed }
 ```
 
 ```ts
-// http/appointment.routes.ts
+// <api>/appointment.routes.ts
 request: {
   params: z.object({ id: UuidString }),
   body: { content: { "application/json": { schema: ConfirmAppointmentRequest } }, required: false },
@@ -287,7 +287,7 @@ A `when`-gated operation gets a free, side-effect-free companion route returning
 For `operation confirm() when status == Status.Draft`:
 
 ```ts
-// http/order.routes.ts — auto-emitted alongside the confirm route
+// <api>/order.routes.ts — auto-emitted alongside the confirm route
 app.openapi(
   createRoute({
     method: "get",
@@ -532,7 +532,7 @@ aggregate Appointment {
 ::: tabs backend
 == node
 ```ts
-// domain/appointment.ts
+// <context>/appointment.ts
 static create(input: { patient: string }): Appointment {
   const inst = new Appointment({ id: Ids.newAppointmentId(), patient: input.patient,
     status: AppointmentStatus.Requested, version: 1 });
@@ -582,7 +582,7 @@ aggregate Appointment {
 ::: tabs backend
 == node
 ```ts
-// http/appointment.routes.ts + domain/appointment.ts
+// <api>/appointment.routes.ts + domain/appointment.ts
 const CreateAppointmentRequest = z.object({
   doctor: UuidString,
   minutes: z.number().int()…,
@@ -627,11 +627,11 @@ aggregate Wallet {
 ::: tabs backend
 == node
 ```ts
-// domain/wallet.ts — the factory is synthesised from the field set
+// <context>/wallet.ts — the factory is synthesised from the field set
 static create(input: { name: string; balance: number }): Wallet {
   return new Wallet({ id: Ids.newWalletId(), name: input.name, balance: input.balance, version: 1 });
 }
-// http/wallet.routes.ts — POST / (operationId createWallet) …
+// <api>/wallet.routes.ts — POST / (operationId createWallet) …
 const created = Wallet.create({ name: body.name, balance: body.balance });
 await repo.save(created);
 return c.json({ id: created.id as string }, 201);
@@ -691,7 +691,7 @@ Each applier becomes a private `_apply<Event>` method; a `_apply` dispatcher swi
 ::: tabs backend
 == node
 ```ts
-// domain/account.ts
+// <context>/account.ts
 private _applyOpened(e: Events.Opened): void {
   this._owner = e.owner;
   this._balance = 0;
@@ -820,7 +820,7 @@ context Orders {
 ::: tabs backend
 == node
 ```ts
-// domain/order.ts — record variant flattens beside the `type` tag on the wire
+// <context>/order.ts — record variant flattens beside the `type` tag on the wire
 public place(): ({ type: "Order"; id: string; /* …the Order wire shape… */ } | { type: "NotAllowed"; reason: string }) {
   if (!(this._status === Status.Draft)) throw new DomainError("Business rule violated");
   return { type: "NotAllowed", ...(({ reason: "already placed" })) };
@@ -925,7 +925,7 @@ context Sales {
 ::: tabs backend
 == node
 ```ts
-// domain/order.ts — the union's `type` narrows the subject in each case; a
+// <context>/order.ts — the union's `type` narrows the subject in each case; a
 // scalar variant binds its carrier's `value`
 public settle(): void {
   const r = this.probe();

@@ -26,6 +26,7 @@ import { validateLoomModel } from "../../src/ir/validate/validate.js";
 import { createDddServices } from "../../src/language/ddd-module.js";
 import type { Model } from "../../src/language/generated/ast.js";
 import { generateSystemFiles } from "../_helpers/generate.js";
+import { nodeFile } from "../_helpers/node-layout.js";
 
 async function emit(src: string): Promise<Map<string, string>> {
   return generateSystemFiles(src);
@@ -63,13 +64,13 @@ system M {
 
 describe("MikroORM timerSource scheduling", () => {
   it("emits scheduler.ts against the EntityManager, with no drizzle imports", async () => {
-    const sched = (await emit(sys("mikroorm", 'cron: "*/5 * * * *"'))).get("d/scheduler.ts");
+    const sched = (await emit(sys("mikroorm", 'cron: "*/5 * * * *"'))).get("d/host/scheduler.ts");
     expect(sched, "scheduler.ts was not emitted on the mikroorm adapter").toBeDefined();
     const src = sched as string;
     expect(src).toContain('import { EntityManager } from "@mikro-orm/postgresql";');
     expect(src).toContain("export async function startTimerScheduler(\n  db: EntityManager,");
     expect(src).not.toContain('from "drizzle-orm"');
-    expect(src).not.toContain("./db/schema");
+    expect(src).not.toContain('from "./schema"');
     // pg-boss is adapter-independent (it takes DATABASE_URL directly).
     expect(src).toContain('import { PgBoss } from "pg-boss";');
     expect(src).toContain(": new PgBoss({ connectionString: process.env.DATABASE_URL });");
@@ -77,7 +78,7 @@ describe("MikroORM timerSource scheduling", () => {
 
   it("runs the _timer_runs watermark through the mikro connection", async () => {
     const src = (await emit(sys("mikroorm", 'cron: "*/5 * * * *"'))).get(
-      "d/scheduler.ts",
+      "d/host/scheduler.ts",
     ) as string;
     // create — self-owned, never in the domain MigrationsIR.
     expect(src).toContain("await db.getConnection().execute(");
@@ -103,17 +104,17 @@ describe("MikroORM timerSource scheduling", () => {
     // adapter), over the `_timer` table the entity maps.  Behaviour (one
     // fire per period) is the booted leg's.
     const files = await emit(sys("mikroorm", "every: 30s"));
-    const src = files.get("d/scheduler.ts") as string;
+    const src = files.get("d/host/scheduler.ts") as string;
     expect(src).toContain(
       "const claimed = ((await db.getConnection().execute(claimSql)) as unknown[]).length > 0;",
     );
-    expect(files.get("d/db/entities.ts") as string).toContain('tableName: "_timer",');
+    expect(nodeFile(files, "d/db/entities.ts") as string).toContain('tableName: "_timer",');
   });
 
   it("wires the scheduler at boot on the mikro connection", async () => {
     const files = await emit(sys("mikroorm", "every: 30s"));
-    const index = files.get("d/index.ts") as string;
-    const boot = files.get("d/boot.ts") as string;
+    const index = files.get("d/host/index.ts") as string;
+    const boot = files.get("d/host/boot.ts") as string;
     expect(boot).toContain('import { startTimerScheduler } from "./scheduler";');
     expect(index).toContain("const db = orm.em;");
     expect(boot).toContain(
@@ -140,10 +141,10 @@ describe("MikroORM timerSource scheduling", () => {
     // away every table the entity metadata does not describe.  Absence claim:
     // no booted tier boots twice against one database.
     const files = await emit(sys("mikroorm", 'cron: "*/5 * * * *"'));
-    const index = files.get("d/index.ts") as string;
+    const index = files.get("d/host/index.ts") as string;
     expect(index).not.toContain("schema.update(");
-    expect(index).toContain('await migrate(db, { migrationsFolder: "./db/migrations" });');
-    expect(files.get("d/db/entities.ts") as string).toContain('tableName: "_timer_runs",');
+    expect(index).toContain('await migrate(db, { migrationsFolder: "./migrations" });');
+    expect(nodeFile(files, "d/db/entities.ts") as string).toContain('tableName: "_timer_runs",');
   });
 
   it("emits the watermark entity ONLY for a deployable that owns a timer", async () => {
@@ -152,21 +153,21 @@ describe("MikroORM timerSource scheduling", () => {
     const noTimers = await emit(
       sys("mikroorm", 'cron: "*/5 * * * *"').replace(/\n {2}timerSource[^\n]*\n/, "\n"),
     );
-    const entities = noTimers.get("d/db/entities.ts") as string;
+    const entities = nodeFile(noTimers, "d/db/entities.ts") as string;
     expect(entities).not.toContain("LoomTimerRunsRow");
-    expect(noTimers.get("d/scheduler.ts")).toBeUndefined();
+    expect(noTimers.get("d/host/scheduler.ts")).toBeUndefined();
   });
 
   it("leaves the drizzle scheduler byte-identical", async () => {
     for (const cadence of ['cron: "*/5 * * * *"', "every: 30s"]) {
-      const src = (await emit(sys("drizzle", cadence))).get("d/scheduler.ts") as string;
+      const src = (await emit(sys("drizzle", cadence))).get("d/host/scheduler.ts") as string;
       expect(src).toContain("  db: NodePgDatabase<typeof schema>,");
       expect(src).toContain('import { sql } from "drizzle-orm";');
-      expect(src).toContain('import type * as schema from "./db/schema";');
+      expect(src).toContain('import type * as schema from "./schema";');
       expect(src).not.toContain("EntityManager");
       expect(src).not.toContain("getConnection()");
     }
-    const drz = (await emit(sys("drizzle", "every: 30s"))).get("d/scheduler.ts") as string;
+    const drz = (await emit(sys("drizzle", "every: 30s"))).get("d/host/scheduler.ts") as string;
     expect(drz).toContain("const claimed = (await db.execute(sql.raw(claimSql))).rows.length > 0;");
   });
 
@@ -223,7 +224,7 @@ system M {
     port: 8080
   }
 }`;
-    const entities = (await emit(src)).get("d/db/entities.ts") as string;
+    const entities = nodeFile(await emit(src), "d/db/entities.ts") as string;
     expect(entities).toContain("export class OrdersEventRow {");
     expect(entities).toContain("  seq?: number;");
     expect(entities).not.toContain("  seq!: number;");

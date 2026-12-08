@@ -7,6 +7,7 @@ import { createDddServices } from "../../../src/language/ddd-module.js";
 import type { Model } from "../../../src/language/generated/ast.js";
 import { BACKEND_PINS as HONO_PINS } from "../../../src/platform/hono/v5/pins.js";
 import { generateBackendFromFile, generateBackendFromSource } from "../../_helpers/generate.js";
+import { nodeFile } from "../../_helpers/node-layout.js";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const repoRoot = path.resolve(here, "..", "..", "..");
@@ -15,22 +16,22 @@ describe("typescript generator", () => {
   it("emits the expected file set for sales.ddd", async () => {
     const files = await generateBackendFromFile("examples/sales.ddd", "node");
     const keys = [...files.keys()].sort();
-    expect(keys).toContain("domain/ids.ts");
-    expect(keys).toContain("domain/value-objects.ts");
-    expect(keys).toContain("domain/events.ts");
-    expect(keys).toContain("domain/order.ts");
-    expect(keys).toContain("db/schema.ts");
-    expect(keys).toContain("db/repositories/order-repository.ts");
-    expect(keys).toContain("http/order.routes.ts");
-    expect(keys).toContain("http/index.ts");
+    expect(keys).toContain("sales/ids.ts");
+    expect(keys).toContain("sales/value-objects.ts");
+    expect(keys).toContain("sales/events.ts");
+    expect(keys).toContain("sales/order.ts");
+    expect(keys).toContain("sales/schema.ts");
+    expect(keys).toContain("sales/order.repository.ts");
+    expect(keys).toContain("sales-api/order.routes.ts");
+    expect(keys).toContain("host/app.ts");
     expect(keys).toContain("package.json");
     expect(keys).toContain("tsconfig.json");
-    expect(keys).toContain("index.ts");
+    expect(keys).toContain("host/index.ts");
   });
 
   it("renders the Order aggregate with branded ids and operations", async () => {
     const files = await generateBackendFromFile("examples/sales.ddd", "node");
-    const order = files.get("domain/order.ts")!;
+    const order = nodeFile(files, "domain/order.ts")!;
     expect(order).toMatch(/export class Order/);
     expect(order).toMatch(/Ids\.OrderId/);
     expect(order).toMatch(/public confirm\(\)/);
@@ -41,7 +42,7 @@ describe("typescript generator", () => {
 
   it("renders OrderLine with implicit id and parent injection", async () => {
     const files = await generateBackendFromFile("examples/sales.ddd", "node");
-    const order = files.get("domain/order.ts")!;
+    const order = nodeFile(files, "domain/order.ts")!;
     expect(order).toMatch(
       /OrderLine\._create\(\{ id: Ids\.newOrderLineId\(\), parentId: this\._id/,
     );
@@ -49,7 +50,7 @@ describe("typescript generator", () => {
 
   it("emits a vitest test file when `test` blocks are declared", async () => {
     const files = await generateBackendFromFile("examples/sales.ddd", "node");
-    const tests = files.get("domain/order.test.ts")!;
+    const tests = nodeFile(files, "domain/order.test.ts")!;
     expect(tests).toMatch(/import { describe, it, expect } from "vitest"/);
     expect(tests).toMatch(/it\("money literal builds"/);
     expect(tests).toMatch(/expectDomainRejection\(\(\) => \{ new Money\(-1\.0, "USD"\); \}\);/);
@@ -83,7 +84,7 @@ describe("typescript generator", () => {
       }
       `;
     const files = await generateBackendFromSource(src, "node");
-    const tests = files.get("domain/order.test.ts")!;
+    const tests = nodeFile(files, "domain/order.test.ts")!;
     expect(tests).toMatch(/expect\(order\.lines\.length\)\.toBe\(1\)/);
     expect(tests).not.toMatch(/order\.lines\.count/);
   });
@@ -111,7 +112,7 @@ describe("typescript generator", () => {
       }
       `;
     const files = await generateBackendFromSource(src, "node");
-    const cart = files.get("domain/cart.ts")!;
+    const cart = nodeFile(files, "domain/cart.ts")!;
     // Expression form stays the single-line `{ return expr; }` shape.  PUBLIC:
     // the routes file and a workflow body call an aggregate `function` from
     // outside the class, so `private` was a TS2341 (see
@@ -144,9 +145,9 @@ describe("typescript generator", () => {
   });
 
   describe("container basics", () => {
-    it("http/index.ts mounts /ready that pings the DB and returns 503 on failure", async () => {
+    it("host/app.ts mounts /ready that pings the DB and returns 503 on failure", async () => {
       const files = await generateBackendFromFile("examples/sales.ddd", "node");
-      const httpIndex = files.get("http/index.ts")!;
+      const httpIndex = files.get("host/app.ts")!;
       expect(httpIndex).toMatch(/app\.get\("\/ready"/);
       // Drizzle ping via sql`select 1` — cheap, dialect-agnostic.
       expect(httpIndex).toMatch(/db\.execute\(sql`select 1`\)/);
@@ -156,9 +157,9 @@ describe("typescript generator", () => {
       expect(httpIndex).toMatch(/, 503\)/);
     });
 
-    it("root index.ts captures the server and listens for SIGTERM/SIGINT", async () => {
+    it("host/index.ts captures the server and listens for SIGTERM/SIGINT", async () => {
       const files = await generateBackendFromFile("examples/sales.ddd", "node");
-      const idx = files.get("index.ts")!;
+      const idx = files.get("host/index.ts")!;
       expect(idx).toMatch(/const server = serve\(/);
       expect(idx).toMatch(/process\.on\("SIGTERM"/);
       expect(idx).toMatch(/process\.on\("SIGINT"/);
@@ -166,18 +167,18 @@ describe("typescript generator", () => {
       expect(idx).toMatch(/pool\.end\(\)/);
     });
 
-    it("root index.ts fails fast on missing DATABASE_URL", async () => {
+    it("host/index.ts fails fast on missing DATABASE_URL", async () => {
       const files = await generateBackendFromFile("examples/sales.ddd", "node");
-      const idx = files.get("index.ts")!;
+      const idx = files.get("host/index.ts")!;
       expect(idx).toMatch(/if \(!process\.env\.DATABASE_URL\)/);
       expect(idx).toMatch(/DATABASE_URL is required/);
     });
   });
 
   describe("request observability", () => {
-    it("emits obs/als.ts wiring the ambient RequestContext into AsyncLocalStorage", async () => {
+    it("emits platform/obs/als.ts wiring the ambient RequestContext into AsyncLocalStorage", async () => {
       const files = await generateBackendFromFile("examples/sales.ddd", "node");
-      const als = files.get("obs/als.ts")!;
+      const als = files.get("platform/obs/als.ts")!;
       // Non-HTTP code (repository, dispatcher, domain on --trace) resolves
       // the ambient RequestContext (correlation id, principal, locale,
       // scope id, logger) through `requestContext()` / `requestLog()`,
@@ -198,7 +199,7 @@ describe("typescript generator", () => {
 
     it("request-id middleware opens the RequestContext and echoes correlation on both headers", async () => {
       const files = await generateBackendFromFile("examples/sales.ddd", "node");
-      const reqId = files.get("obs/request-id.ts")!;
+      const reqId = files.get("platform/obs/request-id.ts")!;
       expect(reqId).toMatch(/import \{ type RequestContext, requestContextStore \} from "\.\/als"/);
       expect(reqId).toMatch(/await requestContextStore\.run\(ctx, async \(\) => \{/);
       // Reads X-Correlation-Id, falls back to X-Request-Id; echoes both.
@@ -215,8 +216,8 @@ describe("typescript generator", () => {
       // observability infra import or instrumentation.  Domain purity by
       // construction.
       const files = await generateBackendFromFile("examples/sales.ddd", "node"); // no emitTrace
-      const orderDomain = files.get("domain/order.ts")!;
-      expect(orderDomain).not.toMatch(/from "\.\.\/obs\/als"/);
+      const orderDomain = nodeFile(files, "domain/order.ts")!;
+      expect(orderDomain).not.toMatch(/from "\.\.\/platform\/obs\/als"/);
       expect(orderDomain).not.toMatch(/requestLog\(\)/);
       expect(orderDomain).not.toMatch(/event: "value_computed"/);
       expect(orderDomain).not.toMatch(/event: "precondition_evaluated"/);
@@ -226,7 +227,7 @@ describe("typescript generator", () => {
       const files = await generateBackendFromFile("examples/sales.ddd", "node", {
         emitTrace: true,
       });
-      const orderDomain = files.get("domain/order.ts")!;
+      const orderDomain = nodeFile(files, "domain/order.ts")!;
       // The trace-on signature picks up an __op string param so
       // invariant_evaluated lines can carry op context — invariants run
       // from a shared helper that has no direct view of the caller.
@@ -257,7 +258,7 @@ describe("typescript generator", () => {
       const files = await generateBackendFromFile("examples/sales.ddd", "node", {
         emitTrace: true,
       });
-      const routes = files.get("http/order.routes.ts")!;
+      const routes = nodeFile(files, "http/order.routes.ts")!;
       // create: payload bound to `out` so c.json doesn't re-evaluate, +
       // wire_out fires immediately before the return.
       expect(routes).toMatch(
@@ -276,7 +277,7 @@ describe("typescript generator", () => {
 
     it("--trace off: success responses keep the original one-line c.json (no binding, no wire_out)", async () => {
       const files = await generateBackendFromFile("examples/sales.ddd", "node"); // no emitTrace
-      const routes = files.get("http/order.routes.ts")!;
+      const routes = nodeFile(files, "http/order.routes.ts")!;
       expect(routes).not.toMatch(/event: "wire_out"/);
       expect(routes).not.toMatch(/const out =/);
       // Original one-line returns unchanged.
@@ -288,7 +289,7 @@ describe("typescript generator", () => {
 
     it("boot script wires pool.on('error') to a db_disconnected warn line", async () => {
       const files = await generateBackendFromFile("examples/sales.ddd", "node");
-      const index = files.get("index.ts")!;
+      const index = files.get("host/index.ts")!;
       // pool 'error' fires on a dropped backend connection (DB restart,
       // network blip) — operators see the cause at boot/diagnostic time
       // instead of waiting for the next request to 503 / 500.  Always
@@ -302,7 +303,7 @@ describe("typescript generator", () => {
       const filesOn = await generateBackendFromFile("examples/sales.ddd", "node", {
         emitTrace: true,
       });
-      const routesOn = filesOn.get("http/order.routes.ts")!;
+      const routesOn = nodeFile(filesOn, "http/order.routes.ts")!;
       // wire_in fires AFTER `const body = c.req.valid("json");` so the
       // validated shape is what's logged.  `keys: Object.keys(body as
       // Record<string, unknown>)` is the safe runtime read (Zod always
@@ -315,7 +316,7 @@ describe("typescript generator", () => {
       // Off: no wire_in lines, no keys-of-body — operation route stays
       // byte-identical to the pre-Phase-6d shape at the body-parse seam.
       const filesOff = await generateBackendFromFile("examples/sales.ddd", "node"); // no emitTrace
-      const routesOff = filesOff.get("http/order.routes.ts")!;
+      const routesOff = nodeFile(filesOff, "http/order.routes.ts")!;
       expect(routesOff).not.toMatch(/event: "wire_in"/);
     });
 
@@ -323,7 +324,7 @@ describe("typescript generator", () => {
       const files = await generateBackendFromFile("examples/sales.ddd", "node", {
         emitTrace: true,
       });
-      const repo = files.get("db/repositories/order-repository.ts")!;
+      const repo = nodeFile(files, "db/repositories/order-repository.ts")!;
       // Each of the two transactional methods (findById + save) opens
       // with tx_begin, wraps the inner body in try { … }, emits tx_commit
       // on success, and tx_rollback (with the error message) on the
@@ -348,7 +349,7 @@ describe("typescript generator", () => {
 
     it("--trace off: repository stays free of tx_* + child_synced (no try/catch wrap)", async () => {
       const files = await generateBackendFromFile("examples/sales.ddd", "node"); // no emitTrace
-      const repo = files.get("db/repositories/order-repository.ts")!;
+      const repo = nodeFile(files, "db/repositories/order-repository.ts")!;
       // No tx_* logs, no try/catch wrapper, no child_synced — body
       // stays at the original 6-space indent and the existing
       // `await this.db.transaction(...)` form is unchanged.
@@ -361,7 +362,7 @@ describe("typescript generator", () => {
 
     it("--trace off: invariant emission stays byte-identical to no-trace output", async () => {
       const files = await generateBackendFromFile("examples/sales.ddd", "node"); // no emitTrace
-      const orderDomain = files.get("domain/order.ts")!;
+      const orderDomain = nodeFile(files, "domain/order.ts")!;
       // No __op param, no invariant_evaluated lines, no __inv_<i>_ok
       // temps — the trace-off path must produce identical source to
       // before Phase 6b shipped.
@@ -378,10 +379,10 @@ describe("typescript generator", () => {
       const files = await generateBackendFromFile("examples/sales.ddd", "node", {
         emitTrace: true,
       });
-      const orderDomain = files.get("domain/order.ts")!;
+      const orderDomain = nodeFile(files, "domain/order.ts")!;
       // requestLog import — only when --trace is on, so the default
       // artefact's domain layer never touches an infra import.
-      expect(orderDomain).toMatch(/import \{ requestLog \} from "\.\.\/obs\/als"/);
+      expect(orderDomain).toMatch(/import \{ requestLog \} from "\.\.\/platform\/obs\/als"/);
       // value_computed after a scalar assign — carries the post-write
       // value via `this._<field>`, the same path the assignment uses.
       expect(orderDomain).toMatch(
@@ -399,7 +400,7 @@ describe("typescript generator", () => {
 
     it("health + ready probes emit health_ok / db_error / health_degraded via the request logger", async () => {
       const files = await generateBackendFromFile("examples/sales.ddd", "node");
-      const httpIndex = files.get("http/index.ts")!;
+      const httpIndex = files.get("host/app.ts")!;
       // /health → liveness probe — debug line so probe traffic only
       // surfaces under LOG_LEVEL=debug, not the default info stream.
       expect(httpIndex).toMatch(
@@ -420,9 +421,9 @@ describe("typescript generator", () => {
 
     it("repository emits aggregate_loaded / repository_save / find_executed / event_dispatched via requestLog()", async () => {
       const files = await generateBackendFromFile("examples/sales.ddd", "node");
-      const repo = files.get("db/repositories/order-repository.ts")!;
+      const repo = nodeFile(files, "db/repositories/order-repository.ts")!;
       // ALS-backed logger import — repository methods have no `c` in scope.
-      expect(repo).toMatch(/import \{ requestLog \} from "\.\.\/\.\.\/obs\/als"/);
+      expect(repo).toMatch(/import \{ requestLog \} from "\.\.\/platform\/obs\/als"/);
       // findById: both not-found and found paths carry the aggregate_loaded
       // debug line — `found:false` on the empty branch, `found:true` on the
       // hydrated branch.
@@ -463,7 +464,8 @@ describe("typescript generator", () => {
           }
         }
       `;
-      const repo = (await generateBackendFromSource(src, "node")).get(
+      const repo = nodeFile(
+        await generateBackendFromSource(src, "node"),
         "db/repositories/order-repository.ts",
       )!;
       // The single-row key lookup: a no-result query is still observable…
@@ -482,9 +484,9 @@ describe("typescript generator", () => {
       );
     });
 
-    it("emits obs/log.ts with a configured pino base logger", async () => {
+    it("emits platform/obs/log.ts with a configured pino base logger", async () => {
       const files = await generateBackendFromFile("examples/sales.ddd", "node");
-      const log = files.get("obs/log.ts")!;
+      const log = files.get("platform/obs/log.ts")!;
       // Standard structured logger — pino, not hand-rolled console.log.
       expect(log).toMatch(/from "pino"/);
       expect(log).toMatch(/export const baseLogger/);
@@ -501,9 +503,9 @@ describe("typescript generator", () => {
       expect(log).toMatch(/export type RequestLogger/);
     });
 
-    it("emits obs/request-id.ts with the correlation-id middleware + bound child logger", async () => {
+    it("emits platform/obs/request-id.ts with the correlation-id middleware + bound child logger", async () => {
       const files = await generateBackendFromFile("examples/sales.ddd", "node");
-      const reqId = files.get("obs/request-id.ts")!;
+      const reqId = files.get("platform/obs/request-id.ts")!;
       // Mints a fresh UUID when no inbound header is set.
       expect(reqId).toMatch(/randomUUID\(\)/);
       // Honours an inbound X-Correlation-Id / X-Request-Id header.
@@ -532,8 +534,8 @@ describe("typescript generator", () => {
 
     it("boot script emits structured server lifecycle events via pino", async () => {
       const files = await generateBackendFromFile("examples/sales.ddd", "node");
-      const index = files.get("index.ts")!;
-      expect(index).toMatch(/import \{ baseLogger \} from "\.\/obs\/log"/);
+      const index = files.get("host/index.ts")!;
+      expect(index).toMatch(/import \{ baseLogger \} from "\.\.\/platform\/obs\/log"/);
       // server_starting (before listen) + server_listening (after) +
       // server_shutdown / server_drained on the signal path replace the
       // previous bare console.logs.
@@ -551,10 +553,12 @@ describe("typescript generator", () => {
       expect(pkg.devDependencies["pino-pretty"]).toMatch(/^\^?\d/);
     });
 
-    it("http/index.ts mounts requestIdMiddleware before cors and any business route", async () => {
+    it("host/app.ts mounts requestIdMiddleware before cors and any business route", async () => {
       const files = await generateBackendFromFile("examples/sales.ddd", "node");
-      const httpIndex = files.get("http/index.ts")!;
-      expect(httpIndex).toMatch(/import \{ requestIdMiddleware \} from "\.\.\/obs\/request-id"/);
+      const httpIndex = files.get("host/app.ts")!;
+      expect(httpIndex).toMatch(
+        /import \{ requestIdMiddleware \} from "\.\.\/platform\/obs\/request-id"/,
+      );
       expect(httpIndex).toMatch(/app\.use\("\*", requestIdMiddleware\)/);
       // Order: requestIdMiddleware mounts BEFORE cors so every
       // downstream handler + onError sees the id.
@@ -567,7 +571,7 @@ describe("typescript generator", () => {
 
     it("per-aggregate app.onError threads trace_id into every error envelope", async () => {
       const files = await generateBackendFromFile("examples/sales.ddd", "node");
-      const routes = files.get("http/order.routes.ts")!;
+      const routes = nodeFile(files, "http/order.routes.ts")!;
       // trace_id pulled off the context via a typed cast (the
       // sub-router's OpenAPIHono is constructed without a typed
       // Variables block; the cast bridges to the parent app's
@@ -595,7 +599,7 @@ describe("typescript generator", () => {
 
     it("routes emit catalog log events at the right levels via the bound child logger", async () => {
       const files = await generateBackendFromFile("examples/sales.ddd", "node");
-      const routes = files.get("http/order.routes.ts")!;
+      const routes = nodeFile(files, "http/order.routes.ts")!;
       // Business-narrative info lines from the create + operation seams.
       // The renderer bridges `c.get("log")` through an untyped cast
       // (zod-openapi's Env constraint rejects custom Variables) — the
@@ -627,13 +631,13 @@ describe("typescript generator", () => {
 
   it("Hono routes use @hono/zod-openapi and expose /openapi.json", async () => {
     const files = await generateBackendFromFile("examples/sales.ddd", "node");
-    const orderRoutes = files.get("http/order.routes.ts")!;
+    const orderRoutes = nodeFile(files, "http/order.routes.ts")!;
     expect(orderRoutes).toMatch(/from "@hono\/zod-openapi"/);
     expect(orderRoutes).toMatch(/createRoute\(\{/);
     expect(orderRoutes).toMatch(/operationId: "createOrder"/);
     expect(orderRoutes).toMatch(/operationId: "getOrderById"/);
     expect(orderRoutes).toMatch(/operationId: "addLineOrder"/);
-    const httpIndex = files.get("http/index.ts")!;
+    const httpIndex = files.get("host/app.ts")!;
     expect(httpIndex).toMatch(/app\.doc31\("\/openapi\.json"/);
     expect(httpIndex).toMatch(/openapi: "3\.1\.0"/);
     expect(httpIndex).toMatch(/from "hono\/cors"/);
@@ -643,7 +647,7 @@ describe("typescript generator", () => {
 
   it("emits a full wire-shape OrderResponse + findAll route + repo serializer", async () => {
     const files = await generateBackendFromFile("examples/sales.ddd", "node");
-    const orderRoutes = files.get("http/order.routes.ts")!;
+    const orderRoutes = nodeFile(files, "http/order.routes.ts")!;
     // Response carries every aggregate field + parts + derived.
     expect(orderRoutes).toMatch(/OrderResponse = z\.object/);
     expect(orderRoutes).toMatch(/customerId:/);
@@ -652,7 +656,7 @@ describe("typescript generator", () => {
     // GET /  (the auto-included `all` find).
     expect(orderRoutes).toMatch(/path: "\/",[\s\S]+?operationId: "allOrder"/);
     // Repository emits a serializer used by route handlers.
-    const repo = files.get("db/repositories/order-repository.ts")!;
+    const repo = nodeFile(files, "db/repositories/order-repository.ts")!;
     expect(repo).toMatch(/toWire\(root: Order\): unknown/);
     expect(repo).toMatch(
       /async all\(page: number, pageSize: number, sort: string, dir: string\): Promise<\{ items: Order\[\]; page: number; pageSize: number; total: number; totalPages: number \}>/,
@@ -670,7 +674,7 @@ describe("typescript generator", () => {
   }`,
     );
     const files = await generateBackendFromSource(withRead, "node");
-    const repo = files.get("db/repositories/order-repository.ts")!;
+    const repo = nodeFile(files, "db/repositories/order-repository.ts")!;
     // sales.ddd's `OrdersActiveForCustomer` criterion is
     //   this.customerId == forCustomer && this.status == Draft
     // Both branches lower cleanly; the `&&` becomes `and(...)`.
@@ -707,7 +711,7 @@ describe("typescript generator", () => {
       }
     `;
     const files = await generateBackendFromSource(src, "node");
-    const repo = files.get("db/repositories/order-repository.ts")!;
+    const repo = nodeFile(files, "db/repositories/order-repository.ts")!;
     // The `all()` method now eagerly loads `shipping` via inArray +
     // builds a per-parent map keyed by parentId; hydrate looks up
     // the singular row with `?? null`.
@@ -744,7 +748,7 @@ describe("typescript generator", () => {
     // 2. Generated ABSTRACT base — fields `protected` (no app-wide setter, S10
     //    fixed by construction); the op runs preconditions → hook → invariants;
     //    the hook is a `protected abstract` MEMBER of the aggregate.
-    const base = files.get("domain/order.base.ts")!;
+    const base = nodeFile(files, "domain/order.base.ts")!;
     expect(base).toMatch(/export abstract class OrderBase \{/);
     expect(base).toMatch(/protected _status: OrderStatus;/);
     expect(base).toMatch(/public confirm\(\): void \{/);
@@ -766,12 +770,12 @@ describe("typescript generator", () => {
     //    501 carrying this message.  A bare `Error` matched no arm and fell into
     //    the generic 500 `"internal"` fallback, discarding the file-to-write
     //    hint (see test/generator/extern-not-implemented-status.test.ts).
-    const subclass = files.get("domain/order.extern.ts")!;
+    const subclass = nodeFile(files, "domain/order.extern.ts")!;
     expect(subclass).toMatch(/This file is yours/);
     // `order.ts` stays generated: it re-exports the user's class.
-    expect(files.get("domain/order.ts")).toContain('export * from "./order.extern";');
+    expect(nodeFile(files, "domain/order.ts")).toContain('export * from "./order.extern";');
     expect(subclass).toMatch(/import \{ OrderBase \} from ".\/order.base"/);
-    expect(subclass).toMatch(/import \{ NotImplementedError \} from ".\/errors"/);
+    expect(subclass).toMatch(/import \{ NotImplementedError \} from "..\/kernel\/errors"/);
     expect(subclass).toMatch(/export class Order extends OrderBase \{/);
     expect(subclass).toMatch(/protected override confirmExtern\(\): void \{/);
     expect(subclass).toMatch(
@@ -779,21 +783,21 @@ describe("typescript generator", () => {
     );
 
     // 4. Route calls the operation directly — no registry, no editor.
-    const routes = files.get("http/order.routes.ts")!;
-    expect(routes).toMatch(/import \{ Order \} from "\.\.\/domain\/order"/);
+    const routes = nodeFile(files, "http/order.routes.ts")!;
+    expect(routes).toMatch(/import \{ Order \} from "\.\.\/sales\/order"/);
     expect(routes).not.toMatch(/order-extern/);
     expect(routes).not.toMatch(/externHandlers/);
     expect(routes).toMatch(/aggregate\.confirm\(\);/);
 
     // 5. No boot-time registry verify — a missing impl is a COMPILE error now.
-    const httpIndex = files.get("http/index.ts")!;
+    const httpIndex = files.get("host/app.ts")!;
     expect(httpIndex).not.toMatch(/ExternHandlersRegistered/);
   });
 
   describe("extern handler exception envelope", () => {
-    it("domain/errors.ts exports ExternHandlerError", async () => {
+    it("kernel/errors.ts exports ExternHandlerError", async () => {
       const files = await generateBackendFromFile("examples/sales.ddd", "node");
-      const errors = files.get("domain/errors.ts")!;
+      const errors = files.get("kernel/errors.ts")!;
       expect(errors).toMatch(/export class ExternHandlerError extends Error/);
       // Carries op + agg names + the inner cause.
       expect(errors).toMatch(/readonly opName: string;/);
@@ -819,7 +823,7 @@ describe("typescript generator", () => {
         }
       `;
       const files = await generateBackendFromSource(src, "node");
-      const routes = files.get("http/order.routes.ts")!;
+      const routes = nodeFile(files, "http/order.routes.ts")!;
       // The op is aggregate-owned now: the route just calls it (preconditions →
       // hook → invariants run inside the method).  No editor, no registry, no
       // per-op ExternHandlerError wrap.
@@ -840,8 +844,8 @@ describe("typescript generator", () => {
       // errors.  Forking it would break every OpenAPI-generated
       // client.  Pin the absence.
       const files = await generateBackendFromFile("examples/sales.ddd", "node");
-      const httpIndex = files.get("http/index.ts")!;
-      const orderRoutes = files.get("http/order.routes.ts")!;
+      const httpIndex = files.get("host/app.ts")!;
+      const orderRoutes = nodeFile(files, "http/order.routes.ts")!;
       expect(httpIndex).not.toMatch(/defaultHook/);
       expect(orderRoutes).not.toMatch(/defaultHook/);
     });
@@ -866,7 +870,7 @@ describe("typescript generator", () => {
         }
       `;
       const files = await generateBackendFromSource(src, "node");
-      const wf = files.get("http/workflows.ts")!;
+      const wf = files.get("host/workflows.ts")!;
       // The op is aggregate-owned now: the workflow just calls it (preconditions
       // → hook → invariants run inside the method).  No registry, no editor, no
       // per-op ExternHandlerError wrap.
@@ -914,12 +918,10 @@ describe("typescript generator", () => {
       }
     `;
     const files = await generateBackendFromSource(src, "node");
-    const wf = files.get("http/workflows.ts")!;
+    const wf = files.get("host/workflows.ts")!;
 
     // Imports + Zod schema for params.
-    expect(wf).toMatch(
-      /import \{ CustomerRepository \} from "..\/db\/repositories\/customer-repository"/,
-    );
+    expect(wf).toMatch(/import \{ CustomerRepository \} from "..\/sales\/customer.repository"/);
     expect(wf).toMatch(/PlaceOrderRequest = z\.object\(\{[\s\S]+?customerId: UuidString/);
 
     // Body reads through repos on `db` — the aggregates it changes through its
@@ -950,7 +952,7 @@ describe("typescript generator", () => {
     );
 
     // http/index.ts mounts /workflows.
-    const httpIndex = files.get("http/index.ts")!;
+    const httpIndex = files.get("host/app.ts")!;
     expect(httpIndex).toMatch(/import \{ workflowsRoutes \} from "\.\/workflows";/);
     expect(httpIndex).toMatch(/app\.route\("\/api\/workflows", workflowsRoutes\(db, events\)\);/);
   });
@@ -978,7 +980,7 @@ describe("typescript generator", () => {
       }
     `;
     const files = await generateBackendFromSource(src, "node");
-    const wf = files.get("http/workflows.ts")!;
+    const wf = files.get("host/workflows.ts")!;
     expect(wf).toMatch(/await db\.transaction\(async \(tx\) => \{/);
     // The tx repository gets the buffering dispatcher, flushed after commit
     // (banking-eval B-04 — see transactional-workflow-event-deferral.test.ts).
@@ -1010,7 +1012,7 @@ describe("typescript generator", () => {
       }
     `;
     const files = await generateBackendFromSource(src, "node");
-    const wf = files.get("http/workflows.ts")!;
+    const wf = files.get("host/workflows.ts")!;
 
     // No registry import, no handler dance — the op is aggregate-owned.
     expect(wf).not.toMatch(/order-extern/);
@@ -1041,7 +1043,7 @@ describe("typescript generator", () => {
     }
       }
     `;
-    const wf = (await generateBackendFromSource(src, "node")).get("http/workflows.ts")!;
+    const wf = (await generateBackendFromSource(src, "node")).get("host/workflows.ts")!;
     expect(wf).toMatch(/order\.deduct\(amount\);/);
     expect(wf).not.toMatch(/await handler\(order/);
   });
@@ -1095,7 +1097,7 @@ describe("typescript generator", () => {
     }
       }
     `;
-    const wf = (await generateBackendFromSource(src, "node")).get("http/workflows.ts")!;
+    const wf = (await generateBackendFromSource(src, "node")).get("host/workflows.ts")!;
     // The Money schema is declared as a local const, with the
     // openapi("Money") tag so it appears in /openapi.json.  Invariant
     // refinements stay outside the openapi name (see emitWireSchema).
@@ -1160,7 +1162,7 @@ describe("typescript generator", () => {
     }
       }
     `;
-    const wf = (await generateBackendFromSource(src, "node")).get("http/workflows.ts")!;
+    const wf = (await generateBackendFromSource(src, "node")).get("host/workflows.ts")!;
     expect(wf).toMatch(/\}, \{ isolationLevel: "serializable" \}\);/);
     expect(wf).toMatch(/\}, \{ isolationLevel: "repeatable read" \}\);/);
     expect(wf).toMatch(/\}, \{ isolationLevel: "read uncommitted" \}\);/);
@@ -1180,7 +1182,7 @@ describe("typescript generator", () => {
     // The OrderLine part gets a parentId index so findById's eager-load
     // join doesn't sequential-scan.
     const files = await generateBackendFromFile("examples/sales.ddd", "node");
-    const schema = files.get("db/schema.ts")!;
+    const schema = nodeFile(files, "db/schema.ts")!;
     expect(schema).toMatch(/import \{[^}]*\bindex\b[^}]*\} from "drizzle-orm\/pg-core"/);
     expect(schema).toMatch(
       /orderCustomerIdIdx: index\("orders_customer_id_idx"\)\.on\(table\.customerId\)/,
@@ -1266,26 +1268,26 @@ describe("typescript generator", () => {
     it("emits auth/* files when deployable opts in via `auth: required`", async () => {
       const files = await emitForAuthSystem(SRC_AUTH_REQUIRED);
       const keys = [...files.keys()];
-      expect(keys).toContain("auth/user-types.ts");
-      expect(keys).toContain("auth/verifier.ts");
-      expect(keys).toContain("auth/middleware.ts");
+      expect(keys).toContain("platform/auth/user-types.ts");
+      expect(keys).toContain("platform/auth/verifier.ts");
+      expect(keys).toContain("platform/auth/middleware.ts");
     });
 
-    it("does NOT emit auth/* files when the deployable has no `auth: required`", async () => {
+    it("does NOT emit platform/auth/* files when the deployable has no `auth: required`", async () => {
       const files = await emitForAuthSystem(SRC_NO_AUTH);
       const keys = [...files.keys()];
-      expect(keys).not.toContain("auth/user-types.ts");
-      expect(keys).not.toContain("auth/middleware.ts");
+      expect(keys).not.toContain("platform/auth/user-types.ts");
+      expect(keys).not.toContain("platform/auth/middleware.ts");
     });
 
-    it("http/index.ts mounts authMiddleware after cors(); boot.ts asserts verifier registration", async () => {
+    it("host/app.ts mounts authMiddleware after cors(); host/boot.ts asserts verifier registration", async () => {
       const files = await emitForAuthSystem(SRC_AUTH_REQUIRED);
-      const httpIndex = files.get("http/index.ts")!;
+      const httpIndex = files.get("host/app.ts")!;
       expect(httpIndex).toMatch(/app\.use\("\*", authMiddleware\);/);
       // The app factory stays constructible with no verifier (document
       // extraction); the boot path is where a missing one is refused.
       expect(httpIndex).not.toMatch(/assertUserVerifierRegistered/);
-      expect(files.get("boot.ts")!).toMatch(/assertUserVerifierRegistered\(\);/);
+      expect(files.get("host/boot.ts")!).toMatch(/assertUserVerifierRegistered\(\);/);
       const cors = httpIndex.indexOf("cors({");
       const auth = httpIndex.indexOf('app.use("*", authMiddleware)');
       expect(cors).toBeGreaterThan(0);
@@ -1293,7 +1295,7 @@ describe("typescript generator", () => {
       // auth_enabled (info) emitted at boot whenever the verifier
       // assert clears, so every boot log advertises whether this
       // deployable expects authenticated requests.
-      expect(files.get("boot.ts")!).toMatch(
+      expect(files.get("host/boot.ts")!).toMatch(
         /baseLogger\.info\(\{ event: "auth_enabled", required: true \}\)/,
       );
     });
@@ -1302,7 +1304,7 @@ describe("typescript generator", () => {
     // is the plan's `anonymousRoutes`, keyed by method and route.
     it("middleware lets the probes through, keyed by method and route", async () => {
       const files = await emitForAuthSystem(SRC_AUTH_REQUIRED);
-      const mw = files.get("auth/middleware.ts")!;
+      const mw = files.get("platform/auth/middleware.ts")!;
       expect(mw).toContain('"GET /health"');
       expect(mw).toContain('"GET /ready"');
       expect(mw).toContain('"GET /openapi.json"');
@@ -1311,7 +1313,7 @@ describe("typescript generator", () => {
 
     it("auth middleware attaches the principal to the ambient RequestContext + exposes requireCurrentUser", async () => {
       const files = await emitForAuthSystem(SRC_AUTH_REQUIRED);
-      const mw = files.get("auth/middleware.ts")!;
+      const mw = files.get("platform/auth/middleware.ts")!;
       // The principal is written onto the carrier (read by non-HTTP code)
       // as well as the Hono context (read by route handlers).
       // (`requestContextStore` opens a reactor's event-origin frame — ruling D1.)
@@ -1330,10 +1332,10 @@ describe("typescript generator", () => {
 
     it("aggregate operation referencing currentUser gains a User parameter and the route threads currentUser into the call", async () => {
       const files = await emitForAuthSystem(SRC_AUTH_REQUIRED);
-      const order = files.get("domain/order.ts")!;
+      const order = nodeFile(files, "domain/order.ts")!;
       expect(order).toMatch(/cancel\([^)]*currentUser: User[^)]*\)/);
       expect(order).toMatch(/currentUser\.role/);
-      const route = files.get("http/order.routes.ts")!;
+      const route = nodeFile(files, "http/order.routes.ts")!;
       // The context's Variables map doesn't declare `currentUser`, so the
       // read goes through a cast (`(c as unknown as { get(k: "currentUser") … })`)
       // — a bare `c.get("currentUser")` fails to type-check (key never).
@@ -1385,11 +1387,11 @@ describe("typescript generator", () => {
       // the request-scoped user — mirroring the per-operation route — so a
       // failed guard raises ForbiddenError, which onError maps to 403.
       const files = await emitForAuthSystem(SRC_WORKFLOW_GUARD);
-      const wf = files.get("http/workflows.ts")!;
+      const wf = files.get("host/workflows.ts")!;
       // Read via a cast — the context Variables map has no `currentUser` key,
       // so a bare `httpCtx.get("currentUser")` would not type-check.
       expect(wf).toMatch(
-        /const currentUser = \(httpCtx as unknown as \{ get\(k: "currentUser"\): import\("\.\.\/auth\/user-types"\)\.User \}\)\.get\("currentUser"\);/,
+        /const currentUser = \(httpCtx as unknown as \{ get\(k: "currentUser"\): import\("\.\.\/platform\/auth\/user-types"\)\.User \}\)\.get\("currentUser"\);/,
       );
       expect(wf).toMatch(/if \(!\(currentUser\.role === "admin"\)\) throw new ForbiddenError\(/);
       expect(wf).toMatch(
@@ -1434,7 +1436,7 @@ describe("typescript generator", () => {
         }
       `;
       const files = await emitForAuthSystem(src);
-      const route = files.get("http/order.routes.ts")!;
+      const route = nodeFile(files, "http/order.routes.ts")!;
       expect(route).toMatch(/operationId: "blockOrder"/);
       expect(route).toMatch(
         /403: \{ description: "Forbidden", content: \{ "application\/problem\+json": \{ schema: ProblemDetails \} \} \}/,
@@ -1478,19 +1480,19 @@ describe("typescript generator", () => {
 
     it("a leading `requires` is hoisted OUT of the aggregate — no gate, no principal, no ForbiddenError import", async () => {
       const files = await emitForAuthSystem(SRC_REQUIRES);
-      const order = files.get("domain/order.ts")!;
+      const order = nodeFile(files, "domain/order.ts")!;
       // Authorization is not an invariant: the entity neither evaluates the
       // gate nor takes a principal, so it stays callable from a saga / seed /
       // timer without one (src/ir/util/op-gates.ts).
       expect(order).not.toMatch(/throw new ForbiddenError\(/);
-      expect(order).not.toMatch(/import .*ForbiddenError.* from "\.\/errors";/);
+      expect(order).not.toMatch(/import .*ForbiddenError.* from "\.\.\/kernel\/errors";/);
       expect(order).not.toMatch(/currentUser/);
       expect(order).toMatch(/cancel\(\): void \{/);
     });
 
     it("the handler evaluates a row-free hoisted gate before the load and the call", async () => {
       const files = await emitForAuthSystem(SRC_REQUIRES);
-      const route = files.get("http/order.routes.ts")!;
+      const route = nodeFile(files, "http/order.routes.ts")!;
       const gate = route.indexOf('throw new ForbiddenError("Forbidden: currentUser.role');
       const load = route.indexOf("await repo.getById(");
       const call = route.indexOf("aggregate.cancel(");
@@ -1505,7 +1507,7 @@ describe("typescript generator", () => {
 
     it("errors.ts exports ForbiddenError", async () => {
       const files = await emitForAuthSystem(SRC_REQUIRES);
-      const errors = files.get("domain/errors.ts")!;
+      const errors = files.get("kernel/errors.ts")!;
       expect(errors).toMatch(/export class ForbiddenError extends Error/);
     });
 
@@ -1543,7 +1545,7 @@ describe("typescript generator", () => {
 
     it("403 precedes 409 — an unauthorized caller never learns the row's state", async () => {
       const files = await emitForAuthSystem(SRC_GATE_ORDER);
-      const route = files.get("http/order.routes.ts")!;
+      const route = nodeFile(files, "http/order.routes.ts")!;
       const forbidden = route.indexOf("throw new ForbiddenError(");
       const disallowed = route.indexOf("throw new DisallowedError(");
       expect(forbidden).toBeGreaterThan(-1);
@@ -1553,14 +1555,14 @@ describe("typescript generator", () => {
 
     it("an arg-aware gate reads the same wire value the call is about to pass", async () => {
       const files = await emitForAuthSystem(SRC_GATE_ORDER);
-      const route = files.get("http/order.routes.ts")!;
+      const route = nodeFile(files, "http/order.routes.ts")!;
       // `reason` is an operation PARAMETER: inside the method it was a local,
       // but at the handler it is only reachable at `body.reason` — a bare
       // `reason` here would not even compile.
       expect(route).toMatch(/body\.reason !== ""/);
       // A row-aware term still resolves against the loaded aggregate.
       expect(route).toMatch(/aggregate\.amount > 0/);
-      expect(files.get("domain/order.ts")!).not.toMatch(/ForbiddenError/);
+      expect(nodeFile(files, "domain/order.ts")!).not.toMatch(/ForbiddenError/);
     });
 
     // A hoisted gate is only enforcement-neutral if EVERY caller evaluates it.
@@ -1600,7 +1602,7 @@ describe("typescript generator", () => {
 
     it("a workflow's inline op-call still evaluates the gate it no longer inherits", async () => {
       const files = await emitForAuthSystem(SRC_WF_CALLS_GATED_OP);
-      const wf = files.get("http/workflows.ts")!;
+      const wf = files.get("host/workflows.ts")!;
       const gate = wf.indexOf("throw new ForbiddenError(");
       const call = wf.indexOf("o.cancel(");
       expect(gate).toBeGreaterThan(-1);
@@ -1609,12 +1611,12 @@ describe("typescript generator", () => {
       // that happens to be in scope.
       expect(wf).toMatch(/currentUser\.role === "manager"/);
       // And the entity is out of it entirely.
-      expect(files.get("domain/order.ts")!).not.toMatch(/ForbiddenError|currentUser/);
+      expect(nodeFile(files, "domain/order.ts")!).not.toMatch(/ForbiddenError|currentUser/);
     });
 
-    it("http/<aggregate>.routes.ts maps ForbiddenError to 403 in app.onError", async () => {
+    it("<api>/<aggregate>.routes.ts maps ForbiddenError to 403 in app.onError", async () => {
       const files = await emitForAuthSystem(SRC_REQUIRES);
-      const route = files.get("http/order.routes.ts")!;
+      const route = nodeFile(files, "http/order.routes.ts")!;
       // The onError arm logs the catalog event, then returns an RFC 7807
       // problem body (403 Forbidden) via the shared `problem(...)` responder.
       expect(route).toMatch(/if \(err instanceof ForbiddenError\) \{/);
@@ -1631,7 +1633,7 @@ describe("typescript generator", () => {
     it("absorbs single-field invariants on a value-object schema into idiomatic native chains", async () => {
       const files = await generateBackendFromFile("test/fixtures/unnamed-rules/sales.ddd", "node");
       // sales.ddd Money: `invariant amount >= 0` + `invariant currency.length == 3`.
-      const orderRoutes = files.get("http/order.routes.ts")!;
+      const orderRoutes = nodeFile(files, "http/order.routes.ts")!;
       // Strict `z.number()`, not `z.coerce.number()`: a JSON body carries a
       // real number, and coercing accepted `false`/`"12"` for a field the spec
       // declares `{"type":"number"}` (schemathesis F7).
@@ -1654,7 +1656,7 @@ describe("typescript generator", () => {
     it("absorbs single-field op-precondition into idiomatic chain on <Op>Request", async () => {
       const files = await generateBackendFromFile("test/fixtures/unnamed-rules/sales.ddd", "node");
       // sales.ddd Order.addLine: `precondition qty > 0` (with int qty).
-      const orderRoutes = files.get("http/order.routes.ts")!;
+      const orderRoutes = nodeFile(files, "http/order.routes.ts")!;
       // `qty > 0` → recognised as min(1) on the int field.
       expect(orderRoutes).toMatch(
         // The published `format: int32` sits between the base type and the
@@ -1670,7 +1672,7 @@ describe("typescript generator", () => {
       // M-T6.8/SYS-1: sales.ddd Customer `invariant email.length > 0` now
       // constrains the UPDATE request DTO too (not just create), so an invalid
       // update is rejected at the wire boundary (422) instead of the domain floor.
-      const customerRoutes = files.get("http/customer.routes.ts")!;
+      const customerRoutes = nodeFile(files, "http/customer.routes.ts")!;
       expect(customerRoutes).toMatch(
         /UpdateCustomerRequest = z\.object\(\{[\s\S]*email: z\.string\(\)\.refine\(\(v: any\) => \[\.\.\.v\]\.length >= 1, \{ message: "Email must be at least 1 character", params: \{ code: "field\.min-length", values: \{"min":1\} \} \}\)/,
       );
@@ -1678,7 +1680,7 @@ describe("typescript generator", () => {
 
     it("excludes invariants referencing aggregate state from Create<Agg>Request", async () => {
       const files = await generateBackendFromFile("test/fixtures/unnamed-rules/sales.ddd", "node");
-      const orderRoutes = files.get("http/order.routes.ts")!;
+      const orderRoutes = nodeFile(files, "http/order.routes.ts")!;
       // sales.ddd Order has `invariant lines.count > 0 when status == Confirmed`.
       // `lines` is a containment, not in the create-request body — the
       // classifier filters this out, so CreateOrderRequest carries NO
@@ -1695,7 +1697,7 @@ describe("typescript generator", () => {
 
     it("excludes preconditions referencing helper-fns / aggregate state from <Op>Request", async () => {
       const files = await generateBackendFromFile("test/fixtures/unnamed-rules/sales.ddd", "node");
-      const orderRoutes = files.get("http/order.routes.ts")!;
+      const orderRoutes = nodeFile(files, "http/order.routes.ts")!;
       // Order.addLine has `precondition isMutable()` — references
       // `this.status` via a helper-fn.  Must NOT appear as a refine
       // on AddLineRequest (and the refine can't read `this`).
@@ -1726,7 +1728,7 @@ describe("typescript generator", () => {
           }
         `;
       const files = await generateBackendFromSource(src, "node");
-      const routes = files.get("http/user.routes.ts")!;
+      const routes = nodeFile(files, "http/user.routes.ts")!;
       expect(routes).toMatch(
         /CreateUserRequest = z\.object\(\{[\s\S]*email: z\.string\(\)\.refine\(\(v: any\) => \/\^\[\^@\]\+@\.\+\$\/\.test\(v\), \{ message: "Email is not in the expected format", params: \{ code: "field\.pattern" \} \}\)\.openapi\(\{ pattern: \/\^\[\^@\]\+@\.\+\$\/\.source \}\)/,
       );
@@ -1744,7 +1746,7 @@ describe("typescript generator", () => {
           }
         `;
       const files = await generateBackendFromSource(src, "node");
-      const userClass = files.get("domain/user.ts")!;
+      const userClass = nodeFile(files, "domain/user.ts")!;
       expect(userClass).toMatch(/\/\^\[\^@\]\+@\.\+\$\/\.test\(this\._email\)/);
     });
 
@@ -1763,7 +1765,7 @@ describe("typescript generator", () => {
           }
         `;
       const files = await generateBackendFromSource(src, "node");
-      const routes = files.get("http/reservation.routes.ts")!;
+      const routes = nodeFile(files, "http/reservation.routes.ts")!;
       // `fromTime < toTime` is cross-field — falls through to .refine.
       expect(routes).toMatch(
         /CreateReservationRequest = z\.object\(\{[\s\S]*?\}\)\.openapi\("CreateReservationRequest"\)\.refine\(\(data: any\) => data\.fromTime < data\.toTime, \{ path: \["fromTime"\], message: "Business rule violated", params: \{ code: "problem\.domain-floor" \} \}\)/,

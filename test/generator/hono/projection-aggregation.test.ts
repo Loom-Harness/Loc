@@ -38,7 +38,7 @@ const SRC = `
 
 async function routes(): Promise<string> {
   const files = await generateBackendFiles(SRC, "node");
-  return files.get("http/query-projections.ts")!;
+  return files.get("host/query-projections.ts")!;
 }
 
 describe("hono whole-table aggregation", () => {
@@ -100,7 +100,7 @@ describe("hono whole-table aggregation", () => {
     // makes `schema.orders` a `TS1361` in value position.  The same latent
     // break sits on the raw-table-source path, which no fixture compiled.
     const p = await routes();
-    expect(p).toContain('import * as schema from "../db/schema";');
-    expect(p).not.toContain('import type * as schema from "../db/schema";');
+    expect(p).toContain('import * as schema from "./schema";');
+    expect(p).not.toContain('import type * as schema from "./schema";');
   });
 });

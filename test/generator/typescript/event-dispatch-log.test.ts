@@ -45,7 +45,7 @@ const SOURCE = `system Shipping {
 describe("event_dispatched logs the event's own type discriminator", () => {
   it("emits `.type`, never `constructor.name`, in every node repository", async () => {
     const files = await generateSystemFiles(SOURCE);
-    const repos = [...files.entries()].filter(([p]) => /repositories\/.*-repository\.ts$/.test(p));
+    const repos = [...files.entries()].filter(([p]) => /\.repository\.ts$/.test(p));
     // A silently-empty population is how a census gate passes without reaching
     // anything (`experience_gathered.md` §63) — so pin that we found one.
     expect(repos.length, "no repository files were emitted").toBeGreaterThan(0);
@@ -61,8 +61,8 @@ describe("event_dispatched logs the event's own type discriminator", () => {
 
   it("emits events as interfaces carrying that discriminator — the reason the old form was wrong", async () => {
     const files = await generateSystemFiles(SOURCE);
-    const events = [...files.entries()].find(([p]) => p.endsWith("domain/events.ts"));
-    expect(events, "no domain/events.ts emitted").toBeDefined();
+    const events = [...files.entries()].find(([p]) => p.endsWith("depot/events.ts"));
+    expect(events, "no depot/events.ts emitted").toBeDefined();
     // An `interface` has no constructor: this is the fact that makes
     // `constructor.name` read "Object" rather than "ParcelSent".
     expect(events![1]).toContain("export interface ParcelSent");

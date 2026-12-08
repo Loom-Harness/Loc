@@ -137,7 +137,7 @@ describe("F2 — the recommended form compiles on all five backends", () => {
 
   it("node — `.toUpperCase()` / `.trim()`, never the raw `.toUpper()`", async () => {
     files ??= await generate();
-    const src = emitted("node_api/domain/note.ts");
+    const src = emitted("node_api/notes/note.ts");
     expect(src).toContain(
       'get safeUpper(): string { return this._note2 !== null ? this._note2.toUpperCase() : "none"; }',
     );

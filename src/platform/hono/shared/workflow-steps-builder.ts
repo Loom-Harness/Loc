@@ -6,6 +6,7 @@ import { renderHonoStoreLogCall } from "../../../generator/_obs/render-hono.js";
 import { DOMAIN_NAMES } from "../../../generator/_symbols/plan.js";
 import { TS_RUNTIME } from "../../../generator/_symbols/runtime-names/ts.js";
 import type { WorkflowStmtTarget } from "../../../generator/_workflow/stmt-target.js";
+import { authModule } from "../../../generator/typescript/layout.js";
 import { renderTsType } from "../../../generator/typescript/render-expr.js";
 import { CREATE_HANDLER, type RunStep } from "../../../ir/plan/workflow-run.js";
 import { STEP_PROBLEM_MEMBER, type WorkflowStep } from "../../../ir/plan/workflow-steps.js";
@@ -53,7 +54,7 @@ function savedInput(i: RunStep["undoInputs"][number]): string {
 /** The database handle an undo function and the run helpers take. */
 const RUN_DB_TYPE = "NodePgDatabase<typeof schema>";
 /** The principal an undo function's sends are checked against. */
-const RUN_USER_TYPE = `import("../auth/user-types").User`;
+const RUN_USER_TYPE = `import("${authModule("user-types")}").User`;
 
 /** The record a send dispatches to: its declared fields and whether its
  *  `dispatch<Record>` takes the caller's user. */

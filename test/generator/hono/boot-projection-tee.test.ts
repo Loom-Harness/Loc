@@ -8,7 +8,7 @@ import { generateSystemFiles } from "../../_helpers/generate.js";
 // never written.
 //
 // String tier, deliberately: this is wiring nothing boots.  The behavioural
-// legs dispatch through `createApp`'s default chain and never run `boot.ts`.
+// legs dispatch through `createApp`'s default chain and never run `host/boot.ts`.
 
 const SOURCE = `
 system S {
@@ -43,7 +43,7 @@ system S {
 describe("node boot folds projections on every dispatch path", () => {
   it("wraps the relay's and the request path's dispatchers in projectionTee", async () => {
     const files = await generateSystemFiles(SOURCE);
-    const boot = files.get("d/boot.ts")!;
+    const boot = files.get("d/host/boot.ts")!;
     expect(boot).toContain(
       "startOutboxRelay(db, (handle) => projectionTee(handle, createInProcessDispatcher(handle)))",
     );
@@ -53,6 +53,6 @@ describe("node boot folds projections on every dispatch path", () => {
     expect(boot).toMatch(
       /const requestEvents = projectionTee\(db, createInProcessDispatcher\(db, \{ isolateReactorFailures: true \}\)\);/,
     );
-    expect(boot).toMatch(/import \{[^}]*\bprojectionTee\b[^}]*\} from "\.\/http\/projections"/);
+    expect(boot).toMatch(/import \{[^}]*\bprojectionTee\b[^}]*\} from "\.\/projections"/);
   });
 });

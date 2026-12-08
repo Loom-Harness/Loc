@@ -89,7 +89,7 @@ function expectBlock(src: string, lines: string[]): void {
 
 describe("statement match — node", () => {
   it("an operation switches on the union's `type`, a scalar arm binding its value", async () => {
-    const src = await fileOf("node", "d/domain/order.ts");
+    const src = await fileOf("node", "d/sales/order.ts");
     expectBlock(src, [
       "switch (r.type) {",
       'case "string": {',
@@ -107,7 +107,7 @@ describe("statement match — node", () => {
   });
 
   it("a `T?` subject is a presence if/else reading the subject itself", async () => {
-    const src = await fileOf("node", "d/domain/order.ts");
+    const src = await fileOf("node", "d/sales/order.ts");
     expectBlock(src, [
       "if (n != null) {",
       "this._note = n;",
@@ -118,7 +118,7 @@ describe("statement match — node", () => {
   });
 
   it("a handler binds the present row, saves it in the arm, and 404s the absent side", async () => {
-    const src = await fileOf("node", "d/http/a-routes.ts");
+    const src = await fileOf("node", "d/a/routes.ts");
     expectBlock(src, [
       "if (o != null) {",
       "const x = o;",
@@ -133,7 +133,7 @@ describe("statement match — node", () => {
   });
 
   it("a workflow switches on a domain-service result", async () => {
-    const src = await fileOf("node", "d/http/workflows.ts");
+    const src = await fileOf("node", "d/host/workflows.ts");
     expectBlock(src, ["switch (q.type) {", 'case "Receipt": {', "const rc = q;", "o.touch();"]);
   });
 });

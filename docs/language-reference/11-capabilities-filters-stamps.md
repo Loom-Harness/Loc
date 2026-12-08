@@ -44,7 +44,7 @@ The capability contributes three things to `Order`: the `tenantId` / `createdAt`
 == node
 Drizzle has no global query filter, so the repository builder AND-s the predicate into every root-table read, resolving the principal through the ambient `requireCurrentUser()`:
 ```ts
-// db/repositories/order-repository.ts
+// <context>/order.repository.ts
 import { requireCurrentUser } from "../../auth/middleware";
 
 const rootRows = await tx.select().from(schema.orders).where(and(eq(schema.orders.id, id), eq(schema.orders.tenantId, requireCurrentUser().tenantId)));          // findById
@@ -96,7 +96,7 @@ A filter that is *exactly* one named [`criterion`](../criterion.md) (`capability
 ::: tabs backend
 == node
 ```ts
-// db/repositories/order-repository.ts — one shared predicate, called at every read
+// <context>/order.repository.ts — one shared predicate, called at every read
 const activeCriterion = () => not(eq(schema.orders.archived, true));
 // findById:  .where(and(eq(schema.orders.id, id), activeCriterion()))
 // byRegion:  .where(and(eq(schema.orders.region, r), activeCriterion()))
@@ -130,7 +130,7 @@ export function stampUpdateOrder<T extends Record<string, unknown>>(row: T): Par
   const { createdAt: _createdAt, createdBy: _createdBy, ...rest } = row;
   return { ...rest, touchedAt: new Date(), updatedAt: new Date(), updatedBy: ctx.actorId } as unknown as Partial<T>;
 }
-// db/repositories/order-repository.ts:  tx.insert(schema.orders).values(stampInsertOrder({ … }))  /  tx.update(schema.orders).set(stampUpdateOrder({ … }))
+// <context>/order.repository.ts:  tx.insert(schema.orders).values(stampInsertOrder({ … }))  /  tx.update(schema.orders).set(stampUpdateOrder({ … }))
 ```
 == dotnet
 A `SaveChangesInterceptor` (`AuditableInterceptor`) on the `DbContext`, one switch arm per stamping aggregate, keyed on `entry.State` (`onCreate` fires on `Added`, `onUpdate` on `Modified`). `now()` → `DateTime.UtcNow`:
@@ -302,7 +302,7 @@ aggregate Order with hierarchical, crudish { subject: string }
 ```
 
 ```ts
-// domain/order.ts (node) — the concrete self-FK the backends see
+// <context>/order.ts (node) — the concrete self-FK the backends see
 static create(input: { subject: string; /* … */ parent?: Ids.OrderId | null }): Order {
   // … parent: input.parent ?? null
 }
@@ -342,7 +342,7 @@ The `softDeletable` `filter !this.isDeleted` is **non-principal**, so no auth is
 ::: tabs backend
 == node
 ```ts
-// db/repositories/item-repository.ts — !isDeleted AND-ed into every read
+// <context>/item.repository.ts — !isDeleted AND-ed into every read
 const rootRows = await this.db.select().from(schema.items).where(not(eq(schema.items.isDeleted, true)));
 ```
 == dotnet
@@ -422,7 +422,7 @@ def _stamp_on_update(self, current_user: User) -> None: …
 The `softDelete` macro contributes the operations the capability deliberately omits:
 
 ```ts
-// domain/item.ts (node)
+// <context>/item.ts (node)
 public softDelete(): void {
   this._isDeleted = true;
   this._deletedAt = new Date();

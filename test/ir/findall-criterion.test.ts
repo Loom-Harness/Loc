@@ -123,7 +123,7 @@ describe("Repo.findAll(<Criterion>) — validation", () => {
 describe("Repo.findAll(<Criterion>) — Hono emission", () => {
   it("emits the reified predicate fn, the run method, and the workflow call", async () => {
     const files = await generateSystemFiles(SYS(`let regional = Orders.all(InRegion(c.region))`));
-    const repo = [...files].find(([k]) => /order-repository\.ts$/.test(k))?.[1] ?? "";
+    const repo = [...files].find(([k]) => /order\.repository\.ts$/.test(k))?.[1] ?? "";
     const wf = [...files].find(([k]) => /workflows\.ts$/.test(k))?.[1] ?? "";
     expect(repo).toContain("const inRegionCriterion = (rgn: string) =>");
     expect(repo).toContain("async runFindAllByInRegion(rgn: string, page?:");

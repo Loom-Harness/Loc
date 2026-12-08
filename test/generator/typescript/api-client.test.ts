@@ -10,6 +10,7 @@
 import { describe, expect, it } from "vitest";
 import { resourceEnvUrlVar } from "../../../src/util/resource-env.js";
 import { generateSystemFiles } from "../../_helpers/generate.js";
+import { nodeFile } from "../../_helpers/node-layout.js";
 
 async function emit(src: string) {
   return generateSystemFiles(src);
@@ -49,7 +50,7 @@ system Acme {
 
 async function client(): Promise<string> {
   const files = await emit(SRC);
-  return files.get("shipping_svc/resources/api-clients.ts") ?? "";
+  return files.get("shipping_svc/platform/resources/api-clients.ts") ?? "";
 }
 
 describe("Hono typed in-system api client", () => {
@@ -90,7 +91,7 @@ describe("Hono typed in-system api client", () => {
         "code: string  status: string  tags: string[] }\n      repository Orders",
       ),
     );
-    const src = files.get("shipping_svc/resources/api-clients.ts") ?? "";
+    const src = files.get("shipping_svc/platform/resources/api-clients.ts") ?? "";
     expect(src).toContain("tags: string[]");
     expect(src).not.toContain("tags: unknown");
   });
@@ -110,9 +111,9 @@ describe("Hono typed in-system api client", () => {
 
   it("wires the call site and its import into the workflow module", async () => {
     const files = await emit(SRC);
-    const wf = files.get("shipping_svc/http/workflows.ts") ?? "";
+    const wf = files.get("shipping_svc/host/workflows.ts") ?? "";
     expect(wf).toContain(
-      `import { beginEffectKeys, orders$getOrderById } from "../resources/api-clients";`,
+      `import { beginEffectKeys, orders$getOrderById } from "../platform/resources/api-clients";`,
     );
     expect(wf).toContain("(await orders$getOrderById(orderId))");
   });
@@ -127,7 +128,7 @@ describe("Hono typed in-system api client", () => {
     const files = await emit(
       SRC.replace("create(orderId: string)", "create(orderId: Orders.Order id)"),
     );
-    const ids = files.get("shipping_svc/domain/ids.ts") ?? "";
+    const ids = nodeFile(files, "shipping_svc/domain/ids.ts") ?? "";
     expect(ids).toContain("export type OrderId =");
   });
 
@@ -143,6 +144,6 @@ describe("Hono typed in-system api client", () => {
   it("emits no client module for a deployable that binds no api", async () => {
     // The byte-identity gate: the callee itself wires only a state resource.
     const files = await emit(SRC);
-    expect(files.has("orders_svc/resources/api-clients.ts")).toBe(false);
+    expect(files.has("orders_svc/platform/resources/api-clients.ts")).toBe(false);
   });
 });

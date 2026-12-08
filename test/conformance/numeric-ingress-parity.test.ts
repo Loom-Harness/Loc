@@ -139,7 +139,7 @@ const BAD_MONEY_STRING: Record<Platform, Seam[]> = {
     {
       why: "routed single-row read money params use it",
       shape: /query: z\.object\(\{ p: moneySchema \}\)/,
-      file: /-routes\.ts$/,
+      file: /\/routes\.ts$/,
     },
   ],
   dotnet: [

@@ -61,7 +61,7 @@ async function fileEndingWith(
 const BACKENDS = [
   {
     name: "node",
-    file: "http/order.routes.ts",
+    file: "/order.routes.ts",
     guard: (): string => 'if (!(currentUser.role === "admin")) throw new ForbiddenError(',
     read: "repo.all(",
   },

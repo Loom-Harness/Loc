@@ -57,7 +57,7 @@ async function emitted(platform: string, pathRe: RegExp): Promise<string> {
 
 describe("capability filter principal terms render on every backend", () => {
   it("node / drizzle: a JS-decided constant sql`true` / sql`false`, by-id read included", async () => {
-    const repo = await emitted("node", /db\/repositories\/ticket-repository\.ts$/);
+    const repo = await emitted("node", /\/ticket\.repository\.ts$/);
     expect(repo).toContain('(requireCurrentUser().role === "agent" ? sql`true` : sql`false`)');
     expect(repo).toContain('(requireCurrentUser().tier === "Gold" ? sql`true` : sql`false`)');
     expect(repo).toContain("(requireCurrentUser().customerId != null ? sql`true` : sql`false`)");
@@ -69,14 +69,14 @@ describe("capability filter principal terms render on every backend", () => {
     // (TS does not narrow `requireCurrentUser().x` across the ternary).
     expect(repo).toContain("eq(schema.tickets.customer, requireCurrentUser().customerId!)");
     // The terms live in the scope helper module, which imports what they render with.
-    const scopes = await emitted("node", /db\/read-scopes\.ts$/);
+    const scopes = await emitted("node", /\/read-scopes\.ts$/);
     expect(scopes).toMatch(/import \{[^}]*\bsql\b[^}]*\} from "drizzle-orm"/);
   });
 
   it("node / mikroorm: a constant raw condition per term", async () => {
     // The filter is a default schema filter: its `cond` runs per query, so the
     // principal's terms are decided when the query runs.
-    const repo = await emitted("node { persistence: mikroorm }", /db\/entities\.ts$/);
+    const repo = await emitted("node { persistence: mikroorm }", /host\/entities\.ts$/);
     expect(repo).toContain('[raw(requireCurrentUser().role === "agent" ? "1 = 1" : "1 = 0")]: []');
     expect(repo).toContain('[raw(requireCurrentUser().tier === "Gold" ? "1 = 1" : "1 = 0")]: []');
     expect(repo).toMatch(/import \{[^}]*\braw\b[^}]*\} from "@mikro-orm\/core";/);

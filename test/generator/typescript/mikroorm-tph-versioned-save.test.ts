@@ -44,7 +44,7 @@ const PLAIN = SRC(`
 
 async function repo(src: string, agg: string): Promise<string> {
   const all = await generateSystemFiles(src);
-  const key = [...all.keys()].find((k) => k.endsWith(`db/repositories/${agg}-repository.ts`));
+  const key = [...all.keys()].find((k) => k.endsWith(`/${agg}.repository.ts`));
   expect(key, `${agg}-repository.ts not emitted`).toBeDefined();
   return all.get(key!)!;
 }

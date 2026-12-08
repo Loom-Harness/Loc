@@ -99,7 +99,7 @@ step whenever your provenance rules change.
 For every Hono deployable that contains at least one `provenanced`
 field, the generator emits:
 
-- `domain/provenance.ts` — a small module declaring the `ProvLineage`
+- `kernel/provenance.ts` — a small module declaring the `ProvLineage`
   type (`{ snapshotId; target; inputs; computedValue }`) consumed by
   every other generated file.
 - A per-aggregate **co-located backing field** `_<field>_provenance:

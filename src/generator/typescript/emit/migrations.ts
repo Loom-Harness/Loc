@@ -9,6 +9,7 @@ import {
   renderChainManifest,
 } from "../../_persistence/chain-folders.js";
 import { NO_TRANSACTION_MARKER, renderPgStep, splitPgStatements } from "../../sql-pg.js";
+import { NODE_FILES, NODE_MODULES } from "../layout.js";
 
 // ---------------------------------------------------------------------------
 // Hono / Drizzle migration emitter.
@@ -17,9 +18,9 @@ import { NO_TRANSACTION_MARKER, renderPgStep, splitPgStatements } from "../../sq
 // the `--> statement-breakpoint` sentinel Drizzle's runtime migrator
 // (`drizzle-orm/node-postgres/migrator`) splits on.  Every migration chain
 // the deployable hosts (`chainHistories`) is a folder of its own,
-// `db/migrations/<contexts|deployables>/<name>/`, with its own
+// `migrations/<contexts|deployables>/<name>/`, with its own
 // `meta/_journal.json` listing the chain's files in order, and
-// `db/migrations/chains.json` lists the folders in apply order with the
+// `migrations/chains.json` lists the folders in apply order with the
 // schema each chain's ledger lives in.
 //
 // Application: the generated `index.ts` calls `migrate(...)` from
@@ -101,7 +102,7 @@ export const MIGRATION_LEDGER_TABLE = "__drizzle_migrations";
 
 /** The migrations folder, shipped in the image: the chain manifest and one
  *  folder per chain (`chainFolder`), each with its own `meta/_journal.json`. */
-export const MIGRATIONS_DIR = "db/migrations";
+export const MIGRATIONS_DIR = NODE_FILES.migrations;
 
 /** Emit the migration files, the per-chain journals, the chain manifest and
  *  the runner.  Both node persistence adapters apply the same files against
@@ -116,8 +117,11 @@ export function emitTypescriptMigrations(
 ): void {
   // The runner ships whenever the project migrates at boot — `index.ts`
   // imports it on exactly that condition.
-  out.set("db/migrate.ts", persistence === "mikroorm" ? MIGRATE_MIKRO_TS : MIGRATE_TS);
-  out.set("db/migrate-cli.ts", persistence === "mikroorm" ? MIGRATE_MIKRO_CLI_TS : MIGRATE_CLI_TS);
+  out.set(NODE_FILES.migrate, persistence === "mikroorm" ? MIGRATE_MIKRO_TS : MIGRATE_TS);
+  out.set(
+    NODE_FILES.migrateCli,
+    persistence === "mikroorm" ? MIGRATE_MIKRO_CLI_TS : MIGRATE_CLI_TS,
+  );
   const root = MIGRATIONS_DIR;
   const chains = chainHistories(sys, migrations);
   for (const h of chains) {
@@ -201,7 +205,7 @@ function renderJournal(units: readonly MigrationUnit[]): string {
  *  EXISTS` first). */
 const MIGRATE_TS = `// Auto-generated.  Boot-time migration runner over the chain journals.
 //
-// db/migrations/${CHAIN_MANIFEST} lists the migration chains in apply order:
+// ${MIGRATIONS_DIR}/${CHAIN_MANIFEST} lists the migration chains in apply order:
 // the deployable's own chain, then one chain per context.  Each chain is a
 // folder with its own meta/_journal.json and its own ledger,
 // "<schema>".${MIGRATION_LEDGER_TABLE} — a context's in the context's schema,
@@ -293,7 +297,7 @@ export async function migrate(db: NodePgDatabase<any>, config: { migrationsFolde
 const MIGRATE_CLI_TS = `// Auto-generated.  Do not edit by hand.
 import { drizzle } from "drizzle-orm/node-postgres";
 import pg from "pg";
-import { migrate } from "./migrate";
+import { migrate } from "${NODE_MODULES.migrate}";
 
 // Standalone migration (npm run db:migrate).  The server boot path calls the
 // same migrate() from index.ts.
@@ -303,7 +307,7 @@ async function main(): Promise<void> {
   }
   const pool = new pg.Pool({ connectionString: process.env.DATABASE_URL });
   try {
-    await migrate(drizzle(pool), { migrationsFolder: "./db/migrations" });
+    await migrate(drizzle(pool), { migrationsFolder: "./${NODE_FILES.migrations}" });
   } finally {
     await pool.end();
   }
@@ -321,7 +325,7 @@ main().catch((err: unknown) => {
  *  MikroORM EntityManager. */
 const MIGRATE_MIKRO_TS = `// Auto-generated.  Boot-time migration runner over the chain journals.
 //
-// db/migrations/${CHAIN_MANIFEST} lists the migration chains in apply order:
+// ${MIGRATIONS_DIR}/${CHAIN_MANIFEST} lists the migration chains in apply order:
 // the deployable's own chain, then one chain per context.  Each chain is a
 // folder with its own meta/_journal.json and its own ledger,
 // "<schema>".${MIGRATION_LEDGER_TABLE} — the ledger the Drizzle runner keeps
@@ -431,15 +435,15 @@ export async function migrate(em: EntityManager, config: { migrationsFolder: str
  *  twin over the MikroORM connection. */
 const MIGRATE_MIKRO_CLI_TS = `// Auto-generated.  Do not edit by hand.
 import { MikroORM } from "@mikro-orm/postgresql";
-import mikroConfig from "../mikro-orm.config";
-import { migrate } from "./migrate";
+import mikroConfig from "${NODE_MODULES.mikroConfig}";
+import { migrate } from "${NODE_MODULES.migrate}";
 
 // Standalone migration (npm run db:migrate).  The server boot path calls the
 // same migrate() from index.ts.
 async function main(): Promise<void> {
   const orm = await MikroORM.init(mikroConfig);
   try {
-    await migrate(orm.em, { migrationsFolder: "./db/migrations" });
+    await migrate(orm.em, { migrationsFolder: "./${NODE_FILES.migrations}" });
   } finally {
     await orm.close();
   }

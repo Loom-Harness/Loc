@@ -18,6 +18,7 @@
 
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../_helpers/generate.js";
+import { nodeFile } from "../_helpers/node-layout.js";
 import { platformSource } from "../fixtures/corpus/backends.js";
 
 const src = (platform: string): string => `
@@ -48,9 +49,9 @@ function bySuffix(files: Map<string, string>, suffix: string): string | undefine
 }
 
 describe("a sibling-context enum / VO the deployable does not host is declared (D15)", () => {
-  it("node: domain/value-objects.ts declares Kind and Addr", async () => {
+  it("node: the value-object modules declare Kind and Addr", async () => {
     const files = await generateSystemFiles(src("node"));
-    const vo = bySuffix(files, "api/domain/value-objects.ts") ?? "";
+    const vo = nodeFile(files, "api/domain/value-objects.ts") ?? "";
     expect(vo).toMatch(/export (type|const) Kind\b/);
     expect(vo).toMatch(/export (class|interface|type) Addr\b/);
     // Only what the hosted surface reaches — not every sibling declaration.

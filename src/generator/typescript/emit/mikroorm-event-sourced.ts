@@ -24,6 +24,7 @@ import {
   mikroEventStreamMethod,
 } from "../event-stream-read.js";
 import { eventLogRunMethods } from "../in-memory-run.js";
+import { aggregateModule, authModule, barrel, NODE_MODULES, obsModule } from "../layout.js";
 import { synthProjectionFinds } from "../projection-finds.js";
 import {
   deserializeField,
@@ -302,8 +303,8 @@ export function renderMikroEventSourcedRepository(
   if (referenced.length > 0) {
     const anyValue = referenced.some(isValueUsed);
     voImportLine = anyValue
-      ? `import { ${referenced.map((n) => (isValueUsed(n) ? n : `type ${n}`)).join(", ")} } from "../../domain/value-objects";`
-      : `import type { ${referenced.join(", ")} } from "../../domain/value-objects";`;
+      ? `import { ${referenced.map((n) => (isValueUsed(n) ? n : `type ${n}`)).join(", ")} } from "${barrel("value-objects")}";`
+      : `import type { ${referenced.join(", ")} } from "${barrel("value-objects")}";`;
   }
   const usesDecimal = refsTsSymbol(bodyScan, "Decimal");
   const usesPrincipal = /\brequireCurrentUser\(/.test(bodyScan);
@@ -315,21 +316,21 @@ export function renderMikroEventSourcedRepository(
       usesDecimal && `import Decimal from "decimal.js";`,
       // Domain-side repository PORT this concrete implements (audit S7).
       repoPortImportLine(agg.name),
-      usesPrincipal && `import { requireCurrentUser } from "../../auth/middleware";`,
+      usesPrincipal && `import { requireCurrentUser } from "${authModule("middleware")}";`,
       usesRaw && `import { raw } from "@mikro-orm/core";`,
       `import { EntityManager } from "@mikro-orm/postgresql";`,
-      `import { ${eventRow} } from "../entities";`,
+      `import { ${eventRow} } from "${barrel("entities")}";`,
       // The aggregate root + any contained entity parts (folded in-memory from
       // the stream) — `toWire` projects the part shapes, so their classes must
       // be in scope even though the ES store never touches a child table.
-      `import { ${[agg.name, ...(agg.parts ?? []).map((p) => p.name)].join(", ")} } from "../../domain/${N.stem(agg.name)}";`,
+      `import { ${[agg.name, ...(agg.parts ?? []).map((p) => p.name)].join(", ")} } from "${aggregateModule(agg.name)}";`,
       voImportLine,
-      `import * as Ids from "../../domain/ids";`,
-      `import type * as Events from "../../domain/events";`,
-      tsImportSlot("~/domain/errors", { order: ["AggregateNotFoundError", "ConcurrencyError"] }),
-      `import type { DomainEventDispatcher } from "../../domain/events";`,
-      (repoUsesUser || streamMasked) && tsImportSlot("~/auth/user-types"),
-      `import { requestLog } from "../../obs/als";`,
+      `import * as Ids from "${barrel("ids")}";`,
+      `import type * as Events from "${barrel("events")}";`,
+      tsImportSlot(NODE_MODULES.errors, { order: ["AggregateNotFoundError", "ConcurrencyError"] }),
+      `import type { DomainEventDispatcher } from "${barrel("events")}";`,
+      (repoUsesUser || streamMasked) && tsImportSlot(authModule("user-types")),
+      `import { requestLog } from "${obsModule("als")}";`,
       "",
       body,
       "",

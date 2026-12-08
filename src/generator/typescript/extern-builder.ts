@@ -4,6 +4,13 @@ import { enumPool, valueObjectPool } from "../../ir/util/reachable-types.js";
 import { lowerFirst } from "../../util/naming.js";
 import { tsImportSlot } from "../_imports/ts.js";
 import { renderOperationReturnType } from "./emit/aggregate.js";
+import {
+  aggregateBaseModule,
+  aggregateExternModule,
+  authModule,
+  barrel,
+  NODE_MODULES,
+} from "./layout.js";
 import { renderTsType } from "./render-expr.js";
 import { TT } from "./ts-symbols.js";
 
@@ -71,27 +78,30 @@ export function buildExternSubclassFile(agg: AggregateIR, ctx: BoundedContextIR)
   // string literals first so a name inside the throw message can't count).
   const scan = sigScanParts.join(" ").replace(/"(?:\\.|[^"\\])*"/g, '""');
   const refersTo = (n: string): boolean => new RegExp(`\\b${n}\\b`).test(scan);
-  // Kept in the emitted file's ASCII import order (Biome's sorter) — `./errors`
-  // sorts before or after `./<agg>.base` depending on the aggregate's name.
-  const baseImport = `import { ${agg.name}Base } from "./${slug}.base";`;
-  const errorsImport = `import { NotImplementedError } from "./errors";`;
-  const imports: string[] =
-    `./${slug}.base` < "./errors" ? [baseImport, errorsImport] : [errorsImport, baseImport];
+  // Kept in the emitted file's ASCII import order (Biome's sorter): the
+  // kernel's `../kernel/errors` sorts before the sibling `./<agg>.base`.
+  const imports: string[] = [
+    `import { NotImplementedError } from "${NODE_MODULES.errors}";`,
+    `import { ${agg.name}Base } from "${aggregateBaseModule(agg.name)}";`,
+  ];
   // Re-export the entity-part classes (emitted in `<agg>.base.ts`) so
   // `domain/<agg>` stays the single import surface: consumers (repositories,
   // the wire mapper) import `<Agg>` + its parts from here regardless of the
   // base/subclass split.
   if (agg.parts.length > 0) {
-    imports.push(`export { ${agg.parts.map((p) => p.name).join(", ")} } from "./${slug}.base";`);
+    imports.push(
+      `export { ${agg.parts.map((p) => p.name).join(", ")} } from "${aggregateBaseModule(agg.name)}";`,
+    );
   }
-  imports.push(tsImportSlot("~/domain/ids"));
-  imports.push(tsImportSlot("~/auth/user-types"));
+  imports.push(tsImportSlot(barrel("ids")));
+  imports.push(tsImportSlot(authModule("user-types")));
   const voEnum = [
     ...new Set([...valueObjectPool(ctx).map((v) => v.name), ...enumPool(ctx).map((e) => e.name)]),
   ]
     .filter(refersTo)
     .sort();
-  if (voEnum.length > 0) imports.push(`import { ${voEnum.join(", ")} } from "./value-objects";`);
+  if (voEnum.length > 0)
+    imports.push(`import { ${voEnum.join(", ")} } from "${barrel("value-objects")}";`);
 
   return `// This file is yours: it is written only when it is missing, and
 // regeneration never overwrites it, so your implementation survives.
@@ -118,6 +128,6 @@ ${methods.join("\n\n")}
 export function externReexportFile(agg: AggregateIR): string {
   const slug = lowerFirst(agg.name);
   return `// ${agg.name} is implemented in ./${slug}.extern.ts (yours); this module re-exports it.
-export * from "./${slug}.extern";
+export * from "${aggregateExternModule(agg.name)}";
 `;
 }

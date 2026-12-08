@@ -81,7 +81,7 @@ system Shop {
  * what has to change first — this table is the evidence it rests on.
  */
 const BACKENDS: { platform: string; file: string; dangling: string }[] = [
-  { platform: "node", file: "domain/services.ts", dangling: "Customers.findBy(r)" },
+  { platform: "node", file: "ordering/services.ts", dangling: "Customers.findBy(r)" },
   { platform: "dotnet", file: "Domain/Services/Naming.cs", dangling: "Customers.FindBy(r)" },
   { platform: "java", file: "domain/services/Naming.java", dangling: "Customers.findBy(r)" },
   { platform: "python", file: "app/domain/services/naming.py", dangling: "Customers.find_by(r)" },

@@ -129,7 +129,7 @@ const from = (src: string, marker: string): string => {
 describe("outbox write atomicity — node/Hono (drizzle)", () => {
   it("the save transaction itself records the durable events, on its own `tx` handle", async () => {
     const files = await emit("node");
-    const repo = fileEndingWith(files, "db/repositories/order-repository.ts");
+    const repo = fileEndingWith(files, "shop/order.repository.ts");
     const save = from(repo, "async save(aggregate: Order");
 
     const txOpen = save.indexOf("await this.db.transaction(async (tx) => {");
@@ -149,7 +149,7 @@ describe("outbox write atomicity — node/Hono (drizzle)", () => {
 
   it("the outbox dispatcher writes the row on the transaction handle it is given", async () => {
     const files = await emit("node");
-    const wf = fileEndingWith(files, "http/workflows.ts");
+    const wf = fileEndingWith(files, "host/workflows.ts");
     const record = from(wf, "async recordDurable(");
     expect(record).toContain("const txDb = tx as NodePgDatabase<typeof schema>;");
     expect(record).toContain("await txDb.insert(schema.outbox).values(");
@@ -162,7 +162,7 @@ describe("outbox write atomicity — node/Hono (drizzle)", () => {
     // Structural: only a crash between commit and a later insert tells the two
     // placements apart, which no booted tier stages.
     const files = await emit("node");
-    const wf = fileEndingWith(files, "http/workflows.ts");
+    const wf = fileEndingWith(files, "host/workflows.ts");
     const route = from(wf, '"/replay"');
     const txOpen = route.indexOf("await db.transaction(async (tx) => {");
     const record = route.indexOf("await events.recordDurable?.(workflowEvents, tx)");
@@ -179,7 +179,7 @@ describe("outbox write atomicity — node/Hono (drizzle)", () => {
     // dispatcher with no `recordDurable` and silently falls back to the
     // second-transaction path.
     const files = await emitBroker("node");
-    const ch = fileEndingWith(files, "http/channels.ts");
+    const ch = fileEndingWith(files, "host/channels.ts");
     expect(ch).toContain("recordDurable: inner.recordDurable?.bind(inner),");
   });
 });
@@ -342,7 +342,7 @@ describe("outbox write atomicity — event-sourced append", () => {
   // tells the two placements apart, which no booted tier stages.
   it("node appends and records the durable events in one transaction", async () => {
     const files = await generateSystemFiles(ES_DURABLE("node"));
-    const repo = fileEndingWith(files, "db/repositories/account-repository.ts");
+    const repo = fileEndingWith(files, "accounts/account.repository.ts");
     const save = from(repo, "async save(aggregate: Account");
     const txOpen = save.indexOf("await this.db.transaction(async (tx) => {");
     const insert = save.indexOf("await tx.insert(schema.");
@@ -356,7 +356,7 @@ describe("outbox write atomicity — event-sourced append", () => {
 
   it("node (MikroORM) appends and records the durable events in one transaction", async () => {
     const files = await generateSystemFiles(ES_DURABLE("node { persistence: mikroorm }"));
-    const repo = fileEndingWith(files, "db/repositories/account-repository.ts");
+    const repo = fileEndingWith(files, "accounts/account.repository.ts");
     const save = from(repo, "async save(aggregate: Account");
     const txOpen = save.indexOf("await em.transactional(async (tx) => {");
     const record = save.indexOf("this.events.recordDurable?.(pending, tx)");

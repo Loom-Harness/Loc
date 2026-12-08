@@ -104,7 +104,7 @@ describe("migrate add — destructive-change gate", () => {
         .allowDestructive,
     ).toBe(true);
     expect(runCli(["generate", "system", dddPath, "-o", out]).status).toBe(0);
-    const migDir = path.join(out, "api", "db", "migrations");
+    const migDir = path.join(out, "api", "migrations");
     const delta = (fs.readdirSync(migDir, { recursive: true }) as string[])
       .filter((f) => f.endsWith("_add_status.sql"))
       .map((f) => fs.readFileSync(path.join(migDir, f), "utf8"))

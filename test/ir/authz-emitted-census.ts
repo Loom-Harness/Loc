@@ -1089,14 +1089,14 @@ function javaPrincipalFilterNames(
 }
 
 /** The MikroORM schema filter that renders conjunct `f` on the entity a read of
- *  `storage` queries, read off the emitted `db/entities.ts`.  A TPH concrete
+ *  `storage` queries, read off the emitted `host/entities.ts`.  A TPH concrete
  *  (`class CarRow extends VehicleRow`) is filtered by its ROOT's schema. */
 function mikroFilterName(
   f: FilterFact,
   storage: string,
   files: ReadonlyMap<string, string>,
 ): string | undefined {
-  const entities = [...files.entries()].find(([p]) => p.endsWith("db/entities.ts"))?.[1];
+  const entities = [...files.entries()].find(([p]) => p.endsWith("host/entities.ts"))?.[1];
   if (!entities) return undefined;
   const cls = storage.split(/[.\s]/).filter(Boolean).pop() ?? storage;
   const host = entities.match(new RegExp(`export class ${esc(cls)} extends (\\w+)`))?.[1] ?? cls;
@@ -1195,7 +1195,7 @@ export function readSites(variant: VariantId, files: ReadonlyMap<string, string>
         // delegating document find): its storage is the repository's name.
         const own = (file.split("/").pop() ?? file)
           .replace(/\.[^.]+$/, "")
-          .replace(/(?:RepositoryImpl|Repository|_repository|-repository)$/, "");
+          .replace(/(?:RepositoryImpl|Repository|_repository|-repository|\.repository)$/, "");
         hits.push({ at: m.index ?? 0, storage: m[1] ? m[1] : own });
       }
     }

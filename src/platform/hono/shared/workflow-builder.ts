@@ -217,6 +217,16 @@ const wfDbType = (usingMikro: boolean): string =>
 
 import { spellMarkers } from "../../../generator/_imports/symbol.js";
 import {
+  aggregateModule,
+  authModule,
+  barrel,
+  NODE_MODULES,
+  obsModule,
+  repositoryModule,
+  resourceModule,
+  routesModule,
+} from "../../../generator/typescript/layout.js";
+import {
   DELIVERY_ENVELOPE,
   type DeliveryRow,
   deliveryPickSql,
@@ -367,7 +377,7 @@ function sendResultTypes(
 function principalBinding(body: { reaction: boolean }, indent: string): string {
   return sendPrincipal(body) === "system"
     ? `${indent}const currentUser = systemPrincipal();`
-    : `${indent}const currentUser = (httpCtx as unknown as { get(k: "currentUser"): import("../auth/user-types").User }).get("currentUser");`;
+    : `${indent}const currentUser = (httpCtx as unknown as { get(k: "currentUser"): import("${authModule("user-types")}").User }).get("currentUser");`;
 }
 
 /** The drizzle const of the transactional outbox (`schema.<const>`). */
@@ -977,7 +987,7 @@ export function buildWorkflowsFile(
     /\brequireJsonContentType\(/.test(bodyStr) ? "requireJsonContentType" : null,
     /\bdomainFloorProblem\(/.test(bodyStr) ? "domainFloorProblem" : null,
   ].filter((n): n is string => n !== null);
-  imports.push(`import { ${problemNamed.join(", ")} } from "./problem-details";`);
+  imports.push(`import { ${problemNamed.join(", ")} } from "${NODE_MODULES.problemDetails}";`);
   if (hasSymbolRef("HTTPException"))
     imports.push(`import { HTTPException } from "hono/http-exception";`);
   // A `money` field inside a workflow param's VO / payload wire schema renders
@@ -987,18 +997,18 @@ export function buildWorkflowsFile(
   // Body-scan-gated like every other import here, so a workflow file without a
   // money-carrying param stays byte-identical.
   if (/(?<!\.)\bmoneySchema\b/.test(bodyStr))
-    imports.push(`import { moneySchema } from "../lib/schemas";`);
-  imports.push(tsImportSlot("~/domain/ids"));
+    imports.push(`import { moneySchema } from "${NODE_MODULES.libSchemas}";`);
+  imports.push(tsImportSlot(barrel("ids")));
   if (errorClasses.length > 0) {
-    imports.push(`import { ${errorClasses.join(", ")} } from "../domain/errors";`);
+    imports.push(`import { ${errorClasses.join(", ")} } from "${NODE_MODULES.errors}";`);
   }
   if (usesDispatcher)
     imports.push(
       /(?<!\.)\bdeferredDispatcher\(/.test(bodyStr)
-        ? `import { deferredDispatcher, type DomainEventDispatcher } from "../domain/events";`
-        : `import type { DomainEventDispatcher } from "../domain/events";`,
+        ? `import { deferredDispatcher, type DomainEventDispatcher } from "${barrel("events")}";`
+        : `import type { DomainEventDispatcher } from "${barrel("events")}";`,
     );
-  if (usesEvents) imports.push(`import type * as Events from "../domain/events";`);
+  if (usesEvents) imports.push(`import type * as Events from "${barrel("events")}";`);
   // An event-sourced workflow's folded state may carry a money field, whose
   // typed default (`new Decimal(0)`) and arithmetic need decimal.js.
   if (refsTsSymbol(bodyStr, "Decimal")) imports.push(`import Decimal from "decimal.js";`);
@@ -1049,7 +1059,7 @@ export function buildWorkflowsFile(
     ...provenanceRowReferenced,
   ];
   if (entityImports.length > 0)
-    imports.push(`import { ${entityImports.join(", ")} } from "../db/entities";`);
+    imports.push(`import { ${entityImports.join(", ")} } from "${barrel("entities")}";`);
   // The persisted-workflow load helper filters by the correlation column.
   const drizzleOps = ["and", "asc", "eq", "isNull", "lt"].filter((op) =>
     new RegExp(`(?<!\\.)\\b${op}\\(`).test(bodyStr),
@@ -1059,7 +1069,8 @@ export function buildWorkflowsFile(
   if (drizzleOps.length > 0)
     imports.push(`import { ${drizzleOps.join(", ")} } from "drizzle-orm";`);
   // The outbox relay logs event_dead_lettered on the module-scope logger.
-  if (/\bbaseLogger\./.test(bodyStr)) imports.push(`import { baseLogger } from "../obs/log";`);
+  if (/\bbaseLogger\./.test(bodyStr))
+    imports.push(`import { baseLogger } from "${obsModule("log")}";`);
   // ALS accessors used by the reactor drop+log path (`requestLog`), the
   // workflow provenance flush (`requestContext`), and the per-workflow child
   // frame that gives those rows their call-structure scope (`runInChildContext`).
@@ -1068,10 +1079,11 @@ export function buildWorkflowsFile(
     /(?<!\.)\brequestLog\(/.test(bodyStr) ? "requestLog" : null,
     /(?<!\.)\brunInChildContext\(/.test(bodyStr) ? "runInChildContext" : null,
   ].filter((x): x is string => x !== null);
-  if (alsImports.length > 0) imports.push(`import { ${alsImports.join(", ")} } from "../obs/als";`);
+  if (alsImports.length > 0)
+    imports.push(`import { ${alsImports.join(", ")} } from "${obsModule("als")}";`);
   // An audited op-call's row carries the principal's declared shape.
   if (/(?<!\.)\bauditActor\(/.test(bodyStr))
-    imports.push(`import { auditActor } from "../audit/actor";`);
+    imports.push(`import { auditActor } from "${NODE_MODULES.auditActor}";`);
   // A reactor that reads the principal binds the system principal (ruling D1).
   const authImports = [
     /(?<!\.)\bcurrentEventOrigin\(/.test(bodyStr) ? "currentEventOrigin" : null,
@@ -1080,7 +1092,7 @@ export function buildWorkflowsFile(
     /(?<!\.)\bsystemPrincipal\(/.test(bodyStr) ? "systemPrincipal" : null,
   ].filter((x): x is string => x !== null);
   if (authImports.length > 0)
-    imports.push(`import { ${authImports.join(", ")} } from "../auth/middleware";`);
+    imports.push(`import { ${authImports.join(", ")} } from "${authModule("middleware")}";`);
   // The provenance flush stamps a fresh per-row trace id.
   if (/(?<!\.)\brandomUUID\(/.test(bodyStr))
     imports.push(`import { randomUUID } from "node:crypto";`);
@@ -1093,20 +1105,18 @@ export function buildWorkflowsFile(
     const schemaAsValue = /(?:db|tx)\.(?:select|insert|update)\(/.test(bodyStr);
     imports.push(
       schemaAsValue
-        ? `import * as schema from "../db/schema";`
-        : `import type * as schema from "../db/schema";`,
+        ? `import * as schema from "${barrel("schema")}";`
+        : `import type * as schema from "${barrel("schema")}";`,
     );
   }
   for (const aggName of aggsReferenced) {
-    imports.push(`import { ${aggName} } from "../domain/${DOMAIN_NAMES.ts.stem(aggName)}";`);
+    imports.push(`import { ${aggName} } from "${aggregateModule(aggName)}";`);
   }
   for (const aggName of reposReferenced) {
-    imports.push(
-      `import { ${aggName}Repository } from "../db/repositories/${DOMAIN_NAMES.ts.stem(aggName)}-repository";`,
-    );
+    imports.push(`import { ${aggName}Repository } from "${repositoryModule(aggName)}";`);
   }
   if (voEnumReferenced.length > 0) {
-    imports.push(`import { ${voEnumReferenced.join(", ")} } from "../domain/value-objects";`);
+    imports.push(`import { ${voEnumReferenced.join(", ")} } from "${barrel("value-objects")}";`);
   }
   // Domain-service namespaces a workflow body calls (`Registration.…`,
   // `Pricing.…`) — imported from the generated `domain/services.ts`.  Filtered
@@ -1117,7 +1127,9 @@ export function buildWorkflowsFile(
     .map((s) => s.name)
     .filter((n) => new RegExp(`\\b${n}\\.\\w`).test(bodyStr));
   if (servicesReferenced.length > 0) {
-    imports.push(`import { ${servicesReferenced.sort().join(", ")} } from "../domain/services";`);
+    imports.push(
+      `import { ${servicesReferenced.sort().join(", ")} } from "${barrel("services")}";`,
+    );
   }
   // Resource-op verb helpers: `<resource>$<verb>` exported by
   // the client module at `../resources/<sourceType>`.  Group the
@@ -1128,7 +1140,7 @@ export function buildWorkflowsFile(
     for (const op of resourceCalls(workflowBodyStmts(wf)).resourceOps) {
       const sourceType = resourceSourceTypes.get(op.resourceName);
       if (!sourceType) continue;
-      const mod = `../resources/${sourceType}`;
+      const mod = resourceModule(sourceType);
       const set = helperByModule.get(mod) ?? new Set<string>();
       set.add(`${op.resourceName}$${op.verb}`);
       helperByModule.set(mod, set);
@@ -1154,7 +1166,7 @@ export function buildWorkflowsFile(
     apiHelpers.add("beginEffectKeys");
   if (apiHelpers.size > 0) {
     imports.push(
-      `import { ${[...apiHelpers].sort().join(", ")} } from "../resources/api-clients";`,
+      `import { ${[...apiHelpers].sort().join(", ")} } from "${resourceModule("api-clients")}";`,
     );
   }
 
@@ -2005,7 +2017,7 @@ function emitInstanceRoutes(
     const gl: string[] = [];
     if (exprUsesCurrentUser(gate)) {
       gl.push(
-        `${pad}const currentUser = (httpCtx as unknown as { get(k: "currentUser"): import("../auth/user-types").User }).get("currentUser");`,
+        `${pad}const currentUser = (httpCtx as unknown as { get(k: "currentUser"): import("${authModule("user-types")}").User }).get("currentUser");`,
       );
     }
     gl.push(
@@ -3596,27 +3608,27 @@ function buildProducerOutboxFile(
   if (durable.size === 0) return "";
   const out: string[] = [
     "// Auto-generated.  Do not edit by hand.",
-    `import type { DomainEventDispatcher } from "../domain/events";`,
-    `import type * as Events from "../domain/events";`,
+    `import type { DomainEventDispatcher } from "${barrel("events")}";`,
+    `import type * as Events from "${barrel("events")}";`,
     ...(usingMikro
       ? [
           // The relay claims its batch with LockMode (the shared claim policy).
           `import { EntityManager, LockMode } from "@mikro-orm/postgresql";`,
           `import { randomUUID } from "node:crypto";`,
-          `import { ${MIKRO_OUTBOX_ROW_CLASS} } from "../db/entities";`,
+          `import { ${MIKRO_OUTBOX_ROW_CLASS} } from "${barrel("entities")}";`,
         ]
       : [
           `import type { NodePgDatabase } from "drizzle-orm/node-postgres";`,
           `import { eq, lt, sql } from "drizzle-orm";`,
           `import { randomUUID } from "node:crypto";`,
-          `import * as schema from "../db/schema";`,
+          `import * as schema from "${barrel("schema")}";`,
         ]),
     ...(carriesOrigin
       ? [
-          `import { currentEventOrigin, type EventOrigin, runAsEventOrigin } from "../auth/middleware";`,
+          `import { currentEventOrigin, type EventOrigin, runAsEventOrigin } from "${authModule("middleware")}";`,
         ]
       : []),
-    `import { baseLogger } from "../obs/log";`,
+    `import { baseLogger } from "${obsModule("log")}";`,
     "",
   ];
   out.push(...emitDispatcherFactory(new Map(), usingMikro));
@@ -4333,15 +4345,13 @@ export function honoWorkflowStmtTarget(
       const agg = ctx.aggregates.find((a) => a.name === st.aggName);
       if (!agg) throw new Error(`history read over unknown aggregate '${st.aggName}'`);
       const name = DOMAIN_NAMES.ts.binding(st.name);
-      const reader = ref(
-        tsNamed(`~/http/${DOMAIN_NAMES.ts.stem(agg.name)}.routes`, historyReaderName(agg)),
-      );
+      const reader = ref(tsNamed(`${routesModule(agg.name)}`, historyReaderName(agg)));
       const masked = historyNeedsPrincipal(ctx.payloads, agg);
       const user = `__${name}User`;
       return [
         ...(masked
           ? [
-              `${indent}const ${user} = (httpCtx as unknown as { get(k: "currentUser"): import("../auth/user-types").User | undefined }).get("currentUser") ?? null;`,
+              `${indent}const ${user} = (httpCtx as unknown as { get(k: "currentUser"): import("${authModule("user-types")}").User | undefined }).get("currentUser") ?? null;`,
             ]
           : []),
         `${indent}const ${name} = await ${reader}(${historyReaderArgs(ctx.payloads, agg, "db", DOMAIN_NAMES.ts.stem(st.repoName), renderArg(st.id), user)});`,
@@ -4355,12 +4365,12 @@ export function honoWorkflowStmtTarget(
       const name = DOMAIN_NAMES.ts.binding(st.name);
       if (st.read.op === "all") {
         const reader = ref(
-          tsNamed("~/http/workflows", instancesReaderName({ name: st.workflowName })),
+          tsNamed(NODE_MODULES.workflows, instancesReaderName({ name: st.workflowName })),
         );
         return [`${indent}const ${name} = await ${reader}(db);`];
       }
       const reader = ref(
-        tsNamed("~/http/workflows", instanceReaderName({ name: st.workflowName })),
+        tsNamed(NODE_MODULES.workflows, instanceReaderName({ name: st.workflowName })),
       );
       const key = renderArg(st.read.key);
       return [
@@ -4374,10 +4384,10 @@ export function honoWorkflowStmtTarget(
       const name = DOMAIN_NAMES.ts.binding(st.name);
       const p = { name: st.projectionName };
       if (st.read.op === "all") {
-        const reader = ref(tsNamed("~/http/projections", projectionRowsReaderName(p)));
+        const reader = ref(tsNamed(NODE_MODULES.projections, projectionRowsReaderName(p)));
         return [`${indent}const ${name} = await ${reader}(db);`];
       }
-      const reader = ref(tsNamed("~/http/projections", projectionRowReaderName(p)));
+      const reader = ref(tsNamed(NODE_MODULES.projections, projectionRowReaderName(p)));
       const key = renderArg(st.read.key);
       return [
         `${indent}const ${name} = await ${reader}(db, ${key});`,

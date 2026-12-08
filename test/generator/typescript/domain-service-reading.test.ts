@@ -42,7 +42,7 @@ const READING_SRC = `
 describe("typescript generator — domainService reading tier", () => {
   it("declares a read-port parameter and renders the read against it", async () => {
     const files = await generateBackendFiles(READING_SRC, "node");
-    const services = files.get("domain/services.ts")!;
+    const services = files.get("banking/services.ts")!;
     expect(services).toBeDefined();
     // Reading op: read-port param ahead of the user param, `async`, `Promise<…>`.
     // The handle is typed against the domain-side PORT (audit S7), NOT the
@@ -54,14 +54,14 @@ describe("typescript generator — domainService reading tier", () => {
     expect(services).toContain(
       "return ((await accounts.runFindAllByAccountsByHolder(holder))[0] ?? null) === null;",
     );
-    // The PORT is imported from the domain layer — the concrete `db/repositories`
-    // class is NOT (that backward edge is the S7 defect being fixed).
+    // The PORT is imported from the domain layer — the concrete repository
+    // module (`<agg>.repository`) is NOT (that backward edge is the S7 defect).
     expect(services).toContain('import type { AccountRepositoryPort } from "./repository-ports";');
-    expect(services).not.toContain("db/repositories");
+    expect(services).not.toContain(".repository");
   });
 
   it("keeps the PURE-tier operation byte-identical (no port, no async, no await)", async () => {
-    const services = (await generateBackendFiles(READING_SRC, "node")).get("domain/services.ts")!;
+    const services = (await generateBackendFiles(READING_SRC, "node")).get("banking/services.ts")!;
     // FeeQuote takes no read-port, is a plain `function`, returns the
     // value directly — the pure-tier shell unchanged by the reading slice.
     expect(services).toContain("export const FeeQuote = {");
@@ -73,14 +73,14 @@ describe("typescript generator — domainService reading tier", () => {
   });
 
   it("wires the read-port handle at the workflow call site", async () => {
-    const wf = (await generateBackendFiles(READING_SRC, "node")).get("http/workflows.ts")!;
+    const wf = (await generateBackendFiles(READING_SRC, "node")).get("host/workflows.ts")!;
     expect(wf).toBeDefined();
     // The workflow constructs the read-port repo even though its own body never
     // reads it directly, and supplies it ahead of the user args, await-wrapped.
     expect(wf).toContain("const accounts = new AccountRepository(tx, __deferred);");
     expect(wf).toContain("(await Registration.isEmailAvailable(accounts, holder))");
     // The service namespace is imported into the workflow file.
-    expect(wf).toContain('import { Registration } from "../domain/services";');
+    expect(wf).toContain('import { Registration } from "./services";');
   });
 });
 
@@ -107,7 +107,7 @@ describe("typescript generator — pure domainService stays byte-identical", () 
   `;
 
   it("emits no read-port import and no async for a pure-only context", async () => {
-    const services = (await generateBackendFiles(PURE_SRC, "node")).get("domain/services.ts")!;
+    const services = (await generateBackendFiles(PURE_SRC, "node")).get("sales/services.ts")!;
     expect(services).toContain("function pricing_quote(cart: Cart, customer: Customer): Decimal {");
     expect(services).not.toContain("Repository");
     expect(services).not.toContain("async");

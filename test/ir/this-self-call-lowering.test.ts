@@ -141,7 +141,7 @@ describe("`this.<member>(…)` self-calls lower to the bare-call IR", () => {
   });
 
   it("node / java / .NET spell the self-call the same as the bare form", async () => {
-    const node = (await generateSystemFiles(SYSTEM("node"))).get("d/domain/ticket.ts")!;
+    const node = (await generateSystemFiles(SYSTEM("node"))).get("d/orders/ticket.ts")!;
     expect(node).toContain("this.bump(by)");
     const java = (await generateSystemFiles(SYSTEM("java"))).get(
       "d/src/main/java/com/loom/d/features/tickets/Ticket.java",

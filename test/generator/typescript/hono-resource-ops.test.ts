@@ -24,7 +24,7 @@ system Sys {
 describe("hono resource-op emission", () => {
   it("emits async put/get verb helpers in the s3 client module", async () => {
     const files = await generateSystemFiles(SRC);
-    const s3 = files.get("api/resources/s3.ts")!;
+    const s3 = files.get("api/platform/resources/s3.ts")!;
     expect(s3).toMatch(/PutObjectCommand/);
     expect(s3).toMatch(/GetObjectCommand/);
     expect(s3).toMatch(/export async function salesFiles\$put\(key: string, body: unknown\)/);
@@ -34,14 +34,16 @@ describe("hono resource-op emission", () => {
 
   it("renders the workflow body calling the awaited verb helpers", async () => {
     const files = await generateSystemFiles(SRC);
-    const wf = files.get("api/http/workflows.ts")!;
+    const wf = files.get("api/host/workflows.ts")!;
     expect(wf).toMatch(/await salesFiles\$get\(/);
     expect(wf).toMatch(/await salesFiles\$put\(/);
   });
 
   it("imports the verb helpers from the resource client module (so it compiles)", async () => {
     const files = await generateSystemFiles(SRC);
-    const wf = files.get("api/http/workflows.ts")!;
-    expect(wf).toMatch(/import \{ salesFiles\$get, salesFiles\$put \} from "\.\.\/resources\/s3";/);
+    const wf = files.get("api/host/workflows.ts")!;
+    expect(wf).toMatch(
+      /import \{ salesFiles\$get, salesFiles\$put \} from "\.\.\/platform\/resources\/s3";/,
+    );
   });
 });

@@ -85,9 +85,9 @@ ${inContext("")}`);
   });
 
   it("names every target and binder of the entry", async () => {
-    const entry = RESERVED_TYPE_NAMES.find((e) => e.name === "Errors");
+    const entry = RESERVED_TYPE_NAMES.find((e) => e.name === "Events");
     expect(entry?.bindings.length).toBeGreaterThan(1);
-    const [msg] = await reservedCodes(inContext("    valueobject Errors { v: string }"));
+    const [msg] = await reservedCodes(inContext("    valueobject Events { v: string }"));
     for (const b of entry!.bindings) expect(msg).toContain(`${b.binder} (${b.target})`);
   });
 

@@ -31,6 +31,7 @@
 
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../_helpers/generate.js";
+import { nodeFile } from "../_helpers/node-layout.js";
 import { platformSource } from "../fixtures/corpus/backends.js";
 
 const SOURCE = (platform: "node" | "python") => `
@@ -63,7 +64,7 @@ const SOURCE = (platform: "node" | "python") => `
 describe("F-010 — an omitted optional field on a contained part", () => {
   it("node: `_create` accepts the omission and writes null", async () => {
     const files = await generateSystemFiles(SOURCE("node"));
-    const domain = files.get("api/domain/note.ts")!;
+    const domain = nodeFile(files, "api/domain/note.ts")!;
 
     // The construction site spells only `text` — that is the DSL's own reading
     // of an omitted optional, and it must stay that way.
@@ -84,7 +85,7 @@ describe("F-010 — an omitted optional field on a contained part", () => {
 
   it("node: a REQUIRED field stays required in `_create`", async () => {
     const files = await generateSystemFiles(SOURCE("node"));
-    const domain = files.get("api/domain/note.ts")!;
+    const domain = nodeFile(files, "api/domain/note.ts")!;
     // The relaxation is `T?`-only: `text: string` must NOT pick up a `?`.
     expect(domain).toMatch(/static _create\(state: \{[^}]*\btext: string\b[^}]*\}\)/);
     expect(domain).not.toMatch(/static _create\(state: \{[^}]*\btext\?: string\b/);

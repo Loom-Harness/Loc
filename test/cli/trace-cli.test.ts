@@ -62,12 +62,12 @@ function run(args: string[]): { stdout: string; stderr: string; status: number }
 
 describe("ddd trace", () => {
   it("annotates a resolvable frame and passes an unmatched one through, exit 0", () => {
-    const domainPath = path.join(out, "hono_api", "domain", "order.ts");
+    const domainPath = path.join(out, "hono_api", "orders", "order.ts");
     expect(fs.existsSync(domainPath)).toBe(true);
 
     const log = [
       "Error: boom",
-      `    at OrderDomain.rename (hono_api/domain/order.ts:2:3)`,
+      `    at OrderDomain.rename (hono_api/orders/order.ts:2:3)`,
       "    at /nowhere/does-not-exist.ts:1:1",
     ].join("\n");
     const logPath = path.join(tmp, "crash.log");
@@ -136,7 +136,7 @@ describe("ddd trace", () => {
   it("--map takes an explicit path", () => {
     const mapPath = path.join(out, "debug", "sourcemap.json");
     const logPath = path.join(tmp, "crash2.log");
-    fs.writeFileSync(logPath, "    at OrderDomain.rename (hono_api/domain/order.ts:2:3)", "utf8");
+    fs.writeFileSync(logPath, "    at OrderDomain.rename (hono_api/orders/order.ts:2:3)", "utf8");
 
     const r = run(["trace", logPath, "--map", mapPath]);
     expect(r.status).toBe(0);

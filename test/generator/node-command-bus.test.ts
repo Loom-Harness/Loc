@@ -61,15 +61,15 @@ async function file(re: RegExp): Promise<string> {
 
 describe("node command bus", () => {
   it("dispatches a record no route sends", async () => {
-    const dispatch = await file(/http\/ordering-dispatch\.ts$/);
+    const dispatch = await file(/\/ordering\/dispatch\.ts$/);
     expect(dispatch).toMatch(/^export async function dispatchUnrouted\(/m);
     expect(dispatch).toContain("export type Unrouted = { id: Ids.OrderId };");
-    const routes = await file(/http\/salesApi-routes\.ts$/);
+    const routes = await file(/\/sales-api\/routes\.ts$/);
     expect(routes).not.toContain("dispatchUnrouted");
   });
 
   it("maps every record to its dispatch by an exhaustive tagged switch", async () => {
-    const bus = await file(/http\/ordering-bus\.ts$/);
+    const bus = await file(/\/ordering\/bus\.ts$/);
     for (const record of ["ShipOrder", "Unrouted", "GetOrderCarrier"]) {
       expect(bus).toContain(`{ type: "${record}"; record: ${record} }`);
       expect(bus).toContain(`case "${record}":`);
@@ -84,7 +84,7 @@ describe("node command bus", () => {
   });
 
   it("looks nothing up by name", async () => {
-    const bus = await file(/http\/ordering-bus\.ts$/);
+    const bus = await file(/\/ordering\/bus\.ts$/);
     expect(bus).not.toMatch(/new Map|Record<string|\[\s*request\.type\s*\]/);
   });
 });

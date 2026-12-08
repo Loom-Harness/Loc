@@ -29,7 +29,7 @@ system S {
 
 let routes: string;
 beforeAll(async () => {
-  routes = (await generateSystemFiles(SRC)).get("api/http/a-routes.ts") ?? "";
+  routes = (await generateSystemFiles(SRC)).get("api/a/routes.ts") ?? "";
 }, 120_000);
 
 describe("node: an optional query param decodes like the required one", () => {

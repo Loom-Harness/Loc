@@ -69,11 +69,11 @@ describe("date scalar — per-backend representation", () => {
     "node: a `date` column in string mode, a `.date()` wire validator, a string domain field",
     async () => {
       const files = await generateSystemFiles(system("node"));
-      expect(fileMatching(files, /db\/schema\.ts$/)).toContain(
+      expect(fileMatching(files, /clinic\/schema\.ts$/)).toContain(
         'date: date("date", { mode: "string" }).notNull()',
       );
       expect(fileMatching(files, /patient\.routes\.ts$/)).toContain("date: z.string().date()");
-      expect(fileMatching(files, /domain\/patient\.ts$/)).toContain("private _date: string;");
+      expect(fileMatching(files, /clinic\/patient\.ts$/)).toContain("private _date: string;");
       expect(fileMatching(files, /_initial\.sql$/)).toContain('"date" DATE NOT NULL');
     },
     GEN_TIMEOUT,

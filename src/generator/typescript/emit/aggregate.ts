@@ -46,6 +46,7 @@ import { floorRuleText } from "../../_i18n/rule-text.js";
 import { tsImportSlot } from "../../_imports/ts.js";
 import { DOMAIN_NAMES } from "../../_symbols/plan.js";
 import { constructionSeededFields } from "../../construction-default.js";
+import { authModule, barrel, contextFiles, NODE_MODULES, obsModule } from "../layout.js";
 import { renderTsExpr, renderTsType } from "../render-expr.js";
 import {
   declarationSubRegion,
@@ -189,10 +190,10 @@ export function renderAggregate(
   let voEnumImport: string | null = null;
   if (usedVoOrEnum.length > 0) {
     if (!anyValueUsed) {
-      voEnumImport = `import type { ${usedVoOrEnum.join(", ")} } from "./value-objects";`;
+      voEnumImport = `import type { ${usedVoOrEnum.join(", ")} } from "${barrel("value-objects")}";`;
     } else {
       const symbols = usedVoOrEnum.map((n) => (isValueUsed(n) ? n : `type ${n}`));
-      voEnumImport = `import { ${symbols.join(", ")} } from "./value-objects";`;
+      voEnumImport = `import { ${symbols.join(", ")} } from "${barrel("value-objects")}";`;
     }
   }
   // Domain-service namespaces an OPERATION BODY calls (`Rules.clamp(…)`).  The
@@ -207,7 +208,7 @@ export function renderAggregate(
     .sort();
   const serviceImport =
     servicesReferenced.length > 0
-      ? `import { ${servicesReferenced.join(", ")} } from "./services";`
+      ? `import { ${servicesReferenced.join(", ")} } from "${barrel("services")}";`
       : null;
   return (
     lines(
@@ -217,18 +218,18 @@ export function renderAggregate(
       // import also follows a body scan, the same scan the value-object and
       // domain-service emitters already use.
       usesMoney || refsTsSymbol(body, "Decimal") ? 'import Decimal from "decimal.js";' : null,
-      'import * as Ids from "./ids";',
+      `import * as Ids from "${barrel("ids")}";`,
       voEnumImport,
       serviceImport,
-      'import type * as Events from "./events";',
+      `import type * as Events from "${barrel("events")}";`,
       // The errors the body throws: each reference is a symbol, so the import
       // names exactly those the body spells.
-      tsImportSlot("~/domain/errors", {
+      tsImportSlot(NODE_MODULES.errors, {
         order: ["DisallowedError", "DomainError", "ForbiddenError"],
       }),
-      hasProv ? 'import { type ProvLineage } from "./provenance";' : null,
-      hasDomainTrace ? 'import { requestLog } from "../obs/als";' : null,
-      usesUser ? tsImportSlot("~/auth/user-types") : null,
+      hasProv ? `import { type ProvLineage } from "${NODE_MODULES.provenance}";` : null,
+      hasDomainTrace ? `import { requestLog } from "${obsModule("als")}";` : null,
+      usesUser ? tsImportSlot(authModule("user-types")) : null,
       "",
       rawBody,
     ) + "\n\n"
@@ -678,7 +679,7 @@ function renderEntity(
       ops.push(
         `  /** Extension point for \`extern\` operation \`${op.name}\` — hand-written`,
         `   *  domain logic.  Implement in the co-located \`${e.name}\` subclass`,
-        `   *  (\`domain/${lowerFirst(e.name)}.ts\`): mutate this aggregate's fields and`,
+        `   *  (\`${contextFiles(ctx.name).aggregate(e.name)}\`): mutate this aggregate's fields and`,
         `   *  \`_raiseEvent(...)\` as needed; the framework re-asserts invariants after.`,
         `   *  ${HOOK_CONTRACT_NOTE} */`,
         `  protected abstract ${hookName}(${params}): ${retType};`,

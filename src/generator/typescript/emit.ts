@@ -10,6 +10,7 @@ export { renderHttpIndex } from "./emit/routes.js";
 export {
   joinColumnName,
   joinTableConstName,
+  renderRuntimeSchema,
   renderSchema,
   valueObjectColumnNames,
 } from "./emit/schema.js";

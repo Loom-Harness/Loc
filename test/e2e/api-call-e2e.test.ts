@@ -178,7 +178,7 @@ const CALLERS: Record<string, CallerSpec> = {
     install: (cwd) => installGeneratedProject(cwd, { flags: [] }),
     boot: (cwd, port, pg, ordersUrl) => ({
       bin: join(cwd, "node_modules/.bin/tsx"),
-      args: ["index.ts"],
+      args: ["host/index.ts"],
       env: {
         DATABASE_URL: `postgres://${pg.user}:${pg.password}@${pg.host}:${pg.port}/${pg.db}`,
         PORT: String(port),

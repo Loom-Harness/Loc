@@ -17,7 +17,7 @@ interface DrizzleHelpers {
   getTableConfig: (table: unknown) => {
     name: string;
     /** The Postgres schema the table lives under, set when the
-     *  generated `db/schema.ts` routes it through `pgSchema(...)`
+     *  generated schema module routes it through `pgSchema(...)`
      *  (system-mode emits `<context>.table(...)`, defaulting the
      *  schema to `snake(context.name)`).  `undefined` for unqualified
      *  `pgTable(...)` (legacy single-context mode) — those tables
@@ -78,7 +78,7 @@ function isPgEnum(v: unknown): v is DrizzleEnum {
 
 // Map Drizzle's columnType discriminator to the matching PostgreSQL
 // SQL type.  Coverage tracks what the Loom generator actually emits
-// for `db/schema.ts` — extend when we encounter a new column type
+// for the generated schema modules — extend when we encounter a new column type
 // in a generated file.
 function columnSql(c: DrizzleColumn): string {
   switch (c.columnType) {

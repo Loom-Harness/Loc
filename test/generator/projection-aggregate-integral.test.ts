@@ -69,7 +69,7 @@ function file(files: Map<string, string>, suffix: string): string {
 
 describe("an integral aggregate is range-checked, not silently narrowed (all five backends)", () => {
   it("node checks every integral read against its declared range, and emits the helper", async () => {
-    const src = file(await build("node"), "http/query-projections.ts");
+    const src = file(await build("node"), "host/query-projections.ts");
     // The pre-fix shape: a bare `Number(...)`, which rounds a bigint past 2^53
     // without a word.
     expect(src).not.toContain("rows: Number(row?.rows ?? 0)");

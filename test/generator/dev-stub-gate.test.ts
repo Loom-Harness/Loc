@@ -155,7 +155,9 @@ describe("auth { oidc } — exactly one, fail-closed verifier", () => {
         if (platform === "node") {
           // The playground preview's dev stub: only boot.ts imports it, behind
           // the host-only `verifier: "dev-stub"` option the server never sets.
-          expect(file(files, `${dep}boot.ts`)).toContain('if (opts.verifier === "dev-stub") {');
+          expect(file(files, `${dep}host/boot.ts`)).toContain(
+            'if (opts.verifier === "dev-stub") {',
+          );
           continue;
         }
         expect(src, `${platform}/${dep}`).not.toContain("DEV_AUTH");

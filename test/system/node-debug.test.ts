@@ -95,7 +95,7 @@ describe("Node debug wiring (--sourcemap only)", () => {
     };
     expect(tsconfig.compilerOptions.allowImportingTsExtensions).toBeUndefined();
 
-    const orderTs = files.get(`${HONO_SLUG}/domain/order.ts`)!;
+    const orderTs = files.get(`${HONO_SLUG}/orders/order.ts`)!;
     expect(orderTs).toContain(`from "./ids"`);
     expect(orderTs).not.toMatch(/from ".*\.ts"/);
   });
@@ -106,7 +106,7 @@ describe("Node debug wiring (--sourcemap only)", () => {
     const pkg = JSON.parse(files.get(`${HONO_SLUG}/package.json`)!) as {
       scripts: Record<string, string>;
     };
-    expect(pkg.scripts.debug).toBe("node --enable-source-maps index.ts");
+    expect(pkg.scripts.debug).toBe("node --enable-source-maps host/index.ts");
     // No stripping flag by default — targets the docker image's node:24
     // (unflagged type stripping); see the design note's Phase B decision.
     expect(pkg.scripts.debug).not.toContain("--experimental-strip-types");
@@ -126,7 +126,7 @@ describe("Node debug wiring (--sourcemap only)", () => {
   it("flag-on: relative imports across the node deployable carry their real extension", async () => {
     const files = await generateSystemFiles(SOURCE, { sourcemap: true });
 
-    const orderTs = files.get(`${HONO_SLUG}/domain/order.ts`)!;
+    const orderTs = files.get(`${HONO_SLUG}/orders/order.ts`)!;
     // `Ids` is a value import (runtime-used); `Money` stays `import type` (an
     // erasable, whole-statement-elided import — Node never loads
     // value-objects.ts through it, which is exactly why the aggregate-only
@@ -135,11 +135,11 @@ describe("Node debug wiring (--sourcemap only)", () => {
     expect(orderTs).toContain(`from "./ids.ts"`);
     expect(orderTs).toMatch(/import type \{ Money \} from ".\/value-objects\.ts"/);
 
-    const indexTs = files.get(`${HONO_SLUG}/index.ts`)!;
+    const indexTs = files.get(`${HONO_SLUG}/host/index.ts`)!;
     expect(indexTs).toContain(`from "./boot.ts"`);
-    const bootTs = files.get(`${HONO_SLUG}/boot.ts`)!;
-    expect(bootTs).toContain(`from "./http/index.ts"`);
-    expect(bootTs).not.toMatch(/from "\.\/http\/index"[^.]/);
+    const bootTs = files.get(`${HONO_SLUG}/host/boot.ts`)!;
+    expect(bootTs).toContain(`from "./app.ts"`);
+    expect(bootTs).not.toMatch(/from "\.\/app"[^.]/);
   });
 
   it("flag-on: .vscode/launch.json carries one byte-identical node config per node deployable (alongside M26's dotnet config)", async () => {
@@ -172,7 +172,7 @@ describe("Node debug wiring (--sourcemap only)", () => {
       expect(cfg, `missing launch config for ${slug}`).toBeDefined();
       expect(cfg!.type).toBe("node");
       expect(cfg!.request).toBe("launch");
-      expect(cfg!.program).toBe(`\${workspaceFolder}/${slug}/index.ts`);
+      expect(cfg!.program).toBe(`\${workspaceFolder}/${slug}/host/index.ts`);
       expect(cfg!.cwd).toBe(`\${workspaceFolder}/${slug}`);
       expect(cfg!.runtimeArgs).toEqual(["--enable-source-maps"]);
       expect(cfg!.skipFiles).toEqual(["<node_internals>/**"]);

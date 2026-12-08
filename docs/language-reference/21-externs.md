@@ -34,9 +34,9 @@ aggregate Order {
 
 ::: tabs backend
 == node
-`domain/order.base.ts` is the regenerated abstract base: the operation runs the framework flow and calls a `protected abstract` hook; fields are `protected`, so nothing outside the class hierarchy can write them.
+`<context>/order.base.ts` is the regenerated abstract base: the operation runs the framework flow and calls a `protected abstract` hook; fields are `protected`, so nothing outside the class hierarchy can write them.
 ```ts
-// domain/order.base.ts — regenerated every run
+// <context>/order.base.ts — regenerated every run
 export abstract class OrderBase {
   protected _status: OrderStatus;
   // …
@@ -53,7 +53,7 @@ export abstract class OrderBase {
 }
 ```
 ```ts
-// domain/order.extern.ts — yours (domain/order.ts, generated, re-exports it)
+// <context>/order.extern.ts — yours (<context>/order.ts, generated, re-exports it)
 export class Order extends OrderBase {
   protected override confirmExtern(): void {
     throw new NotImplementedError("extern operation 'confirm' on Order is not implemented — write its body in order.extern.ts");
@@ -167,7 +167,7 @@ A new extern op regenerates the behaviour with a callback the impl doesn't satis
 The HTTP route (and any workflow op-call) calls the operation exactly like a non-extern one — there is no handler registry, no `register*` call, and no boot-time verify on any backend:
 
 ```ts
-// http/order.routes.ts — the confirm route body (node)
+// <api>/order.routes.ts — the confirm route body (node)
 const aggregate = await repo.getById(Ids.OrderId(id));
 aggregate.confirm();   // preconditions → hook → invariants, all inside the method
 await repo.save(aggregate);

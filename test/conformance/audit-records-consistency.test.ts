@@ -86,7 +86,7 @@ describe("audit_records agrees with the shared descriptor", () => {
 
   it("the Hono Drizzle table matches — the copy that broke behavioral", async () => {
     const files = await generateSystemFiles(sys("node"));
-    const schema = expectEmitted(files, "d/db/schema.ts");
+    const schema = expectEmitted(files, "d/platform/schema.ts");
     // One table per context schema (`<schema>AuditRecords`).
     const block = schema.slice(schema.search(/export const \w+AuditRecords = /));
     const table = block.slice(0, block.indexOf("}, (t)"));

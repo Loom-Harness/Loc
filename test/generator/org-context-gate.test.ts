@@ -54,7 +54,7 @@ const BACKENDS: BackendExpectation[] = [
     platform: "node",
     gateFile: /auth\/middleware\.ts$/,
     member: "currentUser.operatingOrg",
-    stampFile: /db\/audit-stamp\.ts$/,
+    stampFile: /platform\/audit-stamp\.ts$/,
     equality: "if (requested === homeOrg) return requested;",
   },
   {

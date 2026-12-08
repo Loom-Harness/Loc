@@ -118,7 +118,7 @@ the runner's RSS.
   MikroORM uses `@mikro-orm/postgresql`, which needs a REAL Postgres, not
   PGlite, so this models the boot on the cross-backend runners: generate the
   node system, boot the generated server as a real process (`npm install` +
-  `tsx index.ts`) against a real DB, and re-point the backend-agnostic api
+  `tsx host/index.ts`) against a real DB, and re-point the backend-agnostic api
   suite at it. The corpus is LITERALLY the default node tier's (manifest
   features + shared systems), with ONE source transform — a `persistence:
   mikroorm` realization clause injected onto the `platform: node` deployable
@@ -217,8 +217,8 @@ It reuses the **playground's own** test runners (`web/src/testing/*`) and
 the same `createHarness()` the in-browser *Tests* tab uses — so the node
 tier and the browser tier share one execution path. The **database** is
 the exception, deliberately: the harness applies the deployable's EMITTED
-migrations (`db/migrations/*.sql`, via `emitted-schema.mjs`) — what the
-shipped `index.ts` runs at boot — never the playground's `synthDDL`, which
+migrations (`migrations/**/*.sql`, via `emitted-schema.mjs`) — what the
+shipped `host/index.ts` runs at boot — never the playground's `synthDDL`, which
 derives DDL from the drizzle schema object and dropped every FK, unique
 and CHECK (#2773, #2988). `harness-schema-source.test.ts` pins this. The cross-backend (.NET/Java/Phoenix/Python) and
 cross-pack UI behavioral coverage stays in the docker/nightly legs; this
@@ -504,9 +504,9 @@ probe fails the gate.
 Per case: `generate system` → locate the one node deployable → esbuild
 bundles a tiny boot entry (its `createApp` + `schema` + drizzle/pglite +
 the repo's runners) → PGlite → `drizzle(pglite,{schema})` → apply the
-emitted `db/migrations` (drizzle's own `readMigrationFiles`, each chunk via
+emitted `migrations/` (drizzle's own `readMigrationFiles`, each chunk via
 `exec`) → **`runSeeds(db)`** (only when the system
-emitted `db/seed.ts`) → `createApp(db)` → run the emitted suites
+emitted `host/seed.ts`) → `createApp(db)` → run the emitted suites
 against `app.fetch`. All third-party deps stay external (resolved from
 this dir's `node_modules`), so there is one drizzle instance and PGlite's
 wasm assets load normally.

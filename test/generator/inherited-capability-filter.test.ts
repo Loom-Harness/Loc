@@ -74,7 +74,7 @@ describe.each<Layout>(["sharedTable", "ownTable"])("inherited softDeletable — 
 
   it("node (drizzle)", async () => {
     const files = await gen("node", layout);
-    const repo = inlineDrizzleScope(files, file(files, "db/repositories/truck-repository.ts"));
+    const repo = inlineDrizzleScope(files, file(files, "fleet/truck.repository.ts"));
     expect(lineWith(repo, "rootRows", `inArray(schema.${table}.id, ids)`)).toContain(
       `not(eq(schema.${table}.isDeleted, true))`,
     );
@@ -83,8 +83,8 @@ describe.each<Layout>(["sharedTable", "ownTable"])("inherited softDeletable — 
 
   it("node (mikroorm)", async () => {
     const files = await gen("node { persistence: mikroorm }", layout);
-    const entities = file(files, "db/entities.ts");
-    const repo = file(files, "db/repositories/truck-repository.ts");
+    const entities = file(files, "host/entities.ts");
+    const repo = file(files, "fleet/truck.repository.ts");
     // The base's filter is a named default filter on the schema(s) the rows are
     // read through: the one root schema under TPH, each concrete's under TPC.
     const declared = entities.match(

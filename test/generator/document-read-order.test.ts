@@ -76,7 +76,7 @@ const fileEndingWith = (files: Map<string, string>, suffix: string): string => {
 describe("document whole-table read ordering — every backend", () => {
   it("node/drizzle orders the whole-table read by id", async () => {
     const files = await generateSystemFiles(sourceFor("node"));
-    const repo = fileEndingWith(files, "db/repositories/thing-repository.ts");
+    const repo = fileEndingWith(files, "c/thing.repository.ts");
     expect(repo).toContain(
       "const rows = await this.db.select().from(schema.things).orderBy(schema.things.id);",
     );
@@ -87,7 +87,7 @@ describe("document whole-table read ordering — every backend", () => {
 
   it("node/mikroorm orders the whole-table read by id", async () => {
     const files = await generateSystemFiles(sourceFor("node { persistence: mikroorm }"));
-    const repo = fileEndingWith(files, "db/repositories/thing-repository.ts");
+    const repo = fileEndingWith(files, "c/thing.repository.ts");
     expect(repo).toContain('const rows = await em.find(ThingRow, {}, { orderBy: { id: "ASC" } });');
     expect(repo).not.toMatch(/em\.find\(ThingRow, \{\}\)/);
   });
@@ -169,16 +169,16 @@ describe("document query-projection source read ordering", () => {
   it.each([
     [
       "node",
-      "db/repositories/thing-repository.ts",
+      "c/thing.repository.ts",
       "async thingTitles(): Promise<Thing[]> {",
-      "http/query-projections.ts",
+      "host/query-projections.ts",
       "await repo.thingTitles();",
     ],
     [
       "node { persistence: mikroorm }",
-      "db/repositories/thing-repository.ts",
+      "c/thing.repository.ts",
       "async thingTitles(): Promise<Thing[]> {",
-      "http/query-projections.ts",
+      "host/query-projections.ts",
       "await repo.thingTitles();",
     ],
     [

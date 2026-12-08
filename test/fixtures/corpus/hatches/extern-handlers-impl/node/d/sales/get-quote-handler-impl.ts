@@ -1,6 +1,6 @@
 // Hand-written body the corpus ships for the node behavioural leg.
-import type { OrderRepository } from "../db/repositories/order-repository";
-import type * as Events from "../domain/events";
+import type { OrderRepository } from "./order.repository";
+import type * as Events from "./events";
 
 export interface GetQuoteCtx {
   repositories: { orders: OrderRepository };

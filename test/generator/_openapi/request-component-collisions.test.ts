@@ -35,6 +35,7 @@ import {
 } from "../../../src/generator/_openapi/request-component-names.js";
 import { elixirOperationsText } from "../../_helpers/elixir-openapi-ops.js";
 import { generateSystemFiles } from "../../_helpers/generate.js";
+import { nodeFile } from "../../_helpers/node-layout.js";
 
 // `operation schedule` on `WorkOrder` + `workflow scheduleWorkOrder`: the
 // F-026 reproduction, verbatim from https://github.com/Loom-Harness/Loc/tree/cadbe3ba12fb833565704cb9d628c8f41b2090a8/eval-fieldops/repro/f026.
@@ -78,8 +79,8 @@ async function honoApiFiles(src: string): Promise<Map<string, string>> {
 describe("request-component names (F-026)", () => {
   it("owner-qualifies BOTH halves of a genuine collision", async () => {
     const files = await honoApiFiles(COLLIDING_SRC);
-    const routes = files.get("api/http/workOrder.routes.ts") ?? "";
-    const workflows = files.get("api/http/workflows.ts") ?? "";
+    const routes = nodeFile(files, "api/http/workOrder.routes.ts") ?? "";
+    const workflows = files.get("api/host/workflows.ts") ?? "";
     expect(routes).not.toBe("");
     expect(workflows).not.toBe("");
 
@@ -117,8 +118,8 @@ describe("request-component names (F-026)", () => {
 
   it("leaves a collision-free model on today's short names", async () => {
     const files = await honoApiFiles(COLLISION_FREE_SRC);
-    const routes = files.get("api/http/workOrder.routes.ts") ?? "";
-    const workflows = files.get("api/http/workflows.ts") ?? "";
+    const routes = nodeFile(files, "api/http/workOrder.routes.ts") ?? "";
+    const workflows = files.get("api/host/workflows.ts") ?? "";
 
     expect(routes).toContain('}).openapi("ScheduleWorkOrderRequest");');
     expect(workflows).toContain('}).openapi("BookWorkOrderRequest");');
@@ -129,7 +130,8 @@ describe("request-component names (F-026)", () => {
   it("keeps the non-colliding siblings of a collision short", async () => {
     // NARROW, per the .NET precedent: `create`/`update` on the same aggregate
     // are minted by the same rule as `schedule` and must not be dragged along.
-    const routes = (await honoApiFiles(COLLIDING_SRC)).get("api/http/workOrder.routes.ts") ?? "";
+    const routes =
+      nodeFile(await honoApiFiles(COLLIDING_SRC), "api/http/workOrder.routes.ts") ?? "";
     expect(routes).toContain('}).openapi("CreateWorkOrderRequest");');
     expect(routes).toContain('}).openapi("UpdateWorkOrderRequest");');
     expect(routes).not.toContain("WorkOrdersCreateWorkOrderRequest");
@@ -141,7 +143,7 @@ describe("request-component names (F-026)", () => {
 // `operation confirm() extern` on `Order` AND `workflow confirmOrder`, and CI's
 // `generated-react-build.yml` matrix generates from it.  Measured on the
 // pre-fix emitter, its node deployable wrote `const ConfirmOrderRequest` into
-// BOTH `api/http/order.routes.ts` and `api/http/workflows.ts`, each
+// BOTH its `Order` routes module and its workflows module, each
 // `.openapi("ConfirmOrderRequest")` with a different shape.  Two files, so
 // TypeScript compiled clean — only the OpenAPI registry collapsed, which is
 // exactly why this shipped.  Pinned here on the real file rather than a
@@ -153,8 +155,8 @@ describe("shipped examples publish unique request components", () => {
       "utf8",
     );
     const files = await generateSystemFiles(src);
-    const routes = files.get("api/http/order.routes.ts") ?? "";
-    const workflows = files.get("api/http/workflows.ts") ?? "";
+    const routes = nodeFile(files, "api/http/order.routes.ts") ?? "";
+    const workflows = files.get("api/host/workflows.ts") ?? "";
     expect(routes).toContain('}).openapi("OrdersConfirmOrderRequest");');
     expect(workflows).toContain('}).openapi("WorkflowsConfirmOrderRequest");');
     expect(routes).not.toContain('openapi("ConfirmOrderRequest")');
@@ -347,8 +349,8 @@ describe("the create request is an owner too (F-026)", () => {
 
   it("qualifies Create<Agg>Request against a workflow named create<Agg>", async () => {
     const files = await generateSystemFiles(CREATE_COLLIDES);
-    const routes = files.get("api/http/workOrder.routes.ts") ?? "";
-    const workflows = files.get("api/http/workflows.ts") ?? "";
+    const routes = nodeFile(files, "api/http/workOrder.routes.ts") ?? "";
+    const workflows = files.get("api/host/workflows.ts") ?? "";
 
     expect(routes).toContain('}).openapi("WorkOrdersCreateWorkOrderRequest");');
     expect(workflows).toContain('}).openapi("WorkflowsCreateWorkOrderRequest");');
