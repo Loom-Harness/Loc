@@ -156,7 +156,7 @@ describe("vanilla workflow if-let branch statements", () => {
       k.endsWith("workflows/emit_only_in_if_let.ex"),
     )?.[1];
     expect(wf, "workflow module not emitted").toBeDefined();
-    expect(wf).toMatch(/if o != nil do\n\s*Api\.PostCommit\.broadcast\(/);
+    expect(wf).toMatch(/if o != nil do\n\s*Api\.Platform\.PostCommit\.broadcast\(/);
     expect(wf).not.toMatch(/if o != nil do\n\s*with /);
   });
 });

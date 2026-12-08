@@ -10,7 +10,7 @@
 // So a denial is a 2-TUPLE — `{:precondition_failed, "<message>"}` — and the
 // reason term flows through `{:error, reason}` catch-alls exactly as a bare
 // atom would.  The message is built by the SAME rule the other four
-// backends use (the `raise(<App>.GuardError, …)` path below here, and the
+// backends use (the `raise(<App>.Kernel.GuardError, …)` path below here, and the
 // `DomainError`/`DomainException` throws there): a named rule's text, else the
 // domain-floor sentence (`floorRuleText`) — never the rule's source.
 //
@@ -45,6 +45,7 @@ import { elixirString } from "../../../util/naming.js";
 import { domainFloorPointer } from "../../_i18n/domain-floor.js";
 import { floorRuleText, ruleCode, ruleText } from "../../_i18n/rule-text.js";
 import { singleFieldMessage } from "../../zod-refine.js";
+import { kernelModule } from "../layout.js";
 import {
   type DenialRung,
   exFieldCode,
@@ -111,7 +112,7 @@ export function denialTitle(rung: DenialRung, overrides?: ErrorStatusMap): strin
  *  so a call site can't half-resolve one of them.  `detailExpr` is emitted
  *  VERBATIM (an Elixir expression: a bound `detail` variable, `guard_msg`, or an
  *  already-quoted literal).  `problemModule` lets a call site that hasn't
- *  `alias`d the module spell it fully (`<App>Web.ProblemDetails`). */
+ *  `alias`d the module spell it fully (`<App>Web.Platform.ProblemDetails`). */
 export function denialResponse(
   rung: DenialRung,
   detailExpr: string,
@@ -173,12 +174,12 @@ export function exRuleParams(
 // rule the `ensure` path and the other four backends' `DomainException` /
 // `DomainError` use — can be spelled here verbatim.
 //
-// The module lives in the DOMAIN layer (`<App>.GuardError`, under
+// The module lives in the DOMAIN layer (`<App>.Kernel.GuardError`, under
 // `lib/<app>/`), not `<App>Web.*`: `function-emit` / `domain-service-emit`
 // render into `lib/<app>/` and must not reference the Web namespace.
 //
 // ONE module with a `kind` field rather than two exception types, because the
-// generated ExUnit domain tests assert on it too (`assert_raise <App>.GuardError`
+// generated ExUnit domain tests assert on it too (`assert_raise <App>.Kernel.GuardError`
 // in `tests-emit.ts`) and cannot tell from a `toThrow()` expression which rung
 // the op will trip.
 // ---------------------------------------------------------------------------
@@ -192,7 +193,7 @@ export function appModuleOf(contextModule: string): string {
 /** The reference a controller calls the `<App>.<Ctx>` facade through.  Normally
  *  the bare `<Ctx>` (under `alias <App>.<Ctx>`), but when the context is named
  *  like the app (`deployable claims` hosting `context Claims`) that alias would
- *  rebind `<App>` itself — every `<App>.GuardError` / `<App>.Repo` in the file
+ *  rebind `<App>` itself — every `<App>.Kernel.GuardError` / `<App>.Repo` in the file
  *  would then resolve to `<App>.<App>.…` and fail to compile.  In that case the
  *  facade is referenced fully qualified and no alias is emitted
  *  ({@link contextAliasLine}). */
@@ -208,12 +209,12 @@ export function contextAliasLine(appModule: string, ctxModule: string): string {
     : "";
 }
 
-/** `<App>.GuardError` — the typed exception a guard raises on the pure paths. */
+/** `<App>.Kernel.GuardError` — the typed exception a guard raises on the pure paths. */
 export function guardErrorModule(appModule: string): string {
-  return `${appModule}.GuardError`;
+  return `${kernelModule(appModule, "GuardError")}`;
 }
 
-/** The `raise(<App>.GuardError, kind: …, message: …)` call a failed guard
+/** The `raise(<App>.Kernel.GuardError, kind: …, message: …)` call a failed guard
  *  raises.  `kind` is the routing key the controller rescue reads; `message` is
  *  `denialMessage(s)`, byte-identical to the string the `ensure` path puts in
  *  the same denial's `detail`. */
@@ -232,7 +233,7 @@ export function guardRaiseLine(s: GuardStmt, predicate: string, appModule: strin
   return `    if not (${predicate}), do: ${guardRaise(s, appModule)}`;
 }
 
-/** The `lib/<app>/guard_error.ex` source — the one `defexception` both the
+/** The `lib/<app>/kernel/guard_error.ex` source — the one `defexception` both the
  *  raise sites and the controller rescue go through. */
 export function renderGuardErrorModule(appModule: string): string {
   return `# Auto-generated.
@@ -261,13 +262,13 @@ end
 `;
 }
 
-/** The `lib/<app>/not_implemented_error.ex` source — the exception an unfilled
+/** The `lib/<app>/kernel/not_implemented_error.ex` source — the exception an unfilled
  *  `extern` operation stub raises.  The fault handler answers it `501
  *  problem.not-implemented` with its own message (the file to fill in), where
  *  any other unmodelled raise is the sanitized 500. */
 export function renderNotImplementedErrorModule(appModule: string): string {
   return `# Auto-generated.
-defmodule ${appModule}.NotImplementedError do
+defmodule ${kernelModule(appModule, "NotImplementedError")} do
   @moduledoc """
   An \`extern\` operation whose hand-written body was never filled in.
   """
@@ -276,13 +277,13 @@ end
 `;
 }
 
-/** The `lib/<app>/malformed_if_match_error.ex` source — the exception a
+/** The `lib/<app>/kernel/malformed_if_match_error.ex` source — the exception a
  *  controller raises for an `If-Match` header that names no version.  The fault
  *  handler answers it `400 problem.malformed-if-match` with the sentence the
  *  wire-policy fact owns. */
 export function renderMalformedIfMatchErrorModule(appModule: string): string {
   return `# Auto-generated.
-defmodule ${appModule}.MalformedIfMatchError do
+defmodule ${kernelModule(appModule, "MalformedIfMatchError")} do
   @moduledoc """
   An \`If-Match\` request header that is not \`*\` or a numeric entity-tag.
   """

@@ -164,6 +164,7 @@ const LEAK_SHAPES = `system LeakShapes {
       aggregate Organization with crudish {
         name: string
       }
+      policy { write Organization requires currentUser.role == "admin" }
     }
   }
 
@@ -310,8 +311,17 @@ function cell(c: Case, v: Variant): Promise<Cell> {
 
 const declared = (c: Case, v: Variant): boolean => c.backends.includes(v.backend);
 
-const pinsFor = (c: Case, v: Variant): string[] =>
+const GATE_PIN = "gate:";
+const cellPins = (c: Case, v: Variant): string[] =>
   Object.keys(EMITTED_FINDING_PINS[`${c.key} ${v.id}`] ?? {}).sort();
+/** Sweep-S/M pins: every key not reserved for sweep G. */
+const pinsFor = (c: Case, v: Variant): string[] =>
+  cellPins(c, v).filter((k) => !k.startsWith(GATE_PIN));
+/** Sweep-G pins, as the bare gate surfaces the sweep reports. */
+const gatePinsFor = (c: Case, v: Variant): string[] =>
+  cellPins(c, v)
+    .filter((k) => k.startsWith(GATE_PIN))
+    .map((k) => k.slice(GATE_PIN.length));
 
 /** Per-cell sweep results, memoised so every block below (the sweeps, the
  *  vacuity tallies, the pin redirect) reads the SAME computation and none
@@ -400,10 +410,12 @@ describe("M-T9.41 sweep G — every `requires` gate is emitted in a scope its su
           const unapplied = await gateResult(c, v);
           if (unapplied === null) return;
           expect(
-            unapplied,
+            [...unapplied].sort(),
             `${c.key} × ${v.id}: IR \`requires\` gates with NO emitted guard in a scope their surface ` +
-              "names — the #2446 shape (a gate that parses, lowers and emits nothing)",
-          ).toEqual([]);
+              "names — the #2446 shape (a gate that parses, lowers and emits nothing). Fix the " +
+              "emitter, or pin it as `gate:<surface>` in authz-emitted-census-pins.ts; a pinned " +
+              "surface that is now guarded is a fixed defect: delete its pin.",
+          ).toEqual(gatePinsFor(c, v));
         },
         TIMEOUT,
       );
@@ -740,8 +752,8 @@ const LEAK_AGG: Record<VariantId, Edit[]> = {
   elixir: [
     {
       file: /order_volume\.ex$/,
-      from: "|> Records.one(current_user: current_user)",
-      to: "|> Records.one(current_user: current_user, skip_filters: [:tenant_owned])",
+      from: "|> RepoRecords.one(current_user: current_user)",
+      to: "|> RepoRecords.one(current_user: current_user, skip_filters: [:tenant_owned])",
     },
   ],
 };

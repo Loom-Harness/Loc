@@ -74,7 +74,6 @@ const FIXTURES: readonly string[] = [
   "handler-aggregate-ops",
   "operator-grouping",
   "optional-let",
-  "org-context",
   "outbox",
   "part-value-collection",
   "projection-explicit-dispatcher",

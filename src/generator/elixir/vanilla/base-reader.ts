@@ -73,7 +73,7 @@ end
 ${preloads
   .map(
     (p) =>
-      `  defp preload(%${modOf(p.agg)}{} = record), do: ${p.rels.length > 0 ? `Records.preload(record, [${p.rels.join(", ")}])` : "record"}`,
+      `  defp preload(%${modOf(p.agg)}{} = record), do: ${p.rels.length > 0 ? `RepoRecords.preload(record, [${p.rels.join(", ")}])` : "record"}`,
   )
   .join("\n")}`
     : "";
@@ -107,7 +107,7 @@ ${listHead}
       |> order_by([record], asc: record.id)
       |> limit(^page_size)
       |> offset(^offset)
-      |> Records.all(current_user: current_user)
+      |> RepoRecords.all(current_user: current_user)
       |> Enum.map(&as_concrete/1)
 
 ${pagedEnvelope}
@@ -119,7 +119,7 @@ ${findHead}
         where: record.id == ^id and record.kind in ^Map.keys(@kinds)
       )
 
-    case Records.one(query, current_user: current_user) do
+    case RepoRecords.one(query, current_user: current_user) do
       nil -> {:error, :not_found}
       row -> {:ok, as_concrete(row)}
     end
@@ -127,7 +127,7 @@ ${findHead}
 
   # One shared-table row as its concrete schema: the concrete maps the same
   # columns with the same types, so this projects the loaded fields onto it —
-  # the virtual value-object fields \`Records\` composed included.
+  # the virtual value-object fields \`RepoRecords\` composed included.
   defp as_concrete(%{kind: kind} = row) do
     schema = Map.fetch!(@kinds, kind)
     fields = schema.__schema__(:fields) ++ schema.__schema__(:virtual_fields)
@@ -160,7 +160,7 @@ end
         query = ${mod}.base_query()
 
         {Repo.aggregate(query, :count, current_user: current_user),
-         query |> order_by([record], asc: record.id) |> limit(^window) |> Records.all(current_user: current_user)}
+         query |> order_by([record], asc: record.id) |> limit(^window) |> RepoRecords.all(current_user: current_user)}
       end`;
   });
   const finds = concretes.map((c) => {
@@ -171,7 +171,7 @@ end
           _ -> nil
         end
       end`
-      : `      fn -> Records.one(from(record in ${mod}.base_query(), where: record.id == ^id), current_user: current_user) end`;
+      : `      fn -> RepoRecords.one(from(record in ${mod}.base_query(), where: record.id == ^id), current_user: current_user) end`;
   });
   const usesQuery = concretes.some((c) => !docs.has(c.name));
   // Every concrete a document one with no principal filter: nothing reads the

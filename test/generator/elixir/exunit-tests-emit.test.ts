@@ -77,7 +77,7 @@ describe("elixir domain `test` → ExUnit emission", () => {
     // <op>/2 = precondition (raise) + in-memory mutation.
     expect(agg).toContain("def confirm(%__MODULE__{} = record, _params) do");
     expect(agg).toContain(
-      'raise(VanApi.GuardError, kind: :precondition, message: "Business rule violated")',
+      'raise(VanApi.Kernel.GuardError, kind: :precondition, message: "Business rule violated")',
     );
   });
 
@@ -96,7 +96,7 @@ describe("elixir domain `test` → ExUnit emission", () => {
     expect(src).toContain('assert o.status == "confirmed"');
     // precondition reject → assert_raise.
     expect(src).toContain(
-      "assert_raise VanApi.GuardError, fn -> VanApi.Selling.Order.confirm(o, %{}) end",
+      "assert_raise VanApi.Kernel.GuardError, fn -> VanApi.Selling.Order.confirm(o, %{}) end",
     );
     // value-object field read runs (map literal, money → Decimal).
     expect(src).toContain('m = %{amount: Decimal.new("10.5"), currency: "USD"}');

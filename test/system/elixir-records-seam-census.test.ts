@@ -13,7 +13,7 @@ import { fenceProblem } from "../_helpers/live-fences.js";
 // a VIRTUAL field domain code reads (`schema-emit.ts` `valueObjectColumns`).
 // Ecto has no load hook and does not let a Repo override `all`/`get`/`one`/
 // `preload`, so the virtual field is filled in exactly one place: the
-// generated `<App>.Repo.Records` (`src/generator/elixir/vanilla/records-emit.ts`),
+// generated `<App>.Platform.RepoRecords` (`src/generator/elixir/vanilla/records-emit.ts`),
 // which every emitted read and write goes through.  A raw `Repo.all(...)` (or
 // `get`, `one`, `preload`, `insert`, `update`, …) in an elixir emitter reads a
 // struct whose value objects are nil, or writes one whose leaf columns never
@@ -117,7 +117,7 @@ function rawCalls(source: string): number {
   return [...source.matchAll(RAW_REPO_CALL)].length;
 }
 
-describe("elixir records seam — every emitted read and write goes through <App>.Repo.Records", () => {
+describe("elixir records seam — every emitted read and write goes through <App>.Platform.RepoRecords", () => {
   const files = walk(path.join(repoRoot, ROOT)).map((f) => ({
     rel: path.relative(repoRoot, f).replaceAll(path.sep, "/"),
     source: readFileSync(f, "utf8"),
@@ -142,8 +142,8 @@ describe("elixir records seam — every emitted read and write goes through <App
       if (n === 0 && !waiver) continue;
       if (!waiver) {
         failures.push(
-          `${rel}: ${n} raw Repo read/write call(s). Call <App>.Repo.Records instead (` +
-            "`Records.all(...)`, `Records.insert(...)`, …) so a stored value object is " +
+          `${rel}: ${n} raw Repo read/write call(s). Call <App>.Platform.RepoRecords instead (` +
+            "`RepoRecords.all(...)`, `RepoRecords.insert(...)`, …) so a stored value object is " +
             "composed from / decomposed into its leaf columns.",
         );
       } else if (waiver.count !== n) {
@@ -151,7 +151,7 @@ describe("elixir records seam — every emitted read and write goes through <App
           `${rel}: waiver covers ${waiver.count} raw call(s), the file has ${n} — ` +
             (n < waiver.count
               ? "shrink the waiver (or delete it at 0)"
-              : "route the new call through Records"),
+              : "route the new call through RepoRecords"),
         );
       }
     }

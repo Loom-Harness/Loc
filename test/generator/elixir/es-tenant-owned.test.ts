@@ -36,6 +36,7 @@ const CROSS_TENANT = `system X {
       aggregate Org with crudish { name: string }
       repository Ledgers for Ledger { }
       repository Orgs for Org { }
+      policy { write Org requires currentUser.isSystem }
     }
   }
   api A from S
@@ -94,7 +95,7 @@ describe("elixir: a tenantOwned event-sourced stream carries and scopes its tena
     expect(repo).toContain('"tenant" => tenant.tenant_id,');
     // Absence check: the event origin is `{tenant, causedBy}` only.
     expect(repo).not.toContain('"orgPath"');
-    expect(repo).toContain("ApiWeb.Auth.with_event_origin(");
+    expect(repo).toContain("ApiWeb.Platform.Auth.with_event_origin(");
   });
 });
 

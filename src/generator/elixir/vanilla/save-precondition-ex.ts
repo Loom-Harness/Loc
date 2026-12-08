@@ -9,7 +9,7 @@
 // `UPDATE … SET id = id WHERE id = $1 AND <predicate>` that locks the row it
 // matches until the transaction ends.  Zero rows on a row that exists means the
 // stored row no longer satisfies the predicate, so the declared error is raised
-// (`<App>.SavePreconditionError`, answered by the fault handler) before anything
+// (`<App>.Kernel.SavePreconditionError`, answered by the fault handler) before anything
 // is written; one row means the predicate held and the row stays locked, so the
 // write that follows is atomic with the check.
 //
@@ -36,6 +36,7 @@ import {
   storedColumnName,
 } from "../../_persistence/save-precondition-sql.js";
 import { qIdent } from "../../sql-pg.js";
+import { kernelModule } from "../layout.js";
 
 /** The query binding of the guarded table. */
 const ROW = "r";
@@ -126,7 +127,7 @@ function guardLines(
   const host = hostFor(agg);
   const guard = savePreconditionSql(agg, write, host, leaves)!;
   const raise = (error: string): string =>
-    `raise ${appModule}.SavePreconditionError, error: ${elixirString(error)}`;
+    `raise ${kernelModule(appModule, "SavePreconditionError")}, error: ${elixirString(error)}`;
   const steps = saveFailureSteps(agg, write).flatMap((step, i) => {
     if (!step.probe) return [`${raise(step.error)}`];
     const probe = savePreconditionSql(agg, write, host, leaves, step.probe)!;
@@ -192,7 +193,7 @@ export function renderSaveGuards(agg: AggregateIR, aggModule: string, appModule:
   return blocks.length === 0 ? "" : `\n\n${blocks.join("\n\n")}\n`;
 }
 
-/** The `lib/<app>/save_precondition_error.ex` source — the exception a guarded
+/** The `lib/<app>/kernel/save_precondition_error.ex` source — the exception a guarded
  *  write raises when the stored row no longer satisfies a precondition.  The
  *  fault handler answers it with the declared error's problem document. */
 export function renderSavePreconditionErrorModule(
@@ -204,7 +205,7 @@ export function renderSavePreconditionErrorModule(
       `  def problem(${elixirString(p.error)}),\n    do: {${p.status}, ${elixirString(p.type)}, ${elixirString(p.title)}, ${elixirString(p.detail)}, ${elixirString(p.code)}}`,
   );
   return `# Auto-generated.
-defmodule ${appModule}.SavePreconditionError do
+defmodule ${kernelModule(appModule, "SavePreconditionError")} do
   @moduledoc """
   A guarded write matched no row: the stored row no longer satisfies a
   save-time \`precondition\`.  \`error\` names the declared error whose problem

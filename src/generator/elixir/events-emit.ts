@@ -8,10 +8,11 @@
 
 import type { EventIR, TypeIR } from "../../ir/types/loom-ir.js";
 import { snake, upperFirst } from "../../util/naming.js";
+import { areaNamespace } from "./layout.js";
 import { renderTypespec } from "./render-expr.js";
 
 export function renderEventModule(ev: EventIR, contextModule: string, typesModule: string): string {
-  const moduleName = `${contextModule}.Events.${upperFirst(ev.name)}`;
+  const moduleName = `${areaNamespace(contextModule, "events")}.${upperFirst(ev.name)}`;
   // FieldIR carries `optional` separately from TypeIR — preserve it in
   // the spec so a nullable event field is `T | nil`, not `T`.
   // `typesModule` lets the IDs lower to `<App>.Types.id()` (the shared

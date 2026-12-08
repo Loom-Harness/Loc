@@ -32,6 +32,7 @@ import type { ExprIR, FieldIR, WorkflowIR, WorkflowStmtIR } from "../../../ir/ty
 import { walkWorkflowStmtsDeep } from "../../../ir/util/walk.js";
 import { renderPhoenixLogCall } from "../../_obs/render-phoenix.js";
 import { ELIXIR_RUNTIME as RT } from "../../_symbols/plan.js";
+import { platformModule } from "../layout.js";
 
 /** `<App>.WorkflowSteps`: the transaction frames, log lines and undo stack. */
 export function stepsModule(appModule: string): string {
@@ -172,7 +173,7 @@ defmodule ${appModule}.WorkflowSteps do
   """
 
   require Logger
-  alias ${appModule}.PostCommit
+  alias ${platformModule(appModule, "PostCommit")}
   alias ${appModule}.Repo
 
   @undos :${RT.stepUndos}

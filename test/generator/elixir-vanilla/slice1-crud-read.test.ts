@@ -61,13 +61,13 @@ describe("vanilla — Slice 1 CRUD read path", () => {
     const repoKey = [...files.keys()].find((k) => k.endsWith("/tracker/task_repository.ex"))!;
     expect(repoKey).toBeDefined();
     const repo = files.get(repoKey)!;
-    expect(repo).toContain("alias Api.Repo.Records\n");
+    expect(repo).toContain("alias Api.Platform.RepoRecords\n");
     expect(repo).toContain(
       'def list(page \\\\ 1, page_size \\\\ 20, sort \\\\ "id", dir \\\\ "asc")',
     );
     expect(repo).toContain("def find_by_id(id)");
     // Paged-by-default: list reads a page from Repo and wraps it in the envelope.
-    expect(repo).toContain("|> Records.all()");
+    expect(repo).toContain("|> RepoRecords.all()");
     expect(repo).toContain("totalPages: if(page_size > 0, do: ceil(total / page_size), else: 0)");
     expect(repo).toContain("{:error, :not_found}");
     expect(repo).not.toContain("Ash.read");
@@ -88,7 +88,7 @@ describe("vanilla — Slice 1 CRUD read path", () => {
 
   it("emits a controller with index + show using with-block dispatch", async () => {
     const files = await generateSystemFiles(VANILLA_SOURCE);
-    const ctlKey = [...files.keys()].find((k) => k.endsWith("/controllers/task_controller.ex"))!;
+    const ctlKey = [...files.keys()].find((k) => k.endsWith("/task_controller.ex"))!;
     expect(ctlKey).toBeDefined();
     const ctl = files.get(ctlKey)!;
     expect(ctl).toContain("def index(conn, params)");
@@ -102,7 +102,7 @@ describe("vanilla — Slice 1 CRUD read path", () => {
     expect(ctl).toContain("case Tracker.get_task(id) do");
     expect(ctl).toContain("{:ok, record}");
     expect(ctl).toContain("{:error, :not_found}");
-    // Slice 4: controller delegates to shared <App>Web.ProblemDetails
+    // Slice 4: controller delegates to shared <App>Web.Platform.ProblemDetails
     // helper instead of inline `/errors/not-found` envelope.
     expect(ctl).toContain('ProblemDetails.not_found_response(conn, "Task", id)');
   });

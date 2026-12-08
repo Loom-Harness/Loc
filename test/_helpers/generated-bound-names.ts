@@ -311,6 +311,30 @@ export function deriveBoundNames(): Record<BoundTarget, BoundNames> {
       for (const m of text.matchAll(/defmodule\s+[\w.#{}$]*?\.?([A-Z]\w*)\s+do\b/g)) {
         addTo(out.elixir, m[1]!, `<app>.${m[1]} (generated)`);
       }
+      // The platform / kernel / web-platform modules are named by the layout
+      // module's unions, not by a `defmodule` literal in an emitter.
+      // A controller or schema an emitter places in an api unit or the
+      // platform's schemas names itself in the call: `apiModule(web, api,
+      // "WorkflowsController")`, `def("platform", "CanResponse", …)`, or a
+      // `…Controller` suffix on a name built from a declaration.
+      for (const m of text.matchAll(/\bapiModule\([^,]+,[^,]+,\s*"([A-Z]\w*)"/g)) {
+        addTo(out.elixir, m[1]!, `<app>Web.<Api>.${m[1]} (generated)`);
+      }
+      for (const m of text.matchAll(/\bapiModule\([^,]+,[^,]+,\s*`\$\{[^}]+\}([A-Z]\w*)`/g)) {
+        addTo(out.elixir, m[1]!, `<app>Web.<Api>.<Name>${m[1]} (generated)`);
+      }
+      for (const m of text.matchAll(/\bdef\("platform",\s*"([A-Z]\w*)"/g)) {
+        addTo(out.elixir, m[1]!, `<app>Web.Platform.Schemas.${m[1]} (generated)`);
+      }
+      if (file.endsWith("/generator/elixir/layout.ts")) {
+        addTo(out.elixir, "ApiSpec", "<app>Web.ApiSpec (generated)");
+        addTo(out.elixir, "RepoRecordsTest", "<app>.Platform.RepoRecordsTest (generated)");
+        for (const u of text.matchAll(/type (?:Platform|Kernel|WebPlatform)Module\b([^;]*);/g)) {
+          for (const n of u[1]!.matchAll(/"([A-Z]\w*)"/g)) {
+            addTo(out.elixir, n[1]!, `<app>.${n[1]} (generated)`);
+          }
+        }
+      }
     }
     // Elixir — `alias A.B.C`, `alias A.B.{C, D}`, `alias A.B, as: C`.
     for (const m of text.matchAll(/\balias\s+([A-Z][\w.]*?)\.\{([\w\s,]+)\}/g)) {

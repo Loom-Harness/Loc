@@ -1,5 +1,5 @@
 {
-  "title": "`allow crossTenant on X when …` — the cross-tenant rung: the callers its `when` admits read every tenant's rows, every other caller keeps the floor",
+  "title": "`allow crossTenant on X when \u2026` \u2014 the cross-tenant rung: the callers its `when` admits read every tenant's rows, every other caller keeps the floor",
   "doc": "tenancy",
   "backends": [
     "node"
@@ -17,7 +17,9 @@
       "getOrgById": "tenantRegistryRow",
       "destroyOrg": "tenantRegistryRow",
       "updateOrg": "tenantRegistryRow",
-      "allOrg": "tenantRegistryRow"
+      "allOrg": "tenantRegistryRow",
+      "destroyAccount": "destroy",
+      "allAccount": "autoFindAll"
     },
     "unattributed": [
       "api.tags.byKey (no such aggregate)",
@@ -36,6 +38,11 @@
     "destroy DELETE /api/customers/{id}": "sharedTenancyIdentity",
     "operation POST /api/customers/{id}/tag": "sharedTenancyIdentity",
     "operation POST /api/customers/{id}/update": "sharedTenancyIdentity",
-    "find GET /api/customers": "sharedTenancyIdentity"
+    "find GET /api/customers": "sharedTenancyIdentity",
+    "create POST /api/accounts": "sharedTenancyIdentity",
+    "getById GET /api/accounts/{id}": "sharedTenancyIdentity",
+    "destroy DELETE /api/accounts/{id}": "sharedTenancyIdentity",
+    "operation POST /api/accounts/{id}/update": "sharedTenancyIdentity",
+    "find GET /api/accounts": "sharedTenancyIdentity"
   }
 }

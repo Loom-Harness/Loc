@@ -29,6 +29,7 @@ import type {
 import { exprUsesCurrentUser } from "../../../ir/types/loom-ir.js";
 import { listReadGate } from "../../../ir/util/read-gates.js";
 import { snake, upperFirst } from "../../../util/naming.js";
+import { platformModule } from "../layout.js";
 import { renderExpr } from "../render-expr.js";
 import { aggregateUsesPrincipalContextFilter } from "./capability-filter.js";
 import { isVanillaDocAgg } from "./document-emit.js";
@@ -102,7 +103,7 @@ export function renderRefLabelFacade(
 
       ids ->
         from(record in ${schema}, where: record.id in ^ids)
-        |> ${appModule}.Repo.Records.all()
+        |> ${platformModule(appModule, "RepoRecords")}.all()
         |> Map.new(fn record -> {record.id, ${aggSnake}_label(record)} end)
     end
   end`;

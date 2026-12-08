@@ -319,6 +319,52 @@ disjunct is warned at compile time (`loom.reactor-gate-unsatisfiable`).
 The request principal's wire shape (`/auth/me`) is unchanged. Per-backend
 emission: [`language-reference/17-auth.md` § Reactors](language-reference/17-auth.md#reactors--the-system-principal-currentuserissystem).
 
+### The copy of the caller — `principalCopy`
+
+Every record that names who acted — an audit row's `actor`, the
+`audit_recorded` log line, the event origin an outbox row keeps — holds the
+same fixed copy of the caller:
+
+```text
+{ id, role, permissions, homeOrg, operatingOrg, isSystem, causedBy }
+```
+
+`id` is the principal id; `role` and `permissions` are those claims when the
+`user { … }` block declares them; `homeOrg` is the tenancy claim (the token's
+org) and `operatingOrg` the org the request operated in; `isSystem` and
+`causedBy` are the system principal's. A slot the model does not declare is
+`null`, so the shape never varies. No other claim is copied: a custom claim
+(`email`, `nickname`) never reaches a record. The system principal's copy
+carries the all-zero system id, its operating org, and `causedBy`.
+
+```ddd
+user { id: string  tenantId: string  role: string  permissions: string[]  nickname: string? }
+```
+
+```ts
+// auth/principal-copy.ts (node)
+export function principalCopy(user: Record<string, unknown>): Record<string, unknown> {
+  if (user.isSystem === true) {
+    return { id: "00000000-0000-0000-0000-000000000000", role: null, permissions: null,
+      homeOrg: null, operatingOrg: user.operatingOrg ?? null, isSystem: true, causedBy: user.causedBy ?? null };
+  }
+  return { id: user.id ?? null, role: user.role ?? null, permissions: user.permissions ?? null,
+    homeOrg: user.tenantId ?? null, operatingOrg: user.operatingOrg ?? null, isSystem: false, causedBy: null };
+}
+```
+
+Each audit row also records `tenant_id` — the audited row's owner (a registry
+row is its own, a `tenantOwned` row its `tenantId`, null outside tenancy) —
+and `operating_org`, the org the command ran in. A `sensitive(…)` field's value
+never enters the row: only the names of the tagged fields a command changed
+are kept, and the history shows such a change with no values.
+
+A save with no user behind it is still stamped: `createdBy` / `updatedBy`
+take the user whose request caused it (`causedBy`), else the all-zero system
+id, and `updatedAt` moves on every save. The copy and these stamps are
+rendered on `platform: node`; the frozen backends keep their earlier actor
+(their declared claims) as a listed difference.
+
 ### Permissions surface
 
 `permissions { ... }` lives at subdomain scope; each declared name
@@ -2088,9 +2134,9 @@ if _AUDIENCE is None:
 ```
 
 ```elixir
-# generated (Phoenix) — lib/<app>_web/auth.ex
+# generated (Phoenix) — lib/<app>_web/platform/auth.ex
 with :ok <- audience_configured(),
-     {:ok, claims} <- MyAppWeb.Auth.Token.verify_and_validate(token),
+     {:ok, claims} <- MyAppWeb.Platform.Auth.Token.verify_and_validate(token),
      :ok <- require_claims(claims) do
 ```
 

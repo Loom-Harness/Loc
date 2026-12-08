@@ -13,6 +13,7 @@
 
 import { type AstNode, AstUtils } from "langium";
 import { lowerFirst, plural, snake } from "../../util/naming.js";
+import { TENANT_MEMBERSHIP_CAPABILITY } from "../../util/principal.js";
 import { routeSegmentFor } from "../../util/storage-names.js";
 import { builtinDecl, builtinEnumsDeclaring } from "../builtin-libraries.js";
 import type {
@@ -110,6 +111,8 @@ export class DeclIndex {
   readonly users: UserBlock[] = [];
   /** `tenancy by … of <Registry>` — composed like `users` (one system). */
   readonly tenancies: TenancyDecl[] = [];
+  /** Aggregates declared `with tenantMembership(...)`. */
+  readonly membershipHosts: Aggregate[] = [];
   readonly resources: Resource[] = [];
   readonly apis: Api[] = [];
   readonly contexts: BoundedContext[] = [];
@@ -161,6 +164,8 @@ export class DeclIndex {
       else if (isApi(n)) this.apis.push(n);
       else if (isAggregate(n)) {
         this.add(n.name, n);
+        if (n.withClause?.calls.some((c) => c.name === TENANT_MEMBERSHIP_CAPABILITY))
+          this.membershipHosts.push(n);
         for (const p of n.members) if (isEntityPart(p)) this.add(p.name, p);
       } else if (isEnumDecl(n)) {
         this.add(n.name, n);
@@ -335,6 +340,13 @@ export class DeclIndex {
   /** The tenancy registry aggregate (`tenancy by … of <Registry>`). */
   tenancyRegistry(): Aggregate | undefined {
     return this.tenancies[0]?.registry?.ref;
+  }
+
+  /** The project declares a `tenantMembership` aggregate, so `currentUser.role`
+   *  is the caller's membership role (`src/ir/plan/membership-role.ts`) whether
+   *  or not the `user { }` block declares a `role` claim. */
+  hasTenantMembership(): boolean {
+    return this.membershipHosts.length > 0 || (this.composedIndex?.hasTenantMembership() ?? false);
   }
 
   /** The ambient resource handles serving `ctx` (`resource X { for: ctx }`). */

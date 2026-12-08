@@ -256,7 +256,7 @@ describe("a predicate-read miss answers the canonical `not_found` token, all fiv
   // drops it (leaving the bare `:not_found` clause's "Resource not found")
   // fails here.
   it("elixir's routes controller renders the detail the handler carries", async () => {
-    const ctrl = await fileOf("elixir", "controllers/orders_api_routes_controller.ex");
+    const ctrl = await fileOf("elixir", "/orders_api_routes_controller.ex");
     expect(ctrl).toContain("def respond(conn, {:error, {:not_found, detail}}),");
     expect(ctrl).toContain(
       'do: ProblemDetails.problem_response(conn, 404, "Not Found", detail, "problem.not-found")',
@@ -285,11 +285,7 @@ describe("a predicate-read miss answers the canonical `not_found` token, all fiv
       ["dotnet", "Api/OrdersController.cs", '$"Order {id} not found"'],
       ["java", "features/orders/OrderService.java", '"Order " + id + " not found"'],
       ["python", "db/repositories/order_repository.py", 'f"Order {id} not found"'],
-      [
-        "elixir",
-        "api_web/controllers/order_controller.ex",
-        'not_found_response(conn, "Order", id)',
-      ],
+      ["elixir", "api_web/orders_api/order_controller.ex", 'not_found_response(conn, "Order", id)'],
     ];
     for (const [platform, file, sentence] of byId) {
       expect(

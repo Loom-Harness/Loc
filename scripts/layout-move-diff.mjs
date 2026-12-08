@@ -77,6 +77,7 @@ function parseArgs(argv) {
     ddd: [],
     show: false,
     json: null,
+    renames: [],
   };
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
@@ -88,6 +89,12 @@ function parseArgs(argv) {
     else if (a === "--ddd") o.ddd.push(path.resolve(next()));
     else if (a === "--show") o.show = true;
     else if (a === "--json") o.json = path.resolve(next());
+    else if (a === "--rename")
+      o.renames.push(
+        ...next()
+          .split(",")
+          .map((p) => p.split("=")),
+      );
     else throw new Error(`unknown argument ${a}`);
   }
   if (!o.before) throw new Error("--before <checkout> is required");
@@ -299,6 +306,22 @@ function lineDiff(a, b) {
   ];
 }
 
+/** The before side with each `Old=New` module rename a layout forces (a name
+ *  that must match its new file) applied to every word-bounded `Old` in the
+ *  Elixir sources, so the rename does not hide the move behind a content diff. */
+function renameModules(files, renames) {
+  if (renames.length === 0) return files;
+  const out = new Map();
+  for (const [p, t] of files) {
+    let u = t;
+    if (/\.(?:exs?|heex)$/.test(p))
+      for (const [from, to] of renames)
+        u = u.replace(new RegExp(`\\b${escapeRe(from)}\\b`, "g"), to);
+    out.set(p, u);
+  }
+  return out;
+}
+
 // ---------------------------------------------------------------- one cell
 export function explainCell(before, after) {
   const r = { unchanged: 0, moved: [], regrouped: [], pathBearing: [], changed: [], ambiguous: [] };
@@ -477,7 +500,7 @@ async function main() {
       } else t.nonGenerating++;
       continue;
     }
-    const r = explainCell(x.files, y.files);
+    const r = explainCell(renameModules(x.files, o.renames), y.files);
     t.unchanged += r.unchanged;
     t.moved += r.moved.length;
     t.regrouped += r.regrouped.length;

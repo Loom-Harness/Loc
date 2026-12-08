@@ -7,6 +7,8 @@
 // and the built-in `auditable` capability references the principal id as
 // `User id` — both go through this single name so a reference to the principal
 // stays distinguishable from a (hypothetical) domain aggregate of the same name.
+import { plural } from "./naming.js";
+
 export const PRINCIPAL_TYPE_NAME = "User";
 
 /** The built-in principal member `currentUser.isSystem` (ruling D1,
@@ -20,6 +22,22 @@ export const PRINCIPAL_TYPE_NAME = "User";
  *  Not a `user { }` claim and never on the wire: every backend's request
  *  principal serializes exactly as before (`/auth/me` is unchanged). */
 export const PRINCIPAL_IS_SYSTEM = "isSystem";
+
+/** The principal member `currentUser.role`.  In a system with a
+ *  `tenantMembership` aggregate it is the role of the caller's active
+ *  membership row, declared as a `user { }` claim or not
+ *  (`src/ir/plan/membership-role.ts`). */
+export const PRINCIPAL_ROLE = "role";
+
+/** The macro (and the capability tag it leaves) that makes an aggregate the
+ *  tenant's membership table. */
+export const TENANT_MEMBERSHIP_CAPABILITY = "tenantMembership";
+
+/** The name of the query handler `tenantMembership` emits on host `host`: the
+ *  caller's own active memberships in every tenant. */
+export function membershipFeedHandlerName(host: string): string {
+  return `ListMy${plural(host)}`;
+}
 
 /** The system principal's runtime-only `causedBy` slot — the id of the user
  *  whose request raised the event a reactor runs for (null for a timer tick).
@@ -74,6 +92,29 @@ export const PRINCIPAL_OPERATING_ORG = "operatingOrg";
  *  (lower-cased: every backend matches headers case-insensitively).  A
  *  request-level fact: absent ⇒ the principal's own org, never a widening. */
 export const ORG_CONTEXT_HEADER = "x-org-context";
+
+/** The request header that gives the reason for an operating-org switch to an
+ *  org outside the caller's own top-level org.  Required there when the system
+ *  has an `accessRecord` aggregate, which the switch then writes to. */
+export const ACCESS_REASON_HEADER = "x-access-reason";
+
+/** The longest reason, in characters after trimming; a longer one is refused. */
+export const ACCESS_REASON_MAX_LENGTH = 200;
+
+/** The prelude capability that makes an aggregate the system's access record:
+ *  one row per actor, reason and UTC day for each switch outside the top org
+ *  (`src/ir/plan/access-record.ts`). */
+export const ACCESS_RECORD_CAPABILITY = "accessRecord";
+
+/** The access record's fields, in declaration order.  The row's tenant is the
+ *  operating org, through `tenantOwned`'s `tenantId`. */
+export const ACCESS_RECORD_FIELDS = {
+  actor: "actor",
+  reason: "reason",
+  firstSeen: "firstSeen",
+  lastSeen: "lastSeen",
+  count: "count",
+} as const;
 
 /** The principal's id field — the field named `id`, else the first declared
  *  field of the `user { ... }` block.  A `currentUser` stamp / filter value

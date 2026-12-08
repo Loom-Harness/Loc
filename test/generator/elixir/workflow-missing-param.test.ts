@@ -87,7 +87,7 @@ describe("a workflow request missing a referenced param", () => {
   let ctl = "";
   beforeAll(async () => {
     wf = await elixirFile(sys(WITH_PARAMS), "/workflows/place_order.ex");
-    ctl = await elixirFile(sys(WITH_PARAMS), "/controllers/workflows_controller.ex");
+    ctl = await elixirFile(sys(WITH_PARAMS), "/workflows_controller.ex");
   });
 
   it("guards the public run/1 on every param the body destructures", () => {
@@ -172,7 +172,7 @@ describe("a workflow request missing a referenced param", () => {
   it("does not add the arm to a controller that cannot produce the term", async () => {
     // Only the workflows dispatcher can answer `{:invalid_params, _}`; an arm
     // in the per-aggregate controller would be a clause a reader must disprove.
-    const agg = await elixirFile(sys(WITH_PARAMS), "/controllers/order_controller.ex");
+    const agg = await elixirFile(sys(WITH_PARAMS), "/order_controller.ex");
     expect(agg).not.toContain("invalid_params");
   });
 });

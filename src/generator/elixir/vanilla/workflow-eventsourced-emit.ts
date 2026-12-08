@@ -42,6 +42,7 @@ import { DOMAIN_NAMES, ELIXIR_RUNTIME as RT } from "../../_symbols/plan.js";
 import type { SourceMapRecorder } from "../../_trace/sourcemap.js";
 import type { WorkflowPipelineTarget } from "../../_workflow/stmt-target.js";
 import { type ElixirChannelsCfg, elixirDispatchCall } from "../channels-emit.js";
+import { areaNamespace, contextAreaFile, platformModule } from "../layout.js";
 import { reactorSteps, reactorTarget, renderReactorBody } from "../reactor-target.js";
 import { type RenderCtx, renderExpr } from "../render-expr.js";
 import { stateDefault } from "../state-default.js";
@@ -54,14 +55,14 @@ import type { SentRecordResolver } from "./workflow-steps.js";
 const N = DOMAIN_NAMES.elixir;
 
 const wfModule = (contextModule: string, wf: WorkflowIR): string =>
-  `${contextModule}.Workflows.${N.type(wf.name)}`;
+  `${areaNamespace(contextModule, "workflows")}.${N.type(wf.name)}`;
 
 // --- `<Wf>State` plain struct (the folded snapshot) -------------------------
 
 function renderStateStruct(contextModule: string, wf: WorkflowIR): string {
   const fields = (wf.stateFields ?? []).map((f) => `:${N.prop(f.name)}`);
   return `# Auto-generated.
-defmodule ${contextModule}.Workflows.${N.type(wf.name)}State do
+defmodule ${areaNamespace(contextModule, "workflows")}.${N.type(wf.name)}State do
   @moduledoc "Folded saga state of the ${N.type(wf.name)} event-sourced workflow (no state table)."
   defstruct [${fields.join(", ")}]
   @type t :: %__MODULE__{}
@@ -108,8 +109,8 @@ end
 // --- `<Wf>Fold` — apply_event/2 + from_events/2 -----------------------------
 
 function renderFoldModule(contextModule: string, wf: WorkflowIR): string {
-  const stateMod = `${contextModule}.Workflows.${N.type(wf.name)}State`;
-  const eventsModule = `${contextModule}.Events`;
+  const stateMod = `${areaNamespace(contextModule, "workflows")}.${N.type(wf.name)}State`;
+  const eventsModule = `${areaNamespace(contextModule, "events")}`;
   const corr = wf.correlationField as string;
   const renderCtx: RenderCtx = { thisName: "state", contextModule };
 
@@ -154,7 +155,7 @@ function renderStreamModule(
   wf: WorkflowIR,
   events: EventIR[],
 ): string {
-  const eventsModule = `${contextModule}.Events`;
+  const eventsModule = `${areaNamespace(contextModule, "events")}`;
   const logMod = `${wfModule(contextModule, wf)}EventLog`;
   const logShort = `${N.type(wf.name)}EventLog`;
 
@@ -183,7 +184,7 @@ function renderStreamModule(
 
   const foldMod = `${wfModule(contextModule, wf)}Fold`;
   const foldShort = `${N.type(wf.name)}Fold`;
-  const stateMod = `${contextModule}.Workflows.${N.type(wf.name)}State`;
+  const stateMod = `${areaNamespace(contextModule, "workflows")}.${N.type(wf.name)}State`;
   // This workflow's stream is the subset of the shared `<ctx>_events` log
   // tagged with its own name — sibling streams (aggregates, other workflows)
   // in the same context must never fold in.
@@ -200,7 +201,7 @@ defmodule ${wfModule(contextModule, wf)}Stream do
 
   @spec load(binary()) :: [struct()]
   def load(stream_id) when is_binary(stream_id) do
-    Records.all(
+    RepoRecords.all(
       from(r in ${logShort},
         where: r.stream_type == ^${streamType} and r.stream_id == ^stream_id,
         order_by: [asc: r.version]
@@ -212,7 +213,7 @@ defmodule ${wfModule(contextModule, wf)}Stream do
   @doc "List every running instance: load all streams, group by stream_id, fold each."
   @spec list_instances() :: [${stateMod}.t()]
   def list_instances do
-    Records.all(
+    RepoRecords.all(
       from(r in ${logShort},
         where: r.stream_type == ^${streamType},
         order_by: [asc: r.stream_id, asc: r.version]
@@ -240,7 +241,7 @@ defmodule ${wfModule(contextModule, wf)}Stream do
   def append(stream_id, events) when is_binary(stream_id) and is_list(events) do
     Repo.transaction(fn ->
       prior =
-        Records.one(
+        RepoRecords.one(
           from(r in ${logShort},
             where: r.stream_type == ^${streamType} and r.stream_id == ^stream_id,
             select: max(r.version)
@@ -300,7 +301,7 @@ export function emitVanillaEsWorkflowFiles(
   const contextModule = `${appModule}.${N.type(ctx.name)}`;
   const eventsByName = new Map(ctx.events.map((e) => [e.name, e]));
   for (const wf of eventSourcedWorkflows(ctx.workflows)) {
-    const base = `lib/${appName}/${ctxSnake}/workflows`;
+    const base = contextAreaFile(appName, ctxSnake, "workflows", "").replace(/\/$/, "");
     const wfSnake = N.stem(wf.name);
     const eventNames = foldedEventNames(wf);
     const events = eventNames.map((n) => eventsByName.get(n)).filter((e): e is EventIR => !!e);
@@ -367,7 +368,7 @@ export function renderEsWorkflowHandler(
    *  to `event`, the system principal) — shared with the saga-row handler. */
   renderCtx: RenderCtx,
   /** Broker tee config (channels.md) — presence routes the post-append
-   *  re-publish through `<App>.Channels.dispatch/2`, so broker-carried
+   *  re-publish through `<App>.Platform.Channels.dispatch/2`, so broker-carried
    *  saga events publish instead of fanning out locally. */
   channels?: ElixirChannelsCfg,
   /** The handler's consumer-inbox key when it claims: the claim and the
@@ -384,7 +385,7 @@ export function renderEsWorkflowHandler(
   const appModule = contextModule.replace(/\.[^.]+$/, "");
   const corr = wf.correlationField as string;
   const verb = sub.trigger === "on" ? "On" : "Start";
-  const handlerMod = `${contextModule}.Workflows.${N.type(wf.name)}.${verb}${N.type(sub.event)}`;
+  const handlerMod = `${areaNamespace(contextModule, "workflows")}.${N.type(wf.name)}.${verb}${N.type(sub.event)}`;
   const foldMod = `${wfModule(contextModule, wf)}Fold`;
   const streamMod = `${wfModule(contextModule, wf)}Stream`;
 
@@ -421,7 +422,7 @@ export function renderEsWorkflowHandler(
         {
           kind: "let",
           pattern: name,
-          expr: `%${contextModule}.Events.${N.type(st.eventName)}{${fields}}`,
+          expr: `%${areaNamespace(contextModule, "events")}.${N.type(st.eventName)}{${fields}}`,
         },
         { kind: "clause", text: `:ok <- ${streamMod}.append(sid, [${name}])` },
         { kind: "effect", text: republish(name) },
@@ -489,13 +490,13 @@ ${body(4)}`;
 defmodule ${handlerMod} do
   @moduledoc "${sub.trigger === "on" ? "Reactor" : "Starter"} for ${N.type(sub.event)} → ${N.type(wf.name)} (event-sourced)."
 
-${requireLogger}  def handle(%${channels?.foreignEventModules.get(sub.event) ?? contextModule}.Events.${N.type(sub.event)}{} = event) do
+${requireLogger}  def handle(%${areaNamespace(channels?.foreignEventModules.get(sub.event) ?? contextModule, "events")}.${N.type(sub.event)}{} = event) do
     # A reactor is a per-dispatch boundary: child execution frame (parent_id <-
     # the dispatching request's scope).  The reaction is ATOMIC (workflow.md
     # § Reactor failures): a throw part-way rolls back every append and write
     # before it; its events re-publish only once it committed.
-    ${appModule}.RequestContext.with_child_frame(fn ->
-${renderCtx.reactorPrincipal ? `    current_user = ${appModule}Web.Auth.system_principal()\n\n` : ""}${pin ? `    ${pin.pre}\n` : ""}    ${appModule}.PostCommit.transaction(fn ->
+    ${platformModule(appModule, "RequestContext")}.with_child_frame(fn ->
+${renderCtx.reactorPrincipal ? `    current_user = ${appModule}Web.Platform.Auth.system_principal()\n\n` : ""}${pin ? `    ${pin.pre}\n` : ""}    ${platformModule(appModule, "PostCommit")}.transaction(fn ->
     ${appModule}.Repo.transaction(fn ->
 ${pin ? `      ${pin.stmt}\n\n` : ""}${consumerKey !== undefined ? elixirClaimWrap(appModule, consumerKey, inner) : inner}
     end)

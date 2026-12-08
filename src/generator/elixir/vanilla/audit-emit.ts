@@ -34,6 +34,7 @@ import { contextHasAuditedTarget } from "../../../ir/util/audit-capability.js";
 import { snake } from "../../../util/naming.js";
 import { renderPhoenixLogCall } from "../../_obs/render-phoenix.js";
 import { camelId, opCreate, opDestroy, ELIXIR_RUNTIME as RT } from "../../_symbols/plan.js";
+import { hostFile, platformModule } from "../layout.js";
 import {
   contextsServeHistory,
   renderVanillaAuditHistoryModule,
@@ -65,7 +66,7 @@ export function emitVanillaAudit(
   // DDL is the shared MigrationsIR's (`auditTableShape`), in the schema of the
   // context it audits (`historySchemas`); a deployable writes one such table.
   const schema = sys ? historySchemas(contexts, sys, "audit")[0] : undefined;
-  out.set(`lib/${appName}/audit.ex`, renderAuditModule(appModule, contexts, sys, schema));
+  out.set(hostFile(appName, "audit.ex"), renderAuditModule(appModule, contexts, sys, schema));
   // The READ side (docs/audit.md) — the shared shape module behind
   // `GET /<aggs>/{id}/history`.  Gated on the enrichment-derived `historyFind`
   // rather than on "has audit" alone: an aggregate whose every field is
@@ -157,7 +158,7 @@ defmodule ${appModule}.Audit do
   require Logger
 
   alias ${appModule}.Audit.Record
-  alias ${appModule}.RequestContext
+  alias ${platformModule(appModule, "RequestContext")}
 
   @doc """
   Insert one audit row through \`repo\`, stamping the ambient correlation / scope

@@ -117,6 +117,22 @@ const WAIVERS: Readonly<Record<string, Waiver>> = {
     softDeletable("The EF FK index set"),
   // -- tenantOwned / tenantRegistry -----------------------------------------
   "src/ir/plan/ref-scope.ts#refScopeOf#hasTenantOwned": tenantOwned("The ref-scope plan"),
+  // -- tenantMembership -----------------------------------------------------
+  "src/ir/plan/membership-role.ts#membershipRole#TENANT_MEMBERSHIP_CAPABILITY": {
+    deferred:
+      "The membership plan finds the membership aggregate by the `tenantMembership` tag the " +
+      "macro leaves; the macro declares no member that marks the aggregate as the membership " +
+      "table (#6703).",
+    ...DEMAGIC,
+  },
+  // -- accessRecord ---------------------------------------------------------
+  "src/ir/plan/access-record.ts#accessRecord#ACCESS_RECORD_CAPABILITY": {
+    deferred:
+      "The access-record plan finds the aggregate by the `accessRecord` capability name; the " +
+      "capability declares no member that marks the aggregate as the system's access record " +
+      "(#6703).",
+    ...DEMAGIC,
+  },
 };
 
 interface Site {

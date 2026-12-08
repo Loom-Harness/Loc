@@ -55,6 +55,7 @@ import { renderPhoenixDomainOperation, renderPhoenixLogCall } from "../../_obs/r
 import type { SourceMapRecorder } from "../../_trace/sourcemap.js";
 import type { ApiRoute } from "../api-emit.js";
 import { opUsesCurrentUser } from "../domain/predicates.js";
+import { apiFile, apiModule, webPlatformModule } from "../layout.js";
 import { createIsGuarded, destroyIsGuarded } from "../lifecycle-seam.js";
 import { renderExpr as renderElixirExpr } from "../render-expr.js";
 import { exCode, exSentence, exStatus, exTitle, strictIngressFields } from "../wire-policy-ex.js";
@@ -230,6 +231,8 @@ export function emitsRestCreate(agg: AggregateIR): boolean {
 export function emitVanillaApiControllers(
   appName: string,
   appModule: string,
+  /** The api unit holding this context's controllers. */
+  api: string,
   ctx: BoundedContextIR,
   out: Map<string, string>,
   uses: ElixirHelperUses,
@@ -278,11 +281,12 @@ export function emitVanillaApiControllers(
         ? { bodyless: true as const }
         : {}),
     });
-    const controllerPath = `lib/${appName}_web/controllers/${aggSnake}_controller.ex`;
+    const controllerPath = apiFile(appName, api, `${aggSnake}_controller.ex`);
     const controllerContent = es
-      ? renderEsController(appModule, ctxModule, agg, ctx, uses)
+      ? renderEsController(appModule, api, ctxModule, agg, ctx, uses)
       : renderController(
           appModule,
+          api,
           ctxModule,
           agg,
           aggSnake,
@@ -382,6 +386,7 @@ export function emitVanillaApiControllers(
 
 function renderController(
   appModule: string,
+  api: string,
   ctxName: string,
   agg: AggregateIR,
   aggSnake: string,
@@ -466,7 +471,7 @@ function renderController(
   const indexBody = indexPaged
     ? `    with ${[...PAGE_WITH_CLAUSES, `{:ok, result} <- ${ctxModule}.list_${aggSnake}s(${pagedListArgs})`].join(",\n         ")} do
       json(conn, %{result | items: Enum.map(result.items, &serialize/1)})
-${pagingElseArm(`${appModule}Web.ProblemDetails`, "    ")}
+${pagingElseArm(`${webPlatformModule(`${appModule}Web`, "ProblemDetails")}`, "    ")}
     end`
     : `    with {:ok, records} <- ${ctxModule}.list_${aggSnake}s(${listArg}) do
       json(conn, Enum.map(records, &serialize/1))
@@ -501,7 +506,7 @@ ${gates
           "forbidden",
           JSON.stringify(`Forbidden: find ${g.name}`),
           denialOverrides(ctx),
-          `${appModule}Web.ProblemDetails`,
+          `${webPlatformModule(`${appModule}Web`, "ProblemDetails")}`,
         )}
 `,
   )
@@ -525,7 +530,7 @@ ${cuBind}${indexCuBind}    if not (${renderGateCondition(indexGate, (g) => rende
         "forbidden",
         JSON.stringify(`Forbidden: find ${listAllFind!.name}`),
         denialOverrides(ctx),
-        `${appModule}Web.ProblemDetails`,
+        `${webPlatformModule(`${appModule}Web`, "ProblemDetails")}`,
       )}
     else
 ${indexBody}
@@ -575,7 +580,7 @@ ${cuBind}${showCuBind}    if not (${renderGateCondition(showGate, (g) => renderE
         "forbidden",
         JSON.stringify(`Forbidden: find ${byIdFind!.name}`),
         denialOverrides(ctx),
-        `${appModule}Web.ProblemDetails`,
+        `${webPlatformModule(`${appModule}Web`, "ProblemDetails")}`,
       )}
     else
 ${showBody}
@@ -870,7 +875,7 @@ ${guardRescue(appModule, denialOverrides(ctx))}
         "forbidden",
         JSON.stringify(`Forbidden: find ${byIdFind!.name}`),
         denialOverrides(ctx),
-        `${appModule}Web.ProblemDetails`,
+        `${webPlatformModule(`${appModule}Web`, "ProblemDetails")}`,
       )}
     else
 ${body}
@@ -1180,10 +1185,10 @@ ${cuBind}${updateCuBind}${versionBind}
     : "";
 
   return `# Auto-generated.
-defmodule ${appModule}Web.${aggPascal}Controller do
+defmodule ${apiModule(`${appModule}Web`, api, `${aggPascal}Controller`)} do
   use ${appModule}Web, :controller
   require Logger
-${contextAliasLine(appModule, ctxName)}  alias ${appModule}Web.ProblemDetails
+${contextAliasLine(appModule, ctxName)}  alias ${webPlatformModule(`${appModule}Web`, "ProblemDetails")}
 
 ${renderPathIdCastPlug()}
 ${renderRequiredParamsPlug(new Map([...memberOps, ...agg.operations.filter((o) => o.name === "update")].map((op) => [snake(op.name), isMergePatchUpdate(op) ? [] : requiredWireParams(op.params)])))}${patchNullPlug(agg.operations.find((o) => o.name === "update"))}${renderStrictParamsPlug(new Map([["create", strictIngressFields(createRequestFields(ctx.payloads, agg))], ...[...memberOps, ...agg.operations.filter((o) => o.name === "update")].map((op) => [snake(op.name), strictIngressFields(op.params)] as const)]), uses)}

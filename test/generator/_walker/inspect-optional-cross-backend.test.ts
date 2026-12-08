@@ -32,7 +32,7 @@ import { pyFile } from "../../_helpers/python-layout.js";
 
 const OPTIONAL_SOURCE = `
   system Directory {
-    subdomain M {
+    subdomain M { sensitivity { pii }
       context People {
         enum Tier { free, paid }
         aggregate Person {
@@ -152,11 +152,11 @@ describe("cross-backend inspect: an optional scalar prints its VALUE, not `[stri
     // SENSITIVE leaf (it exists to redact), so this case needs one.
     const files = await generateSystemFiles(`
       system Directory {
-        subdomain M {
+        subdomain M { sensitivity { pii }
           context People {
             aggregate Person {
               fullName: string
-              ssn: string sensitive(pii)
+              ssn: string sensitive(pii) internal
               nickname: string?
               score: int?
               derived display: string = fullName

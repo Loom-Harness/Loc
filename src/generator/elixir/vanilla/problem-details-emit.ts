@@ -17,6 +17,7 @@ import { wireTypeInfo } from "../../../ir/types/wire-types.js";
 import { CONSTANT_FORBIDDEN_DETAIL } from "../../../ir/util/denial-detail.js";
 import { elixirString } from "../../../util/naming.js";
 import { renderPhoenixDomainFault, renderPhoenixLogCall } from "../../_obs/render-phoenix.js";
+import { webPlatformModule } from "../layout.js";
 import {
   exCode,
   exFieldCode,
@@ -498,7 +499,7 @@ ${body422Routed}
 ${body422Routed}
   end`;
   return `# Auto-generated.  Do not edit by hand.
-defmodule ${appModule}Web.ProblemDetails do
+defmodule ${webPlatformModule(`${appModule}Web`, "ProblemDetails")} do
   @moduledoc """
   Shared RFC 7807 ProblemDetails responders for the Ecto-based
   backend.  Wire format matches the Hono (#782) / .NET (#829)
@@ -841,7 +842,7 @@ end
  *  controller, and the workflow-instances reader.
  *
  *  @param problemDetailsAlias the alias under which the emitting controller
- *  refers to `<App>Web.ProblemDetails` (every opting controller aliases it). */
+ *  refers to `<App>Web.Platform.ProblemDetails` (every opting controller aliases it). */
 export function renderPathIdCastPlug(problemDetailsAlias = "ProblemDetails"): string {
   return `  plug :__cast_path_id
 

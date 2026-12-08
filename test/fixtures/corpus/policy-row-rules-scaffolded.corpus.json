@@ -188,14 +188,11 @@
         "reason": "frozen target: a scaffolded query handler reads through the read scope on node only"
       },
       "elixir": {
-        "//": "The frozen scaffolded note update under tenancy compiles on elixir but answers 500 `problem.internal` for an authorized caller.",
-        "issue": "#6967",
-        "expect": "fail",
-        "tests": {
-          "managers read the org's notes, clerks only their own": "→ 500 Internal Server Error",
-          "a foreign tenant's notes update — authorized → 204": "expected 204, got 500"
-        },
-        "reason": "frozen target: a scaffolded update under tenancy answers 500 on elixir"
+        "//": "The frozen scaffolded Org create/destroy binds current_user and never checks the registry's write gate, so the unused binding stops `mix compile --warnings-as-errors`. Under it, #6967 (a scaffolded update under tenancy answers 500) still stands.",
+        "issue": "#7074",
+        "expect": "error",
+        "match": "warnings-as-errors",
+        "reason": "frozen target: a scaffoldHandlers create/destroy drops the registry's write gate"
       }
     }
   }

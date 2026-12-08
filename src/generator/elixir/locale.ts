@@ -27,6 +27,7 @@ import { lines } from "../../util/code-builder.js";
 import { localeCookieName } from "../../util/system-namespace.js";
 import { baseAliases, type LocaleEntry, localeEntries } from "../_frontend/locale-meta.js";
 import { ELIXIR_RUNTIME as RT } from "../_symbols/plan.js";
+import { platformModule, webPlatformModule } from "./layout.js";
 
 /** The locale model one Phoenix deployable ships: the source first, then every
  *  translated catalog, plus the base-language aliases the matcher registers. */
@@ -297,8 +298,8 @@ export function renderLocaleTest(
     "  use ExUnit.Case, async: true",
     "",
     `  alias ${web}.Locale`,
-    `  alias ${appModule}.RequestContext`,
-    ...(hasErrorPage ? [`  alias ${web}.ErrorHTML`] : []),
+    `  alias ${platformModule(appModule, "RequestContext")}`,
+    ...(hasErrorPage ? [`  alias ${webPlatformModule(web, "ErrorHTML")}`] : []),
     "",
     '  test "no language preference resolves to the source language" do',
     `    assert Locale.negotiate(nil, nil, nil) == ${ex(model.source)}`,

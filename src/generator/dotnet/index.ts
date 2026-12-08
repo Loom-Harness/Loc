@@ -2018,7 +2018,7 @@ function emitProject(
   out.set(".dockerignore", renderDockerignore());
   out.set("certs/.gitkeep", "");
   // Catalog-identity request log — always-on.  Cross-backend parity
-  // with Phoenix's <App>.Telemetry and Hono's pino access log.
+  // with Phoenix's <App>.Platform.Telemetry and Hono's pino access log.
   out.set("Middleware/RequestLoggingMiddleware.cs", renderRequestLoggingMiddleware(ns));
   // RS-39 — an empty request body reads as `{}` (mounted in Program.cs).
   out.set("Middleware/EmptyJsonBodyMiddleware.cs", renderEmptyJsonBodyMiddleware(ns));

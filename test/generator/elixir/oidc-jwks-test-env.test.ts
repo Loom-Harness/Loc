@@ -19,7 +19,7 @@ describe("elixir — OIDC JWKS strategy under mix test", () => {
     const files = await generateSystemFiles(fixture("vanilla-tenancy-liveview-reads.ddd"));
     const app = find(files, "lib/api/application.ex");
     expect(app).toContain(
-      "if(Application.get_env(:api, :start_jwks_strategy, true), do: {ApiWeb.Auth.JwksStrategy, first_fetch_sync: true",
+      "if(Application.get_env(:api, :start_jwks_strategy, true), do: {ApiWeb.Platform.Auth.JwksStrategy, first_fetch_sync: true",
     );
     expect(app).toContain("|> Enum.reject(&is_nil/1)");
   });

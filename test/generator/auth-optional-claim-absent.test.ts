@@ -96,7 +96,7 @@ describe("an absent optional OIDC claim is null on every backend (H-10)", () => 
   it("python / elixir: the claim reader answers None / nil for a missing path", async () => {
     const py = file(await generateSystemFiles(src("python")), /auth\/oidc\.py$/);
     expect(py).toContain('agent_id=cast(str | None, _claim(payload, "agentId")),');
-    const ex = file(await generateSystemFiles(src("elixir")), /_web\/auth\.ex$/);
+    const ex = file(await generateSystemFiles(src("elixir")), /_web\/platform\/auth\.ex$/);
     expect(ex).toContain('agent_id: get_claim(claims, "agentId"),');
   });
 });

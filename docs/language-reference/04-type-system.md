@@ -274,11 +274,11 @@ def money_str(amount: Decimal) -> str:
 ```
 == elixir
 ```elixir
-# lib/api_elixir_web/api/schemas/order_response.ex
+# lib/api_elixir_web/<api>/schemas/order_response.ex
 rate:  %OpenApiSpex.Schema{type: :number, format: :double},
 total: %OpenApiSpex.Schema{type: :string, format: :decimal},
 
-# lib/api_elixir_web/controllers/order_controller.ex — serialize/1
+# lib/api_elixir_web/<api>/order_controller.ex — serialize/1
 "rate"  => __decimal_num(record.rate),     # Decimal.to_float/1
 "total" => __money_round(record.total),    # Decimal.round(dec, 4, :half_even); Jason encodes a Decimal as a string
 ```
@@ -420,7 +420,7 @@ def overdue(self) -> bool:
 ```
 == elixir
 ```elixir
-# lib/api_elixir_web/controllers/order_controller.ex — derived values are computed at serialize time
+# lib/api_elixir_web/<api>/order_controller.ex — derived values are computed at serialize time
 "dueAt" => DateTime.add(record.placed_at, ((3) * 86400000), :millisecond),
 ```
 ::: end

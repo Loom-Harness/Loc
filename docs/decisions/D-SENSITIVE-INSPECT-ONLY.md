@@ -73,4 +73,9 @@ M-T3.8 stays open and commissioned.
 [`sensitivity-and-compliance.md`](https://github.com/Loom-Harness/Loc/blob/cadbe3ba12fb833565704cb9d628c8f41b2090a8/docs/old/proposals/sensitivity-and-compliance.md);
 [`auth.md`](../auth.md) (`mask unless`).
 
-**Enforced by:** `test/ir/sensitive-wire-unsupported.test.ts`, `test/language/validation/sensitivity-warnings.test.ts`
+**Now.** A served `sensitive(...)` field must declare `mask unless`, `internal`
+or `secret`; one that declares none is refused with
+`loom.sensitive-served-unmasked` (ruling 241). The tag's own consequence stays
+the redacted `inspect` described here.
+
+**Enforced by:** `test/ir/sensitive-served-unmasked.test.ts`, `test/language/validation/sensitivity-warnings.test.ts`

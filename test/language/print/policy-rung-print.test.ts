@@ -24,6 +24,7 @@ system S {
       allow crossTenant on Doc when currentUser.role == "admin"
       allow crossTenant read on Doc as d where d.title == currentUser.tenantId
     }
+    policy { write Org requires currentUser.role == "admin" }
   }}
 }
 `;

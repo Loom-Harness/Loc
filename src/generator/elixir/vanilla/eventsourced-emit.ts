@@ -70,6 +70,7 @@ import { type ElixirChannelsCfg, elixirDispatchCall } from "../channels-emit.js"
 import { contextHasDispatcher } from "../dispatch-emit.js";
 import { opUsesCurrentUser } from "../domain/predicates.js";
 import { elixirFindFacadeFn } from "../find-facade-name.js";
+import { apiModule, areaNamespace, contextFile, webPlatformModule } from "../layout.js";
 import {
   elixirPagedSort,
   elixirRuntimeKeySort,
@@ -219,7 +220,7 @@ export function emitVanillaEventSourcedFiles(
    *  `@schema_prefix` (matches the migration `prefix:`); undefined ⇒ public. */
   ctxSchema?: string,
   /** Broker tee config (channels.md) — presence routes the append-time
-   *  fan-out through `<App>.Channels.dispatch/2` instead of the local
+   *  fan-out through `<App>.Platform.Channels.dispatch/2` instead of the local
    *  dispatcher, so ES-appended broker events publish like state-path ones. */
   channels?: ElixirChannelsCfg,
   /** Wired-but-foreign channels widening the dispatcher-existence check. */
@@ -239,7 +240,7 @@ export function emitVanillaEventSourcedFiles(
   for (const agg of ctx.aggregates) {
     if (!isEventSourced(agg)) continue;
     const aggSnake = snake(agg.name);
-    const base = `lib/${appSnake}/${ctxSnake}`;
+    const base = contextFile(appSnake, ctxSnake, "").replace(/\/$/, "");
     out.set(`${base}/${aggSnake}.ex`, renderStructModule(appModule, ctxModule, agg, pureCore(agg)));
     out.set(
       `${base}/${aggSnake}_event_log.ex`,
@@ -358,7 +359,7 @@ ${scopeBlock}end
 
 function renderFoldModule(appModule: string, ctxModule: string, agg: AggregateIR): string {
   const aggModule = `${appModule}.${ctxModule}.${upperFirst(agg.name)}`;
-  const eventsModule = `${appModule}.${ctxModule}.Events`;
+  const eventsModule = `${appModule}.${areaNamespace(ctxModule, "events")}`;
   const renderCtx: RenderCtx = {
     thisName: "state",
     contextModule: `${appModule}.${ctxModule}`,
@@ -415,7 +416,7 @@ function renderEsRepository(
 ): string {
   const aggPascal = upperFirst(agg.name);
   const aggModule = `${appModule}.${ctxModule}.${aggPascal}`;
-  const eventsModule = `${appModule}.${ctxModule}.Events`;
+  const eventsModule = `${appModule}.${areaNamespace(ctxModule, "events")}`;
   const contextModule = `${appModule}.${ctxModule}`;
   const logMod = `${aggModule}EventLog`;
   const foldMod = `${aggModule}Fold`;
@@ -542,12 +543,12 @@ ${
         ? `
 
   defp in_stream_origin(tenant, fun) do
-    origin = ${webModule}.Auth.current_event_origin()
+    origin = ${webModule}.Platform.Auth.current_event_origin()
 
     if origin != nil and origin["tenant"] == tenant.tenant_id do
       fun.()
     else
-      ${webModule}.Auth.with_event_origin(
+      ${webModule}.Platform.Auth.with_event_origin(
         %{
           "tenant" => tenant.tenant_id,
           "causedBy" => origin && origin["causedBy"]
@@ -574,7 +575,7 @@ defmodule ${repoMod} do
   @spec list(${tenancy ? "keyword()" : ""}) :: {:ok, [${aggPascal}.t()]} | {:error, term()}
   def list${tenancy ? "(opts \\\\ [])" : ""} do
     aggregates =
-      Records.all(
+      RepoRecords.all(
         from(r in ${logShort},
           where: r.stream_type == ^${streamType},
           order_by: [asc: r.stream_id, asc: r.version]
@@ -591,7 +592,7 @@ defmodule ${repoMod} do
   @spec find_by_id(binary()) :: {:ok, ${aggPascal}.t()} | {:error, :not_found}
   def find_by_id(id) when is_binary(id) do
     rows =
-      Records.all(
+      RepoRecords.all(
         from(r in ${logShort},
           where: r.stream_type == ^${streamType} and r.stream_id == ^id,
           order_by: [asc: r.version]
@@ -765,7 +766,7 @@ export function renderEsContextBlock(
   const aggModule = `${facadeMod}.${aggPascal}`;
   const repoMod = `${aggModule}Repository`;
   const foldMod = `${aggModule}Fold`;
-  const eventsModule = `${facadeMod}.Events`;
+  const eventsModule = `${areaNamespace(facadeMod, "events")}`;
 
   const create = agg.creates?.[0];
   const createFn = create
@@ -836,6 +837,7 @@ ${findLines.length > 0 ? `${findLines.join("\n")}\n` : ""}${opFns.length > 0 ? `
 
 export function renderEsController(
   appModule: string,
+  api: string,
   ctxName: string,
   agg: AggregateIR,
   ctx: BoundedContextIR,
@@ -865,7 +867,7 @@ ${cuBind}    if not (${renderGateCondition(gate, (g) => renderExpr(g, { thisName
         "forbidden",
         JSON.stringify(`Forbidden: find ${find!.name}`),
         denialOverrides(ctx),
-        `${appModule}Web.ProblemDetails`,
+        `${webPlatformModule(`${appModule}Web`, "ProblemDetails")}`,
       )}
     else
 ${body}
@@ -1034,9 +1036,9 @@ ${disallowedClause}${wireDenialClause}  defp command_error(conn, {:forbidden, de
     .join("\n\n");
 
   return `# Auto-generated.
-defmodule ${appModule}Web.${aggPascal}Controller do
+defmodule ${apiModule(`${appModule}Web`, api, `${aggPascal}Controller`)} do
   use ${appModule}Web, :controller
-${contextAliasLine(appModule, ctxName)}  alias ${appModule}Web.ProblemDetails
+${contextAliasLine(appModule, ctxName)}  alias ${webPlatformModule(`${appModule}Web`, "ProblemDetails")}
 
 ${renderPathIdCastPlug()}
 ${renderRequiredParamsPlug(new Map(publicOps.map((op) => [snake(op.name), requiredWireParams(op.params)])))}${renderStrictParamsPlug(new Map(publicOps.map((op) => [snake(op.name), strictIngressFields(op.params)])), uses)}

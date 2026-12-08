@@ -3,7 +3,7 @@ import * as path from "node:path";
 import { fileURLToPath } from "node:url";
 import ts from "typescript";
 import { describe, expect, it } from "vitest";
-import { ORG_CONTEXT_HEADER } from "../../src/util/principal.js";
+import { ACCESS_REASON_HEADER, ORG_CONTEXT_HEADER } from "../../src/util/principal.js";
 import { expectReach } from "../_helpers/census-reach.js";
 import { generateSystemFiles } from "../_helpers/generate.js";
 import { platformSource } from "../fixtures/corpus/backends.js";
@@ -36,7 +36,11 @@ function sourceFiles(dir: string, out: string[] = []): string[] {
 }
 
 /** String / template-literal fragments of one source text that spell the header. */
-function literalSpellings(fileName: string, text: string): string[] {
+function literalSpellings(
+  fileName: string,
+  text: string,
+  header: string = ORG_CONTEXT_HEADER,
+): string[] {
   const sf = ts.createSourceFile(fileName, text, ts.ScriptTarget.Latest, true);
   const hits: string[] = [];
   const visit = (node: ts.Node): void => {
@@ -46,7 +50,7 @@ function literalSpellings(fileName: string, text: string): string[] {
         ts.isTemplateHead(node) ||
         ts.isTemplateMiddle(node) ||
         ts.isTemplateTail(node)) &&
-      node.text.toLowerCase().includes(ORG_CONTEXT_HEADER)
+      node.text.toLowerCase().includes(header)
     ) {
       hits.push(`${sf.getLineAndCharacterOfPosition(node.getStart()).line + 1}`);
     }
@@ -105,4 +109,27 @@ describe("api clients forward the org switch alongside the credential", () => {
       ).toBeGreaterThan(0);
     });
   }
+});
+
+describe("the access-reason header has one spelling", () => {
+  const files = ROOTS.flatMap((r) => sourceFiles(r));
+
+  it("no emitter hand-spells the header; all read ACCESS_REASON_HEADER", () => {
+    const offenders = files.flatMap((f) =>
+      literalSpellings(f, fs.readFileSync(f, "utf8"), ACCESS_REASON_HEADER).map(
+        (line) => `${path.relative(repoRoot, f).split(path.sep).join("/")}:${line}`,
+      ),
+    );
+    expect(offenders, "Import ACCESS_REASON_HEADER from src/util/principal.ts.").toEqual([]);
+  });
+
+  // String tier (absence): only a system with an access record forwards the reason
+  // beside the org switch; any other system's output carries no trace of it.
+  it("a system with no access record forwards no reason", async () => {
+    const src = fs
+      .readFileSync(path.join(repoRoot, "test/fixtures/corpus/api-call-auth.ddd"), "utf8")
+      .replaceAll("__PLATFORM__", platformSource("node"));
+    const plain = await generateSystemFiles(src);
+    expect([...plain].some(([, c]) => c.includes(ACCESS_REASON_HEADER))).toBe(false);
+  });
 });
