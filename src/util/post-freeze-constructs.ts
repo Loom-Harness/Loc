@@ -60,7 +60,11 @@ export type PostFreezeConstruct =
   | "verb:stats@queue"
   /** `policy { read <resource> requires … }` — a read gate on a resource,
    *  run ahead of a handler that reads it (`bodyReadResources`). */
-  | "gate:read@resource";
+  | "gate:read@resource"
+  /** `X.create(…)` on an event-sourced aggregate whose `create(…)` action
+   *  declares parameters: the call binds to the action's parameters and runs
+   *  the action (`declaredCreateParams`, `src/language/factory-call.ts`). */
+  | "call:createAction@eventLog";
 
 /** Every post-freeze construct, in a stable order. */
 export const POST_FREEZE_CONSTRUCTS: readonly PostFreezeConstruct[] = [
@@ -73,6 +77,7 @@ export const POST_FREEZE_CONSTRUCTS: readonly PostFreezeConstruct[] = [
   "read:afterDelete@workflow",
   "verb:stats@queue",
   "gate:read@resource",
+  "call:createAction@eventLog",
 ];
 
 /** Pack primitive-template ids a post-freeze primitive adds.  A frozen pack

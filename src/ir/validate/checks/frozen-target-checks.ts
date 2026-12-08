@@ -233,6 +233,46 @@ export const POST_FREEZE_ROWS: Readonly<Record<PostFreezeConstruct, PostFreezeRo
         }));
     },
   },
+  "call:createAction@eventLog": {
+    label: "`X.create(…)` on an event-sourced aggregate whose create action takes parameters",
+    backend: (ctx) => {
+      const runsAction = new Set(
+        ctx.aggregates
+          .filter((a) => a.persistedAs === "eventLog" && a.creates.some((c) => c.params.length > 0))
+          .map((a) => a.name),
+      );
+      const uses: ConstructUse[] = [];
+      if (runsAction.size === 0) return uses;
+      const bodies = [
+        ...(ctx.workflows ?? []).flatMap((wf) => [
+          ...wf.creates.map((c) => ({
+            source: `${ctx.name}/${wf.name}`,
+            origin: wf.origin,
+            s: c.statements,
+          })),
+          ...(wf.subscriptions ?? []).map((on) => ({
+            source: `${ctx.name}/${wf.name}`,
+            origin: wf.origin,
+            s: on.statements,
+          })),
+        ]),
+        ...(ctx.commandHandlers ?? []).map((h) => ({
+          source: `${ctx.name}/${h.name}`,
+          origin: undefined,
+          s: h.statements,
+        })),
+      ];
+      for (const b of bodies) {
+        for (const top of b.s) {
+          walkWorkflowStmtsDeep(top, (st) => {
+            if (st.kind === "factory-let" && runsAction.has(st.aggName))
+              uses.push({ what: b.source, source: b.source, origin: b.origin });
+          });
+        }
+      }
+      return uses;
+    },
+  },
 };
 
 const quoted = (names: readonly string[]): string => names.map((n) => `'${n}'`).join(", ");
