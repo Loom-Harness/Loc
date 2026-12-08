@@ -18,7 +18,7 @@
 import { MONEY } from "./builtin-type-names.js";
 
 /** The static constructor `Money.zero(c)`: no amount, in currency `c`. */
-export const MONEY_ZERO = "zero";
+const MONEY_ZERO = "zero";
 
 /** Is `receiver.member(…)` the static constructor `Money.zero(…)`? */
 export function isMoneyZeroCall(receiver: string, member: string): boolean {
