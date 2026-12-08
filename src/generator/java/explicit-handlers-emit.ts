@@ -163,7 +163,6 @@ import {
   kernelPkg,
   platformPersistencePkg,
   projectTypesImport,
-  resourcesPkg,
 } from "./layout.js";
 import { type JavaRenderContext, renderJavaExpr, renderJavaType } from "./render-expr.js";
 

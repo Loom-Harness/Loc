@@ -71,7 +71,7 @@ import {
 } from "../../_workflow/stmt-target.js";
 import { javaLocals, jsonProp, localOf, movedLocalOrUndefined } from "../java-ident.js";
 import { J, javaEventRef } from "../java-symbols.js";
-import { authPkg, configPkg, kernelPkg, projectTypesImport, resourcesPkg } from "../layout.js";
+import { authPkg, configPkg, kernelPkg, projectTypesImport } from "../layout.js";
 import {
   type JavaRenderContext,
   javaValueTypeForId,

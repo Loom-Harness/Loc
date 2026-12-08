@@ -235,7 +235,7 @@ export function withGates(
   ctx: BoundedContextIR,
   rctx: JavaRenderContext,
   principal: string,
-  basePkg: string,
+  _basePkg: string,
 ): string {
   if (expr.kind !== "method-call" || expr.receiverType.kind !== "entity") return call;
   const name = expr.receiverType.name;

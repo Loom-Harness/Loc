@@ -102,7 +102,7 @@ system Collide {
   deployable d { platform: java  contexts: [O]  serves: A  dataSources: [oState]  port: 8080 }
 }`;
 
-const WF = "d/src/main/java/com/loom/d/application/workflows";
+const _WF = "d/src/main/java/com/loom/d/application/workflows";
 
 let cached: Map<string, string> | undefined;
 async function file(suffix: string): Promise<string> {

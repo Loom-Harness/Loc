@@ -295,13 +295,11 @@ import { collectMangledNames, mangledEnumNames } from "./java-ident.js";
 import { JavaOutputMap } from "./java-output.js";
 import {
   authPkg,
-  configPkg,
   hostPkg,
   type JavaArtifact,
   type JavaArtifactCategory,
   javaPathFor,
   javaPlacer,
-  resourcesPkg,
   webPkg,
 } from "./layout.js";
 import { basePackageFor, javaPackageSegment, mainSourcePath } from "./naming.js";

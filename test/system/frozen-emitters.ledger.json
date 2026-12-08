@@ -98,7 +98,6 @@
       "src/generator/java/emit/security-headers-filter.ts": "cd4caf69386a7b43365b3938435b93ee88ab15cd2e02d4fab88de6f47ded9248",
       "src/generator/java/emit/seed.ts": "b7d5affd5fa6a4ef0da818de616fcce4bff38a85a4a8367324a2bc17c8497402",
       "src/generator/java/emit/service.ts": "fa949de56adb0d1c3dfa98287f8f0f983e3d4cc94b7bed69f891dd1055dd87dd",
-      "src/generator/java/emit/tests.ts": "b6f8994e909f3cc7b10470a473f2073627682307cf3dc06033d1783b8cc2e5ab",
       "src/generator/java/emit/unions.ts": "cd2ca6f5ee35d3b26360909de978a9eef31d871d0ce82e46b01f66ed3c84fe2c",
       "src/generator/java/emit/validator.ts": "1ce3370049c7e8b92ac49d5f8df04583894ea652930d87e833a724a3a6a28381",
       "src/generator/java/emit/wire.ts": "bf45ff3843c05e26053bafdc939bfbc3a9fca6f699465f243a8f0051a391b751",
@@ -106,13 +105,21 @@
       "src/generator/java/emit/workflow-instances.ts": "eb52a828c4243de7bf40ff6bce3ed8a1ae00efaa30ade6e88c32e5a43d178239",
       "src/generator/java/emit/workflow-state.ts": "1f29afc2f5e478423b4092358847a056d2ae98cae21877892116f41a73c352c1",
       "src/generator/java/emit/workflow-steps.ts": "1b4d522ffa5370a052491ccae6b197a5d1068850481dc2ba4d26d592c59524f3",
-      "src/generator/java/emit/workflow.ts": "73bfe9756fd9a2bfe869bf6ea6dc44b2eb8ff3af64bdf9728b0674392d562c05",
-      "src/generator/java/explicit-handlers-emit.ts": "675be97da00e3088c947db9d8169699744642b4adb50e60b4d491671395d8660",
       "src/generator/java/hatch-wrapper.ts": "50aa7d0f401186d4e4f53bac846fad8a417b76308a26c164277cb88fe04b79f1",
-      "src/generator/java/index.ts": "7378194cc0d44169487e550f75cf40bb51373895708f1bd513f038ae6ad3f7d0",
       "src/generator/java/layout.ts": "d52c47c38f45abcf8089be0b860fd7bc6897ff5d922923e92bc6c5d74ffb070f",
       "src/generator/java/render-jpql.ts": "1b07d6323a3c526544bcc1659060df6c0376b8a483ab358f91bc5a0dc8b2ad14",
       "src/generator/java/render-sql-restriction.ts": "b5bdf64bcff01cfefe9923a3c94e3d9feb77923bdaf782bc1f767f3104b9df9e"
+    }
+  },
+  {
+    "kind": "flow-through",
+    "why": "row 726 layout exception: unused imports and parameter left by the layout move",
+    "reviewUntil": "2027-01-07",
+    "files": {
+      "src/generator/java/emit/tests.ts": "71248a697cb98692709bab18fa0eb1fefa248bd64acc5995b0c9ab195a88435f",
+      "src/generator/java/emit/workflow.ts": "7066118c6e08fcd824c7bef3f2f59c718a1d7bae0d8bf30a4fa5c5f5616597c0",
+      "src/generator/java/explicit-handlers-emit.ts": "acee40b1e71850b0e9763b6abfe0c4be978cfcf3613b5836461700d39eec8524",
+      "src/generator/java/index.ts": "4df9fc935788be9252ea57797807ab8da601a6c655cfc7ec89792420f1f6b8ce"
     }
   }
 ]
