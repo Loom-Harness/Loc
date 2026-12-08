@@ -131,6 +131,11 @@ system LifecycleGuardScaffolded {
     expect(api.crates.all().total).toBe(1)
     expect(api.shipments.all().total).toBe(2)
 
+    // ── The scaffolded history read, routed where the derived one was ──────
+    let trail = api.warehouse.getCrateHistory({ id: crate.id })
+    expect(trail.count).toBe(2)
+    expect(trail.first().action).toBe("create")
+
     // ── GATE 3: principal-only destroy, on the audited aggregate ────────────
     api.crates.destroy(crate)
     expect(api.crates.getById(crate)).toThrow(404)

@@ -44,7 +44,7 @@ const OPTIONAL_MEMBERS: Readonly<Record<string, number>> = {
   // context), the shared `Bypassing`
   // stance, `readsDefaultDenied`, and the enrichment-derived maps and sibling
   // pools (absent on a loose, single-context lowering).
-  "context.ts": 25,
+  "context.ts": 26,
 
   // Kept: a binding's per-kind knobs (absent = not declared, which the
   // capability check tells apart from a declared knob), a frontend's target /

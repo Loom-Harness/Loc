@@ -88,6 +88,10 @@ export function mergeContexts(contexts: EnrichedBoundedContextIR[]): EnrichedBou
     // every member's apis, so it yields the union.  Undefined when no member has
     // any, like `errorStatusOverrides`.
     explicitRouteSlots: mergeExplicitRouteSlots(contexts),
+    // A merged context mounts the derived surface when any member does (the
+    // per-context emitters gate each route on its own context); unmounted only
+    // when every member is.
+    derivedSurface: mergeDerivedSurface(contexts),
     // Sibling-context value objects (the cross-context lookup pool).  The merge
     // already unions every member's OWN `valueObjects` above, so a VO that was a
     // "sibling" to one member but is declared by another member is now local and
@@ -165,4 +169,14 @@ function mergeErrorStatusOverrides(
     Object.assign(out, contexts[i]?.errorStatusOverrides ?? {});
   }
   return out;
+}
+
+function mergeDerivedSurface(
+  contexts: readonly EnrichedBoundedContextIR[],
+): EnrichedBoundedContextIR["derivedSurface"] {
+  const mounted = contexts.find((c) => typeof c.derivedSurface === "object");
+  if (mounted) return mounted.derivedSurface;
+  return contexts.length > 0 && contexts.every((c) => c.derivedSurface === "unmounted")
+    ? "unmounted"
+    : undefined;
 }

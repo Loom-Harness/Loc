@@ -71,7 +71,7 @@ interface CasingWaiver {
  *  casing calls each one keeps. */
 const USE_SITE_EMITTERS: Readonly<Record<string, readonly CasingWaiver[]>> = {
   "src/platform/hono/shared/workflow-builder.ts": [
-    { call: "snake(wf.name)", count: 2, standing: "route segment of the workflow's endpoints" },
+    { call: "snake(wf.name)", count: 3, standing: "route segment of the workflow's endpoints" },
   ],
   "src/platform/hono/shared/workflow-eventsourced-builder.ts": [],
   "src/platform/hono/shared/explicit-handlers-builder.ts": [
@@ -148,7 +148,7 @@ const USE_SITE_EMITTERS: Readonly<Record<string, readonly CasingWaiver[]>> = {
     { call: "snake(p.name)", count: 1, standing: "route segment of the projection's endpoints" },
   ],
   "src/platform/hono/shared/projection-query-routes-builder.ts": [
-    { call: "snake(p.name)", count: 1, standing: "route segment of the projection's endpoint" },
+    { call: "snake(p.name)", count: 2, standing: "route segment of the projection's endpoint" },
     {
       call: "snake(k.field)",
       count: 3,
