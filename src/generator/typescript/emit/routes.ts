@@ -1,5 +1,9 @@
 import { INFO_PATH, SCRAPE_PATHS } from "../../../ir/plan/entry-surface.js";
-import { hasDurableEvents, routedPolymorphicRead } from "../../../ir/plan/index.js";
+import {
+  hasDurableEvents,
+  type MembershipRolePlan,
+  routedPolymorphicRead,
+} from "../../../ir/plan/index.js";
 import type { EnrichedBoundedContextIR } from "../../../ir/types/loom-ir.js";
 import { isMaterializedProjection, isQueryTimeProjection } from "../../../ir/types/loom-ir.js";
 import {
@@ -21,7 +25,7 @@ import {
 } from "../../../ir/util/wire-policy.js";
 import { API_BASE_PATH, AUTH_BASE_PATH } from "../../../util/api-base.js";
 import { lines } from "../../../util/code-builder.js";
-import { lowerFirst } from "../../../util/naming.js";
+import { lowerFirst, plural } from "../../../util/naming.js";
 import { RUNTIME_TABLES } from "../../../util/runtime-tables.js";
 import { RUNTIME_ENV } from "../../../util/runtime-wire-names.js";
 import {
@@ -54,6 +58,7 @@ import {
   resourceModule,
   routesModule,
 } from "../layout.js";
+import { drizzleScopeFnName } from "../repository-find-predicate.js";
 import { savePreconditionArmLines } from "../save-precondition-arm.js";
 import { T, TT } from "../ts-symbols.js";
 import { tsNotFoundThrow, tsSentence } from "../wire-policy-ts.js";
@@ -175,6 +180,21 @@ function renderTestResetRoute(usingMikro: boolean, hasSeeds: boolean): string[] 
   ];
 }
 
+/** The registry-style object `membershipRoleMiddleware` is given: `roleOf` reads
+ *  the role of the user's active membership row in the request's operating org,
+ *  or null.  Under drizzle it reads through the aggregate's own read scope — the
+ *  tenant floor, which is the operating org — like every other read of the table. */
+function renderMembershipRoleLookup(plan: MembershipRolePlan, usingMikro: boolean): string {
+  const { aggregate: agg } = plan;
+  if (usingMikro) {
+    const row = JSON.stringify(`${agg.name}Row`);
+    return `{\n    async roleOf(userId, org) {\n      return (await db.fork().findOne<{ ${plan.roleField}: string }>(${row}, { ${plan.tenantField}: org, ${plan.userField}: userId, ${plan.statusField}: ${JSON.stringify(plan.activeValue)} }))?.${plan.roleField} ?? null;\n    },\n  }`;
+  }
+  const t = `${T.schema}.${lowerFirst(plural(agg.name))}`;
+  const scope = ref(tsNamed(barrel("read-scopes"), drizzleScopeFnName(agg)));
+  return `{\n    async roleOf(userId) {\n      return (await db.select({ role: ${t}.${plan.roleField} }).from(${t}).where(${T.and}(${T.eq}(${t}.${plan.userField}, userId), ${T.eq}(${t}.${plan.statusField}, ${JSON.stringify(plan.activeValue)}), ${scope}())).limit(1))[0]?.role ?? null;\n    },\n  }`;
+}
+
 export function renderHttpIndex(
   ctx: EnrichedBoundedContextIR,
   options?: {
@@ -207,6 +227,10 @@ export function renderHttpIndex(
     /** The deployable caches by-id reads (`cache/by-id-cache.ts`): imported
      *  here, before any repository is written through, so every write evicts. */
     byIdCache?: boolean;
+    /** The system's membership aggregate, when this deployable hosts its
+     *  context: `currentUser.role` is read off the caller's active membership
+     *  row (`membershipRoleMiddleware`).  Absent → byte-identical output. */
+    membershipRole?: MembershipRolePlan;
   },
 ): string {
   const authRequired = !!options?.authRequired;
@@ -360,6 +384,10 @@ export function renderHttpIndex(
       ? `  app.use("*", ${T.authMiddleware});\n  app.use("*", ${ref(tsNamed(resourceModule("api-clients"), "forwardCallerCredential"))});`
       : `  app.use("*", ${T.authMiddleware});`
     : null;
+  const membershipMount =
+    authRequired && options?.membershipRole
+      ? `  app.use("*", ${T.membershipRoleMiddleware}(${renderMembershipRoleLookup(options.membershipRole, usingMikro)}));`
+      : null;
   // The dev-only reset re-applies seed data after truncating (it takes the
   // `_seed` marker with it), so it needs `runSeeds` when — and only
   // when — this deployable has any.  Read off the SAME `ctx.seeds` gate the
@@ -616,6 +644,7 @@ export function renderHttpIndex(
       "  // parameterless command answers a body-less POST the way it answers `{}`.",
       '  app.use("*", emptyBodyAsEmptyObject);',
       authMount,
+      membershipMount,
       options?.idempotencyKeys
         ? `  app.use("*", ${ref(tsNamed(NODE_MODULES.idempotency, "idempotencyKeys"))}(db));`
         : null,

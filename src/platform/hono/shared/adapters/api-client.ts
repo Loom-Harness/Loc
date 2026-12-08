@@ -37,7 +37,7 @@ import {
   idempotentMethod,
   remoteCallRetry,
 } from "../../../../ir/plan/effect-key.js";
-import { contextOperations } from "../../../../ir/plan/index.js";
+import { accessRecord, contextOperations } from "../../../../ir/plan/index.js";
 import type { AggregateIR, SystemIR, TypeIR } from "../../../../ir/types/loom-ir.js";
 import {
   type ApiResourceBinding,
@@ -50,7 +50,7 @@ import {
 } from "../../../../ir/util/api-surface.js";
 import { responseWireIn } from "../../../../ir/util/response-wire.js";
 import { escapeTsIdent } from "../../../../util/naming.js";
-import { ORG_CONTEXT_HEADER } from "../../../../util/principal.js";
+import { ACCESS_REASON_HEADER, ORG_CONTEXT_HEADER } from "../../../../util/principal.js";
 import { resourceEnvUrlVar } from "../../../../util/resource-env.js";
 import { RUNTIME_HEADERS } from "../../../../util/runtime-wire-names.js";
 
@@ -151,7 +151,7 @@ export function emitApiClientModule(
   const forwarding = bindings.some((b) => apiCallPrincipal(b.server) === "forward-caller");
   out.push(`import { z } from "zod";`);
   out.push(``);
-  if (forwarding) out.push(...callerCredentialCapture());
+  if (forwarding) out.push(...callerCredentialCapture(accessRecord(sys) !== undefined));
   out.push(`/** Raised when an in-system call answers with a status the callee's`);
   out.push(` *  contract doesn't describe as a success.  Carries the status so a`);
   out.push(` *  caller can branch on it rather than string-matching a message. */`);
@@ -402,9 +402,10 @@ function effectKeyScope(): string[] {
  *  auth middleware accepted (an `Authorization` header, or the HttpOnly
  *  `session` cookie the OIDC handshake sets) and, under the dev-stub verifier,
  *  the `x-dev-claims` override, plus the requested operating-org switch
- *  so the callee re-runs its own switch gate.  Read back by every call to a callee that
+ *  (and, when the system records access, its reason) so the callee re-runs its
+ *  own switch gate.  Read back by every call to a callee that
  *  requires auth. */
-function callerCredentialCapture(): string[] {
+function callerCredentialCapture(forwardsReason: boolean): string[] {
   return [
     `const callerCredential = new ${ref(tsNamed("node:async_hooks", "AsyncLocalStorage"))}<Record<string, string>>();`,
     ``,
@@ -430,6 +431,12 @@ function callerCredentialCapture(): string[] {
     `  if (devClaims) headers["${RUNTIME_HEADERS.devClaims}"] = devClaims;`,
     `  const orgContext = c.req.header("${ORG_CONTEXT_HEADER}");`,
     `  if (orgContext) headers["${ORG_CONTEXT_HEADER}"] = orgContext;`,
+    ...(forwardsReason
+      ? [
+          `  const accessReason = c.req.header("${ACCESS_REASON_HEADER}");`,
+          `  if (accessReason) headers["${ACCESS_REASON_HEADER}"] = accessReason;`,
+        ]
+      : []),
     `  await callerCredential.run(headers, next);`,
     `});`,
     ``,

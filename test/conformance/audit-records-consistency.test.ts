@@ -135,7 +135,8 @@ describe("audit_records agrees with the shared descriptor", () => {
   it("the .NET EF entity matches (nullable reference types)", async () => {
     const files = await generateSystemFiles(sys("dotnet"));
     const poco = expectEmitted(files, "d/Infrastructure/Persistence/AuditRecord.cs");
-    for (const c of AUDIT_RECORD_COLUMNS) {
+    // A frozen backend's entity leaves the live-only columns unmapped (#7067).
+    for (const c of AUDIT_RECORD_COLUMNS.filter((x) => !x.liveOnly)) {
       const prop = c.prop[0]!.toUpperCase() + c.prop.slice(1);
       const line = poco.split("\n").find((l) => l.includes(` ${prop} `));
       expect(line, `EF property '${prop}' missing`).toBeDefined();

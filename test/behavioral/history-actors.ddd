@@ -1,0 +1,77 @@
+// History actors (docs/tenancy.md → "Who acted, in a tenant's history"): each
+// entry of an audited row's history names its actor when the history is READ,
+// from the viewed tenant's membership rows, and never from the audit row.
+//
+//   - `Account` is audited and tenant-owned; its history is the subject.
+//   - `Member` is the membership aggregate; its `name` and `email` are masked
+//     from a caller without an email (`MemberProfileReader`).
+//   - `Org` is the registry tree: `A1` is a top org with a child `A2`, `B1` a
+//     second top org.  A caller with the `staff` claim reads every org, so may
+//     switch into any; a switch outside its own top org needs a reason and
+//     leaves an `AccessRecord` in the operating org.
+//   - A caller with an active membership in an org may switch into it whatever
+//     its home org: `bea` (home `B1`) is a member of `A1`; `lea` left `A1`.
+//
+// Not a corpus `test e2e`: the pseudonym arm needs the `x-org-context` and
+// `x-access-reason` headers, which that vocabulary cannot send.
+system HistoryActors {
+  user { id: string  tenantId: string  email: string?  staff: bool }
+
+  tenancy by user.tenantId of Org
+
+  subdomain Core {
+    sensitivity { pii }
+    context People {
+      aggregate Org {
+        name: string
+        implements tenantRegistry
+        create(name: string) { name := name }
+      }
+
+      policy MemberProfileReader(): bool = currentUser.email != null
+      aggregate Member with tenantOwned, tenantMembership(profileReaders: MemberProfileReader) {
+        operation rename(to: string) {
+          requires currentUser.role == "admin"
+          name := to
+        }
+      }
+      aggregate Account audited with tenantOwned, crudish { label: string }
+      aggregate AccessRecord with tenantOwned, accessRecord { }
+
+      repository Accounts for Account { }
+      repository AccessRecords for AccessRecord { }
+
+      seed default raw {
+        Org { id: "a0000000-0000-4000-8000-000000000001", name: "A1" }
+        Org { id: "a0000000-0000-4000-8000-000000000002", name: "A2", parent: "a0000000-0000-4000-8000-000000000001" }
+        Org { id: "b0000000-0000-4000-8000-000000000001", name: "B1" }
+        Member { id: "00000000-0000-4000-8000-0000000000e1", tenantId: "a0000000-0000-4000-8000-000000000002", user: "carol", role: "clerk", name: "Carol Elsewhere", status: "active" }
+        Member { id: "00000000-0000-4000-8000-0000000000a1", tenantId: "a0000000-0000-4000-8000-000000000001", user: "admin-a", role: "admin", name: "Admin A", status: "active" }
+        Member { id: "00000000-0000-4000-8000-0000000000a2", tenantId: "a0000000-0000-4000-8000-000000000001", user: "carol", role: "clerk", name: "Carol Member", status: "active" }
+        Member { id: "00000000-0000-4000-8000-0000000000a3", tenantId: "a0000000-0000-4000-8000-000000000001", user: "dana", role: "clerk", name: "Dana Left", status: "active" }
+        Member { id: "00000000-0000-4000-8000-0000000000a4", tenantId: "a0000000-0000-4000-8000-000000000001", user: "erin", role: "clerk", name: "Erin Erased", status: "active" }
+        Member { id: "00000000-0000-4000-8000-0000000000a6", tenantId: "a0000000-0000-4000-8000-000000000001", user: "kim", role: "clerk", name: "Kim Kid", status: "active" }
+        Member { id: "00000000-0000-4000-8000-0000000000a7", tenantId: "a0000000-0000-4000-8000-000000000001", user: "vera", role: "clerk", name: "Vera Viewer", status: "active" }
+        Member { id: "00000000-0000-4000-8000-0000000000a8", tenantId: "a0000000-0000-4000-8000-000000000001", user: "bea", role: "clerk", name: "Bea Guest", status: "active" }
+        Member { id: "00000000-0000-4000-8000-0000000000a9", tenantId: "a0000000-0000-4000-8000-000000000001", user: "lea", role: "clerk", name: "Lea Left", status: "left" }
+      }
+
+      policy {
+        write Org requires currentUser.tenantId == "root"
+        allow crossTenant on Org when currentUser.staff == true
+        read AccessRecord requires currentUser.role == "admin"
+      }
+    }
+  }
+  api PeopleApi from Core
+  storage primary { type: postgres }
+  resource state { for: People, kind: state, use: primary }
+  deployable d {
+    platform: node
+    contexts: [People]
+    dataSources: [state]
+    serves: PeopleApi
+    port: 4000
+    auth: required
+  }
+}

@@ -46,6 +46,7 @@ const SRC = `
       context R {
         aggregate Org with crudish { name: string  implements tenantRegistry }
         repository Orgs for Org
+        policy { write Org requires currentUser.role == "admin" }
       }
     }
     api MainApi from D

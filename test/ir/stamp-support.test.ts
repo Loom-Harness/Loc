@@ -116,6 +116,7 @@ describe("lifecycle-stamp backend support gate", () => {
         aggregate Org with crudish { name: string }
         repository Ledgers for Ledger { }
         repository Orgs for Org { }
+        policy { write Org requires currentUser.isSystem }
       }}
       api A from S
       storage pg { type: postgres }

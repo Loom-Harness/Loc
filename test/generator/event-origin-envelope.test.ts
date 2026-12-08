@@ -38,6 +38,7 @@ system Acme {
     }
     context Accounts {
       aggregate Organization with crudish { name: string }
+      policy { write Organization requires currentUser.permissions.contains("tenants.found") }
     }
   }
   subdomain Fulfilment {
@@ -78,7 +79,11 @@ const authless = (platform: string): string =>
     .replace("  user { id: guid  tenantId: string  permissions: string[] }\n", "")
     .replace("  tenancy by user.tenantId of Organization\n", "")
     .replaceAll("with tenantOwned, crudish", "with crudish")
-    .replace("          requires currentUser.isSystem\n", "");
+    .replace("          requires currentUser.isSystem\n", "")
+    .replace(
+      '      policy { write Organization requires currentUser.permissions.contains("tenants.found") }\n',
+      "",
+    );
 
 async function gen(platform: string, auth = true): Promise<Map<string, string>> {
   return generateSystemFiles(auth ? fixture(platform) : authless(platform));

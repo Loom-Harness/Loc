@@ -199,7 +199,8 @@
       "status": 200,
       "body": {
         "id": "<volatile:key>",
-        "orgId": "<volatile:key>"
+        "orgId": "<volatile:key>",
+        "role": "admin"
       }
     },
     {

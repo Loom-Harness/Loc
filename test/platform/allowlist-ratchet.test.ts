@@ -285,10 +285,10 @@ const REGISTERED: Ratchet[] = [
     file: "test/behavioral/run-mikroorm.mjs",
     name: "MIKRO_SKIP",
     kind: "record",
-    // 2 → 1 → 0.  `policy-deny` drained with the `authz-filter` arm + the
-    // write-scope pre-guard; `prefix-filter` with the intrinsic arm the entry
-    // itself named as its exit condition.
-    max: 0,
+    // One entry: `principal-copy` (#7119) — a reactor dispatched after an
+    // audited operation reuses the operation's committed transaction on this
+    // adapter.  The entry goes, and this pin returns to 0, with that fix.
+    max: 1,
   },
   // The behavioural tier's OWN per-(platform, case) skip register — the sibling
   // of MIKRO_SKIP above, and unregistered for exactly as long.  It suppresses a

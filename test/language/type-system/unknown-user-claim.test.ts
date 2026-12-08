@@ -110,6 +110,7 @@ criterion TicketsSecure of Ticket = status == "open"
     }
     context Accounts {
       aggregate Organization with crudish { name: string }
+      policy { write Organization requires currentUser.isSystem }
     }
   }
 }`;

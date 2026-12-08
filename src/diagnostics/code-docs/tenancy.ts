@@ -6,9 +6,19 @@
 
 export const anchors: Readonly<Record<string, string>> = {
   "loom.cross-tenant-rung-ungated": "17-auth.md#row-rules-when-and-own",
+  "loom.tenancy-root-create-ungated": "02-systems-and-topology.md#tenancy-by-userclaim-of-registry",
   "loom.tenancy-ref-unresolvable": "02-systems-and-topology.md#reference-admission",
   "loom.shareable-no-tenancy": "17-auth.md#sharing--shareable",
   "loom.shareable-not-tenant-owned": "17-auth.md#sharing--shareable",
+  "loom.tenant-membership-no-tenancy": "17-auth.md#membership--tenantmembership",
+  "loom.tenant-membership-not-tenant-owned": "17-auth.md#membership--tenantmembership",
+  "loom.tenant-membership-no-readers": "17-auth.md#membership--tenantmembership",
+  "loom.access-record-required":
+    "02-systems-and-topology.md#the-access-reason-and-the-access-record",
+  "loom.access-record-not-tenant-owned":
+    "02-systems-and-topology.md#the-access-reason-and-the-access-record",
+  "loom.access-record-wrong-context":
+    "02-systems-and-topology.md#the-access-reason-and-the-access-record",
   "loom.share-host-bypass": "17-auth.md#sharing--shareable",
   "loom.share-create-ungated": "17-auth.md#sharing--shareable",
   "loom.tenantless-tenant-work": "17-auth.md#tenant-less-bodies",

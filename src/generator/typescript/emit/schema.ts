@@ -744,6 +744,8 @@ function auditTable(name: string, tableFactory: string): string {
   correlationId: text("correlation_id"),
   scopeId: text("scope_id"),
   parentId: text("parent_id"),
+  tenantId: text("tenant_id"),
+  operatingOrg: text("operating_org"),
 }, (t) => [
   index("audit_records_target_idx").on(t.targetType, t.targetId),
   index("audit_records_correlation_idx").on(t.correlationId),

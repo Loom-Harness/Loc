@@ -17,6 +17,7 @@ export const segments = [
   "cross",
   "shareable",
   "share",
+  "access",
 ] as const;
 
 export const messages = {
@@ -62,6 +63,10 @@ export const messages = {
   // ----------------------------------------------------------------------
   // Reference admission — src/ir/validate/checks/ref-scope-checks.ts
   // ----------------------------------------------------------------------
+  "loom.tenancy-root-create-ungated": (p: { registry: unknown; create: unknown }) =>
+    `'${p.registry}.${p.create}' creates a tenant with no parent — a new root org — and nothing ` +
+    `gates it, so any signed-in caller could found a tenant.  Add \`requires <condition on currentUser>\` ` +
+    `to the create, or \`policy { write ${p.registry} requires … }\`.`,
   "loom.tenancy-ref-unresolvable": (p: {
     owner: unknown;
     field: unknown;
@@ -100,6 +105,40 @@ export const messages = {
   "loom.shareable-not-tenant-owned": (p: { name: unknown }) =>
     `aggregate '${p.name}' is \`shareable\` but not \`tenantOwned\`: its rows are already visible to every ` +
     `caller, so a share opens nothing.  Add \`with tenantOwned\`, or drop \`shareable\`.`,
+  // ----------------------------------------------------------------------
+  // `tenantMembership` — src/macros/stdlib/tenantMembership/tenantMembership.ts
+  // ----------------------------------------------------------------------
+  "loom.tenant-membership-no-tenancy": (p: { name: unknown }) =>
+    `aggregate '${p.name}' is a \`tenantMembership\`, but the system declares no \`tenancy by user.<claim> of <Registry>\`: ` +
+    `a membership is one row per tenant the user belongs to, and without a tenancy there is no tenant to hold it in.  ` +
+    `Declare the tenancy, or drop \`tenantMembership\`.`,
+  "loom.tenant-membership-not-tenant-owned": (p: { name: unknown }) =>
+    `aggregate '${p.name}' is a \`tenantMembership\` but not \`tenantOwned\`: a membership belongs to one tenant, ` +
+    `and erasing a user fans out across those tenants.  Add \`with tenantOwned\`, or drop \`tenantMembership\`.`,
+  "loom.tenant-membership-no-readers": (p: { name: unknown }) =>
+    `aggregate '${p.name}' is a \`tenantMembership\` with no \`profileReaders\`: its \`name\` and \`email\` are served, ` +
+    `and a served sensitive field must say who reads it.  \`mask unless\` sees only \`currentUser\`, so name the policy: ` +
+    `\`tenantMembership(profileReaders: <Policy>)\`, where \`policy <Policy>(): bool = …\` holds for a caller allowed to read profiles.`,
+  // ----------------------------------------------------------------------
+  // `accessRecord` — src/ir/validate/checks/access-record-checks.ts
+  // ----------------------------------------------------------------------
+  "loom.access-record-required": (p: { registry: unknown }) =>
+    `the tenancy registry '${p.registry}' has a \`crossTenant\` read rule (a rung or a row rule), so a caller it admits may switch the ` +
+    `operating org to an org outside its own top-level org, and no aggregate records those switches.  ` +
+    `Declare one: \`aggregate AccessRecord with tenantOwned, accessRecord { }\`, with a \`policy { read AccessRecord ` +
+    `requires … }\` that names who may read it.`,
+  "loom.access-record-not-tenant-owned": (p: { name: unknown }) =>
+    `aggregate '${p.name}' is an \`accessRecord\` but not \`tenantOwned\`: the record is written in the org the caller ` +
+    `switched into, and that org is the row's tenant.  Add \`with tenantOwned\`, or drop \`accessRecord\`.`,
+  "loom.access-record-wrong-context": (p: {
+    name: unknown;
+    context: unknown;
+    registry: unknown;
+    registryContext: unknown;
+  }) =>
+    `aggregate '${p.name}' is an \`accessRecord\` in context '${p.context}', but the tenancy registry '${p.registry}' ` +
+    `is in '${p.registryContext}': the switch gate writes the record on the deployable that hosts the registry.  ` +
+    `Move '${p.name}' into '${p.registryContext}'.`,
   "loom.share-host-bypass": (p: {
     deployable: unknown;
     projection: unknown;
