@@ -3,6 +3,7 @@ import * as path from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../../_helpers/generate.js";
+import { pyFile } from "../../_helpers/python-layout.js";
 
 // ---------------------------------------------------------------------------
 // Python backend — durable-channel outbox tier (F3,
@@ -31,7 +32,7 @@ async function build() {
 describe("python durable-channel outbox", () => {
   it("schema gains the _outbox table and no saga marker column", async () => {
     const files = await build();
-    const schema = files.get("api/app/db/schema.py")!;
+    const schema = pyFile(files, "api/app/db/schema.py")!;
     expect(schema).toContain("class LoomOutboxRow(Base):");
     expect(schema).toContain('__tablename__ = "_outbox"');
     expect(schema).toContain('server_default=text("gen_random_uuid()")');
@@ -52,7 +53,7 @@ describe("python durable-channel outbox", () => {
 
   it("OutboxDispatcher records durable events; ephemeral fall through in-process", async () => {
     const files = await build();
-    const dispatch = files.get("api/app/dispatch.py")!;
+    const dispatch = pyFile(files, "api/app/dispatch.py")!;
     expect(dispatch).toContain(
       '_DURABLE_EVENT_TYPES: frozenset[str] = frozenset({"OrderPlaced", "ShipmentRequested"})',
     );
@@ -75,7 +76,7 @@ describe("python durable-channel outbox", () => {
 
   it("payload (de)serialisers round-trip durable event fields", async () => {
     const files = await build();
-    const dispatch = files.get("api/app/dispatch.py")!;
+    const dispatch = pyFile(files, "api/app/dispatch.py")!;
     expect(dispatch).toContain("def _event_to_payload(event: DomainEvent) -> dict[str, object]:");
     // The payload datetime is the RS-38 wire instant (`Codec` ruling 4).
     expect(dispatch).toContain('return {"order": event.order, "at": iso(event.at)}');
@@ -89,7 +90,7 @@ describe("python durable-channel outbox", () => {
 
   it("relay drains undispatched rows in occurred_at order, dead-lettering after max_attempts", async () => {
     const files = await build();
-    const dispatch = files.get("api/app/dispatch.py")!;
+    const dispatch = pyFile(files, "api/app/dispatch.py")!;
     expect(dispatch).toContain(
       "async def _drain_outbox(max_attempts: int, batch_size: int) -> None:",
     );
@@ -106,7 +107,7 @@ describe("python durable-channel outbox", () => {
 
   it("saga handlers claim the delivery in the consumer inbox; chained emits clear the relayed id", async () => {
     const files = await build();
-    const dispatch = files.get("api/app/dispatch.py")!;
+    const dispatch = pyFile(files, "api/app/dispatch.py")!;
     // The inbox claim runs in the handler's session before the body.
     expect(dispatch).toContain("__eid = _current_event_id.get()");
     expect(dispatch).not.toContain("last_event_id");
@@ -119,8 +120,8 @@ describe("python durable-channel outbox", () => {
 
   it("the lifespan starts + cancels the relay and the inbox purge", async () => {
     const files = await build();
-    const main = files.get("api/app/main.py")!;
-    expect(main).toContain("from app.dispatch import start_inbox_purge, start_outbox_relay");
+    const main = pyFile(files, "api/app/main.py")!;
+    expect(main).toContain("from app.host.dispatch import start_inbox_purge, start_outbox_relay");
     expect(main).toContain("_inbox_purge = start_inbox_purge()");
     expect(main).toContain("_outbox_relay = start_outbox_relay()");
     expect(main).toContain("_outbox_relay.cancel()");
@@ -143,8 +144,8 @@ describe("python durable-channel outbox", () => {
     storage pg { type: postgres }
     resource st { for: C, kind: state, use: pg }
     deployable api { platform: python contexts: [C] dataSources: [st] serves: A port: 8000 } }`;
-    const dispatch = (await generateSystemFiles(src)).get("api/app/dispatch.py")!;
+    const dispatch = pyFile(await generateSystemFiles(src), "api/app/dispatch.py")!;
     expect(dispatch).toContain("return Dispatched(");
-    expect(dispatch).toMatch(/^from app\.domain\.events import .*\bDispatched\b/m);
+    expect(dispatch).toMatch(/^from app\.\w+\.(?:contracts|domain) import .*\bDispatched\b/m);
   });
 });

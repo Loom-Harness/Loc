@@ -46,6 +46,7 @@ import { DOMAIN_NAMES } from "../../_symbols/plan.js";
 import { constructionSeededFields } from "../../construction-default.js";
 import { provColumn, provenancedFieldsOf } from "../emit/provenance.js";
 import { externHookCall, externHookModuleName } from "../extern-builder.js";
+import { authModule, eventImportLines, vExternPackage } from "../layout.js";
 import { PY, pyIdType, pyNewId } from "../py-symbols.js";
 import { renderPyExpr, renderPyNegatedGuard, renderPyType } from "../render-expr.js";
 import {
@@ -76,7 +77,7 @@ export interface OpFragment {
 }
 
 // ---------------------------------------------------------------------------
-// Aggregate emission — `app/domain/<snake(agg)>.py`.  One module per
+// Aggregate emission — `<context>/domain.py`.  One module per
 // aggregate root: part classes first (so the root's containment
 // annotations resolve without forward refs), then the root class.
 //
@@ -197,13 +198,12 @@ export function renderPyAggregate(
       ]),
     ),
   ].sort();
-  const eventImports = ["DomainEvent", ...emittedEvents];
 
   return lines(
     `"""${agg.name} aggregate.  Auto-generated."""`,
     "",
     PY_IMPORTS,
-    `from app.domain.events import ${eventImports.join(", ")}`,
+    ...eventImportLines({ domainEvent: true, events: emittedEvents }),
     "",
     "",
     body,
@@ -211,15 +211,15 @@ export function renderPyAggregate(
   );
 }
 
-const USER = pyRef("app.auth.user", "User");
+const USER = pyRef(authModule("user"), "User");
 
 /** `<agg>_extern.<op>(self, …)` — the call into the user-owned extern hook
  *  module (docs/extern.md), its module written as a marker so the
- *  `from app.domain.extern import <agg>_extern` line is derived.  That module's
+ *  `from <context>.extern import <agg>_extern` line is derived.  That module's
  *  own aggregate import is TYPE_CHECKING-only, so this never cycles. */
 function externHookRef(aggName: string, op: OperationIR): string {
   const mod = externHookModuleName(aggName);
-  return `${ref(pyFrom("app.domain.extern", mod))}${externHookCall(aggName, op).slice(mod.length)}`;
+  return `${ref(pyFrom(vExternPackage(aggName), mod))}${externHookCall(aggName, op).slice(mod.length)}`;
 }
 
 /** The provenanced fields on an entity shape (root only — provenance targets

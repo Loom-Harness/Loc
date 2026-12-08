@@ -44,6 +44,7 @@ import { validateLoomModel } from "../../src/ir/validate/validate.js";
 import { generateSystemFiles } from "../_helpers/generate.js";
 import { buildLoomModel } from "../_helpers/ir.js";
 import { parseString } from "../_helpers/parse.js";
+import { splitPyRepositories } from "../_helpers/python-layout.js";
 import {
   BACKENDS,
   type Backend,
@@ -301,7 +302,8 @@ function cell(c: Case, v: Variant): Promise<Cell> {
       .map((d) => d.code ?? "?");
     if (refused.length > 0) return { refused };
     // Through the gated helper (phases ①/④/⑦ asserted), not the orchestrator.
-    return { files: await generateSystemFiles(source) };
+    const files = await generateSystemFiles(source);
+    return { files: v.backend === "python" ? splitPyRepositories(files) : files };
   })();
   CELLS.set(key, made);
   return made;
@@ -676,7 +678,7 @@ const LEAK_DENY: Record<VariantId, Edit[]> = {
   // bypass could reach it — the hook gating it like a capability.
   python: [
     {
-      file: /app\/db\/read_scope\.py$/,
+      file: /app\/host\/read_scope\.py$/,
       after: "def _secret_scope(",
       from: "    # policy deny\n    out.append(",
       to: '    # policy deny\n    if not _bypassed("policy", ignoring):\n        out.append(',
@@ -787,7 +789,7 @@ const NOOP_GATE: Record<VariantId, Edit[]> = {
   ],
   python: [
     {
-      file: /ticket_routes\.py$/,
+      file: /\/tickets\.py$/,
       after: "def close_ticket",
       from: CLOSE_GUARD,
       to: "",
@@ -846,7 +848,7 @@ const MASK_LEAK: Record<VariantId, Edit[]> = {
   ],
   python: [
     {
-      file: /employee_routes\.py$/,
+      file: /\/employees\.py$/,
       from: "return repo.to_wire_masked(await repo.get_by_id(EmployeeId(id)))",
       to: "return repo.to_wire(await repo.get_by_id(EmployeeId(id)))",
     },

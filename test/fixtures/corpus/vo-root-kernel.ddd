@@ -34,7 +34,7 @@
 //                     (src/ir/util/reachable-types.ts); declaration order would
 //                     read `UnLocodeSchema` in its temporal dead zone (TS2448 /
 //                     TS2454) and throw at module load.
-//   python            `app/domain/value_objects.py` and `app/http/wire_models.py`
+//   python            `app/kernel/value_objects.py` and `app/platform/http/wire_models.py`
 //                     order their classes the same way; declaration order is
 //                     ruff `F821 Undefined name 'UnLocode'`.
 //   dotnet/java       free — both hoist type declarations (a C# record / Java

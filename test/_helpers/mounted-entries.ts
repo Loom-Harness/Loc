@@ -238,13 +238,17 @@ function pythonRoutes(files: ReadonlyMap<string, string>): Mounted {
     return [...files.keys()].find((p) => p === want || p.endsWith(`/${want}`));
   };
   // `from app.x import router as name` / `from app.x import name`.
-  const imported = new Map<string, { module: string; symbol: string }>();
-  for (const m of mainSrc.matchAll(/^from ([\w.]+) import ([\w, ]+)$/gm)) {
-    for (const part of m[2]!.split(",")) {
-      const [symbol, alias] = part.trim().split(/\s+as\s+/);
-      imported.set(alias ?? symbol!, { module: m[1]!, symbol: symbol! });
+  const importsOf = (src: string): Map<string, { module: string; symbol: string }> => {
+    const found = new Map<string, { module: string; symbol: string }>();
+    for (const m of src.matchAll(/^from ([\w.]+) import ([\w, ]+)$/gm)) {
+      for (const part of m[2]!.split(",")) {
+        const [symbol, alias] = part.trim().split(/\s+as\s+/);
+        found.set(alias ?? symbol!, { module: m[1]!, symbol: symbol! });
+      }
     }
-  }
+    return found;
+  };
+  const imported = importsOf(mainSrc);
   const routerRoutes = (src: string, symbol: string): { method: string; path: string }[] => {
     const decl = new RegExp(`^${symbol} = APIRouter\\(([^)]*)\\)`, "m").exec(src)?.[1];
     const pre = decl ? (/prefix="([^"]*)"/.exec(decl)?.[1] ?? "") : "";
@@ -254,12 +258,35 @@ function pythonRoutes(files: ReadonlyMap<string, string>): Mounted {
       path: joinPath(pre || "/", m[2]!),
     }));
   };
+  // An api's `router.py` mounts each aggregate router (`router.include_router(x)`)
+  // beside any `@router.<verb>` of its own, so a router's routes are followed
+  // through the routers it includes.
+  const routesOf = (
+    file: string,
+    symbol: string,
+    seen: ReadonlySet<string>,
+  ): { method: string; path: string; file: string }[] => {
+    const src = files.get(file)!;
+    const own = routerRoutes(src, symbol).map((r) => ({ ...r, file }));
+    const nested = importsOf(src);
+    for (const m of src.matchAll(
+      new RegExp(`^${symbol}\\.include_router\\((\\w+)(?:,\\s*prefix="([^"]*)")?`, "gm"),
+    )) {
+      const imp = nested.get(m[1]!);
+      const child = imp ? moduleFile(imp.module) : undefined;
+      if (!imp || !child || seen.has(`${child}#${imp.symbol}`)) continue;
+      for (const r of routesOf(child, imp.symbol, new Set([...seen, `${child}#${imp.symbol}`]))) {
+        own.push({ ...r, path: joinPath(m[2] ?? "/", r.path) });
+      }
+    }
+    return own;
+  };
   for (const m of mainSrc.matchAll(/app\.include_router\((\w+)(?:,\s*prefix="([^"]*)")?/g)) {
     const imp = imported.get(m[1]!);
     const file = imp ? moduleFile(imp.module) : undefined;
     if (!imp || !file) continue;
-    for (const r of routerRoutes(files.get(file)!, imp.symbol)) {
-      routes.push({ method: r.method, path: joinPath(m[2] ?? "/", r.path), file });
+    for (const r of routesOf(file, imp.symbol, new Set([`${file}#${imp.symbol}`]))) {
+      routes.push({ method: r.method, path: joinPath(m[2] ?? "/", r.path), file: r.file });
     }
   }
   // `@app.<verb>("<path>", …)` and the function it decorates: the embedded
@@ -400,7 +427,7 @@ const EVENT_ARMS: Record<
   dotnet: { file: /\.cs$/, arm: /: INotificationHandler<(\w+)>/g },
   java: { file: /Dispatcher\.java$/, arm: /^ {4}public void on\w*\((\w+) \w+\)/gm },
   python: {
-    file: /(^|\/)app\/dispatch\.py$/,
+    file: /(^|\/)app\/(?:host\/)?dispatch\.py$/,
     body: { start: /^ {4}async def dispatch\(self/m, end: /^ {0,4}(?:async )?def |^class /m },
     arm: /isinstance\(event, (\w+)\)/g,
   },

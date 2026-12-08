@@ -277,19 +277,20 @@ describe("finalizePyModule — framework names alias, model names stay bare", ()
     expect(out).toContain("e = CalendarDate");
   });
 
-  it("keeps the events module's own runtime names framework-side", () => {
+  it("keeps a fixed module's runtime names framework-side", () => {
     const out = finalizePyModule(
       [
         doc,
         "",
         PY_IMPORTS,
         "",
-        `a: ${pyRef("app.domain.events", "DomainEventDispatcher")}`,
-        `b: ${pyRef("app.domain.value_objects", "DomainEventDispatcher")}`,
+        `a: ${pyRef("app.platform.events", "DomainEventDispatcher")}`,
+        `b: ${pyRef("app.orders.domain", "DomainEventDispatcher")}`,
       ].join("\n"),
+      { isFixedModule: (m) => m === "app.platform.events" },
     );
     expect(out).toContain(
-      "from app.domain.events import DomainEventDispatcher as _app_domain_events_DomainEventDispatcher",
+      "from app.platform.events import DomainEventDispatcher as _app_platform_events_DomainEventDispatcher",
     );
     expect(out).toContain("b: DomainEventDispatcher");
   });

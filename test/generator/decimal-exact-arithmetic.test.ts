@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { generateCorpusCase } from "../fixtures/corpus/harness.js";
+import { generateCorpusCasePyRoles as generateCorpusCase } from "../fixtures/corpus/harness.js";
 
 // ---------------------------------------------------------------------------
 // RS-37 (M-T5.22, D-DECIMAL-EXACT-MOMENT) — `decimal` arithmetic is EXACT.

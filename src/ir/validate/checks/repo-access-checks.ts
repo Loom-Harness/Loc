@@ -24,7 +24,7 @@
 //            → CS0103.
 //   Java   — `features/jobs/Job.java`: `Technicians.get(assignTo).skills()`
 //            → "cannot find symbol".
-//   Python — `app/domain/job.py`: `Technicians.get_by_id(assign_to).skills`
+//   Python — `app/<context>/domain.py`: `Technicians.get_by_id(assign_to).skills`
 //            → NameError / F821.
 //   Phoenix— `lib/<app>/ops.ex`: `technicians.get_by_id(assign_to).skills`
 //            → "undefined variable technicians" (the ref is snake-cased into a

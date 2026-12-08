@@ -4,7 +4,7 @@
 // the query runs, never a 200-or-404 that confirms a guessed value.
 
 import { describe, expect, it } from "vitest";
-import { generateSystemFiles } from "../_helpers/index.js";
+import { generateSystemFilesPyRoles as generateSystemFiles } from "../_helpers/index.js";
 import { platformSource } from "../fixtures/corpus/backends.js";
 
 const source = (platform: string) => `

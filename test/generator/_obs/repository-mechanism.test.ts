@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { generateSystemFiles } from "../../_helpers/generate.js";
+import { generateSystemFilesPyRoles as generateSystemFiles } from "../../_helpers/generate.js";
 import { platformSource } from "../../fixtures/corpus/backends.js";
 
 // ---------------------------------------------------------------------------
@@ -70,7 +70,7 @@ describe("S5 — repository mechanism debug events", () => {
         'log("debug", "find_executed", aggregate="Order", find="findByCustomerId", rows=0 if row is None else 1)',
       );
       // the facade is imported.
-      expect(py).toContain("from app.obs.log import");
+      expect(py).toContain("from app.platform.obs.log import");
     });
   });
 

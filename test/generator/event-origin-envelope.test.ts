@@ -155,8 +155,8 @@ describe("event origin rides the outbox row and the envelope (ruling D1, item 3d
   });
 
   describe("python", () => {
-    it("app/auth/user.py: origin snapshot, origin → system principal, the delivery frame", async () => {
-      const u = get(await gen("python"), "ship_api/app/auth/user.py");
+    it("app/platform/auth/user.py: origin snapshot, origin → system principal, the delivery frame", async () => {
+      const u = get(await gen("python"), "ship_api/app/platform/auth/user.py");
       expect(u).toContain("def current_event_origin() -> dict[str, str | None] | None:");
       expect(u).toContain(
         '        "causedBy": user.caused_by if user.is_system else str(user.id),',
@@ -168,16 +168,18 @@ describe("event origin rides the outbox row and the envelope (ruling D1, item 3d
     });
 
     it("producer: the outbox row records the origin; the relay publishes inside it", async () => {
-      const d = get(await gen("python"), "sales_api/app/dispatch.py");
+      const d = get(await gen("python"), "sales_api/app/host/dispatch.py");
       expect(d).toContain(
         'payload={**_event_to_payload(event), "__origin": current_event_origin()}',
       );
       expect(d).toContain('            with event_origin_frame(payload.get("__origin")):');
-      expect(d).toContain("from app.auth.user import current_event_origin, event_origin_frame");
+      expect(d).toContain(
+        "from app.platform.auth.user import current_event_origin, event_origin_frame",
+      );
     });
 
     it("envelope carries the origin attributes; the consumer dispatches inside it", async () => {
-      const ch = get(await gen("python"), "ship_api/app/channels.py");
+      const ch = get(await gen("python"), "ship_api/app/host/channels.py");
       expect(ch).toContain('    ("tenantid", "tenant"),');
       expect(ch).toContain("    origin = current_event_origin()");
       expect(ch).toContain("                envelope[attr] = value");
@@ -186,8 +188,8 @@ describe("event origin rides the outbox row and the envelope (ruling D1, item 3d
 
     it("an auth-less deployable keeps the bare row and envelope", async () => {
       const files = await gen("python", false);
-      expect(get(files, "sales_api/app/dispatch.py")).not.toContain("__origin");
-      expect(get(files, "ship_api/app/channels.py")).not.toContain("tenantid");
+      expect(get(files, "sales_api/app/host/dispatch.py")).not.toContain("__origin");
+      expect(get(files, "ship_api/app/host/channels.py")).not.toContain("tenantid");
     });
   });
 
@@ -358,7 +360,10 @@ describe("event origin rides the outbox row and the envelope (ruling D1, item 3d
         .replaceAll("with tenantOwned, crudish", "with crudish");
 
     it("python: system_principal_for reads no tenant", async () => {
-      const u = get(await generateSystemFiles(untenanted("python")), "ship_api/app/auth/user.py");
+      const u = get(
+        await generateSystemFiles(untenanted("python")),
+        "ship_api/app/platform/auth/user.py",
+      );
       expect(u).toContain("def system_principal_for(origin: Mapping[str, object] | None) -> User:");
       expect(u).not.toContain("tenant = raw_tenant");
     });

@@ -9,6 +9,7 @@
 
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../../_helpers/generate.js";
+import { pyFile } from "../../_helpers/python-layout.js";
 
 const SRC = `
   system S {
@@ -38,9 +39,9 @@ const SRC = `
 
 async function portsFile(): Promise<string> {
   const files = await generateSystemFiles(SRC);
-  const k = [...files.keys()].find((key) => key.endsWith("app/domain/repository_ports.py"));
-  expect(k, "repository_ports.py not emitted").toBeDefined();
-  return files.get(k!)!;
+  const ports = pyFile(files, "app/domain/repository_ports.py");
+  expect(ports, "the domain module with the repository ports is not emitted").toBeDefined();
+  return ports!;
 }
 
 describe("python repository ports — id-suffixed value object import routing", () => {
@@ -50,11 +51,12 @@ describe("python repository ports — id-suffixed value object import routing", 
     expect(port).toContain(
       "async def run_find_all_by_orders_by_ref(self, r: RefId, offset: int | None = None, limit: int | None = None) -> list[Order]: ...",
     );
-    // …and imported from the module it actually lives in.
-    expect(port).toContain("from app.domain.value_objects import RefId");
+    // …and spelled from the module it actually lives in: the value object is
+    // declared beside the port, so it is named, never imported as an id.
+    expect(port).toMatch(/^class RefId\b/m);
     // The ids import must carry only the real aggregate id, not the VO.
-    const idsImport = port.split("\n").find((l) => l.startsWith("from app.domain.ids import"));
-    expect(idsImport).toBe("from app.domain.ids import OrderId");
+    const idsImport = port.split("\n").find((l) => /^from app\.\w+\.contracts import/.test(l));
+    expect(idsImport).toMatch(/^from app\.\w+\.contracts import [^\n]*\bOrderId\b/);
     expect(idsImport).not.toContain("RefId");
   });
 });

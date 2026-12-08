@@ -9,15 +9,16 @@ import fs from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../../_helpers/index.js";
+import { pyFile } from "../../_helpers/python-layout.js";
 
 const FIXTURE = fs
   .readFileSync(path.resolve(__dirname, "../../e2e/fixtures/ts-build/es-tenant-owned.ddd"), "utf8")
   .replace("platform: node", "platform: python");
 
 function file(files: Map<string, string>, suffix: string): string {
-  const hit = [...files.entries()].find(([k]) => k.endsWith(suffix));
+  const hit = pyFile(files, suffix);
   if (!hit) throw new Error(`no generated file ending in ${suffix}`);
-  return hit[1];
+  return hit;
 }
 
 const CROSS_TENANT = `system X {

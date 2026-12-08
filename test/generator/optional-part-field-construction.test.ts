@@ -32,6 +32,7 @@
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../_helpers/generate.js";
 import { nodeFile } from "../_helpers/node-layout.js";
+import { pyFile } from "../_helpers/python-layout.js";
 import { platformSource } from "../fixtures/corpus/backends.js";
 
 const SOURCE = (platform: "node" | "python") => `
@@ -93,7 +94,7 @@ describe("F-010 — an omitted optional field on a contained part", () => {
 
   it("python: the keyword-only optional param carries a `= None` default", async () => {
     const files = await generateSystemFiles(SOURCE("python"));
-    const domain = files.get("api/app/domain/note.py")!;
+    const domain = pyFile(files, "api/app/domain/note.py")!;
 
     expect(domain).toContain(
       "NoteLine._create(id=new_note_line_id(), parent_id=self._id, text=text)",
@@ -110,7 +111,7 @@ describe("F-010 — an omitted optional field on a contained part", () => {
 
   it("python: a REQUIRED field gets no default", async () => {
     const files = await generateSystemFiles(SOURCE("python"));
-    const domain = files.get("api/app/domain/note.py")!;
+    const domain = pyFile(files, "api/app/domain/note.py")!;
     expect(domain).not.toContain("text: str = None");
   });
 });

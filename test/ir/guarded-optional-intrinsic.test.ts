@@ -22,7 +22,7 @@ import { describe, expect, it } from "vitest";
 import { lowerModel } from "../../src/ir/lower/lower.js";
 import type { ExprIR } from "../../src/ir/types/loom-ir.js";
 import { allAggregates } from "../../src/ir/types/loom-ir.js";
-import { generateSystemFilesOnBackends } from "../_helpers/generate.js";
+import { generateSystemFilesOnBackendsPyRoles as generateSystemFilesOnBackends } from "../_helpers/generate.js";
 import { parseString } from "../_helpers/parse.js";
 
 /** One aggregate carrying the guarded form and its unguarded twin, on one

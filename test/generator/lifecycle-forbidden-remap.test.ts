@@ -26,7 +26,7 @@
 // on the same route.
 
 import { describe, expect, it } from "vitest";
-import { generateSystemFiles } from "../_helpers/generate.js";
+import { generateSystemFilesPyRoles as generateSystemFiles } from "../_helpers/generate.js";
 import { platformSource } from "../fixtures/corpus/backends.js";
 
 /** The ONLY guarded routes are the canonical `create` and `destroy`; `bump` is

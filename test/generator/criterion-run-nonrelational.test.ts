@@ -9,7 +9,7 @@
 // and `persistedAs: eventLog` — on python, .NET (EF Core and Dapper) and
 // elixir.  Each case asserts the handler's call AND the method it names.
 import { describe, expect, it } from "vitest";
-import { generateSystemFiles } from "../_helpers/index.js";
+import { generateSystemFilesPyRoles as generateSystemFiles } from "../_helpers/index.js";
 import { platformSource } from "../fixtures/corpus/backends.js";
 
 const src = (platform: string) => `

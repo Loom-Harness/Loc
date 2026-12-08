@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../../_helpers/generate.js";
+import { pyFile } from "../../_helpers/python-layout.js";
 
 // A `unique (...)` domain invariant derives a Postgres unique index; a breach
 // surfaces as a driver unique_violation (SQLSTATE 23505) wrapped in
@@ -24,7 +25,7 @@ const UNIQUE = `
 describe("python generator — unique_violation → 409", () => {
   it("registers an IntegrityError handler that maps SQLSTATE 23505 to 409", async () => {
     const files = await generateSystemFiles(UNIQUE);
-    const problem = files.get("api/app/http/problem.py")!;
+    const problem = pyFile(files, "api/app/http/problem.py")!;
     expect(problem, "problem.py missing").toBeTruthy();
 
     // Imports the SQLAlchemy wrapper.

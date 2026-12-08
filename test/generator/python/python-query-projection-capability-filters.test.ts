@@ -12,6 +12,7 @@
 
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../../_helpers/index.js";
+import { pyFile } from "../../_helpers/python-layout.js";
 
 const SRC = `
   system S {
@@ -80,9 +81,9 @@ async function files(): Promise<Map<string, string>> {
 
 async function routes(): Promise<string> {
   const f = await files();
-  const k = [...f.keys()].find((key) => key.endsWith("http/query_projections_routes.py"));
-  expect(k, "query_projections_routes.py not emitted").toBeDefined();
-  return f.get(k!)!;
+  const text = pyFile(f, "http/query_projections_routes.py");
+  expect(text, "query_projections_routes.py not emitted").toBeDefined();
+  return text!;
 }
 
 describe("python query-projection aggregations ride the read-scope hook", () => {
@@ -111,7 +112,7 @@ describe("python query-projection aggregations ride the read-scope hook", () => 
 
   it("the hook hosts the tenant floor and the soft-delete filter, each bypassable by its own name", async () => {
     const f = await files();
-    const scope = f.get([...f.keys()].find((k) => k.endsWith("app/db/read_scope.py"))!)!;
+    const scope = pyFile(f, "app/db/read_scope.py")!;
     expect(scope).toContain('if not _bypassed("tenantOwned", ignoring):');
     expect(scope).toContain(
       "with_loader_criteria(OrderRow, (OrderRow.tenant_id == user.operating_org), include_aliases=True)",

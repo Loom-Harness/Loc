@@ -617,9 +617,9 @@ describe("debug/sourcemap.json", () => {
     },
     {
       platform: "python",
-      file: "app/domain/order.py",
+      file: "app/orders/domain.py",
       tokens: ["customerName", "emit OrderPlaced"],
-      wholeFile: true,
+      wholeFile: false,
     },
     {
       platform: "java",
@@ -795,7 +795,7 @@ describe("debug/sourcemap.json", () => {
   }[] = [
     { platform: "node", file: "host/workflows.ts", wholeFile: false },
     { platform: "dotnet", file: "Application/Workflows/ConfirmOrderHandler.cs", wholeFile: true },
-    { platform: "python", file: "app/http/workflows_routes.py", wholeFile: false },
+    { platform: "python", file: "app/host/workflows_routes.py", wholeFile: false },
     {
       platform: "java",
       file: "application/workflows/OrdersWorkflows.java",
@@ -941,7 +941,7 @@ describe("debug/sourcemap.json", () => {
     },
     {
       platform: "python",
-      file: "app/dispatch.py",
+      file: "app/host/dispatch.py",
       construct: "Orders.notifyPlaced",
       wholeFile: false,
     },

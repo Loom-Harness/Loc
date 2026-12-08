@@ -3,6 +3,7 @@ import * as path from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../../_helpers/generate.js";
+import { pyFile } from "../../_helpers/python-layout.js";
 
 // ---------------------------------------------------------------------------
 // Python backend — criterion reads: a `criterion` body lowers to a SQLAlchemy
@@ -28,7 +29,7 @@ async function build() {
 describe("python criterion-read lowering", () => {
   it("comparison predicates lower to column expressions", async () => {
     const files = await build();
-    const repo = files.get("api/app/db/repositories/order_repository.py")!;
+    const repo = pyFile(files, "api/app/db/repositories/order_repository.py")!;
     expect(repo).toContain(
       "async def run_find_all_by_by_status(self, status: OrderStatus, offset: int | None = None, limit: int | None = None) -> list[Order]:",
     );
@@ -41,7 +42,7 @@ describe("python criterion-read lowering", () => {
 
   it("refColl.contains lowers to a correlated EXISTS on the join table", async () => {
     const files = await build();
-    const repo = files.get("api/app/db/repositories/order_repository.py")!;
+    const repo = pyFile(files, "api/app/db/repositories/order_repository.py")!;
     expect(repo).toContain(
       "select(OrderWatchersRow).where(OrderWatchersRow.order_id == OrderRow.id, OrderWatchersRow.customer_id == customer_id).exists()",
     );
@@ -49,7 +50,7 @@ describe("python criterion-read lowering", () => {
 
   it("scaffoldGet routes register before /{id} with coerced query params", async () => {
     const files = await build();
-    const routes = files.get("api/app/http/sales_api_routes.py")!;
+    const routes = pyFile(files, "api/app/http/sales_api_routes.py")!;
     expect(routes).toContain(
       '@router.get("/orders/by_status", operation_id="getOrderByStatus", responses=',
     );
@@ -70,24 +71,24 @@ describe("python criterion-read lowering", () => {
       "await dispatch_get_order_by_cheaper_than_query(session, GetOrderByCheaperThanQuery(ceiling=Decimal(ceiling)))",
     );
     // The handler reads the first match and answers 404 on a miss.
-    const handler = files.get("api/app/application/get_order_by_cheaper_than.py")!;
+    const handler = pyFile(files, "api/app/application/get_order_by_cheaper_than.py")!;
     expect(handler).toContain(
       "__x_hits = await orders.run_find_all_by_cheaper_than(ceiling, limit=1)",
     );
     expect(handler).toContain('raise AggregateNotFoundError("not_found")');
     // Registration order: the explicit-route router precedes the `/{id}` one.
-    const main = files.get("api/app/main.py")!;
-    expect(main.indexOf("app.include_router(sales_api_router")).toBeGreaterThanOrEqual(0);
-    expect(main.indexOf("app.include_router(sales_api_router")).toBeLessThan(
-      main.indexOf("app.include_router(order_router"),
+    const main = pyFile(files, "api/app/main.py")!;
+    expect(main.indexOf("app.include_router(sales_api_routes_router")).toBeGreaterThanOrEqual(0);
+    expect(main.indexOf("app.include_router(sales_api_routes_router")).toBeLessThan(
+      main.indexOf("app.include_router(sales_api_router"),
     );
   });
 
   it("the auto `all` read stays the dedicated method/route pair (no dupes)", async () => {
     const files = await build();
-    const routes = files.get("api/app/http/order_routes.py")!;
+    const routes = pyFile(files, "api/app/http/order_routes.py")!;
     expect(routes.match(/@router\.get\(""/g)?.length).toBe(1);
-    const repo = files.get("api/app/db/repositories/order_repository.py")!;
+    const repo = pyFile(files, "api/app/db/repositories/order_repository.py")!;
     expect(repo.match(/async def all\(/g)?.length).toBe(1);
   });
 });

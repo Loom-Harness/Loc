@@ -1708,7 +1708,7 @@ assignee: (claimAs(claim(payload, "assignee"), "uuid") ?? null) as Ids.TicketId 
 ```
 
 ```python
-# python — app/auth/oidc.py
+# python — app/platform/auth/oidc.py
 assignee=cast(TicketId | None, _claim_as(_claim(payload, "assignee"), "uuid")),
 ```
 
@@ -2125,7 +2125,7 @@ const { payload } = await jwtVerify(token, await getJwks(), VERIFY_OPTIONS);
 ```
 
 ```python
-# generated (FastAPI) — app/auth/oidc.py
+# generated (FastAPI) — app/platform/auth/oidc.py
 _AUDIENCE: str | None = (os.environ.get("OIDC_AUDIENCE", "")) or None
 # …
 if _AUDIENCE is None:

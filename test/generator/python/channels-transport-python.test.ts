@@ -12,6 +12,7 @@
 
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../../_helpers/index.js";
+import { pyFile } from "../../_helpers/python-layout.js";
 
 const FIXTURE = `
 system Acme {
@@ -54,7 +55,7 @@ describe("redis broker transport — python leg (M-T4.4 slice 2b)", () => {
   it("emits the transport module on both wired deployables", async () => {
     const files = await generateSystemFiles(FIXTURE);
     for (const dep of ["sales_api", "ship_api"]) {
-      const mod = files.get(`${dep}/app/channels.py`);
+      const mod = pyFile(files, `${dep}/app/channels.py`);
       expect(mod, `${dep}/app/channels.py`).toBeDefined();
       expect(mod).toContain('"channel": address,');
       expect(mod).toContain('"address": "acme.Orders.Lifecycle"');
@@ -68,10 +69,10 @@ describe("redis broker transport — python leg (M-T4.4 slice 2b)", () => {
   it("wraps make_dispatcher in the tee on both; the consumer loop only where reactors live", async () => {
     const files = await generateSystemFiles(FIXTURE);
     for (const dep of ["sales_api", "ship_api"]) {
-      const dispatch = files.get(`${dep}/app/dispatch.py`) ?? "";
+      const dispatch = pyFile(files, `${dep}/app/dispatch.py`) ?? "";
       expect(dispatch).toContain("class ChannelTeeDispatcher:");
       expect(dispatch).toContain("return PostCommitDispatcher(ChannelTeeDispatcher(");
-      const main = files.get(`${dep}/app/main.py`) ?? "";
+      const main = pyFile(files, `${dep}/app/main.py`) ?? "";
       expect(main).toContain("init_channel_transports()");
       expect(main).toContain("await close_channel_transports()");
     }
@@ -79,18 +80,18 @@ describe("redis broker transport — python leg (M-T4.4 slice 2b)", () => {
     // tee over the Noop, and no consumer loop starts.  The broadcast channel
     // also makes its events UI-observable, so the realtime tee sits inside
     // the broker tee (channels.md Part I).
-    const producerDispatch = files.get("sales_api/app/dispatch.py") ?? "";
+    const producerDispatch = pyFile(files, "sales_api/app/dispatch.py") ?? "";
     expect(producerDispatch).toContain(
       "ChannelTeeDispatcher(RealtimeDispatcher(NoopDomainEventDispatcher()))",
     );
-    expect(files.get("sales_api/app/main.py")).not.toContain("start_channel_consumers");
-    expect(files.get("sales_api/app/channels.py")).not.toContain("_run_channel_consumers");
+    expect(pyFile(files, "sales_api/app/main.py")).not.toContain("start_channel_consumers");
+    expect(pyFile(files, "sales_api/app/channels.py")).not.toContain("_run_channel_consumers");
     // shipApi hosts the Fulfil reactor: the consumer loop starts at boot and
     // dispatches into the same in-process dispatcher local reactors use.
-    expect(files.get("ship_api/app/main.py")).toContain(
+    expect(pyFile(files, "ship_api/app/main.py")).toContain(
       "_channel_consumers = await start_channel_consumers()",
     );
-    expect(files.get("ship_api/app/channels.py")).toContain(
+    expect(pyFile(files, "ship_api/app/channels.py")).toContain(
       "InProcessDispatcher(session).dispatch(event)",
     );
   });
@@ -104,8 +105,8 @@ describe("redis broker transport — python leg (M-T4.4 slice 2b)", () => {
     // therefore be awaitable and must not return until every binding is
     // subscribed.
     const files = await generateSystemFiles(FIXTURE);
-    const channels = files.get("ship_api/app/channels.py") ?? "";
-    const main = files.get("ship_api/app/main.py") ?? "";
+    const channels = pyFile(files, "ship_api/app/channels.py") ?? "";
+    const main = pyFile(files, "ship_api/app/main.py") ?? "";
 
     expect(channels).toContain('async def start_channel_consumers() -> "asyncio.Task[None]":');
     expect(main).toContain("await start_channel_consumers()");
@@ -125,7 +126,7 @@ describe("redis broker transport — python leg (M-T4.4 slice 2b)", () => {
 
   it("keeps the redis subscriber alive across a broker restart: read inside the try, back off, resubscribe", async () => {
     const files = await generateSystemFiles(FIXTURE);
-    const channels = files.get("ship_api/app/channels.py") ?? "";
+    const channels = pyFile(files, "ship_api/app/channels.py") ?? "";
     const loop = channels.slice(channels.indexOf("    _subscribed.set()"));
     // The read is guarded: its failure is logged, backed off (capped), and the
     // pub/sub connection is rebuilt and resubscribed instead of ending the task.
@@ -146,9 +147,11 @@ describe("redis broker transport — python leg (M-T4.4 slice 2b)", () => {
     const files = await generateSystemFiles(FIXTURE);
     // shipApi does NOT host Orders, yet consumes OrderPlaced via the wired
     // channel: the event dataclass + id brand + dispatch arm must all exist.
-    expect(files.get("ship_api/app/domain/events.py")).toContain("class OrderPlaced:");
-    expect(files.get("ship_api/app/domain/ids.py")).toContain('OrderId = NewType("OrderId", str)');
-    expect(files.get("ship_api/app/dispatch.py")).toContain("isinstance(event, OrderPlaced)");
+    expect(pyFile(files, "ship_api/app/domain/events.py")).toContain("class OrderPlaced:");
+    expect(pyFile(files, "ship_api/app/domain/ids.py")).toContain(
+      'OrderId = NewType("OrderId", str)',
+    );
+    expect(pyFile(files, "ship_api/app/dispatch.py")).toContain("isinstance(event, OrderPlaced)");
   });
 
   it("provisions the Valkey sidecar and injects the broker URL in compose", async () => {
@@ -173,9 +176,9 @@ system Bare {
 }
 `;
     const files = await generateSystemFiles(bare);
-    expect(files.get("api/app/channels.py")).toBeUndefined();
+    expect(pyFile(files, "api/app/channels.py")).toBeUndefined();
     expect(files.get("api/pyproject.toml")).not.toContain('"redis==');
-    expect(files.get("api/app/main.py")).not.toContain("channel");
-    expect(files.get("api/app/dispatch.py")).toBeUndefined();
+    expect(pyFile(files, "api/app/main.py")).not.toContain("channel");
+    expect(pyFile(files, "api/app/dispatch.py")).toBeUndefined();
   });
 });

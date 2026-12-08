@@ -24,6 +24,7 @@ import type { AggregateIR, ExprIR, StmtIR } from "../../src/ir/types/loom-ir.js"
 import { allAggregates } from "../../src/ir/types/loom-ir.js";
 import { generateSystemFiles, generateSystemFilesUnchecked } from "../_helpers/generate.js";
 import { buildLoomModel } from "../_helpers/index.js";
+import { pyFile } from "../_helpers/python-layout.js";
 import { platformSource } from "../fixtures/corpus/backends.js";
 
 const CTX = `
@@ -106,7 +107,7 @@ describe("`this.<member>(…)` self-calls lower to the bare-call IR", () => {
 
   it("python renders the def-site name for the explicit self-call", async () => {
     const files = await generateSystemFiles(SYSTEM("python"));
-    const src = files.get("d/app/domain/ticket.py")!;
+    const src = pyFile(files, "d/app/domain/ticket.py")!;
     expect(src).toBeDefined();
     // A `function` is PUBLIC — the routes and a workflow body call it from
     // outside the instance, and those call sites always spelt it unprefixed

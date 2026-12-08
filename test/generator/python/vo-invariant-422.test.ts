@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../../_helpers/generate.js";
+import { pyFile } from "../../_helpers/python-layout.js";
 
 // ---------------------------------------------------------------------------
 // Python backend — a value object's OWN `invariant`s are enforced at the WIRE
@@ -37,13 +38,16 @@ system Shop {
 `;
 
 async function wireModels(): Promise<string> {
-  return (await generateSystemFiles(FIXTURE)).get("d/app/http/wire_models.py")!;
+  return pyFile(await generateSystemFiles(FIXTURE), "d/app/http/wire_models.py")!;
 }
 
 describe("python VO invariant → 422 at the wire", () => {
   it("single-field VO invariants become native `Field(...)` constraints on the VO model", async () => {
     const wm = await wireModels();
     // `value > 0` on an int folds to the sound inclusive `ge=1`.
+    // The wire primitives and the value-object models sit in separate modules,
+    // each importing its own names.
+    expect(wm).toMatch(/^from pydantic import \(?[^)]*?\bBaseModel\b/m);
     expect(wm).toContain("class Quantity(BaseModel):");
     // The declared invariant's `Field(ge=1)` rides ON TOP of the `Int32`
     // annotation the type itself now carries (F11): the invariant bound and
@@ -87,7 +91,7 @@ describe("python VO invariant → 422 at the wire", () => {
         deployable d { platform: python  contexts: [C]  serves: SApi  dataSources: [cState]  port: 4000 }
       }
     `);
-    const wm = files.get("d/app/http/wire_models.py")!;
+    const wm = pyFile(files, "d/app/http/wire_models.py")!;
     // `StringConstraints`/`WithJsonSchema` ride the always-emitted `UuidStr`
     // alias (schemathesis F2); the VO-driven names stay demand-gated.
     // `Field` is now unconditional: the `Int32` alias uses it, and that alias
@@ -98,7 +102,7 @@ describe("python VO invariant → 422 at the wire", () => {
       // `BeforeValidator` joins it for the same reason — the always-emitted
       // `WireNum`/`WireInt` aliases and `Int32` all carry the F17 numeric-type
       // guard.  `Field` is not: nothing always-emitted needs it any more.
-      "from pydantic import AfterValidator, BaseModel, BeforeValidator, StringConstraints, WithJsonSchema\n",
+      "from pydantic import AfterValidator, BeforeValidator, StringConstraints, WithJsonSchema\n",
     );
     // Scoped to the VO's own class body: what this case is about is that a VO
     // with no invariants gets no per-field constraint — so that is what it

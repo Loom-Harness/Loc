@@ -151,7 +151,7 @@ describe("generated stack survives a late database (#24)", async () => {
   });
 
   it("python waits for the database before the migration transaction", () => {
-    const migrate = expectEmitted(files, "py_svc/app/db/migrate.py");
+    const migrate = expectEmitted(files, "py_svc/app/platform/db/migrate.py");
     expect(migrate).toContain(`_DB_CONNECT_MAX_ATTEMPTS = ${maxAttempts}`);
     expect(migrate).toContain("except (OSError, OperationalError, InterfaceError) as exc:");
     expect(migrate).toContain('"db_connect_retry"');

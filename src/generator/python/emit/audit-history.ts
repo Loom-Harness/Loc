@@ -7,7 +7,7 @@
 //
 // Three emitted pieces, mirroring the Hono port one-for-one:
 //
-//   1. `app/audit/history.py` — the `AuditEntry` / `AuditFieldChange` response
+//   1. `app/platform/audit/history.py` — the `AuditEntry` / `AuditFieldChange` response
 //      models and the two pure helpers.  Shape-only, so one copy serves every
 //      audited aggregate.
 //   2. A per-aggregate `_<agg>_audit_entry(row)` mapper in the routes module —
@@ -27,16 +27,17 @@ import { maskedHistoryFields, unmaskedHistoryFields } from "../../../ir/util/aud
 import { lines } from "../../../util/code-builder.js";
 import { snake } from "../../../util/naming.js";
 import { pyRef } from "../../_imports/python.js";
+import { authModule, PYM, vRoutes } from "../layout.js";
 import { pyIdType } from "../py-symbols.js";
 import { renderPyExpr } from "../render-expr.js";
 
 // What the per-aggregate mapper references, as `ref()` markers (the routes
 // module's import block derives from use).
-const AUDIT_RECORD_ROW = pyRef("app.db.audit", "AuditRecordRow");
-const AUDIT_SNAPSHOT_VALUE = pyRef("app.audit.history", "audit_snapshot_value");
-const AUDIT_VALUE_CHANGED = pyRef("app.audit.history", "audit_value_changed");
-const CURRENT_USER = pyRef("app.auth.user", "current_user");
-const ISO = pyRef("app.db.wire", "iso");
+const AUDIT_RECORD_ROW = pyRef(PYM.dbAudit, "AuditRecordRow");
+const AUDIT_SNAPSHOT_VALUE = pyRef(PYM.auditHistoryLog, "audit_snapshot_value");
+const AUDIT_VALUE_CHANGED = pyRef(PYM.auditHistoryLog, "audit_value_changed");
+const CURRENT_USER = pyRef(authModule("user"), "current_user");
+const ISO = pyRef(PYM.dbWire, "iso");
 
 /** Name of the per-aggregate row → entry mapper emitted into the routes file. */
 export function pyHistoryMapperName(agg: EnrichedAggregateIR): string {
@@ -51,10 +52,10 @@ export function pyHistoryReaderName(agg: { name: string }): string {
 
 /** The module the reader lives in — the aggregate's routes module. */
 export function pyHistoryReaderModule(agg: { name: string }): string {
-  return `app.http.${snake(agg.name)}_routes`;
+  return vRoutes(agg.name);
 }
 
-/** `app/audit/history.py` — the shared response models + pure helpers. */
+/** `app/platform/audit/history.py` — the shared response models + pure helpers. */
 export function renderPyAuditHistoryModule(): string {
   return lines(
     `"""Entity history — the read side of the \`audited\` command trail.`,
@@ -182,7 +183,7 @@ export function renderPyHistoryMapper(
 /** The `history(id)` repository query — filtered on the `(target_type,
  *  target_id)` pair the write side indexes, oldest first. */
 export function renderPyHistoryRepoMethod(agg: EnrichedAggregateIR): string {
-  const row = pyRef("app.db.audit", "AuditRecordRow");
+  const row = pyRef(PYM.dbAudit, "AuditRecordRow");
   return lines(
     `    async def history(self, id: ${pyIdType(agg.name)}) -> ${pyRef("collections.abc", "Sequence")}[${row}]:`,
     `        __stmt = (`,

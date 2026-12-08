@@ -3,6 +3,7 @@ import * as path from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../../_helpers/generate.js";
+import { pyFile } from "../../_helpers/python-layout.js";
 
 // ---------------------------------------------------------------------------
 // Python backend — criteria / retrievals (plan S11).  Criteria
@@ -25,7 +26,7 @@ async function build() {
 describe("python retrievals", () => {
   it("emits run_<name> with inlined criterion predicate, sort, offset/limit", async () => {
     const files = await build();
-    const repo = files.get("api/app/db/repositories/order_repository.py")!;
+    const repo = pyFile(files, "api/app/db/repositories/order_repository.py")!;
     expect(repo).toContain(
       "async def run_by_status_sorted(self, s: OrderStatus, offset: int | None = None, limit: int | None = None) -> list[Order]:",
     );

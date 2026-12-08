@@ -3,6 +3,7 @@ import * as path from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../../_helpers/generate.js";
+import { pyFile } from "../../_helpers/python-layout.js";
 
 // ---------------------------------------------------------------------------
 // Python backend — migrations (plan S9): MigrationsIR → breakpoint-
@@ -43,7 +44,7 @@ describe("python migrations", () => {
 
   it("ships the tracked boot-time runner wired into the lifespan", async () => {
     const files = await build();
-    const migrate = files.get("api/app/db/migrate.py")!;
+    const migrate = pyFile(files, "api/app/db/migrate.py")!;
     // One tracking table per chain, in the chain's schema, chains in manifest order.
     expect(migrate).toContain('f"CREATE TABLE IF NOT EXISTS {ledger} ("');
     expect(migrate).toContain("return f'\"{quoted}\"._migrations'");
@@ -52,7 +53,7 @@ describe("python migrations", () => {
     });
     expect(migrate).toContain("split(_BREAKPOINT)");
     expect(migrate).toContain('if __name__ == "__main__":');
-    const main = files.get("api/app/main.py")!;
+    const main = pyFile(files, "api/app/main.py")!;
     expect(main).toContain("await run_migrations()");
     expect(main).toContain("lifespan=lifespan");
     const docker = files.get("api/Dockerfile")!;
@@ -61,7 +62,7 @@ describe("python migrations", () => {
 
   it("SQLAlchemy models live where the DDL puts them (schema-qualified, uuid ids)", async () => {
     const files = await build();
-    const schema = files.get("api/app/db/schema.py")!;
+    const schema = pyFile(files, "api/app/db/schema.py")!;
     expect(schema).toContain('{"schema": "sales"},');
     expect(schema).toContain(
       "id: Mapped[str] = mapped_column(Uuid(as_uuid=False), primary_key=True)",

@@ -24,7 +24,7 @@ diagnostic requires the channel.
 - **The mechanism is one early return.** `deriveEventSubscriptions` opens with
   `if (!channels || channels.length === 0) return []`
   (`src/ir/enrich/enrichments.ts:1303`) and then keeps only events some channel
-  `carries:`, so python emits no `app/dispatch.py` at all and java/.NET/elixir
+  `carries:`, so python emits no `app/host/dispatch.py` at all and java/.NET/elixir
   emit no fold, while `src/generator/typescript/emit/routes.ts` folds off the
   projection directly. The divergence is not a considered position on four
   backends; it is a guard nobody revisited.

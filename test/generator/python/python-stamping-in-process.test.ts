@@ -14,6 +14,7 @@
 
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../../_helpers/generate.js";
+import { pyClass, pyFile } from "../../_helpers/python-layout.js";
 
 const SRC = `
 system W {
@@ -77,11 +78,11 @@ system W {
 }
 `;
 
-const IMPORT = "from app.auth.user import current_user as ambient_principal";
+const IMPORT = "from app.platform.auth.user import current_user as ambient_principal";
 
 describe("python — lifecycle stamps on in-process saves", () => {
   it("a workflow-created aggregate takes the create stamp before its save", async () => {
-    const wf = (await generateSystemFiles(SRC)).get("api/app/http/workflows_routes.py")!;
+    const wf = pyFile(await generateSystemFiles(SRC), "api/app/http/workflows_routes.py")!;
     expect(wf).toContain(
       [
         "        t = Ticket.create(subject=subject, priority=priority)",
@@ -101,7 +102,7 @@ describe("python — lifecycle stamps on in-process saves", () => {
   });
 
   it("a workflow-loaded aggregate takes the update stamp before its save", async () => {
-    const wf = (await generateSystemFiles(SRC)).get("api/app/http/workflows_routes.py")!;
+    const wf = pyFile(await generateSystemFiles(SRC), "api/app/http/workflows_routes.py")!;
     expect(wf).toContain(
       [
         "        t.escalate()",
@@ -113,7 +114,7 @@ describe("python — lifecycle stamps on in-process saves", () => {
   });
 
   it("an explicit command handler stamps its loaded aggregate", async () => {
-    const h = (await generateSystemFiles(SRC)).get("api/app/application/escalate_cmd.py")!;
+    const h = pyFile(await generateSystemFiles(SRC), "api/app/application/escalate_cmd.py")!;
     expect(h).toContain(
       [
         "    if (__principal := ambient_principal()) is not None:",
@@ -125,7 +126,7 @@ describe("python — lifecycle stamps on in-process saves", () => {
   });
 
   it("an event reactor stamps a created aggregate; a principal-free stamp needs no principal", async () => {
-    const d = (await generateSystemFiles(SRC)).get("api/app/dispatch.py")!;
+    const d = pyFile(await generateSystemFiles(SRC), "api/app/dispatch.py")!;
     expect(d).toContain(
       [
         '    n = Note.create(body="escalated")',
@@ -143,7 +144,7 @@ describe("python — lifecycle stamps on in-process saves", () => {
   // fresh row still reads updated_at / updated_by == the creator.
   it("the create stamp applies the onCreate rules only", async () => {
     const files = await generateSystemFiles(SRC);
-    const ticket = files.get("api/app/domain/ticket.py")!;
+    const ticket = pyFile(files, "api/app/domain/ticket.py")!;
     expect(ticket).toContain(
       [
         "    def _stamp_on_create(self, current_user: User) -> None:",
@@ -160,10 +161,10 @@ describe("python — lifecycle stamps on in-process saves", () => {
     );
     // An aggregate whose only stamp is `onUpdate` has no create stamp: its
     // inserts are not stamped.
-    const pin = files.get("api/app/domain/pin.py")!;
+    const pin = pyClass(pyFile(files, "api/app/domain/pin.py")!, "Pin");
     expect(pin).not.toContain("_stamp_on_create");
     expect(pin).toContain("    def _stamp_on_update(self) -> None:");
-    const dispatch = files.get("api/app/dispatch.py")!;
+    const dispatch = pyFile(files, "api/app/dispatch.py")!;
     expect(dispatch).not.toContain("p._stamp_on_create()");
     expect(dispatch).toContain("    await pins.save(p)");
   });

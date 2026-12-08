@@ -1,6 +1,6 @@
 import { wireFixedDetail } from "../../../ir/util/wire-policy.js";
 // ---------------------------------------------------------------------------
-// `app/domain/errors.py` — the domain error taxonomy every layer maps
+// `app/kernel/errors.py` — the domain error taxonomy every layer maps
 // onto HTTP statuses (DomainError → 422 per RS-15, AggregateNotFoundError → 404,
 // ForbiddenError → 403, DisallowedError → 409).  Mirrors the TS
 // `domain/errors.ts`.
@@ -17,7 +17,7 @@ export function errorsPy(
   hasSavePrecondition = false,
 ): string {
   // M-T5.1 — a value object's invariant refused a value.  A DomainError, so
-  // every existing handler still classifies it; `app/http/problem.py`
+  // every existing handler still classifies it; `app/platform/http/problem.py`
   // answers it with the domain-floor status plus one RFC 7807 errors[] entry.
   const valueObjectInvariantError = hasValueObjectInvariant
     ? `

@@ -17,6 +17,7 @@
 
 import { describe, expect, it } from "vitest";
 import { generateSystemFilesOnBackends } from "../_helpers/index.js";
+import { pyFile, pyPaths } from "../_helpers/python-layout.js";
 
 const SRC = `
 system Multi {
@@ -58,7 +59,8 @@ async function files(): Promise<Map<string, string>> {
 /** The one emitted file whose path ends with `suffix`. */
 async function file(suffix: string): Promise<string> {
   const all = await files();
-  const hits = [...all.keys()].filter((p) => p.endsWith(suffix));
+  const py = suffix.endsWith(".py") ? pyPaths(all, suffix) : [];
+  const hits = py.length > 0 ? py : [...all.keys()].filter((p) => p.endsWith(suffix));
   expect(hits, `expected exactly one emitted path ending in ${suffix}`).toHaveLength(1);
   return all.get(hits[0]!)!;
 }
@@ -94,7 +96,7 @@ describe("a missing tenancy claim refuses the write (F-018)", () => {
     expect(src).toContain("def _stamp_on_create(self, current_user: User) -> None:");
     expect(src).toContain("if not current_user.operating_org:");
     expect(src).toContain("raise ForbiddenError(");
-    expect(src).toContain("from app.domain.errors import ForbiddenError");
+    expect(src).toContain("from app.kernel.errors import ForbiddenError");
     expect(src.indexOf("raise ForbiddenError(")).toBeLessThan(
       src.indexOf("self._tenant_id = current_user.operating_org"),
     );
@@ -154,7 +156,9 @@ describe("a missing tenancy claim refuses the write (F-018)", () => {
     // Org is the registry: it carries no tenant stamp at all, so a claim-less
     // principal must still be able to create one.  That is the bootstrap.
     const all = await files();
-    const orgDomain = all.get([...all.keys()].find((p) => p.endsWith("app/domain/org.py"))!)!;
+    const orgDomain = pyFile(all, "app/domain/org.py")!
+      .split(/^class /m)
+      .find((c) => c.startsWith("Org"))!;
     expect(orgDomain).not.toContain("ForbiddenError");
   });
 });

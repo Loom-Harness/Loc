@@ -6,6 +6,7 @@
 
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../../_helpers/generate.js";
+import { pyFile } from "../../_helpers/python-layout.js";
 
 const SRC = `
   system S {
@@ -29,9 +30,9 @@ async function files(): Promise<Map<string, string>> {
 }
 
 function get(map: Map<string, string>, suffix: string): string {
-  const k = [...map.keys()].find((key) => key.endsWith(suffix));
-  expect(k, `${suffix} not emitted`).toBeDefined();
-  return map.get(k!)!;
+  const f = pyFile(map, suffix);
+  expect(f, `${suffix} not emitted`).toBeDefined();
+  return f!;
 }
 
 describe("python repository ports (audit S7)", () => {

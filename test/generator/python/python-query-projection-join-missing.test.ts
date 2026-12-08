@@ -25,6 +25,7 @@
 
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../../_helpers/generate.js";
+import { pyFile, pyHas } from "../../_helpers/python-layout.js";
 
 // `Customer` is softDeletable, so the join target can genuinely vanish from
 // the bulk load while the `Order` rows referencing it stay readable.
@@ -78,9 +79,11 @@ let cached: string | undefined;
 async function routes(): Promise<string> {
   if (cached) return cached;
   const files = await generateSystemFiles(SRC);
-  const key = [...files.keys()].find((k) => k.endsWith("http/query_projections_routes.py"));
+  const key = pyHas(files, "http/query_projections_routes.py")
+    ? "http/query_projections_routes.py"
+    : undefined;
   expect(key, "query_projections_routes.py not emitted").toBeDefined();
-  cached = files.get(key!)!;
+  cached = pyFile(files, key!)!;
   return cached;
 }
 

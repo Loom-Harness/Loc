@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../../_helpers/index.js";
+import { pyFile } from "../../_helpers/python-layout.js";
 
 // ---------------------------------------------------------------------------
 // M-T6.45 (numeric-types audit F8) — generator-level witness that the
@@ -45,7 +46,7 @@ system Demo {
 
 async function domainModule(): Promise<string> {
   const files = await generateSystemFiles(SRC);
-  const found = [...files.entries()].find(([k]) => /domain\/ticket\.py$/i.test(k))?.[1];
+  const found = pyFile(files, "app/domain/ticket.py");
   if (!found) throw new Error("domain/ticket.py not emitted");
   return found;
 }
