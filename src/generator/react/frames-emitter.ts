@@ -38,7 +38,7 @@ export function walkFrames(
   for (const c of topLevelComponents) userComponents.set(c.name, c.params);
   for (const c of ui.components) userComponents.set(c.name, c.params);
   const walked: WalkedFrame[] = [];
-  for (const frame of ui.frames) {
+  for (const frame of ui.frames ?? []) {
     if (!frame.markup) continue;
     walked.push(walkFrame(ui, frame, frame.markup, pack, userComponents, i18nEnabled));
   }

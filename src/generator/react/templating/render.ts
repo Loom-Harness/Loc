@@ -124,18 +124,21 @@ export function renderAppShell(
   return pack.render("app-shell", {
     hasRealtimeHandlers,
     ...vm,
-    // App.tsx imports `RouterLink` under a ui frame only when something in it
-    // renders one: the default not-found page, or a link in the frame markup.
-    uiFrame: uiFrame && {
-      ...uiFrame,
-      usesRouterLink:
-        !uiFrame.notFoundJsx ||
+    // The ui's frame, flattened so the template reads defined values only.
+    // App.tsx imports `RouterLink` under a frame only when something renders
+    // one: the default not-found page, or a link in the frames' markup.
+    hasUiFrame: uiFrame !== undefined,
+    uiFrameJsx: uiFrame?.jsx ?? "",
+    uiFrameNotFoundJsx: uiFrame?.notFoundJsx ?? "",
+    uiFrameUsesNavigate: uiFrame?.usesNavigate ?? false,
+    uiFrameUsesRouterLink:
+      uiFrame !== undefined &&
+      (!uiFrame.notFoundJsx ||
         [
           uiFrame.jsx,
           uiFrame.notFoundJsx,
           ...(namedLayouts ?? []).map((l) => l.frameJsx ?? ""),
-        ].some((j) => j.includes("<RouterLink")),
-    },
+        ].some((j) => j.includes("<RouterLink"))),
     anyLayoutUsesNavigate: vm.anyLayoutUsesNavigate || (uiFrame?.usesNavigate ?? false),
     routerPackage: ROUTER_PACKAGE,
   });

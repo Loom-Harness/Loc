@@ -12,7 +12,7 @@ import type { FrameIR, PageIR, UiIR } from "../types/loom-ir.js";
 export function frameOfPage(ui: UiIR, page: Pick<PageIR, "area">): FrameIR | undefined {
   const area = page.area ?? [];
   let best: FrameIR | undefined;
-  for (const frame of ui.frames) {
+  for (const frame of ui.frames ?? []) {
     if (frame.area.length > area.length) continue;
     if (!frame.area.every((seg, i) => area[i] === seg)) continue;
     if (!best || frame.area.length > best.area.length) best = frame;

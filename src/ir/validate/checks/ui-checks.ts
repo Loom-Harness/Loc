@@ -322,7 +322,7 @@ export function validateUiBodies(loom: EnrichedLoomModel, diags: LoomDiagnostic[
       }
       // A frame's markup is checked like a component body: the same primitives,
       // the same argument vocabulary.
-      for (const frame of ui.frames) {
+      for (const frame of ui.frames ?? []) {
         if (!frame.markup) continue;
         const host: ComponentIR = {
           name: "frame",

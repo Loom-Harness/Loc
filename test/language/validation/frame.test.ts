@@ -86,7 +86,7 @@ describe("frame: — lowering", () => {
         area Reports { page R { route: "/r"  body: Text { "r" } } }`),
     );
     const ui = toLoomModel(doc).systems[0]!.uis[0]!;
-    expect(ui.frames.map((f) => [f.area, f.markup !== undefined])).toEqual([
+    expect(ui.frames!.map((f) => [f.area, f.markup !== undefined])).toEqual([
       [[], true],
       [["kiosk"], false],
     ]);
@@ -96,7 +96,7 @@ describe("frame: — lowering", () => {
   });
   it("labels a NavLink by the page's constant title and links it to the page's route", async () => {
     const doc = await parseValid(sys(`${HOME} frame: Frame { nav: Nav { NavLink { Home() } } }`));
-    const frame = toLoomModel(doc).systems[0]!.uis[0]!.frames[0]!.markup as ExprIR & {
+    const frame = toLoomModel(doc).systems[0]!.uis[0]!.frames![0]!.markup as ExprIR & {
       kind: "call";
     };
     const nav = frame.args[0] as ExprIR & { kind: "call" };

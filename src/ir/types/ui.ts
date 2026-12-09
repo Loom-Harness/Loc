@@ -61,7 +61,7 @@ export interface UiIR {
   /** `frame:` clauses — the ui's own (`area: []`) and each area's.  Empty when
    *  the ui declares none; which frame wraps a page is `frameOfPage`
    *  (`src/ir/plan/page-frame.ts`). */
-  frames: FrameIR[];
+  frames?: FrameIR[];
 }
 
 /** One `frame:` clause.  `area` is the snake-cased path of the declaring area

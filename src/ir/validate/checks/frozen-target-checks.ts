@@ -60,7 +60,7 @@ export const POST_FREEZE_ROWS: Readonly<Record<PostFreezeConstruct, PostFreezeRo
     label: "`frame:` and the `Frame` / `Nav` / `NavSection` / `NavLink` primitives",
     ui: (ui) => {
       const uses: ConstructUse[] = [];
-      if (ui.frames.length > 0) {
+      if ((ui.frames ?? []).length > 0) {
         uses.push({ what: `ui '${ui.name}' (its \`frame:\`)`, source: ui.name, origin: undefined });
       }
       const bodies = [

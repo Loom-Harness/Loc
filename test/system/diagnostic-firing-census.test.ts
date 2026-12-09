@@ -2748,6 +2748,10 @@ system P {
   // screen.  Anything else used to validate clean and then kill
   // `generate system` from `renderExpectStmt` (audit 2026-09-03 F6); a plain
   // string literal is the smallest receiver that can never be a locator.
+  "loom.link-arg-type": uiMembers(
+    'page P(n: int) { route: "/p/:n"  body: Anchor { "x", to: P("a") } }',
+  ),
+  "loom.link-args": uiMembers('page P(n: int) { route: "/p/:n"  body: Anchor { "x", to: P() } }'),
   "loom.link-navlink-label": uiMembers(
     'page P { route: "/p"  title: "P" + "x"  body: Nav { NavLink { P() } } }',
   ),
@@ -2757,10 +2761,6 @@ system P {
   "loom.link-navlink-target": uiMembers(
     'page P { route: "/p"  title: "P"  body: Nav { NavLink { label: "x" } } }',
   ),
-  "loom.link-arg-type": uiMembers(
-    'page P(n: int) { route: "/p/:n"  body: Anchor { "x", to: P("a") } }',
-  ),
-  "loom.link-args": uiMembers('page P(n: int) { route: "/p/:n"  body: Anchor { "x", to: P() } }'),
   "loom.link-no-route": uiMembers('page P { body: Anchor { "x", to: P() } }'),
   "loom.link-params-undeclared": uiMembers(
     'page P { route: "/p/:n"  body: Anchor { "x", to: P() } }',
