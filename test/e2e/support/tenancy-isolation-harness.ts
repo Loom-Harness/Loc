@@ -962,7 +962,9 @@ export async function assertShareable(base: string): Promise<void> {
     expect(r.status, r.text).toBe(200);
     return rows<{ category: string }>(r.json).map((x) => x.category);
   };
-  expect(await folded(sharer)).toEqual([tools]);
+  // The fold is a durable listener, delivered from the outbox by the relay: the
+  // owner's row appears once the relay drains it, then A.B's own stays empty.
+  await expect.poll(() => folded(sharer), { timeout: 20_000, interval: 250 }).toEqual([tools]);
   expect(await folded(mgr(orgAB))).toEqual([]);
 
   // (7) No re-share: A.B writes the row through its write share, but the row

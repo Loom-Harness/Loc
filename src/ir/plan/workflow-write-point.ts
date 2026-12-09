@@ -89,11 +89,14 @@ const WRITES = new Set<WritePointStep["kind"]>([
 
 /** The write point of the workflow's command body.  `ctx` is its owning
  *  context; `sys` resolves a `held` transaction's level from the context's
- *  state dataSource (without it only the workflow's own level is known). */
+ *  state dataSource (without it only the workflow's own level is known).
+ *  `durable` is the deployable's durable event set (`ChannelPlan.hostedDurable`);
+ *  absent, the context's own durable channels decide the capture. */
 export function workflowWritePoint(
   wf: WorkflowIR,
   ctx: BoundedContextIR,
   sys?: SystemIR,
+  durable?: ReadonlySet<string>,
 ): WritePoint {
   if (workflowRunsInTransaction(wf, ctx)) {
     const level = bodyIsolation({ kind: "workflow", wf }, ctx, sys).level;
@@ -101,11 +104,11 @@ export function workflowWritePoint(
       transaction: "held",
       ...(level === undefined ? {} : { level }),
       stages: false,
-      steps: postBodySteps(wf, ctx, true),
+      steps: postBodySteps(wf, ctx, true, durable),
     };
   }
   const stages = bodyWritesBeforeEnd(wf);
-  const after = postBodySteps(wf, ctx, true);
+  const after = postBodySteps(wf, ctx, true, durable);
   const writes = stages || after.some((st) => WRITES.has(st.kind));
   const steps: WritePointStep[] = [
     ...(stages ? [{ kind: "staged-writes" as const }] : []),

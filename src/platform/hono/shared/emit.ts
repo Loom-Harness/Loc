@@ -14,13 +14,13 @@ import {
   bodyIsolation,
   channelPlan,
   deployableNeedsInbox,
-  hasDurableEvents,
   type MembershipRolePlan,
   membershipAdmitsSwitch,
   membershipRole,
   membershipRoleExemptRoutes,
   polymorphicReadMasked,
   QUERY_PARAM_MISMATCH_MESSAGES,
+  raisesDurableEvents,
   routedPolymorphicRead,
 } from "../../../ir/plan/index.js";
 import { principalCopy, systemPrincipalIdValue } from "../../../ir/plan/principal-copy.js";
@@ -1272,8 +1272,9 @@ export function generateTypeScriptForContexts(
           (ev) => [ev, deliveryRows(chPlan, contexts, system.sys, ev)] as const,
         ),
   );
-  // Some hosted channel is durable: the deployable maps the outbox table.
-  const durableEvents = hasDurableEvents(merged);
+  // Some hosted event is durable (a hosted channel carries it, or a listener
+  // consumes it): the deployable maps the outbox table.
+  const durableEvents = chPlan.hostedDurable.size > 0;
   const mikroShapeOf = (agg: import("../../../ir/types/loom-ir.js").EnrichedAggregateIR) =>
     effectiveSavingShape(agg, resolveDataSource(agg));
   if (usingMikro) {
@@ -1426,6 +1427,7 @@ export function generateTypeScriptForContexts(
       system.sys,
       sentRecords,
       delivery,
+      chPlan.hostedDurable,
     );
     out.set(NODE_FILES.workflows, workflowsContent);
     if (sourcemap && workflowOpFragments) {
@@ -1729,14 +1731,20 @@ export function generateTypeScriptForContexts(
           // whole tree into one jsonb blob; `shape: embedded` folds only the
           // containments into jsonb columns.
           agg.persistedAs === "eventLog"
-          ? renderMikroEventSourcedRepository(agg, repo, ctx)
+          ? renderMikroEventSourcedRepository(agg, repo, ctx, raisesDurableEvents(ctx, chPlan))
           : shape === "document"
             ? renderMikroDocumentRepository(agg, repo, ctx)
             : shape === "embedded"
               ? renderMikroEmbeddedRepository(agg, repo, ctx)
               : renderMikroRepository(agg, repo, ctx, foreignProbesFor(agg, ctx))
         : agg.persistedAs === "eventLog"
-          ? buildEventSourcedRepositoryFile(agg, repo, ctx, emitTrace)
+          ? buildEventSourcedRepositoryFile(
+              agg,
+              repo,
+              ctx,
+              emitTrace,
+              raisesDurableEvents(ctx, chPlan),
+            )
           : shape === "document"
             ? buildDocumentRepositoryFile(agg, repo, ctx, emitTrace)
             : shape === "embedded"
@@ -2936,43 +2944,53 @@ function renderProjectBootTs(cfg: ProjectEntryConfig): string {
   // The dispatcher `createApp` gets on the request path — the isolating twin
   // when there are reactors to isolate, else the shared instance.
   const requestEventsVar = withInProcess ? "requestEvents" : "inProcessEvents";
+  // The shared instance is declared only where something reads it: the
+  // request path without a twin, the broker consumers, the timers, or the
+  // mikroorm relay (the drizzle relay builds its own chain per handle).
+  const readsInProcessEvents =
+    !withInProcess || hasChannelConsumers || hasTimers || (outboxRelay && usingMikro);
   const wiring = !needsDispatcher
     ? "const app = createApp(db);\n"
     : `${
         outboxRelay
-          ? `// Transactional outbox (docs/channels.md): durable events
-// (channels with retention: log | work) are recorded in ${RUNTIME_TABLES.outbox} by
-// the app's dispatcher; the relay drains them through the in-process
-// dispatcher at-least-once.  Consumers must tolerate redelivery.
+          ? `// Transactional outbox (docs/channels.md): durable events (carried by a
+// channel with retention: log | work, or consumed by an in-process listener)
+// are recorded in ${RUNTIME_TABLES.outbox} by the app's dispatcher; the relay
+// drains them through the in-process dispatcher at-least-once.  Consumers
+// must tolerate redelivery.
 `
           : `// In-process event dispatcher — shared with the timer scheduler
 // (scheduling.md): tick events dispatch through the same routing sagas use.
 `
-      }const inProcessEvents = ${
+      }${readsInProcessEvents ? "const inProcessEvents = " : ""}${
+        !readsInProcessEvents
+          ? ""
+          : withInProcess
+            ? hasRealtime
+              ? `${T.realtimeTee}(${folding(`${T.createInProcessDispatcher}(db)`)})`
+              : folding(`${T.createInProcessDispatcher}(db)`)
+            : hasRealtime
+              ? `${T.realtimeTee}(${folding(`${T.NoopDomainEventDispatcher}`)})`
+              : folding(`${T.NoopDomainEventDispatcher}`)
+      }${readsInProcessEvents ? ";\n" : ""}${
         withInProcess
-          ? hasRealtime
-            ? `${T.realtimeTee}(${folding(`${T.createInProcessDispatcher}(db)`)})`
-            : folding(`${T.createInProcessDispatcher}(db)`)
-          : hasRealtime
-            ? `${T.realtimeTee}(${folding(`${T.NoopDomainEventDispatcher}`)})`
-            : folding(`${T.NoopDomainEventDispatcher}`)
-      };
-${
-  withInProcess
-    ? `// The request path's twin (workflow.md § Reactor failures): its reactors
+          ? `// The request path's twin (workflow.md § Reactor failures): its reactors
 // run after the command committed, so a reactor failure is retried, then
-// logged \`reactor_failed\` — it never fails the committed command.  The
-// instance above keeps throwing: the relay / consumers / scheduler retry on it.
+// logged \`reactor_failed\` — it never fails the committed command.  ${
+              readsInProcessEvents
+                ? "The\n// instance above keeps throwing: the relay / consumers / scheduler retry on it."
+                : "The\n// relay's own chain keeps throwing, so the relay retries on it."
+            }
 const requestEvents = ${
-        hasRealtime
-          ? `${T.realtimeTee}(${folding(`${T.createInProcessDispatcher}(db, { isolateReactorFailures: true })`)})`
-          : folding(`${T.createInProcessDispatcher}(db, { isolateReactorFailures: true })`)
-      };
+              hasRealtime
+                ? `${T.realtimeTee}(${folding(`${T.createInProcessDispatcher}(db, { isolateReactorFailures: true })`)})`
+                : folding(`${T.createInProcessDispatcher}(db, { isolateReactorFailures: true })`)
+            };
 `
-    : ""
-}${
-  hasChannels
-    ? `// Broker transport (channels.md): one shared connection set per
+          : ""
+      }${
+        hasChannels
+          ? `// Broker transport (channels.md): one shared connection set per
 // CHANNEL_*_URL.  The publish tee routes broker-bound events to the
 // broker (co-located consumers receive them via the subscription, not a
 // local shortcut); the consumer loop feeds received envelopes into the same
@@ -2984,8 +3002,8 @@ const channelTransports = ${T.createChannelTransports}(
   opts.channelTransport ?? (inProcessBroker && (() => inProcessBroker)),
 );
 `
-    : ""
-}const app = ${
+          : ""
+      }const app = ${
         hasChannels
           ? `createApp(db, ${T.channelPublishTee}(channelTransports, ${
               outboxRelay

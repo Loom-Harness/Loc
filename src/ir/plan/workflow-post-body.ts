@@ -105,6 +105,7 @@ export function postBodySteps(
   wf: WorkflowIR,
   ctx: BoundedContextIR,
   inTx: boolean,
+  durable?: ReadonlySet<string>,
 ): PostBodyStep[] {
   const entry = commandCreateEntryResult(wf) !== undefined;
   const steps: PostBodyStep[] = [];
@@ -114,7 +115,7 @@ export function postBodySteps(
   if (commandCreateCorrelationParam(wf)) steps.push({ kind: "state-row-save" });
   const prov = provenancedExitSaves(wf, ctx);
   if (prov.length > 0) steps.push({ kind: "provenance-flush", saves: prov });
-  if (inTx && workflowEmitsDurable(wf, ctx)) steps.push({ kind: "durable-capture" });
+  if (inTx && workflowEmitsDurable(wf, ctx, durable)) steps.push({ kind: "durable-capture" });
   if (commandCreateResult(wf)) steps.push({ kind: "result", entry });
   if (inTx) steps.push({ kind: "commit", entry });
   if (inTx) steps.push({ kind: "aggregate-events-flush", entry });

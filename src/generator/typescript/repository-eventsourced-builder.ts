@@ -76,6 +76,9 @@ export function buildEventSourcedRepositoryFile(
   repo: RepositoryIR | undefined,
   ctx: EnrichedBoundedContextIR,
   _emitTrace = false,
+  /** The deployable delivers an event of this context through the outbox
+   *  (`raisesDurableEvents`); absent → the context's own durable channels. */
+  durableOverride?: boolean,
 ): string {
   const idVar = `${TT.Ids}.${agg.name}Id`;
   // The single per-context event log (event-log-architecture.md); this
@@ -101,7 +104,7 @@ export function buildEventSourcedRepositoryFile(
   // With a durable channel in the context, the append and the outbox capture
   // share one transaction.  The capture runs in the STREAM's tenant frame, as
   // the dispatch does, so the outbox envelope carries the stream's tenant.
-  const durable = hasDurableEvents(ctx);
+  const durable = durableOverride ?? hasDurableEvents(ctx);
   const recordCall = "this.events.recordDurable?.(pending, tx)";
   const captureCall = tenancy
     ? `((origin?.tenant ?? null) === aggregate.tenantId ? ${recordCall} : ${T.runAsEventOrigin}({ tenant: aggregate.tenantId, causedBy: origin?.causedBy ?? null }, async () => ${recordCall}))`

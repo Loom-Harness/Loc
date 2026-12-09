@@ -70,7 +70,9 @@ describe("reactor binds the system principal (ruling D1)", () => {
     const files = await generateSystemFiles(system("node", GATE));
     const wf = files.get("api/host/workflows.ts") ?? "";
     expect(wf).toContain("  const currentUser = systemPrincipal();");
-    expect(wf).toContain('import { systemPrincipal } from "../platform/auth/middleware";');
+    expect(wf).toMatch(
+      /import \{[^}]*\bsystemPrincipal\b[^}]*\} from "\.\.\/platform\/auth\/middleware";/,
+    );
     expect(wf).toContain("(currentUser.isSystem === true) ||");
     const mw = files.get("api/platform/auth/middleware.ts") ?? "";
     expect(mw).toContain("export function systemPrincipal(): User {");

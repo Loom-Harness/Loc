@@ -156,15 +156,23 @@ function heldAt(level: IsolationLevel | undefined): BodyIsolation {
 /** True when the workflow's command body runs in a transaction AND emits a
  *  durable event type, so the transaction must capture those events' outbox
  *  rows before it commits. */
-export function workflowCapturesDurableEmits(wf: WorkflowIR, ctx: BoundedContextIR): boolean {
-  return workflowRunsInTransaction(wf, ctx) && workflowEmitsDurable(wf, ctx);
+export function workflowCapturesDurableEmits(
+  wf: WorkflowIR,
+  ctx: BoundedContextIR,
+  durable: ReadonlySet<string> = durableEventTypes(ctx),
+): boolean {
+  return workflowRunsInTransaction(wf, ctx) && workflowEmitsDurable(wf, ctx, durable);
 }
 
-/** True when the workflow's command body emits a durable event type (one a
- *  `retention: log | work` channel carries), whose outbox row is owed with
- *  the body's writes. */
-export function workflowEmitsDurable(wf: WorkflowIR, ctx: BoundedContextIR): boolean {
-  const durable = durableEventTypes(ctx);
+/** True when the workflow's command body emits a durable event type, whose
+ *  outbox row is owed with the body's writes.  `durable` is the deployable's
+ *  durable set (`ChannelPlan.hostedDurable`); absent, the event types the
+ *  context's own `retention: log | work` channels carry. */
+export function workflowEmitsDurable(
+  wf: WorkflowIR,
+  ctx: BoundedContextIR,
+  durable: ReadonlySet<string> = durableEventTypes(ctx),
+): boolean {
   return workflowEmits(wf.statements).some((st) => durable.has(st.eventName));
 }
 

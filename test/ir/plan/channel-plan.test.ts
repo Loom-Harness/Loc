@@ -3,7 +3,12 @@
 // unbound ephemeral one on the producer.
 
 import { describe, expect, it } from "vitest";
-import { channelPlan, deliversLocally, eventRoute } from "../../../src/ir/plan/index.js";
+import {
+  channelPlan,
+  contextHasOutbox,
+  deliversLocally,
+  eventRoute,
+} from "../../../src/ir/plan/index.js";
 import type { EnrichedSystemIR } from "../../../src/ir/types/loom-ir.js";
 import { buildLoomModel } from "../../_helpers/index.js";
 import { corpusSourceFor } from "../../fixtures/corpus/harness.js";
@@ -161,5 +166,73 @@ describe("channelPlan", () => {
     expect(plan.subscriptions.every((s) => s.projection)).toBe(true);
     expect(plan.consumesFromBroker).toBe(true);
     expect([...plan.brokerConsumedEvents]).toEqual(["OrderPlaced"]);
+  });
+
+  describe("a listener of an event no channel carries", () => {
+    const listenerSource = (platform: string) => `
+system Acme {
+  subdomain Sales {
+    context Orders {
+      aggregate Order with crudish {
+        status: string
+        operation place() {
+          precondition status == "Draft"
+          status := "Placed"
+          emit OrderPlaced { order: id }
+        }
+      }
+      repository Orders for Order {}
+      event OrderPlaced { order: Order id }
+      aggregate Shipment with crudish {
+        orderRef: Order id
+        status: string
+      }
+      repository Shipments for Shipment {}
+      workflow Fulfil {
+        orderId: Order id
+        create(p: OrderPlaced) by p.order {
+          let s = Shipment.create(orderRef: p.order, status: "Pending")
+        }
+      }
+    }
+  }
+  storage primary { type: postgres }
+  resource ordersState { for: Orders, kind: state, use: primary }
+  deployable api { platform: ${platform} contexts: [Orders] dataSources: [ordersState] port: 3000 }
+}
+`;
+
+    async function planOn(platform: string) {
+      const loom = await buildLoomModel(listenerSource(platform));
+      const sys = loom.systems[0] as EnrichedSystemIR;
+      const deployable = sys.deployables[0];
+      const contexts = sys.subdomains.flatMap((d) => d.contexts);
+      return channelPlan(contexts, { deployable, sys });
+    }
+
+    it("is delivered through the outbox on node", async () => {
+      const plan = await planOn("node");
+      expect(eventRoute(plan, "OrderPlaced")).toBe("outbox-local");
+      expect([...plan.listenerDurable]).toEqual(["OrderPlaced"]);
+      expect(plan.hasOutbox).toBe(true);
+      expect(plan.receivesDurable).toBe(true);
+      expect([...plan.dedupedEvents]).toEqual(["OrderPlaced"]);
+    });
+
+    it("keeps the inline at-most-once delivery on a frozen target", async () => {
+      const plan = await planOn("dotnet");
+      expect(eventRoute(plan, "OrderPlaced")).toBe("inline-local");
+      expect(plan.listenerDurable.size).toBe(0);
+      expect(plan.hasOutbox).toBe(false);
+      expect(plan.dedupedEvents.size).toBe(0);
+    });
+
+    it("is a context's outbox on node only", async () => {
+      const node = await buildLoomModel(listenerSource("node"));
+      const frozen = await buildLoomModel(listenerSource("dotnet"));
+      const ctxOf = (m: typeof node) => m.systems[0].subdomains[0].contexts[0];
+      expect(contextHasOutbox(ctxOf(node), node.systems[0])).toBe(true);
+      expect(contextHasOutbox(ctxOf(frozen), frozen.systems[0])).toBe(false);
+    });
   });
 });

@@ -99,6 +99,9 @@ export function renderSchema(
     audit?: readonly HistoryTarget[];
     /** The same for `provenance_records` and `provenanceRecordsOf`. */
     provenance?: readonly HistoryTarget[];
+    /** The deployable maps the outbox table (`ChannelPlan.hostedDurable` is
+     *  non-empty).  Absent → the context's own durable channels decide. */
+    outbox?: boolean;
     /** Some workflow of the deployable keeps a run (`contextKeepsRuns`). */
     workflowRuns?: boolean;
     /** Per-aggregate dataSource lookup — when present, the schema
@@ -333,7 +336,7 @@ export function renderSchema(
   // channel asks for durability (`retention: log | work`).  The dispatcher
   // records durable events here; the relay drains undispatched rows in
   // insert order (serial id) through the in-process dispatcher.
-  if (!opts.context && hasDurableEvents(ctx)) tables.push(OUTBOX_TABLE);
+  if (!opts.context && (opts.outbox ?? hasDurableEvents(ctx))) tables.push(OUTBOX_TABLE);
   // Workflow runs (`src/ir/plan/workflow-run.ts`): on PGlite the drizzle
   // table is the DDL, so it carries exactly the shared columns.
   if (!opts.context && opts.workflowRuns) tables.push(workflowRunTable());

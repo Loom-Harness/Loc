@@ -74,9 +74,9 @@ global.
 
 The names Loom ships as built-in types and declarations are reserved by the
 language itself, from one list (`src/util/builtin-type-names.ts`): the types
-`File`, `AuditEntry`, `bytes`, `ParseError`, `EventMeta`, and the parse
+`File`, `AuditEntry`, `bytes`, `ParseError`, and the parse
 service's declarations `ParseTarget`, `ParseFailure`, `TextParser`.  An
-authored declaration with one of them (`valueobject EventMeta { … }`) fails
+authored declaration with one of them (`valueobject ParseError { … }`) fails
 with the same `loom.parse-error#reserved-name` diagnostic.  `Done`,
 `Rejected` and `Exhausted` are not on it: they are soft keywords, meaningful
 only as the arms of a `match` on a `send`.  The full set is in
