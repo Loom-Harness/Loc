@@ -5,6 +5,12 @@
 // wrong family.
 
 export const anchors: Readonly<Record<string, string>> = {
+  "loom.link-unknown-page": "15-ui-pages-structure.md#typed-page-links",
+  "loom.link-position": "15-ui-pages-structure.md#typed-page-links",
+  "loom.link-no-route": "15-ui-pages-structure.md#typed-page-links",
+  "loom.link-params-undeclared": "15-ui-pages-structure.md#typed-page-links",
+  "loom.link-args": "15-ui-pages-structure.md#typed-page-links",
+  "loom.link-arg-type": "15-ui-pages-structure.md#typed-page-links",
   "loom.ui-event-single-replica": "../channels.md#browser-listeners-across-replicas",
   // --- src/language/validators/statements.ts (M-T9.56 drain) ---------------
   "loom.component-missing-body": "15-ui-pages-structure.md#component--reusable-region-tree",

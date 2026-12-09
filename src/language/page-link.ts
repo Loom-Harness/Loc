@@ -1,0 +1,162 @@
+// Typed page links — `Board()` names a page declared directly in the
+// enclosing `ui`, `Admin.Users()` a page inside `area Admin`, and
+// `Customers.Detail(c.id)` passes the page's declared parameters.  A link is a
+// call written where a link target goes: `Anchor { to: … }`,
+// `Button { to: … }` and the first argument of `navigate(…)`.
+//
+// One resolver serves the AST validator (phase ④, `validators/page-link.ts`)
+// and lowering (phase ⑤, which turns a resolved link into the page's route
+// string), so the two can never disagree about which page a link names.
+//
+// A name the ui already gives another meaning keeps it: a walker primitive, a
+// component or a ui function wins over a top-level page of the same name, and a
+// store wins over an area of the same name.
+
+import { type AstNode, AstUtils } from "langium";
+import { isWalkerPrimitive } from "../util/walker-primitive-names.js";
+import {
+  type Area,
+  type CallArg,
+  type Expression,
+  isArea,
+  isBuilderCall,
+  isBuilderEntry,
+  isCallArg,
+  isCallSuffix,
+  isComponent,
+  isLValue,
+  isMemberSuffix,
+  isNameRef,
+  isPage,
+  isStore,
+  isUi,
+  isUiApiParam,
+  isUiChannelParam,
+  isUiFunction,
+  type Page,
+  type PostfixChain,
+  type Ui,
+} from "./generated/ast.js";
+
+/** The shape of a link: the dotted path written and the call's arguments.
+ *  `Admin.Users(x)` → `{ path: ["Admin", "Users"], args: [x] }`. */
+export interface PageLinkShape {
+  path: string[];
+  args: CallArg[];
+}
+
+/** A link that names a page of its ui. */
+export interface ResolvedPageLink extends PageLinkShape {
+  page: Page;
+  ui: Ui;
+}
+
+/** The path and arguments of a `Name(…)` / `A.B.Name(…)` chain, or undefined
+ *  when the chain is not that shape (a trailing member access, a call in the
+ *  middle, a non-name head). */
+export function pageLinkShape(chain: PostfixChain): PageLinkShape | undefined {
+  if (!isNameRef(chain.head)) return undefined;
+  const path = [chain.head.name];
+  const suffixes = chain.suffixes;
+  if (suffixes.length === 0) return undefined;
+  for (let i = 0; i < suffixes.length; i++) {
+    const s = suffixes[i]!;
+    const last = i === suffixes.length - 1;
+    if (isCallSuffix(s)) {
+      if (!last || path.length !== 1) return undefined;
+      return { path, args: s.args };
+    }
+    if (!isMemberSuffix(s) || s.sorted || s.throwKind) return undefined;
+    path.push(s.member);
+    if (s.call !== last) return undefined;
+    if (last) return { path, args: s.args };
+  }
+  return undefined;
+}
+
+/** The page a dotted path names in `ui`: a top-level page for one segment,
+ *  `Area.….Page` through nested areas otherwise. */
+function pageAt(ui: Ui, path: readonly string[]): Page | undefined {
+  let members: readonly AstNode[] = ui.members;
+  for (let i = 0; i < path.length - 1; i++) {
+    const area = members.find((m): m is Area => isArea(m) && m.name === path[i]);
+    if (!area) return undefined;
+    members = area.members;
+  }
+  const name = path[path.length - 1];
+  return members.find((m): m is Page => isPage(m) && m.name === name);
+}
+
+/** True when `head` names a top-level area of `ui` and no store. */
+export function namesArea(ui: Ui, head: string): boolean {
+  const taken = (m: AstNode) =>
+    (isStore(m) || isUiApiParam(m) || isUiChannelParam(m)) && m.name === head;
+  if (ui.members.some(taken)) return false;
+  return ui.members.some((m) => isArea(m) && m.name === head);
+}
+
+/** True when a one-segment `Name(…)` already means something else in `ui`. */
+function nameTaken(ui: Ui, name: string): boolean {
+  if (isWalkerPrimitive(name)) return true;
+  return ui.members.some((m) => (isComponent(m) || isUiFunction(m)) && m.name === name);
+}
+
+/** The page `chain` links to, when it is a typed page link of its ui. */
+export function resolvePageLink(chain: PostfixChain): ResolvedPageLink | undefined {
+  const shape = pageLinkShape(chain);
+  if (!shape) return undefined;
+  const ui = AstUtils.getContainerOfType(chain, isUi);
+  if (!ui) return undefined;
+  if (shape.path.length === 1) {
+    if (nameTaken(ui, shape.path[0]!)) return undefined;
+  } else if (!namesArea(ui, shape.path[0]!)) {
+    return undefined;
+  }
+  const page = pageAt(ui, shape.path);
+  return page ? { ...shape, page, ui } : undefined;
+}
+
+/** The route of a page, as written in its `route:`. */
+export function pageRoute(page: Page): string | undefined {
+  for (const prop of page.props) if (prop.$type === "RouteProp") return prop.value;
+  return undefined;
+}
+
+/** The `:name` placeholders of a route, in order. */
+export function routePlaceholders(route: string): string[] {
+  return route
+    .split("/")
+    .filter((seg) => seg.startsWith(":"))
+    .map((seg) => seg.slice(1));
+}
+
+/** True when `expr` sits where a link target goes: the `to:` of an `Anchor`
+ *  or `Button` (brace or call form), or the first argument of `navigate(…)` (an expression or a statement). */
+export function isLinkPosition(expr: Expression): boolean {
+  const parent = expr.$container;
+  if (isBuilderEntry(parent) && parent.name === "to") {
+    const call = parent.$container;
+    return isBuilderCall(call) && LINK_PRIMITIVES.has(call.type);
+  }
+  if (isCallArg(parent)) {
+    const suffix = parent.$container;
+    // `navigate(Board())` as a statement in an action body.
+    if (isLValue(suffix)) {
+      return (
+        suffix.head === "navigate" &&
+        !suffix.thisRef &&
+        suffix.tail.length === 0 &&
+        !parent.name &&
+        suffix.args[0] === parent
+      );
+    }
+    if (!isCallSuffix(suffix)) return false;
+    const chain = suffix.$container;
+    if (!isNameRef(chain.head) || chain.suffixes[0] !== suffix) return false;
+    if (parent.name === "to") return LINK_PRIMITIVES.has(chain.head.name);
+    return chain.head.name === "navigate" && !parent.name && suffix.args[0] === parent;
+  }
+  return false;
+}
+
+const LINK_PRIMITIVES: ReadonlySet<string> = new Set(["Anchor", "Button"]);

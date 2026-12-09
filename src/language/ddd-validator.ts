@@ -82,6 +82,7 @@ import {
   checkModelText,
   checkNullableReceivers,
   checkOrgContextSurface,
+  checkPageLinks,
   checkPayloads,
   checkPermissionImplies,
   checkPolicyFns,
@@ -442,6 +443,7 @@ export class DddValidator {
     guard("toplevel-functions", model, () => checkTopLevelFunctions(model, accept));
     // `let x: T = e` — the value against the declared type.
     guard("let-annotations", model, () => checkLetAnnotations(model, accept));
+    guard("page-links", model, () => checkPageLinks(model, accept));
     guard("let-rebindings", model, () => checkLetRebindings(model, accept));
     // The `extern` ↔ body pairing on commandHandler / queryHandler
     // (loom.extern-handler-has-body / loom.handler-missing-body).

@@ -524,6 +524,39 @@ menu {
 </Stack>
 ```
 
+## Typed page links
+
+A link names the page it goes to, and the compiler checks it. `Board()` is a page declared directly in the `ui`; `Admin.Users()` is a page inside `area Admin` (the path from the ui, through nested areas). A page whose `route:` has `:placeholders` declares them as parameters, and a link passes them in order: `Detail(t.id)`. A link goes where a link target goes — the `to:` of an `Anchor` or `Button`, or the first argument of `navigate(…)` — and lowers to the page's route as a string, each placeholder filled by its argument.
+
+```ddd
+ui WebApp {
+  page Detail(id: Thing id) { route: "/things/:id"  body: Text { "…" } }
+  area Admin { page Users { route: "/admin/users"  body: Text { "…" } } }
+  page Board(id: Thing id) {
+    route: "/board/:id"
+    body: Stack { Anchor { "Open", to: Detail(id) }, Button { "Users", to: Admin.Users() } }
+    action back() { navigate(Admin.Users()) }
+  }
+}
+```
+
+```tsx
+// src/pages/board.tsx
+<Anchor component={RouterLink} to={("/things/" + String(id))}>{t("WebApp.page.Board.anchor.…", "Open")}</Anchor>
+<Button onClick={() => navigate("/admin/users")}>{t("WebApp.page.Board.button.…", "Users")}</Button>
+```
+
+| Code | When |
+|---|---|
+| `loom.link-unknown-page` | `Admin.Nope()` — the area exists, the page does not |
+| `loom.link-args` | the link does not pass exactly the page's declared parameters, unnamed and in order |
+| `loom.link-arg-type` | an argument does not fit the parameter's declared type |
+| `loom.link-params-undeclared` | the page's route has placeholders but the page declares no parameters |
+| `loom.link-no-route` | the page has no `route:` |
+| `loom.link-position` | a page link written anywhere but a link target |
+
+A walker primitive, component or ui function keeps its name over a top-level page of the same name, and a store, api or channel parameter over an area of the same name.
+
 ## `layout` — named app frames
 
 A system-level `layout Name { … }` declares slots — `header`, `sidebar`, `footer` (each holding one page-body expression) plus exactly one bodyless `main`, which marks where the router's outlet lands. Pages opt in with `layout: <Name>`; the presets `default` (the app shell) and `none` are reserved names.
