@@ -5,6 +5,7 @@
 // judged as its first variant.
 
 import type { PrimitiveName } from "../../ir/types/loom-ir.js";
+import { upperFirst } from "../../util/naming.js";
 import { type RecordShape, type Ty, tyKey } from "./ty.js";
 
 /** `none` is the unit variant only an `option` builds, so a two-variant union
@@ -137,10 +138,14 @@ function isWireProjection(value: Ty, target: Ty): boolean {
   if (value.kind === "record" && target.kind === "optional")
     return isWireProjection(value, target.inner);
   if (value.kind !== "record" || target.kind !== "record") return false;
-  if (value.shape.of !== "aggregate" && value.shape.of !== "part") return false;
   if (target.shape.of !== "payload") return false;
   const p = target.shape.ref;
-  return p.kind === "response" && p.name === `${value.shape.ref.name}Response`;
+  if (p.kind !== "response") return false;
+  // A workflow instance (`W.instance(k)`) fits its `<W>Instance` record.
+  if (value.shape.of === "workflow")
+    return p.name === `${upperFirst(value.shape.ref.name)}Instance`;
+  if (value.shape.of !== "aggregate" && value.shape.of !== "part") return false;
+  return p.name === `${value.shape.ref.name}Response`;
 }
 
 /** An enum value several enums declare (`candidates`) fits whichever of them

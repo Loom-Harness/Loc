@@ -20,6 +20,7 @@ import {
   primType,
   query,
   queryHandler,
+  response,
   returnStmt,
 } from "../../api/index.js";
 import { contractRecords, idField } from "./_contracts-shared.js";
@@ -35,6 +36,11 @@ import {
   historyHandlerName,
   historyReadTargets,
   ID_PARAM,
+  instanceGetHandlerName,
+  instanceListHandlerName,
+  instanceReadTargets,
+  instanceRecordFields,
+  instanceRecordName,
   listHandlerName,
   listReadTargets,
   PROJECTION_KEY_PARAM,
@@ -222,6 +228,51 @@ export default defineMacro({
         ],
       ),
     ]);
+    // A workflow's instance reads, answered as its `<W>Instance` record:
+    // `ListShipInstances() { let r = Ship.instances() }` and
+    // `GetShipInstance(query) { let i = Ship.instance(query.id) }`.
+    const instances = instanceReadTargets(ctx).filter(
+      ({ workflow: w }) =>
+        !taken.has(instanceRecordName(w.name)) &&
+        !taken.has(instanceListHandlerName(w.name)) &&
+        !taken.has(instanceGetHandlerName(w.name)) &&
+        !taken.has(queryRecordName(instanceGetHandlerName(w.name))),
+    );
+    const instanceRecords = instances.flatMap(({ workflow: w, key }) => [
+      response(
+        instanceRecordName(w.name),
+        instanceRecordFields(w, key).map((f) => field(f.name, cloneTypeRef(f.type))),
+      ),
+      query(queryRecordName(instanceGetHandlerName(w.name)), [
+        field(ID_PARAM, cloneTypeRef(key.type!)),
+      ]),
+    ]);
+    const instanceReads = instances.flatMap(({ workflow: w }) => [
+      queryHandler(
+        instanceListHandlerName(w.name),
+        [],
+        namedType(instanceRecordName(w.name), { array: true }),
+        [
+          letStmt("r", memberAccess(nameRef(w.name), "instances", { call: true, args: [] })),
+          returnStmt(nameRef("r")),
+        ],
+      ),
+      queryHandler(
+        instanceGetHandlerName(w.name),
+        [param(QUERY, namedType(queryRecordName(instanceGetHandlerName(w.name))))],
+        namedType(instanceRecordName(w.name)),
+        [
+          letStmt(
+            "i",
+            memberAccess(nameRef(w.name), "instance", {
+              call: true,
+              args: [memberAccess(nameRef(QUERY), ID_PARAM)],
+            }),
+          ),
+          returnStmt(nameRef("i")),
+        ],
+      ),
+    ]);
     const canRecord =
       cans.length > 0 && !taken.has(CAN_RESULT)
         ? [payload(CAN_RESULT, [field("allowed", primType("bool"))])]
@@ -232,11 +283,13 @@ export default defineMacro({
       ...canRecords,
       ...historyRecords,
       ...projectionRecords,
+      ...instanceRecords,
       ...handlers,
       ...lists,
       ...cans,
       ...historyReads,
       ...projectionReads,
+      ...instanceReads,
     ];
   },
 });
