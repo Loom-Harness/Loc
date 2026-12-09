@@ -136,11 +136,7 @@ Api.Orders.Infrastructure.Migrations.OrdersContextMigrationsRegistration.AddOrde
 Api.Customers.Infrastructure.Migrations.CustomersContextMigrationsRegistration.AddCustomersContextMigrations(builder.Services, builder.Configuration.GetConnectionString("Default"));
 
 // Mediator (martinothamar/Mediator) — source-generated, free to use.
-builder.Services.AddMediator(opts =>
-{
-    opts.ServiceLifetime = ServiceLifetime.Scoped;
-    opts.Assemblies = [typeof(HostAssemblyMarker), typeof(global::Api.Products.ProductsModule), typeof(global::Api.Orders.OrdersModule), typeof(global::Api.Customers.CustomersModule)];
-});
+builder.Services.AddMediator(opts => opts.ServiceLifetime = ServiceLifetime.Scoped);
 
 // FluentValidation — wire-boundary validators emitted per command in
 // Application/<Aggregate>/Commands/<Cmd>CommandValidator.cs.  The
@@ -640,10 +636,4 @@ app.MapControllers();
 
 
 app.Run();
-}
-
-/// <summary>Names the host assembly to Mediator's handler scan: the synthesized
-/// <c>Program</c> type is not a stable anchor for the host's own handlers.</summary>
-public sealed class HostAssemblyMarker
-{
 }

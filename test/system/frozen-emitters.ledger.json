@@ -373,8 +373,14 @@
     "kind": "flow-through",
     "why": "row 726 layout exception: the .NET host names its own assembly to Mediator's handler scan (context-first layout, #5377)",
     "reviewUntil": "2027-01-08",
+    "files": {}
+  },
+  {
+    "kind": "flow-through",
+    "why": "row 726 layout exception: the .NET host registers Mediator without an assembly list, so its own handlers are scanned (context-first layout, #5377)",
+    "reviewUntil": "2027-01-08",
     "files": {
-      "src/generator/dotnet/emit/program.ts": "acf302482e4f60626c49ab65a231308795dde7e3c320c7c7d0f7c4a81e1f8a51"
+      "src/generator/dotnet/emit/program.ts": "0a38aba825ee89d136e7addc6f1a428dc04814aaff3a241a55ae6c450e25fc8b"
     }
   }
 ]
