@@ -14,9 +14,10 @@
 // Positions bind to a signature, so a positional list is allowed only against
 // an author-declared `create(a, b)`: it maps onto those parameters IN ORDER
 // (they ARE the input's fields), and trailing ones may be left out — the
-// missing-required-field gate decides whether that is allowed.  An aggregate
-// with no such signature (no declared `create`, a macro-emitted one, an
-// event-sourced one) takes its writable properties minus the server-owned ones
+// missing-required-field gate decides whether that is allowed.  On an
+// event-sourced aggregate the call runs the create action, so it always binds
+// to the action's parameters.  An aggregate with no such signature (no
+// declared `create`, a macro-emitted one) takes its writable properties minus the server-owned ones
 // (`managed` / `token` / `internal`), and those are passed by name: property
 // declaration order is no call signature, and reordering two properties must
 // never silently swap two arguments.
@@ -51,15 +52,16 @@ const SERVER_OWNED: ReadonlySet<string> = new Set(["managed", "token", "internal
 
 /** The parameters of the aggregate's unnamed `create(…)` when the author
  *  declares one with parameters: they ARE the create input.  A macro-emitted
- *  create (`with crudish`) and an event-sourced one narrow nothing — the input
- *  stays the full writable field set, capability fields included — exactly as
- *  `declaredCreateParamNames` (`ir/enrich/wire-projection.ts`) decides for the
- *  emitted factory. */
+ *  create (`with crudish`) narrows nothing — the input stays the full writable
+ *  field set, capability fields included.  On an event-sourced aggregate
+ *  `X.create(…)` always runs the create action (every backend's event-sourced
+ *  factory runs the action's body, which emits and folds the creation
+ *  events), so its parameters are the input even when there are none. */
 export function declaredCreateParams(agg: Aggregate): readonly Parameter[] | undefined {
   const declared = agg.members.find((m) => isCreate(m) && !m.name);
-  if (!declared || !isCreate(declared) || declared.params.length === 0) return undefined;
-  if (agg.persistedAs === "eventLog") return undefined;
-  return originOf(declared) ? undefined : declared.params;
+  if (!declared || !isCreate(declared) || originOf(declared)) return undefined;
+  if (agg.persistedAs === "eventLog") return declared.params;
+  return declared.params.length === 0 ? undefined : declared.params;
 }
 
 /** The input field names a factory call's positional / named arguments bind

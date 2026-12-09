@@ -1,0 +1,14 @@
+{
+  "title": "`X.create(\u2026)` on an event-sourced aggregate runs the create action",
+  "doc": "workflow",
+  "backends": [
+    "node"
+  ],
+  "note": "the frozen backends refuse it with `loom.target-frozen-unsupported` (`call:createAction@eventLog`)",
+  "frozenRefused": [
+    "dotnet",
+    "java",
+    "python",
+    "vanilla"
+  ]
+}
