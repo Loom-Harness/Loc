@@ -207,6 +207,17 @@ async function runCase(c) {
   const workDir = join(WORK, c.name);
   mkdirSync(workDir, { recursive: true });
   let server;
+  // Set when the JVM exits, whenever that is: the seeded-row stamp failure
+  // (#7067) kills the app AFTER its port opens, so a request racing the exit
+  // sees `fetch failed` and the case would settle as a per-test `fail` or a
+  // setup `error` by timing alone.  The exit is the one stable fact.
+  let serverExit = null;
+  let serverExited = null;
+  const failIfServerExited = async () => {
+    if (!serverExited) return;
+    await Promise.race([serverExited, new Promise((r) => setTimeout(r, 5_000))]);
+    if (serverExit) throw serverExit;
+  };
   // The fake services the case's model needs (test/support/fakes/), up
   // before the boot so their env reaches it.
   let fakes = null;
@@ -330,6 +341,10 @@ async function runCase(c) {
       server.stdout.on("data", (d) => { serverLog += d; });
       server.stderr.on("data", (d) => { serverLog += d; });
       const exited = new Promise((_, rej) => server.on("exit", (code) => rej(new Error(`java -jar exited early (code ${code})\n${serverLog.slice(-2000)}`))));
+      serverExited = new Promise((res) => server.on("exit", (code) => {
+        serverExit = new Error(`java -jar exited early (code ${code})\n${serverLog.slice(-2000)}`);
+        res();
+      }));
       await Promise.race([waitForPort(PORT), exited]);
       await waitForReady(BASE);
     }
@@ -351,7 +366,14 @@ async function runCase(c) {
     await build({ entryPoints: [entry], outfile: bundle, bundle: true, platform: "node", format: "esm", target: "node20", packages: "external", logLevel: "warning" });
     globalThis.__loomSettle = !EXTERNAL_BASE && settlesOutbox(c.source) ? () => awaitOutboxDrained(DATASOURCE_URL.replace(/^jdbc:postgresql:\/\//, `postgresql://${DATASOURCE_USERNAME}:${DATASOURCE_PASSWORD}@`)) : undefined;
     const { run } = await import(pathToFileURL(bundle).href);
-    const api = await run();
+    let api;
+    try {
+      api = await run();
+    } catch (e) {
+      await failIfServerExited();
+      throw e;
+    }
+    if (api.results.some((r) => r.status === "fail")) await failIfServerExited();
     // The OIDC authorization-code handshake against the fake issuer (off the recorder).
     const codeFlow = isOidc && oidc ? await probeCodeFlow({ request: httpRequest(BASE), oidc }) : [];
     // A durable event reaches the broker on the relay's own poll: read the

@@ -49,7 +49,7 @@ export const STATEMENT_BREAKPOINT = "--> statement-breakpoint";
 /** Migration file/journal tag.  Qualified with the module: the version
  *  alone is unique, but every module's first generation is named
  *  "Initial", and the module keeps the tag saying which one it is. */
-function migrationTag(version: string, module: string, name: string): string {
+export function migrationTag(version: string, module: string, name: string): string {
   return `${version}_${snake(module)}_${snake(name)}`;
 }
 
