@@ -139,7 +139,7 @@ Api.Customers.Infrastructure.Migrations.CustomersContextMigrationsRegistration.A
 builder.Services.AddMediator(opts =>
 {
     opts.ServiceLifetime = ServiceLifetime.Scoped;
-    opts.Assemblies = [typeof(Program), typeof(global::Api.Products.ProductsModule), typeof(global::Api.Orders.OrdersModule), typeof(global::Api.Customers.CustomersModule)];
+    opts.Assemblies = [typeof(HostAssemblyMarker), typeof(global::Api.Products.ProductsModule), typeof(global::Api.Orders.OrdersModule), typeof(global::Api.Customers.CustomersModule)];
 });
 
 // FluentValidation — wire-boundary validators emitted per command in
@@ -640,4 +640,10 @@ app.MapControllers();
 
 
 app.Run();
+}
+
+/// <summary>Names the host assembly to Mediator's handler scan: the synthesized
+/// <c>Program</c> type is not a stable anchor for the host's own handlers.</summary>
+public sealed class HostAssemblyMarker
+{
 }

@@ -1051,7 +1051,7 @@ ${renderDapperConnectionSetup(options?.dapperSearchPath ?? []).join("\n")}`
 builder.Services.AddMediator(opts =>
 {
     opts.ServiceLifetime = ServiceLifetime.Scoped;
-    opts.Assemblies = [${["Program", ...markerContexts].map((t) => `typeof(${t})`).join(", ")}];
+    opts.Assemblies = [${["HostAssemblyMarker", ...markerContexts].map((t) => `typeof(${t})`).join(", ")}];
 });
 ${
   usesValidators
@@ -1566,6 +1566,12 @@ using (var scope = app.Services.CreateScope())
 `
 }${authVerify}${externVerify}
 app.Run();
+}
+
+/// <summary>Names the host assembly to Mediator's handler scan: the synthesized
+/// <c>Program</c> type is not a stable anchor for the host's own handlers.</summary>
+public sealed class HostAssemblyMarker
+{
 }
 `;
 }
