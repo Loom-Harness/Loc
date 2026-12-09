@@ -195,6 +195,7 @@ export const SITES = {
     "FindIR.filter",
     "FindIR.params",
     "FindIR.requires",
+    "FrameIR.markup",
     "FunctionBodyIR.expr",
     "FunctionBodyIR.stmts",
     "FunctionIR.body",
@@ -280,6 +281,7 @@ export const SITES = {
     "TestStmtIR.expr",
     "UiFunctionIR.params",
     "UiIR.components",
+    "UiIR.frames",
     "UiIR.functions",
     "UiIR.menu",
     "UiIR.notifications",
@@ -643,6 +645,7 @@ function visitUi(u: UiIR, src: string, outer: ExprVisitor) {
   for (const c of u.components) visitComponent(c, s, v);
   for (const st of u.stores) visitStore(st, s, v);
   visitMenuBlock(u.menu, s, v);
+  for (const f of u.frames ?? []) expr(f.markup, `${s}/frame`, "FrameIR.markup", v);
   for (const f of u.functions ?? [])
     visitParams(f.params, `${s}/${f.name}`, "UiFunctionIR.params", v);
   for (const n of u.notifications ?? []) {

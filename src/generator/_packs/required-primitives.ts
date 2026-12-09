@@ -32,7 +32,6 @@
 // ---------------------------------------------------------------------------
 
 import { FLUTTER_INLINE_OR_DEFERRED } from "../../util/flutter-deferred-primitives.js";
-import { POST_FREEZE_PRIMITIVES } from "../../util/post-freeze-constructs.js";
 import type { PackFormat } from "./loader.js";
 
 export interface RequiredSet {
@@ -282,11 +281,6 @@ const CHART_PRIMITIVES: readonly string[] = ["primitive-chart"];
 // landed it; each format joins as its packs ship the template.
 const DROPDOWN_PRIMITIVES: readonly string[] = ["primitive-dropdown"];
 
-// The frame and its menus.  Only the live tsx pack (shadcn) declares them; the
-// frozen packs are exempted from the required set (`POST_FREEZE_PRIMITIVES`)
-// and phase ⑦ refuses the construct on them.
-const FRAME_TEMPLATES: readonly string[] = POST_FREEZE_PRIMITIVES;
-
 export const REQUIRED_PRIMITIVES: Record<PackFormat | "flutter" | "feliz", RequiredSet> = {
   tsx: {
     core: [
@@ -296,7 +290,6 @@ export const REQUIRED_PRIMITIVES: Record<PackFormat | "flutter" | "feliz", Requi
       ...DATA_GRID_PRIMITIVES,
       ...CHART_PRIMITIVES,
       ...DROPDOWN_PRIMITIVES,
-      ...FRAME_TEMPLATES,
     ],
     shell: SHARED_SHELL,
     fieldInput: TSX_FIELD_INPUT,

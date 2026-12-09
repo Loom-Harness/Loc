@@ -202,6 +202,16 @@ export const SPECS = {
     named: [{ key: "label", kind: "string" }],
     namedChildren: ["trigger", "empty"],
   },
+  // The frame's menus: `Nav { label:, <sections / links…> }`, a `NavSection`
+  // (leading heading, then its links) and a `NavLink { Page(), label: }` whose
+  // positional is the typed page link.
+  Nav: { kind: "container", named: [{ key: "label", kind: "string" }] },
+  NavSection: { kind: "container", positional: ["label"] },
+  NavLink: {
+    kind: "leaf",
+    positional: [{ key: "page", kind: "expr" }],
+    named: [{ key: "label", kind: "string" }],
+  },
   // `For { each: <coll>, <item> => <markup>, empty?: <markup> }` — the item
   // renderer is a positional lambda, so it rides the ordinary positional-child
   // path (a `Lambda` node holding its body); `empty:` is a markup slot child.

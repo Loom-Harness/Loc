@@ -234,16 +234,17 @@ const KNOWN_UNREACHABLE: ReadonlyArray<{
   },
   // --- the frame and its menus (`markup:frame@ui`) --------------------------
   // The shared walker emits them, but only the live tsx pack (shadcn) ships the
-  // templates; vue / svelte / angular are frozen, and phase ⑦ refuses the
-  // construct on them (`loom.target-frozen-unsupported`) before any body walks.
-  ...(["vue", "svelte", "angular"] as const).flatMap((format) =>
+  // templates; every other pack is frozen, and phase ⑦ refuses the construct on
+  // it (`loom.target-frozen-unsupported`) before any body walks.
+  ...(["tsx", "vue", "svelte", "angular"] as const).flatMap((format) =>
     POST_FREEZE_PRIMITIVES.map((template) => ({
       format,
       template,
       reason:
         "post-freeze primitive: the frozen " +
         format +
-        " packs do not ship it and the construct is refused on them before codegen.",
+        " packs do not ship it and the construct is refused on them before codegen.  " +
+        "(For tsx only shadcn ships it.)",
     })),
   ),
 ];
