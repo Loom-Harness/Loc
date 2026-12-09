@@ -15,6 +15,9 @@ export interface SubdomainIR {
    *  (`name`) is what `permissions.<name>` references resolve to in
    *  expression bodies. */
   permissions: PermissionDeclIR[];
+  /** The data categories its `sensitivity { … }` catalogue declares, in
+   *  declaration order (blocks merged).  Absent when it declares none. */
+  sensitivityTags?: readonly string[];
   /** The subdomain's owning deployable.  Populated by `enrichLoomModel` —
    *  the first backend deployable (in declaration order) that hosts any
    *  context from this subdomain and whose platform `needsDb`.  It runs the

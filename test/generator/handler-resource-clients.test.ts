@@ -148,13 +148,13 @@ system Plain {
   it("java: the handler bean calls the routed client class and imports it", async () => {
     const files = await generateSystemFiles(src("java"));
     const cmd = fileEndingWith(files, "ArchiveOrderHandler.java");
-    expect(cmd).toContain("import com.loom.d.resources.S3Resources;");
-    expect(cmd).toContain("import com.loom.d.resources.SmtpResources;");
+    expect(cmd).toContain("import com.loom.d.platform.resources.S3Resources;");
+    expect(cmd).toContain("import com.loom.d.platform.resources.SmtpResources;");
     expect(cmd).toContain("S3Resources.salesFilesPut(");
     expect(cmd).toContain("RabbitmqResources.salesJobsEnqueue(");
     expect(cmd).toContain("SmtpResources.mailSend(");
     const qry = fileEndingWith(files, "PeekArchiveHandler.java");
-    expect(qry).toContain("import com.loom.d.resources.S3Resources;");
+    expect(qry).toContain("import com.loom.d.platform.resources.S3Resources;");
     expect(qry).toContain("S3Resources.salesFilesGet(");
   });
 

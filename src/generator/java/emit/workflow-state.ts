@@ -5,6 +5,7 @@ import { snake, workflowStateTableName } from "../../../util/naming.js";
 import { javaProjectRef } from "../../_imports/java.js";
 import { DOMAIN_NAMES } from "../../_symbols/plan.js";
 import { javaIdRef } from "../java-symbols.js";
+import { projectTypesImport } from "../layout.js";
 import { renderJavaType } from "../render-expr.js";
 import { hbIdent } from "../sql-ident.js";
 import { type JpaFieldOwner, jpaClassAnnotations, jpaFieldAnnotations } from "./jpa-annotations.js";
@@ -146,9 +147,9 @@ export function renderWorkflowStateEntity(
     ``,
     `import jakarta.persistence.*;`,
     ``,
-    `import ${basePkg}.domain.enums.*;`,
-    `import ${basePkg}.domain.ids.*;`,
-    `import ${basePkg}.domain.valueobjects.*;`,
+    projectTypesImport(basePkg),
+    projectTypesImport(basePkg),
+    projectTypesImport(basePkg),
     ``,
     ...jpaClassAnnotations(workflowStateTable(wf), { voLookup, schema }),
     `public class ${workflowStateClass(wf)} {`,

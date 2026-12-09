@@ -155,6 +155,10 @@ export interface SystemEmission {
    *  known deep inside a pure pass with no console, so it rides out on the
    *  emission and `src/cli/commands/generate.ts` prints it. */
   migrationWarnings: MigrationWarning[];
+  /** The migration generations each backend deployable applies (the chains
+   *  it hosts), keyed by deployable name: what its migration files render
+   *  from.  The skeleton renders its schema from the same generations. */
+  deployableMigrations: ReadonlyMap<string, readonly MigrationsIR[]>;
 }
 
 export interface GenerateSystemOptions {
@@ -270,6 +274,7 @@ export function generateSystemsFromLoom(
   const recorder = options.sourcemap ? SourceMapRecorder.create() : undefined;
   // Every system's phase-⑨ advisories, folded into one list on the emission.
   const migrationWarnings: MigrationWarning[] = [];
+  const deployableMigrations = new Map<string, readonly MigrationsIR[]>();
   withSourceOverrides(options.sourceOverrides, () => {
     for (const sys of loom.systems) {
       emitSystem(sys, loom, out, {
@@ -278,6 +283,7 @@ export function generateSystemsFromLoom(
         migrationChain: options.migrationChain,
         unrecordedChanges: options.unrecordedChanges,
         collectMigrationWarnings: migrationWarnings,
+        collectDeployableMigrations: deployableMigrations,
         sourcemap: recorder,
         sourceTexts: options.sourceTexts,
         translations: options.translations,
@@ -359,6 +365,7 @@ export function generateSystemsFromLoom(
     hatches,
     giveUps: collectGiveUps(out),
     migrationWarnings,
+    deployableMigrations,
   };
 }
 
@@ -374,6 +381,9 @@ function emitSystem(
     /** Sink for the derivation's non-fatal diagnostics, folded into
      *  `SystemEmission.migrationWarnings`. */
     collectMigrationWarnings?: MigrationWarning[];
+    /** Sink for each deployable's migration generations, folded into
+     *  `SystemEmission.deployableMigrations`. */
+    collectDeployableMigrations?: Map<string, readonly MigrationsIR[]>;
     sourcemap?: SourceMapRecorder;
     sourceTexts?: ReadonlyMap<string, string>;
     translations?: ReadonlyMap<string, Record<string, string>>;
@@ -408,6 +418,7 @@ function emitSystem(
       ? collectContextsFor(d, modulesByName)
       : mountedSurfaceView(d, sys, collectContextsFor(d, modulesByName));
     const ownedMigrations = migrationsForDeployable(d, migrations, sys);
+    options.collectDeployableMigrations?.set(d.name, ownedMigrations);
     emitDeployable(sys, d, contexts, out, {
       emitTrace: options.emitTrace,
       migrations: ownedMigrations,

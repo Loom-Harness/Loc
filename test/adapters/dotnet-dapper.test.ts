@@ -1241,6 +1241,7 @@ system D {
         return r
       }
       repository Orgs for Org { }
+      policy { write Org requires currentUser.isSystem }
     }
   }
   api A from S
@@ -1436,6 +1437,7 @@ system H {
       repository Accounts for Account { }
       repository Orgs for Org { }
       policy { allow local on Account }
+      policy { write Org requires currentUser.isSystem }
     }
   }
   storage pg { type: postgres }

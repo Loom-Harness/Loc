@@ -908,29 +908,6 @@ export const UNSUPPORTED_REGISTER: readonly UnsupportedEntry[] = [
     mission: "#3375",
     verified: true,
   },
-  {
-    code: "loom.sensitive-wire-unsupported",
-    // `scope`, not `gap`, since **D-SENSITIVE-INSPECT-ONLY** (wave C2 packet 2f).
-    // Live and true on every backend — NO backend masks on the wire.
-    // `sensitive(...)` reaches exactly one consequence, the synthesized `inspect`
-    // printing `<redacted>` (enrichments.ts), while the response DTO carries the
-    // value in cleartext on all five.  What the re-class says is that this is a
-    // DECLARED limit with a named successor rather than a row a drain sprint can
-    // close: M-T3.8's three phases are a type-system change, a masking arm in
-    // five DTO emitters, and a sink census with no chokepoint — and the failure
-    // mode of doing four fifths of that is indistinguishable from success in any
-    // test that asserts by shape.  The warning already names the surface that
-    // redacts TODAY (`mask unless`), so the author is not surprised.  Drains when
-    // M-T3.8 lands; delete this row and the check module in that PR.
-    kind: "scope",
-    site: "src/ir/validate/checks/sensitivity-checks.ts#validateSensitiveWireSupport",
-    what:
-      "a `sensitive(...)` field that a caller actually receives — no backend masks it on the " +
-      "wire, and none classifies it at a log / event / resource sink; only the debug " +
-      "`inspect` redaction ships",
-    mission: "#3350",
-    verified: true,
-  },
 ];
 
 /** Rows that are actual work.  The sprint backlog; empty is the target state. */

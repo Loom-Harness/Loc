@@ -261,7 +261,7 @@ describe("java: tenant-scoped fold", async () => {
 
   it("the fold reads the event origin, keys and stamps the row", () => {
     const fold = between(dispatcher, "public void onTotalsOnPaid", "\n    }\n");
-    expect(fold).toContain("var __origin = com.loom.api.auth.User.currentEventOrigin();");
+    expect(fold).toContain("var __origin = com.loom.api.platform.auth.User.currentEventOrigin();");
     expect(fold).toContain(
       "totalsRowRepository.findByTenantAndKey(__tenant, __key).orElseGet(() -> TotalsRow._allocate(__tenant, __key));",
     );
@@ -276,7 +276,7 @@ describe("java: tenant-scoped fold", async () => {
 
   it("a workflow's publish of a tenant-scoped stream runs in the stream tenant's origin", () => {
     expect(workflows).toContain(
-      "com.loom.api.auth.CurrentUserAccessor.runAsEventOrigin(new com.loom.api.auth.EventOrigin(__t, __o == null ? null : __o.causedBy()), __pub);",
+      "com.loom.api.platform.auth.CurrentUserAccessor.runAsEventOrigin(new com.loom.api.platform.auth.EventOrigin(__t, __o == null ? null : __o.causedBy()), __pub);",
     );
   });
 });

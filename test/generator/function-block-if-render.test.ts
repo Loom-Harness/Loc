@@ -21,6 +21,7 @@
 
 import { describe, expect, it } from "vitest";
 import { dotnetFile } from "../_helpers/dotnet-layout.js";
+import { fileAt } from "../_helpers/java-layout.js";
 import type { Backend } from "../fixtures/corpus/backends.js";
 import {
   corpusSource,

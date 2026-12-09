@@ -39,6 +39,10 @@ export interface AuditRecordColumn {
   /** NULLABILITY IS THE POINT OF THIS MODULE.  See the header — this is the
    *  field the five copies disagreed on. */
   nullable: boolean;
+  /** Written by the live writer only.  Every chain creates the column; the
+   *  frozen backends' entity mappings leave it out and it stays null there
+   *  (a listed difference). */
+  liveOnly?: true;
 }
 
 export const AUDIT_RECORDS_TABLE = "audit_records";
@@ -64,6 +68,10 @@ export const AUDIT_RECORD_COLUMNS: readonly AuditRecordColumn[] = [
   { column: "correlation_id", prop: "correlationId", type: "text", nullable: true },
   { column: "scope_id", prop: "scopeId", type: "text", nullable: true },
   { column: "parent_id", prop: "parentId", type: "text", nullable: true },
+  // The audited row's owner (the shard key) and the org the command ran in
+  // (ruling 249).  Null for a row outside tenancy.
+  { column: "tenant_id", prop: "tenantId", type: "text", nullable: true, liveOnly: true },
+  { column: "operating_org", prop: "operatingOrg", type: "text", nullable: true, liveOnly: true },
 ];
 
 /** Secondary indexes: the per-entity history read, and tracing one command

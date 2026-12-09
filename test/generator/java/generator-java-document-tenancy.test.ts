@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../../_helpers/generate.js";
+import { javaFile } from "../../_helpers/java-layout.js";
 
 // ---------------------------------------------------------------------------
 // DEBT-02 Slice B — a PRINCIPAL-referencing (tenancy) capability filter
@@ -19,13 +20,13 @@ const ROOT = "api1/src/main/java/com/loom/api1";
 
 async function repo(): Promise<string> {
   const files = await generateSystemFiles(SRC);
-  return files.get(`${ROOT}/features/accounts/AccountRepositoryImpl.java`)!;
+  return javaFile(files, `${ROOT}/features/accounts/AccountRepositoryImpl.java`)!;
 }
 
 describe("java document principal (tenancy) capability filter (DEBT-02 Slice B)", () => {
   it("injects the CurrentUserAccessor bean (import + field + constructor)", async () => {
     const r = await repo();
-    expect(r).toContain("import com.loom.api1.auth.CurrentUserAccessor;");
+    expect(r).toContain("import com.loom.api1.platform.auth.CurrentUserAccessor;");
     expect(r).toContain("private final CurrentUserAccessor currentUserAccessor;");
     expect(r).toContain(
       "public AccountRepositoryImpl(JdbcTemplate jdbc, CurrentUserAccessor currentUserAccessor) {",
@@ -57,10 +58,10 @@ describe("java document principal (tenancy) capability filter (DEBT-02 Slice B)"
 
   it("emits the CurrentUserAccessor / User the accessor resolves through", async () => {
     const files = await generateSystemFiles(SRC);
-    const accessor = files.get(`${ROOT}/auth/CurrentUserAccessor.java`)!;
+    const accessor = javaFile(files, `${ROOT}/auth/CurrentUserAccessor.java`)!;
     expect(accessor).toContain("@Component");
     expect(accessor).toContain("public User user()");
-    const user = files.get(`${ROOT}/auth/User.java`)!;
+    const user = javaFile(files, `${ROOT}/auth/User.java`)!;
     expect(user).toContain(
       "record User(UUID id, String tenantId, boolean isSystem, String causedBy)",
     );

@@ -19,6 +19,7 @@ import { describe, expect, it } from "vitest";
 import { DEV_SCRAPE_TOKEN } from "../../src/util/runtime-wire-names.js";
 import { dotnetFile } from "../_helpers/dotnet-layout.js";
 import { generateSystemFiles } from "../_helpers/generate.js";
+import { fileAt } from "../_helpers/java-layout.js";
 import { platformSource } from "../fixtures/corpus/backends.js";
 
 /** One `auth: required` backend on `platform`, with a system `user {}` block

@@ -10,6 +10,7 @@ import { ruleCode, ruleText } from "../../_i18n/rule-text.js";
 import { JAVA_IMPORTS, javaProjectRef, javaRef } from "../../_imports/java.js";
 import { DOMAIN_NAMES } from "../../_symbols/plan.js";
 import { isMangled } from "../java-ident.js";
+import { kernelPkg, projectTypesImport } from "../layout.js";
 import {
   buildJavaRegexFields,
   collectJavaRegexLiterals,
@@ -27,7 +28,7 @@ function jsonPropRef(name: string): string {
   return isMangled(name) ? `@${JSON_PROPERTY}("${name}") ` : "";
 }
 
-export function renderJavaEnum(e: EnumIR, basePkg: string): string {
+export function renderJavaEnum(e: EnumIR, pkg: string): string {
   // M-T6.36 — a `.ddd` enum VALUE named after a Java reserved word cannot be an
   // enum constant (`public enum Kind { case }` does not compile), so the
   // constant is mangled.  Two wire contracts then have to be restored, because
@@ -55,7 +56,7 @@ export function renderJavaEnum(e: EnumIR, basePkg: string): string {
     valueLines[valueLines.length - 1] = valueLines[valueLines.length - 1]!.replace(/;$/, "");
   }
   return lines(
-    `package ${basePkg}.domain.enums;`,
+    `package ${pkg};`,
     ``,
     JAVA_IMPORTS,
     // A named OpenAPI component (`$ref`), as every backend publishes an enum.
@@ -125,6 +126,7 @@ function enumColumnAnnotation(type: TypeIR, mangledEnums: ReadonlySet<string>): 
 export function renderJavaValueObject(
   vo: ValueObjectIR,
   basePkg: string,
+  pkg: string,
   mangledEnums: ReadonlySet<string> = new Set(),
 ): string {
   // Hoist `string.matches("…")` regex literals (invariants / derived / pure
@@ -165,8 +167,8 @@ export function renderJavaValueObject(
     const text = ruleText(inv);
     // A DomainException subclass the advice answers with an errors[] entry; a
     // named rule carries the wire rung's identity-key code.
-    const code = `, ${JSON.stringify(ruleCode(inv))}${inv.message ? javaRuleParamsTail(inv, (e) => renderJavaExpr(e, ctorCtx), javaRef(`${basePkg}.domain.common`, "ValueObjectInvariantException")) : ""}`;
-    return `        ${check} throw new ${javaRef(`${basePkg}.domain.common`, "ValueObjectInvariantException")}(${JSON.stringify(vo.name)}, ${JSON.stringify(text)}${code});`;
+    const code = `, ${JSON.stringify(ruleCode(inv))}${inv.message ? javaRuleParamsTail(inv, (e) => renderJavaExpr(e, ctorCtx), javaRef(kernelPkg(basePkg), "ValueObjectInvariantException")) : ""}`;
+    return `        ${check} throw new ${javaRef(kernelPkg(basePkg), "ValueObjectInvariantException")}(${JSON.stringify(vo.name)}, ${JSON.stringify(text)}${code});`;
   });
   const derivedLines = vo.derived.flatMap((d) => [
     `    public ${renderJavaType(d.type)} ${DOMAIN_NAMES.java.method(d.name)}() {`,
@@ -192,7 +194,7 @@ export function renderJavaValueObject(
   while (body.length > 0 && body[body.length - 1] === "") body.pop();
 
   return lines(
-    `package ${basePkg}.domain.valueobjects;`,
+    `package ${pkg};`,
     ``,
     `import jakarta.persistence.Convert;`,
     `import jakarta.persistence.Embeddable;`,
@@ -202,9 +204,9 @@ export function renderJavaValueObject(
     `import org.hibernate.type.SqlTypes;`,
     `import org.jmolecules.ddd.annotation.ValueObject;`,
     ``,
-    `import ${basePkg}.domain.common.DomainException;`,
-    `import ${basePkg}.domain.enums.*;`,
-    `import ${basePkg}.domain.ids.*;`,
+    `import ${kernelPkg(basePkg)}.DomainException;`,
+    projectTypesImport(basePkg),
+    projectTypesImport(basePkg),
     ``,
     // @Embeddable: Hibernate 6.2+ maps records as embedded components,
     // running the compact constructor (and so the invariants) on

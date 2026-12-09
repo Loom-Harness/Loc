@@ -75,7 +75,7 @@ public void Confirm()
 ```
 == java
 ```java
-// features/orders/Order.java
+// orders/domain/Order.java
 public void confirm() {
     if (!(this.status == Status.Draft)) throw new DisallowedException("operation 'confirm' is not allowed in the current state of Order (when status == Status.Draft).");
     if (!(this.isMutable())) throw new DomainException("Business rule violated");
@@ -195,7 +195,7 @@ await _repo.SaveAsync(aggregate, cancellationToken);
 ```
 == java
 ```java
-// features/orders/OrderService.java
+// orders/application/OrderService.java
 var isStaff = request.isStaff();
 if (!(isStaff)) throw new ForbiddenException("Forbidden: isStaff");
 aggregate.addLine(price, isStaff);
@@ -739,7 +739,7 @@ public static Account _FromEvents(AccountId id, IReadOnlyList<IDomainEvent> even
 ```
 == java
 ```java
-// features/accounts/Account.java — a sealed-interface switch
+// accounts/domain/Account.java — a sealed-interface switch
 private void _applyOpened(Opened e) {
     this.owner = e.owner();
     this.balance = 0;
@@ -837,7 +837,7 @@ public OrderOrNotAllowed Place()
 ```
 == java
 ```java
-// features/orders/Order.java — variant record, args ordered by the variant's declared fields
+// orders/domain/Order.java — variant record, args ordered by the variant's declared fields
 public OrderOrNotAllowed place() {
     if (!(this.status == Status.Draft)) throw new DomainException("Business rule violated");
     return new OrderOrNotAllowed_NotAllowed("already placed");
@@ -985,7 +985,7 @@ switch (r)
 ```
 == java
 ```java
-// features/orders/Order.java — an arrow switch over the sealed union
+// orders/domain/Order.java — an arrow switch over the sealed union
 switch (r) {
     case stringOrRejected_string sCarrier -> {
         var s = sCarrier.value();
@@ -1140,7 +1140,7 @@ public async ValueTask<Wallet> Handle(RenameWalletCommand command, CancellationT
 ```
 == java
 ```java
-// application/workflows/RenameWalletHandler.java
+// <context>/application/RenameWalletHandler.java
 public Wallet handle(WalletId walletId, String name) {
     var w = walletsRepository.getById(walletId);
     w.rename(name);

@@ -70,6 +70,7 @@ import { lowerFirst } from "../../../util/naming.js";
 import type { UnionMember } from "../../_payload/union-wire.js";
 import { DOMAIN_NAMES } from "../../_symbols/plan.js";
 import { javaLocals, localOf, movedLocalOrUndefined } from "../java-ident.js";
+import { kernelPkg, projectTypesImport } from "../layout.js";
 import {
   type JavaRenderContext,
   javaRepoField,
@@ -185,10 +186,10 @@ function renderService(
   return lines(
     `package ${pkg};`,
     ``,
-    `import ${basePkg}.domain.common.*;`,
-    `import ${basePkg}.domain.enums.*;`,
-    `import ${basePkg}.domain.ids.*;`,
-    `import ${basePkg}.domain.valueobjects.*;`,
+    `import ${kernelPkg(basePkg)}.*;`,
+    projectTypesImport(basePkg),
+    projectTypesImport(basePkg),
+    projectTypesImport(basePkg),
     ...aggImports,
     ``,
     `/** Stateless domain service — pure calculators (domain-services.md). */`,
@@ -293,10 +294,10 @@ function renderReadingService(
     ``,
     ...[...repoImports].sort(),
     repoImports.length > 0 ? `` : null,
-    `import ${basePkg}.domain.common.*;`,
-    `import ${basePkg}.domain.enums.*;`,
-    `import ${basePkg}.domain.ids.*;`,
-    `import ${basePkg}.domain.valueobjects.*;`,
+    `import ${kernelPkg(basePkg)}.*;`,
+    projectTypesImport(basePkg),
+    projectTypesImport(basePkg),
+    projectTypesImport(basePkg),
     ...aggImports,
     ``,
     `/** Reading-tier domain service — read-only repository orchestration`,

@@ -5,7 +5,7 @@
 // behavior.  Sibling of tenancy-filter.ddd, which hand-writes the same
 // filter/stamp the capability provides.
 system TenantOwned {
-  user { id: guid  tenantId: string }
+  user { id: guid  tenantId: string  role: string }
 
   tenancy by user.tenantId of Organization
 
@@ -58,6 +58,8 @@ system TenantOwned {
       aggregate Organization with crudish {
         name: string
       }
+      // Who may found a tenant: the registry's create is the root-org create.
+      policy { write Organization requires currentUser.role == "admin" || currentUser.role == "agent" }
     }
   }
   api BillingApi from Core {

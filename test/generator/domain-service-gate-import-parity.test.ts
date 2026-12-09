@@ -12,7 +12,7 @@
 //   |---------|--------------------------|----------------------------------------------|
 //   | dotnet  | `Rules.Fee(...)`         | `using D.Ord.Domain.Services;`                   |
 //   | node    | `Rules.fee(...)`         | `import { Rules } from "../host/services"`   |
-//   | java    | `Rules.fee(...)`         | `import com.loom.d.domain.services.Rules;`   |
+//   | java    | `Rules.fee(...)`         | `import com.loom.d.ord.domain.Rules;`        |
 //   | python  | `fee(...)`               | `from app.domain.services.rules import fee`  |
 //   | elixir  | fully qualified          | — (nothing to import)                        |
 //
@@ -93,9 +93,9 @@ const QUALIFIED_BY_IMPORT = [
   },
   {
     platform: "java",
-    file: "features/orders/OrderService.java",
+    file: "/OrderService.java",
     call: "Rules.fee(",
-    requiredImport: "import com.loom.d.domain.services.Rules;",
+    requiredImport: "import com.loom.d.ord.domain.Rules;",
   },
   {
     platform: "python",

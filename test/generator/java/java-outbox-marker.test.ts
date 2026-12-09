@@ -126,7 +126,7 @@ describe("java consumer inbox", () => {
     expect(delivery).toContain("public static void setCurrentEventId(String id) {");
 
     const dispatcher = find(files, "sales_api", "OrdersDispatcher.java");
-    expect(dispatcher).toContain("import com.loom.salesapi.domain.common.OutboxDelivery;");
+    expect(dispatcher).toContain("import com.loom.salesapi.kernel.OutboxDelivery;");
     // The claim itself is behavioural (the redelivery witness); this pins
     // that the dispatcher reads the parked id.
     expect(dispatcher).toContain("var __eventId = OutboxDelivery.currentEventId();");
@@ -136,7 +136,7 @@ describe("java consumer inbox", () => {
   it("threads the envelope id through the broker consumer around each dispatch", async () => {
     const files = await generateSystemFiles(COLOCATED);
     const consumer = find(files, "sales_api", "ChannelConsumerService.java");
-    expect(consumer).toContain("import com.loom.salesapi.domain.common.OutboxDelivery;");
+    expect(consumer).toContain("import com.loom.salesapi.kernel.OutboxDelivery;");
     expect(consumer).toContain("OutboxDelivery.setCurrentEventId(envelope.id());");
     expect(consumer).toContain("OutboxDelivery.clear();");
   });

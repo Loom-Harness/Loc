@@ -157,20 +157,20 @@ const EXPECTED: Record<string, Expectation> = {
     declaredIn: "d/Domain/Services/Registration.cs",
   },
   java: {
-    oneHandler: "application/workflows/CheckHolderHandler.java",
-    twoHandler: "application/workflows/CheckBothHandler.java",
-    pureHandler: "application/workflows/QuoteFeeHandler.java",
+    oneHandler: "/CheckHolderHandler.java",
+    twoHandler: "/CheckBothHandler.java",
+    pureHandler: "/QuoteFeeHandler.java",
     oneCall: "registration.isHolderFree(holder)",
     twoCall: "audit.bothFree(holder, code)",
     pureCall: "FeeQuote.forAmount(amount)",
     reach: [
-      "import com.loom.d.domain.services.Registration;",
+      "import com.loom.d.c.domain.Registration;",
       "private final Registration registration;",
       "public CheckHolderHandler(Registration registration) {",
     ],
-    pureReach: "import com.loom.d.domain.services.FeeQuote;",
+    pureReach: "import com.loom.d.c.domain.FeeQuote;",
     declaration: "public boolean isHolderFree(String holder) {",
-    declaredIn: "domain/services/Registration.java",
+    declaredIn: "/Registration.java",
   },
   elixir: {
     oneHandler: "d/lib/d/c/handlers/check_holder.ex",
@@ -259,8 +259,8 @@ describe("a reading domain service called from an explicit handler — all five 
           .filter((svc) => new RegExp(`\\b${svc}\\b`).test(content))
           .filter(
             (svc) =>
-              !new RegExp(`import com\\.loom\\.d\\.domain\\.services\\.${svc};`).test(content) &&
-              !/package com\.loom\.d\.domain\.services;/.test(content),
+              !new RegExp(`import com\\.loom\\.d\\.c\\.domain\\.${svc};`).test(content) &&
+              !/package com\.loom\.d\.c\.domain;/.test(content),
           )
           .map((svc) => `${path}: ${svc}`),
     },

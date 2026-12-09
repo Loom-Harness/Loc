@@ -47,7 +47,7 @@ private void AssertInvariants()
 ```
 == java
 ```java
-// features/orders/Order.java — decimal is BigDecimal, so >= is compareTo
+// orders/domain/Order.java — decimal is BigDecimal, so >= is compareTo
 public void _assertInvariants() {
     if (!(this.qty <= 1000)) throw new DomainException("At most 1000 items per order");
     if (!(this.taxRate.compareTo(new BigDecimal("0")) >= 0)) throw new DomainException("Invalid value");
@@ -256,7 +256,7 @@ if (context.Exception is ValueObjectInvariantException voe) { … Extensions["er
 ```
 == java
 ```java
-// domain/valueobjects/Qty.java — a DomainException subclass
+// <context>/domain/Qty.java — a DomainException subclass
 if (!(value > 0)) throw new ValueObjectInvariantException("Qty", "Quantity must be positive", "Demo.Qty.rule.quantityPositive");
 // api/ApiExceptionAdvice.java
 @ExceptionHandler(ValueObjectInvariantException.class)
@@ -329,7 +329,7 @@ if (context.Exception is DomainException dfe && dfe.RuleCode != null) { … Exte
 ```
 == java
 ```java
-// features/accounts/Account.java
+// accounts/domain/Account.java
 if (!(this.balance >= amount)) throw new DomainException("Insufficient funds", "Demo.Account.rule.insufficientFunds", "");
 // api/ApiExceptionAdvice.java — onDomain shares domainFloorWithEntry with onValueObjectInvariant
 if (e.getRuleCode() != null) return domainFloorWithEntry(e, e.getRuleCode(), e.getPointer() == null ? "" : e.getPointer(), request);
@@ -419,7 +419,7 @@ public CreateOrderCommandValidator()
 ```
 == java
 ```java
-// features/orders/CreateOrderValidator.java — a Spring Validator over the request record;
+// orders/application/validators/CreateOrderValidator.java — a Spring Validator over the request record;
 // an unnamed rule carries the sentinel code "loom.invariant" (not a diagnostic)
 if (!(((int) note.codePoints().count()) >= 1)) errors.rejectValue("note", "loom.invariant", "Invalid value");
 if (!(qty <= 1000)) errors.rejectValue("qty", "Demo.Order.rule.maxItems", "At most 1000 items per order");
@@ -544,11 +544,11 @@ RuleFor(x => x).Must(x => !(x.TaxRate > 0m) || (x.Note.EnumerateRunes().Count() 
 ```
 == java
 ```java
-// features/orders/Order.java — the domain floor is correct
+// orders/domain/Order.java — the domain floor is correct
 if ((this.taxRate.compareTo(new BigDecimal("0")) > 0) && !(((int) this.note.codePoints().count()) > 0)) throw new DomainException("Business rule violated");
 ```
 ```java
-// features/orders/CreateOrderValidator.java — the wire rule keeps the guard, as an implication
+// orders/application/validators/CreateOrderValidator.java — the wire rule keeps the guard, as an implication
 if (!(note == null || taxRate == null || !(taxRate.compareTo(new BigDecimal("0")) > 0) || (((int) note.codePoints().count()) > 0))) errors.rejectValue("note", "problem.domain-floor", "Business rule violated");
 ```
 == python
@@ -634,7 +634,7 @@ new OrderResponse(found.Id.Value, /* … */, global::System.Math.Round(found.Tax
 ```
 == java
 ```java
-// features/orders/Order.java — public accessor methods
+// orders/domain/Order.java — public accessor methods
 public BigDecimal total() {
     return this.subtotal.add(this.tax());
 }
@@ -692,7 +692,7 @@ public override string ToString() => Inspect;
 ```
 == java
 ```java
-// features/orders/Order.java
+// orders/domain/Order.java
 public String display() { return "Order " + this.note; }
 public String inspect() { return "Order(" + "id: " + String.valueOf(this.id) + ", " + "note: " + "'" + this.note + "'" + ", " + "qty: " + String.valueOf(this.qty) + ", " + "ssn: " + "<redacted>" + ", " + "version: " + String.valueOf(this.version) + ")"; }
 @Override
@@ -775,7 +775,7 @@ public decimal WithTax(decimal rate) => this.Amount * (1m + rate);
 ```
 == java
 ```java
-// features/orders/Order.java — decimal is BigDecimal
+// orders/domain/Order.java — decimal is BigDecimal
 public boolean isMutable() {
     return this.status == Status.Draft;
 }
@@ -783,7 +783,7 @@ public BigDecimal fee(int q) {
     var base = BigDecimal.valueOf(q).multiply(new BigDecimal("2.5"));
     return base.add(this.taxRate);
 }
-// domain/valueobjects/Price.java
+// <context>/domain/Price.java
 public BigDecimal withTax(BigDecimal rate) {
     return this.amount.multiply((new BigDecimal("1").add(rate)));
 }

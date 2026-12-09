@@ -54,7 +54,7 @@ table) carries:
 | `operation_id` | Stable id of the command that ran |
 | `action` | The command's name |
 | `target_type` / `target_id` | The aggregate and row it changed |
-| `actor` | The principal in its declared `user { … }` shape, by declared name — the `/api/auth/me` body (RS-45); null without auth |
+| `actor` | The principal in its declared `user { … }` shape, by declared name — the `/api/auth/me` body (RS-45); null without auth. The history read shows it resolved against the viewed tenant's memberships in a system with a `tenantMembership` aggregate ([`tenancy.md`](tenancy.md#who-acted-in-a-tenants-history)) |
 | `before` / `after` | Full wire-DTO snapshots (`repoTx.toWire`), nullable |
 | `at` | When |
 | `status` | Always `"ok"` — see below |

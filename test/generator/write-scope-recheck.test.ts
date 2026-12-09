@@ -79,6 +79,7 @@ system F3 {
         if let l = Ledgers.find(lid) { l.touch() }
       }
       policy { ${policy} }
+      policy { write Org requires currentUser.isSystem }
     }
   }
   api BooksApi from Core {
@@ -280,7 +281,7 @@ describe("python", () => {
 
 describe("java", () => {
   it("re-loads the loop row through getById in the @Transactional service", async () => {
-    const wf = await fileEnding("java", "application/workflows/BooksWorkflows.java");
+    const wf = await fileEnding("java", "/BooksWorkflows.java");
     expect(wf).toContain("@Transactional");
     guardsBefore(
       slice(wf, "void touchLedgers(", "void openLedger("),
@@ -292,7 +293,7 @@ describe("java", () => {
   it("a command handler re-checks", async () => {
     expect(
       guardsBefore(
-        await fileEnding("java", "application/workflows/TouchOneHandler.java"),
+        await fileEnding("java", "/TouchOneHandler.java"),
         "ledgersRepository.getById(l.id());",
         "l.touch();",
       ),

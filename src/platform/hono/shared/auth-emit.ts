@@ -10,8 +10,12 @@ import {
 } from "../../../generator/_auth/dev-claims.js";
 import { devStubIdExpr } from "../../../generator/_auth/dev-stub-id.js";
 import { renderHonoStoreLogCall } from "../../../generator/_obs/render-hono.js";
+import { renderPrincipalCopyModule } from "../../../generator/typescript/emit/audit-history.js";
 import { authFile, authModule, barrel, obsModule } from "../../../generator/typescript/layout.js";
 import { renderTsType } from "../../../generator/typescript/render-expr.js";
+import { accessRecord } from "../../../ir/plan/access-record.js";
+import { membershipAdmitsSwitch, membershipRole } from "../../../ir/plan/membership-role.js";
+import { principalCopy } from "../../../ir/plan/principal-copy.js";
 import type {
   AuthIR,
   AuthValueIR,
@@ -29,7 +33,11 @@ import {
 } from "../../../ir/util/wire-policy.js";
 import { AUTH_BASE_PATH } from "../../../util/api-base.js";
 import { lines } from "../../../util/code-builder.js";
-import { ORG_CONTEXT_HEADER } from "../../../util/principal.js";
+import {
+  ACCESS_REASON_HEADER,
+  ACCESS_REASON_MAX_LENGTH,
+  ORG_CONTEXT_HEADER,
+} from "../../../util/principal.js";
 import {
   RETURN_ORIGINS_ENV,
   RETURN_TO_COOKIE,
@@ -71,8 +79,12 @@ export function emitAuthFiles(
   /** `METHOD /path` of every route answered without sign-in
    *  (`anonymousRoutes`, `src/ir/plan/entry-surface.ts`). */
   anonymous: readonly string[] = [],
+  /** `METHOD /path` of the routes that read a missing membership as an absent
+   *  role instead of a 403 (`membershipRoleExemptRoutes`). */
+  membershipExempt: readonly string[] = [],
 ): void {
   if (!sys.user) return;
+  const membership = membershipRole(sys) !== undefined;
   const oidc = sys.auth;
   // The tenancy claim field, when the system declares `tenancy by …`.
   const tenantClaim = sys.tenancy?.claimField;
@@ -81,15 +93,32 @@ export function emitAuthFiles(
   // the operating scope (a `tenantOwned` floor does).  Otherwise the header is
   // never consulted and the principal is exactly the declared claims.
   const plan = orgContextPlan(sys, hostedContextNames);
-  out.set(authFile("user-types"), renderUserTypes(sys.user, plan));
+  out.set(authFile("user-types"), renderUserTypes(sys.user, plan, membership));
   out.set(authFile("verifier"), renderVerifier());
-  out.set(authFile("middleware"), renderMiddleware(sys.user, !!oidc, tenantClaim, plan, anonymous));
+  out.set(authFile("principal-copy"), renderPrincipalCopyModule(principalCopy(sys) ?? []));
+  // The switch outside the caller's top org records itself where the registry
+  // is hosted (the access record lives in the registry's context).
+  const recordsAccess = plan.registry !== undefined && accessRecord(sys) !== undefined;
+  out.set(
+    authFile("middleware"),
+    renderMiddleware(
+      sys.user,
+      !!oidc,
+      tenantClaim,
+      plan,
+      anonymous,
+      membership,
+      membershipExempt,
+      recordsAccess,
+      membershipAdmitsSwitch(sys, hostedContextNames) !== undefined,
+    ),
+  );
   out.set(authFile("openapi-security"), renderOpenApiSecurity(!!oidc, plan.gate));
   // The session routes (always `/auth/me`, plus the OIDC redirect handshake
   // when an `auth { oidc }` block is present) are emitted whenever a
   // backend has auth — the frontend `auth: ui` guard probes `/auth/me`,
   // which works for both the OIDC verifier and the dev stub.
-  out.set(authFile("handshake"), renderHandshake(sys.user, oidc));
+  out.set(authFile("handshake"), renderHandshake(sys.user, oidc, membership));
   if (oidc) out.set(authFile("oidc"), renderOidcVerifier(sys.user, oidc));
   // The dev stub gets its own module for the same reason the OIDC verifier
   // does: anything that boots this project WITHOUT running `index.ts` — the
@@ -368,7 +397,7 @@ function enumsImport(user: UserIR): string[] {
   return [`import type { ${names.join(", ")} } from "${barrel("value-objects")}";`, ""];
 }
 
-function renderUserTypes(user: UserIR, plan: OrgContextPlan): string {
+function renderUserTypes(user: UserIR, plan: OrgContextPlan, membership: boolean): string {
   const orgContext = plan.gate;
   // User shape lives in its own module so any per-aggregate file (or
   // workflow route) can `import type { User }` without
@@ -406,6 +435,14 @@ function renderUserTypes(user: UserIR, plan: OrgContextPlan): string {
           "   *  header names when the caller can read that registry row.  Set once,",
           "   *  by the auth middleware's fail-closed switch gate; never read off the token. */",
           "  operatingOrg: string;",
+        ]
+      : []),
+    ...(membership && !user.fields.some((f) => f.name === "role")
+      ? [
+          "  /** `currentUser.role` — the role of the caller's active membership in the",
+          "   *  operating org (`membershipRoleMiddleware`); null on a route that admits a",
+          "   *  caller with none. */",
+          "  role?: string | null;",
         ]
       : []),
     ...(plan.ancestors && user.registry
@@ -490,9 +527,19 @@ function renderMiddleware(
   tenantClaim: string | undefined,
   plan: OrgContextPlan,
   anonymous: readonly string[],
+  membership: boolean,
+  membershipExempt: readonly string[],
+  recordsAccess: boolean,
+  admitsMember: boolean,
 ): string {
   const orgContext = plan.gate;
   const host = !!plan.registry;
+  // A switch admitted by a crossTenant rule (access-recorded) marks the request,
+  // and the membership middleware lets it through with no membership.
+  const accessVar =
+    recordsAccess && admitsMember
+      ? "; /** Entered the operating org by a crossTenant rule: no membership is needed there. */ accessEntry: boolean"
+      : "";
   const ancestors = plan.ancestors;
   const idField = actorIdField(user);
   const stampActorId = idField ? `\n  if (ctx) ctx.actorId = String(user.${idField});` : "";
@@ -529,11 +576,33 @@ function renderMiddleware(
         `  const homeUser: User = { ${claimsSpread}, operatingOrg: homeOrg${ancestorsSlot}};`,
         "  const frame = requestContext();",
         "  if (frame) frame.currentUser = homeUser;",
-        "  const operatingOrg = await orgContextFor(homeOrg, requestedOrgContext);",
+        `  const operatingOrg = await orgContextFor(homeOrg, requestedOrgContext${admitsMember ? `, String(claims.${idField ?? "id"})` : ""});`,
         '  if (operatingOrg === null) return orgContextForbidden(c, requestedOrgContext ?? "", homeOrg);',
+        ...(recordsAccess
+          ? [
+              // A caller with an active membership in the org is a member there:
+              // no reason, no record.  Anyone else outside their top org was
+              // admitted by a crossTenant rule, and that entry is access: it
+              // needs a reason, is recorded, and needs no membership.
+              ...(admitsMember
+                ? [
+                    "  let viaAccess = false;",
+                    `  if (operatingOrg !== homeOrg && (await leavesTopOrg(homeOrg, operatingOrg)) && !(orgRegistry !== null && (await orgRegistry.isMember(String(claims.${idField ?? "id"}), operatingOrg)))) {`,
+                    "    viaAccess = true;",
+                  ]
+                : [
+                    "  if (operatingOrg !== homeOrg && (await leavesTopOrg(homeOrg, operatingOrg))) {",
+                  ]),
+              `    const reason = (c.req.header("${ACCESS_REASON_HEADER}") ?? "").trim();`,
+              '    if (reason === "" || reason.length > ACCESS_REASON_MAX_LENGTH) return accessReasonRefused(c);',
+              `    await recordAccess(String(claims.${idField ?? "id"}), operatingOrg, reason);`,
+              "  }",
+            ]
+          : []),
         ancestors
           ? "  const user: User = { ...homeUser, operatingOrg, operatingAncestors: await operatingAncestorsOf(operatingOrg) };"
           : "  const user: User = { ...homeUser, operatingOrg };",
+        ...(recordsAccess && admitsMember ? ['  if (viaAccess) c.set("accessEntry", true);'] : []),
       ].join("\n")
     : arrayClaimDefaults.length > 0
       ? `const user: User = { ${claimsSpread} };`
@@ -565,11 +634,70 @@ function renderMiddleware(
  *  \`parent\` upward with set semantics, so it terminates on a cycle. */
 export interface OrgRegistry {
   canRead(org: string): Promise<boolean>;
-  ancestors(org: string): Promise<string[]>;
+  ancestors(org: string): Promise<string[]>;${
+    admitsMember
+      ? `
+  /** Does the user hold an active membership in the org? */
+  isMember(user: string, org: string): Promise<boolean>;`
+      : ""
+  }
 }
 
 let orgRegistry: OrgRegistry | null = null;
+${
+  recordsAccess
+    ? `
+/** The access-record write the switch gate needs, bound to the database at boot
+ *  (boot.ts): one row per actor, reason and UTC day in the operating org. */
+export interface AccessRecorder {
+  record(actor: string, org: string, reason: string): Promise<void>;
+}
 
+let accessRecorder: AccessRecorder | null = null;
+
+/** Bind the access-record write (boot.ts).  Unbound, a switch outside the top
+ *  org fails rather than go unrecorded. */
+export function registerAccessRecorder(recorder: AccessRecorder): void {
+  accessRecorder = recorder;
+}
+
+/** The longest access reason, in characters after trimming. */
+const ACCESS_REASON_MAX_LENGTH = ${ACCESS_REASON_MAX_LENGTH};
+
+/** Is \`operatingOrg\` outside the top-level org of \`homeOrg\`?  Two orgs share a
+ *  top-level org exactly when their ancestor sets (the org and every org above
+ *  it) meet at the root; an org the registry does not hold has no ancestors, so
+ *  it is outside every tree. */
+async function leavesTopOrg(homeOrg: string, operatingOrg: string): Promise<boolean> {
+  if (orgRegistry === null) return true;
+  const home = new Set([homeOrg, ...(await orgRegistry.ancestors(homeOrg))]);
+  return !(await orgRegistry.ancestors(operatingOrg)).some((org) => home.has(org));
+}
+
+async function recordAccess(actor: string, org: string, reason: string): Promise<void> {
+  if (accessRecorder === null) throw new Error("access recorder is not registered");
+  await accessRecorder.record(actor, org, reason);
+}
+
+/** RFC 7807 400 for a switch outside the caller's top org that gives no reason
+ *  (or one too long) — answered before any handler runs, with nothing written. */
+function accessReasonRefused(c: Context) {
+  return c.body(
+    JSON.stringify({
+      type: "about:blank",
+      title: "Bad Request",
+      status: 400,
+      detail: "switching to an organization outside your own requires a reason of 1 to ${ACCESS_REASON_MAX_LENGTH} characters in the ${ACCESS_REASON_HEADER} header",
+      instance: c.req.path,
+      code: ${JSON.stringify(wireCode("malformed-body"))},
+    }),
+    400,
+    { "content-type": "application/problem+json" },
+  );
+}
+`
+    : ""
+}
 /** Bind the registry reads (boot.ts).  Unbound, only the home org is admitted
  *  and the ancestor set is empty — fail-closed. */
 export function registerOrgRegistry(registry: OrgRegistry): void {
@@ -593,15 +721,25 @@ async function operatingAncestorsOf(org: string): Promise<User["operatingAncesto
 /** The request's operating org (\`organizationContext.org\`): the caller's
  *  home org when none is requested or the request names it, ${
    host
-     ? "the requested org when the caller can read that registry row,"
+     ? admitsMember
+       ? "the requested org when the caller can read that registry row or holds an\n *  active membership in it,"
+       : "the requested org when the caller can read that registry row,"
      : "no other org (this deployable does not host the registry),"
 }
  *  and \`null\` (refuse) otherwise — fail-closed. */
-async function orgContextFor(homeOrg: string, requested: string | undefined): Promise<string | null> {
+async function orgContextFor(homeOrg: string, requested: string | undefined${admitsMember ? ", userId: string" : ""}): Promise<string | null> {
   if (requested === undefined || requested === "") return homeOrg;
   if (homeOrg === "") return null;
   if (requested === homeOrg) return requested;
-  ${host ? "return orgRegistry !== null && (await orgRegistry.canRead(requested)) ? requested : null;" : "return null;"}
+  ${
+    !host
+      ? "return null;"
+      : admitsMember
+        ? `if (orgRegistry === null) return null;
+  if (await orgRegistry.canRead(requested)) return requested;
+  return (await orgRegistry.isMember(userId, requested)) ? requested : null;`
+        : "return orgRegistry !== null && (await orgRegistry.canRead(requested)) ? requested : null;"
+  }
 }
 
 /** RFC 7807 403 for a refused operating-scope switch — answered before the
@@ -652,6 +790,71 @@ function malformedDevClaims(c: Context, detail: string) {
   );
 }
 `;
+  // `currentUser.role` in a system with a membership aggregate: the role of the
+  // caller's active membership in the operating org.  The lookup is the
+  // deployable's (`createApp` passes it, bound to its db).  This middleware runs
+  // after authentication and the operating-org switch: a caller with no active
+  // membership there is refused 403 before any handler runs, except on the
+  // exempt routes, where `role` reads null and the route's own gate decides.
+  const membershipIdField = idField ?? "id";
+  const membershipOrgExpr = orgContext
+    ? "user.operatingOrg"
+    : tenantClaim
+      ? `String(user.${tenantClaim} ?? "")`
+      : `""`;
+  const membershipMiddleware = `
+/** The routes that admit a caller with no membership, reading their role as
+ *  null: the registry's create route (the founder has no membership yet and the
+ *  route's own gate decides), the caller's own memberships feed, and the
+ *  session probe \`/api/auth/me\`. */
+export const MEMBERSHIP_ROLE_EXEMPT_ROUTES: ReadonlySet<string> = new Set(${JSON.stringify(membershipExempt)});
+
+/** The membership read, bound to the database by \`createApp\`: the role of
+ *  \`userId\`'s active membership in \`org\` (the request's operating org), or null. */
+export interface MembershipRoles {
+  roleOf(userId: string, org: string): Promise<string | null>;
+}
+
+/** Binds \`currentUser.role\` to the caller's active membership in the operating
+ *  org; the token's own role claim is never read.  A caller with no active
+ *  membership there is refused 403 (RFC 7807), whether or not the request reads
+ *  the role, except on \`MEMBERSHIP_ROLE_EXEMPT_ROUTES\`. */
+export function membershipRoleMiddleware(roles: MembershipRoles) {
+  return createMiddleware<{ Variables: { currentUser: User${accessVar} } }>(async (c, next) => {
+    const user = c.get("currentUser");
+    if (!user) {
+      await next();
+      return;
+    }
+    const org = ${membershipOrgExpr};
+    const role = user.isSystem === true || org === "" ? null : await roles.roleOf(String(user.${membershipIdField}), org);
+    if (role === null) {
+      const exempt = matchedRoutes(c).some(
+        (r) => r.method !== "ALL" && MEMBERSHIP_ROLE_EXEMPT_ROUTES.has(routeKey(r.method, r.path)),
+      );
+      if (!exempt${recordsAccess && admitsMember ? ' && c.get("accessEntry") !== true' : ""}) return membershipForbidden(c);
+    }
+    (user as { role?: string | null }).role = role;
+    await next();
+  });
+}
+
+/** RFC 7807 403 for a caller with no active membership in the operating org. */
+function membershipForbidden(c: Context) {
+  return c.body(
+    JSON.stringify({
+      type: "about:blank",
+      title: "Forbidden",
+      status: 403,
+      detail: "the caller has no active membership in the operating organization",
+      instance: c.req.path,
+      code: ${JSON.stringify(wireCode("forbidden"))},
+    }),
+    403,
+    { "content-type": "application/problem+json" },
+  );
+}
+`;
   return `// Auto-generated.
 import { randomUUID } from "node:crypto";
 import type { Context } from "hono";
@@ -659,7 +862,8 @@ import { createMiddleware } from "hono/factory";
 import { matchedRoutes } from "hono/route";
 import { ${orgContext ? "requestContext, requestContextStore, requestLog" : "requestContext, requestContextStore"} } from "${obsModule("als")}";
 import { baseLogger } from "${obsModule("log")}";
-${oidc ? "" : `import { MalformedDevClaimsError } from "${authModule("dev-stub")}";\n`}import type { User, UserClaims } from "${authModule("user-types")}";
+${oidc ? "" : `import { MalformedDevClaimsError } from "${authModule("dev-stub")}";\n`}import { principalCopy } from "${authModule("principal-copy")}";
+import type { User, UserClaims } from "${authModule("user-types")}";
 import { verifyUserOrThrow } from "${authModule("verifier")}";
 
 /** The routes the middleware lets through without sign-in, as \`METHOD /path\`
@@ -708,7 +912,7 @@ function unauthorized(c: Context) {
 }
 ${oidc ? "" : malformedDevClaimsFn}
 export const authMiddleware = createMiddleware<{
-  Variables: { currentUser: User };
+  Variables: { currentUser: User${accessVar} };
 }>(async (c, next) => {
   // \`c.req.path\` is the path the router dispatched on (percent-decoded);
   // the raw pathname is how the client spelled it.  An anonymous route admits
@@ -746,7 +950,7 @@ ${oidc ? "" : "    if (err instanceof MalformedDevClaimsError) return malformedD
   c.set("currentUser", user);
   await next();
 });
-
+${membership ? membershipMiddleware : ""}
 /** The verified principal for the current request, read from the ambient
  *  RequestContext — the analogue of .NET's ICurrentUserAccessor.User.
  *  Throws when no principal is bound, so anonymous / bypassed paths must
@@ -854,6 +1058,9 @@ function renderSystemPrincipal(
     "export interface EventOrigin {",
     "  tenant: string | null;",
     "  causedBy: string | null;",
+    "  /** The copy of the raising principal (`principalCopy`): audit and logs",
+    "   *  only; absent on an origin read back off a channel envelope. */",
+    "  actor?: Record<string, unknown> | null;",
     "}",
     "",
     "/** The ambient frame's event origin — null outside any principal (a timer",
@@ -865,6 +1072,7 @@ function renderSystemPrincipal(
     "  return {",
     `    tenant: ${tenantOf},`,
     `    causedBy: ${causedByOf},`,
+    "    actor: principalCopy(user as unknown as Record<string, unknown>),",
     "  };",
     "}",
     "",
@@ -1221,7 +1429,7 @@ export function registerOidcVerifier(): void {${bootRequired.length > 0 ? "\n  a
 // hosts the credential pages.
 // ---------------------------------------------------------------------------
 
-function renderHandshake(user: UserIR, auth?: AuthIR): string {
+function renderHandshake(user: UserIR, auth?: AuthIR, membership = false): string {
   // `/auth/me` (the session probe the frontend guard reads) is always
   // emitted when a backend has auth — it works for both the OIDC verifier
   // and the dev stub.  The OIDC redirect handshake (login/callback/logout)
@@ -1235,9 +1443,11 @@ function renderHandshake(user: UserIR, auth?: AuthIR): string {
   // the declared shape is the contract, and a derived member is not part of it.
   // Field names are grammar identifiers, so dot access + a bare key keep the
   // emitted object Biome-clean (useLiteralKeys / complexity.useLiteralKeys).
-  const meProjection = user.fields
-    .map((f) => `      ${f.name}: user.${f.name} ?? null,`)
-    .join("\n");
+  // A membership system's `role` is the active membership row's, so the probe
+  // reports it (null for a caller with none) whether or not `user` declares it.
+  const meFields = user.fields.map((f) => f.name);
+  if (membership && !meFields.includes("role")) meFields.push("role");
+  const meProjection = meFields.map((f) => `      ${f}: user.${f} ?? null,`).join("\n");
   const meRoute = `  // Session probe for the frontend guard — NOT bypassed, so the auth
   // middleware has already verified the principal (or returned 401) by
   // the time this runs.  Answers the declared \`user { … }\` shape as plain

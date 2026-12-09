@@ -22,6 +22,7 @@ import { wireFixedDetail } from "../../../ir/util/wire-policy.js";
 import { javaProjectRef } from "../../_imports/java.js";
 import { PG_FOREIGN_KEY_VIOLATION } from "../../_persistence/pg-sqlstate.js";
 import { jid } from "../java-ident.js";
+import { authPkg } from "../layout.js";
 
 /** The method the repository's `save` calls first. */
 export const ADMIT_METHOD = "_admitReferences";
@@ -46,7 +47,7 @@ export function refAdmissionMethod(agg: AggregateIR, ctx: RefAdmissionCtx): stri
     `    /** Refuses a reference outside the target's read scope exactly as one to a row`,
     `     *  that does not exist: the foreign-key violation the integrity advice answers. */`,
     `    private void ${ADMIT_METHOD}(${javaProjectRef(agg.name)} aggregate) {`,
-    `        if (${ctx.basePkg}.auth.CurrentUserAccessor.currentOrNull() == null) return;`,
+    `        if (${authPkg(ctx.basePkg)}.CurrentUserAccessor.currentOrNull() == null) return;`,
   ];
   refs.forEach((r, i) => {
     const ids = `__ids${i}`;

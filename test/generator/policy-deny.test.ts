@@ -117,6 +117,7 @@ describe("policy deny write — drizzle non-relational shapes (embedded / docume
         context Registry {
           aggregate Org with crudish { name: string  implements tenantRegistry }
           repository Orgs for Org { }
+          policy { write Org requires currentUser.isSystem }
         }
       }
       api ShopApi from S
@@ -302,6 +303,7 @@ describe("policy deny write — MikroORM blob shapes (document / event-sourced)"
         context Registry {
           aggregate Org with crudish { name: string  implements tenantRegistry }
           repository Orgs for Org { }
+          policy { write Org requires currentUser.isSystem }
         }
       }
       api ShopApi from S

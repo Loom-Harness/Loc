@@ -28,6 +28,7 @@ import { describe, expect, it } from "vitest";
 import { validateLoomModel } from "../../../src/ir/validate/validate.js";
 import { generateSystemFiles } from "../../_helpers/generate.js";
 import { buildLoomModel } from "../../_helpers/ir.js";
+import { javaFile } from "../../_helpers/java-layout.js";
 import { parseString } from "../../_helpers/parse.js";
 import { platformSource } from "../../fixtures/corpus/backends.js";
 
@@ -110,10 +111,10 @@ describe("java read-model VO fields (M-T6.4 implementation)", () => {
 
   it("emits CostResponse into application.workflows and the InstanceResponse references it", async () => {
     const files = await generateSystemFiles(workflowVoDdd("java"));
-    const vo = files.get(`${WF_ROOT}/CostResponse.java`);
+    const vo = javaFile(files, `${WF_ROOT}/CostResponse.java`);
     expect(vo, "CostResponse.java co-located with the instance DTO").toBeDefined();
     expect(vo!).toContain("public static CostResponse from(Cost value)");
-    const dto = files.get(`${WF_ROOT}/FulfillmentInstanceResponse.java`)!;
+    const dto = javaFile(files, `${WF_ROOT}/FulfillmentInstanceResponse.java`)!;
     expect(dto).toContain("CostResponse cost");
   });
 
@@ -125,8 +126,8 @@ describe("java read-model VO fields (M-T6.4 implementation)", () => {
 
   it("emits CostResponse for a projection row and the ProjectionResponse references it", async () => {
     const files = await generateSystemFiles(projectionVoDdd("java"));
-    expect(files.get(`${WF_ROOT}/CostResponse.java`)).toBeDefined();
-    const dto = files.get(`${WF_ROOT}/OrderBoardResponse.java`)!;
+    expect(javaFile(files, `${WF_ROOT}/CostResponse.java`)).toBeDefined();
+    const dto = javaFile(files, `${WF_ROOT}/OrderBoardResponse.java`)!;
     expect(dto).toContain("CostResponse cost");
   });
 });

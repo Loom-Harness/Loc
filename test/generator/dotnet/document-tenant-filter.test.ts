@@ -117,6 +117,7 @@ const policySystem = `
         repository Notes for Note { }
         repository Ledgers for Ledger { }
         repository Orgs for Org { }
+        policy { write Org requires currentUser.isSystem }
       }
     }
     api DocApi from S

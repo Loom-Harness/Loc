@@ -58,7 +58,7 @@ describe("the canonical create body runs on every backend", () => {
   });
 
   it("java — create runs _createBody", async () => {
-    const src = file(await on("java"), "appointments/Appointment.java");
+    const src = file(await on("java"), "/Appointment.java");
     expect(src).toContain("e._createBody(patient, minutes);");
     expect(src).toContain("private void _createBody(String patient, int minutes) {");
     expect(src).toContain('"A patient name needs two characters"');

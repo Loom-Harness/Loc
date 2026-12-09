@@ -26,11 +26,7 @@
     "files": {
       "src/generator/elixir/migrations-emit.ts": "800fe84c93242da95a3d9ed66c63d1ceddce5a30916d1990ee65e8fb8fa64865",
       "src/generator/elixir/shell/config.ts": "189c6b9c430bd8954f00918ea7fff966f9ac411a028bf3dde0b2c104f55d75fc",
-      "src/generator/java/emit/audit.ts": "74d7201c6d7363de535ee3b3b909fe6a991cd0f9640b4662c5eb85a541afba00",
-      "src/generator/java/emit/migrations.ts": "4f2919521665e3a0f026acdb28f6e84148026873eff9a79d468e168a3d761919",
-      "src/generator/java/emit/observability.ts": "58781fdbf972766912d464710703e9bffcc9cf4410cd1a204f36644899d47c4e",
-      "src/generator/java/emit/provenance.ts": "6acd246515b460933c46b000216a1087c31df9c1b18e11d2f979fa99b8ec1acd",
-      "src/generator/java/index.ts": "5281ea471cb44f07853468cc70d6604c29fa99ea1a3bb8783c586fe45216d1e7"
+      "src/generator/java/emit/migrations.ts": "4f2919521665e3a0f026acdb28f6e84148026873eff9a79d468e168a3d761919"
     }
   },
   {
@@ -118,8 +114,7 @@
     "why": "row 726 layout exception: comment-only path text in dotnet/java metrics.ts",
     "reviewUntil": "2027-01-07",
     "files": {
-      "src/generator/dotnet/emit/metrics.ts": "e8cc6b393d2939ed8b897df060696b641a61e4a82e5b45877410066119b27254",
-      "src/generator/java/emit/metrics.ts": "6a9d06805d8f2bb25a9752c1f2a780dc971fdca285b85bf87843c6244c4de010"
+      "src/generator/dotnet/emit/metrics.ts": "e8cc6b393d2939ed8b897df060696b641a61e4a82e5b45877410066119b27254"
     }
   },
   {
@@ -135,10 +130,8 @@
       "src/generator/feliz/pack.ts": "f3c2f7a6934085b1c4c143e9b8f5b142552ce32be10883c43b71a9593f380efc",
       "src/generator/flutter/dart-expr.ts": "07a92a79cbd2905bb5bc1eb7e2abddaa273404b216c80b007a8cc374d71c893a",
       "src/generator/flutter/money-runtime.ts": "07be370b1cab604c58f39a97e2062ef9aa74e472bd7acba87fb6cc838e924af9",
-      "src/generator/java/codec-spelling.ts": "45d3153d29d38210415c0992c6d93f87b528a048b5a338cb1a5ef5e65c8c32f2",
       "src/generator/java/numeric-codec.ts": "c986db0cc22ba05f7c8666c165722a169e4f419ba6d60d367464b45173821fc1",
       "src/generator/java/render-expr.ts": "12efaec76dc52458a8cf256d25c532ce51a6c7ee731ba781a8182f89ed713457",
-      "src/generator/java/render-jpql.ts": "bafd842bf1d4b4b64c1c7cc8186548f85d6bbdb4197229a4a91e9bf175dd53a7",
       "src/generator/svelte/walker/page-shell.ts": "3889255919354e80be891f020affc73f84c241469d10fc6c10a74edbf92daa75",
       "src/generator/vue/walker/page-shell.ts": "13064aa58189259efe982a0b901aeedf3b0e0fc8e6035292ce243ad9067bc125"
     }
@@ -237,6 +230,69 @@
     "kind": "flow-through",
     "why": "row 726 layout exception: context-first layout (#5377), merged with main",
     "reviewUntil": "2027-01-07",
+    "files": {
+      "src/generator/java/adapters/by-feature-layout.ts": null,
+      "src/generator/java/capability-filter.ts": "6b9da430de9008b29ddb47f9dbe412ce7557fae37a475ed5ac9abbcf1bd11005",
+      "src/generator/java/codec-spelling.ts": "0e0d1623061657c7f03a27a83986dda22211ffd89f079b199d13b1e091db3c3a",
+      "src/generator/java/emit/api.ts": "13c151f44bf972f09331011421d950941dabdc2c378f8c3bfc484c7102862700",
+      "src/generator/java/emit/audit-history.ts": "864230f298e044ffa8357fa3f62e1f3ec8ba5472d600fd30b85629ac9ec2623b",
+      "src/generator/java/emit/audit.ts": "da3056d903689716f679734e7e03c30e38ce70e4958c5b592fe78705b2935075",
+      "src/generator/java/emit/auth.ts": "dab1e6c9d3b5a90aaafeb0244d6e85548d25134ae2fb5f8468e16fd63699fd1f",
+      "src/generator/java/emit/base-read.ts": "3ba69bcbea13b5fc84039462a138350291916108259b88162882d22a10e5b395",
+      "src/generator/java/emit/by-id-cache.ts": "09fa6414e3e512d9f92dc1750346bd9eb04fe7f43fa1321dcf6fa3036404c6ff",
+      "src/generator/java/emit/channels.ts": "9a7ebd6ba5a0617b87ac16c27202721989c069fefb36954c9b5e62eb0e02a9b3",
+      "src/generator/java/emit/common.ts": "cd9ad860c092b0866fa24ebc623f0701672f8d76a9297d9efd9ecc79addd47fb",
+      "src/generator/java/emit/criteria.ts": "d670de4c8470be82844338510722fafb100fa77f3681857a77e1e745363c7597",
+      "src/generator/java/emit/dispatch.ts": "a8643dc1e48318efb0c33ca55d002081ec3d9b82c59d58614a99ec62bc624616",
+      "src/generator/java/emit/document-store.ts": "6a30c83ad7719865890b741ce8759149f0014869099b7552445ff0bd5c1a230c",
+      "src/generator/java/emit/domain-service.ts": "93626b32d70337033e65a4318fc587458318634b5f9e445e4553c163c035a183",
+      "src/generator/java/emit/dto.ts": "c0488cb6db290875f227b8ae16505383b9e8da89c1560b249ac82453257a1bce",
+      "src/generator/java/emit/empty-body-filter.ts": "9058cbe44ba8dee149760493f59189ef9a31827e5cba2a6ba4a9f06395afc933",
+      "src/generator/java/emit/entity.ts": "af0ecfd976acdf587b6204ef98fa2387b35eb86b49037cf7d8296532dafa797d",
+      "src/generator/java/emit/enums-vos.ts": "348214d5238c063c3523123cef849f89947f93681728a3e5c2ee4fb135b05993",
+      "src/generator/java/emit/event-store.ts": "4508a0d237e65a215950b4e0ff188036dc6ba977292df3926053fcaef0f134ea",
+      "src/generator/java/emit/events.ts": "49f882b8568eb2f94905d93794dde3aa67f831c2d1acb3f8e2aa08369cf7f7ac",
+      "src/generator/java/emit/extern.ts": "bb5dd62b065e4d6b98893e36c62fd31cda23738609fd3f53a0c9b9d9c23af75c",
+      "src/generator/java/emit/ids.ts": "981a844090390bae91ff82ccdc0a719b431bf3ec8cf6da53d86b9874afbeddba",
+      "src/generator/java/emit/integration-tests.ts": "ab6f6291ed451ee204eb1a38fd4d9174a8aeb6ed04b3784e7ffaa5b0d766caf4",
+      "src/generator/java/emit/jpa-auditing-config.ts": "d165027e231c0886b8baa3d11e7d775d69bbd46a37438a56cc9a3a5b4d74587c",
+      "src/generator/java/emit/metrics.ts": "0f1a9df2cdbfee156245874468525d1f8f985bf4dbb313be9717bca53e8a6851",
+      "src/generator/java/emit/observability.ts": "49074efe7b80d145401b12411bf3a2b084c51b07923eff3a463ed982a22c2214",
+      "src/generator/java/emit/openapi-docs.ts": "1b0306cfa6c16f3e5e2060004c95d33324dfd64934b7b1aa684b7a450547c9dd",
+      "src/generator/java/emit/program.ts": "e6803391e7e0e85e9dec5114995c8b179470403b177dc794a7cfa311e4bf8a6a",
+      "src/generator/java/emit/projection-reads.ts": "3f388350912df584a289568a3d78bceaaa65af987b9de468d4f5e4f412062d5a",
+      "src/generator/java/emit/projection-state.ts": "d31279eaa64039368e29741d1d41f9316d4d09cfe27e52156a9053708f725586",
+      "src/generator/java/emit/provenance.ts": "58395216bc9be48ee65b03be3e9a4711f21c9b91b3aa82250d0ee49349a565cc",
+      "src/generator/java/emit/query-projection-reads.ts": "c12a6798a105f32d3a6e3a584f19920b3b8e27b3d6e62db934c175980d074bfb",
+      "src/generator/java/emit/realtime.ts": "70a3562343694cb79c08391ca1572ef4a2f9a1bd1adf598b46cd678c92709f6c",
+      "src/generator/java/emit/ref-admission.ts": "3c769503d192e7bd1dbe44f9cce69b79eb1901daed0e17c45f21310b3ac80702",
+      "src/generator/java/emit/repository.ts": "874d87dff572ac09e80b75bd3d51ba7ae96abcdfbe7e84f3ae8bc8e2b12e070f",
+      "src/generator/java/emit/request-context.ts": "32e68bdb8955cf6c7716065fa6e6d959ea99ce2dcd4a62e4261f85e1e2ddd3c6",
+      "src/generator/java/emit/scheduler.ts": "6223f4f01601fb37e2d28bf5ca3600bd4d571fea8811a3ca39b0b3eb8472ed08",
+      "src/generator/java/emit/security-headers-filter.ts": "cd4caf69386a7b43365b3938435b93ee88ab15cd2e02d4fab88de6f47ded9248",
+      "src/generator/java/emit/seed.ts": "b7d5affd5fa6a4ef0da818de616fcce4bff38a85a4a8367324a2bc17c8497402",
+      "src/generator/java/emit/service.ts": "fa949de56adb0d1c3dfa98287f8f0f983e3d4cc94b7bed69f891dd1055dd87dd",
+      "src/generator/java/emit/tests.ts": "71248a697cb98692709bab18fa0eb1fefa248bd64acc5995b0c9ab195a88435f",
+      "src/generator/java/emit/unions.ts": "cd2ca6f5ee35d3b26360909de978a9eef31d871d0ce82e46b01f66ed3c84fe2c",
+      "src/generator/java/emit/validator.ts": "1ce3370049c7e8b92ac49d5f8df04583894ea652930d87e833a724a3a6a28381",
+      "src/generator/java/emit/wire.ts": "bf45ff3843c05e26053bafdc939bfbc3a9fca6f699465f243a8f0051a391b751",
+      "src/generator/java/emit/workflow-eventsourced.ts": "4a58c9df619e134a23b0a8267696a89e69b2e35023bdd9341d6a673a0603722a",
+      "src/generator/java/emit/workflow-instances.ts": "eb52a828c4243de7bf40ff6bce3ed8a1ae00efaa30ade6e88c32e5a43d178239",
+      "src/generator/java/emit/workflow-state.ts": "1f29afc2f5e478423b4092358847a056d2ae98cae21877892116f41a73c352c1",
+      "src/generator/java/emit/workflow-steps.ts": "1b4d522ffa5370a052491ccae6b197a5d1068850481dc2ba4d26d592c59524f3",
+      "src/generator/java/emit/workflow.ts": "7066118c6e08fcd824c7bef3f2f59c718a1d7bae0d8bf30a4fa5c5f5616597c0",
+      "src/generator/java/explicit-handlers-emit.ts": "acee40b1e71850b0e9763b6abfe0c4be978cfcf3613b5836461700d39eec8524",
+      "src/generator/java/hatch-wrapper.ts": "50aa7d0f401186d4e4f53bac846fad8a417b76308a26c164277cb88fe04b79f1",
+      "src/generator/java/index.ts": "4df9fc935788be9252ea57797807ab8da601a6c655cfc7ec89792420f1f6b8ce",
+      "src/generator/java/layout.ts": "d52c47c38f45abcf8089be0b860fd7bc6897ff5d922923e92bc6c5d74ffb070f",
+      "src/generator/java/render-jpql.ts": "9336ef70c1759da431819fcc4c6b0466b1729641f56c623fba3ef2b22dd813a1",
+      "src/generator/java/render-sql-restriction.ts": "b5bdf64bcff01cfefe9923a3c94e3d9feb77923bdaf782bc1f767f3104b9df9e"
+    }
+  },
+  {
+    "kind": "flow-through",
+    "why": "row 726 layout exception: context-first layout (#5377), merged with main",
+    "reviewUntil": "2027-01-08",
     "files": {
       "src/generator/dotnet/adapters/by-layer-layout.ts": "bb80c5f9264a155d6db8262f96aa0963f5f446788764e30b2016213b7a42e6e6",
       "src/generator/dotnet/adapters/cqrs-style.ts": "01a8f18b86a8797fc762843927879e068af9837d5d1bbfa7458b8c10838baff0",

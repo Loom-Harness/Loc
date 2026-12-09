@@ -35,6 +35,7 @@ import {
 } from "../../../src/generator/_openapi/request-component-names.js";
 import { elixirOperationsText } from "../../_helpers/elixir-openapi-ops.js";
 import { generateSystemFiles } from "../../_helpers/generate.js";
+import { javaFile } from "../../_helpers/java-layout.js";
 import { nodeFile } from "../../_helpers/node-layout.js";
 
 // `operation schedule` on `WorkOrder` + `workflow scheduleWorkOrder`: the
@@ -302,8 +303,8 @@ describe("phoenix create request is an owner too (F-026)", () => {
     // The defect: one `create_work_order_request.ex`, carrying whichever the
     // second loop wrote.
     expect(files.has(`${dir}/create_work_order_request.ex`)).toBe(false);
-    const aggFile = files.get(`${dir}/work_orders_create_work_order_request.ex`);
-    const wfFile = files.get(`${dir}/workflows_create_work_order_request.ex`);
+    const aggFile = javaFile(files, `${dir}/work_orders_create_work_order_request.ex`);
+    const wfFile = javaFile(files, `${dir}/workflows_create_work_order_request.ex`);
     expect(aggFile).toBeDefined();
     expect(wfFile).toBeDefined();
     expect(aggFile).toContain("defmodule ApiWeb.SApi.Schemas.WorkOrdersCreateWorkOrderRequest do");
@@ -475,13 +476,13 @@ describe("java request components (F-026)", () => {
   const JAVA_CLEAN = JAVA_COLLIDES.replaceAll("scheduleWorkOrder", "bookWorkOrder");
 
   const SRC_ROOT = "api/src/main/java/com/loom/api";
-  const AGG_REQ = `${SRC_ROOT}/features/workorders/ScheduleWorkOrderRequest.java`;
-  const WF_REQ = `${SRC_ROOT}/application/workflows/ScheduleWorkOrderRequest.java`;
+  const AGG_REQ = `${SRC_ROOT}/work/application/requests/ScheduleWorkOrderRequest.java`;
+  const WF_REQ = `${SRC_ROOT}/work/application/ScheduleWorkOrderRequest.java`;
 
   it("publishes each colliding record under an owner-qualified name, keeping the class name", async () => {
     const files = await generateSystemFiles(JAVA_COLLIDES);
-    const agg = files.get(AGG_REQ);
-    const wf = files.get(WF_REQ);
+    const agg = javaFile(files, AGG_REQ);
+    const wf = javaFile(files, WF_REQ);
     expect(agg).toBeDefined();
     expect(wf).toBeDefined();
 
@@ -506,8 +507,8 @@ describe("java request components (F-026)", () => {
 
   it("leaves a non-colliding record's published name alone", async () => {
     const files = await generateSystemFiles(JAVA_CLEAN);
-    const agg = files.get(AGG_REQ);
-    const wf = files.get(`${SRC_ROOT}/application/workflows/BookWorkOrderRequest.java`);
+    const agg = javaFile(files, AGG_REQ);
+    const wf = javaFile(files, `${SRC_ROOT}/work/application/BookWorkOrderRequest.java`);
     expect(agg).toBeDefined();
     expect(wf).toBeDefined();
     // No collision => no qualification, and so no annotation and no import: the

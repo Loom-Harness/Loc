@@ -55,15 +55,19 @@ export function javaRef(pkg: string, name: string): string {
  *  is looked up in the project's type index when the unit is finalized. */
 const PROJECT_MODULE = "loom.project";
 
-/** The package (below the project's base package) each declared domain-type
- *  kind lives in — what settles a domain type whose simple name a generated
- *  runtime type shares (a value object `DomainException`). */
-const DOMAIN_KIND_PACKAGE = {
-  enum: "domain.enums",
-  valueobject: "domain.valueobjects",
-  event: "domain.events",
-  id: "domain.ids",
-} as const;
+/** The declared domain-type kinds a reference may name — what settles a domain
+ *  type whose simple name a generated runtime type shares (a value object
+ *  `DomainException`): the declared type lives in a context's package, the
+ *  runtime type in the kernel, platform or host. */
+const DOMAIN_KINDS = ["enum", "valueobject", "event", "id"] as const;
+
+/** The units of a generated project that hold runtime code, not a context's
+ *  declarations: the first package segment below `com.loom.<deployable>`. */
+const RUNTIME_UNITS: ReadonlySet<string> = new Set(["kernel", "platform", "host"]);
+const isRuntimePackage = (pkg: string): boolean => {
+  const rest = pkg.split(".").slice(3);
+  return rest.length === 0 || RUNTIME_UNITS.has(rest[0]!);
+};
 
 /** A reference to a type the generated project declares (a domain type), by
  *  its simple name.  The finalizer finds its package in the project's type
@@ -71,9 +75,8 @@ const DOMAIN_KIND_PACKAGE = {
  *  where the symbol plan says the simple name is taken in that unit.  `kind`
  *  names the domain package an enum, event or value object lives in, for a
  *  simple name more than one package declares. */
-export function javaProjectRef(name: string, kind?: keyof typeof DOMAIN_KIND_PACKAGE): string {
-  const module =
-    kind === undefined ? PROJECT_MODULE : `${PROJECT_MODULE}.${DOMAIN_KIND_PACKAGE[kind]}`;
+export function javaProjectRef(name: string, kind?: (typeof DOMAIN_KINDS)[number]): string {
+  const module = kind === undefined ? PROJECT_MODULE : `${PROJECT_MODULE}.${kind}`;
   return ref({ lang: "java", module, name });
 }
 
@@ -81,7 +84,7 @@ export function javaProjectRef(name: string, kind?: keyof typeof DOMAIN_KIND_PAC
  *  hand-written import left (replaced by the derived block, or removed). */
 export const JAVA_IMPORTS = "java-imports";
 
-const IMPORT_RE = /^import\s+(static\s+)?([\w.]+(?:\.\*)?)\s*;\s*$/;
+const IMPORT_RE = /^import\s+(static\s+)?([\w.]+(?:\.\*{1,2})?)\s*;\s*$/;
 const PACKAGE_RE = /^package\s+([\w.]+)\s*;/m;
 /** A type declaration's name (top-level or nested). */
 const DECL_RE = /(?:^|[\s;{}])(?:class|interface|enum|record|@interface)\s+([A-Za-z_$][\w$]*)/g;
@@ -481,8 +484,10 @@ export function finalizeJavaUnit(text: string, opts: FinalizeJavaOptions = {}): 
     bound.set(name, fq);
   };
   const onDemand: string[] = [];
+  const projectWide: string[] = [];
   for (const p of region.plain) {
-    if (p.endsWith(".*")) onDemand.push(p.slice(0, -2));
+    if (p.endsWith(".**")) projectWide.push(p.slice(0, -3));
+    else if (p.endsWith(".*")) onDemand.push(p.slice(0, -2));
     // A unit cannot import a type of the name it declares.
     else if (declared.has(simpleOf(p)) && pkgOf(p) !== own) qualify.set(simpleOf(p), p);
     else bound.set(simpleOf(p), p);
@@ -508,7 +513,7 @@ export function finalizeJavaUnit(text: string, opts: FinalizeJavaOptions = {}): 
   // simple name is taken in this unit.
   const projectPkg = (name: string, kind?: string): string | undefined => {
     const cands = index.byName.get(name) ?? [];
-    const ofKind = kind === undefined ? [] : cands.filter((p) => p.endsWith(`.${kind}`));
+    const ofKind = kind === undefined ? [] : cands.filter((p) => !isRuntimePackage(p));
     if (ofKind.length === 1) return ofKind[0];
     if (ownTypes.has(name)) return own;
     if (cands.length === 1) return cands[0];
@@ -579,6 +584,23 @@ export function finalizeJavaUnit(text: string, opts: FinalizeJavaOptions = {}): 
     }
   }
   for (const [n, pkg] of provider) if (pkg !== null) bound.set(n, `${pkg}.${n}`);
+  // A project-wide import (`import <base>.**;`) binds each type of the project
+  // the code names that nothing else binds; of a name several packages
+  // declare, the package closest to the unit's own (the longest shared prefix)
+  // supplies it.
+  for (const base of projectWide) {
+    const near = (pkg: string): number => sharedSegments(pkg, own ?? "");
+    for (const n of wanted) {
+      if (bound.has(n) || declared.has(n) || ownTypes.has(n) || isJavaLangTypeName(n)) continue;
+      const cands = (index.byName.get(n) ?? []).filter(
+        (p) => p === base || p.startsWith(`${base}.`),
+      );
+      if (cands.length === 0) continue;
+      const best = Math.max(...cands.map(near));
+      const closest = cands.filter((p) => near(p) === best);
+      if (closest.length === 1) bound.set(n, `${closest[0]}.${n}`);
+    }
+  }
   for (const [n, pkg] of shadowedProvider) if (pkg !== null) qualify.set(n, `${pkg}.${n}`);
 
   // `java.lang` yields to a type of the unit's own package (or one it
@@ -631,6 +653,15 @@ export function finalizeJavaUnit(text: string, opts: FinalizeJavaOptions = {}): 
   // Exactly one blank line between the block and the declarations.
   after = after.length === blanks ? after : ["", ...after.slice(blanks)];
   return [...head, ...block, ...after].join("\n");
+}
+
+/** The leading package segments two packages share. */
+function sharedSegments(a: string, b: string): number {
+  const x = a.split(".");
+  const y = b.split(".");
+  let i = 0;
+  while (i < x.length && i < y.length && x[i] === y[i]) i++;
+  return i;
 }
 
 /** Two packages of one generated project (`com.loom.<deployable>…`). */

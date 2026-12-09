@@ -69,6 +69,7 @@ export const NODE_FILES = {
   auditStamp: "platform/audit-stamp.ts",
   entityHistory: "platform/audit/history.ts",
   auditActor: "platform/audit/actor.ts",
+  historyActors: "platform/audit/actors.ts",
   byIdCache: "platform/cache/by-id-cache.ts",
   libSchemas: "platform/lib/schemas.ts",
   decimalSetup: "platform/lib/decimal-setup.ts",

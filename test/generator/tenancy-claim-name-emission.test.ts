@@ -63,7 +63,7 @@ describe("tenancy claim name — emitted principal reads follow the declaration"
   });
 
   it("java: the tenant filter reads the operating org, homed on the DECLARED claim", async () => {
-    const entity = await emitted("java", /features\/invoices\/Invoice\.java$/);
+    const entity = await emitted("java", /\/Invoice\.java$/);
     expect(entity).toContain("tenant_id = :__cuOperatingOrg");
     expect(entity).toContain("return __cu == null ? null : __cu.operatingOrg();");
     expect(entity).not.toContain("__cu.tenantId()");

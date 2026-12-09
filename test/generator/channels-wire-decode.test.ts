@@ -24,6 +24,7 @@ import {
   generateSystemFilesPyRoles as generateSystemFiles,
   generateSystemFilesOnBackendsPyRoles as generateSystemFilesOnBackends,
 } from "../_helpers/index.js";
+import { fileAt } from "../_helpers/java-layout.js";
 
 const FIXTURE = `
 system Ops {

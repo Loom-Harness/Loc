@@ -137,15 +137,15 @@ describe.each<Layout>(["sharedTable", "ownTable"])("inherited softDeletable — 
     // Under TPH it is hosted on the root, where Hibernate applies it to every
     // read of the table — `from Vehicle` and `find(Vehicle.class, id)` too; a
     // subclass `@Filter` reaches only queries of that subclass.
-    const host = tph ? file(files, "vehicles/Vehicle.java") : file(files, "trucks/Truck.java");
+    const host = tph ? file(files, "/Vehicle.java") : file(files, "/Truck.java");
     expect(host).toContain('@Filter(name = "softDeletable", condition = "not (is_deleted)")');
-    if (tph) expect(file(files, "trucks/Truck.java")).not.toContain("@Filter");
-    const impl = file(files, "trucks/TruckRepositoryImpl.java");
+    if (tph) expect(file(files, "/Truck.java")).not.toContain("@Filter");
+    const impl = file(files, "/TruckRepositoryImpl.java");
     expect(impl).toContain('__session.disableFilter("softDeletable");');
     // Car never bypasses it: under TPC an unconditional restriction on its own
     // table; under TPH the root's one filter already covers Car's rows.
-    if (!tph) expect(file(files, "cars/Car.java")).toContain(`@SQLRestriction("not (is_deleted)")`);
-    else expect(file(files, "cars/Car.java")).not.toContain("@SQLRestriction");
+    if (!tph) expect(file(files, "/Car.java")).toContain(`@SQLRestriction("not (is_deleted)")`);
+    else expect(file(files, "/Car.java")).not.toContain("@SQLRestriction");
   });
 
   it(".NET (dapper)", async () => {

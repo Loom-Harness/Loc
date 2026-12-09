@@ -55,6 +55,6 @@ describe("an id naming a NON-hosted sibling aggregate — the brand is declared 
 
   it("java: domain/ids/PolId.java exists", async () => {
     const files = await emitClaims("java");
-    expect(file(files, "domain/ids/PolId.java")).toContain("public record PolId(");
+    expect(file(files, "/PolId.java")).toContain("public record PolId(");
   });
 });

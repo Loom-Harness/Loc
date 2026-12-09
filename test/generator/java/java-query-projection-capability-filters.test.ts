@@ -55,7 +55,7 @@ const SRC = `
           select total = count()
         }
       }
-      context A { aggregate Organization with crudish { name: string } }
+      context A { aggregate Organization with crudish { name: string }  policy { write Organization requires currentUser.isSystem } }
     }
     api Api from D
     storage primary { type: postgres }
@@ -80,7 +80,7 @@ async function files(): Promise<Map<string, string>> {
 
 async function service(): Promise<string> {
   const f = await files();
-  const k = [...f.keys()].find((key) => key.endsWith("views/CQueryProjections.java"));
+  const k = [...f.keys()].find((key) => key.endsWith("/CQueryProjections.java"));
   expect(k, "CQueryProjections.java not emitted").toBeDefined();
   return f.get(k!)!;
 }
@@ -89,7 +89,7 @@ describe("java query-projection aggregations apply the source capability filters
   it("the aggregations name only their own `where`; the tenant filter is the entity's", async () => {
     const src = await service();
     expect(src).toContain(
-      '"select count(e), sum(e.total) from Order e where e.status = com.loom.d.domain.enums.OrderStatus.Confirmed"',
+      '"select count(e), sum(e.total) from Order e where e.status = com.loom.d.c.domain.OrderStatus.Confirmed"',
     );
     expect(src).toContain('"select count(e) from Order e"');
     expect(src).toContain(
@@ -97,7 +97,7 @@ describe("java query-projection aggregations apply the source capability filters
     );
     expect(src).not.toMatch(/tenantId|currentUserAccessor|CurrentUserAccessor/);
     const f = await files();
-    const entity = [...f.keys()].find((k) => k.endsWith("orders/Order.java"));
+    const entity = [...f.keys()].find((k) => k.endsWith("/Order.java"));
     expect(f.get(entity!)!).toContain(
       '@Filter(name = "Order_tenantOwned", condition = "tenant_id = :__cuOperatingOrg")',
     );
@@ -114,7 +114,7 @@ describe("java query-projection aggregations apply the source capability filters
     // The non-bypassing reads must not disable anything.
     expect(src.match(/disableFilter/g)?.length).toBe(1);
     const f = await files();
-    const entity = [...f.keys()].find((k) => k.endsWith("orders/Order.java"));
+    const entity = [...f.keys()].find((k) => k.endsWith("/Order.java"));
     expect(f.get(entity!)!).toContain(
       '@Filter(name = "softDeletable", condition = "not (is_deleted)")',
     );

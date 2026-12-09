@@ -94,7 +94,7 @@ public sealed class Registration
 ```
 == java
 ```java
-// domain/services/Registration.java — reading: a @Service bean, read-only transaction
+// <context>/domain/Registration.java — reading: a @Service bean, read-only transaction
 @Service
 public class Registration {
     private final AccountRepository accountsRepository;
@@ -236,7 +236,7 @@ private static async Task SeedDefault(
 ```
 == java
 ```java
-// infrastructure/persistence/CatalogSeedRunner.java
+// <context>/persistence/CatalogSeedRunner.java
 private void seedDefault(Set<String> requested) {
     if (!datasetEnabled("default", requested)) return;
     if (alreadySeeded("default")) return;
@@ -299,7 +299,7 @@ await db.Database.ExecuteSqlRawAsync(@"INSERT INTO ""catalog"".""widgets"" (""id
 ```
 == java
 ```java
-// infrastructure/persistence/CatalogSeedRunner.java
+// <context>/persistence/CatalogSeedRunner.java
 jdbc.execute("INSERT INTO \"catalog\".\"widgets\" (\"id\", \"name\", \"size\", \"tier\") VALUES ('11111111-1111-1111-1111-111111111111', 'Anchor', 4, 'Free')");
 ```
 == python

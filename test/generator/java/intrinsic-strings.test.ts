@@ -9,6 +9,7 @@
 
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../../_helpers/generate.js";
+import { javaFile } from "../../_helpers/java-layout.js";
 import { parseString } from "../../_helpers/parse.js";
 
 const SRC = `
@@ -50,13 +51,13 @@ describe("java generator — string intrinsics batch (stdlib A2)", () => {
 
   it("renders a chained trim().toLower() in-memory in the derived body", async () => {
     const files = await generateSystemFiles(SRC);
-    const domain = files.get(`${ROOT}/features/products/Product.java`)!;
+    const domain = javaFile(files, `${ROOT}/features/products/Product.java`)!;
     expect(domain).toContain("this.name.trim().toLowerCase(java.util.Locale.ROOT)");
   });
 
   it("renders toLower as JPQL lower() in the paged criterion read (column side)", async () => {
     const files = await generateSystemFiles(SRC);
-    const jpa = files.get(`${ROOT}/features/products/ProductJpaRepository.java`)!;
+    const jpa = javaFile(files, `${ROOT}/features/products/ProductJpaRepository.java`)!;
     expect(jpa).toContain('@Query("select e from Product e where lower(e.name) = :q")');
   });
 
@@ -68,7 +69,7 @@ describe("java generator — string intrinsics batch (stdlib A2)", () => {
     const { errors } = await parseString(src);
     expect(errors).toEqual([]);
     const files = await generateSystemFiles(src);
-    const jpa = files.get(`${ROOT}/features/products/ProductJpaRepository.java`)!;
+    const jpa = javaFile(files, `${ROOT}/features/products/ProductJpaRepository.java`)!;
     expect(jpa).toContain('@Query("select e from Product e where upper(e.name) = upper(:q)")');
   });
 
@@ -81,7 +82,7 @@ describe("java generator — string intrinsics batch (stdlib A2)", () => {
     const { errors } = await parseString(src);
     expect(errors).toEqual([]);
     const files = await generateSystemFiles(src);
-    const crit = files.get(`${ROOT}/domain/criteria/ProductCriteria.java`)!;
+    const crit = javaFile(files, `${ROOT}/domain/criteria/ProductCriteria.java`)!;
     expect(crit).toContain('cb.equal(cb.lower(root.<String>get("name")), q)');
   });
 });

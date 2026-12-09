@@ -52,6 +52,7 @@ const denySystem = (platform: string) => `
           deny write on Emb
           deny write on Es
         }
+        policy { write Org requires currentUser.isSystem }
       }
     }
     api ShapesApi from S
@@ -122,7 +123,7 @@ describe("F2-ADP-8 — python write-scope guard on the non-relational shapes", (
 
 describe("F2-ADP-8 — java write-scope guard on the non-relational shapes", () => {
   it("document: getById (the command load) refuses instead of loading read-scoped", async () => {
-    const text = await fileEndingWith(denySystem("java"), "features/docs/DocRepositoryImpl.java");
+    const text = await fileEndingWith(denySystem("java"), "/DocRepositoryImpl.java");
     expect(text).toContain("public Doc getById(DocId id) {");
     expect(text).toContain("// policy { deny write on Doc } — no row is in write scope.");
     // The read path is untouched — deny WRITE must not hide the row from reads.
@@ -130,7 +131,7 @@ describe("F2-ADP-8 — java write-scope guard on the non-relational shapes", () 
   });
 
   it("event-sourced: same refusal on the folded stream", async () => {
-    const text = await fileEndingWith(denySystem("java"), "features/eses/EsRepositoryImpl.java");
+    const text = await fileEndingWith(denySystem("java"), "/EsRepositoryImpl.java");
     expect(text).toContain("public Es getById(EsId id) {");
     expect(text).toContain("// policy { deny write on Es } — no row is in write scope.");
     expect(text).toContain("public Optional<Es> findById(EsId id) {");
@@ -138,9 +139,7 @@ describe("F2-ADP-8 — java write-scope guard on the non-relational shapes", () 
 
   it("an aggregate with no write rule keeps the bare command load (no guard)", async () => {
     const files = await generateSystemFiles(denySystem("java"));
-    const orgRepo = [...files.entries()].find(([p]) =>
-      p.endsWith("features/orgs/OrgRepositoryImpl.java"),
-    );
+    const orgRepo = [...files.entries()].find(([p]) => p.endsWith("/OrgRepositoryImpl.java"));
     expect(orgRepo).toBeDefined();
     expect(orgRepo?.[1]).not.toContain("no row is in write scope");
   });

@@ -54,6 +54,7 @@ system S {
     }
     context Accounts {
       aggregate Organization with crudish { name: string }
+      policy { write Organization requires currentUser.role == "admin" }
     }
   }
   api SalesApi from Sales

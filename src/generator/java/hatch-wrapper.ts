@@ -32,6 +32,7 @@ import { DOMAIN_NAMES } from "../_symbols/plan.js";
 import { collectUnionFindLets, renderWorkflowStmtChunks } from "../_workflow/stmt-target.js";
 import { javaWorkflowStmtTarget, repoField } from "./emit/workflow.js";
 import { javaEventRef } from "./java-symbols.js";
+import { kernelPkg, projectTypesImport } from "./layout.js";
 import { type JavaRenderContext, renderJavaType } from "./render-expr.js";
 
 type Handler = CommandHandlerIR | QueryHandlerIR;
@@ -39,10 +40,10 @@ type Handler = CommandHandlerIR | QueryHandlerIR;
 /** The wildcard domain imports every extern-handler file needs (params /
  *  returns resolve through the domain packages). */
 export const externDomainImports = (basePkg: string): string[] => [
-  `import ${basePkg}.domain.common.*;`,
-  `import ${basePkg}.domain.enums.*;`,
-  `import ${basePkg}.domain.ids.*;`,
-  `import ${basePkg}.domain.valueobjects.*;`,
+  `import ${kernelPkg(basePkg)}.*;`,
+  projectTypesImport(basePkg),
+  projectTypesImport(basePkg),
+  projectTypesImport(basePkg),
 ];
 
 /** `<Handler>Ctx`, the context value the hand-written body receives. */

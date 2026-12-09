@@ -1008,13 +1008,19 @@ handler**. A requested org is admitted when the caller can **read that registry
 row through the registry's own read rules** — the same read scope a `GET` of
 the row applies, evaluated for the caller's home principal. The registry's
 derived self-scope admits the home org; the registry's read rules decide what
-else a caller may switch into.
+else a caller may switch into. In a system with a `tenantMembership` aggregate
+([`17-auth.md`](language-reference/17-auth.md)), an org in which the caller
+holds an **active membership** is admitted too, whatever the caller's home org;
+node admits it on the deployable that hosts both the registry and the
+membership's context (`membershipAdmitsSwitch`, `src/ir/plan/membership-role.ts`),
+and the frozen backends refuse `tenantMembership`.
 
 | `x-org-context` | Caller's tenancy claim | Result |
 |---|---|---|
 | absent or empty | any | the home org (the claim) |
 | equal to the claim | non-empty | admitted: the home org |
 | an org id whose registry row the caller can read | non-empty | admitted: that org |
+| an org in which the caller holds an active membership (`tenantMembership`) | non-empty | admitted: that org |
 | any other value (unreadable, unknown, not a uuid) | non-empty | **403**, `org_context_denied` logged with `reason: "outside_scope"` |
 | any value | empty (no tenancy claim) | **403**, `reason: "no_principal_scope"` |
 
@@ -1070,3 +1076,136 @@ organization, not a 500. The runtime proof is the `org-context` leg of
 admitted and a refused switch, the stamp and reads on the operating org, the
 ancestors before and after an authored move, and a deliberate cycle that still
 answers.
+
+## The access reason and the access record
+
+A switch of the operating org to an org **outside the caller's own top-level org**
+(the root of the registry tree above the caller's home org) needs a reason and
+leaves a record. Which switches can reach outside the tree is the registry's
+read scope: the switch admits an org the caller can read there, and a
+`crossTenant` rung on the registry (`allow crossTenant on <Registry> when …`)
+lets the callers its `when` admits read, and so switch into, every org; a
+`crossTenant` read row rule on it (`allow crossTenant read on <Registry> as o
+where …`) lets them read, and switch into, the orgs its predicate names. A
+system with either rule must declare an aggregate that implements the prelude
+capability `accessRecord` (`loom.access-record-required`), is `tenantOwned`
+(`loom.access-record-not-tenant-owned`) and lives in the registry's context
+(`loom.access-record-wrong-context`), because the gate writes it where the
+registry is hosted.
+
+```ddd
+aggregate Org with crudish { name: string  implements tenantRegistry }
+aggregate AccessRecord with tenantOwned, accessRecord { }
+policy {
+  allow crossTenant on Org when currentUser.role == "support"
+  read AccessRecord requires currentUser.role == "admin" || currentUser.role == "support"
+}
+```
+
+`accessRecord` contributes `actor` (the caller's id), `reason`, `firstSeen`,
+`lastSeen` and `count`, all `managed`; the operating org is the row's tenant.
+Who reads the records is the author's own `policy`, as above.
+
+On node the auth middleware, after it admits the switch and before any handler
+runs:
+
+- a switch inside the caller's own top-level org, or none, needs no reason and
+  writes nothing. The two orgs share a top-level org exactly when their ancestor
+  sets (`organizationContext.ancestors`' walk) meet; an org the registry does not
+  hold is outside every tree;
+- a switch into an org in which the caller holds an active membership
+  (`tenantMembership`) needs no reason and writes nothing either: a member
+  enters their own org, and only an entry by a `crossTenant` rung or row rule is
+  access. Such an entry needs no membership: the caller's `currentUser.role`
+  reads null there, so a role gate refuses them;
+- otherwise `x-access-reason` must be non-empty after trimming and at most 200
+  characters, else the request answers 400 (`application/problem+json`, code
+  `problem.malformed-body`) and nothing is written;
+- the gate then writes the record: one row per actor, reason and UTC day in the
+  operating org. A repeat switch the same day with the same reason sets
+  `lastSeen` and adds one to `count`.
+
+```http
+GET /api/access_records  (x-org-context: <org under another top org>)   → 400, no reason
+GET /api/access_records  (x-org-context: …, x-access-reason: audit)     → 200, one row, count 1
+the same request again, the same day                                     → one row, count 2
+x-access-reason: billing                                                 → a second row
+x-org-context: <a child of the caller's own org>                         → 200, no row
+```
+
+```ts
+// auth/middleware.ts (generated)
+if (operatingOrg !== homeOrg && (await leavesTopOrg(homeOrg, operatingOrg))) {
+  const reason = (c.req.header("x-access-reason") ?? "").trim();
+  if (reason === "" || reason.length > ACCESS_REASON_MAX_LENGTH) return accessReasonRefused(c);
+  await recordAccess(String(claims.id), operatingOrg, reason);
+}
+```
+
+The write is one transaction: an advisory lock on the (org, actor, reason, UTC
+day) key, an `UPDATE` of the day's row, and an `INSERT` only when the `UPDATE`
+found none. The row has no unique index to arbitrate on, so the lock is what
+keeps two concurrent first switches from making two rows. Fields of the host the
+capability does not provide must be optional or defaulted, since the gate writes
+the row directly. An in-system call forwards `x-access-reason` with
+`x-org-context`. The frozen backends refuse the aggregate
+(`loom.target-frozen-unsupported`). The runtime proof is the `accessRecord` case of
+the node `org-context` leg of `tenancy-e2e` (`npm run test:tenancy-org-context`).
+
+| Code | When |
+|---|---|
+| `loom.access-record-required` | the registry has a `crossTenant` rung or `crossTenant` read row rule and no aggregate implements `accessRecord` |
+| `loom.access-record-not-tenant-owned` | the `accessRecord` aggregate is not `tenantOwned` |
+| `loom.access-record-wrong-context` | the `accessRecord` aggregate is not in the registry's context |
+
+## Who acted, in a tenant's history
+
+An audited row's history (`GET /<aggregates>/{id}/history`,
+[`audit.md`](audit.md)) names each entry's actor. The audit row keeps only the
+copy of the principal (`id`, `homeOrg`, `operatingOrg`, …), never a name. In a
+system with a `tenantMembership` aggregate the name is looked up when the
+history is **read**, from the membership rows of the tenant that owns the viewed
+row, and is never written back: renaming a member renames them in every past
+entry.
+
+```ddd
+aggregate Member with tenantOwned, tenantMembership(profileReaders: MemberProfileReader) { }
+aggregate Account audited with tenantOwned, crudish { label: string }
+```
+
+Each actor resolves to one of three kinds, tried in this order:
+
+| `kind` | When | Shown |
+|---|---|---|
+| `member` | the actor holds a membership in the viewed tenant, active or left, whatever their home org | the stored copy plus `name`, masked as the membership's own read masks it for this caller (`mask unless <profileReaders>()`) |
+| `pseudonym` | no membership, and the actor's home top-level org is not the viewed tenant's top org (a support engineer admitted by a `crossTenant` rule) | `id` (opaque), `name: null`, `role: null`, `reason` (their access record for that UTC day, else null) |
+| `unknown` | anything else, an erased membership included | the stored copy plus `name: null` |
+
+```json
+[
+  { "action": "create", "actor": { "id": "carol", "homeOrg": "A1", "operatingOrg": "A1", "kind": "member", "name": "Carol Member", … } },
+  { "action": "update", "actor": { "kind": "pseudonym", "id": "actor_ab01a1e662c59349c4572827", "name": null, "role": null, "reason": "ticket-42" } },
+  { "action": "update", "actor": { "id": "erin", "kind": "unknown", "name": null, … } }
+]
+```
+
+A pseudonym entry replaces the stored copy: the actor's name, email, raw id and
+home org never enter the tenant's response. Its `id` is the first 24 hex digits
+of HMAC-SHA256 over `<viewed tenant> NUL <user id>`, prefixed `actor_`, keyed by
+the server secret `HISTORY_PSEUDONYM_KEY` (the read fails while it is unset): the
+same user is the same id for one tenant and a different one for another, and the
+id says nothing about the user without the key. The reason is the one on the
+actor's access record for the entry's UTC day in force at the entry's time (the
+day's latest record first seen by then, else the day's earliest). Two orgs share
+a top-level org by the registry's ancestor walk, as the switch gate does; without
+a registry tree, only the same org does.
+
+The viewed tenant is the tenant that owns the viewed row (the registry row's own
+id, or a tenant-owned row's `tenantId`); an audited aggregate outside tenancy
+keeps the stored copy. One membership read covers the distinct actors of a
+response, however many entries it holds, and a deployable resolves actors only
+where it hosts the membership's context. The frozen backends refuse an audited
+aggregate in such a system (`loom.target-frozen-unsupported`). The runtime proof
+is `test/behavioral/history-actors.mjs`, which asserts each arm against the
+generated node app, and that the pseudonym's name, email, raw id and home org are
+nowhere in the raw response body.

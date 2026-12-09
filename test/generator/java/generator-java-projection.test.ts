@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../../_helpers/index.js";
+import { javaFile } from "../../_helpers/java-layout.js";
 
 // ---------------------------------------------------------------------------
 // Java backend — projection read models (projection.md, v1).  A projection
@@ -38,12 +39,12 @@ async function build(): Promise<Map<string, string>> {
 function file(files: Map<string, string>, suffix: string): string {
   const key = [...files.keys()].find((k) => k.endsWith(suffix));
   if (!key) throw new Error(`no generated file ending in ${suffix}`);
-  return files.get(key)!;
+  return javaFile(files, key)!;
 }
 
 describe("java projection runtime", () => {
   it("emits a nullable-non-key JPA read-model row @Entity keyed by the correlation id", async () => {
-    const row = file(await build(), "infrastructure/persistence/OrderBookRow.java");
+    const row = file(await build(), "/OrderBookRow.java");
     expect(row).toContain("public class OrderBookRow {");
     expect(row).toContain('@Table(name = "order_books", schema = "orders")');
     // correlation field is the @EmbeddedId
@@ -72,10 +73,7 @@ describe("java projection runtime", () => {
       "    status: OrderStatus?\n    qty: int\n    paid: bool?\n    on(e: OrderPlaced)",
     );
     expect(src).not.toBe(SRC);
-    const row = file(
-      await generateSystemFiles(src),
-      "infrastructure/persistence/OrderBookRow.java",
-    );
+    const row = file(await generateSystemFiles(src), "/OrderBookRow.java");
     // `paid: bool?` can hold the NULL a partial row reads.
     expect(row).toContain("Boolean paid;");
     expect(row).toContain("public void setPaid(Boolean paid) {");

@@ -57,7 +57,7 @@ system S {
         select total = count()
       }
     }
-    context A { aggregate Organization with crudish { name: string } }
+    context A { aggregate Organization with crudish { name: string }  policy { write Organization requires currentUser.isSystem } }
   }
   api Api from D
   storage pg { type: postgres }

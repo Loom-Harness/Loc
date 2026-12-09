@@ -39,6 +39,7 @@ import { collectUnionFindLets, renderWorkflowStmtChunks } from "../../_workflow/
 import { javaJsonSqlType } from "../codec-spelling.js";
 import { javaLocals, localOf } from "../java-ident.js";
 import { javaEventRef } from "../java-symbols.js";
+import { authPkg, configPkg, kernelPkg, projectTypesImport } from "../layout.js";
 import {
   API_CLIENT_CLASS,
   type JavaRenderContext,
@@ -97,8 +98,10 @@ const JDBC_TEMPLATE = javaRef("org.springframework.jdbc.core", "JdbcTemplate");
 
 export interface DispatchCtx {
   basePkg: string;
-  /** Dispatcher package (application.workflows). */
+  /** Dispatcher package (the context's application package). */
   pkg: string;
+  /** The package of the context's domain services. */
+  domainServicePkg: string;
   entityPkgOf: (aggName: string) => string;
   repoPkgOf: (aggName: string) => string;
   /** Saga-state entity package (infrastructure.persistence). */
@@ -340,7 +343,7 @@ function renderProjectionFold(
   const claim = consumerKey !== undefined ? javaClaimLines(consumerKey) : [];
   const body: string[] = tenancy
     ? [
-        `        var __origin = ${basePkg}.auth.User.currentEventOrigin();`,
+        `        var __origin = ${authPkg(basePkg)}.User.currentEventOrigin();`,
         `        if (__origin == null || __origin.tenant() == null) return;`,
         `        var __tenant = __origin.tenant();`,
         ...claim,
@@ -467,11 +470,7 @@ export function renderJavaDispatcher(
   // A reactor body that matches over a domain-service or operation result
   // names the union's carrier records, which live beside the services or the
   // aggregate.
-  const unionPkgOf = domainServiceUnionPkgOf(
-    ctx,
-    `${dctx.basePkg}.domain.services`,
-    dctx.entityPkgOf,
-  );
+  const unionPkgOf = domainServiceUnionPkgOf(ctx, dctx.domainServicePkg, dctx.entityPkgOf);
   // Re-derive over the (possibly merged) context WITH projections — the
   // enricher-stored `ctx.eventSubscriptions` omits projection folds (it derives
   // without them), so a projection-only context would otherwise get no
@@ -613,7 +612,7 @@ export function renderJavaDispatcher(
           opFragments,
           dctx.resources?.classes,
           unionPkgOf,
-          `${dctx.basePkg}.auth`,
+          authPkg(dctx.basePkg),
           keyFor(wf, sub),
           reactorSteps,
         ),
@@ -640,7 +639,7 @@ export function renderJavaDispatcher(
             opFragments,
             dctx.resources?.classes,
             unionPkgOf,
-            `${dctx.basePkg}.auth`,
+            authPkg(dctx.basePkg),
             keyFor(wf, sub),
             reactorSteps,
           )
@@ -653,7 +652,7 @@ export function renderJavaDispatcher(
             opFragments,
             dctx.resources?.classes,
             unionPkgOf,
-            `${dctx.basePkg}.auth`,
+            authPkg(dctx.basePkg),
             keyFor(wf, sub),
             reactorSteps,
           ),
@@ -776,24 +775,24 @@ export function renderJavaDispatcher(
   // .openChild(); a projection-only dispatcher (pure folds) never does, so gate
   // the import on actual use to keep a folds-only file free of a dead import.
   if (methods.some((m) => m.includes("RequestContext.openChild"))) {
-    imports.add(`${dctx.basePkg}.config.RequestContext`);
+    imports.add(`${configPkg(dctx.basePkg)}.RequestContext`);
   }
   // A reactor that reads the principal binds the system principal (ruling D1).
   if (methods.some((m) => m.includes("User.systemPrincipal("))) {
-    imports.add(`${dctx.basePkg}.auth.CurrentUserAccessor`);
-    imports.add(`${dctx.basePkg}.auth.User`);
+    imports.add(`${authPkg(dctx.basePkg)}.CurrentUserAccessor`);
+    imports.add(`${authPkg(dctx.basePkg)}.User`);
   }
   // Handler bodies can guard with `precondition` / `requires` / `notFound`, which throw the
   // domain.common exceptions — import them when a body uses one (the stmt target
   // emits the `throw` but leaves the import to the host).
   if (methods.some((m) => m.includes("DomainException"))) {
-    imports.add(`${dctx.basePkg}.domain.common.DomainException`);
+    imports.add(`${kernelPkg(dctx.basePkg)}.DomainException`);
   }
   if (methods.some((m) => m.includes("ForbiddenException"))) {
-    imports.add(`${dctx.basePkg}.domain.common.ForbiddenException`);
+    imports.add(`${kernelPkg(dctx.basePkg)}.ForbiddenException`);
   }
   if (methods.some((m) => m.includes("AggregateNotFoundException"))) {
-    imports.add(`${dctx.basePkg}.domain.common.AggregateNotFoundException`);
+    imports.add(`${kernelPkg(dctx.basePkg)}.AggregateNotFoundException`);
   }
   // A resource verb renders as `<Class>.<resource><Verb>(…)` on the client
   // class in the resources package; the typed in-system api client lives there too.
@@ -809,7 +808,7 @@ export function renderJavaDispatcher(
   }
   // The consumer-inbox claim reads the delivery id off OutboxDelivery.
   if (methods.some((m) => m.includes("OutboxDelivery.currentEventId()"))) {
-    imports.add(`${dctx.basePkg}.domain.common.OutboxDelivery`);
+    imports.add(`${kernelPkg(dctx.basePkg)}.OutboxDelivery`);
   }
 
   return {
@@ -827,12 +826,12 @@ export function renderJavaDispatcher(
       ``,
       ...uniqueImports,
       uniqueImports.length > 0 ? `` : null,
-      `import ${dctx.basePkg}.domain.enums.*;`,
-      `import ${dctx.basePkg}.domain.events.*;`,
-      `import ${dctx.basePkg}.domain.ids.*;`,
-      `import ${dctx.basePkg}.domain.valueobjects.*;`,
-      `import ${dctx.basePkg}.config.CatalogLog;`,
-      stepPlans.length > 0 ? `import ${dctx.basePkg}.config.${STEPS_CLASS};` : null,
+      projectTypesImport(dctx.basePkg),
+      projectTypesImport(dctx.basePkg),
+      projectTypesImport(dctx.basePkg),
+      projectTypesImport(dctx.basePkg),
+      `import ${configPkg(dctx.basePkg)}.CatalogLog;`,
+      stepPlans.length > 0 ? `import ${configPkg(dctx.basePkg)}.${STEPS_CLASS};` : null,
       ``,
       `@Component`,
       `@Transactional`,
@@ -851,7 +850,7 @@ export function renderJavaDispatcher(
         // the event's origin — which must be the origin the event was raised
         // in, not whichever frame is ambient once the commit lands.
         foldReadsOrigin || methods.some((m) => m.includes("User.systemPrincipal("))
-          ? `${dctx.basePkg}.auth`
+          ? authPkg(dctx.basePkg)
           : undefined,
       ),
       `}`,

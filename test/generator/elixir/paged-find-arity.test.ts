@@ -109,6 +109,7 @@ const SCOPED = `system PgScoped {
         implements tenantRegistry
       }
       repository Orgs for Org { }
+      policy { write Org requires currentUser.role == "admin" }
     }
   }
   api MainApi from Core {

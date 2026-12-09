@@ -295,7 +295,7 @@ const SITES: Record<Platform, Site[]> = {
     {
       rung: "NotFound",
       what: "the AggregateNotFoundException @ExceptionHandler",
-      file: "api/ApiExceptionAdvice.java",
+      file: "/ApiExceptionAdvice.java",
       at: /AggregateNotFoundException\.class\)[\s\S]{0,700}?problem\((\d+),/,
     },
     {
@@ -310,31 +310,31 @@ const SITES: Record<Platform, Site[]> = {
     {
       rung: "Disallowed",
       what: "the DisallowedException @ExceptionHandler",
-      file: "api/ApiExceptionAdvice.java",
+      file: "/ApiExceptionAdvice.java",
       at: /DisallowedException\.class\)[\s\S]{0,700}?problem\((\d+),/,
     },
     {
       rung: "UniquenessConflict",
       what: "the 23505 arm of the DataIntegrityViolation handler",
-      file: "api/ApiExceptionAdvice.java",
+      file: "/ApiExceptionAdvice.java",
       at: /problem\((\d+), "[^"]*", "A resource with these values already exists\./,
     },
     {
       rung: "ConcurrencyConflict",
       what: "the optimistic-lock @ExceptionHandler",
-      file: "api/ApiExceptionAdvice.java",
+      file: "/ApiExceptionAdvice.java",
       at: /problem\((\d+), "Conflict", detail, "problem\.version-conflict", request\)/,
     },
     {
       rung: "ReferencedInUse",
       what: "the FK-restrict (23503) arm of the DataIntegrityViolation handler",
-      file: "api/ApiExceptionAdvice.java",
+      file: "/ApiExceptionAdvice.java",
       at: /problem\((\d+), "[^"]*", referencedDetail\(request\), "problem\.referenced-in-use"/,
     },
     {
       rung: "Forbidden",
       what: "the ForbiddenException @ExceptionHandler",
-      file: "api/ApiExceptionAdvice.java",
+      file: "/ApiExceptionAdvice.java",
       at: /ForbiddenException\.class\)[\s\S]{0,700}?problem\((\d+),/,
     },
     {

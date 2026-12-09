@@ -35,6 +35,7 @@ import {
 import { bootDbRetryBudgetMs } from "../../_obs/boot-db-retry.js";
 import { javaLogEvent } from "../../_obs/render-java.js";
 import { JAVA_RUNTIME } from "../../_symbols/plan.js";
+import { configPkg, hostPkg, kernelPkg, resourcesPkg, webPkg } from "../layout.js";
 import { javaSentence } from "../wire-policy-java.js";
 
 /** Spring Boot release the generated projects build against.  Bumping it
@@ -325,7 +326,7 @@ export function renderApplication(
     `import org.springframework.boot.SpringApplication;`,
     `import org.springframework.boot.autoconfigure.SpringBootApplication;`,
     ``,
-    `import ${basePkg}.config.CatalogLog;`,
+    `import ${configPkg(basePkg)}.CatalogLog;`,
     ``,
     `@SpringBootApplication`,
     `public class Application {`,
@@ -425,7 +426,7 @@ export function renderApplicationYml(slug: string, nativePort = 8080): string {
  *  Mirrors the dotnet backend's pair. */
 export function renderHealthController(basePkg: string): string {
   return lines(
-    `package ${basePkg}.api;`,
+    `package ${webPkg(basePkg)};`,
     ``,
     `import java.util.Map;`,
     `import javax.sql.DataSource;`,
@@ -485,7 +486,7 @@ export function renderTestResetController(
 ): string {
   const field = (r: { cls: string }) => lowerFirst(r.cls);
   return lines(
-    `package ${basePkg}.api;`,
+    `package ${webPkg(basePkg)};`,
     ``,
     `import java.nio.charset.StandardCharsets;`,
     `import java.security.MessageDigest;`,
@@ -604,7 +605,7 @@ export function renderFilesController(
   resourceName: string,
 ): string {
   return lines(
-    `package ${basePkg}.api;`,
+    `package ${webPkg(basePkg)};`,
     ``,
     `import java.io.IOException;`,
     `import java.util.UUID;`,
@@ -618,9 +619,9 @@ export function renderFilesController(
     `import org.springframework.web.bind.annotation.RestController;`,
     `import org.springframework.web.multipart.MultipartFile;`,
     `import org.springframework.web.server.ResponseStatusException;`,
-    `import ${basePkg}.domain.common.AggregateNotFoundException;`,
-    `import ${basePkg}.domain.common.FileRef;`,
-    `import ${basePkg}.resources.${resourceClass};`,
+    `import ${kernelPkg(basePkg)}.AggregateNotFoundException;`,
+    `import ${kernelPkg(basePkg)}.FileRef;`,
+    `import ${resourcesPkg(basePkg)}.${resourceClass};`,
     ``,
     `@RestController`,
     `public class FilesController {`,
@@ -763,7 +764,7 @@ export function renderDockerignore(
  *  Emitted once per project when any embedded aggregate exists. */
 export function renderJsonFormatMapperConfig(basePkg: string): string {
   return lines(
-    `package ${basePkg}.config;`,
+    `package ${hostPkg(basePkg)};`,
     ``,
     `import com.fasterxml.jackson.annotation.JsonAutoDetect;`,
     `import com.fasterxml.jackson.annotation.PropertyAccessor;`,
@@ -802,7 +803,7 @@ export function renderJsonFormatMapperConfig(basePkg: string): string {
  *  and /openapi.json are unaffected. */
 export function renderSpaWebConfig(basePkg: string): string {
   return lines(
-    `package ${basePkg}.config;`,
+    `package ${hostPkg(basePkg)};`,
     ``,
     `import java.io.IOException;`,
     ``,

@@ -34,6 +34,7 @@ system P {
         let r = Note.find(n.id)
         expect(r).toBeNull()
       }
+      policy { write Org requires currentUser.isSystem }
     }
   }
   api A from S
@@ -123,7 +124,7 @@ describe("context integration tests bind a principal", () => {
     );
     expect(t).toContain("@AfterEach");
     expect(t).toContain("var r = noteRepository.findById(n.id()).orElse(null);");
-    expect(get(files, "auth/CurrentUserAccessor.java")).toContain(
+    expect(get(files, "/CurrentUserAccessor.java")).toContain(
       "public static void actAs(User user) {",
     );
   });

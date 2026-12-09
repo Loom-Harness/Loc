@@ -170,7 +170,7 @@ foreach (var __lin in __prov)
 ```
 == java
 ```java
-// features/orders/Order.java — reprice(...)
+// orders/domain/Order.java — reprice(...)
 this.quantity = qty;
 this.unitPrice = price;
 var __prov_4 = java.util.List.<ProvInput>of(new ProvInput("qty", qty), new ProvInput("price", price), new ProvInput("discount", this.discount));
@@ -180,7 +180,7 @@ this.totalProvenance = __lin_4;
 this._provTraces.add(__lin_4);
 ```
 ```java
-// features/orders/OrderRepositoryImpl.java — save(...) drains into ProvenanceRecordRepository
+// orders/persistence/OrderRepositoryImpl.java — save(...) drains into ProvenanceRecordRepository
 var __prov = aggregate.drainProv();
 for (var __lin : __prov) {
     provenanceRecords.save(new ProvenanceRecord(

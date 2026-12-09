@@ -28,12 +28,13 @@
 import { describe, expect, it } from "vitest";
 import { dotnetFile } from "../../_helpers/dotnet-layout.js";
 import { generateSystemFiles, generateSystemFilesOnBackends } from "../../_helpers/index.js";
+import { fileAt } from "../../_helpers/java-layout.js";
 import { nodeFile } from "../../_helpers/node-layout.js";
 import { pyFile } from "../../_helpers/python-layout.js";
 
 const OPTIONAL_SOURCE = `
   system Directory {
-    subdomain M {
+    subdomain M { sensitivity { pii }
       context People {
         enum Tier { free, paid }
         aggregate Person {
@@ -120,7 +121,8 @@ describe("cross-backend inspect: an optional scalar prints its VALUE, not `[stri
 
   it("java: guards each optional leaf", async () => {
     const files = await generateOptional();
-    const person = files.get(
+    const person = fileAt(
+      files,
       "java_api/src/main/java/com/loom/javaapi/features/persons/Person.java",
     )!;
     expect(person, "java Person.java missing — system emission shape changed").toBeDefined();
@@ -153,11 +155,11 @@ describe("cross-backend inspect: an optional scalar prints its VALUE, not `[stri
     // SENSITIVE leaf (it exists to redact), so this case needs one.
     const files = await generateSystemFiles(`
       system Directory {
-        subdomain M {
+        subdomain M { sensitivity { pii }
           context People {
             aggregate Person {
               fullName: string
-              ssn: string sensitive(pii)
+              ssn: string sensitive(pii) internal
               nickname: string?
               score: int?
               derived display: string = fullName

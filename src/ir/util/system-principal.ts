@@ -7,7 +7,7 @@
 // `currentUser.isSystem` is true, every claim is empty, the tenant is the
 // triggering event's, and `causedBy` names the originating user for audit.
 
-import { PRINCIPAL_IS_SYSTEM } from "../../util/principal.js";
+import { PRINCIPAL_IS_SYSTEM, PRINCIPAL_ROLE } from "../../util/principal.js";
 import type { ExprIR, OperationIR, WorkflowIR, WorkflowStmtIR } from "../types/loom-ir.js";
 import { workflowNeedsCurrentUser } from "./op-gates.js";
 import { walkExprDeep } from "./walk.js";
@@ -17,6 +17,16 @@ export function isPrincipalIsSystem(e: ExprIR): boolean {
   return (
     e.kind === "member" &&
     e.member === PRINCIPAL_IS_SYSTEM &&
+    e.receiver.kind === "ref" &&
+    e.receiver.refKind === "current-user"
+  );
+}
+
+/** Is this expression node `currentUser.role`? */
+export function isPrincipalRoleRead(e: ExprIR): boolean {
+  return (
+    e.kind === "member" &&
+    e.member === PRINCIPAL_ROLE &&
     e.receiver.kind === "ref" &&
     e.receiver.refKind === "current-user"
   );

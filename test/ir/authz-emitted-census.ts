@@ -428,6 +428,10 @@ function tsClassify(label: string): ReadKind | undefined {
       // (boot.ts `registerOrgRegistry`): it must carry the registry's full
       // read scope, exactly like a by-id read.
       "canread",
+      // The membership lookup behind `currentUser.role`
+      // (`membershipRoleMiddleware`): the membership table read through its
+      // own read scope, like a by-id read.
+      "roleof",
     ].includes(l)
   )
     return "root";
@@ -1792,7 +1796,9 @@ function tsMask(): MaskLocator {
   return {
     masked: () => /^[ \t]*toWireMasked\(/m,
     rawUse: () => /\btoWire\(/,
-    snapshot: /\b(?:before|after)\b\s*[:=]/,
+    // The audit writer's named `before:`/`after:` snapshots, or the
+    // positional `auditSnapshots(type, before, after)` that builds them.
+    snapshot: /\b(?:before|after)\b\s*[:=]|\bauditSnapshots\(/,
     historyKey: (f) => new RegExp(`auditSnapshotValue\\([^,]+,\\s*"${esc(f)}"\\)`),
   };
 }
@@ -1842,13 +1848,16 @@ export function maskSweep(
     for (const fact of facts) {
       // Only files that are about this aggregate (its repository / routes /
       // handlers / controller / response record).
+      // The file NAME, not its folder: a unit folder (`notes-api/`) names an
+      // api or a context, not the aggregate its files are about.
+      const base = norm(file.split("/").pop() ?? file);
       const names = (a: string) => [norm(a), norm(plural(a))];
-      const owns = names(fact.aggregate).some((n) => norm(file).includes(n));
+      const owns = names(fact.aggregate).some((n) => base.includes(n));
       const longer = aggregates.some(
         (a) =>
           a !== fact.aggregate &&
           norm(a).startsWith(norm(fact.aggregate)) &&
-          names(a).some((n) => norm(file).includes(n)),
+          names(a).some((n) => base.includes(n)),
       );
       if (!owns || longer) continue;
       // M1 — every masked serializer carries every masked field's predicate.

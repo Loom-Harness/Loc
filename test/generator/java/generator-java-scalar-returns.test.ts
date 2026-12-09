@@ -18,6 +18,7 @@ import { describe, expect, it } from "vitest";
 import { validateLoomModel } from "../../../src/ir/validate/validate.js";
 import { generateSystemFiles } from "../../_helpers/generate.js";
 import { buildLoomModel } from "../../_helpers/ir.js";
+import { javaFile } from "../../_helpers/java-layout.js";
 
 const SRC = `system RU {
   subdomain D {
@@ -67,7 +68,7 @@ describe("java generator — scalar (non-union) operation returns (BUG-003)", ()
   });
 
   it("controller returns ResponseEntity<WireType> + ResponseEntity.ok(result), not void/204", async () => {
-    const c = (await files()).get(`${ROOT}/features/orders/OrdersController.java`)!;
+    const c = javaFile(await files(), `${ROOT}/features/orders/OrdersController.java`)!;
     // string scalar → wire String (concrete ResponseEntity type)
     expect(c).toContain("public ResponseEntity<String> describeOrder(@PathVariable UUID id");
     expect(c).toContain("var result = service.describe(new OrderId(id)");
@@ -86,7 +87,7 @@ describe("java generator — scalar (non-union) operation returns (BUG-003)", ()
   });
 
   it("service method is non-void and returns the domain→wire value", async () => {
-    const svc = (await files()).get(`${ROOT}/features/orders/OrderService.java`)!;
+    const svc = javaFile(await files(), `${ROOT}/features/orders/OrderService.java`)!;
     // string → returned raw (no conversion)
     expect(svc).toContain("public String describe(OrderId id");
     expect(svc).toContain("var result = aggregate.describe();");

@@ -32,6 +32,7 @@ import {
 } from "../../src/util/test-reset.js";
 import { dotnetFile, dotnetPaths } from "../_helpers/dotnet-layout.js";
 import { generateSystemFiles } from "../_helpers/index.js";
+import { fileAt, javaFile } from "../_helpers/java-layout.js";
 import { platformSource } from "../fixtures/corpus/backends.js";
 
 const SYS = (extra = "") => `
@@ -635,7 +636,7 @@ describe("the reset re-applies seed data", () => {
     const declared = /^package (.+);$/m.exec(out.get(runnerPath!)!)?.[1];
     expect(declared, "the runner declares a package").toBeDefined();
 
-    const ctrl = out.get("d/src/main/java/com/loom/d/api/TestResetController.java")!;
+    const ctrl = javaFile(out, "d/src/main/java/com/loom/d/api/TestResetController.java")!;
     expect(ctrl).toContain(`import ${declared}.OrdersSeedRunner;`);
     expect(ctrl).toContain("this.ordersSeedRunner.run(null);");
   });

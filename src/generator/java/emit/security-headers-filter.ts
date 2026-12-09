@@ -15,6 +15,7 @@ import {
   SECURE_TRANSPORT_ENV,
   SECURE_TRANSPORT_OFF_VALUES,
 } from "../../../util/security-headers.js";
+import { configPkg } from "../layout.js";
 
 /** Render `config/SecurityHeadersFilter.java`. */
 export function renderSecurityHeadersFilter(basePkg: string): string {
@@ -23,7 +24,7 @@ export function renderSecurityHeadersFilter(basePkg: string): string {
       `        response.setHeader(${JSON.stringify(name)}, ${JSON.stringify(value)});`,
   ).join("\n");
   const offValues = SECURE_TRANSPORT_OFF_VALUES.map((v) => JSON.stringify(v)).join(", ");
-  return `package ${basePkg}.config;
+  return `package ${configPkg(basePkg)};
 
 import java.io.IOException;
 import java.util.Locale;

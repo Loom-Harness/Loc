@@ -14,6 +14,7 @@ import { describe, expect, it } from "vitest";
 import { dotnetPaths } from "../_helpers/dotnet-layout.js";
 import { honoProjectDirs, unboundSymbols } from "../_helpers/emitted-binding.js";
 import { generateSystemFiles } from "../_helpers/index.js";
+import { javaFile } from "../_helpers/java-layout.js";
 import { platformSource } from "../fixtures/corpus/backends.js";
 
 const fixture = (platform: string, auth = true): string => `
@@ -39,6 +40,7 @@ system Acme {
     }
     context Accounts {
       aggregate Organization with crudish { name: string }
+      policy { write Organization requires currentUser.permissions.contains("tenants.found") }
     }
   }
   subdomain Fulfilment {
@@ -79,13 +81,19 @@ const authless = (platform: string): string =>
     .replace("  user { id: guid  tenantId: string  permissions: string[] }\n", "")
     .replace("  tenancy by user.tenantId of Organization\n", "")
     .replaceAll("with tenantOwned, crudish", "with crudish")
-    .replace("          requires currentUser.isSystem\n", "");
+    .replace("          requires currentUser.isSystem\n", "")
+    .replace(
+      '      policy { write Organization requires currentUser.permissions.contains("tenants.found") }\n',
+      "",
+    );
 
 async function gen(platform: string, auth = true): Promise<Map<string, string>> {
   return generateSystemFiles(auth ? fixture(platform) : authless(platform));
 }
 
 function get(files: Map<string, string>, suffix: string): string {
+  const java = /\/src\/main\/java\//.test(suffix) ? javaFile(files, suffix) : undefined;
+  if (java !== undefined) return java;
   const hitPath = dotnetPaths(files, suffix)[0];
   const hit = hitPath === undefined ? undefined : ([hitPath, files.get(hitPath)!] as const);
   expect(hit, `${suffix} not emitted; got:\n${[...files.keys()].join("\n")}`).toBeDefined();

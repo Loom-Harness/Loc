@@ -34,7 +34,7 @@ describe("java saga-state persistence", () => {
       k.endsWith("OrderFulfillmentState.java"),
     )?.[1];
     expect(entity, "saga-state entity not emitted").toBeDefined();
-    expect(entity).toContain("package com.loom.api.infrastructure.persistence;");
+    expect(entity).toContain("package com.loom.api.o.persistence;");
     // Schema-qualified: the deployable binds a `dataSource` for context `O`
     // (which every accepted model must), so JPA maps the saga table into it.
     expect(entity).toContain('@Table(name = "order_fulfillments", schema = "o")');
@@ -62,9 +62,10 @@ describe("java saga-state persistence", () => {
       k.endsWith("OrderFulfillmentStateRepository.java"),
     )?.[1];
     expect(repo, "saga-state repository not emitted").toBeDefined();
-    expect(repo).toContain("package com.loom.api.infrastructure.repositories;");
-    expect(repo).toContain("import com.loom.api.infrastructure.persistence.OrderFulfillmentState;");
-    expect(repo).toContain("import com.loom.api.domain.ids.OrderId;");
+    expect(repo).toContain("package com.loom.api.o.persistence;");
+    // Entity and repository share `o.persistence`, so the entity needs no import.
+    expect(repo).not.toContain("import com.loom.api.o.persistence.OrderFulfillmentState;");
+    expect(repo).toContain("import com.loom.api.o.OrderId;");
     expect(repo).toContain(
       "public interface OrderFulfillmentStateRepository extends JpaRepository<OrderFulfillmentState, OrderId> {",
     );

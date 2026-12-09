@@ -95,11 +95,11 @@ describe("an error variant discards the operation's writes", () => {
   });
 
   it("java returns the error, rollback-only, before save and publishEvents", async () => {
-    const src = await fileOf("java", EARLY, "accounts/AccountService.java");
+    const src = await fileOf("java", EARLY, "/AccountService.java");
     const method = slice(src, "var result = aggregate.withdraw(", "\n    }\n");
     expectBefore(
       method,
-      "result instanceof com.loom.api.features.accounts.AccountOrInsufficientCredit_InsufficientCredit",
+      "result instanceof com.loom.api.c.domain.AccountOrInsufficientCredit_InsufficientCredit",
       "repository.save(aggregate)",
     );
     expectBefore(method, "setRollbackOnly()", "return result;");

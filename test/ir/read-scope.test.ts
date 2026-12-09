@@ -45,6 +45,7 @@ system Fleets {
         allow local on Account
         deny on Secret
       }
+      policy { write Org requires currentUser.isSystem }
     }
   }
   storage primary { type: postgres }

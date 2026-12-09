@@ -75,7 +75,7 @@ describe("M-T5.1 — a value object refused inside a body answers 422 with error
 
   it("java: a DomainException subclass with its own (more specific) advice handler", async () => {
     const fs = await files("java");
-    expect(find(fs, "domain/valueobjects/Qty.java")).toContain(
+    expect(find(fs, "/Qty.java")).toContain(
       // The named rule's identity key, plus the values it read as `params`.
       'throw new ValueObjectInvariantException("Qty", "Quantity must be positive", "Orders.Qty.rule.quantityPositive", ValueObjectInvariantException.params("value", value))',
     );
