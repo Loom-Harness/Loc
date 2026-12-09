@@ -27,7 +27,6 @@ import type {
   ParamIR,
   PayloadIR,
   QueryHandlerIR,
-  RouteIR,
   TypeIR,
   WorkflowIR,
 } from "../types/loom-ir.js";
@@ -160,21 +159,6 @@ export function sentRecord(ctx: CommandBusContext, name: string): PayloadIR | un
       (p) => p.name === name && (p.kind === "command" || p.kind === "query"),
     ) ?? implicitStartRecords(ctx).find((s) => s.record.name === name)?.record
   );
-}
-
-/** The workflow whose command route `route` stands for: a `POST
- *  /workflows/<w>` route sending that workflow's implicit `Start<W>`.  The
- *  workflow's command route answers the slot, so the route claims no slot of
- *  its own; an implicit `Start<W>` sent anywhere else is refused
- *  (`loom.route-send-workflow-unsupported`). */
-export function startedWorkflow(route: RouteIR, ctx: CommandBusContext): WorkflowIR | undefined {
-  const b = route.binding;
-  if (b.kind !== "send" || b.context !== ctx.name || route.method.toUpperCase() !== "POST")
-    return undefined;
-  const start = implicitStartRecords(ctx).find((s) => s.record.name === b.record);
-  return start && route.path === workflowCommandPath(start.workflow.name)
-    ? start.workflow
-    : undefined;
 }
 
 /** `/workflows/<w>` — a workflow's command route path, below the api base. */

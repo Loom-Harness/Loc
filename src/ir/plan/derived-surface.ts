@@ -13,11 +13,11 @@
 // sending a workflow's implicit `Start<W>` at `POST /workflows/<w>` occupies
 // no slot: the workflow's command route answers it (`startedWorkflow`).
 
-import type { AggregateIR, ApiIR, DeployableIR } from "../types/loom-ir.js";
+import type { AggregateIR, ApiIR, BoundedContextIR, DeployableIR } from "../types/loom-ir.js";
 import { apiSubdomains } from "../util/api-scope.js";
 import { explicitRouteSlot, routeSlot } from "../util/api-surface.js";
 import { apisServedBy } from "../util/routed-handler.js";
-import { type CommandBusContext, startedWorkflow } from "./command-bus.js";
+import { routeContext, startedWorkflow } from "./route-handler.js";
 
 interface SubdomainWithContexts {
   readonly name: string;
@@ -38,7 +38,7 @@ export function derivedSurfaceOf(
   context: string,
   /** The contexts a sent record resolves in; a route standing for a
    *  workflow's command route claims no slot. */
-  contexts: readonly { readonly name: string }[] = [],
+  contexts: readonly SurfaceContext[] = [],
 ): DerivedSurface {
   const subdomain = sys.subdomains.find((s) => s.contexts.some((c) => c.name === context));
   if (!subdomain) return { mounted: false };
@@ -62,8 +62,7 @@ export function derivedSurfaceOf(
  *  context yields the slots of the explicit routes `d` mounts — not those of
  *  an api another deployable serves.  The view is idempotent. */
 export function mountedSurfaceView<
-  C extends {
-    readonly name: string;
+  C extends SurfaceContext & {
     readonly aggregates: readonly AggregateIR[];
     readonly explicitRouteSlots?: string[];
     readonly derivedSurface?: "unmounted" | { readonly api: string };
@@ -110,11 +109,24 @@ export function servesDerivedRoute(
   return !(ctx.explicitRouteSlots ?? []).includes(routeSlot(method, path));
 }
 
+/** A context as the surface reads it: its name, and what a sent record
+ *  resolves against where the caller has it. */
+type SurfaceContext = { readonly name: string } & Partial<
+  Pick<BoundedContextIR, "payloads" | "commandHandlers" | "queryHandlers" | "workflows">
+>;
+
 function standsForWorkflowStart(
   route: ApiIR["routes"][number],
-  contexts: readonly { readonly name: string }[],
+  contexts: readonly SurfaceContext[],
 ): boolean {
-  const ctx = contexts.find((c) => c.name === route.binding.context);
-  if (!ctx || !("workflows" in ctx) || !("payloads" in ctx)) return false;
-  return startedWorkflow(route, ctx as unknown as CommandBusContext) !== undefined;
+  const ctx = contexts.find((c) => c.name === routeContext(route));
+  if (!ctx?.workflows) return false;
+  const bus = {
+    name: ctx.name,
+    payloads: ctx.payloads ?? [],
+    commandHandlers: ctx.commandHandlers ?? [],
+    queryHandlers: ctx.queryHandlers ?? [],
+    workflows: ctx.workflows,
+  };
+  return startedWorkflow(route, bus) !== undefined;
 }

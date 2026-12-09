@@ -10,13 +10,13 @@
 import { diagMessage } from "../../../diagnostics/messages.js";
 import { descriptorFor } from "../../../platform/metadata.js";
 import { isStdlibError } from "../../../util/error-defaults.js";
+import { handlersOf, sentRecord, workflowCommandPath } from "../../plan/command-bus.js";
 import {
-  handlersOf,
-  sentRecord,
+  routeContext,
+  routeHandler,
+  routeHandlerName,
   startedWorkflow,
-  workflowCommandPath,
-} from "../../plan/command-bus.js";
-import { routeContext, routeHandler, routeHandlerName } from "../../plan/route-handler.js";
+} from "../../plan/route-handler.js";
 import { ROUTE_CREATED_STATUS } from "../../plan/route-success.js";
 import type {
   BoundedContextIR,
