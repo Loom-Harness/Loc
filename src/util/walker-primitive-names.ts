@@ -226,6 +226,10 @@ export const WALKER_PRIMITIVE_SLOTS: ReadonlyMap<string, WalkerPrimitiveSlots> =
   ["LocaleSwitcher", { max: 0 }],
   ["Apps", { max: 0 }],
   ["Divider", { max: 0 }],
+  // `Frame` is configured through named regions only; `NavLink` takes the one
+  // typed page link (lowered to its route).
+  ["Frame", { max: 0 }],
+  ["NavLink", { max: 1, slots: "page link" }],
   ["Skeleton", { max: 0 }],
   ["Slot", { max: 0 }],
   ["Icon", { max: 0 }],

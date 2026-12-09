@@ -168,16 +168,20 @@ interface Probe {
   /** The capability-table row the primitive needs: a target that refuses it
    *  answers `loom.target-unsupported` instead of rendering, so it is not probed. */
   readonly needs?: UiConstruct;
+  /** Targets that render the primitive, when it is post-freeze: every frozen
+   *  target refuses it (`loom.target-frozen-unsupported`) and is not probed. */
+  readonly onlyTargets?: readonly string[];
 }
 
 /** Whether target `t` admits `probe`'s primitive (a `web` ui with no
  *  `framework:` renders React). */
 const admits = (t: Target, probe: Probe): boolean =>
-  probe.needs === undefined ||
-  uiCapabilityOfFrameworkOrPlatform(
-    t.framework ?? (t.platform === "web" ? "react" : t.platform),
-    probe.needs,
-  ).verdict === "supported";
+  (probe.onlyTargets === undefined || probe.onlyTargets.includes(t.id)) &&
+  (probe.needs === undefined ||
+    uiCapabilityOfFrameworkOrPlatform(
+      t.framework ?? (t.platform === "web" ? "react" : t.platform),
+      probe.needs,
+    ).verdict === "supported");
 
 const PROBES: readonly Probe[] = [
   {
@@ -239,6 +243,24 @@ const PROBES: readonly Probe[] = [
     body: `Dropdown { trigger: Text { "Me" }, label: "SlotDropdownAria", Text { "item" } }`,
     sentinels: { dropdownAria: "SlotDropdownAria" },
     needs: "primitive:Dropdown@body",
+  },
+  {
+    primitive: "Nav",
+    body: `Nav { label: "SlotNavAria", Text { "child" } }`,
+    sentinels: { navAria: "SlotNavAria" },
+    onlyTargets: ["shadcn"],
+  },
+  {
+    primitive: "NavSection",
+    body: `Nav { NavSection { "SlotNavSection", Text { "child" } } }`,
+    sentinels: { navSection: "SlotNavSection" },
+    onlyTargets: ["shadcn"],
+  },
+  {
+    primitive: "NavLink",
+    body: `Nav { NavLink { Home(), label: "SlotNavLink" } }`,
+    sentinels: { navLink: "SlotNavLink" },
+    onlyTargets: ["shadcn"],
   },
   {
     primitive: "Divider",
