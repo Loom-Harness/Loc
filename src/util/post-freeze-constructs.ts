@@ -75,6 +75,10 @@ export type PostFreezeConstruct =
   /** `policy { read <resource> requires … }` — a read gate on a resource,
    *  run ahead of a handler that reads it (`bodyReadResources`). */
   | "gate:read@resource"
+  /** `X.create(…)` on an event-sourced aggregate whose `create(…)` action
+   *  declares parameters: the call binds to the action's parameters and runs
+   *  the action (`declaredCreateParams`, `src/language/factory-call.ts`). */
+  | "call:createAction@eventLog"
   /** A `crossTenant` rung (`allow crossTenant [write] on X when …`): the
    *  callers its `when` admits reach every tenant's rows, an arm of the row
    *  scope that stands without the tenant floor (`src/ir/util/row-scope.ts`). */
@@ -107,6 +111,7 @@ export const POST_FREEZE_CONSTRUCTS: readonly PostFreezeConstruct[] = [
   "expr:moneyOp@body",
   "expr:moneyFold@body",
   "expr:moneyDisplay@ui",
+  "call:createAction@eventLog",
   "policy:crossTenantRung@context",
   "read:membershipRole@principal",
   "aggregate:accessRecord@context",
