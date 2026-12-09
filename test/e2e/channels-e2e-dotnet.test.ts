@@ -229,8 +229,11 @@ describe.skipIf(!ENABLED)("cross-backend broker delivery (channels-e2e, dotnet c
           return "(no output captured)";
         }
       };
+      const shipments = await fetch(`http://localhost:${SHIP_PORT}/api/shipments`)
+        .then((r) => r.text())
+        .catch((err: unknown) => String(err));
       throw new Error(
-        `${(e as Error).message}\n--- sales_api ---\n${tail("sales_api")}\n--- ship_api ---\n${tail("ship_api")}`,
+        `${(e as Error).message}\n--- GET /api/shipments ---\n${shipments.slice(0, 1_000)}\n--- sales_api ---\n${tail("sales_api")}\n--- ship_api ---\n${tail("ship_api")}`,
       );
     }
   };
