@@ -20,6 +20,7 @@ import { describe, expect, it } from "vitest";
 import { validateLoomModel } from "../../../src/ir/validate/validate.js";
 import { generateSystemFiles } from "../../_helpers/generate.js";
 import { buildLoomModel } from "../../_helpers/ir.js";
+import { hasJavaFile, javaFile } from "../../_helpers/java-layout.js";
 
 /** A java deployable hosting a `framework:`-owning ui block via `hosts:`. */
 function src(framework: "react" | "vue" | "svelte" | "angular" | "feliz", design: string): string {
@@ -70,13 +71,14 @@ describe("java generator — hosts: fullstack embed (M-T6.5)", () => {
 
   it("moves controllers under /api and prefixes the Location header", async () => {
     const files = await generateSystemFiles(src("react", "mantine"));
-    const c = files.get(`${ROOT}/features/products/ProductsController.java`)!;
+    const c = javaFile(files, `${ROOT}/features/products/ProductsController.java`)!;
     expect(c).toContain('@RequestMapping("/api/products")');
     expect(c).toContain('URI.create("/api/products/" + id.value())');
   });
 
   it("emits SpaWebConfig with the / forward and the index.html fallback resolver", async () => {
-    const cfg = (await generateSystemFiles(src("react", "mantine"))).get(
+    const cfg = javaFile(
+      await generateSystemFiles(src("react", "mantine")),
       `${ROOT}/config/SpaWebConfig.java`,
     )!;
     expect(cfg).toContain('registry.addViewController("/").setViewName("forward:/index.html");');
@@ -105,7 +107,7 @@ describe("java generator — hosts: fullstack embed (M-T6.5)", () => {
   it("dispatches a hosted vue SPA (vite dist) into ClientApp/", async () => {
     const files = await generateSystemFiles(src("vue", "vuetify"));
     expect(files.has("jh_app/ClientApp/package.json")).toBe(true);
-    expect(files.has(`${ROOT}/config/SpaWebConfig.java`)).toBe(true);
+    expect(hasJavaFile(files, `${ROOT}/config/SpaWebConfig.java`)).toBe(true);
     expect(files.get("jh_app/Dockerfile")!).toContain("COPY --from=spa-build /spa/dist /app/ui");
   });
 
@@ -122,8 +124,8 @@ describe("java generator — hosts: fullstack embed (M-T6.5)", () => {
     const files = await generateSystemFiles(src("angular", '"angularMaterial@v1"'));
     expect(files.has("jh_app/ClientApp/package.json")).toBe(true);
     expect(files.has("jh_app/ClientApp/angular.json")).toBe(true);
-    expect(files.has(`${ROOT}/config/SpaWebConfig.java`)).toBe(true);
-    const c = files.get(`${ROOT}/features/products/ProductsController.java`)!;
+    expect(hasJavaFile(files, `${ROOT}/config/SpaWebConfig.java`)).toBe(true);
+    const c = javaFile(files, `${ROOT}/features/products/ProductsController.java`)!;
     expect(c).toContain('@RequestMapping("/api/products")');
     expect(files.get("jh_app/Dockerfile")!).toContain(
       "COPY --from=spa-build /spa/dist/browser /app/ui",
@@ -143,8 +145,8 @@ describe("java generator — hosts: fullstack embed (M-T6.5)", () => {
     expect(files.has("jh_app/ClientApp/.config/dotnet-tools.json")).toBe(true);
     expect(files.has("jh_app/ClientApp/package.json")).toBe(true);
     // Host SPA-serving config + controllers under /api are unchanged.
-    expect(files.has(`${ROOT}/config/SpaWebConfig.java`)).toBe(true);
-    const c = files.get(`${ROOT}/features/products/ProductsController.java`)!;
+    expect(hasJavaFile(files, `${ROOT}/config/SpaWebConfig.java`)).toBe(true);
+    const c = javaFile(files, `${ROOT}/features/products/ProductsController.java`)!;
     expect(c).toContain('@RequestMapping("/api/products")');
     // The crux: the spa-build stage is a .NET SDK + Node image with a
     // `dotnet tool restore`, NOT the node-only vite stage.
@@ -179,9 +181,9 @@ describe("java generator — hosts: fullstack embed (M-T6.5)", () => {
 }
 `;
     const files = await generateSystemFiles(standalone);
-    const c = files.get(`${ROOT}/features/products/ProductsController.java`)!;
+    const c = javaFile(files, `${ROOT}/features/products/ProductsController.java`)!;
     expect(c).toContain('@RequestMapping("/api/products")');
     expect([...files.keys()].some((k) => k.includes("ClientApp"))).toBe(false);
-    expect(files.has(`${ROOT}/config/SpaWebConfig.java`)).toBe(false);
+    expect(hasJavaFile(files, `${ROOT}/config/SpaWebConfig.java`)).toBe(false);
   });
 });

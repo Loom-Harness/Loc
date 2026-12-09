@@ -46,8 +46,8 @@ describe("timerSource — parse + cadence validation", () => {
     const { model } = await parseString(VALID);
     const timers = [...AstUtils.streamAllContents(model)].filter(isTimerSource);
     expect(timers.map((t) => t.name)).toEqual(["sweep", "healthz"]);
-    expect(timers[0].event.ref?.name).toBe("SweepTick");
-    expect(timers[1].event.ref?.name).toBe("HealthTick");
+    expect(timers[0].event?.ref?.name).toBe("SweepTick");
+    expect(timers[1].event?.ref?.name).toBe("HealthTick");
   });
 
   it("rejects both cron and every set", async () => {

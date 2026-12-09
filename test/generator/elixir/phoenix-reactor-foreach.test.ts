@@ -116,7 +116,7 @@ const RICH = `system S { subdomain D { context Community {
   criterion FollowersOf(who: Member id) of Follow = followee == who
   event PostPublished { post: Post id, author: Member id }
   event Notified { post: Post id, member: Member id }
-  channel Feed { carries: PostPublished, Notified }
+  channel Feed { carries: [PostPublished, Notified] }
   workflow FanOut {
     postId: Post id
     // A starter is REQUIRED: a reactor-only workflow never has an instance to

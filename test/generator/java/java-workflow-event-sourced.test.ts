@@ -11,6 +11,7 @@
 
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../../_helpers/generate.js";
+import { javaFile } from "../../_helpers/java-layout.js";
 import { uncheckedInt } from "../../_helpers/unchecked-int.js";
 
 const SRC = `system S { subdomain O { context O {
@@ -18,7 +19,7 @@ const SRC = `system S { subdomain O { context O {
   repository Orders for Order { }
   event OrderPlaced { order: Order id }
   event PaymentRegistered { order: Order id, amount: int }
-  channel L { carries: OrderPlaced, PaymentRegistered  delivery: broadcast  retention: ephemeral }
+  channel L { carries: [OrderPlaced, PaymentRegistered]  delivery: broadcast  retention: ephemeral }
   workflow Tally eventSourced {
     orderId: Order id
     total: int
@@ -49,7 +50,7 @@ const method = (d: string, sig: string): string => {
 
 describe("java event-sourced workflows", () => {
   it("emits a <Wf>State fold class (appliers + _fromEvents + codec), no JPA", async () => {
-    const s = (await gen()).get(`${WF}/TallyState.java`)!;
+    const s = javaFile(await gen(), `${WF}/TallyState.java`)!;
     expect(s).toContain("public class TallyState {");
     expect(s).not.toContain("@Entity");
     expect(s).not.toContain("@EmbeddedId");

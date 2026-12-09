@@ -10,6 +10,7 @@ import { firstNonQueryableNode } from "../../../ir/validate/validate.js";
 import { lines } from "../../../util/code-builder.js";
 import { JAVA_IMPORTS, javaRef } from "../../_imports/java.js";
 import { javaLocals, localOf, movedLocalOrUndefined } from "../java-ident.js";
+import { projectTypesImport } from "../layout.js";
 import { renderCriteriaPredicate } from "../render-criteria.js";
 import { renderJavaType } from "../render-expr.js";
 
@@ -119,9 +120,9 @@ export function renderJavaCriteriaClasses(
         ``,
         JAVA_IMPORTS,
         `import org.springframework.data.jpa.domain.Specification;`,
-        `import ${basePkg}.domain.enums.*;`,
-        `import ${basePkg}.domain.ids.*;`,
-        `import ${basePkg}.domain.valueobjects.*;`,
+        projectTypesImport(basePkg),
+        projectTypesImport(basePkg),
+        projectTypesImport(basePkg),
         ``,
         `/** Reified criterion specifications for ${agg.name} — composable via`,
         ` *  and()/or()/Specification.not(); consumed by retrieval bundles. */`,

@@ -21,7 +21,7 @@ const DURABLE = `system Acme { subdomain Sales { context Orders {
   repository Shipments for Shipment {}
   event OrderPlaced { order: Order id }
   event ShipmentRequested { shipment: Shipment id, order: Order id }
-  channel Lifecycle { carries: OrderPlaced, ShipmentRequested  delivery: queue  retention: work }
+  channel Lifecycle { carries: [OrderPlaced, ShipmentRequested]  delivery: queue  retention: work }
   workflow Fulfil {
     orderId: Order id
     status: string

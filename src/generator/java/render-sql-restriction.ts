@@ -56,14 +56,14 @@ export interface FilterCondition {
  *  for a Boolean) without a principal, so the condition matches no row. */
 export function renderSqlFilterCondition(
   e: ExprIR,
-  enumsPkg: string,
+  enumPkgOf: (enumName: string) => string,
   /** The context's aggregates — needed only to resolve an `exists <Agg> …`
    *  quantifier to the quantified table and its read scope. */
   aggs: readonly AggregateIR[] = [],
   schema?: string,
 ): FilterCondition {
   const params = new Map<string, FilterParam>();
-  const condition = renderSql(e, { params, enumsPkg }, { rows: new Map(), aggs, schema });
+  const condition = renderSql(e, { params, enumPkgOf }, { rows: new Map(), aggs, schema });
   return { condition, params: [...params.values()] };
 }
 
@@ -83,7 +83,7 @@ interface RowCtx {
 
 interface PrincipalCtx {
   params: Map<string, FilterParam>;
-  enumsPkg: string;
+  enumPkgOf: (enumName: string) => string;
 }
 
 export function renderSqlRestriction(
@@ -146,7 +146,7 @@ function renderPrincipalBinary(
   const pt = principalTerm(e);
   if (pt) {
     // Fixed for the request, so decided in Java and bound as one Boolean.
-    const entry = principalTermBindEntry(pt, p.enumsPkg);
+    const entry = principalTermBindEntry(pt, p.enumPkgOf);
     if (entry === null) throw unsupported("principal term operand");
     return `${bind(p, entry, "Boolean")} = true`;
   }

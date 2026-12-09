@@ -128,9 +128,9 @@ system Todo {
 
   api CoreApi from Core
   deployable api {
-    platform: node,
-    contexts: [Work],
-    dataSources: [appState],
+    platform: node
+    contexts: [Work]
+    dataSources: [appState]
     port: 3000
     serves: CoreApi
   }

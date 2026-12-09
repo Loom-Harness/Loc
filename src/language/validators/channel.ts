@@ -62,7 +62,7 @@ export function checkChannels(model: Model, accept: ValidationAcceptor): void {
   // 2. channelSource: delivery x retention must be compatible with the storage type.
   const sources = [...modelContents(model)].filter(isChannelSource);
   for (const cs of sources) {
-    const ch = channelByName.get(cs.channel);
+    const ch = cs.channel ? channelByName.get(cs.channel) : undefined;
     const storageType = cs.use?.ref?.type;
     if (!ch || !storageType) continue; // unresolved — linker handles it
     const delivery = ch.delivery ?? "broadcast";

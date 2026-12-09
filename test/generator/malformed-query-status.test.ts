@@ -75,7 +75,7 @@ system MQS {
 
 async function advice(): Promise<string> {
   const files = await generateSystemFiles(src);
-  const key = [...files.keys()].find((k) => k.endsWith("api/ApiExceptionAdvice.java"));
+  const key = [...files.keys()].find((k) => k.endsWith("/ApiExceptionAdvice.java"));
   expect(key, "ApiExceptionAdvice.java not emitted").toBeDefined();
   return files.get(key as string) as string;
 }

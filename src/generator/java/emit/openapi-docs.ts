@@ -15,6 +15,7 @@ import {
   type UnionMember,
 } from "../../_payload/union-wire.js";
 import { camelId, opWorkflow } from "../../_symbols/plan.js";
+import { projectTypesImport, webPkg } from "../layout.js";
 import { wireJavaType } from "./wire.js";
 
 // ---------------------------------------------------------------------------
@@ -37,9 +38,10 @@ import { wireJavaType } from "./wire.js";
 const OAS = "io.swagger.v3.oas.annotations";
 const SCHEMA = `${OAS}.media.Schema`;
 
-/** Package of the schema-only contract types (ProblemDetails, empty requests). */
+/** Package of the schema-only contract types (ProblemDetails, empty requests):
+ *  the platform's web package. */
 export function javaContractPkg(basePkg: string): string {
-  return `${basePkg}.api.contract`;
+  return webPkg(basePkg);
 }
 
 /** The fully-qualified class springdoc reads the RFC 7807 body from. */
@@ -293,7 +295,7 @@ export function renderJavaUnionDocFiles(
       content: lines(
         `package ${pkg};`,
         ``,
-        `import ${basePkg}.domain.enums.*;`,
+        projectTypesImport(basePkg),
         ``,
         javaRecordSchemaAnnotation({ name: `${split.successName}_${m.tag}`, required }),
         `public record ${armClass(m)}(${comps.join(", ")}) implements ${successClass} {`,
@@ -316,7 +318,7 @@ export function renderJavaUnionDocFiles(
       content: lines(
         `package ${pkg};`,
         ``,
-        `import ${basePkg}.domain.enums.*;`,
+        projectTypesImport(basePkg),
         ``,
         `/** The problem body of the \`${arm.tag}\` arm: ProblemDetails plus the arm's fields (OpenAPI schema). */`,
         javaRecordSchemaAnnotation({

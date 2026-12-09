@@ -36,15 +36,18 @@ describe("java: value-object + domain-service unit tests", () => {
     const vo = get(files, "CostTests.java");
     expect(vo, "CostTests.java").toBeDefined();
     expect(vo).toContain("public class CostTests {");
-    expect(vo).toContain("import com.loom.api.domain.valueobjects.Cost;");
+    // The test sits in the value object's own package, so it imports nothing for it.
+    expect(vo).toContain("package com.loom.api.orders.domain;");
+    expect(vo).not.toContain("import com.loom.api.orders.domain.Cost;");
     expect(vo).toContain("assertThrows(DomainException.class");
   });
 
-  it("emits a service test class importing domain.services", async () => {
+  it("emits a service test class in the service's own package", async () => {
     const files = await generateSystemFiles(SRC);
     const svc = get(files, "PricingTests.java");
     expect(svc, "PricingTests.java").toBeDefined();
-    expect(svc).toContain("import com.loom.api.domain.services.Pricing;");
+    expect(svc).toContain("package com.loom.api.orders.domain;");
+    expect(svc).not.toContain("import com.loom.api.orders.domain.Pricing;");
     expect(svc).toContain("Pricing.withTax(");
   });
 });

@@ -30,7 +30,7 @@ system FulfillmentSys {
       repository Orders for Order { }
 
       channel Lifecycle {
-        carries: OrderPlaced, PaymentRegistered, FulfillmentCancelled
+        carries: [OrderPlaced, PaymentRegistered, FulfillmentCancelled]
         delivery: broadcast
         retention: ephemeral
       }

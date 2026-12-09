@@ -14,6 +14,7 @@
 
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../../_helpers/generate.js";
+import { javaFile } from "../../_helpers/java-layout.js";
 import { parseString } from "../../_helpers/parse.js";
 
 const SRC = `
@@ -85,7 +86,7 @@ describe("java generator — math intrinsics batch (stdlib A3)", () => {
 
   it("renders abs/min/max in-memory — Math.* for int, the BigDecimal API for money", async () => {
     const files = await generateSystemFiles(SRC);
-    const domain = files.get(`${ROOT}/features/accounts/Account.java`)!;
+    const domain = javaFile(files, `${ROOT}/features/accounts/Account.java`)!;
     expect(domain).toContain("Math.abs(this.qty)");
     expect(domain).toContain("Math.max(this.qty, 0)");
     expect(domain).toContain("this.balance.min(this.cap)");
@@ -93,7 +94,7 @@ describe("java generator — math intrinsics batch (stdlib A3)", () => {
 
   it("renders round/floor/ceil in-memory via setScale — HALF_EVEN is banker's rounding", async () => {
     const files = await generateSystemFiles(SRC);
-    const domain = files.get(`${ROOT}/features/accounts/Account.java`)!;
+    const domain = javaFile(files, `${ROOT}/features/accounts/Account.java`)!;
     expect(domain).toContain("this.balance.setScale(2, java.math.RoundingMode.HALF_EVEN)");
     // places defaults to 0 when omitted.
     expect(domain).toContain("this.balance.setScale(0, java.math.RoundingMode.HALF_EVEN)");
@@ -103,14 +104,14 @@ describe("java generator — math intrinsics batch (stdlib A3)", () => {
 
   it("renders round as JPQL — with places and defaulting to the 1-arg form", async () => {
     const files = await generateSystemFiles(SRC);
-    const jpa = files.get(`${ROOT}/features/accounts/AccountJpaRepository.java`)!;
+    const jpa = javaFile(files, `${ROOT}/features/accounts/AccountJpaRepository.java`)!;
     expect(jpa).toContain('@Query("select e from Account e where round(e.balance, 2) > :q")');
     expect(jpa).toContain('@Query("select e from Account e where round(e.balance) > :q")');
   });
 
   it("renders abs / two-value least / ceiling as JPQL in criterion where-clauses", async () => {
     const files = await generateSystemFiles(SRC);
-    const jpa = files.get(`${ROOT}/features/accounts/AccountJpaRepository.java`)!;
+    const jpa = javaFile(files, `${ROOT}/features/accounts/AccountJpaRepository.java`)!;
     expect(jpa).toContain('@Query("select e from Account e where abs(e.qty) > :n")');
     // Column-typed `other` is legal — least(col_a, col_b).
     expect(jpa).toContain('@Query("select e from Account e where least(e.balance, e.cap) = :q")');
@@ -119,7 +120,7 @@ describe("java generator — math intrinsics batch (stdlib A3)", () => {
 
   it("imports java.math.BigDecimal in the routes controller for a money handler param", async () => {
     const files = await generateSystemFiles(SRC);
-    const controller = files.get(`${ROOT}/api/LedgerApiRoutesController.java`)!;
+    const controller = javaFile(files, `${ROOT}/api/LedgerApiRoutesController.java`)!;
     expect(controller).toContain("import java.math.BigDecimal;");
     expect(controller).toContain("@RequestParam BigDecimal q");
   });
@@ -134,7 +135,7 @@ describe("java generator — math intrinsics batch (stdlib A3)", () => {
     const { errors } = await parseString(src);
     expect(errors).toEqual([]);
     const files = await generateSystemFiles(src);
-    const crit = files.get(`${ROOT}/domain/criteria/AccountCriteria.java`)!;
+    const crit = javaFile(files, `${ROOT}/domain/criteria/AccountCriteria.java`)!;
     expect(crit).toContain(
       'cb.greaterThanOrEqualTo(cb.round(root.<BigDecimal>get("balance"), 2), q)',
     );

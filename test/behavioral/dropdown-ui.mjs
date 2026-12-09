@@ -30,7 +30,7 @@ const SRC_DDD = join(HERE, "dropdown-ui.ddd");
 const PACK = process.env.LOOM_DROPDOWN_DESIGN;
 const DDD = PACK ? join(HERE, ".work-dropdown-ui.ddd") : SRC_DDD;
 if (PACK) {
-  writeFileSync(DDD, readFileSync(SRC_DDD, "utf8").replace("ui: Web { D: api }", `ui: Web { D: api }\n    design: "${PACK}"`));
+  writeFileSync(DDD, readFileSync(SRC_DDD, "utf8").replace("design: mantine", `design: "${PACK}"`));
 }
 const SPEC = join(HERE, "dropdown-ui.pw.ts");
 const WORK = join(HERE, ".work-dropdown-ui");

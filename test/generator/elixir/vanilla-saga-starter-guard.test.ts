@@ -17,7 +17,7 @@ const UNPAIRED = `system S {
     repository Orders for Order { }
     event OrderPlaced { order: Order id }
     event PaymentRegistered { order: Order id, amount: int }
-    channel L { carries: OrderPlaced, PaymentRegistered  delivery: broadcast  retention: ephemeral }
+    channel L { carries: [OrderPlaced, PaymentRegistered]  delivery: broadcast  retention: ephemeral }
     workflow Tally eventSourced {
       orderId: Order id
       total: int

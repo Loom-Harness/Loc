@@ -156,7 +156,7 @@ system Acme {
   // Pick the runtime: node, dotnet, python, java or elixir.  Switch any time.
   api SalesApi from Sales
   api CatalogApi from Catalog
-  deployable api { platform: node, contexts: [Orders, Products], dataSources: [orderState, productState], port: 3000, serves: SalesApi, CatalogApi }
+  deployable api { platform: node, contexts: [Orders, Products], dataSources: [orderState, productState], port: 3000, serves: [SalesApi, CatalogApi] }
 
   ui WebApp with scaffold(subdomains: [Sales, Catalog]) { }
 

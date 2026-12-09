@@ -8,6 +8,7 @@ import { snake } from "../../../util/naming.js";
 import { spellMarkers } from "../../_imports/symbol.js";
 import { DOMAIN_NAMES } from "../../_symbols/plan.js";
 import { javaIdRef } from "../java-symbols.js";
+import { projectTypesImport } from "../layout.js";
 import { boxedJavaType, renderJavaExpr, renderJavaType } from "../render-expr.js";
 import { hbIdent } from "../sql-ident.js";
 import { type JpaFieldOwner, jpaClassAnnotations, jpaFieldAnnotations } from "./jpa-annotations.js";
@@ -162,9 +163,9 @@ export function renderProjectionRowEntity(
     ``,
     `import jakarta.persistence.*;`,
     ``,
-    `import ${basePkg}.domain.enums.*;`,
-    `import ${basePkg}.domain.ids.*;`,
-    `import ${basePkg}.domain.valueobjects.*;`,
+    projectTypesImport(basePkg),
+    projectTypesImport(basePkg),
+    projectTypesImport(basePkg),
     ``,
     ...jpaClassAnnotations(projectionRowTable(proj), { voLookup, schema }),
     `public class ${cls} {`,
@@ -261,9 +262,9 @@ function renderTenantScopedRowEntity(
     ``,
     `import jakarta.persistence.*;`,
     ``,
-    `import ${basePkg}.domain.enums.*;`,
-    `import ${basePkg}.domain.ids.*;`,
-    `import ${basePkg}.domain.valueobjects.*;`,
+    projectTypesImport(basePkg),
+    projectTypesImport(basePkg),
+    projectTypesImport(basePkg),
     ``,
     ...jpaClassAnnotations(projectionRowTable(proj), { voLookup, schema }),
     `public class ${cls} {`,

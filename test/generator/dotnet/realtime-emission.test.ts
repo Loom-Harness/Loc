@@ -58,7 +58,7 @@ ${channel}
 
 const BROADCAST = `
     channel Lifecycle {
-      carries: OrderPlaced, ShipmentRequested
+      carries: [OrderPlaced, ShipmentRequested]
       delivery: broadcast
       retention: ephemeral
     }
@@ -67,7 +67,7 @@ const BROADCAST = `
 // A `queue` channel is work distribution, never UI-observable — no realtime wire.
 const QUEUE = `
     channel Lifecycle {
-      carries: OrderPlaced, ShipmentRequested
+      carries: [OrderPlaced, ShipmentRequested]
       delivery: queue
       retention: ephemeral
     }
@@ -142,7 +142,7 @@ system TenantShop {
       repository Plans for Plan { }
       event OrderPlaced { order: Order id, at: datetime }
       event PlanPublished { plan: Plan id, at: datetime }
-      channel Lifecycle { carries: OrderPlaced, PlanPublished  delivery: broadcast  retention: ephemeral }
+      channel Lifecycle { carries: [OrderPlaced, PlanPublished]  delivery: broadcast  retention: ephemeral }
     }
     context Accounts {
       aggregate Organization with crudish { name: string }
@@ -221,7 +221,7 @@ describe("realtime rooms — .NET (tenant-scoped delivery)", () => {
 // .NET at all (EF and dapper alike), silently, while node and java streamed it.
 const DURABLE = `
     channel Lifecycle {
-      carries: OrderPlaced, ShipmentRequested
+      carries: [OrderPlaced, ShipmentRequested]
       delivery: broadcast
       retention: log
     }

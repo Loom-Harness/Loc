@@ -40,14 +40,14 @@ async function file(source: string, suffix: string): Promise<string> {
 
 describe("java paged envelope naming (F2-W-07)", () => {
   it("the paged list read returns the concrete `<Agg>Paged`, not the raw generic", async () => {
-    const controller = await file(paged(), "features/widgets/WidgetsController.java");
+    const controller = await file(paged(), "/WidgetsController.java");
     expect(controller).toContain("public WidgetPaged allWidget(");
     // The raw generic is what springdoc flattened to `PagedWidgetResponse`.
     expect(controller).not.toContain("Paged<WidgetResponse>");
   });
 
   it("wraps the service's `Paged<T>` at the controller, so the service is unchanged", async () => {
-    const controller = await file(paged(), "features/widgets/WidgetsController.java");
+    const controller = await file(paged(), "/WidgetsController.java");
     expect(controller).toContain("var result = service.allWidget(page, pageSize, sort, dir);");
     expect(controller).toContain(
       "return new WidgetPaged(result.items(), result.page(), result.pageSize(), " +

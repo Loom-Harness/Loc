@@ -206,7 +206,7 @@ describe("dotnet — a custom ValidationAttribute, not [RegularExpression]", () 
 
 describe("java — a custom Bean Validation constraint, not @Pattern", () => {
   it("the constraint is emitted and passes null", async () => {
-    const c = await file("java", "api/NoNulChar.java");
+    const c = await file("java", "/NoNulChar.java");
     expect(c).toContain("public @interface NoNulChar");
     expect(c).toContain("class Validator implements ConstraintValidator<NoNulChar, String>");
     expect(c).toContain("return value == null || value.indexOf('\\0') < 0;");
@@ -214,7 +214,7 @@ describe("java — a custom Bean Validation constraint, not @Pattern", () => {
   });
 
   it("request strings carry it, required and optional alike", async () => {
-    const req = await file("java", "orders/CreateOrderRequest.java");
+    const req = await file("java", "/CreateOrderRequest.java");
     expect(req).toContain("@NotNull @NoNulChar String sku");
     expect(req).toContain("@NoNulChar String note");
   });
@@ -223,15 +223,15 @@ describe("java — a custom Bean Validation constraint, not @Pattern", () => {
     // Both cross the wire as strings, and both already have a parse a NUL
     // cannot pass — guarding them would be noise, and the narrowness is what
     // keeps the guard describable as "the plain-string rule".
-    const req = await file("java", "orders/CreateOrderRequest.java");
+    const req = await file("java", "/CreateOrderRequest.java");
     expect(req).toContain("@NotNull String placedAt");
     expect(req).not.toContain("@NoNulChar String placedAt");
   });
 
   it("a value object's request strings carry it; the response record does not", async () => {
-    const money = await file("java", "orders/CostRequest.java");
+    const money = await file("java", "/CostRequest.java");
     expect(money).toContain("@NotNull @NoNulChar String currency");
-    const resp = await file("java", "orders/OrderResponse.java");
+    const resp = await file("java", "/OrderResponse.java");
     expect(resp).not.toContain("NoNulChar");
   });
 });

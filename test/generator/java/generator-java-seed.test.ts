@@ -11,6 +11,7 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../../_helpers/generate.js";
+import { javaFile } from "../../_helpers/java-layout.js";
 
 const SRC = readFileSync("test/e2e/fixtures/java-build/seeding.ddd", "utf8");
 
@@ -42,7 +43,7 @@ const ROOT = "seed_api/src/main/java/com/loom/seedapi";
 
 async function runner(): Promise<string> {
   const files = await generateSystemFiles(SRC);
-  return files.get(`${ROOT}/infrastructure/persistence/CatalogSeedRunner.java`)!;
+  return javaFile(files, `${ROOT}/infrastructure/persistence/CatalogSeedRunner.java`)!;
 }
 
 describe("java generator — seed runner", () => {
@@ -101,7 +102,8 @@ describe("java generator — seed runner", () => {
       }
     `;
     const files = await generateSystemFiles(src);
-    const s = files.get(
+    const s = javaFile(
+      files,
       "api/src/main/java/com/loom/api/infrastructure/persistence/BankSeedRunner.java",
     )!;
     expect(s).toBeDefined();

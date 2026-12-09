@@ -1,5 +1,5 @@
 // The advice's malformed-If-Match arm names `IfMatch.Malformed`, so it must ride
-// the same gate that emits `api/IfMatch.java`. An event-sourced aggregate is
+// the same gate that emits `/IfMatch.java`. An event-sourced aggregate is
 // versioned yet binds no `If-Match` header: its project carries neither.
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";

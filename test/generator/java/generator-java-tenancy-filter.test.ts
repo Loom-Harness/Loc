@@ -14,18 +14,19 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../../_helpers/generate.js";
+import { javaFile } from "../../_helpers/java-layout.js";
 
 const SRC = readFileSync("test/e2e/fixtures/java-build/tenancy-filter.ddd", "utf8");
 const ROOT = "api1/src/main/java/com/loom/api1";
 
 async function file(rel: string): Promise<string> {
   const files = await generateSystemFiles(SRC);
-  return files.get(`${ROOT}/${rel}`)!;
+  return javaFile(files, `${ROOT}/${rel}`)!;
 }
 
 describe("java generator — principal (tenancy) capability filter", () => {
   it("is an auto-enabled, by-key named filter on the entity, its claim a resolved parameter", async () => {
-    const entity = await file("features/accounts/Account.java");
+    const entity = await file("/Account.java");
     expect(entity).toContain(
       '@FilterDef(name = "Account_filter", autoEnabled = true, applyToLoadByKey = true, parameters = {\n' +
         '    @ParamDef(name = "__cuTenantId", type = String.class, resolver = Account.FilterParam__cuTenantId.class)\n' +
@@ -38,7 +39,7 @@ describe("java generator — principal (tenancy) capability filter", () => {
   });
 
   it("resolves the parameter from the ambient principal, null without one", async () => {
-    const entity = await file("features/accounts/Account.java");
+    const entity = await file("/Account.java");
     expect(entity).toContain(
       "public static final class FilterParam__cuTenantId implements java.util.function.Supplier<String> {",
     );
@@ -47,7 +48,7 @@ describe("java generator — principal (tenancy) capability filter", () => {
   });
 
   it("no repository query spells the tenant predicate; by id is still a query", async () => {
-    const repo = await file("features/accounts/AccountJpaRepository.java");
+    const repo = await file("/AccountJpaRepository.java");
     expect(repo).not.toMatch(/tenantId|currentUserAccessor/);
     expect(repo).toContain('@Query("select e from Account e where e.balance >= :min")');
     expect(repo).toContain(
@@ -58,9 +59,9 @@ describe("java generator — principal (tenancy) capability filter", () => {
   });
 
   it("emits the CurrentUserAccessor the resolver reads", async () => {
-    const accessor = await file("auth/CurrentUserAccessor.java");
+    const accessor = await file("/CurrentUserAccessor.java");
     expect(accessor).toContain("public static User currentOrNull()");
-    expect(await file("auth/User.java")).toContain(
+    expect(await file("/User.java")).toContain(
       "record User(UUID id, String tenantId, boolean isSystem, String causedBy)",
     );
   });

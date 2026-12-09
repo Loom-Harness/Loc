@@ -250,7 +250,7 @@ function lowerStatementInner(stmt: Statement, env: Env): { stmt: StmtIR; envAfte
       // `this.files.put(k, v)` fall through to the resource arm because some
       // `resource files` is in scope would lower a member call on the enclosing
       // aggregate into an infrastructure call, silently.
-      const args = (lv.args ?? []).map((a) => lowerExpr(a, env));
+      const args = (lv.args ?? []).map((a) => lowerExpr(a.value, env));
       if (lv.call && lv.tail.length === 0) {
         // `this.recalc()` — a self-call on the enclosing aggregate.  Same IR as
         // the bare `recalc()` spelling, minus the free-name arms.
@@ -321,7 +321,7 @@ function lowerStatementInner(stmt: Statement, env: Env): { stmt: StmtIR; envAfte
     if (!stmt.op) {
       // `name(args)` — sibling action, local function, or private operation.
       if (lv.call && lv.tail.length === 0) {
-        const args = (lv.args ?? []).map((a) => lowerExpr(a, env));
+        const args = (lv.args ?? []).map((a) => lowerExpr(a.value, env));
         // A bare call inside a page/component action body that names a SIBLING
         // action on the same surface lowers to a `target: "action"` call so the
         // frontend walkers invoke the callee's handler (and mark it used) rather
@@ -362,7 +362,7 @@ function lowerStatementInner(stmt: Statement, env: Env): { stmt: StmtIR; envAfte
       // action (and a store→store call stays acyclic, gated by the validator)
       // rather than treating the dotted form as an arbitrary host call.
       if (lv.call && lv.tail.length === 1 && env.stores?.has(lv.head)) {
-        const args = (lv.args ?? []).map((a) => lowerExpr(a, env));
+        const args = (lv.args ?? []).map((a) => lowerExpr(a.value, env));
         return {
           stmt: { kind: "call", target: "store-action", name: lv.tail[0]!, store: lv.head, args },
           envAfter: env,
@@ -380,7 +380,7 @@ function lowerStatementInner(stmt: Statement, env: Env): { stmt: StmtIR; envAfte
       if (lv.call && lv.tail.length === 1 && !env.locals.has(lv.head)) {
         const svc = findDomainServiceByName(env, lv.head);
         if (svc) {
-          const args = (lv.args ?? []).map((a) => lowerExpr(a, env));
+          const args = (lv.args ?? []).map((a) => lowerExpr(a.value, env));
           const expr: ExprIR = {
             kind: "call",
             callKind: "domain-service",
@@ -410,7 +410,7 @@ function lowerStatementInner(stmt: Statement, env: Env): { stmt: StmtIR; envAfte
       if (stmtResourceKind) {
         const resourceKind = stmtResourceKind;
         const verb = lv.tail[0]!;
-        const args = (lv.args ?? []).map((a) => lowerExpr(a, env));
+        const args = (lv.args ?? []).map((a) => lowerExpr(a.value, env));
         const verbDef = findVerb(resourceKind, verb);
         const expr: ExprIR = {
           kind: "call",
@@ -461,7 +461,7 @@ function lowerStatementInner(stmt: Statement, env: Env): { stmt: StmtIR; envAfte
           recvType = stringType;
         }
         const lastMember = lv.tail[lv.tail.length - 1]!;
-        const args = (lv.args ?? []).map((a) => lowerExpr(a, env));
+        const args = (lv.args ?? []).map((a) => lowerExpr(a.value, env));
         const expr: ExprIR = {
           kind: "method-call",
           receiver: recv,

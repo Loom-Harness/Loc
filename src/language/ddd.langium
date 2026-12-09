@@ -156,7 +156,7 @@ I18nBlock:
 // no duplicates.  At most one `theme { ... }` per system.
 ThemeBlock:
     'theme' '{'
-        props+=ThemeProp*
+        (props+=ThemeProp ','?)*
     '}';
 
 ThemeProp:
@@ -247,7 +247,7 @@ AuthConfigValue:
 
 ClaimsMap:
     '{'
-        (entries+=ClaimEntry (',' entries+=ClaimEntry)* ','?)?
+        (entries+=ClaimEntry (','? entries+=ClaimEntry)* ','?)?
     '}';
 
 // Maps an IdP claim path (`realm_access.roles`) onto a `user { … }`
@@ -324,7 +324,7 @@ PermissionsBlock:
 // unambiguous.  The transitive closure is precomputed at lowering; the runtime
 // authorization check stays a flat membership test (an OR of the closure).
 PermissionDecl:
-    name=ID ('implies' ('[' implies+=ID (',' implies+=ID)* ']' | implies+=ID))?;
+    name=ID ('implies' ('[' implies+=ID (',' implies+=ID)* ','? ']' | implies+=ID))?;
 
 Deployable:
     'deployable' name=LooseName '{'
@@ -334,15 +334,17 @@ Deployable:
         // optional, so bare `platform: dotnet` parses unchanged.  The axis
         // value is a `LooseName` — the menu is enforced by the validator,
         // not the parser (the `design:` precedent).
-        ('platform' ':' platform=Platform
-            ('{' ('persistence' ':' persistence=LooseName ','?)? '}')?
-            ','?)
         // The remaining clauses are ORDER-INDEPENDENT: each is introduced by
         // a distinct keyword, so an interleaving `(...)*` group parses them in
         // any order.  The value of a ref clause is a single token consumed
         // before the loop re-checks the next clause keyword, so reordering
-        // introduces no ambiguity. (`platform` stays first as the deployable's lead.)
+        // introduces no ambiguity.  `platform:` is one clause among them; the validator
+        // reports a missing or repeated one.
         (
+            ('platform' ':' platform=Platform
+                ('{' ('persistence' ':' persistence=LooseName ','?)? '}')?
+                ','?)
+          |
             // Contexts the deployable hosts (refs are BoundedContext, not the
             // subdomain wrappers).
             ('contexts' ':' '[' contextRefs+=[BoundedContext:ID] (',' contextRefs+=[BoundedContext:ID])* ','? ']' ','?)
@@ -370,7 +372,7 @@ Deployable:
           | ('targets' ':' targets=[Deployable:LooseName] ','?)
             // Explicit api composition. Backend deployables declare which
             // contracts they serve via `serves:`.
-          | ('serves' ':' serves+=[Api:ID] (',' serves+=[Api:ID])* ','?)
+          | ('serves' ':' ('[' serves+=[Api:ID] (',' serves+=[Api:ID])* ','? ']' | serves+=[Api:ID]) ','?)
             // UI binding — references a `ui { ... }` block at system scope:
             //   ui: WebApp                            // sugar — no params
             //   ui: WebApp { Sales: salesApi, ... }   // compose-block
@@ -416,7 +418,7 @@ GatewayApp:
 // error.
 UiComposeBinding:
     'ui' ':' ref=[Ui:UiName] '{'
-        (bindings+=UiParamBinding (',' bindings+=UiParamBinding)* ','?)?
+        (bindings+=UiParamBinding (','? bindings+=UiParamBinding)* ','?)?
     '}' ','?;
 
 UiParamBinding:
@@ -439,20 +441,22 @@ type ResourceTarget = Storage | Api;
 // against the resolved storage's `type`.
 Resource:
     'resource' name=LooseName '{'
-        ('for'  ':' context=[BoundedContext:ID] ','?)?
-        ('kind' ':' kind=DataSourceKind ','?)?
-        ('use'  ':' use=[ResourceTarget:LooseName] ','?)?
-        ('schema'         ':' schema=STRING ','?)?
-        ('tablePrefix'    ':' tablePrefix=STRING ','?)?
-        ('keyPrefix'      ':' keyPrefix=STRING ','?)?
-        ('ttl'            ':' ttl=INT ','?)?
-        ('every'          ':' every=INT ','?)?
-        ('retain'         ':' retain=INT ','?)?
-        ('isolationLevel' ':' isolationLevel=IsolationLevel ','?)?
-        ('readonly'       ':' readonly?='true' ','?)?
-        ('shape'          ':' shape=SavingShape ','?)?
-        ('index' ':' '[' indexes+=IndexSpec (',' indexes+=IndexSpec)* ','? ']' ','?)?
-        ('config' ':' '{' (config+=ConfigEntry (',' config+=ConfigEntry)* ','?)? '}' ','?)?
+        (
+          ('for'  ':' context=[BoundedContext:ID] ','?)
+          | ('kind' ':' kind=DataSourceKind ','?)
+          | ('use'  ':' use=[ResourceTarget:LooseName] ','?)
+          | ('schema'         ':' schema=STRING ','?)
+          | ('tablePrefix'    ':' tablePrefix=STRING ','?)
+          | ('keyPrefix'      ':' keyPrefix=STRING ','?)
+          | ('ttl'            ':' ttl=INT ','?)
+          | ('every'          ':' every=INT ','?)
+          | ('retain'         ':' retain=INT ','?)
+          | ('isolationLevel' ':' isolationLevel=IsolationLevel ','?)
+          | ('readonly'       ':' readonly?='true' ','?)
+          | ('shape'          ':' shape=SavingShape ','?)
+          | ('index' ':' '[' indexes+=IndexSpec (',' indexes+=IndexSpec)* ','? ']' ','?)
+          | ('config' ':' '{' (config+=ConfigEntry (',' config+=ConfigEntry)* ','?)? '}' ','?)
+        )*
     '}';
 
 // A manual performance index on the storage binding — pure infrastructure,
@@ -464,7 +468,7 @@ Resource:
 // (an inner entity's own table).  Always non-unique (uniqueness is the domain
 // `unique (...)` invariant).
 IndexSpec:
-    entity=ID '.' ('(' columns+=LooseName (',' columns+=LooseName)* ')' | columns+=LooseName);
+    entity=ID '.' ('(' columns+=LooseName (',' columns+=LooseName)* ','? ')' | columns+=LooseName);
 
 DataSourceKind returns string:
     'state' | 'eventLog' | 'snapshot' | 'cache' | 'replica'
@@ -604,9 +608,11 @@ AreaMember:
 Api:
     'api' name=ID withClause=WithClause? ('from' source=[Subdomain:ID])?
         ('{'
-            ('urlStyle' ':' urlStyle=('literal' | 'resource'))?
-            (statuses+=ApiStatus)*
-            (routes+=Route)*
+            (
+                ('urlStyle' ':' urlStyle=('literal' | 'resource') ','?)
+              | (statuses+=ApiStatus ','?)
+              | (routes+=Route ','?)
+            )*
         '}')?;
 
 // Per-error HTTP status override for the exception-less ProblemDetails
@@ -672,10 +678,12 @@ HandlerRef:
 // so adding a sourceType needs no grammar edit (D-REGISTRY-NAMES).
 Storage:
     'storage' name=LooseName '{'
-        ('type' ':' type=StorageType ','?)
-        ('instance' ':' instance=ID ','?)?
-        ('connection' ':' connection=ConnectionSource ','?)?
-        ('config' ':' '{' (config+=ConfigEntry (',' config+=ConfigEntry)* ','?)? '}' ','?)?
+        (
+            ('type' ':' type=StorageType ','?)
+          | ('instance' ':' instance=ID ','?)
+          | ('connection' ':' connection=ConnectionSource ','?)
+          | ('config' ':' '{' (config+=ConfigEntry (',' config+=ConfigEntry)* ','?)? '}' ','?)
+        )*
     '}';
 
 // Generic vendor-parameter map.  Keys are validated per sourceType against
@@ -732,7 +740,7 @@ UiChannelParam:
 // function has no walker consumer); the keyword reuses the aggregate-member
 // `function` — ui-member position disambiguates.
 UiFunction:
-    'function' name=ID '(' (params+=Parameter (',' params+=Parameter)*)? ')' ':' returnType=TypeRef
+    'function' name=ID '(' (params+=Parameter (',' params+=Parameter)* ','?)? ')' ':' returnType=TypeRef
         'extern' 'from' externPath=STRING;
 
 // ---- live-event handler --------------------------------------------
@@ -750,8 +758,8 @@ UiNotification:
 // ---- page ---------------------------------------------------------------
 
 Page:
-    'page' name=ID ('(' (params+=Parameter (',' params+=Parameter)*)? ')')? '{'
-        props+=PageProp*
+    'page' name=ID ('(' (params+=Parameter (',' params+=Parameter)* ','?)? ')')? '{'
+        (props+=PageProp ','?)*
     '}';
 
 PageProp:
@@ -770,7 +778,7 @@ PageProp:
 // reference resolves + carries the action's param type during
 // lowering so backends never re-resolve.
 ActionDecl:
-    CallableLeadModifiers 'action' name=(ID | 'write') '(' (params+=Parameter (',' params+=Parameter)*)? ')'
+    CallableLeadModifiers 'action' name=(ID | 'write') '(' (params+=Parameter (',' params+=Parameter)* ','?)? ')'
         CallableSigModifiers CallableGates
         '{' stmts+=Statement* '}';
 
@@ -864,11 +872,11 @@ MenuMetaEntry:
 // `extern` keyword always carries its `from` path; the body is omitted
 // (the validator pins both halves of this exclusivity).
 Component:
-    'component' name=ID '(' (params+=Parameter (',' params+=Parameter)*)? ')'
+    'component' name=ID '(' (params+=Parameter (',' params+=Parameter)* ','?)? ')'
         (extern?='extern' 'from' externPath=STRING)?
         ('{'
-            decls+=ComponentDecl*
-            ('body' ':' body=Expression)?
+            (decls+=ComponentDecl ','?)*
+            ('body' ':' body=Expression ','?)?
         '}')?;
 
 ComponentDecl:
@@ -885,7 +893,7 @@ ComponentDecl:
 // parses).
 StateBlock:
     'state' '{'
-        fields+=StateField*
+        (fields+=StateField ','?)*
     '}';
 
 StateField:
@@ -959,7 +967,7 @@ MenuLinkProp:
 
 Requirement:
     'requirement' name=TraceId ('parent' parent=[Requirement:TraceId])? '{'
-        props+=RequirementProp*
+        (props+=RequirementProp ','?)*
     '}';
 
 // Permissive key/value prop-bag — the same pattern `ThemeProp` and
@@ -993,16 +1001,20 @@ TraceId returns string:
 
 Solution:
     'solution' name=TraceId 'for' requirement=[Requirement:TraceId] '{'
-        ('title' ':' title=STRING)?
-        ('entitles' '[' (entitles+=[Targetable:QualifiedName]
-                         (',' entitles+=[Targetable:QualifiedName])* ','?)? ']')?
+        (
+            ('title' ':' title=STRING ','?)
+          | ('entitles' '[' (entitles+=[Targetable:QualifiedName]
+                         (',' entitles+=[Targetable:QualifiedName])* ','?)? ']' ','?)
+        )*
     '}';
 
 TestCase:
     'testCase' name=TraceId 'verifies' requirement=[Requirement:TraceId] '{'
-        ('title' ':' title=STRING)?
-        ('covers' '[' (covers+=[Targetable:QualifiedName]
-                       (',' covers+=[Targetable:QualifiedName])* ','?)? ']')?
+        (
+            ('title' ':' title=STRING ','?)
+          | ('covers' '[' (covers+=[Targetable:QualifiedName]
+                       (',' covers+=[Targetable:QualifiedName])* ','?)? ']' ','?)
+        )*
     '}';
 
 // Dotted-path datatype rule backing every code cross-reference.  The
@@ -1086,12 +1098,12 @@ ContextMember:
 // (`loom.extern-handler-has-body` / `loom.handler-missing-body`), not the
 // grammar.
 CommandHandler:
-    CallableLeadModifiers 'commandHandler' name=ID '(' (params+=Parameter (',' params+=Parameter)*)? ')'
+    CallableLeadModifiers 'commandHandler' name=ID '(' (params+=Parameter (',' params+=Parameter)* ','?)? ')'
         (':' returnType=TypeRef)? CallableSigModifiers CallableGates
         ( '{' body+=Statement* '}' | ';' );
 
 QueryHandler:
-    CallableLeadModifiers 'queryHandler' name=ID '(' (params+=Parameter (',' params+=Parameter)*)? ')'
+    CallableLeadModifiers 'queryHandler' name=ID '(' (params+=Parameter (',' params+=Parameter)* ','?)? ')'
         ':' returnType=TypeRef CallableSigModifiers CallableGates
         ( '{' body+=Statement* '}' | ';' );
 
@@ -1231,7 +1243,7 @@ WithClause:
     'with' calls+=MacroCall (',' calls+=MacroCall)*;
 
 MacroCall:
-    name=ID ('(' (args+=MacroArg (',' args+=MacroArg)*)? ')')?;
+    name=ID ('(' (args+=MacroArg (',' args+=MacroArg)* ','?)? ')')?;
 
 // Arg names accept the same soft-keyword set as LooseName so
 // macros may use `modules:`, `aggregates:`, etc. as parameter
@@ -1267,7 +1279,7 @@ MacroArgValue:
     | {infer MacroArgBool} bool=('true' | 'false')
     | {infer MacroArgInt} int=INT
     | {infer MacroArgRef} ref=ID
-    | {infer MacroArgRefList} '[' (refs+=ID (',' refs+=ID)*)? ']';
+    | {infer MacroArgRefList} '[' (refs+=ID (',' refs+=ID)* ','?)? ']';
 
 AggregateMember:
     Containment | DerivedProp | Invariant | Unique | FunctionDecl | Operation | Create | Destroy | EntityPart | TestBlock | Property
@@ -1344,11 +1356,11 @@ SavePreconditionEvent returns string:
 // form; a block form leaves it undefined.
 PolicyDecl:
     'policy' (
-        '{' rules+=PolicyReadRule* '}'
+        '{' (rules+=PolicyReadRule ','?)* '}'
       | name=ID (
-            '(' (params+=Parameter (',' params+=Parameter)*)? ')' ':' returnType=TypeRef
+            '(' (params+=Parameter (',' params+=Parameter)* ','?)? ')' ':' returnType=TypeRef
                 ( '=' body=Expression | '{' body=Expression '}' )
-          | '{' rules+=PolicyReadRule* '}'
+          | '{' (rules+=PolicyReadRule ','?)* '}'
         )
     );
 
@@ -1561,10 +1573,12 @@ EventDecl:
 // exist on the carried events).
 Channel:
     'channel' name=ID '{'
-        ('carries'   ':' carries+=[EventDecl:ID] (',' carries+=[EventDecl:ID])* ','?)
-        ('delivery'  ':' delivery=ChannelDelivery ','?)?
-        ('retention' ':' retention=ChannelRetention ','?)?
-        ('key'       ':' key=PropertyName ','?)?
+        (
+            ('carries'   ':' ('[' carries+=[EventDecl:ID] (',' carries+=[EventDecl:ID])* ','? ']' | carries+=[EventDecl:ID]) ','?)
+          | ('delivery'  ':' delivery=ChannelDelivery ','?)
+          | ('retention' ':' retention=ChannelRetention ','?)
+          | ('key'       ':' key=PropertyName ','?)
+        )*
     '}';
 
 ChannelDelivery  returns string: 'broadcast' | 'queue';
@@ -1576,8 +1590,10 @@ ChannelRetention returns string: 'ephemeral' | 'log' | 'work';
 // compatibility matrix is enforced by the validator.
 ChannelSource:
     'channelSource' name=LooseName '{'
-        ('for' ':' channel=ID ','?)
-        ('use' ':' use=[Storage:LooseName] ','?)?
+        (
+            ('for' ':' channel=ID ','?)
+          | ('use' ':' use=[Storage:LooseName] ','?)
+        )*
     '}';
 
 // TimerSource — time as an event source (scheduling.md).  System-scope, the
@@ -1589,11 +1605,13 @@ ChannelSource:
 // parse in Phase 1 but are inert (deferred).
 TimerSource:
     'timerSource' name=LooseName '{'
-        ('for'     ':' event=[EventDecl:ID] ','?)
-        ('cron'    ':' cron=STRING ','?)?
-        ('every'   ':' every=DURATION ','?)?
-        ('in'      ':' timezone=STRING ','?)?
-        ('overlap' ':' overlap?='allow' ','?)?
+        (
+            ('for'     ':' event=[EventDecl:ID] ','?)
+          | ('cron'    ':' cron=STRING ','?)
+          | ('every'   ':' every=DURATION ','?)
+          | ('in'      ':' timezone=STRING ','?)
+          | ('overlap' ':' overlap?='allow' ','?)
+        )*
     '}';
 
 // Payload — a structured-data carrier crossing a boundary.  `payload` is the
@@ -1693,7 +1711,7 @@ WorkflowMember:
 // (`loom.workflow-return-no-caller`).
 WorkflowCreateDecl:
     CallableLeadModifiers 'create' (name=ID)?
-        '(' (params+=Parameter (',' params+=Parameter)*)? ')'
+        '(' (params+=Parameter (',' params+=Parameter)* ','?)? ')'
         (':' returnType=TypeRef)? CallableSigModifiers
         ('by' correlation=CorrelationExpr)?
         CallableGates
@@ -1745,7 +1763,7 @@ IsolationLevel returns string:
 // is a plain name (like `Channel`'s `key:`), resolved to a declared state
 // field by the validator (`loom.projection-key-*`).
 Projection:
-    'projection' name=ID ('(' (params+=Parameter (',' params+=Parameter)*)? ')')?
+    'projection' name=ID ('(' (params+=Parameter (',' params+=Parameter)* ','?)? ')')?
     ('keyed' 'by' key=LooseName)?
     // The authorization gate rides the DECLARATION HEADER, like every other
     // gate in the language (`operation … requires`, `create … requires`,
@@ -1756,7 +1774,7 @@ Projection:
     // semantic law rather than an artifact of which production held the keyword.
     // Both kinds carry it now, and both ENFORCE it.
     ('requires' gate=Expression)? '{'
-        members+=ProjectionMember*
+        (members+=ProjectionMember ','?)*
         ProjectionQueryClauses
     '}';
 
@@ -1852,7 +1870,7 @@ ProjectionOn:
 // the framework mints ids.
 Seed:
     'seed' (dataset=ID)? (raw?='raw')? '{'
-        rows+=SeedRow*
+        (rows+=SeedRow ','?)*
     '}';
 
 SeedRow:
@@ -1880,7 +1898,7 @@ SeedRow:
 // query-engine change.  The lowered predicate flows through the same
 // where→SQL path the inline filter does today.
 Criterion:
-    'criterion' name=ID ('(' (params+=Parameter (',' params+=Parameter)*)? ')')? 'of' target=TypeRef
+    'criterion' name=ID ('(' (params+=Parameter (',' params+=Parameter)* ','?)? ')')? 'of' target=TypeRef
     ('as' alias=ID)?
     (
         '=' body=Expression
@@ -1904,13 +1922,14 @@ Criterion:
 // soft keywords (LooseName / NameRefIdent) so user code naming a field
 // `sort` / `loads` / `asc` / `desc` keeps parsing.
 Retrieval:
-    'retrieval' name=ID ('(' (params+=Parameter (',' params+=Parameter)*)? ')')? 'of' target=TypeRef
+    'retrieval' name=ID ('(' (params+=Parameter (',' params+=Parameter)* ','?)? ')')? 'of' target=TypeRef
     (
         '=' where=Expression
-      | '{' 'where' ':' where=Expression
-            ('sort'  ':' '[' (sort+=SortItem (',' sort+=SortItem)*)? ']')?
-            ('loads' ':' '[' (loads+=LoadPath (',' loads+=LoadPath)*)? ']')?
-        '}'
+      | '{' (
+            ('where' ':' where=Expression ','?)
+          | ('sort'  ':' '[' (sort+=SortItem (',' sort+=SortItem)* ','?)? ']' ','?)
+          | ('loads' ':' '[' (loads+=LoadPath (',' loads+=LoadPath)* ','?)? ']' ','?)
+        )* '}'
     );
 
 // A single sort term — a candidate path and a direction.  `direction`
@@ -1966,7 +1985,7 @@ DomainService:
 // NOT carry `private` / `extern` / `audited` / `when` — those are
 // aggregate-operation-only.
 DomainServiceOperation:
-    CallableLeadModifiers 'operation' name=(ID | 'write' | 'exists') '(' (params+=Parameter (',' params+=Parameter)*)? ')'
+    CallableLeadModifiers 'operation' name=(ID | 'write' | 'exists') '(' (params+=Parameter (',' params+=Parameter)* ','?)? ')'
     (':' returnType=TypeRef)? CallableSigModifiers CallableGates '{'
         stmts+=Statement*
     '}';
@@ -2080,7 +2099,7 @@ fragment PropertyTail:
 // (`sensitive(pii, audited)`) declare the value carries every listed
 // classification simultaneously.
 SensitivityClause:
-    'sensitive' '(' tags+=ID (',' tags+=ID)* ')';
+    'sensitive' '(' tags+=ID (',' tags+=ID)* ','? ')';
 
 // The name takes the soft keywords a field name does (`contains label: Label`).
 Containment:
@@ -2114,7 +2133,7 @@ Invariant:
 // are bare aggregate field names (flat list, not cross-refs — the validator
 // resolves them against the aggregate's fields with a did-you-mean hint).
 Unique:
-    'unique' '(' columns+=LooseName (',' columns+=LooseName)* ')';
+    'unique' '(' columns+=LooseName (',' columns+=LooseName)* ','? ')';
 
 // ---------------------------------------------------------------------------
 // The callable surface (M-T5.21)
@@ -2159,7 +2178,7 @@ fragment CallableGates:
 //                           NOT queryable.  `'='` vs `'{'` is the discriminator
 //                           (distinct tokens — the AST stays non-recursive).
 FunctionDecl:
-    CallableLeadModifiers 'function' name=ID '(' (params+=Parameter (',' params+=Parameter)*)? ')'
+    CallableLeadModifiers 'function' name=ID '(' (params+=Parameter (',' params+=Parameter)* ','?)? ')'
         ':' returnType=TypeRef CallableSigModifiers CallableGates
         ( '=' body=Expression
         | '{' block+=Statement* '}'
@@ -2171,7 +2190,7 @@ FunctionDecl:
 // `{ allowed }`.  Distinct from `requires` (auth, 403) and `precondition`
 // (argument validation inside the body, 400).
 Operation:
-    CallableLeadModifiers 'operation' name=(ID | 'write' | 'exists' | 'send' | 'step' | 'undo' | 'final') '(' (params+=Parameter (',' params+=Parameter)*)? ')'
+    CallableLeadModifiers 'operation' name=(ID | 'write' | 'exists' | 'send' | 'step' | 'undo' | 'final') '(' (params+=Parameter (',' params+=Parameter)* ','?)? ')'
         (':' returnType=TypeRef)? CallableSigModifiers CallableGates '{'
         body+=Statement*
     '}';
@@ -2186,7 +2205,7 @@ Operation:
 // creator.  Lowers to an `OperationIR` with `kind: "create"`; never
 // joins `agg.operations` (which stays mutate-only).
 Create:
-    CallableLeadModifiers 'create' (name=ID)? '(' (params+=Parameter (',' params+=Parameter)*)? ')'
+    CallableLeadModifiers 'create' (name=ID)? '(' (params+=Parameter (',' params+=Parameter)* ','?)? ')'
         CallableSigModifiers CallableGates ('{'
         body+=Statement*
     '}')?;
@@ -2198,7 +2217,7 @@ Create:
 // canonical hard delete reads `destroy { }`.  Lowers to an
 // `OperationIR` with `kind: "destroy"`.
 Destroy:
-    CallableLeadModifiers 'destroy' (name=ID)? ('(' (params+=Parameter (',' params+=Parameter)*)? ')')?
+    CallableLeadModifiers 'destroy' (name=ID)? ('(' (params+=Parameter (',' params+=Parameter)* ','?)? ')')?
         CallableSigModifiers CallableGates '{'
         body+=Statement*
     '}';
@@ -2646,7 +2665,7 @@ AssignOrCallStmt:
 // same `('this' '.')?` prefix is already spelled on `LoadPath`.
 LValue:
     (thisRef?='this' '.')? head=LValueIdent ('.' tail+=LValueTail)*
-      (call?='(' (args+=Expression (',' args+=Expression)*)? ')')?;
+      (call?='(' (args+=CallArg (',' args+=CallArg)* ','?)? ')')?;
 
 // A segment AFTER the head: the plural-slug keywords are admissible here (a
 // call statement `api.claims.file(rec)` names an aggregate slug), but not as
@@ -2888,8 +2907,8 @@ CondPrimaryExpr infers Expression:
 
 PostfixSuffix:
       {infer MemberSuffix} '.' member=MemberName
-        ( call?='(' ( throwKind=ThrowKind | (MemberCallArg (',' MemberCallArg)*)? ) ')' )?
-    | {infer CallSuffix}   '(' (args+=CallArg (',' args+=CallArg)*)? ')';
+        ( call?='(' ( throwKind=ThrowKind | (MemberCallArg (',' MemberCallArg)* ','?)? ) ')' )?
+    | {infer CallSuffix}   '(' (args+=CallArg (',' args+=CallArg)* ','?)? ')';
 
 // One argument of a member call — an ordinary `CallArg`, or the `sort:` slot
 // of a repository read: `Orders.all(Active, sort: [placedAt desc, code])`.  The
@@ -2900,7 +2919,7 @@ PostfixSuffix:
 // on any member call; the validator accepts it only on a repository `all`
 // (`loom.repo-sort-placement`).
 fragment MemberCallArg:
-    sorted?='sort' ':' '[' (sort+=SortItem (',' sort+=SortItem)*)? ']'
+    sorted?='sort' ':' '[' (sort+=SortItem (',' sort+=SortItem)* ','?)? ']'
   | args+=CallArg;
 
 // The failure RUNG a unit-tier `expect(<call>).toThrow(<kind>)` pins —
@@ -3021,7 +3040,7 @@ ExistsExpr:
 // `can` is soft (see `SoftKeywordsExceptSort`): it starts this form only when a
 // name, a `.` and an operation call follow.
 CanExpr:
-    'can' receiver=NameRef '.' op=(ID | 'write' | 'exists' | 'send' | 'step' | 'undo' | 'final') '(' (args+=Expression (',' args+=Expression)*)? ')';
+    'can' receiver=NameRef '.' op=(ID | 'write' | 'exists' | 'send' | 'step' | 'undo' | 'final') '(' (args+=Expression (',' args+=Expression)* ','?)? ')';
 
 // String interpolation — a backtick-delimited template with `{expr}` holes,
 // e.g. `Order {id} for {customer.name}`.  It lowers to plain string

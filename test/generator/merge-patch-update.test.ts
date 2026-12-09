@@ -205,7 +205,7 @@ describe("merge-patch update — java", () => {
     );
     const req = fileEndingWith(files, "UpdateAttachmentRequest.java");
     expect(req).toContain("private FileRef doc;");
-    expect(req).toMatch(/^import [\w.]+\.domain\.common\.FileRef;$/m);
+    expect(req).toMatch(/^import [\w.]+\.kernel\.FileRef;$/m);
   });
 
   it("records the carried keys and merges in the service", async () => {

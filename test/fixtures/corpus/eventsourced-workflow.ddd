@@ -23,7 +23,7 @@ system FulfillmentSys {
       event OrderArchived { order: Order id }
       event ArchiveRecorded { order: Order id, count: int }
       channel Lifecycle {
-        carries: OrderPlaced, PaymentRegistered, FulfillmentCancelled, OrderArchived, ArchiveRecorded
+        carries: [OrderPlaced, PaymentRegistered, FulfillmentCancelled, OrderArchived, ArchiveRecorded]
         delivery: broadcast
         retention: ephemeral
       }

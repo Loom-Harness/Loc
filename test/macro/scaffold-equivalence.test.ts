@@ -158,7 +158,7 @@ const ES_OBS = `
         repository Orders for Order { }
         event OrderPlaced { order: Order id }
         event Paid { order: Order id, amount: int }
-        channel L { carries: OrderPlaced, Paid  delivery: broadcast  retention: ephemeral }
+        channel L { carries: [OrderPlaced, Paid]  delivery: broadcast  retention: ephemeral }
         workflow Fulfillment eventSourced {
           orderId: Order id
           total: int
@@ -179,7 +179,7 @@ const ES_STATELESS = `
         repository Orders for Order { }
         event OrderPlaced { order: Order id }
         event Paid { order: Order id, amount: int }
-        channel L { carries: OrderPlaced, Paid  delivery: broadcast  retention: ephemeral }
+        channel L { carries: [OrderPlaced, Paid]  delivery: broadcast  retention: ephemeral }
         workflow Counter eventSourced {
           total: int
           create(p: OrderPlaced) by p.order { emit Paid { order: p.order, amount: 0 } }

@@ -8,6 +8,7 @@
 
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../../_helpers/generate.js";
+import { javaFile } from "../../_helpers/java-layout.js";
 
 const SRC = `
 system Shop {
@@ -77,21 +78,21 @@ async function javaFiles(): Promise<Map<string, string>> {
 
 describe("java generator — domain layer (S3)", () => {
   it("emits the typed id record with a newId factory", async () => {
-    const id = (await javaFiles()).get(`${ROOT}/domain/ids/OrderId.java`)!;
+    const id = javaFile(await javaFiles(), `${ROOT}/domain/ids/OrderId.java`)!;
     expect(id).toContain("public record OrderId(UUID value) implements Serializable {");
     expect(id).toContain("import com.fasterxml.uuid.Generators;");
     expect(id).toContain("return new OrderId(Generators.timeBasedEpochGenerator().generate());");
   });
 
   it("emits enums with DSL-cased constants (wire parity)", async () => {
-    const status = (await javaFiles()).get(`${ROOT}/domain/enums/Status.java`)!;
+    const status = javaFile(await javaFiles(), `${ROOT}/domain/enums/Status.java`)!;
     expect(status).toContain("public enum Status {");
     expect(status).toContain("    pending,");
     expect(status).toContain("    shipped");
   });
 
   it("emits value objects as records running invariants in the compact constructor", async () => {
-    const vo = (await javaFiles()).get(`${ROOT}/domain/valueobjects/Address.java`)!;
+    const vo = javaFile(await javaFiles(), `${ROOT}/domain/valueobjects/Address.java`)!;
     expect(vo).toContain("@ValueObject");
     expect(vo).toContain("public record Address(String city, String zip) {");
     // Compact-constructor scope: bare params, not `this.` (unassignable there).
@@ -102,7 +103,7 @@ describe("java generator — domain layer (S3)", () => {
   });
 
   it("emits events as records implementing the DomainEvent marker", async () => {
-    const ev = (await javaFiles()).get(`${ROOT}/domain/events/OrderConfirmed.java`)!;
+    const ev = javaFile(await javaFiles(), `${ROOT}/domain/events/OrderConfirmed.java`)!;
     expect(ev).toContain("@org.jmolecules.event.annotation.DomainEvent");
     expect(ev).toContain(
       "public record OrderConfirmed(OrderId order, Instant at) implements DomainEvent {",
@@ -110,7 +111,7 @@ describe("java generator — domain layer (S3)", () => {
   });
 
   it("emits the aggregate root with fields, accessors, derived, and the create factory", async () => {
-    const order = (await javaFiles()).get(`${ROOT}/features/orders/Order.java`)!;
+    const order = javaFile(await javaFiles(), `${ROOT}/features/orders/Order.java`)!;
     expect(order).toContain("@org.jmolecules.ddd.annotation.AggregateRoot");
     expect(order).toContain("public class Order {");
     expect(order).toContain("    OrderId id;");
@@ -134,7 +135,7 @@ describe("java generator — domain layer (S3)", () => {
   });
 
   it("renders operation bodies: preconditions, assignment, emit in declared event order", async () => {
-    const order = (await javaFiles()).get(`${ROOT}/features/orders/Order.java`)!;
+    const order = javaFile(await javaFiles(), `${ROOT}/features/orders/Order.java`)!;
     expect(order).toContain(
       'if (!(this.isMutable())) throw new DomainException("Business rule violated", DomainException.Kind.PRECONDITION);',
     );
@@ -146,7 +147,7 @@ describe("java generator — domain layer (S3)", () => {
 
   it("emits parts with parentId + the positional _create factory the `new <Part>` arm targets", async () => {
     const files = await javaFiles();
-    const item = files.get(`${ROOT}/features/orders/LineItem.java`)!;
+    const item = javaFile(files, `${ROOT}/features/orders/LineItem.java`)!;
     expect(item).toContain("@org.jmolecules.ddd.annotation.Entity");
     expect(item).toContain("    OrderId parentId;");
     expect(item).toContain(
@@ -154,20 +155,20 @@ describe("java generator — domain layer (S3)", () => {
     );
     expect(item).toContain("p.id = LineItemId.newId();");
     // The aggregate's addItem routes through it.
-    const order = files.get(`${ROOT}/features/orders/Order.java`)!;
+    const order = javaFile(files, `${ROOT}/features/orders/Order.java`)!;
     expect(order).toContain("this.lineItems.add(LineItem._create(this.id, sku, qty, price));");
   });
 
-  it("emits shared exception types + package markers for wildcard imports", async () => {
+  it("emits shared exception types in the kernel and no package markers", async () => {
     const files = await javaFiles();
-    expect(files.get(`${ROOT}/domain/common/DomainException.java`)).toContain(
+    expect(javaFile(files, `${ROOT}/domain/common/DomainException.java`)).toContain(
       "public class DomainException extends RuntimeException {",
     );
-    expect(files.get(`${ROOT}/domain/common/ForbiddenException.java`)).toContain(
+    expect(javaFile(files, `${ROOT}/domain/common/ForbiddenException.java`)).toContain(
       "public class ForbiddenException extends RuntimeException {",
     );
-    expect(files.get(`${ROOT}/domain/enums/_Namespace.java`)).toContain(
-      "public final class _Namespace {",
-    );
+    // Imports name each type, so no `_Namespace` marker is emitted to anchor a
+    // wildcard import.
+    expect([...files.keys()].some((k) => k.endsWith("/_Namespace.java"))).toBe(false);
   });
 });

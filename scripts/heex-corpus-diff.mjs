@@ -73,7 +73,7 @@ const showcaseCell = (binding) => `    deployable feCell {
         design: coreComponents
         contexts: [Catalog, Builds, People]
         dataSources: [catalogState, buildsState, peopleState]
-        serves: ProjectsApi, DeliveryApi, AccountsApi
+        serves: [ProjectsApi, DeliveryApi, AccountsApi]
         ${binding}
         port: 3900
         auth: required

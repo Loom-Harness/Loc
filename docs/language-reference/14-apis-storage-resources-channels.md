@@ -213,7 +213,7 @@ A deployable mounts each method and path once. Two routes it serves with the sam
 ```ddd
 api A with scaffoldApi(of: Sales)
 api B with scaffoldApi(of: Sales)
-deployable ordersSvc { platform: node  contexts: [Ordering]  serves: A, B  … }  // loom.serves-route-duplicate
+deployable ordersSvc { platform: node  contexts: [Ordering]  serves: [A, B]  … }  // loom.serves-route-duplicate
 ```
 
 An `api` that **no** backend deployable lists in `serves:` is dead — nothing mounts its routes or pins its contract — and raises the warning **`loom.api-unserved`** naming the api and the backends that could serve it. It stays quiet for a system with no deployables at all (a domain-only model), and for an api a `resource { kind: api, use: … }` binds, which already fails with `loom.resource-api-unserved`.
@@ -459,7 +459,7 @@ context Orders {
   event OrderPlaced { orderId: string, total: money }
   event OrderShipped { orderId: string }
   channel Lifecycle {
-    carries: OrderPlaced, OrderShipped
+    carries: [OrderPlaced, OrderShipped]
     delivery: broadcast
     retention: ephemeral
     key: orderId

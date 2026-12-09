@@ -63,7 +63,7 @@ system Acme {
       published event OrderPlaced { order: Order id, at: datetime }
       published event OrderShipped { order: Order id, at: datetime }
       channel Lifecycle {
-        carries: OrderPlaced, OrderShipped
+        carries: [OrderPlaced, OrderShipped]
         delivery: broadcast
         retention: log
         key: order

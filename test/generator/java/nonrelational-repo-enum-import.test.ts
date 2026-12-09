@@ -8,7 +8,7 @@
 //     javac without the import: cannot find symbol / symbol: class Grade
 //
 // `renderJavaType` spells an enum param as the bare enum name, and the RELATIONAL
-// impl imports `<base>.domain.enums.*` for exactly that reason
+// impl imports the context `domain.*` package for exactly that reason
 // (`emit/repository.ts:305`).  The document and event-store impls assembled their
 // own import list, and each must carry it too — or a model that compiles on the
 // default saving shape stops compiling when the aggregate is `shape: document`
@@ -82,7 +82,7 @@ describe("non-relational java repository impls import the enums they name", () =
       const impl = await repoImpl(src(shape, ret));
       expect(impl, "the read must still take the enum param").toContain("Grade grade");
       expect(impl, "…and nothing else in the file declares Grade").toContain(
-        "import com.loom.dj.domain.enums.Grade;",
+        "import com.loom.dj.c.domain.Grade;",
       );
     });
   }
@@ -117,6 +117,6 @@ system PG {
   deployable dj { platform: java, contexts: [C], dataSources: [st], serves: A, port: 4000 }
 }`);
     expect(impl).toContain("runFindAllByWidgetsByGrade(Grade grade)");
-    expect(impl).toContain("import com.loom.dj.domain.enums.Grade;");
+    expect(impl).toContain("import com.loom.dj.c.domain.Grade;");
   });
 });

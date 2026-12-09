@@ -220,7 +220,7 @@ describe("a value object holding a cross-aggregate reference imports its id type
 
   it("java: the value-object record imports the id type", async () => {
     const src = fileEndingWith(await generateCorpusCase(FEATURE, "java"), "Berth.java");
-    expect(src).toMatch(/^import [\w.]+\.domain\.ids\.ShipId;$/m);
+    expect(src).toMatch(/^import [\w.]+\.ShipId;$/m);
     expect(src).toContain("ShipId ship");
   });
 });

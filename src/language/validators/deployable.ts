@@ -145,7 +145,7 @@ export function checkDeployable(
   }
   // Rules 4/4b: every frontend platform (`web`, `feliz`, `flutter`) — a
   // frontend deployable without a `ui:` has no pages to render.  Each keeps its own wording.
-  if (!hasUiBinding) SPA_MISSING_UI[d.platform]?.(d, accept);
+  if (!hasUiBinding) if (d.platform) SPA_MISSING_UI[d.platform]?.(d, accept);
   // Rule 13 (D-PHOENIX-SURFACE): when the referenced `ui { framework: … }`
   // declaration carries its own framework, the hosting deployable's
   // platform must be able to serve it — `framework ∈ host.hostableFrameworks`.

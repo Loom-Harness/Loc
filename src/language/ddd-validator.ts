@@ -36,6 +36,7 @@ import {
   checkAvgProjection,
   checkBinaryOperands,
   checkBindableInputArgs,
+  checkBlockKeys,
   checkBuilderCallType,
   checkBypassPlacement,
   checkCallableBodies,
@@ -81,6 +82,7 @@ import {
   checkModelText,
   checkNullableReceivers,
   checkOrgContextSurface,
+  checkPageLinks,
   checkPayloads,
   checkPermissionImplies,
   checkPolicyFns,
@@ -441,6 +443,7 @@ export class DddValidator {
     guard("toplevel-functions", model, () => checkTopLevelFunctions(model, accept));
     // `let x: T = e` — the value against the declared type.
     guard("let-annotations", model, () => checkLetAnnotations(model, accept));
+    guard("page-links", model, () => checkPageLinks(model, accept));
     guard("let-rebindings", model, () => checkLetRebindings(model, accept));
     // The `extern` ↔ body pairing on commandHandler / queryHandler
     // (loom.extern-handler-has-body / loom.handler-missing-body).
@@ -483,6 +486,9 @@ export class DddValidator {
     // Channel + channelSource: key-field existence and the channel<->storage
     // transport compatibility matrix (channels.md).
     guard("channels", model, () => checkChannels(model, accept));
+    // Order-free property blocks (missing / repeated clause) and the one-block
+    // comma-consistency warning.
+    guard("block-keys", model, () => checkBlockKeys(model, accept));
     // TimerSource cadence: exactly-one-of cron/every, cron range-check, every
     // floor + cron-expressibility (scheduling.md).
     guard("timers", model, () => checkTimers(model, accept));

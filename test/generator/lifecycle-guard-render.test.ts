@@ -167,7 +167,7 @@ const SPECS: Record<Backend, BackendSpec> = {
   java: {
     create: {
       region: {
-        file: "features/shipments/ShipmentService.java",
+        file: "/ShipmentService.java",
         from: "public ShipmentId createShipment(",
         to: "\n    }",
       },
@@ -176,7 +176,7 @@ const SPECS: Record<Backend, BackendSpec> = {
     },
     destroy: {
       region: {
-        file: "features/shipments/ShipmentService.java",
+        file: "/ShipmentService.java",
         from: "public void destroyShipment(",
         to: "\n    }",
       },
@@ -185,13 +185,13 @@ const SPECS: Record<Backend, BackendSpec> = {
       before: ["repository.delete(aggregate);"],
     },
     ungatedCreate: {
-      file: "features/crates/CrateService.java",
+      file: "/CrateService.java",
       from: "public CrateId createCrate(",
       to: "\n    }",
     },
     principalOnlyDestroy: {
       region: {
-        file: "features/crates/CrateService.java",
+        file: "/CrateService.java",
         from: "public void destroyCrate(",
         to: "\n    }",
       },

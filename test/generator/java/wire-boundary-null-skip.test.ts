@@ -107,25 +107,25 @@ describe("java — F31: the invariant validator guards every value it dereferenc
     // RS-26 boxes `qty` into an `Integer`, so `qty >= 1` unboxed a null and
     // threw `Integer.intValue()`. The create body leaves the same field an
     // `int`, which is why asking the PATTERN was not enough.
-    const validator = await file("wallets/AddUnitsWalletValidator.java");
+    const validator = await file("/AddUnitsWalletValidator.java");
     expect(validator).toContain("qty == null || qty >= 1");
   });
 
   it("the UNBOXED create-body twin stays unguarded — `int == null` would not compile", async () => {
-    const create = await file("wallets/CreateWalletRequest.java");
+    const create = await file("/CreateWalletRequest.java");
     expect(create).toContain("int units");
     expect(create).not.toContain("@NotNull int units");
   });
 
   it("a generic predicate guards the nullable param it dereferences", async () => {
-    const validator = await file("wallets/CreateWalletValidator.java");
+    const validator = await file("/CreateWalletValidator.java");
     expect(validator).toContain(
       "balance == null || balance.amount() == null || balance.amount().compareTo(",
     );
   });
 
   it("the guards are ordered SHALLOW FIRST, so the chain short-circuits", async () => {
-    const validator = await file("wallets/CreateWalletValidator.java");
+    const validator = await file("/CreateWalletValidator.java");
     const outer = validator.indexOf("balance == null");
     const inner = validator.indexOf("balance.amount() == null");
     expect(outer).toBeGreaterThan(-1);
@@ -133,7 +133,7 @@ describe("java — F31: the invariant validator guards every value it dereferenc
   });
 
   it("an operation body's own precondition is guarded the same way", async () => {
-    const validator = await file("wallets/TopUpWalletValidator.java");
+    const validator = await file("/TopUpWalletValidator.java");
     expect(validator).toContain(
       "amount == null || amount.amount() == null || amount.amount().compareTo(",
     );
@@ -142,7 +142,7 @@ describe("java — F31: the invariant validator guards every value it dereferenc
   it("the bound itself is unmoved — a PRESENT value still fails it", async () => {
     // Narrowness: skipping NULL must not skip a real violation. `-1` is
     // present and violates the invariant.
-    const validator = await file("wallets/CreateWalletValidator.java");
+    const validator = await file("/CreateWalletValidator.java");
     expect(validator).toContain('errors.rejectValue("balance", "problem.domain-floor"');
     expect(validator).toContain(") >= 0))");
   });
@@ -150,7 +150,7 @@ describe("java — F31: the invariant validator guards every value it dereferenc
 
 describe("java — F32: the workflow body is a wire boundary like every other", () => {
   it("required workflow params carry @NotNull, and a nested record @Valid", async () => {
-    const req = await file("workflows/SettleRequest.java");
+    const req = await file("/SettleRequest.java");
     expect(req).toContain("@NotNull @Valid CostRequest amount");
     expect(req).toContain("@NotNull UUID walletId");
   });
@@ -166,7 +166,7 @@ describe("java — F32: the workflow body is a wire boundary like every other", 
   // inverse) is `workflow-primitive-param-boxing.test.ts`; this keeps the F32
   // fixture honest about which side of it the workflow record is on.
   it("a PRIMITIVE workflow param is BOXED so its @NotNull can fire", async () => {
-    const req = await file("workflows/SettleRequest.java");
+    const req = await file("/SettleRequest.java");
     expect(req).toContain("@NotNull Integer qty");
     expect(req).not.toContain("@NotNull int qty");
     expect(req, "an unboxed component takes Jackson's zero value for an absent key").not.toMatch(
@@ -175,7 +175,7 @@ describe("java — F32: the workflow body is a wire boundary like every other", 
   });
 
   it("the workflow controller runs the walk — without @Valid the annotations are inert", async () => {
-    const ctrl = await file("api/BankWorkflowsController.java");
+    const ctrl = await file("/BankWorkflowsController.java");
     expect(ctrl).toContain("@Valid @RequestBody SettleRequest request");
     expect(ctrl).toContain("import jakarta.validation.Valid;");
   });
@@ -183,7 +183,7 @@ describe("java — F32: the workflow body is a wire boundary like every other", 
 
 describe("java — F33: a create route publishes the 201 it answers", () => {
   it("the create route publishes 201; the by-id read publishes 200", async () => {
-    const ctrl = await file("wallets/WalletsController.java");
+    const ctrl = await file("/WalletsController.java");
     const codes = (from: string, to: string): string[] => {
       const block = ctrl.slice(ctrl.indexOf(from), ctrl.indexOf(to));
       return [...block.matchAll(/responseCode = "(\d{3})"/g)].map((m) => m[1]!);
@@ -196,7 +196,7 @@ describe("java — F33: a create route publishes the 201 it answers", () => {
     // `@ResponseStatus` is IGNORED at runtime on a ResponseEntity-returning
     // method, so the controller must NOT claim one on the create; the status
     // it answers (`ResponseEntity.created`) is documented by `@ApiResponse`.
-    const ctrl = await file("wallets/WalletsController.java");
+    const ctrl = await file("/WalletsController.java");
     expect(ctrl).toContain("ResponseEntity.created(");
     const create = ctrl.indexOf("createWallet(");
     const annotated = ctrl.indexOf("@ResponseStatus(HttpStatus.CREATED)");

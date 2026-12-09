@@ -29,7 +29,7 @@ system R { subdomain S { context A {
   event Looped { at: datetime }
   event Reacted { at: datetime }
   event Kick { p: P id, name: string }
-  channel Life { carries: Kick, Reacted delivery: broadcast retention: ephemeral }
+  channel Life { carries: [Kick, Reacted] delivery: broadcast retention: ephemeral }
   workflow ThenEmit transactional { create(n: string) {
     if let p = Ps.find(Named(n)) { emit Hit { at: now() } }
   } }
@@ -145,9 +145,7 @@ describe("workflow emit inside a branch (D4)", () => {
 
   it("java: a subscription handler with an `if let` injects its repo and re-publishes the event", async () => {
     const files = await build("java");
-    const path = [...files.keys()].find((p) =>
-      p.endsWith("/application/workflows/ADispatcher.java"),
-    );
+    const path = [...files.keys()].find((p) => p.endsWith("/ADispatcher.java"));
     expect(path, "ADispatcher.java emitted").toBeDefined();
     const dispatcher = files.get(path!)!;
     // The `if let` retrieval reads through `Ps` — its repository must be
