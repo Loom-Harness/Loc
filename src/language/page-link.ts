@@ -134,21 +134,22 @@ export function routePlaceholders(route: string): string[] {
  *  or `Button` (brace or call form), or the first argument of `navigate(…)` (an expression or a statement). */
 export function isLinkPosition(expr: Expression): boolean {
   const parent = expr.$container;
-  // `navigate(Board())` as a statement in an action body.
-  if (isLValue(parent)) {
-    return (
-      parent.head === "navigate" &&
-      !parent.thisRef &&
-      parent.tail.length === 0 &&
-      parent.args[0] === expr
-    );
-  }
   if (isBuilderEntry(parent) && parent.name === "to") {
     const call = parent.$container;
     return isBuilderCall(call) && LINK_PRIMITIVES.has(call.type);
   }
   if (isCallArg(parent)) {
     const suffix = parent.$container;
+    // `navigate(Board())` as a statement in an action body.
+    if (isLValue(suffix)) {
+      return (
+        suffix.head === "navigate" &&
+        !suffix.thisRef &&
+        suffix.tail.length === 0 &&
+        !parent.name &&
+        suffix.args[0] === parent
+      );
+    }
     if (!isCallSuffix(suffix)) return false;
     const chain = suffix.$container;
     if (!isNameRef(chain.head) || chain.suffixes[0] !== suffix) return false;
