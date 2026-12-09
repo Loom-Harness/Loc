@@ -215,7 +215,16 @@ describe.skipIf(!ENABLED)("cross-backend broker delivery (channels-e2e, dotnet c
     } catch (e) {
       const tail = (app: string): string => {
         try {
-          return readFileSync(join(dir, `${app}.log`), "utf8").slice(-6_000);
+          // EF command chatter would bury the consumer's own lines.
+          return readFileSync(join(dir, `${app}.log`), "utf8")
+            .split("\n")
+            .filter(
+              (l) =>
+                !l.includes("Microsoft.EntityFrameworkCore") &&
+                !l.includes('"path":"/api/shipments"'),
+            )
+            .join("\n")
+            .slice(-8_000);
         } catch {
           return "(no output captured)";
         }
