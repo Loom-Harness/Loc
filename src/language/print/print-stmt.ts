@@ -1,11 +1,11 @@
 import type { LValue, SendRhs, Statement } from "../generated/ast.js";
 import {
   indentBlock,
+  printCall,
   printExpr,
   printTypeAtomLite,
   registerStatementPrinter,
   withIndent,
-  wrapArgList,
   wrapBraced,
 } from "./print-expr.js";
 import { printTypeRef } from "./print-type.js";
@@ -129,14 +129,7 @@ function printLValue(lv: LValue): string {
   // what the path MEANS (it is what un-shadows a same-named parameter), so
   // `unfold` must eject it verbatim rather than normalising it away.
   const path = [...(lv.thisRef ? ["this"] : []), lv.head, ...lv.tail].join(".");
-  return lv.call
-    ? wrapArgList(
-        path,
-        "(",
-        ")",
-        withIndent(() => lv.args.map((a) => printExpr(a))),
-      )
-    : path;
+  return lv.call ? printCall(path, lv.args) : path;
 }
 
 // Break the expr↔stmt cycle: print-expr calls back here for lambda blocks.

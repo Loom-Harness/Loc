@@ -17,7 +17,7 @@ context Fulfillment {
   event ShipmentRequested { shipment: Shipment id, order: Order id, at: datetime }
 
   channel Lifecycle {
-    carries: OrderPlaced, ShipmentRequested
+    carries: [OrderPlaced, ShipmentRequested]
     delivery: broadcast
     retention: log
   }

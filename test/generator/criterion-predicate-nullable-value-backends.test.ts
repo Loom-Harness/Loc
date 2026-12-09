@@ -99,8 +99,8 @@ describe("elixir (Ecto) — nullable value operand", () => {
 });
 
 describe("java (JPQL) — nullable value operand", () => {
-  const repo = () => file("java", "workorders/WorkOrderJpaRepository.java");
-  const criteria = () => file("java", "domain/criteria/WorkOrderCriteria.java");
+  const repo = () => file("java", "/WorkOrderJpaRepository.java");
+  const criteria = () => file("java", "/WorkOrderCriteria.java");
 
   it("a nullable claim gets an actor-present IS NULL arm", async () => {
     const r = await repo();

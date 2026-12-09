@@ -13,6 +13,7 @@
 
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../../_helpers/generate.js";
+import { javaFile } from "../../_helpers/java-layout.js";
 
 const SRC = `
 system Banking {
@@ -98,7 +99,7 @@ async function files(): Promise<Map<string, string>> {
 
 describe("java generator — reading-tier domainService", () => {
   it("emits the reading service as a @Service bean with an injected repository", async () => {
-    const svc = (await files()).get(`${ROOT}/domain/services/Registration.java`);
+    const svc = javaFile(await files(), `${ROOT}/domain/services/Registration.java`);
     expect(svc).toBeDefined();
     expect(svc!).toContain("@Service");
     expect(svc!).toContain("public class Registration {");
@@ -106,8 +107,9 @@ describe("java generator — reading-tier domainService", () => {
     expect(svc!).toContain("private final AccountRepository accountsRepository;");
     expect(svc!).toContain("public Registration(AccountRepository accountsRepository) {");
     expect(svc!).toContain("this.accountsRepository = accountsRepository;");
-    // The repository interface is imported.
-    expect(svc!).toContain("import com.loom.api.features.accounts.AccountRepository;");
+    // The repository interface sits in the service's own package: no import.
+    expect(svc!).toContain("package com.loom.api.accounts.domain;");
+    expect(svc!).not.toContain("import com.loom.api.accounts.domain.AccountRepository;");
     // Read-only transaction on the read method.
     expect(svc!).toContain("@Transactional(readOnly = true)");
     // It is an INSTANCE method, not static.
@@ -116,7 +118,7 @@ describe("java generator — reading-tier domainService", () => {
   });
 
   it("renders the repo-read against the injected repository field", async () => {
-    const svc = (await files()).get(`${ROOT}/domain/services/Registration.java`)!;
+    const svc = javaFile(await files(), `${ROOT}/domain/services/Registration.java`)!;
     expect(svc).toContain(
       "return accountsRepository.runFindAllByAccountsByHolder(holder).stream().findFirst().orElse(null) == null;",
     );
@@ -125,14 +127,14 @@ describe("java generator — reading-tier domainService", () => {
   });
 
   it("injects the reading service into the workflow and calls it as an instance call", async () => {
-    const wf = (await files()).get(`${ROOT}/application/workflows/AccountsWorkflows.java`)!;
+    const wf = javaFile(await files(), `${ROOT}/application/workflows/AccountsWorkflows.java`)!;
     // Constructor-injected bean (field name lowerFirst(service)).
     expect(wf).toContain("private final Registration registration;");
     expect(wf).toContain(
       "AccountsWorkflows(ApplicationEventPublisher eventPublisher, AccountRepository accountsRepository, Registration registration)",
     );
     expect(wf).toContain("this.registration = registration;");
-    expect(wf).toContain("import com.loom.api.domain.services.Registration;");
+    expect(wf).toContain("import com.loom.api.accounts.domain.Registration;");
     // Instance call at the use site (inside the precondition guard) — the
     // rendered call is the instance form, not the static `Registration.…`.
     // (The DomainException message echoes the source text `Registration.is…`,
@@ -142,7 +144,7 @@ describe("java generator — reading-tier domainService", () => {
   });
 
   it("keeps a PURE service byte-identical (static utility class, no bean)", async () => {
-    const fee = (await files()).get(`${ROOT}/domain/services/FeeQuote.java`)!;
+    const fee = javaFile(await files(), `${ROOT}/domain/services/FeeQuote.java`)!;
     // Static utility class envelope — unchanged from the pre-rev.4 shell.
     expect(fee).toContain("public final class FeeQuote {");
     expect(fee).toContain("private FeeQuote() {");
@@ -156,7 +158,8 @@ describe("java generator — reading-tier domainService", () => {
   it("a pure-only domainService is identical with the reading code path present", async () => {
     // The shipped v1 Shape A pure service must not drift now that the reading
     // tier shares the emitter — byte-identical static utility class.
-    const pure = (await generateSystemFiles(PURE_SRC)).get(
+    const pure = javaFile(
+      await generateSystemFiles(PURE_SRC),
       "pricing_api/src/main/java/com/loom/pricingapi/domain/services/Pricing.java",
     )!;
     expect(pure).toContain("public final class Pricing {");

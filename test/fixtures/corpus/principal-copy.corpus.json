@@ -54,7 +54,7 @@
       "java": {
         "issue": "#7067",
         "expect": "error",
-        "match": "fetch failed",
+        "match": "exited early",
         "reason": "a frozen backend cannot save a seeded auditable row: no user is behind the save, so its stamp fails (ruling 252 is node-only)"
       },
       "python": {

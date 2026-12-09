@@ -99,7 +99,7 @@ var h = new List<AuditEntry>(await _mediator.Send(new global::Shop.Application.O
 ```
 == java
 ```java
-// application/workflows/OrderChangeCountHandler.java — the history route's service read
+// <context>/application/OrderChangeCountHandler.java — the history route's service read
 var h = orderHistoryService.historyOrder(orderId);
 ```
 == python
@@ -145,7 +145,7 @@ public async ValueTask<List<AuditEntry>> Handle(OrderTrailQuery command, Cancell
 ```
 == java
 ```java
-// application/workflows/OrderTrailHandler.java — imports api.AuditEntry
+// <context>/application/OrderTrailHandler.java — imports api.AuditEntry
 public List<AuditEntry> handle(OrderId orderId) {
     var h = orderHistoryService.historyOrder(orderId);
     return h;
@@ -536,7 +536,7 @@ public sealed class HighValueCriterion : Criterion<Order>
 ```
 == java
 ```java
-// domain/criteria/OrderCriteria.java — a Specification<T> factory per criterion
+// <context>/domain/OrderCriteria.java — a Specification<T> factory per criterion
 public static Specification<Order> HighValue(BigDecimal min) {
     return (root, query, cb) -> cb.greaterThanOrEqualTo(root.<BigDecimal>get("total"), min);
 }
@@ -695,7 +695,7 @@ public async ValueTask<Paged<OrderResponse>> Handle(ListBigQuery query, Cancella
 ```
 == java
 ```java
-// application/workflows/ListBigHandler.java
+// <context>/application/ListBigHandler.java
 public Paged<Order> handle(BigDecimal min, int page, int pageSize, String sort, String dir) {
     return ordersRepository.findAllByHighValue(min, page, pageSize, sort, dir);
 }
@@ -1204,7 +1204,7 @@ export async function foldOrderConfirmedIntoOrderBoard(db, e: Events.OrderConfir
 ```
 == java
 ```java
-// infrastructure/repositories/OrderBoardRowRepository.java + api/CatalogProjectionsController.java
+// <context>/persistence/OrderBoardRowRepository.java + <api>/CatalogProjectionsController.java
 ```
 == python
 ```python

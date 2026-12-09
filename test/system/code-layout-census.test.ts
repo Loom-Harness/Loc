@@ -47,10 +47,10 @@ const BACKEND_LAYOUTS: Readonly<Record<string, BackendLayout>> = {
   },
   java: {
     roots: ["src/generator/java"],
-    layoutModule: "src/generator/java/adapters/by-feature-layout.ts",
+    layoutModule: "src/generator/java/layout.ts",
     // A package segment right after a substituted base package, or a path folder.
     folder:
-      /^\.(?:domain|features|application|api|config|infrastructure)\b|(?:^|\/)(?:domain|features|application|api|config|infrastructure)\//g,
+      /^\.(?:domain|features|application|api|config|infrastructure|kernel|platform|host|persistence|web|auth|resources)\b|(?:^|\/)(?:domain|features|infrastructure|kernel|platform|host|persistence)\//g,
   },
   python: {
     roots: ["src/generator/python"],

@@ -481,7 +481,7 @@ system D {
           repository Orders for Order { }
           event OrderPlaced { order: Order id }
           event Paid { order: Order id }
-          channel Lifecycle { carries: OrderPlaced, Paid  delivery: broadcast  retention: ephemeral }
+          channel Lifecycle { carries: [OrderPlaced, Paid]  delivery: broadcast  retention: ephemeral }
           workflow W eventSourced {
             orderId: Order id
             amount: int

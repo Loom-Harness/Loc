@@ -70,7 +70,7 @@ system PB {
 
 async function advice(): Promise<string> {
   const files = await generateSystemFiles(src);
-  const key = [...files.keys()].find((k) => k.endsWith("api/ApiExceptionAdvice.java"));
+  const key = [...files.keys()].find((k) => k.endsWith("/ApiExceptionAdvice.java"));
   expect(key, "ApiExceptionAdvice.java not emitted").toBeDefined();
   return files.get(key as string) as string;
 }
@@ -143,7 +143,7 @@ describe("a refused paged bound answers the declared 422", () => {
     // moved, the 422 would be answered for a different set of requests than the
     // spec advertises, which is the bug one layer over.
     const files = await generateSystemFiles(src);
-    const common = [...files].find(([p]) => p.endsWith("Api/OrderController.java"))?.[1] ?? "";
+    const common = [...files].find(([p]) => p.endsWith("/OrderController.java"))?.[1] ?? "";
     const anyController =
       common ||
       ([...files].find(([p]) => p.endsWith("Controller.java"))?.[1] as string | undefined) ||

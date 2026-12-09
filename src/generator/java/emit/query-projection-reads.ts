@@ -46,6 +46,7 @@ import {
   requestParam,
 } from "../java-ident.js";
 import { J, javaIdRef } from "../java-symbols.js";
+import { authPkg, kernelPkg, projectTypesImport } from "../layout.js";
 import { JAVA_NUMERIC, javaMoneyProjectionKeyEncode } from "../numeric-codec.js";
 import { renderJavaExpr, renderJavaType } from "../render-expr.js";
 import {
@@ -174,8 +175,12 @@ export function queryProjectionFindsFor(
 
 export interface QueryProjectionCtx {
   basePkg: string;
+  /** The package of a generated enum, by name (enum literals in JPQL). */
+  enumPkgOf: (enumName: string) => string;
   /** Shared reads package (`<base>.application.views`) — the query-projection reads. */
   pkg: string;
+  /** Package of the api unit the context's controllers live in. */
+  controllerPkg: string;
   /** Route prefix ("/api" in fullstack mode). */
   routePrefix?: string;
   entityPkgOf: (aggName: string) => string;
@@ -248,7 +253,7 @@ interface AggregationScope {
 function aggregationScope(
   proj: ProjectionIR,
   ctx: EnrichedBoundedContextIR,
-  enumsPkg: string,
+  enumPkgOf: (enumName: string) => string,
   native: boolean,
   hosted: readonly EnrichedBoundedContextIR[],
 ): AggregationScope {
@@ -259,7 +264,7 @@ function aggregationScope(
   // (`principalAccessors`) rather than Spring Data SpEL — see `JpqlCtx.mode`.
   const jpqlCtx: JpqlCtx = {
     alias: "e",
-    enumsPkg,
+    enumPkgOf,
     mode: "jpql-entity-manager",
     principalAccessors,
     aggs: ctx.aggregates,
@@ -331,7 +336,7 @@ function paramsReadBy(filter: ExprIR | undefined): Set<string> {
  *  no claim. */
 function aggregationPrelude(scope: AggregationScope, basePkg: string): string[] {
   if (scope.binds.length === 0) return [];
-  return [`        var __cu = ${basePkg}.auth.CurrentUserAccessor.currentOrNull();`];
+  return [`        var __cu = ${authPkg(basePkg)}.CurrentUserAccessor.currentOrNull();`];
 }
 
 /** Run an aggregation body with the PROMOTED capabilities it `ignoring`s
@@ -379,11 +384,11 @@ function queryProjectionReadNames(proj: ProjectionIR, ctx: EnrichedBoundedContex
 export function renderJavaQueryProjections(
   ctx: EnrichedBoundedContextIR,
   qpctx: QueryProjectionCtx,
-): Map<string, { category: "view-service" | "api-common"; content: string }> | null {
+): Map<string, { category: "view-service" | "controller"; content: string }> | null {
   const projections = (ctx.projections ?? []).filter(isQueryTimeProjection);
   if (projections.length === 0) return null;
 
-  const out = new Map<string, { category: "view-service" | "api-common"; content: string }>();
+  const out = new Map<string, { category: "view-service" | "controller"; content: string }>();
   const imports = new Set<string>();
   const explicitImports = new Set<string>();
   const methods: string[] = [];
@@ -403,7 +408,7 @@ export function renderJavaQueryProjections(
   // ApiExceptionAdvice).  The `currentUser`-only gate binds the principal from a
   // `CurrentUserAccessor` before evaluating.  Exact twin of the repository find
   // gate in `api.ts`.
-  const accessor = javaRef(`${qpctx.basePkg}.auth`, "CurrentUserAccessor");
+  const accessor = javaRef(authPkg(qpctx.basePkg), "CurrentUserAccessor");
   let usesEntityManager = false;
   // Emitted only when some grouped projection carries a TRANSFORMED key (the
   // `function(…)` HQL escape has no static return type) — see the call site.
@@ -490,7 +495,7 @@ export function renderJavaQueryProjections(
       // `wireJavaType` (base-package-agnostic) spells bare.
       const leaf = t.kind === "optional" ? t.inner : t;
       if (leaf.kind === "primitive" && leaf.name === "File") {
-        rowImports.add(`${qpctx.basePkg}.domain.common.FileRef`);
+        rowImports.add(`${kernelPkg(qpctx.basePkg)}.FileRef`);
       }
       return `${jsonProp(f.name, rowImports)}${wireJavaType(t, "Response")} ${N.prop(f.name)}`;
     });
@@ -501,9 +506,9 @@ export function renderJavaQueryProjections(
         ``,
         ...[...rowImports].sort().map((i) => `import ${i};`),
         rowImports.size > 0 ? `` : null,
-        `import ${qpctx.basePkg}.domain.enums.*;`,
-        `import ${qpctx.basePkg}.domain.ids.*;`,
-        `import ${qpctx.basePkg}.domain.valueobjects.*;`,
+        projectTypesImport(qpctx.basePkg),
+        projectTypesImport(qpctx.basePkg),
+        projectTypesImport(qpctx.basePkg),
         ``,
         `public record ${rowName}(${components.join(", ")}) {`,
         `}`,
@@ -557,7 +562,7 @@ export function renderJavaQueryProjections(
       const scope = aggregationScope(
         proj,
         home,
-        `${qpctx.basePkg}.domain.enums`,
+        qpctx.enumPkgOf,
         docTable !== undefined,
         qpctx.contexts,
       );
@@ -632,7 +637,7 @@ export function renderJavaQueryProjections(
       const scope = aggregationScope(
         proj,
         home,
-        `${qpctx.basePkg}.domain.enums`,
+        qpctx.enumPkgOf,
         docTable !== undefined,
         qpctx.contexts,
       );
@@ -799,7 +804,7 @@ export function renderJavaQueryProjections(
         gateLines.push(`        var currentUser = currentUserAccessor.user();`);
       }
       gateLines.push(
-        `        if (!(${renderJavaExpr(gate, { thisName: "this", paramExpr: (n) => movedLocalOrUndefined(routeLocals, n) })})) throw new ${javaRef(`${qpctx.basePkg}.domain.common`, "ForbiddenException")}(${JSON.stringify(
+        `        if (!(${renderJavaExpr(gate, { thisName: "this", paramExpr: (n) => movedLocalOrUndefined(routeLocals, n) })})) throw new ${javaRef(kernelPkg(qpctx.basePkg), "ForbiddenException")}(${JSON.stringify(
           `Forbidden: projection ${proj.name}`,
         )});`,
       );
@@ -872,9 +877,9 @@ export function renderJavaQueryProjections(
       `import org.springframework.transaction.annotation.Transactional;`,
       ``,
       ...[...explicitImports].sort().map((i) => `import ${i};`),
-      `import ${qpctx.basePkg}.domain.enums.*;`,
-      `import ${qpctx.basePkg}.domain.ids.*;`,
-      `import ${qpctx.basePkg}.domain.valueobjects.*;`,
+      projectTypesImport(qpctx.basePkg),
+      projectTypesImport(qpctx.basePkg),
+      projectTypesImport(qpctx.basePkg),
       ``,
       `@Service`,
       `@Transactional(readOnly = true)`,
@@ -916,16 +921,16 @@ export function renderJavaQueryProjections(
   });
 
   out.set(`${ctx.name}QueryProjectionsController.java`, {
-    category: "api-common",
+    category: "controller",
     content: lines(
-      `package ${qpctx.basePkg}.api;`,
+      `package ${qpctx.controllerPkg};`,
       ``,
       `import java.util.List;`,
       ``,
       `import org.springframework.web.bind.annotation.*;`,
       ``,
-      anyGate ? `import ${qpctx.basePkg}.domain.enums.*;` : null,
-      anyGate ? `import ${qpctx.basePkg}.domain.ids.*;` : null,
+      anyGate ? projectTypesImport(qpctx.basePkg) : null,
+      anyGate ? projectTypesImport(qpctx.basePkg) : null,
       `import ${qpctx.pkg}.*;`,
       ``,
       `@RestController`,
@@ -1083,7 +1088,7 @@ function groupKeyCoerce(t: TypeIR, read: string, basePkg: string, viaFunction = 
       case "File":
         // A File column is jsonb holding the FileRef record — the domain
         // and the wire shape are the same record.
-        return `(${javaRef(`${basePkg}.domain.common`, "FileRef")}) ${read}`;
+        return `(${javaRef(kernelPkg(basePkg), "FileRef")}) ${read}`;
       case "date":
         // A `LocalDate` column → its calendar-date wire text.
         return javaCalendarDateWire(`((${J.LocalDate}) ${read})`);

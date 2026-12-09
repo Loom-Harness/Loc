@@ -49,7 +49,7 @@ async function genCompound(): Promise<Map<string, string>> {
 
 describe("java workflow own-state compound assignment", () => {
   it("emits BigDecimal arithmetic for a money `total -= money(...)`", async () => {
-    const dispatcher = find(await genCompound(), "workflows/CDispatcher.java");
+    const dispatcher = find(await genCompound(), "/CDispatcher.java");
     expect(dispatcher).toContain('state.setTotal(state.total().subtract(new BigDecimal("5.00")));');
   });
 });

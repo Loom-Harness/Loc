@@ -34,6 +34,7 @@
 
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../../_helpers/generate.js";
+import { javaFile } from "../../_helpers/java-layout.js";
 
 const SRC = (body: string, shape: string) => `
 system DocAgg {
@@ -78,7 +79,7 @@ const GROUPED = `
 const VIEWS = "d/src/main/java/com/loom/d/application/views/CmsQueryProjections.java";
 
 const views = async (body: string, shape = "shape: document, "): Promise<string> => {
-  const f = (await generateSystemFiles(SRC(body, shape))).get(VIEWS);
+  const f = javaFile(await generateSystemFiles(SRC(body, shape)), VIEWS);
   expect(f, `${VIEWS} was not emitted`).toBeTruthy();
   return f!;
 };

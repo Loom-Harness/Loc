@@ -30,6 +30,7 @@ import { javaRef } from "../../_imports/java.js";
 import { singleFieldMessage } from "../../zod-refine.js";
 import { javaLocals, jid, localOf } from "../java-ident.js";
 import { J } from "../java-symbols.js";
+import { projectTypesImport } from "../layout.js";
 import { collectJavaRegexLiterals, renderJavaExpr } from "../render-expr.js";
 import { javaRuleParamArgs } from "../wire-policy-java.js";
 import { collectWireToDomainImports, wireComponentNullable, wireToDomain } from "./wire.js";
@@ -454,9 +455,9 @@ function renderValidatorClass(spec: CommandSpec, pkg: string, basePkg: string): 
     `import org.springframework.validation.Errors;`,
     `import org.springframework.validation.Validator;`,
     ``,
-    `import ${basePkg}.domain.enums.*;`,
-    `import ${basePkg}.domain.ids.*;`,
-    `import ${basePkg}.domain.valueobjects.*;`,
+    projectTypesImport(basePkg),
+    projectTypesImport(basePkg),
+    projectTypesImport(basePkg),
     ``,
     `/** Wire-boundary validator (422) — one Spring Validator holding every rule`,
     ` *  (single-field + cross-field) for this command, run at the \`@Valid\` seam.`,

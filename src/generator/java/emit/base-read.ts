@@ -6,7 +6,8 @@ import type { ApiOperationIR } from "../../../ir/util/api-surface.js";
 import { lines } from "../../../util/code-builder.js";
 import { plural } from "../../../util/naming.js";
 import { routeSegmentFor } from "../../../util/storage-names.js";
-import { javaRef } from "../../_imports/java.js";
+import { javaProjectRef, javaRef } from "../../_imports/java.js";
+import { authPkg, kernelPkg } from "../layout.js";
 import { renderJavaExpr } from "../render-expr.js";
 import { javaSentence } from "../wire-policy-java.js";
 import { javaPagedQueryParams } from "./common.js";
@@ -42,14 +43,14 @@ export function renderJavaBaseReadController(
   const tph = read.layout === "sharedTable";
   const cls = `${plural(base.name)}Controller`;
   const route = `${ctx.routePrefix ?? ""}/${routeSegmentFor(base.name)}`;
-  const paged = javaRef(`${ctx.basePkg}.domain.common`, "Paged");
-  const notFound = javaRef(`${ctx.basePkg}.domain.common`, "AggregateNotFoundException");
+  const paged = javaRef(kernelPkg(ctx.basePkg), "Paged");
+  const notFound = javaRef(kernelPkg(ctx.basePkg), "AggregateNotFoundException");
   const [pageParam, pageSizeParam] = javaPagedQueryParams();
   const baseEntity = javaRef(ctx.entityPkg(base.name), base.name);
   const gates = ctx.gates ?? [];
   const masked = ctx.masked ?? new Set<string>();
-  const forbidden = javaRef(`${ctx.basePkg}.domain.common`, "ForbiddenException");
-  const accessorType = javaRef(`${ctx.basePkg}.auth`, "CurrentUserAccessor");
+  const forbidden = javaRef(kernelPkg(ctx.basePkg), "ForbiddenException");
+  const accessorType = javaRef(authPkg(ctx.basePkg), "CurrentUserAccessor");
   const usesUser = gates.some((g) => exprUsesCurrentUser(ladderPredicates(findLadder(g.find))[0]));
   // Every concrete's list-read gate, before the load: a caller failing any of
   // them gets that concrete's own pre-load 403.
@@ -86,7 +87,7 @@ export function renderJavaBaseReadController(
     `        throw new IllegalStateException("unmapped ${base.name} subtype " + ${subject}.getClass().getName());`,
   ];
   const idType = javaIdValueType();
-  const idClass = javaRef(`${ctx.basePkg}.domain.ids`, `${base.name}Id`);
+  const idClass = javaProjectRef(`${base.name}Id`, "id");
   const tphBody = [
     `    @${PERSISTENCE_CONTEXT}`,
     `    private ${ENTITY_MANAGER} em;`,

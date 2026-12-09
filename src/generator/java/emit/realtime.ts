@@ -6,6 +6,7 @@ import { numericEncode } from "../../_numeric/target.js";
 import { javaCalendarDateWire, javaInstantWire } from "../codec-spelling.js";
 import { jid } from "../java-ident.js";
 import { javaEventRef } from "../java-symbols.js";
+import { authPkg, projectTypesImport, webPkg } from "../layout.js";
 import { JAVA_NUMERIC } from "../numeric-codec.js";
 
 // ---------------------------------------------------------------------------
@@ -97,7 +98,7 @@ function renderBroadcastController(events: EventIR[], types: string[], basePkg: 
   const typeSet = types.map((t) => `"${t}"`).join(", ");
 
   return lines(
-    `package ${basePkg}.api;`,
+    `package ${webPkg(basePkg)};`,
     ``,
     `import java.io.IOException;`,
     `import java.util.LinkedHashMap;`,
@@ -116,10 +117,10 @@ function renderBroadcastController(events: EventIR[], types: string[], basePkg: 
     `import org.springframework.web.bind.annotation.RestController;`,
     `import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;`,
     ``,
-    `import ${basePkg}.domain.enums.*;`,
-    `import ${basePkg}.domain.events.*;`,
-    `import ${basePkg}.domain.ids.*;`,
-    `import ${basePkg}.domain.valueobjects.*;`,
+    projectTypesImport(basePkg),
+    projectTypesImport(basePkg),
+    projectTypesImport(basePkg),
+    projectTypesImport(basePkg),
     ``,
     `/** Realtime SSE wire (channels.md Part I): broadcast-channel events stream`,
     ` *  to connected browsers at GET /api/realtime/events.  v1 is`,
@@ -216,7 +217,7 @@ function renderRoomScopedController(
     .join(",\n");
 
   return lines(
-    `package ${basePkg}.api;`,
+    `package ${webPkg(basePkg)};`,
     ``,
     `import java.io.IOException;`,
     `import java.util.LinkedHashMap;`,
@@ -237,12 +238,12 @@ function renderRoomScopedController(
     `import org.springframework.web.bind.annotation.RestController;`,
     `import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;`,
     ``,
-    `import ${basePkg}.auth.CurrentUserAccessor;`,
-    `import ${basePkg}.auth.User;`,
-    `import ${basePkg}.domain.enums.*;`,
-    `import ${basePkg}.domain.events.*;`,
-    `import ${basePkg}.domain.ids.*;`,
-    `import ${basePkg}.domain.valueobjects.*;`,
+    `import ${authPkg(basePkg)}.CurrentUserAccessor;`,
+    `import ${authPkg(basePkg)}.User;`,
+    projectTypesImport(basePkg),
+    projectTypesImport(basePkg),
+    projectTypesImport(basePkg),
+    projectTypesImport(basePkg),
     ``,
     `/** Realtime SSE wire (channels.md rooms + policy-derived routing v1):`,
     ` *  broadcast-channel events stream to connected browsers at`,

@@ -191,8 +191,8 @@ describe("React i18n runtime", () => {
     for (const design of ["chakra", `"chakra@v3"`]) {
       const files = await generateSystemFiles(
         SYSTEM(`Divider { label: "Section break" }`).replace(
-          "ui: Web { Sales: api } port: 3100",
-          `ui: Web { Sales: api } port: 3100 design: ${design}`,
+          "design: mantine targets: api ui: Web { Sales: api } port: 3100",
+          `design: ${design} targets: api ui: Web { Sales: api } port: 3100`,
         ),
       );
       const home = await pageOf(files);

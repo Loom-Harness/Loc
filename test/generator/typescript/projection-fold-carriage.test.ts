@@ -56,7 +56,7 @@ function sys(channel: string): string {
   }`;
 }
 
-const CARRIES_BOTH = `channel Lifecycle { carries: OrderPlaced, OrderShipped  delivery: broadcast  retention: ephemeral }`;
+const CARRIES_BOTH = `channel Lifecycle { carries: [OrderPlaced, OrderShipped]  delivery: broadcast  retention: ephemeral }`;
 const CARRIES_ONE = `channel Lifecycle { carries: OrderPlaced  delivery: broadcast  retention: ephemeral }`;
 
 async function projections(channel: string): Promise<string> {

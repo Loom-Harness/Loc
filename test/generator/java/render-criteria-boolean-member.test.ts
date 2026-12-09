@@ -12,6 +12,7 @@
 
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../../_helpers/generate.js";
+import { javaFile } from "../../_helpers/java-layout.js";
 
 const SRC = `
 system Crit {
@@ -44,7 +45,7 @@ const CRITERIA = "d/src/main/java/com/loom/d/domain/criteria/OrderCriteria.java"
 describe("java generator — criterion-body boolean-member predicate", () => {
   it("renders `!this.archived` as cb.not(cb.isTrue(...)) over the candidate path", async () => {
     const files = await generateSystemFiles(SRC);
-    const criteria = files.get(CRITERIA);
+    const criteria = javaFile(files, CRITERIA);
     expect(criteria).toBeDefined();
     expect(criteria!).toContain("cb.isTrue(");
     expect(criteria!).toContain("cb.not(");

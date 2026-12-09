@@ -361,7 +361,13 @@ export class Elaborator {
         // `api.<handle>.<verb>(…)` as a statement: its body arguments fill
         // the request they are sent as.
         if (inner.frame.e2e && isE2eClient(lv.head) && lv.tail.length === 2)
-          this.typeE2eArgs(lv.head, String(lv.tail[0]), String(lv.tail[1]), lv.args, inner);
+          this.typeE2eArgs(
+            lv.head,
+            String(lv.tail[0]),
+            String(lv.tail[1]),
+            lv.args.map((a) => a.value),
+            inner,
+          );
         // `Api.Agg.create.mutate({ … })` in a ui body sends the create's request.
         if (
           inner.frame.ui &&
@@ -373,7 +379,7 @@ export class Elaborator {
             ? this.index.find("aggregate", String(lv.tail[0]), lv)
             : undefined;
           const create = agg && restCreate(agg);
-          const body = lv.args[0];
+          const body = lv.args[0]?.value;
           // With no declared create the body is the aggregate's own fields.
           const want = create
             ? Ty.record({ of: "request", ref: create })
@@ -2398,7 +2404,7 @@ interface LValueNode extends AstNode {
   head: string;
   tail: string[];
   call?: boolean;
-  args: Expression[];
+  args: { value: Expression }[];
 }
 
 /** True inside a `ui` or a `component` — the frontend subtree, where a field

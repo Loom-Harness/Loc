@@ -91,7 +91,7 @@ export function withBackendSystem(source: string, platform: BackendPlatform): Wr
     `    platform: ${platform}`,
     `    contexts: [${names.join(", ")}]`,
     `    dataSources: [${dataSources.join(", ")}]`,
-    `    serves: ${names.map((c) => `${c}Api`).join(", ")}`,
+    `    serves: [${names.map((c) => `${c}Api`).join(", ")}]`,
     "  }",
     "}",
     "",

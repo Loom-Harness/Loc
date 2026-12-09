@@ -36,7 +36,7 @@ system ProjectionSys {
       repository Orders for Order { }
       event OrderPlaced  { orderRef: Order id, at: datetime }
       event OrderShipped { orderRef: Order id, at: datetime }
-      channel Lifecycle { carries: OrderPlaced, OrderShipped  delivery: broadcast  retention: ephemeral }
+      channel Lifecycle { carries: [OrderPlaced, OrderShipped]  delivery: broadcast  retention: ephemeral }
       projection OrderBoard keyed by orderRef {
         orderRef: Order id
         status: BoardStatus?

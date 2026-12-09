@@ -87,10 +87,10 @@ const ROWS = [
   },
   {
     platform: "java",
-    file: "domain/services/Calc.java",
+    file: "/Calc.java",
     throws:
       'throw new DomainException("Business rule violated", DomainException.Kind.PRECONDITION)',
-    requiredImport: "import com.loom.d.domain.common.DomainException;",
+    requiredImport: "import com.loom.d.kernel.DomainException;",
   },
   {
     platform: "python",

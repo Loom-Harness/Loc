@@ -3,6 +3,7 @@ import { javaProjectRef } from "../../_imports/java.js";
 import { numericEncode } from "../../_numeric/target.js";
 import { javaCalendarDateWire, javaInstantWire } from "../codec-spelling.js";
 import { J, javaIdRef } from "../java-symbols.js";
+import { kernelPkg } from "../layout.js";
 import { JAVA_NUMERIC } from "../numeric-codec.js";
 import { JAVA_PROVENANCED_RECORD } from "./provenance.js";
 
@@ -326,16 +327,16 @@ export function collectWireToDomainImports(
         // `basePkg` is required with it: emitting the call without the import
         // is a `cannot find symbol` that no string-level test sees — only the
         // generated-java compile tier catches it.
-        into.add(`${basePkg}.domain.common.WireFormatException`);
+        into.add(`${kernelPkg(basePkg)}.WireFormatException`);
       }
       if (t.name === "datetime") {
         // Same reason as `money`: the guarded parse names a type this file has
         // to import, and a missing import is a `cannot find symbol` no
         // string-level test sees — only the generated-java compile does.
-        into.add(`${basePkg}.domain.common.WireFormatException`);
+        into.add(`${kernelPkg(basePkg)}.WireFormatException`);
       }
       // `LocalDate` is spelled fully qualified, so only the guard's type.
-      if (t.name === "date") into.add(`${basePkg}.domain.common.WireFormatException`);
+      if (t.name === "date") into.add(`${kernelPkg(basePkg)}.WireFormatException`);
       return into;
     case "array":
       return collectWireToDomainImports(t.element, into, basePkg);

@@ -489,7 +489,7 @@ export function checkUiNotification(n: UiNotification, ui: Ui, accept: Validatio
         );
         continue;
       }
-      for (const arg of stmt.target.args) {
+      for (const { value: arg } of stmt.target.args) {
         if (!isNameRef(arg)) {
           accept(
             "error",

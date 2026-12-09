@@ -16,7 +16,7 @@ const UNPAIRED = `system S { subdomain O { context O {
   repository Orders for Order { }
   event OrderPlaced { order: Order id }
   event PaymentRegistered { order: Order id, amount: int }
-  channel L { carries: OrderPlaced, PaymentRegistered  delivery: broadcast  retention: ephemeral }
+  channel L { carries: [OrderPlaced, PaymentRegistered]  delivery: broadcast  retention: ephemeral }
   workflow Tally eventSourced {
     orderId: Order id
     total: int
@@ -33,7 +33,7 @@ const file = (files: Map<string, string>, suffix: string): string =>
 
 describe("java event-sourced saga double-append (S5b)", () => {
   it("create+on on DIFFERENT events stay two independent @EventListener methods", async () => {
-    const d = file(await generateSystemFiles(UNPAIRED), "workflows/ODispatcher.java");
+    const d = file(await generateSystemFiles(UNPAIRED), "/ODispatcher.java");
     expect(d).toContain("onTallyStartOrderPlaced");
     expect(d).toContain("onTallyOnPaymentRegistered");
   });

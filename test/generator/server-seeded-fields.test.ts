@@ -52,7 +52,7 @@ function fileEndingWith(m: Map<string, string>, suffix: string): string {
 
 describe("server-owned fields with no default are seeded in every create factory", () => {
   it("java: the public create names every seed", async () => {
-    const e = fileEndingWith(await generateSystemFiles(src("java")), "tickets/Ticket.java");
+    const e = fileEndingWith(await generateSystemFiles(src("java")), "/Ticket.java");
     const create = e.slice(e.indexOf("public static Ticket create("));
     expect(create).toContain(
       "e.openedAt = java.time.Instant.now().truncatedTo(java.time.temporal.ChronoUnit.MILLIS);",

@@ -168,6 +168,11 @@ export interface DevIdpTokenSource {
   clientId: string;
 }
 
+/** The environment variable that points the e2e suite at a deployable. */
+export function e2eBaseEnvVar(deployableSlug: string): string {
+  return `E2E_${deployableSlug.toUpperCase()}_BASE`;
+}
+
 export function renderE2EFile(
   sys: SystemIR,
   modulesByName: Map<string, SubdomainIR>,
@@ -190,9 +195,7 @@ export function renderE2EFile(
   lines.push(`const ENDPOINTS: Record<string, string> = {`);
   for (const d of sys.deployables) {
     const slug = serviceSlug(d.name);
-    lines.push(
-      `  ${slug}: process.env.E2E_${slug.toUpperCase()}_BASE ?? "http://localhost:${d.port}",`,
-    );
+    lines.push(`  ${slug}: process.env.${e2eBaseEnvVar(slug)} ?? "http://localhost:${d.port}",`);
   }
   lines.push(`};`);
   lines.push("");

@@ -154,7 +154,7 @@ describe("ddd trace over a generated system's debug/sourcemap.json", () => {
     const line = lineInside(region);
 
     // Derive the FQN from the actual mapped path instead of hardcoding the
-    // layout's package-naming scheme (feature packages, base package
+    // layout's package-naming scheme (context packages, base package
     // derivation, ...) — robust to those changing independently.
     const marker = "src/main/java/";
     const idx = path.indexOf(marker);

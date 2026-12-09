@@ -42,6 +42,7 @@ import { lines } from "../../../util/code-builder.js";
 import { snake } from "../../../util/naming.js";
 import { resourceEnvUrlVar, resourceSidecarUrl } from "../../../util/resource-env.js";
 import { javaLogEvent } from "../../_obs/render-java.js";
+import { configPkg } from "../layout.js";
 
 /** The class the cache constants and stores live in (package `<base>.config`). */
 export const BY_ID_CACHES_CLASS = "ByIdCaches";
@@ -155,7 +156,7 @@ export function renderJavaByIdCaches(
     return `    private static final CacheStore ${storeConstant(s.storage)} = new RedisStore(${fromEnv});`;
   });
   return lines(
-    `package ${basePkg}.config;`,
+    `package ${configPkg(basePkg)};`,
     ``,
     `import java.util.Map;`,
     `import java.util.concurrent.ConcurrentHashMap;`,

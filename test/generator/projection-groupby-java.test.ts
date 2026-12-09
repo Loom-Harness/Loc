@@ -69,7 +69,7 @@ describe("java grouped projection (group by)", () => {
     const svc = await fileEndingWith("OrdersQueryProjections.java");
     expect(svc).toContain(
       '"select e.status, count(e), sum(e.total) from Order e where ' +
-        "e.status = com.loom.api.domain.enums.OrderStatus.Confirmed " +
+        "e.status = com.loom.api.orders.domain.OrderStatus.Confirmed " +
         'group by e.status order by e.status"',
     );
     // Through the EntityManager, never a repository findAll materialising rows.

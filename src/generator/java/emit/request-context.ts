@@ -5,6 +5,7 @@ import {
   OTEL_SERVICE_NAME_ENV,
   SpanAttr,
 } from "../../_obs/tracing.js";
+import { configPkg } from "../layout.js";
 
 // ---------------------------------------------------------------------------
 // Ambient execution-context carrier (docs/architecture/request-context.md) —
@@ -25,7 +26,7 @@ import {
 
 export function renderRequestContext(basePkg: string): string {
   return lines(
-    `package ${basePkg}.config;`,
+    `package ${configPkg(basePkg)};`,
     ``,
     `import java.util.UUID;`,
     ``,
@@ -151,7 +152,7 @@ export function renderRequestContext(basePkg: string): string {
 
 export function renderExecutionContextFilter(basePkg: string): string {
   return lines(
-    `package ${basePkg}.config;`,
+    `package ${configPkg(basePkg)};`,
     ``,
     `import java.io.IOException;`,
     ``,
@@ -259,7 +260,7 @@ export function renderExecutionContextFilter(basePkg: string): string {
  *  configured.  A JVM shutdown hook flushes buffered spans on drain. */
 export function renderTracing(basePkg: string, serviceName: string): string {
   return lines(
-    `package ${basePkg}.config;`,
+    `package ${configPkg(basePkg)};`,
     ``,
     `import io.opentelemetry.api.OpenTelemetry;`,
     `import io.opentelemetry.api.common.AttributeKey;`,

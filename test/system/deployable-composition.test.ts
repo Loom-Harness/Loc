@@ -82,7 +82,7 @@ describe("deployable composition (serves + ui-compose)", () => {
           deployable salesApi {
             platform: node
             contexts: [Orders]
-            serves: SalesApi, SalesApi
+            serves: [SalesApi, SalesApi]
             port: 3000
           }
         }

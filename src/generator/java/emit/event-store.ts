@@ -10,6 +10,7 @@ import type { FilterBypass } from "../capability-filter.js";
 import { javaJsonSqlType } from "../codec-spelling.js";
 import { javaLocals, localOf } from "../java-ident.js";
 import { J, javaEventRef } from "../java-symbols.js";
+import { authPkg, configPkg, kernelPkg, projectTypesImport } from "../layout.js";
 import { javaValueTypeForId, renderJavaExpr, renderJavaType } from "../render-expr.js";
 import { javaNotFoundThrow } from "./common.js";
 import type { JavaRepoCtx } from "./repository.js";
@@ -97,8 +98,8 @@ export function renderJavaEventSourcedRepositoryImpl(
   const baseCall = tenancy ? "loadAll()" : "findAll()";
   const metaCols = tenancy ? tenancy.metadata.map((m) => m.column) : [];
 
-  const paged = javaRef(`${ctx.basePkg}.domain.common`, "Paged");
-  const accessorType = javaRef(`${ctx.basePkg}.auth`, "CurrentUserAccessor");
+  const paged = javaRef(kernelPkg(ctx.basePkg), "Paged");
+  const accessorType = javaRef(authPkg(ctx.basePkg), "CurrentUserAccessor");
 
   // find_executed (debug) per declared find — `rows` is an integer count
   // (paged → total, list → size, single → 0/1).  Mirrors the relational repo +
@@ -197,16 +198,16 @@ export function renderJavaEventSourcedRepositoryImpl(
     `import org.springframework.jdbc.core.JdbcTemplate;`,
     `import org.springframework.stereotype.Repository;`,
     ``,
-    `import ${ctx.basePkg}.domain.common.AggregateNotFoundException;`,
+    `import ${kernelPkg(ctx.basePkg)}.AggregateNotFoundException;`,
     // DomainEvent rides the events wildcard (it lives in domain.events).
-    `import ${ctx.basePkg}.domain.events.*;`,
-    `import ${ctx.basePkg}.domain.ids.*;`,
+    projectTypesImport(ctx.basePkg),
+    projectTypesImport(ctx.basePkg),
     // The enums wildcard, matching the RELATIONAL impl (repository.ts:305) and
     // the document twin.  A declared find's params render through
     // `renderJavaType`, which spells an enum param as the bare enum name, so
     // this file had the same "cannot find symbol" hole the document store did.
-    `import ${ctx.basePkg}.domain.enums.*;`,
-    `import ${ctx.basePkg}.config.CatalogLog;`,
+    projectTypesImport(ctx.basePkg),
+    `import ${configPkg(ctx.basePkg)}.CatalogLog;`,
     ``,
     `/** Event-sourced repository — appends to ${table}, folds on load`,
     ` *  via ${agg.name}._fromEvents (the appliers). */`,

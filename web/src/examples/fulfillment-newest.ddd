@@ -99,7 +99,7 @@ system FulfillmentSystem {
       // partitioned stream; `key` is the ordering/partition field.
       // `channelSource` (system scope, below) binds it to a storage.
       channel OrderEvents {
-        carries: OrderPlaced, OrderEscalated
+        carries: [OrderPlaced, OrderEscalated]
         delivery: broadcast
         retention: log
         key: order
@@ -133,9 +133,9 @@ system FulfillmentSystem {
 
   api FulfillmentApi from Fulfillment
   deployable api {
-    platform: node, contexts: [Orders],
-    dataSources: [ordersState], port: 3000
+    platform: node contexts: [Orders]
+    dataSources: [ordersState] port: 3000
     serves: FulfillmentApi
   }
-  deployable webApp { platform: web design: mantine, targets: api, ui: WebApp, port: 3001 }
+  deployable webApp { platform: web design: mantine targets: api ui: WebApp port: 3001 }
 }

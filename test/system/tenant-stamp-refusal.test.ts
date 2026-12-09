@@ -103,7 +103,7 @@ describe("a missing tenancy claim refuses the write (F-018)", () => {
   });
 
   it("java — the @PrePersist hook throws ForbiddenException before assigning", async () => {
-    const src = await file("features/widgets/Widget.java");
+    const src = await file("/Widget.java");
     expect(src).toContain(
       "if (currentUser.operatingOrg() == null || currentUser.operatingOrg().isEmpty()) {",
     );
@@ -134,7 +134,7 @@ describe("a missing tenancy claim refuses the write (F-018)", () => {
       "api_node/platform/audit-stamp.ts",
       "Infrastructure/Persistence/AuditableInterceptor.cs",
       "app/domain/widget.py",
-      "features/widgets/Widget.java",
+      "/Widget.java",
       "lib/api_ex/c/widget_repository.ex",
     ]) {
       const src = await file(suffix);

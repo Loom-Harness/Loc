@@ -12,6 +12,7 @@
 
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../../_helpers/generate.js";
+import { javaFile } from "../../_helpers/java-layout.js";
 
 const SRC = `
 system PR {
@@ -58,38 +59,41 @@ async function files(): Promise<Map<string, string>> {
 
 describe("java generator — domainService", () => {
   it("emits a public final class with a private ctor and a public static method", async () => {
-    const svc = (await files()).get(`${ROOT}/domain/services/Pricing.java`);
+    const svc = javaFile(await files(), `${ROOT}/domain/services/Pricing.java`);
     expect(svc).toBeDefined();
     expect(svc!).toContain("public final class Pricing {");
     expect(svc!).toContain("private Pricing() {");
     expect(svc!).toContain("public static BigDecimal quote(Cart cart) {");
-    // The aggregate type named in the signature is imported from its
-    // feature package.
-    expect(svc!).toContain("import com.loom.pricingapi.features.carts.Cart;");
+    // The aggregate type named in the signature is declared in the service's own
+    // package, so it needs no import.
+    expect(svc!).toContain("package com.loom.pricingapi.sales.domain;");
+    expect(svc!).not.toContain("import com.loom.pricingapi.sales.domain.Cart;");
   });
 
   it("imports the service into a calling aggregate", async () => {
-    const cart = (await files()).get(`${ROOT}/features/carts/Cart.java`)!;
-    expect(cart).toContain("import com.loom.pricingapi.domain.services.Pricing;");
+    const cart = javaFile(await files(), `${ROOT}/features/carts/Cart.java`)!;
+    // The service shares the aggregate's package, so no import is needed.
+    expect(cart).toContain("package com.loom.pricingapi.sales.domain;");
+    expect(cart).not.toContain("import com.loom.pricingapi.sales.domain.Pricing;");
     expect(cart).toContain("Pricing.quote(this)");
   });
 
   it("renders a require as the DomainException guard shape", async () => {
-    const svc = (await files()).get(`${ROOT}/domain/services/Pricing.java`)!;
+    const svc = javaFile(await files(), `${ROOT}/domain/services/Pricing.java`)!;
     expect(svc).toMatch(/if \(!\(.*\)\) throw new DomainException\(/);
     expect(svc).toContain("return cart.subtotal();");
   });
 
   it("reuses the exception-less sealed union for an `or`-union return", async () => {
     const files_ = await files();
-    const svc = files_.get(`${ROOT}/domain/services/Pricing.java`)!;
+    const svc = javaFile(files_, `${ROOT}/domain/services/Pricing.java`)!;
     // The method returns the sealed interface type, not the raw scalar.
     expect(svc).toMatch(/public static \w+ applyCoupon\(BigDecimal price\) \{/);
     // The sealed interface + variant records land in the same package.
     const unionName = svc.match(/public static (\w+) applyCoupon/)![1]!;
-    const iface = files_.get(`${ROOT}/domain/services/${unionName}.java`)!;
+    const iface = javaFile(files_, `${ROOT}/domain/services/${unionName}.java`)!;
     expect(iface).toContain(`public sealed interface ${unionName} permits`);
-    const errVariant = files_.get(`${ROOT}/domain/services/${unionName}_CouponExpired.java`)!;
+    const errVariant = javaFile(files_, `${ROOT}/domain/services/${unionName}_CouponExpired.java`)!;
     expect(errVariant).toContain(`implements ${unionName} {`);
   });
 });

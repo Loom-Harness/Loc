@@ -95,10 +95,10 @@ system S {
   storage pg { type: postgres }
   resource caState { for: Ca, kind: state, use: pg }
   resource cbState { for: Cb, kind: state, use: pg }
-  deployable d { platform: node, contexts: [${contexts}], dataSources: [${ds}], serves: ${apis
+  deployable d { platform: node, contexts: [${contexts}], dataSources: [${ds}], serves: [${apis
     .match(/api (\w+)/g)!
     .map((a) => a.slice(4))
-    .join(", ")}, port: 3000 }
+    .join(", ")}], port: 3000 }
 }`;
 
 describe("loom.serves-context-unhosted — one diagnostic per unhosted context", () => {
