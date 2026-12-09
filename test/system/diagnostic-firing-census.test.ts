@@ -3712,9 +3712,9 @@ system KeyAssign {
       let xs = Tags.all()
       let t = Things.get(tid)
     }`),
-  // A body read of a query-time projection — the body read covers folded
-  // projections only.
-  "loom.projection-read-unsupported": repoOnly(`    aggregate Thing with crudish { name: string }
+  // A body read that does not fit the projection: \`.all()\` over one that
+  // answers a single aggregate row.
+  "loom.projection-read-shape": repoOnly(`    aggregate Thing with crudish { name: string }
     repository Things for Thing
     projection Names { from Thing as t select name = t.name }
     queryHandler NameCount(): int {

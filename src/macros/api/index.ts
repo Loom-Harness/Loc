@@ -64,6 +64,7 @@ export {
   assignStmtPath,
   asTenantStmt,
   builderCall,
+  callChain,
   callStmt,
   canExpr,
   carryTarget,

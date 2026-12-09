@@ -52,6 +52,7 @@ import {
 } from "../../../language/generated/ast.js";
 import { originOf } from "../../../language/macro-origin.js";
 import { gatesReadRepository, hasPermissionQuery } from "../../../language/op-gate-params.js";
+import { astProjectionReadShape } from "../../../language/typing/projection-shape.js";
 import { aggregateServesHistory } from "../../../util/audit-ast.js";
 import { plural, snake, upperFirst } from "../../../util/naming.js";
 import { routeSegmentFor } from "../../../util/storage-names.js";
@@ -287,6 +288,11 @@ export function scaffoldNameConflicts(ctx: BoundedContext): ScaffoldNameConflict
     claim(projectionListHandlerName(projection.name), target);
     claim(projectionGetHandlerName(projection.name), target);
     claim(queryRecordName(projectionGetHandlerName(projection.name)), target);
+  }
+  for (const { projection, handler, params } of queryProjectionReadTargets(ctx)) {
+    const target = `the read of projection ${projection.name}`;
+    claim(handler, target);
+    if (params.length > 0) claim(queryRecordName(handler), target);
   }
   for (const { workflow } of instanceReadTargets(ctx)) {
     const target = `the instance reads of workflow ${workflow.name}`;
@@ -615,6 +621,54 @@ export function projectionReadTargets(
     if (key?.type) out.push({ projection, key });
   }
   return out;
+}
+
+/** Every query-time projection of the context a body can read: unkeyed, with
+ *  parameters of a kind the query string carries as it is (`string`, `int`,
+ *  `long`, `bool`, `X id`).  A projection answering rows is read with
+ *  `P.all()` by `List<P>`, one answering a single aggregate row with `P.get()`
+ *  by `Get<P>`; a parameterised one takes its parameters from a
+ *  `<Handler>Query` record.  Both are routed at the derived path
+ *  (`/projections/<p>`), which the derived surface yields to them. */
+export function queryProjectionReadTargets(ctx: BoundedContext): readonly {
+  readonly projection: Projection;
+  readonly shape: "one" | "many";
+  readonly handler: string;
+  readonly params: readonly Parameter[];
+}[] {
+  const out: {
+    projection: Projection;
+    shape: "one" | "many";
+    handler: string;
+    params: readonly Parameter[];
+  }[] = [];
+  for (const projection of (ctx.members ?? []).filter(isProjection)) {
+    const shape = astProjectionReadShape(projection);
+    if (shape === undefined) continue;
+    const params = projection.params ?? [];
+    if (!params.every((p) => p.type && isQueryStringParam(p.type))) continue;
+    out.push({
+      projection,
+      shape,
+      handler:
+        shape === "many"
+          ? projectionListHandlerName(projection.name)
+          : projectionGetHandlerName(projection.name),
+      params,
+    });
+  }
+  return out;
+}
+
+/** A parameter type the query string carries as it is. */
+function isQueryStringParam(t: TypeRef): boolean {
+  if (t.array || t.optional || (t.alternatives ?? []).length > 0 || (t.ctors ?? []).length > 0)
+    return false;
+  if (t.base.$type === "IdType") return true;
+  return (
+    t.base.$type === "PrimitiveType" &&
+    ["string", "int", "long", "bool"].includes((t.base as { name: string }).name)
+  );
 }
 
 /** `List<P>` — a folded projection's list read. */

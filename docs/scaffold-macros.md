@@ -406,7 +406,15 @@ route GET "/projections/totals/{key}" send Ordering.GetTotalsQuery
 The wire is the derived routes' wire: the trail as an `AuditEntry` array (404
 when the row is unreachable), the rows as `TotalsResponse`, and 404 for an
 absent key. The key is typed as its declared id, so a malformed key answers
-422. A query-time projection keeps its derived route.
+422.
+
+A query-time projection is read the same way, at its derived path: an unkeyed
+projection answering rows by `List<P>` (`P.all()`), one answering a single
+aggregate row by `Get<P>` (`P.get()`), and a parameterised one through a
+`<Handler>Query` record carrying its parameters (`P(query.max).all()`).  Its
+parameters must be `string`, `int`, `long`, `bool` or `X id`; a projection with
+another parameter type keeps its derived route.  A frozen backend omits these
+handlers and routes and answers the slot through its derived route.
 
 ```ts
 // node — <context>/dispatch.ts

@@ -33,6 +33,12 @@ import { historyActor, resolvesHistoryActors } from "../../plan/history-actor.js
 import { historySchemas, keepsHistory } from "../../plan/history-tables.js";
 import { membershipRole } from "../../plan/membership-role.js";
 import { moneyDisplayValue, moneyOpPlan, moneySumPlan } from "../../plan/money-ops.js";
+import {
+  authoredRoutesToScaffoldedQueryReads,
+  isScaffoldedQueryRead,
+  readsQueryProjection,
+} from "../../plan/query-projection-reads.js";
+import { resolveRoute } from "../../plan/route-handler.js";
 import { readsAfterDelete } from "../../plan/workflow-own-reads.js";
 import type { BoundedContextIR, DeployableIR, SystemIR, UiIR } from "../../types/loom-ir.js";
 import { entryResult } from "../../util/entry-result.js";
@@ -254,6 +260,34 @@ export const POST_FREEZE_ROWS: Readonly<Record<PostFreezeConstruct, PostFreezeRo
             what: `queryHandler '${ctx.name}.${h.name}'`,
             source: `${ctx.name}/handler/${h.name}`,
           });
+      }
+      return uses;
+    },
+  },
+  "read:queryProjection@queryHandler": {
+    label: "a query-time projection read in a queryHandler (`P.all()`, `P.get()`, `P(args).all()`)",
+    backend: (ctx, sys) => {
+      const uses: ConstructUse[] = [];
+      const contexts = sys.subdomains.flatMap((s) => s.contexts);
+      // A read a macro wrote is omitted from a frozen backend; a route the
+      // author wrote to one would have no handler there.
+      const authoredTo = new Set(
+        sys.apis.flatMap((api) =>
+          authoredRoutesToScaffoldedQueryReads(api, contexts).flatMap((r) => {
+            const routed = resolveRoute(r, contexts);
+            return routed?.routed.kind === "query"
+              ? [`${routed.context.name}.${routed.routed.handler.name}`]
+              : [];
+          }),
+        ),
+      );
+      for (const h of ctx.queryHandlers ?? []) {
+        if (!readsQueryProjection(h, ctx)) continue;
+        if (isScaffoldedQueryRead(h, ctx) && !authoredTo.has(`${ctx.name}.${h.name}`)) continue;
+        uses.push({
+          what: `queryHandler '${ctx.name}.${h.name}'`,
+          source: `${ctx.name}/handler/${h.name}`,
+        });
       }
       return uses;
     },

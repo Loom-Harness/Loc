@@ -24,6 +24,7 @@ import {
   isAssignOrCallStmt,
   isAsTenantStmt,
   isBoundedContext,
+  isCallSuffix,
   isEmitStmt,
   isForStmt,
   isFunctionDecl,
@@ -448,8 +449,10 @@ export function lowerQueryHandler(
     declared,
     true,
   );
+  const origin = originFor(h);
   return {
     name: h.name,
+    ...(origin?.kind === "macro" ? { origin } : {}),
     params,
     returnType: declared,
     statements,
@@ -1510,6 +1513,10 @@ function lowerWorkflowStatementInner(
           read: projectionRead.key
             ? { op: "one", key: lowerExpr(projectionRead.key, env) }
             : { op: "all" },
+          ...(projectionRead.args
+            ? { args: projectionRead.args.map((a) => lowerExpr(a, env)) }
+            : {}),
+          ...(projectionRead.single ? { single: true as const } : {}),
         },
         envAfter: withLocal(env, stmt.name, "let", returnType),
       };
@@ -2005,21 +2012,37 @@ function matchInstanceRead(
 }
 
 /** `P.all()` / `P.get(k)` over a projection declared in the statement's
- *  context.  `all()` takes no argument and `get(k)` exactly one; any other
- *  arity is not a projection read. */
+ *  context, or `P(args).all()` over a parameterised one.  `all()` takes no
+ *  argument and `get(k)` exactly one; any other arity is not a projection
+ *  read. */
 function matchProjectionRead(
   expr: Expression | undefined,
   at: AstNode,
-): { projectionName: string; key?: Expression } | undefined {
-  if (!expr || !isPostfixChain(expr) || expr.suffixes.length !== 1) return undefined;
-  const s = expr.suffixes[0]!;
-  if (!isMemberSuffix(s) || !s.call || !isNameRef(expr.head)) return undefined;
-  if (s.member !== "all" && s.member !== "get") return undefined;
+): { projectionName: string; key?: Expression; args?: Expression[]; single?: true } | undefined {
+  if (!expr || !isPostfixChain(expr) || !isNameRef(expr.head)) return undefined;
   const ctx = AstUtils.getContainerOfType(at, isBoundedContext);
   const head = expr.head.name;
-  if (!ctx?.members.some((m) => isProjection(m) && m.name === head)) return undefined;
+  const proj = ctx?.members.find((m) => isProjection(m) && m.name === head);
+  if (!proj) return undefined;
+  if (expr.suffixes.length === 2) {
+    const [call, read] = expr.suffixes;
+    if (!isCallSuffix(call!) || !isMemberSuffix(read!) || !read.call) return undefined;
+    if ((read.member !== "all" && read.member !== "get") || (read.args ?? []).length !== 0)
+      return undefined;
+    return {
+      projectionName: head,
+      args: call.args.map((a) => a.value),
+      ...(read.member === "get" ? { single: true as const } : {}),
+    };
+  }
+  if (expr.suffixes.length !== 1) return undefined;
+  const s = expr.suffixes[0]!;
+  if (!isMemberSuffix(s) || !s.call) return undefined;
+  if (s.member !== "all" && s.member !== "get") return undefined;
   const args = s.args ?? [];
   if (s.member === "all") return args.length === 0 ? { projectionName: head } : undefined;
+  // `P.get()` — the one row of a whole-table aggregation.
+  if (args.length === 0) return { projectionName: head, single: true };
   const key = args.length === 1 ? args[0]?.value : undefined;
   return key ? { projectionName: head, key } : undefined;
 }
