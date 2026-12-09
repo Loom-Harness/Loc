@@ -231,7 +231,7 @@ describe.skip("storage declarations + module-storage map (legacy — superseded 
             platform: node
             contexts: [SalesOps, MktgOps]
             dataSources: [salesState, mktgState, salesBi, mktgBi]
-            serves: SalesApi, MktgApi
+            serves: [SalesApi, MktgApi]
             port: 3000
           }
         }

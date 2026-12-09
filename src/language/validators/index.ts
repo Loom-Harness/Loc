@@ -4,6 +4,7 @@
 
 export { checkIconOnlyButtonName, checkImageAltText, checkThemeContrast } from "./a11y.js";
 export { checkAuthBlock } from "./auth.js";
+export { checkBlockKeys } from "./block-keys.js";
 export {
   checkBindableInputArgs,
   checkBuilderCallType,

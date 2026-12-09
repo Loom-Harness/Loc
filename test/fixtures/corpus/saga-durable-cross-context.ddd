@@ -53,7 +53,7 @@ system SagaDurableCrossContext {
     platform: __PLATFORM__
     contexts: [Catalog, AdminFeed]
     dataSources: [catalogState, adminState]
-    serves: CatalogApi, AdminApi
+    serves: [CatalogApi, AdminApi]
     port: 4000
   }
 

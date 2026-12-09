@@ -153,7 +153,7 @@ describe(CODE, () => {
         system({
           scaffold: "with scaffold(subdomains: [Notes, Tasks])",
           apiContexts: "[NotesCtx, TasksCtx]",
-          apiServes: "NotesApi, TasksApi",
+          apiServes: "[NotesApi, TasksApi]",
           apiDataSources: "[notesState, tasksState]",
         }),
       ),

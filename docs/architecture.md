@@ -311,7 +311,7 @@ deployable monolithApi {
   platform: dotnet
   contexts: [Orders, Marketing]
   dataSources: [ordersState, marketingState, ordersAuditLog]
-  serves: SalesApi, MarketingApi
+  serves: [SalesApi, MarketingApi]
   port: 8080
 }
 ```

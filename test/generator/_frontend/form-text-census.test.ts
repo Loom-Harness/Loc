@@ -169,10 +169,7 @@ describe("form text census", () => {
     async (_name, c) => {
       const files = await generateSystemFiles(fixtureFor(c));
       if (c.framework === "phoenixLiveView") {
-        const own = HEEX_FIXTURE.replace(
-          "    ui: Web { C: phoenixApp }\n",
-          `    ui: Web { C: phoenixApp }\n    design: ${c.pack}\n`,
-        );
+        const own = HEEX_FIXTURE.replace("    design: coreComponents\n", `    design: ${c.pack}\n`);
         for (const [p, content] of await generateSystemFiles(own))
           files.set(`heex-ui/${p}`, content);
       }

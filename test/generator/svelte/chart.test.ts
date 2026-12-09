@@ -45,7 +45,7 @@ system Shop {
     }
   }
   deployable api { platform: node contexts: [Orders] dataSources: [ordersState] serves: SalesApi port: 8080 }
-  deployable web { platform: web design: shadcnSvelte targets: api ui: WebApp { Sales: api }${design} port: 3000 }
+  deployable web { platform: web ${design.includes("design:") ? "" : "design: shadcnSvelte"} targets: api ui: WebApp { Sales: api }${design} port: 3000 }
 }
 `;
 

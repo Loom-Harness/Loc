@@ -285,12 +285,12 @@ export function lowerUi(
       for (const stmt of m.body) {
         if (stmt.target?.head === "refetch") {
           for (const arg of stmt.target.args ?? []) {
-            const aggregate = arg.$type === "NameRef" ? arg.name : "";
+            const aggregate = arg.value.$type === "NameRef" ? arg.value.name : "";
             if (aggregate) refetches.push({ aggregate, queryTag: routeSegmentFor(aggregate) });
           }
         } else {
           const arg = stmt.target?.args?.[0];
-          if (arg) toasts.push(lowerExpr(arg, inner));
+          if (arg) toasts.push(lowerExpr(arg.value, inner));
         }
       }
       notifications.push({

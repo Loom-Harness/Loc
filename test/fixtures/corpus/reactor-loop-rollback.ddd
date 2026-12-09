@@ -36,7 +36,7 @@ system ReactorLoopRollback {
       criterion InBin(b: Bin id) of Item = bin == b
 
       channel StockEvents {
-        carries: BinCleared, BinDrained
+        carries: [BinCleared, BinDrained]
         delivery: broadcast
         retention: ephemeral
       }

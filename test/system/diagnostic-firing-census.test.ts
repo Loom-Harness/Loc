@@ -885,6 +885,12 @@ system S {
   } }
 }`,
   "loom.bare-statement-invalid": orderOps("operation p() { name }"),
+  // A property block's clauses come in any order; a repeated or absent one is
+  // reported, and a block mixing commas with none is warned.
+  "loom.block-comma-mixed": 'system S { theme { a: "x", b: "y" c: "z" } }',
+  "loom.block-key-duplicate": "system S { storage pg { type: postgres, type: postgres } }",
+  "loom.block-key-missing": "system S { storage pg { } }",
+
   // V8 — a `Button { icon: }` name the builtin registry lacks.
   "loom.builtin-position": repoOnly(`    aggregate Order with crudish { code: string }
     repository Orders for Order
@@ -4316,7 +4322,7 @@ system S {
   deployable ab { platform: node contexts: [Ca] dataSources: [caState] port: 3001 }
 }`,
   "loom.serves-duplicate-api": topology(
-    "deployable api2 { platform: node contexts: [Orders] dataSources: [st] serves: OrdersApi, OrdersApi port: 3002 }",
+    "deployable api2 { platform: node contexts: [Orders] dataSources: [st] serves: [OrdersApi, OrdersApi] port: 3002 }",
   ),
   "loom.serves-on-frontend": topology(
     "deployable web { platform: web design: mantine targets: api ui: WebApp serves: OrdersApi port: 3001 }",
@@ -4330,7 +4336,7 @@ system S {
   api Y with scaffoldApi(of: A)
   storage pg { type: postgres }
   resource caState { for: Ca, kind: state, use: pg }
-  deployable ab { platform: node contexts: [Ca] dataSources: [caState] serves: X, Y port: 3001 }
+  deployable ab { platform: node contexts: [Ca] dataSources: [caState] serves: [X, Y] port: 3001 }
 }`,
   "loom.serves-unknown-api": topology(
     "deployable api2 { platform: node contexts: [Orders] dataSources: [st] serves: GhostApi port: 3002 }",

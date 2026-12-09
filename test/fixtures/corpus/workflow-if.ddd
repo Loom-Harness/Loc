@@ -35,7 +35,7 @@ system WorkflowIf {
       criterion Ranked(min: int) of Prov = rank >= min
 
       channel RankEvents {
-        carries: Followed, Pinged
+        carries: [Followed, Pinged]
         delivery: broadcast
         retention: ephemeral
       }

@@ -181,7 +181,7 @@ function stmtSlotExpr(stmt: Statement, field?: number): Expression | null {
   if (stmt.$type === "AssignOrCallStmt") {
     const a = stmt as AssignOrCallStmt;
     if (a.value) return a.value; // assignment right-hand value
-    if (field !== undefined) return a.target?.args[field] ?? null; // bare call argument
+    if (field !== undefined) return a.target?.args[field]?.value ?? null; // bare call argument
     return null;
   }
   if (stmt.$type === "EmitStmt" && field !== undefined) {
@@ -243,7 +243,7 @@ function pushStatementOptions(
       } else if (a.target?.call) {
         // Bare call (`x.method(args)`) — one slot per argument.
         const name = lvalueName(a.target);
-        a.target.args.forEach((arg, field) => add(`${name}(…) arg ${field + 1}: ${printExpr(arg)}`, field));
+        a.target.args.forEach((arg, field) => add(`${name}(…) arg ${field + 1}: ${printExpr(arg.value)}`, field));
       }
     } else {
       const expr = stmtSlotExpr(stmt);

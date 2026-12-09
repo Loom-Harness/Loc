@@ -47,7 +47,7 @@ system ShopJournal {
     platform: __PLATFORM__
     contexts: [Catalog, Billing]
     dataSources: [catalogState, billingState]
-    serves: CatalogApi, BillingApi
+    serves: [CatalogApi, BillingApi]
     port: 4000
   }
 }
