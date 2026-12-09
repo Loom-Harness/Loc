@@ -36,6 +36,7 @@ import {
   checkAvgProjection,
   checkBinaryOperands,
   checkBindableInputArgs,
+  checkBlockKeys,
   checkBuilderCallType,
   checkBypassPlacement,
   checkCallableBodies,
@@ -483,6 +484,9 @@ export class DddValidator {
     // Channel + channelSource: key-field existence and the channel<->storage
     // transport compatibility matrix (channels.md).
     guard("channels", model, () => checkChannels(model, accept));
+    // Order-free property blocks (missing / repeated clause) and the one-block
+    // comma-consistency warning.
+    guard("block-keys", model, () => checkBlockKeys(model, accept));
     // TimerSource cadence: exactly-one-of cron/every, cron range-check, every
     // floor + cron-expressibility (scheduling.md).
     guard("timers", model, () => checkTimers(model, accept));

@@ -53,7 +53,7 @@ system FoldStatementsSys {
       event AccountClosed { accountRef: Account id, at: datetime, amount: int, fee: money, tag: string }
 
       channel Lifecycle {
-        carries: AccountOpened, AccountClosed
+        carries: [AccountOpened, AccountClosed]
         delivery: broadcast
         retention: ephemeral
       }

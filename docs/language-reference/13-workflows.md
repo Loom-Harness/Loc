@@ -816,7 +816,7 @@ Both body forms ship: `= expr` and `{ return … }` emit the same helper on all 
 `on(param: Event) [by <expr>] { body }` reacts to a fact dispatched from outside the workflow. Routing keys off the correlation field: the `by` expression must yield the correlation field's id type (`loom.correlation-type-mismatch`), or — if `by` is omitted — the event must carry a field named like the correlation field (`loom.correlation-uninferrable`). A `channel` is **not** required: an `on(e: E)` is itself the subscription, and an in-process handler in the same deployable as the emitter is dispatched whether or not a channel carries the event (**D-PROJECTION-IMPLICIT-SUB**). A `channel` is what makes delivery cross-deployable or durable.
 
 ```ddd
-channel sagaBus { carries: OrderPlaced, PaymentReceived, Settled }
+channel sagaBus { carries: [OrderPlaced, PaymentReceived, Settled] }
 
 workflow fulfillment {
   orderId: Order id

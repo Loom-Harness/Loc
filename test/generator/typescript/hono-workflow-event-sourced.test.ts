@@ -13,7 +13,7 @@ const SRC = `system S { subdomain O { context O {
   repository Orders for Order { }
   event OrderPlaced { order: Order id }
   event PaymentReceived { order: Order id, amount: int }
-  channel L { carries: OrderPlaced, PaymentReceived  delivery: broadcast  retention: ephemeral }
+  channel L { carries: [OrderPlaced, PaymentReceived]  delivery: broadcast  retention: ephemeral }
   workflow Tally eventSourced {
     orderId: Order id
     total: int

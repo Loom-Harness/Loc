@@ -29,7 +29,7 @@ system R { subdomain S { context A {
   event Looped { at: datetime }
   event Reacted { at: datetime }
   event Kick { p: P id, name: string }
-  channel Life { carries: Kick, Reacted delivery: broadcast retention: ephemeral }
+  channel Life { carries: [Kick, Reacted] delivery: broadcast retention: ephemeral }
   workflow ThenEmit transactional { create(n: string) {
     if let p = Ps.find(Named(n)) { emit Hit { at: now() } }
   } }

@@ -98,7 +98,7 @@ system ResourceFakes {
     platform: node
     contexts: [Desk, Vault, Campaign]
     dataSources: [deskState, vaultState, campaignState, files, disk, mail, sesMail, sgMail, rates]
-    serves: DeskApi, VaultApi, CampaignApi
+    serves: [DeskApi, VaultApi, CampaignApi]
     port: 3000
   }
 }

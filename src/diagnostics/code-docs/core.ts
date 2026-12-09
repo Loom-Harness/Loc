@@ -5,6 +5,9 @@
 // wrong family.
 
 export const anchors: Readonly<Record<string, string>> = {
+  "loom.block-key-missing": "01-lexical-structure.md#separators",
+  "loom.block-key-duplicate": "01-lexical-structure.md#separators",
+  "loom.block-comma-mixed": "01-lexical-structure.md#separators",
   "loom.multiple-systems": "02-systems-and-topology.md#system",
   "loom.duplicate-theme-block": "02-systems-and-topology.md#theme",
   "loom.ambiguous-enum-value": "03-domain-modeling.md#bare-values-across-two-enums",

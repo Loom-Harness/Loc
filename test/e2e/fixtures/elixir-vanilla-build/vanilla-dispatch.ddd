@@ -31,7 +31,7 @@ system FulfillmentSys {
       enum BoardStatus { Placed Shipped }
 
       channel Lifecycle {
-        carries: OrderPlaced, ShipmentRequested
+        carries: [OrderPlaced, ShipmentRequested]
         delivery: broadcast
         retention: ephemeral
       }

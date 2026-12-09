@@ -14,7 +14,7 @@ const SRC = `system S { subdomain O { context O {
   repository Shipments for Shipment { }
   event OrderPlaced { order: Order id }
   event ShipmentRequested { shipment: Shipment id, order: Order id }
-  channel L { carries: OrderPlaced, ShipmentRequested  delivery: broadcast  retention: ephemeral }
+  channel L { carries: [OrderPlaced, ShipmentRequested]  delivery: broadcast  retention: ephemeral }
   enum FulfillmentStatus { Pending, Shipped }
   workflow OrderFulfillment { orderId: Order id  attempts: int  status: FulfillmentStatus
     create(p: OrderPlaced) by p.order { let s = Shipment.create(orderRef: p.order, status: "P") emit ShipmentRequested { shipment: s.id, order: p.order } }

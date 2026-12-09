@@ -495,14 +495,14 @@ function seedStmt(s: Statement | undefined): BuilderNode {
   // bodies admit object literals — so params is one positional expression; users
   // who want object-literal params hand-write the bare statement.
   if (s.$type === "AssignOrCallStmt" && !s.op && s.target?.call && s.target.head === "navigate" && s.target.tail?.length === 0) {
-    const to = s.target.args?.[0];
+    const to = s.target.args?.[0]?.value;
     if (to && to.$type === "NameRef") {
       return {
         name: "Stmt",
         props: {
           kind: "navigate",
           to: to.name,
-          params: s.target.args?.[1] ? safePrint(s.target.args[1]) : "",
+          params: s.target.args?.[1] ? safePrint(s.target.args[1].value) : "",
           ...ext,
         },
         children: [],

@@ -44,7 +44,7 @@ system Collide {
       event Ping { order: Order id, amount: int }
       event Pong { order: Order id, amount: int }
       event Done { order: Order id, amount: int }
-      channel L { carries: OrderBumped, Ping, Pong, Done  delivery: broadcast  retention: ephemeral }
+      channel L { carries: [OrderBumped, Ping, Pong, Done]  delivery: broadcast  retention: ephemeral }
 
       workflow Tally eventSourced {
         orderId: Order id

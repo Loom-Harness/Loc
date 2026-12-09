@@ -589,12 +589,13 @@ export function callStmt(path: string[], args: Expression[] = []): AssignOrCallS
       head: path[0]!,
       tail: path.slice(1),
       call: true,
-      args,
+      args: args.map((value) => tag(mkCallArg({ $type: "CallArg", value }), origin)),
     }),
     origin,
   );
-  args.forEach((a, i) => {
+  lv.args.forEach((a, i) => {
     setContainer(a, lv, "args", i);
+    setContainer(a.value, a, "value");
   });
   const stmt: AssignOrCallStmt = tag(
     mkAssignOrCallStmt({ $type: "AssignOrCallStmt", target: lv }),

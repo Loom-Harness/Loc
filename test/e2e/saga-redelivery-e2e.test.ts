@@ -59,7 +59,7 @@ ${crossContext ? "  resource adminState { for: AdminFeed, kind: state, use: pg }
     platform: ${platformSource(platform)}
     contexts: [Catalog${crossContext ? ", AdminFeed" : ""}]
     dataSources: [catalogState${crossContext ? ", adminState" : ""}]
-    serves: CatalogApi${crossContext ? ", AdminApi" : ""}
+    serves: ${crossContext ? "[CatalogApi, AdminApi]" : "CatalogApi"}
     port: 4000
   }
 }

@@ -57,7 +57,7 @@ export function checkDataSource(ds: Resource, accept: ValidationAcceptor): void 
   // An unregistered type is reported once, on the storage itself
   // (`checkStorageType`); the compatibility checks below would only repeat it.
   const storage: Storage | undefined =
-    target && isStorage(target) && sourceTypeFor(target.type) ? target : undefined;
+    target && isStorage(target) && target.type && sourceTypeFor(target.type) ? target : undefined;
   const api: Api | undefined = target && isApi(target) ? target : undefined;
 
   // (0) An `api` target is only meaningful on `kind: api` — every other kind

@@ -728,7 +728,7 @@ export function checkStoreActionCallArgs(model: Model, accept: ValidationAccepto
       if (!lv.call || lv.tail.length !== 1) continue;
       head = lv.head;
       action = lv.tail[0];
-      args = lv.args;
+      args = lv.args.map((a) => a.value);
       argNode = lv;
     } else if (isPostfixChain(node)) {
       const h = node.head;
@@ -888,7 +888,7 @@ function checkLocalMemberCallStmt(lv: LValue, accept: ValidationAcceptor, admit?
   if (!memberNode || (!isOperation(memberNode) && !isFunctionDecl(memberNode))) return;
   checkCallArgs(
     (memberNode as Operation | FunctionDecl).params,
-    lv.args,
+    lv.args.map((a) => a.value),
     env,
     `'${methodName}'`,
     lv,
@@ -1107,7 +1107,14 @@ export function checkCallStmt(
     const name = lv.head;
     const fn = findFunction(agg, name);
     if (fn) {
-      checkCallArgs(fn.params, lv.args, env, `Function '${name}'`, stmt, accept);
+      checkCallArgs(
+        fn.params,
+        lv.args.map((a) => a.value),
+        env,
+        `Function '${name}'`,
+        stmt,
+        accept,
+      );
       return;
     }
     const target = findOperation(agg, name);
@@ -1118,7 +1125,14 @@ export function checkCallStmt(
           code: "loom.operation-self-call",
         });
       }
-      checkCallArgs(target.params, lv.args, env, `Operation '${name}'`, stmt, accept);
+      checkCallArgs(
+        target.params,
+        lv.args.map((a) => a.value),
+        env,
+        `Operation '${name}'`,
+        stmt,
+        accept,
+      );
       return;
     }
     accept("error", diagMessage("loom.unresolved-call", { name, agg: agg.name }), {
@@ -1173,7 +1187,7 @@ export function checkCallStmt(
     }
     checkCallArgs(
       (memberNode as Operation | FunctionDecl).params,
-      lv.args,
+      lv.args.map((a) => a.value),
       env,
       `'${methodName}'`,
       lv,

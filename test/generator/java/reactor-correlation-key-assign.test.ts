@@ -55,7 +55,7 @@ describe("java reactor: the correlation key is fixed by the row, never re-set", 
     ["an uncarried (implicit in-process) subscription", ""],
     [
       "a channel-carried subscription",
-      "channel Lifecycle { carries: OrderPlaced, OrderShipped  delivery: broadcast  retention: ephemeral }",
+      "channel Lifecycle { carries: [OrderPlaced, OrderShipped]  delivery: broadcast  retention: ephemeral }",
     ],
   ] as const) {
     it(`${label}: the create reactor allocates by key and renders no setter for it`, async () => {
