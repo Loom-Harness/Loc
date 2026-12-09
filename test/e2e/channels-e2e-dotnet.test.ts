@@ -222,6 +222,8 @@ describe.skipIf(!ENABLED)("cross-backend broker delivery (channels-e2e, dotnet c
               (l) =>
                 /"level":"(warn|error|fail|crit)/i.test(l) ||
                 /INSERT INTO|Transaction(Started|Committed|RolledBack)|ROLLBACK/i.test(l) ||
+                // Everything the consumer's own scope logged: no HTTP request id.
+                (!l.includes('"request_id"') && !l.includes("/ready")) ||
                 (!l.includes("Microsoft.EntityFrameworkCore") &&
                   !l.includes('"path":"/api/shipments"')),
             )
