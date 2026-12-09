@@ -59,11 +59,14 @@ export function renderMikroEventSourcedRepository(
   agg: EnrichedAggregateIR,
   repo: RepositoryIR | undefined,
   ctx: EnrichedBoundedContextIR,
+  /** The deployable delivers an event of this context through the outbox
+   *  (`raisesDurableEvents`); absent → the context's own durable channels. */
+  durableOverride?: boolean,
 ): string {
   const eventRow = eventRowClassOf(ctx.name);
   // With a durable channel in the context, the append and the outbox capture
   // share one transaction.
-  const durable = hasDurableEvents(ctx);
+  const durable = durableOverride ?? hasDurableEvents(ctx);
   // This aggregate's slice of the shared per-context event log — discriminated
   // by `stream_type = "<Agg>"` (mirrors the Drizzle ES repo).
   const streamType = agg.name;

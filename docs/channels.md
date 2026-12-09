@@ -122,10 +122,26 @@ four routes:
 
 | Route | When | Delivery |
 |---|---|---|
-| `inline-local` | no durable channel carries it, no wired binding carries it | in-process, after commit, at most once |
-| `outbox-local` | a hosted `retention: log \| work` channel carries it, no wired binding does, and the deployable has an outbox tier | written to `_outbox` in the raising transaction; the relay redelivers it in-process |
+| `inline-local` | no durable channel carries it, no wired binding carries it, and (on node) no in-process listener consumes it | in-process, after commit, at most once |
+| `outbox-local` | a hosted `retention: log \| work` channel carries it, or (on node) a hosted in-process listener consumes it; no wired binding carries it; and the deployable has an outbox tier | written to `_outbox` in the raising transaction; the relay redelivers it in-process |
 | `broker-inline` | a wired binding carries it, its channel is `ephemeral` | published by the tee after commit, at most once |
 | `broker-outbox` | a wired binding carries it, its channel is durable | written to `_outbox`; the relay publishes it |
+
+**Listeners are durable by default on node.** Every in-process listener of an
+event no wired binding carries — a projection fold, a workflow `on`, an
+event-started `create` — is delivered through the outbox whether or not a
+channel carries the event: retried with backoff, deduped on the consumer inbox,
+and parked after the retry policy is spent. A channel is about crossing
+deployables and brokers, not about durability. `listenerDurableEvents` names
+those events from the target's `durableListeners` fact; the plan unions them
+into the deployable's durable set, so the outbox tier, the inbox and the
+delivery rows follow from the one answer. An explicitly `ephemeral` broker
+channel stays at most once. A relayed listener runs at the isolation its
+workflow declares, and the relay revives the drained payload to the event's
+declared field types before the listener sees it. Two known differences keep
+the inline at-most-once delivery for an event no durable channel carries: the
+other four backends, and a node deployable on `persistence: mikroorm`, whose
+relay delivers one row per event rather than one per listener.
 
 The plan also decides:
 
@@ -138,13 +154,15 @@ The plan also decides:
   a hosted reactor, event-triggered `create` or projection fold consumes an
   event that binding carries.
 - **Outbox tier.** A deployable runs outbox capture and the relay when it
-  hosts a durable channel and either consumes events in-process (a reactor,
+  hosts a durable event (a durable channel carries it, or on node a hosted
+  listener consumes it) and either consumes events in-process (a reactor,
   event-triggered `create` or projection fold in any hosted context) or a wired
   binding carries one of its durable events. Capture and relay always come
   together, and the tier captures every hosted durable event. With no
   in-process consumer the tier is the producer-only shape: every drained row
   goes to the broker.
-- **Dedupe.** Every in-process consumer of a durably delivered event — a
+- **Dedupe.** Every in-process consumer of a durably delivered event (on node,
+  every in-process consumer of an event no broker carries) — a
   projection fold, an event-triggered `create`, an `on` handler of a
   state-based or event-sourced workflow — claims the envelope `id` in the
   consumer inbox, in the transaction that applies it, whether the channel is
@@ -203,8 +221,9 @@ fails the command that raised its event. It is isolated and logged
 and it is not retried there. Retry is the durable tier's job: a `work`/`log`
 event's reactors run from the relay or the consumer, both of which keep the
 raising dispatcher, so a failure is redelivered and finally dead-lettered.
-Pick `retention: work` for a reaction that must eventually happen, such as
-sending a CSAT survey mail.
+On node every listener of an event no broker carries is durable without a
+channel; pick `retention: work` for a broker-carried reaction that must
+eventually happen, such as sending a CSAT survey mail.
 
 ### Delivery rows on node
 
@@ -212,7 +231,10 @@ On node with its default persistence (drizzle), a durable event's commit
 writes one `_outbox` row per destination, not one per event. The rows are the plan fact `deliveryRows`
 (`src/ir/plan/delivery.ts`): one per in-process listener (a projection fold,
 a workflow `on`, an event-started `create`) of an event no broker carries, and
-one per durable broker binding that carries it. Every row of one raise shares a
+one per durable broker binding that carries it. An event is durable here when a
+hosted `retention: log | work` channel carries it or a hosted listener consumes
+it, so a model with no channel at all still delivers its listeners through
+these rows. Every row of one raise shares a
 `message_id`, which is the event id each listener claims in the consumer inbox,
 and a keyed listener's row carries its `order_key` (the handler's `by`, or the
 projection's `keyed by` field).

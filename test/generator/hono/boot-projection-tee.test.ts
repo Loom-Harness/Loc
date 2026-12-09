@@ -47,9 +47,8 @@ describe("node boot folds projections on every dispatch path", () => {
     expect(boot).toContain(
       "startOutboxRelay(db, (handle) => projectionTee(handle, createInProcessDispatcher(handle)))",
     );
-    expect(boot).toMatch(
-      /const inProcessEvents = projectionTee\(db, createInProcessDispatcher\(db\)\);/,
-    );
+    // Absence: nothing on this boot reads a shared dispatcher instance.
+    expect(boot).not.toContain("const inProcessEvents");
     expect(boot).toMatch(
       /const requestEvents = projectionTee\(db, createInProcessDispatcher\(db, \{ isolateReactorFailures: true \}\)\);/,
     );
