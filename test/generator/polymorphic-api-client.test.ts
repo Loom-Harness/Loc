@@ -15,7 +15,6 @@ import { describe, expect, it } from "vitest";
 import { snake, upperFirst } from "../../src/util/naming.js";
 import { dotnetFile } from "../_helpers/dotnet-layout.js";
 import { generateSystemFilesPyRoles as generateSystemFiles } from "../_helpers/generate.js";
-import { fileAt } from "../_helpers/java-layout.js";
 import { platformSource } from "../fixtures/corpus/backends.js";
 
 const source = (caller: string): string => `

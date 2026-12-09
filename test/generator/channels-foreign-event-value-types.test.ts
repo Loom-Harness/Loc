@@ -21,7 +21,6 @@ import ts from "typescript";
 import { describe, expect, it } from "vitest";
 import { dotnetFile, dotnetHas } from "../_helpers/dotnet-layout.js";
 import { generateSystemFilesOnBackendsPyRoles as generateSystemFilesOnBackends } from "../_helpers/index.js";
-import { fileAt } from "../_helpers/java-layout.js";
 import { nodeFile } from "../_helpers/node-layout.js";
 
 const FIXTURE = `

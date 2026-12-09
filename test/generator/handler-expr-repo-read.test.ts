@@ -19,7 +19,6 @@ import {
   unboundSymbols,
 } from "../_helpers/emitted-binding.js";
 import { generateSystemFilesOnBackendsPyRoles as generateSystemFilesOnBackends } from "../_helpers/generate.js";
-import { fileAt } from "../_helpers/java-layout.js";
 
 const SRC = `
 system S {

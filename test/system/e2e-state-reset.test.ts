@@ -32,7 +32,7 @@ import {
 } from "../../src/util/test-reset.js";
 import { dotnetFile, dotnetPaths } from "../_helpers/dotnet-layout.js";
 import { generateSystemFiles } from "../_helpers/index.js";
-import { fileAt, javaFile } from "../_helpers/java-layout.js";
+import { javaFile } from "../_helpers/java-layout.js";
 import { platformSource } from "../fixtures/corpus/backends.js";
 
 const SYS = (extra = "") => `
