@@ -21,6 +21,7 @@ import {
 } from "../../../platform/target-facts.js";
 import { parseBuiltinDesignRef } from "../../../util/builtin-formats.js";
 import {
+  FRAME_PRIMITIVES,
   POST_FREEZE_CONSTRUCTS,
   type PostFreezeConstruct,
 } from "../../../util/post-freeze-constructs.js";
@@ -37,6 +38,7 @@ import type { BoundedContextIR, DeployableIR, SystemIR, UiIR } from "../../types
 import { entryResult } from "../../util/entry-result.js";
 import { forEachContextExpr } from "../../util/model-exprs.js";
 import { isPrincipalRoleRead } from "../../util/system-principal.js";
+import { bodyUsesPrimitive } from "../../util/uses-primitive.js";
 import { walkWorkflowStmtsDeep } from "../../util/walk.js";
 import type { LoomDiagnostic } from "./diagnostic.js";
 import type { ConstructUse } from "./target-capability-checks.js";
@@ -54,6 +56,33 @@ export interface PostFreezeRow {
 /** Where each post-freeze construct is used.  A `Record` over the union, so a
  *  construct cannot be listed without its detector. */
 export const POST_FREEZE_ROWS: Readonly<Record<PostFreezeConstruct, PostFreezeRow>> = {
+  "markup:frame@ui": {
+    label: "`frame:` and the `Frame` / `Nav` / `NavSection` / `NavLink` primitives",
+    ui: (ui) => {
+      const uses: ConstructUse[] = [];
+      if (ui.frames.length > 0) {
+        uses.push({ what: `ui '${ui.name}' (its \`frame:\`)`, source: ui.name, origin: undefined });
+      }
+      const bodies = [
+        ...ui.pages.map((p) => ({ what: `page '${p.name}'`, body: p.body, origin: p.origin })),
+        ...ui.components.map((c) => ({
+          what: `component '${c.name}'`,
+          body: c.body,
+          origin: c.origin,
+        })),
+      ];
+      for (const b of bodies) {
+        const used = FRAME_PRIMITIVES.filter((name) => bodyUsesPrimitive(b.body, name));
+        if (used.length === 0) continue;
+        uses.push({
+          what: `${b.what} (${used.map((n) => `\`${n}\``).join(", ")})`,
+          source: ui.name,
+          origin: b.origin,
+        });
+      }
+      return uses;
+    },
+  },
   "stmt:asTenant@workflow": {
     label: "`as tenant` blocks",
     backend: (ctx) => {

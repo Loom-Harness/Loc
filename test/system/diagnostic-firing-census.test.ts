@@ -2316,6 +2316,16 @@ system P {
     context Orders { aggregate Order with crudish { customer: Customer id } }
   }
 }`,
+  "loom.frame-banner-field": uiMembers('frame: Frame { banner: { left: Text { "x" } } }'),
+  "loom.frame-duplicate": uiMembers("frame: none  frame: none"),
+  "loom.frame-layout": uiMembers(
+    'frame: none  page P { route: "/p"  layout: none  body: Text { "p" } }',
+  ),
+  "loom.frame-misplaced": uiMembers('page P { route: "/p"  body: Frame { } }'),
+  "loom.frame-not-found-area": uiMembers(
+    'area A { frame: Frame { notFound: Text { "x" } }  page P { route: "/p"  body: Text { "p" } } }',
+  ),
+  "loom.frame-value": uiMembers('frame: Text { "x" }'),
   "loom.frontend-contexts-ignored": topology(
     "deployable web { platform: web design: mantine targets: api contexts: [Orders] port: 3001 }",
   ),
@@ -2738,6 +2748,15 @@ system P {
   // screen.  Anything else used to validate clean and then kill
   // `generate system` from `renderExpectStmt` (audit 2026-09-03 F6); a plain
   // string literal is the smallest receiver that can never be a locator.
+  "loom.link-navlink-label": uiMembers(
+    'page P { route: "/p"  title: "P" + "x"  body: Nav { NavLink { P() } } }',
+  ),
+  "loom.link-navlink-params": uiMembers(
+    'page P(n: int) { route: "/p/:n"  title: "P"  body: Nav { NavLink { P(1) } } }',
+  ),
+  "loom.link-navlink-target": uiMembers(
+    'page P { route: "/p"  title: "P"  body: Nav { NavLink { label: "x" } } }',
+  ),
   "loom.link-arg-type": uiMembers(
     'page P(n: int) { route: "/p/:n"  body: Anchor { "x", to: P("a") } }',
   ),

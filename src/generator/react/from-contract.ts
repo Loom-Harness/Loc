@@ -27,6 +27,7 @@ import {
   servesHistory,
 } from "../_frontend/contract.js";
 import { e2eHarnessFiles, e2eSignsIn } from "../_frontend/e2e-harness.js";
+import { componentImportSpecifier, externComponentNamesOf } from "../_frontend/extern-shim.js";
 import { formTextModuleTs } from "../_frontend/form-text-runtime.js";
 import {
   renderI18nModule,
@@ -72,6 +73,7 @@ import {
   reactLibApplyServerErrorsTs,
   reactLibFieldErrorTs,
 } from "./emit-templates.js";
+import { frameImports, walkFrames } from "./frames-emitter.js";
 import { prepareNamedLayouts } from "./layouts-emitter.js";
 import { renderLocaleSwitcherModule } from "./locale-switcher.js";
 import { deriveSidebarFromUi } from "./menu-emitter.js";
@@ -481,8 +483,34 @@ export function generateReactFromContract(
     contractUi.components,
     i18nEnabled,
   );
-  const namedLayouts = layoutPrep.namedLayouts;
-  const layoutImports = layoutPrep.extraImports;
+  // The `frame:` clauses: the ui's own replaces the default shell, an area's
+  // becomes a layout route of its own (`frames-emitter.ts`).
+  const walkedFrames = walkFrames(ui, pack, contractUi.components, i18nEnabled);
+  const uiFrame = walkedFrames.find((f) => f.key === "");
+  const areaFrameLayouts = walkedFrames
+    .filter((f) => f.key !== "")
+    .map((f) => ({
+      name: f.name.replace(/Layout$/, ""),
+      hasHeader: false,
+      headerJsx: "",
+      hasSidebar: false,
+      sidebarJsx: "",
+      hasFooter: false,
+      footerJsx: "",
+      usesNavigate: f.usesNavigate,
+      routes: extraRouteSplit.areaFrames.get(f.key) ?? [],
+      frameJsx: f.jsx,
+    }));
+  const namedLayouts = [...layoutPrep.namedLayouts, ...areaFrameLayouts];
+  const layoutImports = [
+    ...layoutPrep.extraImports,
+    ...frameImports(
+      walkedFrames,
+      externComponentNamesOf(contractUi.components, ui.components),
+      uiFrame === undefined,
+      componentImportSpecifier,
+    ),
+  ];
 
   // App.tsx's per-aggregate / -workflow route block emits
   // imports for scaffold-derived page files (`./pages/<plural>/list`,
@@ -578,6 +606,11 @@ export function generateReactFromContract(
       // refuses.
       ui.pages,
       localeSwitchable,
+      uiFrame && {
+        jsx: uiFrame.jsx,
+        notFoundJsx: uiFrame.notFoundJsx,
+        usesNavigate: uiFrame.usesNavigate,
+      },
     ),
   );
   // The gateway's apps, when a page or layout renders `Apps {}`.

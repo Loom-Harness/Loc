@@ -4,3 +4,9 @@
 export function layoutKeyPrefix(ui: { name: string }, layout: { name: string }): string {
   return `${ui.name}.layout.${layout.name}`;
 }
+
+/** The catalog key prefix of a frame's strings: `<Ui>.frame` for the ui's own
+ *  frame, `<Ui>.frame.<area_path>` for an area's. */
+export function frameKeyPrefix(ui: { name: string }, frame: { area: readonly string[] }): string {
+  return frame.area.length === 0 ? `${ui.name}.frame` : `${ui.name}.frame.${frame.area.join("_")}`;
+}

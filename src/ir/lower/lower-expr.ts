@@ -69,7 +69,13 @@ import {
 import { type ModelTextIndex, resolveModelText } from "../../language/model-text.js";
 import { moneyLiteralText } from "../../language/money-literal.js";
 import { requiresGateExprs } from "../../language/op-gate-params.js";
-import { pageRoute, type ResolvedPageLink, resolvePageLink } from "../../language/page-link.js";
+import {
+  constantPageTitle,
+  navLinkTarget,
+  pageRoute,
+  type ResolvedPageLink,
+  resolvePageLink,
+} from "../../language/page-link.js";
 import { queryNamesOf } from "../../language/repo-query-arg.js";
 import { type Ty, type TypingSession, toTypeIR } from "../../language/typing/index.js";
 import { typingFor } from "../../language/typing/shared.js";
@@ -1832,7 +1838,23 @@ function lowerBuilderCall(expr: BuilderCall, env: Env): ExprIR {
       .map((e) => ({ name: e.name as string, value: lowerExpr(e.value, env) }));
     return { kind: "object", fields };
   }
-  return lowerBuilderCallAsCall(expr, env, name, "free");
+  const call = lowerBuilderCallAsCall(expr, env, name, "free");
+  return env.ui ? withNavLinkLabel(expr, call) : call;
+}
+
+/** A `NavLink { Page() }` without `label:` is labelled by the page's constant
+ *  title (the validator refuses one whose page has none). */
+function withNavLinkLabel(expr: BuilderCall, call: ExprIR): ExprIR {
+  if (call.kind !== "call" || expr.entries.some((e) => e.name === "label")) return call;
+  const link = navLinkTarget(expr);
+  const title = link ? constantPageTitle(link.page) : undefined;
+  if (title === undefined) return call;
+  const argNames = call.args.map((_, i) => call.argNames?.[i]);
+  return {
+    ...call,
+    args: [...call.args, lit("string", title)],
+    argNames: [...argNames, "label"],
+  };
 }
 
 /**

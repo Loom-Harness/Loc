@@ -21,6 +21,7 @@ export const segments = [
   "button",
   "sub",
   "link",
+  "frame",
 ] as const;
 
 export const messages = {
@@ -29,7 +30,7 @@ export const messages = {
     `\`Board()\` for a page declared in the ui, \`Admin.Users()\` for a page in \`area Admin\`.`,
   "loom.link-position": (p: { link: unknown }) =>
     `\`${p.link}(…)\` is a page link, and a page link goes only where a link target does: ` +
-    `the \`to:\` of an \`Anchor\` or \`Button\`, or the first argument of \`navigate(…)\`.`,
+    `the \`to:\` of an \`Anchor\` or \`Button\`, the page of a \`NavLink\`, or the first argument of \`navigate(…)\`.`,
   "loom.link-no-route": (p: { link: unknown }) =>
     `\`${p.link}(…)\` links to a page with no \`route:\`, so there is no address to go to.  ` +
     `Give the page a \`route:\`.`,
@@ -52,6 +53,30 @@ export const messages = {
     declared: unknown;
   }) =>
     `\`${p.link}(…)\` passes ${p.actual} for parameter '${p.param}', which the page declares as ${p.declared}.`,
+  "loom.link-navlink-target": () =>
+    "`NavLink` takes one page link: `NavLink { Settings.Profile() }`, with an optional `label:`.",
+  "loom.link-navlink-params": (p: { page: unknown }) =>
+    `\`NavLink\` links to page '${p.page}', which takes parameters, and a menu link has no value to pass.  ` +
+    "Link to a page without parameters, or use an `Anchor` where the value is at hand.",
+  "loom.link-navlink-label": (p: { page: unknown }) =>
+    `\`NavLink\` to page '${p.page}' has no label: the page's title is not constant text.  ` +
+    'Give the link a `label: "…"`, or the page a constant `title:`.',
+  "loom.frame-duplicate": (p: { scope: unknown }) =>
+    `${p.scope} declares more than one \`frame:\`.  A scope has one frame; an area's \`frame:\` replaces the inherited one.`,
+  "loom.frame-value": () =>
+    "A `frame:` is `Frame { banner: …, nav: …, … }`, or `none` to render the pages below it without a frame.",
+  "loom.frame-misplaced": () =>
+    "`Frame` is the value of a `frame:` clause on a ui or an area, and appears nowhere else: " +
+    "the frame outlives navigation, so a page or component cannot render one.",
+  "loom.frame-banner-field": (p: { field: unknown }) =>
+    p.field === ""
+      ? "`banner:` is `{ start: …, center: …, end: … }`, each region optional."
+      : `\`banner:\` has no region '${p.field}'; its regions are \`start\`, \`center\` and \`end\`.`,
+  "loom.frame-not-found-area": (p: { area: unknown }) =>
+    `The frame of area '${p.area}' declares \`notFound:\`, but an area adds no route prefix, so no unknown address ` +
+    "belongs to it.  Put `notFound:` on the ui's frame.",
+  "loom.frame-layout": (p: { ui: unknown }) =>
+    `ui '${p.ui}' declares a \`frame:\`, so its pages take no \`layout:\`: a page renders in the frame of its ui or area.`,
   "loom.ui-event-single-replica": (p: { ui: unknown; event: unknown }) =>
     `ui '${p.ui}' listens to '${p.event}', which no broadcast channel bound to a broker carries, so it reaches only the browsers connected to the replica that raised it.  With more than one replica, carry it on a \`delivery: broadcast\` channel, bind that channel to a broker storage with a \`channelSource\`, and list it in the deployable's \`channels:\`.`,
   // ----------------------------------------------------------------------

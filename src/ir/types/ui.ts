@@ -58,6 +58,19 @@ export interface UiIR {
    *  the logic escape hatch (extern-function-hook-escape-hatch.md §3).
    *  Empty when the ui declares none. */
   functions: UiFunctionIR[];
+  /** `frame:` clauses — the ui's own (`area: []`) and each area's.  Empty when
+   *  the ui declares none; which frame wraps a page is `frameOfPage`
+   *  (`src/ir/plan/page-frame.ts`). */
+  frames: FrameIR[];
+}
+
+/** One `frame:` clause.  `area` is the snake-cased path of the declaring area
+ *  (the same path `PageIR.area` carries), `[]` for the ui's own frame.
+ *  `markup` is the frame's `Frame { … }` value; absent for `frame: none`,
+ *  which removes the inherited frame. */
+export interface FrameIR {
+  area: string[];
+  markup?: ExprIR;
 }
 
 /** `function <name>(params): T extern from "<path>"` — a typed pure

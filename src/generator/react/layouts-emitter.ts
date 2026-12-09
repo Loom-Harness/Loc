@@ -24,7 +24,7 @@ interface WalkedSlot {
   usedUserComponents: Set<string>;
 }
 
-function walkSlot(
+export function walkSlot(
   body: NonNullable<LayoutIR["header"]>,
   pack: LoadedPack,
   userComponents: ReadonlyMap<string, readonly ParamIR[]>,

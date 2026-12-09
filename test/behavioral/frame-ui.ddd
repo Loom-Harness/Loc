@@ -1,0 +1,65 @@
+// The frame around every routed page (`frame:`) and its menus, in a browser.
+//
+// The ui's frame carries a banner, a navigation landmark built from `Nav` /
+// `NavSection` / `NavLink`, a footer and a not-found region; `area Admin`
+// replaces it with a frame of its own, and `area Kiosk` removes it
+// (`frame: none`).  `frame-ui.mjs` opens the BUILT app and checks the
+// landmarks each page renders in, the active menu link, that the frame stays
+// put across a navigation, and the not-found region.  React with the `shadcn`
+// pack only: every frozen target refuses `frame:`.
+system FrameUi {
+  subdomain Shop {
+    context Shelves {
+      aggregate Card with crudish {
+        name: string
+      }
+      repository Cards for Card { }
+    }
+  }
+  api ShopApi from Shop
+
+  ui WebApp {
+    frame: Frame {
+      banner: { start: Anchor { "Frame UI", to: Home() }, end: Text { "banner-end" } },
+      nav: MainNav {},
+      footer: Text { "frame-footer" },
+      notFound: Text { "no-such-page" }
+    }
+    component MainNav() {
+      body: Nav {
+        NavLink { Home() },
+        NavSection { "Reports", NavLink { Reports.Revenue() }, NavLink { About(), label: "About us" } }
+      }
+    }
+    page Home { route: "/" title: "Home" body: Text { "home-body" } }
+    page About { route: "/about" title: "About" body: Text { "about-body" } }
+    area Reports {
+      page Revenue { route: "/reports/revenue" title: "Revenue" body: Text { "revenue-body" } }
+    }
+    area Admin {
+      frame: Frame { banner: { start: Text { "Admin console" } } }
+      page Users { route: "/admin/users" title: "Users" body: Text { "users-body" } }
+    }
+    area Kiosk {
+      frame: none
+      page Scan { route: "/kiosk" title: "Scan" body: Text { "scan-body" } }
+    }
+  }
+
+  storage primary { type: postgres }
+  resource shelvesState { for: Shelves, kind: state, use: primary }
+  deployable api {
+    platform: node
+    contexts: [Shelves]
+    dataSources: [shelvesState]
+    serves: ShopApi
+    port: 3000
+  }
+  deployable webApp {
+    platform: web
+    design: shadcn
+    targets: api
+    ui: WebApp
+    port: 3001
+  }
+}
