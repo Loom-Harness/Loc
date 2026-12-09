@@ -37,6 +37,7 @@ import { realtimeEventTypes } from "../../../ir/util/channels.js";
 import { type RealtimeRoomPlan, realtimeRoomPlan } from "../../../ir/util/realtime-rooms.js";
 import { upperFirst } from "../../../util/naming.js";
 import { CS_NAME } from "../cs-symbols.js";
+import { ROLE_ROOT } from "../layout.js";
 
 /** The broadcast-carried (UI-observable) event names of a context, sorted. */
 export function realtimeTypesOf(ctx: BoundedContextIR): string[] {
@@ -80,9 +81,9 @@ using System.Linq;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using System.Threading.Channels;
-using ${ns}.Domain.Events;
+using ${ns}.${ROLE_ROOT.Domain}.Events;
 
-namespace ${ns}.Infrastructure.Realtime;
+namespace ${ns}.${ROLE_ROOT.Infrastructure}.Realtime;
 
 /// <summary>Realtime SSE hub (channels.md Part I): a thread-safe registry of
 /// connected browser streams, and the fan-out that serializes a carried event
@@ -102,8 +103,8 @@ public sealed class RealtimeHub
         // matches the frontend's expectations.
         var options = new JsonSerializerOptions { PropertyNamingPolicy = JsonNamingPolicy.CamelCase };
         options.Converters.Add(new System.Text.Json.Serialization.JsonStringEnumConverter());
-        options.Converters.Add(new global::${ns}.Serialization.CanonicalInstantJsonConverter());
-        options.Converters.Add(new global::${ns}.Serialization.CanonicalInstantOffsetJsonConverter());
+        options.Converters.Add(new global::${ns}.${ROLE_ROOT.Serialization}.CanonicalInstantJsonConverter());
+        options.Converters.Add(new global::${ns}.${ROLE_ROOT.Serialization}.CanonicalInstantOffsetJsonConverter());
         return options;
     }
 
@@ -186,10 +187,10 @@ using System.Linq;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using System.Threading.Channels;
-using ${ns}.Domain.Common;
-using ${ns}.Domain.Events;
+using ${ns}.${ROLE_ROOT.Domain}.Common;
+using ${ns}.${ROLE_ROOT.Domain}.Events;
 
-namespace ${ns}.Infrastructure.Realtime;
+namespace ${ns}.${ROLE_ROOT.Infrastructure}.Realtime;
 
 /// <summary>Realtime SSE hub (channels.md rooms + policy-derived routing v1):
 /// this context hosts tenant-owned aggregates, so delivery is scoped by the
@@ -235,8 +236,8 @@ ${idFieldEntries}
         // matches the frontend's expectations.
         var options = new JsonSerializerOptions { PropertyNamingPolicy = JsonNamingPolicy.CamelCase };
         options.Converters.Add(new System.Text.Json.Serialization.JsonStringEnumConverter());
-        options.Converters.Add(new global::${ns}.Serialization.CanonicalInstantJsonConverter());
-        options.Converters.Add(new global::${ns}.Serialization.CanonicalInstantOffsetJsonConverter());
+        options.Converters.Add(new global::${ns}.${ROLE_ROOT.Serialization}.CanonicalInstantJsonConverter());
+        options.Converters.Add(new global::${ns}.${ROLE_ROOT.Serialization}.CanonicalInstantOffsetJsonConverter());
         return options;
     }
 
@@ -352,11 +353,11 @@ export function renderRealtimeDispatcher(ns: string): string {
 using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
-using ${ns}.Domain.Common;
-using ${ns}.Domain.Events;
-using ${ns}.Infrastructure.Realtime;
+using ${ns}.${ROLE_ROOT.Domain}.Common;
+using ${ns}.${ROLE_ROOT.Domain}.Events;
+using ${ns}.${ROLE_ROOT.Infrastructure}.Realtime;
 
-namespace ${ns}.Infrastructure.Events;
+namespace ${ns}.${ROLE_ROOT.Infrastructure}.Events;
 
 /// <summary>Dispatcher decorator (channels.md Part I): every dispatched event
 /// also reaches the SSE wire, then delegates to the wrapped dispatcher — so

@@ -19,8 +19,8 @@
 
 import ts from "typescript";
 import { describe, expect, it } from "vitest";
+import { anyFile, anyHas } from "../_helpers/dotnet-layout.js";
 import { generateSystemFilesOnBackendsPyRoles as generateSystemFilesOnBackends } from "../_helpers/index.js";
-import { fileAt } from "../_helpers/java-layout.js";
 import { nodeFile } from "../_helpers/node-layout.js";
 
 const FIXTURE = `
@@ -90,7 +90,7 @@ async function files(): Promise<Map<string, string>> {
 }
 
 function file(all: Map<string, string>, path: string): string {
-  const content = fileAt(all, path) ?? nodeFile(all, path);
+  const content = anyFile(all, path) ?? nodeFile(all, path);
   expect(content, `missing emitted file ${path}`).toBeDefined();
   return content ?? "";
 }
@@ -138,7 +138,7 @@ describe("item 11 — the consumer DECLARES a foreign event's value objects + en
       "ship_net/Domain/Enums/Level.cs",
       "ship_net/Domain/Enums/Tier.cs",
     ]) {
-      expect(all.has(p), `missing ${p}`).toBe(true);
+      expect(anyHas(all, p), `missing ${p}`).toBe(true);
     }
   });
 
@@ -150,7 +150,7 @@ describe("item 11 — the consumer DECLARES a foreign event's value objects + en
       `${JAVA}/kernel/Level.java`,
       `${JAVA}/kernel/Tier.java`,
     ]) {
-      expect(all.has(p), `missing ${p}`).toBe(true);
+      expect(anyHas(all, p), `missing ${p}`).toBe(true);
     }
   });
 });
@@ -164,7 +164,7 @@ describe("item 11 — a carried value object is rebuilt field-by-field, never ha
     expect(cs).toContain('new Band(Enum.Parse<Tier>(data.GetProperty("price").GetProperty("band")');
     expect(cs).not.toContain('data.GetProperty("price").GetString()!');
     expect(cs).toContain('["price"] = new Dictionary<string, object?> { ["amount"] =');
-    expect(cs).toContain("using ShipNet.Domain.ValueObjects;");
+    expect(cs).toContain("using ShipNet.Kernel;");
   });
 
   it("python decodes through the dataclass and encodes a JSON-safe dict", async () => {

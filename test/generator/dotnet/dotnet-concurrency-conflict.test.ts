@@ -10,6 +10,7 @@
 // ---------------------------------------------------------------------------
 
 import { describe, expect, it } from "vitest";
+import { dotnetFile } from "../../_helpers/dotnet-layout.js";
 import { generateSystemFiles } from "../../_helpers/generate.js";
 
 const dotnetSystem = (cap: string) => `
@@ -39,7 +40,8 @@ const dotnetSystem = (cap: string) => `
 
 describe(".NET generator — versioned optimistic-concurrency", () => {
   it("EF configuration maps the version property as a concurrency token", async () => {
-    const cfg = (await generateSystemFiles(dotnetSystem("with versioned"))).get(
+    const cfg = dotnetFile(
+      await generateSystemFiles(dotnetSystem("with versioned")),
       "api/Infrastructure/Persistence/Configurations/CustomerConfiguration.cs",
     )!;
     expect(cfg, "CustomerConfiguration.cs missing").toBeTruthy();
@@ -49,7 +51,8 @@ describe(".NET generator — versioned optimistic-concurrency", () => {
   });
 
   it("repository sets the EF OriginalValue from the client's expected version", async () => {
-    const repo = (await generateSystemFiles(dotnetSystem("with versioned"))).get(
+    const repo = dotnetFile(
+      await generateSystemFiles(dotnetSystem("with versioned")),
       "api/Infrastructure/Repositories/CustomerRepository.cs",
     )!;
     expect(repo).toContain("var __version = entry.Property(x => x.RowVersion);");
@@ -60,15 +63,16 @@ describe(".NET generator — versioned optimistic-concurrency", () => {
 
   it("If-Match middleware populates the ambient RequestContext expected version", async () => {
     const files = await generateSystemFiles(dotnetSystem("with versioned"));
-    const ctx = files.get("api/Domain/Common/RequestContext.cs")!;
-    const mw = files.get("api/Middleware/RequestContextMiddleware.cs")!;
+    const ctx = dotnetFile(files, "api/Domain/Common/RequestContext.cs")!;
+    const mw = dotnetFile(files, "api/Middleware/RequestContextMiddleware.cs")!;
     expect(ctx).toContain("public int? ExpectedVersion { get; set; }");
     expect(mw).toContain('ctx.Request.Headers.TryGetValue("If-Match", out var __ifMatch)');
     expect(mw).toContain("rootFrame.ExpectedVersion = __expectedVersion;");
   });
 
   it("DomainExceptionFilter maps DbUpdateConcurrencyException to 409 Conflict", async () => {
-    const filter = (await generateSystemFiles(dotnetSystem("with versioned"))).get(
+    const filter = dotnetFile(
+      await generateSystemFiles(dotnetSystem("with versioned")),
       "api/Api/DomainExceptionFilter.cs",
     )!;
     expect(filter).toContain(
@@ -92,7 +96,8 @@ describe(".NET generator — versioned optimistic-concurrency", () => {
   // `conflict` catalog event") and with parity.  Asserted at spec intent, so a
   // failure flags the divergence rather than freezing it.
   it("logs a distinct `conflict` catalog event on the 409 (parity with other backends)", async () => {
-    const filter = (await generateSystemFiles(dotnetSystem("with versioned"))).get(
+    const filter = dotnetFile(
+      await generateSystemFiles(dotnetSystem("with versioned")),
       "api/Api/DomainExceptionFilter.cs",
     )!;
     // The concurrency arm's LogWarning line — isolate it and assert its event.
@@ -109,11 +114,12 @@ describe(".NET generator — versioned optimistic-concurrency", () => {
   // exists — there is no way to turn versioning off on a relational aggregate.)
   it("a plain aggregate is versioned by default (concurrency token present)", async () => {
     const files = await generateSystemFiles(dotnetSystem(""));
-    const cfg = files.get(
+    const cfg = dotnetFile(
+      files,
       "api/Infrastructure/Persistence/Configurations/CustomerConfiguration.cs",
     )!;
-    const repo = files.get("api/Infrastructure/Repositories/CustomerRepository.cs")!;
-    const filter = files.get("api/Api/DomainExceptionFilter.cs")!;
+    const repo = dotnetFile(files, "api/Infrastructure/Repositories/CustomerRepository.cs")!;
+    const filter = dotnetFile(files, "api/Api/DomainExceptionFilter.cs")!;
     expect(cfg).toContain(
       'builder.Property(x => x.RowVersion).HasColumnName("row_version").IsConcurrencyToken();',
     );

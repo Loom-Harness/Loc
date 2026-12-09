@@ -4,7 +4,7 @@
 // EF's identity map handed a second `FirstOrDefaultAsync` of a tracked row the
 // SAME instance, so a stale second handle could never conflict.  The fix: a
 // relational `GetByIdAsync` of a row the scoped context already tracks loads
-// into a FORK (`AppDbContext.Fork()` — a sibling context on the same connection
+// into a FORK (`CDbContext.Fork()` — a sibling context on the same connection
 // and transaction), and `SaveAsync` / `DeleteAsync` write a handle through the
 // context that tracks it (`TrackerOf` + `SaveChangesWithAsync`).
 //
@@ -17,6 +17,7 @@
 
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
+import { dotnetFile } from "../../_helpers/dotnet-layout.js";
 import { generateSystemFiles } from "../../_helpers/generate.js";
 import { platformSource } from "../../fixtures/corpus/backends.js";
 
@@ -44,9 +45,9 @@ const source = (extra: string): string => `system R {
 }`;
 
 const file = (files: Map<string, string>, suffix: string): string => {
-  const hit = [...files.entries()].find(([p]) => p.endsWith(suffix));
-  expect(hit, `no ${suffix} emitted`).toBeDefined();
-  return hit![1];
+  const text = dotnetFile(files, suffix);
+  expect(text, `no ${suffix} emitted`).toBeDefined();
+  return text!;
 };
 
 /** The body of one C# method, from its signature to the next member. */
@@ -81,13 +82,13 @@ describe("M-T6.90 — EF loads a second handle of a tracked row into a fork", ()
     expect(del).toContain("await _db.SaveChangesWithAsync(__db, cancellationToken);");
   });
 
-  it("AppDbContext forks on its own connection + transaction and commits a fork with its staged rows atomically", async () => {
+  it("CDbContext forks on its own connection + transaction and commits a fork with its staged rows atomically", async () => {
     const files = await generateSystemFiles(source(""));
-    const ctx = file(files, "Infrastructure/Persistence/AppDbContext.cs");
-    const fork = method(ctx, "public AppDbContext Fork()");
+    const ctx = file(files, "Infrastructure/Persistence/CDbContext.cs");
+    const fork = method(ctx, "public CDbContext Fork()");
     expect(fork).toContain("fork.Database.SetDbConnection(Database.GetDbConnection());");
     expect(fork).toContain("fork.Database.UseTransaction(");
-    expect(ctx).toContain("public AppDbContext TrackerOf(object entity)");
+    expect(ctx).toContain("public CDbContext TrackerOf(object entity)");
     const saveWith = method(ctx, "public async Task SaveChangesWithAsync(");
     expect(saveWith).toContain("await tracker.SaveChangesAsync(cancellationToken);");
     expect(saveWith).toContain("await SaveChangesAsync(cancellationToken);");
@@ -104,9 +105,13 @@ describe("M-T6.90 — EF loads a second handle of a tracked row into a fork", ()
         platformSource("dotnet"),
       ),
     );
-    const ctx = file(files, "Infrastructure/Persistence/AppDbContext.cs");
-    expect(ctx).toContain("ICurrentUserAccessor currentUser) : base(options)");
-    expect(ctx).toContain("var fork = new AppDbContext(__options, _currentUser);");
+    const ctx = file(files, "Accounts/Infrastructure/AccountsDbContext.cs");
+    // The per-context DbContexts share the request's StorageSession, so the
+    // ctor takes it after the accessor and hands it to the base.
+    expect(ctx).toContain(
+      "ICurrentUserAccessor currentUser, StorageSession? session = null) : base(options, session)",
+    );
+    expect(ctx).toContain("var fork = new AccountsDbContext(__options, _currentUser);");
   });
 
   it("qualifies a BCL name only when the domain declares it (aggregate `Task`)", async () => {
@@ -119,7 +124,7 @@ describe("M-T6.90 — EF loads a second handle of a tracked row into a fork", ()
   resource st { for: C, kind: state, use: pg }
   deployable api { platform: dotnet, contexts: [C], dataSources: [st], port: 3000 }
 }`);
-    const ctx = file(files, "Infrastructure/Persistence/AppDbContext.cs");
+    const ctx = file(files, "Infrastructure/Persistence/CDbContext.cs");
     expect(ctx).toContain("public async global::System.Threading.Tasks.Task SaveChangesWithAsync(");
     expect(ctx).toContain("public override async ValueTask DisposeAsync()");
   });

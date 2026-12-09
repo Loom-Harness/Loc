@@ -21,13 +21,15 @@
 // REGRESSION guard on behaviour that already shipped, not a new claim.
 
 import { describe, expect, it } from "vitest";
+import { dotnetPaths } from "../_helpers/dotnet-layout.js";
 import { generateSystemFilesPyRoles as generateSystemFiles } from "../_helpers/generate.js";
 import { generateCorpusCasePyRoles as generateCorpusCase } from "../fixtures/corpus/harness.js";
 
 const FEATURE = "vo-id-reference";
 
 function fileEndingWith(files: Map<string, string>, suffix: string): string {
-  const hit = [...files].find(([p]) => p.endsWith(suffix));
+  const hitPath = dotnetPaths(files, suffix)[0];
+  const hit = hitPath === undefined ? undefined : ([hitPath, files.get(hitPath)!] as const);
   expect(hit, `no emitted file ends with ${suffix} — the probe is stale`).toBeDefined();
   return hit![1];
 }
@@ -214,7 +216,7 @@ describe("a value object holding a cross-aggregate reference imports its id type
 
   it(".NET: the value-object record `using`s the Ids namespace", async () => {
     const src = fileEndingWith(await generateCorpusCase(FEATURE, "dotnet"), "Berth.cs");
-    expect(src).toMatch(/using \w+\.Domain\.Ids;/);
+    expect(src).toMatch(/using \w+\.Docking\.Contracts;/);
     expect(src).toContain("public ShipId Ship { get; init; }");
   });
 

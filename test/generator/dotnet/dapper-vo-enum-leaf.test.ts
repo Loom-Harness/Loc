@@ -7,6 +7,7 @@
 // column (`meta_kind`), compared as any column.
 
 import { describe, expect, it } from "vitest";
+import { dotnetFile } from "../../_helpers/dotnet-layout.js";
 import { generateSystemFiles } from "../../_helpers/generate.js";
 
 const SRC = `
@@ -44,9 +45,9 @@ async function files(): Promise<Map<string, string>> {
 }
 
 function fileEnding(out: Map<string, string>, suffix: string): string {
-  const hit = [...out.entries()].find(([k]) => k.endsWith(suffix));
-  expect(hit, `no file ending ${suffix}`).toBeDefined();
-  return hit![1];
+  const text = dotnetFile(out, suffix);
+  expect(text, `no file ending ${suffix}`).toBeDefined();
+  return text!;
 }
 
 describe("dapper — value-object enum leaf in a predicate", () => {

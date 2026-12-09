@@ -34,6 +34,7 @@ import { claimFromOriginString } from "../_auth/origin-claim.js";
 import { renderDotnetLogCall } from "../_obs/render-dotnet.js";
 import { registryAncestorsSql } from "../_persistence/registry-walk.js";
 import { CS_NAME } from "./cs-symbols.js";
+import { ROLE_ROOT } from "./layout.js";
 import { renderCsType } from "./render-expr.js";
 import { csCodeInit } from "./wire-policy-cs.js";
 
@@ -384,7 +385,7 @@ function renderOidcVerifier(user: UserIR, auth: AuthIR, ns: string): string {
   // A decoded `X id` claim constructs the strong id, which lives in
   // `<ns>.Domain.Ids` (as the dev stub's `idsUsing`).  Gated so an id-free
   // claim shape keeps its byte-for-byte output.
-  const idsUsing = claimsReferenceIds(user.fields) ? `using ${ns}.Domain.Ids;\n` : "";
+  const idsUsing = claimsReferenceIds(user.fields) ? `using ${ns}.${ROLE_ROOT.Domain}.Ids;\n` : "";
   // Every reject path answers 401 (never 500) by swallowing the exception —
   // so each one says WHY at debug, or a misconfigured issuer / audience is
   // invisible in the log stream.
@@ -874,7 +875,7 @@ function renderDevStubVerifier(user: UserIR, ns: string): string {
   // CS0029 — and the id structs live in `<ns>.Domain.Ids` while this verifier
   // is in `<ns>.Auth`.  Gated so the common (id-free) claim shape keeps its
   // byte-for-byte output rather than growing an unused using.
-  const idsUsing = claimsReferenceIds(user.fields) ? `using ${ns}.Domain.Ids;\n` : "";
+  const idsUsing = claimsReferenceIds(user.fields) ? `using ${ns}.${ROLE_ROOT.Domain}.Ids;\n` : "";
   // Dev-claims override carries the shapes the shared classifier admits —
   // `string` and `string[]`; every other field keeps its built-in value.
   const claimKinds = new Map(
@@ -1321,10 +1322,10 @@ function renderUserRecord(
 {${systemMembers}${operatingOrgProp}
 }`;
   return `// Auto-generated.
-using ${ns}.Domain.Common;
-using ${ns}.Domain.Enums;
-using ${ns}.Domain.Ids;
-using ${ns}.Domain.ValueObjects;
+using ${ns}.${ROLE_ROOT.Domain}.Common;
+using ${ns}.${ROLE_ROOT.Domain}.Enums;
+using ${ns}.${ROLE_ROOT.Domain}.Ids;
+using ${ns}.${ROLE_ROOT.Domain}.ValueObjects;
 
 namespace ${ns}.Auth;
 
@@ -1373,7 +1374,7 @@ public interface ICurrentUserAccessor
 
 function renderAccessorImpl(ns: string): string {
   return `// Auto-generated.
-using ${ns}.Domain.Common;
+using ${ns}.${ROLE_ROOT.Domain}.Common;
 
 namespace ${ns}.Auth;
 
@@ -1567,8 +1568,8 @@ using Microsoft.Extensions.Logging;${
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading;
-using ${ns}.Domain.Ids;
-using ${ns}.Domain.${plural(registry.name)};${
+using ${ns}.${ROLE_ROOT.Domain}.Ids;
+using ${ns}.${ROLE_ROOT.Domain}.${plural(registry.name)};${
               registry.ancestors
                 ? registry.usingDapper
                   ? `
@@ -1576,7 +1577,7 @@ using Dapper;
 using Npgsql;`
                   : `
 using Microsoft.EntityFrameworkCore;
-using ${ns}.Infrastructure.Persistence;`
+using ${ns}.${ROLE_ROOT.Infrastructure}.Persistence;`
                 : ""
             }`
           : ""
@@ -1587,7 +1588,7 @@ using System.Text.Json;
 using System.Threading.Tasks;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;${orgContextUsings}
-using ${ns}.Domain.Common;
+using ${ns}.${ROLE_ROOT.Domain}.Common;
 
 namespace ${ns}.Auth;
 

@@ -23,6 +23,7 @@ import { plural } from "../../util/naming.js";
 import { renderDotnetLogCall } from "../_obs/render-dotnet.js";
 import { DOMAIN_NAMES } from "../_symbols/plan.js";
 import { renderWorkflowStmtChunks } from "../_workflow/stmt-target.js";
+import { ROLE_ROOT } from "./layout.js";
 import { renderCsType } from "./render-expr.js";
 import { csWorkflowStmtTarget } from "./workflow-emit.js";
 
@@ -229,7 +230,7 @@ export function renderHatchHandlerClass(
     { type: `ILogger<${handlerName}>`, param: "log", field: "_log" },
   ];
   const aggUsings = [...new Set(hatch.ctx.repositories.map((r) => r.aggName))]
-    .map((a) => `\nusing ${ns}.Domain.${plural(a)};`)
+    .map((a) => `\nusing ${ns}.${ROLE_ROOT.Domain}.${plural(a)};`)
     .join("");
   return `// Auto-generated.
 using System.Collections.Generic;
@@ -237,11 +238,11 @@ using System.Threading;
 using System.Threading.Tasks;
 using Mediator;
 using Microsoft.Extensions.Logging;
-using ${ns}.Domain.Common;
-using ${ns}.Domain.Events;
-using ${ns}.Domain.Ids;
-using ${ns}.Domain.ValueObjects;
-using ${ns}.Domain.Enums;${aggUsings}${user ? `\nusing ${ns}.Auth;` : ""}
+using ${ns}.${ROLE_ROOT.Domain}.Common;
+using ${ns}.${ROLE_ROOT.Domain}.Events;
+using ${ns}.${ROLE_ROOT.Domain}.Ids;
+using ${ns}.${ROLE_ROOT.Domain}.ValueObjects;
+using ${ns}.${ROLE_ROOT.Domain}.Enums;${aggUsings}${user ? `\nusing ${ns}.Auth;` : ""}
 
 namespace ${handlerNs};
 

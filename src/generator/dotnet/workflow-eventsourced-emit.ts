@@ -9,6 +9,7 @@ import { lines } from "../../util/code-builder.js";
 import { DOMAIN_NAMES } from "../_symbols/plan.js";
 import { csMemberScope, csParamIdent, csSystemRoot } from "./bcl-collision.js";
 import { eventDbSetName, eventRecordClass } from "./emit/event-store.js";
+import { ROLE_ROOT } from "./layout.js";
 import { renderCsType } from "./render-expr.js";
 import { renderCsStatements } from "./render-stmt.js";
 import { csStateDefault, workflowStateClass } from "./workflow-state-emit.js";
@@ -142,14 +143,14 @@ function renderWorkflowFoldClass(wf: WorkflowIR, ns: string, ownerOf: OwnerOf): 
       "// Auto-generated.",
       "using System;",
       "using System.Collections.Generic;",
-      `using ${ns}.Domain.Common;`,
-      `using ${ns}.Domain.Events;`,
-      `using ${ns}.Domain.Ids;`,
-      `using ${ns}.Domain.ValueObjects;`,
-      `using ${ns}.Domain.Enums;`,
-      `using ${ns}.Infrastructure.Persistence.Events;`,
+      `using ${ns}.${ROLE_ROOT.Domain}.Common;`,
+      `using ${ns}.${ROLE_ROOT.Domain}.Events;`,
+      `using ${ns}.${ROLE_ROOT.Domain}.Ids;`,
+      `using ${ns}.${ROLE_ROOT.Domain}.ValueObjects;`,
+      `using ${ns}.${ROLE_ROOT.Domain}.Enums;`,
+      `using ${ns}.${ROLE_ROOT.Infrastructure}.Persistence.Events;`,
       "",
-      `namespace ${ns}.Application.Workflows;`,
+      `namespace ${ns}.${ROLE_ROOT.Application}.Workflows;`,
       "",
       "/// <summary>The folded saga state of an event-sourced workflow.  The",
       "/// truth is the `<wf>_events` stream; this is the in-memory projection,",
@@ -211,7 +212,7 @@ export function emitEventSourcedWorkflowFiles(
 ): void {
   for (const wf of eventSourcedWorkflows(workflows)) {
     out.set(
-      `Application/Workflows/${workflowStateClass(wf)}.cs`,
+      `${ROLE_ROOT.Application}/Workflows/${workflowStateClass(wf)}.cs`,
       renderWorkflowFoldClass(wf, ns, ownerOf),
     );
   }

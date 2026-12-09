@@ -7,6 +7,7 @@
 // document path (load the `<Agg>Document` row by id and `Remove` it).
 
 import { describe, expect, it } from "vitest";
+import { dotnetFile } from "../../_helpers/dotnet-layout.js";
 import { generateBackendFiles } from "../../_helpers/generate.js";
 
 const SRC = `
@@ -25,7 +26,7 @@ describe("dotnet generator — crudish on a shape: document aggregate (B12)", ()
     const files = await generateBackendFiles(SRC, "dotnet");
 
     // The interface declares DeleteAsync (crudish → canonical destroy).
-    const iface = files.get("Domain/Articles/IArticleRepository.cs")!;
+    const iface = dotnetFile(files, "Domain/Articles/IArticleRepository.cs")!;
     expect(iface).toContain(
       "Task DeleteAsync(Article aggregate, CancellationToken cancellationToken = default);",
     );
@@ -33,7 +34,7 @@ describe("dotnet generator — crudish on a shape: document aggregate (B12)", ()
     // The document-shape impl must provide it — load the document row by id and
     // Remove it (not the bare `_db.Set.Remove(aggregate)` the relational path
     // uses, since the DbSet holds `<Agg>Document` rows, not the aggregate).
-    const impl = files.get("Infrastructure/Repositories/ArticleRepository.cs")!;
+    const impl = dotnetFile(files, "Infrastructure/Repositories/ArticleRepository.cs")!;
     // Confirm we're on the document path (Data column serialization), not relational.
     expect(impl).toContain("aggregate.ToSnapshot()");
     expect(impl).toContain(

@@ -18,6 +18,7 @@
 // ---------------------------------------------------------------------------
 
 import { describe, expect, it } from "vitest";
+import { dotnetFile } from "../_helpers/dotnet-layout.js";
 import { generateSystemFiles } from "../_helpers/index.js";
 import { platformSource } from "../fixtures/corpus/backends.js";
 
@@ -113,7 +114,10 @@ async function emitBroker(platform: string): Promise<Map<string, string>> {
 }
 
 const fileEndingWith = (files: Map<string, string>, suffix: string): string => {
-  for (const [p, c] of files) if (p.endsWith(suffix)) return c;
+  {
+    const text = dotnetFile(files, suffix);
+    if (text !== undefined) return text;
+  }
   throw new Error(`no file ending in ${suffix}; have ${[...files.keys()].join(", ")}`);
 };
 

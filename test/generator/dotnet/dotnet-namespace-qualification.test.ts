@@ -19,6 +19,7 @@
 // NAME that triggers it, and sweeps the whole emitted tree rather than the two
 // lines that were wrong — a third site would otherwise ship the same way.
 import { describe, expect, it } from "vitest";
+import { dotnetFile } from "../../_helpers/dotnet-layout.js";
 import { generateSystemFiles } from "../../_helpers/generate.js";
 
 /** Every `<ns>.`-qualified reference that sits INSIDE a nested namespace body
@@ -73,9 +74,9 @@ system X {
 describe("dotnet — root-namespace references are global::-pinned", () => {
   it("emits the known site with global::", async () => {
     const files = await generateSystemFiles(SOURCE);
-    const transport = files.get("api/Infrastructure/Channels/ChannelTransport.cs")!;
-    expect(transport).toMatch(/private readonly global::Api\.Infrastructure\.Events\.\w+ _inner;/);
-    expect(transport).toMatch(/global::Api\.Infrastructure\.Events\.\w+ inner,/);
+    const transport = dotnetFile(files, "api/Infrastructure/Channels/ChannelTransport.cs")!;
+    expect(transport).toMatch(/private readonly global::Api\.Host\.Events\.\w+ _inner;/);
+    expect(transport).toMatch(/global::Api\.Host\.Events\.\w+ inner,/);
   });
 
   it("has no unpinned root-namespace reference anywhere in the tree", async () => {
@@ -90,8 +91,8 @@ describe("dotnet — root-namespace references are global::-pinned", () => {
     expect(cs.length).toBeGreaterThan(20);
     // …and it sees a nested-namespace file carrying root-qualified references,
     // so an empty result means "pinned", not "nothing to look at".
-    const transport = files.get("api/Infrastructure/Channels/ChannelTransport.cs")!;
-    expect(transport).toMatch(/^namespace Api\.Infrastructure\.Channels;/m);
+    const transport = dotnetFile(files, "api/Infrastructure/Channels/ChannelTransport.cs")!;
+    expect(transport).toMatch(/^namespace Api\.Host\.Channels;/m);
     expect(transport).toMatch(/global::Api\./);
   });
 });

@@ -129,7 +129,7 @@ const ORM_FILES: ReadonlyArray<{
   { platform: "python", file: "d/app/db/schema.py", discriminator: /"kind"|polymorphic_on/ },
   {
     platform: "dotnet",
-    file: "d/Infrastructure/Persistence/Configurations/AssetConfiguration.cs",
+    file: "d/Shop/Infrastructure/Configurations/AssetConfiguration.cs",
     discriminator: /HasDiscriminator/,
   },
   {

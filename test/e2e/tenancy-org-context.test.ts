@@ -172,16 +172,20 @@ const BOOTS: Record<string, { env: string; tool?: string; readyMs: number; boot:
     readyMs: 180_000,
     boot: async (appDir, pg, port) => {
       execSync("dotnet restore", { cwd: appDir, stdio: "pipe", timeout: 300_000 });
-      return spawn("dotnet", ["run", "--no-restore", "--no-launch-profile"], {
-        cwd: appDir,
-        env: {
-          ...process.env,
-          ConnectionStrings__Default: `Host=${pg.host};Port=${pg.port};Database=${pg.db};Username=${pg.user};Password=${pg.password}`,
-          ASPNETCORE_URLS: `http://127.0.0.1:${port}`,
+      return spawn(
+        "dotnet",
+        ["run", "--project", "Host/Host.csproj", "--no-restore", "--no-launch-profile"],
+        {
+          cwd: appDir,
+          env: {
+            ...process.env,
+            ConnectionStrings__Default: `Host=${pg.host};Port=${pg.port};Database=${pg.db};Username=${pg.user};Password=${pg.password}`,
+            ASPNETCORE_URLS: `http://127.0.0.1:${port}`,
+          },
+          stdio: ["ignore", "pipe", "pipe"],
+          detached: true,
         },
-        stdio: ["ignore", "pipe", "pipe"],
-        detached: true,
-      });
+      );
     },
   },
   elixir: {

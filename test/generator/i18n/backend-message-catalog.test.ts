@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { dotnetPaths } from "../../_helpers/dotnet-layout.js";
 import { generateSystemFiles } from "../../_helpers/generate.js";
 import { platformSource } from "../../fixtures/corpus/backends.js";
 
@@ -58,7 +59,7 @@ async function filesFor(platform: string, domain?: string): Promise<Map<string, 
 /** The catalog file for a backend, found by suffix (java/dotnet route files
  *  through a layout adapter, so an exact path would be layout-coupled). */
 function bySuffix(files: Map<string, string>, suffix: string): string | undefined {
-  const key = [...files.keys()].find((k) => k.endsWith(suffix));
+  const key = dotnetPaths(files, suffix)[0];
   return key ? files.get(key) : undefined;
 }
 

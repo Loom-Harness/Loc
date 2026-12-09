@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { dotnetFile } from "../../_helpers/dotnet-layout.js";
 import { generateSystemFiles } from "../../_helpers/generate.js";
 
 // ---------------------------------------------------------------------------
@@ -46,8 +47,9 @@ async function build(src = SRC): Promise<Map<string, string>> {
 }
 
 function pick(files: Map<string, string>, suffix: string): string {
-  for (const [p, c] of files) if (p.endsWith(suffix)) return c;
-  throw new Error(`no generated file ending in ${suffix}`);
+  const text = dotnetFile(files, suffix);
+  if (text === undefined) throw new Error(`no generated file ending in ${suffix}`);
+  return text;
 }
 
 describe("dotnet File upload (slice 2b)", () => {
@@ -62,7 +64,7 @@ describe("dotnet File upload (slice 2b)", () => {
     const files = await build();
     let cfg = "";
     for (const [p, c] of files) if (p.includes("/Configurations/") && p.endsWith(".cs")) cfg = c;
-    expect(cfg).toContain("using Api.Domain.Common;");
+    expect(cfg).toContain("using Api.Kernel;");
     expect(cfg).toContain('.HasColumnName("blob").HasColumnType("jsonb")');
     expect(cfg).toContain("JsonSerializer.Deserialize<FileRef>");
   });
@@ -72,13 +74,13 @@ describe("dotnet File upload (slice 2b)", () => {
     expect(program).toContain('app.MapPost("/files"');
     expect(program).toContain("async (IFormFile? file, HttpContext http");
     expect(program).toContain(
-      "Api.Resources.LocalDiskResources.DocFiles_PutBytes(key, bytes, contentType)",
+      "Api.Platform.Resources.LocalDiskResources.DocFiles_PutBytes(key, bytes, contentType)",
     );
     expect(program).toContain(
       'Results.Json(new { url = "/files/" + key, key, contentType, size = bytes.Length }, statusCode: 201)',
     );
     expect(program).toContain('app.MapGet("/files/{key}"');
-    expect(program).toContain("Api.Resources.LocalDiskResources.DocFiles_GetBytes(key)");
+    expect(program).toContain("Api.Platform.Resources.LocalDiskResources.DocFiles_GetBytes(key)");
     expect(program).toContain("Results.File(obj.Value.Bytes, obj.Value.ContentType)");
   });
 

@@ -6,6 +6,7 @@
 // null guard the conversion must unwrap with `.Value`.
 
 import { describe, expect, it } from "vitest";
+import { dotnetFile, dotnetPaths } from "../../_helpers/dotnet-layout.js";
 import { generateBackendFiles } from "../../_helpers/generate.js";
 
 const SRC = `
@@ -20,7 +21,7 @@ const SRC = `
 describe(".NET wire → command mapping — optional id", () => {
   it("unwraps the Guid? request field with .Value inside the null guard", async () => {
     const files = await generateBackendFiles(SRC, "dotnet");
-    const key = [...files.keys()].find((k) => k.endsWith("ChoresController.cs"));
+    const key = dotnetPaths(files, "ChoresController.cs")[0];
     if (!key) throw new Error(`no ChoresController.cs; have:\n${[...files.keys()].join("\n")}`);
     const ctrl = files.get(key)!;
     expect(ctrl).toContain("(request.Owner is null ? null : new PersonId(request.Owner!.Value))");
@@ -34,7 +35,10 @@ describe(".NET wire → command mapping — optional id", () => {
     // two-lambda nullable form carries explicit (Guid?)/(PersonId?) casts so
     // null round-trips without CS8629 under /warnaserror.
     const files = await generateBackendFiles(SRC, "dotnet");
-    const cfg = files.get("Infrastructure/Persistence/Configurations/ChoreConfiguration.cs")!;
+    const cfg = dotnetFile(
+      files,
+      "Infrastructure/Persistence/Configurations/ChoreConfiguration.cs",
+    )!;
     expect(cfg).toContain(
       "builder.Property(x => x.Owner).HasConversion(v => v.HasValue ? v.Value.Value : (Guid?)null, v => v.HasValue ? (PersonId?)new PersonId(v.Value) : (PersonId?)null)",
     );

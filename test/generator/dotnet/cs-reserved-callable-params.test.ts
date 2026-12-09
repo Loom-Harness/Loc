@@ -8,6 +8,7 @@
 // expression renderer, so declaration and use must agree.
 
 import { describe, expect, it } from "vitest";
+import { dotnetFile } from "../../_helpers/dotnet-layout.js";
 import { generateSystemFiles } from "../../_helpers/generate.js";
 import { uncheckedInt } from "../../_helpers/unchecked-int.js";
 
@@ -38,9 +39,9 @@ const SRC = `
 let cached: Map<string, string> | undefined;
 async function file(suffix: string): Promise<string> {
   cached ??= await generateSystemFiles(SRC);
-  const key = [...cached.keys()].find((k) => k.endsWith(suffix));
-  expect(key, `${suffix} not emitted`).toBeDefined();
-  return cached.get(key!)!;
+  const text = dotnetFile(cached, suffix);
+  expect(text, `${suffix} not emitted`).toBeDefined();
+  return text!;
 }
 
 describe(".NET: C#-keyword parameter names on non-aggregate callables", () => {

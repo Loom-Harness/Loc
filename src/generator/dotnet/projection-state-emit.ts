@@ -5,6 +5,7 @@ import { lines } from "../../util/code-builder.js";
 import { plural, snake } from "../../util/naming.js";
 import { DOMAIN_NAMES } from "../_symbols/plan.js";
 import { csIdValueClrType } from "./dto-mapping.js";
+import { ROLE_ROOT } from "./layout.js";
 import { renderCsType } from "./render-expr.js";
 
 const N = DOMAIN_NAMES.csharp;
@@ -60,11 +61,11 @@ export function emitProjectionRowPersistence(
 ): void {
   for (const proj of projections) {
     out.set(
-      `Infrastructure/Persistence/Projections/${projectionRowClass(proj)}.cs`,
+      `${ROLE_ROOT.Infrastructure}/Persistence/Projections/${projectionRowClass(proj)}.cs`,
       renderProjectionRowEntity(proj, ns),
     );
     out.set(
-      `Infrastructure/Persistence/Configurations/${projectionRowClass(proj)}Configuration.cs`,
+      `${ROLE_ROOT.Infrastructure}/Persistence/Configurations/${projectionRowClass(proj)}Configuration.cs`,
       renderProjectionRowConfiguration(proj, ns, resolveProjectionSchema(proj)),
     );
   }
@@ -98,11 +99,11 @@ export function renderProjectionRowEntity(proj: ProjectionIR, ns: string): strin
     lines(
       "// Auto-generated.",
       "using System;",
-      `using ${ns}.Domain.Ids;`,
-      `using ${ns}.Domain.ValueObjects;`,
-      `using ${ns}.Domain.Enums;`,
+      `using ${ns}.${ROLE_ROOT.Domain}.Ids;`,
+      `using ${ns}.${ROLE_ROOT.Domain}.ValueObjects;`,
+      `using ${ns}.${ROLE_ROOT.Domain}.Enums;`,
       "",
-      `namespace ${ns}.Infrastructure.Persistence.Projections;`,
+      `namespace ${ns}.${ROLE_ROOT.Infrastructure}.Persistence.Projections;`,
       "",
       `public sealed class ${projectionRowClass(proj)}`,
       "{",
@@ -164,12 +165,12 @@ function renderProjectionRowConfiguration(proj: ProjectionIR, ns: string, schema
       "// Auto-generated.",
       "using Microsoft.EntityFrameworkCore;",
       "using Microsoft.EntityFrameworkCore.Metadata.Builders;",
-      `using ${ns}.Domain.Ids;`,
-      `using ${ns}.Domain.ValueObjects;`,
-      `using ${ns}.Domain.Enums;`,
-      `using ${ns}.Infrastructure.Persistence.Projections;`,
+      `using ${ns}.${ROLE_ROOT.Domain}.Ids;`,
+      `using ${ns}.${ROLE_ROOT.Domain}.ValueObjects;`,
+      `using ${ns}.${ROLE_ROOT.Domain}.Enums;`,
+      `using ${ns}.${ROLE_ROOT.Infrastructure}.Persistence.Projections;`,
       "",
-      `namespace ${ns}.Infrastructure.Persistence.Configurations;`,
+      `namespace ${ns}.${ROLE_ROOT.Infrastructure}.Persistence.Configurations;`,
       "",
       `public sealed class ${cls}Configuration : IEntityTypeConfiguration<${cls}>`,
       "{",

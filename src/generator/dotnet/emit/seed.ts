@@ -40,6 +40,7 @@ import {
 import { renderSeedRowInsert } from "../../sql-pg.js";
 import { csCalendarDateParseExact } from "../codec-spelling.js";
 import { CS, CS_NAME, CS_PERSISTENCE_USINGS } from "../cs-symbols.js";
+import { ROLE_ROOT } from "../layout.js";
 import { renderCsExpr } from "../render-expr.js";
 
 export function emitDotnetSeeds(
@@ -87,7 +88,7 @@ export function emitDotnetSeeds(
   if (callLines.length === 0) return;
 
   out.set(
-    "Infrastructure/Persistence/Seed.cs",
+    `${ROLE_ROOT.Infrastructure}/Persistence/Seed.cs`,
     renderSeedFile(ns, fnBlocks, callLines, [...usedAggs].sort(), ctx, dapper),
   );
 }
@@ -237,10 +238,10 @@ function renderSeedFile(
     // AppDbContext's `Database.ExecuteSqlRawAsync`.
     CS_PERSISTENCE_USINGS,
     "using Microsoft.Extensions.DependencyInjection;",
-    usesVo && `using ${ns}.Domain.ValueObjects;`,
-    usesEnum && `using ${ns}.Domain.Enums;`,
+    usesVo && `using ${ns}.${ROLE_ROOT.Domain}.ValueObjects;`,
+    usesEnum && `using ${ns}.${ROLE_ROOT.Domain}.Enums;`,
     // Each seeded aggregate's class + I<Agg>Repository share this namespace.
-    ...aggs.map((a) => `using ${ns}.Domain.${plural(a)};`),
+    ...aggs.map((a) => `using ${ns}.${ROLE_ROOT.Domain}.${plural(a)};`),
   );
 
   const dbType = dapper ? CS.NpgsqlDataSource : "AppDbContext";
@@ -306,7 +307,7 @@ function renderSeedFile(
       "// Auto-generated.  Do not edit by hand.",
       usings,
       "",
-      `namespace ${ns}.Infrastructure.Persistence;`,
+      `namespace ${ns}.${ROLE_ROOT.Infrastructure}.Persistence;`,
       "",
       "/// <summary>First-boot seed data (database-seeding.md).  Ship-once per",
       `/// dataset via the ${RUNTIME_TABLES.seed} marker; re-runs are`,

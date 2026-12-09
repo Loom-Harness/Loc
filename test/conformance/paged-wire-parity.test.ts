@@ -19,6 +19,7 @@
 import { describe, expect, it } from "vitest";
 import { genericShape } from "../../src/ir/stdlib/generics.js";
 import { lowerFirst } from "../../src/util/naming.js";
+import { dotnetFile } from "../_helpers/dotnet-layout.js";
 import { generateBackendFiles, generateSystemFiles } from "../_helpers/generate.js";
 import { nodeFile } from "../_helpers/node-layout.js";
 
@@ -70,7 +71,7 @@ async function honoKeys(): Promise<string[]> {
  *  JSON wire form (System.Text.Json camelCases record properties). */
 async function dotnetKeys(): Promise<string[]> {
   const files = await generateBackendFiles(CONTEXT, "dotnet");
-  const common = files.get("Domain/Common/DomainException.cs")!;
+  const common = dotnetFile(files, "Domain/Common/DomainException.cs")!;
   const params = common.match(/record Paged<T>\(([^)]*)\)/)![1]!;
   return params.split(",").map((p) => lowerFirst(p.trim().split(/\s+/).pop()!));
 }

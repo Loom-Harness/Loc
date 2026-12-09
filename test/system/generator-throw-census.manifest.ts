@@ -623,6 +623,26 @@ export const CLASSIFICATIONS: Record<string, ThrowClassification> = {
     note: "A unit-test statement outside let/expression/call/expect/expect-throws — refused since #3133 (the test-tier statement vocabulary).",
   },
 
+  "src/generator/dotnet/layout.ts#contextOfPlural": {
+    invariant:
+      "A role path under `Domain/<Plural>/` or `Application/<Plural>/` is written only by an aggregate's emission, inside its context's `within` scope or for a hosted aggregate whose plural the layout indexes. (src/generator/dotnet/index.ts out.within)",
+  },
+  "src/generator/dotnet/layout.ts#ownedContext": {
+    invariant:
+      "Criteria and domain services are emitted per hosted context inside its `within` scope; a criterion emitted over the merged context is found by name in the context declaring it. (src/generator/dotnet/index.ts out.within)",
+  },
+  "src/generator/dotnet/layout.ts#place": {
+    invariant:
+      "A repository is emitted per hosted aggregate inside its context's `within` scope, or named `<Aggregate>Repository` for a hosted aggregate. (src/generator/dotnet/index.ts emitAggregate)",
+  },
+  "src/generator/dotnet/layout.ts#place$2": {
+    invariant:
+      "Every role path the .NET emitters write is one of the role folders `place` lists; a new folder is added there with its emitter. (src/generator/dotnet/layout.ts ROLE)",
+  },
+  "src/generator/dotnet/layout.ts#relocate": {
+    invariant:
+      "Two units landing on one path is a placement bug in this module (two role paths mapped to one project folder), never a property of valid input. (src/generator/dotnet/layout.ts place)",
+  },
   "src/generator/dotnet/query-projection-emit.ts#dapperAggregationWhere": {
     invariant:
       "An aggregation projection `where` outside the Dapper SQL subset. Every shape the target-neutral predicate oracle admits renders here: test/system/predicate-position-census.test.ts measures each position × adapter × shape and fails on a crash.",

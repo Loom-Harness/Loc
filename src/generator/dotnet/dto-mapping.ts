@@ -37,6 +37,7 @@ import {
 } from "./codec-spelling.js";
 import { CS, CS_NAME } from "./cs-symbols.js";
 import { csProvSibling, PROVENANCED_CS_RECORD } from "./emit/provenance.js";
+import { ROLE_ROOT } from "./layout.js";
 import { CS_NUMERIC } from "./numeric-codec.js";
 import { renderCsExpr } from "./render-expr.js";
 import { csMoneyRangeMessage } from "./wire-policy-cs.js";
@@ -434,7 +435,7 @@ function wireParseGuard(
 ): string {
   const outVar = `__wp_${expr.replace(/[^A-Za-z0-9]/g, "_")}`;
   const make = (message: string, reason: "money-grammar" | "money-range" | "rule"): string =>
-    `new global::${site.ns}.Domain.Common.WireFormatException(` +
+    `new global::${site.ns}.${ROLE_ROOT.Domain}.Common.WireFormatException(` +
     `${JSON.stringify(site.pointer)}, ${message}, ${JSON.stringify(fieldCode(reason))}` +
     (reason === "rule"
       ? ")"
@@ -452,7 +453,7 @@ function wireParseGuard(
   // A money value that passed the grammar but still would not parse overflowed
   // `decimal` itself: that is the RANGE refusal, not a format one.
   const otherwise = postParse
-    ? `throw (global::${site.ns}.Domain.Common.WireFormatException.IsMoneyGrammar(${expr})\n                    ? ${make(`$"${postParse.message}: \\"{${expr}}\\""`, "money-range")}\n                    : ${make(grammarMessage, formatReason)})`
+    ? `throw (global::${site.ns}.${ROLE_ROOT.Domain}.Common.WireFormatException.IsMoneyGrammar(${expr})\n                    ? ${make(`$"${postParse.message}: \\"{${expr}}\\""`, "money-range")}\n                    : ${make(grammarMessage, formatReason)})`
     : refuse(grammarMessage, formatReason);
   return `${tryParse(outVar)}\n                ? ${ok}\n                : ${otherwise}`;
 }
@@ -538,7 +539,7 @@ export function wireToCommandArgument(
           site,
           "decimal",
           (out) =>
-            `global::${site.ns}.Domain.Common.WireFormatException.IsMoneyGrammar(${expr}) && ` +
+            `global::${site.ns}.${ROLE_ROOT.Domain}.Common.WireFormatException.IsMoneyGrammar(${expr}) && ` +
             `decimal.TryParse(${expr}, ${CS.NumberStyles}.AllowLeadingSign | ${CS.NumberStyles}.AllowDecimalPoint, ` +
             `${CS.CultureInfo}.InvariantCulture, out var ${out})`,
           "money-grammar",

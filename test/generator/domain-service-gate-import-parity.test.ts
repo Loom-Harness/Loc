@@ -10,7 +10,7 @@
 //
 //   | backend | call rendered            | import needed                                |
 //   |---------|--------------------------|----------------------------------------------|
-//   | dotnet  | `Rules.Fee(...)`         | `using D.Domain.Services;`                   |
+//   | dotnet  | `Rules.Fee(...)`         | `using D.Ord.Domain.Services;`                   |
 //   | node    | `Rules.fee(...)`         | `import { Rules } from "../host/services"`   |
 //   | java    | `Rules.fee(...)`         | `import com.loom.d.ord.domain.Rules;`        |
 //   | python  | `fee(...)`               | `from app.domain.services.rules import fee`  |
@@ -29,6 +29,7 @@
 // same modules and have the same shape — are collected with them.
 
 import { describe, expect, it } from "vitest";
+import { dotnetPaths } from "../_helpers/dotnet-layout.js";
 import { generateSystemFilesPyRoles as generateSystemFiles } from "../_helpers/generate.js";
 import { platformSource } from "../fixtures/corpus/backends.js";
 
@@ -68,7 +69,7 @@ system C7 {
 `;
 
 function bySuffix(files: Map<string, string>, suffix: string): string {
-  const key = [...files.keys()].find((k) => k.endsWith(suffix));
+  const key = dotnetPaths(files, suffix)[0];
   if (!key) throw new Error(`no generated file ending in ${suffix}`);
   return files.get(key)!;
 }
@@ -82,7 +83,7 @@ const QUALIFIED_BY_IMPORT = [
     platform: "dotnet",
     file: "Application/Orders/Commands/DestroyOrderHandler.cs",
     call: "Rules.Fee(",
-    requiredImport: "using D.Domain.Services;",
+    requiredImport: "using D.Ord.Domain.Services;",
   },
   {
     platform: "node",

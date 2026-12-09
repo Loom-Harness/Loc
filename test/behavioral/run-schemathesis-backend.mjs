@@ -146,10 +146,8 @@ const BACKENDS = {
     find: (genDir) =>
       soleDir(
         genDir,
-        walk(genDir, (p) => p.endsWith(".csproj") && !p.endsWith("Tests.csproj")).map((p) =>
-          dirname(p),
-        ),
-        (d) => existsSync(join(d, "Program.cs")),
+        walk(genDir, (p) => p.endsWith(".slnx")).map((p) => dirname(p)),
+        () => true,
         "dotnet",
       ),
     prepare: (deplDir) => execFileSync("dotnet", ["restore"], { cwd: deplDir, stdio: "pipe" }),
@@ -163,7 +161,7 @@ const BACKENDS = {
       return `postgresql://${kv.Username}:${kv.Password}@${kv.Host}:${kv.Port ?? 5432}/${kv.Database}`;
     },
     spawn: (deplDir, port) =>
-      spawn("dotnet", ["run", "--no-restore", "--no-launch-profile"], {
+      spawn("dotnet", ["run", "--project", "Host/Host.csproj", "--no-restore", "--no-launch-profile"], {
         cwd: deplDir,
         stdio: "pipe",
         detached: true,

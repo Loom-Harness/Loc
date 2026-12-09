@@ -8,6 +8,7 @@
 // the emitted vendor clients is each backend's build-gate job (4.6-email-b).
 
 import { describe, expect, it } from "vitest";
+import { dotnetFile } from "../_helpers/dotnet-layout.js";
 import { generateSystemFiles } from "../_helpers/generate.js";
 import { platformSource } from "../fixtures/corpus/backends.js";
 
@@ -93,7 +94,7 @@ describe("mailer resource — cross-backend emission", () => {
 
   it("dotnet csproj carries MailKit + suppresses its transitive NU1902 advisory", async () => {
     const files = await generateSystemFiles(src("dotnet", "smtp"));
-    const csproj = find(files, /\.csproj$/)!;
+    const csproj = dotnetFile(files, "x.csproj")!;
     expect(csproj).toMatch(/<PackageReference Include="MailKit" Version="[\d.]+" \/>/);
     // The suppress keeps `dotnet build /warnaserror` (NuGet audit → NU1902)
     // green against MailKit/MimeKit's moderate BouncyCastle advisory.
@@ -107,7 +108,7 @@ describe("mailer resource — cross-backend emission", () => {
 
   it("dotnet csproj pins the patched System.Security.Cryptography.Pkcs over MailKit's transitive", async () => {
     const files = await generateSystemFiles(src("dotnet", "smtp"));
-    const csproj = find(files, /\.csproj$/)!;
+    const csproj = dotnetFile(files, "x.csproj")!;
     // MailKit → MimeKit resolves Pkcs 8.0.0 (GHSA-2fmv-rv2c-59x7 moderate,
     // GHSA-846f-f764-76mx high → NU1902/NU1903 under /warnaserror); 8.0.2 is
     // the lowest patched release, so it is pinned, never suppressed.
@@ -131,7 +132,7 @@ system Sys {
   deployable d { platform: dotnet, contexts: [Sales], dataSources: [salesState], serves: A, port: 4000 }
 }`,
     );
-    const csproj = find(files, /\.csproj$/)!;
+    const csproj = dotnetFile(files, "x.csproj")!;
     expect(csproj).not.toMatch(/NuGetAuditSuppress/);
     expect(csproj).not.toMatch(/System\.Security\.Cryptography\.Pkcs/);
   });

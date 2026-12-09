@@ -161,7 +161,7 @@ const BAD_MONEY_STRING: Record<Platform, Seam[]> = {
     {
       why: "typed WireFormatException with a JSON pointer",
       shape:
-        /new global::Api1\.Domain\.Common\.WireFormatException\("\/price", \$"Invalid decimal: \\"\{request\.Price\}\\"", "field\.money-grammar", new System\.Collections\.Generic\.Dictionary<string, object\?> \{ \["value"\] = request\.Price \}\)/,
+        /new global::Api1\.Kernel\.WireFormatException\("\/price", \$"Invalid decimal: \\"\{request\.Price\}\\"", "field\.money-grammar", new System\.Collections\.Generic\.Dictionary<string, object\?> \{ \["value"\] = request\.Price \}\)/,
       file: /Controller\.cs$/,
     },
     // A nested value object's money is a separate emission path and was the
@@ -478,7 +478,7 @@ const INT32_OVERFLOW: Record<Platform, Seam[]> = {
     },
     {
       why: "the converter is registered on the controllers",
-      shape: /new Api1\.Serialization\.Int32RangeJsonConverter\(\)/,
+      shape: /new Api1\.Platform\.Serialization\.Int32RangeJsonConverter\(\)/,
       file: /Program\.cs$/,
     },
     {

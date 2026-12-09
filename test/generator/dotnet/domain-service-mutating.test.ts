@@ -9,6 +9,7 @@
 // a newly-created aggregate.
 
 import { describe, expect, it } from "vitest";
+import { dotnetFile } from "../../_helpers/dotnet-layout.js";
 import { generateBackendFiles } from "../../_helpers/generate.js";
 
 const SRC = `
@@ -42,7 +43,8 @@ const SRC = `
 
 describe(".NET generator — mutating-tier domainService (domain-services.md rev. 4)", () => {
   it("calls the static service and saves the mutated args inside the transaction", async () => {
-    const handler = (await generateBackendFiles(SRC, "dotnet")).get(
+    const handler = dotnetFile(
+      await generateBackendFiles(SRC, "dotnet"),
       "Application/Workflows/MoveMoneyHandler.cs",
     )!;
     expect(handler).toBeDefined();

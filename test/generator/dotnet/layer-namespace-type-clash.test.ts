@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { layerClashAliases } from "../../../src/generator/dotnet/bcl-collision.js";
 import type { BoundedContextIR } from "../../../src/ir/types/loom-ir.js";
+import { dotnetFile } from "../../_helpers/dotnet-layout.js";
 import { generateSystemFiles } from "../../_helpers/generate.js";
 
 // ---------------------------------------------------------------------------
@@ -48,31 +49,32 @@ system S {
 }
 `;
 
-const APP_ALIAS = "using Application = global::Shop.Domain.Applications.Application;";
-const APP_ID_ALIAS = "using ApplicationId = global::Shop.Domain.Ids.ApplicationId;";
+const APP_ALIAS = "using Application = global::Shop.Orders.Domain.Applications.Application;";
+const APP_ID_ALIAS = "using ApplicationId = global::Shop.Orders.Contracts.ApplicationId;";
 
 describe("dotnet — a domain type named like a layer namespace (CS0118/CS0104)", () => {
   it("aliases the type inside every other namespace that names it", async () => {
     const files = await generateSystemFiles(systemSource("Application"));
-    const repo = files.get("shop/Infrastructure/Repositories/ApplicationRepository.cs")!;
+    const repo = dotnetFile(files, "shop/Infrastructure/Repositories/ApplicationRepository.cs")!;
     expect(repo).toContain(
-      `namespace Shop.Infrastructure.Repositories; ${APP_ALIAS} ${APP_ID_ALIAS}\n`,
+      `namespace Shop.Orders.Infrastructure.Repositories; ${APP_ALIAS} ${APP_ID_ALIAS}\n`,
     );
     // The type's own namespace declares it — an alias there is CS0576.
-    const entity = files.get("shop/Domain/Applications/Application.cs")!;
-    expect(entity).toContain(`namespace Shop.Domain.Applications; ${APP_ID_ALIAS}\n`);
+    const entity = dotnetFile(files, "shop/Domain/Applications/Application.cs")!;
+    expect(entity).toContain(`namespace Shop.Orders.Domain.Applications; ${APP_ID_ALIAS}\n`);
     expect(entity).not.toContain(APP_ALIAS);
     // No generated line moves — the alias rides on the namespace line.
     const plain = await generateSystemFiles(systemSource("Applicant"));
     expect(repo.split("\n").length).toBe(
-      plain.get("shop/Infrastructure/Repositories/ApplicantRepository.cs")!.split("\n").length,
+      dotnetFile(plain, "shop/Infrastructure/Repositories/ApplicantRepository.cs")!.split("\n")
+        .length,
     );
   });
 
   it("a type named like the Domain layer is aliased too", async () => {
     const files = await generateSystemFiles(systemSource("Domain"));
-    expect(files.get("shop/Infrastructure/Repositories/DomainRepository.cs")).toContain(
-      "using Domain = global::Shop.Domain.Domains.Domain;",
+    expect(dotnetFile(files, "shop/Infrastructure/Repositories/DomainRepository.cs")).toContain(
+      "using Domain = global::Shop.Orders.Domain.Domains.Domain;",
     );
   });
 

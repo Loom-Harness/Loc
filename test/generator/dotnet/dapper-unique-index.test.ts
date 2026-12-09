@@ -10,6 +10,10 @@
 // index the EF migration creates, by the same name, after its table.
 
 import { describe, expect, it } from "vitest";
+
+/** The migration files of deployable `d`: per-context chains and the host's. */
+const MIGRATIONS = /^d\/(?:[^/]+\/Infrastructure|Host)\/Migrations\//;
+
 import { generateSystemFiles } from "../../_helpers/generate.js";
 
 const SOURCE = (persistence: string) => `
@@ -61,7 +65,7 @@ system UqSys {
 /** The Dapper Initial migration's SQL, verbatim-literal escaping undone. */
 async function dapperInitialSql(): Promise<string> {
   const files = [...(await generateSystemFiles(SOURCE("dapper"))).entries()].filter(
-    ([p]) => p.startsWith("d/Migrations/") && p.endsWith("_Initial.cs"),
+    ([p]) => MIGRATIONS.test(p) && p.endsWith("_Initial.cs"),
   );
   expect(files.length, "one Dapper Initial migration").toBe(1);
   return files[0]![1].replace(/""/g, '"');
@@ -123,7 +127,7 @@ describe("Dapper: unique (…) emits a DB unique index", () => {
   it("emits the same unique indexes as the EF migration (one shared derivation)", async () => {
     const dapper = await dapperInitialSql();
     const ef = [...(await generateSystemFiles(SOURCE("efcore"))).entries()]
-      .filter(([p]) => p.startsWith("d/Migrations/") && p.endsWith(".cs"))
+      .filter(([p]) => MIGRATIONS.test(p) && p.endsWith(".cs"))
       .map(([, c]) => c)
       .join("\n");
     const efIdx = uniqueIndexes(ef);

@@ -14,6 +14,11 @@
 //   - the connection's `search_path` names the schemas the tables land in.
 
 import { describe, expect, it } from "vitest";
+import { dotnetFile, dotnetHas } from "../../_helpers/dotnet-layout.js";
+
+/** The migration files of deployable `d`: per-context chains and the host's. */
+const MIGRATIONS = /^d\/(?:[^/]+\/Infrastructure|Host)\/Migrations\//;
+
 import { generateEvolvedSystemFiles, generateSystemFiles } from "../../_helpers/generate.js";
 
 const SOURCE = (persistence: string) => `
@@ -51,11 +56,13 @@ const unverb = (s: string) => s.replace(/""/g, '"');
 describe("Dapper: the migration chain, emitted", () => {
   it("emits a versioned migration class per generation and a runner in place of the bootstrap", async () => {
     const files = await generateSystemFiles(SOURCE("dapper"));
-    const migrations = [...files.keys()].filter((p) => p.startsWith("d/Migrations/"));
-    expect(migrations).toEqual(["d/Migrations/contexts/Orders/20260101000000_Orders_Initial.cs"]);
+    const migrations = [...files.keys()].filter((p) => MIGRATIONS.test(p));
+    expect(migrations).toEqual([
+      "d/Orders/Infrastructure/Migrations/20260101000000_Orders_Initial.cs",
+    ]);
     const initial = files.get(migrations[0]!)!;
     expect(initial).toContain(
-      "public sealed class M20260101000000_Orders_Initial : global::D.Infrastructure.Persistence.SchemaMigration",
+      "public sealed class M20260101000000_Orders_Initial : global::D.Platform.Persistence.SchemaMigration",
     );
     expect(initial).toContain('public override string Id => "20260101000000_Orders_Initial";');
     // It belongs to context Orders' chain, whose history the runner keeps apart.
@@ -64,7 +71,7 @@ describe("Dapper: the migration chain, emitted", () => {
     // carries no table list and the runner never adopts existing tables.
     expect(initial).not.toContain("CreatesTables");
 
-    const runner = files.get("d/Infrastructure/Persistence/DbSchema.cs")!;
+    const runner = dotnetFile(files, "d/Infrastructure/Persistence/DbSchema.cs")!;
     expect(runner).not.toContain("CREATE TABLE IF NOT EXISTS orders");
     // One history per chain, in the chain's schema.
     expect(runner).toContain('("context:Orders", "orders"),');
@@ -78,7 +85,7 @@ describe("Dapper: the migration chain, emitted", () => {
     expect(runner).not.toContain("CreatesTables");
     expect(runner).not.toContain("SET SCHEMA");
 
-    const program = files.get("d/Program.cs")!;
+    const program = dotnetFile(files, "d/Program.cs")!;
     expect(program).toContain('SearchPath = "public,orders"');
     expect(program).toMatch(
       /DbSchema\.EnsureAsync\(\s*app\.Services\.GetRequiredService<NpgsqlDataSource>\(\),/,
@@ -89,8 +96,11 @@ describe("Dapper: the migration chain, emitted", () => {
 
   it("leaves the EF adapter's output alone — still EF migrations, no runner", async () => {
     const files = await generateSystemFiles(SOURCE("efcore"));
-    expect(files.has("d/Infrastructure/Persistence/DbSchema.cs")).toBe(false);
-    const ef = files.get("d/Migrations/contexts/Orders/20260101000000_Orders_Initial.cs")!;
+    expect(dotnetHas(files, "d/Infrastructure/Persistence/DbSchema.cs")).toBe(false);
+    const ef = dotnetFile(
+      files,
+      "d/Orders/Infrastructure/Migrations/20260101000000_Orders_Initial.cs",
+    )!;
     expect(ef).toContain("migrationBuilder.Sql(");
     expect(unverb(ef)).toContain('"total_amount"');
   });
@@ -104,7 +114,7 @@ describe("Dapper: the migration chain, emitted", () => {
     const after = before.replace("code: string\n", 'code: string\n        note: string = ""\n');
     expect(after).not.toBe(before);
     const files = await generateEvolvedSystemFiles([before, after]);
-    const migrations = [...files.keys()].filter((p) => p.startsWith("d/Migrations/")).sort();
+    const migrations = [...files.keys()].filter((p) => MIGRATIONS.test(p)).sort();
     expect(migrations).toHaveLength(2);
     const initial = unverb(files.get(migrations[0]!)!);
     const gen1 = unverb(files.get(migrations[1]!)!);

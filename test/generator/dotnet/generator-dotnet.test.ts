@@ -5,6 +5,7 @@ import { NodeFileSystem } from "langium/node";
 import { describe, expect, it } from "vitest";
 import { createDddServices } from "../../../src/language/ddd-module.js";
 import type { Model } from "../../../src/language/generated/ast.js";
+import { dotnetFile, dotnetHas, dotnetPaths } from "../../_helpers/dotnet-layout.js";
 import {
   generateBackendFiles,
   generateBackendFromFile,
@@ -37,46 +38,55 @@ function salesFiles(options: { emitTrace?: boolean } = {}): Promise<Map<string, 
 describe(".NET generator", () => {
   it("emits the expected file set for sales.ddd", async () => {
     const files = await salesFiles();
-    const keys = [...files.keys()];
-    expect(keys).toContain("Domain/Ids/OrderId.cs");
-    expect(keys).toContain("Domain/Orders/Order.cs");
-    expect(keys).toContain("Domain/Orders/OrderLine.cs");
-    expect(keys).toContain("Domain/Orders/IOrderRepository.cs");
-    expect(keys).toContain("Domain/ValueObjects/Money.cs");
-    expect(keys).toContain("Domain/Enums/OrderStatus.cs");
-    expect(keys).toContain("Domain/Events/OrderConfirmed.cs");
-    expect(keys).toContain("Infrastructure/Persistence/AppDbContext.cs");
-    expect(keys).toContain("Infrastructure/Persistence/Configurations/OrderConfiguration.cs");
-    expect(keys).toContain("Infrastructure/Repositories/OrderRepository.cs");
-    expect(keys).toContain("Application/Orders/Commands/ConfirmCommand.cs");
-    expect(keys).toContain("Application/Orders/Commands/ConfirmHandler.cs");
-    expect(keys).toContain("Application/Orders/Queries/GetOrderByIdQuery.cs");
-    expect(keys).toContain("Api/OrdersController.cs");
-    expect(keys).toContain("Program.cs");
-    expect(keys).toContain("Sales.csproj");
+    const _keys = [...files.keys()];
+    expect(dotnetHas(files, "Domain/Ids/OrderId.cs")).toBe(true);
+    expect(dotnetHas(files, "Domain/Orders/Order.cs")).toBe(true);
+    expect(dotnetHas(files, "Domain/Orders/OrderLine.cs")).toBe(true);
+    expect(dotnetHas(files, "Domain/Orders/IOrderRepository.cs")).toBe(true);
+    expect(dotnetHas(files, "Domain/ValueObjects/Money.cs")).toBe(true);
+    expect(dotnetHas(files, "Domain/Enums/OrderStatus.cs")).toBe(true);
+    expect(dotnetHas(files, "Domain/Events/OrderConfirmed.cs")).toBe(true);
+    expect(files.has("Sales/Infrastructure/SalesDbContext.cs")).toBe(true);
+    expect(
+      dotnetHas(files, "Infrastructure/Persistence/Configurations/OrderConfiguration.cs"),
+    ).toBe(true);
+    expect(dotnetHas(files, "Infrastructure/Repositories/OrderRepository.cs")).toBe(true);
+    expect(dotnetHas(files, "Application/Orders/Commands/ConfirmCommand.cs")).toBe(true);
+    expect(dotnetHas(files, "Application/Orders/Commands/ConfirmHandler.cs")).toBe(true);
+    expect(dotnetHas(files, "Application/Orders/Queries/GetOrderByIdQuery.cs")).toBe(true);
+    expect(dotnetHas(files, "Api/OrdersController.cs")).toBe(true);
+    expect(files.has("Host/Program.cs")).toBe(true);
+    expect(files.has("Host/Host.csproj")).toBe(true);
+    expect(files.has("Sales.slnx")).toBe(true);
   });
 
   it("adds per-file `using` directives only where the namespace is actually used", async () => {
     const files = await salesFiles();
     // DomainExceptionFilter uses Activity.Current; needs System.Diagnostics.
-    const filter = files.get("Api/DomainExceptionFilter.cs")!;
+    const filter = dotnetFile(files, "Api/DomainExceptionFilter.cs")!;
     expect(filter).toMatch(/^using System\.Diagnostics;/m);
     // No file that doesn't reference Activity / Match / IsolationLevel
     // should drag those namespaces in — they expose common names
     // (Activity, Match, Group) that would shadow user domain types if
     // imported globally.
-    const order = files.get("Domain/Orders/Order.cs")!;
+    const order = dotnetFile(files, "Domain/Orders/Order.cs")!;
     expect(order).not.toMatch(/^using System\.Diagnostics;/m);
     expect(order).not.toMatch(/^using System\.Text\.RegularExpressions;/m);
     // No project-wide GlobalUsings.cs — every namespace import is
     // per-file so a user's `Activity` / `Match` aggregate doesn't
     // collide with framework types.
-    expect([...files.keys()]).not.toContain("GlobalUsings.cs");
+    for (const [p, text] of files) {
+      if (!p.endsWith("GlobalUsings.cs")) continue;
+      // Only type aliases: a namespace-wide `global using` would collide with
+      // a user's `Activity` / `Match` aggregate.
+      for (const line of text.split("\n").filter((l) => l.startsWith("global using")))
+        expect(line, p).toMatch(/^global using \w+ = /);
+    }
   });
 
   it("emits catalog-driven Prometheus metrics + /metrics wiring (M-T7.1)", async () => {
     const files = await salesFiles();
-    const metrics = files.get("Observability/HttpMetrics.cs")!;
+    const metrics = dotnetFile(files, "Observability/HttpMetrics.cs")!;
     expect(metrics).toBeDefined();
     // Catalog names/labels from the neutral src/generator/_obs/metrics.ts.
     expect(metrics).toContain('"http_requests_total"');
@@ -86,19 +96,19 @@ describe(".NET generator", () => {
       "public static void Record(string method, string route, int status, double durationMs)",
     );
     // Program.cs exposes /metrics via prometheus-net and references the pkg.
-    const program = files.get("Program.cs")!;
+    const program = dotnetFile(files, "Program.cs")!;
     expect(program).toContain("app.MapMetrics();");
     expect(program).toMatch(/^using Prometheus;/m);
-    expect(files.get("Sales.csproj")!).toContain('Include="prometheus-net.AspNetCore"');
+    expect(dotnetFile(files, "Sales.csproj")!).toContain('Include="prometheus-net.AspNetCore"');
     // Recorded at the request_end seam in the request-logging middleware.
-    const mw = files.get("Middleware/RequestLoggingMiddleware.cs")!;
+    const mw = dotnetFile(files, "Middleware/RequestLoggingMiddleware.cs")!;
     expect(mw).toContain("Observability.HttpMetrics.Record(");
     expect(mw).toContain("RoutePattern.RawText");
   });
 
   it("renders Order with idiomatic C#", async () => {
     const files = await salesFiles();
-    const order = files.get("Domain/Orders/Order.cs")!;
+    const order = dotnetFile(files, "Domain/Orders/Order.cs")!;
     expect(order).toMatch(/public sealed class Order/);
     expect(order).toMatch(/public OrderId Id { get; private set; }/);
     expect(order).toMatch(/public void Confirm\(\)/);
@@ -109,23 +119,23 @@ describe(".NET generator", () => {
 
   it("emits xUnit test class + test project when `test` blocks are declared", async () => {
     const files = await salesFiles();
-    const tests = files.get("Tests/Sales.Tests/Orders/OrderTests.cs")!;
+    const tests = dotnetFile(files, "Tests/Sales.Tests/Orders/OrderTests.cs")!;
     expect(tests).toMatch(/using Xunit;/);
     expect(tests).toMatch(/\[Fact\(DisplayName = "money literal builds"\)\]/);
     // sales.ddd's only `toThrow()` is `Product.create` against the
     // `price.amount >= money("0")` invariant: an aggregate invariant is not a
     // value-object invariant, so xUnit gets `Assert.ThrowsAny<Exception>`.
-    const productTests = files.get("Tests/Sales.Tests/Products/ProductTests.cs")!;
+    const productTests = dotnetFile(files, "Tests/Sales.Tests/Products/ProductTests.cs")!;
     expect(productTests).toMatch(/Assert\.ThrowsAny<Exception>/);
-    const testCsproj = files.get("Tests/Sales.Tests/Sales.Tests.csproj")!;
+    const testCsproj = dotnetFile(files, "Tests/Sales.Tests/Sales.Tests.csproj")!;
     expect(testCsproj).toMatch(/Microsoft\.NET\.Test\.Sdk/);
     expect(testCsproj).toMatch(/<PackageReference Include="xunit"/);
-    expect(testCsproj).toMatch(/<ProjectReference Include="\.\.\/\.\.\/Sales\.csproj" \/>/);
+    expect(testCsproj).toMatch(/<ProjectReference Include="\.\.\/\.\.\/Host\/Host\.csproj" \/>/);
   });
 
   it("emits Dockerfile + .dockerignore", async () => {
     const files = await salesFiles();
-    const dockerfile = files.get("Dockerfile")!;
+    const dockerfile = dotnetFile(files, "Dockerfile")!;
     expect(dockerfile).toMatch(/FROM mcr\.microsoft\.com\/dotnet\/sdk:10\.0 AS build/);
     expect(dockerfile).toMatch(/FROM mcr\.microsoft\.com\/dotnet\/aspnet:10\.0 AS runtime/);
     expect(dockerfile).toMatch(/ENTRYPOINT \["dotnet", "Sales\.dll"\]/);
@@ -135,9 +145,9 @@ describe(".NET generator", () => {
 
   it("wires Swashbuckle so the spec is exposed at the aligned /openapi.json", async () => {
     const files = await salesFiles();
-    const csproj = files.get("Sales.csproj")!;
+    const csproj = dotnetFile(files, "Sales.csproj")!;
     expect(csproj).toMatch(/<PackageReference Include="Swashbuckle\.AspNetCore"/);
-    const program = files.get("Program.cs")!;
+    const program = dotnetFile(files, "Program.cs")!;
     expect(program).toMatch(/AddSwaggerGen/);
     // Doc named "openapi" + RouteTemplate "{documentName}.json" → /openapi.json
     // (aligned with every other backend), not the default /swagger/v1/swagger.json.
@@ -147,7 +157,7 @@ describe(".NET generator", () => {
 
   it("enables CORS + camelCase JSON in Program.cs", async () => {
     const files = await salesFiles();
-    const program = files.get("Program.cs")!;
+    const program = dotnetFile(files, "Program.cs")!;
     expect(program).toMatch(/AddCors/);
     expect(program).toMatch(/UseCors\(\)/);
     expect(program).toMatch(/JsonNamingPolicy\.CamelCase/);
@@ -156,12 +166,12 @@ describe(".NET generator", () => {
   describe("container basics", () => {
     it("Program.cs fails fast on missing connection string", async () => {
       const files = await salesFiles();
-      const program = files.get("Program.cs")!;
+      const program = dotnetFile(files, "Program.cs")!;
       // Connection-string assertion runs BEFORE AddDbContext so a
       // missing value throws at builder time, not on the first
       // request.
       const assertIdx = program.indexOf("Missing connection string 'Default'");
-      const dbIdx = program.indexOf("AddDbContext<AppDbContext>");
+      const dbIdx = program.indexOf("AddDbContext<Sales.Sales.Infrastructure.SalesDbContext>");
       expect(assertIdx).toBeGreaterThan(-1);
       expect(dbIdx).toBeGreaterThan(-1);
       expect(assertIdx).toBeLessThan(dbIdx);
@@ -170,7 +180,7 @@ describe(".NET generator", () => {
 
     it("Program.cs maps GET /ready that pings the DB and returns 503 on miss", async () => {
       const files = await salesFiles();
-      const program = files.get("Program.cs")!;
+      const program = dotnetFile(files, "Program.cs")!;
       expect(program).toMatch(/app\.MapGet\("\/ready"/);
       // Ping uses CanConnectAsync (cheap, no schema lookup).
       expect(program).toMatch(/db\.Database\.CanConnectAsync\(cancellationToken\)/);
@@ -185,7 +195,7 @@ describe(".NET generator", () => {
       // / server_drained land on the structured stream with the same
       // event names Hono and Phoenix emit.
       const files = await salesFiles();
-      const program = files.get("Program.cs")!;
+      const program = dotnetFile(files, "Program.cs")!;
       expect(program).toMatch(/IHostApplicationLifetime/);
       expect(program).toMatch(/ApplicationStarted\.Register/);
       expect(program).toMatch(/ApplicationStopping\.Register/);
@@ -208,11 +218,13 @@ describe(".NET generator", () => {
   describe("request observability", () => {
     it("Program.cs configures structured JSON logging + HTTP request logging", async () => {
       const files = await salesFiles();
-      const program = files.get("Program.cs")!;
+      const program = dotnetFile(files, "Program.cs")!;
       // Envelope JSON formatter for every log line (not stock AddJsonConsole).
-      expect(program).toMatch(/AddConsoleFormatter<global::\w+\.Observability\.JsonLineFormatter/);
+      expect(program).toMatch(
+        /AddConsoleFormatter<global::\w+\.Platform\.Observability\.JsonLineFormatter/,
+      );
       expect(program).not.toMatch(/AddJsonConsole/);
-      expect(files.get("Observability/JsonLineFormatter.cs")).toContain("ConsoleFormatter");
+      expect(dotnetFile(files, "Observability/JsonLineFormatter.cs")).toContain("ConsoleFormatter");
       // Per-request HTTP log: method/path/status/duration.
       expect(program).toMatch(/AddHttpLogging/);
       expect(program).toMatch(/app\.UseHttpLogging\(\)/);
@@ -241,10 +253,10 @@ describe(".NET generator", () => {
     // one cross-backend tooling pivots on).
     it("emits Middleware/RequestLoggingMiddleware.cs with catalog-identity start/end events", async () => {
       const files = await salesFiles();
-      const mw = files.get("Middleware/RequestLoggingMiddleware.cs");
+      const mw = dotnetFile(files, "Middleware/RequestLoggingMiddleware.cs");
       expect(mw, "RequestLoggingMiddleware.cs is emitted").toBeDefined();
       // Namespaced under <ns>.Middleware (parallel to <ns>.Auth).
-      expect(mw!).toMatch(/namespace \w+\.Middleware;/);
+      expect(mw!).toMatch(/namespace \w+\.Platform\.Middleware;/);
       expect(mw!).toMatch(/public sealed class RequestLoggingMiddleware/);
       // Catalog identity preserved by renderDotnetLogCall — same shape
       // every .NET backend emit site uses.
@@ -262,10 +274,14 @@ describe(".NET generator", () => {
 
     it("Program.cs registers RequestLoggingMiddleware before MapControllers + UseHttpLogging", async () => {
       const files = await salesFiles();
-      const program = files.get("Program.cs")!;
+      const program = dotnetFile(files, "Program.cs")!;
       // Stopwatch must cover the full pipeline — mount BEFORE routing.
-      expect(program).toMatch(/app\.UseMiddleware<\w+\.Middleware\.RequestLoggingMiddleware>\(\);/);
-      const ourPos = program.search(/UseMiddleware<\w+\.Middleware\.RequestLoggingMiddleware>/);
+      expect(program).toMatch(
+        /app\.UseMiddleware<\w+\.Platform\.Middleware\.RequestLoggingMiddleware>\(\);/,
+      );
+      const ourPos = program.search(
+        /UseMiddleware<\w+\.Platform\.Middleware\.RequestLoggingMiddleware>/,
+      );
       const httpPos = program.indexOf("app.UseHttpLogging()");
       const mapPos = program.indexOf("app.MapControllers()");
       expect(ourPos).toBeGreaterThan(0);
@@ -275,7 +291,7 @@ describe(".NET generator", () => {
 
     it("DomainExceptionFilter threads the trace id onto the RFC 7807 response", async () => {
       const files = await salesFiles();
-      const filter = files.get("Api/DomainExceptionFilter.cs")!;
+      const filter = dotnetFile(files, "Api/DomainExceptionFilter.cs")!;
       // trace_id pulled off the ambient Activity (set by ASP.NET on
       // every request).  Empty string when no Activity is active.
       expect(filter).toMatch(/var trace_id = Activity\.Current\?\.TraceId\.ToString\(\) \?\? "";/);
@@ -306,7 +322,7 @@ describe(".NET generator", () => {
       // status (validation 422, domain 422 — RS-15, forbidden 403, disallowed 409,
       // not_found 404) — matching Hono/Python so a `jq select(.event==…)`
       // query is the same shape cross-backend.
-      const filter = (await salesFiles()).get("Api/DomainExceptionFilter.cs")!;
+      const filter = dotnetFile(await salesFiles(), "Api/DomainExceptionFilter.cs")!;
       expect(filter).toContain(
         '_log.LogWarning("{Event} message={Message} status={Status}", "forbidden", fe.Message, 403);',
       );
@@ -339,7 +355,7 @@ describe(".NET generator", () => {
         deployable api { platform: dotnet  contexts: [Orders]  dataSources: [st]  serves: SalesApi  port: 8080 }
       }
     `);
-    const controller = files.get("api/Api/SalesApiRoutesController.cs")!;
+    const controller = dotnetFile(files, "api/Api/SalesApiRoutesController.cs")!;
     expect(controller).toContain("GetOrderByCode(");
     // `code` — a required filter. Without [BindRequired] a non-nullable string
     // query param reads as optional, diverging from Hono/Phoenix (which mark it
@@ -355,7 +371,10 @@ describe(".NET generator", () => {
     // index.  `status` is only find-filtered: no migration indexes it
     // (D-INDEX-SUGGEST), so the EF model must not either.
     const files = await salesFiles();
-    const cfg = files.get("Infrastructure/Persistence/Configurations/OrderConfiguration.cs")!;
+    const cfg = dotnetFile(
+      files,
+      "Infrastructure/Persistence/Configurations/OrderConfiguration.cs",
+    )!;
     expect(cfg).toMatch(/builder\.HasIndex\(x => x\.CustomerId\)/);
     expect(cfg).not.toMatch(/builder\.HasIndex\(x => x\.Status\)/);
   });
@@ -385,13 +404,15 @@ describe(".NET generator", () => {
     );
 
     // 1. NONE of the deleted injected apparatus is emitted for the aggregate op.
-    expect(files.has("Application/Orders/Handlers/IConfirmOrderHandler.cs")).toBe(false);
-    expect(files.has("Application/Orders/Handlers/DevStubConfirmOrderHandler.cs")).toBe(false);
+    expect(dotnetHas(files, "Application/Orders/Handlers/IConfirmOrderHandler.cs")).toBe(false);
+    expect(dotnetHas(files, "Application/Orders/Handlers/DevStubConfirmOrderHandler.cs")).toBe(
+      false,
+    );
 
     // 2. The aggregate is `sealed partial`, its op runs preconditions → the
     //    partial hook → invariants, and the hook is declared `private partial`
     //    (a MISSING impl is a compile error, CS8795 — not a silent no-op).
-    const order = files.get("Domain/Orders/Order.cs")!;
+    const order = dotnetFile(files, "Domain/Orders/Order.cs")!;
     expect(order).toMatch(/public sealed partial class Order/);
     expect(order).not.toMatch(/IOrderMutator/);
     expect(order).toMatch(/public void Confirm\(\)/);
@@ -412,7 +433,7 @@ describe(".NET generator", () => {
 
     // 4. The user-owned scaffold-once partial carries the marker + a
     //    compile-forcing implementing shape that throws until filled.
-    const impl = files.get("Domain/Orders/Order.Extern.cs")!;
+    const impl = dotnetFile(files, "Domain/Orders/Order.Extern.cs")!;
     expect(impl).toMatch(/^\/\/ This file is yours/);
     expect(impl).toMatch(/public sealed partial class Order/);
     expect(impl).toMatch(
@@ -421,7 +442,7 @@ describe(".NET generator", () => {
 
     // 5. The auto Mediator handler calls the aggregate method DIRECTLY — no
     //    injected `_user`, no HandleAsync dispatch, no ExternHandlerException.
-    const handler = files.get("Application/Orders/Commands/ConfirmHandler.cs")!;
+    const handler = dotnetFile(files, "Application/Orders/Commands/ConfirmHandler.cs")!;
     expect(handler).toMatch(/aggregate\.Confirm\(\);/);
     expect(handler).not.toMatch(/_user\.HandleAsync/);
     expect(handler).not.toMatch(/IConfirmOrderHandler/);
@@ -429,17 +450,17 @@ describe(".NET generator", () => {
     // 6. No Scrutor scan / boot-verify / package for a system whose only extern
     //    is an aggregate op (Phase 1's extern commandHandler/queryHandler keeps
     //    the scan — this system has none).
-    const program = files.get("Program.cs")!;
+    const program = dotnetFile(files, "Program.cs")!;
     expect(program).not.toMatch(/builder\.Services\.Scan\(s => s/);
     expect(program).not.toMatch(/Missing \[ExternHandler\] for/);
-    const csproj = files.get("App.csproj")!;
+    const csproj = dotnetFile(files, "App.csproj")!;
     expect(csproj).not.toMatch(/<PackageReference Include="Scrutor"/);
   });
 
   describe("extern handler exception envelope", () => {
     it("Domain.Common declares ExternHandlerException with op + agg fields", async () => {
       const files = await salesFiles();
-      const common = files.get("Domain/Common/DomainException.cs")!;
+      const common = dotnetFile(files, "Domain/Common/DomainException.cs")!;
       expect(common).toMatch(/public sealed class ExternHandlerException : Exception/);
       expect(common).toMatch(/public string OpName \{ get; \}/);
       expect(common).toMatch(/public string AggName \{ get; \}/);
@@ -451,7 +472,7 @@ describe(".NET generator", () => {
 
     it("DomainExceptionFilter maps ExternHandlerException to a SANITIZED 500", async () => {
       const files = await salesFiles();
-      const filter = files.get("Api/DomainExceptionFilter.cs")!;
+      const filter = dotnetFile(files, "Api/DomainExceptionFilter.cs")!;
       // ExternHandlerException arm exists and lands on a 500 ProblemDetails.
       expect(filter).toMatch(/context\.Exception is ExternHandlerException xh/);
       // RS-26 — the body is the same sanitized "internal" every other 500 arm
@@ -492,7 +513,7 @@ describe(".NET generator", () => {
 
       // 1. DomainLog is now a shim over the RequestContext logger slice
       // (no AsyncLocal of its own).
-      const log = files.get("Domain/Common/DomainLog.cs")!;
+      const log = dotnetFile(files, "Domain/Common/DomainLog.cs")!;
       expect(log).toMatch(/public static class DomainLog/);
       expect(log).toMatch(/public static ILogger\? Current => RequestContext\.Current\?\.Logger;/);
       expect(log).not.toMatch(/AsyncLocal/);
@@ -501,16 +522,16 @@ describe(".NET generator", () => {
       // 2. The ambient carrier is emitted (trace-only here: a Logger
       // slice, no CurrentUser since this legacy path has no auth) along
       // with the boundary middleware that opens the root frame.
-      const rc = files.get("Domain/Common/RequestContext.cs")!;
+      const rc = dotnetFile(files, "Domain/Common/RequestContext.cs")!;
       expect(rc).toMatch(/public sealed class RequestContext/);
       expect(rc).toMatch(/AsyncLocal<RequestContext\?> _current/);
       expect(rc).toMatch(/public ILogger\? Logger \{ get; set; \}/);
       expect(rc).not.toMatch(/CurrentUser/);
-      expect(files.has("Middleware/RequestContextMiddleware.cs")).toBe(true);
+      expect(dotnetHas(files, "Middleware/RequestContextMiddleware.cs")).toBe(true);
       // The boundary middleware echoes the correlation id on the response and
       // opens a request-wide logging scope binding correlationId + scopeId so
       // every request-bracket log carries them (without touching the catalog).
-      const rcm = files.get("Middleware/RequestContextMiddleware.cs")!;
+      const rcm = dotnetFile(files, "Middleware/RequestContextMiddleware.cs")!;
       expect(rcm).toMatch(/ctx\.Response\.Headers\["X-Correlation-Id"\] = correlationId;/);
       expect(rcm).toMatch(/\["correlationId"\] = correlationId,/);
       expect(rcm).toMatch(/\["scopeId"\] = rootFrame\.ScopeId,/);
@@ -520,7 +541,7 @@ describe(".NET generator", () => {
       // when none is active), binds the logger slice, and surfaces the
       // correlation / scope / parent ids on a logger scope.  Enter restores
       // the previous frame on exit so reentrant Send calls stack cleanly.
-      const behavior = files.get("Application/Common/ExecutionContextBehavior.cs")!;
+      const behavior = dotnetFile(files, "Application/Common/ExecutionContextBehavior.cs")!;
       expect(behavior).toMatch(/IPipelineBehavior<TMessage, TResponse>/);
       expect(behavior).toMatch(/var parent = RequestContext\.Current;/);
       expect(behavior).toMatch(/RequestContext\.OpenChild\(parent\)/);
@@ -530,7 +551,7 @@ describe(".NET generator", () => {
       expect(behavior).toMatch(/\["scopeId"\] = frame\.ScopeId,/);
       expect(behavior).toMatch(/\["parentId"\] = frame\.ParentId,/);
       expect(behavior).toMatch(/\["actorId"\] = frame\.ActorId,/);
-      expect(files.has("Application/Common/DomainLogBehavior.cs")).toBe(false);
+      expect(dotnetHas(files, "Application/Common/DomainLogBehavior.cs")).toBe(false);
 
       // 3b. The carrier exposes the child-frame factory chaining ParentId
       // to the caller's ScopeId.
@@ -539,13 +560,13 @@ describe(".NET generator", () => {
 
       // 4. Program.cs mounts the boundary middleware first and registers
       // the renamed pipeline behaviour.
-      const program = files.get("Program.cs")!;
+      const program = dotnetFile(files, "Program.cs")!;
       expect(program).toMatch(/app\.UseMiddleware<.+\.Middleware\.RequestContextMiddleware>\(\);/);
-      expect(program).toMatch(/typeof\(.+\.Application\.Common\.ExecutionContextBehavior<,>\)/);
+      expect(program).toMatch(/typeof\(.+\.Platform\.Application\.ExecutionContextBehavior<,>\)/);
       expect(program).not.toMatch(/DomainLogBehavior/);
 
       // 5. Aggregate ops get value_computed + precondition_evaluated.
-      const order = files.get("Domain/Orders/Order.cs")!;
+      const order = dotnetFile(files, "Domain/Orders/Order.cs")!;
       // precondition_evaluated — bound temp + trace + conditional throw.
       expect(order).toMatch(/var __pre_\d+_ok = \(/);
       expect(order).toMatch(
@@ -568,20 +589,20 @@ describe(".NET generator", () => {
       // cross-backend observability envelope.  The carrier is just bare — no
       // CurrentUser / Logger slice (those are the auth / --trace layers).
       const files = await salesFiles(); // no emitTrace
-      expect(files.has("Domain/Common/DomainLog.cs")).toBe(false);
-      expect(files.has("Application/Common/ExecutionContextBehavior.cs")).toBe(false);
-      expect(files.has("Application/Common/DomainLogBehavior.cs")).toBe(false);
+      expect(dotnetHas(files, "Domain/Common/DomainLog.cs")).toBe(false);
+      expect(dotnetHas(files, "Application/Common/ExecutionContextBehavior.cs")).toBe(false);
+      expect(dotnetHas(files, "Application/Common/DomainLogBehavior.cs")).toBe(false);
       // Carrier present for scope_id, but bare (no auth / logger slice).
-      const rc = files.get("Domain/Common/RequestContext.cs")!;
+      const rc = dotnetFile(files, "Domain/Common/RequestContext.cs")!;
       expect(rc).toMatch(/public sealed class RequestContext/);
       expect(rc).not.toMatch(/public User\? CurrentUser/);
       expect(rc).not.toMatch(/public ILogger\? Logger/);
-      expect(files.has("Middleware/RequestContextMiddleware.cs")).toBe(true);
-      const program = files.get("Program.cs")!;
+      expect(dotnetHas(files, "Middleware/RequestContextMiddleware.cs")).toBe(true);
+      const program = dotnetFile(files, "Program.cs")!;
       expect(program).not.toMatch(/DomainLogBehavior/);
       expect(program).not.toMatch(/ExecutionContextBehavior/);
       expect(program).toMatch(/app\.UseMiddleware<.+\.Middleware\.RequestContextMiddleware>\(\);/);
-      const order = files.get("Domain/Orders/Order.cs")!;
+      const order = dotnetFile(files, "Domain/Orders/Order.cs")!;
       expect(order).not.toMatch(/DomainLog\./);
       expect(order).not.toMatch(/__pre_\d+_ok/);
       expect(order).not.toMatch(/precondition_evaluated/);
@@ -597,7 +618,7 @@ describe(".NET generator", () => {
       // SAME `wire_in` event from Hono and .NET joins seamlessly on
       // the wire-shape key set.
       const files = await salesFiles({ emitTrace: true });
-      const controller = files.get("Api/OrdersController.cs")!;
+      const controller = dotnetFile(files, "Api/OrdersController.cs")!;
       // sales.ddd's Order has `addLine(productId: Id<Product>, qty:
       // int, price: Cost)` — three lowerCamel param names.
       // Bound to a local first — an inline constant `new[] { … }` argument
@@ -623,7 +644,7 @@ describe(".NET generator", () => {
 
     it("--trace off: controllers stay free of wire_in lines", async () => {
       const files = await salesFiles(); // no emitTrace
-      const controller = files.get("Api/OrdersController.cs")!;
+      const controller = dotnetFile(files, "Api/OrdersController.cs")!;
       expect(controller).not.toMatch(/wire_in/);
       expect(controller).not.toMatch(/System\.Array\.Empty<string>/);
     });
@@ -637,7 +658,7 @@ describe(".NET generator", () => {
       // each invariant body becomes a bound-temp + LogTrace +
       // conditional throw triple.
       const files = await salesFiles({ emitTrace: true });
-      const order = files.get("Domain/Orders/Order.cs")!;
+      const order = dotnetFile(files, "Domain/Orders/Order.cs")!;
 
       // Signature carries the __op param with the "<init>" default so the
       // event-sourcing applier / hydration can call AssertInvariants() without
@@ -658,7 +679,7 @@ describe(".NET generator", () => {
 
       // OrderLine's unguarded invariant `quantity > 0` — straight
       // triple, no guard wrap.
-      const orderLine = files.get("Domain/Orders/OrderLine.cs")!;
+      const orderLine = dotnetFile(files, "Domain/Orders/OrderLine.cs")!;
       expect(orderLine).toMatch(/var __inv_\d+_ok = \(this\.Quantity > 0\);/);
       expect(orderLine).toMatch(
         /DomainLog\.LogTrace\([^)]+"invariant_evaluated", "OrderLine", __op, "quantity > 0", __inv_\d+_ok\);/,
@@ -667,7 +688,7 @@ describe(".NET generator", () => {
 
     it("--trace off: AssertInvariants stays parameterless + emits the original if-throw shape", async () => {
       const files = await salesFiles(); // no emitTrace
-      const order = files.get("Domain/Orders/Order.cs")!;
+      const order = dotnetFile(files, "Domain/Orders/Order.cs")!;
       // No __op, no temp binding, no LogTrace.
       expect(order).toMatch(/void AssertInvariants\(\)/);
       expect(order).not.toMatch(/__inv_\d+_ok/);
@@ -687,7 +708,7 @@ describe(".NET generator", () => {
       // existing post-save debug line only emits when the underlying
       // commit actually succeeded.
       const files = await salesFiles({ emitTrace: true });
-      const repo = files.get("Infrastructure/Repositories/OrderRepository.cs")!;
+      const repo = dotnetFile(files, "Infrastructure/Repositories/OrderRepository.cs")!;
       expect(repo).toMatch(
         /_log\.LogTrace\("\{Event\} aggregate=\{Aggregate\} id=\{Id\}", "tx_begin", "Order", aggregate\.Id\.Value\);/,
       );
@@ -705,7 +726,7 @@ describe(".NET generator", () => {
 
     it("--trace off: SaveAsync stays at the original one-liner SaveChangesAsync shape", async () => {
       const files = await salesFiles(); // no emitTrace
-      const repo = files.get("Infrastructure/Repositories/OrderRepository.cs")!;
+      const repo = dotnetFile(files, "Infrastructure/Repositories/OrderRepository.cs")!;
       expect(repo).not.toMatch(/tx_begin/);
       expect(repo).not.toMatch(/tx_commit/);
       expect(repo).not.toMatch(/tx_rollback/);
@@ -725,11 +746,11 @@ describe(".NET generator", () => {
       // (debug) with rows count.  Same event identities the Hono Phase 4
       // wiring emits — a single dashboard query joins both backends.
       const files = await salesFiles();
-      const repo = files.get("Infrastructure/Repositories/OrderRepository.cs")!;
+      const repo = dotnetFile(files, "Infrastructure/Repositories/OrderRepository.cs")!;
       expect(repo).toMatch(/using Microsoft\.Extensions\.Logging;/);
       expect(repo).toMatch(/private readonly ILogger<OrderRepository> _log;/);
       expect(repo).toMatch(
-        /OrderRepository\(AppDbContext db, IDomainEventDispatcher events, ILogger<OrderRepository> log\)/,
+        /OrderRepository\(SalesDbContext db, IDomainEventDispatcher events, ILogger<OrderRepository> log\)/,
       );
       // aggregate_loaded — both paths covered by the `found != null` bool.
       expect(repo).toMatch(
@@ -761,7 +782,7 @@ describe(".NET generator", () => {
       // identity the Hono backend emits; structured fields use Pascal
       // placeholders so Serilog / ASP.NET sinks pick them up.
       const files = await salesFiles();
-      const controller = files.get("Api/OrdersController.cs")!;
+      const controller = dotnetFile(files, "Api/OrdersController.cs")!;
       expect(controller).toMatch(/using Microsoft\.Extensions\.Logging;/);
       expect(controller).toMatch(/private readonly ILogger<OrdersController> _log;/);
       expect(controller).toMatch(
@@ -792,11 +813,11 @@ describe(".NET generator", () => {
       // siblings that answer 422 + `errors[]`, for any request missing a
       // required field.  So the override IS the contract now.
       const files = await salesFiles();
-      const program = files.get("Program.cs")!;
+      const program = dotnetFile(files, "Program.cs")!;
       expect(program).toMatch(
         /InvalidModelStateResponseFactory = .*ValidationProblem\.FromModelState/,
       );
-      const validation = files.get("Api/ValidationProblem.cs")!;
+      const validation = dotnetFile(files, "Api/ValidationProblem.cs")!;
       expect(validation).toMatch(/Title = "Validation failed"/);
       expect(validation).toMatch(/Status = 422/);
       expect(validation).toMatch(/Type = "about:blank"/);
@@ -864,7 +885,7 @@ describe(".NET generator", () => {
     // property — `[property: Required]` on a positional record makes
     // ASP.NET's record validation throw at model-binding time (500 on every
     // POST).  Responses keep `[property: Required]`; see dtoParam.
-    const req = files.get("Application/Workflows/PlaceOrderRequest.cs")!;
+    const req = dotnetFile(files, "Application/Workflows/PlaceOrderRequest.cs")!;
     // Required strings carry `AllowEmptyStrings = true` (empty → domain 422,
     // not model-validation 400); non-string required fields stay bare.
     expect(req).toMatch(
@@ -872,14 +893,14 @@ describe(".NET generator", () => {
     );
 
     // Command uses domain types (CustomerId, DateTime).
-    const cmd = files.get("Application/Workflows/PlaceOrderCommand.cs")!;
+    const cmd = dotnetFile(files, "Application/Workflows/PlaceOrderCommand.cs")!;
     expect(cmd).toMatch(
       /public sealed record PlaceOrderCommand\(CustomerId CustomerId, decimal Amount, DateTime PlacedAt\)/,
     );
 
     // Handler injects both repositories + event dispatcher; statement
     // ordering preserved; saves at exit; event drain after saves.
-    const handler = files.get("Application/Workflows/PlaceOrderHandler.cs")!;
+    const handler = dotnetFile(files, "Application/Workflows/PlaceOrderHandler.cs")!;
     expect(handler).toMatch(/private readonly ICustomerRepository _customers;/);
     expect(handler).toMatch(/private readonly IOrderRepository _orders;/);
     expect(handler).toMatch(/private readonly IDomainEventDispatcher _events;/);
@@ -913,7 +934,7 @@ describe(".NET generator", () => {
     expect(handler).not.toMatch(/BeginTransactionAsync/);
 
     // Controller exposes POST /api/workflows/place_order — the served api mounts at /api.
-    const ctrl = files.get("Api/SalesWorkflowsController.cs")!;
+    const ctrl = dotnetFile(files, "Api/SalesWorkflowsController.cs")!;
     expect(ctrl).toMatch(/\[Route\("api\/workflows"\)\]/);
     expect(ctrl).toMatch(/\[HttpPost\("place_order"\)\]/);
     // Action method name = PascalCase of the shared operationId
@@ -948,7 +969,7 @@ describe(".NET generator", () => {
     `,
       "dotnet",
     );
-    const handler = files.get("Application/Workflows/OpenTicketHandler.cs")!;
+    const handler = dotnetFile(files, "Application/Workflows/OpenTicketHandler.cs")!;
     // Provided field first, then the omitted optional (null) and the
     // omitted defaulted field (its literal) — all named, so order-free.
     expect(handler).toMatch(/Ticket\.Create\(subject: command\.Subject/);
@@ -981,7 +1002,7 @@ describe(".NET generator", () => {
     `,
       "dotnet",
     );
-    const handler = files.get("Application/Workflows/PlaceAndConfirmHandler.cs")!;
+    const handler = dotnetFile(files, "Application/Workflows/PlaceAndConfirmHandler.cs")!;
 
     // Direct method call — no injected `IConfirmOrderHandler`, no dispatch dance.
     expect(handler).toMatch(/order\.Confirm\(\);/);
@@ -1019,18 +1040,18 @@ describe(".NET generator", () => {
     `,
       "dotnet",
     );
-    const handler = files.get("Application/Orders/Commands/AddLineHandler.cs")!;
+    const handler = dotnetFile(files, "Application/Orders/Commands/AddLineHandler.cs")!;
     expect(handler).toMatch(
       /aggregate\.AddLine\(command\.ProductId, command\.Qty, command\.Price\);/,
     );
     expect(handler).not.toMatch(/HandleAsync/);
     expect(handler).not.toMatch(/AddLineOrderRequest/);
     // And the aggregate declares the partial hook + implements it (scaffold-once).
-    const order = files.get("Domain/Orders/Order.cs")!;
+    const order = dotnetFile(files, "Domain/Orders/Order.cs")!;
     expect(order).toMatch(
       /private partial void AddLineCore\(OrderId productId, int qty, Cost price\);/,
     );
-    const impl = files.get("Domain/Orders/Order.Extern.cs")!;
+    const impl = dotnetFile(files, "Domain/Orders/Order.Extern.cs")!;
     expect(impl).toMatch(
       /private partial void AddLineCore\(OrderId productId, int qty, Cost price\)/,
     );
@@ -1060,7 +1081,7 @@ describe(".NET generator", () => {
     `,
       "dotnet",
     );
-    const handler = files.get("Application/Workflows/ChargeOrderHandler.cs")!;
+    const handler = dotnetFile(files, "Application/Workflows/ChargeOrderHandler.cs")!;
     expect(handler).toMatch(/order\.Deduct\(command\.Amount\);/);
     expect(handler).not.toMatch(/HandleAsync/);
     expect(handler).not.toMatch(/DeductOrderRequest/);
@@ -1114,20 +1135,20 @@ describe(".NET generator", () => {
     `,
       "dotnet",
     );
-    expect(files.get("Application/Workflows/SerHandler.cs")!).toMatch(
+    expect(dotnetFile(files, "Application/Workflows/SerHandler.cs")!).toMatch(
       /BeginTransactionAsync\(IsolationLevel\.Serializable, cancellationToken\)/,
     );
-    expect(files.get("Application/Workflows/RrHandler.cs")!).toMatch(
+    expect(dotnetFile(files, "Application/Workflows/RrHandler.cs")!).toMatch(
       /BeginTransactionAsync\(IsolationLevel\.RepeatableRead, cancellationToken\)/,
     );
-    expect(files.get("Application/Workflows/RuHandler.cs")!).toMatch(
+    expect(dotnetFile(files, "Application/Workflows/RuHandler.cs")!).toMatch(
       /BeginTransactionAsync\(IsolationLevel\.ReadUncommitted, cancellationToken\)/,
     );
-    expect(files.get("Application/Workflows/RcHandler.cs")!).toMatch(
+    expect(dotnetFile(files, "Application/Workflows/RcHandler.cs")!).toMatch(
       /BeginTransactionAsync\(IsolationLevel\.ReadCommitted, cancellationToken\)/,
     );
     // Bare `transactional` doesn't pass an explicit level.
-    const plain = files.get("Application/Workflows/PlainHandler.cs")!;
+    const plain = dotnetFile(files, "Application/Workflows/PlainHandler.cs")!;
     expect(plain).toMatch(/BeginTransactionAsync\(cancellationToken\)/);
     expect(plain).not.toMatch(/IsolationLevel/);
   });
@@ -1138,7 +1159,7 @@ describe(".NET generator", () => {
     // `corpus/domain-floor-messages`); a corpus 404 comes from the controller's
     // own not-found result, so the exception arm is pinned here.
     const files = await salesFiles();
-    const filter = files.get("Api/DomainExceptionFilter.cs")!;
+    const filter = dotnetFile(files, "Api/DomainExceptionFilter.cs")!;
     expect(filter).toMatch(
       /Problem\(context, 404, "Not Found", nf\.Message, trace_id, "problem\.not-found", TypeParams\(context\)\)/,
     );
@@ -1215,18 +1236,18 @@ describe(".NET generator", () => {
 
     it("emits Auth/* files when deployable opts in via `auth: required`", async () => {
       const files = await emitForAuthSystem(SRC_AUTH_REQUIRED);
-      const keys = [...files.keys()];
-      expect(keys).toContain("Auth/User.cs");
-      expect(keys).toContain("Auth/IUserVerifier.cs");
-      expect(keys).toContain("Auth/ICurrentUserAccessor.cs");
-      expect(keys).toContain("Auth/HttpContextCurrentUserAccessor.cs");
-      expect(keys).toContain("Auth/UserMiddleware.cs");
+      const _keys = [...files.keys()];
+      expect(dotnetHas(files, "Auth/User.cs")).toBe(true);
+      expect(dotnetHas(files, "Auth/IUserVerifier.cs")).toBe(true);
+      expect(dotnetHas(files, "Auth/ICurrentUserAccessor.cs")).toBe(true);
+      expect(dotnetHas(files, "Auth/HttpContextCurrentUserAccessor.cs")).toBe(true);
+      expect(dotnetHas(files, "Auth/UserMiddleware.cs")).toBe(true);
     });
 
     // The declared-shape body is pinned by every booted leg's anonymous
     // `/api/auth/me` probe; no runtime tier requests it on an auth-less system.
     it("does not map GET /auth/me without `auth: required`", async () => {
-      const noAuth = (await emitForAuthSystem(SRC_NO_AUTH)).get("Program.cs")!;
+      const noAuth = dotnetFile(await emitForAuthSystem(SRC_NO_AUTH), "Program.cs")!;
       expect(noAuth).not.toContain("/api/auth/me");
     });
 
@@ -1265,16 +1286,18 @@ describe(".NET generator", () => {
     it("reads the session cookie and defaults the dev stub's non-string array claim to an empty list", async () => {
       const src = SRC_OIDC.replace("permissions: string[]", "permissions: string[] levels: int[]");
       const files = await emitForAuthSystem(src);
-      expect(files.get("Auth/OidcUserVerifier.cs")!).toContain('request.Cookies["session"]');
-      expect(files.has("Auth/DevStubUserVerifier.cs")).toBe(false);
+      expect(dotnetFile(files, "Auth/OidcUserVerifier.cs")!).toContain(
+        'request.Cookies["session"]',
+      );
+      expect(dotnetHas(files, "Auth/DevStubUserVerifier.cs")).toBe(false);
       const noOidc = src.replace(/auth \{[\s\S]*?claims: \{[^}]*\}\s*\}/, "");
-      const stub = (await emitForAuthSystem(noOidc)).get("Auth/DevStubUserVerifier.cs")!;
+      const stub = dotnetFile(await emitForAuthSystem(noOidc), "Auth/DevStubUserVerifier.cs")!;
       expect(stub).toContain("Levels: new System.Collections.Generic.List<int>()");
     });
 
     it("refreshes the cached OIDC configuration on a signing-key miss (IdP key rotation)", async () => {
       const files = await emitForAuthSystem(SRC_OIDC);
-      const verifier = files.get("Auth/OidcUserVerifier.cs")!;
+      const verifier = dotnetFile(files, "Auth/OidcUserVerifier.cs")!;
       // An unknown signing key marks the cache stale (RequestRefresh is
       // internally rate-limited by RefreshInterval) and re-validates once
       // against fresh keys — rotation heals without a restart.
@@ -1285,20 +1308,20 @@ describe(".NET generator", () => {
 
     it("emits + mounts the /auth/* redirect handshake and bypasses it under `auth { oidc }`", async () => {
       const files = await emitForAuthSystem(SRC_OIDC);
-      const handshake = files.get("Auth/AuthHandshake.cs")!;
+      const handshake = dotnetFile(files, "Auth/AuthHandshake.cs")!;
       expect(handshake).toContain("public static void MapAuthHandshake(this WebApplication app)");
       expect(handshake).toContain('app.MapGet("/api/auth/login"');
       expect(handshake).toContain('app.MapGet("/api/auth/callback"');
       expect(handshake).toContain('app.MapGet("/api/auth/logout"');
       expect(handshake).toContain('"grant_type"] = "authorization_code"');
       // mounted + bypassed (redirect endpoints reachable without a principal)
-      expect(files.get("Program.cs")!).toContain("app.MapAuthHandshake();");
-      expect(files.get("Auth/UserMiddleware.cs")!).toContain('"/api/auth/login"');
+      expect(dotnetFile(files, "Program.cs")!).toContain("app.MapAuthHandshake();");
+      expect(dotnetFile(files, "Auth/UserMiddleware.cs")!).toContain('"/api/auth/login"');
     });
 
     it("drives login with PKCE and rotates refresh tokens under `auth { oidc }`", async () => {
       const files = await emitForAuthSystem(SRC_OIDC);
-      const handshake = files.get("Auth/AuthHandshake.cs")!;
+      const handshake = dotnetFile(files, "Auth/AuthHandshake.cs")!;
       // PKCE (RFC 7636): S256 challenge, verifier cookie, code_verifier on exchange.
       expect(handshake).toContain("SHA256.HashData");
       expect(handshake).toContain('["code_challenge_method"] = "S256"');
@@ -1310,15 +1333,15 @@ describe(".NET generator", () => {
       expect(handshake).toContain('["grant_type"] = "refresh_token"');
       expect(handshake).toContain('Cookies.Append("refresh"');
       // /refresh reachable without a valid access token.
-      expect(files.get("Auth/UserMiddleware.cs")!).toContain('"/api/auth/refresh"');
+      expect(dotnetFile(files, "Auth/UserMiddleware.cs")!).toContain('"/api/auth/refresh"');
     });
 
     it("does not emit the OIDC verifier or handshake without an `auth { oidc }` block", async () => {
       const files = await emitForAuthSystem(SRC_AUTH_REQUIRED);
-      expect(files.has("Auth/OidcUserVerifier.cs")).toBe(false);
-      expect(files.has("Auth/AuthHandshake.cs")).toBe(false);
-      expect(files.get("Api.csproj")!).not.toContain("Microsoft.IdentityModel");
-      expect(files.get("Auth/UserMiddleware.cs")!).not.toContain("/api/auth/login");
+      expect(dotnetHas(files, "Auth/OidcUserVerifier.cs")).toBe(false);
+      expect(dotnetHas(files, "Auth/AuthHandshake.cs")).toBe(false);
+      expect(dotnetFile(files, "Api.csproj")!).not.toContain("Microsoft.IdentityModel");
+      expect(dotnetFile(files, "Auth/UserMiddleware.cs")!).not.toContain("/api/auth/login");
     });
 
     // A `requires`-guarded op / workflow denies with ForbiddenException →
@@ -1354,7 +1377,7 @@ describe(".NET generator", () => {
 
     it("declares [ProducesResponseType(ProblemDetails, 403)] on guarded ops/workflows, not unguarded ones", async () => {
       const files = await emitForAuthSystem(SRC_GUARDED);
-      const ctrl = files.get("Api/OrdersController.cs")!;
+      const ctrl = dotnetFile(files, "Api/OrdersController.cs")!;
       // The guarded `cancel` action carries 403; the unguarded `touch` does not.
       const cancelBlock = ctrl.slice(ctrl.indexOf('[HttpPost("{id}/cancel")]'));
       expect(cancelBlock).toMatch(
@@ -1365,7 +1388,7 @@ describe(".NET generator", () => {
         .slice(0, ctrl.slice(ctrl.indexOf('[HttpPost("{id}/touch")]')).indexOf("public async"));
       expect(touchBlock).not.toMatch(/403/);
       // The guarded workflow controller also declares 403.
-      const wfCtrl = files.get("Api/OrdersWorkflowsController.cs")!;
+      const wfCtrl = dotnetFile(files, "Api/OrdersWorkflowsController.cs")!;
       expect(wfCtrl).toMatch(
         /\[ProducesResponseType\(typeof\(ProblemResponse\), 403, "application\/problem\+json"\)\]/,
       );
@@ -1373,14 +1396,14 @@ describe(".NET generator", () => {
 
     it("does NOT emit Auth/* files when the deployable has no `auth: required`", async () => {
       const files = await emitForAuthSystem(SRC_NO_AUTH);
-      const keys = [...files.keys()];
-      expect(keys).not.toContain("Auth/User.cs");
-      expect(keys).not.toContain("Auth/UserMiddleware.cs");
+      const _keys = [...files.keys()];
+      expect(dotnetHas(files, "Auth/User.cs")).toBe(false);
+      expect(dotnetHas(files, "Auth/UserMiddleware.cs")).toBe(false);
     });
 
     it("Program.cs mounts UseMiddleware<UserMiddleware> between UseSwagger and MapControllers", async () => {
       const files = await emitForAuthSystem(SRC_AUTH_REQUIRED);
-      const program = files.get("Program.cs")!;
+      const program = dotnetFile(files, "Program.cs")!;
       expect(program).toMatch(/app\.UseMiddleware<UserMiddleware>\(\);/);
       const sw = program.indexOf("UseSwagger(");
       const mw = program.indexOf("UseMiddleware<UserMiddleware>");
@@ -1392,7 +1415,7 @@ describe(".NET generator", () => {
 
     it("UserMiddleware bypasses /health, /openapi.json, /swagger", async () => {
       const files = await emitForAuthSystem(SRC_AUTH_REQUIRED);
-      const mw = files.get("Auth/UserMiddleware.cs")!;
+      const mw = dotnetFile(files, "Auth/UserMiddleware.cs")!;
       expect(mw).toMatch(/"\/health"/);
       expect(mw).toMatch(/"\/openapi\.json"/);
       expect(mw).toMatch(/"\/swagger"/);
@@ -1406,7 +1429,7 @@ describe(".NET generator", () => {
       const files = await emitForAuthSystem(SRC_AUTH_REQUIRED);
       // Carrier emitted with the CurrentUser slice (auth) and no Logger
       // slice (trace off in this helper).
-      const rc = files.get("Domain/Common/RequestContext.cs")!;
+      const rc = dotnetFile(files, "Domain/Common/RequestContext.cs")!;
       expect(rc).toMatch(/public sealed class RequestContext/);
       expect(rc).toMatch(/public User\? CurrentUser \{ get; set; \}/);
       expect(rc).not.toMatch(/public ILogger\? Logger/);
@@ -1415,8 +1438,8 @@ describe(".NET generator", () => {
       expect(rc).toMatch(/CurrentUser = parent\.CurrentUser,/);
       // Boundary middleware emitted and mounted FIRST — before the request
       // log, which is before user verification.
-      expect(files.has("Middleware/RequestContextMiddleware.cs")).toBe(true);
-      const program = files.get("Program.cs")!;
+      expect(dotnetHas(files, "Middleware/RequestContextMiddleware.cs")).toBe(true);
+      const program = dotnetFile(files, "Program.cs")!;
       const rcm = program.search(/UseMiddleware<[^>]*RequestContextMiddleware>/);
       const rlm = program.search(/UseMiddleware<[^>]*RequestLoggingMiddleware>/);
       const um = program.search(/UseMiddleware<UserMiddleware>/);
@@ -1424,11 +1447,11 @@ describe(".NET generator", () => {
       expect(rcm).toBeLessThan(rlm);
       expect(rlm).toBeLessThan(um);
       // UserMiddleware writes the frame; no HttpContext.Items channel.
-      const mw = files.get("Auth/UserMiddleware.cs")!;
+      const mw = dotnetFile(files, "Auth/UserMiddleware.cs")!;
       expect(mw).toMatch(/rc\.CurrentUser = user;/);
       expect(mw).not.toMatch(/Items\["currentUser"\]/);
       // The accessor reads the frame — no IHttpContextAccessor dependency.
-      const acc = files.get("Auth/HttpContextCurrentUserAccessor.cs")!;
+      const acc = dotnetFile(files, "Auth/HttpContextCurrentUserAccessor.cs")!;
       expect(acc).toMatch(/RequestContext\.Current/);
       expect(acc).toMatch(/return rc\.CurrentUser/);
       expect(acc).not.toMatch(/IHttpContextAccessor/);
@@ -1451,10 +1474,10 @@ describe(".NET generator", () => {
       const contexts = sys.subdomains.flatMap((m) => m.contexts);
       const platform = (await import("../../../src/platform/dotnet.js")).default;
       const files = platform.emitProject({ contexts, deployable: dep, sys, emitTrace: true });
-      expect(files.has("Application/Common/ExecutionContextBehavior.cs")).toBe(true);
-      expect(files.has("Domain/Common/DomainLog.cs")).toBe(true);
+      expect(dotnetHas(files, "Application/Common/ExecutionContextBehavior.cs")).toBe(true);
+      expect(dotnetHas(files, "Domain/Common/DomainLog.cs")).toBe(true);
       // With auth AND trace, the carrier carries both slices.
-      const rc = files.get("Domain/Common/RequestContext.cs")!;
+      const rc = dotnetFile(files, "Domain/Common/RequestContext.cs")!;
       expect(rc).toMatch(/public User\? CurrentUser/);
       expect(rc).toMatch(/public ILogger\? Logger/);
     });
@@ -1494,7 +1517,7 @@ describe(".NET generator", () => {
       const files = await emitForAuthSystem(SRC_REQUIRES);
       // Authorization is not an invariant (op-gates.ts) — the entity neither
       // evaluates the gate nor takes a principal.
-      const order = files.get("Domain/Orders/Order.cs")!;
+      const order = dotnetFile(files, "Domain/Orders/Order.cs")!;
       expect(order).not.toMatch(/throw new ForbiddenException\(/);
       expect(order).not.toMatch(/currentUser/);
       // The `precondition` 422-mapping path stays distinct.
@@ -1529,7 +1552,10 @@ describe(".NET generator", () => {
       // the SAME field constraint as CreateCustomerCommandValidator —
       // `invariant email.length > 0` → the same code-point length `.Must` — so an invalid update
       // fails FluentValidation instead of reaching the domain floor.
-      const customerUpdate = files.get("Application/Customers/Commands/UpdateCommandValidator.cs")!;
+      const customerUpdate = dotnetFile(
+        files,
+        "Application/Customers/Commands/UpdateCommandValidator.cs",
+      )!;
       expect(customerUpdate).toBeDefined();
       expect(customerUpdate).toMatch(
         /RuleFor\(x => x\.Email\)\.Must\(v => v == null \|\| v\.EnumerateRunes\(\)\.Count\(\) >= 1\)/,
@@ -1540,7 +1566,9 @@ describe(".NET generator", () => {
       const files = await salesFiles();
       // Order.confirm() has only server-only preconditions
       // (`isMutable()` + `lines.count > 0`) — no validator file.
-      expect(files.has("Application/Orders/Commands/ConfirmCommandValidator.cs")).toBe(false);
+      expect(dotnetHas(files, "Application/Orders/Commands/ConfirmCommandValidator.cs")).toBe(
+        false,
+      );
     });
 
     it("does NOT emit a validator for invariants referencing aggregate state", async () => {
@@ -1549,7 +1577,9 @@ describe(".NET generator", () => {
       // `lines.count > 0 when status == Confirmed` — non-
       // translatable.  Product (in sales.ddd) has no invariants
       // either.  CreateOrder has no validator file.
-      expect(files.has("Application/Orders/Commands/CreateOrderCommandValidator.cs")).toBe(false);
+      expect(dotnetHas(files, "Application/Orders/Commands/CreateOrderCommandValidator.cs")).toBe(
+        false,
+      );
     });
 
     it("skips the FluentValidation gate entirely when no aggregate has wire-translatable invariants", async () => {
@@ -1569,16 +1599,16 @@ describe(".NET generator", () => {
       // No validator files.
       expect([...files.keys()].some((k) => k.endsWith("CommandValidator.cs"))).toBe(false);
       // No ValidationBehavior either.
-      expect(files.has("Application/Common/ValidationBehavior.cs")).toBe(false);
+      expect(dotnetHas(files, "Application/Common/ValidationBehavior.cs")).toBe(false);
       // csproj omits FluentValidation refs.
-      const csprojKey = [...files.keys()].find((k) => k.endsWith(".csproj"))!;
+      const csprojKey = dotnetPaths(files, ".csproj")[0]!;
       expect(files.get(csprojKey)!).not.toMatch(/FluentValidation/);
       // Filter omits the FluentValidation arm.
-      expect(files.get("Api/DomainExceptionFilter.cs")!).not.toMatch(
+      expect(dotnetFile(files, "Api/DomainExceptionFilter.cs")!).not.toMatch(
         /FluentValidation\.ValidationException/,
       );
       // Program.cs doesn't register the pipeline.
-      expect(files.get("Program.cs")!).not.toMatch(/AddValidatorsFromAssembly/);
+      expect(dotnetFile(files, "Program.cs")!).not.toMatch(/AddValidatorsFromAssembly/);
     });
 
     it("absorbs `string.matches(literal)` as `RuleFor(x => x.F).Matches(...)`", async () => {
@@ -1596,7 +1626,7 @@ describe(".NET generator", () => {
         `,
         "dotnet",
       );
-      const v = files.get("Application/Users/Commands/CreateUserCommandValidator.cs")!;
+      const v = dotnetFile(files, "Application/Users/Commands/CreateUserCommandValidator.cs")!;
       expect(v).toMatch(/RuleFor\(x => x\.Email\)\.Matches\("\^\[\^@\]\+@\.\+\$"\)/);
     });
 
@@ -1614,7 +1644,7 @@ describe(".NET generator", () => {
         `,
         "dotnet",
       );
-      const userClass = files.get("Domain/Users/User.cs")!;
+      const userClass = dotnetFile(files, "Domain/Users/User.cs")!;
       // The same predicate appears in AssertInvariants (the floor).
       expect(userClass).toMatch(/Regex\.IsMatch\(this\.Email, "\^\[\^@\]\+@\.\+\$"\)/);
     });
@@ -1635,9 +1665,11 @@ describe(".NET generator", () => {
       );
       // No validator file for CreateUserCommand — the only rule is
       // server-only and the single-field gate filters it out.
-      expect(files.has("Application/Users/Commands/CreateUserCommandValidator.cs")).toBe(false);
+      expect(dotnetHas(files, "Application/Users/Commands/CreateUserCommandValidator.cs")).toBe(
+        false,
+      );
       // But the domain `AssertInvariants` still enforces it.
-      const userClass = files.get("Domain/Users/User.cs")!;
+      const userClass = dotnetFile(files, "Domain/Users/User.cs")!;
       expect(userClass).toMatch(/this\.Username\.EnumerateRunes\(\)\.Count\(\) >= 3/);
     });
 
@@ -1656,7 +1688,8 @@ describe(".NET generator", () => {
         `,
         "dotnet",
       );
-      const v = files.get(
+      const v = dotnetFile(
+        files,
         "Application/Reservations/Commands/CreateReservationCommandValidator.cs",
       )!;
       // Cross-field rule lowers to a Must predicate.

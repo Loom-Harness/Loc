@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { dotnetPaths } from "../../_helpers/dotnet-layout.js";
 import { generateSystemFiles } from "../../_helpers/generate.js";
 import { platformSource } from "../../fixtures/corpus/backends.js";
 
@@ -78,7 +79,7 @@ async function generate(src: string): Promise<Map<string, string>> {
 }
 
 const get = (files: Map<string, string>, suffix: string): string =>
-  files.get([...files.keys()].find((k) => k.endsWith(suffix)) ?? "") ?? "";
+  files.get(dotnetPaths(files, suffix)[0] ?? "") ?? "";
 
 describe("realtime SSE wire — .NET (delivery: broadcast)", () => {
   it("emits the hub, the dispatcher tee, and the SSE endpoint", async () => {
@@ -96,7 +97,7 @@ describe("realtime SSE wire — .NET (delivery: broadcast)", () => {
     expect(program).toContain('app.MapGet("/api/realtime/events", async (HttpContext http,');
     expect(program).toContain('"event: ping\\ndata: \\n\\n"');
     expect(program).toContain(
-      "builder.Services.AddSingleton<Backend.Infrastructure.Realtime.RealtimeHub>();",
+      "builder.Services.AddSingleton<Backend.Platform.Realtime.RealtimeHub>();",
     );
 
     // (c) The tee wraps the in-process dispatcher.
@@ -107,7 +108,7 @@ describe("realtime SSE wire — .NET (delivery: broadcast)", () => {
     expect(dispatcher).toContain("_hub.Publish(ev);");
     expect(dispatcher).toContain("return _inner.DispatchAsync(ev, cancellationToken);");
     expect(program).toContain(
-      "new RealtimeDomainEventDispatcher(sp.GetRequiredService<InProcessDomainEventDispatcher>(), sp.GetRequiredService<Backend.Infrastructure.Realtime.RealtimeHub>())",
+      "new RealtimeDomainEventDispatcher(sp.GetRequiredService<InProcessDomainEventDispatcher>(), sp.GetRequiredService<Backend.Platform.Realtime.RealtimeHub>())",
     );
   });
 
@@ -193,7 +194,7 @@ describe("realtime rooms — .NET (tenant-scoped delivery)", () => {
     // The SSE endpoint joins the connecting principal's tenant room.
     const program = get(files, "backend/Program.cs");
     expect(program).toContain(
-      "var tenant = Backend.Domain.Common.RequestContext.Current?.CurrentUser is { } __rtUser ? __rtUser.TenantId.ToString() : null;",
+      "var tenant = Backend.Kernel.RequestContext.Current?.CurrentUser is { } __rtUser ? __rtUser.TenantId.ToString() : null;",
     );
     expect(program).toContain("var (id, reader) = hub.Subscribe(tenant);");
   });
@@ -250,7 +251,7 @@ describe("realtime SSE wire — .NET durable (retention: log) channels", () => {
     const files = await generate(system("dotnet", DURABLE));
     const program = get(files, "backend/Program.cs");
     expect(program).toContain(
-      "new RealtimeDomainEventDispatcher(sp.GetRequiredService<OutboxDomainEventDispatcher>(), sp.GetRequiredService<Backend.Infrastructure.Realtime.RealtimeHub>())",
+      "new RealtimeDomainEventDispatcher(sp.GetRequiredService<OutboxDomainEventDispatcher>(), sp.GetRequiredService<Backend.Platform.Realtime.RealtimeHub>())",
     );
     // The repository's save calls RecordDurableAsync on that outer decorator.
     const repo = get(files, "Infrastructure/Repositories/OrderRepository.cs");

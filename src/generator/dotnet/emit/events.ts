@@ -1,5 +1,6 @@
 import type { EventIR } from "../../../ir/types/loom-ir.js";
 import { upperFirst } from "../../../util/naming.js";
+import { ROLE_ROOT } from "../layout.js";
 import { renderCsType } from "../render-expr.js";
 
 // One sealed record per event, plus the empty IDomainEvent marker
@@ -10,11 +11,11 @@ export function renderEvent(e: EventIR, ns: string): string {
   const params = e.fields.map((f) => `${renderCsType(f.type)} ${upperFirst(f.name)}`).join(", ");
   return `// Auto-generated.
 using System;
-using ${ns}.Domain.Ids;
-using ${ns}.Domain.ValueObjects;
-using ${ns}.Domain.Enums;
+using ${ns}.${ROLE_ROOT.Domain}.Ids;
+using ${ns}.${ROLE_ROOT.Domain}.ValueObjects;
+using ${ns}.${ROLE_ROOT.Domain}.Enums;
 
-namespace ${ns}.Domain.Events;
+namespace ${ns}.${ROLE_ROOT.Domain}.Events;
 
 public sealed record ${e.name}(${params}) : IDomainEvent;
 `;
@@ -29,13 +30,13 @@ export function renderIDomainEvent(ns: string, hasSubscriptions = false): string
     return `// Auto-generated.
 using Mediator;
 
-namespace ${ns}.Domain.Events;
+namespace ${ns}.${ROLE_ROOT.Domain}.Events;
 
 public interface IDomainEvent : INotification { }
 `;
   }
   return `// Auto-generated.
-namespace ${ns}.Domain.Events;
+namespace ${ns}.${ROLE_ROOT.Domain}.Events;
 
 public interface IDomainEvent { }
 `;

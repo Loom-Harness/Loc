@@ -46,6 +46,7 @@
 // claim for a wrong count is not an improvement.
 
 import { describe, expect, it } from "vitest";
+import { dotnetPaths } from "../../_helpers/dotnet-layout.js";
 import { generateBackendFromSource } from "../../_helpers/generate.js";
 
 const SRC = `
@@ -64,7 +65,7 @@ const SRC = `
 
 async function emitted(suffix: string): Promise<string> {
   const files = await generateBackendFromSource(SRC, "dotnet");
-  const key = [...files.keys()].find((k) => k.endsWith(suffix));
+  const key = dotnetPaths(files, suffix)[0];
   expect(key, `${suffix} not emitted`).toBeDefined();
   return files.get(key as string) as string;
 }

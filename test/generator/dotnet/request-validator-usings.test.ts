@@ -21,6 +21,7 @@
 // standalone `<Vo>RequestValidator` there.
 
 import { describe, expect, it } from "vitest";
+import { dotnetPaths } from "../../_helpers/dotnet-layout.js";
 import { generateSystemFiles } from "../../_helpers/generate.js";
 
 const SRC = `
@@ -52,7 +53,7 @@ system RS2 {
 describe("dotnet Requests validators declare the usings their predicates need", () => {
   it("emits System.Text.RegularExpressions beside a Regex.IsMatch rule", async () => {
     const files = await generateSystemFiles(SRC);
-    const key = [...files.keys()].find((k) => k.endsWith("Requests/ThingRequestValidators.cs"));
+    const key = dotnetPaths(files, "Requests/ThingRequestValidators.cs")[0];
     expect(key, "no Requests validator file was emitted").toBeDefined();
     const src = files.get(key!)!;
 
@@ -96,12 +97,12 @@ system RS3 {
 describe("dotnet Requests validators import the enum namespace for enum-guarded rules", () => {
   it("emits Domain.Enums beside an `Effect.Require` predicate", async () => {
     const files = await generateSystemFiles(ENUM_SRC);
-    const key = [...files.keys()].find((k) => k.endsWith("Requests/RuleSetRequestValidators.cs"));
+    const key = dotnetPaths(files, "Requests/RuleSetRequestValidators.cs")[0];
     expect(key, "no Requests validator file was emitted").toBeDefined();
     const src = files.get(key!)!;
     expect(src, "the guard should render the unqualified enum value").toContain("Effect.Require");
     expect(src, "Effect.Require is emitted without its namespace (CS0103)").toContain(
-      "using Api.Domain.Enums;",
+      "using Api.C.Domain.Enums;",
     );
   });
 });

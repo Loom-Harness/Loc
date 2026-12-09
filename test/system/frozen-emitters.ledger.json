@@ -12,7 +12,7 @@
   },
   {
     "kind": "flow-through",
-    "why": "#5380 (declared freeze exception): one database per deployable and migration chains per context and per deployable \u2014 the one-migrator-per-database branches go, migration files move to per-chain names, compose wires one database per backend; proven by each backend's migration-evolution leg",
+    "why": "#5380 (declared freeze exception): one database per deployable and migration chains per context and per deployable — the one-migrator-per-database branches go, migration files move to per-chain names, compose wires one database per backend; proven by each backend's migration-evolution leg",
     "reviewUntil": "2027-01-01",
     "files": {
       "src/generator/elixir/index.ts": "72159fe5710e11f7d45ad864d5c716f642998d95abeb752a040134b00112077e",
@@ -24,22 +24,9 @@
     "why": "#5380 (declared freeze exception): per-chain migration history and audit/provenance in the context schema; proven by each backend's migration-evolution leg",
     "reviewUntil": "2027-01-01",
     "files": {
-      "src/generator/dotnet/emit/audit.ts": "eb71c9800544e68b1c2e0e09bcd89233a32e1fed40176b30804e99372659791f",
-      "src/generator/dotnet/emit/dapper-migrations.ts": "dd63c2c82910b91a0e8237a79d61e016246fa1d4daf5f12590bac5caf91ec2db",
-      "src/generator/dotnet/emit/program.ts": "2cded9d9b61b9b020a3157f73c004d5c646bca658fc1a3956c50e50477074801",
-      "src/generator/dotnet/emit/provenance.ts": "3cd32e8fb33a6aa076bb2fb75c75bc0287057292de0b593bbfe46c7194dba7c3",
       "src/generator/elixir/migrations-emit.ts": "800fe84c93242da95a3d9ed66c63d1ceddce5a30916d1990ee65e8fb8fa64865",
       "src/generator/elixir/shell/config.ts": "189c6b9c430bd8954f00918ea7fff966f9ac411a028bf3dde0b2c104f55d75fc",
       "src/generator/java/emit/migrations.ts": "4f2919521665e3a0f026acdb28f6e84148026873eff9a79d468e168a3d761919"
-    }
-  },
-  {
-    "kind": "flow-through",
-    "why": "#5380 per-chain migrations, completed on the frozen backends: the integration test migrates each chain's own DbContext (AppDbContext owns no migrations), and the python runner's chain manifest is typed for mypy --strict; proven by context-integration (dotnet) and the python build leg",
-    "reviewUntil": "2027-01-02",
-    "files": {
-      "src/generator/dotnet/emit/integration-tests.ts": "7ce5148380d7d528fde1f093f3f646025e0e76c8e278660dd7497536691aecfb",
-      "src/generator/dotnet/emit/migrations.ts": "67a6f00d29c97671f915479dc68552b17cb19a54ea78324dd623a1b419d1402b"
     }
   },
   {
@@ -137,7 +124,6 @@
     "files": {
       "src/generator/angular/walker/page-shell.ts": "628d657c246adf56dfa274fd717149973e587058f443ebe00f6b1ca7bdc7e3fa",
       "src/generator/dotnet/numeric-codec.ts": "a50bfede62bf7d75552b255727eea03dd4e8b22bc453021202e3df5cea9a7f39",
-      "src/generator/dotnet/render-expr.ts": "716ea2b57917f9a6b7c9aec34c02422fff93d5c6c84d16ae9e71ca9fe1b6a044",
       "src/generator/elixir/vanilla/numeric-codec.ts": "2b9e80b730ece3bffc9db9678dd0d45be0942aa1d757cebff0febab6c287586a",
       "src/generator/elixir/vanilla/wire-serialize.ts": "b847f75486f6c110203123ddbcc46e065a5bbd18204fc490810eda40e39777e7",
       "src/generator/feliz/fs-expr.ts": "37f4878d1380a25534c47beccf295db20a7b0e083e0ebd9598a3d2120927f342",
@@ -173,8 +159,6 @@
     "why": "row 726 layout exception: context-first layout (#5377), merged with main",
     "reviewUntil": "2027-01-07",
     "files": {
-      "src/generator/dotnet/emit/request-logging.ts": "ecb257d5a416455b54d699d9082f5f3fcbd9bbe1b133236a5d257e6d92e2a2a2",
-      "src/generator/dotnet/index.ts": "fc12b69b0997ba29713e50580f4238851e14ae88efdf3381cf6ae8c845866bd3",
       "src/generator/elixir/adapters/resource-clients.ts": "def52e22e5c2705e9628bbc50068dfeb75e2d0a1fd055a66d07156f52c9d545f",
       "src/generator/elixir/api-emit.ts": "574376182f67ed2385fabece8250e34fe0f12f7f1a5a5bdc85d1eb8442a7b879",
       "src/generator/elixir/auth-emit.ts": "1bd2f1b16eb16dbcd1d0b86fcfc5f456033be334212d44f7ced27905d31c386c",
@@ -303,6 +287,100 @@
       "src/generator/java/layout.ts": "d52c47c38f45abcf8089be0b860fd7bc6897ff5d922923e92bc6c5d74ffb070f",
       "src/generator/java/render-jpql.ts": "9336ef70c1759da431819fcc4c6b0466b1729641f56c623fba3ef2b22dd813a1",
       "src/generator/java/render-sql-restriction.ts": "b5bdf64bcff01cfefe9923a3c94e3d9feb77923bdaf782bc1f767f3104b9df9e"
+    }
+  },
+  {
+    "kind": "flow-through",
+    "why": "row 726 layout exception: context-first layout (#5377), merged with main",
+    "reviewUntil": "2027-01-08",
+    "files": {
+      "src/generator/dotnet/adapters/by-layer-layout.ts": "bb80c5f9264a155d6db8262f96aa0963f5f446788764e30b2016213b7a42e6e6",
+      "src/generator/dotnet/adapters/cqrs-style.ts": "01a8f18b86a8797fc762843927879e068af9837d5d1bbfa7458b8c10838baff0",
+      "src/generator/dotnet/auth-emit.ts": "6d67682d082be388af957c036e95221a0b9b902aeefa26c414da3c25eb9e5515",
+      "src/generator/dotnet/bcl-collision.ts": "8117a65b8519e53c942283e7475f4c9063e22f740562a6f3c4a6a3cf350c930b",
+      "src/generator/dotnet/context-scaffolding-emit.ts": "923acc6bc9c4f7fb72d5ca95e5433d96e5423ce93575ae63ae1f58b9f99156c1",
+      "src/generator/dotnet/cqrs/commands.ts": "eb2bbdd7326bd8e916008fa5da4fe412ba40139300a677abb872a790d430fb7e",
+      "src/generator/dotnet/cqrs/controller.ts": "1141cacc33fc8e28946a0b39d30c64b4fafd9d9f392eb929f3b2dc889edce438",
+      "src/generator/dotnet/cqrs/dtos.ts": "ee356c290685832db2ae8080d82f2768c0d8645a76d80f2691614062de7c1981",
+      "src/generator/dotnet/cqrs/queries.ts": "a222c92c10c6977fa231fa3323eb80d969052157f2340fda0ba6a92be801b725",
+      "src/generator/dotnet/criteria-emit.ts": "3518655b8a308e64f6609d89e84dd3d7c9884e9f1fbcf80f8b20b70c75e75be2",
+      "src/generator/dotnet/cs-output.ts": "c1c25ba47ca5ee05d4181181ca99a07d0409966937473a6b3b0e4c2ca39363cc",
+      "src/generator/dotnet/cs-symbols.ts": "753c4ab6e6d9f5d71fdb28565e73768730a6d66de54355128e28f0eb01ebcac9",
+      "src/generator/dotnet/dto-mapping.ts": "41bca492768bb85e9b116b0add2bf041a85e4c0dd20c6e5226195545bb65cd53",
+      "src/generator/dotnet/emit/api.ts": "8deb94b5b1899683947956df376c7b39ee89d065e2bbdcbe93c64e86af416d6a",
+      "src/generator/dotnet/emit/audit-history.ts": "367e01105a38eef34a45eaac169525280f8482408fec1695319c1664a800f457",
+      "src/generator/dotnet/emit/audit.ts": "f4b13e4af7685e4da195837cb9f4c6bd7e11347b0cc61f52632d334332882768",
+      "src/generator/dotnet/emit/auditable-interceptor.tpl.ts": "257d07b11b5aeadbbcb66edb6108f12eb2cd3b337745afd597aa48dd3c638a2a",
+      "src/generator/dotnet/emit/base-reader.ts": "bcfbe08c4ede9ada2f7df4fefcccc49f29846150f3363c13ac79b64abddaf03a",
+      "src/generator/dotnet/emit/by-id-cache.ts": "3f256330a224c912ae8b22228477f08092e284e46f14fc95d0bebf912faafc55",
+      "src/generator/dotnet/emit/channels.ts": "b169d95e4854195438028b82734ade022a73bf0a41ccace48304300bd3ca9af5",
+      "src/generator/dotnet/emit/common.ts": "24d5435153c5231156e9f888ebe053714fc200b18f739fcd6604583725269aca",
+      "src/generator/dotnet/emit/consumer-inbox.ts": "27535bef5e22063613e0c45f6d6310b0cca2c5ad960065cfef199ae7afd13a05",
+      "src/generator/dotnet/emit/cqrs.ts": "fc329c738bf055f7d64adfe86b0d7be58adb846e97991a2d765b50cfc1b200f5",
+      "src/generator/dotnet/emit/dapper-base-reader.ts": "deb154432224cd78426d87f56c5cf0c0606e36fd18b60cc6d6efb71b93a9d79c",
+      "src/generator/dotnet/emit/dapper-migrations.ts": "f3239ec29a89e7697e2314fca86330e3733acf9125abeac1f674d42aa0f7cd31",
+      "src/generator/dotnet/emit/dapper-session.ts": "9a795f4de1ac6d488539e8ada29da1598f6477a6f4a377b7820d8969f96ac261",
+      "src/generator/dotnet/emit/dapper-workflow.ts": "45486bd92ab6134350d08487cd6180bc46efcc5a43866e0828ff30b6948f4af3",
+      "src/generator/dotnet/emit/dapper.ts": "75ba0597b17a8037f0412cb25c8909e47f2a7139303531c5e53dca4aed1959b3",
+      "src/generator/dotnet/emit/document.ts": "646836102bbe4446f00d884076f990bb39bab69bf4de8248aac27d6e41f17c6f",
+      "src/generator/dotnet/emit/domain-log.ts": "d83cdaac7ff19a5ba6916926d68c4cd98818eb9d4c9484bc4916ff02eba87df1",
+      "src/generator/dotnet/emit/domain-service.ts": "ddf62a3304f45b922fda000ebcdc34467f87bec058bf71c44477d27615eb3d99",
+      "src/generator/dotnet/emit/dto.ts": "bd87d5b5b86f7f8bad9c20ad5f23f50b6bd98b56d78c8cc22ecd0cdf858940b4",
+      "src/generator/dotnet/emit/efcore.ts": "71b12358d3219d2dcf6e80df7e308d051444ed32e691b3c0f0dbe88d4df0f676",
+      "src/generator/dotnet/emit/entity.ts": "cea3315545f894c1f262a55cfb59b0742de31efd142faba5c0c7546fe7b92626",
+      "src/generator/dotnet/emit/enums-vos.ts": "c8cd52837be01485b8d3d05366f79ef2785ec2b793c0a2f8e77de2631026c103",
+      "src/generator/dotnet/emit/event-store.ts": "14372d04c8bf2896e7b9b5c03b7d12c7057555c8a911d19605771666b01b5679",
+      "src/generator/dotnet/emit/events.ts": "6ae65498647516a9b9dfc903d9c7ef734a5945caf8fa5c3d4e6d61d631a5dd51",
+      "src/generator/dotnet/emit/extern.ts": "e727edd9b224346d3b3a601e54cb0310b9ef0d3dd9b4f1cbece9a5b6138f988f",
+      "src/generator/dotnet/emit/ids.ts": "4a7d74973e45a92ea3827dc9846ec595e0a0afb000a04b4f0a5b8d3477089150",
+      "src/generator/dotnet/emit/integration-tests.ts": "e48138d8accc440cf97f99122688a0c510634e2bf5d707181ae1e323bf0bb90d",
+      "src/generator/dotnet/emit/join-entities.ts": "7e0a20e9f14dac10424ddbda44e9fe90bd99121d1610540f4998f7d35a10c681",
+      "src/generator/dotnet/emit/migrations.ts": "70cebfe2c6fec087adeee27ed2664e3f8ff41d18a3ee61bdf658c679813b8833",
+      "src/generator/dotnet/emit/outbox.ts": "44c1fe004d11901f303f20692b8a3f578978db674f48b2ff00ea0762b0b63fae",
+      "src/generator/dotnet/emit/persistence-ports.ts": "c2a046bfb18f0bed4f2092ed7e2a2baf40a6bd2182c17521667e9cba6ee19fb8",
+      "src/generator/dotnet/emit/provenance.ts": "79b2c773ba70a2edfa68e6b56f8d73d0a474256b0b30f31f61861178f9122f44",
+      "src/generator/dotnet/emit/realtime.ts": "5697b32641ec5c2cc2a616088483eb7965349936f729ddcf5acb40882a4b7b7f",
+      "src/generator/dotnet/emit/repository.ts": "43fc9372b5b9c3f10f3dee13485aa21ddf4a85c128de0a50f7b121f506f2a9f7",
+      "src/generator/dotnet/emit/request-context-middleware.ts": "a58995bf01c264fafd2ece0fdce53b461d4a55516b01f4a4416be3e22fa4ebe7",
+      "src/generator/dotnet/emit/request-context.ts": "392eca7b97a6c96221a8459b48352c20a5417a49f1ed154a4d4d10a1918abdd8",
+      "src/generator/dotnet/emit/request-logging.ts": "d80b244bc31b3740a942afca1cfcd79748b5b2b48c70c4e57570c1cddb4f8c49",
+      "src/generator/dotnet/emit/seed.ts": "988613bf1c82496dc3bd936c618310bdfbee2c22ae352ef3f6baf2b279978225",
+      "src/generator/dotnet/emit/storage-session.ts": "adf156907c57f7bd0024db765118f9e1b1f220fcefb04b20c67150da889a57cf",
+      "src/generator/dotnet/emit/tests.ts": "e602c2b9c5bce69efda9218c8f000ec6d21861be91d0a94654587cacb8f8c95d",
+      "src/generator/dotnet/emit/timer.ts": "8bc65b7012bce7822223b02427a49972afc346616eafb8db95261ee4deb343e8",
+      "src/generator/dotnet/entry-result-emit.ts": "897eacb3ba0e9c55f56a037622105a615f52c3ed365380fd0b47d8a0aac56394",
+      "src/generator/dotnet/explicit-handlers-emit.ts": "807718498276797b37c6d6f210db383e241c28800c41b33a6d76567d7041404e",
+      "src/generator/dotnet/handler-history.ts": "c17c0b2361598d3937b56c025443bb96e7930842c2cdda0bd39858fc351467f3",
+      "src/generator/dotnet/hatch-wrapper.ts": "351cd2f480910cf0e4c5f479bd4e4c82352ce52c008efd034fc7ccea1e792c29",
+      "src/generator/dotnet/index.ts": "0859a3966d59606dd01fa57975fb0331cc6dba642daff146f1161cda4ed908e7",
+      "src/generator/dotnet/layout.ts": "0170542494055ce349fa57fe0add4954e224532157264c4163cd5f36abc66e7f",
+      "src/generator/dotnet/projection-emit.ts": "9794fde6771217659f09ed688686d7d6a14fe461072d544c1f1ba675100f6992",
+      "src/generator/dotnet/projection-state-emit.ts": "653ab9db36df230bd42d043e6035462c69665c6568984dfe5dd65e4c5e8ddfb3",
+      "src/generator/dotnet/query-projection-emit.ts": "8af357dfb4d4c6259bd3d1592df4bddcfacb8624214cc9c9c6d0bcd30c6aea05",
+      "src/generator/dotnet/render-expr.ts": "4e2c983544a22c2c235a67d2824f2165d9a0df7250c35503e1e3819ded3ca2d5",
+      "src/generator/dotnet/render-stmt.ts": "74c0907d7cac17415048283dc2e5d23545974bffc6376674a67adf0df8e4281c",
+      "src/generator/dotnet/spec-emit.ts": "22c54fb4793b665ca6bb11f2281d44239f0bfc23fd680a901baa3ebbce31bb83",
+      "src/generator/dotnet/validator-emit.ts": "54c5bfb61dc79cf3750f16f237432a0215556955fd284cf441f740eeb8042df8",
+      "src/generator/dotnet/wire-policy-cs.ts": "54770cc409ff765bc14f757a5359bfa894e4a6397a42e9935dfe9291624632f9",
+      "src/generator/dotnet/workflow-emit.ts": "b26b11be6e8f18a8dc2f8bfd8c7f88725626a4fcd974cfca0d6eb4b42515100d",
+      "src/generator/dotnet/workflow-eventsourced-emit.ts": "d5a59acf72dfd9b6b9bde9139e6003cdd5a52a9e1c53fac9f7c6d102950621b1",
+      "src/generator/dotnet/workflow-state-emit.ts": "b72308f21c45793b55ee3c47b868631a6bda1c23bfadb61a4902d16bc9ab4317",
+      "src/generator/dotnet/workflow-steps-emit.ts": "0367c08e1c3eed90e725182375df4876d56bc0ac820d080a2ded6416fc59a48f",
+      "src/platform/dotnet.ts": "f70e3c3cc4074b640686e8ceedbec1a56d46b7b723c1110a724da1426c39d29b"
+    }
+  },
+  {
+    "kind": "flow-through",
+    "why": "row 726 layout exception: the .NET host names its own assembly to Mediator's handler scan (context-first layout, #5377)",
+    "reviewUntil": "2027-01-08",
+    "files": {}
+  },
+  {
+    "kind": "flow-through",
+    "why": "row 726 layout exception: the .NET host registers Mediator without an assembly list, so its own handlers are scanned (context-first layout, #5377)",
+    "reviewUntil": "2027-01-08",
+    "files": {
+      "src/generator/dotnet/emit/program.ts": "0a38aba825ee89d136e7addc6f1a428dc04814aaff3a241a55ae6c450e25fc8b"
     }
   }
 ]

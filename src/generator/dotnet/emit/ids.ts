@@ -1,4 +1,5 @@
 import { implicitUsingIdAlias } from "../bcl-collision.js";
+import { ROLE_ROOT } from "../layout.js";
 import { csNewIdValue, csValueTypeForId } from "../render-expr.js";
 
 // Per-aggregate / per-part identity record-struct wrapping a `Guid`
@@ -34,7 +35,7 @@ import { csNewIdValue, csValueTypeForId } from "../render-expr.js";
  */
 export function renderTphConcreteIdAlias(name: string, rootName: string, ns: string): string {
   return `// Auto-generated.
-global using ${name}Id = ${ns}.Domain.Ids.${rootName}Id;
+global using ${name}Id = ${ns}.${ROLE_ROOT.Domain}.Ids.${rootName}Id;
 `;
 }
 
@@ -45,7 +46,7 @@ export function renderId(name: string, ns: string): string {
   // the alias makes the bare name mean this record everywhere (bcl-collision.ts).
   const alias = implicitUsingIdAlias(`${name}Id`, ns);
   return `// Auto-generated.
-${alias ? `${alias}\n\n` : ""}namespace ${ns}.Domain.Ids;
+${alias ? `${alias}\n\n` : ""}namespace ${ns}.${ROLE_ROOT.Domain}.Ids;
 
 public readonly record struct ${name}Id(${valueType} Value)
 {

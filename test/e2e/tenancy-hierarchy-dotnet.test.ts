@@ -70,16 +70,20 @@ describe.skipIf(!ENABLED)(
         const conn = `Host=${pg.host};Port=${pg.port};Database=${pg.db};Username=${pg.user};Password=${pg.password}`;
 
         const port = await freePort();
-        child = spawn("dotnet", ["run", "--no-restore", "--no-launch-profile"], {
-          cwd: appDir,
-          env: {
-            ...process.env,
-            ConnectionStrings__Default: conn,
-            ASPNETCORE_URLS: `http://127.0.0.1:${port}`,
+        child = spawn(
+          "dotnet",
+          ["run", "--project", "Host/Host.csproj", "--no-restore", "--no-launch-profile"],
+          {
+            cwd: appDir,
+            env: {
+              ...process.env,
+              ConnectionStrings__Default: conn,
+              ASPNETCORE_URLS: `http://127.0.0.1:${port}`,
+            },
+            stdio: ["ignore", "pipe", "pipe"],
+            detached: true,
           },
-          stdio: ["ignore", "pipe", "pipe"],
-          detached: true,
-        });
+        );
         let bootLog = "";
         child.stdout?.on("data", (c: Buffer) => {
           bootLog += c.toString("utf8");

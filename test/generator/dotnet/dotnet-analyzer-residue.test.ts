@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { csMemberScope, csParamIdent } from "../../../src/generator/dotnet/bcl-collision.js";
 import { csSingleCharLiteral, renderCsExpr } from "../../../src/generator/dotnet/render-expr.js";
 import type { ExprIR } from "../../../src/ir/types/loom-ir.js";
+import { dotnetFile } from "../../_helpers/dotnet-layout.js";
 import { generateSystemFiles } from "../../_helpers/generate.js";
 
 // ---------------------------------------------------------------------------
@@ -90,12 +91,12 @@ describe("dotnet — a parameter spelled like a member of its class", () => {
   for (const persistence of ["ef", "dapper"] as const) {
     it(`value-object ctor + crudish update never self-assign (${persistence})`, async () => {
       const files = await generateSystemFiles(MODEL(persistence));
-      const vo = strip(files.get("api/Domain/ValueObjects/Tag.cs")!);
+      const vo = strip(dotnetFile(files, "api/Domain/ValueObjects/Tag.cs")!);
       expect(vo).toContain("    public Tag(string guid, int total, string label)");
       expect(vo).toContain("        Guid = guid;\n        Total = total;\n        Label = label;");
       expect(vo).not.toMatch(/(\w+) = \1;/);
 
-      const item = strip(files.get("api/Domain/Items/Item.cs")!);
+      const item = strip(dotnetFile(files, "api/Domain/Items/Item.cs")!);
       expect(item).toContain(
         "    public void Update(string guid, int total, string name, Tag tag)",
       );
@@ -107,7 +108,7 @@ describe("dotnet — a parameter spelled like a member of its class", () => {
       expect(item).toContain(
         "    public static Item Create(string Guid, int Total, string name, Tag tag)",
       );
-      expect(files.get("api/Application/Items/Commands/UpdateHandler.cs")).toContain(
+      expect(dotnetFile(files, "api/Application/Items/Commands/UpdateHandler.cs")).toContain(
         'aggregate.Update((command.PatchedKeys.Contains("Guid") ? command.Guid : aggregate.Guid), (command.PatchedKeys.Contains("Total") ? command.Total : aggregate.Total), (command.PatchedKeys.Contains("name") ? command.Name : aggregate.Name), (command.PatchedKeys.Contains("tag") ? command.Tag : aggregate.Tag));',
       );
     });
@@ -143,7 +144,7 @@ describe("dotnet — one-character string literal → char overload (CA1865)", (
 
   it("domain position takes the char overload; longer literals and contains are unchanged", async () => {
     const files = await generateSystemFiles(MODEL("ef"));
-    const item = files.get("api/Domain/Items/Item.cs")!;
+    const item = dotnetFile(files, "api/Domain/Items/Item.cs")!;
     expect(item).toContain("this.Name.StartsWith('x')");
     expect(item).toContain("this.Name.EndsWith('y')");
     expect(item).toContain('this.Name.Contains("z", StringComparison.Ordinal)');
@@ -153,10 +154,10 @@ describe("dotnet — one-character string literal → char overload (CA1865)", (
   it("EF query position keeps the translatable string overload; CA1866 is NoWarn'd", async () => {
     const files = await generateSystemFiles(MODEL("ef"));
     // The EF query position is the criterion's expression tree.
-    expect(files.get("api/Domain/Criteria/XItemCriterion.cs")).toContain(
+    expect(dotnetFile(files, "api/Domain/Criteria/XItemCriterion.cs")).toContain(
       'ToExpression() => candidate => candidate.Name.StartsWith("q");',
     );
-    const csproj = files.get("api/Api.csproj")!;
+    const csproj = dotnetFile(files, "api/Api.csproj")!;
     expect(csproj).toMatch(/<NoWarn>[^<]*\bCA1866\b[^<]*<\/NoWarn>/);
     expect(csproj).not.toMatch(/<NoWarn>[^<]*\bCA1865\b[^<]*<\/NoWarn>/);
   });
@@ -176,7 +177,7 @@ describe("dotnet — one-character string literal → char overload (CA1865)", (
   for (const persistence of ["ef", "dapper"] as const) {
     it(`criterion faces share the bare StartsWith("q") — CA1866-suppressed, never CA1865 (${persistence})`, async () => {
       const files = await generateSystemFiles(MODEL(persistence));
-      const crit = files.get("api/Domain/Criteria/XItemCriterion.cs")!;
+      const crit = dotnetFile(files, "api/Domain/Criteria/XItemCriterion.cs")!;
       expect(crit).toContain(
         '    public override bool IsSatisfiedBy(Item candidate) => candidate.Name.StartsWith("q");',
       );
@@ -184,7 +185,7 @@ describe("dotnet — one-character string literal → char overload (CA1865)", (
         '    public Expression<Func<Item, bool>> ToExpression() => candidate => candidate.Name.StartsWith("q");',
       );
       expect(crit).not.toContain("StringComparison");
-      const csproj = files.get("api/Api.csproj")!;
+      const csproj = dotnetFile(files, "api/Api.csproj")!;
       expect(csproj).toMatch(/<NoWarn>[^<]*\bCA1866\b[^<]*<\/NoWarn>/);
     });
   }
@@ -231,17 +232,17 @@ describe("dotnet — the `this.id == <string>` lift honours the member scope", (
 describe("dotnet — analyzer configuration + --trace residue", () => {
   it("CA1720 (identifier contains type name) is NoWarn'd", async () => {
     const files = await generateSystemFiles(MODEL("ef"));
-    expect(files.get("api/Api.csproj")).toMatch(/<NoWarn>[^<]*\bCA1720\b[^<]*<\/NoWarn>/);
+    expect(dotnetFile(files, "api/Api.csproj")).toMatch(/<NoWarn>[^<]*\bCA1720\b[^<]*<\/NoWarn>/);
   });
 
   it("--trace: wire_in keys bound to a local (CA1861); DomainLog forwarder pragma'd (CA2254)", async () => {
     const files = await generateSystemFiles(MODEL("ef"), { emitTrace: true });
-    const ctl = files.get("api/Api/ItemsController.cs")!;
+    const ctl = dotnetFile(files, "api/Api/ItemsController.cs")!;
     expect(ctl).toContain(
       '        var __wireInKeys = new[] { "p" };\n        _log.LogTrace("{Event} keys={Keys}", "wire_in", __wireInKeys);',
     );
     expect(ctl).not.toMatch(/"wire_in", new\[\]/);
-    const log = files.get("api/Domain/Common/DomainLog.cs")!;
+    const log = dotnetFile(files, "api/Domain/Common/DomainLog.cs")!;
     expect(log).toContain(
       "#pragma warning disable CA2254\n        Current?.LogTrace(template, args);\n#pragma warning restore CA2254",
     );

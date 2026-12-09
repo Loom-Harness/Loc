@@ -12,6 +12,7 @@
 // record, its id brand, and the Mediator reactor handler.
 
 import { describe, expect, it } from "vitest";
+import { dotnetFile } from "../../_helpers/dotnet-layout.js";
 import { generateSystemFiles } from "../../_helpers/index.js";
 
 const FIXTURE = `
@@ -55,7 +56,7 @@ describe("redis broker transport — dotnet leg (M-T4.4 slice 6a)", () => {
   it("emits the transport module on both wired deployables", async () => {
     const files = await generateSystemFiles(FIXTURE);
     for (const dep of ["sales_api", "ship_api"]) {
-      const mod = files.get(`${dep}/Infrastructure/Channels/ChannelTransport.cs`);
+      const mod = dotnetFile(files, `${dep}/Infrastructure/Channels/ChannelTransport.cs`);
       expect(mod, `${dep} ChannelTransport.cs`).toBeDefined();
       expect(mod).toContain("public sealed record LoomEventEnvelope(");
       expect(mod).toContain('"acme.Orders.Lifecycle"');
@@ -72,16 +73,16 @@ describe("redis broker transport — dotnet leg (M-T4.4 slice 6a)", () => {
       expect(mod).toContain(
         '["total"] = global::System.Math.Round(e.Total, 4, global::System.MidpointRounding.ToEven).ToString("F4", CultureInfo.InvariantCulture)',
       );
-      expect(files.get(`${dep}/${dep === "sales_api" ? "SalesApi" : "ShipApi"}.csproj`)).toContain(
-        '"StackExchange.Redis"',
-      );
+      expect(
+        dotnetFile(files, `${dep}/${dep === "sales_api" ? "SalesApi" : "ShipApi"}.csproj`),
+      ).toContain('"StackExchange.Redis"');
     }
   });
 
   it("registers the tee in both; the consumer hosted service only where reactors live", async () => {
     const files = await generateSystemFiles(FIXTURE);
     for (const dep of ["sales_api", "ship_api"]) {
-      const program = files.get(`${dep}/Program.cs`) ?? "";
+      const program = dotnetFile(files, `${dep}/Program.cs`) ?? "";
       expect(program).toContain("builder.Services.AddSingleton<ChannelTransports>();");
       expect(program).toContain(
         "builder.Services.AddScoped<IDomainEventDispatcher, ChannelPublishTeeDispatcher>();",
@@ -91,14 +92,14 @@ describe("redis broker transport — dotnet leg (M-T4.4 slice 6a)", () => {
     // actually both host workflows; the split pins on reactor presence: the
     // producer's placeOrder has no on/create subscription, so no consumer
     // loop; shipApi's Fulfil reactor starts one.
-    expect(files.get("sales_api/Program.cs")).not.toContain("ChannelConsumerService");
-    expect(files.get("sales_api/Infrastructure/Channels/ChannelTransport.cs")).not.toContain(
-      "ChannelConsumerService",
-    );
-    expect(files.get("ship_api/Program.cs")).toContain(
+    expect(dotnetFile(files, "sales_api/Program.cs")).not.toContain("ChannelConsumerService");
+    expect(
+      dotnetFile(files, "sales_api/Infrastructure/Channels/ChannelTransport.cs"),
+    ).not.toContain("ChannelConsumerService");
+    expect(dotnetFile(files, "ship_api/Program.cs")).toContain(
       "builder.Services.AddHostedService<ChannelConsumerService>();",
     );
-    expect(files.get("ship_api/Infrastructure/Channels/ChannelTransport.cs")).toContain(
+    expect(dotnetFile(files, "ship_api/Infrastructure/Channels/ChannelTransport.cs")).toContain(
       "class ChannelConsumerService : BackgroundService",
     );
   });
@@ -107,12 +108,12 @@ describe("redis broker transport — dotnet leg (M-T4.4 slice 6a)", () => {
     const files = await generateSystemFiles(FIXTURE);
     // shipApi does NOT host Orders, yet consumes OrderPlaced via the wired
     // channel: the event record + id brand + Mediator handler must all exist.
-    expect(files.get("ship_api/Domain/Events/OrderPlaced.cs")).toContain(
+    expect(dotnetFile(files, "ship_api/Domain/Events/OrderPlaced.cs")).toContain(
       "public sealed record OrderPlaced(",
     );
-    expect(files.get("ship_api/Domain/Ids/OrderId.cs")).toContain("record struct OrderId(");
+    expect(dotnetFile(files, "ship_api/Domain/Ids/OrderId.cs")).toContain("record struct OrderId(");
     const handler = [...files.keys()].find(
-      (p) => p.startsWith("ship_api/Application/Workflows/") && p.includes("OrderPlaced"),
+      (p) => p.startsWith("ship_api/Host/Application/Workflows/") && p.includes("OrderPlaced"),
     );
     expect(handler, "reactor INotificationHandler for the foreign event").toBeDefined();
     expect(files.get(handler ?? "")).toContain("INotificationHandler<OrderPlaced>");
@@ -133,9 +134,9 @@ system Bare {
 }
 `;
     const files = await generateSystemFiles(bare);
-    expect(files.get("api/Infrastructure/Channels/ChannelTransport.cs")).toBeUndefined();
-    expect(files.get("api/Api.csproj")).not.toContain("StackExchange.Redis");
-    expect(files.get("api/Program.cs")).not.toContain("Channel");
+    expect(dotnetFile(files, "api/Infrastructure/Channels/ChannelTransport.cs")).toBeUndefined();
+    expect(dotnetFile(files, "api/Api.csproj")).not.toContain("StackExchange.Redis");
+    expect(dotnetFile(files, "api/Program.cs")).not.toContain("Channel");
   });
 
   // Subscriptions must be established in StartAsync, not ExecuteAsync.
@@ -154,7 +155,7 @@ system Bare {
   // missed this.
   it("subscribes in StartAsync so the host blocks before serving", async () => {
     const files = await generateSystemFiles(FIXTURE);
-    const mod = files.get("ship_api/Infrastructure/Channels/ChannelTransport.cs") ?? "";
+    const mod = dotnetFile(files, "ship_api/Infrastructure/Channels/ChannelTransport.cs") ?? "";
     const startAt = mod.indexOf("public override async Task StartAsync");
     const execAt = mod.indexOf("protected override Task ExecuteAsync");
     expect(startAt, "consumer overrides StartAsync").toBeGreaterThan(-1);

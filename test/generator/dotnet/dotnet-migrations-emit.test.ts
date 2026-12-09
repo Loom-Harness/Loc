@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { emitDotnetMigrations } from "../../../src/generator/dotnet/emit/migrations.js";
 import type { MigrationsIR, SchemaSnapshot } from "../../../src/ir/types/migrations-ir.js";
+import { dotnetFile, dotnetHas } from "../../_helpers/dotnet-layout.js";
 import { generateSystemFiles } from "../../_helpers/generate.js";
 
 // ---------------------------------------------------------------------------
@@ -58,8 +59,8 @@ describe("dotnet migrations emitter", () => {
     // The file sits in its chain's folder beside the chain's migrations
     // DbContext; filename / class / [Migration] id stay chain-qualified
     // ("Sales").
-    expect(out.has("Migrations/contexts/Sales/20260101000000_Sales_Initial.cs")).toBe(true);
-    const context = out.get("Migrations/contexts/Sales/SalesContextMigrations.cs")!;
+    expect(dotnetHas(out, "Migrations/contexts/Sales/20260101000000_Sales_Initial.cs")).toBe(true);
+    const context = dotnetFile(out, "Migrations/contexts/Sales/SalesContextMigrations.cs")!;
     // The chain keeps its own history, in its context's schema.
     expect(context).toContain('public const string HistorySchema = "sales";');
     expect(context).toContain(
@@ -68,9 +69,9 @@ describe("dotnet migrations emitter", () => {
     // ModelSnapshot is intentionally absent — `dotnet ef migrations add` is
     // never invoked against this project, and `Database.Migrate()` only
     // consults the [Migration] classes + __EFMigrationsHistory at runtime.
-    expect(out.has("Migrations/AppDbContextModelSnapshot.cs")).toBe(false);
+    expect(dotnetHas(out, "Migrations/AppDbContextModelSnapshot.cs")).toBe(false);
 
-    const mig = out.get("Migrations/contexts/Sales/20260101000000_Sales_Initial.cs")!;
+    const mig = dotnetFile(out, "Migrations/contexts/Sales/20260101000000_Sales_Initial.cs")!;
     expect(mig).toMatch(/namespace Api\.Migrations/);
     // EF's MigrationsAssembly only discovers Migration subclasses whose
     // [DbContext] attribute matches the context handed to Migrate() —
@@ -124,7 +125,7 @@ describe("dotnet migrations emitter", () => {
       "Api",
       out,
     );
-    const mig = out.get("Migrations/contexts/Sales/20260101000000_Sales_Initial.cs")!;
+    const mig = dotnetFile(out, "Migrations/contexts/Sales/20260101000000_Sales_Initial.cs")!;
     // The context's schema is created first, then every relation is
     // schema-qualified so EF's `ToTable("pipelines","catalog")` mapping
     // finds the table it queries at runtime.
@@ -157,20 +158,22 @@ describe("dotnet migrations emitter", () => {
       resource catalogState { for: Catalog, kind: state, use: db }
       deployable api { platform: dotnet contexts: [Catalog] dataSources: [catalogState] port: 8080 }
     }`);
-    const program = [...files.entries()].find(([k]) => /api\/Program\.cs$/.test(k))?.[1];
+    const program = [...files.entries()].find(([k]) => /api\/Host\/Program\.cs$/.test(k))?.[1];
     expect(program, "Program.cs missing").toBeDefined();
     expect(program).toContain("chain.Database.Migrate()");
     expect(program).toContain(
-      'Api.Migrations.CatalogContextMigrationsRegistration.AddCatalogContextMigrations(builder.Services, builder.Configuration.GetConnectionString("Default"));',
+      'Api.Catalog.Infrastructure.Migrations.CatalogContextMigrationsRegistration.AddCatalogContextMigrations(builder.Services, builder.Configuration.GetConnectionString("Default"));',
     );
     expect(program).not.toContain("EnsureCreated");
 
     // And the migration class itself is discoverable by that Migrate() call.
     const mig = [...files.entries()].find(([k]) =>
-      /api\/Migrations\/.*\/\d+_[^/]*\.cs$/.test(k),
+      /api\/Catalog\/Infrastructure\/Migrations\/\d+_[^/]*\.cs$/.test(k),
     )?.[1];
     expect(mig, "migration class missing").toBeDefined();
-    expect(mig).toContain("[DbContext(typeof(global::Api.Migrations.CatalogContextMigrations))]");
+    expect(mig).toContain(
+      "[DbContext(typeof(global::Api.Catalog.Infrastructure.Migrations.CatalogContextMigrations))]",
+    );
   });
 
   it("escapes embedded double-quotes in SQL for the verbatim string literal", () => {

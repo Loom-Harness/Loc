@@ -55,10 +55,10 @@ describe("tenancy claim name — emitted principal reads follow the declaration"
   });
 
   it("dotnet: the EF query filter reads the operating org, homed on the DECLARED claim", async () => {
-    const ctx = await emitted("dotnet", /AppDbContext\.cs$/);
+    const ctx = await emitted("dotnet", /DbContext\.cs$/);
     expect(ctx).toContain("x.TenantId == _currentUser.User.OperatingOrg");
     expect(ctx).not.toContain("_currentUser.User.TenantId");
-    const user = await emitted("dotnet", /Auth\/User\.cs$/);
+    const user = await emitted("dotnet", /Kernel\/User\.cs$/);
     expect(user).toContain('get => _operatingOrg ?? $"{OrgId}";');
   });
 
@@ -123,7 +123,7 @@ describe("realtime room key — the SSE backends read the DECLARED claim", () =>
   });
 
   it("dotnet: the hub and the SSE endpoint read `OrgId`", async () => {
-    const hub = await emitted("dotnet", /Infrastructure\/Realtime\/RealtimeHub\.cs$/);
+    const hub = await emitted("dotnet", /Platform\/Realtime\/RealtimeHub\.cs$/);
     expect(hub).toContain("user.OrgId.ToString()");
     expect(hub).not.toContain("TenantId");
     // Program.cs derives the connecting principal's room independently.

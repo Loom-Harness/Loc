@@ -170,11 +170,16 @@ describe.skipIf(!ENABLED)("cross-backend broker delivery (channels-e2e, dotnet c
       CHANNEL_LIFECYCLE_BUS_URL: redisUrl,
       PORT: String(SALES_PORT),
     });
-    boot("ship_api", "dotnet", ["run", "--no-restore", "--no-launch-profile"], {
-      ConnectionStrings__Default: pgConn("ship_api"),
-      CHANNEL_LIFECYCLE_BUS_URL: redisUrl,
-      ASPNETCORE_URLS: `http://0.0.0.0:${SHIP_PORT}`,
-    });
+    boot(
+      "ship_api",
+      "dotnet",
+      ["run", "--project", "Host/Host.csproj", "--no-restore", "--no-launch-profile"],
+      {
+        ConnectionStrings__Default: pgConn("ship_api"),
+        CHANNEL_LIFECYCLE_BUS_URL: redisUrl,
+        ASPNETCORE_URLS: `http://0.0.0.0:${SHIP_PORT}`,
+      },
+    );
     await waitFor(ready(SALES_PORT), 60_000, "salesApi /ready");
     await waitFor(ready(SHIP_PORT), 180_000, "shipApi (dotnet) /ready");
   }, 600_000);
@@ -202,48 +207,88 @@ describe.skipIf(!ENABLED)("cross-backend broker delivery (channels-e2e, dotnet c
     if (dir) rmSync(dir, { recursive: true, force: true });
   }, 60_000);
 
-  it("delivers a Hono-published envelope into the .NET consumer", async () => {
-    const createRes = await fetch(`http://localhost:${SALES_PORT}/api/orders`, {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({ customerId: "c1", status: "Draft" }),
-    });
-    if (createRes.status !== 201) {
-      const tail = readFileSync(join(dir, "sales_api.log"), "utf8")
-        .split("\n")
-        .slice(-12)
-        .join("\n");
+  /** A timeout carries both hosts' captured output: a consumer that never
+   *  receives is otherwise undiagnosable from the CI log. */
+  const withHostLogs = async (run: () => Promise<void>): Promise<void> => {
+    try {
+      await run();
+    } catch (e) {
+      const tail = (app: string): string => {
+        try {
+          // EF command chatter would bury the consumer's own lines.
+          return readFileSync(join(dir, `${app}.log`), "utf8")
+            .split("\n")
+            .filter(
+              (l) =>
+                /"level":"(warn|error|fail|crit)/i.test(l) ||
+                /INSERT INTO|Transaction(Started|Committed|RolledBack)|ROLLBACK/i.test(l) ||
+                // Everything the consumer's own scope logged: no HTTP request id.
+                (!l.includes('"request_id"') && !l.includes("/ready")) ||
+                (!l.includes("Microsoft.EntityFrameworkCore") &&
+                  !l.includes('"path":"/api/shipments"')),
+            )
+            .join("\n")
+            .slice(-8_000);
+        } catch {
+          return "(no output captured)";
+        }
+      };
+      const shipments = await fetch(`http://localhost:${SHIP_PORT}/api/shipments`)
+        .then((r) => r.text())
+        .catch((err: unknown) => String(err));
       throw new Error(
-        `create -> ${createRes.status}: ${await createRes.text()}\n--- sales_api log tail ---\n${tail}`,
+        `${(e as Error).message}\n--- GET /api/shipments ---\n${shipments.slice(0, 1_000)}\n--- sales_api ---\n${tail("sales_api")}\n--- ship_api ---\n${tail("ship_api")}`,
       );
     }
-    const { id } = (await createRes.json()) as { id: string };
-    const placeRes = await fetch(`http://localhost:${SALES_PORT}/api/orders/${id}/place`, {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: "{}",
-    });
-    expect(placeRes.ok).toBe(true);
+  };
 
-    await waitFor(
-      async () => {
-        const res = await fetch(`http://localhost:${SHIP_PORT}/api/shipments`);
-        if (!res.ok) return false;
-        const body = (await res.json()) as { items: { orderRef: string; status: string }[] };
-        return body.items.some((s) => s.orderRef === id && s.status === "Pending");
-      },
-      20_000,
-      "shipment created on the dotnet shipApi",
-    );
-    await waitFor(
-      async () => {
-        const res = await fetch(`http://localhost:${SHIP_PORT}/api/workflows/fulfil/instances`);
-        if (!res.ok) return false;
-        const instances = (await res.json()) as { orderId: string }[];
-        return instances.some((i) => i.orderId === id);
-      },
-      10_000,
-      "correlated Fulfil instance on the dotnet shipApi",
-    );
-  }, 120_000);
+  it(
+    "delivers a Hono-published envelope into the .NET consumer",
+    () =>
+      withHostLogs(async () => {
+        const createRes = await fetch(`http://localhost:${SALES_PORT}/api/orders`, {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({ customerId: "c1", status: "Draft" }),
+        });
+        if (createRes.status !== 201) {
+          const tail = readFileSync(join(dir, "sales_api.log"), "utf8")
+            .split("\n")
+            .slice(-12)
+            .join("\n");
+          throw new Error(
+            `create -> ${createRes.status}: ${await createRes.text()}\n--- sales_api log tail ---\n${tail}`,
+          );
+        }
+        const { id } = (await createRes.json()) as { id: string };
+        const placeRes = await fetch(`http://localhost:${SALES_PORT}/api/orders/${id}/place`, {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: "{}",
+        });
+        expect(placeRes.ok).toBe(true);
+
+        await waitFor(
+          async () => {
+            const res = await fetch(`http://localhost:${SHIP_PORT}/api/shipments`);
+            if (!res.ok) return false;
+            const body = (await res.json()) as { items: { orderRef: string; status: string }[] };
+            return body.items.some((s) => s.orderRef === id && s.status === "Pending");
+          },
+          20_000,
+          "shipment created on the dotnet shipApi",
+        );
+        await waitFor(
+          async () => {
+            const res = await fetch(`http://localhost:${SHIP_PORT}/api/workflows/fulfil/instances`);
+            if (!res.ok) return false;
+            const instances = (await res.json()) as { orderId: string }[];
+            return instances.some((i) => i.orderId === id);
+          },
+          10_000,
+          "correlated Fulfil instance on the dotnet shipApi",
+        );
+      }),
+    120_000,
+  );
 });

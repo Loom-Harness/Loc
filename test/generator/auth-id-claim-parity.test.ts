@@ -34,6 +34,7 @@
 // assert over one `.ddd`, not two that can drift.
 
 import { describe, expect, it } from "vitest";
+import { dotnetPaths } from "../_helpers/dotnet-layout.js";
 import { generateSystemFilesPyRoles as generateSystemFiles } from "../_helpers/index.js";
 import type { Backend } from "../fixtures/corpus/backends.js";
 import { corpusSourceFor } from "../fixtures/corpus/harness.js";
@@ -47,7 +48,8 @@ async function emit(backend: Backend): Promise<Map<string, string>> {
 /** One emitted file, by path suffix — fails loudly rather than silently
  *  asserting over an empty string when the emitter renames a file. */
 function file(files: Map<string, string>, suffix: string): string {
-  const hit = [...files.entries()].find(([p]) => p.endsWith(suffix));
+  const hitPath = dotnetPaths(files, suffix)[0];
+  const hit = hitPath === undefined ? undefined : ([hitPath, files.get(hitPath)!] as const);
   if (!hit) {
     throw new Error(
       `no emitted file ends with '${suffix}' — emitted:\n  ${[...files.keys()].join("\n  ")}`,
@@ -116,9 +118,14 @@ describe("id-typed user claim — the id type is IMPORTED where it is named", ()
     }
   });
 
-  it("dotnet: User.cs carries the Ids using-directive", async () => {
-    const user = file(await emit("dotnet"), "Auth/User.cs");
-    expect(user).toMatch(/^using \S+\.Domain\.Ids;$/m);
+  it("dotnet: the claim's id type sits in Kernel beside User.cs", async () => {
+    const files = await emit("dotnet");
+    const user = file(files, "Kernel/User.cs");
+    const id = file(files, "Kernel/CustomerId.cs");
+    const ns = /^namespace (\S+);$/m.exec(id)?.[1];
+    expect(ns).toBeDefined();
+    // Same namespace, so User.cs needs no using-directive to name it.
+    expect(user).toContain(`namespace ${ns};`);
   });
 
   it("elixir: the claim shape is an untyped map — nothing to import or double", async () => {
@@ -175,7 +182,7 @@ describe("NON-optional id claim — the dev-stub principal CONSTRUCTS the id", (
     // `readonly record struct CustomerId(Guid Value)` declares no implicit
     // conversion, so the bare `Guid.Empty` this replaced did not compile.
     expect(stub).not.toContain("CustomerId: System.Guid.Empty");
-    expect(stub).toMatch(/^using \S+\.Domain\.Ids;$/m);
+    expect(stub).toMatch(/^using \S+\.Kernel;$/m);
     expect(stub).toContain("ReferrerId: null");
   });
 

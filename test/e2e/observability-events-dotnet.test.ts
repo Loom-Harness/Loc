@@ -157,17 +157,21 @@ describe.skipIf(!ENABLED)(
         });
 
         // 5. Boot the server.
-        dotnetChild = spawn("dotnet", ["run", "--no-restore", "--no-launch-profile"], {
-          cwd: outDir,
-          env: {
-            ...process.env,
-            PORT: String(appPort),
-            ASPNETCORE_URLS: `http://127.0.0.1:${appPort}`,
-            ConnectionStrings__Default: `Host=127.0.0.1;Port=${pgPort};Database=app;Username=postgres;Password=postgres`,
+        dotnetChild = spawn(
+          "dotnet",
+          ["run", "--project", "Host/Host.csproj", "--no-restore", "--no-launch-profile"],
+          {
+            cwd: outDir,
+            env: {
+              ...process.env,
+              PORT: String(appPort),
+              ASPNETCORE_URLS: `http://127.0.0.1:${appPort}`,
+              ConnectionStrings__Default: `Host=127.0.0.1;Port=${pgPort};Database=app;Username=postgres;Password=postgres`,
+            },
+            stdio: ["ignore", "pipe", "pipe"],
+            detached: true,
           },
-          stdio: ["ignore", "pipe", "pipe"],
-          detached: true,
-        });
+        );
 
         let stdout = "";
         dotnetChild.stdout!.on("data", (c: Buffer) => {

@@ -14,6 +14,7 @@ import { RUNTIME_TABLES } from "../../../util/runtime-tables.js";
 import { renderDotnetLogCallWithException } from "../../_obs/render-dotnet.js";
 import { csMoneyGrammar } from "../codec-spelling.js";
 import { CS_NAME } from "../cs-symbols.js";
+import { ROLE_ROOT } from "../layout.js";
 import { csFindAbsentException, csNotFoundException, csSentence } from "../wire-policy-cs.js";
 
 export function renderCommon(
@@ -197,9 +198,9 @@ using System.Data;
 using System.Linq.Expressions;
 using System.Threading;
 using System.Threading.Tasks;
-using ${ns}.Domain.Events;
+using ${ns}.${ROLE_ROOT.Domain}.Events;
 
-namespace ${ns}.Domain.Common;
+namespace ${ns}.${ROLE_ROOT.Domain}.Common;
 
 ${domainException}
 ${concurrencyException}${savePrecondition}${valueObjectInvariant}${externNotImplemented}/// <summary>State-gate failure — an operation's 'when' predicate (the
@@ -331,7 +332,7 @@ public interface IDomainEventDispatcher
     /// Transactional-outbox capture (docs/channels.md).
     /// A repository calls this from INSIDE its write transaction — handing over
     /// that transaction (<c>null</c> on the EF path, where the shared
-    /// <c>AppDbContext</c> IS the unit of work) — so a durable event's
+    /// storage session IS the unit of work) — so a durable event's
     /// <c>${RUNTIME_TABLES.outbox}</c> row is staged by the very transaction that writes the
     /// aggregate: commit records "this event is owed", rollback erases both.
     /// Returns the events that still need dispatching AFTER the commit.
@@ -478,7 +479,7 @@ public readonly record struct FilterBypass(bool All, IReadOnlyList<string> Capab
 
 /// <summary>
 /// The commit boundary.  Orchestration handlers depend on
-/// this instead of the concrete EF <c>AppDbContext</c>; the infrastructure
+/// this instead of a concrete EF <c>DbContext</c>; the infrastructure
 /// adapter opens the transaction on the SAME scoped DbContext the repositories
 /// use, so a repository <c>SaveAsync</c> inside the transaction still commits
 /// atomically — byte-identical semantics to the pre-port
@@ -590,10 +591,10 @@ export function renderNoopDispatcher(ns: string): string {
   return `// Auto-generated.
 using System.Threading;
 using System.Threading.Tasks;
-using ${ns}.Domain.Common;
-using ${ns}.Domain.Events;
+using ${ns}.${ROLE_ROOT.Domain}.Common;
+using ${ns}.${ROLE_ROOT.Domain}.Events;
 
-namespace ${ns}.Infrastructure.Events;
+namespace ${ns}.${ROLE_ROOT.Infrastructure}.Events;
 
 /// <summary>Default implementation that drops domain events.</summary>
 public sealed class NoopDomainEventDispatcher : IDomainEventDispatcher
@@ -624,11 +625,8 @@ export function renderInProcessDispatcher(ns: string, efDbContext = false): stri
     ? `
         // Drop whatever the failed reactor staged but did not commit, so the
         // next SaveChangesAsync in this scope cannot persist half a reaction.
-        if (_services.GetService(typeof(global::${ns}.Infrastructure.Persistence.AppDbContext)) is Microsoft.EntityFrameworkCore.DbContext db)
-        {
-            foreach (var entry in db.ChangeTracker.Entries().Where(e => e.State != Microsoft.EntityFrameworkCore.EntityState.Unchanged).ToList())
-                entry.State = Microsoft.EntityFrameworkCore.EntityState.Detached;
-        }`
+        if (_services.GetService(typeof(global::${ns}.${ROLE_ROOT.Infrastructure}.Persistence.StorageSession)) is global::${ns}.${ROLE_ROOT.Infrastructure}.Persistence.StorageSession session)
+            session.DetachPending();`
     : "";
   return `// Auto-generated.
 using System;
@@ -637,10 +635,10 @@ using System.Threading;
 using System.Threading.Tasks;
 using Mediator;
 using Microsoft.Extensions.Logging;
-using ${ns}.Domain.Common;
-using ${ns}.Domain.Events;
+using ${ns}.${ROLE_ROOT.Domain}.Common;
+using ${ns}.${ROLE_ROOT.Domain}.Events;
 
-namespace ${ns}.Infrastructure.Events;
+namespace ${ns}.${ROLE_ROOT.Infrastructure}.Events;
 
 /// <summary>Publishes domain events as Mediator notifications to their
 /// reactor / starter handlers.  A handler failure is isolated (logged

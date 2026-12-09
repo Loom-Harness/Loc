@@ -22,6 +22,7 @@
 // asymmetry cannot come back.
 
 import { describe, expect, it } from "vitest";
+import { dotnetFile } from "../../_helpers/dotnet-layout.js";
 import { generateSystemFiles } from "../../_helpers/generate.js";
 
 const GATE_SRC = `
@@ -93,9 +94,9 @@ system C7c {
 `;
 
 function bySuffix(files: Map<string, string>, suffix: string): string {
-  const key = [...files.keys()].find((k) => k.endsWith(suffix));
-  if (!key) throw new Error(`no generated file ending in ${suffix}`);
-  return files.get(key)!;
+  const text = dotnetFile(files, suffix);
+  if (text === undefined) throw new Error(`no generated file ending in ${suffix}`);
+  return text!;
 }
 
 describe(".NET — a domain-service call in a gate imports Domain.Services", () => {
@@ -104,27 +105,27 @@ describe(".NET — a domain-service call in a gate imports Domain.Services", () 
     const handler = bySuffix(files, "Application/Orders/Commands/DestroyOrderHandler.cs");
     // The call the gate renders — unqualified, so the using is load-bearing.
     expect(handler).toContain("Rules.Fee(aggregate.Quantity)");
-    expect(handler).toContain("using D.Domain.Services;");
+    expect(handler).toContain("using D.Ord.Domain.Services;");
   });
 
   it("the OPERATION gate handler imports it too (the arm that already worked)", async () => {
     const files = await generateSystemFiles(GATE_SRC);
     const handler = bySuffix(files, "Application/Orders/Commands/TouchHandler.cs");
     expect(handler).toContain("Rules.Fee(aggregate.Quantity)");
-    expect(handler).toContain("using D.Domain.Services;");
+    expect(handler).toContain("using D.Ord.Domain.Services;");
   });
 
   it("a value-object invariant calling a domain service imports it", async () => {
     const files = await generateSystemFiles(VO_SRC);
     const vo = bySuffix(files, "Domain/ValueObjects/Cost.cs");
     expect(vo).toContain("Rules.Fee(1)");
-    expect(vo).toContain("using D.Domain.Services;");
+    expect(vo).toContain("using D.Ord.Domain.Services;");
   });
 
   it("the service class the gate calls really lives in that namespace", async () => {
     const files = await generateSystemFiles(GATE_SRC);
     const svc = bySuffix(files, "Domain/Services/Rules.cs");
-    expect(svc).toContain("namespace D.Domain.Services;");
+    expect(svc).toContain("namespace D.Ord.Domain.Services;");
     expect(svc).toContain("public static class Rules");
   });
 });

@@ -10,6 +10,7 @@ import { walkWorkflowStmtsDeep } from "../../ir/util/walk.js";
 import { renderDotnetLogCall } from "../_obs/render-dotnet.js";
 import { DOMAIN_NAMES } from "../_symbols/plan.js";
 import type { WorkflowStmtTarget } from "../_workflow/stmt-target.js";
+import { ROLE_ROOT } from "./layout.js";
 import { renderCsType } from "./render-expr.js";
 
 // ---------------------------------------------------------------------------
@@ -35,7 +36,7 @@ import { renderCsType } from "./render-expr.js";
 // ---------------------------------------------------------------------------
 
 /** The generated helper's file, beside the workflow handlers. */
-export const STEPS_HELPER_PATH = "Application/Workflows/WorkflowSteps.cs";
+export const STEPS_HELPER_PATH = `${ROLE_ROOT.Application}/Workflows/WorkflowSteps.cs`;
 
 /** The record a send dispatches to: the C# type of the handler's request and
  *  its parameters in constructor order. */
@@ -137,7 +138,7 @@ using System.Collections.Generic;
 using System.Threading.Tasks;
 using Microsoft.Extensions.Logging;
 
-namespace ${ns}.Application.Workflows;
+namespace ${ns}.${ROLE_ROOT.Application}.Workflows;
 
 /// <summary>A failure inside a named workflow step: the failure itself, and the
 /// step it happened in.  The exception filter answers the failure's own problem
@@ -219,7 +220,7 @@ export function dotnetStepLeaves(
   let seq = 0;
   const current = (): string => senders[senders.length - 1]!;
   const wf = JSON.stringify(cx.workflow);
-  const uow = `global::${cx.ns}.Domain.Common.IUnitOfWork`;
+  const uow = `global::${cx.ns}.${ROLE_ROOT.Domain}.Common.IUnitOfWork`;
   const auth = `global::${cx.ns}.Auth.User`;
 
   const sendOf = (st: Extract<WorkflowStmtIR, { kind: "send" }>): string => {

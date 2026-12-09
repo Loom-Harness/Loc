@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { clashFreeRootNamespace } from "../../../src/generator/dotnet/bcl-collision.js";
 import { DOTNET_TFM } from "../../../src/generator/dotnet/emit/program.js";
 import type { BoundedContextIR } from "../../../src/ir/types/loom-ir.js";
+import { dotnetFile } from "../../_helpers/dotnet-layout.js";
 import { generateSystemFiles } from "../../_helpers/generate.js";
 
 // ---------------------------------------------------------------------------
@@ -60,39 +61,39 @@ function filesRootedAt(files: Map<string, string>, prefix: string, root: string)
 describe("dotnet — root namespace equal to a hosted type (CS0118)", () => {
   it("a deployable named like a hosted aggregate gets a suffixed root namespace", async () => {
     const files = await generateSystemFiles(systemSource("pay"));
-    expect(files.has("pay/PayApp.csproj")).toBe(true);
-    expect(files.has("pay/Pay.csproj")).toBe(false);
-    expect(files.get("pay/PayApp.csproj")).toContain("<RootNamespace>PayApp</RootNamespace>");
+    expect(files.has("pay/PayApp.slnx")).toBe(true);
+    expect(files.has("pay/Pay.slnx")).toBe(false);
+    expect(dotnetFile(files, "pay/Host.csproj")).toContain("<RootNamespace>PayApp</RootNamespace>");
     // The adapter-dispatched files (Application/…, Infrastructure/…) and the
     // direct-path files agree on ONE root — no `Pay.` namespace survives.
     expect(filesRootedAt(files, "pay/", "Pay")).toEqual([]);
     expect(filesRootedAt(files, "pay/", "PayApp")).toContain(
-      "pay/Infrastructure/Persistence/AppDbContext.cs",
+      "pay/Payments/Infrastructure/PaymentsDbContext.cs",
     );
-    expect(files.get("pay/Dockerfile")).toContain('ENTRYPOINT ["dotnet", "PayApp.dll"]');
+    expect(dotnetFile(files, "pay/Dockerfile")).toContain('ENTRYPOINT ["dotnet", "PayApp.dll"]');
   });
 
   it("a non-colliding deployable keeps its name (byte-identical path)", async () => {
     const files = await generateSystemFiles(systemSource("shop"));
-    expect(files.has("shop/Shop.csproj")).toBe(true);
+    expect(files.has("shop/Shop.slnx")).toBe(true);
     expect(filesRootedAt(files, "shop/", "ShopApp")).toEqual([]);
     expect(filesRootedAt(files, "shop/", "Shop")).toContain(
-      "shop/Infrastructure/Persistence/AppDbContext.cs",
+      "shop/Payments/Infrastructure/PaymentsDbContext.cs",
     );
   });
 
   it("a deployable named like its CONTEXT is not a collision", async () => {
     const files = await generateSystemFiles(systemSource("payments"));
-    expect(files.has("payments/Payments.csproj")).toBe(true);
+    expect(files.has("payments/Payments.slnx")).toBe(true);
   });
 
   it("the coreclr launch config names the suffixed assembly", async () => {
     const files = await generateSystemFiles(systemSource("pay"), { sourcemap: true });
-    const launch = JSON.parse(files.get(".vscode/launch.json")!) as {
+    const launch = JSON.parse(dotnetFile(files, ".vscode/launch.json")!) as {
       configurations: Array<{ program?: string }>;
     };
     expect(launch.configurations.map((c) => c.program)).toContain(
-      `\${workspaceFolder}/pay/bin/Debug/${DOTNET_TFM}/PayApp.dll`,
+      `\${workspaceFolder}/pay/Host/bin/Debug/${DOTNET_TFM}/PayApp.dll`,
     );
   });
 

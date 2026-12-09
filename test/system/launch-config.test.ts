@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { DOTNET_TFM } from "../../src/generator/dotnet/emit/program.js";
+import { dotnetFile } from "../_helpers/dotnet-layout.js";
 import { generateSystemFiles } from "../_helpers/generate.js";
 
 // ---------------------------------------------------------------------------
@@ -97,7 +98,10 @@ async function filesFor(
 }
 
 function findFile(files: Map<string, string>, suffix: string): string {
-  for (const [p, c] of files) if (p.endsWith(suffix)) return c;
+  {
+    const text = dotnetFile(files, suffix);
+    if (text !== undefined) return text;
+  }
   throw new Error(`no file ending in ${suffix} among:\n${[...files.keys()].join("\n")}`);
 }
 
@@ -153,23 +157,21 @@ describe(".vscode/launch.json", () => {
   it("coreclr program path names the SAME assembly the emitted .csproj does", async () => {
     const files = await filesFor(THREE_BACKEND_SOURCE, { sourcemap: true });
     const slug = SLUG_FOR.dotnet;
-    // Find the deployable's own project file — `<slug>/<Assembly>.csproj` —
-    // and derive the expected assembly name from ITS basename (the #1748
-    // no-hardcode pattern), rather than re-deriving pascal-casing here.
-    const csprojPath = [...files.keys()].find(
-      (p) => p.startsWith(`${slug}/`) && p.endsWith(".csproj") && !p.includes("Tests/"),
-    );
-    expect(csprojPath, `no csproj under ${slug}/`).toBeDefined();
-    const assembly = csprojPath!.slice(slug.length + 1, -".csproj".length);
+    // The runnable project is `<slug>/Host/Host.csproj`; read the assembly
+    // name off ITS `<AssemblyName>` rather than re-deriving pascal-casing here.
+    const csproj = files.get(`${slug}/Host/Host.csproj`);
+    expect(csproj, `no Host project under ${slug}/`).toBeDefined();
+    const assembly = /<AssemblyName>([^<]+)<\/AssemblyName>/.exec(csproj!)?.[1];
+    expect(assembly).toBeDefined();
 
     const launchJson = JSON.parse(findFile(files, ".vscode/launch.json")) as {
       configurations: Array<Record<string, unknown>>;
     };
     const dotnetCfg = launchJson.configurations[1] as { program: string; cwd: string };
     expect(dotnetCfg.program).toBe(
-      `\${workspaceFolder}/${slug}/bin/Debug/${DOTNET_TFM}/${assembly}.dll`,
+      `\${workspaceFolder}/${slug}/Host/bin/Debug/${DOTNET_TFM}/${assembly}.dll`,
     );
-    expect(dotnetCfg.cwd).toBe(`\${workspaceFolder}/${slug}`);
+    expect(dotnetCfg.cwd).toBe(`\${workspaceFolder}/${slug}/Host`);
   });
 
   it("java mainClass/projectName match the emitted Application.java package + gradle settings artifactId", async () => {

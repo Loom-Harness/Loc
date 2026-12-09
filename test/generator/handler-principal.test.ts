@@ -19,6 +19,7 @@
 // project building on all five (tsc / ruff + mypy --strict / dotnet build
 // /warnaserror / gradle -Werror / mix compile --warnings-as-errors).
 import { describe, expect, it } from "vitest";
+import { dotnetPaths } from "../_helpers/dotnet-layout.js";
 import { generateSystemFilesPyRoles as generateSystemFiles } from "../_helpers/generate.js";
 import { pyFunction } from "../_helpers/python-layout.js";
 import { platformSource } from "../fixtures/corpus/backends.js";
@@ -84,7 +85,7 @@ system Sys {
 const DAPPER = "dotnet { persistence: dapper }";
 
 function fileEndingWith(m: Map<string, string>, suffix: string): string {
-  const key = [...m.keys()].find((k) => k.endsWith(suffix));
+  const key = dotnetPaths(m, suffix)[0];
   expect(key, `${suffix} not emitted (have: ${[...m.keys()].join(", ")})`).toBeDefined();
   return m.get(key!)!;
 }
@@ -151,7 +152,7 @@ describe("a routed handler that reads currentUser binds it", () => {
         "Application/Handlers/WhoAmIHandler.cs",
       ]) {
         const h = fileEndingWith(files, suffix);
-        expect(h).toContain("using Api.Auth;");
+        expect(h).toContain("using Api.Platform.Auth;");
         expect(h).toContain("private readonly ICurrentUserAccessor _currentUser;");
         expect(h).toContain("ICurrentUserAccessor currentUser)");
         expect(h).toContain("_currentUser = currentUser;");

@@ -24,6 +24,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
 import { dapperScopeClass } from "../../_helpers/dapper-scope.js";
+import { dotnetFile } from "../../_helpers/dotnet-layout.js";
 import { generateSystemFiles } from "../../_helpers/index.js";
 import { corpusSourceFor } from "../../fixtures/corpus/harness.js";
 
@@ -147,7 +148,7 @@ describe("dapper read-scope census — emitted repositories", () => {
 
   it("the TPH polymorphic base reads one SELECT, switches the row parser per kind and pages by id", async () => {
     const files = await dapperFiles(corpusSourceFor("inheritance-base-reads", "dotnet", "dapper"));
-    const repo = files.get("d/Infrastructure/Repositories/EquipmentRepository.cs")!;
+    const repo = dotnetFile(files, "d/Infrastructure/Repositories/EquipmentRepository.cs")!;
     expect(repo, "the TPH base reader is emitted").toBeDefined();
     expect(repo).toContain('["Crane"] = reader.GetRowParser<BaseRow>(typeof(CraneRow))');
     expect(repo).toContain('["Forklift"] = reader.GetRowParser<BaseRow>(typeof(ForkliftRow))');
@@ -155,7 +156,9 @@ describe("dapper read-scope census — emitted repositories", () => {
     expect(repo).toContain("SELECT COUNT(*) FROM equipments");
     // The base read spells no scope predicate: it splices the base's polymorphic scope.
     expect(repo).toContain("EquipmentScope.Polymorphic");
-    expect(files.get("d/Api/EquipmentsController.cs")).toContain('[Route("api/equipments")]');
+    expect(dotnetFile(files, "d/Api/EquipmentsController.cs")).toContain(
+      '[Route("api/equipments")]',
+    );
   });
 
   it("projections — the aggregation WHERE of a query-time projection is NOT yet the scope helper", async () => {

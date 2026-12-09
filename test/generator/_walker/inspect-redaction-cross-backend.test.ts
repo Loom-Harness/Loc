@@ -35,6 +35,7 @@
 //   Each must redact independently.
 
 import { describe, expect, it } from "vitest";
+import { dotnetFile } from "../../_helpers/dotnet-layout.js";
 import { generateSystemFiles, generateSystemFilesOnBackends } from "../../_helpers/index.js";
 
 // Deployable names use a `*Api` suffix instead of bare `dotnet` /
@@ -107,7 +108,7 @@ describe("cross-backend inspect redaction — `sensitive(...)` renders as `<reda
 
   it(".NET aggregate Inspect property: redacts ssn + nested VO phone, never references field values", async () => {
     const files = await generateRedaction();
-    const personCs = files.get("dotnet_api/Domain/Persons/Person.cs")!;
+    const personCs = dotnetFile(files, "dotnet_api/Domain/Persons/Person.cs")!;
     expect(personCs, ".NET Person.cs missing — system emission shape changed").toBeDefined();
 
     const inspectLine = personCs.split("\n").find((l) => l.includes("public string Inspect"))!;
@@ -198,7 +199,7 @@ describe("cross-backend inspect redaction — `sensitive(...)` renders as `<reda
     // labels appear in the SAME ORDER across both.
     const files = await generateRedaction();
     const ts = files.get("hono_api/people/person.ts")!;
-    const cs = files.get("dotnet_api/Domain/Persons/Person.cs")!;
+    const cs = dotnetFile(files, "dotnet_api/Domain/Persons/Person.cs")!;
     const ex = files.get("elixir_api/lib/elixir_api/people/person.ex")!;
 
     const extractLabels = (source: string): string[] => {

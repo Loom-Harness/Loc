@@ -25,6 +25,7 @@ import { csIdValueClrType, dtoParam, projectToResponse, wireType } from "./dto-m
 import { dotnetNotFoundThrow } from "./emit/common.js";
 import { sqlIdent, stateInits } from "./emit/dapper.js";
 import { dapperProjectionColumns } from "./emit/dapper-workflow.js";
+import { ROLE_ROOT } from "./layout.js";
 import {
   projectionRowClass,
   projectionRowDbSet,
@@ -88,7 +89,7 @@ export function emitProjectionDispatch(
     if (!on) continue;
     const cls = projectionHandlerClass(proj, on);
     out.set(
-      `Application/Workflows/${cls}.cs`,
+      `${ROLE_ROOT.Application}/Workflows/${cls}.cs`,
       renderProjectionFoldHandler(
         cls,
         proj,
@@ -170,7 +171,7 @@ function renderProjectionFoldHandler(
   const apply =
     consumerKey !== undefined
       ? [
-          `await _readModel.FoldOnceAsync(${JSON.stringify(consumerKey)}, global::${ns}.Domain.Common.OutboxDelivery.CurrentEventId, async () =>`,
+          `await _readModel.FoldOnceAsync(${JSON.stringify(consumerKey)}, global::${ns}.${ROLE_ROOT.Domain}.Common.OutboxDelivery.CurrentEventId, async () =>`,
           `{`,
           ...applyLines.map((l) => `    ${l}`),
           `}, cancellationToken);`,
@@ -181,13 +182,13 @@ function renderProjectionFoldHandler(
 using System.Threading;
 using System.Threading.Tasks;${extraUsings.length > 0 ? "\n" + extraUsings.join("\n") : ""}
 using Mediator;
-using ${ns}.Domain.Events;
-using ${ns}.Domain.Ids;
-using ${ns}.Domain.ValueObjects;
-using ${ns}.Domain.Enums;
-using ${ns}.Infrastructure.Persistence.Projections;
+using ${ns}.${ROLE_ROOT.Domain}.Events;
+using ${ns}.${ROLE_ROOT.Domain}.Ids;
+using ${ns}.${ROLE_ROOT.Domain}.ValueObjects;
+using ${ns}.${ROLE_ROOT.Domain}.Enums;
+using ${ns}.${ROLE_ROOT.Infrastructure}.Persistence.Projections;
 
-namespace ${ns}.Application.Workflows;
+namespace ${ns}.${ROLE_ROOT.Application}.Workflows;
 
 // Read-model fold via the domain IReadModelStore port, NOT
 // the concrete AppDbContext.  FindAsync returns the EF change-TRACKED row, so
@@ -197,8 +198,8 @@ namespace ${ns}.Application.Workflows;
 // the EF adapter delegates to the same scoped DbContext.
 public sealed class ${className} : INotificationHandler<${on.event}>
 {
-    private readonly global::${ns}.Domain.Common.IReadModelStore<${rowCls}> _readModel;
-    public ${className}(global::${ns}.Domain.Common.IReadModelStore<${rowCls}> readModel) => _readModel = readModel;
+    private readonly global::${ns}.${ROLE_ROOT.Domain}.Common.IReadModelStore<${rowCls}> _readModel;
+    public ${className}(global::${ns}.${ROLE_ROOT.Domain}.Common.IReadModelStore<${rowCls}> readModel) => _readModel = readModel;
 
     public async ValueTask Handle(${on.event} notification, CancellationToken cancellationToken)
     {
@@ -296,16 +297,19 @@ export function emitProjectionReads(
   if (folded.length === 0) return;
   for (const proj of folded) {
     out.set(
-      `Application/Workflows/${N.type(proj.name)}Response.cs`,
+      `${ROLE_ROOT.Application}/Workflows/${N.type(proj.name)}Response.cs`,
       renderProjectionResponseDto(proj, ctx, ns),
     );
   }
   const readsOut = { content: "" };
   out.set(
-    `Api/${ctx.name}ProjectionsController.cs`,
+    `${ROLE_ROOT.Api}/${ctx.name}ProjectionsController.cs`,
     renderProjectionsController(ctx, ns, options?.routePrefix, !!options?.usingDapper, readsOut),
   );
-  out.set(`Infrastructure/Persistence/${projectionReadsClass(ctx)}.cs`, readsOut.content);
+  out.set(
+    `${ROLE_ROOT.Infrastructure}/Persistence/${projectionReadsClass(ctx)}.cs`,
+    readsOut.content,
+  );
 }
 
 /** The `<Proj>Response` record — the projection wireShape projected to wire
@@ -321,10 +325,10 @@ function renderProjectionResponseDto(
   return `// Auto-generated.
 using System;
 using System.ComponentModel.DataAnnotations;
-using ${ns}.Domain.ValueObjects;
-using ${ns}.Domain.Enums;
+using ${ns}.${ROLE_ROOT.Domain}.ValueObjects;
+using ${ns}.${ROLE_ROOT.Domain}.Enums;
 
-namespace ${ns}.Application.Workflows;
+namespace ${ns}.${ROLE_ROOT.Application}.Workflows;
 
 public sealed record ${N.type(proj.name)}Response(${params});
 `;
@@ -400,7 +404,7 @@ function renderProjectionsController(
       )
       .join("");
     const scoped = floor.length > 0;
-    const rowFqn = `global::${ns}.Infrastructure.Persistence.Projections.${projectionRowClass(proj)}`;
+    const rowFqn = `global::${ns}.${ROLE_ROOT.Infrastructure}.Persistence.Projections.${projectionRowClass(proj)}`;
     const userParam = scoped ? ", ICurrentUserAccessor currentUser" : "";
     const userArg = scoped ? ", _currentUser" : "";
     const efScope = floor.map((t, i) => `r.${N.prop(t.field)} == __scope${i}`);
@@ -414,7 +418,7 @@ function renderProjectionsController(
       const keyWhere = [`${sqlIdent(pkCol)} = @key`, ...sqlScope].join(" AND ");
       const keyArgs = ["key", ...sqlScopeArgs].join(", ");
       const table = projectionRowTable(proj);
-      const pocoFqn = `global::${ns}.Infrastructure.Persistence.Projections.${projectionRowClass(proj)}`;
+      const pocoFqn = `global::${ns}.${ROLE_ROOT.Infrastructure}.Persistence.Projections.${projectionRowClass(proj)}`;
       const rowCls = `${T}DbRow`;
       const mapFn = `Map${T}`;
       rowMapDecls.push(
@@ -475,7 +479,7 @@ function renderProjectionsController(
     const gate = ladderPredicates(projectionLadder(proj))[0];
     if (gate) {
       collectCsExprUsings(gate, usings, ns);
-      usings.add(`${ns}.Domain.Common`); // ForbiddenException
+      usings.add(`${ns}.${ROLE_ROOT.Domain}.Common`); // ForbiddenException
       if (exprUsesCurrentUser(gate)) {
         usings.add(`${ns}.Auth`); // ICurrentUserAccessor
         needsCurrentUser = true;
@@ -526,12 +530,12 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
 ${persistenceUsings}${anyScoped ? `\nusing ${ns}.Auth;` : ""}
-using ${ns}.Application.Workflows;
-using ${ns}.Domain.Ids;
-using ${ns}.Domain.ValueObjects;
-using ${ns}.Domain.Enums;
+using ${ns}.${ROLE_ROOT.Application}.Workflows;
+using ${ns}.${ROLE_ROOT.Domain}.Ids;
+using ${ns}.${ROLE_ROOT.Domain}.ValueObjects;
+using ${ns}.${ROLE_ROOT.Domain}.Enums;
 
-namespace ${ns}.Infrastructure.Persistence;
+namespace ${ns}.${ROLE_ROOT.Infrastructure}.Persistence;
 
 /// <summary>The folded projections' reads — called by the projection routes and
 /// by an explicit query handler's projection read.</summary>
@@ -547,11 +551,11 @@ using System.Linq;
 using System.Threading.Tasks;
 using Microsoft.AspNetCore.Mvc;
 ${persistenceUsings}${extraUsings.length > 0 ? "\n" + extraUsings.join("\n") : ""}
-using ${ns}.Application.Workflows;
-using ${ns}.Domain.Ids;
-using ${ns}.Domain.ValueObjects;
-using ${ns}.Domain.Enums;
-using ${ns}.Infrastructure.Persistence;
+using ${ns}.${ROLE_ROOT.Application}.Workflows;
+using ${ns}.${ROLE_ROOT.Domain}.Ids;
+using ${ns}.${ROLE_ROOT.Domain}.ValueObjects;
+using ${ns}.${ROLE_ROOT.Domain}.Enums;
+using ${ns}.${ROLE_ROOT.Infrastructure}.Persistence;
 
 namespace ${ns}.Api;
 
@@ -569,7 +573,7 @@ ${blocks.join("\n")}
 /** `<Ctx>ProjectionReads` — the static class holding the folded reads. */
 export function projectionReadsClass(ctx: { name: string }, ns?: string): string {
   return ns
-    ? `global::${ns}.Infrastructure.Persistence.${ctx.name}ProjectionReads`
+    ? `global::${ns}.${ROLE_ROOT.Infrastructure}.Persistence.${ctx.name}ProjectionReads`
     : `${ctx.name}ProjectionReads`;
 }
 
@@ -589,5 +593,5 @@ export function projectionWireMethod(p: { name: string }): string {
 }
 
 function projectionRowFqn(ns: string, p: ProjectionIR): string {
-  return `global::${ns}.Infrastructure.Persistence.Projections.${projectionRowClass(p)}`;
+  return `global::${ns}.${ROLE_ROOT.Infrastructure}.Persistence.Projections.${projectionRowClass(p)}`;
 }

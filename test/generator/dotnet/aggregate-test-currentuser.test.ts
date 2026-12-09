@@ -12,6 +12,7 @@
 // is not compiled by any gate, so this shipped silently.
 
 import { describe, expect, it } from "vitest";
+import { dotnetFile } from "../../_helpers/dotnet-layout.js";
 import { generateSystemFiles } from "../../_helpers/index.js";
 
 const SRC = `
@@ -54,7 +55,7 @@ system Acme {
 describe("dotnet — aggregate test for a currentUser-gated operation compiles", () => {
   it("calls the gated op with no synthetic actor — there is no gate left to satisfy", async () => {
     const files = await generateSystemFiles(SRC);
-    const testFile = [...files.entries()].find(([p]) => p.endsWith("OrderTests.cs"))?.[1];
+    const testFile = dotnetFile(files, "OrderTests.cs");
     expect(testFile, "OrderTests.cs").toBeDefined();
     // The gate is hoisted to the command handler (op-gates.ts), so the method
     // signature no longer takes a principal; passing the old actor would now be

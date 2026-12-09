@@ -94,6 +94,7 @@ import { collidingNamesOfAggregate, csTaskType, taskInScopeOfAggregate } from ".
 import { csIdSqlType, csJsonSqlType, csSqlType } from "../codec-spelling.js";
 import { CS_NAME } from "../cs-symbols.js";
 import { csFindMethodName } from "../find-method-name.js";
+import { ROLE_ROOT } from "../layout.js";
 import { csLocalNamer, csReadOwnParams } from "../local-names.js";
 import {
   AMBIENT_CURRENT_USER,
@@ -1646,7 +1647,7 @@ function dapperAuditSeam(
   const on = aggHasAuditedTarget(agg);
   return {
     on,
-    usingLine: on && ns ? `using ${ns}.Application.Common;` : null,
+    usingLine: on && ns ? `using ${ns}.${ROLE_ROOT.Application}.Common;` : null,
     field: on ? "    private readonly IAuditWriter _audit;" : null,
     ctorParam: on ? ", IAuditWriter audit" : "",
     ctorAssign: on ? "        _audit = audit;" : null,
@@ -1709,7 +1710,7 @@ export function renderDapperRepository(
   // without a collision, so dapper output stays byte-identical.
   const bclTask = csTaskType(taskInScopeOfAggregate(agg));
   const domainAliases = collidingNamesOfAggregate(agg).map(
-    (n) => `using ${n} = ${ns}.Domain.${plural(agg.name)}.${n};`,
+    (n) => `using ${n} = ${ns}.${ROLE_ROOT.Domain}.${plural(agg.name)}.${n};`,
   );
   const idClass = tph ? `${tph.baseName}Id` : `${agg.name}Id`;
   const table = sqlIdent(aggregateTableName(agg, pool));
@@ -2559,18 +2560,18 @@ export function renderDapperRepository(
       "using System.Threading.Tasks;",
       "using Dapper;",
       "using Npgsql;",
-      `using ${ns}.Domain.${plural(agg.name)};`,
+      `using ${ns}.${ROLE_ROOT.Domain}.${plural(agg.name)};`,
       ...domainAliases,
-      `using ${ns}.Domain.Ids;`,
-      `using ${ns}.Domain.Enums;`,
-      `using ${ns}.Domain.ValueObjects;`,
-      `using ${ns}.Domain.Common;`,
+      `using ${ns}.${ROLE_ROOT.Domain}.Ids;`,
+      `using ${ns}.${ROLE_ROOT.Domain}.Enums;`,
+      `using ${ns}.${ROLE_ROOT.Domain}.ValueObjects;`,
+      `using ${ns}.${ROLE_ROOT.Domain}.Common;`,
       // `User currentUser` param on a `currentUser`-referencing find.
       anyFindUsesUser ? `using ${ns}.Auth;` : null,
       // IAuditWriter — the staging port drained by SaveAsync.
-      auditFlushLines.length > 0 ? `using ${ns}.Application.Common;` : null,
+      auditFlushLines.length > 0 ? `using ${ns}.${ROLE_ROOT.Application}.Common;` : null,
       "",
-      `namespace ${ns}.Infrastructure.Repositories;`,
+      `namespace ${ns}.${ROLE_ROOT.Infrastructure}.Repositories;`,
       "",
       `public sealed class ${agg.name}Repository : I${agg.name}Repository`,
       "{",
@@ -2753,7 +2754,7 @@ export function renderDapperDocumentRepository(
   // without a collision, so dapper output stays byte-identical.
   const bclTask = csTaskType(taskInScopeOfAggregate(agg));
   const domainAliases = collidingNamesOfAggregate(agg).map(
-    (n) => `using ${n} = ${ns}.Domain.${plural(agg.name)}.${n};`,
+    (n) => `using ${n} = ${ns}.${ROLE_ROOT.Domain}.${plural(agg.name)}.${n};`,
   );
   const table = sqlIdent(aggregateTableName(agg, pool));
   const snap = `${agg.name}Snapshot`;
@@ -2962,17 +2963,17 @@ export function renderDapperDocumentRepository(
       "using System.Threading.Tasks;",
       "using Dapper;",
       "using Npgsql;",
-      `using ${ns}.Domain.${plural(agg.name)};`,
+      `using ${ns}.${ROLE_ROOT.Domain}.${plural(agg.name)};`,
       ...domainAliases,
-      `using ${ns}.Domain.Ids;`,
-      `using ${ns}.Domain.Enums;`,
-      `using ${ns}.Domain.ValueObjects;`,
-      `using ${ns}.Domain.Common;`,
+      `using ${ns}.${ROLE_ROOT.Domain}.Ids;`,
+      `using ${ns}.${ROLE_ROOT.Domain}.Enums;`,
+      `using ${ns}.${ROLE_ROOT.Domain}.ValueObjects;`,
+      `using ${ns}.${ROLE_ROOT.Domain}.Common;`,
       ...extraUsings.map((n) => `using ${n};`),
       anyFindUsesUser ? `using ${ns}.Auth;` : null,
       audit.usingLine,
       "",
-      `namespace ${ns}.Infrastructure.Repositories;`,
+      `namespace ${ns}.${ROLE_ROOT.Infrastructure}.Repositories;`,
       "",
       `public sealed class ${agg.name}Repository : I${agg.name}Repository`,
       "{",
@@ -3092,7 +3093,7 @@ export function renderDapperEventSourcedRepository(
   // without a collision, so dapper output stays byte-identical.
   const bclTask = csTaskType(taskInScopeOfAggregate(agg));
   const domainAliases = collidingNamesOfAggregate(agg).map(
-    (n) => `using ${n} = ${ns}.Domain.${plural(agg.name)}.${n};`,
+    (n) => `using ${n} = ${ns}.${ROLE_ROOT.Domain}.${plural(agg.name)}.${n};`,
   );
   // Stream tenancy (stream-tenancy.ts): the tenant is metadata of the stored
   // events, adopted onto the folded instance; reads apply the fact's tenancy
@@ -3199,18 +3200,18 @@ export function renderDapperEventSourcedRepository(
       "using System.Threading.Tasks;",
       "using Dapper;",
       "using Npgsql;",
-      `using ${ns}.Domain.${plural(agg.name)};`,
+      `using ${ns}.${ROLE_ROOT.Domain}.${plural(agg.name)};`,
       ...domainAliases,
-      `using ${ns}.Domain.Ids;`,
-      `using ${ns}.Domain.Enums;`,
-      `using ${ns}.Domain.ValueObjects;`,
-      `using ${ns}.Domain.Common;`,
-      `using ${ns}.Domain.Events;`,
+      `using ${ns}.${ROLE_ROOT.Domain}.Ids;`,
+      `using ${ns}.${ROLE_ROOT.Domain}.Enums;`,
+      `using ${ns}.${ROLE_ROOT.Domain}.ValueObjects;`,
+      `using ${ns}.${ROLE_ROOT.Domain}.Common;`,
+      `using ${ns}.${ROLE_ROOT.Domain}.Events;`,
       ...extraUsings.map((n) => `using ${n};`),
       anyFindUsesUser ? `using ${ns}.Auth;` : null,
       audit.usingLine,
       "",
-      `namespace ${ns}.Infrastructure.Repositories;`,
+      `namespace ${ns}.${ROLE_ROOT.Infrastructure}.Repositories;`,
       "",
       `public sealed class ${agg.name}Repository : I${agg.name}Repository`,
       "{",
@@ -3395,7 +3396,7 @@ export function renderDapperConnectionSetup(searchPath: readonly string[] = []):
   ];
 }
 
-const DATE_ONLY_HANDLER_PATH = "Infrastructure/Persistence/DateOnlyTypeHandler.cs";
+const DATE_ONLY_HANDLER_PATH = `${ROLE_ROOT.Infrastructure}/Persistence/DateOnlyTypeHandler.cs`;
 
 /** Wire the `DateOnly` type handler into a finished Dapper project iff some
  *  emitted C# names `DateOnly` — derived from use over the file map, so a
@@ -3419,7 +3420,7 @@ export function wireDapperDateOnlyHandler(out: Map<string, string>, ns: string):
     "Program.cs",
     program.replace(
       anchor,
-      `${anchor}\nDapper.SqlMapper.AddTypeHandler(new ${ns}.Infrastructure.Persistence.DateOnlyTypeHandler());`,
+      `${anchor}\nDapper.SqlMapper.AddTypeHandler(new ${ns}.${ROLE_ROOT.Infrastructure}.Persistence.DateOnlyTypeHandler());`,
     ),
   );
 }
@@ -3432,7 +3433,7 @@ export function wireDapperDateOnlyHandler(out: Map<string, string>, ns: string):
  *  day is the stored one — no zone is applied to a `date`. */
 function renderDapperDateOnlyHandler(ns: string): string {
   return lines(
-    `namespace ${ns}.Infrastructure.Persistence;`,
+    `namespace ${ns}.${ROLE_ROOT.Infrastructure}.Persistence;`,
     "",
     '/// <summary>Binds and reads the Loom <c>date</c> scalar (<see cref="DateOnly"/>).</summary>',
     "public sealed class DateOnlyTypeHandler : Dapper.SqlMapper.TypeHandler<DateOnly>",

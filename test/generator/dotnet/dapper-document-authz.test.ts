@@ -19,6 +19,7 @@
 // gate on the silent read-filter half.
 
 import { describe, expect, it } from "vitest";
+import { dotnetFile } from "../../_helpers/dotnet-layout.js";
 import { generateSystemFiles } from "../../_helpers/generate.js";
 
 /** Document-shaped, tenant-owned aggregates under a `deny write` and a `deny`
@@ -72,9 +73,9 @@ async function files(): Promise<Map<string, string>> {
 
 async function file(suffix: string): Promise<string> {
   const all = await files();
-  const key = [...all.keys()].find((k) => k.endsWith(suffix));
-  expect(key, `${suffix} not emitted`).toBeDefined();
-  return all.get(key!)!;
+  const text = dotnetFile(all, suffix);
+  expect(text, `${suffix} not emitted`).toBeDefined();
+  return text!;
 }
 
 // Visibility is flat (D-TENANCY-FLAT): no request resolves an org path, so

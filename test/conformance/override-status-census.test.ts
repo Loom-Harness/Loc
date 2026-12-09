@@ -65,6 +65,7 @@
 // bottom of this file for what deliberately stays literal on all five.
 
 import { describe, expect, it } from "vitest";
+import { dotnetPaths } from "../_helpers/dotnet-layout.js";
 import { generateSystemFiles } from "../_helpers/generate.js";
 import { platformSource } from "../fixtures/corpus/backends.js";
 
@@ -477,7 +478,7 @@ function emit(platform: Platform, overridden: boolean): Promise<Map<string, stri
  *  census that stopped covering it, which must fail, not silently skip. */
 async function fileOf(platform: Platform, overridden: boolean, suffix: string): Promise<string> {
   const files = await emit(platform, overridden);
-  const keys = [...files.keys()].filter((k) => k.endsWith(suffix));
+  const keys = dotnetPaths(files, suffix);
   expect(keys, `${platform}: expected exactly one emitted file ending "${suffix}"`).toHaveLength(1);
   return files.get(keys[0]!)!;
 }

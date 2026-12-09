@@ -24,6 +24,7 @@
 
 import { plural, upperFirst } from "../../../util/naming.js";
 import type { EmitCtx, EmittedArtifact } from "../../_adapters/index.js";
+import { ROLE_ROOT } from "../layout.js";
 
 /** Categories every dotnet artifact carries.  The emitter at each call
  *  site sets `category` so the layout adapter can route consistently.
@@ -111,77 +112,77 @@ function pathForCategory(artifact: DotnetArtifact): string {
   const ns = artifact.ns;
   switch (cat) {
     case "id":
-      return `Domain/Ids/${name}`;
+      return `${ROLE_ROOT.Domain}/Ids/${name}`;
     case "enum":
-      return `Domain/Enums/${name}`;
+      return `${ROLE_ROOT.Domain}/Enums/${name}`;
     case "valueobject":
-      return `Domain/ValueObjects/${name}`;
+      return `${ROLE_ROOT.Domain}/ValueObjects/${name}`;
     case "event":
-      return `Domain/Events/${name}`;
+      return `${ROLE_ROOT.Domain}/Events/${name}`;
     case "domain-common":
-      return `Domain/Common/${name}`;
+      return `${ROLE_ROOT.Domain}/Common/${name}`;
     case "entity":
       if (!agg)
         throw new Error(`byLayer.pathFor: 'entity' artifact missing aggregateName (${name})`);
-      return `Domain/${aggFolder(agg)}/${name}`;
+      return `${ROLE_ROOT.Domain}/${aggFolder(agg)}/${name}`;
     case "repository-interface":
       if (!agg)
         throw new Error(
           `byLayer.pathFor: 'repository-interface' artifact missing aggregateName (${name})`,
         );
-      return `Domain/${aggFolder(agg)}/${name}`;
+      return `${ROLE_ROOT.Domain}/${aggFolder(agg)}/${name}`;
     case "request-dto":
       if (!agg) throw new Error(`byLayer.pathFor: 'request-dto' missing aggregateName (${name})`);
-      return `Application/${aggFolder(agg)}/Requests/${name}`;
+      return `${ROLE_ROOT.Application}/${aggFolder(agg)}/Requests/${name}`;
     case "response-dto":
       if (!agg) throw new Error(`byLayer.pathFor: 'response-dto' missing aggregateName (${name})`);
-      return `Application/${aggFolder(agg)}/Responses/${name}`;
+      return `${ROLE_ROOT.Application}/${aggFolder(agg)}/Responses/${name}`;
     case "command":
     case "command-handler":
     case "command-validator":
       if (!agg) throw new Error(`byLayer.pathFor: '${cat}' missing aggregateName (${name})`);
-      return `Application/${aggFolder(agg)}/Commands/${name}`;
+      return `${ROLE_ROOT.Application}/${aggFolder(agg)}/Commands/${name}`;
     case "query":
     case "query-handler":
       if (!agg) throw new Error(`byLayer.pathFor: '${cat}' missing aggregateName (${name})`);
-      return `Application/${aggFolder(agg)}/Queries/${name}`;
+      return `${ROLE_ROOT.Application}/${aggFolder(agg)}/Queries/${name}`;
     case "workflow-request":
     case "workflow-command":
     case "workflow-handler":
       // Workflows live outside any single aggregate's plural folder.
-      return `Application/Workflows/${name}`;
+      return `${ROLE_ROOT.Application}/Workflows/${name}`;
     case "validation-behavior":
-      return `Application/Common/${name}`;
+      return `${ROLE_ROOT.Application}/Common/${name}`;
     case "execution-context-behavior":
-      return `Application/Common/${name}`;
+      return `${ROLE_ROOT.Application}/Common/${name}`;
     case "extern-handler-interface":
     case "extern-handler-stub":
       if (!agg) throw new Error(`byLayer.pathFor: '${cat}' missing aggregateName (${name})`);
-      return `Application/${aggFolder(agg)}/Handlers/${name}`;
+      return `${ROLE_ROOT.Application}/${aggFolder(agg)}/Handlers/${name}`;
     case "dbcontext":
-      return `Infrastructure/Persistence/${name}`;
+      return `${ROLE_ROOT.Infrastructure}/Persistence/${name}`;
     case "ef-configuration":
-      return `Infrastructure/Persistence/Configurations/${name}`;
+      return `${ROLE_ROOT.Infrastructure}/Persistence/Configurations/${name}`;
     case "join-entity":
-      return `Infrastructure/Persistence/JoinTables/${name}`;
+      return `${ROLE_ROOT.Infrastructure}/Persistence/JoinTables/${name}`;
     case "join-entity-configuration":
-      return `Infrastructure/Persistence/Configurations/${name}`;
+      return `${ROLE_ROOT.Infrastructure}/Persistence/Configurations/${name}`;
     case "repository-impl":
-      return `Infrastructure/Repositories/${name}`;
+      return `${ROLE_ROOT.Infrastructure}/Repositories/${name}`;
     case "document-poco":
-      return `Infrastructure/Persistence/Documents/${name}`;
+      return `${ROLE_ROOT.Infrastructure}/Persistence/Documents/${name}`;
     case "event-record-poco":
-      return `Infrastructure/Persistence/Events/${name}`;
+      return `${ROLE_ROOT.Infrastructure}/Persistence/Events/${name}`;
     case "event-dispatcher":
-      return `Infrastructure/Events/${name}`;
+      return `${ROLE_ROOT.Infrastructure}/Events/${name}`;
     case "auditable-interceptor":
-      return `Infrastructure/Persistence/${name}`;
+      return `${ROLE_ROOT.Infrastructure}/Persistence/${name}`;
     case "domain-log":
-      return `Domain/Common/${name}`;
+      return `${ROLE_ROOT.Domain}/Common/${name}`;
     case "controller":
-      return `Api/${name}`;
+      return `${ROLE_ROOT.Api}/${name}`;
     case "exception-filter":
-      return `Api/${name}`;
+      return `${ROLE_ROOT.Api}/${name}`;
     case "test-csproj":
       if (!ns) throw new Error("byLayer.pathFor: 'test-csproj' missing ns");
       return `Tests/${ns}.Tests/${name}`;
@@ -195,13 +196,13 @@ function pathForCategory(artifact: DotnetArtifact): string {
       // hint so we trust the name verbatim.
       return name;
     case "request-logging-middleware":
-      return `Middleware/${name}`;
+      return `${ROLE_ROOT.Middleware}/${name}`;
     case "migration":
     case "migrations-config":
       // Per-deployable migrations land under `Infrastructure/Migrations/`
       // in the current emitter (see `emitDotnetMigrations`).  The
       // caller passes the bare file name; we splice in the prefix.
-      return `Infrastructure/Migrations/${name}`;
+      return `${ROLE_ROOT.Infrastructure}/${ROLE_ROOT.Migrations}/${name}`;
     case "certs-marker":
       return `certs/${name}`;
     case "program":

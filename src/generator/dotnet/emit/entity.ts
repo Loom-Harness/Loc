@@ -41,6 +41,7 @@ import { DOMAIN_NAMES } from "../../_symbols/plan.js";
 import { constructionSeededFields, serverSeededFields } from "../../construction-default.js";
 import { csMemberScope, csParamIdent, csProjectType, typeMemberNames } from "../bcl-collision.js";
 import { CS_NAME, sortedCsUsings } from "../cs-symbols.js";
+import { ROLE_ROOT } from "../layout.js";
 import { collectCsExprUsings, csNewIdValue, renderCsExpr, renderCsType } from "../render-expr.js";
 import {
   collectCsStmtUsings,
@@ -1083,7 +1084,7 @@ export function renderEntity(
           "    /// matching the interceptor's null-safe behaviour.</summary>",
           "    internal void _StampOnCreate()",
           "    {",
-          `        var currentUser = ${csProjectType("RequestContext", "Domain.Common", renderCtx.memberScope)}.Current?.CurrentUser;`,
+          `        var currentUser = ${csProjectType("RequestContext", `${ROLE_ROOT.Domain}.Common`, renderCtx.memberScope)}.Current?.CurrentUser;`,
           "        if (currentUser == null) return;",
           ...docCreateStamps.map(
             (st) => `        ${upperFirst(st.field)} = ${renderCsExpr(st.value, renderCtx)};`,
@@ -1152,17 +1153,17 @@ export function renderEntity(
       "using System.Collections.Generic;",
       "using System.Linq;",
       ...extraUsings,
-      `using ${ns}.Domain.Ids;`,
-      `using ${ns}.Domain.Events;`,
-      `using ${ns}.Domain.ValueObjects;`,
-      `using ${ns}.Domain.Enums;`,
-      `using ${ns}.Domain.Common;`,
+      `using ${ns}.${ROLE_ROOT.Domain}.Ids;`,
+      `using ${ns}.${ROLE_ROOT.Domain}.Events;`,
+      `using ${ns}.${ROLE_ROOT.Domain}.ValueObjects;`,
+      `using ${ns}.${ROLE_ROOT.Domain}.Enums;`,
+      `using ${ns}.${ROLE_ROOT.Domain}.Common;`,
       anyOpUsesCurrentUser ? `using ${ns}.Auth;` : null,
       // A concrete TPC subtype lives in its own `Domain.<Plural>` namespace
       // and inherits the abstract base from `Domain.<BasePlural>`.
-      superType ? `using ${ns}.Domain.${plural(superType.name)};` : null,
+      superType ? `using ${ns}.${ROLE_ROOT.Domain}.${plural(superType.name)};` : null,
       "",
-      `namespace ${ns}.Domain.${plural(rootName)};`,
+      `namespace ${ns}.${ROLE_ROOT.Domain}.${plural(rootName)};`,
       "",
       // Extern (b): an aggregate with an extern op is `partial` so the
       // user's co-located scaffold-once file can supply the implementing half
@@ -1240,7 +1241,7 @@ export function renderAbstractBaseEntity(
   for (const d of base.derived) collectCsExprUsings(d.expr, usings, ns);
   // A `File` field's type is the shared `FileRef` record in Domain.Common (M-T1.2)
   // — the base header (unlike the concrete one) does not import it unconditionally.
-  if (base.fields.some((f) => typeIsFile(f.type))) usings.add(`${ns}.Domain.Common`);
+  if (base.fields.some((f) => typeIsFile(f.type))) usings.add(`${ns}.${ROLE_ROOT.Domain}.Common`);
   // A TPH base owns the shared `Id`; the concretes inherit it.  `internal set`
   // matches the field accessors so hydration (`_Create` / `Create`) assigns it
   // across the same assembly.  A TPC base owns no table/identity; it exposes a
@@ -1269,11 +1270,11 @@ export function renderAbstractBaseEntity(
       "using System.Collections.Generic;",
       "using System.Linq;",
       ...extraUsings,
-      `using ${ns}.Domain.Ids;`,
-      `using ${ns}.Domain.ValueObjects;`,
-      `using ${ns}.Domain.Enums;`,
+      `using ${ns}.${ROLE_ROOT.Domain}.Ids;`,
+      `using ${ns}.${ROLE_ROOT.Domain}.ValueObjects;`,
+      `using ${ns}.${ROLE_ROOT.Domain}.Enums;`,
       "",
-      `namespace ${ns}.Domain.${plural(base.name)};`,
+      `namespace ${ns}.${ROLE_ROOT.Domain}.${plural(base.name)};`,
       "",
       ...(options.tph
         ? [

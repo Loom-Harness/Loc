@@ -73,12 +73,11 @@ function walk(dir, pred, out = []) {
   return out;
 }
 
-/** The one `platform: dotnet` deployable dir: has Program.cs + a *.csproj. */
+/** The one `platform: dotnet` deployable dir: the solution folder (its
+ *  `*.slnx`), whose `Host/` project boots the app. */
 function findDotnetDeployable(genDir) {
-  const csprojs = walk(genDir, (p) => p.endsWith(".csproj"));
-  const dirs = [...new Set(csprojs.map((p) => dirname(p)))].filter((d) =>
-    existsSync(join(d, "Program.cs")),
-  );
+  const slnx = walk(genDir, (p) => p.endsWith(".slnx"));
+  const dirs = [...new Set(slnx.map((p) => dirname(p)))];
   if (dirs.length !== 1) {
     throw new Error(`expected exactly one dotnet deployable, found ${dirs.length}: ${dirs.join(", ")}`);
   }
@@ -251,7 +250,7 @@ async function runCase(c) {
       await waitForPortFree(PORT);
       // A gated broker counts the backend's boot from here.
       fakes.backendStarting();
-      server = spawn("dotnet", ["run", "--no-restore", "--no-launch-profile"], {
+      server = spawn("dotnet", ["run", "--project", "Host/Host.csproj", "--no-restore", "--no-launch-profile"], {
         cwd: deplDir,
         stdio: "pipe",
         detached: true, // own process group so we can SIGTERM the whole app, not just the wrapper

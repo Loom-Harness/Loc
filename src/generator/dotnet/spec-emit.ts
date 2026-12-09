@@ -24,6 +24,7 @@ import { plural } from "../../util/naming.js";
 import { DOMAIN_NAMES } from "../_symbols/plan.js";
 import { canEmitToExpressionFor, quantifies, refsCurrentUser } from "./criteria-emit.js";
 import { csOrderKey } from "./find-emit.js";
+import { ROLE_ROOT } from "./layout.js";
 import { csLocalNamer } from "./local-names.js";
 import {
   AMBIENT_CURRENT_USER,
@@ -50,10 +51,10 @@ export function renderPagingExtension(ns: string): string {
     "// Auto-generated.",
     "using System.Linq;",
     "",
-    `namespace ${ns}.Infrastructure.Persistence;`,
+    `namespace ${ns}.${ROLE_ROOT.Infrastructure}.Persistence;`,
     "",
     "/// <summary>Applies a call-site (offset, limit) page to a query.</summary>",
-    "internal static class QueryablePagingExtensions",
+    "public static class QueryablePagingExtensions",
     "{",
     "    public static IQueryable<T> ApplyPaging<T>(this IQueryable<T> query, (int? offset, int? limit)? page)",
     "    {",
@@ -76,7 +77,10 @@ export function emitRetrievalSpecs(
   out: Map<string, string>,
 ): void {
   for (const r of retrievals) {
-    out.set(`Domain/${plural(agg.name)}/${specClassName(r.name)}.cs`, renderSpec(r, agg, ctx, ns));
+    out.set(
+      `${ROLE_ROOT.Domain}/${plural(agg.name)}/${specClassName(r.name)}.cs`,
+      renderSpec(r, agg, ctx, ns),
+    );
   }
 }
 
@@ -149,14 +153,14 @@ function renderSpec(
 
   const usings = new Set<string>([
     "Ardalis.Specification",
-    `${ns}.Domain.Enums`,
-    `${ns}.Domain.ValueObjects`,
-    `${ns}.Domain.Ids`,
+    `${ns}.${ROLE_ROOT.Domain}.Enums`,
+    `${ns}.${ROLE_ROOT.Domain}.ValueObjects`,
+    `${ns}.${ROLE_ROOT.Domain}.Ids`,
   ]);
-  if (reified) usings.add(`${ns}.Domain.Criteria`);
+  if (reified) usings.add(`${ns}.${ROLE_ROOT.Domain}.Criteria`);
   // The ambient accessor (`RequestContext`) lives in `<ns>.Domain.Common`;
   // import it only when the predicate actually resolves the principal.
-  if (refsPrincipal) usings.add(`${ns}.Domain.Common`);
+  if (refsPrincipal) usings.add(`${ns}.${ROLE_ROOT.Domain}.Common`);
   collectCsExprUsings(r.where, usings, ns);
 
   const ctorParams = r.params.map((p) => `${renderCsType(p.type)} ${N.binding(p.name)}`).join(", ");
@@ -166,7 +170,7 @@ function renderSpec(
     "",
     // The aggregate type lives in this same namespace (Domain/<Plural>), so
     // no extra using is needed to reference it.
-    `namespace ${ns}.Domain.${plural(agg.name)};`,
+    `namespace ${ns}.${ROLE_ROOT.Domain}.${plural(agg.name)};`,
     "",
     `public sealed class ${specClassName(r.name)} : Specification<${agg.name}>`,
     "{",
@@ -185,7 +189,7 @@ function renderSortOnlySpec(r: RetrievalIR, agg: EnrichedAggregateIR, ns: string
     "// Auto-generated.",
     "using Ardalis.Specification;",
     "",
-    `namespace ${ns}.Domain.${plural(agg.name)};`,
+    `namespace ${ns}.${ROLE_ROOT.Domain}.${plural(agg.name)};`,
     "",
     "/// <summary>The sort of the retrieval; its filter reads a join table, so the",
     "/// repository applies it against the DbContext.</summary>",

@@ -14,12 +14,13 @@
 //       wireShape baseline (proving the declared record wins, not ignored).
 
 import { describe, expect, it } from "vitest";
+import { dotnetFile } from "../../_helpers/dotnet-layout.js";
 import { generateSystemFiles } from "../../_helpers/generate.js";
 
 function responsesFile(files: Map<string, string>, agg: string, plural: string): string {
-  const key = [...files.keys()].find((k) => k.endsWith(`${plural}/Responses/${agg}Responses.cs`));
-  expect(key, `${agg}Responses.cs must be emitted`).toBeDefined();
-  return files.get(key!)!;
+  const text = dotnetFile(files, `${plural}/Responses/${agg}Responses.cs`);
+  expect(text, `${agg}Responses.cs must be emitted`).toBeDefined();
+  return text!;
 }
 
 // The record is emitted on ONE line ending `);`, so a greedy capture to that

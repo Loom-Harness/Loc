@@ -1002,7 +1002,7 @@ function efFilterName(
   // inherited one unguarded, the concrete's own type-guarded
   // (`!(x is Car) || (…)`).  A filter guarded to a SIBLING never applies here.
   const hosts = [...new Set([agg.name, agg.table])];
-  const all = [...files.entries()].filter(([p]) => /Infrastructure\/Persistence\//.test(p));
+  const all = [...files.entries()].filter(([p]) => /(?:Infrastructure|Persistence)\//.test(p));
   for (const [p, text] of all) {
     const own = hosts.some((h) => p.endsWith(`/${h}Configuration.cs`));
     const entityRe = new RegExp(

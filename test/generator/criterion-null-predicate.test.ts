@@ -19,6 +19,7 @@
 // this suite pins all five together so the node fix cannot regress alone.
 
 import { describe, expect, it } from "vitest";
+import { dotnetFile } from "../_helpers/dotnet-layout.js";
 import { generateSystemFiles } from "../_helpers/generate.js";
 import { javaFile } from "../_helpers/java-layout.js";
 import { pyFile } from "../_helpers/python-layout.js";
@@ -119,8 +120,8 @@ describe("F-039 — a null test in a criterion", () => {
 
   it("dotnet: `== null` inside the EF expression tree (translated to IS NULL)", async () => {
     const files = await generateSystemFiles(SOURCE("dotnet"));
-    const open = files.get("api/Domain/Criteria/OpenStepsCriterion.cs")!;
-    const closed = files.get("api/Domain/Criteria/ClosedStepsCriterion.cs")!;
+    const open = dotnetFile(files, "api/Domain/Criteria/OpenStepsCriterion.cs")!;
+    const closed = dotnetFile(files, "api/Domain/Criteria/ClosedStepsCriterion.cs")!;
     expect(open).toContain("candidate => candidate.AnsweredAt == null");
     expect(closed).toContain("candidate => candidate.AnsweredAt != null");
   });

@@ -14,6 +14,7 @@
 
 import { describe, expect, it } from "vitest";
 import { inlineDapperScope } from "../_helpers/dapper-scope.js";
+import { dotnetFile } from "../_helpers/dotnet-layout.js";
 import { inlineDrizzleScope } from "../_helpers/drizzle-scope.js";
 import { ectoScope } from "../_helpers/ecto-scope.js";
 import { generateSystemFilesPyRoles as generateSystemFiles } from "../_helpers/index.js";
@@ -83,7 +84,7 @@ describe("capability filter principal terms render on every backend", () => {
   });
 
   it("dotnet / efcore: the term stays a C# closure read inside HasQueryFilter", async () => {
-    const ctx = await emitted("dotnet", /AppDbContext\.cs$/);
+    const ctx = await emitted("dotnet", /DbContext\.cs$/);
     expect(ctx).toContain(
       'x => _currentUser.User.Role == "agent" || _currentUser.User.Tier == Tier.Gold || (_currentUser.User.CustomerId != null && x.Customer == _currentUser.User.CustomerId)',
     );
@@ -131,7 +132,7 @@ describe("capability filter principal terms render on every backend", () => {
 
   it("elixir: an Elixir-decided pinned boolean, false without an actor", async () => {
     const files = await generateSystemFiles(source("elixir"));
-    const repo = [...files].find(([p]) => p.endsWith("t/ticket_repository.ex"))?.[1] ?? "";
+    const repo = dotnetFile(files, "t/ticket_repository.ex") ?? "";
     // The filter lives on Ticket's schema, as the unskippable `:scope_filter`
     // clause `Repo.prepare_query/3` applies with the read's principal — so the
     // list and the by-id read both start from `base_query/0` and hand it the actor.

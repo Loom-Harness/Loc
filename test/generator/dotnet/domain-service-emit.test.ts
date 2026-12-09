@@ -6,6 +6,7 @@
 // guarantee made physical).
 
 import { describe, expect, it } from "vitest";
+import { dotnetFile } from "../../_helpers/dotnet-layout.js";
 import { generateBackendFiles } from "../../_helpers/generate.js";
 
 const SRC = `
@@ -38,7 +39,7 @@ async function files(): Promise<Map<string, string>> {
 
 describe(".NET generator — domainService", () => {
   it("emits a constructor-less public static class under Domain/Services", async () => {
-    const svc = (await files()).get("Domain/Services/Pricing.cs");
+    const svc = dotnetFile(await files(), "Domain/Services/Pricing.cs");
     expect(svc).toBeDefined();
     expect(svc!).toMatch(/public static class Pricing/);
     // No constructor / DI — the no-infra guarantee made physical.
@@ -46,7 +47,7 @@ describe(".NET generator — domainService", () => {
   });
 
   it("emits one public static method per operation (PascalCased)", async () => {
-    const svc = (await files()).get("Domain/Services/Pricing.cs")!;
+    const svc = dotnetFile(await files(), "Domain/Services/Pricing.cs")!;
     expect(svc).toMatch(/public static decimal Quote\(Cart cart, Cart customer\)/);
     expect(svc).toMatch(/return cart\.Subtotal;/);
     // The union return type reuses the shared `unionInstanceName` (a `money`
@@ -57,9 +58,9 @@ describe(".NET generator — domainService", () => {
   });
 
   it("emits the pure Domain union record for an or-union return", async () => {
-    const union = (await files()).get("Domain/Services/moneyOrCouponExpired.cs");
+    const union = dotnetFile(await files(), "Domain/Services/moneyOrCouponExpired.cs");
     expect(union).toBeDefined();
-    expect(union!).toMatch(/namespace \w+\.Domain\.Services;/);
+    expect(union!).toMatch(/namespace \w+\.Sales\.Domain\.Services;/);
     expect(union!).toMatch(/public abstract record moneyOrCouponExpired;/);
     expect(union!).toMatch(
       /public sealed record moneyOrCouponExpired_money\(decimal Value\) : moneyOrCouponExpired;/,

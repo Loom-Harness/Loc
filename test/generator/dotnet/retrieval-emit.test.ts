@@ -4,6 +4,7 @@
 // `foreach` with a per-iteration SaveAsync.
 
 import { describe, expect, it } from "vitest";
+import { dotnetFile } from "../../_helpers/dotnet-layout.js";
 import {
   generateBackendFiles,
   generateSystemFiles,
@@ -40,7 +41,7 @@ async function files() {
 describe(".NET generator — retrieval", () => {
   it("emits a Run<Name>Async that applies a reified Specification + paging", async () => {
     const out = await files();
-    const repo = out.get("Infrastructure/Repositories/CustomerRepository.cs")!;
+    const repo = dotnetFile(out, "Infrastructure/Repositories/CustomerRepository.cs")!;
     // The signature carries the two trailing optional filter-bypass params
     // (named-filter-bypass.md §11) so an inline `Repo.findAll(...) ignoring …`
     // can name them; `cancellationToken` stays LAST (CA1068) and callers pass
@@ -56,7 +57,7 @@ describe(".NET generator — retrieval", () => {
     );
     expect(repo).toMatch(/using Ardalis\.Specification\.EntityFrameworkCore;/);
     // The spec carries the where (reified criterion `where: InRegion(rgn)`) + sort.
-    const spec = out.get("Domain/Customers/ByRegionSpec.cs")!;
+    const spec = dotnetFile(out, "Domain/Customers/ByRegionSpec.cs")!;
     expect(spec).toBeDefined();
     expect(spec).toMatch(/public sealed class ByRegionSpec : Specification<Customer>/);
     expect(spec).toMatch(
@@ -66,11 +67,11 @@ describe(".NET generator — retrieval", () => {
 
   it("emits the shared ApplyPaging extension + EF-only Ardalis csproj deps", async () => {
     const out = await files();
-    const ext = out.get("Infrastructure/Persistence/QueryablePagingExtensions.cs")!;
+    const ext = dotnetFile(out, "Infrastructure/Persistence/QueryablePagingExtensions.cs")!;
     expect(ext).toMatch(
       /public static IQueryable<T> ApplyPaging<T>\(this IQueryable<T> query, \(int\? offset, int\? limit\)\? page\)/,
     );
-    const csproj = [...out.entries()].find(([k]) => k.endsWith(".csproj"))![1];
+    const csproj = dotnetFile(out, ".csproj")!;
     expect(csproj).toMatch(
       /<PackageReference Include="Ardalis\.Specification" Version="9\.3\.1" \/>/,
     );
@@ -81,7 +82,7 @@ describe(".NET generator — retrieval", () => {
 
   it("declares the method on the repository interface", async () => {
     const out = await files();
-    const iface = out.get("Domain/Customers/ICustomerRepository.cs")!;
+    const iface = dotnetFile(out, "Domain/Customers/ICustomerRepository.cs")!;
     expect(iface).toMatch(
       /Task<IReadOnlyList<Customer>> RunByRegionAsync\(string rgn, \(int\? offset, int\? limit\)\? page = null, FilterBypass bypass = default, CancellationToken cancellationToken = default\);/,
     );
@@ -140,19 +141,19 @@ system Tenancy {
 describe(".NET generator — retrieval principal binding (DEBT-24)", () => {
   it("binds currentUser through the ambient accessor in the spec ctor", async () => {
     const files = await generateSystemFiles(PRINCIPAL_SYS);
-    const spec = [...files.entries()].find(([k]) => k.endsWith("/MineRichSpec.cs"))?.[1];
+    const spec = dotnetFile(files, "/MineRichSpec.cs");
     expect(spec).toBeDefined();
     expect(spec!).toMatch(
       /Query\.Where\(x => x\.TenantId == RequestContext\.Current!\.CurrentUser!\.TenantId\)\.OrderByDescending\(x => x\.Balance\)\.ThenBy\(x => x\.Id\);/,
     );
     // No unbound bare `currentUser` token, and the RequestContext namespace is imported.
     expect(spec!).not.toMatch(/== currentUser\./);
-    expect(spec!).toMatch(/using \w+\.Domain\.Common;/);
+    expect(spec!).toMatch(/using \w+\.Kernel;/);
   });
 
   it("leaves a non-principal retrieval spec unchanged (no ambient accessor)", async () => {
     const out = await generateBackendFiles(SRC, "dotnet");
-    const spec = out.get("Domain/Customers/ByRegionSpec.cs")!;
+    const spec = dotnetFile(out, "Domain/Customers/ByRegionSpec.cs")!;
     expect(spec).not.toMatch(/RequestContext\.Current/);
     expect(spec).not.toMatch(/using .*Domain\.Common;/);
   });
@@ -214,7 +215,7 @@ async function loadsFiles(): Promise<Map<string, string>> {
 describe(".NET generator — retrieval loadPlan (owned-type no-op)", () => {
   it("maps owned containments to OwnsMany (always loaded with the owner)", async () => {
     const out = await loadsFiles();
-    const cfg = out.get("Infrastructure/Persistence/Configurations/OrderConfiguration.cs")!;
+    const cfg = dotnetFile(out, "Infrastructure/Persistence/Configurations/OrderConfiguration.cs")!;
     expect(cfg).toMatch(/\.OwnsMany<Line>\("_lines"/);
     expect(cfg).toMatch(/\.OwnsMany<Note>\("_notes"/);
   });
@@ -224,10 +225,12 @@ describe(".NET generator — retrieval loadPlan (owned-type no-op)", () => {
     // `Recent` (whole) and `Slim` (explicit `loads: [this.lines]`) both have
     // `where: Open(s)`; loads narrowing is gated, so the two reified specs are
     // identical modulo class name — and neither Includes anything.
-    const recent = out.get("Domain/Orders/RecentSpec.cs")!.replaceAll("Recent", "X");
-    const slim = out.get("Domain/Orders/SlimSpec.cs")!.replaceAll("Slim", "X");
+    const recent = dotnetFile(out, "Domain/Orders/RecentSpec.cs")!.replaceAll("Recent", "X");
+    const slim = dotnetFile(out, "Domain/Orders/SlimSpec.cs")!.replaceAll("Slim", "X");
     expect(recent).toBe(slim);
-    expect(out.get("Infrastructure/Repositories/OrderRepository.cs")!).not.toMatch(/\.Include\(/);
+    expect(dotnetFile(out, "Infrastructure/Repositories/OrderRepository.cs")!).not.toMatch(
+      /\.Include\(/,
+    );
     expect(recent).not.toMatch(/\.Include\(/);
   });
 });

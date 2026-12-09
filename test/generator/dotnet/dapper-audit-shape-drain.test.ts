@@ -20,6 +20,7 @@
 // AGREE, and a per-shape copy is exactly how they drifted apart.
 
 import { describe, expect, it } from "vitest";
+import { dotnetFile } from "../../_helpers/dotnet-layout.js";
 import { generateSystemFiles } from "../../_helpers/generate.js";
 
 /** One audited aggregate per persistence shape.  `header` is spliced onto the
@@ -80,7 +81,7 @@ describe("Dapper drains the audit buffer on every persistence shape", () => {
   for (const { shape, source } of SHAPES) {
     it(`${shape}: injects IAuditWriter and drains it inside the save transaction`, async () => {
       const files = await generateSystemFiles(source);
-      const repo = files.get("d/Infrastructure/Repositories/DocRepository.cs");
+      const repo = dotnetFile(files, "d/Infrastructure/Repositories/DocRepository.cs");
       expect(repo, `no DocRepository.cs for ${shape}`).toBeDefined();
       const src = repo!;
 
@@ -113,7 +114,7 @@ describe("Dapper drains the audit buffer on every persistence shape", () => {
   // The un-audited emit must not pay for any of this — the seam is additive.
   it("an un-audited aggregate gets no writer, no drain", async () => {
     const files = await generateSystemFiles(sys("", "create(name: string) { name := name }"));
-    const src = files.get("d/Infrastructure/Repositories/DocRepository.cs")!;
+    const src = dotnetFile(files, "d/Infrastructure/Repositories/DocRepository.cs")!;
     expect(src).not.toContain("IAuditWriter");
     expect(src).not.toContain("_audit");
   });

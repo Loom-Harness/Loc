@@ -217,67 +217,36 @@ field is **not** persisted as a column on the owner table.
 
 ```
 <deployable>/
-├── <Namespace>.csproj               # net10.0, EF Core 10, Mediator source-gen, Swashbuckle, EF Tools
-├── Program.cs                       # AddDbContext, AddMediator, AddCors, AddSwaggerGen, MapControllers,
-│                                    # camelCase JSON, db.Database.Migrate(), /health
-├── Dockerfile                       # multi-stage dotnet/sdk → dotnet/aspnet
-├── Migrations/                      # <Version>_<Name>.cs — the rendered migration chain
-├── Middleware/ Observability/ Serialization/   # problem-details mapping, logging/metrics/tracing, JSON converters
-├── .dockerignore
+├── <Deployable>.slnx                # one project per unit
+├── Directory.Build.props            # net10.0, nullable, warnings-as-errors
+├── Dockerfile                       # multi-stage dotnet/sdk → dotnet/aspnet, publishes Host/Host.csproj
 ├── certs/.gitkeep                   # proxy-CA escape hatch
-├── Domain/
-│   ├── Common/DomainException.cs
-│   ├── Ids/                         # OrderId.cs, OrderLineId.cs, ProductId.cs, …
-│   ├── Enums/                       # one .cs per enum + a _namespace.cs marker so empty namespaces compile
-│   ├── ValueObjects/                # one .cs per value object + _namespace.cs marker
-│   ├── Events/
-│   │   ├── IDomainEvent.cs
-│   │   └── OrderConfirmed.cs        # one .cs per event
-│   └── Orders/                      # one folder per aggregate (plural)
-│       ├── Order.cs                 # aggregate root class
-│       ├── OrderLine.cs             # entity-part classes
-│       └── IOrderRepository.cs      # interface
-├── Application/
-│   └── Orders/
-│       ├── Requests/OrderRequests.cs    # CreateOrderRequest, AddLineRequest, …
-│       ├── Responses/OrderResponses.cs  # OrderResponse, OrderLineResponse, MoneyResponse, CreateOrderResponse
-│       ├── Commands/                    # one Command + Handler per public operation + Create<Agg>
-│       │   ├── CreateOrderCommand.cs
-│       │   ├── CreateOrderHandler.cs
-│       │   ├── ConfirmCommand.cs
-│       │   ├── ConfirmHandler.cs
-│       │   ├── AddLineCommand.cs
-│       │   └── AddLineHandler.cs
-│       └── Queries/                     # one Query + Handler per find (incl. auto findById / all)
-│           ├── GetOrderByIdQuery.cs
-│           ├── GetOrderByIdHandler.cs
-│           ├── AllQuery.cs
-│           ├── AllHandler.cs
-│           ├── ByCustomerQuery.cs
-│           └── ByCustomerHandler.cs
-├── Infrastructure/
-│   ├── Persistence/
-│   │   ├── AppDbContext.cs              # DbSet<Order>, DbSet<Product>, …
-│   │   └── Configurations/
-│   │       ├── OrderConfiguration.cs    # IEntityTypeConfiguration: OwnsMany lines, OwnsOne for VOs, HasConversion for ids/enums
-│   │       └── ProductConfiguration.cs
-│   ├── Repositories/
-│   │   ├── OrderRepository.cs           # implements IOrderRepository: GetByIdAsync, SaveAsync, All, …
-│   │   └── ProductRepository.cs
-│   └── Events/NoopDomainEventDispatcher.cs
-├── Api/
-│   ├── DomainExceptionFilter.cs         # DomainException → 422, AggregateNotFoundException → 404
-│   ├── ValidationProblem.cs             # model-binding/DataAnnotations failures → the same 422 + errors[]
-│   ├── OrdersController.cs              # [HttpPost], [HttpGet], [HttpPost("{id}/<op>")], [HttpGet("<find>")]
-│   └── ProductsController.cs
-└── Tests/<Namespace>.Tests/             # xUnit project — emitted only when `test` blocks exist
-    ├── <Namespace>.Tests.csproj
-    └── Orders/OrderTests.cs
+├── Host/                            # Host.csproj, Program.cs (AddMediator, AddCors, AddSwaggerGen, camelCase JSON,
+│                                    # migrations, /health), the only project that references Mediator.SourceGenerator
+├── Kernel/                          # Kernel.csproj: DomainException, IDomainEvent, RequestContext, Criterion
+├── Platform/                        # Platform.csproj: Middleware/ Observability/ Serialization/ Http/ Events/ Persistence/
+│                                    # (StorageSession, PlatformDbContext, unit of work) Application/
+├── <Api>/                           # one project per served api: Controllers/<Plural>Controller.cs, <Api>Module.cs
+├── <Context>/                       # one project per hosted context
+│   ├── <Context>.csproj
+│   ├── Contracts/                   # <Context>.Contracts.csproj: <Agg>Id.cs, published value objects / enums / events
+│   ├── Domain/
+│   │   ├── <Plural>/                # one folder per aggregate: Order.cs (root), OrderLine.cs (parts), IOrderRepository.cs
+│   │   ├── Events/ Enums/ ValueObjects/ Criteria/
+│   ├── Application/
+│   │   ├── <Plural>/{Requests,Responses,Commands,Queries}/
+│   │   └── Workflows/
+│   └── Infrastructure/
+│       ├── <Context>DbContext.cs    # one runtime DbContext per context, enlisted in the shared StorageSession
+│       ├── Configurations/          # <Agg>Configuration.cs
+│       ├── Repositories/            # <Agg>Repository.cs
+│       └── Migrations/              # <Version>_<Name>.cs — the rendered migration chain
+└── Tests/<Deployable>.Tests/        # xUnit project — emitted only when `test` blocks exist
 ```
 
 ### Per-aggregate detail
 
-**`Domain/<Plural>/<Aggregate>.cs`** — sealed class with:
+**`<Context>/Domain/<Plural>/<Aggregate>.cs`** — sealed class with:
 
 - `public <Agg>Id Id { get; private set; }`
 - Private setter on every property; parameterless ctor for EF
@@ -288,14 +257,14 @@ field is **not** persisted as a column on the owner table.
 - `private void AssertInvariants()` invoked from every mutator
 - `private readonly List<IDomainEvent> _events` + `PullEvents()`
 
-**`Infrastructure/Persistence/Configurations/<Aggregate>Configuration.cs`** —
+**`<Context>/Infrastructure/Configurations/<Aggregate>Configuration.cs`** —
 `IEntityTypeConfiguration<<Aggregate>>`:
 
 - `OwnsMany` per contained collection (parts as owned entities)
 - `OwnsOne` per value-object property
 - `HasConversion` for ids and enums
 
-**`Application/<Plural>/Commands/...`** — for every public DSL
+**`<Context>/Application/<Plural>/Commands/...`** — for every public DSL
 operation: a `record` Command implementing `ICommand<TResponse>` plus
 a Handler that loads the aggregate, invokes the method, saves.
 Preconditions are checked **inside** the aggregate, never duplicated

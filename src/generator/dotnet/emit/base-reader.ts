@@ -17,6 +17,7 @@ import { renderCsGate } from "../cqrs/queries.js";
 import { CS_NAME } from "../cs-symbols.js";
 import { csIdValueClrType, projectEntityExpr } from "../dto-mapping.js";
 import { efSetName } from "../ef-read-source.js";
+import { ROLE_ROOT } from "../layout.js";
 import { collectCsExprUsings } from "../render-expr.js";
 import { csProducesProblem } from "../wire-policy-cs.js";
 import { csPagedQueryParams, dotnetNotFoundThrow } from "./common.js";
@@ -74,10 +75,10 @@ export function renderBaseReaderInterface(
       "using System.Collections.Generic;",
       "using System.Threading;",
       "using System.Threading.Tasks;",
-      `using ${ns}.Domain.Common;`,
-      `using ${ns}.Domain.Ids;`,
+      `using ${ns}.${ROLE_ROOT.Domain}.Common;`,
+      `using ${ns}.${ROLE_ROOT.Domain}.Ids;`,
       "",
-      `namespace ${ns}.Domain.${plural(B)};`,
+      `namespace ${ns}.${ROLE_ROOT.Domain}.${plural(B)};`,
       "",
       `// Read-only polymorphic reader for the abstract base ${B}: every row as its`,
       "// concrete subtype, under each subtype's own restrictions, in Id order.",
@@ -119,12 +120,12 @@ function renderTphBaseReaderImpl(base: EnrichedAggregateIR, ns: string): string 
       "using System.Threading;",
       "using System.Threading.Tasks;",
       "using Microsoft.EntityFrameworkCore;",
-      `using ${ns}.Domain.${plural(B)};`,
-      `using ${ns}.Domain.Common;`,
-      `using ${ns}.Domain.Ids;`,
-      `using ${ns}.Infrastructure.Persistence;`,
+      `using ${ns}.${ROLE_ROOT.Domain}.${plural(B)};`,
+      `using ${ns}.${ROLE_ROOT.Domain}.Common;`,
+      `using ${ns}.${ROLE_ROOT.Domain}.Ids;`,
+      `using ${ns}.${ROLE_ROOT.Infrastructure}.Persistence;`,
       "",
-      `namespace ${ns}.Infrastructure.Repositories;`,
+      `namespace ${ns}.${ROLE_ROOT.Infrastructure}.Repositories;`,
       "",
       `public sealed class ${B}Repository : I${B}Repository`,
       "{",
@@ -163,7 +164,7 @@ function renderTpcBaseReaderImpl(
   const ctorParam = (c: EnrichedAggregateIR): string => `${N.stem(c.name)}Repo`;
   const concretes = variants.map((v) => v.agg);
   const concreteUsings = [
-    ...new Set(concretes.map((c) => `using ${ns}.Domain.${plural(c.name)};`)),
+    ...new Set(concretes.map((c) => `using ${ns}.${ROLE_ROOT.Domain}.${plural(c.name)};`)),
   ].sort();
   return (
     lines(
@@ -173,11 +174,11 @@ function renderTpcBaseReaderImpl(
       "using System.Linq;",
       "using System.Threading;",
       "using System.Threading.Tasks;",
-      `using ${ns}.Domain.${plural(B)};`,
-      `using ${ns}.Domain.Common;`,
+      `using ${ns}.${ROLE_ROOT.Domain}.${plural(B)};`,
+      `using ${ns}.${ROLE_ROOT.Domain}.Common;`,
       ...concreteUsings,
       "",
-      `namespace ${ns}.Infrastructure.Repositories;`,
+      `namespace ${ns}.${ROLE_ROOT.Infrastructure}.Repositories;`,
       "",
       `public sealed class ${B}Repository : I${B}Repository`,
       "{",
@@ -237,7 +238,7 @@ export function renderBaseController(
   if (gateUsesUser) gateUsings.add(`${ns}.Auth`);
   for (const g of gates)
     collectCsExprUsings(ladderPredicates(findLadder(g.find))[0], gateUsings, ns);
-  gateUsings.delete(`${ns}.Domain.Common`);
+  gateUsings.delete(`${ns}.${ROLE_ROOT.Domain}.Common`);
   const gateLines = [
     ...(gateUsesUser ? ["        var currentUser = _currentUser.User;"] : []),
     ...gates.map(
@@ -275,8 +276,8 @@ export function renderBaseController(
   const responseUsings = [
     ...new Set(
       variants.flatMap((v) => [
-        `using ${ns}.Domain.${plural(v.agg.name)};`,
-        `using ${ns}.Application.${plural(v.agg.name)}.Responses;`,
+        `using ${ns}.${ROLE_ROOT.Domain}.${plural(v.agg.name)};`,
+        `using ${ns}.${ROLE_ROOT.Application}.${plural(v.agg.name)}.Responses;`,
       ]),
     ),
   ];
@@ -290,12 +291,12 @@ export function renderBaseController(
       "using System.Threading.Tasks;",
       "using Microsoft.AspNetCore.Mvc;",
       "using Microsoft.Extensions.Options;",
-      `using ${ns}.Domain.${plural(B)};`,
+      `using ${ns}.${ROLE_ROOT.Domain}.${plural(B)};`,
       ...responseUsings,
-      `using ${ns}.Domain.Common;`,
-      `using ${ns}.Domain.Ids;`,
-      `using ${ns}.Domain.ValueObjects;`,
-      `using ${ns}.Domain.Enums;`,
+      `using ${ns}.${ROLE_ROOT.Domain}.Common;`,
+      `using ${ns}.${ROLE_ROOT.Domain}.Ids;`,
+      `using ${ns}.${ROLE_ROOT.Domain}.ValueObjects;`,
+      `using ${ns}.${ROLE_ROOT.Domain}.Enums;`,
       ...[...gateUsings].sort().map((u) => `using ${u};`),
       "",
       `namespace ${ns}.Api;`,

@@ -10,6 +10,7 @@
 // byte-identical.
 
 import { describe, expect, it } from "vitest";
+import { dotnetFile } from "../../_helpers/dotnet-layout.js";
 import { generateSystemFiles } from "../../_helpers/generate.js";
 
 const WITH_TIMERS = `
@@ -51,7 +52,7 @@ system Plain {
 const get =
   (files: Map<string, string>) =>
   (suffix: string): string =>
-    [...files.entries()].find(([k]) => k.endsWith(suffix))?.[1] ?? "";
+    dotnetFile(files, suffix) ?? "";
 
 describe("timerSource → .NET durable TimerScheduler", () => {
   it("runs cron: on a Hangfire job and every: on an in-process BackgroundService", async () => {
@@ -89,20 +90,18 @@ describe("timerSource → .NET durable TimerScheduler", () => {
     expect(program).toContain("builder.Services.AddHangfire(cfg => cfg");
     expect(program).toContain(".UsePostgreSqlStorage(");
     expect(program).toContain("builder.Services.AddHangfireServer();");
-    expect(program).toContain(
-      "builder.Services.AddScoped<D.Infrastructure.Scheduling.SweepTimerJob>();",
-    );
+    expect(program).toContain("builder.Services.AddScoped<D.Host.Scheduling.SweepTimerJob>();");
     // Service-based recurring registration with the standard cron, verbatim.
     expect(program).toContain("GetRequiredService<IRecurringJobManager>()");
     expect(program).toContain(
-      'recurring.AddOrUpdate<D.Infrastructure.Scheduling.SweepTimerJob>("timer:sweep", job => job.ExecuteAsync(), "*/5 * * * *");',
+      'recurring.AddOrUpdate<D.Host.Scheduling.SweepTimerJob>("timer:sweep", job => job.ExecuteAsync(), "*/5 * * * *");',
     );
     expect(program).toContain("using Hangfire;");
     // every: timer stays an in-process hosted service; cron: is NOT.
     expect(program).toContain(
-      "builder.Services.AddHostedService<D.Infrastructure.Scheduling.HealthzTimerService>();",
+      "builder.Services.AddHostedService<D.Host.Scheduling.HealthzTimerService>();",
     );
-    expect(program).not.toContain("AddHostedService<D.Infrastructure.Scheduling.SweepTimerJob>");
+    expect(program).not.toContain("AddHostedService<D.Host.Scheduling.SweepTimerJob>");
 
     const csproj = g("d/D.csproj");
     expect(csproj).toContain('<PackageReference Include="Hangfire.AspNetCore"');
@@ -131,7 +130,7 @@ describe("timerSource → .NET durable TimerScheduler", () => {
 
     const program = g("d/Program.cs");
     expect(program).toContain(
-      "builder.Services.AddHostedService<D.Infrastructure.Scheduling.HealthzTimerService>();",
+      "builder.Services.AddHostedService<D.Host.Scheduling.HealthzTimerService>();",
     );
     expect(program).toContain("builder.Services.AddHangfireServer();");
     expect(g("d/D.csproj")).toContain('<PackageReference Include="Hangfire.PostgreSql"');

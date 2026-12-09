@@ -20,6 +20,7 @@ import { OUTBOX_RELAY } from "../../_channels/delivery-policy.js";
 import { renderDotnetLogCall } from "../../_obs/render-dotnet.js";
 import { csJsonSqlType } from "../codec-spelling.js";
 import { CS_NAME } from "../cs-symbols.js";
+import { ROLE_ROOT } from "../layout.js";
 
 /** The EF entity + configuration mapped onto `_outbox` (the table
  *  itself ships via the shared MigrationsIR — EF only maps it). */
@@ -29,7 +30,7 @@ using System;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
-namespace ${ns}.Infrastructure.Persistence;
+namespace ${ns}.${ROLE_ROOT.Infrastructure}.Persistence;
 
 /// <summary>One owed durable event (docs/channels.md): written
 /// by OutboxDomainEventDispatcher, drained by OutboxRelayService.</summary>
@@ -199,11 +200,11 @@ using System.Collections.Generic;
 using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
-using ${ns}.Domain.Common;
-using ${ns}.Domain.Events;
-using ${ns}.Infrastructure.Persistence;
+using ${ns}.${ROLE_ROOT.Domain}.Common;
+using ${ns}.${ROLE_ROOT.Domain}.Events;
+using ${ns}.${ROLE_ROOT.Infrastructure}.Persistence;
 
-namespace ${ns}.Infrastructure.Events;
+namespace ${ns}.${ROLE_ROOT.Infrastructure}.Events;
 
 /// <summary>Records durable events (channels with retention: log | work) in
 /// the ${RUNTIME_TABLES.outbox} table instead of dispatching inline; the
@@ -278,7 +279,7 @@ export function renderOutboxDelivery(ns: string): string {
   return `// Auto-generated.
 using System.Threading;
 
-namespace ${ns}.Domain.Common;
+namespace ${ns}.${ROLE_ROOT.Domain}.Common;
 
 /// <summary>Ambient outbox-delivery context: the id of the outbox row being
 /// relayed, or null for inline (ephemeral) dispatch.  Saga handlers no-op
@@ -322,7 +323,9 @@ export function renderOutboxRelay(
   const arms = durableTypes
     .map((t) => `            "${t}" => (IDomainEvent?)JsonSerializer.Deserialize<${t}>(payload),`)
     .join("\n");
-  const channelsUsing = opts.durableBroker ? `using ${ns}.Infrastructure.Channels;\n` : "";
+  const channelsUsing = opts.durableBroker
+    ? `using ${ns}.${ROLE_ROOT.Infrastructure}.Channels;\n`
+    : "";
   const transportsField = opts.durableBroker
     ? "\n    private readonly ChannelTransports _transports;"
     : "";
@@ -371,11 +374,11 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
-using ${ns}.Domain.Common;
-using ${ns}.Domain.Events;
-${channelsUsing}using ${ns}.Infrastructure.Persistence;
+using ${ns}.${ROLE_ROOT.Domain}.Common;
+using ${ns}.${ROLE_ROOT.Domain}.Events;
+${channelsUsing}using ${ns}.${ROLE_ROOT.Infrastructure}.Persistence;
 
-namespace ${ns}.Infrastructure.Events;
+namespace ${ns}.${ROLE_ROOT.Infrastructure}.Events;
 
 /// <summary>Drains the pending ${RUNTIME_TABLES.outbox} rows at-least-once — consumers
 /// must tolerate redelivery.  A row that exhausts MaxAttempts is stamped

@@ -12,6 +12,7 @@
 // missing WHERE conjunct is invisible to it.
 
 import { describe, expect, it } from "vitest";
+import { dotnetFile, dotnetPaths } from "../../_helpers/dotnet-layout.js";
 import { generateSystemFiles } from "../../_helpers/index.js";
 
 const SOURCE = (persistence: string) => `
@@ -89,7 +90,7 @@ const SQL_CAPS = "(tenant_id = @__cu_operatingOrg) AND (NOT is_deleted)";
 
 describe("Dapper query-projection aggregations apply the source capability filters", () => {
   it("the WHOLE-TABLE aggregation ANDs them into the same SELECT as its `where`", async () => {
-    const src = (await dapper()).get(SINGLETON)!;
+    const src = dotnetFile(await dapper(), SINGLETON)!;
     expect(src).toContain(
       "SELECT count(*)::int AS orders, sum(total)::numeric AS revenue FROM orders " +
         `WHERE (status = 'Confirmed') AND ${SQL_CAPS}`,
@@ -97,12 +98,12 @@ describe("Dapper query-projection aggregations apply the source capability filte
   });
 
   it("an UNFILTERED aggregation gets them as its entire WHERE", async () => {
-    const src = (await dapper()).get(UNFILTERED)!;
+    const src = dotnetFile(await dapper(), UNFILTERED)!;
     expect(src).toContain(`SELECT count(*)::int AS total FROM orders WHERE ${SQL_CAPS}`);
   });
 
   it("the GROUPED aggregation carries them before GROUP BY", async () => {
-    const src = (await dapper()).get(GROUPED)!;
+    const src = dotnetFile(await dapper(), GROUPED)!;
     expect(src).toContain(
       `SELECT status, count(*)::int AS orders FROM orders WHERE ${SQL_CAPS} ` +
         "GROUP BY status ORDER BY status",
@@ -110,14 +111,14 @@ describe("Dapper query-projection aggregations apply the source capability filte
   });
 
   it("binds the principal claim the SQL names — an unbound @param is a runtime failure", async () => {
-    const src = (await dapper()).get(UNFILTERED)!;
+    const src = dotnetFile(await dapper(), UNFILTERED)!;
     expect(src).toContain("private readonly ICurrentUserAccessor _currentUser;");
     expect(src).toContain("var currentUser = _currentUser.User;");
     expect(src).toContain("new { __cu_operatingOrg = currentUser.OperatingOrg }");
   });
 
   it("`ignoring softDeletable` drops that conjunct and KEEPS the tenant one", async () => {
-    const src = (await dapper()).get(IGNORING)!;
+    const src = dotnetFile(await dapper(), IGNORING)!;
     expect(src).toContain(
       "SELECT count(*)::int AS total FROM orders WHERE (tenant_id = @__cu_operatingOrg)",
     );
@@ -126,12 +127,12 @@ describe("Dapper query-projection aggregations apply the source capability filte
 
   it("leaves the EF adapter alone — it inherits HasQueryFilter", async () => {
     const files = await generateSystemFiles(SOURCE("efcore"));
-    const src = files.get(UNFILTERED)!;
-    expect(src).toContain("private readonly AppDbContext _db;");
+    const src = dotnetFile(files, UNFILTERED)!;
+    expect(src).toContain("private readonly CDbContext _db;");
     expect(src).toContain(".GroupBy(_ => 1)");
     expect(src).not.toContain("tenant_id");
     // The model-level filter that makes that correct.
-    const model = [...files.keys()].find((k) => k.endsWith("AppDbContext.cs"));
+    const model = dotnetPaths(files, "CDbContext.cs")[0];
     expect(files.get(model!)!).toContain("HasQueryFilter");
   });
 });

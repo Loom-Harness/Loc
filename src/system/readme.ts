@@ -25,6 +25,7 @@
 // document: the project's root `README.md` is the team's own file (`ddd new`
 // writes one), so the generator never writes there.
 
+import { HOST_CSPROJ as DOTNET_HOST_CSPROJ } from "../generator/dotnet/layout.js";
 import type { DeployableIR, SystemIR } from "../ir/types/loom-ir.js";
 import { gatheredBasePath } from "../ir/util/gateway.js";
 import { platformFor } from "../platform/registry.js";
@@ -350,19 +351,18 @@ function layoutFor(d: DeployableIR, ctx: SystemReadmeContext): ProjectLayout {
       isTestFile: (rel) => rel.endsWith(".test.ts") || rel.endsWith(".test.tsx"),
     };
   }
-  // .NET: the API project is the one csproj at the deployable root.  The
-  // xUnit project is a SEPARATE csproj below it, which the API project
-  // excludes (`<Compile Remove="Tests/**" />`), so `dotnet test` must name
-  // it: at the root it finds no tests and still exits 0.
+  // .NET: a solution of one project per unit; the runnable one is the
+  // `Host` project.  The xUnit project is its own csproj, so `dotnet test`
+  // must name it: pointed at a library project it finds no tests and still
+  // exits 0.
   const csprojs = emittedUnder(ctx, slug, (rel) => rel.endsWith(".csproj"));
-  if (csprojs.some((rel) => !rel.includes("/"))) {
+  if (csprojs.includes(DOTNET_HOST_CSPROJ)) {
     const testDirs = csprojs
-      .filter((rel) => rel.includes("/"))
       .filter((rel) => /<IsTestProject>\s*true\s*<\/IsTestProject>/i.test(own(rel) ?? ""))
       .map((rel) => rel.slice(0, rel.lastIndexOf("/")));
     return {
       run: (env, dep) => [
-        `${envPrefix({ ...env, ASPNETCORE_URLS: `http://localhost:${dep.port}` })}dotnet run`,
+        `${envPrefix({ ...env, ASPNETCORE_URLS: `http://localhost:${dep.port}` })}dotnet run --project ${DOTNET_HOST_CSPROJ}`,
       ],
       test: testDirs.length > 0 ? testDirs.map((dir) => `dotnet test ${dir}`) : undefined,
       one:

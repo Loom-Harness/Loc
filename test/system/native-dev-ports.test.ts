@@ -11,6 +11,7 @@
 // server ignored it.
 
 import { describe, expect, it } from "vitest";
+import { dotnetFile } from "../_helpers/dotnet-layout.js";
 import { generateSystemFiles } from "../_helpers/generate.js";
 import { designClauseFor, platformSource } from "../fixtures/corpus/backends.js";
 
@@ -116,7 +117,7 @@ describe("native dev servers default to the deployable's declared port", () => {
 
   it("dotnet: an unconfigured `dotnet run` binds the declared port; the image sets ASPNETCORE_URLS", async () => {
     const files = await generateSystemFiles(model("dotnet"));
-    const program = files.get("api/Program.cs")!;
+    const program = dotnetFile(files, "api/Program.cs")!;
     expect(program).toContain(`builder.WebHost.UseUrls("http://localhost:${API_PORT}");`);
     expect(program).toContain('string.IsNullOrEmpty(builder.Configuration["urls"])');
     expect(files.get("api/Dockerfile")!).toContain("ENV ASPNETCORE_URLS=http://+:8080");

@@ -41,13 +41,14 @@ import { plural, upperFirst } from "../../../util/naming.js";
 import { resourceEnvUrlVar, resourceSidecarUrl } from "../../../util/resource-env.js";
 import { renderDotnetLogCall } from "../../_obs/render-dotnet.js";
 import { CS_NAME } from "../cs-symbols.js";
+import { ROLE_ROOT } from "../layout.js";
 
 /** Where the module lives, relative to the project root. */
-export const BY_ID_CACHE_PATH = "Infrastructure/Caching/ByIdCache.cs";
+export const BY_ID_CACHE_PATH = `${ROLE_ROOT.Infrastructure}/Caching/ByIdCache.cs`;
 
 /** The namespace the module declares. */
 function cacheNs(ns: string): string {
-  return `${ns}.Infrastructure.Caching`;
+  return `${ns}.${ROLE_ROOT.Infrastructure}.Caching`;
 }
 
 /** The `ByIdCache` subclass of one cached aggregate. */
@@ -476,7 +477,7 @@ export function cachedRepositoryTypes(
   ns: string,
 ): { iface: string; impl: string } {
   return {
-    iface: `${ns}.Domain.${plural(read.aggregate)}.I${read.aggregate}Repository`,
-    impl: `${ns}.Infrastructure.Repositories.${read.aggregate}Repository`,
+    iface: `${ns}.${ROLE_ROOT.Domain}.${plural(read.aggregate)}.I${read.aggregate}Repository`,
+    impl: `${ns}.${ROLE_ROOT.Infrastructure}.Repositories.${read.aggregate}Repository`,
   };
 }

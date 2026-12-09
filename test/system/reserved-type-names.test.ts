@@ -12,6 +12,7 @@
 
 import { describe, expect, it } from "vitest";
 import { RESERVED_TYPE_NAMES } from "../../src/util/reserved-type-names.js";
+import { dotnetFile } from "../_helpers/dotnet-layout.js";
 import { generateSystemFiles } from "../_helpers/generate.js";
 import {
   type BoundTarget,
@@ -184,7 +185,7 @@ describe("reserved type names — Program.cs declares no top-level local", () =>
   }
 }
 `);
-      const program = files.get("d/Program.cs");
+      const program = dotnetFile(files, "d/Program.cs");
       expect(program, "d/Program.cs").toBeDefined();
       const code = codeDepths(program!).filter((l) => !/^using [\w.]+;$/.test(l.line));
       // The block opens on the first statement line and closes on the last;

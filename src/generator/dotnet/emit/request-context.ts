@@ -1,6 +1,7 @@
 import { upperFirst } from "../../../util/naming.js";
 import { csUsing } from "../../_imports/dotnet.js";
 import { CS } from "../cs-symbols.js";
+import { ROLE_ROOT } from "../layout.js";
 
 // The ambient execution context for a single request/flow — the one
 // AsyncLocal carrier every governance slice reads from (correlation id,
@@ -131,7 +132,7 @@ using System;
 using System.Threading;
 ${csUsing("Microsoft.Extensions.Logging")}
 ${authUsing}
-namespace ${ns}.Domain.Common;
+namespace ${ns}.${ROLE_ROOT.Domain}.Common;
 
 /// <summary>
 /// The ambient execution context for a single request/flow — the one

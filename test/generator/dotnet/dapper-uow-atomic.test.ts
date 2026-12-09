@@ -19,6 +19,7 @@
 // compiles fine and silently leaves the workflow's transaction.
 
 import { describe, expect, it } from "vitest";
+import { dotnetFile } from "../../_helpers/dotnet-layout.js";
 import { generateSystemFiles } from "../../_helpers/generate.js";
 
 const generate = (source: string): Promise<Map<string, string>> => generateSystemFiles(source);
@@ -69,9 +70,9 @@ const source = (isolation: string): string => `system R {
 }`;
 
 const file = (files: Map<string, string>, suffix: string): string => {
-  const hit = [...files.entries()].find(([p]) => p.endsWith(suffix));
-  expect(hit, `no ${suffix} emitted`).toBeDefined();
-  return hit![1];
+  const text = dotnetFile(files, suffix);
+  expect(text, `no ${suffix} emitted`).toBeDefined();
+  return text!;
 };
 
 /** The body of one C# method, from its signature to the next member. */
@@ -88,7 +89,7 @@ describe("dotnet/dapper: a transactional workflow writes on the unit of work's c
     const participants = [...files.entries()].filter(
       ([p]) =>
         /\/Infrastructure\/Repositories\/\w+Repository\.cs$/.test(p) ||
-        p.endsWith("/Infrastructure/Persistence/DapperPersistencePorts.cs"),
+        p.endsWith("/Persistence/DapperPersistencePorts.cs"),
     );
     // relational Acct/Transfer, document Note, event-sourced Ledger + the ports file.
     expect(participants.map(([p]) => p.split("/").pop()).sort()).toEqual([
@@ -103,7 +104,7 @@ describe("dotnet/dapper: a transactional workflow writes on the unit of work's c
       // begin is a second transaction the unit of work cannot roll back.
       expect(src, p).not.toMatch(/_db\.OpenConnectionAsync|conn\.BeginTransactionAsync/);
       expect(src, p).toContain(
-        ".Infrastructure.Persistence.DapperConnectionLease.OpenAsync(_db, cancellationToken)",
+        ".Platform.Persistence.DapperConnectionLease.OpenAsync(_db, cancellationToken)",
       );
     }
     // The relational save: its transaction comes FROM the lease (the unit of
@@ -121,7 +122,7 @@ describe("dotnet/dapper: a transactional workflow writes on the unit of work's c
     // Delegating, NOT `async` (a join of an open transaction aside) — an AsyncLocal write inside an async method is
     // discarded when it returns, so the handler would never see the scope.
     expect(uow).toMatch(
-      /public Task<IDomainTransaction> BeginTransactionAsync\(CancellationToken cancellationToken = default\)\s*=> Join\(cancellationToken\) \?\? global::Api\.Infrastructure\.Persistence\.DapperAmbientTransaction\.BeginAsync\(_db, null, cancellationToken\);/,
+      /public Task<IDomainTransaction> BeginTransactionAsync\(CancellationToken cancellationToken = default\)\s*=> Join\(cancellationToken\) \?\? global::Api\.Platform\.Persistence\.DapperAmbientTransaction\.BeginAsync\(_db, null, cancellationToken\);/,
     );
     const lease = file(files, "/Infrastructure/Persistence/DapperConnectionLease.cs");
     expect(lease).toMatch(/public static Task<IDomainTransaction> BeginAsync\(/);

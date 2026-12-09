@@ -1,6 +1,7 @@
 import { plural } from "../../../util/naming.js";
 import { csUsing } from "../../_imports/dotnet.js";
 import { csSchemaRequiredAttr, noNulCharUsing } from "../dto-mapping.js";
+import { ROLE_ROOT } from "../layout.js";
 
 // Request + response DTO records.  Both are flat record-types in the
 // `Application.<Aggregates>.Requests` / `.Responses` namespaces.
@@ -56,10 +57,10 @@ using System;
 using System.Collections.Generic;
 using System.ComponentModel.DataAnnotations;
 ${csUsing("System.Text.Json.Serialization")}
-using ${args.ns}.Domain.Enums;
+using ${args.ns}.${ROLE_ROOT.Domain}.Enums;
 ${noNulCharUsing(args.ns, ...args.records.map((r) => r.params))}
 ${extra}
-namespace ${args.ns}.Application.${plural(args.aggName)}.${group};
+namespace ${args.ns}.${ROLE_ROOT.Application}.${plural(args.aggName)}.${group};
 
 ${recs}`;
 }

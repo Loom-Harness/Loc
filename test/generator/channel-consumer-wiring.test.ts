@@ -8,6 +8,7 @@
 // on the mikroorm leg, which boots the generated entrypoint.)
 
 import { describe, expect, it } from "vitest";
+import { dotnetFile, dotnetPaths } from "../_helpers/dotnet-layout.js";
 import { generateSystemFiles } from "../_helpers/index.js";
 import type { Backend } from "../fixtures/corpus/backends.js";
 import { corpusSourceFor } from "../fixtures/corpus/harness.js";
@@ -17,7 +18,7 @@ async function files(fixture: string, backend: Backend): Promise<Map<string, str
 }
 
 function file(out: Map<string, string>, path: string): string {
-  const text = out.get(path);
+  const text = dotnetFile(out, path);
   if (text === undefined) throw new Error(`not emitted: ${path}`);
   return text;
 }
@@ -83,7 +84,7 @@ describe("java: a broker-wired deployable keeps the outbox for its unbound durab
   it("records the unbound durable event and partitions the two relays", async () => {
     const out = await files("channels-broker-mixed-durable", "java");
     const find = (suffix: string): string => {
-      const path = [...out.keys()].find((p) => p.endsWith(suffix));
+      const path = dotnetPaths(out, suffix)[0];
       if (!path) throw new Error(`not emitted: *${suffix}`);
       return file(out, path);
     };

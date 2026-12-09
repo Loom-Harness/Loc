@@ -154,8 +154,8 @@ const dotnetPlatform: PlatformSurface = {
     };
   },
   // M26: `--sourcemap`-gated coreclr launch config, pointing VS Code's C#
-  // debugger at the built DLL under this deployable's own `bin/Debug/<TFM>/`
-  // output — the .NET sibling of the node config above.  No
+  // debugger at the built DLL under the deployable's Host project
+  // `Host/bin/Debug/<TFM>/` (its assembly keeps the root namespace name) — the .NET sibling of the node config above.  No
   // `preLaunchTask`: like node's "assumes a prior boot" story, this assumes
   // a prior `dotnet build` — a build task is the developer's own to wire.
   debugLaunch({ deployable, slug, contexts }): Record<string, unknown> {
@@ -164,8 +164,8 @@ const dotnetPlatform: PlatformSurface = {
       type: "coreclr",
       request: "launch",
       name: `Debug ${deployable.name} (.NET)`,
-      program: `\${workspaceFolder}/${slug}/bin/Debug/${DOTNET_TFM}/${ns}.dll`,
-      cwd: `\${workspaceFolder}/${slug}`,
+      program: `\${workspaceFolder}/${slug}/Host/bin/Debug/${DOTNET_TFM}/${ns}.dll`,
+      cwd: `\${workspaceFolder}/${slug}/Host`,
       console: "integratedTerminal",
       stopAtEntry: false,
     };

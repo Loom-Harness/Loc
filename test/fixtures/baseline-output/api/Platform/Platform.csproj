@@ -1,0 +1,42 @@
+<!-- Auto-generated. -->
+<Project Sdk="Microsoft.NET.Sdk.Web">
+  <PropertyGroup>
+    <OutputType>Library</OutputType>
+    <StaticWebAssetsEnabled>false</StaticWebAssetsEnabled>
+    <AssemblyName>Api.Platform</AssemblyName>
+    <RootNamespace>Api.Platform</RootNamespace>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.EntityFrameworkCore" Version="10.0.10" />
+    <!-- Pin Relational to the same version as the base package: the Design/Tools
+         refs below are PrivateAssets (build-time only, not flowed to the sibling
+         Tests project), so without an explicit ref the Relational version floats
+         to the transitive floor of Npgsql.EFCore / Ardalis.Specification.EFCore
+         (< the base), splitting the EF Core set and breaking the Tests project's
+         reference unification (MSB3277). -->
+    <PackageReference Include="Microsoft.EntityFrameworkCore.Relational" Version="10.0.10" />
+    <PackageReference Include="Npgsql.EntityFrameworkCore.PostgreSQL" Version="10.0.3" />
+    <PackageReference Include="Mediator.Abstractions" Version="3.0.2" />
+    <!-- OpenAPI spec emitted at /openapi.json -->
+    <PackageReference Include="Swashbuckle.AspNetCore" Version="10.2.3" />
+    <PackageReference Include="Swashbuckle.AspNetCore.Annotations" Version="10.2.3" />
+    <!-- Prometheus metrics at /metrics (prometheus-net) -->
+    <PackageReference Include="prometheus-net.AspNetCore" Version="8.2.1" />
+    <!-- OpenTelemetry tracing: AspNetCore instrumentation gives a
+         SERVER span per request; exported via OTLP/HTTP only when a collector
+         endpoint is set (Program.cs).  1.17.x clears the NU1902 advisories on
+         the older 1.10/1.12 lines. -->
+    <PackageReference Include="OpenTelemetry.Extensions.Hosting" Version="1.17.0" />
+    <PackageReference Include="OpenTelemetry.Instrumentation.AspNetCore" Version="1.17.0" />
+    <PackageReference Include="OpenTelemetry.Exporter.OpenTelemetryProtocol" Version="1.17.0" />
+    <!-- FluentValidation — wire-boundary validators (Mediator pipeline) -->
+    <PackageReference Include="FluentValidation" Version="12.1.1" />
+    <PackageReference Include="FluentValidation.DependencyInjectionExtensions" Version="12.1.1" />
+    <!-- Ardalis.Specification — reified retrieval/criterion query objects -->
+    <PackageReference Include="Ardalis.Specification" Version="9.3.1" />
+    <PackageReference Include="Ardalis.Specification.EntityFrameworkCore" Version="9.3.1" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="../Kernel/Kernel.csproj" />
+  </ItemGroup>
+</Project>

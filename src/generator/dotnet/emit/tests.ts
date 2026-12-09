@@ -34,6 +34,7 @@ import { type PrincipalTarget, renderTestPrincipal } from "../../_test/principal
 import { CS_REJECTION_CLASSES, csThrowKind, rejectionClasses } from "../../_test/throw-kind.js";
 import { csCalendarDateParseExact } from "../codec-spelling.js";
 import { CS_NAME } from "../cs-symbols.js";
+import { ROLE_ROOT } from "../layout.js";
 import { renderCsExpr, renderCsType } from "../render-expr.js";
 
 /** C# leaves for the shared test-literal coercion rule
@@ -106,7 +107,7 @@ export function renderTestsFile(
     ctx,
     ns,
     upperFirst(plural(agg.name)),
-    `${ns}.Domain.${upperFirst(plural(agg.name))}`,
+    `${ns}.${ROLE_ROOT.Domain}.${upperFirst(plural(agg.name))}`,
     principal,
   );
 }
@@ -137,7 +138,7 @@ export function renderServiceTestsFile(
     ctx,
     ns,
     "Services",
-    `${ns}.Domain.Services`,
+    `${ns}.${ROLE_ROOT.Domain}.Services`,
     principal,
   );
 }
@@ -181,7 +182,7 @@ function renderSubjectTestsFile(
   const bodyText = methodBlocks.flat().join("\n");
   const siblingUsings = ctx.aggregates
     .filter((a) => a.name !== name && new RegExp(`\\b${a.name}\\b`).test(bodyText))
-    .map((a) => `${ns}.Domain.${upperFirst(plural(a.name))}`)
+    .map((a) => `${ns}.${ROLE_ROOT.Domain}.${upperFirst(plural(a.name))}`)
     .sort();
 
   const lines: string[] = [
@@ -194,28 +195,28 @@ function renderSubjectTestsFile(
   ];
   if (ownUsing) lines.push(`using ${ownUsing};`);
   for (const u of siblingUsings) if (u !== ownUsing) lines.push(`using ${u};`);
-  lines.push(`using ${ns}.Domain.Common;`);
+  lines.push(`using ${ns}.${ROLE_ROOT.Domain}.Common;`);
   // The ValueObjects / Enums / Ids namespaces only exist when the context
   // actually declares that kind — an unconditional `using` on an absent
   // namespace is a CS0234 compile error.  (Latent on the aggregate path too;
   // surfaced by the Phase-2 VO/service tests, which a project may have without
   // any enum.)
-  if (ctx.valueObjects.length > 0) lines.push(`using ${ns}.Domain.ValueObjects;`);
+  if (ctx.valueObjects.length > 0) lines.push(`using ${ns}.${ROLE_ROOT.Domain}.ValueObjects;`);
   // Gated on the bodies actually spelling an enum from the context's POOL: a
   // sibling-context enum lives in the same project-wide `Domain.Enums`
   // namespace, so a body naming one needs the using even when this context
   // declares no enum of its own (claims D1).  C# can't reach an enum type
   // without spelling its name, so the scan is exact.
   if (enumPool(ctx).some((e) => new RegExp(`\\b${e.name}\\b`).test(bodyText)))
-    lines.push(`using ${ns}.Domain.Enums;`);
-  if (ctx.aggregates.length > 0) lines.push(`using ${ns}.Domain.Ids;`);
+    lines.push(`using ${ns}.${ROLE_ROOT.Domain}.Enums;`);
+  if (ctx.aggregates.length > 0) lines.push(`using ${ns}.${ROLE_ROOT.Domain}.Ids;`);
   // A domain service named by a test body, or by a route gate a unit test
   // checks (`unitTestGateChecks`).
   if (
-    ownUsing !== `${ns}.Domain.Services` &&
+    ownUsing !== `${ns}.${ROLE_ROOT.Domain}.Services` &&
     ctx.domainServices.some((d) => new RegExp(`\\b${d.name}\\.`).test(bodyText))
   )
-    lines.push(`using ${ns}.Domain.Services;`);
+    lines.push(`using ${ns}.${ROLE_ROOT.Domain}.Services;`);
   if (usesActor) lines.push(`using ${ns}.Auth;`);
   lines.push("");
   lines.push(`namespace ${ns}.Tests.${nsSuffix};`);

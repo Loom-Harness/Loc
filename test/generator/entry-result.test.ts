@@ -8,6 +8,7 @@
 
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
+import { dotnetPaths } from "../_helpers/dotnet-layout.js";
 import { generateSystemFilesPyRoles as generateSystemFiles } from "../_helpers/generate.js";
 import { platformSource } from "../fixtures/corpus/backends.js";
 
@@ -28,7 +29,7 @@ const files = (platform: string) => {
 };
 const fileEnding = async (platform: string, suffix: string): Promise<string> => {
   const all = await files(platform);
-  const key = [...all.keys()].find((k) => k.endsWith(suffix));
+  const key = dotnetPaths(all, suffix)[0];
   if (!key) throw new Error(`no ${suffix} among ${[...all.keys()].join(", ")}`);
   return all.get(key)!;
 };
@@ -72,10 +73,10 @@ describe("expected-failure entry result — .NET", () => {
   it("rolls back on the error and drops the deferred events", async () => {
     const h = await fileEnding("dotnet", "Application/Workflows/PayHandler.cs");
     expect(h).toMatch(
-      /if \(workflowResult is global::D\.Application\.EntryResults\.ReceiptOrPaymentDeclined_PaymentDeclined\) await tx\.RollbackAsync\(cancellationToken\);/,
+      /if \(workflowResult is global::D\.Ledger\.Application\.EntryResults\.ReceiptOrPaymentDeclined_PaymentDeclined\) await tx\.RollbackAsync\(cancellationToken\);/,
     );
     expect(h).toMatch(
-      /if \(!\(workflowResult is global::D\.Application\.EntryResults\.ReceiptOrPaymentDeclined_PaymentDeclined\)\) await __deferral\.FlushAsync\(cancellationToken\);/,
+      /if \(!\(workflowResult is global::D\.Ledger\.Application\.EntryResults\.ReceiptOrPaymentDeclined_PaymentDeclined\)\) await __deferral\.FlushAsync\(cancellationToken\);/,
     );
     expect(h).toContain("_PaymentDeclined) return workflowResult;");
   });
@@ -127,11 +128,11 @@ describe("an operation answering its own aggregate — .NET", () => {
         "balance: int\n        contains holds: Hold[]\n        entity Hold { amount: int }\n",
       );
     const all = await generateSystemFiles(src);
-    const key = [...all.keys()].find((k) => k.endsWith("Commands/WithdrawHandler.cs"))!;
+    const key = dotnetPaths(all, "Commands/WithdrawHandler.cs")[0]!;
     const h = all.get(key)!;
     expect(h).toContain("new HoldResponse(");
     expect(h).toContain(
-      "using HoldResponse = global::D.Application.Accounts.Responses.HoldResponse;",
+      "using HoldResponse = global::D.Ledger.Application.Accounts.Responses.HoldResponse;",
     );
     expect(h).not.toMatch(/^using [\w.]+\.Application\.Accounts\.Responses;$/m);
   });

@@ -220,7 +220,7 @@ const CALLERS: Record<string, CallerSpec> = {
           ASPNETCORE_URLS: `http://+:${port}`,
           ORDERS_URL: ordersUrl,
         },
-        "dotnet run --no-launch-profile --no-restore",
+        "dotnet run --project Host/Host.csproj --no-launch-profile --no-restore",
         ["-v", `${cacheDir("dotnet", "nuget")}:/root/.nuget`],
       ),
     readyMs: 300_000,
