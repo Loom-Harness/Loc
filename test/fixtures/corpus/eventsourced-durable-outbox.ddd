@@ -21,7 +21,7 @@ system EsDurableOutbox {
       repository Accounts for Account
 
       channel AccountEvents {
-        carries: Opened, Deposited
+        carries: [Opened, Deposited]
         delivery: queue
         retention: work
       }

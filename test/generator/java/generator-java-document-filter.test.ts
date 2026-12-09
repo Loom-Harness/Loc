@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../../_helpers/generate.js";
+import { javaFile } from "../../_helpers/java-layout.js";
 
 // ---------------------------------------------------------------------------
 // DEBT-02 — capability `filter` on a `shape: document` aggregate (java).
@@ -15,7 +16,7 @@ const ROOT = "api1/src/main/java/com/loom/api1";
 
 async function repo(): Promise<string> {
   const files = await generateSystemFiles(SRC);
-  return files.get(`${ROOT}/features/articles/ArticleRepositoryImpl.java`)!;
+  return javaFile(files, `${ROOT}/features/articles/ArticleRepositoryImpl.java`)!;
 }
 
 describe("java document capability filter (DEBT-02)", () => {
@@ -46,7 +47,7 @@ describe("java document capability filter (DEBT-02)", () => {
   it("leaves a filter-free document aggregate's reads byte-identical", async () => {
     const noFilter = SRC.replace("        filter !this.isDeleted\n", "");
     const files = await generateSystemFiles(noFilter);
-    const r = files.get(`${ROOT}/features/articles/ArticleRepositoryImpl.java`)!;
+    const r = javaFile(files, `${ROOT}/features/articles/ArticleRepositoryImpl.java`)!;
     expect(r).toContain(
       "return rows.isEmpty() ? Optional.empty() : Optional.of(fromJson(rows.get(0)));",
     );

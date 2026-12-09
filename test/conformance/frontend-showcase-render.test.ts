@@ -259,7 +259,7 @@ const base = fs
 
 // The last line of the backend `api`'s block — a self-hosting cell's ui
 // binding lands after it.
-const API_ANCHOR = `        serves: ProjectsApi, DeliveryApi, AccountsApi
+const API_ANCHOR = `        serves: [ProjectsApi, DeliveryApi, AccountsApi]
         port: 3000
         auth: required
 `;

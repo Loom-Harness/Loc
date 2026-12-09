@@ -9,6 +9,7 @@
 
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../../_helpers/generate.js";
+import { javaFile } from "../../_helpers/java-layout.js";
 import { parseString } from "../../_helpers/parse.js";
 
 const SRC = `
@@ -52,7 +53,7 @@ describe("java generator — string.trim() intrinsic (stdlib A1 pilot)", () => {
     const { errors } = await parseString(src);
     expect(errors).toEqual([]);
     const files = await generateSystemFiles(src);
-    const jpa = files.get(`${ROOT}/features/products/ProductJpaRepository.java`)!;
+    const jpa = javaFile(files, `${ROOT}/features/products/ProductJpaRepository.java`)!;
     expect(jpa).toContain('@Query("select e from Product e where e.name = trim(:q)")');
   });
 });

@@ -25,7 +25,7 @@ const SRC = `context Orders {
     operation ship() { emit OrderShipped { order: id } }
   }
   repository Orders for Order { }
-  channel Lifecycle { carries: OrderPlaced, OrderShipped  retention: log  key: order }
+  channel Lifecycle { carries: [OrderPlaced, OrderShipped]  retention: log  key: order }
   projection OrderBook keyed by order {
     order: Order id
     customer: Customer id?

@@ -28,7 +28,7 @@ system EsWorkflowBody {
       repository Orders for Order { }
 
       channel BillingEvents {
-        carries: OrderPlaced, Billed, Noted
+        carries: [OrderPlaced, Billed, Noted]
         delivery: broadcast
         retention: ephemeral
       }

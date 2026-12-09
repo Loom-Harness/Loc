@@ -90,9 +90,9 @@ system ExternShowcase {
 
   api SalesApi from Sales
   deployable api {
-    platform: node, contexts: [Sales],
-    dataSources: [salesState], port: 3000
+    platform: node contexts: [Sales]
+    dataSources: [salesState] port: 3000
     serves: SalesApi
   }
-  deployable webApp { platform: web design: mantine, targets: api, ui: Console, port: 3001 }
+  deployable webApp { platform: web design: mantine targets: api ui: Console port: 3001 }
 }

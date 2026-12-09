@@ -19,6 +19,7 @@
 
 import { describe, expect, it } from "vitest";
 import { generateSystemFilesOnBackends } from "../_helpers/generate.js";
+import { javaFile } from "../_helpers/java-layout.js";
 
 const SRC = `
 system WhenImports {
@@ -58,7 +59,7 @@ const JAVA = "java_api/src/main/java/com/loom/javaapi/features/orders";
 describe("`when` gate — the predicate's own imports/usings are collected (A17)", () => {
   it("java entity: Objects + Pattern imported, and the regex literal is hoisted", async () => {
     const files = await generated;
-    const entity = files.get(`${JAVA}/Order.java`)!;
+    const entity = javaFile(files, `${JAVA}/Order.java`)!;
     expect(entity).toContain('Objects.equals(this.owner, "system")');
     expect(entity).toContain("import java.util.Objects;");
     // The gate is a per-call hot path like an invariant, so its regex literal
@@ -72,7 +73,7 @@ describe("`when` gate — the predicate's own imports/usings are collected (A17)
 
   it("java service: the route-layer twin + the can_<op> companion import theirs too", async () => {
     const files = await generated;
-    const service = files.get(`${JAVA}/OrderService.java`)!;
+    const service = javaFile(files, `${JAVA}/OrderService.java`)!;
     // Both the gate at `lock()` and the `canLock` companion render the predicate.
     expect(service).toContain('Objects.equals(aggregate.owner(), "system")');
     expect(service).toContain('Pattern.compile("^sys").matcher(aggregate.code()).find()');

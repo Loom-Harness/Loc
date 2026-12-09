@@ -37,6 +37,7 @@ import {
   rename,
   renderFile,
   scaffoldTestStubs,
+  skeleton,
   snapshot,
   unfoldMacro,
   validate,
@@ -186,6 +187,29 @@ export const TOOLS: ToolDef[] = [
           ? { deployable: optString(args, "deployable") }
           : {}),
         ...(optString(args, "unit") !== undefined ? { unit: optString(args, "unit") } : {}),
+      }),
+  },
+  {
+    name: "loom_skeleton",
+    description:
+      "Return SKELETON form A of one backend deployable: every file a team needs to build that deployable in a stack Loom does not emit, and to check it against the model, with no generated code. The bundle holds the model source (`model/`), the reference OpenAPI contract with its `x-rules`, the message catalog and the AsyncAPI document (`contract/`), one brief per unit of work (`briefs/`), the model's backend `test e2e` suite as a vitest + fetch project (`tests/e2e/`), the migration chains as plain Postgres SQL with an apply-order manifest (`schema/`), the traceability evidence and the Mermaid / LikeC4 views (`docs/`), the harness contract the conformance gate needs (`harness/`), a README and a manifest (`skeleton.json`). Each model-derived file is the one `generate system` emits. `deployable` is required when the system has more than one backend deployable. Answers `error` instead of files when the model does not validate.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        source: { type: "string", description: "The .ddd model source." },
+        deployable: {
+          type: "string",
+          description: "The backend deployable to build the bundle for.",
+        },
+      },
+      required: ["source"],
+      additionalProperties: false,
+    },
+    handler: (args) =>
+      skeleton(reqString(args, "source"), {
+        ...(optString(args, "deployable") !== undefined
+          ? { deployable: optString(args, "deployable") }
+          : {}),
       }),
   },
   {

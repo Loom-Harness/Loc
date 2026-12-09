@@ -156,7 +156,7 @@ describe("statement match — dotnet / java / python operation bodies", () => {
   });
 
   it("java: an arrow switch over the sealed union", async () => {
-    const src = await fileOf("java", "features/orders/Order.java");
+    const src = await fileOf("java", "/Order.java");
     expectBlock(src, [
       "switch (r) {",
       "case stringOrRejected_string sCarrier -> {",
@@ -196,11 +196,11 @@ describe("statement match — dotnet / java / python handler and workflow bodies
   });
 
   it("java: the workflow switches on the service result", async () => {
-    const src = await fileOf("java", "application/workflows/SalesWorkflows.java");
+    const src = await fileOf("java", "/SalesWorkflows.java");
     expectBlock(src, ["switch (q) {", "case ReceiptOrRejected_Receipt rc -> {", "o.touch();"]);
     // The carriers live beside the service, in another package — javac
     // "cannot find symbol" without these imports.
-    expect(src).toMatch(/^import [\w.]+\.domain\.services\.ReceiptOrRejected_Receipt;$/m);
+    expect(src).toMatch(/^import [\w.]+\.domain\.ReceiptOrRejected_Receipt;$/m);
   });
 
   it("python: the handler binds and saves the row only on the present side", async () => {

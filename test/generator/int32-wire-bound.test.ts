@@ -161,7 +161,7 @@ describe("the two backends that were already right are unmoved", () => {
   });
 
   it("java keeps a plain int", async () => {
-    const req = await file("java", "orders/CreateOrderRequest.java");
+    const req = await file("java", "/CreateOrderRequest.java");
     expect(req).toContain("int qty");
     expect(req).toContain("long big");
   });

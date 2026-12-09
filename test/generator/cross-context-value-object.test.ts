@@ -67,7 +67,7 @@ system Shared {
   storage pg { type: postgres }
   resource alphaState { for: Alpha, kind: state, use: pg }
   resource betaState  { for: Beta,  kind: state, use: pg }
-  deployable apiNet  { platform: dotnet, contexts: [Alpha, Beta], dataSources: [alphaState, betaState], serves: LeftApi, RightApi, port: 8080 }
+  deployable apiNet  { platform: dotnet, contexts: [Alpha, Beta], dataSources: [alphaState, betaState], serves: [LeftApi, RightApi], port: 8080 }
   ui WebReact  with scaffold(subdomains: [Left, Right]) { framework: react   api Left: LeftApi  api Right: RightApi }
   ui WebVue    with scaffold(subdomains: [Left, Right]) { framework: vue     api Left: LeftApi  api Right: RightApi }
   ui WebSvelte with scaffold(subdomains: [Left, Right]) { framework: svelte  api Left: LeftApi  api Right: RightApi }
@@ -245,7 +245,7 @@ describe("the backends with a shared value-object module import it where it is u
 
   it("java: the service materialises the domain VO from the request record", async () => {
     // The degraded branch emitted `return new Cost();` against a two-arg record.
-    const svc = await emitted("features/payments/PaymentService.java");
+    const svc = await emitted("/PaymentService.java");
     expect(svc).toContain("return new Cost(request.amount(), request.currency());");
   });
 });

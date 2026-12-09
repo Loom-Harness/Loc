@@ -31,6 +31,7 @@ import {
   generateSystemFilesOnBackendsPyRoles as generateSystemFilesOnBackends,
   parseString,
 } from "../_helpers/index.js";
+import { javaFile } from "../_helpers/java-layout.js";
 
 /** The whole point: the parameter and the field share a name. */
 const SHADOWED = `
@@ -79,7 +80,7 @@ const onEveryBackend = (source: string): Promise<Map<string, string>> =>
   });
 
 function fileAt(files: Map<string, string>, path: string): string {
-  const v = files.get(path);
+  const v = javaFile(files, path) ?? files.get(path);
   if (v === undefined) throw new Error(`no emitted file at ${path}`);
   return v;
 }

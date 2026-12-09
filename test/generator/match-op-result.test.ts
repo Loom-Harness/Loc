@@ -158,7 +158,7 @@ describe("matched op result — dotnet", () => {
 
 describe("matched op result — java", () => {
   it("the workflow saves and publishes in the success arm, detaches in the error arm", async () => {
-    const src = await fileOf("java", "application/workflows/LedgerWorkflows.java");
+    const src = await fileOf("java", "/LedgerWorkflows.java");
     expectBlock(src, ["var r = a.withdraw(amt);", "switch (r) {"]);
     expectBlock(src, [
       "accountsRepository.save(a);",
@@ -171,11 +171,11 @@ describe("matched op result — java", () => {
   });
 
   it("the repository of a dropped aggregate carries discard; another does not", async () => {
-    const iface = await fileOf("java", "features/accounts/AccountRepository.java");
+    const iface = await fileOf("java", "/AccountRepository.java");
     expect(iface).toContain("default void discard(Account aggregate) { }");
-    const impl = await fileOf("java", "features/accounts/AccountRepositoryImpl.java");
+    const impl = await fileOf("java", "/AccountRepositoryImpl.java");
     expectBlock(impl, ["public void discard(Account aggregate) {", "em.detach(aggregate);", "}"]);
-    const notes = await fileOf("java", "features/notes/NoteRepository.java");
+    const notes = await fileOf("java", "/NoteRepository.java");
     expect(notes).not.toContain("discard");
   });
 
@@ -190,7 +190,7 @@ describe("matched op result — java", () => {
       "LedgerWorkflows.java",
     ]);
     for (const [p, c] of bodies) {
-      expect(c, p).toContain("import com.loom.d.features.accounts.intOrInsufficient_Insufficient;");
+      expect(c, p).toContain("import com.loom.d.ledger.domain.intOrInsufficient_Insufficient;");
     }
   });
 

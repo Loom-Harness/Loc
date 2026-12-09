@@ -106,9 +106,9 @@ system InheritanceSystem {
 
   api WalletApi from Wallet
   deployable api {
-    platform: node, contexts: [Wallet],
-    dataSources: [walletState, walletEvents], port: 3000
+    platform: node contexts: [Wallet]
+    dataSources: [walletState, walletEvents] port: 3000
     serves: WalletApi
   }
-  deployable webApp { platform: web design: mantine, targets: api, ui: WebApp, port: 3001 }
+  deployable webApp { platform: web design: mantine targets: api ui: WebApp port: 3001 }
 }

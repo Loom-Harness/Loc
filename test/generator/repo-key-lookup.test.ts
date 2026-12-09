@@ -77,14 +77,14 @@ describe("dotnet", () => {
 
 describe("java", () => {
   it("emits a @Query per method, getBy raising AggregateNotFoundException", () => {
-    const jpa = file("features/products/ProductJpaRepository.java");
+    const jpa = file("/ProductJpaRepository.java");
     expect(jpa).toContain(
       '@Query("select e from Product e where e.sku = :sku")\n    Product getBySku(',
     );
     expect(jpa).toContain(
       '@Query("select e from Product e where e.region = :region and e.name = :name")\n    Product findByRegionAndName(',
     );
-    const impl = file("features/products/ProductRepositoryImpl.java");
+    const impl = file("/ProductRepositoryImpl.java");
     const get = impl.slice(impl.indexOf("public Product getBySku("));
     expect(get.slice(0, get.indexOf("\n    }"))).toContain(
       'if (result == null) throw new AggregateNotFoundException("not_found");',

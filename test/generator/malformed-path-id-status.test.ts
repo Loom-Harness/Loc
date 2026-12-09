@@ -68,7 +68,7 @@ describe("a malformed path {id} answers the DECLARED 422, not a framework defaul
   it("java: MethodArgumentTypeMismatchException gets its own 422 arm", async () => {
     const advice = fileEndingWith(
       await generateSystemFiles(src("java")),
-      "api/ApiExceptionAdvice.java",
+      "/ApiExceptionAdvice.java",
     );
     // Without a dedicated arm this fell into the catch-all `onUnhandled` and
     // answered 500 — the exception does NOT implement `ErrorResponse`, so the

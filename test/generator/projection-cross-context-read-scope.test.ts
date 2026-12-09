@@ -76,16 +76,16 @@ describe("cross-context query-time projection — elixir", () => {
 describe("cross-context query-time projection — java", () => {
   it("synthesises the per-row source find on the HOME context's repository", async () => {
     const files = await generate("java", PER_ROW);
-    const svc = file(files, "application/views/ReportsQueryProjections.java");
+    const svc = file(files, "/ReportsQueryProjections.java");
     expect(svc).toContain("ordersRepository.largeOrders()");
-    const jpa = file(files, "features/orders/OrderJpaRepository.java");
+    const jpa = file(files, "/OrderJpaRepository.java");
     expect(jpa).toContain('@Query("select e from Order e where e.total > 100")');
     expect(jpa).toContain("List<Order> largeOrders();");
   });
 
   it("runs the aggregations under the entity's tenant filter and disables only the ignored capability", async () => {
     const files = await generate("java");
-    const order = file(files, "features/orders/Order.java");
+    const order = file(files, "/Order.java");
     expect(order).toContain(
       '@Filter(name = "Order_tenantOwned", condition = "tenant_id = :__cuOperatingOrg")',
     );
@@ -93,7 +93,7 @@ describe("cross-context query-time projection — java", () => {
     // disableable filter on the `Orders` entity.
     expect(order).toContain('@Filter(name = "softDeletable", condition = "not (is_deleted)")');
     expect(order).not.toContain("@SQLRestriction");
-    const svc = file(files, "application/views/ReportsQueryProjections.java");
+    const svc = file(files, "/ReportsQueryProjections.java");
     const allTime = svc.slice(svc.indexOf("allTimeVolume()"));
     expect(allTime).toContain('__session.disableFilter("softDeletable");');
     expect(svc).not.toContain('disableFilter("Order_tenantOwned")');

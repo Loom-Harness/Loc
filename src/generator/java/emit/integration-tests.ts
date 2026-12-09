@@ -40,6 +40,7 @@ import { coerceTestArgs, testRepoReadParams } from "../../_test/arg-coercion.js"
 import { renderTestPrincipal } from "../../_test/principal-target.js";
 import { jid } from "../java-ident.js";
 import { javaIdRef } from "../java-symbols.js";
+import { authPkg, kernelPkg, projectTypesImport } from "../layout.js";
 import { packagePath } from "../naming.js";
 import { type JavaRenderContext, renderJavaExpr } from "../render-expr.js";
 import {
@@ -135,14 +136,14 @@ function renderActAs(
     testPrincipal(user, p, enumPool(ctx)),
     javaPrincipal(basePkg),
   );
-  return `${javaRef(`${basePkg}.auth`, "CurrentUserAccessor")}.actAs(${principal});`;
+  return `${javaRef(authPkg(basePkg), "CurrentUserAccessor")}.actAs(${principal});`;
 }
 
 /** A currentUser-reading operation takes the principal the test has bound on
  *  the thread. */
 function ambientPrincipal(scope: PrincipalScope): string | undefined {
   return scope.user
-    ? `${javaRef(`${scope.basePkg}.auth`, "CurrentUserAccessor")}.currentOrNull()`
+    ? `${javaRef(authPkg(scope.basePkg), "CurrentUserAccessor")}.currentOrNull()`
     : undefined;
 }
 
@@ -309,10 +310,10 @@ export function renderJavaContextIntegrationTest(
     // The same domain wildcards the unit-test emitter imports: a test body
     // constructs value objects (`new Berth(...)`) and names enum constants
     // (`Size.Large`), and both packages always exist.
-    `import ${basePkg}.domain.common.*;`,
-    `import ${basePkg}.domain.enums.*;`,
-    `import ${basePkg}.domain.ids.*;`,
-    `import ${basePkg}.domain.valueobjects.*;`,
+    `import ${kernelPkg(basePkg)}.*;`,
+    projectTypesImport(basePkg),
+    projectTypesImport(basePkg),
+    projectTypesImport(basePkg),
     ``,
     `@SpringBootTest`,
     // Rollback per test (`integrationIsolation`): Spring's test-managed
@@ -344,7 +345,7 @@ export function renderJavaContextIntegrationTest(
           `    /** The thread's principal must not outlive its test. */`,
           `    @${javaRef("org.junit.jupiter.api", "AfterEach")}`,
           `    void clearPrincipal() {`,
-          `        ${javaRef(`${basePkg}.auth`, "CurrentUserAccessor")}.actAs(null);`,
+          `        ${javaRef(authPkg(basePkg), "CurrentUserAccessor")}.actAs(null);`,
           `    }`,
           ``,
         ]

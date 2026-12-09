@@ -75,6 +75,10 @@ const SUPPRESSION_BASELINE: Record<string, number> = {
   // A `let` whose declared type did not resolve: the type reference is
   // reported where it is written ("Unknown type").
   "src/language/validators/let-annotation.ts": 1,
+  // A page parameter whose declared type did not resolve: the type reference
+  // is reported where it is written, so a link's argument is not checked
+  // against it.
+  "src/language/validators/page-link.ts": 1,
   // A callable whose declared result type did not resolve: the type reference
   // is reported where it is written ("Unknown type"), so its returns are not
   // checked against it.

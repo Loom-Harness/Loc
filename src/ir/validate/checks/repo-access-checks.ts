@@ -22,7 +22,7 @@
 //            → TS2304 "Cannot find name 'Technicians'".
 //   .NET   — `Domain/Jobs/Job.cs`: `Technicians.GetById(assignTo).Skills…`
 //            → CS0103.
-//   Java   — `features/jobs/Job.java`: `Technicians.get(assignTo).skills()`
+//   Java   — `jobs/domain/Job.java`: `Technicians.get(assignTo).skills()`
 //            → "cannot find symbol".
 //   Python — `app/<context>/domain.py`: `Technicians.get_by_id(assign_to).skills`
 //            → NameError / F821.

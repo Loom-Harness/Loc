@@ -111,7 +111,7 @@ function* statementExprs(s: Statement): Iterable<Expression | undefined> {
     case "AssignOrCallStmt": {
       const a = s as AssignOrCallStmt;
       yield a.value;
-      for (const arg of a.target.args) yield arg;
+      for (const arg of a.target.args) yield arg.value;
       return;
     }
     case "LetStmt":

@@ -8,6 +8,7 @@
 
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../../_helpers/generate.js";
+import { javaFile } from "../../_helpers/java-layout.js";
 
 const SRC = `
 system Directory {
@@ -38,7 +39,7 @@ const ROOT = "dir_api/src/main/java/com/loom/dirapi";
 
 describe("java generator — unique breach maps to 409", () => {
   it("advice registers a DataIntegrityViolationException → 409 handler", async () => {
-    const advice = (await generateSystemFiles(SRC)).get(`${ROOT}/api/ApiExceptionAdvice.java`)!;
+    const advice = javaFile(await generateSystemFiles(SRC), `${ROOT}/api/ApiExceptionAdvice.java`)!;
     expect(advice).toContain("import org.springframework.dao.DataIntegrityViolationException;");
     expect(advice).toContain("@ExceptionHandler(DataIntegrityViolationException.class)");
     expect(advice).toContain(
@@ -50,7 +51,7 @@ describe("java generator — unique breach maps to 409", () => {
   });
 
   it("answers 409 only for 23505; every other SQLState takes the catch-all", async () => {
-    const advice = (await generateSystemFiles(SRC)).get(`${ROOT}/api/ApiExceptionAdvice.java`)!;
+    const advice = javaFile(await generateSystemFiles(SRC), `${ROOT}/api/ApiExceptionAdvice.java`)!;
     const handler = advice.slice(advice.indexOf("onConflict("));
     const guard = handler.indexOf(
       'if (!"23505".equals(sqlState(e))) return onUnhandled(e, request);',

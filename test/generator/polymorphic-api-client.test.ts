@@ -14,6 +14,7 @@
 import { describe, expect, it } from "vitest";
 import { snake, upperFirst } from "../../src/util/naming.js";
 import { generateSystemFilesPyRoles as generateSystemFiles } from "../_helpers/generate.js";
+import { fileAt } from "../_helpers/java-layout.js";
 import { platformSource } from "../fixtures/corpus/backends.js";
 
 const source = (caller: string): string => `
@@ -111,7 +112,7 @@ const CASES: readonly ClientCase[] = [
 describe.each(CASES)("$platform typed api client — polymorphic base reads", (c) => {
   it("emits a function per routed base read and parses its row as the tagged union", async () => {
     const files = await generateSystemFiles(source(c.platform));
-    const src = files.get(c.path);
+    const src = fileAt(files, c.path);
     expect(src, `no client module at ${c.path}`).toBeDefined();
     // TPH serves the list and the by-id read; TPC the list only.
     for (const id of ["getVehicleById", "allVehicle", "allCrew"]) {

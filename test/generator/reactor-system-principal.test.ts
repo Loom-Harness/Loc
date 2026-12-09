@@ -98,8 +98,8 @@ describe("reactor binds the system principal (ruling D1)", () => {
     expect(d).toContain(
       "var currentUser = User.systemPrincipal(CurrentUserAccessor.currentOrNull());",
     );
-    expect(d).toContain("import com.loom.api.auth.User;");
-    expect(d).toContain("import com.loom.api.auth.CurrentUserAccessor;");
+    expect(d).toContain("import com.loom.api.platform.auth.User;");
+    expect(d).toContain("import com.loom.api.platform.auth.CurrentUserAccessor;");
     expect(d).toContain("currentUser.isSystem() ||");
   });
 

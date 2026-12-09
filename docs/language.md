@@ -34,14 +34,22 @@ and tooling see [`tools.md`](tools.md).
   span is built by the `days(n)` / `hours(n)` / `minutes(n)` constructors
   instead — see [Temporal arithmetic](#temporal-arithmetic).
 - **Whitespace** and comments are ignored between tokens.
-- **Member separators**: a comma between members (and a trailing one) is
-  **optional and carries no meaning** in every member list — `aggregate` /
-  `entity` / `valueobject` members, `event` fields, `enum` values, and every
-  clause-style block (`deployable`, `resource`, `storage`, `ui: X { … }`
-  bindings, …) — so `aggregate Order { qty: int, total: money }` and the
-  newline-separated spelling parse identically.  The member lists are
-  enumerated in
-  [chapter 1](language-reference/01-lexical-structure.md).
+- **Separators**: in every block — a `{ }` that declares things (fields,
+  settings, rules, enum values, arms, clauses) — the comma between members, and
+  a trailing one, is **optional and carries no meaning**, so
+  `aggregate Order { qty: int, total: money }` and the newline-separated
+  spelling parse identically.  One block that writes the comma after some
+  members and not others draws `loom.block-comma-mixed` (a warning).  A
+  property block (`deployable`, `resource`, `storage`, `channel`,
+  `channelSource`, `timerSource`, `solution`, `testCase`, `retrieval`, `api`)
+  takes its clauses in any order; `loom.block-key-missing` /
+  `loom.block-key-duplicate` report a required clause that is absent or one
+  written twice.  In a value list — `( )`, `[ ]`, call, macro and parameter
+  arguments — the comma is required between items and a trailing one is
+  allowed.  Every multi-item list is bracketed: `serves: [A, B]`,
+  `carries: [E, F]` (a single item may stay bare).  Call statements take named
+  arguments like call expressions: `this.bump(by: 1)`.  The member lists are
+  enumerated in [chapter 1](language-reference/01-lexical-structure.md).
 
 #### Keywords — hard vs. soft
 
@@ -351,7 +359,7 @@ order:
 | `workflow Name { create(...)[: T] …, on(e: Event) …, function … }` | Context-level orchestration across aggregates, with `create` starters, `on` reactors and workflow-local state (a named command entry is a context-level `commandHandler` — there is no workflow `handle`).  A command-triggered `create(…): T { … return <expr> }` answers its `POST` with 200 + the value (an `X id` / `string` / `int` / `long` / `bool`); without `: T` it stays 204.  An `on(e: Event)` reactor only routes to an existing instance, so a workflow that declares one needs an event-triggered `create(e: Event) by <expr>` starter (`loom.reactor-without-starter`) and an id-shaped correlation state field (`loom.workflow-correlation-required`).  See [`workflow.md`](workflow.md#returning-a-result--create-t). |
 | `[extern] commandHandler Name(cmd: Cmd)[: Response] { … }` / `[extern] queryHandler Name(q: Query): Response { … }` | Application-layer handlers — a single-aggregate `handle` lifted out of a workflow (load → mutate → save → `return`), routable from an `api { … }` body.  `queryHandler` must not save (`loom.query-handler-saves`); `commandHandler` touches one aggregate (`loom.command-handler-multi-aggregate`).  An `extern` handler is bodyless (`;`) or carries a gates-only body of `requires` statements — see [`extern.md`](extern.md). |
 | `domainService Name { operation calc(...): T { … } }` | A stateless, pure cross-aggregate calculator.  See [`domain-services.md`](domain-services.md). |
-| `channel Name { carries: EventA, EventB, delivery: broadcast\|queue, retention: ephemeral\|log\|work, key: field }` | Publisher-side contract for how a context's events are transported (paired with a system `channelSource`).  **`carries:` takes a bare comma-separated event list — no `[ ]`** (unlike `contexts:` / `dataSources:` on a deployable, which do take brackets).  See [`channels.md`](channels.md). |
+| `channel Name { carries: [EventA, EventB], delivery: broadcast\|queue, retention: ephemeral\|log\|work, key: field }` | Publisher-side contract for how a context's events are transported (paired with a system `channelSource`).  **`carries:` takes a bracketed event list** (`carries: [A, B]`; a single event may be bare), like `contexts:` / `dataSources:` / `serves:` on a deployable.  See [`channels.md`](channels.md). |
 | `seed [dataset] [raw] { Aggregate { field: value, … } … }` | Declarative first-boot rows (one `Aggregate { … }` object literal per row; `raw` writes table-level inserts).  `loom.seed-*`.  See [`language-reference/23-domain-services-and-seeds.md`](language-reference/23-domain-services-and-seeds.md). |
 | `filter … ` / `stamp … ` / `implements Cap` | Context-level capability contributions (a query filter, a write stamp, a typed capability application) propagated to every aggregate in the context.  See [`capabilities.md`](capabilities.md). |
 | `test "name" for <Aggregate\|ValueObject\|DomainService\|Context> { … }` | A unit test hoisted beside its subject (`for` names the home; a test nested inside its subject needs no `for` — `loom.test-redundant-for` / `loom.test-needs-target`). |

@@ -298,7 +298,7 @@ function printListItems<T>(items: readonly T[], print: (item: T) => string): str
   );
 }
 
-function printCall(prefix: string, args: CallArg[]): string {
+export function printCall(prefix: string, args: CallArg[]): string {
   const items = printListItems(args, (a) =>
     a.name ? `${a.name}: ${printExpr(a.value)}` : printExpr(a.value),
   );

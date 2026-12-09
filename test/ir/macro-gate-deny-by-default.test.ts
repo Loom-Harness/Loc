@@ -24,6 +24,7 @@ import { enrichLoomModel } from "../../src/ir/enrich/enrichments.js";
 import { lowerModel } from "../../src/ir/lower/lower.js";
 import { validateLoomModel } from "../../src/ir/validate/validate.js";
 import { generateSystemFiles } from "../_helpers/generate.js";
+import { fileAt } from "../_helpers/java-layout.js";
 import { parseString } from "../_helpers/parse.js";
 import { platformSource } from "../fixtures/corpus/backends.js";
 
@@ -149,7 +150,7 @@ describe("the spliced gate reaches the generated routes", () => {
           platform: c.platform,
         }),
       );
-      const src = files.get(c.file);
+      const src = fileAt(files, c.file);
       expect(src, `${c.file} not emitted; got ${[...files.keys()].join(", ")}`).toBeDefined();
       // One gate per emitted command — not one shared, not one missing.
       const hits = src!.split(c.gate).length - 1;

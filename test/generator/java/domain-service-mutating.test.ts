@@ -10,6 +10,7 @@
 
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../../_helpers/generate.js";
+import { javaFile } from "../../_helpers/java-layout.js";
 
 const SRC = `
 system Banking {
@@ -57,12 +58,12 @@ const ROOT = "api/src/main/java/com/loom/api";
 describe("java generator — domainService mutating tier", () => {
   it("calls the static service and saves the mutated args under @Transactional", async () => {
     const files = await generateSystemFiles(SRC);
-    const wf = files.get(`${ROOT}/application/workflows/AccountsWorkflows.java`)!;
+    const wf = javaFile(files, `${ROOT}/application/workflows/AccountsWorkflows.java`)!;
     expect(wf).toBeDefined();
     // The workflow class is transactional — managed entities flush at the boundary.
     expect(wf).toContain("@Transactional");
     // The static service class is imported (so the static call resolves).
-    expect(wf).toContain("import com.loom.api.domain.services.Transfer;");
+    expect(wf).toContain("import com.loom.api.accounts.domain.Transfer;");
     // The service is called statically with the loaded aggregate args.
     expect(wf).toContain("Transfer.run(s, d, amount);");
     // The mutated aggregate args persist (explicit save covers new aggregates).

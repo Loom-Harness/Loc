@@ -510,7 +510,7 @@ function printDeployable(node: Deployable): string {
   // D-REALIZATION-AXES: `platform: <p>` may carry an optional `{ … }` block
   // holding the `persistence:` axis.  Print the block only when it is set
   // (bare `platform: dotnet` otherwise).
-  const platformLine = `platform: ${enumOrString(node.platform, PLATFORM_KEYWORDS)}`;
+  const platformLine = `platform: ${enumOrString(node.platform ?? "", PLATFORM_KEYWORDS)}`;
   const persistence = node.persistence;
   const items: string[] = [
     persistence ? block(platformLine, () => [`persistence: ${persistence}`]) : platformLine,
@@ -538,7 +538,7 @@ function printDeployable(node: Deployable): string {
     items.push(`hosts: [${node.hosts.map((h) => h.$refText).join(", ")}]`);
   }
   if (node.serves.length > 0) {
-    items.push(`serves: ${node.serves.map((s) => s.$refText).join(", ")}`);
+    items.push(`serves: [${node.serves.map((s) => s.$refText).join(", ")}]`);
   }
   if (node.uiSugar) {
     items.push(`ui: ${node.uiSugar.ref.$refText}`);
@@ -892,7 +892,7 @@ function printPayloadDecl(node: import("../generated/ast.js").PayloadDecl): stri
 /** `channel <Name> { carries: … delivery: … retention: … key: … }`
  *  (channels.md). */
 function printChannel(node: import("../generated/ast.js").Channel): string {
-  const items: string[] = [`carries: ${node.carries.map((c) => c.$refText).join(", ")}`];
+  const items: string[] = [`carries: [${node.carries.map((c) => c.$refText).join(", ")}]`];
   if (node.delivery) items.push(`delivery: ${node.delivery}`);
   if (node.retention) items.push(`retention: ${node.retention}`);
   if (node.key) items.push(`key: ${node.key}`);
@@ -908,7 +908,7 @@ function printChannelSource(node: import("../generated/ast.js").ChannelSource): 
 }
 
 function printTimerSource(node: import("../generated/ast.js").TimerSource): string {
-  const items: string[] = [`for: ${node.event.$refText}`];
+  const items: string[] = [`for: ${node.event?.$refText ?? ""}`];
   // STRING props (cron / timezone) had their delimiters stripped by Langium —
   // re-quote on emission.  `every` is a DURATION token, printed verbatim.
   if (node.cron) items.push(`cron: ${JSON.stringify(node.cron)}`);

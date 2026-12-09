@@ -7,6 +7,7 @@
 
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../../_helpers/generate.js";
+import { javaFile } from "../../_helpers/java-layout.js";
 
 function system(opts: { storage?: "inMemory" | "redis"; cache: boolean }): string {
   const store = opts.storage ?? "inMemory";
@@ -48,34 +49,34 @@ const GRADLE = "shop_api/build.gradle.kts";
 describe("java generator — by-id read cache", () => {
   it("an inMemory cache wires the controller, the repository writes and a map-backed store", async () => {
     const out = await generateSystemFiles(system({ cache: true }));
-    const caches = out.get(CACHES)!;
+    const caches = javaFile(out, CACHES)!;
     expect(caches).toContain("static final class MemoryStore implements CacheStore");
     expect(caches).toContain("public static final ByIdCache ORDER = new ByIdCache(");
     expect(caches).toContain(", 90);");
     expect(caches).not.toContain("RedisStore");
-    const ctrl = out.get(CONTROLLER)!;
+    const ctrl = javaFile(out, CONTROLLER)!;
     expect(ctrl).toContain("ByIdCaches.ORDER.read(");
     expect(ctrl).toContain("ByIdCaches.ORDER.write(");
     // The mask reads the caller's role, so the fingerprint carries it.
     expect(ctrl).toContain("(Object) __user.role()");
-    const repo = out.get(REPO)!;
+    const repo = javaFile(out, REPO)!;
     // One eviction in `save`, one in `delete`.
     expect(repo.match(/ByIdCaches\.ORDER\.evictAfterCommit/g)).toHaveLength(2);
     // No second client: an in-process store pulls no dependency.
-    expect(out.get(GRADLE)!).not.toContain("lettuce");
+    expect(javaFile(out, GRADLE)!).not.toContain("lettuce");
   });
 
   it("a redis cache dials its resource's url and declares the client dependency", async () => {
     const out = await generateSystemFiles(system({ cache: true, storage: "redis" }));
-    const caches = out.get(CACHES)!;
+    const caches = javaFile(out, CACHES)!;
     expect(caches).toContain("static final class RedisStore implements CacheStore");
     expect(caches).toContain('System.getenv("ORDERS_CACHE_URL")');
     expect(caches).toContain('"redis://hot:6379"');
-    expect(out.get(GRADLE)!).toContain("io.lettuce:lettuce-core");
+    expect(javaFile(out, GRADLE)!).toContain("io.lettuce:lettuce-core");
   });
 
   it("a store that fails never fails the request: every store call is guarded", async () => {
-    const caches = (await generateSystemFiles(system({ cache: true }))).get(CACHES)!;
+    const caches = javaFile(await generateSystemFiles(system({ cache: true })), CACHES)!;
     // Read, write and evict each log a refused store call; an unreadable
     // entry or body is a miss, not an error.
     expect(caches.match(/unavailable\("(read|write|evict)", e\)/g)).toHaveLength(3);
@@ -85,10 +86,10 @@ describe("java generator — by-id read cache", () => {
   it("a deployable without a cache resource carries none of it", async () => {
     const out = await generateSystemFiles(system({ cache: false }));
     expect(out.has(CACHES)).toBe(false);
-    const ctrl = out.get(CONTROLLER)!;
+    const ctrl = javaFile(out, CONTROLLER)!;
     expect(ctrl).not.toContain("ByIdCaches");
     expect(ctrl).not.toContain("ObjectMapper");
-    expect(out.get(REPO)!).not.toContain("ByIdCaches");
-    expect(out.get(GRADLE)!).not.toContain("lettuce");
+    expect(javaFile(out, REPO)!).not.toContain("ByIdCaches");
+    expect(javaFile(out, GRADLE)!).not.toContain("lettuce");
   });
 });

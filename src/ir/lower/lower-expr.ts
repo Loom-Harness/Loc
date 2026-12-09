@@ -69,6 +69,7 @@ import {
 import { type ModelTextIndex, resolveModelText } from "../../language/model-text.js";
 import { moneyLiteralText } from "../../language/money-literal.js";
 import { requiresGateExprs } from "../../language/op-gate-params.js";
+import { pageRoute, type ResolvedPageLink, resolvePageLink } from "../../language/page-link.js";
 import { queryNamesOf } from "../../language/repo-query-arg.js";
 import { type Ty, type TypingSession, toTypeIR } from "../../language/typing/index.js";
 import { typingFor } from "../../language/typing/shared.js";
@@ -488,6 +489,13 @@ function lowerCoalesceChain(chain: BinaryChain, env: Env): ExprIR {
  *  suffix together form a magic pattern: `permissions.<name>` (rewrites
  *  to a string literal) and `Aggregate.create(...)` (factory call). */
 function lowerPostfixChain(chain: PostfixChain, env: Env): ExprIR {
+  // A typed page link (`Board()`, `Customers.Detail(c.id)`) is the page's
+  // route with each `:placeholder` filled by the argument the page declares
+  // for it — a plain string every frontend already renders as a link target.
+  if (env.ui) {
+    const link = resolvePageLink(chain);
+    if (link) return lowerPageLink(link, env);
+  }
   // A repository read hoisted ahead of its workflow / handler statement
   // (`hoist-reads.ts`): the read is the local that holds its value, and the
   // suffixes after the read apply to it.
@@ -3153,6 +3161,49 @@ function wrapForStringConcat(value: ExprIR, fromType: TypeIR): ExprIR {
     };
   }
   return wrapInStringConvert(value, fromType);
+}
+
+/** A typed page link → its route as a string: the literal segments of the
+ *  page's `route:`, with each `:name` replaced by the argument passed for the
+ *  page parameter of that name (stringified like a `"…" + x` operand).  The
+ *  validator (`loom.page-link-*`) has already checked the page, the arity and
+ *  the argument types. */
+function lowerPageLink(link: ResolvedPageLink, env: Env): ExprIR {
+  const stringT: TypeIR = { kind: "primitive", name: "string" };
+  const route = pageRoute(link.page) ?? "/";
+  const params = link.page.params ?? [];
+  const pieces: ExprIR[] = [];
+  let text = "";
+  const segments = route.split("/");
+  segments.forEach((seg, i) => {
+    if (i > 0) text += "/";
+    const index = seg.startsWith(":") ? params.findIndex((p) => p.name === seg.slice(1)) : -1;
+    const arg = index >= 0 ? link.args[index]?.value : undefined;
+    if (!arg) {
+      text += seg;
+      return;
+    }
+    if (text) pieces.push(lit("string", text));
+    text = "";
+    const argIR = lowerExpr(arg, env);
+    const argType = passType(arg, env);
+    const isStr = argType.kind === "primitive" && argType.name === "string";
+    pieces.push(isStr ? argIR : wrapForStringConcat(argIR, argType));
+  });
+  if (text) pieces.push(lit("string", text));
+  if (pieces.length === 0) return lit("string", "/");
+  let acc = pieces[0]!;
+  for (let i = 1; i < pieces.length; i++) {
+    acc = {
+      kind: "binary",
+      op: "+",
+      left: acc,
+      right: pieces[i]!,
+      leftType: stringT,
+      resultType: stringT,
+    };
+  }
+  return acc;
 }
 
 /** A6 string interpolation — lower a backtick template to plain string
