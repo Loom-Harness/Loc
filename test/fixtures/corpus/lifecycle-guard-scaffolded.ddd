@@ -131,6 +131,10 @@ system LifecycleGuardScaffolded {
     expect(api.crates.all().total).toBe(1)
     expect(api.shipments.all().total).toBe(2)
 
+    // ── The scaffolded instance reads, routed where the derived ones were ──
+    expect(api.receiving.instance(crate).crateId).toBe(crate.id)
+    expect(api.receiving.instances().count).toBe(1)
+
     // ── The scaffolded history read, routed where the derived one was ──────
     let trail = api.warehouse.getCrateHistory({ id: crate.id })
     expect(trail.count).toBe(2)

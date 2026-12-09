@@ -8,6 +8,11 @@ import {
   historyHandlerName,
   historyReadTargets,
   historyRoutePath,
+  ID_PARAM,
+  instanceGetHandlerName,
+  instanceListHandlerName,
+  instanceReadTargets,
+  instanceRoutePath,
   PROJECTION_KEY_PARAM,
   permissionQueryTargets,
   projectionGetHandlerName,
@@ -112,6 +117,18 @@ export default defineMacro({
           {
             path: `${projectionRoutePath(p.name)}/{${PROJECTION_KEY_PARAM}}`,
             handler: projectionGetHandlerName(p.name),
+            record: true,
+          },
+        ]),
+        ...instanceReadTargets(ctx).flatMap(({ workflow: w }) => [
+          {
+            path: instanceRoutePath(w.name),
+            handler: instanceListHandlerName(w.name),
+            record: false,
+          },
+          {
+            path: `${instanceRoutePath(w.name)}/{${ID_PARAM}}`,
+            handler: instanceGetHandlerName(w.name),
             record: true,
           },
         ]),

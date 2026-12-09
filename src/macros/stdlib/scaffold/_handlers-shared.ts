@@ -32,6 +32,7 @@ import type {
   Repository,
   TypeAtom,
   TypeRef,
+  Workflow,
 } from "../../../language/generated/ast.js";
 import {
   isAggregate,
@@ -45,6 +46,7 @@ import {
   isProperty,
   isQueryHandler,
   isRepository,
+  isWorkflow,
 } from "../../../language/generated/ast.js";
 import { originOf } from "../../../language/macro-origin.js";
 import { gatesReadRepository, hasPermissionQuery } from "../../../language/op-gate-params.js";
@@ -283,6 +285,13 @@ export function scaffoldNameConflicts(ctx: BoundedContext): ScaffoldNameConflict
     claim(projectionListHandlerName(projection.name), target);
     claim(projectionGetHandlerName(projection.name), target);
     claim(queryRecordName(projectionGetHandlerName(projection.name)), target);
+  }
+  for (const { workflow } of instanceReadTargets(ctx)) {
+    const target = `the instance reads of workflow ${workflow.name}`;
+    claim(instanceRecordName(workflow.name), target);
+    claim(instanceListHandlerName(workflow.name), target);
+    claim(instanceGetHandlerName(workflow.name), target);
+    claim(queryRecordName(instanceGetHandlerName(workflow.name)), target);
   }
   return out;
 }
@@ -624,3 +633,54 @@ export function projectionRoutePath(name: string): string {
 
 /** The path parameter (and record field) a by-key projection read binds. */
 export const PROJECTION_KEY_PARAM = "key";
+
+/** Every workflow of the context with instances to read: exactly one `X id`
+ *  state field, its correlation field.  Its instances are read with
+ *  `W.instances()` and `W.instance(k)`, answered as the scaffolded
+ *  `<W>Instance` record, and routed at `/workflows/<w>/instances[/{id}]`. */
+export function instanceReadTargets(
+  ctx: BoundedContext,
+): readonly { readonly workflow: Workflow; readonly key: Property }[] {
+  const out: { workflow: Workflow; key: Property }[] = [];
+  for (const workflow of (ctx.members ?? []).filter(isWorkflow)) {
+    const ids = workflow.members.filter(isProperty).filter((p) => p.type && isIdTypeRef(p.type));
+    if (ids.length === 1) out.push({ workflow, key: ids[0]! });
+  }
+  return out;
+}
+
+function isIdTypeRef(t: TypeRef): boolean {
+  return t.base.$type === "IdType" && !t.array && (t.alternatives ?? []).length === 0;
+}
+
+/** `<W>Instance` — the record a workflow instance is answered as: the
+ *  correlation field first, then the other state fields in declaration order
+ *  (the instance wire's order). */
+export function instanceRecordName(workflow: string): string {
+  return `${upperFirst(workflow)}Instance`;
+}
+
+/** The fields of `<W>Instance`, mirroring the workflow's state fields. */
+export function instanceRecordFields(
+  workflow: Workflow,
+  key: Property,
+): readonly { readonly name: string; readonly type: TypeRef }[] {
+  const rest = workflow.members.filter(isProperty).filter((p) => p !== key && p.type);
+  return [key, ...rest].map((p) => ({ name: p.name, type: p.type! }));
+}
+
+/** `List<W>Instances` — a workflow's instance list read. */
+export function instanceListHandlerName(workflow: string): string {
+  return `List${upperFirst(workflow)}Instances`;
+}
+
+/** `Get<W>Instance` — a workflow's by-correlation instance read. */
+export function instanceGetHandlerName(workflow: string): string {
+  return `Get${upperFirst(workflow)}Instance`;
+}
+
+/** `/workflows/<w>/instances` — the instance list route; the by-correlation
+ *  read is `<path>/{id}`. */
+export function instanceRoutePath(workflow: string): string {
+  return `/workflows/${snake(workflow)}/instances`;
+}
