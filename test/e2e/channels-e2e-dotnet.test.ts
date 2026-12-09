@@ -220,8 +220,10 @@ describe.skipIf(!ENABLED)("cross-backend broker delivery (channels-e2e, dotnet c
             .split("\n")
             .filter(
               (l) =>
-                !l.includes("Microsoft.EntityFrameworkCore") &&
-                !l.includes('"path":"/api/shipments"'),
+                /"level":"(warn|error|fail|crit)/i.test(l) ||
+                /INSERT INTO|Transaction(Started|Committed|RolledBack)|ROLLBACK/i.test(l) ||
+                (!l.includes("Microsoft.EntityFrameworkCore") &&
+                  !l.includes('"path":"/api/shipments"')),
             )
             .join("\n")
             .slice(-8_000);
