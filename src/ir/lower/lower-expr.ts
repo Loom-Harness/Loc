@@ -73,11 +73,13 @@ import { pageRoute, type ResolvedPageLink, resolvePageLink } from "../../languag
 import { queryNamesOf } from "../../language/repo-query-arg.js";
 import { type Ty, type TypingSession, toTypeIR } from "../../language/typing/index.js";
 import { typingFor } from "../../language/typing/shared.js";
+import { CURRENCY, MONEY } from "../../util/builtin-type-names.js";
 import { isCollectionOp } from "../../util/collection-ops.js";
 import { bodyTypeOf } from "../../util/expr-body-type.js";
 import { isIntrinsicMatcher, isThrowKind } from "../../util/intrinsic-matchers.js";
 import { intrinsicFor } from "../../util/intrinsics.js";
 import { modelTextEntry } from "../../util/model-text-key.js";
+import { isMoneyZeroCall } from "../../util/money-algebra.js";
 import { PARSE_SERVICE, parseMethod } from "../../util/parse-methods.js";
 import {
   ORG_CONTEXT_ACCESSOR,
@@ -937,6 +939,24 @@ function applySuffixToRecv(
     // the receiver (domain-services.md).  Resolution is by bare name —
     // env-local context members first, then the project-global ambient
     // index for a sibling-context service.
+    // `Money.zero(c)` — the built-in Money of no amount in currency `c`,
+    // lowered to the construction every target already renders.
+    if (recv.kind === "ref" && isMoneyZeroCall(recv.name, ms.member) && ms.args[0]) {
+      const currency = lowerExprInContext(ms.args[0].value, { kind: "enum", name: CURRENCY }, env);
+      const moneyType: TypeIR = { kind: "valueobject", name: MONEY };
+      return {
+        recv: {
+          kind: "call",
+          callKind: "value-object-ctor",
+          name: MONEY,
+          args: [lit("money", "0"), currency],
+          argNames: ["amount", "currency"],
+          resultType: moneyType,
+          moneyZero: true,
+        },
+        recvType: moneyType,
+      };
+    }
     if (recv.kind === "ref") {
       const svc = findDomainServiceByName(env, recv.name);
       if (svc) {

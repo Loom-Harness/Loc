@@ -31,11 +31,11 @@ import { appliesProducerPolicy, gatheredRead, subdomainLookup } from "../../plan
 import { historyActor, resolvesHistoryActors } from "../../plan/history-actor.js";
 import { historySchemas, keepsHistory } from "../../plan/history-tables.js";
 import { membershipRole } from "../../plan/membership-role.js";
-import { moneyOpPlan } from "../../plan/money-ops.js";
+import { moneyDisplayValue, moneyOpPlan, moneySumPlan } from "../../plan/money-ops.js";
 import { readsAfterDelete } from "../../plan/workflow-own-reads.js";
 import type { BoundedContextIR, DeployableIR, SystemIR, UiIR } from "../../types/loom-ir.js";
 import { entryResult } from "../../util/entry-result.js";
-import { forEachContextExpr } from "../../util/model-exprs.js";
+import { forEachContextExpr, forEachUiExpr } from "../../util/model-exprs.js";
 import { isPrincipalRoleRead } from "../../util/system-principal.js";
 import { walkWorkflowStmtsDeep } from "../../util/walk.js";
 import type { LoomDiagnostic } from "./diagnostic.js";
@@ -248,6 +248,29 @@ export const POST_FREEZE_ROWS: Readonly<Record<PostFreezeConstruct, PostFreezeRo
       const uses: ConstructUse[] = [];
       forEachContextExpr(ctx, ({ expr, source }) => {
         if (expr.kind === "binary" && moneyOpPlan(expr))
+          uses.push({ what: source, source, origin: expr.origin });
+      });
+      return uses;
+    },
+  },
+  "expr:moneyFold@body": {
+    label: "`Money.zero(c)` and a `.sum` over `Money`",
+    backend: (ctx) => {
+      const uses: ConstructUse[] = [];
+      forEachContextExpr(ctx, ({ expr, source }) => {
+        const zero = expr.kind === "call" && expr.moneyZero === true;
+        const sum = expr.kind === "method-call" && moneySumPlan(expr) !== undefined;
+        if (zero || sum) uses.push({ what: source, source, origin: expr.origin });
+      });
+      return uses;
+    },
+  },
+  "expr:moneyDisplay@ui": {
+    label: "`Money(m)` over a built-in `Money`",
+    ui: (ui) => {
+      const uses: ConstructUse[] = [];
+      forEachUiExpr(ui, ({ expr, source }) => {
+        if (expr.kind === "call" && moneyDisplayValue(expr))
           uses.push({ what: source, source, origin: expr.origin });
       });
       return uses;

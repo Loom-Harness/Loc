@@ -3669,6 +3669,14 @@ system KeyAssign {
     }
   } }
 }`,
+  // A sum of a Money amount that no group-by key splits by currency.
+  "loom.projection-money-sum-mixed-currency":
+    repoOnly(`    aggregate Bill with crudish { amount: Money }
+    repository Bills for Bill
+    projection BillTotals { total: money
+      from Bill as b
+      select total = sum(b.amount.amount) }`),
+
   // A folded projection read in a command handler — it binds only in a
   // queryHandler.
   "loom.projection-read-placement":

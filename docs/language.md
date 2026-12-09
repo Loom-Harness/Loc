@@ -1540,8 +1540,15 @@ Everything else over `Money` is rejected at the type-system layer
 (`loom.operator-operand-mismatch`).  The algebra is one table,
 `src/util/money-algebra.ts`.
 
-The operators render on the reference pair; a frozen backend refuses them
-with `loom.target-frozen-unsupported` (`expr:moneyOp@body`).  A `Money`
+`Money.zero(c)` is the built-in `Money` of no amount in currency `c`; it is an
+ordinary expression and a valid field default.  `xs.sum(l => l.price)` over a
+`Money` projection is `Money?` (absent on an empty list); `xs.sum(l => l.price,
+zero: Money.zero(c))` is `Money`, taking `c` as its currency.  Each element's
+currency is checked against the running total's (`loom.currency-mismatch`, 422).
+
+The operators, `Money.zero` and the `Money` sum render on the reference pair; a
+frozen backend refuses them with `loom.target-frozen-unsupported`
+(`expr:moneyOp@body`, `expr:moneyFold@body`).  A `Money`
 field, its construction and its equality render on every backend, through
 ordinary value-object and enum emission.
 

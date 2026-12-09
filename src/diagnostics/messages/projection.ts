@@ -249,6 +249,10 @@ export const messages = {
   // `shape: document` jsonb blob, a TPC abstract base with no table of its own
   // — produced code that did not compile on EVERY backend, silently.  Not an
   // adapter boundary: the way out is the shape of the read, not the deployable.
+  "loom.projection-money-sum-mixed-currency": (p: { name: unknown; field: unknown; op: unknown }) =>
+    `Query-time projection '${p.name}': '${p.field}' takes ${p.op} over a Money amount without grouping by ` +
+    `that column's currency, so rows in different currencies are added together.  Add ` +
+    `'group by <column>.currency' (and select it) to get one row per currency.`,
   "loom.projection-columnless-source": (p: { name: unknown; ctxName: unknown; reason: unknown }) =>
     `Query-time projection '${p.ctxName}.${p.name}' ${p.reason}. The aggregating read is ` +
     `computed IN SQL — that is the point of the shape — so it can only name real columns. ` +

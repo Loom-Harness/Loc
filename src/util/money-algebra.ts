@@ -17,6 +17,23 @@
 
 import { MONEY } from "./builtin-type-names.js";
 
+/** The static constructor `Money.zero(c)`: no amount, in currency `c`. */
+const MONEY_ZERO = "zero";
+
+/** Is `receiver.member(…)` the static constructor `Money.zero(…)`? */
+export function isMoneyZeroCall(receiver: string, member: string): boolean {
+  return receiver === MONEY && member === MONEY_ZERO;
+}
+
+/** The tail of the refusal of an aggregate over a whole `Money` column: how to
+ *  total it per currency.  Empty for any other value object. */
+export function moneyAggregateAdvice(voName: string, column: string): string {
+  return voName === MONEY ? `; sum '${column}.amount' and 'group by ${column}.currency'` : "";
+}
+
+/** The named argument of `.sum(λ, zero: Money)`. */
+export const MONEY_SUM_ZERO_ARG = "zero";
+
 /** An operand of a Money operator, by its type. */
 export type MoneyOperand = "money" | "scalar" | "other";
 

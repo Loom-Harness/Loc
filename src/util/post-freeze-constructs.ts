@@ -66,6 +66,12 @@ export type PostFreezeConstruct =
    *  the currency check, then the amount arithmetic (`moneyOpPlan`,
    *  `src/ir/plan/money-ops.ts`). */
   | "expr:moneyOp@body"
+  /** `Money.zero(c)` and a `.sum` over `Money` (`moneyZero`, `moneySumPlan`,
+   *  `src/ir/plan/money-ops.ts`). */
+  | "expr:moneyFold@body"
+  /** `Money(m)` over a built-in `Money`: the page shows `m.amount` with the
+   *  code `m.currency` (`moneyDisplayValue`, `src/ir/plan/money-ops.ts`). */
+  | "expr:moneyDisplay@ui"
   /** `policy { read <resource> requires … }` — a read gate on a resource,
    *  run ahead of a handler that reads it (`bodyReadResources`). */
   | "gate:read@resource"
@@ -103,6 +109,8 @@ export const POST_FREEZE_CONSTRUCTS: readonly PostFreezeConstruct[] = [
   "verb:stats@queue",
   "gate:read@resource",
   "expr:moneyOp@body",
+  "expr:moneyFold@body",
+  "expr:moneyDisplay@ui",
   "call:createAction@eventLog",
   "policy:crossTenantRung@context",
   "read:membershipRole@principal",

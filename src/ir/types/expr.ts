@@ -138,6 +138,10 @@ export type ExprIR = (
        *  Use the ordered `entries` shape (not a `Record`) so entry order
        *  survives the IR pipeline. */
       style?: StyleIR;
+      /** Set on the `Money { 0, c }` construction `Money.zero(c)` lowers to:
+       *  the call renders as an ordinary value-object construction, and the
+       *  flag names it for the frozen-target refusal (`moneyFoldUses`). */
+      moneyZero?: true;
     } & CallShape &
       CallTarget)
   | {
