@@ -34,7 +34,7 @@
 //                           full `mix deps.get` + dep compile (debugging escape hatch)
 
 import { build } from "esbuild";
-import { execFileSync, spawn } from "node:child_process";
+import { execFile, execFileSync, spawn } from "node:child_process";
 import { createHash } from "node:crypto";
 import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -388,25 +388,59 @@ function mixEnv(extra = {}) {
   return { ...process.env, DATABASE_URL, MIX_ENV: "dev", ...extra };
 }
 
-async function runCase(c) {
+/** Run one `ddd` CLI step without blocking the event loop, so the next case's
+ *  generation can overlap the current case's boot and requests. */
+const runCli = (args) =>
+  new Promise((resolve, reject) => {
+    execFile("node", [join(REPO, "bin/cli.js"), ...args], { encoding: "utf8", maxBuffer: 64 * 1024 * 1024 }, (err, stdout, stderr) => {
+      if (!err) return resolve();
+      err.stdout = stdout;
+      err.stderr = stderr;
+      reject(err);
+    });
+  });
+
+/** Scaffold + generate one case's tree (the CLI-only, port-free half of a case).
+ *  Cases do not share a directory or a port at this step, so the loop starts the
+ *  NEXT case's preparation while the current one runs: serially this was ~8 s of
+ *  every ~12 s case, which put the whole leg within a slow runner's margin of its
+ *  job timeout. A failure is held in the promise and surfaces in that case's own
+ *  `runCase` (an `error` outcome), never as an unhandled rejection. */
+function prepareCase(c) {
   const genDir = mkdtempSync(join(tmpdir(), `loom-bhex-${c.name}-`));
   const workDir = join(WORK, c.name);
   mkdirSync(workDir, { recursive: true });
+  const srcPath = join(workDir, "system.ddd");
+  const done = (async () => {
+    writeCaseSource(srcPath, c.source, c.locales);
+    await runCli(["scaffold", srcPath, "-o", genDir]);
+    await runCli(["generate", "system", srcPath, "-o", genDir]);
+    if (SHARED_SCHEMA) {
+      const nodeSrc = join(workDir, "system-node.ddd");
+      writeCaseSource(nodeSrc, onNode(c.source), c.locales);
+      await runCli(["scaffold", nodeSrc, "-o", `${genDir}-node`]);
+      await runCli(["generate", "system", nodeSrc, "-o", `${genDir}-node`]);
+    }
+  })();
+  done.catch(() => {});
+  return { genDir, workDir, srcPath, done };
+}
+
+const prepared = new Map();
+const prepare = (c) => {
+  if (!prepared.has(c.name)) prepared.set(c.name, prepareCase(c));
+  return prepared.get(c.name);
+};
+
+async function runCase(c) {
+  const { genDir, workDir, srcPath, done } = prepare(c);
+  prepared.delete(c.name);
   let server;
   // The fake services the case's model needs (test/support/fakes/), up
   // before the boot so their env reaches it.
   let fakes = null;
   try {
-    const srcPath = join(workDir, "system.ddd");
-    writeCaseSource(srcPath, c.source, c.locales);
-    execFileSync("node", [join(REPO, "bin/cli.js"), "scaffold", srcPath, "-o", genDir], { stdio: "pipe" });
-    execFileSync("node", [join(REPO, "bin/cli.js"), "generate", "system", srcPath, "-o", genDir], { stdio: "pipe" });
-    if (SHARED_SCHEMA) {
-      const nodeSrc = join(workDir, "system-node.ddd");
-      writeCaseSource(nodeSrc, onNode(c.source), c.locales);
-      execFileSync("node", [join(REPO, "bin/cli.js"), "scaffold", nodeSrc, "-o", `${genDir}-node`], { stdio: "pipe" });
-      execFileSync("node", [join(REPO, "bin/cli.js"), "generate", "system", nodeSrc, "-o", `${genDir}-node`], { stdio: "pipe" });
-    }
+    await done;
     fakes = await startSidecars(srcPath, c.source, { genDir, caseName: c.name });
     const deplDir = findElixirDeployable(genDir);
     const e2eDir = join(genDir, "e2e");
@@ -661,7 +695,8 @@ if (corpus.some((c) => /\n\s*auth\s*\{/.test(c.source))) {
 // this backend alone introduces fails HERE, per-PR — not in a nightly report.
 const wire = makeWireGate("elixir", WORK);
 const loop = makeCaseLoop("elixir", wire);
-for (const c of corpus) {
+for (const [i, c] of corpus.entries()) {
+  if (corpus[i + 1]) prepare(corpus[i + 1]);
   await loop.run(c, runCase, { header: `elixir → ${BASE}` });
 }
 
