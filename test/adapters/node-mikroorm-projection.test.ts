@@ -119,7 +119,7 @@ describe("MikroORM folded-projection read model", () => {
   it("stays byte-identical to drizzle's projection routes on the default adapter", async () => {
     const proj = (await emit(sys("drizzle"))).get("api/host/projections.ts")!;
     // The default adapter is untouched: Drizzle table select/insert, no EntityManager.
-    expect(proj).toContain('import { eq } from "drizzle-orm";');
+    expect(proj).toContain('import { eq, sql } from "drizzle-orm";');
     expect(proj).toContain(
       "return (await db.select().from(schema.orderBoards)) as OrderBoardRow[];",
     );

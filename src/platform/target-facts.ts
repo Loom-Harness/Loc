@@ -76,6 +76,11 @@ export interface TargetFacts {
    *  checks that are about those skip it; the checks about the api surface
    *  and routing treat it as a backend. */
   readonly servesContractOnly?: boolean;
+  /** An in-process listener (projection fold, workflow `on`, event-started
+   *  `create`) of an event no broker carries is delivered through the outbox —
+   *  retried, deduped on the consumer inbox and parked — rather than inline at
+   *  most once. */
+  readonly durableListeners?: boolean;
   /** Frozen: the target takes no new rendering and no bug fixes.  Its emitter
    *  changes only by a byte-identical refactor, by a shared change that flows
    *  into it mechanically and passes its existing wire-golden leg, or by an
@@ -142,7 +147,7 @@ const REACT_FACTS = frontend("react", { frozen: false });
 /** Every platform's facts. */
 export const TARGET_FACTS: Readonly<Record<Platform, TargetFacts>> = {
   // The reference backend.
-  node: { ...NO_UI_BACKEND, frozen: false },
+  node: { ...NO_UI_BACKEND, durableListeners: true, frozen: false },
   // Embeds an SPA when the deployable binds a ui, like the other hosts.
   python: { ...NO_UI_BACKEND, rendersUiOnlyWhenBound: true, carriesDesign: true, frozen: true },
   dotnet: SPA_HOST_BACKEND,

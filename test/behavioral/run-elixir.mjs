@@ -47,7 +47,14 @@ import { optInTestReset, stopServer, waitForPort, waitForPortFree } from "./proc
 import { startSidecars } from "../support/fakes/index.mjs";
 import { makeCaseLoop } from "./case-loop.mjs";
 import { makeWireGate, recorderPreamble } from "./wire-differential.mjs";
-import { applySharedSchema, ensureDatabase, fingerprintDiff, onNode, schemaFingerprint } from "./shared-schema.mjs";
+import {
+  applySharedSchema,
+  ensureDatabase,
+  fingerprintDiff,
+  onNode,
+  schemaFingerprint,
+  withoutNodeOnlyDelivery,
+} from "./shared-schema.mjs";
 import { startMockIssuer } from "./oidc-mock.mjs";
 import { httpRequest, PROBE_RETURN_ENV, probeCodeFlow } from "../support/oidc-code-flow.mjs";
 
@@ -368,7 +375,8 @@ async function sharedSchemaMigrate(nodeGenDir, deplDir, pgUrl, menv) {
   await resetDatabase(ectoUrl.toString());
   const ectoDatabaseUrl = ectoUrl.toString().replace(/^postgresql:/, "ecto:");
   execFileSync("mix", ["ecto.migrate"], { cwd: deplDir, stdio: "pipe", env: menv({ DATABASE_URL: ectoDatabaseUrl }) });
-  const diff = fingerprintDiff(await schemaFingerprint(pgUrl), await schemaFingerprint(ectoUrl.toString()));
+  const ecto = await schemaFingerprint(ectoUrl.toString());
+  const diff = fingerprintDiff(withoutNodeOnlyDelivery(await schemaFingerprint(pgUrl), ecto), ecto);
   if (diff.length > 0) {
     throw new Error(`shared-schema: the elixir migrations create a different schema than the shared one (- shared, + ecto):\n${diff.join("\n")}`);
   }

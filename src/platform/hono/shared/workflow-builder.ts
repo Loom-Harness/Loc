@@ -96,7 +96,6 @@ import {
   contextReceivesDurable,
   esStarterSharesEvent,
   eventSourcedWorkflows,
-  hasDurableEvents,
   hasStateRow,
   inboxClaimSql,
   isStatelessWorkflow,
@@ -236,6 +235,7 @@ import {
 import {
   DELIVERY_ENVELOPE,
   type DeliveryRow,
+  deliveryClaimByIdSql,
   deliveryPickSql,
   frameDestination,
   type ListenerOrderKey,
@@ -351,6 +351,20 @@ function reviveEventTs(event: string, json: string, contexts: readonly BoundedCo
   return `({ ...${o}${fields.map((f) => `, ${f}`).join("")} } as Events.${event})`;
 }
 
+/** The value objects the relay's reviver constructs for `durable`'s events:
+ *  the names its revived fields spell as `new <Name>(`. */
+function relayRevivedValueObjects(
+  durable: ReadonlySet<string>,
+  contexts: readonly BoundedContextIR[],
+): string[] {
+  const text = [...durable].map((t) => reviveEventTs(t, "payload", contexts)).join("\n");
+  return contexts
+    .flatMap((c) => c.valueObjects)
+    .map((v) => v.name)
+    .filter((n, i, all) => all.indexOf(n) === i && text.includes(`new ${n}(`))
+    .sort();
+}
+
 /** Where the reactors of a file that keep a run leave what the run helpers
  *  need: each reactor's resume function, by workflow and handler. */
 interface ReactionRunsSink {
@@ -462,9 +476,13 @@ export function buildWorkflowsFile(
   sentRecords: ReadonlyMap<string, SentRecord> = new Map(),
   /** The delivery rows each durable event writes (`deliveryRows`), by event. */
   delivery: ReadonlyMap<string, readonly DeliveryRow[]> = new Map(),
+  /** The deployable's durable events (`channelPlan(...).hostedDurable`): the
+   *  channel-carried ones plus the events an in-process listener consumes.
+   *  Absent → the context's own durable channels. */
+  durable: ReadonlySet<string> = durableEventTypes(ctx),
 ): string {
   if (ctx.workflows.length === 0)
-    return buildProducerOutboxFile(ctx, usingMikro, carriesOrigin, delivery);
+    return buildProducerOutboxFile(ctx, usingMikro, carriesOrigin, delivery, durable);
   // Build the body first; imports are derived from what the body actually
   // references (keeps the generated import line free of dead names per the
   // generated-code Biome gate). Aggregate / repository / VO / enum imports
@@ -474,7 +492,12 @@ export function buildWorkflowsFile(
   // import list is still the intersection with the emitted text below, so a
   // candidate that isn't actually referenced is dropped — keeping a
   // subscription-free project byte-identical.
-  const usedVOs = valueObjectPool(ctx).map((v) => v.name);
+  const usedVOs = [
+    ...new Set([
+      ...valueObjectPool(ctx).map((v) => v.name),
+      ...relayRevivedValueObjects(durable, [ctx]),
+    ]),
+  ];
   const usedEnums = enumPool(ctx).map((e) => e.name);
   const valueObjectImport = [...usedVOs, ...usedEnums];
 
@@ -693,6 +716,7 @@ export function buildWorkflowsFile(
         sentRecords,
         (agg) => resolveStreamContext?.(agg) ?? ctx.name,
         runs,
+        durable,
       ).map((l) => `  ${l}`),
     );
     body.push("");
@@ -883,9 +907,10 @@ export function buildWorkflowsFile(
         sentRecords,
         delivery,
         runs,
+        durable,
       ),
     );
-  } else if (hasDurableEvents(ctx)) {
+  } else if (durable.size > 0) {
     // PRODUCER-ONLY, but this context HAS a workflow — so the early return to
     // `buildProducerOutboxFile` above did not fire, and the branch that would
     // have emitted the machinery (`emitSubscriptionHandlers`) is skipped
@@ -905,7 +930,7 @@ export function buildWorkflowsFile(
     body.push("");
     body.push(...emitDispatcherFactory(new Map(), usingMikro));
     body.push("");
-    body.push(...emitOutboxMachinery(durableEventTypes(ctx), usingMikro, carriesOrigin, delivery));
+    body.push(...emitOutboxMachinery(durable, usingMikro, carriesOrigin, delivery, [ctx], sys));
   }
   // The run helpers go ahead of the routes once a command route or a reactor
   // keeps a run.
@@ -1319,6 +1344,7 @@ function emitWorkflowRoute(
     readonly hoisted: string[];
     readonly undos: RunUndoEntry[];
   },
+  durable?: ReadonlySet<string>,
 ): string[] {
   const out: string[] = [];
   out.push(`app.openapi(`);
@@ -1504,7 +1530,7 @@ function emitWorkflowRoute(
   // workflow holds its transaction from the first read; any other body works
   // in memory, stages the writes it reaches, and writes everything in one
   // short transaction at its end.
-  const writePoint = workflowWritePoint(wf, ctx);
+  const writePoint = workflowWritePoint(wf, ctx, undefined, durable);
   const holdsTx = writePoint.transaction === "held";
   // A body that commits more than once keeps a run (`workflowRun`): each step
   // records itself on it, and its undos are module functions the run sweep
@@ -2147,6 +2173,7 @@ function emitSubscriptionHandlers(
   /** Present where runs render (drizzle, in a system): a reactor that asks
    *  another deployable keeps one (`reactionRun`). */
   runs?: ReactionRunsSink,
+  durable: ReadonlySet<string> = durableEventTypes(ctx),
 ): string[] {
   const subs = ctx.eventSubscriptions;
   const out: string[] = [];
@@ -2261,12 +2288,16 @@ function emitSubscriptionHandlers(
     if (row) destinations.set(fn, row.destination);
   }
   out.push(
-    ...emitDispatcherFactory(byEvent, usingMikro, delivery.size > 0 ? destinations : undefined),
+    ...emitDispatcherFactory(
+      byEvent,
+      usingMikro,
+      delivery.size > 0 ? destinations : undefined,
+      usingMikro && carriesOrigin,
+    ),
   );
-  const durable = durableEventTypes(ctx);
   if (durable.size > 0) {
     out.push("");
-    out.push(...emitOutboxMachinery(durable, usingMikro, carriesOrigin, delivery));
+    out.push(...emitOutboxMachinery(durable, usingMikro, carriesOrigin, delivery, [ctx], sys));
   }
   return out;
 }
@@ -2380,6 +2411,8 @@ function emitOutboxMachinery(
   usingMikro = false,
   carriesOrigin = false,
   delivery: ReadonlyMap<string, readonly DeliveryRow[]> = new Map(),
+  contexts: readonly BoundedContextIR[] = [],
+  sys?: SystemIR,
 ): string[] {
   // The outbox row payload: the event, plus its origin under the reserved
   // key when the deployable carries auth (ruling D1).
@@ -2395,14 +2428,31 @@ function emitOutboxMachinery(
           `${indent}  ${DELIVERY_ENVELOPE.originKey}?: EventOrigin | null;`,
           `${indent}};`,
           `${indent}await runAsEventOrigin(origin, () =>`,
-          `${indent}  inner.dispatch({ ...payload, ${DELIVERY_ENVELOPE.eventIdKey}: row.id } as unknown as Events.DomainEvent),`,
+          `${indent}  inner.dispatch({ ...reviveRelayed(row.type, payload), ${DELIVERY_ENVELOPE.eventIdKey}: row.id } as unknown as Events.DomainEvent),`,
           `${indent});`,
         ]
       : [
-          `${indent}await inner.dispatch({ ...(row.payload as Events.DomainEvent), ${DELIVERY_ENVELOPE.eventIdKey}: row.id } as unknown as Events.DomainEvent);`,
+          `${indent}await inner.dispatch({ ...reviveRelayed(row.type, row.payload as Record<string, unknown>), ${DELIVERY_ENVELOPE.eventIdKey}: row.id } as unknown as Events.DomainEvent);`,
         ];
   const types = [...durable].sort().map((t) => JSON.stringify(t));
   const out: string[] = [];
+  // A drained row's payload is the event as JSON: its datetimes, money and
+  // value objects come back as their wire form, so each durable event is
+  // revived to its declared field types before a listener sees it.
+  out.push(
+    `function reviveRelayed(type: string, payload: Record<string, unknown>): Record<string, unknown> {`,
+    `  switch (type) {`,
+    ...[...durable]
+      .sort()
+      .map(
+        (t) =>
+          `    case ${JSON.stringify(t)}: return ${reviveEventTs(t, "payload", contexts)} as unknown as Record<string, unknown>;`,
+      ),
+    `    default: return payload;`,
+    `  }`,
+    `}`,
+    "",
+  );
   out.push(
     `export const DURABLE_EVENT_TYPES: ReadonlySet<string> = new Set([${types.join(", ")}]);`,
   );
@@ -2447,7 +2497,7 @@ function emitOutboxMachinery(
   out.push(`  };`);
   out.push(`}`);
   out.push(``);
-  out.push(...emitDeliveryRelay(carriesOrigin));
+  out.push(...emitDeliveryRelay(carriesOrigin, relayIsolations(delivery, contexts, sys)));
   return out;
 }
 
@@ -2536,6 +2586,29 @@ function exprParamNames(e: ExprIR): string[] {
   return [...names];
 }
 
+/** The isolation level each listener destination's workflow pins, as the pg
+ *  spelling, read through the same `bodyIsolation` the inline reactor opens
+ *  its transaction with; destinations on the connection default are absent. */
+function relayIsolations(
+  delivery: ReadonlyMap<string, readonly DeliveryRow[]>,
+  contexts: readonly BoundedContextIR[],
+  sys: SystemIR | undefined,
+): Map<string, string> {
+  const levels = new Map<string, string>();
+  for (const rows of delivery.values()) {
+    for (const row of rows) {
+      const name = row.kind === "listener" ? row.subscription?.workflow : undefined;
+      if (!name) continue;
+      const ctx = contexts.find((c) => c.workflows.some((w) => w.name === name));
+      const wf = ctx?.workflows.find((w) => w.name === name);
+      if (!ctx || !wf) continue;
+      const level = bodyIsolation({ kind: "reaction", wf }, ctx, sys).level;
+      if (level) levels.set(row.destination, pgIsolationLevel(level));
+    }
+  }
+  return levels;
+}
+
 /** The relay: one row per transaction, claimed with the plan's per-key pick
  *  (`deliveryPickSql`), delivered inside a savepoint to the one listener or
  *  channel the row names, and marked done in the same transaction — so a
@@ -2544,8 +2617,16 @@ function exprParamNames(e: ExprIR): string[] {
  *  at `maxAttempts` the row parks (`dead_at`), holding back later rows of its
  *  key for that destination only.  A row with no destination (written before
  *  the delivery columns) parks at once.  `chain` builds the in-process
- *  dispatcher over the transaction handle the row is delivered in. */
-function emitDeliveryRelay(carriesOrigin: boolean): string[] {
+ *  dispatcher over the transaction handle the row is delivered in.
+ *
+ *  A listener whose workflow pins an isolation level cannot run in the pick's
+ *  transaction (a level is fixed when a transaction begins), so that pick ends
+ *  without delivering and the one row is re-claimed by id in a transaction
+ *  opened at the level, where it is delivered and settled the same way. */
+function emitDeliveryRelay(
+  carriesOrigin: boolean,
+  isolations: ReadonlyMap<string, string>,
+): string[] {
   const out: string[] = [];
   out.push(`type OutboxClaim = {`);
   out.push(`  id: string;`);
@@ -2558,6 +2639,19 @@ function emitDeliveryRelay(carriesOrigin: boolean): string[] {
   out.push(``);
   out.push(`const PICK_DELIVERY = ${JSON.stringify(deliveryPickSql("1"))};`);
   out.push(`const PARK_UNDESTINED = ${JSON.stringify(parkUndestinedSql())};`);
+  const pinned = [...isolations].sort(([x], [y]) => (x < y ? -1 : x > y ? 1 : 0));
+  if (pinned.length > 0) {
+    out.push(
+      `const [CLAIM_HEAD, CLAIM_TAIL] = ${JSON.stringify(deliveryClaimByIdSql())}.split("$1");`,
+    );
+    out.push(`/** The isolation level the workflow of a listener destination pins. */`);
+    out.push(
+      `const DESTINATION_ISOLATION: Record<string, "read uncommitted" | "read committed" | "repeatable read" | "serializable"> = {`,
+    );
+    for (const [dest, level] of pinned)
+      out.push(`  ${JSON.stringify(dest)}: ${JSON.stringify(level)},`);
+    out.push(`};`);
+  }
   out.push(``);
   out.push(`export function startOutboxRelay(`);
   out.push(`  db: ${TT.NodePgDatabase}<typeof schema>,`);
@@ -2571,6 +2665,58 @@ function emitDeliveryRelay(carriesOrigin: boolean): string[] {
   out.push(`  let lastPurge = Date.now();`);
   out.push(`  let draining = false;`);
   out.push(`  const chainOver = typeof chain === "function" ? chain : () => chain;`);
+  out.push(`  type Handle = ${TT.NodePgDatabase}<typeof schema>;`);
+  out.push(
+    `  /** Delivers one claimed row inside the given transaction and settles it; resolves to the`,
+  );
+  out.push(`   *  broker outage that halts the pass, if any. */`);
+  out.push(`  const deliver = async (tx: Handle, row: OutboxClaim): Promise<unknown> => {`);
+  out.push(`    try {`);
+  out.push(`      await tx.transaction(async (sp) => {`);
+  const fields = [
+    `${DELIVERY_ENVELOPE.eventIdKey}: row.message_id`,
+    `${DELIVERY_ENVELOPE.destinationKey}: row.destination`,
+    `${DELIVERY_ENVELOPE.frameKey}: FRAME_DESTINATION[row.type] === row.destination`,
+  ].join(", ");
+  if (carriesOrigin) {
+    out.push(
+      `        const { ${DELIVERY_ENVELOPE.originKey}: origin, ...payload } = row.payload as Record<string, unknown> & {`,
+    );
+    out.push(`          ${DELIVERY_ENVELOPE.originKey}?: EventOrigin | null;`);
+    out.push(`        };`);
+    out.push(`        await runAsEventOrigin(origin, () =>`);
+    out.push(
+      `          chainOver(sp as unknown as Handle).dispatch({ ...reviveRelayed(row.type, payload), ${fields} } as unknown as Events.DomainEvent),`,
+    );
+    out.push(`        );`);
+  } else {
+    out.push(
+      `        await chainOver(sp as unknown as Handle).dispatch({ ...reviveRelayed(row.type, row.payload as Record<string, unknown>), ${fields} } as unknown as Events.DomainEvent);`,
+    );
+  }
+  out.push(`      });`);
+  out.push(
+    `      await tx.update(schema.${OUTBOX}).set({ dispatchedAt: new Date() }).where(eq(schema.${OUTBOX}.id, row.id));`,
+  );
+  out.push(`    } catch (err) {`);
+  out.push(`      if (err instanceof Error && err.name === "BrokerUnavailableError") return err;`);
+  out.push(`      const attempts = row.attempts + 1;`);
+  out.push(`      const dead = attempts >= maxAttempts;`);
+  out.push(
+    `      const backoffMs = Math.min(intervalMs * 2 ** Math.min(attempts, ${OUTBOX_RELAY.maxBackoffDoublings}), ${OUTBOX_RELAY.maxBackoffMs});`,
+  );
+  out.push(`      const error = err instanceof Error ? err.message : String(err);`);
+  out.push(
+    `      await tx.update(schema.${OUTBOX}).set({ attempts, deadAt: dead ? new Date() : null, nextAttemptAt: dead ? null : new Date(Date.now() + backoffMs), lastError: error }).where(eq(schema.${OUTBOX}.id, row.id));`,
+  );
+  out.push(`      if (dead) {`);
+  out.push(
+    `        baseLogger.warn({ event: "event_dead_lettered", id: row.id, type: row.type, destination: row.destination, attempts, error });`,
+  );
+  out.push(`      }`);
+  out.push(`    }`);
+  out.push(`    return undefined;`);
+  out.push(`  };`);
   out.push(`  const drain = async (): Promise<boolean> => {`);
   out.push(`    if (draining) return true;`);
   out.push(`    draining = true;`);
@@ -2584,6 +2730,10 @@ function emitDeliveryRelay(carriesOrigin: boolean): string[] {
   out.push(`      for (let taken = 0; taken < batchSize; taken++) {`);
   out.push(`        let halted: unknown;`);
   out.push(`        let more = true;`);
+  if (pinned.length > 0)
+    out.push(
+      `        let pinnedRow: { id: string; level: (typeof DESTINATION_ISOLATION)[string] } | undefined;`,
+    );
   out.push(`        await db.transaction(async (tx) => {`);
   out.push(`          const picked = await tx.execute(sql.raw(PICK_DELIVERY));`);
   out.push(`          const row = picked.rows[0] as OutboxClaim | undefined;`);
@@ -2591,54 +2741,29 @@ function emitDeliveryRelay(carriesOrigin: boolean): string[] {
   out.push(`            more = false;`);
   out.push(`            return;`);
   out.push(`          }`);
-  out.push(`          try {`);
-  out.push(`            await tx.transaction(async (sp) => {`);
-  const fields = [
-    `${DELIVERY_ENVELOPE.eventIdKey}: row.message_id`,
-    `${DELIVERY_ENVELOPE.destinationKey}: row.destination`,
-    `${DELIVERY_ENVELOPE.frameKey}: FRAME_DESTINATION[row.type] === row.destination`,
-  ].join(", ");
-  if (carriesOrigin) {
-    out.push(
-      `              const { ${DELIVERY_ENVELOPE.originKey}: origin, ...payload } = row.payload as Record<string, unknown> & {`,
-    );
-    out.push(`                ${DELIVERY_ENVELOPE.originKey}?: EventOrigin | null;`);
-    out.push(`              };`);
-    out.push(`              await runAsEventOrigin(origin, () =>`);
-    out.push(
-      `                chainOver(sp as unknown as ${TT.NodePgDatabase}<typeof schema>).dispatch({ ...payload, ${fields} } as unknown as Events.DomainEvent),`,
-    );
-    out.push(`              );`);
-  } else {
-    out.push(
-      `              await chainOver(sp as unknown as ${TT.NodePgDatabase}<typeof schema>).dispatch({ ...row.payload, ${fields} } as unknown as Events.DomainEvent);`,
-    );
+  if (pinned.length > 0) {
+    out.push(`          const level = DESTINATION_ISOLATION[row.destination];`);
+    out.push(`          if (level !== undefined) {`);
+    out.push(`            pinnedRow = { id: row.id, level };`);
+    out.push(`            return;`);
+    out.push(`          }`);
   }
-  out.push(`            });`);
-  out.push(
-    `            await tx.update(schema.${OUTBOX}).set({ dispatchedAt: new Date() }).where(eq(schema.${OUTBOX}.id, row.id));`,
-  );
-  out.push(`          } catch (err) {`);
-  out.push(`            if (err instanceof Error && err.name === "BrokerUnavailableError") {`);
-  out.push(`              halted = err;`);
-  out.push(`              return;`);
-  out.push(`            }`);
-  out.push(`            const attempts = row.attempts + 1;`);
-  out.push(`            const dead = attempts >= maxAttempts;`);
-  out.push(
-    `            const backoffMs = Math.min(intervalMs * 2 ** Math.min(attempts, ${OUTBOX_RELAY.maxBackoffDoublings}), ${OUTBOX_RELAY.maxBackoffMs});`,
-  );
-  out.push(`            const error = err instanceof Error ? err.message : String(err);`);
-  out.push(
-    `            await tx.update(schema.${OUTBOX}).set({ attempts, deadAt: dead ? new Date() : null, nextAttemptAt: dead ? null : new Date(Date.now() + backoffMs), lastError: error }).where(eq(schema.${OUTBOX}.id, row.id));`,
-  );
-  out.push(`            if (dead) {`);
-  out.push(
-    `              baseLogger.warn({ event: "event_dead_lettered", id: row.id, type: row.type, destination: row.destination, attempts, error });`,
-  );
-  out.push(`            }`);
-  out.push(`          }`);
+  out.push(`          halted = await deliver(tx as unknown as Handle, row);`);
   out.push(`        });`);
+  if (pinned.length > 0) {
+    out.push(`        if (pinnedRow) {`);
+    out.push(`          const { id, level } = pinnedRow;`);
+    out.push(`          await db.transaction(async (tx) => {`);
+    out.push(
+      `            const claimed = await tx.execute(sql.join([sql.raw(CLAIM_HEAD), sql.param(id), sql.raw(CLAIM_TAIL)], sql.raw("")));`,
+    );
+    out.push(`            const row = claimed.rows[0] as OutboxClaim | undefined;`);
+    out.push(
+      `            if (row !== undefined) halted = await deliver(tx as unknown as Handle, row);`,
+    );
+    out.push(`          }, { isolationLevel: level });`);
+    out.push(`        }`);
+  }
   out.push(`        if (halted) throw halted;`);
   out.push(`        if (!more) break;`);
   out.push(`      }`);
@@ -3616,8 +3741,8 @@ function buildProducerOutboxFile(
   usingMikro = false,
   carriesOrigin = false,
   delivery: ReadonlyMap<string, readonly DeliveryRow[]> = new Map(),
+  durable: ReadonlySet<string> = durableEventTypes(ctx),
 ): string {
-  const durable = durableEventTypes(ctx);
   if (durable.size === 0) return "";
   const out: string[] = [
     "// Auto-generated.  Do not edit by hand.",
@@ -3646,7 +3771,15 @@ function buildProducerOutboxFile(
   ];
   out.push(...emitDispatcherFactory(new Map(), usingMikro));
   out.push("");
-  out.push(...emitOutboxMachinery(durable, usingMikro, carriesOrigin, delivery));
+  out.push(...emitOutboxMachinery(durable, usingMikro, carriesOrigin, delivery, [ctx]));
+  const revived = relayRevivedValueObjects(durable, [ctx]);
+  if (revived.length > 0) {
+    out.splice(
+      out.indexOf(""),
+      0,
+      `import { ${revived.join(", ")} } from "${barrel("value-objects")}";`,
+    );
+  }
   return `${out.join("\n")}\n`;
 }
 
@@ -3657,6 +3790,11 @@ function emitDispatcherFactory(
    *  event names its row's destination and runs only that handler; an inline
    *  dispatch names none and runs every handler. */
   destinations?: ReadonlyMap<string, string>,
+  /** An inline reactor runs in a frame of its own whose principal is the
+   *  system principal of the dispatching request (ruling D1), as a relayed
+   *  delivery does: audit and history rows it writes name the system
+   *  principal `causedBy` the caller, never the caller. */
+  systemFrame = false,
 ): string[] {
   const out: string[] = [];
   // Reactor failure isolation (H-28, workflow.md § "Reactor failures").  The
@@ -3711,7 +3849,10 @@ function emitDispatcherFactory(
         `          const __destination = (event as { ${DELIVERY_ENVELOPE.destinationKey}?: string }).${DELIVERY_ENVELOPE.destinationKey};`,
       );
     for (const fn of fns) {
-      const run = `await runReactor(opts, "${fn}", event, () => ${fn}(db, dispatcher, event));`;
+      const call = `${fn}(db, dispatcher, event)`;
+      const run = `await runReactor(opts, "${fn}", event, () => ${
+        systemFrame ? `runAsEventOrigin(currentEventOrigin(), () => ${call})` : call
+      });`;
       if (!destinations) {
         out.push(`          ${run}`);
         continue;

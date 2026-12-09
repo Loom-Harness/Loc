@@ -23,6 +23,7 @@ import type {
   SystemIR,
 } from "../types/loom-ir.js";
 import { consumedEventNames } from "../util/channel-consumption.js";
+import { backendListenersDurable } from "../util/channels.js";
 import { type BrokerBinding, brokerChannelBindings, uniqueBindings } from "./channel-bindings.js";
 
 /** How an event this deployable RAISES leaves the raising transaction.
@@ -50,8 +51,13 @@ export interface ChannelPlan {
   /** Every event some wired binding carries.  These leave the in-process
    *  dispatcher: a local subscriber gets them back from the broker. */
   brokerEvents: ReadonlySet<string>;
-  /** Events a hosted context's `retention: log | work` channel carries. */
+  /** Events a hosted context's `retention: log | work` channel carries, plus
+   *  the events {@link listenerDurableEvents} makes durable. */
   hostedDurable: ReadonlySet<string>;
+  /** Events an in-process listener consumes that no broker carries, on a
+   *  target whose listeners are durable by default
+   *  (`facts.durableListeners`).  Empty elsewhere. */
+  listenerDurable: ReadonlySet<string>;
   /** Events a wired, non-hosted `retention: log | work` channel carries — the
    *  durable events this deployable can only CONSUME. */
   foreignDurable: ReadonlySet<string>;
@@ -110,6 +116,30 @@ function durableCarries(channels: readonly ChannelIR[]): Set<string> {
   return out;
 }
 
+/** The events delivered through the outbox for no reason but a listener: every
+ *  event a hosted in-process listener consumes that no wired binding carries.
+ *  A channel is about crossing deployables, not about durability, so a target
+ *  whose listeners are durable (`facts.durableListeners`) retries, dedupes and
+ *  parks these like a channel-carried durable event.  Empty without a system
+ *  and on a target that keeps the inline at-most-once delivery. */
+export function listenerDurableEvents(
+  contexts: readonly BoundedContextIR[],
+  system?: ChannelPlanSystem,
+): ReadonlySet<string> {
+  if (
+    !system ||
+    !backendListenersDurable(system.deployable.platform, system.deployable.persistence)
+  ) {
+    return new Set();
+  }
+  const brokerEvents = new Set(
+    brokerChannelBindings(system.deployable, system.sys).flatMap((b) => b.events),
+  );
+  const ctxByName = new Map(contexts.map((c) => [c.name, c] as const));
+  const consumed = consumedEventNames({ contextNames: [...ctxByName.keys()] }, ctxByName);
+  return new Set([...consumed].filter((ev) => !brokerEvents.has(ev)));
+}
+
 /** The channel plan of the deployable hosting `contexts`.  Without a system
  *  (a single-context emit) nothing is wired, so every route is local. */
 export function channelPlan(
@@ -140,7 +170,8 @@ export function channelPlan(
   );
 
   const brokerEvents = new Set(bindings.flatMap((b) => b.events));
-  const hostedDurable = durableCarries(hostedChannels);
+  const listenerDurable = listenerDurableEvents(contexts, system);
+  const hostedDurable = new Set([...durableCarries(hostedChannels), ...listenerDurable]);
   const foreignDurable = durableCarries(foreignChannels);
   const durableBrokerEvents = new Set(
     bindings
@@ -177,6 +208,7 @@ export function channelPlan(
     subscriptions,
     brokerEvents,
     hostedDurable,
+    listenerDurable,
     foreignDurable,
     durableBrokerEvents,
     brokerConsumedEvents,
@@ -217,6 +249,23 @@ export function contextReceivesDurable(ctx: BoundedContextIR, sys?: SystemIR): b
     if (!deployable.contextNames.includes(ctx.name)) continue;
     const hosted = all.filter((c) => deployable.contextNames.includes(c.name));
     if (channelPlan(hosted, { deployable, sys }).receivesDurable) return true;
+  }
+  return false;
+}
+
+/** Per context: whether some deployable hosting `ctx` maps the outbox table —
+ *  `ctx` carries a durable channel, or a deployable hosting it delivers an
+ *  in-process listener durably ({@link listenerDurableEvents}).  The
+ *  migrations (one context at a time) and the emitters (one deployable at a
+ *  time) read the same answer. */
+export function contextHasOutbox(ctx: BoundedContextIR, sys?: SystemIR): boolean {
+  if (durableCarries(ctx.channels ?? []).size > 0) return true;
+  if (!sys) return false;
+  const all = sys.subdomains.flatMap((d) => d.contexts);
+  for (const deployable of sys.deployables) {
+    if (!deployable.contextNames.includes(ctx.name)) continue;
+    const hosted = all.filter((c) => deployable.contextNames.includes(c.name));
+    if (listenerDurableEvents(hosted, { deployable, sys }).size > 0) return true;
   }
   return false;
 }

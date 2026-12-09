@@ -67,6 +67,7 @@ const claims = (id, tenantId, email, staff = false) =>
 export async function run() {
   process.env.HISTORY_PSEUDONYM_KEY = KEY;
   const pglite = new PGlite();
+  let booted;
   const checks = [];
   const check = (name, ok, detail) => checks.push({ name, ok: !!ok, detail });
   try {
@@ -79,8 +80,8 @@ export async function run() {
     };
     const db = drizzle(pglite, { schema });
     ${applyMigrationsStmt(deplDir)}
-    const booted = await bootApp(db, { verifier: "dev-stub", infra: "in-process" });
-    await booted.stop();
+    booted = await bootApp(db, { verifier: "dev-stub", infra: "in-process" });
+    // The relay stays up: the erasure workflow is a listener, delivered from \`_outbox\`.
     const app = booted.app;
     const send = async (who, method, path, body, headers = {}) => {
       const r = await app.fetch(new Request("http://x" + path, {
@@ -207,6 +208,7 @@ export async function run() {
   } catch (err) {
     check("harness", false, err instanceof Error ? err.stack : String(err));
   } finally {
+    await booted?.stop();
     await sleep(50);
     await pglite.close();
   }

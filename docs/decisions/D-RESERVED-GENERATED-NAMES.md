@@ -68,7 +68,7 @@ escaped, and shipped models that used a refused name were rewritten.
   (`_User`) and the aggregate keeps its name. `Create` stays refused (the generated
   factory), and the Dapper row mapper leans on that.
 - The built-in type names (`File`, `AuditEntry`, `Money`, `bytes`,
-  `ParseError`, `EventMeta`) are not in this table (owner ruling 435): the
+  `ParseError`) are not in this table (owner ruling 435): the
   language owns them, and their own rules refuse or resolve them.
 - It is complete against the emitters: every simple name they can import,
   annotate with, rely on from the language runtime or declare for their own

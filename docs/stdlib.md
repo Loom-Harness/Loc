@@ -202,7 +202,7 @@ The names Loom ships as built-in types and declarations are reserved by the
 language: an authored declaration with one of them is refused with
 `loom.parse-error#reserved-name`, so no model can shadow a built-in.
 
-- Built-in types: `File`, `AuditEntry`, `bytes`, `ParseError`, `EventMeta`.
+- Built-in types: `File`, `AuditEntry`, `bytes`, `ParseError`.
 - Built-in declarations: `ParseTarget`, `ParseFailure`, `TextParser` (the text parse service, seen by a
   context that parses text) and `ShareGranteeKind` (`enum { Org, Subtree, User }`,
   a share's grantee kind, seen by a context holding an aggregate `with shareable`).
