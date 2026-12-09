@@ -1,6 +1,7 @@
 import type { ReadGated } from "./context.js";
 import type { ExprIR } from "./expr.js";
 import type { ActionIR, DerivedIR, ParamIR, StoreIR } from "./members.js";
+import type { OriginRef } from "./origin.js";
 import type { Sourced, TypeIR } from "./types.js";
 
 // ---------------------------------------------------------------------------
@@ -153,6 +154,9 @@ export interface ApiIR {
  *  reaches is never stored: `routeHandler` (`src/ir/plan/route-handler.ts`)
  *  answers it, through `handlerFor` for a sent record. */
 export interface RouteIR {
+  /** The macro that wrote this route (`scaffoldApi`); absent for one the
+   *  author wrote. */
+  origin?: OriginRef;
   /** HTTP method — `GET` | `POST` | `PUT` | `PATCH` | `DELETE`. */
   method: string;
   /** URL path template, delimiters stripped (`/orders/{id}`). */

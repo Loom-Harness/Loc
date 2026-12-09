@@ -84,7 +84,13 @@ export type PostFreezeConstruct =
   /** An audited aggregate's history in a system with a `tenantMembership`
    *  aggregate: each entry's actor is resolved when the trail is read, from the
    *  viewed tenant's memberships (`src/ir/plan/history-actor.ts`). */
-  | "read:historyActors@context";
+  | "read:historyActors@context"
+  /** A queryHandler body reading a query-time projection (`P.all()`,
+   *  `P.get()`, `P(args).all()`): the handler calls the reader the
+   *  projection's derived route calls.  The reads the `scaffoldHandlers` macro
+   *  writes are not refused: a frozen backend omits them and answers the slot
+   *  through the derived route (`src/system/deployable-view.ts`). */
+  | "read:queryProjection@queryHandler";
 
 /** Every post-freeze construct, in a stable order. */
 export const POST_FREEZE_CONSTRUCTS: readonly PostFreezeConstruct[] = [
@@ -103,6 +109,7 @@ export const POST_FREEZE_CONSTRUCTS: readonly PostFreezeConstruct[] = [
   "read:membershipRole@principal",
   "aggregate:accessRecord@context",
   "read:historyActors@context",
+  "read:queryProjection@queryHandler",
 ];
 
 /** Pack primitive-template ids a post-freeze primitive adds.  A frozen pack

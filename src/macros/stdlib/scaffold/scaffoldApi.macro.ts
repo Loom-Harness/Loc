@@ -19,6 +19,7 @@ import {
   projectionListHandlerName,
   projectionReadTargets,
   projectionRoutePath,
+  queryProjectionReadTargets,
   queryRecordName,
   routeSlotOf,
   scaffoldNameConflicts,
@@ -120,6 +121,11 @@ export default defineMacro({
             record: true,
           },
         ]),
+        ...queryProjectionReadTargets(ctx).map(({ projection: p, handler, params }) => ({
+          path: projectionRoutePath(p.name),
+          handler,
+          record: params.length > 0,
+        })),
         ...instanceReadTargets(ctx).flatMap(({ workflow: w }) => [
           {
             path: instanceRoutePath(w.name),

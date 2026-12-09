@@ -1679,6 +1679,31 @@ export class Elaborator {
     const shadowed = scope.lookup(name) !== undefined;
     if (isCallSuffix(first)) {
       const args = first.args;
+      // `Cheap(5).all()` / `Cheap(5).get()` — a parameterised projection's rows in a body, its
+      // arguments typed against its declared parameters.
+      const read = e.suffixes[1];
+      if (
+        !shadowed &&
+        !scope.frame.ui &&
+        !scope.frame.e2e &&
+        read &&
+        isMemberSuffix(read) &&
+        read.call &&
+        (read.member === "all" || read.member === "get") &&
+        read.args.length === 0
+      ) {
+        const proj = this.index.find("projection", name, node);
+        if (proj && (proj.params ?? []).length > 0) {
+          for (const [i, a] of args.entries()) {
+            const p = proj.params[i];
+            const want = p ? this.resolveType(p.type, scope) : undefined;
+            if (want && want.kind !== "unknown") this.synthAgainst(a.value, scope, want);
+          }
+          this.synthArgs(args, scope);
+          const row = Ty.record({ of: "projection", ref: proj });
+          return { t: read.member === "all" ? Ty.array(row) : row, consumed: 2 };
+        }
+      }
       if (scope.frame.ui && name === "navigate" && !shadowed)
         this.typeNavigationState(args, scope, node);
       const t = this.freeCall(name, scope, node, args);

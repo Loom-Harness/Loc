@@ -88,12 +88,16 @@ const OPTIONAL_MEMBERS: Readonly<Record<string, number>> = {
 
   "types.ts": 2,
 
-  // `RouteIR.sends`: present only on a `send <Ctx>.<Record>` route.
-  "ui.ts": 19,
+  // `RouteIR.sends`: present only on a `send <Ctx>.<Record>` route;
+  // `RouteIR.origin`: present only on a route a macro wrote.
+  "ui.ts": 20,
 
-  "workflow.ts": 9,
+  // `QueryHandlerIR.origin`: present only on a handler a macro wrote.
+  "workflow.ts": 10,
 
-  "workflow-stmt.ts": 14,
+  // `projection-let`'s `args` (only a parameterised query-time projection) and
+  // `single` (only `P.get()`).
+  "workflow-stmt.ts": 16,
 };
 
 /** `name?:` property signatures anywhere in one module's text. */

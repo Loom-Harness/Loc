@@ -643,8 +643,11 @@ export function mergeLoomModels(models: RawLoomModel[]): RawLoomModel {
  *  handler, several, or a workflow `create` catching it, so no emitter meets a
  *  route that reaches nothing. */
 function lowerRoute(r: Route): RouteIR {
+  const origin = originFor(r);
+  const macro = origin?.kind === "macro" ? { origin } : {};
   if (r.target) {
     return {
+      ...macro,
       method: r.method,
       path: r.path,
       binding: {
@@ -655,6 +658,7 @@ function lowerRoute(r: Route): RouteIR {
     };
   }
   return {
+    ...macro,
     method: r.method,
     path: r.path,
     binding: {
