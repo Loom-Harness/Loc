@@ -22,6 +22,7 @@
 // Hand-written (custom) pages flow through the closed-stdlib component
 // emission path, not the per-archetype dispatch below.
 
+import { frameKey, frameOfPage } from "../../ir/plan/page-frame.js";
 import type { ComponentIR, ParamIR, UiIR } from "../../ir/types/loom-ir.js";
 import type { OriginRef } from "../../ir/types/origin.js";
 import {
@@ -161,7 +162,13 @@ export function deriveExtraRoutesFromUi(
   inShell: import("./templating/preparers/app-shell.js").ExtraPageRoute[];
   outOfShell: import("./templating/preparers/app-shell.js").ExtraPageRoute[];
   namedLayouts: Map<string, import("./templating/preparers/app-shell.js").ExtraPageRoute[]>;
+  /** Routes under an area's `frame:`, keyed by `frameKey`. */
+  areaFrames: Map<string, import("./templating/preparers/app-shell.js").ExtraPageRoute[]>;
 } {
+  const areaFrames = new Map<
+    string,
+    import("./templating/preparers/app-shell.js").ExtraPageRoute[]
+  >();
   const inShell: import("./templating/preparers/app-shell.js").ExtraPageRoute[] = [];
   const outOfShell: import("./templating/preparers/app-shell.js").ExtraPageRoute[] = [];
   const namedLayouts = new Map<
@@ -192,7 +199,13 @@ export function deriveExtraRoutesFromUi(
         importFrom: pageModuleSpecifier(page),
         route: page.route,
       };
-      if (page.layout?.kind === "preset" && page.layout.name === "none") {
+      const frame = frameOfPage(ui, page);
+      if (frame && !frame.markup) {
+        outOfShell.push(route);
+      } else if (frame && frame.area.length > 0) {
+        const key = frameKey(frame);
+        areaFrames.set(key, [...(areaFrames.get(key) ?? []), route]);
+      } else if (page.layout?.kind === "preset" && page.layout.name === "none") {
         outOfShell.push(route);
       } else if (page.layout?.kind === "named") {
         const bucket = namedLayouts.get(page.layout.ref) ?? [];
@@ -203,7 +216,7 @@ export function deriveExtraRoutesFromUi(
       }
     }
   }
-  return { inShell, outOfShell, namedLayouts };
+  return { inShell, outOfShell, namedLayouts, areaFrames };
 }
 
 export function emitPagesForUi(ui: UiIR, ctx: PageEmitContext): Map<string, string> {

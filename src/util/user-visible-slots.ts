@@ -63,6 +63,11 @@ export const USER_VISIBLE_SLOTS: Record<string, readonly UserVisibleSlot[]> = {
   Modal: [{ role: "modalTitle", kind: "named", name: "title" }],
   // The menu's accessible name — audible, so translated like `toolbarAria`.
   Dropdown: [{ role: "dropdownAria", kind: "named", name: "label" }],
+  // A navigation landmark's name, a menu section's heading and a menu link's
+  // text are all user-visible (or audible) prose.
+  Nav: [{ role: "navAria", kind: "named", name: "label" }],
+  NavSection: [{ role: "navSection", kind: "positional", index: 0 }],
+  NavLink: [{ role: "navLink", kind: "named", name: "label" }],
   // `Icon`'s `label:` is an ACCESSIBLE NAME, not visible text — a
   // meaning-bearing glyph opts out of decorative-by-default with it and becomes
   // a named `role="img"`.  A user-AUDIBLE string is still a user-visible slot:

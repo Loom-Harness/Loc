@@ -287,6 +287,8 @@ export function printStructural(node: AstNode): string {
       return printStateBlock(node as StateBlock);
     case "MenuBlock":
       return printMenuBlock(node as MenuBlock);
+    case "FrameClause":
+      return `frame: ${printExpr((node as import("../generated/ast.js").FrameClause).value)}`;
     case "PermissionsBlock":
       return printPermissionsBlock(node as PermissionsBlock);
     case "UiApiParam":

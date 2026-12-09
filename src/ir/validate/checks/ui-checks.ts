@@ -18,7 +18,13 @@ export {
 export { validateUiPageIdentity } from "./ui-page-identity-checks.js";
 
 import { frameworksWithScope } from "../../../util/target-capabilities.js";
-import type { AggregateIR, EnrichedLoomModel, FindIR, ProjectionIR } from "../../types/loom-ir.js";
+import type {
+  AggregateIR,
+  ComponentIR,
+  EnrichedLoomModel,
+  FindIR,
+  ProjectionIR,
+} from "../../types/loom-ir.js";
 import { allAggregates, allContexts } from "../../types/loom-ir.js";
 import { pagedFindRoutes } from "../../util/paged-find-routes.js";
 import {
@@ -313,6 +319,27 @@ export function validateUiBodies(loom: EnrichedLoomModel, diags: LoomDiagnostic[
           aggNames,
           diags,
         );
+      }
+      // A frame's markup is checked like a component body: the same primitives,
+      // the same argument vocabulary.
+      for (const frame of ui.frames ?? []) {
+        if (!frame.markup) continue;
+        const host: ComponentIR = {
+          name: "frame",
+          params: [],
+          state: [],
+          derived: [],
+          actions: [],
+          body: frame.markup,
+          extern: false,
+        };
+        const where =
+          frame.area.length === 0
+            ? `ui '${ui.name}' frame`
+            : `area '${frame.area.join(".")}' frame`;
+        checkPrimitiveNamedArgs(host, where, diags);
+        checkPrimitiveNamedArgValues(host, where, diags);
+        checkSubPrimitivePlacement(host, where, diags);
       }
       for (const comp of ui.components) {
         const actionsByName = new Map(comp.actions.map((a) => [a.name, a]));

@@ -94,7 +94,11 @@ export type PostFreezeConstruct =
   /** An audited aggregate's history in a system with a `tenantMembership`
    *  aggregate: each entry's actor is resolved when the trail is read, from the
    *  viewed tenant's memberships (`src/ir/plan/history-actor.ts`). */
-  | "read:historyActors@context";
+  | "read:historyActors@context"
+  /** A `frame:` on a ui or an area, or the `Frame` / `Nav` / `NavSection` /
+   *  `NavLink` primitives in its markup or a page or component body: the frame
+   *  around every routed page and its menus (`src/ir/plan/page-frame.ts`). */
+  | "markup:frame@ui";
 
 /** Every post-freeze construct, in a stable order. */
 export const POST_FREEZE_CONSTRUCTS: readonly PostFreezeConstruct[] = [
@@ -116,9 +120,18 @@ export const POST_FREEZE_CONSTRUCTS: readonly PostFreezeConstruct[] = [
   "read:membershipRole@principal",
   "aggregate:accessRecord@context",
   "read:historyActors@context",
+  "markup:frame@ui",
 ];
 
 /** Pack primitive-template ids a post-freeze primitive adds.  A frozen pack
  *  does not declare them; the required-template gate asks them of the live
  *  packs only. */
-export const POST_FREEZE_PRIMITIVES: readonly string[] = [];
+export const POST_FREEZE_PRIMITIVES: readonly string[] = [
+  "primitive-frame",
+  "primitive-nav",
+  "primitive-nav-section",
+  "primitive-nav-link",
+];
+
+/** The primitives of a frame and its menus (`markup:frame@ui`). */
+export const FRAME_PRIMITIVES: readonly string[] = ["Frame", "Nav", "NavSection", "NavLink"];

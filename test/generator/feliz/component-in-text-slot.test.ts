@@ -103,8 +103,8 @@ describe("a user component in a text-or-markup slot — Feliz", () => {
 
   it("paren-wraps a `Slot { }` read for the same reason", async () => {
     const fs = await appFs(`
-      component Frame(title: string) { body: Card { Slot { } } }
-      page Home { route: "/" body: Frame("t", Text { "inside" }) }`);
+      component Boxed(title: string) { body: Card { Slot { } } }
+      page Home { route: "/" body: Boxed("t", Text { "inside" }) }`);
     expect(fs).toContain("(props.children)");
     expect(fs).not.toContain('Html.text "props.children"');
     expect(unbalancedStringLiterals(fs)).toEqual([]);

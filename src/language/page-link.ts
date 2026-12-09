@@ -16,6 +16,7 @@ import { type AstNode, AstUtils } from "langium";
 import { isWalkerPrimitive } from "../util/walker-primitive-names.js";
 import {
   type Area,
+  type BuilderCall,
   type CallArg,
   type Expression,
   isArea,
@@ -28,7 +29,9 @@ import {
   isMemberSuffix,
   isNameRef,
   isPage,
+  isPostfixChain,
   isStore,
+  isStringLit,
   isUi,
   isUiApiParam,
   isUiChannelParam,
@@ -130,13 +133,38 @@ export function routePlaceholders(route: string): string[] {
     .map((seg) => seg.slice(1));
 }
 
+/** The page title as constant text — `title: "About"` — or undefined when
+ *  the title is computed or absent.  A `NavLink` defaults its label to it. */
+export function constantPageTitle(page: Page): string | undefined {
+  for (const prop of page.props) {
+    if (prop.$type === "TitleProp" && isStringLit(prop.value)) return prop.value.value;
+  }
+  return undefined;
+}
+
+/** The page a `NavLink { Page() }` names: its one positional entry, when that
+ *  is a typed page link. */
+export function navLinkTarget(call: BuilderCall): ResolvedPageLink | undefined {
+  if (call.type !== NAV_LINK) return undefined;
+  const entry = call.entries.find((e) => e.name === undefined);
+  return entry && isPostfixChain(entry.value) ? resolvePageLink(entry.value) : undefined;
+}
+
+/** The primitive whose one positional is a page link. */
+export const NAV_LINK = "NavLink";
+
 /** True when `expr` sits where a link target goes: the `to:` of an `Anchor`
- *  or `Button` (brace or call form), or the first argument of `navigate(…)` (an expression or a statement). */
+ *  or `Button` (brace or call form), the positional of a `NavLink`, or the
+ *  first argument of `navigate(…)` (an expression or a statement). */
 export function isLinkPosition(expr: Expression): boolean {
   const parent = expr.$container;
   if (isBuilderEntry(parent) && parent.name === "to") {
     const call = parent.$container;
     return isBuilderCall(call) && LINK_PRIMITIVES.has(call.type);
+  }
+  if (isBuilderEntry(parent) && parent.name === undefined) {
+    const call = parent.$container;
+    return isBuilderCall(call) && call.type === NAV_LINK;
   }
   if (isCallArg(parent)) {
     const suffix = parent.$container;

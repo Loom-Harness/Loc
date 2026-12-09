@@ -95,6 +95,7 @@ import {
   REQUIRED_PRIMITIVES,
 } from "../../src/generator/_packs/required-primitives.js";
 import { BUILTIN_PACK_FORMATS, type PackFormat } from "../../src/util/builtin-formats.js";
+import { POST_FREEZE_PRIMITIVES } from "../../src/util/post-freeze-constructs.js";
 import { generateSystemFiles } from "../_helpers/generate.js";
 
 const REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
@@ -231,6 +232,21 @@ const KNOWN_UNREACHABLE: ReadonlyArray<{
     template: "field-input-valueobject",
     reason: "field-input-* family behind the Angular form fork — see field-input-array.",
   },
+  // --- the frame and its menus (`markup:frame@ui`) --------------------------
+  // The shared walker emits them, but only the live tsx pack (shadcn) ships the
+  // templates; every other pack is frozen, and phase ⑦ refuses the construct on
+  // it (`loom.target-frozen-unsupported`) before any body walks.
+  ...(["tsx", "vue", "svelte", "angular"] as const).flatMap((format) =>
+    POST_FREEZE_PRIMITIVES.map((template) => ({
+      format,
+      template,
+      reason:
+        "post-freeze primitive: the frozen " +
+        format +
+        " packs do not ship it and the construct is refused on them before codegen.  " +
+        "(For tsx only shadcn ships it.)",
+    })),
+  ),
 ];
 
 // ---------------------------------------------------------------------------

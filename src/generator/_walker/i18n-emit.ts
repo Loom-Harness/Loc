@@ -39,7 +39,7 @@ import type { ExprIR, PageIR, TypeIR } from "../../ir/types/loom-ir.js";
 import { richTextMessage } from "../../ir/util/icu-message.js";
 import { sourceText } from "../_i18n/source-text.js";
 import { ariaLabelAttr, escapeHtmlAttr } from "./a11y-emit.js";
-import { chromeKey, chromeMessage } from "./i18n-chrome.js";
+import { APP_SHELL_CHROME, chromeKey, chromeMessage } from "./i18n-chrome.js";
 import {
   icuFromConcat,
   literalString,
@@ -792,6 +792,15 @@ function spliceIcuHoles(
  *  Registers no import — see the section note above. */
 export function localizedChromeValue(ctx: WalkContext, name: string): string {
   const english = chromeMessage(name);
+  if (ctx.i18nPrefix) return translateExpr(ctx, chromeKey(name), english);
+  return ctx.target.renderStringLiteral?.(english) ?? JSON.stringify(english);
+}
+
+/** An app-shell chrome string (`APP_SHELL_CHROME`: the skip link, the nav
+ *  toggle) as a target-native value expression — for markup that renders the
+ *  shell itself, a `frame:`'s `Frame`. */
+export function localizedShellChromeValue(ctx: WalkContext, name: string): string {
+  const english = sourceText(chromeKey(name), APP_SHELL_CHROME[chromeKey(name)] ?? name);
   if (ctx.i18nPrefix) return translateExpr(ctx, chromeKey(name), english);
   return ctx.target.renderStringLiteral?.(english) ?? JSON.stringify(english);
 }

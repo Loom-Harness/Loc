@@ -145,6 +145,11 @@ const NON_TEXT_PRIMITIVES: Record<string, string> = {
   Tabs: "layout container",
   Toolbar: "layout container",
   Dropdown: "menu container — its label is an aria attribute, its items walk",
+  Frame: "region container — only valid as a `frame:` value, no caller text literal of its own",
+  Nav: "menu container — its label is an aria attribute, its items walk",
+  NavSection:
+    "menu container — its heading is a localized attribute value on the one target that renders it (React/shadcn)",
+  NavLink: "page link — its label is a localized attribute value, not a text literal",
   Card: "layout container",
   Paper: "layout container",
   Section: "layout container",

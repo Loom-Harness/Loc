@@ -828,6 +828,16 @@
     "stateField"
   ],
   "for": [],
+  "frame": [
+    "fieldName",
+    "fieldNameAfterField",
+    "lValue",
+    "memberAccess",
+    "migrationField",
+    "nameRef",
+    "paramName",
+    "stateField"
+  ],
   "framework": [
     "fieldName",
     "fieldNameAfterField",
@@ -1275,7 +1285,9 @@
     "paramName",
     "stateField"
   ],
-  "notFound": [],
+  "notFound": [
+    "paramName"
+  ],
   "now": [],
   "null": [
     "nameRef"

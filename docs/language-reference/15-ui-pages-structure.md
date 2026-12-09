@@ -526,7 +526,7 @@ menu {
 
 ## Typed page links
 
-A link names the page it goes to, and the compiler checks it. `Board()` is a page declared directly in the `ui`; `Admin.Users()` is a page inside `area Admin` (the path from the ui, through nested areas). A page whose `route:` has `:placeholders` declares them as parameters, and a link passes them in order: `Detail(t.id)`. A link goes where a link target goes — the `to:` of an `Anchor` or `Button`, or the first argument of `navigate(…)` — and lowers to the page's route as a string, each placeholder filled by its argument.
+A link names the page it goes to, and the compiler checks it. `Board()` is a page declared directly in the `ui`; `Admin.Users()` is a page inside `area Admin` (the path from the ui, through nested areas). A page whose `route:` has `:placeholders` declares them as parameters, and a link passes them in order: `Detail(t.id)`. A link goes where a link target goes — the `to:` of an `Anchor` or `Button`, the page of a `NavLink`, or the first argument of `navigate(…)` — and lowers to the page's route as a string, each placeholder filled by its argument.
 
 ```ddd
 ui WebApp {
@@ -556,6 +556,64 @@ ui WebApp {
 | `loom.link-position` | a page link written anywhere but a link target |
 
 A walker primitive, component or ui function keeps its name over a top-level page of the same name, and a store, api or channel parameter over an area of the same name.
+
+## Frames
+
+`frame:` is the markup around every routed page below its scope. On a `ui` it frames all the ui's pages, the scaffolded ones included; on an `area` it frames the pages inside that area, replacing the inherited frame, and `frame: none` renders them bare. Pages never name a frame. The routed page fills the frame's main region, inside the generated crash boundary, so a crashing page leaves the frame standing.
+
+`Frame { … }` is the value of a `frame:` and appears nowhere else. Its regions, each optional: `banner: { start, center, end }`, `nav`, `aside`, `footer`, `loading` (shown in the main region while a page's code loads) and `notFound` (the page for an unknown address — on the ui's frame only, since an area adds no route prefix). Menus are ordinary markup: `Nav { … }` is a navigation landmark (named by `label:`, "Primary navigation" by default) that the design pack collapses behind a toggle on narrow screens; `NavSection { "Label", … }` groups links under a heading; `NavLink { Page() }` links to a page without parameters, labelled by its `label:` or the page's constant `title:`, and marks itself the current page on that page and the pages below its route.
+
+```ddd
+ui Shop {
+  frame: Frame {
+    banner: { start: Anchor { "Shop", to: Home() }, end: LocaleSwitcher {} },
+    nav: MainNav {},
+    notFound: Empty { "Page not found" }
+  }
+  component MainNav() {
+    body: Nav { NavLink { Home() }, NavSection { "Reports", NavLink { Reports.Revenue() } } }
+  }
+  page Home { route: "/" title: "Home" body: Text { "…" } }
+  area Reports { page Revenue { route: "/reports/revenue" title: "Revenue" body: Text { "…" } } }
+  area Kiosk { frame: none  page Scan { route: "/kiosk" title: "Scan" body: Text { "…" } } }
+}
+```
+
+```tsx
+// src/App.tsx — the ui's frame is the layout route every framed page renders in
+function AppShellLayout() {
+  return (
+    <Frame hasBanner={ true } bannerStart={<><RouterLink to="/" …>Shop</RouterLink></>} nav={<><MainNav /></>} …>
+      <AppErrorBoundary>
+        <React.Suspense fallback={ <RouteLoading /> }>
+          <Outlet />
+        </React.Suspense>
+      </AppErrorBoundary>
+    </Frame>
+  );
+}
+// src/components/MainNav.tsx
+<nav aria-label={ "Primary navigation" }>
+  <div className="flex flex-col gap-1">
+    <NavLink to="/" exact>{ "Home" }</NavLink>
+    <NavSection label={<>Reports</>}><NavLink to="/reports/revenue">{ "Revenue" }</NavLink></NavSection>
+  </div>
+</nav>
+```
+
+`frame:` and the frame primitives render on React with the `shadcn` pack; every frozen target refuses them (`loom.target-frozen-unsupported`) and keeps its `layout` / `menu {}` shell.
+
+| Code | When |
+|---|---|
+| `loom.frame-duplicate` | a ui or an area declares more than one `frame:` |
+| `loom.frame-value` | a `frame:` value that is neither `Frame { … }` nor `none` |
+| `loom.frame-misplaced` | `Frame { … }` anywhere but a `frame:` value |
+| `loom.frame-banner-field` | a `banner:` region other than `start`, `center`, `end` |
+| `loom.frame-not-found-area` | `notFound:` on an area's frame |
+| `loom.frame-layout` | `layout:` on a page of a ui that declares a `frame:` |
+| `loom.link-navlink-target` | a `NavLink` without exactly one page link |
+| `loom.link-navlink-params` | a `NavLink` to a page that takes parameters |
+| `loom.link-navlink-label` | a `NavLink` with no `label:` to a page without a constant title |
 
 ## `layout` — named app frames
 

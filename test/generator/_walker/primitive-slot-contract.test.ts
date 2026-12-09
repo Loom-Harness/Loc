@@ -41,6 +41,8 @@ const CHILDREN_CONTAINERS: Readonly<Record<string, string>> = {
   Tab: "positional 0 is the caption only when text-like; the rest is the panel body",
   Toolbar: "every positional is a toolbar control",
   Dropdown: "every positional is a menu item",
+  Nav: "every positional is a menu section or link",
+  NavSection: "positional 0 is the heading; the rest are the section's links",
   Card: "positional 0 is the title only when text-like; the rest is the body",
   Paper: "surface wrapper around all its children",
   Breadcrumbs: "every positional is a crumb",

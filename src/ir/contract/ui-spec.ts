@@ -16,6 +16,7 @@ import type {
   ComponentIR,
   DerivedIR,
   ExprIR,
+  FrameIR,
   LayoutIR,
   MenuBlockIR,
   MenuLinkIR,
@@ -379,6 +380,7 @@ export const uiRule = record<UiIR>("UiIR", {
       externPath: keep,
     }),
   ),
+  frames: list(record<FrameIR>("FrameIR", { area: keep, markup: expr })),
 });
 
 export const layoutRule = record<LayoutIR>("LayoutIR", {

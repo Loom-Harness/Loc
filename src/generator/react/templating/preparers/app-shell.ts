@@ -156,6 +156,9 @@ export function prepareAppShellVM(
     footerJsx: string;
     usesNavigate: boolean;
     routes: ExtraPageRoute[];
+    /** An area's `frame:` markup: the layout renders it in place of the
+     *  header/sidebar/footer slots. */
+    frameJsx?: string;
   }>,
   /** step 2: extra imports the named-layout JSX needs.
    *  Already deduped by the layouts-emitter; the preparer appends
@@ -348,6 +351,7 @@ export function prepareAppShellVM(
     hasFooter: nl.hasFooter,
     footerJsx: nl.footerJsx,
     usesNavigate: nl.usesNavigate,
+    frameJsx: nl.frameJsx,
     routes: nl.routes.map((r) => ({
       path: r.route,
       elementJsx: `<${r.componentName} />`,

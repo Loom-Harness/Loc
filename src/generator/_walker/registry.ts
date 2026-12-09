@@ -70,6 +70,7 @@ import {
   emitOperationForm,
   emitWorkflowForm,
 } from "./primitives/forms.js";
+import { emitFrame, emitNav, emitNavLink, emitNavSection } from "./primitives/frame.js";
 import { emitIcon } from "./primitives/icon.js";
 import { emitIdLink } from "./primitives/id-link.js";
 import {
@@ -362,6 +363,36 @@ export const WALKER_PRIMITIVES: Record<string, PrimitiveDef> = {
     admissibleInSource: true,
     tsx: emitImage,
     a11y: { needsAlt: true },
+  },
+  // The frame around every routed page and its menus (`primitives/frame.ts`).
+  // `Frame` renders only as a `frame:` value; a `NavLink` marks the link to
+  // the current page active.
+  // The frame renders the banner / main / contentinfo landmark regions; the
+  // landmark vocabulary names them as page regions.
+  Frame: {
+    group: "layout",
+    admissibleInSource: true,
+    tsx: emitFrame,
+    a11y: { landmark: "region" },
+  },
+  Nav: {
+    group: "layout",
+    admissibleInSource: true,
+    tsx: emitNav,
+    a11y: { landmark: "navigation", needsName: true },
+  },
+  // A section is a labelled group of links, named by its heading.
+  NavSection: {
+    group: "layout",
+    admissibleInSource: true,
+    tsx: emitNavSection,
+    a11y: { role: "group", needsName: true },
+  },
+  NavLink: {
+    group: "layout",
+    admissibleInSource: true,
+    tsx: emitNavLink,
+    a11y: { needsName: true },
   },
   // A menu button: the trigger opens a `role="menu"` of the items, named by
   // `label:`, with keyboard open/close and focus return (`primitives/dropdown.ts`).
