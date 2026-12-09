@@ -19,7 +19,7 @@
 
 import ts from "typescript";
 import { describe, expect, it } from "vitest";
-import { dotnetFile, dotnetHas } from "../_helpers/dotnet-layout.js";
+import { anyFile, anyHas } from "../_helpers/dotnet-layout.js";
 import { generateSystemFilesOnBackendsPyRoles as generateSystemFilesOnBackends } from "../_helpers/index.js";
 import { nodeFile } from "../_helpers/node-layout.js";
 
@@ -90,7 +90,7 @@ async function files(): Promise<Map<string, string>> {
 }
 
 function file(all: Map<string, string>, path: string): string {
-  const content = dotnetFile(all, path) ?? nodeFile(all, path);
+  const content = anyFile(all, path) ?? nodeFile(all, path);
   expect(content, `missing emitted file ${path}`).toBeDefined();
   return content ?? "";
 }
@@ -138,7 +138,7 @@ describe("item 11 — the consumer DECLARES a foreign event's value objects + en
       "ship_net/Domain/Enums/Level.cs",
       "ship_net/Domain/Enums/Tier.cs",
     ]) {
-      expect(dotnetHas(all, p), `missing ${p}`).toBe(true);
+      expect(anyHas(all, p), `missing ${p}`).toBe(true);
     }
   });
 
@@ -150,7 +150,7 @@ describe("item 11 — the consumer DECLARES a foreign event's value objects + en
       `${JAVA}/kernel/Level.java`,
       `${JAVA}/kernel/Tier.java`,
     ]) {
-      expect(dotnetHas(all, p), `missing ${p}`).toBe(true);
+      expect(anyHas(all, p), `missing ${p}`).toBe(true);
     }
   });
 });

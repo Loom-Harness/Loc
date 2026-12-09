@@ -20,7 +20,7 @@
 // vacuity guard asserts the fixture still carries the shape at all.
 
 import { describe, expect, it } from "vitest";
-import { dotnetFile } from "../_helpers/dotnet-layout.js";
+import { anyFile } from "../_helpers/dotnet-layout.js";
 import type { Backend } from "../fixtures/corpus/backends.js";
 import {
   corpusSource,
@@ -62,7 +62,7 @@ describe("block-body `function` with a branching tail — all five backends", ()
   ][]) {
     it(`${backend} renders both branches in order`, async () => {
       const files = await generateCorpusCase("domain-services", backend);
-      const content = dotnetFile(files, file);
+      const content = anyFile(files, file);
       expect(content, `${file} not emitted`).toBeDefined();
       const text = content as string;
       expect(text).toMatch(head);

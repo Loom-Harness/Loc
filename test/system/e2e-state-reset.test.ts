@@ -30,7 +30,7 @@ import {
   TEST_RESET_PATH,
   TEST_RESET_TOKEN_ENV,
 } from "../../src/util/test-reset.js";
-import { dotnetFile, dotnetPaths } from "../_helpers/dotnet-layout.js";
+import { anyFile } from "../_helpers/dotnet-layout.js";
 import { generateSystemFiles } from "../_helpers/index.js";
 import { javaFile } from "../_helpers/java-layout.js";
 import { platformSource } from "../fixtures/corpus/backends.js";
@@ -463,7 +463,7 @@ describe("the backend only registers the reset route when told to", () => {
         }
       }
     `);
-    const mw = dotnetFile(out, path)!;
+    const mw = anyFile(out, path)!;
     // The three spell the list differently (node's anonymous-route set, a
     // python tuple, a C# `new[]` initializer over several lines), so the
     // assertion is on the list REGION rather than one line of it.
@@ -568,7 +568,7 @@ describe("the reset preserves every backend's migration ledger", () => {
       const out = await files(
         WITH_E2E.replace("platform: node", `platform: ${platformSource(platform)}`),
       );
-      const src = dotnetFile(out, path)!;
+      const src = anyFile(out, path)!;
       expect(src, `${platform} emits the reset`).toContain(TEST_RESET_PATH);
       expect(src, `${platform} preserves the ledgers`).toContain(resetTableDiscoverySql());
       expect(src, `${platform} guards the route`).toMatch(gate);
@@ -631,7 +631,7 @@ describe("the reset re-applies seed data", () => {
     ["java"],
   ])("imports the seed runner from the package it was actually emitted into (%s)", async (platform) => {
     const out = await files(SEEDED(platform));
-    const runnerPath = dotnetPaths(out, "OrdersSeedRunner.java")[0];
+    const runnerPath = [...out.keys()].find((k) => k.endsWith("OrdersSeedRunner.java"));
     expect(runnerPath, "a seeded java context emits a seed runner").toBeDefined();
     const declared = /^package (.+);$/m.exec(out.get(runnerPath!)!)?.[1];
     expect(declared, "the runner declares a package").toBeDefined();

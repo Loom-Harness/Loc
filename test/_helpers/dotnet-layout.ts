@@ -9,6 +9,7 @@
 
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
+import { javaFile } from "./java-layout.js";
 
 /** First path segments that are role folders of a project, never a deployable. */
 const ROLE_ROOTS = new Set([
@@ -176,4 +177,17 @@ export function dotnetDiskText(dir: string, legacy: string): string {
   return dotnetPaths(diskFiles(dir), legacy)
     .map((p) => readFileSync(join(dir, p), "utf8"))
     .join("\n");
+}
+
+/** The text at a path of any backend's tree: a java source path resolves by
+ *  what the class is, a .NET path through its legacy-name mapping, every other
+ *  path is read exactly. */
+export function anyFile(files: ReadonlyMap<string, string>, path: string): string | undefined {
+  if (/\/src\/(?:main|test)\/java\//.test(path)) return javaFile(files, path);
+  return files.has(path) ? files.get(path) : dotnetFile(files, path);
+}
+
+/** Whether the tree has the file `anyFile` would read at `path`. */
+export function anyHas(files: ReadonlyMap<string, string>, path: string): boolean {
+  return anyFile(files, path) !== undefined;
 }
