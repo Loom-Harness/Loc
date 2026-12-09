@@ -33,6 +33,7 @@ import type {
   TypeAtom,
   TypeRef,
   Workflow,
+  WorkflowCreateDecl,
 } from "../../../language/generated/ast.js";
 import {
   isAggregate,
@@ -47,6 +48,7 @@ import {
   isQueryHandler,
   isRepository,
   isWorkflow,
+  isWorkflowCreateDecl,
 } from "../../../language/generated/ast.js";
 import { originOf } from "../../../language/macro-origin.js";
 import { gatesReadRepository, hasPermissionQuery } from "../../../language/op-gate-params.js";
@@ -683,4 +685,37 @@ export function instanceGetHandlerName(workflow: string): string {
  *  read is `<path>/{id}`. */
 export function instanceRoutePath(workflow: string): string {
   return `/workflows/${snake(workflow)}/instances`;
+}
+
+/** Every workflow of the context whose primary `create` (unnamed, not an
+ *  event's `by` start) takes its parameters positionally: it catches the
+ *  implicit `Start<W>` record, which the scaffold routes at
+ *  `POST /workflows/<w>`.  A `create(cmd: StartX)` catches its own record. */
+export function workflowStartTargets(ctx: BoundedContext): readonly Workflow[] {
+  const commands = new Set(
+    (ctx.members ?? [])
+      .filter(isPayloadDecl)
+      .filter((p) => p.kind === "command")
+      .map((p) => p.name),
+  );
+  return (ctx.members ?? []).filter(isWorkflow).filter((w) => {
+    const create = w.members.find(
+      (m): m is WorkflowCreateDecl => isWorkflowCreateDecl(m) && !m.name && !m.correlation,
+    );
+    if (!create) return false;
+    const sole = create.params.length === 1 ? create.params[0]!.type : undefined;
+    const named = sole?.base.$type === "NamedType" ? sole.base.target.$refText : undefined;
+    return !(named !== undefined && commands.has(named) && !sole?.array && !sole?.optional);
+  });
+}
+
+/** `Start<W>` — the implicit record a positional workflow `create` catches
+ *  (`startRecordName` in `src/ir/plan/command-bus.ts`). */
+export function workflowStartRecordName(workflow: string): string {
+  return `Start${upperFirst(workflow)}`;
+}
+
+/** `/workflows/<w>` — a workflow's command route path. */
+export function workflowStartRoutePath(workflow: string): string {
+  return `/workflows/${snake(workflow)}`;
 }

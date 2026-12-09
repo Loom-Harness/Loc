@@ -25,6 +25,9 @@ import {
   targetMethod,
   targetPath,
   targetRecordName,
+  workflowStartRecordName,
+  workflowStartRoutePath,
+  workflowStartTargets,
 } from "./_handlers-shared.js";
 
 /** Emit a `route <METHOD> <path> -> <Context>.<Handler>` for every eligible
@@ -41,6 +44,7 @@ import {
  *   route POST "/orders"                    -> Ordering.CreateOrder
  *   route POST "/orders/{id}/cancel"        -> Ordering.CancelOrder
  *   route GET  "/orders/{id}/can_ship"      -> Ordering.canShipOrder
+ *   route POST "/workflows/ship"            send Ordering.StartShip
  *
  * Host-local: the routes splice into the api's own `routes[]`.  The route's
  * method, path, and handler segment are all derived from the SAME
@@ -98,6 +102,14 @@ export default defineMacro({
             canRecordName(op.name, agg.name),
           ),
         );
+      }
+      // A positional workflow start sends its implicit `Start<W>` record at the
+      // workflow's command route path, which that route answers.
+      for (const w of workflowStartTargets(ctx)) {
+        const record = workflowStartRecordName(w.name);
+        const path = workflowStartRoutePath(w.name);
+        if (taken.has(record) || authored.has(routeSlotOf("POST", path))) continue;
+        out.push(sendRoute("POST", path, ctx.name, record));
       }
       // The history reads and a folded projection's reads, at the paths the
       // derived surface serves them on.  A read with a request record is sent

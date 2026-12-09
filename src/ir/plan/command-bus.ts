@@ -7,18 +7,27 @@
 // differently would send the same request to different code.  It is made once
 // here, and each backend renders the answer into its own dispatch.
 //
+// A workflow whose primary `create` takes its parameters positionally catches
+// an implicit `Start<W>` command record built from those parameters (no
+// declaration names it; a declared record of that name wins).  A route sends
+// it as `route POST "/workflows/<w>" send C.Start<W>`, and the workflow's
+// command route answers that slot on every target with the wire it always had.
+//
 // `handlersOf` lists every candidate, so the validator can refuse zero and two
 // or more; `handlerFor` answers only when there is exactly one.  A handler of
 // the wrong kind (a `commandHandler` taking a `query` record) is not a
 // candidate for that record.
 
+import { snake, upperFirst } from "../../util/naming.js";
 import type {
   BoundedContextIR,
   CommandHandlerIR,
   CreateIR,
+  FieldIR,
   ParamIR,
   PayloadIR,
   QueryHandlerIR,
+  RouteIR,
   TypeIR,
   WorkflowIR,
 } from "../types/loom-ir.js";
@@ -100,7 +109,77 @@ function bindings(ctx: CommandBusContext): HandlerBinding[] {
       });
     }
   }
+  for (const { workflow, create, record } of implicitStartRecords(ctx)) {
+    bind("command", record.name, {
+      form: "workflow-create",
+      name: create.name ?? "create",
+      workflow: workflow.name,
+    });
+  }
   return out;
+}
+
+/** `Start<W>` — the implicit record a positional workflow `create` catches. */
+export function startRecordName(workflow: string): string {
+  return `Start${upperFirst(workflow)}`;
+}
+
+/** The implicit `Start<W>` record of each workflow whose primary (unnamed,
+ *  command-triggered) `create` takes its parameters positionally: a `command`
+ *  record of those parameters, in order.  A context that declares a record
+ *  of that name keeps its own, and the workflow catches none. */
+export function implicitStartRecords(ctx: CommandBusContext): readonly {
+  readonly workflow: WorkflowIR;
+  readonly create: CreateIR;
+  readonly record: PayloadIR;
+}[] {
+  const out: { workflow: WorkflowIR; create: CreateIR; record: PayloadIR }[] = [];
+  for (const workflow of ctx.workflows as readonly WorkflowIR[]) {
+    const create = (workflow.creates as readonly CreateIR[]).find(
+      (c) => c.name === null && c.triggerKind === "command",
+    );
+    if (!create || soleRecordParam(create.params, "command") !== undefined) continue;
+    const name = startRecordName(workflow.name);
+    if ((ctx.payloads ?? []).some((p) => p.name === name)) continue;
+    const fields: FieldIR[] = create.params.map((p) => ({
+      name: p.name,
+      type: p.type,
+      optional: p.type.kind === "optional",
+      ...(p.default ? { default: p.default } : {}),
+    }));
+    out.push({ workflow, create, record: { name, kind: "command", fields, synthesized: true } });
+  }
+  return out;
+}
+
+/** The `command` / `query` record named `name` a route or send can carry in
+ *  `ctx`: a declared one, else a workflow's implicit `Start<W>`. */
+export function sentRecord(ctx: CommandBusContext, name: string): PayloadIR | undefined {
+  return (
+    (ctx.payloads ?? []).find(
+      (p) => p.name === name && (p.kind === "command" || p.kind === "query"),
+    ) ?? implicitStartRecords(ctx).find((s) => s.record.name === name)?.record
+  );
+}
+
+/** The workflow whose command route `route` stands for: a `POST
+ *  /workflows/<w>` route sending that workflow's implicit `Start<W>`.  The
+ *  workflow's command route answers the slot, so the route claims no slot of
+ *  its own; an implicit `Start<W>` sent anywhere else is refused
+ *  (`loom.route-send-workflow-unsupported`). */
+export function startedWorkflow(route: RouteIR, ctx: CommandBusContext): WorkflowIR | undefined {
+  const b = route.binding;
+  if (b.kind !== "send" || b.context !== ctx.name || route.method.toUpperCase() !== "POST")
+    return undefined;
+  const start = implicitStartRecords(ctx).find((s) => s.record.name === b.record);
+  return start && route.path === workflowCommandPath(start.workflow.name)
+    ? start.workflow
+    : undefined;
+}
+
+/** `/workflows/<w>` — a workflow's command route path, below the api base. */
+export function workflowCommandPath(workflow: string): string {
+  return `/workflows/${snake(workflow)}`;
 }
 
 /** Every declaration that catches `record`, in declaration order: command
