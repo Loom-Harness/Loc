@@ -52,7 +52,7 @@ describe("System builder — deployable bindings", () => {
   });
 
   it("edits serves and targets", () => {
-    expect(setDeployableServes(acme, "api", ["CatalogApi"])).toMatch(/serves: CatalogApi\b/);
+    expect(setDeployableServes(acme, "api", ["CatalogApi"])).toMatch(/serves: \[CatalogApi\]/);
     expect(setDeployableTargets(acme, "webApp", "billingApi")).toMatch(/targets: billingApi/);
   });
 

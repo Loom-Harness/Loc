@@ -283,5 +283,5 @@ system Payroll {
     dataSources: [staffState], port: 3000,
     auth: required
   }
-  deployable webApp { platform: web design: mantine, targets: api, ui: PayrollWeb { People: api }, port: 3001 }
+  deployable webApp { platform: web design: mantine targets: api ui: PayrollWeb { People: api } port: 3001 }
 }

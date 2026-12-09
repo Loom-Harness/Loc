@@ -96,7 +96,7 @@ describe(".NET in-process event dispatch emission", () => {
   repository Shipments for Shipment { }
   event OrderPlaced { order: Order id, at: datetime }
   event ShipmentRequested { shipment: Shipment id, order: Order id, at: datetime }
-  channel Lifecycle { carries: OrderPlaced, ShipmentRequested  delivery: broadcast  retention: ephemeral }
+  channel Lifecycle { carries: [OrderPlaced, ShipmentRequested]  delivery: broadcast  retention: ephemeral }
   workflow OrderFulfillment {
     orderId: Order id
     attempts: int

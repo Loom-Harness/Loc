@@ -106,8 +106,8 @@ describe("this-relative op-form seeding (mantine)", () => {
   it("passes the rendered receiver on shadcn's self-contained OpModal too", async () => {
     const files = await generateSystemFiles(
       LAMBDA_SRC.replace(
-        "ui: WebApp { Sales: api } port: 3001",
-        'ui: WebApp { Sales: api } design: "shadcn@v4" port: 3001',
+        "design: mantine targets: api ui: WebApp { Sales: api } port: 3001",
+        'design: "shadcn@v4" targets: api ui: WebApp { Sales: api } port: 3001',
       ),
     );
     const tsx = files.get("web/src/pages/order_console.tsx");
@@ -119,8 +119,8 @@ describe("this-relative op-form seeding (mantine)", () => {
   it("threads the record on shadcn (self-contained OpModal) too", async () => {
     const files = await generateSystemFiles(
       SRC.replace(
-        "ui: WebApp { Sales: api } port: 3001",
-        'ui: WebApp { Sales: api } design: "shadcn@v4" port: 3001',
+        "design: mantine targets: api ui: WebApp { Sales: api } port: 3001",
+        'design: "shadcn@v4" targets: api ui: WebApp { Sales: api } port: 3001',
       ),
     );
     const tsx = files.get("web/src/components/OrderPanel.tsx");

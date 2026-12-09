@@ -1624,7 +1624,7 @@ function lowerWorkflowStatementInner(
       if (resourceKind) {
         const verb = lv.tail[0]!;
         const verbDef = findVerb(resourceKind, verb);
-        const args = (lv.args ?? []).map((a) => lowerExpr(a, env));
+        const args = (lv.args ?? []).map((a) => lowerExpr(a.value, env));
         return {
           stmt: {
             kind: "resource-call",
@@ -1658,7 +1658,7 @@ function lowerWorkflowStatementInner(
       if (!env.locals.has(lv.head)) {
         const svc = findDomainServiceByName(env, lv.head);
         if (svc) {
-          const callArgs = (lv.args ?? []).map((a) => lowerExpr(a, env));
+          const callArgs = (lv.args ?? []).map((a) => lowerExpr(a.value, env));
           const op = lv.tail[0]!;
           return {
             stmt: {
@@ -1705,7 +1705,7 @@ function lowerWorkflowStatementInner(
               op: "remove",
               repoName: stmtRepo.name,
               aggName: stmtRepo.aggregate?.ref?.name ?? "Unknown",
-              entity: lowerExpr(deleteArg, env),
+              entity: lowerExpr(deleteArg.value, env),
             },
             envAfter: env,
           };
@@ -1722,7 +1722,7 @@ function lowerWorkflowStatementInner(
       }
       // `name.op(args)` — op-call on a let binding.
       const aggName = aggNameForLocal(env, lv.head);
-      const args = (lv.args ?? []).map((a) => lowerExpr(a, env));
+      const args = (lv.args ?? []).map((a) => lowerExpr(a.value, env));
       return {
         stmt: {
           kind: "op-call",

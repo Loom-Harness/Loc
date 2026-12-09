@@ -25,7 +25,7 @@ system Sales {
       repository Orders for Order { }
 
       channel Lifecycle {
-        carries: OrderPlaced, Fulfilled
+        carries: [OrderPlaced, Fulfilled]
         delivery: broadcast
         retention: ephemeral
       }

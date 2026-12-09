@@ -140,7 +140,7 @@ function collectFromStatements(
       // The RHS of an assign and the args of a call both contribute reads.
       collectReads(a.value, stateNames, reads);
       // `target`/`args` are undefined on a partially-recovered AST.
-      for (const arg of a.target?.args ?? []) collectReads(arg, stateNames, reads);
+      for (const arg of a.target?.args ?? []) collectReads(arg.value, stateNames, reads);
     } else if (s.$type === "EmitStmt") {
       const e = s as EmitStmt;
       const ev = e.event?.$refText;

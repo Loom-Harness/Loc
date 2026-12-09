@@ -159,7 +159,7 @@ describe("enrichment — idempotency", () => {
         event OrderPlaced { order: Order id, at: datetime }
         event PaymentTaken { order: Order id, amount: int }
         channel Lifecycle {
-          carries: OrderPlaced, PaymentTaken
+          carries: [OrderPlaced, PaymentTaken]
           delivery: broadcast
           retention: ephemeral
           key: order

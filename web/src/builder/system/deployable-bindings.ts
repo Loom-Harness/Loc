@@ -144,7 +144,7 @@ interface RefListClause {
   /** The Deployable property holding the refs. */
   prop: "contextRefs" | "dataSourceRefs" | "serves";
   keyword: string;
-  /** `contexts:`/`dataSources:` are bracketed; `serves:` is a bare list. */
+  /** The clause's list is bracketed (a single `serves:` item may stay bare). */
   bracketed: boolean;
 }
 
@@ -163,14 +163,16 @@ function setRefList(source: string, name: string, clause: RefListClause, values:
   if (values.length > 0) {
     // Rewrite only the ref tokens — brackets, spacing, and anything else in
     // the deployable body stay exactly as the author wrote them.
-    return ifParses(applyEdits(source, [{ offset: first.offset, end: last.end, newText: joined }]));
+    const opened = /\[\s*$/.test(source.slice(0, first.offset));
+    const text = opened || values.length < 2 ? joined : `[${joined}]`;
+    return ifParses(applyEdits(source, [{ offset: first.offset, end: last.end, newText: text }]));
   }
   // Emptying the list drops the clause: keyword through the closing `]` (or
   // the last ref), plus its optional trailing comma and its own line break.
   const kw = keywordBefore(cst, clause.keyword, first.offset);
   if (!kw) return null;
   let end = last.end;
-  if (clause.bracketed) {
+  if (clause.bracketed && /\[\s*$/.test(source.slice(0, first.offset))) {
     let close: CstNode | undefined;
     for (const n of GrammarUtils.findNodesForKeyword(cst, "]")) {
       if (n.offset >= last.end) { close = n; break; }
@@ -192,7 +194,7 @@ export function setDeployableDataSources(source: string, name: string, dataSourc
   return setRefList(source, name, { prop: "dataSourceRefs", keyword: "dataSources", bracketed: true }, dataSources);
 }
 export function setDeployableServes(source: string, name: string, apis: string[]): string | null {
-  return setRefList(source, name, { prop: "serves", keyword: "serves", bracketed: false }, apis);
+  return setRefList(source, name, { prop: "serves", keyword: "serves", bracketed: true }, apis);
 }
 
 export function setDeployableTargets(source: string, name: string, target: string | null): string | null {

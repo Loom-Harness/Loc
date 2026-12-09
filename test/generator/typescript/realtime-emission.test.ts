@@ -87,7 +87,7 @@ system TenantRealtime {
     event PlanPublished { plan: Plan id, at: datetime }
 
     channel Lifecycle {
-      carries: OrderPlaced, PlanPublished
+      carries: [OrderPlaced, PlanPublished]
       delivery: broadcast
       retention: ephemeral
     }
@@ -178,7 +178,7 @@ system RealtimeShop {
     event ShipmentRequested { shipment: Shipment id, order: Order id, at: datetime }
 
     channel Lifecycle {
-      carries: OrderPlaced, ShipmentRequested
+      carries: [OrderPlaced, ShipmentRequested]
       delivery: broadcast
       retention: ephemeral
     }

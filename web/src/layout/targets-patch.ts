@@ -396,7 +396,7 @@ export function readTargets(ast: Model, source: string): TargetDeployable[] {
       name: decl.name,
       address: `deployable ${decl.name}`,
       text: source.slice(cst.offset, cst.end),
-      platform: decl.platform,
+      platform: decl.platform ?? "",
       design: decl.design ?? null,
       isFrontend: descriptor.isFrontend,
       mountsUi: uiName !== null && descriptor.mountsUi,

@@ -185,7 +185,7 @@ system Classify {
       event ReminderSent { note: string }
       event PlanPublished { title: string }
       channel Lifecycle {
-        carries: InvoiceIssued, ReminderSent, PlanPublished
+        carries: [InvoiceIssued, ReminderSent, PlanPublished]
         delivery: broadcast
         retention: ephemeral
       }
