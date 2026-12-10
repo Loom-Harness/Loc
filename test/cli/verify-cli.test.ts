@@ -4,6 +4,7 @@ import * as os from "node:os";
 import * as path from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { corpusSourceFor } from "../fixtures/corpus/harness.js";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const repoRoot = path.resolve(here, "..", "..");
@@ -542,5 +543,68 @@ describe("ddd verify — several runner reports (N6)", () => {
     expect(r.stderr).toMatch(/repeatable: pass every one/);
     expect(r.stderr).not.toMatch(/SUITE does not match/);
     expect(r.stderr).not.toMatch(/matched no declared test/);
+  });
+});
+
+describe("ddd verify --from-conform", () => {
+  const SOURCE = `${corpusSourceFor("tenancy-gated", "node")}
+requirement US-1 { type: UserStory title: "Only an agent writes an invoice off" }
+solution SOL-1 for US-1 { title: "gated write-off" entitles [Core.Billing.Invoice.writeOff] }
+`;
+  let model: string;
+  let results: string;
+  let gate: string;
+  beforeAll(() => {
+    model = path.join(tmp, "gated.ddd");
+    fs.writeFileSync(model, SOURCE, "utf8");
+    results = path.join(tmp, "none.json");
+    fs.writeFileSync(results, JSON.stringify({ version: 1, results: [] }), "utf8");
+    gate = path.join(tmp, "gate.json");
+    fs.writeFileSync(
+      gate,
+      JSON.stringify({
+        results: [
+          {
+            id: "P001",
+            promise: "P-2",
+            subject: { context: "Billing", aggregate: "Invoice", operation: "writeOff" },
+            verdict: "fail",
+          },
+          { id: "P002", promise: "P-1", subject: { context: "Billing" }, verdict: "pass" },
+        ],
+      }),
+      "utf8",
+    );
+  });
+
+  it("fails a model that uses a promise when no conformance report is given", () => {
+    const r = run(["verify", model, "--results", results, "--out", path.join(tmp, "o1")]);
+    expect(r.status).toBe(1);
+    expect(r.stderr).toMatch(/--from-conform/);
+  });
+
+  it("accepts the missing report under --allow-missing", () => {
+    const r = run([
+      "verify",
+      model,
+      "--results",
+      results,
+      "--allow-missing",
+      "--out",
+      path.join(tmp, "o2"),
+    ]);
+    expect(r.status).toBe(0);
+  });
+
+  it("marks the requirement FAILING and the promise broken when a probe fails", () => {
+    const out = path.join(tmp, "o3");
+    const r = run(["verify", model, "--results", results, "--from-conform", gate, "--out", out]);
+    expect(r.status).toBe(1);
+    expect(r.stderr).toMatch(/promise\(s\) broken: P-2/);
+    const v = JSON.parse(fs.readFileSync(path.join(out, "verification.json"), "utf8"));
+    expect(v.requirements["US-1"].verdict).toBe("FAILING");
+    expect(v.promises["P-2"].verdict).toBe("FAILING");
+    expect(v.promises["P-1"].verdict).toBe("VERIFIED");
+    expect(v.promises["P-6"].verdict).toBe("UNPROVED");
   });
 });

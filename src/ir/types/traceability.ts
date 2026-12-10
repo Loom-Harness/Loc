@@ -192,6 +192,10 @@ export type TestCaseStatus = "VERIFIED" | "FAILING" | "UNVERIFIED";
 
 export type RequirementVerdict = "VERIFIED" | "FAILING" | "UNTESTED" | "UNVERIFIED";
 
+/** A promise's verdict, from the conformance probes that prove it.
+ *  `UNTESTED`: no probe ran for it; `UNPROVED`: no probe proves it yet. */
+export type PromiseVerdict = "VERIFIED" | "FAILING" | "UNTESTED" | "UNPROVED";
+
 export interface VerificationIR {
   version: 1;
   testCases: Record<
@@ -204,8 +208,14 @@ export interface VerificationIR {
       verdict: RequirementVerdict;
       testCaseIds: string[];
       failingTestCaseIds: string[];
+      /** Conformance probes that failed on a code element a solution of this
+       *  requirement entitles; present only when there are some. */
+      failingProbes?: string[];
     }
   >;
+  /** The built-in promise requirements the model uses, by promise id; present
+   *  once a conformance report has been joined (or its absence noted). */
+  promises?: Record<string, { verdict: PromiseVerdict; probes: number; failingProbes: string[] }>;
   summary: {
     verified: number;
     failing: number;

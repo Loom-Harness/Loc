@@ -13,7 +13,7 @@ The graph already knows which `testCase`s verify each `requirement` and which ru
 
 ```bash
 ddd verify <file.ddd> [--results <results.json>]... [--from-vitest <report.json>]... \
-           [--from-playwright <report.json>]... \
+           [--from-playwright <report.json>]... [--from-conform <gate.json>]... \
            [--out <dir>] [--require-all] [--min <pct>] [--allow-missing] [--json]
 ```
 
@@ -22,10 +22,11 @@ ddd verify <file.ddd> [--results <results.json>]... [--from-vitest <report.json>
 | `--results <file>` | a test-results JSON (contract below). Repeatable. |
 | `--from-vitest <file>` | a vitest / jest `--reporter=json` report, adapted for you (see [From your runner](#from-your-runner)). Repeatable. |
 | `--from-playwright <file>` | a Playwright `--reporter=json` report — the generated ui-e2e suite's runner. Repeatable. |
+| `--from-conform <file>` | a `ddd conform --json` report — joins promise verdicts and the requirements a failing probe covers (see [Promises](#promises)). Repeatable. |
 | `--out <dir>` | directory for the three files (default: `verification/` beside the `.ddd`). |
 | `--require-all` | fail the gate unless *every* requirement is `VERIFIED`. |
 | `--min <pct>` | fail if the verified percentage is below `<pct>`. |
-| `--allow-missing` | accept declared tests that produced **no** result. Without it they fail the gate — see [Missing evidence](#missing-evidence-is-not-a-pass). |
+| `--allow-missing` | accept declared tests that produced **no** result, and a used promise with no `--from-conform` report. Without it they fail the gate — see [Missing evidence](#missing-evidence-is-not-a-pass). |
 | `--json` | also print `verification.json` to stdout. |
 
 At least one report is required, and every flag is **repeatable and mixable**: a
@@ -263,9 +264,29 @@ Verified **60%** of requirements — 3 verified, 1 failing, 1 unverified, 0 unte
 _No unknown results._
 ```
 
-## Conformance verdicts
+## Promises
 
-`ddd conform` ([`conformance.md`](conformance.md#the-conformance-gate)) judges a server against the model's own rules rather than its declared tests: each verdict names the model rule its probe tests (a tenancy stance, a `requires` gate, an invariant, a mask). Those verdicts are per rule, not per `requirement`: `ddd verify` does not join them onto the requirements graph.
+The [promise register](promises.md) lists the guarantees generated code makes. Each promise the model uses appears in `verification.json` (`promises`) and in `verification.md` ("Promises" table) as a built-in requirement, with a verdict from the `ddd conform` probes that prove it:
+
+| Promise verdict | When |
+|---|---|
+| `VERIFIED` | every probe of the promise passed. |
+| `FAILING` | any probe failed; the gate exits `1` (`promise(s) broken: P-2`). |
+| `UNTESTED` | no probe ran for it. With no `--from-conform` report at all this fails the gate like a declared test with no result; `--allow-missing` waives it. |
+| `UNPROVED` | no probe proves the promise yet (listed with its expiring fence in the register); never fails the gate. |
+
+```bash
+ddd verify model/q.ddd --from-vitest suite.json --from-conform gate.json
+```
+
+A failing probe also marks `FAILING` every requirement whose `solution … entitles` covers the probed element, or its aggregate or context (listed as `failingProbes`). A passing probe never makes a requirement `VERIFIED`: only its tests do.
+
+```ddd
+requirement US-1 { type: UserStory title: "Only an agent writes an invoice off" }
+solution SOL-1 for US-1 { title: "gated write-off" entitles [Core.Billing.Invoice.writeOff] }
+```
+
+With a failing `P-2` probe on `Invoice.writeOff`, `US-1` reads `❌ **US-1** (FAILING) … — failing conformance probes: P001`.
 
 ## Related
 

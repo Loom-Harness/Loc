@@ -70,6 +70,8 @@ const NO_READER_ALLOWED: Readonly<Record<string, string>> = {
     "has a RESERVED_SURFACES row (`timer-source-timezone`), so the author is told no target honours it",
   unresolvedTypes:
     "consumed in the IR by `validateUnresolvedTypes` (src/ir/validate/checks/unresolved-type-checks.ts): a model carrying one is refused before any target runs",
+  promises:
+    "a field of the verification document `ddd verify` writes (src/verify/conform.ts, rendered by src/verify/render.ts), not of the model; no emitter has a use for a verdict",
   whenSource:
     "diagnostic text only: `loom.loop-gate-not-implied` names the gate; the 409 detail is constant, so no target may echo it",
 };
