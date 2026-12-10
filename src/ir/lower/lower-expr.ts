@@ -1,6 +1,7 @@
 import type { AstNode } from "langium";
 import { AstUtils } from "langium";
 import { contextMembers } from "../../language/builtin-libraries.js";
+import { callArgOrder } from "../../language/call-args.js";
 import { factoryRecordFields } from "../../language/factory-call.js";
 import type {
   Aggregate,
@@ -832,6 +833,7 @@ function applySuffixToRecv(
           };
         }
       }
+      const bound = bindLocalCallArgs(recv.name, args, argNames, env);
       const callIR: ExprIR = {
         kind: "call",
         ...localCallTarget(callKind, recv.name, env),
@@ -840,8 +842,8 @@ function applySuffixToRecv(
         // passed to `setStatus(Draft)` is as contextually typed as a field
         // default — retarget it here or it reaches phase (7) looking
         // context-free (F-022).
-        args: retargetCallArgs(recv.name, args, named ? argNames : undefined, env),
-        ...(named ? { argNames } : {}),
+        args: retargetCallArgs(recv.name, bound.args, named ? bound.argNames : undefined, env),
+        ...(named ? { argNames: bound.argNames } : {}),
         ...(styleHoist.style ? { style: styleHoist.style } : {}),
       };
       // Result type best-effort — a function returns its declared type, an
@@ -967,12 +969,13 @@ function applySuffixToRecv(
       const svc = findDomainServiceByName(env, recv.name);
       if (svc) {
         const opDecl = svc.operations.find((o) => o.name === ms.member);
+        const bound = bindNamedArgs(opDecl?.params, args, argNames);
         const callIR: ExprIR = {
           kind: "call",
           callKind: "domain-service",
           name: ms.member,
-          args,
-          ...(argNames.some((n) => n !== undefined) ? { argNames } : {}),
+          args: bound.args,
+          ...(argNames.some((n) => n !== undefined) ? { argNames: bound.argNames } : {}),
           serviceRef: { service: svc.name, op: ms.member },
         };
         // Result type is the operation's declared return type (an `or`-union
@@ -1240,12 +1243,13 @@ function applySuffixToRecv(
     if (recv.kind === "this" && !collectionOp) {
       const selfKind = resolveCallKind(ms.member, env);
       if (selfKind === "function" || selfKind === "private-operation") {
+        const bound = bindLocalCallArgs(ms.member, args, argNames, env);
         const callIR: ExprIR = {
           kind: "call",
           ...localCallTarget(selfKind, ms.member, env),
           name: ms.member,
-          args,
-          ...(argNames.some((n) => n !== undefined) ? { argNames } : {}),
+          args: bound.args,
+          ...(argNames.some((n) => n !== undefined) ? { argNames: bound.argNames } : {}),
         };
         const fn = findFunctionInEnv(env, ms.member);
         const op = fn ? undefined : findOperationInEnv(env, ms.member);
@@ -2539,6 +2543,37 @@ function calleeParams(name: string, env: Env): { name: string; type: TypeIR }[] 
   const decl = findFunctionInEnv(env, name) ?? findOperationInEnv(env, name);
   if (!decl) return undefined;
   return decl.params.map((p) => ({ name: p.name, type: lowerType(p.type, env) }));
+}
+
+/** A call written with named arguments, in the callee's parameter order.
+ *  `g(b: 1, a: 2)` over `g(a, b)` becomes the arguments `[2, 1]` named
+ *  `[a, b]`, so every backend renders the positional call it means.  A call
+ *  the validator refuses (unknown or doubled name, wrong count) is left as
+ *  written. */
+export function bindNamedArgs<T>(
+  params: ReadonlyArray<{ name: string }> | undefined,
+  args: T[],
+  argNames: ReadonlyArray<string | undefined> | undefined,
+): { args: T[]; argNames: (string | undefined)[] | undefined } {
+  const order =
+    params && argNames
+      ? callArgOrder(
+          params.map((p) => p.name),
+          argNames.map((name) => ({ name })),
+        )
+      : undefined;
+  if (!order || !params) return { args, argNames: argNames ? [...argNames] : undefined };
+  return { args: order.map((i) => args[i]!), argNames: params.map((p) => p.name) };
+}
+
+/** `bindNamedArgs` for a call to the aggregate-local function / operation `name`. */
+export function bindLocalCallArgs<T>(
+  name: string,
+  args: T[],
+  argNames: ReadonlyArray<string | undefined> | undefined,
+  env: Env,
+): { args: T[]; argNames: (string | undefined)[] | undefined } {
+  return bindNamedArgs(calleeParams(name, env), args, argNames);
 }
 
 /** Repoint each argument of a by-name call at the type its PARAMETER declares

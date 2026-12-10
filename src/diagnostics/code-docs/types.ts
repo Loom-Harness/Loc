@@ -11,6 +11,9 @@ export const anchors: Readonly<Record<string, string>> = {
   "loom.collection-field-unpersisted":
     "04-type-system.md#where-a-collection-of-references-or-value-objects-can-live",
 
+  "loom.call-arg-unknown": "05-expressions.md#named-call-arguments",
+  "loom.call-arg-duplicate": "05-expressions.md#named-call-arguments",
+
   // --- src/language/validators/_shared.ts (M-T9.56 drain) -----------------
   "loom.generic-arg-not-carrier": "04-type-system.md#generic-carriers--paged",
   "loom.generic-position": "04-type-system.md#generic-carriers--paged",
