@@ -355,3 +355,16 @@ export {
   workflowWritePoint,
   workflowWriteScopes,
 } from "./workflow-write-point.js";
+export { type ProbeSubject, requirementsForProbe } from "./probe-requirements.js";
+export {
+  isProved,
+  MAX_FENCE_DAYS,
+  PROMISE_OF_RULE_KIND,
+  PROMISES,
+  type ProbeRuleKind,
+  type PromiseDef,
+  type PromiseFence,
+  type PromiseId,
+  promiseDef,
+  promisesUsed,
+} from "./promises.js";
