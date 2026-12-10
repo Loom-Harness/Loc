@@ -10,6 +10,9 @@
 //     an area adds no route prefix, so no unknown address belongs to it;
 //   - a ui with a frame refuses `layout:` on its pages (`loom.frame-layout`):
 //     one shell mechanism per ui;
+//   - a frame region holds no local state (`loom.frame-local-state`): a write to
+//     a bare local name (`n := 1`) is state that outlives navigation, which is a
+//     `store`; a component placed in a region keeps its own `state {}`;
 //   - `NavLink { Page() }` names a page without parameters
 //     (`loom.link-navlink-target`, `loom.link-navlink-params`) and has a label:
 //     its own `label:` or the page's constant title (`loom.link-navlink-label`).
@@ -20,6 +23,7 @@ import { diagMessage } from "../../diagnostics/messages.js";
 import {
   type Area,
   isArea,
+  isAssignOrCallStmt,
   isBuilderCall,
   isFrameClause,
   isNameRef,
@@ -64,6 +68,7 @@ function checkScope(scope: Ui | Area, accept: ValidationAcceptor): void {
       });
       continue;
     }
+    checkFrameLocalState(v, accept);
     const notFound = v.entries.find((e) => e.name === "notFound");
     if (notFound && isArea(scope)) {
       accept("error", diagMessage("loom.frame-not-found-area", { area: scope.name }), {
@@ -71,6 +76,18 @@ function checkScope(scope: Ui | Area, accept: ValidationAcceptor): void {
         code: "loom.frame-not-found-area",
       });
     }
+  }
+}
+
+function checkFrameLocalState(frame: AstNode, accept: ValidationAcceptor): void {
+  for (const node of AstUtils.streamAllContents(frame)) {
+    if (!isAssignOrCallStmt(node) || node.op === undefined) continue;
+    const t = node.target;
+    if (t.thisRef || t.call || t.tail.length > 0) continue;
+    accept("error", diagMessage("loom.frame-local-state", {}), {
+      node,
+      code: "loom.frame-local-state",
+    });
   }
 }
 

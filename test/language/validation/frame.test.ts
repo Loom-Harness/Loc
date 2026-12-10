@@ -4,6 +4,7 @@
 import { describe, expect, it } from "vitest";
 import { frameOfPage } from "../../../src/ir/plan/page-frame.js";
 import type { ExprIR } from "../../../src/ir/types/loom-ir.js";
+import { validateLoomModel } from "../../../src/ir/validate/validate.js";
 import { lspCodes } from "../../_helpers/diagnostics.js";
 import { toLoomModel } from "../../_helpers/ir.js";
 import { parseString, parseValid } from "../../_helpers/parse.js";
@@ -107,5 +108,102 @@ describe("frame: — lowering", () => {
       expect.objectContaining({ kind: "literal", value: "Home" }),
     ]);
     expect(link.argNames).toEqual([undefined, "label"]);
+  });
+});
+
+describe("frame: — local state (loom.frame-local-state)", () => {
+  const frameOf = (inner: string, extra = "") =>
+    `${HOME} ${extra} frame: Frame { banner: { start: ${inner} } }`;
+  it("refuses a write to a bare local name in a region", async () => {
+    expect(await codes(frameOf('Button { "x", onClick: _ => { n := 1 } }'))).toEqual([
+      "loom.frame-local-state",
+    ]);
+    expect(await codes(frameOf('Button { "x", onClick: _ => { n += 1 } }'))).toEqual([
+      "loom.frame-local-state",
+    ]);
+  });
+  it("allows a component with its own state, a store write and a navigation", async () => {
+    expect(
+      await codes(
+        frameOf(
+          "Counter { }",
+          `component Counter() { state { n: int = 0 } body: Button { "+", onClick: _ => { n := n + 1 } } }`,
+        ),
+      ),
+    ).toEqual([]);
+    expect(
+      await codes(
+        frameOf(
+          'Button { "x", onClick: _ => { Session.count := 1 } }',
+          "store Session { state { count: int = 0 } }",
+        ),
+      ),
+    ).not.toContain("loom.frame-local-state");
+  });
+});
+
+describe("loom.page-unlinked", () => {
+  async function unlinked(members: string): Promise<string[]> {
+    const doc = await parseValid(sys(members));
+    return validateLoomModel(toLoomModel(doc))
+      .filter((d) => d.code === "loom.page-unlinked")
+      .map((d) => d.message.match(/Page '(\w+)'/)![1]!);
+  }
+  const lost = 'page Lost { route: "/lost"  layout: none  body: Text { "l" } }';
+  const target = (name: string) =>
+    `page ${name} { route: "/${name.toLowerCase()}"  layout: none  body: Text { "t" } }`;
+  it("warns on a page nothing points to, and not on the root page", async () => {
+    expect(await unlinked(`${HOME} ${lost}`)).toEqual(["Lost"]);
+  });
+  it("counts a link from a page, a component, an action's navigate() and a frame NavLink", async () => {
+    const t = (n: string) => target(n);
+    expect(
+      await unlinked(
+        `${HOME} ${t("A")} page B { route: "/b"  layout: none  body: Anchor { "a", to: A() } }`,
+      ),
+    ).toEqual(["B"]);
+    expect(
+      await unlinked(
+        `${HOME} ${t("A")} component C() { body: Anchor { "a", to: A() } }
+         page B { route: "/b"  layout: none  body: C { } }`,
+      ),
+    ).toEqual(["B"]);
+    expect(
+      await unlinked(
+        `${HOME} ${t("A")}
+         page B { route: "/b"  layout: none  action go() { navigate(A()) }  body: Button { "g", onClick: go } }`,
+      ),
+    ).toEqual(["B"]);
+    expect(
+      await unlinked(
+        `${HOME} page A { route: "/a"  body: Text { "a" } } frame: Frame { nav: Nav { NavLink { A(), label: "A" } } }`,
+      ),
+    ).toEqual([]);
+  });
+  it("does not count a page's link to itself", async () => {
+    expect(
+      await unlinked(
+        `${HOME} page A(n: int) { route: "/a/:n"  body: Anchor { "again", to: A(n) } }`,
+      ),
+    ).toEqual(["A"]);
+  });
+  it("counts the auto sidebar and a menu block, and warns under a frame without a link", async () => {
+    expect(await unlinked(`${HOME} page Shown { route: "/shown"  body: Text { "s" } }`)).toEqual(
+      [],
+    );
+    expect(
+      await unlinked(
+        `${HOME} page Hid { route: "/hid"  menu { hidden: true }  body: Text { "s" } }`,
+      ),
+    ).toEqual(["Hid"]);
+    expect(
+      await unlinked(
+        `${HOME} page Shown { route: "/shown"  body: Text { "s" } }
+         menu { section "S" { link Shown } }`,
+      ),
+    ).toEqual([]);
+    expect(
+      await unlinked(`${HOME} page Shown { route: "/shown"  body: Text { "s" } } frame: Frame { }`),
+    ).toEqual(["Shown"]);
   });
 });

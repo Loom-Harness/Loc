@@ -37,6 +37,7 @@
 // page already claims is dropped so the frontends whose default is
 // "one link per routed page" (angular, phoenix) don't list it twice.
 
+import { isMenuHidden, isNavigablePage, listedByAutoSidebar } from "../../ir/plan/page-links.js";
 import type { BoundedContextIR, PageIR, UiIR } from "../../ir/types/loom-ir.js";
 import { areaQualifiedName, classifyPage, type PageNameCtx } from "../../ir/util/page-kind.js";
 import {
@@ -154,24 +155,13 @@ export interface NavSectionVM {
  *  aggregate/workflow headings. */
 const UNSECTIONED_LABEL = "Pages";
 
-/** Whether a page can carry a sidebar link at all: it must have a
- *  parameterless route to navigate to, and must not have been mounted
- *  outside the app shell (`layout: none` — a login screen has no
- *  sidebar to appear in). */
-function isNavigable(p: PageIR): boolean {
-  const route = p.route;
-  if (!route || route.includes(":")) return false;
-  if (p.layout?.kind === "preset" && p.layout.name === "none") return false;
-  return true;
-}
-
 /** A page a frontend's DEFAULT sidebar links: one with a parameterless route
- *  inside the app shell (`isNavigable`), not hidden by its own
+ *  inside the app shell (`isNavigablePage`), not hidden by its own
  *  `menu { hidden: true }`, and not a create or detail
  *  page of a scaffolded aggregate or workflow — those are reached from their
  *  list, and a detail route's `:id` has no value to link to. */
 export function isDefaultNavPage(p: PageIR, pageCtx: PageNameCtx): boolean {
-  if (!isNavigable(p) || readMenuMetaBool(p, "hidden")) return false;
+  if (!isNavigablePage(p) || isMenuHidden(p)) return false;
   const kind = classifyPage(p, pageCtx).kind;
   return (
     kind !== "aggregate-new" && kind !== "aggregate-detail" && kind !== "workflow-instance-detail"
@@ -247,8 +237,7 @@ export function deriveSidebarFromUi(
   // hand-written page is never unreachable from the shell.
   const eligible = ui.pages.filter((p) => {
     if (classifyPage(p, nameCtx).kind !== "custom") return false;
-    if (readMenuMetaBool(p, "hidden")) return false;
-    return p.menuMeta ? true : isNavigable(p);
+    return listedByAutoSidebar(p);
   });
   const defaults = adoptPageMenuMeta(defaultSections, ui);
   if (eligible.length === 0) {
@@ -532,15 +521,6 @@ function readMenuMetaNumber(page: PageIR, key: string): number | undefined {
   if (entry.value.kind !== "literal" || entry.value.lit !== "int") return undefined;
   const n = Number(entry.value.value);
   return Number.isFinite(n) ? n : undefined;
-}
-
-function readMenuMetaBool(page: PageIR, key: string): boolean | undefined {
-  const meta = page.menuMeta;
-  if (!meta) return undefined;
-  const entry = meta.entries.find((e) => e.name === key);
-  if (!entry) return undefined;
-  if (entry.value.kind !== "literal" || entry.value.lit !== "bool") return undefined;
-  return entry.value.value === "true";
 }
 
 function stringPropOf(

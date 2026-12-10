@@ -2321,6 +2321,9 @@ system P {
   "loom.frame-layout": uiMembers(
     'frame: none  page P { route: "/p"  layout: none  body: Text { "p" } }',
   ),
+  "loom.frame-local-state": uiMembers(
+    'frame: Frame { banner: { start: Button { "x", onClick: _ => { n := 1 } } } }',
+  ),
   "loom.frame-misplaced": uiMembers('page P { route: "/p"  body: Frame { } }'),
   "loom.frame-not-found-area": uiMembers(
     'area A { frame: Frame { notFound: Text { "x" } }  page P { route: "/p"  body: Text { "p" } } }',
@@ -3269,6 +3272,7 @@ system S {
   ),
   // A member off an explicitly-paged `QueryView` binding that the paged
   // envelope does not carry.
+  "loom.page-unlinked": uiMembers('page Lost { route: "/lost" layout: none  body: Text { "p" } }'),
   "loom.paged-envelope-unknown-member": uiPage(
     `QueryView { of: Catalog.Item.all, paged: true, data: rows => Text { rows.frob } }`,
   ),

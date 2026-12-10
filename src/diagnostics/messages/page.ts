@@ -28,6 +28,9 @@ export const segments = [
 ] as const;
 
 export const messages = {
+  "loom.page-unlinked": (p: { page: unknown; ui: unknown }) =>
+    `Page '${p.page}' of ui '${p.ui}' has no link to it: no \`Page()\` reference, \`menu\` entry or sidebar lists it. ` +
+    "The build passes; link the page from a `NavLink`, `Anchor`, `Button` or `navigate(…)` if it should be reachable from the app.",
   // ----------------------------------------------------------------------
   // src/language/validators/builder-call.ts — `Dropdown`'s shape
   // ----------------------------------------------------------------------

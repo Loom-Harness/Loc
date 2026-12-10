@@ -5,6 +5,7 @@
 // wrong family.
 
 export const anchors: Readonly<Record<string, string>> = {
+  "loom.page-unlinked": "15-ui-pages-structure.md#frames",
   // --- src/language/validators/statements.ts (M-T9.56 drain) ---------------
   "loom.store-init-not-constant":
     "15-ui-pages-structure.md#store--shared-client-state-with-a-lifetime",

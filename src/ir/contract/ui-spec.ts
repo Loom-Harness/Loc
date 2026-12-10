@@ -312,6 +312,7 @@ const pageSpec: Spec<PageIR> = {
   actions: list(action),
   body: expr,
   menuMeta: record<MenuMetaIR>("MenuMetaIR", { entries: named }),
+  linkedByRef: drop,
   emitPath: keep,
   area: keep,
   layout: union<PageLayoutIR>("PageLayoutIR", { preset: { name: keep }, named: { ref: keep } }),

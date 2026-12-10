@@ -611,6 +611,8 @@ function AppShellLayout() {
 | `loom.frame-banner-field` | a `banner:` region other than `start`, `center`, `end` |
 | `loom.frame-not-found-area` | `notFound:` on an area's frame |
 | `loom.frame-layout` | `layout:` on a page of a ui that declares a `frame:` |
+| `loom.frame-local-state` | a `:=` / `+=` / `-=` on a local name in a frame region's markup: state that outlives navigation is a `store`; a component placed in the region may declare its own `state {}` |
+| `loom.page-unlinked` | warning: a hand-written page that no typed page reference, `menu` entry or auto-derived sidebar points to; the build passes, and the root page (route `/`) counts as linked |
 | `loom.link-navlink-target` | a `NavLink` without exactly one page link |
 | `loom.link-navlink-params` | a `NavLink` to a page that takes parameters |
 | `loom.link-navlink-label` | a `NavLink` with no `label:` to a page without a constant title |

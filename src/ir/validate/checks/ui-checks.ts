@@ -15,6 +15,7 @@ export {
   CONTROLLED_MODAL_OP_FORM_FRAMEWORKS,
   TABLE_FILTER_FRAMEWORKS,
 } from "./ui-collection-display-checks.js";
+export { validateUiPageLinks } from "./ui-link-checks.js";
 export { validateUiPageIdentity } from "./ui-page-identity-checks.js";
 
 import { frameworksWithScope } from "../../../util/target-capabilities.js";

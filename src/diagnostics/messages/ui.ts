@@ -61,6 +61,9 @@ export const messages = {
   "loom.link-navlink-label": (p: { page: unknown }) =>
     `\`NavLink\` to page '${p.page}' has no label: the page's title is not constant text.  ` +
     'Give the link a `label: "…"`, or the page a constant `title:`.',
+  "loom.frame-local-state": () =>
+    "A frame region declares local state, which would outlive navigation.  State that outlives navigation is app " +
+    "state: declare it as a `store` and read it from the region, or place a component that has its own `state {}`.",
   "loom.frame-duplicate": (p: { scope: unknown }) =>
     `${p.scope} declares more than one \`frame:\`.  A scope has one frame; an area's \`frame:\` replaces the inherited one.`,
   "loom.frame-value": () =>

@@ -4,6 +4,7 @@
 // in ./lower.ts.
 // -------------------------------------------------------------------------
 
+import { AstUtils } from "langium";
 import type {
   ActionDecl,
   Component,
@@ -12,11 +13,14 @@ import type {
   LayoutNamedSlot,
   MenuBlock,
   Page,
+  PostfixChain,
   StateBlock,
   StateField,
   Store,
   Ui,
 } from "../../language/generated/ast.js";
+import { isPage } from "../../language/generated/ast.js";
+import { resolvePageLink } from "../../language/page-link.js";
 import { snake } from "../../util/naming.js";
 import { routeSegmentFor } from "../../util/storage-names.js";
 import type {
@@ -237,6 +241,7 @@ export function lowerUi(
     const env: Env = { locals: new Map(), user, stores: storeIndex, ui: true };
     frames.push(none ? { area } : { area, markup: lowerExpr(v, env) });
   };
+  const pageNodes = new Map<Page, PageIR>();
   const collectArea = (
     area: import("../../language/generated/ast.js").Area,
     parent: string[],
@@ -246,6 +251,7 @@ export function lowerUi(
       if (member.$type === "FrameClause") lowerFrame(member, path);
       if (member.$type === "Page") {
         const p = lowerPage(member, user, storeIndex, modulePermissions);
+        pageNodes.set(member, p);
         p.area = path;
         p.emitPath = `src/pages/${path.join("/")}/${snake(p.name)}.tsx`;
         pages.push(p);
@@ -255,8 +261,11 @@ export function lowerUi(
     }
   };
   for (const m of ui.members) {
-    if (m.$type === "Page") pages.push(lowerPage(m, user, storeIndex, modulePermissions));
-    else if (m.$type === "Area") collectArea(m, []);
+    if (m.$type === "Page") {
+      const p = lowerPage(m, user, storeIndex, modulePermissions);
+      pageNodes.set(m, p);
+      pages.push(p);
+    } else if (m.$type === "Area") collectArea(m, []);
     else if (m.$type === "FrameClause") lowerFrame(m, []);
     else if (m.$type === "Component") components.push(lowerComponent(m, user, storeIndex));
     else if (m.$type === "Store") {
@@ -324,6 +333,14 @@ export function lowerUi(
       // `menu { ... }` block at ui scope as an error.
       if (!menu) menu = lowerMenuBlock(m);
     }
+  }
+  for (const node of AstUtils.streamAllContents(ui)) {
+    if (node.$type !== "PostfixChain") continue;
+    // A page's link to itself reaches nobody who is not already on it.
+    const target = resolvePageLink(node as PostfixChain)?.page;
+    if (!target || AstUtils.getContainerOfType(node, isPage) === target) continue;
+    const lowered = pageNodes.get(target);
+    if (lowered) lowered.linkedByRef = true;
   }
   return {
     name: ui.name,

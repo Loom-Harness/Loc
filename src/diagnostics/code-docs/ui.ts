@@ -17,6 +17,7 @@ export const anchors: Readonly<Record<string, string>> = {
   "loom.frame-banner-field": "15-ui-pages-structure.md#frames",
   "loom.frame-not-found-area": "15-ui-pages-structure.md#frames",
   "loom.frame-layout": "15-ui-pages-structure.md#frames",
+  "loom.frame-local-state": "15-ui-pages-structure.md#frames",
   "loom.link-navlink-target": "15-ui-pages-structure.md#frames",
   "loom.link-navlink-params": "15-ui-pages-structure.md#frames",
   "loom.link-navlink-label": "15-ui-pages-structure.md#frames",

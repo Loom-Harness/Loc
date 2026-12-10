@@ -255,6 +255,11 @@ export interface PageIR extends Sourced, ReadGated {
   /** Single body expression.  Conditional rendering uses `match` in
    *  the expression engine, not a guarded-declaration form. */
   body?: ExprIR;
+  /** True when a typed page reference (`Page()` / `Area.Page(args)`) anywhere
+   *  in the ui names this page.  Identity lives only in the resolved AST — the
+   *  lowered link is a route string — so lowering records it; the "is this page
+   *  linked" decision is `unlinkedPages` (`src/ir/plan/page-links.ts`). */
+  linkedByRef?: true;
   /** Per-page menu metadata.  Read by the menu emitter when
    *  no explicit ui-level menu block is declared. */
   menuMeta?: MenuMetaIR;

@@ -179,7 +179,11 @@ import {
   validateUiBodyRules,
   validateUiBodyVocabulary,
 } from "./checks/ui-body-vocabulary-checks.js";
-import { validateUiBodies, validateUiPageIdentity } from "./checks/ui-checks.js";
+import {
+  validateUiBodies,
+  validateUiPageIdentity,
+  validateUiPageLinks,
+} from "./checks/ui-checks.js";
 import { validatePageGates } from "./checks/ui-gate-checks.js";
 import { validateUnionReads } from "./checks/union-read-checks.js";
 import { validateUnknownRepositoryReads } from "./checks/unknown-repo-read-checks.js";
@@ -555,6 +559,7 @@ export function validateLoomModel(
   // Page EMIT IDENTITY — two pages resolving to one emit path / one scaffold
   // archetype slot.  IR-level so it covers every frontend at once.
   validateUiPageIdentity(loom, diags);
+  validateUiPageLinks(loom, diags);
   validateStores(loom, diags);
   // `if` STATEMENT placement (M-FT.11): the four spine backends render it; an
   // elixir-hosted context and every ui body are refused here rather than
