@@ -11,7 +11,7 @@ import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { cn } from "@/lib/utils";
 import React, { useState } from "react";
 {{/if}}
-{{#if navUsesSession}}import { useSession } from "./auth/AuthGate";
+{{#if importsUseSession}}import { useSession } from "./auth/AuthGate";
 {{/if}}{{#if authUi}}import { signOut } from "./auth/session";
 {{/if}}{{#each imports}}import {{specifier}} from "{{from}}";
 {{/each}}{{#if hasRealtimeHandlers}}import { RealtimeHandlers } from "./components/RealtimeHandlers";
@@ -84,6 +84,7 @@ function RouteLoading() {
 {{#if hasUiFrame}}// The ui's frame: the routed page fills its main region.
 function AppShellLayout() {
 {{#if uiFrameUsesNavigate}}  const navigate = useNavigate();
+{{/if}}{{#if uiFrameUsesSession}}  const currentUser = useSession().user as Record<string, any>;
 {{/if}}  return (
     {{{uiFrameJsx}}}
   );
@@ -203,6 +204,7 @@ function AppShellLayout() {
 // Sub-frame '{{key}}' — an area's `subframe:`, inside the frame its pages inherit.
 function {{name}}() {
 {{#if usesNavigate}}  const navigate = useNavigate();
+{{/if}}{{#if usesCurrentUser}}  const currentUser = useSession().user as Record<string, any>;
 {{/if}}  return (
     {{{jsx}}}
   );
@@ -215,6 +217,7 @@ function {{name}}() {
 // this wrapper instead of the default AppShellLayout.
 function {{name}}Layout() {
 {{#if usesNavigate}}  const navigate = useNavigate();
+{{/if}}{{#if usesCurrentUser}}  const currentUser = useSession().user as Record<string, any>;
 {{/if}}  return (
 {{#if frameJsx}}    {{{frameJsx}}}
 {{else}}    <>

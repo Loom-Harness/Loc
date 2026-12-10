@@ -1,0 +1,48 @@
+// The menu-link gate plan (`src/ir/plan/nav-link-gate.ts`): a link to a page
+// evaluates that page's `requires`, and only under `auth: ui`.
+
+import { describe, expect, it } from "vitest";
+import { navLinkGate, navLinkGates } from "../../../src/ir/plan/nav-link-gate.js";
+import { buildLoomModel } from "../../_helpers/ir.js";
+
+const SRC = `
+system S {
+  user { id: string  role: string }
+  subdomain Sub { context C {
+    aggregate Thing with crudish { name: string }
+    repository Things for Thing
+  } }
+  api SubApi from Sub
+  ui WebApp {
+    page Home { route: "/"  title: "Home"  body: Text { "h" } }
+    page Console { route: "/console"  title: "Console"  requires currentUser.role == "admin"  body: Text { "c" } }
+  }
+}`;
+
+async function ui() {
+  const loom = await buildLoomModel(SRC);
+  return loom.systems[0]!.uis[0]!;
+}
+
+describe("nav-link gate plan", () => {
+  it("a link to a gated page carries that page's gate under auth: ui", async () => {
+    const u = await ui();
+    const console_ = u.pages.find((p) => p.name === "Console")!;
+    expect(navLinkGate(console_, true)).toBe(console_.requires);
+    expect(console_.requires).toBeDefined();
+    expect([...navLinkGates(u, true).keys()]).toEqual(["/console"]);
+  });
+
+  it("an ungated page's link is always shown", async () => {
+    const u = await ui();
+    const home = u.pages.find((p) => p.name === "Home")!;
+    expect(navLinkGate(home, true)).toBeUndefined();
+    expect(navLinkGates(u, true).has("/")).toBe(false);
+  });
+
+  it("no link is gated without a session to evaluate against", async () => {
+    const u = await ui();
+    expect(navLinkGate(u.pages.find((p) => p.name === "Console")!, false)).toBeUndefined();
+    expect(navLinkGates(u, false).size).toBe(0);
+  });
+});

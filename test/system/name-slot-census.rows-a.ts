@@ -1,4 +1,4 @@
-import { fx, type SlotRow } from "./name-slot-census.rows.js";
+import { fx, projectFx, type SlotRow } from "./name-slot-census.rows.js";
 
 /** A system whose one context carries `ctx` beside a crudish `Thing`; `members` sit at system scope. */
 const sys = (members: string, ctx = ""): string => `
@@ -126,20 +126,6 @@ export const ROWS_A: Record<string, SlotRow> = {
       "ghost",
     ),
   },
-  "ChannelSource.channel": {
-    gap: "#7152",
-    fixture: fx(
-      sys(
-        `  storage pg { type: postgres }
-  channelSource cs { for: Ghost, use: pg }`,
-        `    event E { thing: Thing id }
-    channel Ch { carries: E  delivery: queue  retention: work }`,
-      ),
-      "Ghost",
-    ),
-    deferred: "`for: Ghost` names no channel and is accepted with no error",
-    reviewUntil: "2027-03-31",
-  },
   "ClaimEntry.field": {
     resolves: "loom.auth-unknown-claim-field",
     fixture: fx(authWith(`claims: { ghost: "sub" }`), "ghost"),
@@ -151,10 +137,7 @@ export const ROWS_A: Record<string, SlotRow> = {
     free: "the OLD column of a rename step is absent from the model by design (the backfill form `Thing.x = expr` is checked by loom.backfill-unknown-field)",
   },
   "ColumnStep.renamedTo": {
-    gap: "#7154",
-    fixture: fx(`${sys("")}\nmigration "m" { Thing.old -> ghost }`, "ghost"),
-    deferred: "`Thing.old -> ghost` renames onto a field the aggregate does not declare, no error",
-    reviewUntil: "2027-03-31",
+    free: "the new name of a column rename stays unchecked by design: a migration block is a historical ledger, so an older rename may name a field a later block has since renamed again, and a flattened value-object leaf (`homeRoad -> residenceRoad`) is no declared field (owner ruling, #7154)",
   },
   "Component.externPath": {
     free: "the path of a hand-written module the user owns; a missing file fails the generated project's compile, not a name check",
@@ -232,11 +215,8 @@ export const ROWS_A: Record<string, SlotRow> = {
     ),
   },
   "ImportStmt.path": {
-    gap: "#7155",
-    fixture: fx(`import "./nope.ddd"\n${sys("")}`, "./nope.ddd"),
-    deferred:
-      "an import of a file that does not exist is accepted by `validate`; `ddd parse` crashes with a raw stack trace",
-    reviewUntil: "2027-03-31",
+    resolves: "loom.import-not-found",
+    fixture: projectFx(`import "./nope.ddd"\n${sys("")}`, "import"),
   },
   "IndexSpec.columns": {
     resolves: "loom.resource-index-unknown-column",

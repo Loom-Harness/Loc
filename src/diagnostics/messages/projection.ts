@@ -31,9 +31,8 @@ export const messages = {
   "loom.projection-read-placement": (p: { where: unknown }) =>
     `${p.where} reads a projection's rows with '<Projection>.all()' / '<Projection>.get(key)', but a projection read binds only with \`let\` in a queryHandler body. ` +
     `Move it into a queryHandler: \`let xs = OrderBoard.all()\` then \`return xs\`.`,
-  "loom.projection-read-unsupported": (p: { handler: unknown; projection: unknown }) =>
-    `queryHandler '${p.handler}' reads projection '${p.projection}' with '.all()' / '.get(key)', but that read covers a folded projection (one with \`on(e: …)\` folds) only; ` +
-    `'${p.projection}' is computed per read.  Route its read endpoint instead, or read the source aggregates through their repositories.`,
+  "loom.projection-read-shape": (p: { handler: unknown; projection: unknown; reason: unknown }) =>
+    `queryHandler '${p.handler}' reads projection '${p.projection}', but the read does not fit it: ${p.reason}.`,
   // ----------------------------------------------------------------------
   // src/ir/validate/checks/structural-checks.ts
   // ----------------------------------------------------------------------
@@ -202,6 +201,13 @@ export const messages = {
   }) =>
     `projection '${p.name}': 'select ${p.field} = ${p.op}(…)' passes ${p.argCount} argument(s), ` +
     `but '${p.op}' aggregates exactly one source column — write '${p.op}(<alias>.<field>)'.`,
+  "loom.projection-select-unknown-field": (p: {
+    name: unknown;
+    field: unknown;
+    declared: unknown;
+  }) =>
+    `projection '${p.name}': 'select ${p.field} = …' fills no declared field, so the value is ` +
+    `never read and the declared row is left unfilled. Declared fields: ${p.declared}.`,
   "loom.projection-select-unresolved": (p: {
     name: unknown;
     field: unknown;

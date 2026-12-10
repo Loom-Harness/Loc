@@ -21,7 +21,6 @@ import {
 import { SourceMapRecorder } from "../generator/_trace/sourcemap.js";
 import { E2E_FIXTURES_TS } from "../generator/react/emit-templates.js";
 import { buildFrontendContract, type FrontendContract } from "../ir/contract/frontend-contract.js";
-import { contextForDeployable } from "../ir/enrich/builtin-hosting.js";
 import { enrichLoomModel } from "../ir/enrich/enrichments.js";
 import { lowerModel } from "../ir/lower/lower.js";
 import { cacheStoragesOf } from "../ir/plan/cache.js";
@@ -81,6 +80,7 @@ import { ARTIFACT_PATHS, messageCatalogPath, openApiPath } from "./artifact-path
 import { renderAsyncApi } from "./asyncapi.js";
 import { renderSystemBriefs } from "./briefs.js";
 import { renderDataSourcesMd } from "./datasources.js";
+import { contextForEmission, systemForEmission } from "./deployable-view.js";
 import { type DevIdpTokenSource, renderE2EFile } from "./e2e-render.js";
 import { healthPath, renderGatewayProject } from "./gateway.js";
 import { collectGiveUps, type GiveUpReport } from "./give-up-report.js";
@@ -414,12 +414,13 @@ function emitSystem(
   // One brief per unit of work, beside the generated-system docs (`briefs.ts`).
   for (const [path, text] of renderSystemBriefs(sys, documents)) out.set(path, text);
   for (const d of sys.deployables) {
+    const dSys = systemForEmission(sys, d);
     const contexts = descriptorFor(d.platform).isFrontend
       ? collectContextsFor(d, modulesByName)
-      : mountedSurfaceView(d, sys, collectContextsFor(d, modulesByName));
+      : mountedSurfaceView(d, dSys, collectContextsFor(d, modulesByName));
     const ownedMigrations = migrationsForDeployable(d, migrations, sys);
     options.collectDeployableMigrations?.set(d.name, ownedMigrations);
-    emitDeployable(sys, d, contexts, out, {
+    emitDeployable(dSys, d, contexts, out, {
       emitTrace: options.emitTrace,
       migrations: ownedMigrations,
       topLevelComponents: loom.components,
@@ -686,7 +687,7 @@ function collectContextsFor(
   for (const mod of modulesByName.values()) {
     for (const c of mod.contexts) {
       if (!want.has(c.name)) continue;
-      const view = contextForDeployable(c, d);
+      const view = contextForEmission(c, d);
       const kept = view.aggregates.filter((a) => !dropped(a));
       out.push(kept.length === view.aggregates.length ? view : { ...view, aggregates: kept });
     }

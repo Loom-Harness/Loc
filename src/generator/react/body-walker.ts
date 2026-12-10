@@ -46,6 +46,8 @@ export function walkBodyToTsx(
    *  UI has extractable strings, so literal text slots emit `{t(...)}`
    *  (M-T1.11 React runtime).  Omitted → raw text (byte-identical). */
   i18nPrefix: string | undefined = undefined,
+  /** Menu-link gates by route (`navLinkGates`). */
+  navGates: ReadonlyMap<string, ExprIR> = new Map(),
 ): WalkResult {
   return walkBody(
     body,
@@ -64,5 +66,8 @@ export function walkBodyToTsx(
     derivedNames,
     authUi,
     i18nPrefix,
+    undefined,
+    undefined,
+    navGates,
   );
 }

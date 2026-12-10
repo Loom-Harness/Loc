@@ -496,8 +496,13 @@ const REGISTER_FILE = path.join(srcRoot, "diagnostics", "unsupported-register.ts
  *  row with `Repo.all()` through the aggregate's list read; over a storage
  *  shape whose list read is not paged in SQL it is refused instead.  Drains
  *  with #6349, which completes ruling 299.
+ *
+ *  24 -> 23: `loom.projection-read-unsupported` left.  A queryHandler body reads
+ *  a query-time projection on the reference backend through the reader its
+ *  derived route calls; a frozen backend refuses an authored read as
+ *  `loom.target-frozen-unsupported` and omits the reads a macro wrote.
  */
-const MAX_OPEN_GAPS = 24;
+const MAX_OPEN_GAPS = 23;
 
 /** Exact count of `seam` rows.  Changes only for a reviewed reason: a gate
  *  deleted (down), a new target registered that turns a seam back into a live

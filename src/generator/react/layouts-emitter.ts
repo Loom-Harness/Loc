@@ -8,7 +8,7 @@
 // pack imports the JSX needs.  The preparer wires those imports
 // into the App.tsx shell's import list (deduped).
 
-import type { ComponentIR, LayoutIR, ParamIR, UiIR } from "../../ir/types/loom-ir.js";
+import type { ComponentIR, ExprIR, LayoutIR, ParamIR, UiIR } from "../../ir/types/loom-ir.js";
 import { componentImportSpecifier, externComponentNamesOf } from "../_frontend/extern-shim.js";
 import { layoutKeyPrefix } from "../_frontend/layout-key.js";
 import type { LoadedPack } from "../_packs/loader.js";
@@ -21,6 +21,8 @@ interface WalkedSlot {
   imports: Map<string, Set<string>>;
   usesNavigate: boolean;
   usesRouterLink: boolean;
+  /** A gated `NavLink` reads the session user the host must bind. */
+  usesCurrentUser: boolean;
   usedUserComponents: Set<string>;
 }
 
@@ -29,25 +31,28 @@ export function walkSlot(
   pack: LoadedPack,
   userComponents: ReadonlyMap<string, readonly ParamIR[]>,
   i18nPrefix: string | undefined,
+  navGates: ReadonlyMap<string, ExprIR> = new Map(),
 ): WalkedSlot {
-  const { tsx, imports, usesNavigate, usesRouterLink, usedUserComponents } = walkBodyToTsx(
-    body,
-    pack,
-    new Set(),
-    new Set(),
-    userComponents,
-    [],
-    new Map(),
-    undefined,
-    new Map(),
-    new Map(),
-    new Map(),
-    new Set(),
-    new Set(),
-    false,
-    i18nPrefix,
-  );
-  return { jsx: tsx, imports, usesNavigate, usesRouterLink, usedUserComponents };
+  const { tsx, imports, usesNavigate, usesRouterLink, usesCurrentUser, usedUserComponents } =
+    walkBodyToTsx(
+      body,
+      pack,
+      new Set(),
+      new Set(),
+      userComponents,
+      [],
+      new Map(),
+      undefined,
+      new Map(),
+      new Map(),
+      new Map(),
+      new Set(),
+      new Set(),
+      false,
+      i18nPrefix,
+      navGates,
+    );
+  return { jsx: tsx, imports, usesNavigate, usesRouterLink, usesCurrentUser, usedUserComponents };
 }
 
 /** Pre-walked named layout — slots rendered to JSX, routes bucket
@@ -71,6 +76,8 @@ export interface PreparedNamedLayout {
    *  flag is informational today; reserved for packs whose shell
    *  doesn't pre-import it. */
   usesRouterLink: boolean;
+  /** Any slot renders a gated `NavLink`; the wrapper binds `currentUser`. */
+  usesCurrentUser: boolean;
   routes: ExtraPageRoute[];
 }
 
@@ -90,6 +97,7 @@ export function prepareNamedLayouts(
   routesByLayout: ReadonlyMap<string, ExtraPageRoute[]>,
   topLevelComponents: readonly ComponentIR[] = [],
   i18nEnabled = false,
+  navGates: ReadonlyMap<string, ExprIR> = new Map(),
 ): { namedLayouts: PreparedNamedLayout[]; extraImports: ImportVM[] } {
   if (layouts.length === 0) return { namedLayouts: [], extraImports: [] };
   const referenced = new Set<string>();
@@ -110,16 +118,17 @@ export function prepareNamedLayouts(
     if (!referenced.has(layout.name)) continue;
     const prefix = i18nEnabled ? layoutKeyPrefix(ui, layout) : undefined;
     const header = layout.header
-      ? walkSlot(layout.header, pack, userComponents, prefix)
+      ? walkSlot(layout.header, pack, userComponents, prefix, navGates)
       : undefined;
     const sidebar = layout.sidebar
-      ? walkSlot(layout.sidebar, pack, userComponents, prefix)
+      ? walkSlot(layout.sidebar, pack, userComponents, prefix, navGates)
       : undefined;
     const footer = layout.footer
-      ? walkSlot(layout.footer, pack, userComponents, prefix)
+      ? walkSlot(layout.footer, pack, userComponents, prefix, navGates)
       : undefined;
     let usesNavigate = false;
     let usesRouterLink = false;
+    let usesCurrentUser = false;
     for (const slot of [header, sidebar, footer]) {
       if (!slot) continue;
       for (const [from, symbols] of slot.imports) {
@@ -130,6 +139,7 @@ export function prepareNamedLayouts(
       for (const name of slot.usedUserComponents) aggregatedUserComponents.add(name);
       usesNavigate ||= slot.usesNavigate;
       usesRouterLink ||= slot.usesRouterLink;
+      usesCurrentUser ||= slot.usesCurrentUser;
     }
     namedLayouts.push({
       name: layout.name,
@@ -141,6 +151,7 @@ export function prepareNamedLayouts(
       footerJsx: footer?.jsx ?? "",
       usesNavigate,
       usesRouterLink,
+      usesCurrentUser,
       routes: routesByLayout.get(layout.name) ?? [],
     });
   }

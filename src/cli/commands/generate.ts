@@ -17,7 +17,14 @@ import { type GiveUpReport, partitionGiveUps } from "../../system/give-up-report
 import { generateSystemsFromLoom, type SystemEmission } from "../../system/index.js";
 import { refusalText } from "../../system/migration-diff.js";
 import type { MigrationWarning } from "../../system/migrations-builder.js";
-import { renderSkeleton, SkeletonTargetError, skeletonTarget } from "../../system/skeleton.js";
+import {
+  renderSkeleton,
+  type SkeletonForm,
+  SkeletonTargetError,
+  skeletonAgentFiles,
+  skeletonFormRefusal,
+  skeletonTarget,
+} from "../../system/skeleton.js";
 import type { HatchFile } from "../../util/hatch.js";
 import { checkGenerated, GeneratedLineError, mergeGenerated } from "../generated-line.js";
 import { loadSourceOverrides, loadTranslations } from "../i18n/index.js";
@@ -873,12 +880,17 @@ export function registerGenerateCommand(program: Command): void {
   generate
     .command("skeleton <file>")
     .description(
-      "Write skeleton form A of one backend deployable: the model, the reference contract, the briefs, the model's backend tests, the traceability evidence and diagrams, and the harness contract, as one bundle a team builds against in any stack. No generated code. See docs/skeleton.md.",
+      "Write the skeleton of one backend deployable: the model, the reference contract, the briefs, the model's backend tests, the traceability evidence and diagrams, and the harness contract, as one bundle a team builds against (form A, any stack, no generated code), or that bundle plus a typed node shell (form C). See docs/skeleton.md.",
     )
     .requiredOption("-o, --out <dir>", "output directory of the bundle")
     .option(
       "--deployable <name>",
       "the backend deployable to build it for (required when the system has more than one)",
+    )
+    .option(
+      "--form <a|c>",
+      "a: the bundle alone (default); c: the bundle plus a typed node shell whose route bodies answer 501 (docs/skeleton.md)",
+      "a",
     )
     .option("--dry-run", "list the paths that would be written, write nothing")
     .option(
@@ -888,12 +900,23 @@ export function registerGenerateCommand(program: Command): void {
     .action(
       async (
         file: string,
-        options: { out: string; deployable?: string; dryRun?: boolean; locales?: string },
+        options: {
+          out: string;
+          deployable?: string;
+          form: string;
+          dryRun?: boolean;
+          locales?: string;
+        },
       ) => {
+        if (options.form !== "a" && options.form !== "c") {
+          console.error(`--form: expected a or c, got ${options.form}`);
+          process.exit(1);
+        }
         await runSkeleton(file, options.out, {
           dryRun: options.dryRun,
           localesDir: options.locales,
           deployable: options.deployable,
+          form: options.form,
         });
       },
     );
@@ -905,7 +928,7 @@ export function registerGenerateCommand(program: Command): void {
 async function runSkeleton(
   file: string,
   outDir: string,
-  options: RunOptions & { deployable?: string },
+  options: RunOptions & { deployable?: string; form?: SkeletonForm },
 ): Promise<void> {
   const rendered = await renderModel(file, options);
   if (!rendered) process.exit(1);
@@ -920,6 +943,11 @@ async function runSkeleton(
   } catch (err) {
     if (!(err instanceof SkeletonTargetError)) throw err;
     console.error(`${file}: ${err.message}`);
+    process.exit(1);
+  }
+  const refusal = options.form === "c" ? skeletonFormRefusal(sys, deployable) : undefined;
+  if (refusal) {
+    console.error(`${file}: ${refusal}`);
     process.exit(1);
   }
   const entryDir = path.dirname(path.resolve(file));
@@ -938,6 +966,7 @@ async function runSkeleton(
     sources,
     migrations: rendered.deployableMigrations.get(deployable) ?? [],
     entry: path.basename(file),
+    form: options.form ?? "a",
   });
   const escaped = firstEscape(outDir, bundle.keys());
   if (escaped !== undefined) {
@@ -946,8 +975,17 @@ async function runSkeleton(
   }
   let written = 0;
   let unchanged = 0;
+  let kept = 0;
+  // The agent's files (form C's route bodies) are written once: an existing
+  // one is theirs, never replaced.
+  const agentFiles = new Set(skeletonAgentFiles(bundle));
   for (const [relPath, content] of bundle) {
     const full = path.join(outDir, relPath);
+    if (agentFiles.has(relPath) && fs.existsSync(full)) {
+      kept++;
+      if (options.dryRun) console.log(`  keep       ${relPath}`);
+      continue;
+    }
     const wouldChange = !fileContentMatches(full, content);
     if (wouldChange) written++;
     else unchanged++;
@@ -963,6 +1001,7 @@ async function runSkeleton(
     `${options.dryRun ? "Would write" : "Wrote"} the skeleton of ${deployable}: ${written} file(s) in ${outDir}`,
   ];
   if (unchanged > 0) parts.push(`unchanged: ${unchanged}`);
+  if (kept > 0) parts.push(`kept (yours): ${kept}`);
   console.log(parts.join(", "));
 }
 

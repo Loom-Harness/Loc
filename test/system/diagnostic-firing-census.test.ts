@@ -3736,9 +3736,9 @@ system KeyAssign {
       let xs = Tags.all()
       let t = Things.get(tid)
     }`),
-  // A body read of a query-time projection — the body read covers folded
-  // projections only.
-  "loom.projection-read-unsupported": repoOnly(`    aggregate Thing with crudish { name: string }
+  // A body read that does not fit the projection: \`.all()\` over one that
+  // answers a single aggregate row.
+  "loom.projection-read-shape": repoOnly(`    aggregate Thing with crudish { name: string }
     repository Things for Thing
     projection Names { from Thing as t select name = t.name }
     queryHandler NameCount(): int {
@@ -3762,6 +3762,15 @@ system SpanSelect {
   } }
 }`,
 
+  // A `select` whose target is no declared row field.
+  "loom.projection-select-unknown-field": `
+system P {
+  subdomain S { context C {
+    aggregate Order with crudish { code: string  open: bool }
+    repository Orders for Order
+    projection OpenOrders { code: string  from Order as o  where o.open == true  select nope = o.code }
+  } }
+}`,
   // A projection's `where` is a selection position too — it is pushed down to
   // SQL by every backend — so it carries the same queryable-subset contract as
   // the find / retrieval twins above.  Arithmetic does not lower: node/drizzle
@@ -6371,6 +6380,10 @@ const LATENT_GATES: ReadonlyArray<{
 const repoRoot = join(dirname(fileURLToPath(import.meta.url)), "..", "..");
 
 const DRIVEN_ELSEWHERE: Record<string, string> = {
+  // A missing import is found by the file-system project loader, which an
+  // in-memory `validate()` of one source never runs; the name-slot census
+  // loads a fixture through it and asserts the code on the `import` statement.
+  "loom.import-not-found": "test/system/name-slot-census.rows-a.ts",
   // The frozen-target refusal fires only for a construct added after the
   // freeze; none has been added yet, so the pointed-at file drives it with a
   // stand-in construct on every frozen platform, framework and design pack.
