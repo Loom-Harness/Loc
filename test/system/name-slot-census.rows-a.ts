@@ -1,4 +1,4 @@
-import { fx, type SlotRow } from "./name-slot-census.rows.js";
+import { fx, projectFx, type SlotRow } from "./name-slot-census.rows.js";
 
 /** A system whose one context carries `ctx` beside a crudish `Thing`; `members` sit at system scope. */
 const sys = (members: string, ctx = ""): string => `
@@ -232,11 +232,8 @@ export const ROWS_A: Record<string, SlotRow> = {
     ),
   },
   "ImportStmt.path": {
-    gap: "#7155",
-    fixture: fx(`import "./nope.ddd"\n${sys("")}`, "./nope.ddd"),
-    deferred:
-      "an import of a file that does not exist is accepted by `validate`; `ddd parse` crashes with a raw stack trace",
-    reviewUntil: "2027-03-31",
+    resolves: "loom.import-not-found",
+    fixture: projectFx(`import "./nope.ddd"\n${sys("")}`, "import"),
   },
   "IndexSpec.columns": {
     resolves: "loom.resource-index-unknown-column",
