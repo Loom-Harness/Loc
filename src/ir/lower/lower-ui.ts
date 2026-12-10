@@ -7,6 +7,7 @@
 import type {
   ActionDecl,
   Component,
+  FrameClause,
   Layout,
   LayoutNamedSlot,
   MenuBlock,
@@ -23,6 +24,7 @@ import type {
   ComponentIR,
   DerivedIR,
   ExprIR,
+  FrameIR,
   LayoutIR,
   MenuBlockIR,
   MenuLinkIR,
@@ -228,12 +230,20 @@ export function lowerUi(
   const storeIndex = storeDecls.length > 0 ? indexStores(storeDecls) : undefined;
   // Pages inside `area { … }` blocks group by containment: the file lands at
   // `src/pages/<area-path>/<page>.tsx`, the path joining down the nesting.
+  const frames: FrameIR[] = [];
+  const lowerFrame = (clause: FrameClause, area: string[]): void => {
+    const v = clause.value;
+    const none = v.$type === "NameRef" && v.name === "none";
+    const env: Env = { locals: new Map(), user, stores: storeIndex, ui: true };
+    frames.push(none ? { area } : { area, markup: lowerExpr(v, env) });
+  };
   const collectArea = (
     area: import("../../language/generated/ast.js").Area,
     parent: string[],
   ): void => {
     const path = [...parent, snake(area.name)];
     for (const member of area.members) {
+      if (member.$type === "FrameClause") lowerFrame(member, path);
       if (member.$type === "Page") {
         const p = lowerPage(member, user, storeIndex, modulePermissions);
         p.area = path;
@@ -247,6 +257,7 @@ export function lowerUi(
   for (const m of ui.members) {
     if (m.$type === "Page") pages.push(lowerPage(m, user, storeIndex, modulePermissions));
     else if (m.$type === "Area") collectArea(m, []);
+    else if (m.$type === "FrameClause") lowerFrame(m, []);
     else if (m.$type === "Component") components.push(lowerComponent(m, user, storeIndex));
     else if (m.$type === "Store") {
       const env: Env = { locals: new Map(), user, stores: storeIndex, ui: true };
@@ -325,6 +336,7 @@ export function lowerUi(
     channelParams,
     notifications,
     functions,
+    frames,
   };
 }
 

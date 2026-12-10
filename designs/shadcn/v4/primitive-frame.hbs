@@ -1,0 +1,17 @@
+<Frame
+{{indent}}hasBanner={ {{#if hasBanner}}true{{else}}false{{/if}} }
+{{#if hasBanner}}{{indent}}bannerStart={<>{{{bannerStart}}}</>}
+{{/if}}{{#if hasBannerCenter}}{{indent}}bannerCenter={<>{{{bannerCenter}}}</>}
+{{/if}}{{#if hasBannerEnd}}{{indent}}bannerEnd={<>{{{bannerEnd}}}</>}
+{{/if}}{{#if hasNav}}{{indent}}nav={<>{{{nav}}}</>}
+{{/if}}{{#if hasAside}}{{indent}}aside={<>{{{aside}}}</>}
+{{/if}}{{#if hasFooter}}{{indent}}footer={<>{{{footer}}}</>}
+{{/if}}{{indent}}skipLabel={ {{{skipLabel}}} }
+{{indent}}toggleNavLabel={ {{{toggleNavLabel}}} }
+{{closeIndent}}>
+{{indent}}<AppErrorBoundary>
+{{indent}}  <React.Suspense fallback={ {{#if hasLoading}}<>{{{loading}}}</>{{else}}<RouteLoading />{{/if}} }>
+{{indent}}    <Outlet />
+{{indent}}  </React.Suspense>
+{{indent}}</AppErrorBoundary>
+{{closeIndent}}</Frame>

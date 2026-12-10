@@ -14,6 +14,7 @@
 // repository union find, whose optional-twin shape is intercepted upstream
 // (see dotnet-showcase-compile-regressions.test.ts).
 import { describe, expect, it } from "vitest";
+import { dotnetPaths } from "../../_helpers/dotnet-layout.js";
 import { generateSystemFiles } from "../../_helpers/generate.js";
 
 const SRC = `
@@ -56,7 +57,7 @@ system S {
 
 async function handler(): Promise<string> {
   const files = await generateSystemFiles(SRC);
-  const key = [...files.keys()].find((k) => k.endsWith("Application/Workflows/ClaimHandler.cs"));
+  const key = dotnetPaths(files, "Application/Workflows/ClaimHandler.cs")[0];
   expect(key, "ClaimHandler.cs not emitted").toBeDefined();
   return files.get(key as string) as string;
 }
@@ -83,7 +84,7 @@ describe("dotnet — a match over an `error` variant binds the arm's name", () =
     // The arms are only compilable if the `<Union>_<Tag>` records exist — the
     // very thing the collapsed form assumed they did not.
     const files = await generateSystemFiles(SRC);
-    const key = [...files.keys()].find((k) => k.endsWith("Domain/Services/HitOrNotFound.cs"));
+    const key = dotnetPaths(files, "Domain/Services/HitOrNotFound.cs")[0];
     expect(key, "HitOrNotFound.cs not emitted").toBeDefined();
     const union = files.get(key as string) as string;
     expect(union).toContain("public sealed record HitOrNotFound_Hit(string Code) : HitOrNotFound;");

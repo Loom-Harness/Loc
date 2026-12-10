@@ -12,6 +12,7 @@
 // NULL, not the string "null" (docs/audit.md §2).
 
 import { describe, expect, it } from "vitest";
+import { dotnetFile } from "../../_helpers/dotnet-layout.js";
 import { generateSystemFiles } from "../../_helpers/generate.js";
 
 const SRC = `
@@ -37,7 +38,7 @@ const ROOT = "api/Application/Invoices/Commands";
 
 const files = await generateSystemFiles(SRC);
 const get = (p: string): string => {
-  const f = files.get(p);
+  const f = dotnetFile(files, p);
   if (f === undefined) throw new Error(`missing emitted file: ${p}`);
   return f;
 };

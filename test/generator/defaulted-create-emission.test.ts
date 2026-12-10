@@ -276,7 +276,7 @@ describe("money create default on the .NET request record", () => {
     const dto = findFile(files, /Carts\/Requests\/CartRequests\.cs$/)!;
     expect(dto).toMatch(/string\? Total = null/);
     expect(dto).not.toMatch(/Total = 0\.00m/);
-    const ctrl = findFile(files, /Api\/CartsController\.cs$/)!;
+    const ctrl = findFile(files, /Controllers\/CartsController\.cs$/)!;
     expect(ctrl).toMatch(/request\.Total is null \? 0\.00m :/);
   });
 });

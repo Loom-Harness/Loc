@@ -15,6 +15,7 @@
 // ---------------------------------------------------------------------------
 
 import { describe, expect, it } from "vitest";
+import { dotnetFile } from "../../_helpers/dotnet-layout.js";
 import { generateSystemFiles } from "../../_helpers/generate.js";
 
 const ABSENCE_SRC = `
@@ -40,9 +41,10 @@ async function files(): Promise<Map<string, string>> {
 }
 
 function find(map: Map<string, string>, suffix: string): string {
-  const key = [...map.keys()].find((k) => k.endsWith(suffix));
-  if (!key) throw new Error(`no file ending ${suffix}; have:\n${[...map.keys()].join("\n")}`);
-  return map.get(key)!;
+  const text = dotnetFile(map, suffix);
+  if (text === undefined)
+    throw new Error(`no file ending ${suffix}; have:\n${[...map.keys()].join("\n")}`);
+  return text!;
 }
 
 describe("dotnet generator — single-row read absence 404 (RS-22/RS-27)", () => {

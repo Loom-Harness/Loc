@@ -552,7 +552,15 @@ UiName returns string:
     ID | 'web';
 
 UiMember:
-    UiApiParam | UiChannelParam | UiNotification | UiFunction | Page | Component | Store | Area | MenuBlock;
+    UiApiParam | UiChannelParam | UiNotification | UiFunction | Page | Component | Store | Area | MenuBlock | FrameClause;
+
+// The frame around every routed page below its scope: on a ui, the frame of
+// all its pages; on an area, the frame of the pages inside it, replacing the
+// inherited one.  The value is markup (`Frame { banner: …, nav: … }`) or the
+// bare name `none`, which removes the inherited frame.  The routed page fills
+// the frame's main region; pages never name a frame.
+FrameClause:
+    'frame' ':' value=Expression;
 
 // Shared client-side state container — a top-level `ui` member, sibling to
 // `page` / `component`.  Holds named `state {}` + named `action`s, reused
@@ -591,7 +599,7 @@ Area:
     '}';
 
 AreaMember:
-    Page | Area;
+    Page | Area | FrameClause;
 
 // ---- api declaration (system-level) ----------------------------
 //
@@ -2304,7 +2312,7 @@ SoftKeywordsExceptSort returns string:
       | 'design' | 'document' | 'domainService' | 'dotnet' | 'e2e' | 'elixir'
       | 'embedded' | 'enforcement' | 'entitles' | 'env' | 'ephemeral' | 'error' | 'event'
       | 'eventLog' | 'eventSourced' | 'every' | 'exists' | 'extern' | 'favicon' | 'feliz' | 'filter'
-      | 'flutter' | 'footer' | 'framework' | 'gateway' | 'gathers' | 'group' | 'header' | 'hosts' | 'httpStatus'
+      | 'flutter' | 'footer' | 'frame' | 'framework' | 'gateway' | 'gathers' | 'group' | 'header' | 'hosts' | 'httpStatus'
       | 'i18n' | 'immutable' | 'implements' | 'implies' | 'index' | 'inheritanceUsing' | 'instance'
       | 'internal' | 'isolationLevel' | 'issuer' | 'java' | 'join' | 'jwt' | 'key' | 'keyed'
       | 'keyPrefix' | 'kind' | 'label' | 'layout' | 'link' | 'literal' | 'loads' | 'local' | 'log'
@@ -2340,7 +2348,7 @@ SoftKeywordsExceptSort returns string:
 LooseName returns string:
     ID | CommonSoftKeywords
     // LooseName-only (soft here but not in every value position):
-    | 'await' | 'contains' | 'from' | 'id' | 'ignoring' | 'page';
+    | 'await' | 'contains' | 'from' | 'id' | 'ignoring' | 'notFound' | 'page';
 
 // A dotted page reference for `menu { link <Area>.<Page> }` — lets a menu link
 // disambiguate role-named scaffold pages (`List` / `New` / `Detail`) by their

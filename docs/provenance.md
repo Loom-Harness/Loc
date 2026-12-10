@@ -136,7 +136,7 @@ buffer + `drainProv` plumbing).
 
 The .NET backend emits the same runtime shape, in EF Core / CQRS terms:
 
-- `Domain/Common/ProvLineage.cs` — the `ProvLineage` / `ProvTarget` /
+- `Kernel/ProvLineage.cs` — the `ProvLineage` / `ProvTarget` /
   `ProvInput` records (System.Text.Json Web defaults, so the jsonb
   shape matches the Hono lineage) plus `ProvJson.Options`.
 - A co-located `public ProvLineage? <Field>Provenance { get; private

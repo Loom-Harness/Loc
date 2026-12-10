@@ -9,6 +9,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
+import { dotnetFile } from "../../_helpers/dotnet-layout.js";
 import { generateSystemFiles } from "../../_helpers/index.js";
 import { platformSource } from "../../fixtures/corpus/backends.js";
 
@@ -20,9 +21,9 @@ const EF = BASE.replace("platform: node", "platform: dotnet");
 const DAPPER = BASE.replace("platform: node", "platform: dotnet { persistence: dapper }");
 
 function file(files: Map<string, string>, suffix: string): string {
-  const hit = [...files.entries()].find(([k]) => k.endsWith(suffix));
-  if (!hit) throw new Error(`no generated file ending in ${suffix}`);
-  return hit[1];
+  const text = dotnetFile(files, suffix);
+  if (text === undefined) throw new Error(`no generated file ending in ${suffix}`);
+  return text!;
 }
 
 const CROSS_TENANT = (platform: string) => `system X {
@@ -52,7 +53,7 @@ const CROSS_TENANT = (platform: string) => `system X {
 const SCOPE = "(x.TenantId == RequestContext.Current!.CurrentUser!.OperatingOrg)";
 const FRAME_EQ = "__ambientOrigin?.Tenant == aggregate.TenantId";
 const FRAME_ENTER =
-  "EnterEventOrigin(new global::Api.Auth.EventOrigin(aggregate.TenantId, __ambientOrigin?.CausedBy))";
+  "EnterEventOrigin(new global::Api.Kernel.EventOrigin(aggregate.TenantId, __ambientOrigin?.CausedBy))";
 
 describe("dotnet (EF): a tenantOwned event-sourced stream carries and scopes its tenant", async () => {
   const files = await generateSystemFiles(EF);

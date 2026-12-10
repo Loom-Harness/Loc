@@ -50,14 +50,16 @@ function filled(v) {
 /**
  * The primitives the HEEx target renders: every registered primitive with a
  * shared renderer, plus the sub-primitives their parents render, less the ones
- * the capability table refuses on LiveView (`DataGrid`).  `uiCapability` is
- * `src/util/target-capabilities.ts`'s, passed in so the script and the test
- * can each import it from where they load the toolchain.
+ * the capability table refuses on LiveView (`DataGrid`) and the post-freeze
+ * primitives (`postFreeze`), which a frozen target refuses as a construct.
+ * `uiCapability` is `src/util/target-capabilities.ts`'s, passed in so the
+ * script and the test can each import it from where they load the toolchain.
  */
-export function heexRenderedPrimitives(registry, uiCapability) {
+export function heexRenderedPrimitives(registry, uiCapability, postFreeze = []) {
   const names = new Set();
   for (const [name, def] of Object.entries(registry)) {
     if (!def.tsx && def.group !== "sub") continue;
+    if (postFreeze.includes(name)) continue;
     if (uiCapability("phoenixLiveView", `primitive:${name}@body`)?.verdict === "refused") continue;
     names.add(name);
   }

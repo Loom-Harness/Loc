@@ -1,0 +1,64 @@
+// On an event-sourced aggregate `X.create(…)` runs the create action: it binds
+// to the action's parameters, and the action's emitted events are folded into
+// the new row.  `Account.create` takes `holder` and `opening`, which are not
+// fields; `apply(Opened)` turns them into `owner` and `balance`.
+//
+//   * `CreateAccount` — the scaffolded create handler, named arguments.
+//   * `OpenFor`       — a hand-written handler, positional arguments.
+system EventLogCreate {
+  subdomain Core {
+    context Accounts with scaffoldHandlers {
+      event Opened { account: Account id, owner: string, amount: int }
+      event Deposited { account: Account id, amount: int }
+      aggregate Account persistedAs: eventLog {
+        owner: string
+        balance: int
+        create(holder: string, opening: int) {
+          precondition opening >= 0
+          emit Opened { account: id, owner: holder, amount: opening }
+        }
+        operation deposit(amount: int) {
+          emit Deposited { account: id, amount: amount }
+        }
+        apply(e: Opened) { owner := e.owner  balance := e.amount }
+        apply(e: Deposited) { balance := balance + e.amount }
+      }
+      repository Accounts for Account
+      commandHandler OpenFor(holder: string): Account id {
+        let a = Account.create(holder, 7)
+        return a.id
+      }
+    }
+  }
+  api LedgerApi with scaffoldApi(of: Core) {
+    route POST "/open-for/{holder}" -> Accounts.OpenFor
+  }
+  storage pg { type: postgres }
+  resource accountsLog { for: Accounts, kind: eventLog, use: pg }
+  deployable d {
+    platform: __PLATFORM__
+    contexts: [Accounts]
+    dataSources: [accountsLog]
+    serves: LedgerApi
+    port: 4000
+  }
+
+  test e2e "a scaffolded create runs the create action, named by its parameters" against d {
+    let a = api.accounts.create({ holder: "alice", opening: 40 })
+    let read = api.accounts.getById(a)
+    expect(read.owner).toBe("alice")
+    expect(read.balance).toBe(40)
+    api.accounts.deposit(a, { amount: 2 })
+    expect(api.accounts.getById(a).balance).toBe(42)
+    expect(api.accounts.create({ holder: "bob", opening: -1 })).toThrow(422)
+    // The refused create appended nothing: one stream folds.
+    expect(api.accounts.all().length).toBe(1)
+  }
+
+  test e2e "a handler's positional create runs the create action" against d {
+    let b = api.accounts.openFor("carol")
+    let read = api.accounts.getById(b)
+    expect(read.owner).toBe("carol")
+    expect(read.balance).toBe(7)
+  }
+}

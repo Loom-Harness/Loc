@@ -23,6 +23,7 @@
 // never had the ordinal problem.
 
 import { describe, expect, it } from "vitest";
+import { dotnetFile } from "../../_helpers/dotnet-layout.js";
 import { generateSystemFiles } from "../../_helpers/generate.js";
 
 /** One enum-keyed criterion read and — as the scope guard — one STRING-keyed
@@ -62,7 +63,10 @@ system Shop {
 }`;
 
 const repoFor = async (): Promise<string> =>
-  (await generateSystemFiles(SOURCE)).get("api/Infrastructure/Repositories/OrderRepository.cs")!;
+  dotnetFile(
+    await generateSystemFiles(SOURCE),
+    "api/Infrastructure/Repositories/OrderRepository.cs",
+  )!;
 
 describe("Dapper binds an enum read parameter by name", () => {
   it("binds `.ToString()` for the enum param and the BARE name for the string param", async () => {

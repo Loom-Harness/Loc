@@ -38,6 +38,7 @@
 // action by the time this runs.
 
 import { describe, expect, it } from "vitest";
+import { dotnetPaths } from "../../_helpers/dotnet-layout.js";
 import { generateSystemFiles } from "../../_helpers/generate.js";
 
 const src = `
@@ -60,7 +61,7 @@ system S {
 
 async function file(suffix: string): Promise<string> {
   const all = await generateSystemFiles(src);
-  const key = [...all.keys()].find((k) => k.endsWith(suffix));
+  const key = dotnetPaths(all, suffix)[0];
   expect(key, `${suffix} not emitted`).toBeDefined();
   return all.get(key as string) as string;
 }

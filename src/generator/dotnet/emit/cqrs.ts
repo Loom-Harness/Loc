@@ -1,5 +1,6 @@
 import { plural } from "../../../util/naming.js";
 import { BCL_COLLIDING_TYPE_NAMES } from "../bcl-collision.js";
+import { ROLE_ROOT } from "../layout.js";
 
 // Mediator command/query records + their handler scaffolds.  Body is
 // pre-rendered upstream — we just splice it into the handler.
@@ -27,12 +28,12 @@ export function renderCommand(args: {
   // request/response emitters — the namespace is emitted for every project.
   return `// Auto-generated.
 using Mediator;
-using ${args.ns}.Domain.Ids;
-using ${args.ns}.Domain.ValueObjects;
-using ${args.ns}.Domain.Enums;
-using ${args.ns}.Domain.Common;
+using ${args.ns}.${ROLE_ROOT.Domain}.Ids;
+using ${args.ns}.${ROLE_ROOT.Domain}.ValueObjects;
+using ${args.ns}.${ROLE_ROOT.Domain}.Enums;
+using ${args.ns}.${ROLE_ROOT.Domain}.Common;
 ${extra}
-namespace ${args.ns}.Application.${plural(args.aggName)}.Commands;
+namespace ${args.ns}.${ROLE_ROOT.Application}.${plural(args.aggName)}.Commands;
 
 public sealed record ${args.commandName}(${args.commandParams}) : ${sig};
 `;
@@ -69,10 +70,10 @@ export function renderCommandHandler(args: {
   // the handler's own aggregate names its namespace again.
   const fixedUsings = new Set(
     [
-      "Domain.Common",
-      "Domain.Ids",
-      "Domain.ValueObjects",
-      "Domain.Enums",
+      `${ROLE_ROOT.Domain}.Common`,
+      `${ROLE_ROOT.Domain}.Ids`,
+      `${ROLE_ROOT.Domain}.ValueObjects`,
+      `${ROLE_ROOT.Domain}.Enums`,
       `Domain.${plural(args.aggName)}`,
     ].map((n) => `${args.ns}.${n}`),
   );
@@ -84,13 +85,13 @@ export function renderCommandHandler(args: {
 using System.Threading;
 using System.Threading.Tasks;
 using Mediator;
-using ${args.ns}.Domain.${plural(args.aggName)};
-${BCL_COLLIDING_TYPE_NAMES.has(args.aggName) ? `using ${args.aggName} = ${args.ns}.Domain.${plural(args.aggName)}.${args.aggName};\n` : ""}using ${args.ns}.Domain.Common;
-using ${args.ns}.Domain.Ids;
-using ${args.ns}.Domain.ValueObjects;
-using ${args.ns}.Domain.Enums;
+using ${args.ns}.${ROLE_ROOT.Domain}.${plural(args.aggName)};
+${BCL_COLLIDING_TYPE_NAMES.has(args.aggName) ? `using ${args.aggName} = ${args.ns}.${ROLE_ROOT.Domain}.${plural(args.aggName)}.${args.aggName};\n` : ""}using ${args.ns}.${ROLE_ROOT.Domain}.Common;
+using ${args.ns}.${ROLE_ROOT.Domain}.Ids;
+using ${args.ns}.${ROLE_ROOT.Domain}.ValueObjects;
+using ${args.ns}.${ROLE_ROOT.Domain}.Enums;
 ${extraUsings ? extraUsings + "\n" : ""}
-namespace ${args.ns}.Application.${plural(args.aggName)}.Commands;
+namespace ${args.ns}.${ROLE_ROOT.Application}.${plural(args.aggName)}.Commands;
 
 public sealed class ${args.handlerName} : ICommandHandler<${args.commandName}, ${ret}>
 {
@@ -119,11 +120,11 @@ export function renderQuery(args: {
   const extra = (args.extraUsings ?? []).map((u) => `using ${u};`).join("\n");
   return `// Auto-generated.
 using Mediator;
-using ${args.ns}.Domain.Ids;
-using ${args.ns}.Domain.Enums;
-using ${args.ns}.Application.${plural(args.aggName)}.Responses;
+using ${args.ns}.${ROLE_ROOT.Domain}.Ids;
+using ${args.ns}.${ROLE_ROOT.Domain}.Enums;
+using ${args.ns}.${ROLE_ROOT.Application}.${plural(args.aggName)}.Responses;
 ${extra ? extra + "\n" : ""}
-namespace ${args.ns}.Application.${plural(args.aggName)}.Queries;
+namespace ${args.ns}.${ROLE_ROOT.Application}.${plural(args.aggName)}.Queries;
 
 public sealed record ${args.queryName}(${args.queryParams}) : IQuery<${args.returnType}>;
 `;
@@ -160,9 +161,9 @@ export function renderQueryHandler(args: {
   // the handler's own aggregate names its namespace again.
   const fixedUsings = new Set(
     [
-      "Domain.Ids",
-      "Domain.ValueObjects",
-      "Domain.Enums",
+      `${ROLE_ROOT.Domain}.Ids`,
+      `${ROLE_ROOT.Domain}.ValueObjects`,
+      `${ROLE_ROOT.Domain}.Enums`,
       `Domain.${plural(args.aggName)}`,
       `Application.${plural(args.aggName)}.Responses`,
     ].map((n) => `${args.ns}.${n}`),
@@ -176,13 +177,13 @@ using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using Mediator;
-using ${args.ns}.Domain.${plural(args.aggName)};
-${BCL_COLLIDING_TYPE_NAMES.has(args.aggName) ? `using ${args.aggName} = ${args.ns}.Domain.${plural(args.aggName)}.${args.aggName};\n` : ""}using ${args.ns}.Domain.Ids;
-using ${args.ns}.Domain.ValueObjects;
-using ${args.ns}.Domain.Enums;
-using ${args.ns}.Application.${plural(args.aggName)}.Responses;
+using ${args.ns}.${ROLE_ROOT.Domain}.${plural(args.aggName)};
+${BCL_COLLIDING_TYPE_NAMES.has(args.aggName) ? `using ${args.aggName} = ${args.ns}.${ROLE_ROOT.Domain}.${plural(args.aggName)}.${args.aggName};\n` : ""}using ${args.ns}.${ROLE_ROOT.Domain}.Ids;
+using ${args.ns}.${ROLE_ROOT.Domain}.ValueObjects;
+using ${args.ns}.${ROLE_ROOT.Domain}.Enums;
+using ${args.ns}.${ROLE_ROOT.Application}.${plural(args.aggName)}.Responses;
 ${extraUsings ? extraUsings + "\n" : ""}
-namespace ${args.ns}.Application.${plural(args.aggName)}.Queries;
+namespace ${args.ns}.${ROLE_ROOT.Application}.${plural(args.aggName)}.Queries;
 
 public sealed class ${args.handlerName} : IQueryHandler<${args.queryName}, ${args.returnType}>
 {

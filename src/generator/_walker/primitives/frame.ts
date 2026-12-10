@@ -1,0 +1,129 @@
+// ---------------------------------------------------------------------------
+// The frame and its menus — `Frame`, `Nav`, `NavSection`, `NavLink`.
+//
+//   frame: Frame { banner: { start: …, center?: …, end?: … },
+//                  nav?: …, aside?: …, footer?: …, loading?: …, notFound?: … }
+//   Nav { label?: "…", <NavSection | NavLink>… }
+//   NavSection { "Label", <NavLink>… }
+//   NavLink { Page(), label?: "…" }
+//
+// The decisions every target shares live here: which regions exist, that the
+// routed page fills the main region inside the generated crash boundary (so a
+// crashing page leaves the frame standing), that `loading:` is what the main
+// region shows while a page's code loads, a `NavLink`'s route (resolved in
+// lowering from the typed page link) and its active rule — a prefix match, an
+// exact match for `/`.  The pack decides only the markup.  `notFound:` is the
+// frame's not-found route, which the generator mounts beside the page routes.
+// `Frame` renders only as a `frame:` value (`loom.frame-misplaced`), so its
+// markup always lands in the app shell.
+// ---------------------------------------------------------------------------
+
+import type { ExprIR } from "../../../ir/types/loom-ir.js";
+import { localizedNamedValue, localizedShellChromeValue, localizedText } from "../i18n-emit.js";
+import { renderPrimitive } from "../render-primitive.js";
+import { namedArgValue, positionalArgs } from "../shared/args.js";
+import type { WalkContext } from "../walker-core.js";
+import { navArgValue, navAttrFragment, testidAttr, walk } from "../walker-core.js";
+
+/** One field of `banner: { start: …, end: … }`. */
+function bannerField(banner: ExprIR | undefined, name: string): ExprIR | undefined {
+  return banner?.kind === "object" ? banner.fields.find((f) => f.name === name)?.value : undefined;
+}
+
+function region(e: ExprIR | undefined, ctx: WalkContext, depth: number): string {
+  return e ? walk(e, ctx, depth + 1, "value") : "";
+}
+
+export function emitFrame(
+  call: ExprIR & { kind: "call" },
+  ctx: WalkContext,
+  depth: number,
+): string {
+  const banner = namedArgValue(call, "banner");
+  const regions = {
+    bannerStart: region(bannerField(banner, "start"), ctx, depth),
+    bannerCenter: region(bannerField(banner, "center"), ctx, depth),
+    bannerEnd: region(bannerField(banner, "end"), ctx, depth),
+    nav: region(namedArgValue(call, "nav"), ctx, depth),
+    aside: region(namedArgValue(call, "aside"), ctx, depth),
+    footer: region(namedArgValue(call, "footer"), ctx, depth),
+    loading: region(namedArgValue(call, "loading"), ctx, depth),
+  };
+  return renderPrimitive(ctx, "primitive-frame", {
+    ...regions,
+    hasBanner: banner !== undefined,
+    hasBannerCenter: regions.bannerCenter !== "",
+    hasBannerEnd: regions.bannerEnd !== "",
+    hasNav: regions.nav !== "",
+    hasAside: regions.aside !== "",
+    hasFooter: regions.footer !== "",
+    hasLoading: regions.loading !== "",
+    skipLabel: localizedShellChromeValue(ctx, "skipToContent"),
+    toggleNavLabel: localizedShellChromeValue(ctx, "toggleNavigation"),
+    indent: "  ".repeat(depth + 1),
+    closeIndent: "  ".repeat(depth),
+  });
+}
+
+function children(items: readonly ExprIR[], ctx: WalkContext, depth: number): string {
+  const indent = "  ".repeat(depth + 1);
+  return items
+    .map((c) => walk(c, ctx, depth + 1, "children"))
+    .join(`${ctx.target.interChildSeparator ?? ""}\n${indent}`);
+}
+
+export function emitNav(call: ExprIR & { kind: "call" }, ctx: WalkContext, depth: number): string {
+  return renderPrimitive(ctx, "primitive-nav", {
+    childrenJsx: children(positionalArgs(call), ctx, depth),
+    // The landmark's accessible name: the author's `label:`, else the chrome
+    // "Primary navigation".
+    ariaLabelExpr:
+      localizedNamedValue(call, ctx, "navAria", "label") ??
+      localizedShellChromeValue(ctx, "primaryNav"),
+    testidAttr: testidAttr(call, ctx),
+    indent: "  ".repeat(depth + 1),
+    closeIndent: "  ".repeat(depth),
+  });
+}
+
+export function emitNavSection(
+  call: ExprIR & { kind: "call" },
+  ctx: WalkContext,
+  depth: number,
+): string {
+  const [, ...links] = positionalArgs(call);
+  return renderPrimitive(ctx, "primitive-nav-section", {
+    label: localizedText(call, ctx, "navSection", '""'),
+    childrenJsx: children(links, ctx, depth),
+    testidAttr: testidAttr(call, ctx),
+    indent: "  ".repeat(depth + 1),
+    closeIndent: "  ".repeat(depth),
+  });
+}
+
+export function emitNavLink(
+  call: ExprIR & { kind: "call" },
+  ctx: WalkContext,
+  depth: number,
+): string {
+  void depth;
+  // The positional is the typed page link, lowered to the page's route.
+  const target = positionalArgs(call)[0];
+  const nav =
+    target?.kind === "literal" && target.lit === "string"
+      ? {
+          expr: ctx.target.exprLiteral("string", target.value),
+          dynamic: false,
+          literal: target.value,
+        }
+      : navArgValue(call, "to", ctx);
+  return renderPrimitive(ctx, "primitive-nav-link", {
+    navAttr: (name: unknown) => navAttrFragment(nav, ctx, String(name)),
+    // `/` is active only on itself; every other link also on the pages below it.
+    exact: nav?.literal === "/",
+    // Lowering fills `label:` from the page's constant title when the author
+    // wrote none, and the validator refuses a link left with neither.
+    label: localizedNamedValue(call, ctx, "navLink", "label") ?? '""',
+    testidAttr: testidAttr(call, ctx),
+  });
+}

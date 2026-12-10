@@ -6,6 +6,7 @@
 // branches), like the sibling for-each arm.
 
 import { describe, expect, it } from "vitest";
+import { dotnetFile } from "../../_helpers/dotnet-layout.js";
 import { generateSystemFiles } from "../../_helpers/generate.js";
 
 const SYS = (workflow: string): string => `
@@ -37,9 +38,9 @@ system S {
 
 async function handler(workflow: string): Promise<string> {
   const files = await generateSystemFiles(SYS(workflow));
-  const key = [...files.keys()].find((k) => k.endsWith("Application/Workflows/WHandler.cs"));
-  if (!key) throw new Error(`no WHandler.cs; have:\n${[...files.keys()].join("\n")}`);
-  return files.get(key)!;
+  const text = dotnetFile(files, "Application/Workflows/WHandler.cs");
+  if (text === undefined) throw new Error(`no WHandler.cs; have:\n${[...files.keys()].join("\n")}`);
+  return text!;
 }
 
 describe(".NET workflow handler — repository call sites", () => {

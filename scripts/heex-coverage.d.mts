@@ -18,6 +18,7 @@ type PrimitiveTable = Record<string, { group?: string; tsx?: (...args: never[]) 
 export declare function heexRenderedPrimitives(
   registry: PrimitiveTable,
   uiCapability: (framework: string, construct: never) => { verdict: string } | undefined,
+  postFreeze?: readonly string[],
 ): Set<string>;
 
 export declare function installHeexCoverage(

@@ -40,6 +40,7 @@ import { lines } from "../../../util/code-builder.js";
 import { plural } from "../../../util/naming.js";
 import { DOMAIN_NAMES } from "../../_symbols/plan.js";
 import { CS_NAME } from "../cs-symbols.js";
+import { ROLE_ROOT } from "../layout.js";
 import {
   claimGuidHelperLines,
   collectFilterPrincipalRefs,
@@ -122,8 +123,8 @@ export function renderDapperTphBaseReaderImpl(
   const delegateField = (s: ConcreteShape): string => `_${N.stem(s.agg.name)}Repo`;
   const usings = [
     ...new Set([
-      `using ${ns}.Domain.${plural(base.name)};`,
-      ...concretes.map((c) => `using ${ns}.Domain.${plural(c.name)};`),
+      `using ${ns}.${ROLE_ROOT.Domain}.${plural(base.name)};`,
+      ...concretes.map((c) => `using ${ns}.${ROLE_ROOT.Domain}.${plural(c.name)};`),
     ]),
   ].sort();
 
@@ -172,12 +173,12 @@ export function renderDapperTphBaseReaderImpl(
     "using Dapper;",
     "using Npgsql;",
     ...usings,
-    `using ${ns}.Domain.Ids;`,
-    `using ${ns}.Domain.Enums;`,
-    `using ${ns}.Domain.ValueObjects;`,
-    `using ${ns}.Domain.Common;`,
+    `using ${ns}.${ROLE_ROOT.Domain}.Ids;`,
+    `using ${ns}.${ROLE_ROOT.Domain}.Enums;`,
+    `using ${ns}.${ROLE_ROOT.Domain}.ValueObjects;`,
+    `using ${ns}.${ROLE_ROOT.Domain}.Common;`,
     "",
-    `namespace ${ns}.Infrastructure.Repositories;`,
+    `namespace ${ns}.${ROLE_ROOT.Infrastructure}.Repositories;`,
     "",
     `public sealed class ${base.name}Repository : I${base.name}Repository`,
     "{",

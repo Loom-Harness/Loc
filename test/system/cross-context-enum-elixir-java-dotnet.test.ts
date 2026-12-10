@@ -17,6 +17,7 @@
 // placement emits.
 
 import { describe, expect, it } from "vitest";
+import { dotnetPaths } from "../_helpers/dotnet-layout.js";
 import { generateSystemFiles } from "../_helpers/generate.js";
 import { platformSource } from "../fixtures/corpus/backends.js";
 
@@ -62,7 +63,7 @@ system R {
 `;
 
 function bySuffix(files: Map<string, string>, suffix: string): string {
-  const key = [...files.keys()].find((k) => k.endsWith(suffix));
+  const key = dotnetPaths(files, suffix)[0];
   if (!key) throw new Error(`no generated file ending in ${suffix}`);
   return files.get(key)!;
 }
@@ -101,10 +102,10 @@ describe("a sibling-context enum resolves on elixir / java / .NET (claims D1)", 
   it(".NET: the unit tests and the seed qualify the bare value and import the enum namespace", async () => {
     const files = await generateSystemFiles(src("dotnet"));
     const tests = bySuffix(files, "/ClmTests.cs");
-    expect(tests).toContain("using Api.Domain.Enums;");
+    expect(tests).toContain("using Api.A.Contracts;");
     expect(tests).toContain("Clm.Create(kind: Kind.Fire");
     const seed = bySuffix(files, "Infrastructure/Persistence/Seed.cs");
-    expect(seed).toContain("using Api.Domain.Enums;");
+    expect(seed).toContain("using Api.A.Contracts;");
     expect(seed).toContain("Clm.Create(kind: Kind.Theft");
   });
 });

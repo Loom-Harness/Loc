@@ -43,7 +43,7 @@ export { type IcuMessage, icuFromConcat, literalString };
 
 import { contentHash } from "../../util/content-hash.js";
 import { USER_VISIBLE_SLOTS } from "../../util/user-visible-slots.js";
-import { layoutKeyPrefix } from "../_frontend/layout-key.js";
+import { frameKeyPrefix, layoutKeyPrefix } from "../_frontend/layout-key.js";
 import { chromeEntriesFor } from "./i18n-chrome.js";
 import { namedArgValue, positionalArgs } from "./shared/args.js";
 
@@ -314,6 +314,10 @@ export function collectUiMessages(ui: UiIR, layouts: readonly LayoutIR[] = []): 
 
   // The slots of every named layout a page of this ui selects, keyed under
   // `<Ui>.layout.<Layout>` — what the frontends' layout emitters look up.
+  // The markup of every `frame:`, keyed under `<Ui>.frame[.<area>]`.
+  for (const frame of ui.frames ?? []) {
+    collectBody(frame.markup, frameKeyPrefix(ui, frame), out);
+  }
   for (const layout of layoutsSelectedBy(ui, layouts)) {
     const prefix = layoutKeyPrefix(ui, layout);
     collectBody(layout.header, prefix, out);

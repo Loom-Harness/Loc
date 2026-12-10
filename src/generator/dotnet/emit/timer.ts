@@ -28,6 +28,7 @@ import { RUNTIME_TABLES } from "../../../util/runtime-tables.js";
 import { timerClaimSql, timerPollMs } from "../../../util/timer.js";
 import { renderDotnetLogCall, renderDotnetLogCallWithException } from "../../_obs/render-dotnet.js";
 import { CS, CS_NAME } from "../cs-symbols.js";
+import { ROLE_ROOT } from "../layout.js";
 
 /** The `cron:` timers of a set — run on Hangfire. */
 export function cronTimers(timers: readonly TimerSourceIR[]): TimerSourceIR[] {
@@ -281,12 +282,12 @@ using System.Threading.Tasks;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
-using ${ns}.Domain.Common;
-using ${ns}.Domain.Events;
-using ${ns}.Domain.Ids;
-using ${ns}.Infrastructure.Persistence;
+using ${ns}.${ROLE_ROOT.Domain}.Common;
+using ${ns}.${ROLE_ROOT.Domain}.Events;
+using ${ns}.${ROLE_ROOT.Domain}.Ids;
+using ${ns}.${ROLE_ROOT.Infrastructure}.Persistence;
 
-namespace ${ns}.Infrastructure.Scheduling;
+namespace ${ns}.${ROLE_ROOT.Infrastructure}.Scheduling;
 
 ${[jobs, services].filter(Boolean).join("\n\n")}
 `;
@@ -297,7 +298,7 @@ ${[jobs, services].filter(Boolean).join("\n\n")}
  *  not hosted services. */
 export function timerServiceFqns(timers: readonly TimerSourceIR[], ns: string): string[] {
   return everyTimers(timers).map(
-    (ts) => `${ns}.Infrastructure.Scheduling.${upperFirst(ts.name)}TimerService`,
+    (ts) => `${ns}.${ROLE_ROOT.Infrastructure}.Scheduling.${upperFirst(ts.name)}TimerService`,
   );
 }
 
@@ -305,7 +306,8 @@ export function timerServiceFqns(timers: readonly TimerSourceIR[], ns: string): 
  *  resolves each job from DI per execution). */
 export function hangfireJobDiRegistrations(timers: readonly TimerSourceIR[], ns: string): string[] {
   return cronTimers(timers).map(
-    (ts) => `builder.Services.AddScoped<${ns}.Infrastructure.Scheduling.${jobClass(ts)}>();`,
+    (ts) =>
+      `builder.Services.AddScoped<${ns}.${ROLE_ROOT.Infrastructure}.Scheduling.${jobClass(ts)}>();`,
   );
 }
 
@@ -319,7 +321,7 @@ export function hangfireRecurringRegistrations(
   ns: string,
 ): string[] {
   return cronTimers(timers).map((ts) => {
-    const fqn = `${ns}.Infrastructure.Scheduling.${jobClass(ts)}`;
+    const fqn = `${ns}.${ROLE_ROOT.Infrastructure}.Scheduling.${jobClass(ts)}`;
     const cron = (ts.cadence as { cron: string }).cron;
     return `    recurring.AddOrUpdate<${fqn}>(${JSON.stringify(jobId(ts))}, job => job.ExecuteAsync(), ${JSON.stringify(
       cron,

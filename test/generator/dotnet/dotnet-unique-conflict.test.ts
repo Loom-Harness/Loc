@@ -7,6 +7,7 @@
 // ---------------------------------------------------------------------------
 
 import { describe, expect, it } from "vitest";
+import { dotnetFile } from "../../_helpers/dotnet-layout.js";
 import { generateSystemFiles } from "../../_helpers/generate.js";
 
 const SRC = `
@@ -36,7 +37,7 @@ system Directory {
 
 describe(".NET generator — unique breach maps to 409", () => {
   it("DomainExceptionFilter maps a Postgres 23505 unique_violation to 409 Conflict", async () => {
-    const filter = (await generateSystemFiles(SRC)).get("api/Api/DomainExceptionFilter.cs")!;
+    const filter = dotnetFile(await generateSystemFiles(SRC), "api/Api/DomainExceptionFilter.cs")!;
     expect(filter, "DomainExceptionFilter.cs missing").toBeTruthy();
 
     // Bare Npgsql (Dapper path) + EF-wrapped DbUpdateException (EF path).

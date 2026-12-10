@@ -156,20 +156,24 @@ describe.skipIf(!RUN)(
       // Hoisted so the audience row can boot a SECOND instance of the same
       // build with one env var changed (CR1-b / P0-4) — env is fixed at boot.
       startBackend = (port, extraEnv) =>
-        spawn("dotnet", ["run", "--no-restore", "--no-launch-profile"], {
-          cwd: apiDir,
-          env: {
-            ...process.env,
-            PORT: String(port),
-            ASPNETCORE_URLS: `http://127.0.0.1:${port}`,
-            ConnectionStrings__Default: `Host=127.0.0.1;Port=${pgPort};Database=api;Username=postgres;Password=postgres`,
-            OIDC_ISSUER: `${kcBase}/realms/helpdesk`,
-            OIDC_CLIENT_ID: "helpdesk-app",
-            ...extraEnv,
+        spawn(
+          "dotnet",
+          ["run", "--project", "Host/Host.csproj", "--no-restore", "--no-launch-profile"],
+          {
+            cwd: apiDir,
+            env: {
+              ...process.env,
+              PORT: String(port),
+              ASPNETCORE_URLS: `http://127.0.0.1:${port}`,
+              ConnectionStrings__Default: `Host=127.0.0.1;Port=${pgPort};Database=api;Username=postgres;Password=postgres`,
+              OIDC_ISSUER: `${kcBase}/realms/helpdesk`,
+              OIDC_CLIENT_ID: "helpdesk-app",
+              ...extraEnv,
+            },
+            stdio: ["ignore", "pipe", "pipe"],
+            detached: true,
           },
-          stdio: ["ignore", "pipe", "pipe"],
-          detached: true,
-        });
+        );
       backend = startBackend(apiPort, {});
       backend.stdout?.on("data", (d: Buffer) => {
         backendLog += d.toString();

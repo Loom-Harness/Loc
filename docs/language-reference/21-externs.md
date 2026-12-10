@@ -64,7 +64,7 @@ export class Order extends OrderBase {
 A missing override is a `tsc` error (the base method is `abstract`); an unfilled one throws at runtime.
 == dotnet
 ```csharp
-// Domain/Orders/Order.cs — sealed PARTIAL; the hook is an extended partial method
+// <Context>/Domain/Orders/Order.cs — sealed PARTIAL; the hook is an extended partial method
 public sealed partial class Order
 {
     public void Confirm()
@@ -79,11 +79,11 @@ public sealed partial class Order
 }
 ```
 ```csharp
-// Domain/Orders/Order.Extern.cs — yours; a MEMBER of Order → private state reachable
+// <Context>/Domain/Orders/Order.Extern.cs — yours; a MEMBER of Order → private state reachable
 public sealed partial class Order
 {
     private partial void ConfirmCore()
-        => throw new NotImplementedException("extern operation 'confirm' on Order is not implemented — fill in this partial (Domain/Orders/Order.Extern.cs)");
+        => throw new NotImplementedException("extern operation 'confirm' on Order is not implemented — fill in this partial (<Context>/Domain/Orders/Order.Extern.cs)");
     private partial void FlagCore(int score)
         => throw new NotImplementedException("…");
 }
@@ -215,12 +215,12 @@ return httpCtx.json(result as unknown, 200);
 ```
 == dotnet
 ```csharp
-// Application/Handlers/GetQuoteExternHandler.cs — yours; Scrutor registers [ExternHandler] impls
+// <Context>/Application/Handlers/GetQuoteExternHandler.cs — yours; Scrutor registers [ExternHandler] impls
 [ExternHandler]
 public sealed class GetQuoteExternHandler : IGetQuoteHandler
 {
     public ValueTask<string> Handle(string sku, CancellationToken cancellationToken)
-        => throw new NotImplementedException("extern queryHandler 'GetQuote' is not implemented — fill in Application/Handlers/GetQuoteExternHandler.cs");
+        => throw new NotImplementedException("extern queryHandler 'GetQuote' is not implemented — fill in <Context>/Application/Handlers/GetQuoteExternHandler.cs");
 }
 ```
 == java

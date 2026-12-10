@@ -65,7 +65,7 @@ order_total: numeric("order_total", { precision: 19, scale: 4 }).notNull(),
 ```
 == dotnet
 ```csharp
-// Domain/Orders/Order.cs — upperFirst: first char only, underscore kept
+// <Context>/Domain/Orders/Order.cs — upperFirst: first char only, underscore kept
 public static Order Create(decimal order_total, Currency currency)
 {
     e.Order_total = order_total;   // property is PascalCase-of-first-char
@@ -73,7 +73,7 @@ public static Order Create(decimal order_total, Currency currency)
 }
 ```
 ```csharp
-// Application/Orders/Responses/OrderResponses.cs — wire record property
+// <Context>/Application/Orders/Responses/OrderResponses.cs — wire record property
 public sealed record OrderResponse(
     [property: Required] Guid Id,
     [property: Required] string Order_total,
@@ -146,7 +146,7 @@ export const regionValues = ["EU", "US", "UK"] as const;
 ```
 == dotnet
 ```csharp
-// Domain/Enums/Region.cs — emitted as a real CLR enum, members verbatim
+// <Context>/Domain/Enums/Region.cs — emitted as a real CLR enum, members verbatim
 public enum Region
 {
     EU,
@@ -211,7 +211,7 @@ ui Web {
 }
 ```
 
-The `CommonSoftKeywords` set today (soft in **every** value position, hard only in its own rule): `abstract`, `action`, `against`, `aggregate`, `aggregates`, `allow`, `angular`, `api`, `app`, `apps`, `area`, `asc`, `at`, `audience`, `audited`, `auth`, `bind`, `body`, `broadcast`, `by`, `cache`, `can`, `canonical`, `capability`, `carries`, `channel`, `channels`, `channelSource`, `check`, `claims`, `clientId`, `clientSecret`, `command`, `commandHandler`, `component`, `config`, `connection`, `context`, `contexts`, `cookie`, `covers`, `criterion`, `cron`, `crossTenant`, `dataSources`, `date`, `delivery`, `deny`, `denyByDefault`, `deployable`, `desc`, `description`, `design`, `document`, `domainService`, `dotnet`, `e2e`, `elixir`, `embedded`, `enforcement`, `entitles`, `enum`, `env`, `ephemeral`, `error`, `event`, `eventLog`, `eventSourced`, `every`, `exists`, `extends`, `extern`, `favicon`, `feliz`, `filter`, `final`, `flutter`, `footer`, `framework`, `gateway`, `gathers`, `group`, `header`, `hosts`, `httpStatus`, `i18n`, `immutable`, `implements`, `implies`, `import`, `index`, `inheritanceUsing`, `instance`, `internal`, `isolationLevel`, `issuer`, `java`, `join`, `jwt`, `key`, `keyed`, `keyPrefix`, `kind`, `label`, `layout`, `link`, `literal`, `loads`, `local`, `log`, `mailer`, `main`, `managed`, `mask`, `menu`, `migration`, `mock`, `modules`, `money`, `node`, `objectStore`, `of`, `ogImage`, `oidc`, `onCreate`, `onDelete`, `onUpdate`, `opt`, `or`, `overlap`, `own`, `ownTable`, `paged`, `parent`, `payload`, `permissions`, `persistedAs`, `persistence`, `phoenixLiveView`, `platform`, `plural`, `policy`, `port`, `projection`, `provenanced`, `provider`, `published`, `python`, `query`, `queryHandler`, `queue`, `raw`, `react`, `readCommitted`, `readonly`, `readUncommitted`, `relational`, `repeatableRead`, `replica`, `repository`, `required`, `requirement`, `resource`, `response`, `retain`, `retention`, `retrieval`, `route`, `schema`, `scopes`, `secret`, `section`, `seed`, `select`, `send`, `sensitive`, `sensitivity`, `serializable`, `serves`, `service`, `sessions`, `share`, `shape`, `sharedTable`, `sidebar`, `slot`, `snapshot`, `solution`, `sort`, `source`, `sql`, `stamp`, `state`, `step`, `storage`, `store`, `subdomain`, `svelte`, `system`, `tablePrefix`, `targets`, `tenancy`, `tenant`, `testCase`, `theme`, `timerSource`, `title`, `token`, `transactional`, `ttl`, `type`, `ui`, `undo`, `urlStyle`, `use`, `user`, `valueobject`, `verifies`, `views`, `vue`, `web`, `work`, `workflow`, `workflows`, `write`. That list is pinned against the grammar by `test/language/parsing/reserved-field-name-widening.test.ts` (it had already drifted — `key` was missing). The grammar rules are the source of truth — `CommonSoftKeywords` plus the per-rule extras on `Property`, `LooseName`, `NameRefIdent`, `LValueIdent` and `MemberName` in `src/language/ddd.langium`.
+The `CommonSoftKeywords` set today (soft in **every** value position, hard only in its own rule): `abstract`, `action`, `against`, `aggregate`, `aggregates`, `allow`, `angular`, `api`, `app`, `apps`, `area`, `asc`, `at`, `audience`, `audited`, `auth`, `bind`, `body`, `broadcast`, `by`, `cache`, `can`, `canonical`, `capability`, `carries`, `channel`, `channels`, `channelSource`, `check`, `claims`, `clientId`, `clientSecret`, `command`, `commandHandler`, `component`, `config`, `connection`, `context`, `contexts`, `cookie`, `covers`, `criterion`, `cron`, `crossTenant`, `dataSources`, `date`, `delivery`, `deny`, `denyByDefault`, `deployable`, `desc`, `description`, `design`, `document`, `domainService`, `dotnet`, `e2e`, `elixir`, `embedded`, `enforcement`, `entitles`, `enum`, `env`, `ephemeral`, `error`, `event`, `eventLog`, `eventSourced`, `every`, `exists`, `extends`, `extern`, `favicon`, `feliz`, `filter`, `final`, `flutter`, `footer`, `frame`, `framework`, `gateway`, `gathers`, `group`, `header`, `hosts`, `httpStatus`, `i18n`, `immutable`, `implements`, `implies`, `import`, `index`, `inheritanceUsing`, `instance`, `internal`, `isolationLevel`, `issuer`, `java`, `join`, `jwt`, `key`, `keyed`, `keyPrefix`, `kind`, `label`, `layout`, `link`, `literal`, `loads`, `local`, `log`, `mailer`, `main`, `managed`, `mask`, `menu`, `migration`, `mock`, `modules`, `money`, `node`, `objectStore`, `of`, `ogImage`, `oidc`, `onCreate`, `onDelete`, `onUpdate`, `opt`, `or`, `overlap`, `own`, `ownTable`, `paged`, `parent`, `payload`, `permissions`, `persistedAs`, `persistence`, `phoenixLiveView`, `platform`, `plural`, `policy`, `port`, `projection`, `provenanced`, `provider`, `published`, `python`, `query`, `queryHandler`, `queue`, `raw`, `react`, `readCommitted`, `readonly`, `readUncommitted`, `relational`, `repeatableRead`, `replica`, `repository`, `required`, `requirement`, `resource`, `response`, `retain`, `retention`, `retrieval`, `route`, `schema`, `scopes`, `secret`, `section`, `seed`, `select`, `send`, `sensitive`, `sensitivity`, `serializable`, `serves`, `service`, `sessions`, `share`, `shape`, `sharedTable`, `sidebar`, `slot`, `snapshot`, `solution`, `sort`, `source`, `sql`, `stamp`, `state`, `step`, `storage`, `store`, `subdomain`, `svelte`, `system`, `tablePrefix`, `targets`, `tenancy`, `tenant`, `testCase`, `theme`, `timerSource`, `title`, `token`, `transactional`, `ttl`, `type`, `ui`, `undo`, `urlStyle`, `use`, `user`, `valueobject`, `verifies`, `views`, `vue`, `web`, `work`, `workflow`, `workflows`, `write`. That list is pinned against the grammar by `test/language/parsing/reserved-field-name-widening.test.ts` (it had already drifted — `key` was missing). The grammar rules are the source of truth — `CommonSoftKeywords` plus the per-rule extras on `Property`, `LooseName`, `NameRefIdent`, `LValueIdent` and `MemberName` in `src/language/ddd.langium`.
 
 No generated tab: soft-keyword admission is a parse-time concern; the resulting field/enum/declaration emits exactly as its non-keyword-named sibling would.
 

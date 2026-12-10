@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { dotnetFile, dotnetHas } from "../_helpers/dotnet-layout.js";
 import { generateSystemFiles } from "../_helpers/generate.js";
 
 // ---------------------------------------------------------------------------
@@ -58,7 +59,7 @@ const BACKEND_ONLY_SOURCE = `system BackendOnly {
 describe("fullstack dotnet — emits an embedded SPA alongside the API", () => {
   it("generates ClientApp/ next to Program.cs when 'ui:' is declared", async () => {
     const files = await generateSystemFiles(FULLSTACK_SOURCE);
-    expect(files.has("app/Program.cs")).toBe(true);
+    expect(dotnetHas(files, "app/Program.cs")).toBe(true);
     expect(files.has("app/ClientApp/src/main.tsx")).toBe(true);
     expect(files.has("app/ClientApp/package.json")).toBe(true);
     expect(files.has("app/ClientApp/vite.config.ts")).toBe(true);
@@ -67,7 +68,7 @@ describe("fullstack dotnet — emits an embedded SPA alongside the API", () => {
 
   it("wires UseStaticFiles + MapFallbackToFile in Program.cs", async () => {
     const files = await generateSystemFiles(FULLSTACK_SOURCE);
-    const program = files.get("app/Program.cs")!;
+    const program = dotnetFile(files, "app/Program.cs")!;
     expect(program).toMatch(/app\.UseDefaultFiles\(\);/);
     expect(program).toMatch(/app\.UseStaticFiles\(\);/);
     expect(program).toMatch(/app\.MapFallbackToFile\("index\.html"\);/);
@@ -75,7 +76,7 @@ describe("fullstack dotnet — emits an embedded SPA alongside the API", () => {
 
   it("prefixes controller routes with /api/ to disambiguate from SPA routes", async () => {
     const files = await generateSystemFiles(FULLSTACK_SOURCE);
-    const controller = files.get("app/Api/OrdersController.cs")!;
+    const controller = dotnetFile(files, "app/Api/OrdersController.cs")!;
     expect(controller).toMatch(/\[Route\("api\/orders"\)\]/);
   });
 
@@ -111,14 +112,14 @@ describe("fullstack dotnet — backend-only mode stays untouched", () => {
 
   it("does NOT inject the SPA static-files block into Program.cs", async () => {
     const files = await generateSystemFiles(BACKEND_ONLY_SOURCE);
-    const program = files.get("app/Program.cs")!;
+    const program = dotnetFile(files, "app/Program.cs")!;
     expect(program).not.toMatch(/UseStaticFiles/);
     expect(program).not.toMatch(/MapFallbackToFile/);
   });
 
   it("serves controller routes under /api (uniform with every backend)", async () => {
     const files = await generateSystemFiles(BACKEND_ONLY_SOURCE);
-    const controller = files.get("app/Api/OrdersController.cs")!;
+    const controller = dotnetFile(files, "app/Api/OrdersController.cs")!;
     expect(controller).toMatch(/\[Route\("api\/orders"\)\]/);
   });
 

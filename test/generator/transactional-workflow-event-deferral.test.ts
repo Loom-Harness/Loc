@@ -20,6 +20,7 @@
 // commits.
 
 import { describe, expect, it } from "vitest";
+import { dotnetPaths } from "../_helpers/dotnet-layout.js";
 import { generateSystemFiles } from "../_helpers/index.js";
 import { platformSource } from "../fixtures/corpus/backends.js";
 
@@ -59,7 +60,8 @@ const source = (platform: string, transactional: boolean): string => `system R {
 }`;
 
 const fileEnding = (files: Map<string, string>, suffix: string): string => {
-  const hit = [...files.entries()].find(([p]) => p.endsWith(suffix));
+  const hitPath = dotnetPaths(files, suffix)[0];
+  const hit = hitPath === undefined ? undefined : ([hitPath, files.get(hitPath)!] as const);
   expect(hit, `no ${suffix} emitted`).toBeDefined();
   return hit![1];
 };

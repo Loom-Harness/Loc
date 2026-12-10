@@ -55,7 +55,7 @@ EF Core **named query filters** — one `HasQueryFilter("<Name>", …)` per filt
 ```csharp
 // Infrastructure/Persistence/AppDbContext.cs
 modelBuilder.Entity<Order>().HasQueryFilter("TenantIdFilter", x => x.TenantId == _currentUser.User.TenantId);
-// Infrastructure/Persistence/Configurations/ItemConfiguration.cs (non-principal, softDeletable)
+// <Context>/Infrastructure/Configurations/ItemConfiguration.cs (non-principal, softDeletable)
 builder.HasQueryFilter("IsDeletedFilter", x => !x.IsDeleted);
 ```
 == java
@@ -347,7 +347,7 @@ const rootRows = await this.db.select().from(schema.items).where(not(eq(schema.i
 ```
 == dotnet
 ```csharp
-// Infrastructure/Persistence/Configurations/ItemConfiguration.cs — named query filter
+// <Context>/Infrastructure/Configurations/ItemConfiguration.cs — named query filter
 builder.HasQueryFilter("IsDeletedFilter", x => !x.IsDeleted);
 ```
 == java

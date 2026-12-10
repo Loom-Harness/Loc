@@ -25,6 +25,7 @@
 // name", which is an ERROR under that flag — hence `FieldPointer`.)
 
 import { describe, expect, it } from "vitest";
+import { dotnetFile } from "../../_helpers/dotnet-layout.js";
 import { generateSystemFiles } from "../../_helpers/generate.js";
 
 const SRC = `
@@ -62,9 +63,9 @@ system Mon {
 `;
 
 function bySuffix(files: Map<string, string>, suffix: string): string {
-  const key = [...files.keys()].find((k) => k.endsWith(suffix));
-  if (!key) throw new Error(`no generated file ending in ${suffix}`);
-  return files.get(key)!;
+  const text = dotnetFile(files, suffix);
+  if (text === undefined) throw new Error(`no generated file ending in ${suffix}`);
+  return text!;
 }
 
 describe(".NET wire ingress — a malformed money/datetime is 422, not 500", () => {
@@ -87,12 +88,12 @@ describe(".NET wire ingress — a malformed money/datetime is 422, not 500", () 
     const files = await generateSystemFiles(SRC);
     const ctrl = bySuffix(files, "Api/OrdersController.cs");
     expect(ctrl).toContain(
-      "global::D.Domain.Common.WireFormatException.IsMoneyGrammar(request.Price) && " +
+      "global::D.Kernel.WireFormatException.IsMoneyGrammar(request.Price) && " +
         "decimal.TryParse(request.Price, NumberStyles.AllowLeadingSign | NumberStyles.AllowDecimalPoint, " +
         "CultureInfo.InvariantCulture, out var __wp_request_Price)",
     );
     expect(ctrl).toContain(
-      `new global::D.Domain.Common.WireFormatException("/price", $"Invalid decimal: \\"{request.Price}\\"", "field.money-grammar", new System.Collections.Generic.Dictionary<string, object?> { ["value"] = request.Price })`,
+      `new global::D.Kernel.WireFormatException("/price", $"Invalid decimal: \\"{request.Price}\\"", "field.money-grammar", new System.Collections.Generic.Dictionary<string, object?> { ["value"] = request.Price })`,
     );
   });
 

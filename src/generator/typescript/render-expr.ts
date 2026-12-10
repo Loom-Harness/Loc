@@ -1,5 +1,5 @@
 import { type ListEqualityPlan, listEqualityPlan } from "../../ir/plan/list-equality.js";
-import { moneyOpPlan } from "../../ir/plan/money-ops.js";
+import { moneyOpPlan, moneySumPlan } from "../../ir/plan/money-ops.js";
 import {
   type NumericOperand,
   type NumericOpPlan,
@@ -464,6 +464,23 @@ function sumBodyIsDecimal(e: Extract<ExprIR, { kind: "method-call" }>): boolean 
   return bodyT?.kind === "primitive" && bodyT.name === "decimal";
 }
 
+/** `xs.sum(λ)` / `xs.sum(λ, zero: z)` over Money (`moneySumPlan`): fold the
+ *  projected values through a currency check, from `z` when given, else from
+ *  the first element (absent on an empty list). */
+function renderMoneySum(
+  recv: string,
+  args: string[],
+  e: Extract<ExprIR, { kind: "method-call" }>,
+  plan: NonNullable<ReturnType<typeof moneySumPlan>>,
+): string {
+  const M = MONEY;
+  const project = plan.project ? `.map(${args[0]})` : "";
+  const zero = plan.zero ? args[e.args.indexOf(plan.zero)] : undefined;
+  const add = `(__a: ${M}, __b: ${M}): ${M} => { if (__a.currency !== __b.currency) throw ${T.DomainError}.currencyMismatch(); return new ${M}(__a.amount.plus(__b.amount), __a.currency); }`;
+  if (zero !== undefined) return `${recv}${project}.reduce(${add}, ${zero})`;
+  return `((__xs: ${M}[]): ${M} | null => __xs.length === 0 ? null : __xs.reduce(${add}))(${recv}${project})`;
+}
+
 function renderCollectionOp(
   recv: string,
   name: string,
@@ -482,6 +499,8 @@ function renderCollectionOp(
         : `${recv}.reduce((acc, x) => acc.plus(x), ${toDecimal("0")})`;
     return `${fold}${DECIMAL_NARROW}`;
   }
+  const moneySum = name === "sum" ? moneySumPlan(e) : undefined;
+  if (moneySum) return renderMoneySum(recv, args, e, moneySum);
   const render = TS_COLLECTION_RENDERERS[name];
   if (render) return render(recv, args, e);
   return `${recv}.${name}(${args.join(", ")})`;

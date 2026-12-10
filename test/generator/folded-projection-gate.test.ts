@@ -22,6 +22,7 @@
 // unconditionally would satisfy every positive assertion.
 
 import { describe, expect, it } from "vitest";
+import { dotnetFile } from "../_helpers/dotnet-layout.js";
 import { generateSystemFilesPyRoles as generateSystemFiles } from "../_helpers/index.js";
 import { platformSource } from "../fixtures/corpus/backends.js";
 
@@ -49,7 +50,10 @@ const GATE = 'requires currentUser.role == "admin" ';
 
 async function fileEndingWith(platform: string, gate: string, suffix: string): Promise<string> {
   const files = await generateSystemFiles(system(platform, gate));
-  for (const [path, content] of files) if (path.endsWith(suffix)) return content;
+  {
+    const text = dotnetFile(files, suffix);
+    if (text !== undefined) return text;
+  }
   throw new Error(`no generated file ending with ${suffix} (platform ${platform})`);
 }
 

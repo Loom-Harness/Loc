@@ -26,6 +26,7 @@
 // same shape), which builds on all five under tsc --noEmit / dotnet build
 // /warnaserror / gradle testClasses / ruff + mypy --strict / mix compile.
 import { describe, expect, it } from "vitest";
+import { dotnetPaths } from "../_helpers/dotnet-layout.js";
 import { generateSystemFilesPyRoles as generateSystemFiles } from "../_helpers/generate.js";
 import { pyFunction } from "../_helpers/python-layout.js";
 import { platformSource } from "../fixtures/corpus/backends.js";
@@ -75,7 +76,7 @@ system HRC {
 
 /** The one emitted file whose path ends with `suffix`. */
 function fileEndingWith(m: Map<string, string>, suffix: string): string {
-  const key = [...m.keys()].find((k) => k.endsWith(suffix));
+  const key = dotnetPaths(m, suffix)[0];
   expect(key, `${suffix} not emitted (have: ${[...m.keys()].join(", ")})`).toBeDefined();
   return m.get(key!)!;
 }
@@ -128,12 +129,12 @@ system Plain {
   it(".NET: the handler class calls the routed helper class and usings Resources", async () => {
     const files = await generateSystemFiles(src("dotnet"));
     const cmd = fileEndingWith(files, "Commands/ArchiveOrderHandler.cs");
-    expect(cmd).toContain("using D.Resources;");
+    expect(cmd).toContain("using D.Platform.Resources;");
     expect(cmd).toContain("await S3Resources.SalesFiles_Put(");
     expect(cmd).toContain("await RabbitmqResources.SalesJobs_Enqueue(");
     expect(cmd).toContain("await SmtpResources.Mail_Send(");
     const qry = fileEndingWith(files, "Queries/PeekArchiveHandler.cs");
-    expect(qry).toContain("using D.Resources;");
+    expect(qry).toContain("using D.Platform.Resources;");
     expect(qry).toContain("await S3Resources.SalesFiles_Get(");
   });
 
@@ -141,7 +142,7 @@ system Plain {
     const files = await generateSystemFiles(src("dotnet"));
     // The crudish aggregate's own auto-derived handlers touch no resource.
     const create = fileEndingWith(files, "Commands/CreateOrderHandler.cs");
-    expect(create).not.toContain("using D.Resources;");
+    expect(create).not.toContain("using D.Platform.Resources;");
   });
 
   it("java: the handler bean calls the routed client class and imports it", async () => {

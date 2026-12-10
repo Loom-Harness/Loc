@@ -27,6 +27,7 @@
 import type { AggregateIR } from "../../../ir/types/loom-ir.js";
 import { operationBodyUsesCurrentUser } from "../../../ir/util/op-gates.js";
 import { escapeCsharpIdent, plural, upperFirst } from "../../../util/naming.js";
+import { ROLE_ROOT } from "../layout.js";
 import { renderCsType } from "../render-expr.js";
 
 /** The C# param list for an extern op's hook — mirrors the aggregate method's
@@ -75,13 +76,13 @@ export function renderExternHookImpl(agg: AggregateIR, ns: string): string | und
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using ${ns}.Domain.Ids;
-using ${ns}.Domain.Events;
-using ${ns}.Domain.ValueObjects;
-using ${ns}.Domain.Enums;
-using ${ns}.Domain.Common;${anyUsesUser ? `\nusing ${ns}.Auth;` : ""}
+using ${ns}.${ROLE_ROOT.Domain}.Ids;
+using ${ns}.${ROLE_ROOT.Domain}.Events;
+using ${ns}.${ROLE_ROOT.Domain}.ValueObjects;
+using ${ns}.${ROLE_ROOT.Domain}.Enums;
+using ${ns}.${ROLE_ROOT.Domain}.Common;${anyUsesUser ? `\nusing ${ns}.Auth;` : ""}
 
-namespace ${ns}.Domain.${plural(agg.name)};
+namespace ${ns}.${ROLE_ROOT.Domain}.${plural(agg.name)};
 
 public sealed partial class ${agg.name}
 {

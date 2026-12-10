@@ -9,6 +9,7 @@ import { renderDotnetLogCall, renderDotnetLogCallWithException } from "../../_ob
 import { chainFolder } from "../../_persistence/chain-folders.js";
 import { searchPathSchemas } from "../../_persistence/search-path.js";
 import { renderPgStep, splitPgStatements } from "../../sql-pg.js";
+import { ROLE_ROOT } from "../layout.js";
 
 // ---------------------------------------------------------------------------
 // .NET Dapper migrations (persistence: dapper).
@@ -61,7 +62,7 @@ function renderDapperMigrationClass(
       `// DbSchema.EnsureAsync, which records it in "${chain.schema}".${RUNTIME_TABLES.migrations}.`,
       `namespace ${ns}.Migrations;`,
       "",
-      `public sealed class M${id} : global::${ns}.Infrastructure.Persistence.${MIGRATION_LEDGER_ENTITY}`,
+      `public sealed class M${id} : global::${ns}.${ROLE_ROOT.Infrastructure}.Persistence.${MIGRATION_LEDGER_ENTITY}`,
       "{",
       `    public override string Id => "${id}";`,
       "",
@@ -92,7 +93,7 @@ export function emitDapperMigrations(
   sys?: Pick<SystemIR, "subdomains" | "deployables" | "dataSources">,
 ): void {
   for (const chain of chainHistories(sys, migrations)) {
-    const dir = `Migrations/${chainFolder(chain)}`;
+    const dir = `${ROLE_ROOT.Migrations}/${chainFolder(chain)}`;
     for (const m of chain.migrations) {
       const { transactional, nonTransactional } = splitTransactionalSteps(m.steps);
       const id = dapperMigrationSlug(m);
@@ -147,7 +148,7 @@ export function renderDapperMigrationRunner(ns: string, chains: readonly ChainHi
       "using Microsoft.Extensions.Logging;",
       "using Npgsql;",
       "",
-      `namespace ${ns}.Infrastructure.Persistence;`,
+      `namespace ${ns}.${ROLE_ROOT.Infrastructure}.Persistence;`,
       "",
       "/// <summary>One versioned migration: the statements of one MigrationsIR generation.</summary>",
       `public abstract class ${MIGRATION_LEDGER_ENTITY}`,
@@ -182,13 +183,33 @@ export function renderDapperMigrationRunner(ns: string, chains: readonly ChainHi
       "",
       `    private static string History(string schema) => "\\"" + schema.Replace("\\"", "\\"\\"") + "\\".${RUNTIME_TABLES.migrations}";`,
       "",
-      "    /// <summary>Every migration compiled into this assembly, in apply order.</summary>",
+      "    /// <summary>Every migration compiled into the app, in apply order.  Each",
+      "    /// context's migrations live in that context's assembly, so the app's own",
+      "    /// assemblies are reached through the entry assembly's references.</summary>",
       `    public static IReadOnlyList<${MIGRATION_LEDGER_ENTITY}> All() =>`,
-      "        typeof(DbSchema).Assembly.GetTypes()",
+      "        AppAssemblies()",
+      "            .SelectMany(a => a.GetTypes())",
       `            .Where(t => !t.IsAbstract && typeof(${MIGRATION_LEDGER_ENTITY}).IsAssignableFrom(t))`,
       `            .Select(t => (${MIGRATION_LEDGER_ENTITY})Activator.CreateInstance(t)!)`,
       "            .OrderBy(m => m.Id, StringComparer.Ordinal)",
       "            .ToList();",
+      "",
+      "    private static List<System.Reflection.Assembly> AppAssemblies()",
+      "    {",
+      "        var seen = new Dictionary<string, System.Reflection.Assembly>(StringComparer.Ordinal);",
+      "        var queue = new Queue<System.Reflection.Assembly>();",
+      "        void Visit(System.Reflection.Assembly a)",
+      "        {",
+      '            if (seen.TryAdd(a.FullName ?? a.GetName().Name ?? "", a)) queue.Enqueue(a);',
+      "        }",
+      "        Visit(typeof(DbSchema).Assembly);",
+      "        if (System.Reflection.Assembly.GetEntryAssembly() is { } entry) Visit(entry);",
+      "        while (queue.Count > 0)",
+      "            foreach (var name in queue.Dequeue().GetReferencedAssemblies())",
+      `                if (name.Name is { } n && n.StartsWith("${ns}.", StringComparison.Ordinal))`,
+      "                    Visit(System.Reflection.Assembly.Load(name));",
+      "        return [.. seen.Values];",
+      "    }",
       "",
       "    public static async Task EnsureAsync(NpgsqlDataSource db, ILogger _log, CancellationToken cancellationToken = default)",
       "    {",

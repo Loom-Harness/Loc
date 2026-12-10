@@ -18,6 +18,7 @@
 // generation is their check.
 
 import { beforeAll, describe, expect, it } from "vitest";
+import { dotnetFile, dotnetHas } from "../../_helpers/dotnet-layout.js";
 import { generateSystemFiles } from "../../_helpers/generate.js";
 import { platformSource } from "../../fixtures/corpus/backends.js";
 
@@ -103,20 +104,20 @@ describe("dotnet: a handler named like an auto CQRS slice", () => {
   });
 
   it("keeps the auto slice and gives the handler the <Name>Entry stem", () => {
-    expect(files.get("d/Application/Orders/Queries/AllQuery.cs")).toContain(
+    expect(dotnetFile(files, "d/Application/Orders/Queries/AllQuery.cs")).toContain(
       "public sealed record AllQuery(int Page, int PageSize, string Sort, string Dir)",
     );
-    expect(files.get("d/Application/Orders/Queries/AllEntryQuery.cs")).toContain(
+    expect(dotnetFile(files, "d/Application/Orders/Queries/AllEntryQuery.cs")).toContain(
       "public sealed record AllEntryQuery() : IQuery<List<Order>>;",
     );
-    expect(files.get("d/Application/Orders/Queries/AllEntryHandler.cs")).toContain(
+    expect(dotnetFile(files, "d/Application/Orders/Queries/AllEntryHandler.cs")).toContain(
       "public sealed class AllEntryHandler : IQueryHandler<AllEntryQuery, List<Order>>",
     );
-    expect(files.get("d/Application/Orders/Queries/GetOrderByIdQuery.cs")).toContain(
+    expect(dotnetFile(files, "d/Application/Orders/Queries/GetOrderByIdQuery.cs")).toContain(
       "IQuery<OrderResponse?>",
     );
-    expect(files.has("d/Application/Orders/Queries/GetOrderByIdEntryQuery.cs")).toBe(true);
-    const routes = files.get("d/Api/ARoutesController.cs")!;
+    expect(dotnetHas(files, "d/Application/Orders/Queries/GetOrderByIdEntryQuery.cs")).toBe(true);
+    const routes = dotnetFile(files, "d/Api/ARoutesController.cs")!;
     expect(routes).toContain("new AllEntryQuery()");
     expect(routes).toContain("new GetOrderByIdEntryQuery(");
     expect(routes).toContain("new DestroyOrderEntryCommand(");
@@ -127,11 +128,13 @@ describe("dotnet: a handler named like an auto CQRS slice", () => {
   it("supersedes an auto slice the handler's record can stand in for", () => {
     // `CreateOrder(code: string, n: int): Order id` takes the auto create's
     // parameter types and answers its result, so it replaces it.
-    expect(files.get("d/Application/Orders/Commands/CreateOrderCommand.cs")).toContain(
+    expect(dotnetFile(files, "d/Application/Orders/Commands/CreateOrderCommand.cs")).toContain(
       "public sealed record CreateOrderCommand(string Code, int N) : ICommand<OrderId>;",
     );
-    expect(files.has("d/Application/Orders/Commands/CreateOrderEntryCommand.cs")).toBe(false);
-    expect(files.get("d/Application/Orders/Commands/CreateOrderHandler.cs")).toContain(
+    expect(dotnetHas(files, "d/Application/Orders/Commands/CreateOrderEntryCommand.cs")).toBe(
+      false,
+    );
+    expect(dotnetFile(files, "d/Application/Orders/Commands/CreateOrderHandler.cs")).toContain(
       "Order.Create(code: command.Code, n: command.N)",
     );
   });

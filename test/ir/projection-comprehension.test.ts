@@ -14,6 +14,7 @@ import {
   isSingletonProjection,
 } from "../../src/ir/types/loom-ir.js";
 import { validateLoomModel } from "../../src/ir/validate/validate.js";
+import { dotnetFile, dotnetHas } from "../_helpers/dotnet-layout.js";
 import { generateSystemFiles } from "../_helpers/generate.js";
 import { parseString } from "../_helpers/parse.js";
 import { platformSource } from "../fixtures/corpus/backends.js";
@@ -256,7 +257,7 @@ describe("projection comprehension — validation gates", () => {
 describe("projection comprehension — Hono emission", () => {
   it("emits a `/projections/<name>` route reading through the synthesised repo find + join map", async () => {
     const files = await generateSystemFiles(SYS("node"));
-    const qp = [...files.entries()].find(([p]) => p.endsWith("host/query-projections.ts"))?.[1];
+    const qp = dotnetFile(files, "host/query-projections.ts");
     expect(qp, "query-projections file emitted").toBeDefined();
     // Route + response schema.
     expect(qp).toContain(`path: "/orders_view"`);
@@ -273,7 +274,7 @@ describe("projection comprehension — Hono emission", () => {
     expect(qp).toContain("const __j0 = customerById.get(r.customerId as string);");
     expect(qp).toContain("customerName: __j0 === undefined ? null : __j0.name");
     // The synthesised find lands on the Order repository.
-    const repo = [...files.entries()].find(([p]) => p.endsWith("/order.repository.ts"))?.[1];
+    const repo = dotnetFile(files, "/order.repository.ts");
     expect(repo).toContain("async ordersView(): Promise<Order[]>");
   });
 
@@ -300,9 +301,7 @@ describe("projection comprehension — Hono emission", () => {
 
   it("emits the Elixir twin — live source find + join bulk-load map + alias select", async () => {
     const files = await generateSystemFiles(SYS("elixir"));
-    const mod = [...files.entries()].find(([p]) =>
-      p.endsWith("query_projections/orders_view.ex"),
-    )?.[1];
+    const mod = dotnetFile(files, "query_projections/orders_view.ex");
     expect(mod, "elixir query-projection module emitted").toBeDefined();
     // Source find over the aggregate, with the `where IsConfirmed` predicate
     // inlined (enum → dumped declared string under the Ecto query context).
@@ -335,7 +334,7 @@ describe("projection comprehension — Hono emission", () => {
 
   it("emits the Java twin — synthesised repo find + join bulk-load map + alias select", async () => {
     const files = await generateSystemFiles(SYS("java"));
-    const svc = [...files.entries()].find(([p]) => p.endsWith("OrdersQueryProjections.java"))?.[1];
+    const svc = dotnetFile(files, "OrdersQueryProjections.java");
     expect(svc, "java query-projection service emitted").toBeDefined();
     // Source rows via the synthesised repo find (queryProjectionFindsFor).
     expect(svc).toContain("ordersRepository.ordersView().stream()");
@@ -349,21 +348,17 @@ describe("projection comprehension — Hono emission", () => {
       "customerById.get(a.customerId().value()) == null ? null : customerById.get(a.customerId().value()).name()",
     );
     // The synthesised find lands on the Order repository with the inlined `where`.
-    const repo = [...files.entries()].find(([p]) => p.endsWith("OrderJpaRepository.java"))?.[1];
+    const repo = dotnetFile(files, "OrderJpaRepository.java");
     expect(repo).toContain("List<Order> ordersView();");
     // Route under /projections; a query-time <Proj>Row record is emitted.
-    const ctrl = [...files.entries()].find(([p]) =>
-      p.endsWith("OrdersQueryProjectionsController.java"),
-    )?.[1];
+    const ctrl = dotnetFile(files, "OrdersQueryProjectionsController.java");
     expect(ctrl).toContain('@GetMapping("/orders_view")');
-    expect([...files.keys()].some((p) => p.endsWith("OrdersViewRow.java"))).toBe(true);
+    expect(dotnetHas(files, "OrdersViewRow.java")).toBe(true);
   });
 
   it("emits the .NET twin — synthesised repo find + join dictionary + alias select", async () => {
     const files = await generateSystemFiles(SYS("dotnet"));
-    const handler = [...files.entries()].find(([p]) =>
-      p.endsWith("Application/Projections/OrdersViewQpHandler.cs"),
-    )?.[1];
+    const handler = dotnetFile(files, "Application/Projections/OrdersViewQpHandler.cs");
     expect(handler, "dotnet query-projection handler emitted").toBeDefined();
     // Source rows via the synthesised repo find (mergeViewsAsFinds).
     expect(handler).toContain("var domain = await _repo.OrdersView(cancellationToken);");
@@ -381,17 +376,13 @@ describe("projection comprehension — Hono emission", () => {
       "(customerById.TryGetValue(d.CustomerId, out var __j0) ? (string?)(__j0.Name) : null)",
     );
     // The synthesised find lands on the Order repository impl with the inlined `where`.
-    const repo = [...files.entries()].find(([p]) =>
-      p.endsWith("Repositories/OrderRepository.cs"),
-    )?.[1];
+    const repo = dotnetFile(files, "Repositories/OrderRepository.cs");
     expect(repo).toContain("public async Task<List<Order>> OrdersView(");
     expect(repo).toContain("x.Status == OrderStatus.Confirmed");
     // Route under /projections; no phantom folded <Proj>Row EF DbSet.
-    const ctrlCs = [...files.entries()].find(([p]) =>
-      p.endsWith("Api/OrdersQueryProjectionsController.cs"),
-    )?.[1];
+    const ctrlCs = dotnetFile(files, "Api/OrdersQueryProjectionsController.cs");
     expect(ctrlCs).toContain('[HttpGet("orders_view")]');
-    const db = [...files.entries()].find(([p]) => p.endsWith("AppDbContext.cs"))?.[1];
+    const db = dotnetFile(files, "AppDbContext.cs");
     expect(db).not.toContain("OrdersViewRow");
   });
 });

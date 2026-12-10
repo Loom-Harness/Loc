@@ -10,6 +10,7 @@
 import { describe, expect, it } from "vitest";
 import type { AggregateIR, ExprIR } from "../../src/ir/types/loom-ir.js";
 import { allAggregates } from "../../src/ir/types/loom-ir.js";
+import { dotnetFile } from "../_helpers/dotnet-layout.js";
 import { generateBackendFiles } from "../_helpers/generate.js";
 import { buildLoomModel } from "../_helpers/index.js";
 import { nodeFile } from "../_helpers/node-layout.js";
@@ -85,7 +86,7 @@ describe("B9 — collection-op lambda params carry the element type", () => {
 
   it("resolves the element member + money-typed literal on .NET", async () => {
     const files = await generateBackendFiles(SRC, "dotnet");
-    const order = files.get("Domain/Orders/Order.cs")!;
+    const order = dotnetFile(files, "Domain/Orders/Order.cs")!;
     expect(order).toBeDefined();
     const getter = order.split("\n").find((l) => l.includes("Expensive"))!;
     // `l.Price` resolves against the OrderLine element (not a string), and the

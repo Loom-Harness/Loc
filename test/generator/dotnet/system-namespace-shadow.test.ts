@@ -8,6 +8,7 @@ import {
 import { renderValueObject } from "../../../src/generator/dotnet/emit/enums-vos.js";
 import { renderCsExpr } from "../../../src/generator/dotnet/render-expr.js";
 import type { ExprIR, ValueObjectIR } from "../../../src/ir/types/loom-ir.js";
+import { dotnetPaths } from "../../_helpers/dotnet-layout.js";
 import { generateSystemFiles } from "../../_helpers/generate.js";
 
 // ---------------------------------------------------------------------------
@@ -119,7 +120,7 @@ system S {
   deployable api { platform: dotnet${persistence} contexts: [Probes] dataSources: [st] port: 3000 }
 }
 `);
-      const key = [...files.keys()].find((k) => k.endsWith("Domain/Probes/Probe.cs"));
+      const key = dotnetPaths(files, "Domain/Probes/Probe.cs")[0];
       expect(key, "Probe.cs emitted").toBeDefined();
       const entity = files.get(key!)!;
       expect(entity).toContain("public string System {");
@@ -154,7 +155,7 @@ system S {
   deployable api { platform: dotnet contexts: [Probes] dataSources: [st] port: 3000 }
 }
 `);
-    const key = [...files.keys()].find((k) => k.endsWith("Domain/Probes/Probe.cs"));
+    const key = dotnetPaths(files, "Domain/Probes/Probe.cs")[0];
     const entity = files.get(key!)!;
     expect(entity).toContain(
       "this.Check.ToString(System.Globalization.CultureInfo.InvariantCulture)",
@@ -186,7 +187,7 @@ system S { subdomain O { context O {
   resource oState { for: O, kind: state, use: pg }
   deployable api { platform: dotnet contexts: [O] serves: A dataSources: [oState] port: 8080 } }
 `);
-    const key = [...files.keys()].find((k) => k.endsWith("Application/Workflows/TallyState.cs"));
+    const key = dotnetPaths(files, "Application/Workflows/TallyState.cs")[0];
     expect(key, "TallyState.cs emitted").toBeDefined();
     const fold = files.get(key!)!;
     expect(fold).toContain("public string System { get; set; }");

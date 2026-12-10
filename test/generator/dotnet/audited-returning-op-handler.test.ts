@@ -18,6 +18,7 @@
 // `dotnet build /warnaserror` of the generated `audit-history` project (EF).
 
 import { describe, expect, it } from "vitest";
+import { dotnetFile } from "../../_helpers/dotnet-layout.js";
 import { generateSystemFiles } from "../../_helpers/generate.js";
 import { corpusSourceFor } from "../../fixtures/corpus/harness.js";
 
@@ -26,22 +27,24 @@ const HANDLER = "d/Application/Orders/Commands/SettleHandler.cs";
 describe("dotnet — audited returning-op handler names the Domain union in full", () => {
   it("audit-history: the audited `settle` handler is unambiguous beside the Responses using", async () => {
     const files = await generateSystemFiles(corpusSourceFor("audit-history", "dotnet"));
-    const handler = files.get(HANDLER)!;
+    const handler = dotnetFile(files, HANDLER)!;
     expect(handler).toBeDefined();
     // Both namespaces are imported — that is the collision.
-    expect(handler).toContain("using D.Domain.Orders;");
-    expect(handler).toContain("using D.Application.Orders.Responses;");
+    expect(handler).toContain("using D.Ordering.Domain.Orders;");
+    expect(handler).toContain("using D.Ordering.Application.Orders.Responses;");
     // …so the return type is spelled in full, twice (interface + Handle).
     expect(handler).toContain(
-      "public sealed class SettleHandler : ICommandHandler<SettleCommand, D.Domain.Orders.intOrNotFound>",
+      "public sealed class SettleHandler : ICommandHandler<SettleCommand, D.Ordering.Domain.Orders.intOrNotFound>",
     );
-    expect(handler).toContain("public async ValueTask<D.Domain.Orders.intOrNotFound> Handle(");
+    expect(handler).toContain(
+      "public async ValueTask<D.Ordering.Domain.Orders.intOrNotFound> Handle(",
+    );
     expect(handler).not.toMatch(/ICommandHandler<SettleCommand, intOrNotFound>/);
   });
 
   it("operation-returns: the UNAUDITED control keeps the bare union name", async () => {
     const files = await generateSystemFiles(corpusSourceFor("operation-returns", "dotnet"));
-    const handler = files.get("d/Application/Orders/Commands/AcceptHandler.cs")!;
+    const handler = dotnetFile(files, "d/Application/Orders/Commands/AcceptHandler.cs")!;
     expect(handler).toBeDefined();
     expect(handler).not.toContain("Responses;");
     expect(handler).toContain(

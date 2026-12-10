@@ -17,8 +17,8 @@
 
 import { describe, expect, it } from "vitest";
 import { DEV_SCRAPE_TOKEN } from "../../src/util/runtime-wire-names.js";
+import { anyFile } from "../_helpers/dotnet-layout.js";
 import { generateSystemFiles } from "../_helpers/generate.js";
-import { fileAt } from "../_helpers/java-layout.js";
 import { platformSource } from "../fixtures/corpus/backends.js";
 
 /** One `auth: required` backend on `platform`, with a system `user {}` block
@@ -52,7 +52,7 @@ describe("a generated Prometheus job can actually scrape the generated app", () 
   // project, which the routes file alone would satisfy.
   const BYPASS_SITES: Record<string, { file: string; from: string; to: string }> = {
     node: { file: "api/platform/auth/middleware.ts", from: "ANONYMOUS_ROUTES", to: "]);" },
-    dotnet: { file: "api/Auth/UserMiddleware.cs", from: "BypassPrefixes", to: "};" },
+    dotnet: { file: "api/Host/Auth/UserMiddleware.cs", from: "BypassPrefixes", to: "};" },
     java: {
       file: "api/src/main/java/com/loom/api/auth/UserFilter.java",
       from: "BYPASS_PREFIXES",
@@ -64,7 +64,7 @@ describe("a generated Prometheus job can actually scrape the generated app", () 
   for (const [platform, site] of Object.entries(BYPASS_SITES)) {
     it(`${platform}: /metrics is on the auth-bypass list beside /health`, async () => {
       const files = await filesFor(platform);
-      const content = fileAt(files, site.file);
+      const content = anyFile(files, site.file);
       expect(content, `${platform} emits ${site.file}`).toBeDefined();
       const start = content!.indexOf(site.from);
       expect(start, `${site.file} declares ${site.from}`).toBeGreaterThanOrEqual(0);
@@ -78,7 +78,7 @@ describe("a generated Prometheus job can actually scrape the generated app", () 
 
   it("elixir serves /metrics outside the authenticated :api pipeline", async () => {
     const files = await filesFor("elixir");
-    const router = [...files.entries()].find(([p]) => p.endsWith("router.ex"))![1];
+    const router = anyFile(files, "router.ex")!;
     // The `/metrics` scope pipes through nothing, exactly like `/health`.
     const scope = router.slice(router.indexOf('scope "/metrics"'));
     expect(scope.slice(0, scope.indexOf("end"))).not.toContain("pipe_through");
@@ -108,9 +108,7 @@ describe("a generated Prometheus job can actually scrape the generated app", () 
 
   it("the API surface and the session probe stay gated", async () => {
     const files = await filesFor("node");
-    const middleware = [...files.entries()].find(([p]) =>
-      p.endsWith("platform/auth/middleware.ts"),
-    )![1];
+    const middleware = anyFile(files, "platform/auth/middleware.ts")!;
     const list = middleware.slice(
       middleware.indexOf("ANONYMOUS_ROUTES"),
       middleware.indexOf("]);", middleware.indexOf("ANONYMOUS_ROUTES")),

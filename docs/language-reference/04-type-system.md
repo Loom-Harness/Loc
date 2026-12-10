@@ -79,7 +79,7 @@ meta: jsonb("meta").notNull(),
 ```
 == dotnet
 ```csharp
-// Domain/Orders/Order.cs
+// <Context>/Domain/Orders/Order.cs
 public int Qty { get; private set; } = default!;
 public long BigQty { get; private set; } = default!;
 public decimal Rate { get; private set; } = default!;
@@ -205,7 +205,7 @@ total: numeric("total", { precision: 19, scale: 4 }).notNull(),
 ```
 == dotnet
 ```csharp
-// Domain/Orders/Order.cs — precise host decimal; the column type comes from the shared migration
+// <Context>/Domain/Orders/Order.cs — precise host decimal; the column type comes from the shared migration
 public decimal Total { get; private set; } = default!;
 ```
 == java
@@ -240,7 +240,7 @@ export const OrderResponse = z.object({
 ```
 == dotnet
 ```csharp
-// Application/Orders/Responses/OrderResponses.cs
+// <Context>/Application/Orders/Responses/OrderResponses.cs
 public sealed record OrderResponse(
     [property: Required] double Rate,    // decimal → double
     [property: Required] string Total,   // money   → string
@@ -348,7 +348,7 @@ get daysToVisit(): number { return Math.round((Date.parse(this._nextVisit === nu
 ```
 == dotnet
 ```csharp
-// Domain/Patients/Patient.cs — the wire DTO is the ISO string; the domain is DateOnly
+// <Context>/Domain/Patients/Patient.cs — the wire DTO is the ISO string; the domain is DateOnly
 public DateOnly BirthDate { get; private set; } = default!;
 public int BirthYear => this.BirthDate.Year;
 public int DaysToVisit => ((this.NextVisit == null ? this.BirthDate : this.NextVisit.Value).DayNumber - (this.BirthDate).DayNumber);
@@ -400,7 +400,7 @@ get overdue(): boolean { return ((new Date()).getTime() - (this._placedAt).getTi
 ```
 == dotnet
 ```csharp
-// Domain/Orders/Order.cs — TimeSpan
+// <Context>/Domain/Orders/Order.cs — TimeSpan
 public DateTime DueAt => this.PlacedAt + TimeSpan.FromDays(3);
 public bool Overdue => DateTime.UtcNow - this.PlacedAt > TimeSpan.FromHours(48);
 ```
@@ -450,9 +450,9 @@ attachment: z.object({ url: z.string(), key: z.string(), contentType: z.string()
 ```
 == dotnet
 ```csharp
-// Domain/Common — one shared record
+// Kernel — one shared record
 public sealed record FileRef(string Url, string Key, string ContentType, long Size);
-// Domain/Orders/Order.cs
+// <Context>/Domain/Orders/Order.cs
 public FileRef Attachment { get; private set; } = default!;
 ```
 == java
@@ -541,7 +541,7 @@ customer: uuid("customer").notNull(),
 ```
 == dotnet
 ```csharp
-// Domain/Orders/Order.cs — strongly-typed CustomerId
+// <Context>/Domain/Orders/Order.cs — strongly-typed CustomerId
 public CustomerId Customer { get; private set; } = default!;
 // OrderConfiguration.cs — EF value converter to/from the raw Guid column
 builder.Property(x => x.Customer).HasConversion(v => v.Value, v => new CustomerId(v)).HasColumnName("customer");
@@ -795,7 +795,7 @@ export const OrderPaged = z.object({
 ```
 == dotnet
 ```csharp
-// Domain/Common — one shared record, reused by every paged find
+// Kernel — one shared record, reused by every paged find
 public sealed record Paged<T>(IReadOnlyList<T> Items, int Page, int PageSize, int Total, int TotalPages);
 // OrderRepository.Recent: CountAsync + OrderBy(EF.Property<object>(e, sortColumn)).Skip(offset).Take(pageSize)
 ```

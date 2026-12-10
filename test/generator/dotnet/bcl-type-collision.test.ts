@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { dotnetFile } from "../../_helpers/dotnet-layout.js";
 import { generateSystemFiles } from "../../_helpers/generate.js";
 
 // ---------------------------------------------------------------------------
@@ -64,10 +65,10 @@ async function filesOf(src: string): Promise<Map<string, string>> {
 }
 
 const pick = (files: Map<string, string>, suffix: string): string => {
-  const key = [...files.keys()].find((k) => k.endsWith(suffix));
-  if (!key)
-    throw new Error(`no emitted file ending ${suffix}; have:\n${[...files.keys()].join("\n")}`);
-  return files.get(key)!;
+  const text = dotnetFile(files, suffix);
+  if (text === undefined)
+    throw new Error(`no emitted file for ${suffix}; have:\n${[...files.keys()].join("\n")}`);
+  return text;
 };
 
 describe("dotnet — BCL type-name collision (#3024)", () => {
@@ -80,17 +81,17 @@ describe("dotnet — BCL type-name collision (#3024)", () => {
       "Infrastructure/Persistence/AppDbContext.cs",
       "Infrastructure/Persistence/Configurations/TaskConfiguration.cs",
     ]) {
-      expect(pick(files, suffix), suffix).toMatch(/using Task = Api\.Domain\.Tasks\.Task;/);
+      expect(pick(files, suffix), suffix).toMatch(/using Task = Api\.Work\.Domain\.Tasks\.Task;/);
     }
   });
 
   it("aliases in the CQRS command and query handlers too", async () => {
     const files = await filesOf(sys("Task"));
     expect(pick(files, "Application/Tasks/Commands/CreateTaskHandler.cs")).toMatch(
-      /using Task = Api\.Domain\.Tasks\.Task;/,
+      /using Task = Api\.Work\.Domain\.Tasks\.Task;/,
     );
     expect(pick(files, "Application/Tasks/Queries/GetTaskByIdHandler.cs")).toMatch(
-      /using Task = Api\.Domain\.Tasks\.Task;/,
+      /using Task = Api\.Work\.Domain\.Tasks\.Task;/,
     );
   });
 
@@ -123,7 +124,7 @@ describe("dotnet — BCL type-name collision (#3024)", () => {
       await filesOf(sys("Queue")),
       "Infrastructure/Repositories/QueueRepository.cs",
     );
-    expect(repo).toMatch(/using Queue = Api\.Domain\.Queues\.Queue;/);
+    expect(repo).toMatch(/using Queue = Api\.Work\.Domain\.Queues\.Queue;/);
   });
 
   it("does NOT qualify async returns for a non-`Task` collision", async () => {
@@ -148,7 +149,7 @@ describe("dotnet — BCL type-name collision (#3024)", () => {
       ),
     );
     expect(pick(files, "Domain/Criteria/InProjectCriterion.cs")).toMatch(
-      /using Task = Api\.Domain\.Tasks\.Task;/,
+      /using Task = Api\.Work\.Domain\.Tasks\.Task;/,
     );
   });
 
@@ -162,7 +163,7 @@ describe("dotnet — BCL type-name collision (#3024)", () => {
       await filesOf(dapperSys("Task")),
       "Infrastructure/Repositories/TaskRepository.cs",
     );
-    expect(repo).toMatch(/using Task = \w+\.Domain\.Tasks\.Task;/);
+    expect(repo).toMatch(/using Task = \w+\.Work\.Domain\.Tasks\.Task;/);
     expect(repo).toMatch(/public async System\.Threading\.Tasks\.Task SaveAsync\(Task aggregate,/);
     expect(repo).toMatch(
       /public async System\.Threading\.Tasks\.Task DeleteAsync\(Task aggregate,/,
@@ -174,7 +175,7 @@ describe("dotnet — BCL type-name collision (#3024)", () => {
       await filesOf(dapperSys("Order")),
       "Infrastructure/Repositories/OrderRepository.cs",
     );
-    expect(repo).not.toMatch(/^using \w+ = \w+\.Domain\./m);
+    expect(repo).not.toMatch(/^using \w+ = \w+\.Work\.Domain\./m);
     expect(repo).not.toMatch(/System\.Threading\.Tasks\.Task/);
     expect(repo).toMatch(/public async Task SaveAsync\(Order aggregate,/);
   });
@@ -206,7 +207,7 @@ describe("dotnet — BCL type-name collision (#3024)", () => {
       ),
     );
     expect(pick(files, "Infrastructure/Repositories/TaskRepository.cs")).toMatch(
-      /using Task = Api\.Domain\.Tasks\.Task;/,
+      /using Task = Api\.Work\.Domain\.Tasks\.Task;/,
     );
     // The sibling's own files stay clean…
     expect(pick(files, "Infrastructure/Repositories/OrderRepository.cs")).not.toMatch(
@@ -215,7 +216,7 @@ describe("dotnet — BCL type-name collision (#3024)", () => {
     // …but the shared DbContext, which imports BOTH namespaces, carries the one
     // alias it needs and no more.
     const db = pick(files, "Infrastructure/Persistence/AppDbContext.cs");
-    expect(db).toMatch(/using Task = Api\.Domain\.Tasks\.Task;/);
+    expect(db).toMatch(/using Task = Api\.Work\.Domain\.Tasks\.Task;/);
     expect(db).not.toMatch(/using Order = /);
   });
 });
@@ -233,7 +234,7 @@ describe("dotnet — BCL type-name collision (#3024)", () => {
 // ---------------------------------------------------------------------------
 
 describe("dotnet — id type colliding with an implicit SDK using", () => {
-  const ALIAS = "global using EventId = Api.Domain.Ids.EventId;";
+  const ALIAS = "global using EventId = Api.Work.Contracts.EventId;";
 
   for (const [adapter, src] of [
     ["efcore", sys("Event")],
@@ -242,10 +243,13 @@ describe("dotnet — id type colliding with an implicit SDK using", () => {
     it(`aliases EventId globally in the id file (${adapter})`, async () => {
       const files = await filesOf(src);
       const id = pick(files, "Domain/Ids/EventId.cs");
-      expect(id).toContain(ALIAS);
-      // A `global using` must precede every namespace declaration.
-      expect(id.indexOf(ALIAS)).toBeLessThan(id.indexOf("namespace Api.Domain.Ids;"));
       expect(id).toContain("public readonly record struct EventId(");
+      // The alias outranks the namespace import in every project that sees the
+      // id: it sits in that project's GlobalUsings.cs, ahead of every namespace.
+      for (const project of ["Work/Contracts", "Work"]) {
+        const g = dotnetFile(files, `/${project}/GlobalUsings.cs`);
+        expect(g, `${project}/GlobalUsings.cs`).toContain(ALIAS);
+      }
       // The alias closes CS0104; CA1716 on `class Event` is what is left.
       expect(pick(files, ".csproj")).toMatch(/<NoWarn>[^<]*\bCA1716\b/);
     });
@@ -254,5 +258,7 @@ describe("dotnet — id type colliding with an implicit SDK using", () => {
   it("leaves an ordinary id file without the alias", async () => {
     const files = await filesOf(sys("Meetup"));
     expect(pick(files, "Domain/Ids/MeetupId.cs")).not.toContain("global using");
+    for (const [p, t] of files)
+      if (p.endsWith("GlobalUsings.cs")) expect(t, p).not.toContain("MeetupId");
   });
 });

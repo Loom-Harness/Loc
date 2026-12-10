@@ -1,0 +1,22 @@
+<!-- Auto-generated. -->
+<Project Sdk="Microsoft.NET.Sdk.Web">
+  <PropertyGroup>
+    <OutputType>Library</OutputType>
+    <StaticWebAssetsEnabled>false</StaticWebAssetsEnabled>
+    <AssemblyName>Api.Customers</AssemblyName>
+    <RootNamespace>Api.Customers</RootNamespace>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Remove="Contracts/**" />
+    <Content Remove="Contracts/**" />
+    <EmbeddedResource Remove="Contracts/**" />
+    <None Remove="Contracts/**" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="../Kernel/Kernel.csproj" />
+    <ProjectReference Include="../Platform/Platform.csproj" />
+    <ProjectReference Include="../Products/Contracts/Products.Contracts.csproj" />
+    <ProjectReference Include="../Orders/Contracts/Orders.Contracts.csproj" />
+    <ProjectReference Include="../Customers/Contracts/Customers.Contracts.csproj" />
+  </ItemGroup>
+</Project>

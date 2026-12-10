@@ -19,8 +19,8 @@
 // becomes the T1/T2 companion; until then this static pin is the net.
 
 import { describe, expect, it } from "vitest";
+import { anyFile } from "../_helpers/dotnet-layout.js";
 import { generateSystemFiles } from "../_helpers/generate.js";
-import { fileAt } from "../_helpers/java-layout.js";
 import { platformSource } from "../fixtures/corpus/backends.js";
 
 /** One enum + a field that carries it, per backend. `Confirmed` is the
@@ -105,7 +105,7 @@ describe("RS-2 · enum values use declared casing on the wire (static, all backe
   for (const b of BACKENDS) {
     it(`${b.platform}: emits the declared casing at the wire site`, async () => {
       const files = await generateSystemFiles(system(b.platform));
-      const src = fileAt(files, b.file);
+      const src = anyFile(files, b.file);
       expect(src, `expected ${b.file} in the generated ${b.platform} project`).toBeDefined();
       expect(src, `${b.platform}: declared enum casing missing from ${b.file}`).toMatch(b.present);
       expect(

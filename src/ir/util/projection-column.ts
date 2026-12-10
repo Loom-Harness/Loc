@@ -48,6 +48,7 @@
 //                        is a jsonb extraction, not a column at all
 // ---------------------------------------------------------------------------
 
+import { moneyAggregateAdvice } from "../../util/money-algebra.js";
 import { snake } from "../../util/naming.js";
 import { ROW_VERSION_FIELD } from "../../util/row-version.js";
 import type {
@@ -243,7 +244,9 @@ function refuseWholeValueObject(
     `aggregates over value object '${label}', which is not a single column — '${voName}' is ` +
     `FLATTENED into one column per leaf` +
     (leaves.length > 0 ? ` (${leaves.map((l) => `${snake(short)}_${snake(l)}`).join(", ")})` : "") +
-    `. Name the leaf instead ('${short}.<field>', e.g. '${short}.${example}')`
+    `. Name the leaf instead ('${short}.<field>', e.g. '${short}.${example}'` +
+    moneyAggregateAdvice(voName, short) +
+    `)`
   );
 }
 

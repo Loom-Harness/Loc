@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { dotnetFile } from "../../_helpers/dotnet-layout.js";
 import { generateBackendFiles } from "../../_helpers/generate.js";
 
 // ---------------------------------------------------------------------------
@@ -50,9 +51,9 @@ function generate(src: string): Promise<Map<string, string>> {
 }
 
 function file(files: Map<string, string>, suffix: string): string {
-  const key = [...files.keys()].find((k) => k.endsWith(suffix));
-  if (!key) throw new Error(`no generated file ending in ${suffix}`);
-  return files.get(key)!;
+  const text = dotnetFile(files, suffix);
+  if (text === undefined) throw new Error(`no generated file ending in ${suffix}`);
+  return text!;
 }
 
 describe(".NET projection runtime", () => {
@@ -105,7 +106,7 @@ describe(".NET projection runtime", () => {
     // The fixture's channel is durable, so the fold saves through the inbox
     // claim (wiring; the once-only effect is asserted by saga-redelivery-e2e).
     expect(fold).toContain(
-      'await _readModel.FoldOnceAsync("Orders/fold/OrderBook.OrderPlaced", global::App.Domain.Common.OutboxDelivery.CurrentEventId, async () =>',
+      'await _readModel.FoldOnceAsync("Orders/fold/OrderBook.OrderPlaced", global::App.Kernel.OutboxDelivery.CurrentEventId, async () =>',
     );
     // the correlation `:=` is skipped (immutable key)
     expect(fold).not.toContain("state.Order =");
@@ -134,7 +135,7 @@ describe(".NET projection runtime", () => {
     // (rfc9110 `type`, null `detail`/`instance`, an injected `traceId`) from
     // every other 404 in the same service.
     expect(ctrl).toMatch(
-      /if \(x is null\) throw new global::\w+\.Domain\.Common\.AggregateNotFoundException\(\$"OrderBook \{key\} not found"\);/,
+      /if \(x is null\) throw new global::\w+\.Kernel\.AggregateNotFoundException\(\$"OrderBook \{key\} not found"\);/,
     );
     expect(ctrl).not.toContain("NotFound()");
 

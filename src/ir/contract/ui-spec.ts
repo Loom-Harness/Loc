@@ -16,6 +16,7 @@ import type {
   ComponentIR,
   DerivedIR,
   ExprIR,
+  FrameIR,
   LayoutIR,
   MenuBlockIR,
   MenuLinkIR,
@@ -143,6 +144,7 @@ export const exprRule: Rule = union<ExprIR>("ExprIR", {
     argNames: keep,
     awaited: keep,
     style,
+    moneyZero: drop,
     resultType: typeRule,
     callKind: oneOf(UI_CALL_KINDS, "a UI body calls no domain code"),
     wfScope: deny("a workflow helper never ships to a frontend"),
@@ -378,6 +380,7 @@ export const uiRule = record<UiIR>("UiIR", {
       externPath: keep,
     }),
   ),
+  frames: list(record<FrameIR>("FrameIR", { area: keep, markup: expr })),
 });
 
 export const layoutRule = record<LayoutIR>("LayoutIR", {

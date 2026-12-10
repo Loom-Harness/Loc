@@ -8,6 +8,7 @@
 // same renderCsExpr path as trim (no separate SQL table on .NET).
 
 import { describe, expect, it } from "vitest";
+import { dotnetFile } from "../../_helpers/dotnet-layout.js";
 import { generateBackendFiles } from "../../_helpers/generate.js";
 import { parseString } from "../../_helpers/parse.js";
 
@@ -33,7 +34,10 @@ describe("dotnet generator — string intrinsics (stdlib A2 batch)", () => {
   });
 
   it("renders the string batch in-memory in derived/invariant bodies", async () => {
-    const domain = (await generateBackendFiles(SRC, "dotnet")).get("Domain/Products/Product.cs")!;
+    const domain = dotnetFile(
+      await generateBackendFiles(SRC, "dotnet"),
+      "Domain/Products/Product.cs",
+    )!;
     // derived slug — chained trim().toLower()
     expect(domain).toContain(".Trim().ToLowerInvariant()");
     expect(domain).toContain(".ToUpperInvariant()");
@@ -53,7 +57,8 @@ describe("dotnet generator — string intrinsics (stdlib A2 batch)", () => {
   });
 
   it("renders queryable toLower inside the criterion's expression tree (EF-translatable)", async () => {
-    const crit = (await generateBackendFiles(SRC, "dotnet")).get(
+    const crit = dotnetFile(
+      await generateBackendFiles(SRC, "dotnet"),
       "Domain/Criteria/ProductsByNormalizedNameCriterion.cs",
     )!;
     expect(crit).toContain("ToExpression() => candidate => candidate.Name.ToLower() == q;");
@@ -69,7 +74,7 @@ describe("dotnet generator — string intrinsics (stdlib A2 batch)", () => {
         }
       }
     `;
-    const domain = (await generateBackendFiles(src, "dotnet")).get("Domain/Docs/Doc.cs")!;
+    const domain = dotnetFile(await generateBackendFiles(src, "dotnet"), "Domain/Docs/Doc.cs")!;
     expect(domain).toContain("string.Concat(this.Body.EnumerateRunes().Skip(5))");
     expect(domain).toContain('.Split("\\n").ToList()');
   });

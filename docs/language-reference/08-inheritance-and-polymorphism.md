@@ -33,7 +33,7 @@ export type Party = Customer | Supplier;
 ```
 == dotnet
 ```csharp
-// Domain/Parties/Party.cs (TPH) — abstract class, the concretes derive from it
+// <Context>/Domain/Parties/Party.cs (TPH) — abstract class, the concretes derive from it
 // Abstract TPH base — the whole hierarchy maps to one table named
 // for this base; it owns the shared Id + a 'kind' discriminator.
 public abstract class Party
@@ -114,7 +114,7 @@ export const CustomerResponse = z.object({
 ```
 == dotnet
 ```csharp
-// Domain/Customers/Customer.cs — derives from the base, inherits Name/Email
+// <Context>/Domain/Customers/Customer.cs — derives from the base, inherits Name/Email
 public sealed class Customer : Party
 {
     public decimal CreditLimit { get; private set; } = default!;
@@ -239,7 +239,7 @@ Phase ⑨ is the authority here — `MigrationsIR` decides what tables exist, an
 ::: tabs inheritance
 == TPH
 ```csharp
-// Infrastructure/Persistence/Configurations/PartyConfiguration.cs
+// <Context>/Infrastructure/Configurations/PartyConfiguration.cs
 // EF native TPH: the base maps the shared table + discriminator; the
 // concretes are derived entities sharing it — no per-concrete config.
 public void Configure(EntityTypeBuilder<Party> builder)
@@ -261,7 +261,7 @@ public void Configure(EntityTypeBuilder<Party> builder)
 // excluded from the model; each concrete maps its own table standalone.
 modelBuilder.Ignore<Asset>();
 
-// Infrastructure/Persistence/Configurations/MachineConfiguration.cs
+// <Context>/Infrastructure/Configurations/MachineConfiguration.cs
 public void Configure(EntityTypeBuilder<Machine> builder)
 {
     builder.ToTable("machines", "assets");

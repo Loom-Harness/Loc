@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { dotnetFile } from "../../_helpers/dotnet-layout.js";
 import { generateSystemFiles } from "../../_helpers/generate.js";
 
 // ---------------------------------------------------------------------------
@@ -41,9 +42,9 @@ async function files(): Promise<Map<string, string>> {
 }
 
 function find(map: Map<string, string>, suffix: string): string {
-  const hit = [...map.entries()].find(([p]) => p.endsWith(suffix));
-  if (!hit) throw new Error(`no emitted file ending in ${suffix}`);
-  return hit[1];
+  const text = dotnetFile(map, suffix);
+  if (text === undefined) throw new Error(`no emitted file ending in ${suffix}`);
+  return text!;
 }
 
 describe("dotnet — VO invariant → 422 at the wire", () => {

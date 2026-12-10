@@ -25,6 +25,7 @@ import { describe, expect, it } from "vitest";
 import { commandBodyOptional } from "../../src/ir/util/command-body.js";
 import { UNSUPPORTED_MEDIA_TYPE_DETAIL } from "../../src/ir/util/openapi-errors.js";
 import { fieldSentenceSuffix } from "../../src/ir/util/wire-policy.js";
+import { dotnetFile, dotnetPaths } from "../_helpers/dotnet-layout.js";
 import { elixirOperationsText } from "../_helpers/elixir-openapi-ops.js";
 import { generateSystemFiles } from "../_helpers/generate.js";
 import { pyFile } from "../_helpers/python-layout.js";
@@ -80,7 +81,7 @@ function fileEndingWith(m: Map<string, string>, suffix: string): string {
     const py = pyFile(m, suffix);
     if (py !== undefined) return py;
   }
-  const key = [...m.keys()].find((k) => k.endsWith(suffix));
+  const key = dotnetPaths(m, suffix)[0];
   expect(key, `${suffix} not emitted`).toBeDefined();
   return m.get(key!)!;
 }
@@ -164,7 +165,7 @@ describe("RS-39 — an empty request body is `{}`; a parameterless command's bod
     expect(lineWith(controller, "public void renameOrder(")).toContain(
       "@Valid @RequestBody RenameOrderRequest request",
     );
-    const workflows = [...m.entries()].find(([k]) => k.endsWith("WorkflowsController.java"))![1];
+    const workflows = dotnetFile(m, "WorkflowsController.java")!;
     expect(lineWith(workflows, "public void housekeeping(")).toContain(
       "@RequestBody(required = false)",
     );
@@ -277,8 +278,7 @@ describe("RS-39 — elixir `route`d handlers refuse an absent required body key"
       platformSource("elixir"),
     );
     const m = await generateSystemFiles(source);
-    const controller =
-      [...m.entries()].find(([k]) => k.endsWith("_routes_controller.ex"))?.[1] ?? "";
+    const controller = dotnetFile(m, "_routes_controller.ex") ?? "";
     expect(controller).toContain("@required_params %{place_order: ~w(customerId)}");
     expect(controller).toContain("plug :require_command_params when action in [:place_order]");
   });

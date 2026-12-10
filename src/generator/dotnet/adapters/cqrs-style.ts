@@ -36,6 +36,7 @@ import { buildOperationSpec } from "../cqrs/controller.js";
 import { emitCqrs } from "../cqrs-emit.js";
 import { csIdValueClrType } from "../dto-mapping.js";
 import { renderOperationActionBlock } from "../emit/api.js";
+import { ROLE_ROOT } from "../layout.js";
 import type { DotnetArtifactCategory } from "./by-layer-layout.js";
 
 /** Namespace string the dotnet emitter threads everywhere as `ns`.
@@ -64,18 +65,20 @@ function categoriseCqrsPath(path: string): DotnetArtifactCategory {
   // into the Map — e.g. `Application/Orders/Commands/CreateOrder.cs`,
   // `Api/OrdersController.cs`.  The byLayer adapter mirrors these
   // exact prefixes, so the classification is a path-prefix match.
-  if (path.startsWith("Application/") && path.includes("/Commands/")) {
+  if (path.startsWith(`${ROLE_ROOT.Application}/`) && path.includes("/Commands/")) {
     if (path.endsWith("Validator.cs")) return "command-validator";
     if (path.endsWith("Handler.cs")) return "command-handler";
     return "command";
   }
-  if (path.startsWith("Application/") && path.includes("/Queries/")) {
+  if (path.startsWith(`${ROLE_ROOT.Application}/`) && path.includes("/Queries/")) {
     if (path.endsWith("Handler.cs")) return "query-handler";
     return "query";
   }
-  if (path.startsWith("Application/") && path.includes("/Requests/")) return "request-dto";
-  if (path.startsWith("Application/") && path.includes("/Responses/")) return "response-dto";
-  if (path.startsWith("Application/") && path.includes("/Handlers/")) {
+  if (path.startsWith(`${ROLE_ROOT.Application}/`) && path.includes("/Requests/"))
+    return "request-dto";
+  if (path.startsWith(`${ROLE_ROOT.Application}/`) && path.includes("/Responses/"))
+    return "response-dto";
+  if (path.startsWith(`${ROLE_ROOT.Application}/`) && path.includes("/Handlers/")) {
     // Extern operations emit a per-op interface plus a dev-stub
     // implementation: `IXAggHandler.cs` (interface, named `I…`) and
     // `DevStub…Handler.cs` (concrete stub).  Both live under the
@@ -84,7 +87,7 @@ function categoriseCqrsPath(path: string): DotnetArtifactCategory {
     if (bare.startsWith("I") && bare.endsWith("Handler.cs")) return "extern-handler-interface";
     return "extern-handler-stub";
   }
-  if (path.startsWith("Api/")) return "controller";
+  if (path.startsWith(`${ROLE_ROOT.Api}/`)) return "controller";
   // Anything else (Domain entities, infra repository, etc.) shouldn't
   // be coming out of `emitCqrs` — but if a future change emits a
   // domain helper we want a clear signal rather than a wrong category.
@@ -203,7 +206,7 @@ export const cqrsStyleAdapter: StyleAdapter = {
         `// FluentValidation pipeline — runs wire-boundary validators ahead of handlers.`,
         `builder.Services.AddValidatorsFromAssembly(typeof(Program).Assembly);`,
         `builder.Services.AddTransient(typeof(Mediator.IPipelineBehavior<,>),`,
-        `    typeof(${ns}.Application.Common.ValidationBehavior<,>));`,
+        `    typeof(${ns}.${ROLE_ROOT.Application}.Common.ValidationBehavior<,>));`,
       );
     }
     return lines;

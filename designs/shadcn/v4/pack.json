@@ -25,6 +25,7 @@
     "components-ui-skeleton": "components-ui-skeleton.hbs",
     "components-ui-dialog": "components-ui-dialog.hbs",
     "components-ui-dropdown-menu": "components-ui-dropdown-menu.hbs",
+    "components-ui-frame": "components-ui-frame.hbs",
     "components-ui-tooltip": "components-ui-tooltip.hbs",
     "field-input-string": "field-input-string.hbs",
     "field-input-int": "field-input-int.hbs",
@@ -48,6 +49,10 @@
     "primitive-group": "primitive-group.hbs",
     "primitive-toolbar": "primitive-toolbar.hbs",
     "primitive-dropdown": "primitive-dropdown.hbs",
+    "primitive-frame": "primitive-frame.hbs",
+    "primitive-nav": "primitive-nav.hbs",
+    "primitive-nav-section": "primitive-nav-section.hbs",
+    "primitive-nav-link": "primitive-nav-link.hbs",
     "primitive-grid": "primitive-grid.hbs",
     "primitive-container": "primitive-container.hbs",
     "primitive-empty": "primitive-empty.hbs",
@@ -404,6 +409,24 @@
       {
         "from": "@/components/ui/dropdown-menu",
         "named": ["DropdownMenu", "DropdownMenuContent", "DropdownMenuTrigger"]
+      }
+    ],
+    "primitive-frame": [
+      {
+        "from": "@/components/ui/frame",
+        "named": ["Frame"]
+      }
+    ],
+    "primitive-nav-section": [
+      {
+        "from": "@/components/ui/frame",
+        "named": ["NavSection"]
+      }
+    ],
+    "primitive-nav-link": [
+      {
+        "from": "@/components/ui/frame",
+        "named": ["NavLink"]
       }
     ],
     "primitive-modal-controlled": [

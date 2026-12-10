@@ -11,6 +11,7 @@
 // assertions on the exact emitted text.
 
 import { describe, expect, it } from "vitest";
+import { dotnetFile, dotnetHas } from "../../_helpers/dotnet-layout.js";
 import { generateBackendFromSource } from "../../_helpers/generate.js";
 
 describe(".NET value-object emitter — usings derived from FIELD types", () => {
@@ -43,26 +44,30 @@ describe(".NET value-object emitter — usings derived from FIELD types", () => 
 
   it("an enum-typed field pulls in `using <ns>.Domain.Enums;`", async () => {
     const files = await generateBackendFromSource(SRC, "dotnet");
-    const address = files.get("Domain/ValueObjects/Address.cs");
+    const address = dotnetFile(files, "Domain/ValueObjects/Address.cs");
     expect(address, "Address.cs not emitted").toBeDefined();
     // The property, the ctor parameter and the assignment all render a BARE
     // `Country`; without the using this is CS0246 three times over.
     expect(address).toContain("public Country Country { get; init; }");
-    expect(address).toContain("using Catalog.Domain.Enums;");
+    // A root-level value object and the enums it names share the kernel
+    // namespace, so the bare `Country` resolves without a using.
+    expect(address).toContain("namespace Catalog.Kernel;");
+    expect(dotnetFile(files, "Domain/Enums/Country.cs")).toContain("namespace Catalog.Kernel;");
   });
 
   it("reaches an enum through `optional` and `array` wrappers", async () => {
     const files = await generateBackendFromSource(SRC, "dotnet");
-    const routing = files.get("Domain/ValueObjects/Routing.cs");
+    const routing = dotnetFile(files, "Domain/ValueObjects/Routing.cs");
     expect(routing, "Routing.cs not emitted").toBeDefined();
-    expect(routing).toContain("using Catalog.Domain.Enums;");
+    expect(routing).toContain("namespace Catalog.Kernel;");
+    expect(dotnetFile(files, "Domain/Enums/Priority.cs")).toContain("namespace Catalog.Kernel;");
   });
 
   it("a value object with no enum field keeps a using-clean header", async () => {
     // CS8019 (unnecessary using) is fatal in the generated projects'
     // `/warnaserror` build, so the using is COLLECTED, never unconditional.
     const files = await generateBackendFromSource(SRC, "dotnet");
-    const weight = files.get("Domain/ValueObjects/Weight.cs");
+    const weight = dotnetFile(files, "Domain/ValueObjects/Weight.cs");
     expect(weight, "Weight.cs not emitted").toBeDefined();
     expect(weight).not.toContain("Domain.Enums");
   });
@@ -98,8 +103,11 @@ describe(".NET request validators — gated by what emits the create RECORD", ()
 
   it("an aggregate with no canonical create emits neither the record nor its validator", async () => {
     const files = await generateBackendFromSource(SRC, "dotnet");
-    const requests = files.get("Application/Employees/Requests/EmployeeRequests.cs");
-    const validators = files.get("Application/Employees/Requests/EmployeeRequestValidators.cs");
+    const requests = dotnetFile(files, "Application/Employees/Requests/EmployeeRequests.cs");
+    const validators = dotnetFile(
+      files,
+      "Application/Employees/Requests/EmployeeRequestValidators.cs",
+    );
     // The validators FILE still exists — the rule-bearing VO earns its own
     // `PersonNameRequestValidator`.  That is what made the orphan reachable.
     expect(validators, "EmployeeRequestValidators.cs not emitted").toBeDefined();
@@ -110,8 +118,11 @@ describe(".NET request validators — gated by what emits the create RECORD", ()
 
   it("an aggregate that DOES declare a create keeps both halves", async () => {
     const files = await generateBackendFromSource(SRC, "dotnet");
-    const requests = files.get("Application/Contractors/Requests/ContractorRequests.cs");
-    const validators = files.get("Application/Contractors/Requests/ContractorRequestValidators.cs");
+    const requests = dotnetFile(files, "Application/Contractors/Requests/ContractorRequests.cs");
+    const validators = dotnetFile(
+      files,
+      "Application/Contractors/Requests/ContractorRequestValidators.cs",
+    );
     expect(requests).toContain("record CreateContractorRequest");
     expect(validators).toContain("AbstractValidator<CreateContractorRequest>");
   });
@@ -136,18 +147,25 @@ describe(".NET ambient-kernel pruning", () => {
 
   it("drops the root enums / value objects no other file in the project names", async () => {
     const files = await generateBackendFromSource(SRC, "dotnet");
-    expect(files.has("Domain/Enums/UsedStatus.cs")).toBe(true);
-    expect(files.has("Domain/ValueObjects/UsedTag.cs")).toBe(true);
-    expect(files.has("Domain/Enums/GhostStatus.cs")).toBe(false);
-    expect(files.has("Domain/ValueObjects/GhostTag.cs")).toBe(false);
+    expect(dotnetHas(files, "Domain/Enums/UsedStatus.cs")).toBe(true);
+    expect(dotnetHas(files, "Domain/ValueObjects/UsedTag.cs")).toBe(true);
+    expect(dotnetHas(files, "Domain/Enums/GhostStatus.cs")).toBe(false);
+    expect(dotnetHas(files, "Domain/ValueObjects/GhostTag.cs")).toBe(false);
   });
 
-  it("keeps the namespace markers, so `using <ns>.Domain.Enums;` still resolves", async () => {
-    // Emitters elsewhere write that using unconditionally; the marker is what
-    // makes it legal in a project whose enums were all pruned.
+  it("every `using <root>.…;` still names a namespace some file declares", async () => {
+    // The pruned enums leave no marker file; what the marker guaranteed — a
+    // using never names an empty namespace — holds for every emitted file.
     const files = await generateBackendFromSource(SRC, "dotnet");
-    expect(files.has("Domain/Enums/_namespace.cs")).toBe(true);
-    expect(files.has("Domain/ValueObjects/_namespace.cs")).toBe(true);
+    const declared = new Set<string>();
+    for (const [p, t] of files)
+      if (p.endsWith(".cs"))
+        for (const m of t.matchAll(/^namespace ([\w.]+)/gm)) declared.add(m[1]!);
+    for (const [p, t] of files) {
+      if (!p.endsWith(".cs")) continue;
+      for (const m of t.matchAll(/^using (Catalog\.[\w.]+);/gm))
+        expect(declared.has(m[1]!), `${p}: using ${m[1]}`).toBe(true);
+    }
   });
 
   it("keeps an enum reached only THROUGH a kept value object", async () => {
@@ -164,7 +182,7 @@ describe(".NET ambient-kernel pruning", () => {
       `,
       "dotnet",
     );
-    expect(files.has("Domain/ValueObjects/UsedTag.cs")).toBe(true);
-    expect(files.has("Domain/Enums/Shade.cs")).toBe(true);
+    expect(dotnetHas(files, "Domain/ValueObjects/UsedTag.cs")).toBe(true);
+    expect(dotnetHas(files, "Domain/Enums/Shade.cs")).toBe(true);
   });
 });

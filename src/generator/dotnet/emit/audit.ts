@@ -2,6 +2,7 @@ import { lines } from "../../../util/code-builder.js";
 import { csRef, csUsing } from "../../_imports/dotnet.js";
 import { csJsonSqlType } from "../codec-spelling.js";
 import { CS_NAME } from "../cs-symbols.js";
+import { ROLE_ROOT } from "../layout.js";
 
 // ---------------------------------------------------------------------------
 // Per-operation audit runtime — .NET counterpart of the Hono `audit_records`
@@ -31,7 +32,7 @@ export function renderAuditRecord(ns: string): string {
       "using System;",
       "using System.Text.Json.Nodes;",
       "",
-      `namespace ${ns}.Infrastructure.Persistence;`,
+      `namespace ${ns}.${ROLE_ROOT.Infrastructure}.Persistence;`,
       "",
       "/// <summary>One row per successful audited operation, written in the same",
       "/// transaction as the operation's aggregate save (atomic).  before/after are",
@@ -81,7 +82,7 @@ export function renderAuditRecordConfiguration(ns: string, schema: string | unde
       "using Microsoft.EntityFrameworkCore;",
       "using Microsoft.EntityFrameworkCore.Metadata.Builders;",
       "",
-      `namespace ${ns}.Infrastructure.Persistence.Configurations;`,
+      `namespace ${ns}.${ROLE_ROOT.Infrastructure}.Persistence.Configurations;`,
       "",
       "public sealed class AuditRecordConfiguration : IEntityTypeConfiguration<AuditRecord>",
       "{",
@@ -119,10 +120,10 @@ export function renderAuditWriterInterface(ns: string, usingDapper = false): str
   return (
     lines(
       "// Auto-generated.",
-      `using ${ns}.Infrastructure.Persistence;`,
+      `using ${ns}.${ROLE_ROOT.Infrastructure}.Persistence;`,
       csUsing("System.Collections.Generic"),
       "",
-      `namespace ${ns}.Application.Common;`,
+      `namespace ${ns}.${ROLE_ROOT.Application}.Common;`,
       "",
       "/// <summary>Stages an audit record onto the request-scoped unit of work.",
       "/// The record is flushed by the command handler's repository save, so it",
@@ -160,9 +161,9 @@ export function renderDapperAuditWriter(ns: string): string {
     lines(
       "// Auto-generated.  Dapper audit staging (persistence: dapper).",
       "using System.Collections.Generic;",
-      `using ${ns}.Application.Common;`,
+      `using ${ns}.${ROLE_ROOT.Application}.Common;`,
       "",
-      `namespace ${ns}.Infrastructure.Persistence;`,
+      `namespace ${ns}.${ROLE_ROOT.Infrastructure}.Persistence;`,
       "",
       "public sealed class AuditWriter : IAuditWriter",
       "{",
@@ -185,9 +186,9 @@ export function renderAuditWriter(ns: string): string {
   return (
     lines(
       "// Auto-generated.",
-      `using ${ns}.Application.Common;`,
+      `using ${ns}.${ROLE_ROOT.Application}.Common;`,
       "",
-      `namespace ${ns}.Infrastructure.Persistence;`,
+      `namespace ${ns}.${ROLE_ROOT.Infrastructure}.Persistence;`,
       "",
       "public sealed class AuditWriter : IAuditWriter",
       "{",

@@ -44,6 +44,8 @@ interface Probe {
   readonly state?: string;
   /** A route carrying `:id` makes the page a detail page over `Customer`. */
   readonly route?: string;
+  /** Members spliced into the ui block (`Frame` is a `frame:` value, never a body). */
+  readonly uiMembers?: string;
   /** Text the rendered page must carry (the probe's authored content). */
   readonly witness?: string;
 }
@@ -111,6 +113,23 @@ const PROBES: Readonly<Record<string, Probe>> = {
   Dropdown: {
     body: `Dropdown { trigger: Text { "DropTrigger" }, label: "Account", Text { "DropItem" } }`,
     witness: "DropItem",
+  },
+  // The frame's primitives render on React with the shadcn pack only; every
+  // frozen cell refuses them (see REFUSED).  `Frame` is a `frame:` value on the
+  // ui, so its probe is a ui member and its witness lives in the frame file.
+  Frame: {
+    uiMembers: `frame: Frame { footer: Text { "frameFooter" } }`,
+    body: `Text { "frameBody" }`,
+    witness: "frameFooter",
+  },
+  Nav: { body: `Nav { label: "navAria", Text { "navChild" } }`, witness: "navChild" },
+  NavSection: {
+    body: `Nav { NavSection { "NavSectionHead", Text { "sectionChild" } } }`,
+    witness: "sectionChild",
+  },
+  NavLink: {
+    body: `Nav { NavLink { PNavLink(), label: "navLinkLbl" } }`,
+    witness: "navLinkLbl",
   },
   // `Slot` is only legal inside a component body; the probe renders the
   // component WITH children, which is what a Slot has to place.
@@ -247,8 +266,27 @@ const CELLS: readonly Cell[] = [
 
 // --- the registers -----------------------------------------------------------
 
+/** Every cell but the reference pair (React with shadcn): the frozen targets. */
+const FROZEN_CELLS: readonly string[] = CELLS.filter((c) => c.id !== "react/shadcn").map(
+  (c) => c.id,
+);
+
 /** primitive → the cells that REFUSE it, and the code they refuse with. */
-const REFUSED: Readonly<Record<string, { cells: readonly string[]; code: string }>> = {
+const REFUSED: Readonly<
+  Record<string, { cells: readonly string[]; code: string; noUncheckedEmit?: true }>
+> = {
+  // Post-freeze: only the reference pair renders the frame and its menus.  A
+  // frozen emitter takes no new rendering, so emitting the probe anyway has
+  // nothing to render it with (`noUncheckedEmit`): the refusal is the whole
+  // contract there.
+  Frame: { cells: FROZEN_CELLS, code: "loom.target-frozen-unsupported", noUncheckedEmit: true },
+  Nav: { cells: FROZEN_CELLS, code: "loom.target-frozen-unsupported", noUncheckedEmit: true },
+  NavSection: {
+    cells: FROZEN_CELLS,
+    code: "loom.target-frozen-unsupported",
+    noUncheckedEmit: true,
+  },
+  NavLink: { cells: FROZEN_CELLS, code: "loom.target-frozen-unsupported", noUncheckedEmit: true },
   // Each frontend's packs land the menu button in their own change.
   Dropdown: {
     cells: [
@@ -325,6 +363,7 @@ function systemFor(cell: Cell, probes: readonly string[]): string {
   ui Web {
     ${cell.framework ? `framework: ${cell.framework}` : ""}
     api Shop: ShopApi
+    ${probes.map((n) => PROBES[n]!.uiMembers ?? "").join("\n    ")}
     component Framed() { body: Card { "Frame", Slot {} } }
 ${pages}
   }
@@ -375,7 +414,7 @@ function pageSource(files: ReadonlyMap<string, string>, cell: Cell, primitive: s
 }
 
 /** Primitives whose markup some targets hoist into a separate child file. */
-const HOISTED: ReadonlySet<string> = new Set(["DataGrid"]);
+const HOISTED: ReadonlySet<string> = new Set(["DataGrid", "Frame"]);
 
 /** The cell's whole app tree minus catalogs and generated tests — where a
  *  hoisted child's content is looked for.  (Feliz's `App.fs` is kept: its
@@ -467,6 +506,7 @@ describe("driven-primitive census — every primitive × frontend × pack (M-T9.
       it(`${id}: ${primitive} is refused with ${r.code} (the honest gap is still honest)`, async () => {
         const cell = CELLS.find((c) => c.id === id)!;
         await expect(generateSystemFiles(systemFor(cell, [primitive]))).rejects.toThrow(r.code);
+        if (r.noUncheckedEmit) return;
         // …and the refusal is the ONLY thing wrong with the probe.
         const files = await generateSystemFilesUnchecked(
           systemFor(cell, [primitive]),

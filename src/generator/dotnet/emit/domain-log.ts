@@ -13,12 +13,13 @@
 // reference, matching the byte-identical-when-off contract.
 
 import { CS_NAME } from "../cs-symbols.js";
+import { ROLE_ROOT } from "../layout.js";
 
 export function renderDomainLog(ns: string): string {
   return `// Auto-generated.
 using Microsoft.Extensions.Logging;
 
-namespace ${ns}.Domain.Common;
+namespace ${ns}.${ROLE_ROOT.Domain}.Common;
 
 /// <summary>
 /// Shim over the request logger slice of <see cref="RequestContext"/>.
@@ -68,9 +69,9 @@ using System.Threading;
 using System.Threading.Tasks;
 using Mediator;
 using Microsoft.Extensions.Logging;
-using ${ns}.Domain.Common;
+using ${ns}.${ROLE_ROOT.Domain}.Common;
 
-namespace ${ns}.Application.Common;
+namespace ${ns}.${ROLE_ROOT.Application}.Common;
 
 /// <summary>
 /// Mediator pipeline behaviour that opens a per-dispatch frame on the
@@ -132,9 +133,9 @@ using System;
 using System.Threading;
 using System.Threading.Tasks;
 using Mediator;
-using ${ns}.Domain.Common;
+using ${ns}.${ROLE_ROOT.Domain}.Common;
 
-namespace ${ns}.Application.Common;
+namespace ${ns}.${ROLE_ROOT.Application}.Common;
 
 /// <summary>
 /// Mediator pipeline behaviour that opens a per-dispatch frame on the

@@ -55,6 +55,10 @@ const TSX_EXEMPT = new Set<string>([
   // through.  Mantine wraps the trigger in a Button that DOES
   // carry testid — both shapes are honoured by `TESTID_RX`.
   "primitive-modal",
+  // A component instantiation: the `Frame` component (components-ui-frame)
+  // owns the testids of the elements it renders (`nav-burger`, `frame-nav`),
+  // and the template itself emits no DOM node.
+  "primitive-frame",
 ]);
 
 interface PackUnderTest {

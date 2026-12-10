@@ -1,6 +1,7 @@
 // Phase 4c — .NET emits resource client classes + awaited call sites.
 
 import { describe, expect, it } from "vitest";
+import { dotnetFile } from "../../_helpers/dotnet-layout.js";
 import { generateSystemFiles } from "../../_helpers/generate.js";
 
 const SRC = `
@@ -35,24 +36,24 @@ async function gen() {
 describe(".NET resource client emission", () => {
   it("emits a static helper class per sourceType under Resources/", async () => {
     const files = await gen();
-    const s3 = files.get("api/Resources/S3Resources.cs")!;
+    const s3 = dotnetFile(files, "api/Resources/S3Resources.cs")!;
     expect(s3).toMatch(/using Amazon.S3;/);
     expect(s3).toMatch(/public static class S3Resources/);
     expect(s3).toMatch(/public static async Task SalesFiles_Put\(string key, object body\)/);
     expect(s3).toMatch(/public static async Task<string\?> SalesFiles_Get\(string key\)/);
     expect(s3).toMatch(/GetPreSignedURL/);
 
-    const mq = files.get("api/Resources/RabbitmqResources.cs")!;
+    const mq = dotnetFile(files, "api/Resources/RabbitmqResources.cs")!;
     expect(mq).toMatch(/using RabbitMQ.Client;/);
     expect(mq).toMatch(/public static async Task SalesJobs_Enqueue\(object message\)/);
     expect(mq).toMatch(/CreateChannelAsync/);
 
-    const api = files.get("api/Resources/RestApiResources.cs")!;
+    const api = dotnetFile(files, "api/Resources/RestApiResources.cs")!;
     expect(api).toMatch(/public static async Task<string> SalesApi_Get\(string path\)/);
   });
 
   it("adds the NuGet refs to the csproj", async () => {
-    const csproj = (await gen()).get("api/Api.csproj")!;
+    const csproj = dotnetFile(await gen(), "api/Api.csproj")!;
     expect(csproj).toMatch(/<PackageReference Include="AWSSDK.S3"/);
     expect(csproj).toMatch(/<PackageReference Include="RabbitMQ.Client"/);
   });
@@ -62,7 +63,7 @@ describe(".NET resource client emission", () => {
     const wf = [...files.keys()].find((k) => /Workflows\/ArchiveHandler\.cs$/.test(k));
     expect(wf).toBeDefined();
     const body = files.get(wf!)!;
-    expect(body).toMatch(/using Api.Resources;/);
+    expect(body).toMatch(/using Api.Platform.Resources;/);
     expect(body).toMatch(/var prev = await S3Resources.SalesFiles_Get\(/);
     expect(body).toMatch(/await S3Resources.SalesFiles_Put\(/);
     expect(body).toMatch(/await RabbitmqResources.SalesJobs_Enqueue\(/);
@@ -79,6 +80,6 @@ system Sys {
 }`;
     const files = await generateSystemFiles(plain);
     expect([...files.keys()].some((k) => k.includes("/Resources/"))).toBe(false);
-    expect(files.get("api/Api.csproj")!).not.toMatch(/AWSSDK|RabbitMQ/);
+    expect(dotnetFile(files, "api/Api.csproj")!).not.toMatch(/AWSSDK|RabbitMQ/);
   });
 });

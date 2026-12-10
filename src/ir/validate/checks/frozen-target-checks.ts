@@ -21,6 +21,7 @@ import {
 } from "../../../platform/target-facts.js";
 import { parseBuiltinDesignRef } from "../../../util/builtin-formats.js";
 import {
+  FRAME_PRIMITIVES,
   POST_FREEZE_CONSTRUCTS,
   type PostFreezeConstruct,
 } from "../../../util/post-freeze-constructs.js";
@@ -31,12 +32,13 @@ import { appliesProducerPolicy, gatheredRead, subdomainLookup } from "../../plan
 import { historyActor, resolvesHistoryActors } from "../../plan/history-actor.js";
 import { historySchemas, keepsHistory } from "../../plan/history-tables.js";
 import { membershipRole } from "../../plan/membership-role.js";
-import { moneyOpPlan } from "../../plan/money-ops.js";
+import { moneyDisplayValue, moneyOpPlan, moneySumPlan } from "../../plan/money-ops.js";
 import { readsAfterDelete } from "../../plan/workflow-own-reads.js";
 import type { BoundedContextIR, DeployableIR, SystemIR, UiIR } from "../../types/loom-ir.js";
 import { entryResult } from "../../util/entry-result.js";
-import { forEachContextExpr } from "../../util/model-exprs.js";
+import { forEachContextExpr, forEachUiExpr } from "../../util/model-exprs.js";
 import { isPrincipalRoleRead } from "../../util/system-principal.js";
+import { bodyUsesPrimitive } from "../../util/uses-primitive.js";
 import { walkWorkflowStmtsDeep } from "../../util/walk.js";
 import type { LoomDiagnostic } from "./diagnostic.js";
 import type { ConstructUse } from "./target-capability-checks.js";
@@ -54,6 +56,33 @@ export interface PostFreezeRow {
 /** Where each post-freeze construct is used.  A `Record` over the union, so a
  *  construct cannot be listed without its detector. */
 export const POST_FREEZE_ROWS: Readonly<Record<PostFreezeConstruct, PostFreezeRow>> = {
+  "markup:frame@ui": {
+    label: "`frame:` and the `Frame` / `Nav` / `NavSection` / `NavLink` primitives",
+    ui: (ui) => {
+      const uses: ConstructUse[] = [];
+      if ((ui.frames ?? []).length > 0) {
+        uses.push({ what: `ui '${ui.name}' (its \`frame:\`)`, source: ui.name, origin: undefined });
+      }
+      const bodies = [
+        ...ui.pages.map((p) => ({ what: `page '${p.name}'`, body: p.body, origin: p.origin })),
+        ...ui.components.map((c) => ({
+          what: `component '${c.name}'`,
+          body: c.body,
+          origin: c.origin,
+        })),
+      ];
+      for (const b of bodies) {
+        const used = FRAME_PRIMITIVES.filter((name) => bodyUsesPrimitive(b.body, name));
+        if (used.length === 0) continue;
+        uses.push({
+          what: `${b.what} (${used.map((n) => `\`${n}\``).join(", ")})`,
+          source: ui.name,
+          origin: b.origin,
+        });
+      }
+      return uses;
+    },
+  },
   "stmt:asTenant@workflow": {
     label: "`as tenant` blocks",
     backend: (ctx) => {
@@ -253,6 +282,29 @@ export const POST_FREEZE_ROWS: Readonly<Record<PostFreezeConstruct, PostFreezeRo
       return uses;
     },
   },
+  "expr:moneyFold@body": {
+    label: "`Money.zero(c)` and a `.sum` over `Money`",
+    backend: (ctx) => {
+      const uses: ConstructUse[] = [];
+      forEachContextExpr(ctx, ({ expr, source }) => {
+        const zero = expr.kind === "call" && expr.moneyZero === true;
+        const sum = expr.kind === "method-call" && moneySumPlan(expr) !== undefined;
+        if (zero || sum) uses.push({ what: source, source, origin: expr.origin });
+      });
+      return uses;
+    },
+  },
+  "expr:moneyDisplay@ui": {
+    label: "`Money(m)` over a built-in `Money`",
+    ui: (ui) => {
+      const uses: ConstructUse[] = [];
+      forEachUiExpr(ui, ({ expr, source }) => {
+        if (expr.kind === "call" && moneyDisplayValue(expr))
+          uses.push({ what: source, source, origin: expr.origin });
+      });
+      return uses;
+    },
+  },
   "gate:read@resource": {
     label: "a read gate on a resource (`policy { read <resource> requires … }`)",
     backend: (ctx, sys) => {
@@ -266,6 +318,46 @@ export const POST_FREEZE_ROWS: Readonly<Record<PostFreezeConstruct, PostFreezeRo
           source: `${ctx.name}/policy/read ${g.aggregate}`,
           origin: g.origin,
         }));
+    },
+  },
+  "call:createAction@eventLog": {
+    label: "`X.create(…)` on an event-sourced aggregate whose create action takes parameters",
+    backend: (ctx) => {
+      const runsAction = new Set(
+        ctx.aggregates
+          .filter((a) => a.persistedAs === "eventLog" && a.creates.some((c) => c.params.length > 0))
+          .map((a) => a.name),
+      );
+      const uses: ConstructUse[] = [];
+      if (runsAction.size === 0) return uses;
+      const bodies = [
+        ...(ctx.workflows ?? []).flatMap((wf) => [
+          ...wf.creates.map((c) => ({
+            source: `${ctx.name}/${wf.name}`,
+            origin: wf.origin,
+            s: c.statements,
+          })),
+          ...(wf.subscriptions ?? []).map((on) => ({
+            source: `${ctx.name}/${wf.name}`,
+            origin: wf.origin,
+            s: on.statements,
+          })),
+        ]),
+        ...(ctx.commandHandlers ?? []).map((h) => ({
+          source: `${ctx.name}/${h.name}`,
+          origin: undefined,
+          s: h.statements,
+        })),
+      ];
+      for (const b of bodies) {
+        for (const top of b.s) {
+          walkWorkflowStmtsDeep(top, (st) => {
+            if (st.kind === "factory-let" && runsAction.has(st.aggName))
+              uses.push({ what: b.source, source: b.source, origin: b.origin });
+          });
+        }
+      }
+      return uses;
     },
   },
   "policy:crossTenantRung@context": {

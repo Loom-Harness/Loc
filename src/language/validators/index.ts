@@ -35,6 +35,7 @@ export {
 export { checkDuplicateNames } from "./duplicates.js";
 export { checkEventStreamNames } from "./event-stream.js";
 export { checkForeignNames } from "./foreign-names.js";
+export { checkFrames } from "./frame.js";
 export { checkGenericCarriers, checkSelfType } from "./generics.js";
 export { checkHandlerBodies } from "./handlers.js";
 export { checkUserVisibleConcat } from "./i18n-strings.js";

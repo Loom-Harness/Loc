@@ -26,6 +26,7 @@ import {
   wireType,
 } from "../dto-mapping.js";
 import { renderRequestDtos, renderResponseDtos } from "../emit.js";
+import { ROLE_ROOT } from "../layout.js";
 import { renderCsExpr } from "../render-expr.js";
 import { renderUnionRecordFamily, splitUnionSuccessTags } from "../union-records.js";
 import { renderRequestValidators } from "../validator-emit.js";
@@ -85,11 +86,11 @@ export function emitResponseDtos(
   // provenance")]` (RS-18 — the wire key is the snake_case sibling, not the
   // camelCase property name), so the attribute's namespace must be in scope.
   const extraUsings = [
-    ...(needsCommon ? [`${ns}.Domain.Common`] : []),
+    ...(needsCommon ? [`${ns}.${ROLE_ROOT.Domain}.Common`] : []),
     ...(exposesProvenance ? ["System.Text.Json.Serialization"] : []),
   ];
   out.set(
-    `Application/${aggFolder}/Responses/${agg.name}Responses.cs`,
+    `${ROLE_ROOT.Application}/${aggFolder}/Responses/${agg.name}Responses.cs`,
     renderResponseDtos({
       ns,
       aggName: agg.name,
@@ -144,7 +145,7 @@ export function emitUnionDtos(
 ): void {
   for (const u of aggregateUnionReturns(agg, repo)) {
     out.set(
-      `Application/${aggFolder}/Responses/${u.name}.cs`,
+      `${ROLE_ROOT.Application}/${aggFolder}/Responses/${u.name}.cs`,
       renderUnionDto(
         u.name,
         unionMembers(u.variants, ctx),
@@ -214,14 +215,15 @@ function renderDomainUnion(
     // aggregate's own Responses namespace (`valueObjectsUsedBy` reaches it
     // through the operation's return).
     if (t.kind === "valueobject") {
-      responseUsings.add(`using ${ns}.Application.${plural(agg.name)}.Responses;`);
+      responseUsings.add(`using ${ns}.${ROLE_ROOT.Application}.${plural(agg.name)}.Responses;`);
       return;
     }
     if (t.kind !== "entity") return;
     const owner = ctx.aggregates.find(
       (a) => a.name === t.name || a.parts.some((p) => p.name === t.name),
     );
-    if (owner) responseUsings.add(`using ${ns}.Application.${plural(owner.name)}.Responses;`);
+    if (owner)
+      responseUsings.add(`using ${ns}.${ROLE_ROOT.Application}.${plural(owner.name)}.Responses;`);
   };
   for (const m of members) {
     if (m.shape === "record") for (const f of m.fields) visitEntityRefs(f.type);
@@ -231,10 +233,10 @@ function renderDomainUnion(
     "// Auto-generated.",
     "using System;",
     "using System.Collections.Generic;",
-    `using ${ns}.Domain.Enums;`,
+    `using ${ns}.${ROLE_ROOT.Domain}.Enums;`,
     ...[...responseUsings].sort(),
     "",
-    `namespace ${ns}.Domain.${plural(agg.name)};`,
+    `namespace ${ns}.${ROLE_ROOT.Domain}.${plural(agg.name)};`,
     "",
     `public abstract record ${name};`,
     "",
@@ -263,9 +265,9 @@ function renderUnionDto(
     "using System.Collections.Generic;",
     "using System.ComponentModel.DataAnnotations;",
     "using System.Text.Json.Serialization;",
-    `using ${ns}.Domain.Enums;`,
+    `using ${ns}.${ROLE_ROOT.Domain}.Enums;`,
     "",
-    `namespace ${ns}.Application.${aggFolder}.Responses;`,
+    `namespace ${ns}.${ROLE_ROOT.Application}.${aggFolder}.Responses;`,
     "",
     ...renderUnionRecordFamily(
       name,
@@ -400,12 +402,12 @@ export function emitRequestDtos(
   // misses the import nor trips CS8019 (unnecessary using) under /warnaserror.
   const needsCommon = records.some((r) => /\bFileRef\b/.test(r.params));
   out.set(
-    `Application/${aggFolder}/Requests/${agg.name}Requests.cs`,
+    `${ROLE_ROOT.Application}/${aggFolder}/Requests/${agg.name}Requests.cs`,
     renderRequestDtos({
       ns,
       aggName: agg.name,
       records,
-      extraUsings: needsCommon ? [`${ns}.Domain.Common`] : undefined,
+      extraUsings: needsCommon ? [`${ns}.${ROLE_ROOT.Domain}.Common`] : undefined,
     }),
   );
 
@@ -416,7 +418,10 @@ export function emitRequestDtos(
   // rules (null → no file, byte-identical for VO-invariant-free aggregates).
   const requestValidators = renderRequestValidators(agg, valueObjectPool(ctx), ns);
   if (requestValidators) {
-    out.set(`Application/${aggFolder}/Requests/${agg.name}RequestValidators.cs`, requestValidators);
+    out.set(
+      `${ROLE_ROOT.Application}/${aggFolder}/Requests/${agg.name}RequestValidators.cs`,
+      requestValidators,
+    );
   }
 }
 

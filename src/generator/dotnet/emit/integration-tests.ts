@@ -45,6 +45,7 @@ import { coerceTestArgs, testRepoReadParams } from "../../_test/arg-coercion.js"
 import { renderTestPrincipal } from "../../_test/principal-target.js";
 import { CS, CS_NAME } from "../cs-symbols.js";
 import { csFindMethodName } from "../find-method-name.js";
+import { ROLE_ROOT } from "../layout.js";
 import { renderCsExpr } from "../render-expr.js";
 import type { EfMigrationChain } from "./migrations.js";
 import {
@@ -113,7 +114,7 @@ function findCallOf(
 
 const repoVar = (aggName: string): string => `${lowerFirst(aggName)}Repo`;
 const aggNamespace = (aggName: string, ns: string): string =>
-  `${ns}.Domain.${upperFirst(plural(aggName))}`;
+  `${ns}.${ROLE_ROOT.Domain}.${upperFirst(plural(aggName))}`;
 
 /** Render one integration-test statement (8-space body indent).  Creates and
  *  mutating ops persist via the repository; let-bound finds await a repository
@@ -257,7 +258,7 @@ function renderTest(
       out.push(`        var __chains = new ${di}.ServiceCollection();`);
       for (const c of chains) {
         out.push(
-          `        global::${ns}.Migrations.${c.contextClass}Registration.${c.register}(__chains, ConnString());`,
+          `        global::${ns}.${ROLE_ROOT.Migrations}.${c.contextClass}Registration.${c.register}(__chains, ConnString());`,
         );
       }
       out.push(
@@ -266,7 +267,7 @@ function renderTest(
       out.push("        {");
       for (const c of chains) {
         out.push(
-          `            await ${di}.ServiceProviderServiceExtensions.GetRequiredService<global::${ns}.Migrations.${c.contextClass}>(__sp).Database.MigrateAsync();`,
+          `            await ${di}.ServiceProviderServiceExtensions.GetRequiredService<global::${ns}.${ROLE_ROOT.Migrations}.${c.contextClass}>(__sp).Database.MigrateAsync();`,
         );
       }
       out.push("        }");
@@ -348,18 +349,19 @@ export function renderContextIntegrationTest(
     "using Xunit;",
     "using AwesomeAssertions;",
   ];
-  lines.push(`using ${ns}.Domain.Common;`);
-  if (ctx.aggregates.length > 0) lines.push(`using ${ns}.Domain.Ids;`);
-  if (usesValueObjects) lines.push(`using ${ns}.Domain.ValueObjects;`);
-  if (usesEnums) lines.push(`using ${ns}.Domain.Enums;`);
-  if (ctx.domainServices.some((d) => spells(d.name))) lines.push(`using ${ns}.Domain.Services;`);
+  lines.push(`using ${ns}.${ROLE_ROOT.Domain}.Common;`);
+  if (ctx.aggregates.length > 0) lines.push(`using ${ns}.${ROLE_ROOT.Domain}.Ids;`);
+  if (usesValueObjects) lines.push(`using ${ns}.${ROLE_ROOT.Domain}.ValueObjects;`);
+  if (usesEnums) lines.push(`using ${ns}.${ROLE_ROOT.Domain}.Enums;`);
+  if (ctx.domainServices.some((d) => spells(d.name)))
+    lines.push(`using ${ns}.${ROLE_ROOT.Domain}.Services;`);
   for (const nsp of [...new Set(usedAggs.map((a) => aggNamespace(a.name, ns)))].sort()) {
     lines.push(`using ${nsp};`);
   }
   if (opts.user) lines.push(`using ${ns}.Auth;`);
-  lines.push(`using ${ns}.Infrastructure.Persistence;`);
-  lines.push(`using ${ns}.Infrastructure.Repositories;`);
-  lines.push(`using ${ns}.Infrastructure.Events;`);
+  lines.push(`using ${ns}.${ROLE_ROOT.Infrastructure}.Persistence;`);
+  lines.push(`using ${ns}.${ROLE_ROOT.Infrastructure}.Repositories;`);
+  lines.push(`using ${ns}.${ROLE_ROOT.Infrastructure}.Events;`);
   lines.push("");
   lines.push(`namespace ${ns}.Tests;`);
   lines.push("");

@@ -81,7 +81,7 @@ function sentinelStyle(category = "sentinel", routing: Record<string, string> = 
  *  routing fields it reads (dotnet: the bare name; node: a per-aggregate
  *  file of the context), and the path it lands on. */
 describe.each([
-  ["dotnet", dotnetPlatform as PlatformSurface, "id", {}, `Domain/Ids/${SENTINEL_NAME}`],
+  ["dotnet", dotnetPlatform as PlatformSurface, "id", {}, `Kernel/${SENTINEL_NAME}`],
   [
     "node",
     honoPlatform as PlatformSurface,

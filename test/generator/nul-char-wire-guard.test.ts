@@ -44,6 +44,7 @@
 // `orderSingleFieldPatterns`, which a custom zod-3 design pack still relies on.
 
 import { describe, expect, it } from "vitest";
+import { dotnetPaths } from "../_helpers/dotnet-layout.js";
 import { generateSystemFilesPyRoles as generateSystemFiles } from "../_helpers/generate.js";
 import { platformSource } from "../fixtures/corpus/backends.js";
 
@@ -98,7 +99,7 @@ system S {
 
 async function file(platform: string, suffix: string): Promise<string> {
   const files = await generateSystemFiles(src(platform));
-  const key = [...files.keys()].find((k) => k.endsWith(suffix));
+  const key = dotnetPaths(files, suffix)[0];
   expect(key, `${suffix} not emitted for ${platform}`).toBeDefined();
   return files.get(key as string) as string;
 }
@@ -165,7 +166,10 @@ describe("dotnet — every file that EMITS [NoNulChar] also carries its using", 
     const offenders = [...files.entries()]
       .filter(([k]) => k.endsWith(".cs"))
       .filter(([, v]) => /\[NoNulChar\]/.test(v))
-      .filter(([, v]) => !/^using D\.Api;$/m.test(v) && !/namespace D\.Api;/.test(v))
+      .filter(
+        ([, v]) =>
+          !/^using D\.Platform\.Http;$/m.test(v) && !/namespace D\.Platform\.Http;/.test(v),
+      )
       .map(([k]) => k);
     expect(offenders, "these files emit [NoNulChar] but cannot resolve it").toEqual([]);
   });
@@ -175,9 +179,7 @@ describe("dotnet — every file that EMITS [NoNulChar] also carries its using", 
     // ever stops producing a wire string, the sweep passes by having nothing to
     // check.
     const files = await generateSystemFiles(withWorkflow);
-    const key = [...files.keys()].find((k) =>
-      k.endsWith("Application/Workflows/WorkflowRequests.cs"),
-    );
+    const key = dotnetPaths(files, "Application/Workflows/WorkflowRequests.cs")[0];
     expect(key, "the workflow request DTO file is not emitted").toBeDefined();
     expect(files.get(key as string) as string).toContain("[NoNulChar]");
   });
@@ -194,13 +196,13 @@ describe("dotnet — a custom ValidationAttribute, not [RegularExpression]", () 
     const dto = await file("dotnet", "Orders/Requests/OrderRequests.cs");
     expect(dto).toContain("[NoNulChar] [Required(AllowEmptyStrings = true)] string Sku");
     expect(dto).toContain("[NoNulChar] string? Note");
-    expect(dto).toContain("using D.Api;");
+    expect(dto).toContain("using D.Platform.Http;");
   });
 
   it("response strings do not", async () => {
     const dto = await file("dotnet", "Orders/Responses/OrderResponses.cs");
     expect(dto).not.toContain("NoNulChar");
-    expect(dto).not.toContain("using D.Api;");
+    expect(dto).not.toContain("using D.Platform.Http;");
   });
 });
 

@@ -58,7 +58,7 @@ const OPTIONAL_MEMBERS: Readonly<Record<string, number>> = {
   // `exists` carries `forWrite` (only on `for write`) and `read` (only in an
   // in-app gate position; a query-position quantifier has no read); a `paren`
   // carries `can` only where a permission query `can o.op()` lowered to it.
-  "expr.ts": 33,
+  "expr.ts": 34,
 
   "members.ts": 12,
 
@@ -88,8 +88,10 @@ const OPTIONAL_MEMBERS: Readonly<Record<string, number>> = {
 
   "types.ts": 2,
 
-  // `RouteIR.sends`: present only on a `send <Ctx>.<Record>` route.
-  "ui.ts": 19,
+  // `RouteIR.sends`: present only on a `send <Ctx>.<Record>` route;
+  // `UiIR.frames`: absent when the ui declares no `frame:`; `FrameIR.markup`:
+  // absent for `frame: none`, which removes the inherited frame.
+  "ui.ts": 21,
 
   "workflow.ts": 9,
 

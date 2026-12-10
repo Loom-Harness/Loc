@@ -27,6 +27,7 @@
 import { beforeAll, describe, expect, it } from "vitest";
 import { isAggregate } from "../../src/language/generated/ast.js";
 import { printStructural } from "../../src/language/print/index.js";
+import { dotnetFile } from "../_helpers/dotnet-layout.js";
 import {
   generateSystemFilesOnBackendsPyRoles as generateSystemFilesOnBackends,
   parseString,
@@ -80,7 +81,7 @@ const onEveryBackend = (source: string): Promise<Map<string, string>> =>
   });
 
 function fileAt(files: Map<string, string>, path: string): string {
-  const v = javaFile(files, path) ?? files.get(path);
+  const v = javaFile(files, path) ?? dotnetFile(files, path);
   if (v === undefined) throw new Error(`no emitted file at ${path}`);
   return v;
 }

@@ -13,6 +13,7 @@ import * as fs from "node:fs";
 import * as path from "node:path";
 import { fileURLToPath } from "node:url";
 import { beforeAll, describe, expect, it } from "vitest";
+import { dotnetPaths } from "../_helpers/dotnet-layout.js";
 import { ectoScope } from "../_helpers/ecto-scope.js";
 import {
   generateSystemFilesPyRoles as generateSystemFiles,
@@ -35,7 +36,7 @@ beforeAll(async () => {
 });
 
 function file(suffix: string): string {
-  const hit = [...files.keys()].find((k) => k.endsWith(suffix));
+  const hit = dotnetPaths(files, suffix)[0];
   if (!hit) throw new Error(`no generated file ends with ${suffix}`);
   return files.get(hit)!;
 }
@@ -198,9 +199,7 @@ describe("dotnet (Dapper)", () => {
     }`;
   it("the widened reads leave the is_deleted predicate out of their SQL", async () => {
     const out = await generateSystemFiles(SRC);
-    const key = [...out.keys()].find((k) =>
-      k.endsWith("Infrastructure/Repositories/OrderRepository.cs"),
-    );
+    const key = dotnetPaths(out, "Infrastructure/Repositories/OrderRepository.cs")[0];
     const repo = out.get(key!)!;
     expect(block(repo, "FindFirstBigIgnoringSoftDeletable(", "\n    }\n")).toContain(
       'FROM orders WHERE (total > @min) ORDER BY id ASC LIMIT 1"',

@@ -74,6 +74,12 @@ const UNION_SUPERTYPES = new Set<string>([...abstractSupertypes(), ...REFERENCE_
  * as the first guard runs reveal genuinely uncoverable kinds.
  */
 const ALLOWLIST = new Set<string>([
+  // A `frame:` clause is rendered by React with the shadcn pack only; every
+  // other frontend is frozen and refuses it (`loom.target-frozen-unsupported`),
+  // and `frontend-showcase-render.test.ts` renders this fixture through all of
+  // them.  Covered by `test/language/validation/frame.test.ts` and the
+  // `frame-ui` behavioral fixture.
+  "FrameClause",
   // A workflow `send` / `step` (D-WORKFLOW-STEPS) is exercised on every
   // backend by the corpus fixture workflow-send-steps.ddd and its wire golden;
   // the language half by test/ir/workflow-send.test.ts and the firing census.
@@ -300,6 +306,15 @@ const SHOWCASE_EXCLUDED_PRIMITIVES: ReadonlySet<string> = new Set([
   // fixture can't carry one.  Covered by `test/language/dropdown-shape.test.ts`
   // and the driven-primitive census.  Remove when every frontend renders it.
   "Dropdown",
+  // Frame / Nav / NavSection / NavLink — the frame's primitives render on React
+  // with the shadcn pack only; the cross-frontend fixture can't carry one (see
+  // the `FrameClause` entry in ALLOWLIST).  Covered by
+  // `test/language/validation/frame.test.ts` and the `frame-ui` behavioral
+  // fixture.
+  "Frame",
+  "Nav",
+  "NavSection",
+  "NavLink",
 ]);
 
 describe("conformance: showcase.ddd completeness", () => {

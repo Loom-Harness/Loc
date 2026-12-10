@@ -335,7 +335,7 @@ Pin when you've made a change you want to survive regeneration:
   migration directory.
 
 Don't pin Loom's domain artefacts (a node context's folder, its `schema.ts`,
-`Infrastructure/Persistence/Configurations/*`, controllers, repository
+`<Context>/Infrastructure/Configurations/*`, controllers, repository
 implementations, command/query handlers).  Those are auto-derived from
 the `.ddd` source — pinning them defeats the point of the generator.
 

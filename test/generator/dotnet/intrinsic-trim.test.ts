@@ -6,6 +6,7 @@
 // the C# snippet in render-expr.ts (CS_INTRINSIC_RENDERERS).
 
 import { describe, expect, it } from "vitest";
+import { dotnetFile } from "../../_helpers/dotnet-layout.js";
 import { generateBackendFiles } from "../../_helpers/generate.js";
 
 describe("dotnet generator — string.trim() intrinsic (stdlib A1 pilot)", () => {
@@ -17,7 +18,8 @@ describe("dotnet generator — string.trim() intrinsic (stdlib A1 pilot)", () =>
         criterion ProductsByName(q: string) of Product = this.name == q.trim()
       }
     `;
-    const crit = (await generateBackendFiles(src, "dotnet")).get(
+    const crit = dotnetFile(
+      await generateBackendFiles(src, "dotnet"),
       "Domain/Criteria/ProductsByNameCriterion.cs",
     )!;
     expect(crit).toContain("ToExpression() => candidate => candidate.Name == q.Trim();");

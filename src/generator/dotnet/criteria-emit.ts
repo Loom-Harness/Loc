@@ -22,6 +22,7 @@ import { escapeCsharpIdent, plural, upperFirst } from "../../util/naming.js";
 import { csUsing } from "../_imports/dotnet.js";
 import { BCL_COLLIDING_TYPE_NAMES } from "./bcl-collision.js";
 import { CS } from "./cs-symbols.js";
+import { ROLE_ROOT } from "./layout.js";
 import { collectCsExprUsings, renderCsExpr, renderCsType } from "./render-expr.js";
 
 /** The `IsSatisfiedBy` parameter name — matches the abstract base
@@ -34,10 +35,10 @@ const CANDIDATE = "candidate";
 export function emitCriteria(ctx: BoundedContextIR, ns: string, out: Map<string, string>): void {
   const eligible = ctx.criteria.filter((c) => candidateName(c, ctx) !== undefined);
   if (eligible.length === 0) return;
-  out.set("Domain/Common/Criterion.cs", renderCriterionBase(ns));
+  out.set(`${ROLE_ROOT.Domain}/Common/Criterion.cs`, renderCriterionBase(ns));
   for (const c of eligible) {
     out.set(
-      `Domain/Criteria/${upperFirst(c.name)}Criterion.cs`,
+      `${ROLE_ROOT.Domain}/Criteria/${upperFirst(c.name)}Criterion.cs`,
       renderCriterion(c, candidateName(c, ctx)!, ns),
     );
   }
@@ -111,7 +112,7 @@ function candidateName(c: CriterionIR, ctx: BoundedContextIR): string | undefine
 function renderCriterionBase(ns: string): string {
   return lines(
     "// Auto-generated.",
-    `namespace ${ns}.Domain.Common;`,
+    `namespace ${ns}.${ROLE_ROOT.Domain}.Common;`,
     "",
     "/// <summary>",
     "/// Reified specification predicate — Evans's <c>Specification&lt;T&gt;.isSatisfiedBy</c>,",
@@ -148,11 +149,11 @@ function renderCriterion(c: CriterionIR, candidate: string, ns: string): string 
   // BCL ones (`Regex`, `Expression`) are written through `ref` and land in
   // their slots below.
   const usings = new Set<string>([
-    `${ns}.Domain.Common`,
-    `${ns}.Domain.${plural(candidate)}`,
-    `${ns}.Domain.Enums`,
-    `${ns}.Domain.ValueObjects`,
-    `${ns}.Domain.Ids`,
+    `${ns}.${ROLE_ROOT.Domain}.Common`,
+    `${ns}.${ROLE_ROOT.Domain}.${plural(candidate)}`,
+    `${ns}.${ROLE_ROOT.Domain}.Enums`,
+    `${ns}.${ROLE_ROOT.Domain}.ValueObjects`,
+    `${ns}.${ROLE_ROOT.Domain}.Ids`,
     "System.Linq",
   ]);
   collectCsExprUsings(c.body, usings, ns);
@@ -166,10 +167,10 @@ function renderCriterion(c: CriterionIR, candidate: string, ns: string): string 
     // `System.Threading.Tasks.Task`, which is what the shipped dotnet starter
     // hit). A file-scoped alias outranks the wildcard import; no-op otherwise.
     BCL_COLLIDING_TYPE_NAMES.has(candidate)
-      ? `using ${candidate} = ${ns}.Domain.${plural(candidate)}.${candidate};`
+      ? `using ${candidate} = ${ns}.${ROLE_ROOT.Domain}.${plural(candidate)}.${candidate};`
       : null,
     "",
-    `namespace ${ns}.Domain.Criteria;`,
+    `namespace ${ns}.${ROLE_ROOT.Domain}.Criteria;`,
     "",
     `public sealed class ${className} : Criterion<${candidate}>`,
     "{",

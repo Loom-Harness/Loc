@@ -9,6 +9,7 @@
 
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
+import { dotnetPaths } from "../_helpers/dotnet-layout.js";
 import { generateSystemFilesPyRoles as generateSystemFiles } from "../_helpers/generate.js";
 import { platformSource } from "../fixtures/corpus/backends.js";
 
@@ -21,7 +22,7 @@ const files = (platform: string) =>
   );
 
 const ending = (all: Map<string, string>, suffix: string): string => {
-  const key = [...all.keys()].find((k) => k.endsWith(suffix));
+  const key = dotnetPaths(all, suffix)[0];
   expect(key, `no file ending in ${suffix}`).toBeDefined();
   return all.get(key!)!;
 };
@@ -48,7 +49,7 @@ describe("a bound union arm answered by an entry point", () => {
     );
     const h = ending(all, "CloseOrderHandler.cs");
     expect(h).toContain(
-      "(await _orderRepo.GetByIdAsync(new global::D.Domain.Ids.OrderId(v.Id), cancellationToken))! is var __saved",
+      "(await _orderRepo.GetByIdAsync(new global::D.Sales.Contracts.OrderId(v.Id), cancellationToken))! is var __saved",
     );
     expect(h).toContain("OrderOrUnsettled_Unsettled(v.Code)");
     // A handler answering an expected failure needs the unit of work registered.

@@ -57,6 +57,7 @@ import { lines } from "../../../util/code-builder.js";
 import { upperFirst } from "../../../util/naming.js";
 import { csInstantWire } from "../codec-spelling.js";
 import { CS_NAME } from "../cs-symbols.js";
+import { ROLE_ROOT } from "../layout.js";
 import { renderCsExpr } from "../render-expr.js";
 
 /** The JSON key a wire field occupies inside a STORED .NET snapshot.
@@ -96,13 +97,13 @@ export function renderAuditHistoryTypes(ns: string): string {
       '// its audit row with it), so this answers "what changed", not "who tried".',
       "// A query handler declared `: AuditEntry[]` names the entry from its own",
       "// namespace; `AuditEntry` is a built-in name, so no model type shadows it.",
-      `global using AuditEntry = ${ns}.Application.Common.AuditEntry;`,
+      `global using AuditEntry = ${ns}.${ROLE_ROOT.Application}.Common.AuditEntry;`,
       "",
       "using System;",
       "using System.Collections.Generic;",
       "using System.Text.Json.Nodes;",
       "",
-      `namespace ${ns}.Application.Common;`,
+      `namespace ${ns}.${ROLE_ROOT.Application}.Common;`,
       "",
       "/// <summary>One field-level change, derived from an entry's two snapshots at",
       "/// READ time.  <c>Before</c>/<c>After</c> are opaque JSON — whatever the",
@@ -182,9 +183,9 @@ export function renderAuditHistoryReaderInterface(ns: string): string {
       "using System.Collections.Generic;",
       "using System.Threading;",
       "using System.Threading.Tasks;",
-      `using ${ns}.Infrastructure.Persistence;`,
+      `using ${ns}.${ROLE_ROOT.Infrastructure}.Persistence;`,
       "",
-      `namespace ${ns}.Application.Common;`,
+      `namespace ${ns}.${ROLE_ROOT.Application}.Common;`,
       "",
       "/// <summary>Reads one entity's audit_records trail, oldest first — keyed on",
       "/// the (target_type, target_id) pair the write side indexes.",
@@ -209,9 +210,9 @@ export function renderEfAuditHistoryReader(ns: string): string {
       "using System.Threading;",
       "using System.Threading.Tasks;",
       "using Microsoft.EntityFrameworkCore;",
-      `using ${ns}.Application.Common;`,
+      `using ${ns}.${ROLE_ROOT.Application}.Common;`,
       "",
-      `namespace ${ns}.Infrastructure.Persistence;`,
+      `namespace ${ns}.${ROLE_ROOT.Infrastructure}.Persistence;`,
       "",
       "public sealed class AuditHistoryReader : IAuditHistoryReader",
       "{",
@@ -252,9 +253,9 @@ export function renderDapperAuditHistoryReader(ns: string): string {
       "using System.Threading;",
       "using System.Threading.Tasks;",
       "using Npgsql;",
-      `using ${ns}.Application.Common;`,
+      `using ${ns}.${ROLE_ROOT.Application}.Common;`,
       "",
-      `namespace ${ns}.Infrastructure.Persistence;`,
+      `namespace ${ns}.${ROLE_ROOT.Infrastructure}.Persistence;`,
       "",
       "public sealed class AuditHistoryReader : IAuditHistoryReader",
       "{",

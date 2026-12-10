@@ -19,6 +19,7 @@
 
 import { describe, expect, it } from "vitest";
 import { resourceEnvUrlVar } from "../../../src/util/resource-env.js";
+import { dotnetFile, dotnetHas } from "../../_helpers/dotnet-layout.js";
 import { generateSystemFiles } from "../../_helpers/generate.js";
 
 async function emit(src: string) {
@@ -61,7 +62,7 @@ system Acme {
 
 async function client(paramType = "string"): Promise<string> {
   const files = await emit(system(paramType));
-  return files.get("shipping_svc/Resources/ApiClients.cs") ?? "";
+  return dotnetFile(files, "shipping_svc/Resources/ApiClients.cs") ?? "";
 }
 
 describe(".NET typed in-system api client", () => {
@@ -118,7 +119,7 @@ describe(".NET typed in-system api client", () => {
     // A C# id is a `readonly record struct`, not a string — TS and Python get
     // this for free because their branded ids ARE strings.
     const files = await emit(system("Orders.Order id"));
-    const handler = files.get("shipping_svc/Application/Workflows/FulfilHandler.cs") ?? "";
+    const handler = dotnetFile(files, "shipping_svc/Application/Workflows/FulfilHandler.cs") ?? "";
     expect(handler).toContain("ApiClients.Orders_GetOrderById(command.OrderId.ToString())");
   });
 
@@ -127,9 +128,9 @@ describe(".NET typed in-system api client", () => {
     // ResourceAdapter and `resourceClasses` stays empty — the resource-op
     // using gate never fires for it.
     const files = await emit(system("string"));
-    expect(files.get("shipping_svc/Application/Workflows/FulfilHandler.cs") ?? "").toContain(
-      "using ShippingSvc.Resources;",
-    );
+    expect(
+      dotnetFile(files, "shipping_svc/Application/Workflows/FulfilHandler.cs") ?? "",
+    ).toContain("using ShippingSvc.Platform.Resources;");
   });
 
   it("exposes ONLY the operations the SERVING deployable mounts", async () => {
@@ -145,6 +146,6 @@ describe(".NET typed in-system api client", () => {
 
   it("emits no client class for a deployable that binds no api", async () => {
     const files = await emit(system("string"));
-    expect(files.has("orders_svc/Resources/ApiClients.cs")).toBe(false);
+    expect(dotnetHas(files, "orders_svc/Resources/ApiClients.cs")).toBe(false);
   });
 });

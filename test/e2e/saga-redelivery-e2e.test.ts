@@ -222,7 +222,7 @@ describe.skipIf(!ENABLED).each(LEGS)(
           ASPNETCORE_URLS: `http://0.0.0.0:${appPort}`,
         };
         cmd = "dotnet";
-        args = ["run", "--no-restore", "--no-launch-profile"];
+        args = ["run", "--project", "Host/Host.csproj", "--no-restore", "--no-launch-profile"];
       }
       app = spawn(cmd, args, {
         cwd: out,

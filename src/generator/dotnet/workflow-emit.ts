@@ -115,6 +115,7 @@ import {
   renderEntryUnionFile,
 } from "./entry-result-emit.js";
 import { csFindMethodName } from "./find-method-name.js";
+import { ROLE_ROOT } from "./layout.js";
 import { csFilterBypassArg, csReadOwnParams } from "./local-names.js";
 import type { CsRenderContext } from "./render-expr.js";
 import { collectCsExprUsings, renderCsExpr, renderCsType } from "./render-expr.js";
@@ -230,7 +231,7 @@ export function emitWorkflows(
   for (const wf of commandWfs) {
     const usage = analyseWorkflow(wf);
     const construct = `${ctx.name}.${wf.name}`;
-    const requestPath = `Application/Workflows/${DOMAIN_NAMES.csharp.type(wf.name)}Request.cs`;
+    const requestPath = `${ROLE_ROOT.Application}/Workflows/${DOMAIN_NAMES.csharp.type(wf.name)}Request.cs`;
     const requestContent = renderRequestDto(wf, ctx, ns);
     out.set(requestPath, requestContent);
     sourcemap?.file(requestPath, finalizeCsUnit(requestContent), wf.origin, construct);
@@ -240,11 +241,11 @@ export function emitWorkflows(
       const f = renderEntryUnionFile(routed.type, ctx, ns);
       if (!out.has(f.path)) out.set(f.path, f.content);
     }
-    const commandPath = `Application/Workflows/${DOMAIN_NAMES.csharp.type(wf.name)}Command.cs`;
+    const commandPath = `${ROLE_ROOT.Application}/Workflows/${DOMAIN_NAMES.csharp.type(wf.name)}Command.cs`;
     const commandContent = renderCommand(wf, ns);
     out.set(commandPath, commandContent);
     sourcemap?.file(commandPath, finalizeCsUnit(commandContent), wf.origin, construct);
-    const handlerPath = `Application/Workflows/${DOMAIN_NAMES.csharp.type(wf.name)}Handler.cs`;
+    const handlerPath = `${ROLE_ROOT.Application}/Workflows/${DOMAIN_NAMES.csharp.type(wf.name)}Handler.cs`;
     // Only collected when a recorder is actually threaded in — a
     // no-sourcemap run pays no per-statement bookkeeping cost.
     const opFragments: OpFragment[] | undefined = sourcemap ? [] : undefined;
@@ -275,14 +276,14 @@ export function emitWorkflows(
     }
     const fnsContent = renderWorkflowFunctions(wf, ns);
     if (fnsContent) {
-      const fnsPath = `Application/Workflows/${DOMAIN_NAMES.csharp.type(wf.name)}Functions.cs`;
+      const fnsPath = `${ROLE_ROOT.Application}/Workflows/${DOMAIN_NAMES.csharp.type(wf.name)}Functions.cs`;
       out.set(fnsPath, fnsContent);
       sourcemap?.file(fnsPath, finalizeCsUnit(fnsContent), wf.origin, construct);
     }
   }
   if (commandWfs.length > 0) {
     out.set(
-      `Api/${ctx.name}WorkflowsController.cs`,
+      `${ROLE_ROOT.Api}/${ctx.name}WorkflowsController.cs`,
       renderController(ctx, ns, commandWfs, options?.routePrefix),
     );
     // A command-workflow whose param is a value object surfaces a
@@ -295,9 +296,10 @@ export function emitWorkflows(
     // namespace (the Request DTOs' own namespace, so they resolve unqualified),
     // mirroring the aggregate-create `<Vo>Request` shape.
     const voRequests = renderWorkflowValueObjectRequests(commandWfs, ctx, ns);
-    if (voRequests) out.set("Application/Workflows/WorkflowRequests.cs", voRequests);
+    if (voRequests) out.set(`${ROLE_ROOT.Application}/Workflows/WorkflowRequests.cs`, voRequests);
     const voValidators = renderWorkflowRequestValidators(commandWfs, ctx.valueObjects, ns);
-    if (voValidators) out.set("Application/Workflows/WorkflowRequestValidators.cs", voValidators);
+    if (voValidators)
+      out.set(`${ROLE_ROOT.Application}/Workflows/WorkflowRequestValidators.cs`, voValidators);
     // A command-workflow whose param is a declared record PAYLOAD
     // (`create(c: FileClaim)` — `docs/workflow.md`'s explicit-command form)
     // needs TWO records that nothing else emits, because a payload has no
@@ -316,7 +318,7 @@ export function emitWorkflows(
     // half is materialized from the wire half by `wireToCommandArgument`'s
     // payload arm, exactly as a VO param is.
     const payloadWire = renderWorkflowPayloadWireRecords(ctx, ns);
-    if (payloadWire) out.set("Application/Workflows/WorkflowPayloads.cs", payloadWire);
+    if (payloadWire) out.set(`${ROLE_ROOT.Application}/Workflows/WorkflowPayloads.cs`, payloadWire);
     // One file per payload, named for the type it declares — not one pooled
     // file.  `pruneUnreferencedAmbientKernel` reads `Domain/ValueObjects/<X>.cs`
     // as "this file declares the type `X`" and drops it when no other emitted
@@ -355,10 +357,10 @@ function renderWorkflowPayloadWireRecords(
 using System;
 using System.Collections.Generic;
 using System.ComponentModel.DataAnnotations;
-using ${ns}.Domain.Enums;
-using ${ns}.Domain.ValueObjects;
+using ${ns}.${ROLE_ROOT.Domain}.Enums;
+using ${ns}.${ROLE_ROOT.Domain}.ValueObjects;
 ${noNulCharUsing(ns, recs)}
-namespace ${ns}.Application.Workflows;
+namespace ${ns}.${ROLE_ROOT.Application}.Workflows;
 
 ${recs}`;
 }
@@ -387,14 +389,14 @@ function renderWorkflowPayloadDomainRecords(
       )
       .join(", ");
     files.set(
-      `Domain/ValueObjects/${pl.name}.cs`,
+      `${ROLE_ROOT.Domain}/ValueObjects/${pl.name}.cs`,
       `// Auto-generated.
 using System;
 using System.Collections.Generic;
-using ${ns}.Domain.Enums;
-using ${ns}.Domain.Ids;
+using ${ns}.${ROLE_ROOT.Domain}.Enums;
+using ${ns}.${ROLE_ROOT.Domain}.Ids;
 
-namespace ${ns}.Domain.ValueObjects;
+namespace ${ns}.${ROLE_ROOT.Domain}.ValueObjects;
 
 public sealed record ${pl.name}(${params});
 `,
@@ -438,9 +440,9 @@ function renderWorkflowValueObjectRequests(
 using System;
 using System.Collections.Generic;
 using System.ComponentModel.DataAnnotations;
-using ${ns}.Domain.Enums;
+using ${ns}.${ROLE_ROOT.Domain}.Enums;
 ${noNulCharUsing(ns, recs)}
-namespace ${ns}.Application.Workflows;
+namespace ${ns}.${ROLE_ROOT.Application}.Workflows;
 
 ${recs}`;
 }
@@ -515,7 +517,7 @@ export function emitDispatchHandlers(
       if (!createResolved || !onSub || !onResolved) continue;
       const className = `${DOMAIN_NAMES.csharp.type(wf.name)}On${DOMAIN_NAMES.csharp.type(sub.event)}Handler`;
       const construct = `${ctx.name}.${wf.name}`;
-      const path = `Application/Workflows/${className}.cs`;
+      const path = `${ROLE_ROOT.Application}/Workflows/${className}.cs`;
       // Only collected when a recorder is actually threaded in — a
       // no-sourcemap run pays no per-statement bookkeeping cost.
       const opFragments: OpFragment[] | undefined = sourcemap ? [] : undefined;
@@ -558,7 +560,7 @@ export function emitDispatchHandlers(
     if (!resolved) continue;
     const className = `${DOMAIN_NAMES.csharp.type(wf.name)}${sub.trigger === "on" ? "On" : "Start"}${DOMAIN_NAMES.csharp.type(sub.event)}Handler`;
     const construct = `${ctx.name}.${wf.name}`;
-    const path = `Application/Workflows/${className}.cs`;
+    const path = `${ROLE_ROOT.Application}/Workflows/${className}.cs`;
     const opFragments: OpFragment[] | undefined = sourcemap ? [] : undefined;
     const content = renderEventReactorHandler(
       className,
@@ -620,8 +622,8 @@ function injectUnitOfWork(
   ctorAssigns: string[],
   ns: string,
 ): void {
-  fields.push(`    private readonly global::${ns}.Domain.Common.IUnitOfWork _uow;`);
-  ctorParamPairs.push(`global::${ns}.Domain.Common.IUnitOfWork uow`);
+  fields.push(`    private readonly global::${ns}.${ROLE_ROOT.Domain}.Common.IUnitOfWork _uow;`);
+  ctorParamPairs.push(`global::${ns}.${ROLE_ROOT.Domain}.Common.IUnitOfWork uow`);
   ctorAssigns.push("_uow = uow");
 }
 
@@ -737,9 +739,10 @@ function renderEventReactorHandler(
     ctorAssigns.push("_audit = audit");
     // `${ns}.Domain.Common` (RequestContext) is in the hardcoded preamble; adding
     // it here would duplicate the directive (CS0105 → error under /warnaserror).
-    usings.add(`${ns}.Application.Common`);
-    usings.add(`${ns}.Infrastructure.Persistence`);
-    for (const aggName of auditAggs) usings.add(`${ns}.Application.${plural(aggName)}.Responses`);
+    usings.add(`${ns}.${ROLE_ROOT.Application}.Common`);
+    usings.add(`${ns}.${ROLE_ROOT.Infrastructure}.Persistence`);
+    for (const aggName of auditAggs)
+      usings.add(`${ns}.${ROLE_ROOT.Application}.${plural(aggName)}.Responses`);
   }
   // The saga state lives in the AppDbContext; the `on` drop path logs via
   // ILogger.  An event-sourced workflow reads its `<wf>_events` stream
@@ -758,22 +761,22 @@ function renderEventReactorHandler(
     // bare `Api.Domain...` inside `Api.Application.Workflows` mis-resolves (CS0234).
     if (eventSourced) {
       fields.push(
-        `    private readonly global::${ns}.Domain.Common.IWorkflowEventStore<${esEventRecordClass(wf, ownerOf)}> _eventStore;`,
+        `    private readonly global::${ns}.${ROLE_ROOT.Domain}.Common.IWorkflowEventStore<${esEventRecordClass(wf, ownerOf)}> _eventStore;`,
       );
       ctorParamPairs.push(
-        `global::${ns}.Domain.Common.IWorkflowEventStore<${esEventRecordClass(wf, ownerOf)}> eventStore`,
+        `global::${ns}.${ROLE_ROOT.Domain}.Common.IWorkflowEventStore<${esEventRecordClass(wf, ownerOf)}> eventStore`,
       );
       ctorAssigns.push("_eventStore = eventStore");
-      usings.add(`${ns}.Infrastructure.Persistence.Events`);
+      usings.add(`${ns}.${ROLE_ROOT.Infrastructure}.Persistence.Events`);
     } else {
       fields.push(
-        `    private readonly global::${ns}.Domain.Common.ISagaStateStore<${workflowStateClass(wf)}> _sagaState;`,
+        `    private readonly global::${ns}.${ROLE_ROOT.Domain}.Common.ISagaStateStore<${workflowStateClass(wf)}> _sagaState;`,
       );
       ctorParamPairs.push(
-        `global::${ns}.Domain.Common.ISagaStateStore<${workflowStateClass(wf)}> sagaState`,
+        `global::${ns}.${ROLE_ROOT.Domain}.Common.ISagaStateStore<${workflowStateClass(wf)}> sagaState`,
       );
       ctorAssigns.push("_sagaState = sagaState");
-      usings.add(`${ns}.Infrastructure.Persistence.Workflows`);
+      usings.add(`${ns}.${ROLE_ROOT.Infrastructure}.Persistence.Workflows`);
     }
     if (trigger === "on") {
       fields.push(`    private readonly ${CS.ILogger}<${className}> _log;`);
@@ -789,12 +792,14 @@ function renderEventReactorHandler(
   injectStepDependencies(steps, fields, ctorParamPairs, ctorAssigns);
 
   if (claims) {
-    fields.push(`    private readonly global::${ns}.Domain.Common.IConsumerInbox _inbox;`);
-    ctorParamPairs.push(`global::${ns}.Domain.Common.IConsumerInbox inbox`);
+    fields.push(
+      `    private readonly global::${ns}.${ROLE_ROOT.Domain}.Common.IConsumerInbox _inbox;`,
+    );
+    ctorParamPairs.push(`global::${ns}.${ROLE_ROOT.Domain}.Common.IConsumerInbox inbox`);
     ctorAssigns.push("_inbox = inbox");
   }
   injectUnitOfWork(fields, ctorParamPairs, ctorAssigns, ns);
-  if (bindsSentUnion(statements)) usings.add(`${ns}.Application.EntryResults`);
+  if (bindsSentUnion(statements)) usings.add(`${ns}.${ROLE_ROOT.Application}.EntryResults`);
   // Statement rendering.  The bound event param resolves to `notification`;
   // `this.<stateField>` resolves to the loaded `state` row (persisted only).
   const stmtLines: string[] = [];
@@ -962,7 +967,7 @@ function renderEventReactorHandler(
     if (steps?.hasUndo) inner = undoFrame(inner, wf.name, UNDO_LIST);
     if (claims) {
       inner = [
-        `        await _inbox.ApplyOnceAsync(${JSON.stringify(consumerKey)}, global::${ns}.Domain.Common.OutboxDelivery.CurrentEventId, async () =>`,
+        `        await _inbox.ApplyOnceAsync(${JSON.stringify(consumerKey)}, global::${ns}.${ROLE_ROOT.Domain}.Common.OutboxDelivery.CurrentEventId, async () =>`,
         "        {",
         ...inner.map((l) => (l === "" ? l : `    ${l}`)),
         "        }, cancellationToken);",
@@ -996,13 +1001,13 @@ function renderEventReactorHandler(
     ...[...usage.externs.values()].map((e) => e.aggName),
   ]);
   const aggUsings = [
-    ...new Set([...aggsTouched].map((agg) => `using ${ns}.Domain.${plural(agg)};`)),
+    ...new Set([...aggsTouched].map((agg) => `using ${ns}.${ROLE_ROOT.Domain}.${plural(agg)};`)),
   ];
   const externUsings = [
     ...new Set(
       [...usage.externs.values()].flatMap((e) => [
-        `using ${ns}.Application.${plural(e.aggName)}.Handlers;`,
-        `using ${ns}.Application.${plural(e.aggName)}.Requests;`,
+        `using ${ns}.${ROLE_ROOT.Application}.${plural(e.aggName)}.Handlers;`,
+        `using ${ns}.${ROLE_ROOT.Application}.${plural(e.aggName)}.Requests;`,
       ]),
     ),
   ];
@@ -1015,14 +1020,14 @@ function renderEventReactorHandler(
 using System.Threading;
 using System.Threading.Tasks;${extraUsings.length > 0 ? "\n" + extraUsings.join("\n") : ""}
 using Mediator;
-using ${ns}.Domain.Common;
-using ${ns}.Domain.Events;
-using ${ns}.Domain.Ids;
-using ${ns}.Domain.ValueObjects;
-using ${ns}.Domain.Enums;
+using ${ns}.${ROLE_ROOT.Domain}.Common;
+using ${ns}.${ROLE_ROOT.Domain}.Events;
+using ${ns}.${ROLE_ROOT.Domain}.Ids;
+using ${ns}.${ROLE_ROOT.Domain}.ValueObjects;
+using ${ns}.${ROLE_ROOT.Domain}.Enums;
 ${aggUsings.join("\n")}${externUsings.length > 0 ? "\n" + externUsings.join("\n") : ""}
 
-namespace ${ns}.Application.Workflows;
+namespace ${ns}.${ROLE_ROOT.Application}.Workflows;
 
 public sealed class ${className} : INotificationHandler<${eventName}>
 {
@@ -1069,7 +1074,8 @@ function renderCsEsBranch(
 ): string[] {
   const usage = analyseStmts(resolved.statements, resolved.saves);
   const steps = bodySteps(wf, resolved.statements, false);
-  if (bindsSentUnion(resolved.statements)) usings.add(`${ns}.Application.EntryResults`);
+  if (bindsSentUnion(resolved.statements))
+    usings.add(`${ns}.${ROLE_ROOT.Application}.EntryResults`);
   const resourceClasses = buildResourceClasses(sys);
   const renderArg = (e: ExprIR): string => {
     collectCsExprUsings(e, usings, ns);
@@ -1205,21 +1211,22 @@ function renderMergedEventSourcedHandler(
     fields.push("    private readonly IAuditWriter _audit;");
     ctorParamPairs.push("IAuditWriter audit");
     ctorAssigns.push("_audit = audit");
-    usings.add(`${ns}.Application.Common`);
-    usings.add(`${ns}.Infrastructure.Persistence`);
-    for (const aggName of auditAggs) usings.add(`${ns}.Application.${plural(aggName)}.Responses`);
+    usings.add(`${ns}.${ROLE_ROOT.Application}.Common`);
+    usings.add(`${ns}.${ROLE_ROOT.Infrastructure}.Persistence`);
+    for (const aggName of auditAggs)
+      usings.add(`${ns}.${ROLE_ROOT.Application}.${plural(aggName)}.Responses`);
   }
   // Event-sourced saga stream via the domain `IWorkflowEventStore` port (audit
   // NOT the concrete AppDbContext.  Both branches (create/on) load
   // + append through it; the EF adapter delegates to the same scoped DbContext.
   fields.push(
-    `    private readonly global::${ns}.Domain.Common.IWorkflowEventStore<${esEventRecordClass(wf, ownerOf)}> _eventStore;`,
+    `    private readonly global::${ns}.${ROLE_ROOT.Domain}.Common.IWorkflowEventStore<${esEventRecordClass(wf, ownerOf)}> _eventStore;`,
   );
   ctorParamPairs.push(
-    `global::${ns}.Domain.Common.IWorkflowEventStore<${esEventRecordClass(wf, ownerOf)}> eventStore`,
+    `global::${ns}.${ROLE_ROOT.Domain}.Common.IWorkflowEventStore<${esEventRecordClass(wf, ownerOf)}> eventStore`,
   );
   ctorAssigns.push("_eventStore = eventStore");
-  usings.add(`${ns}.Infrastructure.Persistence.Events`);
+  usings.add(`${ns}.${ROLE_ROOT.Infrastructure}.Persistence.Events`);
 
   const resourceClasses = buildResourceClasses(sys);
   if (usesResourcesNamespace(mergedStatements, resourceClasses)) usings.add(`${ns}.Resources`);
@@ -1302,12 +1309,14 @@ function renderMergedEventSourcedHandler(
     "        }",
   ];
   if (consumerKey !== undefined) {
-    fields.push(`    private readonly global::${ns}.Domain.Common.IConsumerInbox _inbox;`);
-    ctorParamPairs.push(`global::${ns}.Domain.Common.IConsumerInbox inbox`);
+    fields.push(
+      `    private readonly global::${ns}.${ROLE_ROOT.Domain}.Common.IConsumerInbox _inbox;`,
+    );
+    ctorParamPairs.push(`global::${ns}.${ROLE_ROOT.Domain}.Common.IConsumerInbox inbox`);
     ctorAssigns.push("_inbox = inbox");
     const inner = bodyLines.splice(0, bodyLines.length);
     bodyLines.push(
-      `        await _inbox.ApplyOnceAsync(${JSON.stringify(consumerKey)}, global::${ns}.Domain.Common.OutboxDelivery.CurrentEventId, async () =>`,
+      `        await _inbox.ApplyOnceAsync(${JSON.stringify(consumerKey)}, global::${ns}.${ROLE_ROOT.Domain}.Common.OutboxDelivery.CurrentEventId, async () =>`,
       "        {",
       ...inner.map((l) => (l === "" ? l : `    ${l}`)),
       "        }, cancellationToken);",
@@ -1333,13 +1342,13 @@ function renderMergedEventSourcedHandler(
     ...[...usage.externs.values()].map((e) => e.aggName),
   ]);
   const aggUsings = [
-    ...new Set([...aggsTouched].map((agg) => `using ${ns}.Domain.${plural(agg)};`)),
+    ...new Set([...aggsTouched].map((agg) => `using ${ns}.${ROLE_ROOT.Domain}.${plural(agg)};`)),
   ];
   const externUsings = [
     ...new Set(
       [...usage.externs.values()].flatMap((e) => [
-        `using ${ns}.Application.${plural(e.aggName)}.Handlers;`,
-        `using ${ns}.Application.${plural(e.aggName)}.Requests;`,
+        `using ${ns}.${ROLE_ROOT.Application}.${plural(e.aggName)}.Handlers;`,
+        `using ${ns}.${ROLE_ROOT.Application}.${plural(e.aggName)}.Requests;`,
       ]),
     ),
   ];
@@ -1348,14 +1357,14 @@ function renderMergedEventSourcedHandler(
 using System.Threading;
 using System.Threading.Tasks;${extraUsings.length > 0 ? "\n" + extraUsings.join("\n") : ""}
 using Mediator;
-using ${ns}.Domain.Common;
-using ${ns}.Domain.Events;
-using ${ns}.Domain.Ids;
-using ${ns}.Domain.ValueObjects;
-using ${ns}.Domain.Enums;
+using ${ns}.${ROLE_ROOT.Domain}.Common;
+using ${ns}.${ROLE_ROOT.Domain}.Events;
+using ${ns}.${ROLE_ROOT.Domain}.Ids;
+using ${ns}.${ROLE_ROOT.Domain}.ValueObjects;
+using ${ns}.${ROLE_ROOT.Domain}.Enums;
 ${aggUsings.join("\n")}${externUsings.length > 0 ? "\n" + externUsings.join("\n") : ""}
 
-namespace ${ns}.Application.Workflows;
+namespace ${ns}.${ROLE_ROOT.Application}.Workflows;
 
 public sealed class ${className} : INotificationHandler<${eventName}>
 {
@@ -1400,10 +1409,10 @@ function renderRequestDto(wf: WorkflowIR, ctx: EnrichedBoundedContextIR, ns: str
     .join(", ");
   return `// Auto-generated.
 using System.ComponentModel.DataAnnotations;
-using ${ns}.Domain.ValueObjects;
-using ${ns}.Domain.Enums;
+using ${ns}.${ROLE_ROOT.Domain}.ValueObjects;
+using ${ns}.${ROLE_ROOT.Domain}.Enums;
 ${noNulCharUsing(ns, params)}
-namespace ${ns}.Application.Workflows;
+namespace ${ns}.${ROLE_ROOT.Application}.Workflows;
 
 ${csSchemaRequiredAttr(params)}public sealed record ${DOMAIN_NAMES.csharp.type(wf.name)}Request(${params});
 `;
@@ -1423,11 +1432,11 @@ function renderCommand(wf: WorkflowIR, ns: string): string {
   const iface = result ? `ICommand<${workflowResultCs(wf, result.type, ns)}>` : "ICommand";
   return `// Auto-generated.
 using Mediator;
-using ${ns}.Domain.Ids;
-using ${ns}.Domain.ValueObjects;
-using ${ns}.Domain.Enums;
+using ${ns}.${ROLE_ROOT.Domain}.Ids;
+using ${ns}.${ROLE_ROOT.Domain}.ValueObjects;
+using ${ns}.${ROLE_ROOT.Domain}.Enums;
 
-namespace ${ns}.Application.Workflows;
+namespace ${ns}.${ROLE_ROOT.Application}.Workflows;
 
 public sealed record ${DOMAIN_NAMES.csharp.type(wf.name)}Command(${params}) : ${iface};
 `;
@@ -1449,10 +1458,10 @@ function renderWorkflowFunctions(wf: WorkflowIR, ns: string): string | undefined
   // Ids / ValueObjects / Enums carry any types the signature or body reference.
   // `collectCs*Usings` then adds anything else the bodies touch (e.g. domain services).
   const usings = new Set<string>([
-    `${ns}.Domain.Common`,
-    `${ns}.Domain.Ids`,
-    `${ns}.Domain.ValueObjects`,
-    `${ns}.Domain.Enums`,
+    `${ns}.${ROLE_ROOT.Domain}.Common`,
+    `${ns}.${ROLE_ROOT.Domain}.Ids`,
+    `${ns}.${ROLE_ROOT.Domain}.ValueObjects`,
+    `${ns}.${ROLE_ROOT.Domain}.Enums`,
   ]);
   const methods = fns.flatMap((fn) => {
     const params = fn.params
@@ -1470,7 +1479,7 @@ function renderWorkflowFunctions(wf: WorkflowIR, ns: string): string | undefined
   const usingLines = sortedCsUsings(usings);
   return `// Auto-generated.
 ${usingLines.join("\n")}${usingLines.length > 0 ? "\n" : ""}
-namespace ${ns}.Application.Workflows;
+namespace ${ns}.${ROLE_ROOT.Application}.Workflows;
 
 public static class ${DOMAIN_NAMES.csharp.type(wf.name)}Functions
 {
@@ -1536,7 +1545,7 @@ function renderHandler(
   // through the domain `IUnitOfWork` port, NOT `_db.Database.BeginTransactionAsync`,
   // so the handler needs no EntityFrameworkCore namespace.
   if (usesUser) usings.add(`${ns}.Auth`);
-  if (entryUsing) usings.add(`${ns}.Application.EntryResults`);
+  if (entryUsing) usings.add(`${ns}.${ROLE_ROOT.Application}.EntryResults`);
   // Field declarations for injected dependencies.
   const repoEntries = [...usage.repos.entries()];
   const fields: string[] = [];
@@ -1561,8 +1570,8 @@ function renderHandler(
     // `global::`-anchor: a deployable named `api` makes `ns === "Api"`, and a
     // bare `Api.Domain...` inside `Api.Application.Workflows` would mis-resolve
     // the leading `Api` (CS0234).
-    fields.push(`    private readonly global::${ns}.Domain.Common.IUnitOfWork _uow;`);
-    ctorParamPairs.push(`global::${ns}.Domain.Common.IUnitOfWork uow`);
+    fields.push(`    private readonly global::${ns}.${ROLE_ROOT.Domain}.Common.IUnitOfWork _uow;`);
+    ctorParamPairs.push(`global::${ns}.${ROLE_ROOT.Domain}.Common.IUnitOfWork uow`);
     ctorAssigns.push("_uow = uow");
   }
   if (usesUser) {
@@ -1576,13 +1585,13 @@ function renderHandler(
     // `SaveChangesAsync()` persists.  `global::`-anchored for the same reason
     // the reactor is (a deployable named `api` makes `ns === "Api"`).
     fields.push(
-      `    private readonly global::${ns}.Domain.Common.ISagaStateStore<${workflowStateClass(wf)}> _sagaState;`,
+      `    private readonly global::${ns}.${ROLE_ROOT.Domain}.Common.ISagaStateStore<${workflowStateClass(wf)}> _sagaState;`,
     );
     ctorParamPairs.push(
-      `global::${ns}.Domain.Common.ISagaStateStore<${workflowStateClass(wf)}> sagaState`,
+      `global::${ns}.${ROLE_ROOT.Domain}.Common.ISagaStateStore<${workflowStateClass(wf)}> sagaState`,
     );
     ctorAssigns.push("_sagaState = sagaState");
-    usings.add(`${ns}.Infrastructure.Persistence.Workflows`);
+    usings.add(`${ns}.${ROLE_ROOT.Infrastructure}.Persistence.Workflows`);
   }
   // Workflow lifecycle narrative (workflow_started / workflow_completed) — the
   // command handler always logs both, so inject the catalog logger
@@ -1619,9 +1628,10 @@ function renderHandler(
     // `${ns}.Domain.Common` (RequestContext) is already in the hardcoded
     // preamble below, so adding it here would duplicate the directive (CS0105
     // → error under /warnaserror).  Only the non-preamble usings are added.
-    usings.add(`${ns}.Application.Common`);
-    usings.add(`${ns}.Infrastructure.Persistence`);
-    for (const aggName of auditAggs) usings.add(`${ns}.Application.${plural(aggName)}.Responses`);
+    usings.add(`${ns}.${ROLE_ROOT.Application}.Common`);
+    usings.add(`${ns}.${ROLE_ROOT.Infrastructure}.Persistence`);
+    for (const aggName of auditAggs)
+      usings.add(`${ns}.${ROLE_ROOT.Application}.${plural(aggName)}.Responses`);
   }
 
   // Reading-tier domain-service calls (domain-services.md rev. 4): a
@@ -1643,7 +1653,7 @@ function renderHandler(
       `_${DOMAIN_NAMES.csharp.stem(svcName)} = ${DOMAIN_NAMES.csharp.stem(svcName)}`,
     );
   }
-  if (readingServices.size > 0) usings.add(`${ns}.Domain.Services`);
+  if (readingServices.size > 0) usings.add(`${ns}.${ROLE_ROOT.Domain}.Services`);
   const readingCall = workflowReadingServiceCallResolver(ctx);
 
   // Statement rendering.
@@ -1893,13 +1903,13 @@ function renderHandler(
     ...[...usage.externs.values()].map((e) => e.aggName),
   ]);
   const aggUsings = [
-    ...new Set([...aggsTouched].map((agg) => `using ${ns}.Domain.${plural(agg)};`)),
+    ...new Set([...aggsTouched].map((agg) => `using ${ns}.${ROLE_ROOT.Domain}.${plural(agg)};`)),
   ];
   const externUsings = [
     ...new Set(
       [...usage.externs.values()].flatMap((e) => [
-        `using ${ns}.Application.${plural(e.aggName)}.Handlers;`,
-        `using ${ns}.Application.${plural(e.aggName)}.Requests;`,
+        `using ${ns}.${ROLE_ROOT.Application}.${plural(e.aggName)}.Handlers;`,
+        `using ${ns}.${ROLE_ROOT.Application}.${plural(e.aggName)}.Requests;`,
       ]),
     ),
   ];
@@ -1908,14 +1918,14 @@ function renderHandler(
 using System.Threading;
 using System.Threading.Tasks;${extraUsings.length > 0 ? "\n" + extraUsings.join("\n") : ""}
 using Mediator;
-using ${ns}.Domain.Common;
-using ${ns}.Domain.Events;
-using ${ns}.Domain.Ids;
-using ${ns}.Domain.ValueObjects;
-using ${ns}.Domain.Enums;
+using ${ns}.${ROLE_ROOT.Domain}.Common;
+using ${ns}.${ROLE_ROOT.Domain}.Events;
+using ${ns}.${ROLE_ROOT.Domain}.Ids;
+using ${ns}.${ROLE_ROOT.Domain}.ValueObjects;
+using ${ns}.${ROLE_ROOT.Domain}.Enums;
 ${aggUsings.join("\n")}${externUsings.length > 0 ? "\n" + externUsings.join("\n") : ""}
 
-namespace ${ns}.Application.Workflows;
+namespace ${ns}.${ROLE_ROOT.Application}.Workflows;
 
 public sealed class ${handlerName} : ICommandHandler<${cmdName}, ${resultCs}>
 {
@@ -2688,7 +2698,7 @@ function workflowResultCs(
 ): string {
   if (t.kind === "union") return `global::${entryResultNs(ns)}.${entryUnionName(t)}`;
   if (isWorkflowSelfType(wf, t))
-    return `global::${ns}.Application.Workflows.${SCHEMA_NAMES.instanceResponse(wf.name)}`;
+    return `global::${ns}.${ROLE_ROOT.Application}.Workflows.${SCHEMA_NAMES.instanceResponse(wf.name)}`;
   return renderCsType(t);
 }
 
@@ -2774,10 +2784,10 @@ function renderController(
 using System.Threading.Tasks;${extraUsings.length > 0 ? "\n" + extraUsings.join("\n") : ""}${anyWireValidator ? "\nusing FluentValidation;" : ""}
 using Mediator;
 using Microsoft.AspNetCore.Mvc;
-using ${ns}.Application.Workflows;
-using ${ns}.Domain.Ids;
-using ${ns}.Domain.ValueObjects;
-using ${ns}.Domain.Enums;
+using ${ns}.${ROLE_ROOT.Application}.Workflows;
+using ${ns}.${ROLE_ROOT.Domain}.Ids;
+using ${ns}.${ROLE_ROOT.Domain}.ValueObjects;
+using ${ns}.${ROLE_ROOT.Domain}.Enums;
 
 namespace ${ns}.Api;
 
@@ -2815,13 +2825,13 @@ export function emitWorkflowInstanceReads(
   if (observable.length === 0) return;
   for (const wf of observable) {
     out.set(
-      `Application/Workflows/${SCHEMA_NAMES.instanceResponse(wf.name)}.cs`,
+      `${ROLE_ROOT.Application}/Workflows/${SCHEMA_NAMES.instanceResponse(wf.name)}.cs`,
       renderInstanceResponseDto(wf, ctx, ns),
     );
   }
   const readsOut = { content: "" };
   out.set(
-    `Api/${ctx.name}WorkflowInstancesController.cs`,
+    `${ROLE_ROOT.Api}/${ctx.name}WorkflowInstancesController.cs`,
     renderInstancesController(
       ctx,
       ns,
@@ -2832,7 +2842,10 @@ export function emitWorkflowInstanceReads(
       readsOut,
     ),
   );
-  out.set(`Infrastructure/Persistence/${workflowInstanceReadsClass(ctx)}.cs`, readsOut.content);
+  out.set(
+    `${ROLE_ROOT.Infrastructure}/Persistence/${workflowInstanceReadsClass(ctx)}.cs`,
+    readsOut.content,
+  );
 }
 
 /** The instance Response DTO — `instanceWireShape` projected to wire types,
@@ -2853,10 +2866,10 @@ function renderInstanceResponseDto(
   return `// Auto-generated.
 using System;
 using System.ComponentModel.DataAnnotations;
-using ${ns}.Domain.ValueObjects;
-using ${ns}.Domain.Enums;
+using ${ns}.${ROLE_ROOT.Domain}.ValueObjects;
+using ${ns}.${ROLE_ROOT.Domain}.Enums;
 
-namespace ${ns}.Application.Workflows;
+namespace ${ns}.${ROLE_ROOT.Application}.Workflows;
 
 public sealed record ${SCHEMA_NAMES.instanceResponse(wf.name)}(${params});
 `;
@@ -2926,7 +2939,7 @@ function renderInstancesController(
       const stateCls = workflowStateClass(wf);
       const corrId = esCorrIdClass(wf);
       if (usingDapper) {
-        const rec = `global::${ns}.Infrastructure.Persistence.Events.${esEventRecordClass(wf, ownerOf)}`;
+        const rec = `global::${ns}.${ROLE_ROOT.Infrastructure}.Persistence.Events.${esEventRecordClass(wf, ownerOf)}`;
         const table = eventLogTable(ownerOf(wf.name));
         const cols =
           "seq AS Seq, stream_type AS StreamType, stream_id AS StreamId, version AS Version, type AS Type, data AS Data, occurred_at AS OccurredAt";
@@ -2962,7 +2975,7 @@ function renderInstancesController(
           `        return Ok(new ${SCHEMA_NAMES.instanceResponse(wf.name)}(${proj("x")}));\n`;
       }
     } else if (usingDapper) {
-      const stateFqn = `global::${ns}.Infrastructure.Persistence.Workflows.${workflowStateClass(wf)}`;
+      const stateFqn = `global::${ns}.${ROLE_ROOT.Infrastructure}.Persistence.Workflows.${workflowStateClass(wf)}`;
       const stateCols = dapperWorkflowStateColumns(wf, ctx);
       const pkCol = snake(wf.correlationField as string);
       const table = workflowStateTable(wf);
@@ -3031,7 +3044,7 @@ function renderInstancesController(
     const gate = ladderPredicates(instanceLadder(wf))[0];
     if (gate) {
       collectCsExprUsings(gate, usings, ns);
-      usings.add(`${ns}.Domain.Common`); // ForbiddenException
+      usings.add(`${ns}.${ROLE_ROOT.Domain}.Common`); // ForbiddenException
       if (exprUsesCurrentUser(gate)) {
         usings.add(`${ns}.Auth`); // ICurrentUserAccessor
         needsCurrentUser = true;
@@ -3097,13 +3110,13 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
 ${persistenceUsings}
-using ${ns}.Application.Workflows;
-using ${ns}.Domain.Common;
-using ${ns}.Domain.Ids;
-using ${ns}.Domain.ValueObjects;
-using ${ns}.Domain.Enums;
+using ${ns}.${ROLE_ROOT.Application}.Workflows;
+using ${ns}.${ROLE_ROOT.Domain}.Common;
+using ${ns}.${ROLE_ROOT.Domain}.Ids;
+using ${ns}.${ROLE_ROOT.Domain}.ValueObjects;
+using ${ns}.${ROLE_ROOT.Domain}.Enums;
 
-namespace ${ns}.Infrastructure.Persistence;
+namespace ${ns}.${ROLE_ROOT.Infrastructure}.Persistence;
 
 /// <summary>The observable workflows' instance reads — called by the instance
 /// routes and by an explicit query handler's instance read.</summary>
@@ -3119,11 +3132,11 @@ using System.Linq;
 using System.Threading.Tasks;
 using Microsoft.AspNetCore.Mvc;
 ${persistenceUsings}${extraUsings.length > 0 ? "\n" + extraUsings.join("\n") : ""}
-using ${ns}.Application.Workflows;
-using ${ns}.Domain.Ids;
-using ${ns}.Domain.ValueObjects;
-using ${ns}.Domain.Enums;
-using ${ns}.Infrastructure.Persistence;
+using ${ns}.${ROLE_ROOT.Application}.Workflows;
+using ${ns}.${ROLE_ROOT.Domain}.Ids;
+using ${ns}.${ROLE_ROOT.Domain}.ValueObjects;
+using ${ns}.${ROLE_ROOT.Domain}.Enums;
+using ${ns}.${ROLE_ROOT.Infrastructure}.Persistence;
 
 namespace ${ns}.Api;
 
@@ -3142,7 +3155,7 @@ ${blocks.join("\n")}
  *  qualified. */
 export function workflowInstanceReadsClass(ctx: { name: string }, ns?: string): string {
   const cls = `${ctx.name}WorkflowInstanceReads`;
-  return ns ? `global::${ns}.Infrastructure.Persistence.${cls}` : cls;
+  return ns ? `global::${ns}.${ROLE_ROOT.Infrastructure}.Persistence.${cls}` : cls;
 }
 
 /** `List<Wf>InstancesAsync` — the instance list read. */

@@ -22,6 +22,7 @@
 
 import { describe, expect, it } from "vitest";
 import { dapperScopeClass, inlineDapperScope } from "../../_helpers/dapper-scope.js";
+import { dotnetFile, dotnetPaths } from "../../_helpers/dotnet-layout.js";
 import { generateSystemFiles } from "../../_helpers/generate.js";
 
 const SRC = `
@@ -53,11 +54,9 @@ const SRC = `
 let cache: Map<string, string> | undefined;
 async function rawRepo(): Promise<string> {
   cache ??= await generateSystemFiles(SRC);
-  const key = [...cache.keys()].find((k) =>
-    k.endsWith("Infrastructure/Repositories/OrderRepository.cs"),
-  );
-  expect(key, "OrderRepository.cs not emitted").toBeDefined();
-  return cache.get(key!)!;
+  const text = dotnetFile(cache, "Infrastructure/Repositories/OrderRepository.cs");
+  expect(text, "OrderRepository.cs not emitted").toBeDefined();
+  return text!;
 }
 /** The repository with each statement's `OrderScope.<member>` reference resolved
  *  to the SQL it holds — the SQL the statement runs. */
@@ -131,7 +130,7 @@ describe("dapper ignoring filter-bypass emission", () => {
 
   it("the inline workflow read still passes a DOMAIN FilterBypass to the Dapper repository", async () => {
     const files = await generateSystemFiles(SRC);
-    const key = [...files.keys()].find((k) => k.endsWith("Application/Workflows/SweepHandler.cs"));
+    const key = dotnetPaths(files, "Application/Workflows/SweepHandler.cs")[0];
     expect(key, "SweepHandler.cs not emitted").toBeDefined();
     expect(files.get(key!)).toContain('bypass: FilterBypass.Bypass("softDeletable")');
   });

@@ -24,6 +24,8 @@
 // `?? ""` binding that is asserted ONLY negatively, i.e. with nothing proving
 // the file exists.
 
+import { dotnetPaths } from "./dotnet-layout.js";
+
 /** Fetch an emitted file's content, failing loudly (with the nearest candidate
  *  paths) when the path is absent or empty.
  *
@@ -31,7 +33,11 @@
  *  content — especially a negative assertion, which an empty string satisfies
  *  for free. */
 export function expectEmitted(files: ReadonlyMap<string, string>, path: string): string {
-  const hit = files.get(path);
+  // A .NET role path (`Domain/Orders/Order.cs`) names the file wherever the
+  // solution layout puts it; every other path is exact.
+  const dn = dotnetPaths(files, path, { suffix: false });
+  const hit =
+    files.get(path) ?? (dn.length > 0 ? dn.map((p) => files.get(p)!).join("\n") : undefined);
   if (hit != null && hit.length > 0) return hit;
 
   const base = path.slice(path.lastIndexOf("/") + 1);

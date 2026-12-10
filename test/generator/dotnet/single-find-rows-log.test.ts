@@ -23,6 +23,7 @@
 // filter arm and surfaces as a 500.
 // Cross-backend coverage: test/conformance/not-found-declaration-parity.test.ts.
 import { describe, expect, it } from "vitest";
+import { dotnetFile } from "../../_helpers/dotnet-layout.js";
 import { generateSystemFiles } from "../../_helpers/generate.js";
 
 const SRC = (verb: "getBy" | "findBy") => `
@@ -46,11 +47,9 @@ system S {
 
 async function repository(verb: "getBy" | "findBy"): Promise<string> {
   const m = await generateSystemFiles(SRC(verb));
-  const key = [...m.keys()].find((k) =>
-    k.endsWith("Infrastructure/Repositories/OrderRepository.cs"),
-  );
-  expect(key, `OrderRepository.cs not emitted; have:\n${[...m.keys()].join("\n")}`).toBeDefined();
-  return m.get(key!)!;
+  const text = dotnetFile(m, "Infrastructure/Repositories/OrderRepository.cs");
+  expect(text, `OrderRepository.cs not emitted; have:\n${[...m.keys()].join("\n")}`).toBeDefined();
+  return text!;
 }
 
 describe(".NET — a single-row read's `rows=` log value follows its nullability", () => {

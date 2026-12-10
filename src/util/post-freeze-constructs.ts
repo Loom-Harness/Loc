@@ -66,9 +66,19 @@ export type PostFreezeConstruct =
    *  the currency check, then the amount arithmetic (`moneyOpPlan`,
    *  `src/ir/plan/money-ops.ts`). */
   | "expr:moneyOp@body"
+  /** `Money.zero(c)` and a `.sum` over `Money` (`moneyZero`, `moneySumPlan`,
+   *  `src/ir/plan/money-ops.ts`). */
+  | "expr:moneyFold@body"
+  /** `Money(m)` over a built-in `Money`: the page shows `m.amount` with the
+   *  code `m.currency` (`moneyDisplayValue`, `src/ir/plan/money-ops.ts`). */
+  | "expr:moneyDisplay@ui"
   /** `policy { read <resource> requires … }` — a read gate on a resource,
    *  run ahead of a handler that reads it (`bodyReadResources`). */
   | "gate:read@resource"
+  /** `X.create(…)` on an event-sourced aggregate whose `create(…)` action
+   *  declares parameters: the call binds to the action's parameters and runs
+   *  the action (`declaredCreateParams`, `src/language/factory-call.ts`). */
+  | "call:createAction@eventLog"
   /** A `crossTenant` rung (`allow crossTenant [write] on X when …`): the
    *  callers its `when` admits reach every tenant's rows, an arm of the row
    *  scope that stands without the tenant floor (`src/ir/util/row-scope.ts`). */
@@ -84,7 +94,11 @@ export type PostFreezeConstruct =
   /** An audited aggregate's history in a system with a `tenantMembership`
    *  aggregate: each entry's actor is resolved when the trail is read, from the
    *  viewed tenant's memberships (`src/ir/plan/history-actor.ts`). */
-  | "read:historyActors@context";
+  | "read:historyActors@context"
+  /** A `frame:` on a ui or an area, or the `Frame` / `Nav` / `NavSection` /
+   *  `NavLink` primitives in its markup or a page or component body: the frame
+   *  around every routed page and its menus (`src/ir/plan/page-frame.ts`). */
+  | "markup:frame@ui";
 
 /** Every post-freeze construct, in a stable order. */
 export const POST_FREEZE_CONSTRUCTS: readonly PostFreezeConstruct[] = [
@@ -99,13 +113,25 @@ export const POST_FREEZE_CONSTRUCTS: readonly PostFreezeConstruct[] = [
   "verb:stats@queue",
   "gate:read@resource",
   "expr:moneyOp@body",
+  "expr:moneyFold@body",
+  "expr:moneyDisplay@ui",
+  "call:createAction@eventLog",
   "policy:crossTenantRung@context",
   "read:membershipRole@principal",
   "aggregate:accessRecord@context",
   "read:historyActors@context",
+  "markup:frame@ui",
 ];
 
 /** Pack primitive-template ids a post-freeze primitive adds.  A frozen pack
  *  does not declare them; the required-template gate asks them of the live
  *  packs only. */
-export const POST_FREEZE_PRIMITIVES: readonly string[] = [];
+export const POST_FREEZE_PRIMITIVES: readonly string[] = [
+  "primitive-frame",
+  "primitive-nav",
+  "primitive-nav-section",
+  "primitive-nav-link",
+];
+
+/** The primitives of a frame and its menus (`markup:frame@ui`). */
+export const FRAME_PRIMITIVES: readonly string[] = ["Frame", "Nav", "NavSection", "NavLink"];

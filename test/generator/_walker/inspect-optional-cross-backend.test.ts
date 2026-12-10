@@ -26,6 +26,7 @@
 // below and by `dotnet build /warnaserror` in the LOOM_DOTNET_BUILD tier.
 
 import { describe, expect, it } from "vitest";
+import { dotnetFile } from "../../_helpers/dotnet-layout.js";
 import { generateSystemFiles, generateSystemFilesOnBackends } from "../../_helpers/index.js";
 import { fileAt } from "../../_helpers/java-layout.js";
 import { nodeFile } from "../../_helpers/node-layout.js";
@@ -98,7 +99,7 @@ describe("cross-backend inspect: an optional scalar prints its VALUE, not `[stri
 
   it(".NET: unwraps the nullable before a culture-aware ToString (CS1501 guard)", async () => {
     const files = await generateOptional();
-    const person = files.get("dotnet_api/Domain/Persons/Person.cs")!;
+    const person = dotnetFile(files, "dotnet_api/Domain/Persons/Person.cs")!;
     const line = inspectLine(person, "public string Inspect");
 
     expect(line).not.toContain("[string?]");

@@ -16,6 +16,7 @@
 // one forgotten", and a per-backend suite cannot see that.
 
 import { describe, expect, it } from "vitest";
+import { dotnetPaths } from "../_helpers/dotnet-layout.js";
 import { generateSystemFilesOnBackends } from "../_helpers/index.js";
 import { pyFile, pyPaths } from "../_helpers/python-layout.js";
 
@@ -60,7 +61,7 @@ async function files(): Promise<Map<string, string>> {
 async function file(suffix: string): Promise<string> {
   const all = await files();
   const py = suffix.endsWith(".py") ? pyPaths(all, suffix) : [];
-  const hits = py.length > 0 ? py : [...all.keys()].filter((p) => p.endsWith(suffix));
+  const hits = py.length > 0 ? py : dotnetPaths(all, suffix);
   expect(hits, `expected exactly one emitted path ending in ${suffix}`).toHaveLength(1);
   return all.get(hits[0]!)!;
 }

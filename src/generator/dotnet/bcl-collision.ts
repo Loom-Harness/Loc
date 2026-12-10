@@ -44,6 +44,7 @@ import {
 } from "../_symbols/plan.js";
 import { rewriteCode } from "./cs-code-scan.js";
 import { CS_NAME, CS_PROJECT_TYPE_HOME } from "./cs-symbols.js";
+import { ROLE_ROOT } from "./layout.js";
 
 /** BCL type names this backend's emitted `using` set brings into scope, so a
  *  same-named domain type is ambiguous rather than merely shadowed.
@@ -179,7 +180,7 @@ export const IMPLICIT_USING_COLLIDING_ID_NAMES: ReadonlySet<string> = new Set([
  *  an implicit SDK import, or `undefined` when the name collides with none. */
 export function implicitUsingIdAlias(idName: string, ns: string): string | undefined {
   return IMPLICIT_USING_COLLIDING_ID_NAMES.has(idName)
-    ? `global using ${idName} = ${ns}.Domain.Ids.${idName};`
+    ? `global using ${idName} = ${ns}.${ROLE_ROOT.Domain}.Ids.${idName};`
     : undefined;
 }
 
@@ -555,6 +556,9 @@ export function layerClashAliases(
   out: ReadonlyMap<string, string>,
   root: string,
   contexts: Parameters<typeof declaredTypeNames>[0],
+  /** Whether code in namespace `from` can reference namespace `to` (its
+   *  project references the one declaring it). */
+  reaches: (from: string, to: string) => boolean = () => true,
 ): Map<string, string> {
   const rewritten = new Map<string, string>();
   const files: { path: string; src: string; ns: string; insertAt: number }[] = [];
@@ -649,7 +653,8 @@ export function layerClashAliases(
     const aliases: string[] = [];
     let body = f.src.slice(f.insertAt);
     for (const [t, ns] of home) {
-      if (!new RegExp(`\\b${t}\\b`).test(f.src)) continue;
+      // Named in the unit's body: its usings and namespace line name namespaces.
+      if (!new RegExp(`\\b${t}\\b`).test(f.src.slice(f.insertAt))) continue;
       if (methodsOf.get(f.path)!.has(t)) {
         // The class's method of this name hides the domain type in every
         // expression: spell the type's static member accesses in full.
@@ -673,7 +678,7 @@ export function layerClashAliases(
         unshadow();
         continue;
       }
-      if (!sees(t, ns)) continue;
+      if (!sees(t, ns) || !reaches(f.ns, ns)) continue;
       const fq = `global::${ns}.${t}`;
       if (namespaces.has(`${f.ns}.${t}`) || declaredIn.get(t)!.has(f.ns)) {
         // No alias here (CS0576): the bare name keeps the generated meaning —

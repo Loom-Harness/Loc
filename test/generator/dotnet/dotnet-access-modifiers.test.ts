@@ -6,6 +6,7 @@
 // Create<Agg>Request shape.
 
 import { describe, expect, it } from "vitest";
+import { dotnetFile } from "../../_helpers/dotnet-layout.js";
 import { generateBackendFiles } from "../../_helpers/generate.js";
 
 async function gen(src: string): Promise<Map<string, string>> {
@@ -34,7 +35,7 @@ context Accounts {
 describe(".NET generator — field access modifiers", () => {
   it("AccountResponse record excludes `internal` and `secret`", async () => {
     const files = await gen(FIXTURE);
-    const dto = files.get("Application/Accounts/Responses/AccountResponses.cs");
+    const dto = dotnetFile(files, "Application/Accounts/Responses/AccountResponses.cs");
     expect(dto, "AccountResponses.cs should be emitted").toBeDefined();
     // Visible in API reads:
     expect(dto).toMatch(/string Handle/);
@@ -48,7 +49,7 @@ describe(".NET generator — field access modifiers", () => {
 
   it("CreateAccountRequest excludes `managed`, `token`, `internal` but keeps `immutable` + `secret`", async () => {
     const files = await gen(FIXTURE);
-    const req = files.get("Application/Accounts/Requests/AccountRequests.cs");
+    const req = dotnetFile(files, "Application/Accounts/Requests/AccountRequests.cs");
     expect(req, "AccountRequests.cs should be emitted").toBeDefined();
     // Editable + immutable + secret remain (these are required client input):
     expect(req).toMatch(/Handle/);
@@ -69,7 +70,7 @@ describe(".NET generator — field access modifiers", () => {
 
   it("CreateAccountHandler passes only access-permitted args to Account.Create", async () => {
     const files = await gen(FIXTURE);
-    const handler = files.get("Application/Accounts/Commands/CreateAccountHandler.cs");
+    const handler = dotnetFile(files, "Application/Accounts/Commands/CreateAccountHandler.cs");
     expect(handler, "CreateAccountHandler.cs should be emitted").toBeDefined();
     // The handler must call Account.Create(...) with create-input
     // fields only.  If the filter at cqrs-emit:57 didn't apply, the

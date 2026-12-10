@@ -65,6 +65,7 @@ export function renderAppShell(
         footerJsx: string;
         usesNavigate: boolean;
         routes: import("./preparers/app-shell.js").ExtraPageRoute[];
+        frameJsx?: string;
       }>
     | undefined = undefined,
   layoutImports: ReadonlyArray<{ specifier: string; from: string }> | undefined = undefined,
@@ -99,27 +100,46 @@ export function renderAppShell(
   /** Two or more locales ship — the shell header mounts the `LocaleSwitcher`
    *  and the root re-renders on a locale switch. */
   localeSwitchable = false,
+  /** The ui's own `frame:`, walked: it replaces the default shell. */
+  uiFrame: { jsx: string; notFoundJsx: string; usesNavigate: boolean } | undefined = undefined,
 ): string {
+  const vm = prepareAppShellVM(
+    aggs,
+    workflows,
+    systemName,
+    sidebarOverride,
+    extraRoutes,
+    hasScaffoldHome,
+    outOfShellRoutes,
+    namedLayouts,
+    layoutImports,
+    observableWorkflows,
+    hasWorkflowsIndex,
+    authUi,
+    i18nEnabled,
+    pageModules,
+    uiPages,
+    localeSwitchable,
+  );
   return pack.render("app-shell", {
     hasRealtimeHandlers,
-    ...prepareAppShellVM(
-      aggs,
-      workflows,
-      systemName,
-      sidebarOverride,
-      extraRoutes,
-      hasScaffoldHome,
-      outOfShellRoutes,
-      namedLayouts,
-      layoutImports,
-      observableWorkflows,
-      hasWorkflowsIndex,
-      authUi,
-      i18nEnabled,
-      pageModules,
-      uiPages,
-      localeSwitchable,
-    ),
+    ...vm,
+    // The ui's frame, flattened so the template reads defined values only.
+    // App.tsx imports `RouterLink` under a frame only when something renders
+    // one: the default not-found page, or a link in the frames' markup.
+    hasUiFrame: uiFrame !== undefined,
+    uiFrameJsx: uiFrame?.jsx ?? "",
+    uiFrameNotFoundJsx: uiFrame?.notFoundJsx ?? "",
+    uiFrameUsesNavigate: uiFrame?.usesNavigate ?? false,
+    uiFrameUsesRouterLink:
+      uiFrame !== undefined &&
+      (!uiFrame.notFoundJsx ||
+        [
+          uiFrame.jsx,
+          uiFrame.notFoundJsx,
+          ...(namedLayouts ?? []).map((l) => l.frameJsx ?? ""),
+        ].some((j) => j.includes("<RouterLink"))),
+    anyLayoutUsesNavigate: vm.anyLayoutUsesNavigate || (uiFrame?.usesNavigate ?? false),
     routerPackage: ROUTER_PACKAGE,
   });
 }

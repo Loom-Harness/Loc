@@ -15,6 +15,7 @@ import { validateLoomModel } from "../../../src/ir/validate/validate.js";
 import { createDddServices } from "../../../src/language/ddd-module.js";
 import type { Aggregate, Model } from "../../../src/language/generated/ast.js";
 import { diagText } from "../../_helpers/diagnostics.js";
+import { dotnetFile, dotnetHas } from "../../_helpers/dotnet-layout.js";
 import { generateSystemFiles } from "../../_helpers/generate.js";
 import { hostSource, responseRows } from "../../_helpers/ir.js";
 import { nodeFile } from "../../_helpers/node-layout.js";
@@ -526,11 +527,10 @@ system Sys {
 
   it("emits a .NET polymorphic reader: abstract Party base + delegating PartyRepository", async () => {
     const files = await generateSystemFiles(TPC_TWO_CONCRETE("dotnet", 5000));
-    const get = (suffix: string) =>
-      [...files.entries()].find(([p]) => p.endsWith(suffix))?.[1] ?? "";
+    const get = (suffix: string) => dotnetFile(files, suffix) ?? "";
     // Concrete subtypes emit as standalone entities/tables.
-    expect([...files.keys()].some((p) => p.endsWith("Domain/Customers/Customer.cs"))).toBe(true);
-    expect([...files.keys()].some((p) => p.endsWith("Domain/Suppliers/Supplier.cs"))).toBe(true);
+    expect(dotnetHas(files, "Domain/Customers/Customer.cs")).toBe(true);
+    expect(dotnetHas(files, "Domain/Suppliers/Supplier.cs")).toBe(true);
     // The abstract base emits an abstract C# class carrying the shared fields,
     // and the concretes inherit it instead of re-declaring them.
     const party = get("Domain/Parties/Party.cs");
@@ -545,7 +545,7 @@ system Sys {
     // The own field IS declared on the concrete.
     expect(customer).toMatch(/public decimal CreditLimit \{ get; private set;/);
     // The base keeps no Id of its own (identity stays per-concrete).
-    expect([...files.keys()].some((p) => p.endsWith("Domain/Ids/PartyId.cs"))).toBe(false);
+    expect(dotnetHas(files, "Domain/Ids/PartyId.cs")).toBe(false);
     // Read-only polymorphic reader: interface + delegating impl.
     expect(get("Domain/Parties/IPartyRepository.cs")).toMatch(
       /Task<IReadOnlyList<Party>> FindAllAsync/,
@@ -577,7 +577,7 @@ system Sys {
     // single-table relational aggregates — the polymorphic `find all <Base>`
     // reader concatenates each subtype's list, which a per-subtype page can't
     // compose), so the façade delegate carries no page/sort controls.
-    const domain = [...files.entries()].find(([p]) => p.endsWith("/parties.ex"))?.[1] ?? "";
+    const domain = dotnetFile(files, "/parties.ex") ?? "";
     expect(domain).toMatch(/defdelegate list_customers\(\), to: Api\.Parties\.CustomerRepository/);
     expect(domain).toMatch(/defdelegate list_suppliers\(\), to: Api\.Parties\.SupplierRepository/);
   });

@@ -7,6 +7,7 @@
 // `Can<Op>Query` → `CanResponse { allowed }`.
 
 import { describe, expect, it } from "vitest";
+import { dotnetFile } from "../../_helpers/dotnet-layout.js";
 import { generateBackendFiles } from "../../_helpers/generate.js";
 
 const SRC = `
@@ -28,7 +29,7 @@ async function files(): Promise<Map<string, string>> {
 
 describe("dotnet generator — when canCommand gate", () => {
   it("gates the command handler with DisallowedException before the method call", async () => {
-    const h = (await files()).get("Application/Orders/Commands/CancelHandler.cs")!;
+    const h = dotnetFile(await files(), "Application/Orders/Commands/CancelHandler.cs")!;
     expect(h).toContain(
       "if (!(aggregate.Status != OrderStatus.Shipped && aggregate.Status != OrderStatus.Cancelled)) throw new DisallowedException(\"operation 'cancel' is not allowed in the current state of Order.\");",
     );
@@ -36,20 +37,20 @@ describe("dotnet generator — when canCommand gate", () => {
 
   it("emits the Can<Op> query + handler + CanResponse", async () => {
     const map = await files();
-    expect(map.get("Application/Orders/Queries/CanCancelQuery.cs")).toContain(
+    expect(dotnetFile(map, "Application/Orders/Queries/CanCancelQuery.cs")).toContain(
       "public sealed record CanCancelQuery(OrderId Id) : IQuery<CanResponse>;",
     );
-    const h = map.get("Application/Orders/Queries/CanCancelHandler.cs")!;
+    const h = dotnetFile(map, "Application/Orders/Queries/CanCancelHandler.cs")!;
     expect(h).toContain(
       "return new CanResponse(aggregate.Status != OrderStatus.Shipped && aggregate.Status != OrderStatus.Cancelled);",
     );
-    expect(map.get("Application/Orders/Responses/CanResponse.cs")).toContain(
+    expect(dotnetFile(map, "Application/Orders/Responses/CanResponse.cs")).toContain(
       "public sealed record CanResponse([property: Required] bool Allowed);",
     );
   });
 
   it("the controller exposes GET can_<op> and declares 409 on the action", async () => {
-    const ctrl = (await files()).get("Api/OrdersController.cs")!;
+    const ctrl = dotnetFile(await files(), "Api/OrdersController.cs")!;
     expect(ctrl).toContain('[HttpGet("{id}/can_cancel")]');
     expect(ctrl).toContain("new CanCancelQuery(new OrderId(id))");
     expect(ctrl).toContain(
@@ -59,12 +60,12 @@ describe("dotnet generator — when canCommand gate", () => {
 
   it("DomainExceptionFilter maps DisallowedException to 409 Disallowed", async () => {
     const map = await files();
-    const filter = [...map.entries()].find(([k]) => k.endsWith("DomainExceptionFilter.cs"))![1];
+    const filter = dotnetFile(map, "DomainExceptionFilter.cs")!;
     expect(filter).toContain("if (context.Exception is DisallowedException dx)");
     expect(filter).toContain(
       'Problem(context, 409, "Disallowed", dx.Message, trace_id, "problem.state-gate", TypeParams(context))',
     );
-    const common = [...map.entries()].find(([k]) => k.endsWith("Common/Errors.cs"))?.[1];
+    const common = dotnetFile(map, "Common/Errors.cs");
     if (common) expect(common).toContain("class DisallowedException");
   });
 });

@@ -14,6 +14,7 @@
 // (src/ir/util/domain-service-read-ports.ts), shared with the TS trailblazer.
 
 import { describe, expect, it } from "vitest";
+import { dotnetFile } from "../../_helpers/dotnet-layout.js";
 import { generateBackendFiles, generateSystemFiles } from "../../_helpers/generate.js";
 
 // A reading service (`Registration.isEmailAvailable` reads
@@ -109,9 +110,9 @@ system Banking {
 /** The one generated file ending in `suffix` (system mode prefixes each path
  *  with its deployable directory). */
 function bySuffix(f: Map<string, string>, suffix: string): string {
-  const key = [...f.keys()].find((k) => k.endsWith(suffix));
-  if (!key) throw new Error(`no generated file ending in ${suffix}`);
-  return f.get(key)!;
+  const text = dotnetFile(f, suffix);
+  if (text === undefined) throw new Error(`no generated file ending in ${suffix}`);
+  return text!;
 }
 
 async function files(): Promise<Map<string, string>> {
@@ -120,7 +121,7 @@ async function files(): Promise<Map<string, string>> {
 
 describe(".NET generator — reading-tier domainService (domain-services.md rev. 4)", () => {
   it("emits a DI'd sealed class with a constructor-injected repository per read-port", async () => {
-    const svc = (await files()).get("Domain/Services/Registration.cs");
+    const svc = dotnetFile(await files(), "Domain/Services/Registration.cs");
     expect(svc).toBeDefined();
     // Sealed class, NOT static — EF read needs the scoped repository.
     expect(svc!).toMatch(/public sealed class Registration/);
@@ -130,11 +131,11 @@ describe(".NET generator — reading-tier domainService (domain-services.md rev.
     expect(svc!).toMatch(/public Registration\(IAccountRepository accounts\)/);
     expect(svc!).toMatch(/_accounts = accounts;/);
     // The repository interface namespace is imported.
-    expect(svc!).toMatch(/using \w+\.Domain\.Accounts;/);
+    expect(svc!).toMatch(/using \w+\.Banking\.Domain\.Accounts;/);
   });
 
   it("renders the repo-read against the injected handle in an async Task method", async () => {
-    const svc = (await files()).get("Domain/Services/Registration.cs")!;
+    const svc = dotnetFile(await files(), "Domain/Services/Registration.cs")!;
     // Reading op → `public async Task<bool>` + a trailing CancellationToken,
     // method name carries the .NET `Async` suffix.
     expect(svc).toMatch(
@@ -149,7 +150,7 @@ describe(".NET generator — reading-tier domainService (domain-services.md rev.
   });
 
   it("injects the reading SERVICE into the workflow handler and calls it via the instance", async () => {
-    const handler = (await files()).get("Application/Workflows/RegisterAccountHandler.cs");
+    const handler = dotnetFile(await files(), "Application/Workflows/RegisterAccountHandler.cs");
     expect(handler).toBeDefined();
     // The handler injects the reading service (the container threads the repo) —
     // NOT a positionally-passed read-port handle.
@@ -166,10 +167,10 @@ describe(".NET generator — reading-tier domainService (domain-services.md rev.
   });
 
   it("registers the reading service in Program.cs DI", async () => {
-    const program = (await files()).get("Program.cs");
+    const program = dotnetFile(await files(), "Program.cs");
     expect(program).toBeDefined();
     expect(program!).toMatch(
-      /builder\.Services\.AddScoped<\w+\.Domain\.Services\.Registration>\(\);/,
+      /builder\.Services\.AddScoped<\w+\.Banking\.Domain\.Services\.Registration>\(\);/,
     );
   });
 
@@ -189,13 +190,13 @@ describe(".NET generator — reading-tier domainService (domain-services.md rev.
     // `find(C)` is `Account?`, so it is legitimately nullable and must NOT
     // acquire a throw: the `== null` comparison is a valid use of a nullable
     // read.  This is the byte-identical half of the guard.
-    const svc = (await files()).get("Domain/Services/Registration.cs")!;
+    const svc = dotnetFile(await files(), "Domain/Services/Registration.cs")!;
     expect(svc).toContain("_ => null }) == null;");
     expect(svc).not.toContain("?? throw");
   });
 
   it("keeps a PURE service a static class with a static, un-awaited call site (byte-identical)", async () => {
-    const svc = (await files()).get("Domain/Services/FeeQuote.cs")!;
+    const svc = dotnetFile(await files(), "Domain/Services/FeeQuote.cs")!;
     // The pure service in the SAME context is unchanged — static class, static method.
     expect(svc).toMatch(/public static class FeeQuote/);
     expect(svc).toMatch(/public static Cost ForAmount\(Cost amount\)/);
@@ -205,13 +206,13 @@ describe(".NET generator — reading-tier domainService (domain-services.md rev.
     // A PURE-ONLY system: the pure call stays the static `Service.Op(...)` form,
     // no service is injected, and Program.cs registers no domain service.
     const pure = await generateBackendFiles(PURE_SRC, "dotnet");
-    const pureSvc = pure.get("Domain/Services/FeeQuote.cs")!;
+    const pureSvc = dotnetFile(pure, "Domain/Services/FeeQuote.cs")!;
     expect(pureSvc).toMatch(/public static class FeeQuote/);
-    const handler = pure.get("Application/Workflows/RecomputeHandler.cs")!;
+    const handler = dotnetFile(pure, "Application/Workflows/RecomputeHandler.cs")!;
     expect(handler).toMatch(/var q = FeeQuote\.ForAmount\(command\.Amount\);/);
     expect(handler).not.toMatch(/_feeQuote/);
     expect(handler).not.toMatch(/await FeeQuote/);
-    const program = pure.get("Program.cs")!;
-    expect(program).not.toMatch(/AddScoped<\w+\.Domain\.Services\./);
+    const program = dotnetFile(pure, "Program.cs")!;
+    expect(program).not.toMatch(/AddScoped<\w+\.\w+\.Domain\.Services\./);
   });
 });

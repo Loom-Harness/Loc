@@ -20,6 +20,7 @@
 //     has stamping rules.  Body is the registry-driven switch.
 
 import { describe, expect, it } from "vitest";
+import { dotnetFile, dotnetHas } from "../../_helpers/dotnet-layout.js";
 import { generateBackendFiles, generateSystemFiles } from "../../_helpers/generate.js";
 
 /** The .NET project for a bare-context fixture, hosted on one deployable. */
@@ -107,14 +108,14 @@ describe(".NET generator: no capability artefacts emitted", () => {
 
   it("entity class declaration has no `: I<Cap>` clause", async () => {
     const files = await dotnetFilesWithAuth(withCaps("auditable, softDeletable, softDelete"));
-    const orderCs = files.get("Domain/Orders/Order.cs")!;
+    const orderCs = dotnetFile(files, "Domain/Orders/Order.cs")!;
     expect(orderCs).toMatch(/public sealed class Order\n/);
     expect(orderCs).not.toMatch(/: I/);
   });
 
   it("OnModelCreating has no `foreach (var entityType ...)` loop", async () => {
     const files = await dotnetFiles(withCaps("softDeletable, softDelete"));
-    const ctx = files.get("Infrastructure/Persistence/AppDbContext.cs")!;
+    const ctx = dotnetFile(files, "Infrastructure/Persistence/AppDbContext.cs")!;
     expect(ctx).not.toMatch(/foreach \(var entityType/);
   });
 });
@@ -122,7 +123,10 @@ describe(".NET generator: no capability artefacts emitted", () => {
 describe(".NET generator: HasQueryFilter installs per-EntityConfiguration", () => {
   it("emits one `builder.HasQueryFilter(...)` per propagated filter on the matching config", async () => {
     const files = await dotnetFiles(withCaps("softDeletable, softDelete"));
-    const cfg = files.get("Infrastructure/Persistence/Configurations/OrderConfiguration.cs")!;
+    const cfg = dotnetFile(
+      files,
+      "Infrastructure/Persistence/Configurations/OrderConfiguration.cs",
+    )!;
     expect(cfg).toMatch(/builder\.HasQueryFilter\("IsDeletedFilter", x => !x\.IsDeleted\)/);
   });
 
@@ -139,7 +143,7 @@ describe(".NET generator: HasQueryFilter installs per-EntityConfiguration", () =
         repository Orders for Order { }
       }
     `);
-    const order = files.get("Domain/Orders/Order.cs")!;
+    const order = dotnetFile(files, "Domain/Orders/Order.cs")!;
     expect(order).toMatch(/DeletedAt = DateTime\.UtcNow;/);
     expect(order).not.toMatch(/DeletedAt = Now\(\)/);
   });
@@ -163,7 +167,10 @@ describe(".NET generator: HasQueryFilter installs per-EntityConfiguration", () =
         repository Users for User { }
       }
     `);
-    const cfg = files.get("Infrastructure/Persistence/Configurations/OrderConfiguration.cs")!;
+    const cfg = dotnetFile(
+      files,
+      "Infrastructure/Persistence/Configurations/OrderConfiguration.cs",
+    )!;
     expect(cfg).toContain(
       'builder.Property(x => x.Owner).HasConversion(v => v.HasValue ? v.Value.Value : (Guid?)null, v => v.HasValue ? (UserId?)new UserId(v.Value) : (UserId?)null).HasColumnName("owner");',
     );
@@ -173,7 +180,10 @@ describe(".NET generator: HasQueryFilter installs per-EntityConfiguration", () =
 
   it("does NOT install HasQueryFilter for non-softDeletable aggregates", async () => {
     const files = await dotnetFiles(aggregateOnly(""));
-    const cfg = files.get("Infrastructure/Persistence/Configurations/OrderConfiguration.cs")!;
+    const cfg = dotnetFile(
+      files,
+      "Infrastructure/Persistence/Configurations/OrderConfiguration.cs",
+    )!;
     expect(cfg).not.toMatch(/HasQueryFilter/);
   });
 
@@ -188,7 +198,10 @@ describe(".NET generator: HasQueryFilter installs per-EntityConfiguration", () =
         repository Orders for Order { }
       }
     `);
-    const cfg = files.get("Infrastructure/Persistence/Configurations/OrderConfiguration.cs")!;
+    const cfg = dotnetFile(
+      files,
+      "Infrastructure/Persistence/Configurations/OrderConfiguration.cs",
+    )!;
     expect(cfg).toMatch(/builder\.HasQueryFilter\("ArchivedFilter", x => !x\.Archived\)/);
   });
 
@@ -206,7 +219,10 @@ describe(".NET generator: HasQueryFilter installs per-EntityConfiguration", () =
         repository Orders for Order { }
       }
     `);
-    const cfg = files.get("Infrastructure/Persistence/Configurations/OrderConfiguration.cs")!;
+    const cfg = dotnetFile(
+      files,
+      "Infrastructure/Persistence/Configurations/OrderConfiguration.cs",
+    )!;
     expect(cfg).toMatch(/builder\.HasQueryFilter\("IsDeletedFilter", x => !x\.IsDeleted\)/);
     expect(cfg).toMatch(/builder\.HasQueryFilter\("TenantIdFilter", x => x\.TenantId == "acme"\)/);
     // Two named filters, no accidental name collision.
@@ -217,14 +233,14 @@ describe(".NET generator: HasQueryFilter installs per-EntityConfiguration", () =
 describe(".NET generator: registry-driven SaveChangesInterceptor", () => {
   it("emits AuditableInterceptor.cs when any aggregate has contextStamps", async () => {
     const files = await dotnetFilesWithAuth(withCaps("auditable"));
-    const src = files.get("Infrastructure/Persistence/AuditableInterceptor.cs")!;
+    const src = dotnetFile(files, "Infrastructure/Persistence/AuditableInterceptor.cs")!;
     expect(src).toMatch(/switch \(entry\.Entity\)/);
     expect(src).toMatch(/case Order /);
   });
 
   it("interceptor body assigns the macro-supplied fields via the EF lambda accessor", async () => {
     const files = await dotnetFilesWithAuth(withCaps("auditable"));
-    const src = files.get("Infrastructure/Persistence/AuditableInterceptor.cs")!;
+    const src = dotnetFile(files, "Infrastructure/Persistence/AuditableInterceptor.cs")!;
     // Compile-checked lambda write (capability-stamp-dedup) — keeps the stamped
     // property `private set` while the write stays bound to a real property.
     expect(src).toMatch(/ctx\.Entry\(e\)\.Property\(x => x\.CreatedAt\)\.CurrentValue =/);
@@ -236,7 +252,7 @@ describe(".NET generator: registry-driven SaveChangesInterceptor", () => {
     // lowered to `Now()` — uncompilable C#.  It must build a NowExpr so the
     // .NET renderer emits the clock builtin.
     const files = await dotnetFilesWithAuth(withCaps("auditable"));
-    const src = files.get("Infrastructure/Persistence/AuditableInterceptor.cs")!;
+    const src = dotnetFile(files, "Infrastructure/Persistence/AuditableInterceptor.cs")!;
     expect(src).toMatch(
       /ctx\.Entry\(e\)\.Property\(x => x\.CreatedAt\)\.CurrentValue = DateTime\.UtcNow;/,
     );
@@ -248,14 +264,14 @@ describe(".NET generator: registry-driven SaveChangesInterceptor", () => {
 
   it("Program.cs registers the interceptor when stamping is used", async () => {
     const files = await dotnetFilesWithAuth(withCaps("auditable"));
-    const program = files.get("Program.cs")!;
+    const program = dotnetFile(files, "Program.cs")!;
     // The root namespace is the deployable's (`app` → `App`), not the context's.
-    expect(program).toMatch(/AddScoped<App\.Infrastructure\.Persistence\.AuditableInterceptor>/);
+    expect(program).toMatch(/AddScoped<App\.Host\.Persistence\.AuditableInterceptor>/);
   });
 
   it("softDeletable alone does NOT trigger interceptor emission", async () => {
     const files = await dotnetFiles(withCaps("softDeletable, softDelete"));
-    expect([...files.keys()]).not.toContain("Infrastructure/Persistence/AuditableInterceptor.cs");
+    expect(dotnetHas(files, "Infrastructure/Persistence/AuditableInterceptor.cs")).toBe(false);
   });
 });
 
@@ -276,13 +292,13 @@ describe(".NET generator: context-level propagation reaches per-config emission"
         repository Customers for Customer { }
       }
     `);
-    expect(files.get("Infrastructure/Persistence/Configurations/OrderConfiguration.cs")!).toMatch(
-      /builder\.HasQueryFilter\("IsDeletedFilter", x => !x\.IsDeleted\)/,
-    );
     expect(
-      files.get("Infrastructure/Persistence/Configurations/CustomerConfiguration.cs")!,
+      dotnetFile(files, "Infrastructure/Persistence/Configurations/OrderConfiguration.cs")!,
     ).toMatch(/builder\.HasQueryFilter\("IsDeletedFilter", x => !x\.IsDeleted\)/);
-    const ctx = files.get("Infrastructure/Persistence/AppDbContext.cs")!;
+    expect(
+      dotnetFile(files, "Infrastructure/Persistence/Configurations/CustomerConfiguration.cs")!,
+    ).toMatch(/builder\.HasQueryFilter\("IsDeletedFilter", x => !x\.IsDeleted\)/);
+    const ctx = dotnetFile(files, "Infrastructure/Persistence/AppDbContext.cs")!;
     expect(ctx).not.toMatch(/foreach \(var entityType/);
   });
 });

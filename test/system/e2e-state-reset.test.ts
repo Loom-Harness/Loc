@@ -30,8 +30,9 @@ import {
   TEST_RESET_PATH,
   TEST_RESET_TOKEN_ENV,
 } from "../../src/util/test-reset.js";
+import { anyFile } from "../_helpers/dotnet-layout.js";
 import { generateSystemFiles } from "../_helpers/index.js";
-import { fileAt, javaFile } from "../_helpers/java-layout.js";
+import { javaFile } from "../_helpers/java-layout.js";
 import { platformSource } from "../fixtures/corpus/backends.js";
 
 const SYS = (extra = "") => `
@@ -429,7 +430,7 @@ describe("the backend only registers the reset route when told to", () => {
   it.each([
     ["node", "d/platform/auth/middleware.ts"],
     ["python", "d/app/host/auth_middleware.py"],
-    ["dotnet", "d/Auth/UserMiddleware.cs"],
+    ["dotnet", "d/Host/Auth/UserMiddleware.cs"],
     ["java", "d/src/main/java/com/loom/d/auth/UserFilter.java"],
   ])("is reachable without a principal on an auth-bearing %s system", async (platform, path) => {
     // The reset is infra, the same class as `/health` — an auth-bearing
@@ -462,7 +463,7 @@ describe("the backend only registers the reset route when told to", () => {
         }
       }
     `);
-    const mw = fileAt(out, path)!;
+    const mw = anyFile(out, path)!;
     // The three spell the list differently (node's anonymous-route set, a
     // python tuple, a C# `new[]` initializer over several lines), so the
     // assertion is on the list REGION rather than one line of it.
@@ -567,7 +568,7 @@ describe("the reset preserves every backend's migration ledger", () => {
       const out = await files(
         WITH_E2E.replace("platform: node", `platform: ${platformSource(platform)}`),
       );
-      const src = fileAt(out, path)!;
+      const src = anyFile(out, path)!;
       expect(src, `${platform} emits the reset`).toContain(TEST_RESET_PATH);
       expect(src, `${platform} preserves the ledgers`).toContain(resetTableDiscoverySql());
       expect(src, `${platform} guards the route`).toMatch(gate);

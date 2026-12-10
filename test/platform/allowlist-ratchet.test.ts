@@ -110,7 +110,11 @@ const REGISTERED: Ratchet[] = [
     // 24 -> 25: +AsTenantStmt — `as tenant o { … }` lives only in a
     // tenant-less body under `tenancy by`, which showcase.ddd does not declare;
     // the corpus fixture tenant-scope.ddd and its wire golden exercise it.
-    max: 25,
+    // 25 -> 26: +FrameClause — a `frame:` renders on React with the shadcn
+    // pack only and every other frontend refuses it as frozen, while
+    // showcase.ddd renders through all of them; covered by the frame-ui
+    // behavioral fixture and test/language/validation/frame.test.ts.
+    max: 26,
   },
   // Per-backend corpus compile-tier skips (a widening gate FIXES the emitter
   // and drops the entry — see each file's header).
@@ -206,7 +210,10 @@ const REGISTERED: Ratchet[] = [
     file: "test/conformance/pack-testid-coverage.test.ts",
     name: "TSX_EXEMPT",
     kind: "set",
-    max: 2,
+    // 2 -> 3: +primitive-frame — the template is a one-line instantiation of
+    // the `Frame` component, which owns the testids (`nav-burger`,
+    // `frame-nav`) of the DOM it renders.
+    max: 3,
   },
   // Pinned pipeline backward value-edges (empty — the graph is acyclic).
   { file: "test/platform/pipeline-layering.test.ts", name: "ALLOWED", kind: "record", max: 0 },

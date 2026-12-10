@@ -8,6 +8,7 @@
 // Plus two leftovers of the same pass: a python handler's repository local goes
 // through the identifier escaper, and a java criterion run logs `find_executed`.
 import { describe, expect, it } from "vitest";
+import { dotnetFile, dotnetPaths } from "../_helpers/dotnet-layout.js";
 import { generateSystemFilesPyRoles as generateSystemFiles } from "../_helpers/generate.js";
 import { platformSource } from "../fixtures/corpus/backends.js";
 
@@ -50,7 +51,7 @@ system S {
 
 async function file(platform: Platform, suffix: string, repo?: string): Promise<string> {
   const files = await generateSystemFiles(src(platform, repo));
-  const key = [...files.keys()].find((k) => k.endsWith(suffix));
+  const key = dotnetPaths(files, suffix)[0];
   expect(key, `${suffix} not emitted for ${platform}`).toBeDefined();
   return files.get(key!)!;
 }
@@ -76,7 +77,7 @@ describe("a routed `T?` entity return answers its miss as the find-absence 404",
   it("dotnet: the action throws the find-absence exception the filter renders as 404", async () => {
     const controller = await file("dotnet", "Api/ARoutesController.cs");
     expect(controller).toContain(
-      'if (__result is null) throw new global::D.Domain.Common.AggregateNotFoundException("not_found");',
+      'if (__result is null) throw new global::D.Kernel.AggregateNotFoundException("not_found");',
     );
   });
 
@@ -112,7 +113,7 @@ system S {
   deployable d { platform: node, contexts: [Orders], dataSources: [s], serves: A, port: 5001 }
 }
 `);
-    const routes = [...files].find(([k]) => k.endsWith("/a/routes.ts"))![1];
+    const routes = dotnetFile(files, "/a/routes.ts")!;
     expect(routes).not.toContain("__found");
   });
 });
@@ -122,7 +123,7 @@ describe("a .NET routed money query param is grammar-guarded (RS-42)", () => {
     const controller = await file("dotnet", "Api/ARoutesController.cs");
     expect(controller).toContain("BindRequired] string min)");
     expect(controller).toContain("WireFormatException.IsMoneyGrammar(min)");
-    expect(controller).toContain('new global::D.Domain.Common.WireFormatException("/min"');
+    expect(controller).toContain('new global::D.Kernel.WireFormatException("/min"');
     expect(controller).toContain("using System.Globalization;");
     expect(controller).not.toContain("decimal min");
   });

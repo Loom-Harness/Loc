@@ -14,6 +14,7 @@
 // floor/ceiling), so no other numeric row carries a query override.
 
 import { describe, expect, it } from "vitest";
+import { dotnetFile } from "../../_helpers/dotnet-layout.js";
 import { generateBackendFiles } from "../../_helpers/generate.js";
 import { parseString } from "../../_helpers/parse.js";
 
@@ -52,13 +53,19 @@ describe("dotnet generator — numeric math intrinsics (stdlib A3)", () => {
   });
 
   it("renders round in-memory with MidpointRounding.ToEven (both arities)", async () => {
-    const domain = (await generateBackendFiles(SRC, "dotnet")).get("Domain/Invoices/Invoice.cs")!;
+    const domain = dotnetFile(
+      await generateBackendFiles(SRC, "dotnet"),
+      "Domain/Invoices/Invoice.cs",
+    )!;
     expect(domain).toContain("Math.Round(this.Amount, 2, MidpointRounding.ToEven)");
     expect(domain).toContain("Math.Round(this.Amount, MidpointRounding.ToEven)");
   });
 
   it("renders abs/min/floor/ceil in-memory via System.Math", async () => {
-    const domain = (await generateBackendFiles(SRC, "dotnet")).get("Domain/Invoices/Invoice.cs")!;
+    const domain = dotnetFile(
+      await generateBackendFiles(SRC, "dotnet"),
+      "Domain/Invoices/Invoice.cs",
+    )!;
     expect(domain).toContain("Math.Abs(this.Qty)");
     expect(domain).toContain("Math.Min(this.Amount, this.Budget)");
     expect(domain).toContain("Math.Floor(this.Rate)");
@@ -66,7 +73,10 @@ describe("dotnet generator — numeric math intrinsics (stdlib A3)", () => {
   });
 
   it("renders chained intrinsics in an operation body (max then round)", async () => {
-    const domain = (await generateBackendFiles(SRC, "dotnet")).get("Domain/Invoices/Invoice.cs")!;
+    const domain = dotnetFile(
+      await generateBackendFiles(SRC, "dotnet"),
+      "Domain/Invoices/Invoice.cs",
+    )!;
     expect(domain).toContain(
       "Math.Round(Math.Max(this.Amount, delta), 2, MidpointRounding.ToEven)",
     );
@@ -74,7 +84,7 @@ describe("dotnet generator — numeric math intrinsics (stdlib A3)", () => {
 
   /** The criterion's EF expression tree — the query position. */
   const queryOf = (files: Map<string, string>, criterion: string): string => {
-    const src = files.get(`Domain/Criteria/${criterion}Criterion.cs`)!;
+    const src = dotnetFile(files, `Domain/Criteria/${criterion}Criterion.cs`)!;
     const m = /ToExpression\(\) => candidate => (.*);/.exec(src);
     expect(m, `${criterion}: no ToExpression`).not.toBeNull();
     return m![1]!;
@@ -87,7 +97,9 @@ describe("dotnet generator — numeric math intrinsics (stdlib A3)", () => {
     expect(queryOf(files, "InvoicesPricierThan")).toBe("Math.Round(candidate.Amount, 2) > q");
     expect(queryOf(files, "InvoicesWholeAbove")).toBe("Math.Round(candidate.Amount, 0) > q");
     for (const c of ["InvoicesPricierThan", "InvoicesWholeAbove"]) {
-      expect(files.get(`Domain/Criteria/${c}Criterion.cs`)).not.toContain("MidpointRounding");
+      expect(dotnetFile(files, `Domain/Criteria/${c}Criterion.cs`)).not.toContain(
+        "MidpointRounding",
+      );
     }
   });
 

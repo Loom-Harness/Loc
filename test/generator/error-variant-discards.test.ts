@@ -9,6 +9,7 @@
 // backend that saved or broadcast first would persist both.
 
 import { describe, expect, it } from "vitest";
+import { dotnetPaths } from "../_helpers/dotnet-layout.js";
 import { generateSystemFilesPyRoles as generateSystemFiles } from "../_helpers/generate.js";
 import { platformSource } from "../fixtures/corpus/backends.js";
 
@@ -49,7 +50,8 @@ const TAIL = `
 
 async function fileOf(platform: string, body: string, suffix: string): Promise<string> {
   const files = await generateSystemFiles(SOURCE(platform, body));
-  const hit = [...files.entries()].find(([p]) => p.endsWith(suffix));
+  const hitPath = dotnetPaths(files, suffix)[0];
+  const hit = hitPath === undefined ? undefined : ([hitPath, files.get(hitPath)!] as const);
   if (!hit) throw new Error(`${platform}: no file ending ${suffix}`);
   return hit[1];
 }
@@ -87,7 +89,7 @@ describe("an error variant discards the operation's writes", () => {
     const handler = await fileOf("dotnet", EARLY, "Commands/WithdrawHandler.cs");
     expectBefore(
       handler,
-      "if (result is global::Api.Domain.Accounts.AccountOrInsufficientCredit_InsufficientCredit) return result;",
+      "if (result is global::Api.C.Domain.Accounts.AccountOrInsufficientCredit_InsufficientCredit) return result;",
       "await _repo.SaveAsync(aggregate",
     );
   });

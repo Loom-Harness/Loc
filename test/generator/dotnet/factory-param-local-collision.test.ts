@@ -7,6 +7,7 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { factoryLocal } from "../../../src/util/naming.js";
+import { dotnetFile } from "../../_helpers/dotnet-layout.js";
 import { generateSystemFiles } from "../../_helpers/index.js";
 import { platformSource } from "../../fixtures/corpus/backends.js";
 
@@ -30,7 +31,7 @@ describe("dotnet construction factory — instance local vs parameter names", ()
   it("never declares a local that re-declares one of the factory's parameters (CS0136)", async () => {
     const files = await generateSystemFiles(SRC);
     for (const path of ["d/Domain/Points/Point.cs", "d/Domain/Tallies/Tally.cs"]) {
-      const cs = files.get(path);
+      const cs = dotnetFile(files, path);
       expect(cs, path).toBeDefined();
       const { params, body } = createFactory(cs!);
       expect(params, path).toContain("e");

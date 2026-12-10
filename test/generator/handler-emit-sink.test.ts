@@ -8,6 +8,7 @@
 // it and logged it without ever publishing it.
 
 import { beforeAll, describe, expect, it } from "vitest";
+import { dotnetFile } from "../_helpers/dotnet-layout.js";
 import {
   assertNodeTypesAvailable,
   formatUnbound,
@@ -44,9 +45,7 @@ beforeAll(async () => {
 }, 120_000);
 
 function file(path: string): string {
-  const content = path.startsWith("/")
-    ? [...files.entries()].find(([k]) => k.endsWith(path))?.[1]
-    : files.get(path);
+  const content = dotnetFile(files, path);
   if (content === undefined) throw new Error(`no generated ${path}`);
   return content;
 }
@@ -84,7 +83,7 @@ describe("an `emit` in a commandHandler goes to a declared, dispatched sink", ()
 
   it("dotnet: injects the dispatcher and dispatches the collected events", () => {
     const src = file("ad/Application/Items/Commands/TouchHandler.cs");
-    expect(src).toContain("using Ad.Domain.Events;");
+    expect(src).toContain("using Ad.Shop.Domain.Events;");
     expect(src).toContain("private readonly IDomainEventDispatcher _events;");
     inOrder(src, [
       "var _workflowEvents = new List<IDomainEvent>();",

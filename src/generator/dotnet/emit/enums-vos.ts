@@ -5,6 +5,7 @@ import { ruleCode, ruleText } from "../../_i18n/rule-text.js";
 import { DOMAIN_NAMES } from "../../_symbols/plan.js";
 import { csMemberScope, csParamIdent, typeMemberNames } from "../bcl-collision.js";
 import { sortedCsUsings } from "../cs-symbols.js";
+import { ROLE_ROOT } from "../layout.js";
 import {
   collectCsExprUsings,
   collectCsTypeUsings,
@@ -25,7 +26,7 @@ export function renderEnum(e: EnumIR, ns: string): string {
   return (
     lines(
       "// Auto-generated.",
-      `namespace ${ns}.Domain.Enums;`,
+      `namespace ${ns}.${ROLE_ROOT.Domain}.Enums;`,
       "",
       `public enum ${e.name}`,
       "{",
@@ -136,9 +137,9 @@ export function renderValueObject(vo: ValueObjectIR, ns: string): string {
       "// Auto-generated.",
       "using System;",
       ...extraUsings,
-      `using ${ns}.Domain.Common;`,
+      `using ${ns}.${ROLE_ROOT.Domain}.Common;`,
       "",
-      `namespace ${ns}.Domain.ValueObjects;`,
+      `namespace ${ns}.${ROLE_ROOT.Domain}.ValueObjects;`,
       "",
       `public sealed record ${vo.name}`,
       "{",

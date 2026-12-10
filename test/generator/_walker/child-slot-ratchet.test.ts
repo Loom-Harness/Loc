@@ -59,6 +59,11 @@ const GENERATOR_ROOT = path.join(repoRoot, "src", "generator");
  *  make it here, in one line, or leave the site on the safe default. */
 const SPLICE_OPT_INS = new Map<string, string>([
   [
+    "src/generator/_walker/primitives/frame.ts#children",
+    "A `Nav` / `NavSection` body is a children sequence — joined into one JSX child list " +
+      "with `interChildSeparator`, exactly like a plain container's positionals.",
+  ],
+  [
     "src/generator/_walker/primitives/dropdown.ts#emitDropdown",
     "A Dropdown's items are the menu's children sequence — joined into one list/array " +
       "literal on every target, exactly like a plain container's positionals.",

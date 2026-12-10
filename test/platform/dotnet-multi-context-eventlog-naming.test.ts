@@ -16,6 +16,7 @@
 // aggregate repos alone run per-context and can't regress it.
 
 import { describe, expect, it } from "vitest";
+import { dotnetFile, dotnetHas } from "../_helpers/dotnet-layout.js";
 import { generateSystemFiles } from "../_helpers/generate.js";
 
 const SRC = `
@@ -59,10 +60,8 @@ system MC {
 describe("multi-context event-log naming (.NET, two event-sourced contexts)", () => {
   it("emits a distinct <Ctx>EventRecord entity + <Ctx>Events DbSet per context", async () => {
     const files = await generateSystemFiles(SRC);
-    const keys = [...files.keys()];
-    const has = (suffix: string): boolean => keys.some((k) => k.endsWith(suffix));
-    const get = (suffix: string): string =>
-      [...files.entries()].find(([k]) => k.endsWith(suffix))?.[1] ?? "";
+    const has = (suffix: string): boolean => dotnetHas(files, suffix);
+    const get = (suffix: string): string => dotnetFile(files, suffix) ?? "";
 
     // A distinct POCO per context — NOT one shared `EventRecord.cs`.
     expect(has("Infrastructure/Persistence/Events/AlphaEventRecord.cs")).toBe(true);

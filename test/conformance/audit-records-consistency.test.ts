@@ -157,7 +157,7 @@ describe("audit_records agrees with the shared descriptor", () => {
     // runner will execute it.
     const files = await generateSystemFiles(sys("dotnet { persistence: dapper }"));
     const migrations = [...files.entries()]
-      .filter(([p]) => p.startsWith("d/Migrations/"))
+      .filter(([p]) => /^d\/(?:[^/]+\/Infrastructure|Host)\/Migrations\//.test(p))
       .map(([, c]) => c.replace(/""/g, "").replace(/"/g, ""))
       .join("\n");
     const start = migrations.search(new RegExp(`CREATE TABLE \\w+\\.${AUDIT_RECORDS_TABLE} \\(`));

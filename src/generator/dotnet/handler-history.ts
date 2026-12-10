@@ -16,6 +16,7 @@ import { renderDotnetLogCall } from "../_obs/render-dotnet.js";
 import { camelId, opCreate, opDestroy, opOperation } from "../_symbols/plan.js";
 import { afterSavePlacement } from "../_workflow/after-save.js";
 import type { WorkflowStmtTarget } from "../_workflow/stmt-target.js";
+import { ROLE_ROOT } from "./layout.js";
 
 export interface CsHandlerAnnouncer {
   wrap(target: WorkflowStmtTarget): WorkflowStmtTarget;
@@ -54,7 +55,7 @@ export function csHandlerAnnouncer(
                 : []),
               { name: "id", valueExpr: `${op.subject}.Id.Value` },
             ])}`,
-            `${i}global::${scope.ns}.Observability.HttpMetrics.RecordDomainOperation(${JSON.stringify(op.aggregate)}, ${JSON.stringify(op.op)});`,
+            `${i}global::${scope.ns}.${ROLE_ROOT.Observability}.HttpMetrics.RecordDomainOperation(${JSON.stringify(op.aggregate)}, ${JSON.stringify(op.op)});`,
           ],
           indent,
         ),

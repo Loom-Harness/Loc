@@ -20,8 +20,8 @@
 // nukes the field everywhere can't pass vacuously.
 
 import { describe, expect, it } from "vitest";
+import { anyFile } from "../_helpers/dotnet-layout.js";
 import { generateSystemFiles } from "../_helpers/generate.js";
-import { fileAt } from "../_helpers/java-layout.js";
 import { platformSource } from "../fixtures/corpus/backends.js";
 
 /** A crudish aggregate with a hand-written principal stamp on a declared
@@ -120,7 +120,7 @@ describe("stamp targets stay out of Create/Update request DTOs (static, all back
     it(`${name}: request DTOs carry declared fields only; response keeps the stamped field`, async () => {
       const files = await generateSystemFiles(system(b.platform));
       for (const site of b.requests) {
-        const src = fileAt(files, site.file);
+        const src = anyFile(files, site.file);
         expect(src, `expected ${site.file} in the generated ${name} project`).toBeDefined();
         const region = site.extract ? (src!.match(site.extract)?.[0] ?? "") : src!;
         expect(
@@ -135,7 +135,7 @@ describe("stamp targets stay out of Create/Update request DTOs (static, all back
           `${name}: stamp target leaked into a request DTO (${site.file}) — S1(b) regression`,
         ).toBe(false);
       }
-      const resp = fileAt(files, b.response);
+      const resp = anyFile(files, b.response);
       expect(resp, `expected ${b.response} in the generated ${name} project`).toBeDefined();
       expect(
         STAMPED.test(resp!),

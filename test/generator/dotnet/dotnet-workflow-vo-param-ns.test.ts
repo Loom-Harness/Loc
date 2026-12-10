@@ -3,7 +3,7 @@
 //
 //  1. Namespace doubling — the transactional command handler's injected
 //     `AppDbContext` was emitted as a bare `Api.Infrastructure.Persistence.
-//     AppDbContext`.  Inside `namespace Api.Application.Workflows;` the leading
+//     AppDbContext`.  Inside `namespace Api.Sales.Application.Workflows;` the leading
 //     `Api` resolves relative to the enclosing `Api.Application` namespace, so
 //     the compiler reads it as `Api.Api.Infrastructure…` (CS0234 — "does not
 //     exist in the namespace 'Api.Api'").  Fixed by `global::`-anchoring the
@@ -23,6 +23,7 @@
 // Compile-gated end to end by `dotnet build /warnaserror` under LOOM_DOTNET_BUILD.
 
 import { describe, expect, it } from "vitest";
+import { dotnetFile } from "../../_helpers/dotnet-layout.js";
 import { generateSystemFiles } from "../../_helpers/generate.js";
 
 // `Cost` is referenced ONLY by the workflow param — no aggregate field/op uses
@@ -60,30 +61,24 @@ const SRC = `
 describe(".NET workflow VO param — namespace + Request DTO", () => {
   it("global::-anchors the AppDbContext in a transactional handler (no Api.Api doubling)", async () => {
     const files = await generateSystemFiles(SRC);
-    const handler = [...files.entries()].find(([k]) =>
-      k.endsWith("Application/Workflows/RecordPaymentHandler.cs"),
-    )?.[1];
+    const handler = dotnetFile(files, "Application/Workflows/RecordPaymentHandler.cs");
     expect(handler, "command handler not emitted").toBeDefined();
     // The injected DbContext is global::-anchored — both field + ctor param.
-    expect(handler).toContain("private readonly global::Api.Domain.Common.IUnitOfWork _uow;");
-    expect(handler).toContain("global::Api.Domain.Common.IUnitOfWork uow");
+    expect(handler).toContain("private readonly global::Api.Kernel.IUnitOfWork _uow;");
+    expect(handler).toContain("global::Api.Kernel.IUnitOfWork uow");
     // No bare reference survives (the leading `Api` would mis-resolve to `Api.Api`).
-    expect(handler).not.toMatch(/(?<!global::)\bApi\.Infrastructure\.Persistence\.AppDbContext/);
+    expect(handler).not.toMatch(/(?<!global::)\bApi\.Sales\.Infrastructure\.SalesDbContext/);
   });
 
   it("emits the CostRequest VO request DTO for the workflow param", async () => {
     const files = await generateSystemFiles(SRC);
-    const voReqs = [...files.entries()].find(([k]) =>
-      k.endsWith("Application/Workflows/WorkflowRequests.cs"),
-    )?.[1];
+    const voReqs = dotnetFile(files, "Application/Workflows/WorkflowRequests.cs");
     expect(voReqs, "WorkflowRequests.cs not emitted").toBeDefined();
-    expect(voReqs).toContain("namespace Api.Application.Workflows;");
+    expect(voReqs).toContain("namespace Api.Sales.Application.Workflows;");
     expect(voReqs).toContain("public sealed record CostRequest(");
     // The workflow Request DTO references it unqualified — now resolvable in
     // its own `Application.Workflows` namespace.
-    const req = [...files.entries()].find(([k]) =>
-      k.endsWith("Application/Workflows/RecordPaymentRequest.cs"),
-    )?.[1];
+    const req = dotnetFile(files, "Application/Workflows/RecordPaymentRequest.cs");
     expect(req).toContain("CostRequest Payment");
   });
 });

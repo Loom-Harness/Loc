@@ -39,6 +39,7 @@
 // too.
 
 import { describe, expect, it } from "vitest";
+import { dotnetPaths } from "../_helpers/dotnet-layout.js";
 import { generateSystemFiles } from "../_helpers/generate.js";
 import { platformSource } from "../fixtures/corpus/backends.js";
 
@@ -147,11 +148,11 @@ const EXPECTED: Record<string, Expectation> = {
     twoCall: "await _audit.BothFreeAsync(command.Holder, command.Code, cancellationToken)",
     pureCall: "FeeQuote.ForAmount(command.Amount)",
     reach: [
-      "using D.Domain.Services;",
+      "using D.C.Domain.Services;",
       "private readonly Registration _registration;",
       "public CheckHolderHandler(Registration registration)",
     ],
-    pureReach: "using D.Domain.Services;",
+    pureReach: "using D.C.Domain.Services;",
     declaration: "public async Task<bool> IsHolderFreeAsync(string holder",
     declaredIn: "d/Domain/Services/Registration.cs",
   },
@@ -192,7 +193,7 @@ async function filesFor(platform: string): Promise<Map<string, string>> {
 }
 
 function pick(all: Map<string, string>, suffix: string): string {
-  const key = [...all.keys()].find((k) => k.endsWith(suffix));
+  const key = dotnetPaths(all, suffix)[0];
   expect(key, `${suffix} not emitted`).toBeDefined();
   return all.get(key as string) as string;
 }
@@ -246,8 +247,8 @@ describe("a reading domain service called from an explicit handler — all five 
           // fully-qualified reference (`Program.cs` registers the bean that way).
           .filter(
             (svc) =>
-              !/using D\.Domain\.Services;|namespace D\.Domain\.Services;/.test(content) &&
-              !new RegExp(`D\\.Domain\\.Services\\.${svc}\\b`).test(content),
+              !/using D\.C\.Domain\.Services;|namespace D\.C\.Domain\.Services;/.test(content) &&
+              !new RegExp(`D\\.C\\.Domain\\.Services\\.${svc}\\b`).test(content),
           )
           .map((svc) => `${path}: ${svc}`),
     },

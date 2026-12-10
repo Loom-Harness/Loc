@@ -9,6 +9,7 @@
 
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
+import { dotnetPaths } from "../_helpers/dotnet-layout.js";
 import { generateSystemFilesPyRoles as generateSystemFiles } from "../_helpers/generate.js";
 import { platformSource } from "../fixtures/corpus/backends.js";
 
@@ -25,7 +26,8 @@ const source = (platform: string, durable = false): string => {
 };
 
 const file = (files: Map<string, string>, suffix: string): string => {
-  const hit = [...files].find(([k]) => k.endsWith(suffix));
+  const hitPath = dotnetPaths(files, suffix)[0];
+  const hit = hitPath === undefined ? undefined : ([hitPath, files.get(hitPath)!] as const);
   expect(hit, `no ${suffix} emitted`).toBeDefined();
   return hit![1];
 };
@@ -58,17 +60,19 @@ describe("reactor failure isolation — node", () => {
 
 describe("reactor failure isolation — .NET", () => {
   it("the in-process dispatcher isolates by default and detaches staged EF changes", async () => {
-    const d = file(
-      await generateSystemFiles(source("dotnet")),
-      "Infrastructure/Events/InProcessDomainEventDispatcher.cs",
-    );
+    const files = await generateSystemFiles(source("dotnet"));
+    const d = file(files, "Infrastructure/Events/InProcessDomainEventDispatcher.cs");
     expect(d).toContain("public bool IsolateReactorFailures { get; set; } = true;");
     expect(d).toContain('"reactor_failed"');
-    expect(d).toContain("entry.State = Microsoft.EntityFrameworkCore.EntityState.Detached;");
+    // The failed reactor's staged changes leave every context of the storage session.
+    expect(d).toContain("session.DetachPending();");
+    expect(file(files, "Platform/Persistence/StorageSession.cs")).toContain(
+      "entry.State = EntityState.Detached;",
+    );
     // `global::`-rooted: a deployable named `api` has an `Api.Api` namespace, and
     // an unrooted `Api.Infrastructure…` resolves against it (CS0234 under the
     // compile tier's tph-crossref / multi-context-eventlog fixtures).
-    expect(d).toContain("typeof(global::D.Infrastructure.Persistence.AppDbContext)");
+    expect(d).toContain("typeof(global::D.Platform.Persistence.StorageSession)");
   });
 
   it("the outbox relay switches isolation off for its scope", async () => {

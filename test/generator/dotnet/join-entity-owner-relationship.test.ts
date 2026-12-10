@@ -3,6 +3,7 @@
 // would otherwise reject the join row first: 23503).
 
 import { describe, expect, it } from "vitest";
+import { dotnetFile } from "../../_helpers/dotnet-layout.js";
 import { generateSystemFiles } from "../../_helpers/index.js";
 
 const SRC = `
@@ -28,10 +29,11 @@ const SRC = `
 describe("dotnet generator — join entity owner relationship", () => {
   it("configures HasOne<Owner>().WithMany() with a cascading owner FK", async () => {
     const files = await generateSystemFiles(SRC);
-    const cfg = files.get(
+    const cfg = dotnetFile(
+      files,
       "api/Infrastructure/Persistence/Configurations/ProviderProductsConfiguration.cs",
     )!;
-    expect(cfg).toContain("using Api.Domain.Providers;");
+    expect(cfg).toContain("using Api.Catalog.Domain.Providers;");
     expect(cfg).toContain(
       "builder.HasOne<Provider>().WithMany().HasForeignKey(x => x.ProviderId).OnDelete(DeleteBehavior.Cascade);",
     );

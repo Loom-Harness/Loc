@@ -17,6 +17,7 @@
 // reserved words is that existing output does not move.
 
 import { describe, expect, it } from "vitest";
+import { dotnetFile, dotnetHas } from "../../_helpers/dotnet-layout.js";
 import { generateSystemFiles } from "../../_helpers/generate.js";
 
 // `order` / `group` / `limit` are Postgres reserved words; `total` is the
@@ -62,7 +63,7 @@ const SCHEMA = "d/Infrastructure/Persistence/DbSchema.cs";
 
 describe("Dapper quotes reserved-word identifiers", () => {
   it("quotes them in every DML clause position, escaped for a C# regular literal", async () => {
-    const src = (await generateSystemFiles(SOURCE("dapper"))).get(REPO)!;
+    const src = dotnetFile(await generateSystemFiles(SOURCE("dapper")), REPO)!;
 
     // The SQL lives in `new CommandDefinition("…")` — a REGULAR C# literal — so
     // a quote has to arrive as `\"`.  A bare `"` would end the literal and the
@@ -123,8 +124,8 @@ describe("Dapper quotes reserved-word identifiers", () => {
     const files = await generateSystemFiles(SOURCE("efcore"));
     // EF builds its own SQL and quotes identifiers itself, so nothing in this
     // fix should reach it.  There is no DbSchema at all on that adapter.
-    expect(files.has(SCHEMA)).toBe(false);
-    const repo = files.get(REPO)!;
+    expect(dotnetHas(files, SCHEMA)).toBe(false);
+    const repo = dotnetFile(files, REPO)!;
     expect(repo).not.toContain('\\"order\\"');
   });
 });

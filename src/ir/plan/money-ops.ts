@@ -4,7 +4,14 @@
 // spells the currency check and the amount arithmetic in its own idiom;
 // equality is the value-object equality plan's (by value, never raising).
 
-import { isMoneyName, MONEY_SCALARS, type MoneyOp, moneyOp } from "../../util/money-algebra.js";
+import { bodyTypeOf } from "../../util/expr-body-type.js";
+import {
+  isMoneyName,
+  MONEY_SCALARS,
+  MONEY_SUM_ZERO_ARG,
+  type MoneyOp,
+  moneyOp,
+} from "../../util/money-algebra.js";
 import type { ExprIR, TypeIR } from "../types/loom-ir.js";
 
 type BinaryExpr = Extract<ExprIR, { kind: "binary" }>;
@@ -28,4 +35,37 @@ export function moneyOpPlan(e: BinaryExpr): MoneyOp | undefined {
   if (op === undefined || op === "ill-typed") return undefined;
   if (op.kind === "eq" || op.kind === "ne") return undefined;
   return op;
+}
+
+type MethodCall = Extract<ExprIR, { kind: "method-call" }>;
+
+/** A `.sum` over `Money` — `xs.sum(λ)` (absent when `xs` is empty) or
+ *  `xs.sum(λ, zero: z)` (`z` when it is) — decided once.  Every element's
+ *  currency is checked against the running total's (`loom.currency-mismatch`),
+ *  and with a `zero` the first element is checked against its currency.
+ *  Undefined for any other call. */
+export function moneySumPlan(
+  e: MethodCall,
+): { project: ExprIR | undefined; zero: ExprIR | undefined } | undefined {
+  if (!e.isCollectionOp || e.member !== "sum") return undefined;
+  const lam = e.args[0];
+  const bodyT = lam?.kind === "lambda" && lam.body ? bodyTypeOf(lam.body) : undefined;
+  const rt = e.receiverType.kind === "optional" ? e.receiverType.inner : e.receiverType;
+  const elementT = rt.kind === "array" ? rt.element : undefined;
+  if (!isMoneyType(lam?.kind === "lambda" ? bodyT : elementT)) return undefined;
+  const zeroAt = e.argNames?.indexOf(MONEY_SUM_ZERO_ARG) ?? -1;
+  return {
+    project: lam?.kind === "lambda" ? lam : undefined,
+    zero: zeroAt >= 0 ? e.args[zeroAt] : undefined,
+  };
+}
+
+/** The built-in `Money` a `Money(m)` page display call reads, or undefined
+ *  when its value is not one (a `money` amount, which `Money(x, currency: …)`
+ *  formats). */
+export function moneyDisplayValue(call: Extract<ExprIR, { kind: "call" }>): ExprIR | undefined {
+  if (call.name !== "Money") return undefined;
+  const named = call.argNames?.indexOf("value") ?? -1;
+  const value = named >= 0 ? call.args[named] : call.args.find((_, i) => !call.argNames?.[i]);
+  return value && isMoneyType(bodyTypeOf(value)) ? value : undefined;
 }

@@ -8,6 +8,7 @@
 // the .NET snapshot-seam nested-ParentId mistyping.
 
 import { describe, expect, it } from "vitest";
+import { dotnetFile } from "../../_helpers/dotnet-layout.js";
 import { generateBackendFiles } from "../../_helpers/generate.js";
 
 const SRC = `
@@ -31,7 +32,10 @@ const SRC = `
 
 describe("dotnet generator — snapshot-fold part-in-part ParentId", () => {
   it("brands each nested snapshot ParentId to its DIRECT parent's id class", async () => {
-    const snaps = (await generateBackendFiles(SRC, "dotnet")).get("Domain/Carts/CartSnapshots.cs")!;
+    const snaps = dotnetFile(
+      await generateBackendFiles(SRC, "dotnet"),
+      "Domain/Carts/CartSnapshots.cs",
+    )!;
 
     // Box is contained by the root Cart → CartId (root-level, unchanged).
     expect(snaps).toContain("public sealed record BoxSnapshot");
@@ -56,7 +60,7 @@ describe("dotnet generator — snapshot-fold part-in-part ParentId", () => {
     const files = await generateBackendFiles(SRC, "dotnet");
     // Entity State + snapshot ParentId must agree so `e.ParentId = s.ParentId;`
     // (and `ParentId = ParentId` in ToSnapshot) compile.
-    const item = files.get("Domain/Carts/Item.cs")!;
+    const item = dotnetFile(files, "Domain/Carts/Item.cs")!;
     expect(item).toContain("public BoxId ParentId { get; init; } = default!;"); // State
     expect(item).toContain("e.ParentId = s.ParentId;"); // FromSnapshot copy
   });

@@ -69,15 +69,23 @@ import {
 import { type ModelTextIndex, resolveModelText } from "../../language/model-text.js";
 import { moneyLiteralText } from "../../language/money-literal.js";
 import { requiresGateExprs } from "../../language/op-gate-params.js";
-import { pageRoute, type ResolvedPageLink, resolvePageLink } from "../../language/page-link.js";
+import {
+  constantPageTitle,
+  navLinkTarget,
+  pageRoute,
+  type ResolvedPageLink,
+  resolvePageLink,
+} from "../../language/page-link.js";
 import { queryNamesOf } from "../../language/repo-query-arg.js";
 import { type Ty, type TypingSession, toTypeIR } from "../../language/typing/index.js";
 import { typingFor } from "../../language/typing/shared.js";
+import { CURRENCY, MONEY } from "../../util/builtin-type-names.js";
 import { isCollectionOp } from "../../util/collection-ops.js";
 import { bodyTypeOf } from "../../util/expr-body-type.js";
 import { isIntrinsicMatcher, isThrowKind } from "../../util/intrinsic-matchers.js";
 import { intrinsicFor } from "../../util/intrinsics.js";
 import { modelTextEntry } from "../../util/model-text-key.js";
+import { isMoneyZeroCall } from "../../util/money-algebra.js";
 import { PARSE_SERVICE, parseMethod } from "../../util/parse-methods.js";
 import {
   ORG_CONTEXT_ACCESSOR,
@@ -937,6 +945,24 @@ function applySuffixToRecv(
     // the receiver (domain-services.md).  Resolution is by bare name —
     // env-local context members first, then the project-global ambient
     // index for a sibling-context service.
+    // `Money.zero(c)` — the built-in Money of no amount in currency `c`,
+    // lowered to the construction every target already renders.
+    if (recv.kind === "ref" && isMoneyZeroCall(recv.name, ms.member) && ms.args[0]) {
+      const currency = lowerExprInContext(ms.args[0].value, { kind: "enum", name: CURRENCY }, env);
+      const moneyType: TypeIR = { kind: "valueobject", name: MONEY };
+      return {
+        recv: {
+          kind: "call",
+          callKind: "value-object-ctor",
+          name: MONEY,
+          args: [lit("money", "0"), currency],
+          argNames: ["amount", "currency"],
+          resultType: moneyType,
+          moneyZero: true,
+        },
+        recvType: moneyType,
+      };
+    }
     if (recv.kind === "ref") {
       const svc = findDomainServiceByName(env, recv.name);
       if (svc) {
@@ -1832,7 +1858,23 @@ function lowerBuilderCall(expr: BuilderCall, env: Env): ExprIR {
       .map((e) => ({ name: e.name as string, value: lowerExpr(e.value, env) }));
     return { kind: "object", fields };
   }
-  return lowerBuilderCallAsCall(expr, env, name, "free");
+  const call = lowerBuilderCallAsCall(expr, env, name, "free");
+  return env.ui ? withNavLinkLabel(expr, call) : call;
+}
+
+/** A `NavLink { Page() }` without `label:` is labelled by the page's constant
+ *  title (the validator refuses one whose page has none). */
+function withNavLinkLabel(expr: BuilderCall, call: ExprIR): ExprIR {
+  if (call.kind !== "call" || expr.entries.some((e) => e.name === "label")) return call;
+  const link = navLinkTarget(expr);
+  const title = link ? constantPageTitle(link.page) : undefined;
+  if (title === undefined) return call;
+  const argNames = call.args.map((_, i) => call.argNames?.[i]);
+  return {
+    ...call,
+    args: [...call.args, lit("string", title)],
+    argNames: [...argNames, "label"],
+  };
 }
 
 /**

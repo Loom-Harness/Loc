@@ -1,0 +1,15 @@
+<Solution>
+  <Project Path="Kernel/Kernel.csproj" />
+  <Project Path="Platform/Platform.csproj" />
+  <Project Path="Products/Contracts/Products.Contracts.csproj" />
+  <Project Path="Orders/Contracts/Orders.Contracts.csproj" />
+  <Project Path="Customers/Contracts/Customers.Contracts.csproj" />
+  <Project Path="Products/Products.csproj" />
+  <Project Path="Orders/Orders.csproj" />
+  <Project Path="Customers/Customers.csproj" />
+  <Project Path="CatalogApi/CatalogApi.csproj" />
+  <Project Path="SalesApi/SalesApi.csproj" />
+  <Project Path="CustomerMgmtApi/CustomerMgmtApi.csproj" />
+  <Project Path="Host/Host.csproj" />
+  <Project Path="Tests/Api.Tests/Api.Tests.csproj" />
+</Solution>

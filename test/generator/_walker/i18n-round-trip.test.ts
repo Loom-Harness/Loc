@@ -71,6 +71,9 @@ const SLOT_ROLES: Readonly<Record<string, string>> = {
   alertTitle: "SlotAlertTitle",
   toolbarAria: "SlotToolbarAria",
   dropdownAria: "SlotDropdownAria",
+  navAria: "SlotNavAria",
+  navSection: "SlotNavSection",
+  navLink: "SlotNavLink",
   dividerLabel: "SlotDividerLabel",
   modalTitle: "SlotModalTitle",
   iconLabel: "SlotIconLabel",
@@ -113,7 +116,7 @@ const PROBE_BODY = `Stack {
           data: rows => Table { rows: rows, Column { "SlotColumnHeader", o => Text { o.name } } }
         },
         Table { rows: picked, filter: tableQuery, Column { "SlotColumnHeader", n => Text { n } } },
-        Loader()__GRID____DROPDOWN__
+        Loader()__GRID____DROPDOWN____NAV__
       }`;
 
 /** A sortable, filterable, selectable `DataGrid` — its pager, filter, sort and
@@ -144,11 +147,21 @@ const dropdownRenders = (t: FrontendTarget): boolean =>
   uiCapabilityOfFrameworkOrPlatform(t.framework ?? t.platform, "primitive:Dropdown@body")
     .verdict === "supported";
 
+/** A `Nav` with a section and a link — the frame's menu slots.  Rendered by the
+ *  reference pair only (React with shadcn); every other target is frozen and
+ *  refuses them (`loom.target-frozen-unsupported`). */
+const NAV_PROBE = `,
+        Nav {
+          label: "SlotNavAria",
+          NavSection { "SlotNavSection", NavLink { Home(), label: "SlotNavLink" } }
+        }`;
+const navRenders = (t: FrontendTarget): boolean =>
+  t.platform === "web" && t.framework === "react" && t.pack === "shadcn";
+
 const probeBody = (t: FrontendTarget): string =>
-  PROBE_BODY.replace("__GRID__", GRID_FRAMEWORKS.has(t.framework ?? "") ? GRID_PROBE : "").replace(
-    "__DROPDOWN__",
-    dropdownRenders(t) ? DROPDOWN_PROBE : "",
-  );
+  PROBE_BODY.replace("__GRID__", GRID_FRAMEWORKS.has(t.framework ?? "") ? GRID_PROBE : "")
+    .replace("__DROPDOWN__", dropdownRenders(t) ? DROPDOWN_PROBE : "")
+    .replace("__NAV__", navRenders(t) ? NAV_PROBE : "");
 
 /** Every authored literal the fixture carries — the (b) direction's input. */
 const authored = (menu: MenuShape, t: FrontendTarget): string[] => [
@@ -780,7 +793,7 @@ describe("i18n round trip — frontends (M-T9.39)", () => {
     ].sort();
     expect(Object.keys(SLOT_ROLES).sort()).toEqual(declared);
     for (const literal of Object.values(SLOT_ROLES)) {
-      expect(PROBE_BODY + DROPDOWN_PROBE).toContain(`"${literal}"`);
+      expect(PROBE_BODY + DROPDOWN_PROBE + NAV_PROBE).toContain(`"${literal}"`);
     }
   });
 

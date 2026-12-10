@@ -28,8 +28,12 @@ import { SPECS } from "../../../web/src/builder/page/model.js";
 // ---------------------------------------------------------------------------
 
 /** Stdlib primitives deliberately left without a builder spec, each with WHY.
- *  FROZEN — see the header.  Empty today: every walker primitive is modelled. */
-const UNMODELLED_PRIMITIVES: Record<string, string> = {};
+ *  FROZEN — see the header.  One exception: `Frame`, which is not a page-body primitive. */
+const UNMODELLED_PRIMITIVES: Record<string, string> = {
+  Frame:
+    "only valid as the value of a ui/area `frame:` clause (`loom.frame-misplaced` anywhere else), " +
+    "so it is never a page-body element the builder places or edits",
+};
 
 const STDLIB = [...WALKER_LAYOUT_PRIMITIVES, ...WALKER_SUB_PRIMITIVES].sort();
 

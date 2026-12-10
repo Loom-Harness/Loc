@@ -46,6 +46,7 @@
 // verbatim.
 
 import { describe, expect, it } from "vitest";
+import { dotnetFile } from "../../_helpers/dotnet-layout.js";
 import { generateBackendFiles, generateSystemFiles } from "../../_helpers/generate.js";
 
 const SRC = `
@@ -76,7 +77,8 @@ system Shop {
 `;
 
 async function orderConfig(): Promise<string> {
-  const cfg = (await generateBackendFiles(SRC, "dotnet")).get(
+  const cfg = dotnetFile(
+    await generateBackendFiles(SRC, "dotnet"),
     "Infrastructure/Persistence/Configurations/OrderConfiguration.cs",
   );
   expect(cfg, "OrderConfiguration.cs not emitted").toBeDefined();
@@ -113,7 +115,9 @@ describe("dotnet — a value object on a containment part names its columns", ()
     // Migrations are derived in phase ⑨ (`buildMigrations`), so this half needs
     // the full system output, which carries the migration files.
     const files = await generateSystemFiles(SYSTEM);
-    const migration = [...files].find(([p]) => /\/Migrations\/.*\/\d+_[^/]*\.cs$/.test(p))?.[1];
+    const migration = [...files].find(([p]) =>
+      /\/Migrations\/(?:.*\/)?\d+_[^/]*\.cs$/.test(p),
+    )?.[1];
     expect(migration, "no migration emitted").toBeDefined();
     expect(migration as string).toContain("unit_price_amount");
     expect(migration as string).toContain("unit_price_currency");
@@ -122,7 +126,7 @@ describe("dotnet — a value object on a containment part names its columns", ()
 
     // Same run, both halves: the EF config in THIS system emission asks for the
     // very columns the migration above creates.
-    const cfg = [...files].find(([p]) => p.endsWith("Configurations/OrderConfiguration.cs"))?.[1];
+    const cfg = dotnetFile(files, "Configurations/OrderConfiguration.cs");
     expect(cfg, "no OrderConfiguration.cs in the system emission").toBeDefined();
     expect(partBlock(cfg as string)).toContain(
       'o.Property(x => x.Amount).HasColumnName("unit_price_amount");',

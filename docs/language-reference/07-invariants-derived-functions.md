@@ -38,7 +38,7 @@ private _assertInvariants(): void {
 The constructor calls `this._assertInvariants()` after assigning state, so an out-of-range value never escapes `Order.create(...)`.
 == dotnet
 ```csharp
-// Domain/Orders/Order.cs
+// <Context>/Domain/Orders/Order.cs
 private void AssertInvariants()
 {
     if (!(this.Qty <= 1000)) throw new DomainException("At most 1000 items per order");
@@ -249,7 +249,7 @@ return domainFloorProblem(c, err, 422, "Unprocessable Entity") ?? problem(422, "
 ```
 == dotnet
 ```csharp
-// Domain/ValueObjects/Qty.cs
+// <Context>/Domain/ValueObjects/Qty.cs
 if (!(this.Value > 0)) throw new ValueObjectInvariantException("Qty", "Quantity must be positive", "Demo.Qty.rule.quantityPositive");
 // Api/DomainExceptionFilter.cs — ahead of the DomainException arm
 if (context.Exception is ValueObjectInvariantException voe) { … Extensions["errors"] = … }
@@ -322,7 +322,7 @@ return domainFloorProblem(c, err, 422, "Unprocessable Entity") ?? problem(422, "
 ```
 == dotnet
 ```csharp
-// Domain/Accounts/Account.cs
+// <Context>/Domain/Accounts/Account.cs
 if (!(this.Balance >= amount)) throw new DomainException("Insufficient funds", "Demo.Account.rule.insufficientFunds", "");
 // Api/DomainExceptionFilter.cs — the value-object arm's template, ahead of the plain DomainException arm
 if (context.Exception is DomainException dfe && dfe.RuleCode != null) { … Extensions["errors"] = … }
@@ -405,7 +405,7 @@ const CreateOrderRequest = z.object({
 ```
 == dotnet
 ```csharp
-// Application/Orders/Commands/CreateOrderCommandValidator.cs — FluentValidation
+// <Context>/Application/Orders/Commands/CreateOrderCommandValidator.cs — FluentValidation
 public CreateOrderCommandValidator()
 {
     RuleFor(x => x.Note).Must(v => v == null || v.EnumerateRunes().Count() >= 1)
@@ -488,7 +488,7 @@ const CreateOrderRequest = z.object({
 ```
 == dotnet
 ```csharp
-// Domain/Orders/Order.cs — both in the domain floor
+// <Context>/Domain/Orders/Order.cs — both in the domain floor
 if (!(this.Qty >= 0)) throw new DomainException("Invalid value");
 if (!(this.TaxRate >= 0m)) throw new DomainException("Invalid value");
 ```
@@ -533,7 +533,7 @@ if ((this._taxRate > 0) && !([...this._note].length > 0)) throw new DomainError(
 ```
 == dotnet
 ```csharp
-// Domain/Orders/Order.cs
+// <Context>/Domain/Orders/Order.cs
 if ((this.TaxRate > 0m) && !(this.Note.EnumerateRunes().Count() > 0)) throw new DomainException("Business rule violated");
 ```
 ```csharp
@@ -624,12 +624,12 @@ export const OrderResponse = z.object({
 ```
 == dotnet
 ```csharp
-// Domain/Orders/Order.cs — expression-bodied get-only properties
+// <Context>/Domain/Orders/Order.cs — expression-bodied get-only properties
 public decimal Tax => this.Subtotal * this.TaxRate;
 public decimal Total => this.Subtotal + this.Tax;
 ```
 ```csharp
-// Application/Orders/Queries/GetOrderByIdHandler.cs — projected onto the response record
+// <Context>/Application/Orders/Queries/GetOrderByIdHandler.cs — projected onto the response record
 new OrderResponse(found.Id.Value, /* … */, global::System.Math.Round(found.Tax, 4, global::System.MidpointRounding.ToEven).ToString("F4", CultureInfo.InvariantCulture), global::System.Math.Round(found.Total, 4, global::System.MidpointRounding.ToEven).ToString("F4", CultureInfo.InvariantCulture), /* … */)
 ```
 == java
@@ -685,7 +685,7 @@ toString(): string { return this.inspect; }
 ```
 == dotnet
 ```csharp
-// Domain/Orders/Order.cs — `Display` + synthesised `Inspect` delegated from ToString()
+// <Context>/Domain/Orders/Order.cs — `Display` + synthesised `Inspect` delegated from ToString()
 public string Display => "Order " + this.Note;
 public string Inspect => "Order(" + "id: " + this.Id.ToString() + ", " + "note: " + "'" + this.Note + "'" + ", " + "qty: " + this.Qty.ToString(System.Globalization.CultureInfo.InvariantCulture) + ", " + "ssn: " + "<redacted>" + ", " + "version: " + this.Version.ToString(System.Globalization.CultureInfo.InvariantCulture) + ")";
 public override string ToString() => Inspect;
@@ -763,14 +763,14 @@ withTax(rate: number): number { return this.amount * (1 + rate); }
 ```
 == dotnet
 ```csharp
-// Domain/Orders/Order.cs
+// <Context>/Domain/Orders/Order.cs
 public bool IsMutable() => this.Status == Status.Draft;
 public decimal Fee(int q)
 {
     var @base = (decimal)q * 2.5m;
     return @base + this.TaxRate;
 }
-// Domain/ValueObjects/Price.cs
+// <Context>/Domain/ValueObjects/Price.cs
 public decimal WithTax(decimal rate) => this.Amount * (1m + rate);
 ```
 == java

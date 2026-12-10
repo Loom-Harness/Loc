@@ -23,6 +23,7 @@
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
+import { dotnetPaths } from "../_helpers/dotnet-layout.js";
 import { generateSystemFilesPyRoles as generateSystemFiles } from "../_helpers/generate.js";
 import { pyFunction } from "../_helpers/python-layout.js";
 import { uncheckedInt } from "../_helpers/unchecked-int.js";
@@ -39,7 +40,7 @@ async function files(platform: string): Promise<Map<string, string>> {
 }
 
 function fileEndingWith(m: Map<string, string>, suffix: string): string {
-  const key = [...m.keys()].find((k) => k.endsWith(suffix));
+  const key = dotnetPaths(m, suffix)[0];
   expect(key, `${suffix} not emitted; have:\n${[...m.keys()].sort().join("\n")}`).toBeDefined();
   return m.get(key!)!;
 }
@@ -49,15 +50,15 @@ describe("A — .NET emits a handler that touches no aggregate", () => {
     const m = await files("dotnet");
     const rec = fileEndingWith(m, "Application/Handlers/EchoCommand.cs");
     expect(rec).toContain("public sealed record EchoCommand(string Text) : ICommand<string>;");
-    expect(rec).toContain("namespace D.Application.Handlers;");
+    expect(rec).toContain("namespace D.Sales.Application.Handlers;");
 
     const h = fileEndingWith(m, "Application/Handlers/EchoHandler.cs");
     expect(h).toContain("public sealed class EchoHandler : ICommandHandler<EchoCommand, string>");
-    expect(h).toContain("namespace D.Application.Handlers;");
+    expect(h).toContain("namespace D.Sales.Application.Handlers;");
     // No repo, so no repository field and no `using <ns>.Domain.<Agg>;` — only
     // the unit of work every command handler runs its one transaction through.
-    expect(h).toContain("public EchoHandler(global::D.Domain.Common.IUnitOfWork uow)");
-    expect(h).not.toContain("using D.Domain.Orders;");
+    expect(h).toContain("public EchoHandler(global::D.Kernel.IUnitOfWork uow)");
+    expect(h).not.toContain("using D.Sales.Domain.Orders;");
     expect(h).toContain("handlerResult = command.Text;");
   });
 
@@ -81,15 +82,15 @@ describe("A — .NET emits a handler that touches no aggregate", () => {
     expect(ctrl).toContain('[HttpGet("/api/sum/{a}/{b}")]');
     expect(ctrl).toContain("await _mediator.Send(new SumQuery(a, b));");
     // The neutral namespace is imported, not the (non-existent) per-aggregate one.
-    expect(ctrl).toContain("using D.Application.Handlers;");
+    expect(ctrl).toContain("using D.Sales.Application.Handlers;");
   });
 
   it("CONTROL — a handler that DOES touch an aggregate still files under it", async () => {
     const m = await files("dotnet");
     const h = fileEndingWith(m, "Application/Orders/Queries/CountReplacingHandler.cs");
-    expect(h).toContain("namespace D.Application.Orders.Queries;");
+    expect(h).toContain("namespace D.Sales.Application.Orders.Queries;");
     expect(h).toContain("private readonly IOrderRepository _orders;");
-    expect(h).toContain("using D.Domain.Orders;");
+    expect(h).toContain("using D.Sales.Domain.Orders;");
   });
 
   it("python emits it WITHOUT the dispatcher import it has no repo to construct", async () => {

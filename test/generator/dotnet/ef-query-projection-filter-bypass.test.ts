@@ -21,6 +21,7 @@
 // ---------------------------------------------------------------------------
 
 import { describe, expect, it } from "vitest";
+import { dotnetFile } from "../../_helpers/dotnet-layout.js";
 import { generateSystemFiles } from "../../_helpers/generate.js";
 
 const SRC = `
@@ -90,17 +91,18 @@ describe("EF query-projection aggregations honour `ignoring`", () => {
   it("registers the three named query filters the bypass clauses refer to", async () => {
     // The whole mechanism rests on these NAMES matching: `IgnoreQueryFilters`
     // throws at query time on a name the model never registered.
-    const config = (await generateSystemFiles(SRC)).get(CONFIG)!;
+    const config = dotnetFile(await generateSystemFiles(SRC), CONFIG)!;
     expect(config).toContain('builder.HasQueryFilter("CodeFilter"');
     expect(config).toContain('builder.HasQueryFilter("IsDeletedFilter"');
-    const model = (await generateSystemFiles(SRC)).get(
+    const model = dotnetFile(
+      await generateSystemFiles(SRC),
       "d/Infrastructure/Persistence/AppDbContext.cs",
     )!;
     expect(model).toContain('HasQueryFilter("TenantIdFilter"');
   });
 
   it("`ignoring <Cap>` drops that capability's filter and KEEPS the others", async () => {
-    const src = (await generateSystemFiles(SRC)).get(P("AllTimeVolume"))!;
+    const src = dotnetFile(await generateSystemFiles(SRC), P("AllTimeVolume"))!;
     expect(src).toContain('_db.Orders.AsNoTracking().IgnoreQueryFilters(["IsDeletedFilter"])');
     // Tenancy still scopes the count — bypassing soft-delete must not widen it
     // across tenants.
@@ -108,12 +110,12 @@ describe("EF query-projection aggregations honour `ignoring`", () => {
   });
 
   it("the GROUPED arm bypasses identically", async () => {
-    const src = (await generateSystemFiles(SRC)).get(P("ByStatusAllTime"))!;
+    const src = dotnetFile(await generateSystemFiles(SRC), P("ByStatusAllTime"))!;
     expect(src).toContain('_db.Orders.AsNoTracking().IgnoreQueryFilters(["IsDeletedFilter"])');
   });
 
   it("`ignoring *` drops every CAPABILITY filter — the bare one survives", async () => {
-    const src = (await generateSystemFiles(SRC)).get(P("EverythingVolume"))!;
+    const src = dotnetFile(await generateSystemFiles(SRC), P("EverythingVolume"))!;
     expect(src).toContain(
       '_db.Orders.AsNoTracking().IgnoreQueryFilters(["TenantIdFilter", "IsDeletedFilter"])',
     );
@@ -125,7 +127,7 @@ describe("EF query-projection aggregations honour `ignoring`", () => {
   });
 
   it("a projection with no `ignoring` keeps the untouched inherited-filter query", async () => {
-    const src = (await generateSystemFiles(SRC)).get(P("Scoped"))!;
+    const src = dotnetFile(await generateSystemFiles(SRC), P("Scoped"))!;
     expect(src).toContain("_db.Orders.AsNoTracking()\n");
     expect(src).not.toContain("IgnoreQueryFilters");
   });

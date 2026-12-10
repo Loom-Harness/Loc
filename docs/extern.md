@@ -106,7 +106,7 @@ preconditions, calls a `private partial ConfirmCore(...)` hook, then re-asserts
 invariants:
 
 ```csharp
-// generated Domain/Orders/Order.cs — sealed PARTIAL, setters stay private
+// generated <Context>/Domain/Orders/Order.cs — sealed PARTIAL, setters stay private
 public sealed partial class Order
 {
     public OrderStatus Status { get; private set; }
@@ -123,11 +123,11 @@ public sealed partial class Order
 ```
 
 You implement the hook in the **co-located hatch** partial
-`Domain/Orders/Order.Extern.cs`.  Because the hook is a *member* of `Order`, it
+`<Context>/Domain/Orders/Order.Extern.cs`.  Because the hook is a *member* of `Order`, it
 reaches the aggregate's own `private` state natively — no setter widening:
 
 ```csharp
-// Domain/Orders/Order.Extern.cs — a MEMBER of Order → full private access
+// <Context>/Domain/Orders/Order.Extern.cs — a MEMBER of Order → full private access
 public sealed partial class Order
 {
     private partial void ConfirmCore()
@@ -154,7 +154,7 @@ file marks it.  The hook is declared `private partial`, an
 error**, not a silent no-op:
 
 ```
-Domain/Orders/Order.cs(58,26): error CS8795: Partial method 'Order.ConfirmCore()'
+<Context>/Domain/Orders/Order.cs(58,26): error CS8795: Partial method 'Order.ConfirmCore()'
 must have an implementation part because it has accessibility modifiers.
 ```
 
@@ -480,7 +480,7 @@ a user-owned impl instead of a DSL-lowered body:
 | Backend | Generated dispatch | User-owned impl (hatch file) |
 |---|---|---|
 | Hono | the route (or the record's `dispatch<Record>` entry) runs the generated wrapper — gates, one transaction for a command, the call as `(request, ctx)`, commit, then the events `ctx.emit` raised — inside a log event and a span | `src/application/<kebab>-handler-impl.ts` — `throw new NotImplementedError(...)`, answered 501 `problem.not-implemented` |
-| .NET | the Mediator handler runs the generated wrapper — gates, one transaction for a command, the call as `(request, ctx)`, commit, then the events `ctx.Emit` raised — inside a log event and an `Activity`; it ctor-injects `I<Name>Handler`, the port whose one method takes the generated `<Name>Request` and `<Name>Ctx` (`Repositories`, `Emit`, `CurrentUser` when the host requires sign-in), declared beside it in `Application/Handlers/I<Name>Handler.cs`; Scrutor registers the `[ExternHandler]` impl + a startup verify | `Application/Handlers/<Name>ExternHandler.cs` — `Handle(request, ctx, cancellationToken)` throwing `ExternNotImplementedException`, answered 501 `problem.not-implemented` |
+| .NET | the Mediator handler runs the generated wrapper — gates, one transaction for a command, the call as `(request, ctx)`, commit, then the events `ctx.Emit` raised — inside a log event and an `Activity`; it ctor-injects `I<Name>Handler`, the port whose one method takes the generated `<Name>Request` and `<Name>Ctx` (`Repositories`, `Emit`, `CurrentUser` when the host requires sign-in), declared beside it in `<Context>/Application/Handlers/I<Name>Handler.cs`; Scrutor registers the `[ExternHandler]` impl + a startup verify | `<Context>/Application/Handlers/<Name>ExternHandler.cs` — `Handle(request, ctx, cancellationToken)` throwing `ExternNotImplementedException`, answered 501 `problem.not-implemented` |
 | Java | the `@Service` handler runs the generated wrapper — gates, one transaction for a command, the call as `(request, ctx)`, commit, then the events `ctx.emit` raised — inside a log event and a span; it ctor-injects `<Name>Port` (Spring auto-wires), whose one method takes the request (the dispatched record, else a generated `<Name>Input`) and `<Name>Ctx` (`repositories()`, `emit`, `currentUser()` when the host requires sign-in), generated beside it | `<Name>HandlerImpl.java` — `handle(request, ctx)` throwing `NotImplementedException`, answered 501 `problem.not-implemented` |
 | Python | `app/<context>/service.py` (and the record's `dispatch_<record>`) runs the generated wrapper — gates, the request's session as the unit of work, the call as `(request, ctx)`, then the events `ctx.emit` raised — inside a log event and a span; the request class and `<Name>Ctx` (`repositories`, `emit`, `current_user` when the host requires sign-in) are generated beside it in `app/<context>/impl/<snake>_ctx.py` | `app/<context>/impl/<snake>_impl.py` — `async def <snake>_impl(request, ctx)` raising `ExternNotImplementedError`, answered 501 `problem.not-implemented` |
 | Elixir | `Handlers.<Name>.run` runs the generated wrapper — gates, the ambient `Repo.transaction` for a command, the call as `handle(request, ctx)`, commit, then the events `ctx.emit` raised, dispatched by `<App>.Platform.PostCommit` — inside a log event and an OpenTelemetry span; the request (an atom-keyed map of the record's fields, or of the declared parameters) and `ctx` (`repositories`, `emit`, `current_user` when the host requires sign-in) are typed by the generated `<Name>Port` behaviour in `handlers/<snake>_port.ex`; `Application.get_env` lets config swap the impl | `lib/<app>/<ctx>/handlers/<snake>_impl.ex` — `@behaviour <Name>Port`, `handle(request, ctx)` raising `NotImplementedError`, answered 501 `problem.not-implemented` |

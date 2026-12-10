@@ -4,6 +4,7 @@ import { lines } from "../../util/code-builder.js";
 import { plural, snake, workflowStateTableName } from "../../util/naming.js";
 import { DOMAIN_NAMES } from "../_symbols/plan.js";
 import { CS_NAME } from "./cs-symbols.js";
+import { ROLE_ROOT } from "./layout.js";
 import { renderCsType } from "./render-expr.js";
 
 // ---------------------------------------------------------------------------
@@ -52,11 +53,11 @@ export function emitWorkflowStatePersistence(
 ): void {
   for (const wf of stateRowWorkflows(workflows)) {
     out.set(
-      `Infrastructure/Persistence/Workflows/${workflowStateClass(wf)}.cs`,
+      `${ROLE_ROOT.Infrastructure}/Persistence/Workflows/${workflowStateClass(wf)}.cs`,
       renderWorkflowStateEntity(wf, ns),
     );
     out.set(
-      `Infrastructure/Persistence/Configurations/${workflowStateClass(wf)}Configuration.cs`,
+      `${ROLE_ROOT.Infrastructure}/Persistence/Configurations/${workflowStateClass(wf)}Configuration.cs`,
       renderWorkflowStateConfiguration(wf, ns, resolveWorkflowSchema(wf)),
     );
   }
@@ -76,11 +77,11 @@ export function renderWorkflowStateEntity(wf: WorkflowIR, ns: string): string {
     lines(
       "// Auto-generated.",
       "using System;",
-      `using ${ns}.Domain.Ids;`,
-      `using ${ns}.Domain.ValueObjects;`,
-      `using ${ns}.Domain.Enums;`,
+      `using ${ns}.${ROLE_ROOT.Domain}.Ids;`,
+      `using ${ns}.${ROLE_ROOT.Domain}.ValueObjects;`,
+      `using ${ns}.${ROLE_ROOT.Domain}.Enums;`,
       "",
-      `namespace ${ns}.Infrastructure.Persistence.Workflows;`,
+      `namespace ${ns}.${ROLE_ROOT.Infrastructure}.Persistence.Workflows;`,
       "",
       `public sealed class ${workflowStateClass(wf)}`,
       "{",
@@ -125,12 +126,12 @@ function renderWorkflowStateConfiguration(wf: WorkflowIR, ns: string, schema?: s
       "// Auto-generated.",
       "using Microsoft.EntityFrameworkCore;",
       "using Microsoft.EntityFrameworkCore.Metadata.Builders;",
-      `using ${ns}.Domain.Ids;`,
-      `using ${ns}.Domain.ValueObjects;`,
-      `using ${ns}.Domain.Enums;`,
-      `using ${ns}.Infrastructure.Persistence.Workflows;`,
+      `using ${ns}.${ROLE_ROOT.Domain}.Ids;`,
+      `using ${ns}.${ROLE_ROOT.Domain}.ValueObjects;`,
+      `using ${ns}.${ROLE_ROOT.Domain}.Enums;`,
+      `using ${ns}.${ROLE_ROOT.Infrastructure}.Persistence.Workflows;`,
       "",
-      `namespace ${ns}.Infrastructure.Persistence.Configurations;`,
+      `namespace ${ns}.${ROLE_ROOT.Infrastructure}.Persistence.Configurations;`,
       "",
       `public sealed class ${cls}Configuration : IEntityTypeConfiguration<${cls}>`,
       "{",
