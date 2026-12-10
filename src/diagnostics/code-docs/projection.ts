@@ -34,6 +34,8 @@ export const anchors: Readonly<Record<string, string>> = {
   "loom.projection-groupby-no-aggregate": "10-repositories-and-queries.md#grouped--group-by",
   "loom.projection-groupby-select-not-grouped": "10-repositories-and-queries.md#grouped--group-by",
   "loom.projection-groupby-source-invalid": "10-repositories-and-queries.md#grouped--group-by",
+  "loom.projection-select-unknown-field":
+    "10-repositories-and-queries.md#shorthand--the-select-less-form",
   "loom.projection-fields-without-select":
     "10-repositories-and-queries.md#shorthand--the-select-less-form",
   "loom.projection-shorthand-nonaggregate":

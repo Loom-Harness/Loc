@@ -3738,6 +3738,15 @@ system SpanSelect {
   } }
 }`,
 
+  // A `select` whose target is no declared row field.
+  "loom.projection-select-unknown-field": `
+system P {
+  subdomain S { context C {
+    aggregate Order with crudish { code: string  open: bool }
+    repository Orders for Order
+    projection OpenOrders { code: string  from Order as o  where o.open == true  select nope = o.code }
+  } }
+}`,
   // A projection's `where` is a selection position too — it is pushed down to
   // SQL by every backend — so it carries the same queryable-subset contract as
   // the find / retrieval twins above.  Arithmetic does not lower: node/drizzle
