@@ -17,6 +17,7 @@ import {
   type GateReport,
   renderGateReport,
   runGate,
+  withSuite,
 } from "../../conformance/gate.js";
 import { type HarnessConfig, parseHarnessConfig } from "../../conformance/harness-contract.js";
 import { backendProbeSets } from "../../conformance/model.js";
@@ -24,6 +25,7 @@ import type { EnrichedLoomModel } from "../../ir/types/loom-ir.js";
 import { RUNTIME_HEADERS, RUNTIME_ROUTES } from "../../util/runtime-wire-names.js";
 import { loadValidProject } from "../project.js";
 import { type GateIssuer, startIssuer } from "./issuer.js";
+import { runSuite } from "./suite.js";
 
 /** The `azp` of the gate's tokens when the config names no client id. */
 const DEFAULT_CLIENT_ID = "loom-conformance";
@@ -31,6 +33,9 @@ const DEFAULT_CLIENT_ID = "loom-conformance";
 export interface ConformOptions {
   readonly config: HarnessConfig;
   readonly expected?: readonly ExpectedFailure[];
+  /** A directory holding the model's `test e2e` suite (a skeleton bundle's
+   *  `tests/e2e`), run against the server with tokens minted per principal. */
+  readonly suite?: string;
   /** Progress lines (server start, readiness). */
   readonly log?: (line: string) => void;
 }
@@ -76,7 +81,7 @@ export async function conform(loom: EnrichedLoomModel, opts: ConformOptions): Pr
       );
       if (!res.ok) throw new GateSetupError(`the reset entry answered ${res.status}`);
     }
-    return await runGate({
+    const gate = await runGate({
       set,
       openapi,
       expected: opts.expected ?? [],
@@ -88,6 +93,21 @@ export async function conform(loom: EnrichedLoomModel, opts: ConformOptions): Pr
         runId: randomUUID().slice(0, 6),
       },
     });
+    if (!opts.suite) return gate;
+    log(`suite: ${opts.suite}`);
+    const deployable = sys.deployables.find((d) => d.name === target.deployable)!;
+    return withSuite(
+      gate,
+      await runSuite({
+        dir: opts.suite,
+        sys,
+        deployable,
+        set,
+        baseUrl: config.baseUrl,
+        issuer,
+        ...(config.reset ? { resetToken: config.reset.token } : {}),
+      }),
+    );
   } finally {
     if (server) await stopServer(server);
     await issuer.stop();
@@ -169,15 +189,24 @@ export function registerConformCommand(program: Command): void {
     .argument("<file>", ".ddd source file")
     .requiredOption("--config <harness.json>", "harness config (docs/harness-contract.md)")
     .option("--json <out>", "also write the report as JSON")
+    .option(
+      "--suite <dir>",
+      "also run the model's `test e2e` suite in <dir> (a skeleton bundle's tests/e2e), one minted token per test principal",
+    )
     .option("--expect-fail <file>", "JSON list of known failures, each with its issue")
-    .action(async (file: string, o: { config: string; json?: string; expectFail?: string }) => {
-      process.exitCode = await conformCommand(file, o);
-    });
+    .action(
+      async (
+        file: string,
+        o: { config: string; json?: string; expectFail?: string; suite?: string },
+      ) => {
+        process.exitCode = await conformCommand(file, o);
+      },
+    );
 }
 
 async function conformCommand(
   file: string,
-  o: { config: string; json?: string; expectFail?: string },
+  o: { config: string; json?: string; expectFail?: string; suite?: string },
 ): Promise<number> {
   let config: HarnessConfig;
   let expected: ExpectedFailure[] = [];
@@ -199,7 +228,12 @@ async function conformCommand(
   if (!loom) return 2;
   let report: GateReport;
   try {
-    report = await conform(loom, { config, expected, log: (l) => console.error(l) });
+    report = await conform(loom, {
+      config,
+      expected,
+      ...(o.suite ? { suite: o.suite } : {}),
+      log: (l) => console.error(l),
+    });
   } catch (err) {
     console.error(`conform: ${err instanceof Error ? err.message : String(err)}`);
     return 2;

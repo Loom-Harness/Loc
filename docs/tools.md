@@ -42,7 +42,7 @@ ddd diff <file.ddd> [--baseline <old.ddd> | --git <ref>] [--json]  # classify ch
 ddd verify <file.ddd> --results <results.json>    # join test results onto the requirements graph
 ddd verify <file.ddd> --from-vitest <report.json> # …the same, straight from `vitest run --reporter=json`
 ddd verify <file.ddd> --from-vitest unit.json --from-vitest e2e.json --from-playwright ui.json  # every flag repeatable — one per runner report
-ddd conform <file.ddd> --config <harness.json> [--json <out>] [--expect-fail <file>]  # the conformance gate: judge a server in any stack against the model (conformance.md)
+ddd conform <file.ddd> --config <harness.json> [--suite <dir>] [--json <out>] [--expect-fail <file>]  # the conformance gate: judge a server in any stack against the model (conformance.md)
 ddd snapshot <file.ddd> [-o <dir>]                # capture provenance rule snapshots into provenance/ beside the .ddd
 ddd emit-frontend-contract <file.ddd> [--system <name>]  # the Frontend Contract (resolved UI + exposed wire surface) as JSON on stdout
 ddd patch <file.ddd> --patches <patches.json>     # apply node-addressed model patches

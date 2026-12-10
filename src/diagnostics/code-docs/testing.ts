@@ -42,7 +42,6 @@ export const anchors: Readonly<Record<string, string>> = {
   "loom.test-principal-unknown-claim": "18-testing.md#running-as-a-principal",
   "loom.test-principal-claim-type": "18-testing.md#running-as-a-principal",
   "loom.e2e-principal-claim-not-carried": "18-testing.md#running-as-a-principal",
-  "loom.e2e-principal-oidc": "18-testing.md#running-as-a-principal",
   "loom.e2e-principal-ui": "18-testing.md#running-as-a-principal",
   "loom.e2e-unsupported-statement":
     "18-testing.md#test-e2e--against-deployable--a-live-end-to-end-test",
