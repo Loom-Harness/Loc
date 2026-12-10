@@ -289,7 +289,9 @@ and persistence, and puts nothing of it on the wire.  The derived
 `/api/<plural>` surface of a hosted context is mounted only when a served
 api covers the context's subdomain (`api X from S`, or an api whose routes
 dispatch into `S`); a hosted context no served api covers mounts no route
-of that surface.  Every route of an api is tagged with the api's name in the
+of that surface — its history, projection and workflow routes included.  The
+infrastructure routes (`/realtime/events`, `/files`, health, auth) stay
+automatic.  Every route of an api is tagged with the api's name in the
 OpenAPI document, and declares exactly the statuses its handler can answer.  The `dataSources:` field lists the
 system-scope `resource` decls that route those contexts'
 persistence — see "Resource bindings" above.

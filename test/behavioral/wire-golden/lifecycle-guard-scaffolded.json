@@ -187,13 +187,65 @@
     },
     {
       "seq": 15,
+      "method": "GET",
+      "path": "/api/crates/{id}/history",
+      "status": 200,
+      "body": [
+        {
+          "action": "create",
+          "actor": {
+            "causedBy": null,
+            "homeOrg": null,
+            "id": "<volatile:key>",
+            "isSystem": false,
+            "operatingOrg": null,
+            "permissions": [
+              "ops.manage"
+            ],
+            "role": null
+          },
+          "at": "<timestamp>",
+          "auditId": "<volatile:key>",
+          "changes": [
+            {
+              "after": "C-1",
+              "before": null,
+              "field": "label"
+            }
+          ],
+          "correlationId": "<volatile:key>",
+          "operationId": "<volatile:key>"
+        },
+        {
+          "action": "release",
+          "actor": {
+            "causedBy": null,
+            "homeOrg": null,
+            "id": "<volatile:key>",
+            "isSystem": false,
+            "operatingOrg": null,
+            "permissions": [
+              "ops.manage"
+            ],
+            "role": null
+          },
+          "at": "<timestamp>",
+          "auditId": "<volatile:key>",
+          "changes": [],
+          "correlationId": "<volatile:key>",
+          "operationId": "<volatile:key>"
+        }
+      ]
+    },
+    {
+      "seq": 16,
       "method": "DELETE",
       "path": "/api/crates/{id}",
       "status": 204,
       "body": ""
     },
     {
-      "seq": 16,
+      "seq": 17,
       "method": "GET",
       "path": "/api/crates/{id}",
       "status": 404,
@@ -210,7 +262,7 @@
       }
     },
     {
-      "seq": 17,
+      "seq": 18,
       "method": "PATCH",
       "path": "/api/shipments",
       "status": 405,
@@ -224,7 +276,7 @@
       }
     },
     {
-      "seq": 18,
+      "seq": 19,
       "method": "GET",
       "path": "/__loom_no_such_path",
       "status": 404,
@@ -238,7 +290,7 @@
       }
     },
     {
-      "seq": 19,
+      "seq": 20,
       "method": "POST",
       "path": "/api/shipments",
       "status": 400,
@@ -252,30 +304,13 @@
       }
     },
     {
-      "seq": 20,
+      "seq": 21,
       "method": "GET",
       "path": "/api/auth/me",
       "status": 200,
       "body": {
         "id": "<volatile:key>",
         "permissions": []
-      }
-    },
-    {
-      "seq": 21,
-      "method": "POST",
-      "path": "/api/shipments/{id}/hold",
-      "status": 404,
-      "body": {
-        "code": "problem.not-found",
-        "detail": "Shipment {id} not found",
-        "instance": "/api/shipments/{id}/hold",
-        "params": {
-          "type": "Warehouse.Shipment"
-        },
-        "status": 404,
-        "title": "Not Found",
-        "type": "about:blank"
       }
     },
     {
@@ -315,6 +350,23 @@
     {
       "seq": 24,
       "method": "POST",
+      "path": "/api/shipments/{id}/hold",
+      "status": 404,
+      "body": {
+        "code": "problem.not-found",
+        "detail": "Shipment {id} not found",
+        "instance": "/api/shipments/{id}/hold",
+        "params": {
+          "type": "Warehouse.Shipment"
+        },
+        "status": 404,
+        "title": "Not Found",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 25,
+      "method": "POST",
       "path": "/api/shipments/{id}/restock",
       "status": 422,
       "body": {
@@ -334,7 +386,7 @@
       }
     },
     {
-      "seq": 25,
+      "seq": 26,
       "method": "POST",
       "path": "/api/crates",
       "status": 201,
@@ -343,7 +395,7 @@
       }
     },
     {
-      "seq": 26,
+      "seq": 27,
       "method": "POST",
       "path": "/api/shipments",
       "status": 403,
@@ -357,7 +409,7 @@
       }
     },
     {
-      "seq": 27,
+      "seq": 28,
       "method": "POST",
       "path": "/api/shipments",
       "status": 201,
@@ -366,7 +418,7 @@
       }
     },
     {
-      "seq": 28,
+      "seq": 29,
       "method": "DELETE",
       "path": "/api/crates/{id}",
       "status": 403,
@@ -380,35 +432,11 @@
       }
     },
     {
-      "seq": 29,
+      "seq": 30,
       "method": "DELETE",
       "path": "/api/crates/{id}",
       "status": 204,
       "body": ""
-    },
-    {
-      "seq": 30,
-      "method": "POST",
-      "path": "/api/shipments",
-      "status": 422,
-      "body": {
-        "code": "problem.field-invalid",
-        "detail": "One or more fields are invalid.",
-        "errors": [
-          {
-            "code": "Warehouse.Shipment.rule.shipmentReferenceNeedsAt",
-            "message": "A shipment reference needs at least 3 characters",
-            "params": {
-              "reference": "AB"
-            },
-            "pointer": "/reference"
-          }
-        ],
-        "instance": "/api/shipments",
-        "status": 422,
-        "title": "Validation failed",
-        "type": "about:blank"
-      }
     },
     {
       "seq": 31,
@@ -438,13 +466,37 @@
       "seq": 32,
       "method": "POST",
       "path": "/api/shipments",
+      "status": 422,
+      "body": {
+        "code": "problem.field-invalid",
+        "detail": "One or more fields are invalid.",
+        "errors": [
+          {
+            "code": "Warehouse.Shipment.rule.shipmentReferenceNeedsAt",
+            "message": "A shipment reference needs at least 3 characters",
+            "params": {
+              "reference": "AB"
+            },
+            "pointer": "/reference"
+          }
+        ],
+        "instance": "/api/shipments",
+        "status": 422,
+        "title": "Validation failed",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 33,
+      "method": "POST",
+      "path": "/api/shipments",
       "status": 201,
       "body": {
         "id": "<volatile:key>"
       }
     },
     {
-      "seq": 33,
+      "seq": 34,
       "method": "DELETE",
       "path": "/api/shipments/{id}",
       "status": 403,
@@ -458,14 +510,14 @@
       }
     },
     {
-      "seq": 34,
+      "seq": 35,
       "method": "DELETE",
       "path": "/api/shipments/{id}",
       "status": 204,
       "body": ""
     },
     {
-      "seq": 35,
+      "seq": 36,
       "method": "DELETE",
       "path": "/api/crates/{id}",
       "status": 403,
@@ -479,7 +531,7 @@
       }
     },
     {
-      "seq": 36,
+      "seq": 37,
       "method": "DELETE",
       "path": "/api/crates/{id}",
       "status": 404,
@@ -496,7 +548,7 @@
       }
     },
     {
-      "seq": 37,
+      "seq": 38,
       "method": "POST",
       "path": "/api/crates",
       "status": 201,
@@ -505,7 +557,7 @@
       }
     },
     {
-      "seq": 38,
+      "seq": 39,
       "method": "DELETE",
       "path": "/api/crates/{id}",
       "status": 403,
@@ -519,7 +571,7 @@
       }
     },
     {
-      "seq": 39,
+      "seq": 40,
       "method": "DELETE",
       "path": "/api/crates/{id}",
       "status": 409,
@@ -536,7 +588,7 @@
       }
     },
     {
-      "seq": 40,
+      "seq": 41,
       "method": "POST",
       "path": "/api/shipments",
       "status": 201,
@@ -545,7 +597,7 @@
       }
     },
     {
-      "seq": 41,
+      "seq": 42,
       "method": "DELETE",
       "path": "/api/shipments/{id}",
       "status": 403,
@@ -559,7 +611,7 @@
       }
     },
     {
-      "seq": 42,
+      "seq": 43,
       "method": "DELETE",
       "path": "/api/shipments/{id}",
       "status": 409,
@@ -576,7 +628,7 @@
       }
     },
     {
-      "seq": 43,
+      "seq": 44,
       "method": "POST",
       "path": "/api/shipments/{id}/hold",
       "status": 403,
@@ -590,7 +642,7 @@
       }
     },
     {
-      "seq": 44,
+      "seq": 45,
       "method": "POST",
       "path": "/api/shipments/{id}/hold",
       "status": 404,
@@ -607,7 +659,7 @@
       }
     },
     {
-      "seq": 45,
+      "seq": 46,
       "method": "POST",
       "path": "/api/shipments",
       "status": 201,
@@ -616,14 +668,14 @@
       }
     },
     {
-      "seq": 46,
+      "seq": 47,
       "method": "POST",
       "path": "/api/shipments/{id}/restock",
       "status": 204,
       "body": ""
     },
     {
-      "seq": 47,
+      "seq": 48,
       "method": "POST",
       "path": "/api/shipments/{id}/hold",
       "status": 403,
@@ -637,7 +689,7 @@
       }
     },
     {
-      "seq": 48,
+      "seq": 49,
       "method": "POST",
       "path": "/api/shipments/{id}/hold",
       "status": 409,

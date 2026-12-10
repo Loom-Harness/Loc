@@ -382,6 +382,11 @@ export interface BoundedContextIR extends Sourced {
    *  serves the slot.  Populated by `enrichLoomModel`; undefined when those
    *  apis declare no explicit route. */
   explicitRouteSlots?: string[];
+  /** What a deployable mounts of this context's derived routes, set by its view
+   *  of the context (`mountedSurfaceView`): `"unmounted"` when no api it serves
+   *  covers the context, so no derived route is answered (history, projection
+   *  and workflow reads included).  Absent outside a deployable's view. */
+  derivedSurface?: "unmounted" | { readonly api: string };
   /** App-wide resolved HTTP status for each structural-conflict built-in
    *  (`UniquenessConflict` / `ConcurrencyConflict` / `Disallowed` /
    *  `ReferencedInUse` — expressible-builtins.md §3 / M-T3.4a). Folded across

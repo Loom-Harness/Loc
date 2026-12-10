@@ -157,6 +157,45 @@ export function workflowIsGuarded(wf: WorkflowIR): boolean {
  *  Everything else that reads is absence-shaped and cannot throw: `repo-run` /
  *  `findAll` return arrays, `if-let` exists precisely to handle the empty case,
  *  and a criterion `find` read renders as `[0] ?? null`. */
+/** Whether one statement raises the not-found rung by itself — a closed
+ *  dispatch over the statement kinds, so a new kind must be classified here. */
+function stmtAnswersNotFound(s: WorkflowStmtIR): boolean {
+  switch (s.kind) {
+    case "repo-let":
+      return s.returnType.kind !== "optional";
+    case "not-found":
+    case "history-let":
+    case "event-stream-let":
+      return true;
+    case "instance-let":
+    case "projection-let":
+      return s.read.op === "one";
+    case "as-tenant":
+    case "assign":
+    case "domain-service-call":
+    case "emit":
+    case "expr-let":
+    case "factory-let":
+    case "for-each":
+    case "if":
+    case "if-let":
+    case "op-call":
+    case "precondition":
+    case "repo-delete":
+    case "repo-run":
+    case "requires":
+    case "resource-call":
+    case "send":
+    case "step":
+    case "variant-match":
+      return false;
+    default: {
+      const _exhaustive: never = s;
+      return _exhaustive;
+    }
+  }
+}
+
 export function workflowCanAnswerNotFound(
   wf: Pick<WorkflowIR, "statements">,
   host?: WriteScopeHost,
@@ -171,9 +210,11 @@ export function workflowCanAnswerNotFound(
     // Producer 1 — the statement form.  Deep, so a read inside a `for-each`
     // body or an `if-let` branch counts; a hand-rolled recursion here is the
     // drifting copy `ir/util/walk.ts` exists to prevent.
+    // A history or event-stream read answers not-found for a row the caller
+    // cannot reach (it is read through the entity read), and a keyed instance
+    // or projection-row read for an absent key.
     walkWorkflowStmtsDeep(top, (s) => {
-      if ((s.kind === "repo-let" && s.returnType.kind !== "optional") || s.kind === "not-found")
-        canNotFound = true;
+      if (stmtAnswersNotFound(s)) canNotFound = true;
     });
     // Producer 2 — the expression form (a `reading` domain service's own
     // repository read).  `walkWorkflowStmtExprsDeep` already descends through

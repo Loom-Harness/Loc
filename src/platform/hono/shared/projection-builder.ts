@@ -33,6 +33,7 @@ import {
   type DeliveryRow,
   projectionOrderKey,
 } from "../../../ir/plan/delivery.js";
+import { servesDerivedRoute } from "../../../ir/plan/derived-surface.js";
 import { ladderPredicates, projectionLadder } from "../../../ir/plan/gate-ladder.js";
 import {
   contextReceivesDurable,
@@ -72,6 +73,7 @@ import {
   wireStatus,
   wireTitle,
 } from "../../../ir/util/wire-policy.js";
+import { API_BASE_PATH } from "../../../util/api-base.js";
 import {
   OUTBOX_PURGE_INTERVAL_SECONDS,
   OUTBOX_RETENTION_DEFAULT_DAYS,
@@ -881,7 +883,12 @@ function emitProjectionRoutes(
     const nest = needsWireProjection(p.wireShape, ctx) || foldTenancyFor(p) !== undefined;
     const problemLine = (status: number): string =>
       `        ${status}: { description: ${JSON.stringify(reasonPhrase(status))}, content: { "application/problem+json": { schema: ${TS.ProblemDetails} } } },`;
+    // A read is mounted only where the deployable serves it
+    // (`servesDerivedRoute`): an api covers the context and no explicit route
+    // owns the slot.
+    const base = `${API_BASE_PATH}/projections/${slug}`;
     // List.
+    const listAt = out.length;
     out.push(`  app.openapi(`);
     out.push(`    createRoute({`);
     out.push(`      method: "get",`);
@@ -916,7 +923,9 @@ function emitProjectionRoutes(
     );
     out.push(`    },`);
     out.push(`  );`);
+    if (!servesDerivedRoute(ctx, "get", base)) out.splice(listAt);
     // By key.
+    const byKeyAt = out.length;
     out.push(`  app.openapi(`);
     out.push(`    createRoute({`);
     out.push(`      method: "get",`);
@@ -945,6 +954,7 @@ function emitProjectionRoutes(
     );
     out.push(`    },`);
     out.push(`  );`);
+    if (!servesDerivedRoute(ctx, "get", `${base}/{key}`)) out.splice(byKeyAt);
     out.push("");
   }
   // The router's own error handler.  This sub-app had NONE, which is why the

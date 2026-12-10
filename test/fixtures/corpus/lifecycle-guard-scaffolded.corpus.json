@@ -203,23 +203,11 @@
         "reason": "frozen target: a scaffolded handler's lifecycle `requires` gate is rendered on node only"
       },
       "java": {
-        "//": "A frozen backend's scaffolded handlers render no lifecycle gate: the unauthorized caller's create answers 201 and its destroys 204, so the authorized destroy that follows finds the row gone (404); with no gate ahead of the load or the If-Match check, the gate-order arms answer the 404 / 409 the gate should hide.",
-        "issue": "#6925",
-        "expect": "fail",
-        "tests": {
-          "the manage permission opens the handler gates": "expected the call to reject, but it resolved",
-          "guarded create handler (principal-only, no row yet) — authenticated-but-unauthorized": "expected 403, got 201",
-          "guarded destroy handler (principal-only, audited row) — authenticated-but-unauthorized": "expected 403, got 204",
-          "guarded destroy handler (principal-only, audited row) — authorized": "expected 204, got 404",
-          "guarded destroy handler (principal AND row, its own seeded shipment) — authenticated-but-unauthorized": "expected 403, got 204",
-          "guarded destroy handler (principal AND row, its own seeded shipment) — authorized": "expected 204, got 404",
-          "gate order — destroy handler on a missing id answers the caller's 403, not 404 (principal-only gate) — authenticated-but-unauthorized": "expected 403, got 404",
-          "gate order — destroy handler with a stale If-Match answers the caller's 403, not 409 (principal-only gate) — authenticated-but-unauthorized": "expected 403, got 409",
-          "gate order — destroy handler with a stale If-Match answers the caller's 403, not 409 (row-reading gate) — authenticated-but-unauthorized": "expected 403, got 409",
-          "gate order — operation handler on a missing id answers the caller's 403, not 404 — authenticated-but-unauthorized": "expected 403, got 404",
-          "gate order — operation handler with a stale If-Match answers the caller's 403, not 409 — authenticated-but-unauthorized": "expected 403, got 409"
-        },
-        "reason": "frozen target: a scaffolded handler's lifecycle `requires` gate is rendered on node only"
+        "//": "Java mounts the derived `GET /crates/{id}/history` beside the scaffolded history route, and Spring refuses the ambiguous mapping at boot. The lifecycle-gate gap (#6925) sits behind it.",
+        "issue": "#7120",
+        "expect": "error",
+        "match": "java -jar exited early",
+        "reason": "frozen target: java mounts the derived history route beside the scaffolded one, which fails the boot"
       },
       "python": {
         "//": "A frozen backend's scaffolded handlers render no lifecycle gate: the unauthorized caller's create answers 201 and its destroys 204, so the authorized destroy that follows finds the row gone (404); with no gate ahead of the load or the If-Match check, the gate-order arms answer the 404 / 409 the gate should hide.",

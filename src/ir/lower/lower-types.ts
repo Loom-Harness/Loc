@@ -534,7 +534,8 @@ function lowerBase(t: TypeRef | TypeAtom, env?: Env): TypeIR {
       const record =
         findEntityByName(env, refText) ??
         findEventByName(env, refText) ??
-        findPayloadByName(env, refText);
+        findPayloadByName(env, refText) ??
+        findProjectionByName(env, refText);
       if (record) return entityTypeOf(record);
     }
     return { kind: "primitive", name: "string" };
@@ -679,6 +680,16 @@ export function findEventByName(env: Env, name: string): EventDecl | undefined {
  *  member typing on a workflow command param (`create(c: SettleOrder) { …
  *  c.field … }`) resolves the param's `entity` marker back to the payload's
  *  flat field set through this lookup. */
+/** A projection of the lowering context, by name — the read a macro-emitted
+ *  handler's return type names (`ListTotals(): Totals[]`). */
+function findProjectionByName(env: Env, name: string): Projection | undefined {
+  if (!env.ctx) return undefined;
+  for (const m of contextMembers(env.ctx)) {
+    if (isProjection(m) && m.name === name) return m;
+  }
+  return undefined;
+}
+
 export function findPayloadByName(env: Env, name: string): PayloadDecl | undefined {
   if (env.ctx) {
     for (const m of contextMembers(env.ctx)) {

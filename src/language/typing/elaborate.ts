@@ -714,7 +714,8 @@ export class Elaborator {
         this.index.find("aggregate", name, from) ??
         this.index.find("part", name, from) ??
         this.index.find("event", name, from) ??
-        this.index.find("payload", name, from);
+        this.index.find("payload", name, from) ??
+        this.index.find("projection", name, from);
       if (!decl) return Ty.unknown("unresolved-type");
       if (isEnumDecl(decl)) return { kind: "enum", ref: decl, name: decl.name };
       if (isValueObject(decl)) return { kind: "valueobject", ref: decl, name: decl.name };

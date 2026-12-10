@@ -13,7 +13,7 @@
 
 import type { AggregateIR, ApiIR, DeployableIR } from "../types/loom-ir.js";
 import { apiSubdomains } from "../util/api-scope.js";
-import { explicitRouteSlot } from "../util/api-surface.js";
+import { explicitRouteSlot, routeSlot } from "../util/api-surface.js";
 import { apisServedBy } from "../util/routed-handler.js";
 
 interface SubdomainWithContexts {
@@ -59,6 +59,7 @@ export function mountedSurfaceView<
     readonly name: string;
     readonly aggregates: readonly AggregateIR[];
     readonly explicitRouteSlots?: string[];
+    readonly derivedSurface?: "unmounted" | { readonly api: string };
   },
 >(
   d: Pick<DeployableIR, "serves">,
@@ -70,13 +71,34 @@ export function mountedSurfaceView<
     if (surface.mounted) {
       return {
         ...ctx,
+        derivedSurface: { api: surface.api },
         explicitRouteSlots: [...surface.slots],
         aggregates: ctx.aggregates.map((a) => ({ ...a, derivedSurface: { api: surface.api } })),
       };
     }
     return {
       ...ctx,
+      derivedSurface: "unmounted" as const,
       aggregates: ctx.aggregates.map((a) => ({ ...a, derivedSurface: "unmounted" as const })),
     };
   });
+}
+
+/** Whether a context, as a deployable mounts it, answers the derived route on
+ *  `method` + absolute `path`: a context no served api covers answers none
+ *  (every route needs a served api), and an explicit `route` on the same slot
+ *  owns it (D-EXPLICIT-ROUTE-WINS).  The history, projection and workflow
+ *  reads ask this one question, on every target that emits them and in the
+ *  reference OpenAPI document, so a route is on the wire exactly where it is
+ *  served. */
+export function servesDerivedRoute(
+  ctx: {
+    readonly derivedSurface?: "unmounted" | { readonly api: string };
+    readonly explicitRouteSlots?: readonly string[];
+  },
+  method: string,
+  path: string,
+): boolean {
+  if (ctx.derivedSurface === "unmounted") return false;
+  return !(ctx.explicitRouteSlots ?? []).includes(routeSlot(method, path));
 }

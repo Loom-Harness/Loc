@@ -106,6 +106,7 @@ import {
   hasSavePreconditions,
   QUERY_PARAM_MISMATCH_MESSAGES,
   type QueryParamMismatchKind,
+  servesDerivedRoute,
 } from "../../../ir/plan/index.js";
 import { aggregateWireMasked } from "../../../ir/plan/mask-points.js";
 import { historyRouteStatuses } from "../../../ir/plan/read-route-status.js";
@@ -201,6 +202,7 @@ import {
   reasonPhrase,
 } from "../../../ir/util/wire-policy.js";
 import { walkExpr } from "../../../ir/validate/checks/shared.js";
+import { API_BASE_PATH } from "../../../util/api-base.js";
 import { lowerFirst, upperFirst } from "../../../util/naming.js";
 import { ROW_VERSION_FIELD } from "../../../util/row-version.js";
 import { routeSegmentFor } from "../../../util/storage-names.js";
@@ -1194,7 +1196,12 @@ export function buildRoutesFile(
   // Entity history — `GET /{id}/history` (docs/audit.md).  Two segments, so it
   // cannot be shadowed by the `/{id}` param route below the way a static
   // one-segment find can; registered here anyway to keep the reads together.
-  if (historyFind) {
+  // The reader above stays: a handler's `Repo.history(id)` calls it whether or
+  // not the derived route is served.
+  if (
+    historyFind &&
+    servesDerivedRoute(ctx, "get", `${API_BASE_PATH}/${routeSegmentFor(agg.name)}/{id}/history`)
+  ) {
     lines.push(
       ...emitHistoryRoute(ctx.payloads, agg, historyFind, ctx.structuralErrorStatuses).map(
         (l) => `  ${l}`,

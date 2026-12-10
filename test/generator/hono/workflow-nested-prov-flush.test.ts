@@ -44,9 +44,10 @@ system OrderingSystem {
       }
     }
   }
+  api OrderingApi from Ordering
   storage primary { type: postgres }
   resource orderingState { for: Ordering, kind: state, use: primary }
-  deployable d { platform: node, contexts: [Ordering], dataSources: [orderingState], port: 4000 }
+  deployable d { platform: node, contexts: [Ordering], dataSources: [orderingState], port: 4000 serves: OrderingApi }
 }`;
 
 async function workflowsTs(): Promise<string> {

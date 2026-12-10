@@ -174,7 +174,18 @@ const setContainer = _setContainer;
 /** A primitive type reference: `string`, `int`, `datetime`, etc.
  * Wraps the primitive in a `TypeRef` envelope as the parser does. */
 export function primType(
-  name: "bool" | "date" | "datetime" | "decimal" | "guid" | "int" | "long" | "money" | "string",
+  name:
+    | "bool"
+    | "date"
+    | "datetime"
+    | "decimal"
+    | "guid"
+    | "int"
+    | "long"
+    | "money"
+    | "string"
+    /** The built-in record a history read answers. */
+    | "AuditEntry",
   opts: { array?: boolean; optional?: boolean } = {},
 ): TypeRef {
   const origin = currentOrigin();

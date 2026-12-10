@@ -87,7 +87,12 @@ export {
   workflowsDedupe,
 } from "./consumer-inbox.js";
 export { hasDurableEvents, raisesDurableEvents } from "./context-events.js";
-export { type DerivedSurface, derivedSurfaceOf, mountedSurfaceView } from "./derived-surface.js";
+export {
+  type DerivedSurface,
+  derivedSurfaceOf,
+  mountedSurfaceView,
+  servesDerivedRoute,
+} from "./derived-surface.js";
 export {
   ENTRY_KINDS,
   type Entry,

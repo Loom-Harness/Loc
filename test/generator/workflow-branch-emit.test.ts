@@ -46,9 +46,10 @@ system R { subdomain S { context A {
     }
   }
 } }
+  api SApi from S
   storage primary { type: postgres }
   resource a { for: A, kind: state, use: primary }
-  deployable api { platform: ${platformSource(platform)}, contexts: [A], dataSources: [a], port: 3000 }
+  deployable api { platform: ${platformSource(platform)}, contexts: [A], dataSources: [a], port: 3000 serves: SApi }
 }
 `;
 

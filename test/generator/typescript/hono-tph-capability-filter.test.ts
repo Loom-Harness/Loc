@@ -36,13 +36,13 @@ async function gen(contextSrc: string): Promise<Map<string, string>> {
       subdomain D {
         ${contextSrc}
       }
+  api DApi from D
       storage primary { type: postgres }
       resource fleetState { for: Fleet, kind: state, use: primary }
-      deployable api {
-        platform: node
+      deployable api { platform: node
         contexts: [Fleet]
         dataSources: [fleetState]
-        port: 3000
+        port: 3000 serves: DApi
       }
     }
   `);

@@ -379,6 +379,45 @@ nothing under that name and `scaffoldApi` no route to it, so rename the authored
 one. A route the api's author wrote owns its slot — the scaffold leaves the slot
 alone and mounts no second route on it.
 
+### The history and projection reads
+
+`scaffoldHandlers` also writes the history and folded-projection reads as
+ordinary query handlers, and `scaffoldApi` routes them at the paths the derived
+surface serves them on, so the explicit route owns the slot:
+
+```ddd
+// an audited aggregate `Order` with repository `Orders`
+query GetOrderHistoryQuery { id: Order id }
+queryHandler GetOrderHistory(query: GetOrderHistoryQuery): AuditEntry[] {
+  let h = Orders.history(query.id)
+  return h
+}
+// a folded projection `Totals keyed by order`
+query GetTotalsQuery { key: Order id }
+queryHandler ListTotals(): Totals[] { let r = Totals.all()  return r }
+queryHandler GetTotals(query: GetTotalsQuery): Totals { let r = Totals.get(query.key)  return r }
+
+// on the api
+route GET "/orders/{id}/history" send Ordering.GetOrderHistoryQuery
+route GET "/projections/totals" -> Ordering.ListTotals
+route GET "/projections/totals/{key}" send Ordering.GetTotalsQuery
+```
+
+The wire is the derived routes' wire: the trail as an `AuditEntry` array (404
+when the row is unreachable), the rows as `TotalsResponse`, and 404 for an
+absent key. The key is typed as its declared id, so a malformed key answers
+422. A query-time projection keeps its derived route.
+
+```ts
+// node — <context>/dispatch.ts
+export async function dispatchGetOrderHistoryQuery(db, events, query: GetOrderHistoryQuery) {
+  const orders = new OrderRepository(db, events);
+  const h = await readOrderHistory(db, orders, query.id);
+  if (!h) throw new AggregateNotFoundError(`Order ${query.id} not found`);
+  return h;
+}
+```
+
 ### Composability
 
 Unfolding one level on `with scaffold(subdomains: [Sales])` reveals one

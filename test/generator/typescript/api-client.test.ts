@@ -35,6 +35,7 @@ system Acme {
     }
   }
   api OrdersApi from Core
+  api ShippingApi from Core
   storage primary { type: postgres }
   resource ordersState   { for: Orders,   kind: state, use: primary }
   resource shippingState { for: Shipping, kind: state, use: primary }
@@ -43,7 +44,7 @@ system Acme {
     platform: node contexts: [Orders] dataSources: [ordersState] serves: OrdersApi port: 3000
   }
   deployable shippingSvc {
-    platform: node contexts: [Shipping] dataSources: [shippingState, orders] port: 3001
+    platform: node contexts: [Shipping] dataSources: [shippingState, orders] serves: ShippingApi port: 3001
   }
 }
 `;
