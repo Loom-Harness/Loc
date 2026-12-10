@@ -3,7 +3,8 @@ import * as path from "node:path";
 import type { LangiumDocument } from "langium";
 import { URI } from "langium";
 import type { LangiumSharedServices } from "langium/lsp";
-import { isModel, type Model } from "./generated/ast.js";
+import { diagMessage } from "../diagnostics/messages.js";
+import { type ImportStmt, isModel, type Model } from "./generated/ast.js";
 
 /**
  * Loads a multi-file Loom project starting from `entryUri` and
@@ -12,9 +13,9 @@ import { isModel, type Model } from "./generated/ast.js";
  * Each `import "<path>"` resolves relative to the importing file.
  * Reaching the same URI through two paths is fine (deduplicated by
  * the workspace's URI string); a cycle (file A → B → A) throws with
- * a chain trace so the user can untangle it.  Missing import targets
- * throw with the resolved absolute path so the error points at the
- * actual filesystem location the loader tried.
+ * a chain trace so the user can untangle it.  A missing import target is a
+ * `loom.import-not-found` diagnostic on the importing document, carrying the
+ * resolved absolute path the loader tried.
  *
  * Returns the entry document plus every reachable document, all
  * registered with the shared `LangiumDocuments` index and run
@@ -33,6 +34,12 @@ export async function loadProject(
   const docs = shared.workspace.LangiumDocuments;
   const visited = new Map<string, LangiumDocument<Model>>();
   const inProgress = new Set<string>();
+  const missing: {
+    doc: LangiumDocument<Model>;
+    imp: ImportStmt;
+    rawPath: string;
+    importedAbs: string;
+  }[] = [];
 
   async function walk(uri: URI, chain: string[]): Promise<LangiumDocument<Model>> {
     const key = uri.toString();
@@ -62,9 +69,8 @@ export async function loadProject(
       const importerDir = path.dirname(uri.fsPath);
       const importedAbs = path.resolve(importerDir, rawPath);
       if (!fs.existsSync(importedAbs)) {
-        throw new Error(
-          `.ddd import not found: "${rawPath}" (resolved to ${importedAbs}) imported by ${uri.fsPath}`,
-        );
+        missing.push({ doc, imp, rawPath, importedAbs });
+        continue;
       }
       const importedUri = URI.file(importedAbs);
       await walk(importedUri, [...chain, key]);
@@ -78,6 +84,23 @@ export async function loadProject(
   const entry = await walk(entryUri, []);
   const all = [...visited.values()];
   await shared.workspace.DocumentBuilder.build(all, { validation: true });
+  // A missing import is the importing document's own error, located on the
+  // `import` statement, so every caller reports it like any other diagnostic.
+  for (const { doc, imp, rawPath, importedAbs } of missing) {
+    const range = imp.$cstNode?.range;
+    if (!range) continue;
+    doc.diagnostics = [
+      ...(doc.diagnostics ?? []),
+      {
+        severity: 1,
+        range,
+        message: diagMessage("loom.import-not-found", { path: rawPath, resolved: importedAbs }),
+        code: "loom.import-not-found",
+        source: "loom",
+        data: { code: "loom.import-not-found" },
+      },
+    ];
+  }
   return { entry, all };
 }
 

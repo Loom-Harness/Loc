@@ -6347,6 +6347,10 @@ const LATENT_GATES: ReadonlyArray<{
 const repoRoot = join(dirname(fileURLToPath(import.meta.url)), "..", "..");
 
 const DRIVEN_ELSEWHERE: Record<string, string> = {
+  // A missing import is found by the file-system project loader, which an
+  // in-memory `validate()` of one source never runs; the name-slot census
+  // loads a fixture through it and asserts the code on the `import` statement.
+  "loom.import-not-found": "test/system/name-slot-census.rows-a.ts",
   // The frozen-target refusal fires only for a construct added after the
   // freeze; none has been added yet, so the pointed-at file drives it with a
   // stand-in construct on every frozen platform, framework and design pack.
