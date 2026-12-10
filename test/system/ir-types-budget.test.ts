@@ -84,7 +84,7 @@ const OPTIONAL_MEMBERS: Readonly<Record<string, number>> = {
 
   // A requirement's long-form body: every key but `type` and `title` is
   // optional in the source.
-  "traceability.ts": 10,
+  "traceability.ts": 12,
 
   "types.ts": 2,
 
