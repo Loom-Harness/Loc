@@ -15,7 +15,7 @@
 | `ddd patch <file> --patches <p.json>` | emit | apply node-addressed model patches to a `.ddd` source (prints the patched source, or `--json`) |
 | `ddd migrate add\|status\|remove\|rebase` | steward | record, inspect, drop, or re-base entries of the migration chain (`migrations/` beside the `.ddd`) |
 | `ddd diff <file>` | check | classify model changes as compatible / breaking-for-clients / breaking-for-data; exit 1 on breaking, 2 when it cannot diff |
-| `ddd verify <file> --results … \| --from-vitest … \| --from-playwright …` | check | join existing test-results reports onto the requirements graph → `verification/verification.*`; gates the exit code; runs no suite |
+| `ddd verify <file> --results … \| --from-vitest … \| --from-playwright … \| --from-conform …` | check | join existing test-results reports onto the requirements graph → `verification/verification.*`; gates the exit code; runs no suite |
 | `ddd snapshot <file> -o <out>` | steward | capture an immutable provenance rule snapshot under `provenance/` |
 | `ddd trace <logfile>` | check | annotate a stack trace with the `.ddd` constructs its frames map to, via `debug/sourcemap.json` |
 | `ddd breakpoints <file> --line <n>` | check | resolve a `.ddd` line to the generated `file:line`(s) it produced |
