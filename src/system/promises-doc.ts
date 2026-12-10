@@ -18,7 +18,7 @@ export function renderPromisesMarkdown(): string {
     "",
     "# Promises",
     "",
-    "The guarantees generated code makes to an author. Each is proved by the probes of one or more rule kinds in `ddd conform`; a failing probe is reported as the promise it breaks (`FAIL P-2 Gates hold`). `ddd verify` lists each promise a model uses as a built-in requirement ([verify.md](verify.md#promises)).",
+    "The guarantees generated code makes to an author. Each is proved by the probes of one or more rule kinds in `ddd conform`; a failing probe is reported as the promise it breaks (`FAIL P-2 Gates hold`). `ddd verify` lists each promise a model uses as a built-in requirement ([verify.md](verify.md)).",
     "",
     "An **unproved** promise has no probe yet. It is listed with an expiring fence, and it never fails a verdict.",
     "",
