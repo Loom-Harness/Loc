@@ -67,10 +67,11 @@ The gate starts its issuer, starts the server when the config names `server.comm
 
 ### The probes
 
-The probes are generated from the plan facts the compiler already keeps — `entrySurface` (every entry with its principal, tenancy stance, gate ladder and mask points), `entryRules` (gates with their source, invariants, references, merge-patch, the concurrency rung) — with request bodies from the reference OpenAPI document (`src/conformance/probes.ts`). Each probe names the model rule it tests, so a failure reads as the rule:
+The probes are generated from the plan facts the compiler already keeps — `entrySurface` (every entry with its principal, tenancy stance, gate ladder and mask points), `entryRules` (gates with their source, invariants, references, merge-patch, the concurrency rung) — with request bodies from the reference OpenAPI document (`src/conformance/probes.ts`). Each probe proves one promise of the [register](promises.md), so a failure names the promise it breaks, then the probe as detail:
 
 ```text
-FAIL P028 [requires: Invoice.writeOff requires currentUser.role == "agent"] POST /api/invoices/{id}/write_off
+FAIL P-2 Gates hold
+     P028 [requires: Invoice.writeOff requires currentUser.role == "agent"] POST /api/invoices/{id}/write_off — …
      expected 403, got 204 — POST /api/invoices/0f3…/write_off as R answered 204
 ```
 

@@ -19,6 +19,7 @@
 //
 // Pure: the caller supplies the transport and the tokens (`RunEnv`).
 
+import { promiseDef } from "../ir/plan/promises.js";
 import type { NotProbed, OpenApiDoc, ProbeSet } from "./probes.js";
 import { type Exchange, type ProbeResult, type RunEnv, runProbes } from "./run.js";
 import { checkExchange, type WireViolation } from "./wire.js";
@@ -141,14 +142,21 @@ export async function runGate(args: GateArgs): Promise<GateReport> {
   };
 }
 
-/** The report as text: failures first, each naming its rule. */
+/** The report as text: failures first, each naming the promise it breaks. */
 export function renderGateReport(r: GateReport): string {
   const lines: string[] = [];
   const failed = r.results.filter(
     (x) => x.verdict !== "pass" && !r.expected.some((e) => e.id === x.id),
   );
   for (const x of failed) {
-    lines.push(`FAIL ${x.id} [${x.rule.statement}] ${x.entry} — ${x.title}`);
+    // A proved promise is named alone; the probe, its entry and the rule
+    // follow as detail.  An oracle probe outside the register names its rule.
+    if (x.promise) {
+      lines.push(`FAIL ${x.promise} ${promiseDef(x.promise).name}`);
+      lines.push(`     ${x.id} [${x.rule.statement}] ${x.entry} — ${x.title}`);
+    } else {
+      lines.push(`FAIL ${x.id} [${x.rule.statement}] ${x.entry} — ${x.title}`);
+    }
     for (const f of x.failures.filter((f) => f.tier !== "convention"))
       lines.push(`     ${f.message}`);
   }
