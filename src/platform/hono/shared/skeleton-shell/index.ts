@@ -63,7 +63,7 @@ export const SHELL_FILES = {
 export function renderNodeShell(input: SkeletonShellInput, pins: BackendPins): SkeletonShell {
   const doc = JSON.parse(input.openapi) as OpenApiDoc;
   const ops = operationsOf(doc);
-  const out = emissionSink("platform/hono/skeleton-shell");
+  const out = emissionSink("node skeleton shell");
   out.set(SHELL_FILES.packageJson, packageJson(input, pins));
   out.set(SHELL_FILES.tsconfig, TSCONFIG);
   out.set(SHELL_FILES.config, configTs(input));
