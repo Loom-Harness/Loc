@@ -13,6 +13,7 @@ import * as path from "node:path";
 import { fileURLToPath } from "node:url";
 import ts from "typescript";
 import { describe, expect, it } from "vitest";
+import { expectReach } from "../_helpers/census-reach.js";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 const DIR = "src/platform/hono/shared/skeleton-shell";
@@ -95,8 +96,8 @@ function modelReads(file: string): string[] {
 
 describe("skeleton shell census", () => {
   it("reaches the emitter", () => {
-    expect(sources.length).toBeGreaterThanOrEqual(2);
-    expect(importsOf(`${DIR}/index.ts`).length).toBeGreaterThanOrEqual(8);
+    expectReach("skeleton shell sources", sources.length, 2);
+    expectReach("skeleton shell imports", importsOf(`${DIR}/index.ts`).length, 8);
   });
 
   it("imports only the contract's decisions, never a route or entry derivation", () => {
