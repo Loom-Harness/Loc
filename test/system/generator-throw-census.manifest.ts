@@ -1696,6 +1696,10 @@ export const CLASSIFICATIONS: Record<string, ThrowClassification> = {
       "`provenanced` is not a user-spellable GenericCtor; the carrier is synthesized only on the response side (routes-builder.ts:2468), and zodFor is only fed request-side TypeIRs. (src/language/ddd.langium:2155-2156; src/platform/hono/shared/routes-builder.ts:2466-2469)",
   },
 
+  "src/platform/hono/shared/skeleton-shell/index.ts#pinOf": {
+    invariant:
+      "Reads a fixed name from the registered node package's own pin set, which carries every name the shell asks for; no .ddd input reaches the throw.",
+  },
   "src/platform/hono/shared/workflow-builder.ts#historyLet": {
     invariant:
       "A `history-let` names a repository of the same context, and lowering takes its aggregate from that repository, so the aggregate is in `ctx.aggregates`.",

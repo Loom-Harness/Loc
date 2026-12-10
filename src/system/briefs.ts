@@ -42,6 +42,11 @@ export interface Brief {
   /** The page's file name under its deployable's directory. */
   readonly file: string;
   readonly markdown: string;
+  /** The route the unit answers. */
+  readonly route: { readonly method: string; readonly path: string };
+  /** What the unit does and its order of checks, as the page states them:
+   *  the lines a stub carries above its body (skeleton form C). */
+  readonly outline: readonly string[];
 }
 
 type OpenApiOp = { responses?: Record<string, { description?: string }> };
@@ -82,6 +87,8 @@ function deployableBriefs(
       unit,
       file: `${unit.replace(/[^A-Za-z0-9.]+/g, "-").replace(/-+$/, "")}.md`,
       markdown: renderBrief(sys, entry, rules, op),
+      route: { method: t.method, path: t.path },
+      outline: [...whatItDoes(entry), ...ladder(entry, rules)],
     });
   }
   return briefs;
