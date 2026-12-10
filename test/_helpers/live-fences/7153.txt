@@ -1,1 +1,0 @@
-`select nope = o.code` in a query-time projection names no projection field and gives no diagnostic

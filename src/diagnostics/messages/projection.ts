@@ -201,6 +201,13 @@ export const messages = {
   }) =>
     `projection '${p.name}': 'select ${p.field} = ${p.op}(…)' passes ${p.argCount} argument(s), ` +
     `but '${p.op}' aggregates exactly one source column — write '${p.op}(<alias>.<field>)'.`,
+  "loom.projection-select-unknown-field": (p: {
+    name: unknown;
+    field: unknown;
+    declared: unknown;
+  }) =>
+    `projection '${p.name}': 'select ${p.field} = …' fills no declared field, so the value is ` +
+    `never read and the declared row is left unfilled. Declared fields: ${p.declared}.`,
   "loom.projection-select-unresolved": (p: {
     name: unknown;
     field: unknown;
