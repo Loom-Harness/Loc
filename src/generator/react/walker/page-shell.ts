@@ -194,6 +194,9 @@ export function renderCustomLayoutPage(
   /** Names of the `extern` user components in scope — imported from their
    *  shims in the extern directory rather than the component directory. */
   externComponents: ReadonlySet<string> = new Set(),
+  /** Menu-link gates by route (`navLinkGates`): a `NavLink` to a gated page
+   *  renders behind the gate, which binds `currentUser` like an action gate. */
+  navGates: ReadonlyMap<string, ExprIR> = new Map(),
 ): string {
   const paramNames = new Set(params.map((p) => p.name));
   const stateNames = new Set(state.map((s) => s.name));
@@ -232,6 +235,7 @@ export function renderCustomLayoutPage(
     derivedNames,
     authUi,
     i18nPrefix,
+    navGates,
   );
   // Page-derived bindings → hoisted `useMemo` computeds, in declaration
   // order (a derived may reference state, params, and EARLIER derived).
@@ -1014,6 +1018,9 @@ export function renderUserComponentFile(
   /** Names of the `extern` user components in scope — imported from their
    *  shims in the extern directory rather than the component directory. */
   externComponents: ReadonlySet<string> = new Set(),
+  /** Menu-link gates by route (`navLinkGates`): a `NavLink` to a gated page
+   *  renders behind the gate, which binds `currentUser` like an action gate. */
+  navGates: ReadonlyMap<string, ExprIR> = new Map(),
 ): string {
   const paramNames = new Set(params.map((p) => p.name));
   const stateNames = new Set(state.map((s) => s.name));
@@ -1052,6 +1059,7 @@ export function renderUserComponentFile(
     derivedNames,
     authUi,
     i18nPrefix,
+    navGates,
   );
   // Component-derived bindings → hoisted `useMemo` computeds (same as the
   // page shell). Body refs resolve to the bare const via `derivedNames`.

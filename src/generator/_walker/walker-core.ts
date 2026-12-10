@@ -492,6 +492,9 @@ export function walkBody(
   sink: unknown = {},
   /** See `WalkEnv.routeBase`. */
   routeBase: string | undefined = undefined,
+  /** The menu-link gates by route (`navLinkGates`): a `NavLink` to a gated
+   *  page renders only while the gate passes.  Empty off `auth: ui`. */
+  navGates: ReadonlyMap<string, ExprIR> = new Map(),
 ): WalkResult {
   const apiParamNames = new Map<string, string>();
   for (const p of apiParams) apiParamNames.set(p.name, p.apiName);
@@ -503,6 +506,7 @@ export function walkBody(
     paramNames,
     paramTypes,
     pageRoutes,
+    navGates,
     authUi,
     i18nPrefix,
     usedParams: new Set(),
@@ -648,6 +652,9 @@ export interface WalkEnv {
   /** Page name → route path, so an `Action`'s `then: navigate(<Page>,
    *  …)` effect targets the page's real declared route. */
   pageRoutes?: ReadonlyMap<string, string>;
+  /** Page route → the gate a menu link to it evaluates (`navLinkGates`).  A
+   *  `NavLink` whose route is here renders behind it and sets `usesCurrentUser`. */
+  navGates?: ReadonlyMap<string, ExprIR>;
   /** True when the hosting frontend deployable has `auth: ui`.  Lets
    *  `Action(<instance>.<op>)` hide its button at runtime when the
    *  operation's `requires` predicate is currentUser-only (the action-level

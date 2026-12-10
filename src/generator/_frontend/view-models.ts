@@ -201,6 +201,8 @@ export interface NamedLayoutVM {
    *  `const navigate = useNavigate()` at the top of the wrapper
    *  function when set. */
   usesNavigate: boolean;
+  /** Any slot renders a gated `NavLink`: the wrapper binds `currentUser`. */
+  usesCurrentUser?: boolean;
   /** Routes that opted into this layout (page name + path JSX). */
   routes: RouteVM[];
 }
