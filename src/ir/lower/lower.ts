@@ -918,7 +918,7 @@ function lowerSystem(sys: System, extraMembers: ReadonlyArray<SystemMember> = []
     .map(
       (cs): ChannelSourceIR => ({
         name: cs.name,
-        channelName: cs.channel ?? "",
+        channelName: cs.channel?.ref?.name ?? cs.channel?.$refText ?? "",
         storageName: cs.use?.ref?.name ?? "",
       }),
     );

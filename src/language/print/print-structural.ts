@@ -904,7 +904,7 @@ function printChannel(node: import("../generated/ast.js").Channel): string {
 /** `channelSource <Name> { for: <channel> use: <storage> }` — binds a
  *  channel contract to a physical transport storage. */
 function printChannelSource(node: import("../generated/ast.js").ChannelSource): string {
-  const items: string[] = [`for: ${node.channel}`];
+  const items: string[] = [`for: ${node.channel?.$refText ?? ""}`];
   if (node.use) items.push(`use: ${node.use.$refText}`);
   return block(`channelSource ${node.name}`, () => items);
 }

@@ -35,8 +35,6 @@ import { modelContents } from "./model-contents.js";
 
 export function checkChannels(model: Model, accept: ValidationAcceptor): void {
   const channels = [...modelContents(model)].filter(isChannel);
-  const channelByName = new Map<string, Channel>();
-  for (const ch of channels) channelByName.set(ch.name, ch);
 
   // 1. key field must exist on every carried event.
   for (const ch of channels) {
@@ -62,7 +60,7 @@ export function checkChannels(model: Model, accept: ValidationAcceptor): void {
   // 2. channelSource: delivery x retention must be compatible with the storage type.
   const sources = [...modelContents(model)].filter(isChannelSource);
   for (const cs of sources) {
-    const ch = cs.channel ? channelByName.get(cs.channel) : undefined;
+    const ch = cs.channel?.ref;
     const storageType = cs.use?.ref?.type;
     if (!ch || !storageType) continue; // unresolved — linker handles it
     const delivery = ch.delivery ?? "broadcast";

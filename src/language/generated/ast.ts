@@ -873,7 +873,7 @@ export function isChannelRetention(item: unknown): item is ChannelRetention {
 export interface ChannelSource extends langium.AstNode {
     readonly $container: Model | System;
     readonly $type: 'ChannelSource';
-    channel?: string;
+    channel?: langium.Reference<Channel>;
     name: LooseName;
     use?: langium.Reference<Storage>;
 }
@@ -5457,6 +5457,7 @@ export class DddAstReflection extends langium.AbstractAstReflection {
             properties: {
                 channel: {
                     name: ChannelSource.channel,
+                    referenceType: Channel.$type,
                     optional: true
                 },
                 name: {
