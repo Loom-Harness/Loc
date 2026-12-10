@@ -20,13 +20,13 @@ A model is one `system`: contexts hold the domain, an `api` says what is served,
 ```text
 system Shop {
   subdomain Sales {
-    context Ordering with scaffoldHandlers { aggregate Order with crudish { code: string } }
+    context Ordering has handlers { aggregate Order has crudish { code: string } }
   }
-  api SalesApi with scaffoldApi(of: Sales) { }
+  api SalesApi has routes(of: Sales) { }
   storage st { type: postgres }
   deployable api { platform: node  contexts: [Ordering]  dataSources: [st]  serves: SalesApi }
-  ui Web with scaffold(api: SalesApi) { }
-  deployable web { platform: web  targets: api  ui: Web  design: shadcn }
+  ui Web has pages(of: [SalesApi]), home { }
+  deployable web { platform: web  targets: api  ui: Web { SalesApi: api }  design: shadcn }
 }
 ```
 
@@ -36,7 +36,7 @@ system Shop {
 | `published` | A context's event, enum, value object or record is internal to it unless declared `published` (`published event OrderPlaced { … }`, `published enum Priority { … }`); every aggregate's id is published without a word. Another context uses only ids and published declarations, and a published declaration carries only built-ins, ids, root-level types and published types. Operations, handlers, workflows, repositories, projections and criteria are never reachable from another context. `published` on a root-level declaration is accepted with a warning that the mark is redundant. | today |
 | `Context.Name` qualification | Inside a context, a declaration of another context is written qualified (`Directory.Customer id`); its own declarations are bare. At system level (tenancy `of X`, ui types, migration steps, `covers`/`entitles`, timers) a name stays bare, and an ambiguous bare name is an error. | coming |
 | Root-level declarations | The ambient shared kernel: bare names everywhere. | today |
-| `api X { route … }` | An api is exactly its lines: `route` lines and `httpStatus <Record> -> <code>` lines. `with scaffoldApi(of: …)` writes them; unfold and delete a line to stop serving it. The form `api X from <Subdomain>`, which derives its routes out of sight, goes away; every model writes the macro form, on every backend. | coming |
+| `api X { route … }` | An api is exactly its lines: `route` lines and `httpStatus <Record> -> <code>` lines. `has routes(of: …)` writes them; unfold and delete a line to stop serving it. The form `api X from <Subdomain>`, which derives its routes out of sight, goes away; every model writes the macro form, on every backend. A ui binds an api by its name on the deployable that hosts it (`ui: Web { SalesApi: api }`). | coming |
 | `deployable` | `platform:`, `contexts:`, `dataSources:`, `serves:` (required; `serves: none` allowed), `channels:`, `adapters:`, `auth:`. A deployable mounts the routes of the api it serves and nothing else, so one that serves no api answers no domain routes; serving an api whose context it does not host is an error. `dataSources:` is required: the deployable's explicit list of the resource bindings it wires. A context belongs to exactly one deployable: hosting it from two is an error, and a deployable that needs another's data calls its api or receives its events. | today, changing |
 | `storage`, `resource` | Infrastructure a context uses: state, objectStore, queue, api, email. | today |
 | `platform: gateway`, `gathers: [a at "/", b at "/ops"]` | One front door over several web deployables; one login; full page load between parts. A hand-written `apps { app <part> label "…" }` block lists them; `/_gateway/…` is reserved. A ui may sit over several backends, on different platforms, behind a gateway that owns the session and forwards the same token. | coming |
@@ -52,8 +52,8 @@ system Shop {
 
 The aggregate is the unit of consistency: its invariants hold after every operation. Everything else in this section hangs off that.
 
-```ddd
-aggregate Stock with auditable {
+```text
+aggregate Stock is auditable {
   sku: string
   available: int
   status: StockStatus = Open
@@ -71,7 +71,7 @@ aggregate Stock with auditable {
 
 | Construct | Notes | When |
 | --- | --- | --- |
-| `aggregate`, entity parts, `valueobject`, `enum`, `event` | Parts are contained and saved with their aggregate. Cross-aggregate links are `X id` (and `X id[]` for a join table). | today |
+| `aggregate`, entity parts, `valueObject`, `enum`, `event` | Parts are contained and saved with their aggregate. Cross-aggregate links are `X id` (and `X id[]` for a join table). The keyword is `valueObject`, with a capital. | today, changing |
 | `invariant [name:] expr [when …]` | Checked after every operation. On a value object it is input validation (422); on an aggregate a violation is a bug (500). | today |
 | `operation`, `when` gate, `precondition [name:] expr`, `emit` | `requires` 403, then `when` 409, then `precondition` 422. | today |
 | `precondition onUpdate \| onDelete <expr> else <Error>` | A save-time guard compared against the stored row (`persisted.<field>`). The `else` names a field-less error. On a `persistedAs: eventLog` aggregate it is an error. | today |
@@ -87,12 +87,13 @@ aggregate Stock with auditable {
 
 | Construct | Notes | When |
 | --- | --- | --- |
-| `auditable`, `softDeletable`, `versioned`, `tenantOwned`, `tenantRegistry` | Prelude mixins: fields plus a stamp and a filter. Optimistic concurrency is one capability, named `optimisticallyConcurrent` below; today's compiler spells it `versioned`. | today, changing |
-| `with optimisticallyConcurrent` | Optimistic concurrency is opt-in: a row-version `token` field, its stamp, and save-time preconditions that answer `ConcurrencyConflict` (409). It is written in source on each row-stored aggregate, as the last capability of its `with` list (or once by hand on a context); `ddd new` writes it and no macro adds it. An aggregate without it is last-write-wins, with no diagnostic. | coming |
+| `is auditable`, `is softDeletable`, `is versioned`, `is tenantOwned`, `is tenantRegistry` | Capabilities, applied with `is` in the declaration header: fields plus a stamp and a filter. The header takes a comma-separated list of `is` and `has` items in any order, either word may repeat, and a bare name after a comma continues the previous word (`aggregate Note is tenantOwned, auditable, has crudish { … }`). `implements <Capability>` is not part of the language. Optimistic concurrency is one capability, named `optimisticallyConcurrent` below; today's compiler spells it `versioned`. | today, changing |
+| `is optimisticallyConcurrent` | Optimistic concurrency is opt-in: a row-version `token` field, its stamp, and save-time preconditions that answer `ConcurrencyConflict` (409). It is written in source on each row-stored aggregate, as the last capability of its `is` list (or once by hand on a context); `ddd new` writes it and no macro adds it. An aggregate without it is last-write-wins, with no diagnostic. | coming |
 | A capability applied to a context | Reaches every aggregate of the context. An aggregate shape one of its members cannot work on (such as an event-log aggregate) is an error naming the capability, the member and the aggregate. | coming |
-| `crudish`, `scaffoldHandlers`, `scaffoldApi`, `scaffold`, `scaffoldDashboard` | Macros that expand to plain `.ddd`; `unfold` prints the source. A hand-written record whose name a scaffold would generate is an error naming both. | today, changing |
-| `shareable` | An ordinary macro: emits a sibling `<Agg>Share` aggregate and its policy functions, every generated name prefixed with the host (`DocGranteeIsMe`). `ShareGranteeKind` is an ambient stdlib built-in. | today, changing |
-| `implements tenantMembership`, `implements accessRecord` | Per-tenant person record; access log for org switches. | coming |
+| `has crudish`, `has softDelete`, `has handlers`, `has routes`, `has pages(of: …)`, `has home`, `has dashboard`, … | Macros, applied with `has` in the declaration header; they expand to plain `.ddd` and `unfold` prints the source. A macro is named for what it produces: `handlers`, `getHandler`, `pagedHandler`, `routes`, `getRoute`, `pagedRoute`, `dashboard`, `sharing`, `membership`; `crudish` and `softDelete` keep their names. `pages(of: [...])` takes apis on the live target (`ui Web has pages(of: [SalesApi, CatalogApi]), home { }`) and builds pages from every routed operation; refs of subdomain, context, aggregate and workflow remain only for frozen uis, each sent to its own builder. `unfold` narrows the list one level at a time; `home` emits Home and WorkflowsIndex once per ui. A macro is looked up by name and host kind: `context Notes has softDelete(requires: P) { … }` covers every aggregate in it. A `has` item writes into its host and may add declarations named after the host to its context; it never changes another existing declaration, and `has softDelete` applies `softDeletable` to its host when missing. A hand-written record whose name a scaffold would generate is an error naming both. | today, changing |
+| `has sharing` | An ordinary macro: writes `is shareable` on its host, and emits a sibling `<Agg>Share` aggregate and its policy functions, every generated name prefixed with the host (`DocGranteeIsMe`). `ShareGranteeKind` is an ambient stdlib built-in. | today, changing |
+| `has membership(profileReaders: P, founderRole: "admin")`, `is accessRecord` | `membership` writes `is tenantMembership`: the per-tenant person record and its lifecycle (`leave()`, `erase()` and the erase-everywhere workflow, as ordinary unfoldable source). `accessRecord` is the access log for org switches. | coming |
+| `with <provider> = <value> { … }` | A block statement that reconfigures a provider for its scope (section 8). Beside the declaration forms `is` and `has`, `with` has no other use. | coming |
 
 ### Persistence kinds
 
@@ -108,18 +109,29 @@ aggregate Stock with auditable {
 
 | Construct | Notes | When |
 | --- | --- | --- |
-| Scalars (`string`, `int`, `long`, `decimal`, `bool`, `date`, `datetime`, `guid`, `json`, `money`), `File`, `T?`, `T[]` | One absence model: `T?`. Presence is not a type; an update is a JSON Merge Patch. | today, changing |
-| `decimal` on the wire | A JSON number, and the stored value equals what the wire carries: a value is narrowed when it is written. An opt-in precision form with a string wire is a future vision, not current work. | today, changing |
-| `A or E`, `payload Foo = A \| B` | Unions with a tagged `type` on the wire. A result of `A or E` must be matched; an error arm answers with `fail`, and a returned `E` rolls the unit of work back. | today, changing |
-| `Money { amount, currency }`, `Currency` | `Currency` is a built-in enum of ISO 4217 codes, written bare (`currency: USD`, never `"USD"`); the wire carries the code as a string and the column is stored like any enum. Mixed currencies are a runtime 422. Rounding is half-even everywhere. There is no built-in sign rule: a model that needs one writes `invariant total.amount >= 0`. `money` stays the bare amount. | coming |
+| Scalars (`string`, `int`, `long`, `decimal`, `bool`, `date`, `datetime`, `guid`, `json`, `money`), `File`, `T?`, `T[]` | `money` is a permanent alias of `decimal(19, 4)`; it is not the built-in `Money`, which differs by its capital letter. One absence model: `T?`. Presence is not a type; an update is a JSON Merge Patch. | today, changing |
+| `decimal` on the wire | A JSON number, and the stored value equals what the wire carries: a value is narrowed when it is written. | today, changing |
+| `decimal(p, s)` | Opt-in declared precision (`rate: decimal(28, 10)`), column `DECIMAL(p, s)`. The wire is a decimal string when `p > 15` (the codec and client-side decimal type of `Money`) and a JSON number otherwise. Input beyond the declared scale or precision is refused with 422, never rounded. Bare `decimal` stays the loose number. | coming |
+| Type arguments | Written like call arguments, positional or named, with fixed parameter names: `bytes(max: 65536)`, `decimal(28, 10)` or `decimal(precision: 28, scale: 10)`. | coming |
+| `A or E`, `payload Foo = A or B` | Unions, spelled `or` everywhere (the `\|` spelling is removed), with a tagged `type` on the wire. A result of `A or E` must be matched; an error arm answers with `fail`, and a returned `E` rolls the unit of work back. | today, changing |
+| `Money { amount, currency }`, `Currency` | `Currency` is a built-in enum of ISO 4217 codes, written bare (`currency: USD`, never `"USD"`); the wire carries the code as a string and the column is stored like any enum. `==` and `!=` across currencies never throw: different currencies are not equal, and amounts compare by value (`10 == 10.00`). Ordering, arithmetic and ratio on mixed currencies answer `loom.currency-mismatch` (422). Rounding is half-even everywhere on node (SQL `round`, the store-time quantize and display). There is no built-in sign rule: a model that needs one writes `invariant total.amount >= 0`. `Money.zero(EUR)` and `.sum` are in the standard library. A page shows one with `Money(m)`, which reads `m.amount` and `m.currency`. `sum(b.amount)` over a `Money` column in a SQL projection stays refused (`loom.projection-columnless-source`, its message names the workaround); `sum(b.amount.amount)` is allowed, with a warning when it is not grouped by the currency leaf. | coming |
 | `s.toInt()` etc. returning `T or ParseError` | Parsing must be matched. | coming |
 | Date arithmetic (`addDays`, `addMonths`, `startOfMonth`, `toDays()`), `.format(pattern)`, `padStart` | UTC until time zones are designed. | coming |
 | One sort order: text by code point, enums alphabetical by name, empty last | Database and in-memory agree. Enum order is not declaration order. | coming |
 | Structural assignability for payload-family records | Same field names fit; anything else goes through `mapsFrom`. | coming |
-| `bytes(max: N)` | `bytea`, base64 on the wire. The size limit is a required part of the type. | coming |
+| `bytes(max: N)` | `bytea`, base64 on the wire. The size limit is a required part of the type. An over-size value answers 413 for a raw body (reading stops at the limit) and 422 for a base64 field in JSON. | coming |
 | Reserved names | One list of names the language owns: the built-in types (`File`, `AuditEntry`, `Money`, `Currency`, `bytes`, `ParseError`), the built-in aggregates and their repositories (`DeadLetter`, `DeadLetters`, …), and the event union `<Aggregate>Event` of each event-sourced aggregate. An authored declaration with a listed name is an error in every context. | coming |
 | `==` on value objects and lists | Value objects compare by value and are absence-safe; lists compare element by element, in order. | coming |
 | User generics, function-typed parameters, refinement types, a `?` operator |  | not planned |
+
+### Surface rules
+
+| Rule | Notes | When |
+| --- | --- | --- |
+| Separators | In a block (`{ }` that declares fields, settings, rules, enum values or arms) the comma between members is optional everywhere, and a warning is raised when one block mixes commas and none. In a value (`( )`, `[ ]`, argument lists, object and record literals, `emit` and `send` bodies, UI primitive bodies) the comma is required and a trailing comma is allowed, parameters and call and macro arguments included. Every block is order-free (the validator reports missing and duplicate keys), and every list is bracketed (`serves: [A, B]`, `carries: [E, F]`). Named arguments work in statement calls (`this.bump(by: 1)`) as in expression calls. | coming |
+| One name rule | Every declared name follows the same rule; a short, published list of hard keywords is the only exception (`aggregate Doc { filter: string }` and `operation find()` are both legal). | coming |
+| Query filter | `where` without a colon everywhere (`retrieval ByAct() of Project { where Act() }`); `sort:` and `loads:` keep their colons. | coming |
+| Event sourcing | `persistedAs: eventLog` on aggregates and workflows alike; `eventSourced` is removed. | coming |
 
 ## 3. Commands, queries, routes and the wire
 
@@ -144,11 +156,13 @@ api SalesApi {
 | `command X { }` + `commandHandler XHandler(cmd: X)` | At most one handler per record: a second one is an error. A record with no handler is a contract only; sending it is an error. A handler changes one aggregate type and does not send commands. | today, changing |
 | `query Q { }` + `queryHandler` | Reads only; runs now. A `paged` query is never a bus entry: sending one is an error. | today, changing |
 | `route METHOD "path" send Ctx.Record` | Path placeholders, body and query string bind to record fields by name. `raw body` and `header "…"` bindings exist for webhooks. An operation with no parameters accepts a request with no body. | today, changing |
-| `httpStatus <Record> -> <code>` | A route answers 200 unless its api says otherwise; `scaffoldApi` writes `-> 201` for creates. A result of type `X id` is always sent as `{"id": …}`. | today |
+| `httpStatus <Record> -> <code>` | A route answers 200 unless its api says otherwise; `routes` writes `-> 201` for creates. A result of type `X id` is always sent as `{"id": …}`. | today |
 | `response <Agg>Response`, `payload`, `error E`, `paged T` | The wire shape is the declared response record; nothing is derived implicitly. | today, changing |
 | Statically typed in-process command bus on every backend | Real dispatch, not inlining. | coming |
+| A workflow's start route | A positional `create(orderId: Order id)` implicitly catches a `StartShip` record built from its parameters; `routes` writes `route POST "/workflows/ship" send C.StartShip`. A handler that returns a workflow instance maps it into a scaffolded record (`response ShipInstance { … }` mirroring the workflow's state fields); the workflow name is not a type. | coming |
+| A projection read in a handler | `let r = Cheap.all()` in a `queryHandler`; the scaffold writes the handler and its route. Frozen backends refuse the handler read and keep their derived projection and workflow-start routes. | coming |
 | No built-in domain endpoints | The toolchain derives no model route. History, the event stream, permission queries, workflow instances and projection reads are handlers and routes a scaffold macro writes as ordinary source, visible when unfolded; an api serves only the routes it lists. | coming |
-| Permission queries (`can o.ship()`) | The scaffolded `can<Op><Agg>` handler returns a declared record (`response CanResult { allowed: bool }`). A `can` probe passes arguments by name, any subset (`can o.ship(carrier: c)`): an argument a gate reads must be present (the error names the missing one), and one no gate reads may be given or left out. An operation whose gate reads a parameter gets no scaffolded query: its button stays enabled and the server decides on submit. | coming |
+| Permission queries (`can SalesApi.shipOrder(id: o.id)`) | The scaffolded `can<Op><Agg>` handler returns a declared record (`response CanResult { allowed: bool }`) and the api routes it. A `can` probe names the api write and passes arguments by name, any subset (`can SalesApi.shipOrder(id: o.id, carrier: c)`): an argument a gate reads must be present (the error names the missing one), and one no gate reads may be given or left out. An operation whose gate reads a parameter gets no scaffolded query: its button stays enabled and the server decides on submit. | coming |
 | `requires true` on a handler | Admits an anonymous caller on an authenticated deployable: the per-route allowlist, and how a public webhook is served. | coming |
 | Failure model | Absence `T?`; validation 422; `precondition` 422; expected failure `A or E` with `httpStatus`; aggregate invariant 500; version or gate conflict 409. No exceptions in the language. | today |
 | `fail <Error>`, `fail v` | Answers a declared error, in handlers and workflows alike, and may sit inside a `match` arm; `fail v` re-raises an error value already bound. `return` is success only, so an error never leaves through `return`. `notFound` stays the statement for the standard 404. | coming |
@@ -211,9 +225,9 @@ workflow Transfer transactional(serializable) { create(cmd: MoveFunds) { send De
 | A workflow's `create` runs fully inside the request. Until durable runs exist a start answers 200 or 201 with `create`'s result; after that, `202 Accepted` with the `Location` of the instance read. A stateless durable workflow's run id is its instance id. The read is `W.instance(id)`, a scaffolded query an api must route; the page primitive is `InstanceView`, and it polls while a run is pending. | coming |
 | No automatic retry of a lost version race or a refused serializable commit inside a request: 409 or 503, the client decides. No lock construct; row-version checks only. | coming |
 | Removing or renaming a step that has runs is refused by the breaking-for-data gate; the fix is a new workflow name. | coming |
-| Stateless reaction: a workflow with no fields and only keyless `on` entries. No state table, no run, sends are fire-and-forget to the dead letters. `eventSourced`, `apply` and a header `requires` are each refused in one. | coming |
+| Stateless reaction: a workflow with no fields and only keyless `on` entries. No state table, no run, sends are fire-and-forget to the dead letters. `persistedAs: eventLog`, `apply` and a header `requires` are each refused in one. | coming |
 | Stateful workflow: fields, an instance row per key, `by` on every event entry. | today, changing |
-| Test statements: `settle`, `expect(settle).toPark(W.step)`, `crash after step s`, `fail step s with E {…}`, `fail send X`. | coming |
+| Test statements: one `settle` (it waits until every listener has finished or parked as a dead letter and every durable run is at rest), `expect(settle).toPark(W.step)`, `crash after step s`, `fail step s with E {…}`, `fail send X`. | coming |
 
 Durable compensation and the delivery core run on node before `version 1`.
 
@@ -251,7 +265,7 @@ ui Web { on Sales.OrderAccepted(e) { toast(…) }   on OrderBoard.updated(k) { r
 | Dead letters | The built-in aggregate `DeadLetter`, read through ordinary queries and pages and gated by ordinary `policy` (`read DeadLetter requires …`, `write DeadLetter requires …`). `d.retry()` re-runs the message as its original origin; `d.discard()` drops it. A tenant's dead letters are its own; a `crossTenant` event's are reachable only through the cross-tenant rung. | coming |
 | Browser listeners | The ui listens to published events directly; no ui channel. A listener may only `toast` and `refetch`. A payload-free notice per read model drives `on <ReadModel>.updated`. On reconnect, one refetch; no replay. No ui may listen to a `crossTenant` event. | coming |
 | Event tenancy | A tenant event by default; `event X crossTenant` is raised only in platform places; a timer's event must be `crossTenant`. | coming |
-| Events between tenants | Only between tenants a live share relates. A forwarder workflow raises an ordinary event with the target org in its payload, and a channel declaring `key: target` and `tenant: target` carries it; that clause decides the event's tenant on every path, in-process included. The raise refuses a target with no live share. Every `on` handler of such an event carries `requires`, checked in the receiving tenant on each delivery; a refused delivery is dropped with a log line and a metric. Only "system, sending org" crosses, into the delivery row and the audit, never into handler code. | coming |
+| Events between tenants | Every event that crosses a tenant is carried by a `tenant:` channel, whatever the database topology. A forwarder workflow raises an ordinary event with the target org in its payload, and a channel declaring `tenant: target` (and optionally `key: target`; the order key is `(tenant, key)` or `tenant`) carries it; that clause decides the event's tenant on every path. A share qualifies a target when any live share of any `shareable` aggregate relates the two orgs; an `Org` share admits only the grantee org, a `Subtree` share the grantee org and its descendants. The raise checks it, in the sender's frame, from a request as well as a system body: an unshared target answers the same 403 as an unknown org. One stale target fails the whole forwarder delivery (retry, then the sender's dead letters); a target org deleted before delivery drops it with a log line and a metric, no dead letter. The receiver gate follows the raise sites: when any raise site is a tenant frame the channel is shared, its `on` and `create(e) by` listeners need `requires` (checked in the receiving tenant on each delivery, and again on a retry from the dead-letter screen) and folds are refused; a channel raised only by system bodies or by a registry row about itself is a system channel, every listener ungated. The membership 403 does not apply to a system delivery. Only "system, sending org" crosses, as the CloudEvents extension `fromorg` into the delivery row and the audit, never into handler code, and `causedBy` keeps the user who caused the work. | coming |
 | Stored-event compatibility | Only event-sourced events are checked. Published events: a documented rule, no check, no versions, no upcasters. | coming |
 | `timerSource` / `cron:` | A tick is an ordinary event carrying `at`. One tick per scheduled time across replicas, UTC, one catch-up tick after downtime. There is no `in:` or `overlap:` clause. | today, changing |
 | Test clock | Tests move time. | coming |
@@ -262,7 +276,7 @@ Reads are typed predicates the compiler turns into SQL; whatever cannot be pushe
 
 ```text
 repository Orders for Order { }
-retrieval ByCustomer(c: Customer id) of Order { where: customer == c  sort: [placedAt desc] }
+retrieval ByCustomer(c: Customer id) of Order { where customer == c  sort: [placedAt desc] }
 criterion Overdue(asOf: date) of Invoice = dueOn < asOf && status == Open
 projection OrderBoard { order: Order id  customer: string
   from Order as o  join Customer as c on o.customer
@@ -277,7 +291,7 @@ projection OrderBoard { order: Order id  customer: string
 | Following `X id` in a read | The compiler plans a bulk load or a join; a hand-written by-ids read is two queries, not N+1. | today |
 | Query-time `projection` (`from / join / select`), incl. the dashboard aggregates | Aggregated in SQL. | today |
 | Folded `projection` | A read model updated by events, after commit. | today |
-| Projection reads `P.all()`, `P.get(key)`; workflow reads `W.instances()`, `W.instance(key)`; `Orders.history(id)`, `Accounts.events(id)` | Stdlib read verbs their owner contributes; a scaffold macro writes the handler and route as source. `Accounts.events(id)` returns a typed union per event-sourced aggregate (`AccountEvent`, here `Deposited \| Withdrawn`), flat on the wire like every union: each element carries the event's declared fields plus `occurredAt` and `version`, so an event such an aggregate folds may not declare a field of either name. All list reads are paged: history returns `paged AuditEntry`, and `W.instances()` and `P.all()` are legal only in a handler returning `paged`. A page reads a projection only through an api operation and a `use` handle. | coming |
+| Projection reads `P.all()`, `P.get(key)`; workflow reads `W.instances()`, `W.instance(key)`; `Orders.history(id)`, `Accounts.events(id)` | Stdlib read verbs their owner contributes; a scaffold macro writes the handler and route as source. `Accounts.events(id)` returns a typed union per event-sourced aggregate (`AccountEvent`, here `Deposited or Withdrawn`), flat on the wire like every union: each element carries the event's declared fields plus `occurredAt` and `version`, so an event such an aggregate folds may not declare a field of either name. All list reads are paged: history returns `paged AuditEntry`, and `W.instances()` and `P.all()` are legal only in a handler returning `paged`. A page reads a projection only through an api operation and a `use` handle. | coming |
 | Masks on every read path | One fact decides where a mask applies, projections included. For a caller a mask hides a field from, every use of that field in the query, `where` and `order by` included, sees NULL. | coming |
 
 ### Reading another context's data
@@ -297,7 +311,7 @@ There is no lock construct and no automatic retry inside a request. An aggregate
 
 | Mechanism | Rule | When |
 | --- | --- | --- |
-| Row version | Opt-in through `with optimisticallyConcurrent`: a write checks the version it read, a client `If-Match` is honoured, and a mismatch answers `ConcurrencyConflict` (409). An aggregate without it is last-write-wins, with no diagnostic. | today, changing |
+| Row version | Opt-in through `is optimisticallyConcurrent`: a write checks the version it read, a client `If-Match` is honoured, and a mismatch answers `ConcurrencyConflict` (409). An aggregate without it is last-write-wins, with no diagnostic. | today, changing |
 | Lost race with no `If-Match` | Answers 409; the client decides. | today |
 | Save-time preconditions | `precondition onUpdate persisted.status == Draft else AlreadySubmitted` makes a transition hold under concurrent edits. | today |
 | Unit of work | A command handler is one transaction and reads inside it. A non-`transactional` workflow writes its own state row, its aggregate changes and its outbox rows once, at its end, in one short transaction. | today |
@@ -338,9 +352,10 @@ subdomain Sales {
   permissions { ordersRead  ordersCancel implies ordersRead }
   sensitivity { pii }
 }
-aggregate Quote with tenantOwned { customer: Customer id  margin: money mask unless currentUser.role == "sales" }
+aggregate Quote is tenantOwned { customer: Customer id  margin: money mask unless currentUser.role == "sales" }
 policy {
   allow local on Quote as q when currentUser.role == "customer" where q.customer == currentUser.customerId
+  allow crossTenant on Organization when currentUser.permissions.contains("support")
   allow crossTenant read on Organization as o where organizationContext.org in o.ancestors
   allow write on Category as c where exists CategoryShare as s where s.category == c.id && s.grantee == currentUser.tenantId && s.write
   write DeadLetter requires currentUser.role == "ops"
@@ -353,12 +368,13 @@ policy {
 | --- | --- | --- |
 | `permissions { }` with `implies`, `requires` gates, `policy { }` read ladders, named policy functions | Policy functions are inlined into SQL; must be queryable and non-recursive. | today |
 | `policy { read X requires … }`, `policy { write X requires … }` | A gate on every read, or every write, of an aggregate, built-ins included. A delete is a write: a destroy is admitted by its own `requires` or the write gate, never by the read gate; under `denyByDefault` it needs one. Row scope still decides which rows a write reaches. | today |
-| Row rules `allow own`, `allow … when` | `when` reads the caller only and runs before the query. A caller matching no `when` reads nothing. | today |
+| Row rules `allow own`, `allow … when` | `when` reads the caller only and runs before the query. A caller matching no `when` of an `own` or `local` rule reads nothing; a `crossTenant` rule only adds, and a caller it does not admit keeps the default, their own tenant's rows. | today |
 | `allow local on X as x when … where …` | Narrows a role to some rows inside the tenant. A plain row rule only narrows: reaching other tenants takes a share or the word `crossTenant`. | today |
 | Share rules `allow [write] on X as x where exists S as s where …` | Written with no level and no marker. The rule is legal only when the compiler proves from it that `s` is a share record: it belongs to the shared row's own org (`s.tenantId == x.tenantId`), it is addressed to the caller, and only its own org can write it. Anything else is an error. When a rule grants write through a share record, the record's `create` carries a `requires` proving its creator may write the shared row. | today |
-| `allow crossTenant [read\|write] on X as x where …` | Must be anchored on something the application stores; an identity-provider claim alone can never grant cross-tenant reach. | today |
+| `allow crossTenant [read\|write] on X as x where …`, `allow crossTenant [write] on X when …` | The row rule must be anchored on something the application stores; an identity-provider claim alone can never grant cross-tenant reach. The rung form (`allow crossTenant on Org when …` reads, `allow crossTenant write on Org when …` writes) reads the caller only. Any rule that lets a caller operate in a foreign org requires an access record (`loom.access-record-required`), the rung and the row rule alike. | today |
+| Creating a registry root | Creating a new organization must be gated: a `write <Registry> requires` gate counts, and so does a `requires` on the create itself; a model with neither is an error. | coming |
 | Absent claim | Unknown in every authorization predicate; a grant admits only on true. | coming |
-| `shareable` | Row sharing to an org, a subtree or a user, in any tenant; no re-sharing; masks still apply. A share always shows the row, even to a role limited to its own rows; a write share allows the edit; deny still wins. | today |
+| `is shareable` | Row sharing to an org, a subtree or a user, in any tenant; no re-sharing; masks still apply. A share always shows the row, even to a role limited to its own rows; a write share allows the edit; deny still wins. | today |
 | `mask unless <caller predicate>` | Redacts a field to `null`. | today |
 | `enforcement: denyByDefault \| opt` | `denyByDefault` is the default: an ungated aggregate is refused (403), built-in aggregates included. | today |
 | `sensitive(<tag>)`, `sensitivity { … }` | A model that tags fields declares its tags in a subdomain's `sensitivity { pii, phi }` block, merged across files like `permissions`; an uncatalogued tag is an error. Generated machinery never copies a tagged value into logs, audit or traces. A field `encrypted by <subject>` (or inside a `shreddable` aggregate) may be copied into audit, outbox and run rows as the same ciphertext, so erasing the subject's key erases every copy. | coming |
@@ -371,9 +387,9 @@ policy {
 | Item | Rule | When |
 | --- | --- | --- |
 | Users, credentials, MFA, password reset, social login | The identity provider's job. | not planned |
-| Identity is global; everything about a person is tenant-owned | `implements tenantMembership` gives `user`, `role`, `name`, `email`, `status`. `name` and `email` are `internal`: never on the wire, resolved at read time for callers allowed to see them, and a model with the capability catalogues the `pii` tag. No system-wide profile. `currentUser.role` is the membership role in the operating org. | coming |
-| The founder's membership | The registry's `create` writes the creator's membership; a model whose registry `create` writes none is an error. | coming |
-| A caller with no tenant | The membership check applies to signed-in callers: no membership answers 403. An anonymous caller passes `requires true` routes and has no tenant. Self-service sign-up therefore goes through the identity provider and a platform place that creates the membership. | coming |
+| Identity is global; everything about a person is tenant-owned | `is tenantMembership` (written by `has membership(…)`) gives `user`, `role`, `name`, `email`, `status`. `name` and `email` are `internal`: never on the wire, resolved at read time for callers allowed to see them, and a model with the capability catalogues the `pii` tag. No system-wide profile. `currentUser.role` is the membership role in the operating org. Membership rows are the only source of entry and role: the login token decides identity (`sub`), the home org (`tenancy by user.<claim> of <Registry>`) and `permissions` (token-global), and membership decides entry into the operating org and `currentUser.role` inside it. | coming |
+| The founder's membership | The registry's `create` raises its own founding event (`emit OrgFounded { org: id, founder: currentUser.id }`), carried by a `tenant:` channel (`channel Founding { carries: OrgFounded  key: org  tenant: org }`): a system channel with no share check, so the `membership` macro's plain `on` listener writes the founder's membership inside the new org, role `"owner"` unless the model says `founderRole: "admin"`. The founder is refused in the new org until the listener commits. A model whose registry `create` raises no founding event is an error. | coming |
+| A caller with no membership | A request into an org answers 403 for a caller who has neither an active membership there nor a cross-tenant rule admitting them, in the home org too and whether or not the handler reads `currentUser.role`. The session probe (`GET /api/auth/me`, which reports `role: null` without a membership) and the caller's own memberships read are exempt, and so is the registry create. An anonymous caller passes `requires true` routes and has no tenant. Self-service sign-up therefore goes through the identity provider and a platform place that creates the membership. | coming |
 | Erasing a person | A gated `erase` on the membership row; audit rows are never rewritten and carry ids only. | coming |
 | Callers in tests and the conformance gate | Presented as ordinary signed tokens from a mock OIDC issuer the server trusts; there is no bypass header. | coming |
 
@@ -383,9 +399,11 @@ policy {
 | --- | --- | --- |
 | `tenancy by user.<claim> of <Registry>`, `tenantOwned`, `crossTenant`, the explicit-stance rule | Data visibility is flat: my org's rows. Rules only add to it. | today |
 | Registry tree (`parent: Self id?`), `organizationContext` | The tree manages sub-tenants; it plays no part in reads except subtree shares. | today |
-| Org switch (`x-org-context`, `OrgSwitch {}`) | Support acts under its own identity in an org it can read. `OrgSwitch {}` lists the caller's memberships plus the orgs a rule admits. A switch outside your own top org needs `x-access-reason` and writes an `AccessRecord`. After a switch the registry's `crossTenant` rule admitted, the caller acts under the role in their token. Writes are stamped with the operating org. | coming |
-| System principal, `as tenant o { … }` | Event-started work runs as the system principal of a tenant. A tenant-less body does tenant work only inside `as tenant`. | coming |
-| `ignoring tenantOwned`, `ignoring *` | Drops the floor only; never reach, deny or author filters. | coming |
+| Org switch (`x-org-context`, `OrgSwitch {}`) | Support acts under its own identity in an org it can read. An active membership in an org admits the switch into it, in addition to the home org's tree and explicit cross-tenant rules; `OrgSwitch {}` lists the caller's memberships plus the orgs a rule admits. A member entering an org they belong to gives no access reason and leaves no access record, and history shows them as a member, even when a rule would also admit them. A switch admitted by a cross-tenant rule needs no membership, needs `x-access-reason` outside your own top org, writes an `AccessRecord`, and shows the caller as a pseudonym; inside, `currentUser.role` is empty, so role-gated operations refuse and the caller acts through permissions. Writes are stamped with the operating org. The registry is one global directory with read-only copies in each deployment, fed over a channel; the org switch, `ancestors` and `Subtree` shares read the local copy, and a short wait after founding until the copy arrives is accepted. | coming |
+| `with <provider> = <value> { … }` | The one construct that reconfigures a provider for a scope: `with organizationContext.org = o.tenantId { Reminder.create(…) }` does system work in a named org, `with currentUser = Janitor { Jobs.purge() }` acts as a named service principal. Only `organizationContext.org` and `currentUser` can be overridden (not the clock, locale, event origin, config or transactions). Inside the block filters, stamps, gates, masks, nested calls and local emits and sends read the new value; `causedBy` never changes and nothing can become the system principal. The block is allowed in any body with any value; every use raises a compile warning (in the manner of `loom.tenancy-filter-bypass`) and writes an audit line at run time (provider, value, site, `causedBy`). `as tenant o { … }` is not part of the language. | coming |
+| Run as cause | `create(e: PublishDue) by e.post { with currentUser = cause { Posts.get(e.post).publish() } }`: at delivery, role and entry are re-read from live membership (a removed member's delivery fails into the dead letters) and permissions come from the raise-time snapshot. Opt-in per reactor and allowed only for events raised from a request frame; a permission revoked in the identity provider still acts until the event is delivered. | coming |
+| Service principals | A named `user Janitor { role: "janitor"  permissions: [permissions.purge] }`, bound only at entry points through the block above (a timer's reaction, a listener, an inbound deployable's verifier, outbound client credentials). `isSystem` is false: it passes only the gates its declared permissions meet, and audit and `createdBy` show `service:Janitor`. | coming |
+| `ignoring tenantOwned`, `ignoring *` | Drops the floor only; never reach, deny or author filters. On a create or save, `ignoring X` skips X's stamp for that row only and every field X stamps must then be set (a compile error otherwise); it is not available for `tenantOwned`, whose tenant goes through the `with organizationContext.org` block. It serves imports and backfills that keep their original authorship and times. | coming |
 
 Deliberately not part of the design: a materialised path or closure table for the org tree, `deep` / `global` / `inherited` visibility, a Zanzibar-style relation graph, a platform principal or root-org flag, a system-wide user profile, application-level shard routing.
 
@@ -394,16 +412,16 @@ Deliberately not part of the design: a materialised path or closure table for th
 Pages are written in a closed library of primitives and rendered by one shared walker; a design pack decides how each primitive looks. The UI never runs domain logic: it consumes the wire. React with the `shadcn` pack is the rendered frontend; the frozen UI targets refuse what they do not render.
 
 ```text
-ui Web with scaffold(api: SalesApi) {
+ui Web has pages(of: [SalesApi]), home {
   store Draft persist: local { state { lines: Line[] = [] } }
   action leave() { signOut() }
   frame: Frame { banner: { start: Brand {}, end: Dropdown { Button { "Sign out", onClick: leave } } },
                  nav: Nav { NavLink { "Orders", to: Orders() } } }
   page Orders { route: "/orders"
     state { status: OrderStatus? }
-    action cancel(o: Order) { match await o.cancel() { Ok => toast("Cancelled")  Conflict c => … } }
+    action cancel(o: Order) { match await SalesApi.cancelOrder(id: o.id) { Ok => toast("Cancelled")  Conflict c => … } }
     body: Stack { SelectField { "Status", value: status },
-                  Table { rows: api.Sales.Order.byStatus(status), Column { … } } } }
+                  Table { rows: SalesApi.ordersByStatus(status), Column { … } } } }
   page Detail(id: Order id) { route: "/orders/:id"  body: … }
 }
 ```
@@ -415,14 +433,15 @@ ui Web with scaffold(api: SalesApi) {
 | `store` with `persist: local` | Shared client state that survives a reload. | today |
 | `action`, calls to the API, `navigate`, `toast` | Named handlers. | today |
 | `signOut()` | A view effect like `navigate()` and `toast()`, legal only in an action body. Sign-out is the author's own action calling it; the scaffold writes that action into the frame as visible source. | coming |
-| Scaffolded pages (`scaffold`): list, details, new, workflow forms, home with dashboard tiles | Full bodies as plain source; `unfold` ejects them. A payload-typed `create` parameter shows as a nested field group in a scaffolded `WorkflowForm`. | today, changing |
+| Scaffolded pages (`has pages(of: …)`, `has home`): list, details, new, workflow forms, home with dashboard tiles | Full bodies as plain source; `unfold` ejects them. A payload-typed `create` parameter shows as a nested field group in a scaffolded `WorkflowForm`. | today, changing |
 | Design packs (`designs/<family>/<vNN>`) | `shadcn` is the reference pack; the other packs are frozen. A `theme {}` token a pack cannot honour is an error. | today, changing |
 | Data cache | TanStack Query v5 on the web targets (stale after 5 s, one retry). | today |
 | `component X(…) extern`, `function f(x: int): string extern from "./f"` | Hand-written UI units; `extern` follows the whole signature. | today, changing |
 | i18n: `t()`, catalog, `ddd i18n sync` | "Could not reach the server. Try again." is the chrome message when a request never reaches the server. | today |
 | Frontend Contract (`ddd emit-frontend-contract`) | The resolved UI plus the wire surface a frontend emits from; the "OpenAPI for the UI". | today |
-| `use order = SalesApi.getOrderById(id)`, `enabled: can o.ship()` | Typed data and gate bindings against the api. | coming |
-| `frame: Frame { banner, nav, footer, notFound }`, `subframe:`, `frame: none`, `frame: extern from "…"` | Replaces `layout`, `menu {}` and the hidden per-target shells; `layout:` on a page of a ui with `frame:` is an error. The routed page fills the main region. A frame stays mounted across navigation. Local state in a frame region is an error (`loom.frame-local-state`): state that outlives navigation is a `store`. A crashing page shows the generated crash panel inside the frame. Sign-in stays outside the frame. | coming |
+| API-shaped pages: `SalesApi.shipOrder(…)`, `use order = SalesApi.getOrderById(id)`, `can SalesApi.shipOrder(id: o.id)` | A page calls an operation through the api declaration; a ui has no `api X: Y` parameters, and the deployable binds by api name (`ui: Web { SalesApi: api }`). `use` stands in pages and components; a component with a handle may sit in a frame region, and the reach check follows component call sites. `can` names the api write, uses the routed `can<Op><Agg>` probe, and is refused when the api does not route it. A button is gated with `disabled: !can …` (there is no `enabled:`). A form matches its write result in `onResult:` (`OperationForm { SalesApi.shipOrder, onResult: r => match r { … } }`); the scaffold writes the arms and leaving it off is `loom.unhandled-result`. `pages(of: …)` takes the apis, and pages come from every routed operation. Rendered on React/shadcn; frozen uis keep aggregate-shaped calls until each unfreezes. | coming |
+| `Money(m)` | Shows a `Money` value: reads `m.amount` and `m.currency` (the code prefix; `format: "locale"` uses `m.currency`). Frozen packs refuse it. | coming |
+| `frame: Frame { banner, nav, footer, notFound }`, `subframe:`, `frame: none`, `frame: extern from "…"` | Replaces `layout`, `menu {}` and the hidden per-target shells; `layout:` on a page of a ui with `frame:` is an error. The routed page fills the main region. A frame stays mounted across navigation. Local state in a frame region is an error (`loom.frame-local-state`): state that outlives navigation is a `store`. A crashing page shows the generated crash panel inside the frame. Sign-in stays outside the frame. A `notFound:` on an area's frame is an error: each ui has one not-found page, on the ui's frame. The scaffold writes `frame:` only for a ui mounted on React/shadcn; a frozen mount keeps its generated shell, and `layout` and `menu {}` stay legal there until it unfreezes. | coming |
 | `Nav`, `NavLink`, `Dropdown` | `Nav` takes no `collapse:` argument; the pack collapses it on narrow screens. `Dropdown`'s `empty:` is allowed only with a single `For` child. | coming |
 | Typed page references `Area.Page(args)` | `Anchor { to: Board() }` for a top-level page, `Anchor { to: Admin.Users() }` for a page in an area. A page with route placeholders declares its parameters (`page Detail(id: Customer id) { route: "/customers/:id" … }`) and links are checked against them. A `to:` string is legal only for an in-page anchor (`#…`) or an absolute URL. A component receives a link as a slot (`CtaRow { action: Anchor { "Open", to: Orders.List() } }`). A page nothing links to builds with a warning. | coming |
 | Three-layer rule: primitive only for a new capability; else a Loom `component`; else a macro | New primitives are rendered on React; frozen targets refuse them. | coming |
@@ -440,15 +459,15 @@ Anything Loom does not model is reached through a typed seam, and the generated 
 context Billing {
   error CardDeclined { reason: string }
   port PaymentGateway {
-    effect charge(token: string, amount: money): ChargeRef or CardDeclined | GatewayUnavailable
+    effect charge(token: string, amount: money): ChargeRef or CardDeclined or GatewayUnavailable
     read   quote(amount: money): money
+    read   verify(payload: string, signature: string): bool
   }
   commandHandler ChargeInvoiceHandler(cmd: ChargeInvoice): string or CardDeclined extern { requires currentUser.role == "billing" }
   aggregate Invoice { operation ship() extern { precondition status == Paid } }
 }
 function fmt(x: int): string extern from "./fmt"
-adapter StripeGateway for Billing.PaymentGateway extern { use: stripeApi  config { apiKey: secret } }
-adapter FakeGateway   for Billing.PaymentGateway { charge(token, amount) = ChargeRef { id: "ch_" + token } }
+adapter StripeGateway(apiKey: string secret, region: string) for Billing.PaymentGateway extern { use: stripeApi }
 deployable api { … adapters: [StripeGateway] }
 ```
 
@@ -457,9 +476,9 @@ deployable api { … adapters: [StripeGateway] }
 | Hand-writable units | Command handler body, query handler body, aggregate operation body, port adapter, UI function, UI component, the frame. Never: domain services, workflow steps, reactions, projection folds, raw SQL reads, whole pages. | coming |
 | `… extern { gates }` after the signature | The wrapper enforces `requires`, preconditions, invariants, parsing, the unit of work, tenant-scoped repositories, audit, and answers 501 for an unfilled stub. | coming |
 | One context object passed in | Own repositories, typed `emit`, `queries` to any context in the deployable, `user`, `tenant`, `log`, `idempotencyKey`, declared ports. Not reachable: a raw connection, other contexts' repositories, sending commands. | coming |
-| `port` + `adapter` + deployable `adapters:` | Each operation is `read` or `effect`; results are `T or E` and must be matched; one adapter per port per deployable; a Loom-written fake makes the deployable test-only. | coming |
+| `port` + `adapter` + deployable `adapters:` | A context may declare many ports; each port belongs to one context. Each operation is `read` or `effect`; results are `T or E` and must be matched; one adapter per port per deployable. A body calls a port with the port as receiver (`Payments.charge(amount: x)`), and the ports a body uses are derived. An adapter's settings are header parameters (`StripeGateway(apiKey: string secret, …)`), read from environment variables with derived names (`STRIPE_GATEWAY_API_KEY`), listed in compose and k8s and checked at boot; there is no `config` block. `use: <storage>` is optional: when given, the adapter receives that storage's client and base URL. Fakes are hand-written files, never Loom source, and a fixture with a port needs one. | coming |
 | `resource` kinds: objectStore, queue, api, email | A call sends and receives JSON, as its signature says. The call path is appended to the base path. An empty environment variable counts as unset. A read is absent only when the thing is not there; any other failure answers 502. The untyped `restApi` verbs stay; an `api` call answers opaque `json`. In a workflow an `api` call is a durable step (section 4). | today |
-| Inbound webhooks | A signed webhook always goes through a hand-written handler (`commandHandler OnStripe(cmd: StripeEvent) extern`) that verifies the signature and emits one `crossTenant` event, which is the only thing it may do; a Loom `on(e: …)` reaction picks the tenant and does the work inside `as tenant o { … }`. A Loom-written handler that `requires true` behind an anonymous route, with `raw body` and `header` bindings, looking the tenant up from the payload and writing inside `as tenant o { … }`, is only for a route that needs no signature. | coming |
+| Inbound webhooks | A signed webhook always goes through a hand-written handler (`commandHandler OnStripe(cmd: StripeEvent) extern`) that verifies the signature and emits one `crossTenant` event. The signing secret lives in an adapter: the handler calls a port `read verify(payload, signature)`, then emits, and those are all it may do. A Loom `on(e: …)` reaction picks the tenant and does the work inside `with organizationContext.org = o.tenantId { … }`. A Loom-written handler that `requires true` behind an anonymous route, with `raw body` and `header` bindings, looking the tenant up from the payload and writing inside the same block, is only for a route that needs no signature. | coming |
 | Built-in resource verbs (`jobs.stats()` returns `{ depth, consumers }`) | Callable in handlers only, never in a page body. Gated by a rule on the resource: `policy { read jobs requires … }`. `peek` is left out until a queue source can serve it. | coming |
 | Outbound webhooks, foreign message formats | A hand-written adapter behind a port. | coming |
 | `File` + objectStore, `FileUpload` | A file is readable only through the row that holds it. | today, changing |
@@ -480,7 +499,7 @@ Schema change is tooling, not language: the model says what the data is now, and
 | `ddd diff` | Classifies compatible / breaking-for-clients / breaking-for-data against the chain, a baseline file or a git ref. The wire side reads the reference OpenAPI document: a removed operation is breaking. | today, changing |
 | Changed event or workflow shape | A new name; the old one stays declared. No `v2`, no upcasters. | coming |
 | Published records and events across deployables | No check: a separately deployed consumer breaking is reported by no tool. An accepted, stated downside. | coming |
-| The language surface | Every model carries `version 1`; from then on a breaking change to the surface needs a version bump. | coming |
+| The language surface | Every model root carries `version 1` (`version 0` until the cut, when one scripted sweep sets it); the line is an error to omit wherever a model is a root (CLI, LSP, playground, API), stands only in the root file (a file no other file imports) and is read by a token pre-scan, so a mismatch is the only diagnostic. The language version is the toolchain's semver major: toolchain 1.x.y compiles `version 1`. A breaking change is a model that stops validating, or a reference contract `ddd diff` classes `breaking-for-clients` or a schema it classes `breaking-for-data`; a runtime change that aligns with the reference document is a bug fix. From `version 1` a breaking change is a clean break: every shipped model is rewritten in the same change, the major is bumped and a change list is published; there is no deprecation registry and no `ddd upgrade`. A new validator check that refuses a model valid under the current version lands as an error with a major bump. Within a major, `loom.*` codes are stable (a rename keeps the old code as an alias; message text is free), and on node a minor never changes an extern, adapter or fake signature. `ddd diff` against a baseline of an older language version refuses with `loom.version-mismatch`; `/info` reports the language version; the migration chain does not record it; the skeleton's `model/` sources carry it. A frozen corpus of the shipped models plus one surface fixture set reaches every grammar rule, keyword and stdlib name. `docs/language-reference/` is the one canonical reference. | coming |
 
 ## 12. Testing, tooling and artifacts
 
@@ -488,16 +507,16 @@ Tests are part of the model, and where a test runs is derived from its target: a
 
 | Item | Notes | When |
 | --- | --- | --- |
-| `test "…" for Agg { … expect(…) }`, `test e2e "…" against <deployable>`, `verifies TC-…` | Unit tests run in each backend's language; `expect(call).toThrow(precondition \| invariant)` pins which rule refused. A `verifies` test with no `expect` is an error. Its stub is written by one shared operation, offered as the agent tool `loom_scaffold_tests` (which returns the patched source) and as `ddd scaffold` (which writes the stubs into the `.ddd`; `--dry-run` prints them); an existing test is never touched. | today, changing |
+| `test "…" for Agg { … expect(…) }`, `test e2e "…" against <deployable> [as { role: "clerk" }]`, `verifies TC-…` | The `as { … }` clause declares the claims of the test's caller. Unit tests run in each backend's language; `expect(call).toThrow(precondition \| invariant)` pins which rule refused. A `verifies` test with no `expect` is an error. Its stub is written by one shared operation, offered as the agent tool `loom_scaffold_tests` (which returns the patched source) and as `ddd scaffold` (which writes the stubs into the `.ddd`; `--dry-run` prints them); an existing test is never touched. | today, changing |
 | `requirement`, `testCase`, `solution … entitles` | A requirement or test case may point at any named declaration; local bindings (`let`, parameters), unnamed invariants, masks and gates, and tests (named by a string) are not addressable. A requirement body takes `rationale`, `tags`, `owner`, `description` and `source`; `Quality` and `Constraint` are requirement types. Gaps are reported per requirement, and a test on a child requirement counts for its parent; the per-requirement table replaces any global list of referenced code without a covering test. There is no `scenario` construct. | today, changing |
 | `settle`, fault injection (`crash after step`, `fail step … with`, `fail send`), `toPark` | For durable listeners and runs. | coming |
 | Test clock |  | coming |
-| `ddd verify` | Joins test results onto requirements for Definition-of-Done verdicts. | today |
-| CLI: `new`, `parse`, `generate system`, `scaffold`, `migrate`, `diff`, `snapshot`, `verify`, `trace`, `breakpoints`, `patch`, `i18n`, `emit-frontend-contract` |  | today |
+| `ddd verify` | Joins test results onto requirements for Definition-of-Done verdicts. It trusts the current requirements and tests (git history shows who changed what; there are no approval stamps and no review evidence): a passing test verifies its test case. Given the conform gate's report, `ddd verify` marks the user requirement a failing probe covers FAILING; a passing probe never makes a requirement VERIFIED, only its tests do. | today, changing |
+| CLI: `new`, `parse`, `generate system`, `generate skeleton`, `conform`, `scaffold`, `migrate`, `diff`, `snapshot`, `verify`, `trace`, `breakpoints`, `patch`, `i18n`, `emit-frontend-contract` |  | today |
 | Source maps, `ddd trace`, the DAP remap layer | Map a runtime stack or a breakpoint back to `.ddd`. | today |
 | Documentation of the generated system: mermaid views and workflow diagrams, LikeC4, traceability, coverage and gaps, verification, the contract, provenance snapshots | Generated by the compiler and kept complete for the whole language surface. No `.loom/` folder and no read-back. | today, changing |
-| Skeletons | Form A: the contract, briefs per handler, operation and workflow, the tests and the harness contract, for any stack. Form C: a node backend with every body an `extern` stub. | coming |
-| The conformance gate | A standalone runner that checks a server against the model: the contract with its `x-rules`, the tenant and authorization probes, optimistic concurrency (for aggregates that opt into it) and merge-patch updates. It presents callers through its own mock OIDC issuer, and refuses a model with `auth: required` and no `oidc` block, naming the missing block; fixtures declare `oidc`. It is how a frozen target returns. | coming |
+| Skeletons | Form A, `ddd generate skeleton` (one per backend deployable; naming the deployable is required when there is more than one), for any stack and with no generated code: the contract, briefs per handler, operation and workflow, the tests (run with `E2E_BEARER_TOKEN`) and the harness contract, the traceability matrix and the Mermaid and LikeC4 diagrams, AsyncAPI when the backend publishes events, the `.ddd` sources under `model/`, and the schema as one plain Postgres file per step per chain plus one order manifest; the agent tool is `loom_skeleton`. Form C, the typed shell on node: a project that starts and answers `/ready`, the form A bundle, types and request validation for every request and response record, every route mounted and answering 501 with its brief as a comment, sign-in (token check, current user from the token's claims), and the database tables created at start-up by running the bundle's `schema/` SQL in order. The agent writes database access, tenant filters, `requires` checks, invariants, masks and every body, judged by the conform gate's suite mode; the model's unit `test` blocks do not ship in it. | today (form A), coming (form C) |
+| The conformance gate | A standalone runner that checks a server against the model: the contract with its `x-rules`, the tenant and authorization probes, optimistic concurrency (for aggregates that opt into it) and merge-patch updates. It presents callers through its own mock OIDC issuer, and refuses a model with `auth: required` and no `oidc` block, naming the missing block; fixtures declare `oidc`. It is how a frozen target returns. The conform gate's suite mode pre-mints one token per declared test user: the claims come from the test's `as { … }`, the gate's own mock issuer mints exactly those, and the claim list is printed in the report and documented in the harness contract; a test block with no token fails loudly at run time. A failure names only the broken promise ("FAIL P-2 Gates hold"); the promise register proves P-1 to P-5 and P-9 with today's probes, and the rest enter as unproved behind expiring fences that never fail `ddd verify`. | today, changing |
 | MCP server and the `loom_*` tool catalog, LSP with unfold, the browser playground | One transport-neutral toolkit under all of them. | today |
 | Observability: a neutral log-event catalog, traces, metrics, correlation ids | Per-deployable; joining across services is done in the log stack. `/metrics` needs the scrape token. | today, changing |
 | Runtime image: a signed release tarball, blue/green gated by `ddd diff` | Node backends only. | coming |
