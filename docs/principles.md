@@ -8,8 +8,8 @@ A new language part is never the reflex answer to a design question. A proposal 
 
 A create route answers 201 by reusing the clause an api already has for error statuses, not through a new keyword:
 
-```ddd
-api ShopApi with scaffoldApi(of: Sales) {
+```text
+api ShopApi has routes(of: Sales) {
   httpStatus Register -> 201
   route POST "/register" send Ordering.Register
 }
@@ -22,7 +22,7 @@ Stdlib names (an intrinsic, a repository verb such as `Orders.events(id)`, a bui
 Anything a domain expert would recognise as a business rule is in `.ddd` source, written by the author or by a macro. A macro writes real source that `unfold` prints; nothing is derived out of sight from a handler body, a name or a shorthand. The toolchain derives no model route: a scaffold macro writes the handler and its route as source. Only the runtime's own routes (probes, the auth handshake, `/realtime/events`, `/files`) stay automatic. How the system keeps running (delivery, retries, crash handling, the tables that hold machinery state) is generated, and the generated-system documentation describes it.
 
 ```text
-ui Web with scaffold(api: ShopApi) {
+ui Web has pages(of: [ShopApi]), home {
   action leave() { signOut() }          // the scaffold writes sign-out as visible source
   frame: Frame { banner: { end: Button { "Sign out", onClick: leave } } }
 }

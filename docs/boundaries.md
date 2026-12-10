@@ -39,7 +39,7 @@ in these docs.
 - **Durable delivery for every server-side event listener**, with operations routes for messages that could not be delivered.
 - **Context boundaries**: a context's declarations are internal unless marked `published`.
 - **Reads that span contexts on one database**, compiled to a single query.
-- **Typed ports and adapters** for outside systems, with fakes for tests.
+- **Typed ports and adapters** for outside systems, with hand-written fakes for tests.
 - **Authorization that narrows a role to some rows inside a tenant**, and cross-tenant grants anchored on stored data.
 - **A request key that makes a repeated command safe.**
 - **Money with a currency**, date arithmetic and string parsing in the standard library.
