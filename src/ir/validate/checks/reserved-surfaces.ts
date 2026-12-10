@@ -96,6 +96,20 @@ export const RESERVED_SURFACES: readonly ReservedSurface[] = [
           spelling: `connection: ${connectionSpelling(s.connection!)}`,
         })),
   },
+  {
+    id: "storage-instance",
+    clause: "instance:",
+    consequence:
+      "no generator reads the compose-service handle, so the generated connection strings " +
+      "name the storage's own compose service whatever `instance:` says",
+    probe: (sys) =>
+      sys.storages
+        .filter((s) => s.instance !== undefined)
+        .map((s) => ({
+          source: `${sys.name}/storage/${s.name}`,
+          spelling: `instance: ${s.instance}`,
+        })),
+  },
 ];
 
 function connectionSpelling(c: NonNullable<SystemIR["storages"][number]["connection"]>): string {
