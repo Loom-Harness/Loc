@@ -153,3 +153,23 @@ describe("the contracts/ directory", () => {
     expect([...files.keys()].filter((p) => p.includes("wire-spec"))).toEqual([]);
   });
 });
+
+describe("a scaffolded create or operation route", () => {
+  // Behaviour of the document itself (no booted tier reads the contract's
+  // component names): the explicit route names the derived request component, so
+  // an added optional field is one change to one schema, not an inline body.
+  it("publishes a named <X>Request component, never an inline request body", async () => {
+    const docs = await documents(fixture("merge-patch-gate-scaffolded", "node"));
+    expect(docs.size).toBeGreaterThan(0);
+    for (const text of docs.values()) {
+      const doc = JSON.parse(text) as Doc;
+      const bodies = operations(doc).filter(({ op }) => op.requestBody !== undefined);
+      expect(bodies.length).toBeGreaterThan(0);
+      for (const { id, op } of bodies) {
+        const content = (op.requestBody as { content: Record<string, { schema: unknown }> })
+          .content;
+        expect(content["application/json"]?.schema, id).toHaveProperty("$ref");
+      }
+    }
+  });
+});
