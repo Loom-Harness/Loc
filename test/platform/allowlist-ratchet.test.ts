@@ -114,7 +114,9 @@ const REGISTERED: Ratchet[] = [
     // pack only and every other frontend refuses it as frozen, while
     // showcase.ddd renders through all of them; covered by the frame-ui
     // behavioral fixture and test/language/validation/frame.test.ts.
-    max: 26,
+    // 26 -> 27: +SubframeClause — an area's `subframe:`, on the same grounds
+    // as `frame:` and covered by the same two tests (#6400, open).
+    max: 27,
   },
   // Per-backend corpus compile-tier skips (a widening gate FIXES the emitter
   // and drops the entry — see each file's header).
@@ -213,7 +215,9 @@ const REGISTERED: Ratchet[] = [
     // 2 -> 3: +primitive-frame — the template is a one-line instantiation of
     // the `Frame` component, which owns the testids (`nav-burger`,
     // `frame-nav`) of the DOM it renders.
-    max: 3,
+    // 3 -> 4: +primitive-subframe — likewise the `Subframe` component owns
+    // `subframe-side` / `subframe-top` (#6400, open).
+    max: 4,
   },
   // Pinned pipeline backward value-edges (empty — the graph is acyclic).
   { file: "test/platform/pipeline-layering.test.ts", name: "ALLOWED", kind: "record", max: 0 },

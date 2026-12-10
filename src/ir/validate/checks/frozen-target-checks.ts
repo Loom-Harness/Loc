@@ -63,11 +63,19 @@ export interface PostFreezeRow {
  *  construct cannot be listed without its detector. */
 export const POST_FREEZE_ROWS: Readonly<Record<PostFreezeConstruct, PostFreezeRow>> = {
   "markup:frame@ui": {
-    label: "`frame:` and the `Frame` / `Nav` / `NavSection` / `NavLink` primitives",
+    label:
+      "`frame:`, `subframe:` and the `Frame` / `Subframe` / `Nav` / `NavSection` / `NavLink` primitives",
     ui: (ui) => {
       const uses: ConstructUse[] = [];
       if ((ui.frames ?? []).length > 0) {
         uses.push({ what: `ui '${ui.name}' (its \`frame:\`)`, source: ui.name, origin: undefined });
+      }
+      if ((ui.subframes ?? []).length > 0) {
+        uses.push({
+          what: `ui '${ui.name}' (its \`subframe:\`)`,
+          source: ui.name,
+          origin: undefined,
+        });
       }
       const bodies = [
         ...ui.pages.map((p) => ({ what: `page '${p.name}'`, body: p.body, origin: p.origin })),

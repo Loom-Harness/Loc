@@ -263,8 +263,22 @@ export function renderE2EFile(
     ? E2E_HELPERS.replace(BEARER_FROM_ENV, BEARER_FROM_ENV_OR_DEV_IDP)
     : E2E_HELPERS;
   if (principals) {
-    helpers = helpers.replace(DEV_CLAIMS_FROM_ENV, DEV_CLAIMS_FROM_PRINCIPAL);
-    lines.push(PRINCIPAL_SLOT);
+    if (sys.auth) {
+      // Sign-in: the principal is a minted token, never the dev-stub header.
+      const env = devIdp
+        ? "process.env.E2E_BEARER_TOKEN || __devIdpBearer"
+        : "process.env.E2E_BEARER_TOKEN";
+      helpers = helpers.replace(
+        devIdp ? BEARER_FROM_ENV_OR_DEV_IDP : BEARER_FROM_ENV,
+        `const token = __principal !== null ? __principalToken(__principal) : ${env};`,
+      );
+      lines.push(PRINCIPAL_SLOT);
+      lines.push("");
+      lines.push(PRINCIPAL_TOKEN);
+    } else {
+      helpers = helpers.replace(DEV_CLAIMS_FROM_ENV, DEV_CLAIMS_FROM_PRINCIPAL);
+      lines.push(PRINCIPAL_SLOT);
+    }
     lines.push("");
   }
   lines.push(helpers.trim());
@@ -1517,6 +1531,27 @@ const PRINCIPAL_SLOT = `// The claims the running block's \`as { … }\` princip
 // then \`E2E_DEV_CLAIMS\` applies.  Every dev-stub verifier merges the header
 // over its built-in identity, so a block asserts what a SECOND principal sees.
 let __principal: Record<string, unknown> | null = null;`;
+/** Under sign-in a block's principal is the token `ddd conform --suite` minted
+ *  for exactly its claims, found by the claims' JSON with keys in code-unit
+ *  order (\`e2ePrincipalKey\`).  A block whose principal has no token fails
+ *  here, loudly, rather than running as someone else. */
+const PRINCIPAL_TOKEN = `// A block's \`as { … }\` principal under sign-in: the token minted for its claims.
+// \`E2E_PRINCIPAL_TOKENS\` is a JSON map from the claims (keys in code-unit
+// order) to a bearer token; \`ddd conform --suite\` builds it from the claims
+// the model's blocks declare.
+function __principalToken(p: Record<string, unknown>): string {
+  const key = JSON.stringify(
+    Object.fromEntries(Object.entries(p).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))),
+  );
+  const raw = process.env.E2E_PRINCIPAL_TOKENS;
+  const token = raw ? (JSON.parse(raw) as Record<string, string>)[key] : undefined;
+  if (!token) {
+    throw new Error(
+      \`no token for the principal \${key}: run this suite through \\\`ddd conform --suite\\\`, or set E2E_PRINCIPAL_TOKENS to a JSON map from those claims to a bearer token\`,
+    );
+  }
+  return token;
+}`;
 const BEARER_FROM_ENV_OR_DEV_IDP = "const token = process.env.E2E_BEARER_TOKEN || __devIdpBearer;";
 
 /** The suite's own bearer token, minted from the compose stack's bundled dev

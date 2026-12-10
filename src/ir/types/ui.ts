@@ -63,6 +63,17 @@ export interface UiIR {
    *  the ui declares none; which frame wraps a page is `frameOfPage`
    *  (`src/ir/plan/page-frame.ts`). */
   frames?: FrameIR[];
+  /** `subframe:` clauses — one per area that declares one.  Which sub-frames
+   *  wrap a page, outermost first, is `subframesOfPage`
+   *  (`src/ir/plan/page-frame.ts`). */
+  subframes?: SubframeIR[];
+}
+
+/** One `subframe:` clause: the `Subframe { … }` an area's pages render in, inside
+ *  the frame they inherit.  `area` is the snake-cased path of the declaring area. */
+export interface SubframeIR {
+  area: string[];
+  markup: ExprIR;
 }
 
 /** One `frame:` clause.  `area` is the snake-cased path of the declaring area

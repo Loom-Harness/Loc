@@ -66,6 +66,7 @@ export function renderAppShell(
         usesNavigate: boolean;
         routes: import("./preparers/app-shell.js").ExtraPageRoute[];
         frameJsx?: string;
+        subframesJsx?: string;
       }>
     | undefined = undefined,
   layoutImports: ReadonlyArray<{ specifier: string; from: string }> | undefined = undefined,
@@ -102,6 +103,16 @@ export function renderAppShell(
   localeSwitchable = false,
   /** The ui's own `frame:`, walked: it replaces the default shell. */
   uiFrame: { jsx: string; notFoundJsx: string; usesNavigate: boolean } | undefined = undefined,
+  /** The ui's `subframe:` layouts and the route trees mounted inside the default
+   *  shell / the ui's frame and outside every frame. */
+  subframes:
+    | {
+        layouts: ReadonlyArray<{ name: string; key: string; jsx: string; usesNavigate: boolean }>;
+        routes: ReadonlyArray<import("./preparers/app-shell.js").ExtraPageRoute>;
+        shellRoutesJsx: string;
+        outOfShellRoutesJsx: string;
+      }
+    | undefined = undefined,
 ): string {
   const vm = prepareAppShellVM(
     aggs,
@@ -120,6 +131,7 @@ export function renderAppShell(
     pageModules,
     uiPages,
     localeSwitchable,
+    subframes?.routes ?? [],
   );
   return pack.render("app-shell", {
     hasRealtimeHandlers,
@@ -131,6 +143,9 @@ export function renderAppShell(
     uiFrameJsx: uiFrame?.jsx ?? "",
     uiFrameNotFoundJsx: uiFrame?.notFoundJsx ?? "",
     uiFrameUsesNavigate: uiFrame?.usesNavigate ?? false,
+    subframeLayouts: subframes?.layouts ?? [],
+    shellSubframesJsx: subframes?.shellRoutesJsx ?? "",
+    outOfShellSubframesJsx: subframes?.outOfShellRoutesJsx ?? "",
     uiFrameUsesRouterLink:
       uiFrame !== undefined &&
       (!uiFrame.notFoundJsx ||
@@ -138,8 +153,12 @@ export function renderAppShell(
           uiFrame.jsx,
           uiFrame.notFoundJsx,
           ...(namedLayouts ?? []).map((l) => l.frameJsx ?? ""),
+          ...(subframes?.layouts ?? []).map((l) => l.jsx),
         ].some((j) => j.includes("<RouterLink"))),
-    anyLayoutUsesNavigate: vm.anyLayoutUsesNavigate || (uiFrame?.usesNavigate ?? false),
+    anyLayoutUsesNavigate:
+      vm.anyLayoutUsesNavigate ||
+      (uiFrame?.usesNavigate ?? false) ||
+      (subframes?.layouts ?? []).some((l) => l.usesNavigate),
     routerPackage: ROUTER_PACKAGE,
   });
 }

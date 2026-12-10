@@ -91,8 +91,9 @@ const OPTIONAL_MEMBERS: Readonly<Record<string, number>> = {
   // `RouteIR.sends`: present only on a `send <Ctx>.<Record>` route;
   // `UiIR.frames`: absent when the ui declares no `frame:`; `FrameIR.markup`:
   // absent for `frame: none`, which removes the inherited frame;
+  // `UiIR.subframes`: absent when the ui declares no `subframe:`;
   // `RouteIR.origin`: present only on a route a macro wrote.
-  "ui.ts": 22,
+  "ui.ts": 23,
 
   // `QueryHandlerIR.origin`: present only on a handler a macro wrote.
   "workflow.ts": 10,

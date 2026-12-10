@@ -89,6 +89,7 @@ export const WALKER_PRIMITIVE_NAMED_ARGS: Record<string, readonly string[]> = {
   Avatar: ["src", "alt", "decorative"],
   Dropdown: ["trigger", "label", "empty"],
   Frame: ["banner", "nav", "aside", "footer", "loading", "notFound"],
+  Subframe: ["side", "top", "loading"],
   Nav: ["label"],
   NavSection: [],
   NavLink: ["label"],

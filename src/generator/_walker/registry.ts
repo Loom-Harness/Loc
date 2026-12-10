@@ -70,7 +70,13 @@ import {
   emitOperationForm,
   emitWorkflowForm,
 } from "./primitives/forms.js";
-import { emitFrame, emitNav, emitNavLink, emitNavSection } from "./primitives/frame.js";
+import {
+  emitFrame,
+  emitNav,
+  emitNavLink,
+  emitNavSection,
+  emitSubframe,
+} from "./primitives/frame.js";
 import { emitIcon } from "./primitives/icon.js";
 import { emitIdLink } from "./primitives/id-link.js";
 import {
@@ -374,6 +380,14 @@ export const WALKER_PRIMITIVES: Record<string, PrimitiveDef> = {
     admissibleInSource: true,
     tsx: emitFrame,
     a11y: { landmark: "region" },
+  },
+  // The sub-frame of an area, inside the frame: adds a side column and a top bar
+  // but no landmark of its own (the frame's `<main>` already holds it).
+  Subframe: {
+    group: "layout",
+    admissibleInSource: true,
+    tsx: emitSubframe,
+    a11y: "presentational",
   },
   Nav: {
     group: "layout",

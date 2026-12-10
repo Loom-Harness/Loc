@@ -1,0 +1,1 @@
+`with <capability>(args)` drops the args silently, and a capability named like a stdlib macro is shadowed silently
