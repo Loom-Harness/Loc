@@ -29,6 +29,7 @@ import type {
 } from "../ir/types/loom-ir.js";
 import { emissionSink } from "../util/emission-sink.js";
 import { serviceSlug } from "../util/service-slug.js";
+import { contextForEmission, systemForEmission } from "./deployable-view.js";
 import { renderSystemOpenApi } from "./openapi.js";
 
 /** Where a deployable's briefs live. */
@@ -98,8 +99,16 @@ export function systemBriefs(
     const text = documents.get(slug);
     if (text === undefined) continue;
     const want = new Set(d.contextNames);
-    const contexts = sys.subdomains.flatMap((m) => m.contexts).filter((c) => want.has(c.name));
-    const briefs = deployableBriefs(sys, d, contexts, JSON.parse(text) as OpenApiDoc);
+    const contexts = sys.subdomains
+      .flatMap((m) => m.contexts)
+      .filter((c) => want.has(c.name))
+      .map((c) => contextForEmission(c, d));
+    const briefs = deployableBriefs(
+      systemForEmission(sys, d),
+      d,
+      contexts,
+      JSON.parse(text) as OpenApiDoc,
+    );
     if (briefs.length > 0) out.push({ deployable: d, slug, briefs });
   }
   return out;

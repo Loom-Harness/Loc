@@ -99,7 +99,13 @@ export type PostFreezeConstruct =
    *  `Subframe` / `Nav` / `NavSection` / `NavLink` primitives in their markup or
    *  a page or component body: the frame around every routed page, the sub-frame
    *  inside it, and their menus (`src/ir/plan/page-frame.ts`). */
-  | "markup:frame@ui";
+  | "markup:frame@ui"
+  /** A queryHandler body reading a query-time projection (`P.all()`,
+   *  `P.get()`, `P(args).all()`): the handler calls the reader the
+   *  projection's derived route calls.  The reads the `scaffoldHandlers` macro
+   *  writes are not refused: a frozen backend omits them and answers the slot
+   *  through the derived route (`src/system/deployable-view.ts`). */
+  | "read:queryProjection@queryHandler";
 
 /** Every post-freeze construct, in a stable order. */
 export const POST_FREEZE_CONSTRUCTS: readonly PostFreezeConstruct[] = [
@@ -122,6 +128,7 @@ export const POST_FREEZE_CONSTRUCTS: readonly PostFreezeConstruct[] = [
   "aggregate:accessRecord@context",
   "read:historyActors@context",
   "markup:frame@ui",
+  "read:queryProjection@queryHandler",
 ];
 
 /** Pack primitive-template ids a post-freeze primitive adds.  A frozen pack
