@@ -66,7 +66,7 @@ export const messages = {
       ? `${p.scope} declares more than one \`subframe:\`.  An area has one sub-frame; a sub-frame in a nested area stacks inside it.`
       : `${p.scope} declares more than one \`frame:\`.  A scope has one frame; an area's \`frame:\` replaces the inherited one.`,
   "loom.frame-value": () =>
-    "A `frame:` is `Frame { banner: …, nav: …, … }`, or `none` to render the pages below it without a frame.",
+    'A `frame:` is `Frame { banner: …, nav: …, … }`, `extern from "<path>"` for a hand-written frame, or `none` to render the pages below it without a frame.',
   "loom.frame-misplaced": (p: { primitive?: unknown }) =>
     p.primitive === "Subframe"
       ? "`Subframe` is the value of a `subframe:` clause on an area, and appears nowhere else: " +

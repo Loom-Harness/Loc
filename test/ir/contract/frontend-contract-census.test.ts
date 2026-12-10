@@ -116,7 +116,7 @@ const SHIPPED: Record<string, string[] | null> = {
   "ExprIR.this": [],
   "ExprIR.unary": ["op", "operand"],
   FieldIR: ["default", "name", "optional", "type"],
-  FrameIR: ["area", "markup"],
+  FrameIR: ["area", "externPath", "markup"],
   LayoutIR: ["footer", "header", "name", "sidebar"],
   MatchArm: ["cond", "value"],
   MenuBlockIR: ["sections"],

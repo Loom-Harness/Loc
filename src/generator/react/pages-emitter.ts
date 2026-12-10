@@ -23,7 +23,13 @@
 // emission path, not the per-archetype dispatch below.
 
 import { navLinkGates } from "../../ir/plan/nav-link-gate.js";
-import { frameKey, frameOfPage, subframeKey, subframesOfPage } from "../../ir/plan/page-frame.js";
+import {
+  frameForm,
+  frameKey,
+  frameOfPage,
+  subframeKey,
+  subframesOfPage,
+} from "../../ir/plan/page-frame.js";
 import type { ComponentIR, ParamIR, UiIR } from "../../ir/types/loom-ir.js";
 import type { OriginRef } from "../../ir/types/origin.js";
 import {
@@ -221,7 +227,7 @@ export function deriveExtraRoutesFromUi(
       const chain = subframesOfPage(ui, page).map(subframeKey);
       if (chain.length > 0) {
         const host: SubframedRoutes["host"] =
-          frame && !frame.markup
+          frame && frameForm(frame) === "none"
             ? { kind: "outOfShell" }
             : frame && frame.area.length > 0
               ? { kind: "areaFrame", key: frameKey(frame) }
@@ -231,7 +237,7 @@ export function deriveExtraRoutesFromUi(
         );
         if (group) group.routes.push(route);
         else subframed.push({ host, chain, routes: [route] });
-      } else if (frame && !frame.markup) {
+      } else if (frame && frameForm(frame) === "none") {
         outOfShell.push(route);
       } else if (frame && frame.area.length > 0) {
         const key = frameKey(frame);

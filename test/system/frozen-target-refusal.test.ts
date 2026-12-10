@@ -45,7 +45,7 @@ system W {${domain}
   deployable api { platform: ${platformSource(platform)}, contexts: [Orders], dataSources: [st], serves: SalesApi, port: 3000 }
 }`;
 
-const uiSystem = (framework: string, design: string | undefined): string => {
+const uiSystem = (framework: string, design: string | undefined, uiMember = ""): string => {
   const designClause = design ? `, design: ${design}` : "";
   const deployables =
     framework === "phoenixLiveView"
@@ -57,11 +57,19 @@ system W {${domain}
   ui WebApp {
     framework: ${framework}
     api Sales: SalesApi
+    ${uiMember}
     page X { route: "/x"  title: "X"  body: Text { "x" } }
   }
   ${deployables}
 }`;
 };
+
+async function frameDiags(src: string): Promise<LoomDiagnostic[]> {
+  const loom = enrichLoomModel(lowerModel(await parseValid(src)));
+  const diags: LoomDiagnostic[] = [];
+  for (const sys of loom.systems) validateFrozenTargets(sys, diags, ["markup:frame@ui"]);
+  return diags;
+}
 
 async function frozenDiags(src: string): Promise<LoomDiagnostic[]> {
   const loom = enrichLoomModel(lowerModel(await parseValid(src)));
@@ -129,5 +137,26 @@ describe("loom.target-frozen-unsupported", () => {
   it("refuses both halves of a LiveView deployable", async () => {
     const diags = await frozenDiags(uiSystem("phoenixLiveView", undefined));
     expect(diags.map((d) => d.source).sort()).toEqual(["Orders/Customer", "WebApp/X"]);
+  });
+});
+
+describe("loom.target-frozen-unsupported — an extern frame", () => {
+  const EXTERN_FRAME = 'frame: extern from "./shell/Shell"';
+
+  it("is silent on the reference ui (React with shadcn)", async () => {
+    expect(await frameDiags(uiSystem("react", "shadcn", EXTERN_FRAME))).toEqual([]);
+  });
+
+  it.each([
+    ["react", "mantine"],
+    ["vue", undefined],
+    ["svelte", undefined],
+    ["angular", undefined],
+  ])("refuses it on %s (design %s)", async (fw, design) => {
+    const diags = await frameDiags(uiSystem(fw, design, EXTERN_FRAME));
+    expect(diags.map((d) => [d.code, d.source])).toEqual([
+      ["loom.target-frozen-unsupported", "WebApp"],
+    ]);
+    expect(diags[0]?.message).toContain("ui 'WebApp' (its `frame:`)");
   });
 });

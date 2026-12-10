@@ -154,3 +154,45 @@ export function externFunctionUserSpecifier(externPath: string): string {
 export function externFunctionImportSpecifier(libPrefix: string, name: string): string {
   return `${libPrefix}${EXTERN_DIR}/${name}`;
 }
+
+// ---------------------------------------------------------------------------
+// Extern frames
+// ---------------------------------------------------------------------------
+
+/** The machine-owned directory holding extern frame wrappers + the shared
+ *  props contract.  A `frame: extern from "<path>"` module is the user's. */
+const EXTERN_FRAME_DIR = `src/frames/${EXTERN_DIR}`;
+
+/** The typed props contract every hand-written frame imports. */
+export function externFramePropsPath(): string {
+  return `${EXTERN_FRAME_DIR}/frame.props.ts`;
+}
+
+/** The import specifier the user's module uses for the props contract. */
+export function externFramePropsAlias(): string {
+  return `@/frames/${EXTERN_DIR}/frame.props`;
+}
+
+/** The wrapper's path: it supplies session, locale and path to the user's
+ *  frame and takes the routed page as `children`. */
+export function externFrameWrapperPath(name: string): string {
+  return `${EXTERN_FRAME_DIR}/${name}.tsx`;
+}
+
+/** The wrapper's import specifier from a file in `src/pages/` — the base
+ *  the walker's import paths are written against. */
+export function externFrameWrapperFromPages(name: string): string {
+  return `../frames/${EXTERN_DIR}/${name}`;
+}
+
+/** The wrapper's import of the user's module at the `from` path. */
+export function externFrameUserSpecifier(externPath: string): string {
+  return `${upToSrc(EXTERN_FRAME_DIR)}${externModuleRel(externPath).replace(/\.(tsx|jsx|ts|js)$/, "")}`;
+}
+
+/** The user's module as a file below the project root: the `from` path under
+ *  `src/`, `.tsx` unless it names an extension. */
+export function externFrameUserFile(externPath: string): string {
+  const rel = externModuleRel(externPath);
+  return `src/${/\.(tsx|jsx|ts|js)$/.test(rel) ? rel : `${rel}.tsx`}`;
+}
