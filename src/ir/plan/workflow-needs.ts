@@ -11,6 +11,7 @@ import {
   type BoundedContextIR,
   type CommandHandlerIR,
   handlerUsesCurrentUser,
+  isQueryTimeProjection,
   type ProjectionIR,
   type QueryHandlerIR,
   type WorkflowStmtIR,
@@ -67,9 +68,10 @@ export function handlerNeedsCurrentUser(
   );
 }
 
-/** True when the body reads a projection whose fold is tenant-scoped: its
- *  read scope compares the row's tenant column with the principal's claim, as
- *  the projection's read routes do. */
+/** True when the body reads a projection that reads the principal: a folded
+ *  projection whose fold is tenant-scoped (its read scope compares the row's
+ *  tenant column with the principal's claim, as the projection's read routes
+ *  do), or a query-time projection, whose reader takes the caller. */
 function readsScopedFold(
   statements: readonly WorkflowStmtIR[],
   projections: readonly ProjectionIR[],
@@ -79,7 +81,7 @@ function readsScopedFold(
     walkWorkflowStmtsDeep(top, (s) => {
       if (s.kind !== "projection-let") return;
       const p = projections.find((x) => x.name === s.projectionName);
-      if (p && foldTenancyFor(p) !== undefined) scoped = true;
+      if (p && (isQueryTimeProjection(p) || foldTenancyFor(p) !== undefined)) scoped = true;
     });
   return scoped;
 }

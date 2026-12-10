@@ -32,6 +32,8 @@ import type {
   Repository,
   TypeAtom,
   TypeRef,
+  Workflow,
+  WorkflowCreateDecl,
 } from "../../../language/generated/ast.js";
 import {
   isAggregate,
@@ -45,9 +47,12 @@ import {
   isProperty,
   isQueryHandler,
   isRepository,
+  isWorkflow,
+  isWorkflowCreateDecl,
 } from "../../../language/generated/ast.js";
 import { originOf } from "../../../language/macro-origin.js";
 import { gatesReadRepository, hasPermissionQuery } from "../../../language/op-gate-params.js";
+import { astProjectionReadShape } from "../../../language/typing/projection-shape.js";
 import { aggregateServesHistory } from "../../../util/audit-ast.js";
 import { plural, snake, upperFirst } from "../../../util/naming.js";
 import { routeSegmentFor } from "../../../util/storage-names.js";
@@ -283,6 +288,18 @@ export function scaffoldNameConflicts(ctx: BoundedContext): ScaffoldNameConflict
     claim(projectionListHandlerName(projection.name), target);
     claim(projectionGetHandlerName(projection.name), target);
     claim(queryRecordName(projectionGetHandlerName(projection.name)), target);
+  }
+  for (const { projection, handler, params } of queryProjectionReadTargets(ctx)) {
+    const target = `the read of projection ${projection.name}`;
+    claim(handler, target);
+    if (params.length > 0) claim(queryRecordName(handler), target);
+  }
+  for (const { workflow } of instanceReadTargets(ctx)) {
+    const target = `the instance reads of workflow ${workflow.name}`;
+    claim(instanceRecordName(workflow.name), target);
+    claim(instanceListHandlerName(workflow.name), target);
+    claim(instanceGetHandlerName(workflow.name), target);
+    claim(queryRecordName(instanceGetHandlerName(workflow.name)), target);
   }
   return out;
 }
@@ -606,6 +623,54 @@ export function projectionReadTargets(
   return out;
 }
 
+/** Every query-time projection of the context a body can read: unkeyed, with
+ *  parameters of a kind the query string carries as it is (`string`, `int`,
+ *  `long`, `bool`, `X id`).  A projection answering rows is read with
+ *  `P.all()` by `List<P>`, one answering a single aggregate row with `P.get()`
+ *  by `Get<P>`; a parameterised one takes its parameters from a
+ *  `<Handler>Query` record.  Both are routed at the derived path
+ *  (`/projections/<p>`), which the derived surface yields to them. */
+export function queryProjectionReadTargets(ctx: BoundedContext): readonly {
+  readonly projection: Projection;
+  readonly shape: "one" | "many";
+  readonly handler: string;
+  readonly params: readonly Parameter[];
+}[] {
+  const out: {
+    projection: Projection;
+    shape: "one" | "many";
+    handler: string;
+    params: readonly Parameter[];
+  }[] = [];
+  for (const projection of (ctx.members ?? []).filter(isProjection)) {
+    const shape = astProjectionReadShape(projection);
+    if (shape === undefined) continue;
+    const params = projection.params ?? [];
+    if (!params.every((p) => p.type && isQueryStringParam(p.type))) continue;
+    out.push({
+      projection,
+      shape,
+      handler:
+        shape === "many"
+          ? projectionListHandlerName(projection.name)
+          : projectionGetHandlerName(projection.name),
+      params,
+    });
+  }
+  return out;
+}
+
+/** A parameter type the query string carries as it is. */
+function isQueryStringParam(t: TypeRef): boolean {
+  if (t.array || t.optional || (t.alternatives ?? []).length > 0 || (t.ctors ?? []).length > 0)
+    return false;
+  if (t.base.$type === "IdType") return true;
+  return (
+    t.base.$type === "PrimitiveType" &&
+    ["string", "int", "long", "bool"].includes((t.base as { name: string }).name)
+  );
+}
+
 /** `List<P>` — a folded projection's list read. */
 export function projectionListHandlerName(name: string): string {
   return `List${upperFirst(name)}`;
@@ -624,3 +689,87 @@ export function projectionRoutePath(name: string): string {
 
 /** The path parameter (and record field) a by-key projection read binds. */
 export const PROJECTION_KEY_PARAM = "key";
+
+/** Every workflow of the context with instances to read: exactly one `X id`
+ *  state field, its correlation field.  Its instances are read with
+ *  `W.instances()` and `W.instance(k)`, answered as the scaffolded
+ *  `<W>Instance` record, and routed at `/workflows/<w>/instances[/{id}]`. */
+export function instanceReadTargets(
+  ctx: BoundedContext,
+): readonly { readonly workflow: Workflow; readonly key: Property }[] {
+  const out: { workflow: Workflow; key: Property }[] = [];
+  for (const workflow of (ctx.members ?? []).filter(isWorkflow)) {
+    const ids = workflow.members.filter(isProperty).filter((p) => p.type && isIdTypeRef(p.type));
+    if (ids.length === 1) out.push({ workflow, key: ids[0]! });
+  }
+  return out;
+}
+
+function isIdTypeRef(t: TypeRef): boolean {
+  return t.base.$type === "IdType" && !t.array && (t.alternatives ?? []).length === 0;
+}
+
+/** `<W>Instance` — the record a workflow instance is answered as: the
+ *  correlation field first, then the other state fields in declaration order
+ *  (the instance wire's order). */
+export function instanceRecordName(workflow: string): string {
+  return `${upperFirst(workflow)}Instance`;
+}
+
+/** The fields of `<W>Instance`, mirroring the workflow's state fields. */
+export function instanceRecordFields(
+  workflow: Workflow,
+  key: Property,
+): readonly { readonly name: string; readonly type: TypeRef }[] {
+  const rest = workflow.members.filter(isProperty).filter((p) => p !== key && p.type);
+  return [key, ...rest].map((p) => ({ name: p.name, type: p.type! }));
+}
+
+/** `List<W>Instances` — a workflow's instance list read. */
+export function instanceListHandlerName(workflow: string): string {
+  return `List${upperFirst(workflow)}Instances`;
+}
+
+/** `Get<W>Instance` — a workflow's by-correlation instance read. */
+export function instanceGetHandlerName(workflow: string): string {
+  return `Get${upperFirst(workflow)}Instance`;
+}
+
+/** `/workflows/<w>/instances` — the instance list route; the by-correlation
+ *  read is `<path>/{id}`. */
+export function instanceRoutePath(workflow: string): string {
+  return `/workflows/${snake(workflow)}/instances`;
+}
+
+/** Every workflow of the context whose primary `create` (unnamed, not an
+ *  event's `by` start) takes its parameters positionally: it catches the
+ *  implicit `Start<W>` record, which the scaffold routes at
+ *  `POST /workflows/<w>`.  A `create(cmd: StartX)` catches its own record. */
+export function workflowStartTargets(ctx: BoundedContext): readonly Workflow[] {
+  const commands = new Set(
+    (ctx.members ?? [])
+      .filter(isPayloadDecl)
+      .filter((p) => p.kind === "command")
+      .map((p) => p.name),
+  );
+  return (ctx.members ?? []).filter(isWorkflow).filter((w) => {
+    const create = w.members.find(
+      (m): m is WorkflowCreateDecl => isWorkflowCreateDecl(m) && !m.name && !m.correlation,
+    );
+    if (!create) return false;
+    const sole = create.params.length === 1 ? create.params[0]!.type : undefined;
+    const named = sole?.base.$type === "NamedType" ? sole.base.target.$refText : undefined;
+    return !(named !== undefined && commands.has(named) && !sole?.array && !sole?.optional);
+  });
+}
+
+/** `Start<W>` — the implicit record a positional workflow `create` catches
+ *  (`startRecordName` in `src/ir/plan/command-bus.ts`). */
+export function workflowStartRecordName(workflow: string): string {
+  return `Start${upperFirst(workflow)}`;
+}
+
+/** `/workflows/<w>` — a workflow's command route path. */
+export function workflowStartRoutePath(workflow: string): string {
+  return `/workflows/${snake(workflow)}`;
+}

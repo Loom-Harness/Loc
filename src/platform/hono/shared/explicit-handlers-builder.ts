@@ -156,6 +156,7 @@ import type {
   TypeIR,
   ValueObjectIR,
 } from "../../../ir/types/loom-ir.js";
+import { isQueryTimeProjection } from "../../../ir/types/loom-ir.js";
 import { wireTypeInfo } from "../../../ir/types/wire-types.js";
 import { type EntryResult, entryErrorTags, entryResult } from "../../../ir/util/entry-result.js";
 import {
@@ -1043,20 +1044,28 @@ function emitRouteHandler(
     // A projection return goes out through the projection's own wire step,
     // the one its read routes use.
     const projRet = projectionReturn(h);
-    const projWire = projRet
-      ? ref(tsNamed(NODE_MODULES.projections, projectionWireName({ name: projRet.name })))
-      : undefined;
-    const payload = projRet
-      ? projRet.many
-        ? `${retExpr}.map(${projWire}) as unknown`
-        : `${projWire}(${retExpr}) as unknown`
-      : ret
-        ? ret.isCollection
-          ? `${projected}.map((__e) => ${wireRespH(retMasked, retRepoVar!, "__e")})`
-          : typedResponseName
-            ? `${wireRespH(retMasked, retRepoVar!, projected)} as z.infer<typeof ${typedResponseName}>`
-            : `${wireRespH(retMasked, retRepoVar!, projected)}`
-        : `${encodedScalar(h.returnType, retExpr)} as ${scalar?.ts ?? "unknown"}`;
+    // A query-time projection's reader answers the wire value, so its rows go
+    // out as they are; a folded projection's rows go through its wire step.
+    const queryTimeRet =
+      projRet !== undefined &&
+      (ctx.projections ?? []).some((x) => x.name === projRet.name && isQueryTimeProjection(x));
+    const projWire =
+      projRet && !queryTimeRet
+        ? ref(tsNamed(NODE_MODULES.projections, projectionWireName({ name: projRet.name })))
+        : undefined;
+    const payload = queryTimeRet
+      ? `${retExpr} as unknown`
+      : projRet
+        ? projRet.many
+          ? `${retExpr}.map(${projWire}) as unknown`
+          : `${projWire}(${retExpr}) as unknown`
+        : ret
+          ? ret.isCollection
+            ? `${projected}.map((__e) => ${wireRespH(retMasked, retRepoVar!, "__e")})`
+            : typedResponseName
+              ? `${wireRespH(retMasked, retRepoVar!, projected)} as z.infer<typeof ${typedResponseName}>`
+              : `${wireRespH(retMasked, retRepoVar!, projected)}`
+          : `${encodedScalar(h.returnType, retExpr)} as ${scalar?.ts ?? "unknown"}`;
     if (!inTx) out.push(...dispatchEmits);
     const inlineCache = cached && !dispatchesRecord ? cachedIdExpr(cached) : undefined;
     if (cached && inlineCache && success.body !== "id-object") {

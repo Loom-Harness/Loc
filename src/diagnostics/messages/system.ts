@@ -282,8 +282,9 @@ export const messages = {
     label: unknown;
     record: unknown;
     workflow: unknown;
+    path: unknown;
   }) =>
-    `route '${p.label}' sends '${p.record}', which workflow '${p.workflow}' starts on; a route cannot send to a workflow \`create\` yet. Route the workflow's own start, or catch '${p.record}' in a commandHandler.`,
+    `route '${p.label}' sends '${p.record}', which workflow '${p.workflow}' starts on; a route reaches a workflow \`create\` only as \`POST "${p.path}"\` sending its implicit start record, which the workflow's command route answers. Route it there, or catch '${p.record}' in a commandHandler.`,
   "loom.route-handler-unresolved#api-route-targets-context": (p: {
     name: unknown;
     label: unknown;

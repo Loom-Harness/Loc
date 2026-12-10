@@ -33,7 +33,6 @@ import {
   opOperation,
   SCHEMA_NAMES,
 } from "../generator/_symbols/plan.js";
-import { contextForDeployable } from "../ir/enrich/builtin-hosting.js";
 import { createRequestRecord } from "../ir/plan/create-request.js";
 import { createRequestRequiredNames } from "../ir/plan/create-request-required.js";
 import { mountedSurfaceView, servesDerivedRoute } from "../ir/plan/derived-surface.js";
@@ -117,6 +116,7 @@ import {
 import { ORG_CONTEXT_HEADER } from "../util/principal.js";
 import { serviceSlug } from "../util/service-slug.js";
 import { routeSegmentFor } from "../util/storage-names.js";
+import { contextForEmission, systemForEmission } from "./deployable-view.js";
 import { operationRules } from "./openapi-rules.js";
 
 type Schema = Record<string, unknown>;
@@ -810,18 +810,17 @@ function projectionRoutes(ctx: EnrichedBoundedContextIR, doc: Document): void {
           parameters: [{ name: "key", in: "path", required: true, schema: { type: "string" } }],
           responses: one,
         });
-    } else if (
-      isQueryTimeProjection(p) &&
-      p.query?.source &&
-      servesDerivedRoute(ctx, "get", `${base}/${snake(p.name)}`)
-    ) {
+    } else if (isQueryTimeProjection(p) && p.query?.source) {
       const row = queryRowSchema(p.wireShape ?? [], doc);
       // A whole-table aggregation answers its one row; any other read a list of rows.
+      // The schemas stand even where an explicit route owns the slot: the
+      // handler behind it answers the same rows.
       if (wholeTableAggregates(p)) doc.schemas.set(`${T}Response`, row);
       else {
         doc.schemas.set(`${T}Row`, row);
         doc.schemas.set(`${T}Response`, { type: "array", items: ref(`${T}Row`) });
       }
+      if (!servesDerivedRoute(ctx, "get", `${base}/${snake(p.name)}`)) continue;
       const params = projectionQueryParams(p, ctx).map((q) => ({
         name: q.name,
         in: "query",
@@ -1157,10 +1156,11 @@ export function renderSystemOpenApi(sys: EnrichedSystemIR): Map<string, string> 
     const hosted = sys.subdomains
       .flatMap((m) => m.contexts)
       .filter((c) => want.has(c.name))
-      .map((c) => contextForDeployable(c, d));
+      .map((c) => contextForEmission(c, d));
     if (hosted.length === 0) continue;
     // Only the derived surface a served api mounts is on the wire.
-    bySlug.set(serviceSlug(d.name), renderOpenApi(sys, d, mountedSurfaceView(d, sys, hosted)));
+    const dSys = systemForEmission(sys, d);
+    bySlug.set(serviceSlug(d.name), renderOpenApi(dSys, d, mountedSurfaceView(d, dSys, hosted)));
   }
   return bySlug;
 }

@@ -24,6 +24,7 @@ import { typeKey, variantTag as unionVariantTag } from "../stdlib/unions.js";
 import type { ExprIR, PathIR, ReturnVariantIR, StmtIR, TypeIR } from "../types/loom-ir.js";
 import {
   ambientResourceKind,
+  bindLocalCallArgs,
   boundApiOf,
   isErrorVariantTag,
   lowerEmitFields,
@@ -269,7 +270,17 @@ function lowerStatementInner(stmt: Statement, env: Env): { stmt: StmtIR; envAfte
             // parameter, exactly as in the expression-position call path
             // (F-022) — without this a call STATEMENT loses the contextual
             // type the same call inside an expression keeps.
-            args: retargetCallArgs(lv.head, args, undefined, env),
+            args: retargetCallArgs(
+              lv.head,
+              bindLocalCallArgs(
+                lv.head,
+                args,
+                lv.args.map((a) => a.name || undefined),
+                env,
+              ).args,
+              undefined,
+              env,
+            ),
             ...(targetPrivate ? { targetPrivate } : {}),
           },
           envAfter: env,
@@ -350,7 +361,17 @@ function lowerStatementInner(stmt: Statement, env: Env): { stmt: StmtIR; envAfte
             // parameter, exactly as in the expression-position call path
             // (F-022) — without this a call STATEMENT loses the contextual
             // type the same call inside an expression keeps.
-            args: retargetCallArgs(lv.head, args, undefined, env),
+            args: retargetCallArgs(
+              lv.head,
+              bindLocalCallArgs(
+                lv.head,
+                args,
+                lv.args.map((a) => a.name || undefined),
+                env,
+              ).args,
+              undefined,
+              env,
+            ),
             ...(targetPrivate ? { targetPrivate } : {}),
           },
           envAfter: env,

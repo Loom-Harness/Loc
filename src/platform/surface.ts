@@ -191,7 +191,34 @@ export interface PlatformDescriptor {
  *  registry (`platform/registry.ts`), which is server-side / never
  *  bundled into the client.  The front half consumes
  *  `PlatformDescriptor` via `metadata.ts` instead. */
+/** What a platform's skeleton form C shell is built from (docs/skeleton.md):
+ *  the contract and the briefs of one backend deployable, never its routes. */
+export interface SkeletonShellInput {
+  readonly sys: SystemIR;
+  readonly deployable: DeployableIR;
+  /** The deployable's reference OpenAPI document, as text. */
+  readonly openapi: string;
+  /** Each brief's route, its page in the bundle and the lines it outlines. */
+  readonly briefs: readonly {
+    readonly route: { readonly method: string; readonly path: string };
+    readonly file: string;
+    readonly outline: readonly string[];
+  }[];
+  /** The bundle's schema manifest, when the deployable has tables. */
+  readonly schemaManifest?: string;
+}
+
+/** A skeleton form C shell: its files, and the ones the agent writes (written
+ *  once, never over an existing file). */
+export interface SkeletonShell {
+  readonly files: Map<string, string>;
+  readonly agentFiles: readonly string[];
+}
+
 export interface PlatformSurface extends PlatformDescriptor {
+  /** Skeleton form C: the typed shell around the form A bundle, paths from
+   *  the bundle's root.  Absent on a platform that builds no shell. */
+  skeletonShell?(input: SkeletonShellInput): SkeletonShell;
   /** All files for one deployable's project, paths relative to the
    * deployable's folder under `<outdir>/`.
    *

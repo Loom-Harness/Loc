@@ -6,11 +6,13 @@
 import { type AstNode, AstUtils, type ValidationAcceptor } from "langium";
 import { diagMessage } from "../../diagnostics/messages.js";
 import { nearestName } from "../../util/edit-distance.js";
+import { bindCallArgs } from "../call-args.js";
 import type {
   ActionDecl,
   Aggregate,
   AssignOrCallStmt,
   BuilderCall,
+  CallArg,
   Component,
   Create,
   Criterion,
@@ -518,7 +520,7 @@ export function checkExprCallArgs(
       if (fn) {
         checkCallArgs(
           fn.params,
-          first.args.map((a) => a.value),
+          first.args,
           env,
           `Function '${n.head.name}'`,
           first,
@@ -555,7 +557,7 @@ export function checkExprCallArgs(
       if (op) {
         checkCallArgs(
           op.params,
-          first.args.map((a) => a.value),
+          first.args,
           env,
           `'${head.name}.${first.member}'`,
           first,
@@ -571,15 +573,7 @@ export function checkExprCallArgs(
       if (isMemberSuffix(s) && s.call && curType.kind !== "unknown") {
         const member = stepIntoNode(curType, s.member);
         if (member && (isFunctionDecl(member) || isOperation(member))) {
-          checkCallArgs(
-            member.params,
-            s.args.map((a) => a.value),
-            env,
-            `'${s.member}'`,
-            s,
-            accept,
-            admit,
-          );
+          checkCallArgs(member.params, s.args, env, `'${s.member}'`, s, accept, admit);
         }
       }
       curType = suffixType(s);
@@ -721,14 +715,14 @@ export function checkStoreActionCallArgs(model: Model, accept: ValidationAccepto
   for (const node of modelContents(model)) {
     let head: string | undefined;
     let action: string | undefined;
-    let args: Expression[] | undefined;
+    let args: CallArg[] | undefined;
     let argNode: AstNode = node;
     if (isAssignOrCallStmt(node)) {
       const lv = node.target;
       if (!lv.call || lv.tail.length !== 1) continue;
       head = lv.head;
       action = lv.tail[0];
-      args = lv.args.map((a) => a.value);
+      args = lv.args;
       argNode = lv;
     } else if (isPostfixChain(node)) {
       const h = node.head;
@@ -737,7 +731,7 @@ export function checkStoreActionCallArgs(model: Model, accept: ValidationAccepto
         continue;
       head = h.name;
       action = s.member;
-      args = s.args.map((a) => a.value);
+      args = s.args;
       argNode = s;
     } else {
       continue;
@@ -888,7 +882,7 @@ function checkLocalMemberCallStmt(lv: LValue, accept: ValidationAcceptor, admit?
   if (!memberNode || (!isOperation(memberNode) && !isFunctionDecl(memberNode))) return;
   checkCallArgs(
     (memberNode as Operation | FunctionDecl).params,
-    lv.args.map((a) => a.value),
+    lv.args,
     env,
     `'${methodName}'`,
     lv,
@@ -1072,27 +1066,56 @@ function checkArgTypesPositional(
 
 function checkCallArgs(
   params: Parameter[],
-  args: Expression[],
+  callArgs: readonly CallArg[],
   env: Env,
   label: string,
   node: AstNode,
   accept: ValidationAcceptor,
   admit?: ArgAdmit,
 ): void {
-  if (args.length !== params.length) {
+  if (callArgs.length !== params.length) {
     accept(
       "error",
       diagMessage("loom.call-arg-count", {
         label,
         length: params.length,
         length2: params.length === 1 ? "" : "s",
-        argsLength: args.length,
+        argsLength: callArgs.length,
       }),
       { node, code: "loom.call-arg-count" },
     );
     return;
   }
-  checkArgTypesPositional(params, args, env, label, accept, admit);
+  const bound = bindCallArgs(
+    params.map((p) => p.name),
+    callArgs,
+  );
+  for (const i of bound.unknown) {
+    accept(
+      "error",
+      diagMessage("loom.call-arg-unknown", {
+        name: callArgs[i]!.name,
+        label,
+        params: params.map((p) => p.name).join(", "),
+      }),
+      { node: callArgs[i]!, property: "name", code: "loom.call-arg-unknown" },
+    );
+  }
+  for (const i of bound.duplicate) {
+    const at = callArgs[i]!;
+    accept(
+      "error",
+      diagMessage("loom.call-arg-duplicate", {
+        label,
+        param: at.name ?? params[i]?.name ?? String(i + 1),
+      }),
+      { node: at, code: "loom.call-arg-duplicate" },
+    );
+  }
+  if (bound.unknown.length > 0 || bound.duplicate.length > 0) return;
+  // Type-check each argument against the parameter it is bound to.
+  const ordered = bound.byParam.map((i) => callArgs[i!]!.value);
+  checkArgTypesPositional(params, ordered, env, label, accept, admit);
 }
 
 export function checkCallStmt(
@@ -1107,14 +1130,7 @@ export function checkCallStmt(
     const name = lv.head;
     const fn = findFunction(agg, name);
     if (fn) {
-      checkCallArgs(
-        fn.params,
-        lv.args.map((a) => a.value),
-        env,
-        `Function '${name}'`,
-        stmt,
-        accept,
-      );
+      checkCallArgs(fn.params, lv.args, env, `Function '${name}'`, stmt, accept);
       return;
     }
     const target = findOperation(agg, name);
@@ -1125,14 +1141,7 @@ export function checkCallStmt(
           code: "loom.operation-self-call",
         });
       }
-      checkCallArgs(
-        target.params,
-        lv.args.map((a) => a.value),
-        env,
-        `Operation '${name}'`,
-        stmt,
-        accept,
-      );
+      checkCallArgs(target.params, lv.args, env, `Operation '${name}'`, stmt, accept);
       return;
     }
     accept("error", diagMessage("loom.unresolved-call", { name, agg: agg.name }), {
@@ -1187,7 +1196,7 @@ export function checkCallStmt(
     }
     checkCallArgs(
       (memberNode as Operation | FunctionDecl).params,
-      lv.args.map((a) => a.value),
+      lv.args,
       env,
       `'${methodName}'`,
       lv,

@@ -21,9 +21,15 @@
 export interface Fixture {
   source: string;
   at: string;
+  /** Load the source as a project entry file (imports resolve against the
+   *  file system) instead of validating it in memory. */
+  project?: boolean;
 }
 
 export const fx = (source: string, at: string): Fixture => ({ source, at });
+
+/** A fixture that needs the file-system project loader. */
+export const projectFx = (source: string, at: string): Fixture => ({ source, at, project: true });
 
 export type SlotRow =
   | { declares: string }

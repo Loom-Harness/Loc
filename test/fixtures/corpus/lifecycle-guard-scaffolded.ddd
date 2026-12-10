@@ -64,6 +64,12 @@ system LifecycleGuardScaffolded {
 
       repository Shipments for Shipment { }
 
+      // Query-time projections: `scaffoldHandlers` reads them through
+      // `ListHeldShipments`, `GetShipmentTotals` and `ListShipmentsOver`.
+      projection HeldShipments { from Shipment where held == true }
+      projection ShipmentTotals { shipments: int  from Shipment as s  select shipments = count }
+      projection ShipmentsOver(min: int) { from Shipment where quantity >= min }
+
       event CrateReady { crate: Crate id }
       channel Lifecycle {
         carries: CrateReady
@@ -118,6 +124,13 @@ system LifecycleGuardScaffolded {
     api.shipments.restock(ship, { by: 3 })
     api.shipments.hold(ship, { })
     expect(api.shipments.getById(ship).held).toBe(true)
+
+    // ── The scaffolded query-time projection reads, routed where the derived ones were ──
+    expect(api.warehouse.listHeldShipments().count).toBe(1)
+    expect(api.warehouse.getShipmentTotals().shipments).toBe(1)
+    expect(api.warehouse.listShipmentsOver({ min: 3 }).count).toBe(1)
+    expect(api.warehouse.listShipmentsOver({ min: 4 }).count).toBe(0)
+
     expect(api.shipments.destroy(ship)).toThrow(403)
     expect(api.shipments.getById(ship).reference).toBe("SH-1")
 
@@ -130,6 +143,10 @@ system LifecycleGuardScaffolded {
     api.crates.release(crate, { })
     expect(api.crates.all().total).toBe(1)
     expect(api.shipments.all().total).toBe(2)
+
+    // ── The scaffolded instance reads, routed where the derived ones were ──
+    expect(api.warehouse.getReceivingInstance({ id: crate.id }).crateId).toBe(crate.id)
+    expect(api.warehouse.listReceivingInstances().count).toBe(1)
 
     // ── The scaffolded history read, routed where the derived one was ──────
     let trail = api.warehouse.getCrateHistory({ id: crate.id })

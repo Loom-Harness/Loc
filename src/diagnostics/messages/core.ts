@@ -25,6 +25,7 @@ export const segments = [
   "foreign",
   "published",
   "block",
+  "import",
 ] as const;
 
 export const messages = {
@@ -446,6 +447,8 @@ export const messages = {
   // path it considered — 14 lines for a mistyped design pack, over a hundred
   // in a member position.  Every alternation the author can hit is a CLOSED
   // SET, so the reply is the nearest legal spelling plus a sample of the set.
+  "loom.import-not-found": (p: { path: unknown; resolved: unknown }) =>
+    `import "${p.path}" names no file: nothing exists at ${p.resolved}.`,
   "loom.parse-error#unexpected-token": (p: {
     found: unknown;
     suggestion: unknown;

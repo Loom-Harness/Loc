@@ -74,7 +74,7 @@ import {
   seedFormSpec,
   withThemeFont,
 } from "./form-spec-ui.mjs";
-import { frameProbe } from "./frame-ui.mjs";
+import { claimsHeader, frameProbe, navGateProbe } from "./frame-ui.mjs";
 import { judgeMoneyCompare, MONEY_COMPARE_ROUTE } from "./money-compare-ui.mjs";
 import { judgeSortOrder, SORT_ORDER_ROUTE } from "./sort-order-ui.mjs";
 import { judgeStringUnits, STRING_UNITS_ROUTE } from "./string-units-ui.mjs";
@@ -276,16 +276,24 @@ const STATIC_TEXT_PROBES = {
 /** `textProbe: "frame"` — the frame's landmarks, active link and not-found
  *  region on the built app (`frame-ui.mjs`). */
 async function frameUiProbe(origin) {
-  const name = "frame probe: landmarks, the current menu link and the not-found region";
+  const name = "frame probe: landmarks, the current menu link, the not-found region and gated menu links";
   execFileSync(npx, ["playwright", "install", "--with-deps", "chromium"], { cwd: HERE, stdio: "pipe" });
   const { chromium } = await import("playwright");
   const browser = await chromium.launch({ ...chromiumLaunchOptions(chromium.executablePath()) });
   const why = [];
   try {
-    const page = await browser.newPage();
     const errors = [];
-    page.on("pageerror", (e) => errors.push(`pageerror: ${e.message}`));
+    const open = async (principal) => {
+      const context = await browser.newContext({ extraHTTPHeaders: claimsHeader(principal) });
+      const page = await context.newPage();
+      page.on("pageerror", (e) => errors.push(`pageerror: ${e.message}`));
+      return page;
+    };
+    // The frame checks run as an admin, who passes every gate.
+    const page = await open({ id: "u-admin", role: "admin" });
     why.push(...(await frameProbe(page, origin)));
+    await page.context().close().catch(() => {});
+    why.push(...(await navGateProbe(open, origin)));
     if (errors.length) why.push(errors.slice(0, 3).join(" | "));
   } finally {
     await browser.close().catch(() => {});

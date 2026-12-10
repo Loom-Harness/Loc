@@ -1447,7 +1447,7 @@ function tailBindType(stmt: WorkflowStmtIR): TypeIR | undefined {
           }
         : { kind: "entity", name: stmt.workflowName, declKind: "workflow" };
     case "projection-let":
-      return stmt.read.op === "all"
+      return stmt.read.op === "all" && !stmt.single
         ? {
             kind: "array",
             element: { kind: "entity", name: stmt.projectionName, declKind: "projection" },

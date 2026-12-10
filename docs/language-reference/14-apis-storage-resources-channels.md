@@ -175,7 +175,14 @@ The route is refused when:
 - a path placeholder names no field of the record (`loom.route-send-placeholder`);
 - no handler, or more than one, takes the record (`loom.route-send-handler`).
 
-A record a workflow `create` catches cannot be routed this way yet (`loom.route-send-workflow-unsupported`).
+A workflow whose `create` takes its parameters positionally catches an implicit `Start<W>` record built from them. A route sends it at the workflow's command route path, which the workflow's command route answers; `scaffoldApi` writes it for every such workflow:
+
+```ddd
+workflow Ship { orderId: Order id  create(orderId: Order id) { orderId := orderId } }
+route POST "/workflows/ship" send Ordering.StartShip
+```
+
+Any other route to a record a workflow `create` catches is refused (`loom.route-send-workflow-unsupported`).
 
 An optional **binding block** after the record takes named fields from elsewhere in the request, so the record stays free of HTTP: `send Hooks.ReceiveHook { payload: raw body, signature: header "X-Signature" }`. Each named field must be on the record, and at most one takes `raw body` (`loom.route-send-binding`). Binding the raw body needs the `bytes` type, so a route that uses the block is refused for now (`loom.route-send-binding-unsupported`).
 

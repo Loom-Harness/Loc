@@ -18,15 +18,61 @@
 //       read (no instance wire shape).
 //   loom.projection-read-placement — `P.all()` / `P.get(k)` outside a
 //       queryHandler `let`.
-//   loom.projection-read-unsupported — a query-time projection read in a body.
+//   loom.projection-read-shape — a body read that does not fit the projection
+//       it names (a key on a query-time one, the wrong arity or shape).
 // ---------------------------------------------------------------------------
 
 import { diagMessage } from "../../../diagnostics/messages.js";
-import type { BoundedContextIR, WorkflowStmtIR } from "../../types/loom-ir.js";
-import { isMaterializedProjection } from "../../types/loom-ir.js";
+import type {
+  BoundedContextIR,
+  ProjectionIR,
+  TypeIR,
+  WorkflowStmtIR,
+} from "../../types/loom-ir.js";
+import {
+  isMaterializedProjection,
+  isQueryTimeProjection,
+  isSingletonProjection,
+} from "../../types/loom-ir.js";
 import { forEachContextExpr } from "../../util/model-exprs.js";
+import { projectionReadShape } from "../../util/projection-read.js";
 import { walkWorkflowStmtsDeep } from "../../util/walk.js";
 import type { LoomDiagnostic } from "./diagnostic.js";
+
+/** Why a body read does not fit the projection it names, or undefined when it
+ *  does.  A folded projection is read by `all()` / `get(key)`; a query-time one
+ *  by `all()` when it answers rows and `get()` when it answers one aggregate
+ *  row, with its declared parameters passed as `P(args)`. */
+function projectionReadMisfit(
+  p: ProjectionIR,
+  s: Extract<WorkflowStmtIR, { kind: "projection-let" }>,
+): string | undefined {
+  if (isMaterializedProjection(p)) {
+    return s.args !== undefined || s.single
+      ? "a folded projection is read with `all()` or `get(key)`"
+      : undefined;
+  }
+  if (!isQueryTimeProjection(p) || !isSingletonProjection(p))
+    return "only an unkeyed query-time projection is read in a body";
+  if (s.read.op === "one")
+    return "a query-time projection has no key; read it with `all()` or `get()`";
+  const declared = p.params?.length ?? 0;
+  const passed = s.args?.length ?? 0;
+  if (declared !== passed)
+    return declared === 0
+      ? "it declares no parameters"
+      : `it declares ${declared} parameter${declared === 1 ? "" : "s"}, so read it as \`${p.name}(…).${s.single ? "get" : "all"}()\``;
+  const carried = (t: TypeIR): boolean =>
+    t.kind === "id" ||
+    (t.kind === "primitive" && ["string", "int", "long", "bool"].includes(t.name));
+  const unread = p.params?.find((q) => !carried(q.type));
+  if (unread)
+    return `its parameter '${unread.name}' is not a string, int, long, bool or id, which a body read passes as it is`;
+  const shape = projectionReadShape(p);
+  if (shape === "one" && !s.single) return "it answers one row; read it with `get()`";
+  if (shape === "many" && s.single) return "it answers rows; read them with `all()`";
+  return undefined;
+}
 
 export function validateHistoryReads(ctx: BoundedContextIR, diags: LoomDiagnostic[]): void {
   const misplaced = (where: string, origin: LoomDiagnostic["origin"]) =>
@@ -102,13 +148,15 @@ export function validateHistoryReads(ctx: BoundedContextIR, diags: LoomDiagnosti
     each(h.statements, (s) => {
       if (s.kind !== "projection-let") return;
       const p = (ctx.projections ?? []).find((x) => x.name === s.projectionName);
-      if (p && isMaterializedProjection(p)) return;
+      const reason = p ? projectionReadMisfit(p, s) : undefined;
+      if (!reason) return;
       diags.push({
         severity: "error",
-        code: "loom.projection-read-unsupported",
-        message: diagMessage("loom.projection-read-unsupported", {
+        code: "loom.projection-read-shape",
+        message: diagMessage("loom.projection-read-shape", {
           handler: h.name,
           projection: s.projectionName,
+          reason,
         }),
         source: `${ctx.name}/${h.name}`,
         origin: s.origin ?? ctx.origin,

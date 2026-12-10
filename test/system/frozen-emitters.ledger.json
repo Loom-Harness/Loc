@@ -12,7 +12,7 @@
   },
   {
     "kind": "flow-through",
-    "why": "#5380 (declared freeze exception): one database per deployable and migration chains per context and per deployable — the one-migrator-per-database branches go, migration files move to per-chain names, compose wires one database per backend; proven by each backend's migration-evolution leg",
+    "why": "#5380 (declared freeze exception): one database per deployable and migration chains per context and per deployable \u2014 the one-migrator-per-database branches go, migration files move to per-chain names, compose wires one database per backend; proven by each backend's migration-evolution leg",
     "reviewUntil": "2027-01-01",
     "files": {
       "src/generator/elixir/index.ts": "72159fe5710e11f7d45ad864d5c716f642998d95abeb752a040134b00112077e",
@@ -377,10 +377,10 @@
   },
   {
     "kind": "flow-through",
-    "why": "row 726 layout exception: the .NET host registers Mediator without an assembly list, so its own handlers are scanned (context-first layout, #5377)",
-    "reviewUntil": "2027-01-08",
+    "why": "row 726 layout exception: pin Microsoft.Bcl.Cryptography 10.0.16 in the OIDC csproj refs (GHSA-jhxf-6qff-p2jg, NU1903)",
+    "reviewUntil": "2027-01-09",
     "files": {
-      "src/generator/dotnet/emit/program.ts": "0a38aba825ee89d136e7addc6f1a428dc04814aaff3a241a55ae6c450e25fc8b"
+      "src/generator/dotnet/emit/program.ts": "e12f56e127eeed5b6d9085b33f937df56222edf3e695633e2344233847d375af"
     }
   }
 ]

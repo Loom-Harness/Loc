@@ -136,6 +136,13 @@ export type WorkflowStmtIR = (
       projectionName: string;
       /** `all` reads every row; `one` reads the row keyed by `key`. */
       read: { op: "all" } | { op: "one"; key: ExprIR };
+      /** The arguments of a parameterised query-time projection
+       *  (`Cheap(5).all()`), in declared order; absent for a projection with
+       *  no parameters. */
+      args?: ExprIR[];
+      /** `P.get()` / `P(args).get()` — the one row of a whole-table
+       *  aggregation, read with `op: "all"` and bound as a single row. */
+      single?: true;
     }
   | ({
       // `let xs = Repo.all(<Retrieval>(args), page?)` — bind the named
