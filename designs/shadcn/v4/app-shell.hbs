@@ -199,6 +199,16 @@ function AppShellLayout() {
 }
 {{/if}}
 
+{{#each subframeLayouts}}
+// Sub-frame '{{key}}' — an area's `subframe:`, inside the frame its pages inherit.
+function {{name}}() {
+{{#if usesNavigate}}  const navigate = useNavigate();
+{{/if}}  return (
+    {{{jsx}}}
+  );
+}
+
+{{/each}}
 {{#each namedLayouts}}
 // Named layout '{{name}}' — declared via `layout {{name}} { … }` in
 // the .ddd source.  Pages with `layout: {{name}}` route through
@@ -229,12 +239,12 @@ function {{name}}Layout() {
 {{/if}}    <React.Suspense fallback={<RouteLoading />}>
     <Routes>
 {{#each outOfShellRoutes}}      <Route path="{{path}}" element={{expr elementJsx}} />
-{{/each}}{{#each namedLayouts}}      <Route element={<{{name}}Layout />}>
+{{/each}}{{{outOfShellSubframesJsx}}}{{#each namedLayouts}}      <Route element={<{{name}}Layout />}>
 {{#each routes}}        <Route path="{{path}}" element={{expr elementJsx}} />
-{{/each}}      </Route>
+{{/each}}{{{subframesJsx}}}      </Route>
 {{/each}}      <Route element={<AppShellLayout />}>
 {{#each routes}}        <Route path="{{path}}" element={{expr elementJsx}} />
-{{/each}}        <Route path="*" element={ {{#if uiFrameNotFoundJsx}}<>{{{uiFrameNotFoundJsx}}}</>{{else}}<NotFound />{{/if}} } />
+{{/each}}{{{shellSubframesJsx}}}        <Route path="*" element={ {{#if uiFrameNotFoundJsx}}<>{{{uiFrameNotFoundJsx}}}</>{{else}}<NotFound />{{/if}} } />
       </Route>
     </Routes>
     </React.Suspense>

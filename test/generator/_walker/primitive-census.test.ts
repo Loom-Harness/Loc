@@ -122,6 +122,11 @@ const PROBES: Readonly<Record<string, Probe>> = {
     body: `Text { "frameBody" }`,
     witness: "frameFooter",
   },
+  Subframe: {
+    uiMembers: `area SubArea { subframe: Subframe { top: Text { "subframeTop" } } }`,
+    body: `Text { "subframeBody" }`,
+    witness: "subframeTop",
+  },
   Nav: { body: `Nav { label: "navAria", Text { "navChild" } }`, witness: "navChild" },
   NavSection: {
     body: `Nav { NavSection { "NavSectionHead", Text { "sectionChild" } } }`,
@@ -280,6 +285,11 @@ const REFUSED: Readonly<
   // nothing to render it with (`noUncheckedEmit`): the refusal is the whole
   // contract there.
   Frame: { cells: FROZEN_CELLS, code: "loom.target-frozen-unsupported", noUncheckedEmit: true },
+  Subframe: {
+    cells: FROZEN_CELLS,
+    code: "loom.target-frozen-unsupported",
+    noUncheckedEmit: true,
+  },
   Nav: { cells: FROZEN_CELLS, code: "loom.target-frozen-unsupported", noUncheckedEmit: true },
   NavSection: {
     cells: FROZEN_CELLS,
@@ -414,7 +424,7 @@ function pageSource(files: ReadonlyMap<string, string>, cell: Cell, primitive: s
 }
 
 /** Primitives whose markup some targets hoist into a separate child file. */
-const HOISTED: ReadonlySet<string> = new Set(["DataGrid", "Frame"]);
+const HOISTED: ReadonlySet<string> = new Set(["DataGrid", "Frame", "Subframe"]);
 
 /** The cell's whole app tree minus catalogs and generated tests — where a
  *  hoisted child's content is looked for.  (Feliz's `App.fs` is kept: its

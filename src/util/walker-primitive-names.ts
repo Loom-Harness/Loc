@@ -63,6 +63,7 @@ export const WALKER_LAYOUT_PRIMITIVES: ReadonlySet<string> = new Set([
   "Avatar",
   "Dropdown",
   "Frame",
+  "Subframe",
   "Nav",
   "NavSection",
   "NavLink",
@@ -229,6 +230,7 @@ export const WALKER_PRIMITIVE_SLOTS: ReadonlyMap<string, WalkerPrimitiveSlots> =
   // `Frame` is configured through named regions only; `NavLink` takes the one
   // typed page link (lowered to its route).
   ["Frame", { max: 0 }],
+  ["Subframe", { max: 0 }],
   ["NavLink", { max: 1, slots: "page link" }],
   ["Skeleton", { max: 0 }],
   ["Slot", { max: 0 }],
