@@ -203,13 +203,16 @@ export class DddScopeProvider extends DefaultScopeProvider {
       return this.createScopeForNodes(userBlock.fields);
     }
     // `channelSource cs { for: Lifecycle, … }` — the `for:` channel resolves to
-    // any channel declared anywhere in the enclosing system.  Channels are
-    // context members and never exported globally, and a channelSource is
-    // system-scope infrastructure that may bind a channel of any context.
+    // a channel of any context in the workspace.  Channels are context members
+    // and never exported globally, and a channelSource is system-scope
+    // infrastructure that may bind a channel of any context — including one
+    // declared in another file of the same system.
     if (context.container.$type === "ChannelSource" && context.property === "channel") {
-      const system = AstUtils.getContainerOfType(context.container, isSystem);
-      if (!system) return EMPTY_SCOPE;
-      return this.createScopeForNodes(AstUtils.streamAllContents(system).filter(isChannel));
+      const channels = Array.from(this.indexManager.allElements("BoundedContext")).flatMap((d) => {
+        const ctx = this.nodeOf(d);
+        return ctx && isBoundedContext(ctx) ? ctx.members.filter(isChannel) : [];
+      });
+      return this.createScopeForNodes(channels);
     }
     // `timerSource sweep { for: SweepTick, … }` — the `for:` event resolves to
     // any event declared anywhere in the enclosing system.  Events are not

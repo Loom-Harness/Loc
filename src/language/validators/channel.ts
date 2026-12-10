@@ -30,7 +30,7 @@ import {
   CHANNEL_TRANSPORT_TYPES,
   SHIPPED_COMBOS,
 } from "../../util/channels.js";
-import { type Channel, isChannel, isChannelSource, type Model } from "../generated/ast.js";
+import { isChannel, isChannelSource, type Model } from "../generated/ast.js";
 import { modelContents } from "./model-contents.js";
 
 export function checkChannels(model: Model, accept: ValidationAcceptor): void {
