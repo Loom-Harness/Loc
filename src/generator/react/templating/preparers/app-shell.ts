@@ -159,6 +159,8 @@ export function prepareAppShellVM(
     /** An area's `frame:` markup: the layout renders it in place of the
      *  header/sidebar/footer slots. */
     frameJsx?: string;
+    /** The route tree of the area's sub-frames, mounted inside the layout route. */
+    subframesJsx?: string;
   }>,
   /** step 2: extra imports the named-layout JSX needs.
    *  Already deduped by the layouts-emitter; the preparer appends
@@ -213,6 +215,9 @@ export function prepareAppShellVM(
    *  locale store so every `t()` / formatter call beneath it re-renders on a
    *  switch.  False ⇒ neither token is set and the shell is byte-identical. */
   localeSwitchable: boolean = false,
+  /** Pages mounted inside an area's `subframe:` layout routes: the route tree is
+   *  pre-rendered (`subframeRoutesJsx`), the shell only imports their modules. */
+  subframedRoutes: readonly ExtraPageRoute[] = [],
 ): AppShellVM {
   /** Where the page filling `slot` actually landed, else the conventional
    *  path. */
@@ -352,6 +357,7 @@ export function prepareAppShellVM(
     footerJsx: nl.footerJsx,
     usesNavigate: nl.usesNavigate,
     frameJsx: nl.frameJsx,
+    subframesJsx: nl.subframesJsx ?? "",
     routes: nl.routes.map((r) => ({
       path: r.route,
       elementJsx: `<${r.componentName} />`,
@@ -362,6 +368,7 @@ export function prepareAppShellVM(
       lazyPage(route.componentName, route.importFrom);
     }
   }
+  for (const route of subframedRoutes) lazyPage(route.componentName, route.importFrom);
   for (const imp of layoutImports ?? []) imports.push(imp);
 
   // Nav labels carry their catalog key from the menu emitter; `withNavLabelTokens`

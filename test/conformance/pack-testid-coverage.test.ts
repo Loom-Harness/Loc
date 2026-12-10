@@ -59,6 +59,8 @@ const TSX_EXEMPT = new Set<string>([
   // owns the testids of the elements it renders (`nav-burger`, `frame-nav`),
   // and the template itself emits no DOM node.
   "primitive-frame",
+  // Likewise: the `Subframe` component owns `subframe-side` / `subframe-top`.
+  "primitive-subframe",
 ]);
 
 interface PackUnderTest {

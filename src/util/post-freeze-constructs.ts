@@ -95,9 +95,10 @@ export type PostFreezeConstruct =
    *  aggregate: each entry's actor is resolved when the trail is read, from the
    *  viewed tenant's memberships (`src/ir/plan/history-actor.ts`). */
   | "read:historyActors@context"
-  /** A `frame:` on a ui or an area, or the `Frame` / `Nav` / `NavSection` /
-   *  `NavLink` primitives in its markup or a page or component body: the frame
-   *  around every routed page and its menus (`src/ir/plan/page-frame.ts`). */
+  /** A `frame:` on a ui or an area, a `subframe:` on an area, or the `Frame` /
+   *  `Subframe` / `Nav` / `NavSection` / `NavLink` primitives in their markup or
+   *  a page or component body: the frame around every routed page, the sub-frame
+   *  inside it, and their menus (`src/ir/plan/page-frame.ts`). */
   | "markup:frame@ui";
 
 /** Every post-freeze construct, in a stable order. */
@@ -128,10 +129,17 @@ export const POST_FREEZE_CONSTRUCTS: readonly PostFreezeConstruct[] = [
  *  packs only. */
 export const POST_FREEZE_PRIMITIVES: readonly string[] = [
   "primitive-frame",
+  "primitive-subframe",
   "primitive-nav",
   "primitive-nav-section",
   "primitive-nav-link",
 ];
 
 /** The primitives of a frame and its menus (`markup:frame@ui`). */
-export const FRAME_PRIMITIVES: readonly string[] = ["Frame", "Nav", "NavSection", "NavLink"];
+export const FRAME_PRIMITIVES: readonly string[] = [
+  "Frame",
+  "Subframe",
+  "Nav",
+  "NavSection",
+  "NavLink",
+];

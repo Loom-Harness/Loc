@@ -3,6 +3,7 @@
 //
 //   frame: Frame { banner: { start: …, center?: …, end?: … },
 //                  nav?: …, aside?: …, footer?: …, loading?: …, notFound?: … }
+//   subframe: Subframe { side?: …, top?: …, loading?: … }   (an area's, inside its frame)
 //   Nav { label?: "…", <NavSection | NavLink>… }
 //   NavSection { "Label", <NavLink>… }
 //   NavLink { Page(), label?: "…" }
@@ -14,8 +15,10 @@
 // lowering from the typed page link) and its active rule — a prefix match, an
 // exact match for `/`.  The pack decides only the markup.  `notFound:` is the
 // frame's not-found route, which the generator mounts beside the page routes.
-// `Frame` renders only as a `frame:` value (`loom.frame-misplaced`), so its
-// markup always lands in the app shell.
+// `Frame` renders only as a `frame:` value and `Subframe` only as a `subframe:`
+// value (`loom.frame-misplaced`), so their markup always lands in the app shell.
+// A sub-frame owns no landmark: the frame's `<main>` holds it, and its routed
+// page fills the region beside the `side` column.
 // ---------------------------------------------------------------------------
 
 import type { ExprIR } from "../../../ir/types/loom-ir.js";
@@ -60,6 +63,26 @@ export function emitFrame(
     hasLoading: regions.loading !== "",
     skipLabel: localizedShellChromeValue(ctx, "skipToContent"),
     toggleNavLabel: localizedShellChromeValue(ctx, "toggleNavigation"),
+    indent: "  ".repeat(depth + 1),
+    closeIndent: "  ".repeat(depth),
+  });
+}
+
+export function emitSubframe(
+  call: ExprIR & { kind: "call" },
+  ctx: WalkContext,
+  depth: number,
+): string {
+  const regions = {
+    side: region(namedArgValue(call, "side"), ctx, depth),
+    top: region(namedArgValue(call, "top"), ctx, depth),
+    loading: region(namedArgValue(call, "loading"), ctx, depth),
+  };
+  return renderPrimitive(ctx, "primitive-subframe", {
+    ...regions,
+    hasSide: regions.side !== "",
+    hasTop: regions.top !== "",
+    hasLoading: regions.loading !== "",
     indent: "  ".repeat(depth + 1),
     closeIndent: "  ".repeat(depth),
   });

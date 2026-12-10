@@ -42,6 +42,30 @@ export interface TierSummary {
   readonly binding: boolean;
 }
 
+/** One principal `ddd conform --suite` minted a token for. */
+export interface SuitePrincipal {
+  /** The claims as the model's `as { … }` clause declares them, or `null` for
+   *  the identity of a block with no clause. */
+  readonly declared: Readonly<Record<string, string | readonly string[]>> | null;
+  /** The claims the token carries, by `user` field. */
+  readonly claims: Readonly<Record<string, unknown>>;
+}
+
+export interface SuiteTest {
+  readonly name: string;
+  readonly verdict: "pass" | "fail" | "skip";
+  readonly message?: string;
+}
+
+/** The model's `test e2e` suite, run against the server with the minted tokens. */
+export interface SuiteReport {
+  readonly dir: string;
+  readonly principals: readonly SuitePrincipal[];
+  readonly tests: readonly SuiteTest[];
+  /** The suite could not be run or read (no results), which fails the gate. */
+  readonly error?: string;
+}
+
 export interface GateReport {
   readonly deployable: string;
   readonly verdict: "pass" | "fail";
@@ -55,6 +79,15 @@ export interface GateReport {
   /** Convention findings, reported only. */
   readonly conventions: readonly string[];
   readonly notProbed: readonly NotProbed[];
+  /** The model's own `test e2e` suite, when `--suite` ran it. */
+  readonly suite?: SuiteReport;
+}
+
+/** `report` with the suite's results folded in: a failed test or a suite that
+ *  could not run fails the gate. */
+export function withSuite(report: GateReport, suite: SuiteReport): GateReport {
+  const failed = suite.error !== undefined || suite.tests.some((t) => t.verdict === "fail");
+  return { ...report, suite, verdict: failed ? "fail" : report.verdict };
 }
 
 export interface GateArgs {
@@ -172,6 +205,21 @@ export function renderGateReport(r: GateReport): string {
   for (const c of r.conventions) lines.push(`note convention ${c}`);
   for (const n of r.notProbed)
     lines.push(`not probed ${n.entry}: ${n.rule.statement} — ${n.reason}`);
+  if (r.suite) {
+    const s = r.suite;
+    for (const t of s.tests.filter((x) => x.verdict === "fail")) {
+      lines.push(`FAIL suite ${t.name}${t.message ? ` — ${t.message}` : ""}`);
+    }
+    if (s.error) lines.push(`FAIL suite ${s.dir}: ${s.error}`);
+    lines.push(
+      `suite ${s.dir}: ${s.tests.filter((x) => x.verdict === "pass").length}/${s.tests.length} test(s) passed, ${s.principals.length} principal(s) minted`,
+    );
+    for (const p of s.principals) {
+      lines.push(
+        `  minted ${p.declared === null ? "(no clause)" : JSON.stringify(p.declared)} → ${JSON.stringify(p.claims)}`,
+      );
+    }
+  }
   const t = r.tiers;
   lines.push(
     "",

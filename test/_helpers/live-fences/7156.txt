@@ -1,0 +1,1 @@
+`storage bus { instance: anything }` is accepted and never read

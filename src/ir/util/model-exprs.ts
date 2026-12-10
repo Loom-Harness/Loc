@@ -271,6 +271,7 @@ export const SITES = {
     "StoreIR.actions",
     "StoreIR.state",
     "SubdomainIR.contexts",
+    "SubframeIR.markup",
     "SystemIR.e2eTests",
     "SystemIR.layouts",
     "SystemIR.subdomains",
@@ -287,6 +288,7 @@ export const SITES = {
     "UiIR.notifications",
     "UiIR.pages",
     "UiIR.stores",
+    "UiIR.subframes",
     "UiNotificationIR.toasts",
     "UserIR.fields",
     "ValueObjectIR.derived",
@@ -646,6 +648,7 @@ function visitUi(u: UiIR, src: string, outer: ExprVisitor) {
   for (const st of u.stores) visitStore(st, s, v);
   visitMenuBlock(u.menu, s, v);
   for (const f of u.frames ?? []) expr(f.markup, `${s}/frame`, "FrameIR.markup", v);
+  for (const f of u.subframes ?? []) expr(f.markup, `${s}/subframe`, "SubframeIR.markup", v);
   for (const f of u.functions ?? [])
     visitParams(f.params, `${s}/${f.name}`, "UiFunctionIR.params", v);
   for (const n of u.notifications ?? []) {

@@ -11,24 +11,18 @@
 //     `guid` or `<Agg> id` claim (a UUID for the latter two), a list of
 //     strings for a `string[]` claim.  Other claim types are not settable.
 //
-// A `test e2e` principal additionally travels as the dev-stub
-// `x-dev-claims` header, so it is refused where that header cannot carry
-// it: under `auth { oidc }` (the running backend verifies tokens, not the
-// header), on a `ui` (Playwright) block (the browser session is signed in
-// once, not per block), and for a claim the dev stub does not decode
-// (`devClaimKind` — `string` / `string[]`, optional or not).
+// A `test e2e` principal on a dev-stub system travels as the `x-dev-claims`
+// header, so it is refused for a claim the dev stub does not decode
+// (`devClaimKind` — `string` / `string[]`, optional or not).  Under
+// `auth { oidc }` it is a token `ddd conform --suite` mints for exactly those
+// claims, so no header limits it.  A `ui` (Playwright) block is refused: the
+// browser session is signed in once, not per block.
 // -------------------------------------------------------------------------
 
 import { diagMessage } from "../../../diagnostics/messages.js";
 import { devClaimKind } from "../../../util/dev-claims.js";
-import type {
-  FieldIR,
-  LoomModel,
-  SystemIR,
-  TestPrincipalIR,
-  TestStmtIR,
-  UserIR,
-} from "../../types/loom-ir.js";
+import { e2ePrincipalsOfTest } from "../../plan/test-principal.js";
+import type { FieldIR, LoomModel, SystemIR, TestPrincipalIR, UserIR } from "../../types/loom-ir.js";
 import { allContexts } from "../../types/loom-ir.js";
 import type { LoomDiagnostic } from "./diagnostic.js";
 
@@ -121,7 +115,7 @@ export function validateTestPrincipals(loom: LoomModel, diags: LoomDiagnostic[])
   }
   for (const c of allContexts(loom)) {
     for (const t of c.tests) {
-      for (const p of principalsOf(t)) {
+      for (const p of e2ePrincipalsOfTest(t)) {
         checkClaims(p, userOf.get(c.name), `${c.name}/${t.name}`, diags, false);
       }
     }
@@ -129,21 +123,11 @@ export function validateTestPrincipals(loom: LoomModel, diags: LoomDiagnostic[])
   for (const sys of loom.systems) validateE2EPrincipals(sys, diags);
 }
 
-/** A test's head clause, then every `as { … }` body line, in source order. */
-function principalsOf(t: {
-  principal?: TestPrincipalIR;
-  statements: readonly TestStmtIR[];
-}): TestPrincipalIR[] {
-  const out: TestPrincipalIR[] = t.principal ? [t.principal] : [];
-  for (const s of t.statements) if (s.kind === "principal") out.push(s.principal);
-  return out;
-}
-
 function validateE2EPrincipals(sys: SystemIR, diags: LoomDiagnostic[]): void {
   // A fullstack block lowers once per kind; report each block once.
   const seen = new Set<string>();
   for (const t of sys.e2eTests) {
-    const principals = principalsOf(t);
+    const principals = e2ePrincipalsOfTest(t);
     const first = principals[0];
     if (!first) continue;
     const source = `${sys.name}/${t.name}`;
@@ -159,16 +143,8 @@ function validateE2EPrincipals(sys: SystemIR, diags: LoomDiagnostic[]): void {
     }
     if (seen.has(source)) continue;
     seen.add(source);
-    if (sys.auth) {
-      diags.push({
-        severity: "error",
-        code: "loom.e2e-principal-oidc",
-        source,
-        origin: first.origin,
-        message: diagMessage("loom.e2e-principal-oidc", { test: t.name }),
-      });
-      continue;
-    }
-    for (const p of principals) checkClaims(p, sys.user, source, diags, true);
+    // Under sign-in the claims travel in a minted token, not the dev-stub
+    // header, so the header's claim kinds do not limit them.
+    for (const p of principals) checkClaims(p, sys.user, source, diags, !sys.auth);
   }
 }
