@@ -47,6 +47,7 @@ import {
   workflowInstanceRouteStatuses,
 } from "../ir/plan/read-route-status.js";
 import { contextOperations, routedPolymorphicRead } from "../ir/plan/repo-polymorphic.js";
+import { routedRequestSlot } from "../ir/plan/request-slot.js";
 import { resolveRoute } from "../ir/plan/route-handler.js";
 import { commandCreateReturnsSelf } from "../ir/plan/workflow-result.js";
 import { workflowRouteErrorStatuses } from "../ir/plan/workflow-route-status.js";
@@ -651,6 +652,7 @@ function explicitRoutes(
   sys: SystemIR,
   d: DeployableIR,
   contexts: readonly EnrichedBoundedContextIR[],
+  reqName: ReturnType<typeof requestComponentNamer>,
   doc: Document,
 ): void {
   for (const api of apisServedBy(d, sys.apis)) {
@@ -681,7 +683,37 @@ function explicitRoutes(
       const operation: Schema = { tags: [api.name], operationId: camelId(opHandler(h.name)) };
       if (parameters.length > 0) operation.parameters = parameters;
       const body = paged ? [] : slots.filter((s) => s.source === "body");
-      if (body.length > 0) {
+      const request = paged ? undefined : routedRequestSlot(ctx, route, h);
+      if (request && body.length > 0) {
+        // The route carries the derived request: it names that component, so a
+        // field added to the request is one change to one schema.
+        const { slot } = request;
+        const name = reqName(
+          slot.kind === "create"
+            ? { kind: "create", aggregate: slot.aggregate.name }
+            : {
+                kind: "operation",
+                aggregate: slot.aggregate.name,
+                operation: slot.operation!.name,
+              },
+        );
+        if (!doc.schemas.has(name)) {
+          const required =
+            slot.kind === "create"
+              ? new Set(createRequestRequiredNames(ctx.payloads, slot.aggregate))
+              : request.patched
+                ? new Set<string>()
+                : new Set(body.filter((b) => b.type.kind !== "optional").map((b) => b.name));
+          doc.schemas.set(
+            name,
+            objectSchema(body, (n) => required.has(n), "request", doc.used),
+          );
+        }
+        operation.requestBody = {
+          required: !commandBodyOptional(body),
+          content: json(ref(name)),
+        };
+      } else if (body.length > 0) {
         operation.requestBody = {
           required: true,
           content: json(
@@ -1119,7 +1151,7 @@ function renderOpenApi(
   };
   const reqName = requestComponentNamer(merged);
   for (const ctx of contexts) aggregateOperations(ctx, reqName, doc);
-  explicitRoutes(sys, d, contexts, doc);
+  explicitRoutes(sys, d, contexts, reqName, doc);
   for (const ctx of contexts) workflowRoutes(ctx, reqName, doc);
   for (const ctx of contexts) projectionRoutes(ctx, doc);
   for (const ctx of contexts) historyRoutes(ctx, doc);
