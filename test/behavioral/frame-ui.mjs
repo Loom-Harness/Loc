@@ -67,6 +67,49 @@ export async function frameProbe(page, origin) {
     if (v !== "page") throw new Error(`aria-current=${v}`);
   });
 
+  // An area's sub-frame sits inside the ui's frame: its side menu and top bar
+  // wrap the page, and only the pages of its area (and below) get them.
+  await page.goto(`${origin}/settings/profile`);
+  await check("a sub-frame renders its side menu and top bar around the page", async () => {
+    await expectText(page.getByRole("main"), "profile-body");
+    await expectText(page.getByTestId("subframe-top"), "settings-top");
+    await expectText(page.getByRole("navigation", { name: "Settings sections" }), "Team");
+  });
+  await check("the ui's frame still wraps the sub-framed page", async () => {
+    await expectText(page.getByRole("banner"), "banner-end");
+    await expectText(page.getByRole("contentinfo"), "frame-footer");
+    await expectText(page.getByRole("navigation", { name: "Primary navigation" }), "Reports");
+  });
+  await check("the sub-frame adds no second main landmark", async () => {
+    const mains = await page.getByRole("main").count();
+    if (mains !== 1) throw new Error(`${mains} main landmarks`);
+  });
+  await check("the sub-frame stays mounted across a sibling page", async () => {
+    await page.evaluate(() => {
+      document.querySelector('[data-testid="subframe-top"]')?.setAttribute("data-probe-mark", "kept");
+    });
+    await page.getByRole("link", { name: "Team", exact: true }).click();
+    await page.waitForURL(`${origin}/settings/team`);
+    await expectText(page.getByRole("main"), "team-body");
+    const mark = await page.getByTestId("subframe-top").getAttribute("data-probe-mark");
+    if (mark !== "kept") throw new Error("the sub-frame was re-created");
+  });
+  await page.goto(`${origin}/settings/advanced/flags`);
+  await check("a nested area's sub-frame stacks inside its parent's", async () => {
+    await expectText(page.getByRole("main"), "flags-body");
+    await expectText(page.getByRole("navigation", { name: "Settings sections" }), "Profile");
+    const tops = await page.getByTestId("subframe-top").allInnerTexts();
+    if (tops.length !== 2 || !tops[0].includes("settings-top") || !tops[1].includes("advanced-top")) {
+      throw new Error(`sub-frame top bars: ${JSON.stringify(tops)}`);
+    }
+  });
+  await page.goto(`${origin}/reports/revenue`);
+  await check("a page outside the area has no sub-frame", async () => {
+    await expectText(page.getByRole("main"), "revenue-body");
+    const n = await page.getByTestId("subframe-top").count();
+    if (n !== 0) throw new Error(`${n} sub-frame top bar(s) outside the area`);
+  });
+
   await page.goto(`${origin}/admin/users`);
   await check("an area frame replaces the ui frame", async () => {
     await expectText(page.getByRole("banner"), "Admin console");

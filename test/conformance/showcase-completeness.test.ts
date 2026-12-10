@@ -80,6 +80,7 @@ const ALLOWLIST = new Set<string>([
   // them.  Covered by `test/language/validation/frame.test.ts` and the
   // `frame-ui` behavioral fixture.
   "FrameClause",
+  "SubframeClause",
   // A workflow `send` / `step` (D-WORKFLOW-STEPS) is exercised on every
   // backend by the corpus fixture workflow-send-steps.ddd and its wire golden;
   // the language half by test/ir/workflow-send.test.ts and the firing census.
@@ -312,6 +313,7 @@ const SHOWCASE_EXCLUDED_PRIMITIVES: ReadonlySet<string> = new Set([
   // `test/language/validation/frame.test.ts` and the `frame-ui` behavioral
   // fixture.
   "Frame",
+  "Subframe",
   "Nav",
   "NavSection",
   "NavLink",
