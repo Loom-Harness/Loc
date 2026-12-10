@@ -9,12 +9,15 @@
 //
 // The slots an explicit `route` occupies yield the derived route on them, so a
 // deployable that serves an api also yields the slots of the routes IT mounts —
-// the routes of an api another deployable serves are not its own.
+// the routes of an api another deployable serves are not its own.  A route
+// sending a workflow's implicit `Start<W>` at `POST /workflows/<w>` occupies
+// no slot: the workflow's command route answers it (`startedWorkflow`).
 
-import type { AggregateIR, ApiIR, DeployableIR } from "../types/loom-ir.js";
+import type { AggregateIR, ApiIR, BoundedContextIR, DeployableIR } from "../types/loom-ir.js";
 import { apiSubdomains } from "../util/api-scope.js";
 import { explicitRouteSlot, routeSlot } from "../util/api-surface.js";
 import { apisServedBy } from "../util/routed-handler.js";
+import { routeContext, startedWorkflow } from "./route-handler.js";
 
 interface SubdomainWithContexts {
   readonly name: string;
@@ -33,6 +36,9 @@ export function derivedSurfaceOf(
   d: Pick<DeployableIR, "serves">,
   sys: { readonly apis: readonly ApiIR[]; readonly subdomains: readonly SubdomainWithContexts[] },
   context: string,
+  /** The contexts a sent record resolves in; a route standing for a
+   *  workflow's command route claims no slot. */
+  contexts: readonly SurfaceContext[] = [],
 ): DerivedSurface {
   const subdomain = sys.subdomains.find((s) => s.contexts.some((c) => c.name === context));
   if (!subdomain) return { mounted: false };
@@ -43,6 +49,7 @@ export function derivedSurfaceOf(
   const slots: string[] = [];
   for (const api of covering) {
     for (const route of api.routes) {
+      if (standsForWorkflowStart(route, contexts)) continue;
       const slot = explicitRouteSlot(route);
       if (!slots.includes(slot)) slots.push(slot);
     }
@@ -55,8 +62,7 @@ export function derivedSurfaceOf(
  *  context yields the slots of the explicit routes `d` mounts — not those of
  *  an api another deployable serves.  The view is idempotent. */
 export function mountedSurfaceView<
-  C extends {
-    readonly name: string;
+  C extends SurfaceContext & {
     readonly aggregates: readonly AggregateIR[];
     readonly explicitRouteSlots?: string[];
     readonly derivedSurface?: "unmounted" | { readonly api: string };
@@ -67,7 +73,7 @@ export function mountedSurfaceView<
   contexts: readonly C[],
 ): C[] {
   return contexts.map((ctx) => {
-    const surface = derivedSurfaceOf(d, sys, ctx.name);
+    const surface = derivedSurfaceOf(d, sys, ctx.name, contexts);
     if (surface.mounted) {
       return {
         ...ctx,
@@ -101,4 +107,26 @@ export function servesDerivedRoute(
 ): boolean {
   if (ctx.derivedSurface === "unmounted") return false;
   return !(ctx.explicitRouteSlots ?? []).includes(routeSlot(method, path));
+}
+
+/** A context as the surface reads it: its name, and what a sent record
+ *  resolves against where the caller has it. */
+type SurfaceContext = { readonly name: string } & Partial<
+  Pick<BoundedContextIR, "payloads" | "commandHandlers" | "queryHandlers" | "workflows">
+>;
+
+function standsForWorkflowStart(
+  route: ApiIR["routes"][number],
+  contexts: readonly SurfaceContext[],
+): boolean {
+  const ctx = contexts.find((c) => c.name === routeContext(route));
+  if (!ctx?.workflows) return false;
+  const bus = {
+    name: ctx.name,
+    payloads: ctx.payloads ?? [],
+    commandHandlers: ctx.commandHandlers ?? [],
+    queryHandlers: ctx.queryHandlers ?? [],
+    workflows: ctx.workflows,
+  };
+  return startedWorkflow(route, bus) !== undefined;
 }

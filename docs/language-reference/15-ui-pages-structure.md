@@ -601,19 +601,52 @@ function AppShellLayout() {
 </nav>
 ```
 
-`frame:` and the frame primitives render on React with the `shadcn` pack; every frozen target refuses them (`loom.target-frozen-unsupported`) and keeps its `layout` / `menu {}` shell.
+`frame:`, `subframe:` and the frame primitives render on React with the `shadcn` pack; every frozen target refuses them (`loom.target-frozen-unsupported`) and keeps its `layout` / `menu {}` shell.
 
 | Code | When |
 |---|---|
-| `loom.frame-duplicate` | a ui or an area declares more than one `frame:` |
+| `loom.frame-duplicate` | a ui or an area declares more than one `frame:`, or an area more than one `subframe:` |
 | `loom.frame-value` | a `frame:` value that is neither `Frame { … }` nor `none` |
-| `loom.frame-misplaced` | `Frame { … }` anywhere but a `frame:` value |
+| `loom.frame-misplaced` | `Frame { … }` anywhere but a `frame:` value, `Subframe { … }` anywhere but a `subframe:` value |
 | `loom.frame-banner-field` | a `banner:` region other than `start`, `center`, `end` |
 | `loom.frame-not-found-area` | `notFound:` on an area's frame |
-| `loom.frame-layout` | `layout:` on a page of a ui that declares a `frame:` |
+| `loom.frame-layout` | `layout:` on a page of a ui that declares a `frame:` or a `subframe:` |
+| `loom.frame-subframe-ui` | a `subframe:` on a ui |
+| `loom.frame-subframe-value` | a `subframe:` value that is not `Subframe { … }` (there is no `subframe: none`) |
+| `loom.frame-subframe-with-frame` | an area with both `frame:` and `subframe:` |
+| `loom.frame-subframe-region` | `notFound:` or `error:` on a `Subframe` |
 | `loom.link-navlink-target` | a `NavLink` without exactly one page link |
 | `loom.link-navlink-params` | a `NavLink` to a page that takes parameters |
 | `loom.link-navlink-label` | a `NavLink` with no `label:` to a page without a constant title |
+
+### Sub-frames
+
+`subframe:` on an `area` adds a sub-frame inside the frame the area's pages inherit — the ui's frame, an enclosing area's frame, the default shell, or none (`frame: none`). `Subframe { side, top, loading }` is its value and appears nowhere else: `side` is a column beside the page (a section menu), `top` a bar above it, `loading` what the page region shows while a page's code loads. The routed page fills the sub-frame, inside the crash boundary, and the sub-frame adds no landmark of its own. Sub-frames stack down the area chain, outermost first: a page in `area A.B` renders frame, then `A`'s sub-frame, then `B`'s. A `frame:` or `frame: none` on an area replaces everything inherited above it, the sub-frames included. An area declares one shell clause — `frame:` or `subframe:`, not both — and a ui declares only `frame:`.
+
+```ddd
+ui Web {
+  frame: Frame { banner: { start: Text { "Shop" } }, nav: Nav { NavLink { Settings.Profile() } } }
+  area Settings {
+    subframe: Subframe {
+      side: Nav { NavLink { Settings.Profile() }, NavLink { Settings.Team() } },
+      top: Text { "Settings" }
+    }
+    page Profile { route: "/settings/profile" title: "Profile" body: Text { "…" } }
+    page Team { route: "/settings/team" title: "Team" body: Text { "…" } }
+  }
+}
+```
+
+```tsx
+// src/App.tsx — the sub-frame is a layout route nested inside the frame's
+<Route element={<AppShellLayout />}>
+  <Route element={<SettingsSubframeLayout />}>
+    <Route path="/settings/profile" element={<SettingsProfile />} />
+    <Route path="/settings/team" element={<SettingsTeam />} />
+  </Route>
+  <Route path="*" element={…} />
+</Route>
+```
 
 ## `layout` — named app frames
 

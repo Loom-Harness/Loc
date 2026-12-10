@@ -61,13 +61,29 @@ export const messages = {
   "loom.link-navlink-label": (p: { page: unknown }) =>
     `\`NavLink\` to page '${p.page}' has no label: the page's title is not constant text.  ` +
     'Give the link a `label: "…"`, or the page a constant `title:`.',
-  "loom.frame-duplicate": (p: { scope: unknown }) =>
-    `${p.scope} declares more than one \`frame:\`.  A scope has one frame; an area's \`frame:\` replaces the inherited one.`,
+  "loom.frame-duplicate": (p: { scope: unknown; clause?: unknown }) =>
+    p.clause === "subframe"
+      ? `${p.scope} declares more than one \`subframe:\`.  An area has one sub-frame; a sub-frame in a nested area stacks inside it.`
+      : `${p.scope} declares more than one \`frame:\`.  A scope has one frame; an area's \`frame:\` replaces the inherited one.`,
   "loom.frame-value": () =>
     "A `frame:` is `Frame { banner: …, nav: …, … }`, or `none` to render the pages below it without a frame.",
-  "loom.frame-misplaced": () =>
-    "`Frame` is the value of a `frame:` clause on a ui or an area, and appears nowhere else: " +
-    "the frame outlives navigation, so a page or component cannot render one.",
+  "loom.frame-misplaced": (p: { primitive?: unknown }) =>
+    p.primitive === "Subframe"
+      ? "`Subframe` is the value of a `subframe:` clause on an area, and appears nowhere else: " +
+        "the sub-frame outlives navigation inside its area, so a page or component cannot render one."
+      : "`Frame` is the value of a `frame:` clause on a ui or an area, and appears nowhere else: " +
+        "the frame outlives navigation, so a page or component cannot render one.",
+  "loom.frame-subframe-ui": (p: { ui: unknown }) =>
+    `ui '${p.ui}' declares a \`subframe:\`, which belongs to an area: the ui's own wrapper is its \`frame:\`.`,
+  "loom.frame-subframe-value": () =>
+    "A `subframe:` is `Subframe { side: …, top: …, loading: … }`; there is no `subframe: none`, " +
+    "since an area's `frame:` already replaces everything inherited.",
+  "loom.frame-subframe-with-frame": (p: { area: unknown }) =>
+    `area '${p.area}' declares both \`frame:\` and \`subframe:\`.  An area has one shell clause: ` +
+    "a `frame:` replaces the inherited frame, a `subframe:` adds to it.",
+  "loom.frame-subframe-region": (p: { region: unknown }) =>
+    `\`Subframe\` has no \`${p.region}:\` region: an area adds no route prefix, so no unknown address belongs to it, ` +
+    "and the crash panel around the routed page is always generated.  Its regions are `side`, `top` and `loading`.",
   "loom.frame-banner-field": (p: { field: unknown }) =>
     p.field === ""
       ? "`banner:` is `{ start: …, center: …, end: … }`, each region optional."

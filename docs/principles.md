@@ -15,7 +15,7 @@ api ShopApi has routes(of: Sales) {
 }
 ```
 
-Stdlib names (an intrinsic, a repository verb such as `Orders.events(id)`, a built-in type) are not grammar, but they get the same care before they are added, because `version 1` freezes them.
+Stdlib names (an intrinsic, a read verb such as `Account.events(id)`, a built-in type) are not grammar, but they get the same care before they are added, because `version 1` freezes them.
 
 ## 2. Domain decisions are visible source; runtime mechanism is generated and documented
 

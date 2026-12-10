@@ -128,17 +128,6 @@ export const UNSUPPORTED_REGISTER: readonly UnsupportedEntry[] = [
     mission: "#6349",
   },
   {
-    code: "loom.projection-read-unsupported",
-    kind: "gap",
-    site: "src/ir/validate/checks/history-read-checks.ts#validateHistoryReads",
-    what:
-      "`P.all()` / `P.get(k)` in a queryHandler body over a QUERY-TIME projection (computed per " +
-      "read, no row table).  The body read covers folded projections, whose rows every backend " +
-      "reads through one shared reader; the query-time family needs its per-backend query " +
-      "builders lifted the same way",
-    mission: "#6267",
-  },
-  {
     code: "loom.route-send-binding-unsupported",
     kind: "gap",
     site: "src/ir/validate/checks/api-checks.ts#validateSendRoute",
@@ -174,8 +163,9 @@ export const UNSUPPORTED_REGISTER: readonly UnsupportedEntry[] = [
     kind: "gap",
     site: "src/ir/validate/checks/api-checks.ts#validateSendRoute",
     what:
-      "a `send` route whose record a workflow `create` catches: the explicit-route emitters " +
-      "reach command and query handlers only, until each backend's dispatch starts a workflow",
+      "a `send` route whose record a workflow `create` catches, other than a positional " +
+      "start's implicit `Start<W>` at `POST /workflows/<w>` (the workflow's command route " +
+      "answers that one): the explicit-route emitters reach command and query handlers only",
     mission: "#6347",
   },
   {

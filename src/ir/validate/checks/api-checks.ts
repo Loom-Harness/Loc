@@ -10,8 +10,13 @@
 import { diagMessage } from "../../../diagnostics/messages.js";
 import { descriptorFor } from "../../../platform/metadata.js";
 import { isStdlibError } from "../../../util/error-defaults.js";
-import { handlersOf } from "../../plan/command-bus.js";
-import { routeContext, routeHandler, routeHandlerName } from "../../plan/route-handler.js";
+import { handlersOf, sentRecord, workflowCommandPath } from "../../plan/command-bus.js";
+import {
+  routeContext,
+  routeHandler,
+  routeHandlerName,
+  startedWorkflow,
+} from "../../plan/route-handler.js";
 import { ROUTE_CREATED_STATUS } from "../../plan/route-success.js";
 import type {
   BoundedContextIR,
@@ -205,6 +210,8 @@ export function validateRoutes(loom: EnrichedLoomModel, diags: LoomDiagnostic[])
         if (route.binding.kind === "send") {
           const ok = validateSendRoute(ctx, route, label, `${sys.name}/${api.name}`, diags);
           if (!ok) continue;
+          // The workflow's command route answers a positional start's route.
+          if (startedWorkflow(route, ctx)) continue;
         }
         const routed = routeHandler(route, ctx);
         if (!routed) {
@@ -288,8 +295,9 @@ export function validateApiHttpStatuses(loom: EnrichedLoomModel, diags: LoomDiag
 
 /** The `send <Ctx>.<Record>` checks.  The record must be a `command` or
  *  `query` record of the route's context, caught by exactly one
- *  `commandHandler` / `queryHandler` (`handlersOf`); a workflow `create`
- *  catcher is not routable yet.  Every path placeholder names a record field,
+ *  `commandHandler` / `queryHandler` (`handlersOf`), or a workflow's implicit
+ *  `Start<W>` sent at `POST /workflows/<w>`, which that workflow's command
+ *  route answers; any other workflow `create` catcher is not routable.  Every path placeholder names a record field,
  *  since path, query string and body bind to fields by name.  A binding block
  *  names record fields, takes the raw body at most once, and is refused until
  *  the `bytes` type and each backend's raw-body plumbing exist.  Answers
@@ -304,9 +312,7 @@ function validateSendRoute(
   if (route.binding.kind !== "send") return true;
   const send = route.binding;
   const record = send.record;
-  const decl = (ctx.payloads ?? []).find(
-    (p) => p.name === record && (p.kind === "command" || p.kind === "query"),
-  );
+  const decl = sentRecord(ctx, record);
   if (!decl) {
     diags.push({
       severity: "error",
@@ -381,7 +387,7 @@ function validateSendRoute(
     return false;
   }
   const only = catchers[0]!.handler;
-  if (only.form === "workflow-create") {
+  if (only.form === "workflow-create" && !startedWorkflow(route, ctx)) {
     diags.push({
       severity: "error",
       code: "loom.route-send-workflow-unsupported",
@@ -389,6 +395,7 @@ function validateSendRoute(
         label,
         record,
         workflow: only.workflow,
+        path: workflowCommandPath(only.workflow),
       }),
       source,
     });

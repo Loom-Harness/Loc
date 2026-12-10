@@ -15,6 +15,7 @@ import type {
   StateBlock,
   StateField,
   Store,
+  SubframeClause,
   Ui,
 } from "../../language/generated/ast.js";
 import { snake } from "../../util/naming.js";
@@ -37,6 +38,7 @@ import type {
   StateFieldIR,
   StmtIR,
   StoreIR,
+  SubframeIR,
   TypeIR,
   UiApiParamIR,
   UiChannelParamIR,
@@ -237,6 +239,11 @@ export function lowerUi(
     const env: Env = { locals: new Map(), user, stores: storeIndex, ui: true };
     frames.push(none ? { area } : { area, markup: lowerExpr(v, env) });
   };
+  const subframes: SubframeIR[] = [];
+  const lowerSubframe = (clause: SubframeClause, area: string[]): void => {
+    const env: Env = { locals: new Map(), user, stores: storeIndex, ui: true };
+    subframes.push({ area, markup: lowerExpr(clause.value, env) });
+  };
   const collectArea = (
     area: import("../../language/generated/ast.js").Area,
     parent: string[],
@@ -244,6 +251,7 @@ export function lowerUi(
     const path = [...parent, snake(area.name)];
     for (const member of area.members) {
       if (member.$type === "FrameClause") lowerFrame(member, path);
+      if (member.$type === "SubframeClause") lowerSubframe(member, path);
       if (member.$type === "Page") {
         const p = lowerPage(member, user, storeIndex, modulePermissions);
         p.area = path;
@@ -337,6 +345,7 @@ export function lowerUi(
     notifications,
     functions,
     frames,
+    subframes,
   };
 }
 

@@ -183,6 +183,11 @@ export const messages = {
     argsLength: unknown;
   }) => `${p.label} expects ${p.length} argument${p.length2}, got ${p.argsLength}.`,
 
+  "loom.call-arg-unknown": (p: { name: unknown; label: unknown; params: unknown }) =>
+    `${p.label} has no parameter named '${p.name}'.  Its parameters are: ${p.params || "(none)"}.`,
+  "loom.call-arg-duplicate": (p: { label: unknown; param: unknown }) =>
+    `${p.label}: parameter '${p.param}' is given more than once — a named argument repeats a position or another name.`,
+
   // --- the M-T9.56 drain of `statements.ts` -------------------------------
   "loom.precondition-not-bool": (p: { actual: unknown }) =>
     `'precondition' must be of type 'bool', got '${p.actual}'.`,

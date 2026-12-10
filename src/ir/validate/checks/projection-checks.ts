@@ -395,6 +395,26 @@ function validateQueryComprehension(
     });
   }
   if (grouped) validateGroupBy(ctx, proj, diags);
+  // A `select` fills a declared row field: its target must be one of them.  A
+  // projection that declares none is a select-only row, whose fields ARE the
+  // select targets.
+  if (proj.stateFields.length > 0) {
+    const declared = new Set(proj.stateFields.map((f) => f.name));
+    for (const s of selects) {
+      if (declared.has(s.field)) continue;
+      diags.push({
+        severity: "error",
+        code: "loom.projection-select-unknown-field",
+        message: diagMessage("loom.projection-select-unknown-field", {
+          name: proj.name,
+          field: s.field,
+          declared: [...declared].join(", "),
+        }),
+        source: `${ctx.name}/${proj.name}`,
+        origin: proj.origin,
+      });
+    }
+  }
   for (const s of selects) {
     if (s.aggregate) {
       // An aggregation ARGUMENT must be a plain source column (`sum(o.total)`)

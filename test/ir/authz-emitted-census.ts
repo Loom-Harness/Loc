@@ -1281,6 +1281,7 @@ export function classifySite(variant: VariantId, site: ReadSite, agg: AggFacts):
       label === `${n}async` ||
       label === `${n}projection` ||
       label === `${n}qp` ||
+      label === `readquery${n}` ||
       label === `run${n}` ||
       label === `run${n}async`
     );

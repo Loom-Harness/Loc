@@ -170,13 +170,16 @@ describe("scaffoldHandlers + scaffoldApi — equivalence with explicit form", ()
     );
     expect(macroCtx.queryHandlers?.map(sliceQry)).toEqual(explicitCtx.queryHandlers?.map(sliceQry));
 
-    // Routes lower identically.
+    // Routes lower identically, the macro's `origin` aside.
+    const unmarked = (routes: readonly { origin?: unknown }[]) =>
+      routes.map(({ origin: _origin, ...route }) => route);
     const macroApi = lowerModel(macro.model).systems[0]!.apis.find((a) => a.name === "SalesApi")!;
     const explicitApi = lowerModel(explicit.model).systems[0]!.apis.find(
       (a) => a.name === "SalesApi",
     )!;
-    expect(macroApi.routes).toEqual(explicitApi.routes);
-    expect(macroApi.routes).toEqual([
+    expect(macroApi.routes.every((r) => r.origin?.kind === "macro")).toBe(true);
+    expect(unmarked(macroApi.routes)).toEqual(unmarked(explicitApi.routes));
+    expect(unmarked(macroApi.routes)).toEqual([
       {
         method: "GET",
         path: "/orders/{id}",

@@ -380,6 +380,7 @@ const apiRule = record<ApiIR>("ApiIR", {
   routeStatuses: drop,
   routes: list(
     record<RouteIR>("RouteIR", {
+      origin: drop,
       method: keep,
       path: keep,
       binding: union<RouteBindingIR>("RouteBindingIR", {

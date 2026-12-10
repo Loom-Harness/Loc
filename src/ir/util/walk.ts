@@ -236,8 +236,11 @@ export function walkWorkflowStmtChildren(s: WorkflowStmtIR, v: WorkflowStmtChild
       expr?.(s.id);
       break;
     case "instance-let":
+      if (s.read.op === "one") expr?.(s.read.key);
+      break;
     case "projection-let":
       if (s.read.op === "one") expr?.(s.read.key);
+      for (const a of s.args ?? []) expr?.(a);
       break;
     case "repo-run":
       for (const a of s.retrievalArgs) expr?.(a);

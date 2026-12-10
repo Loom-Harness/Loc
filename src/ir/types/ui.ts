@@ -1,6 +1,7 @@
 import type { ReadGated } from "./context.js";
 import type { ExprIR } from "./expr.js";
 import type { ActionIR, DerivedIR, ParamIR, StoreIR } from "./members.js";
+import type { OriginRef } from "./origin.js";
 import type { Sourced, TypeIR } from "./types.js";
 
 // ---------------------------------------------------------------------------
@@ -62,6 +63,17 @@ export interface UiIR {
    *  the ui declares none; which frame wraps a page is `frameOfPage`
    *  (`src/ir/plan/page-frame.ts`). */
   frames?: FrameIR[];
+  /** `subframe:` clauses — one per area that declares one.  Which sub-frames
+   *  wrap a page, outermost first, is `subframesOfPage`
+   *  (`src/ir/plan/page-frame.ts`). */
+  subframes?: SubframeIR[];
+}
+
+/** One `subframe:` clause: the `Subframe { … }` an area's pages render in, inside
+ *  the frame they inherit.  `area` is the snake-cased path of the declaring area. */
+export interface SubframeIR {
+  area: string[];
+  markup: ExprIR;
 }
 
 /** One `frame:` clause.  `area` is the snake-cased path of the declaring area
@@ -166,6 +178,9 @@ export interface ApiIR {
  *  reaches is never stored: `routeHandler` (`src/ir/plan/route-handler.ts`)
  *  answers it, through `handlerFor` for a sent record. */
 export interface RouteIR {
+  /** The macro that wrote this route (`scaffoldApi`); absent for one the
+   *  author wrote. */
+  origin?: OriginRef;
   /** HTTP method — `GET` | `POST` | `PUT` | `PATCH` | `DELETE`. */
   method: string;
   /** URL path template, delimiters stripped (`/orders/{id}`). */

@@ -95,10 +95,17 @@ export type PostFreezeConstruct =
    *  aggregate: each entry's actor is resolved when the trail is read, from the
    *  viewed tenant's memberships (`src/ir/plan/history-actor.ts`). */
   | "read:historyActors@context"
-  /** A `frame:` on a ui or an area, or the `Frame` / `Nav` / `NavSection` /
-   *  `NavLink` primitives in its markup or a page or component body: the frame
-   *  around every routed page and its menus (`src/ir/plan/page-frame.ts`). */
+  /** A `frame:` on a ui or an area, a `subframe:` on an area, or the `Frame` /
+   *  `Subframe` / `Nav` / `NavSection` / `NavLink` primitives in their markup or
+   *  a page or component body: the frame around every routed page, the sub-frame
+   *  inside it, and their menus (`src/ir/plan/page-frame.ts`). */
   | "markup:frame@ui"
+  /** A queryHandler body reading a query-time projection (`P.all()`,
+   *  `P.get()`, `P(args).all()`): the handler calls the reader the
+   *  projection's derived route calls.  The reads the `scaffoldHandlers` macro
+   *  writes are not refused: a frozen backend omits them and answers the slot
+   *  through the derived route (`src/system/deployable-view.ts`). */
+  | "read:queryProjection@queryHandler"
   /** The `signOut()` effect in a page or component `action` body: it ends the
    *  session of a ui behind `auth: ui` through the generated session module
    *  (`src/ir/util/sign-out-effect.ts`). */
@@ -125,6 +132,7 @@ export const POST_FREEZE_CONSTRUCTS: readonly PostFreezeConstruct[] = [
   "aggregate:accessRecord@context",
   "read:historyActors@context",
   "markup:frame@ui",
+  "read:queryProjection@queryHandler",
   "effect:signOut@action",
 ];
 
@@ -133,10 +141,17 @@ export const POST_FREEZE_CONSTRUCTS: readonly PostFreezeConstruct[] = [
  *  packs only. */
 export const POST_FREEZE_PRIMITIVES: readonly string[] = [
   "primitive-frame",
+  "primitive-subframe",
   "primitive-nav",
   "primitive-nav-section",
   "primitive-nav-link",
 ];
 
 /** The primitives of a frame and its menus (`markup:frame@ui`). */
-export const FRAME_PRIMITIVES: readonly string[] = ["Frame", "Nav", "NavSection", "NavLink"];
+export const FRAME_PRIMITIVES: readonly string[] = [
+  "Frame",
+  "Subframe",
+  "Nav",
+  "NavSection",
+  "NavLink",
+];

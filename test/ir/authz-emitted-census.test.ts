@@ -706,7 +706,7 @@ const LEAK_AGG: Record<VariantId, Edit[]> = {
   node: [
     {
       file: /host\/query-projections\.ts$/,
-      after: 'path: "/order_volume"',
+      after: "export async function readQueryOrderVolume(",
       from: ".where(orderScope())",
       to: "",
     },
@@ -715,7 +715,7 @@ const LEAK_AGG: Record<VariantId, Edit[]> = {
   mikroorm: [
     {
       file: /host\/query-projections\.ts$/,
-      after: 'path: "/order_volume"',
+      after: "export async function readQueryOrderVolume(",
       from: "await qb.applyFilters({});",
       to: "",
     },

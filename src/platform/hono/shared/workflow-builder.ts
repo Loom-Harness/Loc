@@ -146,6 +146,7 @@ import {
   type ExprIR,
   exprUsesCurrentUser,
   type IsolationLevel,
+  isQueryTimeProjection,
   type SystemIR,
   type TypeIR,
   type WorkflowIR,
@@ -207,6 +208,7 @@ import {
 } from "../../../util/repository-contract.js";
 import { writesCanTripDanglingReference } from "./dangling-reference.js";
 import { projectionRowReaderName, projectionRowsReaderName } from "./projection-builder.js";
+import { queryProjectionReaderName } from "./projection-query-routes-builder.js";
 import { referencedDeleteArmLines } from "./referenced-delete.js";
 import {
   emitWireSchema,
@@ -4580,6 +4582,24 @@ export function honoWorkflowStmtTarget(
     projectionLet: (st, indent) => {
       const name = DOMAIN_NAMES.ts.binding(st.name);
       const p = { name: st.projectionName };
+      // A query-time projection is read through the reader its derived route
+      // calls (`host/query-projections.ts`): its declared parameters as one
+      // record, then the caller.  The rows come back as the wire value.
+      const queryTime = (ctx.projections ?? []).find(
+        (x) => x.name === st.projectionName && isQueryTimeProjection(x),
+      );
+      if (queryTime) {
+        const reader = ref(
+          tsNamed(NODE_MODULES.queryProjections, queryProjectionReaderName(queryTime)),
+        );
+        const entries = (st.args ?? []).map(
+          (a, i) => `${queryTime.params[i]!.name}: ${renderArg(a)}`,
+        );
+        const args = entries.length > 0 ? [`{ ${entries.join(", ")} }`] : [];
+        return [
+          `${indent}const ${name} = await ${reader}(${["db", "events", ...args, "currentUser"].join(", ")});`,
+        ];
+      }
       if (st.read.op === "all") {
         const reader = ref(tsNamed(NODE_MODULES.projections, projectionRowsReaderName(p)));
         return [`${indent}const ${name} = await ${reader}(db);`];

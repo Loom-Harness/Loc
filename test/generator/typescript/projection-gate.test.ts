@@ -55,8 +55,10 @@ describe("node/Hono projection `requires` gate emission", () => {
     expect(body).toMatch(
       /if \(!\(currentUser\.role === "admin"\)\) throw new ForbiddenError\("Forbidden: projection AdminOrders"\);/,
     );
-    // The gate precedes the repo read.
-    expect(body.indexOf("ForbiddenError")).toBeLessThan(body.indexOf("new OrderRepository"));
+    // The gate precedes the read the route hands to the projection's reader.
+    expect(body.indexOf("ForbiddenError")).toBeLessThan(
+      body.indexOf("await readQueryAdminOrders("),
+    );
   });
 
   it("only the gated projection emits a `throw new ForbiddenError` (LiveOrders is ungated)", async () => {
@@ -66,9 +68,9 @@ describe("node/Hono projection `requires` gate emission", () => {
     const throws =
       r.match(/throw new ForbiddenError\("Forbidden: projection AdminOrders"\)/g) ?? [];
     expect(throws.length).toBe(1);
-    // LiveOrders' handler (up to its repo read) carries no gate.
+    // LiveOrders' handler (up to its read) carries no gate.
     const live = handlerBody(r, "LiveOrders");
-    const liveGate = live.slice(0, live.indexOf("new OrderRepository"));
+    const liveGate = live.slice(0, live.indexOf("await readQueryLiveOrders("));
     expect(liveGate).not.toContain("ForbiddenError");
   });
 
