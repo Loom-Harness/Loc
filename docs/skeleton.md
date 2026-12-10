@@ -39,10 +39,13 @@ cd tests/e2e && npm install
 E2E_SHOP_BASE=http://127.0.0.1:4000 E2E_BEARER_TOKEN=<token> npx vitest run
 ```
 
+A model with sign-in whose blocks declare `as { … }` principals needs one token per principal: `E2E_PRINCIPAL_TOKENS`, a JSON map from the clause's claims to a token. `ddd conform --suite tests/e2e` mints them from the gate's issuer and runs the suite for you (below).
+
 ## Running the gate
 
 ```bash
 ddd conform model/shop.ddd --config harness.json
+ddd conform model/shop.ddd --config harness.json --suite tests/e2e   # also run the model's own tests
 ```
 
 `harness.json` starts from `harness/harness.example.json`; the config is described in [`harness-contract.md`](harness-contract.md#the-harness-config).

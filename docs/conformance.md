@@ -65,6 +65,14 @@ ddd conform model.ddd --config harness.json --json conformance.json
 
 The gate starts its issuer, starts the server when the config names `server.command` (with the issuer's URL in the variables the config names), runs every probe, and stops both. Exit 0 when every binding tier passes, 1 on a binding failure, 2 when it cannot run.
 
+### The model's own tests
+
+```bash
+ddd conform model.ddd --config harness.json --suite skeleton/tests/e2e
+```
+
+`--suite <dir>` runs the model's backend `test e2e` blocks (a [skeleton](skeleton.md) bundle's `tests/e2e`, or the `e2e/` project of a generated tree) against the same server, after the probes. Every distinct `as { … }` principal the blocks declare gets one token from the gate's issuer, passed to the suite as `E2E_PRINCIPAL_TOKENS`; a block with no clause runs as `E2E_BEARER_TOKEN`. The report prints each minted principal with the claims its token carries, then the suite's failures; a failed test or a suite that produces no results fails the gate (exit 1). The suite needs `npm install` in `<dir>` first. [Harness contract → tokens for the model's own tests](harness-contract.md#tokens-for-the-models-own-tests).
+
 ### The probes
 
 The probes are generated from the plan facts the compiler already keeps — `entrySurface` (every entry with its principal, tenancy stance, gate ladder and mask points), `entryRules` (gates with their source, invariants, references, merge-patch, the concurrency rung) — with request bodies from the reference OpenAPI document (`src/conformance/probes.ts`). Each probe names the model rule it tests, so a failure reads as the rule:

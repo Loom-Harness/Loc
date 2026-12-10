@@ -38,6 +38,10 @@ Every token the gate presents is an RS256 JWT from its issuer:
 
 Tenants and roles are claim values the gate chooses: two tenant values per run that no one else uses, and for each `requires` gate one role value that grants it and one that does not.
 
+### Tokens for the model's own tests
+
+`ddd conform <file> --config harness.json --suite <dir>` also runs the model's backend `test e2e` suite (a skeleton bundle's `tests/e2e`) against the server. A block's `as { role: "clerk" }` clause is a literal claim set, so the gate knows every distinct principal before the run. It mints one token per principal from the same issuer, in the form above: the claims the clause names, over the identity a block with no clause runs as (every other `user` field at its test value: the `permissions` claim holds every permission the model declares, a string claim carries its own name). The suite finds its block's token by the clause's claims as JSON, keys in code-unit order, in `E2E_PRINCIPAL_TOKENS` (a JSON map from that string to a token); a block with no clause sends `E2E_BEARER_TOKEN`. A block whose principal has no token fails with a message naming the claims. The report lists every principal minted and the claims its token carries, and the suite's failures fail the gate. A server needs nothing more for this: the tokens are the ones it already verifies.
+
 ## The harness config
 
 ```json
