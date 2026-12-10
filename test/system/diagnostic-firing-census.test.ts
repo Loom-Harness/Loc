@@ -979,6 +979,28 @@ system S {
 }
 `,
 
+  // A parameter given twice: by position and again by name.
+  "loom.call-arg-duplicate": `
+system P {
+  subdomain S { context C {
+    aggregate Thing with crudish {
+      name: string
+      function g(a: int, b: int): int = a
+      function f(): int = g(1, a: 2)
+    }
+  } }
+}`,
+  // A named call argument that is no parameter of the callee.
+  "loom.call-arg-unknown": `
+system P {
+  subdomain S { context C {
+    aggregate Thing with crudish {
+      name: string
+      function g(a: int, b: int): int = a
+      function f(): int = g(bogus: 1, a: 2)
+    }
+  } }
+}`,
   // M-T5.21 — `audited` on a `domainService` operation.  Before the callable
   // fragments landed this was a bare parse error ("expecting '{' but found
   // 'audited'"); the grammar now accepts the whole modifier surface at every

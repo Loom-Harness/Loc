@@ -97,11 +97,8 @@ export const ROWS_A: Record<string, SlotRow> = {
     reviewUntil: "2027-03-31",
   },
   "CallArg.name": {
-    gap: "#7151",
+    resolves: "loom.call-arg-unknown",
     fixture: fx(ops(`operation o() { let x = f(ghost: 1) }`), "ghost"),
-    deferred:
-      "a named call argument that matches no parameter (`f(ghost: 1)`) is bound by position, no error",
-    reviewUntil: "2027-03-31",
   },
   "CanExpr.op": {
     resolves: "loom.can-operation",
