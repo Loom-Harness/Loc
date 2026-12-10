@@ -1,0 +1,1 @@
+A `seed { Thing { nope: "a" } }` row accepts an unknown field name with no diagnostic
