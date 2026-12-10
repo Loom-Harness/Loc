@@ -105,7 +105,11 @@ export type PostFreezeConstruct =
    *  projection's derived route calls.  The reads the `scaffoldHandlers` macro
    *  writes are not refused: a frozen backend omits them and answers the slot
    *  through the derived route (`src/system/deployable-view.ts`). */
-  | "read:queryProjection@queryHandler";
+  | "read:queryProjection@queryHandler"
+  /** The `signOut()` effect in a page or component `action` body: it ends the
+   *  session of a ui behind `auth: ui` through the generated session module
+   *  (`src/ir/util/sign-out-effect.ts`). */
+  | "effect:signOut@action";
 
 /** Every post-freeze construct, in a stable order. */
 export const POST_FREEZE_CONSTRUCTS: readonly PostFreezeConstruct[] = [
@@ -129,6 +133,7 @@ export const POST_FREEZE_CONSTRUCTS: readonly PostFreezeConstruct[] = [
   "read:historyActors@context",
   "markup:frame@ui",
   "read:queryProjection@queryHandler",
+  "effect:signOut@action",
 ];
 
 /** Pack primitive-template ids a post-freeze primitive adds.  A frozen pack

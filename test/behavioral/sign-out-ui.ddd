@@ -1,0 +1,53 @@
+// The `signOut()` view effect, on the built app behind the OIDC login.
+//
+// A component placed in the frame banner declares an `action` whose body is
+// `signOut()`; its button ends the session the emitted suite signed in with.
+// `sign-out-ui.mjs` signs in through the emulated provider's login page, clicks
+// the banner's Sign out button and asserts the session is gone: the backend's
+// `/auth/me` answers 401 and the app shows its Sign in screen.  React with the
+// `shadcn` pack only: every frozen target refuses `signOut()`.
+system SignOutUi {
+  user { id: string  role: string }
+  auth {
+    enforcement: opt
+    oidc { issuer: env("OIDC_ISSUER")  clientId: env("OIDC_CLIENT_ID") }
+    sessions: cookie
+    claims: { role: "realm_access.roles" }
+  }
+  subdomain Sales {
+    context Customers {
+      aggregate Customer with crudish {
+        name: string
+        derived display: string = name
+      }
+      repository Customers for Customer { }
+    }
+  }
+  api SalesApi from Sales
+  storage primary { type: postgres }
+  resource customerState { for: Customers, kind: state, use: primary }
+  ui Shop {
+    frame: Frame { banner: { start: Text { "Shop" }, end: Account {} } }
+    component Account() {
+      action leave() { signOut() }
+      body: Button { "Sign out", onClick: leave }
+    }
+    page Home { route: "/" title: "Home" body: Text { "signed-in-home" } }
+  }
+  deployable api {
+    platform: node
+    contexts: [Customers]
+    dataSources: [customerState]
+    serves: SalesApi
+    port: 3000
+    auth: required
+  }
+  deployable web {
+    platform: web
+    design: shadcn
+    targets: api
+    ui: Shop
+    port: 3001
+    auth: ui
+  }
+}

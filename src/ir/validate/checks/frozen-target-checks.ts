@@ -43,6 +43,7 @@ import { readsAfterDelete } from "../../plan/workflow-own-reads.js";
 import type { BoundedContextIR, DeployableIR, SystemIR, UiIR } from "../../types/loom-ir.js";
 import { entryResult } from "../../util/entry-result.js";
 import { forEachContextExpr, forEachUiExpr } from "../../util/model-exprs.js";
+import { uiSignOutHosts } from "../../util/sign-out-effect.js";
 import { isPrincipalRoleRead } from "../../util/system-principal.js";
 import { bodyUsesPrimitive } from "../../util/uses-primitive.js";
 import { walkWorkflowStmtsDeep } from "../../util/walk.js";
@@ -62,6 +63,15 @@ export interface PostFreezeRow {
 /** Where each post-freeze construct is used.  A `Record` over the union, so a
  *  construct cannot be listed without its detector. */
 export const POST_FREEZE_ROWS: Readonly<Record<PostFreezeConstruct, PostFreezeRow>> = {
+  "effect:signOut@action": {
+    label: "the `signOut()` effect",
+    ui: (ui) =>
+      uiSignOutHosts(ui).map((h) => ({
+        what: `${h.where} (\`signOut()\`)`,
+        source: ui.name,
+        origin: h.origin,
+      })),
+  },
   "markup:frame@ui": {
     label:
       "`frame:`, `subframe:` and the `Frame` / `Subframe` / `Nav` / `NavSection` / `NavLink` primitives",

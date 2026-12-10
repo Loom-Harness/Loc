@@ -79,6 +79,7 @@ import {
   validateSensitiveServed,
   validateSensitivityCatalogue,
 } from "./checks/sensitivity-checks.js";
+import { validateSignOutAuth } from "./checks/sign-out-checks.js";
 import { validateStores } from "./checks/store-checks.js";
 import {
   validateContainmentCycles,
@@ -331,6 +332,7 @@ export function validateLoomModel(
     validateLiveViewHoisting(sys, diags);
     validateFrontendPropTypes(sys, diags);
     validateFlutterActionBodies(sys, diags);
+    validateSignOutAuth(sys, diags);
     validateUiBodyStatementKinds(sys, diags);
     validateUiBodyRules(sys, diags);
     validateUiBodyVocabulary(sys, diags);

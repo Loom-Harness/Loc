@@ -39,7 +39,7 @@ The split is **read vs write**, not "no state." A **render-tree lambda** — a
 `Table`/`Column` accessor, a `For`/`.map`/`.filter` callback, a `data:` renderer
 — is a *pure projection*: given a bound item, it returns a value or markup. It
 may read anything and compute freely; it may not perform an effect. An **effect**
-— mutating `state`/`store`, `navigate`/`toast`/`emit` — lives in a named
+— mutating `state`/`store`, `navigate`/`toast`/`signOut`/`emit` — lives in a named
 `action`, referenced by name from the control (`onClick: bump`). Effects inside
 an `action` body are unrestricted; the rule only governs lambdas in the view.
 
@@ -213,6 +213,43 @@ match-await arm **when the page's `api X: Y` handle binds the context that owns
 it** — the page can only match errors from contexts it actually talks to. An error
 from an unbound context does not resolve.
 
+## signOut()
+
+`signOut()` is a view effect like `navigate()` and `toast()`: it ends the signed-in
+session of a ui behind `auth: ui`. It takes no arguments and is legal only as a
+statement in a page or component `action` body — an inline lambda, a `then:` slot and a
+store action refuse it (`loom.action-sign-out`, `loom.effect-in-lambda`,
+`loom.store-action-view-effect`), and so does a ui mounted by a deployable without
+`auth: ui`. There is no session object and no ready-made action: write the action where
+the button lives, including in a component placed in a `frame:` region.
+
+```ddd
+component Account() {
+  action leave() { signOut() }
+  body: Button { "Sign out", onClick: leave }
+}
+ui Web {
+  frame: Frame { banner: { start: Text { "Shop" }, end: Account {} } }
+}
+deployable web { platform: web, design: shadcn, targets: api, ui: Web, port: 3001, auth: ui }
+```
+
+React renders the call into the session module the `auth: ui` shell already emits
+(`src/auth/session.ts`, the same `signOut` the default shell's button uses):
+
+```tsx
+import { signOut } from "../auth/session";
+
+export default function Account() {
+  const leave = () => { signOut(); };
+  return (
+    <Button onClick={leave}>{t("Web.component.Account.button.2niv00", "Sign out")}</Button>
+  );
+}
+```
+
+Frozen targets refuse it with `loom.target-frozen-unsupported`.
+
 ## The effect marker
 
 A **bare** (un-`await`ed) remote mutating call in an action body has an invisible
@@ -226,7 +263,7 @@ action confirm() {
 ```
 
 Reads (`byId`, finders), sibling-action calls, pure helpers, and view-effects
-(`navigate` / `toast`) are **not** flagged.
+(`navigate` / `toast` / `signOut`) are **not** flagged.
 
 ## Parameter defaults — `param: T = <expr>`
 

@@ -128,6 +128,15 @@
       "textProbe": "money-compare"
     },
     {
+      "name": "sign-out-ui",
+      "ddd": "test/behavioral/sign-out-ui.ddd",
+      "api": false,
+      "unit": false,
+      "ui": true,
+      "textProbe": "sign-out",
+      "oidcLogin": true
+    },
+    {
       "name": "frame-ui",
       "ddd": "test/behavioral/frame-ui.ddd",
       "api": false,
