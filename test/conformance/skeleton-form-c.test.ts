@@ -105,10 +105,24 @@ describe.skipIf(!ENABLED)("skeleton form C under ddd conform --suite", () => {
     if (work && existsSync(work)) rmSync(work, { recursive: true, force: true });
   });
 
-  it("fails the shell as generated: every body answers 501", async () => {
+  it("fails the shell as generated with 501s only", async () => {
     execFileSync("npx", ["tsc", "--noEmit"], { cwd: bundle, stdio: "pipe" });
     const report = await run();
     expect(report.verdict).toBe("fail");
+    // Every failure is a stub answering 501: nothing the shell itself writes
+    // (sign-in, validation, start-up, the tables) fails a probe or a test.
+    const failures = [
+      ...report.results
+        .filter((r) => r.verdict !== "pass")
+        .map((r) => r.failures[0]?.message ?? ""),
+      ...report.wire.map((w) => w.message),
+      ...(report.suite?.tests ?? [])
+        .filter((t) => t.verdict === "fail")
+        .map((t) => t.message ?? ""),
+    ];
+    expect(failures.length).toBeGreaterThan(0);
+    expect(failures.filter((m) => !/\b501\b/.test(m))).toEqual([]);
+    expect(report.suite?.error).toBeUndefined();
     expect(report.suite?.tests.some((t) => t.verdict === "fail")).toBe(true);
     // Sign-in is the shell's: the authentication probes pass on the stubs.
     const authn = report.results.filter((r) => r.rule.kind === "authn");
