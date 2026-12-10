@@ -8,6 +8,12 @@
 // write for these reads are dropped from what a frozen backend emits, while a
 // handler the author wrote is refused there
 // (`read:queryProjection@queryHandler`, `src/util/post-freeze-constructs.ts`).
+// A workflow's instance reads (`W.instances()`, `W.instance(k)`) are the same
+// case: the frozen backends render no handler read of a workflow's instances,
+// so the `List<W>Instances` / `Get<W>Instance` handlers `scaffoldHandlers`
+// writes, the `<W>Instance` record they answer, their request record and the
+// routes `scaffoldApi` writes to them are dropped there too, and the workflow's
+// derived instance routes answer the slot.
 // This module is the one place that names those handlers and routes.
 
 import type {
@@ -15,6 +21,7 @@ import type {
   BoundedContextIR,
   QueryHandlerIR,
   RouteIR,
+  TypeIR,
   WorkflowStmtIR,
 } from "../types/loom-ir.js";
 import { isQueryTimeProjection } from "../types/loom-ir.js";
@@ -45,14 +52,42 @@ export function isScaffoldedQueryRead(
   return h.origin?.kind === "macro" && readsQueryProjection(h, ctx);
 }
 
-/** `ctx` without the query-time projection reads a macro wrote, nor the request
- *  records they take. */
+/** Whether `h` reads a workflow's instances in its body. */
+function readsWorkflowInstances(h: QueryHandlerIR): boolean {
+  let reads = false;
+  const visit = (s: WorkflowStmtIR): void => {
+    if (s.kind === "instance-let") reads = true;
+  };
+  for (const top of h.statements) walkWorkflowStmtsDeep(top, visit);
+  return reads;
+}
+
+/** Whether `h` is a read a macro wrote that a frozen backend does not render:
+ *  over a query-time projection, or over a workflow's instances. */
+function isFrozenDroppedRead(
+  h: QueryHandlerIR,
+  ctx: Pick<BoundedContextIR, "projections">,
+): boolean {
+  return h.origin?.kind === "macro" && (readsQueryProjection(h, ctx) || readsWorkflowInstances(h));
+}
+
+/** The record a type names, through an array. */
+function recordOf(t: TypeIR): string | undefined {
+  if (t.kind === "array") return recordOf(t.element);
+  return t.kind === "entity" ? t.name : undefined;
+}
+
+/** `ctx` without the query-time projection and workflow instance reads a macro
+ *  wrote, nor the request records they take, nor the `<W>Instance` record an
+ *  instance read answers. */
 export function withoutScaffoldedQueryReads<C extends BoundedContextIR>(ctx: C): C {
-  const dropped = (ctx.queryHandlers ?? []).filter((h) => isScaffoldedQueryRead(h, ctx));
+  const dropped = (ctx.queryHandlers ?? []).filter((h) => isFrozenDroppedRead(h, ctx));
   if (dropped.length === 0) return ctx;
   const records = new Set<string>();
   for (const h of dropped) {
     for (const p of h.params) if (p.type.kind === "entity") records.add(p.type.name);
+    const answered = readsWorkflowInstances(h) ? recordOf(h.returnType) : undefined;
+    if (answered !== undefined) records.add(answered);
   }
   return {
     ...ctx,
@@ -72,7 +107,7 @@ export function scaffoldedQueryRoutes(
     const routed = resolveRoute(route, contexts);
     if (
       routed?.routed.kind === "query" &&
-      isScaffoldedQueryRead(routed.routed.handler, routed.context)
+      isFrozenDroppedRead(routed.routed.handler, routed.context)
     )
       out.add(route);
   }

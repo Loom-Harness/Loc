@@ -618,7 +618,16 @@ function emitQueryProjectionRoute(
     const readerUsesUser = /\bcurrentUser\b/.test(bodyText);
     const readerUsesEvents = /\bevents\b/.test(bodyText);
     const gateText = gate ? renderTsExpr(gate) : "";
-    const userType = `import("${authModule("user-types")}").User`;
+    // The principal's type comes from the auth module, which a system without
+    // a `user` does not emit: a reader and route that never read the principal
+    // spell it `unknown`, so they compile there too.
+    const routeUsesUser =
+      readerUsesUser ||
+      usesUser ||
+      gate !== undefined ||
+      fromGate !== undefined ||
+      [...joinContracts.values()].some((c) => c.gate !== undefined || c.masks.length > 0);
+    const userType = routeUsesUser ? `import("${authModule("user-types")}").User` : "unknown";
     const dbType = usingMikro ? "EntityManager" : `${TT.NodePgDatabase}<typeof schema>`;
     // The reader: the declared parameters arrive as one record, the principal
     // as the last argument.
@@ -640,15 +649,22 @@ function emitQueryProjectionRoute(
     if (params.length > 0) out.push(`    const args = httpCtx.req.valid("query");`);
     if (gateParams.length > 0)
       out.push(`    const { ${gateParams.map((q) => q.name).join(", ")} } = args;`);
-    out.push(
-      `    const currentUser = (httpCtx as unknown as { get(k: "currentUser"): ${userType} }).get("currentUser");`,
-    );
+    if (routeUsesUser) {
+      out.push(
+        `    const currentUser = (httpCtx as unknown as { get(k: "currentUser"): ${userType} }).get("currentUser");`,
+      );
+    }
     if (gate) {
       out.push(
         `    if (!(${gateText})) throw new ${TS.ForbiddenError}(${JSON.stringify(`Forbidden: projection ${p.name}`)});`,
       );
     }
-    const callArgs = ["db", eventsVar, ...(params.length > 0 ? ["args"] : []), "currentUser"];
+    const callArgs = [
+      "db",
+      eventsVar,
+      ...(params.length > 0 ? ["args"] : []),
+      routeUsesUser ? "currentUser" : "undefined",
+    ];
     out.push(
       `    return httpCtx.json(await ${queryProjectionReaderName(p)}(${callArgs.join(", ")}), 200);`,
     );
