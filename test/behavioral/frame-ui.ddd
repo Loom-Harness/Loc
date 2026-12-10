@@ -5,11 +5,15 @@
 // replaces it with a frame of its own, and `area Kiosk` removes it
 // (`frame: none`).  `frame-ui.mjs` opens the BUILT app and checks the
 // landmarks each page renders in, the active menu link, that the frame stays
-// put across a navigation, and the not-found region.  `area Settings` adds a
-// sub-frame inside the ui's frame (a side menu and a top bar), and its nested
-// `area Advanced` stacks a second one.  React with the `shadcn` pack only:
-// every frozen target refuses `frame:` and `subframe:`.
+// put across a navigation, and the not-found region.  `Console` and `Audit`
+// carry a `requires` gate under `auth: ui`: a menu link to one renders only
+// for a session that passes it, in a component menu and in the frame's footer.
+// `area Settings` adds a sub-frame inside the ui's frame (a side menu and a top
+// bar), and its nested `area Advanced` stacks a second one.  React with the
+// `shadcn` pack only: every frozen target refuses `frame:` and `subframe:`.
 system FrameUi {
+  user { id: string  role: string }
+
   subdomain Shop {
     context Shelves {
       aggregate Card with crudish {
@@ -24,16 +28,25 @@ system FrameUi {
     frame: Frame {
       banner: { start: Anchor { "Frame UI", to: Home() }, end: Text { "banner-end" } },
       nav: MainNav {},
-      footer: Text { "frame-footer" },
+      footer: Nav { label: "Footer", NavLink { Console(), label: "Console (footer)" }, Text { "frame-footer" } },
       notFound: Text { "no-such-page" }
     }
     component MainNav() {
       body: Nav {
         NavLink { Home() },
+        NavLink { Console() },
+        NavLink { Audit() },
         NavSection { "Reports", NavLink { Reports.Revenue() }, NavLink { About(), label: "About us" } }
       }
     }
     page Home { route: "/" title: "Home" body: Text { "home-body" } }
+    page Console { route: "/console" title: "Console" requires currentUser.role == "admin" body: Text { "console-body" } }
+    page Audit {
+      route: "/audit"
+      title: "Audit"
+      requires currentUser.role == "admin" || currentUser.role == "auditor"
+      body: Text { "audit-body" }
+    }
     page About { route: "/about" title: "About" body: Text { "about-body" } }
     area Reports {
       page Revenue { route: "/reports/revenue" title: "Revenue" body: Text { "revenue-body" } }
@@ -68,6 +81,7 @@ system FrameUi {
     dataSources: [shelvesState]
     serves: ShopApi
     port: 3000
+    auth: required
   }
   deployable webApp {
     platform: web
@@ -75,5 +89,6 @@ system FrameUi {
     targets: api
     ui: WebApp
     port: 3001
+    auth: ui
   }
 }

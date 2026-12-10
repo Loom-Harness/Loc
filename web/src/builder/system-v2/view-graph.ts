@@ -662,7 +662,7 @@ function systemView(ast: Model, name: string): ViewGraph {
           id: nid("channelsource", c.name),
           kind: "channelsource",
           name: c.name,
-          summary: [`for ${c.channel}`, ...(c.use ? [`use ${c.use.$refText}`] : [])],
+          summary: [`for ${c.channel?.$refText ?? ""}`, ...(c.use ? [`use ${c.use.$refText}`] : [])],
         });
         break;
       }

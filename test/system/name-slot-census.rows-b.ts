@@ -236,7 +236,7 @@ system S {
     reviewUntil: "2027-03-31",
   },
   "ProjectionSelect.field": {
-    gap: "#7153",
+    resolves: "loom.projection-select-unknown-field",
     fixture: fx(
       thing(
         undefined,
@@ -244,9 +244,6 @@ system S {
       ),
       "nope",
     ),
-    deferred:
-      "a query-time projection `select nope = t.name` whose target is not a declared row field is accepted with 0 errors; expected an unknown-field error",
-    reviewUntil: "2027-03-31",
   },
   "ObjectFieldInit.name": {
     gap: "#7162",

@@ -8,8 +8,13 @@
 // route.  `test/system/route-handler-census.test.ts` keeps it the only reader
 // of a route's binding.
 
-import type { CommandHandlerIR, QueryHandlerIR, RouteIR } from "../types/loom-ir.js";
-import { type CommandBusContext, handlerFor } from "./command-bus.js";
+import type { CommandHandlerIR, QueryHandlerIR, RouteIR, WorkflowIR } from "../types/loom-ir.js";
+import {
+  type CommandBusContext,
+  handlerFor,
+  implicitStartRecords,
+  workflowCommandPath,
+} from "./command-bus.js";
 
 /** The handler a route dispatches to, and whether it is a write or a read. */
 export type RoutedHandler =
@@ -71,4 +76,19 @@ export function resolveRoute<C extends CommandBusContext>(
   if (!context) return undefined;
   const routed = routeHandler(route, context);
   return routed ? { context, routed } : undefined;
+}
+
+/** The workflow whose command route `route` stands for: a `POST
+ *  /workflows/<w>` route sending that workflow's implicit `Start<W>`.  The
+ *  workflow's command route answers the slot, so the route claims no slot of
+ *  its own; an implicit `Start<W>` sent anywhere else is refused
+ *  (`loom.route-send-workflow-unsupported`). */
+export function startedWorkflow(route: RouteIR, ctx: CommandBusContext): WorkflowIR | undefined {
+  const b = route.binding;
+  if (b.kind !== "send" || b.context !== ctx.name || route.method.toUpperCase() !== "POST")
+    return undefined;
+  const start = implicitStartRecords(ctx).find((s) => s.record.name === b.record);
+  return start && route.path === workflowCommandPath(start.workflow.name)
+    ? start.workflow
+    : undefined;
 }

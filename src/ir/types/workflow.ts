@@ -1,5 +1,6 @@
 import type { ExprIR } from "./expr.js";
 import type { ApplyIR, FieldIR, FunctionIR, ParamIR, Returns, WireField } from "./members.js";
+import type { OriginRef } from "./origin.js";
 import type { Sourced, TypeIR } from "./types.js";
 import type { WorkflowStmtIR } from "./workflow-stmt.js";
 
@@ -150,6 +151,9 @@ export interface CommandHandlerIR extends Answering {
  *  must not mutate/save (validator `loom.query-handler-saves`). */
 export interface QueryHandlerIR extends Answering {
   name: string;
+  /** The macro that wrote this handler (`scaffoldHandlers`); absent for one the
+   *  author wrote. */
+  origin?: OriginRef;
   params: ParamIR[];
   returnType: TypeIR;
   /** Stamped SOURCE FACT — the user wrote `queryHandler Q(…): R extern;`.  See

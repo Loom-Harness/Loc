@@ -1606,7 +1606,7 @@ ChannelRetention returns string: 'ephemeral' | 'log' | 'work';
 ChannelSource:
     'channelSource' name=LooseName '{'
         (
-            ('for' ':' channel=ID ','?)
+            ('for' ':' channel=[Channel:ID] ','?)
           | ('use' ':' use=[Storage:LooseName] ','?)
         )*
     '}';

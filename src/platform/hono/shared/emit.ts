@@ -2316,6 +2316,9 @@ export interface BackendPins {
  *  arithmetic) depends on. */
 export const DECIMAL_JS_VERSION = "10.6.0";
 
+/** The `jose` pin a project verifying OIDC tokens depends on. */
+export const JOSE_VERSION = "5.10.0";
+
 function projectPackageJson(
   pins: BackendPins,
   opts: {
@@ -2424,7 +2427,7 @@ function projectPackageJson(
           ...(opts.withMoney ? { "decimal.js": DECIMAL_JS_VERSION } : {}),
           // OIDC token verification (D-AUTH-OIDC) — jose owns JWKS fetch +
           // signature/claims validation in the generated verifier.
-          ...(opts.withOidc ? { jose: "5.10.0" } : {}),
+          ...(opts.withOidc ? { jose: JOSE_VERSION } : {}),
           // Durable timer scheduler (scheduling.md) — pg-boss runs
           // cron: timers as Postgres-backed durable jobs (single-fire + retry);
           // cron-parser computes the previous boundary for the coalesce-once

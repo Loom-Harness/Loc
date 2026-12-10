@@ -35,15 +35,27 @@ import { chainFolder } from "../generator/_persistence/chain-folders.js";
 import { renderPgStep, splitPgStatements } from "../generator/sql-pg.js";
 import { migrationTag } from "../generator/typescript/emit/migrations.js";
 import { chainHistories } from "../ir/plan/migration-chains.js";
-import type { SystemIR } from "../ir/types/loom-ir.js";
+import type { EnrichedSystemIR, SystemIR } from "../ir/types/loom-ir.js";
 import type { MigrationsIR } from "../ir/types/migrations-ir.js";
 import { splitTransactionalSteps } from "../ir/util/migration-steps.js";
 import { descriptorFor } from "../platform/metadata.js";
+import { platformFor } from "../platform/registry.js";
+import type { SkeletonShell } from "../platform/surface.js";
 import { emissionSink } from "../util/emission-sink.js";
 import { serviceSlug } from "../util/service-slug.js";
 import { TOOLCHAIN_VERSION } from "../util/toolchain-version.js";
 import { ARTIFACT_PATHS, openApiPath } from "./artifact-paths.js";
+import { systemBriefs } from "./briefs.js";
 import { e2eBaseEnvVar } from "./e2e-render.js";
+
+/** The files of a bundle the agent writes: form C's, listed under
+ *  \`agentFiles\` in its manifest.  A writer never replaces one that exists. */
+export function skeletonAgentFiles(bundle: ReadonlyMap<string, string>): string[] {
+  const manifest = bundle.get("skeleton.json");
+  if (manifest === undefined) return [];
+  const m = JSON.parse(manifest) as { agentFiles?: string[] };
+  return m.agentFiles ?? [];
+}
 
 /** The bundle's own files. */
 export const SKELETON_FILES = {
@@ -87,7 +99,7 @@ export function skeletonTarget(sys: SystemIR, requested?: string): string {
 export interface SkeletonInput {
   /** The `generate system` emission of the model (`SystemEmission.files`). */
   readonly files: ReadonlyMap<string, string>;
-  readonly sys: SystemIR;
+  readonly sys: EnrichedSystemIR;
   /** A backend deployable of `sys` (see `skeletonTarget`). */
   readonly deployable: string;
   /** The model's `.ddd` sources, each with its path under `model/`. */
@@ -97,6 +109,20 @@ export interface SkeletonInput {
   readonly migrations: readonly MigrationsIR[];
   /** The entry source's path under `model/`: what `ddd conform` is given. */
   readonly entry: string;
+  /** `a` (default): the bundle alone.  `c`: the bundle plus the deployable
+   *  platform's typed shell (`PlatformSurface.skeletonShell`). */
+  readonly form?: SkeletonForm;
+}
+
+/** A skeleton's form (docs/skeleton.md). */
+export type SkeletonForm = "a" | "c";
+
+/** Why form C cannot be built for `deployable`, or undefined when it can. */
+export function skeletonFormRefusal(sys: SystemIR, deployable: string): string | undefined {
+  const d = sys.deployables.find((x) => x.name === deployable);
+  if (!d) return `no deployable named ${deployable}`;
+  if (platformFor(d.platform).skeletonShell) return undefined;
+  return `skeleton form C builds a node shell; deployable ${deployable} is platform ${d.platform}`;
 }
 
 /** One generated file the bundle carries, and where it lands. */
@@ -152,12 +178,14 @@ export function renderSkeleton(input: SkeletonInput): Map<string, string> {
   for (const s of input.sources) out.set(`${SKELETON_MODEL_DIR}/${s.path}`, s.text);
   for (const { from, to } of picks(files, slug)) out.set(to, files.get(from)!);
   for (const [p, text] of renderSchema(sys, input.migrations)) out.set(p, text);
+  const shell = input.form === "c" ? renderShell(input, out) : undefined;
+  for (const [p, text] of shell?.files ?? []) out.set(p, text);
   out.set(
     SKELETON_FILES.harnessContract,
     `${JSON.stringify(harnessContractDocument(), null, 2)}\n`,
   );
   out.set(SKELETON_FILES.harnessReadme, renderHarnessReadme());
-  out.set(SKELETON_FILES.harnessExample, renderHarnessExample(deployable));
+  out.set(SKELETON_FILES.harnessExample, renderHarnessExample(deployable, input.form === "c"));
   out.set(SKELETON_FILES.readme, renderReadme(input, out));
   const listed = [...out.keys(), SKELETON_FILES.manifest].sort();
   out.set(
@@ -169,6 +197,7 @@ export function renderSkeleton(input: SkeletonInput): Map<string, string> {
         harnessContract: HARNESS_CONTRACT_VERSION,
         system: sys.name,
         deployable,
+        ...(shell ? { form: "c", agentFiles: [...shell.agentFiles].sort() } : {}),
         files: listed,
       },
       null,
@@ -176,6 +205,61 @@ export function renderSkeleton(input: SkeletonInput): Map<string, string> {
     )}\n`,
   );
   return new Map([...out.entries()].sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)));
+}
+
+/** Form C's shell, from the bundle's contract, briefs and schema manifest.
+ *  Throws a `SkeletonTargetError` when the deployable's platform builds none. */
+function renderShell(input: SkeletonInput, bundle: ReadonlyMap<string, string>): SkeletonShell {
+  const { sys, deployable } = input;
+  const refusal = skeletonFormRefusal(sys, deployable);
+  if (refusal) throw new SkeletonTargetError(refusal);
+  const d = sys.deployables.find((x) => x.name === deployable)!;
+  const openapi = bundle.get("contract/openapi.json");
+  if (openapi === undefined) {
+    throw new SkeletonTargetError(`deployable ${deployable} serves no contract`);
+  }
+  const slug = serviceSlug(deployable);
+  const briefs = (
+    systemBriefs(sys, new Map([[slug, openapi]])).find((b) => b.slug === slug)?.briefs ?? []
+  ).map((b) => ({ route: b.route, file: `briefs/${b.file}`, outline: b.outline }));
+  const shell = platformFor(d.platform).skeletonShell!({
+    sys,
+    deployable: d,
+    openapi,
+    briefs,
+    ...(bundle.has(SKELETON_SCHEMA_MANIFEST) ? { schemaManifest: SKELETON_SCHEMA_MANIFEST } : {}),
+  });
+  for (const p of shell.files.keys()) {
+    if (bundle.has(p)) throw new Error(`skeleton form C: the shell writes ${p}, a bundle file`);
+  }
+  return shell;
+}
+
+/** The README section on form C's shell. */
+function shellReadme(entry: string): string[] {
+  return [
+    "## The shell (form C)",
+    "",
+    "A node project that starts, creates the tables from `schema/`, signs the caller in and checks every request against the contract's types. Every operation of the contract is mounted in `src/routes.ts`, each answering 501 with its brief above it. The bodies are yours: database access, tenant filters, `requires` checks, invariants and masks, in the order each brief gives.",
+    "",
+    "| File | What it is |",
+    "| --- | --- |",
+    "| `src/routes.ts` | Yours: one body per operation. |",
+    "| `src/contract.ts` | The contract's types, one zod schema per record, and each operation's inputs and answers. Regenerated. |",
+    "| `src/http.ts` | Mounting: sign-in, request validation (422), the answer shaped by its type, and `problem(c, …)` for a refusal in the contract's shape. |",
+    "| `src/auth.ts` | Sign-in: the bearer token verified against `OIDC_ISSUER`, `currentUser` from its claims. |",
+    "| `src/db.ts` | The `pg` pool for `DATABASE_URL`, and the start-up step that runs `schema/` in order. |",
+    "| `src/server.ts`, `src/config.ts` | Start-up: `PORT`, `DATABASE_URL`, `OIDC_ISSUER`, `OIDC_CLIENT_ID`, `OIDC_AUDIENCE`; `GET /ready`. |",
+    "",
+    "```bash",
+    "npm install && npm run typecheck",
+    "(cd tests/e2e && npm install)",
+    `ddd conform ${SKELETON_MODEL_DIR}/${entry} --config harness/harness.example.json --suite tests/e2e`,
+    "```",
+    "",
+    "The example config starts the shell with `npm start` against the database `DATABASE_URL` names. The gate's probes and the model's own tests judge the bodies.",
+    "",
+  ];
 }
 
 /** The schema manifest: the chains in apply order. */
@@ -220,18 +304,32 @@ function renderSchema(sys: SystemIR, migrations: readonly MigrationsIR[]): Map<s
   return out;
 }
 
-function renderHarnessExample(deployable: string): string {
+function renderHarnessExample(deployable: string, shell: boolean): string {
+  // Form C's shell starts with `npm start` and needs the database it creates
+  // its tables in.
+  const server = shell
+    ? {
+        command: "npm start",
+        env: {
+          PORT: "4000",
+          DATABASE_URL: "postgres://postgres:postgres@127.0.0.1:5432/postgres",
+          OIDC_ISSUER: "{issuer}",
+          OIDC_CLIENT_ID: "{clientId}",
+        },
+        readyPath: "/ready",
+      }
+    : {
+        command: "./bin/server",
+        env: { PORT: "4000", OIDC_ISSUER: "{issuer}", OIDC_CLIENT_ID: "{clientId}" },
+        readyPath: "/ready",
+      };
   return `${JSON.stringify(
     {
       harnessContract: HARNESS_CONTRACT_VERSION,
       baseUrl: "http://127.0.0.1:4000",
       deployable,
       issuer: { port: 9400, clientId: "loom-conformance" },
-      server: {
-        command: "./bin/server",
-        env: { PORT: "4000", OIDC_ISSUER: "{issuer}", OIDC_CLIENT_ID: "{clientId}" },
-        readyPath: "/ready",
-      },
+      server,
     },
     null,
     2,
@@ -303,13 +401,16 @@ function renderReadme(input: SkeletonInput, bundle: ReadonlyMap<string, string>)
   const lines = [
     `# ${deployable}: skeleton of system ${sys.name}`,
     "",
-    `Everything needed to build the backend deployable \`${deployable}\` in any stack, and to check it against the model. It holds no generated code.`,
+    input.form === "c"
+      ? `Everything needed to build the backend deployable \`${deployable}\` and to check it against the model, with a typed node shell to build it in (form C, below).`
+      : `Everything needed to build the backend deployable \`${deployable}\` in any stack, and to check it against the model. It holds no generated code.`,
     "",
     "| Part | What it is |",
     "| --- | --- |",
     ...rows,
     "",
   ];
+  if (input.form === "c") lines.push(...shellReadme(input.entry));
   if (has("tests/e2e/")) {
     lines.push(
       "## Running the model's tests",

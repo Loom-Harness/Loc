@@ -84,9 +84,10 @@ describe("hono grouped aggregation `requires` gate", () => {
     expect(p).toContain(
       'if (!(currentUser.role === "admin")) throw new ForbiddenError("Forbidden: projection AdminSalesByStatus");',
     );
-    // The gate precedes the grouped SQL read.
+    // The gate precedes the call into the reader that holds the grouped SQL read.
+    expect(p).toContain(".groupBy(schema.orders.status)");
     expect(
       p.indexOf('throw new ForbiddenError("Forbidden: projection AdminSalesByStatus")'),
-    ).toBeLessThan(p.indexOf(".groupBy(schema.orders.status)"));
+    ).toBeLessThan(p.indexOf("await readQueryAdminSalesByStatus("));
   });
 });

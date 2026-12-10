@@ -102,6 +102,7 @@ import {
   mkBuilderCall,
   mkBuilderEntry,
   mkCallArg,
+  mkCallSuffix,
   mkCanExpr,
   mkCommandHandler,
   mkCreate,
@@ -530,6 +531,37 @@ export function memberAccess(
     base.suffixes.push(suffix);
     return base;
   }
+  const chain: PostfixChain = tag(
+    mkPostfixChain({
+      $type: "PostfixChain",
+      head: receiver,
+      suffixes: [suffix],
+      bypass: [],
+      bypassAll: false,
+    }),
+    origin,
+  );
+  setContainer(receiver, chain, "head");
+  setContainer(suffix, chain, "suffixes", 0);
+  return chain;
+}
+
+/** A call on a declaration's name: `Head(args)`, a `PostfixChain` whose head
+ *  is the name and whose first suffix is the call.  Chaining a member on it
+ *  (`memberAccess(callChain("P", args), "all", { call: true })`) appends the
+ *  member suffix, the shape the parser reads `P(a).all()` as. */
+export function callChain(head: string, args: Expression[]): PostfixChain {
+  const origin = currentOrigin();
+  const callArgs: CallArg[] = args.map((value) => {
+    const node = tag(mkCallArg({ $type: "CallArg", value }), origin);
+    setContainer(value, node, "value");
+    return node;
+  });
+  const suffix = tag(mkCallSuffix({ $type: "CallSuffix", args: callArgs }), origin);
+  callArgs.forEach((c, i) => {
+    setContainer(c, suffix, "args", i);
+  });
+  const receiver = nameRef(head);
   const chain: PostfixChain = tag(
     mkPostfixChain({
       $type: "PostfixChain",

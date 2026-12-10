@@ -1,5 +1,6 @@
 import type { FrontendContract } from "../../ir/contract/frontend-contract.js";
 import type { FrontendHost } from "../../ir/contract/host.js";
+import { navLinkGates } from "../../ir/plan/nav-link-gate.js";
 import { type PageIR, type UiIR, uiUsesMoney } from "../../ir/types/loom-ir.js";
 import type { OriginRef } from "../../ir/types/origin.js";
 import { uiUsesChart } from "../../ir/util/chart.js";
@@ -477,6 +478,8 @@ export function generateReactFromContract(
   const extraRouteSplit = deriveExtraRoutesFromUi(ui, contractUi.components, pageCtx);
   const extraRoutes = extraRouteSplit.inShell;
   const outOfShellRoutes = extraRouteSplit.outOfShell;
+  // Menu links to a gated page render behind that page's gate.
+  const navGates = navLinkGates(ui, authUi);
   // step 2: walk each declared `layout <Name>` referenced by
   // a page in this ui into pre-built `NamedLayoutVM`s (slot JSX +
   // route bucket + the imports the slot JSX needs).  The shell
@@ -489,10 +492,11 @@ export function generateReactFromContract(
     extraRouteSplit.namedLayouts ?? new Map(),
     contractUi.components,
     i18nEnabled,
+    navGates,
   );
   // The `frame:` clauses: the ui's own replaces the default shell, an area's
   // becomes a layout route of its own (`frames-emitter.ts`).
-  const walkedFrames = walkFrames(ui, pack, contractUi.components, i18nEnabled);
+  const walkedFrames = walkFrames(ui, pack, contractUi.components, i18nEnabled, navGates);
   const uiFrame = walkedFrames.find((f) => f.key === "");
   for (const [path, content] of emitExternFrames(ui, {
     authUi,
@@ -513,6 +517,7 @@ export function generateReactFromContract(
       hasFooter: false,
       footerJsx: "",
       usesNavigate: f.usesNavigate,
+      usesCurrentUser: f.usesCurrentUser,
       routes: extraRouteSplit.areaFrames.get(f.key) ?? [],
       frameJsx: f.jsx,
       subframesJsx: subframeRoutesJsx(
@@ -522,13 +527,14 @@ export function generateReactFromContract(
       ),
     }));
   // An area's `subframe:` is a layout route inside the frame that wraps its pages.
-  const walkedSubframes = walkSubframes(ui, pack, contractUi.components, i18nEnabled);
+  const walkedSubframes = walkSubframes(ui, pack, contractUi.components, i18nEnabled, navGates);
   const subframeShell = {
     layouts: walkedSubframes.map((s) => ({
       name: s.name,
       key: s.key,
       jsx: s.jsx,
       usesNavigate: s.usesNavigate,
+      usesCurrentUser: s.usesCurrentUser,
     })),
     routes: extraRouteSplit.subframed.flatMap((g) => g.routes),
     shellRoutesJsx: subframeRoutesJsx(extraRouteSplit.subframed, { kind: "shell" }, 8),
@@ -643,6 +649,7 @@ export function generateReactFromContract(
         jsx: uiFrame.jsx,
         notFoundJsx: uiFrame.notFoundJsx,
         usesNavigate: uiFrame.usesNavigate,
+        usesCurrentUser: uiFrame.usesCurrentUser,
       },
       subframeShell,
     ),

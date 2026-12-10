@@ -93,12 +93,15 @@ const OPTIONAL_MEMBERS: Readonly<Record<string, number>> = {
   // absent for `frame: none` (which removes the inherited frame) and for an
   // extern frame; `FrameIR.externPath`: present only on
   // `frame: extern from "<path>"`; `UiIR.subframes`: absent when the ui declares
-  // no `subframe:`.
-  "ui.ts": 23,
+  // no `subframe:`; `RouteIR.origin`: present only on a route a macro wrote.
+  "ui.ts": 24,
 
-  "workflow.ts": 9,
+  // `QueryHandlerIR.origin`: present only on a handler a macro wrote.
+  "workflow.ts": 10,
 
-  "workflow-stmt.ts": 14,
+  // `projection-let`'s `args` (only a parameterised query-time projection) and
+  // `single` (only `P.get()`).
+  "workflow-stmt.ts": 16,
 };
 
 /** `name?:` property signatures anywhere in one module's text. */

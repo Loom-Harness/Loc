@@ -34,6 +34,7 @@ import { drizzlePersistenceAdapterFor } from "./adapters/drizzle-persistence.js"
 import { layeredStyleAdapter } from "./adapters/layered-style.js";
 import { mikroOrmPersistenceAdapter } from "./adapters/mikroorm-persistence.js";
 import { type BackendPins, generateTypeScriptForContexts } from "./emit.js";
+import { renderNodeShell } from "./skeleton-shell/index.js";
 
 /** Build the Hono `PlatformSurface` for a given dep-pin set.  The
  *  surface shape is identical across Hono package versions — only the
@@ -52,6 +53,7 @@ export function makeHonoPlatform(pins: BackendPins): PlatformSurface {
     hostableFrameworks: STATIC_BUNDLE_FRAMEWORKS,
     capabilities: TARGET_CAPABILITIES.node,
     facts: TARGET_FACTS.node,
+    skeletonShell: (input) => renderNodeShell(input, pins),
     emitProject({
       contexts,
       deployable,

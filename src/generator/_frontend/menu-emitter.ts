@@ -37,6 +37,7 @@
 // page already claims is dropped so the frontends whose default is
 // "one link per routed page" (angular, phoenix) don't list it twice.
 
+import { navLinkGate } from "../../ir/plan/nav-link-gate.js";
 import type { BoundedContextIR, PageIR, UiIR } from "../../ir/types/loom-ir.js";
 import { areaQualifiedName, classifyPage, type PageNameCtx } from "../../ir/util/page-kind.js";
 import {
@@ -316,9 +317,7 @@ export function deriveSidebarFromUi(
           testId: tIdAndActive.testId,
           activeArgs: tIdAndActive.activeArgs,
           // Hide the nav link when the page's `requires` gate fails (auth: ui).
-          ...(authUi && p.requires
-            ? { requiresJs: renderGateExpr(p.requires, "currentUser") }
-            : {}),
+          ...requiresJsField(p, authUi),
         };
       }),
     });
@@ -371,6 +370,13 @@ function adoptPageMenuMeta(defaults: readonly NavSectionVM[], ui: UiIR): NavSect
     }
   }
   return out.filter((s) => s.entries.length > 0);
+}
+
+/** The runtime condition a sidebar entry for `page` renders behind, as the
+ *  entry's `requiresJs` field (absent when the link is always shown). */
+export function requiresJsField(page: PageIR, authUi: boolean): { requiresJs?: string } {
+  const gate = navLinkGate(page, authUi);
+  return gate ? { requiresJs: renderGateExpr(gate, "currentUser") } : {};
 }
 
 function navEntryForLink(
@@ -436,9 +442,7 @@ function navEntryForLink(
     // App-shell hides this link when the gate fails — the nav mirror of
     // the page guard's `<Forbidden/>`.  External links are returned above
     // and never gated.
-    ...(authUi && page.requires
-      ? { requiresJs: renderGateExpr(page.requires, "currentUser") }
-      : {}),
+    ...requiresJsField(page, authUi),
   };
 }
 

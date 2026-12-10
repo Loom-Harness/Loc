@@ -22,6 +22,7 @@
 // Hand-written (custom) pages flow through the closed-stdlib component
 // emission path, not the per-archetype dispatch below.
 
+import { navLinkGates } from "../../ir/plan/nav-link-gate.js";
 import {
   frameForm,
   frameKey,
@@ -273,6 +274,8 @@ export function emitPagesForUi(ui: UiIR, ctx: PageEmitContext): Map<string, stri
   for (const page of ui.pages) {
     if (page.route) pageRoutes.set(page.name, page.route);
   }
+  // Menu links to a gated page render behind that page's gate.
+  const navGates = navLinkGates(ui, ctx.authUi ?? false);
   // Extern frontend functions (extern-function-hook-escape-hatch.md §3):
   // emit the typed signature + conformance shim per declaration; body
   // calls register through `externFunctionNames` and the page /
@@ -359,6 +362,7 @@ export function emitPagesForUi(ui: UiIR, ctx: PageEmitContext): Map<string, stri
       // i18n key prefix — `component.<Name>` matches the catalog.
       ctx.i18nEnabled ? componentKeyPrefix(ui, c) : undefined,
       externComponentNames,
+      navGates,
     );
     out.set(componentPath, componentContent);
     ctx.sourcemap?.file(
@@ -425,6 +429,7 @@ export function emitPagesForUi(ui: UiIR, ctx: PageEmitContext): Map<string, stri
         // role-scoped `page.name`, e.g. `List`, not the emit name `OrderList`).
         ctx.i18nEnabled ? pageKeyPrefix(ui, page) : undefined,
         externComponentNames,
+        navGates,
       );
       out.set(emitPath, pageContent);
       const pageConstruct = pageConstructId(ui.name, page);

@@ -35,6 +35,7 @@ import {
 import { AUDIT_ENTRY_TYPE } from "../util/audit-names.js";
 import {
   isAggregate,
+  isChannelSource,
   isEntityPart,
   isEnumDecl,
   isEventDecl,
@@ -65,7 +66,9 @@ export class DddLinker extends DefaultLinker {
       message:
         referenceType === TYPE_REFERENCE
           ? unknownTypeMessage(name, refInfo.container)
-          : `Could not resolve reference to ${referenceType} named '${name}'.`,
+          : isChannelSource(refInfo.container) && refInfo.property === "channel"
+            ? `channelSource '${refInfo.container.name}' binds \`for: ${name}\`, but no channel named '${name}' is declared.`
+            : `Could not resolve reference to ${referenceType} named '${name}'.`,
       targetDescription,
     };
   }

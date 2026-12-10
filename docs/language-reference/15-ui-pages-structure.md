@@ -638,6 +638,24 @@ export default function BottomTabs({ children, path }: FrameProps) { … }
 
 `session` is `null` when the ui has no sign-in; with `auth: ui` it is `FrameSession | null` (`{ user, signOut }`). `locale` is the active locale tag (the source locale when the ui has no catalog).
 
+A `NavLink` to a page that declares `requires` renders only while the signed-in user passes that gate, so a menu does not advertise a page the user is refused. It applies under `auth: ui`, where the page's own guard runs, and the link reads the same `currentUser`; until the session is known nothing of the frame renders, so a gated link never flashes.
+
+```ddd
+page Console { route: "/console" title: "Console" requires currentUser.role == "admin" body: Text { "…" } }
+component MainNav() { body: Nav { NavLink { Home() }, NavLink { Console() } } }
+```
+
+```tsx
+const currentUser = useSession().user as Record<string, any>;
+// …
+<NavLink to="/" exact>{ "Home" }</NavLink>
+{currentUser.role === "admin" ? (
+  <NavLink to="/console">{ "Console" }</NavLink>
+) : (
+  null
+)}
+```
+
 `frame:`, `subframe:` and the frame primitives render on React with the `shadcn` pack; every frozen target refuses them (`loom.target-frozen-unsupported`) and keeps its `layout` / `menu {}` shell.
 
 | Code | When |

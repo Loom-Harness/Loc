@@ -100,6 +100,10 @@ function catalogedSources(): string[] {
   // apply order (`MigrationMoveCycleError`, `loom.migration-move-cycle`): a
   // thrown `Error`, so only the orphan check applies, as for the renderer above.
   out.push(path.join("src", "system", "migration-chain.ts"));
+  // The file-system project loader's missing-import diagnostic
+  // (`loom.import-not-found`), attached to the importing document after the
+  // build: an LSP diagnostic literal, so only the orphan check applies.
+  out.push(path.join("src", "language", "project-loader.ts"));
   // The same shape, one packet later (Wave C1 packet 1d-ii): the §18 emitter
   // sentinels that turned out to be UNREACHABLE on a validated model are kept
   // as internal FLOORS — a `throw new Error(diagMessage("loom.…#…-invariant"))`
