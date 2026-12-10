@@ -90,4 +90,19 @@ describe("e2e: per-block principal", () => {
     expect(f).not.toContain("__principal");
     expect(f).toContain("const claims = process.env.E2E_DEV_CLAIMS;");
   });
+
+  it("under sign-in a block's principal is a minted token, never the dev-stub header", async () => {
+    const f = await suite(
+      SRC.replace(
+        "  deployable d",
+        '  auth { enforcement: opt  oidc { issuer: "https://idp.example.com/realms/x"  clientId: "web" } }\n  deployable d',
+      ),
+    );
+    expect(f).toContain("function __principalToken(");
+    expect(f).toContain(
+      "const token = __principal !== null ? __principalToken(__principal) : process.env.E2E_BEARER_TOKEN",
+    );
+    expect(f).toContain("no token for the principal");
+    expect(f).not.toContain("JSON.stringify(__principal) : process.env.E2E_DEV_CLAIMS");
+  });
 });

@@ -34,6 +34,7 @@ import type {
   StmtIR,
   StoreIR,
   StyleIR,
+  SubframeIR,
   TypeIR,
   UiApiParamIR,
   UiChannelParamIR,
@@ -382,6 +383,7 @@ export const uiRule = record<UiIR>("UiIR", {
     }),
   ),
   frames: list(record<FrameIR>("FrameIR", { area: keep, markup: expr })),
+  subframes: list(record<SubframeIR>("SubframeIR", { area: keep, markup: expr })),
 });
 
 export const layoutRule = record<LayoutIR>("LayoutIR", {

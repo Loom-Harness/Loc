@@ -323,24 +323,30 @@ export function validateUiBodies(loom: EnrichedLoomModel, diags: LoomDiagnostic[
       }
       // A frame's markup is checked like a component body: the same primitives,
       // the same argument vocabulary.
-      for (const frame of ui.frames ?? []) {
-        if (!frame.markup) continue;
+      const shells = [
+        ...(ui.frames ?? []).map((f) => ({
+          markup: f.markup,
+          where: f.area.length === 0 ? `ui '${ui.name}' frame` : `area '${f.area.join(".")}' frame`,
+        })),
+        ...(ui.subframes ?? []).map((f) => ({
+          markup: f.markup,
+          where: `area '${f.area.join(".")}' subframe`,
+        })),
+      ];
+      for (const shell of shells) {
+        if (!shell.markup) continue;
         const host: ComponentIR = {
           name: "frame",
           params: [],
           state: [],
           derived: [],
           actions: [],
-          body: frame.markup,
+          body: shell.markup,
           extern: false,
         };
-        const where =
-          frame.area.length === 0
-            ? `ui '${ui.name}' frame`
-            : `area '${frame.area.join(".")}' frame`;
-        checkPrimitiveNamedArgs(host, where, diags);
-        checkPrimitiveNamedArgValues(host, where, diags);
-        checkSubPrimitivePlacement(host, where, diags);
+        checkPrimitiveNamedArgs(host, shell.where, diags);
+        checkPrimitiveNamedArgValues(host, shell.where, diags);
+        checkSubPrimitivePlacement(host, shell.where, diags);
       }
       for (const comp of ui.components) {
         const actionsByName = new Map(comp.actions.map((a) => [a.name, a]));
