@@ -1,0 +1,1 @@
+A migration column rename `Task.title -> nothingLikeThis` is accepted although the new name is not a field
