@@ -1,0 +1,27 @@
+// The model skeleton form C is proved on (test/conformance/skeleton-form-c.test.ts):
+// one aggregate with a create, reads, an update, a delete, an invariant and an
+// operation behind a `requires` gate, signed in through OIDC, with one test.
+// Small on purpose: `routes.fill.ts` beside it is a hand-written reference
+// implementation of every route, and it must pass the gate.
+system Shop {
+  user { id: guid  role: string }
+  auth { enforcement: opt  oidc { issuer: env("OIDC_ISSUER")  clientId: env("OIDC_CLIENT_ID")  audience: env("OIDC_AUDIENCE") } }
+  subdomain S {
+    context Desk {
+      aggregate Invoice with crudish {
+        title: string
+        amountDue: int immutable
+        invariant amountNotNegative: amountDue >= 0
+        operation writeOff() requires currentUser.role == "agent" { amountDue := 0 }
+      }
+    }
+  }
+  api A from S
+  storage pg { type: postgres }
+  resource st { for: Desk, kind: state, use: pg }
+  deployable d { platform: node  contexts: [Desk]  dataSources: [st]  serves: A  port: 4000  auth: required }
+  test e2e "an agent writes off" against d as { role: "agent" } {
+    let t = api.invoices.create({ title: "a", amountDue: 5 })
+    api.invoices.writeOff(t)
+  }
+}

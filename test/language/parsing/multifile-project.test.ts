@@ -193,7 +193,7 @@ describe("multi-file project loader", () => {
     );
   });
 
-  it("errors on a missing import", async () => {
+  it("reports a missing import as a diagnostic on the import statement", async () => {
     writeProject(tmp, {
       "main.ddd": `
         import "./missing.ddd"
@@ -202,9 +202,13 @@ describe("multi-file project loader", () => {
     });
 
     const services = createDddServices(NodeFileSystem);
-    await expect(
-      loadProject(URI.file(path.join(tmp, "main.ddd")), services.shared),
-    ).rejects.toThrow(/import not found/);
+    const { entry } = await loadProject(URI.file(path.join(tmp, "main.ddd")), services.shared);
+    const found = (entry.diagnostics ?? []).filter(
+      (d) => (d.data as { code?: string } | undefined)?.code === "loom.import-not-found",
+    );
+    expect(found).toHaveLength(1);
+    expect(found[0]!.message).toContain("./missing.ddd");
+    expect(found[0]!.range.start.line).toBe(1);
   });
 
   it("deduplicates a file imported by two paths", async () => {

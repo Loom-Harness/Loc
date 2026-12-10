@@ -43,7 +43,13 @@ import { buildOutline } from "../language/print/index.js";
 import { withSharedDocument } from "../language/shared-services.js";
 import { systemBriefs } from "../system/briefs.js";
 import { generateSystemsFromLoom } from "../system/index.js";
-import { renderSkeleton, SkeletonTargetError, skeletonTarget } from "../system/skeleton.js";
+import {
+  renderSkeleton,
+  type SkeletonForm,
+  SkeletonTargetError,
+  skeletonFormRefusal,
+  skeletonTarget,
+} from "../system/skeleton.js";
 import { WALKER_LAYOUT_PRIMITIVES, WALKER_SUB_PRIMITIVES } from "../util/walker-primitive-names.js";
 import {
   buildGenerateReport,
@@ -473,7 +479,7 @@ export interface SkeletonReport {
  */
 export async function skeleton(
   source: string,
-  opts: { deployable?: string; modelPath?: string } = {},
+  opts: { deployable?: string; modelPath?: string; form?: SkeletonForm } = {},
 ): Promise<SkeletonReport> {
   return withParsed(source, ({ model, diagnostics }) => {
     if (!model || hasParseError(diagnostics)) {
@@ -489,6 +495,8 @@ export async function skeleton(
     let deployable: string;
     try {
       deployable = skeletonTarget(sys, opts.deployable);
+      const refusal = opts.form === "c" ? skeletonFormRefusal(sys, deployable) : undefined;
+      if (refusal) return { files: [], error: refusal };
     } catch (err) {
       if (err instanceof SkeletonTargetError) return { files: [], error: err.message };
       throw err;
@@ -502,6 +510,7 @@ export async function skeleton(
       sources: [{ path: entry, text: source }],
       migrations: deployableMigrations.get(deployable) ?? [],
       entry,
+      form: opts.form ?? "a",
     });
     return {
       deployable,

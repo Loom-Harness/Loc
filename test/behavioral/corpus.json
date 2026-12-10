@@ -142,7 +142,8 @@
       "api": false,
       "unit": false,
       "ui": true,
-      "textProbe": "frame"
+      "textProbe": "frame",
+      "devStub": true
     },
     {
       "name": "sort-order-ui-react",

@@ -28,6 +28,8 @@ export interface WalkedFrame {
   jsx: string;
   notFoundJsx: string;
   usesNavigate: boolean;
+  /** A gated `NavLink` reads the session user the layout binds. */
+  usesCurrentUser: boolean;
   imports: Map<string, Set<string>>;
   usedUserComponents: Set<string>;
 }
@@ -37,6 +39,7 @@ export function walkFrames(
   pack: LoadedPack,
   topLevelComponents: readonly ComponentIR[],
   i18nEnabled: boolean,
+  navGates: ReadonlyMap<string, ExprIR> = new Map(),
 ): WalkedFrame[] {
   const userComponents = new Map<string, readonly ParamIR[]>();
   for (const c of topLevelComponents) userComponents.set(c.name, c.params);
@@ -45,7 +48,9 @@ export function walkFrames(
   for (const frame of ui.frames ?? []) {
     if (!frame.markup) continue;
     const prefix = i18nEnabled ? frameKeyPrefix(ui, frame) : undefined;
-    walked.push(walkMarkup(frameKey(frame), frame.markup, pack, userComponents, prefix, "Frame"));
+    walked.push(
+      walkMarkup(frameKey(frame), frame.markup, pack, userComponents, prefix, "Frame", navGates),
+    );
   }
   return walked;
 }
@@ -57,6 +62,7 @@ export function walkSubframes(
   pack: LoadedPack,
   topLevelComponents: readonly ComponentIR[],
   i18nEnabled: boolean,
+  navGates: ReadonlyMap<string, ExprIR> = new Map(),
 ): WalkedFrame[] {
   const userComponents = new Map<string, readonly ParamIR[]>();
   for (const c of topLevelComponents) userComponents.set(c.name, c.params);
@@ -69,6 +75,7 @@ export function walkSubframes(
       userComponents,
       i18nEnabled ? subframeKeyPrefix(ui, sub) : undefined,
       "Subframe",
+      navGates,
     ),
   );
 }
@@ -80,10 +87,13 @@ function walkMarkup(
   userComponents: ReadonlyMap<string, readonly ParamIR[]>,
   prefix: string | undefined,
   kind: "Frame" | "Subframe",
+  navGates: ReadonlyMap<string, ExprIR>,
 ): WalkedFrame {
-  const body = walkSlot(markup, pack, userComponents, prefix);
+  const body = walkSlot(markup, pack, userComponents, prefix, navGates);
   const notFound = markup.kind === "call" ? namedArgValue(markup, "notFound") : undefined;
-  const notFoundSlot = notFound ? walkSlot(notFound, pack, userComponents, prefix) : undefined;
+  const notFoundSlot = notFound
+    ? walkSlot(notFound, pack, userComponents, prefix, navGates)
+    : undefined;
   const imports = new Map(body.imports);
   const usedUserComponents = new Set(body.usedUserComponents);
   for (const [from, symbols] of notFoundSlot?.imports ?? []) {
@@ -97,6 +107,9 @@ function walkMarkup(
     jsx: body.jsx,
     notFoundJsx: notFoundSlot?.jsx ?? "",
     usesNavigate: body.usesNavigate || (notFoundSlot?.usesNavigate ?? false),
+    // The not-found element mounts in `App`, outside the layout that binds the
+    // session, so it renders ungated.
+    usesCurrentUser: body.usesCurrentUser,
     imports,
     usedUserComponents,
   };

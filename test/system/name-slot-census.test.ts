@@ -30,11 +30,17 @@
 // over-long or unfenced deferral.  A second half checks the macro and
 // capability argument slots, whose universe is the registry, not the grammar.
 
-import { AstUtils, GrammarAST } from "langium";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { AstUtils, GrammarAST, URI } from "langium";
+import { NodeFileSystem } from "langium/node";
 import { describe, expect, it } from "vitest";
 import { validate } from "../../src/api/index.js";
 import { codeOfMessageKey, DIAGNOSTIC_MESSAGES } from "../../src/diagnostics/messages.js";
+import { createDddServices } from "../../src/language/ddd-module.js";
 import { DddGrammar } from "../../src/language/generated/grammar.js";
+import { loadProject } from "../../src/language/project-loader.js";
 import { expectReach } from "../_helpers/census-reach.js";
 import { fenceProblem } from "../_helpers/live-fences.js";
 import { ARG_ROWS, ARG_UNIVERSE, SLOT_ROWS } from "./name-slot-census.registry.js";
@@ -142,7 +148,31 @@ interface Diag {
   range?: { start: { line: number; character: number }; end: { line: number; character: number } };
 }
 
+/** A project fixture is written to a temp file and loaded through the
+ *  file-system project loader, the path `ddd parse` takes. */
+async function projectErrors(fixture: Fixture): Promise<Diag[]> {
+  const dir = mkdtempSync(join(tmpdir(), "name-slot-"));
+  try {
+    const file = join(dir, "main.ddd");
+    writeFileSync(file, fixture.source);
+    const services = createDddServices(NodeFileSystem);
+    const { all } = await loadProject(URI.file(file), services.shared);
+    return all
+      .flatMap((d) => d.diagnostics ?? [])
+      .map((d) => ({
+        code: (d.data as { code?: string } | undefined)?.code ?? String(d.code ?? ""),
+        severity: d.severity === 1 ? "error" : "other",
+        message: String(d.message),
+        range: d.range,
+      }))
+      .filter((d) => d.severity === "error");
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+}
+
 async function errorsOf(fixture: Fixture): Promise<Diag[]> {
+  if (fixture.project) return projectErrors(fixture);
   const report = await validate(fixture.source);
   return (report.diagnostics as Diag[]).filter((d) => d.severity === "error");
 }

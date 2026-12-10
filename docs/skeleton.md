@@ -1,6 +1,6 @@
-# Skeleton form A
+# Skeletons
 
-A skeleton is everything a team needs to build one backend deployable of a model in a stack Loom does not emit, and to check the result against the model. It holds no generated code. Form A is that bundle; the server is written by the team (or its agents) from it, and the conformance gate ([`conformance.md`](conformance.md#the-conformance-gate)) judges the server.
+A skeleton is everything a team needs to build one backend deployable of a model, and to check the result against the model. Form A is that bundle, for any stack, with no generated code; the server is written by the team (or its agents) from it, and the conformance gate ([`conformance.md`](conformance.md#the-conformance-gate)) judges the server. Form C adds a typed node shell to the bundle ([below](#form-c-the-typed-shell-node)).
 
 ```bash
 ddd generate skeleton shop.ddd -o skeleton/ [--deployable <name>] [--dry-run]
@@ -49,3 +49,64 @@ ddd conform model/shop.ddd --config harness.json --suite tests/e2e   # also run 
 ```
 
 `harness.json` starts from `harness/harness.example.json`; the config is described in [`harness-contract.md`](harness-contract.md#the-harness-config).
+
+## Form C: the typed shell (node)
+
+```bash
+ddd generate skeleton shop.ddd -o skeleton/ --form c
+```
+
+Form C is the form A bundle plus a node project at the bundle's root, for a deployable whose platform builds one (`platform: node`; any other platform is refused). Loom writes the plumbing; the agent writes every rule and every body; `ddd conform --suite` judges them.
+
+| Loom writes | The agent writes |
+| --- | --- |
+| A project that starts and answers `GET /ready` (`npm start`). | Database access, through the `pg` pool in `src/db.ts`. |
+| The tables, created at start-up by running `schema/` in manifest order, each file once. | Tenant filters. |
+| Sign-in: the bearer token verified against `OIDC_ISSUER` (H2), `currentUser` built from its claims (H3). | `requires` checks. |
+| One zod type per record of the contract, and every request validated against them (422 `problem.field-invalid` with `errors[]`). | Invariants and masks. |
+| Every route of the contract mounted, its inputs parsed, each body answering 501 with its brief above it. | Every body, in `src/routes.ts`. |
+
+The model's unit `test` blocks do not ship in form C: they call domain classes the shell does not have. The model's `test e2e` suite and the gate take their place.
+
+### The shell
+
+| File | What it is | Owner |
+| --- | --- | --- |
+| `package.json`, `tsconfig.json` | `hono`, `@hono/node-server`, `zod`, `jose`, `pg`, at the node backend's pins. | Loom |
+| `src/server.ts`, `src/config.ts` | Start-up; the settings `PORT`, `DATABASE_URL`, `OIDC_ISSUER`, `OIDC_CLIENT_ID`, `OIDC_AUDIENCE`. | Loom |
+| `src/auth.ts` | `verifyToken` and the `CurrentUser` type, one field per `user { … }` claim. | Loom |
+| `src/db.ts` | The pool, and `applySchema`, which records each applied file in `skeleton_schema_history` in its chain's schema. | Loom |
+| `src/contract.ts` | The contract's types and `operations`: each operation's method, path, path and query parameters, body and success answers. | Loom |
+| `src/http.ts` | `mount`, `reply`, `problem` and `REFUSALS` (the contract's status, `code` and `title` of each refusal). | Loom |
+| `src/routes.ts` | One `mount(app, operations.<id>, …)` per operation, its brief's outline above it. | the agent |
+
+The shell reads the contract, not the model's routes: what it mounts is exactly what `contract/openapi.json` declares. `skeleton.json` lists the agent's files under `agentFiles`; regenerating the skeleton into the same directory rewrites every other file and keeps an existing `src/routes.ts`.
+
+### A body
+
+```ts
+// brief: briefs/Invoice.writeOff.md
+// Runs the operation `writeOff` on one `Invoice` row (context `Desk`), loaded by the path's id, and saves the row.
+// 1. Authentication — 401.
+// 2. requires `currentUser.role == "agent"` — 403.
+// 3. Load the row by id through the read scope — 404 `problem.not-found` when it is missing or outside the caller's scope.
+mount(app, operations.writeOffInvoice, async ({ c, user, params }) => {
+  if (user.role !== "agent") return problem(c, "forbidden", "forbidden");
+  const row = await load(params.id);
+  if (!row) return problem(c, "not-found", `Invoice ${params.id} not found`);
+  await pool.query(`UPDATE desk.invoices SET amount_due = 0, row_version = row_version + 1 WHERE id = $1`, [params.id]);
+  return reply(204);
+});
+```
+
+A success is `reply(status, body, headers?)`: the status must be one the operation declares, and the body is shaped by its type (a field the type does not declare is dropped; one that does not match is a 500 naming the mismatch). A refusal is `problem(c, "<refusal>", detail, extra?)`, in the contract's problem shape.
+
+### Running it
+
+```bash
+npm install && npm run typecheck
+(cd tests/e2e && npm install)
+ddd conform model/shop.ddd --config harness/harness.example.json --suite tests/e2e
+```
+
+The example config starts the shell with `npm start` against the database `DATABASE_URL` names. Until a body is written its probes and tests fail with 501; the authentication probes pass from the start.
