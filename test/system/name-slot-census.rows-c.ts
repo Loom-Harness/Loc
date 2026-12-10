@@ -157,11 +157,8 @@ system S {
     free: "raw SQL text handed to the database verbatim; opaque to the compiler by design",
   },
   "Storage.instance": {
-    gap: "#7156",
+    resolves: "loom.reserved-not-emitted",
     fixture: slotFx(storageSys("type: postgres, instance: whateverNothing"), "whateverNothing"),
-    deferred:
-      "`instance: whateverNothing` names no declared instance and the toolchain reports no error (observed: 0 errors); expected an unknown-instance diagnostic",
-    reviewUntil: "2027-03-31",
   },
   "Storage.type": {
     resolves: "loom.storage-type-unknown",

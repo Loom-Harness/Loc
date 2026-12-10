@@ -99,7 +99,12 @@ describe("loom.reserved-not-emitted", () => {
   // without deleting its warning; both are silent lies about what ships.
   it("every RESERVED_SURFACES row is reachable — no stale rows", async () => {
     const fired = new Set(
-      (await diags(`, connection: secret(dbUrl)`, `, in: "Europe/Berlin", overlap: allow`))
+      (
+        await diags(
+          `, connection: secret(dbUrl), instance: pgHost`,
+          `, in: "Europe/Berlin", overlap: allow`,
+        )
+      )
         .filter((d) => d.code === CODE)
         .map((d) => d.message),
     );
