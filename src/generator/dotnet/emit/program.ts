@@ -1633,7 +1633,7 @@ export function renderCsproj(
     ? `\n    <!-- RabbitMQ channel transport (channels.md) -->\n    <PackageReference Include="RabbitMQ.Client" Version="7.1.2" />`
     : "";
   const oidcRefs = oidc
-    ? `\n    <!-- OIDC token validation (generated OidcUserVerifier) -->\n    <PackageReference Include="Microsoft.IdentityModel.JsonWebTokens" Version="8.19.2" />\n    <PackageReference Include="Microsoft.IdentityModel.Protocols.OpenIdConnect" Version="8.19.2" />`
+    ? `\n    <!-- OIDC token validation (generated OidcUserVerifier) -->\n    <PackageReference Include="Microsoft.IdentityModel.JsonWebTokens" Version="8.19.2" />\n    <PackageReference Include="Microsoft.IdentityModel.Protocols.OpenIdConnect" Version="8.19.2" />\n    <!-- Microsoft.Bcl.Cryptography arrives transitively below 10.0.16, which carries GHSA-jhxf-6qff-p2jg (NU1903 under /warnaserror). -->\n    <PackageReference Include="Microsoft.Bcl.Cryptography" Version="10.0.16" />`
     : "";
   // Persistence package set — Dapper + raw Npgsql for `persistence: dapper`,
   // otherwise the EF Core 10 + Npgsql.EntityFrameworkCore stack.
