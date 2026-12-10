@@ -402,7 +402,7 @@ The store gates:
 | `loom.store-init-not-constant` | a store field default that is not a constant (React/Vue/Svelte/Angular): it may use literals, lists, operators, `? :`, enum values and `string(…)` — it is evaluated when the store is created |
 | `loom.store-url-field-invalid` | a non-scalar field in a `persist: url` store (only string/number/bool/enum/id round-trip through the query string) |
 | `loom.store-state-inline-write` | a page/component action writing store state directly (`Cart.count := …`) — mutate through a store action |
-| `loom.store-action-view-effect` | a view-scoped effect (`navigate`, …) inside a store action — a store has no router |
+| `loom.store-action-view-effect` | a view-scoped effect (`navigate`, `signOut`, …) inside a store action — a store has no router |
 | `loom.store-action-cycle` | store actions that call each other cyclically |
 | `loom.store-lifetime-liveview-invalid` | any `persist:` tier but `memory` on `phoenixLiveView` (a server-side per-process struct has no browser storage) |
 | `loom.store-cross-store-on-liveview-invalid` | a LiveView store action calling a *different* store's action |
@@ -601,6 +601,43 @@ function AppShellLayout() {
 </nav>
 ```
 
+### Hand-written frames
+
+A frame may be hand-written code: `frame: extern from "<path>"`, on a ui or an area, the same hatch a component has. The module at the path (relative to `src/`) receives the routed page as `children`, plus the session, the locale and the current path, typed by a generated `FrameProps`. The routed page still sits inside the generated crash boundary, so a crash leaves the hand-written frame standing. Loom writes a typed contract and a wrapper; the module is yours: `ddd scaffold` writes a stub once, and `generate system` refuses while the file is missing.
+
+```ddd
+ui Web {
+  frame: Frame { banner: { start: Text { "Shop" } } }
+  area Field {
+    frame: extern from "./frames/BottomTabs"
+    page Today { route: "/field" title: "Today" body: Text { "Today" } }
+  }
+}
+```
+
+```tsx
+// src/App.tsx — the area's pages render in a layout route around the wrapper
+function FieldFrameLayout() {
+  return (
+    <FieldExternFrame>
+      <AppErrorBoundary>
+        <React.Suspense fallback={<RouteLoading />}>
+          <Outlet />
+        </React.Suspense>
+      </AppErrorBoundary>
+    </FieldExternFrame>
+  );
+}
+// src/frames/_extern/FieldExternFrame.tsx — generated: supplies the props
+<UserFrame session={null} locale={locale} path={pathname}>{children}</UserFrame>
+// src/frames/_extern/frame.props.ts — generated
+export interface FrameProps { children: ReactNode; session: null; locale: string; path: string }
+// src/frames/BottomTabs.tsx — yours
+export default function BottomTabs({ children, path }: FrameProps) { … }
+```
+
+`session` is `null` when the ui has no sign-in; with `auth: ui` it is `FrameSession | null` (`{ user, signOut }`). `locale` is the active locale tag (the source locale when the ui has no catalog).
+
 A `NavLink` to a page that declares `requires` renders only while the signed-in user passes that gate, so a menu does not advertise a page the user is refused. It applies under `auth: ui`, where the page's own guard runs, and the link reads the same `currentUser`; until the session is known nothing of the frame renders, so a gated link never flashes.
 
 ```ddd
@@ -624,7 +661,7 @@ const currentUser = useSession().user as Record<string, any>;
 | Code | When |
 |---|---|
 | `loom.frame-duplicate` | a ui or an area declares more than one `frame:`, or an area more than one `subframe:` |
-| `loom.frame-value` | a `frame:` value that is neither `Frame { … }` nor `none` |
+| `loom.frame-value` | a `frame:` value that is neither `Frame { … }`, `none` nor `extern from "…"` |
 | `loom.frame-misplaced` | `Frame { … }` anywhere but a `frame:` value, `Subframe { … }` anywhere but a `subframe:` value |
 | `loom.frame-banner-field` | a `banner:` region other than `start`, `center`, `end` |
 | `loom.frame-not-found-area` | `notFound:` on an area's frame |

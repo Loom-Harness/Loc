@@ -5,7 +5,8 @@
 //     not beside a `frame:` in the same area, never on a ui, no `notFound:` or
 //     `error:` region (`loom.frame-subframe-*`), and `Subframe` appears nowhere
 //     else (`loom.frame-misplaced`);
-//   - its value is `Frame { … }` or the bare name `none` (`loom.frame-value`),
+//   - its value is `Frame { … }`, the bare name `none` or `extern from "<path>"`
+//     (`loom.frame-value`),
 //     and `Frame` appears nowhere else (`loom.frame-misplaced`) — the frame
 //     outlives navigation, so it is the shell's, never a page's;
 //   - `banner:` names the `start` / `center` / `end` regions only
@@ -61,10 +62,11 @@ function checkScope(scope: Ui | Area, accept: ValidationAcceptor): void {
   }
   checkSubframes(scope, clauses.length > 0, accept);
   for (const clause of clauses) {
+    if (clause.extern) continue;
     const v = clause.value;
     const none = isNameRef(v) && v.name === "none";
     if (none) continue;
-    if (!isBuilderCall(v) || v.type !== FRAME) {
+    if (!v || !isBuilderCall(v) || v.type !== FRAME) {
       accept("error", diagMessage("loom.frame-value", {}), {
         node: clause,
         property: "value",

@@ -212,6 +212,14 @@ export const messages = {
     `action '${p.name}': \`${p.sName}(…)\` is a view-scoped effect — ` +
     `a store has no router/socket to ${p.sName} on.  Move it to the calling page's ` +
     `action (the page owns navigation; the store action only mutates state).`,
+  "loom.action-sign-out#args": (p: { where: unknown; count: unknown }) =>
+    `\`signOut()\` in ${p.where} takes no arguments (found ${p.count}) — it ends the signed-in session of the ui.`,
+  "loom.action-sign-out#position": (p: { where: unknown }) =>
+    `\`signOut()\` in ${p.where} is a view effect that only an \`action\` body can carry — ` +
+    `declare \`action leave() { signOut() }\` and wire it by name (\`onClick: leave\`).`,
+  "loom.action-sign-out#no-auth": (p: { where: unknown; uiName: unknown; dName: unknown }) =>
+    `\`signOut()\` in ${p.where} ends a session, but deployable '${p.dName}' mounting ui '${p.uiName}' ` +
+    `does not declare \`auth: ui\`, so there is no session to end — add \`auth: ui\` to the deployable or drop the call.`,
   "loom.store-action-cycle": (p: { node: unknown; path: unknown }) =>
     `store action '${p.node}' is part of a call cycle (${p.path}) — ` +
     `store actions must compose acyclically so each store's update reduction terminates.`,

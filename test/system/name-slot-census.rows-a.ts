@@ -142,6 +142,9 @@ export const ROWS_A: Record<string, SlotRow> = {
   "Component.externPath": {
     free: "the path of a hand-written module the user owns; a missing file fails the generated project's compile, not a name check",
   },
+  "FrameClause.externPath": {
+    free: "the path of a hand-written layout module the user owns; a missing file fails the generated project's compile, not a name check",
+  },
   "ConfigEntry.key": {
     gap: "#7159",
     fixture: fx(deployed().replace("use: pg", `use: pg config: { ghost: "x" }`), "ghost"),

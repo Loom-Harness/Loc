@@ -7,6 +7,7 @@
 
 import { diagMessage } from "../../../diagnostics/messages.js";
 import type { ActionIR, AggregateIR, ExprIR, StmtIR, UiIR } from "../../types/loom-ir.js";
+import { SIGN_OUT_EFFECT } from "../../util/sign-out-effect.js";
 import { walkExprChildren, walkStmtChildren } from "../../util/walk.js";
 import type { LoomDiagnostic } from "./diagnostic.js";
 import { namedArg, VIEW_EFFECT_BUILTINS } from "./ui-checks-shared.js";
@@ -98,6 +99,20 @@ export function checkBody(e: ExprIR | undefined, ctx: BodyCheckCtx, diags: LoomD
   if (!e) return;
   switch (e.kind) {
     case "call": {
+      // `signOut()` in value position (a lambda, a `then:` slot) is not an
+      // action body.
+      if (
+        e.callKind === "free" &&
+        e.name === SIGN_OUT_EFFECT &&
+        !ctx.functionNames.has(SIGN_OUT_EFFECT)
+      ) {
+        diags.push({
+          severity: "error",
+          code: "loom.action-sign-out",
+          message: diagMessage("loom.action-sign-out#position", { where: ctx.where }),
+          source: ctx.where,
+        });
+      }
       // F1 — `Action(<inst>.<op>)` with a parameterized operation.
       if (e.callKind === "free" && e.name === "Action") checkActionParams(e, ctx, diags);
       // Named-action payload conformance — a bare `onSubmit:`/`onRowClick:`
@@ -225,6 +240,32 @@ function checkStmt(s: StmtIR, ctx: BodyCheckCtx, diags: LoomDiagnostic[]): void 
         message: diagMessage("loom.unresolved-action-ref#call-references-no-sibling", {
           where: ctx.where,
           name: stmt.name,
+        }),
+        source: ctx.where,
+      });
+    }
+  }
+  // `signOut()` — a zero-argument effect that only an action body carries.
+  if (
+    s.kind === "call" &&
+    s.name === SIGN_OUT_EFFECT &&
+    s.target === "private-operation" &&
+    !ctx.functionNames.has(SIGN_OUT_EFFECT)
+  ) {
+    if (!ctx.inActionBody) {
+      diags.push({
+        severity: "error",
+        code: "loom.action-sign-out",
+        message: diagMessage("loom.action-sign-out#position", { where: ctx.where }),
+        source: ctx.where,
+      });
+    } else if (s.args.length > 0) {
+      diags.push({
+        severity: "error",
+        code: "loom.action-sign-out",
+        message: diagMessage("loom.action-sign-out#args", {
+          where: ctx.where,
+          count: s.args.length,
         }),
         source: ctx.where,
       });

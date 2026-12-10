@@ -174,6 +174,12 @@ function enumOrString(value: string, keywords: ReadonlySet<string>): string {
 // Entry point
 // ---------------------------------------------------------------------------
 
+/** `frame: extern from "<path>"` or `frame: <expr>`. */
+function frameClauseText(node: import("../generated/ast.js").FrameClause): string {
+  if (node.extern) return `frame: extern from ${quote(node.externPath ?? "")}`;
+  return `frame: ${printExpr(node.value!)}`;
+}
+
 /** Print any structural AST node back to `.ddd` source. */
 export function printStructural(node: AstNode): string {
   switch (node.$type) {
@@ -290,7 +296,7 @@ export function printStructural(node: AstNode): string {
     case "SubframeClause":
       return `subframe: ${printExpr((node as import("../generated/ast.js").SubframeClause).value)}`;
     case "FrameClause":
-      return `frame: ${printExpr((node as import("../generated/ast.js").FrameClause).value)}`;
+      return frameClauseText(node as import("../generated/ast.js").FrameClause);
     case "PermissionsBlock":
       return printPermissionsBlock(node as PermissionsBlock);
     case "UiApiParam":

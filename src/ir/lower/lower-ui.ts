@@ -235,6 +235,10 @@ export function lowerUi(
   const frames: FrameIR[] = [];
   const lowerFrame = (clause: FrameClause, area: string[]): void => {
     const v = clause.value;
+    if (clause.extern || !v) {
+      frames.push({ area, externPath: clause.externPath ?? "" });
+      return;
+    }
     const none = v.$type === "NameRef" && v.name === "none";
     const env: Env = { locals: new Map(), user, stores: storeIndex, ui: true };
     frames.push(none ? { area } : { area, markup: lowerExpr(v, env) });
