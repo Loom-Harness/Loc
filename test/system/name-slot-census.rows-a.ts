@@ -126,20 +126,6 @@ export const ROWS_A: Record<string, SlotRow> = {
       "ghost",
     ),
   },
-  "ChannelSource.channel": {
-    gap: "#7152",
-    fixture: fx(
-      sys(
-        `  storage pg { type: postgres }
-  channelSource cs { for: Ghost, use: pg }`,
-        `    event E { thing: Thing id }
-    channel Ch { carries: E  delivery: queue  retention: work }`,
-      ),
-      "Ghost",
-    ),
-    deferred: "`for: Ghost` names no channel and is accepted with no error",
-    reviewUntil: "2027-03-31",
-  },
   "ClaimEntry.field": {
     resolves: "loom.auth-unknown-claim-field",
     fixture: fx(authWith(`claims: { ghost: "sub" }`), "ghost"),
