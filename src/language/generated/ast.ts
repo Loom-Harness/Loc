@@ -1574,11 +1574,15 @@ export function isForStmt(item: unknown): item is ForStmt {
 export interface FrameClause extends langium.AstNode {
     readonly $container: Area | Ui;
     readonly $type: 'FrameClause';
-    value: Expression;
+    extern: boolean;
+    externPath?: string;
+    value?: Expression;
 }
 
 export const FrameClause = {
     $type: 'FrameClause',
+    extern: 'extern',
+    externPath: 'externPath',
     value: 'value'
 } as const;
 
@@ -6126,8 +6130,18 @@ export class DddAstReflection extends langium.AbstractAstReflection {
         FrameClause: {
             name: FrameClause.$type,
             properties: {
+                extern: {
+                    name: FrameClause.extern,
+                    defaultValue: false,
+                    optional: true
+                },
+                externPath: {
+                    name: FrameClause.externPath,
+                    optional: true
+                },
                 value: {
-                    name: FrameClause.value
+                    name: FrameClause.value,
+                    optional: true
                 }
             },
             superTypes: [AreaMember.$type, UiMember.$type]

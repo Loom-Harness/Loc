@@ -66,11 +66,14 @@ export interface UiIR {
 
 /** One `frame:` clause.  `area` is the snake-cased path of the declaring area
  *  (the same path `PageIR.area` carries), `[]` for the ui's own frame.
- *  `markup` is the frame's `Frame { … }` value; absent for `frame: none`,
- *  which removes the inherited frame. */
+ *  `markup` is the frame's `Frame { … }` value; `externPath` is the
+ *  `extern from "<path>"` module (relative to `src/`) a hand-written frame
+ *  lives in.  A frame with neither is `frame: none`, which removes the
+ *  inherited frame. */
 export interface FrameIR {
   area: string[];
   markup?: ExprIR;
+  externPath?: string;
 }
 
 /** `function <name>(params): T extern from "<path>"` — a typed pure

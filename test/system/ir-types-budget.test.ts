@@ -90,8 +90,9 @@ const OPTIONAL_MEMBERS: Readonly<Record<string, number>> = {
 
   // `RouteIR.sends`: present only on a `send <Ctx>.<Record>` route;
   // `UiIR.frames`: absent when the ui declares no `frame:`; `FrameIR.markup`:
-  // absent for `frame: none`, which removes the inherited frame.
-  "ui.ts": 21,
+  // absent for `frame: none` and for an extern frame; `FrameIR.externPath`:
+  // present only on `frame: extern from "<path>"`.
+  "ui.ts": 22,
 
   "workflow.ts": 9,
 

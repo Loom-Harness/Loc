@@ -380,7 +380,7 @@ export const uiRule = record<UiIR>("UiIR", {
       externPath: keep,
     }),
   ),
-  frames: list(record<FrameIR>("FrameIR", { area: keep, markup: expr })),
+  frames: list(record<FrameIR>("FrameIR", { area: keep, markup: expr, externPath: keep })),
 });
 
 export const layoutRule = record<LayoutIR>("LayoutIR", {

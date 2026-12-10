@@ -22,7 +22,7 @@
 // Hand-written (custom) pages flow through the closed-stdlib component
 // emission path, not the per-archetype dispatch below.
 
-import { frameKey, frameOfPage } from "../../ir/plan/page-frame.js";
+import { frameForm, frameKey, frameOfPage } from "../../ir/plan/page-frame.js";
 import type { ComponentIR, ParamIR, UiIR } from "../../ir/types/loom-ir.js";
 import type { OriginRef } from "../../ir/types/origin.js";
 import {
@@ -200,7 +200,7 @@ export function deriveExtraRoutesFromUi(
         route: page.route,
       };
       const frame = frameOfPage(ui, page);
-      if (frame && !frame.markup) {
+      if (frame && frameForm(frame) === "none") {
         outOfShell.push(route);
       } else if (frame && frame.area.length > 0) {
         const key = frameKey(frame);

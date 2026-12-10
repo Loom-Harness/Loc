@@ -59,6 +59,7 @@ import { loadPack, resolvePackDir } from "../_packs/loader-fs.js";
 import { packChromeCatalog } from "../_packs/pack-chrome.js";
 import { requireDesign } from "../_packs/require-design.js";
 import { emitShellFiles, emitShellGlobs } from "../_packs/shell-emits.js";
+import { ROUTER_PACKAGE } from "../_packs/stack-runtime.js";
 import type { SourceMapRecorder } from "../_trace/sourcemap.js";
 import { collectUiMessages, messageKey, pageKeyPrefix } from "../_walker/i18n-extract.js";
 import { walkerModelOfContract } from "../_walker/walker-model.js";
@@ -73,7 +74,7 @@ import {
   reactLibApplyServerErrorsTs,
   reactLibFieldErrorTs,
 } from "./emit-templates.js";
-import { frameImports, walkFrames } from "./frames-emitter.js";
+import { emitExternFrames, frameImports, walkFrames } from "./frames-emitter.js";
 import { prepareNamedLayouts } from "./layouts-emitter.js";
 import { renderLocaleSwitcherModule } from "./locale-switcher.js";
 import { deriveSidebarFromUi } from "./menu-emitter.js";
@@ -487,6 +488,14 @@ export function generateReactFromContract(
   // becomes a layout route of its own (`frames-emitter.ts`).
   const walkedFrames = walkFrames(ui, pack, contractUi.components, i18nEnabled);
   const uiFrame = walkedFrames.find((f) => f.key === "");
+  for (const [path, content] of emitExternFrames(ui, {
+    authUi,
+    i18nEnabled,
+    sourceLocale: host.sourceLocale,
+    routerPackage: ROUTER_PACKAGE,
+  })) {
+    out.set(path, content);
+  }
   const areaFrameLayouts = walkedFrames
     .filter((f) => f.key !== "")
     .map((f) => ({

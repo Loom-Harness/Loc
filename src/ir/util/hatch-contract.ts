@@ -8,14 +8,19 @@
 // signature per hook — so a person or an agent can compare it with the file
 // they have.  It never reads the user's file.
 
+import { externFrameOwner, frameForm } from "../plan/page-frame.js";
 import type { BoundedContextIR, LoomModel, ParamIR } from "../types/loom-ir.js";
 import { allContexts } from "../types/queries.js";
 import { typeLabel } from "./type-label.js";
 
-export type HatchKind = "extern-operations" | "extern-command-handler" | "extern-query-handler";
+export type HatchKind =
+  | "extern-operations"
+  | "extern-command-handler"
+  | "extern-query-handler"
+  | "extern-frame";
 
 export interface HatchContract {
-  /** `Ctx.Agg` or `Ctx.Handler` — the key the emitters tag the stub with. */
+  /** `Ctx.Agg`, `Ctx.Handler` or `Ui.frame` — the key the emitters tag the stub with. */
   readonly owner: string;
   readonly kind: HatchKind;
   /** One `.ddd`-spelled signature per hook the file implements. */
@@ -66,6 +71,19 @@ export function hatchContracts(loom: LoomModel): Map<string, HatchContract> {
   const byOwner = new Map<string, HatchContract>();
   for (const ctx of allContexts(loom)) {
     for (const c of contractsOf(ctx)) byOwner.set(c.owner, c);
+  }
+  for (const sys of loom.systems) {
+    for (const ui of sys.uis) {
+      for (const frame of ui.frames ?? []) {
+        if (frameForm(frame) !== "extern") continue;
+        const owner = externFrameOwner(ui, frame);
+        byOwner.set(owner, {
+          owner,
+          kind: "extern-frame",
+          signatures: ["frame(children: slot, session: Session?, locale: string, path: string)"],
+        });
+      }
+    }
   }
   return byOwner;
 }

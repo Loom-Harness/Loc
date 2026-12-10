@@ -8,7 +8,8 @@
 import type { FrameIR, PageIR, UiIR } from "../types/loom-ir.js";
 
 /** The frame clause that applies to `page`, or undefined when no scope above
- *  the page declares one.  A clause without `markup` is `frame: none`. */
+ *  the page declares one.  A clause with neither `markup` nor `externPath` is
+ *  `frame: none`. */
 export function frameOfPage(ui: UiIR, page: Pick<PageIR, "area">): FrameIR | undefined {
   const area = page.area ?? [];
   let best: FrameIR | undefined;
@@ -24,4 +25,16 @@ export function frameOfPage(ui: UiIR, page: Pick<PageIR, "area">): FrameIR | und
  *  the area path joined by `_` for an area's. */
 export function frameKey(frame: FrameIR): string {
   return frame.area.join("_");
+}
+
+/** What a frame is: `Frame { … }` markup, a hand-written module, or `none`. */
+export function frameForm(frame: FrameIR): "markup" | "extern" | "none" {
+  if (frame.markup) return "markup";
+  return frame.externPath === undefined ? "none" : "extern";
+}
+
+/** The key naming an extern frame's hatch file: `<Ui>.frame` for the ui's
+ *  own, `<Ui>.<area path>.frame` for an area's. */
+export function externFrameOwner(ui: Pick<UiIR, "name">, frame: FrameIR): string {
+  return [ui.name, ...frame.area, "frame"].join(".");
 }

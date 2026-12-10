@@ -64,7 +64,7 @@ export const messages = {
   "loom.frame-duplicate": (p: { scope: unknown }) =>
     `${p.scope} declares more than one \`frame:\`.  A scope has one frame; an area's \`frame:\` replaces the inherited one.`,
   "loom.frame-value": () =>
-    "A `frame:` is `Frame { banner: …, nav: …, … }`, or `none` to render the pages below it without a frame.",
+    'A `frame:` is `Frame { banner: …, nav: …, … }`, `extern from "<path>"` for a hand-written frame, or `none` to render the pages below it without a frame.',
   "loom.frame-misplaced": () =>
     "`Frame` is the value of a `frame:` clause on a ui or an area, and appears nowhere else: " +
     "the frame outlives navigation, so a page or component cannot render one.",

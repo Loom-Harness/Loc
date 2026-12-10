@@ -4,6 +4,8 @@
 import { describe, expect, it } from "vitest";
 import { frameOfPage } from "../../../src/ir/plan/page-frame.js";
 import type { ExprIR } from "../../../src/ir/types/loom-ir.js";
+import { isFrameClause, isSystem, isUi, type Model } from "../../../src/language/generated/ast.js";
+import { printStructural } from "../../../src/language/print/index.js";
 import { lspCodes } from "../../_helpers/diagnostics.js";
 import { toLoomModel } from "../../_helpers/ir.js";
 import { parseString, parseValid } from "../../_helpers/parse.js";
@@ -107,5 +109,45 @@ describe("frame: — lowering", () => {
       expect.objectContaining({ kind: "literal", value: "Home" }),
     ]);
     expect(link.argNames).toEqual([undefined, "label"]);
+  });
+});
+
+describe("frame: extern from", () => {
+  it("is accepted on a ui and on an area, with no notFound rule", async () => {
+    expect(
+      await codes(`${HOME}
+        frame: extern from "./shell/Shell"
+        area Field { frame: extern from "./frames/Tabs"  page F { route: "/f"  body: Text { "f" } } }`),
+    ).toEqual([]);
+  });
+  it("counts as a frame for layout: and as the duplicate of a second frame:", async () => {
+    expect(
+      await codes(
+        'frame: extern from "./a"  page P { route: "/p"  layout: none  body: Text { "p" } }',
+      ),
+    ).toEqual(["loom.frame-layout"]);
+    expect(await codes('frame: extern from "./a"  frame: none')).toEqual(["loom.frame-duplicate"]);
+  });
+  it("lowers to an externPath with no markup, and is not `none`", async () => {
+    const doc = await parseValid(
+      sys(`${HOME}
+        frame: extern from "./shell/Shell"
+        area Field { frame: extern from "./frames/Tabs"  page F { route: "/f"  body: Text { "f" } } }`),
+    );
+    const ui = toLoomModel(doc).systems[0]!.uis[0]!;
+    expect(ui.frames).toEqual([
+      { area: [], externPath: "./shell/Shell" },
+      { area: ["field"], externPath: "./frames/Tabs" },
+    ]);
+    const page = ui.pages.find((p) => p.name === "F")!;
+    expect(frameOfPage(ui, page)?.externPath).toBe("./frames/Tabs");
+  });
+  it("prints back as the same clause", async () => {
+    const doc = await parseValid(sys(`${HOME} frame: extern from "./shell/Shell"`));
+    const ui = (doc as Model).members.flatMap((m) =>
+      isSystem(m) ? m.members.filter(isUi) : [],
+    )[0]!;
+    const clause = ui.members.find(isFrameClause)!;
+    expect(printStructural(clause)).toBe('frame: extern from "./shell/Shell"');
   });
 });

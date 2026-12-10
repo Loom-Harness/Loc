@@ -557,10 +557,11 @@ UiMember:
 // The frame around every routed page below its scope: on a ui, the frame of
 // all its pages; on an area, the frame of the pages inside it, replacing the
 // inherited one.  The value is markup (`Frame { banner: …, nav: … }`) or the
-// bare name `none`, which removes the inherited frame.  The routed page fills
-// the frame's main region; pages never name a frame.
+// bare name `none`, which removes the inherited frame; or `extern from "<path>"`,
+// which hands the frame to a hand-written module (the same hatch a component
+// has).  The routed page fills the frame's main region; pages never name a frame.
 FrameClause:
-    'frame' ':' value=Expression;
+    'frame' ':' (extern?='extern' 'from' externPath=STRING | value=Expression);
 
 // Shared client-side state container — a top-level `ui` member, sibling to
 // `page` / `component`.  Holds named `state {}` + named `action`s, reused
