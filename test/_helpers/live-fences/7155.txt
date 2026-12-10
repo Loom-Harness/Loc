@@ -1,0 +1,1 @@
+`import "./nope.ddd"` crashes `ddd parse` with a raw stack trace instead of a `loom.*` diagnostic

@@ -28,10 +28,13 @@ import { SPECS } from "../../../web/src/builder/page/model.js";
 // ---------------------------------------------------------------------------
 
 /** Stdlib primitives deliberately left without a builder spec, each with WHY.
- *  FROZEN — see the header.  One exception: `Frame`, which is not a page-body primitive. */
+ *  FROZEN — see the header.  Two exceptions: `Frame` and `Subframe`, which are not page-body primitives. */
 const UNMODELLED_PRIMITIVES: Record<string, string> = {
   Frame:
     "only valid as the value of a ui/area `frame:` clause (`loom.frame-misplaced` anywhere else), " +
+    "so it is never a page-body element the builder places or edits",
+  Subframe:
+    "only valid as the value of an area `subframe:` clause (`loom.frame-misplaced` anywhere else), " +
     "so it is never a page-body element the builder places or edits",
 };
 

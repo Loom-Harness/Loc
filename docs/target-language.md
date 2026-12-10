@@ -103,7 +103,7 @@ aggregate Stock is auditable {
 | Event-sourced (`persistedAs: eventLog`, `apply`) | The append-only kind. Stored events are compatibility-checked: a field removal is refused; the fix is a new event name. | today |
 | `X.create(…)` on an event-sourced aggregate | Always runs the create action; there is no field-setting factory, and tests build state through the action. | coming |
 | Document persistence, `persistence:` adapters per backend | The one realization axis; each backend has one directory layout. | today |
-| Effective-dated (bitemporal) aggregates | `Repo.asOf(id, date)`. | not planned |
+| Effective-dated (bitemporal) aggregates | `Order.asOf(id, date)`. | not planned |
 
 ### Types and values
 
@@ -120,7 +120,7 @@ aggregate Stock is auditable {
 | One sort order: text by code point, enums alphabetical by name, empty last | Database and in-memory agree. Enum order is not declaration order. | coming |
 | Structural assignability for payload-family records | Same field names fit; anything else goes through `mapsFrom`. | coming |
 | `bytes(max: N)` | `bytea`, base64 on the wire. The size limit is a required part of the type. An over-size value answers 413 for a raw body (reading stops at the limit) and 422 for a base64 field in JSON. | coming |
-| Reserved names | One list of names the language owns: the built-in types (`File`, `AuditEntry`, `Money`, `Currency`, `bytes`, `ParseError`), the built-in aggregates and their repositories (`DeadLetter`, `DeadLetters`, …), and the event union `<Aggregate>Event` of each event-sourced aggregate. An authored declaration with a listed name is an error in every context. | coming |
+| Reserved names | One list of names the language owns: the built-in types (`File`, `AuditEntry`, `Money`, `Currency`, `bytes`, `ParseError`), the built-in aggregates (`DeadLetter`, …), the contract verbs of the read model (`get`, `find`, `getBy`, `findBy`, `all`, `remove`, `history`, `events`, which no `create` or other static member of an aggregate may name), and the event union `<Aggregate>Event` of each event-sourced aggregate. An authored declaration with a listed name is an error in every context. | coming |
 | `==` on value objects and lists | Value objects compare by value and are absence-safe; lists compare element by element, in order. | coming |
 | User generics, function-typed parameters, refinement types, a `?` operator |  | not planned |
 
@@ -140,8 +140,8 @@ Every entry into a context is one declared record handled by exactly one handler
 ```text
 command ShipOrder { id: Order id  carrier: string }
 query   GetOrderById { id: Order id }
-commandHandler ShipOrderHandler(cmd: ShipOrder) { let o = Orders.get(cmd.id)  o.ship(cmd.carrier) }
-queryHandler   GetOrderByIdHandler(q: GetOrderById): OrderResponse { return Orders.get(q.id) }
+commandHandler ShipOrderHandler(cmd: ShipOrder) { let o = Order.get(cmd.id)  o.ship(cmd.carrier) }
+queryHandler   GetOrderByIdHandler(q: GetOrderById): OrderResponse { return Order.get(q.id) }
 api SalesApi {
   httpStatus PlaceOrder -> 201
   route POST "/orders"           send Ordering.PlaceOrder
@@ -155,7 +155,8 @@ api SalesApi {
 | --- | --- | --- |
 | `command X { }` + `commandHandler XHandler(cmd: X)` | At most one handler per record: a second one is an error. A record with no handler is a contract only; sending it is an error. A handler changes one aggregate type and does not send commands. | today, changing |
 | `query Q { }` + `queryHandler` | Reads only; runs now. A `paged` query is never a bus entry: sending one is an error. | today, changing |
-| `route METHOD "path" send Ctx.Record` | Path placeholders, body and query string bind to record fields by name. `raw body` and `header "…"` bindings exist for webhooks. An operation with no parameters accepts a request with no body. | today, changing |
+| `route METHOD "path" send Ctx.Record` | Path placeholders, body and query string bind to record fields by name. The request sources are `raw body`, `header "…"`, `query "…"`, `path "…"`, `form "…"` and `part "…"`; runtime headers (`Authorization`, `Cookie`, `Idempotency-Key`, `x-org-context`, `x-access-reason`, …) are refused on both sides and there is no `cookie` source. A raw body carries a `string` (UTF-8) or `bytes` field of a declared record, never a bare result. An operation with no parameters accepts a request with no body. | today, changing |
+| `route … reply { … }` | The wire form of the answer: a block mapping result-record fields to the body, headers and attachment, mirroring the request block (`route GET "/orders.csv" send Sales.ExportOrders reply { content: raw body "text/csv", name: attachment }`). HTTP stays on the api and a handler returns a typed record. A redirect is `httpStatus R -> 3xx` with a `header "Location"` binding only, and the conformance gate checks the Location is same-origin or a declared origin. The success status is fixed per result record; variance goes through error variants and caching is left to the runtime ETag. A foreign OpenAPI document is brought in by a one-shot import and pinned for the diff and conformance checks, not by a language construct; server-sent streams belong to the eventing design. There is no hatch kind for routes or apis. Rendered on node and React only. | coming |
 | `httpStatus <Record> -> <code>` | A route answers 200 unless its api says otherwise; `routes` writes `-> 201` for creates. A result of type `X id` is always sent as `{"id": …}`. | today |
 | `response <Agg>Response`, `payload`, `error E`, `paged T` | The wire shape is the declared response record; nothing is derived implicitly. | today, changing |
 | Statically typed in-process command bus on every backend | Real dispatch, not inlining. | coming |
@@ -275,7 +276,6 @@ ui Web { on Sales.OrderAccepted(e) { toast(…) }   on OrderBoard.updated(k) { r
 Reads are typed predicates the compiler turns into SQL; whatever cannot be pushed to the database is refused with a diagnostic, never run in memory silently.
 
 ```text
-repository Orders for Order { }
 retrieval ByCustomer(c: Customer id) of Order { where customer == c  sort: [placedAt desc] }
 criterion Overdue(asOf: date) of Invoice = dueOn < asOf && status == Open
 projection OrderBoard { order: Order id  customer: string
@@ -285,13 +285,13 @@ projection OrderBoard { order: Order id  customer: string
 
 | Construct | Rule | When |
 | --- | --- | --- |
-| `repository`, `retrieval`, auto `findAll`, `paged`, `sort` | Filters are typed expressions. | today |
-| Read verbs `get` (404) / `find` (`T?`) / `getBy` / `findBy` / `all` | Replaces declared finds. Zero-argument `Repo.all()` only in a handler returning `paged`. | coming |
+| `retrieval`, auto `findAll`, `paged`, `sort` | Filters are typed expressions. Reads go through the aggregate's own name; there is no `repository` declaration (`repository X for Y` is an error). | today, changing |
+| Read verbs `Order.get(id)` (404) / `Order.find(id)` (`T?`) / `Order.getBy(sku: s)` / `Order.findBy(…)` / `Order.all(C, sort:, page:)`, and the write `Order.remove(x)` | Replaces declared finds. The receiver is the aggregate's name, like `Order.create(…)`, `P.all()` and `W.instances()`; this is not active record: there is no `order.save()` and no instance-side load, the unit of work still saves at exit and `remove` is the only explicit write. Zero-argument `Order.all()` only in a handler returning `paged`. | coming |
 | `criterion` | Named, reusable, pushable. | today |
 | Following `X id` in a read | The compiler plans a bulk load or a join; a hand-written by-ids read is two queries, not N+1. | today |
 | Query-time `projection` (`from / join / select`), incl. the dashboard aggregates | Aggregated in SQL. | today |
 | Folded `projection` | A read model updated by events, after commit. | today |
-| Projection reads `P.all()`, `P.get(key)`; workflow reads `W.instances()`, `W.instance(key)`; `Orders.history(id)`, `Accounts.events(id)` | Stdlib read verbs their owner contributes; a scaffold macro writes the handler and route as source. `Accounts.events(id)` returns a typed union per event-sourced aggregate (`AccountEvent`, here `Deposited or Withdrawn`), flat on the wire like every union: each element carries the event's declared fields plus `occurredAt` and `version`, so an event such an aggregate folds may not declare a field of either name. All list reads are paged: history returns `paged AuditEntry`, and `W.instances()` and `P.all()` are legal only in a handler returning `paged`. A page reads a projection only through an api operation and a `use` handle. | coming |
+| Projection reads `P.all()`, `P.get(key)`; workflow reads `W.instances()`, `W.instance(key)`; `Order.history(id)`, `Account.events(id)`, `DeadLetter.all()` | Stdlib read verbs their owner contributes; a scaffold macro writes the handler and route as source. `Account.events(id)` returns a typed union per event-sourced aggregate (`AccountEvent`, here `Deposited or Withdrawn`), flat on the wire like every union: each element carries the event's declared fields plus `occurredAt` and `version`, so an event such an aggregate folds may not declare a field of either name. All list reads are paged: history returns `paged AuditEntry`, and `W.instances()` and `P.all()` are legal only in a handler returning `paged`. A page reads a projection only through an api operation and a `use` handle. | coming |
 | Masks on every read path | One fact decides where a mask applies, projections included. For a caller a mask hides a field from, every use of that field in the query, `where` and `order by` included, sees NULL. | coming |
 
 ### Reading another context's data
@@ -366,6 +366,7 @@ policy {
 
 | Construct | Rule | When |
 | --- | --- | --- |
+| `roles { admin grants [ordersCancel]  clerk grants [ordersRead] }` | The catalogue of per-org roles beside `permissions { }`; a membership's role is typed by it. Inside an org where the caller is a member, the role's grants apply, not the token's `permissions`; the token's permissions apply where no membership does (rule-admitted entry, systems without membership, the `crossTenant` admission test, whose rung `when` accepts `permissions.contains`). | coming |
 | `permissions { }` with `implies`, `requires` gates, `policy { }` read ladders, named policy functions | Policy functions are inlined into SQL; must be queryable and non-recursive. | today |
 | `policy { read X requires … }`, `policy { write X requires … }` | A gate on every read, or every write, of an aggregate, built-ins included. A delete is a write: a destroy is admitted by its own `requires` or the write gate, never by the read gate; under `denyByDefault` it needs one. Row scope still decides which rows a write reaches. | today |
 | Row rules `allow own`, `allow … when` | `when` reads the caller only and runs before the query. A caller matching no `when` of an `own` or `local` rule reads nothing; a `crossTenant` rule only adds, and a caller it does not admit keeps the default, their own tenant's rows. | today |
@@ -475,7 +476,7 @@ deployable api { … adapters: [StripeGateway] }
 | --- | --- | --- |
 | Hand-writable units | Command handler body, query handler body, aggregate operation body, port adapter, UI function, UI component, the frame. Never: domain services, workflow steps, reactions, projection folds, raw SQL reads, whole pages. | coming |
 | `… extern { gates }` after the signature | The wrapper enforces `requires`, preconditions, invariants, parsing, the unit of work, tenant-scoped repositories, audit, and answers 501 for an unfilled stub. | coming |
-| One context object passed in | Own repositories, typed `emit`, `queries` to any context in the deployable, `user`, `tenant`, `log`, `idempotencyKey`, declared ports. Not reachable: a raw connection, other contexts' repositories, sending commands. | coming |
+| One context object passed in | Own repositories (the generated property name is each target's choice), typed `emit`, `queries` to any context in the deployable, `user`, `tenant`, `log`, `idempotencyKey`, declared ports. Not reachable: a raw connection, other contexts' repositories, sending commands. | coming |
 | `port` + `adapter` + deployable `adapters:` | A context may declare many ports; each port belongs to one context. Each operation is `read` or `effect`; results are `T or E` and must be matched; one adapter per port per deployable. A body calls a port with the port as receiver (`Payments.charge(amount: x)`), and the ports a body uses are derived. An adapter's settings are header parameters (`StripeGateway(apiKey: string secret, …)`), read from environment variables with derived names (`STRIPE_GATEWAY_API_KEY`), listed in compose and k8s and checked at boot; there is no `config` block. `use: <storage>` is optional: when given, the adapter receives that storage's client and base URL. Fakes are hand-written files, never Loom source, and a fixture with a port needs one. | coming |
 | `resource` kinds: objectStore, queue, api, email | A call sends and receives JSON, as its signature says. The call path is appended to the base path. An empty environment variable counts as unset. A read is absent only when the thing is not there; any other failure answers 502. The untyped `restApi` verbs stay; an `api` call answers opaque `json`. In a workflow an `api` call is a durable step (section 4). | today |
 | Inbound webhooks | A signed webhook always goes through a hand-written handler (`commandHandler OnStripe(cmd: StripeEvent) extern`) that verifies the signature and emits one `crossTenant` event. The signing secret lives in an adapter: the handler calls a port `read verify(payload, signature)`, then emits, and those are all it may do. A Loom `on(e: …)` reaction picks the tenant and does the work inside `with organizationContext.org = o.tenantId { … }`. A Loom-written handler that `requires true` behind an anonymous route, with `raw body` and `header` bindings, looking the tenant up from the payload and writing inside the same block, is only for a route that needs no signature. | coming |
@@ -507,7 +508,7 @@ Tests are part of the model, and where a test runs is derived from its target: a
 
 | Item | Notes | When |
 | --- | --- | --- |
-| `test "…" for Agg { … expect(…) }`, `test e2e "…" against <deployable> [as { role: "clerk" }]`, `verifies TC-…` | The `as { … }` clause declares the claims of the test's caller. Unit tests run in each backend's language; `expect(call).toThrow(precondition \| invariant)` pins which rule refused. A `verifies` test with no `expect` is an error. Its stub is written by one shared operation, offered as the agent tool `loom_scaffold_tests` (which returns the patched source) and as `ddd scaffold` (which writes the stubs into the `.ddd`; `--dry-run` prints them); an existing test is never touched. | today, changing |
+| `test "…" for Agg { … expect(…) }`, `test e2e "…" against <deployable> [as { role: "clerk" }] [in { org: o, reason: "ticket 4711" }]`, `verifies TC-…` | The `as { … }` clause declares the claims of the test's caller, and a new `as` line resets the request context to that principal's home org. The `in { … }` line sets the operating context: its keys are a closed set the model admits (`org` where the model reads `organizationContext`, `reason` where an `accessRecord` exists), rendered to `x-org-context` and `x-access-reason`; nothing is minted. Unit tests run in each backend's language; `expect(call).toThrow(precondition \| invariant)` pins which rule refused. A `verifies` test with no `expect` is an error. Its stub is written by one shared operation, offered as the agent tool `loom_scaffold_tests` (which returns the patched source) and as `ddd scaffold` (which writes the stubs into the `.ddd`; `--dry-run` prints them); an existing test is never touched. | today, changing |
 | `requirement`, `testCase`, `solution … entitles` | A requirement or test case may point at any named declaration; local bindings (`let`, parameters), unnamed invariants, masks and gates, and tests (named by a string) are not addressable. A requirement body takes `rationale`, `tags`, `owner`, `description` and `source`; `Quality` and `Constraint` are requirement types. Gaps are reported per requirement, and a test on a child requirement counts for its parent; the per-requirement table replaces any global list of referenced code without a covering test. There is no `scenario` construct. | today, changing |
 | `settle`, fault injection (`crash after step`, `fail step … with`, `fail send`), `toPark` | For durable listeners and runs. | coming |
 | Test clock |  | coming |

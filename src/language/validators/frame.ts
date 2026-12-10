@@ -1,6 +1,10 @@
 // The `frame:` clause and the primitives that build a frame and its menus.
 //
 //   - one `frame:` per ui and per area (`loom.frame-duplicate`);
+//   - an area's `subframe:` is `Subframe { side?, top?, loading? }`: one per area,
+//     not beside a `frame:` in the same area, never on a ui, no `notFound:` or
+//     `error:` region (`loom.frame-subframe-*`), and `Subframe` appears nowhere
+//     else (`loom.frame-misplaced`);
 //   - its value is `Frame { … }` or the bare name `none` (`loom.frame-value`),
 //     and `Frame` appears nowhere else (`loom.frame-misplaced`) — the frame
 //     outlives navigation, so it is the shell's, never a page's;
@@ -25,6 +29,7 @@ import {
   isNameRef,
   isObjectLit,
   isPage,
+  isSubframeClause,
   isUi,
   type Model,
   type Ui,
@@ -33,12 +38,14 @@ import { constantPageTitle, NAV_LINK, navLinkTarget } from "../page-link.js";
 import { modelContents } from "./model-contents.js";
 
 const FRAME = "Frame";
+const SUBFRAME = "Subframe";
 const BANNER_FIELDS: ReadonlySet<string> = new Set(["start", "center", "end"]);
 
 export function checkFrames(model: Model, accept: ValidationAcceptor): void {
   for (const node of modelContents(model)) {
     if (isUi(node) || isArea(node)) checkScope(node, accept);
     if (isBuilderCall(node) && node.type === FRAME) checkFrameCall(node, accept);
+    if (isBuilderCall(node) && node.type === SUBFRAME) checkSubframeCall(node, accept);
     if (isBuilderCall(node) && node.type === NAV_LINK) checkNavLink(node, accept);
     if (isPage(node)) checkPageLayout(node, accept);
   }
@@ -52,6 +59,7 @@ function checkScope(scope: Ui | Area, accept: ValidationAcceptor): void {
       code: "loom.frame-duplicate",
     });
   }
+  checkSubframes(scope, clauses.length > 0, accept);
   for (const clause of clauses) {
     const v = clause.value;
     const none = isNameRef(v) && v.name === "none";
@@ -71,6 +79,40 @@ function checkScope(scope: Ui | Area, accept: ValidationAcceptor): void {
         code: "loom.frame-not-found-area",
       });
     }
+  }
+}
+
+function checkSubframes(scope: Ui | Area, hasFrame: boolean, accept: ValidationAcceptor): void {
+  const clauses = (scope.members as readonly AstNode[]).filter(isSubframeClause);
+  if (isUi(scope)) {
+    for (const clause of clauses) {
+      accept("error", diagMessage("loom.frame-subframe-ui", { ui: scope.name }), {
+        node: clause,
+        code: "loom.frame-subframe-ui",
+      });
+    }
+    return;
+  }
+  for (const extra of clauses.slice(1)) {
+    accept(
+      "error",
+      diagMessage("loom.frame-duplicate", { scope: scopeName(scope), clause: "subframe" }),
+      { node: extra, code: "loom.frame-duplicate" },
+    );
+  }
+  if (hasFrame && clauses.length > 0) {
+    accept("error", diagMessage("loom.frame-subframe-with-frame", { area: scope.name }), {
+      node: clauses[0]!,
+      code: "loom.frame-subframe-with-frame",
+    });
+  }
+  for (const clause of clauses) {
+    if (isBuilderCall(clause.value) && clause.value.type === SUBFRAME) continue;
+    accept("error", diagMessage("loom.frame-subframe-value", {}), {
+      node: clause,
+      property: "value",
+      code: "loom.frame-subframe-value",
+    });
   }
 }
 
@@ -102,6 +144,25 @@ function checkFrameCall(
     accept("error", diagMessage("loom.frame-banner-field", { field: field.name }), {
       node: field,
       code: "loom.frame-banner-field",
+    });
+  }
+}
+
+function checkSubframeCall(
+  call: AstNode & { entries: (AstNode & { name?: string; value: AstNode })[] },
+  accept: ValidationAcceptor,
+): void {
+  if (!isSubframeClause(call.$container)) {
+    accept("error", diagMessage("loom.frame-misplaced", { primitive: SUBFRAME }), {
+      node: call,
+      code: "loom.frame-misplaced",
+    });
+  }
+  for (const entry of call.entries) {
+    if (entry.name !== "notFound" && entry.name !== "error") continue;
+    accept("error", diagMessage("loom.frame-subframe-region", { region: entry.name }), {
+      node: entry,
+      code: "loom.frame-subframe-region",
     });
   }
 }
@@ -143,9 +204,9 @@ function checkPageLayout(page: AstNode & { props: AstNode[] }, accept: Validatio
   });
 }
 
-/** True when the ui or any of its areas declares a `frame:`. */
+/** True when the ui or any of its areas declares a `frame:` or a `subframe:`. */
 function uiHasFrame(ui: Ui): boolean {
   const walk = (members: readonly AstNode[]): boolean =>
-    members.some((m) => isFrameClause(m) || (isArea(m) && walk(m.members)));
+    members.some((m) => isFrameClause(m) || isSubframeClause(m) || (isArea(m) && walk(m.members)));
   return walk(ui.members);
 }

@@ -8,7 +8,9 @@
 // put across a navigation, and the not-found region.  `Console` and `Audit`
 // carry a `requires` gate under `auth: ui`: a menu link to one renders only
 // for a session that passes it, in a component menu and in the frame's footer.
-// React with the `shadcn` pack only: every frozen target refuses `frame:`.
+// `area Settings` adds a sub-frame inside the ui's frame (a side menu and a top
+// bar), and its nested `area Advanced` stacks a second one.  React with the
+// `shadcn` pack only: every frozen target refuses `frame:` and `subframe:`.
 system FrameUi {
   user { id: string  role: string }
 
@@ -48,6 +50,18 @@ system FrameUi {
     page About { route: "/about" title: "About" body: Text { "about-body" } }
     area Reports {
       page Revenue { route: "/reports/revenue" title: "Revenue" body: Text { "revenue-body" } }
+    }
+    area Settings {
+      subframe: Subframe {
+        side: Nav { label: "Settings sections", NavLink { Settings.Profile() }, NavLink { Settings.Team() } },
+        top: Text { "settings-top" }
+      }
+      page Profile { route: "/settings/profile" title: "Profile" body: Text { "profile-body" } }
+      page Team { route: "/settings/team" title: "Team" body: Text { "team-body" } }
+      area Advanced {
+        subframe: Subframe { top: Text { "advanced-top" } }
+        page Flags { route: "/settings/advanced/flags" title: "Flags" body: Text { "flags-body" } }
+      }
     }
     area Admin {
       frame: Frame { banner: { start: Text { "Admin console" } } }

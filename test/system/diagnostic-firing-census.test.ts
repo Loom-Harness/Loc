@@ -979,6 +979,28 @@ system S {
 }
 `,
 
+  // A parameter given twice: by position and again by name.
+  "loom.call-arg-duplicate": `
+system P {
+  subdomain S { context C {
+    aggregate Thing with crudish {
+      name: string
+      function g(a: int, b: int): int = a
+      function f(): int = g(1, a: 2)
+    }
+  } }
+}`,
+  // A named call argument that is no parameter of the callee.
+  "loom.call-arg-unknown": `
+system P {
+  subdomain S { context C {
+    aggregate Thing with crudish {
+      name: string
+      function g(a: int, b: int): int = a
+      function f(): int = g(bogus: 1, a: 2)
+    }
+  } }
+}`,
   // M-T5.21 — `audited` on a `domainService` operation.  Before the callable
   // fragments landed this was a bare parse error ("expecting '{' but found
   // 'audited'"); the grammar now accepts the whole modifier surface at every
@@ -1669,10 +1691,6 @@ system S {
   "loom.e2e-principal-claim-not-carried": principalSys({
     e2e: `  test e2e "e" against d as { id: "00000000-0000-0000-0000-000000000001" } { let n = api.notes.create({ text: "a" }) }`,
   }),
-  "loom.e2e-principal-oidc": principalSys({
-    extra: `  auth { oidc { issuer: "https://idp.example.com/realms/x"  clientId: "web" } }`,
-    e2e: `  test e2e "e" against d as { role: "agent" } { let n = api.notes.create({ text: "a" }) }`,
-  }),
   "loom.e2e-principal-ui": principalSys({
     extra: `  ui WebApp {
     api Core: A
@@ -2325,6 +2343,12 @@ system P {
   "loom.frame-not-found-area": uiMembers(
     'area A { frame: Frame { notFound: Text { "x" } }  page P { route: "/p"  body: Text { "p" } } }',
   ),
+  "loom.frame-subframe-region": uiMembers(
+    'area A { subframe: Subframe { notFound: Text { "x" } } }',
+  ),
+  "loom.frame-subframe-ui": uiMembers('subframe: Subframe { top: Text { "t" } }'),
+  "loom.frame-subframe-value": uiMembers("area A { subframe: none }"),
+  "loom.frame-subframe-with-frame": uiMembers("area A { frame: none  subframe: Subframe { } }"),
   "loom.frame-value": uiMembers('frame: Text { "x" }'),
   "loom.frontend-contexts-ignored": topology(
     "deployable web { platform: web design: mantine targets: api contexts: [Orders] port: 3001 }",

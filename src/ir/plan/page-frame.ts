@@ -5,7 +5,7 @@
 // replacing the inherited one.  The nearest declaring scope wins, so a page
 // in `area Kiosk { frame: none … }` renders bare even under a ui frame.
 
-import type { FrameIR, PageIR, UiIR } from "../types/loom-ir.js";
+import type { FrameIR, PageIR, SubframeIR, UiIR } from "../types/loom-ir.js";
 
 /** The frame clause that applies to `page`, or undefined when no scope above
  *  the page declares one.  A clause without `markup` is `frame: none`. */
@@ -24,4 +24,23 @@ export function frameOfPage(ui: UiIR, page: Pick<PageIR, "area">): FrameIR | und
  *  the area path joined by `_` for an area's. */
 export function frameKey(frame: FrameIR): string {
   return frame.area.join("_");
+}
+
+/** The sub-frames `page` renders in, outermost first: every `subframe:` of the
+ *  page's area and its ancestor areas, inside the frame `frameOfPage` chose.  A
+ *  `frame:` (or `frame: none`) declared below an ancestor's `subframe:` replaces
+ *  everything inherited from above it, that sub-frame included. */
+export function subframesOfPage(ui: UiIR, page: Pick<PageIR, "area">): SubframeIR[] {
+  const area = page.area ?? [];
+  const within = (scope: readonly string[]): boolean =>
+    scope.length <= area.length && scope.every((seg, i) => area[i] === seg);
+  const reset = frameOfPage(ui, page)?.area.length ?? 0;
+  return (ui.subframes ?? [])
+    .filter((sub) => within(sub.area) && sub.area.length > reset)
+    .sort((a, b) => a.area.length - b.area.length);
+}
+
+/** The key a generator names a sub-frame by: its area path joined by `_`. */
+export function subframeKey(sub: SubframeIR): string {
+  return sub.area.join("_");
 }

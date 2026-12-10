@@ -55,6 +55,8 @@ export interface ProbeResult {
   readonly rule: Probe["rule"];
   readonly tier: ProbeTier;
   readonly entry: string;
+  readonly promise?: Probe["promise"];
+  readonly subject: Probe["subject"];
   readonly title: string;
   /** `fail`: a binding check failed; `error`: the probe could not set up its
    *  state (the server refused a valid seed), so the rule was not judged —
@@ -123,6 +125,8 @@ export async function runProbe(set: ProbeSet, probe: Probe, env: RunEnv): Promis
     rule: probe.rule,
     tier: probe.tier,
     entry: probe.entry,
+    ...(probe.promise ? { promise: probe.promise } : {}),
+    subject: probe.subject,
     title: probe.title,
     verdict: errored ? "error" : binding ? "fail" : "pass",
     failures,
@@ -283,7 +287,10 @@ function fill(v: unknown, vars: Record<string, string>, env: RunEnv): unknown {
 }
 
 /** Claims by `user` field → claims by token claim path (dotted paths nest). */
-function toClaimPaths(set: ProbeSet, byField: Record<string, unknown>): Record<string, unknown> {
+export function toClaimPaths(
+  set: ProbeSet,
+  byField: Record<string, unknown>,
+): Record<string, unknown> {
   const out: Record<string, unknown> = {};
   for (const [field, value] of Object.entries(byField)) {
     if (value === null || value === undefined) continue;
