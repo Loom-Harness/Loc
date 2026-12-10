@@ -64,6 +64,8 @@ export function renderAppShell(
         hasFooter: boolean;
         footerJsx: string;
         usesNavigate: boolean;
+        /** Any slot renders a gated `NavLink`: the wrapper binds `currentUser`. */
+        usesCurrentUser?: boolean;
         routes: import("./preparers/app-shell.js").ExtraPageRoute[];
         frameJsx?: string;
       }>
@@ -101,7 +103,9 @@ export function renderAppShell(
    *  and the root re-renders on a locale switch. */
   localeSwitchable = false,
   /** The ui's own `frame:`, walked: it replaces the default shell. */
-  uiFrame: { jsx: string; notFoundJsx: string; usesNavigate: boolean } | undefined = undefined,
+  uiFrame:
+    | { jsx: string; notFoundJsx: string; usesNavigate: boolean; usesCurrentUser: boolean }
+    | undefined = undefined,
 ): string {
   const vm = prepareAppShellVM(
     aggs,
@@ -131,6 +135,13 @@ export function renderAppShell(
     uiFrameJsx: uiFrame?.jsx ?? "",
     uiFrameNotFoundJsx: uiFrame?.notFoundJsx ?? "",
     uiFrameUsesNavigate: uiFrame?.usesNavigate ?? false,
+    uiFrameUsesSession: uiFrame?.usesCurrentUser ?? false,
+    // `useSession` is imported once, for whichever of the sidebar, the ui frame
+    // and the layouts binds the session user.
+    importsUseSession:
+      vm.navUsesSession ||
+      (uiFrame?.usesCurrentUser ?? false) ||
+      vm.namedLayouts.some((nl) => nl.usesCurrentUser === true),
     uiFrameUsesRouterLink:
       uiFrame !== undefined &&
       (!uiFrame.notFoundJsx ||

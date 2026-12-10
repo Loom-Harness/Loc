@@ -19,6 +19,7 @@
 // ---------------------------------------------------------------------------
 
 import type { ExprIR } from "../../../ir/types/loom-ir.js";
+import { renderGateExpr } from "../../_frontend/gate-expr.js";
 import { localizedNamedValue, localizedShellChromeValue, localizedText } from "../i18n-emit.js";
 import { renderPrimitive } from "../render-primitive.js";
 import { namedArgValue, positionalArgs } from "../shared/args.js";
@@ -106,7 +107,6 @@ export function emitNavLink(
   ctx: WalkContext,
   depth: number,
 ): string {
-  void depth;
   // The positional is the typed page link, lowered to the page's route.
   const target = positionalArgs(call)[0];
   const nav =
@@ -117,7 +117,7 @@ export function emitNavLink(
           literal: target.value,
         }
       : navArgValue(call, "to", ctx);
-  return renderPrimitive(ctx, "primitive-nav-link", {
+  const link = renderPrimitive(ctx, "primitive-nav-link", {
     navAttr: (name: unknown) => navAttrFragment(nav, ctx, String(name)),
     // `/` is active only on itself; every other link also on the pages below it.
     exact: nav?.literal === "/",
@@ -126,4 +126,16 @@ export function emitNavLink(
     label: localizedNamedValue(call, ctx, "navLink", "label") ?? '""',
     testidAttr: testidAttr(call, ctx),
   });
+  // A link to a page whose `requires` gate fails is not rendered (`navLinkGate`).
+  // The gate reads the session user the host binds as `currentUser`, so a gated
+  // link renders nothing until the session is there.
+  const gate = nav?.literal !== undefined ? ctx.navGates?.get(nav.literal) : undefined;
+  if (!gate) return link;
+  ctx.usesCurrentUser = true;
+  return ctx.target.renderConditionalChild(
+    renderGateExpr(gate, "currentUser"),
+    link,
+    "null",
+    depth,
+  );
 }

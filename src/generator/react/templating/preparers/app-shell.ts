@@ -13,7 +13,7 @@
 import type { AggregateIR, PageIR } from "../../../../ir/types/loom-ir.js";
 import { humanize, plural, snake } from "../../../../util/naming.js";
 import { routeSegmentFor } from "../../../../util/storage-names.js";
-import { renderGateExpr } from "../../../_frontend/gate-expr.js";
+import { requiresJsField } from "../../../_frontend/menu-emitter.js";
 import { JSX_NAV_LABELS, withNavLabelTokens } from "../../../_frontend/nav-labels.js";
 import {
   jsxChromeAttr as shellChromeAttr,
@@ -65,9 +65,8 @@ export function defaultNavSections(
   /** The `requiresJs` a default nav entry inherits from the page it links to.
    *  Same derivation `navEntryForLink` uses for menu-declared links. */
   const gateForRoute = (route: string): string | undefined => {
-    if (!authUi) return undefined;
     const page = uiPages.find((p) => p.route === route);
-    return page?.requires ? renderGateExpr(page.requires, "currentUser") : undefined;
+    return page ? requiresJsField(page, authUi).requiresJs : undefined;
   };
   const sections: NavSectionVM[] = [];
   sections.push({
@@ -155,6 +154,8 @@ export function prepareAppShellVM(
     hasFooter: boolean;
     footerJsx: string;
     usesNavigate: boolean;
+    /** Any slot renders a gated `NavLink`: the wrapper binds `currentUser`. */
+    usesCurrentUser?: boolean;
     routes: ExtraPageRoute[];
     /** An area's `frame:` markup: the layout renders it in place of the
      *  header/sidebar/footer slots. */
@@ -351,6 +352,7 @@ export function prepareAppShellVM(
     hasFooter: nl.hasFooter,
     footerJsx: nl.footerJsx,
     usesNavigate: nl.usesNavigate,
+    usesCurrentUser: nl.usesCurrentUser,
     frameJsx: nl.frameJsx,
     routes: nl.routes.map((r) => ({
       path: r.route,

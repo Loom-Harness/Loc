@@ -5,6 +5,50 @@
 // frame stays mounted across a navigation, and where an unknown address lands.
 // run-ui.mjs calls `frameProbe` for a case with `textProbe: "frame"`.
 
+/** The principal a context signs in as: the backend's dev stub reads it from
+ *  the `x-dev-claims` header of every request the app makes. */
+export const claimsHeader = (principal) => ({
+  "x-dev-claims": Buffer.from(JSON.stringify(principal)).toString("base64"),
+});
+
+/** The menu-link gates, on one page per principal: a link to a page whose
+ *  `requires` the session fails is absent — from the component menu and from
+ *  the frame's own footer menu — and present for a session that passes.
+ *  `open(principal)` returns a fresh page signed in as that principal. */
+export async function navGateProbe(open, origin) {
+  const why = [];
+  const settle = async (page, label) => {
+    // The menu renders once the session probe resolves; poll for the ungated link.
+    for (let i = 0; i < 30; i++) {
+      if ((await page.getByRole("link", { name: "Home", exact: true }).count()) > 0) return;
+      await page.waitForTimeout(500);
+    }
+    why.push(`${label}: the menu never rendered`);
+  };
+  const names = async (page) =>
+    (await page.getByRole("link").allInnerTexts()).map((t) => t.trim().toLowerCase());
+  const probes = [
+    { who: "admin", principal: { id: "u-admin", role: "admin" }, shown: ["console", "audit", "console (footer)"] },
+    { who: "auditor", principal: { id: "u-aud", role: "auditor" }, shown: ["audit"], hidden: ["console", "console (footer)"] },
+    { who: "viewer", principal: { id: "u-view", role: "viewer" }, shown: [], hidden: ["console", "audit", "console (footer)"] },
+  ];
+  for (const p of probes) {
+    const page = await open(p.principal);
+    try {
+      await page.goto(`${origin}/about`);
+      await settle(page, p.who);
+      const links = await names(page);
+      for (const n of p.shown) if (!links.includes(n)) why.push(`${p.who}: no "${n}" link in ${JSON.stringify(links)}`);
+      for (const n of p.hidden ?? []) if (links.includes(n)) why.push(`${p.who}: a "${n}" link is shown in ${JSON.stringify(links)}`);
+      // The ungated links are unaffected.
+      for (const n of ["home", "about us", "revenue"]) if (!links.includes(n)) why.push(`${p.who}: the ungated "${n}" link is missing`);
+    } finally {
+      await page.context().close().catch(() => {});
+    }
+  }
+  return why;
+}
+
 /** Every check of the probe, run on one Playwright page; returns the failures. */
 export async function frameProbe(page, origin) {
   const why = [];
