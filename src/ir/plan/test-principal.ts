@@ -20,7 +20,14 @@
 // spelled is the test framework's leaf table
 // (`src/generator/_test/principal-target.ts`).
 
-import type { EnumIR, FieldIR, SystemIR, TestPrincipalIR, TypeIR } from "../types/loom-ir.js";
+import type {
+  EnumIR,
+  FieldIR,
+  SystemIR,
+  TestPrincipalIR,
+  TestStmtIR,
+  TypeIR,
+} from "../types/loom-ir.js";
 
 /** The fixed identity the default principal carries. */
 const TEST_PRINCIPAL_ID = "00000000-0000-0000-0000-000000000001";
@@ -158,3 +165,80 @@ function typeDefault(name: string, t: TypeIR, enums: readonly EnumIR[]): Princip
       return { kind: "absent" };
   }
 }
+
+/** A principal as the claim object a token carries, keyed by `user` field: the
+ *  default identity with the `as { … }` claims over it.  An absent claim is
+ *  left out. */
+export function principalClaimObject(claims: readonly PrincipalClaim[]): Record<string, unknown> {
+  const out: Record<string, unknown> = {};
+  for (const c of claims) {
+    const v = principalJson(c.value);
+    if (v !== undefined) out[c.field.name] = v;
+  }
+  return out;
+}
+
+function principalJson(v: PrincipalValue): unknown {
+  switch (v.kind) {
+    case "text":
+    case "guid":
+    case "id":
+      return v.value;
+    case "int":
+    case "decimal":
+      return 0;
+    case "bool":
+      return false;
+    case "datetime":
+      return "1970-01-01T00:00:00Z";
+    case "date":
+      return "1970-01-01";
+    case "enum":
+      return v.member;
+    case "list":
+      return v.values.map(principalJson).filter((x) => x !== undefined);
+    case "absent":
+      return undefined;
+  }
+}
+
+/** Key order of an `as { … }` principal's claims: code-unit order, the order
+ *  the generated suite sorts them in at run time. */
+function byClaimName(a: string, b: string): number {
+  return a < b ? -1 : a > b ? 1 : 0;
+}
+
+/** The identity of an `as { … }` principal: its claims as JSON, keys in
+ *  code-unit order.  The generated e2e suite computes the same string from its
+ *  block's claims to look up the token minted for them. */
+export function e2ePrincipalKey(p: TestPrincipalIR): string {
+  const sorted = [...p.claims].sort((a, b) => byClaimName(a.name, b.name));
+  return JSON.stringify(Object.fromEntries(sorted.map((c) => [c.name, c.value])));
+}
+
+/** A test's head clause, then every `as { … }` body line, in source order. */
+function e2ePrincipalsOfTest(t: {
+  principal?: TestPrincipalIR;
+  statements: readonly TestStmtIR[];
+}): TestPrincipalIR[] {
+  const out: TestPrincipalIR[] = t.principal ? [t.principal] : [];
+  for (const s of t.statements) if (s.kind === "principal") out.push(s.principal);
+  return out;
+}
+
+/** Every distinct principal the system's backend `test e2e` blocks declare,
+ *  by `e2ePrincipalKey`, in first-use order.  `ddd conform --suite` mints one
+ *  token for each. */
+export function e2ePrincipals(sys: SystemIR): Map<string, TestPrincipalIR> {
+  const out = new Map<string, TestPrincipalIR>();
+  for (const t of sys.e2eTests) {
+    if (t.kind !== "api") continue;
+    for (const p of e2ePrincipalsOfTest(t)) {
+      const key = e2ePrincipalKey(p);
+      if (!out.has(key)) out.set(key, p);
+    }
+  }
+  return out;
+}
+
+export { e2ePrincipalsOfTest };

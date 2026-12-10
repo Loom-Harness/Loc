@@ -6,7 +6,7 @@
 // exit proof's (`exit-proof.test.ts`).
 
 import { describe, expect, it } from "vitest";
-import { runGate } from "../../src/conformance/gate.js";
+import { renderGateReport, runGate } from "../../src/conformance/gate.js";
 import type { OpenApiDoc, Probe, ProbeSet } from "../../src/conformance/probes.js";
 import type { RunEnv } from "../../src/conformance/run.js";
 import { checkExchange, validate } from "../../src/conformance/wire.js";
@@ -80,6 +80,8 @@ const PROBE: Probe = {
     statement: "tenancy: Thing tenantOwned under `tenancy by user.tenantId`",
   },
   tier: "model",
+  promise: "P-1",
+  subject: { aggregate: "Thing" },
   entry: "GET /api/things/{id}",
   title: "another tenant's read answers 404",
   principals: {
@@ -148,6 +150,8 @@ describe("the gate", () => {
     const [res] = r.results;
     expect(res!.rule.statement).toBe(PROBE.rule.statement);
     expect(res!.failures[0]!.message).toMatch(/expected 404, got 200 — GET \/api\/things\/.* as B/);
+    // The report names the broken promise, then the probe as detail.
+    expect(renderGateReport(r).split("\n")[0]).toBe("FAIL P-1 Visibility law");
   });
 
   it("fails the contract tier on an answer the document does not allow", async () => {

@@ -122,3 +122,34 @@ export function NavLink({
     </RouterLink>
   );
 }
+
+/** The sub-frame of an area, inside the frame's main region: an optional top bar
+ *  above a row of an optional side column and the routed page.  It adds no
+ *  landmark; the frame's `<main>` already holds it. */
+export function Subframe({
+  side,
+  top,
+  children,
+}: {
+  side?: React.ReactNode;
+  top?: React.ReactNode;
+  children: React.ReactNode;
+}) {
+  return (
+    <div className="flex flex-col gap-4">
+      {top ? (
+        <div data-testid="subframe-top" className="border-b pb-3">
+          {top}
+        </div>
+      ) : null}
+      <div className="flex flex-col gap-4 md:flex-row">
+        {side ? (
+          <div data-testid="subframe-side" className="shrink-0 md:w-52">
+            {side}
+          </div>
+        ) : null}
+        <div className="min-w-0 flex-1">{children}</div>
+      </div>
+    </div>
+  );
+}

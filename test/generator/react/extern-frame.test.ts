@@ -91,6 +91,28 @@ describe("frame: extern from — React", () => {
     const props = files.get("web/src/frames/_extern/frame.props.ts")!;
     expect(props).toContain("session: FrameSession | null;");
   });
+
+  it("nests a sub-area's subframe inside the extern frame's layout route", async () => {
+    const src = source().replace(
+      'page Today { route: "/field"  title: "Today"  body: Text { "Today" } }',
+      `page Today { route: "/field"  title: "Today"  body: Text { "Today" } }
+      area Deep {
+        subframe: Subframe { top: Text { "Deep" } }
+        page Inner { route: "/field/deep"  title: "Inner"  body: Text { "Inner" } }
+      }`,
+    );
+    const { files } = await generateSystemResult(src);
+    const app = files.get("web/src/App.tsx")!;
+    expect(app).toContain("function FieldFrameLayout()");
+    expect(app).toContain("function FieldDeepSubframeLayout()");
+    const outer = app.indexOf("<Route element={<FieldFrameLayout />}>");
+    const inner = app.indexOf("<Route element={<FieldDeepSubframeLayout />}>");
+    expect(outer).toBeGreaterThan(-1);
+    expect(inner).toBeGreaterThan(outer);
+    expect(app).toMatch(
+      /<Route element=\{<FieldFrameLayout \/>\}>[\s\S]*?<Route element=\{<FieldDeepSubframeLayout \/>\}>\s+<Route path="\/field\/deep"[^\n]*\n\s+<\/Route>\s+<\/Route>/,
+    );
+  });
 });
 
 describe("frame: extern from — validation and lowering", () => {

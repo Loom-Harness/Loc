@@ -271,11 +271,6 @@ export const messages = {
     `A 'test e2e' principal travels in the dev-stub '${RUNTIME_HEADERS.devClaims}' header, which ` +
     `carries only 'string' and 'string[]' claims (optional or not) — '${p.name}' would be ` +
     `dropped by the backend and the block would run with its dev-stub value.`,
-  "loom.e2e-principal-oidc": (p: { test: unknown }) =>
-    `'test e2e' '${p.test}' declares an 'as { … }' principal, but the system declares ` +
-    `'auth { oidc }': the running backend verifies bearer tokens and ignores the dev-stub ` +
-    `claims header, so the block would run as the token's principal instead.  Run it ` +
-    `against a dev-stub system, or drop the clause and pass E2E_BEARER_TOKEN.`,
   "loom.e2e-principal-ui": (p: { test: unknown }) =>
     `'test e2e' '${p.test}' drives a ui (Playwright) and declares an 'as { … }' principal — ` +
     `the browser session signs in once per suite, so a per-block principal is not ` +

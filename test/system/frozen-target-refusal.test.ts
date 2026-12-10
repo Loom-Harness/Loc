@@ -85,6 +85,7 @@ describe("loom.target-frozen-unsupported", () => {
     expect(Object.keys(POST_FREEZE_ROWS).sort()).toEqual([...POST_FREEZE_CONSTRUCTS].sort());
     expect(POST_FREEZE_PRIMITIVES).toEqual([
       "primitive-frame",
+      "primitive-subframe",
       "primitive-nav",
       "primitive-nav-section",
       "primitive-nav-link",

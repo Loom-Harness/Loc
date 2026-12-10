@@ -79,6 +79,60 @@ describe("frame: — validation", () => {
   });
 });
 
+describe("subframe: — validation", () => {
+  const PAGES = 'page P { route: "/p"  title: "P"  body: Text { "p" } }';
+  it("accepts a sub-frame on an area, alone or nested, beside a ui frame", async () => {
+    expect(
+      await codes(`${HOME}
+        frame: Frame { nav: Nav { NavLink { Home() } } }
+        area A {
+          subframe: Subframe { side: Nav { NavLink { A.P() } }, top: Text { "t" }, loading: Text { "l" } }
+          ${PAGES}
+          area B { subframe: Subframe { top: Text { "b" } }  page Q { route: "/q"  body: Text { "q" } } }
+        }`),
+    ).toEqual([]);
+  });
+  it("refuses a sub-frame on a ui", async () => {
+    expect(await codes('subframe: Subframe { top: Text { "t" } }')).toEqual([
+      "loom.frame-subframe-ui",
+    ]);
+  });
+  it("refuses a value that is not a Subframe, including `none`", async () => {
+    expect(await codes("area A { subframe: none }")).toEqual(["loom.frame-subframe-value"]);
+    expect(await codes('area A { subframe: Text { "x" } }')).toEqual(["loom.frame-subframe-value"]);
+  });
+  it("refuses a second sub-frame in one area, and a frame beside a sub-frame", async () => {
+    expect(await codes("area A { subframe: Subframe { }  subframe: Subframe { } }")).toEqual([
+      "loom.frame-duplicate",
+    ]);
+    expect(await codes("area A { frame: none  subframe: Subframe { } }")).toEqual([
+      "loom.frame-subframe-with-frame",
+    ]);
+  });
+  it("refuses Subframe outside a subframe:, and a notFound: or error: region", async () => {
+    expect(await codes('page P { route: "/p"  body: Subframe { } }')).toEqual([
+      "loom.frame-misplaced",
+    ]);
+    expect(await codes("frame: Subframe { }")).toEqual([
+      "loom.frame-value",
+      "loom.frame-misplaced",
+    ]);
+    expect(await codes('area A { subframe: Subframe { notFound: Text { "x" } } }')).toEqual([
+      "loom.frame-subframe-region",
+    ]);
+    expect(await codes('area A { subframe: Subframe { error: Text { "x" } } }')).toEqual([
+      "loom.frame-subframe-region",
+    ]);
+  });
+  it("refuses layout: under a ui whose only shell clause is a sub-frame", async () => {
+    expect(
+      await codes(
+        'area A { subframe: Subframe { } }  page P { route: "/p"  layout: none  body: Text { "p" } }',
+      ),
+    ).toEqual(["loom.frame-layout"]);
+  });
+});
+
 describe("frame: — lowering", () => {
   it("lowers each frame clause with its area path, `none` without markup", async () => {
     const doc = await parseValid(

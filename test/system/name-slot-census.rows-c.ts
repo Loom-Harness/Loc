@@ -1,0 +1,270 @@
+import { fx, type SlotRow } from "./name-slot-census.rows.js";
+
+/** A fixture whose `at` starts at the slot's `name` and runs on for context: the census wants a
+ *  locator longer than a bare identifier, and only its start position is compared. */
+const slotFx = (source: string, name: string) => {
+  const i = source.indexOf(name);
+  return fx(source, source.slice(i, i + Math.max(name.length, 12)));
+};
+
+/** One context with one aggregate; the base the migration rows append to. */
+const MODEL = `system S { subdomain D { context C { aggregate Thing with crudish { name: string } repository Ts for Thing } } }`;
+
+/** A storage-bearing system; `storage` is the one storage clause under test. */
+const storageSys = (clause: string): string => `
+system S {
+  subdomain Sub { context C {
+    aggregate Thing with crudish { name: string }
+    repository Things for Thing
+  } }
+  storage pg { ${clause} }
+  resource st { for: C, kind: state, use: pg }
+  deployable api { platform: node, contexts: [C], dataSources: [st], port: 3000 }
+}`;
+
+/** An api whose one route line is the defect. */
+const routeSys = (route: string, command = "command Rename { id: P id  name: string }"): string => `
+system S {
+  subdomain M { context C {
+    aggregate P with crudish { name: string }
+    repository Ps for P
+    ${command}
+    commandHandler RenameHandler(cmd: Rename) { let p = Ps.get(cmd.id) }
+  } }
+  api A from M {
+    ${route}
+  }
+  storage pg { type: postgres }
+  resource st { for: C, kind: state, use: pg }
+  deployable api { platform: node contexts: [C] dataSources: [st] serves: A port: 8080 }
+}`;
+
+/** A ui whose members are the defect, hosted on a web deployable. */
+const uiSys = (member: string, binding = "Sales: api"): string => `
+system S {
+  subdomain M { context Sales { aggregate Order with crudish { customerId: string } repository Orders for Order } }
+  api SalesApi from M
+  ui WebApp {
+    api Sales: SalesApi
+    ${member}
+    page Home { route: "/" body: Heading { "hi" } }
+  }
+  storage loomDb { type: postgres }
+  resource salesState { for: Sales, kind: state, use: loomDb }
+  deployable api { platform: node, contexts: [Sales], dataSources: [salesState], serves: SalesApi, port: 3000 }
+  deployable web { platform: web design: shadcn, targets: api, ui: WebApp { ${binding} }, port: 3001 }
+}`;
+
+/** A system whose only workflow sends `body` from its create. */
+const sendSys = (body: string): string => `
+system S {
+  subdomain M { context Ordering {
+    command Reserve { qty: int }
+    commandHandler ReserveHandler(cmd: Reserve) { }
+    workflow Place { n: int create(qty: int) { ${body} } }
+  } }
+  storage pg { type: postgres }
+  resource os { for: Ordering, kind: state, use: pg }
+  deployable api { platform: node, contexts: [Ordering], dataSources: [os], port: 3000 }
+}`;
+
+/** A timerSource whose cadence clause is the defect. */
+const timerSys = (clause: string): string => `
+system S {
+  subdomain M { context C {
+    aggregate A { n: string }
+    event Tick { at: datetime }
+  }}
+  storage pg { type: postgres }
+  resource st { for: C, kind: state, use: pg }
+  api Api from M
+  deployable d { platform: node, contexts: [C], dataSources: [st], serves: Api, port: 4000 }
+  timerSource t { for: Tick, ${clause} }
+}`;
+
+export const ROWS_C: Record<string, SlotRow> = {
+  "Route.path": {
+    free: "URL path template string; placeholders are checked only against a send record's fields, the string itself names nothing declared",
+  },
+  "RouteBind.field": {
+    resolves: "loom.route-send-binding-unsupported",
+    fixture: slotFx(
+      routeSys(
+        `route POST "/ps/{id}/rename" send C.Rename { payload: header "X-Payload" }`,
+        "command Rename { id: P id  payload: string }",
+      ),
+      "payload: header",
+    ),
+  },
+  "RouteBind.header": {
+    free: "HTTP header name read off the request; an opaque wire string, nothing declared",
+  },
+  "RouteProp.value": {
+    free: "page route path literal, matched by the router at runtime and not a reference to a declaration",
+  },
+  "SavePrecondition.error": {
+    resolves: "loom.save-precondition-unknown-error",
+    fixture: slotFx(
+      `
+system S { subdomain D { context C {
+  aggregate Order with crudish { n: int  precondition onDelete persisted.n == n else Nope }
+  repository Os for Order
+} } }`,
+      "Nope",
+    ),
+  },
+  "SecretConnectionSource.secret": {
+    resolves: "loom.reserved-not-emitted",
+    fixture: slotFx(storageSys("type: postgres, connection: secret(nothing)"), "nothing"),
+  },
+  "Seed.dataset": {
+    declares:
+      "the dataset name of a `seed <name> { … }` block; duplicates collide on loom.seed-dataset-name-collision",
+  },
+  "SendTarget.record": {
+    resolves: "loom.workflow-send-record",
+    fixture: slotFx(sendSys(`step a { send Nope { } } final`), "Nope"),
+  },
+  "SensitivityCatalogue.tags": {
+    declares:
+      "the sensitivity categories a subdomain declares; `sensitive(<tag>)` is checked against them",
+  },
+  "SensitivityClause.tags": {
+    resolves: "loom.sensitive-tag-unknown",
+    fixture: slotFx(
+      `
+system S {
+  subdomain M {
+    sensitivity { phi }
+    context C { aggregate Person with crudish { ssn: string sensitive(pii) internal } }
+  }
+}`,
+      "pii",
+    ),
+  },
+  "ServiceConnectionSource.service": {
+    resolves: "loom.reserved-not-emitted",
+    fixture: slotFx(storageSys("type: postgres, connection: service(nothing)"), "nothing"),
+  },
+  "Solution.title": {
+    free: "human-readable title of a traceability solution; display text only",
+  },
+  "SqlStep.placement": {
+    resolves: "loom.migration-sql-placement",
+    fixture: slotFx(`${MODEL}\nmigration "m" { sql after "UPDATE x SET a = 1" }`, "after"),
+  },
+  "SqlStep.sql": {
+    free: "raw SQL text handed to the database verbatim; opaque to the compiler by design",
+  },
+  "Storage.instance": {
+    gap: "#7156",
+    fixture: slotFx(storageSys("type: postgres, instance: whateverNothing"), "whateverNothing"),
+    deferred:
+      "`instance: whateverNothing` names no declared instance and the toolchain reports no error (observed: 0 errors); expected an unknown-instance diagnostic",
+    reviewUntil: "2027-03-31",
+  },
+  "Storage.type": {
+    resolves: "loom.storage-type-unknown",
+    fixture: slotFx(storageSys("type: postgress"), "postgress"),
+  },
+  "Store.lifetime": {
+    resolves: "loom.store-lifetime-invalid",
+    fixture: slotFx(uiSys(`store S persist: bogus { state { q: string = "" } }`), "bogus"),
+  },
+  "StringConfigValue.value": {
+    free: "vendor parameter value passed through as an opaque string; only the key is checked against the sourceType schema",
+  },
+  "StringLit.value": {
+    free: "string literal expression value; the literal is the data, not a name",
+  },
+  "TableRename.fromContext": {
+    free: "the OLD context qualifier of a table rename; names a context the current model may no longer declare, so no declaration can resolve it",
+  },
+  "TableRename.fromTable": {
+    free: "the OLD table name of a rename; the model no longer declares it (that is the point of the step), so there is nothing to resolve it against",
+  },
+  "TableRename.to": {
+    resolves: "loom.migration-step-target-missing",
+    fixture: slotFx(`${MODEL}\nmigration "m" { Gone -> Missing }`, "Missing"),
+  },
+  "TableRename.toContext": {
+    resolves: "loom.migration-step-unknown-context",
+    fixture: slotFx(`${MODEL}\nmigration "m" { C.Thing -> Nowhere.Thing }`, "Nowhere"),
+  },
+  "TemplateHole.format": {
+    resolves: "loom.interp-format-unknown",
+    fixture: slotFx(
+      uiSys('page P { route: "/p" body: Heading { `x {1, spellout}` } }'),
+      "spellout",
+    ),
+  },
+  "TemplateStr.strings": {
+    free: "literal text segments of a template string; text, not a name",
+  },
+  "TestCase.title": {
+    free: "human-readable title of a traceability test case; display text only",
+  },
+  "TestPrincipalClaim.name": {
+    resolves: "loom.test-principal-unknown-claim",
+    fixture: slotFx(
+      `
+system S {
+  user { id: string role: string }
+  subdomain D { context C {
+    aggregate Note with crudish { text: string }
+    repository Ns for Note
+    test "t" as { nope: "a" } { let n = Note.create(text: "a") }
+  } }
+}`,
+      "nope",
+    ),
+  },
+  "ThemeProp.name": {
+    resolves: "loom.theme-property-unknown",
+    fixture: slotFx(
+      `system S { theme { bogus: "#fff" } subdomain D { context C { aggregate Thing with crudish { name: string } repository Ts for Thing } } }`,
+      "bogus",
+    ),
+  },
+  "ThemeProp.value": {
+    resolves: "loom.theme-color-invalid",
+    fixture: slotFx(
+      `system S { theme { primary: "notacolor" } subdomain D { context C { aggregate Thing with crudish { name: string } repository Ts for Thing } } }`,
+      "notacolor",
+    ),
+  },
+  "TimerSource.cron": {
+    resolves: "loom.timer-cadence",
+    fixture: slotFx(timerSys(`cron: "bogus"`), "bogus"),
+  },
+  "TimerSource.timezone": {
+    resolves: "loom.reserved-not-emitted",
+    fixture: slotFx(timerSys(`cron: "*/5 * * * *", in: "Mars/Olympus"`), "Mars/Olympus"),
+  },
+  "UiFunction.externPath": {
+    free: "module path of the author's implementation file; a missing file is refused at generate time, the string names no declaration",
+  },
+  "UiParamBinding.name": {
+    resolves: "loom.ui-binding-unknown-param",
+    fixture: slotFx(
+      `
+system S {
+  subdomain M { context Sales { aggregate Order with crudish { customerId: string } repository Orders for Order } }
+  api SalesApi from M
+  ui WebApp { page Home { route: "/" body: Heading { "hi" } } }
+  storage loomDb { type: postgres }
+  resource salesState { for: Sales, kind: state, use: loomDb }
+  deployable api { platform: node, contexts: [Sales], dataSources: [salesState], serves: SalesApi, port: 3000 }
+  deployable web { platform: web design: shadcn, targets: api, ui: WebApp { Nope: api }, port: 3001 }
+}`,
+      "Nope",
+    ),
+  },
+  "Unique.columns": {
+    resolves: "loom.unique-unknown-field",
+    fixture: slotFx(
+      `system S { subdomain D { context C { aggregate Customer { email: string  unique (emial) } repository Cs for Customer } } }`,
+      "emial",
+    ),
+  },
+};

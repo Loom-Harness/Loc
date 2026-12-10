@@ -427,7 +427,7 @@ it("a viewer sees the note redacted and cannot close against d", async () => {
 });
 ```
 
-Every dev-stub verifier merges the header over its built-in identity, so the clause sets only the claims it names. The header carries `string` and `string[]` claims only, optional or not (a clause that omits an optional claim runs as a principal lacking it), so any other claim in an e2e principal is `loom.e2e-principal-claim-not-carried`; a system with `auth { oidc }` verifies bearer tokens and ignores the header (`loom.e2e-principal-oidc` — pass `E2E_BEARER_TOKEN` instead); and a `ui` (Playwright) block signs in once per suite, so it takes no per-block principal (`loom.e2e-principal-ui`). A block with no clause in a suite that uses one runs as the env principal.
+Every dev-stub verifier merges the header over its built-in identity, so the clause sets only the claims it names. The header carries `string` and `string[]` claims only, optional or not (a clause that omits an optional claim runs as a principal lacking it), so any other claim in an e2e principal is `loom.e2e-principal-claim-not-carried`; a system with `auth { oidc }` verifies bearer tokens and ignores the header, so the clause there is a token minted for exactly its claims — `ddd conform --suite` mints one per distinct clause and hands the suite a map in `E2E_PRINCIPAL_TOKENS` (a block whose principal has no token fails with the claims it lacks one for), and any `string`, `guid`, `X id` or `string[]` claim is settable; and a `ui` (Playwright) block signs in once per suite, so it takes no per-block principal (`loom.e2e-principal-ui`). A block with no clause in a suite that uses one runs as the env principal.
 
 ```ts
 // e2e/SalesSystem.e2e.test.ts — emitted once at the output root

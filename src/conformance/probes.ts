@@ -32,6 +32,8 @@ import { type Entry, type EntryKind, entrySurface, httpEntries } from "../ir/pla
 import type { GateStep } from "../ir/plan/gate-ladder.js";
 import type { MaskPointKind } from "../ir/plan/mask-points.js";
 import { responseMaskedFields } from "../ir/plan/mask-points.js";
+import type { ProbeSubject } from "../ir/plan/probe-requirements.js";
+import { PROMISE_OF_RULE_KIND, type ProbeRuleKind, type PromiseId } from "../ir/plan/promises.js";
 import type { RowScopeVia } from "../ir/plan/route-scope.js";
 import type {
   AggregateIR,
@@ -47,22 +49,16 @@ import { mentionedLiterals, rowFieldsRead, solve, userFieldsRead, type Want } fr
 // ── The probe language ──────────────────────────────────────────────────────
 
 /** The kind of model rule a probe tests. */
-export type RuleKind =
-  | "authn"
-  | "tenancy"
-  | "reference"
-  | "requires"
-  | "deny-by-default"
-  | "invariant"
-  | "mask"
-  | "concurrency"
-  | "merge-patch";
+export type RuleKind = ProbeRuleKind;
 
 /** The model rule a probe tests, as a reader of a failure sees it. */
 export interface ProbeRule {
   readonly kind: RuleKind;
   /** e.g. `requires: Invoice.writeOff requires currentUser.role == "agent"`. */
   readonly statement: string;
+  /** The promise this probe proves when its rule kind alone does not say
+   *  (the foreign-row probe proves P-9 under a tenancy rule). */
+  readonly promise?: PromiseId;
 }
 
 /** Which tier a check belongs to (docs/conformance.md → "Tiers"):
@@ -136,6 +132,10 @@ export interface Probe {
   readonly tier: ProbeTier;
   /** `<METHOD> <path>` of the entry the attack calls. */
   readonly entry: string;
+  /** The promise it proves; absent for the oracle kinds outside the register. */
+  readonly promise?: PromiseId;
+  /** The code element the entry belongs to, for `ddd verify`. */
+  readonly subject: ProbeSubject;
   readonly title: string;
   readonly principals: Readonly<Record<string, PrincipalSpec>>;
   readonly steps: readonly ProbeStep[];
@@ -890,7 +890,11 @@ class Generator {
     if (entry.kind === "getById") {
       // P-9: a foreign row answers exactly like a missing one.
       this.push({
-        rule: { ...rule, statement: `${rule.statement}: a foreign row answers like a missing one` },
+        rule: {
+          ...rule,
+          statement: `${rule.statement}: a foreign row answers like a missing one`,
+          promise: "P-9",
+        },
         tier: "model",
         entry,
         title: "another tenant's row and a missing row answer the same problem code",
@@ -1544,12 +1548,16 @@ class Generator {
     return body;
   }
 
-  private push(p: Omit<Probe, "id" | "entry"> & { entry: Entry }): void {
+  private push(p: Omit<Probe, "id" | "entry" | "promise" | "subject"> & { entry: Entry }): void {
     const n = this.probes.length + 1;
+    const promise = p.rule.promise ?? PROMISE_OF_RULE_KIND[p.rule.kind] ?? undefined;
+    const { context, aggregate, operation } = p.entry.owner;
     this.probes.push({
       ...p,
       id: `P${String(n).padStart(3, "0")}`,
       entry: entryLabel(p.entry),
+      ...(promise ? { promise } : {}),
+      subject: { context, aggregate, operation },
     });
   }
 }

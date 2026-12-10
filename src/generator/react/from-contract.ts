@@ -74,7 +74,13 @@ import {
   reactLibApplyServerErrorsTs,
   reactLibFieldErrorTs,
 } from "./emit-templates.js";
-import { emitExternFrames, frameImports, walkFrames } from "./frames-emitter.js";
+import {
+  emitExternFrames,
+  frameImports,
+  subframeRoutesJsx,
+  walkFrames,
+  walkSubframes,
+} from "./frames-emitter.js";
 import { prepareNamedLayouts } from "./layouts-emitter.js";
 import { renderLocaleSwitcherModule } from "./locale-switcher.js";
 import { deriveSidebarFromUi } from "./menu-emitter.js";
@@ -509,12 +515,30 @@ export function generateReactFromContract(
       usesNavigate: f.usesNavigate,
       routes: extraRouteSplit.areaFrames.get(f.key) ?? [],
       frameJsx: f.jsx,
+      subframesJsx: subframeRoutesJsx(
+        extraRouteSplit.subframed,
+        { kind: "areaFrame", key: f.key },
+        8,
+      ),
     }));
+  // An area's `subframe:` is a layout route inside the frame that wraps its pages.
+  const walkedSubframes = walkSubframes(ui, pack, contractUi.components, i18nEnabled);
+  const subframeShell = {
+    layouts: walkedSubframes.map((s) => ({
+      name: s.name,
+      key: s.key,
+      jsx: s.jsx,
+      usesNavigate: s.usesNavigate,
+    })),
+    routes: extraRouteSplit.subframed.flatMap((g) => g.routes),
+    shellRoutesJsx: subframeRoutesJsx(extraRouteSplit.subframed, { kind: "shell" }, 8),
+    outOfShellRoutesJsx: subframeRoutesJsx(extraRouteSplit.subframed, { kind: "outOfShell" }, 6),
+  };
   const namedLayouts = [...layoutPrep.namedLayouts, ...areaFrameLayouts];
   const layoutImports = [
     ...layoutPrep.extraImports,
     ...frameImports(
-      walkedFrames,
+      [...walkedFrames, ...walkedSubframes],
       externComponentNamesOf(contractUi.components, ui.components),
       uiFrame === undefined,
       componentImportSpecifier,
@@ -620,6 +644,7 @@ export function generateReactFromContract(
         notFoundJsx: uiFrame.notFoundJsx,
         usesNavigate: uiFrame.usesNavigate,
       },
+      subframeShell,
     ),
   );
   // The gateway's apps, when a page or layout renders `Apps {}`.

@@ -22,7 +22,13 @@
 // Hand-written (custom) pages flow through the closed-stdlib component
 // emission path, not the per-archetype dispatch below.
 
-import { frameForm, frameKey, frameOfPage } from "../../ir/plan/page-frame.js";
+import {
+  frameForm,
+  frameKey,
+  frameOfPage,
+  subframeKey,
+  subframesOfPage,
+} from "../../ir/plan/page-frame.js";
 import type { ComponentIR, ParamIR, UiIR } from "../../ir/types/loom-ir.js";
 import type { OriginRef } from "../../ir/types/origin.js";
 import {
@@ -140,6 +146,19 @@ function originOf(
   return ctx.sourceOrigins?.get(id) ?? own;
 }
 
+export interface SubframedRoutes {
+  /** The frame the sub-frames sit in: the default shell or the ui's frame
+   *  (`shell`), an area's frame, or no frame at all (`outOfShell`). */
+  host: { kind: "shell" } | { kind: "outOfShell" } | { kind: "areaFrame"; key: string };
+  /** The `subframeKey`s wrapping these routes, outermost first. */
+  chain: string[];
+  routes: import("./templating/preparers/app-shell.js").ExtraPageRoute[];
+}
+
+export function hostKey(host: SubframedRoutes["host"]): string {
+  return host.kind === "areaFrame" ? `area:${host.key}` : host.kind;
+}
+
 /** Emit `src/pages/<route>.tsx` per page in `ui.pages`.  Returns just
  *  the page-file map; api modules / page objects / shell files stay
  *  in `index.ts`. */
@@ -164,7 +183,11 @@ export function deriveExtraRoutesFromUi(
   namedLayouts: Map<string, import("./templating/preparers/app-shell.js").ExtraPageRoute[]>;
   /** Routes under an area's `frame:`, keyed by `frameKey`. */
   areaFrames: Map<string, import("./templating/preparers/app-shell.js").ExtraPageRoute[]>;
+  /** Routes of pages inside an area's `subframe:`, grouped by the frame that
+   *  wraps them and the sub-frame chain (outermost first). */
+  subframed: SubframedRoutes[];
 } {
+  const subframed: SubframedRoutes[] = [];
   const areaFrames = new Map<
     string,
     import("./templating/preparers/app-shell.js").ExtraPageRoute[]
@@ -200,7 +223,20 @@ export function deriveExtraRoutesFromUi(
         route: page.route,
       };
       const frame = frameOfPage(ui, page);
-      if (frame && frameForm(frame) === "none") {
+      const chain = subframesOfPage(ui, page).map(subframeKey);
+      if (chain.length > 0) {
+        const host: SubframedRoutes["host"] =
+          frame && frameForm(frame) === "none"
+            ? { kind: "outOfShell" }
+            : frame && frame.area.length > 0
+              ? { kind: "areaFrame", key: frameKey(frame) }
+              : { kind: "shell" };
+        const group = subframed.find(
+          (g) => hostKey(g.host) === hostKey(host) && g.chain.join("/") === chain.join("/"),
+        );
+        if (group) group.routes.push(route);
+        else subframed.push({ host, chain, routes: [route] });
+      } else if (frame && frameForm(frame) === "none") {
         outOfShell.push(route);
       } else if (frame && frame.area.length > 0) {
         const key = frameKey(frame);
@@ -216,7 +252,7 @@ export function deriveExtraRoutesFromUi(
       }
     }
   }
-  return { inShell, outOfShell, namedLayouts, areaFrames };
+  return { inShell, outOfShell, namedLayouts, areaFrames, subframed };
 }
 
 export function emitPagesForUi(ui: UiIR, ctx: PageEmitContext): Map<string, string> {

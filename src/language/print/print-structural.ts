@@ -293,6 +293,8 @@ export function printStructural(node: AstNode): string {
       return printStateBlock(node as StateBlock);
     case "MenuBlock":
       return printMenuBlock(node as MenuBlock);
+    case "SubframeClause":
+      return `subframe: ${printExpr((node as import("../generated/ast.js").SubframeClause).value)}`;
     case "FrameClause":
       return frameClauseText(node as import("../generated/ast.js").FrameClause);
     case "PermissionsBlock":
