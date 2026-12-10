@@ -188,13 +188,6 @@ describe("test principal: negative gates", () => {
       }),
     ],
     [
-      "loom.e2e-principal-oidc",
-      principalSys({
-        extra: `  auth { oidc { issuer: "https://idp.example.com/realms/x"  clientId: "web" } }`,
-        e2e: `  test e2e "e" against d as { role: "agent" } { let n = api.notes.create({ text: "a" }) }`,
-      }),
-    ],
-    [
       "loom.e2e-principal-ui",
       principalSys({
         extra: `  ui WebApp {

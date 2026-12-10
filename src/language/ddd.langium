@@ -552,7 +552,7 @@ UiName returns string:
     ID | 'web';
 
 UiMember:
-    UiApiParam | UiChannelParam | UiNotification | UiFunction | Page | Component | Store | Area | MenuBlock | FrameClause;
+    UiApiParam | UiChannelParam | UiNotification | UiFunction | Page | Component | Store | Area | MenuBlock | FrameClause | SubframeClause;
 
 // The frame around every routed page below its scope: on a ui, the frame of
 // all its pages; on an area, the frame of the pages inside it, replacing the
@@ -561,6 +561,12 @@ UiMember:
 // the frame's main region; pages never name a frame.
 FrameClause:
     'frame' ':' value=Expression;
+
+// A sub-frame inside the frame an area's pages inherit: `Subframe { side?, top?,
+// loading? }`.  Area-only — a ui has its frame; the member is also accepted on
+// a ui so the validator can say so.
+SubframeClause:
+    'subframe' ':' value=Expression;
 
 // Shared client-side state container — a top-level `ui` member, sibling to
 // `page` / `component`.  Holds named `state {}` + named `action`s, reused
@@ -599,7 +605,7 @@ Area:
     '}';
 
 AreaMember:
-    Page | Area | FrameClause;
+    Page | Area | FrameClause | SubframeClause;
 
 // ---- api declaration (system-level) ----------------------------
 //
@@ -2327,7 +2333,7 @@ SoftKeywordsExceptSort returns string:
       | 'retrieval' | 'route' | 'schema' | 'scopes' | 'secret' | 'section' | 'seed' | 'select'
       | 'send' | 'sensitive' | 'sensitivity' | 'serializable' | 'serves' | 'service' | 'sessions' | 'share'
       | 'shape' | 'sharedTable' | 'sidebar' | 'slot' | 'snapshot'
-      | 'solution' | 'source' | 'sql' | 'stamp' | 'state' | 'storage' | 'store'
+      | 'solution' | 'source' | 'sql' | 'stamp' | 'state' | 'storage' | 'store' | 'subframe'
       | 'subdomain' | 'svelte' | 'tablePrefix' | 'targets' | 'tenancy' | 'tenant' | 'testCase' | 'theme' | 'timerSource'
       | 'title' | 'token' | 'transactional' | 'ttl' | 'type' | 'ui' | 'urlStyle' | 'use' | 'user'
       | 'valueobject' | 'verifies' | 'views' | 'vue' | 'work' | 'workflow' | 'workflows' | 'write'
