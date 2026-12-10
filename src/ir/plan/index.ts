@@ -177,6 +177,7 @@ export {
   membershipRoleExemptRoutes,
 } from "./membership-role.js";
 export { lookupOp } from "./operation-lookup.js";
+export { type ProbeSubject, requirementsForProbe } from "./probe-requirements.js";
 export {
   assignsFoldKey,
   type FoldRowSeed,
@@ -196,6 +197,18 @@ export {
   type QueryParamMismatchKind,
   queryParamCheck,
 } from "./projection-params.js";
+export {
+  isProved,
+  MAX_FENCE_DAYS,
+  PROMISE_OF_RULE_KIND,
+  PROMISES,
+  type ProbeRuleKind,
+  type PromiseDef,
+  type PromiseFence,
+  type PromiseId,
+  promiseDef,
+  promisesUsed,
+} from "./promises.js";
 export { isPublishedDecl, type PublishableDeclIR } from "./published-part.js";
 export {
   admittedReferences,
@@ -355,16 +368,3 @@ export {
   workflowWritePoint,
   workflowWriteScopes,
 } from "./workflow-write-point.js";
-export { type ProbeSubject, requirementsForProbe } from "./probe-requirements.js";
-export {
-  isProved,
-  MAX_FENCE_DAYS,
-  PROMISE_OF_RULE_KIND,
-  PROMISES,
-  type ProbeRuleKind,
-  type PromiseDef,
-  type PromiseFence,
-  type PromiseId,
-  promiseDef,
-  promisesUsed,
-} from "./promises.js";

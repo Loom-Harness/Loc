@@ -30,10 +30,10 @@ import { claimPathFor } from "../generator/_auth/claim-types.js";
 import { type EntryRules, entryRules, type RuleGate } from "../ir/plan/entry-rules.js";
 import { type Entry, type EntryKind, entrySurface, httpEntries } from "../ir/plan/entry-surface.js";
 import type { GateStep } from "../ir/plan/gate-ladder.js";
-import type { ProbeSubject } from "../ir/plan/probe-requirements.js";
-import { PROMISE_OF_RULE_KIND, type ProbeRuleKind, type PromiseId } from "../ir/plan/promises.js";
 import type { MaskPointKind } from "../ir/plan/mask-points.js";
 import { responseMaskedFields } from "../ir/plan/mask-points.js";
+import type { ProbeSubject } from "../ir/plan/probe-requirements.js";
+import { PROMISE_OF_RULE_KIND, type ProbeRuleKind, type PromiseId } from "../ir/plan/promises.js";
 import type { RowScopeVia } from "../ir/plan/route-scope.js";
 import type {
   AggregateIR,
