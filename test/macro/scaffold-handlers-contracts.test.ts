@@ -252,6 +252,7 @@ describe("scaffoldHandlers handlers CONSUME the contract records (byte-identical
       api SalesApi from Sales {
         route GET  "/orders/{id}"        send Ordering.GetOrderByIdQuery
         route POST "/orders/{id}/cancel" send Ordering.CancelOrderCommand
+        route GET  "/orders"             -> Ordering.ListOrders
       }
       storage pg { type: postgres }
       resource st { for: Ordering, kind: state, use: pg }
