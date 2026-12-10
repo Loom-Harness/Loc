@@ -649,6 +649,22 @@ system S {
     policy { read Record requires true }
   } }
 }`,
+  // `signOut()` on a frontend whose deployable declares no `auth: ui`: no session to end.
+  "loom.action-sign-out": `
+system S {
+  subdomain M { context C { aggregate Order with crudish { name: string } } }
+  api A from M
+  ui Web {
+    framework: react
+    api C: A
+    page Home { route: "/" body: "out"
+      action leave() { signOut() } }
+  }
+  storage primary { type: postgres }
+  resource st { for: C, kind: state, use: primary }
+  deployable api { platform: node, contexts: [C], dataSources: [st], serves: A, port: 3000 }
+  deployable web { platform: web, design: shadcn, targets: api, ui: Web { C: api }, port: 3001 }
+}`,
   // F-114.  An aggregate with no `create`, no `with crudish`, nothing that
   // builds one and no seed row: `POST /policies` is 405 and the table can only
   // ever be empty.  The `Claim` beside it is the control — it carries

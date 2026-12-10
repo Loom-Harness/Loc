@@ -15,6 +15,7 @@ import type {
   UiApiParamIR,
 } from "../../../ir/types/loom-ir.js";
 import { typeUsesMoney } from "../../../ir/types/loom-ir.js";
+import { actionsSignOut } from "../../../ir/util/sign-out-effect.js";
 import { walkExprDeep } from "../../../ir/util/walk.js";
 import {
   escapeTsIdent,
@@ -613,6 +614,11 @@ export function renderCustomLayoutPage(
   const toastImport = usesToastEffect(body, actions, externFunctions)
     ? `import { toast } from "${srcImportPrefix}lib/toast";\n`
     : "";
+  // `signOut()` in an `action` body renders as a bare call into the session
+  // module the \`auth: ui\` shell already emits.
+  const signOutImport = actionsSignOut(actions)
+    ? `import { signOut } from "${srcImportPrefix}auth/session";\n`
+    : "";
   // Module-scope declarations a primitive hoisted out of the body (DataGrid's
   // generated child component + its column defs).  They sit between the
   // imports and the page component: a hook-bearing component cannot be
@@ -629,7 +635,7 @@ ${paramsLine}${navigateLine}${store.decls}${stateLines}${apiHookDecls}${actionWi
 }
 `;
   return `// Auto-generated.  Do not edit by hand.
-${gate.import}${reactImport}${decimalImportFor(belowImports, decimalImport)}${reactRouterImport}${mantineImport}${apiHookImports}${actionWiring.imports}${store.imports}${toastImport}${userComponentImports}${externFunctionImports}${belowImports}`;
+${gate.import}${reactImport}${decimalImportFor(belowImports, decimalImport)}${reactRouterImport}${mantineImport}${apiHookImports}${actionWiring.imports}${store.imports}${toastImport}${signOutImport}${userComponentImports}${externFunctionImports}${belowImports}`;
 }
 
 /** The page file's decimal.js import.
@@ -1359,6 +1365,9 @@ export function renderUserComponentFile(
   const toastImport = usesToastEffect(body, actions, externFunctions)
     ? `import { toast } from "../lib/toast";\n`
     : "";
+  const signOutImport = actionsSignOut(actions)
+    ? `import { signOut } from "../auth/session";\n`
+    : "";
   // Module-scope hoists (DataGrid's child component) — same contract as the
   // page shell above; a user `component` can host a DataGrid too.
   const moduleDecls = (hoistedModuleDecls ?? []).join("\n");
@@ -1374,7 +1383,7 @@ ${navigateLine}${store.decls}${actionWiring.decls}${form.decls}${stateLines}${ap
 }
 `;
   return `// Auto-generated.  Do not edit by hand.
-${gate.import}${reactImport}${decimalImportFor(belowImports, moneyProp ? DECIMAL_DEFAULT_IMPORT : decimalFallback)}${reactTypesImport}${reactRouterImport}${mantineImport}${apiHookImports}${dtoImportLines}${actionWiring.imports}${store.imports}${toastImport}${userComponentImports}${externFunctionImports}${belowImports}`;
+${gate.import}${reactImport}${decimalImportFor(belowImports, moneyProp ? DECIMAL_DEFAULT_IMPORT : decimalFallback)}${reactTypesImport}${reactRouterImport}${mantineImport}${apiHookImports}${dtoImportLines}${actionWiring.imports}${store.imports}${toastImport}${signOutImport}${userComponentImports}${externFunctionImports}${belowImports}`;
 }
 
 /** True when a param type is `slot` or `slot?` — both render as

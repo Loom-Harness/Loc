@@ -75,6 +75,7 @@ import {
   withThemeFont,
 } from "./form-spec-ui.mjs";
 import { frameProbe } from "./frame-ui.mjs";
+import { signOutProbe } from "./sign-out-ui.mjs";
 import { judgeMoneyCompare, MONEY_COMPARE_ROUTE } from "./money-compare-ui.mjs";
 import { judgeSortOrder, SORT_ORDER_ROUTE } from "./sort-order-ui.mjs";
 import { judgeStringUnits, STRING_UNITS_ROUTE } from "./string-units-ui.mjs";
@@ -286,6 +287,26 @@ async function frameUiProbe(origin) {
     const errors = [];
     page.on("pageerror", (e) => errors.push(`pageerror: ${e.message}`));
     why.push(...(await frameProbe(page, origin)));
+    if (errors.length) why.push(errors.slice(0, 3).join(" | "));
+  } finally {
+    await browser.close().catch(() => {});
+  }
+  return { tier: "ui-probe", name, status: why.length ? "fail" : "pass", error: why.join("; ") };
+}
+
+/** `textProbe: "sign-out"` — the frame banner's `signOut()` action on the
+ *  built app, behind the emulated provider's login (`sign-out-ui.mjs`). */
+async function signOutUiProbe(origin) {
+  const name = "sign-out probe: the banner's signOut() action ends the session";
+  execFileSync(npx, ["playwright", "install", "--with-deps", "chromium"], { cwd: HERE, stdio: "pipe" });
+  const { chromium } = await import("playwright");
+  const browser = await chromium.launch({ ...chromiumLaunchOptions(chromium.executablePath()) });
+  const why = [];
+  try {
+    const page = await browser.newPage();
+    const errors = [];
+    page.on("pageerror", (e) => errors.push(`pageerror: ${e.message}`));
+    why.push(...(await signOutProbe(page, origin)));
     if (errors.length) why.push(errors.slice(0, 3).join(" | "));
   } finally {
     await browser.close().catch(() => {});
@@ -518,6 +539,16 @@ async function runCase(c) {
           await frameUiProbe(`http://127.0.0.1:${server.port}`).catch((err) => ({
             tier: "ui-probe",
             name: "frame probe",
+            status: "fail",
+            error: String(err?.message ?? err),
+          })),
+        );
+      }
+      if (c.textProbe === "sign-out") {
+        results.push(
+          await signOutUiProbe(`http://127.0.0.1:${server.port}`).catch((err) => ({
+            tier: "ui-probe",
+            name: "sign-out probe",
             status: "fail",
             error: String(err?.message ?? err),
           })),

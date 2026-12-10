@@ -193,7 +193,7 @@ import { isPrim, PAGED_META, type RecordShape, Ty, wireOf } from "./ty.js";
 // ---------------------------------------------------------------------------
 
 /** The effect calls a ui body may make in value position. */
-const UI_EFFECTS: ReadonlySet<string> = new Set(["toast", "navigate"]);
+const UI_EFFECTS: ReadonlySet<string> = new Set(["toast", "navigate", "signOut"]);
 export type BindingKind =
   | "param"
   | "let"

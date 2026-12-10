@@ -98,7 +98,11 @@ export type PostFreezeConstruct =
   /** A `frame:` on a ui or an area, or the `Frame` / `Nav` / `NavSection` /
    *  `NavLink` primitives in its markup or a page or component body: the frame
    *  around every routed page and its menus (`src/ir/plan/page-frame.ts`). */
-  | "markup:frame@ui";
+  | "markup:frame@ui"
+  /** The `signOut()` effect in a page or component `action` body: it ends the
+   *  session of a ui behind `auth: ui` through the generated session module
+   *  (`src/ir/util/sign-out-effect.ts`). */
+  | "effect:signOut@action";
 
 /** Every post-freeze construct, in a stable order. */
 export const POST_FREEZE_CONSTRUCTS: readonly PostFreezeConstruct[] = [
@@ -121,6 +125,7 @@ export const POST_FREEZE_CONSTRUCTS: readonly PostFreezeConstruct[] = [
   "aggregate:accessRecord@context",
   "read:historyActors@context",
   "markup:frame@ui",
+  "effect:signOut@action",
 ];
 
 /** Pack primitive-template ids a post-freeze primitive adds.  A frozen pack

@@ -13,7 +13,7 @@ import type { ComponentIR, DerivedIR, ExprIR, PageIR, StateFieldIR } from "../..
 // `elixir/heex-walker-core.ts`), so an action body calling one is legitimate —
 // the unresolved-action-ref check must NOT flag them.
 
-export const VIEW_EFFECT_BUILTINS = new Set<string>(["navigate", "toast"]);
+export const VIEW_EFFECT_BUILTINS = new Set<string>(["navigate", "toast", "signOut"]);
 
 /** Every expression surface of a page / component that the frontend WALKER
  *  renders.  `requires` is deliberately absent — it is a gate expression,

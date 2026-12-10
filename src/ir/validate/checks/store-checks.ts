@@ -71,7 +71,7 @@ const JS_STORE_FRAMEWORKS = new Set(["react", "vue", "svelte", "angular"]);
 
 // View-scoped effect builtins — illegal inside a store action (§3.2).  Mirrors
 // `VIEW_EFFECT_BUILTINS` in ui-checks.ts (a store has no router/socket).
-const VIEW_EFFECT_BUILTINS = new Set<string>(["navigate", "toast"]);
+const VIEW_EFFECT_BUILTINS = new Set<string>(["navigate", "toast", "signOut"]);
 
 /** Render a `StoreIR.lifetime` enum back to its `persist:` source keyword for
  *  diagnostics (`persistLocal` → `local`). */
