@@ -2550,7 +2550,7 @@ function calleeParams(name: string, env: Env): { name: string; type: TypeIR }[] 
  *  `[a, b]`, so every backend renders the positional call it means.  A call
  *  the validator refuses (unknown or doubled name, wrong count) is left as
  *  written. */
-export function bindNamedArgs<T>(
+function bindNamedArgs<T>(
   params: ReadonlyArray<{ name: string }> | undefined,
   args: T[],
   argNames: ReadonlyArray<string | undefined> | undefined,
