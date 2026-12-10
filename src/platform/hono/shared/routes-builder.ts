@@ -1513,8 +1513,15 @@ export function buildRoutesFile(
   // it.  Names stay in the pre-existing ASCII order Biome's import sorter
   // expects (`ProblemDetails` < `frameworkProblemBody` < `newApp` <
   // `requireJsonContentType`).
-  const problemNamed = ["ProblemDetails", "frameworkProblemBody", "newApp", "problemParams"];
   const assembledSoFar = lines.join("\n");
+  // Keyed on the symbol reference, never the spelled word: a router that
+  // answers no problem body imports nothing a model type of that name would clash with.
+  const problemNamed = [
+    ...(refsTsSymbol(assembledSoFar, "ProblemDetails") ? ["ProblemDetails"] : []),
+    "frameworkProblemBody",
+    "newApp",
+    "problemParams",
+  ];
   // The shared guid wire schema, only when a route actually declares one:
   // keyed on its import symbol, never the spelled word, so a model type named
   // `UuidString` does not mint the library import beside its own.  ASCII
