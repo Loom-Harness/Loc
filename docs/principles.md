@@ -45,11 +45,11 @@ When a model collides with something the compiler needs, the compiler refuses. I
 
 ## 5. Anything wrong is an error; a warning is only for the suspicious
 
-A model that is wrong, unsafe or ambiguous is refused with an error. A warning is only for a shape that is valid and safe but probably unintended, such as a page nothing links to or a `published` mark on a root-level declaration. Nothing unsafe is a warning. A rule that can be checked deterministically is a hard gate, and "refused" means the same on every target. A knob that would do nothing does not parse.
+A model that is wrong, unsafe or ambiguous is refused with an error. A warning is only for a shape that is valid and safe but probably unintended, such as a page nothing links to or a `published` mark on a root-level declaration, and for an explicit, named escape hatch the author wrote (`ignoring`, `with p = v`), which warns and is audited. A leak the author did not write is an error, with an explicit opt-out the author writes on the field or channel. A rule that can be checked deterministically is a hard gate, and "refused" means the same on every target. A knob that would do nothing does not parse.
 
 ## 6. Fail closed; only an explicit share widens
 
-Access is denied unless something grants it. An absent claim grants nothing. Row rules only narrow, inside the tenant. Reaching rows outside one's own scope takes an explicit share or the word `crossTenant`, and the compiler proves a share record from the rule itself.
+Access is denied unless something grants it. An absent claim grants nothing. Row rules only narrow, inside the tenant. Reaching rows outside one's own org takes an explicit share or a rule whose condition names that reach and is anchored on stored data, and the compiler proves a share record from the rule itself.
 
 ```ddd
 policy {
@@ -70,7 +70,7 @@ match r { int v => { qty := v }  ParseError e => { qty := 0 } }
 
 A decision is made once, in the compiler's facts. Every target and every artefact (routes, the OpenAPI document, briefs, tests) renders it; no target re-derives it. A target that cannot render a construct refuses it honestly.
 
-The reference pair is node (Hono) with React and the `shadcn` design pack: every construct is rendered there. The other backends and frontends are frozen. A frozen target changes only by a byte-identical refactor, by a shared change that flows into it and still passes its wire goldens, or by an honest refusal, and it returns by passing the conformance gate on the corpus.
+The reference pair is node (Hono) with React and the `shadcn` design pack: every construct is rendered there. The other backends and frontends are frozen. A frozen target changes only by a byte-identical refactor, by a shared change that flows into it and still passes its wire goldens, by an honest refusal, or by a security or dependency version bump, and it returns by passing the conformance gate on the corpus.
 
 ## 9. No compatibility debt before `version 1`
 
@@ -81,12 +81,12 @@ Every Loom model lives in this repository, so a removal or rename rewrites every
 Built-in aggregates such as `DeadLetter` and built-in types such as `ParseError` and `Currency` are ambient and opaque: they have no source an author can see or `unfold`, and the stdlib reference documents them. Access to them goes through the same rules as any aggregate, default-deny included.
 
 ```text
-policy { write DeadLetter requires currentUser.role == "ops" }
+policy { write DeadLetter requires currentUser.role == ops }
 ```
 
 ## 11. A context belongs to one deployable; deployables meet at the api and at events
 
-A context is hosted by exactly one deployable, so its tables are never shared. Another deployable is asked through its api and told through events; a command never crosses a deployable. An api call inside a workflow is a durable step: a generated idempotency key, retries, a recorded result, and a final failure fails the step like any other.
+A context is hosted by exactly one deployable, in one schema of one of that deployable's databases, so its tables are never shared. Another deployable is asked through its api and told through events; a command never crosses a deployable. An api call inside a workflow is a durable step: a generated idempotency key, retries, a recorded result, and a final failure fails the step like any other.
 
 ```text
 resource billing { for: Billing, kind: api, use: BillingApi }

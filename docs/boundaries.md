@@ -38,12 +38,13 @@ in these docs.
 - **Workflows that change aggregates only by sending commands**, with named steps that can be undone and runs that survive a crash.
 - **Durable delivery for every server-side event listener**, with operations routes for messages that could not be delivered.
 - **Context boundaries**: a context's declarations are internal unless marked `published`.
-- **Reads that span contexts on one database**, compiled to a single query.
+- **Reads that span contexts on one database**, compiled to a single query, and several databases per deployable, each context in one schema of one of them.
 - **Typed ports and adapters** for outside systems, with hand-written fakes for tests.
-- **Authorization that narrows a role to some rows inside a tenant**, and cross-tenant grants anchored on stored data.
+- **Authorization that narrows a role to some rows inside a tenant**, and reach into another org anchored on stored data.
+- **Tenancy declared on the context** (`context Billing has multitenancy`), with the way a request names its org chosen per deployable, and events into another org written as an explicit `with organizationContext.org = x { emit … }`.
 - **A request key that makes a repeated command safe.**
 - **Money with a currency**, date arithmetic and string parsing in the standard library.
-- **An application frame written in the model**, replacing layouts and menus.
+- **An application frame written in the model**, replacing layouts and menus, which leave the language.
 - **A gateway** that puts several web apps, and several backends, behind one sign-in.
 
 How to do the common things today is on [`how-do-i.md`](how-do-i.md).
