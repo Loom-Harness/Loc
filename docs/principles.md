@@ -32,7 +32,7 @@ ui Web has pages(of: [ShopApi]), home {
 
 If the compiler would have to guess, the author says it. A deployable names the api it serves, a ui names its design pack, a page with route placeholders declares its parameters, a handler that returns a value declares its result type.
 
-Names follow one rule: a declaration of another context is written qualified (`Directory.Customer id`) inside a context, and a name is bare at root and at system level (tenancy `of Organization`, ui types, migration steps, timers).
+Names follow one rule: a declaration of another context is written qualified (`Directory.Customer id`) inside a context, and a name is bare at root and at system level (ui types, migration steps, timers).
 
 ```text
 page Detail(id: Customer id) { route: "/customers/:id"  body: … }
