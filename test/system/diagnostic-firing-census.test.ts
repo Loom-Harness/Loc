@@ -3843,6 +3843,9 @@ system S {
     }
   } }
 }`,
+  // A column rename whose NEW name is no live field of the aggregate.
+  "loom.rename-unknown-target": `${systemScope("")}
+migration "m" { Thing.name -> nothingLikeThis }`,
   // `all(…)` over an inline predicate rather than a criterion / retrieval
   // reference.
   "loom.repo-all-arg": `

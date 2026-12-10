@@ -442,7 +442,9 @@ migration "evolve" {
 ```
 
 The qualified form qualifies **both** sides (`Ctx.Name -> Name` reads as a
-column rename). The right side may be an aggregate, a workflow or a projection,
+column rename). A column rename's new name (`Task.title -> name`) must be a
+live field of the aggregate (`loom.rename-unknown-target`); the old name may be
+dead. The right side may be an aggregate, a workflow or a projection,
 declared in any file of the project; it is resolved on the merged model, and a
 bad one is a phase-⑦ error:
 

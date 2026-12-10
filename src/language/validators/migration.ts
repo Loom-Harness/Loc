@@ -182,6 +182,20 @@ function checkMigration(
       });
       continue;
     }
+    // The NEW name is the live column; the old name may be dead (the ledger
+    // outlives the rename), so only the target is checked.
+    if (
+      step.renamedTo !== undefined &&
+      owner &&
+      !owner.members.some((m) => isProperty(m) && m.name === step.renamedTo) &&
+      !declaringAncestor(owner, step.renamedTo)
+    ) {
+      accept("error", diagMessage("loom.rename-unknown-target", { field: step.renamedTo, agg }), {
+        node: step,
+        property: "renamedTo",
+        code: "loom.rename-unknown-target",
+      });
+    }
     const sourceKey = `${agg}.${step.field}`;
     const targetKey = `${agg}.${stepTo}`;
     if (seenSource.has(sourceKey)) {

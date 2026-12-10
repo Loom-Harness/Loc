@@ -25,6 +25,7 @@ export const anchors: Readonly<Record<string, string>> = {
     "../migrations.md#a-spent-block-says-so--loommigration-block-applied",
   "loom.migration-sql-placement": "../migrations.md#data-migrations-m-t23",
   "loom.migration-expr-invalid": "../migrations.md#data-migrations-m-t23",
+  "loom.rename-unknown-target": "../migrations.md#table-steps--renames-and-cross-context-moves",
   "loom.migration-step-unknown-context":
     "../migrations.md#table-steps--renames-and-cross-context-moves",
   "loom.migration-step-target-missing":

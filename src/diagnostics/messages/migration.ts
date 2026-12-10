@@ -48,6 +48,8 @@ export const messages = {
     `'${p.field}' is not a field of aggregate '${p.agg}' — a backfill targets a live field (it names the newly-added column).`,
   "loom.backfill-unknown-field#inherited": (p: { field: unknown; agg: unknown; base: unknown }) =>
     `'${p.field}' is inherited by '${p.agg}' from '${p.base}' — backfill it where it is declared: \`${p.base}.${p.field} = …\` fills it in every table that stores it.`,
+  "loom.rename-unknown-target": (p: { field: unknown; agg: unknown }) =>
+    `'${p.field}' is not a field of aggregate '${p.agg}' — a column rename's new name is a live field (the old name may be dead, the new one must exist).`,
   "loom.backfill-duplicate": (p: { key: unknown }) =>
     `Field '${p.key}' is backfilled more than once in this block — one backfill per column per block (ambiguous value).`,
 

@@ -154,10 +154,8 @@ export const ROWS_A: Record<string, SlotRow> = {
     free: "the OLD column of a rename step is absent from the model by design (the backfill form `Thing.x = expr` is checked by loom.backfill-unknown-field)",
   },
   "ColumnStep.renamedTo": {
-    gap: "#7154",
+    resolves: "loom.rename-unknown-target",
     fixture: fx(`${sys("")}\nmigration "m" { Thing.old -> ghost }`, "ghost"),
-    deferred: "`Thing.old -> ghost` renames onto a field the aggregate does not declare, no error",
-    reviewUntil: "2027-03-31",
   },
   "Component.externPath": {
     free: "the path of a hand-written module the user owns; a missing file fails the generated project's compile, not a name check",
