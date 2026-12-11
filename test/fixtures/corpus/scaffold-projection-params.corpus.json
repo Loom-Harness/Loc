@@ -1,0 +1,9 @@
+{
+  "title": "parameterised query-time projections read through `scaffoldHandlers` — a decimal / bool / date / enum / optional parameter is a field of the read's query record, checked like an operation input (ruling 947)",
+  "doc": "scaffold-macros",
+  "backends": ["node"],
+  "note": "the frozen backends do not render a scaffolded projection read",
+  "apiCaller": {
+    "unattributed": []
+  }
+}
