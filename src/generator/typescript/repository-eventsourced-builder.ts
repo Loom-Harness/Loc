@@ -180,6 +180,11 @@ export function buildEventSourcedRepositoryFile(
     `    return out;`,
     `  }`,
     "",
+    // The unbounded list read: every stream of this aggregate, folded.
+    `  async findAll(): Promise<${agg.name}[]> {`,
+    `    return this._loadAll();`,
+    `  }`,
+    "",
     `  async save(aggregate: ${agg.name}): Promise<void> {`,
     `    const pending = aggregate.pullEvents();`,
     ...(durable ? [`    let dispatchAfterCommit = pending;`] : []),

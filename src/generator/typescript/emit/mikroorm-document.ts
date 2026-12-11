@@ -268,6 +268,14 @@ export function renderMikroDocumentRepository(
     `    return rows.map((r) => ${fromDocOf("r")})${capX ? `.filter((x) => ${capX})` : ""};`,
     `  }`,
     "",
+    // The unbounded list read: every row, capability-filtered like the by-id reads.
+    `  async findAll(): Promise<${agg.name}[]> {`,
+    ...(principalBind && capX ? [principalBind] : []),
+    `    const em = this.em.fork({ keepTransactionContext: true });`,
+    `    const rows = await em.find(${row}, {}, { orderBy: { id: "ASC" } });`,
+    `    return rows.map((r) => ${fromDocOf("r")})${capX ? `.filter((x) => ${capX})` : ""};`,
+    `  }`,
+    "",
     versioned
       ? `  async save(aggregate: ${agg.name}, expectedVersion?: number): Promise<void> {`
       : `  async save(aggregate: ${agg.name}): Promise<void> {`,

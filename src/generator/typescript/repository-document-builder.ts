@@ -175,6 +175,13 @@ export function buildDocumentRepositoryFile(
     `    return rows.map((r) => ${fromDocOf("r")})${capX ? `.filter((x) => ${capX})` : ""};`,
     `  }`,
     "",
+    // The unbounded list read: every row, capability-filtered like the by-id reads.
+    `  async findAll(): Promise<${agg.name}[]> {`,
+    ...(principalBind && capX ? [principalBind] : []),
+    `    const rows = await this.db.select().from(schema.${tableName}).orderBy(${drizzleOrderBy(tableName)});`,
+    `    return rows.map((r) => ${fromDocOf("r")})${capX ? `.filter((x) => ${capX})` : ""};`,
+    `  }`,
+    "",
     // Versioned: the UPDATE is CAS-guarded on the expected version (from the
     // route's `If-Match`, falling back to the loaded version) and a 0-row
     // update is a lost race → `ConcurrencyError` (409).  Non-versioned keeps

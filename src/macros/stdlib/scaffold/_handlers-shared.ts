@@ -353,6 +353,18 @@ export function listReadTargets(
   );
 }
 
+/** The served concrete aggregates whose list read is not paged in SQL — an
+ *  event-log or document-shape one: its `List<Aggs>` handler answers every row
+ *  unpaged (`let r = <Repo>.all()  return r`, returning `<Agg>[]`). */
+export function unpagedListTargets(
+  ctx: BoundedContext,
+): readonly { readonly agg: Aggregate; readonly repo: Repository }[] {
+  const paged = new Set(listReadTargets(ctx).map(({ agg }) => agg));
+  return partitionAggregates(ctx).served.filter(
+    ({ agg }) => !paged.has(agg) && !agg.superType && !agg.isAbstract,
+  );
+}
+
 /** The record every permission-query handler answers: `CanResult { allowed:
  *  bool }`, so the wire is `{allowed}` on every backend. */
 export const CAN_RESULT = "CanResult";
