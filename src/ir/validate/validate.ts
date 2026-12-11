@@ -298,7 +298,6 @@ export function validateLoomModel(
     validateElixirInvariantCoverage(sys, diags);
     validateElixirOpSelfCallPosition(sys, diags);
     validateContextFilterSupport(sys, diags);
-    validateFilterBypassSupport(sys, diags);
     // F-005: dropping a TENANCY filter with `ignoring` is loud on its own
     // merits, in every `auth { enforcement: }` mode.
     validateTenancyFilterBypass(sys, diags);
@@ -425,8 +424,10 @@ export function validateLoomModel(
   }
   // Per-context checks apply uniformly whether the context is
   // bundled in a system's modules or sits at the top level.
-  for (const c of allContexts(loom)) {
+  const contexts = [...allContexts(loom)];
+  for (const c of contexts) {
     validateQueryableWheres(c, diags);
+    validateFilterBypassSupport(c, contexts, diags);
     validatePolicyReadGates(c, diags, systemOfContext.get(c));
     validateResourceReadGates(c, diags);
     validateProjectionGates(c, diags);

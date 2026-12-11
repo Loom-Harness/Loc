@@ -1059,6 +1059,11 @@ system S {
   } }
 }`,
   "loom.capability-host-invalid": uiWith("auditable"),
+  "loom.capability-shadowed-by-macro": `
+capability crudish { note: string }
+system S { subdomain M { context C {
+  aggregate Order with crudish { code: string }
+} } }`,
   // An OPTIONAL reference collection: the schema has no optional form of a
   // join-table set, and JPA crashed demanding an association for it.
   "loom.collection-field-unpersisted": `

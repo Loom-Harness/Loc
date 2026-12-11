@@ -193,16 +193,13 @@ export const ROWS_A: Record<string, SlotRow> = {
     fixture: fx(sys(`  i18n { source: "not a tag!" }`), "not a tag!"),
   },
   "IgnoringClause.bypass": {
-    gap: "#7136",
+    resolves: "loom.filter-bypass-unknown-capability",
     fixture: fx(
       softDeletableSource(
         `projection P { status: string  from Order as o ignoring ghost select status = o.status }`,
       ),
       "ghost",
     ),
-    deferred:
-      "`ignoring ghost` on a query-time projection of a system with no deployable is accepted with no error; the same clause on a workflow read raises loom.filter-bypass-unknown-capability",
-    reviewUntil: "2027-03-31",
   },
   "ImplementsDecl.cap": {
     resolves: "loom.unknown-capability",

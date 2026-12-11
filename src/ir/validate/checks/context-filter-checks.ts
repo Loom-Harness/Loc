@@ -233,57 +233,45 @@ function bypassTarget(
   return { agg: home.aggregates.find((a) => a.name === read.aggName), ctxName: home.name };
 }
 
-export function validateFilterBypassSupport(sys: SystemIR, diags: LoomDiagnostic[]): void {
-  const ctxByName = new Map<string, BoundedContextIR>();
-  for (const m of sys.subdomains) for (const c of m.contexts) ctxByName.set(c.name, c);
-  const contexts = [...ctxByName.values()];
-
-  for (const dep of sys.deployables) {
-    // Only backend deployables serve reads; a frontend (react/static/vue/…)
-    // owns no repository read path, so it can't bypass a filter.
-    if (!platformOwnsBackend(dep.platform)) continue;
-    for (const ctxName of dep.contextNames) {
-      const ctx = ctxByName.get(ctxName);
-      if (!ctx) continue;
-      for (const read of bypassReadsInContext(ctx, contexts)) {
-        const { agg, ctxName: aggCtxName } = bypassTarget(read, ctx);
-        const caps = new Set(agg?.capabilities ?? []);
-        const filterOrigins = new Set(
-          (agg?.contextFilterOrigins ?? []).filter((o): o is string => o != null),
-        );
-        // Per named capability: must be implemented AND contribute a filter.
-        //    `ignoring *` skips both checks (it's keyed on nothing specific).
-        for (const cap of read.bypassCaps ?? []) {
-          if (!caps.has(cap)) {
-            diags.push({
-              severity: "error",
-              code: "loom.filter-bypass-unknown-capability",
-              message: diagMessage("loom.filter-bypass-unknown-capability", {
-                site: capitalizeSite(read.site),
-                ctxName: aggCtxName,
-                aggName: read.aggName,
-                cap,
-              }),
-              source: `${sys.name}/${dep.name}`,
-              origin: dep.origin,
-            });
-            continue;
-          }
-          if (!filterOrigins.has(cap)) {
-            diags.push({
-              severity: "error",
-              code: "loom.filter-bypass-no-filter",
-              message: diagMessage("loom.filter-bypass-no-filter", {
-                site: capitalizeSite(read.site),
-                ctxName: aggCtxName,
-                aggName: read.aggName,
-                cap,
-              }),
-              source: `${sys.name}/${dep.name}`,
-              origin: dep.origin,
-            });
-          }
-        }
+/** The verdict needs only the read and its target aggregate, so it runs per
+ *  context whether or not a deployable hosts it: a wrong capability name is
+ *  wrong before anything generates the read. */
+export function validateFilterBypassSupport(
+  ctx: BoundedContextIR,
+  contexts: readonly BoundedContextIR[],
+  diags: LoomDiagnostic[],
+): void {
+  for (const read of bypassReadsInContext(ctx, contexts)) {
+    const { agg, ctxName: aggCtxName } = bypassTarget(read, ctx);
+    const caps = new Set(agg?.capabilities ?? []);
+    const filterOrigins = new Set(
+      (agg?.contextFilterOrigins ?? []).filter((o): o is string => o != null),
+    );
+    // Per named capability: must be implemented AND contribute a filter.
+    //    `ignoring *` skips both checks (it's keyed on nothing specific).
+    for (const cap of read.bypassCaps ?? []) {
+      const params = {
+        site: capitalizeSite(read.site),
+        ctxName: aggCtxName,
+        aggName: read.aggName,
+        cap,
+      };
+      if (!caps.has(cap)) {
+        diags.push({
+          severity: "error",
+          code: "loom.filter-bypass-unknown-capability",
+          message: diagMessage("loom.filter-bypass-unknown-capability", params),
+          source: ctx.name,
+          origin: ctx.origin,
+        });
+      } else if (!filterOrigins.has(cap)) {
+        diags.push({
+          severity: "error",
+          code: "loom.filter-bypass-no-filter",
+          message: diagMessage("loom.filter-bypass-no-filter", params),
+          source: ctx.name,
+          origin: ctx.origin,
+        });
       }
     }
   }

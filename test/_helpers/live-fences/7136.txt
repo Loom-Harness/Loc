@@ -1,1 +1,0 @@
-Projection `ignoring <name>` accepts an unknown or filterless capability with no diagnostic
