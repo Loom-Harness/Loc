@@ -33,6 +33,7 @@ import * as path from "node:path";
 import { fileURLToPath } from "node:url";
 import ts from "typescript";
 import { describe, it } from "vitest";
+import { expectReach } from "../_helpers/census-reach.js";
 import { buildGateLedger } from "../_helpers/gate-ledger.js";
 import { BACKENDS, type Backend } from "../fixtures/corpus/backends.js";
 import { corpusProjectDirs, generateCorpusCase } from "../fixtures/corpus/harness.js";
@@ -221,6 +222,9 @@ describe.skipIf(process.env.LOOM_STRING_REACH !== "1")("string-tier reach report
       .filter(([, rs]) => rs.every((r) => r.bucket === "behavioural"))
       .map(([f, rs]) => ({ file: f, asserts: rs.length }));
 
+    // DENOMINATOR FLOOR — a report that generated nothing reads as an empty drain.
+    expectReach("corpus cells generated", generated, 1000);
+    expectReach("string assertions classified", rows.length, 5000);
     fs.writeFileSync(
       OUT,
       JSON.stringify({ generated, total: rows.length, byTarget, wholeFile, rows }, null, 1),
