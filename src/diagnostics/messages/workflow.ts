@@ -1,4 +1,4 @@
-// The `workflow` family of the diagnostic-message catalog: workflows, reactors, timers, lifecycle hooks and effects.
+// The `workflow` family of the diagnostic-message catalog: workflows, timers, lifecycle hooks and effects.
 //
 // A code lives in the family that owns its first segment (`loom.<segment>-…`),
 // listed in `segments` below; `../messages.ts` merges every family into
@@ -9,14 +9,7 @@
 import { didYouMean, type MessageEntry } from "./_shared.js";
 
 /** The code first-segments this family owns. */
-export const segments = [
-  "workflow",
-  "reactor",
-  "command",
-  "async",
-  "missing",
-  "canonical",
-] as const;
+export const segments = ["workflow", "command", "async", "missing", "canonical"] as const;
 
 export const messages = {
   // ----------------------------------------------------------------------
@@ -151,20 +144,6 @@ export const messages = {
   // ----------------------------------------------------------------------
   // src/ir/validate/checks/sensitivity-checks.ts
   // ----------------------------------------------------------------------
-  // src/ir/validate/checks/reactor-principal-checks.ts (ruling D1)
-  "loom.reactor-gate-unsatisfiable": (p: {
-    reactor: unknown;
-    event: unknown;
-    where: unknown;
-    gate: unknown;
-  }) =>
-    `reactor '${p.reactor}' runs as the system principal (no request user: every claim is empty, ` +
-    `\`currentUser.isSystem\` is true), but ${p.where} is gated by \`requires ${p.gate}\`, which reads ` +
-    `\`currentUser\` and never admits the system principal — so every '${p.event}' this reactor ` +
-    `handles will be refused with 403.  If the reactor is allowed to do this, say so in the gate: ` +
-    `\`requires currentUser.isSystem || ${p.gate}\`; otherwise call an ungated operation, or move the ` +
-    `check onto the command that emits '${p.event}'.`,
-
   // --------------------------------------------------------------------
   // The BODY-WALKER GIVE-UP codes (M-T9.55).
   //
@@ -194,18 +173,6 @@ export const messages = {
   // ----------------------------------------------------------------------
   // src/ir/validate/checks/workflow-checks.ts
   // ----------------------------------------------------------------------
-  "loom.reactor-channel-ambiguous": (p: {
-    name: unknown;
-    label: unknown;
-    event: unknown;
-    length: unknown;
-    carriers: unknown;
-    carriers2: unknown;
-  }) =>
-    `workflow '${p.name}': ${p.label} subscribes to event '${p.event}', which is ` +
-    `carried by ${p.length} channels (${p.carriers}). In-process dispatch ` +
-    `records the first by declaration order ('${p.carriers2}') — carry '${p.event}' on a ` +
-    `single channel to keep routing unambiguous.`,
   "loom.workflow-name-collision": (p: { name: unknown; wfName: unknown; clash: unknown }) =>
     `context '${p.name}': workflow '${p.wfName}' collides with the ${p.clash} of the same name.`,
   "loom.workflow-gate-not-current-user#stateless": (p: { name: unknown }) =>
@@ -328,12 +295,6 @@ export const messages = {
   // forever.  A create-less workflow still emits an (empty) POST route that
   // logs `workflow_started` / `workflow_completed` and inserts no row, which is
   // why nothing downstream notices.
-  "loom.reactor-without-starter": (p: { name: unknown; reactors: unknown }) =>
-    `workflow '${p.name}' declares reactors (${p.reactors}) but no 'create' starter, so no ` +
-    `instance is ever created for them to route to: every inbound event logs 'event_unrouted' ` +
-    `and returns. Add a starter — an event-triggered 'create(e: <Event>) by <expr> { … }' for ` +
-    `the event that begins the saga, or a command-triggered 'create(…) { … }' that supplies ` +
-    `the correlation key.`,
   "loom.workflow-unknown-name": (p: { name: unknown; kind: unknown; exprName: unknown }) =>
     `workflow '${p.name}': ${p.kind} references unknown name '${p.exprName}'.`,
   "loom.workflow-unknown-name#projection-receiver": (p: {
@@ -511,6 +472,14 @@ export const messages = {
     handlers: unknown;
   }) =>
     `${p.owner}: \`send ${p.record}\` — ${p.handlers} all catch '${p.record}'.  A record is caught by exactly one handler; give each its own record.`,
+  "loom.workflow-send-handler#paged": (p: { owner: unknown; record: unknown; handler: unknown }) =>
+    `${p.owner}: \`send ${p.record}\` — handler '${p.handler}' answers a \`paged\` envelope, which a caller reads one page at a time; a workflow never sends a paged query.  Send a query whose handler returns the rows it needs (\`T[]\`), or a single value.`,
+  "loom.workflow-send-create-unsupported": (p: {
+    owner: unknown;
+    record: unknown;
+    workflow: unknown;
+  }) =>
+    `${p.owner}: \`send ${p.record}\` would start workflow '${p.workflow}' (its \`create\` catches '${p.record}'), and starting a workflow by \`send\` is not built yet.  Start '${p.workflow}' from an event it listens to (\`create(e: SomeEvent)\`), or move the work into a \`commandHandler\` that catches '${p.record}'.`,
   "loom.workflow-send-handler#no-result": (p: {
     owner: unknown;
     record: unknown;

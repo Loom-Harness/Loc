@@ -149,6 +149,17 @@ export const UNSUPPORTED_REGISTER: readonly UnsupportedEntry[] = [
     mission: "#7033",
   },
   {
+    code: "loom.workflow-send-create-unsupported",
+    kind: "gap",
+    site: "src/ir/validate/checks/workflow-send-checks.ts#checkSend",
+    what:
+      "a workflow `send` of a record whose one catcher is another workflow's `create` (ruling " +
+      "416): it starts that workflow and binds `create`'s result, else the instance id.  No " +
+      "backend has a dispatch entry for a workflow-create catcher, so each steps emitter threw",
+    mission: "#6774",
+    verified: true,
+  },
+  {
     code: "loom.workflow-send-outbox-unsupported",
     kind: "scope",
     site: "src/ir/validate/checks/workflow-send-checks.ts#checkDelivery",

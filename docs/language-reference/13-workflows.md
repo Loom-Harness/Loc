@@ -1121,7 +1121,7 @@ A full multi-backend `eventSourced` workflow lives in [`test/fixtures/corpus/eve
 
 ## `send` and `step`
 
-A workflow changes aggregates by **sending** a `command` record to the one handler that catches it, and reads through a `query` record the same way. `send Reserve { qty: n }` names a record of the workflow's own context; `send Billing.Charge { amount: n }` names one of another context. `let r = send Reserve { … }` binds the handler's declared result; a result that can be an error (`T or E`) is matched (`loom.workflow-send-result-unmatched`). A record that a workflow `create` catches starts that workflow, and binds `create`'s result, else the started instance's id (`<Workflow> id`).
+A workflow changes aggregates by **sending** a `command` record to the one handler that catches it, and reads through a `query` record the same way. `send Reserve { qty: n }` names a record of the workflow's own context; `send Billing.Charge { amount: n }` names one of another context. `let r = send Reserve { … }` binds the handler's declared result; a result that can be an error (`T or E`) is matched (`loom.workflow-send-result-unmatched`).
 
 `step <name> { … }` groups sends that commit together, in one transaction, at its closing brace. A send outside any step is a step of its own and commits alone. In a `transactional` workflow every step joins the body's one transaction instead.
 
@@ -1146,7 +1146,7 @@ workflow PlaceOrder {
 The rules the compiler checks (`D-WORKFLOW-STEPS`):
 
 - Only a workflow sends. A send or a step in a handler, an operation or any other body is `loom.workflow-send-placement`. Inside a workflow body a step or a send may sit anywhere a statement may: in an `if`, a loop or a match arm too. A step inside another step joins its transaction.
-- The record is a `command` or `query` of the named context, and the send sets its fields (`loom.workflow-send-record`). Exactly one declaration catches it, and `let r = send` needs that handler to declare a result (`loom.workflow-send-handler`).
+- The record is a `command` or `query` of the named context, and the send sets its fields (`loom.workflow-send-record`). Exactly one declaration catches it, and `let r = send` needs that handler to declare a result (`loom.workflow-send-handler`). A query whose handler answers a `paged` envelope is never sent (`loom.workflow-send-handler`). A record whose one catcher is a workflow `create` is refused (`loom.workflow-send-create-unsupported`).
 - A send runs now when the deployable hosts the record's context on the sending context's storage. A send never crosses deployables: another deployable is asked through its api (a `resource … kind: api` call, a [durable step](../resources.md#a-call-inside-a-workflow-is-a-durable-step)) or told through an event it listens to. A send to another deployable, or to another storage of the same one, is refused (`loom.workflow-send-outbox-unsupported`); inside a step or a `transactional` workflow, where it could not join the transaction, it is `loom.workflow-step-cross-storage`.
 - A sent command's `requires` is checked against the workflow's caller, or the system principal in a reaction.
 

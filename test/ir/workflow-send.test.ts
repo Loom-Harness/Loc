@@ -295,6 +295,35 @@ describe("validators", () => {
     expect(hit?.message).toContain("an event it listens to");
   });
 
+  it("refuses a send that would start a workflow, and a send of a paged query", async () => {
+    // Both records have no dispatch entry on any backend; before this refusal
+    // generation threw on a model that validated clean.
+    const src = model(
+      `          send StartChild { qty: qty }\n          send Page { n: qty }`,
+    ).replace(
+      "commandHandler ReleaseHandler(cmd: Release) { }",
+      [
+        "commandHandler ReleaseHandler(cmd: Release) { }",
+        "      command StartChild { qty: int }",
+        "      workflow Child { create(c: StartChild) { } }",
+        "      aggregate Item with crudish { n: int }",
+        "      repository Items for Item { }",
+        "      query Page { n: int }",
+        "      queryHandler PageHandler(q: Page): Item paged {",
+        "        let r = Items.all()",
+        "        return r",
+        "      }",
+      ].join("\n"),
+    );
+    const diags = validateLoomModel(enrichLoomModel(lowerModel((await parseString(src)).model)));
+    expect(
+      diags.filter((d) => d.code === "loom.workflow-send-create-unsupported").map((d) => d.message),
+    ).toEqual([expect.stringContaining("would start workflow 'Child'")]);
+    expect(
+      diags.filter((d) => d.code === "loom.workflow-send-handler").map((d) => d.message),
+    ).toEqual([expect.stringContaining("handler 'PageHandler' answers a `paged` envelope")]);
+  });
+
   it("refuses a send in a handler body and in an operation body", async () => {
     const src = model(LONE).replace(
       "commandHandler ReleaseHandler(cmd: Release) { }",

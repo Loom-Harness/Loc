@@ -715,10 +715,8 @@ export const CLASSIFICATIONS: Record<string, ThrowClassification> = {
     note: "Every `eventSourced` workflow must declare exactly one id-shaped state field (its event-stream key), with or without event consumers, so correlationField is always set and id-typed here.",
   },
   "src/generator/dotnet/workflow-steps-emit.ts#sendOf": {
-    deferred:
-      "A workflow `send` whose record's one catcher is a workflow `create` has no request type on .NET; no diagnostic refuses it yet.",
-    mission: "#6774",
-    reviewUntil: "2026-12-31",
+    guardedBy: ["loom.workflow-send-create-unsupported", "loom.workflow-send-handler"],
+    note: "A send record's one catcher is a commandHandler or a non-paged queryHandler, each with a dispatch entry: a workflow-create catcher is loom.workflow-send-create-unsupported, a paged handler is loom.workflow-send-handler (ruling 583).",
   },
   "src/generator/dotnet/workflow-steps-emit.ts#step": {
     invariant:
@@ -974,10 +972,8 @@ export const CLASSIFICATIONS: Record<string, ThrowClassification> = {
     note: "An op-call whose binding is not an own-context aggregate or whose op does not exist on it is an error (verified: an op-call on a foreign-context factory-let -> loom.workflow-unknown-binding).",
   },
   "src/generator/elixir/vanilla/workflow-execution-emit.ts#send": {
-    deferred:
-      "A workflow `send` whose record's one catcher is a workflow `create` or a `paged` handler has no bus entry on Elixir; no diagnostic refuses it yet.",
-    mission: "#6774",
-    reviewUntil: "2026-12-31",
+    guardedBy: ["loom.workflow-send-create-unsupported", "loom.workflow-send-handler"],
+    note: "A send record's one catcher is a commandHandler or a non-paged queryHandler, each with a dispatch entry: a workflow-create catcher is loom.workflow-send-create-unsupported, a paged handler is loom.workflow-send-handler (ruling 583).",
   },
   "src/generator/elixir/vanilla/workflow-execution-emit.ts#step": {
     invariant:
@@ -1257,10 +1253,8 @@ export const CLASSIFICATIONS: Record<string, ThrowClassification> = {
   },
 
   "src/generator/java/emit/workflow-steps.ts#sentOf": {
-    deferred:
-      "A workflow `send` whose record's one catcher is a workflow `create` or a `paged` handler has no request record on Java; no diagnostic refuses it yet.",
-    mission: "#6774",
-    reviewUntil: "2026-12-31",
+    guardedBy: ["loom.workflow-send-create-unsupported", "loom.workflow-send-handler"],
+    note: "A send record's one catcher is a commandHandler or a non-paged queryHandler, each with a dispatch entry: a workflow-create catcher is loom.workflow-send-create-unsupported, a paged handler is loom.workflow-send-handler (ruling 583).",
   },
   "src/generator/java/emit/workflow-steps.ts#step": {
     invariant:
@@ -1422,10 +1416,8 @@ export const CLASSIFICATIONS: Record<string, ThrowClassification> = {
     note: "The renderer covers APPLIER_STMT_KINDS (+ `expression`); validateApplierBodies refuses every other kind in a workflow applier.",
   },
   "src/generator/python/workflow-steps-emit.ts#sentOf": {
-    deferred:
-      "A workflow `send` whose record's one catcher is a workflow `create` or a `paged` handler has no request record on Python; no diagnostic refuses it yet.",
-    mission: "#6774",
-    reviewUntil: "2026-12-31",
+    guardedBy: ["loom.workflow-send-create-unsupported", "loom.workflow-send-handler"],
+    note: "A send record's one catcher is a commandHandler or a non-paged queryHandler, each with a dispatch entry: a workflow-create catcher is loom.workflow-send-create-unsupported, a paged handler is loom.workflow-send-handler (ruling 583).",
   },
   "src/generator/python/workflow-steps-emit.ts#step": {
     invariant:
@@ -1721,10 +1713,8 @@ export const CLASSIFICATIONS: Record<string, ThrowClassification> = {
   },
 
   "src/platform/hono/shared/workflow-steps-builder.ts#send": {
-    deferred:
-      "A workflow `send` whose record's one catcher is a workflow `create` or a paged handler has no `dispatch<Record>` entry on node; no diagnostic refuses it yet.",
-    mission: "#6774",
-    reviewUntil: "2026-12-31",
+    guardedBy: ["loom.workflow-send-create-unsupported", "loom.workflow-send-handler"],
+    note: "A send record's one catcher is a commandHandler or a non-paged queryHandler, each with a dispatch entry: a workflow-create catcher is loom.workflow-send-create-unsupported, a paged handler is loom.workflow-send-handler (ruling 583).",
   },
   "src/platform/hono/shared/workflow-steps-builder.ts#step": {
     invariant:

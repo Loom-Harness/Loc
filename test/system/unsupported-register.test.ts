@@ -501,8 +501,12 @@ const REGISTER_FILE = path.join(srcRoot, "diagnostics", "unsupported-register.ts
  *  a query-time projection on the reference backend through the reader its
  *  derived route calls; a frozen backend refuses an authored read as
  *  `loom.target-frozen-unsupported` and omits the reads a macro wrote.
+ *
+ *  23 -> 24: `loom.workflow-send-create-unsupported`.  A workflow `send` of a
+ *  record whose one catcher is another workflow's `create` (ruling 416) crashed
+ *  `generate` on every backend; it is refused instead.  Drains with #6774.
  */
-const MAX_OPEN_GAPS = 23;
+const MAX_OPEN_GAPS = 24;
 
 /** Exact count of `seam` rows.  Changes only for a reviewed reason: a gate
  *  deleted (down), a new target registered that turns a seam back into a live
