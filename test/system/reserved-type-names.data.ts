@@ -1120,5 +1120,4 @@ export interface ProofWaiver {
   readonly blockedBy: string;
 }
 
-export const PROOF_WAIVERS: Readonly<Record<string, ProofWaiver>> = {
-};
+export const PROOF_WAIVERS: Readonly<Record<string, ProofWaiver>> = {};
