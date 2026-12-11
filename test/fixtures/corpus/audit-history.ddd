@@ -103,8 +103,8 @@ system AuditHistorySystem {
         create(text: string) { text := text }
       }
       repository Memos for Memo { }
-      // LIFECYCLE-ONLY audit (PROMOTED from the `lifecycle-audit.test.ts`
-      // string copies, M-T9.42): nothing is audited aggregate-wide — only the
+      // LIFECYCLE-ONLY audit (the behavioural form of the per-backend
+      // audit pins): nothing is audited aggregate-wide — only the
       // `create` and the `destroy` — so this aggregate is the one whose
       // `audit_records` table and history route exist for its lifecycle alone.
       // The create entry carries every field as null → value; `pay` is NOT
