@@ -396,7 +396,7 @@ export const UNSUPPORTED_REGISTER: readonly UnsupportedEntry[] = [
       "`tenantOwned` event-sourced aggregate on node's mikroorm (`#tenant-owned-event-sourced`, #4686), " +
       "and a reference to a `tenantOwned` target persisted by a non-relational save " +
       "(`#reference-admission-unrealized`, #5565), and a save-time precondition on a " +
-      "`shape: document` aggregate (`#save-precondition-unrendered`, #6704)",
+      "`shape: document` aggregate (`#save-precondition-unrendered`)",
     mission: "#3592",
     verified: true,
   },

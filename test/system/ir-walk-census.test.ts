@@ -780,14 +780,6 @@ const WAIVERS: Record<string, Waiver> = {
     standing:
       "a single-spine peel of a hole expression (i18nFormat / string convert / `.display` / paren) that stops at the first non-wrapper kind; the kind-specific naming after the loop reads only member / ref / method-call and leaves every other kind nameless by design",
   },
-  // A traversal, not a peel: `default: return null` skips every kind it does not
-  // list (e.g. `i18nFormat`'s `inner`), so a gate-ineligible ref hidden under
-  // such a kind is not reported.
-  "src/ir/validate/checks/query-checks.ts#firstNonGateRef": {
-    deferred:
-      "a traversal ('first ref outside the gate's allowed set') whose `default: return null` does not descend every kind that has children; migrating onto `walkExprDeep` widens what the gate sees, which is a behaviour change to the validator and needs its own measurement of newly-refused models",
-    reviewUntil: "2026-12-31",
-  },
   // NOTE — the two BULK deferral buckets that stood here are GONE.
   //
   //   * `CLOSED_PREDICATE` (42 entries) — sites waived because the SHAPE of
@@ -903,7 +895,8 @@ const WAIVERS: Record<string, Waiver> = {
   "src/generator/elixir/vanilla/eventsourced-emit.ts#sortPath": {
     deferred:
       "PROVEN silent: `default: break` drops a self-`call` (the callee's events never reach the stream — `events = []`) and a `return` value in an event-sourced command on a `0 error(s)` model. The ES discipline refuses only assign/add/remove; a statement `match` is refused on elixir by `loom.elixir-match-stmt-unsupported`. Needs the runner to fold a callee's events, or a refusal",
-    reviewUntil: "2026-12-31",
+    reviewUntil: "2027-03-31",
+    blockedBy: "#7252",
   },
   // -- the CR1-f gate itself ------------------------------------------------
   // Deliberately NOT `never`-checked, and the reason is the point of the gate:

@@ -13,6 +13,7 @@ import type {
   SystemIR,
 } from "../../types/loom-ir.js";
 import { TENANT_OWNED_CAPABILITY } from "../../util/tenant-stance.js";
+import { walkExprDeep } from "../../util/walk.js";
 import type { LoomDiagnostic } from "./diagnostic.js";
 import {
   aggregateHasMember,
@@ -571,54 +572,11 @@ export function validateWorkflowInstanceReadGates(
  *  gate's `allowed` refKind set, or null when the expression touches only
  *  allowed refs / constants / operators. */
 export function firstNonGateRef(e: ExprIR, allowed: ReadonlySet<RefKind>): string | null {
-  if (e.kind === "ref") return allowed.has(e.refKind) ? null : e.name;
-  switch (e.kind) {
-    case "member":
-      return firstNonGateRef(e.receiver, allowed);
-    case "method-call":
-      return firstNonGateRef(e.receiver, allowed) ?? firstFromArgs(e.args, allowed);
-    case "call":
-      return firstFromArgs(e.args, allowed);
-    case "binary":
-      return firstNonGateRef(e.left, allowed) ?? firstNonGateRef(e.right, allowed);
-    case "ternary":
-      return (
-        firstNonGateRef(e.cond, allowed) ??
-        firstNonGateRef(e.then, allowed) ??
-        firstNonGateRef(e.otherwise, allowed)
-      );
-    case "unary":
-      return firstNonGateRef(e.operand, allowed);
-    case "paren":
-      return firstNonGateRef(e.inner, allowed);
-    case "convert":
-      return firstNonGateRef(e.value, allowed);
-    case "list":
-      return firstFromArgs(e.elements, allowed);
-    case "match":
-      return (
-        firstFromArgs(
-          e.arms.flatMap((a) => [a.cond, a.value]),
-          allowed,
-        ) ?? (e.otherwise ? firstNonGateRef(e.otherwise, allowed) : null)
-      );
-    case "lambda":
-      return e.body ? firstNonGateRef(e.body, allowed) : null;
-    case "new":
-    case "object":
-      return firstFromArgs(
-        e.fields.map((f) => f.value),
-        allowed,
-      );
-    default:
-      return null;
-  }
-}
-
-function firstFromArgs(args: ExprIR[], allowed: ReadonlySet<RefKind>): string | null {
-  for (const a of args) {
-    const r = firstNonGateRef(a, allowed);
-    if (r !== null) return r;
-  }
-  return null;
+  // Every reachable node, so a ref under any kind (an i18n format hole, a
+  // `.display`, a block lambda) is seen the same as one under a binary.
+  let found: string | null = null;
+  walkExprDeep(e, (n) => {
+    if (found === null && n.kind === "ref" && !allowed.has(n.refKind)) found = n.name;
+  });
+  return found;
 }
