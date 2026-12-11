@@ -12,8 +12,12 @@
 // FROZEN_OUTPUT_SHARDS files, each with its own lock, so the fast suite's
 // shards share the generation work and no two writers race on one lock.
 //
-// INPUTS.  `test/fixtures/frozen-output/*.ddd` — committed copies, never read
-// from the corpus, so editing a corpus fixture cannot trip the lock.  They were
+// INPUTS.  `test/fixtures/frozen-output/*.ddd.txt` — committed copies, never
+// read from the corpus, so editing a corpus fixture cannot trip the lock.  The
+// `.txt` suffix keeps them out of every census that sweeps the tracked `.ddd`
+// population: they duplicate sources those censuses already reach inline, and
+// a frozen target's output is this lock's business alone.  A lock key is the
+// name without the suffix.  They were
 // chosen from the corpus and from every source the frozen targets' generator
 // tests parsed, as the smallest set whose generation reaches every frozen-
 // emitter code block the whole pool reaches (V8 block coverage, greedy cover).
@@ -42,16 +46,16 @@ import { describe, expect, it } from "vitest";
 import { enrichLoomModel } from "../../src/ir/enrich/enrichments.js";
 import { lowerModel } from "../../src/ir/lower/lower.js";
 import { mountedUis } from "../../src/ir/validate/checks/ui-framework-checks.js";
-import { validateLoomModel } from "../../src/ir/validate/validate.js";
 import { backendPlatformNames, factsFor } from "../../src/platform/metadata.js";
 import { frameworkFacts } from "../../src/platform/target-facts.js";
-import { generateSystems, withHatchStubs } from "../../src/system/index.js";
 import { serviceSlug } from "../../src/util/service-slug.js";
 import { expectReach } from "./census-reach.js";
-import { extractErrors, parseString } from "./parse.js";
+import { generateSystemFiles } from "./generate.js";
+import { parseString } from "./parse.js";
 
 const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 const INPUT_DIR = path.join(REPO, "test/fixtures/frozen-output");
+const INPUT_SUFFIX = ".ddd.txt";
 const LOCK_DIR = path.join(REPO, "test/system/frozen-output");
 const UPDATE = process.env.LOOM_FROZEN_OUTPUT_UPDATE === "1";
 
@@ -90,17 +94,13 @@ function frozenDeployables(model: Parameters<typeof lowerModel>[0]): string[] {
 export async function frozenOutputHash(
   source: string,
 ): Promise<{ hash: string; files: number } | { error: string }> {
-  const { model, doc } = await parseString(source);
-  const syntax = doc.parseResult.parserErrors.length;
-  const ast = extractErrors(doc.diagnostics ?? []);
-  if (syntax || ast.length)
-    return { error: `does not parse or validate: ${syntax ? "syntax" : ast[0]}` };
-  const ir = validateLoomModel(enrichLoomModel(lowerModel(model))).filter(
-    (d) => d.severity === "error",
-  );
-  if (ir.length)
-    return { error: `fails IR validation: ${ir[0]?.code ?? "?"} ${ir[0]?.message ?? ""}` };
-  const files = withHatchStubs(generateSystems(model));
+  let files: Map<string, string>;
+  try {
+    files = await generateSystemFiles(source);
+  } catch (e) {
+    return { error: String((e as Error).message).split("\n")[0] ?? "does not generate" };
+  }
+  const { model } = await parseString(source);
   const dirs = frozenDeployables(model);
   const hash = createHash("sha256");
   let n = 0;
@@ -123,7 +123,9 @@ export function frozenOutputLockShard(shard: number): void {
     const lock = JSON.parse(fs.readFileSync(lockPath(shard), "utf8")) as Record<string, string>;
     const inputs = fs
       .readdirSync(INPUT_DIR)
-      .filter((f) => f.endsWith(".ddd") && shardOf(f) === shard)
+      .filter((f) => f.endsWith(INPUT_SUFFIX))
+      .map((f) => f.slice(0, -".txt".length))
+      .filter((f) => shardOf(f) === shard)
       .sort();
 
     it("every input of this shard is locked, and every lock entry has its input", () => {
@@ -138,7 +140,7 @@ export function frozenOutputLockShard(shard: number): void {
       const next: Record<string, string> = {};
       let files = 0;
       for (const f of inputs) {
-        const r = await frozenOutputHash(fs.readFileSync(path.join(INPUT_DIR, f), "utf8"));
+        const r = await frozenOutputHash(fs.readFileSync(path.join(INPUT_DIR, `${f}.txt`), "utf8"));
         if ("error" in r) {
           broken.push(`  ${f}: ${r.error}`);
           continue;
