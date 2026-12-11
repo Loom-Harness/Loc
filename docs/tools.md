@@ -41,7 +41,7 @@ ddd migrate rebase <file.ddd>                     # after a merge leaves two hea
 ddd diff <file.ddd> [--baseline <old.ddd> | --git <ref>] [--json]  # classify changes as compatible / breaking-for-clients / breaking-for-data; exit 1 on breaking
 ddd verify <file.ddd> --results <results.json>    # join test results onto the requirements graph
 ddd verify <file.ddd> --from-vitest <report.json> # …the same, straight from `vitest run --reporter=json`
-ddd verify <file.ddd> --from-vitest unit.json --from-vitest e2e.json --from-playwright ui.json  # every flag repeatable — one per runner report
+ddd verify <file.ddd> --from-vitest unit.json --from-vitest e2e.json --from-playwright ui.json --from-conform gate.json  # every flag repeatable — one per runner report
 ddd conform <file.ddd> --config <harness.json> [--suite <dir>] [--json <out>] [--expect-fail <file>]  # the conformance gate: judge a server in any stack against the model (conformance.md)
 ddd snapshot <file.ddd> [-o <dir>]                # capture provenance rule snapshots into provenance/ beside the .ddd
 ddd emit-frontend-contract <file.ddd> [--system <name>]  # the Frontend Contract (resolved UI + exposed wire surface) as JSON on stdout

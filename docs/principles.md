@@ -49,11 +49,11 @@ A model that is wrong, unsafe or ambiguous is refused with an error. A warning i
 
 ## 6. Fail closed; only an explicit share widens
 
-Access is denied unless something grants it. An absent claim grants nothing. Row rules only narrow, inside the tenant. Reaching rows outside one's own org takes an explicit share or a rule whose condition names that reach and is anchored on stored data, and the compiler proves a share record from the rule itself.
+Access is denied unless something grants it. An absent claim grants nothing. Row rules only narrow, inside the tenant. Reaching rows outside one's own org takes an explicit share record or the registry rung, and the compiler proves a share record from the rule itself.
 
 ```ddd
 policy {
-  allow on Category as c where exists CategoryShare as s where s.category == c.id && s.grantee == currentUser.tenantId
+  allow on Category as c where exists CategoryShare as s where s.category == c.id && s.grantee == organizationContext.org
 }
 ```
 
@@ -81,7 +81,7 @@ Every Loom model lives in this repository, so a removal or rename rewrites every
 Built-in aggregates such as `DeadLetter` and built-in types such as `ParseError` and `Currency` are ambient and opaque: they have no source an author can see or `unfold`, and the stdlib reference documents them. Access to them goes through the same rules as any aggregate, default-deny included.
 
 ```text
-policy { write DeadLetter requires currentUser.role == ops }
+policy { write DeadLetter requires currentUser.permissions.contains("ops") }
 ```
 
 ## 11. A context belongs to one deployable; deployables meet at the api and at events

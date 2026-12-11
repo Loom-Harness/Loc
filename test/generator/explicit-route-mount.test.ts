@@ -206,11 +206,10 @@ describe("D-EXPLICIT-ROUTE-WINS — an explicit route owns its slot; the derived
     // an unreachable `do_match` and a `--warnings-as-errors` build failure.
     for (const action of [":show", ":create", ":delete", ":cancel"])
       expect(apiBlock).not.toContain(`OrderController, ${action}\n`);
-    // The permission query is routed on the explicit side; only the list read
-    // stays derived.
+    // The permission query and the list read are routed on the explicit side.
     expect(apiBlock).toContain('get "/orders/:id/can_cancel", SalesApiRoutesController,');
     expect(apiBlock).not.toContain("OrderController, :can_cancel");
-    expect(apiBlock).toContain('get "/orders", OrderController, :index');
+    expect(apiBlock).not.toContain('get "/orders", OrderController, :index');
   });
 
   it("dotnet mounts the explicit templates under /api and drops the derived actions", async () => {
@@ -222,10 +221,11 @@ describe("D-EXPLICIT-ROUTE-WINS — an explicit route owns its slot; the derived
     expect(derived).not.toContain('[HttpGet("{id}")]');
     expect(derived).not.toContain("[HttpDelete");
     expect(derived).not.toContain("[HttpPost");
-    // The permission query is explicit; the list read stays derived.
+    // The permission query and the list read are explicit.
     expect(explicit).toContain('[HttpGet("/api/orders/{id}/can_cancel")]');
+    expect(explicit).toContain('[HttpGet("/api/orders")]');
     expect(derived).not.toContain("can_cancel");
-    expect(derived).toContain("[HttpGet]");
+    expect(derived).not.toContain("[HttpGet]");
   });
 
   it("java maps the explicit routes under /api and drops the derived mappings", async () => {
@@ -247,7 +247,7 @@ describe("D-EXPLICIT-ROUTE-WINS — an explicit route owns its slot; the derived
     for (const id of ["getOrderById", "createOrder", "destroyOrder", "cancelOrder"])
       expect(nodeDerived).not.toContain(`operationId: "${id}"`);
     expect(nodeDerived).not.toContain('operationId: "can_cancelOrder"');
-    expect(nodeDerived).toContain('operationId: "allOrder"');
+    expect(nodeDerived).not.toContain('operationId: "allOrder"');
 
     const py = await generateSystemFiles(SCAFFOLD_SRC("python"));
     const pyDerived = dotnetFile(py, "http/order_routes.py")!;

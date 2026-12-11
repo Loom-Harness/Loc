@@ -4,6 +4,7 @@ import type { Command } from "commander";
 import type { TestOutcome } from "../../ir/types/loom-ir.js";
 import { validateLoomModel } from "../../ir/validate/validate.js";
 import { serviceSlug } from "../../system/index.js";
+import { joinConform, readConformReport } from "../../verify/conform.js";
 import {
   describeMissingCause,
   type LabelledReport,
@@ -65,6 +66,7 @@ interface VerifyOptions {
   results: string[];
   fromVitest: string[];
   fromPlaywright: string[];
+  fromConform: string[];
   out?: string;
   requireAll?: boolean;
   min?: string;
@@ -216,11 +218,32 @@ async function runVerify(
   const serviceSlugs = loom.systems.flatMap((s) => s.deployables.map((d) => serviceSlug(d.name)));
   const execTests = loom.traceability!.execTests;
 
-  const verification = computeVerification(
-    loom.traceability!,
-    loom.requirements.map((r) => r.id),
-    outcomes,
-    { serviceSlugs },
+  // The conformance reports (`ddd conform --json`): promise verdicts, and the
+  // requirements whose entitled elements a failing probe names.
+  let probes: ReturnType<typeof readConformReport> | undefined;
+  for (const p of options.fromConform) {
+    if (!fs.existsSync(p)) {
+      console.error(`Results file not found: ${p} (--from-conform)`);
+      process.exit(2);
+    }
+    try {
+      probes = [...(probes ?? []), ...readConformReport(JSON.parse(fs.readFileSync(p, "utf8")))];
+    } catch (err) {
+      console.error(
+        `Could not parse conformance report ${p}: ${err instanceof Error ? err.message : String(err)}`,
+      );
+      process.exit(2);
+    }
+  }
+  const verification = joinConform(
+    loom,
+    computeVerification(
+      loom.traceability!,
+      loom.requirements.map((r) => r.id),
+      outcomes,
+      { serviceSlugs },
+    ),
+    probes,
   );
   const attribution = attributeResults(loom.traceability!, outcomes, { serviceSlugs });
 
@@ -269,11 +292,14 @@ async function runVerify(
     `(${s.failing} failing, ${s.unverified} unverified, ${s.untested} untested)` +
     (evidence.length > 0 ? ` — ${evidence.join(", ")}.` : ".") +
     fromReports;
+  const promiseLine = promiseSummary(verification);
   if (options.json) {
     console.error(summaryLine);
+    if (promiseLine) console.error(promiseLine);
     console.log(renderVerificationJson(verification));
   } else {
     console.log(summaryLine);
+    if (promiseLine) console.log(promiseLine);
   }
 
   // Gate.
@@ -289,6 +315,25 @@ async function runVerify(
   // covers).
   let failed = s.failing > 0;
   let reason = failed ? `${s.failing} requirement(s) failing` : "";
+  const brokenPromises = Object.entries(verification.promises ?? {}).filter(
+    ([, p]) => p.verdict === "FAILING",
+  );
+  if (brokenPromises.length > 0) {
+    failed = true;
+    reason = `promise(s) broken: ${brokenPromises.map(([id]) => id).join(", ")}`;
+  }
+  // A used promise with no conformance report is missing evidence, like a
+  // declared test with no result.  Unproved promises never fail the gate.
+  const unreported = Object.entries(verification.promises ?? {}).filter(
+    ([, p]) => p.verdict === "UNTESTED",
+  );
+  if (probes === undefined && unreported.length > 0 && !options.allowMissing) {
+    failed = true;
+    reason =
+      `${unreported.length} promise(s) used by the model have no conformance report ` +
+      `(${unreported.map(([id]) => id).join(", ")}); pass --from-conform <gate.json> ` +
+      `(from \`ddd conform --json\`) or --allow-missing`;
+  }
   if (missing.refs.length > 0 && !options.allowMissing) {
     failed = true;
     const sample = missing.refs
@@ -318,6 +363,15 @@ async function runVerify(
   }
 }
 
+/** `Promises: 3 verified, 1 failing, 4 unproved.` — empty when every promise the
+ *  model uses is unproved, so a model with no proved promise reads as before. */
+function promiseSummary(v: { promises?: Record<string, { verdict: string }> }): string {
+  const all = Object.values(v.promises ?? {});
+  if (all.every((p) => p.verdict === "UNPROVED")) return "";
+  const n = (verdict: string): number => all.filter((p) => p.verdict === verdict).length;
+  return `Promises: ${n("VERIFIED")} verified, ${n("FAILING")} failing, ${n("UNTESTED")} untested, ${n("UNPROVED")} unproved.`;
+}
+
 /** Registers `ddd verify` on the CLI program. */
 export function registerVerifyCommand(program: Command): void {
   program
@@ -344,6 +398,12 @@ export function registerVerifyCommand(program: Command): void {
       [],
     )
     .option(
+      "--from-conform <file>",
+      "read a `ddd conform --json` report: promise verdicts, and the requirements a failing probe covers (repeatable)",
+      collectRepeated,
+      [],
+    )
+    .option(
       "--out <dir>",
       "directory for verification.{json,md,mmd} (default: verification/ beside the .ddd)",
     )
@@ -363,7 +423,7 @@ export function registerVerifyCommand(program: Command): void {
         ...options.fromVitest.map((p) => ({ flag: "--from-vitest" as const, path: p })),
         ...options.fromPlaywright.map((p) => ({ flag: "--from-playwright" as const, path: p })),
       ];
-      if (inputs.length === 0) {
+      if (inputs.length === 0 && options.fromConform.length === 0) {
         console.error(
           "ddd verify needs test results: pass --results <file> (Loom's " +
             "{ version, results: [...] } document), --from-vitest <file> " +
