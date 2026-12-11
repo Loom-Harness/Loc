@@ -250,17 +250,16 @@ export function validateFilterBypassSupport(
     // Per named capability: must be implemented AND contribute a filter.
     //    `ignoring *` skips both checks (it's keyed on nothing specific).
     for (const cap of read.bypassCaps ?? []) {
-      const params = {
-        site: capitalizeSite(read.site),
-        ctxName: aggCtxName,
-        aggName: read.aggName,
-        cap,
-      };
       if (!caps.has(cap)) {
         diags.push({
           severity: "error",
           code: "loom.filter-bypass-unknown-capability",
-          message: diagMessage("loom.filter-bypass-unknown-capability", params),
+          message: diagMessage("loom.filter-bypass-unknown-capability", {
+            site: capitalizeSite(read.site),
+            ctxName: aggCtxName,
+            aggName: read.aggName,
+            cap,
+          }),
           source: ctx.name,
           origin: ctx.origin,
         });
@@ -268,7 +267,12 @@ export function validateFilterBypassSupport(
         diags.push({
           severity: "error",
           code: "loom.filter-bypass-no-filter",
-          message: diagMessage("loom.filter-bypass-no-filter", params),
+          message: diagMessage("loom.filter-bypass-no-filter", {
+            site: capitalizeSite(read.site),
+            ctxName: aggCtxName,
+            aggName: read.aggName,
+            cap,
+          }),
           source: ctx.name,
           origin: ctx.origin,
         });
