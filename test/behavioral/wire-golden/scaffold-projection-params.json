@@ -539,6 +539,15 @@
     },
     {
       "seq": 39,
+      "method": "GET",
+      "path": "/api/auth/me",
+      "status": 200,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 40,
       "method": "POST",
       "path": "/api/runs/{id}/update",
       "status": 404,

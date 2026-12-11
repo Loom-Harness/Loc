@@ -6,6 +6,8 @@
 // aggregating the whole table by `Get<P>`.  The same model written with
 // `api … from` is corpus `projection-params`.
 system ScaffoldProjectionParamsSys {
+  user { id: string }
+
   subdomain Matching {
     context Ranking with scaffoldHandlers {
       aggregate Run with crudish {
@@ -71,6 +73,7 @@ system ScaffoldProjectionParamsSys {
     dataSources: [runsState]
     serves: RankingApi
     port: 4000
+    auth: required
   }
 
   test e2e "declared params filter every arm, and are checked like inputs" against d {

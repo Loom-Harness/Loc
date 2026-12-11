@@ -1,9 +1,55 @@
 {
   "title": "parameterised query-time projections read through `scaffoldHandlers` — a decimal / bool / date / enum / optional parameter is a field of the read's query record, checked like an operation input (ruling 947)",
   "doc": "scaffold-macros",
-  "backends": ["node"],
+  "backends": [
+    "node"
+  ],
   "note": "the frozen backends do not render a scaffolded projection read",
   "apiCaller": {
     "unattributed": []
+  },
+  "behavioural": {
+    "xfail": {
+      "dotnet": {
+        "issue": "#7243",
+        "expect": "fail",
+        "tests": {
+          "declared params filter every arm, and are checked like inputs": "Error: GET http://localhost:4000/api/"
+        },
+        "reason": "a frozen backend renders no scaffolded projection read: the e2e's handler calls reach no route"
+      },
+      "dapper": {
+        "issue": "#7243",
+        "expect": "fail",
+        "tests": {
+          "declared params filter every arm, and are checked like inputs": "Error: GET http://localhost:4000/api/"
+        },
+        "reason": "a frozen backend renders no scaffolded projection read: the e2e's handler calls reach no route"
+      },
+      "java": {
+        "issue": "#7243",
+        "expect": "fail",
+        "tests": {
+          "declared params filter every arm, and are checked like inputs": "Error: GET http://localhost:4000/api/"
+        },
+        "reason": "a frozen backend renders no scaffolded projection read: the e2e's handler calls reach no route"
+      },
+      "python": {
+        "issue": "#7243",
+        "expect": "fail",
+        "tests": {
+          "declared params filter every arm, and are checked like inputs": "Error: GET http://localhost:4000/api/"
+        },
+        "reason": "a frozen backend renders no scaffolded projection read: the e2e's handler calls reach no route"
+      },
+      "elixir": {
+        "issue": "#7243",
+        "expect": "fail",
+        "tests": {
+          "declared params filter every arm, and are checked like inputs": "Error: GET http://localhost:4000/api/"
+        },
+        "reason": "a frozen backend renders no scaffolded projection read: the e2e's handler calls reach no route"
+      }
+    }
   }
 }

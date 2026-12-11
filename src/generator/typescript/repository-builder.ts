@@ -135,8 +135,15 @@ export function buildRepositoryFile(
   // (DEBT-01).  Unlike a per-find `currentUser` use, no method signature changes.
   const partNames = agg.parts.map((p) => p.name);
   const domainImports = [agg.name, ...partNames].join(", ");
-  const valueObjectsUsed = collectValueObjects(agg, ctx);
-  const enumsUsed = collectEnums(agg, ctx);
+  // A find's parameter types are spelled in its method signature, so an enum
+  // or value object only a parameter names (an authored find's, or a
+  // parameterised projection's synthesised one) is imported too.
+  const projectionFinds: FindIR[] = synthProjectionFinds(agg.name, ctx);
+  const findParamTypes = [...(repo?.finds ?? []), ...projectionFinds].flatMap((f) =>
+    f.params.map((q) => q.type),
+  );
+  const valueObjectsUsed = collectValueObjects(agg, ctx, findParamTypes);
+  const enumsUsed = collectEnums(agg, ctx, findParamTypes);
   const voOrEnumImports = [...valueObjectsUsed, ...enumsUsed];
   // Query-time projections (read-path-architecture.md rev.13) sourced from this
   // aggregate synthesise a parameterless-find repository read —
@@ -144,7 +151,6 @@ export function buildRepositoryFile(
   // rows the projection route then follows (`join`) + projects (`select`).
   // Shared with the MikroORM + document builders (`projection-finds.ts`), which
   // must emit the same method names for the same routes.
-  const projectionFinds: FindIR[] = synthProjectionFinds(agg.name, ctx);
   // Individual methods, hoisted so the same strings feed BOTH the class body
   // AND the derived repository PORT (audit S7 — the concrete `implements` a
   // domain-side `<Agg>RepositoryPort`; the members are extracted from these
