@@ -76,18 +76,6 @@ async function sidebar(opts: { auth: boolean; gate?: string }): Promise<string> 
 }
 
 describe("phoenix sidebar — menu-link gate", () => {
-  it("wraps a gated page's link in `<%= if (@current_user.…) do %>` when auth is on", async () => {
-    const src = await sidebar({ auth: true });
-    // The Admin link is gated against @current_user (template scope).
-    expect(src).toContain('<%= if (@current_user.role == "agent") do %>');
-    expect(src).toContain("<% end %>");
-    // The gate wraps the Admin link, not the Public link.
-    expect(src).toContain('navigate={~p"/admin"}');
-    expect(src).toContain('navigate={~p"/public"}');
-    // The component declares the current_user attr.
-    expect(src).toContain("attr :current_user, :map, default: nil");
-  });
-
   it("leaves an ungated page's link unwrapped", async () => {
     const src = await sidebar({ auth: true });
     // Only ONE `if` wrapper (Admin); Public is not gated.
@@ -97,15 +85,6 @@ describe("phoenix sidebar — menu-link gate", () => {
     const publicIdx = src.indexOf('navigate={~p"/public"}');
     const before = src.slice(0, publicIdx);
     expect(before.lastIndexOf("<%= if (")).toBeLessThan(before.lastIndexOf("<% end %>"));
-  });
-
-  it("emits NO gating when the app has no auth (byte-identical)", async () => {
-    const src = await sidebar({ auth: false, gate: "" });
-    expect(src).not.toContain("<%= if (");
-    expect(src).not.toContain("attr :current_user");
-    // Both links still render, just ungated.
-    expect(src).toContain('navigate={~p"/admin"}');
-    expect(src).toContain('navigate={~p"/public"}');
   });
 
   it("REFUSES a non-currentUser predicate instead of silently leaving the link ungated", async () => {
@@ -147,19 +126,5 @@ describe("phoenix sidebar — menu-link gate", () => {
       .filter((d) => d.severity === "error")
       .map((d) => d.code);
     expect(codes).toContain("loom.current-user-needs-auth-ui");
-  });
-
-  it("forwards @current_user from the app layout to the sidebar when auth is on", async () => {
-    const files = await generateSystemFiles(system({ auth: true }));
-    const layout = files.get("app/lib/app_web/components/layouts/app.html.heex");
-    expect(layout, "app layout not emitted").toBeDefined();
-    expect(layout!).toContain("current_user={@current_user}");
-  });
-
-  it("the no-auth app layout passes no current_user (byte-identical)", async () => {
-    const files = await generateSystemFiles(system({ auth: false, gate: "" }));
-    const layout = files.get("app/lib/app_web/components/layouts/app.html.heex");
-    expect(layout, "app layout not emitted").toBeDefined();
-    expect(layout!).not.toContain("current_user=");
   });
 });

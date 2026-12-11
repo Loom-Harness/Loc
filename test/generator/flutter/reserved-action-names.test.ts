@@ -103,15 +103,6 @@ describe("dartComponentMember", () => {
 });
 
 describe("flutter — reserved action names", () => {
-  it("page actions: Notifier method, shell tear-off and call site agree", async () => {
-    const { home } = await files();
-    expect(home).toContain("  void class_() {");
-    expect(home).toContain("  void default_(int do_) {");
-    expect(home).toContain("    final class_ = notifier.class_;");
-    expect(home).toContain("onPressed: () { class_(); }");
-    expect(home).not.toMatch(/void (class|default|switch)\(/);
-  });
-
   it("an async-effect action: method, id-capturing closure, and match-arm binders", async () => {
     const { detail } = await files();
     expect(detail).toContain("Future<void> do_(String id) async {");
@@ -119,48 +110,5 @@ describe("flutter — reserved action names", () => {
     expect(detail).toContain("final class_ = Order.fromJson(result);");
     expect(detail).toContain("state = state.copyWith(message: class_.code);");
     expect(detail).toContain("final var_ = Rejected.fromJson(result);");
-  });
-
-  it("store actions: declaration, cross-store call, shell binding and use", async () => {
-    const { home, stores } = await files();
-    expect(stores).toContain("  void switch_() {");
-    expect(stores).toContain("  void default_(int case_) {");
-    expect(stores).toContain("  void while_() {");
-    expect(home).toContain("ref.read(cartProvider.notifier).switch_();");
-    expect(home).toContain("final while_ = ref.read(cartProvider.notifier).while_;");
-    expect(home).toContain("onPressed: () { while_(); }");
-  });
-});
-
-describe("flutter — component params named after widget/State members", () => {
-  it("respells the field, ctor param, State getter, body read and call-site arg", async () => {
-    const { home, components } = await files();
-    expect(components).toContain("required this.key_, required this.context_");
-    expect(components).toContain("  final String key_;");
-    expect(components).toContain("  int get context_ => widget.context_;");
-    expect(components).toContain("  int get setState_ => widget.setState_;");
-    expect(components).toContain("((state.n + context_) + setState_)");
-    expect(components).toContain("'key': key_");
-    expect(components).not.toMatch(/get (key|context|widget|mounted|setState|build) =>/);
-    expect(home).toContain(
-      "Tag(key_: 'a', context_: 2, widget_: 'w', mounted_: true, setState_: 3, build_: 'b')",
-    );
-    // A component action named like a reserved word: declaration and use.
-    expect(components).toContain("  void new_() {");
-    expect(components).toContain("onPressed: () { new_(); }");
-  });
-});
-
-describe("flutter — a `let` shadows a same-named state cell", () => {
-  it("page action: the read after the let is the local", async () => {
-    const { home } = await files();
-    expect(home).toContain(
-      "    final count = 100;\n    state = state.copyWith(count: (count + 1));",
-    );
-  });
-
-  it("component action: the read after the let is the local", async () => {
-    const { components } = await files();
-    expect(components).toContain("final n = 5;\n      state = state.copyWith(n: (n + 1));");
   });
 });

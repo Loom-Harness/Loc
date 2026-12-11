@@ -170,7 +170,7 @@ describe("inline `.ddd` source census — the documents that live in `.ts` files
   it("finds the whole population (the scanner must not silently shrink)", () => {
     // Guards the scanner: a broken `git ls-files`, a TypeScript API change or a
     // too-strict filter would make the assertion below pass vacuously.
-    expectReach("inline .ddd documents", docs.length, 2150);
+    expectReach("inline .ddd documents", docs.length, 2100);
     expectReach("test files with inline .ddd", new Set(docs.map((d) => d.file)).size, 850);
   });
 

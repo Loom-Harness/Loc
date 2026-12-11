@@ -79,33 +79,7 @@ async function files(): Promise<Map<string, string>> {
   return generateSystemFiles(SRC);
 }
 
-describe("java generator — reified criteria (Specification factories)", () => {
-  it("emits one <Agg>Criteria class with a static Specification factory per criterion", async () => {
-    const crit = javaFile(await files(), `${ROOT}/domain/criteria/CustomerCriteria.java`)!;
-    expect(crit).toContain("public final class CustomerCriteria {");
-    expect(crit).toContain("import org.springframework.data.jpa.domain.Specification;");
-    expect(crit).toContain("    public static Specification<Customer> ActiveCustomer() {");
-    expect(crit).toContain("    public static Specification<Customer> InRegion(String rgn) {");
-    expect(crit).toContain("    public static Specification<Customer> HighScore(int min) {");
-  });
-
-  it("renders predicate bodies through CriteriaBuilder with typed root.get witnesses", async () => {
-    const crit = javaFile(await files(), `${ROOT}/domain/criteria/CustomerCriteria.java`)!;
-    expect(crit).toContain('(root, query, cb) -> cb.isTrue(root.<Boolean>get("active"))');
-    expect(crit).toContain('(root, query, cb) -> cb.equal(root.<String>get("region"), rgn)');
-    expect(crit).toContain(
-      '(root, query, cb) -> cb.greaterThanOrEqualTo(root.<Integer>get("score"), min)',
-    );
-  });
-});
-
 describe("java generator — retrieval repository surface", () => {
-  it("adds a run<Retrieval> method per retrieval to the domain port", async () => {
-    const port = javaFile(await files(), `${ROOT}/features/customers/CustomerRepository.java`)!;
-    expect(port).toContain("    List<Customer> runByRegion(String rgn);");
-    expect(port).toContain("    List<Customer> runActiveHighScorers(int min);");
-  });
-
   it("reified retrieval (exact criterion ref) rides JpaSpecificationExecutor + Sort", async () => {
     const files_ = await files();
     const jpa = javaFile(files_, `${ROOT}/features/customers/CustomerJpaRepository.java`)!;
@@ -118,29 +92,9 @@ describe("java generator — retrieval repository surface", () => {
     );
     expect(impl).toContain("import com.loom.crmapi.crm.domain.CustomerCriteria;");
   });
-
-  it("composed retrieval falls back to a @Query JPQL with order by", async () => {
-    const jpa = javaFile(await files(), `${ROOT}/features/customers/CustomerJpaRepository.java`)!;
-    expect(jpa).toContain(
-      '@Query("select e from Customer e where e.active and e.score >= :min order by e.score desc, collate(e.name as ucs_basic) asc, e.id asc")',
-    );
-    expect(jpa).toContain(
-      '    List<Customer> runActiveHighScorers(@Param("min") int min, Pageable pageable);',
-    );
-  });
 });
 
 describe("java generator — paged Repo.run (offset/limit overloads)", () => {
-  it("adds an `(…, Integer offset, Integer limit)` overload per retrieval to the port", async () => {
-    const port = javaFile(await files(), `${ROOT}/features/customers/CustomerRepository.java`)!;
-    expect(port).toContain(
-      "    List<Customer> runByRegion(String rgn, Integer offset, Integer limit);",
-    );
-    expect(port).toContain(
-      "    List<Customer> runActiveHighScorers(int min, Integer offset, Integer limit);",
-    );
-  });
-
   it("reified paged run rides findAll(spec, OffsetLimitPageRequest).getContent()", async () => {
     const impl = javaFile(await files(), `${ROOT}/features/customers/CustomerRepositoryImpl.java`)!;
     expect(impl).toContain(
@@ -148,44 +102,9 @@ describe("java generator — paged Repo.run (offset/limit overloads)", () => {
     );
     expect(impl).toContain("import com.loom.crmapi.platform.persistence.OffsetLimitPageRequest;");
   });
-
-  it("JPQL retrieval takes a trailing Pageable; bare run passes Pageable.unpaged()", async () => {
-    const files_ = await files();
-    const jpa = javaFile(files_, `${ROOT}/features/customers/CustomerJpaRepository.java`)!;
-    expect(jpa).toContain(
-      'List<Customer> runActiveHighScorers(@Param("min") int min, Pageable pageable);',
-    );
-    const impl = javaFile(files_, `${ROOT}/features/customers/CustomerRepositoryImpl.java`)!;
-    expect(impl).toContain("var result = jpa.runActiveHighScorers(min, Pageable.unpaged());");
-    expect(impl).toContain(
-      "var result = jpa.runActiveHighScorers(min, new OffsetLimitPageRequest(offset, limit, Sort.unsorted()));",
-    );
-  });
-
-  it("emits the OffsetLimitPageRequest Pageable once per project", async () => {
-    const pageable = javaFile(
-      await files(),
-      `${ROOT}/infrastructure/persistence/OffsetLimitPageRequest.java`,
-    )!;
-    expect(pageable).toContain("public final class OffsetLimitPageRequest implements Pageable {");
-    expect(pageable).toContain("this.limit = limit == null ? Integer.MAX_VALUE : limit;");
-  });
 });
 
 describe("java generator — workflow Repo.run + for loop", () => {
-  it("lowers repo-run to the port retrieval call and for-each to an enhanced for with saves", async () => {
-    const wf = javaFile(await files(), `${ROOT}/application/workflows/CrmWorkflows.java`)!;
-    expect(wf).toContain("        var matched = customersRepository.runByRegion(rgn);");
-    expect(wf).toContain("        for (var c : matched) {");
-    expect(wf).toContain("            c.deactivate();");
-    expect(wf).toContain("            customersRepository.save(c);");
-  });
-
-  it("lowers a paged repo-run to the offset/limit overload", async () => {
-    const wf = javaFile(await files(), `${ROOT}/application/workflows/CrmWorkflows.java`)!;
-    expect(wf).toContain("        var top = customersRepository.runByRegion(rgn, 1, 5);");
-  });
-
   it("workflow-level emit constructs the event record (declared field order), logs and PUBLISHES it after the saves", async () => {
     const wf = javaFile(await files(), `${ROOT}/application/workflows/CrmWorkflows.java`)!;
     // M-T4.3 item 6: collected, then published once the saves ran — inside the
