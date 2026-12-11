@@ -986,6 +986,11 @@ function emitRouteHandler(
           // drains its lineage where the binding is in scope, as a derived
           // operation route's save does.
           handle,
+          undefined,
+          false,
+          undefined,
+          undefined,
+          handle,
         ),
       ),
     ),

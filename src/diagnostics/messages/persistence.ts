@@ -240,11 +240,6 @@ export const messages = {
     "of a create, public operation or destroy, or an operation 'when'). A 'precondition', a " +
     "private operation, a derived or a page is evaluated where no repository is in scope; move " +
     "the test into one of those positions.",
-  "loom.exists-outside-query#guarded-call": (p: { op: unknown; source: unknown }) =>
-    `${p.source}: calls '${p.op}', whose 'requires' or 'when' gate reads a repository through ` +
-    "'exists'. That gate is evaluated by the operation's own HTTP handler — the aggregate method " +
-    "has no repository — so a call from another body would run the operation ungated. Call it " +
-    "through its route, or restate the gate on this body without 'exists'.",
   "loom.exists-outside-query#projection": (p: { aggregate: unknown; source: unknown }) =>
     `${p.source}: 'exists ${p.aggregate} as … where …' is not supported in a projection 'where' — ` +
     "a projection query has its own renderers, which have no EXISTS arm. Filter the source rows " +

@@ -1,0 +1,68 @@
+// `scaffoldHandlers` carries an operation whose `requires` reads a repository
+// through `exists`: the handler's call evaluates the gate through the
+// quantified aggregate's repository, so `POST /racks/{id}/relabel` answers 403
+// while a seal holds the rack's category and 204 once none does.  A workflow
+// body that calls the same operation is gated alike.
+system ScaffoldExistsGatedOp {
+  user { id: guid  role: string }
+  subdomain Core {
+    context Shop with scaffoldHandlers {
+      aggregate Category with crudish {
+        name: string
+      }
+      repository Categories for Category
+      aggregate Seal with crudish {
+        category: Category id
+      }
+      repository Seals for Seal
+      aggregate Rack {
+        label: string
+        category: Category id
+        create(label: string, category: Category id) {}
+        operation relabel(to: string) {
+          requires !exists Seal as z where z.category == this.category
+          label := to
+        }
+      }
+      repository Racks for Rack
+
+      workflow Relabeler {
+        create(rack: Rack id, to: string) {
+          let r = Racks.get(rack)
+          r.relabel(to)
+        }
+      }
+    }
+  }
+  api ShopApi with scaffoldApi(of: Core)
+  storage primary { type: postgres }
+  resource shopState { for: Shop, kind: state, use: primary }
+  deployable d {
+    platform: __PLATFORM__
+    contexts: [Shop]
+    dataSources: [shopState]
+    serves: ShopApi
+    port: 4000
+    auth: required
+  }
+
+  test e2e "an exists-gated operation is gated by the handler that calls it" against d {
+    let tools = api.categories.create({ name: "Tools" })
+    api.shop.createRack({ label: "A", category: tools.id })
+    let rack = api.racks.all().items.first()
+
+    api.shop.relabelRack({ id: rack.id, to: "B" })
+    expect(api.shop.getRackById({ id: rack.id }).label).toBe("B")
+
+    let seal = api.seals.create({ category: tools.id })
+    expect(api.shop.relabelRack({ id: rack.id, to: "C" })).toThrow(403)
+    expect(api.relabeler.run({ rack: rack.id, to: "D" })).toThrow(403)
+    expect(api.shop.getRackById({ id: rack.id }).label).toBe("B")
+
+    api.seals.destroy(seal.id)
+    api.shop.relabelRack({ id: rack.id, to: "C" })
+    expect(api.shop.getRackById({ id: rack.id }).label).toBe("C")
+    api.relabeler.run({ rack: rack.id, to: "E" })
+    expect(api.shop.getRackById({ id: rack.id }).label).toBe("E")
+  }
+}

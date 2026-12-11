@@ -1,0 +1,8 @@
+{
+  "title": "`scaffoldHandlers` carries an `exists`-gated operation: the handler's call evaluates the gate through the quantified repository",
+  "doc": "scaffold-macros",
+  "backends": [
+    "node"
+  ],
+  "note": "the frozen backends refuse it with `loom.target-frozen-unsupported` (`call:guardedOp@body`)"
+}
