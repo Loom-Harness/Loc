@@ -220,8 +220,8 @@ export function buildWorkflowsApiModule(
     // the form can open that record.
     lines.push(
       wf.resultSegment
-        ? `      return String(await api.post(\`/workflows/${snake(wf.name)}\`, input));`
-        : `      await api.post(\`/workflows/${snake(wf.name)}\`, input);`,
+        ? `      return String(await api.post(\`${wf.runPath ?? `/workflows/${snake(wf.name)}`}\`, input));`
+        : `      await api.post(\`${wf.runPath ?? `/workflows/${snake(wf.name)}`}\`, input);`,
     );
     lines.push(`    },`);
     lines.push(`  });`);

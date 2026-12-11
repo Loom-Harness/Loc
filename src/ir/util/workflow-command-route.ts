@@ -14,6 +14,7 @@
 // platform-neutral, browser-safe.
 // -------------------------------------------------------------------------
 
+import { snake } from "../../util/naming.js";
 import { routeSegmentFor } from "../../util/storage-names.js";
 import {
   type CreateIR,
@@ -31,6 +32,16 @@ import { type EntryResult, entryResult } from "./entry-result.js";
  *  imports THIS module (so it cannot be imported back without a cycle). */
 function routedCreate(wf: WorkflowIR): CreateIR | undefined {
   return wf.creates.find((c) => c.name === null && c.triggerKind === "command") ?? wf.creates[0];
+}
+
+/** `/workflows/<w>[/<name>]` — the command route's path below the api base.  A
+ *  start served by a NAMED create (`create raise(…)`) is routed under its name,
+ *  so the path says which entry it runs; the unnamed start keeps the workflow's
+ *  own path.  Every reader of the run path takes it from here. */
+export function workflowRunPath(wf: WorkflowIR): string {
+  const c = routedCreate(wf);
+  const named = c?.name && c.triggerKind === "command" ? `/${snake(c.name)}` : "";
+  return `/workflows/${snake(wf.name)}${named}`;
 }
 
 /** True when the workflow has an HTTP command surface (a POST route) — the

@@ -118,9 +118,11 @@ function bindings(ctx: CommandBusContext): HandlerBinding[] {
   return out;
 }
 
-/** `Start<W>` — the implicit record a positional workflow `create` catches. */
-export function startRecordName(workflow: string): string {
-  return `Start${upperFirst(workflow)}`;
+/** The implicit record a positional workflow `create` catches: `Start<W>` for
+ *  the unnamed one, `<Name><W>` for `create <name>(…)` (`create raise(…)` on
+ *  `Escalation` → `RaiseEscalation`). */
+export function startRecordName(workflow: string, createName: string | null = null): string {
+  return `${upperFirst(createName ?? "start")}${upperFirst(workflow)}`;
 }
 
 /** The implicit `Start<W>` record of each workflow whose primary (unnamed,
@@ -134,11 +136,14 @@ export function implicitStartRecords(ctx: CommandBusContext): readonly {
 }[] {
   const out: { workflow: WorkflowIR; create: CreateIR; record: PayloadIR }[] = [];
   for (const workflow of ctx.workflows as readonly WorkflowIR[]) {
-    const create = (workflow.creates as readonly CreateIR[]).find(
-      (c) => c.name === null && c.triggerKind === "command",
-    );
+    // The create the command route serves: the unnamed command create, else
+    // the first create when it is a named command create.
+    const creates = workflow.creates as readonly CreateIR[];
+    const create =
+      creates.find((c) => c.name === null && c.triggerKind === "command") ??
+      (creates[0]?.name != null && creates[0].triggerKind === "command" ? creates[0] : undefined);
     if (!create || soleRecordParam(create.params, "command") !== undefined) continue;
-    const name = startRecordName(workflow.name);
+    const name = startRecordName(workflow.name, create.name);
     if ((ctx.payloads ?? []).some((p) => p.name === name)) continue;
     const fields: FieldIR[] = create.params.map((p) => ({
       name: p.name,
@@ -162,8 +167,8 @@ export function sentRecord(ctx: CommandBusContext, name: string): PayloadIR | un
 }
 
 /** `/workflows/<w>` — a workflow's command route path, below the api base. */
-export function workflowCommandPath(workflow: string): string {
-  return `/workflows/${snake(workflow)}`;
+export function workflowCommandPath(workflow: string, createName: string | null = null): string {
+  return `/workflows/${snake(workflow)}${createName === null ? "" : `/${snake(createName)}`}`;
 }
 
 /** Every declaration that catches `record`, in declaration order: command

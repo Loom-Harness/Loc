@@ -12,5 +12,49 @@
       "api.fulfillment.instances (no such aggregate)",
       "api.fulfillment.run (no such aggregate)"
     ]
+  },
+  "behavioural": {
+    "xfail": {
+      "dotnet": {
+        "issue": "#7245",
+        "expect": "fail",
+        "tests": {
+          "the command create persists a saga row and the reactor folds it": "POST [^ ]*/api/workflows/escalation/raise → 404"
+        },
+        "reason": "a frozen backend serves a named workflow create at /workflows/<w>, the reference pair at /workflows/<w>/<name> (ruling 1006)"
+      },
+      "dapper": {
+        "issue": "#7245",
+        "expect": "fail",
+        "tests": {
+          "the command create persists a saga row and the reactor folds it": "POST [^ ]*/api/workflows/escalation/raise → 404"
+        },
+        "reason": "a frozen backend serves a named workflow create at /workflows/<w>, the reference pair at /workflows/<w>/<name> (ruling 1006)"
+      },
+      "java": {
+        "issue": "#7245",
+        "expect": "fail",
+        "tests": {
+          "the command create persists a saga row and the reactor folds it": "POST [^ ]*/api/workflows/escalation/raise → 404"
+        },
+        "reason": "a frozen backend serves a named workflow create at /workflows/<w>, the reference pair at /workflows/<w>/<name> (ruling 1006)"
+      },
+      "python": {
+        "issue": "#7245",
+        "expect": "fail",
+        "tests": {
+          "the command create persists a saga row and the reactor folds it": "POST [^ ]*/api/workflows/escalation/raise → 404"
+        },
+        "reason": "a frozen backend serves a named workflow create at /workflows/<w>, the reference pair at /workflows/<w>/<name> (ruling 1006)"
+      },
+      "elixir": {
+        "issue": "#7245",
+        "expect": "fail",
+        "tests": {
+          "the command create persists a saga row and the reactor folds it": "POST [^ ]*/api/workflows/escalation/raise → 404"
+        },
+        "reason": "a frozen backend serves a named workflow create at /workflows/<w>, the reference pair at /workflows/<w>/<name> (ruling 1006)"
+      }
+    }
   }
 }

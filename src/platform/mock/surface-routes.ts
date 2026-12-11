@@ -58,7 +58,11 @@ import { projectionReadShape } from "../../ir/util/projection-read.js";
 import { enumPool, valueObjectPool } from "../../ir/util/reachable-types.js";
 import { routedParamBindings, routedParamSource } from "../../ir/util/routed-handler.js";
 import { reasonPhrase, wireStatus } from "../../ir/util/wire-policy.js";
-import { commandCreateResult, emitsCommandRoute } from "../../ir/util/workflow-command-route.js";
+import {
+  commandCreateResult,
+  emitsCommandRoute,
+  workflowRunPath,
+} from "../../ir/util/workflow-command-route.js";
 import { lines } from "../../util/code-builder.js";
 import { lowerFirst, snake, upperFirst } from "../../util/naming.js";
 import {
@@ -510,7 +514,7 @@ export function buildMockWorkflowsFile(ctx: EnrichedBoundedContextIR): MockRoute
         "  app.openapi(",
         "    createRoute({",
         '      method: "post",',
-        `      path: "/${snake(wf.name)}",`,
+        `      path: "${workflowRunPath(wf).slice("/workflows".length)}",`,
         '      tags: ["workflows"],',
         `      operationId: "${camelId(opWorkflow(wf.name))}",`,
         "      request: {",
