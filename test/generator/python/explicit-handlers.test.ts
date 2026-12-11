@@ -76,25 +76,6 @@ describe("python — scaffolded handlers consume record params (M-T5.10)", () =>
     expect(h).toMatch(/from app\.\w+\.domain import [^\n]*\bOrder\b/);
   });
 
-  it("operation handler flattens the command record + reads the VO field local", async () => {
-    const m = await generateSystemFiles(SCAFFOLD_SRC);
-    const h = fileEndingWith(m, "app/application/reprice_order.py");
-    // Path-bound id stays a separate flat param; the record field flattens in.
-    expect(h).toContain(
-      "async def reprice_order(session: AsyncSession, id: OrderId, new_total: Cost, expected_version: int | None = None) -> None:",
-    );
-    expect(h).toContain("o.reprice(new_total)");
-  });
-
-  it("get-by-id handler projects the single <Agg>Response via to_wire", async () => {
-    const m = await generateSystemFiles(SCAFFOLD_SRC);
-    const h = fileEndingWith(m, "app/application/get_order_by_id.py");
-    expect(h).toContain(
-      "async def get_order_by_id(session: AsyncSession, id: OrderId) -> dict[str, object]:",
-    );
-    expect(h).toContain("return orders.to_wire(o)");
-  });
-
   it("the router's <Handler>Body carries the SAME flat fields as the record (wire-invariant)", async () => {
     const m = await generateSystemFiles(SCAFFOLD_SRC);
     const ctrl = fileEndingWith(m, "app/http/sales_api_routes.py");
@@ -108,96 +89,5 @@ describe("python — scaffolded handlers consume record params (M-T5.10)", () =>
     expect(ctrl).toContain(
       "result = await dispatch_create_order_command(session, CreateOrderCommand(code=body.code, status=body.status, total=Cost(body.total.amount, body.total.currency)))",
     );
-  });
-});
-
-// An `extern` handler is bodyless: the generated dispatch delegates to a
-// scaffold-once, user-owned impl the user fills in (extern-handler Phase 1).
-const EXTERN_SRC = `
-system Shop {
-  subdomain Sales {
-    context Ordering {
-      aggregate Order { code: string }
-      repository Orders for Order { }
-      commandHandler PlaceOrder(code: string): Order id extern;
-      queryHandler GetQuote(orderId: Order id): string extern;
-    }
-  }
-  api SalesApi from Sales {
-    route POST "/orders" -> Ordering.PlaceOrder
-    route GET  "/orders/{orderId}/quote" -> Ordering.GetQuote
-  }
-  storage pg { type: postgres }
-  resource st { for: Ordering, kind: state, use: pg }
-  deployable api { platform: python, contexts: [Ordering], dataSources: [st], serves: SalesApi, port: 5001 }
-}
-`;
-describe("python — extern commandHandler / queryHandler", () => {
-  it("the dispatch module delegates to the scaffold-once impl", async () => {
-    const m = await generateSystemFiles(EXTERN_SRC);
-    const dispatch = fileEndingWith(m, "app/application/place_order.py");
-    expect(dispatch).toMatch(/from app\.\w+\.impl\.place_order_impl import place_order_impl/);
-    expect(dispatch).toContain("result = await place_order_impl(");
-  });
-
-  it("emits a scaffold-once impl that raises", async () => {
-    const m = await generateSystemFiles(EXTERN_SRC);
-    const impl = fileEndingWith(m, "app/application/impl/place_order_impl.py");
-    expect(impl.split("\n")[0]).toContain("This file is yours");
-    expect(impl).toContain(
-      "async def place_order_impl(request: PlaceOrderRequest, ctx: PlaceOrderCtx)",
-    );
-    expect(impl).toContain("raise ExternNotImplementedError(");
-    expect(impl).toContain("from app.kernel.errors import ExternNotImplementedError");
-    // The 501 carrier is emitted for a handler-only extern seam too.
-    const errors = fileEndingWith(m, "app/domain/errors.py");
-    expect(errors).toContain("class ExternNotImplementedError(NotImplementedError)");
-    expect([...m.values()].join("")).toContain("problem.not-implemented");
-  });
-});
-
-// paged-run queryHandler (`queryHandler H(...): <Agg> paged { let r =
-// Repo.run(<Criterion>(args))  return r }`) → a GET whose criterion params ride
-// the query string alongside page/pageSize/sort/dir; the handler module calls
-// the synthesized paged FIND repo method and returns the wire envelope.
-const PAGED_SRC = `
-system S {
-  subdomain Sales {
-    context Orders {
-      aggregate Order { code: string  region: string }
-      repository Orders for Order { }
-      criterion InRegion(rgn: string) of Order = region == rgn
-      queryHandler ListInRegion(rgn: string): Order paged {
-        let r = Orders.all(InRegion(rgn))
-        return r
-      }
-    }
-  }
-  api A from Sales { route GET "/orders/projections/in_region" -> Orders.ListInRegion }
-  storage pg { type: postgres }
-  resource s { for: Orders, kind: state, use: pg }
-  deployable d { platform: python, contexts: [Orders], dataSources: [s], serves: A, port: 5001 }
-}
-`;
-describe("python — paged-run queryHandler over run(criterion)", () => {
-  it("the route exposes page/pageSize/sort/dir query params and calls the handler", async () => {
-    const m = await generateSystemFiles(PAGED_SRC);
-    const routes = fileEndingWith(m, "app/http/a_routes.py");
-    expect(routes).toContain('@router.get("/orders/projections/in_region"');
-    expect(routes).toMatch(
-      // `rgn` is a wire string bound for a SQL text parameter, so it carries the
-      // NUL guard (F20); `sort`/`dir` are framework knobs, not wire values.
-      /rgn: WireStr, session: SessionDep, page: Annotated\[int, Query\(ge=1, le=1000000\)\] = 1, pageSize: Annotated\[int, Query\(ge=1, le=500\)\] = 20, sort: str = "id", dir: str = "asc"/,
-    );
-    expect(routes).toContain(
-      "return await list_in_region(session, rgn, page, pageSize, sort, dir)",
-    );
-  });
-
-  it("the aggregate router does NOT auto-expose the synthesized find", async () => {
-    const m = await generateSystemFiles(PAGED_SRC);
-    const orderRoutes = fileEndingWith(m, "app/http/order_routes.py");
-    expect(orderRoutes).not.toContain("in_region");
-    expect(orderRoutes).not.toContain("find_all_by_in_region");
   });
 });

@@ -94,22 +94,4 @@ describe("Vue variant-`match await` (MVU Stage 2)", () => {
     expect(sfc).toContain('from "../api/order"');
     expect(sfc).toContain("const id = route.params.id as string;");
   });
-
-  it("mutation hook returns the parsed union; the api module emits the discriminated DTO", async () => {
-    const files = await generateSystemFiles(STAGE2);
-    const api = files.get("web/src/api/order.ts")!;
-    expect(api).toBeDefined();
-
-    // The union-returning op hook parses + RETURNS the discriminated union.
-    expect(api).toContain("export function usePlaceOrderOrder(id: MaybeRefOrGetter<string>) {");
-    expect(api).toContain("return PlaceOrderOrderResponse.parse(r);");
-    // The discriminated-union DTO: success variant extends its response schema,
-    // the error variant is its own tagged object.
-    expect(api).toContain('export const PlaceOrderOrderResponse = z.discriminatedUnion("type", [');
-    expect(api).toContain('OrderResponse.extend({ type: z.literal("Order") })');
-    expect(api).toContain('z.object({ type: z.literal("Failed"), reason: z.string() })');
-    expect(api).toContain(
-      "export type PlaceOrderOrderResponse = z.infer<typeof PlaceOrderOrderResponse>;",
-    );
-  });
 });

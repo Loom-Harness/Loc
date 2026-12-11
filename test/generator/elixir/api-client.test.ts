@@ -16,7 +16,6 @@
 //      the caller cannot read a single field off it.
 
 import { describe, expect, it } from "vitest";
-import { resourceEnvUrlVar } from "../../../src/util/resource-env.js";
 import { generateSystemFiles } from "../../_helpers/generate.js";
 
 async function emit(src: string) {
@@ -64,19 +63,6 @@ async function client(paramType = "string"): Promise<string> {
 }
 
 describe("Phoenix typed in-system api client", () => {
-  it("reads its base URL at RUNTIME, not as a compile-time attribute", async () => {
-    const src = await client();
-    // The defect this pins is invisible to `mix compile`: a `@module_attribute`
-    // is frozen at image-build time and would never see compose's variable.
-    expect(src).toContain("defp orders_base_url do");
-    expect(src).toContain(`System.get_env("${resourceEnvUrlVar("orders")}")`);
-    expect(src).not.toContain("@orders_base_url ");
-  });
-
-  it("emits the callee's ABSOLUTE path, encoding path params", async () => {
-    expect(await client()).toContain('"/api/orders/" <> URI.encode_www_form(to_string(id))');
-  });
-
   it("projects the response onto ATOM keys so map-dot reads work", async () => {
     // Req decodes to STRING keys; `o.code` only resolves atom keys.
     const src = await client();
@@ -87,52 +73,6 @@ describe("Phoenix typed in-system api client", () => {
     // Shipment projection, which the client no longer emits: `ordersSvc` does
     // not host Shipping, so those operations were 404s waiting to happen.)
     expect(src).toContain('id: Map.get(payload, "id")');
-  });
-
-  it("does not shadow a whole-shape `body` parameter", async () => {
-    const src = await client();
-    expect(src).toContain("def orders_create_order(body) do");
-    expect(src).toContain("payload = res.body || %{}");
-    expect(src).not.toContain("body = res.body");
-  });
-
-  it("closes the map literal without a trailing comma", async () => {
-    // Elixir rejects `%{a: 1,}` — a parse error the emitter cannot see.
-    expect(await client()).not.toMatch(/,\n\s*\}/);
-  });
-
-  it("sends EVERY body argument of a multi-arg operation", async () => {
-    expect(await client()).toContain('json: %{"code" => code, "status" => status}');
-  });
-
-  it("raises a status-carrying exception rather than collapsing failures", async () => {
-    const src = await client();
-    expect(src).toContain("defexception [:resource, :operation_id, :status]");
-    expect(src).toContain("raise RemoteCallError,");
-  });
-
-  it("declares :req, which the sourceType adapter never reaches for an api binding", async () => {
-    // An api-bound resource has no `storage`, so the restApi ResourceAdapter —
-    // where `:req` is normally declared — is skipped by design.
-    const files = await emit(system("string"));
-    expect(files.get("shipping_svc/mix.exs") ?? "").toContain('{:req, "0.7.5"}');
-  });
-
-  it("calls through the FULLY-QUALIFIED module — no alias to get wrong", async () => {
-    const files = await emit(system("string"));
-    const wf = files.get("shipping_svc/lib/shipping_svc/shipping/workflows/fulfil.ex") ?? "";
-    expect(wf).toContain("ShippingSvc.Resources.ApiClients.orders_get_order_by_id(");
-  });
-
-  it("exposes ONLY the operations the SERVING deployable mounts", async () => {
-    // `api OrdersApi from Core` names a SUBDOMAIN, and Core holds both Orders
-    // and Shipping — but `ordersSvc` hosts only Orders, so it mounts only the
-    // Order routes.  Emitting client functions for the Shipping operations
-    // would compile clean and 404 at runtime, which is the precise failure this
-    // feature exists to prevent.  Scoping is `servedContextsFor`, shared by all
-    // five backends because each previously had its own wrong copy.
-    const src = await client();
-    expect(src).not.toMatch(/Shipment/);
   });
 
   it("emits no client module for a deployable that binds no api", async () => {

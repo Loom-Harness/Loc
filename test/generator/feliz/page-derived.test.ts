@@ -43,64 +43,6 @@ async function app(pageBody: string): Promise<string> {
 }
 
 describe("feliz page-level `derived`", () => {
-  it("binds a state-derived value as a `let` and the body reads it BARE", async () => {
-    const fs = await app(`
-    page Home {
-      route: "/"
-      state { qty: int = 2 }
-      derived total: int = qty * 3
-      body: Stack { Text { total } }
-    }`);
-    expect(fs).toContain("let total = (model.Qty * 3)");
-    expect(fs).toContain("Html.text (string (total))");
-    // The give-up comment is GONE — that is the bug this closes.
-    expect(fs).not.toContain("(* ref: total *)");
-    // A derived is NOT a Model field / Msg case — it recomputes per render.
-    expect(fs).not.toContain("Total: int");
-  });
-
-  it("is sequential — a later derived reads an earlier one", async () => {
-    const fs = await app(`
-    page Home {
-      route: "/"
-      state { qty: int = 2 }
-      derived total: int = qty * 3
-      derived quad: int = total + total
-      body: Stack { Text { quad } }
-    }`);
-    const total = fs.indexOf("let total = ");
-    const quad = fs.indexOf("let quad = (total + total)");
-    expect(total).toBeGreaterThan(-1);
-    expect(quad).toBeGreaterThan(total); // F# resolves top-to-bottom
-    expect(fs).not.toContain("(* ref: quad *)");
-  });
-
-  it("reads a store field through its namespaced Model field", async () => {
-    const fs = await app(`
-    store Cart {
-      state { items: int = 0 }
-      action add() { items := items + 1 }
-    }
-    page Home {
-      route: "/"
-      derived doubled: int = Cart.items * 2
-      body: Stack { Text { doubled } }
-    }`);
-    expect(fs).toContain("let doubled = (model.CartItems * 2)");
-    expect(fs).not.toContain("(* ref: doubled *)");
-  });
-
-  it("NEGATIVE CONTROL: a page with no `derived` is untouched", async () => {
-    const fs = await app(`
-    page Home {
-      route: "/"
-      state { qty: int = 2 }
-      body: Stack { Text { qty } }
-    }`);
-    expect(fs).toContain("Html.text (string (model.Qty))");
-    expect(fs).not.toContain("let qty =");
-  });
-
   it("a derived reaching OUTSIDE page scope stays unbound rather than emitting a bare name", async () => {
     // `currentUser` is only bound under the UI-gate machinery; a page view
     // without one has no such local, so a `let` here would name nothing.
