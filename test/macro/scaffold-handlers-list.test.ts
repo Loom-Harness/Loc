@@ -1,8 +1,8 @@
 // `scaffoldHandlers` writes a `List<Aggs>` paged query handler for every
 // served single-table relational aggregate — the list read a hand-written
 // handler spells `let r = <Repo>.all()  return r` — and none for an aggregate
-// whose list read is not paged in SQL.  `scaffoldApi` does not route it: the
-// derived `GET /<aggs>` still serves the list.
+// whose list read is not paged in SQL.  `scaffoldApi` routes it at
+// `GET /<aggs>`, the path the derived list read served.
 
 import { AstUtils } from "langium";
 import { describe, expect, it } from "vitest";
@@ -42,9 +42,13 @@ describe("scaffoldHandlers — the List<Aggs> paged handler", () => {
     expect(printStructural(lists[0]!)).toContain("let r = Orders.all()");
   });
 
-  it("is not routed by scaffoldApi", async () => {
+  it("is routed by scaffoldApi at GET /<aggs>, for the relational aggregate only", async () => {
     const { model } = await parseString(SRC, { validate: false });
     const api = [...AstUtils.streamAllContents(model)].find(isApi)!;
-    expect(api.routes.map((r) => r.target?.handler)).not.toContain("ListOrders");
+    const list = api.routes.filter((r) => r.target?.handler === "ListOrders");
+    expect(list.map((r) => `${r.method} ${r.path}`)).toEqual(["GET /orders"]);
+    expect(api.routes.filter((r) => r.method === "GET").map((r) => r.path)).not.toContain(
+      "/ledgers",
+    );
   });
 });

@@ -162,7 +162,8 @@ export function workflowIsGuarded(wf: WorkflowIR): boolean {
 function stmtAnswersNotFound(s: WorkflowStmtIR): boolean {
   switch (s.kind) {
     case "repo-let":
-      return s.returnType.kind !== "optional";
+      // A many-read (`Orders.all()`) answers an empty result for no rows, never an absent one.
+      return s.op !== "select-many" && s.returnType.kind !== "optional";
     case "not-found":
     case "history-let":
     case "event-stream-let":
