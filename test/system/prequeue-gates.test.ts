@@ -55,28 +55,14 @@ describe("prequeue gate table", () => {
     }
   });
 
-  it("a shared-seam change reaches every frontend build, corpus-elixir, feliz and flutter", () => {
+  it("a shared-seam change reaches every path-scoped build that stays in the queue", () => {
     const reached = (file: string): string[] =>
       QUEUE_GATES.filter((g) => reaches(pullRequestPaths(workflow(g.workflow)), [file])).map(
         (g) => g.workflow,
       );
     for (const seam of ["src/ir/plan/x.ts", "src/system/x.ts", "src/util/x.ts"]) {
       expect(reached(seam), seam).toEqual(
-        expect.arrayContaining([
-          "generated-react-build.yml",
-          "generated-vue-build.yml",
-          "generated-svelte-build.yml",
-          "generated-angular-build.yml",
-          "generated-feliz-build.yml",
-          "generated-flutter-build.yml",
-          "corpus-elixir-build.yml",
-          "elixir-vanilla-build.yml",
-          "hono-build.yml",
-          "dotnet-build.yml",
-          "java-build.yml",
-          "python-build.yml",
-          "corpus-build.yml",
-        ]),
+        expect.arrayContaining(["generated-react-build.yml", "hono-build.yml", "corpus-build.yml"]),
       );
     }
     // A docs-only change reaches only the gates without a path filter.
