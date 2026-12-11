@@ -1131,6 +1131,14 @@ system P {
       body: Stack { Heading { "Home", level: 1 }, Alert("hi") }
     }`,
   ),
+  "loom.component-unknown-arg": uiPages(
+    "",
+    `    component Greeting(label: string) { body: Text { label } }
+    page Home {
+      route: "/"
+      body: Greeting { ghost: "x" }
+    }`,
+  ),
   // `toContain` has exactly two lowerings, picked by the subject's type
   // (collection membership / string substring).  An ENUM subject is neither,
   // so it has no lowering and is refused at the IR, where the resolved type is
@@ -4348,6 +4356,9 @@ system S {
   } }
 }`,
 
+  "loom.seed-unknown-field": repoOnly(`    aggregate Widget with crudish { name: string }
+    repository Widgets for Widget
+    seed default { Widget { nme: "a" } }`),
   // `sensitive(...)` redacts the synthesized `inspect` and nothing else; the
   // response DTO serves `ssn` in cleartext to every caller (M-T3.8).  The
   // second field pins the suppression side — `mask unless` IS wired, so a

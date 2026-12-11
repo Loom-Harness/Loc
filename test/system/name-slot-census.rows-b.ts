@@ -223,7 +223,7 @@ system S {
   },
 
   "LoadSegment.name": {
-    gap: "#7161",
+    resolves: "loom.retrieval-sort-unknown-field",
     fixture: fx(
       thing(
         "aggregate Thing with crudish { name: string  contains lines: Line[]  entity Line { qty: int } }",
@@ -231,9 +231,6 @@ system S {
       ),
       "lines.nope",
     ),
-    deferred:
-      "a retrieval `sort:` path is checked only at its first segment (`sort: [nope]` raises loom.retrieval-sort-unknown-field); a later segment (`lines.nope`) is accepted with 0 errors, expected an unknown-field error",
-    reviewUntil: "2027-03-31",
   },
   "ProjectionSelect.field": {
     resolves: "loom.projection-select-unknown-field",
@@ -246,10 +243,7 @@ system S {
     ),
   },
   "ObjectFieldInit.name": {
-    gap: "#7162",
+    resolves: "loom.seed-unknown-field",
     fixture: fx(thing(undefined, '    seed { Thing { nope: "a" } }'), "nope"),
-    deferred:
-      'a `seed { Thing { nope: "a" } }` row naming a field the aggregate does not declare is accepted with 0 errors; the e2e body and `let` object-literal sites do raise (loom.e2e-unknown-body-key, loom.unresolved-type)',
-    reviewUntil: "2027-03-31",
   },
 };

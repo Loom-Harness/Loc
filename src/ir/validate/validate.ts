@@ -60,6 +60,7 @@ import {
   validateQueryableWheres,
   validateRawSeedColumns,
   validateRetrievals,
+  validateSeedFieldNames,
   validateWorkflowInstanceReadGates,
 } from "./checks/query-checks.js";
 import {
@@ -432,6 +433,7 @@ export function validateLoomModel(
     validateWorkflowInstanceReadGates(c, diags);
     validateRetrievals(c, diags);
     validateRawSeedColumns(c, diags);
+    validateSeedFieldNames(c, diags);
     validatePagedParamNames(c, diags);
     validateUnknownRepositoryReads(c, diags);
     validateHistoryReads(c, diags);

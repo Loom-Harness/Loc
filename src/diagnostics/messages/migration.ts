@@ -6,7 +6,7 @@
 // key filed under the wrong family.  A code with a brand-new first segment adds
 // that segment to the family it belongs with.
 
-import type { MessageEntry } from "./_shared.js";
+import { didYouMean, type MessageEntry } from "./_shared.js";
 
 /** The code first-segments this family owns. */
 export const segments = ["migration", "backfill", "rename", "seed", "version", "diff"] as const;
@@ -274,6 +274,9 @@ export const messages = {
   // ----------------------------------------------------------------------
   // src/ir/validate/checks/query-checks.ts
   // ----------------------------------------------------------------------
+  "loom.seed-unknown-field": (p: { aggregate: unknown; name: unknown; suggestion?: unknown }) =>
+    `seed '${p.aggregate}.${p.name}': '${p.aggregate}' has no field '${p.name}', so the seeder would drop it.` +
+    didYouMean(p.suggestion),
   "loom.seed-raw-non-literal-column": (p: { aggregate: unknown; name: unknown; value: unknown }) =>
     `seed raw '${p.aggregate}.${p.name}': a raw-seed column must be a scalar / enum / id ` +
     `literal (or 'now()'); the value '${p.value}' is computed at ` +

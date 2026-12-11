@@ -1,1 +1,0 @@
-`design: ghost` on a backend deployable is accepted with no diagnostic

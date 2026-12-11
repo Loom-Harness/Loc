@@ -787,7 +787,27 @@ export function checkComponentPropTypes(model: Model, accept: ValidationAcceptor
         typeof arg.name === "string"
           ? comp.params.find((p) => p.name === arg.name)
           : comp.params[i];
-      if (!param) return; // unknown prop / excess positional — not this check's concern
+      if (!param) {
+        // A named prop the component does not declare reaches no param and is
+        // dropped from the emitted call.  An excess positional is the arity
+        // check's concern.
+        if (typeof arg.name === "string") {
+          accept(
+            "error",
+            diagMessage("loom.component-unknown-arg", {
+              name: arg.name,
+              label,
+              known: comp.params.map((p) => p.name).join(", ") || "(none)",
+              suggestion: nearestName(
+                arg.name,
+                comp.params.map((p) => p.name),
+              ),
+            }),
+            { node: arg.node, property: "name", code: "loom.component-unknown-arg" },
+          );
+        }
+        return;
+      }
       const expected = paramType(param);
       // `slot` (JSX child) / `action` (callback) params take no value; a loose
       // `unknown` param type can't be compared.
