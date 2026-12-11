@@ -26,9 +26,9 @@ system DocSys {
         let r = Articles.all(ArticlesPopular(min))
         return r
       }
-      // A capability `filter` on a document aggregate (PROMOTED from the
-      // per-backend `*-document-capability-filter.test.ts` string copies,
-      // M-T9.42).  The tree is one jsonb column, so the predicate cannot be a
+      // A capability `filter` on a document aggregate (the behavioural form
+      // of the per-backend document capability-filter pins,
+      // all backends).  The tree is one jsonb column, so the predicate cannot be a
       // SQL `where`: each backend evaluates it IN-APP over the rehydrated
       // instance — on the by-id read, the list, and BEFORE a custom find's own
       // predicate.  (The principal-filter arm needs an authenticated fixture,

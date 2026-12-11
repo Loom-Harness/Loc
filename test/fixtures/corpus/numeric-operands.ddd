@@ -85,9 +85,9 @@ system NumericOperands {
       // (drizzle types a numeric column `string`, the wire param is `number`,
       // so the emitted `lt(col, param)` is TS2769 — the generated project does
       // not compile), which belongs to the repository find builders, not to
-      // the expression gates this fixture witnesses.  Recorded in the M-T6.44
-      // PR body as a named finding; the Ecto-filter-path safety is pinned by
-      // the filter-context cases in vanilla-render-expr.test.ts instead.
+      // the expression gates this fixture witnesses.  The Ecto-filter-path
+      // safety on that frozen target is held by its frozen-output lock
+      // (test/system/frozen-output-lock-<k>.test.ts) instead.
       repository Orders for Order { }
     }
   }
