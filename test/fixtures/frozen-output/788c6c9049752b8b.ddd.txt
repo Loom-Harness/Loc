@@ -1,0 +1,33 @@
+
+system Shop {
+  subdomain Catalog {
+    context Catalog {
+      aggregate Product {
+        name: string
+        price: decimal
+        invariant name.length > 0
+      }
+      repository Products for Product { }
+    }
+  }
+  api CatalogApi from Catalog
+  ui Storefront {
+    framework: angular
+    page Products {
+      route: "/products"
+      title: "Products"
+      body: Stack { Heading { "Products", level: 2 } }
+    }
+  }
+  storage primary { type: postgres }
+  resource catalogState { for: Catalog, kind: state, use: primary }
+  deployable phoenixApp {
+    platform: elixir
+    contexts: [Catalog]
+    dataSources: [catalogState]
+    serves: CatalogApi
+    hosts: Storefront
+    port: 4000
+    design: angularMaterial
+  }
+}

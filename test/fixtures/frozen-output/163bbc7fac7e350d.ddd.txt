@@ -1,0 +1,41 @@
+
+system Cover {
+  subdomain Ops {
+    context Policies {
+      aggregate Pol with crudish {
+        name: string
+      }
+      repository Pols for Pol { }
+    }
+    context Claims {
+      aggregate Clm with crudish {
+        others: Policies.Pol id[]
+        operation attach(p: Policies.Pol id) {
+          others += p
+        }
+        operation detach(p: Policies.Pol id) {
+          others -= p
+        }
+      }
+      repository Clms for Clm { }
+      criterion ClmsHolding(p: Policies.Pol id) of Clm = this.others.contains(p)
+    }
+  }
+  storage primary { type: postgres }
+  resource polState { for: Policies, kind: state, use: primary }
+  resource clmState { for: Claims, kind: state, use: primary }
+  deployable policies {
+    platform: elixir
+    design: coreComponents
+    contexts: [Policies]
+    dataSources: [polState]
+    port: 4000
+  }
+  deployable desk {
+    platform: elixir
+    design: coreComponents
+    contexts: [Claims]
+    dataSources: [clmState]
+    port: 4001
+  }
+}

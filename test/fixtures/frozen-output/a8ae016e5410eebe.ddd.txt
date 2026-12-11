@@ -1,0 +1,20 @@
+
+system Shop {
+  subdomain Sales { context Orders {
+    aggregate Product { name: string  price: money }
+    repository Products for Product { } } }
+  api ShopApi from Sales
+  storage pg { type: postgres }
+  resource ordersState { for: Orders, kind: state, use: pg }
+  ui App {
+    api Shop: ShopApi
+    page List { route: "/products"  state { sortKey: string = ""  sortDir: string = "asc"  pageNum: int = 1 }  body: QueryView { of: Shop.Product.all,
+  loading: Text { "…" }, error: Text { "e" }, empty: Text { "none" },
+  data: rows => Table(
+    Column("Name", p => p.name, sortable: true),
+    rows: rows, sortKey: sortKey, sortDir: sortDir, page: pageNum, pageSize: 3,
+    testid: "product-table") } }
+  }
+  deployable api { platform: node contexts: [Orders] dataSources: [ordersState] serves: ShopApi port: 3000 }
+  deployable app { platform: flutter targets: api ui: App { Shop: api } port: 3006 }
+}

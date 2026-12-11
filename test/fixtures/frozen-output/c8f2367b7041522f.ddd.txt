@@ -1,0 +1,33 @@
+
+system Shop {
+  subdomain Sales {
+    context Ordering {
+      aggregate Order with crudish {
+        qty: int
+        unitPrice: int
+        derived subtotal: int = qty * unitPrice
+        derived withTax: int = subtotal + subtotal
+        derived label: string = "n=" + withTax
+      }
+      repository Orders for Order { }
+      aggregate Coupon with crudish {
+        code: string
+        pct: int
+        derived doubled: int = pct + pct
+        derived shout: string = code + doubled
+      }
+      repository Coupons for Coupon { }
+    }
+  }
+  api OrderingApi from Sales
+  storage primary { type: postgres }
+  resource orderingState { for: Ordering, kind: state, use: primary }
+  deployable api {
+    platform: elixir
+    design: coreComponents
+    contexts: [Ordering]
+    dataSources: [orderingState]
+    serves: OrderingApi
+    port: 4000
+  }
+}

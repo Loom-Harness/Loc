@@ -1,0 +1,20 @@
+
+  system PS {
+    user { id: guid  name: string }
+    subdomain D { context Shop {
+      aggregate Order with auditable {
+        code: string
+        create(code: string) {
+          code := code
+        }
+        operation setCode(next: string) {
+          code := next
+        }
+      }
+      repository Orders for Order { }
+    }}
+    api A from D
+    storage primary { type: postgres }
+    resource st { for: Shop, kind: state, use: primary }
+    deployable api { platform: python, contexts: [Shop], dataSources: [st], serves: A, port: 8081, auth: required }
+  }

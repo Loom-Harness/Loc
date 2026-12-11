@@ -1,0 +1,13 @@
+
+    system Demo {
+      subdomain S { context C { } }
+      ui Web { framework: svelte, 
+    store Filt persist: url {
+      state { category: string = ""  pageNo: int = 0  minPrice: money = 0.00 }
+      action setPage(p: int) { pageNo := p }
+    }
+    page P { route: "/p" body: Heading { Filt.pageNo, level: 1 } } }
+      deployable api { platform: node, contexts: [C], port: 3000 }
+      deployable web { platform: web design: shadcnSvelte, targets: api, ui: Web, port: 3001 }
+    }
+  

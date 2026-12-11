@@ -1,0 +1,19 @@
+
+    system S {
+      subdomain Sales { context Orders {
+        aggregate Customer { name: string  tier: int }
+        repository Customers for Customer { } } }
+      api SalesApi from Sales
+      storage pg { type: postgres }
+      ui WebApp {
+        framework: vue
+        api Sales: SalesApi
+        page X { route: "/x"  state { q: string = "" }  body: QueryView { of: Sales.Customer.all, data: rows => Table(
+        Column("Name", o => o.name),
+        rows: rows, filter: q) } }
+      }
+      resource ordersState { for: Orders, kind: state, use: pg }
+      deployable api { platform: node, contexts: [Orders], dataSources: [ordersState], serves: SalesApi, port: 3000 }
+      deployable web { platform: web design: vuetify, targets: api, ui: WebApp { Sales: api }, port: 3001 }
+    }
+  

@@ -1,0 +1,54 @@
+
+system Shop {
+  subdomain Sales { context Orders {
+    error Rejected { reason: string }
+    aggregate Order with crudish {
+      code: string
+      operation confirm(): Order or Rejected { code := "c" }
+    }
+    repository Orders for Order { }
+  } }
+  api ShopApi from Sales
+  storage pg { type: postgres }
+  resource ordersState { for: Orders, kind: state, use: pg }
+  ui App {
+    api Shop: ShopApi
+    store Cart {
+      state { count: int = 0 }
+      action base(done: int) { let val = done + 1  count := val }
+      action fixed() { count := 0 }
+    }
+    component Tag(start: int, label: string) {
+      state { n: int = start * 2  total: int = 0 }
+      action bump() { let total = n + 10  n := total }
+      body: Card { Stack {
+        Text { `{label} {n} {total}` },
+        Button { "bump", onClick: bump }
+      } }
+    }
+    page Home {
+      route: "/"
+      state { count: int = 0  v: int = 5 }
+      action shadow() { let v = 100  count := v }
+      body: Stack {
+        Text { `{count} {Cart.count} {v}` },
+        Tag(start: 7, label: "t"), Tag(7, "u"),
+        Button { "shadow", onClick: shadow },
+        Button { "cm", onClick: Cart.fixed }
+      }
+    }
+    page Detail(id: Order id) {
+      route: "/o/:id"
+      state { message: string = "" }
+      action go() {
+        match await Shop.Order.confirm() {
+          Order begin => { message := begin.code }
+          Rejected member => { message := member.reason }
+        }
+      }
+      body: Stack { Text { message }, Button { "go", onClick: go } }
+    }
+  }
+  deployable api { platform: node contexts: [Orders] dataSources: [ordersState] serves: ShopApi port: 3000 }
+  deployable web { platform: feliz design: corporate targets: api ui: App { Shop: api } port: 3005 }
+}

@@ -1,0 +1,40 @@
+
+system TwoReads {
+  subdomain Core {
+    context Shop {
+      aggregate Customer with crudish { name: string  derived display: string = name }
+      aggregate Order with crudish { code: string  derived display: string = code }
+      repository Customers for Customer { }
+      repository Orders for Order { }
+    }
+  }
+  api ShopApi from Core
+  ui Web {
+    api S: ShopApi
+    page Both {
+      route: "/both"
+      title: "Both"
+      body: Stack {
+        QueryView {
+          of: S.Customer.all,
+          data: rows => Table { rows: rows, Column { "Name", c => Text { c.name } } }
+        },
+        QueryView {
+          of: S.Order.all,
+          data: rows => Table { rows: rows, Column { "Code", o => Text { o.code } } }
+        }
+      }
+    }
+  }
+  storage primary { type: postgres }
+  resource s { for: Shop, kind: state, use: primary }
+  deployable app {
+    platform: elixir
+    design: coreComponents
+    contexts: [Shop]
+    dataSources: [s]
+    serves: ShopApi
+    ui: Web { S: app }
+    port: 4000
+  }
+}

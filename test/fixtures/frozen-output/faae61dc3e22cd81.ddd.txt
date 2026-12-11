@@ -1,0 +1,30 @@
+
+  system S {
+    subdomain D {
+      context C {
+        aggregate Order { code: string }
+        repository Orders for Order { }
+        event Placed { order: Order id, at: datetime }
+        channel Ch { carries: Placed  delivery: broadcast  retention: ephemeral }
+        workflow Flow {
+          
+        orderId: Order id
+        amount: int
+        create(orderId: Order id, amount: int) { attempts := 0 }
+        attempts: int
+      
+        }
+      }
+    }
+    ui U with scaffold(subdomains: [D]) { }
+    storage pg { type: postgres }
+    resource st { for: C, kind: state, use: pg }
+    deployable app {
+      platform: elixir
+      design: coreComponents
+      contexts: [C]
+      dataSources: [st]
+      ui: U
+      port: 4000
+    }
+  }

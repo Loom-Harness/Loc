@@ -26,6 +26,7 @@
     "explicitHandler POST /api/items/{id}/soft_delete": "sharedTenancyIdentity",
     "explicitHandler POST /api/items/{id}/update": "sharedTenancyIdentity",
     "find GET /api/items": "sharedTenancyIdentity",
+    "explicitHandler GET /api/items": "sharedTenancyIdentity",
     "find GET /api/notes": "sharedTenancyIdentity",
     "find GET /api/orgs": "sharedTenancyIdentity",
     "getById GET /api/items/{id}": "sharedTenancyIdentity",

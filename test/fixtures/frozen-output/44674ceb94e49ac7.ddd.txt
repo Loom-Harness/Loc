@@ -1,0 +1,29 @@
+system ClearAbsent {
+  subdomain S {
+    context C {
+      aggregate Thing {
+        name: string
+        nickname: string?
+        score: int?
+        operation update(name: string, nickname: string?, score: int?) {
+          precondition thingNamed: name != ""
+          name := name
+          nickname := nickname
+          score := score
+        }
+      }
+      repository Things for Thing { }
+    }
+  }
+  api A from S
+  storage primary { type: postgres }
+  resource st { for: C, kind: state, use: primary }
+  deployable d {
+    platform: elixir
+    design: coreComponents
+    contexts: [C]
+    dataSources: [st]
+    serves: A
+    port: 4000
+  }
+}

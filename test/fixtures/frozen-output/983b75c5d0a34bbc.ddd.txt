@@ -1,0 +1,49 @@
+
+system Banking {
+  subdomain Accounts {
+    context Accounts {
+      valueobject Cost {
+        amount: decimal
+        currency: string
+        invariant amount >= 0
+      }
+      aggregate Account with crudish {
+        holder: string
+        balance: Cost
+      }
+      repository Accounts for Account { }
+      criterion AccountsByHolder(holder: string) of Account = this.holder == holder
+      domainService Registration {
+        operation isEmailAvailable(holder: string): bool {
+          return Accounts.find(AccountsByHolder(holder)) == null
+        }
+      }
+      domainService Lookup {
+        operation holderOf(a: Account id): string {
+          let one = Accounts.get(a)
+          return one.holder
+        }
+      }
+      domainService FeeQuote {
+        operation forAmount(amount: Cost): Cost {
+          return Cost { amount: amount.amount, currency: amount.currency }
+        }
+      }
+      workflow RegisterAccount transactional {
+        create(source: string, dest: Cost) {
+          precondition Registration.isEmailAvailable(source)
+          let acct = Account.create(holder: source, balance: dest)
+        }
+      }
+    }
+  }
+  storage primary { type: postgres }
+  resource accountsState { for: Accounts, kind: state, use: primary }
+  deployable api {
+    platform: elixir
+    design: coreComponents
+    contexts: [Accounts]
+    dataSources: [accountsState]
+    port: 4000
+  }
+}

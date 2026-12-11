@@ -1,0 +1,21 @@
+
+    system S {
+      subdomain Core {
+        context Shop {
+          aggregate Cart shape: document {
+            note: string
+            contains coupon: Coupon?
+            contains items: CartLine[]
+            create(note: string) { note := note }
+            entity Coupon { code: string }
+            entity CartLine { sku: string  qty: int }
+          }
+          repository Carts for Cart { }
+        }
+      }
+      api ShopApi from Core
+      storage pg { type: postgres }
+      resource shopState { for: Shop, kind: state, use: pg }
+      deployable api { platform: python contexts: [Shop] dataSources: [shopState] serves: ShopApi port: 3000 }
+    }
+  

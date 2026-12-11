@@ -1,0 +1,35 @@
+
+system PR {
+  subdomain D {
+    context Sales {
+      error CouponExpired { code: string }
+      aggregate Cart {
+        subtotal: money
+        operation reprice() {
+          let total = Pricing.quote(this)
+        }
+      }
+      repository Carts for Cart { }
+
+      domainService Pricing {
+        operation quote(cart: Cart): money {
+          precondition cart.subtotal >= money("0")
+          return cart.subtotal
+        }
+        operation applyCoupon(price: money): money or CouponExpired {
+          return price
+        }
+      }
+    }
+  }
+  api A from D
+  storage primary { type: postgres }
+  resource st { for: Sales, kind: state, use: primary }
+  deployable pricingApi {
+    platform: java
+    contexts: [Sales]
+    dataSources: [st]
+    serves: A
+    port: 8081
+  }
+}

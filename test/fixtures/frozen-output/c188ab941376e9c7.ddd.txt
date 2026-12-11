@@ -1,0 +1,34 @@
+
+system Forms {
+  subdomain S { context C { } }
+  ui WebApp {
+    framework: feliz
+    page Editor {
+      route: "/"
+      state {
+        name: string = ""
+        qty: int = 0
+        price: money = 0
+        bio: string = ""
+        secret: string = ""
+        color: string = "red"
+        active: bool = false
+        showDlg: bool = false
+      }
+      action openDlg() { showDlg := true }
+      body: Stack {
+        Field { "Name", bind: name },
+        NumberField { "Qty", bind: qty },
+        NumberField { "Price", bind: price },
+        MultilineField { "Bio", bind: bio },
+        PasswordField { "Secret", bind: secret },
+        SelectField { "Color", bind: color, options: ["red", "green", "blue"] },
+        Toggle { "Active", bind: active },
+        Button { "Open dialog", onClick: openDlg },
+        Modal { open: showDlg, title: "Confirm", Text { "Modal body" } }
+      }
+    }
+  }
+  deployable api { platform: node contexts: [C] port: 3000 }
+  deployable web { platform: feliz design: corporate targets: api ui: WebApp port: 3005 }
+}

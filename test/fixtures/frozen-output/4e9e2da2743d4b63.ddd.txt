@@ -1,0 +1,24 @@
+
+system Shop {
+  api A from S
+  subdomain S { context C {
+    aggregate Product { name: string }
+    repository Products for Product {}
+  } }
+  storage db { type: postgres }
+  resource st { for: C, kind: state, use: db }
+  ui App {
+    framework: flutter
+    api Shop: A
+    page Home {
+      route: "/"
+      state { n: int = 0 }
+      action go() { n := n + 1  navigate(Other) }
+      action goPath() { navigate("/products/abc") }
+      body: Stack { Button { "go", onClick: go }, Button { "path", onClick: goPath } }
+    }
+    page Other { route: "/products/:id" body: Text { "other" } }
+  }
+  deployable api1 { platform: node contexts: [C] dataSources: [st] serves: A port: 8081 }
+  deployable app { platform: flutter targets: api1 ui: App { Shop: api1 } port: 3006 }
+}

@@ -1,0 +1,24 @@
+
+    system S {
+      subdomain Claims { context Review {
+        enum Region { North, South }
+        valueobject Address { city: string, region: Region }
+        valueobject Note { text: string }
+        aggregate Claim with crudish { reference: string home: Address }
+        repository Claims for Claim { }
+        event ClaimFiled { claim: Claim id, at: datetime }
+        channel ClaimLifecycle { carries: ClaimFiled delivery: broadcast retention: ephemeral }
+        workflow Review {
+          claim: Claim id
+          address: Address?
+          note: Note?
+          create(e: ClaimFiled) by e.claim { }
+        }
+      } }
+      api ReviewApi from Claims
+      storage pg { type: postgres }
+      resource st { for: Review, kind: state, use: pg }
+      deployable api { platform: node, contexts: [Review], dataSources: [st], serves: ReviewApi, port: 4000 }
+      ui Web { framework: angular api Claims: ReviewApi page P { route: "/" body: Text { "x" } } }
+      deployable web { platform: web design: angularMaterial, targets: api, ui: Web { Claims: api }, port: 3001 }
+    }

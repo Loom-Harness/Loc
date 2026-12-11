@@ -1,0 +1,38 @@
+system T {
+  subdomain S {
+    context C {
+      aggregate Counter {
+        qty: int
+        invariant qty >= 0
+        create(qty: int) { qty := qty }
+        operation setQty(n: int) { qty := n }
+        operation bump(n: int) {
+          precondition n > 0
+          qty := qty + n
+        }
+        private operation capAt(n: int) { precondition n < 100 }
+        operation viaPrivate(n: int) {
+          capAt(n)
+          qty := n
+        }
+        test "invariant-only rejection" {
+          let c = Counter.create(qty: 1)
+          expect(c.setQty(-1)).toThrow()
+        }
+        test "precondition rejection" {
+          let c = Counter.create(qty: 1)
+          expect(c.bump(-1)).toThrow()
+        }
+        test "guard reached through a private op" {
+          let c = Counter.create(qty: 1)
+          expect(c.viaPrivate(500)).toThrow()
+        }
+      }
+      repository Counters for Counter { }
+    }
+  }
+  api A from S
+  storage primary { type: postgres }
+  resource cs { for: C, kind: state, use: primary }
+  deployable e { platform: elixir design: coreComponents  contexts: [C]  dataSources: [cs]  serves: A  port: 4000 }
+}

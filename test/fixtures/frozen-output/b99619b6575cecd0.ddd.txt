@@ -1,0 +1,25 @@
+
+system VoUtc {
+  subdomain Ops {
+    context Ops {
+      valueobject Entry {
+        at: datetime
+        n: int
+      }
+      aggregate Ledger with crudish {
+        entry: Entry
+      }
+      repository Ledgers for Ledger { }
+    }
+  }
+  api OpsApi from Ops
+  storage primary { type: postgres }
+  resource opsState { for: Ops, kind: state, use: primary }
+  deployable svc {
+    platform: python
+    contexts: [Ops]
+    dataSources: [opsState]
+    serves: OpsApi
+    port: 4000
+  }
+}

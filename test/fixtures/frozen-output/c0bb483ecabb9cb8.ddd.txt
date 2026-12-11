@@ -1,0 +1,24 @@
+
+system S {
+  subdomain Billing {
+    context Payments {
+      enum Kind { Card, Cash }
+      aggregate Pay {
+        amount: int
+        kind: Kind
+        create(amount: int, kind: Kind) { amount := amount kind := kind }
+        operation bump(n: int) { amount := amount + n }
+      }
+    }
+  }
+  api PayApi from Billing
+  storage db { type: postgres }
+  resource payState { for: Payments, kind: state, use: db }
+  deployable pay {
+    platform: dotnet
+    contexts: [Payments]
+    dataSources: [payState]
+    serves: PayApi
+    port: 8080
+  }
+}

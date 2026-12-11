@@ -1,0 +1,54 @@
+system Ports {
+  subdomain Harbour {
+    context Docking {
+      enum Side { Port, Starboard }
+      valueobject Coord {
+        lat: decimal
+        lng: decimal
+      }
+      valueobject Berth {
+        pier: string
+        position: int
+        side: Side
+        fee: money
+        at: Coord
+        maxDraft: int?
+      }
+      valueobject Tag {
+        label: string
+        side: Side
+        invariant label.length > 0
+      }
+      aggregate Dock with crudish {
+        name: string
+        berth: Berth
+        alt: Berth?
+        tag: Tag
+        mooring: Side
+        stops: Coord[]
+        derived atA3: bool = berth == Berth { pier: "A", position: 3, side: Port, fee: 12.50, at: Coord { lat: 1.5, lng: 2.25 } }
+        derived moved: bool = alt != berth
+        derived visitsOrigin: bool = stops.any(s => s == Coord { lat: 0, lng: 0 })
+        function isAt(pier: string): bool = berth.equals(Berth { pier: pier, position: 3, side: Port, fee: 12.50, at: Coord { lat: 1.5, lng: 2.25 } })
+      }
+      repository Docks for Dock { }
+      test "a loaded value object equals a constructed one" {
+        let d = Dock.create(name: "x", berth: Berth { pier: "A", position: 3, side: Port, fee: 12.50, at: Coord { lat: 1.5, lng: 2.25 } }, tag: Tag { label: "t", side: Port }, mooring: Port)
+        let got = Dock.find(d.id)
+        expect(got.berth == d.berth).toBe(true)
+        expect(got.berth.side == Port).toBe(true)
+      }
+    }
+  }
+  api DockingApi from Harbour
+  storage primary { type: postgres }
+  resource dockingState { for: Docking, kind: state, use: primary }
+  deployable d {
+    platform: elixir
+    design: coreComponents
+    contexts: [Docking]
+    dataSources: [dockingState]
+    serves: DockingApi
+    port: 4000
+  }
+}

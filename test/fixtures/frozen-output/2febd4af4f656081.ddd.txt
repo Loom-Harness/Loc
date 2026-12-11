@@ -1,0 +1,25 @@
+system S {
+  subdomain C {
+    context C {
+      valueobject Cost { amount: decimal  currency: string }
+      aggregate Order {
+        status: string
+        operation place() { status := "Placed"  emit OrderPlaced { order: id, at: now() } }
+      }
+      repository Orders for Order {}
+      event OrderPlaced { order: Order id, at: datetime }
+      channel Lifecycle { carries: OrderPlaced  delivery: broadcast  retention: ephemeral }
+      workflow Billing {
+        orderId: Order id
+        total: Cost
+        rate: decimal
+        related: Order id[]
+        create(p: OrderPlaced) by p.order { total := Cost { amount: 1.0, currency: "EUR" } }
+      }
+    }
+  }
+  api A from C
+  storage pg { type: postgres }
+  resource sagaState { for: C, kind: state, use: pg }
+  deployable d { platform: elixir design: coreComponents  contexts: [C]  dataSources: [sagaState]  serves: A  port: 4000 }
+}

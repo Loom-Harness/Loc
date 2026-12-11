@@ -1,0 +1,70 @@
+
+system Catalog {
+  subdomain Core {
+    context Shop {
+      event Resolved { label: string }
+      aggregate Order with crudish {
+        customerId: string
+      }
+      repository Orders for Order
+      criterion Locate(ref: string) of Order = this.customerId == ref
+      retrieval ByCustomer(ref: string) of Order {
+        where: this.customerId == ref
+      }
+
+      // The label binding is NEVER read after it is bound → must underscore.
+      workflow resolveUnused {
+        create(ref: string) {
+          let outcome = Orders.find(Locate(ref))
+          let label = outcome != null ? outcome.customerId : "missing"
+        }
+      }
+
+      // The label binding IS read (the emit) → must stay bare.
+      workflow resolveUsed {
+        create(ref: string) {
+          let outcome = Orders.find(Locate(ref))
+          let label = outcome != null ? outcome.customerId : "missing"
+          emit Resolved { label: label }
+        }
+      }
+
+      // All three FALLIBLE bind shapes, unread and not the result slot.
+      workflow discardUnreadTuples {
+        create(ref: string, id: Order id) {
+          let probe = Orders.get(id)
+          let rows = Orders.all(ByCustomer(ref))
+          let extra = Order.create(customerId: ref)
+          let kept = Order.create(customerId: ref)
+        }
+      }
+
+      // The SOLE bind fills the with-chain's return → must keep its name.
+      workflow keepsResultBind {
+        create(id: Order id) {
+          let only = Orders.get(id)
+        }
+      }
+
+      // The handler's `return` is the binding's only reader.
+      queryHandler DescribeOrder(ref: string): string {
+        let found = Orders.find(Locate(ref))
+        let label = found != null ? found.customerId : "missing"
+        return label
+      }
+    }
+  }
+  api CatalogApi from Core {
+    route GET "/orders/describe" -> Shop.DescribeOrder
+  }
+  storage pg { type: postgres }
+  resource orderState { for: Shop, kind: state, use: pg }
+  deployable api {
+    platform: elixir
+    design: coreComponents
+    contexts: [Shop]
+    dataSources: [orderState]
+    serves: CatalogApi
+    port: 4000
+  }
+}

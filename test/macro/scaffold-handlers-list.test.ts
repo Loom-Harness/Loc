@@ -1,13 +1,14 @@
 // `scaffoldHandlers` writes a `List<Aggs>` paged query handler for every
 // served single-table relational aggregate — the list read a hand-written
 // handler spells `let r = <Repo>.all()  return r` — and none for an aggregate
-// whose list read is not paged in SQL.  `scaffoldApi` does not route it: the
-// derived `GET /<aggs>` still serves the list.
+// whose list read is not paged in SQL.  `scaffoldApi` routes it at
+// `GET /<aggs>`, the path the derived list read served.
 
 import { AstUtils } from "langium";
 import { describe, expect, it } from "vitest";
 import { isApi, isQueryHandler } from "../../src/language/generated/ast.js";
 import { printStructural } from "../../src/language/print/index.js";
+import { generateSystemFiles } from "../_helpers/generate.js";
 import { parseString } from "../_helpers/parse.js";
 
 const SRC = `
@@ -33,18 +34,40 @@ const SRC = `
 `;
 
 describe("scaffoldHandlers — the List<Aggs> paged handler", () => {
-  it("is written for a relational aggregate and not for an event-log one", async () => {
+  it("is written paged for a relational aggregate and unpaged for an event-log one", async () => {
     const { model } = await parseString(SRC, { validate: false });
     const lists = [...AstUtils.streamAllContents(model)]
       .filter(isQueryHandler)
       .filter((q) => q.name.startsWith("List"));
-    expect(lists.map((q) => q.name)).toEqual(["ListOrders"]);
+    expect(lists.map((q) => q.name)).toEqual(["ListOrders", "ListLedgers"]);
+    expect(printStructural(lists[0]!)).toContain("Order paged");
     expect(printStructural(lists[0]!)).toContain("let r = Orders.all()");
+    expect(printStructural(lists[1]!)).toContain("LedgerResponse[]");
+    expect(printStructural(lists[1]!)).not.toContain("paged");
+    expect(printStructural(lists[1]!)).toContain("let r = Ledgers.all()");
   });
 
-  it("is not routed by scaffoldApi", async () => {
+  it("is routed by scaffoldApi at GET /<aggs>, paged or not", async () => {
     const { model } = await parseString(SRC, { validate: false });
     const api = [...AstUtils.streamAllContents(model)].find(isApi)!;
-    expect(api.routes.map((r) => r.target?.handler)).not.toContain("ListOrders");
+    const list = api.routes.filter((r) => r.target?.handler === "ListOrders");
+    expect(list.map((r) => `${r.method} ${r.path}`)).toEqual(["GET /orders"]);
+    const ledgers = api.routes.filter((r) => r.target?.handler === "ListLedgers");
+    expect(ledgers.map((r) => `${r.method} ${r.path}`)).toEqual(["GET /ledgers"]);
+  });
+});
+
+describe("scaffoldHandlers — the unpaged list of a non-relational aggregate", () => {
+  it("validates and generates on the node backend", async () => {
+    const src = SRC.replace(
+      "resource st { for: Ordering, kind: state, use: pg }",
+      "resource st { for: Ordering, kind: state, use: pg }\n    resource ev { for: Ordering, kind: eventLog, use: pg }",
+    ).replace("dataSources: [st]", "dataSources: [st, ev]");
+    const { errors } = await parseString(src);
+    expect(errors).toEqual([]);
+    const files = await generateSystemFiles(src);
+    const routes = [...files].find(([k]) => k.endsWith("sales-api/routes.ts"))![1];
+    expect(routes).toContain('operationId: "listLedgers"');
+    expect(routes).toContain("ledgers.findAll()");
   });
 });

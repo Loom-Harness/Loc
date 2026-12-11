@@ -1,0 +1,38 @@
+
+system Orders {
+  subdomain Sales {
+    context Pricing {
+      error CouponExpired { code: string }
+      aggregate Customer { tier: string }
+      aggregate Cart {
+        subtotal: money
+        operation reprice() {
+          let total = Quotes.quote(this, this)
+        }
+      }
+      repository Customers for Customer { }
+      repository Carts for Cart { }
+
+      domainService Quotes {
+        operation quote(cart: Cart, customer: Cart): money {
+          precondition cart.subtotal > 0
+          return cart.subtotal
+        }
+        operation applyCoupon(price: money): money or CouponExpired {
+          return price
+        }
+      }
+    }
+  }
+  api OrdersApi from Sales
+  storage primary { type: postgres }
+  resource ordersState { for: Pricing, kind: state, use: primary }
+  deployable shop {
+    platform: elixir
+    design: coreComponents
+    contexts: [Pricing]
+    dataSources: [ordersState]
+    serves: OrdersApi
+    port: 4000
+  }
+}

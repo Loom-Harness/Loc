@@ -1,0 +1,66 @@
+
+system Shop {
+  api ShopApi from Catalog
+  subdomain Catalog {
+    context Cat {
+      enum Status { active inactive }
+      aggregate Product {
+        name:   string
+        price:  money
+        status: Status
+        stock:  int
+        operation activate() { status := Status.active }
+        // The page below hosts a `DestroyForm { of: Product }`, which submits
+        // the aggregate's CANONICAL destroy — `loom.destroy-form-of-unresolved`
+        // (M-T1.31) rejects the form without one, and until it did this fixture
+        // silently emitted a give-up comment where it meant to emit a button.
+        destroy { }
+      }
+      repository Products for Product { }
+    }
+  }
+  storage db { type: postgres }
+  resource catState { for: Cat, kind: state, use: db }
+  ui WebApp {
+    api Shop: ShopApi
+    page Products {
+      route: "/"
+      body: Stack {
+        Heading { "Products", level: 1 },
+        Badge { "beta" },
+        Divider { },
+        QueryView {
+          of: Shop.Product.all,
+          loading: Skeleton { },
+          error: Alert { "Failed" },
+          empty: Text { "None" },
+          data: rows => Table {
+            rows: rows,
+            Column { "Product", p => Stack {
+              Text { p.name },
+              Money { p.price },
+              EnumBadge { p.status },
+              Button { "Open", to: "/p/:id" }
+            } }
+          }
+        }
+      }
+    }
+    page ProductDetail {
+      route: "/p/:id"
+      body: QueryView {
+        of: Shop.Product.byId(id), single: true,
+        loading: Text { "…" }, error: Text { "err" }, empty: Text { "none" },
+        data: p => Stack {
+          Heading { p.name, level: 1 },
+          KeyValueRow { "Stock", Text { p.stock } },
+          Card { p.name, Bold { "In stock" }, Italic { "maybe" } },
+          Action { p.activate },
+          DestroyForm { of: Product }
+        }
+      }
+    }
+  }
+  deployable api { platform: node contexts: [Cat] dataSources: [catState] serves: ShopApi port: 3000 }
+  deployable web { platform: feliz design: corporate targets: api ui: WebApp { Shop: api } port: 3005 }
+}

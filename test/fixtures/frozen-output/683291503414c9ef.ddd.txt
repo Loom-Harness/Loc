@@ -1,0 +1,29 @@
+
+system Demo {
+  subdomain S {
+    context C {
+      aggregate Ticket with crudish {
+        label: string
+        basePrice: money
+        seats: int
+        operation applyRate(rate: decimal) {
+          basePrice := basePrice * rate
+        }
+        operation applyRateReversed(rate: decimal) {
+          basePrice := rate * basePrice
+        }
+        operation divideByRate(rate: decimal) {
+          basePrice := basePrice / rate
+        }
+        operation scaleBySeats() {
+          basePrice := basePrice * seats
+        }
+      }
+      repository TicketRepo for Ticket { }
+    }
+  }
+  api TicketApi from S
+  storage pg { type: postgres }
+  resource cState { for: C, kind: state, use: pg }
+  deployable pyApi { platform: python contexts: [C] serves: TicketApi dataSources: [cState] port: 8000 }
+}

@@ -1,0 +1,39 @@
+
+system S {
+  subdomain D {
+    context C with scaffoldGet(of: ByMinBalance), scaffoldGet(of: BySeq),
+                   scaffoldGet(of: ByRate), scaffoldGet(of: ByHolder) {
+      aggregate Account with crudish {
+        holder: string
+        balance: int
+        seq: long
+        rate: decimal
+      }
+      repository Accounts for Account
+      criterion ByMinBalance(min: int) of Account = this.balance >= min
+      criterion BySeq(lowest: long) of Account = this.seq >= lowest
+      criterion ByRate(floor: decimal) of Account = this.rate >= floor
+      criterion ByHolder(who: string) of Account = this.holder == who
+
+      // The SECOND emitter that annotates a route signature. It reads the same
+      // params off its own file template, which is how the .NET `NoNulChar`
+      // using went missing on one of two — so the fixture reaches both.
+      criterion Richer(floor: int) of Account = this.balance >= floor
+      // A PAGED run — the one handler shape whose non-path params become real
+      // query parameters rather than a body model. A THIRD emitter reads the
+      // same params off its own template, which is how the .NET `NoNulChar`
+      // using went missing on one of two call sites.
+      queryHandler ListRicher(floor: int): Account paged {
+        let r = Accounts.all(Richer(floor))
+        return r
+      }
+    }
+  }
+  api A with scaffoldGetApi(of: ByMinBalance), scaffoldGetApi(of: BySeq),
+           scaffoldGetApi(of: ByRate), scaffoldGetApi(of: ByHolder) from D {
+    route GET "/richer" -> C.ListRicher
+  }
+  storage pg { type: postgres }
+  resource st { for: C, kind: state, use: pg }
+  deployable d { platform: python, contexts: [C], dataSources: [st], serves: A, port: 4000 }
+}

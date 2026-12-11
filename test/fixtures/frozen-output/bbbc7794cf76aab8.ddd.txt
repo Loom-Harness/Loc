@@ -1,0 +1,22 @@
+system Fixture {
+  subdomain Fixture {
+
+      context Catalog {
+        aggregate Doc {
+          body: string
+          derived tail: string = body.substring(5)
+          derived lineCount: int = body.split("\n").count()
+        }
+      }
+    
+  }
+  api FixtureApi from Fixture
+  storage pg { type: postgres }
+  resource CatalogState { for: Catalog, kind: state, use: pg }
+  deployable app {
+    platform: dotnet
+    contexts: [Catalog]
+    dataSources: [CatalogState]
+    serves: FixtureApi
+  }
+}

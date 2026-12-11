@@ -1,0 +1,20 @@
+
+system EmbOpt {
+  subdomain Core {
+    context Shop {
+      aggregate Order shape: embedded, with crudish {
+        customer: string
+        contains lines: LineItem[]
+        contains note: Memo?
+        entity LineItem { sku: string  qty: int }
+        entity Memo { text: string }
+        operation addLine(sku: string, qty: int) { lines += LineItem { sku: sku, qty: qty } }
+      }
+      repository Orders for Order { }
+    }
+  }
+  api ShopApi from Core
+  storage pg { type: postgres }
+  resource orderState { for: Shop, kind: state, use: pg }
+  deployable d { platform: elixir design: coreComponents, contexts: [Shop], dataSources: [orderState], serves: ShopApi, port: 4000 }
+}

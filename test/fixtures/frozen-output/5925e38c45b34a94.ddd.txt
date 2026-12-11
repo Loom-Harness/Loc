@@ -1,0 +1,29 @@
+
+    system Demo {
+      subdomain S { context C { aggregate Customer { name: string } } }
+      api CApi from S
+      ui Web {
+        api C: CApi
+        
+      page P {
+        route: "/p"
+        state { label: string = "" }
+        action setLabel(v: string) { label := v }
+        action go() { setLabel("hi") }
+        body: Stack { Button { "Go", onClick: go } }
+      }
+    
+      }
+      storage primary { type: postgres }
+      resource cState { for: C, kind: state, use: primary }
+      deployable phoenixApp {
+        platform: elixir
+        design: coreComponents
+        contexts: [C]
+        dataSources: [cState]
+        serves: CApi
+        ui: Web { C: phoenixApp }
+        port: 4000
+      }
+    }
+  

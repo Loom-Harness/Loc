@@ -1,0 +1,28 @@
+
+system Shop {
+  subdomain Accounts {
+    context People {
+      valueobject Handle {
+        value: string
+        invariant value.matches("^[a-z][a-z0-9_]*$")
+      }
+      aggregate Engineer with crudish {
+        handle: string
+        email: string
+          check emailInvalid: email.matches("^[^@]+@[^@]+\\.[^@]+$")
+        private invariant handle.matches("^[a-z][a-z0-9_]*$")
+      }
+      repository Engineers for Engineer { }
+    }
+  }
+  api PeopleApi from Accounts
+  storage primary { type: postgres }
+  resource peopleState { for: People, kind: state, use: primary }
+  deployable api {
+    platform: java
+    contexts: [People]
+    dataSources: [peopleState]
+    serves: PeopleApi
+    port: 8081
+  }
+}

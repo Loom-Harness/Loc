@@ -1,0 +1,208 @@
+// The scalar INTRINSIC catalogue (`src/util/intrinsics.ts`, docs/stdlib.md) in
+// the two positions a booted backend can be asked about: IN MEMORY (a derived
+// field, an invariant) and IN SQL (a queryable `find … where`, column side and
+// value side, plus a reified criterion).
+//
+// PROMOTED (M-T9.42) from the five per-backend `intrinsic-trim.test.ts` string
+// copies, which pinned each emitter's SPELLING of the same op — `this._name.
+// trim()` / `.strip()` / `String.trim` / `.Trim()`, and in SQL drizzle's
+// `sql\`trim(…)\``, JPQL `trim(e.name)`, `func.trim(col)`, an Ecto fragment,
+// EF's translated `Trim()`, java's `cb.trim` inside a Specification.  The
+// in-memory arms are also rows of the evaluated value table
+// (`test/generator/_expr/expr-value-table.ts`); what only a booted backend can
+// answer is the QUERY side — whether the database really compares the trimmed
+// column — and the derived fields as they reach the wire, so that is what this
+// fixture asserts, on every leg:
+//
+//   - a derived `trim()`, a chained `trim().toLower()`, a money `round(0)`
+//     (half-even: 18.50 → 18, where half-away-from-zero answers 19), a
+//     decimal `round()` on a tie (0.5 → 0), a money quotient whose fifth
+//     decimal is a tie the wire scale rounds half-even (18.50 / 10000 =
+//     0.00185 → "0.0018"), and an int `abs()`;
+//   - `trim()`, `toLower()`, `floor()` and `abs()` on the COLUMN side of a
+//     find, matched against the stored value;
+//   - `trim()` and `toLower()` on the VALUE side (`q.trim()`), computed before
+//     the query — the arm the MikroORM adapter once answered with a 500;
+//   - the same column-side `trim()` through a reified criterion;
+//   - `round(0)` on the COLUMN side, half-even in SQL too, and a computed
+//     money tie written to its NUMERIC(19,4) column quantized half-even
+//     (0.00165 → 0.0016, where Postgres's own cast answers 0.0017) — a second
+//     block, so the frozen backends, which leave both to Postgres, record it
+//     as their listed known difference.
+//
+// …and two string arms whose UNIT used to differ per backend: `substring`
+// counts code points like `length` (an astral character is one position), and
+// `toUpper` maps `ß` to "SS" (RS-31, the catalogue contract).
+//
+// A whitespace-only name trips the unnamed `invariant
+// name.trim().length > 0`, and every backend answers it with node's refine
+// default at `/name` (D-MESSAGELESS-DEFAULT).
+//
+system IntrinsicsSystem {
+  subdomain Catalog {
+    context Catalog {
+      aggregate Product with crudish {
+        name: string
+        price: money
+        qty: int
+        derived cleanName: string = name.trim()
+        derived slug: string = name.trim().toLower()
+        derived wholePrice: money = price.round(0)
+        derived perTenThousand: money = price / 10000
+        derived halfQtyRounded: decimal = (qty * 0.5).round()
+        derived absQty: int = qty.abs()
+        derived middle: string = name.substring(1, 2)
+        derived shout: string = name.toUpper()
+        invariant name.trim().length > 0
+        operation tenThousandth() {
+          price := price / 10000
+        }
+      }
+      criterion Bobbish of Product as p = p.name.trim() == "Bob"
+      repository Products for Product { }
+      criterion ProductsByExactName(q: string) of Product = this.name.trim() == q
+      queryHandler ListProductsByExactName(q: string): Product[] {
+        let r = Products.all(ProductsByExactName(q))
+        return r
+      }
+      criterion ProductsByLowerName(q: string) of Product = this.name.toLower() == q
+      queryHandler ListProductsByLowerName(q: string): Product[] {
+        let r = Products.all(ProductsByLowerName(q))
+        return r
+      }
+      // Not `x`: a find parameter named `x` collides with the .NET emitter's
+      // EF lambda variable (`Where(x => Math.Floor(x.Price) == x)`, CS0019) —
+      // handed off.
+      criterion ProductsByFloorPrice(whole: money) of Product = this.price.floor() == whole
+      queryHandler ListProductsByFloorPrice(whole: money): Product[] {
+        let r = Products.all(ProductsByFloorPrice(whole))
+        return r
+      }
+      criterion ProductsByRoundedPrice(whole: money) of Product = this.price.round(0) == whole
+      queryHandler ListProductsByRoundedPrice(whole: money): Product[] {
+        let r = Products.all(ProductsByRoundedPrice(whole))
+        return r
+      }
+      criterion ProductsByAbsQty(n: int) of Product = this.qty.abs() == n
+      queryHandler ListProductsByAbsQty(n: int): Product[] {
+        let r = Products.all(ProductsByAbsQty(n))
+        return r
+      }
+      queryHandler ListBobbish(): Product[] {
+        let r = Products.all(Bobbish())
+        return r
+      }
+      criterion ProductsByTrimmedQuery(q: string) of Product = this.name == q.trim()
+      queryHandler ListProductsByTrimmedQuery(q: string): Product[] {
+        let r = Products.all(ProductsByTrimmedQuery(q))
+        return r
+      }
+      criterion ProductsByLoweredQuery(q: string) of Product = this.name.toLower() == q.toLower()
+      queryHandler ListProductsByLoweredQuery(q: string): Product[] {
+        let r = Products.all(ProductsByLoweredQuery(q))
+        return r
+      }
+    }
+  }
+  api CatalogApi from Catalog {
+    route GET "/products/by_exact_name/{q}" -> Catalog.ListProductsByExactName
+    route GET "/products/by_lower_name/{q}" -> Catalog.ListProductsByLowerName
+    route GET "/products/by_floor_price/{whole}" -> Catalog.ListProductsByFloorPrice
+    route GET "/products/by_rounded_price/{whole}" -> Catalog.ListProductsByRoundedPrice
+    route GET "/products/by_abs_qty/{n}" -> Catalog.ListProductsByAbsQty
+    route GET "/bobbish_products" -> Catalog.ListBobbish
+    route GET "/products/by_trimmed_query/{q}" -> Catalog.ListProductsByTrimmedQuery
+    route GET "/products/by_lowered_query/{q}" -> Catalog.ListProductsByLoweredQuery
+  }
+  storage primary { type: postgres }
+  resource catalogState { for: Catalog, kind: state, use: primary }
+  deployable d {
+    platform: elixir design: coreComponents
+    contexts: [Catalog]
+    dataSources: [catalogState]
+    serves: CatalogApi
+    port: 4000
+  }
+
+  test e2e "intrinsics agree in memory and in the database" against d {
+    let ada = api.products.create({ name: "  Ada  ", price: money("18.50"), qty: -3 })
+    let bob = api.products.create({ name: "Bob", price: money("7.25"), qty: 4 })
+
+    // A blank name is the invariant's — one body on every backend.
+    expect(api.products.create({ name: "   ", price: money("1.00"), qty: 1 })).toThrow(422)
+
+    // ── string units: code points, and the full upper-case mapping ─────────
+    let astral = api.products.create({ name: "a😀bc", price: money("1.00"), qty: 1 })
+    expect(api.products.getById(astral).middle).toBe("😀b")
+    expect(api.products.getById(astral).halfQtyRounded).toBe(0)
+    let street = api.products.create({ name: "straße", price: money("1.00"), qty: 1 })
+    expect(api.products.getById(street).shout).toBe("STRASSE")
+    api.products.destroy(astral)
+    api.products.destroy(street)
+
+    // ── in memory: the derived fields as they reach the wire ────────────────
+    let read = api.products.getById(ada)
+    expect(read.name).toBe("  Ada  ")
+    expect(read.cleanName).toBe("Ada")
+    expect(read.slug).toBe("ada")
+    expect(decimal(read.wholePrice)).toBe(18)
+    expect(read.perTenThousand).toBe("0.0018")
+    expect(read.absQty).toBe(3)
+
+    // ── in SQL: column side, value side, both sides ─────────────────────────
+    let exact = api.catalog.listProductsByExactName("Ada")
+    expect(exact.count()).toBe(1)
+    expect(exact.first().cleanName).toBe("Ada")
+    let lower = api.catalog.listProductsByLowerName("bob")
+    expect(lower.count()).toBe(1)
+    expect(lower.first().name).toBe("Bob")
+    let floored = api.catalog.listProductsByFloorPrice(money("18"))
+    expect(floored.count()).toBe(1)
+    expect(floored.first().cleanName).toBe("Ada")
+    let absolute = api.catalog.listProductsByAbsQty(3)
+    expect(absolute.count()).toBe(1)
+    expect(absolute.first().qty).toBe(-3)
+    let trimmedQ = api.catalog.listProductsByTrimmedQuery("  Bob  ")
+    expect(trimmedQ.count()).toBe(1)
+    expect(trimmedQ.first().name).toBe("Bob")
+    let loweredQ = api.catalog.listProductsByLoweredQuery("BOB")
+    expect(loweredQ.count()).toBe(1)
+    // …and through a reified criterion.
+    let viaCriterion = api.catalog.listBobbish()
+    expect(viaCriterion.count()).toBe(1)
+    expect(viaCriterion.first().name).toBe("Bob")
+
+    // An update re-derives, and the finds follow the stored value.
+    api.products.update(bob, { name: " Bob ", price: money("7.25"), qty: -4 })
+    let bobRead = api.products.getById(bob)
+    expect(bobRead.cleanName).toBe("Bob")
+    expect(bobRead.absQty).toBe(4)
+    expect(api.catalog.listBobbish().count()).toBe(1)
+    expect(api.catalog.listProductsByExactName("Bob").count()).toBe(1)
+
+    let all = api.products.all()
+    expect(all.total).toBe(2)
+    api.products.destroy(bob)
+    expect(api.products.getById(bob)).toThrow(404)
+    expect(api.catalog.listBobbish().count()).toBe(0)
+  }
+
+  test e2e "SQL round and the stored scale are half-even" against d {
+    // Prices no row of the first block shares (it leaves Ada at 18.50).
+    let tie = api.products.create({ name: "Tie", price: money("16.50"), qty: 1 })
+    let other = api.products.create({ name: "Other", price: money("17.50"), qty: 1 })
+    // 16.50 → 16 half-even; half-away-from-zero answers 17, so the 16 probe
+    // would find nothing and the 17 probe the tie.
+    let even = api.catalog.listProductsByRoundedPrice(money("16"))
+    expect(even.count()).toBe(1)
+    expect(even.first().name).toBe("Tie")
+    expect(api.catalog.listProductsByRoundedPrice(money("17")).count()).toBe(0)
+    // A computed tie written to the column (16.50 / 10000 = 0.00165) is
+    // quantized half-even before the write, not by Postgres's cast (0.0017).
+    api.products.tenThousandth(tie)
+    expect(api.products.getById(tie).price).toBe("0.0016")
+    api.products.destroy(tie)
+    api.products.destroy(other)
+  }
+}
+// loom-test-source: test/fixtures/corpus/intrinsics.ddd

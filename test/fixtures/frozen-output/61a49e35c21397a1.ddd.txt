@@ -1,0 +1,71 @@
+
+system FnDemo {
+  subdomain Sales {
+    context Ordering {
+      aggregate Order {
+        total: int
+        status: string
+
+        function passed(): bool = total > 100
+        function bonus(extra: int): int = total + extra
+
+        // Block-body form (domain-services.md rev. 4) — pure: let + precondition
+        // + return.  Renders as binding/guard lines then a trailing bare value
+        // (no {:ok, …} tuple — a function yields its value directly).
+        function shippingFor(extra: int): int {
+          let base = total + extra
+          precondition base >= 0
+          return base
+        }
+
+        // F8 — a param read NESTED inside a list / match / implicit convert.
+        // Each was invisible to exprUsesParam (walkExpr had no arm), so the
+        // clause head underscored q while the body read it, and mix compile
+        // failed on the undefined variable.
+        function inList(q: int): int {
+          let xs = [q, 2, 3]
+          return xs.length
+        }
+        function inMatch(q: int): int {
+          let picked = match { q > 1 => 2, else => 3 }
+          return picked
+        }
+        function inConvert(q: int): string {
+          let label = "x" + q
+          return label
+        }
+
+        // A bare call to another (guarded) function, for its guard alone.
+        function shippingChecked(extra: int): int {
+          shippingFor(extra)
+          return total
+        }
+
+        operation approve() {
+          precondition passed()
+          status := "approved"
+        }
+
+        // A domain test block is what makes the schema module carry the PURE
+        // CORE copy of these functions (schema-emit gates it on agg.tests), and
+        // that copy had its own receiver-underscore bug.
+        test "passed is true above the threshold" {
+          let o = Order.create(total: 150, status: "new")
+          expect(o.passed()).toBe(true)
+        }
+      }
+      repository Orders for Order { }
+    }
+  }
+  api OrderApi from Sales
+  storage primary { type: postgres }
+  resource orderState { for: Ordering, kind: state, use: primary }
+  deployable api {
+    platform: elixir
+    design: coreComponents
+    contexts: [Ordering]
+    dataSources: [orderState]
+    serves: OrderApi
+    port: 4000
+  }
+}

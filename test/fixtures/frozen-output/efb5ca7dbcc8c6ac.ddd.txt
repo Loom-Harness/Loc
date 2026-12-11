@@ -1,0 +1,62 @@
+
+system Shop {
+  subdomain Sales { context Orders {
+    error Rejected { reason: string }
+    aggregate Order with crudish {
+      code: string
+      operation confirm(): Order or Rejected { code := "c" }
+    }
+    repository Orders for Order { }
+  } }
+  api ShopApi from Sales
+  storage pg { type: postgres }
+  resource ordersState { for: Orders, kind: state, use: pg }
+  ui App {
+    api Shop: ShopApi
+    store Cart {
+      state { count: int = 0 }
+      action switch() { let var = count + 1  count := var }
+      action default(case: int) { let class = case + 1  count := class }
+      action while() { count := 0 }
+    }
+    component Tag(key: string, context: int, widget: string, mounted: bool, setState: int, build: string) {
+      state { n: int = 0 }
+      action new() { n := n + context + setState }
+      action bump() { let n = 5  n := n + 1 }
+      body: Card { Stack {
+        Button { "bump", onClick: bump },
+        Text { `{key} {widget} {mounted} {build} {n}` },
+        Button { "new", onClick: new }
+      } }
+    }
+    page Home {
+      route: "/"
+      state { count: int = 0 }
+      action class() { count := count + 1 }
+      action default(do: int) { count := do }
+      action switch() { Cart.switch() }
+      action shadow() { let count = 100  count := count + 1 }
+      body: Stack {
+        Button { "sw", onClick: Cart.while },
+        Button { "shadow", onClick: shadow },
+        Text { `{count} {Cart.count}` },
+        Tag(key: "a", context: 2, widget: "w", mounted: true, setState: 3, build: "b"),
+        Button { "class", onClick: class },
+        Button { "switch", onClick: switch }
+      }
+    }
+    page Detail(id: Order id) {
+      route: "/o/:id"
+      state { message: string = "" }
+      action do() {
+        match await Shop.Order.confirm() {
+          Order class => { message := class.code }
+          Rejected var => { message := var.reason }
+        }
+      }
+      body: Stack { Text { message }, Button { "go", onClick: do } }
+    }
+  }
+  deployable api { platform: node contexts: [Orders] dataSources: [ordersState] serves: ShopApi port: 3000 }
+  deployable app { platform: flutter targets: api ui: App { Shop: api } port: 3006 }
+}

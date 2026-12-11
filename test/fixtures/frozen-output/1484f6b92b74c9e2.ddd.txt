@@ -1,0 +1,45 @@
+
+system Shop {
+  subdomain Sales {
+    context Orders {
+      event Confirmed { order: Order id }
+      criterion Pending(d: bool) of Order = this.open == d
+      aggregate Order with crudish {
+        open: bool
+        total: int
+        tags: string[]
+        operation confirm() { open := false }
+        operation tagWith(t: string): Order or Rejected {
+          tags += t
+          tags -= t
+          total := total + 1
+          recompute()
+        }
+        function recompute(): int = this.total + 1
+      }
+      error Rejected { why: string }
+      repository Orders for Order { }
+      retrieval PendingQ(d: bool) of Order { where: this.open == d }
+workflow forEachInForEach {
+        create(d: bool) {
+          let xs = Orders.all(PendingQ(d))
+          for x in xs {
+            let ys = Orders.all(PendingQ(d))
+            for y in ys { y.confirm() }
+          }
+        }
+      }
+    }
+  }
+  api OrdersApi from Sales
+  storage primary { type: postgres }
+  resource ordersState { for: Orders, kind: state, use: primary }
+  deployable api {
+    platform: elixir
+    design: coreComponents
+    contexts: [Orders]
+    dataSources: [ordersState]
+    serves: OrdersApi
+    port: 4000
+  }
+}

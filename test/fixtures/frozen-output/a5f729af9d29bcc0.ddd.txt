@@ -1,0 +1,46 @@
+
+system Shop {
+  subdomain Catalog {
+    context Catalog {
+      aggregate Product {
+        qty: int
+        weight: decimal
+        price: money
+        cap: money
+        derived qtyAbs: int = qty.abs()
+        derived qtyFloor: int = qty.min(5)
+        derived priceRounded: money = price.round(2)
+        derived priceWhole: money = price.round()
+        derived priceFloor: money = price.floor()
+        derived priceCapped: money = price.min(cap)
+        derived weightRounded: decimal = weight.round(1)
+        derived weightCeil: decimal = weight.ceil()
+      }
+      repository Products for Product
+      criterion ProductsByRoundedPrice(q: money) of Product = this.price.round(2) == q
+      criterion ProductsByWholeWeight(q: decimal) of Product = this.weight.round() == q
+      criterion ProductsByMinQty(q: int) of Product = this.qty.min(5) == q
+      criterion ProductsByNormalizedWeight(q: decimal) of Product = this.weight == q.round(1)
+      queryHandler ListByRoundedPrice(q: money): Product[] {
+        let r = Products.all(ProductsByRoundedPrice(q))
+        return r
+      }
+      queryHandler ListByWholeWeight(q: decimal): Product[] {
+        let r = Products.all(ProductsByWholeWeight(q))
+        return r
+      }
+      queryHandler ListByMinQty(q: int): Product[] {
+        let r = Products.all(ProductsByMinQty(q))
+        return r
+      }
+      queryHandler ListByNormalizedWeight(q: decimal): Product[] {
+        let r = Products.all(ProductsByNormalizedWeight(q))
+        return r
+      }
+    }
+  }
+  api CatalogApi from Catalog
+  storage pg { type: postgres }
+  resource catalogState { for: Catalog, kind: state, use: pg }
+  deployable api { platform: python, contexts: [Catalog], dataSources: [catalogState], serves: CatalogApi, port: 4000 }
+}

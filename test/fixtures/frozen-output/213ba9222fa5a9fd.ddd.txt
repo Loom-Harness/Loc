@@ -1,0 +1,65 @@
+
+system Money {
+  subdomain Sales {
+    context Orders {
+      enum OrderStatus { Draft Confirmed }
+
+      valueobject Rate { factor: decimal  label: string }
+
+      event OrderRated { order: Order id, factor: decimal, at: datetime }
+
+      aggregate Order with crudish {
+        code: string
+        lineCount: int
+        total: money
+        factor: decimal
+        margin: decimal?
+        samples: decimal[]
+        rating: Rate
+        status: OrderStatus
+        derived unitFactor: decimal = factor / lineCount
+        operation rate(newFactor: decimal) {
+          factor := newFactor
+          emit OrderRated { order: id, factor: newFactor, at: now() }
+        }
+      }
+      repository Orders for Order { }
+
+      channel Rates { carries: OrderRated  delivery: broadcast  retention: log  key: order }
+
+      // Whole-table aggregation: sum/avg over a decimal column — the JPQL
+      // arm (jpqlCoerce).  Only avg was ever double-parity before, and only by
+      // the provider's accident of typing an average as a Double.
+      projection FactorTotals {
+        orders: int
+        factorSum: decimal
+        factorAvg: decimal
+        from Order as o
+        select orders = count(),
+               factorSum = sum(o.factor),
+               factorAvg = avg(o.factor)
+      }
+
+      // GROUP BY a decimal source column — the key arm (groupKeyCoerce).
+      projection OrdersByFactor {
+        factor: decimal
+        orders: int
+        from Order as o
+        group by o.factor
+        select factor = o.factor,
+               orders = count()
+      }
+
+      queryHandler GetUnitFactor(orderId: Order id): decimal {
+        let o = Orders.get(orderId)
+        return o.unitFactor
+      }
+    }
+  }
+  api SalesApi from Sales {
+    route GET "/orders/{orderId}/unit-factor" -> Orders.GetUnitFactor
+  }
+  storage pg { type: postgres }
+  resource st { for: Orders, kind: state, use: pg }
+  deployable api { platform: java, contexts: [Orders], dataSources: [st], serves: SalesApi, port: 5001 }
+}

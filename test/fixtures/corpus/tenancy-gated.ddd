@@ -184,8 +184,8 @@ system TenantGated {
     expect(noPlans.items.length).toBe(0)
     expect(noPlans.total).toBe(0)
 
-    // The REGISTRY's derived self-scope (PROMOTED from the per-backend
-    // `*-tenancy-registry-self-scope.test.ts` string copies, M-T9.42).
+    // The REGISTRY's derived self-scope (the behavioural form of the
+    // per-backend registry self-scope pins).
     // Enrichment ANDs `this.id == currentUser.tenantId` into every root read
     // of `Organization`, but never into its create — so the claim-less signup
     // bootstrap stays open (201).  The harness principal's claim is "acme",

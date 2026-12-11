@@ -1,0 +1,32 @@
+system Shop {
+  subdomain Sales {
+    context Orders {
+      valueobject Reading { celsius: decimal  label: string }
+      aggregate Sample {
+        code: string
+        price: decimal
+        rate: decimal?
+        fee: money
+        count: int
+        reading: Reading
+      }
+      repository Samples for Sample { }
+      projection PriceStats {
+        avgPrice: decimal
+        orders: int
+        from Sample as o
+        select avgPrice = avg(o.price), orders = count()
+      }
+    }
+  }
+  api SalesApi from Sales
+  storage pg { type: postgres }
+  resource ordersState { for: Orders, kind: state, use: pg }
+  deployable api {
+    platform: dotnet { persistence: dapper }
+    contexts: [Orders]
+    dataSources: [ordersState]
+    serves: SalesApi
+    port: 8080
+  }
+}

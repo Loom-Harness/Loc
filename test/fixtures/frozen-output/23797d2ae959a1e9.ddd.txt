@@ -1,0 +1,22 @@
+
+system Ops {
+  api A from S
+  subdomain S { context C {
+    aggregate Order { name: string  total: int }
+    repository Orders for Order {}
+    workflow placeOrder transactional {
+      create(customer: string, amount: int) {
+        let o = Order.create(name: customer, total: amount)
+      }
+    }
+  } }
+  storage db { type: postgres }
+  resource st { for: C, kind: state, use: db }
+  ui App {
+    framework: flutter
+    api Shop: A
+    page NewOrder { route: "/orders/new"  body: Stack { Heading { "Place order", level: 1 }, WorkflowForm { runs: placeOrder } } }
+  }
+  deployable api1 { platform: node contexts: [C] dataSources: [st] serves: A port: 8081 }
+  deployable app { platform: flutter targets: api1 ui: App { Shop: api1 } port: 3006 }
+}

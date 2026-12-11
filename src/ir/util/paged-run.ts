@@ -153,3 +153,19 @@ export function eventStreamBodyIsPure(
   const read = eventStreamReadStmt(h);
   return !!read && h.statements.every((s) => s.kind === "requires" || s === read);
 }
+
+/** True when the aggregate's rows live in one relational table, so a paged
+ *  read orders and slices them in SQL. */
+export function pagedListIsSingleTable(agg: {
+  persistedAs?: string;
+  savingShape?: string;
+  extendsAggregate?: unknown;
+  isAbstract: boolean;
+}): boolean {
+  return (
+    agg.persistedAs !== "eventLog" &&
+    (agg.savingShape ?? "relational") === "relational" &&
+    !agg.extendsAggregate &&
+    !agg.isAbstract
+  );
+}

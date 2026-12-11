@@ -1,0 +1,32 @@
+
+      system Shop {
+        api ShopApi from Catalog
+        subdomain Catalog {
+          context Cat {
+            enum Status { active inactive archived }
+            enum Tier { free pro }
+            aggregate Product with crudish { name: string  status: Status  tier: Tier? }
+            repository Products for Product { }
+          }
+        }
+        storage db { type: postgres }
+        resource catState { for: Cat, kind: state, use: db }
+        ui WebApp {
+          api Shop: ShopApi
+          page Products {
+            route: "/products"
+            body: QueryView {
+              of: Shop.Product.all,
+              loading: Text { "…" }, error: Text { "!" }, empty: Text { "0" },
+              data: rows => Stack { For { each: rows, p => Card { p.name } } }
+            }
+          }
+          page ProductNew {
+            route: "/products/new"
+            body: Stack { CreateForm { of: Product } }
+          }
+        }
+        deployable api { platform: node contexts: [Cat] dataSources: [catState] serves: ShopApi port: 3000 }
+        deployable web { platform: feliz design: corporate targets: api ui: WebApp { Shop: api } port: 3005 }
+      }
+    

@@ -4,6 +4,7 @@ import {
   canHandlerName,
   canRecordName,
   canRoutePath,
+  collectionPath,
   handlerTargets,
   historyHandlerName,
   historyReadTargets,
@@ -13,6 +14,8 @@ import {
   instanceListHandlerName,
   instanceReadTargets,
   instanceRoutePath,
+  listHandlerName,
+  listReadTargets,
   PROJECTION_KEY_PARAM,
   permissionQueryTargets,
   projectionGetHandlerName,
@@ -26,6 +29,7 @@ import {
   targetMethod,
   targetPath,
   targetRecordName,
+  unpagedListTargets,
   workflowStartRoutePath,
   workflowStartTargets,
 } from "./_handlers-shared.js";
@@ -115,6 +119,11 @@ export default defineMacro({
       // derived surface serves them on.  A read with a request record is sent
       // its record; the list read takes none and is routed to its handler.
       const reads: { path: string; handler: string; record: boolean }[] = [
+        ...[...listReadTargets(ctx), ...unpagedListTargets(ctx)].map(({ agg }) => ({
+          path: collectionPath(agg.name),
+          handler: listHandlerName(agg),
+          record: false,
+        })),
         ...historyReadTargets(ctx).map(({ agg }) => ({
           path: historyRoutePath(agg.name),
           handler: historyHandlerName(agg.name),

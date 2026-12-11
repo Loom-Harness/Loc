@@ -1,0 +1,39 @@
+
+system Demo {
+  subdomain S {
+    context C {
+      aggregate Customer with crudish {
+        name: string
+        avatar: File?
+        operation rename(n: string) { name := n }
+      }
+      repository Customers for Customer { }
+      projection ByName {
+        name: string
+        n: int
+        from Customer as c
+        group by c.name
+        select name = c.name, n = count()
+      }
+      workflow Signup { create(n: string) { let c = Customer.create(name: n) } }
+    }
+  }
+  api CApi from S
+  ui Web {
+    api C: CApi
+    component Inner() {
+      state { shown: bool = false  pg: int = 1  pic: File }
+      body: WorkflowForm { runs: Signup }
+    }
+    page Home { route: "/customers/new" body: Inner() }
+    page Detail(id: Customer id) { route: "/customers/:id" body: Text { "d" } }
+  }
+  storage primary { type: postgres }
+  storage blobs { type: localDisk }
+  resource cState { for: C, kind: state, use: primary }
+  resource cBlobs { for: C, kind: objectStore, use: blobs }
+  deployable phoenixApp {
+    platform: elixir design: coreComponents contexts: [C] dataSources: [cState, cBlobs] serves: CApi
+    ui: Web { C: phoenixApp } port: 4000
+  }
+}

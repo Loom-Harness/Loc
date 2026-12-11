@@ -1,0 +1,28 @@
+
+system S {
+  api A from D
+  subdomain D { context C {
+    aggregate Item { name: string }
+    repository Items for Item {}
+  } }
+  storage db { type: postgres }
+  resource st { for: C, kind: state, use: db }
+  ui App {
+    framework: flutter
+    api Shop: A
+    component TierBadge(score: int) {
+      derived tier: string = score > 90 ? "gold" : "silver"
+      derived shout: string = tier.toUpper()
+      body: Stack { Text { tier }, Text { shout } }
+    }
+    component Tally(step: int) {
+      state { n: int = 0 }
+      derived doubled: int = n * 2
+      action bump() { n := n + step }
+      body: Stack { Text { string(doubled) }, Button(label: "+", onClick: bump) }
+    }
+    page Home { route: "/" body: Stack { TierBadge(score: 95), Tally(step: 2) } }
+  }
+  deployable api1 { platform: node contexts: [C] dataSources: [st] serves: A port: 8081 }
+  deployable app { platform: flutter targets: api1 ui: App { Shop: api1 } port: 3006 }
+}

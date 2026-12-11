@@ -1,0 +1,35 @@
+
+system Grading {
+  subdomain Learning {
+    context Tracker {
+      aggregate Task with crudish {
+        title: string
+        score: int = 0
+        tier: string = "none"
+        attempts: int = 0
+        contains notes: Note[]
+        entity Note { text: string }
+
+        operation grade(bonus: int) {
+          if bonus > 0 {
+            precondition score > 0
+            tier := "gold"
+          }
+        }
+      }
+      repository Tasks for Task { }
+
+    }
+  }
+  api TrackerApi from Learning
+  storage primary { type: postgres }
+  resource trackerState { for: Tracker, kind: state, use: primary }
+  deployable api {
+    platform: elixir
+    design: coreComponents
+    contexts: [Tracker]
+    dataSources: [trackerState]
+    serves: TrackerApi
+    port: 4000
+  }
+}

@@ -2,6 +2,8 @@ import * as fs from "node:fs";
 import * as path from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
+import { factsFor } from "../../src/platform/metadata.js";
+import { frameworkFacts } from "../../src/platform/target-facts.js";
 import { expectReach } from "../_helpers/census-reach.js";
 
 // ---------------------------------------------------------------------------
@@ -23,6 +25,12 @@ import { expectReach } from "../_helpers/census-reach.js";
 // `test/system/gate-ledger.test.ts` drain rule).  What this gate adds is that
 // growth stops being invisible: crossing a bucket fails until the PR raises
 // that target's ceiling, in the diff, where a reviewer sees it.
+//
+// FROZEN TARGETS ONLY FALL.  A frozen target takes no new rendering, so it has
+// nothing new to pin: a frozen target directory (TARGET_OF_DIR, read against
+// the target facts) has its exact count as its ceiling.  An added assertion
+// fails, and a drain sets the ceiling to the new count.  The band below
+// applies to the live targets only.
 //
 // WHY A BAND, NOT AN EXACT VALUE.  A ceiling is valid while the count sits
 // strictly below it with at most MAX_HEADROOM to spare.  Growth to the ceiling
@@ -107,18 +115,18 @@ const CEILINGS: Record<string, number> = {
   _stmt: 200,
   _walker: 700,
   _workflow: 200,
-  angular: 1000,
-  dotnet: 2400, // the EF identity-parity pins assert the emitted C# (tracker fork, 409 path) per leg
+  angular: 748,
+  dotnet: 1123,
   // The Ecto delta-migration pins assert the emitted create/rename/key-move per
   // step (runtime proof is migration-evolution-elixir).  The outbox-relay pins
   // assert the relay, broker publishers and cron scheduler rescue a transient
   // DB/broker failure (no runtime leg injects an outage).  The #3593 wave-2 pins
   // assert elixir's event-log and fold-row tenant scope, RS-48 overflow guards
   // and the union-money arm — per-site predicates that compile cleanly when absent.
-  elixir: 3600,
-  "elixir-vanilla": 500,
-  feliz: 1500,
-  flutter: 1400, // the coded-error localizers pin the emitted Dart `t(code, english, params)` per form rung (#4473)
+  elixir: 1714,
+  "elixir-vanilla": 207,
+  feliz: 1388,
+  flutter: 1173,
   frontend: 200,
   hono: 500,
   i18n: 200,
@@ -126,14 +134,46 @@ const CEILINGS: Record<string, number> = {
   // 1900 → 2100: java's stream-tenant / fold-tenant scoping and its
   // `Math.*Exact` overflow guards (#3533, #4594, #3585) — per-site predicates in
   // emitted JPQL / service code that compile cleanly when missing.
-  java: 2000,
-  python: 1800,
+  java: 938,
+  python: 746,
   react: 1600,
-  svelte: 600,
+  svelte: 377,
   typescript: 1600, // the node pins for numeric criterion binding, run-method local renames and post-save version advance assert the emitted TS (the generated-project tsc leg is their runtime proof)
-  vue: 700,
+  vue: 453,
   walker: 200,
 };
+
+/**
+ * The test directories that pin a FROZEN target's output, and the target each
+ * one pins.  A frozen target takes no new rendering (CLAUDE.md → "Frozen
+ * targets take no new rendering"), so there is nothing new to pin there: its
+ * ceiling is its exact count, it can only fall, and a drain sets it to the new
+ * count.  The frozenness is read from the target facts, so unfreezing a target
+ * moves its directory back to the bump-to-grow band below.
+ */
+const TARGET_OF_DIR: Record<string, { platform: string } | { framework: string }> = {
+  dotnet: { platform: "dotnet" },
+  java: { platform: "java" },
+  python: { platform: "python" },
+  elixir: { platform: "elixir" },
+  "elixir-vanilla": { platform: "elixir" },
+  feliz: { platform: "feliz" },
+  flutter: { platform: "flutter" },
+  angular: { framework: "angular" },
+  vue: { framework: "vue" },
+  svelte: { framework: "svelte" },
+  react: { framework: "react" },
+  typescript: { platform: "node" },
+  hono: { platform: "node" },
+};
+
+function isFrozenDir(dir: string): boolean {
+  const t = TARGET_OF_DIR[dir];
+  if (!t) return false;
+  return "platform" in t
+    ? factsFor(t.platform)?.frozen === true
+    : frameworkFacts(t.framework)?.frozen === true;
+}
 
 function reseat(count: number): number {
   return Math.floor(count / BUCKET) * BUCKET + 2 * BUCKET;
@@ -184,9 +224,47 @@ describe("string-tier ratchet", () => {
     expect(Object.keys(counts).sort()).toEqual(Object.keys(CEILINGS).sort());
   });
 
-  it("each target sits inside its ceiling's band", () => {
+  it("every target directory named in TARGET_OF_DIR names a real target", () => {
+    const unknown = Object.entries(TARGET_OF_DIR)
+      .filter(
+        ([, t]) =>
+          ("platform" in t ? factsFor(t.platform) : frameworkFacts(t.framework)) === undefined,
+      )
+      .map(([dir]) => dir);
+    expect(
+      unknown,
+      "TARGET_OF_DIR names a platform or framework the target facts do not know",
+    ).toEqual([]);
+    expect(
+      Object.keys(counts).filter(isFrozenDir).length,
+      "no frozen target directory found",
+    ).toBeGreaterThan(0);
+  });
+
+  it("a frozen target's ceiling is its exact count — no new string tests, and a drain lowers it", () => {
     const drift = Object.entries(counts)
-      .filter(([target]) => CEILINGS[target] !== undefined)
+      .filter(([target]) => isFrozenDir(target) && CEILINGS[target] !== n(target))
+      .map(([target]) => {
+        const was = CEILINGS[target] as number;
+        const now = n(target);
+        const why =
+          now > was
+            ? `GREW (${now} > ${was}) — ${target} is a frozen target, which takes no new rendering, so it takes no new string-tier assertion; only a refusal test (loom.target-frozen-unsupported) belongs here, and it asserts the diagnostic, not emitted text`
+            : `fell to ${now} — set the ceiling to the new count so the freed room cannot be re-spent`;
+        return `  ${JSON.stringify(target)}: ${now},   // was ${was}; ${why}`;
+      });
+    function n(target: string): number {
+      return counts[target] ?? 0;
+    }
+    expect(
+      drift,
+      `frozen-target ceilings out of step — set these CEILINGS entries:\n${drift.join("\n")}`,
+    ).toEqual([]);
+  });
+
+  it("each live target sits inside its ceiling's band", () => {
+    const drift = Object.entries(counts)
+      .filter(([target]) => CEILINGS[target] !== undefined && !isFrozenDir(target))
       .filter(([target, n]) => n >= CEILINGS[target] || CEILINGS[target] - n > MAX_HEADROOM)
       .map(([target, n]) => {
         const was = CEILINGS[target];

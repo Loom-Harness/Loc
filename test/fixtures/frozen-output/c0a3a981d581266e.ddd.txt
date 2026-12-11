@@ -1,0 +1,30 @@
+
+      system Shop {
+        api ShopApi from Sales
+        subdomain Sales {
+          context Cat {
+            aggregate Order with crudish { ref: string  tags: string[]  counts: int[] }
+            repository Orders for Order { }
+          }
+        }
+        storage db { type: postgres }
+        resource catState { for: Cat, kind: state, use: db }
+        ui WebApp {
+          api Shop: ShopApi
+          page Orders {
+            route: "/orders"
+            body: QueryView {
+              of: Shop.Order.all,
+              loading: Text { "…" }, error: Text { "!" }, empty: Text { "0" },
+              data: rows => Stack { For { each: rows, o => Card { o.ref } } }
+            }
+          }
+          page OrderNew {
+            route: "/orders/new"
+            body: Stack { CreateForm { of: Order } }
+          }
+        }
+        deployable api { platform: node contexts: [Cat] dataSources: [catState] serves: ShopApi port: 3000 }
+        deployable web { platform: feliz design: corporate targets: api ui: WebApp { Shop: api } port: 3005 }
+      }
+    

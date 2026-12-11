@@ -1,0 +1,41 @@
+
+  system Shop {
+    subdomain Sales {
+      context Catalog {
+        valueobject Geo { lat: decimal  lng: decimal }
+        valueobject Address { street: string  geo: Geo }
+        valueobject Stop { label: string  spot: Geo }
+        aggregate Venue with crudish {
+          name: string
+          address: Address
+          stops: Stop[]
+        }
+        repository Venues for Venue { }
+      }
+    }
+    api CatalogApi from Sales
+    ui WebApp {
+      framework: angular
+      api Sales: CatalogApi
+      page VenueNew {
+        route: "/"
+        body: CreateForm { of: Venue, testid: "venues-new" }
+      }
+    }
+    storage primary { type: postgres }
+    resource venuesState { for: Catalog, kind: state, use: primary }
+    deployable api {
+      platform: node
+      contexts: [Catalog]
+      dataSources: [venuesState]
+      serves: CatalogApi
+      port: 8080
+    }
+    deployable web {
+      platform: web
+      design: angularMaterial
+      targets: api
+      ui: WebApp { Sales: api }
+      port: 3005
+    }
+  }

@@ -1,0 +1,273 @@
+// A workflow's `send` dispatches a record to its one handler, and a `step`
+// groups sends into one commit.
+//
+//   lone send        commits on its own; a later failure leaves it written
+//   step block       one transaction for all its sends; a failing send rolls
+//                    the whole block back and the answer names the step
+//   transactional    every send and step joins the body's one transaction
+//   let r = send     binds the handler's result
+//   undo / final     a failure after a committed step runs the undos of the
+//                    committed steps, newest first; a `final` step's write stays
+//
+// The aggregate's `Credited` event reaches its reactor only once the step that
+// raised it has committed: a rolled-back block leaves no `Entry` behind.
+system WorkflowSendSteps {
+  subdomain Bank {
+    context Ledger {
+      event Credited { acct: Account id, n: int }
+
+      aggregate Account with crudish {
+        name: string
+        bal: int
+        last: int
+        operation credit(n: int) {
+          // Reads the row too, so it is a business rule on every backend (not a
+          // field limit the wire rejects) when a workflow or handler calls it.
+          precondition n >= 0 && bal >= 0
+          bal := bal + n
+          emit Credited { acct: id, n: n }
+        }
+        operation debit(n: int) {
+          precondition bal >= n
+          bal := bal - n
+        }
+        operation setLast(v: int) { last := v }
+        operation take(n: int): int or Short {
+          last := n
+          if bal < n {
+            return Short { have: bal }
+          }
+          bal := bal - n
+          return bal
+        }
+      }
+      repository Accounts for Account { }
+
+      aggregate Entry with crudish { n: int }
+      repository Entries for Entry { }
+
+      workflow Noter {
+        a: Account id
+        create(e: Credited) by e.acct {
+          let x = Entry.create(n: e.n)
+        }
+      }
+
+      command Credit { acct: Account id, n: int }
+      commandHandler CreditHandler(cmd: Credit) {
+        let a = Accounts.get(cmd.acct)
+        a.credit(cmd.n)
+      }
+
+      command Debit { acct: Account id, n: int }
+      commandHandler DebitHandler(cmd: Debit) {
+        let a = Accounts.get(cmd.acct)
+        a.debit(cmd.n)
+      }
+
+      command SetLast { acct: Account id, v: int }
+      commandHandler SetLastHandler(cmd: SetLast) {
+        let a = Accounts.get(cmd.acct)
+        a.setLast(cmd.v)
+      }
+
+      error Short { have: int }
+      error Overdrawn { have: int }
+      payload Taken { left: int }
+      command Take { acct: Account id, n: int }
+      // Answers its expected failure by rolling its own transaction back; inside a
+      // caller's transaction that undoes the handler's part only.
+      commandHandler TakeHandler(cmd: Take): Taken or Overdrawn {
+        let a = Accounts.get(cmd.acct)
+        let r = a.take(cmd.n)
+        match r {
+          int left => { return Taken { left: left } }
+          Short e => { return Overdrawn { have: e.have } }
+        }
+      }
+
+      query Quote { n: int }
+      queryHandler QuoteHandler(q: Quote): int { return q.n * 2 }
+
+      // A lone send commits alone: the failure after it leaves it written.
+      workflow LoneThenFail {
+        create(acct: Account id) {
+          send Credit { acct: acct, n: 5 }
+          send Credit { acct: acct, n: -1 }
+        }
+      }
+
+      // A failing lone send answers the handler's failure as it is: no `step`.
+      workflow LoneFails {
+        create(acct: Account id) {
+          send Credit { acct: acct, n: -1 }
+        }
+      }
+
+      workflow BlockOk {
+        create(acct: Account id) {
+          step pay {
+            send Credit { acct: acct, n: 3 }
+            send Credit { acct: acct, n: 4 }
+          } final
+        }
+      }
+
+      // The second send fails: the first rolls back with it.
+      workflow BlockFails {
+        create(acct: Account id) {
+          step pay {
+            send Credit { acct: acct, n: 3 }
+            send Credit { acct: acct, n: -1 }
+          } final
+        }
+      }
+
+      workflow TxFails transactional {
+        create(acct: Account id) {
+          send Credit { acct: acct, n: 100 }
+          step inner { send Credit { acct: acct, n: 1 } }
+          let a = Accounts.get(acct)
+          a.credit(-1)
+        }
+      }
+
+      workflow TxOk transactional {
+        create(acct: Account id) {
+          send Credit { acct: acct, n: 2 }
+          step inner { send Credit { acct: acct, n: 3 } }
+        }
+      }
+
+      // The handler's expected failure rolls back its own part only; the workflow
+      // matches it and carries on, and its later send commits with the body.
+      workflow Tolerant transactional {
+        create(acct: Account id, n: int) {
+          send Credit { acct: acct, n: 1 }
+          let r = send Take { acct: acct, n: n }
+          match r {
+            Taken t => { }
+            Overdrawn e => { }
+          }
+          send Credit { acct: acct, n: 1 }
+        }
+      }
+
+      workflow Doubled {
+        create(acct: Account id, n: int) {
+          let r = send Quote { n: n }
+          let a = Accounts.get(acct)
+          a.credit(r)
+        }
+      }
+
+      // `boom` fails after three committed steps: `first` and `second` are
+      // undone, newest first (`last` ends at 1), `keep` is final and stays.
+      workflow Undoable {
+        create(acct: Account id, other: Account id) {
+          step first {
+            send Credit { acct: acct, n: 10 }
+          } undo {
+            send Debit { acct: acct, n: 10 }
+            send SetLast { acct: acct, v: 1 }
+          }
+          step second {
+            send Credit { acct: acct, n: 20 }
+          } undo {
+            send Debit { acct: acct, n: 20 }
+            send SetLast { acct: acct, v: 2 }
+          }
+          step keep { send Credit { acct: other, n: 1 } } final
+          step boom { send Credit { acct: acct, n: -1 } } final
+        }
+      }
+    }
+  }
+
+  api BankApi from Bank {
+    httpStatus Short -> 409
+    httpStatus Overdrawn -> 409
+  }
+  storage pg { type: postgres }
+  resource ledgerState { for: Ledger, kind: state, use: pg }
+  deployable d {
+    platform: python
+    contexts: [Ledger]
+    dataSources: [ledgerState]
+    serves: BankApi
+    port: 4000
+  }
+
+  test e2e "sends commit alone, steps commit together, undos run newest first" against d {
+    let a = api.accounts.create({ name: "a", bal: 0, last: 0 })
+    let b = api.accounts.create({ name: "b", bal: 0, last: 0 })
+
+    // A lone send stays written when a later statement fails.
+    expect(api.loneThenFail.run({ acct: a.id })).toThrow(422)
+    expect(api.accounts.getById(a).bal).toBe(5)
+    expect(api.entries.all().total).toBe(1)
+
+    // A failing lone send answers the failure alone; a failing block (below)
+    // adds the block's name.
+    expect(api.loneFails.run({ acct: a.id })).toThrow(422)
+    expect(api.accounts.getById(a).bal).toBe(5)
+
+    // A step block commits its sends together and announces them after.
+    api.blockOk.run({ acct: a.id })
+    expect(api.accounts.getById(a).bal).toBe(12)
+    expect(api.entries.all().total).toBe(3)
+
+    // A failing send rolls its block back: nothing written, nothing announced.
+    expect(api.blockFails.run({ acct: a.id })).toThrow(422)
+    expect(api.accounts.getById(a).bal).toBe(12)
+    expect(api.entries.all().total).toBe(3)
+
+    // A transactional workflow joins every send and step: all or nothing.
+    expect(api.txFails.run({ acct: a.id })).toThrow(422)
+    expect(api.accounts.getById(a).bal).toBe(12)
+    expect(api.entries.all().total).toBe(3)
+    api.txOk.run({ acct: a.id })
+    expect(api.accounts.getById(a).bal).toBe(17)
+    expect(api.entries.all().total).toBe(5)
+
+    // A handler's expected failure inside the body's transaction rolls back its
+    // own part only: the workflow carries on and the rest commits.
+    api.tolerant.run({ acct: a.id, n: 1000 })
+    expect(api.accounts.getById(a).bal).toBe(19)
+    expect(api.accounts.getById(a).last).toBe(0)
+    api.tolerant.run({ acct: a.id, n: 3 })
+    expect(api.accounts.getById(a).bal).toBe(18)
+    expect(api.accounts.getById(a).last).toBe(3)
+    expect(api.entries.all().total).toBe(9)
+
+    // `let r = send` binds the handler's result.
+    api.doubled.run({ acct: a.id, n: 4 })
+    expect(api.accounts.getById(a).bal).toBe(26)
+    expect(api.entries.all().total).toBe(10)
+
+    // Only the `final` step's write remains; the undos ran newest first.
+    expect(api.undoable.run({ acct: a.id, other: b.id })).toThrow(422)
+    expect(api.accounts.getById(a).bal).toBe(26)
+    expect(api.accounts.getById(a).last).toBe(1)
+    expect(api.accounts.getById(b).bal).toBe(1)
+    expect(api.entries.all().total).toBe(13)
+
+    // The remaining derived routes.
+    let c = api.accounts.create({ name: "c", bal: 0, last: 0 })
+    api.accounts.credit(c, { n: 2 })
+    api.accounts.debit(c, { n: 1 })
+    api.accounts.setLast(c, { v: 7 })
+    expect(api.accounts.take(c, { n: 1 }).value).toBe(0)
+    expect(api.accounts.take(c, { n: 5 })).toThrow(409)
+    api.accounts.update(c, { name: "c2", bal: 1, last: 7 })
+    expect(api.accounts.all().total).toBe(3)
+    let en = api.entries.create({ n: 0 })
+    expect(api.entries.getById(en).n).toBe(0)
+    api.entries.update(en, { n: 1 })
+    api.entries.destroy(en)
+    api.accounts.destroy(c)
+    api.accounts.destroy(a)
+    api.accounts.destroy(b)
+  }
+}
+// loom-test-source: test/fixtures/corpus/workflow-send-steps.ddd

@@ -1,0 +1,22 @@
+
+  system S {
+    subdomain D { context C {
+      aggregate Order with crudish {
+        tally: int
+        operation settle(base: int) extern { precondition base > 0 }
+      }
+      repository Orders for Order { }
+      domainService Pricing {
+        operation quote(event: int, base: int): int { return event + base }
+      }
+      workflow Fulfil {
+        size: int
+        create(qty: int) { }
+        function score(event: int, base: int): int = event + base
+      }
+    }}
+    api A from D
+    storage pg { type: postgres }
+    resource cState { for: C, kind: state, use: pg }
+    deployable d { platform: dotnet  contexts: [C]  dataSources: [cState]  serves: A  port: 3000 }
+  }

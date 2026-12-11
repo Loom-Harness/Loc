@@ -1,0 +1,48 @@
+
+system FormsDemo {
+  subdomain S {
+    context Shop {
+      enum Status { draft active archived }
+      valueobject Cost { amount: int  currency: string }
+      aggregate Product with crudish {
+        name: string
+        price: int
+        weight: decimal
+        active: bool
+        status: Status
+        launchedAt: datetime
+        note: string?
+        cost: Cost
+        vehicle: Cost?
+        operation discount(percent: int) { }
+      }
+      repository Products for Product { }
+    }
+  }
+  api ShopApi from S
+  ui MobileApp {
+    framework: flutter
+    api Shop: ShopApi
+
+    page NewProduct {
+      route: "/products/new"
+      body: Stack {
+        Heading { "New Product", level: 1 },
+        CreateForm { of: Product }
+      }
+    }
+
+    page ProductAdmin {
+      route: "/products/:id/admin"
+      body: Stack {
+        Heading { "Admin", level: 1 },
+        OperationForm { of: Product, op: discount },
+        DestroyForm { of: Product }
+      }
+    }
+  }
+  storage primary { type: postgres }
+  resource st { for: Shop, kind: state, use: primary }
+  deployable api1 { platform: node contexts: [Shop] dataSources: [st] serves: ShopApi port: 8081 }
+  deployable app { platform: flutter targets: api1 ui: MobileApp { Shop: api1 } port: 3006 }
+}

@@ -1,0 +1,14 @@
+
+system Fleet {
+  subdomain D {
+    context Fleet {
+      abstract aggregate Vehicle { name: string }
+      aggregate Car extends Vehicle with crudish { doors: int }
+      repository Cars for Car {}
+    }
+  }
+  api A from D
+  storage primary { type: postgres }
+  resource st { for: Fleet, kind: state, use: primary }
+  deployable d { platform: dotnet  contexts: [Fleet]  dataSources: [st]  serves: A  port: 4000 }
+}

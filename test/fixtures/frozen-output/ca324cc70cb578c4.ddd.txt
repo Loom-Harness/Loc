@@ -1,0 +1,37 @@
+system EsFold {
+  subdomain Core {
+    context Orders {
+      valueobject Cost { amount: int  currency: string }
+      event Placed { order: Order id, customer: string }
+      event Tagged { order: Order id, tag: string }
+      event Discounted { order: Order id, amount: int }
+      event Charged { order: Order id, amt: int }
+      event Boxed { order: Order id, label: string }
+      aggregate Order persistedAs: eventLog {
+        customer: string
+        total: int
+        tags: string[]
+        charges: Cost[]
+        contains boxes: Box[]
+        entity Box { label: string  contains items: Item[] }
+        entity Item { sku: string }
+        create place(customer: string) { emit Placed { order: id, customer: customer } }
+        operation tag(tag: string) { emit Tagged { order: id, tag: tag } }
+        operation discount(amount: int) { emit Discounted { order: id, amount: amount } }
+        operation charge(amt: int) { emit Charged { order: id, amt: amt } }
+        operation box(label: string) { emit Boxed { order: id, label: label } }
+        apply(e: Placed) { customer := e.customer }
+        apply(e: Tagged) { tags += e.tag }
+        apply(e: Discounted) { total -= e.amount }
+        apply(e: Charged) { charges += Cost { amount: e.amt, currency: "USD" } }
+        apply(e: Boxed) { boxes += Box { label: e.label } }
+      }
+      repository Orders for Order { }
+      criterion OrdersByCustomer(customer: string) of Order = this.customer == customer
+    }
+  }
+  api OrdersApi from Core
+  storage pg { type: postgres }
+  resource orderLog { for: Orders, kind: eventLog, use: pg }
+  deployable api { platform: elixir design: coreComponents, contexts: [Orders], dataSources: [orderLog], serves: OrdersApi, port: 4000 }
+}

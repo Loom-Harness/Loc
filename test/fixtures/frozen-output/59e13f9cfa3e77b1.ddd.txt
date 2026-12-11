@@ -1,0 +1,33 @@
+
+    system Coll {
+      subdomain Core {
+        context Tracking {
+          valueobject Amount { scale: int }
+         valueobject Total { n: int }
+         valueobject Scale { n: int }
+         event Filed { amount: decimal }
+          aggregate Issue {
+            
+        amount: decimal
+        price: Amount
+        filed: string
+        function scale(): int = price.scale
+        operation total(s: int) {
+          price := Amount { scale: s }
+          emit Filed { amount: amount }
+        }
+          }
+          repository Issues for Issue { }
+        }
+      }
+      api TrackingApi from Core
+      storage primary { type: postgres }
+      resource appState { for: Tracking, kind: state, use: primary }
+      deployable api {
+        platform: dotnet
+        contexts: [Tracking]
+        dataSources: [appState]
+        serves: TrackingApi
+        port: 8080
+      }
+    }

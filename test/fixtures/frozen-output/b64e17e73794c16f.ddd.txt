@@ -1,0 +1,18 @@
+
+system Shop {
+  subdomain Sales {
+    context Ordering {
+      aggregate Order { code: string }
+      repository Orders for Order { }
+      commandHandler PlaceOrder(code: string): Order id extern;
+      queryHandler GetQuote(orderId: Order id): string extern;
+    }
+  }
+  api SalesApi from Sales {
+    route POST "/orders" -> Ordering.PlaceOrder
+    route GET  "/orders/{orderId}/quote" -> Ordering.GetQuote
+  }
+  storage pg { type: postgres }
+  resource st { for: Ordering, kind: state, use: pg }
+  deployable api { platform: elixir design: coreComponents, contexts: [Ordering], dataSources: [st], serves: SalesApi, port: 5001 }
+}

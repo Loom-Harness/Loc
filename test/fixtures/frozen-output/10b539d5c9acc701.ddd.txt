@@ -1,0 +1,56 @@
+
+system Demo {
+  subdomain S {
+    context C {
+      aggregate Order with crudish { customerId: string }
+      repository Orders for Order { }
+    }
+  }
+  api A from S
+  ui Web {
+    api C: A
+    store Cart {
+      state {
+        lines: string[]
+        count: int = 0
+      }
+      action add(sku: string) {
+        lines += sku
+        count += 1
+      }
+      action clear() {
+        lines := [ ]
+        count := 0
+      }
+    }
+    component CartSummary() {
+      action addOne() { Cart.add("SKU-1") }
+      body: Stack {
+        Heading { "Items in cart", level: 3 },
+        Button { "Add item", onClick: addOne }
+      }
+    }
+    page CartPage {
+      route: "/cart"
+      state { confirming: bool = false }
+      action discard() { Cart.clear() }
+      body: Stack {
+        Heading { "Your cart", level: 1 },
+        Heading { Cart.count, level: 2 },
+        CartSummary(),
+        Button { "Discard", onClick: discard }
+      }
+    }
+  }
+  storage primary { type: postgres }
+  resource st { for: C, kind: state, use: primary }
+  deployable app {
+    platform: elixir
+    design: coreComponents
+    contexts: [C]
+    dataSources: [st]
+    serves: A
+    ui: Web { C: app }
+    port: 4000
+  }
+}

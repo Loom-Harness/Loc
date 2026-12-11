@@ -1,0 +1,31 @@
+
+system Demo {
+  subdomain M {
+    context C {
+      aggregate Doc {
+        name: string
+        derived display: string = name
+      }
+      repository Docs for Doc { }
+    }
+  }
+  api DemoApi from M
+  ui DemoUi {
+    component Panel(title: string) {
+      body: Card { Text { title }, Slot {} }
+    }
+    component Plain(label: string) {
+      body: Text { label }
+    }
+    page Landing {
+      route: "/"
+      body: Stack { Heading { "Hi" } }
+    }
+  }
+  storage loomDb { type: postgres }
+  resource cState { for: C, kind: state, use: loomDb }
+  deployable phoenixApp {
+    platform: elixir design: coreComponents, contexts: [C], dataSources: [cState], serves: DemoApi,
+    ui: DemoUi, port: 4000
+  }
+}

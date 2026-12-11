@@ -76,8 +76,8 @@ const EXPLICIT = `
           let o = Orders.get(cmd.id)
           o.cancel()
         }
-        // Every row, paged through the list read; no route yet (the derived
-        // GET /orders serves the list).
+        // Every row, paged through the list read, routed at
+        // GET /orders.
         queryHandler ListOrders(): Order paged {
           let r = Orders.all()
           return r
@@ -87,6 +87,7 @@ const EXPLICIT = `
     api SalesApi from Sales {
       route GET  "/orders/{id}"        send Ordering.GetOrderByIdQuery
       route POST "/orders/{id}/cancel" send Ordering.CancelOrderCommand
+      route GET  "/orders"             -> Ordering.ListOrders
     }
     storage pg { type: postgres }
     resource st { for: Ordering, kind: state, use: pg }
@@ -134,9 +135,9 @@ describe("scaffoldHandlers + scaffoldApi — expansion (operation + get-by-id)",
     const { model } = await parseString(MACRO, { validate: false });
     const api = [...AstUtils.streamAllContents(model)].find(isApi) as Api;
     expect(
-      api.routes.map(
-        (r) => `${r.method} ${r.path} send ${r.sends?.context.$refText}.${r.sends?.record}`,
-      ),
+      api.routes
+        .filter((r) => r.sends)
+        .map((r) => `${r.method} ${r.path} send ${r.sends?.context.$refText}.${r.sends?.record}`),
     ).toEqual([
       "GET /orders/{id} send Ordering.GetOrderByIdQuery",
       "POST /orders/{id}/cancel send Ordering.CancelOrderCommand",
@@ -189,6 +190,11 @@ describe("scaffoldHandlers + scaffoldApi — equivalence with explicit form", ()
         method: "POST",
         path: "/orders/{id}/cancel",
         binding: { kind: "send", context: "Ordering", record: "CancelOrderCommand", binds: [] },
+      },
+      {
+        method: "GET",
+        path: "/orders",
+        binding: { kind: "handler", context: "Ordering", handler: "ListOrders" },
       },
     ]);
   });
@@ -268,7 +274,9 @@ describe("scaffoldHandlers + scaffoldApi — A3.2 create source kind", () => {
   it("emits POST /orders (create) beside the get-by-id / operation / destroy routes", async () => {
     const { model } = await parseString(A32, { validate: false });
     const api = [...AstUtils.streamAllContents(model)].find(isApi) as Api;
-    const routes = api.routes.map((r) => `${r.method} ${r.path} send ${r.sends?.record}`);
+    const routes = api.routes
+      .filter((r) => r.sends)
+      .map((r) => `${r.method} ${r.path} send ${r.sends?.record}`);
     expect(routes).toContain("POST /orders send CreateOrderCommand");
     // Full ordered surface: get-by-id, create, operation, destroy.
     expect(routes).toEqual([

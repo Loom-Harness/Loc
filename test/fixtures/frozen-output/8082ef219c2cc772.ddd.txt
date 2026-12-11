@@ -1,0 +1,21 @@
+
+system Demo {
+  subdomain S { context C { } }
+  ui WebApp {
+    framework: feliz
+    page Home {
+      route: "/"
+      body: Stack {
+        Icon { name: "settings", size: "md" },
+        Icon { name: "check", size: "sm" },
+        Icon { svg: "<svg viewBox='0 0 24 24'><circle cx='12' cy='12' r='10'/></svg>" },
+        Tabs {
+          Tab { "Overview", Card { "Info", Text { "over" } } },
+          Tab { "Details", Text { "det" } }
+        }
+      }
+    }
+  }
+  deployable api { platform: node contexts: [C] port: 3000 }
+  deployable web { platform: feliz design: corporate targets: api ui: WebApp port: 3005 }
+}

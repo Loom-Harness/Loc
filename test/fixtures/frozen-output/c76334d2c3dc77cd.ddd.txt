@@ -1,0 +1,45 @@
+
+system DivProbe {
+  subdomain Ops {
+    context Ops {
+
+      valueobject Slot {
+        offset: long
+        derived half: long = offset.divTrunc(2)
+      }
+
+      aggregate Job with crudish {
+        seq: int
+        big: long
+        bay: Slot
+        derived pairs: int = seq.divTrunc(2)
+        derived thirds: long = big.divTrunc(3)
+        invariant seq.divTrunc(2) >= 0
+
+        operation advance(by: int) {
+          let next = (seq + by).divTrunc(24)
+          seq := next
+        }
+      }
+
+      repository Jobs for Job { }
+
+      domainService Sharding {
+        operation shardOf(n: int): int {
+          return n.divTrunc(16)
+        }
+      }
+    }
+  }
+
+  api DivApi from Ops
+  storage primary { type: postgres }
+  resource opsState { for: Ops, kind: state, use: primary }
+  deployable svc {
+    platform: python
+    contexts: [Ops]
+    dataSources: [opsState]
+    serves: DivApi
+    port: 4000
+  }
+}

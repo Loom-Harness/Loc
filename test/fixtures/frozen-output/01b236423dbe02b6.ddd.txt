@@ -1,0 +1,39 @@
+
+system Denials {
+  user {
+    id: string
+    level: int
+  }
+  subdomain Sales {
+    context Sales {
+      aggregate Order with crudish {
+        total: int
+        status: string
+
+        operation cancel() {
+          requires currentUser.level > 2
+          precondition total > 0
+          status := "cancelled"
+        }
+
+        operation reopen() when status != "open" {
+          status := "open"
+        }
+      }
+      repository Orders for Order { }
+      criterion OrdersRecent of Order = this.total > 0
+    }
+  }
+  api SalesApi from Sales { httpStatus NotFound -> 410 }
+  storage primary { type: postgres }
+  resource salesState { for: Sales, kind: state, use: primary }
+  deployable d {
+    platform: elixir
+    design: coreComponents
+    contexts: [Sales]
+    dataSources: [salesState]
+    serves: SalesApi
+    port: 8080
+    auth: required
+  }
+}

@@ -1,0 +1,18 @@
+
+system P {
+  subdomain S { context C {
+    valueobject Address { zip: string  city: string }
+    valueobject Shipping { address: Address  method: string }
+  } }
+  ui WebApp {
+    page Edit {
+      route: "/edit"
+      state { draft: Shipping }
+      action setZip(z: string) { draft.address.zip := z }
+      action setMethod(m: string) { draft.method := m }
+      body: Stack { Heading { "H", level: 1 }, Button { "b", onClick: setMethod } }
+    }
+  }
+  deployable api { platform: node contexts: [C] port: 3000 }
+  deployable web { platform: feliz design: corporate targets: api ui: WebApp port: 3005 }
+}

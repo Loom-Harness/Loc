@@ -1,0 +1,25 @@
+
+system FU {
+  subdomain S {
+    context Shop {
+      aggregate Product { name: string }
+      repository Products for Product { }
+    }
+  }
+  api ShopApi from S
+  ui MobileApp {
+    framework: flutter
+    api Shop: ShopApi
+    page Upload {
+      route: "/upload"
+      state { doc: File }
+      body: Stack { Heading { "Upload", level: 1 }, FileUpload { "Document", bind: doc } }
+    }
+  }
+  storage db { type: postgres }
+  storage files { type: localDisk }
+  resource obj { for: Shop, kind: objectStore, use: files }
+  resource st { for: Shop, kind: state, use: db }
+  deployable api1 { platform: node contexts: [Shop] dataSources: [st, obj] serves: ShopApi port: 8081 }
+  deployable app { platform: flutter targets: api1 ui: MobileApp { Shop: api1 } port: 3006 }
+}

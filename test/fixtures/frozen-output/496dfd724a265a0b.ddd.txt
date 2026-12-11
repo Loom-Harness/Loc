@@ -1,0 +1,28 @@
+
+system Carting {
+  subdomain Sales {
+    context Carts {
+      valueobject Cost { amount: int  currency: string }
+      enum CartStatus { open, checkedOut }
+      aggregate Cart shape: document with crudish {
+        reference: string
+        status: CartStatus
+        subtotal: Cost
+        itemCount: int
+        invariant itemCount >= 0
+      }
+      repository Carts for Cart { }
+    }
+  }
+  api CartsApi from Sales
+  storage pg { type: postgres }
+  resource cartState { for: Carts, kind: state, use: pg }
+  deployable api {
+    platform: elixir
+    design: coreComponents
+    contexts: [Carts]
+    dataSources: [cartState]
+    serves: CartsApi
+    port: 4000
+  }
+}

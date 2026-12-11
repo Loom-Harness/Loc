@@ -1,0 +1,35 @@
+system FulfillmentSys {
+  subdomain Fulfillment {
+    context Fulfillment {
+      event OrderPlaced { order: Order id, at: datetime }
+      event PaymentRegistered { order: Order id, amount: int }
+      event FulfillmentCancelled { order: Order id }
+      aggregate Order {
+        status: string
+        create() { }
+      }
+      repository Orders for Order { }
+      channel Lifecycle { carries: [OrderPlaced, PaymentRegistered, FulfillmentCancelled]  delivery: broadcast  retention: ephemeral }
+      workflow OrderFulfillment eventSourced {
+        orderId: Order id
+        paid: int
+        cancelled: bool
+        create(p: OrderPlaced) by p.order { emit PaymentRegistered { order: p.order, amount: 0 } }
+        on(pr: PaymentRegistered) by pr.order { precondition long(cancelled ? paid : 0) >= 0  emit FulfillmentCancelled { order: pr.order } }
+        apply(pr: PaymentRegistered) { paid := paid + pr.amount }
+        apply(fc: FulfillmentCancelled) { cancelled := true }
+      }
+    }
+  }
+  api FulfillmentApi from Fulfillment
+  storage pg { type: postgres }
+  resource fulfillmentState { for: Fulfillment, kind: state, use: pg }
+  deployable api {
+    platform: elixir
+    design: coreComponents
+    contexts: [Fulfillment]
+    dataSources: [fulfillmentState]
+    serves: FulfillmentApi
+    port: 4000
+  }
+}

@@ -1,0 +1,26 @@
+
+  system Smoke {
+    subdomain Sales {
+      context Orders {
+        aggregate Order with crudish { total: int }
+      }
+    }
+    ui Web {
+      framework: angular
+      page Home {
+        route: "/"
+        title: "Home"
+        state { count: int = 0 }
+        action inc() { count := count + 1 }
+        action reset() { count := 0 }
+        body: Stack {
+          Button { "Increment", onClick: inc, variant: "primary", testid: "inc" },
+          Button { "Reset", onClick: reset, testid: "reset" }
+        }
+      }
+    }
+    storage primary { type: postgres }
+    resource ordersState { for: Orders, kind: state, use: primary }
+    deployable api { platform: node, contexts: [Orders], dataSources: [ordersState], port: 8080 }
+    deployable web { platform: web design: angularMaterial, targets: api, ui: Web, port: 3004 }
+  }

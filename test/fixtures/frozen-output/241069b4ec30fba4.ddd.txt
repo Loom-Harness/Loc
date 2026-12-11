@@ -1,0 +1,154 @@
+// An AUTHOR-WRITTEN read filter that reads the request principal — a row-level
+// "my own records" query spelled directly in a `find`'s / `retrieval`'s `where`,
+// rather than derived by a tenancy capability.
+//
+// No corpus fixture carried this shape before.  `currentUser` appeared only in
+// GATES (`requires currentUser.role == "agent"` — read-gates, auth-simple,
+// auth-oidc, lifecycle-guard) and in DERIVED tenancy filters the enrichment
+// synthesises (tenancy-*), never inside a predicate the author wrote on a query.
+// The two are different emitter paths, and the crossing is where ELIXIR broke
+// (audit F-013, S1) — twice over on the same line:
+//
+//   1. the principal was interpolated UNPINNED into the Ecto query, which
+//      admits no unbound locals:
+//
+//        query = from(record in Api.Field.WorkOrder,
+//                     where: record.technician_user_id == current_user.id)
+//
+//        ** (Ecto.Query.CompileError) unbound variable `current_user` in query.
+//           If you are attempting to interpolate a value, use ^var
+//
+//      The fail-closed pin `^(current_user && current_user.<claim>)` was applied
+//      by a post-pass that only ever saw the DERIVED capability filters — the
+//      compiler-generated tenancy filter on the very next emitted line pinned
+//      correctly while the author's predicate did not.
+//
+//   2. the actor was never THREADED: the "does this aggregate need the
+//      principal" predicate read the aggregate's capability `filter`s only, so
+//      the find's head bound no `current_user` and the pin then named an
+//      undefined variable.
+//
+// Both are hard `mix compile` failures on the emitted project, so the corpus
+// elixir leg catches a regression the moment this fixture exists.  The other
+// four backends reach the principal through an AMBIENT accessor
+// (`requireCurrentUser()`, `RequestContext.Current`, the Spring SpEL
+// `@currentUserAccessor`), which is why the gap stayed invisible there.
+//
+// The aggregate deliberately carries NO tenancy capability: with one, the
+// derived filter would thread the actor and MASK the author-written half — the
+// exact reason the defect survived.  A find with no principal in its predicate
+// sits beside it so the threading stays scoped to the finds that need it.
+//
+// RUNTIME + COMPILE (wave C3 packet 3a, M-T9.13).  This header used to say a
+// behavioural block was impossible because the dev-claim surface cannot SET a
+// `guid` principal id.  True, and beside the point: it does not need to.  The
+// claim is not a generated ROW id — it is `user.id: guid`, and every backend's
+// dev-stub principal carries the SAME built-in value for it, the zero guid
+// (`src/generator/_auth/dev-stub-id.ts`, and each stub table's `guid` arm).  So
+// a row whose `technicianUserId` is the zero guid is the caller's own, and a
+// row with any other guid is somebody else's — which is all a "my records"
+// filter needs.  The block at the bottom seeds both and reads the COUNTS: a
+// backend that drops the author-written predicate answers every row, one that
+// binds the principal to null answers none.  (The `retrieval` is not a route —
+// it is consumed server-side — so its half stays with the compile tier.)
+system FieldOps {
+  user { id: guid  role: string }
+  subdomain Field {
+    context Work with scaffoldGet(of: MineTitled) {
+      aggregate WorkOrder with crudish {
+        technicianUserId: guid
+        title: string
+        done: bool
+        // An operation BODY that reads the principal — the aggregate method
+        // takes it as a parameter, which the command handler must pass.
+        operation claim() {
+          technicianUserId := currentUser.id
+        }
+      }
+      repository WorkOrders for WorkOrder
+      // The same predicate on a SINGLE-ROW read (`scaffoldGet` — the criterion's
+      // first match), whose handler threads the principal into the repository
+      // call.  Two rows share the title "Boiler", so only the principal half
+      // makes the read unique.
+      criterion MineTitled(t: string) of WorkOrder = technicianUserId == currentUser.id && title == t
+      // THE SUBJECT — an author-written predicate over the principal.
+      criterion WorkOrdersMine of WorkOrder = this.technicianUserId == currentUser.id
+      queryHandler ListWorkOrdersMine(): WorkOrder[] {
+        let r = WorkOrders.all(WorkOrdersMine())
+        return r
+      }
+      // …crossed with a declared parameter, so the pinned principal and the
+      // pinned param share one predicate (different renderer arms).
+      criterion WorkOrdersMineByState(d: bool) of WorkOrder = this.technicianUserId == currentUser.id && this.done == d
+      queryHandler ListWorkOrdersMineByState(d: bool): WorkOrder[] {
+        let r = WorkOrders.all(WorkOrdersMineByState(d))
+        return r
+      }
+      // A find with NO principal in its predicate — the threading must stay
+      // scoped to the finds that need it, not spread aggregate-wide.
+      criterion WorkOrdersByTitle(t: string) of WorkOrder = this.title == t
+      queryHandler ListWorkOrdersByTitle(t: string): WorkOrder[] {
+        let r = WorkOrders.all(WorkOrdersByTitle(t))
+        return r
+      }
+      // The same predicate on the RETRIEVAL path, which is a separate emitter
+      // (its own module + `opts`-threaded actor) on the backend that broke.
+      retrieval MyOpenWork() of WorkOrder {
+        where: this.technicianUserId == currentUser.id && this.done == false
+      }
+    }
+  }
+  api WorkApi with scaffoldGetApi(of: MineTitled) from Field {
+    route GET "/mine_work_orders" -> Work.ListWorkOrdersMine
+    route GET "/work_orders/mine_by_state/{d}" -> Work.ListWorkOrdersMineByState
+    route GET "/work_orders/by_title/{t}" -> Work.ListWorkOrdersByTitle
+  }
+  storage primary { type: postgres }
+  resource workState { for: Work, kind: state, use: primary }
+  deployable d {
+    platform: python
+    contexts: [Work]
+    dataSources: [workState]
+    serves: WorkApi
+    port: 4000
+    auth: required
+  }
+
+  test e2e "an author-written currentUser predicate returns the caller's own rows" against d {
+    // The dev-stub principal's id — the zero guid on all five backends.
+    let own = api.work_orders.create({ technicianUserId: "00000000-0000-0000-0000-000000000000", title: "Boiler", done: false })
+    let ownDone = api.work_orders.create({ technicianUserId: "00000000-0000-0000-0000-000000000000", title: "Pump", done: true })
+    let other = api.work_orders.create({ technicianUserId: "7b0c1c7e-0000-4000-8000-000000000001", title: "Boiler", done: false })
+
+    // THE SUBJECT: two of three rows are the caller's.
+    let mine = api.work.listWorkOrdersMine()
+    expect(mine.count()).toBe(2)
+    // …crossed with a declared parameter.
+    let openMine = api.work.listWorkOrdersMineByState(false)
+    expect(openMine.count()).toBe(1)
+    expect(openMine.first().title).toBe("Boiler")
+    expect(api.work.listWorkOrdersMineByState(true).first().title).toBe("Pump")
+    // The principal-free find beside it sees BOTH "Boiler" rows.
+    expect(api.work.listWorkOrdersByTitle("Boiler").count()).toBe(2)
+    // The single-row read reads the same principal.
+    expect(api.work.getWorkOrderByMineTitled({ t: "Boiler" }).technicianUserId).toBe("00000000-0000-0000-0000-000000000000")
+    expect(api.work.getWorkOrderByMineTitled({ t: "Pump" }).done).toBe(true)
+
+    // The caller claims the other technician's row: the operation body writes
+    // the principal's id, and every filter follows.
+    api.work_orders.claim(other)
+    expect(api.work_orders.getById(other).technicianUserId).toBe("00000000-0000-0000-0000-000000000000")
+    expect(api.work.listWorkOrdersMine().count()).toBe(3)
+    // The generic update hands it back: the filter follows that write too.
+    api.work_orders.update(other, { technicianUserId: "7b0c1c7e-0000-4000-8000-000000000001", title: "Boiler", done: false })
+    expect(api.work.listWorkOrdersMine().count()).toBe(2)
+    expect(api.work_orders.getById(other).title).toBe("Boiler")
+    expect(api.work_orders.all().total).toBe(3)
+    api.work_orders.destroy(ownDone)
+    expect(api.work.listWorkOrdersMineByState(true).count()).toBe(0)
+    api.work_orders.destroy(own)
+    api.work_orders.destroy(other)
+    expect(api.work_orders.getById(own)).toThrow(404)
+  }
+}
+// loom-test-source: test/fixtures/corpus/principal-read-filter.ddd

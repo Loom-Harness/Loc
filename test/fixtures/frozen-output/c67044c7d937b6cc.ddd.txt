@@ -1,0 +1,8 @@
+system J { subdomain Core { context Core {
+  valueobject Addr { street: string }
+  aggregate Tag with crudish { label: string }
+  aggregate Post with crudish { title: string  tags: Tag id[]  related: Tag id[]  addrs: Addr[] }
+  repository Tags for Tag { }  repository Posts for Post { } } }
+  api A from Core  storage primary { type: postgres }
+  resource s { for: Core, kind: state, use: primary }
+  deployable dex { platform: elixir design: coreComponents contexts: [Core] dataSources: [s] serves: A port: 4005 } }

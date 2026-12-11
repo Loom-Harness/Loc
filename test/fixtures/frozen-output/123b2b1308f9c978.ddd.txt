@@ -1,0 +1,57 @@
+system Fixture {
+  subdomain Fixture {
+
+      context T {
+        aggregate Customer {
+          name: string
+          derived display: string = name
+          creditLimit: decimal
+          operation addCredit(amount: decimal) {
+            precondition amount > 0
+            creditLimit := creditLimit + amount
+          }
+        }
+        repository Customers for Customer { }
+        workflow ser transactional(serializable) {
+      create(customerId: Customer id, amount: decimal) {
+          let c = Customers.get(customerId)
+          c.addCredit(amount)
+        }
+    }
+        workflow rr transactional(repeatableRead) {
+      create(customerId: Customer id, amount: decimal) {
+          let c = Customers.get(customerId)
+          c.addCredit(amount)
+        }
+    }
+        workflow ru transactional(readUncommitted) {
+      create(customerId: Customer id, amount: decimal) {
+          let c = Customers.get(customerId)
+          c.addCredit(amount)
+        }
+    }
+        workflow rc transactional(readCommitted) {
+      create(customerId: Customer id, amount: decimal) {
+          let c = Customers.get(customerId)
+          c.addCredit(amount)
+        }
+    }
+        workflow plain transactional {
+      create(customerId: Customer id, amount: decimal) {
+          let c = Customers.get(customerId)
+          c.addCredit(amount)
+        }
+    }
+      }
+    
+  }
+  api FixtureApi from Fixture
+  storage pg { type: postgres }
+  resource TState { for: T, kind: state, use: pg }
+  deployable app {
+    platform: dotnet
+    contexts: [T]
+    dataSources: [TState]
+    serves: FixtureApi
+  }
+}

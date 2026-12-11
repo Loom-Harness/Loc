@@ -1,0 +1,33 @@
+
+system S {
+  subdomain D {
+    context B {
+      enum Kind { A, B }
+      event Opened {
+        booking: Booking id
+        at: datetime?
+        day: date?
+        price: money?
+        qty: int?
+        big: long?
+        ratio: decimal?
+        flag: bool?
+        note: string?
+        kind: Kind?
+        other: Booking id?
+      }
+      aggregate Booking persistedAs: eventLog {
+        note: string
+        create open(at: datetime?, day: date?, price: money?, qty: int?, big: long?, ratio: decimal?, flag: bool?, note: string?, kind: Kind?, other: Booking id?) {
+          emit Opened { booking: id, at: at, day: day, price: price, qty: qty, big: big, ratio: ratio, flag: flag, note: note, kind: kind, other: other }
+        }
+        apply(e: Opened) { note := "x" }
+      }
+      repository Bookings for Booking { }
+    }
+  }
+  api A from D
+  storage primary { type: postgres }
+  resource bLog { for: B, kind: eventLog, use: primary }
+  deployable api { platform: python  contexts: [B]  dataSources: [bLog]  serves: A port: 3000 }
+}

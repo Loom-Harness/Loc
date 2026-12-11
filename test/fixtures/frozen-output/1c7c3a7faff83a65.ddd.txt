@@ -1,0 +1,43 @@
+system S {
+  subdomain Sales {
+    context Billing {
+      valueobject Zip {
+        code: string
+        invariant code.length >= 4 && code.length <= 10
+      }
+      aggregate Customer {
+        billingEmail: string
+        seats: int
+        discount: decimal
+        tag: string
+        handle: string
+        contact: string
+        zip: Zip
+        invariant billingEmail.matches("^[^@]+@[^@]+\\.[^@]+$")
+        invariant seats >= 1 && seats <= 500
+        invariant discount > 0.5
+        invariant tag.length == 3
+        invariant handle.length >= 2 && handle.length <= 20
+        invariant contact.matches("^[a-z]+$") && contact.length <= 12
+        create(billingEmail: string, seats: int, discount: decimal, tag: string, handle: string, contact: string, zip: Zip) {
+          billingEmail := billingEmail
+          seats := seats
+          discount := discount
+          tag := tag
+          handle := handle
+          contact := contact
+          zip := zip
+        }
+        operation resize(count: int) {
+          precondition count >= 1
+          seats := count
+        }
+      }
+      repository Customers for Customer { }
+    }
+  }
+  api BillingApi from Sales
+  storage db { type: postgres }
+  resource st { for: Billing, kind: state, use: db }
+  deployable api { platform: python contexts: [Billing] dataSources: [st] serves: BillingApi port: 8080 }
+}

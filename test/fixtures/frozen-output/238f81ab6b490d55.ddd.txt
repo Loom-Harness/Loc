@@ -1,0 +1,24 @@
+
+system InvApp {
+  subdomain S {
+    context C {
+      aggregate Product with crudish {
+        note: string?
+        invariant note == null || note.length <= 10
+      }
+      repository Products for Product { }
+      aggregate Other { label: string }
+      repository Others for Other { }
+    }
+  }
+  storage db { type: postgres }
+  resource cState { for: C, kind: state, use: db }
+  ui WebApp {
+    page Home {
+      route: "/"
+      body: Stack { CreateForm { of: Product } }
+    }
+  }
+  deployable api { platform: node contexts: [C] dataSources: [cState] port: 3000 }
+  deployable web { platform: feliz design: corporate targets: api ui: WebApp port: 3005 }
+}
