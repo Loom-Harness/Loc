@@ -38,7 +38,15 @@ const SHIPPED: Record<string, string[] | null> = {
   ContractParam: ["name", "type"],
   ContractParamDefault: ["name", "value"],
   ContractProjection: ["context", "fields", "many", "name"],
-  ContractWorkflow: ["context", "instance", "name", "params", "requestBase", "resultSegment", "runPath"],
+  ContractWorkflow: [
+    "context",
+    "instance",
+    "name",
+    "params",
+    "requestBase",
+    "resultSegment",
+    "runPath",
+  ],
   ContractOperation: [
     "aggregate",
     "claimedByExplicitRoute",
