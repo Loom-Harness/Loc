@@ -361,14 +361,16 @@ export const CAN_RESULT = "CanResult";
  *  a `when` guard whose gates read no parameter (`hasPermissionQuery`, the AST
  *  twin of the IR's `isPermissionQueryOp`).  An op whose gate reads a param has
  *  no answer before its arguments exist, so its button stays enabled and the
- *  submit answers 403/409. */
+ *  submit answers 403/409.  An op whose gate holds an `exists` is left to the
+ *  derived `can_<op>` probe: a handler body cannot call it
+ *  (`loom.exists-outside-query`). */
 export function permissionQueryTargets(
   ctx: BoundedContext,
 ): readonly { readonly agg: Aggregate; readonly repo: Repository; readonly op: Operation }[] {
   return partitionAggregates(ctx).served.flatMap(({ agg, repo }) =>
     (agg.members ?? [])
       .filter(isOperation)
-      .filter(hasPermissionQuery)
+      .filter((op) => hasPermissionQuery(op) && !gatesReadRepository(op))
       .map((op) => ({ agg, repo, op })),
   );
 }
