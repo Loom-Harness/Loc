@@ -39,47 +39,7 @@ on:
   # when a draft flips; `labeled` is deliberately absent (a label event would
   # re-run the boots and, with PR-aware concurrency, cancel the live run).
   pull_request:
-    types: [opened, synchronize, reopened, ready_for_review]
-    paths:
-      # DUPLICATED list, never a YAML anchor: the reader in
-      # test/system/workflow-path-coverage.test.ts does not resolve
-      # `&paths` / `*paths`, and it reads each trigger's block on its own.
-      - 'src/language/**'
-      - 'src/macros/**'
-      - 'src/ir/**'
-      - 'src/system/**'
-      - 'src/util/**'
-      - 'src/generator/elixir/**'
-      - 'src/platform/elixir.ts'
-      - 'src/generator/_api/**'
-      - 'src/generator/_frontend/**'
-      - 'src/generator/_openapi/**'
-      - 'src/generator/_adapters/**'
-      - 'src/generator/_auth/**'
-      - 'src/generator/_channels/**'
-      - 'src/generator/_docker/**'
-      - 'src/generator/_expr/**'
-      - 'src/generator/_imports/**'
-      - 'src/generator/_symbols/**'
-      - 'src/generator/_i18n/**'
-      - 'src/generator/_numeric/**'
-      - 'src/generator/_obs/**'
-      - 'src/generator/_packs/**'
-      - 'src/generator/_payload/**'
-      - 'src/generator/_persistence/**'
-      - 'src/generator/_stmt/**'
-      - 'src/generator/_test/**'
-      - 'src/generator/_trace/**'
-      - 'src/generator/_walker/**'
-      - 'src/generator/_workflow/**'
-      - 'designs/coreComponents/**'
-      - 'designs/daisyui/**'
-      - 'test/e2e/phoenix-ui-smoke-e2e.test.ts'
-      - 'test/e2e/embed-react-elixir.test.ts'
-      - 'test/e2e/fixtures/elixir-vanilla-build/vanilla-embed-react.ddd'
-      - 'web/src/examples/storefront-elixir.ddd'
-      - '.github/workflows/phoenix-ui-e2e.yml'
-
+    types: [opened, synchronize, reopened, ready_for_review, labeled]
 permissions:
   contents: read
 
@@ -91,13 +51,23 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
+  # Frozen-target leg: runs when the frozen-output lock changes, on the `run-frozen`
+  # label, nightly and on dispatch -- never in the merge queue.  The decision is
+  # scripts/frozen-scope.mjs; docs/ci-gating.md -> "Frozen-target legs".
+  frozen-scope:
+    if: github.event_name != 'pull_request' || github.event.pull_request.draft == false
+    permissions:
+      contents: read
+      pull-requests: read
+    uses: ./.github/workflows/frozen-scope.yml
   phoenix-ui-e2e:
     runs-on: ubuntu-latest
     # Draft PRs run only the fast lane (test.yml, langium-generated,
     # workflow-lint, pr-gate); this leg fires once the PR is marked ready for
     # review -- see docs/ci-gating.md, "Draft PRs and the runner queue".
     # Pinned verbatim by test/system/draft-gate.test.ts.
-    if: github.event_name != 'pull_request' || github.event.pull_request.draft == false
+    needs: frozen-scope
+    if: needs.frozen-scope.outputs.run == 'true'
     # Cold path: hex deps + Phoenix compile + postgres + chromium download is
     # ~5-8min.  15min is comfortable.
     timeout-minutes: 15
@@ -181,7 +151,8 @@ jobs:
     runs-on: ubuntu-latest
     # Same trigger discipline as the sibling above: push, manual dispatch, or
     # a non-draft PR whose diff the `paths:` block matches.
-    if: github.event_name != 'pull_request' || github.event.pull_request.draft == false
+    needs: frozen-scope
+    if: needs.frozen-scope.outputs.run == 'true'
     # Cold path per embedded framework (React, then Vue): hex deps + Phoenix
     # compile + postgres + the SPA's own npm install and vite build is
     # ~5-8min.  35min leaves headroom for both.

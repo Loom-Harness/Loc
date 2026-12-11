@@ -18,19 +18,17 @@ name: OIDC auth — Elixir/Phoenix (full-compose runtime e2e)
 # Can't run in the dev sandbox (the inner image build needs hex egress), so it
 # lives here as a CI gate.
 #
-# Triggers `push: main` + manual dispatch only — NOT per-PR (sibling to the
-# other *-oidc-e2e jobs: regression net, and a release image build + Keycloak
-# boot is heavier than a unit suite).
+# Triggers: a PR that changes the frozen-output lock, the `run-frozen` label,
+# nightly on main and manual dispatch — never the merge queue (Phoenix is a
+# frozen target; docs/ci-gating.md → "Frozen-target legs").
 on:
+  # Frozen-target leg (Phoenix): runs when the frozen-output lock changes, on the
+  # `run-frozen` label, nightly and on dispatch -- never in the merge queue.
+  schedule:
+    - cron: '47 5 * * *'
   workflow_dispatch:
-  merge_group:
-  # On-demand per-PR run: apply the `run-oidc` label to a PR to run this
-  # otherwise push:main-only suite against that branch before merge — the
-  # same label fires all five `*-oidc-e2e` gates + auth-oidc-compose-e2e
-  # (OIDC is one feature across backends).  The job-level `if` below
-  # restricts the labeled trigger to that one label.
   pull_request:
-    types: [labeled]
+    types: [opened, synchronize, reopened, ready_for_review, labeled]
 
 permissions:
   contents: read
@@ -40,13 +38,18 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  # Frozen-target leg: scripts/frozen-scope.mjs decides; docs/ci-gating.md ->
+  # "Frozen-target legs".
+  frozen-scope:
+    if: github.event_name != 'pull_request' || github.event.pull_request.draft == false
+    permissions:
+      contents: read
+      pull-requests: read
+    uses: ./.github/workflows/frozen-scope.yml
   elixir-oidc-compose-e2e:
     runs-on: ubuntu-latest
-    # Skip the labeled trigger unless it's specifically `run-oidc`; push,
-    # merge-queue, and manual (`workflow_dispatch`) runs always proceed.
-    if: >-
-      github.event_name != 'pull_request' ||
-      github.event.label.name == 'run-oidc'
+    needs: frozen-scope
+    if: needs.frozen-scope.outputs.run == 'true'
     # The Phoenix release image build (cold hex deps + compile ~6-10min) +
     # Keycloak boot dominate.  20min cap (heavier than the node sibling's 15).
     timeout-minutes: 20

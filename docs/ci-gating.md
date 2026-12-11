@@ -112,15 +112,16 @@ gets attributed to a later, innocent commit.
 
 | Lane | What | Rule |
 |---|---|---|
-| **Per-PR, every push** (required) | `test.yml` (fast vitest ×4 shards + the corpus-census job; coverage is nightly-only) + lint + web-tsc → `tests-passed` (unfiltered on PRs); `langium-generated`; `workflow-lint`; the typecheck/compile gates (`hono/dotnet/java/python-build`, `generated-*-build`, `corpus-build`); `behavioral-e2e` (Hono on PGlite, daemonless) as the runtime canary; `pr-gate` (the aggregate verdict over everything that triggered) | Cheap, parallel, no docker/db. Catches most regressions with fast feedback. |
-| **Per-PR, path-scoped** (binding via `pr-gate`) | The cross-backend runtime legs `behavioral-e2e-{dotnet,java,python,elixir,dapper,mikroorm}` + `behavioral-ui-e2e` + `behavioral-ui-vue-e2e` + `behavioral-heex-ui-e2e` (each fires when the PR touches its backend's emitters, the shared IR, or the harness); the five `{hono,python,java,dotnet,elixir-vanilla}-obs-e2e` legs; the four *native* `{hono,python,java,dotnet}-oidc-e2e` legs; the four `generated-{react,vue,svelte,angular}-e2e` SPA smokes; `elixir-vanilla-vo-e2e`; `phoenix-ui-e2e`; `migration-evolution-e2e` (also in the queue); `tenancy-e2e`'s five `flat` cells; `pairwise`'s generation sweep and node compile cell (`compile-node`, kept out of the queue); the `pages` build (docs/web/src) | Docker/boot cost paid only by the PRs that can break them; when they fire, `pr-gate` makes them blocking. Each file's `paths:` block is the authority on *when* — for the six `behavioral-e2e-*` legs deliberately narrower than the generation path, so a typical PR fires one or two siblings, not the whole family; their nightly run covers the rest (see "Post-merge net"). |
-| **Merge queue** (`merge_group`, runs once on the final candidate — **LIVE since 2026-09-07**) | The 24 wired gates (branch protection itself requires only `tests passed` + `pr-gate`): the cheap broad set over the combined tree (`tests passed`, langium drift, the five `build-generated-*`, both `corpus-*`, the six frontend builds, `parity`, headless `behavioral`), `migration-evolution-e2e` (its full-tree run; its per-PR block is path-scoped), plus the five gates the queue is the ONLY pre-merge run for unless a `run-*` label asks earlier (`tenancy-e2e` beyond its `flat` cells, `channels-e2e`, `api-call-e2e`, `elixir-oidc-compose-e2e`, `auth-oidc-compose-e2e`) | Catches what per-PR CI structurally cannot: two PRs green apart, red together. Everything already binding per-PR is deliberately NOT required here — see "What the queue requires, and what it does not". |
+| **Per-PR, every push** (required) | `test.yml` (fast vitest ×4 shards + the corpus-census job; coverage is nightly-only) + lint + web-tsc → `tests-passed` (unfiltered on PRs); `langium-generated`; `workflow-lint`; the typecheck/compile gates for the reference pair (`hono-build`, `generated-react-build`, `corpus-build`'s node cell); `behavioral-e2e` (Hono on PGlite, daemonless) as the runtime canary; `pr-gate` (the aggregate verdict over everything that triggered) | Cheap, parallel, no docker/db. Catches most regressions with fast feedback. |
+| **Per-PR, path-scoped** (binding via `pr-gate`) | The node runtime legs `behavioral-e2e-mikroorm` + `behavioral-ui-e2e` (each fires when the PR touches its backend's emitters, the shared IR, or the harness); `hono-obs-e2e`; `hono-oidc-e2e`; `generated-react-e2e`; `migration-evolution-e2e` (also in the queue); `tenancy-e2e`'s five `flat` cells; `pairwise`'s generation sweep and node compile cell (`compile-node`, kept out of the queue); the `pages` build (docs/web/src) | Docker/boot cost paid only by the PRs that can break them; when they fire, `pr-gate` makes them blocking. Each file's `paths:` block is the authority on *when*; their nightly run covers the rest (see "Post-merge net"). Every leg that exercises only a frozen target is in the next lane instead. |
+| **Frozen-target legs** (per-PR only on a lock re-mint or `run-frozen`; nightly; never in the queue) | The .NET / Java / Python / Elixir build, corpus and behavioral legs (`{dotnet,java,python,elixir-vanilla}-build`, `corpus-elixir-build`, the frozen cells of `corpus-build`, `behavioral-e2e-{dotnet,java,python,elixir,dapper}`), the Vue / Svelte / Angular / Feliz / Flutter builds and SPA smokes, `behavioral-ui-vue-e2e`, `behavioral-heex-ui-e2e`, `phoenix-ui-e2e`, `elixir-vanilla-vo-e2e`, the `{dotnet,java,python,elixir-vanilla}-obs-e2e` and `{dotnet,java,python}-oidc-e2e` legs, `elixir-oidc-e2e` | A frozen target's output is locked in the fast suite, so these can fail only after a declared re-mint. See "Frozen-target legs". |
+| **Merge queue** (`merge_group`, runs once on the final candidate — **LIVE since 2026-09-07**) | The 13 wired gates (branch protection itself requires only `tests passed` + `pr-gate`): the cheap broad set over the combined tree (`tests passed`, langium drift, `build-generated-ts`, `corpus-build` (its node cell; the frozen cells skip), `generated-react-build`, `parity`, headless `behavioral`), `migration-evolution-e2e` (its full-tree run; its per-PR block is path-scoped), plus the four gates the queue is the ONLY pre-merge run for unless a `run-*` label asks earlier (`tenancy-e2e` beyond its `flat` cells, `channels-e2e`, `api-call-e2e`, `auth-oidc-compose-e2e`) | Catches what per-PR CI structurally cannot: two PRs green apart, red together. Everything already binding per-PR is deliberately NOT required here — see "What the queue requires, and what it does not". |
 | **Nightly / label** (unchanged) | `conformance-full`, `generated-a11y`, `frontend-fullstack-e2e`, `k8s-e2e` | Broad, slow, low churn — post-hoc is fine. |
 
-Note: `generated-react-build`, `generated-vue-build` and
-`generated-angular-build` run a **slice** on PRs and in the merge queue, and
+Note: `generated-react-build` runs a **slice** on PRs and in the merge queue, and
 the **full** example × pack Cartesian nightly on `main` (and on
-`workflow_dispatch`). The queue exists to catch two PRs green apart and red
+`workflow_dispatch`); the frozen `generated-vue-build` and
+`generated-angular-build` run the slice on a re-mint PR and the full sweep nightly. The queue exists to catch two PRs green apart and red
 together; per-example or per-pack drift from an unrelated PR is rare and
 cheap to fix the next morning, and the full React sweep alone was ~50
 runner-minutes of every queue entry.
@@ -145,9 +146,10 @@ At ~300 jobs a merge that repeat was the largest single consumer of the runner p
   path-scoped tier above): a nightly `schedule:` run on `main`, staggered
   01:00–04:59 UTC. It carries no `paths:` filter, so it checks every such
   leg against the combined tree once a day. This is also what covers the
-  six `behavioral-e2e-*` legs whose PR blocks are deliberately narrower than
-  the generation path (`PR_TIER_DECLARED` in
-  `workflow-path-coverage.test.ts`).
+  `behavioral-e2e-mikroorm` and `multi-backend-e2e`, whose PR blocks are
+  deliberately narrower than the generation path (`PR_TIER_DECLARED` in
+  `workflow-path-coverage.test.ts`), and every frozen-target leg (next
+  section).
 - **`pages.yml`** keeps `push: main`, because that run *is* the deploy.
 - **Live issue state** (test.yml `census-online`, nightly only): every issue a
   census or register leans on — the live fences, one
@@ -166,6 +168,32 @@ both the nightly runs and each queue leg's `merge_group` runs.
 `merge-queue-readiness.test.ts` → "post-merge net" pins it: `push: main`
 only on the deploy allowlist, and every per-PR leg outside the queue carries a
 `schedule:` (or a reasoned `NO_NIGHTLY` entry).
+
+## Frozen-target legs
+
+A frozen target (`frozen` in `src/platform/target-facts.ts`) takes no new rendering,
+and `test/system/frozen-output-lock-<k>.test.ts` hashes every frozen deployable's
+generated tree in the fast suite. A leg that compiles or boots only frozen targets
+can therefore go red only after a declared re-mint (`LOOM_FROZEN_OUTPUT_UPDATE=1`).
+Those legs run
+
+- on a PR whose diff touches what a re-mint rewrites — `test/system/frozen-output/**`
+  (the shard locks), their inputs `test/fixtures/frozen-output/**` and the helper
+  `test/_helpers/frozen-output-lock.ts`;
+- on a PR carrying the `run-frozen` label;
+- nightly on `main`, and on `workflow_dispatch`.
+
+They never run in the merge queue: the re-minting PR ran them on its own head and
+`pr-gate` carries that verdict. A frozen leg that the PR does not trigger is a
+skipped job, which `pr-gate` treats as passing.
+
+Mechanism: each frozen workflow's first job, `frozen-scope`, calls the reusable
+`frozen-scope.yml`, which runs `scripts/frozen-scope.mjs` (`decide()`); every other
+job `needs: frozen-scope` and runs only on `needs.frozen-scope.outputs.run == 'true'`.
+The scope job keeps the draft gate, so drafts still run nothing. A mixed workflow
+(`corpus-build`) scopes only its frozen cells and keeps its node cell on the normal
+per-PR and queue path. `test/system/frozen-scope.test.ts` pins the decision and that
+every frozen workflow carries the scope job; add a new frozen leg to its list.
 
 ## The never-gating legs, re-measured (2026-10-05)
 
@@ -392,7 +420,7 @@ parking a runner from PR-open, which it would otherwise do on every PR. So an
 in-queue head needs at least one `workflow_run` dispatch to land while ≤8 checks
 are outstanding. If every one of them is dropped, the group parks and its only
 bound is the queue's 180-minute checks timeout, which ejects rather than heals.
-With 24 gates wired into the queue there are ~24 chances for one to land, but
+With 13 gates wired into the queue there are ~13 chances for one to land, but
 that is a probability, not a guarantee — if in-queue parks survive this change,
 that is the gap to close, and the fix is a formation-time arm with its own
 budget, not another sweep.
@@ -699,8 +727,8 @@ into the queue, not which names branch protection waits on.
 That distinction is easy to lose because it does not change what is binding.
 `pr-gate` fails on any non-passing check run present on the head SHA, so
 every gate that RUNS in a merge group gates it, required by name or not.
-Which is exactly why the lever is the trigger and not the manifest: 24 gates
-now carry `merge_group:` and the other 18 do not, so those 18 neither run nor
+Which is exactly why the lever is the trigger and not the manifest: 13 gates
+now carry `merge_group:` and the rest do not, so those neither run nor
 cost a runner slot in the queue.  Marking them "not required" would have
 changed nothing on its own.
 
@@ -722,10 +750,9 @@ Every gate here carries `pull_request:`, so the trigger says nothing. The
 | `github.event_name != 'pull_request' \|\| draft == false` | runs on every non-draft PR **and** again in the queue | **no** — the queue run is a re-run; the entry's own head already ran it, and `pr-gate` (a required check) is green only if it passed |
 | `github.event_name != 'pull_request' \|\| <run-* label>` | needs a label on a PR; `merge_group` is not `pull_request`, so **the queue is its only run** | **yes** — dropping one deletes the coverage rather than saving cost |
 
-So the 18 excluded are every docker-booting per-backend leg (8 `behavioral-*`,
-5 `*-obs-e2e`, 4 native `*-oidc-e2e`) plus the `pages` build. The five kept on
+So the 5 excluded are the node docker-booting legs (`behavioral-e2e-mikroorm`, `behavioral-ui-e2e`, `hono-obs-e2e`, `hono-oidc-e2e`) plus the `pages` build; every frozen-target leg is out of the queue altogether ("Frozen-target legs"). The four kept on
 the second row are `tenancy-e2e` (its non-`flat` cells), `channels-e2e`,
-`api-call-e2e`, `elixir-oidc-compose-e2e` and `auth-oidc-compose-e2e` — the
+`api-call-e2e` and `auth-oidc-compose-e2e` — the
 post-merge blind spot named at the top of this file. **Trimming for cost must
 never reach them**, and `merge-queue-readiness.test.ts` enforces that: it reads
 each job's guard (following `needs` for rollups, whose own `if:` is
@@ -885,7 +912,7 @@ Nothing below is code; it is an admin action on `github.com/Loom-Harness/Loc`.
      doc's claim and it was wrong. What makes the trim sound is `pr-gate`: a
      PR reaches the queue through auto-merge, auto-merge waits on the required
      checks, `pr-gate` is one of them, and `pr-gate` is green only when every
-     check that ran on the PR's head passed — the 18 trimmed gates included.
+     check that ran on the PR's head passed — the trimmed gates included.
      So the entry's own head is verified either way.
 
      What enabling it would buy is FAILURE ISOLATION: with it off, only the
@@ -910,13 +937,13 @@ Nothing below is code; it is an admin action on `github.com/Loom-Harness/Loc`.
      affordable then.
 4. Enable **Require status checks to pass**. The repo requires **two** names
    today (`tests passed`, `pr-gate`), which is sufficient because `pr-gate`
-   aggregates everything that ran. Requiring the 24 by name instead is the
+   aggregates everything that ran. Requiring the 13 by name instead is the
    stricter alternative — it stops a dropped/renamed workflow from going
-   unnoticed — and if you take it, add **exactly** the 24 names
+   unnoticed — and if you take it, add **exactly** the 13 names
    marked `queueRequired: true` in the manifest. Add them by pasting the name —
    the search box only offers checks GitHub has seen recently.
 5. Save. From then on, PRs merge via the queue: GitHub builds a rebased
-   candidate, runs the 24 required checks on it, and lands it only if they are green.
+   candidate, runs the 13 required checks on it, and lands it only if they are green.
 6. **Watch the first day.** A check that never reports leaves candidates
    pending — if that happens, the cause is a missing `merge_group:` trigger or
    a mistyped check name. `npx vitest run test/system/merge-queue-readiness.test.ts`
@@ -931,7 +958,7 @@ the required-checks list in settings.
 **Scriptable alternative.** The same configuration can be applied as a repo
 ruleset via `gh api --method POST /repos/lemmit/Loc/rulesets` with a
 `merge_queue` rule plus a `required_status_checks` rule whose
-`required_status_checks[]` are the 24 required names above. It is the reproducible path
+`required_status_checks[]` are the 13 required names above. It is the reproducible path
 and worth capturing once the settings are stable, but the UI path is primary:
 ruleset JSON silently accepts check names that do not exist, which is the one
 mistake that stalls the queue.
@@ -1053,7 +1080,8 @@ the size that matches the blast radius is one label per feature family:
 | Label | Fires | Notes |
 |---|---|---|
 | ~~`run-obs`~~ | — | **No longer bound to anything.** The five `*-obs-e2e` legs are per-PR path-scoped since wave G1; the label drives no workflow and applying it does nothing. |
-| `run-oidc` | `elixir-oidc-e2e` + `auth-oidc-compose-e2e` | The two *compose* OIDC legs only. The four native legs (`hono/dotnet/java/python-oidc-e2e`) are per-PR path-scoped since wave G1 and no longer answer to the label. |
+| `run-oidc` | `auth-oidc-compose-e2e` | The Hono *compose* OIDC leg only. The native legs (`hono/dotnet/java/python-oidc-e2e`) are per-PR path-scoped (the frozen ones under `run-frozen`) and no longer answer to the label; `elixir-oidc-e2e` moved to `run-frozen`. |
+| `run-frozen` | every frozen-target leg (see "Frozen-target legs") | Runs them on a PR whose frozen-output lock is unchanged — to prove a suspicious flow-through before re-minting. Takes effect on the `labeled` event and on every later push. |
 | `run-tenancy` | `tenancy-e2e`'s non-`flat` cells (hierarchy, the mikroorm/dapper adapter cells, org-context) | The five `flat` cells run per-PR path-scoped. The label is read on the NEXT push (`contains(labels)` on `synchronize`) and only on a PR the workflow's `paths:` match; the merge queue runs every cell regardless |
 | ~~`run-migration-e2e`~~ | — | **No longer bound to anything (2026-10-05).** `migration-evolution-e2e` runs per-PR path-scoped and in the queue. |
 | `run-conformance` | `conformance-full` | cross-backend runtime conformance |
