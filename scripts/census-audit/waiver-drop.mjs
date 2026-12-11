@@ -23,6 +23,7 @@
 import { execFileSync } from "node:child_process";
 import { readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { join, relative } from "node:path";
+import { pathToFileURL } from "node:url";
 import ts from "typescript";
 
 const args = process.argv.slice(2);
@@ -56,8 +57,76 @@ const propName = (p) =>
 export function waiverSites(file, text) {
   const sf = ts.createSourceFile(file, text, ts.ScriptTarget.Latest, true);
   const sites = [];
+  // A waiver factory (`const versioned = (what) => ({ deferred: … })`) is a
+  // template, not a site; each call to it in an entry position is a site.
+  const factories = new Map();
+  // A named waiver (`const OUTBOX: Waiver = { deferred: … }`) is a template too;
+  // each identifier reference to it in an entry position is a site.
+  const named = new Map();
+  const noteFactory = (name, fn) => {
+    const m = fn.getText(sf).match(/\b(standing|deferred):/);
+    if (m) factories.set(name, { fn, kind: m[1] });
+  };
+  const collect = (node) => {
+    if (
+      ts.isVariableDeclaration(node) &&
+      ts.isIdentifier(node.name) &&
+      node.initializer &&
+      (ts.isArrowFunction(node.initializer) || ts.isFunctionExpression(node.initializer))
+    )
+      noteFactory(node.name.text, node.initializer);
+    if (ts.isFunctionDeclaration(node) && node.name) noteFactory(node.name.text, node);
+    if (ts.isVariableDeclaration(node) && ts.isIdentifier(node.name) && node.initializer) {
+      let init = node.initializer;
+      while (ts.isAsExpression(init) || ts.isSatisfiesExpression?.(init)) init = init.expression;
+      if (ts.isObjectLiteralExpression(init)) {
+        const k = init.properties
+          .filter(ts.isPropertyAssignment)
+          .map(propName)
+          .find((n) => WAIVER_KEYS.has(n));
+        if (k) named.set(node.name.text, { obj: init, kind: k });
+      }
+    }
+    ts.forEachChild(node, collect);
+  };
+  collect(sf);
+  const inFactory = (node) => {
+    for (let n = node.parent; n; n = n.parent)
+      for (const f of factories.values()) if (f.fn === n) return true;
+    for (const w of named.values()) if (w.obj === node) return true;
+    return false;
+  };
   const visit = (node) => {
-    if (ts.isObjectLiteralExpression(node)) {
+    const ref =
+      ts.isCallExpression(node) &&
+      ts.isIdentifier(node.expression) &&
+      factories.has(node.expression.text)
+        ? factories.get(node.expression.text).kind
+        : ts.isIdentifier(node) && named.has(node.text) && !ts.isVariableDeclaration(node.parent)
+          ? named.get(node.text).kind
+          : undefined;
+    if (ref) {
+      let holder = node;
+      while (ts.isAsExpression(holder.parent)) holder = holder.parent;
+      const parent = holder.parent;
+      let entry;
+      if (ts.isPropertyAssignment(parent) && ts.isObjectLiteralExpression(parent.parent))
+        entry = cut(text, parent);
+      else if (ts.isArrayLiteralExpression(parent)) entry = cut(text, holder);
+      if (entry !== undefined) {
+        const line = sf.getLineAndCharacterOfPosition(node.getStart(sf)).line + 1;
+        const key = ts.isPropertyAssignment(parent) ? propName(parent) : undefined;
+        sites.push({
+          file,
+          line,
+          kind: ref,
+          key,
+          entry,
+          strip: undefined,
+        });
+      }
+    }
+    if (ts.isObjectLiteralExpression(node) && !inFactory(node)) {
       const props = node.properties.filter(ts.isPropertyAssignment);
       const waiver = props.find((p) => WAIVER_KEYS.has(propName(p)));
       if (waiver) {
@@ -100,16 +169,26 @@ function cut(text, node) {
 }
 
 /** The census test files that exercise `file`. */
-function runnersFor(file, testFiles) {
-  if (/\.test\.(ts|mts)$/.test(file)) return [file];
+const importRe = (file) => {
   const base = file
     .split("/")
     .pop()
     .replace(/\.(ts|mts|mjs)$/, "");
-  const re = new RegExp(
-    `from\\s+["'][^"']*/${base.replace(/[.]/g, "\\.")}(\\.js|\\.mjs|\\.ts)?["']`,
-  );
-  const importers = testFiles.filter((t) => re.test(readFileSync(t, "utf8")));
+  return new RegExp(`from\\s+["'][^"']*/${base.replace(/[.]/g, "\\.")}(\\.js|\\.mjs|\\.ts)?["']`);
+};
+
+/** The census test files that exercise `file`: its test importers, or, for a
+ *  data file a helper module re-exports, the test importers of that helper. */
+function runnersFor(file, testFiles, helperFiles) {
+  if (/\.test\.(ts|mts)$/.test(file)) return [file];
+  const re = importRe(file);
+  let importers = testFiles.filter((t) => re.test(readFileSync(t, "utf8")));
+  if (!importers.length)
+    for (const h of helperFiles.filter((h) => h !== file && re.test(readFileSync(h, "utf8")))) {
+      const hre = importRe(h);
+      importers.push(...testFiles.filter((t) => hre.test(readFileSync(t, "utf8"))));
+    }
+  importers = [...new Set(importers)];
   const gates = importers.filter((t) =>
     /census|ratchet|fence|register|waiver|coverage|reserved|promise/.test(t),
   );
@@ -136,67 +215,92 @@ function run(runners) {
   }
 }
 
-const testFiles = walk("test").filter((f) => /\.test\.(ts|mts)$/.test(f));
-const candidates = [...walk("test"), ...SRC_TABLES].filter((f) => {
-  if (only && !f.includes(only)) return false;
-  return /\b(standing|deferred):/.test(readFileSync(f, "utf8"));
-});
-
-const results = [];
-for (const file of candidates) {
-  const original = readFileSync(file, "utf8");
-  const sites = waiverSites(file, original);
-  if (!sites.length) continue;
-  const runners = runnersFor(file, testFiles);
-  if (!runners.length) {
-    for (const s of sites) results.push({ ...pick(s), verdict: "no-runner" });
-    continue;
-  }
-  const base = run(runners);
-  if (!base.green) {
-    for (const s of sites)
-      results.push({ ...pick(s), runners, verdict: "baseline-red", first: base.first });
-    console.error(`${file}: baseline red (${base.first ?? "?"}), skipped`);
-    continue;
-  }
-  for (const s of sites) {
-    const r = { ...pick(s), runners };
-    try {
-      if (s.entry !== undefined) {
-        writeFileSync(file, s.entry);
-        const e = run(runners);
-        r.entry = e.green ? "green" : "red";
-        r.first = e.first;
-      }
-      if ((r.entry === undefined || r.entry === "green") && s.strip !== undefined) {
-        writeFileSync(file, s.strip);
-        const e = run(runners);
-        r.strip = e.green ? "green" : "red";
-        r.first ??= e.first;
-      }
-    } finally {
-      writeFileSync(file, original);
-    }
-    r.verdict =
-      r.entry === "red" || r.strip === "red"
-        ? "load-bearing"
-        : r.entry || r.strip
-          ? "hollow"
-          : "unremovable";
-    results.push(r);
-    console.error(`${r.verdict.padEnd(12)} ${file}:${s.line} ${s.kind}${s.key ? ` ${s.key}` : ""}`);
-  }
-}
-
 function pick(s) {
   return { file: s.file, line: s.line, kind: s.kind, key: s.key };
 }
 
-if (jsonOut) writeFileSync(jsonOut, JSON.stringify(results, null, 2));
-const by = (k) => results.filter((r) => r.verdict === k).length;
-console.log(
-  `${results.length} waivers: ${by("load-bearing")} load-bearing, ${by("hollow")} hollow, ` +
-    `${by("unremovable")} unremovable, ${by("baseline-red")} baseline-red, ${by("no-runner")} no runner`,
-);
-for (const r of results.filter((x) => x.verdict !== "load-bearing"))
-  console.log(`${r.verdict}\t${r.kind}\t${r.file}:${r.line}${r.key ? `\t${r.key}` : ""}`);
+/** Mutating files in the checkout you work in would race your own edits and
+ *  leave a waiver missing if the run is killed: refuse unless this is a linked
+ *  worktree (`git worktree add --detach <dir> HEAD`). */
+function assertWorktree() {
+  const git = (a) =>
+    execFileSync("git", ["rev-parse", "--path-format=absolute", a], {
+      cwd: ROOT,
+      encoding: "utf8",
+    }).trim();
+  if (git("--git-dir") === git("--git-common-dir") && !args.includes("--in-place")) {
+    console.error(
+      "waiver-drop rewrites files in place: run it in a linked worktree (or pass --in-place)",
+    );
+    process.exit(2);
+  }
+}
+
+function main() {
+  assertWorktree();
+  const testFiles = walk("test").filter((f) => /\.test\.(ts|mts)$/.test(f));
+  const helperFiles = walk("test").filter((f) => !/\.test\.(ts|mts)$/.test(f));
+  const candidates = [...walk("test"), ...SRC_TABLES].filter((f) => {
+    if (only && !f.includes(only)) return false;
+    return /\b(standing|deferred):/.test(readFileSync(f, "utf8"));
+  });
+
+  const results = [];
+  for (const file of candidates) {
+    const original = readFileSync(file, "utf8");
+    const sites = waiverSites(file, original);
+    if (!sites.length) continue;
+    const runners = runnersFor(file, testFiles, helperFiles);
+    if (!runners.length) {
+      for (const s of sites) results.push({ ...pick(s), verdict: "no-runner" });
+      continue;
+    }
+    const base = run(runners);
+    if (!base.green) {
+      for (const s of sites)
+        results.push({ ...pick(s), runners, verdict: "baseline-red", first: base.first });
+      console.error(`${file}: baseline red (${base.first ?? "?"}), skipped`);
+      continue;
+    }
+    for (const s of sites) {
+      const r = { ...pick(s), runners };
+      try {
+        if (s.entry !== undefined) {
+          writeFileSync(file, s.entry);
+          const e = run(runners);
+          r.entry = e.green ? "green" : "red";
+          r.first = e.first;
+        }
+        if ((r.entry === undefined || r.entry === "green") && s.strip !== undefined) {
+          writeFileSync(file, s.strip);
+          const e = run(runners);
+          r.strip = e.green ? "green" : "red";
+          r.first ??= e.first;
+        }
+      } finally {
+        writeFileSync(file, original);
+      }
+      r.verdict =
+        r.entry === "red" || r.strip === "red"
+          ? "load-bearing"
+          : r.entry || r.strip
+            ? "hollow"
+            : "unremovable";
+      results.push(r);
+      console.error(
+        `${r.verdict.padEnd(12)} ${file}:${s.line} ${s.kind}${s.key ? ` ${s.key}` : ""}`,
+      );
+    }
+  }
+
+  if (jsonOut) writeFileSync(jsonOut, JSON.stringify(results, null, 2));
+  const by = (k) => results.filter((r) => r.verdict === k).length;
+  console.log(
+    `${results.length} waivers: ${by("load-bearing")} load-bearing, ${by("hollow")} hollow, ` +
+      `${by("unremovable")} unremovable, ${by("baseline-red")} baseline-red, ${by("no-runner")} no runner`,
+  );
+  for (const r of results.filter((x) => x.verdict !== "load-bearing"))
+    console.log(`${r.verdict}\t${r.kind}\t${r.file}:${r.line}${r.key ? `\t${r.key}` : ""}`);
+}
+
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) main();
