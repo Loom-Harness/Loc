@@ -8,6 +8,7 @@ import { enrichLoomModel } from "../../src/ir/enrich/enrichments.js";
 import { lowerModel } from "../../src/ir/lower/lower.js";
 import { implicitStartRecords, sentRecord } from "../../src/ir/plan/command-bus.js";
 import { mountedSurfaceView } from "../../src/ir/plan/derived-surface.js";
+import { workflowRequestParams } from "../../src/ir/plan/workflow-request.js";
 import { validateLoomModel } from "../../src/ir/validate/validate.js";
 import { parseString } from "../_helpers/parse.js";
 
@@ -53,7 +54,7 @@ describe("the implicit Start<W> record", () => {
   it("does not exist for a create that catches its own record", async () => {
     const own = system(
       "api A from Core",
-      "create(cmd: Go) { item := cmd.item }  }\n      command Go { item: Item id",
+      "create(cmd: Go) { }  }\n      command Go { item: Item id",
     );
     expect(implicitStartRecords(await ctxOf(own))).toEqual([]);
   });
@@ -84,5 +85,38 @@ describe("the implicit Start<W> record", () => {
     const [view] = mountedSurfaceView(d, m, contexts);
     expect(view!.explicitRouteSlots).not.toContain("post /api/workflows/relabel");
     expect(view!.explicitRouteSlots).not.toContain("post /workflows/relabel");
+  });
+});
+
+describe("a workflow start that catches a declared command record", () => {
+  const own = (api: string) =>
+    system(api, "create(cmd: Go) { }  }\n      command Go { item: Item id  to: string");
+
+  it("is routed at the workflow's command route path, which answers it", async () => {
+    const at = own(
+      'api A with scaffoldApi(of: Core) { route POST "/workflows/relabel" send C.Go }',
+    );
+    expect(await errors(at)).toEqual([]);
+  });
+
+  it("is refused anywhere else", async () => {
+    expect(await errors(own('api A from Core { route POST "/go" send C.Go }'))).toEqual([
+      "loom.route-send-workflow-unsupported",
+    ]);
+  });
+
+  it("is routed by scaffoldApi at the command route path", async () => {
+    const model = await enriched(own("api A with scaffoldApi(of: Core)"));
+    const api = model.systems[0]!.apis.find((a) => a.name === "A")!;
+    const start = api.routes.find((r) => r.binding.kind === "send" && r.binding.record === "Go");
+    expect(start && `${start.method} ${start.path}`).toBe("POST /workflows/relabel");
+    expect(validateLoomModel(model).filter((d) => d.severity === "error")).toEqual([]);
+  });
+
+  it("is a flat body: the record's fields, with no key around them", async () => {
+    const ctx = await ctxOf(own("api A from Core"));
+    const wf = ctx.workflows.find((w) => w.name === "Relabel")!;
+    expect(wf.params.map((p) => p.name)).toEqual(["cmd"]);
+    expect(workflowRequestParams(wf, ctx).map((p) => p.name)).toEqual(["item", "to"]);
   });
 });

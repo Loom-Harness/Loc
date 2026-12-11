@@ -12,6 +12,7 @@
 
 import { createRequestFields } from "../../ir/plan/create-request.js";
 import { createWireInvariants, operationWireInvariants } from "../../ir/plan/wire-invariants.js";
+import { workflowRequestParams } from "../../ir/plan/workflow-request.js";
 import type {
   AggregateIR,
   BoundedContextIR,
@@ -126,7 +127,7 @@ function buildModel(opts: {
           name: wf.name,
           // Only a command starts a workflow through a form; an event-started
           // one has no start params to render.
-          params: emitsCommandRoute(wf) ? wf.params : [],
+          params: emitsCommandRoute(wf) ? workflowRequestParams(wf, bc) : [],
           startable: emitsCommandRoute(wf),
           ...(emitsCommandRoute(wf)
             ? {

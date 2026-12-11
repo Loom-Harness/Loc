@@ -163,9 +163,10 @@ export const UNSUPPORTED_REGISTER: readonly UnsupportedEntry[] = [
     kind: "gap",
     site: "src/ir/validate/checks/api-checks.ts#validateSendRoute",
     what:
-      "a `send` route whose record a workflow `create` catches, other than a positional " +
-      "start's implicit `Start<W>` at `POST /workflows/<w>` (the workflow's command route " +
-      "answers that one): the explicit-route emitters reach command and query handlers only",
+      "a `send` route whose record a workflow `create` catches, other than the primary " +
+      "create's start record (the implicit `Start<W>` or the declared command record) at " +
+      "`POST /workflows/<w>` (the workflow's command route answers that one): the " +
+      "explicit-route emitters reach command and query handlers only",
     mission: "#6347",
   },
   {

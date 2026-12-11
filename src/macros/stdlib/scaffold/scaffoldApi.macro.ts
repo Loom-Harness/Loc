@@ -26,7 +26,6 @@ import {
   targetMethod,
   targetPath,
   targetRecordName,
-  workflowStartRecordName,
   workflowStartRoutePath,
   workflowStartTargets,
 } from "./_handlers-shared.js";
@@ -104,10 +103,10 @@ export default defineMacro({
           ),
         );
       }
-      // A positional workflow start sends its implicit `Start<W>` record at the
-      // workflow's command route path, which that route answers.
-      for (const w of workflowStartTargets(ctx)) {
-        const record = workflowStartRecordName(w.name);
+      // A workflow start sends the record its primary create catches (the
+      // implicit `Start<W>`, or the declared command record) at the workflow's
+      // command route path, which that route answers.
+      for (const { workflow: w, record } of workflowStartTargets(ctx)) {
         const path = workflowStartRoutePath(w.name);
         if (taken.has(record) || authored.has(routeSlotOf("POST", path))) continue;
         out.push(sendRoute("POST", path, ctx.name, record));

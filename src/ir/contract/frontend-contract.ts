@@ -25,6 +25,7 @@ import { PRINCIPAL_ROLE } from "../../util/principal.js";
 import { createRequestRecord } from "../plan/create-request.js";
 import { membershipRole } from "../plan/membership-role.js";
 import { createWireInvariants, operationWireInvariants } from "../plan/wire-invariants.js";
+import { workflowRequestParams } from "../plan/workflow-request.js";
 import { pagedReturn, pagedSortDefault } from "../stdlib/generics.js";
 import type {
   AggregateIR,
@@ -546,7 +547,14 @@ export function buildFrontendContract(
           {
             name: wf.name,
             context: ctx.name,
-            ...(command ? { params: wf.params.map((p) => ({ name: p.name, type: p.type })) } : {}),
+            ...(command
+              ? {
+                  params: workflowRequestParams(wf, ctx).map((p) => ({
+                    name: p.name,
+                    type: p.type,
+                  })),
+                }
+              : {}),
             ...(resultSegment !== undefined ? { resultSegment } : {}),
             ...(command ? { requestBase: requestNames.workflow(wf.name) } : {}),
             ...(wf.instanceWireShape

@@ -9,12 +9,7 @@
 // of a route's binding.
 
 import type { CommandHandlerIR, QueryHandlerIR, RouteIR, WorkflowIR } from "../types/loom-ir.js";
-import {
-  type CommandBusContext,
-  handlerFor,
-  implicitStartRecords,
-  workflowCommandPath,
-} from "./command-bus.js";
+import { type CommandBusContext, handlerFor, workflowCommandPath } from "./command-bus.js";
 
 /** The handler a route dispatches to, and whether it is a write or a read. */
 export type RoutedHandler =
@@ -79,16 +74,18 @@ export function resolveRoute<C extends CommandBusContext>(
 }
 
 /** The workflow whose command route `route` stands for: a `POST
- *  /workflows/<w>` route sending that workflow's implicit `Start<W>`.  The
- *  workflow's command route answers the slot, so the route claims no slot of
- *  its own; an implicit `Start<W>` sent anywhere else is refused
- *  (`loom.route-send-workflow-unsupported`). */
+ *  /workflows/<w>` route sending the record its primary create catches — the
+ *  implicit `Start<W>` of a positional create, or the declared `command`
+ *  record of `create(c: Record)`.  The workflow's command route answers the
+ *  slot, so the route claims no slot of its own; the start record sent
+ *  anywhere else is refused (`loom.route-send-workflow-unsupported`). */
 export function startedWorkflow(route: RouteIR, ctx: CommandBusContext): WorkflowIR | undefined {
   const b = route.binding;
   if (b.kind !== "send" || b.context !== ctx.name || route.method.toUpperCase() !== "POST")
     return undefined;
-  const start = implicitStartRecords(ctx).find((s) => s.record.name === b.record);
-  return start && route.path === workflowCommandPath(start.workflow.name)
-    ? start.workflow
-    : undefined;
+  const caught = handlerFor(ctx, b.record)?.handler;
+  if (caught?.form !== "workflow-create" || route.path !== workflowCommandPath(caught.workflow))
+    return undefined;
+  const wf = (ctx.workflows as readonly WorkflowIR[]).find((w) => w.name === caught.workflow);
+  return wf?.creates.some((c) => c.name === null && c.triggerKind === "command") ? wf : undefined;
 }
