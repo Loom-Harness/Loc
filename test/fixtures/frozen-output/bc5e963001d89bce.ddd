@@ -1,0 +1,117 @@
+// A resource-op inside a `commandHandler` / `queryHandler` BODY — the second
+// of the two sites `loom.resource-op-outside-workflow` declares LEGAL (the
+// other is a workflow body; #2618 excluded domainService operations).
+//
+// The gate says legal, but four of the five emitters could not render it:
+//   node   — emitted `salesFiles$put(...)` into `http/<api>-routes.ts`, a file
+//            that imported no resource client  → TS2304.
+//   python — emitted `await sales_files_put(...)` into
+//            `app/application/<handler>.py`, likewise unimported → F821.
+//   .NET   — THREW "reached the .NET renderer without a resource class
+//            mapping" out of explicit-handlers-emit.ts (its `renderArg`
+//            passed `resourceClasses: undefined`).
+//   java   — THREW the Java twin out of explicit-handlers-emit.ts.
+//   elixir — the only one that was already correct (it renders a
+//            fully-qualified `D.Resources.S3.sales_files_put(...)`, so it
+//            needs no import at all).
+//
+// The handler loads through a declared collection FIND rather than `byId`, so
+// the fixture exercises the resource-op leg without also riding two unrelated
+// pre-existing shapes: the `Agg id` path-param coercion, and an OPTIONAL find's
+// un-guarded dereference in a handler body.
+system HandlerResourceOps {
+  subdomain D {
+    context Sales {
+      aggregate Order with crudish {
+        name: string
+        operation retire() { emit OrderArchived { orderRef: id, name: name } }
+        operation touch() { emit OrderTouched { orderRef: id, name: name } }
+      }
+      repository Orders for Order { }
+      criterion OrdersByName(name: string) of Order = this.name == name
+      event OrderArchived { orderRef: Order id  name: string }
+      event OrderTouched { orderRef: Order id  name: string }
+
+      // dispatcher leg: an EVENT-triggered starter and an `on(e)` reactor are
+      // rendered by each backend's event dispatcher, not its workflow service,
+      // so they reach the resource clients through a different emitter.
+      workflow ArchiveTrail {
+        orderRef: Order id
+        create(e: OrderArchived) by e.orderRef {
+          orderRef := e.orderRef
+          salesFiles.put("trail/" + e.name, e.name)
+        }
+        on(e: OrderTouched) by e.orderRef {
+          salesJobs.enqueue(e.name)
+          mail.send(e.name, "Order touched", "Your order " + e.name + " was touched.")
+        }
+      }
+
+      // command leg: three resource kinds (objectStore / queue / mailer) in
+      // one body, so a per-kind import/using regression cannot hide.
+      commandHandler ArchiveOrder(name: string): int {
+        let matches = Orders.all(OrdersByName(name))
+        salesFiles.put("orders/" + name, name)
+        salesJobs.enqueue(name)
+        mail.send(name, "Order archived", "Your order " + name + " was archived.")
+        return matches.count
+      }
+
+      // transaction leg: a resource call inside a `transactional` workflow is
+      // legal.  The read is not flagged; the mail is the
+      // `loom.effect-in-transaction` advisory, because it does not roll back.
+      workflow ReadArchived transactional {
+        create(name: string) {
+          salesFiles.get("orders/" + name)
+          let o = Order.create(name: "read:" + name)
+        }
+      }
+      workflow NotifyArchived transactional {
+        create(name: string) {
+          mail.send(name, "Order archived", "Your order " + name + " is archived.")
+          let o = Order.create(name: "mailed:" + name)
+        }
+      }
+
+      // query leg: a LET-BOUND resource read (the `expr-let` statement shape,
+      // distinct from the bare `resource-call` above).
+      queryHandler PeekArchive(name: string): int {
+        let matches = Orders.all(OrdersByName(name))
+        let archived = salesFiles.get("orders/" + name)
+        return matches.count
+      }
+    }
+  }
+  api A from D {
+    route POST "/archive/{name}" -> Sales.ArchiveOrder
+    route GET  "/archive/{name}" -> Sales.PeekArchive
+  }
+  storage pg { type: postgres }
+  storage files { type: s3, config: { bucket: "app-files" } }
+  storage jobs { type: rabbitmq }
+  storage mailServer { type: smtp, config: { from: "no-reply@hro.test" } }
+  resource salesState { for: Sales, kind: state, use: pg }
+  resource salesFiles { for: Sales, kind: objectStore, use: files }
+  resource salesJobs { for: Sales, kind: queue, use: jobs }
+  resource mail { for: Sales, kind: mailer, use: mailServer }
+  deployable d {
+    platform: elixir design: coreComponents
+    contexts: [Sales]
+    dataSources: [salesState, salesFiles, salesJobs, mail]
+    serves: A
+    port: 4000
+  }
+  test e2e "handler and dispatcher resource ops reach the object store, queue and mailer" against d {
+    let o = api.orders.create({ name: "ada@hro.test" })
+    expect(api.sales.archiveOrder("ada@hro.test")).toBe(1)
+    expect(api.sales.peekArchive("ada@hro.test")).toBe(1)
+    // The transactional workflows read the archived file and send mail, and
+    // commit their own row.
+    api.readArchived.run({ name: "ada@hro.test" })
+    api.notifyArchived.run({ name: "ada@hro.test" })
+    expect(api.orders.all().items.length).toBe(3)
+    // retire starts the ArchiveTrail instance the touch reactor then runs on.
+    api.orders.retire(o)
+    api.orders.touch(o)
+  }
+}

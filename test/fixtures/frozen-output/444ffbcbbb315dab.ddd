@@ -1,0 +1,15 @@
+system S { subdomain O { context O {
+  aggregate Order { status: string  operation place() { status := "P"  emit OrderPlaced { order: id } } }
+  repository Orders for Order { }
+  aggregate Shipment { orderRef: Order id  status: string  operation mark() { status := "T" } }
+  repository Shipments for Shipment { }
+  event OrderPlaced { order: Order id }
+  event ShipmentRequested { shipment: Shipment id, order: Order id }
+  channel L { carries: [OrderPlaced, ShipmentRequested]  delivery: broadcast  retention: ephemeral }
+  enum FulfillmentStatus { Pending, Shipped }
+  workflow OrderFulfillment { orderId: Order id  attempts: int  status: FulfillmentStatus
+    create(p: OrderPlaced) by p.order { let s = Shipment.create(orderRef: p.order, status: "P") emit ShipmentRequested { shipment: s.id, order: p.order } }
+    on(s: ShipmentRequested) by s.order { let sh = Shipments.get(s.shipment) sh.mark() } }
+} } api A from O storage pg { type: postgres }
+  resource oState { for: O, kind: state, use: pg }
+  deployable api { platform: java contexts: [O] serves: A dataSources: [oState] port: 8080 } }

@@ -1,0 +1,26 @@
+
+system Shop {
+  subdomain Sales { context Orders {
+    aggregate Product { label: string }
+    repository Products for Product { }
+  } }
+  api ShopApi from Sales
+  storage pg { type: postgres }
+  resource ordersState { for: Orders, kind: state, use: pg }
+  ui App {
+    api Shop: ShopApi
+    store Cart { state { member: int = 0  items: string[] } action bump() { member += 1 } }
+    page Home {
+      route: "/"
+      state { tags: string[] = [] }
+      body: Stack {
+        Text { `{Cart.member}` },
+        Text { `{tags.where(base => base == "a").count}` },
+        For { each: Cart.items, end => Card { end } }
+      }
+    }
+    page Other(default: string) { route: "/o/:default" body: Text { default } }
+  }
+  deployable api { platform: node contexts: [Orders] dataSources: [ordersState] serves: ShopApi port: 3000 }
+  deployable web { platform: feliz design: corporate targets: api ui: App { Shop: api } port: 3005 }
+}

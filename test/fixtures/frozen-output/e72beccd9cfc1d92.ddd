@@ -1,0 +1,41 @@
+system Bank {
+  subdomain Ledger {
+    context Ledger {
+      aggregate Holder with crudish { name: string }
+      event Opened { account: Account id, owner: string, balance: int }
+      event Deposited { account: Account id, amount: int }
+      aggregate Account persistedAs: eventLog {
+        owner: string
+        balance: int
+        holders: Holder id[]
+        invariant holders.count <= 3
+        invariant balanceCap: balance <= 100
+        invariant balance >= 0
+        create open(owner: string, balance: int) {
+          emit Opened { account: id, owner: owner, balance: balance }
+        }
+        operation deposit(amount: int) {
+          emit Deposited { account: id, amount: amount }
+        }
+        apply(e: Opened) { owner := e.owner  balance := e.balance }
+        apply(e: Deposited) { balance := balance + e.amount }
+        test "a deposit past the cap is refused" {
+          let a = Account.create(owner: "Ada", balance: 10)
+          expect(a.deposit(500)).toThrow()
+        }
+      }
+    }
+  }
+  api LedgerApi from Ledger
+  storage primary { type: postgres }
+  resource st { for: Ledger, kind: state, use: primary }
+  resource ev { for: Ledger, kind: eventLog, use: primary }
+  deployable d {
+    platform: elixir
+    design: coreComponents
+    contexts: [Ledger]
+    dataSources: [st, ev]
+    serves: LedgerApi
+    port: 4000
+  }
+}

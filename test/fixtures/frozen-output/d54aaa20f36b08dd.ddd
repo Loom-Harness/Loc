@@ -1,0 +1,31 @@
+
+system L {
+  subdomain Core {
+    context Stock {
+      error NotFound { resource: string }
+      event Adjusted { sku: string, delta: int }
+      aggregate Item with crudish {
+        sku: string
+        quantity: int
+        operation adjust(delta: int): Item or NotFound {
+          precondition delta != 0
+          requires quantity + delta >= 0
+          quantity := quantity + delta
+          emit Adjusted { sku: sku, delta: delta }
+        }
+      }
+      repository Items for Item { }
+    }
+  }
+  api A from Core
+  storage pg { type: postgres }
+  resource st { for: Stock, kind: state, use: pg }
+  deployable api {
+    platform: elixir
+    design: coreComponents
+    contexts: [Stock]
+    dataSources: [st]
+    serves: A
+    port: 4000
+  }
+}

@@ -1,0 +1,27 @@
+
+system Sales {
+  api A from S
+  subdomain S { context C {
+    aggregate Customer {
+      name: string
+      derived display: string = name
+    }
+    valueobject Line { sku: string, supplier: Customer id? }
+    aggregate Order with crudish {
+      lines: Line[]
+      customer: Customer id
+      total: int
+    }
+    repository Customers for Customer {}
+    repository Orders for Order {}
+  } }
+  storage db { type: postgres }
+  resource st { for: C, kind: state, use: db }
+  ui App {
+    framework: flutter
+    api Shop: A
+    page NewOrder { route: "/orders/new"  body: Stack { Heading { "New order", level: 1 }, CreateForm { of: Order } } }
+  }
+  deployable api1 { platform: node contexts: [C] dataSources: [st] serves: A port: 8081 }
+  deployable app { platform: flutter targets: api1 ui: App { Shop: api1 } port: 3006 }
+}

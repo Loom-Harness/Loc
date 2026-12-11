@@ -1,0 +1,20 @@
+
+system Brk {
+  subdomain A {
+    context Orders {
+      aggregate Order with crudish {
+        qty: int
+        operation place() { emit Placed { order: id, qty: qty } }
+      }
+      repository Orders for Order { }
+      event Placed { order: Order id, qty: int }
+      channel Lifecycle { carries: Placed  delivery: queue  retention: work }
+    }
+  }
+  api OrdersApi from A
+  storage pg { type: postgres }
+  storage mq { type: rabbitmq }
+  resource sa { for: Orders, kind: state, use: pg }
+  channelSource lifeBus { for: Lifecycle, use: mq }
+  deployable orders { platform: elixir design: coreComponents contexts: [Orders] dataSources: [sa] channels: [lifeBus] serves: OrdersApi port: 4000 }
+}

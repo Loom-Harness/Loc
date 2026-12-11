@@ -1,0 +1,25 @@
+
+system Shop {
+  subdomain Core {
+    context Ordering {
+      aggregate Order {
+        quantity: int
+        unitPrice: int
+        discount: int
+        total: int provenanced
+        status: string
+
+        operation reprice(qty: int, price: int) {
+          total := qty * price - discount
+        }
+        operation cancel() {
+          status := "cancelled"
+        }
+      }
+      repository Orders for Order { }
+    }
+  }
+  storage pg { type: postgres }
+  resource ordersState { for: Ordering, kind: state, use: pg }
+  deployable api { platform: java, contexts: [Ordering], dataSources: [ordersState], port: 8080 }
+}

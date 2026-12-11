@@ -1,0 +1,17 @@
+
+system P {
+  user { id: string }
+  subdomain S { context C { } }
+  ui WebApp {
+
+    page Home {
+      route: "/"
+      state { qty: int = 2 }
+      derived total: int = qty * 3
+      derived quad: int = total + total
+      body: Stack { Text { quad } }
+    }
+  }
+  deployable api { platform: node contexts: [C] port: 3000 }
+  deployable web { platform: feliz design: corporate targets: api ui: WebApp port: 3005 }
+}

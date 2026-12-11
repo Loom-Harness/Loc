@@ -1,0 +1,42 @@
+
+system Helpdesk {
+  user { id: string  role: string  permissions: string[] }
+  auth { provider: keycloak oidc { issuer: env("OIDC_ISSUER") clientId: env("OIDC_CLIENT_ID") } }
+  subdomain Support {
+    context Tickets {
+      aggregate Ticket {
+        subject: string
+        open: bool
+        operation close() requires currentUser.role == "admin" { open := false }
+        derived display: string = subject
+      }
+      repository Tickets for Ticket
+      policy { read Ticket requires true }
+    }
+  }
+  storage primary { type: postgres }
+  resource st { for: Tickets, kind: state, use: primary }
+  api SupportApi from Support
+  deployable api { platform: node contexts: [Tickets] serves: SupportApi dataSources: [st] port: 8080 auth: required }
+  ui WebApp {
+    api Support: SupportApi
+    page Home {
+      route: "/"
+      body: Stack { Heading { "Helpdesk", level: 1 }, Text { currentUser.id } }
+    }
+    page Admin {
+      route: "/admin"
+      requires currentUser.role == "admin"
+      body: Stack { Heading { "Admin", level: 1 } }
+    }
+    page TicketDetail {
+      route: "/tickets/:id"
+      body: QueryView {
+        of: Support.Ticket.byId(id),
+        loading: Text { "…" }, error: Text { "err" }, empty: Text { "none" },
+        data: t => Stack { Text { t.subject }, Action { t.close } }
+      }
+    }
+  }
+  deployable web { platform: flutter targets: api ui: WebApp { Support: api } port: 3001 auth: ui }
+}

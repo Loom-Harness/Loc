@@ -1,0 +1,66 @@
+
+system Shop {
+    subdomain Sales {
+        context Orders {
+            enum OrderStatus { Draft, Confirmed, Cancelled }
+            aggregate Customer with crudish {
+                name: string
+                email: string
+                invariant name.length > 0
+                derived display: string = name
+            }
+            aggregate Order {
+                customerId: Customer id
+                status: OrderStatus
+                placedAt: datetime
+                operation confirm() {
+                    precondition status == OrderStatus.Draft
+                    status := OrderStatus.Confirmed
+                }
+                derived display: string = "Order"
+            }
+            repository Customers for Customer
+            repository Orders for Order
+            workflow placeOrder {
+                create(customerId: Customer id) {
+                    let order = Order.create(
+                        customerId: customerId,
+                        status: Draft,
+                        placedAt: now()
+                    )
+                }
+            }
+        }
+    }
+    api SalesApi from Sales
+    storage primarySql { type: postgres }
+    resource ordersState { for: Orders, kind: state, use: primarySql }
+    ui WebApp with scaffold(subdomains: [Sales]) {
+        framework: svelte
+        api Sales: SalesApi
+        page Welcome {
+            route: "/welcome"
+            title: "Welcome"
+            state { count: int = 0 }
+            action bump() { count := count + 1 }
+            body: Stack {
+                Heading { "Shop", level: 1 },
+                Button { "Bump", onClick: bump, testid: "bump" }
+            }
+        }
+    }
+    deployable api {
+        platform: node
+        contexts: [Orders]
+        dataSources: [ordersState]
+        serves: SalesApi
+        port: 8080
+    }
+    deployable web {
+        platform: web
+        design: shadcnSvelte
+        targets: api
+        ui: WebApp { Sales: api }
+        port: 3002
+    }
+}

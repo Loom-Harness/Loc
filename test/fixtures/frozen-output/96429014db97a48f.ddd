@@ -1,0 +1,37 @@
+
+system Fleet {
+  user { id: guid  tenantId: string }
+  tenancy by user.tenantId of Org
+  subdomain D {
+    context Fleet {
+      
+      abstract aggregate Asset inheritanceUsing: ownTable { label: string }
+      aggregate Machine extends Asset with crudish, tenantOwned { serial: string }
+      aggregate Rig extends Asset shape: document, with crudish, tenantOwned { tag: string }
+      repository Machines for Machine
+      repository Rigs for Rig
+
+    }
+    context Registry {
+      aggregate Org with crudish {
+        name: string
+        implements tenantRegistry
+      }
+      repository Orgs for Org
+      policy { write Org requires currentUser.isSystem }
+    }
+  }
+  api A from D
+  storage primary { type: postgres }
+  resource st { for: Fleet, kind: state, use: primary }
+  resource rt { for: Registry, kind: state, use: primary }
+  deployable api {
+    platform: elixir
+    design: coreComponents
+    auth: required
+    contexts: [Fleet, Registry]
+    dataSources: [st, rt]
+    serves: A
+    port: 4000
+  }
+}

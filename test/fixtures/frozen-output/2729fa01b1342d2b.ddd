@@ -1,0 +1,29 @@
+
+system Demo {
+  subdomain S { context C { aggregate Order with crudish { customerId: string } repository Orders for Order { } } }
+  api A from S
+  ui Web {
+    api C: A
+    store Cart {
+      state { lines: string[]  count: int = 0 }
+      action add(sku: string) { lines += sku  bumpCount() }
+      action bumpCount() { count += 1 }
+    }
+    page P {
+      route: "/p"
+      action go() { Cart.add("X") }
+      body: Heading { Cart.count, level: 1 }
+    }
+  }
+  storage primary { type: postgres }
+  resource st { for: C, kind: state, use: primary }
+  deployable app {
+    platform: elixir
+    design: coreComponents
+    contexts: [C]
+    dataSources: [st]
+    serves: A
+    ui: Web { C: app }
+    port: 4000
+  }
+}

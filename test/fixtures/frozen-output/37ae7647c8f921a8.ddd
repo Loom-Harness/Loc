@@ -1,0 +1,29 @@
+
+  system Shop {
+    subdomain Sales {
+      context Ordering with scaffoldHandlers {
+        valueobject Cost { amount: decimal  currency: string }
+        aggregate Order {
+          code: string
+          total: Cost
+          note: string internal
+          apiKey: string secret
+          amount: decimal provenanced
+          derived label: string = code
+          contains lines: Line[]
+          entity Line {
+            sku: string
+            qty: int
+            cost: int internal
+          }
+          create(code: string, amount: decimal, apiKey: string, total: Cost) { code := code }
+          operation cancel() { code := "x" }
+        }
+        repository Orders for Order { }
+      }
+    }
+    api SalesApi with scaffoldApi(of: Sales)
+    storage pg { type: postgres }
+    resource st { for: Ordering, kind: state, use: pg }
+    deployable api { platform: java, contexts: [Ordering], dataSources: [st], serves: SalesApi, port: 5001 }
+  }

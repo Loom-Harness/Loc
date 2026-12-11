@@ -1,0 +1,47 @@
+
+  error Failed { reason: string }
+  system Shop {
+    api SalesApi from Sales { httpStatus Failed -> 422 }
+    subdomain Sales {
+      context Ordering {
+        aggregate Order {
+          code: string
+          operation placeOrder(): Order or Failed {
+            return Failed { reason: code }
+          }
+        }
+        repository Orders for Order { }
+      }
+    }
+    storage primarySql { type: postgres }
+    resource orderingState { for: Ordering, kind: state, use: primarySql }
+    ui Web {
+      framework: vue
+      api Sales: SalesApi
+      page OrderDetail {
+        route: "/orders/:id"
+        state { message: string = "" }
+        action submit() {
+          match await Sales.Order.placeOrder() {
+            Order o => { message := o.code }
+            Failed f => { message := f.reason }
+          }
+        }
+        body: Stack { Button { "Place", onClick: submit } }
+      }
+    }
+    deployable api {
+      platform: node
+      contexts: [Ordering]
+      dataSources: [orderingState]
+      serves: SalesApi
+      port: 3000
+    }
+    deployable web {
+      platform: web
+      design: vuetify
+      targets: api
+      ui: Web { Sales: api }
+      port: 3001
+    }
+  }

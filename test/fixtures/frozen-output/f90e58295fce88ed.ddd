@@ -1,0 +1,26 @@
+
+  system S {
+    subdomain M { context Sales {
+      aggregate Order with crudish {
+        customerId: string
+        operation confirm() { }
+      }
+      repository Orders for Order { }
+    } }
+    api SalesApi from M
+    ui WebApp {
+      framework: angular
+      api Sales: SalesApi
+
+      component TierBadge(label: string, level: int) { body: Text { label } }
+      page Home {
+        route: "/"
+        state { tier: string = "gold" }
+        body: Stack { TierBadge(label: tier, level: 3) }
+      }
+    }
+    storage primary { type: postgres }
+    resource salesState { for: Sales, kind: state, use: primary }
+    deployable api { platform: node, contexts: [Sales], serves: SalesApi, dataSources: [salesState], port: 3000 }
+    deployable web { platform: web design: angularMaterial, targets: api, port: 3001, ui: WebApp { Sales: api } }
+  }

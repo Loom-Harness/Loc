@@ -1,0 +1,25 @@
+
+  system Fleet {
+    subdomain D {
+      context Yard {
+        abstract aggregate Vehicle inheritanceUsing: ownTable {
+          name: string
+        }
+        aggregate Car extends Vehicle {
+          doors: int
+          operation refit(d: int) { doors := d }
+        }
+        repository Cars for Car { }
+      }
+    }
+    api A from D
+    storage primarySql { type: postgres }
+    resource st { for: Yard, kind: state, use: primarySql }
+    deployable api {
+      platform: java
+      contexts: [Yard]
+      dataSources: [st]
+      serves: A
+      port: 8081
+    }
+  }

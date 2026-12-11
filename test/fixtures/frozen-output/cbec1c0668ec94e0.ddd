@@ -1,0 +1,23 @@
+
+    system Demo {
+      subdomain S { context C { } }
+      ui Web { framework: vue 
+      
+    store Cart {
+      state {
+        lines: string[]
+        count: int = 0
+      }
+      action add(sku: string) { lines += sku  count += 1 }
+    }
+      page P {
+        route: "/p"
+        derived itemCount: int = Cart.count
+        derived doubled: int = itemCount * 2
+        action save() { toast("Draft saved") }
+        body: Stack { Heading { itemCount, level: 1 }, Heading { doubled, level: 2 }, Button { "Save", onClick: save } }
+      } }
+      deployable api { platform: node, contexts: [C], port: 3000 }
+      deployable web { platform: web design: vuetify, targets: api, ui: Web, port: 3001 }
+    }
+  

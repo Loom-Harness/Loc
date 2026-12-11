@@ -1,0 +1,15 @@
+
+system Shop {
+  subdomain Sales {
+    context Fleet {
+      aggregate A with crudish { name: string }
+      repository As for A { }
+      aggregate Route with crudish { name: string }
+      repository Routes for Route { }
+    }
+  }
+  api FleetApi from Sales
+  storage pg { type: postgres }
+  resource fleetState { for: Fleet, kind: state, use: pg }
+  deployable d { platform: python  contexts: [Fleet]  serves: FleetApi  dataSources: [fleetState]  port: 4000 }
+}

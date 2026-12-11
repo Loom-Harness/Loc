@@ -1,0 +1,4 @@
+// Shard 3 of the frozen-output lock — see test/_helpers/frozen-output-lock.ts.
+import { frozenOutputLockShard } from "../_helpers/frozen-output-lock.js";
+
+frozenOutputLockShard(3);

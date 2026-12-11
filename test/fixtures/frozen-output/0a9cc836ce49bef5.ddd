@@ -1,0 +1,124 @@
+// Folded projection: a materialized read model folded from an
+// aggregate's own domain events.  `place()` emits OrderPlaced and `ship()`
+// emits OrderShipped; the `OrderBoard` projection subscribes to both and folds
+// them into a per-order read-model row (Ecto/EF/JPA/SQLAlchemy/Drizzle table +
+// pure fold handlers + a `GET /projections/OrderBoard` read controller).
+//
+// Exercises the cross-backend folded-projection emit that landed on all five
+// backends (per-backend tests under test/generator/*/*projection*): the
+// keyed read-model row schema (enum + datetime + id PK), the pure `on(e) { … }`
+// fold handlers, and the in-process dispatch that fans each emitted event to
+// the fold.  This is the compile-tier coverage the `projection` grammar family
+// previously lacked (no corpus row) — the reason `Projection`/`ProjectionOn`
+// are allowlisted out of the shared showcase fixture (test/conformance/
+// showcase-completeness.test.ts) rather than left un-gated.
+system ProjectionSys {
+  subdomain Orders {
+    context Orders {
+      enum BoardStatus { Placed Shipped }
+
+      aggregate Order with crudish {
+        customerId: string
+        status: string
+        operation place() {
+          precondition status == "Draft"
+          status := "Placed"
+          emit OrderPlaced { orderRef: id, at: now() }
+        }
+        operation ship() {
+          precondition status == "Placed"
+          status := "Shipped"
+          emit OrderShipped { orderRef: id, at: now() }
+        }
+      }
+      repository Orders for Order { }
+
+      event OrderPlaced  { orderRef: Order id, at: datetime }
+      event OrderShipped { orderRef: Order id, at: datetime }
+
+      channel Lifecycle {
+        carries: [OrderPlaced, OrderShipped]
+        delivery: broadcast
+        retention: ephemeral
+      }
+
+      // The folded read model — one row per order, updated as each event lands.
+      // NB: the correlation column is `orderRef`, not `order` — `order` is a
+      // reserved SQL word, and identifier quoting in the projection read-model
+      // DDL/DML is not uniform across backends (Drizzle quotes; JPA/mikroorm do
+      // not), which is an orthogonal concern to the fold this fixture proves.
+      projection OrderBoard keyed by orderRef {
+        orderRef: Order id
+        status: BoardStatus?
+        at: datetime?
+        on(e: OrderPlaced)  { status := Placed   at := e.at }
+        on(e: OrderShipped) { status := Shipped  at := e.at }
+      }
+    }
+  }
+  api OrdersApi from Orders
+  storage pg { type: postgres }
+  resource ordersState { for: Orders, kind: state, use: pg }
+  deployable d {
+    platform: dotnet { persistence: efcore }
+    contexts: [Orders]
+    dataSources: [ordersState]
+    serves: OrdersApi
+    port: 4000
+  }
+
+  // Runtime proof (M-T4.2 folded-mode parity): drive the aggregate's lifecycle
+  // operations — each emits a domain event the in-process dispatcher fans to the
+  // `OrderBoard` fold — then read the read model back through
+  // `GET /projections/order_board`.  Asserts the fold ACTUALLY RUNS at runtime
+  // (row allocated on the first event, mutated on the second) on every backend
+  // the behavioural tier boots, not just that the emitters compile.
+  test e2e "fold the order lifecycle into the OrderBoard read model" against d {
+    let ord = api.orders.create({ customerId: "c-1", status: "Draft" })
+    api.orders.place(ord)
+    let placed = api.orderBoard.byKey(ord)
+    expect(placed.status).toBe("Placed")
+    api.orders.ship(ord)
+    let shipped = api.orderBoard.byKey(ord)
+    expect(shipped.status).toBe("Shipped")
+
+    // The canonical `update` writes the AGGREGATE's own `status` column and
+    // emits NOTHING — so the read model must NOT move.  That is the fold's
+    // contract stated from the other side: the projection tracks events, not
+    // rows.  A backend that folded on save instead of on emit would rewrite
+    // `OrderBoard` here (and, since "Draft" is not a `BoardStatus`, most likely
+    // 500 on the enum).
+    api.orders.update(ord, { customerId: "c-2", status: "Draft" })
+    let updated = api.orders.getById(ord)
+    expect(updated.customerId).toBe("c-2")
+    expect(updated.status).toBe("Draft")
+    let board = api.orderBoard.byKey(ord)
+    expect(board.status).toBe("Shipped")
+    // The LIST read beside the by-key one (PROMOTED from the per-backend
+    // `*-projection.test.ts` string copies, M-T9.42, which pinned both routes
+    // under /api/projections as emitted text): one folded row, the same state.
+    let boards = api.orderBoard.list()
+    expect(boards.count()).toBe(1)
+    expect(boards.first().status).toBe("Shipped")
+
+    // The aggregate's own LIST route, beside the projection read.  Two
+    // collections over the same lifecycle — one derived, one folded — and the
+    // contrast is the point: `orders` is the row, `order_board` is the fold.
+    let listed = api.orders.all()
+    expect(listed.items.length).toBe(1)
+    expect(listed.total).toBe(1)
+
+    // DELETE the aggregate.  The projection row is NOT a containment of it and
+    // no event is emitted by the destroy, so the read model must SURVIVE the
+    // delete — the same "the projection tracks events, not rows" contract the
+    // update above states, now from the destructive side.  A backend that
+    // cascaded the fold row (or folded on delete) loses it here.
+    api.orders.destroy(ord)
+    expect(api.orders.getById(ord)).toThrow(404)
+    let empty = api.orders.all()
+    expect(empty.items.length).toBe(0)
+    let boardAfter = api.orderBoard.byKey(ord)
+    expect(boardAfter.status).toBe("Shipped")
+  }
+}
+// loom-test-source: test/fixtures/corpus/projection.ddd

@@ -1,0 +1,31 @@
+system Fixture {
+  subdomain Fixture {
+
+  context Carts {
+    valueobject Cost { amount: int currency: string }
+    aggregate Cart shape: document with crudish {
+      customer: string
+      contains boxes: Box[]
+      entity Box {
+        label: string
+        contains slip: Slip
+        contains items: Item[]
+      }
+      entity Slip { note: string }
+      entity Item { sku: string price: Cost }
+    }
+    repository Carts for Cart { }
+    criterion CartsByCustomer(customer: string) of Cart = this.customer == customer
+  }
+
+  }
+  api FixtureApi from Fixture
+  storage pg { type: postgres }
+  resource CartsState { for: Carts, kind: state, use: pg }
+  deployable app {
+    platform: dotnet
+    contexts: [Carts]
+    dataSources: [CartsState]
+    serves: FixtureApi
+  }
+}

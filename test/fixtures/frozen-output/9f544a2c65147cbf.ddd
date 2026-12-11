@@ -1,0 +1,39 @@
+
+system LocalsSys {
+  subdomain Sales {
+    context Orders with scaffoldGet(of: Uni) {
+      aggregate Ticket with crudish { label: string  qty: int }
+      repository Tickets for Ticket
+      criterion ByRows(rows: string, r: string, x: string, result: string) of Ticket = label == rows && label == r && label == x && label == result
+      criterion Uni(result: string, problem: string) of Ticket = label == result && label == problem
+      criterion PagedT(offset: int, total: int, items: string, sortColumn: string, totalPages: int) of Ticket = qty == offset && qty == total && label == items && label == sortColumn && qty == totalPages
+      queryHandler ListPagedT(offset: int, total: int, items: string, sortColumn: string, totalPages: int): Ticket paged {
+        let r = Tickets.all(PagedT(offset, total, items, sortColumn, totalPages))
+        return r
+      }
+      retrieval RetP(p: string, sql: string, conn: string, pg: string, x: string) of Ticket { where: label == p && label == x }
+      aggregate Calm with crudish { label: string }
+      repository Calms for Calm
+      criterion CalmByLabel(v: string) of Calm = label == v
+      retrieval RetCalm(v: string) of Calm { where: label == v }
+      // The single-row reads: each widened read derives its own repository
+      // method (`FindFirst<C>IgnoringAll`) whose params are the criterion's.
+      workflow Probe {
+        create(a: string) {
+          if let t = Tickets.find(ByRows(a, a, a, a)) ignoring * { }
+          if let c = Calms.find(CalmByLabel(a)) ignoring * { }
+        }
+      }
+    }
+  }
+  api SalesApi with scaffoldGetApi(of: Uni) from Sales
+  storage pg { type: postgres }
+  resource st { for: Orders, kind: state, use: pg }
+  deployable d {
+    platform: dotnet { persistence: dapper }
+    contexts: [Orders]
+    dataSources: [st]
+    serves: SalesApi
+    port: 4000
+  }
+}

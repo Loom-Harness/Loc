@@ -1,0 +1,36 @@
+
+system Probe {
+  subdomain Shop {
+    context Sales {
+      valueobject Tag {
+        Guid: string
+        Total: int
+        label: string
+      }
+      aggregate Item with crudish {
+        Guid: string
+        Total: int
+        name: string
+        tag: Tag
+        operation probe(p: string) {
+          precondition name.startsWith("x")
+          precondition name.endsWith("y")
+          precondition name.contains("z")
+          precondition name.startsWith("ab")
+        }
+      }
+      criterion XItem of Item = this.name.startsWith("q")
+      repository Items for Item
+    }
+  }
+  api SalesApi from Shop
+  storage primary { type: postgres }
+  resource salesState { for: Sales, kind: state, use: primary }
+  deployable api {
+    platform: dotnet
+    contexts: [Sales]
+    dataSources: [salesState]
+    serves: SalesApi
+    port: 5000
+  }
+}

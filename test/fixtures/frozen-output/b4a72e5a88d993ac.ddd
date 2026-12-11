@@ -1,0 +1,25 @@
+
+system S {
+  user { id: string  role: string  permissions: string[] }
+  subdomain Shop {
+    context Shop {
+      aggregate Order {
+        sku: string
+        qty: int
+        contains lines: Line[]
+        derived isBig: bool = qty > 100
+        invariant sku.length > 0
+        invariant qty >= 1
+        invariant sku.trim().length > 0
+        invariant lines.count > 0
+        invariant isBig == false
+        entity Line { amount: int }
+      }
+      repository Orders for Order { }
+      
+    }
+  }
+  storage pg { type: postgres }
+  resource st { for: Shop, kind: state, use: pg }
+  deployable api { platform: elixir design: coreComponents contexts: [Shop] dataSources: [st] port: 4000 }
+}

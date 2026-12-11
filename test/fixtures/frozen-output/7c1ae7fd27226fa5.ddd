@@ -1,0 +1,26 @@
+
+system Shop {
+  user { id: string role: string }
+  auth { enforcement: opt, provider: keycloak oidc { issuer: env("OIDC_ISSUER") clientId: env("OIDC_CLIENT_ID") } }
+  subdomain Sales {
+    context Orders {
+      aggregate Order {
+        status: string
+        operation confirm() { requires currentUser.role == "manager"  status := "confirmed" }
+        operation cancel() { status := "cancelled" }
+      }
+      repository Orders for Order { }
+    }
+  }
+  storage primary { type: postgres }
+  resource st { for: Orders, kind: state, use: primary }
+  api SalesApi from Sales
+  deployable api { platform: node contexts: [Orders] serves: SalesApi dataSources: [st] port: 8080 auth: required }
+  ui WebApp with scaffold(subdomains: [Sales]) {
+    framework: vue
+    component OrderActions(order: Order) {
+      body: Toolbar { Action { order.confirm }, Action { order.cancel } }
+    }
+  }
+  deployable web { platform: web design: vuetify targets: api ui: WebApp port: 3001 auth: ui }
+}

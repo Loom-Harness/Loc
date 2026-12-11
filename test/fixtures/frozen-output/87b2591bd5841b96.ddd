@@ -1,0 +1,36 @@
+
+system Shop {
+  subdomain Sales {
+    context Sales {
+      aggregate Order audited with crudish { reference: string  quantity: int }
+      repository Orders for Order { }
+    }
+  }
+  storage db { type: postgres }
+  resource salesState { for: Sales, kind: state, use: db }
+  ui WebApp {
+    page OrderDetail {
+      route: "/orders/:id"
+      body: Stack {
+        Heading { "Order", level: 1 },
+        QueryView {
+          of: Order.byId(id),
+          single: true,
+          loading: Text { "Loading…" },
+          error: Text { "Failed" },
+          empty: Text { "Not found" },
+          data: o => Card { o.reference }
+        },
+        QueryView {
+          of: Order.history(id),
+          loading: Text { "Loading…" },
+          error: Text { "Couldn't load history" },
+          empty: Text { "No history yet." },
+          data: entries => Timeline { of: entries, testid: "orders-detail-history-timeline" }
+        }
+      }
+    }
+  }
+  deployable api { platform: node contexts: [Sales] dataSources: [salesState] port: 3000 }
+  deployable web { platform: feliz design: corporate targets: api ui: WebApp port: 3005 }
+}

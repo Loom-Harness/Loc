@@ -1,0 +1,35 @@
+
+system Shop {
+  subdomain Sales { context Orders {
+    aggregate Product {
+      label: string
+      default: int
+      class: string
+      abstract: string
+    }
+    repository Products for Product { }
+    projection ByClass {
+      class: string
+      default: int
+      from Product as p
+      group by p.class
+      select class = p.class, default = count()
+    }
+  } }
+  api ShopApi from Sales
+  storage pg { type: postgres }
+  resource ordersState { for: Orders, kind: state, use: pg }
+  ui App with scaffold(subdomains: [Sales]) {
+    api Shop: ShopApi
+    page Sorted { route: "/sorted"
+      state { sortKey: string = ""  sortDir: string = "asc"  q: string = "" }
+      body: QueryView { of: Shop.Product.all, data: rows => Table(
+        Column(sortKey, p => p.default, sortable: true),
+        Column(sortKey, p => p.class, sortable: true),
+        rows: rows, sortKey: sortKey, sortDir: sortDir, filter: q) } }
+    page Dash { route: "/dash"
+      body: Stack { Chart { kind: "bar", of: Shop.ByClass, x: r => r.class, y: r => r.default } } }
+  }
+  deployable api { platform: node contexts: [Orders] dataSources: [ordersState] serves: ShopApi port: 3000 }
+  deployable app { platform: flutter targets: api ui: App { Shop: api } port: 3006 }
+}

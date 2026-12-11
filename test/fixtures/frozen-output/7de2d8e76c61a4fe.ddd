@@ -1,0 +1,19 @@
+
+system P {
+  user { id: string }
+  subdomain S { context C { } }
+  ui WebApp {
+
+    store Cart {
+      state { items: int = 0 }
+      action add() { items := items + 1 }
+    }
+    page Home {
+      route: "/"
+      derived doubled: int = Cart.items * 2
+      body: Stack { Text { doubled } }
+    }
+  }
+  deployable api { platform: node contexts: [C] port: 3000 }
+  deployable web { platform: feliz design: corporate targets: api ui: WebApp port: 3005 }
+}

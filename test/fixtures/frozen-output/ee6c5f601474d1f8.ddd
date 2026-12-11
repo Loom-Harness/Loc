@@ -1,0 +1,27 @@
+
+system Ops {
+  api A from S
+  subdomain S { context C {
+    aggregate Order {
+      note: string
+      derived display: string = note
+      operation addNote(text: string) { note := text }
+    }
+    repository Orders for Order {}
+  } }
+  storage db { type: postgres }
+  resource st { for: C, kind: state, use: db }
+  ui App {
+    framework: flutter
+    api Shop: A
+    page OrderDetail {
+      route: "/orders/:id"
+      body: Stack {
+        Heading { "Order", level: 1 },
+        Modal { OperationForm { of: Order, op: addNote }, trigger: Button { "Add note" }, title: "Add note" }
+      }
+    }
+  }
+  deployable api1 { platform: node contexts: [C] dataSources: [st] serves: A port: 8081 }
+  deployable app { platform: flutter targets: api1 ui: App { Shop: api1 } port: 3006 }
+}

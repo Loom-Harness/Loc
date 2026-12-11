@@ -1,0 +1,28 @@
+
+system EsRC {
+  subdomain Fleet {
+    context Fleet {
+      event ShipNamed { ship: Ship id, name: string }
+      event SailorHired { ship: Ship id, sailor: Sailor id }
+      aggregate Ship persistedAs: eventLog {
+        homePort: string
+        crewIds: Sailor id[]
+        create launch(homePort: string) { emit ShipNamed { ship: id, name: homePort } }
+        operation hire(sailor: Sailor id) { emit SailorHired { ship: id, sailor: sailor } }
+        apply(e: ShipNamed) { homePort := e.name }
+        apply(e: SailorHired) { crewIds += e.sailor }
+      }
+      aggregate Sailor with crudish {
+        name: string
+        mateIds: Sailor id[]
+      }
+      repository Ships for Ship { }
+      repository Sailors for Sailor { }
+    }
+  }
+  api FleetApi from Fleet
+  storage pg { type: postgres }
+  resource fleetState { for: Fleet, kind: state, use: pg }
+  resource fleetLog { for: Fleet, kind: eventLog, use: pg }
+  deployable api { platform: elixir design: coreComponents, contexts: [Fleet], dataSources: [fleetState, fleetLog], serves: FleetApi, port: 4000 }
+}

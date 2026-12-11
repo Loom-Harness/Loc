@@ -1,0 +1,27 @@
+
+  system Demo {
+    subdomain M {
+      context C {
+        enum OrderStatus { A, B }
+        aggregate Order with crudish {
+          status: OrderStatus
+          notes: string
+          derived display: string = notes
+        }
+        repository Orders for Order { }
+      }
+    }
+    api DemoApi from M
+    ui DemoUi {
+      page NewOrder {
+        route: "/orders/new"
+        body: CreateForm { of: Order }
+      }
+    }
+    storage loomDb { type: postgres }
+    resource cState { for: C, kind: state, use: loomDb }
+    deployable phoenixApp {
+      platform: elixir design: coreComponents, contexts: [C], dataSources: [cState], serves: DemoApi,
+      ui: DemoUi, port: 4000
+    }
+  }

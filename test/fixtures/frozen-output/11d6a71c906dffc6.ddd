@@ -1,0 +1,24 @@
+
+system P {
+  subdomain S { context C { enum Status { open closed } } }
+  ui WebApp {
+
+    store Prefs persist: local {
+      state {
+        nickname: string?
+        retries:  int?
+        flag:     bool?
+        seen:     datetime?
+        token:    guid?
+        mode:     Status?
+      }
+      action setNick(n: string) { nickname := n }
+    }
+    page Home {
+      route: "/"
+      body: Stack { Heading { "Home", level: 1 } }
+    }
+  }
+  deployable api { platform: node contexts: [C] port: 3000 }
+  deployable web { platform: feliz design: corporate targets: api ui: WebApp port: 3005 }
+}

@@ -1,0 +1,23 @@
+
+system Acme {
+  subdomain Sales { context S { aggregate Order { sku: string } repository Orders for Order { } } }
+  api SalesApi from Sales
+  ui WebApp with scaffold(subdomains: [Sales]) {
+    framework: svelte
+    api Sales: SalesApi
+    page Confirm {
+      route: "/confirm"
+      title: "Confirm"
+      state { archiveOpen: bool = false }
+      action openArchive() { archiveOpen := true }
+      body: Stack {
+        Button { "Archive", onClick: openArchive },
+        Modal { Text { "Confirm archive?" }, open: archiveOpen, title: "Archive" }
+      }
+    }
+  }
+  storage primarySql { type: postgres }
+  resource sState { for: S, kind: state, use: primarySql }
+  deployable api { platform: node contexts: [S] dataSources: [sState] serves: SalesApi port: 3001 }
+  deployable webx { platform: web targets: api ui: WebApp { Sales: api } port: 5173 design: flowbite }
+}

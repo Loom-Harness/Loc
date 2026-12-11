@@ -1,0 +1,37 @@
+
+system Tasks {
+  subdomain Productivity {
+    context Tracker {
+      aggregate Task with crudish {
+        title: string
+        done: bool
+
+        operation markDone() {
+          done := true
+        }
+      }
+      repository Tasks for Task { }
+
+      workflow guardedCreate transactional {
+        create(initialTitle: string) {
+          precondition initialTitle.length > 0
+          requires true
+          let normalised = initialTitle
+          let t = Task.create(title: normalised, done: false)
+          t.markDone()
+        }
+      }
+    }
+  }
+  api TrackerApi from Productivity
+  storage primary { type: postgres }
+  resource trackerState { for: Tracker, kind: state, use: primary }
+  deployable api {
+    platform: elixir
+    design: coreComponents
+    contexts: [Tracker]
+    dataSources: [trackerState]
+    serves: TrackerApi
+    port: 4000
+  }
+}

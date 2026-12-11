@@ -1,0 +1,23 @@
+
+system Shop {
+  api ShopApi from Catalog
+  subdomain Catalog {
+    context Cat {
+      aggregate Product { name: string }
+      repository Products for Product { }
+    }
+  }
+  storage db { type: postgres }
+  resource s { for: Cat, kind: state, use: db }
+  ui WebApp {
+    framework: flutter
+    api Shop: ShopApi
+    page Home {
+      route: "/"
+      state { archiveOpen: bool = false }
+      body: Modal { Text { "one" }, Text { "two" }, open: archiveOpen }
+    }
+  }
+  deployable api { platform: node contexts: [Cat] dataSources: [s] serves: ShopApi port: 3000 }
+  deployable app { platform: flutter targets: api ui: WebApp { Shop: api } port: 3006 }
+}

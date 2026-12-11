@@ -1,0 +1,50 @@
+system PD {
+  user { id: guid  role: string  tenantId: string }
+
+  tenancy by user.tenantId of Org
+
+  subdomain Core {
+    context Main {
+      aggregate Thing shape: document, with crudish, tenantOwned {
+        label: string
+      }
+      aggregate Note shape: document, with crudish, tenantOwned {
+        body: string
+      }
+      repository Things for Thing { }
+      criterion ThingsByLabel(l: string) of Thing = this.label == l
+      queryHandler ThingsLabelled(l: string): Thing paged {
+        let r = Things.all(ThingsByLabel(l))
+        return r
+      }
+      repository Notes for Note { }
+      policy {
+        deny write on Thing
+        deny on Note
+      }
+    }
+    context Registry {
+      aggregate Org with crudish {
+        name: string
+        implements tenantRegistry
+      }
+      repository Orgs for Org { }
+      policy { write Org requires currentUser.role == "admin" }
+    }
+  }
+  api MainApi from Core {
+    route GET "/things/by_label" -> Main.ThingsLabelled
+  }
+  storage primary { type: postgres }
+  resource mainState { for: Main, kind: state, use: primary }
+  resource registryState { for: Registry, kind: state, use: primary }
+  deployable d {
+    platform: elixir
+    design: coreComponents
+    contexts: [Main, Registry]
+    dataSources: [mainState, registryState]
+    serves: MainApi
+    port: 4000
+    auth: required
+  }
+}

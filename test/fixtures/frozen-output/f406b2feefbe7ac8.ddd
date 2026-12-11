@@ -1,0 +1,26 @@
+
+system WfGate {
+  user { id: guid  role: string }
+  subdomain S {
+    context C {
+      aggregate Ticket with crudish {
+        subject: string
+        open: bool
+        operation close(note: string) requires currentUser.role == "agent" && note != "x" {
+          open := false
+        }
+      }
+      repository Tickets for Ticket { }
+      workflow Sweep {
+        create run(ticketId: Ticket id, note: string) requires currentUser.role == "ops" {
+          let t = Tickets.get(ticketId)
+          t.close(note)
+        }
+      }
+    }
+  }
+  storage primary { type: postgres }
+  resource st { for: C, kind: state, use: primary }
+  api A from S
+  deployable d { platform: elixir design: coreComponents contexts: [C] serves: A dataSources: [st] port: 4000 auth: required }
+}

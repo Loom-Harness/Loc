@@ -1,0 +1,21 @@
+
+system MoneyUi {
+  subdomain S { context Ops {
+    aggregate Product { name: string  price: money }
+    repository Products for Product { } } }
+  api OpsApi from S
+  storage pg { type: postgres }
+  resource st { for: Ops, kind: state, use: pg }
+  ui App {
+    framework: flutter
+    api Ops: OpsApi
+    page Home {
+      route: "/"
+      state { budget: money = 12.5 }
+      action raise() { budget := budget + money("2.50") }
+      body: Stack { NumberField { "Budget", bind: budget } }
+    }
+  }
+  deployable api { platform: node contexts: [Ops] dataSources: [st] serves: OpsApi port: 3000 }
+  deployable app { platform: flutter targets: api ui: App { Ops: api } port: 3006 }
+}

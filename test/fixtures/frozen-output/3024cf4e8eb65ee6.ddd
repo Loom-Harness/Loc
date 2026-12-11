@@ -1,0 +1,21 @@
+
+system Shop {
+  api ShopApi from Sales
+  subdomain Sales {
+    context Ordering {
+      valueobject LineItem { sku: string  qty: int }
+      aggregate Order with crudish {
+        reference: string
+        items: LineItem[]
+      }
+      repository Orders for Order { }
+    }
+  }
+  storage db { type: postgres }
+  resource ordState { for: Ordering, kind: state, use: db }
+  ui WebApp with scaffold(subdomains: [Sales]) {
+    api Shop: ShopApi
+  }
+  deployable api { platform: node contexts: [Ordering] dataSources: [ordState] serves: ShopApi port: 3000 }
+  deployable web { platform: feliz design: corporate targets: api ui: WebApp { Shop: api } port: 3005 }
+}

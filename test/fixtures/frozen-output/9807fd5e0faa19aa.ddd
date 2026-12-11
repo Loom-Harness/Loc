@@ -1,0 +1,25 @@
+system Acme {
+  user { id: string }
+  subdomain Core {
+    context Ops {
+      aggregate Tech with crudish { name: string }
+      repository Techs for Tech
+      aggregate WorkOrder with crudish {
+        title: string
+        technicianId: Tech id?
+        technicianUserId: string
+      }
+      criterion Assigned() of WorkOrder = this.technicianId != null
+      criterion Unassigned() of WorkOrder = null == this.technicianId
+      retrieval AssignedOrders() of WorkOrder { where: Assigned() }
+      retrieval UnassignedOrders() of WorkOrder { where: Unassigned() }
+      repository WorkOrders for WorkOrder
+    }
+  }
+  api OpsApi from Core
+  storage primary { type: postgres }
+  resource opsState { for: Ops, kind: state, use: primary }
+  deployable opsSvc {
+    platform: python  contexts: [Ops]  dataSources: [opsState]  serves: OpsApi  auth: required  port: 3000
+  }
+}

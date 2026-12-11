@@ -1,0 +1,35 @@
+
+system Shop {
+  subdomain Sales {
+    context Ordering {
+      valueobject Cost { amount: decimal  currencyCode: string }
+      aggregate Order {
+        code: string
+        total: Cost
+        placedAt: datetime
+        operation cancel() { code := "x" }
+      }
+      repository Orders for Order { }
+      queryHandler GetTotal(orderId: Order id): Cost {
+        let o = Orders.get(orderId)
+        return o.total
+      }
+      queryHandler GetPlacedAt(orderId: Order id): datetime {
+        let o = Orders.get(orderId)
+        return o.placedAt
+      }
+      queryHandler GetAmount(orderId: Order id): decimal {
+        let o = Orders.get(orderId)
+        return o.total.amount
+      }
+    }
+  }
+  api SalesApi from Sales {
+    route GET "/orders/{orderId}/total" -> Ordering.GetTotal
+    route GET "/orders/{orderId}/placed" -> Ordering.GetPlacedAt
+    route GET "/orders/{orderId}/amount" -> Ordering.GetAmount
+  }
+  storage pg { type: postgres }
+  resource st { for: Ordering, kind: state, use: pg }
+  deployable api { platform: elixir design: coreComponents, contexts: [Ordering], dataSources: [st], serves: SalesApi, port: 5001 }
+}

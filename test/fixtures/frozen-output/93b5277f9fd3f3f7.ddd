@@ -1,0 +1,33 @@
+system S {
+  user { id: string  role: string  permissions: string[] }
+  subdomain Sales {
+    permissions { readOrders }
+    context Orders {
+      valueobject Tag {
+        parts: string[]
+        invariant needsCore: parts.contains("core")
+        invariant auxTagRequired: parts.contains("aux") when parts.count > 1
+      }
+      aggregate Order audited with auditable {
+        tags: string[]
+        code: string
+        note: string?
+        status: string
+        invariant taggedOk: tags.contains("ok")
+        invariant notedTagRequired: tags.contains("noted") when note != null
+        create(code: string, tags: string[], status: string) {
+          code := code
+          tags := tags
+          status := status
+        }
+        operation archive() when tags.contains("archivable") { status := "archived" }
+      }
+      repository Orders for Order
+      policy { read Order requires currentUser.permissions.contains(permissions.readOrders) }
+    }
+  }
+  api SalesApi from Sales
+  storage pg { type: postgres }
+  resource ordersState { for: Orders, kind: state, use: pg }
+  deployable api { platform: python  contexts: [Orders]  dataSources: [ordersState]  serves: SalesApi  port: 3000  auth: required }
+}

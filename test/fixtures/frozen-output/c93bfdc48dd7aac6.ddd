@@ -1,0 +1,35 @@
+
+system Demo {
+  subdomain S {
+    context C {
+      error Rejected { reason: string }
+      error Blocked { until: string }
+      aggregate Order with crudish {
+        code: string
+        operation confirm(note: string): Order or Rejected or Blocked {
+          return Rejected { reason: note }
+        }
+      }
+    }
+  }
+  api A from S
+  ui Web {
+    api C: A
+    page Detail(id: Order id) {
+      route: "/orders/:id"
+      state { message: string = "" }
+      action confirm() {
+        match await C.Order.confirm("hi") {
+          Order o    => { message := o.code }
+          Rejected r => { message := r.reason }
+          Blocked b  => { message := "blocked" }
+        }
+      }
+      body: Stack { Heading { "Order", level: 1 }, Button { "Confirm", onClick: confirm } }
+    }
+  }
+  storage primary { type: postgres }
+  resource st { for: C, kind: state, use: primary }
+  deployable api { platform: node contexts: [C] dataSources: [st] serves: A port: 3000 }
+  deployable web { platform: feliz design: corporate targets: api ui: Web { C: api } port: 3001 }
+}

@@ -1,0 +1,36 @@
+
+system F029 {
+  subdomain S {
+    context C {
+      valueobject Dimensions {
+        width: decimal
+        height: decimal
+      }
+      valueobject Price {
+        net: money
+        tax: money
+      }
+      aggregate Product with crudish {
+        name: string
+        size: Dimensions
+        price: Price
+        weight: decimal
+        derived footprint: decimal = size.width * size.height
+        derived gross: money = price.net + price.tax
+        derived heavy: decimal = weight * weight
+      }
+      repository Products for Product { }
+    }
+  }
+  api CApi from S
+  storage primary { type: postgres }
+  resource cState { for: C, kind: state, use: primary }
+  deployable api {
+    platform: elixir
+    design: coreComponents
+    contexts: [C]
+    dataSources: [cState]
+    serves: CApi
+    port: 4000
+  }
+}

@@ -1,0 +1,39 @@
+
+system BypassShop {
+  user { id: guid  tenantId: string }
+
+  capability owned {
+    tenantId: string
+    filter this.tenantId == currentUser.tenantId
+  }
+  subdomain Sales {
+    context Catalog {
+      aggregate Deep with owned {
+        label: string
+        filter this.label != ""
+      }
+      repository Deeps for Deep
+      criterion AllDeep of Deep = this.label != "y"
+      criterion JustCap of Deep = this.label != "z"
+      criterion DeepsScoped of Deep = this.label != "x"
+      workflow Probe {
+        create(x: int) {
+          if let a = Deeps.find(AllDeep()) ignoring * { }
+          if let b = Deeps.find(JustCap()) ignoring owned { }
+          if let c = Deeps.find(DeepsScoped()) { }
+        }
+      }
+    }
+  }
+  api CatalogApi from Sales
+  storage primary { type: postgres }
+  resource catState { for: Catalog, kind: state, use: primary }
+  deployable api {
+    platform: dotnet { persistence: dapper }
+    contexts: [Catalog]
+    dataSources: [catState]
+    serves: CatalogApi
+    port: 8080
+    auth: required
+  }
+}

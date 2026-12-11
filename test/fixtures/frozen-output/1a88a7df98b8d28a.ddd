@@ -1,0 +1,98 @@
+// `scaffoldHandlers` over operations that answer a value.  The generated
+// commandHandler returns the operation's result —
+//
+//   commandHandler BumpCounter(cmd: BumpCounterCommand): int {
+//     let o = Counters.get(cmd.id)
+//     let r = o.bump(cmd.by)
+//     return r
+//   }
+//
+// — so the route answers `200 <value>` as the derived operation route does,
+// where a handler that dropped the result answered 204.  The aggregate itself
+// (`touch` returns `this`) answers its `CounterResponse`, and the `can_retire`
+// permission probe answers `{ allowed }`.  `classify` answers a union with no
+// `error` variant, which no handler can carry, so the derived route keeps
+// serving it.
+system ScaffoldHandlersValueOps {
+  subdomain Tally {
+    context Counting with scaffoldHandlers {
+      payload Low { n: int }
+      payload High { n: int }
+      aggregate Counter with crudish {
+        label: string
+        total: int
+        retired: bool immutable
+        operation bump(by: int): int {
+          total := total + by
+          return total
+        }
+        operation rename(to: string): string {
+          label := to
+          return label
+        }
+        operation touch(by: int): Counter {
+          total := total + by
+          return this
+        }
+        operation classify(): Low or High {
+          if total > 10 {
+            return High { n: total }
+          }
+          return Low { n: total }
+        }
+        operation retire() when !retired {
+          retired := true
+        }
+      }
+      repository Counters for Counter { }
+    }
+  }
+  api TallyApi with scaffoldApi(of: Tally)
+  storage primary { type: postgres }
+  resource countingState { for: Counting, kind: state, use: primary }
+  deployable d {
+    platform: elixir design: coreComponents
+    contexts: [Counting]
+    dataSources: [countingState]
+    serves: TallyApi
+    port: 4000
+  }
+
+  test e2e "a scaffolded operation handler answers its operation's value" against d {
+    let c = api.counters.create({ label: "a", total: 1, retired: false })
+
+    // A scalar result answers 200 with the value, and the change persists.
+    expect(api.counters.bump(c, { by: 4 })).toBe(5)
+    expect(api.counters.getById(c).total).toBe(5)
+    expect(api.counters.rename(c, { to: "b" })).toBe("b")
+    expect(api.counters.getById(c).label).toBe("b")
+
+    // The aggregate answers its wire projection.
+    let touched = api.counters.touch(c, { by: 1 })
+    expect(touched.id).toBe(c.id)
+    expect(touched.label).toBe("b")
+    expect(touched.total).toBe(6)
+
+    // A union with no error variant answers its tagged arm.
+    let low = api.counters.classify(c)
+    expect(low.type).toBe("Low")
+    expect(low.n).toBe(6)
+    api.counters.bump(c, { by: 10 })
+    let high = api.counters.classify(c)
+    expect(high.type).toBe("High")
+    expect(high.n).toBe(16)
+
+    // The permission probe answers `{ allowed }`, and the gate it reports holds.
+    expect(api.counting.canRetireCounter({ id: c.id }).allowed).toBe(true)
+    api.counters.retire(c)
+    expect(api.counting.canRetireCounter({ id: c.id }).allowed).toBe(false)
+    expect(api.counters.retire(c)).toThrow(409)
+
+    // The remaining generated routes.
+    api.counters.update(c, { label: "z", total: 0 })
+    expect(api.counters.getById(c).label).toBe("z")
+    expect(api.counters.all().items.length).toBe(1)
+    api.counters.destroy(c)
+    expect(api.counters.getById(c)).toThrow(404)
+  }
+}

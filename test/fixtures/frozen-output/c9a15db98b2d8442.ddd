@@ -1,0 +1,28 @@
+
+system Cached {
+  user { id: string  tenantId: string  role: string }
+  tenancy by user.tenantId of Org
+  subdomain Core {
+    context Catalog {
+      aggregate Org with crudish { name: string }
+      aggregate Item with tenantOwned, crudish {
+        name: string
+        cost: int mask unless currentUser.role == "manager"
+      }
+      policy { write Org requires currentUser.role == "admin" }
+    }
+  }
+  api CatalogApi from Core
+  storage primary { type: postgres }
+  storage hot { type: redis }
+  resource catalogState { for: Catalog, kind: state, use: primary }
+  resource catalogCache { for: Catalog, kind: cache, use: hot, ttl: 90 }
+  deployable d {
+    platform: dotnet
+    contexts: [Catalog]
+    dataSources: [catalogState, catalogCache]
+    serves: CatalogApi
+    port: 4000
+    auth: required
+  }
+}

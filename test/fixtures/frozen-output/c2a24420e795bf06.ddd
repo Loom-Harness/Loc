@@ -1,0 +1,31 @@
+system JH {
+  subdomain D {
+    context Shop {
+      aggregate Product with crudish {
+        name: string
+        price: money
+      }
+      repository Products for Product { }
+    }
+  }
+  api A from D
+  ui Store {
+    framework: svelte
+    page Products {
+      route: "/products"
+      title: "Products"
+      body: Stack { Heading { "Products", level: 2 } }
+    }
+  }
+  storage primary { type: postgres }
+  resource st { for: Shop, kind: state, use: primary }
+  deployable jhApp {
+    platform: java
+    contexts: [Shop]
+    dataSources: [st]
+    serves: A
+    hosts: Store
+    port: 8081
+    design: shadcnSvelte
+  }
+}

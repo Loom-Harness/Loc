@@ -1,0 +1,29 @@
+system Fixture {
+  user { name: string  role: string }
+  subdomain Fixture {
+
+  context Sales {
+    aggregate Customer {
+      active: bool
+      region: string
+      name: string
+    }
+    repository Customers for Customer { }
+    criterion ActiveCustomer of Customer = active
+    criterion InRegion(rgn: string) of Customer = region == rgn
+    criterion Matchy of Customer = name.matches("x")
+    criterion Mine(owner: string) of Customer = currentUser.name == owner
+    criterion IsManager of bool = currentUser.role == "manager"
+  }
+
+  }
+  api FixtureApi from Fixture
+  storage pg { type: postgres }
+  resource SalesState { for: Sales, kind: state, use: pg }
+  deployable app {
+    platform: dotnet
+    contexts: [Sales]
+    dataSources: [SalesState]
+    serves: FixtureApi
+  }
+}

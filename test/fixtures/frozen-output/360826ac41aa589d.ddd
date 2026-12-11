@@ -1,0 +1,18 @@
+
+system Desk {
+  user { id: string  role: string }
+  subdomain Ops { context Work {
+    aggregate Job with crudish { title: string  status: string }
+    repository Jobs for Job { }
+  } }
+  storage db { type: postgres }
+  resource st { for: Work, kind: state, use: db }
+  api OpsApi from Ops
+  deployable api { platform: node contexts: [Work] serves: OpsApi dataSources: [st] port: 8080 auth: required }
+  ui WebApp with scaffold(subdomains: [Ops]) {
+    framework: flutter
+    api Ops: OpsApi
+    page Reports { route: "/reports" body: Heading { "Reports" } }
+  }
+  deployable web { platform: flutter targets: api ui: WebApp { Ops: api } port: 3001 auth: ui }
+}

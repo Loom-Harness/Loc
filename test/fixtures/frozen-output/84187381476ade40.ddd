@@ -1,0 +1,35 @@
+
+  system S {
+    subdomain M { context Sales {
+      aggregate Thing { name: string }
+      repository Things for Thing { }
+    } }
+    ui WebApp {
+
+      component Counter(label: string) {
+        state { n: int = 0 }
+        action bump() { n := n + 1 }
+        body: Stack { Text { label }, Text { string(n) }, Button { "+", onClick: bump } }
+      }
+      component Panel(heading: string) {
+        state { open: bool = false }
+        action toggle() { open := !open }
+        body: Card { heading, Stack { Counter(label: "inner"), Button { "t", onClick: toggle } } }
+      }
+      page ThingList {
+        route: "/things"
+        body: Stack {
+          Panel(heading: "outer"),
+          QueryView { of: Thing.all, data: rows => Table {
+            Column { "Name", r => Text { r.name } },
+            Column { "Panel", r => Panel(heading: "in-cell") },
+            rows: rows
+          } }
+        }
+      }
+    }
+    storage primary { type: postgres }
+    resource salesState { for: Sales, kind: state, use: primary }
+    deployable api { platform: node contexts: [Sales] dataSources: [salesState] port: 3000 }
+    deployable web { platform: feliz design: corporate targets: api ui: WebApp port: 3005 }
+  }

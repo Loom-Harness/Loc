@@ -1,0 +1,37 @@
+
+system Carting {
+  subdomain Sales {
+    context Carts {
+      valueobject Cost { amount: int  currency: string }
+      error AlreadyClosed { message: string }
+      aggregate Cart shape: document with crudish {
+        subtotal: Cost
+        itemCount: int
+        function isCheap(): bool = subtotal.amount < 100
+        operation discount() {
+          precondition isCheap()
+          precondition subtotal.amount >= 0
+          itemCount := itemCount + 1
+        }
+        operation tryClose(): Cart or AlreadyClosed {
+          return AlreadyClosed { message: "closed" }
+        }
+        operation bumpOrClose(): Cart or AlreadyClosed {
+          itemCount := itemCount + 1
+        }
+      }
+      repository Carts for Cart { }
+    }
+  }
+  api CartsApi from Sales
+  storage pg { type: postgres }
+  resource cartState { for: Carts, kind: state, use: pg }
+  deployable api {
+    platform: elixir
+    design: coreComponents
+    contexts: [Carts]
+    dataSources: [cartState]
+    serves: CartsApi
+    port: 4000
+  }
+}

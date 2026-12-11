@@ -1,0 +1,71 @@
+// An `X id` on a HOSTED declaration whose target aggregate lives in a sibling
+// context the deployable does NOT host.
+//
+// A cross-context id reference is legal and resolves at lowering, so
+// `desk` below — hosting `Claims`, not `Policies` — names `PolId` from its
+// domain class, schema, repository, routes and event.  The deployable's ids
+// module declared only its hosted aggregates' brands (plus foreign
+// event / workflow / user-claim ids), so `PolId` was referenced and declared
+// nowhere: node TS2694 / TS2339, python mypy name-defined (an ImportError at
+// boot), .NET CS0246 ×52, javac "cannot find symbol".  The hosted declaration
+// surface is now a foreign-id source in `src/ir/util/foreign-ids.ts`.
+//
+// Every position kind the fix reads is exercised once: a field, an optional
+// field, a list field, an operation param, an event field and a find param.
+// `policies` is the control: it hosts `Pol`, so its brand was always declared.
+// The deployable is deliberately NOT named `claims`: on elixir a deployable
+// named like a context it hosts makes `alias Claims.Claims` shadow the app
+// module, so `Claims.GuardError` resolves to `Claims.Claims.GuardError` — a
+// separate, pre-existing defect this fixture does not gate.
+system Cover {
+  subdomain Policies {
+    context Policies {
+      aggregate Pol with crudish {
+        name: string
+      }
+      repository Pols for Pol { }
+    }
+  }
+  subdomain Claims {
+    context Claims {
+      event Linked {
+        pol: Policies.Pol id
+      }
+      aggregate Clm with crudish {
+        pol: Policies.Pol id
+        others: Policies.Pol id[]
+        maybe: Policies.Pol id?
+        operation relink(p: Policies.Pol id) {
+          pol := p
+          emit Linked { pol: p }
+        }
+      }
+      repository Clms for Clm { }
+      criterion ClmsByPol(p: Policies.Pol id) of Clm = pol == p
+      queryHandler ListByPol(p: Policies.Pol id): Clm[] {
+        let r = Clms.all(ClmsByPol(p))
+        return r
+      }
+    }
+  }
+  api PoliciesApi from Policies
+  api ClaimsApi from Claims
+  storage primary { type: postgres }
+  resource polState { for: Policies, kind: state, use: primary }
+  resource clmState { for: Claims, kind: state, use: primary }
+  deployable policies {
+    platform: elixir design: coreComponents
+    contexts: [Policies]
+    dataSources: [polState]
+    serves: PoliciesApi
+    port: 4000
+  }
+  deployable desk {
+    platform: elixir design: coreComponents
+    contexts: [Claims]
+    dataSources: [clmState]
+    serves: ClaimsApi
+    port: 4001
+  }
+}
+// loom-test-source: test/fixtures/corpus/foreign-id-field.ddd

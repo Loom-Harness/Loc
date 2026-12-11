@@ -1,0 +1,29 @@
+
+      system Demo {
+        subdomain M {
+          context C {
+            enum CurrencyCode { USD, EUR, GBP }
+            valueobject Price {
+              amount: decimal
+              currency: CurrencyCode
+            }
+            aggregate Product with crudish {
+              sku: string
+              price: Price
+              derived display: string = sku
+            }
+            repository Products for Product { }
+          }
+        }
+        api DemoApi from M
+        ui DemoUi {
+          page NewProduct { route: "/products/new" body: CreateForm { of: Product } }
+        }
+        storage loomDb { type: postgres }
+        resource cState { for: C, kind: state, use: loomDb }
+        deployable phoenixApp {
+          platform: elixir design: coreComponents, contexts: [C], dataSources: [cState], serves: DemoApi,
+          ui: DemoUi, port: 4000
+        }
+      }
+    

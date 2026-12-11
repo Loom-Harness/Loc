@@ -1,0 +1,124 @@
+// Every transaction a `transactional(<level>)` workflow opens runs at that
+// level: its command `create` and its reactions — an `on(e)` reactor and an
+// event-started `create` — alike (`bodyIsolation`, src/ir/plan/
+// workflow-transaction.ts).  A workflow without `transactional` pins none, so
+// its reactions run at the connection default.
+//
+// The level is observed in the database itself: the migration below installs
+// a trigger that stamps every written `Item` row with the isolation of the
+// transaction that wrote it (`current_setting('transaction_isolation')`), and
+// the e2e block reads the stamp back over the wire.
+system WorkflowReactionIsolation {
+  subdomain Stock {
+    context Stock {
+      event BinCleared { bin: Bin id }
+      event BinDrained { bin: Bin id }
+      event BinShelved { bin: Bin id }
+      aggregate Bin with crudish {
+        name: string
+        operation clear() {
+          emit BinCleared { bin: id }
+        }
+        operation drain() {
+          emit BinDrained { bin: id }
+        }
+        operation shelve() {
+          emit BinShelved { bin: id }
+        }
+      }
+      repository Bins for Bin { }
+      aggregate Item with crudish {
+        bin: Bin id
+        status: string
+        // Written by the trigger, never by the app.
+        level: string?
+        operation touch(s: string) {
+          status := s
+        }
+      }
+      repository Items for Item { }
+      criterion InBin(b: Bin id) of Item = bin == b
+      // Serializable: its event-started `create` and its `on` reactor.
+      workflow Pinned transactional(serializable) {
+        bin: Bin id
+        create(e: BinCleared) by e.bin {
+          let rows = Items.all(InBin(e.bin), sort: [status asc], page: { offset: 0, limit: 100 })
+          for i in rows {
+            i.touch("cleared")
+          }
+        }
+        on(e: BinDrained) by e.bin {
+          let rows = Items.all(InBin(e.bin), sort: [status asc], page: { offset: 0, limit: 100 })
+          for i in rows {
+            i.touch("drained")
+          }
+        }
+      }
+      // No `transactional`: its reaction runs at the connection default.
+      workflow Unpinned {
+        bin: Bin id
+        create(e: BinShelved) by e.bin {
+          let rows = Items.all(InBin(e.bin), sort: [status asc], page: { offset: 0, limit: 100 })
+          for i in rows {
+            i.touch("shelved")
+          }
+        }
+      }
+    }
+  }
+  api StockApi from Stock
+  storage pg { type: postgres }
+  resource stockState { for: Stock, kind: state, use: pg, index: [Item.bin] }
+  deployable d {
+    platform: dotnet { persistence: efcore }
+    contexts: [Stock]
+    dataSources: [stockState]
+    serves: StockApi
+    port: 4000
+  }
+  test e2e "a transactional(serializable) workflow's reactions run at serializable; an unpinned one's at the default" against d {
+    let b = api.bins.create({ name: "b" })
+    let i = api.items.create({ bin: b.id, status: "new" })
+    // The request's own write runs at the connection default.
+    let fresh = api.items.getById(i)
+    expect(fresh.level).toBe("read committed")
+    // The event-started `create` of the pinned workflow.
+    api.bins.clear(b)
+    let cleared = api.items.getById(i)
+    expect(cleared.status).toBe("cleared")
+    expect(cleared.level).toBe("serializable")
+    // Its `on` reactor.
+    api.bins.drain(b)
+    let drained = api.items.getById(i)
+    expect(drained.status).toBe("drained")
+    expect(drained.level).toBe("serializable")
+    // A reaction of the unpinned workflow.
+    api.bins.shelve(b)
+    let shelved = api.items.getById(i)
+    expect(shelved.status).toBe("shelved")
+    expect(shelved.level).toBe("read committed")
+    // A direct operation call is the request's own transaction, at the default.
+    api.items.touch(i, { s: "direct" })
+    let direct = api.items.getById(i)
+    expect(direct.level).toBe("read committed")
+    // The derived routes the case does not otherwise reach.
+    let bin = api.bins.getById(b)
+    expect(bin.name).toBe("b")
+    api.bins.update(b, { name: "b2" })
+    api.items.update(i, { bin: b.id, status: "kept" })
+    let bins = api.bins.all()
+    expect(bins.total).toBe(1)
+    let items = api.items.all()
+    expect(items.total).toBe(1)
+    let spare = api.bins.create({ name: "spare" })
+    api.bins.destroy(spare)
+    let spareItem = api.items.create({ bin: b.id, status: "spare" })
+    api.items.destroy(spareItem)
+  }
+}
+
+migration "observe-isolation" {
+  sql "CREATE FUNCTION stock.stamp_isolation() RETURNS trigger LANGUAGE plpgsql AS 'BEGIN NEW.level := current_setting(''transaction_isolation''); RETURN NEW; END'"
+  sql "CREATE TRIGGER stamp_isolation BEFORE INSERT OR UPDATE ON stock.items FOR EACH ROW EXECUTE FUNCTION stock.stamp_isolation()"
+}
+// loom-test-source: test/fixtures/corpus/workflow-reaction-isolation.ddd

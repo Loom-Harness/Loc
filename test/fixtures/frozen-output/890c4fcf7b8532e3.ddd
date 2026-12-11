@@ -1,0 +1,120 @@
+
+system KwSys {
+  subdomain Words {
+    context Hostile {
+      aggregate Kw with crudish {
+        after: int
+        end: int
+        fn: string
+        do: string
+        quote: string
+        operation move(after: int, end: int, fn: string, do: string, quote: string) {
+          precondition end >= after
+          after := after
+          end := end
+          fn := fn
+          do := do + fn
+          quote := quote
+        }
+      }
+      repository Kws for Kw { }
+      criterion EndsAt(end: int) of Kw = this.end == end
+      command Shift {
+        end: int
+        after: int
+      }
+      commandHandler DoShift(c: Shift): int {
+        return c.end + c.after
+      }
+      queryHandler Span(end: int, after: int): int {
+        let try = end - after
+        return try
+      }
+      event Tock { kw: Kw id, after: int }
+      channel Ticks {
+        carries: Tock
+        delivery: broadcast
+        retention: ephemeral
+      }
+      workflow Clock eventSourced {
+        kwId: Kw id
+        total: int
+        create(end: Tock) by end.kw {
+          let do = end.after + 1
+          emit Tock { kw: end.kw, after: do }
+        }
+        apply(end: Tock) { total := total + end.after }
+      }
+      workflow Spawn {
+        create(end: int, fn: string, receive: string) {
+          let do = fn
+          let rows = Kws.all(EndsAt(end), page: { offset: 0, limit: 10 })
+          for catch in rows {
+            let k2 = Kw.create(after: catch.after, end: end, fn: do, do: do, quote: receive)
+          }
+          let k = Kw.create(after: 1, end: end, fn: do, do: do, quote: fn)
+          k.move(1, end, fn, do, receive)
+        }
+      }
+    }
+    context Caller {
+      aggregate Note with crudish {
+        text: string
+      }
+      repository Notes for Note { }
+      workflow ping {
+        create(quote: string, kw: string) {
+          let moved = kws.moveKw(kw, 1, 2, quote, quote, quote)
+          let n = Note.create(text: quote)
+        }
+      }
+    }
+  }
+  api HostileApi from Words {
+    route POST "/shift" -> Hostile.DoShift
+    route GET "/span/{end}/{after}" -> Hostile.Span
+  }
+  // Scaffold only what 'api' hosts: a page over Caller's Note would read an
+  // aggregate this self-hosting deployable cannot serve (loom.ui-aggregate-unserved).
+  ui WebApp with scaffold(contexts: [Hostile]) {
+    api Words: HostileApi
+    store Box {
+      state {
+        count: int = 0
+        last: string = ""
+      }
+      action push(end: string, after: int, fn: string, rescue: string) {
+        last := end
+        count += after
+      }
+    }
+    page BoxPage {
+      route: "/box"
+      action go() { Box.push("a", 1, "b", "c") }
+      body: Stack {
+        Heading { Box.count, level: 2 },
+        Button { "Go", onClick: go }
+      }
+    }
+  }
+  storage pg { type: postgres }
+  resource hostileState { for: Hostile, kind: state, use: pg }
+  resource callerState { for: Caller, kind: state, use: pg }
+  resource kws { for: Caller, kind: api, use: HostileApi }
+  deployable api {
+    platform: elixir
+    design: coreComponents
+    contexts: [Hostile]
+    dataSources: [hostileState]
+    serves: HostileApi
+    ui: WebApp { Words: api }
+    port: 4000
+  }
+  deployable callerSvc {
+    platform: elixir
+    design: coreComponents
+    contexts: [Caller]
+    dataSources: [callerState, kws]
+    port: 4001
+  }
+}

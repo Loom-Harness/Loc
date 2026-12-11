@@ -1,0 +1,29 @@
+
+system NT {
+  subdomain S {
+    context Shop {
+      aggregate Product { name: string }
+      repository Products for Product { }
+    }
+  }
+  api ShopApi from S
+  ui MobileApp {
+    framework: flutter
+    api Shop: ShopApi
+    page Panel {
+      route: "/panel"
+      state { qty: int = 0  price: decimal = 0 }
+      body: Stack {
+        Heading { "Panel", level: 1 },
+        Tabs {
+          Tab { "Numbers", Stack { NumberField { "Qty", bind: qty }, NumberField { "Price", bind: price } } },
+          Tab { "Info", Text { "second tab" } }
+        }
+      }
+    }
+  }
+  storage primary { type: postgres }
+  resource st { for: Shop, kind: state, use: primary }
+  deployable api1 { platform: node contexts: [Shop] dataSources: [st] serves: ShopApi port: 8081 }
+  deployable app { platform: flutter targets: api1 ui: MobileApp { Shop: api1 } port: 3006 }
+}

@@ -1,0 +1,25 @@
+system Fixture {
+  subdomain Fixture {
+
+  context Orders {
+    enum OrderStatus { Draft, Shipped, Cancelled }
+    aggregate Order {
+      status: OrderStatus
+      operation cancel() when this.status != Shipped && this.status != Cancelled {
+        status := Cancelled
+      }
+    }
+    repository Orders for Order { }
+  }
+
+  }
+  api FixtureApi from Fixture
+  storage pg { type: postgres }
+  resource OrdersState { for: Orders, kind: state, use: pg }
+  deployable app {
+    platform: dotnet
+    contexts: [Orders]
+    dataSources: [OrdersState]
+    serves: FixtureApi
+  }
+}

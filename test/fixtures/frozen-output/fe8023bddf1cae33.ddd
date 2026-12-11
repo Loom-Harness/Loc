@@ -1,0 +1,23 @@
+
+    system Demo {
+      subdomain S { context C { } }
+      ui Web { framework: svelte, 
+      
+    store Cart {
+      state {
+        lines: string[]
+        count: int = 0
+      }
+      action add(sku: string) { lines += sku  count += 1 }
+      action clear() { lines := [ ]  count := 0 }
+    }
+      component CartSummary() {
+        action addOne() { Cart.add("SKU-1") }
+        body: Stack { Heading { Cart.count, level: 3 }, Button { "Add", onClick: addOne } }
+      }
+      page P { route: "/p" body: CartSummary() }
+     }
+      deployable api { platform: node, contexts: [C], port: 3000 }
+      deployable web { platform: web design: shadcnSvelte, targets: api, ui: Web, port: 3001 }
+    }
+  

@@ -1,0 +1,44 @@
+
+system W {
+  user { id: string  role: string }
+  subdomain S { context C {
+    enum Priority { Low, High }
+    aggregate Ticket {
+      subject: string
+      priority: Priority
+      implements auditable
+      create(subject: string, priority: Priority) { requires true }
+    }
+    repository Tickets for Ticket {}
+    policy { read Ticket requires true }
+    aggregate Tag {
+      label: string
+      createdAt: datetime managed
+      stamp onCreate { createdAt := now() }
+    }
+    repository Tags for Tag { }
+    workflow openTicket {
+      ticket: Ticket id
+      create(subject: string, priority: Priority) {
+        let t = Ticket.create(subject: subject, priority: priority)
+      }
+    }
+    retrieval Labelled(l: string) of Tag { where: this.label == l }
+    workflow openMany {
+      create(l: string) {
+        let gs = Tags.all(Labelled(l), page: { offset: 0, limit: 100 })
+        for g in gs {
+          let t = Ticket.create(subject: g.label, priority: Low)
+        }
+      }
+    }
+    workflow tagIt {
+      create(label: string) {
+        let g = Tag.create(label: label)
+      }
+    }
+  } }
+  storage pg { type: postgres }
+  resource st { for: C, kind: state, use: pg }
+  deployable api { platform: elixir design: coreComponents, contexts: [C], dataSources: [st], port: 4000, auth: required }
+}

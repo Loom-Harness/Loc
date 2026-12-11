@@ -1,0 +1,43 @@
+
+system Track {
+  api TrackApi from Ops
+  subdomain Ops {
+    context Fld {
+      aggregate Asset with crudish {
+        label: string
+        serial: guid
+        batch: guid?
+        operation retag(serial: guid) { this.serial := serial }
+      }
+      repository Assets for Asset
+    }
+  }
+  storage db { type: postgres }
+  resource fldState { for: Fld, kind: state, use: db }
+  ui WebApp {
+    api Track: TrackApi
+    page Assets {
+      route: "/assets"
+      state { lookup: guid = "" }
+      body: Stack {
+        Heading { "Assets", level: 1 },
+        Field { "Serial", bind: lookup },
+        QueryView {
+          of: Track.Asset.all,
+          empty: Text { "No assets" },
+          data: rows => For { each: rows, a => Text { a.label } }
+        },
+        CreateForm { of: Asset }
+      }
+    }
+    page AssetDetail {
+      route: "/assets/:id"
+      body: Stack {
+        Heading { "Asset", level: 1 },
+        OperationForm { of: Asset, op: retag }
+      }
+    }
+  }
+  deployable api { platform: node contexts: [Fld] dataSources: [fldState] serves: TrackApi port: 3000 }
+  deployable web { platform: feliz design: corporate targets: api ui: WebApp { Track: api } port: 3005 }
+}

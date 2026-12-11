@@ -1,0 +1,40 @@
+
+system Shop {
+  subdomain S {
+    context Sales {
+      aggregate Order with crudish {
+        code: string
+      }
+      repository Orders for Order { }
+      workflow PlaceOrder transactional {
+        create(ref: string) {
+          let o = Order.create(code: ref)
+        }
+      }
+      workflow SweepOrders {
+        create() { }
+      }
+    }
+  }
+  api SalesApi from S
+  storage pg { type: postgres }
+  resource st { for: Sales, kind: state, use: pg }
+  ui Web {
+    framework: phoenixLiveView
+    api Sales: SalesApi
+    page Home {
+      route: "/"
+      state { q: string = "" }
+      body: Stack { WorkflowForm { runs: SweepOrders, testid: "sweep" } }
+    }
+  }
+  deployable app {
+    platform: elixir
+    design: coreComponents
+    contexts: [Sales]
+    dataSources: [st]
+    serves: SalesApi
+    ui: Web { Sales: app }
+    port: 4000
+  }
+}

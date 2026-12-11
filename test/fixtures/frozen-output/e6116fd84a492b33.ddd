@@ -1,0 +1,23 @@
+
+system PS {
+  user { id: string  tenantId: string }
+  tenancy by user.tenantId of Org
+  subdomain D {
+    context Orgs {
+      aggregate Org with crudish { name: string  derived display: string = name }
+      repository Orgs for Org { }
+      policy { write Org requires currentUser.isSystem }
+    }
+    context Shop {
+      aggregate Thing with tenantOwned, auditable, crudish {
+        name: string
+        derived display: string = name
+      }
+      repository Things for Thing { }
+    }
+  }
+  storage primary { type: postgres }
+  resource so { for: Orgs, kind: state, use: primary }
+  resource st { for: Shop, kind: state, use: primary }
+  deployable api { platform: dotnet, contexts: [Orgs, Shop], dataSources: [so, st], auth: required, port: 8081 }
+}

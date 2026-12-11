@@ -1,0 +1,24 @@
+
+    system Demo {
+      subdomain M {
+        context C {
+          aggregate Doc { name: string  derived display: string = name }
+          repository Docs for Doc { }
+        }
+      }
+      api DemoApi from M
+      ui DemoUi {
+        page Landing {
+          route: "/"
+          state { count: int = 0  picked: string[] }
+          action act() { count += 1 }
+          body: Stack { Button { "inc", onClick: act } }
+        }
+      }
+      storage loomDb { type: postgres }
+      resource cState { for: C, kind: state, use: loomDb }
+      deployable phoenixApp {
+        platform: elixir design: coreComponents, contexts: [C], dataSources: [cState], serves: DemoApi, ui: DemoUi, port: 4000
+      }
+    }
+  

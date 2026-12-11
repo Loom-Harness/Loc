@@ -1,0 +1,25 @@
+
+      system Demo {
+        subdomain M {
+          context C {
+            valueobject Cost { amount: decimal currency: string }
+            aggregate Product with crudish {
+              sku: string
+              price: Cost?
+              derived display: string = sku
+            }
+            repository Products for Product { }
+          }
+        }
+        api DemoApi from M
+        ui DemoUi {
+          page NewProduct { route: "/products/new" body: CreateForm { of: Product } }
+        }
+        storage loomDb { type: postgres }
+        resource cState { for: C, kind: state, use: loomDb }
+        deployable phoenixApp {
+          platform: elixir design: coreComponents, contexts: [C], dataSources: [cState], serves: DemoApi,
+          ui: DemoUi, port: 4000
+        }
+      }
+    

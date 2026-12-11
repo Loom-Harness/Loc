@@ -1,0 +1,40 @@
+
+  system JoinSys {
+    subdomain Sales { context Orders {
+      aggregate Customer with crudish, softDeletable {
+        name: string
+        signedUpAt: datetime
+        discount: decimal
+      }
+      aggregate Order with crudish {
+        code: string
+        customerId: Customer id
+      }
+      repository Orders for Order { }
+      repository Customers for Customer { }
+      projection OrderWithCustomer {
+        orderId: Order id
+        code: string
+        customerName: string
+        customerSignedUpAt: datetime
+        customerDiscount: decimal
+        from Order as o
+        join Customer as c on o.customerId
+        select orderId = o.id,
+               code = o.code,
+               customerName = c.name,
+               customerSignedUpAt = c.signedUpAt,
+               customerDiscount = c.discount
+      }
+    }}
+    api OrdersApi from Sales
+    storage pg { type: postgres }
+    resource ordersState { for: Orders, kind: state, use: pg }
+    deployable d {
+      platform: java
+      contexts: [Orders]
+      dataSources: [ordersState]
+      serves: OrdersApi
+      port: 4000
+    }
+  }

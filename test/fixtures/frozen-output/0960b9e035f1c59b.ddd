@@ -1,0 +1,42 @@
+system R {
+  subdomain S { context C {
+    event Debited { acct: Acct id, amount: money }
+    event Touched { who: string }
+    aggregate Acct {
+      name: string
+      balance: money
+      operation debit(amount: money) {
+        precondition balance >= amount
+        balance := balance - amount
+        emit Debited { acct: id, amount: amount }
+      }
+    }
+    aggregate Transfer { reference: string  source: Acct id  unique (reference) }
+    aggregate Note shape: document { text: string }
+    aggregate Ledger persistedAs: eventLog {
+      who: string
+      create open(who: string) { emit Touched { who: who } }
+      apply(e: Touched) { who := e.who }
+    }
+    repository Accts for Acct { }
+    repository Transfers for Transfer { }
+    repository Notes for Note { }
+    repository Ledgers for Ledger { }
+    workflow onDebit {
+      a: Acct id
+      seen: int
+      create(e: Debited) by e.acct { seen := 1 }
+    }
+    workflow pay transactional {
+      create(src: Acct id, reference: string) {
+        let s = Accts.get(src)
+        s.debit(money("10"))
+        let t = Transfer.create(reference: reference, source: src)
+      }
+    }
+  } }
+  storage pg { type: postgres }
+  resource st { for: C, kind: state, use: pg }
+  resource ev { for: C, kind: eventLog, use: pg }
+  deployable api { platform: dotnet { persistence: dapper }, contexts: [C], dataSources: [st, ev], port: 3000 }
+}

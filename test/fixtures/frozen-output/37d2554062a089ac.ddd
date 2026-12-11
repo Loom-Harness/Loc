@@ -1,0 +1,23 @@
+
+system X {
+  subdomain S {
+    context Sales {
+      aggregate Customer { name: string }
+      repository Customers for Customer { }
+      criterion ByName(n: string) of Customer = name == n
+    }
+    context Ops {
+      aggregate Job { title: string }
+      repository Jobs for Job { }
+      criterion ByTitle(t: string) of Job = title == t
+      domainService Naming {
+        operation isFree(r: string): bool { return Jobs.find(ByTitle(r)) == null }
+      }
+    }
+  }
+  api XApi from S
+  storage pg { type: postgres }
+  resource st { for: Ops, kind: state, use: pg }
+  resource st2 { for: Sales, kind: state, use: pg }
+  deployable api { platform: elixir design: coreComponents, contexts: [Ops, Sales], dataSources: [st, st2], serves: XApi, port: 4000 }
+}
