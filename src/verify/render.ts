@@ -4,6 +4,7 @@
 // `src/system/traceability.ts`.  Consumed by `ddd verify`.
 // ---------------------------------------------------------------------------
 
+import { type PromiseId, promiseDef } from "../ir/plan/promises.js";
 import type {
   EnrichedLoomModel,
   LoomModel,
@@ -52,7 +53,10 @@ export function renderVerificationMd(loom: EnrichedLoomModel, v: VerificationIR)
     const verdict = v.requirements[id]?.verdict ?? "UNTESTED";
     const indent = "  ".repeat(depth);
     const failing = v.requirements[id]?.failingTestCaseIds ?? [];
-    const note = failing.length ? ` — failing: ${failing.map((x) => `\`${x}\``).join(", ")}` : "";
+    const probes = v.requirements[id]?.failingProbes ?? [];
+    const note =
+      (failing.length ? ` — failing: ${failing.map((x) => `\`${x}\``).join(", ")}` : "") +
+      (probes.length ? ` — failing conformance probes: ${probes.join(", ")}` : "");
     const head = `${indent}- ${GLYPH[verdict]} **${r.id}** (${verdict}) ${r.title}${note}`;
     const kids = (children[id] ?? []).flatMap((c) => renderReq(c, depth + 1));
     return [head, ...kids];
@@ -65,6 +69,11 @@ export function renderVerificationMd(loom: EnrichedLoomModel, v: VerificationIR)
       const backing = tc.backing.map((b) => `${b.name} (${b.status})`).join("; ") || "_none_";
       return `| \`${id}\` | ${tc.status} | ${backing} |`;
     });
+
+  const promiseRows = Object.entries(v.promises ?? {}).map(([id, p]) => {
+    const def = promiseDef(id as PromiseId);
+    return `| ${id} | ${def.name} | ${p.verdict} | ${p.probes} | ${p.failingProbes.join(", ") || "—"} |`;
+  });
 
   const diag = v.diagnostics;
   return (
@@ -79,6 +88,16 @@ export function renderVerificationMd(loom: EnrichedLoomModel, v: VerificationIR)
       "",
       roots.flatMap((r) => renderReq(r.id, 0)),
       "",
+      promiseRows.length
+        ? [
+            "## Promises",
+            "",
+            "| Promise | Name | Verdict | Probes | Failing |",
+            "| --- | --- | --- | --- | --- |",
+            promiseRows,
+            "",
+          ]
+        : [],
       "## Test cases",
       "",
       "| Test case | Status | Backing tests |",
