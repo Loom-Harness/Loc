@@ -85,13 +85,13 @@ describe("config-map validation", () => {
     ).toBe(true);
   });
 
-  it("warns on an unrecognised config key", async () => {
+  it("refuses an unrecognised config key", async () => {
     const diags = await irDiagnostics(
       valid.replace(`config: { vhost: "/" }`, `config: { vhost: "/", bogus: "x" }`),
     );
     expect(
       diags.some(
-        (d) => d.severity === "warning" && /config key 'bogus' is not recognised/.test(d.message),
+        (d) => d.severity === "error" && /config key 'bogus' is not recognised/.test(d.message),
       ),
     ).toBe(true);
   });

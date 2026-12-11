@@ -411,7 +411,7 @@ export const messages = {
     sourceType: unknown;
     suggestion?: unknown;
   }) =>
-    `${p.label}: config key '${p.key}' is not recognised by sourceType '${p.sourceType}' — it will be ignored.` +
+    `${p.label}: config key '${p.key}' is not recognised by sourceType '${p.sourceType}', so no adapter would read it.` +
     didYouMean(p.suggestion),
   "loom.config-key-type": (p: { label: unknown; key: unknown; expected: unknown }) =>
     `${p.label}: config key '${p.key}' expects ${p.expected}.`,

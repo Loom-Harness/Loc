@@ -143,11 +143,8 @@ export const ROWS_A: Record<string, SlotRow> = {
     free: "the path of a hand-written layout module the user owns; a missing file fails the generated project's compile, not a name check",
   },
   "ConfigEntry.key": {
-    gap: "#7159",
+    resolves: "loom.config-key-unknown",
     fixture: fx(deployed().replace("use: pg", `use: pg config: { ghost: "x" }`), "ghost"),
-    deferred:
-      "an unrecognised vendor config key is only a warning (loom.config-key-unknown, 'will be ignored'), never an error",
-    reviewUntil: "2027-03-31",
   },
   "Deployable.design": {
     resolves: "loom.design-pack-unknown",
