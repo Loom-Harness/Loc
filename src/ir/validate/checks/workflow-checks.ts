@@ -40,7 +40,7 @@ import type {
 } from "../../types/loom-ir.js";
 import { contextSaveResolver } from "../../util/domain-service-tier.js";
 import { bodyEffects } from "../../util/effects.js";
-import { pagedRunStmt } from "../../util/paged-run.js";
+import { pagedListIsSingleTable, pagedRunStmt } from "../../util/paged-run.js";
 import {
   walkExprDeep,
   walkStmtExprsDeep,
@@ -512,7 +512,9 @@ export function validateHandlerInlineRepoCalls(
  *  list come from `Repo.all(<Criterion>(…))`, which runs a retrieval every
  *  backend emits.  The one admitted bare read is the run a `paged` query
  *  handler returns: it pages through the aggregate's own list read, so it
- *  never loads the table (`loom.paged-query-handler-shape` owns its shape). */
+ *  never loads the table (`loom.paged-query-handler-shape` owns its shape).
+ *  A bare read over an event-log or document-shape aggregate is admitted too:
+ *  those aggregates list in memory, with no SQL page to bound. */
 export function validateHandlerCollectionLets(
   ctx: BoundedContextIR,
   diags: LoomDiagnostic[],
@@ -523,6 +525,10 @@ export function validateHandlerCollectionLets(
     for (const top of h.statements) {
       walkWorkflowStmtsDeep(top, (st) => {
         if (st.kind !== "repo-let" || st.op !== "select-many" || st === pagedRun) return;
+        // An event-log or document-shape aggregate lists in memory, so its bare read is
+        // bounded by what the repository already loads for the derived list.
+        const agg = ctx.aggregates.find((a) => a.name === st.aggName);
+        if (agg && !pagedListIsSingleTable(agg)) return;
         diags.push({
           severity: "error",
           code: "loom.workflow-load-array-unsupported",
