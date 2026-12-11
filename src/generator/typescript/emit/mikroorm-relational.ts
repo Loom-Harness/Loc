@@ -496,7 +496,7 @@ function containSaveLines(
       return [
         `${ind}// Full child sync of the '${c.name}' containment.`,
         `${ind}const existing${cap} = await ${emVar}.find(${prow}, { parentId: ${ownerIdExpr} });`,
-        `${ind}const currentIds${cap} = new Set(${itemsRef}.map((e) => e.id as string));`,
+        `${ind}const currentIds${cap} = new globalThis.Set(${itemsRef}.map((e) => e.id as string));`,
         `${ind}for (const r of existing${cap}) {`,
         `${ind}  if (!currentIds${cap}.has(r.id)) await ${emVar}.nativeDelete(${prow}, { id: r.id });`,
         `${ind}}`,
@@ -878,7 +878,8 @@ export function renderMikroRepository(
       return lines(
         `  async ${name}(${pagedParams}): Promise<{ items: ${agg.name}[]; page: number; pageSize: number; total: number; totalPages: number }> {`,
         `    const ${L.em} = this.em.fork({ keepTransactionContext: true });`,
-        `    const ${L.sortable} = new Set<string>([${sortable}]);`,
+        // `globalThis.Set`: a model type named `Set` is imported into this module.
+        `    const ${L.sortable} = new globalThis.Set<string>([${sortable}]);`,
         `    const ${L.sortField} = ${L.sortable}.has(sort) ? sort : ${declaredOrder ? "null" : '"id"'};`,
         `    const ${L.orderBy}: Record<string, "asc" | "desc">[] = ${declaredOrder ? `${L.sortField} === null ? [${declaredOrder}] : ` : ""}[${mikroClientSortEntry(L.sortField, sortableFields(agg), codePoint)}, ${mikroClientSortTieBreak()}];`,
         `    const ${L.total} = await ${L.em}.count(${row}, ${readArgs(filter, ignoring ? `{ ${ignoring} }` : null)});`,
@@ -998,10 +999,10 @@ export function renderMikroRepository(
     `export class ${agg.name}Repository implements ${repoPortName(agg.name)} {`,
     // Explicit field declarations + constructor assignments, not
     // parameter properties — see emit/value-objects.ts's renderValueObject.
-    `  private readonly em: EntityManager;`,
+    `  private readonly em: ${TT.EntityManager};`,
     `  private readonly events: ${TT.DomainEventDispatcher};`,
     `  constructor(`,
-    `    em: EntityManager,`,
+    `    em: ${TT.EntityManager},`,
     `    events: ${TT.DomainEventDispatcher},`,
     `  ) {`,
     `    this.em = em;`,
@@ -1115,7 +1116,6 @@ export function renderMikroRepository(
       repoPortImportLine(agg.name),
       usesPrincipal && `import { requireCurrentUser } from "${authModule("middleware")}";`,
       usesRaw && `import { raw } from "@mikro-orm/core";`,
-      `import { EntityManager } from "@mikro-orm/postgresql";`,
       maskUserImport(agg, repo),
       // The aggregate Row + every `Id[]` association's pivot Row entity + each
       // contained entity part's child Row entity.

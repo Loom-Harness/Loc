@@ -1,0 +1,1 @@
+elixir: an event-sourced command that calls a sibling command, or returns a value, compiles to a body that drops it

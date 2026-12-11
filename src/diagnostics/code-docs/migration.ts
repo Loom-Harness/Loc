@@ -9,6 +9,7 @@ export const anchors: Readonly<Record<string, string>> = {
   "loom.seed-duplicate-field": "23-domain-services-and-seeds.md#seed--declarative-first-boot-data",
   "loom.seed-foreign-aggregate":
     "23-domain-services-and-seeds.md#seed--declarative-first-boot-data",
+  "loom.seed-unknown-field": "23-domain-services-and-seeds.md#what-a-seed-row-may-not-be",
   "loom.seed-abstract-aggregate": "23-domain-services-and-seeds.md#what-a-seed-row-may-not-be",
   "loom.seed-dataset-name-collision": "23-domain-services-and-seeds.md#what-a-seed-row-may-not-be",
   "loom.seed-eventsourced-no-create": "23-domain-services-and-seeds.md#what-a-seed-row-may-not-be",

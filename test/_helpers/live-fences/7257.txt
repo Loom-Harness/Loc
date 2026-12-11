@@ -1,0 +1,1 @@
+Realtime toast message accepts only a member chain off the event binding

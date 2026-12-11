@@ -64,7 +64,8 @@ describe("transactional workflow — per-adapter transaction seam", () => {
     expect(wf).not.toContain("db.transaction(");
     expect(wf.match(/await db\.transactional\(async \(tx\) => \{/g)?.length).toBe(2);
     expect(wf).toContain("}, { isolationLevel: IsolationLevel.SERIALIZABLE });");
-    expect(wf).toContain(`import { EntityManager, IsolationLevel } from "@mikro-orm/postgresql";`);
+    expect(wf).toContain(`import type { EntityManager } from "@mikro-orm/postgresql";`);
+    expect(wf).toContain(`import { IsolationLevel } from "@mikro-orm/postgresql";`);
   });
 
   it("drizzle keeps `db.transaction` and the string isolation level", async () => {

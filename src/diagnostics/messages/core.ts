@@ -407,6 +407,8 @@ export const messages = {
   "loom.macro-arg-unknown": (p: { name: unknown; macroName: unknown; spec: unknown }) =>
     `Unknown argument '${p.name}' for macro '${p.macroName}'.  ` +
     `Declared parameters: ${p.spec}.`,
+  "loom.macro-arg-unknown#capability": (p: { name: unknown; capName: unknown }) =>
+    `Unknown argument '${p.name}' for capability '${p.capName}': a capability takes no arguments.`,
   "loom.macro-arg-missing": (p: { name: unknown; name2: unknown; kind: unknown }) =>
     `Macro '${p.name}' requires argument '${p.name2}' (kind=${p.kind}).`,
   "loom.macro-arg-unresolved-ref": (p: {

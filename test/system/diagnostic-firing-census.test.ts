@@ -1059,6 +1059,11 @@ system S {
   } }
 }`,
   "loom.capability-host-invalid": uiWith("auditable"),
+  "loom.capability-shadowed-by-macro": `
+capability crudish { note: string }
+system S { subdomain M { context C {
+  aggregate Order with crudish { code: string }
+} } }`,
   // An OPTIONAL reference collection: the schema has no optional form of a
   // join-table set, and JPA crashed demanding an association for it.
   "loom.collection-field-unpersisted": `
@@ -1129,6 +1134,14 @@ system P {
     page Home {
       route: "/"
       body: Stack { Heading { "Home", level: 1 }, Alert("hi") }
+    }`,
+  ),
+  "loom.component-unknown-arg": uiPages(
+    "",
+    `    component Greeting(label: string) { body: Text { label } }
+    page Home {
+      route: "/"
+      body: Greeting { ghost: "x" }
     }`,
   ),
   // `toContain` has exactly two lowerings, picked by the subject's type
@@ -4348,6 +4361,9 @@ system S {
   } }
 }`,
 
+  "loom.seed-unknown-field": repoOnly(`    aggregate Widget with crudish { name: string }
+    repository Widgets for Widget
+    seed default { Widget { nme: "a" } }`),
   // `sensitive(...)` redacts the synthesized `inspect` and nothing else; the
   // response DTO serves `ssn` in cleartext to every caller (M-T3.8).  The
   // second field pins the suppression side — `mask unless` IS wired, so a

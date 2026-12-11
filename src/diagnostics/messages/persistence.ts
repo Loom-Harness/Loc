@@ -299,6 +299,15 @@ export const messages = {
   }) =>
     `retrieval '${p.name}': sort references unknown field '${p.headName}' on aggregate '${p.aggName}'.` +
     didYouMean(p.suggestion),
+  "loom.retrieval-sort-unknown-field#segment": (p: {
+    name: unknown;
+    path: unknown;
+    segment: unknown;
+    owner: unknown;
+    suggestion?: unknown;
+  }) =>
+    `retrieval '${p.name}': sort path '${p.path}' names '${p.segment}', which is not a member of ${p.owner}.` +
+    didYouMean(p.suggestion),
   "loom.retrieval-loads-unsupported": (p: { name: unknown }) =>
     `retrieval '${p.name}': explicit 'loads:' is not supported yet — ` +
     `retrievals load the whole aggregate. (Per-operation autoload is planned.)`,

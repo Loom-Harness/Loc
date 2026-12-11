@@ -113,7 +113,7 @@ export const UNSUPPORTED_REGISTER: readonly UnsupportedEntry[] = [
       "as the call plus a binding and save the mutated arguments at exit or in the non-error " +
       "arms of the `match` over it; Phoenix inlines a mutating service clause by clause, which " +
       "computes no value to bind.  A bound aggregate op call is rendered",
-    mission: "#5933",
+    mission: "#7255",
     verified: false,
   },
   {
@@ -357,8 +357,8 @@ export const UNSUPPORTED_REGISTER: readonly UnsupportedEntry[] = [
       "M-T1.33.  Raised as a WARNING, not an error: #2734 made the same drop visible at the call " +
       "site with a degradation comment in the emitted Angular, so the comment documents the loss " +
       "in the output while this diagnostic tells the author at compile time — and neither half " +
-      "refuses a model that has always generated.",
-    mission: "#5933",
+      "refuses a model that has always generated.  Angular is frozen, so the limit stands " +
+      "with no owning work while it is.",
     verified: true,
   },
   {
@@ -396,7 +396,7 @@ export const UNSUPPORTED_REGISTER: readonly UnsupportedEntry[] = [
       "`tenantOwned` event-sourced aggregate on node's mikroorm (`#tenant-owned-event-sourced`, #4686), " +
       "and a reference to a `tenantOwned` target persisted by a non-relational save " +
       "(`#reference-admission-unrealized`, #5565), and a save-time precondition on a " +
-      "`shape: document` aggregate (`#save-precondition-unrendered`, #6704)",
+      "`shape: document` aggregate (`#save-precondition-unrendered`)",
     mission: "#3592",
     verified: true,
   },
@@ -467,7 +467,6 @@ export const UNSUPPORTED_REGISTER: readonly UnsupportedEntry[] = [
     what:
       "`mask unless` read redaction ships on every backend — fires only when no backend " +
       "deployable hosts the context",
-    mission: "#5933",
   },
   {
     code: "loom.flutter-async-effect-unsupported",
@@ -485,8 +484,8 @@ export const UNSUPPORTED_REGISTER: readonly UnsupportedEntry[] = [
       "the kind one level up), so this row guards a codegen crash rather than a degradation.  " +
       "M-T1.34 closes the `ref`-backed half of the same family (a component holding a " +
       "Riverpod `WidgetRef` — stores, `currentUser`, reads) and re-narrows this gate's " +
-      "message to name the `id` as the only remaining cause",
-    mission: "#5933",
+      "message to name the `id` as the only remaining cause.  Flutter is frozen, so the limit " +
+      "stands with no owning work while it is",
   },
   {
     code: "loom.flutter-primitive-unsupported",
@@ -581,7 +580,7 @@ export const UNSUPPORTED_REGISTER: readonly UnsupportedEntry[] = [
       "table unprefixed and reach the binding's schema through the connection's " +
       "`search_path`, which cannot apply a prefix.  The adapter applies the shared migration " +
       "chain, so declared migration steps and a `schema:` placement are honoured",
-    mission: "#5933",
+    mission: "#4551",
   },
 
   {
@@ -675,7 +674,7 @@ export const UNSUPPORTED_REGISTER: readonly UnsupportedEntry[] = [
       "and render the form, and HEEx's `renderModal` handles it, so this is a per-target gap, " +
       "not a rejected shape.  Drains when the four render the controlled shell around the " +
       "recorded OperationFormState",
-    mission: "#5933",
+    mission: "#7256",
   },
   {
     code: "loom.toast-message-unsupported",
@@ -692,7 +691,7 @@ export const UNSUPPORTED_REGISTER: readonly UnsupportedEntry[] = [
       "still THROWS on the remainder, so the gate replaces a codegen abort.  Drains when the " +
       "renderers grow the general expression path (they would then share the walker's " +
       "expression emitter rather than four hand-written subsets)",
-    mission: "#5933",
+    mission: "#7257",
   },
   {
     code: "loom.ui-gate-expr-unsupported",
@@ -712,7 +711,7 @@ export const UNSUPPORTED_REGISTER: readonly UnsupportedEntry[] = [
       "the shape the other six lack.  Drains when the gate renderers route through the " +
       "frontends' own expression emitters instead of three hand-written subsets — the same " +
       "drain condition, and the same seam, as M-T1.10",
-    mission: "#5933",
+    mission: "#7258",
   },
   {
     code: "loom.tph-backend-unsupported",
@@ -846,7 +845,7 @@ export const UNSUPPORTED_REGISTER: readonly UnsupportedEntry[] = [
       "`queryHandler` or `function` — those lowerers pass `defaults: false`, so the default " +
       "would be silently dropped and every generated signature would still require the " +
       "argument.  Lifting it is a capability change on every target, not a fix at one site",
-    mission: "#5933",
+    mission: "#7259",
     verified: true,
   },
   {

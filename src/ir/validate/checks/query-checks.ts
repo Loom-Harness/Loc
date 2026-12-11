@@ -4,15 +4,20 @@
 // -------------------------------------------------------------------------
 
 import { diagMessage } from "../../../diagnostics/messages.js";
+import { nearestName } from "../../../util/edit-distance.js";
 import { verbsForKind } from "../../../util/resource-verbs.js";
 import type {
+  AggregateIR,
   BoundedContextIR,
   EnrichedAggregateIR,
+  EntityPartIR,
   ExprIR,
   RefKind,
   SystemIR,
+  TypeIR,
 } from "../../types/loom-ir.js";
 import { TENANT_OWNED_CAPABILITY } from "../../util/tenant-stance.js";
+import { walkExprDeep } from "../../util/walk.js";
 import type { LoomDiagnostic } from "./diagnostic.js";
 import {
   aggregateHasMember,
@@ -241,6 +246,39 @@ export function validateRawSeedColumns(ctx: BoundedContextIR, diags: LoomDiagnos
   }
 }
 
+/** A seed row names only members its aggregate has: a field, a containment,
+ *  `id` and the TPH `kind` discriminator (both refused or required elsewhere
+ *  by path), or a parameter of an event-sourced aggregate's `create`.  Every
+ *  backend's seeder reads the row's fields by the aggregate's own names, so
+ *  any other name is dropped without a trace. */
+export function validateSeedFieldNames(ctx: BoundedContextIR, diags: LoomDiagnostic[]): void {
+  for (const seed of ctx.seeds ?? []) {
+    for (const row of seed.rows) {
+      const agg = ctx.aggregates.find((a) => a.name === row.aggregate);
+      if (!agg) continue;
+      const known = [
+        ...agg.fields.map((f) => f.name),
+        ...agg.contains.map((c) => c.name),
+        ...(agg.creates ?? []).flatMap((c) => c.params.map((p) => p.name)),
+      ];
+      for (const f of row.fields) {
+        if (f.name === "id" || f.name === "kind" || known.includes(f.name)) continue;
+        diags.push({
+          severity: "error",
+          code: "loom.seed-unknown-field",
+          message: diagMessage("loom.seed-unknown-field", {
+            aggregate: row.aggregate,
+            name: f.name,
+            suggestion: nearestName(f.name, known),
+          }),
+          source: `${ctx.name}/seed ${seed.dataset}`,
+          origin: ctx.origin,
+        });
+      }
+    }
+  }
+}
+
 /** A short label for a rejected (non-literal) raw-seed column value. */
 function describeSeedValue(e: ExprIR): string {
   switch (e.kind) {
@@ -383,6 +421,23 @@ export function validateRetrievals(ctx: BoundedContextIR, diags: LoomDiagnostic[
             headName: head.name,
             aggName: agg.name,
             suggestion: nearestAggregateMember(agg, head.name),
+          }),
+          source: src,
+          origin: r.origin,
+        });
+        continue;
+      }
+      const bad = head ? unknownSortTail(term.path, agg, ctx) : null;
+      if (bad) {
+        diags.push({
+          severity: "error",
+          code: "loom.retrieval-sort-unknown-field",
+          message: diagMessage("loom.retrieval-sort-unknown-field#segment", {
+            name: r.name,
+            path: term.path.map((s) => s.name).join("."),
+            segment: bad.segment,
+            owner: bad.owner,
+            suggestion: bad.suggestion,
           }),
           source: src,
           origin: r.origin,
@@ -571,54 +626,82 @@ export function validateWorkflowInstanceReadGates(
  *  gate's `allowed` refKind set, or null when the expression touches only
  *  allowed refs / constants / operators. */
 export function firstNonGateRef(e: ExprIR, allowed: ReadonlySet<RefKind>): string | null {
-  if (e.kind === "ref") return allowed.has(e.refKind) ? null : e.name;
-  switch (e.kind) {
-    case "member":
-      return firstNonGateRef(e.receiver, allowed);
-    case "method-call":
-      return firstNonGateRef(e.receiver, allowed) ?? firstFromArgs(e.args, allowed);
-    case "call":
-      return firstFromArgs(e.args, allowed);
-    case "binary":
-      return firstNonGateRef(e.left, allowed) ?? firstNonGateRef(e.right, allowed);
-    case "ternary":
-      return (
-        firstNonGateRef(e.cond, allowed) ??
-        firstNonGateRef(e.then, allowed) ??
-        firstNonGateRef(e.otherwise, allowed)
-      );
-    case "unary":
-      return firstNonGateRef(e.operand, allowed);
-    case "paren":
-      return firstNonGateRef(e.inner, allowed);
-    case "convert":
-      return firstNonGateRef(e.value, allowed);
-    case "list":
-      return firstFromArgs(e.elements, allowed);
-    case "match":
-      return (
-        firstFromArgs(
-          e.arms.flatMap((a) => [a.cond, a.value]),
-          allowed,
-        ) ?? (e.otherwise ? firstNonGateRef(e.otherwise, allowed) : null)
-      );
-    case "lambda":
-      return e.body ? firstNonGateRef(e.body, allowed) : null;
-    case "new":
-    case "object":
-      return firstFromArgs(
-        e.fields.map((f) => f.value),
-        allowed,
-      );
-    default:
-      return null;
-  }
+  // Every reachable node, so a ref under any kind (an i18n format hole, a
+  // `.display`, a block lambda) is seen the same as one under a binary.
+  let found: string | null = null;
+  walkExprDeep(e, (n) => {
+    if (found === null && n.kind === "ref" && !allowed.has(n.refKind)) found = n.name;
+  });
+  return found;
 }
 
-function firstFromArgs(args: ExprIR[], allowed: ReadonlySet<RefKind>): string | null {
-  for (const a of args) {
-    const r = firstNonGateRef(a, allowed);
-    if (r !== null) return r;
+/** The members a sort path may step into after one segment: a value object's
+ *  fields, a contained part's fields / containments / derived properties.
+ *  `null` names a leaf (a primitive, enum or id) that has no members; an
+ *  `undefined` result is a type this check cannot see into, so it stops. */
+type SortStep = {
+  owner: string;
+  members: string[];
+  next: (n: string) => SortStep | null | undefined;
+};
+
+type MemberHolder = Pick<EntityPartIR, "name" | "fields" | "contains" | "derived">;
+
+function partStep(part: MemberHolder, ctx: BoundedContextIR, agg: AggregateIR): SortStep {
+  return {
+    owner: part.name,
+    members: [...part.fields, ...part.contains, ...part.derived].map((m) => m.name),
+    next: (n) => {
+      const f = part.fields.find((x) => x.name === n);
+      if (f) return typeStep(f.type, ctx, agg);
+      const c = part.contains.find((x) => x.name === n);
+      if (c) {
+        const p = agg.parts.find((x) => x.name === c.partName);
+        return p ? partStep(p, ctx, agg) : undefined;
+      }
+      return undefined;
+    },
+  };
+}
+
+function typeStep(t: TypeIR, ctx: BoundedContextIR, agg: AggregateIR): SortStep | null | undefined {
+  if (t.kind === "optional") return typeStep(t.inner, ctx, agg);
+  if (t.kind === "primitive" || t.kind === "enum" || t.kind === "id") return null;
+  if (t.kind !== "valueobject") return undefined;
+  const vo = ctx.valueObjects.find((v) => v.name === t.name);
+  if (!vo) return undefined;
+  return {
+    owner: vo.name,
+    members: vo.fields.map((f) => f.name),
+    next: (n) => {
+      const f = vo.fields.find((x) => x.name === n);
+      return f ? typeStep(f.type, ctx, agg) : undefined;
+    },
+  };
+}
+
+/** The first segment after the head of a sort path that names no member of
+ *  the value object or part the path has reached, or that steps past a leaf
+ *  column.  The head itself is checked against the aggregate by the caller. */
+function unknownSortTail(
+  path: readonly { name: string }[],
+  agg: AggregateIR,
+  ctx: BoundedContextIR,
+): { segment: string; owner: string; suggestion?: string } | null {
+  let step = partStep(agg, ctx, agg).next(path[0]!.name);
+  let prev = path[0]!.name;
+  for (const seg of path.slice(1)) {
+    if (step === undefined) return null;
+    if (step === null) return { segment: seg.name, owner: `column '${prev}'` };
+    if (!step.members.includes(seg.name)) {
+      return {
+        segment: seg.name,
+        owner: `'${step.owner}'`,
+        suggestion: nearestName(seg.name, step.members),
+      };
+    }
+    step = step.next(seg.name);
+    prev = seg.name;
   }
   return null;
 }

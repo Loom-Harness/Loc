@@ -6,7 +6,7 @@
 // key filed under the wrong family.  A code with a brand-new first segment adds
 // that segment to the family it belongs with.
 
-import type { MessageEntry } from "./_shared.js";
+import { didYouMean, type MessageEntry } from "./_shared.js";
 
 /** The code first-segments this family owns. */
 export const segments = [
@@ -233,6 +233,13 @@ export const messages = {
     `Layout '${p.name}' declares more than one 'main' slot; keep just the first.`,
   "loom.layout-slot-duplicate": (p: { name: unknown; slot: unknown }) =>
     `Layout '${p.name}' declares more than one '${p.slot}' slot; keep just the first.`,
+  "loom.component-unknown-arg": (p: {
+    name: unknown;
+    label: unknown;
+    known: unknown;
+    suggestion?: unknown;
+  }) =>
+    `${p.label} has no parameter '${p.name}' (parameters: ${p.known}).` + didYouMean(p.suggestion),
   "loom.component-missing-body": (p: { name: unknown }) =>
     `Component '${p.name}' requires a 'body:' (or mark it 'extern from "<path>"' to hand rendering to a hand-written module).`,
   "loom.ui-channel-not-broadcast": (p: { name: unknown; chName: unknown; delivery: unknown }) =>

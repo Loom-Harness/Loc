@@ -86,15 +86,12 @@ export const ROWS_A: Record<string, SlotRow> = {
     fixture: fx(ops(`operation o() { tag := Ghost { label: "x" } }`), "Ghost"),
   },
   "BuilderEntry.name": {
-    gap: "#7158",
+    resolves: "loom.component-unknown-arg",
     fixture: fx(
       uiWith(`component Foo(a: string) { body: Text { a } }
     page P { route: "/a" body: Foo { ghost: "x" } }`),
       "ghost",
     ),
-    deferred:
-      'an unknown named entry in a user-component call `Foo { ghost: "x" }` is accepted with no error; the same slot on a value object (loom.unknown-construction-field), an event (loom.emit-unknown-field) and a walker primitive (loom.page-primitive-unknown-arg) is refused',
-    reviewUntil: "2027-03-31",
   },
   "CallArg.name": {
     resolves: "loom.call-arg-unknown",
@@ -146,18 +143,12 @@ export const ROWS_A: Record<string, SlotRow> = {
     free: "the path of a hand-written layout module the user owns; a missing file fails the generated project's compile, not a name check",
   },
   "ConfigEntry.key": {
-    gap: "#7159",
+    resolves: "loom.config-key-unknown",
     fixture: fx(deployed().replace("use: pg", `use: pg config: { ghost: "x" }`), "ghost"),
-    deferred:
-      "an unrecognised vendor config key is only a warning (loom.config-key-unknown, 'will be ignored'), never an error",
-    reviewUntil: "2027-03-31",
   },
   "Deployable.design": {
-    gap: "#7160",
+    resolves: "loom.design-pack-unknown",
     fixture: fx(deployed().replace("platform: node", "platform: node design: ghost"), "ghost"),
-    deferred:
-      "`design: ghost` on a backend deployable is accepted with no error; on a frontend deployable it raises loom.design-pack-unknown",
-    reviewUntil: "2027-03-31",
   },
   "Deployable.favicon": {
     free: "a path to an image beside the .ddd, copied at generate time; a path is not a declared name",
@@ -199,16 +190,13 @@ export const ROWS_A: Record<string, SlotRow> = {
     fixture: fx(sys(`  i18n { source: "not a tag!" }`), "not a tag!"),
   },
   "IgnoringClause.bypass": {
-    gap: "#7136",
+    resolves: "loom.filter-bypass-unknown-capability",
     fixture: fx(
       softDeletableSource(
         `projection P { status: string  from Order as o ignoring ghost select status = o.status }`,
       ),
       "ghost",
     ),
-    deferred:
-      "`ignoring ghost` on a query-time projection of a system with no deployable is accepted with no error; the same clause on a workflow read raises loom.filter-bypass-unknown-capability",
-    reviewUntil: "2027-03-31",
   },
   "ImplementsDecl.cap": {
     resolves: "loom.unknown-capability",

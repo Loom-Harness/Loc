@@ -114,6 +114,11 @@ describe("reserved type names — the compile proof's waivers expire", () => {
       expect(deferralProblem(w), key).toBe("");
     });
   }
+  if (Object.keys(PROOF_WAIVERS).length === 0) {
+    it("no reserved name is waived", () => {
+      expect(PROOF_WAIVERS).toEqual({});
+    });
+  }
 });
 
 /** The `{ … }` depth after each code line of a C# file, scanning past

@@ -70,7 +70,7 @@ describe("MikroORM folded-projection read model", () => {
 
   it("folds via the EntityManager (findOne/upsert), not drizzle", async () => {
     const proj = (await emit(sys("mikroorm"))).get("api/host/projections.ts")!;
-    expect(proj).toContain('import { EntityManager } from "@mikro-orm/postgresql";');
+    expect(proj).toContain('import type { EntityManager } from "@mikro-orm/postgresql";');
     expect(proj).toContain('import { OrderBoardRow } from "./entities";');
     // no drizzle imports on the mikro path.
     expect(proj).not.toContain('from "drizzle-orm"');

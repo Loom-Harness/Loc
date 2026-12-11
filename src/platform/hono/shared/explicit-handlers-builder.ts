@@ -1606,7 +1606,7 @@ export function buildExplicitRoutesFile(
   const usesEvents = /\bevents\b/.test(routesText);
   body.push(`export function ${fn}(`);
   body.push(
-    `  ${usesDb ? "db" : "_db"}: ${usingMikro ? "EntityManager" : `${TT.NodePgDatabase}<typeof ${TT.schema}>`},`,
+    `  ${usesDb ? "db" : "_db"}: ${usingMikro ? TT.EntityManager : `${TT.NodePgDatabase}<typeof ${TT.schema}>`},`,
   );
   body.push(`  ${usesEvents ? "events" : "_events"}: ${TT.DomainEventDispatcher},`);
   body.push(`): ${T.OpenAPIHono} {`);
@@ -1846,7 +1846,7 @@ export function buildContextBusFile(
     ...dbImports(usingMikro),
     `import { ${named.join(", ")} } from "${dispatchModule(ctx.name)}";`,
   ];
-  const db = usingMikro ? "EntityManager" : `NodePgDatabase<typeof ${TT.schema}>`;
+  const db = usingMikro ? TT.EntityManager : `NodePgDatabase<typeof ${TT.schema}>`;
   const user = usesUser ? `, currentUser?: ${userType}` : "";
   const out: string[] = [...imports, ""];
   out.push(`type Db = ${db};`, "");
@@ -1890,7 +1890,7 @@ export function buildContextBusFile(
  *  through a schema table, which makes it a value import). */
 function dbImports(usingMikro: boolean): string[] {
   return usingMikro
-    ? ['import type { EntityManager } from "@mikro-orm/postgresql";']
+    ? []
     : [
         'import type { NodePgDatabase } from "drizzle-orm/node-postgres";',
         tsImportSlot(barrel("schema")),

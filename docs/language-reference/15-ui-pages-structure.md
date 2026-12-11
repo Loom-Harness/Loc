@@ -108,6 +108,8 @@ Two pages that resolve to the same emit path are rejected by `loom.ui-page-path-
 
 A `component` is a typed function from parameters (and optional local `state` / `derived` / `action` declarations) to a `body:` expression. It never declares a route. Parameters may be primitives, **aggregate instances** (`order: Order` — `order.confirm` resolves to the operation and the walker hoists the matching mutation hook), `slot` markers (caller-supplied children, walked in the *caller's* scope) or `action` / `action(T)` markers (caller-supplied behaviour). Components live `ui`-scoped or top-level (a `.ddd` can be a pure component library).
 
+A call names only the component's own parameters: `OrderActions { ordr: o }` is `loom.component-unknown-arg`.
+
 ```ddd
 component OrderActions(order: Order) {
   body: Toolbar {
