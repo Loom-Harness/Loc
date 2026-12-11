@@ -882,22 +882,6 @@ const WAIVERS: Record<string, Waiver> = {
     standing:
       "MISFILED by the old bucket, but correct as it stands: `default: return null` is a documented BEST-EFFORT fallback (the caller keeps its type-zero seed), never a throw. Wrong bucket, right behaviour — shape-wise it is a CLOSED_PREDICATE (packet CR1-e's class)",
   },
-  // MEASURED: an event-sourced aggregate whose `operation touch(n) { credit(n) }`
-  // calls a sibling command emits `events = []` on elixir — the sibling's
-  // events never reach the log — and `operation credit(n): int { emit …
-  // return n }` drops the return value; `ddd parse` reports `0 error(s)` for
-  // both.  The ES discipline (structural-checks.ts) refuses only direct
-  // mutation, and a statement `match` in an elixir-hosted body is refused by
-  // `loom.elixir-match-stmt-unsupported`.
-  // Rendering a self-call means folding the callee's events into the caller's
-  // list (and its state into the next guard) — runner work, not a census
-  // migration.
-  "src/generator/elixir/vanilla/eventsourced-emit.ts#sortPath": {
-    deferred:
-      "PROVEN silent: `default: break` drops a self-`call` (the callee's events never reach the stream — `events = []`) and a `return` value in an event-sourced command on a `0 error(s)` model. The ES discipline refuses only assign/add/remove; a statement `match` is refused on elixir by `loom.elixir-match-stmt-unsupported`. Needs the runner to fold a callee's events, or a refusal",
-    reviewUntil: "2027-03-31",
-    blockedBy: "#7252",
-  },
   // -- the CR1-f gate itself ------------------------------------------------
   // Deliberately NOT `never`-checked, and the reason is the point of the gate:
   // its `default` REFUSES.  A new `ExprIR` kind therefore fails CLOSED here (a

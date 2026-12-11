@@ -505,8 +505,15 @@ const REGISTER_FILE = path.join(srcRoot, "diagnostics", "unsupported-register.ts
  *  23 -> 24: `loom.workflow-send-create-unsupported`.  A workflow `send` of a
  *  record whose one catcher is another workflow's `create` (ruling 416) crashed
  *  `generate` on every backend; it is refused instead.  Drains with #6774.
+ *
+ *  24 -> 16: the eight gaps only a frozen target left (elixir's bound mutating
+ *  call, paged list, document residue and document `toThrow`; Dapper's
+ *  residue; Feliz's component `match await`; the Feliz / Flutter store codecs;
+ *  Flutter's standard-op `match await`) re-classed `scope`.  A frozen target
+ *  takes no new rendering, so each refusal is the target's standing limit,
+ *  not work, until the target is unfrozen.
  */
-const MAX_OPEN_GAPS = 24;
+const MAX_OPEN_GAPS = 16;
 
 /** Exact count of `seam` rows.  Changes only for a reviewed reason: a gate
  *  deleted (down), a new target registered that turns a seam back into a live
