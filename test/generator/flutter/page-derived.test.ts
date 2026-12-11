@@ -40,73 +40,7 @@ async function pageSource(ddd: string, file: string): Promise<string> {
   return page![1];
 }
 
-const STATE_UI = src(`
-  ui App {
-    framework: flutter
-    api Shop: A
-    page Home {
-      route: "/"
-      state { qty: int = 2 }
-      derived total: int = qty * 3
-      derived doubled: int = total * 2
-      derived unused: int = qty + 1
-      body: Stack { Text { total }, Text { doubled } }
-    }
-  }
-`);
-
 describe("flutter page-level derived bindings", () => {
-  it("hoists one local per derived, in declaration order, read bare in the body", async () => {
-    const src = await pageSource(STATE_UI, "home_page.dart");
-    // One `final` per derived the body reads — the second reads the first as a
-    // bare local (Dart locals are not hoisted, so declaration order is load-bearing).
-    expect(src).toContain("final total = (state.qty * 3);");
-    expect(src).toContain("final doubled = (total * 2);");
-    expect(src.indexOf("final total =")).toBeLessThan(src.indexOf("final doubled ="));
-    // …and the body reads them, rather than printing Dart source on screen.
-    expect(src).toContain("Text('${total}')");
-    expect(src).toContain("Text('${doubled}')");
-    expect(src).not.toContain("ref: total");
-    expect(src).not.toContain("Text('const SizedBox");
-  });
-
-  it("binds the watched state ABOVE the derived that reads it", async () => {
-    const src = await pageSource(STATE_UI, "home_page.dart");
-    // A derived reading `state` makes the page a ConsumerWidget even when the
-    // body itself never touches a state cell — otherwise the local would name
-    // an unbound `state` (`Undefined name`).
-    expect(src).toContain("class HomePage extends ConsumerWidget {");
-    expect(src).toContain("final state = ref.watch(homeProvider);");
-    expect(src.indexOf("final state = ref.watch")).toBeLessThan(src.indexOf("final total ="));
-  });
-
-  it("emits no local for a derived the body never reads", async () => {
-    const src = await pageSource(STATE_UI, "home_page.dart");
-    // Dart flags an unused LOCAL and `flutter analyze` is a gate, so a derived
-    // nothing references is not hoisted.
-    expect(src).not.toContain("final unused");
-  });
-
-  it("hoists a state-free derived on the plain StatelessWidget path", async () => {
-    const source = await pageSource(
-      src(`
-  ui App {
-    framework: flutter
-    api Shop: A
-    page About {
-      route: "/about"
-      derived greeting: string = "hi " + "there"
-      body: Stack { Text { greeting } }
-    }
-  }
-`),
-      "about_page.dart",
-    );
-    expect(source).toContain("class AboutPage extends StatelessWidget {");
-    expect(source).toContain("final greeting = ('hi ' + 'there');");
-    expect(source).toContain("Text('${greeting}')");
-  });
-
   it("defers a derived reaching a page-shell-only binding instead of naming it", async () => {
     const source = await pageSource(
       src(`

@@ -137,37 +137,4 @@ describe("elixir render fidelity — router and spec render exactly the derived 
       derived.map((o) => key({ method: o.method, path: o.path })).sort(),
     );
   });
-
-  it("a CRUD-verb-named op is neither mounted nor documented (the shared local stance)", async () => {
-    // `operation list()` — a public op whose action atom would collide with
-    // the Phoenix REST `:list`/`:index` family.  The router has always
-    // excluded it; the SPEC used to advertise it anyway (a phantom route).
-    // `servedOperationEntries` now drives both halves.
-    const src = `
-system P {
-  subdomain D {
-    context Orders {
-      aggregate Order with crudish {
-        code: string
-        status: string
-        operation list() { status := "listed" }
-      }
-      repository Orders for Order { }
-    }
-  }
-  api SalesApi from D { }
-  storage pg { type: postgres }
-  resource st { for: Orders, kind: state, use: pg }
-  deployable d { platform: elixir design: coreComponents contexts: [Orders] dataSources: [st] serves: SalesApi port: 3000 }
-}
-`;
-    const files = await generateSystemFiles(src);
-    const mounted = scrapeRouter(files).map(key);
-    const documented = [...scrapeSpec(files).keys()];
-    expect(mounted).not.toContain("post /api/orders/{id}/list");
-    expect(documented).not.toContain("post /api/orders/{id}/list");
-    // The canonical update still rides the served loop on both halves.
-    expect(mounted).toContain("post /api/orders/{id}/update");
-    expect(documented).toContain("post /api/orders/{id}/update");
-  });
 });

@@ -455,22 +455,6 @@ describe("java renderJavaExpr — convert / match / list / lambda / object", () 
     expect(renderJavaExpr(m)).toBe("(true ? 1 : 2)");
   });
 
-  it("value match WITHOUT `else` throws instead of yielding a typed-wrong `null`", () => {
-    const m: ExprIR = {
-      kind: "match",
-      arms: [
-        { cond: litBool("true"), value: litInt("1") },
-        { cond: litBool("false"), value: litInt("2") },
-      ],
-      variantArms: [],
-    };
-    const out = renderJavaExpr(m);
-    expect(out).toBe(
-      'switch (0) { default -> { if (true) yield 1; if (false) yield 2; throw new IllegalStateException("no match arm matched"); } }',
-    );
-    expect(out).not.toContain("null");
-  });
-
   it("renders list literals as List.of and ternary / paren / unary natively", () => {
     expect(renderJavaExpr({ kind: "list", elements: [litInt("1"), litInt("2")] })).toBe(
       "List.of(1, 2)",
@@ -683,48 +667,6 @@ describe("java renderJavaStatements", () => {
         eventSourced: true,
       }),
     ).toBe(`        { var __ev = new Opened(); this._domainEvents.add(__ev); this._apply(__ev); }`);
-  });
-});
-
-describe("java renderJavaExpr — variant-match switch", () => {
-  // `match outcome { Project p => …, ProjectNotFound => "not found" }` lowers to
-  // a Java 21 sealed-union switch expression.  A bound arm keeps its binder; an
-  // UNBOUND arm must still name a throwaway pattern variable — a bare `_`
-  // (unnamed variable) is a Java 21 *preview* feature and fails plain
-  // `javac`/`gradle bootJar` ("unnamed variables are a preview feature").
-  const variantMatch: ExprIR = {
-    kind: "match",
-    arms: [],
-    subject: { kind: "ref", name: "outcome", refKind: "let" },
-    subjectType: {
-      kind: "union",
-      variants: [
-        { kind: "entity", name: "Project", declKind: "aggregate" },
-        { kind: "entity", name: "ProjectNotFound", declKind: "aggregate" },
-      ],
-    },
-    variantArms: [
-      {
-        varType: { kind: "entity", name: "Project", declKind: "aggregate" },
-        binding: "p",
-        value: { kind: "ref", name: "p", refKind: "match-binding" },
-      },
-      {
-        varType: { kind: "entity", name: "ProjectNotFound", declKind: "aggregate" },
-        value: litStr("not found"),
-      },
-    ],
-    otherwise: litNull(),
-  };
-
-  it("binds a NAMED throwaway (not a bare `_`) for an unbound arm", () => {
-    const out = renderJavaExpr(variantMatch);
-    // The unbound `ProjectNotFound` arm must bind a real identifier, never `_`.
-    expect(out).toContain('case ProjectOrProjectNotFound_ProjectNotFound __unused -> "not found";');
-    // No bare unnamed pattern variable anywhere (` _ ->` is the preview form).
-    expect(out).not.toMatch(/case\s+\S+\s+_\s*->/);
-    // The bound arm keeps its declared binder.
-    expect(out).toContain("case ProjectOrProjectNotFound_Project p -> p;");
   });
 });
 

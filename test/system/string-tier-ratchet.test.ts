@@ -115,18 +115,18 @@ const CEILINGS: Record<string, number> = {
   _stmt: 200,
   _walker: 700,
   _workflow: 200,
-  angular: 393,
-  dotnet: 799,
+  angular: 63,
+  dotnet: 689,
   // The Ecto delta-migration pins assert the emitted create/rename/key-move per
   // step (runtime proof is migration-evolution-elixir).  The outbox-relay pins
   // assert the relay, broker publishers and cron scheduler rescue a transient
   // DB/broker failure (no runtime leg injects an outage).  The #3593 wave-2 pins
   // assert elixir's event-log and fold-row tenant scope, RS-48 overflow guards
   // and the union-money arm — per-site predicates that compile cleanly when absent.
-  elixir: 1044,
+  elixir: 760,
   "elixir-vanilla": 127,
-  feliz: 871,
-  flutter: 885,
+  feliz: 458,
+  flutter: 527,
   frontend: 200,
   hono: 500,
   i18n: 200,
@@ -134,12 +134,12 @@ const CEILINGS: Record<string, number> = {
   // 1900 → 2100: java's stream-tenant / fold-tenant scoping and its
   // `Math.*Exact` overflow guards (#3533, #4594, #3585) — per-site predicates in
   // emitted JPQL / service code that compile cleanly when missing.
-  java: 615,
-  python: 494,
+  java: 536,
+  python: 302,
   react: 1600,
-  svelte: 283,
+  svelte: 119,
   typescript: 1600, // the node pins for numeric criterion binding, run-method local renames and post-save version advance assert the emitted TS (the generated-project tsc leg is their runtime proof)
-  vue: 267,
+  vue: 85,
   walker: 200,
 };
 

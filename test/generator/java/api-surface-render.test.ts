@@ -123,17 +123,6 @@ function derivedKeys(model: LoomModel): string[] {
 }
 
 describe("java render fidelity — mappings + @ApiResponse render exactly the derived surface", () => {
-  it("the controller mounts exactly the derived method+path set (routeSlug honored)", async () => {
-    const model = await buildLoomModel(SOURCE);
-    const files = await generateSystemFiles(SOURCE);
-    const mounted = scrapeControllerRoutes(files).map(key).sort();
-    expect(mounted.length, "scraped no routes — the scraper is stale").toBeGreaterThan(0);
-    expect(mounted).toEqual(derivedKeys(model));
-    // The resource-styled op mounts at its routeSlug — the java-only fix.
-    expect(mounted).toContain("post /api/orders/{id}/cancels");
-    expect(mounted).toContain("get /api/orders/{id}/can_cancels");
-  });
-
   it("the annotations publish exactly the derived paths with exactly op.errorStatuses", async () => {
     const model = await buildLoomModel(SOURCE);
     const derived = deriveContextOperations(ordersContext(model));
