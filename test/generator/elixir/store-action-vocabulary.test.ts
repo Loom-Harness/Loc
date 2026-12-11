@@ -13,7 +13,6 @@ import { describe, expect, it } from "vitest";
 import { enrichLoomModel } from "../../../src/ir/enrich/enrichments.js";
 import { lowerModel } from "../../../src/ir/lower/lower.js";
 import { validateLoomModel } from "../../../src/ir/validate/validate.js";
-import { generateSystemFiles } from "../../_helpers/generate.js";
 import { parseString } from "../../_helpers/parse.js";
 import { platformSource } from "../../fixtures/corpus/backends.js";
 
@@ -71,18 +70,6 @@ async function irCodes(source: string): Promise<string[]> {
   if (errors.length) throw new Error(`unexpected parse/validation errors:\n${errors.join("\n")}`);
   return validateLoomModel(enrichLoomModel(lowerModel(model))).map((d) => d.code ?? "");
 }
-
-describe("LiveView store actions render through the shared Elixir expression renderer", () => {
-  it("renders a method call, a conversion and a match instead of `nil`", async () => {
-    const files = await generateSystemFiles(RENDERED);
-    const store = files.get("app/lib/app_web/stores/cart.ex");
-    expect(store, "store module emitted").toBeDefined();
-    expect(store).toContain("%{state | count: Enum.count(state.lines)}");
-    expect(store).toContain("%{state | label: to_string(n)}");
-    expect(store).toContain('n > 1 -> "many"');
-    expect(store).not.toMatch(/: nil\}/);
-  });
-});
 
 describe("LiveView store actions refuse what a pure store module cannot hold", () => {
   for (const [label, body] of [

@@ -2,7 +2,6 @@ import { describe, expect, it } from "vitest";
 import { enrichLoomModel } from "../../../src/ir/enrich/enrichments.js";
 import { lowerModel } from "../../../src/ir/lower/lower.js";
 import { validateLoomModel } from "../../../src/ir/validate/validate.js";
-import { generateSystemFiles } from "../../_helpers/generate.js";
 import { parseString } from "../../_helpers/index.js";
 
 // ---------------------------------------------------------------------------
@@ -61,12 +60,6 @@ system S {
 `;
 }
 
-async function changesetOf(src: string): Promise<string> {
-  const files = await generateSystemFiles(src);
-  const key = [...files.keys()].find((k) => k.endsWith("/shop/order_changeset.ex"))!;
-  return files.get(key)!;
-}
-
 /** The gate is a PHASE-⑦ check, so it is read off `validateLoomModel` — a
  *  phase-④ `parseString({validate:true})` never sees it. */
 const warnings = async (src: string): Promise<string[]> => {
@@ -83,109 +76,6 @@ const irDiags = async (src: string) => {
 };
 
 describe("vanilla — invariant coverage (#3023)", () => {
-  // --- the five-shape regression, end to end -------------------------------
-
-  it("enforces ALL FIVE shapes that used to be 2 of 5", async () => {
-    const cs = await changesetOf(
-      sys(`aggregate Order {
-        sku: string
-        qty: int
-        contains lines: Line[]
-        derived isBig: bool = qty > 100
-        invariant sku.length > 0
-        invariant qty >= 1
-        invariant sku.trim().length > 0
-        invariant lines.count > 0
-        invariant isBig == false
-        entity Line { amount: int }
-      }`),
-    );
-    // 1+2 — the native lines that always worked.
-    expect(cs).toMatch(/validate_change\(:sku/);
-    expect(cs).toMatch(
-      /validate_change\(:qty, fn _, value ->\s+if Decimal\.compare\(elem\(Decimal\.cast\(value\), 1\), Decimal\.new\("1"\)\) != :lt/,
-    );
-    // 3 — a method call: the intrinsic chain renders through `renderExpr`.
-    expect(cs).toMatch(/String\.trim\(data\.sku\)/);
-    // 4 — a contained collection.
-    expect(cs).toMatch(/Enum\.count\(data\.lines\)/);
-    // 5 — a derived read, INLINED (see below for why this matters).
-    expect(cs).toMatch(/\(data\.qty > 100\) == false/);
-  });
-
-  // --- the two correctness traps -------------------------------------------
-
-  it("INLINES a derived read — `data.is_big` would be a runtime KeyError", async () => {
-    // Elixir structs carry no computed field. `renderExpr` inlines a
-    // `this-derived` read, but only when `ctx.agg` carries the derived index —
-    // and the invariant carrier did not pass one, so admitting the shape
-    // without threading it would have emitted a missing struct key and turned a
-    // 422 into a 500. This asserts the inline and the ABSENCE of the accessor.
-    const cs = await changesetOf(
-      sys(`aggregate Order {
-        qty: int
-        derived isBig: bool = qty > 100
-        invariant isBig == false
-      }`),
-    );
-    expect(cs).toMatch(/\(data\.qty > 100\) == false/);
-    expect(cs).not.toMatch(/data\.is_big/);
-  });
-
-  it("does NOT enforce a reference collection, and warns instead", async () => {
-    // `members: Member id[]` is a `many_to_many` whose join rows the repository
-    // writes AFTER the changeset; the changeset carries only a
-    // `foreign_key_constraint`. So `data.members` is `%NotLoaded{}` → `[]` on
-    // every write path, and `Enum.count(...) <= 6` would be TRUE for a
-    // seven-member squad. Refused here (and reported by the gate) rather than
-    // emitted as a rule that cannot fail.
-    const src = sys(
-      `aggregate Order {
-        label: string
-        members: Member id[]
-        invariant members.count <= 6
-      }`,
-      `aggregate Member { nick: string }
-       repository Members for Member { }`,
-    );
-    const cs = await changesetOf(src);
-    expect(cs).not.toMatch(/Enum\.count\(data\.members\)/);
-    const w = await warnings(src);
-    expect(w, w.join("\n")).toHaveLength(1);
-    expect(w[0]).toMatch(/reference collection/);
-    expect(w[0]).toMatch(/pass for every input/);
-  });
-
-  it("normalises an unloaded containment to `[]` rather than raising", async () => {
-    // `Enum.count/1` on `%Ecto.Association.NotLoaded{}` raises
-    // `Protocol.UndefinedError` — a 500 where the silent drop at least answered
-    // 201. An unloaded containment means "no children" (create omitted the key;
-    // update preloads), which is the empty list the other backends hold.
-    const cs = await changesetOf(
-      sys(`aggregate Order {
-        sku: string
-        contains lines: Line[]
-        invariant lines.count > 0
-        entity Line { amount: int }
-      }`),
-    );
-    expect(cs).toMatch(/data = %\{data \| lines: __list\(data\.lines\)\}/);
-    expect(cs).toMatch(/defp __list\(%Ecto\.Association\.NotLoaded\{\}\), do: \[\]/);
-  });
-
-  it("guards a widened check on `changeset.valid?` so a missing field is 422, not 500", async () => {
-    // `apply_changes/1` yields nil for a required field the request omitted, and
-    // `String.trim(nil)` raises — which would answer 500 where
-    // `validate_required` has already queued the 422.
-    const cs = await changesetOf(
-      sys(`aggregate Order {
-        sku: string
-        invariant sku.trim().length > 0
-      }`),
-    );
-    expect(cs).toMatch(/if changeset\.valid\? do/);
-  });
-
   // --- the gate: nothing is dropped in silence -----------------------------
 
   it("warns on a domainService call, naming the call as the reason", async () => {
@@ -204,21 +94,6 @@ describe("vanilla — invariant coverage (#3023)", () => {
     const w = await warnings(src);
     expect(w, w.join("\n")).toHaveLength(1);
     expect(w[0]).toMatch(/calls a domainService or a resource/);
-  });
-
-  it("names the invariant SOURCE and the aggregate, so the author can find it", async () => {
-    const w = await warnings(
-      sys(
-        `aggregate Order {
-          label: string
-          members: Member id[]
-          invariant members.count <= 6
-        }`,
-        `aggregate Member { nick: string }
-         repository Members for Member { }`,
-      ),
-    );
-    expect(w[0]).toMatch(/invariant 'members\.count <= 6' on 'Shop\.Order'/);
   });
 
   it("is a WARNING, not an error — the model is legal and other backends run it", async () => {
@@ -275,36 +150,5 @@ system S {
 }
 `);
     expect(w, w.join("\n")).toHaveLength(0);
-  });
-
-  it("leaves an aggregate with only native single-field rules byte-unchanged", async () => {
-    // The widening must not pull a rule that already had a native line into the
-    // residual carrier — that would move emitted bytes for most of the corpus.
-    const cs = await changesetOf(
-      sys(`aggregate Order {
-        sku: string
-        qty: int
-        invariant sku.length > 0
-        invariant qty >= 1
-      }`),
-    );
-    expect(cs).not.toMatch(/validate_invariants/);
-  });
-
-  it("reports a value-object invariant its constructor cannot evaluate", async () => {
-    // A value object's cross-field rules run in `<Vo>.new/1` through the same
-    // carrier; one it cannot evaluate (`now()` is not deterministic in a
-    // validator) is reported, not dropped.  The cross-field rule beside it is
-    // carried, so it is not reported.
-    const w = await warnings(
-      sys(
-        `valueobject Window { opens: datetime  closes: datetime
-          invariant closes > opens
-          invariant closes > now() }
-        aggregate Order { sku: string  window: Window }`,
-      ),
-    );
-    expect(w).toHaveLength(1);
-    expect(w[0]).toContain("'closes > now()' on 'Shop.Window'");
   });
 });

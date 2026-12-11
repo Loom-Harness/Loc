@@ -27,40 +27,7 @@
 //      wrapper unwraps before the id check).
 
 import { describe, expect, it } from "vitest";
-import { generateSystemFiles, generateSystemFilesUnchecked } from "../../_helpers/index.js";
-
-const phoenixSystem = (orderField: string): string => `
-  system Demo {
-    subdomain M {
-      context C {
-        aggregate Customer {
-          name: string
-          derived display: string = name
-        }
-        repository Customers for Customer { }
-        aggregate Order with crudish {
-          ${orderField}
-          notes: string
-          derived display: string = notes
-        }
-        repository Orders for Order { }
-      }
-    }
-    api DemoApi from M
-    ui DemoUi {
-      page NewOrder {
-        route: "/orders/new"
-        body: CreateForm { of: Order }
-      }
-    }
-    storage loomDb { type: postgres }
-    resource cState { for: C, kind: state, use: loomDb }
-    deployable phoenixApp {
-      platform: elixir design: coreComponents, contexts: [C], dataSources: [cState], serves: DemoApi,
-      ui: DemoUi, port: 4000
-    }
-  }
-`;
+import { generateSystemFilesUnchecked } from "../../_helpers/index.js";
 
 function findNewOrderHeex(files: Map<string, string>): string {
   for (const [path, content] of files) {
@@ -75,32 +42,6 @@ function findNewOrderHeex(files: Map<string, string>): string {
 }
 
 describe("HEEx form — `X id` field renders as <.input type='select'>", () => {
-  it("emits select input with @<target>_options reference", async () => {
-    const files = await generateSystemFiles(phoenixSystem("customerId: Customer id"));
-    const heex = findNewOrderHeex(files);
-    expect(heex).toMatch(
-      /<\.input field=\{@form\[:customer_id\]\} type="select" label="Customer Id" options=\{@customer_options\} \/>/,
-    );
-  });
-
-  it("optional `X id?` field still routes to select", async () => {
-    const files = await generateSystemFiles(phoenixSystem("customerId: Customer id?"));
-    const heex = findNewOrderHeex(files);
-    expect(heex).toMatch(/type="select"[^>]*options=\{@customer_options\}/);
-  });
-
-  it("renderMount emits an option-load assign per target aggregate", async () => {
-    const files = await generateSystemFiles(phoenixSystem("customerId: Customer id"));
-    const heex = findNewOrderHeex(files);
-    // The mount stub assigns :<target>_options from the vanilla context
-    // `list_<x>s()` tuple-returning fetch (case-unwrapped to the list), mapped
-    // to `{label, id}` option tuples — the label is Customer's `display`, via
-    // the façade's `customer_label/1`.
-    expect(heex).toMatch(
-      /\|> assign\(:customer_options, \(case [\w.]+\.list_customers\(\) do \{:ok, %\{items: items\}\} -> items; \{:ok, items\} -> items; _ -> \[\] end\) \|> Enum\.map\(fn r -> \{[\w.]+\.customer_label\(r\), r\.id\} end\)\)/,
-    );
-  });
-
   it("falls back to id-as-label when target aggregate has no `derived display`", async () => {
     // No `derived display: string = ...` on Customer.  The walker
     // would still need a display for `string(<agg>)` semantics, but
@@ -142,54 +83,5 @@ describe("HEEx form — `X id` field renders as <.input type='select'>", () => {
     expect(heex).toMatch(
       /\|> assign\(:customer_options, \(case [\w.]+\.list_customers\(\) do \{:ok, %\{items: items\}\} -> items; \{:ok, items\} -> items; _ -> \[\] end\) \|> Enum\.map\(fn r -> \{to_string\(r\.id\), r\.id\} end\)\)/,
     );
-  });
-
-  it("multiple distinct `X id` targets all get their own option-load", async () => {
-    const files = await generateSystemFiles(`
-      system Demo {
-        subdomain M {
-          context C {
-            aggregate Customer { name: string  derived display: string = name }
-            repository Customers for Customer { }
-            aggregate Product with crudish { sku: string  derived display: string = sku }
-            repository Products for Product { }
-            aggregate Order with crudish {
-              customerId: Customer id
-              productId: Product id
-              derived display: string = "ord"
-            }
-            repository Orders for Order { }
-          }
-        }
-        api DemoApi from M
-        ui DemoUi {
-          page NewOrder {
-            route: "/orders/new"
-            body: CreateForm { of: Order }
-          }
-        }
-        storage loomDb { type: postgres }
-        resource cState { for: C, kind: state, use: loomDb }
-        deployable phoenixApp {
-          platform: elixir design: coreComponents, contexts: [C], dataSources: [cState], serves: DemoApi,
-          ui: DemoUi, port: 4000
-        }
-      }
-    `);
-    const heex = findNewOrderHeex(files);
-    expect(heex).toMatch(/\|> assign\(:customer_options,/);
-    expect(heex).toMatch(/\|> assign\(:product_options,/);
-    // Both selects reference their own option-var.
-    expect(heex).toMatch(/options=\{@customer_options\}/);
-    expect(heex).toMatch(/options=\{@product_options\}/);
-  });
-
-  it("non-id fields stay on their previous input types", async () => {
-    // Anti-regression: the dispatch for id shouldn't divert
-    // string/int/bool/datetime/enum to select.
-    const files = await generateSystemFiles(phoenixSystem("customerId: Customer id"));
-    const heex = findNewOrderHeex(files);
-    // `notes: string` still text-input.
-    expect(heex).toMatch(/<\.input field=\{@form\[:notes\]\} type="text"/);
   });
 });

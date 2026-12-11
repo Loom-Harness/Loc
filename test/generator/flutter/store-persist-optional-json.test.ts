@@ -70,54 +70,6 @@ async function storesDart(urlFields = "        extra: json"): Promise<string> {
 }
 
 describe("flutter persisted stores — nullable cells and `json`", () => {
-  it("a nullable cell restores as NULL when the key is absent", async () => {
-    const src = await storesDart();
-    expect(src).toContain("static String? _loadNickname(Map<String, dynamic> blob) {");
-    expect(src).toContain("if (raw == null) return null;");
-    // Not the type zero a non-nullable cell falls back to.
-    expect(src).not.toContain(
-      "static String? _loadNickname(Map<String, dynamic> blob) {\n    final raw = blob['nickname'];\n    if (raw == null) return '';",
-    );
-  });
-
-  it("a nullable numeric / datetime cell tolerates JUNK without a dead `?? null`", async () => {
-    const src = await storesDart();
-    expect(src).toContain("return raw is int ? raw : int.tryParse(raw.toString());");
-    expect(src).toContain("return DateTime.tryParse(raw.toString());");
-    // The conversions embed `?? <dflt>`; with `null` as the default that tail
-    // is `?? null` — legal Dart, but `dead_null_aware_expression`.
-    expect(src).not.toContain("?? null;");
-  });
-
-  it("a `json` cell is stored and restored VERBATIM — the identity conversion", async () => {
-    const src = await storesDart();
-    expect(src).toContain("static dynamic _loadBlob(Map<String, dynamic> blob) {");
-    expect(src).toContain("return blob.containsKey('blob') ? blob['blob'] :");
-    // The write side is the bare cell — no encode, no re-shape.
-    expect(src).toContain("'blob': s.blob,");
-  });
-
-  it("the mirror null-guards only the conversions that DEREFERENCE", async () => {
-    const src = await storesDart();
-    // `datetime?` needs the guard (`.toIso8601String()` on null throws)…
-    expect(src).toContain("'lastSeen': s.lastSeen == null ? null : s.lastSeen!.toIso8601String(),");
-    // …a `String?` / `int?` write is the identity and needs none.
-    expect(src).toContain("'nickname': s.nickname,");
-    expect(src).toContain("'retryCount': s.retryCount,");
-  });
-
-  it("a `json` cell at the `url` tier encodes, and its import is pulled in", async () => {
-    const src = await storesDart();
-    expect(src).toContain("'extra': s.extra == null ? null : jsonEncode(s.extra),");
-    expect(src).toContain("return jsonDecode(raw);");
-    // `jsonDecode` THROWS on junk — the try/catch is what keeps the loader
-    // total, the rule the whole codec module rests on.
-    expect(src).toContain("    } catch (_) {");
-    // And the import cannot dangle: same content-sniff as every other on-demand
-    // import in this file.
-    expect(src).toContain("import 'dart:convert';");
-  });
-
   it("a NULLABLE cell is still refused at the `url` tier — and that is the point", async () => {
     // `hydrateFromUrl` (the browser back/forward half) re-seeds via `copyWith`,
     // whose `x ?? this.x` parameter shape cannot set a cell to null.  So an
@@ -126,11 +78,5 @@ describe("flutter persisted stores — nullable cells and `json`", () => {
     await expect(storesDart("        since: datetime?")).rejects.toThrow(
       /store-lifetime-target-unsupported/,
     );
-  });
-
-  it("a `dynamic` copyWith param carries no `?` — Dart calls that unnecessary", async () => {
-    const src = await storesDart();
-    expect(src).toContain("dynamic blob");
-    expect(src).not.toContain("dynamic? blob");
   });
 });

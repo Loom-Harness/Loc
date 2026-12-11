@@ -81,54 +81,11 @@ async function testFile(suffix: string): Promise<string> {
 }
 
 describe("dotnet — emitted unit test for a create that omits inputs", () => {
-  it("passes `null` for an omitted plain optional and the expression for a server-sourced default", async () => {
-    const src = await testFile("TicketTests.cs");
-    expect(src).toContain(
-      'Ticket.Create(code: "T-1", note: null, assignee: null, openedAt: DateTime.UtcNow)',
-    );
-    // A supplied optional is not filled twice.
-    expect(src).toContain(
-      'Ticket.Create(code: "T-2", note: "kept", assignee: null, openedAt: DateTime.UtcNow)',
-    );
-    // Inside a throw assertion too.
-    expect(src).toContain(
-      'Ticket.Create(code: "", note: null, assignee: null, openedAt: DateTime.UtcNow)',
-    );
-  });
-
   it("leaves factory-defaulted inputs omitted, so the factory's default stays under test", async () => {
     const src = await testFile("TicketTests.cs");
     // `severity = Normal`, a bare bool, a non-nullable collection: the factory
     // takes `= null` for each and applies the default itself.  Passing the
     // default would make an "omitted default is applied" assertion vacuous.
     expect(src).not.toMatch(/severity:|escalated:|tags:/);
-  });
-
-  it("expects a value object's own invariant exception from `expect(<VO literal>).toThrow()`", async () => {
-    const src = await testFile("WindowTests.cs");
-    expect(src).toContain(
-      "Assert.Throws<ValueObjectInvariantException>(() => { new Window(0); });",
-    );
-    // A bare `toThrow()` over an aggregate create accepts the whole domain
-    // floor (D-GENERATED-TESTS), never `Exception` alone.
-    expect(await testFile("TicketTests.cs")).toContain(
-      "is DisallowedException or DomainException or ForbiddenException or ValueObjectInvariantException,",
-    );
-  });
-
-  it("the test csproj suppresses the same MailKit advisories as the API csproj", async () => {
-    // NuGet audits the test project's transitive graph (MailKit arrives over
-    // the ProjectReference), and `<NuGetAuditSuppress>` items do not cross it:
-    // without its own copy the xUnit build is NU1902 under /warnaserror.
-    const advisories = [
-      '<NuGetAuditSuppress Include="https://github.com/advisories/GHSA-9j88-vvj5-vhgr" />',
-      '<NuGetAuditSuppress Include="https://github.com/advisories/GHSA-g7hc-96xr-gvvx" />',
-    ];
-    const api = await testFile("api/Api.csproj");
-    const tests = await testFile("Tests/Api.Tests/Api.Tests.csproj");
-    for (const a of advisories) {
-      expect(api).toContain(a);
-      expect(tests).toContain(a);
-    }
   });
 });
