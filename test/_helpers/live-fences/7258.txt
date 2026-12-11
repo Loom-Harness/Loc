@@ -1,0 +1,1 @@
+Client UI gates accept only a hand-written expression subset
