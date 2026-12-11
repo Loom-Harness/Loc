@@ -1,0 +1,21 @@
+
+system RC3 {
+  subdomain Roster {
+    context Roster {
+      aggregate Pokemon with crudish { species: string }
+      aggregate Trainer with crudish {
+        name: string
+        party: Pokemon id[]
+        operation ensureUnseen(pokemon: Pokemon id) {
+          precondition !(this.party.contains(pokemon))
+        }
+      }
+      repository Trainers for Trainer {}
+      repository Pokemons for Pokemon {}
+    }
+  }
+  api RApi from Roster
+  storage pg { type: postgres }
+  resource st { for: Roster, kind: state, use: pg }
+  deployable api { platform: elixir design: coreComponents, contexts: [Roster], dataSources: [st], serves: RApi, port: 4000 }
+}

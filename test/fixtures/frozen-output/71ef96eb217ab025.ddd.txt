@@ -1,0 +1,43 @@
+
+system Shop {
+  subdomain M {
+    context C {
+      aggregate Product shape: document {
+        sku: string
+        name: string
+        derived display: string = sku
+      }
+      repository Products for Product
+    }
+  }
+  api ShopApi from M
+  ui ShopUi {
+    // The of: read binds through this handle. Without it the read names
+    // nothing, and loom.ui-read-unresolved refuses the model — before that
+    // gate this fixture emitted undefined into the page while
+    // ddd generate system reported success.
+    api ShopApi: ShopApi
+    page Listing {
+      route: "/listing"
+      state { q: string = "" }
+      body: QueryView(
+        of: ShopApi.Product.all,
+        data: rows => Table(
+          Column("Sku", o => o.sku),
+          Column("Name", o => o.name),
+          rows: rows,
+          filter: q
+        )
+      )
+    }
+  }
+  storage loomDb { type: postgres }
+  resource cState { for: C, kind: state, use: loomDb }
+  deployable phoenixApp {
+    platform: elixir design: coreComponents, contexts: [C], dataSources: [cState], serves: ShopApi,
+    ui: ShopUi { ShopApi: phoenixApp }, port: 4000
+  }
+  deployable web {
+    platform: web design: mantine, targets: phoenixApp, ui: ShopUi { ShopApi: phoenixApp }, port: 3000
+  }
+}

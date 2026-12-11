@@ -1,0 +1,28 @@
+
+    enum UsedStatus { On, Off }
+    enum GhostStatus { Yes, No }
+
+    valueobject UsedTag { label: string }
+    valueobject GhostTag { label: string }
+
+subdomain Shop {
+    context Shop {
+      aggregate Item {
+        status: UsedStatus
+        tag: UsedTag
+      }
+      repository Items for Item {}
+    }
+}
+  
+system ShopSystem {
+  storage db { type: postgres }
+  resource shopState { for: Shop, kind: state, use: db }
+  api ShopApi from Shop
+  deployable shop {
+    platform: dotnet
+    contexts: [Shop]
+    dataSources: [shopState]
+    serves: [ShopApi]
+  }
+}

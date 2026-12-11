@@ -1,0 +1,62 @@
+
+system QpSys {
+  user { id: guid  role: string }
+  subdomain Sales {
+    context Orders {
+      enum OrderStatus { Draft Confirmed }
+      aggregate Order with crudish {
+        code: string
+        placedAt: datetime
+        total: money
+        lineCount: int
+        price: decimal
+        status: OrderStatus
+        derived display: string = code
+      }
+      repository Orders for Order { }
+      criterion Confirmed of Order as o = o.status == OrderStatus.Confirmed
+
+      projection SalesTotals {
+        orders: int
+        revenue: money
+        avgLines: decimal
+        from Order as o
+        where Confirmed
+        select orders = count(), revenue = sum(o.total), avgLines = avg(o.lineCount)
+      }
+
+      projection PriceStats {
+        avgPrice: decimal
+        from Order as o
+        select avgPrice = avg(o.price)
+      }
+
+      projection RevenueByDay {
+        day: datetime
+        orders: int
+        revenue: money
+        from Order as o
+        group by o.placedAt.startOfDay()
+        select day = o.placedAt.startOfDay(), orders = count(), revenue = sum(o.total)
+      }
+
+      projection OpenOrders requires currentUser.role == "clerk" {
+        code: string
+        from Order as o
+        where o.status == OrderStatus.Confirmed
+        select code = o.code
+      }
+    }
+  }
+  api OrdersApi from Sales
+  storage pg { type: postgres }
+  resource ordersState { for: Orders, kind: state, use: pg }
+  deployable d {
+    platform: dotnet { persistence: dapper }
+    contexts: [Orders]
+    dataSources: [ordersState]
+    serves: OrdersApi
+    port: 4000
+    auth: required
+  }
+}

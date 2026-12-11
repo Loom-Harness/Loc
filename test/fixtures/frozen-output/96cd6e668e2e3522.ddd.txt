@@ -1,0 +1,29 @@
+
+    system Demo {
+      subdomain S { context C { aggregate Customer { name: string } } }
+      api CApi from S
+      ui Web {
+        api C: CApi
+        
+      component Counter() {
+        state { n: int = 0 }
+        action bump() { n := n + 1 }
+        body: Stack { Text { n }, Button { "Bump", onClick: bump } }
+      }
+      component Wrapper() { body: Stack { Counter() } }
+      page Home { route: "/" body: Wrapper() }
+    
+      }
+      storage primary { type: postgres }
+      resource cState { for: C, kind: state, use: primary }
+      deployable phoenixApp {
+        platform: elixir
+        design: coreComponents
+        contexts: [C]
+        dataSources: [cState]
+        serves: CApi
+        ui: Web { C: phoenixApp }
+        port: 4000
+      }
+    }
+  

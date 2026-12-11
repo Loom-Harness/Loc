@@ -87,6 +87,10 @@ Walk these in order; stop at the first match.
      is. `test/system/string-tier-ratchet.test.ts` caps this tier per
      target. Raising a ceiling needs a reason in the PR body for why the
      claim can't be a corpus fixture.
+     A frozen target's directory takes no new string-tier assertion at
+     all: its ceiling is its exact count, and
+     `test/system/frozen-output-lock-<k>.test.ts` already fails on any
+     change to what it emits.
 
    If the emitted shape is captured in a baseline fixture
    (`test/fixtures/baseline-output/`, regenerated via

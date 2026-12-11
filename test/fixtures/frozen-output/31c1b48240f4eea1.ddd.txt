@@ -1,0 +1,17 @@
+
+      system Tern {
+        subdomain S { context C { } }
+        ui WebApp {
+          framework: feliz
+          page P {
+            route: "/"
+            state { active: bool = true }
+            body: Stack {
+              active ? Card { "On" } : Card { "Off" }
+            }
+          }
+        }
+        deployable api { platform: node contexts: [C] port: 3000 }
+        deployable web { platform: feliz design: corporate targets: api ui: WebApp port: 3005 }
+      }
+    

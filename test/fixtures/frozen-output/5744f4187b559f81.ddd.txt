@@ -1,0 +1,24 @@
+
+system Reaping {
+  subdomain Ops {
+    context Orders {
+      aggregate Sweep { runId: string }
+      event SweepTick { sweep: Sweep id, at: datetime }
+      event SweepRan  { sweep: Sweep id, at: datetime }
+      event HealthTick { at: datetime }
+      channel Ticks { carries: SweepTick }
+      workflow SweepRun eventSourced {
+        sweep: Sweep id
+        firedAt: datetime
+        create(t: SweepTick) by t.sweep { emit SweepRan { sweep: t.sweep, at: t.at } }
+        apply(r: SweepRan) { firedAt := r.at }
+      }
+    }
+  }
+  storage pg { type: postgres }
+  resource opsState { for: Orders, kind: state, use: pg }
+  api A from Ops
+  deployable d { platform: python, contexts: [Orders], dataSources: [opsState], serves: A, port: 8000 }
+  timerSource sweep   { for: SweepTick, cron: "*/5 * * * *" }
+  timerSource healthz { for: HealthTick, every: 15s }
+}

@@ -1,0 +1,18 @@
+
+  system S {
+    subdomain M { context Sales {
+      aggregate Thing { title: string }
+      repository Things for Thing { }
+    } }
+    api SalesApi from M
+    ui WebApp {
+      api Sales: SalesApi
+
+      component Boxed(title: string) { body: Card { Slot { } } }
+      page Home { route: "/" body: Boxed("t", Text { "inside" }) }
+    }
+    storage primary { type: postgres }
+    resource salesState { for: Sales, kind: state, use: primary }
+    deployable api { platform: node contexts: [Sales] serves: SalesApi dataSources: [salesState] port: 3000 }
+    deployable web { platform: feliz design: corporate targets: api ui: WebApp { Sales: api } port: 3005 }
+  }

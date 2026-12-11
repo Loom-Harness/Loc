@@ -1,0 +1,20 @@
+
+system Ship {
+  subdomain F { context Fulfillment {
+    aggregate Order {
+      customerId: string  status: string
+      operation place() { precondition status == "Draft"  status := "Placed" }
+    }
+    repository Orders for Order { }
+    test "placing transitions to Placed" {
+      let o = Order.create(customerId: "c1", status: "Draft")
+      o.place()
+      let found = Order.find(o.id)
+      expect(found.status).toBe("Placed")
+    }
+  } }
+  api FApi from F
+  storage pg { type: postgres }
+  resource st { for: Fulfillment, kind: state, use: pg }
+  deployable d { platform: dotnet contexts: [Fulfillment] serves: FApi dataSources: [st] port: 4000 }
+}

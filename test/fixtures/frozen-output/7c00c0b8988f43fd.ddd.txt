@@ -1,0 +1,30 @@
+
+system H {
+  user { id: guid  role: string }
+  subdomain Field {
+    context Work with scaffoldPaged(of: Mine), scaffoldPaged(of: ByTitle) {
+      aggregate WorkOrder with crudish {
+        technicianUserId: guid
+        title: string
+      }
+      repository WorkOrders for WorkOrder
+      criterion Mine of WorkOrder = this.technicianUserId == currentUser.id
+      criterion ByTitle(t: string) of WorkOrder = this.title == t
+      retrieval MyWorkOrders() of WorkOrder {
+        where: this.technicianUserId == currentUser.id
+      }
+    }
+  }
+  api WorkApi with scaffoldPagedApi(of: Mine), scaffoldPagedApi(of: ByTitle) from Field
+  storage primary { type: postgres }
+  resource workState { for: Work, kind: state, use: primary }
+  deployable api {
+    platform: elixir
+    design: coreComponents
+    contexts: [Work]
+    dataSources: [workState]
+    serves: WorkApi
+    port: 4000
+    auth: required
+  }
+}

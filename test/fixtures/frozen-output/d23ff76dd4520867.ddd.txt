@@ -1,0 +1,129 @@
+// Entity parts + containment + collection ops + money on the python
+// backend — the sales-shaped cell of the LOOM_PYTHON_BUILD corpus.
+system PySales {
+  subdomain Sales {
+    context Sales with scaffoldGet(of: ByStatus), scaffoldGet(of: CheaperThan),
+                       scaffoldGet(of: WatchedBy), scaffoldGet(of: ByName) {
+      enum OrderStatus { Draft, Confirmed, Shipped }
+
+      error NotFound { resource: string }
+
+      event LineAdded {
+        order: Order id,
+        quantity: int
+      }
+
+      event OrderConfirmed {
+        order: Order id,
+        at: datetime
+      }
+
+      aggregate Customer {
+        name: string
+        isDeleted: bool
+        // Non-principal relational capability filter (W1a) — soft-delete
+        // scoping AND-ed into every root read on the python backend.
+        filter !this.isDeleted
+        // Explicit canonical create (create-input = name + isDeleted) — the
+        // REST create surface is gated on a declared create, so this keeps the
+        // POST /customers route the create tests exercise.
+        create(name: string, isDeleted: bool) {
+          name := name
+          isDeleted := isDeleted
+        }
+        operation rename(newName: string) {
+          name := newName
+        }
+      }
+
+      aggregate Order {
+        status: OrderStatus
+        placedAt: datetime
+        unitBudget: money
+        watchers: Customer id[]
+        contains lines: OrderLine[]
+
+        derived total: Money =
+          Money { amount: lines.sum(l => l.subtotal.amount), currency: USD }
+
+        invariant lines.count > 0 when status == Confirmed
+
+        function isMutable(): bool = status == Draft
+
+        private operation requireMutable() {
+          precondition isMutable()
+        }
+
+        operation addLine(qty: int, price: Money) {
+          precondition isMutable()
+          precondition qty > 0
+          lines += OrderLine { quantity: qty, unitPrice: price }
+          emit LineAdded { order: id, quantity: qty }
+        }
+
+        operation reserve(): Order or NotFound {
+          return NotFound { resource: "order" }
+        }
+
+        operation confirm() {
+          precondition isMutable()
+          precondition lines.count > 0
+          status := Confirmed
+          emit OrderConfirmed { order: id, at: now() }
+        }
+
+        entity OrderLine {
+          quantity: int
+          unitPrice: Money
+
+          function subtotalAmount(): money = unitPrice.amount * quantity
+
+          derived subtotal: Money =
+            Money { amount: subtotalAmount(), currency: unitPrice.currency }
+
+          invariant quantity > 0
+        }
+      }
+      repository Orders for Order
+      // Single-row reads on the wire (`scaffoldGet` / `scaffoldGetApi` below):
+      // GET /orders/by_status, /orders/cheaper_than, /orders/watched_by,
+      // /customers/by_name — each the criterion's first match, or 404.
+      criterion ByStatus(status: OrderStatus) of Order = this.status == status
+      criterion CheaperThan(ceiling: money) of Order = this.unitBudget <= ceiling
+      criterion WatchedBy(customerId: Customer id) of Order = this.watchers.contains(customerId)
+      criterion OrdersFirstDraft of Order = this.status == Draft
+      repository Customers for Customer
+      criterion ByName(name: string) of Customer = this.name == name
+
+      // Reusable predicate + named query bundle (criterion.md / retrieval.md).
+      criterion StatusIs(s: OrderStatus) of Order = this.status == s
+      retrieval ByStatusSorted(s: OrderStatus) of Order {
+        where: StatusIs(s)
+        sort: [placedAt desc]
+      }
+
+      // Command workflow — load, mutate via an operation, save at exit
+      // (one transaction per request).
+      workflow renameCustomer transactional {
+        create(customerId: Customer id, newName: string) {
+          let c = Customers.get(customerId)
+          c.rename(newName)
+        }
+      }
+    }
+  }
+
+  api SalesApi with scaffoldGetApi(of: ByStatus), scaffoldGetApi(of: CheaperThan),
+                    scaffoldGetApi(of: WatchedBy), scaffoldGetApi(of: ByName) from Sales
+
+  storage pg { type: postgres }
+  resource salesState { for: Sales, kind: state, use: pg }
+
+  deployable api {
+    platform: python
+    contexts: [Sales]
+    dataSources: [salesState]
+    serves: SalesApi
+    port: 8000
+  }
+}

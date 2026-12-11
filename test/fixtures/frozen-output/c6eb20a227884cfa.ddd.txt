@@ -1,0 +1,130 @@
+// Aggregate inheritance (inheritance.md): TPH (sharedTable) + TPC (ownTable).
+//
+// SHAPE NOTE (https://github.com/Loom-Harness/Loc/blob/cadbe3ba12fb833565704cb9d628c8f41b2090a8/docs/audits/2026-09-29-fixture-shape-coverage.md): `site: SiteCode`
+// puts a value object on an inheriting aggregate's OWN field, on BOTH layouts —
+// `Vendor` (TPH, so the flattened columns live on the SHARED table and are
+// NULLABLE there, because `Customer` does not declare them) and `Machine` (TPC,
+// so they live on the concrete's own table and are NOT NULL).
+//
+// Before it, NO fixture in the repo had that shape: 17 models carried aggregate
+// inheritance and every one gave its subtypes scalar fields only, so a VO
+// flattened onto a subtype row was unreachable from every gate on every backend.
+// That is the shape the platform evaluation's F-008 needed.
+//
+// It sits on the two NON-`crudish` subtypes on purpose.  `Customer` is the
+// subtype the `test e2e` block below creates and updates, and its request /
+// response bytes are the reviewed answer key in
+// `test/behavioral/wire-golden/inheritance.json`; adding a field there would
+// change every recorded body and require re-capturing the golden on all five
+// backends.  `Vendor`/`Machine` are only ever read EMPTY by the suite (an empty
+// list and a 404 envelope, neither of which names a field), so the golden stays
+// byte-identical while the compile tiers still see the flattening on both
+// layouts.  Keep it that way.
+system Parties {
+  subdomain Registry {
+    context Parties with scaffoldGet(of: ByEmail) {
+      valueobject SiteCode {
+        region: string
+        code: string
+      }
+      abstract aggregate Party inheritanceUsing: sharedTable {
+        name: string
+        email: string
+      }
+      aggregate Customer extends Party with crudish {
+        creditLimit: int
+        operation raiseLimit(by: int) { creditLimit := creditLimit + by }
+      }
+      aggregate Vendor extends Party { rating: int  site: SiteCode }
+      abstract aggregate Asset inheritanceUsing: ownTable { label: string }
+      aggregate Machine extends Asset { serial: string  site: SiteCode }
+      aggregate Vehicle extends Asset { plate: string }
+      repository Customers for Customer { }
+      criterion ByEmail(email: string) of Customer = this.email == email
+      repository Vendors for Vendor { }
+      repository Machines for Machine { }
+      repository Vehicles for Vehicle { }
+    }
+  }
+  api PartiesApi with scaffoldGetApi(of: ByEmail) from Registry
+  storage pg { type: postgres }
+  resource partiesState { for: Parties, kind: state, use: pg }
+  deployable d {
+    platform: java
+    contexts: [Parties]
+    dataSources: [partiesState]
+    serves: PartiesApi
+    port: 4000
+  }
+
+  test e2e "TPH concrete (Customer) round-trips" against d {
+    let c = api.customers.create({ name: "Acme", email: "a@x.com", creditLimit: 100 })
+    let read = api.customers.getById(c)
+    expect(read.name).toBe("Acme")
+
+    // The canonical `update` of a TPH SUBTYPE carries only the subtype's own
+    // writable field (`creditLimit`) — the abstract base's `name`/`email` are
+    // not update params, so they must survive a write that touches the same
+    // shared table.  A backend whose update projects the subtype DTO over the
+    // whole row nulls the base columns here.
+    api.customers.update(c, { creditLimit: 250 })
+    let updated = api.customers.getById(c)
+    expect(updated.creditLimit).toBe(250)
+    expect(updated.name).toBe("Acme")
+    expect(updated.email).toBe("a@x.com")
+
+    // Free adjacents: the subtype's own domain op reads-modifies-writes the
+    // field the update just set, and the declared find keys on a BASE column.
+    api.customers.raiseLimit(c, { by: 50 })
+    let raised = api.customers.getById(c)
+    expect(raised.creditLimit).toBe(300)
+    let found = api.parties.getCustomerByEmail({ email: "a@x.com" })
+    expect(found.creditLimit).toBe(300)
+
+    // The polymorphic base reads: the TPH base answers the Customer as a
+    // tagged row through its by-id read and its list; the TPC base, whose
+    // concretes have no rows, answers an empty page.
+    expect(api.parties.getById(c).name).toBe("Acme")
+    expect(api.parties.all().total).toBe(1)
+    expect(api.assets.all().total).toBe(0)
+
+    // The per-concrete LIST routes.  The two TPH subtypes answer a page; the
+    // two TPC subtypes answer a bare array (the TPC base reader merges their
+    // whole reads before paging).  Three of the four have no create route —
+    // `Vendor`/`Machine`/`Vehicle` are not `crudish`.  Reading them empty is
+    // still the assertion that matters here: the TPH sibling (`Vendor`, sharing
+    // Customer's table) must NOT return Customer's row, and the two TPC
+    // siblings must have real, separate, queryable tables of their own.  A
+    // discriminator a backend forgot to filter on shows up as `vendors`
+    // answering 1.
+    let customers = api.customers.all()
+    expect(customers.total).toBe(1)
+    let vendors = api.vendors.all()
+    expect(vendors.total).toBe(0)
+    let machines = api.machines.all()
+    expect(machines.length).toBe(0)
+    let vehicles = api.vehicles.all()
+    expect(vehicles.length).toBe(0)
+
+    // The by-id reads of the same three uncreatable CONCRETES, probed with a
+    // well-formed absent id: the RS-27 canonical-404 envelope on a TPH sibling
+    // and on two TPC concretes — route families whose miss path no test in the
+    // repo had ever driven, and whose `detail` names the aggregate.
+    // (The literals are well-formed RFC-4122 v4 uuids — a version-0 uuid is
+    // rejected at the id parameter's own validator and answers 422, which is a
+    // different rung of the ladder than the absence 404 under test here.)
+    expect(api.vendors.getById("11111111-1111-4111-8111-111111111111")).toThrow(404)
+    expect(api.machines.getById("22222222-2222-4222-8222-222222222222")).toThrow(404)
+    expect(api.vehicles.getById("33333333-3333-4333-8333-333333333333")).toThrow(404)
+
+    // DELETE on a TPH concrete: the row leaves the SHARED table, so the
+    // concrete route must stop resolving it and the declared find over a BASE
+    // column must stop answering.
+    api.customers.destroy(c)
+    expect(api.customers.getById(c)).toThrow(404)
+    expect(api.parties.getCustomerByEmail({ email: "a@x.com" })).toThrow(404)
+    let afterDelete = api.customers.all()
+    expect(afterDelete.total).toBe(0)
+  }
+}
+// loom-test-source: test/fixtures/corpus/inheritance.ddd

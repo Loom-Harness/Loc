@@ -1,0 +1,54 @@
+// A registry tree on one deployable, and an `auth: required` deployable beside
+// it that hosts only shared (`crossTenant`) data.
+//
+// Rows carry `tenantId` only and the principal carries only its claims, so a
+// deployable that does not host the registry reads nothing from it: `catalog`
+// emits no registry symbol, table or query.
+//
+// The deployable platform is substituted per leg (node/python/java/dotnet/elixir).
+system TenancyRegistrySplit {
+  user { id: string  tenantId: string  role: string }
+  tenancy by user.tenantId of Org
+
+  subdomain Net {
+    context Orgs {
+      aggregate Org with crudish {
+        name: string
+        implements tenantRegistry
+      }
+      repository Orgs for Org { }
+      // Who may found a tenant: the registry's create is the root-org create.
+      policy { write Org requires currentUser.role == "admin" }
+    }
+  }
+  subdomain Shop {
+    context Catalog {
+      aggregate Product crossTenant with crudish {
+        title: string
+      }
+      repository Products for Product { }
+    }
+  }
+  api NetApi from Net
+  api ShopApi from Shop
+  storage pg { type: postgres }
+  resource orgState { for: Orgs, kind: state, use: pg }
+  resource catalogState { for: Catalog, kind: state, use: pg }
+  deployable orgs {
+    platform: dotnet { persistence: dapper }
+    contexts: [Orgs]
+    dataSources: [orgState]
+    serves: NetApi
+    auth: required
+    port: 3000
+  }
+  deployable catalog {
+    platform: dotnet { persistence: dapper }
+    contexts: [Catalog]
+    dataSources: [catalogState]
+    serves: ShopApi
+    auth: required
+    port: 3001
+  }
+}
+// loom-test-source: test/fixtures/corpus/tenancy-registry-split.ddd

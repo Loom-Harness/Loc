@@ -1,0 +1,54 @@
+
+system Acme {
+  subdomain Support {
+    context Desk {
+      enum Severity { Low, Normal, High }
+
+      valueobject Window {
+        hours: int
+        invariant hours > 0
+        test "a non-positive window is refused" {
+          expect(Window { hours: 0 }).toThrow()
+        }
+      }
+
+      aggregate Agent with crudish { name: string }
+
+      aggregate Ticket with crudish {
+        code: string
+        note: string?
+        assignee: Agent id?
+        severity: Severity = Normal
+        escalated: bool
+        tags: string[]
+        openedAt: datetime = now()
+
+        test "omitting every optional input still constructs" {
+          let t = Ticket.create(code: "T-1")
+          expect(t.code).toBe("T-1")
+        }
+        test "a supplied optional survives" {
+          let t = Ticket.create(code: "T-2", note: "kept")
+          expect(t.note).toBe("kept")
+        }
+        test "an empty code is refused" {
+          expect(Ticket.create(code: "")).toThrow()
+        }
+      }
+      repository Agents for Agent { }
+      repository Tickets for Ticket { }
+    }
+  }
+  api DeskApi from Support
+  storage pg { type: postgres }
+  resource deskState { for: Desk, kind: state, use: pg }
+  storage mail { type: smtp, config: { from: "no-reply@desk.example" } }
+  resource deskMail { for: Desk, kind: mailer, use: mail }
+  deployable api {
+    platform: dotnet
+    contexts: [Desk]
+    dataSources: [deskState, deskMail]
+    serves: DeskApi
+    port: 8080
+  }
+}

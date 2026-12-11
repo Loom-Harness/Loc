@@ -1,0 +1,28 @@
+
+  system S {
+    subdomain M { context Sales {
+      aggregate Order { customerId: string }
+      repository Orders for Order { }
+    } }
+    api SalesApi from M
+    ui WebApp {
+      api Sales: SalesApi
+
+      component Counter(caption: string) {
+        state { n: int = 0 }
+        action bump() { n := n + 1 }
+        body: Stack { Text { caption }, Text { string(n) }, Button(label: "+", onClick: bump) }
+      }
+      component Inner(heading: string) {
+        body: Stack { Text { heading }, Counter(caption: "deep") }
+      }
+      component Outer(title: string) {
+        body: Stack { Text { title }, Inner(heading: "mid") }
+      }
+      page Home { route: "/" body: Stack { Outer(title: "t") } }
+    }
+    storage primary { type: postgres }
+    resource salesState { for: Sales, kind: state, use: primary }
+    deployable api { platform: node contexts: [Sales] serves: SalesApi dataSources: [salesState] port: 3000 }
+    deployable web { platform: feliz design: corporate targets: api ui: WebApp { Sales: api } port: 3005 }
+  }

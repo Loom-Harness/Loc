@@ -1,0 +1,184 @@
+// First-class multi-tenancy (docs/tenancy.md): `tenancy by user.<claim> of
+// <Registry>` + the `tenantOwned` prelude capability (tenant column + claim
+// stamp + tenant read filter) + `crossTenant` stance marker.  The registry
+// (`Organization`) is named-and-verified only — no marker, no generated
+// behavior.  Sibling of tenancy-filter.ddd, which hand-writes the same
+// filter/stamp the capability provides.
+system TenantOwned {
+  user { id: guid  tenantId: string  role: string }
+
+  tenancy by user.tenantId of Organization
+
+  subdomain Core {
+    context Billing {
+      payload Settled { note: string }
+      payload Deferred { reason: string }
+      aggregate Invoice with tenantOwned, crudish {
+        number: string
+        amountDue: int
+        // Returning operations load the row through the tenant scope like
+        // `getById`/`update` do: one answers a union, one a scalar.
+        operation defer(reason: string): Settled or Deferred {
+          return Deferred { reason: reason }
+        }
+        operation owed(): int {
+          return this.amountDue
+        }
+      }
+      aggregate Plan crossTenant with crudish {
+        code: string
+        monthlyPrice: int
+      }
+      repository Invoices for Invoice { }
+      // Request-supplied references (docs/tenancy.md → "Reference
+      // admission"): every `X id` that enters through a create, an update, an
+      // operation parameter or a workflow parameter resolves in the target's
+      // scope.  `Invoice` is tenant-owned, so only an invoice of the caller's
+      // operating tenant is admitted; `Plan` is `crossTenant`, so any plan is.
+      // A foreign tenant's invoice answers exactly like a missing one.
+      aggregate Payment with tenantOwned, crudish {
+        invoice: Invoice id
+        plan: Plan id?
+        amount: int
+        operation relink(to: Invoice id) { invoice := to }
+      }
+      repository Payments for Payment { }
+      workflow payInvoice {
+        create(inv: Invoice id, amt: int) {
+          let p = Payment.create(invoice: inv, amount: amt)
+        }
+      }
+      criterion InvoicesByNumber(n: string) of Invoice = this.number == n
+      queryHandler ListInvoicesByNumber(n: string): Invoice[] {
+        let r = Invoices.all(InvoicesByNumber(n))
+        return r
+      }
+    }
+    context Accounts {
+      aggregate Organization with crudish {
+        name: string
+      }
+      // Who may found a tenant: the registry's create is the root-org create.
+      policy { write Organization requires currentUser.role == "admin" || currentUser.role == "agent" }
+    }
+  }
+  api BillingApi from Core {
+    route GET "/invoices/by_number/{n}" -> Billing.ListInvoicesByNumber
+  }
+  storage primary { type: postgres }
+  resource billingState { for: Billing, kind: state, use: primary }
+  resource accountsState { for: Accounts, kind: state, use: primary }
+  deployable d {
+    platform: elixir design: coreComponents
+    contexts: [Billing, Accounts]
+    dataSources: [billingState, accountsState]
+    serves: BillingApi
+    port: 4000
+    auth: required
+  }
+
+  // The behavioural harness authenticates as the canonical principal
+  // (`tenantId: "acme"`; see cases.mjs DEV_CLAIMS).  Unlike tenancy-filter
+  // (explicit user-set `tenantId` field), `tenantOwned` STAMPS the tenant
+  // column from the principal on create and AND-s a `tenant == principal`
+  // filter into every read.  A single principal can't seed a cross-tenant
+  // row (the stamp overrides), so this asserts the round-trip instead: a
+  // created invoice's stamped tenant matches the read filter, so the
+  // principal sees its OWN row.  A backend that mis-stamps (leaves the
+  // built-in default) or over-filters returns 0 — the capability is broken
+  // there.  `crossTenant Plan` carries NO filter, so it round-trips too.
+  test e2e "tenantOwned stamps the principal's tenant so same-tenant reads round-trip" against d {
+    let inv = api.invoices.create({ number: "INV-1", amountDue: 100 })
+    let mine = api.billing.listInvoicesByNumber("INV-1")
+    expect(mine.length).toBe(1)
+    let p = api.plans.create({ code: "PRO", monthlyPrice: 50 })
+    let readPlan = api.plans.getById(p)
+    expect(readPlan.code).toBe("PRO")
+
+    // The canonical `update` on a `tenantOwned` aggregate: the tenant column is
+    // capability-owned, so it is NOT an update param — the write must leave the
+    // stamp alone while still being scoped by it.  The read-back through
+    // `GET /{id}` (also tenant-filtered, and also previously uncalled) is what
+    // proves the row stayed inside the tenant after the write.
+    api.invoices.update(inv, { number: "INV-1B", amountDue: 250 })
+    let updatedInv = api.invoices.getById(inv)
+    expect(updatedInv.number).toBe("INV-1B")
+    expect(updatedInv.amountDue).toBe(250)
+    // …and the `crossTenant` sibling, which carries NO filter, updates through
+    // the same route with no scoping at all.
+    api.plans.update(p, { code: "PRO-PLUS", monthlyPrice: 60 })
+    let updatedPlan = api.plans.getById(p)
+    expect(updatedPlan.code).toBe("PRO-PLUS")
+    expect(updatedPlan.monthlyPrice).toBe(60)
+
+    // The ROOT LIST route on BOTH stances, side by side — the read where the
+    // capability's filter and the `crossTenant` marker's ABSENCE are the same
+    // question asked twice.  `total` matters as much as `items`: it is a second
+    // query, and a count that skipped the tenant predicate is a cross-tenant
+    // COUNT leak no `items`-only assertion can see.
+    let invoices = api.invoices.all()
+    expect(invoices.items.length).toBe(1)
+    expect(invoices.total).toBe(1)
+    let plans = api.plans.all()
+    expect(plans.items.length).toBe(1)
+    expect(plans.total).toBe(1)
+
+    // A union-returning and a scalar-returning operation on the tenant's own
+    // row: the load carries the principal, so the row is found and the
+    // success variant / value answers 200.
+    let deferred = api.invoices.defer(inv, { reason: "parts" })
+    expect(deferred.type).toBe("Deferred")
+    expect(deferred.reason).toBe("parts")
+    expect(api.invoices.owed(inv)).toBe(250)
+
+    // Reference admission, as the single principal sees it: its own invoice and
+    // any `crossTenant` plan are admitted on every write path.  The refusals —
+    // another tenant's invoice answered exactly like a missing one — need two
+    // tenants, so they are the isolation e2e's rung.
+    let pay = api.payments.create({ invoice: inv.id, plan: p.id, amount: 3 })
+    let readPay = api.payments.getById(pay)
+    expect(readPay.invoice).toBe(inv.id)
+    expect(readPay.plan).toBe(p.id)
+    api.payments.update(pay, { invoice: inv.id, amount: 4 })
+    api.payments.relink(pay, { to: inv.id })
+    expect(api.payments.getById(pay).amount).toBe(4)
+    expect(api.payments.all().total).toBe(1)
+    // A well-formed id naming no invoice is refused on every write path with
+    // the dangling-reference class body, not a field-invalid envelope.
+    expect(api.payments.create({ invoice: "00000000-0000-4000-8000-000000000001", amount: 1 })).toThrow(422)
+    expect(api.payments.relink(pay, { to: "00000000-0000-4000-8000-000000000001" })).toThrow(422)
+    api.payments.destroy(pay)
+
+    // DELETE on both stances.  The tenant-owned delete must load through the
+    // tenant scope before removing (the same narrowing the update above proved
+    // on the write path); the `crossTenant` one has no scope to narrow.
+    api.invoices.destroy(inv)
+    expect(api.invoices.getById(inv)).toThrow(404)
+    let noInvoices = api.invoices.all()
+    expect(noInvoices.items.length).toBe(0)
+    expect(noInvoices.total).toBe(0)
+    let goneFromFind = api.billing.listInvoicesByNumber("INV-1B")
+    expect(goneFromFind.length).toBe(0)
+    api.plans.destroy(p)
+    expect(api.plans.getById(p)).toThrow(404)
+    let noPlans = api.plans.all()
+    expect(noPlans.items.length).toBe(0)
+    expect(noPlans.total).toBe(0)
+
+    // The REGISTRY's derived self-scope (PROMOTED from the per-backend
+    // `*-tenancy-registry-self-scope.test.ts` string copies, M-T9.42).
+    // Enrichment ANDs `this.id == currentUser.tenantId` into every root read
+    // of `Organization`, but never into its create — so the claim-less signup
+    // bootstrap stays open (201).  The harness principal's claim is "acme",
+    // which is not a uuid: the registry id is, so each backend must bind the
+    // claim through a well-formedness guard and read EMPTY — a raw bind makes
+    // Postgres reject the statement and answers 500 (M-T3.7(c)).  The row
+    // exists; the self-scope is what hides it, on the by-id read, the list,
+    // and the list's count.
+    let org = api.organizations.create({ name: "Acme" })
+    expect(api.organizations.getById(org)).toThrow(404)
+    let orgs = api.organizations.all()
+    expect(orgs.items.length).toBe(0)
+    expect(orgs.total).toBe(0)
+  }
+}

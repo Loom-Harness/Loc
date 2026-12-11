@@ -1,0 +1,50 @@
+
+system S {
+  subdomain Core {
+    context Shop {
+      error NotFound { resource: string }
+      payload Hit { code: string }
+      domainService Lookup {
+        operation probe(code: string): Hit or NotFound {
+          if (code.length > 0) {
+            return Hit { code: code }
+          }
+          return NotFound { resource: code }
+        }
+      }
+      aggregate Cond {
+        flag: bool?
+        n: int?
+        l: long?
+        d: decimal?
+        upper: decimal?
+        attributes: string[]
+        score: int = 0
+        derived sameFlag: bool = flag == true
+        derived sameN: bool = n == 3
+        derived sameL: bool = l == 3
+        derived capped: decimal = upper ?? 0
+        derived inRange: bool = (upper ?? 0) > 5.0
+        create(attributes: string[]) {
+          this.attributes := attributes
+        }
+        operation reset(v: string, w: string[]) {
+          attributes := w
+          attributes += v
+        }
+      }
+      workflow claim {
+        orderId: Cond id
+        count: int
+        create(orderId: Cond id, code: string) {
+          let r = Lookup.probe(code)
+          count := match r { Hit h => 1, NotFound n => 2 }
+        }
+      }
+    }
+  }
+  api A from Core
+  storage pg { type: postgres }
+  resource shopState { for: Shop, kind: state, use: pg }
+  deployable jsvc { platform: java  contexts: [Shop]  serves: A  dataSources: [shopState]  port: 8081 }
+}

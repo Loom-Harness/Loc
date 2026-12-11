@@ -1,0 +1,52 @@
+
+system Grouping {
+  subdomain S {
+    context Shop {
+      enum WalletStatus { Open, Frozen }
+      enum OrderStatus { Draft, Confirmed }
+
+      aggregate Wallet with crudish {
+        status: WalletStatus
+        balance: int
+        function isMutable(): bool = status == Open
+        function bonus(): int = balance
+        operation topUp(amount: int) {
+          precondition isMutable()
+          balance := balance + amount
+        }
+      }
+
+      aggregate Note shape: document, with crudish {
+        status: OrderStatus
+        body: string
+        function isMutable(): bool = status == Draft
+        operation edit(text: string) {
+          precondition isMutable()
+          body := text
+        }
+      }
+
+      aggregate Order with crudish {
+        status: OrderStatus
+        qty: int
+        function isMutable(): bool = status == Draft
+        function bonus(extra: int): int = qty + extra
+        operation confirm() {
+          precondition isMutable()
+          status := Confirmed
+        }
+      }
+    }
+  }
+  api ShopApi from S
+  storage primary { type: postgres }
+  resource st { for: Shop, kind: state, use: primary }
+  deployable app {
+    platform: elixir
+    design: coreComponents
+    contexts: [Shop]
+    dataSources: [st]
+    serves: ShopApi
+    port: 4000
+  }
+}

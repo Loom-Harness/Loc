@@ -1,0 +1,57 @@
+
+system Shop {
+  subdomain Sales {
+    context Orders {
+      enum OrderStatus { Draft Confirmed }
+      aggregate Order {
+        code: string
+        placedAt: datetime
+        total: money
+        status: OrderStatus
+        derived display: string = code
+      }
+      repository Orders for Order {}
+      projection SalesByStatus {
+        status: OrderStatus
+        orderCount: int
+        revenue: money
+        from Order as o
+        group by o.status
+        select status = o.status, orderCount = count(), revenue = sum(o.total)
+      }
+      projection RevenueByDay {
+        day: datetime
+        revenue: money
+        from Order as o
+        group by o.placedAt.startOfDay()
+        select day = o.placedAt.startOfDay(), revenue = sum(o.total)
+      }
+    }
+  }
+
+  api SalesApi from Sales
+  storage primarySql { type: postgres }
+  resource ordersState { for: Orders, kind: state, use: primarySql }
+
+  ui WebApp {
+    api Sales: SalesApi
+    page Dash {
+      route: "/dash"
+      title: "Dashboard"
+      body: Stack {
+        Chart { kind: "bar", of: Sales.SalesByStatus, x: r => r.status, y: r => r.orderCount },
+        Chart { kind: "line", of: Sales.RevenueByDay, x: r => r.day, y: r => r.revenue, testid: "rev-chart" }
+      }
+    }
+  }
+
+  deployable web {
+    platform: elixir
+    design: coreComponents
+    contexts: [Orders]
+    dataSources: [ordersState]
+    serves: SalesApi
+    ui: WebApp { Sales: web }
+    port: 4000
+  }
+}

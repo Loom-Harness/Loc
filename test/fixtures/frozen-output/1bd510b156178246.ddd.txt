@@ -1,0 +1,16 @@
+
+system S {
+  subdomain Work {
+    context Work {
+      aggregate Event with crudish {
+        title: string
+        done: bool
+      }
+      repository Events for Event { }
+      
+    }
+  }
+  storage pg { type: postgres }
+  resource st { for: Work, kind: state, use: pg }
+  deployable api { platform: dotnet contexts: [Work] dataSources: [st] port: 3000 }
+}

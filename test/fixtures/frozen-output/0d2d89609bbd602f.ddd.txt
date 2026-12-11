@@ -1,0 +1,26 @@
+
+system Demo {
+  subdomain S { context C { } }
+  ui WebApp {
+    framework: feliz
+    page Home {
+      route: "/"
+      body: Container { Stack {
+        Bold { "b" }, Italic { "i" }, InlineCode { "c" },
+        CodeBlock { "let x = 1", title: "sample" },
+        Image { src: "/a.png", alt: "a" },
+        Avatar { src: "/u.png", alt: "u" },
+        Money { 42, currency: "USD" },
+        DateDisplay { "2026-01-01" },
+        EnumBadge { "active" },
+        Stat { "Users", "10" },
+        Loader { },
+        Grid { Card { "c1" } },
+        Section { Text { "s" } },
+        Sticky { Text { "st" } }
+      } }
+    }
+  }
+  deployable api { platform: node contexts: [C] port: 3000 }
+  deployable web { platform: feliz design: corporate targets: api ui: WebApp port: 3005 }
+}

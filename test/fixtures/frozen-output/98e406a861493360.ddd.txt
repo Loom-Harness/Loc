@@ -1,0 +1,45 @@
+system PyServices {
+  subdomain Sales {
+    context Sales {
+      error CouponExpired { code: string }
+
+      aggregate Customer { tier: string }
+
+      aggregate Cart {
+        subtotal: money
+        operation reprice() {
+          subtotal := Pricing.quote(this)
+        }
+      }
+
+      repository Customers for Customer { }
+      repository Carts for Cart { }
+
+      domainService Pricing {
+        operation quote(cart: Cart): money {
+          return cart.subtotal
+        }
+        operation discountFor(cart: Cart, customer: Customer): money {
+          return cart.subtotal
+        }
+        operation applyCoupon(price: money): money or CouponExpired {
+          precondition price > 0
+          return price
+        }
+      }
+    }
+  }
+
+  api SalesApi from Sales
+
+  storage pg { type: postgres }
+  resource salesState { for: Sales, kind: state, use: pg }
+
+  deployable api {
+    platform: python
+    contexts: [Sales]
+    dataSources: [salesState]
+    serves: SalesApi
+    port: 8000
+  }
+}

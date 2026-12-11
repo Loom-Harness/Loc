@@ -1,0 +1,123 @@
+// Domain types named like names the generated code binds, but in no position
+// where the two meet — the names the reserved type-name table
+// (`src/util/reserved-type-names.ts`, D-RESERVED-GENERATED-NAMES) admits.
+// A name wrongly put in the table is refused here at validation; a name wrongly
+// left out of it breaks one of the five compile legs.
+//
+//   - `Map`, `Set`, `Duration`, `Kernel` — a TypeScript global, a
+//     `java.util` / `java.time` type, an Elixir standard module: none is
+//     imported by simple name into a unit that also uses the domain type.
+//   - `Location`, `Token`, `Status` — DOM, python and OpenTelemetry names the
+//     emitters bind only in units that never meet the model's types.
+//   - `TaskStatus`, `Queue` — .NET BCL names the .NET backend aliases.
+//   - `Order` — Spring's `@Order` annotation, written by fully qualified name.
+//   - `Decimal` — decimal.js's class on node, which every money and exact
+//     `decimal` computation constructs.  `Ledger` meets it in each position
+//     the shared helpers spell it: money arithmetic and comparison, the money
+//     intrinsics, a money collection sum, exact `decimal` arithmetic and a
+//     wire-boundary refine, beside a field of the model's `Decimal`; the node
+//     finalizer imports the library class under an alias wherever both meet.
+//   - `Row`, `LineRow`, `All` — the Dapper repository's names: it reads rows
+//     into `__Row` and `__<Part>Row` (the part `Line` beside `LineRow`), and
+//     spells a domain type named like one of its methods (`All`) `global::`
+//     where the type receives a static member access.
+//   - `WaitForDatabaseAsync` — a local function of the .NET `Program.cs`,
+//     whose statements sit in one block, so no other unit sees it.
+//
+// The holder carries the common field types (datetime, date, decimal, guid,
+// a list) so each unit imports the framework types it ever does.
+system AdmittedTypeNames {
+  subdomain Names {
+    context Names {
+      enum TaskStatus { Open, Done }
+      enum Status { Active, Retired }
+
+      valueobject Map { label: string }
+      valueobject Set { size: int }
+      valueobject Duration { minutes: int }
+      valueobject Kernel { version: string }
+      valueobject Location { city: string }
+      valueobject Token { value: string }
+      valueobject Decimal { digits: int }
+      valueobject Row { cells: int }
+      valueobject LineRow { width: int }
+      valueobject All { count: int }
+      valueobject Quote {
+        amount: money
+        cap: money
+        scale: Decimal?
+        invariant amount <= cap
+      }
+
+      aggregate Order with crudish {
+        code: string
+        placedAt: datetime
+        due: date
+        total: decimal
+        ref: guid?
+        tags: string[]
+        state: TaskStatus
+        status: Status
+        map: Map?
+        set: Set?
+        duration: Duration?
+        kernel: Kernel?
+        location: Location?
+        token: Token?
+        row: Row?
+        lineRow: LineRow?
+        all: All?
+      }
+      repository Orders for Order { }
+
+      aggregate WaitForDatabaseAsync with crudish {
+        label: string
+        startedAt: datetime
+        contains lines: Line[]
+        entity Line { label: string }
+      }
+      repository Waits for WaitForDatabaseAsync { }
+
+      aggregate Queue with crudish {
+        label: string
+        depth: int
+        openedAt: datetime
+      }
+      repository Queues for Queue { }
+
+      aggregate Ledger with crudish {
+        label: string
+        price: money
+        fee: money
+        entries: money[]
+        rate: decimal
+        base: decimal
+        scale: Decimal?
+        quote: Quote?
+        derived gross: money = price + fee
+        derived larger: money = price.max(fee)
+        derived rounded: money = price.round(2)
+        derived booked: money = entries.sum()
+        derived scaled: decimal = rate * base
+        invariant fee <= price
+        invariant rate + base >= 0
+        operation reprice(to: money) {
+          price := to.max(fee)
+        }
+      }
+      repository Ledgers for Ledger { }
+    }
+  }
+
+  api NamesApi from Names
+  storage pg { type: postgres }
+  resource namesState { for: Names, kind: state, use: pg }
+  deployable d {
+    platform: java
+    contexts: [Names]
+    dataSources: [namesState]
+    serves: NamesApi
+    port: 4000
+  }
+}
+// loom-test-source: test/fixtures/corpus/admitted-type-names.ddd

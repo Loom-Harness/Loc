@@ -1,0 +1,38 @@
+
+system SourceMapDemo {
+  subdomain Sales {
+    context Orders {
+      valueobject Cost {
+        amount: int
+        currency: string
+      }
+
+      event OrderPlaced {
+        order: Order id
+      }
+
+      aggregate Order {
+        customerName: string
+        total: Cost
+        operation confirm() {
+          let note = customerName
+          emit OrderPlaced { order: id }
+        }
+      }
+      repository Orders for Order { }
+
+      aggregate Product {
+        name: string
+        price: int
+        operation discontinue() { }
+      }
+      repository Products for Product { }
+    }
+  }
+
+  storage primary { type: postgres }
+  resource ordersState { for: Orders, kind: state, use: primary }
+  api SalesApi from Sales
+
+  deployable dotnetApi { platform: dotnet contexts: [Orders] dataSources: [ordersState] serves: SalesApi port: 8080 }
+}

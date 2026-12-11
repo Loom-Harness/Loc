@@ -1,0 +1,47 @@
+system DocSys {
+  subdomain Cms {
+    context Cms {
+      enum Stage { Draft, Live }
+      aggregate Article shape: document, with crudish {
+        title: string
+        viewCount: int
+        stage: Stage
+        operation bump() {
+          precondition viewCount < 10
+          viewCount := viewCount + 1
+        }
+        operation restage(to: Stage) { stage := to }
+        test "document create + ops in memory" {
+          let a = Article.create(title: "T1", viewCount: 0, stage: Live)
+          expect(a.stage).toBe(Live)
+          a.bump()
+          expect(a.viewCount).toBe(1)
+          a.restage(Draft)
+          expect(a.stage).toBe(Draft)
+        }
+      }
+      valueobject Ref { article: Article id  note: string }
+      aggregate Shelf with crudish {
+        name: string
+        ref: Ref
+        test "a sibling document create carries a real id" {
+          let a = Article.create(title: "T", viewCount: 0, stage: Draft)
+          let s = Shelf.create(name: "S", ref: Ref { article: a.id, note: "n" })
+          expect(s.ref.article == a.id).toBe(true)
+          expect(s.id != null).toBe(true)
+        }
+      }
+    }
+  }
+  api CmsApi from Cms
+  storage primary { type: postgres }
+  resource cmsState { for: Cms, kind: state, use: primary }
+  deployable d {
+    platform: elixir
+    design: coreComponents
+    contexts: [Cms]
+    dataSources: [cmsState]
+    serves: CmsApi
+    port: 4000
+  }
+}

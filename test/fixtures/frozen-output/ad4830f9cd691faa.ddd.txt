@@ -1,0 +1,19 @@
+
+system Wk {
+  subdomain D {
+    context C {
+      aggregate Row with crudish { n: int  amt: decimal  ok: bool  label: string }
+      repository Rows for Row { }
+      workflow Make {
+        create(n: int, amt: decimal, ok: bool, label: string) {
+          let r = Row.create(n: n, amt: amt, ok: ok, label: label)
+        }
+      }
+    }
+  }
+  api A from D
+  ui W with scaffold(subdomains: [D]) { api D: A }
+  storage pg { type: postgres }
+  resource st { for: C, kind: state, use: pg }
+  deployable api { platform: elixir design: coreComponents, contexts: [C], dataSources: [st], serves: A, ui: W { D: api }, port: 4000 }
+}

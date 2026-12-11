@@ -1,0 +1,23 @@
+system X {
+  user { id: guid  tenantId: string }
+  tenancy by user.tenantId of Org
+  subdomain S {
+    context C {
+      event Opened { ledger: Ledger id }
+      aggregate Ledger persistedAs: eventLog crossTenant {
+        opened: bool
+        create open() { emit Opened { ledger: id } }
+        apply(e: Opened) { opened := true }
+      }
+      aggregate Org with crudish { name: string }
+      repository Ledgers for Ledger { }
+      repository Orgs for Org { }
+      policy { write Org requires currentUser.isSystem }
+    }
+  }
+  api A from S
+  storage pg { type: postgres }
+  resource st { for: C, kind: eventLog, use: pg }
+  resource st2 { for: C, kind: state, use: pg }
+  deployable d { platform: elixir design: coreComponents contexts: [C] dataSources: [st, st2] serves: A port: 4000 auth: required }
+}

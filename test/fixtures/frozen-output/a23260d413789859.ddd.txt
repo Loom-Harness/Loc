@@ -1,0 +1,35 @@
+
+system Sales {
+  api SalesApi from Sales
+  subdomain Sales {
+    context Sales {
+      valueobject Cost { amount: decimal  currency: string }
+      aggregate Customer with crudish { name: string  derived display: string = name }
+      aggregate Product with crudish { sku: string  price: Cost  derived display: string = sku }
+      aggregate Order with crudish {
+        customerId: Customer id
+        contains lines: OrderLine[]
+        function isMutable(): bool = true
+        operation addLine(productId: Product id, qty: int) {
+          precondition isMutable()
+          lines += OrderLine { productId: productId, quantity: qty }
+        }
+        entity OrderLine { productId: Product id  quantity: int }
+      }
+      repository Customers for Customer { }
+      repository Products for Product { }
+      repository Orders for Order { }
+      workflow placeOrder transactional {
+        create(customerId: Customer id, productId: Product id, qty: int) {
+          precondition qty > 0
+          let o = Order.create(customerId: customerId)
+        }
+      }
+    }
+  }
+  ui WebApp with scaffold(subdomains: [Sales]) { api Sales: SalesApi }
+  storage db { type: postgres }
+  resource st { for: Sales, kind: state, use: db }
+  deployable api { platform: node contexts: [Sales] dataSources: [st] serves: SalesApi port: 3000 }
+  deployable web { platform: feliz design: corporate targets: api ui: WebApp { Sales: api } port: 3005 }
+}

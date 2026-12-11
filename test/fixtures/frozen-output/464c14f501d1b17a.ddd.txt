@@ -1,0 +1,120 @@
+
+system Probe {
+  subdomain O {
+    context O {
+      aggregate Order {
+        status: string
+        qty: int
+        region: string
+        create(status: string, qty: int, region: string) {
+          status := status
+          qty := qty
+          region := region
+        }
+        operation bump(n: int) {
+          qty := qty + n
+        }
+      }
+      repository Orders for Order { }
+      criterion OrdersByRegion(rgn: string) of Order = this.region == rgn
+      criterion OrdersAllByRegion(rgn: string) of Order = this.region == rgn
+      domainService Lookup {
+        operation isFree(ordersRepository: string): bool {
+          return Orders.find(OrdersByRegion(ordersRepository)) == null
+        }
+        operation isFree2(rgn: string): bool {
+          let ordersRepository = Orders.all(OrdersAllByRegion(rgn))
+          return ordersRepository.count == 0
+        }
+      }
+      projection InReg(ordersRepository: string, x: string, queryProjections: string) {
+        status: string
+        qty: int
+        from Order where region == ordersRepository && status == x && status != queryProjections
+        select status = status, qty = qty
+      }
+      criterion InRegion(rgn: string) of Order = region == rgn
+      event OrderBumped { order: Order id, amount: int }
+      channel L { carries: OrderBumped  delivery: broadcast  retention: ephemeral }
+
+      commandHandler BumpR(result: Order id, n: int): Order id {
+        let o = Orders.get(result)
+        o.bump(n)
+        return o.id
+      }
+      commandHandler BumpB(body: Order id, n: int): Order id {
+        let o = Orders.get(body)
+        o.bump(n)
+        return o.id
+      }
+      commandHandler BumpH(bumpHHandler: Order id, n: int): Order id {
+        let o = Orders.get(bumpHHandler)
+        o.bump(n)
+        return o.id
+      }
+      commandHandler BumpV(result: Order id) {
+        let o = Orders.get(result)
+        o.bump(1)
+      }
+      queryHandler ListQ(result: string): Order paged {
+        let r = Orders.all(InRegion(result))
+        return r
+      }
+      commandHandler Charge(chargePort: int): int extern;
+
+      commandHandler LetH(orderId: Order id): Order id {
+        let ordersRepository = Orders.get(orderId)
+        ordersRepository.bump(1)
+        return ordersRepository.id
+      }
+      workflow LetW {
+        create(orderId: Order id) {
+          let request = Orders.get(orderId)
+          let ordersRepository = 2
+          request.bump(ordersRepository)
+        }
+      }
+      workflow NoParam {
+        create() {
+          let request = 1
+          precondition request > 0
+        }
+      }
+      workflow Saga {
+        orderId: Order id
+        note: int
+        create(orderId: Order id) {
+          let sagaStateRepository = 3
+          let ordersRepository = Orders.get(orderId)
+          note := sagaStateRepository
+          ordersRepository.bump(note)
+        }
+        on(e: OrderBumped) by e.order {
+          let events = e.amount
+          let sagaStateRepository = 1
+          note := events + sagaStateRepository
+        }
+      }
+      projection Board keyed by order {
+        order: Order id
+        total: int
+        on(e: OrderBumped) {
+          let boardRowRepository = e.amount
+          total := boardRowRepository
+        }
+      }
+    }
+  }
+  api A from O {
+    route POST "/a/{result}" -> O.BumpR
+    route POST "/b/{body}" -> O.BumpB
+    route POST "/h/{bumpHHandler}" -> O.BumpH
+    route POST "/v/{result}" -> O.BumpV
+    route GET "/q" -> O.ListQ
+    route POST "/charge" -> O.Charge
+    route POST "/leth/{orderId}" -> O.LetH
+  }
+  storage pg { type: postgres }
+  resource oState { for: O, kind: state, use: pg }
+  deployable d { platform: java  contexts: [O]  serves: A  dataSources: [oState]  port: 8080 }
+}

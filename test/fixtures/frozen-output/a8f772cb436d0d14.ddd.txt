@@ -1,0 +1,186 @@
+// `policy { allow local / deny }` on a `shape: document` aggregate — the authz
+// ladder where it CANNOT be a column predicate.
+//
+// The authorization filters are `authz-filter` SENTINELS: nodes each backend's
+// QUERY-filter translator intercepts and renders as its native column fragment
+// (Drizzle operator tree / JPQL / SQLAlchemy / EF).  A `shape: document`
+// aggregate is ONE opaque jsonb column, so node/java/python have no query to
+// translate into — they filter document reads IN-APP over the rehydrated
+// instance.  The sentinel reached the GENERIC expression dispatcher there and
+// threw its internal invariant, taking codegen down on three of five backends:
+//
+//   renderExprWith: 'authz-filter' must be handled by the backend's
+//   query-filter translator, not the generic expression dispatcher
+//
+// WHY THIS FIXTURE EXISTS.  `document.ddd` carries the saving shape and
+// `policy-deny.ddd` carries the policy block, but NOTHING crossed them — and
+// the bug lives only where they meet.  That is the whole argument for the
+// pairwise sweep that found it, and this fixture is the crossing's permanent
+// home in the per-feature corpus, so every backend's compile leg (and
+// `schema-load`) keeps proving it.
+//
+// The crossing is not exotic: a tenant-owned, document-shaped aggregate under a
+// policy block is an ordinary thing to write.
+//
+//   - `Thing` carries `allow local` → the tenant floor, PRINCIPAL-referencing:
+//     the in-app predicate must bind the request actor and compare the row's
+//     `tenantId` against the caller's claim.
+//   - `Note` carries `deny`         → the always-false carve-out.  Principal-FREE,
+//     so it rides the static filter path; in-app it is a plain `false` conjunct.
+//     Kept beside `Thing` because the two render through different seams and a
+//     fix for one can miss the other.
+//   - `Thing` also declares a find, so the floor is proven to narrow the
+//     author's own `where` — not just the auto-`findAll`.
+//   - `Org` is the tenant registry (`tenancy by … of Org`).
+//
+// The deployable platform is substituted per leg (node/python/java/dotnet) —
+// the four backends that filter a document aggregate IN-APP.  ELIXIR is the ONE
+// exclusion, and it refuses this crossing BY NAME
+// (`loom.context-filter-no-principal`, raised twice on this fixture): an honest,
+// coded rejection — the contract being honoured, not a gap.
+//
+// .NET used to be the second exclusion, for the OPPOSITE reason — a silent GAP:
+// the emitted project did not compile (CS0535, no `GetByIdForWriteAsync` on the
+// document repository) and a document aggregate got no read filter at ALL, so a
+// `tenantOwned` document aggregate read unfiltered across tenants.  Both are
+// closed: `src/generator/dotnet/emit/repository.ts` hoists the AND-ed
+// capability predicate into `_CapabilityVisible(...)` and applies it on all
+// three document read paths, and emits the write-scope member.  The fixture now
+// compiles clean on dotnet under `/warnaserror`.
+//
+// The DAPPER adapter of that same backend compiles it clean too
+// (`test:dapper-corpus`, /warnaserror), with the in-app capability read filter
+// applied on its document repository.
+system PolicyDocument {
+  user { id: guid  role: string  tenantId: string }
+
+  tenancy by user.tenantId of Org
+
+  subdomain Core {
+    context Main {
+      // The tenant floor on a document-shaped aggregate.
+      aggregate Thing shape: document, with crudish, tenantOwned {
+        label: string
+        amount: int = 0
+      }
+      // The deny carve-out on a document-shaped aggregate — invisible to
+      // every caller, mutations 404.
+      aggregate Note shape: document, with crudish, tenantOwned {
+        body: string
+      }
+
+      repository Things for Thing { }
+      // The floor must be AND-ed into the author's own `where`, not only
+      // into the auto-`findAll`.
+      criterion ThingsByLabel(l: string) of Thing = this.label == l
+      // PAGED: a non-relational repository serves a criterion read through the
+      // synthesised paged find; an unpaged `run` has no repository method there.
+      queryHandler ListThingsByLabel(l: string): Thing paged {
+        let r = Things.all(ThingsByLabel(l))
+        return r
+      }
+      repository Notes for Note { }
+
+      policy {
+        allow local on Thing
+        deny on Note
+      }
+    }
+    // The registry lives in its own context so its state resource is separate
+    // from the document-shaped subject's.
+    context Registry {
+      aggregate Org with crudish {
+        name: string
+        implements tenantRegistry
+      }
+      repository Orgs for Org { }
+      // Who may found a tenant: the registry's create is the root-org create.
+      policy { write Org requires currentUser.role == "admin" }
+    }
+  }
+
+  api MainApi from Core {
+    route GET "/things/by_label/{l}" -> Main.ListThingsByLabel
+  }
+  storage primary { type: postgres }
+  resource mainState { for: Main, kind: state, use: primary }
+  resource registryState { for: Registry, kind: state, use: primary }
+  deployable d {
+    platform: elixir design: coreComponents
+    contexts: [Main, Registry]
+    dataSources: [mainState, registryState]
+    serves: MainApi
+    port: 4000
+    auth: required
+  }
+
+  // The compile tier proves the in-app predicate RENDERS and BUILDS on the four
+  // backends that filter a document read in-app.  It cannot tell whether the
+  // predicate went into the right reads, nor whether anything ever WROTE a row
+  // it could admit — and that second blind spot is what hid the defect this
+  // caller was written to find: the `tenantOwned` `onCreate` stamps never
+  // reached the document write path, so every row landed with an empty
+  // `tenantId` and was invisible to its own creator (201 then 404 forever).
+  // The relational path stamps in `db/audit-stamp.ts`; the document repository
+  // never imported it.
+  //
+  // Read as a matrix: `Thing` (`allow local`) must round-trip COMPLETELY for the
+  // in-tenant principal through every read route including the author's own
+  // `where`; `Note` (`deny`) must answer NOTHING and refuse every mutation.  A
+  // backend that renders the sentinel into too few sites leaks on `Note`; one
+  // that renders it into too many — or that fails to stamp the create — 404s on
+  // `Thing`.
+  //
+  // NO ladder entry accompanies this (unlike `read-gates`): both stances are
+  // principal-free with respect to the arms a ladder varies — `deny` is
+  // always-false for every caller, and `allow local` scopes by tenant, which
+  // `DEV_CLAIMS_UNAUTHORIZED` shares with `DEV_CLAIMS` by design.  There is no
+  // 403 arm to assert; the e2e is the whole proof, exactly as in `policy-deny`.
+  //
+  // STILL NOT PROVEN, stated rather than hidden: that the floor HIDES an
+  // out-of-tenant row.  Every write here is made by the one authenticated
+  // principal, and the behavioural tier has a single tenancy identity, so no
+  // out-of-tenant row can be minted through the api.  That half needs a second
+  // tenancy identity in the harness and belongs to `tenancy-e2e`.
+  test e2e "the tenant floor admits the in-tenant document row, and deny hides the carve-out" against d {
+    // ── `allow local` on a document-shaped, tenant-owned aggregate ───────────
+    // The create must STAMP the row with the caller's tenant; a row written with
+    // an empty tenant is invisible to the very principal that made it, so this
+    // first read is the stamp's regression test as much as the filter's.
+    let t = api.things.create({ label: "T-1", amount: 5 })
+    let read = api.things.getById(t)
+    expect(read.label).toBe("T-1")
+    let listed = api.things.all()
+    expect(listed.length).toBe(1)
+    // The DECLARED find — the site where the floor term has to be AND-ed into
+    // the author's own `where this.label == l` rather than replacing it.
+    let found = api.main.listThingsByLabel("T-1")
+    expect(found.items.length).toBe(1)
+    let other = api.main.listThingsByLabel("T-absent")
+    expect(other.items.length).toBe(0)
+    // Mutations load through the read filter first, so an ADMITTED row writes —
+    // and the update must not lose the stamp (the doc is rewritten whole).
+    api.things.update(t, { label: "T-2", amount: 5 })
+    let updated = api.things.getById(t)
+    expect(updated.label).toBe("T-2")
+    api.things.destroy(t)
+    expect(api.things.getById(t)).toThrow(404)
+
+    // ── `deny` on the sibling document aggregate ─────────────────────────────
+    // The create still succeeds: a create loads nothing, so no read filter
+    // applies to it — the row is really in the table, which is what makes every
+    // empty read below a statement about the FILTER rather than about the data.
+    let n = api.notes.create({ body: "N-1" })
+    expect(api.notes.getById(n)).toThrow(404)
+    let notes = api.notes.all()
+    expect(notes.length).toBe(0)
+    expect(api.notes.update(n, { body: "N-2" })).toThrow(404)
+    expect(api.notes.destroy(n)).toThrow(404)
+
+    // NO `api.orgs.*` calls: `Org` is this system's TENANT REGISTRY, so
+    // enrichment appends the self-scope filter `this.id == currentUser.tenantId`
+    // to every read and the principal's claim is not a row id.  Its five routes
+    // are pinned `R.tenantRegistryRow` in test/ir/api-caller-census-pins.ts.
+  }
+}
+// loom-test-source: test/fixtures/corpus/policy-document.ddd

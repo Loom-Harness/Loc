@@ -96,6 +96,35 @@ system FindBypass {
         }
       }
 
+      // A bypass that names ONE of two capabilities: `softDeletable` goes,
+      // `tenantOwned` stays.  Unlike `ignoring tenantOwned` above (invisible in
+      // a one-tenant run), this one is observable: a soft-deleted row comes back.
+      queryHandler GetOrderIncludingDeleted(c: string): Order {
+        if let x = Orders.find(ByCode(c)) ignoring softDeletable {
+          return x
+        } else {
+          notFound "not_found"
+        }
+      }
+      // The LIST read's bypass runs its own retrieval, so it is a separate
+      // emission site from the single-row `find` above.
+      queryHandler ListOrdersIncludingDeleted(c: string): Order[] {
+        let xs = Orders.all(ByCode(c)) ignoring softDeletable
+        return xs
+      }
+      // A query-time projection's `ignoring` rides its synthesised source read;
+      // its twin with no `ignoring` keeps the capability filter.
+      projection OrderCodesIncludingDeleted {
+        code: string
+        from Order as o ignoring softDeletable
+        select code = o.code
+      }
+      projection LiveOrderCodes {
+        code: string
+        from Order as o
+        select code = o.code
+      }
+
       repository Notes for Note
       criterion NoteBody(b: string) of Note = this.body == b
       // The same two bypasses over the document shape.
@@ -126,6 +155,8 @@ system FindBypass {
   api OrdersApi with scaffoldGetApi(of: Scoped) from Sales {
     route GET "/orders/any_tenant" -> Orders.GetOrderByAnyTenant
     route GET "/orders/unfiltered" -> Orders.GetOrderByUnfiltered
+    route GET "/orders/including_deleted" -> Orders.GetOrderIncludingDeleted
+    route GET "/orders/list_including_deleted" -> Orders.ListOrdersIncludingDeleted
     route GET "/notes/any_tenant" -> Orders.GetNoteByAnyTenant
     route GET "/notes/unfiltered" -> Orders.GetNoteByUnfiltered
   }
@@ -149,6 +180,7 @@ system FindBypass {
     expect(api.orders.getOrderByUnfiltered("O-1").code).toBe("O-1")
     api.orders.update(o, { code: "O-2", total: "6.00" })
     expect(api.orders.getById(o).code).toBe("O-2")
+    expect(api.liveOrderCodes.list().length).toBe(1)
 
     api.orders.softDelete(o)
     expect(api.orders.getOrderByScoped({ c: "O-2" })).toThrow(404)
@@ -160,6 +192,13 @@ system FindBypass {
     expect(api.orders.getById(o)).toThrow(404)
     expect(api.orders.all().items.length).toBe(0)
     expect(api.orders.restore(o)).toThrow(404)
+    // `ignoring softDeletable` alone brings the soft-deleted row back, on the
+    // single-row read, the list read and the projection; the projection with
+    // no `ignoring` does not see it.
+    expect(api.orders.getOrderIncludingDeleted("O-2").code).toBe("O-2")
+    expect(api.orders.listOrdersIncludingDeleted("O-2").length).toBe(1)
+    expect(api.orderCodesIncludingDeleted.list().length).toBe(1)
+    expect(api.liveOrderCodes.list().length).toBe(0)
 
     // Several rows match a widened first-match read; it answers the first in
     // id order, the same row the clause-less read answers.  Ids are created in

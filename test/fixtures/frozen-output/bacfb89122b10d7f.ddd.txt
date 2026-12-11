@@ -1,0 +1,33 @@
+
+system C7 {
+  subdomain S {
+    context Ord {
+      aggregate Order {
+        code: string
+        quantity: int = 0
+        destroy {
+          requires Rules.Fee(quantity) == 0
+        }
+        operation touch() requires Rules.Fee(quantity) == 0 {
+          quantity := quantity + 1
+        }
+      }
+      repository Orders for Order { }
+      domainService Rules {
+        operation Fee(q: int): int {
+          return q
+        }
+      }
+    }
+  }
+  api OrdApi from S
+  storage primary { type: postgres }
+  resource ordState { for: Ord, kind: state, use: primary }
+  deployable d {
+    platform: dotnet
+    contexts: [Ord]
+    dataSources: [ordState]
+    serves: OrdApi
+    port: 4000
+  }
+}

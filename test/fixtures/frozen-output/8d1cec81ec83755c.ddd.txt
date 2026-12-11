@@ -1,0 +1,37 @@
+
+  system Smoke {
+    api SalesApi from Sales
+    subdomain Sales {
+      context Orders {
+        aggregate Order with crudish {
+          customerId: string
+          operation addNote(reason: string) { }
+        }
+        repository Orders for Order { }
+      }
+    }
+    ui WebApp {
+      framework: angular
+      api Sales: SalesApi
+      page OrderEdit {
+        route: "/orders/:id/edit"
+        body: QueryView { of: Sales.Order.byId(id), single: true, data: o => Stack { OperationForm { o.addNote } } }
+      }
+    }
+    storage primary { type: postgres }
+    resource ordersState { for: Orders, kind: state, use: primary }
+    deployable api {
+      platform: node
+      contexts: [Orders]
+      dataSources: [ordersState]
+      serves: SalesApi
+      port: 8080
+    }
+    deployable web {
+      platform: web
+      design: angularMaterial
+      targets: api
+      ui: WebApp { Sales: api }
+      port: 3004
+    }
+  }

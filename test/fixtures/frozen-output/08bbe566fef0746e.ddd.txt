@@ -1,0 +1,28 @@
+
+system Library {
+  subdomain Core {
+    context Projects {
+      aggregate Project with crudish {
+        name: string
+        derived display: string = name
+      }
+      repository Projects for Project { }
+
+      aggregate Task with crudish {
+        title: string
+        done: bool
+        project: Project id
+        operation complete() when !done { done := true }
+        operation reopen() { done := false }
+      }
+      repository Tasks for Task { }
+    }
+  }
+  ui WebApp with scaffold(subdomains: [Core]) { }
+  storage primary { type: postgres }
+  resource appState { for: Projects, kind: state, use: primary }
+  deployable app {
+    platform: elixir, contexts: [Projects], dataSources: [appState],
+    ui: WebApp, port: 4000, design: coreComponents
+  }
+}

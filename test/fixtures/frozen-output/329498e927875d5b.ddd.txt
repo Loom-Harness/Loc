@@ -1,0 +1,30 @@
+
+system Shop {
+  subdomain S {
+    context Sales {
+      aggregate Order with crudish { status: string }
+      repository Orders for Order { }
+    }
+  }
+  api SalesApi from S
+  storage pg { type: postgres }
+  resource st { for: Sales, kind: state, use: pg }
+  ui Web {
+    framework: phoenixLiveView
+    api Sales: SalesApi
+    page Home {
+      route: "/"
+      state { s: string = "hi"  n: int = 1  d: decimal = 1.5 }
+      body: Text(d.floor())
+    }
+  }
+  deployable app {
+    platform: elixir
+    design: coreComponents
+    contexts: [Sales]
+    dataSources: [st]
+    serves: SalesApi
+    ui: Web { Sales: app }
+    port: 4000
+  }
+}

@@ -1,0 +1,26 @@
+
+system Shop {
+  subdomain Sales { context Orders {
+    aggregate Product { name: string  price: money }
+    repository Products for Product { } } }
+  api ShopApi from Sales
+  storage pg { type: postgres }
+  resource ordersState { for: Orders, kind: state, use: pg }
+  ui App {
+    framework: flutter
+    api Shop: ShopApi
+    page List {
+      route: "/products"
+      derived viaId: string = id
+      body: Stack {
+        QueryView { of: Shop.Product.all,
+          loading: Text { "…" }, error: Text { "e" }, empty: Text { "none" },
+          data: rows => Table(Column("Name", p => p.name), Column("Extra", p => Text { viaId }), rows: rows) },
+        Tabs { Tab { "One", Text { viaId } } },
+        Card { Text { viaId } }
+      }
+    }
+  }
+  deployable api { platform: node contexts: [Orders] dataSources: [ordersState] serves: ShopApi port: 3000 }
+  deployable app { platform: flutter targets: api ui: App { Shop: api } port: 3006 }
+}

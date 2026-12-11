@@ -1,0 +1,33 @@
+
+system Sys {
+  capability softDeletable { isDeleted: bool  filter this.isDeleted == false }
+  subdomain Sales {
+    context Docs {
+      aggregate Doc with softDeletable {
+        subject: string
+        total: int
+        filter this.total > 0
+      }
+      repository Docs for Doc
+      
+      criterion AllRows of Doc = this.subject != ""
+      queryHandler GetAllRows(): Doc {
+        if let d = Docs.find(AllRows) ignoring * {
+          return d
+        } else {
+          notFound
+        }
+      }
+    }
+  }
+  api DocsApi from Sales
+  storage primary { type: postgres }
+  resource docsState { for: Docs, kind: state, use: primary }
+  deployable api {
+    platform: python
+    contexts: [Docs]
+    dataSources: [docsState]
+    serves: DocsApi
+    port: 8081
+  }
+}

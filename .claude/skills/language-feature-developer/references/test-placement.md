@@ -18,6 +18,15 @@ nothing boots. Say in the test which of these it is.
 `test/system/string-tier-ratchet.test.ts` caps that tier, and raising a
 ceiling needs a PR-body reason for why the claim can't be a fixture.
 
+**Frozen targets take no new string-tier test at all.** A frozen target's
+directory (`dotnet/`, `java/`, `python/`, `elixir/`, `elixir-vanilla/`,
+`feliz/`, `flutter/`, `angular/`, `vue/`, `svelte/`) is held at its exact
+count, and its output is locked byte-for-byte by
+`test/system/frozen-output-lock-<k>.test.ts`. A feature that must not change
+frozen output needs no per-target pin there — the lock already fails if it
+does. Deleting a copy the lock or a fixture now carries is welcome; lower the
+ceiling in the same change.
+
 Two axes decide the tier: **structural vs behavioral**, and **docker-free
 (in-process: PGlite, `app.fetch`, headless Chromium) vs docker (cross-backend
 over real Postgres, nightly)**.
@@ -35,11 +44,11 @@ over real Postgres, nightly)**.
 | `test/ir/` | lower → enrich → IR-validate (the bulk) | `access.test.ts` |
 | `test/ir/wire/` | `wireShape` / DTO contract (snapshot) | `create-input-contract.test.ts` |
 | `test/generator/hono/`, `typescript/` | node/TS emit (string-match) | `error-status-tiers.test.ts` |
-| `test/generator/dotnet/` | .NET emit | `aggregate-test-currentuser.test.ts` |
-| `test/generator/elixir/`, `elixir-vanilla/` | Phoenix vanilla Ecto + HEEx | `vanilla-audit.test.ts` |
-| `test/generator/python/` | FastAPI/SQLAlchemy emit | `python-aggregate.test.ts` |
-| `test/generator/java/` | Spring Boot/JPA emit | `generator-java-api.test.ts` |
-| `test/generator/react/`, `vue/`, `svelte/`, `angular/`, `feliz/` | frontend emit | `auth-ui-emit.test.ts` |
+| `test/generator/dotnet/` | .NET emit (frozen: no new string tests) | `aggregate-test-currentuser.test.ts` |
+| `test/generator/elixir/`, `elixir-vanilla/` | Phoenix vanilla Ecto + HEEx (frozen) | `vanilla-audit.test.ts` |
+| `test/generator/python/` | FastAPI/SQLAlchemy emit (frozen) | `python-aggregate.test.ts` |
+| `test/generator/java/` | Spring Boot/JPA emit (frozen) | `generator-java-api.test.ts` |
+| `test/generator/react/`, `vue/`, `svelte/`, `angular/`, `feliz/` | frontend emit (all but `react/` frozen) | `auth-ui-emit.test.ts` |
 | `test/generator/_walker/`, `_packs/` | shared `walkBody` / design-pack dispatch | `builder-page-live-sync.test.ts` |
 | `test/platform/` | registry, `PlatformSurface`, **layering invariants** | `pipeline-layering.test.ts` |
 | `test/system/` | multi-deployable compose, `.loom/` artifacts, migrations | `acme-explicit-architecture.test.ts` |

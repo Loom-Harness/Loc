@@ -2,6 +2,13 @@
   "//": "elixir's document create demands the defaulted `isDeleted` (#4224); its leg boots the case as a tracked expected failure until that lands.",
   "title": "repository `find … ignoring <Cap>` / `ignoring *` — the capability-filter bypass on the ROW-shaped read path, crossed with a principal (`tenantOwned`) and a non-principal (`softDeletable`) filter, on a relational AND a `shape: document` aggregate",
   "doc": "tenancy",
+  "apiCaller": {
+    "//": "The two query-time projections the bypass case reads (`ignoring softDeletable` and its unfiltered twin) are projection reads, a not-yet-lifted route class (`apiSurfaceCoverage.notLifted`), so they map to no derived operation.",
+    "unattributed": [
+      "api.liveOrderCodes.list (no such aggregate)",
+      "api.orderCodesIncludingDeleted.list (no such aggregate)"
+    ]
+  },
   "backends": [
     "node",
     "dotnet",
@@ -17,6 +24,8 @@
     "find GET /api/orders": "sharedTenancyIdentity",
     "explicitHandler GET /api/orders/any_tenant": "sharedTenancyIdentity",
     "explicitHandler GET /api/orders/unfiltered": "sharedTenancyIdentity",
+    "explicitHandler GET /api/orders/including_deleted": "sharedTenancyIdentity",
+    "explicitHandler GET /api/orders/list_including_deleted": "sharedTenancyIdentity",
     "explicitHandler GET /api/notes/any_tenant": "sharedTenancyIdentity",
     "explicitHandler GET /api/notes/unfiltered": "sharedTenancyIdentity",
     "find GET /api/organizations": "sharedTenancyIdentity",

@@ -1,0 +1,23 @@
+
+system Fl {
+  subdomain S { context C {
+    aggregate Thing with crudish { name: string }
+    repository Things for Thing { }
+  } }
+  ui App {
+    framework: flutter
+    page ThingList { route: "/things" body: Stack {
+      QueryView { of: Thing.all, data: rows => Table {
+        Column { "Id", r => IdLink { r.id, of: Thing } }, rows: rows
+      } }
+    } }
+    page ThingNew { route: "/things/new" body: Stack { CreateForm { of: Thing } } }
+    page ThingDetail { route: "/things/:id" body: Stack {
+      QueryView { of: Thing.byId(id), single: true, data: t => Text { t.name } }
+    } }
+  }
+  storage db { type: postgres }
+  resource st { for: C, kind: state, use: db }
+  deployable api { platform: node contexts: [C] dataSources: [st] port: 3000 }
+  deployable web { platform: flutter targets: api ui: App port: 3001 }
+}

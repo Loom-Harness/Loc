@@ -1,0 +1,24 @@
+
+system Storefront {
+  user { id: string  role: string  permissions: string[] }
+  api ShopApi from Catalog
+  subdomain Catalog {
+    context Cat {
+      aggregate Product { name: string  price: money }
+      repository Products for Product { }
+    }
+  }
+  storage db { type: postgres }
+  resource catState { for: Cat, kind: state, use: db }
+  ui WebApp {
+    api Shop: ShopApi
+    page Home { route: "/"  body: Heading { "Home", level: 1 } }
+    page Ops {
+      route: "/ops"
+      requires currentUser.permissions.contains("ops") && currentUser.role != "guest"
+      body: Heading { "Ops", level: 1 }
+    }
+  }
+  deployable api { platform: node contexts: [Cat] dataSources: [catState] serves: ShopApi port: 3000 auth: required }
+  deployable web { platform: feliz design: corporate targets: api ui: WebApp { Shop: api } port: 3005 auth: ui }
+}

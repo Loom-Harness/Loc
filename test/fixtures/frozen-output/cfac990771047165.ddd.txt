@@ -1,0 +1,40 @@
+system Fixture {
+  subdomain Fixture {
+
+  context Billing {
+    aggregate Invoice {
+      amount: money
+      budget: money
+      rate: decimal
+      qty: int
+      big: long
+      derived roundedAmount: money = amount.round(2)
+      derived wholeAmount: money = amount.round()
+      derived absQty: int = qty.abs()
+      derived minAmount: money = amount.min(budget)
+      derived flooredRate: decimal = rate.floor()
+      derived ceiledRate: decimal = rate.ceil()
+      operation reprice(delta: money) {
+        amount := amount.max(delta).round(2)
+      }
+    }
+    repository Invoices for Invoice
+    criterion InvoicesPricierThan(q: money) of Invoice = this.amount.round(2) > q
+    criterion InvoicesWholeAbove(q: money) of Invoice = this.amount.round() > q
+    criterion InvoicesByAbsQty(n: int) of Invoice = this.qty.abs() > n
+    criterion InvoicesCappedAt(q: money) of Invoice = this.amount.min(q) == q
+    criterion InvoicesByMaxBig(l: long) of Invoice = this.big.max(l) == l
+    criterion InvoicesByRateBand(r: decimal) of Invoice = this.rate.floor() <= r && this.rate.ceil() >= r
+  }
+
+  }
+  api FixtureApi from Fixture
+  storage pg { type: postgres }
+  resource BillingState { for: Billing, kind: state, use: pg }
+  deployable app {
+    platform: dotnet
+    contexts: [Billing]
+    dataSources: [BillingState]
+    serves: FixtureApi
+  }
+}

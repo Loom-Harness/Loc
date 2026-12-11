@@ -1,0 +1,28 @@
+system Fixture {
+  subdomain Fixture {
+
+  context Sales {
+    aggregate Customer { active: bool  region: string  name: string  unique (name) }
+    criterion InRegion(rgn: string) of Customer = region == rgn
+    repository Customers for Customer
+    queryHandler firstInRegion(rgn: string): Customer? {
+      let c = Customers.find(InRegion(rgn))
+      return c
+    }
+    queryHandler byName(name: string): Customer? {
+      let c = Customers.findBy(name: name)
+      return c
+    }
+  }
+
+  }
+  api FixtureApi from Fixture
+  storage pg { type: postgres }
+  resource SalesState { for: Sales, kind: state, use: pg }
+  deployable app {
+    platform: dotnet
+    contexts: [Sales]
+    dataSources: [SalesState]
+    serves: FixtureApi
+  }
+}

@@ -1,0 +1,46 @@
+
+  system S {
+    subdomain Core {
+      context Catalog {
+        error ProjectNotFound { resource: string }
+
+        criterion ActiveNamed(needle: string) of Project = this.active == true && this.name == needle
+
+        aggregate Project with crudish {
+          entity Step { label: string }
+          name: string
+          description: string?
+          active: bool
+          parent: Project id?
+          createdAt: datetime
+          contains steps: Step[]
+          operation reserve(): Project or ProjectNotFound {
+            return ProjectNotFound { resource: name }
+          }
+          operation addTag(t: string) {
+            precondition t.length > 0
+          }
+        }
+
+        repository Projects for Project
+
+        workflow touchActive {
+          create(needle: string) {
+              if let p = Projects.find(ActiveNamed(needle)) {
+                  p.addTag("found")
+              } else {
+                  precondition needle.length > 0
+              }
+          }
+        }
+
+        seed default {
+          Project { name: "Alpha", active: true, createdAt: "2024-01-01T00:00:00Z" }
+        }
+      }
+    }
+    api A from Core
+    storage pg { type: postgres }
+    resource catalogState { for: Catalog, kind: state, use: pg }
+    deployable svc { platform: dotnet  contexts: [Catalog]  dataSources: [catalogState]  serves: A  port: 8080 }
+  }

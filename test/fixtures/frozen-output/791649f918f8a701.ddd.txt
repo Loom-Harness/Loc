@@ -1,0 +1,44 @@
+
+system Shop {
+  user { role: string }
+  subdomain Sales {
+    context Orders {
+      aggregate Order {
+        code: string
+        derived display: string = code
+      }
+      repository Orders for Order
+      
+    }
+  }
+  api SalesApi from Sales
+  storage pg { type: postgres }
+  resource ordersState { for: Orders, kind: state, use: pg }
+  // enforcement: opt — the ungated case is the subject below, and under the
+  // denyByDefault default an ungated list read refuses the build (M-T3.19).
+  auth { enforcement: opt oidc { issuer: "https://issuer.example", clientId: "web" } }
+  ui WebApp {
+    api Sales: SalesApi
+    page OrderList {
+      route: "/orders"
+      title: "Orders"
+      body: Stack {
+        QueryView {
+          of: Sales.Order.all,
+          empty: Text { "none" },
+          data: rows => Table { rows: rows, Column { "Display", o => o.display } }
+        }
+      }
+    }
+  }
+  deployable d {
+    platform: elixir
+    design: coreComponents
+    contexts: [Orders]
+    dataSources: [ordersState]
+    serves: SalesApi
+    ui: WebApp { Sales: d }
+    port: 4000
+    auth: required
+  }
+}

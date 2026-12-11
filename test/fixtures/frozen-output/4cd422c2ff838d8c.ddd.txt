@@ -1,0 +1,47 @@
+// A route answers `201 { "id": … }` when its api declares `httpStatus <Record>
+// -> 201` for the command record it sends and its handler's result is an
+// aggregate id.  `scaffoldApi` writes that line for each create it routes; a
+// hand-written route declares it by hand.  Each id reads back through the
+// derived `GET /orders/{id}`.
+system CreateHandlerAnswersCreated {
+  subdomain Shop {
+    context Sales with scaffoldHandlers {
+      aggregate Order {
+        code: string
+        create(code: string) { }
+      }
+      repository Orders for Order { }
+
+      command Register { code: string }
+      commandHandler RegisterHandler(cmd: Register): Order id {
+        let o = Order.create(code: cmd.code)
+        return o.id
+      }
+    }
+  }
+
+  api ShopApi with scaffoldApi(of: Shop) {
+    httpStatus Register -> 201
+    route POST "/register" send Sales.Register
+  }
+  storage primary { type: postgres }
+  resource salesState { for: Sales, kind: state, use: primary }
+  deployable d {
+    platform: dotnet { persistence: efcore }
+    contexts: [Sales]
+    dataSources: [salesState]
+    serves: ShopApi
+    port: 4000
+  }
+
+  test e2e "a creating handler answers 201 with the new id" against d {
+    let scaffolded = api.sales.createOrder({ code: "S-1" })
+    expect(api.orders.getById(scaffolded).code).toBe("S-1")
+
+    let written = api.sales.registerHandler({ code: "W-1" })
+    expect(api.orders.getById(written).code).toBe("W-1")
+
+    expect(api.orders.all().items.length).toBe(2)
+  }
+}
+// loom-test-source: test/fixtures/corpus/create-handler-answers-created.ddd

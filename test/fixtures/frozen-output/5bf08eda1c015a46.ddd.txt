@@ -1,0 +1,77 @@
+
+system Collide {
+  subdomain O {
+    context O {
+      aggregate Order {
+        status: string
+        qty: int
+        create(status: string, qty: int) {
+          status := status
+          qty := qty
+        }
+        operation bump(n: int) {
+          qty := qty + n
+        }
+      }
+      repository Orders for Order { }
+      event OrderBumped { order: Order id, state: string }
+      event Ping { order: Order id, amount: int }
+      event Pong { order: Order id, amount: int }
+      event Done { order: Order id, amount: int }
+      channel L { carries: [OrderBumped, Ping, Pong, Done]  delivery: broadcast  retention: ephemeral }
+
+      workflow Tally eventSourced {
+        orderId: Order id
+        total: int
+        create(state: Ping) by state.order { emit Pong { order: state.order, amount: state.amount } }
+        on(jdbc: Ping) by jdbc.order {
+          precondition total >= 0
+          emit Pong { order: jdbc.order, amount: total + jdbc.amount }
+        }
+        apply(p: Pong) { total := total + p.amount }
+      }
+
+      workflow Echo eventSourced {
+        orderId: Order id
+        total: int
+        create(events: Pong) by events.order {
+          precondition total >= 0
+          emit Done { order: events.order, amount: events.amount }
+        }
+        apply(d: Done) { total := total + d.amount }
+      }
+
+      workflow Fulfil {
+        orderId: Order id
+        note: string
+        create(orderId: Order id, request: string, state: string, ordersRepository: int) {
+          let o = Orders.get(orderId)
+          o.bump(ordersRepository)
+          note := request + state
+        }
+        on(state: OrderBumped) by state.order {
+          note := state.state
+        }
+      }
+
+      commandHandler Bump(orderId: Order id, ordersRepository: int): Order id {
+        let o = Orders.get(orderId)
+        o.bump(ordersRepository)
+        return o.id
+      }
+
+      workflow Place {
+        create(request: int, ordersRepository: int, state: string) {
+          precondition request > 0
+          let o = Order.create(status: state, qty: request + ordersRepository)
+        }
+      }
+    }
+  }
+  api A from O {
+    route POST "/orders/{orderId}/bumps" -> O.Bump
+  }
+  storage pg { type: postgres }
+  resource oState { for: O, kind: state, use: pg }
+  deployable d { platform: java  contexts: [O]  serves: A  dataSources: [oState]  port: 8080 }
+}

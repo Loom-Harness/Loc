@@ -1,0 +1,68 @@
+
+system Shop {
+  subdomain Core {
+    context Catalog {
+      aggregate Product with crudish {
+        qty: int
+        rate: decimal
+        amount: money
+        derived absQty: int = qty.abs()
+        derived qtyFloor: int = qty.max(0)
+        derived qtyCap: int = qty.min(100)
+        derived absAmount: money = amount.abs()
+        derived rateRounded: decimal = rate.round(2)
+        derived rateWhole: decimal = rate.round()
+        derived amountDown: money = amount.floor()
+        derived rateUp: decimal = rate.ceil()
+        derived amountLo: money = amount.min(amount)
+      }
+      repository Products for Product { }
+      criterion ProductsByRoundedRate(q: decimal) of Product = this.rate.round(2) == q
+      queryHandler ListProductsByRoundedRate(q: decimal): Product[] {
+        let r = Products.all(ProductsByRoundedRate(q))
+        return r
+      }
+      criterion ProductsByWholeRate(q: decimal) of Product = this.rate.round() == q
+      queryHandler ListProductsByWholeRate(q: decimal): Product[] {
+        let r = Products.all(ProductsByWholeRate(q))
+        return r
+      }
+      criterion ProductsByAbsQty(q: int) of Product = this.qty.abs() == q
+      queryHandler ListProductsByAbsQty(q: int): Product[] {
+        let r = Products.all(ProductsByAbsQty(q))
+        return r
+      }
+      criterion ProductsByMinCap(cap: money) of Product = this.amount.min(cap) == cap
+      queryHandler ListProductsByMinCap(cap: money): Product[] {
+        let r = Products.all(ProductsByMinCap(cap))
+        return r
+      }
+      criterion ProductsByMaxQty(q: int) of Product = this.qty.max(q) == q
+      queryHandler ListProductsByMaxQty(q: int): Product[] {
+        let r = Products.all(ProductsByMaxQty(q))
+        return r
+      }
+      criterion ProductsByFloorAmount(q: money) of Product = this.amount.floor() == q
+      queryHandler ListProductsByFloorAmount(q: money): Product[] {
+        let r = Products.all(ProductsByFloorAmount(q))
+        return r
+      }
+      criterion ProductsByCeilRate(q: decimal) of Product = this.rate.ceil() == q
+      queryHandler ListProductsByCeilRate(q: decimal): Product[] {
+        let r = Products.all(ProductsByCeilRate(q))
+        return r
+      }
+    }
+  }
+  api CatalogApi from Core
+  storage pg { type: postgres }
+  resource st { for: Catalog, kind: state, use: pg }
+  deployable api {
+    platform: elixir
+    design: coreComponents
+    contexts: [Catalog]
+    dataSources: [st]
+    serves: CatalogApi
+    port: 4000
+  }
+}

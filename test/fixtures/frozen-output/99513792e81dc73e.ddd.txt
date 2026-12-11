@@ -1,0 +1,21 @@
+
+system Shop {
+  subdomain Sales {
+    context Catalog {
+      valueobject Quantity { value: int  invariant value > 0 }
+      valueobject Sku { code: string  invariant code.length >= 3  invariant code.length <= 12 }
+      valueobject Extent { lo: int  hi: int  invariant loBelowHi: lo < hi }
+      aggregate Item with crudish {
+        name: string
+        qty: Quantity
+        sku: Sku
+        span: Extent
+      }
+      repository Items for Item { }
+    }
+  }
+  api CatalogApi from Sales
+  storage pg { type: postgres }
+  resource shopState { for: Catalog, kind: state, use: pg }
+  deployable d { platform: dotnet, contexts: [Catalog], dataSources: [shopState], port: 4000, serves: CatalogApi }
+}

@@ -1,0 +1,52 @@
+// Value-object array (`Money[]`) stored inline (no child table).
+system Billing {
+  subdomain Sales {
+    context Invoicing {
+      aggregate Invoice with crudish {
+        reference: string
+        lineItems: Money[]
+        surcharges: Money[]?
+      }
+      repository Invoices for Invoice { }
+    }
+  }
+  api InvoicingApi from Sales
+  storage primary { type: postgres }
+  resource invoicingState { for: Invoicing, kind: state, use: primary }
+  deployable d {
+    platform: python
+    contexts: [Invoicing]
+    dataSources: [invoicingState]
+    serves: InvoicingApi
+    port: 4000
+  }
+
+  test e2e "value-object array survives round-trip" against d {
+    let inv = api.invoices.create({ reference: "INV-1", lineItems: [{ amount: money("9.99"), currency: "USD" }, { amount: money("5.00"), currency: "USD" }] })
+    let read = api.invoices.getById(inv)
+    expect(read.reference).toBe("INV-1")
+    expect(read.lineItems.length).toBe(2)
+    // The canonical `update` REPLACES the inline value collections wholesale
+    // (both `Money[]` fields are update params).  Shrinking `lineItems` 2 → 1
+    // and populating the previously-unset optional `surcharges` in one call is
+    // the write-side half of this fixture: a backend that appends instead of
+    // replacing reads back 3, and one that ignores the optional reads back
+    // null/[].
+    api.invoices.update(inv, { reference: "INV-2", lineItems: [{ amount: money("7.25"), currency: "USD" }], surcharges: [{ amount: money("1.00"), currency: "USD" }] })
+    let updated = api.invoices.getById(inv)
+    expect(updated.reference).toBe("INV-2")
+    expect(updated.lineItems.length).toBe(1)
+    expect(updated.surcharges.length).toBe(1)
+    // The inline value-object array over the ROOT LIST route: findAll loads
+    // value collections through a separate bulk path from `getById`, so the
+    // list read is where a dropped/duplicated `Money[]` would show.
+    let listed = api.invoices.all()
+    expect(listed.items.length).toBe(1)
+    expect(listed.total).toBe(1)
+    // Canonical DELETE — the child value rows go with the parent.
+    api.invoices.destroy(inv)
+    let empty = api.invoices.all()
+    expect(empty.items.length).toBe(0)
+  }
+}
+// loom-test-source: test/fixtures/corpus/value-collections.ddd

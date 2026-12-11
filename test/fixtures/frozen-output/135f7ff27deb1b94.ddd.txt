@@ -1,0 +1,24 @@
+
+system P {
+  subdomain S { context C { } }
+  ui WebApp {
+    store Cart {
+      state { lines: string[]  count: int = 0 }
+      action add(sku: string) { lines += sku  count += 1 }
+      action clear() { lines := [ ]  count := 0 }
+    }
+    page Home {
+      route: "/"
+      action addOne() { Cart.add("SKU-1") }
+      action discard() { Cart.clear() }
+      body: Stack {
+        Heading { "Cart", level: 1 },
+        Text { `Items: {Cart.count}` },
+        For { each: Cart.lines, line => Card { line } },
+        Button { "Add", onClick: addOne }
+      }
+    }
+  }
+  deployable api { platform: node contexts: [C] port: 3000 }
+  deployable web { platform: feliz design: corporate targets: api ui: WebApp port: 3005 }
+}

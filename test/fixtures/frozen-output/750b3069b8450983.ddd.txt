@@ -1,0 +1,28 @@
+
+system Shop {
+  subdomain Sales {
+    context Catalog {
+      aggregate Product {
+        name: string
+        derived slug: string = name.trim().toLower()
+      }
+      criterion NamedCi(q: string) of Product = name.toLower() == q
+      repository Products for Product { }
+      criterion ProductsByNameCi(q: string) of Product = this.name.toLower() == q
+      queryHandler ListByNameCi(q: string): Product paged {
+        let r = Products.all(ProductsByNameCi(q))
+        return r
+      }
+    }
+  }
+  api CatalogApi from Sales
+  storage primary { type: postgres }
+  resource catalogState { for: Catalog, kind: state, use: primary }
+  deployable shopApi {
+    platform: java
+    contexts: [Catalog]
+    dataSources: [catalogState]
+    serves: CatalogApi
+    port: 8081
+  }
+}

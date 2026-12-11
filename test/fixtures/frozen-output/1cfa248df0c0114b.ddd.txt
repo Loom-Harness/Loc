@@ -1,0 +1,46 @@
+
+system Acme {
+  subdomain Sales {
+    context Orders {
+      aggregate Order with crudish {
+        customerId: string
+        status: string
+        operation place() {
+          precondition status == "Draft"
+          status := "Placed"
+          emit OrderPlaced { order: id, at: now() }
+        }
+      }
+      repository Orders for Order {}
+      published event OrderPlaced { order: Order id, at: datetime }
+      channel Lifecycle {
+        carries: OrderPlaced
+        delivery: broadcast
+        retention: log
+        key: order
+      }
+    }
+  }
+  subdomain Fulfilment {
+    context Shipping {
+      aggregate Shipment with crudish {
+        orderRef: Orders.Order id
+        status: string
+      }
+      repository Shipments for Shipment {}
+      workflow Fulfil {
+        orderId: Orders.Order id
+        create(p: Orders.OrderPlaced) by p.order {
+          let s = Shipment.create(orderRef: p.order, status: "Pending")
+        }
+      }
+    }
+  }
+  storage primary { type: postgres }
+  storage bus { type: kafka }
+  resource ordersState { for: Orders, kind: state, use: primary }
+  resource shippingState { for: Shipping, kind: state, use: primary }
+  channelSource lifecycleBus { for: Lifecycle, use: bus }
+  deployable salesApi { platform: java contexts: [Orders] dataSources: [ordersState] channels: [lifecycleBus] port: 3000 }
+  deployable shipApi  { platform: java contexts: [Shipping] dataSources: [shippingState] channels: [lifecycleBus] port: 3001 }
+}

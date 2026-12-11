@@ -1,0 +1,28 @@
+
+system O {
+  subdomain S {
+    context C {
+      enum Kind { A, B }
+      valueobject Meta { kind: Kind  label: string  maybe: Kind?  due: date  ok: bool }
+      aggregate Req with crudish { note: string  meta: Meta }
+      criterion OfKind(k: Kind) of Req = this.meta.kind == k
+      criterion OfKindLit of Req = this.meta.kind == Kind.A
+      criterion NotKind(k: Kind) of Req = this.meta.kind != k
+      criterion MaybeKind(k: Kind) of Req = this.meta.maybe == k
+      criterion DueBy(d: date) of Req = this.meta.due <= d
+      criterion IsOk of Req = this.meta.ok
+      repository Reqs for Req
+      queryHandler C1(k: Kind): int { let m = Reqs.all(OfKind(k)) return m.count }
+      queryHandler C2(): int { let m = Reqs.all(OfKindLit) return m.count }
+      queryHandler C3(k: Kind): int { let m = Reqs.all(NotKind(k)) return m.count }
+      queryHandler C4(k: Kind): int { let m = Reqs.all(MaybeKind(k)) return m.count }
+      queryHandler C5(d: date): int { let m = Reqs.all(DueBy(d)) return m.count }
+      queryHandler C6(): int { let m = Reqs.all(IsOk) return m.count }
+      queryHandler First(k: Kind): string { let r = Reqs.find(OfKind(k))  return r != null ? r.note : "none" }
+    }
+  }
+  api A from S
+  storage pg { type: postgres }
+  resource st { for: C, kind: state, use: pg }
+  deployable d { platform: dotnet { persistence: dapper } contexts: [C] dataSources: [st] serves: A port: 4000 }
+}

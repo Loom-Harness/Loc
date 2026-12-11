@@ -1,0 +1,57 @@
+
+system Repro {
+  subdomain Sales {
+    context Shop {
+      aggregate Item with crudish {
+        name: string
+        tags: string[]
+        derived tagCount: int = tags.count()
+        contains parts: Part[]
+        entity Part { sku: string  qty: int }
+        derived partCount: int = parts.count()
+        invariant tags.count() <= 20
+        operation retag(ts: string[]) {
+          precondition ts.count() < 5
+          tags := ts
+        }
+      }
+      aggregate Property with crudish {
+        title: string
+      }
+      criterion FewTags of Item = this.tags.count() < 10
+      criterion NameIs(n: string) of Item = name == n
+      criterion Tok(cancellationToken: string, bypass: string) of Item = name == cancellationToken || name == bypass
+      retrieval ByToken(cancellationToken: string) of Item { where: NameIs(cancellationToken) }
+      repository Items for Item
+      repository Properties for Property { }
+      domainService Lookup {
+        operation anyTok(a: string): bool {
+          return Items.find(Tok(a, a)) != null
+        }
+      }
+      event ItemNamed { itemRef: Item id, at: datetime }
+      workflow Follow {
+        itemId: Item id
+        create(p: ItemNamed) by p.itemRef {
+          let xs = Items.all(ByToken("a"))
+          for x in xs { }
+          let ys = Items.all(Tok("b", "c")) ignoring *
+          for y in ys { }
+          if let it = Items.find(Tok("d", "e")) { } else { }
+          if let z = Items.find(Tok("f", "g")) ignoring * { } else { }
+          let ns = Items.all(NameIs("x"))
+          for n in ns { }
+        }
+      }
+      test "persists and reads back an item" {
+        let i = Item.create(name: "abc", tags: [])
+        let found = Item.find(i.id)
+        expect(found.name).toBe("abc")
+      }
+    }
+  }
+  api A from Sales
+  storage pg { type: postgres }
+  resource st { for: Shop, kind: state, use: pg }
+  deployable api { platform: dotnet { persistence: dapper }  contexts: [Shop]  dataSources: [st]  serves: A  port: 8080 }
+}

@@ -1,0 +1,21 @@
+
+system PG {
+  subdomain S {
+    context C {
+      enum Grade { A, B }
+      aggregate Widget with crudish {
+        grade: Grade
+      }
+      repository Widgets for Widget { }
+      criterion ByGrade(grade: Grade) of Widget = this.grade == grade
+      queryHandler FirstByGrade(grade: Grade): Widget? {
+        let w = Widgets.find(ByGrade(grade))
+        return w
+      }
+    }
+  }
+  api A from S
+  storage pg { type: postgres }
+  resource st { for: C, kind: state, use: pg }
+  deployable dj { platform: java, contexts: [C], dataSources: [st], serves: A, port: 4000 }
+}

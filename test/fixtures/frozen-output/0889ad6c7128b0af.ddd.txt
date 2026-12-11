@@ -1,0 +1,20 @@
+system S {
+  user { id: string  role: string }
+  auth {
+    enforcement: opt
+    oidc { issuer: env("OIDC_ISSUER") clientId: env("OIDC_CLIENT_ID")
+    audience: "my-api" }
+  }
+  subdomain M { context C {
+    aggregate Doc with crudish { title: string }
+  } }
+  storage primary { type: postgres }
+  resource st { for: C, kind: state, use: primary }
+  deployable api {
+    platform: dotnet
+    contexts: [C]
+    dataSources: [st]
+    port: 3000
+    auth: required
+  }
+}

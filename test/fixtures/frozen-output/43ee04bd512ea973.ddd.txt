@@ -1,0 +1,22 @@
+
+system Mobile {
+  subdomain S { context Shop {
+    aggregate Product { name: string }
+    repository Products for Product {}
+  } }
+  ui App {
+    framework: flutter
+    page Home {
+      route: "/"
+      body: Stack {
+        Grid { Card { "Tile A" }, Text { "Tile B" } },
+        Section { Text { "after" } }
+      }
+    }
+  }
+  api A from S
+  storage db { type: postgres }
+  resource st { for: Shop, kind: state, use: db }
+  deployable api1 { platform: node contexts: [Shop] dataSources: [st] serves: A port: 8081 }
+  deployable app { platform: flutter targets: api1 ui: App port: 3006 }
+}

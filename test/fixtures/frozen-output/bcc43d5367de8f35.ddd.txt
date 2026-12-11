@@ -1,0 +1,162 @@
+// Folded projection — the FULL pure-fold statement vocabulary, not just `:=`.
+//
+// `checkProjections` (src/ir/validate/checks/projection-checks.ts, `foldImpurity`)
+// admits exactly FOUR statement kinds inside a `projection … on(e) { }` body:
+// `assign`, `let`, `add` (`+=`) and `remove` (`-=`).  Ledger row `F2-XB-4` found
+// that only hono rendered all four: .NET / java / elixir filtered the body down
+// to `kind === "assign"` and python delegated the rest to the EVENT-SOURCED
+// applier renderer.  Both shapes fail silently —
+//
+//   - a `let` was DROPPED while its uses survived, so the emitted handler named
+//     an identifier nothing bound (TS2304 / CS0103 / "cannot find symbol" /
+//     NameError / "undefined variable" under `--warnings-as-errors`);
+//   - `+=` / `-=` were dropped outright on three backends, so the column the
+//     model says accumulates was simply never written — no diagnostic, no
+//     compile error, a read model that silently lies;
+//   - python's ES-applier delegation called `.append` on BOTH forms, which an
+//     ES applier can do (its state object constructs every list) but a
+//     projection ROW cannot: every non-key column is NULLABLE, so `tags.append`
+//     is an AttributeError on the first event for a key and `total.append` is
+//     one on an `int` always.
+//
+// This fixture therefore drives every arm that divergence touched, in one fold:
+// a `let` READ BY a later assignment, a scalar `+=` and `-=` over an `int`, a
+// scalar `+=` over `money` (the representation that has no `+` operator on
+// three of five backends — `Decimal.add` / `BigDecimal.add` / `decimal.js`),
+// and a collection `+=` / `-=` over a `string[]` column that starts null.
+//
+// The compile legs catch a dropped `let` (an unbound identifier).  A dropped
+// `+=` compiles and leaves the column null, so the `test e2e` block reads the
+// ACCUMULATED values back off the folded row after each event.
+system FoldStatementsSys {
+  subdomain Ledger {
+    context Ledger {
+      enum BoardStatus { Opened Closed }
+
+      aggregate Account with crudish {
+        owner: string
+        status: string
+        operation openIt() {
+          precondition status == "Draft"
+          status := "Open"
+          emit AccountOpened { accountRef: id, at: now(), amount: 10, fee: 2.50, tag: "opened" }
+        }
+        operation closeIt() {
+          precondition status == "Open"
+          status := "Closed"
+          emit AccountClosed { accountRef: id, at: now(), amount: 4, fee: 1.25, tag: "opened" }
+        }
+      }
+      repository Accounts for Account { }
+
+      event AccountOpened { accountRef: Account id, at: datetime, amount: int, fee: money, tag: string }
+      event AccountClosed { accountRef: Account id, at: datetime, amount: int, fee: money, tag: string }
+
+      channel Lifecycle {
+        carries: [AccountOpened, AccountClosed]
+        delivery: broadcast
+        retention: ephemeral
+      }
+
+      projection AccountBoard keyed by accountRef {
+        accountRef: Account id
+        status: BoardStatus?
+        at: datetime?
+        // Accumulated, never assigned — a backend that drops `+=` leaves these
+        // columns null forever while the model says they count.
+        entries: int
+        charged: money
+        tags: string[]
+        on(e: AccountOpened) {
+          status := Opened
+          at := e.at
+          // Two writes to one column: each statement reads the row as the one
+          // before it left it, so this counts twice.
+          entries += e.amount
+          entries += e.amount
+          charged += e.fee
+          // The same tag twice: the close's single `-=` removes every match.
+          tags += e.tag
+          tags += e.tag
+        }
+        on(e: AccountClosed) {
+          // The `let` a later assignment READS — the shape whose drop emits an
+          // unbound identifier rather than a missing line.
+          let stamped = e.at
+          status := Closed
+          at := stamped
+          entries -= e.amount
+          charged += e.fee
+          tags -= e.tag
+        }
+      }
+      // The read model from a handler body, through the readers its read
+      // routes call: every row, one row by key (absent → the route's 404),
+      // and the rows handed back as the projection's own wire shape.
+      queryHandler BoardEntries(accountId: Account id): int {
+        let all = AccountBoard.all()
+        let one = AccountBoard.get(accountId)
+        return one.entries * 10 + all.count
+      }
+      queryHandler BoardRow(accountId: Account id): AccountBoard {
+        let one = AccountBoard.get(accountId)
+        return one
+      }
+      queryHandler Boards(): AccountBoard[] {
+        let all = AccountBoard.all()
+        return all
+      }
+    }
+  }
+  api LedgerApi from Ledger {
+    route GET "/boards/{accountId}/entries" -> Ledger.BoardEntries
+    route GET "/boards/{accountId}" -> Ledger.BoardRow
+    route GET "/boards" -> Ledger.Boards
+  }
+  storage pg { type: postgres }
+  resource ledgerState { for: Ledger, kind: state, use: pg }
+  deployable d {
+    platform: python
+    contexts: [Ledger]
+    dataSources: [ledgerState]
+    serves: LedgerApi
+    port: 4000
+  }
+
+  test e2e "every pure-fold statement kind accumulates on the read model" against d {
+    let a = api.accounts.create({ owner: "Ada", status: "Draft" })
+    api.accounts.openIt(a)
+    let opened = api.accountBoard.byKey(a.id)
+    expect(opened.status).toBe("Opened")
+    expect(opened.entries).toBe(20)
+    expect(opened.tags.length).toBe(2)
+    expect(opened.tags.first()).toBe("opened")
+
+    api.accounts.closeIt(a)
+    let closed = api.accountBoard.byKey(a.id)
+    expect(closed.status).toBe("Closed")
+    expect(closed.entries).toBe(16)
+    expect(closed.tags.length).toBe(0)
+    // The same rows read from handler bodies.
+    expect(api.ledger.boardEntries(a.id)).toBe(161)
+    let row = api.ledger.boardRow(a.id)
+    expect(row.status).toBe("Closed")
+    expect(row.entries).toBe(16)
+    expect(api.ledger.boards().length).toBe(1)
+
+    // The derived surface, so each derived route has a runtime caller.
+    expect(api.accounts.getById(a).status).toBe("Closed")
+    api.accounts.update(a, { owner: "Grace", status: "Closed" })
+    expect(api.accounts.getById(a).owner).toBe("Grace")
+    expect(api.accounts.all().items.length).toBe(1)
+    // The read model is keyed by event, not by row: deleting the account
+    // leaves its folded board in place.
+    api.accounts.destroy(a)
+    expect(api.accounts.getById(a)).toThrow(404)
+    // A key the fold never saw has no row.
+    let other = api.accounts.create({ owner: "Lin", status: "Draft" })
+    expect(api.ledger.boardRow(other.id)).toThrow(404)
+    expect(api.accountBoard.byKey(a.id).status).toBe("Closed")
+  }
+}
+// loom-test-source: test/fixtures/corpus/projection-fold-statements.ddd

@@ -1,0 +1,28 @@
+
+system Acme {
+  subdomain Sales { context S { aggregate Order { sku: string } repository Orders for Order { } } }
+  api SalesApi from Sales
+  ui Admin with scaffold(subdomains: [Sales]) {
+    page Confirm {
+      route: "/confirm"
+      title: "Confirm"
+      state { archiveOpen: bool = false }
+      action openArchive() { archiveOpen := true }
+      body: Stack {
+        Button { "Archive", onClick: openArchive },
+        Modal { Text { "Confirm archive?" }, open: archiveOpen, title: "Archive" }
+      }
+    }
+  }
+  storage primary { type: postgres }
+  resource sState { for: S, kind: state, use: primary }
+  deployable phoenixApp {
+    platform: elixir
+    design: coreComponents
+    contexts: [S]
+    dataSources: [sState]
+    serves: SalesApi
+    ui: Admin
+    port: 4000
+  }
+}

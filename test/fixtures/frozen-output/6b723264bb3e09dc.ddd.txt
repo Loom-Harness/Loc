@@ -1,0 +1,26 @@
+
+system P {
+  subdomain S {
+    context C {
+      aggregate Pokemon with crudish { name: string }
+      aggregate Trainer with crudish { name: string  party: Pokemon id[] }
+      repository Trainers for Trainer { }
+      repository Pokemons for Pokemon { }
+      criterion HasPoke(p: Pokemon id) of Trainer = this.party.contains(p)
+      queryHandler Owners(p: Pokemon id): Trainer[] {
+        let x = Trainers.all(HasPoke(p))
+        return x
+      }
+    }
+  }
+  api A from S
+  storage pg { type: postgres }
+  resource st { for: C, kind: state, use: pg }
+  deployable d {
+    platform: dotnet { persistence: dapper }
+    contexts: [C]
+    dataSources: [st]
+    serves: A
+    port: 4000
+  }
+}

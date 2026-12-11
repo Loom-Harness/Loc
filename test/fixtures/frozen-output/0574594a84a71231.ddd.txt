@@ -1,0 +1,21 @@
+
+system St {
+  subdomain S { context C {
+    aggregate Item { name: string }
+    repository Items for Item { }
+  } }
+  ui App {
+    store Prefs persist: local {
+      state { mode: string = "light"  seen: int = 0 }
+      action bump() { seen := seen + 1 }
+    }
+    page Home {
+      route: "/"
+      body: Stack { Text { Prefs.mode }, Text { string(Prefs.seen) }, Button { "b", onClick: Prefs.bump } }
+    }
+  }
+  storage db { type: postgres }
+  resource st { for: C, kind: state, use: db }
+  deployable api { platform: node contexts: [C] dataSources: [st] port: 3000 }
+  deployable webapp { platform: feliz design: corporate targets: api ui: App port: 3001 }
+}

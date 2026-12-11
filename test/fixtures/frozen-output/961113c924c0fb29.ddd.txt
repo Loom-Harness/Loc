@@ -1,0 +1,30 @@
+
+system Sales {
+  subdomain Core {
+    context Orders {
+      event OrderPlaced { order: Order id, at: datetime }
+      event Fulfilled { order: Order id }
+      aggregate Order persistedAs: eventLog {
+        status: string
+        create place() { emit OrderPlaced { order: id, at: now() } }
+        operation fulfill() { emit Fulfilled { order: id } }
+        apply(e: OrderPlaced) { status := "placed" }
+        apply(e: Fulfilled) { status := "fulfilled" }
+      }
+      repository Orders for Order { }
+      channel Lifecycle { carries: [OrderPlaced, Fulfilled]  delivery: broadcast  retention: ephemeral }
+      workflow Tracking {
+        orderId: Order id
+        attempts: int
+        create(p: OrderPlaced) by p.order {
+          let o = Orders.get(p.order)
+          o.fulfill()
+        }
+      }
+    }
+  }
+  api A from Core
+  storage pg { type: postgres }
+  resource es { for: Orders, kind: eventLog, use: pg }
+  deployable api { platform: elixir design: coreComponents contexts: [Orders] dataSources: [es] serves: A port: 4000 }
+}

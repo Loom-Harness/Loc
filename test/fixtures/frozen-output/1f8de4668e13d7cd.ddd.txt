@@ -1,0 +1,22 @@
+
+system Shop {
+  subdomain Sales { context Orders {
+    aggregate Order { customerId: string }
+    repository Orders for Order { } } }
+  api ShopApi from Sales
+  storage pg { type: postgres }
+  resource ordersState { for: Orders, kind: state, use: pg }
+  ui App {
+    api Shop: ShopApi
+    store Recent persist: session {
+      state { term: string = "" }
+      action setTerm(q: string) { term := q }
+    }
+    page CartPage {
+      route: "/cart"
+      body: Stack { Heading { "Cart", level: 1 } }
+    }
+  }
+  deployable api { platform: node contexts: [Orders] dataSources: [ordersState] serves: ShopApi port: 3000 }
+  deployable app { platform: flutter targets: api ui: App { Shop: api } port: 3006 }
+}

@@ -1,0 +1,55 @@
+
+system Shop {
+  subdomain Sales {
+    context Orders {
+      enum Status { pending, confirmed }
+      valueobject Address {
+        city: string
+        zip: string
+      }
+      aggregate Order {
+        code: string
+        status: Status
+        shipTo: Address
+        total: money
+        customer: Customer id
+        tagIds: Tag id[]
+        contains lineItems: LineItem[]
+        entity LineItem {
+          sku: string
+          qty: int
+        }
+      }
+      aggregate Customer { name: string }
+      aggregate Tag { label: string }
+      repository Orders for Order { }
+      criterion OrdersByCode(code: string) of Order = this.code == code
+      queryHandler ListByCode(code: string): Order paged {
+        let r = Orders.all(OrdersByCode(code))
+        return r
+      }
+      criterion OrdersConfirmed of Order = this.status == confirmed
+      queryHandler ListConfirmed(): Order paged {
+        let r = Orders.all(OrdersConfirmed())
+        return r
+      }
+      criterion OrdersInCity(city: string) of Order = this.shipTo.city == city
+      queryHandler ListInCity(city: string): Order paged {
+        let r = Orders.all(OrdersInCity(city))
+        return r
+      }
+      repository Customers for Customer { }
+      repository Tags for Tag { }
+    }
+  }
+  api OrdersApi from Sales
+  storage primary { type: postgres }
+  resource ordersState { for: Orders, kind: state, use: primary }
+  deployable shopApi {
+    platform: java
+    contexts: [Orders]
+    dataSources: [ordersState]
+    serves: OrdersApi
+    port: 8081
+  }
+}

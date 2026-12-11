@@ -1,0 +1,39 @@
+
+system VoCrossContext {
+  subdomain Commerce {
+    context Directory {
+      published valueobject Geo {
+        lat: decimal
+        lng: decimal
+      }
+      published valueobject Addr {
+        line1: string
+        geo: Geo
+      }
+      aggregate Person with crudish {
+        name: string
+        home: Addr
+      }
+      repository Persons for Person { }
+    }
+    context Billing {
+      aggregate Receipt with crudish {
+        reference: string
+        shipTo: Directory.Addr
+      }
+      repository Receipts for Receipt { }
+    }
+  }
+  api CommerceApi from Commerce
+  storage primary { type: postgres }
+  resource directoryState { for: Directory, kind: state, use: primary }
+  resource billingState { for: Billing, kind: state, use: primary }
+  deployable d {
+    platform: elixir
+    design: coreComponents
+    contexts: [Directory, Billing]
+    dataSources: [directoryState, billingState]
+    serves: CommerceApi
+    port: 4000
+  }
+}

@@ -1,0 +1,30 @@
+
+system InputsDemo {
+  subdomain S {
+    context Shop {
+      aggregate Product { name: string  active: bool }
+      repository Products for Product { }
+    }
+  }
+  api ShopApi from S
+  ui MobileApp {
+    framework: flutter
+    api Shop: ShopApi
+    page Settings {
+      route: "/settings"
+      state { enabled: bool = false  title: string = ""  bio: string = ""  pw: string = ""  tier: string = "free" }
+      body: Stack {
+        Heading { "Settings", level: 1 },
+        Toggle { "Notifications", bind: enabled },
+        Field { "Title", bind: title },
+        MultilineField { "Bio", bind: bio },
+        PasswordField { "Password", bind: pw },
+        SelectField { "Tier", bind: tier, options: ["free", "pro"] }
+      }
+    }
+  }
+  storage primary { type: postgres }
+  resource st { for: Shop, kind: state, use: primary }
+  deployable api1 { platform: node contexts: [Shop] dataSources: [st] serves: ShopApi port: 8081 }
+  deployable app { platform: flutter targets: api1 ui: MobileApp { Shop: api1 } port: 3006 }
+}

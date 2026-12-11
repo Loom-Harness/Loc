@@ -1,0 +1,23 @@
+system Shop { subdomain Sales { context Orders {
+  enum OrderStatus { Placed Shipped }
+  event OrderPlaced  { order: Order id, customer: Customer id }
+  event OrderShipped { order: Order id }
+  aggregate Customer { name: string }
+  aggregate Order {
+    status: OrderStatus
+    create() {}
+    operation ship() { emit OrderShipped { order: id } }
+  }
+  channel Lifecycle { carries: [OrderPlaced, OrderShipped]  retention: log  key: order }
+  projection OrderBook keyed by order {
+    order: Order id
+    customer: Customer id?
+    status: OrderStatus?
+    qty: int
+    paid: bool?
+    on(e: OrderPlaced)  { customer := e.customer  status := Placed }
+    on(e: OrderShipped) { status := Shipped }
+  }
+} } storage pg { type: postgres }
+  resource oState { for: Orders, kind: state, use: pg }
+  deployable salesApi { platform: java contexts: [Orders] dataSources: [oState] port: 8080 } }

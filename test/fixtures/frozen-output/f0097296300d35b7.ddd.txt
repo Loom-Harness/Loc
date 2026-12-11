@@ -1,0 +1,267 @@
+// Entity history (docs/audit.md) — the READ side of the `audited` command
+// trail: `GET /<aggregates>/{id}/history`, derived by enrichment onto every
+// audited aggregate and served from the module's `audit_records` rows.
+//
+// Split out from `audited.ddd` (the WRITE-side fixture) so the read path has
+// its own answer key.  All five backends serve it (the manifest row is ALL),
+// and each backend's behavioural leg diffs its booted responses against the
+// shared wire golden (`test/behavioral/wire-golden/audit-history.json`).
+//
+// This fixture is auth-less on purpose.  The guards the history read must
+// re-establish — the `mask unless` drop, the inherited read gate, stamps kept
+// out of the diff, no route on an unaudited aggregate — are the subject of the
+// sibling `audit-history-guarded.ddd`.
+//
+// What the trail must say, and why:
+//
+//   - Two entries, oldest first: the `create`, then the `cancel`.
+//   - The `create` entry reads null → value for every diffable field, because
+//     a create has no `before` snapshot.
+//   - The `cancel` entry carries ONLY `status`.  `reference` and `quantity`
+//     were re-saved unchanged, and a field that did not move is not a change.
+//     That is the point of deriving the diff at read time from the two
+//     snapshots rather than storing it: the timeline says what happened, not
+//     what existed.
+//   - `version` appears in NEITHER entry, even though the entity read shows it
+//     — the `versioned` counter increments on every command, so leaving it in
+//     would make stamp churn most of the timeline.
+//
+// The counts are asserted here; the exact bodies are pinned by the wire golden,
+// which is where a cross-backend contract belongs.
+//
+// PROMOTED (M-T9.42): the per-backend `audit-history-*.test.ts` string copies
+// pinned two further runtime claims as emitted text only, and each is now a
+// value asserted here on every leg:
+//   - the trail is read on the (target_type, target_id) pair — a SECOND order
+//     with its own commands must not leak into the first order's timeline;
+//   - the read is scoped by ENTITY REACHABILITY — `Memo` is soft-deletable, and
+//     its trail must 404 once the row is hidden, exactly like the entity read,
+//     instead of serving the timeline of a row the caller can no longer see.
+//
+// The two claims that need a principal — stamps kept out of the diff on an
+// `auditable` aggregate, and the masked-field DROP — are promoted in the
+// auth-bearing sibling `audit-history-guarded.ddd` instead: `mask unless` on a
+// deployable without `auth` fails to compile on .NET and java and to boot on
+// python, so they cannot ride this auth-less fixture.
+system AuditHistorySystem {
+  // A lifecycle-stamp capability on the audited `Order`: the stamp columns
+  // are written by the save, after the command's own state change, so they
+  // must stay OUT of every trail entry's `changes` — and the audited create
+  // must still answer 201 when the instance it snapshots has not been stamped
+  // in memory yet.
+  capability timestamped {
+    createdAt: datetime, updatedAt: datetime
+    stamp onCreate { createdAt := now()  updatedAt := now() }
+    stamp onUpdate { updatedAt := now() }
+  }
+  subdomain Ordering {
+    context Ordering with scaffoldGet(of: ByReference) {
+      aggregate Order audited with versioned {
+        implements timestamped
+        reference: string
+        quantity: int
+        // `status` defaults on the FIELD, not in the create body: a create-body
+        // assignment is not rendered on a state-based aggregate, so writing it there
+        // made `status` a REQUIRED client field (this fixture's own e2e had to send
+        // `status: 0` to compensate).  `loom.lifecycle-body-dropped` now says so.
+        status: int = 0
+        create(reference: string, quantity: int) {
+          reference := reference
+          quantity := quantity
+        }
+        operation cancel(reason: int) {
+          precondition reason >= 0
+          status := reason
+        }
+        // An audited RETURNING operation — the crossing node used to REFUSE
+        // (`loom.audited-returning-operation-unsupported`, M-T6.32): its route
+        // fell into the void-204 handler, so the declared result was discarded
+        // and the audit row was the only half that happened.  The other four
+        // backends already emitted both halves, so the fixture drives the two
+        // together: the tagged 200 body AND the third trail entry.
+        operation settle(fee: int): int or NotFound {
+          precondition fee >= 0
+          quantity := quantity + fee
+          return quantity
+        }
+      }
+      // The error arm of `settle`'s union.  DECLARED but deliberately not
+      // driven at runtime here: whether the transaction of an operation that
+      // returns its error variant commits is an open language question
+      // (`operation-returns.ddd` records it), and the audit trail would answer
+      // it differently per backend.  The success arm is the crossing this
+      // fixture exists to pin.
+      error NotFound { resource: string }
+      repository Orders for Order { }
+      criterion ByReference(reference: string) of Order = this.reference == reference
+      // The REACHABILITY witness.  `softDeletable` puts a not-deleted predicate
+      // on every read of the row, and the history route resolves the entity
+      // through that same read before it touches `audit_records` — so a hidden
+      // row's trail is a 404, not a disclosure.
+      aggregate Memo audited with softDeletable, softDelete {
+        text: string
+        create(text: string) { text := text }
+      }
+      repository Memos for Memo { }
+      // LIFECYCLE-ONLY audit (PROMOTED from the `lifecycle-audit.test.ts`
+      // string copies, M-T9.42): nothing is audited aggregate-wide — only the
+      // `create` and the `destroy` — so this aggregate is the one whose
+      // `audit_records` table and history route exist for its lifecycle alone.
+      // The create entry carries every field as null → value; `pay` is NOT
+      // audited, so it moves the row and leaves the trail alone.
+      aggregate Invoice {
+        total: int
+        paid: bool = false
+        create(total: int) audited { total := total }
+        destroy audited { }
+        operation pay() { paid := true }
+      }
+      repository Invoices for Invoice { }
+      // The history read as a handler contribution: `Repo.history(id)` binds
+      // the same trail the derived route serves, through the same reader, so
+      // the count matches the route's and a hidden row answers the same 404.
+      queryHandler OrderChangeCount(orderId: Order id): int {
+        let h = Orders.history(orderId)
+        return h.count
+      }
+      queryHandler MemoChangeCount(memoId: Memo id): int {
+        let h = Memos.history(memoId)
+        return h.count
+      }
+      // The trail itself, returned as the built-in `AuditEntry[]`: the same
+      // entries, in the same order, as the derived history route.
+      queryHandler OrderTrail(orderId: Order id): AuditEntry[] {
+        let h = Orders.history(orderId)
+        return h
+      }
+    }
+  }
+  api OrderingApi with scaffoldGetApi(of: ByReference) from Ordering {
+    route GET "/orders/{orderId}/change-count" -> Ordering.OrderChangeCount
+    route GET "/memos/{memoId}/change-count" -> Ordering.MemoChangeCount
+    route GET "/orders/{orderId}/trail" -> Ordering.OrderTrail
+  }
+  storage primary { type: postgres }
+  resource orderingState { for: Ordering, kind: state, use: primary }
+  deployable d {
+    platform: java
+    contexts: [Ordering]
+    dataSources: [orderingState]
+    serves: OrderingApi
+    port: 4000
+  }
+
+  test e2e "entity history replays the commands that changed the row" against d {
+    // `status` is deliberately OMITTED: the field default now reaches the wire
+    // schema, so leaving it out exercises the very path the create-body drop
+    // used to break.  Sending `status: 0` here was the workaround for that bug
+    // — keeping it would have left the fix unproven at runtime.
+    let o = api.orders.create({ reference: "R1", quantity: 5 })
+    api.orders.cancel(o, { reason: 7 })
+    let trail = api.orders.history(o)
+    expect(trail.count).toBe(2)
+    expect(trail.first().action).toBe("create")
+    let cancelled = trail.skip(1).first()
+    expect(cancelled.action).toBe("cancel")
+    // Only `status` moved.  `reference` and `quantity` were re-saved unchanged,
+    // and a field that did not move is not a change — the whole reason the diff
+    // is derived at read time from the two snapshots rather than stored.
+    expect(cancelled.changes.count).toBe(1)
+    expect(cancelled.changes.first().field).toBe("status")
+    expect(cancelled.changes.first().before).toBe(0)
+    expect(cancelled.changes.first().after).toBe(7)
+
+    // The three ORDINARY read routes beside the history read — the entity by
+    // id, the declared find over the column the audited create wrote, and the
+    // collection root.  None had a caller, so this fixture asserted what
+    // HAPPENED without ever asserting what EXISTS: a backend whose audit write
+    // corrupted the row it snapshots would still produce a perfect timeline.
+    // `version` is on all three and on neither history entry, which is the
+    // contrast the file's header describes and nothing could see.
+    let read = api.orders.getById(o)
+    expect(read.reference).toBe("R1")
+    expect(read.quantity).toBe(5)
+    expect(read.status).toBe(7)
+    let byRef = api.ordering.getOrderByReference({ reference: "R1" })
+    expect(byRef.status).toBe(7)
+
+    // The audited RETURNING operation, driven AFTER the assertions above so the
+    // trail order stays create -> cancel -> settle.  Two things must hold at
+    // once, and node used to manage NEITHER: the declared result comes back on
+    // a 200 (not a bodiless 204), and the audit row is written in the same
+    // transaction — so the trail grows a third entry carrying the one field the
+    // operation moved.
+    let settled = api.orders.settle(o, { fee: 3 })
+    expect(settled.value).toBe(8)
+    let settledRead = api.orders.getById(o)
+    expect(settledRead.quantity).toBe(8)
+    let trail2 = api.orders.history(o)
+    expect(trail2.count).toBe(3)
+    let settledEntry = trail2.skip(2).first()
+    expect(settledEntry.action).toBe("settle")
+    expect(settledEntry.changes.count).toBe(1)
+    expect(settledEntry.changes.first().field).toBe("quantity")
+    expect(settledEntry.changes.first().before).toBe(5)
+    expect(settledEntry.changes.first().after).toBe(8)
+
+    // ── the (target_type, target_id) pair ───────────────────────────────────
+    // A second order with its own two commands.  Its trail is its own, and the
+    // first order's trail does not grow — a read keyed on the aggregate TYPE
+    // alone would hand each order the other's entries.
+    let o2 = api.orders.create({ reference: "R2", quantity: 1 })
+    api.orders.cancel(o2, { reason: 2 })
+    let otherTrail = api.orders.history(o2)
+    expect(otherTrail.count).toBe(2)
+    expect(otherTrail.skip(1).first().changes.first().after).toBe(2)
+    let trail3 = api.orders.history(o)
+    expect(trail3.count).toBe(3)
+    // The handler-side read sees the trail the route serves.
+    expect(api.ordering.orderChangeCount(o)).toBe(3)
+    expect(trail3.first().changes.first().after).toBe("R1")
+    // The handler returns the trail itself, entry for entry.
+    let handed = api.ordering.orderTrail(o)
+    expect(handed.count).toBe(3)
+    expect(handed.first().action).toBe(trail3.first().action)
+    expect(handed.first().changes.first().after).toBe("R1")
+
+    let listed = api.orders.all()
+    expect(listed.items.length).toBe(2)
+    expect(listed.total).toBe(2)
+
+    // ── reachability: a hidden row has no readable trail ─────────────────────
+    let m = api.memos.create({ text: "note" })
+    let memo = api.memos.getById(m)
+    expect(memo.text).toBe("note")
+    let memoTrail = api.memos.history(m)
+    expect(memoTrail.count).toBe(1)
+    expect(api.ordering.memoChangeCount(m)).toBe(1)
+    expect(memoTrail.first().action).toBe("create")
+    expect(memoTrail.first().changes.first().field).toBe("text")
+    let memos = api.memos.all()
+    expect(memos.total).toBe(1)
+    api.memos.softDelete(m)
+    expect(api.memos.getById(m)).toThrow(404)
+    expect(api.memos.history(m)).toThrow(404)
+    // The handler-side read resolves the row through the same filtered read.
+    expect(api.ordering.memoChangeCount(m)).toThrow(404)
+    // `restore` resolves the row through the same filtered read (RS-27), so it
+    // is refused alike — the trail's 404 is the entity read's, not a new rule.
+    expect(api.memos.restore(m)).toThrow(404)
+
+    // ── lifecycle-only audit: the audited create is in the trail, the
+    //    un-audited operation is not ─────────────────────────────────────────
+    let inv = api.invoices.create({ total: 40 })
+    api.invoices.pay(inv)
+    expect(api.invoices.getById(inv).paid).toBe(true)
+    let invTrail = api.invoices.history(inv)
+    expect(invTrail.count).toBe(1)
+    expect(invTrail.first().action).toBe("create")
+    expect(invTrail.first().changes.where(c => c.field == "total").first().before).toBe(null)
+    expect(invTrail.first().changes.where(c => c.field == "total").first().after).toBe(40)
+    let invoices = api.invoices.all()
+    expect(invoices.total).toBe(1)
+    api.invoices.destroy(inv)
+    expect(api.invoices.getById(inv)).toThrow(404)
+  }
+}
+// loom-test-source: test/fixtures/corpus/audit-history.ddd

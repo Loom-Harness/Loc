@@ -1,0 +1,43 @@
+
+  system Blog {
+    subdomain Content {
+      context Posts {
+        aggregate Tag {
+          name: string
+          derived display: string = name
+        }
+        aggregate Post with crudish {
+          title: string
+          tags: Tag id[]
+          names: string[]
+        }
+        repository Tags for Tag { }
+        repository Posts for Post { }
+      }
+    }
+    api PostsApi from Content
+    ui WebApp {
+      framework: angular
+      api Content: PostsApi
+      page PostNew {
+        route: "/"
+        body: CreateForm { of: Post, testid: "posts-new" }
+      }
+    }
+    storage primary { type: postgres }
+    resource postsState { for: Posts, kind: state, use: primary }
+    deployable api {
+      platform: node
+      contexts: [Posts]
+      dataSources: [postsState]
+      serves: PostsApi
+      port: 8080
+    }
+    deployable web {
+      platform: web
+      targets: api
+      ui: WebApp { Content: api }
+      port: 3006
+      design: spartanNg
+    }
+  }

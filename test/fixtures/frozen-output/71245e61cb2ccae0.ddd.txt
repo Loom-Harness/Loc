@@ -1,0 +1,27 @@
+system Fixture {
+  subdomain Fixture {
+
+  context Catalog {
+    aggregate Product {
+      name: string
+      derived slug: string = name.trim().toLower()
+      derived shout: string = name.toUpper()
+      derived cleaned: string = name.replace(" ", "-")
+      derived branded: bool = name.startsWith("ACME") || name.endsWith("!") || name.contains("-")
+      invariant name.substring(0, 3).length <= 3
+    }
+    repository Products for Product
+    criterion ProductsByNormalizedName(q: string) of Product = this.name.toLower() == q
+  }
+
+  }
+  api FixtureApi from Fixture
+  storage pg { type: postgres }
+  resource CatalogState { for: Catalog, kind: state, use: pg }
+  deployable app {
+    platform: dotnet
+    contexts: [Catalog]
+    dataSources: [CatalogState]
+    serves: FixtureApi
+  }
+}

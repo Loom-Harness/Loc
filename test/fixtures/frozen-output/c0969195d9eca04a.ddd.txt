@@ -1,0 +1,27 @@
+
+system MoneyApp {
+  subdomain S {
+    context Ops {
+      aggregate Product {
+        name: string
+        price: money
+        rate: decimal
+        create(name: string, price: money, rate: decimal) { }
+      }
+      repository Products for Product { }
+    }
+  }
+  api OpsApi from S
+  storage primary { type: postgres }
+  resource st { for: Ops, kind: state, use: primary }
+  ui App {
+    framework: flutter
+    api Ops: OpsApi
+    page Home {
+      route: "/"
+      body: Stack { CreateForm { of: Product } }
+    }
+  }
+  deployable api { platform: node contexts: [Ops] dataSources: [st] serves: OpsApi port: 4400 }
+  deployable app { platform: flutter targets: api ui: App { Ops: api } port: 3007 }
+}

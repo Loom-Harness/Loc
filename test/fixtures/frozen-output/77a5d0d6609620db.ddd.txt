@@ -1,0 +1,44 @@
+
+system Sales {
+  subdomain Core {
+    context Orders {
+      enum OrderStatus { Draft, Confirmed, Shipped }
+      aggregate Customer with crudish {
+        name: string
+        email: string
+        unique (email)
+      }
+      aggregate Order with crudish {
+        customerId: Customer id
+        status: OrderStatus
+      }
+      repository Customers for Customer
+      repository Orders for Order
+
+      workflow tagFirstByEmail {
+        create(needle: string) {
+          if let c = Customers.findBy(email: needle) {
+          } else {
+            notFound
+          }
+        }
+      }
+      workflow requireByEmail {
+        create(needle: string) {
+          let c = Customers.getBy(email: needle)
+        }
+      }
+    }
+  }
+  api OrdersApi from Core
+  storage primary { type: postgres }
+  resource ordersState { for: Orders, kind: state, use: primary }
+  deployable api {
+    platform: elixir
+    design: coreComponents
+    contexts: [Orders]
+    dataSources: [ordersState]
+    serves: OrdersApi
+    port: 4000
+  }
+}

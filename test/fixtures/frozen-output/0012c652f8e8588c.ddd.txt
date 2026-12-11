@@ -1,0 +1,40 @@
+
+system S {
+  subdomain D {
+    context C {
+      abstract aggregate ThingBase inheritanceUsing: sharedTable {
+        note: string
+      }
+      // (1) negated:  the softDeletable shape.
+      aggregate Negated extends ThingBase with crudish {
+        archived: bool = false
+        filter !this.archived
+      }
+      // (2) an && operand, beside a comparison that is already a predicate.
+      aggregate Conjoined extends ThingBase with crudish {
+        live: bool = false
+        rank: int = 0
+        filter this.live && this.rank > 0
+      }
+      // (3) the bare top-level filter, which lands straight in .where(...).
+      aggregate Bare extends ThingBase with crudish {
+        visible: bool = false
+        filter this.visible
+      }
+      // The control: same filter, no inheritance — a plain table's bool column
+      // is NOT NULL, so nothing about its emission may change.
+      aggregate Flat with crudish {
+        archived: bool = false
+        filter !this.archived
+      }
+      repository Negateds for Negated { }
+      repository Conjoineds for Conjoined { }
+      repository Bares for Bare { }
+      repository Flats for Flat { }
+    }
+  }
+  api A from D
+  storage pg { type: postgres }
+  resource st { for: C, kind: state, use: pg }
+  deployable d { platform: python, contexts: [C], dataSources: [st], serves: A, port: 4000 }
+}

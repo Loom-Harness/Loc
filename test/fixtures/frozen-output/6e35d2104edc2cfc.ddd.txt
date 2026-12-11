@@ -1,0 +1,48 @@
+
+system S {
+  subdomain D {
+    context C {
+      valueobject Cost { amount: decimal  currency: string }
+      aggregate Customer with crudish {
+        name: string
+      }
+      aggregate Order with crudish {
+        customerId: Customer id
+        sku: string
+        qty: int
+        seq: long
+        rate: decimal
+        price: Cost
+        billed: money
+        placedAt: datetime
+      }
+      repository Customers for Customer { }
+      repository Orders for Order { }
+
+      event OrderPlaced { orderRef: Order id, units: int, at: datetime }
+
+      // A FOLDED projection drives the other emitter that annotates read-model
+      // fields (`projections-builder.ts`), and it had the same gap.
+      projection OrderBoard keyed by orderRef {
+        orderRef: Order id
+        units: int
+        at: datetime?
+        on(e: OrderPlaced) { units := e.units  at := e.at }
+      }
+
+      projection OrderTotals {
+        orders: int
+        revenue: money
+        avgQty: decimal
+        from Order as o
+        select orders = count(),
+               revenue = sum(o.billed),
+               avgQty = avg(o.qty)
+      }
+    }
+  }
+  api A from D
+  storage pg { type: postgres }
+  resource st { for: C, kind: state, use: pg }
+  deployable d { platform: python, contexts: [C], dataSources: [st], serves: A, port: 4000 }
+}

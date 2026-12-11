@@ -1,0 +1,57 @@
+
+system S {
+  user { id: guid  tenantId: string }
+  tenancy by user.tenantId of Organization
+  subdomain D {
+    context C {
+      enum OrderStatus { Draft Confirmed }
+      aggregate Order with tenantOwned, softDeletable, crudish {
+        code: string
+        total: money
+        status: OrderStatus
+        derived display: string = code
+      }
+      repository Orders for Order { }
+      criterion Confirmed of Order as o = o.status == OrderStatus.Confirmed
+
+      projection SalesTotals {
+        orders: int
+        revenue: money
+        from Order as o
+        where Confirmed
+        select orders = count(), revenue = sum(o.total)
+      }
+      projection OrderVolume {
+        total: int
+        from Order as o
+        select total = count()
+      }
+      projection SalesByStatus {
+        status: OrderStatus
+        orders: int
+        from Order as o
+        group by o.status
+        select status = o.status, orders = count()
+      }
+      projection AllTimeVolume {
+        total: int
+        from Order as o
+        ignoring softDeletable
+        select total = count()
+      }
+    }
+    context A { aggregate Organization with crudish { name: string }  policy { write Organization requires currentUser.isSystem } }
+  }
+  api Api from D
+  storage pg { type: postgres }
+  resource cState { for: C, kind: state, use: pg }
+  resource aState { for: A, kind: state, use: pg }
+  deployable d {
+    platform: dotnet { persistence: dapper }
+    contexts: [C, A]
+    dataSources: [cState, aState]
+    serves: Api
+    port: 4000
+    auth: required
+  }
+}

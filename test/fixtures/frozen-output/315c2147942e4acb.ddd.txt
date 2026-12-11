@@ -1,0 +1,39 @@
+
+system S {
+  subdomain O {
+    context O {
+      error NotFound { resource: string }
+      aggregate Note shape: document with crudish {
+        title: string
+        count: int
+        // Guarded NAMED (mutating scalar) op.
+        operation bump(by: int) {
+          requires by > 0
+          precondition count >= 0
+          count := count + by
+        }
+        // Guarded RETURNING op.
+        operation summary(): string or NotFound {
+          requires title != ""
+          return title
+        }
+        // Guard-free NAMED op — must stay byte-identical (no with/ensure).
+        operation touch() {
+          count := count + 1
+        }
+      }
+      repository Notes for Note { }
+    }
+  }
+  api A from O
+  storage pg { type: postgres }
+  resource st { for: O, kind: state, use: pg }
+  deployable api {
+    platform: elixir
+    design: coreComponents
+    contexts: [O]
+    dataSources: [st]
+    serves: A
+    port: 4000
+  }
+}

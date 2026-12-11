@@ -1,0 +1,55 @@
+
+system Sales {
+  user {
+    id: string
+    role: string
+  }
+
+  subdomain Sales {
+    context Sales {
+      aggregate Order {
+        total: int
+        status: string
+        operation confirm() {
+          requires currentUser.role == "manager"
+          status := "confirmed"
+        }
+      }
+      repository Orders for Order { }
+
+      workflow approveOrder transactional {
+        create(orderId: Order id) {
+          requires currentUser.role == "manager"
+          let o = Orders.get(orderId)
+          o.confirm()
+        }
+      }
+
+      workflow autoConfirm transactional {
+        create(orderId: Order id) {
+          let o = Orders.get(orderId)
+          o.confirm()
+        }
+      }
+
+      workflow plainCreate transactional {
+        create() {
+          let o = Order.create(total: 0, status: "new")
+        }
+      }
+    }
+  }
+
+  api SalesApi from Sales
+  storage primary { type: postgres }
+  resource salesState { for: Sales, kind: state, use: primary }
+  deployable phoenixApp {
+    platform: elixir
+    design: coreComponents
+    contexts: [Sales]
+    dataSources: [salesState]
+    serves: SalesApi
+    port: 4000
+    auth: required
+  }
+}

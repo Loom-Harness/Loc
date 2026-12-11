@@ -1,0 +1,24 @@
+
+system Shop {
+  subdomain S {
+    context Sales {
+      aggregate Order { status: string }
+      repository Orders for Order { }
+    }
+  }
+  ui MobileApp {
+    framework: flutter
+    api Sales: SalesApi
+    
+    page Home {
+      route: "/"
+      
+      body: Stack { Badge { "beta" }, Anchor { "Docs", to: "/docs" }, Alert { "Boom", title: "Heads up" }, Stat { "Total", "42" } }
+    }
+  }
+  api SalesApi from S
+  storage primary { type: postgres }
+  resource st { for: Sales, kind: state, use: primary }
+  deployable api1 { platform: node contexts: [Sales] dataSources: [st] serves: SalesApi port: 8081 }
+  deployable app { platform: flutter targets: api1 ui: MobileApp { Sales: api1 } port: 3006 }
+}
