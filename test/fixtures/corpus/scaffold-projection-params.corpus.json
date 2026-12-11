@@ -1,5 +1,5 @@
 {
-  "title": "parameterised query-time projections read through `scaffoldHandlers` \u2014 a decimal / bool / date / enum / optional parameter is a field of the read's query record, checked like an operation input (ruling 947)",
+  "title": "parameterised query-time projections read through `scaffoldHandlers` — a decimal / bool / date / enum / optional parameter is a field of the read's query record, checked like an operation input (ruling 947)",
   "doc": "scaffold-macros",
   "backends": [
     "node"
@@ -12,19 +12,13 @@
     "xfail": {
       "dotnet": {
         "issue": "#7243",
-        "expect": "fail",
-        "tests": {
-          "declared params filter every arm, and are checked like inputs": "Error: GET http://localhost:4000/api/"
-        },
-        "reason": "a frozen backend renders no scaffolded projection read: the e2e's handler calls reach no route"
+        "expect": "wire",
+        "reason": "the frozen .NET backend serves the scaffolded projection read but words a bad enum parameter's refusal with its own code and message (`field.rule`, `The value 'bronze' is not valid.`)"
       },
       "dapper": {
         "issue": "#7243",
-        "expect": "fail",
-        "tests": {
-          "declared params filter every arm, and are checked like inputs": "Error: GET http://localhost:4000/api/"
-        },
-        "reason": "a frozen backend renders no scaffolded projection read: the e2e's handler calls reach no route"
+        "expect": "wire",
+        "reason": "the frozen .NET backend serves the scaffolded projection read but words a bad enum parameter's refusal with its own code and message (`field.rule`, `The value 'bronze' is not valid.`)"
       },
       "java": {
         "issue": "#7243",
