@@ -307,6 +307,8 @@ describe("name-slot census: every unlinked grammar slot resolves or says why not
   });
 
   describe("gap: a known silent slot still parses clean, and its deferral is live", () => {
+    // With no gap row left the suite still holds a test, so it stays a suite.
+    if (gapRows.length === 0) it("no slot is a known gap", () => expect(gapRows).toEqual([]));
     for (const [key, row] of gapRows) {
       it(key, async () => {
         const problem = deferralProblem(row);
