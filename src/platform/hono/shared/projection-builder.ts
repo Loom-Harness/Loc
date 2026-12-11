@@ -128,7 +128,7 @@ function mikroFoldScope(t: FoldTenancy | undefined, rungs: readonly ExprIR[]): s
  *  Drizzle `NodePgDatabase` otherwise.  Threaded from `buildProjectionsFile`
  *  (mirrors the workflow builder's `wfDbType`). */
 const projDbType = (usingMikro: boolean): string =>
-  usingMikro ? "EntityManager" : `${TT.NodePgDatabase}<typeof schema>`;
+  usingMikro ? TT.EntityManager : `${TT.NodePgDatabase}<typeof schema>`;
 
 // ---------------------------------------------------------------------------
 // Hono projection emission (projection.md) — `http/projections.ts`.
@@ -261,10 +261,7 @@ export function buildProjectionsFile(
   // generated `<Proj>Row` entities via the EntityManager (db/entities.ts); the
   // default Drizzle branch selects/inserts the `<Proj>` table (db/schema.ts).
   const persistenceImports = usingMikro
-    ? [
-        'import { EntityManager } from "@mikro-orm/postgresql";',
-        `import { ${folded.map(mikroProjectionRowClass).join(", ")} } from "${barrel("entities")}";`,
-      ]
+    ? [`import { ${folded.map(mikroProjectionRowClass).join(", ")} } from "${barrel("entities")}";`]
     : [
         'import type { NodePgDatabase } from "drizzle-orm/node-postgres";',
         `import * as schema from "${barrel("schema")}";`,
@@ -1005,7 +1002,7 @@ export function buildInboxPurgeFile(usingMikro: boolean): string {
     ? `db.fork().getConnection().execute(${JSON.stringify(inboxPurgeSql("?"))}, [cutoff])`
     : `db.execute(${TS.sql}\`${inboxPurgeSql("${cutoff}")}\`)`;
   const imports = usingMikro
-    ? ['import type { EntityManager } from "@mikro-orm/postgresql";']
+    ? []
     : [
         'import type { NodePgDatabase } from "drizzle-orm/node-postgres";',
         `import type * as schema from "${barrel("schema")}";`,

@@ -282,7 +282,8 @@ export function renderMikroEmbeddedRepository(
       return lines(
         `  async ${name}(${pagedParams}): Promise<{ items: ${agg.name}[]; page: number; pageSize: number; total: number; totalPages: number }> {`,
         `    const em = this.em.fork({ keepTransactionContext: true });`,
-        `    const ${L.sortable} = new Set<string>([${sortable}]);`,
+        // `globalThis.Set`: a model type named `Set` is imported into this module.
+        `    const ${L.sortable} = new globalThis.Set<string>([${sortable}]);`,
         `    const ${L.sortField} = ${L.sortable}.has(sort) ? sort : "id";`,
         `    const ${L.orderBy}: Record<string, "asc" | "desc">[] = [${mikroClientSortEntry(L.sortField, sortableFields(agg), codePointSortFields(agg.fields))}, ${mikroClientSortTieBreak()}];`,
         `    const ${L.total} = await em.count(${row}, ${readArgs(filter, ignoring ? `{ ${ignoring} }` : null)});`,
@@ -357,10 +358,10 @@ export function renderMikroEmbeddedRepository(
 
   const body = lines(
     `export class ${agg.name}Repository implements ${repoPortName(agg.name)} {`,
-    `  private readonly em: EntityManager;`,
+    `  private readonly em: ${TT.EntityManager};`,
     `  private readonly events: ${TT.DomainEventDispatcher};`,
     `  constructor(`,
-    `    em: EntityManager,`,
+    `    em: ${TT.EntityManager},`,
     `    events: ${TT.DomainEventDispatcher},`,
     `  ) {`,
     `    this.em = em;`,
@@ -466,7 +467,6 @@ export function renderMikroEmbeddedRepository(
       repoPortImportLine(agg.name),
       usesPrincipal && `import { requireCurrentUser } from "${authModule("middleware")}";`,
       usesRaw && `import { raw } from "@mikro-orm/core";`,
-      `import { EntityManager } from "@mikro-orm/postgresql";`,
       `import { ${row} } from "${barrel("entities")}";`,
       maskUserImport(agg, repo),
       audited && stampImportLine(agg, { update: versioned || guarded }),
