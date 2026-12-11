@@ -322,8 +322,7 @@ export function workflowNeedsCurrentUser(
 //
 // So `loom.target-unsupported#lifecycle-guard-event-sourced` is a per-BACKEND refusal, not a
 // property of event sourcing — the `#1442 → #1447/#1449` pattern, where a
-// generic gate narrows as each backend gains support.  Phoenix's support is
-// pinned by `test/generator/elixir/es-command-principal.test.ts` (pairwise F10).
+// generic gate narrows as each backend gains support.
 // ---------------------------------------------------------------------------
 
 /** Backend platforms on which an event-sourced `create`'s `requires` gate is
