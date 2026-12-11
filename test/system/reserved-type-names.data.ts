@@ -1121,40 +1121,4 @@ export interface ProofWaiver {
 }
 
 export const PROOF_WAIVERS: Readonly<Record<string, ProofWaiver>> = {
-  "EntityManager/node-mikroorm/aggregate": {
-    deferred:
-      "the MikroORM repository imports `EntityManager` from @mikro-orm/postgresql beside the domain type of that name",
-    reviewUntil: "2027-01-31",
-    blockedBy: "#7055",
-  },
-  "EntityManager/node-mikroorm/enum": {
-    deferred:
-      "the MikroORM repository imports `EntityManager` from @mikro-orm/postgresql beside the domain type of that name",
-    reviewUntil: "2027-01-31",
-    blockedBy: "#7055",
-  },
-  "EntityManager/node-mikroorm/valueobject": {
-    deferred:
-      "the MikroORM repository imports `EntityManager` from @mikro-orm/postgresql beside the domain type of that name",
-    reviewUntil: "2027-01-31",
-    blockedBy: "#7055",
-  },
-  "Set/node-mikroorm/aggregate": {
-    deferred:
-      "the MikroORM repository's sort allow-list spells `new Set<string>(…)`, which the domain type of that name shadows",
-    reviewUntil: "2027-01-31",
-    blockedBy: "#7055",
-  },
-  "Set/node-mikroorm/enum": {
-    deferred:
-      "the MikroORM repository's sort allow-list spells `new Set<string>(…)`, which the domain type of that name shadows",
-    reviewUntil: "2027-01-31",
-    blockedBy: "#7055",
-  },
-  "Set/node-mikroorm/valueobject": {
-    deferred:
-      "the MikroORM repository's sort allow-list spells `new Set<string>(…)`, which the domain type of that name shadows",
-    reviewUntil: "2027-01-31",
-    blockedBy: "#7055",
-  },
 };
