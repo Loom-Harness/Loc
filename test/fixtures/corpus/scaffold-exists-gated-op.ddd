@@ -54,7 +54,13 @@ system ScaffoldExistsGatedOp {
     api.shop.relabelRack({ id: rack.id, to: "B" })
     expect(api.shop.getRackById({ id: rack.id }).label).toBe("B")
 
+    api.categories.update(tools.id, { name: "Hand tools" })
+    expect(api.categories.getById(tools.id).name).toBe("Hand tools")
+    expect(api.categories.all().total).toBe(1)
     let seal = api.seals.create({ category: tools.id })
+    expect(api.seals.getById(seal.id).category).toBe(tools.id)
+    expect(api.seals.all().total).toBe(1)
+    api.seals.update(seal.id, { category: tools.id })
     expect(api.shop.relabelRack({ id: rack.id, to: "C" })).toThrow(403)
     expect(api.relabeler.run({ rack: rack.id, to: "D" })).toThrow(403)
     expect(api.shop.getRackById({ id: rack.id }).label).toBe("B")
@@ -64,5 +70,7 @@ system ScaffoldExistsGatedOp {
     expect(api.shop.getRackById({ id: rack.id }).label).toBe("C")
     api.relabeler.run({ rack: rack.id, to: "E" })
     expect(api.shop.getRackById({ id: rack.id }).label).toBe("E")
+    let spare = api.categories.create({ name: "Spare" })
+    api.categories.destroy(spare.id)
   }
 }
