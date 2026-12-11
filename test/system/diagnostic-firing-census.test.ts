@@ -6124,6 +6124,10 @@ system S {
   // A workflow `send` / `step` (D-WORKFLOW-STEPS).  Each fixture is the
   // `sendModel` system with one defect in the create body or the topology.
   "loom.workflow-send-handler": sendModel(`step a { send Audit { qty: 1 } } final`),
+  "loom.workflow-send-create-unsupported": sendModel(`send StartChild { qty: 1 }`).replace(
+    "commandHandler ReleaseHandler(cmd: Release) { }",
+    "commandHandler ReleaseHandler(cmd: Release) { }\n      command StartChild { qty: int }\n      workflow Child { create(c: StartChild) { } }",
+  ),
   "loom.workflow-send-outbox-unsupported": sendModel(`send Billing.Charge { amount: 1 }`, true),
   "loom.workflow-send-placement": sendModel(`send Release { qty: 1 }`).replace(
     "commandHandler ReleaseHandler(cmd: Release) { }",

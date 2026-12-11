@@ -11,6 +11,7 @@ import { didYouMean, type MessageEntry } from "./_shared.js";
 /** The code first-segments this family owns. */
 export const segments = [
   "event",
+  "reactor",
   "correlation",
   "emit",
   "applier",
@@ -316,4 +317,38 @@ export const messages = {
     `'${p.event}.${p.eventField}', which carries no mask: the event answers that value in ` +
     `clear on '${p.aggregate}'s event stream (\`events(id)\`). Give '${p.event}.${p.eventField}' ` +
     `the same \`mask unless\` if the value is sensitive.`,
+  // ----------------------------------------------------------------------
+  // reactors: src/ir/validate/checks/reactor-principal-checks.ts and the reactor routing checks
+  // ----------------------------------------------------------------------
+  "loom.reactor-gate-unsatisfiable": (p: {
+    reactor: unknown;
+    event: unknown;
+    where: unknown;
+    gate: unknown;
+  }) =>
+    `reactor '${p.reactor}' runs as the system principal (no request user: every claim is empty, ` +
+    `\`currentUser.isSystem\` is true), but ${p.where} is gated by \`requires ${p.gate}\`, which reads ` +
+    `\`currentUser\` and never admits the system principal — so every '${p.event}' this reactor ` +
+    `handles will be refused with 403.  If the reactor is allowed to do this, say so in the gate: ` +
+    `\`requires currentUser.isSystem || ${p.gate}\`; otherwise call an ungated operation, or move the ` +
+    `check onto the command that emits '${p.event}'.`,
+
+  "loom.reactor-channel-ambiguous": (p: {
+    name: unknown;
+    label: unknown;
+    event: unknown;
+    length: unknown;
+    carriers: unknown;
+    carriers2: unknown;
+  }) =>
+    `workflow '${p.name}': ${p.label} subscribes to event '${p.event}', which is ` +
+    `carried by ${p.length} channels (${p.carriers}). In-process dispatch ` +
+    `records the first by declaration order ('${p.carriers2}') — carry '${p.event}' on a ` +
+    `single channel to keep routing unambiguous.`,
+  "loom.reactor-without-starter": (p: { name: unknown; reactors: unknown }) =>
+    `workflow '${p.name}' declares reactors (${p.reactors}) but no 'create' starter, so no ` +
+    `instance is ever created for them to route to: every inbound event logs 'event_unrouted' ` +
+    `and returns. Add a starter — an event-triggered 'create(e: <Event>) by <expr> { … }' for ` +
+    `the event that begins the saga, or a command-triggered 'create(…) { … }' that supplies ` +
+    `the correlation key.`,
 } satisfies Record<string, MessageEntry>;
