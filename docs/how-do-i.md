@@ -46,7 +46,7 @@ toolchain does today.
 | Share one row with another user or organisation | `shareable` | [`auth.md`](auth.md) |
 | Hide a field from some roles | `mask unless` | [`auth.md`](auth.md) |
 | Keep each customer's data apart | `tenancy by …` and `tenantOwned` | [`tenancy.md`](tenancy.md) |
-| Model organisations inside organisations | The tenant registry tree and `organizationContext` | [`tenancy.md`](tenancy.md) |
+| Model organisations and switch between them | The flat tenant registry and `organizationContext` | [`tenancy.md`](tenancy.md) |
 | Record who changed what | `auditable` | [`audit.md`](audit.md) |
 | Delete without losing the row | `softDeletable` | [`capabilities.md`](capabilities.md) |
 

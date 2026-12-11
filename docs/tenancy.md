@@ -109,9 +109,8 @@ system Billder {
   CREATE INDEX "invoices_tenant_id_id_idx" ON "invoicing"."invoices" ("tenant_id", "id");
   ```
 
-  `tenantId` is the only column tenancy adds to a row. Where an org sits in
-  the registry tree takes no part in a data read: a row is visible to its own
-  org only.
+  `tenantId` is the only column tenancy adds to a row. The registry is
+  flat: a row is visible to its own org only.
 - **`crossTenant`** — an aggregate-header modifier, for shared reference data
   (`Plan`, `Country`). A stance marker: attaches nothing, generates nothing — it
   exists so "no tenant filter" is a declared decision, never an accident. It sits
@@ -603,12 +602,15 @@ and writes in the event's tenant too
 await runAsEventOrigin({ tenant: aggregate.tenantId, causedBy: origin?.causedBy ?? null }, dispatchAll);
 ```
 
-## The registry tree — `implements tenantRegistry`
+## The registry — `implements tenantRegistry`
 
-The tenant registry becomes a tree of orgs by carrying `implements
-tenantRegistry` — a built-in prelude capability (`src/macros/prelude.ts`, next
-to `tenantOwned`). It **provides** one field, which the author does not write
-(unfold the capability to see it):
+The tenant registry is flat: a list of orgs with no hierarchy. The aggregate is
+marked with `implements tenantRegistry` — a built-in prelude capability
+(`src/macros/prelude.ts`, next to `tenantOwned`) that adds no field. A registry
+row is visible to its own org only, plus a registry rule an author writes (see
+[the access reason](#the-access-reason-and-the-access-record)). An app that
+wants a hierarchy of orgs keeps an ordinary field on the registry; it has no
+access meaning, and a parent org does not see its child orgs' rows.
 
 ```ddd
 tenancy by user.tenantId of Organization
@@ -616,63 +618,13 @@ tenancy by user.tenantId of Organization
 aggregate Organization with crudish {
   name: string
   implements tenantRegistry
-  // — what `implements tenantRegistry` provides —
-  //   parent: Organization id?               // self-FK; null = a top-level org
-
-  // Re-parenting is an operation the author writes; the capability generates none.
-  operation move(to: Organization id) requires currentUser.role == "admin" {
-    parent := to
-  }
-}
-```
-
-```sql
--- migrations/…_billing_initial.sql (generated, node)
-CREATE TABLE "accounts"."organizations" (
-  …
-  "parent" UUID NULL,
-  …
-  FOREIGN KEY ("parent") REFERENCES "accounts"."organizations" ON DELETE RESTRICT
-);
-CREATE INDEX "organizations_parent_idx" ON "accounts"."organizations" ("parent");
-```
-
-- **`parent: Self id?`** — an ordinary, mutable, nullable self-FK (`Self`
-  resolves to the registry aggregate). A child org's signup passes it at
-  create; an author-written operation (`parent := to`) moves an org later. A
-  move is one `parent` update — nothing positional is stamped on any other row.
-  It lands in migrations as a nullable self-referential FK plus a
-  `<table>_parent_idx`.
-- **No generated `move`.** Guarding a move against cycles or against moving an
-  org under another customer is the author's operation's job (its `requires`
-  and `policy`). The generated code stays correct whatever the author's move
-  allows: the ancestors walk terminates on a cycle
-  ([`organizationContext.ancestors`](#organizationcontext--the-operating-scope-and-its-switch-gate)).
-- **The tree is for managing sub-tenants, not for reading data.** It records
-  which org sits under which, so the author's registry operations and
-  workflows can create and administer child orgs. It takes no part in a data
-  read: a `tenantOwned` row stays visible to its own org only, and a parent
-  org does not see its child orgs' rows (nor a child its parent's). Who may
-  create or administer a child org is the author's ordinary `requires` and
-  `policy` on the registry — the capability gates nothing by itself.
-
-A child-org signup is an ordinary create factory that loads the parent and
-creates the child with its `parent` FK:
-
-```ddd
-workflow signUpChild {
-  create(nm: string, seg: string, par: Org id) {
-    let loaded = Orgs.get(par)
-    let child = Org.create(name: loaded.name + "." + seg + "." + nm, parent: par)
-  }
 }
 ```
 
 Structural verification (`src/ir/validate/checks/tenancy-checks.ts`): only under
 a `tenancy by` system (`loom.tenant-registry-without-tenancy`), **exactly one**
 aggregate (`loom.tenancy-registry-duplicate`), and it must be the `of <Registry>`
-target (`loom.tenancy-registry-not-target`). `parent`'s self-reference is
-structural (`Self`), so it needs no check. Rows carry `tenantId` only.
+target (`loom.tenancy-registry-not-target`). Rows carry `tenantId` only.
 
 ## The `policy {}` block — levels, row rules and `deny`
 
@@ -860,8 +812,8 @@ A workflow that mutates every row a criterion read returns fails whole when one
 row lies outside the caller's write scope: the op route's 404, and the
 transaction rolls back.
 
-**Reach beyond the own org is an explicit act**, never a consequence of where
-an org sits in the registry tree: a share or a `crossTenant` rule (D-SHARING).
+**Reach beyond the own org is an explicit act**: a share or a `crossTenant`
+rule (D-SHARING).
 The ladder's levels are `local` and `own`.
 
 **Validation (fail closed).** The target must be a tenant-owned aggregate in
@@ -923,22 +875,10 @@ await runAsEventOrigin({ tenant: String(o.tenantId), causedBy: currentEventOrigi
 
 `currentUser` is the **principal**: who is calling, their permissions, and —
 through the tenancy claim — their home org. `organizationContext` is the
-**operating scope**: the org this request acts *in*. It has two members:
+**operating scope**: the org this request acts *in*. It has one member:
 
 - `organizationContext.org` — the operating org's **id**: the home org, unless
   the request sends an `x-org-context` header naming an org the gate admits.
-- `organizationContext.ancestors` — the operating org **and** every org above
-  it on the registry tree, typed `<Registry> id[]`.
-
-In a row rule (or a policy function inlined into one),
-`organizationContext.ancestors.contains(<column>)` is a query predicate: the
-column is tested against the lineage (`<column> = ANY(<lineage>)`), so a row
-whose column names an org is visible to that org and every org below it —
-re-evaluated per request, so a move re-targets it with nothing rewritten
-([row rules](language-reference/17-auth.md#row-rules-when-and-own)).
-That is how a `shareable` aggregate's `Subtree` share reaches its grantee org's
-whole subtree ([sharing](auth.md#sharing--shareable)).
-
 Reads, writes and the tenant stamp **anchor on the operating org**: the
 prelude `tenantOwned` filters and stamps on `organizationContext.org`.
 `currentUser` is never rewritten by a switch — `currentUser.tenantId` still
@@ -951,21 +891,12 @@ system OrgContext {
 
   subdomain Core {
     context Books {
-      policy InLineage(org: Org id): bool = organizationContext.ancestors.contains(org)
-
       aggregate Account with tenantOwned, crudish {   // filter + stamp: organizationContext.org
         label: string
-        lineage: int?
-        underOrg: bool?
-        operation probe(org: Org id) {
-          lineage := organizationContext.ancestors.count()
-          underOrg := InLineage(org)
-        }
       }
       aggregate Org with crudish {
         name: string
         implements tenantRegistry
-        operation move(to: Org id) { parent := to }
       }
     }
   }
@@ -974,8 +905,7 @@ system OrgContext {
 ```
 
 `organizationContext.org` lowers to the principal member
-`currentUser.operatingOrg` and `.ancestors` to `currentUser.operatingAncestors`,
-both set once per request by the auth middleware:
+`currentUser.operatingOrg`, set once per request by the auth middleware:
 
 ```ts
 // node — auth/middleware.ts (generated)
@@ -986,20 +916,17 @@ async function orgContextFor(homeOrg: string, requested: string | undefined): Pr
   return orgRegistry !== null && (await orgRegistry.canRead(requested)) ? requested : null;
 }
 // …
-const homeUser: User = { ...claims, operatingOrg: homeOrg, operatingAncestors: [] };
+const homeUser: User = { ...claims, operatingOrg: homeOrg };
 const frame = requestContext();
 if (frame) frame.currentUser = homeUser;           // the admission read runs as the caller
 const operatingOrg = await orgContextFor(homeOrg, requestedOrgContext);
 if (operatingOrg === null) return orgContextForbidden(c, requestedOrgContext ?? "", homeOrg);
-const user: User = { ...homeUser, operatingOrg, operatingAncestors: await operatingAncestorsOf(operatingOrg) };
+const user: User = { ...homeUser, operatingOrg };
 
 // <ctx>/read-scopes.ts — the floor anchors on the operating org
 eq(schema.accounts.tenantId, requireCurrentUser().operatingOrg)
 // db/audit-stamp.ts — so does the stamp
 return { ...row, tenantId: currentUser.operatingOrg };
-// <context>/account.ts — probe()
-this._lineage = (currentUser.operatingAncestors).length;
-this._underOrg = (currentUser.operatingAncestors).includes(org);
 ```
 
 **The gate.** A switch re-roots every read and the write stamp onto a value the
@@ -1029,60 +956,37 @@ an RFC 7807 problem (`"title": "Forbidden"`). The deny is logged through the
 neutral catalog (`org_context_denied`, `warn`, fields `org_context` / `reason`
 / `status`), rendered by the node, .NET, Java, Python and Elixir auth emitters.
 
-**The ancestors walk.** `organizationContext.ancestors` is resolved once per
-request (memoized on the principal) by one recursive query over the registry's
-`parent`: one statement in `src/generator/_persistence/registry-walk.ts`, which the node,
-.NET, Java, Python and Elixir emitters import.
-`UNION` — set semantics — is the cycle guard: an author-written move can close
-a loop, and the walk stops the first time a row repeats. It is computed only
-on a deployable that hosts a context reading it.
-
-```sql
-WITH RECURSIVE up(id, parent) AS (
-  SELECT id, parent FROM "books"."orgs" WHERE id = $1
-  UNION SELECT o.id, o.parent FROM "books"."orgs" o JOIN up ON o.id = up.parent)
-SELECT id FROM up
-```
-
-| Backend | Where the gate runs | Admission read | Where the operating org / ancestors live |
+| Backend | Where the gate runs | Admission read | Where the operating org lives |
 |---|---|---|---|
-| node (Hono) | `authMiddleware` | `registerOrgRegistry` in `host/boot.ts` (drizzle `orgScope()` / MikroORM filters) | `User.operatingOrg` / `User.operatingAncestors` |
-| .NET | `UserMiddleware` | `I<Registry>Repository.GetByIdAsync` (EF query filters / Dapper scope) | `User.OperatingOrg` / `User.OperatingAncestors` |
-| Java (Spring) | `UserFilter` | `OrgRegistry.canRead` → `<Registry>Repository.findById` (Hibernate filters) | record components `operatingOrg()` / `operatingAncestors()`, set via `User.inOrg(…)` |
-| Python (FastAPI) | `AuthMiddleware` | an ORM `select` under the home principal (the `do_orm_execute` read scope) | `user.operating_org` / `user.operating_ancestors` (off `asdict()` / `/auth/me`) |
-| Elixir (Phoenix) | the `Auth` plug, `org_context_gate/2` | `<Registry>Repository.find_by_id/2` with the home principal | `current_user.operating_org` / `.operating_ancestors` (seeded on every principal the plug builds) |
+| node (Hono) | `authMiddleware` | `registerOrgRegistry` in `host/boot.ts` (drizzle `orgScope()` / MikroORM filters) | `User.operatingOrg` |
+| .NET | `UserMiddleware` | `I<Registry>Repository.GetByIdAsync` (EF query filters / Dapper scope) | `User.OperatingOrg` |
+| Java (Spring) | `UserFilter` | `OrgRegistry.canRead` → `<Registry>Repository.findById` (Hibernate filters) | record component `operatingOrg()`, set via `User.inOrg(…)` |
+| Python (FastAPI) | `AuthMiddleware` | an ORM `select` under the home principal (the `do_orm_execute` read scope) | `user.operating_org` (off `asdict()` / `/auth/me`) |
+| Elixir (Phoenix) | the `Auth` plug, `org_context_gate/2` | `<Registry>Repository.find_by_id/2` with the home principal | `current_user.operating_org` (seeded on every principal the plug builds) |
 
 **A deployable that does not host the registry** has no registry table: its
-gate admits the home org only — any other `x-org-context` is a runtime 403 —
-and a context it hosts that reads `organizationContext.ancestors` is refused at
-compile time
-(`loom.tenancy-registry-remote-unsupported`, naming the fix — host the
-registry's context there too). No registry copy is generated for it.
+gate admits the home org only — any other `x-org-context` is a runtime 403.
+No registry copy is generated for it.
 
 **Reactors.** An event reactor runs as the system principal, whose operating
 org is the triggering event's tenant — the operating org of the request that
-raised the event. It carries no ancestor set, so a reactor that reads
-`organizationContext.ancestors` (directly, or through an operation it calls) is
-`loom.org-context-ancestors-in-reactor`.
+raised the event.
 
 **Validation (fail closed).** `loom.org-context-surface` — a bare
-`organizationContext`, any member but `org` / `ancestors`, or any read inside a
+`organizationContext`, any member but `org`, or any read inside a
 `ui` (a frontend has no switch gate).
 `loom.org-context-gate-unmet` — a read in a context hosted by a backend
 deployable without `auth: required`. A `tenantOwned` write whose request has no
 operating org (a token without the tenancy claim) is a 403 naming the operating
 organization, not a 500. The runtime proof is the `org-context` leg of
 `tenancy-e2e` on node, .NET, Java, Python and Elixir (`npm run test:tenancy-org-context*`): an
-admitted and a refused switch, the stamp and reads on the operating org, the
-ancestors before and after an authored move, and a deliberate cycle that still
-answers.
+admitted and a refused switch, and the stamp and reads on the operating org.
 
 ## The access reason and the access record
 
-A switch of the operating org to an org **outside the caller's own top-level org**
-(the root of the registry tree above the caller's home org) needs a reason and
-leaves a record. Which switches can reach outside the tree is the registry's
-read scope: the switch admits an org the caller can read there, and a
+A switch of the operating org to **an org other than the caller's home org**
+needs a reason and leaves a record. Which switches can reach another org is the
+registry's read scope: the switch admits an org the caller can read there, and a
 `crossTenant` rung on the registry (`allow crossTenant on <Registry> when …`)
 lets the callers its `when` admits read, and so switch into, every org; a
 `crossTenant` read row rule on it (`allow crossTenant read on <Registry> as o
@@ -1109,10 +1013,8 @@ Who reads the records is the author's own `policy`, as above.
 On node the auth middleware, after it admits the switch and before any handler
 runs:
 
-- a switch inside the caller's own top-level org, or none, needs no reason and
-  writes nothing. The two orgs share a top-level org exactly when their ancestor
-  sets (`organizationContext.ancestors`' walk) meet; an org the registry does not
-  hold is outside every tree;
+- no switch, or a switch to the caller's home org, needs no reason and writes
+  nothing;
 - a switch into an org in which the caller holds an active membership
   (`tenantMembership`) needs no reason and writes nothing either: a member
   enters their own org, and only an entry by a `crossTenant` rung or row rule is
@@ -1126,16 +1028,15 @@ runs:
   `lastSeen` and adds one to `count`.
 
 ```http
-GET /api/access_records  (x-org-context: <org under another top org>)   → 400, no reason
+GET /api/access_records  (x-org-context: <another org>)   → 400, no reason
 GET /api/access_records  (x-org-context: …, x-access-reason: audit)     → 200, one row, count 1
 the same request again, the same day                                     → one row, count 2
 x-access-reason: billing                                                 → a second row
-x-org-context: <a child of the caller's own org>                         → 200, no row
 ```
 
 ```ts
 // auth/middleware.ts (generated)
-if (operatingOrg !== homeOrg && (await leavesTopOrg(homeOrg, operatingOrg))) {
+if (operatingOrg !== homeOrg) {
   const reason = (c.req.header("x-access-reason") ?? "").trim();
   if (reason === "" || reason.length > ACCESS_REASON_MAX_LENGTH) return accessReasonRefused(c);
   await recordAccess(String(claims.id), operatingOrg, reason);
@@ -1178,7 +1079,7 @@ Each actor resolves to one of three kinds, tried in this order:
 | `kind` | When | Shown |
 |---|---|---|
 | `member` | the actor holds a membership in the viewed tenant, active or left, whatever their home org | the stored copy plus `name`, masked as the membership's own read masks it for this caller (`mask unless <profileReaders>()`) |
-| `pseudonym` | no membership, and the actor's home top-level org is not the viewed tenant's top org (a support engineer admitted by a `crossTenant` rule) | `id` (opaque), `name: null`, `role: null`, `reason` (their access record for that UTC day, else null) |
+| `pseudonym` | no membership, and the actor's home org is not the viewed tenant (a support engineer admitted by a `crossTenant` rule) | `id` (opaque), `name: null`, `role: null`, `reason` (their access record for that UTC day, else null) |
 | `unknown` | anything else, an erased membership included | the stored copy plus `name: null` |
 
 ```json
@@ -1196,9 +1097,7 @@ the server secret `HISTORY_PSEUDONYM_KEY` (the read fails while it is unset): th
 same user is the same id for one tenant and a different one for another, and the
 id says nothing about the user without the key. The reason is the one on the
 actor's access record for the entry's UTC day in force at the entry's time (the
-day's latest record first seen by then, else the day's earliest). Two orgs share
-a top-level org by the registry's ancestor walk, as the switch gate does; without
-a registry tree, only the same org does.
+day's latest record first seen by then, else the day's earliest).
 
 The viewed tenant is the tenant that owns the viewed row (the registry row's own
 id, or a tenant-owned row's `tenantId`); an audited aggregate outside tenancy
