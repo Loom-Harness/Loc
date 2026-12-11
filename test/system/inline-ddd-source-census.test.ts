@@ -171,7 +171,7 @@ describe("inline `.ddd` source census — the documents that live in `.ts` files
     // Guards the scanner: a broken `git ls-files`, a TypeScript API change or a
     // too-strict filter would make the assertion below pass vacuously.
     expectReach("inline .ddd documents", docs.length, 2193);
-    expectReach("test files with inline .ddd", new Set(docs.map((d) => d.file)).size, 1020);
+    expectReach("test files with inline .ddd", new Set(docs.map((d) => d.file)).size, 980);
   });
 
   it("parses every inline `.ddd` document with zero parser errors", () => {

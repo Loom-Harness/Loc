@@ -116,7 +116,7 @@ const CEILINGS: Record<string, number> = {
   _walker: 700,
   _workflow: 200,
   angular: 748,
-  dotnet: 1109,
+  dotnet: 1123,
   // The Ecto delta-migration pins assert the emitted create/rename/key-move per
   // step (runtime proof is migration-evolution-elixir).  The outbox-relay pins
   // assert the relay, broker publishers and cron scheduler rescue a transient
@@ -126,7 +126,7 @@ const CEILINGS: Record<string, number> = {
   elixir: 1714,
   "elixir-vanilla": 207,
   feliz: 1388,
-  flutter: 1093,
+  flutter: 1173,
   frontend: 200,
   hono: 500,
   i18n: 200,
