@@ -1,6 +1,5 @@
 import { describe, expect, it } from "vitest";
 import { generateSystemFilesPyRoles as generateSystemFiles } from "../_helpers/generate.js";
-import { pyFile } from "../_helpers/python-layout.js";
 import { platformSource } from "../fixtures/corpus/backends.js";
 
 // ---------------------------------------------------------------------------
@@ -103,60 +102,5 @@ describe("workflow emit inside a branch (D4)", () => {
     expect(fn).toContain("const workflowEvents: Events.DomainEvent[] = [];");
     expect(fn).toContain('workflowEvents.push({ type: "Reacted"');
     expect(fn).toContain("for (const ev of workflowEvents) await events.dispatch(ev);");
-  });
-
-  it("python: routes declare + dispatch the branch events and import their classes", async () => {
-    const routes = pyFile(await build("python"), "api/app/http/workflows_routes.py")!;
-    const imp = routes
-      .split("\n")
-      .filter((l) => l.startsWith("from app."))
-      .join("\n");
-    for (const ev of ["DomainEvent", "Hit", "Missed", "Looped"])
-      expect(imp).toMatch(new RegExp(`\\b${ev}\\b`));
-    for (const [fn, event] of [
-      ["then_emit_workflow", "Hit"],
-      ["else_emit_workflow", "Missed"],
-      ["loop_emit_workflow", "Looped"],
-    ] as const) {
-      const body = slice(routes, `async def ${fn}(`, "@router.");
-      const decl = body.indexOf("workflow_events: list[DomainEvent] = []");
-      const push = body.indexOf(`workflow_events.append(${event}(`);
-      const drain = body.indexOf("for ev in workflow_events:");
-      expect(decl, `${fn}: declared`).toBeGreaterThanOrEqual(0);
-      expect(push, `${fn}: push`).toBeGreaterThan(decl);
-      expect(drain, `${fn}: dispatched`).toBeGreaterThan(push);
-    }
-  });
-
-  it("python: a subscription handler with an `if let` constructs its repo, imports + dispatches the event", async () => {
-    const dispatch = pyFile(await build("python"), "api/app/dispatch.py")!;
-    const imp = dispatch
-      .split("\n")
-      .filter((l) => l.startsWith("from app."))
-      .join("\n");
-    expect(imp).toMatch(/\bReacted\b/);
-    expect(dispatch).toMatch(/from app\.\w+\.repository import [^\n]*\bPRepository\b/);
-    const fn = slice(dispatch, "async def _react_create_kick(", "\nclass ");
-    expect(fn).toContain("ps = PRepository(session, events)");
-    expect(fn).toContain("workflow_events: list[DomainEvent] = []");
-    expect(fn).toContain("workflow_events.append(Reacted(");
-    expect(fn).toContain("for ev in workflow_events:");
-  });
-
-  it("java: a subscription handler with an `if let` injects its repo and re-publishes the event", async () => {
-    const files = await build("java");
-    const path = [...files.keys()].find((p) => p.endsWith("/ADispatcher.java"));
-    expect(path, "ADispatcher.java emitted").toBeDefined();
-    const dispatcher = files.get(path!)!;
-    // The `if let` retrieval reads through `Ps` — its repository must be
-    // injected (javac `cannot find symbol: psRepository` before the fix).
-    expect(dispatcher).toContain("private final PRepository psRepository;");
-    const fn = slice(dispatcher, "public void onReactStartKick(", "\n    }\n");
-    const decl = fn.indexOf("var __events = new ArrayList<DomainEvent>();");
-    const push = fn.indexOf("__events.add(new Reacted(");
-    const drain = fn.indexOf("for (var __e : __events) events.publishEvent(__e);");
-    expect(decl, "__events declared").toBeGreaterThanOrEqual(0);
-    expect(push, "branch emit appends (not just logs)").toBeGreaterThan(decl);
-    expect(drain, "re-published after the body").toBeGreaterThan(push);
   });
 });

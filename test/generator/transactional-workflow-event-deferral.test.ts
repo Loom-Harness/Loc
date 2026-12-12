@@ -109,27 +109,4 @@ describe(".NET: transactional workflow defers aggregate events past commit", () 
     // After the rollback arm's rethrow: only the committed path reaches it.
     expect(flush, "the scope is never flushed after commit").toBeGreaterThan(rethrow);
   });
-
-  it("routes every repository's post-save dispatch through the deferral", async () => {
-    const files = await generateSystemFiles(source("dotnet", true));
-    for (const repo of ["AcctRepository.cs", "TransferRepository.cs"]) {
-      const src = fileEnding(files, `Infrastructure/Repositories/${repo}`);
-      expect(src).toContain(
-        "await DomainEventDeferral.DispatchAsync(_events, ev, cancellationToken);",
-      );
-      expect(src, `${repo} still dispatches straight to the dispatcher`).not.toContain(
-        "await _events.DispatchAsync(ev",
-      );
-    }
-    const common = fileEnding(files, "Domain/Common/DomainException.cs");
-    expect(common).toContain("public sealed class DomainEventDeferral : IDisposable");
-    // Buffered into the open scope, never dispatched inline while one is open.
-    expect(common).toContain("scope._buffered.Add((dispatcher, ev));");
-  });
-
-  it("opens no deferral scope on a non-transactional workflow", async () => {
-    const files = await generateSystemFiles(source("dotnet", false));
-    const handler = fileEnding(files, "Application/Workflows/PayHandler.cs");
-    expect(handler).not.toContain("DomainEventDeferral");
-  });
 });

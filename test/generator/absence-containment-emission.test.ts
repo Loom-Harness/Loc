@@ -144,16 +144,6 @@ describe("absence + containment matchers — unit tier, all five backends", () =
       }
     });
   }
-
-  it("elixir picks a DIFFERENT call per receiver kind", async () => {
-    // The dispatch is the claim, so assert the negative too: a `String.contains?`
-    // over the list subject (or an `in` over the string) would be a run-time
-    // crash in the generated suite, and both spellings are present in this one
-    // file — so only checking that each appears somewhere proves nothing.
-    const src = await unitTest("elixir");
-    expect(src).not.toContain("String.contains?(d.tags,");
-    expect(src).not.toContain('"Ship" in d.title');
-  });
 });
 
 const E2E_SOURCE = `

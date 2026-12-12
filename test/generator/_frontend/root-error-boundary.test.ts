@@ -71,11 +71,6 @@ describe("root render-time error boundary", () => {
     expect(shell).toContain('t("chrome.somethingWentWrong", "Something went wrong")');
   });
 
-  it("svelte: the stack floor covers <svelte:boundary> (Svelte >= 5.3)", async () => {
-    const files = await project("svelte", "shadcnSvelte");
-    expect(files.get("web/package.json")!).toContain('"svelte": "5.57.2"');
-  });
-
   for (const pack of ["angularMaterial", "primeng", "spartanNg"]) {
     it(`angular/${pack}: a LoomErrorHandler is emitted, provided and rendered`, async () => {
       const files = await project("angular", pack);

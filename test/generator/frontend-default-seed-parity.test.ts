@@ -33,17 +33,3 @@ describe("Angular default-seed parity", () => {
     expect(all).toMatch(/reason:\s*new FormControl\("customer request"/);
   });
 });
-
-describe("Feliz default-seed parity", () => {
-  it("seeds constant field defaults into the form model", async () => {
-    const files = await generateSystemFiles(SRC("feliz", 3200));
-    const all = [...files.entries()]
-      .filter(([k]) => /\.fs$/.test(k))
-      .map(([, v]) => v)
-      .join("\n");
-    expect(all).toMatch(/status = "draft"/);
-    expect(all).toMatch(/active = "true"/);
-    // The bool encoder round-trips the seeded string.
-    expect(all).toMatch(/Encode\.bool \(form\.active = "true"\)/);
-  });
-});

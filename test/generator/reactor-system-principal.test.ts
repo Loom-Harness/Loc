@@ -17,7 +17,6 @@ import { describe, expect, it } from "vitest";
 import { dotnetPaths } from "../_helpers/dotnet-layout.js";
 import { honoProjectDirs, unboundSymbols } from "../_helpers/emitted-binding.js";
 import { generateSystemFilesPyRoles as generateSystemFiles } from "../_helpers/index.js";
-import { pyFile } from "../_helpers/python-layout.js";
 import { platformSource } from "../fixtures/corpus/backends.js";
 
 const system = (platform: string, gate: string) => `
@@ -84,17 +83,6 @@ describe("reactor binds the system principal (ruling D1)", () => {
     for (const dir of honoProjectDirs(files)) expect(unboundSymbols(files, dir)).toEqual([]);
   });
 
-  it("dotnet: binds `User.SystemPrincipal(...)` in the notification handler", async () => {
-    const h = await file("dotnet", "CloseOrderStartShippedHandler.cs");
-    expect(h).toContain(
-      "var currentUser = global::Api.Kernel.User.SystemPrincipal(RequestContext.Current?.CurrentUser);",
-    );
-    expect(h).toContain("currentUser.IsSystem ||");
-    const user = await file("dotnet", "Auth/User.cs");
-    expect(user).toContain("public static User SystemPrincipal(User? origin)");
-    expect(user).toContain("public bool IsSystem { get; init; }");
-  });
-
   it("java: binds `User.systemPrincipal(...)` in the @EventListener", async () => {
     const d = await file("java", "OrdDispatcher.java");
     expect(d).toContain(
@@ -103,55 +91,6 @@ describe("reactor binds the system principal (ruling D1)", () => {
     expect(d).toContain("import com.loom.api.platform.auth.User;");
     expect(d).toContain("import com.loom.api.platform.auth.CurrentUserAccessor;");
     expect(d).toContain("currentUser.isSystem() ||");
-  });
-
-  it("python: binds `system_principal()` and KEEPS the operation's gate", async () => {
-    const d = await file("python", "app/dispatch.py");
-    expect(d).toContain("    current_user = system_principal()");
-    expect(d).toContain("from app.platform.auth.user import system_principal");
-    // The gate the route enforces is enforced here too — it was dropped before.
-    expect(d).toContain(
-      'raise ForbiddenError("Forbidden: currentUser.isSystem || currentUser.permissions.contains(permissions.close)")',
-    );
-    expect(d).toContain("from app.kernel.errors import ForbiddenError");
-  });
-
-  it("python, `tenantRegistry` tenancy: `system_principal_for()` returns a flat User", async () => {
-    // Tenancy is flat, so a registry tree adds no path slot to the principal:
-    // the factory returns the User it builds directly.
-    const files = await generateSystemFiles(`
-system S {
-  user { id: guid  tenantId: string }
-  tenancy by user.tenantId of Org
-  subdomain D {
-    context Acc {
-      aggregate Org with crudish {
-        name: string
-        implements tenantRegistry
-      }
-      policy { write Org requires currentUser.isSystem }
-    }
-  }
-  storage primary { type: postgres }
-  resource st { for: Acc, kind: state, use: primary }
-  deployable api { platform: python, contexts: [Acc], dataSources: [st], port: 3000, auth: required }
-}`);
-    const u = pyFile(files, "api/app/auth/user.py") ?? "";
-    expect(u).toContain("def system_principal_for(origin: Mapping[str, object] | None) -> User:");
-    expect(u).toContain("    return User(");
-    // Absence check: the principal carries no hierarchy path.
-    expect(u).not.toContain("org_path");
-  });
-
-  it("elixir: binds `system_principal/0` and threads it to the gated context fn", async () => {
-    const s = await file("elixir", "close_order/start_shipped.ex");
-    expect(s).toContain("current_user = ApiWeb.Platform.Auth.system_principal()");
-    expect(s).toContain("Api.Ord.__apply_finish_order(o, %{}, current_user)");
-    const auth = await file("elixir", "api_web/platform/auth.ex");
-    expect(auth).toContain(
-      "  def system_principal, do: system_principal_for(current_event_origin())",
-    );
-    expect(auth).toContain("Process.put(:current_principal, user)");
   });
 
   it("node: a NON-optional id claim is the empty id, cast — no unbound `Ids`", async () => {

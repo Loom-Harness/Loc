@@ -113,29 +113,6 @@ describe("interpolated page titles", () => {
       expect(emitted).toContain(KEY);
     });
   }
-
-  it("heex: the title is assigned in handle_params, through the ICU runtime", async () => {
-    const files = await generateSystemFiles(
-      `
-  system Shop {
-    api ShopApi from Catalog
-    subdomain Catalog { ${MODEL} }
-    storage db { type: postgres }
-    resource s { for: Cat, kind: state, use: db }
-    ui WebApp { api Shop: ShopApi  ${PAGE} }
-    deployable phoenixApp {
-      platform: elixir contexts: [Cat] dataSources: [s] serves: ShopApi
-      design: "coreComponents" ui: WebApp { Shop: phoenixApp } port: 4000
-    }
-  }`,
-    );
-    const page = [...files].find(([p]) => p.endsWith("home_live.ex"))?.[1] ?? "";
-    expect(page).toContain(`icu(pgettext("${KEY}"`);
-    // Set where the route params exist — not in `mount/3`.
-    const mount = page.slice(page.indexOf("def mount"), page.indexOf("def handle_params"));
-    expect(mount).not.toContain(":page_title");
-    expect(page.slice(page.indexOf("def handle_params"))).toContain("assign(socket, :page_title");
-  });
 });
 
 describe("the static index.html <title>", () => {

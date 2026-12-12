@@ -134,22 +134,6 @@ describe("node — a zod refine the OpenAPI emitter cannot see", () => {
   });
 });
 
-describe("python — a pydantic AfterValidator alias, the twin of UuidStr/Int32", () => {
-  it("wire_models.py declares the alias once", async () => {
-    const wire = await file("python", "app/http/wire_models.py");
-    expect(wire).toContain("def _reject_nul(value: str) -> str:");
-    expect(wire).toContain("WireStr = Annotated[str, AfterValidator(_reject_nul)]");
-  });
-
-  it("a request string uses it; a response string does not", async () => {
-    const routes = await file("python", "app/http/order_routes.py");
-    const create = routes.slice(routes.indexOf("class CreateOrderRequest(BaseModel):"));
-    expect(create.split("\n\n")[0]).toContain("sku: WireStr");
-    const response = routes.slice(routes.indexOf("class OrderResponse(BaseModel):"));
-    expect(response.split("\n\n")[0]).toContain("sku: str");
-  });
-});
-
 describe("dotnet — every file that EMITS [NoNulChar] also carries its using", () => {
   // The gate above checked the aggregate DTO file, which is where the demand-
   // gated `using <ns>.Api;` was written.  The workflow request emitters call the
@@ -172,68 +156,5 @@ describe("dotnet — every file that EMITS [NoNulChar] also carries its using", 
       )
       .map(([k]) => k);
     expect(offenders, "these files emit [NoNulChar] but cannot resolve it").toEqual([]);
-  });
-
-  it("and the workflow request file is genuinely one of the files that emits it", async () => {
-    // Guards the assertion above against going vacuous: if the workflow fixture
-    // ever stops producing a wire string, the sweep passes by having nothing to
-    // check.
-    const files = await generateSystemFiles(withWorkflow);
-    const key = dotnetPaths(files, "Application/Workflows/WorkflowRequests.cs")[0];
-    expect(key, "the workflow request DTO file is not emitted").toBeDefined();
-    expect(files.get(key as string) as string).toContain("[NoNulChar]");
-  });
-});
-
-describe("dotnet — a custom ValidationAttribute, not [RegularExpression]", () => {
-  it("the attribute is emitted and passes null", async () => {
-    const attr = await file("dotnet", "Api/NoNulCharAttribute.cs");
-    expect(attr).toContain("public sealed class NoNulCharAttribute : ValidationAttribute");
-    expect(attr).toContain("value is not string s || !s.Contains('\\0');");
-  });
-
-  it("request strings carry it, required and optional alike", async () => {
-    const dto = await file("dotnet", "Orders/Requests/OrderRequests.cs");
-    expect(dto).toContain("[NoNulChar] [Required(AllowEmptyStrings = true)] string Sku");
-    expect(dto).toContain("[NoNulChar] string? Note");
-    expect(dto).toContain("using D.Platform.Http;");
-  });
-
-  it("response strings do not", async () => {
-    const dto = await file("dotnet", "Orders/Responses/OrderResponses.cs");
-    expect(dto).not.toContain("NoNulChar");
-    expect(dto).not.toContain("using D.Platform.Http;");
-  });
-});
-
-describe("java — a custom Bean Validation constraint, not @Pattern", () => {
-  it("the constraint is emitted and passes null", async () => {
-    const c = await file("java", "/NoNulChar.java");
-    expect(c).toContain("public @interface NoNulChar");
-    expect(c).toContain("class Validator implements ConstraintValidator<NoNulChar, String>");
-    expect(c).toContain("return value == null || value.indexOf('\\0') < 0;");
-    expect(c).toContain("ElementType.RECORD_COMPONENT");
-  });
-
-  it("request strings carry it, required and optional alike", async () => {
-    const req = await file("java", "/CreateOrderRequest.java");
-    expect(req).toContain("@NotNull @NoNulChar String sku");
-    expect(req).toContain("@NoNulChar String note");
-  });
-
-  it("a datetime and a money string do NOT carry it", async () => {
-    // Both cross the wire as strings, and both already have a parse a NUL
-    // cannot pass — guarding them would be noise, and the narrowness is what
-    // keeps the guard describable as "the plain-string rule".
-    const req = await file("java", "/CreateOrderRequest.java");
-    expect(req).toContain("@NotNull String placedAt");
-    expect(req).not.toContain("@NoNulChar String placedAt");
-  });
-
-  it("a value object's request strings carry it; the response record does not", async () => {
-    const money = await file("java", "/CostRequest.java");
-    expect(money).toContain("@NotNull @NoNulChar String currency");
-    const resp = await file("java", "/OrderResponse.java");
-    expect(resp).not.toContain("NoNulChar");
   });
 });

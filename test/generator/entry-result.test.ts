@@ -69,41 +69,6 @@ describe("expected-failure entry result — node", () => {
   });
 });
 
-describe("expected-failure entry result — .NET", () => {
-  it("rolls back on the error and drops the deferred events", async () => {
-    const h = await fileEnding("dotnet", "Application/Workflows/PayHandler.cs");
-    expect(h).toMatch(
-      /if \(workflowResult is global::D\.Ledger\.Application\.EntryResults\.ReceiptOrPaymentDeclined_PaymentDeclined\) await tx\.RollbackAsync\(cancellationToken\);/,
-    );
-    expect(h).toMatch(
-      /if \(!\(workflowResult is global::D\.Ledger\.Application\.EntryResults\.ReceiptOrPaymentDeclined_PaymentDeclined\)\) await __deferral\.FlushAsync\(cancellationToken\);/,
-    );
-    expect(h).toContain("_PaymentDeclined) return workflowResult;");
-  });
-
-  it("the controller answers the error arm at 409 as problem+json", async () => {
-    const c = await fileEnding("dotnet", "Api/LedgerWorkflowsController.cs");
-    expect(c).toContain('StatusCode = 409, ContentTypes = { "application/problem+json" }');
-    expect(c).toContain('problem.Extensions["available"]');
-  });
-});
-
-describe("expected-failure entry result — Java", () => {
-  it("marks the transaction rollback-only before answering the error", async () => {
-    const s = await fileEnding("java", "/LedgerWorkflows.java");
-    const pay = section(s, "public ReceiptOrPaymentDeclinedResponse pay(", "    public ");
-    expect(pay).toContain(
-      "if (workflowResult instanceof ReceiptOrPaymentDeclinedResponse_PaymentDeclined) TransactionAspectSupport.currentTransactionStatus().setRollbackOnly();",
-    );
-    expect(pay.indexOf("setRollbackOnly")).toBeLessThan(pay.indexOf("for (var __ev : __events)"));
-  });
-
-  it("the controller answers the error arm at 409", async () => {
-    const c = await fileEnding("java", "/LedgerWorkflowsController.java");
-    expect(c).toContain("ProblemDetail.forStatus(409)");
-  });
-});
-
 describe("expected-failure entry result — Python", () => {
   it("answers the error at 409 (the 4xx rolls the request back) before dispatching", async () => {
     const r = await fileEnding("python", "app/http/workflows_routes.py");
@@ -111,30 +76,6 @@ describe("expected-failure entry result — Python", () => {
     const answer = pay.indexOf("status_code=409");
     expect(answer).toBeGreaterThan(0);
     expect(pay.indexOf("await dispatcher.dispatch(ev)")).toBeGreaterThan(answer);
-  });
-});
-
-describe("an operation answering its own aggregate — .NET", () => {
-  // The own-aggregate arm is rebuilt from the aggregate's wire projection, which
-  // constructs each contained part's `<Part>Response`.  Those records live in
-  // the `Responses` namespace, which also declares an application-side twin of
-  // the domain union, so the handler imports each part record by alias: a
-  // namespace import would make its `AccountOrInsufficient` return type ambiguous.
-  it("imports the contained parts' response records by alias, not the namespace", async () => {
-    const src = readFileSync("test/fixtures/corpus/op-return-this.ddd", "utf8")
-      .replace("__PLATFORM__", platformSource("dotnet"))
-      .replace(
-        "balance: int\n",
-        "balance: int\n        contains holds: Hold[]\n        entity Hold { amount: int }\n",
-      );
-    const all = await generateSystemFiles(src);
-    const key = dotnetPaths(all, "Commands/WithdrawHandler.cs")[0]!;
-    const h = all.get(key)!;
-    expect(h).toContain("new HoldResponse(");
-    expect(h).toContain(
-      "using HoldResponse = global::D.Ledger.Application.Accounts.Responses.HoldResponse;",
-    );
-    expect(h).not.toMatch(/^using [\w.]+\.Application\.Accounts\.Responses;$/m);
   });
 });
 

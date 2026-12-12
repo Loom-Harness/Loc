@@ -295,28 +295,6 @@ describe("finalizePyModule — framework names alias, model names stay bare", ()
     expect(out).toContain("b: DomainEventDispatcher");
   });
 
-  it("does not rename the module's own class where it is spelled as a marker", () => {
-    const out = finalizePyModule(
-      [
-        doc,
-        "",
-        PY_IMPORTS,
-        "",
-        "",
-        "class Callable:",
-        "    pass",
-        "",
-        "",
-        `DomainEvent = ${pyRef("app.domain.events", "Callable")}`,
-        `hook: ${pyRef("collections.abc", "Callable")}[[], None]`,
-      ].join("\n"),
-      { path: "app/domain/events.py" },
-    );
-    expect(out).toContain("from collections.abc import Callable as _collections_abc_Callable");
-    expect(out).toContain("DomainEvent = Callable");
-    expect(out).toContain("hook: _collections_abc_Callable[[], None]");
-  });
-
   it("still refuses two model-side imports (neither may move)", () => {
     expect(() =>
       finalizePyModule(

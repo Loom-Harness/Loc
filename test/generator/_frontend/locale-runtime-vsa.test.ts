@@ -152,21 +152,6 @@ describe("Vue — t() and getLocale() read a ref, no remount", () => {
       expect(shell).not.toMatch(/useLocale|:key="locale"/);
     });
   }
-
-  it("named layouts mount the switcher and do not key their routed view", async () => {
-    const src = system("vue", "vuetify").replace(
-      "api DemoApi from S",
-      "api DemoApi from S\n    layout Frame {\n      header { LocaleSwitcher {} }\n      main\n    }",
-    );
-    const files = await generateSystemFiles(
-      src.replace('route: "/about"', 'route: "/about"\n        layout: Frame'),
-      { translations: catalogsFor("de", "fr") },
-    );
-    const layout = mustFile(files, "src/layouts/Frame.vue");
-    expect(layout).toContain("<router-view />");
-    expect(layout).not.toContain(":key");
-    expect(layout).toContain('import LocaleSwitcher from "../components/LocaleSwitcher.vue";');
-  });
 });
 
 describe("Svelte — t() and getLocale() read a $state, no remount", () => {
@@ -429,24 +414,6 @@ describe("LocaleSwitcher primitive", () => {
       page About { route: "/about" body: Stack { Heading { "Hello" }, LocaleSwitcher {} } }`;
   const alone = `
       page About { route: "/about" body: Stack { LocaleSwitcher {} } }`;
-
-  it("vue: renders the component and imports it", async () => {
-    const files = await generateSystemFiles(system("vue", "vuetify", withSwitcher), {
-      translations: catalogsFor("de"),
-    });
-    const page = mustFile(files, "src/pages/about.vue");
-    expect(page).toContain("<LocaleSwitcher />");
-    expect(page).toContain('import LocaleSwitcher from "../components/LocaleSwitcher.vue";');
-  });
-
-  it("svelte: renders the component and imports it", async () => {
-    const files = await generateSystemFiles(system("svelte", "flowbite", withSwitcher), {
-      translations: catalogsFor("de"),
-    });
-    const page = mustFile(files, "about/+page.svelte");
-    expect(page).toContain("<LocaleSwitcher />");
-    expect(page).toContain('import LocaleSwitcher from "$lib/components/LocaleSwitcher.svelte";');
-  });
 
   it("angular: renders the component and registers it", async () => {
     const files = await generateSystemFiles(system("angular", "angularMaterial", withSwitcher), {

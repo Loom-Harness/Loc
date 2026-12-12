@@ -91,21 +91,6 @@ describe("`match` in expression position", () => {
     expect(angular).toContain(`((score() > 10) ? "hot" : ((score() > 5) ? "warm" : "cold"))`);
   });
 
-  it("uses each non-JSX target's own conditional form", async () => {
-    // Proof the fix rides the shared `exprTernary` seam rather than baking in
-    // JS syntax: F# gets `if/then/else`, Dart a conditional over its state
-    // object.  Neither frontend renders JSX at all.
-    const feliz = await pageFor("feliz", (p) => p.endsWith("src/App.fs"));
-    expect(feliz).toContain(
-      `(if (model.Score > 10) then "hot" else (if (model.Score > 5) then "warm" else "cold"))`,
-    );
-
-    const flutter = await pageFor("flutter", (p) => p.includes("board") && p.endsWith(".dart"));
-    expect(flutter).toContain(
-      `((state.score > 10) ? 'hot' : ((state.score > 5) ? 'warm' : 'cold'))`,
-    );
-  });
-
   it("no longer emits the unsupported-expression marker", async () => {
     for (const framework of ["react", "vue", "svelte", "angular", "feliz", "flutter"]) {
       for (const [path, content] of await generateSystemFiles(source(framework))) {

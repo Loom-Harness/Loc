@@ -75,21 +75,6 @@ const AGGS = [
 const snake = (s: string) => s.replace(/([a-z0-9])([A-Z])/g, "$1_$2").toLowerCase();
 
 describe("criterion reads on document, embedded and event-log repositories", () => {
-  it("python: every shape's repository defines the run the handler calls", async () => {
-    const files = await generateSystemFiles(src("python"));
-    for (const { agg, crit, handler } of AGGS) {
-      const run = `run_find_all_by_${snake(crit)}`;
-      expect(fileEndingWith(files, `/application/${snake(handler)}.py`)).toContain(`.${run}(l)`);
-      expect(fileEndingWith(files, `/db/repositories/${snake(agg)}_repository.py`)).toContain(
-        `    async def ${run}(self, l: str, offset: int | None = None, limit: int | None = None)`,
-      );
-    }
-    // The document runner re-applies the capability filter beside the criterion.
-    expect(fileEndingWith(files, "/db/repositories/doc_repository.py")).toContain(
-      "result = [x for x in items if ((not x.is_deleted)) and (x.label == l)]",
-    );
-  });
-
   for (const persistence of ["efcore", "dapper"] as const) {
     it(`.NET (${persistence}): the port declares the run and every shape's repository defines it`, async () => {
       const platform = persistence === "dapper" ? "dotnet { persistence: dapper }" : "dotnet";

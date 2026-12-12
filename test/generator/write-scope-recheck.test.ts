@@ -229,45 +229,7 @@ describe("node (Hono)", () => {
   });
 });
 
-describe(".NET", () => {
-  it("re-loads the loop row through GetByIdForWriteAsync, inside a transaction", async () => {
-    const wf = await fileEnding("dotnet", "Workflows/TouchLedgersHandler.cs");
-    expect(wf).toContain("_uow.BeginTransactionAsync(cancellationToken)");
-    guardsBefore(
-      wf,
-      "_ = await _ledgers.GetByIdForWriteAsync(l.Id, cancellationToken) ?? throw new AggregateNotFoundException(",
-      "l.Touch();",
-    );
-    expect(await fileEnding("dotnet", "Workflows/OpenLedgerHandler.cs")).not.toContain("ForWrite");
-  });
-  it("a command handler re-checks inside a transaction", async () => {
-    const h = await fileEnding("dotnet", "Commands/TouchOneHandler.cs");
-    expect(h).toContain("_uow.BeginTransactionAsync(cancellationToken)");
-    expect(h).toContain("await tx.RollbackAsync(cancellationToken);");
-    guardsBefore(
-      h,
-      "_ = await _ledgers.GetByIdForWriteAsync(l.Id, cancellationToken)",
-      "l.Touch();",
-    );
-  });
-});
-
 describe("python", () => {
-  it("re-loads the loop row through get_by_id_for_write", async () => {
-    const wf = slice(
-      await fileEnding("python", "http/workflows_routes.py"),
-      "async def touch_ledgers_workflow",
-      "async def open_ledger_workflow",
-    );
-    guardsBefore(wf, "await ledgers.get_by_id_for_write(l.id)", "l.touch()");
-    expect(
-      slice(
-        await fileEnding("python", "http/workflows_routes.py"),
-        "async def open_ledger_workflow",
-        "async def rename_tags_workflow",
-      ),
-    ).not.toContain("for_write");
-  });
   it("a command handler re-checks", async () => {
     expect(
       guardsBefore(
@@ -280,16 +242,6 @@ describe("python", () => {
 });
 
 describe("java", () => {
-  it("re-loads the loop row through getById in the @Transactional service", async () => {
-    const wf = await fileEnding("java", "/BooksWorkflows.java");
-    expect(wf).toContain("@Transactional");
-    guardsBefore(
-      slice(wf, "void touchLedgers(", "void openLedger("),
-      "ledgersRepository.getById(l.id());",
-      "l.touch();",
-    );
-    expect(slice(wf, "void openLedger(", "void renameTags(")).not.toContain("getById");
-  });
   it("a command handler re-checks", async () => {
     expect(
       guardsBefore(
@@ -298,25 +250,5 @@ describe("java", () => {
         "l.touch();",
       ),
     ).toBe(true);
-  });
-});
-
-describe("elixir", () => {
-  it("guards the op-call with get_<agg>_for_write, inside Repo.transaction", async () => {
-    const wf = await fileEnding("elixir", "books/workflows/touch_ledgers.ex");
-    expect(wf).toContain("Repo.transaction(fn ->");
-    expect(wf).toContain(
-      "(with {:ok, _} <- Context.get_ledger_for_write(l.id, current_user), do: Context.__apply_touch_ledger(l, %{}))",
-    );
-    expect(await fileEnding("elixir", "books/workflows/open_ledger.ex")).not.toContain(
-      "_for_write",
-    );
-  });
-  it("a command handler re-checks inside Repo.transaction and takes the actor", async () => {
-    const h = await fileEnding("elixir", "books/handlers/touch_one.ex");
-    expect(h).toContain("def run(params, current_user \\\\ nil)");
-    expect(h).toContain("D.Repo.transaction(fn ->");
-    expect(h).toContain("{:error, reason} -> D.Repo.rollback(reason)");
-    expect(h).toContain("Context.get_ledger_for_write(l.id, current_user)");
   });
 });

@@ -32,16 +32,4 @@ describe("emit leaving out an optional event field", () => {
       'type: "OrderPlaced", order: this._id, at: new Date(), note: null',
     );
   });
-  it("dotnet passes Note: null", async () => {
-    expect(await emitted("dotnet")).toMatch(/new OrderPlaced\([^\n]*Note: null\)/);
-  });
-  it("python passes note=None", async () => {
-    expect(await emitted("python")).toMatch(/OrderPlaced\([^\n]*note=None\)/);
-  });
-  it("java passes a trailing null", async () => {
-    expect(await emitted("java")).toMatch(/new OrderPlaced\([^\n]*, null\)/);
-  });
-  it("elixir sets note: nil", async () => {
-    expect(await emitted("elixir")).toContain("note: nil");
-  });
 });

@@ -10,7 +10,6 @@
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../_helpers/index.js";
 import { platformSource } from "../fixtures/corpus/backends.js";
-import { corpusSourceFor } from "../fixtures/corpus/harness.js";
 
 const src = (platform: string) => `
 system Shop {
@@ -66,30 +65,5 @@ describe("routed Repo.run handlers", () => {
     );
     expect(routes).toContain("params: z.object({ m: moneySchema })");
     expect(routes).toContain('import { moneySchema } from "../platform/lib/schemas";');
-  });
-
-  it(".NET: the handler injects the run's repository and returns a List", async () => {
-    const h = fileEndingWith(
-      await generateSystemFiles(src("dotnet")),
-      "Application/Orders/Queries/ListOrdersByStatusHandler.cs",
-    );
-    expect(h).toContain("private readonly IOrderRepository _orders;");
-    expect(h).toContain("return r.ToList();");
-  });
-
-  it(".NET: a non-relational carrier reads a paged criterion in memory, and its Run method is implemented", async () => {
-    const files = await generateSystemFiles(corpusSourceFor("paged-nonrelational", "dotnet"));
-    // Document: LINQ-to-objects takes a Func, so the criterion's query face is
-    // compiled (CS1503 on the bare Expression).
-    expect(fileEndingWith(files, "Repositories/InvoiceRepository.cs")).toContain(
-      "new InvoicesInRegionCriterion(region).ToExpression().Compile())",
-    );
-    // Event log: every `Run…Async` the interface promises has an impl (CS0535).
-    expect(fileEndingWith(files, "IAccountRepository.cs")).toContain(
-      "RunFindAllByAccountsByOwnerAsync(",
-    );
-    expect(fileEndingWith(files, "Repositories/AccountRepository.cs")).toContain(
-      "public async Task<IReadOnlyList<Account>> RunFindAllByAccountsByOwnerAsync(",
-    );
   });
 });

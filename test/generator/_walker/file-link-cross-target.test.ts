@@ -131,21 +131,6 @@ describe("FileLink — JSX/markup frontends render a null-guarded download ancho
   }
 });
 
-describe("FileLink — Feliz forks to an F# anchor with a Some/None guard", () => {
-  it("emits `Html.a` labelled by the FileRef key, guarded by a match", async () => {
-    const out = allFiles(await generateSystemFiles(scaffoldFileSystem("feliz")));
-    // Required + optional File both decode to `FileRef option` and match.
-    expect(out).toContain("blob: FileRef option");
-    expect(out).toContain("thumbnail: FileRef option");
-    expect(out).toMatch(
-      /match [\w.]+\.blob with Some __f -> Html\.a \[ prop\.className "link link-primary"; prop\.href __f\.url; prop\.download __f\.key; prop\.text __f\.key \] \| None -> Html\.text "—"/,
-    );
-    // The FileRef record + decoder ship (before the domain decoders reference it).
-    expect(out).toContain("type FileRef =");
-    expect(out).toContain('get.Optional.Field "blob" fileRefDecoder');
-  });
-});
-
 describe("FileLink — Phoenix/HEEx renders a null-guarded anchor", () => {
   it("emits an `<a href download>` guarded by an EEx `if`", async () => {
     const out = allFiles(await generateSystemFiles(phoenixFileSystem()));

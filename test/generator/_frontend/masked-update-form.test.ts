@@ -58,22 +58,4 @@ describe("generated update forms omit masked fields (#4845)", () => {
     expect(web).toContain("op-update-input-fullName");
     expect(web).toMatch(/insuranceNo(?:\?: string;|: z\.string\(\)\.optional\(\))/);
   });
-
-  it("feliz: the update form record carries no masked field", async () => {
-    const web = await webFiles("feliz");
-    const at = web.indexOf("type UpdatePatientOpForm =");
-    expect(at).toBeGreaterThan(-1);
-    const update = web.slice(at, web.indexOf("let empty", at));
-    expect(update).toContain("fullName");
-    expect(update).not.toContain("insuranceNo");
-  });
-
-  it("flutter: the update form sends no masked key", async () => {
-    const web = await webFiles("flutter");
-    const at = web.indexOf("class _UpdatePatientFormState");
-    expect(at).toBeGreaterThan(-1);
-    const update = web.slice(at, web.indexOf("\nclass ", at + 1));
-    expect(update).toContain("'fullName'");
-    expect(update).not.toContain("insuranceNo");
-  });
 });

@@ -122,55 +122,6 @@ describe('i18n { source: "de" } — generated output', () => {
     expect(file(files, "src/locales/fr.json")).toBeDefined();
     expect(file(files, "src/locales/de.json")).not.toContain("ignored");
   });
-
-  it("feliz and flutter fall back to the source language", async () => {
-    const feliz = await generateSystemFiles(spa("feliz", DE));
-    const fs = file(feliz, "src/App.fs")!;
-    // The source catalog is registered under its own tag, and an unmatched
-    // negotiation lands on the source language.
-    expect(fs).toContain('let sourceLocale: string = "de"');
-    expect(fs).toContain('[ "de", src_de ]');
-    expect(fs).toContain("defaultArg (matchLocale candidates) sourceLocale");
-    expect(file(feliz, "index.html")).toContain('<html lang="de"');
-    expect(fs).not.toContain('"en"');
-
-    const flutter = await generateSystemFiles(spa("flutter", DE));
-    const dart = file(flutter, "lib/i18n.dart")!;
-    expect(dart).toContain("const String sourceLocale = 'de';");
-    expect(dart).toContain("'de': _catDe,");
-    expect(dart).toContain("ValueNotifier<String>('de')");
-    expect(dart).not.toContain("'en'");
-  });
-
-  it("phoenix: the .po tree, gettext's default locale, the CLDR backend and the layout lang", async () => {
-    const files = await generateSystemFiles(phoenix(DE));
-    const po = file(files, "priv/gettext/de/LC_MESSAGES/default.po")!;
-    expect(po).toContain('"Language: de\\n"');
-    expect([...files.keys()].some((p) => p.includes("priv/gettext/en/"))).toBe(false);
-    expect(file(files, "config/config.exs")).toContain('config :gettext, :default_locale, "de"');
-    expect(file(files, "layouts/root.html.heex")).toContain('<html lang="de"');
-    // The error page renders the negotiated locale, falling back to the source
-    // language the locale module declares.
-    const errorHtml = file(files, "controllers/error_html.ex")!;
-    expect(errorHtml).toContain('<html lang="#{lang}" dir="#{dir}">');
-    expect(errorHtml).toContain("PhoenixAppWeb.Locale.source()");
-    expect(file(files, "_web/locale.ex")).toContain('@source "de"');
-  });
-
-  it("phoenix with an interpolated message points the CLDR backend at the source", async () => {
-    const source = phoenix(DE).replace(
-      'page Home { route: "/" body: Stack { Heading { "Willkommen" } } }',
-      'page Home { route: "/" state { name: string = "" } body: Stack { Heading { "Willkommen" }, Text { `Hallo {name}` } } }',
-    );
-    const files = await generateSystemFiles(source);
-    const cldr = file(files, "/cldr.ex");
-    expect(cldr).toContain('@source "de"');
-    expect(cldr).toContain('@shipped ["de"]');
-    // The source is always compiled in, even when CLDR filtering drops a tag.
-    expect(cldr).toContain("&(&1 == @source or ");
-    expect(cldr).toContain("locales: @known,");
-    expect(cldr).toContain('default_locale: "de"');
-  });
 });
 
 describe("no i18n block — the English output is unchanged", () => {

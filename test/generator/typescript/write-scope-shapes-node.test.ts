@@ -2,8 +2,7 @@
 //
 // `policy { deny write on X }` must be enforced on `shape: embedded`,
 // `shape: document` and `persistedAs: eventLog` as well as on the relational
-// shape, on the default drizzle adapter and on MikroORM.  The shape-by-shape
-// coverage in `policy-write-scope-shapes.test.ts` asserts python and java, and
+// shape, on the default drizzle adapter and on MikroORM.
 // `policy-write-scope.test.ts` asserts only node's relational shape, so this
 // file is node's pin.  A regression on any blob shape here is an authorization
 // hole that type-checks, so each shape is asserted on its own — and the

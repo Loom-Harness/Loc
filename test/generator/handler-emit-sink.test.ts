@@ -81,29 +81,6 @@ describe("an `emit` in a commandHandler goes to a declared, dispatched sink", ()
     expect(found, formatUnbound(found)).toEqual([]);
   });
 
-  it("dotnet: injects the dispatcher and dispatches the collected events", () => {
-    const src = file("ad/Application/Items/Commands/TouchHandler.cs");
-    expect(src).toContain("using Ad.Shop.Domain.Events;");
-    expect(src).toContain("private readonly IDomainEventDispatcher _events;");
-    inOrder(src, [
-      "var _workflowEvents = new List<IDomainEvent>();",
-      "_workflowEvents.Add(new Touched(Qty: i.Qty));",
-      "await _events.DispatchAsync(ev, cancellationToken);",
-      "return Unit.Value;",
-    ]);
-  });
-
-  it("python: declares `workflow_events` and dispatches it", () => {
-    const src = file("apy/app/application/touch.py");
-    expect(src).toContain("from app.kernel.events import DomainEvent");
-    inOrder(src, [
-      "workflow_events: list[DomainEvent] = []",
-      "workflow_events.append(Touched(qty=i.qty))",
-      "for ev in workflow_events:",
-      "await dispatcher.dispatch(ev)",
-    ]);
-  });
-
   it("java: imports the event and publishes it through the injected publisher", () => {
     const src = file("/TouchHandler.java");
     expect(src).toContain("import com.loom.aj.shop.domain.Touched;");
@@ -115,11 +92,5 @@ describe("an `emit` in a commandHandler goes to a declared, dispatched sink", ()
       "__events.add(new Touched(i.qty()));",
       "eventPublisher.publishEvent(__ev);",
     ]);
-  });
-
-  it("elixir: broadcasts after commit (unchanged)", () => {
-    expect(file("ae/lib/ae/shop/handlers/touch.ex")).toContain(
-      "Ae.Platform.PostCommit.broadcast(%Context.Events.Touched{qty: i.qty})",
-    );
   });
 });

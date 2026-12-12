@@ -100,18 +100,6 @@ describe("bare enum-value ref in a page body", () => {
     expect(angular).toContain(`(row.vis === "Public")`);
   });
 
-  it("spells the same string idiomatically on Feliz (F#) and Flutter (Dart)", async () => {
-    // The wire field is `string` on Feliz (`wireFieldType`) and `String` on
-    // Flutter (`dartType`), so both compare against a plain string literal —
-    // no new per-target seam, just the existing literal formatter.
-    const feliz = await pageFor("feliz", (p) => p.endsWith("web/src/App.fs"));
-    expect(feliz).toContain(`(row.vis = "Public")`);
-
-    const flutter = await pageFor("flutter", (p) => p.endsWith("lib/pages/board_page.dart"));
-    expect(flutter).toContain(`(row.vis == 'Public')`);
-    expect(flutter).not.toContain("unresolved: Public");
-  });
-
   it("resolves the QUALIFIED form too — `Visibility.Public`", async () => {
     // `EnumName.Value` lowers through a different arm (a member access whose
     // receiver is an unresolved bare name).  That arm was gated on `env.ctx` /

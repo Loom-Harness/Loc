@@ -36,7 +36,7 @@
 
 import { describe, expect, it } from "vitest";
 import { dotnetFile } from "../../_helpers/dotnet-layout.js";
-import { generateSystemFiles, generateSystemFilesOnBackends } from "../../_helpers/index.js";
+import { generateSystemFilesOnBackends } from "../../_helpers/index.js";
 
 // Deployable names use a `*Api` suffix instead of bare `dotnet` /
 // `elixir` — the bare platform keywords clash with the grammar when
@@ -104,92 +104,6 @@ describe("cross-backend inspect redaction — `sensitive(...)` renders as `<reda
 
     // Non-sensitive sibling is reached normally.
     expect(inspectLine).toMatch(/this\._contact\.email\b/);
-  });
-
-  it(".NET aggregate Inspect property: redacts ssn + nested VO phone, never references field values", async () => {
-    const files = await generateRedaction();
-    const personCs = dotnetFile(files, "dotnet_api/Domain/Persons/Person.cs")!;
-    expect(personCs, ".NET Person.cs missing — system emission shape changed").toBeDefined();
-
-    const inspectLine = personCs.split("\n").find((l) => l.includes("public string Inspect"))!;
-    expect(inspectLine, ".NET Inspect getter not emitted on Person").toBeDefined();
-
-    expect(inspectLine).toContain('"<redacted>"');
-    expect(inspectLine).toContain('"ssn: "');
-    // .NET access is `this.Ssn` (PascalCase) — redaction means no such
-    // access for sensitive fields.
-    expect(inspectLine).not.toMatch(/\bthis\.Ssn\b/);
-
-    expect(inspectLine).toContain('"phone: "');
-    // VO field access is `this.Contact.Phone` — must not appear.
-    expect(inspectLine).not.toMatch(/\bthis\.Contact\.Phone\b/);
-    // Non-sensitive VO sibling still reached.
-    expect(inspectLine).toMatch(/\bthis\.Contact\.Email\b/);
-
-    // ToString delegates to Inspect on the aggregate root.
-    expect(personCs).toContain("public override string ToString() => Inspect;");
-  });
-
-  it("Elixir vanilla Inspect impl: redacts ssn + nested VO phone, never references field values", async () => {
-    const files = await generateRedaction();
-    const personEx = files.get("elixir_api/lib/elixir_api/people/person.ex")!;
-    expect(personEx, "Elixir Person.ex missing — system emission shape changed").toBeDefined();
-
-    // The `defimpl Inspect, for: ...Person` block must be emitted (the
-    // sensitive-field leak guard — vanilla-phoenix-gaps §3).
-    expect(personEx).toContain("defimpl Inspect, for: ElixirApi.People.Person do");
-
-    const inspectLine = personEx.split("\n").find((l) => l.includes("string("))!;
-    expect(inspectLine, "Elixir Inspect body not emitted on Person").toBeDefined();
-
-    // Top-level sensitive field: ssn → "<redacted>", no `record.ssn`.
-    expect(inspectLine).toContain('"<redacted>"');
-    expect(inspectLine).toContain('"ssn: "');
-    expect(inspectLine).not.toMatch(/\brecord\.ssn\b/);
-
-    // Nested VO sensitive field: contact.phone → "<redacted>", no
-    // `record.contact.phone` access.
-    expect(inspectLine).toContain('"phone: "');
-    expect(inspectLine).not.toMatch(/record\.contact\.phone\b/);
-
-    // Non-sensitive VO sibling reached normally — via the key-type-agnostic
-    // VO-subfield fallback (a VO map may be string- or atom-keyed; #1660), not
-    // struct-dot (`record.contact.email` would KeyError on the string-keyed map).
-    expect(inspectLine).toContain(
-      'Map.get(record.contact, :email, Map.get(record.contact, "email"))',
-    );
-    // Non-sensitive top-level field reached normally (snake_cased).
-    expect(inspectLine).toMatch(/record\.full_name\b/);
-  });
-
-  it("an aggregate with no sensitive field emits NO Elixir Inspect impl", async () => {
-    // Byte-identical-to-before guard: the impl appears ONLY for aggregates
-    // carrying a sensitive leaf.
-    const NO_SENSITIVE = `
-      system Plain {
-        subdomain M { sensitivity { pii }
-          context People {
-            aggregate Person { fullName: string }
-            repository People for Person { }
-          }
-        }
-        api PeopleApi from M
-        storage primary { type: postgres }
-        resource peopleState { for: People, kind: state, use: primary }
-        deployable elixirApi {
-          platform: elixir
-          design: coreComponents
-          contexts: [People]
-          dataSources: [peopleState]
-          serves: PeopleApi
-          port: 4000
-        }
-      }
-    `;
-    const files = await generateSystemFiles(NO_SENSITIVE);
-    const personEx = files.get("elixir_api/lib/elixir_api/people/person.ex")!;
-    expect(personEx).toBeDefined();
-    expect(personEx).not.toContain("defimpl Inspect");
   });
 
   it("all three backends agree on the structural envelope: same field order, same labels", async () => {

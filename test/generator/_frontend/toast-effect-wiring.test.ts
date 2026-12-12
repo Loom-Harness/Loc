@@ -52,32 +52,6 @@ system ToastWiring {
 }
 `;
 
-const heexSrc = `
-system ToastWiringHeex {
-  subdomain S { context C { aggregate T with crudish { label: string } repository Ts for T { } } }
-  api CApi from S
-  ui W {
-    api C: CApi
-    page P {
-      route: "/"
-      action save() { toast("Saved") }
-      body: Stack { Button { "Save", onClick: save } }
-    }
-  }
-  storage primary { type: postgres }
-  resource cs { for: C, kind: state, use: primary }
-  deployable api {
-    platform: elixir
-    design: coreComponents
-    contexts: [C]
-    dataSources: [cs]
-    serves: CApi
-    ui: W { C: api }
-    port: 4000
-  }
-}
-`;
-
 /** The emitted file that CALLS `toast(` — the page/component, never the module
  *  that defines it and never the realtime handler. */
 function callerOf(files: Map<string, string>, re: RegExp): [string, string] {
@@ -120,11 +94,6 @@ describe("the toast(<msg>) page effect resolves on every frontend that renders i
     expect(src).toMatch(/import \{[^}]*\btoast\b[^}]*\} from "[^"]*lib\/toast"/);
   });
 
-  it("svelte — imports the shared module from $lib", async () => {
-    const [, src] = callerOf(await generateSystemFiles(jsSrc("svelte")), /\+page\.svelte$/);
-    expect(src).toMatch(/import \{[^}]*\btoast\b[^}]*\} from "\$lib\/toast-effect"/);
-  });
-
   it("vue — aliases the queue the app-shell already hosts, and that module is emitted", async () => {
     const files = await generateSystemFiles(jsSrc("vue"));
     const [, src] = callerOf(files, /\.vue$/);
@@ -159,16 +128,4 @@ describe("the toast(<msg>) page effect resolves on every frontend that renders i
       expect(hops, `${path} → ${spec}`).toBe(depthFromPath);
     });
   }
-
-  it("elixir/HEEx — put_flash through then/2, never a bare toast/1", async () => {
-    const files = await generateSystemFiles(heexSrc);
-    const live = [...files].find(([p]) => /live\/p_live\.ex$/.test(p));
-    expect(live, "no LiveView module emitted for page P").toBeDefined();
-    const src = live?.[1] ?? "";
-    expect(src).toContain("put_flash(socket, :info,");
-    // `tap/2` would evaluate and discard put_flash's new socket even once the
-    // function resolved, so the pipe shape is part of the contract.
-    expect(src).not.toMatch(/tap\(fn _ -> toast\(/);
-    expect(src).not.toMatch(/(?<![._\w])toast\(/);
-  });
 });

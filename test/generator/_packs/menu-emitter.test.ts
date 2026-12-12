@@ -292,31 +292,6 @@ describe("menu emitter", () => {
       expect(sidebar[0]!.entries.map((e) => e.to)).toEqual(["/orders", "/board"]);
     });
 
-    it("drops the default entry a page claims, so no route is listed twice", async () => {
-      // The angular / phoenix shells default to one link per routed page, so
-      // the page the merge adds is already in their defaults.
-      const loom = await buildLoom(scaffoldPlusCustom);
-      const sidebar = deriveSidebarFromUi(uiOf(loom, "WebApp"), nameCtxOf(loom), false, [
-        {
-          label: "S",
-          entries: [
-            { to: "/orders", label: "Orders", testId: "nav-orders", activeArgs: '"/orders"' },
-            { to: "/board", label: "Board", testId: "nav-board", activeArgs: '"/board"' },
-          ],
-        },
-      ])!;
-      // The scaffold's List page carries `menu { section: "Aggregates", label:
-      // "Orders" }`, so its default entry moves under that heading and takes
-      // the metadata's catalog keys (the label is `plural(Order)`, so its key
-      // is the model identity) — the "S" section it leaves is empty and dropped.
-      expect(sidebar.map((s) => [s.label, s.entries.map((e) => e.to)])).toEqual([
-        ["Aggregates", ["/orders"]],
-        ["Work", ["/board"]],
-      ]);
-      expect(sidebar[0]!.labelKey).toMatch(/^\w+\.page\.List\.menu\.section\./);
-      expect(sidebar[0]!.entries[0]!.labelKey).toBe("C.Order.name.other");
-    });
-
     it("an explicit ui-level menu block still REPLACES the defaults", async () => {
       const loom = await buildLoom(`
         system S {

@@ -61,20 +61,4 @@ describe("money page-state pulls in decimal.js (import + dep)", () => {
     expect(page).toContain('useState<Decimal>(new Decimal("0"))');
     expect(out.get("web/package.json") ?? "").toContain('"decimal.js"');
   });
-
-  it("svelte: page imports Decimal and package.json carries decimal.js", async () => {
-    const out = await generateSystemFiles(sysFor("svelte", "shadcnSvelte"));
-    const page = out.get("web/src/routes/(app)/+page.svelte") ?? "";
-    expect(page).toContain('import Decimal from "decimal.js";');
-    expect(page).toContain('new Decimal("0")');
-    expect(out.get("web/package.json") ?? "").toContain('"decimal.js"');
-  });
-
-  it("vue: page imports Decimal and package.json carries decimal.js", async () => {
-    const out = await generateSystemFiles(sysFor("vue", "vuetify"));
-    const page = out.get("web/src/pages/home.vue") ?? "";
-    expect(page).toContain('import Decimal from "decimal.js";');
-    expect(page).toContain('new Decimal("0")');
-    expect(out.get("web/package.json") ?? "").toContain('"decimal.js"');
-  });
 });

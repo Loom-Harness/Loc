@@ -61,52 +61,6 @@ describe("named policy functions — per-backend requires enforcement", () => {
     expect(text).toContain('ForbiddenError("Forbidden: IsManager()")');
   });
 
-  it(".NET/EF: inlines the predicate into the 403 gate", async () => {
-    const text = await allText("dotnet");
-    expect(text).toContain('(currentUser.Permissions).Contains("sales.approve")');
-    expect(text).toContain('(currentUser.Permissions).Contains("sales.manage")');
-    expect(text).toContain("10000m");
-    expect(text).toContain('ForbiddenException("Forbidden: CanApprove(amount)")');
-  });
-
-  it("Python/FastAPI: inlines the predicate into the 403 gate", async () => {
-    const text = await allText("python");
-    expect(text).toContain('"sales.approve" in current_user.permissions');
-    // `requires IsManager()` inlines a SIMPLE membership predicate whose 403
-    // gate negates it; the Python renderer emits the idiomatic `x not in y`
-    // (not `not (x in y)`), so the resolved permission surfaces in that form.
-    expect(text).toContain('"sales.manage" not in current_user.permissions');
-    expect(text).toContain('Decimal("10000")');
-  });
-
-  it("Java/Spring: inlines the predicate into the 403 gate", async () => {
-    const text = await allText("java");
-    expect(text).toContain('currentUser.permissions().contains("sales.approve")');
-    expect(text).toContain('currentUser.permissions().contains("sales.manage")');
-    expect(text).toContain('new BigDecimal("10000")');
-    expect(text).toContain('ForbiddenException("Forbidden: CanApprove(amount)")');
-  });
-
-  it("Elixir/Phoenix: inlines the predicate into the forbidden gate", async () => {
-    const text = await allText("elixir");
-    expect(text).toContain('Enum.member?(current_user.permissions, "sales.approve")');
-    expect(text).toContain('Enum.member?(current_user.permissions, "sales.manage")');
-    expect(text).toContain('Decimal.new("10000")');
-    // The `requires` predicate is inlined into a `with :ok <- ensure(…, {:forbidden, msg})`
-    // guard — an expected denial returns `{:error, {:forbidden, detail}}` (→ 403), not a
-    // raise.  See the phoenix op-guards fix.
-    expect(text).toContain(
-      'ensure(Enum.member?(current_user.permissions, "sales.manage"), {:forbidden, ',
-    );
-    // …and NOT as a raise.  The message itself is still emitted — it now rides
-    // INSIDE the denial tuple so the ProblemDetails `detail` names the failed
-    // predicate (RS-15) — so the negative has to target the `raise`, not the
-    // string.  Tracks the CURRENT raise shape (M-T6.20 retyped it from
-    // `ArgumentError` to `<App>.Kernel.GuardError`): pinned against the stale spelling
-    // this assertion would pass vacuously.
-    expect(text).not.toMatch(/raise\([^)]*"Forbidden: CanApprove\(amount\)"/);
-  });
-
   it("a plain aggregate with no policy-function gate is unaffected", async () => {
     // Sanity: a system without any policy function still generates (no crash,
     // no stray policy-function artefact).

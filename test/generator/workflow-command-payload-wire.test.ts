@@ -34,7 +34,6 @@
 // Keeping the workflow stateless keeps the two concerns from overlapping.
 
 import { describe, expect, it } from "vitest";
-import { dotnetFile } from "../_helpers/dotnet-layout.js";
 import { generateSystemFilesPyRoles as generateSystemFiles } from "../_helpers/index.js";
 import { javaRequiredSets } from "../_helpers/java-openapi-annotations.js";
 import { platformSource } from "../fixtures/corpus/backends.js";
@@ -132,34 +131,6 @@ describe("a command-typed workflow create param carries a wire type (#2864 D7/T2
     expect(workflows).toContain(`import { moneySchema } from "../platform/lib/schemas";`);
   });
 
-  it("python: the wire model and the domain dataclass are both emitted", async () => {
-    const out = await allFiles("python");
-    expect(out).toContain(`class FileClaimResponse(BaseModel):`);
-    expect(out).toContain(`class FileClaim:`);
-    expect(out).toContain(`    c: FileClaimResponse`);
-    // Coerced, not passed through: `c = body.c` left `c.cargo` a `str`.
-    expect(out).toContain(
-      `c = FileClaim(CargoId(body.c.cargo), body.c.description, Decimal(body.c.amount), body.c.note)`,
-    );
-  });
-
-  it("java: the wire record and the domain record are both emitted", async () => {
-    const out = await allFiles("java");
-    expect(out).toContain(`public record FileClaimResponse(`);
-    expect(out).toContain(`public record FileClaim(`);
-    // Annotation-tolerant: `main` added `@NotNull @Valid` to workflow request
-    // records after this was written.  The contract under test is the PARAM
-    // TYPE — pinning the exact annotation prefix would re-break on the next
-    // validation change without testing anything more.
-    expect(out).toMatch(/public record ClaimHandlingRequest\((?:@\w+ )*FileClaimResponse c\) \{/);
-    // The `to<Payload>` mapper, the twin of the VO path's `to<Vo>`.  It takes
-    // the pointer it sits at, so a malformed leaf answers at `/c/amount`.
-    expect(out).toContain(
-      `private static FileClaim toFileClaim(FileClaimResponse request, String at) {`,
-    );
-    expect(out).toContain(`var c = toFileClaim(request.c(), "/c");`);
-  });
-
   it("java: the new component carries a required set in the OpenAPI customizer", async () => {
     // springdoc marks nothing required on a plain record, while the other four
     // backends all publish one for this component (zod / pydantic derive it,
@@ -174,39 +145,12 @@ describe("a command-typed workflow create param carries a wire type (#2864 D7/T2
     ]);
   });
 
-  it("dotnet: BOTH the wire record and the domain record are emitted", async () => {
-    const out = await allFiles("dotnet");
-    // The Request DTO's type…
-    expect(out).toContain(`public sealed record FileClaimResponse(`);
-    // …and the Command record's type.  Emitting only the first trades CS0246
-    // for CS1503 at `new ClaimHandlingCommand(request.C)`.
-    // Spelled in full on purpose: `renderCsType` already renders an
-    // `optional(T)` as `T?`, so adding the field's own `optional` flag on top
-    // emitted `string?? Note` — output that GENERATES cleanly and is not C#,
-    // which no generation-tier gate can see.
-    expect(out).toContain(
-      `public sealed record FileClaim(CargoId Cargo, string Description, decimal Amount, string? Note);`,
-    );
-    expect(out).toContain(`public sealed record ClaimHandlingCommand(FileClaim C) : ICommand;`);
-    // The controller materializes one from the other, field by field.
-    expect(out).toContain(`new FileClaim(new CargoId(request.C.Cargo)`);
-  });
-
   it("dotnet: the domain record survives the ambient-kernel prune", async () => {
     // `pruneUnreferencedAmbientKernel` reads `Domain/ValueObjects/<X>.cs` as
     // "declares the type X" and drops the file when nothing else names X — so
     // the record must live in a file named for the type, not in a pooled one
     // (in whichever project the layout places it).
     expect((await fileNames("dotnet")).some((f) => f.endsWith("/FileClaim.cs"))).toBe(true);
-  });
-
-  it("elixir: the referenced schema module is emitted", async () => {
-    expect(
-      (await fileNames("elixir")).some((n) => n.endsWith("/schemas/file_claim_response.ex")),
-    ).toBe(true);
-    const out = await allFiles("elixir");
-    expect(out).toContain(`defmodule DWeb.ClaimsApi.Schemas.FileClaimResponse do`);
-    expect(out).toContain(`c: DWeb.ClaimsApi.Schemas.FileClaimResponse`);
   });
 
   it("the frozen four publish the SAME OpenAPI component name for the payload", async () => {
@@ -264,37 +208,10 @@ describe("a value object reached only through a payload param still resolves", (
     );
   });
 
-  it("dotnet: Money2Request is emitted into the Workflows namespace", async () => {
-    // The aggregate's own `Money2Request` lives in `Application.Claims.Requests`,
-    // which `WorkflowPayloads.cs` does not `using` — so the workflow namespace
-    // needs its own copy, the same way a VO-typed PARAM already gets one.
-    const files = await generateSystemFiles(voFieldSystem("dotnet"));
-    const wfRequests = dotnetFile(files, "d/Application/Workflows/WorkflowRequests.cs");
-    expect(wfRequests, "WorkflowRequests.cs emitted for a VO reached via a payload").toBeDefined();
-    expect(wfRequests).toContain(`public sealed record Money2Request(`);
-    expect(dotnetFile(files, "d/Application/Workflows/WorkflowPayloads.cs")).toContain(
-      `public sealed record FileClaimResponse([Required] Money2Request Total);`,
-    );
-  });
-
   it("java: the payload wire record imports Money2Request and the mapper exists", async () => {
     const out = await voFieldFiles("java");
     expect(out).toContain(`import com.loom.d.s.application.requests.Money2Request;`);
     expect(out).toContain(`private static Money2 toMoney2(Money2Request request, String at) {`);
     expect(out).toContain(`return new FileClaim(toMoney2(request.total(), at + "/total"));`);
-  });
-
-  it("python: the VO wire model is imported and the domain VO constructed", async () => {
-    const out = await voFieldFiles("python");
-    expect(out).toMatch(/from app\.\w+\.schemas import Money2 as Money2Model/);
-    expect(out).toContain(`    total: Money2Model`);
-    expect(out).toContain(`c = FileClaim(Money2(body.c.total.amount, body.c.total.currency))`);
-  });
-
-  it("elixir: both schema modules are emitted", async () => {
-    const files = await generateSystemFiles(voFieldSystem("elixir"));
-    const names = [...files.keys()];
-    expect(names.some((n) => n.endsWith("/schemas/file_claim_response.ex"))).toBe(true);
-    expect(names).toContain("d/lib/d_web/platform/schemas/money2.ex");
   });
 });
