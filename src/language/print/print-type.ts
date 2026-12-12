@@ -21,7 +21,10 @@ export function printTypeAtom(node: TypeRef | TypeAtom): string {
   let s: string;
   switch (base.$type) {
     case "PrimitiveType":
-      s = base.name;
+      s =
+        base.max === undefined
+          ? base.name
+          : `${base.name}(${base.argName ? `${base.argName}: ` : ""}${base.max})`;
       break;
     case "SlotType":
       s = "slot";

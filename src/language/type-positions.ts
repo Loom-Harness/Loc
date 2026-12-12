@@ -27,7 +27,8 @@ export type TypeForm =
   | "slot"
   | "action"
   | "builtin-record"
-  | "event-stream-union";
+  | "event-stream-union"
+  | "bytes";
 
 export const TYPE_FORMS: readonly TypeForm[] = [
   "inline-union",
@@ -38,6 +39,7 @@ export const TYPE_FORMS: readonly TypeForm[] = [
   "action",
   "builtin-record",
   "event-stream-union",
+  "bytes",
 ];
 
 export type TypePosition =
@@ -196,6 +198,15 @@ const ROWS: Readonly<Record<TypeForm, FormRow>> = {
     label: "built-in event-stream union `<Aggregate>Event`",
     admits: { "query-handler-return": "allowed" },
     refusal: { code: "loom.event-stream-position" },
+  },
+  // `bytes(max: N)` — an opaque byte string.  It crosses only a request door,
+  // so it stands only on a `command` / `query` record a route sends (the
+  // record kind is checked beside the table).  A stored one needs the size rule
+  // on every persisting path, which no backend carries.
+  bytes: {
+    label: "`bytes(max: N)`",
+    admits: { "payload-field": "allowed" },
+    refusal: { code: "loom.bytes-position" },
   },
 };
 

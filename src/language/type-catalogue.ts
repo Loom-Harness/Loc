@@ -39,7 +39,8 @@ function collect(grammar: Grammar): readonly string[] {
   const names = new Set<string>();
   if (rule) {
     for (const node of AstUtils.streamAllContents(rule)) {
-      if (GrammarAST.isKeyword(node)) names.add(node.value);
+      // The type names only, not the punctuation of `bytes(max: N)`.
+      if (GrammarAST.isKeyword(node) && /^[A-Za-z]/.test(node.value)) names.add(node.value);
     }
   }
   return [...names].sort((a, b) => a.localeCompare(b));

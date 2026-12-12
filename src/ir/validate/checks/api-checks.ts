@@ -25,9 +25,13 @@ import type {
   QueryHandlerIR,
   RouteIR,
   SystemIR,
+  TypeIR,
   WorkflowStmtIR,
 } from "../../types/loom-ir.js";
 import { allContexts } from "../../types/loom-ir.js";
+import { bytesType } from "../../util/bytes-type.js";
+import { routePathTokens } from "../../util/route-path.js";
+import { routedParamSource } from "../../util/routed-handler.js";
 import { walkWorkflowStmtsDeep } from "../../util/walk.js";
 import { handlerWrites, validateHandlerEffectVocabulary } from "./body-effect-vocabulary.js";
 import type { LoomDiagnostic } from "./diagnostic.js";
@@ -299,9 +303,17 @@ export function validateApiHttpStatuses(loom: EnrichedLoomModel, diags: LoomDiag
  *  `Start<W>` sent at `POST /workflows/<w>`, which that workflow's command
  *  route answers; any other workflow `create` catcher is not routable.  Every path placeholder names a record field,
  *  since path, query string and body bind to fields by name.  A binding block
- *  names record fields, takes the raw body at most once, and is refused until
- *  the `bytes` type and each backend's raw-body plumbing exist.  Answers
+ *  names record fields, binds the raw body (at most once, to a `bytes` field,
+ *  on a method with a body, and then no field rides a JSON body) or a header
+ *  (to a `string` field).  Answers
  *  whether the route resolved to a handler. */
+const BODYLESS = new Set(["GET", "DELETE", "HEAD"]);
+
+function isText(t: TypeIR): boolean {
+  const inner = t.kind === "optional" ? t.inner : t;
+  return inner.kind === "primitive" && inner.name === "string";
+}
+
 function validateSendRoute(
   ctx: BoundedContextIR,
   route: RouteIR,
@@ -334,7 +346,8 @@ function validateSendRoute(
   }
   let rawBodies = 0;
   for (const b of send.binds) {
-    if (!fields.has(b.field)) {
+    const field = decl.fields.find((f) => f.name === b.field);
+    if (!field) {
       diags.push({
         severity: "error",
         code: "loom.route-send-binding",
@@ -345,8 +358,41 @@ function validateSendRoute(
         }),
         source,
       });
+      continue;
     }
-    if (b.source === "raw-body") rawBodies++;
+    if (routePathTokens(route.path).includes(b.field))
+      diags.push({
+        severity: "error",
+        code: "loom.route-send-binding",
+        message: diagMessage("loom.route-send-binding#path-field", { label, field: b.field }),
+        source,
+      });
+    if (b.source === "raw-body") {
+      rawBodies++;
+      if (!bytesType(field.type))
+        diags.push({
+          severity: "error",
+          code: "loom.route-send-binding",
+          message: diagMessage("loom.route-send-binding#raw-body-type", {
+            label,
+            record,
+            field: b.field,
+          }),
+          source,
+        });
+    } else if (!isText(field.type)) {
+      diags.push({
+        severity: "error",
+        code: "loom.route-send-binding",
+        message: diagMessage("loom.route-send-binding#header-type", {
+          label,
+          record,
+          field: b.field,
+          header: b.header,
+        }),
+        source,
+      });
+    }
   }
   if (rawBodies > 1)
     diags.push({
@@ -355,13 +401,34 @@ function validateSendRoute(
       message: diagMessage("loom.route-send-binding#raw-body-twice", { label, record }),
       source,
     });
-  if (send.binds.length > 0) {
-    diags.push({
-      severity: "error",
-      code: "loom.route-send-binding-unsupported",
-      message: diagMessage("loom.route-send-binding-unsupported", { label, record }),
-      source,
-    });
+  if (rawBodies > 0) {
+    // The body is the bound field's bytes, so no other field can ride it.
+    if (BODYLESS.has(route.method.toUpperCase()))
+      diags.push({
+        severity: "error",
+        code: "loom.route-send-binding",
+        message: diagMessage("loom.route-send-binding#raw-body-method", {
+          label,
+          method: route.method,
+        }),
+        source,
+      });
+    else {
+      const jsonFields = decl.fields
+        .filter((f) => routedParamSource(f.name, route, false) === "body")
+        .map((f) => f.name);
+      if (jsonFields.length > 0)
+        diags.push({
+          severity: "error",
+          code: "loom.route-send-binding",
+          message: diagMessage("loom.route-send-binding#raw-body-json-field", {
+            label,
+            record,
+            fields: jsonFields.join("', '"),
+          }),
+          source,
+        });
+    }
   }
   const catchers = handlersOf(ctx, record);
   if (catchers.length === 0) {

@@ -28,5 +28,8 @@ export const SCALAR_WIRE_JSON: Readonly<
   datetime: "string",
   guid: "string",
   json: "any",
+  // A base64 string in a JSON body; a `test e2e` value bound to a raw body is
+  // the body's text, sent as its UTF-8 bytes.
+  bytes: "string",
   File: "object",
 };
