@@ -26,6 +26,7 @@ const FORM_TEXT: Record<TypeForm, string> = {
   action: "action",
   "builtin-record": "AuditEntry[]",
   "event-stream-union": "AccountEvent paged",
+  bytes: "bytes(max: 8)",
 };
 
 /** The code each form's refusals raise. */
@@ -38,6 +39,7 @@ const FORM_CODE: Record<TypeForm, string> = {
   action: "loom.action-out-of-position",
   "builtin-record": "loom.audit-entry-position",
   "event-stream-union": "loom.event-stream-position",
+  bytes: "loom.bytes-position",
 };
 
 interface Site {

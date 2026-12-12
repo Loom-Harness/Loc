@@ -172,7 +172,6 @@
       "src/generator/elixir/liveview-emit.ts": "912856366e87dc7bffd25aab9999e807a76c59d683e10240fdb95bab0761f94d",
       "src/generator/elixir/locale.ts": "ef9b34deea50c4f368a1b9406c8f40a3f1f609f922051b87b4148a5b2866cbd0",
       "src/generator/elixir/reactor-target.ts": "624583beecc50e38bafd9360fb6f98e5b45af29497ea287fe0cb05a56648c829",
-      "src/generator/elixir/render-expr.ts": "c84d1c70abd89b680b74ec627880d74ed04248c7616df41185167f1edbcbb15c",
       "src/generator/elixir/shell/runtime.ts": "ead4344df3225e9adc30c0298559bb7c0a51c2fa9f4556d0bb469b7becd4037a",
       "src/generator/elixir/telemetry-emit.ts": "60ff1c8a76c546c43c063abacd3ae74a4c8b3fc9756c6cb96c61ff55d7c4020f",
       "src/generator/elixir/vanilla/api-emit.ts": "df0661e4fe419ea768ce317562f1feb12dcaa17c2aa6ccea83874997bf2f88d8",
@@ -388,6 +387,15 @@
     "reviewUntil": "2027-01-10",
     "files": {
       "src/generator/elixir/vanilla/eventsourced-emit.ts": "b76cd3c46d94971d6d35d9e36fc191797c542e9c197ca0c7509e1b0031b19785"
+    }
+  },
+  {
+    "kind": "refusal",
+    "why": "The language gained the `bytes` primitive (#6367): each file adds one unreachable arm that throws on a `bytes` type, so its exhaustive primitive switch typechecks.  A frozen target never sees one — `type:bytes@record` is refused there by loom.target-frozen-unsupported — and no existing model's output changes.",
+    "reviewUntil": "2027-01-11",
+    "files": {
+      "src/generator/elixir/render-expr.ts": "9c9d35b6bce7b9cd9ae7366e87e06ad7d225725edb008deece7f7c0f122f99dd",
+      "src/generator/python/py-columns.ts": "ef5512292d60cf9f9296b2475457e8a03592721941711a32588602b8a8d5a6d6"
     }
   }
 ]

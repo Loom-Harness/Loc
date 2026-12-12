@@ -38,7 +38,10 @@ const ENTRY_POINT =
 /** What an api unit may not import from the host. */
 const FORBIDDEN_HOST_FILE = new Set(["schema", "entities", "repository-ports", "read-scopes"]);
 
-/** Ceilings of today's violations; they only fall. */
+/** Ceilings of today's violations; they only fall.  `aggregate` 472 -> 473:
+ *  the `webhook-binding` corpus fixture's derived `Delivery` routes (a
+ *  reviewed raise; it falls with the rest when derived routes stop running
+ *  against the aggregate class). */
 const PINS = {
   deferred:
     "derived routes still run their bodies inline against the aggregate class and its repository",

@@ -1,0 +1,83 @@
+// A webhook: a provider POSTs a signed body to the route, and the handler
+// verifies the signature over the exact bytes it received before it keeps
+// anything.  The route's binding block binds the record's `payload` to the raw
+// request body (a `bytes(max: N)` field, so a body over the maximum is refused
+// with 413 before the handler runs) and its `signature` to the
+// `Stripe-Signature` header; a body that is not JSON still reaches the handler
+// byte for byte.  The system declares no sign-in, so a provider calls the
+// route as it is.  The hand-written body (hatches/webhook-binding/node/) checks
+// an HMAC-SHA256 of the payload under a fixed test secret: a forged signature
+// answers the declared `InvalidSignature` (401) and keeps nothing.
+system WebhookBinding {
+  subdomain Billing {
+    context Billing {
+      // Rows are written only by the hand-written `ReceiveHook` body.
+      aggregate Delivery {
+        signature: string
+        size: int
+      }
+      repository Deliveries for Delivery { }
+      error InvalidSignature { }
+      command StripeEvent {
+        payload: bytes(max: 64)
+        signature: string
+      }
+      commandHandler ReceiveHook(cmd: StripeEvent): Delivery id or InvalidSignature extern;
+      // A header-only binding: the header rides a `string` field, the rest of
+      // the record the JSON body.
+      command Ping {
+        note: string
+        trace: string?
+      }
+      commandHandler EchoPing(cmd: Ping): string extern;
+      // A `bytes` field with no binding rides the JSON body as base64.
+      command Attach {
+        blob: bytes(max: 8)
+      }
+      commandHandler MeasureAttachment(cmd: Attach): int extern;
+    }
+  }
+  api BillingApi from Billing {
+    httpStatus InvalidSignature -> 401
+    route POST "/hooks/stripe" send Billing.StripeEvent { payload: raw body, signature: header "Stripe-Signature" }
+    route POST "/hooks/ping" send Billing.Ping { trace: header "X-Trace" }
+    route POST "/attachments" send Billing.Attach
+  }
+  storage pg { type: postgres }
+  resource billingState { for: Billing, kind: state, use: pg }
+  deployable d {
+    platform: __PLATFORM__
+    contexts: [Billing]
+    dataSources: [billingState]
+    serves: BillingApi
+    port: 4000
+  }
+
+  test e2e "a signed webhook body reaches the handler byte for byte" against d {
+    let before = api.deliveries.all().items.length
+    let charge = api.billing.receiveHook({ payload: "{\"type\":\"charge.succeeded\"}", signature: "cd698819a99b8481fb834a4910f251bae9b2b53b98af25cd85e7a63d4ddc0dba" })
+    expect(api.deliveries.getById(charge.value).size).toBe(27)
+    // Not JSON, and a two-byte character: the handler signs what was sent.
+    let other = api.billing.receiveHook({ payload: "t=1,v1 not json é", signature: "9aad7e2b35cecefcca151bb0d7f78ee75db300ca466d63580e5ffd40dfdd2cb0" })
+    expect(api.deliveries.getById(other.value).size).toBe(18)
+    expect(api.deliveries.all().items.length).toBe(before + 2)
+  }
+
+  test e2e "a forged signature and an over-size body keep nothing" against d {
+    let before = api.deliveries.all().items.length
+    expect(api.billing.receiveHook({ payload: "{\"type\":\"charge.succeeded\"}", signature: "00" })).toThrow(401)
+    // 65 bytes, one over the field's maximum: refused before the handler runs.
+    expect(api.billing.receiveHook({ payload: "0123456789012345678901234567890123456789012345678901234567890123X", signature: "00" })).toThrow(413)
+    expect(api.deliveries.all().items.length).toBe(before)
+  }
+
+  test e2e "a header binds a string field beside the JSON body" against d {
+    expect(api.billing.echoPing({ note: "hello", trace: "abc-123" })).toBe("hello/abc-123")
+    expect(api.billing.echoPing({ note: "hello", trace: null })).toBe("hello/none")
+  }
+
+  test e2e "a bytes field in a JSON body is base64 and keeps its maximum" against d {
+    expect(api.billing.measureAttachment({ blob: "AQID" })).toBe(3)
+    expect(api.billing.measureAttachment({ blob: "AQIDBAUGBwgJ" })).toThrow(422)
+  }
+}

@@ -96,8 +96,9 @@ const REGISTERED: Ratchet[] = [
     // 17 -> 19: +RecordRef, +RouteBind — a route that `send`s its request
     // record stays out of the shared showcase for the reason the explicit
     // transport layer does, and is covered on all five backends by
-    // corpus/send-routes (#6227, open); its binding block is refused until
-    // the `bytes` type lands (#6367, open), which drains RouteBind.
+    // corpus/send-routes (#6227, open); its binding block renders on the
+    // reference backend only, covered by corpus/webhook-binding, and is
+    // refused on the frozen ones the showcase also generates for.
     //
     // 19 -> 20: +CanExpr — a permission query lowers to the operation's own
     // gate expression, so it adds nothing a target renders; it is covered on

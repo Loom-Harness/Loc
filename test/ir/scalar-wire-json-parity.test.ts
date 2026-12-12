@@ -14,8 +14,14 @@ describe("SCALAR_WIRE_JSON mirrors the codec", () => {
     expect(SCALAR_WIRE_JSON[primitive]).toBe(json);
   });
 
-  it("has a row for exactly the codec's primitives", () => {
-    expect(Object.keys(SCALAR_WIRE_JSON).sort()).toEqual(
+  // `bytes` is never stored, so it has no scalar codec; in a JSON body it is a
+  // base64 string (`src/ir/util/bytes-type.ts`).
+  it("carries `bytes` as a string", () => {
+    expect(SCALAR_WIRE_JSON.bytes).toBe("string");
+  });
+
+  it("has a row for exactly the codec's primitives, and `bytes`", () => {
+    expect(Object.keys(SCALAR_WIRE_JSON).filter((k) => k !== "bytes").sort()).toEqual(
       allScalarCodecs()
         .map((c) => c.primitive)
         .sort(),

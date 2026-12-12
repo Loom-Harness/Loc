@@ -512,8 +512,13 @@ const REGISTER_FILE = path.join(srcRoot, "diagnostics", "unsupported-register.ts
  *  Flutter's standard-op `match await`) re-classed `scope`.  A frozen target
  *  takes no new rendering, so each refusal is the target's standing limit,
  *  not work, until the target is unfrozen.
+ *
+ *  16 -> 15: `loom.route-send-binding-unsupported` left.  A `send` route's
+ *  binding block binds the raw body to a `bytes(max: N)` field and a header to
+ *  a `string` field on the reference backend; a frozen backend refuses it as
+ *  `loom.target-frozen-unsupported`.
  */
-const MAX_OPEN_GAPS = 16;
+const MAX_OPEN_GAPS = 15;
 
 /** Exact count of `seam` rows.  Changes only for a reviewed reason: a gate
  *  deleted (down), a new target registered that turns a seam back into a live
