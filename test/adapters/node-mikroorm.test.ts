@@ -78,7 +78,7 @@ describe("mikroorm persistence adapter — node/hono (Phase 5d)", () => {
     expect(entities).toContain("new EntitySchema<OrderRow>");
     expect(entities).toContain("@mikro-orm/core");
     const repo = files.get("api/o/order.repository.ts")!;
-    expect(repo).toContain('import { EntityManager } from "@mikro-orm/postgresql"');
+    expect(repo).toContain('import type { EntityManager } from "@mikro-orm/postgresql"');
     expect(repo).toContain("this.em.fork({ keepTransactionContext: true })"); // idiomatic isolated unit-of-work
     // Versioning is default-on (M-T3.4): the save is the guarded optimistic-
     // concurrency write (findOne → insert / version-CAS nativeUpdate), not a
@@ -570,7 +570,7 @@ describe("mikroorm — `seed` data", () => {
     const seed = files.get("api/host/seed.ts")!;
     expect(seed).toBeDefined();
     // EntityManager-typed, no drizzle.
-    expect(seed).toContain('import { EntityManager } from "@mikro-orm/postgresql";');
+    expect(seed).toContain('import type { EntityManager } from "@mikro-orm/postgresql";');
     expect(seed).not.toContain("drizzle");
     expect(seed).toContain("type Db = EntityManager;");
     // Domain-`create` path via the mikro repository.
@@ -1657,7 +1657,7 @@ describe("mikroorm — workflow (saga) correlation store is persistence-neutral"
     expect(wf).not.toContain("NodePgDatabase");
     expect(wf).not.toMatch(/\bschema\./);
     // The correlation store runs on the EntityManager + Row entity.
-    expect(wf).toContain('import { EntityManager } from "@mikro-orm/postgresql";');
+    expect(wf).toContain('import type { EntityManager } from "@mikro-orm/postgresql";');
     expect(wf).toContain('import { OrderFulfillmentRow } from "./entities";');
     expect(wf).toContain("await db.findOne(OrderFulfillmentRow, { orderId: key });");
     expect(wf).toContain("await db.upsert(OrderFulfillmentRow, state);");

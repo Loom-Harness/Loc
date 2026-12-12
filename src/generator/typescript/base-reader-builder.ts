@@ -305,7 +305,7 @@ export function buildTpcBaseReaderFile(
 ): string {
   const mikro = persistence === "mikroorm";
   const body = lines(
-    mikro ? `type Db = EntityManager;` : `type Db = ${TT.NodePgDatabase}<typeof schema>;`,
+    mikro ? `type Db = ${TT.EntityManager};` : `type Db = ${TT.NodePgDatabase}<typeof schema>;`,
     "",
     `// Polymorphic ${base.name} reader (TPC / ownTable): each concrete's own read`,
     `// applies that concrete's whole scope; the reads merge in one global \`id\``,
@@ -346,9 +346,7 @@ export function buildTpcBaseReaderFile(
   return lines(
     "// Auto-generated.  Do not edit by hand.",
     ...derivedImports(body, [
-      mikro
-        ? { from: "@mikro-orm/postgresql", values: ["EntityManager"] }
-        : { from: "drizzle-orm/node-postgres", types: ["NodePgDatabase"] },
+      ...(mikro ? [] : [{ from: "drizzle-orm/node-postgres", types: ["NodePgDatabase"] }]),
       ...(mikro ? [] : [{ from: barrel("schema"), namespace: "schema" }]),
       { from: barrel("events"), types: ["DomainEventDispatcher"] },
     ]),
@@ -411,9 +409,9 @@ export function buildMikroBaseReaderFile(
     `// order; each row hydrates as its \`kind\`.`,
     `// Read-only; writes go through the per-concrete repos.`,
     `export class ${base.name}Repository {`,
-    `  private readonly em: EntityManager;`,
+    `  private readonly em: ${TT.EntityManager};`,
     ...concretes.map((c) => `  private readonly ${repoField(c.name)}: ${repoCtor(c.name)};`),
-    `  constructor(em: EntityManager, events: ${TT.DomainEventDispatcher}) {`,
+    `  constructor(em: ${TT.EntityManager}, events: ${TT.DomainEventDispatcher}) {`,
     `    this.em = em;`,
     ...concretes.map((c) => `    this.${repoField(c.name)} = new ${repoCtor(c.name)}(em, events);`),
     `  }`,
@@ -463,7 +461,6 @@ export function buildMikroBaseReaderFile(
     "// Auto-generated.  Do not edit by hand.",
     tsImportSlot("decimal.js"),
     ...derivedImports(body, [
-      { from: "@mikro-orm/postgresql", values: ["EntityManager"] },
       {
         from: barrel("entities"),
         values: [rootRow],

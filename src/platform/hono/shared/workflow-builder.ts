@@ -130,6 +130,7 @@ import {
 } from "../../../ir/plan/referenced-delete.js";
 import { mergePatchArgs, patchGatePresenceArg } from "../../../ir/plan/request-slot.js";
 import { scopeTenant } from "../../../ir/plan/tenant-scope.js";
+import { workflowRequestParams, workflowStartRecord } from "../../../ir/plan/workflow-request.js";
 import {
   type ReactionRun,
   RUN_STATUS,
@@ -147,6 +148,7 @@ import {
   exprUsesCurrentUser,
   type IsolationLevel,
   isQueryTimeProjection,
+  type PayloadIR,
   type SystemIR,
   type TypeIR,
   type WorkflowIR,
@@ -223,7 +225,7 @@ import {
  *  `EntityManager` under the MikroORM adapter (`persistence: mikroorm`), the
  *  Drizzle `NodePgDatabase` otherwise.  Threaded from `buildWorkflowsFile`. */
 const wfDbType = (usingMikro: boolean): string =>
-  usingMikro ? "EntityManager" : `${TT.NodePgDatabase}<typeof schema>`;
+  usingMikro ? TT.EntityManager : `${TT.NodePgDatabase}<typeof schema>`;
 
 import { spellMarkers } from "../../../generator/_imports/symbol.js";
 import {
@@ -545,7 +547,7 @@ export function buildWorkflowsFile(
   // elixir already reference from their own request DTOs (their shared
   // wire-type mappers render an `entity` as `<Name>Response`), so all five
   // backends publish ONE component name for this shape.
-  const workflowPayloads = workflowParamPayloads(ctx);
+  const workflowPayloads = requestPayloads(ctx);
   for (const pl of workflowPayloads) {
     body.push(
       ...emitWireSchema(
@@ -577,7 +579,7 @@ export function buildWorkflowsFile(
     // both halves when — and only when — they genuinely collide (F-026).
     const reqName = reqNameFor({ kind: "workflow", workflow: wf.name });
     body.push(`const ${reqName} = z.object({`);
-    for (const p of wf.params) {
+    for (const p of workflowRequestParams(wf, ctx)) {
       body.push(`  ${p.name}: ${zodForWorkflowParam(p.type, ctx)},`);
     }
     body.push(`}).openapi("${reqName}");`);
@@ -1072,7 +1074,6 @@ export function buildWorkflowsFile(
   // `IsolationLevel` rides the same import when a transactional workflow pins
   // an isolation level under mikroorm (see `mikroIsolationLevel`).
   const mikroNames = [
-    /(?<!\.)\bEntityManager\b/.test(bodyStr) ? "EntityManager" : "",
     /(?<!\.)\bIsolationLevel\./.test(bodyStr) ? "IsolationLevel" : "",
     /(?<!\.)\bLockMode\./.test(bodyStr) ? "LockMode" : "",
   ].filter((n) => n !== "");
@@ -1376,7 +1377,7 @@ function emitWorkflowRoute(
   out.push(`    request: {`);
   // RS-39 — a workflow started with no input has an optional body.
   out.push(
-    `      body: { content: { "application/json": { schema: ${reqName} } }${commandBodyOptional(wf.params) ? ", required: false" : ""} },`,
+    `      body: { content: { "application/json": { schema: ${reqName} } }${commandBodyOptional(workflowRequestParams(wf, ctx)) ? ", required: false" : ""} },`,
   );
   out.push(`    },`);
   // `create(…): T { … return <expr> }` — the route answers 200 with the value
@@ -1442,9 +1443,11 @@ function emitWorkflowRoute(
   out.push(`    httpCtx.set("workflow", ${JSON.stringify(wf.name)});`);
   // Param-name → domain expression; precomputed so factory/repo/op-call
   // and emit references all resolve to the wire-converted body field.
+  // A record start reads its one parameter from the whole (flat) body.
   const paramExprs = new Map<string, string>();
+  const startRecord = workflowStartRecord(wf, ctx);
   for (const p of wf.params) {
-    paramExprs.set(p.name, wireToDomainExpr(`body.${p.name}`, p.type, ctx));
+    paramExprs.set(p.name, wireToDomainExpr(startRecord ? "body" : `body.${p.name}`, p.type, ctx));
   }
   // Map param names to local consts at the top of the route handler.
   // Avoids re-computing brand conversions on every reference.
@@ -2818,7 +2821,7 @@ function emitMikroOutboxMachinery(
   const ROW = MIKRO_OUTBOX_ROW_CLASS;
   return [
     `export function createOutboxDispatcher(`,
-    `  db: EntityManager,`,
+    `  db: ${TT.EntityManager},`,
     `  inner: ${TT.DomainEventDispatcher},`,
     `): ${TT.DomainEventDispatcher} {`,
     `  return {`,
@@ -2848,7 +2851,7 @@ function emitMikroOutboxMachinery(
     // the insert lands in the same transaction as the aggregate rows.
     `    async recordDurable(events: readonly Events.DomainEvent[], tx: unknown): Promise<Events.DomainEvent[]> {`,
     `      const durable = events.filter((e) => DURABLE_EVENT_TYPES.has(e.type));`,
-    `      const txEm = tx as EntityManager;`,
+    `      const txEm = tx as ${TT.EntityManager};`,
     `      for (const event of durable) {`,
     `        await txEm.insert(${ROW}, {`,
     `          id: randomUUID(),`,
@@ -2866,7 +2869,7 @@ function emitMikroOutboxMachinery(
     `}`,
     ``,
     `export function startOutboxRelay(`,
-    `  db: EntityManager,`,
+    `  db: ${TT.EntityManager},`,
     `  inner: ${TT.DomainEventDispatcher},`,
     `  opts: { intervalMs?: number; maxAttempts?: number; batchSize?: number } = {},`,
     `): () => void {`,
@@ -3777,7 +3780,7 @@ function buildProducerOutboxFile(
     ...(usingMikro
       ? [
           // The relay claims its batch with LockMode (the shared claim policy).
-          `import { EntityManager, LockMode } from "@mikro-orm/postgresql";`,
+          `import { LockMode } from "@mikro-orm/postgresql";`,
           `import { randomUUID } from "node:crypto";`,
           `import { ${MIKRO_OUTBOX_ROW_CLASS} } from "${barrel("entities")}";`,
         ]
@@ -4798,7 +4801,7 @@ export function zodForWorkflowParam(t: TypeIR, ctx: BoundedContextIR): string {
  *  never references an undeclared `<Enum>Schema`. */
 function* workflowSchemaSeeds(ctx: BoundedContextIR): Generator<TypeIR> {
   for (const wf of ctx.workflows) {
-    for (const p of wf.params) yield p.type;
+    for (const p of workflowRequestParams(wf, ctx)) yield p.type;
     for (const f of wf.instanceWireShape ?? []) {
       if (f.source !== "id") yield f.type;
     }
@@ -4808,9 +4811,23 @@ function* workflowSchemaSeeds(ctx: BoundedContextIR): Generator<TypeIR> {
   // `collectReachableTypes` does not descend into it.  Seeding the fields
   // directly keeps a payload holding a VO / enum from emitting a schema whose
   // body names an undeclared `<Vo>Schema`.
-  for (const pl of workflowParamPayloads(ctx)) {
+  for (const pl of requestPayloads(ctx)) {
     for (const f of pl.fields) yield f.type;
   }
+}
+
+/** The record payloads a workflow's request body names: the ones a flat record
+ *  start spreads into its own fields are not among them. */
+function requestPayloads(ctx: BoundedContextIR): PayloadIR[] {
+  const named = new Set<string>();
+  for (const wf of ctx.workflows) {
+    if (!emitsCommandRoute(wf)) continue;
+    for (const p of workflowRequestParams(wf, ctx)) {
+      const pl = recordPayloadOf(p.type, ctx);
+      if (pl) named.add(pl.name);
+    }
+  }
+  return workflowParamPayloads(ctx).filter((pl) => named.has(pl.name));
 }
 
 function collectUsedValueObjects(ctx: BoundedContextIR) {

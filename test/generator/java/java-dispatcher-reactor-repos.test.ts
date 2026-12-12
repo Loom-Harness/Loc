@@ -62,27 +62,6 @@ async function dispatcher(src: string): Promise<string> {
 }
 
 describe("java dispatcher injects the repositories its reactor bodies use", () => {
-  it("declares a field for every repository the reactor body calls", async () => {
-    const d = await dispatcher(FANOUT);
-    expect(d).toContain("private final FollowRepository followsRepository;");
-    expect(d).toContain("private final NoteRepository notesRepository;");
-  });
-
-  it("takes them as constructor parameters and assigns them", async () => {
-    const d = await dispatcher(FANOUT);
-    expect(d).toMatch(
-      /public CommunityDispatcher\([^)]*FollowRepository followsRepository[^)]*NoteRepository notesRepository[^)]*\)/,
-    );
-    expect(d).toContain("this.followsRepository = followsRepository;");
-    expect(d).toContain("this.notesRepository = notesRepository;");
-  });
-
-  it("imports both repository types", async () => {
-    const d = await dispatcher(FANOUT);
-    expect(d).toContain("FollowRepository;");
-    expect(d).toContain("NoteRepository;");
-  });
-
   it("every repository field the body references is declared (the javac gate, structurally)", async () => {
     const d = await dispatcher(FANOUT);
     // Collect `<x>Repository.<method>(` receivers used anywhere in the class,

@@ -182,7 +182,7 @@ export function emitWorkflowFoldHelpers(
   // table const.  `dbT` types every helper's `db` param accordingly.
   const mikro = opts.usingMikro === true;
   const eventRow = eventRowClassOf(owner);
-  const dbT = mikro ? "EntityManager" : `${TT.NodePgDatabase}<typeof schema>`;
+  const dbT = mikro ? TT.EntityManager : `${TT.NodePgDatabase}<typeof schema>`;
   const out: string[] = [];
 
   // State type — every saga state field (the correlation key + folded state).

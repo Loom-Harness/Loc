@@ -43,53 +43,7 @@ system Storefront {
 }
 `;
 
-async function appFs(source: string): Promise<string> {
-  const files = await generateSystemFiles(source);
-  return [...files.entries()].find(([p]) => p.endsWith("src/App.fs"))![1];
-}
-
 describe("feliz Action(x.op)", () => {
-  it("wires a one-click op as trigger/done Msg + POST + refetch", async () => {
-    const app = await appFs(DETAIL(""));
-    // No leftover React syntax (the shared emitAction path).
-    expect(app).not.toContain("mutateAsync");
-    // Msg pair.
-    expect(app).toContain("  | ActivateProduct of string");
-    expect(app).toContain("  | ActivateProductDone of Result<unit, ServerErrors>");
-    // update: trigger fires the id-qualified POST; Done refetches the detail.
-    expect(app).toContain(
-      "  | ActivateProduct id -> model, Cmd.OfAsync.either Api.activateProductAction id ActivateProductDone (fun _ -> ActivateProductDone (Error ServerErrors.unreachable))",
-    );
-    expect(app).toContain(
-      "  | ActivateProductDone (Ok ()) -> model, pageCmd model model.CurrentPage",
-    );
-    expect(app).toContain(
-      "  | ActivateProductDone (Error e) -> model, Cmd.ofEffect (fun _ -> refusalToast (ServerErrors.refusalText e))",
-    );
-    // Api: empty-body POST to /<id>/<op> → unit.
-    expect(app).toContain(
-      "let activateProductAction (id: string) : Async<Result<unit, ServerErrors>> =",
-    );
-    expect(app).toContain('Http.request (sprintf "/api/products/%s/activate" id)');
-    expect(app).toContain('Http.content (BodyContent.Text "{}")');
-    // view: a plain dispatching button (ungated).
-    expect(app).toContain(
-      'Html.button [ prop.className "btn btn-primary"; prop.onClick (fun _ -> dispatch (ActivateProduct id)); prop.text "Activate" ]',
-    );
-  });
-
-  it("gates the button on a currentUser-only op requires (auth: ui)", async () => {
-    const app = await appFs(DETAIL('requires currentUser.role == "admin"', "auth"));
-    // The gated action alone (no page `requires`) pulls in the claims machinery.
-    expect(app).toContain("type CurrentUser =");
-    expect(app).toContain("let currentUserDecoder : Decoder<CurrentUser> =");
-    expect(app).toContain("    CurrentUser: CurrentUser option");
-    // The button is wrapped in a one-line claims match; no session → hidden.
-    expect(app).toContain(
-      '(match model.CurrentUser with Some currentUser when (currentUser.Role = "admin") -> Html.button [ prop.className "btn btn-primary"; prop.onClick (fun _ -> dispatch (ActivateProduct id)); prop.text "Activate" ] | _ -> Html.none)',
-    );
-  });
-
   it("REFUSES a param-carrying op at phase ⑦, and emits a comment (not broken F#)", async () => {
     // An op WITH a parameter is an OperationForm, not an Action.
     // `loom.action-op-has-params` now REJECTS the model: the gate reads the

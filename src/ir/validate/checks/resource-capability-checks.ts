@@ -245,8 +245,9 @@ function checkConfigBlock(
     present.add(entry.key);
     const spec = byName.get(entry.key);
     if (!spec) {
+      // An unrecognised key reaches no adapter: no emitter reads it.
       diags.push({
-        severity: "warning",
+        severity: "error",
         code: "loom.config-key-unknown",
         message: diagMessage("loom.config-key-unknown", {
           label,

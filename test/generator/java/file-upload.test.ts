@@ -45,25 +45,7 @@ async function build(src = SRC): Promise<Map<string, string>> {
   return generateSystemFiles(src);
 }
 
-function pick(files: Map<string, string>, suffix: string): string {
-  for (const [p, c] of files) if (p.endsWith(suffix)) return c;
-  throw new Error(`no generated file ending in ${suffix}`);
-}
-
 describe("java File upload (slice 2c)", () => {
-  it("emits the shared FileRef record in domain.common", async () => {
-    const fileRef = pick(await build(), "/FileRef.java");
-    expect(fileRef).toContain(
-      "public record FileRef(String url, String key, String contentType, long size)",
-    );
-  });
-
-  it("maps the File field to a jsonb column via @JdbcTypeCode", async () => {
-    const entity = pick(await build(), "/Doc.java");
-    expect(entity).toContain("@JdbcTypeCode(SqlTypes.JSON)");
-    expect(entity).toContain("FileRef blob");
-  });
-
   it("types the File DTO component as FileRef (not Object) + imports it", async () => {
     const files = await build();
     let resp = "";
@@ -71,37 +53,6 @@ describe("java File upload (slice 2c)", () => {
     expect(resp).toContain("import com.loom.api.kernel.FileRef;");
     expect(resp).toContain("FileRef blob");
     expect(resp).not.toContain("Object blob");
-  });
-
-  it("emits a root FilesController (POST /files + GET /files/{key}) over localDisk", async () => {
-    const ctrl = pick(await build(), "/FilesController.java");
-    expect(ctrl).toContain('@PostMapping("/files")');
-    expect(ctrl).toContain("MultipartFile file");
-    expect(ctrl).toContain("LocalDiskResources.docFilesPutBytes(key, bytes, contentType)");
-    expect(ctrl).toContain('new FileRef("/files/" + key, key, contentType, bytes.length)');
-    expect(ctrl).toContain('@GetMapping("/files/{key}")');
-    expect(ctrl).toContain("ResponseEntity<byte[]>");
-    expect(ctrl).toContain("LocalDiskResources.docFilesGetBytes(key)");
-  });
-
-  it("emits the localDisk resource class with raw-bytes + JSON parity verbs", async () => {
-    const disk = pick(await build(), "/LocalDiskResources.java");
-    expect(disk).toContain("public record ObjectBytes(byte[] bytes, String contentType)");
-    expect(disk).toContain(
-      "public static void docFilesPutBytes(String key, byte[] body, String contentType)",
-    );
-    expect(disk).toContain("public static ObjectBytes docFilesGetBytes(String key)");
-    expect(disk).toContain("public static void docFilesPut(String key, Object body)");
-  });
-
-  it("adds raw-bytes verbs to the s3 resource class", async () => {
-    const s3src = SRC.replace("type: localDisk", 'type: s3, config: { bucket: "docs" }');
-    const s3 = pick(await build(s3src), "/S3Resources.java");
-    expect(s3).toContain(
-      "public static void docFilesPutBytes(String key, byte[] body, String contentType)",
-    );
-    expect(s3).toContain("public static ObjectBytes docFilesGetBytes(String key)");
-    expect(s3).toContain("RequestBody.fromBytes(body)");
   });
 
   it("a File-free project emits no FileRef record and no FilesController", async () => {

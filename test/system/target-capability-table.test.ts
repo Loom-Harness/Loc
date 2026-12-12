@@ -881,6 +881,31 @@ system P {
   resource st { for: Orders, kind: state, use: pg }
   deployable d { platform: ${platformSource(platform)}, contexts: [Orders], dataSources: [st], serves: A, port: 4000 }
 }`,
+  // An event-sourced command that calls a sibling command.
+  "stmt:non-event@event-sourced-command": (platform) => `
+system Bank {
+  subdomain Core {
+    context Main {
+      event Credited { account: Account id, n: int }
+      event Opened { account: Account id }
+      aggregate Account persistedAs: eventLog {
+        balance: int
+        create open() { emit Opened { account: id } }
+        operation credit(n: int) { emit Credited { account: id, n: n } }
+        operation topUp(n: int) { credit(n) }
+        apply(e: Opened) { balance := 0 }
+        apply(e: Credited) { balance := balance + e.n }
+      }
+      repository Accounts for Account { }
+    }
+  }
+  api MainApi from Core { }
+  storage pg { type: postgres }
+  resource st { for: Main, kind: state, use: pg }
+  resource es { for: Main, kind: eventLog, use: pg }
+  deployable d { platform: ${platformSource(platform)}, contexts: [Main], dataSources: [st, es], serves: MainApi, port: 3000 }
+}
+`,
 };
 
 // --- the cells ---------------------------------------------------------------

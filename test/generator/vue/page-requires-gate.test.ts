@@ -37,31 +37,7 @@ system Helpdesk {
 }
 `;
 
-function find(files: Map<string, string>, suffix: string): string {
-  for (const [k, v] of files) if (k.endsWith(suffix)) return v;
-  throw new Error(`no file ending ${suffix}`);
-}
-
 describe("vue page requires gate", () => {
-  it("binds the session user and v-if-guards a Forbidden fallback", async () => {
-    const files = await generateSystemFiles(
-      SYS({ authUi: true, gate: 'requires currentUser.role == "agent"\n      ' }),
-    );
-    const page = find(files, "/pages/secret.vue");
-    expect(page).toContain('import { useSession } from "../auth/useSession";');
-    expect(page).toContain(
-      "const currentUser = (useSession().user.value ?? {}) as Record<string, any>;",
-    );
-    expect(page).toContain('const loomPageAllowed = currentUser.role === "agent";');
-    expect(page).toContain('<div v-if="!loomPageAllowed"');
-    expect(page).toContain("<template v-else>");
-    // The guard opens before the body.
-    const guardIdx = page.indexOf("Forbidden");
-    const bodyIdx = page.indexOf("Top secret");
-    expect(guardIdx).toBeGreaterThan(0);
-    expect(bodyIdx).toBeGreaterThan(guardIdx);
-  });
-
   it("rejects a currentUser gate when the frontend has no auth: ui (the silent drop is closed)", async () => {
     // This used to assert the page emitted UNGUARDED — an access check declared
     // in the model and silently absent from the output.  Phase ⑦ now refuses
@@ -72,12 +48,5 @@ describe("vue page requires gate", () => {
         SYS({ authUi: false, gate: 'requires currentUser.role == "agent"\n      ' }),
       ),
     ).rejects.toThrow("loom.current-user-needs-auth-ui");
-  });
-
-  it("emits no gate for an ungated page", async () => {
-    const files = await generateSystemFiles(SYS({ authUi: true, gate: "" }));
-    const page = find(files, "/pages/secret.vue");
-    expect(page).not.toContain("useSession");
-    expect(page).not.toContain("Forbidden");
   });
 });

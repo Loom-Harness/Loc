@@ -170,6 +170,12 @@ export const messages = {
     target: unknown;
   }) =>
     `${p.what}: deployable '${p.dName}' (backend '${p.target}') can't enforce a save-time precondition — its persistence adapter does not render the guarded UPDATE / DELETE, so the write would run unchecked. Remove the \`precondition onUpdate\` / \`onDelete\` member, or the capability that contributes it.`,
+  "loom.target-unsupported#event-sourced-command-statement": (p: {
+    what: unknown;
+    dName: unknown;
+    target: unknown;
+  }) =>
+    `${p.what}: deployable '${p.dName}' (backend '${p.target}') renders an event-sourced command as its guards, its \`let\`s and the events it appends, so a call, a bare expression or a returned value would be dropped. Emit the events the command means instead, or host the context on a backend that renders the statement.`,
   "loom.target-unsupported#tenant-owned-event-sourced": (p: {
     what: unknown;
     dName: unknown;

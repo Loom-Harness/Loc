@@ -1,0 +1,144 @@
+// PARAMETERISED query-time projections read through `scaffoldHandlers`
+// (ruling 947): a scalar parameter — decimal, bool, date, an enum, an optional
+// `T?` besides `int` and `X id` — becomes a field of the read's `<Handler>Query`
+// record, bound off the query string and checked like an operation input
+// (malformed → 422).  A projection answering ROWS is read by `List<P>`, one
+// aggregating the whole table by `Get<P>`.  The same model written with
+// `api … from` is corpus `projection-params`.
+system ScaffoldProjectionParamsSys {
+  user { id: string }
+
+  subdomain Matching {
+    context Ranking with scaffoldHandlers {
+      aggregate Run with crudish {
+        label: string
+      }
+
+      aggregate MatchResult with crudish {
+        run: Run id
+        provider: string
+        score: decimal
+        rank: int
+        qualifies: bool
+        matchedOn: date
+      }
+
+      repository Runs for Run { }
+      repository MatchResults for MatchResult { }
+
+      // GROUPED + an id param.
+      projection RunOutcome(r: Run id) {
+        qualifies: bool
+        providers: int
+        bestScore: decimal
+        from MatchResult as m
+        where m.run == r
+        group by m.qualifies
+        select qualifies = m.qualifies, providers = count(), bestScore = max(m.score)
+      }
+
+      // SINGLETON (whole-table aggregation) + an int param.
+      projection TopRanked(maxRank: int) {
+        providers: int
+        from MatchResult as m
+        where m.rank <= maxRank
+        select providers = count()
+      }
+
+      enum Tier { gold, silver }
+
+      // An enum and an optional parameter.
+      projection ByTier(tier: Tier, note: string?) {
+        providers: int
+        from MatchResult as m
+        where m.rank >= 1
+        select providers = count()
+      }
+
+      // REPOSITORY arm + decimal / bool / date params.
+      projection Qualifying(minScore: decimal, q: bool, since: date) {
+        from MatchResult as m
+        where m.score >= minScore && m.qualifies == q && m.matchedOn >= since
+      }
+    }
+  }
+
+  api RankingApi with scaffoldApi(of: Matching)
+
+  storage pg { type: postgres }
+  resource runsState { for: Ranking, kind: state, use: pg }
+  deployable d {
+    platform: __PLATFORM__
+    contexts: [Ranking]
+    dataSources: [runsState]
+    serves: RankingApi
+    port: 4000
+    auth: required
+  }
+
+  test e2e "declared params filter every arm, and are checked like inputs" against d {
+    let r1 = api.runs.create({ label: "first" })
+    let r2 = api.runs.create({ label: "second" })
+    let a = api.matchResults.create({ run: r1.id, provider: "acme", score: 9.5, rank: 1, qualifies: true, matchedOn: "2026-08-01" })
+    let b = api.matchResults.create({ run: r1.id, provider: "globex", score: 7.25, rank: 3, qualifies: true, matchedOn: "2026-07-01" })
+    let c = api.matchResults.create({ run: r1.id, provider: "initech", score: 4, rank: 5, qualifies: false, matchedOn: "2026-08-02" })
+    let d2 = api.matchResults.create({ run: r2.id, provider: "umbrella", score: 8, rank: 2, qualifies: true, matchedOn: "2026-08-03" })
+
+    // ── GROUPED: only run r1's rows, one group per `qualifies` ─────────────
+    let outcome = api.ranking.listRunOutcome({ r: r1.id })
+    expect(outcome.count()).toBe(2)
+    let passing = outcome.where(o => o.qualifies).first()
+    expect(passing.providers).toBe(2)
+    expect(decimal(passing.bestScore)).toBe(9.5)
+    let other = api.ranking.listRunOutcome({ r: r2.id })
+    expect(other.count()).toBe(1)
+    expect(other.first().providers).toBe(1)
+
+    // ── SINGLETON: the int param bounds the count ──────────────────────────
+    expect(api.ranking.getTopRanked({ maxRank: 2 }).providers).toBe(2)
+    expect(api.ranking.getTopRanked({ maxRank: 5 }).providers).toBe(4)
+    expect(api.ranking.getTopRanked({ maxRank: 0 }).providers).toBe(0)
+
+    // ── REPOSITORY arm: decimal + bool + date together ─────────────────────
+    let q = api.ranking.listQualifying({ minScore: 7.5, q: true, since: "2026-07-15" })
+    expect(q.count()).toBe(2)
+    let none = api.ranking.listQualifying({ minScore: 1, q: false, since: "2026-09-01" })
+    expect(none.count()).toBe(0)
+
+    // ── an enum and an optional parameter ──────────────────────────────────
+    expect(api.ranking.getByTier({ tier: "gold" }).providers).toBe(4)
+    expect(api.ranking.getByTier({ tier: "silver", note: "x" }).providers).toBe(4)
+    expect(api.ranking.getByTier({ tier: "bronze" })).toThrow(422)
+
+    // ── malformed params are refused before any query runs ─────────────────
+    // The refusals the wire policy rules for a scalar (`malformed-id`,
+    // `integer-range`, `type-mismatch`): the same 422 `field-invalid` envelope, code and
+    // sentence an operation input gets, with the param's pointer.
+    expect(api.ranking.listRunOutcome({ r: "not-a-uuid" })).toThrow(422)
+    expect(api.ranking.getTopRanked({ maxRank: 3000000000 })).toThrow(422)
+    // A value whose text does not parse as its declared type: the ruled
+    // `type-mismatch` code and its kind's sentence, one per kind.
+    expect(api.ranking.getTopRanked({ maxRank: "many" })).toThrow(422)
+    expect(api.ranking.listQualifying({ minScore: "lots", q: true, since: "2026-07-15" })).toThrow(422)
+    expect(api.ranking.listQualifying({ minScore: 1, q: "maybe", since: "2026-07-15" })).toThrow(422)
+    expect(api.ranking.listQualifying({ minScore: 1, q: true, since: "yesterday" })).toThrow(422)
+
+    // The two aggregates' own routes beside the read models.  An update that
+    // moves a row across a filter moves it across the projection too.
+    expect(api.runs.getById(r1).label).toBe("first")
+    api.runs.update(r2, { label: "second run" })
+    expect(api.runs.all().total).toBe(2)
+    expect(api.matchResults.getById(c).provider).toBe("initech")
+    api.matchResults.update(c, { run: r1.id, provider: "initech", score: 4, rank: 2, qualifies: false, matchedOn: "2026-08-02" })
+    expect(api.ranking.getTopRanked({ maxRank: 2 }).providers).toBe(3)
+    expect(api.matchResults.all().total).toBe(4)
+
+    api.matchResults.destroy(a)
+    api.matchResults.destroy(b)
+    api.matchResults.destroy(c)
+    api.matchResults.destroy(d2)
+    expect(api.ranking.listRunOutcome({ r: r1.id }).count()).toBe(0)
+    api.runs.destroy(r1)
+    api.runs.destroy(r2)
+  }
+}

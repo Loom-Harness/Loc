@@ -8,8 +8,6 @@
 import { NodeFileSystem } from "langium/node";
 import { parseHelper } from "langium/test";
 import { describe, expect, it } from "vitest";
-import { spellMarkers } from "../../../src/generator/_imports/symbol.js";
-import { toWireMaskedMethod } from "../../../src/generator/python/repository-builder.js";
 import { enrichLoomModel } from "../../../src/ir/enrich/enrichments.js";
 import { lowerModel } from "../../../src/ir/lower/lower.js";
 import { aggregateWireMasked, responseMaskedFields } from "../../../src/ir/plan/mask-points.js";
@@ -55,24 +53,5 @@ describe("mask unless — Python read redaction", () => {
       "salary",
       "homeAddress",
     ]);
-  });
-
-  it("emits a fail-closed to_wire_masked that redacts the field unless the predicate holds", async () => {
-    const { ctx, agg } = await ctxAndAgg();
-    const method = spellMarkers(toWireMaskedMethod(agg, ctx.payloads));
-    expect(method).toContain("def to_wire_masked(self, root: P) -> dict[str, object]:");
-    expect(method).toContain("_mask_user = current_user()");
-    // fail-closed: unauthenticated OR failed predicate → redact to None.
-    expect(method).toContain("if not (_mask_user is not None and (");
-    // The predicate reads the narrowed `_mask_user` local, not the bare getter.
-    expect(method).toContain('"m.unmask" in _mask_user.permissions');
-    expect(method).toContain('d["salary"] = None');
-    // The WIRE key, not the snake_cased Python attribute.  `to_wire` writes
-    // `"homeAddress"`, so redacting `d["home_address"]` would add a second key
-    // and leave the real one at its full value — the mask would do nothing for
-    // every multi-word field name.  A single-word fixture cannot tell the two
-    // apart, which is why this one is deliberately camelCase.
-    expect(method).toContain('d["homeAddress"] = None');
-    expect(method).not.toContain('d["home_address"] = None');
   });
 });

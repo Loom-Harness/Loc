@@ -17,34 +17,7 @@ on:
   schedule:
     - cron: '35 1 * * *'
   pull_request:
-    types: [opened, synchronize, reopened, ready_for_review]
-    paths:
-      - 'src/**'
-      - 'bin/**'
-      - 'designs/vuetify/**'
-      - 'vue/**'
-      - 'stacks/**'
-      - 'web/src/runtime/ddl.ts'
-      - 'test/behavioral/**'
-      - 'test/e2e/fixtures/vue-fullstack/**'
-      - 'package.json'
-      - '.github/workflows/behavioral-ui-vue-e2e.yml'
-      # Vue client + Hono backend only: another backend's or another
-      # frontend's emitter cannot alter this leg.  push:main stays broad.
-      - '!src/generator/java/**'
-      - '!src/generator/dotnet/**'
-      - '!src/generator/python/**'
-      - '!src/generator/elixir/**'
-      - '!src/generator/react/**'
-      - '!src/generator/svelte/**'
-      - '!src/generator/angular/**'
-      - '!src/generator/feliz/**'
-      - '!src/generator/flutter/**'
-      - '!src/platform/java.ts'
-      - '!src/platform/dotnet.ts'
-      - '!src/platform/dotnet/**'
-      - '!src/platform/python.ts'
-      - '!src/platform/elixir.ts'
+    types: [opened, synchronize, reopened, ready_for_review, labeled]
   workflow_dispatch:
 permissions:
   contents: read
@@ -54,10 +27,20 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  # Frozen-target leg: runs when the frozen-output lock changes, on the `run-frozen`
+  # label, nightly and on dispatch -- never in the merge queue.  The decision is
+  # scripts/frozen-scope.mjs; docs/ci-gating.md -> "Frozen-target legs".
+  frozen-scope:
+    if: github.event_name != 'pull_request' || github.event.pull_request.draft == false
+    permissions:
+      contents: read
+      pull-requests: read
+    uses: ./.github/workflows/frozen-scope.yml
   behavioral-ui-vue:
     # Draft PRs run only the fast lane; this fires when the PR is marked ready
     # for review -- see docs/ci-gating.md, "Draft PRs and the runner queue".
-    if: github.event_name != 'pull_request' || github.event.pull_request.draft == false
+    needs: frozen-scope
+    if: needs.frozen-scope.outputs.run == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 25
     steps:

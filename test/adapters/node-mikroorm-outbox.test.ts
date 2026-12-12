@@ -92,7 +92,8 @@ describe("MikroORM transactional outbox", () => {
 
   it("captures durable events on the EntityManager, not drizzle", async () => {
     const wf = (await emit(sys("mikroorm"))).get("api/host/workflows.ts")!;
-    expect(wf).toContain('import { EntityManager, LockMode } from "@mikro-orm/postgresql";');
+    expect(wf).toContain('import type { EntityManager } from "@mikro-orm/postgresql";');
+    expect(wf).toContain('import { LockMode } from "@mikro-orm/postgresql";');
     expect(wf).toContain('import { randomUUID } from "node:crypto";');
     expect(wf).toMatch(/import \{[^}]*LoomOutboxRow[^}]*\} from "\.\/entities";/);
     expect(wf).not.toContain('from "drizzle-orm"');

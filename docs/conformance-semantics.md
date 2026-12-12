@@ -1369,8 +1369,7 @@ the conforming backends, and the fix that established it.
   (`/lineTotals[0].unitPrice`) is closed: every `errors[]` call site in
   `src/generator/java/emit/api.ts` now routes through a `pointerOf(String)`
   helper that splits on `.`, turns each `[i]` indexer into its own numeric
-  segment and applies the RFC 6901 escapes (M-T9.25 / F1, pinned by
-  `test/generator/java/errors-pointer-rfc6901.test.ts`).
+  segment and applies the RFC 6901 escapes.
 - **Provenance.** Recorded as ledger rows `F2-W-03` and
   `nested-errors-pointer-shape`; the elixir arm fixed in the W1b elixir packet
   (`collect_changeset_errors/2` + the `field_path` opt on `validate_vo/3`),

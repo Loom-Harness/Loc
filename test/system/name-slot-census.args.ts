@@ -122,60 +122,45 @@ export const ARG_ROWS: Readonly<Record<string, ArgRow>> = {
     ),
   },
   auditable: {
-    gap: "#7137",
+    resolves: "loom.macro-arg-unknown",
     fixture: fx(
       `system S { subdomain D { context C { aggregate T with auditable(zzzNotAParam: 1), crudish { name: string } } }  }`,
       "zzzNotAParam",
     ),
-    deferred:
-      "a built-in capability takes no arguments and drops one silently; `with auditable(zzzNotAParam: 1)` parses clean",
-    reviewUntil: "2027-03-31",
   },
   softDeletable: {
-    gap: "#7137",
+    resolves: "loom.macro-arg-unknown",
     fixture: fx(
       `system S { subdomain D { context C { aggregate T with softDeletable(zzzNotAParam: 1), crudish { name: string } } }  }`,
       "zzzNotAParam",
     ),
-    deferred:
-      "a built-in capability takes no arguments and drops one silently; `with softDeletable(zzzNotAParam: 1)` parses clean",
-    reviewUntil: "2027-03-31",
   },
   versioned: {
-    gap: "#7137",
+    resolves: "loom.macro-arg-unknown",
     fixture: fx(
       `system S { subdomain D { context C { aggregate T with versioned(zzzNotAParam: 1), crudish { name: string } } }  }`,
       "zzzNotAParam",
     ),
-    deferred:
-      "a built-in capability takes no arguments and drops one silently; `with versioned(zzzNotAParam: 1)` parses clean",
-    reviewUntil: "2027-03-31",
   },
   tenantOwned: {
-    gap: "#7137",
+    resolves: "loom.macro-arg-unknown",
     fixture: fx(
       `system S { user { id: guid  tenantId: string  role: string } tenancy by user.tenantId of Org subdomain M { context C { aggregate Org with crudish { name: string  implements tenantRegistry } aggregate Note with tenantOwned(zzzNotAParam: 1), crudish { text: string } policy { write Org requires currentUser.tenantId == "root" } } } }`,
       "zzzNotAParam",
     ),
-    deferred: "a built-in capability takes no arguments and drops one silently",
-    reviewUntil: "2027-03-31",
   },
   tenantRegistry: {
-    gap: "#7137",
+    resolves: "loom.macro-arg-unknown",
     fixture: fx(
       `system S { user { id: guid  tenantId: string  role: string } tenancy by user.tenantId of Org subdomain M { context C { aggregate Org with crudish, tenantRegistry(zzzNotAParam: 1) { name: string } aggregate Note with tenantOwned, crudish { text: string } policy { write Org requires currentUser.tenantId == "root" } } } }`,
       "zzzNotAParam",
     ),
-    deferred: "a built-in capability takes no arguments and drops one silently",
-    reviewUntil: "2027-03-31",
   },
   accessRecord: {
-    gap: "#7137",
+    resolves: "loom.macro-arg-unknown",
     fixture: fx(
       `system S { user { id: guid  tenantId: string  role: string } tenancy by user.tenantId of Org subdomain M { context C { aggregate Org with crudish { name: string  implements tenantRegistry } aggregate Note with tenantOwned, crudish { text: string } aggregate AccessLog with tenantOwned, accessRecord(zzzNotAParam: 1) { } policy { write Org requires currentUser.tenantId == "root" } } } }`,
       "zzzNotAParam",
     ),
-    deferred: "a built-in capability takes no arguments and drops one silently",
-    reviewUntil: "2027-03-31",
   },
 };

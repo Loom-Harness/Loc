@@ -8,6 +8,10 @@
 //                                  the record's.
 //   loom.workflow-send-handler     exactly one declaration catches the record;
 //                                  `let r = send` needs a declared result.
+//   loom.workflow-send-create-unsupported
+//                                  the record's one catcher is a workflow
+//                                  `create`: starting a workflow by `send` has
+//                                  no dispatch entry on any backend.
 //   loom.workflow-send-result-unmatched
 //                                  a `T or E` result bound with `let` is matched.
 //   loom.workflow-step-undo-required
@@ -49,6 +53,7 @@ import {
   stepsNeedingCompensation,
   workflowSteps,
 } from "../../plan/workflow-steps.js";
+import { pagedReturn } from "../../stdlib/generics.js";
 import type {
   BoundedContextIR,
   EnrichedLoomModel,
@@ -318,10 +323,38 @@ function checkSend(
     });
     return;
   }
+  const only = handlers[0]!;
+  // Ruling 583: a paged query answers a page to a caller that asks for the
+  // next one; a workflow never pages, so the record is never sendable.
+  if (only.returnType && pagedReturn(only.returnType)) {
+    diags.push({
+      ...site,
+      code: "loom.workflow-send-handler",
+      message: diagMessage("loom.workflow-send-handler#paged", {
+        owner,
+        record: record$,
+        handler: only.handler.name,
+      }),
+    });
+    return;
+  }
+  // Ruling 416 allows starting another workflow this way; no backend has a
+  // dispatch entry for it, so it is refused rather than left to crash generation.
+  if (only.handler.form === "workflow-create") {
+    diags.push({
+      ...site,
+      code: "loom.workflow-send-create-unsupported",
+      message: diagMessage("loom.workflow-send-create-unsupported", {
+        owner,
+        record: record$,
+        workflow: only.handler.workflow,
+      }),
+    });
+    return;
+  }
   const result = send.result;
   if (!result) return;
-  const only = handlers[0]!;
-  const declaresResult = only.handler.form === "workflow-create" || only.returnType !== undefined;
+  const declaresResult = only.returnType !== undefined;
   if (!declaresResult || result.type.kind === "none") {
     diags.push({
       ...site,

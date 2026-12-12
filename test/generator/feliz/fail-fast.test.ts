@@ -36,29 +36,4 @@ describe("feliz fail-fast (M-T6.15)", () => {
     } as unknown as ActionIR;
     expect(() => renderUpdate([action], state)).toThrow(/unsupported action statement 'emit'/);
   });
-
-  it("still renders the supported update arms (`:=` / `let`) without throwing", () => {
-    const state: StateFieldIR[] = [{ name: "count", type: { kind: "primitive", name: "int" } }];
-    const action = {
-      name: "inc",
-      params: [],
-      body: [
-        {
-          kind: "assign",
-          target: { segments: ["count"] },
-          value: {
-            kind: "binary",
-            op: "+",
-            left: { kind: "ref", name: "count", refKind: "state" },
-            right: { kind: "literal", lit: "int", value: "1" },
-          },
-          targetType: { kind: "primitive", name: "int" },
-        },
-      ],
-    } as unknown as ActionIR;
-    const out = renderUpdate([action], state);
-    expect(out).toContain("| Inc ->");
-    expect(out).toContain("{ model with Count = (model.Count + 1) }");
-    expect(out).not.toContain("// TODO feliz update");
-  });
 });

@@ -193,6 +193,7 @@ on:
       - 'Corpus compile gates'
       - 'Corpus compile gate (Elixir)'
       - 'Cross-backend response differential (report-only)'
+      - 'Frozen scope'
       - '.NET build verification'
       - '.NET observability events (runtime e2e)'
       - '.NET OIDC auth (runtime e2e)'

@@ -233,10 +233,10 @@ export function renderMikroDocumentRepository(
 
   const body = lines(
     `export class ${agg.name}Repository implements ${repoPortName(agg.name)} {`,
-    `  private readonly em: EntityManager;`,
+    `  private readonly em: ${TT.EntityManager};`,
     `  private readonly events: ${TT.DomainEventDispatcher};`,
     `  constructor(`,
-    `    em: EntityManager,`,
+    `    em: ${TT.EntityManager},`,
     `    events: ${TT.DomainEventDispatcher},`,
     `  ) {`,
     `    this.em = em;`,
@@ -349,7 +349,6 @@ export function renderMikroDocumentRepository(
       repoPortImportLine(agg.name),
       usesPrincipal && `import { requireCurrentUser } from "${authModule("middleware")}";`,
       usesRaw && `import { raw } from "@mikro-orm/core";`,
-      `import { EntityManager } from "@mikro-orm/postgresql";`,
       `import { ${row} } from "${barrel("entities")}";`,
       maskUserImport(agg, repo),
       `import { ${[agg.name, ...agg.parts.map((p) => p.name)].join(", ")} } from "${aggregateModule(agg.name)}";`,

@@ -78,8 +78,7 @@ import { namedArg, walkerRenderedExprs } from "./ui-checks-shared.js";
 //
 //   • `map` — the ONE op with a genuine frontend renderer on both engines:
 //     native `Array.prototype.map` on the JS frontends and `Enum.map/2` on HEEx
-//     (DEBT-31, `test/generator/elixir/heex-collection-ops.test.ts`).  Shipped
-//     behaviour; not gated.
+//     — shipped behaviour; not gated.
 //   • `page { requires … }` — a gate expression is NOT walked by walker-core.
 //     It goes through the closed `src/generator/_frontend/gate-expr.ts`
 //     renderer, whose one admitted method IS a collection op

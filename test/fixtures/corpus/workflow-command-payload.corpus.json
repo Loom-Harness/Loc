@@ -2,11 +2,55 @@
   "title": "explicit-command workflow starter — `create(c: FileClaim)` over a declared `command` payload, whose wire record + wire→domain coercion every backend must emit",
   "doc": "payloads",
   "backends": "ALL",
-  "note": "Added with #2864 D7/T2: no corpus fixture reached a payload-typed workflow param, and all five backends emitted a request record naming a wire type none of them declared.  A malformed money INSIDE the payload is refused at `/c/amount` on every leg (RS-33; java pointed at the leaf, elixir let it reach the aggregate's changeset).",
+  "note": "Added with #2864 D7/T2: no corpus fixture reached a payload-typed workflow param, and all five backends emitted a request record naming a wire type none of them declared.  A malformed money INSIDE the payload is refused at `/c/amount` on the frozen legs and `/amount` on the reference pair (the route body is flat there) (RS-33; java pointed at the leaf, elixir let it reach the aggregate's changeset).",
   "apiCaller": {
     "unattributed": [
       "api.claimHandling.run (no such aggregate)",
       "api.claimInspection.run (no such aggregate)"
     ]
+  },
+  "behavioural": {
+    "xfail": {
+      "dotnet": {
+        "issue": "#7240",
+        "expect": "fail",
+        "tests": {
+          "a command payload crosses the workflow route and lands every field": "POST [^ ]*/api/workflows/claim_handling → 422"
+        },
+        "reason": "a frozen backend reads a record-typed workflow create from a nested body ({c: {…}}), the reference pair reads it flat"
+      },
+      "dapper": {
+        "issue": "#7240",
+        "expect": "fail",
+        "tests": {
+          "a command payload crosses the workflow route and lands every field": "POST [^ ]*/api/workflows/claim_handling → 422"
+        },
+        "reason": "a frozen backend reads a record-typed workflow create from a nested body ({c: {…}}), the reference pair reads it flat"
+      },
+      "java": {
+        "issue": "#7240",
+        "expect": "fail",
+        "tests": {
+          "a command payload crosses the workflow route and lands every field": "POST [^ ]*/api/workflows/claim_handling → 422"
+        },
+        "reason": "a frozen backend reads a record-typed workflow create from a nested body ({c: {…}}), the reference pair reads it flat"
+      },
+      "elixir": {
+        "issue": "#7240",
+        "expect": "fail",
+        "tests": {
+          "a command payload crosses the workflow route and lands every field": "POST [^ ]*/api/workflows/claim_handling → 422"
+        },
+        "reason": "a frozen backend reads a record-typed workflow create from a nested body ({c: {…}}), the reference pair reads it flat"
+      },
+      "python": {
+        "issue": "#7240",
+        "expect": "fail",
+        "tests": {
+          "a command payload crosses the workflow route and lands every field": "POST [^ ]*/api/workflows/claim_handling → 422"
+        },
+        "reason": "a frozen backend reads a record-typed workflow create from a nested body ({c: {…}}), the reference pair reads it flat"
+      }
+    }
   }
 }

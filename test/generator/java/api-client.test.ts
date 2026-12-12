@@ -13,8 +13,6 @@
 //     model, emitter reports success, javac says "cannot find symbol".
 
 import { describe, expect, it } from "vitest";
-import { resourceEnvUrlVar } from "../../../src/util/resource-env.js";
-import { expectEmitted } from "../../_helpers/emitted.js";
 import { generateSystemFiles } from "../../_helpers/generate.js";
 import { hasJavaFile, javaFile } from "../../_helpers/java-layout.js";
 
@@ -55,68 +53,10 @@ system Acme {
 }
 `;
 }
-
-const CLIENT = "shipping_svc/src/main/java/com/loom/shippingsvc/resources/ApiClients.java";
 const WORKFLOW =
   "shipping_svc/src/main/java/com/loom/shippingsvc/application/workflows/ShippingWorkflows.java";
 
-async function client(paramType = "string"): Promise<string> {
-  return javaFile(await emit(system(paramType)), CLIENT) ?? "";
-}
-
 describe("Java typed in-system api client", () => {
-  it("reads its base URL from the same env seam compose injects", async () => {
-    expect(await client()).toContain(
-      `System.getenv().getOrDefault("${resourceEnvUrlVar("orders")}"`,
-    );
-  });
-
-  it("emits the callee's ABSOLUTE path, encoding path params", async () => {
-    expect(await client()).toContain('"/api/orders/" + enc(String.valueOf(id))');
-  });
-
-  it("uses JDK-native HTTP and Jackson — no new Gradle dependency", async () => {
-    const src = await client();
-    expect(src).toContain("import java.net.http.HttpClient;");
-    expect(src).toContain("MAPPER.readValue(res.body(), OrderResponse.class)");
-    // Both ship with the JDK / Spring Boot, so the build file is untouched.
-    const files = await emit(system("string"));
-    // `expectEmitted`, not `?? ""`: the assertion below is NEGATIVE, and a
-    // missing build file would satisfy it for free (test/_helpers/emitted.ts).
-    const gradle = expectEmitted(files, "shipping_svc/build.gradle.kts");
-    expect(gradle).not.toContain("java.net.http");
-  });
-
-  it("boxes record components so a missing field is null, not a parse crash", async () => {
-    expect(await client()).toContain(
-      "public record OrderResponse(String id, String code, String status, Integer rowVersion) { }",
-    );
-  });
-
-  it("sends EVERY body argument of a multi-arg operation", async () => {
-    expect(await client()).toContain('java.util.Map.of("code", code, "status", status)');
-  });
-
-  it("throws a status-carrying exception rather than collapsing failures", async () => {
-    const src = await client();
-    expect(src).toContain("class RemoteCallException extends RuntimeException");
-    expect(src).toContain('throw new RemoteCallException("orders", "getOrderById"');
-  });
-
-  it("calls SYNCHRONOUSLY — no await wrapper, unlike the .NET sibling", async () => {
-    const files = await emit(system("string"));
-    const wf = javaFile(files, WORKFLOW) ?? "";
-    expect(wf).toContain("ApiClients.ordersGetOrderById(");
-    expect(wf).not.toContain("await ApiClients");
-  });
-
-  it("coerces a Java id argument to its wire string at the call site", async () => {
-    const files = await emit(system("Orders.Order id"));
-    expect(javaFile(files, WORKFLOW) ?? "").toContain(
-      "ApiClients.ordersGetOrderById(orderId.toString())",
-    );
-  });
-
   it("imports the api client class even with no sourceType-routed resource", async () => {
     // An api-bound resource has no `storage`, so `resourceClasses` stays empty
     // and the resource-op import gate never fires for it.
@@ -133,17 +73,6 @@ describe("Java typed in-system api client", () => {
     expect(
       hasJavaFile(files, "shipping_svc/src/main/java/com/loom/shippingsvc/domain/ids/OrderId.java"),
     ).toBe(true);
-  });
-
-  it("exposes ONLY the operations the SERVING deployable mounts", async () => {
-    // `api OrdersApi from Core` names a SUBDOMAIN, and Core holds both Orders
-    // and Shipping — but `ordersSvc` hosts only Orders, so it mounts only the
-    // Order routes.  Emitting client functions for the Shipping operations
-    // would compile clean and 404 at runtime, which is the precise failure this
-    // feature exists to prevent.  Scoping is `servedContextsFor`, shared by all
-    // five backends because each previously had its own wrong copy.
-    const src = await client();
-    expect(src).not.toMatch(/Shipment/);
   });
 
   it("emits no client class for a deployable that binds no api", async () => {

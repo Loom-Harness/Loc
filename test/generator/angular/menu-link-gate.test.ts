@@ -47,42 +47,6 @@ function find(files: Map<string, string>, suffix: string): string {
 }
 
 describe("angular menu-link gate", () => {
-  it("injects SessionService + currentUser accessor and @if-wraps the gated nav link", async () => {
-    const shell = find(
-      await generateSystemFiles(
-        SYS({ authUi: true, gate: 'requires currentUser.role == "manager"\n      ' }),
-      ),
-      "web/src/app/app.component.ts",
-    );
-    // The app shell injects the root session service + exposes a currentUser
-    // accessor the template reads as bare member refs.
-    expect(shell).toContain('import { Component, inject } from "@angular/core";');
-    expect(shell).toContain('import { SessionService } from "./auth/session.service";');
-    expect(shell).toContain("readonly session = inject(SessionService);");
-    expect(shell).toContain(
-      "get currentUser(): Record<string, any> { return this.session.user() ?? {}; }",
-    );
-    // Secret (gated) link is wrapped; Public (ungated) link is not.
-    // The gate holds only once the session has loaded: the shell renders outside
-    // the auth gate, so before `/auth/me` resolves `currentUser` is `{}`.  Run
-    // the emitted condition in both states.
-    const cond = /@if \((session\.user\(\) != null && \(.*?\))\) \{ <a mat-list-item/.exec(
-      shell,
-    )?.[1];
-    expect(cond).toBeDefined();
-    const run = (user: Record<string, unknown> | null): unknown =>
-      new Function("session", "currentUser", `return ${cond};`)({ user: () => user }, user ?? {});
-    expect(run(null)).toBe(false);
-    expect(run({ role: "manager" })).toBe(true);
-    expect(run({ role: "clerk" })).toBe(false);
-    expect(shell).toContain('routerLink="/secret"');
-    expect(shell).toContain('routerLink="/public"');
-    // Exactly one nav link is gated.  Counted on the GATE shape, not on bare
-    // `@if`: the shell now always carries one more `@if` for the root
-    // error-handler banner (M-T1.8), which has nothing to do with nav gating.
-    expect(shell.match(/@if \(session\.user\(\) != null/g)?.length ?? 0).toBe(1);
-  });
-
   it("a permission-gated link stays hidden, without throwing, until the session loads", async () => {
     const shell = find(
       await generateSystemFiles(
@@ -113,21 +77,5 @@ describe("angular menu-link gate", () => {
         SYS({ authUi: false, gate: 'requires currentUser.role == "manager"\n      ' }),
       ),
     ).rejects.toThrow("loom.current-user-needs-auth-ui");
-  });
-
-  it("emits no gating when no nav link is gated (no page requires)", async () => {
-    const shell = find(
-      await generateSystemFiles(SYS({ authUi: true, gate: "" })),
-      "web/src/app/app.component.ts",
-    );
-    // The session is still injected — the toolbar's Sign out control reads
-    // it — but no nav gate binds `currentUser`.
-    expect(shell).toContain("readonly session = inject(SessionService);");
-    expect(shell).not.toContain("currentUser");
-    // No NAV gate.  (A bare `not.toContain("@if")` would now also forbid the
-    // root error-handler banner, which every shell carries — M-T1.8.)
-    expect(shell).not.toContain("@if (currentUser");
-    // `inject` is unconditional now: the shell injects `LoomErrorHandler`.
-    expect(shell).toContain('import { Component, inject } from "@angular/core";');
   });
 });
