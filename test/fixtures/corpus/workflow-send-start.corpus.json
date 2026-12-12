@@ -4,7 +4,13 @@
   "backends": [
     "node"
   ],
-  "note": "`let r = send` binds the started create's result, else the started instance's id; a start joins the sending body's transaction; a route starts the workflow at any path and answers the create's result.",
+  "note": "`let r = send` binds the started create's result, else the started instance's id; a start joins the sending body's transaction; a route starts the workflow at any path and answers the create's result.  The frozen backends refuse it with `loom.target-frozen-unsupported` (`send:workflowStart@workflow`, `route:workflowStart@api`).",
+  "frozenRefused": [
+    "dotnet",
+    "java",
+    "python",
+    "vanilla"
+  ],
   "apiCaller": {
     "//": "The workflow routes the fixture runs; same not-lifted workflow-route class.",
     "unattributed": [
@@ -20,6 +26,11 @@
     "unknown{no-rule}": {
       "n": 2,
       "why": "`let r = send \u2026`: the typing pass has no rule for a send expression",
+      "issue": "#6742"
+    },
+    "nobody-knows": {
+      "n": 2,
+      "why": "the reference to the name bound by `let r = send \u2026`, which the pass leaves unknown",
       "issue": "#6742"
     }
   }
