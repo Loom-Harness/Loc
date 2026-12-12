@@ -729,6 +729,14 @@ function renderEntity(
       op: op.name,
       eventSourced: e.eventSourced,
       domainFloorCodes: true,
+      ...(op.returnType && e.invariants.length > 0
+        ? {
+            assertBeforeReturn: emitTrace
+              ? `this.${assertName}("${op.name}")`
+              : `this.${assertName}()`,
+            assertReturnType: retType,
+          }
+        : {}),
       ...(selfArm?.shape === "record" ? { selfWireFields: selfArm.fields.map((f) => f.name) } : {}),
     });
     const body = chunks.join("\n");
