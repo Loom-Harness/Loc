@@ -178,10 +178,8 @@ export const CLASSIFICATIONS: Record<string, ThrowClassification> = {
       "Every emitted .cs unit has a `namespace` declaration or a leading `using` region, so a derived line always has a place; an emitter-authoring contract no .ddd input moves. (src/generator/_imports/dotnet.ts:182)",
   },
   "src/generator/_imports/java.ts#bind": {
-    deferred:
-      "A user type name that an emitter still passes through `javaRef` (the seed's entity reference, a workflow carrier) and that equals an imported JDK/library type (e.g. an aggregate named `Instant`) makes two single-type imports bind one simple name; refused here (Java has no import alias) instead of emitting a javac ambiguity. The type printer's references already go through `javaProjectRef`, which spells the domain side fully qualified on a clash (`javaAmbientClash`); route the remaining sites the same way or refuse the name with a `loom.*` diagnostic, then re-classify guardedBy or delete the throw.",
-    mission: "#7251",
-    reviewUntil: "2027-01-31",
+    guardedBy: ["loom.target-unsupported"],
+    note: "The capability row `names:java-library-type@aggregate` is refused on java (`#java-library-type-name`): an aggregate or entity part named like a JDK / library type the units import (`JAVA_LIBRARY_TYPE_NAMES`, proven by test/system/unspellable-type-names.test.ts).",
   },
   "src/generator/_imports/java.ts#finalizeJavaUnit": {
     invariant:
@@ -200,10 +198,8 @@ export const CLASSIFICATIONS: Record<string, ThrowClassification> = {
       "Which classes an emitter imports statically on demand is emitter code, not input (JUnit's Assertions); no .ddd input moves it, and the explicit-imports census generates every corpus fixture on java. (src/generator/_imports/java.ts:370)",
   },
   "src/generator/_imports/python.ts#collisionAliases": {
-    deferred:
-      "Two model-side symbols binding one name in a module (e.g. a value object `Base` whose wire model `BaseModel` meets a value object `BaseModel`) cannot be aliased — neither side is the framework's; refused here instead of emitting an F811 module. The fix is a `loom.*` diagnostic on the derived-name pair or a per-target rename; then re-classify guardedBy or delete the throw.",
-    mission: "#7251",
-    reviewUntil: "2027-01-31",
+    guardedBy: ["loom.target-unsupported"],
+    note: "The capability row `names:python-wire-model@valueobject` is refused on python (`#python-wire-model-name`): a value object `X` beside a value object or enum `XModel` (proven by test/system/unspellable-type-names.test.ts).",
   },
   "src/generator/_imports/python.ts#finalizePyModule": {
     invariant:

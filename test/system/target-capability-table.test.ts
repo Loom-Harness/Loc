@@ -881,6 +881,32 @@ system P {
   resource st { for: Orders, kind: state, use: pg }
   deployable d { platform: ${platformSource(platform)}, contexts: [Orders], dataSources: [st], serves: A, port: 4000 }
 }`,
+  // A value object whose wire-model name is another value object's name.
+  "names:python-wire-model@valueobject": (platform) => `
+system P {
+  subdomain D { context C {
+    valueobject Base { a: int }
+    valueobject BaseModel { b: int }
+    aggregate Holder with crudish { x: Base, y: BaseModel }
+    repository Holders for Holder
+  } }
+  api A from D
+  storage pg { type: postgres }
+  resource st { for: C, kind: state, use: pg }
+  deployable d { platform: ${platformSource(platform)}, contexts: [C], dataSources: [st], serves: A, port: 4000 }
+}`,
+  // An aggregate named like a library type the java units import.
+  "names:java-library-type@aggregate": (platform) => `
+system P {
+  subdomain D { context C {
+    aggregate UUID with crudish { n: int }
+    repository UUIDs for UUID
+  } }
+  api A from D
+  storage pg { type: postgres }
+  resource st { for: C, kind: state, use: pg }
+  deployable d { platform: ${platformSource(platform)}, contexts: [C], dataSources: [st], serves: A, port: 4000 }
+}`,
   // An event-sourced command that calls a sibling command.
   "stmt:non-event@event-sourced-command": (platform) => `
 system Bank {
