@@ -71,6 +71,78 @@
     },
     {
       "seq": 6,
+      "method": "GET",
+      "path": "/api/tickets/{id}",
+      "status": 200,
+      "body": {
+        "id": "<volatile:key>",
+        "rowVersion": 5,
+        "title": "pump"
+      }
+    },
+    {
+      "seq": 7,
+      "method": "POST",
+      "path": "/api/tickets/{id}/update",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 8,
+      "method": "GET",
+      "path": "/api/tickets/{id}",
+      "status": 200,
+      "body": {
+        "id": "<volatile:key>",
+        "rowVersion": 6,
+        "title": "pump 2"
+      }
+    },
+    {
+      "seq": 9,
+      "method": "GET",
+      "path": "/api/tickets?dir=asc&sort=title",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "id": "<volatile:key>",
+            "rowVersion": 6,
+            "title": "pump 2"
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 1,
+        "totalPages": 1
+      }
+    },
+    {
+      "seq": 10,
+      "method": "DELETE",
+      "path": "/api/tickets/{id}",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 11,
+      "method": "GET",
+      "path": "/api/tickets/{id}",
+      "status": 404,
+      "body": {
+        "code": "problem.not-found",
+        "detail": "Ticket {id} not found",
+        "instance": "/api/tickets/{id}",
+        "params": {
+          "type": "Desk.Ticket"
+        },
+        "status": 404,
+        "title": "Not Found",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 12,
       "method": "PATCH",
       "path": "/api/tickets",
       "status": 405,
@@ -84,7 +156,7 @@
       }
     },
     {
-      "seq": 7,
+      "seq": 13,
       "method": "GET",
       "path": "/__loom_no_such_path",
       "status": 404,
@@ -98,7 +170,7 @@
       }
     },
     {
-      "seq": 8,
+      "seq": 14,
       "method": "POST",
       "path": "/api/tickets",
       "status": 400,
@@ -112,7 +184,7 @@
       }
     },
     {
-      "seq": 9,
+      "seq": 15,
       "method": "POST",
       "path": "/api/tickets/{id}/classify",
       "status": 422,

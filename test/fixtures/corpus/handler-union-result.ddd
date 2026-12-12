@@ -58,5 +58,14 @@ system HandlerUnionResult {
     let replaced = api.tickets.decide(t, { kind: "replace", notes: "impeller" })
     expect(replaced.type).toBe("Replaced")
     expect(replaced.part).toBe("impeller")
+
+    // The remaining generated routes.
+    expect(api.tickets.getById(t).title).toBe("pump")
+    api.tickets.update(t, { title: "pump 2" })
+    expect(api.tickets.getById(t).title).toBe("pump 2")
+    let listed = api.tickets.all({ sort: "title", dir: "asc" })
+    expect(listed.items.length).toBe(1)
+    api.tickets.destroy(t)
+    expect(api.tickets.getById(t)).toThrow(404)
   }
 }
