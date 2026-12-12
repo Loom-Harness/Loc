@@ -10,10 +10,18 @@
 
 import type { CommandHandlerIR, QueryHandlerIR, RouteIR, WorkflowIR } from "../types/loom-ir.js";
 import { type CommandBusContext, handlerFor, workflowCommandPath } from "./command-bus.js";
+import { startHandler, type WorkflowStart, workflowStartFor } from "./workflow-start.js";
+import { sendsIn } from "./workflow-steps.js";
 
-/** The handler a route dispatches to, and whether it is a write or a read. */
+/** The handler a route dispatches to, and whether it is a write or a read.
+ *  A route whose record a workflow `create` catches reaches that workflow's
+ *  start, seen as a `commandHandler` (`startHandler`); `start` says so. */
 export type RoutedHandler =
-  | { readonly kind: "command"; readonly handler: CommandHandlerIR }
+  | {
+      readonly kind: "command";
+      readonly handler: CommandHandlerIR;
+      readonly start?: WorkflowStart;
+    }
   | { readonly kind: "query"; readonly handler: QueryHandlerIR };
 
 /** The context a route dispatches into. */
@@ -22,19 +30,25 @@ export function routeContext(route: RouteIR): string {
 }
 
 /** The name of the handler a route reaches in `ctx`: the named handler of a
- *  `->` route, or the one `commandHandler` / `queryHandler` catching a sent
- *  record.  Undefined when a sent record has no such handler (none, several,
- *  or a workflow `create`), which the validator refuses. */
+ *  `->` route, the one `commandHandler` / `queryHandler` catching a sent
+ *  record, or the workflow a sent record starts (`routedStart`).  Undefined
+ *  when a sent record has no catcher there (none, several, or the create of
+ *  a workflow whose own command route the route stands for). */
 export function routeHandlerName(route: RouteIR, ctx: CommandBusContext): string | undefined {
   const b = route.binding;
   if (b.kind === "handler") return b.handler;
+  const start = routedStart(route, ctx);
+  if (start) return start.workflow.name;
   const caught = handlerFor(ctx, b.record);
   return caught && caught.handler.form !== "workflow-create" ? caught.handler.name : undefined;
 }
 
-/** The declared handler a route reaches in `ctx`, or undefined when it names
- *  none there. */
+/** The handler a route reaches in `ctx`: a declared handler, or the start of
+ *  the workflow whose `create` catches the sent record (`routedStart`).
+ *  Undefined when it reaches none there. */
 export function routeHandler(route: RouteIR, ctx: CommandBusContext): RoutedHandler | undefined {
+  const start = routedStart(route, ctx);
+  if (start) return { kind: "command", handler: startHandler(start), start };
   const name = routeHandlerName(route, ctx);
   return name === undefined ? undefined : declaredHandler(name, ctx);
 }
@@ -73,12 +87,21 @@ export function resolveRoute<C extends CommandBusContext>(
   return routed ? { context, routed } : undefined;
 }
 
+/** The workflow start a `send` route reaches: its record's one catcher is a
+ *  workflow `create`, and the route is not that workflow's own command route
+ *  (`startedWorkflow`), which answers its slot itself. */
+export function routedStart(route: RouteIR, ctx: CommandBusContext): WorkflowStart | undefined {
+  const b = route.binding;
+  if (b.kind !== "send" || b.context !== ctx.name || startedWorkflow(route, ctx)) return undefined;
+  return workflowStartFor(ctx, b.record);
+}
+
 /** The workflow whose command route `route` stands for: a `POST
  *  /workflows/<w>` route sending the record its primary create catches — the
  *  implicit `Start<W>` of a positional create, or the declared `command`
  *  record of `create(c: Record)`.  The workflow's command route answers the
- *  slot, so the route claims no slot of its own; the start record sent
- *  anywhere else is refused (`loom.route-send-workflow-unsupported`). */
+ *  slot, so the route claims no slot of its own; a route sending the start
+ *  record anywhere else reaches the start (`routedStart`). */
 export function startedWorkflow(route: RouteIR, ctx: CommandBusContext): WorkflowIR | undefined {
   const b = route.binding;
   if (b.kind !== "send" || b.context !== ctx.name || route.method.toUpperCase() !== "POST")
@@ -88,4 +111,35 @@ export function startedWorkflow(route: RouteIR, ctx: CommandBusContext): Workflo
     return undefined;
   const wf = (ctx.workflows as readonly WorkflowIR[]).find((w) => w.name === caught.workflow);
   return wf?.creates.some((c) => c.name === null && c.triggerKind === "command") ? wf : undefined;
+}
+
+/** The workflow starts a workflow `send` or one of `routes` reaches in
+ *  `contexts`, once each, in the order they are first reached: sends in
+ *  context and workflow order, then routes.  A backend that renders starts
+ *  renders exactly these. */
+export function reachedWorkflowStarts(
+  contexts: readonly CommandBusContext[],
+  routes: readonly RouteIR[],
+): WorkflowStart[] {
+  const out: WorkflowStart[] = [];
+  const add = (start: WorkflowStart | undefined): void => {
+    if (start && !out.some((s) => s.context === start.context && s.record === start.record))
+      out.push(start);
+  };
+  for (const ctx of contexts)
+    for (const wf of ctx.workflows) {
+      const bodies = [
+        ...wf.creates.map((c) => c.statements),
+        ...wf.subscriptions.map((o) => o.statements),
+      ];
+      for (const send of bodies.flatMap((b) => sendsIn(b))) {
+        const target = contexts.find((c) => c.name === send.context);
+        if (target) add(workflowStartFor(target, send.record));
+      }
+    }
+  for (const route of routes) {
+    const ctx = contexts.find((c) => c.name === routeContext(route));
+    if (ctx) add(routedStart(route, ctx));
+  }
+  return out;
 }

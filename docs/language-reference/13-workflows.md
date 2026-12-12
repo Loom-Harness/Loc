@@ -1146,7 +1146,28 @@ workflow PlaceOrder {
 The rules the compiler checks (`D-WORKFLOW-STEPS`):
 
 - Only a workflow sends. A send or a step in a handler, an operation or any other body is `loom.workflow-send-placement`. Inside a workflow body a step or a send may sit anywhere a statement may: in an `if`, a loop or a match arm too. A step inside another step joins its transaction.
-- The record is a `command` or `query` of the named context, and the send sets its fields (`loom.workflow-send-record`). Exactly one declaration catches it, and `let r = send` needs that handler to declare a result (`loom.workflow-send-handler`). A query whose handler answers a `paged` envelope is never sent (`loom.workflow-send-handler`). A record whose one catcher is a workflow `create` is refused (`loom.workflow-send-create-unsupported`).
+- The record is a `command` or `query` of the named context, and the send sets its fields (`loom.workflow-send-record`). Exactly one declaration catches it, and `let r = send` needs that handler to declare a result (`loom.workflow-send-handler`). A query whose handler answers a `paged` envelope is never sent (`loom.workflow-send-handler`). A record whose one catcher is a workflow `create` starts that workflow: the create runs as one step of the sending body, and `let w = send StartX { … }` binds the create's declared result, else the started instance's id (its correlation field), else nothing (`loom.workflow-send-handler`).
+- A send of a record a workflow `create` catches starts that workflow, as one step of the sending body: on its own handle when the step commits on its own, inside the body's transaction when it joins one.  The reference backend renders it; a frozen backend refuses it (`loom.target-frozen-unsupported`).
+
+  ```ddd
+  workflow Hold { acct: Account id  create(acct: Account id, n: int) { send Credit { acct: acct, n: n } } }
+  workflow Holder {
+    create(acct: Account id) {
+      let h = send StartHold { acct: acct, n: 3 }   // the started instance's id
+      send Credit { acct: h, n: 1 }
+    }
+  }
+  ```
+
+  ```ts
+  // host/workflows.ts (Holder's route body)
+  await runStep("Holder", "StartHold", true, false, async () => {
+    …
+    __sendResult1 = await dispatchStartHold(__sendTx1, __sendEvents1, { acct: acct, n: 3 });
+    …
+  });
+  const h = __sendResult1 as unknown as Ids.AccountId;
+  ```
 - A send runs now when the deployable hosts the record's context on the sending context's storage. A send never crosses deployables: another deployable is asked through its api (a `resource … kind: api` call, a [durable step](../resources.md#a-call-inside-a-workflow-is-a-durable-step)) or told through an event it listens to. A send to another deployable, or to another storage of the same one, is refused (`loom.workflow-send-outbox-unsupported`); inside a step or a `transactional` workflow, where it could not join the transaction, it is `loom.workflow-step-cross-storage`.
 - A sent command's `requires` is checked against the workflow's caller, or the system principal in a reaction.
 

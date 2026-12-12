@@ -10,8 +10,23 @@
 // record has no one handler, which phase ⑦ refuses.
 
 import type { Reference } from "langium";
-import type { BoundedContext, CommandHandler, QueryHandler, Route } from "./generated/ast.js";
-import { isCommandHandler, isNamedType, isQueryHandler } from "./generated/ast.js";
+import { snake, upperFirst } from "../util/naming.js";
+import type {
+  BoundedContext,
+  CommandHandler,
+  QueryHandler,
+  Route,
+  Workflow,
+  WorkflowCreateDecl,
+} from "./generated/ast.js";
+import {
+  isCommandHandler,
+  isNamedType,
+  isPayloadDecl,
+  isQueryHandler,
+  isWorkflow,
+  isWorkflowCreateDecl,
+} from "./generated/ast.js";
 
 /** The route's context: the `->` target's, or the sent record's. */
 export function routeContextRef(route: Route): Reference<BoundedContext> | undefined {
@@ -35,4 +50,38 @@ export function routeHandlerName(
       m.params[0]!.type.base.target.$refText === record,
   );
   return catchers.length === 1 ? catchers[0]!.name : undefined;
+}
+
+/** The workflow `create` a `send` route starts: the sent record's one catcher
+ *  is a workflow's command create (it takes the record as its only parameter,
+ *  or it is the positional primary create of the implicit `Start<W>`), and the
+ *  route is not that workflow's own command route.  The AST twin of the plan's
+ *  `routedStart` (`src/ir/plan/route-handler.ts`). */
+export function routeStartCreate(
+  route: Route,
+  ctx: BoundedContext | undefined,
+): { workflow: Workflow; create: WorkflowCreateDecl } | undefined {
+  const record = route.sends?.record;
+  if (!record || !ctx || routeHandlerName(route, ctx) !== undefined) return undefined;
+  const declared = ctx.members.some((m) => isPayloadDecl(m) && m.name === record);
+  const found: { workflow: Workflow; create: WorkflowCreateDecl }[] = [];
+  for (const wf of ctx.members.filter(isWorkflow)) {
+    for (const c of wf.members.filter(isWorkflowCreateDecl)) {
+      if (c.correlation) continue;
+      const takesRecord =
+        c.params.length === 1 &&
+        isNamedType(c.params[0]?.type?.base) &&
+        c.params[0]!.type.base.target.$refText === record;
+      const implicit =
+        !declared && !c.name && !takesRecord && record === `Start${upperFirst(wf.name)}`;
+      if (takesRecord || implicit) found.push({ workflow: wf, create: c });
+    }
+  }
+  const only = found.length === 1 ? found[0] : undefined;
+  if (!only) return undefined;
+  const ownRoute =
+    !declared &&
+    route.method.toUpperCase() === "POST" &&
+    route.path === `/workflows/${snake(only.workflow.name)}`;
+  return ownRoute ? undefined : only;
 }

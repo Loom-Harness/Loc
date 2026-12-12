@@ -211,6 +211,7 @@ import {
   readPortResolver,
   renderExprWithParams,
 } from "./workflow-builder.js";
+import type { SentRecord } from "./workflow-steps-builder.js";
 
 // Response-boundary read masking (`mask unless`) for explicit handler routes —
 // the `httpCtx` twin of routes-builder's `maskUserBind`/`wireResp`.
@@ -540,6 +541,9 @@ function emitRouteHandler(
   /** `--trace`: log the request body's keys (`wire_in`) and the answer's
    *  (`wire_out`), as the aggregate routes do. */
   emitTrace = false,
+  /** The route reaches a workflow start (`routedStart`): the body is the
+   *  workflow's, run through its record's `dispatch<Record>`. */
+  start?: { readonly dispatch: SentRecord; readonly whole: boolean },
 ): string[] {
   // paged-run queryHandler: `queryHandler H(...): <Agg> paged { let r =
   // Repo.run(<Criterion>(args)); return r }`.  Handled before the generic path
@@ -800,11 +804,43 @@ function emitRouteHandler(
   // the aggregate's read gate in — or an expression) needs it bound, exactly as
   // the workflow and aggregate routes bind it.
   if (
+    !start &&
     (handlerNeedsCurrentUser(h, ctx) ||
       (!h.extern && bodyCreatesNeedCurrentUser(h.statements, ctx))) &&
     !principalAtDoor
   )
     out.push(CURRENT_USER_BIND);
+  // A workflow start: the route builds the record and starts the workflow
+  // through its `dispatch<Record>`, which answers the create's result (or an
+  // error variant, rolled back) for the route to answer.
+  if (start) {
+    const record = start.whole
+      ? DOMAIN_NAMES.ts.binding(h.params[0]!.name)
+      : `{ ${h.params.map((p) => `${p.name}: ${DOMAIN_NAMES.ts.binding(p.name)}`).join(", ")} }`;
+    if (start.dispatch.usesUser && !principalAtDoor) out.push(CURRENT_USER_BIND);
+    const fn = ref(tsNamed(start.dispatch.module, start.dispatch.fn));
+    const call = `${fn}(db, events, ${record}${start.dispatch.usesUser ? ", currentUser" : ""})`;
+    if (er) {
+      out.push(
+        `    const handlerResult = (await ${call}) as { type: string } & Record<string, unknown>;`,
+        ...entryErrorAnswer(er, ctx, "    ", "handlerResult"),
+        ...entrySuccessAnswer(h, ctx),
+      );
+    } else if (hasReturn) {
+      out.push(`    const __result = await ${call};`);
+      out.push(
+        success.body === "id-object"
+          ? `    return httpCtx.json({ id: __result as string }, ${success.status});`
+          : `    return httpCtx.json(__result as unknown, ${success.status});`,
+      );
+    } else {
+      out.push(`    await ${call};`);
+      out.push(`    return httpCtx.body(null, ${success.status});`);
+    }
+    out.push(`  },`);
+    out.push(`);`);
+    return out;
+  }
   // Extern handler: no DSL body — no workflow statements, no wire projection.
   // The generated wrapper (`handlerHatch`: gates, unit of work, call, commit,
   // events) runs the scaffold-once user impl as `(request, ctx)`.  The impl owns
@@ -1440,6 +1476,9 @@ export function buildExplicitRoutesFile(
   cacheHost: CacheHost | undefined = undefined,
   /** `--trace`: the routes log `wire_in` / `wire_out` (`emitRouteHandler`). */
   emitTrace = false,
+  /** Each record a send or a route dispatches (`<context>.<record>`), the
+   *  workflow starts' among them. */
+  sentRecords: ReadonlyMap<string, SentRecord> = new Map(),
 ): string | undefined {
   const byName = new Map(contexts.map((c) => [c.name, c] as const));
   const routeBlocks: string[][] = [];
@@ -1543,6 +1582,13 @@ export function buildExplicitRoutesFile(
         `const Create${idOf}Response = z.object({ id: z.string() }).openapi("Create${idOf}Response");`,
       );
     }
+    const routedStart = resolved.routed.kind === "command" ? resolved.routed.start : undefined;
+    const startDispatch = routedStart
+      ? sentRecords.get(`${routedStart.context}.${routedStart.record}`)
+      : undefined;
+    if (routedStart && !startDispatch) {
+      throw new Error(`route ${r.method} ${r.path}: workflow start has no dispatch entry`);
+    }
     routeBlocks.push(
       emitRouteHandler(
         api,
@@ -1555,6 +1601,15 @@ export function buildExplicitRoutesFile(
         requestImports,
         cacheHost,
         emitTrace,
+        routedStart && startDispatch
+          ? {
+              dispatch: startDispatch,
+              whole:
+                h.params.length === 1 &&
+                h.params[0]!.type.kind === "entity" &&
+                h.params[0]!.type.name === routedStart.record,
+            }
+          : undefined,
       ),
     );
   }

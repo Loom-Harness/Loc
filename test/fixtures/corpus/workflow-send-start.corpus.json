@@ -1,0 +1,8 @@
+{
+  "title": "a workflow `send` or a `send` route to a record a workflow `create` catches starts that workflow",
+  "doc": "workflow",
+  "backends": [
+    "node"
+  ],
+  "note": "`let r = send` binds the started create's result, else the started instance's id; a start joins the sending body's transaction; a route starts the workflow at any path and answers the create's result."
+}
