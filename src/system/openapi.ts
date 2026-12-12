@@ -48,6 +48,7 @@ import {
 import { contextOperations, routedPolymorphicRead } from "../ir/plan/repo-polymorphic.js";
 import { routedRequestSlot } from "../ir/plan/request-slot.js";
 import { resolveRoute } from "../ir/plan/route-handler.js";
+import { workflowRequestParams } from "../ir/plan/workflow-request.js";
 import { commandCreateReturnsSelf } from "../ir/plan/workflow-result.js";
 import { workflowRouteErrorStatuses } from "../ir/plan/workflow-route-status.js";
 import {
@@ -745,11 +746,12 @@ function workflowRoutes(
     const wfPath = `${base}/${snake(wf.name)}`;
     if (workflowEmitsCommandRoute(wf) && servesDerivedRoute(ctx, "post", wfPath)) {
       const name = reqName({ kind: "workflow", workflow: wf.name });
+      const request = workflowRequestParams(wf, ctx);
       doc.schemas.set(
         name,
         objectSchema(
-          wf.params,
-          (n) => wf.params.some((p) => p.name === n && p.type.kind !== "optional"),
+          request,
+          (n) => request.some((p) => p.name === n && p.type.kind !== "optional"),
           "request",
           doc.used,
         ),
@@ -774,7 +776,7 @@ function workflowRoutes(
         operationId: camelId(opWorkflow(wf.name)),
         requestBody: {
           content: json(ref(name)),
-          required: !commandBodyOptional(wf.params),
+          required: !commandBodyOptional(request),
         },
         responses,
       });

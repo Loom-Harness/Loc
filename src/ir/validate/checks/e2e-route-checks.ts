@@ -41,6 +41,7 @@ import { lowerFirst, plural, snake } from "../../../util/naming.js";
 import { routeSegmentFor } from "../../../util/storage-names.js";
 import { buildCreateInput, isRequiredCreateInput } from "../../enrich/wire-projection.js";
 import { polymorphicReadOperations } from "../../plan/repo-polymorphic.js";
+import { workflowRequestParams } from "../../plan/workflow-request.js";
 import { PAGED_QUERY_PARAMS } from "../../stdlib/generics.js";
 import type {
   AggregateIR,
@@ -921,11 +922,10 @@ function checkCallOptions(
 
 /** `api.<wf>.run({…})` against the workflow facade's declared parameters.
  *
- *  `wf.params` is READ HERE because it is what the emitters read: every
- *  backend builds `<Wf>Request` from exactly that list (hono
- *  `zodForWorkflowParam(p.type)` over `wf.params`, python's `<Wf>Request`
- *  BaseModel, and the java/.NET/elixir twins).  Taking the facade create's
- *  params by a second route would be a copy of the rule that could drift.
+ *  `workflowRequestParams` is READ HERE because it is what the emitters read:
+ *  the node route builds `<Wf>Request` from exactly that list, as does the
+ *  OpenAPI reference document.  Taking the facade create's params by a second
+ *  route would be a copy of the rule that could drift.
  *
  *  Only `run` has a body; `instances()` takes none and `instance(key)` takes a
  *  path segment, not a body. */
@@ -954,7 +954,7 @@ function checkWorkflowPayload(
     call,
     // The command body is argument 0 — `renderWorkflowCall`: `args[0] ?? "{}"`.
     call.args[0],
-    wf.params.map((p) => ({
+    workflowRequestParams(wf, contexts.find((c) => c.workflows.includes(wf)) ?? {}).map((p) => ({
       name: p.name,
       type: p.type,
       // Required unless the TYPE is optional.  An `= default` does NOT relax

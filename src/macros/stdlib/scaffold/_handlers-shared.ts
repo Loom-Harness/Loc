@@ -756,30 +756,39 @@ export function instanceRoutePath(workflow: string): string {
 }
 
 /** Every workflow of the context whose primary `create` (unnamed, not an
- *  event's `by` start) takes its parameters positionally: it catches the
- *  implicit `Start<W>` record, which the scaffold routes at
- *  `POST /workflows/<w>`.  A `create(cmd: StartX)` catches its own record. */
-export function workflowStartTargets(ctx: BoundedContext): readonly Workflow[] {
+ *  event's `by` start) a route can start, with the record it catches: the
+ *  implicit `Start<W>` of a positional create, or the declared `command`
+ *  record of `create(cmd: StartX)`.  The scaffold routes it at
+ *  `POST /workflows/<w>`. */
+export function workflowStartTargets(
+  ctx: BoundedContext,
+): readonly { readonly workflow: Workflow; readonly record: string }[] {
   const commands = new Set(
     (ctx.members ?? [])
       .filter(isPayloadDecl)
       .filter((p) => p.kind === "command")
       .map((p) => p.name),
   );
-  return (ctx.members ?? []).filter(isWorkflow).filter((w) => {
-    const create = w.members.find(
+  const out: { workflow: Workflow; record: string }[] = [];
+  for (const workflow of (ctx.members ?? []).filter(isWorkflow)) {
+    const create = workflow.members.find(
       (m): m is WorkflowCreateDecl => isWorkflowCreateDecl(m) && !m.name && !m.correlation,
     );
-    if (!create) return false;
+    if (!create) continue;
     const sole = create.params.length === 1 ? create.params[0]!.type : undefined;
     const named = sole?.base.$type === "NamedType" ? sole.base.target.$refText : undefined;
-    return !(named !== undefined && commands.has(named) && !sole?.array && !sole?.optional);
-  });
+    const declared =
+      named !== undefined && commands.has(named) && !sole?.array && !sole?.optional
+        ? named
+        : undefined;
+    out.push({ workflow, record: declared ?? workflowStartRecordName(workflow.name) });
+  }
+  return out;
 }
 
 /** `Start<W>` — the implicit record a positional workflow `create` catches
  *  (`startRecordName` in `src/ir/plan/command-bus.ts`). */
-export function workflowStartRecordName(workflow: string): string {
+function workflowStartRecordName(workflow: string): string {
   return `Start${upperFirst(workflow)}`;
 }
 
