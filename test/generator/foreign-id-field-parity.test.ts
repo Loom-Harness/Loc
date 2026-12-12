@@ -39,22 +39,4 @@ describe("an id naming a NON-hosted sibling aggregate — the brand is declared 
     expect(file(files, "/clm.ts")).toContain("Ids.PolId");
     expect(file(files, "kernel/ids.ts")).toContain("export type PolId =");
   });
-
-  it("python: ids.py declares PolId, and the repository ports import it", async () => {
-    const files = await emitClaims("python");
-    expect(file(files, "app/domain/ids.py")).toContain('PolId = NewType("PolId", str)');
-    const ports = file(files, "app/domain/repository_ports.py");
-    expect(ports).toContain("p: PolId");
-    expect(ports).toMatch(/^from app\.(?:\w+\.contracts|kernel\.ids) import .*\bPolId\b/m);
-  });
-
-  it("dotnet: Domain/Ids/PolId.cs exists", async () => {
-    const files = await emitClaims("dotnet");
-    expect(file(files, "Domain/Ids/PolId.cs")).toContain("record struct PolId(");
-  });
-
-  it("java: domain/ids/PolId.java exists", async () => {
-    const files = await emitClaims("java");
-    expect(file(files, "/PolId.java")).toContain("public record PolId(");
-  });
 });

@@ -116,7 +116,15 @@ export type PostFreezeConstruct =
   | "binding:send@route"
   /** A `bytes(max: N)` field on a request record: the request door reads it
    *  as a raw body or a base64 JSON string and refuses one over its maximum. */
-  | "type:bytes@record";
+  | "type:bytes@record"
+  /** A workflow `send` of a record whose one catcher is another workflow's
+   *  `create`: the send starts that workflow (`workflowStartFor`,
+   *  `src/ir/plan/workflow-start.ts`). */
+  | "send:workflowStart@workflow"
+  /** A `route … send <Ctx>.<Record>` whose record a workflow `create`
+   *  catches, at a path other than that workflow's own command route: the
+   *  route starts the workflow (`routedStart`, `src/ir/plan/route-handler.ts`). */
+  | "route:workflowStart@api";
 
 /** Every post-freeze construct, in a stable order. */
 export const POST_FREEZE_CONSTRUCTS: readonly PostFreezeConstruct[] = [
@@ -143,6 +151,8 @@ export const POST_FREEZE_CONSTRUCTS: readonly PostFreezeConstruct[] = [
   "effect:signOut@action",
   "binding:send@route",
   "type:bytes@record",
+  "send:workflowStart@workflow",
+  "route:workflowStart@api",
 ];
 
 /** Pack primitive-template ids a post-freeze primitive adds.  A frozen pack

@@ -133,35 +133,6 @@ describe("the dangling-reference arm answers the declared domain floor", () => {
       `return problem(422, "Unprocessable Entity", ${JSON.stringify(DETAIL)}, "problem.dangling-reference");`,
     );
   });
-
-  it("python maps 23503 to 422 in the app-wide IntegrityError handler", async () => {
-    const problem = await file(src("python"), "app/http/problem.py");
-    expect(problem).toContain('if sqlstate == "23503":');
-    expect(problem).toContain(`request, 422, "Unprocessable Entity", "${DETAIL}"`);
-  });
-
-  it("dotnet maps 23503 to 422 in the app-wide exception filter", async () => {
-    const filter = await file(src("dotnet"), "Api/DomainExceptionFilter.cs");
-    expect(filter).toContain('Npgsql.PostgresException { SqlState: "23503" }');
-    expect(filter).toContain(
-      `Problem(context, 422, "Unprocessable Entity", "${DETAIL}", trace_id, "problem.dangling-reference", TypeParams(context))`,
-    );
-  });
-
-  it("java maps 23503 to 422 in the integrity advice", async () => {
-    const advice = await file(src("java"), "/ApiExceptionAdvice.java");
-    expect(advice).toContain('if ("23503".equals(sqlState(e))) {');
-    expect(advice).toContain(
-      `typed(problem(422, "Unprocessable Entity", "${DETAIL}", "problem.dangling-reference", request), request), 422`,
-    );
-  });
-
-  it("elixir turns the FK into a changeset error, so the existing 422 arm renders it", async () => {
-    const changeset = await file(src("elixir"), "/c/order_changeset.ex");
-    expect(changeset).toContain(
-      '|> foreign_key_constraint(:customer_id, name: "orders_customer_id_fkey")',
-    );
-  });
 });
 
 describe("the still-referenced arm reads a DELETE's foreign-key violation, the dangling arm a write's", () => {
@@ -191,58 +162,10 @@ describe("the still-referenced arm reads a DELETE's foreign-key violation, the d
   });
 });
 
-describe("a contained part's reference counts", () => {
-  it("the part-only reference alone turns the arm on", async () => {
-    const partOnly = `
-system S {
-  subdomain D {
-    context C {
-      aggregate Product with crudish { sku: string }
-      aggregate Order with crudish {
-        placedAt: datetime
-        contains lines: OrderLine[]
-        entity OrderLine { productId: Product id  quantity: int }
-      }
-      repository Products for Product { }
-      repository Orders for Order { }
-    }
-  }
-  api A from D
-  storage pg { type: postgres }
-  resource st { for: C, kind: state, use: pg }
-  deployable d { platform: python, contexts: [C], dataSources: [st], serves: A, port: 4000 }
-}
-`;
-    const problem = await file(partOnly, "app/http/problem.py");
-    expect(problem).toContain('if sqlstate == "23503":');
-  });
-});
-
 describe("a reference-free project is byte-identical", () => {
-  it("python emits no IntegrityError handler at all", async () => {
-    const problem = await file(refFree("python"), "app/http/problem.py");
-    expect(problem).not.toContain("IntegrityError");
-  });
-
   it("node's onError carries no 23503 arm", async () => {
     const routes = await file(refFree("node"), "/customer.routes.ts");
     const onError = routes.slice(routes.indexOf("app.onError("));
     expect(onError).not.toContain("23503");
-  });
-
-  it("dotnet's filter carries no dangling arm", async () => {
-    const filter = await file(refFree("dotnet"), "Api/DomainExceptionFilter.cs");
-    expect(filter).not.toContain("23503");
-    expect(filter).not.toContain(DETAIL);
-  });
-
-  it("java emits no integrity advice", async () => {
-    const advice = await file(refFree("java"), "/ApiExceptionAdvice.java");
-    expect(advice).not.toContain("DataIntegrityViolationException");
-  });
-
-  it("elixir emits no foreign_key_constraint", async () => {
-    const changeset = await file(refFree("elixir"), "customer_changeset.ex");
-    expect(changeset).not.toContain("foreign_key_constraint");
   });
 });

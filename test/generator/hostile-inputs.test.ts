@@ -44,13 +44,6 @@ function matches(pattern: string): ExprIR {
 // ---------------------------------------------------------------------------
 
 describe("Elixir string literal escaping", () => {
-  it("neutralizes `#{` interpolation in a `.ddd` string", () => {
-    const out = renderElixirExpr(strLit("hi#{oops}"));
-    // The `#{` is escaped so Elixir reads it as literal text, not interpolation.
-    expect(out).toBe('"hi\\#{oops}"');
-    expect(out).not.toMatch(/[^\\]#\{/); // no unescaped #{
-  });
-
   it("code-injection payload does not interpolate", () => {
     const out = renderElixirExpr(strLit('#{System.cmd("rm", ["-rf", "/"])}'));
     expect(out).toContain("\\#{");

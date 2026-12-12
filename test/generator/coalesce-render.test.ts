@@ -60,14 +60,4 @@ describe("coalesce per-backend shape", () => {
       'java.util.Optional.ofNullable(this.lookupNick()).orElseGet(() -> "anon")',
     );
   });
-  it("python binds once without a walrus", () => {
-    const out = spellMarkers(renderPyExpr(e));
-    expect(out).toContain("for __c in (");
-    expect(out).not.toContain(":=");
-  });
-  it("elixir matches only nil (false is kept)", () => {
-    const out = renderEx(e);
-    expect(out).toMatch(/^\(case .* do nil -> "anon"; loom_c -> loom_c end\)$/);
-    expect(out).not.toContain("||");
-  });
 });

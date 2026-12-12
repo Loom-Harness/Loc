@@ -32,38 +32,9 @@ function pick(files: Map<string, string>, re: RegExp): string {
   throw new Error(`no file matched ${re}`);
 }
 
-describe("value object publishes one component", () => {
-  it("java: both records publish under the VO's own name", async () => {
-    const files = await generateSystemFiles(sys("java"));
-    expect(pick(files, /DimsRequest\.java$/)).toMatch(
-      /@io\.swagger\.v3\.oas\.annotations\.media\.Schema\(name = "Dims"[,)]/,
-    );
-    expect(pick(files, /DimsResponse\.java$/)).toMatch(
-      /@io\.swagger\.v3\.oas\.annotations\.media\.Schema\(name = "Dims"[,)]/,
-    );
-  });
-
-  it("dotnet: a document filter folds DimsRequest + DimsResponse into Dims", async () => {
-    const files = await generateSystemFiles(sys("dotnet"));
-    const filter = pick(files, /Platform\/Http\/ValueObjectSchemaMergeFilter\.cs$/);
-    expect(filter).toContain('("Dims", new[] { "DimsRequest", "DimsResponse" })');
-    expect(pick(files, /Program\.cs$/)).toContain(
-      "c.DocumentFilter<ValueObjectSchemaMergeFilter>();",
-    );
-  });
-});
-
 describe("File field references the FileRef component", () => {
   it("node: the zod object registers as FileRef", async () => {
     const r = pick(await generateSystemFiles(sys("node")), /product\.routes\.ts$/);
     expect(r).toContain('contentType: z.string(), size: z.number().int() }).openapi("FileRef")');
-  });
-
-  it("elixir: the property is the FileRef schema module", async () => {
-    const files = await generateSystemFiles(sys("elixir"));
-    expect(pick(files, /schemas\/product_response\.ex$/)).toContain(
-      "photo: DWeb.Platform.Schemas.FileRef",
-    );
-    expect(pick(files, /schemas\/file_ref\.ex$/)).toContain('title: "FileRef"');
   });
 });

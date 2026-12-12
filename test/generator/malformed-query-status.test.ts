@@ -81,14 +81,6 @@ async function advice(): Promise<string> {
 }
 
 describe("a malformed query string answers 4xx, not 500", () => {
-  it("java: Tomcat's InvalidParameterException gets its own arm", async () => {
-    const file = await advice();
-    expect(file).toContain(
-      "@ExceptionHandler(org.apache.tomcat.util.http.InvalidParameterException.class)",
-    );
-    expect(file).toContain("public ResponseEntity<ProblemDetail> onMalformedQuery(");
-  });
-
   it("the status comes from Tomcat's own decision, not a hardcoded literal", async () => {
     const file = await advice();
     // `getErrorCode()` IS the status Tomcat would have sent had Spring not

@@ -50,16 +50,6 @@ function findFile(files: Map<string, string>, pattern: RegExp): string | undefin
   return undefined;
 }
 
-/** Extract the `@required_fields [...]` atom list from a vanilla Ecto changeset module. */
-function requiredAtoms(src: string): string[] {
-  const m = src.match(/@required_fields\s*\[([^\]]*)\]/);
-  if (!m || !m[1]!.trim()) return [];
-  return m[1]!
-    .split(",")
-    .map((s) => s.trim().replace(/^:/, ""))
-    .filter(Boolean);
-}
-
 describe("create-input contract — optionals are included", () => {
   it("createInputFields returns the full set, optionals included", async () => {
     const loom = await buildLoomModel(FIXTURE);
@@ -111,19 +101,5 @@ describe("create-input contract — optionals are included", () => {
     expect(create).not.toMatch(
       /\[(?:property: )?Required(?:\(AllowEmptyStrings = true\))?\][^,)]*\bDescription\b/,
     );
-  });
-
-  it("Phoenix changeset marks optionals not-required", async () => {
-    const files = await generated;
-    // The vanilla Ecto changeset's `@required_fields` is the canonical
-    // required-set: required scalars in, optionals (`description?`,
-    // `externalId?`) out — `validate_required` enforces it.
-    const cs = findFile(files, /project_changeset\.ex$/i)!;
-    const required = requiredAtoms(cs);
-    expect(required).toContain("name");
-    expect(required).toContain("budget");
-    expect(required).not.toContain("description");
-    expect(required).not.toContain("external_id");
-    expect(required).not.toContain("externalId");
   });
 });

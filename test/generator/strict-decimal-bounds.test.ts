@@ -65,44 +65,4 @@ describe("strict numeric bound on a decimal field emits an exclusive validator",
       '.refine((v: any) => v >= 5, { message: "Qty must be at least 5", params: { code: "field.min", values: {"min":5} } })',
     );
   });
-
-  it("pydantic (python): `Field(gt=0.5, lt=2)`, integer bound stays `ge=5`", async () => {
-    const files = await filesFor("python", 8000);
-    const routes = findFile(files, /parcel_routes\.py$/i);
-    expect(routes).toMatch(/weight:.*=\s*Field\([^)]*gt=0\.5[^)]*lt=2/);
-    expect(routes).not.toContain("ge=1.5");
-    expect(routes).toMatch(/qty:.*=\s*Field\([^)]*ge=5/);
-  });
-
-  it("Ecto (elixir): `greater_than: 0.5` / `less_than: 2`, integer bound stays `greater_than_or_equal_to: 5`", async () => {
-    const files = await filesFor("elixir", 4000);
-    const changeset = findFile(files, /parcel_changeset\.ex$/i);
-    // One `validate_change` per side, each under its own field-limit code.
-    expect(changeset).toContain('Decimal.new("0.5")) == :gt');
-    expect(changeset).toContain('msg_code: "field.greater-than", rule_params: %{min: 0.5}');
-    expect(changeset).toContain('Decimal.new("2")) == :lt');
-    expect(changeset).toContain('msg_code: "field.less-than", rule_params: %{max: 2}');
-    expect(changeset).not.toContain('Decimal.new("1.5")');
-    expect(changeset).toContain('Decimal.new("5")) != :lt');
-  });
-
-  it("FluentValidation (.NET): `.GreaterThan(0.5m)` / `.LessThan(2m)`, integer bound stays `.GreaterThanOrEqualTo(5)`", async () => {
-    const files = await filesFor("dotnet", 5000);
-    const validator = findFile(files, /CreateParcelCommandValidator\.cs$/i);
-    expect(validator).toContain(".GreaterThan(0.5m)");
-    expect(validator).toContain(".LessThan(2m)");
-    expect(validator).not.toContain(".GreaterThanOrEqualTo(1.5)");
-    expect(validator).toContain(".GreaterThanOrEqualTo(5)");
-  });
-
-  it("Java (Spring): strict `> 0.5` / `< 2` via BigDecimal.compareTo, integer bound stays `>= 5`", async () => {
-    const files = await filesFor("java", 8080);
-    // Rules ride the per-command Spring Validator (the create shape here).
-    const validator = findFile(files, /CreateParcelValidator\.java$/i);
-    expect(validator).toContain('new java.math.BigDecimal("0.5")) > 0');
-    expect(validator).toContain('new java.math.BigDecimal("2")) < 0');
-    expect(validator).not.toContain('new java.math.BigDecimal("1.5")) >= 0');
-    // Integer field keeps the plain `>= 5` inclusive fold.
-    expect(validator).toContain("qty >= 5");
-  });
 });

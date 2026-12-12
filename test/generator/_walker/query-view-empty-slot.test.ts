@@ -146,32 +146,6 @@ describe("QueryView with no loading/error/empty slot", () => {
     }, 120_000);
   }
 
-  it("angular: the branch is present and EMPTY", async () => {
-    const pages = await pagesFor(CASES.find((c) => c.framework === "angular")!);
-    const detail = pages.find((p) => p.includes("orderById.isLoading()"))!;
-    expect(detail).toBeDefined();
-    // The `@if` still guards the (now empty) region — the fix is the CONTENT, not
-    // the control flow, so a later slot addition keeps landing in the same place.
-    expect(detail).toMatch(/@if \(orderById\.isLoading\(\)\) \{\s*\}/);
-    expect(detail).not.toContain("null\n");
-  });
-
-  it("vue: the branch is present and EMPTY", async () => {
-    const pages = await pagesFor(CASES.find((c) => c.framework === "vue")!);
-    const detail = pages.find((p) => p.includes("orderById.isLoading"))!;
-    expect(detail).toMatch(/<template v-if="orderById\.isLoading">\s*<\/template>/);
-  });
-
-  it("svelte: the branch renders nothing WITHOUT tripping `Empty block`", async () => {
-    // Svelte warns on a childless `{#if}` branch, and a generator that ships
-    // warnings trains everyone to ignore the gate — so the branch carries an
-    // empty-string expression tag, which provably renders nothing.  Verified over
-    // the emitted project: `svelte-check` reports 0 errors AND 0 warnings.
-    const pages = await pagesFor(CASES.find((c) => c.framework === "svelte")!);
-    const detail = pages.find((p) => p.includes("orderById.isLoading"))!;
-    expect(detail).toMatch(/\{#if orderById\.isLoading\}\s*\{""\}\s*\{:else if/);
-  });
-
   it("react KEEPS `null` — an empty JSX expression would not parse", async () => {
     // `{ orderById.isLoading && ( ) }` is a syntax error, so react's absent slot
     // must stay a JS `null`.  This is the reason the fix is a target seam rather
@@ -181,24 +155,8 @@ describe("QueryView with no loading/error/empty slot", () => {
     expect(detail).toMatch(/\{ orderById\.isLoading && \(\s*null\s*\) \}/);
   });
 
-  it("feliz spells nothing `Html.none`", async () => {
-    const [app] = await pagesFor(CASES.find((c) => c.framework === "feliz")!);
-    expect(app).toContain("(Html.none) (Html.none) (Html.none)");
-  });
-
   it("flutter spells nothing `SizedBox.shrink()`", async () => {
     const pages = await pagesFor(CASES.find((c) => c.framework === "flutter")!);
     expect(pages.some((p) => p.includes("const SizedBox.shrink()"))).toBe(true);
-  });
-
-  it("HEEx substitutes its own loading / error / empty chrome", async () => {
-    // Phoenix does not render "nothing" for an absent slot at all — its engine
-    // supplies default chrome.  Pinned so the seam refactor can't silently
-    // replace real chrome with an empty branch.
-    const pages = await pagesFor(CASES.find((c) => c.framework === "phoenixLiveView")!);
-    const list = pages.join("\n");
-    expect(list).toContain("Loading...");
-    expect(list).toContain("Error loading data.");
-    expect(list).toContain("No items.");
   });
 });

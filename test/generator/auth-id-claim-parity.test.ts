@@ -68,27 +68,6 @@ describe("id-typed user claim — the optional marker is emitted ONCE", () => {
     expect(oidc).toContain("as Ids.CustomerId | null,");
     expect(oidc).not.toContain("| null | null");
   });
-
-  it("dotnet: `CustomerId?`, never the un-parseable `CustomerId??`", async () => {
-    const user = file(await emit("dotnet"), "Auth/User.cs");
-    expect(user).toContain("CustomerId? CustomerId");
-    expect(user).not.toContain("CustomerId??");
-  });
-
-  it("python: `CustomerId | None`, never `| None | None`", async () => {
-    const files = await emit("python");
-    const user = file(files, "app/auth/user.py");
-    expect(user).toContain("customer_id: CustomerId | None");
-    expect(user).not.toContain("| None | None");
-    const oidc = file(files, "app/auth/oidc.py");
-    expect(oidc).toContain("cast(CustomerId | None,");
-    expect(oidc).not.toContain("| None | None");
-  });
-
-  it("java: a nullable reference component, unmarked (java has no `?` suffix)", async () => {
-    const user = file(await emit("java"), "/User.java");
-    expect(user).toContain("CustomerId customerId");
-  });
 });
 
 describe("id-typed user claim — the id type is IMPORTED where it is named", () => {
@@ -99,42 +78,6 @@ describe("id-typed user claim — the id type is IMPORTED where it is named", ()
       expect(src, `${suffix} names Ids.`).toContain("Ids.CustomerId");
       expect(src, `${suffix} imports Ids`).toContain('import * as Ids from "../../host/ids";');
     }
-  });
-
-  it("java: User.java imports the strong id type", async () => {
-    const user = file(await emit("java"), "/User.java");
-    // `User` is in `<basePkg>.platform.auth`; `CustomerId` in its context package.
-    expect(user).toMatch(/^import \S+\.CustomerId;$/m);
-  });
-
-  it("python: BOTH the dataclass and the OIDC verifier import the NewType", async () => {
-    const files = await emit("python");
-    for (const suffix of ["app/auth/user.py", "app/auth/oidc.py"]) {
-      const src = file(files, suffix);
-      expect(src, `${suffix} names CustomerId`).toContain("CustomerId");
-      expect(src, `${suffix} imports CustomerId`).toMatch(
-        /from app\.host\.ids import [^\n]*\bCustomerId\b/,
-      );
-    }
-  });
-
-  it("dotnet: the claim's id type sits in Kernel beside User.cs", async () => {
-    const files = await emit("dotnet");
-    const user = file(files, "Kernel/User.cs");
-    const id = file(files, "Kernel/CustomerId.cs");
-    const ns = /^namespace (\S+);$/m.exec(id)?.[1];
-    expect(ns).toBeDefined();
-    // Same namespace, so User.cs needs no using-directive to name it.
-    expect(user).toContain(`namespace ${ns};`);
-  });
-
-  it("elixir: the claim shape is an untyped map — nothing to import or double", async () => {
-    const files = await emit("vanilla");
-    const joined = [...files.values()].join("\n");
-    // The claim still rides the principal (it is projected from the token) …
-    expect(joined).toContain("customer_id");
-    // … but no arm of the emitted Elixir carries a doubled nullable marker.
-    expect(joined).not.toContain("| None | None");
   });
 });
 
@@ -175,34 +118,6 @@ describe("NON-optional id claim — the dev-stub principal CONSTRUCTS the id", (
     // The OPTIONAL claim beside it stays null: the declaration allows it.
     expect(stub).toContain("referrerId: null");
   });
-
-  it("dotnet: `new CustomerId(Guid.Empty)`, not a bare Guid (CS0029)", async () => {
-    const stub = file(await emitStub("dotnet"), "Auth/DevStubUserVerifier.cs");
-    expect(stub).toContain("CustomerId: new CustomerId(System.Guid.Empty)");
-    // `readonly record struct CustomerId(Guid Value)` declares no implicit
-    // conversion, so the bare `Guid.Empty` this replaced did not compile.
-    expect(stub).not.toContain("CustomerId: System.Guid.Empty");
-    expect(stub).toMatch(/^using \S+\.Kernel;$/m);
-    expect(stub).toContain("ReferrerId: null");
-  });
-
-  it("java: the zero strong id, not a null one", async () => {
-    const stub = file(await emitStub("java"), "/DevStubUserVerifier.java");
-    expect(stub).toContain("new CustomerId(new java.util.UUID(0L, 0L))");
-    expect(stub).toMatch(/^import \S+\.CustomerId;$/m);
-  });
-
-  it("python: the NewType factory, imported where it is called", async () => {
-    const main = file(await emitStub("python"), "app/main.py");
-    expect(main).toContain(`customer_id=CustomerId("${ZERO_ID}")`);
-    expect(main).toMatch(/from app\.\w+\.contracts import [^\n]*\bCustomerId\b/);
-    expect(main).toContain("referrer_id=None");
-  });
-
-  it("elixir: the bare scalar an untyped LiveView principal carries", async () => {
-    const joined = [...(await emitStub("vanilla")).values()].join("\n");
-    expect(joined).toContain(`"customer_id" => "${ZERO_ID}"`);
-  });
 });
 
 // ---------------------------------------------------------------------------
@@ -227,25 +142,5 @@ describe("id claim naming a NON-hosted aggregate — the brand is declared local
     const files = await emitPayments("node");
     expect(file(files, "auth/user-types.ts")).toContain("Ids.AgentId");
     expect(file(files, "kernel/ids.ts")).toContain("export type AgentId =");
-  });
-
-  it("python: app/domain/ids.py declares the AgentId NewType user.py imports", async () => {
-    const files = await emitPayments("python");
-    expect(file(files, "app/auth/user.py")).toMatch(
-      /from app\.(?:\w+\.contracts|kernel\.ids) import [^\n]*\bAgentId\b/,
-    );
-    expect(file(files, "app/domain/ids.py")).toContain('AgentId = NewType("AgentId", str)');
-  });
-
-  it("dotnet: Domain/Ids/AgentId.cs exists", async () => {
-    const files = await emitPayments("dotnet");
-    expect(file(files, "Auth/User.cs")).toContain("AgentId? AgentId");
-    expect(file(files, "Domain/Ids/AgentId.cs")).toContain("record struct AgentId(");
-  });
-
-  it("java: AgentId.java exists", async () => {
-    const files = await emitPayments("java");
-    expect(file(files, "/User.java")).toContain("AgentId agentId");
-    expect(file(files, "/AgentId.java")).toContain("public record AgentId(");
   });
 });

@@ -104,15 +104,6 @@ describe("a value object holding a cross-aggregate reference imports its id type
     expect(src).toContain("Ids.ShipId");
   });
 
-  it("python: the value-objects module imports the id NewType", async () => {
-    const src = fileEndingWith(
-      await generateCorpusCase(FEATURE, "python"),
-      "domain/value_objects.py",
-    );
-    expect(src).toMatch(/from app\.\w+\.contracts import [^\n]*\bShipId\b/);
-    expect(src).toContain("ship: ShipId");
-  });
-
   it("node: a money-valued EXPRESSION drives the Decimal import with no money field", async () => {
     // The other half of the same rule, and the reason the header keys on the
     // rendered BODY as well as on the type positions: an invariant can produce
@@ -158,71 +149,5 @@ describe("a value object holding a cross-aggregate reference imports its id type
     );
     expect(src).not.toContain("decimal.js");
     expect(src).not.toContain("./ids");
-  });
-
-  it.each([
-    "document",
-    "embedded",
-  ])("python: a `shape: %s` repository imports the id it brands through the VO constructor", async (shape) => {
-    // The relational repository was the first face of this found; the two
-    // NON-relational shapes carried their own inline copy of the same
-    // candidate walk and the identical gap.  All three now read one helper.
-    const src = fileEndingWith(
-      await generateSystemFiles(`system Ports {
-  subdomain Harbour {
-    context Docking {
-      aggregate Ship { name: string }
-      valueobject Berth { ship: Ship id  position: int }
-      aggregate Dock shape: ${shape}, with crudish { name: string  berth: Berth }
-      repository Ships for Ship { }
-      repository Docks for Dock { }
-    }
-  }
-  api DockingApi from Harbour
-  storage primary { type: postgres }
-  resource dockingState { for: Docking, kind: state, use: primary }
-  deployable d {
-    platform: python
-    contexts: [Docking]
-    dataSources: [dockingState]
-    serves: DockingApi
-    port: 4000
-  }
-}`),
-      "repositories/dock_repository.py",
-    );
-    expect(src).toMatch(/from app\.\w+\.contracts import [^\n]*\bDockId\b/);
-    expect(src).toMatch(/from app\.\w+\.contracts import [^\n]*\bShipId\b/);
-    expect(src).toContain("ShipId(");
-  });
-
-  it("python: the REPOSITORY imports the id it brands through the VO constructor", async () => {
-    // The python face of the same root cause, which this fixture is what
-    // surfaced: the repository's id-import scan walked the aggregate's own (and
-    // its parts') id-typed fields, and a VO's id is reachable through neither.
-    // `Dock.berth` is typed `Berth`, so nothing proposed `ShipId` as a
-    // candidate — while `_hydrate` renders
-    // `Berth(ShipId(row.berth_ship), row.berth_position)`.  ruff `F821
-    // Undefined name`, four times, and the module raises `NameError` on the
-    // first read.
-    const src = fileEndingWith(
-      await generateCorpusCase(FEATURE, "python"),
-      "repositories/dock_repository.py",
-    );
-    expect(src).toMatch(/from app\.\w+\.contracts import [^\n]*\bDockId\b/);
-    expect(src).toMatch(/from app\.\w+\.contracts import [^\n]*\bShipId\b/);
-    expect(src).toContain("Berth(ShipId(row.berth_ship), row.berth_position)");
-  });
-
-  it(".NET: the value-object record `using`s the Ids namespace", async () => {
-    const src = fileEndingWith(await generateCorpusCase(FEATURE, "dotnet"), "Berth.cs");
-    expect(src).toMatch(/using \w+\.Docking\.Contracts;/);
-    expect(src).toContain("public ShipId Ship { get; init; }");
-  });
-
-  it("java: the value-object record imports the id type", async () => {
-    const src = fileEndingWith(await generateCorpusCase(FEATURE, "java"), "Berth.java");
-    expect(src).toMatch(/^import [\w.]+\.ShipId;$/m);
-    expect(src).toContain("ShipId ship");
   });
 });

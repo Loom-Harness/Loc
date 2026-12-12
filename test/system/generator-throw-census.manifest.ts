@@ -186,10 +186,8 @@ export const CLASSIFICATIONS: Record<string, ThrowClassification> = {
       "Every emitted .cs unit has a `namespace` declaration or a leading `using` region, so a derived line always has a place; an emitter-authoring contract no .ddd input moves. (src/generator/_imports/dotnet.ts:182)",
   },
   "src/generator/_imports/java.ts#bind": {
-    deferred:
-      "A user type name that an emitter still passes through `javaRef` (the seed's entity reference, a workflow carrier) and that equals an imported JDK/library type (e.g. an aggregate named `Instant`) makes two single-type imports bind one simple name; refused here (Java has no import alias) instead of emitting a javac ambiguity. The type printer's references already go through `javaProjectRef`, which spells the domain side fully qualified on a clash (`javaAmbientClash`); route the remaining sites the same way or refuse the name with a `loom.*` diagnostic, then re-classify guardedBy or delete the throw.",
-    mission: "#7251",
-    reviewUntil: "2027-01-31",
+    guardedBy: ["loom.target-unsupported"],
+    note: "The capability row `names:java-library-type@aggregate` is refused on java (`#java-library-type-name`): an aggregate or entity part named like a JDK / library type the units import (`JAVA_LIBRARY_TYPE_NAMES`, proven by test/system/unspellable-type-names.test.ts).",
   },
   "src/generator/_imports/java.ts#finalizeJavaUnit": {
     invariant:
@@ -208,10 +206,8 @@ export const CLASSIFICATIONS: Record<string, ThrowClassification> = {
       "Which classes an emitter imports statically on demand is emitter code, not input (JUnit's Assertions); no .ddd input moves it, and the explicit-imports census generates every corpus fixture on java. (src/generator/_imports/java.ts:370)",
   },
   "src/generator/_imports/python.ts#collisionAliases": {
-    deferred:
-      "Two model-side symbols binding one name in a module (e.g. a value object `Base` whose wire model `BaseModel` meets a value object `BaseModel`) cannot be aliased — neither side is the framework's; refused here instead of emitting an F811 module. The fix is a `loom.*` diagnostic on the derived-name pair or a per-target rename; then re-classify guardedBy or delete the throw.",
-    mission: "#7251",
-    reviewUntil: "2027-01-31",
+    guardedBy: ["loom.target-unsupported"],
+    note: "The capability row `names:python-wire-model@valueobject` is refused on python (`#python-wire-model-name`): a value object `X` beside a value object or enum `XModel` (proven by test/system/unspellable-type-names.test.ts).",
   },
   "src/generator/_imports/python.ts#finalizePyModule": {
     invariant:
@@ -727,8 +723,8 @@ export const CLASSIFICATIONS: Record<string, ThrowClassification> = {
     note: "Every `eventSourced` workflow must declare exactly one id-shaped state field (its event-stream key), with or without event consumers, so correlationField is always set and id-typed here.",
   },
   "src/generator/dotnet/workflow-steps-emit.ts#sendOf": {
-    guardedBy: ["loom.workflow-send-create-unsupported", "loom.workflow-send-handler"],
-    note: "A send record's one catcher is a commandHandler or a non-paged queryHandler, each with a dispatch entry: a workflow-create catcher is loom.workflow-send-create-unsupported, a paged handler is loom.workflow-send-handler (ruling 583).",
+    guardedBy: ["loom.target-frozen-unsupported", "loom.workflow-send-handler"],
+    note: "A send record's one catcher is a commandHandler or a non-paged queryHandler, each with a dispatch entry: a workflow-create catcher (a workflow start) is refused on a frozen backend as loom.target-frozen-unsupported, a paged handler is loom.workflow-send-handler (ruling 583).",
   },
   "src/generator/dotnet/workflow-steps-emit.ts#step": {
     invariant:
@@ -992,8 +988,8 @@ export const CLASSIFICATIONS: Record<string, ThrowClassification> = {
     note: "An op-call whose binding is not an own-context aggregate or whose op does not exist on it is an error (verified: an op-call on a foreign-context factory-let -> loom.workflow-unknown-binding).",
   },
   "src/generator/elixir/vanilla/workflow-execution-emit.ts#send": {
-    guardedBy: ["loom.workflow-send-create-unsupported", "loom.workflow-send-handler"],
-    note: "A send record's one catcher is a commandHandler or a non-paged queryHandler, each with a dispatch entry: a workflow-create catcher is loom.workflow-send-create-unsupported, a paged handler is loom.workflow-send-handler (ruling 583).",
+    guardedBy: ["loom.target-frozen-unsupported", "loom.workflow-send-handler"],
+    note: "A send record's one catcher is a commandHandler or a non-paged queryHandler, each with a dispatch entry: a workflow-create catcher (a workflow start) is refused on a frozen backend as loom.target-frozen-unsupported, a paged handler is loom.workflow-send-handler (ruling 583).",
   },
   "src/generator/elixir/vanilla/workflow-execution-emit.ts#step": {
     invariant:
@@ -1273,8 +1269,8 @@ export const CLASSIFICATIONS: Record<string, ThrowClassification> = {
   },
 
   "src/generator/java/emit/workflow-steps.ts#sentOf": {
-    guardedBy: ["loom.workflow-send-create-unsupported", "loom.workflow-send-handler"],
-    note: "A send record's one catcher is a commandHandler or a non-paged queryHandler, each with a dispatch entry: a workflow-create catcher is loom.workflow-send-create-unsupported, a paged handler is loom.workflow-send-handler (ruling 583).",
+    guardedBy: ["loom.target-frozen-unsupported", "loom.workflow-send-handler"],
+    note: "A send record's one catcher is a commandHandler or a non-paged queryHandler, each with a dispatch entry: a workflow-create catcher (a workflow start) is refused on a frozen backend as loom.target-frozen-unsupported, a paged handler is loom.workflow-send-handler (ruling 583).",
   },
   "src/generator/java/emit/workflow-steps.ts#step": {
     invariant:
@@ -1440,8 +1436,8 @@ export const CLASSIFICATIONS: Record<string, ThrowClassification> = {
     note: "The renderer covers APPLIER_STMT_KINDS (+ `expression`); validateApplierBodies refuses every other kind in a workflow applier.",
   },
   "src/generator/python/workflow-steps-emit.ts#sentOf": {
-    guardedBy: ["loom.workflow-send-create-unsupported", "loom.workflow-send-handler"],
-    note: "A send record's one catcher is a commandHandler or a non-paged queryHandler, each with a dispatch entry: a workflow-create catcher is loom.workflow-send-create-unsupported, a paged handler is loom.workflow-send-handler (ruling 583).",
+    guardedBy: ["loom.target-frozen-unsupported", "loom.workflow-send-handler"],
+    note: "A send record's one catcher is a commandHandler or a non-paged queryHandler, each with a dispatch entry: a workflow-create catcher (a workflow start) is refused on a frozen backend as loom.target-frozen-unsupported, a paged handler is loom.workflow-send-handler (ruling 583).",
   },
   "src/generator/python/workflow-steps-emit.ts#step": {
     invariant:
@@ -1655,6 +1651,10 @@ export const CLASSIFICATIONS: Record<string, ThrowClassification> = {
       "refineClauseFor/takeSingleFieldChain screen with classifyForWire + refineRenderable before rendering; renderRefineExpr has no other production caller. (src/generator/zod-refine.ts:320, :338-339)",
   },
 
+  "src/platform/hono/shared/explicit-handlers-builder.ts#buildExplicitRoutesFile": {
+    invariant:
+      "`emit.ts` registers a dispatch entry in `sentRecords` for every start `reachedWorkflowStarts` lists, and that list holds every served route's `routedStart`, so a route reaching a start always finds its entry.",
+  },
   "src/platform/hono/shared/explicit-handlers-builder.ts#contextDispatchBlocks": {
     invariant:
       "`dispatchedHandlers` keeps exactly the handlers `emitRouteHandler` splices a dispatch entry out of (a non-extern, non-paged, non-expected-failure catcher of its record), so the entry is always emitted; a handler without one would be a bus entry the bus cannot call, which this check turns into a build failure instead of a silent gap.",
@@ -1724,6 +1724,10 @@ export const CLASSIFICATIONS: Record<string, ThrowClassification> = {
     invariant:
       "Reads a fixed name from the registered node package's own pin set, which carries every name the shell asks for; no .ddd input reaches the throw.",
   },
+  "src/platform/hono/shared/workflow-builder.ts#buildWorkflowsFile": {
+    invariant:
+      "`emit.ts` registers a dispatch entry in `sentRecords` for every start `reachedWorkflowStarts` lists before it passes that same list here, so each start has its entry.",
+  },
   "src/platform/hono/shared/workflow-builder.ts#historyLet": {
     invariant:
       "A `history-let` names a repository of the same context, and lowering takes its aggregate from that repository, so the aggregate is in `ctx.aggregates`.",
@@ -1745,8 +1749,8 @@ export const CLASSIFICATIONS: Record<string, ThrowClassification> = {
   },
 
   "src/platform/hono/shared/workflow-steps-builder.ts#send": {
-    guardedBy: ["loom.workflow-send-create-unsupported", "loom.workflow-send-handler"],
-    note: "A send record's one catcher is a commandHandler or a non-paged queryHandler, each with a dispatch entry: a workflow-create catcher is loom.workflow-send-create-unsupported, a paged handler is loom.workflow-send-handler (ruling 583).",
+    guardedBy: ["loom.workflow-send-handler"],
+    note: "A send record's one catcher has a dispatch entry: a commandHandler or non-paged queryHandler in its context's dispatch module, a workflow create in the start entries `reachedWorkflowStarts` registers for every send; a paged handler is loom.workflow-send-handler (ruling 583).",
   },
   "src/platform/hono/shared/workflow-steps-builder.ts#step": {
     invariant:

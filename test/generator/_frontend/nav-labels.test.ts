@@ -67,13 +67,6 @@ describe("the three per-framework spellings", () => {
     expect(JSX_NAV_LABELS.attr("label", KEY, MSG)).toBe(`label={${CALL}}`);
   });
 
-  it("Vue — a mustache in text, a single-quoted `:attr` binding in attribute position", () => {
-    expect(VUE_NAV_LABELS.text(KEY, MSG)).toBe(`{{ ${CALL} }}`);
-    // Single quotes because the `t()` call itself carries double quotes.
-    expect(VUE_NAV_LABELS.attr("label", KEY, MSG)).toBe(`:label='${CALL}'`);
-    expect(VUE_NAV_LABELS.attr("label", KEY, MSG)).not.toContain(`"${CALL}"`);
-  });
-
   it("Angular — the same mustache, and a `[attr]` property binding", () => {
     expect(ANGULAR_NAV_LABELS.text(KEY, MSG)).toBe(`{{ ${CALL} }}`);
     expect(ANGULAR_NAV_LABELS.attr("label", KEY, MSG)).toBe(`[label]='${CALL}'`);

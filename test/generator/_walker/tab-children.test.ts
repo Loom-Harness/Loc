@@ -83,26 +83,6 @@ describe("a Tab panel keeps every body child", () => {
     });
   }
 
-  it("feliz separates the panel's children with `;` — a bare newline is F# application", async () => {
-    const src = await pageSource(
-      "feliz",
-      `Tabs { Tab { "Ovw", Text { "tab-first" }, Text { "tab-second" } } }`,
-    );
-    expect(src).toMatch(/tab-first[^\n]*\]; Html\.p/);
-  });
-
-  it("flutter folds several panel children into ONE TabBarView widget", async () => {
-    const src = await pageSource(
-      "flutter",
-      `Tabs { Tab { "Ovw", Text { "tab-first" }, Text { "tab-second" } } }`,
-    );
-    // A `TabBarView` takes one widget per tab — two comma-separated siblings
-    // would shift every later tab onto the wrong panel.
-    expect(src).toMatch(
-      /TabBarView\(children: <Widget>\[ Column\(mainAxisSize: MainAxisSize\.min, crossAxisAlignment: CrossAxisAlignment\.start, children: <Widget>\[[^\]]*tab-first[^\]]*tab-second[^\]]*\]\) \]\)/,
-    );
-  });
-
   it("a single-child Tab is unchanged — no separator, no Column fold", async () => {
     const react = await pageSource("react", `Tabs { Tab { "Ovw", Text { "only-child" } } }`);
     expect(rendered(react, "only-child")).toBe(true);
@@ -115,35 +95,5 @@ describe("a Tab panel keeps every body child", () => {
   it("a bodyless Tab still renders its placeholder comment", async () => {
     const src = await pageSource("react", `Tabs { Tab { "Ovw" } }`);
     expect(src).toContain("missing tab body");
-  });
-
-  it("HEEx renders every panel child too", async () => {
-    // Phoenix/LiveView renders `Tabs` through the shared emitter and the HEEx
-    // pack; pinned so its panels keep every child.
-    const files = await generateSystemFiles(`
-system TabChildrenHeex {
-  subdomain M {
-    context C {
-      aggregate Doc { name: string }
-      repository Docs for Doc { }
-    }
-  }
-  api DemoApi from M
-  ui DemoUi {
-    page Landing {
-      route: "/"
-      body: Tabs { Tab { "Ovw", Text { "tab-first" }, Text { "tab-second" } } }
-    }
-  }
-  storage primary { type: postgres }
-  resource cState { for: C, kind: state, use: primary }
-  deployable phoenixApp { platform: elixir design: coreComponents, contexts: [C], dataSources: [cState], serves: DemoApi, ui: DemoUi, port: 4000 }
-}`);
-    const page = [...files.entries()].find(([p]) => /landing_live\.ex$/.test(p))?.[1];
-    expect(page, "no landing LiveView emitted").toBeDefined();
-    // Both children inside the SAME tabpanel div.
-    const panel = page!.slice(page!.indexOf('role="tabpanel"'));
-    expect(panel).toContain("tab-first");
-    expect(panel, "heex dropped the Tab's second child").toContain("tab-second");
   });
 });

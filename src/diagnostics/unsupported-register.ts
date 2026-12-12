@@ -139,17 +139,6 @@ export const UNSUPPORTED_REGISTER: readonly UnsupportedEntry[] = [
     mission: "#7033",
   },
   {
-    code: "loom.workflow-send-create-unsupported",
-    kind: "gap",
-    site: "src/ir/validate/checks/workflow-send-checks.ts#checkSend",
-    what:
-      "a workflow `send` of a record whose one catcher is another workflow's `create` (ruling " +
-      "416): it starts that workflow and binds `create`'s result, else the instance id.  No " +
-      "backend has a dispatch entry for a workflow-create catcher, so each steps emitter threw",
-    mission: "#6774",
-    verified: true,
-  },
-  {
     code: "loom.workflow-send-outbox-unsupported",
     kind: "scope",
     site: "src/ir/validate/checks/workflow-send-checks.ts#checkDelivery",
@@ -158,17 +147,6 @@ export const UNSUPPORTED_REGISTER: readonly UnsupportedEntry[] = [
       "command outbox.  A send to another deployable is refused for good (ruling 783: ask " +
       "through the api, tell through events) and its text says so",
     mission: "#6232",
-  },
-  {
-    code: "loom.route-send-workflow-unsupported",
-    kind: "gap",
-    site: "src/ir/validate/checks/api-checks.ts#validateSendRoute",
-    what:
-      "a `send` route whose record a workflow `create` catches, other than the primary " +
-      "create's start record (the implicit `Start<W>` or the declared command record) at " +
-      "`POST /workflows/<w>` (the workflow's command route answers that one): the " +
-      "explicit-route emitters reach command and query handlers only",
-    mission: "#6347",
   },
   {
     code: "loom.ui-multi-backend-unsupported",

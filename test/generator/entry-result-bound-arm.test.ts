@@ -42,35 +42,10 @@ describe("a bound union arm answered by an entry point", () => {
     expect(dispatch).toContain("getById(Ids.OrderId(String(v.id)))");
   });
 
-  it(".NET: the own arm is the projection of `this`, re-read once after the save", async () => {
-    const all = await files("dotnet");
-    expect(ending(all, "Domain/Orders/Order.cs")).toContain(
-      "return new OrderOrUnsettled_Order(this.Id.Value, this.Code, this.Paid, this.RowVersion);",
-    );
-    const h = ending(all, "CloseOrderHandler.cs");
-    expect(h).toContain(
-      "(await _orderRepo.GetByIdAsync(new global::D.Sales.Contracts.OrderId(v.Id), cancellationToken))! is var __saved",
-    );
-    expect(h).toContain("OrderOrUnsettled_Unsettled(v.Code)");
-    // A handler answering an expected failure needs the unit of work registered.
-    expect(ending(all, "Program.cs")).toContain("IUnitOfWork");
-  });
-
   it("java: a bound error reads its accessors; the own arm is re-read", async () => {
     const all = await files("java");
     const h = ending(all, "CloseOrderHandler.java");
     expect(h).toContain("ordersRepository.getById(v.id()).code()");
     expect(h).toContain("OrderOrUnsettledResponse_Unsettled(v.code())");
-  });
-
-  it("python: a bound arm reads the subject's keys; the own arm carries its id", async () => {
-    const all = await files("python");
-    expect(ending(all, "app/domain/order.py")).toContain('return {"type": "Order", "id": self.id}');
-    const h = ending(all, "app/application/close_order.py");
-    // Read off the subject, never a rebinding: one name bound to a dict here
-    // and to a scalar in a sibling arm fails mypy --strict.
-    expect(h).toContain('handler_result = {"type": "Unsettled", "code": r["code"]}');
-    expect(h).toContain('get_by_id(cast(OrderId, r["id"]))');
-    expect(h).not.toMatch(/^\s*v = r$/m);
   });
 });

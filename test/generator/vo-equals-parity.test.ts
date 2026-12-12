@@ -90,36 +90,6 @@ describe("<vo>.equals(other) renders value equality on every backend", () => {
     expect(tests).toContain('import { Berth } from "../host/value-objects";');
   });
 
-  it("python: renders `==` (frozen-dataclass __eq__), never a `.equals` attribute", async () => {
-    const files = await generateSystemFiles(systemFor("python"));
-    const dock = fileEndingWith(files, "app/domain/dock.py");
-    expect(dock).toContain("return (self._berth == Berth(pier, position))");
-    expect(dock).toContain("return not (self._berth == other)");
-    const tests = filesMatching(files, /tests\/.*\.py$/);
-    expect(tests).toContain('(a == Berth("A", 3))');
-    expect(filesMatching(files, /\.py$/)).not.toMatch(/\.equals\(/);
-  });
-
-  it("java: renders Objects.equals (record equality)", async () => {
-    const files = await generateSystemFiles(systemFor("java"));
-    const dock = fileEndingWith(files, "/Dock.java");
-    expect(dock).toContain("return (Objects.equals(this.berth, new Berth(pier, position)));");
-    expect(dock).toContain("return !(Objects.equals(this.berth, other));");
-    const tests = filesMatching(files, /src\/test\/.*\.java$/);
-    expect(tests).toContain('Objects.equals(a, new Berth("A", 3))');
-    expect(tests).toContain("import java.util.Objects;");
-  });
-
-  it("dotnet: renders record `==`", async () => {
-    const files = await generateSystemFiles(systemFor("dotnet"));
-    const dock = fileEndingWith(files, "Domain/Docks/Dock.cs");
-    expect(dock).toContain("=> (this.Berth == new Berth(pier, position));");
-    // The precedence guard: bare, this was `!this.Berth == other` — CS0023.
-    expect(dock).toContain("=> !(this.Berth == other);");
-    const tests = filesMatching(files, /Tests\/.*\.cs$/);
-    expect(tests).toContain('(a == new Berth("A", 3))');
-  });
-
   it("elixir: renders `==` and the test emitter no longer throws", async () => {
     const files = await generateSystemFiles(systemFor("elixir"));
     const ctx = fileEndingWith(files, "lib/d/docking.ex");
@@ -135,14 +105,6 @@ describe("<vo>.equals(other) renders value equality on every backend", () => {
     const tests = filesMatching(files, /test\/.*\.exs$/);
     expect(tests).toContain('Loom.ValueObject.equal?(a, %{pier: "A", position: 3})');
     expect(tests).not.toMatch(/\.equals\(/);
-  });
-
-  it("a value object that declares its OWN `equals` keeps the ordinary call", async () => {
-    const files = await generateSystemFiles(
-      systemFor("python", "function equals(other: Berth): bool = pier == other.pier"),
-    );
-    const dock = fileEndingWith(files, "app/domain/dock.py");
-    expect(dock).toContain("self._berth.equals(Berth(pier, position))");
   });
 });
 

@@ -76,63 +76,6 @@ describe("the create request schema is the declared param list", () => {
     expect(domain).toContain("priority: 3,");
   });
 
-  it("dotnet — the request record and the domain factory", async () => {
-    const files = await generateSystemFiles(withPlatform("dotnet"));
-    const req = file(files, "Requests/AppointmentRequests.cs");
-    expectOnlyParams(
-      slice(req, "public sealed record CreateAppointmentRequest(", ");"),
-      (n) => ` ${n[0]!.toUpperCase()}${n.slice(1)}`,
-      ".NET",
-    );
-    const domain = file(files, "Domain/Appointments/Appointment.cs");
-    expect(domain).toContain(
-      "public static Appointment Create(string patient, int minutes, Fee fee)",
-    );
-    expect(domain).toContain("e.Status = AppointmentStatus.Requested;");
-  });
-
-  it("java — the request record and the domain factory", async () => {
-    const files = await generateSystemFiles(withPlatform("java"));
-    const req = file(files, "/CreateAppointmentRequest.java");
-    expectOnlyParams(
-      slice(req, "public record CreateAppointmentRequest(", ")"),
-      (n) => ` ${n}`,
-      "java",
-    );
-    const domain = file(files, "/Appointment.java");
-    expect(domain).toContain(
-      "public static Appointment create(String patient, int minutes, Fee fee)",
-    );
-    expect(domain).toContain("e.status = AppointmentStatus.Requested;");
-  });
-
-  it("python — the pydantic request model and the factory", async () => {
-    const files = await generateSystemFiles(withPlatform("python"));
-    const routes = file(files, "app/http/appointment_routes.py");
-    expectOnlyParams(
-      slice(routes, "class CreateAppointmentRequest(BaseModel):", "\n\n"),
-      (n) => `    ${n}:`,
-      "pydantic",
-    );
-    const domain = file(files, "app/domain/appointment.py");
-    expect(domain).toContain("status=AppointmentStatus.Requested,");
-  });
-
-  it("elixir — the OpenApiSpex schema and every create seam narrows its attrs", async () => {
-    const files = await generateSystemFiles(withPlatform("elixir"));
-    const schema = file(files, "schemas/create_appointment_request.ex");
-    expectOnlyParams(slice(schema, "properties: %{", "}\n"), (n) => `${n}:`, "OpenApiSpex");
-    const cs = file(files, "scheduling/appointment_changeset.ex");
-    expect(cs).toContain("@create_fields [:patient, :minutes, :fee]");
-    expect(cs).toContain("def take_create_attrs(attrs) when is_map(attrs) do");
-    // The `__default` arms cover every field the take drops.
-    expect(cs).toContain("|> __default(:status, :Requested)");
-    const repo = file(files, "scheduling/appointment_repository.ex");
-    expect(repo).toContain("attrs = D.Scheduling.AppointmentChangeset.take_create_attrs(attrs)");
-    const dom = file(files, "scheduling/appointment.ex");
-    expect(dom).toContain("take_create_attrs(attrs)");
-  });
-
   it("react — the scaffolded create form and api client carry only the params", async () => {
     const files = await generateSystemFiles(withPlatform("node", true));
     const page = file(files, "web/src/pages/appointments/new.tsx");

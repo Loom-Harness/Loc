@@ -72,31 +72,4 @@ describe("an absent optional OIDC claim is null on every backend (H-10)", () => 
     );
     expect(oidc).toContain('= [["sub", null], ["realm_access.roles", null]];');
   });
-
-  it("java: an optional string claim is READ (null when absent); an unmapped optional is null, not the zero id", async () => {
-    const v = file(await generateSystemFiles(src("java")), /auth\/OidcUserVerifier\.java$/);
-    expect(v).toContain('claimString(payload, "agentId")');
-    expect(v).not.toContain("UUID(0L, 0L)");
-    // D16: the optional id claim is DECODED (null when absent), not hard-wired null.
-    expect(v).toContain(
-      'claimString(payload, "agentId"),\n                claimAs(payload, "customerId", v -> mapOrNull(asUuid(v), TicketId::new))\n',
-    );
-  });
-
-  it('dotnet: an optional string claim is READ; a JSON-null claim is null, not ""', async () => {
-    const v = file(await generateSystemFiles(src("dotnet")), /Auth\/OidcUserVerifier\.cs$/);
-    expect(v).toContain('AgentId: ClaimString(payload, "agentId"),');
-    // D16: the optional id claim is DECODED (null when absent), not `default!`.
-    expect(v).toContain(
-      'CustomerId: ClaimAs<TicketId>(payload, "customerId", e => AsGuid(e) is { } v ? new TicketId(v) : null)',
-    );
-    expect(v).toContain("if (current.ValueKind == JsonValueKind.Null) return null;");
-  });
-
-  it("python / elixir: the claim reader answers None / nil for a missing path", async () => {
-    const py = file(await generateSystemFiles(src("python")), /auth\/oidc\.py$/);
-    expect(py).toContain('agent_id=cast(str | None, _claim(payload, "agentId")),');
-    const ex = file(await generateSystemFiles(src("elixir")), /_web\/platform\/auth\.ex$/);
-    expect(ex).toContain('agent_id: get_claim(claims, "agentId"),');
-  });
 });

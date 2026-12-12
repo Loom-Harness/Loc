@@ -184,7 +184,28 @@ route POST "/workflows/ship" send Ordering.StartShip
 
 A workflow whose `create` takes one declared `command` record (`create(c: FileClaim)`) is started the same way: `route POST "/workflows/claim_handling" send Claims.FileClaim`. The body is the record itself, flat: its fields, with no `c` key around them.
 
-Any other route to a record a workflow `create` catches is refused (`loom.route-send-workflow-unsupported`).
+A route at any other path to a record a workflow `create` catches starts that workflow: the route builds the record, runs the create through the record's `dispatch<Record>` (the same entry a workflow `send` of the record runs), and answers the create's declared result at 200 (an expected failure at its error status), else 204.  A `test e2e` call names the route after the workflow (`api.ledger.tab(…)`).  The reference backend renders it; a frozen backend refuses it (`loom.target-frozen-unsupported`).
+
+```ddd
+command OpenTab { acct: Account id, n: int }
+workflow Tab { create(cmd: OpenTab): int { send Credit { acct: cmd.acct, n: cmd.n }  return cmd.n * 10 } }
+
+api BankApi from Bank { route POST "/tabs" send Ledger.OpenTab }
+```
+
+```ts
+// a/routes.ts
+const cmd = { acct: Ids.AccountId(body.acct), n: body.n };
+const __result = await dispatchOpenTab(db, events, cmd);
+return httpCtx.json(__result as unknown, 200);
+
+// host/workflows.ts — the create's body, on the caller's handle
+export async function dispatchOpenTab(db: NodePgDatabase<typeof schema>, events: DomainEventDispatcher, __record: { acct: Ids.AccountId; n: number }): Promise<unknown> {
+  const cmd = __record;
+  …
+  return workflowResult;
+}
+```
 
 An optional **binding block** after the record takes named fields from elsewhere in the request, so the record stays free of HTTP — the shape of a webhook, which must check a signature over the exact bytes it was sent:
 

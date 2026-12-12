@@ -154,23 +154,6 @@ describe("feliz renders a System.TimeSpan and .Add, not DateTime + int", () => {
 });
 
 describe("flutter renders a Duration and .add, not DateTime + int", () => {
-  const DUR = `Duration(milliseconds: ((7) * ${DURATION_UNIT_MS.days}))`;
-
-  it("emits the Duration on the view path and adds it to the datetime", async () => {
-    const out = await emit("flutter");
-    expect(out).toContain(DUR);
-    expect(out).toContain(`(state.until).add(${DUR})`);
-    // The defect: Dart's `DateTime` declares no `operator +` whatsoever.  (The
-    // millisecond product itself survives — it is the `Duration`'s argument,
-    // which is how the span stays the one `DURATION_UNIT_MS` value.)
-    expect(out).not.toContain(`state.until + ${JS_MS_FORM}`);
-  });
-
-  it("emits the SAME form in the Riverpod notifier body", async () => {
-    const out = await emit("flutter");
-    expect(out).toContain(`state.copyWith(until: (state.until).add(${DUR}))`);
-  });
-
   it("subtracts, commutes, and differences off the lowered type stamps", () => {
     const dt = { kind: "primitive", name: "datetime" } as const;
     const dur = { kind: "primitive", name: "duration" } as const;

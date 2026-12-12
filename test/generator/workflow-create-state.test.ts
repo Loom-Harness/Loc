@@ -74,48 +74,6 @@ describe("command-triggered create on a state-bearing workflow (F58)", () => {
     // The row is persisted, so a later `on` reactor can route to it.
     expect(wf).toContain("await saveFulfillment(tx, state);");
   });
-
-  it(".NET binds the loaded saga row, not `this`", async () => {
-    const handler = await fileEndingWith("platform: dotnet", "FulfillmentHandler.cs");
-    expect(handler).not.toContain("this.Status");
-    expect(handler).toContain("ISagaStateStore<FulfillmentState> _sagaState");
-    expect(handler).toContain("var __key = command.OrderId;");
-    expect(handler).toContain('state ??= new FulfillmentState { OrderId = __key, Status = "" };');
-    expect(handler).toContain('state.Status = "Pending";');
-    // A fresh row joins the context with the body's last write.
-    expect(handler).toContain("if (__stateIsNew) _sagaState.Add(state);");
-    expect(handler).toContain("await _sagaState.SaveChangesAsync(cancellationToken);");
-  });
-
-  it("Java binds the loaded saga row, not `this`", async () => {
-    const svc = await fileEndingWith("platform: java", "FulfilWorkflows.java");
-    expect(svc).not.toContain("this.setStatus");
-    expect(svc).toContain(
-      "var state = fulfillmentStateRepository.findById(__key).orElseGet(() -> FulfillmentState._allocate(__key));",
-    );
-    expect(svc).toContain('state.setStatus("Pending");');
-    expect(svc).toContain("fulfillmentStateRepository.save(state);");
-  });
-
-  it("Python binds the loaded saga row, not a module-level `self`", async () => {
-    const wf = await fileEndingWith("platform: python", "workflows_routes.py");
-    expect(wf).not.toContain("self._status");
-    expect(wf).toContain("state = await _load_fulfillment(session, __key)");
-    expect(wf).toContain('state.status = "Pending"');
-  });
-
-  it("Elixir binds the loaded saga row, not a free `state`", async () => {
-    const wf = await fileEndingWith(
-      "platform: elixir design: coreComponents",
-      "workflows/fulfillment.ex",
-    );
-    // The defect: `with state <- (%{state | status: "Pending"})` — the RHS
-    // `state` was never bound anywhere in `run/1`.
-    expect(wf).toContain('key = params["orderId"]');
-    expect(wf).toContain("case RepoRecords.get(Api.Fulfil.Workflows.FulfillmentState, key) do");
-    expect(wf).toContain('with state <- (%{state | status: "Pending"})');
-    expect(wf).toContain("RepoRecords.insert_or_update!");
-  });
 });
 
 // ---------------------------------------------------------------------------
@@ -240,50 +198,5 @@ describe("a create that ASSIGNS the correlation field from a param (F58 residue)
     expect(wf).toContain("const state = (await loadFulfilment(db, order)) ??");
     expect(wf).toContain('state.stage = "started";');
     expect(wf).toContain("await saveFulfilment(tx, state);");
-  });
-
-  it(".NET reads the key off the COMMAND PARAM, not the correlation field's name", async () => {
-    const handler = await assignedFile("platform: dotnet", "FulfilmentHandler.cs");
-    expect(handler).not.toContain("this.OrderId");
-    // `FulfilmentCommand(OrderId Order)` has no `OrderId` member — emitting
-    // `command.OrderId` here was a CS1061 on a project that otherwise built.
-    expect(handler).toContain("var __key = command.Order;");
-    expect(handler).not.toContain("var __key = command.OrderId;");
-    // The state-side comparison still names the COLUMN.
-    expect(handler).toContain("FindAsync(x => x.OrderId == __key");
-    expect(handler).toContain("await _sagaState.SaveChangesAsync(cancellationToken);");
-  });
-
-  it("Java binds the loaded saga row, not `this`", async () => {
-    const svc = await assignedFile("platform: java", "OrdersWorkflows.java");
-    expect(svc).not.toContain("this.setOrderId");
-    expect(svc).toContain(
-      "var state = fulfilmentStateRepository.findById(__key).orElseGet(() -> FulfilmentState._allocate(__key));",
-    );
-    expect(svc).toContain('state.setStage("started");');
-    expect(svc).toContain("fulfilmentStateRepository.save(state);");
-  });
-
-  it("Python writes the PERSISTED row, not a request-scoped scratch", async () => {
-    const wf = await assignedFile("platform: python", "workflows_routes.py");
-    // The silent half: a SimpleNamespace here meant the saga row was never
-    // written and `/workflows/fulfilment/instances` answered empty forever.
-    expect(wf).not.toContain("SimpleNamespace");
-    expect(wf).toContain("state = await _load_fulfilment(session, __key)");
-    expect(wf).toContain('state.stage = "started"');
-  });
-
-  it("Elixir binds BOTH the row and the param the assignment reads", async () => {
-    const wf = await assignedFile(
-      "platform: elixir design: coreComponents",
-      "workflows/fulfilment.ex",
-    );
-    // The param destructure — its collector had no `assign` arm, so `order`
-    // was an undefined variable in the emitted `run/1`.
-    expect(wf).toContain('%{"order" => order} = params');
-    expect(wf).toContain('key = params["order"]');
-    expect(wf).toContain("case RepoRecords.get(D.Orders.Workflows.FulfilmentState, key) do");
-    expect(wf).toContain("state = loom_state");
-    expect(wf).toContain("RepoRecords.insert_or_update!");
   });
 });

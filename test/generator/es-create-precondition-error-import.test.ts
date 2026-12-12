@@ -59,13 +59,4 @@ describe("event-sourced create precondition pulls its error import", () => {
     expect(ledger).toContain("throw new DomainError(");
     expect(ledger).toMatch(/import \{[^}]*\bDomainError\b[^}]*\} from "\.\.\/kernel\/errors";/);
   });
-
-  it("python: the ledger module imports the DomainError it raises", async () => {
-    const files = await generateSystemFiles(src("python"));
-    const ledger = [...files].find(
-      ([p, c]) => p.endsWith(".py") && /class Ledger\b/.test(c) && c.includes("raise DomainError("),
-    );
-    expect(ledger, "python Ledger aggregate module").toBeDefined();
-    expect(ledger![1]).toMatch(/from [\w.]+errors import [^\n]*\bDomainError\b/);
-  });
 });

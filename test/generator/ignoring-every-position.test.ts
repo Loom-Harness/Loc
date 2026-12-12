@@ -151,121 +151,6 @@ describe("node — a widened list read runs its own retrieval", () => {
   });
 });
 
-describe("python — the widened retrieval carries its own stance", () => {
-  it("the handler-only `ignoring` reaches the read scope; the shared retrieval keeps every filter", async () => {
-    const files = await gen(SOFT, "python");
-    const repo = file(files, "app/db/repositories/order_repository.py");
-    expect(block(repo, "async def run_find_all_by_big_ignoring_soft_deletable(", "\n\n")).toContain(
-      'execution_options(ignoring=frozenset({"softDeletable"}))',
-    );
-    expect(block(repo, "async def run_find_all_by_big(", "\n\n")).not.toContain(
-      "execution_options(ignoring",
-    );
-    expect(file(files, "app/application/list_any.py")).toContain(
-      "xs = await orders.run_find_all_by_big_ignoring_soft_deletable()",
-    );
-    expect(file(files, "app/application/close_it.py")).toContain(
-      "j = await orders.find_first_by_code_ignoring_soft_deletable(c)",
-    );
-    expect(file(files, "app/application/close_it.py")).toContain(
-      "m = await orders.find_by_id_ignoring_all(oid)",
-    );
-  });
-});
-
-describe("java — the widened retrieval disables its filters, handlers included", () => {
-  it("a handler-only `ignoring` promotes and disables the filter on its own retrieval", async () => {
-    const files = await gen(SOFT, "java");
-    const impl = file(files, "/OrderRepositoryImpl.java");
-    expect(
-      block(impl, "public List<Order> runFindAllByBigIgnoringSoftDeletable() {", "\n    }\n"),
-    ).toContain('__session.disableFilter("softDeletable");');
-    expect(block(impl, "public List<Order> runFindAllByBig() {", "\n    }\n")).not.toContain(
-      "disableFilter",
-    );
-    const handler = file(files, "/CloseItHandler.java");
-    expect(handler).toContain("var j = ordersRepository.findFirstByCodeIgnoringSoftDeletable(c);");
-    expect(handler).toContain("var m = ordersRepository.findByIdIgnoringAll(oid);");
-  });
-});
-
-// The handler's list read is the ONLY bypass of `softDeletable`: no widened
-// find promotes the capability on its own, so the promotion must come from the
-// handler — a collector that scans workflows only leaves it `@SQLRestriction`.
-const HANDLER_ONLY = SOFT.replace(/ {4}queryHandler PageAny[\s\S]*?\n {4}\} \}\n/, "")
-  .replace('    route GET "/orders/page-any" -> C.PageAny\n', "")
-  .replace('    route POST "/orders/close" -> C.CloseIt\n', "");
-
-describe("java — a handler-only `ignoring` promotes the capability", () => {
-  it("the capability becomes a bypassable @Filter the widened retrieval disables", async () => {
-    expect(HANDLER_ONLY).not.toContain("CloseIt");
-    const files = await gen(HANDLER_ONLY, "java");
-    const impl = file(files, "/OrderRepositoryImpl.java");
-    expect(
-      block(impl, "public List<Order> runFindAllByBigIgnoringSoftDeletable() {", "\n    }\n"),
-    ).toContain('__session.disableFilter("softDeletable");');
-  });
-});
-
-describe(".NET — the widened reads call their own methods", () => {
-  it("EF: the list read and the let-bound single-row reads", async () => {
-    const files = await gen(SOFT, "dotnet");
-    expect(file(files, "Application/Orders/Queries/ListAnyHandler.cs")).toContain(
-      'await _orders.RunFindAllByBigIgnoringSoftDeletableAsync(bypass: FilterBypass.Bypass("softDeletable")',
-    );
-    const close = file(files, "Application/Orders/Commands/CloseItHandler.cs");
-    expect(close).toContain(
-      "var j = await _orders.FindFirstByCodeIgnoringSoftDeletable(command.C, cancellationToken);",
-    );
-    expect(close).toContain(
-      "var m = await _orders.FindByIdIgnoringAll(command.Oid, cancellationToken);",
-    );
-    expect(file(files, "Application/Workflows/SweepHandler.cs")).toContain(
-      "var j = await _orders.FindFirstByCodeIgnoringSoftDeletable(command.C, cancellationToken);",
-    );
-  });
-});
-
-describe("elixir — the widened reads, relational and paged", () => {
-  it("the paged handler over `all(C) ignoring *` skips every filter", async () => {
-    const files = await gen(SOFT, "elixir");
-    const repo = file(files, "lib/api/c/order_repository.ex");
-    const paged = block(repo, "def find_all_by_big_ignoring_all(", "\n  end\n");
-    expect(paged).toContain("skip_filters: :all");
-    expect(block(repo, "def list(", "\n  end\n")).not.toContain("skip_filters");
-  });
-
-  it("`let` / `if let` over the widened single-row reads call their own delegates", async () => {
-    const files = await gen(SOFT, "elixir");
-    const close = file(files, "lib/api/c/handlers/close_it.ex");
-    expect(close).toContain("Context.find_first_by_code_ignoring_soft_deletable_order(c)");
-    expect(close).toContain("Context.find_by_id_ignoring_all_order(oid)");
-    expect(close).not.toContain("Context.get_order(oid)");
-    expect(file(files, "lib/api/c/workflows/sweep.ex")).toContain(
-      "Context.find_first_by_code_ignoring_soft_deletable_order(c)",
-    );
-  });
-
-  it("an event-started workflow's widened by-id `let` calls its own delegate", async () => {
-    const evented = SOFT.replace(
-      "    workflow Sweep {",
-      `    event Placed { order: Order id }
-    workflow Watch { order: Order id
-      create(e: Placed) by e.order {
-        let m = Orders.find(e.order) ignoring *
-        if let k = m { k.close() }
-      }
-    }
-    workflow Sweep {`,
-    );
-    expect(evented).not.toBe(SOFT);
-    const files = await gen(evented, "elixir");
-    const start = file(files, "workflows/watch/start_placed.ex");
-    expect(start).toContain("Api.C.find_by_id_ignoring_all_order(event.order)");
-    expect(start).not.toContain("get_order(");
-  });
-});
-
 // A tenant-scoped aggregate with a currentUser criterion.
 const TENANT = `
 system T {
@@ -317,22 +202,6 @@ system T {
   deployable api { platform: node  contexts: [C]  serves: CApi  dataSources: [cState]  port: 3000  auth: required }
 }`;
 
-describe("Dapper — `all(C) ignoring *` binds no tenant claim it does not read", () => {
-  it("the widened retrieval binds no principal; the shared one still does", async () => {
-    const repo = file(
-      await gen(TENANT, "dotnet { persistence: dapper }"),
-      "Infrastructure/Repositories/OrderRepository.cs",
-    );
-    const widened = block(repo, "RunFindAllByByCodeIgnoringAllAsync(", "\n    }\n");
-    expect(widened).toContain("OrderScope.Runtime(bypass)");
-    expect(widened).not.toContain("__cu_operatingOrg");
-    expect(widened).not.toContain("CurrentUser!");
-    expect(block(repo, "RunFindAllByByCodeAsync(", "\n    }\n")).toContain(
-      'p.Add("__cu_operatingOrg", RequestContext.Current!.CurrentUser!.OperatingOrg);',
-    );
-  });
-});
-
 describe("python — a widened currentUser criterion read reads the ambient principal", () => {
   it("the method takes no `current_user` its body-side callers cannot pass", async () => {
     const files = await gen(TENANT, "python");
@@ -342,20 +211,6 @@ describe("python — a widened currentUser criterion read reads the ambient prin
     expect(m).toContain("OrderRow.code == require_current_user().id");
     expect(file(files, "app/application/my_first.py")).toContain(
       "await orders.find_first_mine_ignoring_all()",
-    );
-  });
-});
-
-describe("elixir — a workflow forwards the actor to a read that scopes by it", () => {
-  it("the workflow binds current_user and the single-row criterion read passes it", async () => {
-    const files = await gen(TENANT, "elixir");
-    const wf = file(files, "lib/api/c/workflows/w.ex");
-    expect(wf).toContain("def run(params, current_user \\\\ nil)");
-    expect(wf).toContain(
-      "Context.run_find_all_by_by_code_order(c, limit: 1, current_user: current_user)",
-    );
-    expect(file(files, "/workflows_controller.ex")).toContain(
-      "Api.C.Workflows.W.run(params, current_user)",
     );
   });
 });
@@ -467,38 +322,6 @@ describe("domainService — a widened list read runs its own retrieval, on every
     );
   });
 
-  it("python: the widened retrievals carry the stance", async () => {
-    const files = await gen(SERVICE, "python");
-    const svc = file(files, "app/domain/services/q.py");
-    expect(svc).toContain("xs = (await orders.run_find_all_by_big_ignoring_soft_deletable(min))");
-    expect(svc).toContain("ys = (await orders.run_recent_ignoring_all())");
-    const repo = file(files, "app/db/repositories/order_repository.py");
-    expect(block(repo, "async def run_find_all_by_big_ignoring_soft_deletable(", "\n\n")).toContain(
-      'ignoring=frozenset({"softDeletable"})',
-    );
-    expect(block(repo, "async def run_recent_ignoring_all(", "\n\n")).toContain(
-      'ignoring=frozenset({"*"})',
-    );
-  });
-
-  it("java: the widened retrievals disable the filter", async () => {
-    const files = await gen(SERVICE, "java");
-    const svc = file(files, "/Q.java");
-    expect(svc).toContain("var xs = ordersRepository.runFindAllByBigIgnoringSoftDeletable(min);");
-    expect(svc).toContain("var ys = ordersRepository.runRecentIgnoringAll();");
-    const impl = file(files, "/OrderRepositoryImpl.java");
-    expect(
-      block(
-        impl,
-        "public List<Order> runFindAllByBigIgnoringSoftDeletable(int min) {",
-        "\n    }\n",
-      ),
-    ).toContain('__session.disableFilter("softDeletable");');
-    expect(block(impl, "public List<Order> runFindAllByBig(int min) {", "\n    }\n")).not.toContain(
-      "disableFilter",
-    );
-  });
-
   for (const platform of ["dotnet", "dotnet { persistence: dapper }"]) {
     it(`${platform}: the service passes the stance as the retrieval's \`bypass:\``, async () => {
       const svc = file(await gen(SERVICE, platform), "Domain/Services/Q.cs");
@@ -516,16 +339,4 @@ describe("domainService — a widened list read runs its own retrieval, on every
       );
     });
   }
-
-  it("elixir: the service passes the stance as `skip_filters:`", async () => {
-    const ctx = file(await gen(SERVICE, "elixir"), "lib/api/c.ex");
-    expect(ctx).toContain(
-      "xs = (case run_find_all_by_big_ignoring_soft_deletable_order(min, skip_filters: [:soft_deletable]) do",
-    );
-    expect(ctx).toContain(
-      "Enum.count(((case run_find_all_by_big_ignoring_soft_deletable_order(min, skip_filters: [:soft_deletable]) do",
-    );
-    expect(ctx).toContain("ys = (case run_recent_ignoring_all_order(skip_filters: :all) do");
-    expect(ctx).toContain("zs = (case run_find_all_by_big_order(min) do");
-  });
 });

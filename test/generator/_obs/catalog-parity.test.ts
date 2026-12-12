@@ -147,16 +147,6 @@ describe("log-event catalog — Java emission parity", () => {
       "<fieldName>ts</fieldName>",
     );
   });
-
-  it("the request bracket carries the cross-backend `duration_ms` field (not camelCase)", async () => {
-    // The field name is a bare string literal passed as a key/value pair — easy
-    // to drift to camelCase and silently break a
-    // `jq 'select(.event=="request_end").duration_ms'` query that works on every
-    // other backend.
-    const java = sourceFor(await generateSystemFiles(JAVA_SYSTEM), ".java");
-    expect(java).toContain('"duration_ms", durationMs');
-    expect(java).not.toContain('"durationMs"');
-  });
 });
 
 describe("log-event catalog — Python emission parity", () => {

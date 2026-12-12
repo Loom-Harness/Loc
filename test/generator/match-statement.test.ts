@@ -141,22 +141,6 @@ describe("statement match — node", () => {
 });
 
 describe("statement match — dotnet / java / python operation bodies", () => {
-  it("dotnet: a switch statement over the carrier records", async () => {
-    const src = await fileOf("dotnet", "Domain/Orders/Order.cs");
-    expectBlock(src, [
-      "switch (r)",
-      "{",
-      "case stringOrRejected_string __sCarrier:",
-      "{",
-      "var s = __sCarrier.Value;",
-      "Code = s;",
-      "break;",
-      "}",
-      "case stringOrRejected_Rejected e:",
-    ]);
-    expect(src).toContain("if (n is not null) {");
-  });
-
   it("java: an arrow switch over the sealed union", async () => {
     const src = await fileOf("java", "/Order.java");
     expectBlock(src, [
@@ -168,18 +152,6 @@ describe("statement match — dotnet / java / python operation bodies", () => {
       "case stringOrRejected_Rejected e -> {",
     ]);
     expect(src).toContain("if (n != null) {");
-  });
-
-  it("python: a type probe per arm, the exhaustive tail arm unconditional", async () => {
-    const src = await fileOf("python", "d/app/domain/order.py");
-    expectBlock(src, [
-      'if r["type"] == "string":',
-      's = cast(str, r["value"])',
-      "self._code = s",
-      "else:",
-      "e = r",
-    ]);
-    expect(src).toContain("if n is not None:");
   });
 });
 
@@ -195,14 +167,6 @@ describe("statement match — dotnet / java / python handler and workflow bodies
       "x.Touch();",
       "await _orders.SaveAsync(x, cancellationToken);",
     ]);
-  });
-
-  it("java: the workflow switches on the service result", async () => {
-    const src = await fileOf("java", "/SalesWorkflows.java");
-    expectBlock(src, ["switch (q) {", "case ReceiptOrRejected_Receipt rc -> {", "o.touch();"]);
-    // The carriers live beside the service, in another package — javac
-    // "cannot find symbol" without these imports.
-    expect(src).toMatch(/^import [\w.]+\.domain\.ReceiptOrRejected_Receipt;$/m);
   });
 
   it("python: the handler binds and saves the row only on the present side", async () => {

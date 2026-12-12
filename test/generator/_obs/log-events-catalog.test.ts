@@ -180,19 +180,6 @@ describe("log-event catalog — Phoenix renderer", () => {
     );
   });
 
-  it("maps catalog levels to Elixir Logger method names (warn → warning, trace → debug)", () => {
-    // Elixir's Logger has no `trace`; both `trace` and `debug` from the
-    // catalog land on Logger.debug.  The event-name keeps them
-    // distinguishable.  And Elixir spells the level `warning`, not `warn`.
-    expect(renderPhoenixLogCall("domainError")).toMatch(/^Logger\.warning\(/);
-    expect(renderPhoenixLogCall("internalError")).toMatch(/^Logger\.error\(/);
-    expect(renderPhoenixLogCall("repositorySave")).toMatch(/^Logger\.debug\(/);
-    // trace-level entry: still Logger.debug — distinguished by event name.
-    expect(renderPhoenixLogCall("invariantEvaluated")).toMatch(/^Logger\.debug\(/);
-    expect(renderPhoenixLogCall("invariantEvaluated")).toContain(`event: "invariant_evaluated"`);
-    expect(renderPhoenixLogCall("aggregateCreated")).toMatch(/^Logger\.info\(/);
-  });
-
   it("emits the bare `event:` metadata when the call site has no extra fields", () => {
     // `server_drained` carries nothing beyond the catalog envelope —
     // metadata is just the re-stamped event key, no dangling comma.

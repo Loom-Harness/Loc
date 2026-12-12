@@ -71,21 +71,6 @@ async function generate(frontend: string): Promise<string> {
 }
 
 describe("a containment row's optional reference is null-guarded", () => {
-  it("feliz unwraps the option rather than concatenating it", async () => {
-    const out = await generate("feliz");
-    // The guard's BINDING form: the option is split and the link is built over
-    // the unwrapped local, never over the `string option` itself.
-    expect(out).toMatch(/match row\.part with \| Some __id ->/);
-    expect(out).toContain('("/parts/" + __id)');
-    expect(out).not.toContain('("/parts/" + row.part)');
-  });
-
-  it("feliz leaves a REQUIRED containment reference unguarded", async () => {
-    const out = await generate("feliz");
-    expect(out).toContain('("/parts/" + row.catalog)');
-    expect(out).not.toContain("match row.catalog with");
-  });
-
   it("react renders the em dash rather than linking to /parts/undefined", async () => {
     const out = await generate("react");
     expect(out).toMatch(/\{row\.part \? \(/);

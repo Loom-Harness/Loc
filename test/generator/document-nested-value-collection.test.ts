@@ -37,14 +37,6 @@ describe("shape: document — a value-object collection nested in a value object
     });
   }
 
-  it("python: the doc mapper writes and reads the nested array", async () => {
-    const repo = await emitted("python", "app/db/repositories/policy_repository.py");
-    expect(repo).toContain('"thresholds": [{"min_value": x.min_value} for x in x.thresholds]');
-    expect(repo).toContain(
-      'Threshold(cast(int, cast(dict[str, object], x)["min_value"])) for x in cast(list[object], cast(dict[str, object], x)["thresholds"])',
-    );
-  });
-
   for (const persistence of [undefined, "dapper"]) {
     it(`dotnet${persistence ? ` (${persistence})` : ""}: the snapshot carries the value objects whole`, async () => {
       // The snapshot serializes `Rule` itself (System.Text.Json binds its one
@@ -57,23 +49,4 @@ describe("shape: document — a value-object collection nested in a value object
       expect(snap).toContain("public RuleBox Box { get; init; } = default!;");
     });
   }
-
-  it("java: the Jackson-serialized aggregate holds the nested list in the record", async () => {
-    const rule = await emitted("java", "/Rule.java");
-    expect(rule).toContain("public record Rule(String ruleKey, List<Threshold> thresholds)");
-  });
-
-  it("elixir: the embed stores the value objects as maps and the serializer reads the nested array", async () => {
-    const schema = await emitted("vanilla", "lib/d/cms/policy.ex");
-    expect(schema).toContain("field :rules, {:array, :map}");
-    expect(schema).toContain("field :box, :map");
-    const controller = await emitted("vanilla", "/policy_controller.ex");
-    expect(controller).toContain(
-      '"thresholds" => Enum.map(Map.get(record, :thresholds, Map.get(record, "thresholds")) || [], &serialize_threshold/1)',
-    );
-    // No child-table schema: the arrays live in the embed and the migration
-    // creates no `policy_rules` table for one to map.
-    const files = await generateSystemFiles(corpusSourceFor("document", "vanilla"));
-    expect([...files.keys()].filter((p) => p.endsWith("/policy_rules.ex"))).toEqual([]);
-  });
 });

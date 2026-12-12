@@ -4229,23 +4229,6 @@ system S {
   resource st { for: C, kind: state, use: pg }
   deployable api { platform: node contexts: [C] dataSources: [st] serves: A port: 8080 }
 }`,
-  // A sent record a workflow create catches.
-  "loom.route-send-workflow-unsupported": `
-system S {
-  subdomain M { context C {
-    aggregate P with crudish { name: string }
-    repository Ps for P
-    command Rename { id: P id  name: string }
-    workflow Renaming { create(cmd: Rename) { let p = Ps.get(cmd.id) } }
-
-  } }
-  api A from M {
-    route POST "/ps/{id}/rename" send C.Rename
-  }
-  storage pg { type: postgres }
-  resource st { for: C, kind: state, use: pg }
-  deployable api { platform: node contexts: [C] dataSources: [st] serves: A port: 8080 }
-}`,
   // A cross-aggregate invariant that reads through a repository.  It validated
   // clean and emitted `Technicians.get(...)` into the per-instance floor —
   // TS2304 on hono, the same unresolvable symbol on .NET/java, and on elixir the
@@ -6139,10 +6122,6 @@ system S {
     }`),
   // A workflow `send` / `step` (D-WORKFLOW-STEPS).  Each fixture is the
   // `sendModel` system with one defect in the create body or the topology.
-  "loom.workflow-send-create-unsupported": sendModel(`send StartChild { qty: 1 }`).replace(
-    "commandHandler ReleaseHandler(cmd: Release) { }",
-    "commandHandler ReleaseHandler(cmd: Release) { }\n      command StartChild { qty: int }\n      workflow Child { create(c: StartChild) { } }",
-  ),
   "loom.workflow-send-handler": sendModel(`step a { send Audit { qty: 1 } } final`),
   "loom.workflow-send-outbox-unsupported": sendModel(`send Billing.Charge { amount: 1 }`, true),
   "loom.workflow-send-placement": sendModel(`send Release { qty: 1 }`).replace(

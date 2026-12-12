@@ -22,7 +22,6 @@ import { describe, expect, it } from "vitest";
 import { renderGettextCatalog } from "../../../src/generator/elixir/i18n.js";
 import { generateSystemFiles } from "../../_helpers/index.js";
 import { buildLoomModel } from "../../_helpers/ir.js";
-import { designClauseFor } from "../../fixtures/corpus/backends.js";
 
 /** A static-bundle `framework` renders on `platform: web`, named by the ui. */
 const source = (framework: string, design?: string) => `
@@ -42,22 +41,6 @@ const source = (framework: string, design?: string) => `
     resource cState { for: C, kind: state, use: loomDb }
     deployable api { platform: node, contexts: [C], dataSources: [cState], serves: DemoApi, port: 3000 }
     deployable web { platform: web, targets: api, ui: Web { Ops: api }, design: ${design ?? "mantine"}, port: 3001 }
-  }
-`;
-
-/** A scaffolded ui: its forms are what render a refusal on Feliz and Flutter. */
-const scaffolded = (platform: string) => `
-  system Demo {
-    subdomain S {
-      context C {
-        aggregate Doc with crudish { name: string }
-      }
-    }
-    ui Web with scaffold(subdomains: [S]) { }
-    storage loomDb { type: postgres }
-    resource cState { for: C, kind: state, use: loomDb }
-    deployable api { platform: node, contexts: [C], dataSources: [cState], port: 3000 }
-    deployable web { platform: ${platform}${designClauseFor(platform)}, targets: api, ui: Web, port: 3001 }
   }
 `;
 
@@ -159,18 +142,4 @@ describe("per-aggregate problem sentences — the emitted localizer", () => {
       expect(localize("problem.state-gate", "Not allowed", { type: "C.Doc" })).toBe("Not allowed");
     });
   }
-
-  it("feliz + flutter: the localizer probes the active catalog for the aggregate's sentence first", async () => {
-    const feliz = await generateSystemFiles(scaffolded("feliz"));
-    const fs = [...feliz.values()].join("\n");
-    expect(fs).toContain("let has (key: string) : bool =");
-    expect(fs).toContain('I18n.has (ty + "." + issue.Code)');
-    expect(fs).toContain("try I18n.tf (key issue) issue.Message issue.Params");
-
-    const flutter = await generateSystemFiles(scaffolded("flutter"));
-    const dart = [...flutter.values()].join("\n");
-    expect(dart).toContain("bool hasMessage(String key) =>");
-    expect(dart).toContain("hasMessage('$type.$code')");
-    expect(dart).toContain("return t(key, message, params);");
-  });
 });

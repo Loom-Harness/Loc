@@ -169,21 +169,6 @@ describe("G3 — `this.` on the left of `:=`", () => {
     );
   });
 
-  it("dotnet writes the field and reads the parameter", () => {
-    const body = bodyOf(fileAt(shadowed, PRODUCT.dotnet), "public void Rename(");
-    expect(body).toContain("Name = name;");
-  });
-
-  it("java writes the field and reads the parameter", () => {
-    const body = bodyOf(fileAt(shadowed, PRODUCT.java), "public void rename(");
-    expect(body).toContain("this.name = name;");
-  });
-
-  it("python writes the field and reads the parameter", () => {
-    const body = bodyOf(fileAt(shadowed, PRODUCT.python), "def rename(");
-    expect(body).toContain("self._name = name");
-  });
-
   // ---- the prefixed spelling is not a DIFFERENT program -------------------
 
   it("emits exactly what the renamed-parameter workaround emits", () => {

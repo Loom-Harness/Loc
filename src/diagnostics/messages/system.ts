@@ -299,13 +299,6 @@ export const messages = {
     `route '${p.label}' sends '${p.record}', but no ${p.kind === "query" ? "queryHandler" : "commandHandler"} takes '${p.record}' as its only parameter. Declare its one handler.`,
   "loom.route-send-handler#several": (p: { label: unknown; record: unknown; handlers: unknown }) =>
     `route '${p.label}' sends '${p.record}', which '${p.handlers}' all catch. A record has exactly one handler.`,
-  "loom.route-send-workflow-unsupported": (p: {
-    label: unknown;
-    record: unknown;
-    workflow: unknown;
-    path: unknown;
-  }) =>
-    `route '${p.label}' sends '${p.record}', which workflow '${p.workflow}' starts on; a route reaches a workflow \`create\` only as \`POST "${p.path}"\` sending its start record (the implicit \`Start<W>\`, or the declared command record of \`create(c: Record)\`), which the workflow's command route answers. Route it there, or catch '${p.record}' in a commandHandler.`,
   "loom.route-handler-unresolved#api-route-targets-context": (p: {
     name: unknown;
     label: unknown;

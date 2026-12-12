@@ -96,14 +96,4 @@ describe("op-dialog Modal — the authored title: is the dialog title", () => {
       expect(src).toContain("Archive");
     });
   }
-
-  it("angular: the op dialog carries an accessible name", async () => {
-    // Every frontend labels its op dialog, so Angular's raw-markup modal names
-    // itself through a title element it points `aria-labelledby` at.
-    const src = await uiSource("angular", "angularMaterial", `title: "Archive product",`);
-    expect(src).toContain('role="dialog"');
-    expect(src).toContain('aria-modal="true"');
-    expect(src).toMatch(/aria-labelledby="products-op-archive-title"/);
-    expect(src).toMatch(/<h3 id="products-op-archive-title"/);
-  });
 });

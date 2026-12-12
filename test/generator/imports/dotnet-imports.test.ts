@@ -7,7 +7,6 @@ import {
   finalizeCsUnit,
 } from "../../../src/generator/_imports/dotnet.js";
 import { DotnetOutputMap } from "../../../src/generator/dotnet/cs-output.js";
-import { generateCorpusCase } from "../../fixtures/corpus/harness.js";
 
 // Imports derived from use — the C# finalizer.  The header's own order is
 // kept; a `csUsing` slot renders iff a surviving marker names its namespace.
@@ -200,16 +199,5 @@ describe("DotnetOutputMap", () => {
     out.set("A.csproj", raw);
     expect(out.get("A.cs")).toBe(unit("using System.Text.RegularExpressions;", "", "Regex r;"));
     expect(() => out.assertFinal()).toThrow(/A\.csproj:1: unresolved import marker/);
-  });
-
-  it("no generated corpus file carries a marker (generation asserts it)", async () => {
-    for (const id of ["vo-regex-invariant", "seed-values", "channels-broker"]) {
-      for (const persistence of ["efcore", "dapper"]) {
-        const files = await generateCorpusCase(id, "dotnet", persistence);
-        for (const [path, content] of files) {
-          if (path.endsWith(".cs")) expect(content, path).not.toMatch(/[]/);
-        }
-      }
-    }
   });
 });

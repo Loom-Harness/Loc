@@ -38,8 +38,10 @@ import {
   isScaffoldedQueryRead,
   readsQueryProjection,
 } from "../../plan/query-projection-reads.js";
-import { resolveRoute } from "../../plan/route-handler.js";
+import { resolveRoute, routeContext, routedStart } from "../../plan/route-handler.js";
 import { readsAfterDelete } from "../../plan/workflow-own-reads.js";
+import { workflowStartFor } from "../../plan/workflow-start.js";
+import { sendsIn } from "../../plan/workflow-steps.js";
 import type { BoundedContextIR, DeployableIR, SystemIR, UiIR } from "../../types/loom-ir.js";
 import { bytesType } from "../../util/bytes-type.js";
 import { entryResult } from "../../util/entry-result.js";
@@ -92,6 +94,49 @@ export const POST_FREEZE_ROWS: Readonly<Record<PostFreezeConstruct, PostFreezeRo
           what: `${p.kind} '${ctx.name}.${p.name}'`,
           source: `${ctx.name}/${p.kind}/${p.name}`,
         })),
+  },
+  "send:workflowStart@workflow": {
+    label: "a `send` that starts a workflow (a record a workflow `create` catches)",
+    backend: (ctx, sys) => {
+      const contexts = sys.subdomains.flatMap((sd) => sd.contexts);
+      const uses: ConstructUse[] = [];
+      for (const wf of ctx.workflows) {
+        const bodies = [
+          ...wf.creates.map((c) => c.statements),
+          ...wf.subscriptions.map((o) => o.statements),
+        ];
+        for (const send of bodies.flatMap((b) => sendsIn(b))) {
+          const target = contexts.find((c) => c.name === send.context);
+          const start = target && workflowStartFor(target, send.record);
+          if (!start) continue;
+          uses.push({
+            what: `workflow '${ctx.name}.${wf.name}' (\`send ${send.record}\` starts '${start.workflow.name}')`,
+            source: `${ctx.name}/${wf.name}`,
+            origin: wf.origin,
+          });
+        }
+      }
+      return uses;
+    },
+  },
+  "route:workflowStart@api": {
+    label: "a `send` route that starts a workflow (a record a workflow `create` catches)",
+    backend: (ctx, sys, d) =>
+      sys.apis
+        .filter((api) => d.serves.includes(api.name))
+        .flatMap((api) =>
+          api.routes.flatMap((route) => {
+            const start = routeContext(route) === ctx.name ? routedStart(route, ctx) : undefined;
+            return start
+              ? [
+                  {
+                    what: `route '${route.method} ${route.path}' of api '${api.name}' (starts '${start.workflow.name}')`,
+                    source: `${sys.name}/${api.name}`,
+                  },
+                ]
+              : [];
+          }),
+        ),
   },
   "effect:signOut@action": {
     label: "the `signOut()` effect",

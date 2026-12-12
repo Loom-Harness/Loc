@@ -21,7 +21,6 @@ export const anchors: Readonly<Record<string, string>> = {
     "../resources.md#a-reactor-that-asks-resumes-forward-after-a-crash",
   "loom.workflow-step-cross-storage": "13-workflows.md#send-and-step",
   "loom.workflow-send-outbox-unsupported": "13-workflows.md#send-and-step",
-  "loom.workflow-send-create-unsupported": "13-workflows.md#send-and-step",
   "loom.workflow-inline-repository-call": "13-workflows.md#body-vocabulary",
   "loom.workflow-return-no-caller": "13-workflows.md#returning-a-result",
   "loom.workflow-return-not-last": "13-workflows.md#returning-a-result",
