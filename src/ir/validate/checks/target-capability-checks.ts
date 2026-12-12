@@ -33,6 +33,10 @@ import {
   UI_CONSTRUCTS,
   uiCapability,
 } from "../../../util/target-capabilities.js";
+import {
+  JAVA_LIBRARY_TYPE_NAMES,
+  PYTHON_WIRE_MODEL_SUFFIX,
+} from "../../../util/unspellable-type-names.js";
 import { maskLaunderingEvents } from "../../enrich/mask-taint.js";
 import { isTenantScopedStream } from "../../enrich/stream-tenancy.js";
 import { cacheStoragesOf } from "../../plan/cache.js";
@@ -272,6 +276,16 @@ const NON_EVENT_STATEMENTS: Partial<Record<StmtIR["kind"], string>> = {
   expression: "an expression statement",
   return: "a `return`",
 };
+
+/** Value objects `X` whose `X` + the wire suffix is also a value object or
+ *  enum of the context. */
+function pythonWireModelClashes(ctx: BoundedContextIR) {
+  const byName = new Map([...ctx.valueObjects, ...ctx.enums].map((t) => [t.name, t]));
+  return ctx.valueObjects.flatMap((vo) => {
+    const clash = byName.get(`${vo.name}${PYTHON_WIRE_MODEL_SUFFIX}`);
+    return clash ? [{ vo: vo.name, clash: clash.name, origin: clash.origin }] : [];
+  });
+}
 
 /** Where each backend construct is used, per hosted context. */
 export const BACKEND_DETECTORS: Readonly<Record<BackendConstruct, BackendDetector>> = {
@@ -556,6 +570,22 @@ export const BACKEND_DETECTORS: Readonly<Record<BackendConstruct, BackendDetecto
           ]
         : [];
     }),
+  "names:python-wire-model@valueobject": (ctx) =>
+    pythonWireModelClashes(ctx).map(({ vo, clash, origin }) => ({
+      what: `'${clash}' is the wire model of value object '${vo}'`,
+      source: `${ctx.name}/${clash}`,
+      origin,
+    })),
+  "names:java-library-type@aggregate": (ctx) =>
+    ctx.aggregates.flatMap((agg) =>
+      [agg, ...agg.parts]
+        .filter((t) => JAVA_LIBRARY_TYPE_NAMES.includes(t.name))
+        .map((t) => ({
+          what: `${t === agg ? "aggregate" : "entity"} '${t.name}'`,
+          source: `${ctx.name}/${agg.name}`,
+          origin: agg.origin,
+        })),
+    ),
   "stmt:non-event@event-sourced-command": (ctx) =>
     ctx.aggregates.filter(aggregateIsEventSourced).flatMap((agg) => {
       const commands = [
@@ -897,6 +927,28 @@ function refuse(
       refused(
         diags,
         diagMessage("loom.target-unsupported#save-precondition-unrendered", {
+          what: use.what,
+          dName,
+          target: t,
+        }),
+        use,
+      );
+      return;
+    case "python-wire-model-name":
+      refused(
+        diags,
+        diagMessage("loom.target-unsupported#python-wire-model-name", {
+          what: use.what,
+          dName,
+          target: t,
+        }),
+        use,
+      );
+      return;
+    case "java-library-type-name":
+      refused(
+        diags,
+        diagMessage("loom.target-unsupported#java-library-type-name", {
           what: use.what,
           dName,
           target: t,

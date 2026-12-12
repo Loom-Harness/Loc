@@ -176,6 +176,18 @@ export const messages = {
     target: unknown;
   }) =>
     `${p.what}: deployable '${p.dName}' (backend '${p.target}') renders an event-sourced command as its guards, its \`let\`s and the events it appends, so a call, a bare expression or a returned value would be dropped. Emit the events the command means instead, or host the context on a backend that renders the statement.`,
+  "loom.target-unsupported#python-wire-model-name": (p: {
+    what: unknown;
+    dName: unknown;
+    target: unknown;
+  }) =>
+    `${p.what}: deployable '${p.dName}' (backend '${p.target}') sends a value object as the wire model named after it plus \`Model\`, so both would be one class in the schemas module and no import alias can tell them apart. Rename one of the two, or host the context on a backend that renders it.`,
+  "loom.target-unsupported#java-library-type-name": (p: {
+    what: unknown;
+    dName: unknown;
+    target: unknown;
+  }) =>
+    `${p.what}: deployable '${p.dName}' (backend '${p.target}') imports the library type of that name into the units that also import the type, and Java binds one simple name per unit. Rename the type, or host the context on a backend that renders it.`,
   "loom.target-unsupported#tenant-owned-event-sourced": (p: {
     what: unknown;
     dName: unknown;
