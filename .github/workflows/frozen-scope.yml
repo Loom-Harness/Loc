@@ -1,0 +1,38 @@
+name: Frozen scope
+
+# Reusable: decides whether a frozen-target leg runs.  Each frozen workflow
+# calls this as its first job and `needs:` it; the decision lives in
+# scripts/frozen-scope.mjs (docs/ci-gating.md -> "Frozen-target legs").
+# Runs: schedule / dispatch; a PR touching the frozen-output lock or carrying
+# `run-frozen`.  Never: merge_group.
+
+on:
+  workflow_call:
+    outputs:
+      run:
+        description: "'true' when the calling workflow's frozen legs run"
+        value: ${{ jobs.scope.outputs.run }}
+
+permissions:
+  contents: read
+  pull-requests: read
+
+jobs:
+  scope:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      run: ${{ steps.decide.outputs.run }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          sparse-checkout: scripts/frozen-scope.mjs
+          sparse-checkout-cone-mode: false
+      - id: decide
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EVENT: ${{ github.event_name }}
+          REPO: ${{ github.repository }}
+          PR: ${{ github.event.pull_request.number }}
+          LABELS: ${{ join(github.event.pull_request.labels.*.name, ',') }}
+        run: node scripts/frozen-scope.mjs

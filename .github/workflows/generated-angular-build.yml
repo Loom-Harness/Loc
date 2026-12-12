@@ -35,38 +35,9 @@ name: Generated Angular build
 
 on:
   pull_request:
-    types: [opened, synchronize, reopened, ready_for_review]
+    types: [opened, synchronize, reopened, ready_for_review, labeled]
     branches: [main]
-    paths:
-      - 'src/**'
-      - 'designs/angularMaterial/**'
-      - 'api/**'
-      - 'docker/**'
-      - 'angular/**'
-      - 'stacks/ng1/**'
-      - 'test/e2e/generated-angular-build.test.ts'
-      - 'test/e2e/support/npm-install.ts'
-      - 'test/e2e/support/parallel.ts'
-      - 'package.json'
-      - 'package-lock.json'
-      - 'langium-config.json'
-      - '.github/workflows/generated-angular-build.yml'
-      # A change confined to a non-Angular backend cannot alter the Angular
-      # bundle — skip this gate per-PR when only that code changed.  The
-      # push:main trigger above keeps the broad `src/**` net post-merge.
-      - '!src/generator/java/**'
-      - '!src/generator/dotnet/**'
-      - '!src/generator/python/**'
-      - '!src/generator/elixir/**'
-      - '!src/platform/java.ts'
-      - '!src/platform/dotnet.ts'
-      - '!src/platform/dotnet/**'
-      - '!src/platform/python.ts'
-      - '!src/platform/elixir.ts'
-      - '!src/platform/hono/**'
-      - '!src/platform/hono.ts'
   workflow_dispatch:
-  merge_group:
   # The full case × pack sweep runs nightly on main; PRs and the merge queue
   # run the slice (see the header).
   schedule:
@@ -77,11 +48,21 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  # Frozen-target leg: runs when the frozen-output lock changes, on the `run-frozen`
+  # label, nightly and on dispatch -- never in the merge queue.  The decision is
+  # scripts/frozen-scope.mjs; docs/ci-gating.md -> "Frozen-target legs".
+  frozen-scope:
+    if: github.event_name != 'pull_request' || github.event.pull_request.draft == false
+    permissions:
+      contents: read
+      pull-requests: read
+    uses: ./.github/workflows/frozen-scope.yml
   build:
     # Draft PRs run only the fast lane (test.yml, langium-generated, workflow-lint,
     # pr-gate); this and the rest of the fan-out fire when the PR is marked ready
     # for review -- see docs/ci-gating.md, "Draft PRs and the runner queue".
-    if: github.event_name != 'pull_request' || github.event.pull_request.draft == false
+    needs: frozen-scope
+    if: needs.frozen-scope.outputs.run == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 40
     name: angular build (selected cases × packs)
