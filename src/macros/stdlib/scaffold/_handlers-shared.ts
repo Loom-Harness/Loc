@@ -39,6 +39,7 @@ import {
   isCommandHandler,
   isCreate,
   isDestroy,
+  isEnumDecl,
   isOperation,
   isPayloadDecl,
   isProjection,
@@ -51,7 +52,10 @@ import {
 } from "../../../language/generated/ast.js";
 import { originOf } from "../../../language/macro-origin.js";
 import { gatesReadRepository, hasPermissionQuery } from "../../../language/op-gate-params.js";
-import { astProjectionReadShape } from "../../../language/typing/projection-shape.js";
+import {
+  astProjectionReadShape,
+  astProjectionWireShape,
+} from "../../../language/typing/projection-shape.js";
 import { aggregateServesHistory } from "../../../util/audit-ast.js";
 import { plural, snake, upperFirst } from "../../../util/naming.js";
 import { routeSegmentFor } from "../../../util/storage-names.js";
@@ -372,14 +376,16 @@ export const CAN_RESULT = "CanResult";
  *  a `when` guard whose gates read no parameter (`hasPermissionQuery`, the AST
  *  twin of the IR's `isPermissionQueryOp`).  An op whose gate reads a param has
  *  no answer before its arguments exist, so its button stays enabled and the
- *  submit answers 403/409. */
+ *  submit answers 403/409.  An op whose gate holds an `exists` is left to the
+ *  derived `can_<op>` probe: a handler body cannot call it
+ *  (`loom.exists-outside-query`). */
 export function permissionQueryTargets(
   ctx: BoundedContext,
 ): readonly { readonly agg: Aggregate; readonly repo: Repository; readonly op: Operation }[] {
   return partitionAggregates(ctx).served.flatMap(({ agg, repo }) =>
     (agg.members ?? [])
       .filter(isOperation)
-      .filter(hasPermissionQuery)
+      .filter((op) => hasPermissionQuery(op) && !gatesReadRepository(op))
       .map((op) => ({ agg, repo, op })),
   );
 }
@@ -635,8 +641,7 @@ export function projectionReadTargets(
 }
 
 /** Every query-time projection of the context a body can read: unkeyed, with
- *  parameters of a kind the query string carries as it is (`string`, `int`,
- *  `long`, `bool`, `X id`).  A projection answering rows is read with
+ *  parameters of a kind the query string carries as one scalar (`isQueryStringParam`).  A projection answering rows is read with
  *  `P.all()` by `List<P>`, one answering a single aggregate row with `P.get()`
  *  by `Get<P>`; a parameterised one takes its parameters from a
  *  `<Handler>Query` record.  Both are routed at the derived path
@@ -653,11 +658,12 @@ export function queryProjectionReadTargets(ctx: BoundedContext): readonly {
     handler: string;
     params: readonly Parameter[];
   }[] = [];
+  const enums = new Set((ctx.members ?? []).filter(isEnumDecl).map((e) => e.name));
   for (const projection of (ctx.members ?? []).filter(isProjection)) {
     const shape = astProjectionReadShape(projection);
-    if (shape === undefined) continue;
+    if (shape === undefined || shape !== astProjectionWireShape(projection)) continue;
     const params = projection.params ?? [];
-    if (!params.every((p) => p.type && isQueryStringParam(p.type))) continue;
+    if (!params.every((p) => p.type && isQueryStringParam(p.type, enums))) continue;
     out.push({
       projection,
       shape,
@@ -671,14 +677,33 @@ export function queryProjectionReadTargets(ctx: BoundedContext): readonly {
   return out;
 }
 
-/** A parameter type the query string carries as it is. */
-function isQueryStringParam(t: TypeRef): boolean {
-  if (t.array || t.optional || (t.alternatives ?? []).length > 0 || (t.ctors ?? []).length > 0)
-    return false;
+/** The primitives a query-string value carries as one scalar, the set the
+ *  derived projection route checks (`queryParamCheck`). */
+const QUERY_STRING_PRIMITIVES = [
+  "string",
+  "int",
+  "long",
+  "bool",
+  "decimal",
+  "money",
+  "date",
+  "datetime",
+  "guid",
+];
+
+/** A parameter type the query string carries as one scalar: a primitive of
+ *  `QUERY_STRING_PRIMITIVES`, an `X id`, or an enum of the context, optionally
+ *  `T?`.  An array or value-object parameter has no query-string spelling. */
+function isQueryStringParam(t: TypeRef, enums: ReadonlySet<string>): boolean {
+  if (t.array || (t.alternatives ?? []).length > 0 || (t.ctors ?? []).length > 0) return false;
   if (t.base.$type === "IdType") return true;
+  if (t.base.$type === "NamedType") {
+    const target = (t.base as { target?: { $refText: string } }).target;
+    return target !== undefined && enums.has(target.$refText);
+  }
   return (
     t.base.$type === "PrimitiveType" &&
-    ["string", "int", "long", "bool"].includes((t.base as { name: string }).name)
+    QUERY_STRING_PRIMITIVES.includes((t.base as { name: string }).name)
   );
 }
 

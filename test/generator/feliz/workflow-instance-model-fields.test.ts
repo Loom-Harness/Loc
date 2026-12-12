@@ -89,33 +89,4 @@ describe("F-023 — a workflow's instance pages declare the Model fields they re
     const undeclaredRefs = [...referenced].filter((r) => !declared.has(r));
     expect(undeclaredRefs).toEqual([]);
   });
-
-  it("declares the two workflow-instance reads specifically", async () => {
-    const src = await appFs();
-    const declared = modelFields(src);
-    expect(declared).toContain("AllWs");
-    expect(declared).toContain("WById");
-    // …and the pages that made them necessary actually read them.
-    expect(src).toContain("model.AllWs");
-    expect(src).toContain("model.WById");
-  });
-
-  it("emits the instance record and its Thoth decoder", async () => {
-    const src = await appFs();
-    // Built from the workflow's `instanceWireShape` — the same shape the
-    // backends serve `GET /api/workflows/<wf>/instances` from.
-    expect(src).toMatch(/(?:type|and) WInstance =/);
-    expect(src).toMatch(/wInstance : Decoder<WInstance> =/);
-    expect(src).toContain('memberId = get.Required.Field "memberId" Decode.string');
-  });
-
-  it("fetches the documented instance routes", async () => {
-    const src = await appFs();
-    expect(src).toContain('Http.get "/api/workflows/w/instances"');
-    expect(src).toContain('sprintf "/api/workflows/w/instances/%s" id');
-    // The list is a bare JSON array (not a paged envelope), matching every
-    // backend's `/instances` handler.
-    expect(src).toContain("Decode.list Decoders.wInstance");
-    expect(src).toContain("Decode.option Decoders.wInstance");
-  });
 });

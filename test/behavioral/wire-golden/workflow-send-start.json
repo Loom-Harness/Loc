@@ -1,0 +1,284 @@
+{
+  "case": "workflow-send-start",
+  "oracle": "node",
+  "entries": [
+    {
+      "seq": 0,
+      "method": "POST",
+      "path": "/api/accounts",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 1,
+      "method": "POST",
+      "path": "/api/workflows/opener",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 2,
+      "method": "GET",
+      "path": "/api/accounts/{id}",
+      "status": 200,
+      "body": {
+        "bal": 22,
+        "id": "<volatile:key>",
+        "name": "a",
+        "rowVersion": 3
+      }
+    },
+    {
+      "seq": 3,
+      "method": "POST",
+      "path": "/api/workflows/holder",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 4,
+      "method": "GET",
+      "path": "/api/accounts/{id}",
+      "status": 200,
+      "body": {
+        "bal": 26,
+        "id": "<volatile:key>",
+        "name": "a",
+        "rowVersion": 5
+      }
+    },
+    {
+      "seq": 5,
+      "method": "GET",
+      "path": "/api/workflows/hold/instances",
+      "status": 200,
+      "body": [
+        {
+          "acct": "<uuid>"
+        }
+      ]
+    },
+    {
+      "seq": 6,
+      "method": "POST",
+      "path": "/api/workflows/open_then_fail",
+      "status": 422,
+      "body": {
+        "code": "problem.domain-floor",
+        "detail": "Business rule violated",
+        "instance": "/api/workflows/open_then_fail",
+        "status": 422,
+        "title": "Unprocessable Entity",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 7,
+      "method": "GET",
+      "path": "/api/accounts/{id}",
+      "status": 200,
+      "body": {
+        "bal": 26,
+        "id": "<volatile:key>",
+        "name": "a",
+        "rowVersion": 5
+      }
+    },
+    {
+      "seq": 8,
+      "method": "POST",
+      "path": "/api/tabs",
+      "status": 200,
+      "body": 40
+    },
+    {
+      "seq": 9,
+      "method": "GET",
+      "path": "/api/accounts/{id}",
+      "status": 200,
+      "body": {
+        "bal": 30,
+        "id": "<volatile:key>",
+        "name": "a",
+        "rowVersion": 6
+      }
+    },
+    {
+      "seq": 10,
+      "method": "POST",
+      "path": "/api/tabs",
+      "status": 422,
+      "body": {
+        "code": "problem.domain-floor",
+        "detail": "Business rule violated",
+        "instance": "/api/tabs",
+        "status": 422,
+        "title": "Unprocessable Entity",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 11,
+      "method": "GET",
+      "path": "/api/accounts/{id}",
+      "status": 200,
+      "body": {
+        "bal": 30,
+        "id": "<volatile:key>",
+        "name": "a",
+        "rowVersion": 6
+      }
+    },
+    {
+      "seq": 12,
+      "method": "POST",
+      "path": "/api/holds/{id}",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 13,
+      "method": "GET",
+      "path": "/api/accounts/{id}",
+      "status": 200,
+      "body": {
+        "bal": 32,
+        "id": "<volatile:key>",
+        "name": "a",
+        "rowVersion": 7
+      }
+    },
+    {
+      "seq": 14,
+      "method": "POST",
+      "path": "/api/workflows/tab",
+      "status": 200,
+      "body": 10
+    },
+    {
+      "seq": 15,
+      "method": "POST",
+      "path": "/api/workflows/hold",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 16,
+      "method": "GET",
+      "path": "/api/accounts/{id}",
+      "status": 200,
+      "body": {
+        "bal": 34,
+        "id": "<volatile:key>",
+        "name": "a",
+        "rowVersion": 9
+      }
+    },
+    {
+      "seq": 17,
+      "method": "POST",
+      "path": "/api/accounts/{id}/credit",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 18,
+      "method": "POST",
+      "path": "/api/accounts/{id}/update",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 19,
+      "method": "GET",
+      "path": "/api/accounts",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "bal": 35,
+            "id": "<volatile:key>",
+            "name": "a2",
+            "rowVersion": 11
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 1,
+        "totalPages": 1
+      }
+    },
+    {
+      "seq": 20,
+      "method": "DELETE",
+      "path": "/api/accounts/{id}",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 21,
+      "method": "PATCH",
+      "path": "/api/accounts",
+      "status": 405,
+      "body": {
+        "code": "problem.method-not-allowed",
+        "detail": "method PATCH is not supported for /api/accounts",
+        "instance": "/api/accounts",
+        "status": 405,
+        "title": "Method Not Allowed",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 22,
+      "method": "GET",
+      "path": "/__loom_no_such_path",
+      "status": 404,
+      "body": {
+        "code": "problem.no-route",
+        "detail": "no route for GET /__loom_no_such_path",
+        "instance": "/__loom_no_such_path",
+        "status": 404,
+        "title": "Not Found",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 23,
+      "method": "POST",
+      "path": "/api/accounts",
+      "status": 400,
+      "body": {
+        "code": "problem.malformed-body",
+        "detail": "Malformed JSON in request body",
+        "instance": "/api/accounts",
+        "status": 400,
+        "title": "Bad Request",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 24,
+      "method": "POST",
+      "path": "/api/accounts/{id}/credit",
+      "status": 422,
+      "body": {
+        "code": "problem.field-invalid",
+        "detail": "One or more fields are invalid.",
+        "errors": [
+          {
+            "code": "field.missing",
+            "message": "n is required",
+            "pointer": "/n"
+          }
+        ],
+        "instance": "/api/accounts/{id}/credit",
+        "status": 422,
+        "title": "Validation failed",
+        "type": "about:blank"
+      }
+    }
+  ]
+}

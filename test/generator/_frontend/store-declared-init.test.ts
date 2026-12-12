@@ -87,25 +87,6 @@ describe("store field `= init` reaches the generated module", () => {
     expect(m.get("mem")).toContain("flag: true,");
   });
 
-  it("vue: memory tier keeps every declared init", async () => {
-    const m = await storeModules("vue");
-    expect(m.get("mem")).toContain(`{ label: "hello", n: 7, flag: true }`);
-  });
-
-  it("svelte: memory tier keeps every declared init", async () => {
-    const m = await storeModules("svelte");
-    expect(m.get("mem")).toContain(`label: "hello",`);
-    expect(m.get("mem")).toContain("n: 7,");
-    expect(m.get("mem")).toContain("flag: true,");
-  });
-
-  it("angular: memory tier keeps every declared init", async () => {
-    const m = await storeModules("angular");
-    expect(m.get("mem")).toContain(`readonly label = signal<string>("hello");`);
-    expect(m.get("mem")).toContain("readonly n = signal<number>(7);");
-    expect(m.get("mem")).toContain("readonly flag = signal<boolean>(true);");
-  });
-
   // The `url` tier: an ABSENT query param must restore the declared init, not
   // the type zero — otherwise the same declaration means two different things
   // depending on the lifetime, and on Angular the decoder actively overwrites

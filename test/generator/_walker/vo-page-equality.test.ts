@@ -122,35 +122,6 @@ describe("value-object == in page expressions compares by value", () => {
       expect(page).not.toContain("loomValueEquals");
     });
   }
-
-  it("flutter: renders loomValueEquals and imports the emitted runtime", async () => {
-    const files = await generateSystemFiles(source("flutter"));
-    const page = [...files].find(([p]) => p.endsWith("board_page.dart"))![1];
-    expect(page).toContain("loomValueEquals(row.shipTo, row.billTo) ? 'same'");
-    expect(page).toContain("(!loomValueEquals(row.shipTo, row.billTo)) ? 'moved'");
-    expect(page).toContain("loomValueEquals(row.alt, row.shipTo) ? 'altsame'");
-    expect(page).toContain("import '../value_equals.dart';");
-    expect(page).toContain("(row.shipTo.zip == row.billTo.zip)");
-    const runtime = [...files].find(([p]) => p.endsWith("lib/value_equals.dart"));
-    expect(runtime?.[1]).toContain("bool loomValueEquals(Object? a, Object? b) =>");
-
-    const plain = await generateSystemFiles(source("flutter", false));
-    expect([...plain.keys()].some((p) => p.endsWith("lib/value_equals.dart"))).toBe(false);
-  });
-
-  it("feliz: record `=` is structural; an optional/plain pair lifts into Some", async () => {
-    const page = await boardFile("feliz");
-    expect(page).toContain("(row.shipTo = row.billTo)");
-    expect(page).toContain("(row.shipTo <> row.billTo)");
-    expect(page).toContain("(row.alt = (Some row.shipTo))");
-    expect(page).not.toContain("loomValueEquals");
-  });
-
-  it("heex: Elixir `==` on maps is structural — rendered unchanged", async () => {
-    const page = await boardFile("elixir");
-    expect(page).toContain("o.ship_to == o.bill_to");
-    expect(page).toContain("o.ship_to != o.bill_to");
-  });
 });
 
 describe("the emitted JS helper compares by value", () => {

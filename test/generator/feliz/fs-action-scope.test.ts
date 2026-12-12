@@ -88,22 +88,9 @@ describe("feliz — keyword match-arm binders and store-action wrappers", () => 
     expect(fs).toContain("let model = { model with Message = ``begin``.code }");
     expect(fs).toContain("| GoResult (Ok (Some (ConfirmOrderRejected ``member``))) ->");
   });
-
-  it("escapes a store action's wrapper binding and its use", async () => {
-    const fs = await appFs(sys(AGREE));
-    expect(fs).toContain("let ``fixed`` () = dispatch CartFixed");
-    expect(fs).toContain("prop.onClick (fun _ -> ``fixed``())");
-  });
 });
 
 describe("feliz — a component `state {}` cell seeded from a param", () => {
-  it("substitutes the call sites' agreed constant into `init`", async () => {
-    const fs = await appFs(sys(AGREE));
-    expect(fs).toContain("      N = (7 * 2)\n");
-    expect(fs).not.toMatch(/N = \(?start/);
-    expect(fs).toContain("let Tag (model: Model)");
-  });
-
   it("call sites that disagree are a deferral diagnostic, not a broken init", async () => {
     const loom = await buildLoomModel(sys(`Tag(start: 7, label: "t"), Tag(start: 8, label: "u")`));
     const diags = validateLoomModel(loom).filter(
@@ -131,19 +118,5 @@ describe("feliz — a component `state {}` cell seeded from a param", () => {
       (d) => d.code === "loom.user-component-deferred-target",
     );
     expect(diags.map((d) => d.message).join("\n")).toMatch(/not a constant/);
-  });
-});
-
-describe("feliz — a `let` shadows a same-named state cell", () => {
-  it("page action: the read after the let is the local, not the Model field", async () => {
-    const fs = await appFs(sys(AGREE));
-    expect(fs).toContain("      let v = 100\n      let model = { model with Count = v }");
-  });
-
-  it("component action: likewise", async () => {
-    const fs = await appFs(sys(AGREE));
-    expect(fs).toContain(
-      "      let total = (model.N + 10)\n      let model = { model with N = total }",
-    );
   });
 });

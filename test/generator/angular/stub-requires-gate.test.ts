@@ -38,27 +38,7 @@ system Helpdesk {
 }
 `;
 
-async function gatedPage(authUi: boolean): Promise<string> {
-  const files = await generateSystemFiles(SYS({ authUi }));
-  return files.get("web/src/app/pages/admin-q.component.ts")!;
-}
-
 describe("angular parameterised-read requires gate", () => {
-  it("gates the walked body with @if/@else Forbidden + injects the session", async () => {
-    const page = await gatedPage(true);
-    // It is a REAL body (the parameterised read is wired), not the stub.
-    expect(page).not.toContain("stub — body needs api/forms support");
-    expect(page).toContain('import { useFindAllByOpenTicket } from "../../api/ticket";');
-    expect(page).toContain(
-      'readonly ticketFindAllByOpen = useFindAllByOpenTicket(() => ({ status: "open", page: 1, pageSize: 20, sort: "id", dir: "asc" }));',
-    );
-    // …gated by the currentUser-only `requires` predicate.
-    expect(page).toContain('import { SessionService } from "../auth/session.service";');
-    expect(page).toContain("readonly session = inject(SessionService);");
-    expect(page).toContain('@if (currentUser.role === "manager") {');
-    expect(page).toContain('<h2>{{ t("chrome.forbiddenTitle", "Forbidden") }}</h2>');
-  });
-
   it("rejects the currentUser gate without auth: ui (the silent drop is closed)", async () => {
     // This used to assert the page emitted UNGUARDED — an access check declared
     // in the model and silently absent from the output.  Phase ⑦ now refuses

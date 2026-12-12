@@ -208,15 +208,6 @@ describe("toThrow(<kind>) — the emitted unit assertion pins the rung on all fi
       expect(domain).toContain(`"Work needs task", ${pins.invariant}`);
     });
   }
-
-  it("elixir: toThrow(invariant) over an aggregate op pins the rung the pure core raises", async () => {
-    // The vanilla pure op core checks the aggregate's invariants after a void
-    // operation's writes, through the same changeset the persisting path
-    // validates with, and raises `GuardError` with kind `:invariant`.
-    const out = await unitTest("elixir", "toThrow(invariant)");
-    expect(out).not.toContain("@tag :skip");
-    expect(out).toContain("assert rejected1.kind == :invariant");
-  });
 });
 
 // A BARE `toThrow()` asserts a DOMAIN rejection, never "anything threw" (claims

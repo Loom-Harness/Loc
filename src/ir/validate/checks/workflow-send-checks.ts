@@ -39,8 +39,9 @@
 // ---------------------------------------------------------------------------
 
 import { diagMessage } from "../../../diagnostics/messages.js";
-import { handlersOf } from "../../plan/command-bus.js";
+import { handlersOf, sentRecord } from "../../plan/command-bus.js";
 import { changesBetweenSteps, reactionRun, reactionRunGaps } from "../../plan/workflow-run.js";
+import { startAnswer, workflowStartOf } from "../../plan/workflow-start.js";
 import {
   type SendIR,
   sendDelivery,
@@ -49,6 +50,7 @@ import {
   stepsNeedingCompensation,
   workflowSteps,
 } from "../../plan/workflow-steps.js";
+import { pagedReturn } from "../../stdlib/generics.js";
 import type {
   BoundedContextIR,
   EnrichedLoomModel,
@@ -249,9 +251,8 @@ function checkSend(
   const site = { severity: "error" as const, source: where, origin: send.origin };
   const record$ = send.record;
   const target = ctxByName.get(send.context);
-  const record = target?.payloads.find(
-    (p) => p.name === send.record && (p.kind === "command" || p.kind === "query"),
-  );
+  // A declared record, else a positional create's implicit `Start<W>`.
+  const record = target && sentRecord(target, send.record);
   if (!target || !record) {
     diags.push({
       ...site,
@@ -318,10 +319,40 @@ function checkSend(
     });
     return;
   }
+  const only = handlers[0]!;
+  // Ruling 583: a paged query answers a page to a caller that asks for the
+  // next one; a workflow never pages, so the record is never sendable.
+  if (only.returnType && pagedReturn(only.returnType)) {
+    diags.push({
+      ...site,
+      code: "loom.workflow-send-handler",
+      message: diagMessage("loom.workflow-send-handler#paged", {
+        owner,
+        record: record$,
+        handler: only.handler.name,
+      }),
+    });
+    return;
+  }
   const result = send.result;
   if (!result) return;
-  const only = handlers[0]!;
-  const declaresResult = only.handler.form === "workflow-create" || only.returnType !== undefined;
+  // A record a workflow `create` catches starts that workflow (ruling 416),
+  // which answers the create's result, else the started instance's id.
+  const start = workflowStartOf(target, only);
+  const declaresResult = start ? startAnswer(start).kind !== "none" : only.returnType !== undefined;
+  if (start && !declaresResult) {
+    diags.push({
+      ...site,
+      code: "loom.workflow-send-handler",
+      message: diagMessage("loom.workflow-send-handler#start-no-result", {
+        owner,
+        record: record$,
+        name: result.name,
+        workflow: start.workflow.name,
+      }),
+    });
+    return;
+  }
   if (!declaresResult || result.type.kind === "none") {
     diags.push({
       ...site,

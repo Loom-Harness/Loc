@@ -6,8 +6,8 @@
 // field values lower against the record's declared field types.  A
 // `let r = send …` binds the result of the record's handler: a command / query
 // handler's declared return type, or for a command a workflow `create` catches,
-// that `create`'s declared result, else the started instance's id (`<Workflow>
-// id`).  Which handler catches the record is the command bus's decision
+// that `create`'s declared result, else the started instance's id (the
+// workflow's correlation field, `startAnswer` in `src/ir/plan/workflow-start.ts`).  Which handler catches the record is the command bus's decision
 // (`handlersOf`, `src/ir/plan/command-bus.ts`); a record with none or several
 // is refused there (`loom.workflow-send-handler`), so the result is typed only
 // when exactly one declaration catches it.
@@ -21,9 +21,12 @@ import type {
 import {
   isCommandHandler,
   isPayloadDecl,
+  isProperty,
   isQueryHandler,
   isWorkflow,
+  type Workflow,
 } from "../../language/generated/ast.js";
+import { upperFirst } from "../../util/naming.js";
 import { variantTag } from "../stdlib/unions.js";
 import type { CallResultBindingIR, ExprIR, TypeIR } from "../types/loom-ir.js";
 import { isErrorVariantTag, lowerExpr, lowerExprInContext } from "./lower-expr.js";
@@ -70,15 +73,29 @@ function handlerResultType(stmt: SendRhs, env: Env): TypeIR | undefined {
     if ((isCommandHandler(m) || isQueryHandler(m)) && catches(m.params)) {
       results.push(m.returnType ? lowerType(m.returnType, env) : undefined);
     } else if (isWorkflow(m)) {
+      // A positional primary create catches the implicit `Start<W>` record,
+      // unless the context declares a record of that name.
+      const implicit =
+        record === `Start${upperFirst(m.name)}` && recordDecl(ctx, record) === undefined;
       for (const c of m.members) {
-        if (c.$type !== "WorkflowCreateDecl" || !catches(c.params)) continue;
-        results.push(
-          c.returnType ? lowerType(c.returnType, env) : { kind: "id", targetName: m.name },
-        );
+        if (c.$type !== "WorkflowCreateDecl" || c.correlation) continue;
+        const positional = implicit && !c.name && !catches(c.params);
+        if (!catches(c.params) && !positional) continue;
+        results.push(c.returnType ? lowerType(c.returnType, env) : instanceIdType(m, env));
       }
     }
   }
   return results.length === 1 ? results[0] : undefined;
+}
+
+/** The type of a started instance's id: the workflow's one id-shaped state
+ *  field (its correlation field), undefined for a workflow with none. */
+function instanceIdType(wf: Workflow, env: Env): TypeIR | undefined {
+  const ids = wf.members
+    .filter(isProperty)
+    .map((p) => lowerType(p.type, env))
+    .filter((t) => t.kind === "id");
+  return ids.length === 1 ? ids[0] : undefined;
 }
 
 /** The result a `let r = send …` binds (`binder` is the `let`'s name and its

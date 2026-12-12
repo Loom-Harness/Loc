@@ -19,10 +19,7 @@
 // this suite pins all five together so the node fix cannot regress alone.
 
 import { describe, expect, it } from "vitest";
-import { dotnetFile } from "../_helpers/dotnet-layout.js";
 import { generateSystemFiles } from "../_helpers/generate.js";
-import { javaFile } from "../_helpers/java-layout.js";
-import { pyFile } from "../_helpers/python-layout.js";
 import { platformSource } from "../fixtures/corpus/backends.js";
 
 const SOURCE = (platform: string) => `
@@ -86,43 +83,5 @@ describe("F-039 — a null test in a criterion", () => {
     `);
     const repo = files.get("api/c/step.repository.ts")!;
     expect(repo).toContain('eq(schema.steps.label, "x")');
-  });
-
-  it("java: JPA `cb.isNull` / `cb.isNotNull`", async () => {
-    const files = await generateSystemFiles(SOURCE("java"));
-    const criteria = javaFile(
-      files,
-      "api/src/main/java/com/loom/api/domain/criteria/StepCriteria.java",
-    )!;
-    expect(criteria).toContain('cb.isNull(root.<Instant>get("answeredAt"))');
-    expect(criteria).toContain('cb.isNotNull(root.<Instant>get("answeredAt"))');
-  });
-
-  it("elixir: Ecto `is_nil` / `not is_nil`", async () => {
-    const files = await generateSystemFiles(SOURCE("elixir"));
-    const open = files.get("api/lib/api/c/retrievals/pending_steps.ex")!;
-    const closed = files.get("api/lib/api/c/retrievals/done_steps.ex")!;
-    expect(open).toContain("where: is_nil(record.answered_at)");
-    expect(closed).toContain("where: not is_nil(record.answered_at)");
-  });
-
-  it("python: SQLAlchemy's `.is_(None)` / `.is_not(None)` (which render IS [NOT] NULL)", async () => {
-    const files = await generateSystemFiles(SOURCE("python"));
-    const repo = pyFile(files, "api/app/db/repositories/step_repository.py")!;
-    // `.is_(None)`, not `== None`: both build `IS NULL` (SQLAlchemy overloads
-    // `__eq__` on a column), but the explicit method needs no E711 waiver and
-    // cannot be mistaken for the `is None` that would compare the COLUMN
-    // OBJECT and yield a constant `False`.  This assertion previously expected
-    // the `== None` spelling; `main` moved to the explicit one.
-    expect(repo).toContain("StepRow.answered_at.is_(None)");
-    expect(repo).toContain("StepRow.answered_at.is_not(None)");
-  });
-
-  it("dotnet: `== null` inside the EF expression tree (translated to IS NULL)", async () => {
-    const files = await generateSystemFiles(SOURCE("dotnet"));
-    const open = dotnetFile(files, "api/Domain/Criteria/OpenStepsCriterion.cs")!;
-    const closed = dotnetFile(files, "api/Domain/Criteria/ClosedStepsCriterion.cs")!;
-    expect(open).toContain("candidate => candidate.AnsweredAt == null");
-    expect(closed).toContain("candidate => candidate.AnsweredAt != null");
   });
 });

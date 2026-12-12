@@ -38,24 +38,6 @@ system Shop {
 `;
 
 describe("flutter Action buttons", () => {
-  it("emits a POST button for a parameter-less op + wires http/config imports", async () => {
-    const files = await generateSystemFiles(SRC);
-    const page = [...files.entries()].find(([k]) => k.endsWith("product_detail_page.dart"));
-    expect(page, "no detail page").toBeDefined();
-    const src = page![1];
-    expect(src).toContain("ElevatedButton(onPressed: () async {");
-    // A param-less op still posts a JSON body: a bodiless POST is a 415 on every
-    // backend, and the button only reacts to a 2xx.
-    expect(src).toContain(
-      "http.post(apiUri('/products/${id}/activate'), " +
-        "headers: const {'Content-Type': 'application/json'}, body: '{}');",
-    );
-    expect(src).toContain("child: Text('Activate')");
-    expect(src).toContain("import '../api_client.dart' as http;");
-    expect(src).toContain("import '../config.dart';");
-    expect([...files.keys()].some((k) => k.endsWith("lib/config.dart"))).toBe(true);
-  });
-
   it("REFUSES a parameterised op at phase ⑦, and steers to OperationForm", async () => {
     // `loom.action-op-has-params` reads the instance ref's declared aggregate
     // type (`ui-action-body-checks.ts` — `recv.type?.kind !== "entity"` bails

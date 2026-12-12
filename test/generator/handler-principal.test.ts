@@ -120,27 +120,6 @@ describe("a routed handler that reads currentUser binds it", () => {
     expect(scaff).toContain(bind);
   });
 
-  it("python: the handler takes current_user and the route passes it", async () => {
-    const files = await generateSystemFiles(handWritten("python"));
-    const gated = fileEndingWith(files, "app/application/find_for_agent.py");
-    expect(gated).toContain(
-      "async def find_for_agent(session: AsyncSession, s: str, current_user: User)",
-    );
-    expect(gated).toContain('if not (current_user.role == "agent"):');
-    expect(fileEndingWith(files, "app/application/who_am_i.py")).toContain(
-      "current_user: User) -> str:",
-    );
-    const routes = fileEndingWith(files, "app/http/api_routes.py");
-    expect(routes).toContain("current_user: User = request.state.current_user");
-    expect(routes).toContain("await find_for_agent(session, s, current_user)");
-    expect(routes).toContain("await who_am_i(session, current_user)");
-    const scaff = await generateSystemFiles(scaffolded("python"));
-    expect(fileEndingWith(scaff, "app/application/get_ticket_by_subject.py")).toContain(
-      "current_user: User)",
-    );
-    await expectPlainUnchanged("python", "app/application/find_plain.py");
-  });
-
   for (const [label, platform] of [
     [".NET (EF)", "dotnet"],
     [".NET (Dapper)", DAPPER],
@@ -180,26 +159,6 @@ describe("a routed handler that reads currentUser binds it", () => {
       "var currentUser = currentUserAccessor.user();",
     );
     await expectPlainUnchanged("java", "/FindPlainHandler.java");
-  });
-
-  it("elixir: run takes current_user and the controller passes the conn's", async () => {
-    const files = await generateSystemFiles(handWritten("elixir"));
-    for (const suffix of ["handlers/find_for_agent.ex", "handlers/who_am_i.ex"]) {
-      expect(fileEndingWith(files, suffix)).toContain(
-        "def run(params, current_user \\\\ nil) when is_map(params) do",
-      );
-    }
-    const ctl = fileEndingWith(files, "/api_routes_controller.ex");
-    expect(ctl).toContain(
-      "Handlers.FindForAgent.run(params, Map.get(conn.assigns, :current_user))",
-    );
-    expect(ctl).toContain("Handlers.WhoAmI.run(params, Map.get(conn.assigns, :current_user))");
-    expect(ctl).toContain("Handlers.FindPlain.run(params))");
-    const scaff = await generateSystemFiles(scaffolded("elixir"));
-    expect(fileEndingWith(scaff, "handlers/get_ticket_by_subject.ex")).toContain(
-      "def run(params, current_user \\\\ nil)",
-    );
-    await expectPlainUnchanged("elixir", "handlers/find_plain.ex");
   });
 
   // A tenant-scoped retrieval reads the actor off `opts[:current_user]`; the

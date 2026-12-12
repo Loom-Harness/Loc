@@ -293,13 +293,11 @@ system Acme {
 Under a `tenancy by user.<claim> of <Registry>` declaration the principal is
 exactly its declared `user { … }` claims; the tenancy claim is the caller's
 home org. There is no computed org-path member: the org the request acts in is
-`organizationContext.org`, and `organizationContext.ancestors` is it and the
-orgs above it. In a system that
+`organizationContext.org`. In a system that
 reads the operating scope — every `tenantOwned` floor does — each backend's
-auth middleware also sets server-side members through the `x-org-context`
+auth middleware also sets a server-side member through the `x-org-context`
 switch gate: `currentUser.operatingOrg`, what `organizationContext.org` lowers
-to, and, where a hosted context reads it, `currentUser.operatingAncestors`, what
-`organizationContext.ancestors` lowers to. Neither is on the `/auth/me` wire.
+to. It is not on the `/auth/me` wire.
 The stamp, the tenant floor and the gate live in [tenancy.md](tenancy.md).
 
 ### The system principal — `currentUser.isSystem`
@@ -987,8 +985,7 @@ write = the same, over the write rules
 - **Cross-tenant rules** — `allow crossTenant [read|write] on X as x where …` —
   reach rows outside the floor, still through the caller's reach. Every
   alternative ties the row to the caller's tenancy data: a column compared with
-  the tenancy claim or `organizationContext.org`, a column tested with
-  `organizationContext.ancestors.contains(…)`, or a share record. A role or a
+  the tenancy claim or `organizationContext.org`, or a share record. A role or a
   user id alone never decides cross-tenant reach
   (`loom.policy-cross-tenant-unanchored`).
 - **The cross-tenant rung** — `allow crossTenant on X when <cond>` — shows the
@@ -1035,7 +1032,7 @@ language reference ([§17](language-reference/17-auth.md#row-rules-when-and-own)
 `with shareable` on a `tenantOwned` aggregate shares individual rows beyond their
 org. `shareable` is a marker macro that emits plain Loom beside X
 ([capability vs macro](capabilities.md#relationship-to-macros)) — a `<X>Share` aggregate (grantee by kind: an
-org, an org and every org below it, or one user; a `write` flag; `revoke()`),
+org or one user; a `write` flag; `revoke()`),
 its `<X>Shared` / `<X>Unshared` events, the `<X>GranteeIsMe` / `<X>SharedWithMe`
 policy functions and the row rules that open X to its grantees — and
 `allow share on X [when …]` decides who may create or revoke a share:
@@ -1052,7 +1049,6 @@ WHERE c.tenant_id = $org
    OR EXISTS (SELECT 1 FROM category_shares s
               WHERE s.category = c.id AND s.tenant_id = c.tenant_id AND NOT s.revoked
                 AND ((s.grantee_kind = 'Org' AND s.org::text = $org)
-                  OR (s.grantee_kind = 'Subtree' AND s.org = ANY($ancestors))
                   OR (s.grantee_kind = 'User' AND s.user = $user))
                 AND <CategoryShare's own read scope>)
 ```

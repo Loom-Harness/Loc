@@ -612,11 +612,8 @@ export const SEMANTICS_RULES: readonly SemanticsRule[] = [
       "fixed (java): the union error arm projects `a.member.fields` via setProperty, src/generator/java/emit/api.ts",
       "fixed (dotnet, 2026-07-31): the same arm discarded the variant with `case <Union>_<Tag> _:` and so could project nothing — found only when the dotnet leg was actually run; the rule was briefly recorded as all-five conforming after the java fix alone",
     ],
-    observedBy: ["wire", "emitted-text"],
-    gates: [
-      "test/fixtures/corpus/operation-returns.ddd",
-      "test/generator/dotnet/operation-return-emit.test.ts",
-    ],
+    observedBy: ["wire"],
+    gates: ["test/fixtures/corpus/operation-returns.ddd"],
     tier: "behavioral",
   },
   {
@@ -711,11 +708,10 @@ export const SEMANTICS_RULES: readonly SemanticsRule[] = [
       "fixed (elixir): src/generator/elixir/vanilla/operation-returns-emit.ts tags the success value from StmtIR.return's variantTag/variantShape",
       "aggregate-variant gap confirmed by generating that shape on node and reading the emitted method — no return statement at all",
     ],
-    observedBy: ["wire", "emitted-text"],
+    observedBy: ["wire"],
     gates: [
       "test/fixtures/corpus/operation-returns.ddd",
       "test/fixtures/corpus/op-return-this.ddd",
-      "test/generator/elixir-vanilla/slice5i-returning-op-body.test.ts",
     ],
     tier: "behavioral",
   },
@@ -818,7 +814,6 @@ export const SEMANTICS_RULES: readonly SemanticsRule[] = [
       "test/fixtures/corpus/value-collections.ddd",
       "test/fixtures/corpus/decimal-exact.ddd",
       "test/generator/java/java-decimal-wire.test.ts",
-      "test/generator/elixir/vanilla-vo-decimal-wire.test.ts",
     ],
     tier: "behavioral",
   },
@@ -1293,9 +1288,9 @@ export const SEMANTICS_RULES: readonly SemanticsRule[] = [
     conforms: ["node", "dotnet", "java", "python", "elixir"],
     provenance: [
       "ledger rows `F2-W-03` and `nested-errors-pointer-shape`",
-      "elixir arm fixed in the W1b elixir packet (`collect_changeset_errors/2` + the `field_path` opt on `validate_vo/3`), pinned by test/generator/elixir/nested-error-pointers.test.ts",
+      "elixir arm fixed in the W1b elixir packet (`collect_changeset_errors/2` + the `field_path` opt on `validate_vo/3`)",
       'elixir RUNTIME-PROVEN: a booted Phoenix app answers a `{"sku":{"code":"ab"}}` create with `422 {"errors":[{"pointer":"/sku/code","message":"SKU code needs at least 3 characters"}]}`; with `validate_vo/3` reverted the same request answers `{"pointer":"/sku","message":"is invalid"}` — inner field, rule text and wire code all gone',
-      "java arm closed under M-T9.25 / F1 nested-errors-pointer-shape: `pointerOf` in src/generator/java/emit/api.ts, wired at every `errors[]` call site, pinned by test/generator/java/errors-pointer-rfc6901.test.ts (`lineTotals[0].unitPrice` → `/lineTotals/0/unitPrice`, consecutive indexers, both RFC 6901 escapes, and the raw-concatenation form asserted GONE)",
+      "java arm closed under M-T9.25 / F1 nested-errors-pointer-shape: `pointerOf` in src/generator/java/emit/api.ts, wired at every `errors[]` call site",
       'node `pointerOf(issue.path)` (src/platform/hono/shared/emit.ts, shared emitter), .NET `ValidationProblem.PointerOf` (src/generator/dotnet/emit/api.ts), python `_pointer(tuple(e["loc"]))` (src/generator/python/index.ts) were correct from the start',
     ],
     // STATIC: each arm is asserted against emitted source (plus a transcribed
@@ -1311,8 +1306,6 @@ export const SEMANTICS_RULES: readonly SemanticsRule[] = [
       "test/fixtures/corpus/validation-messages.ddd",
       "test/fixtures/corpus/vo-date-invariant.ddd",
       "test/fixtures/corpus/wire-ingress.ddd",
-      "test/generator/elixir/nested-error-pointers.test.ts",
-      "test/generator/java/errors-pointer-rfc6901.test.ts",
       "test/conformance/nested-payload-pointer.test.ts",
     ],
     tier: "static",
@@ -1689,7 +1682,6 @@ export const SEMANTICS_RULES: readonly SemanticsRule[] = [
     observedBy: ["wire", "emitted-text"],
     gates: [
       "test/fixtures/corpus/concurrency-conflict.ddd",
-      "test/generator/dotnet/dotnet-concurrency-conflict.test.ts",
       "test/system/e2e-call-options.test.ts",
     ],
     tier: "behavioral",
@@ -1835,7 +1827,6 @@ export const SEMANTICS_RULES: readonly SemanticsRule[] = [
     gates: [
       "test/fixtures/corpus/field-mask.ddd",
       "test/fixtures/corpus/audit-history.ddd",
-      "test/generator/java/audited-operation.test.ts",
       "test/generator/elixir/vanilla-audit.test.ts",
     ],
     tier: "behavioral",

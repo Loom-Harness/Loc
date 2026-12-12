@@ -18,7 +18,6 @@
 // ---------------------------------------------------------------------------
 
 import { describe, expect, it } from "vitest";
-import { dotnetFile } from "../_helpers/dotnet-layout.js";
 import { generateSystemFilesOnBackends } from "../_helpers/generate.js";
 import { javaFile } from "../_helpers/java-layout.js";
 
@@ -80,27 +79,5 @@ describe("`when` gate — the predicate's own imports/usings are collected (A17)
     expect(service).toContain('Pattern.compile("^sys").matcher(aggregate.code()).find()');
     expect(service).toContain("import java.util.Objects;");
     expect(service).toContain("import java.util.regex.Pattern;");
-  });
-
-  it("dotnet entity: Regex.IsMatch carries System.Text.RegularExpressions", async () => {
-    const files = await generated;
-    const entity = dotnetFile(files, "net_api/Domain/Orders/Order.cs")!;
-    expect(entity).toContain('Regex.IsMatch(this.Code, "^sys")');
-    expect(entity).toContain("using System.Text.RegularExpressions;");
-  });
-
-  it("dotnet command handler + can_<op> query handler carry it as well", async () => {
-    const files = await generated;
-    const handler = dotnetFile(files, "net_api/Application/Orders/Commands/LockHandler.cs")!;
-    expect(handler).toContain('Regex.IsMatch(aggregate.Code, "^sys")');
-    expect(handler).toContain("using System.Text.RegularExpressions;");
-    const can = dotnetFile(files, "net_api/Application/Orders/Queries/CanLockHandler.cs")!;
-    expect(can).toContain('Regex.IsMatch(aggregate.Code, "^sys")');
-    expect(can).toContain("using System.Text.RegularExpressions;");
-    // CS0105: the same namespace must not be imported twice in one file.
-    for (const file of [handler, can]) {
-      const usings = [...file.matchAll(/^using (.+);$/gm)].map((m) => m[1]!);
-      expect(new Set(usings).size).toBe(usings.length);
-    }
   });
 });

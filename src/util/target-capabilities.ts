@@ -59,7 +59,10 @@ export type TargetRefusalSlug =
   | "feature-composition-broken"
   | "feature-composition-unwitnessed"
   | "reference-admission-unrealized"
-  | "save-precondition-unrendered";
+  | "save-precondition-unrendered"
+  | "event-sourced-command-statement"
+  | "python-wire-model-name"
+  | "java-library-type-name";
 
 /** A target's verdict on one construct × position. */
 export type CapabilityVerdict =
@@ -235,7 +238,16 @@ export type BackendConstruct =
   | "op:document-residue@aggregate"
   /** A lifecycle `stamp` value reading the aggregate, on a `shape: document`
    *  aggregate. */
-  | "stamp:reads-aggregate@document";
+  | "stamp:reads-aggregate@document"
+  /** A sibling-operation call, a bare expression statement or a `return` in
+   *  an event-sourced command body. */
+  | "stmt:non-event@event-sourced-command"
+  /** A value object `X` beside a value object or enum `XModel` (python's wire
+   *  model of `X` is `XModel`). */
+  | "names:python-wire-model@valueobject"
+  /** An aggregate or entity part named like a JDK / library type its units
+   *  import (java binds one simple name per unit). */
+  | "names:java-library-type@aggregate";
 
 /** Every refusable UI construct, in a stable order (the table test iterates it). */
 export const UI_CONSTRUCTS: readonly RefusableUiConstruct[] = [
@@ -305,6 +317,9 @@ export const BACKEND_CONSTRUCTS: readonly BackendConstruct[] = [
   "call:private-op-reads-principal@operation",
   "op:document-residue@aggregate",
   "stamp:reads-aggregate@document",
+  "stmt:non-event@event-sourced-command",
+  "names:python-wire-model@valueobject",
+  "names:java-library-type@aggregate",
 ];
 
 /** The refusal a UI construct gets on a framework NO target renders (an
@@ -730,6 +745,9 @@ const METHOD_BODY_ROWS: Pick<
   | "call:private-op-reads-principal@operation"
   | "op:document-residue@aggregate"
   | "stamp:reads-aggregate@document"
+  | "stmt:non-event@event-sourced-command"
+  | "names:python-wire-model@valueobject"
+  | "names:java-library-type@aggregate"
 > = {
   "call:bound-mutating@entry-body": SUPPORTED,
   "return:expected-failure@entry-point": SUPPORTED,
@@ -739,6 +757,9 @@ const METHOD_BODY_ROWS: Pick<
   "call:private-op-reads-principal@operation": SUPPORTED,
   "op:document-residue@aggregate": SUPPORTED,
   "stamp:reads-aggregate@document": SUPPORTED,
+  "stmt:non-event@event-sourced-command": SUPPORTED,
+  "names:python-wire-model@valueobject": SUPPORTED,
+  "names:java-library-type@aggregate": SUPPORTED,
 };
 
 /** The table for a static-bundle backend: it renders no ui framework. */
@@ -796,6 +817,8 @@ const PYTHON_BACKEND: TargetCapabilityTable = {
     // transaction; a document or event-stream aggregate stays refused through
     // `member:precondition@unrendered-shape`.
     "member:precondition@save": SUPPORTED,
+    // The schemas module defines both the wire model and the model's own type.
+    "names:python-wire-model@valueobject": refused("python-wire-model-name"),
   },
   compositions: COMMON_COMPOSITIONS,
 };
@@ -808,6 +831,8 @@ const JAVA_BACKEND: TargetCapabilityTable = {
     // or event-stream aggregate stays refused through
     // `member:precondition@unrendered-shape`.
     "member:precondition@save": SUPPORTED,
+    // A unit imports the aggregate and the library type by their simple names.
+    "names:java-library-type@aggregate": refused("java-library-type-name"),
   },
   compositions: COMMON_COMPOSITIONS,
 };
@@ -935,6 +960,12 @@ export const TARGET_CAPABILITIES: Readonly<Record<Platform, TargetCapabilityTabl
       // The document write seam merges stamps into the request attrs before
       // any struct exists.
       "stamp:reads-aggregate@document": owned("loom.stamp-reads-aggregate-unsupported"),
+      // An event-sourced command renders as its guards, its `let`s and the
+      // list of events it appends; a statement that is none of those has
+      // nowhere to go.
+      "stmt:non-event@event-sourced-command": refused("event-sourced-command-statement"),
+      "names:python-wire-model@valueobject": SUPPORTED,
+      "names:java-library-type@aggregate": SUPPORTED,
     },
     compositions: {
       ...COMMON_COMPOSITIONS,

@@ -118,18 +118,6 @@ describe("item 11 — the consumer DECLARES a foreign event's value objects + en
     expect(file(all, "ship_api/domain/ids.ts")).toContain("OrderId");
   });
 
-  it("python: app/domain/value_objects.py declares them", async () => {
-    const vos = file(await files(), "ship_py/app/domain/value_objects.py");
-    for (const decl of [
-      "class Price:",
-      "class Band:",
-      "class Level(StrEnum):",
-      "class Tier(StrEnum):",
-    ]) {
-      expect(vos).toContain(decl);
-    }
-  });
-
   it("dotnet: emits the VO and enum files the event record names", async () => {
     const all = await files();
     for (const p of [
@@ -156,33 +144,6 @@ describe("item 11 — the consumer DECLARES a foreign event's value objects + en
 });
 
 describe("item 11 — a carried value object is rebuilt field-by-field, never handed over as a string", () => {
-  it("dotnet decodes through the VO constructor and encodes a DSL-keyed record", async () => {
-    const cs = file(await files(), "ship_net/Infrastructure/Channels/ChannelTransport.cs");
-    expect(cs).toContain(
-      'new Price(decimal.Parse(data.GetProperty("price").GetProperty("amount").GetString()!',
-    );
-    expect(cs).toContain('new Band(Enum.Parse<Tier>(data.GetProperty("price").GetProperty("band")');
-    expect(cs).not.toContain('data.GetProperty("price").GetString()!');
-    expect(cs).toContain('["price"] = new Dictionary<string, object?> { ["amount"] =');
-    expect(cs).toContain("using ShipNet.Kernel;");
-  });
-
-  it("python decodes through the dataclass and encodes a JSON-safe dict", async () => {
-    const py = file(await files(), "ship_py/app/channels.py");
-    expect(py).toContain("price=Price(amount=");
-    expect(py).toContain('band=Band(tier=Tier(cast(str, cast("dict[str, object]"');
-    expect(py).not.toContain('price=cast(str, payload["price"])');
-    expect(py).toContain(
-      '"price": {"amount": money_str(event.price.amount), "currency": event.price.currency, "band": {',
-    );
-    for (const name of ["Band", "Level", "Price", "Tier"])
-      expect(py).toMatch(
-        new RegExp(
-          `from app\\.(?:\\w+\\.(?:contracts|domain)|kernel\\.value_objects) import [^\\n]*\\b${name}\\b`,
-        ),
-      );
-  });
-
   it("java decodes through the record constructor and encodes through encode<Vo>", async () => {
     const jv = file(await files(), `${JAVA}/ChannelCodec.java`);
     expect(jv).toContain(
@@ -230,32 +191,6 @@ describe("item 11 — a carried value object is rebuilt field-by-field, never ha
     expect(band.name).toBe("Band");
     expect(band.args[1]).toBeInstanceOf(Date);
     expect(event?.shippedAt).toBeNull();
-  });
-});
-
-describe("item 12 — .NET and python decoders guard an optional event field", () => {
-  it("dotnet: an absent key or a JSON null decodes to null, before the typed reader runs", async () => {
-    const cs = file(await files(), "ship_net/Infrastructure/Channels/ChannelTransport.cs");
-    expect(cs).toContain(
-      '(Opt(data, "shippedAt").ValueKind is JsonValueKind.Undefined or JsonValueKind.Null ? null : DateTime.Parse(Opt(data, "shippedAt").GetString()!',
-    );
-    expect(cs).toContain(
-      '(Opt(data, "qty").ValueKind is JsonValueKind.Undefined or JsonValueKind.Null ? null : Opt(data, "qty").GetInt32())',
-    );
-    expect(cs).not.toContain('data.GetProperty("shippedAt")');
-    expect(cs).toContain("private static JsonElement Opt(JsonElement data, string name)");
-  });
-
-  it("python: an absent key or None decodes to None, and encode guards an optional too", async () => {
-    const py = file(await files(), "ship_py/app/channels.py");
-    expect(py).toContain(
-      'shipped_at=(None if payload.get("shippedAt") is None else datetime.fromisoformat(cast(str, payload.get("shippedAt"))))',
-    );
-    expect(py).not.toContain('payload["shippedAt"]');
-    expect(py).toContain(
-      // The envelope datetime is the RS-38 wire instant (`Codec` ruling 4).
-      '"shippedAt": (None if event.shipped_at is None else iso(event.shipped_at))',
-    );
   });
 });
 

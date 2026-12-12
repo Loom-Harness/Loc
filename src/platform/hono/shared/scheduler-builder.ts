@@ -156,8 +156,8 @@ const DRIZZLE_TIMER_STORE: TimerStore = {
 };
 
 const MIKRO_TIMER_STORE: TimerStore = {
-  dbType: "EntityManager",
-  imports: [`import { EntityManager } from "@mikro-orm/postgresql";`],
+  dbType: TT.EntityManager,
+  imports: [],
   createWatermark: [
     "  await db.getConnection().execute(",
     `    "CREATE TABLE IF NOT EXISTS ${RUNTIME_TABLES.timerRuns} (timer text PRIMARY KEY,` +

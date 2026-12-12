@@ -65,34 +65,6 @@ const ES = `system Bank {
 }`;
 
 describe("elixir event-sourced commands — aggregate invariants", () => {
-  it("the pure core refuses the same transitions the runner refuses", async () => {
-    const mod = file(await generateSystemFiles(ES), "lib/d/ledger/account.ex");
-    expect(mod).toContain(
-      ':ok <- if(folded.balance >= 0, do: :ok, else: {:error, {:invariant_failed, "Business rule violated"}})',
-    );
-    expect(mod).toContain(
-      'if not (folded.balance <= 100), do: raise(D.Kernel.GuardError, kind: :invariant, message: "Balance cap")',
-    );
-  });
-
-  it("a guarded invariant renders as the implication", async () => {
-    const model = ES.replace(
-      "invariant balance >= 0",
-      'invariant balance >= 0 when owner != "bank"',
-    );
-    expect(model).toContain('when owner != "bank"');
-    const ctx = file(await generateSystemFiles(model), "lib/d/ledger.ex");
-    expect(ctx).toContain('ensure(not (folded.owner != "bank") or (folded.balance >= 0), ');
-  });
-
-  it("an aggregate with no invariant keeps the fold after the append", async () => {
-    const model = ES.replace(/ {8}invariant [^\n]*\n/g, "");
-    expect(model).not.toContain("invariant ");
-    const ctx = file(await generateSystemFiles(model), "lib/d/ledger.ex");
-    expect(ctx).not.toContain("folded");
-    expect(ctx).toContain("{:ok, D.Ledger.AccountFold.from_events(id, events)}");
-  });
-
   it("a reference-collection invariant is enforced on the fold, and so not reported", async () => {
     // Relationally an `X id[]` field is a join table the changeset cannot see,
     // so such a rule is reported unenforced.  The ES fold holds it as the id

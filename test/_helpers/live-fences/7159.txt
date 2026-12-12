@@ -1,1 +1,0 @@
-`config: { ghost: "x" }` on a resource raises only a warning, never an error

@@ -155,10 +155,10 @@ export function renderMikroEventSourcedRepository(
     `export class ${agg.name}Repository implements ${repoPortName(agg.name)} {`,
     // Explicit field declarations + constructor assignments, not
     // parameter properties — see emit/value-objects.ts's renderValueObject.
-    "  private readonly em: EntityManager;",
+    `  private readonly em: ${TT.EntityManager};`,
     `  private readonly events: ${TT.DomainEventDispatcher};`,
     "  constructor(",
-    "    em: EntityManager,",
+    `    em: ${TT.EntityManager},`,
     `    events: ${TT.DomainEventDispatcher},`,
     "  ) {",
     "    this.em = em;",
@@ -326,7 +326,6 @@ export function renderMikroEventSourcedRepository(
       repoPortImportLine(agg.name),
       usesPrincipal && `import { requireCurrentUser } from "${authModule("middleware")}";`,
       usesRaw && `import { raw } from "@mikro-orm/core";`,
-      `import { EntityManager } from "@mikro-orm/postgresql";`,
       `import { ${eventRow} } from "${barrel("entities")}";`,
       // The aggregate root + any contained entity parts (folded in-memory from
       // the stream) — `toWire` projects the part shapes, so their classes must

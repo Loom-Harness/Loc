@@ -152,7 +152,7 @@ describe("MikroORM query-time projections", () => {
     const qp = files.get("d/host/query-projections.ts");
     expect(qp, "host/query-projections.ts was not emitted on the mikroorm adapter").toBeDefined();
     const src = qp as string;
-    expect(src).toContain('import { EntityManager } from "@mikro-orm/postgresql";');
+    expect(src).toContain('import type { EntityManager } from "@mikro-orm/postgresql";');
     expect(src).toContain('import { raw } from "@mikro-orm/core";');
     expect(src).toContain('import { OrderRow } from "./entities";');
     expect(src).toContain("export function queryProjectionsRoutes(\n  db: EntityManager,");

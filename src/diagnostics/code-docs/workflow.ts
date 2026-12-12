@@ -37,7 +37,6 @@ export const anchors: Readonly<Record<string, string>> = {
   // (that is the member whose behaviour is inert without a starter); the
   // command-side correlation ruling belongs to the
   // starters section that declares that member.
-  "loom.reactor-without-starter": "13-workflows.md#one-event--the-event-reactor",
   "loom.workflow-implicit-transaction": "13-workflows.md#transactional--isolation",
   "loom.workflow-correlation-required": "13-workflows.md#workflow--state",
   "loom.workflow-create-correlation-unsupplied": "13-workflows.md#workflow--state",
@@ -49,8 +48,6 @@ export const anchors: Readonly<Record<string, string>> = {
 
   // --- src/language/validators/traceability.ts (M-T9.56 drain) ------------
   // Ruling D1 — reactors run as the system principal.
-  "loom.reactor-gate-unsatisfiable":
-    "17-auth.md#reactors--the-system-principal-currentuserissystem",
   // The target-agnostic `match await` subject gate (audit F66) — the reference
   // section that spells the one supported shape.
   "loom.async-effect-subject-unsupported":

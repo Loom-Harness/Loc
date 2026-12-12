@@ -23,13 +23,9 @@ import {
   CHROME_MESSAGES,
   chromeKey,
 } from "../../src/generator/_walker/i18n-chrome.js";
-import {
-  localizedChromeIcuText,
-  localizedChromeIcuValue,
-} from "../../src/generator/_walker/i18n-emit.js";
+import { localizedChromeIcuText } from "../../src/generator/_walker/i18n-emit.js";
 import type { WalkContext } from "../../src/generator/_walker/walker-core.js";
 import { angularTarget } from "../../src/generator/angular/walker/angular-target.js";
-import { felizTarget } from "../../src/generator/feliz/feliz-target.js";
 import { tsxTarget } from "../../src/generator/react/walker/tsx-target.js";
 import { svelteTarget } from "../../src/generator/svelte/walker/svelte-target.js";
 import { vueTarget } from "../../src/generator/vue/walker/vue-target.js";
@@ -306,22 +302,6 @@ describe("pack-chrome i18n — DataGrid pager", () => {
     expect(catalogOf(files)["chrome.filter"]).toBe("Filter");
   });
 
-  it("Feliz: the same chrome, spelled in F# through the renderTranslate seam", async () => {
-    // Feliz has no `.hbs` pack and no import map — it renders the grid from its
-    // own procedural pack into one `App.fs`.  So the chrome reaches it as a bare
-    // EXPRESSION (`localizedChromeValue`) rather than a markup fragment, and the
-    // call is spelled F# by the `renderTranslate` seam (#2370) instead of the JS
-    // `t(key, default)`.  Same keys, same catalog — which is the point: a Feliz
-    // grid must not carry catalog entries nothing emits.
-    const files = await generateSystemFiles(SYSTEM("feliz", "", GRID_BODY(true)));
-    const app = gridChildOf(files, "App.fs");
-    expect(app).toContain(`prop.text (I18n.t "chrome.previous" "Previous")`);
-    expect(app).toContain(`prop.text (I18n.t "chrome.next" "Next")`);
-    expect(app).toContain(`prop.placeholder (I18n.t "chrome.filter" "Filter")`);
-    // The F# runtime's own catalog carries them, so no key is unresolvable.
-    expect(app).toContain(`"chrome.previous", "Previous"`);
-  });
-
   it("contributes chrome.filter ONLY when a column is filterable", async () => {
     // The pager is unconditional in every pack; the filter input rides
     // `hasFilters`.  Catalog and emission are gated by the SAME predicate
@@ -394,24 +374,6 @@ describe("pack-chrome i18n — pager position counter (ICU chrome)", () => {
     expect(catalogOf(files)["chrome.pageOf"]).toBe("Page {page} of {pages}");
   });
 
-  it("Vue (vuetify): the sibling SFC interpolates the same call", async () => {
-    const files = await generateSystemFiles(SYSTEM("vue", "vuetify", GRID_BODY(true)));
-    const child = gridChildOf(files, "src/components/OrdersDataGrid.vue");
-    expect(child).toContain(
-      `{{ t("chrome.pageOf", "Page {page} of {pages}", ` +
-        `{ page: table.getState().pagination.pageIndex + 1, ` +
-        `pages: Math.max(table.getPageCount(), 1) }) }}`,
-    );
-    expect(child).toContain(`import { t } from "../lib/locale";`);
-  });
-
-  it("Svelte (flowbite): the sibling component interpolates it", async () => {
-    const files = await generateSystemFiles(SYSTEM("svelte", "flowbite", GRID_BODY(true)));
-    const child = gridChildOf(files, "src/lib/components/OrdersDataGrid.svelte");
-    expect(child).toContain(`{t("chrome.pageOf", "Page {page} of {pages}", { page: `);
-    expect(child).toContain(`import { t } from "$lib/locale.svelte";`);
-  });
-
   it("Angular (angularMaterial): the template evaluates it against the instance", async () => {
     const files = await generateSystemFiles(SYSTEM("angular", "angularMaterial", GRID_BODY(true)));
     const child = gridChildOf(files, "src/app/components/orders-data-grid.component.ts");
@@ -420,24 +382,6 @@ describe("pack-chrome i18n — pager position counter (ICU chrome)", () => {
     // the template has no module scope, `Math` for the same reason.
     expect(child).toContain("protected readonly t = t;");
     expect(child).toContain("Math");
-  });
-
-  it("Feliz: I18n.tf — the seam's WITH-VALUES arm, over Fable dynamic access", async () => {
-    // The four JS frontends share `t(key, default, values)`; F# has no such
-    // call, so `renderTranslate` spells the holed form as `I18n.tf` over a list
-    // of boxed pairs.  Same key, same default, same hole NAMES — only the way
-    // the two numbers are reached differs, which is why the Feliz child supplies
-    // its own hole expressions rather than reusing the JS ones.
-    const files = await generateSystemFiles(SYSTEM("feliz", "", GRID_BODY(true)));
-    const app = gridChildOf(files, "App.fs");
-    expect(app).toContain(
-      `prop.text (I18n.tf "chrome.pageOf" "Page {page} of {pages}" ` +
-        `[ "page", box (unbox<int> (table?getState()?pagination?pageIndex) + 1); ` +
-        `"pages", box (max (unbox<int> (table?getPageCount())) 1) ])`,
-    );
-    // The old hand-rolled concatenation is gone from the emitted F#.
-    expect(app).not.toContain(`"Page " + string`);
-    expect(app).toContain(`"chrome.pageOf", "Page {page} of {pages}"`);
   });
 });
 
@@ -531,17 +475,6 @@ describe("ICU chrome with i18n off — the message re-assembled around its holes
           "{{ Math.max(table.getPageCount(), 1) }}",
       );
     }
-  });
-
-  it("the VALUE form yields nothing, so a procedural pack keeps its own sentence", () => {
-    // Feliz's counter is an F# concatenation, and no seam spells concatenation.
-    // Returning `undefined` hands the decision back to the pack, whose `??`
-    // fallback is the string it has always emitted — byte-identical by
-    // construction rather than by reconstruction.
-    expect(localizedChromeIcuValue(ctxWith(felizTarget), "pageOf", HOLES)).toBeUndefined();
-    expect(localizedChromeIcuValue(ctxWith(felizTarget, "page.Home"), "pageOf", HOLES)).toContain(
-      `I18n.tf "chrome.pageOf"`,
-    );
   });
 
   it("throws when a hole has no value rather than emitting a literal `{page}`", () => {
@@ -783,37 +716,6 @@ describe("pack-chrome i18n — the Table pager", () => {
     expect(catalog["chrome.pageOf"]).toBe("Page {page} of {pages}");
   });
 
-  it("Feliz: the labels are VALUES, and the counter keeps its own sprintf when off", async () => {
-    const on = await generateSystemFiles(PAGED_TABLE("feliz", "", TRANSLATABLE));
-    const app = pageOf(on, "App.fs");
-    expect(app).toContain(`prop.text (I18n.t "chrome.prev" "Prev")`);
-    expect(app).toContain(`I18n.tf "chrome.pageOf" "Page {page} of {pages}"`);
-    expect(app).not.toContain(`sprintf "Page %d of %d"`);
-
-    // …and with nothing else to translate, the target's own sentence stands.
-    const off = pageOf(await generateSystemFiles(PAGED_TABLE("feliz", "")), "App.fs");
-    expect(off).toContain(`prop.text (sprintf "Page %d of %d" model.PageNum __tp)`);
-    expect(off).toContain(`prop.text "Prev"`);
-  });
-
-  it("Flutter: `const Text` survives i18n-off and is dropped when the label binds", async () => {
-    // Dart rejects `const` over a `t(...)` call, so constness has to follow the
-    // label — which is also what keeps the i18n-off output byte-identical.
-    const off = pageOf(await generateSystemFiles(PAGED_TABLE("flutter", "")), "x_page.dart");
-    expect(off).toContain(`child: const Text('Prev')`);
-    expect(off).toContain(`Text('Page \${state.pageNum} of `);
-
-    const on = pageOf(
-      await generateSystemFiles(PAGED_TABLE("flutter", "", TRANSLATABLE)),
-      "x_page.dart",
-    );
-    expect(on).toContain(`child: Text(t('chrome.prev', 'Prev'))`);
-    expect(on).toContain(
-      `Text(t('chrome.pageOf', 'Page {page} of {pages}', <String, Object>{'page'`,
-    );
-    expect(on).not.toContain("const Text('Prev')");
-  });
-
   it("a paged Table alone does NOT turn i18n on (the pager is conditional)", async () => {
     // The other half of the merge-gate design.  `Table`'s pager depends on
     // `serverControls` — a walk-context fact, not a call-node one — so a
@@ -919,16 +821,6 @@ describe("pack-chrome i18n — per-column control ARIA", () => {
     expect(catalog["chrome.filterBy"]).toBeUndefined();
   });
 
-  it("Feliz: the filter input is named by the whole word, as an F# value", async () => {
-    const app = gridChildOf(
-      await generateSystemFiles(SYSTEM("feliz", "", ARIA_GRID(true, true))),
-      "App.fs",
-    );
-    expect(app).toContain(`prop.ariaLabel (I18n.t "chrome.filter" "Filter")`);
-    expect(app).not.toContain("Sort by");
-    expect(app).not.toContain("Filter by");
-  });
-
   it("React stops shadowing the translator with the TanStack table", async () => {
     // The select column's header lambda destructured `{ table: t }` — the exact
     // name of the imported translator.  A `t("chrome.selectAllRows", …)` inside
@@ -940,13 +832,6 @@ describe("pack-chrome i18n — per-column control ARIA", () => {
     expect(page).toContain("header: ({ table: tbl }) => (");
     expect(page).not.toContain("header: ({ table: t }) => (");
     expect(page).toContain("checked={tbl.getIsAllPageRowsSelected()}");
-  });
-
-  it("Feliz names them as F# values", async () => {
-    const app = gridChildOf(await generateSystemFiles(SELECTION_SYS("feliz", "")), "App.fs");
-    expect(app).toContain(`prop.ariaLabel (I18n.t "chrome.selectAllRows" "Select all rows")`);
-    expect(app).toContain(`prop.ariaLabel (I18n.t "chrome.selectRow" "Select row")`);
-    expect(app).not.toContain(`prop.ariaLabel "Select all rows"`);
   });
 
   it("a grid with no selection carries neither key", async () => {

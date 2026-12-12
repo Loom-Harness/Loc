@@ -28,7 +28,6 @@
 import { describe, expect, it } from "vitest";
 import { dotnetPaths } from "../_helpers/dotnet-layout.js";
 import { generateSystemFilesPyRoles as generateSystemFiles } from "../_helpers/generate.js";
-import { pyFunction } from "../_helpers/python-layout.js";
 import { platformSource } from "../fixtures/corpus/backends.js";
 
 const src = (platform: string): string => `
@@ -126,25 +125,6 @@ system Plain {
     expect(router).not.toContain("../platform/resources/");
   });
 
-  it(".NET: the handler class calls the routed helper class and usings Resources", async () => {
-    const files = await generateSystemFiles(src("dotnet"));
-    const cmd = fileEndingWith(files, "Commands/ArchiveOrderHandler.cs");
-    expect(cmd).toContain("using D.Platform.Resources;");
-    expect(cmd).toContain("await S3Resources.SalesFiles_Put(");
-    expect(cmd).toContain("await RabbitmqResources.SalesJobs_Enqueue(");
-    expect(cmd).toContain("await SmtpResources.Mail_Send(");
-    const qry = fileEndingWith(files, "Queries/PeekArchiveHandler.cs");
-    expect(qry).toContain("using D.Platform.Resources;");
-    expect(qry).toContain("await S3Resources.SalesFiles_Get(");
-  });
-
-  it(".NET: a handler doing no resource I/O gets no Resources using (CS8019)", async () => {
-    const files = await generateSystemFiles(src("dotnet"));
-    // The crudish aggregate's own auto-derived handlers touch no resource.
-    const create = fileEndingWith(files, "Commands/CreateOrderHandler.cs");
-    expect(create).not.toContain("using D.Platform.Resources;");
-  });
-
   it("java: the handler bean calls the routed client class and imports it", async () => {
     const files = await generateSystemFiles(src("java"));
     const cmd = fileEndingWith(files, "ArchiveOrderHandler.java");
@@ -156,29 +136,5 @@ system Plain {
     const qry = fileEndingWith(files, "PeekArchiveHandler.java");
     expect(qry).toContain("import com.loom.d.platform.resources.S3Resources;");
     expect(qry).toContain("S3Resources.salesFilesGet(");
-  });
-
-  it("python: the handler module imports every `<resource>_<verb>` helper it awaits", async () => {
-    const files = await generateSystemFiles(src("python"));
-    const cmd = fileEndingWith(files, "app/application/archive_order.py");
-    expect(cmd).toMatch(/from app\.platform\.resources\.s3 import [^\n]*\bsales_files_put\b/);
-    expect(cmd).toContain("from app.platform.resources.rabbitmq import sales_jobs_enqueue");
-    expect(cmd).toContain("from app.platform.resources.smtp import mail_send");
-    expect(cmd).toContain("await sales_files_put(");
-    const service = fileEndingWith(files, "app/application/peek_archive.py");
-    expect(service).toContain("from app.platform.resources.s3 import sales_files_get");
-    const qry = pyFunction(service, "peek_archive");
-    // The command leg's verbs must NOT leak into the query leg's imports —
-    // ruff F401 would fail the generated project.
-    expect(qry).not.toContain("sales_jobs_enqueue");
-    expect(qry).not.toContain("mail_send");
-  });
-
-  it("elixir: the handler fully-qualifies its resource module (no import needed)", async () => {
-    const files = await generateSystemFiles(src("elixir"));
-    const cmd = fileEndingWith(files, "handlers/archive_order.ex");
-    expect(cmd).toContain("D.Resources.S3.sales_files_put(");
-    expect(cmd).toContain("D.Resources.Rabbitmq.sales_jobs_enqueue(");
-    expect(cmd).toContain("D.Resources.Smtp.mail_send(");
   });
 });

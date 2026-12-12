@@ -50,6 +50,7 @@ the tier design and the merge-queue runbook are
 - `pages.yml` — typecheck + smoke + build playground + deploy docs/playground to GitHub Pages (main only).
 - `playground-e2e.yml` — Playwright specs against the production-built playground (editor → generate → bundle → boot → preview). Post-merge / nightly / `run-e2e` label, because the bundle/boot specs hit esm.sh + jsdelivr. `playground-e2e-no-network.yml` is its **per-PR** sibling: the network-free subset (workspace/history/persistence, the system + mobile builders, requirements, editor) on every PR touching `web/**` or `src/**` — no npm mirror, no bundle/boot, 30-min cap.
 - `conformance-parity.yml` / `conformance-full.yml` — cross-backend OpenAPI / wire-shape parity (parity is the per-PR gate; full is the broader nightly / `run-conformance`-label run against a docker stack).
+- **Frozen-target legs** (`frozen-scope.yml` + `scripts/frozen-scope.mjs`) — every workflow/job that exercises only a frozen target starts with a `frozen-scope` job and runs only when the PR touches the frozen-output lock (`test/system/frozen-output/**`, `test/fixtures/frozen-output/**`, `test/_helpers/frozen-output-lock.ts`), carries the `run-frozen` label, or on the nightly / dispatch run; never in the merge queue (`docs/ci-gating.md` → "Frozen-target legs"). `test/system/frozen-scope.test.ts` pins the decision and the list.
 - `workflow-lint.yml` — **per-PR** on `.github/workflows/**`: YAML-parses every workflow file + runs actionlint, so a malformed workflow can't merge and turn into a permanent silent `startup_failure` on main.
 - `playground-realm-check.yml` — **per-PR**: evaluates the playground's generated-backend bundle in a `vm` realm built from a measured browser-worker global set (`web/scripts/worker-globals.json`) — catches dependencies that read `process`/`Buffer` at module-evaluation time, which the in-Node smoke build is blind to and the real-worker `playground-e2e` only catches post-merge.
 - `ci-red-alarm.yml` — post-merge watchdog: when a main-push gate goes red it files/updates a single open issue labelled `ci-red` (deduped by label) instead of one issue per failure.
@@ -63,12 +64,13 @@ the tier design and the merge-queue runbook are
 | Label | Fires |
 |---|---|
 | ~~`run-obs`~~ | **nothing — no longer bound.** The five `*-obs-e2e` legs are per-PR path-scoped since wave G1 |
-| `run-oidc` | `elixir-oidc-e2e` + `auth-oidc-compose-e2e` (the two compose legs only; the four native `*-oidc-e2e` are per-PR path-scoped) |
+| `run-oidc` | `auth-oidc-compose-e2e` (the Hono compose leg only; `elixir-oidc-e2e` is a frozen leg under `run-frozen`; the native `*-oidc-e2e` are per-PR path-scoped or frozen) |
 | `run-tenancy` | `tenancy-e2e`'s non-`flat` cells on the NEXT push (the `flat` cells run per-PR; the queue runs everything) |
 | `run-api-call` | `api-call-e2e` (typed in-system call, caller-backend matrix) — an earlier signal; the queue runs it |
 | ~~`run-migration-e2e`~~ | **nothing — retired 2026-10-05.** `migration-evolution-e2e` is per-PR path-scoped and in the queue |
 | `run-conformance` | `conformance-full` |
 | `run-schemathesis` | `schemathesis` (spec-driven contract fuzzing, all five backends) |
+| `run-frozen` | every frozen-target leg (`.NET/Java/Python/Elixir` builds, corpus-elixir, the frozen cells of `corpus-build`, `behavioral-e2e-{dotnet,java,python,elixir,dapper}`, Vue/Svelte/Angular/Feliz/Flutter builds + SPA smokes, `behavioral-ui-vue-e2e`, `behavioral-heex-ui-e2e`, `phoenix-ui-e2e`, `elixir-vanilla-vo-e2e`, the frozen obs/oidc legs, `elixir-oidc-e2e`) — they otherwise run per-PR only when the PR touches the frozen-output lock (`test/system/frozen-output/**`, its inputs, `test/_helpers/frozen-output-lock.ts`), nightly, and on dispatch; never in the queue. Each has a `frozen-scope` first job (`scripts/frozen-scope.mjs`) |
 | `run-pairwise` | `pairwise`'s heavy legs — the python/dotnet/java/elixir compile cells + the `psql` schema-load oracle over the intersection corpus (the generation sweep and the node compile cell run per-PR regardless) |
 | `run-size-boot` | `size-boot-budget` — the nightly bundle-size + cold-boot budget, all nine cells |
 | `security` | `sast-generated` — the semgrep ruleset over the generated auth + tenancy code |

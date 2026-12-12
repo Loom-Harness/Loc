@@ -278,13 +278,6 @@ export const messages = {
     `route '${p.label}' sends '${p.record}', but no ${p.kind === "query" ? "queryHandler" : "commandHandler"} takes '${p.record}' as its only parameter. Declare its one handler.`,
   "loom.route-send-handler#several": (p: { label: unknown; record: unknown; handlers: unknown }) =>
     `route '${p.label}' sends '${p.record}', which '${p.handlers}' all catch. A record has exactly one handler.`,
-  "loom.route-send-workflow-unsupported": (p: {
-    label: unknown;
-    record: unknown;
-    workflow: unknown;
-    path: unknown;
-  }) =>
-    `route '${p.label}' sends '${p.record}', which workflow '${p.workflow}' starts on; a route reaches a workflow \`create\` only as \`POST "${p.path}"\` sending its start record (the implicit \`Start<W>\`, or the declared command record of \`create(c: Record)\`), which the workflow's command route answers. Route it there, or catch '${p.record}' in a commandHandler.`,
   "loom.route-handler-unresolved#api-route-targets-context": (p: {
     name: unknown;
     label: unknown;
@@ -411,7 +404,7 @@ export const messages = {
     sourceType: unknown;
     suggestion?: unknown;
   }) =>
-    `${p.label}: config key '${p.key}' is not recognised by sourceType '${p.sourceType}' — it will be ignored.` +
+    `${p.label}: config key '${p.key}' is not recognised by sourceType '${p.sourceType}', so no adapter would read it.` +
     didYouMean(p.suggestion),
   "loom.config-key-type": (p: { label: unknown; key: unknown; expected: unknown }) =>
     `${p.label}: config key '${p.key}' expects ${p.expected}.`,
@@ -474,6 +467,9 @@ export const messages = {
   // ----------------------------------------------------------------------
   // src/macros/expander.ts
   // ----------------------------------------------------------------------
+  "loom.capability-shadowed-by-macro": (p: { name: unknown }) =>
+    `capability '${p.name}' has the name of a built-in macro, and 'with ${p.name}' always runs the macro, ` +
+    `so this capability is never applied.  Rename it.`,
   "loom.capability-host-invalid": (p: { name: unknown; hostKind: unknown }) =>
     `Capability '${p.name}' can only be applied to an aggregate or context (got '${p.hostKind}').  ` +
     "A capability is a pure mixin over domain state, not a UI or API concern.",

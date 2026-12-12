@@ -12,7 +12,7 @@
   },
   {
     "kind": "flow-through",
-    "why": "#5380 (declared freeze exception): one database per deployable and migration chains per context and per deployable \u2014 the one-migrator-per-database branches go, migration files move to per-chain names, compose wires one database per backend; proven by each backend's migration-evolution leg",
+    "why": "#5380 (declared freeze exception): one database per deployable and migration chains per context and per deployable — the one-migrator-per-database branches go, migration files move to per-chain names, compose wires one database per backend; proven by each backend's migration-evolution leg",
     "reviewUntil": "2027-01-01",
     "files": {
       "src/generator/elixir/index.ts": "72159fe5710e11f7d45ad864d5c716f642998d95abeb752a040134b00112077e",
@@ -187,7 +187,6 @@
       "src/generator/elixir/vanilla/document-emit.ts": "f3b95baa412fe684adf199105cb2f3e9489aa70fb53ed533c2e49ca88293f8f0",
       "src/generator/elixir/vanilla/domain-core-emit.ts": "bd83d0dd7a6537b7a8f2d07e9b1f7c29ab714527227846fb1b30d3ab13fe55a3",
       "src/generator/elixir/vanilla/events-emit.ts": "0566d4f7a395d8bbe6d9d8191c42cb78eebca48a9106ebf83fad4465a9d57346",
-      "src/generator/elixir/vanilla/eventsourced-emit.ts": "5ca0b0b7bace360420d7ea30a90e76f7dc18c51b5c46c89836c01f6eccafb24e",
       "src/generator/elixir/vanilla/explicit-handlers-emit.ts": "bd003ccfd9f9e26f17cb25a77ac65c969c7b4eeabc8b8ff50c86753f916e0516",
       "src/generator/elixir/vanilla/extern-emit.ts": "e5aba267e5df36068e1aa36e51a90795d9c72f8eafa846d5ca6fa386a721ebf7",
       "src/generator/elixir/vanilla/files-controller-emit.ts": "0730ebb0ffcf614ff3712bd3d6632eb486f084b8a99bb9ee715f9916b46f929e",
@@ -381,6 +380,14 @@
     "reviewUntil": "2027-01-09",
     "files": {
       "src/generator/dotnet/emit/program.ts": "e12f56e127eeed5b6d9085b33f937df56222edf3e695633e2344233847d375af"
+    }
+  },
+  {
+    "kind": "refusal",
+    "why": "elixir event-sourced command: a call, expression statement or return throws behind loom.target-unsupported#event-sourced-command-statement instead of being dropped",
+    "reviewUntil": "2027-01-10",
+    "files": {
+      "src/generator/elixir/vanilla/eventsourced-emit.ts": "b76cd3c46d94971d6d35d9e36fc191797c542e9c197ca0c7509e1b0031b19785"
     }
   }
 ]

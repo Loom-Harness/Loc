@@ -81,6 +81,8 @@ They ride the same `with` clause and are easy to conflate, but they are differen
 | Hosts | aggregate / context / ui / api | aggregate / context only |
 | Takes args | yes | no |
 
+A capability takes no arguments, so `with auditable(by: x)` is `loom.macro-arg-unknown`. A macro wins a name it shares with a capability, so a `capability` named like a built-in macro (`capability crudish { … }`) would never apply and is `loom.capability-shadowed-by-macro`.
+
 Five capabilities ship built in ([`src/macros/prelude.ts`](../../src/macros/prelude.ts)); a workspace `capability` of the same name shadows the prelude one:
 
 | Capability | Adds |
@@ -88,7 +90,7 @@ Five capabilities ship built in ([`src/macros/prelude.ts`](../../src/macros/prel
 | `auditable` | `createdAt` / `updatedAt` / `createdBy` / `updatedBy` (all `managed`) + the `onCreate` / `onUpdate` stamp rules |
 | `softDeletable` | `isDeleted` (`internal`) + `deletedAt?` (`managed`) + `filter !this.isDeleted` |
 | `tenantOwned` | `tenantId` (`internal`) + the principal-claim stamp + the tenant read filter ([Tenancy](../tenancy.md)) |
-| `tenantRegistry` | `parent: Self id?` (`immutable`) — the tenant tree, for managing sub-tenants |
+| `tenantRegistry` | none — marks the flat tenant registry aggregate |
 | `versioned` | `version: int token = 1` — the optimistic-concurrency marker |
 
 ## `crudish`

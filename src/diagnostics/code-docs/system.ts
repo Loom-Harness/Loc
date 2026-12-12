@@ -7,6 +7,7 @@
 export const anchors: Readonly<Record<string, string>> = {
   "loom.anonymous-route-tenant-data": "17-auth.md#anonymous-routes--requires-true",
   "loom.api-call-principal-unsupported": "../auth.md#calling-an-api-that-requires-auth",
+  "loom.capability-shadowed-by-macro": "22-macros.md#macros-vs-capabilities",
   "loom.cache-read-uncached": "../resources.md#the-by-id-read-cache--kind-cache",
   "loom.cache-writer-not-evicting": "../resources.md#the-by-id-read-cache--kind-cache",
   "loom.cache-in-memory-shared": "../resources.md#the-by-id-read-cache--kind-cache",
@@ -74,8 +75,6 @@ export const anchors: Readonly<Record<string, string>> = {
   "loom.route-send-binding-unsupported":
     "14-apis-storage-resources-channels.md#send--a-route-carries-a-request-record",
   "loom.route-send-handler":
-    "14-apis-storage-resources-channels.md#send--a-route-carries-a-request-record",
-  "loom.route-send-workflow-unsupported":
     "14-apis-storage-resources-channels.md#send--a-route-carries-a-request-record",
   "loom.api-no-surface": "14-apis-storage-resources-channels.md#api",
   "loom.serves-context-unhosted":

@@ -99,7 +99,7 @@ const CEILINGS: Record<string, number> = {
   // records carry inherited / provenanced fields.
   // main: cross-backend pins for unsorted-read id order, hoisted handler
   // reads, widened domain-service reads and document nested VO collections.
-  "(cross-target)": 3700, // cross-backend pins for the dev-login gate, mask read gates, handler event sinks and part value-object collections
+  "(cross-target)": 2200, // cross-backend pins for the dev-login gate, mask read gates, handler event sinks and part value-object collections
   _expr: 200,
   // Pinned one above the measured count (430): the i18n pins that a hand-built
   // form, a session view, a Money cell and the problem-sentence localizer read
@@ -113,20 +113,20 @@ const CEILINGS: Record<string, number> = {
   _packs: 300,
   _persistence: 200,
   _stmt: 200,
-  _walker: 700,
+  _walker: 600,
   _workflow: 200,
-  angular: 748,
-  dotnet: 1123,
+  angular: 63,
+  dotnet: 614,
   // The Ecto delta-migration pins assert the emitted create/rename/key-move per
   // step (runtime proof is migration-evolution-elixir).  The outbox-relay pins
   // assert the relay, broker publishers and cron scheduler rescue a transient
   // DB/broker failure (no runtime leg injects an outage).  The #3593 wave-2 pins
   // assert elixir's event-log and fold-row tenant scope, RS-48 overflow guards
   // and the union-money arm — per-site predicates that compile cleanly when absent.
-  elixir: 1714,
-  "elixir-vanilla": 207,
-  feliz: 1388,
-  flutter: 1173,
+  elixir: 529,
+  "elixir-vanilla": 98,
+  feliz: 307,
+  flutter: 381,
   frontend: 200,
   hono: 500,
   i18n: 200,
@@ -134,12 +134,12 @@ const CEILINGS: Record<string, number> = {
   // 1900 → 2100: java's stream-tenant / fold-tenant scoping and its
   // `Math.*Exact` overflow guards (#3533, #4594, #3585) — per-site predicates in
   // emitted JPQL / service code that compile cleanly when missing.
-  java: 938,
-  python: 746,
+  java: 478,
+  python: 218,
   react: 1600,
-  svelte: 377,
+  svelte: 119,
   typescript: 1600, // the node pins for numeric criterion binding, run-method local renames and post-save version advance assert the emitted TS (the generated-project tsc leg is their runtime proof)
-  vue: 453,
+  vue: 85,
   walker: 200,
 };
 
@@ -211,7 +211,7 @@ describe("string-tier ratchet", () => {
     // Loose on purpose: this count is meant to fall as string assertions are
     // replaced by stronger gates, so the floor only catches a scan that lost
     // most of test/generator.
-    expectReach("string-tier assertions", total, 10000);
+    expectReach("string-tier assertions", total, 9000);
     expect(
       "expect(x).not.toContain(y); expect(x).toMatch(/z/);".match(STRING_ASSERTION),
     ).toHaveLength(2);

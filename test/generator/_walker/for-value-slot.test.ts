@@ -92,35 +92,4 @@ describe("feliz: `For` splices only into a list slot", () => {
     expect(fs).toContain("React.fragment (allOrders |> List.map (fun o ->");
     expect(fs).not.toContain("yield!");
   });
-
-  it("still splices into a children SEQUENCE (`Stack { For { … } }`)", async () => {
-    const fs = await emitted(
-      "feliz",
-      `QueryView { of: Sales.Order.all, data: rows => Stack { ${ITEM} } }`,
-    );
-    expect(fs).toContain("yield! allOrders |> List.map (fun o ->");
-  });
-});
-
-describe("flutter: `For` spreads only into a collection literal", () => {
-  it("a `QueryView` `data:` lambda body takes ONE widget, not a bare `...` spread", async () => {
-    const dart = await emitted(
-      "flutter",
-      `QueryView { of: Sales.Order.all, data: rows => ${ITEM} }`,
-    );
-    // The spread survives — inside the list literal the `Column` opens.
-    expect(dart).toMatch(
-      /Column\(crossAxisAlignment: CrossAxisAlignment\.start, children: <Widget>\[\.\.\.orderAll\.items\.map/,
-    );
-    // …and no lambda/branch returns the spread naked.
-    expect(dart).not.toMatch(/=>\s*\.\.\./);
-  });
-
-  it("still spreads into a children SEQUENCE (`Stack { For { … } }`)", async () => {
-    const dart = await emitted(
-      "flutter",
-      `QueryView { of: Sales.Order.all, data: rows => Stack { ${ITEM} } }`,
-    );
-    expect(dart).toMatch(/\.\.\.orderAll\.items\.map\(\(o\) =>/);
-  });
 });

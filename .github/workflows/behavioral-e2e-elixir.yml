@@ -27,53 +27,7 @@ on:
   schedule:
     - cron: '29 3 * * *'
   pull_request:
-    types: [opened, synchronize, reopened, ready_for_review]
-    paths:
-      - 'src/ir/**'
-      - 'src/generator/elixir/**'
-      - 'src/generator/_expr/**'
-      - 'src/platform/elixir.ts'
-      # Shared emission seams the platform tree above delegates into: `_stmt` is
-      # the StmtIR dispatcher this backend's leaf table plugs into, `_payload`
-      # the one tagged-union wire shape, `_i18n` the validation-catalog
-      # collector.  The leading underscore means SHARED, not per-target -- a
-      # change confined to one of them changes what this gate compiles.  Derived
-      # from this block's platform claim and pinned by
-      # test/system/workflow-path-coverage.test.ts.
-      - 'src/generator/_adapters/**'
-      - 'src/generator/_auth/**'
-      - 'src/generator/_channels/**'
-      - 'src/generator/_docker/**'
-      - 'src/generator/_frontend/**'
-      - 'src/generator/_i18n/**'
-      - 'src/generator/_numeric/**'
-      - 'src/generator/_obs/**'
-      - 'src/generator/_packs/**'
-      - 'src/generator/_payload/**'
-      - 'src/generator/_persistence/**'
-      - 'src/generator/sql-pg.ts'
-      - 'src/system/migrations-builder.ts'
-      - 'src/generator/typescript/emit/migrations.ts'
-      - 'src/generator/_stmt/**'
-      - 'src/generator/_test/**'
-      - 'src/generator/_trace/**'
-      - 'src/generator/_walker/**'
-      - 'src/generator/_workflow/**'
-      - 'web/src/testing/**'
-      - 'test/behavioral/**'
-      - 'test/support/**'
-      # The typed corpus manifest + its fixtures are this tier's CASE LIST:
-      # `cases.mjs` derives every feature case from them, so a fixture that
-      # grows a `test e2e`/`test` block mints a case (and needs a wire golden)
-      # here.  Without this a pure-fixture PR fires none of the behavioural
-      # legs — `corpus-build.yml` watches the same dir for the compile tier.
-      - 'test/fixtures/corpus/**'
-      # The cross-backend wire differential (M-T9.11): a change to the differ or
-      # to the canonical goldens must re-verify THIS backend against them.
-      - 'test/_helpers/wire-record.ts'
-      - 'test/_helpers/wire-waivers.ts'
-      - 'test/_helpers/response-diff.ts'
-      - '.github/workflows/behavioral-e2e-elixir.yml'
+    types: [opened, synchronize, reopened, ready_for_review, labeled]
   workflow_dispatch:
 
 permissions:
@@ -97,11 +51,21 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
+  # Frozen-target leg: runs when the frozen-output lock changes, on the `run-frozen`
+  # label, nightly and on dispatch -- never in the merge queue.  The decision is
+  # scripts/frozen-scope.mjs; docs/ci-gating.md -> "Frozen-target legs".
+  frozen-scope:
+    if: github.event_name != 'pull_request' || github.event.pull_request.draft == false
+    permissions:
+      contents: read
+      pull-requests: read
+    uses: ./.github/workflows/frozen-scope.yml
   behavioral-elixir:
     # Draft PRs run only the fast lane (test.yml, langium-generated, workflow-lint,
     # pr-gate); this and the rest of the fan-out fire when the PR is marked ready
     # for review -- see docs/ci-gating.md, "Draft PRs and the runner queue".
-    if: github.event_name != 'pull_request' || github.event.pull_request.draft == false
+    needs: frozen-scope
+    if: needs.frozen-scope.outputs.run == 'true'
     runs-on: ubuntu-latest
     # 45 → 30. The old budget existed because this leg recompiled the ENTIRE hex
     # dep tree (phoenix/ecto/postgrex/open_api_spex/opentelemetry → grpcbox +
@@ -268,7 +232,8 @@ jobs:
     # Draft PRs run only the fast lane (test.yml, langium-generated, workflow-lint,
     # pr-gate); this and the rest of the fan-out fire when the PR is marked ready
     # for review -- see docs/ci-gating.md, "Draft PRs and the runner queue".
-    if: github.event_name != 'pull_request' || github.event.pull_request.draft == false
+    needs: frozen-scope
+    if: needs.frozen-scope.outputs.run == 'true'
     runs-on: ubuntu-latest
     # The shared-database leg (docs/decisions/D-ONE-SCHEMA.md) as a job of its
     # own: ~55 cases (every model storing a value object, plus one per other

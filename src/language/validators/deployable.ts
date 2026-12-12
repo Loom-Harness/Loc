@@ -380,6 +380,19 @@ export function checkDeployableRealizationAxes(d: Deployable, accept: Validation
   );
 }
 
+function reportUnknownDesignPack(d: Deployable, design: string, accept: ValidationAcceptor): void {
+  accept(
+    "error",
+    diagMessage("loom.design-pack-unknown", {
+      design,
+      name: d.name,
+      known: Object.keys(BUILTIN_PACK_LATEST).sort().join(", "),
+      suggestion: nearestName(design, Object.keys(BUILTIN_PACK_LATEST)),
+    }),
+    { node: d, property: "design", code: "loom.design-pack-unknown" },
+  );
+}
+
 /** Rule 14 — design-pack format must match the deployable's
  *  framework.  Two frameworks short-circuit first, because they
  *  self-host and have no `.hbs` pack pipeline: **feliz** (`design:`
@@ -415,6 +428,12 @@ export function checkDeployableDesignPack(
   // combination silently does nothing today.  Warn before the
   // silent drop costs the user a debugging session.
   if (!hasUiBinding && !platformMountsUi(d.platform)) {
+    // The value is inert here, but a bare name that is no built-in pack is
+    // still a wrong name, not just an unused one.
+    if (parseBuiltinDesignRef(d.design) == null && !designIsQuoted(d)) {
+      reportUnknownDesignPack(d, d.design, accept);
+      return;
+    }
     accept(
       "warning",
       diagMessage("loom.design-pack-ignored", {
@@ -479,16 +498,7 @@ export function checkDeployableDesignPack(
   if (parsedRef == null && !designIsQuoted(d)) {
     // A bare name is a built-in pack family, checked against pack discovery
     // (D-REGISTRY-NAMES); only the quoted form names a custom pack.
-    accept(
-      "error",
-      diagMessage("loom.design-pack-unknown", {
-        design: d.design,
-        name: d.name,
-        known: Object.keys(BUILTIN_PACK_LATEST).sort().join(", "),
-        suggestion: nearestName(d.design, Object.keys(BUILTIN_PACK_LATEST)),
-      }),
-      { node: d, property: "design", code: "loom.design-pack-unknown" },
-    );
+    reportUnknownDesignPack(d, d.design, accept);
     return;
   }
   if (parsedRef == null) {

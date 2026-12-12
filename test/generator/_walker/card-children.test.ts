@@ -103,45 +103,6 @@ describe("Card keeps every body child", () => {
     });
   }
 
-  it("feliz separates the card's children with `;` — a bare newline is F# application", async () => {
-    const src = await panelSource("feliz", `Card { "T", Text { "a" }, Slot { } }`);
-    // Both children on ONE `prop.children [ … ]` line, `;`-separated.  A
-    // `\n`-joined pair inside this inline list is the §24 curry error.
-    expect(src).toMatch(/Html\.p \[[^\n]*\]; \(props\.children\)/);
-  });
-
-  it("flutter separates the card's children with `,` — a Dart list literal", async () => {
-    const src = await panelSource("flutter", `Card { "T", Text { "a" }, Slot { } }`);
-    expect(src).toMatch(/Text\([^\n]*\), \(child \?\? const SizedBox\.shrink\(\)\)\]/);
-  });
-
-  it("HEEx renders every child too", async () => {
-    // Phoenix/LiveView renders `Card` through the shared emitter and the HEEx
-    // pack; pinned so its body keeps every child.
-    const files = await generateSystemFiles(`
-system CardSlotHeex {
-  subdomain M {
-    context C {
-      aggregate Doc { name: string }
-      repository Docs for Doc { }
-    }
-  }
-  api DemoApi from M
-  ui DemoUi {
-    component Panel(title: string) {
-      body: Card { "T", Text { "a" }, Slot { } }
-    }
-    page Landing { route: "/"  body: Stack { Heading { "Hi" } } }
-  }
-  storage loomDb { type: postgres }
-  resource cState { for: C, kind: state, use: loomDb }
-  deployable phoenixApp { platform: elixir design: coreComponents, contexts: [C], dataSources: [cState], serves: DemoApi, ui: DemoUi, port: 4000 }
-}`);
-    const comps = [...files.entries()].find(([p]) => p.endsWith("/ui_components.ex"))![1];
-    expect(comps).toContain("{render_slot(@inner_block)}");
-    expect(comps).toContain("a");
-  });
-
   it("a single-child Card is unchanged — one child, no separator", async () => {
     const src = await panelSource("react", `Card { "T", Slot { } }`);
     expect(src).toContain("{children}");

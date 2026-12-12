@@ -1,1 +1,0 @@
-Later segments of a retrieval sort/load path (`lines.nope`) are not checked against the model

@@ -49,26 +49,7 @@ on:
   # reads `paths:` textually and does not follow `&anchor`/`*alias`, so an
   # aliased list would drop this file out of that gate silently.
   pull_request:
-    types: [opened, synchronize, reopened, ready_for_review]
-    paths:
-      # Every phase `generate system` walks, whatever the backend: parse ->
-      # macro expand -> lower -> enrich -> IR validate -> compose, plus the
-      # util/ leaves (naming, code-builder, platform-axes) every emitter
-      # imports.  These are NOT inherited from the `push:` block above:
-      # test/system/workflow-path-coverage.test.ts reads each trigger's own
-      # block, because a post-merge net does not run on the pull request,
-      # which is where this gate's check name is shown.
-      - 'src/language/**'
-      - 'src/macros/**'
-      - 'src/ir/**'
-      - 'src/system/**'
-      - 'src/util/**'
-      - 'src/generator/elixir/render-expr.ts'
-      - 'src/generator/elixir/vanilla/wire-serialize.ts'
-      - 'src/generator/elixir/vanilla/**'
-      - 'test/e2e/vo-roundtrip-elixir-vanilla.test.ts'
-      - '.github/workflows/elixir-vanilla-vo-e2e.yml'
-
+    types: [opened, synchronize, reopened, ready_for_review, labeled]
 permissions:
   contents: read
 
@@ -80,12 +61,22 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
+  # Frozen-target leg: runs when the frozen-output lock changes, on the `run-frozen`
+  # label, nightly and on dispatch -- never in the merge queue.  The decision is
+  # scripts/frozen-scope.mjs; docs/ci-gating.md -> "Frozen-target legs".
+  frozen-scope:
+    if: github.event_name != 'pull_request' || github.event.pull_request.draft == false
+    permissions:
+      contents: read
+      pull-requests: read
+    uses: ./.github/workflows/frozen-scope.yml
   vanilla-vo-e2e:
     runs-on: ubuntu-latest
     # The canonical draft gate: drafts get the fast lane, and the run
     # fires when the PR is marked ready for review.  Pinned verbatim by
     # test/system/draft-gate.test.ts.
-    if: github.event_name != 'pull_request' || github.event.pull_request.draft == false
+    needs: frozen-scope
+    if: needs.frozen-scope.outputs.run == 'true'
     # Cold path: hex deps + plain Phoenix compile + postgres pull is
     # ~3-5min (plain Ecto dep set).  10min is comfortable.
     timeout-minutes: 10

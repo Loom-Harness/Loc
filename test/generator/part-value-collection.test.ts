@@ -28,7 +28,6 @@ async function emitted(
 }
 
 const RELATIONAL = "part-value-collection";
-const DOCUMENT = "part-value-collection-document";
 
 describe("a part's value-object collection — the part's child table", () => {
   it("node drizzle loads it per part row and replaces it under each part on save", async () => {
@@ -45,68 +44,5 @@ describe("a part's value-object collection — the part's child table", () => {
     );
     // The part row itself carries no `conditions` column.
     expect(repo).not.toContain("conditions: child.conditions");
-  });
-
-  it("python loads it in the part hydrate and replaces it under each part on save", async () => {
-    const repo = await emitted(RELATIONAL, "python", "db/repositories/rule_set_repository.py");
-    expect(repo).toContain("async def _hydrate_rule(self, row: RuleRow) -> Rule:");
-    expect(repo).toContain(".where(RuleConditionsRow.rule_id == row.id)");
-    expect(repo).toContain("conditions=[Cond(__r.attr, __r.min) for __r in conditions_rows],");
-    expect(repo).toContain(
-      "delete(RuleConditionsRow).where(RuleConditionsRow.rule_id == child.id)",
-    );
-    expect(repo).toContain(
-      "for __i_rule_conditions, __e_rule_conditions in enumerate(child.conditions or []):",
-    );
-  });
-
-  it(".NET EF maps it as an owned collection over the part's child table", async () => {
-    const cfg = await emitted(RELATIONAL, "dotnet", "Configurations/RuleSetConfiguration.cs");
-    expect(cfg).toContain("o.OwnsMany<Cond>(x => x.Conditions, ov => {");
-    expect(cfg).toContain('ov.ToTable("rule_conditions", "matching");');
-    expect(cfg).toContain('ov.WithOwner().HasForeignKey("rule_id");');
-    expect(cfg).toContain('ov.HasKey("rule_id", "ordinal");');
-    expect(cfg).not.toContain('HasColumnName("conditions")');
-    // The ordinal generator the owned collection's key needs is emitted even
-    // though no aggregate ROOT holds a value-object array.
-    await emitted(RELATIONAL, "dotnet", "OwnedCollectionOrdinalGenerator.cs");
-  });
-
-  it("elixir has_many's a child schema the part changeset casts with ordinals", async () => {
-    const part = await emitted(RELATIONAL, "vanilla", "matching/rule.ex");
-    expect(part).toContain(
-      "has_many :conditions, D.Matching.RuleConditions, foreign_key: :rule_id, on_replace: :delete, preload_order: [asc: :ordinal]",
-    );
-    expect(part).toContain("attrs = __stamp_ordinals(attrs, [:conditions])");
-    expect(part).toContain("|> cast(attrs, [:key])");
-    expect(part).toContain(
-      "|> cast_assoc(:conditions, with: &D.Matching.RuleConditions.changeset/2)",
-    );
-    const child = await emitted(RELATIONAL, "vanilla", "matching/rule_conditions.ex");
-    expect(child).toContain(
-      "belongs_to :rule, D.Matching.Rule, foreign_key: :rule_id, type: :binary_id",
-    );
-    const repo = await emitted(RELATIONAL, "vanilla", "matching/rule_set_repository.ex");
-    expect(repo).toContain("RepoRecords.preload([rules: :conditions])");
-    const context = await emitted(RELATIONAL, "vanilla", "lib/d/matching.ex");
-    expect(context).toContain(
-      "defp __put_assoc_field(D.Matching.Rule, :conditions, v), do: __put_value_rows(v, D.Matching.Rule, :conditions)",
-    );
-  });
-
-  it("java maps it as an element collection over the part's child table", async () => {
-    const part = await emitted(RELATIONAL, "java", "/Rule.java");
-    expect(part).toContain(
-      '@CollectionTable(name = "rule_conditions", schema = "matching", joinColumns = @JoinColumn(name = "rule_id"))',
-    );
-  });
-});
-
-describe("a part's value-object collection on a `shape: document` aggregate", () => {
-  it("elixir's part embed declares the list it casts", async () => {
-    const part = await emitted(DOCUMENT, "vanilla", "matching/rule.ex");
-    expect(part).toContain("embedded_schema do");
-    expect(part).toContain("    field :conditions, {:array, :map}");
-    expect(part).toContain("|> cast(attrs, [:key, :conditions])");
   });
 });

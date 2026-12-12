@@ -282,6 +282,19 @@ function expandModel(model: Model, doc: LangiumDocument, shared?: LangiumSharedS
   for (const [name, cap] of builtinCapabilities()) {
     if (!inv.Capability.has(name)) inv.Capability.set(name, cap);
   }
+  // A macro wins a name collision with a capability, so a capability named
+  // like a macro would never be applied anywhere.
+  for (const node of AstUtils.streamAllContents(model)) {
+    if (isCapability(node) && lookupMacro(node.name)) {
+      recordDiagnostic(doc, {
+        severity: "error",
+        code: "loom.capability-shadowed-by-macro",
+        message: diagMessage("loom.capability-shadowed-by-macro", { name: node.name }),
+        node,
+        property: "name",
+      });
+    }
+  }
   void shared;
   const buildRef = buildCapabilityRef;
   // streamAllContents walks the AST via `$container`-respecting
@@ -556,11 +569,24 @@ function expandOneCall(
   const macro = lookupMacro(name);
   if (!macro) {
     // No macro by this name — try a typed capability (typed-capabilities.md).
-    // Macro wins on a name collision (a stdlib macro shadows a same-named
-    // capability) until the stdlib migrates; that keeps this
-    // purely additive.
+    // A macro wins on a name collision; `loom.capability-shadowed-by-macro`
+    // refuses the colliding declaration, so the collision never passes quietly.
     const cap = inv.Capability.get(name);
     if (cap) {
+      // A capability is a pure mixin with no parameters: an argument would be
+      // dropped on the floor.
+      for (const arg of call.args) {
+        recordDiagnostic(doc, {
+          severity: "error",
+          code: "loom.macro-arg-unknown",
+          message: diagMessage("loom.macro-arg-unknown#capability", {
+            name: arg.name,
+            capName: name,
+          }),
+          node: arg,
+          property: "name",
+        });
+      }
       expandCapability(cap, host, hostKind, call, doc, buildRef, inv);
       return;
     }

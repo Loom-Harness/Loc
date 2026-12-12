@@ -83,6 +83,29 @@ describe("IR unknown-name diagnostics suggest the nearest real name", () => {
     expect(m).toContain("unknown field 'titel' on aggregate 'Order'. Did you mean 'title'?");
   });
 
+  it("loom.retrieval-sort-unknown-field — a later path segment", async () => {
+    const m = await messageOf("loom.retrieval-sort-unknown-field", {
+      ctx: `retrieval R of Order { where: true  sort: [addr.cty asc] }`,
+    });
+    expect(m).toContain(
+      "sort path 'addr.cty' names 'cty', which is not a member of 'Addr'. Did you mean 'city'?",
+    );
+  });
+
+  it("loom.retrieval-sort-unknown-field — a segment past a column", async () => {
+    const m = await messageOf("loom.retrieval-sort-unknown-field", {
+      ctx: `retrieval R of Order { where: true  sort: [title.len asc] }`,
+    });
+    expect(m).toContain("names 'len', which is not a member of column 'title'.");
+  });
+
+  it("a sort path through a value object field resolves", async () => {
+    const codes = (
+      await irDiags({ ctx: `retrieval R of Order { where: true  sort: [addr.city asc] }` })
+    ).map((d) => d.code);
+    expect(codes).not.toContain("loom.retrieval-sort-unknown-field");
+  });
+
   it("loom.retrieval-where-unknown-field", async () => {
     const m = await messageOf("loom.retrieval-where-unknown-field", {
       ctx: `criterion ByT(t: string) of Order = this.titel == t

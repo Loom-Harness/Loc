@@ -180,7 +180,7 @@ describe("MikroORM broker channels", () => {
     for (const name of ["EntityManager", "LockMode"]) {
       if (new RegExp(`\\b${name}\\b`).test(wf.replace(/^import .*$/gm, "")))
         expect(wf, `${name} is imported`).toMatch(
-          new RegExp(`import \\{[^}]*\\b${name}\\b[^}]*\\} from "@mikro-orm/postgresql"`),
+          new RegExp(`import (type )?\\{[^}]*\\b${name}\\b[^}]*\\} from "@mikro-orm/postgresql"`),
         );
     }
     // …and the outbox table is in the entity set so `schema.update()` makes it.

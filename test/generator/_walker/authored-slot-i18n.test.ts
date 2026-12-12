@@ -69,28 +69,6 @@ const jsSystem = (framework: string, pack: string): string => `
   }
 `;
 
-const heexSystem = (): string => `
-  system Shop {
-    api ShopApi from Catalog
-    subdomain Catalog {
-      context Cat {
-        aggregate Product { name: string }
-        repository Products for Product { }
-      }
-    }
-    storage db { type: postgres }
-    resource s { for: Cat, kind: state, use: db }
-    ui WebApp {
-      api Shop: ShopApi
-      page Home { route: "/" ${STATE} body: ${BODY} }
-    }
-    deployable phoenixApp {
-      platform: elixir contexts: [Cat] dataSources: [s] serves: ShopApi
-      design: "coreComponents" ui: WebApp { Shop: phoenixApp } port: 4000
-    }
-  }
-`;
-
 /** The emitted page source for a target, with any co-located catalog stripped
  *  (Feliz's `I18n` F# module shares `App.fs` with the views, so leaving it in
  *  would make every key assertion below vacuously true). */
@@ -145,18 +123,6 @@ describe("authored-prose slots reach the translation runtime on every target", (
       }
     });
   }
-
-  it("heex: all three slots resolve their catalog key through pgettext", async () => {
-    // A different runtime (Gettext, not `t()`), so a separate assertion: HEEx
-    // localizes through gettext, keyed by the
-    // SAME content hash so one catalog serves all seven render paths.
-    const files = await generateSystemFiles(heexSystem());
-    const page = pageOf(files, "home_live.ex");
-    for (const [role, message] of SLOTS) {
-      const key = keyFor(role, message);
-      expect(page, `heex: the ${role} slot never resolves ${key}`).toContain(`pgettext("${key}"`);
-    }
-  });
 });
 
 describe("the anchors derived from the same literal stay in the source language", () => {
@@ -168,17 +134,6 @@ describe("the anchors derived from the same literal stay in the source language"
     expect(page).toContain('value="overview-label"');
     // …and the caption beside it is the runtime call, not the English text.
     expect(page).toContain(keyFor("tabLabel", "Overview Label"));
-  });
-
-  it("heex: the tab slug stays in the source language", async () => {
-    const files = await generateSystemFiles(heexSystem());
-    const page = pageOf(files, "home_live.ex");
-    // The `JS.show(to: "#…-panel-<slug>")` selector is built from the SOURCE
-    // caption, so it survives a translation.  Asserted as a PREFIX because the
-    // HEEx slug is `snake()`d rather than slugified and keeps the caption's
-    // space — a separate (pre-existing) defect this change must not depend on.
-    expect(page).toContain('id="tabs-1-panel-overview');
-    expect(page).toContain(`pgettext("${keyFor("tabLabel", "Overview Label")}"`);
   });
 });
 

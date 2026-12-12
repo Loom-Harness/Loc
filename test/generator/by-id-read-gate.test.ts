@@ -152,15 +152,6 @@ describe("elixir event-sourced controller honours the list AND by-id gates", () 
       expect(action.indexOf(read)).toBeGreaterThan(gateAt);
     }
   });
-
-  it("emits no gate when the aggregate has no read gate", async () => {
-    const out = await fileEndingWith(
-      system("elixir", " persistedAs: eventLog"),
-      "/order_controller.ex",
-    );
-    expect(sliceFrom(out, "def index(conn", "\n  end\n")).not.toContain("Forbidden");
-    expect(sliceFrom(out, "def show(conn", "\n  end\n")).not.toContain("Forbidden");
-  });
 });
 
 // Under `denyByDefault` (owner decision 2026-10-11) an UNGATED

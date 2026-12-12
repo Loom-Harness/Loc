@@ -51,11 +51,11 @@ interface Waiver {
   blockedBy: string;
 }
 
-const VERSIONED: Omit<Waiver, "deferred"> = { reviewUntil: "2027-03-31", blockedBy: "#6704" };
+const VERSIONED: Omit<Waiver, "deferred"> = { reviewUntil: "2027-03-31", blockedBy: "#6703" };
 const versioned = (what: string): Waiver => ({
   deferred:
-    `${what} keys optimistic concurrency on the \`versioned\` name; it reads the ` +
-    "save-time precondition plan fact once #6704 lands.",
+    `${what} keys optimistic concurrency on the \`versioned\` name through ` +
+    "`aggregateIsVersioned`; it moves onto the save-time precondition plan fact with the name gates.",
   ...VERSIONED,
 });
 const DEMAGIC: Omit<Waiver, "deferred"> = { reviewUntil: "2027-03-31", blockedBy: "#6703" };
@@ -75,7 +75,7 @@ const tenantOwned = (what: string): Waiver => ({
 /** Site id → waiver.  Id: `<file>#<enclosing function>#<gate>[$N]`, where the
  *  gate is the capability literal of a direct gate or the helper's name. */
 const WAIVERS: Readonly<Record<string, Waiver>> = {
-  // -- versioned (#6698 / #6704) -------------------------------------------
+  // -- versioned ------------------------------------------------------------
   "src/generator/_frontend/occ.ts#sendsIfMatchPrecondition#aggregateIsVersioned": versioned(
     "The frontend If-Match echo",
   ),

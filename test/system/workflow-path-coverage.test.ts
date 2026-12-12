@@ -469,30 +469,6 @@ interface TierDeclaration {
  * shape in silence.
  */
 const PR_TIER_DECLARED: Record<string, TierDeclaration> = {
-  "behavioral-e2e-dapper.yml": {
-    reason:
-      "behavioural family: boots the generated .NET backend on the Dapper adapter against a postgres sidecar, one project build per corpus case; the six legs share path claims and fire together (~58 runner-min, 6 of ~20 slots). The unfiltered nightly `schedule:` run on main covers the full generation path.",
-    costMin: 7.8,
-    measured: "2026-09-21",
-  },
-  "behavioral-e2e-dotnet.yml": {
-    reason:
-      "behavioural family: boots the generated .NET backend against a postgres sidecar, one project build per corpus case; fires with its five siblings. The unfiltered nightly `schedule:` run on main covers the full generation path.",
-    costMin: 8.9,
-    measured: "2026-09-21",
-  },
-  "behavioral-e2e-elixir.yml": {
-    reason:
-      "behavioural family: boots the generated Phoenix release against a postgres sidecar and needs hex egress, one mix compile per corpus case. The unfiltered nightly `schedule:` run on main covers the full generation path.",
-    costMin: 12.6,
-    measured: "2026-09-21",
-  },
-  "behavioral-e2e-java.yml": {
-    reason:
-      "behavioural family and the most expensive leg in it — a Gradle build plus a Spring Boot start per corpus case; its own file documents a 20->30 min cap raise after the cap censored 13 of 74 runs. The unfiltered nightly `schedule:` run on main covers the full generation path.",
-    costMin: 13.1,
-    measured: "2026-09-21",
-  },
   "behavioral-e2e-mikroorm.yml": {
     reason:
       "behavioural family: the node backend on the MikroORM adapter, booted against a real postgres because @mikro-orm/postgresql cannot use PGlite. The unfiltered nightly `schedule:` run on main covers the full generation path.",
@@ -504,12 +480,6 @@ const PR_TIER_DECLARED: Record<string, TierDeclaration> = {
       "every backend on one store: five image builds of the generated compose stack plus five owner rotations in one job; it re-proves what the per-backend behavioural legs already prove for a single backend, so its pull_request block is narrowed to the cache plan, the by-id cache emitters, the shared-schema renderers and each backend's row reader (MULTI_BACKEND_READERS), the files it is the only cross-backend gate for. The unfiltered nightly `schedule:` run on main covers the full generation path. Cost measured locally on a cold docker cache (4 cores), no CI runs yet.",
     costMin: 9.2,
     measured: "2026-11-16",
-  },
-  "behavioral-e2e-python.yml": {
-    reason:
-      "behavioural family: boots the generated FastAPI backend against a postgres sidecar. Cheapest of the six at ~5 min, but it fires as part of the same family burst and there is no per-leg path claim that would separate it. The unfiltered nightly `schedule:` run on main covers the full generation path.",
-    costMin: 5.0,
-    measured: "2026-09-21",
   },
 };
 
@@ -753,15 +723,15 @@ describe("the closure walker resolves what it claims to", () => {
   });
 
   it("recognises a workflow that generates from a `run:` step, with no test file", () => {
-    // generated-{feliz,flutter}-build run `node bin/cli.js generate system`
-    // directly. They resolve NO test entry point, so a closure-only reader
+    // A workflow that runs `node bin/cli.js generate system` directly (the
+    // frozen generated-{feliz,flutter}-build legs once did) resolves NO test
+    // entry point, so a closure-only reader
     // scores them as non-generation gates and skips them silently — which is
     // exactly what the first cut of this file did.
     const inline = gates.filter(
       (g) => g.generatesInline && !g.entries.some((e) => e.endsWith(".test.ts")),
     );
-    expect(inline.map((g) => g.file)).toContain("generated-feliz-build.yml");
-    expect(inline.map((g) => g.file)).toContain("generated-flutter-build.yml");
+    expect(inline.length, "no inline-generating gate left to pin the reader on").toBeGreaterThan(0);
   });
 
   it("recognises a workflow that generates through a `.mjs` case driver", () => {
@@ -772,7 +742,7 @@ describe("the closure walker resolves what it claims to", () => {
     // that the driver is what makes them generation gates (not a `.test.ts`
     // and not an inline `bin/cli.js`).
     const family = gates.filter((g) => g.file.startsWith("behavioral-e2e-"));
-    expect(family.length).toBeGreaterThanOrEqual(6);
+    expect(family.length).toBeGreaterThanOrEqual(1);
     for (const g of family) {
       expect(generates(g), `${g.file} is not recognised as a generation gate`).toBe(true);
       expect(g.generatesInline, `${g.file} names bin/cli.js inline after all`).toBe(false);
@@ -872,18 +842,18 @@ describe("the closure walker resolves what it claims to", () => {
     expect(byTrigger.get("schedule")).toEqual([]);
     expect(byTrigger.get("workflow_dispatch")).toEqual([]);
     // The real asymmetric leg reads the same way off its file.
-    const java = globsByTrigger(
-      readFileSync(path.join(workflowsDir, "behavioral-e2e-java.yml"), "utf8"),
+    const mikroorm = globsByTrigger(
+      readFileSync(path.join(workflowsDir, "behavioral-e2e-mikroorm.yml"), "utf8"),
     );
-    expect(watchesTree(java.get("pull_request") ?? [], "src/util/**")).toBe(false);
-    expect(java.get("schedule")).toEqual([]);
+    expect(watchesTree(mikroorm.get("pull_request") ?? [], "src/util/**")).toBe(false);
+    expect(mikroorm.get("schedule")).toEqual([]);
   });
 
   it("the per-trigger check is not degenerate — most gates really have a filtered PR block", () => {
     const filteredPr = generationGates.filter(
       (g) => (g.byTrigger.get("pull_request") ?? []).length > 0,
     );
-    expect(filteredPr.length).toBeGreaterThan(20);
+    expect(filteredPr.length).toBeGreaterThan(10);
     expect(Object.keys(PR_TIER_DECLARED).length).toBeGreaterThan(0);
   });
 

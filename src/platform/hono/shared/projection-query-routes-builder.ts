@@ -153,6 +153,9 @@ function unloweredWhere(projName: string): string {
   );
 }
 
+/** The import line the mikroorm-only imports are spliced after. */
+const DISPATCHER_IMPORT = `import { type DomainEventDispatcher } from "${barrel("events")}";`;
+
 export function buildQueryProjectionsFile(
   ctx: EnrichedBoundedContextIR,
   /** `persistence: mikroorm` — read the direct-table shapes through the
@@ -308,12 +311,11 @@ export function buildQueryProjectionsFile(
   lines.push(
     `import { DomainError, AggregateNotFoundError, ForbiddenError, ExternHandlerError } from "${NODE_MODULES.errors}";`,
   );
-  lines.push(`import { type DomainEventDispatcher } from "${barrel("events")}";`);
-  if (usingMikro) {
-    // The direct-table shapes need the Row entity classes + `raw`; the
-    // repository-sourced shape needs neither.  Both are body-scan-gated below.
-    lines.push(`import { EntityManager } from "@mikro-orm/postgresql";`);
-  } else {
+  lines.push(DISPATCHER_IMPORT);
+  // Under mikroorm the direct-table shapes need the Row entity classes + `raw`;
+  // the repository-sourced shape needs neither.  Both are body-scan-gated in
+  // `buildQueryProjectionsFile`'s tail.
+  if (!usingMikro) {
     lines.push(`import type { NodePgDatabase } from "drizzle-orm/node-postgres";`);
   }
   // `schema` is normally needed only for `NodePgDatabase<typeof schema>` — a
@@ -377,6 +379,16 @@ export function buildQueryProjectionsFile(
   if (anyIntegralAggregate(projections)) lines.push(...INT_WIRE_HELPER);
   if (anyRawInstantSelect(projections)) lines.push(...renderRawInstantHelper(), "");
 
+  // An enum a parameter names is spelled `<Enum>Schema` by `zodFor`, so its
+  // `z.enum` is declared here, ahead of the `<Proj>Query` schemas that read it.
+  const paramReach = collectReachableTypes(
+    projections.flatMap((p) => projectionQueryParams(p, ctx).map((q) => q.type)),
+    voPool,
+  );
+  for (const e of enumPool(ctx).filter((e) => paramReach.enums.has(e.name))) {
+    const values = e.values.map((v) => `"${v}"`).join(", ");
+    lines.push(`const ${e.name}Schema = z.enum([${values}]).openapi("${e.name}");`);
+  }
   // Per-projection row / response schema (the declared `<Proj>Row` shape).
   for (const p of projections) {
     const T = N.type(p.name);
@@ -432,7 +444,7 @@ export function buildQueryProjectionsFile(
     lines.push(...parts.reader, "");
   }
   lines.push(`export function queryProjectionsRoutes(`);
-  lines.push(`  db: ${usingMikro ? "EntityManager" : `${TT.NodePgDatabase}<typeof schema>`},`);
+  lines.push(`  db: ${usingMikro ? TT.EntityManager : `${TT.NodePgDatabase}<typeof schema>`},`);
   lines.push(`  ${usesEvents ? "events" : "_events"}: ${TT.DomainEventDispatcher},`);
   lines.push(`): ${T.OpenAPIHono} {`);
   lines.push(`  const app = newApp();`);
@@ -544,9 +556,8 @@ export function buildQueryProjectionsFile(
   if (rowClasses.length > 0)
     extra.push(`import { ${rowClasses.join(", ")} } from "${barrel("entities")}";`);
   if (extra.length === 0) return `${file}\n`;
-  // Splice after the EntityManager import, keeping the import block contiguous.
-  const marker = `import { EntityManager } from "@mikro-orm/postgresql";`;
-  return `${file.replace(marker, [marker, ...extra].join("\n"))}\n`;
+  // Splice after the dispatcher import, keeping the import block contiguous.
+  return `${file.replace(DISPATCHER_IMPORT, [DISPATCHER_IMPORT, ...extra].join("\n"))}\n`;
 }
 
 /** One query-time projection route: `GET /<projName>` under `/projections`.
@@ -628,7 +639,7 @@ function emitQueryProjectionRoute(
       fromGate !== undefined ||
       [...joinContracts.values()].some((c) => c.gate !== undefined || c.masks.length > 0);
     const userType = routeUsesUser ? `import("${authModule("user-types")}").User` : "unknown";
-    const dbType = usingMikro ? "EntityManager" : `${TT.NodePgDatabase}<typeof schema>`;
+    const dbType = usingMikro ? TT.EntityManager : `${TT.NodePgDatabase}<typeof schema>`;
     // The reader: the declared parameters arrive as one record, the principal
     // as the last argument.
     const reader = [

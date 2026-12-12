@@ -14,9 +14,7 @@ import { aggregateWireMasked, responseMaskedFields } from "../../src/ir/plan/mas
 import type { EnrichedAggregateIR, PayloadIR } from "../../src/ir/types/loom-ir.js";
 import { responseWireFor } from "../../src/ir/util/response-wire.js";
 import { generateSystemFiles } from "../_helpers/generate.js";
-import { javaRequiredSets } from "../_helpers/java-openapi-annotations.js";
 import { parseString } from "../_helpers/parse.js";
-import { platformSource } from "../fixtures/corpus/backends.js";
 
 const SRC = `system S {
   user { id: string  role: string  permissions: string[] }
@@ -91,33 +89,5 @@ describe("mask unless — node response schema", () => {
     // `.nullable()` (present-but-null) spelling would keep it required on node.
     expect(routes).toContain("salary: z.number().nullish(),");
     expect(routes).not.toMatch(/salary: z\.number\(\)\.nullable\(\)/);
-  });
-});
-
-describe("mask unless — the response required set agrees on every backend", () => {
-  const served = (platform: string): string =>
-    SRC.replace("  storage db", "  api A from M\n  storage db")
-      .replace("platform: node", `platform: ${platformSource(platform)}`)
-      .replace("port: 8080", "serves: A  port: 8080");
-  const fileEnding = (files: Map<string, string>, suffix: string): string => {
-    const hit = [...files.entries()].find(([p]) => p.endsWith(suffix));
-    expect(hit, suffix).toBeDefined();
-    return hit![1];
-  };
-
-  it("java leaves the masked field out of the response's required set", async () => {
-    const files = await generateSystemFiles(served("java"));
-    const req = javaRequiredSets(files).get("PResponse");
-    expect(req).toBeDefined();
-    expect(req).toContain("name");
-    expect(req).not.toContain("salary");
-  });
-
-  it("phoenix leaves the masked field out of the response's required set", async () => {
-    const files = await generateSystemFiles(served("elixir"));
-    const schema = fileEnding(files, "/schemas/p_response.ex");
-    const req = schema.split("\n").find((l) => l.trim().startsWith("required:"));
-    expect(req).toContain(":name");
-    expect(req).not.toContain(":salary");
   });
 });

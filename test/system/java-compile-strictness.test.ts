@@ -37,8 +37,8 @@ describe("the java compile gate runs javac at -Xlint:all -Werror", () => {
 
   // Both java compile legs: the fixture set and every corpus feature.
   const LEGS = [
-    { workflow: "java-build.yml", run: "npm run test:java\n" },
-    { workflow: "corpus-build.yml", run: "npm run test:java-corpus" },
+    { workflow: "java-build.yml", run: "npm run test:java\n", pins: 0 }, // frozen leg: the scope job decides, no paths filter
+    { workflow: "corpus-build.yml", run: "npm run test:java-corpus", pins: 1 },
   ] as const;
 
   it.each(LEGS)("$workflow installs it into ~/.gradle/init.d before the gradle run", (leg) => {
@@ -53,8 +53,8 @@ describe("the java compile gate runs javac at -Xlint:all -Werror", () => {
   it.each(LEGS)("$workflow re-runs when the init script changes", (leg) => {
     const wf = read(`.github/workflows/${leg.workflow}`);
     const pins = wf.split("\n").filter((l) => l.trim() === `- '${INIT_SCRIPT}'`);
-    // One per path-filtered trigger (`pull_request:`).
-    expect(pins).toHaveLength(1);
+    // One per path-filtered trigger (`pull_request:`); a frozen leg has none.
+    expect(pins).toHaveLength(leg.pins);
   });
 });
 
@@ -84,7 +84,7 @@ describe("the self-invoking java legs pass the same init script", () => {
   });
 
   it.each([
-    { workflow: "behavioral-e2e-java.yml", pins: 1 }, // pull_request:
+    { workflow: "behavioral-e2e-java.yml", pins: 0 }, // frozen leg: no paths filter
     { workflow: "pairwise.yml", pins: 1 }, // pull_request:
   ])("$workflow re-runs when the init script changes", ({ workflow, pins }) => {
     const wf = read(`.github/workflows/${workflow}`);
