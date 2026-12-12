@@ -33,7 +33,6 @@ import type {
   TypeAtom,
   TypeRef,
   Workflow,
-  WorkflowCreateDecl,
 } from "../../../language/generated/ast.js";
 import {
   isAggregate,
@@ -783,20 +782,25 @@ export function instanceRoutePath(workflow: string): string {
  *  implicit `Start<W>` of a positional create, or the declared `command`
  *  record of `create(cmd: StartX)`.  The scaffold routes it at
  *  `POST /workflows/<w>`. */
-export function workflowStartTargets(
-  ctx: BoundedContext,
-): readonly { readonly workflow: Workflow; readonly record: string }[] {
+export function workflowStartTargets(ctx: BoundedContext): readonly {
+  readonly workflow: Workflow;
+  readonly record: string;
+  readonly createName: string | undefined;
+}[] {
   const commands = new Set(
     (ctx.members ?? [])
       .filter(isPayloadDecl)
       .filter((p) => p.kind === "command")
       .map((p) => p.name),
   );
-  const out: { workflow: Workflow; record: string }[] = [];
+  const out: { workflow: Workflow; record: string; createName: string | undefined }[] = [];
   for (const workflow of (ctx.members ?? []).filter(isWorkflow)) {
-    const create = workflow.members.find(
-      (m): m is WorkflowCreateDecl => isWorkflowCreateDecl(m) && !m.name && !m.correlation,
-    );
+    const creates = workflow.members.filter(isWorkflowCreateDecl);
+    // The create the command route serves: the unnamed command create, else the
+    // first create when it is a named command create.
+    const create =
+      creates.find((c) => !c.name && !c.correlation) ??
+      (creates[0]?.name && !creates[0].correlation ? creates[0] : undefined);
     if (!create) continue;
     const sole = create.params.length === 1 ? create.params[0]!.type : undefined;
     const named = sole?.base.$type === "NamedType" ? sole.base.target.$refText : undefined;
@@ -804,18 +808,22 @@ export function workflowStartTargets(
       named !== undefined && commands.has(named) && !sole?.array && !sole?.optional
         ? named
         : undefined;
-    out.push({ workflow, record: declared ?? workflowStartRecordName(workflow.name) });
+    out.push({
+      workflow,
+      record: declared ?? workflowStartRecordName(workflow.name, create.name),
+      createName: create.name || undefined,
+    });
   }
   return out;
 }
 
-/** `Start<W>` — the implicit record a positional workflow `create` catches
- *  (`startRecordName` in `src/ir/plan/command-bus.ts`). */
-function workflowStartRecordName(workflow: string): string {
-  return `Start${upperFirst(workflow)}`;
+/** `Start<W>` / `<Name><W>` — the implicit record a positional workflow
+ *  `create` catches (`startRecordName` in `src/ir/plan/command-bus.ts`). */
+function workflowStartRecordName(workflow: string, createName?: string | null): string {
+  return `${upperFirst(createName || "start")}${upperFirst(workflow)}`;
 }
 
 /** `/workflows/<w>` — a workflow's command route path. */
-export function workflowStartRoutePath(workflow: string): string {
-  return `/workflows/${snake(workflow)}`;
+export function workflowStartRoutePath(workflow: string, createName?: string): string {
+  return `/workflows/${snake(workflow)}${createName ? `/${snake(createName)}` : ""}`;
 }

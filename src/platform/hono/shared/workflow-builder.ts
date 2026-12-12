@@ -199,6 +199,7 @@ import {
   commandCreateEntryResult,
   commandCreateResult,
   emitsCommandRoute,
+  workflowRunPath,
 } from "../../../ir/util/workflow-command-route.js";
 import { type WriteScopeContext, writeScopeContext } from "../../../ir/util/write-scope-guards.js";
 import { API_BASE_PATH } from "../../../util/api-base.js";
@@ -743,7 +744,8 @@ export function buildWorkflowsFile(
   const served = (wf: WorkflowIR, method: string, sub: string): boolean =>
     servesDerivedRoute(ctx, method, `${API_BASE_PATH}/workflows/${snake(wf.name)}${sub}`);
   const commandRouted = (wf: WorkflowIR): boolean =>
-    emitsCommandRoute(wf) && served(wf, "post", "");
+    emitsCommandRoute(wf) &&
+    servesDerivedRoute(ctx, "post", `${API_BASE_PATH}${workflowRunPath(wf)}`);
   const instanceRoutes = (wf: WorkflowIR) => ({
     list: !!wf.instanceWireShape && served(wf, "get", "/instances"),
     byId: !!wf.instanceWireShape && served(wf, "get", "/instances/{id}"),
@@ -1485,7 +1487,7 @@ function emitWorkflowRoute(
     out.push(`app.openapi(`);
     out.push(`  createRoute({`);
     out.push(`    method: "post",`);
-    out.push(`    path: "/${snake(wf.name)}",`);
+    out.push(`    path: "${workflowRunPath(wf).slice("/workflows".length)}",`);
     out.push(`    tags: ["workflows"],`);
     out.push(`    operationId: "${camelId(opWorkflow(wf.name))}",`);
     out.push(`    request: {`);

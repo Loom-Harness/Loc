@@ -104,6 +104,7 @@ import { reasonPhrase } from "../ir/util/wire-policy.js";
 import {
   commandCreateEntryResult,
   commandCreateResult,
+  workflowRunPath,
 } from "../ir/util/workflow-command-route.js";
 import { descriptorFor } from "../platform/metadata.js";
 import { API_BASE_PATH } from "../util/api-base.js";
@@ -767,7 +768,8 @@ function workflowRoutes(
   const base = `${API_BASE_PATH}/workflows`;
   for (const wf of ctx.workflows) {
     const wfPath = `${base}/${snake(wf.name)}`;
-    if (workflowEmitsCommandRoute(wf) && servesDerivedRoute(ctx, "post", wfPath)) {
+    const runPath = `${API_BASE_PATH}${workflowRunPath(wf)}`;
+    if (workflowEmitsCommandRoute(wf) && servesDerivedRoute(ctx, "post", runPath)) {
       const name = reqName({ kind: "workflow", workflow: wf.name });
       const request = workflowRequestParams(wf, ctx);
       doc.schemas.set(
@@ -794,7 +796,7 @@ function workflowRoutes(
           200: { description: "OK", content: json(schemaFor(result.type, "response", doc.used)) },
         };
       for (const st of workflowRouteErrorStatuses(wf, ctx)) responses[st] ??= problem(st);
-      addOperation(doc, wfPath, "post", {
+      addOperation(doc, runPath, "post", {
         tags: ["workflows"],
         operationId: camelId(opWorkflow(wf.name)),
         requestBody: {

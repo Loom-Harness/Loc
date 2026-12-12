@@ -21,6 +21,7 @@
 // its own `JSON.parse(JSON.stringify(…))`.
 
 import { isBuiltinShared } from "../../util/builtin-type-names.js";
+import { snake } from "../../util/naming.js";
 import { PRINCIPAL_ROLE } from "../../util/principal.js";
 import { createRequestRecord } from "../plan/create-request.js";
 import { membershipRole } from "../plan/membership-role.js";
@@ -64,7 +65,11 @@ import { pagedFindRoutes } from "../util/paged-find-routes.js";
 import { isFrontendReadableProjection, projectionReadShape } from "../util/projection-read.js";
 import { requestNamesForContexts } from "../util/request-names.js";
 import { aggregateIsVersioned } from "../util/versioned-capability.js";
-import { emitsCommandRoute, workflowResultSegment } from "../util/workflow-command-route.js";
+import {
+  emitsCommandRoute,
+  workflowResultSegment,
+  workflowRunPath,
+} from "../util/workflow-command-route.js";
 import { drop, keep, list, type Rule, record, union } from "./allowlist.js";
 import { componentRule, exprRule, layoutRule, messageRule, typeRule, uiRule } from "./ui-spec.js";
 
@@ -162,6 +167,9 @@ export interface ContractWorkflow {
   /** The route segment of the aggregate a successful start created, when the
    *  start route answers with its id. */
   resultSegment?: string;
+  /** The start route's path below the api base, on a start served by a named
+   *  `create` (`/workflows/<wf>/<name>`); absent when it is `/workflows/<wf>`. */
+  runPath?: string;
   /** The identifier base of its client surface (`<base>Request`,
    *  `use<base>Workflow`), on a workflow a command starts: its name, unless an
    *  aggregate's create or operation request already spells that
@@ -355,6 +363,7 @@ const workflowRule = record<ContractWorkflow>("ContractWorkflow", {
   context: keep,
   params: list(paramRule),
   resultSegment: keep,
+  runPath: keep,
   requestBase: keep,
   instance: list(
     record<ContractInstanceField>("ContractInstanceField", {
@@ -541,6 +550,7 @@ export function buildFrontendContract(
     for (const wf of ctx.workflows) {
       const command = emitsCommandRoute(wf);
       const resultSegment = command ? workflowResultSegment(wf) : undefined;
+      const runPath = command ? workflowRunPath(wf) : undefined;
       workflows.push(
         as(
           workflowRule,
@@ -556,6 +566,9 @@ export function buildFrontendContract(
                 }
               : {}),
             ...(resultSegment !== undefined ? { resultSegment } : {}),
+            ...(runPath !== undefined && runPath !== `/workflows/${snake(wf.name)}`
+              ? { runPath }
+              : {}),
             ...(command ? { requestBase: requestNames.workflow(wf.name) } : {}),
             ...(wf.instanceWireShape
               ? {

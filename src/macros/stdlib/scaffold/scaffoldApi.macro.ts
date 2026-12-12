@@ -110,8 +110,8 @@ export default defineMacro({
       // A workflow start sends the record its primary create catches (the
       // implicit `Start<W>`, or the declared command record) at the workflow's
       // command route path, which that route answers.
-      for (const { workflow: w, record } of workflowStartTargets(ctx)) {
-        const path = workflowStartRoutePath(w.name);
+      for (const { workflow: w, record, createName } of workflowStartTargets(ctx)) {
+        const path = workflowStartRoutePath(w.name, createName);
         if (taken.has(record) || authored.has(routeSlotOf("POST", path))) continue;
         out.push(sendRoute("POST", path, ctx.name, record));
       }

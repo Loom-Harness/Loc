@@ -56,6 +56,7 @@ import { byIdRouteFind } from "../util/read-gates.js";
 import { realtimeRoomPlan } from "../util/realtime-rooms.js";
 import { classifyTenantStance, type TenantStance } from "../util/tenant-stance.js";
 import { walkWorkflowStmtsDeep } from "../util/walk.js";
+import { workflowRunPath } from "../util/workflow-command-route.js";
 import { channelPlan } from "./channel-plan.js";
 import { deployableNeedsInbox } from "./consumer-inbox.js";
 import { mountedSurfaceView } from "./derived-surface.js";
@@ -463,9 +464,10 @@ export function entrySurface(args: EntrySurfaceArgs): EntrySurface {
 
     for (const wf of ctx.workflows) {
       const base = `${API_BASE_PATH}/workflows/${snake(wf.name)}`;
+      const runPath = `${API_BASE_PATH}${workflowRunPath(wf)}`;
       const owner = { context, workflow: wf.name };
       if (workflowEmitsCommandRoute(wf)) {
-        http("workflowStart", "post", base, {
+        http("workflowStart", "post", runPath, {
           tenancy: callerTenant,
           gates: workflowGates(wf.statements),
           owner,

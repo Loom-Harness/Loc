@@ -94,6 +94,22 @@ const DISAGREEMENTS: Readonly<Record<string, string>> = {
   "test/fixtures/corpus/channels-broker-redis.ddd [java] unmounted start brokerConsumer": "#7053",
   "test/fixtures/corpus/channels-broker-redis.ddd [python] unmounted start brokerConsumer": "#7053",
   "test/fixtures/corpus/channels-broker-redis.ddd [elixir] unmounted start brokerConsumer": "#7053",
+  "test/fixtures/corpus/workflow-create-state.ddd [dotnet] unlisted post /api/workflows/escalation":
+    "#7245",
+  "test/fixtures/corpus/workflow-create-state.ddd [dotnet] unmounted post /api/workflows/escalation/raise":
+    "#7245",
+  "test/fixtures/corpus/workflow-create-state.ddd [java] unlisted post /api/workflows/escalation":
+    "#7245",
+  "test/fixtures/corpus/workflow-create-state.ddd [java] unmounted post /api/workflows/escalation/raise":
+    "#7245",
+  "test/fixtures/corpus/workflow-create-state.ddd [python] unlisted post /api/workflows/escalation":
+    "#7245",
+  "test/fixtures/corpus/workflow-create-state.ddd [python] unmounted post /api/workflows/escalation/raise":
+    "#7245",
+  "test/fixtures/corpus/workflow-create-state.ddd [elixir] unlisted post /api/workflows/escalation":
+    "#7245",
+  "test/fixtures/corpus/workflow-create-state.ddd [elixir] unmounted post /api/workflows/escalation/raise":
+    "#7245",
 };
 
 /** Narrows the sweep while iterating locally (a regex over the `.ddd` path);

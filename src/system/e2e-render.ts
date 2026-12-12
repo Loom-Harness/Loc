@@ -39,7 +39,11 @@ import {
   routedParamSource,
 } from "../ir/util/routed-handler.js";
 import { walkExprDeep } from "../ir/util/walk.js";
-import { commandCreateResult, emitsCommandRoute } from "../ir/util/workflow-command-route.js";
+import {
+  commandCreateResult,
+  emitsCommandRoute,
+  workflowRunPath,
+} from "../ir/util/workflow-command-route.js";
 import { emitsInstanceRoutes } from "../ir/util/workflow-instances.js";
 import { platformFor } from "../platform/registry.js";
 import { API_BASE_PATH } from "../util/api-base.js";
@@ -1226,7 +1230,7 @@ function renderWorkflowCall(wf: WorkflowIR, call: ApiCallShape, ctx: RenderCtx):
     // One argument, and it IS the body: the facade's `create` params by name,
     // exactly like `api.<aggs>.create({…})`.
     const body = call.args[0] ? renderE2EExpr(call.args[0], ctx) : "{}";
-    const url = `\`\${base}${prefix}/workflows/${slug}\``;
+    const url = `\`\${base}${prefix}${workflowRunPath(wf)}\``;
     // The optional second argument sends an `If-Match` header the workflow's
     // saves must not act on (validated as `loom.e2e-call-options`).
     const options = readE2eCallOptions(call.args[1]);

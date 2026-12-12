@@ -9,6 +9,7 @@
 // of a route's binding.
 
 import type { CommandHandlerIR, QueryHandlerIR, RouteIR, WorkflowIR } from "../types/loom-ir.js";
+import { emitsCommandRoute, workflowRunPath } from "../util/workflow-command-route.js";
 import { type CommandBusContext, handlerFor, workflowCommandPath } from "./command-bus.js";
 import { startHandler, type WorkflowStart, workflowStartFor } from "./workflow-start.js";
 import { sendsIn } from "./workflow-steps.js";
@@ -107,10 +108,13 @@ export function startedWorkflow(route: RouteIR, ctx: CommandBusContext): Workflo
   if (b.kind !== "send" || b.context !== ctx.name || route.method.toUpperCase() !== "POST")
     return undefined;
   const caught = handlerFor(ctx, b.record)?.handler;
-  if (caught?.form !== "workflow-create" || route.path !== workflowCommandPath(caught.workflow))
-    return undefined;
+  if (caught?.form !== "workflow-create") return undefined;
   const wf = (ctx.workflows as readonly WorkflowIR[]).find((w) => w.name === caught.workflow);
-  return wf?.creates.some((c) => c.name === null && c.triggerKind === "command") ? wf : undefined;
+  if (!wf || !emitsCommandRoute(wf)) return undefined;
+  const created = caught.name === "create" ? null : caught.name;
+  return route.path === workflowRunPath(wf) && route.path === workflowCommandPath(wf.name, created)
+    ? wf
+    : undefined;
 }
 
 /** The workflow starts a workflow `send` or one of `routes` reaches in
