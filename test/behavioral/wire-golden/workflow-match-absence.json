@@ -60,6 +60,93 @@
     },
     {
       "seq": 6,
+      "method": "POST",
+      "path": "/api/accts/{id}/deposit",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 7,
+      "method": "GET",
+      "path": "/api/accts",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "bal": 108,
+            "id": "<volatile:key>",
+            "label": "x",
+            "rowVersion": 4
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 1,
+        "totalPages": 1
+      }
+    },
+    {
+      "seq": 8,
+      "method": "GET",
+      "path": "/api/bonuses",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "acct": "<uuid>",
+            "id": "<volatile:key>",
+            "n": 7,
+            "rowVersion": 1
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 1,
+        "totalPages": 1
+      }
+    },
+    {
+      "seq": 9,
+      "method": "GET",
+      "path": "/api/bonuses/{id}",
+      "status": 200,
+      "body": {
+        "acct": "<uuid>",
+        "id": "<volatile:key>",
+        "n": 7,
+        "rowVersion": 1
+      }
+    },
+    {
+      "seq": 10,
+      "method": "POST",
+      "path": "/api/bonuses/{id}/update",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 11,
+      "method": "DELETE",
+      "path": "/api/bonuses/{id}",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 12,
+      "method": "POST",
+      "path": "/api/accts/{id}/update",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 13,
+      "method": "DELETE",
+      "path": "/api/accts/{id}",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 14,
       "method": "PATCH",
       "path": "/api/accts",
       "status": 405,
@@ -73,7 +160,7 @@
       }
     },
     {
-      "seq": 7,
+      "seq": 15,
       "method": "GET",
       "path": "/__loom_no_such_path",
       "status": 404,
@@ -87,7 +174,7 @@
       }
     },
     {
-      "seq": 8,
+      "seq": 16,
       "method": "POST",
       "path": "/api/accts",
       "status": 400,
@@ -97,6 +184,27 @@
         "instance": "/api/accts",
         "status": 400,
         "title": "Bad Request",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 17,
+      "method": "POST",
+      "path": "/api/accts/{id}/deposit",
+      "status": 422,
+      "body": {
+        "code": "problem.field-invalid",
+        "detail": "One or more fields are invalid.",
+        "errors": [
+          {
+            "code": "field.missing",
+            "message": "n is required",
+            "pointer": "/n"
+          }
+        ],
+        "instance": "/api/accts/{id}/deposit",
+        "status": 422,
+        "title": "Validation failed",
         "type": "about:blank"
       }
     }

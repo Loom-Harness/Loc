@@ -50,5 +50,15 @@ system WorkflowMatchAbsence {
     api.bonuses.create({ acct: x.id, n: 7 })
     api.creditViaMatch.run({ a: x.id })
     expect(api.accts.getById(x).bal).toBe(107)
+
+    // The derived surface, so each derived route has a runtime caller.
+    api.accts.deposit(x, { n: 1 })
+    expect(api.accts.all().items.length).toBe(1)
+    let b = api.bonuses.all().items.first()
+    expect(api.bonuses.getById(b).n).toBe(7)
+    api.bonuses.update(b, { acct: x.id, n: 8 })
+    api.bonuses.destroy(b)
+    api.accts.update(x, { label: "y", bal: 0 })
+    api.accts.destroy(x)
   }
 }
