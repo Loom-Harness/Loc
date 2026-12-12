@@ -13,7 +13,7 @@ system ResourceVerbs {
       policy { read jobs requires currentUser.role == "agent" }
 
       commandHandler Submit(text: string): int {
-        files.put("note-" + text, text)
+        files.put("notes/" + text, text)
         jobs.enqueue(text)
         return 1
       }
@@ -62,9 +62,13 @@ system ResourceVerbs {
     expect(stats.consumers).toBe(0)
     expect(api.desk.backlog()).toBe(2)
 
-    let keys = api.desk.noteKeys("note-")
+    // Keys keep their `/` and answer unmangled, in key order, on every store.
+    let keys = api.desk.noteKeys("notes/")
     expect(keys.length).toBe(2)
-    expect(api.desk.noteKeys("other-").length).toBe(0)
+    expect(keys.first()).toBe("notes/a")
+    expect(keys.where(k => k == "notes/b").length).toBe(1)
+    expect(api.desk.noteKeys("notes_").length).toBe(0)
+    expect(api.desk.noteKeys("other/").length).toBe(0)
 
     let n = api.notes.create({ text: "x" })
     api.notes.update(n, { text: "y" })

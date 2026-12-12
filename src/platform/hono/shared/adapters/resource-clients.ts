@@ -201,7 +201,12 @@ export const localDiskResourceAdapter: ResourceAdapter = {
       // Guard against path traversal: keys are minted server-side (uuids),
       // but a `GET /files/:key` param is caller-supplied, so keep the resolved
       // path inside the data dir.
-      out.push(`  const safe = key.replace(/[^A-Za-z0-9._-]/g, "_");`);
+      // The encoding is reversible (`%HH` per byte, `.` included so a key never
+      // spells `..` or a sidecar name), which `$list` relies on to answer the
+      // original keys.
+      out.push(
+        `  const safe = encodeURIComponent(key).replace(/[!'()*.]/g, (c) => "%" + c.charCodeAt(0).toString(16).toUpperCase());`,
+      );
       out.push(`  return path.join(${r.name}Dir, safe);`);
       out.push(`}`);
       out.push(``);
@@ -222,7 +227,7 @@ export const localDiskResourceAdapter: ResourceAdapter = {
       out.push(`  try {`);
       out.push(`    const names = await fs.readdir(${r.name}Dir);`);
       out.push(
-        `    return names.filter((n) => !n.endsWith(".meta.json") && n.startsWith(prefix));`,
+        `    return names.filter((n) => !n.endsWith(".meta.json")).map((n) => decodeURIComponent(n)).filter((k) => k.startsWith(prefix)).sort();`,
       );
       out.push(`  } catch (err) {`);
       out.push(`    if ((err as { code?: string }).code === "ENOENT") return [];`);

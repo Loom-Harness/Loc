@@ -21,12 +21,12 @@
     "files": [
       {
         "resource": "orderFiles",
-        "key": "orders_ada",
+        "key": "orders%2Fada",
         "size": 5
       },
       {
         "resource": "orderFiles",
-        "key": "orders_bo-long-name",
+        "key": "orders%2Fbo-long-name",
         "size": 14
       }
     ]
