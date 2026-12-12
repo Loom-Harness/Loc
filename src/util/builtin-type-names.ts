@@ -23,7 +23,7 @@
 export const BUILTIN_TYPE_NAMES = ["File", "AuditEntry", "bytes", "ParseError"] as const;
 
 /** The built-in type names that are keywords of the `PrimitiveType` rule. */
-export const BUILTIN_TYPE_KEYWORDS = ["File", "AuditEntry"] as const;
+export const BUILTIN_TYPE_KEYWORDS = ["File", "AuditEntry", "bytes"] as const;
 
 /** The parse service's enums and the service itself — declarations a context
  *  that parses text sees. */

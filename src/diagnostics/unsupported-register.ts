@@ -128,16 +128,6 @@ export const UNSUPPORTED_REGISTER: readonly UnsupportedEntry[] = [
       "  Elixir is frozen, so the limit stands with no owning work while it is.",
   },
   {
-    code: "loom.route-send-binding-unsupported",
-    kind: "gap",
-    site: "src/ir/validate/checks/api-checks.ts#validateSendRoute",
-    what:
-      'a `send` route\'s binding block (`{ payload: raw body, signature: header "…" }`): it ' +
-      "parses and validates, but the raw body needs the `bytes` type and each backend's " +
-      "raw-body plumbing, so a route that uses it is refused",
-    mission: "#6367",
-  },
-  {
     code: "loom.workflow-run-resume-unsupported",
     kind: "scope",
     site: "src/ir/validate/checks/workflow-send-checks.ts#checkReactionRuns",

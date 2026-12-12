@@ -60,8 +60,9 @@ export interface WireDecodeTarget {
    *  expression `payload` (`data["at"]`, `payload["at"]`, `data[:at]`, …). */
   read(payload: string, field: string): string;
   /** `AuditEntry` is absent: it stands only as a queryHandler return, never in
-   *  an event or payload a channel carries. */
-  primitive: Readonly<Record<Exclude<PrimitiveName, "AuditEntry">, WireDecodeLeaf>>;
+   *  an event or payload a channel carries; `bytes` too, which stands only on
+   *  a request record (`loom.bytes-position`). */
+  primitive: Readonly<Record<Exclude<PrimitiveName, "AuditEntry" | "bytes">, WireDecodeLeaf>>;
   /** An `X id` — `targetName` is the bare aggregate name (`Job`), NOT
    *  suffixed; the leaf applies the backend's own id-type spelling. */
   id(expr: string, targetName: string): string;
@@ -137,6 +138,7 @@ export function decodeValue(
   switch (t.kind) {
     case "primitive":
       if (t.name === "AuditEntry") throw new Error("internal: AuditEntry never crosses a channel");
+      if (t.name === "bytes") throw new Error("internal: bytes never crosses a channel");
       return target.primitive[t.name](expr);
     case "id":
       return target.id(expr, t.targetName);

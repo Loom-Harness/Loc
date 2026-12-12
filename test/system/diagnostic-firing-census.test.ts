@@ -922,6 +922,23 @@ system S {
       let d = DeadLetter.create()
     }`),
   "loom.button-icon-unknown": uiPage(`Button { "Delete", icon: "trash" }`),
+  // A `bytes` with no maximum: the size is part of the type.
+  "loom.bytes-max": `
+system S {
+  subdomain M { context C {
+    command Upload { blob: bytes }
+    commandHandler OnUpload(cmd: Upload) { requires true }
+  } }
+}`,
+  // A `bytes` stored on an aggregate: it stands only on a request record.
+  "loom.bytes-position": orderTypes("blob: bytes(max: 16)"),
+  // A `bytes` on a payload record that is not a command or query.
+  "loom.bytes-record": `
+system S {
+  subdomain M { context C {
+    response Got { blob: bytes(max: 8) }
+  } }
+}`,
   // Two processes, two maps: a write in one evicts nothing in the other.
   "loom.cache-in-memory-shared": `
 system S {
@@ -4159,23 +4176,6 @@ system S {
   } }
   api A from M {
     route POST "/ps/{id}/rename" send C.Rename { nope: header "X-Nope" }
-  }
-  storage pg { type: postgres }
-  resource st { for: C, kind: state, use: pg }
-  deployable api { platform: node contexts: [C] dataSources: [st] serves: A port: 8080 }
-}`,
-  // A binding block parses and validates but binds from outside the JSON body.
-  "loom.route-send-binding-unsupported": `
-system S {
-  subdomain M { context C {
-    aggregate P with crudish { name: string }
-    repository Ps for P
-    command Rename { id: P id  name: string }
-    commandHandler RenameHandler(cmd: Rename) { let p = Ps.get(cmd.id) }
-
-  } }
-  api A from M {
-    route POST "/ps/{id}/rename" send C.Rename { name: header "X-Name" }
   }
   storage pg { type: postgres }
   resource st { for: C, kind: state, use: pg }

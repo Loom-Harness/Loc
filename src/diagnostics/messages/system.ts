@@ -272,8 +272,29 @@ export const messages = {
   }) => `route '${p.label}' binds '${p.field}', which is not a field of '${p.record}'.`,
   "loom.route-send-binding#raw-body-twice": (p: { label: unknown; record: unknown }) =>
     `route '${p.label}' binds the raw body to more than one field of '${p.record}'; a request has one body.`,
-  "loom.route-send-binding-unsupported": (p: { label: unknown; record: unknown }) =>
-    `route '${p.label}' binds fields of '${p.record}' from the raw body or a header, which no backend emits yet: the raw body needs the \`bytes\` type. Bind the fields from the path, query string or JSON body for now.`,
+  "loom.route-send-binding#path-field": (p: { label: unknown; field: unknown }) =>
+    `route '${p.label}' binds '${p.field}' in its binding block, but its path placeholder '{${p.field}}' binds it too. Bind each field once.`,
+  "loom.route-send-binding#raw-body-type": (p: {
+    label: unknown;
+    record: unknown;
+    field: unknown;
+  }) =>
+    `route '${p.label}' binds the raw body to '${p.record}.${p.field}', which is not a byte string. Declare it \`${p.field}: bytes(max: N)\` — the maximum is the largest body the route reads.`,
+  "loom.route-send-binding#header-type": (p: {
+    label: unknown;
+    record: unknown;
+    field: unknown;
+    header: unknown;
+  }) =>
+    `route '${p.label}' binds header "${p.header}" to '${p.record}.${p.field}', which is not a \`string\`. A header is text: declare the field \`string\` (or \`string?\` when the header may be absent).`,
+  "loom.route-send-binding#raw-body-method": (p: { label: unknown; method: unknown }) =>
+    `route '${p.label}' binds the raw body, but a ${p.method} request carries no body. Use POST, PUT or PATCH.`,
+  "loom.route-send-binding#raw-body-json-field": (p: {
+    label: unknown;
+    record: unknown;
+    fields: unknown;
+  }) =>
+    `route '${p.label}' binds the raw body, so the request body is those bytes, not JSON — but '${p.record}' field '${p.fields}' would ride a JSON body. Bind it to a header or a path placeholder.`,
   "loom.route-send-handler#none": (p: { label: unknown; record: unknown; kind: unknown }) =>
     `route '${p.label}' sends '${p.record}', but no ${p.kind === "query" ? "queryHandler" : "commandHandler"} takes '${p.record}' as its only parameter. Declare its one handler.`,
   "loom.route-send-handler#several": (p: { label: unknown; record: unknown; handlers: unknown }) =>

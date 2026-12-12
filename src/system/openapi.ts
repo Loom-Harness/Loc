@@ -68,6 +68,7 @@ import type {
   EntityPartIR,
   FieldIR,
   PayloadIR,
+  RouteIR,
   SystemIR,
   TypeIR,
   WireField,
@@ -83,6 +84,7 @@ import {
   servedOperations,
   successStatus,
 } from "../ir/util/api-surface.js";
+import { bytesType } from "../ir/util/bytes-type.js";
 import { commandBodyOptional } from "../ir/util/command-body.js";
 import { declaredRequestFor } from "../ir/util/declared-request.js";
 import { mergeContexts } from "../ir/util/merge-contexts.js";
@@ -92,6 +94,7 @@ import { wholeTableAggregates } from "../ir/util/projection-aggregate.js";
 import { responseWireFor } from "../ir/util/response-wire.js";
 import {
   apisServedBy,
+  routeBindOf,
   routedErrorStatuses,
   routedPagedRun,
   routedParamBindings,
@@ -169,6 +172,9 @@ const PROBLEM_DETAILS: Schema = {
 
 type Direction = "request" | "query" | "response";
 
+/** A `bytes` value in a JSON body: a base64 string. */
+const BYTES_JSON: Schema = { type: "string", format: "byte" };
+
 /** A schema that also admits `null`.  A named schema stays a bare `$ref`:
  *  its field is left out of `required`, which is how the document says a
  *  named value may be absent. */
@@ -184,6 +190,10 @@ function nullable(s: Schema): Schema {
 function schemaFor(t: TypeIR, dir: Direction, used: Used): Schema {
   if (t.kind === "union") return unionSchema(unionMembers(t.variants, used.ctx), used);
   if (t.kind === "optional" && t.inner.kind === "union") return schemaFor(t.inner, dir, used);
+  // A `bytes` field rides a JSON body as base64 (`format: byte`); a raw body
+  // bound to one is the route's `application/octet-stream` request body.
+  const bytes = bytesType(t);
+  if (bytes) return bytes.optional ? nullable(BYTES_JSON) : BYTES_JSON;
   const info = wireTypeInfo(t, dir === "response" ? "response" : "request");
   if (info.isNullable) return nullable(schemaFor(peelNullable(t), dir, used));
   if (info.isCollection) return { type: "array", items: schemaFor(peelCollection(t), dir, used) };
@@ -648,6 +658,12 @@ function returnResponse(t: TypeIR | undefined, doc: Document): Record<string, Sc
   return { 200: { description: "OK", content: json(schemaFor(t, "response", doc.used)) } };
 }
 
+/** The header a `send` route's binding block reads field `field` from. */
+function headerOf(route: RouteIR, field: string): string {
+  const b = routeBindOf(route, field);
+  return b?.source === "header" ? b.header : field;
+}
+
 /** The explicit routes of every api `d` serves that reach a hosted context. */
 function explicitRoutes(
   sys: SystemIR,
@@ -664,10 +680,11 @@ function explicitRoutes(
       const h = routed.handler;
       const paged = routedPagedRun(h);
       const slots = routedParamBindings(route, h, ctx).flatMap((b) => b.slots);
+      // A header slot is named by its header; the raw body is the request body.
       const parameters: Schema[] = slots
-        .filter((s) => s.source !== "body")
+        .filter((s) => s.source !== "body" && s.source !== "raw-body")
         .map((s) => ({
-          name: s.name,
+          name: s.source === "header" ? headerOf(route, s.name) : s.name,
           in: s.source,
           required: s.source === "path" || s.type.kind !== "optional",
           schema: schemaFor(s.type, "query", doc.used),
@@ -725,6 +742,12 @@ function explicitRoutes(
               doc.used,
             ),
           ),
+        };
+      }
+      if (slots.some((s) => s.source === "raw-body")) {
+        operation.requestBody = {
+          required: true,
+          content: { "application/octet-stream": { schema: { type: "string", format: "binary" } } },
         };
       }
       const responses = returnResponse(h.returnType, doc);

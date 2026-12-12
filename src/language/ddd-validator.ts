@@ -39,6 +39,7 @@ import {
   checkBlockKeys,
   checkBuilderCallType,
   checkBypassPlacement,
+  checkBytesTypes,
   checkCallableBodies,
   checkCallableSites,
   checkCanExprs,
@@ -378,6 +379,7 @@ export class DddValidator {
     // type-position table does not admit it.
     guard("transport-type-positions", model, () => checkTransportTypePositions(model, accept));
     guard("audit-entry-positions", model, () => checkAuditEntryPositions(model, accept));
+    guard("bytes-types", model, () => checkBytesTypes(model, accept));
     // The built-in `<Aggregate>Event` union of an event-sourced aggregate: its
     // position, its reserved name and the two members it adds to every event.
     guard("event-stream-positions", model, () => checkEventStreamUnionPositions(model, accept));

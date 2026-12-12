@@ -8954,6 +8954,10 @@ export const DddGrammar = (): Grammar => loadedDddGrammar ?? (loadedDddGrammar =
             {
               "$type": "Keyword",
               "value": "published"
+            },
+            {
+              "$type": "Keyword",
+              "value": "bytes"
             }
           ]
         }
@@ -14500,6 +14504,10 @@ export const DddGrammar = (): Grammar => loadedDddGrammar ?? (loadedDddGrammar =
                 {
                   "$type": "Keyword",
                   "value": "exists"
+                },
+                {
+                  "$type": "Keyword",
+                  "value": "bytes"
                 }
               ]
             }
@@ -15571,6 +15579,10 @@ export const DddGrammar = (): Grammar => loadedDddGrammar ?? (loadedDddGrammar =
                 {
                   "$type": "Keyword",
                   "value": "final"
+                },
+                {
+                  "$type": "Keyword",
+                  "value": "bytes"
                 }
               ]
             }
@@ -16213,6 +16225,10 @@ export const DddGrammar = (): Grammar => loadedDddGrammar ?? (loadedDddGrammar =
           {
             "$type": "Keyword",
             "value": "body"
+          },
+          {
+            "$type": "Keyword",
+            "value": "bytes"
           },
           {
             "$type": "Keyword",
@@ -17354,62 +17370,129 @@ export const DddGrammar = (): Grammar => loadedDddGrammar ?? (loadedDddGrammar =
       "$type": "ParserRule",
       "name": "PrimitiveType",
       "definition": {
-        "$type": "Assignment",
-        "feature": "name",
-        "operator": "=",
-        "terminal": {
-          "$type": "Alternatives",
-          "elements": [
-            {
-              "$type": "Keyword",
-              "value": "int"
-            },
-            {
-              "$type": "Keyword",
-              "value": "long"
-            },
-            {
-              "$type": "Keyword",
-              "value": "decimal"
-            },
-            {
-              "$type": "Keyword",
-              "value": "money"
-            },
-            {
-              "$type": "Keyword",
-              "value": "string"
-            },
-            {
-              "$type": "Keyword",
-              "value": "bool"
-            },
-            {
-              "$type": "Keyword",
-              "value": "date"
-            },
-            {
-              "$type": "Keyword",
-              "value": "datetime"
-            },
-            {
-              "$type": "Keyword",
-              "value": "guid"
-            },
-            {
-              "$type": "Keyword",
-              "value": "json"
-            },
-            {
-              "$type": "Keyword",
-              "value": "File"
-            },
-            {
-              "$type": "Keyword",
-              "value": "AuditEntry"
+        "$type": "Alternatives",
+        "elements": [
+          {
+            "$type": "Assignment",
+            "feature": "name",
+            "operator": "=",
+            "terminal": {
+              "$type": "Alternatives",
+              "elements": [
+                {
+                  "$type": "Keyword",
+                  "value": "int"
+                },
+                {
+                  "$type": "Keyword",
+                  "value": "long"
+                },
+                {
+                  "$type": "Keyword",
+                  "value": "decimal"
+                },
+                {
+                  "$type": "Keyword",
+                  "value": "money"
+                },
+                {
+                  "$type": "Keyword",
+                  "value": "string"
+                },
+                {
+                  "$type": "Keyword",
+                  "value": "bool"
+                },
+                {
+                  "$type": "Keyword",
+                  "value": "date"
+                },
+                {
+                  "$type": "Keyword",
+                  "value": "datetime"
+                },
+                {
+                  "$type": "Keyword",
+                  "value": "guid"
+                },
+                {
+                  "$type": "Keyword",
+                  "value": "json"
+                },
+                {
+                  "$type": "Keyword",
+                  "value": "File"
+                },
+                {
+                  "$type": "Keyword",
+                  "value": "AuditEntry"
+                }
+              ]
             }
-          ]
-        }
+          },
+          {
+            "$type": "Group",
+            "elements": [
+              {
+                "$type": "Assignment",
+                "feature": "name",
+                "operator": "=",
+                "terminal": {
+                  "$type": "Keyword",
+                  "value": "bytes"
+                }
+              },
+              {
+                "$type": "Group",
+                "elements": [
+                  {
+                    "$type": "Keyword",
+                    "value": "("
+                  },
+                  {
+                    "$type": "Group",
+                    "elements": [
+                      {
+                        "$type": "Assignment",
+                        "feature": "argName",
+                        "operator": "=",
+                        "terminal": {
+                          "$type": "RuleCall",
+                          "rule": {
+                            "$ref": "#/rules@298"
+                          },
+                          "arguments": []
+                        }
+                      },
+                      {
+                        "$type": "Keyword",
+                        "value": ":"
+                      }
+                    ],
+                    "cardinality": "?"
+                  },
+                  {
+                    "$type": "Assignment",
+                    "feature": "max",
+                    "operator": "=",
+                    "terminal": {
+                      "$type": "RuleCall",
+                      "rule": {
+                        "$ref": "#/rules@296"
+                      },
+                      "arguments": []
+                    }
+                  },
+                  {
+                    "$type": "Keyword",
+                    "value": ")"
+                  }
+                ],
+                "cardinality": "?"
+              }
+            ]
+          }
+        ]
       },
       "entry": false,
       "fragment": false,

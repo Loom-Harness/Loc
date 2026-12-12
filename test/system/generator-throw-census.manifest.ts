@@ -36,6 +36,10 @@ export const CLASSIFICATIONS: Record<string, ThrowClassification> = {
     guardedBy: ["loom.audit-entry-position"],
     note: "`AuditEntry` stands only as a queryHandler's `AuditEntry[]` return; in a field, a parameter, a payload, an event or a projection column it is refused (src/language/validators/type-positions.ts#checkAuditEntryPositions).",
   },
+  "src/generator/_channels/wire-codec.ts#decodeValue$3": {
+    guardedBy: ["loom.bytes-position", "loom.bytes-record"],
+    note: "`bytes` stands only as a field of a `command` / `query` record (src/language/validators/type-positions.ts#checkBytesTypes), so it never reaches a stored column, an event, a projection row or a workflow request.",
+  },
   "src/generator/_expr/target.ts#renderExprWith": {
     guardedBy: ["loom.model-text-outside-ui"],
   },
@@ -148,6 +152,10 @@ export const CLASSIFICATIONS: Record<string, ThrowClassification> = {
   "src/generator/_frontend/workflows-module.ts#zodForRequest$5": {
     guardedBy: ["loom.audit-entry-position"],
     note: "`AuditEntry` stands only as a queryHandler's `AuditEntry[]` return; in a field, a parameter, a payload, an event or a projection column it is refused (src/language/validators/type-positions.ts#checkAuditEntryPositions).",
+  },
+  "src/generator/_frontend/workflows-module.ts#zodForRequest$6": {
+    guardedBy: ["loom.bytes-position", "loom.bytes-record"],
+    note: "`bytes` stands only as a field of a `command` / `query` record (src/language/validators/type-positions.ts#checkBytesTypes), so it never reaches a stored column, an event, a projection row or a workflow request.",
   },
   "src/generator/_frontend/zod-schemas.ts#zodForRequest": {
     invariant:
@@ -357,6 +365,10 @@ export const CLASSIFICATIONS: Record<string, ThrowClassification> = {
   "src/generator/_type/target.ts#renderTypeWith": {
     guardedBy: ["loom.slot-out-of-position", "loom.action-out-of-position"],
     note: "`slot`/`action` types are legal only on component params, and those are rendered only by the frontends; renderTypeWith callers are the backend type renderers (java/dotnet/python/typescript render-expr), with no frontend importers.",
+  },
+  "src/generator/_type/target.ts#renderTypeWith$2": {
+    guardedBy: ["loom.target-frozen-unsupported"],
+    note: "`bytes` renders on the reference backend only: a frozen target refuses a record that carries one (`type:bytes@record`, src/ir/validate/checks/frozen-target-checks.ts).",
   },
   "src/generator/_walker/i18n-chrome.ts#authGateMessage": {
     invariant:
@@ -814,6 +826,10 @@ export const CLASSIFICATIONS: Record<string, ThrowClassification> = {
     note: "`slot` and `action` types are only legal on a component's parameter list, so they never reach a backend typespec.",
   },
 
+  "src/generator/elixir/render-expr.ts#renderTypespec$2": {
+    guardedBy: ["loom.target-frozen-unsupported"],
+    note: "`bytes` renders on the reference backend only: a frozen target refuses a record that carries one (`type:bytes@record`, src/ir/validate/checks/frozen-target-checks.ts).",
+  },
   "src/generator/elixir/store-emit.ts#renderStoreStmt": {
     guardedBy: ["loom.ui-body-statement-kind"],
     note: "precondition / requires / return / match await in a LiveView store action are refused by the #liveview-store arm of the gate.",
@@ -1385,6 +1401,10 @@ export const CLASSIFICATIONS: Record<string, ThrowClassification> = {
     guardedBy: ["loom.audit-entry-position"],
     note: "`AuditEntry` stands only as a queryHandler's `AuditEntry[]` return; in a field, a parameter, a payload, an event or a projection column it is refused (src/language/validators/type-positions.ts#checkAuditEntryPositions).",
   },
+  "src/generator/python/py-columns.ts#columnsFor$3": {
+    guardedBy: ["loom.target-frozen-unsupported"],
+    note: "`bytes` renders on the reference backend only: a frozen target refuses a record that carries one (`type:bytes@record`, src/ir/validate/checks/frozen-target-checks.ts).",
+  },
   "src/generator/python/py-output.ts#assertFinal": {
     invariant:
       "The orchestrator seals every merged module before writing; a leftover part is an emitter-side ordering bug, not reachable from valid IR.",
@@ -1570,6 +1590,10 @@ export const CLASSIFICATIONS: Record<string, ThrowClassification> = {
     guardedBy: ["loom.audit-entry-position"],
     note: "`AuditEntry` stands only as a queryHandler's `AuditEntry[]` return; in a field, a parameter, a payload, an event or a projection column it is refused (src/language/validators/type-positions.ts#checkAuditEntryPositions).",
   },
+  "src/generator/typescript/emit/schema.ts#drizzleColumnLinesForName$6": {
+    guardedBy: ["loom.bytes-position", "loom.bytes-record"],
+    note: "`bytes` stands only as a field of a `command` / `query` record (src/language/validators/type-positions.ts#checkBytesTypes), so it never reaches a stored column, an event, a projection row or a workflow request.",
+  },
   "src/generator/typescript/emit/tests.ts#renderTestStmt": {
     guardedBy: ["loom.expect-requires-matcher"],
     note: "Every `expect` must end in an intrinsic matcher call, which lowers to a method-call with isIntrinsicMatcher=true, so renderExplicitMatcher always succeeds.",
@@ -1682,6 +1706,10 @@ export const CLASSIFICATIONS: Record<string, ThrowClassification> = {
   "src/platform/hono/shared/projection-query-routes-builder.ts#zodForRow$5": {
     guardedBy: ["loom.audit-entry-position"],
     note: "`AuditEntry` stands only as a queryHandler's `AuditEntry[]` return; in a field, a parameter, a payload, an event or a projection column it is refused (src/language/validators/type-positions.ts#checkAuditEntryPositions).",
+  },
+  "src/platform/hono/shared/projection-query-routes-builder.ts#zodForRow$6": {
+    guardedBy: ["loom.bytes-position", "loom.bytes-record"],
+    note: "`bytes` stands only as a field of a `command` / `query` record (src/language/validators/type-positions.ts#checkBytesTypes), so it never reaches a stored column, an event, a projection row or a workflow request.",
   },
   "src/platform/hono/shared/routes-builder.ts#wireToDomainExpr": {
     invariant:

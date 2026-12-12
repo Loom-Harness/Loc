@@ -228,6 +228,12 @@ import {
   resolveContextSchema,
   resolveDataSourceConfig,
 } from "../../../ir/util/resolve-datasource.js";
+import {
+  apisServedBy,
+  RAW_BODY_TOO_LARGE,
+  RAW_BODY_TOO_LARGE_CODE,
+  routeTakesRawBody,
+} from "../../../ir/util/routed-handler.js";
 import { hasValueObjectInvariants } from "../../../ir/util/value-object-invariants.js";
 import {
   aggregateRouteTypes,
@@ -238,6 +244,7 @@ import {
   frameworkReasonPhrase,
   INTEGER_RANGE_PARAMS,
   REASON_PHRASE_STATUSES,
+  reasonPhrase,
   WIRE_REJECTION_CLASSES,
   wireCode,
   wireFixedDetail,
@@ -569,6 +576,8 @@ export function problemDetailsTs(
    *  (`aggregateRouteTypes`): a refusal answered on one's routes carries its
    *  identity key. */
   routeTypes: readonly (readonly [string, string])[] = [],
+  /** A served `send` route binds a field to the raw body (`readRawBody`). */
+  rawBody = false,
 ): string {
   // The codes whose body carries `params.type` (`wireParams`).
   const typedCodes = WIRE_REJECTION_CLASSES.filter((cls) => wireParams(cls).includes("type")).map(
@@ -841,7 +850,7 @@ export function newApp(): OpenAPIHono {
  *  The values are node's verbatim.  A status outside this set falls back to
  *  "Error", as node's own table does for a code it doesn't carry. */
 const REASON_PHRASES: Record<number, string> = {
-${REASON_PHRASE_STATUSES.map((st) => `  ${st}: ${JSON.stringify(frameworkReasonPhrase(st))},`).join("\n")}
+${REASON_PHRASE_STATUSES.map((st) => `  ${st}: ${JSON.stringify(frameworkReasonPhrase(st))},`).join("\n")}${rawBody ? `\n  ${RAW_BODY_TOO_LARGE}: ${JSON.stringify(reasonPhrase(RAW_BODY_TOO_LARGE))},` : ""}
 };
 
 /** RFC 7807 body for a fault the FRAMEWORK raised — one no domain error class
@@ -889,7 +898,7 @@ function frameworkCode(status: number, detail: string): string {
 }
 
 const FRAMEWORK_CODES: Record<number, string> = {
-${(["no-route", "method-not-allowed", "unsupported-media-type", "unauthenticated", "forbidden", "field-invalid"] as const).map((cls) => `  ${wireStatus(cls)}: ${JSON.stringify(wireCode(cls))},`).join("\n")}
+${(["no-route", "method-not-allowed", "unsupported-media-type", "unauthenticated", "forbidden", "field-invalid"] as const).map((cls) => `  ${wireStatus(cls)}: ${JSON.stringify(wireCode(cls))},`).join("\n")}${rawBody ? `\n  ${RAW_BODY_TOO_LARGE}: ${JSON.stringify(RAW_BODY_TOO_LARGE_CODE)},` : ""}
 };
 
 /** Hono's OWN \`json\` media-type predicate (\`hono/validator/validator.ts\`'s
@@ -958,13 +967,54 @@ export const emptyBodyAsEmptyObject: MiddlewareHandler = async (c, next) => {
       const headers = new Headers(raw.headers);
       headers.set("Content-Type", "application/json");
       headers.delete("Content-Length");
-      c.req.raw = new Request(raw.url, { method, headers, body: "{}", signal: raw.signal });
+      c.req.raw = new Request(raw.url, { method, headers, body: "{}", signal: raw.signal });${rawBody ? "\n      emptiedBodies.add(c.req.raw);" : ""}
     }
   }
   await next();
 };
-`;
+${rawBody ? RAW_BODY_TS : ""}`;
 }
+
+/** The raw-body reader of a route whose binding block binds the body to a
+ *  `bytes(max: N)` field.  It reads at most `max` bytes and stops there with
+ *  `RAW_BODY_TOO_LARGE` (413), so an over-size body is never buffered whole.  A
+ *  body `emptyBodyAsEmptyObject` stood in `{}` for is the empty body it
+ *  was, and any media type is accepted: the bytes are the handler's to read. */
+const RAW_BODY_TS = `
+/** Requests whose empty body \`emptyBodyAsEmptyObject\` replaced with \`{}\`. */
+const emptiedBodies = new WeakSet<Request>();
+
+/** The raw request body, read up to \`max\` bytes; one byte more answers
+ *  ${RAW_BODY_TOO_LARGE} without reading the rest. */
+export async function readRawBody(c: Context, max: number): Promise<Uint8Array> {
+  const raw = c.req.raw;
+  if (raw.body === null || emptiedBodies.has(raw)) return new Uint8Array(0);
+  const tooLarge = (): HTTPException =>
+    new HTTPException(${RAW_BODY_TOO_LARGE}, { message: \`The request body is larger than \${max} bytes.\` });
+  const length = raw.headers.get("Content-Length");
+  if (length !== null && Number(length) > max) throw tooLarge();
+  const reader = raw.body.getReader();
+  const chunks: Uint8Array[] = [];
+  let size = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    size += value.byteLength;
+    if (size > max) {
+      await reader.cancel();
+      throw tooLarge();
+    }
+    chunks.push(value);
+  }
+  const body = new Uint8Array(size);
+  let at = 0;
+  for (const chunk of chunks) {
+    body.set(chunk, at);
+    at += chunk.byteLength;
+  }
+  return body;
+}
+`;
 
 /** Provenance lineage types — emitted only when the model declares at
  *  least one `provenanced` field that is actually written.  Each
@@ -984,6 +1034,13 @@ export interface ProvLineage {
   computedValue: unknown;
 }
 `;
+
+/** Does a route this deployable serves bind a field to the raw body? */
+function servesRawBody(system: { deployable: DeployableIR; sys: SystemIR }): boolean {
+  return apisServedBy(system.deployable, system.sys.apis).some((api) =>
+    api.routes.some(routeTakesRawBody),
+  );
+}
 
 /** Does this deployable OWN at least one timerSource?  Ownership is derived (the
  *  subdomain's `migrationsOwner`), and it decides two things that must agree: the
@@ -1207,6 +1264,7 @@ export function generateTypeScriptForContexts(
       emitVoInvariant,
       emitDomainFloorCodes,
       aggregateRouteTypes(contexts),
+      servesRawBody(system),
     ),
   );
   if (emitProvenance) out.set(NODE_FILES.provenance, PROVENANCE_TS);

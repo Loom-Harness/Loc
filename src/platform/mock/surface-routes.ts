@@ -56,7 +56,12 @@ import {
 } from "../../ir/util/paged-run.js";
 import { projectionReadShape } from "../../ir/util/projection-read.js";
 import { enumPool, valueObjectPool } from "../../ir/util/reachable-types.js";
-import { routedParamBindings, routedParamSource } from "../../ir/util/routed-handler.js";
+import {
+  type RoutedParamSource,
+  routeBindOf,
+  routedParamBindings,
+  routedParamSource,
+} from "../../ir/util/routed-handler.js";
 import { reasonPhrase, wireStatus } from "../../ir/util/wire-policy.js";
 import { commandCreateResult, emitsCommandRoute } from "../../ir/util/workflow-command-route.js";
 import { lines } from "../../util/code-builder.js";
@@ -374,7 +379,7 @@ function routedHandlerRoute(
   h: Handler,
   ctx: EnrichedBoundedContextIR,
 ): string[] {
-  const slots: { name: string; type: TypeIR; source: "path" | "query" | "body" }[] = [];
+  const slots: { name: string; type: TypeIR; source: RoutedParamSource }[] = [];
   for (const p of h.params) {
     const rec = requestRecordFor(p.type, ctx);
     const add = (name: string, type: TypeIR): void => {
@@ -398,6 +403,23 @@ function routedHandlerRoute(
   if (bodySlots.length > 0) {
     req.push(
       `body: { content: { "application/json": { schema: z.object({ ${bodySlots.map((s) => `${s.name}: ${zodFor(s.type)}`).join(", ")} }) } } }`,
+    );
+  }
+  // A `send` route's binding block: the bound headers, and the raw body as
+  // bytes of any media type.
+  const headerSlots = slots.filter((s) => s.source === "header");
+  if (headerSlots.length > 0) {
+    const key = (name: string): string => {
+      const b = routeBindOf(route, name);
+      return (b?.source === "header" ? b.header : name).toLowerCase();
+    };
+    req.push(
+      `headers: z.object({ ${headerSlots.map((s) => `${JSON.stringify(key(s.name))}: z.string()${s.type.kind === "optional" ? ".optional()" : ""}`).join(", ")} })`,
+    );
+  }
+  if (slots.some((s) => s.source === "raw-body")) {
+    req.push(
+      `body: { content: { "application/octet-stream": { schema: z.string().openapi({ format: "binary" }) } }, required: true }`,
     );
   }
   const hasReturn = h.extern ? !!h.returnType : !!h.returnValue;

@@ -48,9 +48,10 @@ const ROOT = join(import.meta.dirname, "../..");
 
 function primitiveTypeKeywords(): string[] {
   const grammar = readFileSync(join(ROOT, "src/language/ddd.langium"), "utf8");
-  const rule = /^PrimitiveType:\s*\n\s*name=\(([^)]*)\);/m.exec(grammar);
+  const rule = /^PrimitiveType:\s*\n([^;]*);/m.exec(grammar);
   if (!rule) throw new Error("PrimitiveType rule not found in ddd.langium");
-  return [...rule[1].matchAll(/'([^']+)'/g)].map((m) => m[1]);
+  // The type names only, not the punctuation of `bytes(max: N)`.
+  return [...rule[1].matchAll(/'([A-Za-z][^']*)'/g)].map((m) => m[1]);
 }
 
 function sourceFiles(dir: string): string[] {

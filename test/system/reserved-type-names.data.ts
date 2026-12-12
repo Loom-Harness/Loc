@@ -198,6 +198,8 @@ export const ADMITTED: Readonly<Record<BoundTarget, readonly string[]>> = {
     "ValueObjectInvariantError",
     "ValueObjects",
     "WeakMap",
+    // the raw-body reader's set of rewritten empty requests (`platform/problem-details.ts`), a module that imports no model name.
+    "WeakSet",
     "WebSocket",
     "Worker",
   ],

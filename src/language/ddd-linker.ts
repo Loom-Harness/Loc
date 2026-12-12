@@ -115,8 +115,9 @@ function unknownTypeMessage(name: string, container: AstNode): string {
       if (typeof n === "string" && n.length > 0) declared.add(n);
     }
   }
-  // `AuditEntry` is a built-in return type, not a field type.
-  const primitives = primitiveTypeNames().filter((p) => p !== AUDIT_ENTRY_TYPE);
+  // `AuditEntry` is a built-in return type, not a field type; `bytes` stands
+  // only on a request record.
+  const primitives = primitiveTypeNames().filter((p) => p !== AUDIT_ENTRY_TYPE && p !== "bytes");
   // `time` (a time-of-day with no date) is DECLINED, not missing: without a
   // date it has no defined ordering across a DST change, so the message says
   // so instead of offering a near miss.

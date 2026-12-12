@@ -110,6 +110,13 @@ export type PostFreezeConstruct =
    *  session of a ui behind `auth: ui` through the generated session module
    *  (`src/ir/util/sign-out-effect.ts`). */
   | "effect:signOut@action"
+  /** A `send` route's binding block (`{ payload: raw body, signature: header
+   *  "X-Signature" }`): the route reads the bound fields off the raw body and
+   *  the headers (`routedParamSource`, `src/ir/util/routed-handler.ts`). */
+  | "binding:send@route"
+  /** A `bytes(max: N)` field on a request record: the request door reads it
+   *  as a raw body or a base64 JSON string and refuses one over its maximum. */
+  | "type:bytes@record"
   /** A workflow `send` of a record whose one catcher is another workflow's
    *  `create`: the send starts that workflow (`workflowStartFor`,
    *  `src/ir/plan/workflow-start.ts`). */
@@ -142,6 +149,8 @@ export const POST_FREEZE_CONSTRUCTS: readonly PostFreezeConstruct[] = [
   "markup:frame@ui",
   "read:queryProjection@queryHandler",
   "effect:signOut@action",
+  "binding:send@route",
+  "type:bytes@record",
   "send:workflowStart@workflow",
   "route:workflowStart@api",
 ];

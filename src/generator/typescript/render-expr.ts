@@ -41,7 +41,7 @@ import {
 } from "../_expr/target.js";
 import { ref as importRef } from "../_imports/symbol.js";
 import { tsNamed } from "../_imports/ts.js";
-import { renderTypeWith, type TypeTarget } from "../_type/target.js";
+import { type LiveTypeTarget, renderTypeWith } from "../_type/target.js";
 import { repositoryModule } from "./layout.js";
 import { T, TT } from "./ts-symbols.js";
 
@@ -976,7 +976,8 @@ function renderMoneyBinary(op: BinOp, left: string, right: string): string {
 // Type printing leaf table — the TS arm of the shared `TypeTarget` dispatch
 // (`../_type/target.ts`).  The 12-arm `TypeIR.kind` switch + recursion live
 // there; this supplies only the TS-divergent leaves.
-const TS_TYPE_TARGET: TypeTarget = {
+const TS_TYPE_TARGET: LiveTypeTarget = {
+  bytes: () => "Uint8Array",
   primitive(name) {
     switch (name) {
       case "int":

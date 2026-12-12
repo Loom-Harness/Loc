@@ -61,8 +61,11 @@ export const MONEY_WIRE_GRAMMAR = "^-?[0-9]+(\\.[0-9]+)?$";
 // ---------------------------------------------------------------------------
 
 /** The primitives that can be stored and cross the wire.  `duration` is
- *  expression-only (never a field, param or column), so it has no codec. */
-export type CodecPrimitive = Exclude<PrimitiveName, "duration" | "AuditEntry">;
+ *  expression-only (never a field, param or column), so it has no codec;
+ *  `bytes` is never stored (`loom.bytes-position`) and crosses the wire only
+ *  at a route's request door, as a raw body or a base64 JSON string
+ *  (`src/ir/util/bytes-type.ts`). */
+export type CodecPrimitive = Exclude<PrimitiveName, "duration" | "AuditEntry" | "bytes">;
 
 /** How a scalar crosses the wire, in both directions.
  *
@@ -255,6 +258,7 @@ const SCALARS: Readonly<Record<CodecPrimitive, ScalarCodec>> = {
 export function scalarCodec(name: PrimitiveName): ScalarCodec {
   if (name === "duration") throw new Error("codec: 'duration' is expression-only and has no codec");
   if (name === "AuditEntry") throw new Error("codec: 'AuditEntry' is a record, not a scalar");
+  if (name === "bytes") throw new Error("codec: 'bytes' is never stored and has no scalar codec");
   return SCALARS[name];
 }
 

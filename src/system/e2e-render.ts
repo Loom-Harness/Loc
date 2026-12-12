@@ -33,6 +33,7 @@ import {
   apisServedBy,
   type RoutedHandlerTarget,
   resolveRoutedHandler,
+  routeBindOf,
   routedHandlerCallHints,
   routedPagedRun,
   routedParamSource,
@@ -1084,6 +1085,26 @@ function renderRoutedHandlerCall(
   const obj = (fields: { name: string; expr: string }[]): string =>
     `{ ${fields.map((f) => `${f.name}: ${f.expr}`).join(", ")} }`;
 
+  // A `send` route's binding block: header fields ride their headers, and a
+  // raw-body field is the whole body, sent as the UTF-8 bytes of its text.
+  const headerValues = bySource("header");
+  const raw = bySource("raw-body")[0];
+  if (headerValues.length > 0 || raw) {
+    const headerObj = `{ ${headerValues
+      .map((h) => {
+        const b = routeBindOf(t.route, h.name);
+        return `${JSON.stringify(b?.source === "header" ? b.header : h.name)}: ${h.expr}`;
+      })
+      .join(", ")} }`;
+    const json = bySource("body");
+    const args = [
+      JSON.stringify(t.route.method.toUpperCase()),
+      url,
+      headerObj,
+      raw ? `{ raw: ${raw.expr} }` : json.length > 0 ? `{ json: ${obj(json)} }` : "{}",
+    ];
+    return `await __boundRoute(${args.join(", ")})`;
+  }
   const query = bySource("query");
   if (query.length > 0) {
     return `await __route(${JSON.stringify(t.route.method.toUpperCase())}, __qs(${url}, ${obj(query)}))`;
@@ -1483,6 +1504,41 @@ async function __route(method: string, url: string, body?: unknown): Promise<__W
   if (body !== undefined) {
     headers["content-type"] = "application/json";
     init.body = JSON.stringify(body);
+  }
+  const r = await fetch(url, init);
+  const text = await r.text();
+  if (!r.ok) throw new Error(\`\${method} \${url} → \${r.status} \${r.statusText}\${text ? ": " + text : ""}\`);
+  try {
+    return text ? JSON.parse(text) : {};
+  } catch {
+    throw new Error(\`\${method} \${url} → \${r.status}: expected JSON, got \${JSON.stringify(text.slice(0, 200))}\`);
+  }
+}`,
+  },
+  {
+    // A `send` route whose binding block reads headers or the raw body.
+    name: "__boundRoute",
+    src: `// One call of a route whose binding block reads request headers and, for a
+// raw-body field, the whole body: \`raw\` is sent as the UTF-8 bytes of its text
+// with no JSON framing; otherwise \`json\` is the JSON body.  An absent header
+// value (null / undefined) sends no header.
+async function __boundRoute(
+  method: string,
+  url: string,
+  headerValues: Record<string, unknown>,
+  body: { raw?: unknown; json?: unknown },
+): Promise<__WireBody> {
+  const headers: Record<string, string> = { ...__authHeaders() };
+  for (const [k, v] of Object.entries(headerValues)) if (v != null) headers[k] = String(v);
+  const init: RequestInit = { method, headers };
+  if (body.raw !== undefined) {
+    headers["content-type"] = "application/octet-stream";
+    // A string body is sent as its UTF-8 bytes, by \`fetch\` and by the
+    // in-process dispatch alike.
+    init.body = String(body.raw);
+  } else if (body.json !== undefined) {
+    headers["content-type"] = "application/json";
+    init.body = JSON.stringify(body.json);
   }
   const r = await fetch(url, init);
   const text = await r.text();

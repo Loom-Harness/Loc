@@ -517,8 +517,13 @@ const REGISTER_FILE = path.join(srcRoot, "diagnostics", "unsupported-register.ts
  *  `loom.route-send-workflow-unsupported` left.  A send or a route to a record
  *  a workflow `create` catches starts that workflow on the reference backend;
  *  a frozen backend refuses it as `loom.target-frozen-unsupported`.
+ *
+ *  14 -> 13: `loom.route-send-binding-unsupported` left.  A `send` route's
+ *  binding block binds the raw body to a `bytes(max: N)` field and a header to
+ *  a `string` field on the reference backend; a frozen backend refuses it as
+ *  `loom.target-frozen-unsupported`.
  */
-const MAX_OPEN_GAPS = 14;
+const MAX_OPEN_GAPS = 13;
 
 /** Exact count of `seam` rows.  Changes only for a reviewed reason: a gate
  *  deleted (down), a new target registered that turns a seam back into a live
