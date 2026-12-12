@@ -295,33 +295,70 @@ describe("validators", () => {
     expect(hit?.message).toContain("an event it listens to");
   });
 
-  it("refuses a send that would start a workflow, and a send of a paged query", async () => {
-    // Both records have no dispatch entry on any backend; before this refusal
-    // generation threw on a model that validated clean.
-    const src = model(
-      `          send StartChild { qty: qty }\n          send Page { n: qty }`,
-    ).replace(
-      "commandHandler ReleaseHandler(cmd: Release) { }",
-      [
+  it("starts a workflow on the reference backend, refuses it on a frozen one, and refuses a paged query", async () => {
+    const src = (platform: string) =>
+      model(`          send StartChild { qty: qty }\n          send Page { n: qty }`, {
+        platform,
+      }).replace(
         "commandHandler ReleaseHandler(cmd: Release) { }",
-        "      command StartChild { qty: int }",
-        "      workflow Child { create(c: StartChild) { } }",
-        "      aggregate Item with crudish { n: int }",
-        "      repository Items for Item { }",
-        "      query Page { n: int }",
-        "      queryHandler PageHandler(q: Page): Item paged {",
-        "        let r = Items.all()",
-        "        return r",
-        "      }",
-      ].join("\n"),
-    );
-    const diags = validateLoomModel(enrichLoomModel(lowerModel((await parseString(src)).model)));
+        [
+          "commandHandler ReleaseHandler(cmd: Release) { }",
+          "      command StartChild { qty: int }",
+          "      workflow Child { create(c: StartChild) { } }",
+          "      aggregate Item with crudish { n: int }",
+          "      repository Items for Item { }",
+          "      query Page { n: int }",
+          "      queryHandler PageHandler(q: Page): Item paged {",
+          "        let r = Items.all()",
+          "        return r",
+          "      }",
+        ].join("\n"),
+      );
+    const check = async (platform: string) =>
+      validateLoomModel(enrichLoomModel(lowerModel((await parseString(src(platform))).model)));
+    const node = await check("node");
+    expect(node.filter((d) => d.code === "loom.target-frozen-unsupported")).toEqual([]);
     expect(
-      diags.filter((d) => d.code === "loom.workflow-send-create-unsupported").map((d) => d.message),
-    ).toEqual([expect.stringContaining("would start workflow 'Child'")]);
-    expect(
-      diags.filter((d) => d.code === "loom.workflow-send-handler").map((d) => d.message),
+      node.filter((d) => d.code === "loom.workflow-send-handler").map((d) => d.message),
     ).toEqual([expect.stringContaining("handler 'PageHandler' answers a `paged` envelope")]);
+    const frozen = await check("dotnet");
+    expect(
+      frozen.filter((d) => d.code === "loom.target-frozen-unsupported").map((d) => d.message),
+    ).toEqual([expect.stringContaining("`send StartChild` starts 'Child'")]);
+  });
+
+  it("binds a start's answer: the create's result, else the instance id, else nothing", async () => {
+    const withChild = (child: string, send: string) =>
+      model(send).replace(
+        "commandHandler ReleaseHandler(cmd: Release) { }",
+        [
+          "commandHandler ReleaseHandler(cmd: Release) { }",
+          "      command StartChild { qty: int }",
+          child,
+        ].join("\n"),
+      );
+    const codes = async (src: string) =>
+      validateLoomModel(enrichLoomModel(lowerModel((await parseString(src)).model)))
+        .filter((d) => d.code === "loom.workflow-send-handler")
+        .map((d) => d.message);
+    // The create's declared result.
+    expect(
+      await codes(
+        withChild(
+          "      workflow Child { create(c: StartChild): int { return c.qty } }",
+          "          let n = send StartChild { qty: qty }\n          send Release { qty: n }",
+        ),
+      ),
+    ).toEqual([]);
+    // No result and no instance: nothing to bind.
+    expect(
+      await codes(
+        withChild(
+          "      workflow Child { create(c: StartChild) { } }",
+          "          let n = send StartChild { qty: qty }",
+        ),
+      ),
+    ).toEqual([expect.stringContaining("starting workflow 'Child' answers none")]);
   });
 
   it("refuses a send in a handler body and in an operation body", async () => {

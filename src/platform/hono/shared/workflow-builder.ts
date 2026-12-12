@@ -140,6 +140,11 @@ import {
   runClaimSql,
   workflowRun,
 } from "../../../ir/plan/workflow-run.js";
+import {
+  type StartAnswer,
+  startAnswer,
+  type WorkflowStart,
+} from "../../../ir/plan/workflow-start.js";
 import { isScalarVariant, variantTag } from "../../../ir/stdlib/unions.js";
 import {
   type BoundedContextIR,
@@ -407,6 +412,54 @@ function principalBinding(body: { reaction: boolean }, indent: string): string {
     : `${indent}const currentUser = (httpCtx as unknown as { get(k: "currentUser"): import("${authModule("user-types")}").User }).get("currentUser");`;
 }
 
+/** How a start's body renders as its record's `dispatch<Record>`. */
+interface StartDispatch {
+  readonly fn: string;
+  /** The record's TypeScript type. */
+  readonly recordTs: string;
+  /** The create's parameter when it takes the record whole (`create(cmd: X)`);
+   *  absent when its parameters are the record's fields. */
+  readonly whole?: string;
+  readonly usesUser: boolean;
+  readonly answer: StartAnswer;
+}
+
+/** True when the start's create takes its record whole (`create(cmd: X)`),
+ *  not its fields as parameters (an implicit `Start<W>`). */
+function startTakesRecord(start: WorkflowStart): boolean {
+  const only = start.create.params.length === 1 ? start.create.params[0] : undefined;
+  return only?.type.kind === "entity" && only.type.name === start.record;
+}
+
+/** Appends to `into` each undo function of `from` it does not declare yet. */
+function mergeHoistedUndos(into: string[], from: readonly string[]): void {
+  const blocks: string[][] = [];
+  for (const l of from) {
+    if (l.startsWith("/** The undo of ") || blocks.length === 0) blocks.push([]);
+    blocks[blocks.length - 1]!.push(l);
+  }
+  for (const b of blocks) {
+    const head = b.find((l) => l.startsWith("async function "));
+    if (head && into.includes(head)) continue;
+    into.push(...b);
+  }
+}
+
+/** Whether a start's `dispatch<Record>` takes the caller's user: its body
+ *  reads one, or sends a record whose dispatch does. */
+export function startUsesUser(
+  start: WorkflowStart,
+  ctx: BoundedContextIR,
+  records: ReadonlyMap<string, SentRecord>,
+): boolean {
+  const wf = start.body;
+  return (
+    workflowNeedsCurrentUser(wf, ctx) ||
+    bodyCreatesNeedCurrentUser(wf.statements, ctx) ||
+    sendsNeedUser(wf.statements, records)
+  );
+}
+
 /** The drizzle const of the transactional outbox (`schema.<const>`). */
 const OUTBOX = TS_RUNTIME.outboxTable;
 
@@ -486,6 +539,9 @@ export function buildWorkflowsFile(
    *  channel-carried ones plus the events an in-process listener consumes.
    *  Absent → the context's own durable channels. */
   durable: ReadonlySet<string> = durableEventTypes(ctx),
+  /** The workflow starts a send or a route reaches (`workflowStartFor`),
+   *  each rendered as its record's `dispatch<Record>`. */
+  starts: readonly WorkflowStart[] = [],
 ): string {
   if (ctx.workflows.length === 0)
     return buildProducerOutboxFile(ctx, usingMikro, carriesOrigin, delivery, durable);
@@ -713,6 +769,47 @@ export function buildWorkflowsFile(
         };
   // Where `ownCopies` goes, once a route is known to read through it.
   const ownCopiesAt = body.length;
+  // Each start a send or a route reaches: the create's body as its record's
+  // `dispatch<Record>`, run on the caller's handle.
+  for (const start of starts) {
+    const sent = sentRecords.get(`${start.context}.${start.record}`);
+    if (!sent) {
+      throw new Error(`workflow start ${start.context}.${start.record} has no dispatch entry`);
+    }
+    const startRuns = runs && {
+      contexts: runs.contexts,
+      hoisted: [] as string[],
+      undos: [] as RunUndoEntry[],
+    };
+    body.push(
+      ...emitWorkflowRoute(
+        start.body,
+        ctx,
+        "",
+        undefined,
+        usingMikro,
+        resolveIsolation,
+        sentRecords,
+        (agg) => resolveStreamContext?.(agg) ?? ctx.name,
+        startRuns,
+        durable,
+        {
+          fn: sent.fn,
+          recordTs: `{ ${sent.fields.map((f) => `${f.name}: ${renderTsType(f.type)}`).join("; ")} }`,
+          ...(startTakesRecord(start) ? { whole: start.create.params[0]!.name } : {}),
+          usesUser: sent.usesUser,
+          answer: startAnswer(start),
+        },
+      ),
+      "",
+    );
+    if (runs && startRuns) {
+      // A step the workflow's own route also records keeps one undo.
+      for (const u of startRuns.undos)
+        if (!runs.undos.some((r) => r.fn === u.fn)) runs.undos.push(u);
+      mergeHoistedUndos(runs.hoisted, startRuns.hoisted);
+    }
+  }
   body.push(`export function workflowsRoutes(`);
   body.push(`  ${hasHttpRoutes ? "db" : "_db"}: ${wfDbType(usingMikro)},`);
   body.push(`  ${hasHttpRoutes ? "events" : "_events"}: ${TT.DomainEventDispatcher},`);
@@ -1366,20 +1463,16 @@ function emitWorkflowRoute(
     readonly undos: RunUndoEntry[];
   },
   durable?: ReadonlySet<string>,
+  /** Render the body as the `dispatch<Record>` function a record whose one
+   *  catcher is this create starts the workflow through, not as the route. */
+  dispatch?: StartDispatch,
 ): string[] {
   const out: string[] = [];
-  out.push(`app.openapi(`);
-  out.push(`  createRoute({`);
-  out.push(`    method: "post",`);
-  out.push(`    path: "/${snake(wf.name)}",`);
-  out.push(`    tags: ["workflows"],`);
-  out.push(`    operationId: "${camelId(opWorkflow(wf.name))}",`);
-  out.push(`    request: {`);
-  // RS-39 — a workflow started with no input has an optional body.
-  out.push(
-    `      body: { content: { "application/json": { schema: ${reqName} } }${commandBodyOptional(workflowRequestParams(wf, ctx)) ? ", required: false" : ""} },`,
-  );
-  out.push(`    },`);
+  if (dispatch) {
+    out.push(
+      `export async function ${dispatch.fn}(db: ${wfDbType(usingMikro)}, events: ${TT.DomainEventDispatcher}, __record: ${dispatch.recordTs}${dispatch.usesUser ? `, __currentUser?: import("${authModule("user-types")}").User` : ""}): Promise<unknown> {`,
+    );
+  }
   // `create(…): T { … return <expr> }` — the route answers 200 with the value
   // (the commandHandler twin); no declared result keeps the 204, byte-identical.
   const result = commandCreateResult(wf);
@@ -1388,45 +1481,59 @@ function emitWorkflowRoute(
   const er = commandCreateEntryResult(wf);
   const split =
     er && result?.type.kind === "union" ? opUnionResponses(result.type.variants, ctx) : null;
-  out.push(`    responses: {`);
-  if (result && split) {
+  if (!dispatch) {
+    out.push(`app.openapi(`);
+    out.push(`  createRoute({`);
+    out.push(`    method: "post",`);
+    out.push(`    path: "/${snake(wf.name)}",`);
+    out.push(`    tags: ["workflows"],`);
+    out.push(`    operationId: "${camelId(opWorkflow(wf.name))}",`);
+    out.push(`    request: {`);
+    // RS-39 — a workflow started with no input has an optional body.
     out.push(
-      `      200: { description: "OK", content: { "application/json": { schema: ${split.successName} } } },`,
+      `      body: { content: { "application/json": { schema: ${reqName} } }${commandBodyOptional(workflowRequestParams(wf, ctx)) ? ", required: false" : ""} },`,
     );
-    for (const s of split.errorStatuses) {
+    out.push(`    },`);
+    out.push(`    responses: {`);
+    if (result && split) {
       out.push(
-        `      ${s.status}: { description: ${JSON.stringify(reasonPhrase(s.status))}, content: { "application/problem+json": { schema: z.union([${T.ProblemDetails}, ${s.arms.map((a) => a.problemName).join(", ")}]) } } },`,
+        `      200: { description: "OK", content: { "application/json": { schema: ${split.successName} } } },`,
+      );
+      for (const s of split.errorStatuses) {
+        out.push(
+          `      ${s.status}: { description: ${JSON.stringify(reasonPhrase(s.status))}, content: { "application/problem+json": { schema: z.union([${T.ProblemDetails}, ${s.arms.map((a) => a.problemName).join(", ")}]) } } },`,
+        );
+      }
+    } else if (result && commandCreateReturnsSelf(wf)) {
+      out.push(
+        `      200: { description: "OK", content: { "application/json": { schema: ${SCHEMA_NAMES.instanceResponse(wf.name)} } } },`,
+      );
+    } else if (result) {
+      out.push(
+        `      200: { description: "OK", content: { "application/json": { schema: ${zodForResponse(result.type, false)} } } },`,
+      );
+    } else {
+      out.push(`      204: { description: "No content" },`);
+    }
+    // The declared non-2xx set is the plan's (`workflowRouteErrorStatuses`); a
+    // status an error arm answers is declared once, above, with the arm's
+    // problem body.  Only the line idiom is Hono's.
+    const armStatuses = new Set(split?.errorStatuses.map((s) => s.status) ?? []);
+    for (const s of workflowRouteErrorStatuses(wf, ctx)) {
+      if (armStatuses.has(s)) continue;
+      out.push(
+        `      ${s}: { description: ${JSON.stringify(reasonPhrase(s))}, content: { "application/problem+json": { schema: ${T.ProblemDetails} } } },`,
       );
     }
-  } else if (result && commandCreateReturnsSelf(wf)) {
-    out.push(
-      `      200: { description: "OK", content: { "application/json": { schema: ${SCHEMA_NAMES.instanceResponse(wf.name)} } } },`,
-    );
-  } else if (result) {
-    out.push(
-      `      200: { description: "OK", content: { "application/json": { schema: ${zodForResponse(result.type, false)} } } },`,
-    );
-  } else {
-    out.push(`      204: { description: "No content" },`);
+    out.push(`    },`);
+    out.push(`  }),`);
+    out.push(`  async (httpCtx) => {`);
+    // A foreign Content-Type SKIPS hono's zod body validator, leaving `body`
+    // undefined for the param bindings below — refuse it explicitly with the
+    // declared 415 instead (schemathesis F1).
+    out.push(`    requireJsonContentType(httpCtx);`);
+    out.push(`    const body = httpCtx.req.valid("json");`);
   }
-  // The declared non-2xx set is the plan's (`workflowRouteErrorStatuses`); a
-  // status an error arm answers is declared once, above, with the arm's
-  // problem body.  Only the line idiom is Hono's.
-  const armStatuses = new Set(split?.errorStatuses.map((s) => s.status) ?? []);
-  for (const s of workflowRouteErrorStatuses(wf, ctx)) {
-    if (armStatuses.has(s)) continue;
-    out.push(
-      `      ${s}: { description: ${JSON.stringify(reasonPhrase(s))}, content: { "application/problem+json": { schema: ${T.ProblemDetails} } } },`,
-    );
-  }
-  out.push(`    },`);
-  out.push(`  }),`);
-  out.push(`  async (httpCtx) => {`);
-  // A foreign Content-Type SKIPS hono's zod body validator, leaving `body`
-  // undefined for the param bindings below — refuse it explicitly with the
-  // declared 415 instead (schemathesis F1).
-  out.push(`    requireJsonContentType(httpCtx);`);
-  out.push(`    const body = httpCtx.req.valid("json");`);
   // Workflow narrative — `workflow_started` at the command-route entry; the
   // shared catalog identity (field `workflow`) means a dashboard pivots on one
   // event name across every backend.  ALS-backed (`renderHonoStoreLogCall`)
@@ -1440,14 +1547,23 @@ function emitWorkflowRoute(
   // cannot close over `wf` — and an instance READ is not a run, which is why
   // only the command route sets this.  Typed by the emitted
   // `ContextVariableMap` augmentation in `obs/log.ts`.
-  out.push(`    httpCtx.set("workflow", ${JSON.stringify(wf.name)});`);
+  if (!dispatch) out.push(`    httpCtx.set("workflow", ${JSON.stringify(wf.name)});`);
   // Param-name → domain expression; precomputed so factory/repo/op-call
   // and emit references all resolve to the wire-converted body field.
-  // A record start reads its one parameter from the whole (flat) body.
+  // A record start reads its one parameter from the whole (flat) body.  A
+  // dispatch takes the record already in domain values: the record itself
+  // when the create takes it whole, else one field per parameter.
   const paramExprs = new Map<string, string>();
   const startRecord = workflowStartRecord(wf, ctx);
   for (const p of wf.params) {
-    paramExprs.set(p.name, wireToDomainExpr(startRecord ? "body" : `body.${p.name}`, p.type, ctx));
+    paramExprs.set(
+      p.name,
+      !dispatch
+        ? wireToDomainExpr(startRecord ? "body" : `body.${p.name}`, p.type, ctx)
+        : dispatch.whole === p.name
+          ? "__record"
+          : `__record.${p.name}`,
+    );
   }
   // Map param names to local consts at the top of the route handler.
   // Avoids re-computing brand conversions on every reference.
@@ -1472,7 +1588,11 @@ function emitWorkflowRoute(
     bodyCreatesNeedCurrentUser(wf.statements, ctx) ||
     sendsNeedUser(wf.statements, records)
   ) {
-    out.push(principalBinding({ reaction: false }, "    "));
+    out.push(
+      dispatch
+        ? `    const currentUser = __currentUser as import("${authModule("user-types")}").User;`
+        : principalBinding({ reaction: false }, "    "),
+    );
   }
   // Repos used by this workflow.  Construct on the request `db` for
   // non-transactional; deferred construction inside the tx callback
@@ -1586,7 +1706,7 @@ function emitWorkflowRoute(
   // request's own key, else this execution (`EFFECT_KEY_BASES`).
   if (apiCallSteps(wf.statements).length > 0)
     out.push(
-      `    beginEffectKeys(${runRendering ? "__run.id" : `httpCtx.req.header(${JSON.stringify(EFFECT_KEY_HEADER)}) ?? randomUUID()`});`,
+      `    beginEffectKeys(${runRendering ? "__run.id" : dispatch ? "randomUUID()" : `httpCtx.req.header(${JSON.stringify(EFFECT_KEY_HEADER)}) ?? randomUUID()`});`,
     );
   if (runPlan && runs) {
     for (const rs of runPlan.steps) {
@@ -1716,7 +1836,8 @@ function emitWorkflowRoute(
         ? `${bi}if (!(${entryErrorTest(er)})) await __deferred.flush();`
         : `${bi}await __deferred.flush();`,
     ],
-    entryErrorAnswer: () => (er ? entryErrorAnswer(er, ctx, "    ") : []),
+    // A dispatch hands an error variant back to its caller, which answers it.
+    entryErrorAnswer: () => (er && !dispatch ? entryErrorAnswer(er, ctx, "    ") : []),
     emitDispatch: () => [`    for (const ev of workflowEvents) await events.dispatch(ev);`],
   };
   if (endTx) {
@@ -1785,7 +1906,7 @@ function emitWorkflowRoute(
     );
   }
   out.push(...stmtChunks.flat());
-  pushFragment(stmtChunks);
+  if (!dispatch) pushFragment(stmtChunks);
   if (endTx) {
     // The write point: one short transaction for everything the body wrote.
     out.push(`${bi}await ${txWrapperCall(usingMikro)}`);
@@ -1821,6 +1942,37 @@ function emitWorkflowRoute(
   // error short-circuit before reaching here, so the line fires only when the
   // body ran to its terminal 204.
   out.push(`    ${renderHonoStoreLogCall("workflowCompleted", `workflow: "${wf.name}"`)}`);
+  if (dispatch) {
+    // What the start answers (`startAnswer`): the create's result, else the
+    // started instance's id, else nothing.
+    const a = dispatch.answer;
+    if (a.kind === "result") out.push(`    return workflowResult;`);
+    else if (a.kind === "instance-id")
+      out.push(`    return ${DOMAIN_NAMES.ts.binding(a.param.name)};`);
+    else out.push(`    return undefined;`);
+    // The route's body sits two deeper than a module function's.
+    const fnBody = out.slice(1).map((l) => (l.startsWith("  ") ? l.slice(2) : l));
+    // A start answers its failure as the failure itself, as a handler does: the
+    // step block it failed in is the started workflow's, not its caller's.
+    const named = wf.statements.some((top) => {
+      let found = false;
+      walkWorkflowStmtsDeep(top, (n) => {
+        if (n.kind === "step") found = true;
+      });
+      return found;
+    });
+    return named
+      ? [
+          out[0]!,
+          `  try {`,
+          ...fnBody.map((l) => (l === "" ? l : `  ${l}`)),
+          `  } catch (err) {`,
+          `    throw err instanceof StepFailedError ? err.failure : err;`,
+          `  }`,
+          `}`,
+        ]
+      : [out[0]!, ...fnBody, `}`];
+  }
   const answered =
     split && result
       ? `workflowResult as unknown as z.infer<typeof ${split.successName}>`

@@ -39,6 +39,7 @@ import type {
   UserBlock,
   ValueObject,
   Workflow,
+  WorkflowCreateDecl,
 } from "../generated/ast.js";
 import {
   isAggregate,
@@ -66,7 +67,7 @@ import {
   isValueObject,
   isWorkflow,
 } from "../generated/ast.js";
-import { routeContextRef, routeHandlerName } from "../route-target.js";
+import { routeContextRef, routeHandlerName, routeStartCreate } from "../route-target.js";
 
 export interface DeclKinds {
   aggregate: Aggregate;
@@ -293,7 +294,7 @@ export class DeclIndex {
   routedHandler(
     contextSlug: string,
     handlerSlug: string,
-  ): CommandHandler | QueryHandler | undefined {
+  ): CommandHandler | QueryHandler | WorkflowCreateDecl | undefined {
     const spells = (name: string, slug: string) =>
       name === slug || lowerFirst(name) === slug || snake(name) === slug;
     for (const api of this.apis) {
@@ -309,6 +310,9 @@ export class DeclIndex {
             (isCommandHandler(m) || isQueryHandler(m)) && m.name === handlerName,
         );
         if (h && spells(h.name, handlerSlug)) return h;
+        // A route that starts a workflow answers as that workflow's create.
+        const start = routeStartCreate(route, ctx);
+        if (start && spells(start.workflow.name, handlerSlug)) return start.create;
       }
     }
     return this.composedIndex?.routedHandler(contextSlug, handlerSlug);

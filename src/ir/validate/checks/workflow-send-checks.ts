@@ -8,10 +8,6 @@
 //                                  the record's.
 //   loom.workflow-send-handler     exactly one declaration catches the record;
 //                                  `let r = send` needs a declared result.
-//   loom.workflow-send-create-unsupported
-//                                  the record's one catcher is a workflow
-//                                  `create`: starting a workflow by `send` has
-//                                  no dispatch entry on any backend.
 //   loom.workflow-send-result-unmatched
 //                                  a `T or E` result bound with `let` is matched.
 //   loom.workflow-step-undo-required
@@ -43,8 +39,9 @@
 // ---------------------------------------------------------------------------
 
 import { diagMessage } from "../../../diagnostics/messages.js";
-import { handlersOf } from "../../plan/command-bus.js";
+import { handlersOf, sentRecord } from "../../plan/command-bus.js";
 import { changesBetweenSteps, reactionRun, reactionRunGaps } from "../../plan/workflow-run.js";
+import { startAnswer, workflowStartOf } from "../../plan/workflow-start.js";
 import {
   type SendIR,
   sendDelivery,
@@ -254,9 +251,8 @@ function checkSend(
   const site = { severity: "error" as const, source: where, origin: send.origin };
   const record$ = send.record;
   const target = ctxByName.get(send.context);
-  const record = target?.payloads.find(
-    (p) => p.name === send.record && (p.kind === "command" || p.kind === "query"),
-  );
+  // A declared record, else a positional create's implicit `Start<W>`.
+  const record = target && sentRecord(target, send.record);
   if (!target || !record) {
     diags.push({
       ...site,
@@ -338,23 +334,25 @@ function checkSend(
     });
     return;
   }
-  // Ruling 416 allows starting another workflow this way; no backend has a
-  // dispatch entry for it, so it is refused rather than left to crash generation.
-  if (only.handler.form === "workflow-create") {
+  const result = send.result;
+  if (!result) return;
+  // A record a workflow `create` catches starts that workflow (ruling 416),
+  // which answers the create's result, else the started instance's id.
+  const start = workflowStartOf(target, only);
+  const declaresResult = start ? startAnswer(start).kind !== "none" : only.returnType !== undefined;
+  if (start && !declaresResult) {
     diags.push({
       ...site,
-      code: "loom.workflow-send-create-unsupported",
-      message: diagMessage("loom.workflow-send-create-unsupported", {
+      code: "loom.workflow-send-handler",
+      message: diagMessage("loom.workflow-send-handler#start-no-result", {
         owner,
         record: record$,
-        workflow: only.handler.workflow,
+        name: result.name,
+        workflow: start.workflow.name,
       }),
     });
     return;
   }
-  const result = send.result;
-  if (!result) return;
-  const declaresResult = only.returnType !== undefined;
   if (!declaresResult || result.type.kind === "none") {
     diags.push({
       ...site,

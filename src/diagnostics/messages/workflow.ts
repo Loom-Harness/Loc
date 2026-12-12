@@ -474,12 +474,6 @@ export const messages = {
     `${p.owner}: \`send ${p.record}\` — ${p.handlers} all catch '${p.record}'.  A record is caught by exactly one handler; give each its own record.`,
   "loom.workflow-send-handler#paged": (p: { owner: unknown; record: unknown; handler: unknown }) =>
     `${p.owner}: \`send ${p.record}\` — handler '${p.handler}' answers a \`paged\` envelope, which a caller reads one page at a time; a workflow never sends a paged query.  Send a query whose handler returns the rows it needs (\`T[]\`), or a single value.`,
-  "loom.workflow-send-create-unsupported": (p: {
-    owner: unknown;
-    record: unknown;
-    workflow: unknown;
-  }) =>
-    `${p.owner}: \`send ${p.record}\` would start workflow '${p.workflow}' (its \`create\` catches '${p.record}'), and starting a workflow by \`send\` is not built yet.  Start '${p.workflow}' from an event it listens to (\`create(e: SomeEvent)\`), or move the work into a \`commandHandler\` that catches '${p.record}'.`,
   "loom.workflow-send-handler#no-result": (p: {
     owner: unknown;
     record: unknown;
@@ -487,6 +481,13 @@ export const messages = {
     handler: unknown;
   }) =>
     `${p.owner}: \`let ${p.name} = send ${p.record}\` binds a result, but handler '${p.handler}' declares none.  Declare its result type (\`: T\`), or send without \`let\`.`,
+  "loom.workflow-send-handler#start-no-result": (p: {
+    owner: unknown;
+    record: unknown;
+    name: unknown;
+    workflow: unknown;
+  }) =>
+    `${p.owner}: \`let ${p.name} = send ${p.record}\` binds a result, but starting workflow '${p.workflow}' answers none: its \`create\` declares no result and the workflow keeps no instance whose id it could answer.  Declare the create's result (\`: T\`), or send without \`let\`.`,
   "loom.workflow-send-result-unmatched": (p: {
     owner: unknown;
     record: unknown;

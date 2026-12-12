@@ -10,7 +10,7 @@
 import { diagMessage } from "../../../diagnostics/messages.js";
 import { descriptorFor } from "../../../platform/metadata.js";
 import { isStdlibError } from "../../../util/error-defaults.js";
-import { handlersOf, sentRecord, workflowCommandPath } from "../../plan/command-bus.js";
+import { handlersOf, sentRecord } from "../../plan/command-bus.js";
 import {
   routeContext,
   routeHandler,
@@ -381,21 +381,6 @@ function validateSendRoute(
         label,
         record,
         handlers: catchers.map((c) => c.handler.name).join("', '"),
-      }),
-      source,
-    });
-    return false;
-  }
-  const only = catchers[0]!.handler;
-  if (only.form === "workflow-create" && !startedWorkflow(route, ctx)) {
-    diags.push({
-      severity: "error",
-      code: "loom.route-send-workflow-unsupported",
-      message: diagMessage("loom.route-send-workflow-unsupported", {
-        label,
-        record,
-        workflow: only.workflow,
-        path: workflowCommandPath(only.workflow),
       }),
       source,
     });

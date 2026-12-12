@@ -76,8 +76,6 @@ export const anchors: Readonly<Record<string, string>> = {
     "14-apis-storage-resources-channels.md#send--a-route-carries-a-request-record",
   "loom.route-send-handler":
     "14-apis-storage-resources-channels.md#send--a-route-carries-a-request-record",
-  "loom.route-send-workflow-unsupported":
-    "14-apis-storage-resources-channels.md#send--a-route-carries-a-request-record",
   "loom.api-no-surface": "14-apis-storage-resources-channels.md#api",
   "loom.serves-context-unhosted":
     "14-apis-storage-resources-channels.md#serves-and-the-openapi-document",

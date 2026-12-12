@@ -711,8 +711,8 @@ export const CLASSIFICATIONS: Record<string, ThrowClassification> = {
     note: "Every `eventSourced` workflow must declare exactly one id-shaped state field (its event-stream key), with or without event consumers, so correlationField is always set and id-typed here.",
   },
   "src/generator/dotnet/workflow-steps-emit.ts#sendOf": {
-    guardedBy: ["loom.workflow-send-create-unsupported", "loom.workflow-send-handler"],
-    note: "A send record's one catcher is a commandHandler or a non-paged queryHandler, each with a dispatch entry: a workflow-create catcher is loom.workflow-send-create-unsupported, a paged handler is loom.workflow-send-handler (ruling 583).",
+    guardedBy: ["loom.target-frozen-unsupported", "loom.workflow-send-handler"],
+    note: "A send record's one catcher is a commandHandler or a non-paged queryHandler, each with a dispatch entry: a workflow-create catcher (a workflow start) is refused on a frozen backend as loom.target-frozen-unsupported, a paged handler is loom.workflow-send-handler (ruling 583).",
   },
   "src/generator/dotnet/workflow-steps-emit.ts#step": {
     invariant:
@@ -972,8 +972,8 @@ export const CLASSIFICATIONS: Record<string, ThrowClassification> = {
     note: "An op-call whose binding is not an own-context aggregate or whose op does not exist on it is an error (verified: an op-call on a foreign-context factory-let -> loom.workflow-unknown-binding).",
   },
   "src/generator/elixir/vanilla/workflow-execution-emit.ts#send": {
-    guardedBy: ["loom.workflow-send-create-unsupported", "loom.workflow-send-handler"],
-    note: "A send record's one catcher is a commandHandler or a non-paged queryHandler, each with a dispatch entry: a workflow-create catcher is loom.workflow-send-create-unsupported, a paged handler is loom.workflow-send-handler (ruling 583).",
+    guardedBy: ["loom.target-frozen-unsupported", "loom.workflow-send-handler"],
+    note: "A send record's one catcher is a commandHandler or a non-paged queryHandler, each with a dispatch entry: a workflow-create catcher (a workflow start) is refused on a frozen backend as loom.target-frozen-unsupported, a paged handler is loom.workflow-send-handler (ruling 583).",
   },
   "src/generator/elixir/vanilla/workflow-execution-emit.ts#step": {
     invariant:
@@ -1253,8 +1253,8 @@ export const CLASSIFICATIONS: Record<string, ThrowClassification> = {
   },
 
   "src/generator/java/emit/workflow-steps.ts#sentOf": {
-    guardedBy: ["loom.workflow-send-create-unsupported", "loom.workflow-send-handler"],
-    note: "A send record's one catcher is a commandHandler or a non-paged queryHandler, each with a dispatch entry: a workflow-create catcher is loom.workflow-send-create-unsupported, a paged handler is loom.workflow-send-handler (ruling 583).",
+    guardedBy: ["loom.target-frozen-unsupported", "loom.workflow-send-handler"],
+    note: "A send record's one catcher is a commandHandler or a non-paged queryHandler, each with a dispatch entry: a workflow-create catcher (a workflow start) is refused on a frozen backend as loom.target-frozen-unsupported, a paged handler is loom.workflow-send-handler (ruling 583).",
   },
   "src/generator/java/emit/workflow-steps.ts#step": {
     invariant:
@@ -1416,8 +1416,8 @@ export const CLASSIFICATIONS: Record<string, ThrowClassification> = {
     note: "The renderer covers APPLIER_STMT_KINDS (+ `expression`); validateApplierBodies refuses every other kind in a workflow applier.",
   },
   "src/generator/python/workflow-steps-emit.ts#sentOf": {
-    guardedBy: ["loom.workflow-send-create-unsupported", "loom.workflow-send-handler"],
-    note: "A send record's one catcher is a commandHandler or a non-paged queryHandler, each with a dispatch entry: a workflow-create catcher is loom.workflow-send-create-unsupported, a paged handler is loom.workflow-send-handler (ruling 583).",
+    guardedBy: ["loom.target-frozen-unsupported", "loom.workflow-send-handler"],
+    note: "A send record's one catcher is a commandHandler or a non-paged queryHandler, each with a dispatch entry: a workflow-create catcher (a workflow start) is refused on a frozen backend as loom.target-frozen-unsupported, a paged handler is loom.workflow-send-handler (ruling 583).",
   },
   "src/generator/python/workflow-steps-emit.ts#step": {
     invariant:
@@ -1627,6 +1627,10 @@ export const CLASSIFICATIONS: Record<string, ThrowClassification> = {
       "refineClauseFor/takeSingleFieldChain screen with classifyForWire + refineRenderable before rendering; renderRefineExpr has no other production caller. (src/generator/zod-refine.ts:320, :338-339)",
   },
 
+  "src/platform/hono/shared/explicit-handlers-builder.ts#buildExplicitRoutesFile": {
+    invariant:
+      "`emit.ts` registers a dispatch entry in `sentRecords` for every start `reachedWorkflowStarts` lists, and that list holds every served route's `routedStart`, so a route reaching a start always finds its entry.",
+  },
   "src/platform/hono/shared/explicit-handlers-builder.ts#contextDispatchBlocks": {
     invariant:
       "`dispatchedHandlers` keeps exactly the handlers `emitRouteHandler` splices a dispatch entry out of (a non-extern, non-paged, non-expected-failure catcher of its record), so the entry is always emitted; a handler without one would be a bus entry the bus cannot call, which this check turns into a build failure instead of a silent gap.",
@@ -1692,6 +1696,10 @@ export const CLASSIFICATIONS: Record<string, ThrowClassification> = {
     invariant:
       "Reads a fixed name from the registered node package's own pin set, which carries every name the shell asks for; no .ddd input reaches the throw.",
   },
+  "src/platform/hono/shared/workflow-builder.ts#buildWorkflowsFile": {
+    invariant:
+      "`emit.ts` registers a dispatch entry in `sentRecords` for every start `reachedWorkflowStarts` lists before it passes that same list here, so each start has its entry.",
+  },
   "src/platform/hono/shared/workflow-builder.ts#historyLet": {
     invariant:
       "A `history-let` names a repository of the same context, and lowering takes its aggregate from that repository, so the aggregate is in `ctx.aggregates`.",
@@ -1713,8 +1721,8 @@ export const CLASSIFICATIONS: Record<string, ThrowClassification> = {
   },
 
   "src/platform/hono/shared/workflow-steps-builder.ts#send": {
-    guardedBy: ["loom.workflow-send-create-unsupported", "loom.workflow-send-handler"],
-    note: "A send record's one catcher is a commandHandler or a non-paged queryHandler, each with a dispatch entry: a workflow-create catcher is loom.workflow-send-create-unsupported, a paged handler is loom.workflow-send-handler (ruling 583).",
+    guardedBy: ["loom.workflow-send-handler"],
+    note: "A send record's one catcher has a dispatch entry: a commandHandler or non-paged queryHandler in its context's dispatch module, a workflow create in the start entries `reachedWorkflowStarts` registers for every send; a paged handler is loom.workflow-send-handler (ruling 583).",
   },
   "src/platform/hono/shared/workflow-steps-builder.ts#step": {
     invariant:
