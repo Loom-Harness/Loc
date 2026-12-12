@@ -197,6 +197,29 @@ export function chainHistories(
         migrations: own,
       });
     }
+    // A removed context's chain has no unit: its generations (create and the
+    // closing drop) are still applied, in the schema its tables lived in.
+    const liveKeys = new Set(
+      migrationChains(sys as Pick<EnrichedSystemIR, "subdomains" | "deployables">).map((u) =>
+        chainKey(u.kind, u.name),
+      ),
+    );
+    const removed = new Set<string>();
+    for (const m of withSteps) {
+      const key = chainKey(m.chain, m.module);
+      if (m.chain !== "context" || liveKeys.has(key) || removed.has(key)) continue;
+      removed.add(key);
+      const own = ownOf("context", m.module);
+      declared.push({
+        kind: "context",
+        name: m.module,
+        schema:
+          own
+            .flatMap((g) => [...(g.baseline?.tables ?? []), ...g.next.tables])
+            .find((t) => t.schema)?.schema ?? snake(m.module),
+        migrations: own,
+      });
+    }
   } else {
     const seen = new Set<string>();
     const byFirstVersion = [...withSteps].sort((a, b) => compareVersions(a.version, b.version));
