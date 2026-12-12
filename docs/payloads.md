@@ -86,6 +86,31 @@ publishes
 and `ddd diff` classifies a change to a request record exactly as it does a
 read-record change ([`tools.md`](tools.md#diff--is-this-change-compatible)).
 
+### Byte strings and bound fields
+
+A `command` / `query` record may carry a byte string,
+[`bytes(max: N)`](language-reference/04-type-system.md#byte-strings--bytesmax-n) —
+the one place `bytes` stands. In a JSON body it is a base64 string, refused with
+422 past `N` decoded bytes:
+
+```
+command Attach { blob: bytes(max: 8) }
+```
+
+publishes
+
+```json
+"blob": { "type": "string", "format": "byte" }
+```
+
+A `send` route's binding block takes record fields from outside the JSON body:
+`raw body` into a `bytes(max: N)` field (the request body is then
+`application/octet-stream`, refused with 413 past `N` bytes) and `header "…"`
+into a `string` field (an `in: header` parameter)
+([send routes](language-reference/14-apis-storage-resources-channels.md#send--a-route-carries-a-request-record)).
+The record itself stays free of HTTP: a handler or a bus caller builds the same
+record however it arrived.
+
 ### Numeric wire forms — `money` is a string, `decimal` is a number
 
 `wireShape` fixes the field *order*; the numeric **primitive you pick fixes the

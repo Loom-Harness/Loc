@@ -186,7 +186,36 @@ A workflow whose `create` takes one declared `command` record (`create(c: FileCl
 
 Any other route to a record a workflow `create` catches is refused (`loom.route-send-workflow-unsupported`).
 
-An optional **binding block** after the record takes named fields from elsewhere in the request, so the record stays free of HTTP: `send Hooks.ReceiveHook { payload: raw body, signature: header "X-Signature" }`. Each named field must be on the record, and at most one takes `raw body` (`loom.route-send-binding`). Binding the raw body needs the `bytes` type, so a route that uses the block is refused for now (`loom.route-send-binding-unsupported`).
+An optional **binding block** after the record takes named fields from elsewhere in the request, so the record stays free of HTTP — the shape of a webhook, which must check a signature over the exact bytes it was sent:
+
+```ddd
+command StripeEvent { payload: bytes(max: 64)  signature: string }
+commandHandler ReceiveHook(cmd: StripeEvent): Delivery id or InvalidSignature extern { requires true }
+
+api BillingApi from Billing {
+  httpStatus InvalidSignature -> 401
+  route POST "/hooks/stripe" send Billing.StripeEvent { payload: raw body, signature: header "Stripe-Signature" }
+}
+```
+
+- `raw body` binds a [`bytes(max: N)`](04-type-system.md#byte-strings--bytesmax-n) field to the whole request body, any media type (`application/octet-stream` in the contract). The route reads at most `N` bytes and answers **413** past them, before the handler runs. A request has one body, so at most one field takes it, the method carries a body (POST, PUT, PATCH), and no other field may ride a JSON body beside it — bind it to a header or a path placeholder instead.
+- `header "…"` binds a `string` field (`string?` when the header may be absent) to one request header (`in: header` in the contract). A header-only block leaves the other fields on the JSON body.
+
+Each named field must be on the record and bound once; a mismatch is `loom.route-send-binding`. A `requires true` route answers an anonymous caller, so the handler is the one that checks the signature before it keeps anything.
+
+::: tabs backend
+== node
+```ts
+// <api>/routes.ts
+request: { headers: z.object({ "stripe-signature": z.string() }), body: { content: { "application/octet-stream": { schema: z.string().openapi({ format: "binary" }) } }, required: true } },
+// …
+const __headers = httpCtx.req.valid("header");
+const __rawBody = await readRawBody(httpCtx, 64);
+const cmd = { payload: __rawBody, signature: __headers["stripe-signature"] };
+```
+::: end
+
+The binding block renders on the reference backend only: a frozen backend refuses it (`loom.target-frozen-unsupported`).
 
 #### The dispatch entry
 
