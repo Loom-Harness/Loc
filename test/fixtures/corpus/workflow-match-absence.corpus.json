@@ -1,0 +1,13 @@
+{
+  "title": "a workflow body match over an optional find: the present arm binds the row, else runs on a miss",
+  "doc": "workflow",
+  "backends": [
+    "node"
+  ],
+  "note": "A present arm over an absence subject lowers to a `let` binding the IR verifier did not count as one (`loom.ir-ill-formed`, ref-unresolved).  Frozen backends are not part of this fixture: the change is in the shared verifier only.",
+  "apiCaller": {
+    "unattributed": [
+      "api.creditViaMatch.run (no such aggregate)"
+    ]
+  }
+}

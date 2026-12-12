@@ -269,7 +269,12 @@ function collectBindings(
     walkStmtsDeep(s, (st) => {
       if (st.kind === "let") b.lets.add(st.name);
       for (const arm of st.kind === "variant-match" ? st.arms : [])
-        if (arm.binding) b.matchBindings.add(arm.binding);
+        if (arm.binding) {
+          b.matchBindings.add(arm.binding);
+          // The present arm of an absence subject binds the narrowed value as
+          // an ordinary `let`.
+          if (st.kind === "variant-match" && st.subjectShape === "absence") b.lets.add(arm.binding);
+        }
     });
     walkStmtExprs(s, onExpr);
   }
@@ -921,7 +926,13 @@ function verifyWorkflowBody(
     const bound = workflowBinding(st);
     if (bound) bindings.lets.add(bound);
     for (const arm of st.kind === "variant-match" ? st.arms : [])
-      if (arm.binding) bindings.matchBindings.add(arm.binding);
+      if (arm.binding) {
+        bindings.matchBindings.add(arm.binding);
+        // The present arm of an absence subject binds the narrowed value as an
+        // ordinary `let`.
+        if (st.kind === "variant-match" && st.subjectShape === "absence")
+          bindings.lets.add(arm.binding);
+      }
     walkWorkflowStmtOwnExprsDeep(st, (e) => {
       if (e.kind === "lambda") bindings.lambdas.add(e.param);
       for (const arm of e.kind === "match" ? e.variantArms : [])

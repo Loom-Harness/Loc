@@ -1,0 +1,54 @@
+// shape: a workflow body `match` over an optional find's result.  The present
+// arm binds the narrowed row as an ordinary local (as `if let` does), so a
+// call on the row and a read of its fields work inside the arm; `else` runs on
+// a miss.
+system WorkflowMatchAbsence {
+  subdomain Bank {
+    context Bank {
+      aggregate Acct with crudish {
+        label: string
+        bal: int
+        operation deposit(n: int) { bal := bal + n }
+      }
+      repository Accts for Acct { }
+
+      aggregate Bonus with crudish {
+        acct: Acct id
+        n: int
+      }
+      repository Bonuses for Bonus { }
+      criterion ForAcct(a: Acct id) of Bonus = acct == a
+
+      workflow creditViaMatch {
+        create(a: Acct id) {
+          let x = Accts.get(a)
+          let found = Bonuses.find(ForAcct(a))
+          match found {
+            Bonus b => { x.deposit(b.n) }
+            else => { x.deposit(100) }
+          }
+        }
+      }
+    }
+  }
+
+  api BankApi from Bank
+  storage pg { type: postgres }
+  resource bankState { for: Bank, kind: state, use: pg }
+  deployable d {
+    platform: __PLATFORM__
+    contexts: [Bank]
+    dataSources: [bankState]
+    serves: BankApi
+    port: 4000
+  }
+
+  test e2e "a workflow match over an optional find binds the row in its present arm" against d {
+    let x = api.accts.create({ label: "x", bal: 0 })
+    api.creditViaMatch.run({ a: x.id })
+    expect(api.accts.getById(x).bal).toBe(100)
+    api.bonuses.create({ acct: x.id, n: 7 })
+    api.creditViaMatch.run({ a: x.id })
+    expect(api.accts.getById(x).bal).toBe(107)
+  }
+}
