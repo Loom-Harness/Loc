@@ -168,8 +168,8 @@ Every entry into a context is one declared record handled by exactly one handler
 ```text
 command ShipOrder { id: Order id  carrier: string }
 query   GetOrderById { id: Order id }
-commandHandler ShipOrderHandler(cmd: ShipOrder) { let o = Order.get(cmd.id)  o.ship(cmd.carrier) }
-queryHandler   GetOrderByIdHandler(q: GetOrderById): OrderResponse { return Order.get(q.id) }
+commandHandler ShipOrder(cmd: ShipOrder) { let o = Order.get(cmd.id)  o.ship(cmd.carrier) }
+queryHandler   GetOrderById(q: GetOrderById): OrderResponse { return Order.get(q.id) }
 api SalesApi {
   httpStatus PlaceOrder -> 201
   route POST "/orders"           send Ordering.PlaceOrder
@@ -181,7 +181,7 @@ api SalesApi {
 
 | Construct | Rule | When |
 | --- | --- | --- |
-| `command X { }` + `commandHandler XHandler(cmd: X)` | At most one handler per record: a second one is an error. A record with no handler is a contract only; sending it is an error. A handler changes one aggregate type and does not send commands. | today, changing |
+| `command X { }` + `commandHandler X(cmd: X)` | At most one handler per record: a second one is an error. A record with no handler is a contract only; sending it is an error. A handler changes one aggregate type and does not send commands. | today, changing |
 | `query Q { }` + `queryHandler` | Reads only; runs now. A `paged` query is never a bus entry: sending one is an error. | today, changing |
 | `route METHOD "path" send Ctx.Record` | Path placeholders, body and query string bind to record fields by name. The request sources are `raw body`, `header "…"`, `query "…"`, `path "…"`, `form "…"` and `part "…"`; runtime headers (`Authorization`, `Cookie`, `Idempotency-Key`, `x-org-context`, `x-access-reason`, …) are refused on both sides and there is no `cookie` source. A raw body carries a `string` (UTF-8) or `bytes` field of a declared record, never a bare result. `part` and `raw body` are for wire formats a foreign client dictates (webhooks, legacy form posts); an app stores and serves its own files with `File` and `/files`. An operation with no parameters accepts a request with no body. | today, changing |
 | `route … reply { … }` | The wire form of the answer: a block mapping result-record fields to the body, headers and attachment, mirroring the request block (`route GET "/orders.csv" send Sales.ExportOrders reply { content: raw body "text/csv", name: attachment }`). HTTP stays on the api and a handler returns a typed record. A redirect is `httpStatus R -> 3xx` with a `header "Location"` binding only, and the conformance gate checks the Location is same-origin or in the deployable's `origins:`. The success status is fixed per result record; variance goes through error variants and caching is left to the runtime ETag. A foreign OpenAPI document is brought in by a one-shot import and pinned for the diff and conformance checks, not by a language construct; server-sent streams belong to the eventing design. There is no hatch kind for routes or apis. Rendered on node and React only. | coming |
@@ -204,7 +204,7 @@ api SalesApi {
 
 ### Decided
 
-- A record is named for its operation, with no `Command` or `Query` suffix, scaffolded or hand-written: `command CancelOrder` with `commandHandler CancelOrderHandler(cmd: CancelOrder)`, `query GetOrderById`. The handler is `<Record>Handler`, and the OpenAPI operationId is the record name with a lower-case first letter (`getOrderById`).
+- A record is named for its operation, with no `Command` or `Query` suffix, scaffolded or hand-written: `command CancelOrder` with `commandHandler CancelOrder(cmd: CancelOrder)`, `query GetOrderById` with `queryHandler GetOrderById(q: GetOrderById)`. A handler takes its record's name with no suffix in the model; each target adds its own suffix in generated code through the symbol plan. The OpenAPI operationId is the record name with a lower-case first letter (`getOrderById`).
 - One verb, `send`, issues a command or a query, in routes and in bodies; the record's kind says whether it writes or reads.
 - `id` is an ordinary record field name; a route's `{id}` placeholder binds to it by name.
 - Any body may `send` a query to any context of its own deployable: it runs now, reads through the open transaction and commits nothing. A query to another deployable is refused, and a cycle of queries is a compile error.
@@ -603,7 +603,7 @@ context Billing {
     read   quote(amount: money): money
     read   verify(payload: string, signature: string): bool
   }
-  commandHandler ChargeInvoiceHandler(cmd: ChargeInvoice): string or CardDeclined extern requires currentUser.role == billing
+  commandHandler ChargeInvoice(cmd: ChargeInvoice): string or CardDeclined extern requires currentUser.role == billing
   aggregate Invoice { operation ship() extern { precondition status == Paid } }
 }
 function fmt(x: int): string extern from "./fmt"
