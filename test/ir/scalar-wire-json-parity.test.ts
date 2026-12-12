@@ -21,7 +21,11 @@ describe("SCALAR_WIRE_JSON mirrors the codec", () => {
   });
 
   it("has a row for exactly the codec's primitives, and `bytes`", () => {
-    expect(Object.keys(SCALAR_WIRE_JSON).filter((k) => k !== "bytes").sort()).toEqual(
+    expect(
+      Object.keys(SCALAR_WIRE_JSON)
+        .filter((k) => k !== "bytes")
+        .sort(),
+    ).toEqual(
       allScalarCodecs()
         .map((c) => c.primitive)
         .sort(),
