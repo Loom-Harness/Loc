@@ -23,6 +23,7 @@ import {
 } from "../../generator/_symbols/plan.js";
 import { projectionQueryParams } from "../../ir/plan/projection-params.js";
 import { resolveRoute } from "../../ir/plan/route-handler.js";
+import { workflowRequestParams } from "../../ir/plan/workflow-request.js";
 import { commandCreateReturnsSelf } from "../../ir/plan/workflow-result.js";
 import { workflowRouteErrorStatuses } from "../../ir/plan/workflow-route-status.js";
 import {
@@ -489,7 +490,9 @@ export function buildMockWorkflowsFile(ctx: EnrichedBoundedContextIR): MockRoute
       const reqName = reqNameFor({ kind: "workflow", workflow: wf.name });
       preamble.push(
         `const ${reqName} = z.object({`,
-        ...wf.params.map((p) => `  ${p.name}: ${zodForWorkflowParam(p.type, ctx)},`),
+        ...workflowRequestParams(wf, ctx).map(
+          (p) => `  ${p.name}: ${zodForWorkflowParam(p.type, ctx)},`,
+        ),
         `}).openapi("${reqName}");`,
       );
       const result = commandCreateResult(wf);
@@ -511,7 +514,7 @@ export function buildMockWorkflowsFile(ctx: EnrichedBoundedContextIR): MockRoute
         '      tags: ["workflows"],',
         `      operationId: "${camelId(opWorkflow(wf.name))}",`,
         "      request: {",
-        `        body: { content: { "application/json": { schema: ${reqName} } }${wf.params.length === 0 ? ", required: false" : ""} },`,
+        `        body: { content: { "application/json": { schema: ${reqName} } }${workflowRequestParams(wf, ctx).length === 0 ? ", required: false" : ""} },`,
         "      },",
         "      responses: {",
         schema

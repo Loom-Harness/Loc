@@ -25,27 +25,7 @@ on:
   schedule:
     - cron: '18 2 * * *'
   pull_request:
-    types: [opened, synchronize, reopened, ready_for_review]
-    paths:
-      - 'src/ir/**'
-      - 'src/generator/dotnet/**'
-      - 'src/generator/_expr/**'
-      - 'src/platform/dotnet.ts'
-      - 'web/src/testing/**'
-      - 'test/behavioral/**'
-      - 'test/support/**'
-      # The typed corpus manifest + its fixtures are this tier's CASE LIST:
-      # `cases.mjs` derives every feature case from them, so a fixture that
-      # grows a `test e2e`/`test` block mints a case (and needs a wire golden)
-      # here.  Without this a pure-fixture PR fires none of the behavioural
-      # legs — `corpus-build.yml` watches the same dir for the compile tier.
-      - 'test/fixtures/corpus/**'
-      # The cross-backend wire differential (M-T9.11): a change to the differ or
-      # to the canonical goldens must re-verify THIS backend against them.
-      - 'test/_helpers/wire-record.ts'
-      - 'test/_helpers/wire-waivers.ts'
-      - 'test/_helpers/response-diff.ts'
-      - '.github/workflows/behavioral-e2e-dotnet.yml'
+    types: [opened, synchronize, reopened, ready_for_review, labeled]
   workflow_dispatch:
 
 permissions:
@@ -56,11 +36,21 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  # Frozen-target leg: runs when the frozen-output lock changes, on the `run-frozen`
+  # label, nightly and on dispatch -- never in the merge queue.  The decision is
+  # scripts/frozen-scope.mjs; docs/ci-gating.md -> "Frozen-target legs".
+  frozen-scope:
+    if: github.event_name != 'pull_request' || github.event.pull_request.draft == false
+    permissions:
+      contents: read
+      pull-requests: read
+    uses: ./.github/workflows/frozen-scope.yml
   behavioral-dotnet:
     # Draft PRs run only the fast lane (test.yml, langium-generated, workflow-lint,
     # pr-gate); this and the rest of the fan-out fire when the PR is marked ready
     # for review -- see docs/ci-gating.md, "Draft PRs and the runner queue".
-    if: github.event_name != 'pull_request' || github.event.pull_request.draft == false
+    needs: frozen-scope
+    if: needs.frozen-scope.outputs.run == 'true'
     runs-on: ubuntu-latest
     # Budget per docs/ci-gating.md § "Sizing a job's `timeout-minutes`":
     # 50 % margin over the measured p95, rounded up to 5 min, floor 10.

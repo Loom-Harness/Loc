@@ -33,9 +33,16 @@ name: Corpus compile gates
 # job), plus push:main and manual dispatch.
 
 on:
+  # Nightly on main: a frozen leg is not in the merge queue or on every PR, so the
+  # nightly run is what checks it against the combined tree.
+  schedule:
+    - cron: '3 4 * * *'
   pull_request:
     types: [opened, synchronize, reopened, ready_for_review]
     paths:
+      - 'test/system/frozen-output/**'
+      - 'test/fixtures/frozen-output/**'
+      - 'test/_helpers/frozen-output-lock.ts'
       # Every phase `generate system` walks, whatever the backend: parse ->
       # macro expand -> lower -> enrich -> IR validate -> compose, plus the
       # util/ leaves (naming, code-builder, platform-axes) every emitter
@@ -73,6 +80,15 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  # Frozen-target leg: runs when the frozen-output lock changes, on the `run-frozen`
+  # label, nightly and on dispatch -- never in the merge queue.  The decision is
+  # scripts/frozen-scope.mjs; docs/ci-gating.md -> "Frozen-target legs".
+  frozen-scope:
+    if: github.event_name != 'pull_request' || github.event.pull_request.draft == false
+    permissions:
+      contents: read
+      pull-requests: read
+    uses: ./.github/workflows/frozen-scope.yml
   # TS/Hono — tsc --noEmit for every feature, PARALLELISM at a time.  Each
   # distinct dependency set is npm-installed once and shared by every project
   # that declares it.
@@ -104,7 +120,8 @@ jobs:
     # Draft PRs run only the fast lane (test.yml, langium-generated, workflow-lint,
     # pr-gate); this and the rest of the fan-out fire when the PR is marked ready
     # for review -- see docs/ci-gating.md, "Draft PRs and the runner queue".
-    if: github.event_name != 'pull_request' || github.event.pull_request.draft == false
+    needs: frozen-scope
+    if: needs.frozen-scope.outputs.run == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 90
     name: corpus × dotnet (.NET)
@@ -141,7 +158,8 @@ jobs:
     # Draft PRs run only the fast lane (test.yml, langium-generated, workflow-lint,
     # pr-gate); this and the rest of the fan-out fire when the PR is marked ready
     # for review -- see docs/ci-gating.md, "Draft PRs and the runner queue".
-    if: github.event_name != 'pull_request' || github.event.pull_request.draft == false
+    needs: frozen-scope
+    if: needs.frozen-scope.outputs.run == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 90
     name: corpus × dotnet (Dapper)
@@ -175,7 +193,8 @@ jobs:
     # Draft PRs run only the fast lane (test.yml, langium-generated, workflow-lint,
     # pr-gate); this and the rest of the fan-out fire when the PR is marked ready
     # for review -- see docs/ci-gating.md, "Draft PRs and the runner queue".
-    if: github.event_name != 'pull_request' || github.event.pull_request.draft == false
+    needs: frozen-scope
+    if: needs.frozen-scope.outputs.run == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 45
     name: corpus × java (Spring Boot)
@@ -217,7 +236,8 @@ jobs:
     # Draft PRs run only the fast lane (test.yml, langium-generated, workflow-lint,
     # pr-gate); this and the rest of the fan-out fire when the PR is marked ready
     # for review -- see docs/ci-gating.md, "Draft PRs and the runner queue".
-    if: github.event_name != 'pull_request' || github.event.pull_request.draft == false
+    needs: frozen-scope
+    if: needs.frozen-scope.outputs.run == 'true'
     runs-on: ubuntu-latest
     # ~4 min for 101 features on a 4-core machine (19.5 min run serially from
     # cold mypy caches); the headroom covers a contended runner pool.

@@ -23,6 +23,7 @@
 //     carry (a domain field reached through a UI expression).
 
 import { shippedFields } from "../../src/ir/contract/allowlist.js";
+import { workflowRequestParams } from "../../src/ir/plan/workflow-request.js";
 import type {
   EnrichedLoomModel,
   EnrichedSystemIR,
@@ -136,7 +137,9 @@ export function exposedSurface(model: EnrichedLoomModel, sys: EnrichedSystemIR):
       s.routed.add(w.name);
       s.workflows.set(
         w.name,
-        new Set([...w.params, ...(w.instanceWireShape ?? [])].map((f) => f.name)),
+        new Set(
+          [...workflowRequestParams(w, ctx), ...(w.instanceWireShape ?? [])].map((f) => f.name),
+        ),
       );
     }
     for (const p of ctx.projections) {
