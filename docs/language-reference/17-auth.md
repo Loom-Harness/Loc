@@ -148,7 +148,7 @@ end
 ```
 ::: end
 
-> Data visibility is flat, and no org carries a path. A system that reads the operating scope (every `tenantOwned` floor does) also gets the server-side members `operatingOrg` and, where `organizationContext.ancestors` is read, `operatingAncestors` — see [`organizationContext`](02-systems-and-topology.md#organizationcontext--the-operating-scope).
+> Data visibility is flat, and no org carries a path. A system that reads the operating scope (every `tenantOwned` floor does) also gets the server-side member `operatingOrg` — see [`organizationContext`](02-systems-and-topology.md#organizationcontext--the-operating-scope).
 
 ## `auth: required` — per-deployable middleware + verifier seam
 
@@ -581,11 +581,10 @@ Visibility composes per aggregate and per access as `Base ∧ ((Reach ∧ Floor)
 - `allow <level> on X [as x] [when <cond>] [where <predicate>]` gives the callers `<cond>` admits that level, narrowed to the rows `<predicate>` admits. `<cond>` reads the caller only (`currentUser` claims compared with `==` / `!=`, combined with `&&` / `||` / `!`). A caller reaches the union of the levels whose `when` admits it; with no level rule the reach is `local`, and once level rules exist a caller no `when` admits reaches nothing.
 - `own` is `local` AND `createdBy == currentUser.id`; the aggregate needs `with auditable`.
 - `allow [read|write] on X as x where <predicate>` is a **share**: it shows the rows the predicate admits whatever the caller's reach. Each alternative goes through a share record — an `exists S as s where …` tied to the row's own org (`s.tenantId == x.tenantId`), naming the caller (a column of `s` compared with `currentUser` or `organizationContext`), with `S` `tenantOwned` and no rule widening who may write it. A rule on `S` itself that names the caller lets a grantee read its grants. When a share grants write, every `create` of `S` requires `exists X for write as x where x.id == …`.
-- `allow crossTenant [read|write] on X as x where <predicate>` reaches rows outside the floor, through the caller's reach. Each alternative ties the row to the caller's tenancy data: a column compared with the tenancy claim or `organizationContext.org`, a column tested with `organizationContext.ancestors.contains(…)`, or a share record.
+- `allow crossTenant [read|write] on X as x where <predicate>` reaches rows outside the floor, through the caller's reach. Each alternative ties the row to the caller's tenancy data: a column compared with the tenancy claim or `organizationContext.org`, or a share record.
 - `allow crossTenant on X when <cond>` is the **cross-tenant rung**: the callers `<cond>` admits read every tenant's `X` rows — their arm of the reach stands without the floor. `when` is required. The rung only widens (every other caller keeps its reach, the `local` fallback included) and opens reads only. `X` is a `tenantOwned` aggregate, the tenant registry, or a tenant-scoped folded projection.
 - `x` is the row; a predicate is compiled into the query, so it uses field comparisons, `exists <Aggregate> as s where …` and policy functions — which take the row's aggregate or an `X id` and are inlined.
 - A read rule never widens the write scope: a mutation loads its row through the read scope AND the write scope.
-- `organizationContext.ancestors.contains(<column>)` tests a row column (`x.<field>`, or an `exists` row's `s.<field>`) against the operating org and every org above it — `<column> = ANY(<lineage>)` in the query, the lineage bound from the request. A row opened to an org this way opens to its whole subtree, and an org moved under it sees the row on its next request. A value argument stays in operation bodies; the membership is not available in a `find` / retrieval `where`.
 
 ```ddd
 policy GranteeIsMe(s: CategoryShare): bool = s.grantee == currentUser.tenantId
@@ -614,43 +613,6 @@ var inScope = await _db.Categories.AnyAsync(x => x.Id == id && ((x.TenantId == R
 ```
 ::: end
 
-```ddd
-policy InLineage(o: Org id): bool = organizationContext.ancestors.contains(o)
-policy {
-  allow crossTenant read on Memo as m where InLineage(m.reader)   // m.reader's org and every org below it
-}
-```
-
-::: tabs backend
-== node
-```ts
-// <ctx>/read-scopes.ts
-or(eq(schema.memos.tenantId, requireCurrentUser().operatingOrg), inArray(schema.memos.reader, requireCurrentUser().operatingAncestors))
-```
-== python
-```python
-# app/host/read_scope.py
-or_((MemoRow.tenant_id == user.operating_org), MemoRow.reader.in_(user.operating_ancestors))
-```
-== dotnet
-```csharp
-// EF Core: Infrastructure/Persistence/AppDbContext.cs
-x => (x.TenantId == _currentUser.User.OperatingOrg) || ((_currentUser.User.OperatingAncestors).Contains(x.Reader))
-// Dapper: the lineage binds as one uuid array
-"(reader = ANY(@__cu_operatingAncestors))"
-```
-== java
-```java
-// Memo.java — the lineage binds as one comma-joined Hibernate filter parameter
-@Filter(name = "Memo_tenantOwned", condition = "((tenant_id = :__cuOperatingOrg) or (text(reader) = any(string_to_array(:__cuCsvOperatingAncestors, ','))))")
-```
-== elixir
-```elixir
-# lib/<app>/books/memo.ex
-Ecto.Query.where(query, [record], (record.tenant_id == ^(current_user && current_user.operating_org)) or (record.reader in ^((current_user && current_user.operating_ancestors) || [])))
-```
-::: end
-
 | Situation | Diagnostic |
 | --- | --- |
 | A `where` that is not a query predicate, or never reads the row | `loom.policy-row-not-queryable` |
@@ -669,12 +631,12 @@ Worked example and the node output: [`../tenancy.md`](../tenancy.md#the-policy--
 
 `with shareable` on a `tenantOwned` aggregate X lets its rows be shared beyond their org. `shareable` is a marker macro ([capability vs macro](../capabilities.md#relationship-to-macros)) that emits ordinary declarations beside X, into its context (`unfold` ejects them as editable source, and an authored declaration of the same name wins). It applies only as `aggregate X with shareable`, and every name it emits carries X, so two shareable aggregates in one context never collide:
 
-- `aggregate XShare with tenantOwned` — the target (`x: X id`), the grantee (`granteeKind: ShareGranteeKind`, the stdlib's `enum { Org, Subtree, User }`, `org: <Registry> id?`, `user: <user id type>?`), `write: bool`, `revoked: bool`, two grantee invariants, a `create` that emits `XShared`, and `operation revoke()` that emits `XUnshared`; both require `exists X for write as x where x.id == <x> && x.tenantId == organizationContext.org` — the sharer may write the row, in its own org;
-- `policy XGranteeIsMe(s: XShare)` — the share is live and addressed to the caller: `Org` matches the operating org, `Subtree` matches when the grantee org is in `organizationContext.ancestors` (so a move re-targets it on the next request), `User` matches `currentUser.id`;
+- `aggregate XShare with tenantOwned` — the target (`x: X id`), the grantee (`granteeKind: ShareGranteeKind`, the stdlib's `enum { Org, User }`, `org: <Registry> id?`, `user: <user id type>?`), `write: bool`, `revoked: bool`, two grantee invariants, a `create` that emits `XShared`, and `operation revoke()` that emits `XUnshared`; both require `exists X for write as x where x.id == <x> && x.tenantId == organizationContext.org` — the sharer may write the row, in its own org;
+- `policy XGranteeIsMe(s: XShare)` — the share is live and addressed to the caller: `Org` matches the operating org, `User` matches `currentUser.id`;
 - `policy XSharedWithMe(x: X)` — X has such a share **in X's own org**;
 - `policy XSharing` — a grantee reads the shares addressed to it, reads X where `XSharedWithMe`, and writes X where a share with `write` is addressed to it.
 
-A share row belongs to the sharer's org; it counts only when it sits in the shared row's own org, so a share another org writes opens nothing. Shares may cross tenants: a grantee can be any org, subtree or user, including another customer's. A grant opens the row, not its fields: `mask unless` still redacts by the grantee's own principal. A `softDeletable` row's shares open nothing once it is deleted: the `!isDeleted` filter ANDs onto the whole read scope, shares included. A query-time projection over a shareable aggregate applies the source's tenancy floor, not its share rules — it under-shows a grantee's rows, never leaks one — and one served off the aggregate's host is `loom.share-host-bypass`.
+A share row belongs to the sharer's org; it counts only when it sits in the shared row's own org, so a share another org writes opens nothing. Shares may cross tenants: a grantee can be any org or user, including another customer's. A grant opens the row, not its fields: `mask unless` still redacts by the grantee's own principal. A `softDeletable` row's shares open nothing once it is deleted: the `!isDeleted` filter ANDs onto the whole read scope, shares included. A query-time projection over a shareable aggregate applies the source's tenancy floor, not its share rules — it under-shows a grantee's rows, never leaks one — and one served off the aggregate's host is `loom.share-host-bypass`.
 
 `allow share on X [when <caller-only expr>]` decides who may create or revoke a share: XShare's `create` and `revoke` carry it as a leading `requires` (403). With no rule nobody may share. The unfold's own `requires exists X for write …` follows it (403): the row must be in the caller's operating org and inside X's write scope, so a colleague an `allow write own` rule keeps off the row may not share it, and a grantee may not re-share a row of another org even through a write share. The share surface is XShare's own derived routes: `POST /api/<x>_shares`, `GET /api/<x>_shares` (the caller's org's shares and the ones addressed to it), `POST /api/<x>_shares/{id}/revoke`.
 
@@ -945,10 +907,10 @@ Multi-tenancy is the auth layer's data-partitioning half and shares its principa
 tenancy by user.tenantId of Organization
 aggregate Ticket with tenantOwned { … }        // stamped + filtered by the claim
 aggregate Plan crossTenant { … }               // shared reference data, opts out (header-region marker)
-aggregate Organization { implements tenantRegistry }   // the registry tree (parent)
+aggregate Organization { implements tenantRegistry }   // the flat tenant registry
 ```
 
-`with tenantOwned` splices `tenantId: string internal`, an `onCreate` stamp `tenantId := currentUser.tenantId`, and the filter `this.tenantId == currentUser.tenantId` — `tenantId` is the only column tenancy adds to a row. `implements tenantRegistry` adds `parent: Self id?` (`immutable`), the tree an author uses to manage sub-tenants; it takes no part in a data read, so a row stays visible to its own org only. `crossTenant` rides the aggregate **header region** (`aggregate Plan crossTenant { … }`), not a prefix.
+`with tenantOwned` splices `tenantId: string internal`, an `onCreate` stamp `tenantId := currentUser.tenantId`, and the filter `this.tenantId == currentUser.tenantId` — `tenantId` is the only column tenancy adds to a row. `implements tenantRegistry` marks the flat registry and adds no field, so a registry row is visible to its own org only. `crossTenant` rides the aggregate **header region** (`aggregate Plan crossTenant { … }`), not a prefix.
 
 Every persisted aggregate under a `tenancy by` system must take a stance (`loom.tenancy-stance-unmarked`; a subtype inherits its abstract base's stance). The other gates: `loom.tenancy-duplicate`, `loom.tenancy-conflicting-stance`, `loom.tenancy-inherited-stance-conflict`, `loom.tenancy-claim-type-mismatch`, `loom.tenant-owned-claim-type`, `loom.tenant-owned-without-tenancy`, `loom.cross-tenant-without-tenancy` (warning), `loom.tenant-registry-without-tenancy`, `loom.tenancy-registry-duplicate`, `loom.tenancy-registry-not-target`, `loom.tenancy-registry-marked`, and `loom.unique-missing-tenant-scope` (a `unique` on a tenant-owned aggregate that omits the discriminator is a *global* unique — usually a bug). A seed row on a tenant-owned aggregate must use `seed <dataset> raw { … }`, because the domain create path stamps from a principal a first-boot seeder does not have (`loom.seed-tenant-owned-needs-raw`).
 

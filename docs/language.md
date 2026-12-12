@@ -1004,7 +1004,7 @@ on the wire) — see [`payloads.md`](payloads.md).  `File` is the uploaded-file
 type backing `FileUpload` / `FileLink` (needs an `objectStore` resource —
 `loom.file-field-needs-object-storage`; see [`resources.md`](resources.md)).
 `Self id` is valid only inside a `capability` body, where it stands for a
-reference to the host aggregate (`parent: Self id?` in `tenantRegistry`) — the
+reference to the host aggregate (`parent: Self id?`) — the
 expander rewrites it to `<Host> id` when the capability is spliced in.
 
 `json` is an **opaque JSON blob** — Loom does not model its interior.
