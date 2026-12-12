@@ -103,9 +103,11 @@ describe("a workflow start that catches a declared command record", () => {
     expect(await errors(at)).toEqual([]);
   });
 
-  it("is refused anywhere else", async () => {
-    expect(await errors(own('api A from Core { route POST "/go" send C.Go }'))).toEqual([
-      "loom.route-send-workflow-unsupported",
+  it("starts the workflow anywhere else on the reference backend, and is refused on a frozen one", async () => {
+    const elsewhere = own('api A from Core { route POST "/go" send C.Go }');
+    expect(await errors(elsewhere)).toEqual([]);
+    expect(await errors(elsewhere.replace("platform: node", "platform: dotnet"))).toEqual([
+      "loom.target-frozen-unsupported",
     ]);
   });
 

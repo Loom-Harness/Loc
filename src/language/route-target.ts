@@ -79,9 +79,10 @@ export function routeStartCreate(
   }
   const only = found.length === 1 ? found[0] : undefined;
   if (!only) return undefined;
+  // The workflow's own command route answers its primary create's record.
   const ownRoute =
-    !declared &&
     route.method.toUpperCase() === "POST" &&
-    route.path === `/workflows/${snake(only.workflow.name)}`;
+    route.path === `/workflows/${snake(only.workflow.name)}` &&
+    only.workflow.members.some((m) => isWorkflowCreateDecl(m) && !m.name && !m.correlation);
   return ownRoute ? undefined : only;
 }

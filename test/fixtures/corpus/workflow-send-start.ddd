@@ -111,7 +111,7 @@ system WorkflowSendStart {
     expect(api.accounts.getById(a).bal).toBe(32)
 
     // The workflows' own command routes and the remaining derived routes.
-    expect(api.tab.run({ cmd: { acct: a.id, n: 1 } })).toBe(10)
+    expect(api.tab.run({ acct: a.id, n: 1 })).toBe(10)
     api.hold.run({ acct: a.id, n: 1 })
     expect(api.accounts.getById(a).bal).toBe(34)
     api.accounts.credit(a, { n: 1 })
