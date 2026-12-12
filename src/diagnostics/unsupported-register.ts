@@ -105,27 +105,27 @@ export const UNSUPPORTED_REGISTER: readonly UnsupportedEntry[] = [
   // -------------------------------------------------------------------------
   {
     code: "loom.elixir-bound-mutating-call-unsupported",
-    kind: "gap",
+    kind: "scope",
     site: "src/ir/validate/checks/call-result-checks.ts#validateElixirBoundMutatingCalls",
     what:
       "A `mutating` domain-service call bound with `let` in a workflow / handler body an " +
       "elixir deployable emits — `let r = Transfer.run(…)`.  The other four backends render it " +
       "as the call plus a binding and save the mutated arguments at exit or in the non-error " +
       "arms of the `match` over it; Phoenix inlines a mutating service clause by clause, which " +
-      "computes no value to bind.  A bound aggregate op call is rendered",
-    mission: "#7255",
+      "computes no value to bind.  A bound aggregate op call is rendered." +
+      "  Elixir is frozen, so the limit stands with no owning work while it is.",
     verified: false,
   },
   {
     code: "loom.paged-list-unsupported",
-    kind: "gap",
+    kind: "scope",
     site: "src/ir/validate/checks/projection-backend-checks.ts#validatePagedQueryHandlerShape",
     what:
       "`let r = Repo.all()  return r` in a paged queryHandler over an aggregate whose list read " +
       "is not paged in SQL (event-log, document, embedded, an inheritance member, an abstract " +
       "base): the handler pages through the derived list read, which Elixir does not page for " +
-      "those shapes.  Lifting it completes ruling 299",
-    mission: "#6349",
+      "those shapes.  Lifting it completes ruling 299." +
+      "  Elixir is frozen, so the limit stands with no owning work while it is.",
   },
   {
     code: "loom.route-send-binding-unsupported",
@@ -213,8 +213,8 @@ export const UNSUPPORTED_REGISTER: readonly UnsupportedEntry[] = [
       "a Phoenix body is built — and `#multi-success`: a union subject with two " +
       "success variants, whose `{:ok, value}` tuples carry no tag on Phoenix (the expression " +
       "`match` reads the same untagged tuple), so telling them apart needs the success value " +
-      "tagged at every `or`-returning producer",
-    mission: "#3367",
+      "tagged at every `or`-returning producer." +
+      "  Elixir is frozen, so the limit stands with no owning work while it is.",
   },
   {
     code: "loom.assign-through-local-unsupported",
@@ -329,15 +329,15 @@ export const UNSUPPORTED_REGISTER: readonly UnsupportedEntry[] = [
   },
   {
     code: "loom.dapper-unsupported",
-    kind: "gap",
+    kind: "scope",
     site: "src/ir/validate/checks/orm-adapter-checks.ts#validateDapperSupport",
     what:
       "the .NET Dapper residue after full EF parity: an AGGREGATING query-time projection over a " +
       "document/event-sourced source, and a dataSource `tablePrefix:` (`#schema-ignored`, " +
       "migration-checks.ts `validateTablePrefixSupport`) — the repositories name every " +
       "table unprefixed.  Dapper applies the shared MigrationsIR as versioned migrations " +
-      "(`dapper-migrations.ts`) in the binding's schema",
-    mission: "#3388",
+      "(`dapper-migrations.ts`) in the binding's schema." +
+      "  Dapper (.NET) is frozen, so the limit stands with no owning work while it is.",
   },
   {
     code: "loom.component-children-unsupported",
@@ -451,14 +451,14 @@ export const UNSUPPORTED_REGISTER: readonly UnsupportedEntry[] = [
   },
   {
     code: "loom.feliz-async-effect-unsupported",
-    kind: "gap",
+    kind: "scope",
     site: "src/ir/validate/checks/store-checks.ts#validateStores",
     what:
       "`match await` on Feliz in a COMPONENT host — the Feliz generator projects async effects " +
       "only on pages (the trigger id comes from the host page's route `:id`), so a component " +
       "action's effect would be silently dropped.  The SUBJECT half moved to the " +
-      "target-agnostic `loom.async-effect-subject-unsupported` (F66)",
-    mission: "#3328",
+      "target-agnostic `loom.async-effect-subject-unsupported` (F66)." +
+      "  Feliz is frozen, so the limit stands with no owning work while it is.",
   },
   {
     code: "loom.field-mask-unsupported",
@@ -498,7 +498,7 @@ export const UNSUPPORTED_REGISTER: readonly UnsupportedEntry[] = [
   },
   {
     code: "loom.flutter-action-body-unsupported",
-    kind: "gap",
+    kind: "scope",
     site: "src/ir/validate/checks/ui-framework-checks.ts#validateFlutterActionBodies",
     what:
       "ONE Flutter action-body shape left, down from two: a `match await` on one of the five " +
@@ -511,8 +511,8 @@ export const UNSUPPORTED_REGISTER: readonly UnsupportedEntry[] = [
       "a non-toasting app stays byte-identical.  A realtime handler's toast is IN the widget " +
       "tree (`LoomRealtime`) and deliberately keeps `ScaffoldMessenger.maybeOf(context)`.  Both " +
       "shapes emitted a `// TODO(flutter full-parity)` comment into the Dart before Wave C1 " +
-      "1d-ii — the action was wired and silently did nothing",
-    mission: "#3332",
+      "1d-ii — the action was wired and silently did nothing." +
+      "  Flutter is frozen, so the limit stands with no owning work while it is.",
   },
   {
     code: "loom.frontend-prop-type-unsupported",
@@ -628,7 +628,7 @@ export const UNSUPPORTED_REGISTER: readonly UnsupportedEntry[] = [
   },
   {
     code: "loom.store-lifetime-target-unsupported",
-    kind: "gap",
+    kind: "scope",
     site: "src/ir/validate/checks/store-checks.ts#validateStores",
     what:
       "a persisted store field with no total F# (feliz) or Dart (flutter) codec.  BOTH halves " +
@@ -642,8 +642,8 @@ export const UNSUPPORTED_REGISTER: readonly UnsupportedEntry[] = [
       "sentinel in the shared state class) — Feliz has no such cause, since its `StoreUrlChanged` " +
       "arm rebuilds the record field from the loader, so `felizPersistCodec` takes no tier at all.  " +
       "That tier difference is now the ONLY disagreement between the two tables and is pinned in " +
-      "both directions by test/ir/util/persist-codec-divergence.test.ts; every TYPE agrees",
-    mission: "#3328",
+      "both directions by test/ir/util/persist-codec-divergence.test.ts; every TYPE agrees." +
+      "  Feliz and Flutter are frozen, so the limit stands with no owning work while it is.",
   },
   {
     code: "loom.table-filter-unsupported",
@@ -748,7 +748,7 @@ export const UNSUPPORTED_REGISTER: readonly UnsupportedEntry[] = [
   },
   {
     code: "loom.vanilla-document-unsupported",
-    kind: "gap",
+    kind: "scope",
     site: "src/ir/validate/checks/datasource-checks.ts#validateVanillaDocumentScope",
     what:
       "elixir `shape: document`, the residue after CRUD + scalar finds/ops landed: a PROVENANCED " +
@@ -758,8 +758,8 @@ export const UNSUPPORTED_REGISTER: readonly UnsupportedEntry[] = [
       "`data` key, which is what the refusal reasoned from, but `render-expr.ts` INLINES the " +
       "derived's defining expression (an Elixir struct carries no computed field either — #1765), " +
       "so the read is emittable exactly when the referenced derived's OWN expression is — the gate " +
-      "now recurses into it (cycle-guarded) instead of refusing outright",
-    mission: "#3388",
+      "now recurses into it (cycle-guarded) instead of refusing outright." +
+      "  Elixir is frozen, so the limit stands with no owning work while it is.",
   },
 
   // -------------------------------------------------------------------------
@@ -802,7 +802,7 @@ export const UNSUPPORTED_REGISTER: readonly UnsupportedEntry[] = [
   },
   {
     code: "loom.test-throw-unsupported",
-    kind: "gap",
+    kind: "scope",
     site: "src/ir/validate/checks/test-throw-checks.ts#checkContext",
     what:
       "a unit-test `toThrow` that needs an invariant rejection from an operation of a " +
@@ -810,8 +810,8 @@ export const UNSUPPORTED_REGISTER: readonly UnsupportedEntry[] = [
       "an operation's invariants through the changeset; a document aggregate's pure record is " +
       "the stored `<Agg>.Data` embed, which that changeset does not take.  The other four " +
       "backends throw from the domain object.  Drains when the document pure core runs the " +
-      "document changeset's invariants at the end of an operation",
-    mission: "#6023",
+      "document changeset's invariants at the end of an operation." +
+      "  Elixir is frozen, so the limit stands with no owning work while it is.",
     verified: true,
   },
   {
@@ -872,8 +872,8 @@ export const UNSUPPORTED_REGISTER: readonly UnsupportedEntry[] = [
       "a `stamp` whose value reads the aggregate's own fields / functions (`dueAt := now() + " +
       "hours(slaHours())`) on a document-shaped aggregate hosted by elixir: that path merges " +
       "stamps into the request attrs before any record exists, so there is nothing to read.  " +
-      "Every other backend and the relational elixir path evaluate it against the instance.",
-    mission: "#3840",
+      "Every other backend and the relational elixir path evaluate it against the instance." +
+      "  Elixir is frozen, so the limit stands with no owning work while it is.",
     verified: true,
   },
   {

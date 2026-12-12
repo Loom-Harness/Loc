@@ -1163,16 +1163,35 @@ function renderCommandRunner(c: CommandCtx): string {
           break;
         }
         case "variant-match":
-          // The statement `match` has no Phoenix rendering yet — refused at phase
-          // ⑦ by `loom.elixir-match-stmt-unsupported`; the `default: break`
-          // below would otherwise DROP its arms silently.
+          // Refused at phase ⑦ by `loom.elixir-match-stmt-unsupported#event-sourced`.
           throw new Error(
             "platform: elixir — a statement 'match' reached the event-sourced command emitter; " +
               "it is refused at validation (loom.elixir-match-stmt-unsupported).",
           );
-        default:
-          // ES command discipline rejects assign / add / remove / call here.
+        case "call":
+        case "expression":
+        case "return":
+          // Refused at phase ⑦ by
+          // `loom.target-unsupported#event-sourced-command-statement`: the
+          // runner appends events only, so the statement has nowhere to go.
+          throw new Error(
+            `platform: elixir — a '${s.kind}' statement reached the event-sourced command emitter; ` +
+              "it is refused at validation (loom.target-unsupported).",
+          );
+        case "if":
+          // Split into one runner tail per path by `renderOpTree`; each leaf
+          // path comes back through here without its `if`.
           break;
+        case "assign":
+        case "add":
+        case "remove":
+          // Refused by the event-sourcing discipline
+          // (`loom.event-sourced-direct-mutation`).
+          break;
+        default: {
+          const _exhaustive: never = s;
+          void _exhaustive;
+        }
       }
     }
     return { guards, lets, eventStructs };

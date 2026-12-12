@@ -4,6 +4,7 @@ import * as path from "node:path";
 import { fileURLToPath } from "node:url";
 import ts from "typescript";
 import { describe, expect, it } from "vitest";
+import { factsFor } from "../../src/platform/metadata.js";
 import { expectReach } from "../_helpers/census-reach.js";
 import { fenceProblem } from "../_helpers/live-fences.js";
 
@@ -28,10 +29,13 @@ import { fenceProblem } from "../_helpers/live-fences.js";
 // that names one of these (a renderer called `renderJavaOpenApiCustomizer`)
 // is not emitted and is not flagged.
 //
-// A waiver is per backend directory and is always `deferred`: parked work with
-// a review date and the issue that removes the violation.  A waiver whose
-// backend no longer emits a violation fails, so the PR that removes the
-// post-processing deletes its waiver too.
+// A waiver is per backend directory.  A `deferred` one is parked work with a
+// review date and the issue that removes the violation.  A `standing` one is
+// allowed only for a frozen target, which takes no new rendering: its output
+// is locked, so the violation cannot spread and nobody will remove it while
+// the target stays frozen.  A waiver whose backend no longer emits a
+// violation fails, so the PR that removes the post-processing deletes its
+// waiver too.
 // ---------------------------------------------------------------------------
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
@@ -48,7 +52,9 @@ const FORBIDDEN: ReadonlyArray<{ id: string; re: RegExp }> = [
   { id: "hand-built OpenApiSpex paths", re: /\bpaths:\s*%\{/ },
 ];
 
-type Waiver = { deferred: string; reviewUntil: string; blockedBy: string };
+type Waiver =
+  | { deferred: string; reviewUntil: string; blockedBy: string }
+  | { standing: string; frozenTarget: string };
 
 /** A deferral may not be parked further out than this. */
 const MAX_DEFERRAL_DAYS = 180;
@@ -56,11 +62,11 @@ const MAX_DEFERRAL_DAYS = 180;
 /** One waiver per backend directory that still post-processes its document. */
 const WAIVERS: Record<string, Waiver> = {
   "src/generator/dotnet/": {
-    deferred:
+    standing:
       "ValueObjectSchemaMergeFilter folds each value object's per-direction, per-aggregate " +
-      "wire records into one component; replaced by one shared wire record per value object",
-    reviewUntil: "2027-03-31",
-    blockedBy: "#5321",
+      "wire records into one component.  The parity gate compares the served document " +
+      "with the reference contract, so the fold is invisible on the wire.",
+    frozenTarget: "dotnet",
   },
 };
 
@@ -161,10 +167,17 @@ describe("OpenAPI framework-native census — no document post-processing", () =
     ).toEqual([]);
   });
 
-  it("every waiver is a dated deferral that names the issue removing it", () => {
+  it("every waiver is a dated deferral naming the issue removing it, or a frozen target's", () => {
     const now = Date.now();
     const bad: string[] = [];
     for (const [prefix, w] of Object.entries(WAIVERS)) {
+      if ("standing" in w) {
+        if (factsFor(w.frozenTarget)?.frozen !== true)
+          bad.push(
+            `${prefix}: a standing waiver needs a frozen target; '${w.frozenTarget}' is not`,
+          );
+        continue;
+      }
       const fence = fenceProblem(w.blockedBy);
       if (fence) bad.push(`${prefix}: ${fence}`);
       const due = /^\d{4}-\d{2}-\d{2}$/.test(w.reviewUntil)

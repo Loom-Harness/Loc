@@ -871,6 +871,10 @@ export const CLASSIFICATIONS: Record<string, ThrowClassification> = {
     guardedBy: ["loom.elixir-match-stmt-unsupported"],
     note: "validateElixirMatchStatements refuses ANY statement match in an event-sourced operation / create / destroy on an elixir-hosted context (`#event-sourced`).",
   },
+  "src/generator/elixir/vanilla/eventsourced-emit.ts#sortPath$2": {
+    guardedBy: ["loom.target-unsupported"],
+    note: "The capability row `stmt:non-event@event-sourced-command` is refused on elixir (`#event-sourced-command-statement`): a call, an expression statement or a `return` anywhere in an event-sourced operation / create / destroy body.",
+  },
 
   "src/generator/elixir/vanilla/fold-stmt-emit.ts#renderFoldNewMap": {
     guardedBy: ["loom.cross-aggregate-entity-part"],
