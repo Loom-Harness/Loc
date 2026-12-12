@@ -19,7 +19,7 @@ Stdlib names (an intrinsic, a read verb such as `Account.events(id)`, a built-in
 
 ## 2. Domain decisions are visible source; runtime mechanism is generated and documented
 
-Anything a domain expert would recognise as a business rule is in `.ddd` source, written by the author or by a macro. A macro writes real source that `unfold` prints; nothing is derived out of sight from a handler body, a name or a shorthand. The toolchain derives no model route: a scaffold macro writes the handler and its route as source. Only the runtime's own routes (probes, the auth handshake, `/realtime/events`, `/files`) stay automatic. How the system keeps running (delivery, retries, crash handling, the tables that hold machinery state) is generated, and the generated-system documentation describes it.
+Anything a domain expert would recognise as a business rule is in `.ddd` source, written by the author or by a macro. A macro writes real source that `unfold` prints; nothing is derived out of sight from a handler body, a name or a shorthand. The toolchain derives no model route: a scaffold macro writes the handler and its route as source. Only the runtime's own routes (probes, the auth handshake, `/realtime/events`, `/files`, the dead-letter admin routes) stay automatic. How the system keeps running (delivery, retries, crash handling, the tables that hold machinery state) is generated, and the generated-system documentation describes it.
 
 ```text
 ui Web has pages(of: [ShopApi]), home {
