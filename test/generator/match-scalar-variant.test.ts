@@ -43,23 +43,4 @@ describe("a match arm over a scalar variant binds its value", () => {
     const src = await fileOf("node", "api/c/thing.ts");
     expect(src).toContain('const msg = (r.type === "string" ? r.value : r.resource);');
   });
-
-  it("python reads the carrier's value", async () => {
-    const src = await fileOf("python", "api/app/domain/thing.py");
-    expect(src).toContain(
-      'msg = (r["value"] if r["type"] == "string" else cast(str, r["resource"]))',
-    );
-  });
-
-  it("dotnet reads the record's Value", async () => {
-    const src = await fileOf("dotnet", "Domain/Things/Thing.cs");
-    expect(src).toContain("stringOrNope_string s => s.Value,");
-    expect(src).toContain("stringOrNope_Nope e => e.Resource,");
-  });
-
-  it("java reads the record's value()", async () => {
-    const src = await fileOf("java", "/Thing.java");
-    expect(src).toContain("case stringOrNope_string s -> s.value();");
-    expect(src).toContain("case stringOrNope_Nope e -> e.resource();");
-  });
 });

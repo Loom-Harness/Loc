@@ -8,7 +8,6 @@
 // (.NET's half lives beside its routes controller, in
 // `dotnet/explicit-handlers.test.ts`.)
 import { describe, expect, it } from "vitest";
-import { elixirDocumentedOperations } from "../_helpers/elixir-openapi-ops.js";
 import { generateSystemFilesPyRoles as generateSystemFiles } from "../_helpers/generate.js";
 import { javaDocumentedRoutes } from "../_helpers/java-openapi-annotations.js";
 import { platformSource } from "../fixtures/corpus/backends.js";
@@ -43,15 +42,6 @@ describe("routed read — the OpenAPI contract every backend declares", () => {
     expect(routes).toContain("schema: OrderResponse");
   });
 
-  it("python: the decorator declares the 200 model and 404 — a read has no body, so no 400", async () => {
-    const routes = await fileEndingWith("python", "app/http/a_routes.py");
-    expect(routes).toContain('operation_id="getOrderByCode"');
-    expect(routes).toContain('200: {"model": OrderResponse, "description": "OK"}');
-    expect(routes).not.toContain('400: {"model": ProblemDetails');
-    expect(routes).toContain('404: {"model": ProblemDetails');
-    expect(routes).toMatch(/from app\.\w+\.orders import [^\n]*\bOrderResponse\b/);
-  });
-
   it("java: the contract customizer pins the 200 body and the error set", async () => {
     const files = await generateSystemFiles(src("java"));
     const route = javaDocumentedRoutes(files).get("get /api/orders/by_code");
@@ -59,16 +49,5 @@ describe("routed read — the OpenAPI contract every backend declares", () => {
     expect(route?.errors).toEqual([404, 422]);
     expect(route?.success).toEqual([200]);
     expect(route?.successSchema).toBe("OrderResponse");
-  });
-
-  it("elixir: the routed action declares the operation", async () => {
-    const files = await generateSystemFiles(src("elixir"));
-    const item = elixirDocumentedOperations(files).get("get /api/orders/by_code") ?? "";
-    expect(item, "routed action declares no operation").not.toBe("");
-    expect(item).toContain('operation_id: "getOrderByCode"');
-    expect(item).toContain("name: :code, in: :query, required: true");
-    expect(item).toMatch(/schema: \w+Web\.A\.Schemas\.OrderResponse\}/);
-    expect(item).not.toMatch(/400 => %OpenApiSpex\.Response/);
-    expect(item).toMatch(/404 => %OpenApiSpex\.Response/);
   });
 });

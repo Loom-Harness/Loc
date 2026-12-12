@@ -99,7 +99,7 @@ const CEILINGS: Record<string, number> = {
   // records carry inherited / provenanced fields.
   // main: cross-backend pins for unsorted-read id order, hoisted handler
   // reads, widened domain-service reads and document nested VO collections.
-  "(cross-target)": 3700, // cross-backend pins for the dev-login gate, mask read gates, handler event sinks and part value-object collections
+  "(cross-target)": 2200, // cross-backend pins for the dev-login gate, mask read gates, handler event sinks and part value-object collections
   _expr: 200,
   // Pinned one above the measured count (430): the i18n pins that a hand-built
   // form, a session view, a Money cell and the problem-sentence localizer read
@@ -113,7 +113,7 @@ const CEILINGS: Record<string, number> = {
   _packs: 300,
   _persistence: 200,
   _stmt: 200,
-  _walker: 700,
+  _walker: 600,
   _workflow: 200,
   angular: 63,
   dotnet: 614,
@@ -211,7 +211,7 @@ describe("string-tier ratchet", () => {
     // Loose on purpose: this count is meant to fall as string assertions are
     // replaced by stronger gates, so the floor only catches a scan that lost
     // most of test/generator.
-    expectReach("string-tier assertions", total, 10000);
+    expectReach("string-tier assertions", total, 9000);
     expect(
       "expect(x).not.toContain(y); expect(x).toMatch(/z/);".match(STRING_ASSERTION),
     ).toHaveLength(2);

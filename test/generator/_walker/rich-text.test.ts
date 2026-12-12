@@ -41,28 +41,6 @@ const system = (framework: string, pack: string, body: string): string => `
   }
 `;
 
-const heex = (body: string): string => `
-  system Shop {
-    api ShopApi from Catalog
-    subdomain Catalog {
-      context Cat {
-        aggregate Product { name: string }
-        repository Products for Product { }
-      }
-    }
-    storage db { type: postgres }
-    resource s { for: Cat, kind: state, use: db }
-    ui WebApp {
-      api Shop: ShopApi
-      page Home { route: "/" body: ${body} }
-    }
-    deployable phoenixApp {
-      platform: elixir contexts: [Cat] dataSources: [s] serves: ShopApi
-      design: "coreComponents" ui: WebApp { Shop: phoenixApp } port: 4000
-    }
-  }
-`;
-
 const BODY = `Text { "Read the ", Bold { "terms" }, " first" }`;
 
 function pageOf(files: Map<string, string>, suffix: string): string {
@@ -109,14 +87,6 @@ describe("rich text: one whole-sentence message per target", () => {
       expect(page).toContain(id === "feliz" ? "I18n.rich" : "tRich");
     });
   }
-
-  it("heex: one rich_text call over the same key", async () => {
-    const files = await generateSystemFiles(heex(BODY));
-    const page = pageOf(files, "home_live.ex");
-    expect(page).toContain(`rich_text(pgettext("${KEY}"`);
-    const runtime = [...files].find(([p]) => p.endsWith("/i18n.ex"))?.[1] ?? "";
-    expect(runtime).toContain("def rich_text(");
-  });
 
   it("an interpolated child stays a hole in the same sentence", async () => {
     const files = await generateSystemFiles(

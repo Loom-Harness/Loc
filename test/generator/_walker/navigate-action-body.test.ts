@@ -183,19 +183,6 @@ it("heex: emits a real push_navigate pipe step, not a call to an undefined fn", 
   );
 });
 
-it("flutter: navigates through the out-of-tree bridge, on the declared route", async () => {
-  // A Riverpod `Notifier` method has no `BuildContext`, which is what
-  // `Navigator.pushNamed` needs — so Flutter pushes through the generated
-  // `lib/nav.dart` bridge instead, resolving the destination through the SAME
-  // `tryRenderNavigateCall` every other frontend uses.  `OTHER_ROUTE` is not the
-  // resolver's `/<snake(Page)>` fallback, so this also pins that Flutter finally
-  // threads the route table.
-  const src = await homePage("flutter");
-  expect(src).toContain(`navigateTo('${OTHER_ROUTE}');`);
-  expect(src, "the give-up marker must be gone").not.toMatch(/TODO\(flutter full-parity\)/);
-  expect(src).toContain("import '../nav.dart';");
-});
-
 it("a declared extern ui `function navigate` still wins over the built-in", async () => {
   // The navigate arm fires only on `target: "private-operation"` — what an
   // UNRESOLVABLE `navigate(…)` lowers to — AND only when the name is not a

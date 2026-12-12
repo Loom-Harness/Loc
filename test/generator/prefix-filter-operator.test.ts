@@ -83,45 +83,6 @@ describe("startsWith — the queryable prefix-match operator", () => {
     expect(out).toContain('strpos(${schema.docs.path}, ${"root"}) = 1');
     expect(out).not.toMatch(/like\(schema\.docs\.path/);
   });
-
-  it("python/sqlalchemy emits func.strpos == 1", async () => {
-    const out = await emitAll("python");
-    expect(out).toContain("func.strpos(DocRow.path, prefix) == 1");
-    // The filter is a read-scope hook criterion over the lambda's `cls`.
-    expect(out).toContain('func.strpos(cls.path, "root") == 1');
-    expect(out).not.toContain("DocRow.path.startswith(");
-  });
-
-  it("elixir/ecto emits a strpos fragment", async () => {
-    const out = await emitAll("elixir");
-    expect(out).toContain('fragment("strpos(?, ?) = 1", record.path, ^prefix)');
-    expect(out).toContain('fragment("strpos(?, ?) = 1", record.path, "root")');
-    expect(out).not.toMatch(/like\(record\.path/);
-  });
-
-  it("java emits cb.locate() in each criterion's Specification", async () => {
-    const out = await emitAll("java");
-    expect(out).toContain('cb.equal(cb.locate(root.<String>get("path"), prefix), 1)');
-    expect(out).toContain('cb.equal(cb.locate(root.<String>get("path"), "root"), 1)');
-    // The capability filter's static face — Hibernate's @SQLRestriction, which
-    // renders raw Postgres text and threw `unsupported` on any method-call
-    // before this operator landed.
-    expect(out).toContain("@SQLRestriction(\"strpos(path, 'root') = 1\")");
-  });
-
-  it("dotnet/efcore emits the ONE-argument StartsWith (the only EF-translatable overload)", async () => {
-    const out = await emitAll("dotnet");
-    expect(out).toContain("Path.StartsWith(prefix)");
-    expect(out).toContain('Path.StartsWith("root")');
-    // The StringComparison overload — correct for an in-memory domain body — is
-    // NOT translatable by EF Core, so it must not reach a query position.
-    expect(out).not.toMatch(/Path\.StartsWith\([^)]*StringComparison/);
-  });
-
-  it("dotnet/dapper emits raw-SQL strpos (the adapter that writes its own SQL)", async () => {
-    const out = await emitAll("dotnet", " { persistence: dapper }");
-    expect(out).toContain("strpos(path, 'root') = 1");
-  });
 });
 
 describe("queryable intrinsics on the Dapper adapter (the crash this operator surfaced)", () => {

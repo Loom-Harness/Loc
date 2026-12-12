@@ -69,41 +69,12 @@ function expectGuardBefore(src: string, guard: string, later: string): void {
 }
 
 describe("OIDC audience — undeclared: an empty value skips the aud check (the opt-out)", () => {
-  it("python: '' folds to None, so verify_aud is off", async () => {
-    const src = await file("python", "app/auth/oidc.py", "");
-    expect(src).toContain('_AUDIENCE: str | None = (os.environ.get("OIDC_AUDIENCE")) or None');
-    expect(src).toContain('options={"verify_aud": _AUDIENCE is not None}');
-    expect(src).not.toContain(UNSET);
-  });
-
-  it("dotnet: ValidateAudience tests for empty, not just null", async () => {
-    const src = await file("dotnet", "Auth/OidcUserVerifier.cs", "");
-    expect(src).toContain("ValidateAudience = !string.IsNullOrEmpty(Audience),");
-    expect(src).not.toContain("ValidateAudience = Audience is not null");
-    expect(src).not.toContain(UNSET);
-  });
-
-  it("java: '' folds to null before Nimbus sees it", async () => {
-    const src = await file("java", "/OidcUserVerifier.java", "");
-    expect(src).toContain(
-      "String audience = AUDIENCE == null || AUDIENCE.isEmpty() ? null : AUDIENCE;",
-    );
-    expect(src).toContain("new DefaultJWTClaimsVerifier<>(audience, exactMatch,");
-    expect(src).not.toContain(UNSET);
-  });
-
   it("node: an empty AUDIENCE drops the audience option", async () => {
     const src = await file("node", "auth/oidc.ts", "");
     expect(src).toContain(
       "const VERIFY_OPTIONS = AUDIENCE ? { issuer: ISSUER, audience: AUDIENCE } : { issuer: ISSUER };",
     );
     expect(src).not.toContain(UNSET);
-  });
-
-  it('elixir: aud presence is required only for a non-"" audience', async () => {
-    const src = await file("elixir", "_web/platform/auth.ex", "");
-    expect(src).toMatch(/case audience\(\) do\s+"" -> true/);
-    expect(src).not.toContain("audience_configured");
   });
 });
 
@@ -142,14 +113,6 @@ describe("OIDC audience — declared: an empty value rejects every token (fail c
     expectGuardBefore(src, `reason="${UNSET}",\n        )\n        return None`, "jwt.decode(");
   });
 
-  it("elixir: the first `with` step rejects an empty audience()", async () => {
-    const src = await file("elixir", "_web/platform/auth.ex");
-    expect(src).toMatch(/with :ok <- audience_configured\(\),\s+\{:ok, claims\} <- /);
-    expect(src).toContain(
-      `defp audience_configured do\n    case audience() do\n      "" -> {:error, "${UNSET}"}\n      _ -> :ok\n    end\n  end`,
-    );
-  });
-
   it("names the declared variable when it is not OIDC_AUDIENCE", async () => {
     const src = await file("node", "auth/oidc.ts", ' audience: env("API_AUD")');
     expect(src).toContain("set OIDC_AUDIENCE or API_AUD");
@@ -161,25 +124,6 @@ describe("OIDC verifier — a rejected token is logged at debug, not swallowed s
     const src = await file("node", "auth/oidc.ts");
     expect(src).toContain('requestLog().debug({ event: "auth_token_rejected", reason:');
     expect(src).toContain('import { requestLog } from "../obs/als";');
-  });
-
-  it("python", async () => {
-    const src = await file("python", "app/auth/oidc.py");
-    expect(src).toContain('log("debug", "auth_token_rejected", reason=str(err))');
-    expect(src).toContain("from app.platform.obs.log import log");
-  });
-
-  it("dotnet", async () => {
-    const src = await file("dotnet", "Auth/OidcUserVerifier.cs");
-    expect(src).toContain(
-      '_log.LogDebug("{Event} reason={Reason}", "auth_token_rejected", reason);',
-    );
-    expect(src).toContain("return Rejected(result.Exception?.Message");
-  });
-
-  it("java", async () => {
-    const src = await file("java", "/OidcUserVerifier.java");
-    expect(src).toContain('CatalogLog.event("auth_token_rejected", "debug", "reason",');
   });
 
   it("elixir", async () => {

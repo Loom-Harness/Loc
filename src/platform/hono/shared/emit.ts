@@ -145,6 +145,7 @@ import {
   renderReadScopesFile,
   wantsReadScope,
 } from "../../../generator/typescript/read-scopes-builder.js";
+import { renderTsType } from "../../../generator/typescript/render-expr.js";
 import { buildRepositoryFile } from "../../../generator/typescript/repository-builder.js";
 import { buildDocumentRepositoryFile } from "../../../generator/typescript/repository-document-builder.js";
 import { buildEmbeddedRepositoryFile } from "../../../generator/typescript/repository-embedded-builder.js";
@@ -168,9 +169,11 @@ import { polymorphicReadFor } from "../../../ir/enrich/read-scope.js";
 import { eventsKeepOriginFrame } from "../../../ir/enrich/stream-tenancy.js";
 import { anyRouteReadsIfMatch } from "../../../ir/enrich/version-check.js";
 import { codeLayout, isKernelDecl } from "../../../ir/plan/code-layout.js";
-import { handlerFor } from "../../../ir/plan/command-bus.js";
+import { handlerFor, sentRecord } from "../../../ir/plan/command-bus.js";
 import { anonymousRoutes, entrySurface } from "../../../ir/plan/entry-surface.js";
 import { historyActorsOn, resolvesHistoryActors } from "../../../ir/plan/history-actor.js";
+import { reachedWorkflowStarts } from "../../../ir/plan/route-handler.js";
+import { startAnswer } from "../../../ir/plan/workflow-start.js";
 import {
   type BoundedContextIR,
   contextUsesMoney,
@@ -268,7 +271,7 @@ import { buildInboxPurgeFile, buildProjectionsFile } from "./projection-builder.
 import { buildQueryProjectionsFile } from "./projection-query-routes-builder.js";
 import { buildRealtimeFile } from "./realtime-builder.js";
 import { anyTimerUsesCron, renderTimerScheduler } from "./scheduler-builder.js";
-import { buildWorkflowsFile, type SentRecord } from "./workflow-builder.js";
+import { buildWorkflowsFile, type SentRecord, startUsesUser } from "./workflow-builder.js";
 import { structuralResultTs } from "./workflow-steps-builder.js";
 
 /** A value object's invariant refused a value (M-T5.1) — see
@@ -1407,6 +1410,43 @@ export function generateTypeScriptForContexts(
       });
     }
   }
+  // A record whose one catcher is a workflow `create` dispatches by starting
+  // the workflow: its `dispatch<Record>` lives beside the workflow routes.
+  // Only the starts a send or a served route reaches are rendered.
+  const workflowStarts = reachedWorkflowStarts(
+    contexts,
+    system.sys.apis
+      .filter((a) => system.deployable.serves.includes(a.name))
+      .flatMap((a) => a.routes),
+  );
+  for (const start of workflowStarts) {
+    const ctx = contexts.find((c) => c.name === start.context)!;
+    const answer = startAnswer(start);
+    sentRecords.set(`${start.context}.${start.record}`, {
+      module: NODE_MODULES.workflows,
+      fn: `dispatch${start.record}`,
+      usesUser: false,
+      fields: sentRecord(ctx, start.record)?.fields ?? [],
+      ...(answer.kind === "result"
+        ? { resultTs: structuralResultTs(answer.type, ctx.payloads) }
+        : answer.kind === "instance-id"
+          ? { resultTs: renderTsType(answer.type) }
+          : {}),
+    });
+  }
+  // A start takes the caller's user when its body, or a start it sends, reads
+  // one: settled once no start changes.
+  for (let changed = true; changed; ) {
+    changed = false;
+    for (const start of workflowStarts) {
+      const key = `${start.context}.${start.record}`;
+      const entry = sentRecords.get(key)!;
+      const ctx = contexts.find((c) => c.name === start.context)!;
+      if (entry.usesUser || !startUsesUser(start, ctx, sentRecords)) continue;
+      sentRecords.set(key, { ...entry, usesUser: true });
+      changed = true;
+    }
+  }
   // `http/workflows.ts` also carries the outbox machinery, so a deployable
   // with an outbox tier and no workflow still emits it.
   if (merged.workflows.length > 0 || chPlan.hasOutbox) {
@@ -1428,6 +1468,7 @@ export function generateTypeScriptForContexts(
       sentRecords,
       delivery,
       chPlan.hostedDurable,
+      workflowStarts,
     );
     out.set(NODE_FILES.workflows, workflowsContent);
     if (sourcemap && workflowOpFragments) {
@@ -1497,6 +1538,7 @@ export function generateTypeScriptForContexts(
       hatchHost,
       { sys: system.sys, deployable: system.deployable },
       emitTrace,
+      sentRecords,
     );
     if (!content) continue;
     const slug = lowerFirst(api.name);

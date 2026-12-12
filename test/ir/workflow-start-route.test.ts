@@ -1,8 +1,9 @@
 // A workflow whose `create` takes its parameters positionally catches an
 // implicit `Start<W>` record.  A route sends it at `POST /workflows/<w>`, where
 // the workflow's command route answers on every target, so the route claims no
-// slot of its own; sent anywhere else it is refused.  `scaffoldApi` writes the
-// route for every positional start.
+// slot of its own; sent anywhere else, the route starts the workflow (on the
+// reference backend; a frozen one refuses it).  `scaffoldApi` writes the route
+// for every positional start.
 import { describe, expect, it } from "vitest";
 import { enrichLoomModel } from "../../src/ir/enrich/enrichments.js";
 import { lowerModel } from "../../src/ir/lower/lower.js";
@@ -66,9 +67,12 @@ describe("the implicit Start<W> record", () => {
     expect(await errors(at)).toEqual([]);
   });
 
-  it("is refused anywhere else", async () => {
+  it("starts the workflow anywhere else on the reference backend, and is refused on a frozen one", async () => {
     const elsewhere = system('api A from Core { route POST "/go" send C.StartRelabel }');
-    expect(await errors(elsewhere)).toEqual(["loom.route-send-workflow-unsupported"]);
+    expect(await errors(elsewhere)).toEqual([]);
+    expect(await errors(elsewhere.replace("platform: node", "platform: dotnet"))).toEqual([
+      "loom.target-frozen-unsupported",
+    ]);
   });
 
   it("is routed by scaffoldApi, and the route claims no derived slot", async () => {
@@ -99,9 +103,11 @@ describe("a workflow start that catches a declared command record", () => {
     expect(await errors(at)).toEqual([]);
   });
 
-  it("is refused anywhere else", async () => {
-    expect(await errors(own('api A from Core { route POST "/go" send C.Go }'))).toEqual([
-      "loom.route-send-workflow-unsupported",
+  it("starts the workflow anywhere else on the reference backend, and is refused on a frozen one", async () => {
+    const elsewhere = own('api A from Core { route POST "/go" send C.Go }');
+    expect(await errors(elsewhere)).toEqual([]);
+    expect(await errors(elsewhere.replace("platform: node", "platform: dotnet"))).toEqual([
+      "loom.target-frozen-unsupported",
     ]);
   });
 

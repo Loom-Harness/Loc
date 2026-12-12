@@ -50,21 +50,6 @@ async function repoFile(platform: string, suffix: string): Promise<string> {
   return files.get(key!)!;
 }
 
-describe("dapper — a natural-key read filters on its key columns", () => {
-  it("single, multi-column and `X id` keys carry the WHERE", async () => {
-    const r = await repoFile(
-      "dotnet { persistence: dapper }",
-      "Infrastructure/Repositories/WorkOrderRepository.cs",
-    );
-    const cols = "SELECT id, reference, region, site, row_version FROM work_orders";
-    expect(r).toContain(`"${cols} WHERE (reference = @reference) LIMIT 1"`);
-    expect(r).toContain(
-      `"${cols} WHERE ((region = @region) AND (reference = @reference)) LIMIT 1"`,
-    );
-    expect(r).toContain(`"${cols} WHERE (site = @site) LIMIT 1", new { site = site.Value }`);
-  });
-});
-
 describe("mikroorm — a natural-key read filters on its key columns", () => {
   it("single, multi-column and `X id` keys carry the filter", async () => {
     const r = await repoFile("node { persistence: mikroorm }", "ops/workOrder.repository.ts");

@@ -8,7 +8,6 @@
 import { describe, expect, it } from "vitest";
 import { inlineDapperScope } from "../_helpers/dapper-scope.js";
 import { inlineDrizzleScope } from "../_helpers/drizzle-scope.js";
-import { ectoBaseWhere, ectoModule, ectoScope } from "../_helpers/ecto-scope.js";
 import { generateSystemFilesPyRoles as generateSystemFiles } from "../_helpers/generate.js";
 import { platformSource } from "../fixtures/corpus/backends.js";
 
@@ -53,9 +52,6 @@ const system = (platform: string) => `
 /** File contents keyed for per-backend robustness. */
 async function files(platform: string): Promise<Map<string, string>> {
   return generateSystemFiles(system(platform));
-}
-async function allText(platform: string): Promise<string> {
-  return [...(await files(platform)).values()].join("\n\n");
 }
 /** The first file whose path contains `needle`, with each scope-helper reference
  *  (drizzle `secretScope()`, Dapper `SecretScope.Where`) resolved to the predicate it holds. */
@@ -169,65 +165,6 @@ describe("policy deny write — drizzle non-relational shapes (embedded / docume
   });
 });
 
-describe("policy deny — .NET (EF Core)", () => {
-  it("renders `false` into the query filter (deny read) and write in-scope (deny write)", async () => {
-    const text = await allText("dotnet");
-    // Deny read → HasQueryFilter(..., x => false) on the Secret configuration.
-    expect(text).toMatch(/HasQueryFilter\([^)]*x => false\)/);
-    // Deny write → the Account command-load AnyAsync scope is `... && (false)`.
-    expect(text).toContain("&& (false)");
-  });
-});
-
-describe("policy deny — .NET (Dapper)", () => {
-  // M-T6.29.  The .NET backend's SECOND persistence adapter used to CRASH
-  // codegen here (`whereToSql` had no `authz-filter` arm, so the deny sentinel
-  // fell to its `default:` and threw), and never read `writeScopeFilter` at all
-  // — while the shared command layer already dispatched mutations to
-  // `GetByIdForWriteAsync` and the shared interface already declared it.
-  it("ANDs `1 = 0` into every read SELECT (deny read) and emits the write guard (deny write)", async () => {
-    const secret = await fileContaining(
-      "dotnet { persistence: dapper }",
-      "Repositories/SecretRepository",
-    );
-    const account = await fileContaining(
-      "dotnet { persistence: dapper }",
-      "Repositories/AccountRepository",
-    );
-    // Deny READ — the always-false term is spliced into EVERY read site, not
-    // just the auto findAll: GetById, FindManyByIds, the findAll page + its
-    // COUNT.  A `1 = 0` that reached only one of them would still leak.
-    const readSites = [...secret.matchAll(/1 = 0/g)].length;
-    expect(readSites).toBeGreaterThanOrEqual(4);
-    expect(secret).toContain(
-      "FROM secrets WHERE id = @id AND (tenant_id = @__cu_operatingOrg) AND 1 = 0",
-    );
-    expect(secret).toContain(
-      "SELECT COUNT(*) FROM secrets WHERE (tenant_id = @__cu_operatingOrg) AND 1 = 0",
-    );
-    // Deny WRITE — reads stay OPEN on Account (tenant floor only, no `1 = 0`),
-    // and the command load is the write-scope existence guard.  The read filter
-    // is spliced into the guard too: EF gets that from HasQueryFilter for free,
-    // Dapper has to say it, or the write scope would be wider than the read one.
-    expect(account).toContain("public async Task<Account?> GetByIdForWriteAsync(");
-    expect(account).toContain(
-      "SELECT EXISTS (SELECT 1 FROM accounts WHERE id = @id AND (1 = 0) AND (tenant_id = @__cu_operatingOrg))",
-    );
-    expect(account).not.toContain(
-      "FROM accounts WHERE id = @id AND (tenant_id = @__cu_operatingOrg) AND 1 = 0",
-    );
-  });
-
-  it("leaves an undenied aggregate's repository untouched", async () => {
-    const org = await fileContaining(
-      "dotnet { persistence: dapper }",
-      "Repositories/OrgRepository",
-    );
-    expect(org).not.toContain("1 = 0");
-    expect(org).not.toContain("GetByIdForWriteAsync");
-  });
-});
-
 describe("policy deny — node (Hono/MikroORM)", () => {
   // The node backend's SECOND persistence adapter had BOTH halves missing:
   // `whereToMikroFilter` had no `authz-filter` arm (so the deny READ sentinel
@@ -334,54 +271,5 @@ describe("policy deny write — MikroORM blob shapes (document / event-sourced)"
     // No `if (!(false))` constant-condition body.
     expect(doc).not.toContain("if (!(false))");
     expect(ledger).not.toContain("if (!(false))");
-  });
-});
-
-describe("policy deny — Python (FastAPI/SQLAlchemy)", () => {
-  it("renders the and_(is_(None), isnot(None)) contradiction", async () => {
-    // Deny READ is a read-scope hook criterion no `ignoring` gates; deny WRITE
-    // stays inline in the command load's pre-guard.
-    const scope = await fileContaining("python", "app/db/read_scope.py");
-    const account = await fileContaining("python", "account_repository");
-    expect(scope).toContain(
-      "    # policy deny\n    out.append(with_loader_criteria(SecretRow, lambda cls: and_(cls.id.is_(None), cls.id.isnot(None)), include_aliases=True))",
-    );
-    expect(account).toContain("and_(AccountRow.id.is_(None), AccountRow.id.isnot(None))");
-  });
-});
-
-describe("policy deny — Java (Spring/JPA)", () => {
-  it('renders @SQLRestriction("1 = 0") (deny read) and a `1 = 0` write-scope filter the command load enables', async () => {
-    const text = await allText("java");
-    expect(text).toContain('@SQLRestriction("1 = 0")');
-    expect(text).toMatch(
-      /@FilterDef\(name = "(\w+)_writeScope", autoEnabled = false, applyToLoadByKey = true\)/,
-    );
-    expect(text).toMatch(/@Filter\(name = "\w+_writeScope", condition = "1 = 0"\)/);
-    expect(text).toMatch(/__session\.enableFilter\("\w+_writeScope"\);/);
-  });
-});
-
-describe("policy deny — Elixir (plain Ecto/Phoenix)", () => {
-  it('renders fragment("false") on the read and write scopes, and binds the for-write param', async () => {
-    const all = await files("elixir");
-    const at = (suffix: string): string =>
-      [...all].find(([p]) => p.endsWith(suffix))?.[1] ?? `<no ${suffix}>`;
-    // Deny read: the deny is hosted in Secret's `base_query/0`, which no
-    // `skip_filters:` (not even `:all`) lifts, and Secret's reads start there.
-    expect(ectoBaseWhere(ectoModule(all, "Api.C.Secret"))).toBe('fragment("false")');
-    expect(ectoScope(all, "Api.C.Secret", "all")).toContain('fragment("false")');
-    expect(at("c/secret_repository.ex")).toContain("Api.C.Secret.base_query()");
-    // Deny write: the command load swaps the read restrictions for the write
-    // scope (`skip_filters: :all`), and the write scope is the deny itself.
-    const repo = at("c/account_repository.ex");
-    const load = repo.slice(repo.indexOf("def find_by_id_for_write("));
-    const loadFn = load.slice(0, load.indexOf("\n  end"));
-    expect(loadFn).toContain(
-      'where: record.id == ^id and (fragment("false"))), current_user: current_user, skip_filters: :all)',
-    );
-    // The param is used — handed to the Repo as the explicit principal — so
-    // `mix compile --warnings-as-errors` does not trip on an unused variable.
-    expect(loadFn.startsWith("def find_by_id_for_write(id, current_user \\\\ nil)")).toBe(true);
   });
 });

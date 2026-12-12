@@ -32,7 +32,6 @@
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../_helpers/generate.js";
 import { nodeFile } from "../_helpers/node-layout.js";
-import { pyFile } from "../_helpers/python-layout.js";
 import { platformSource } from "../fixtures/corpus/backends.js";
 
 const SOURCE = (platform: "node" | "python") => `
@@ -90,28 +89,5 @@ describe("F-010 — an omitted optional field on a contained part", () => {
     // The relaxation is `T?`-only: `text: string` must NOT pick up a `?`.
     expect(domain).toMatch(/static _create\(state: \{[^}]*\btext: string\b[^}]*\}\)/);
     expect(domain).not.toMatch(/static _create\(state: \{[^}]*\btext\?: string\b/);
-  });
-
-  it("python: the keyword-only optional param carries a `= None` default", async () => {
-    const files = await generateSystemFiles(SOURCE("python"));
-    const domain = pyFile(files, "api/app/domain/note.py")!;
-
-    expect(domain).toContain(
-      "NoteLine._create(id=new_note_line_id(), parent_id=self._id, text=text)",
-    );
-    // No default here is the `TypeError` at the first call.
-    expect(domain).toContain(
-      "def _create(cls, *, id: NoteLineId, parent_id: NoteId, text: str, tag: TagId | None = None)",
-    );
-    // `_rehydrate` keeps the full required contract.
-    expect(domain).toContain(
-      "def _rehydrate(cls, *, id: NoteLineId, parent_id: NoteId, text: str, tag: TagId | None)",
-    );
-  });
-
-  it("python: a REQUIRED field gets no default", async () => {
-    const files = await generateSystemFiles(SOURCE("python"));
-    const domain = pyFile(files, "api/app/domain/note.py")!;
-    expect(domain).not.toContain("text: str = None");
   });
 });

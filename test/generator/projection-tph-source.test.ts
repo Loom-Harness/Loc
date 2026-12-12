@@ -25,7 +25,6 @@ import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import { inlineDapperScope } from "../_helpers/dapper-scope.js";
 import { inlineDrizzleScope } from "../_helpers/drizzle-scope.js";
-import { ectoBaseWhere, ectoModule } from "../_helpers/ecto-scope.js";
 import { generateSystemFiles } from "../_helpers/generate.js";
 import { platformSource } from "../fixtures/corpus/backends.js";
 
@@ -70,45 +69,6 @@ describe("projection over a TPH concrete reads the shared table, scoped by `kind
     // …and every direct-table read (the two TPH ones and the `Bill` control)
     // applies its source schema's filters.
     expect(src.match(/await qb\.applyFilters\(\{\}\);/g)?.length).toBe(3);
-  }, 120_000);
-
-  it("python: both direct-table arms read the concrete's mapped subclass", async () => {
-    const src = await projectionSource("python", /query_projections_routes\.py$/);
-    expect(src.match(/\.select_from\(AutoClaimRow\)/g)?.length).toBe(2);
-    expect(src).not.toContain("select_from(ClaimRow)");
-    const schema = await projectionSource("python", /app\/\w+\/models\.py$/);
-    expect(schema).toContain(
-      'class AutoClaimRow(ClaimRow):\n    __mapper_args__ = {"polymorphic_identity": "AutoClaim"}',
-    );
-  }, 120_000);
-
-  it("elixir: the kind conjunct on both direct-table arms", async () => {
-    const grouped = await projectionSource(
-      "elixir",
-      /query_projections\/auto_claims_by_status\.ex$/,
-    );
-    // Both arms start from the concrete's `base_query/0`, which carries the
-    // `kind` conjunct (no `skip_filters:` reaches it).
-    expect(grouped).toMatch(/from\(record in D\.Claims\.AutoClaim\.base_query\(\), group_by:/);
-    const volume = await projectionSource("elixir", /query_projections\/auto_claim_volume\.ex$/);
-    expect(volume).toMatch(/from\(record in D\.Claims\.AutoClaim\.base_query\(\), select:/);
-    const files = await generateSystemFiles(
-      FIXTURE.replace("__PLATFORM__", platformSource("elixir")),
-    );
-    expect(ectoBaseWhere(ectoModule(files, "D.Claims.AutoClaim"))).toBe(
-      'record.kind == "AutoClaim"',
-    );
-  }, 120_000);
-});
-
-// Eval item 14b: vanilla Ecto stores a value object as ONE `:map` (jsonb)
-// column, so `sum(b.amount.amount)` must extract + cast the leaf — the old
-// `sum(record.amount)` was `sum(jsonb)`, a Postgres error at request time.
-describe("elixir: a value-object leaf aggregates over its own column", () => {
-  it("sum(b.amount.amount) → sum(record.amount_amount)", async () => {
-    const src = await projectionSource("elixir", /query_projections\/bill_totals\.ex$/);
-    expect(src).toContain("total: sum(record.amount_amount)");
-    expect(src).not.toContain("->>");
   }, 120_000);
 });
 

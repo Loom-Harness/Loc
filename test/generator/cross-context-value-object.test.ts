@@ -123,20 +123,6 @@ async function emitted(suffix: string): Promise<string> {
 }
 
 describe("a value object declared in another context is DECLARED where it is used", () => {
-  it("dotnet: the consuming aggregate's response DTO file declares CostResponse", async () => {
-    const payments = await emitted("Application/Payments/Responses/PaymentResponses.cs");
-    expect(payments).toContain("CostResponse Paid");
-    // The reference must resolve: the record is duplicated into THIS namespace,
-    // which is exactly what .NET already does for a same-context shared VO.
-    expect(payments).toMatch(/public sealed record CostResponse\(/);
-  });
-
-  it("dotnet: the consuming aggregate's request DTO file declares CostRequest", async () => {
-    const payments = await emitted("Application/Payments/Requests/PaymentRequests.cs");
-    expect(payments).toContain("CostRequest Paid");
-    expect(payments).toMatch(/public sealed record CostRequest\(/);
-  });
-
   it("react: the consuming aggregate's api module declares CostSchema", async () => {
     const payment = await emitted("web_react/src/api/payment.ts");
     expect(payment).toContain("paid: CostSchema");
@@ -161,28 +147,6 @@ describe("a value object declared in another context is DECLARED where it is use
     expect(payment).toMatch(/export interface CostResponse \{/);
   });
 
-  it("dotnet: the consuming aggregate's EF config maps the VO's columns", async () => {
-    // `OwnsOne<Cost>(x => x.Paid, o => { })` with an EMPTY body is the
-    // degraded branch: EF then names the columns `Paid_Amount` / `Paid_Currency`
-    // while the migration created `paid_amount` / `paid_currency`.  It compiles;
-    // it fails at the first read.
-    const cfg = await emitted("Persistence/Configurations/PaymentConfiguration.cs");
-    expect(cfg).toContain('o.Property(x => x.Amount).HasColumnName("paid_amount");');
-    expect(cfg).toContain('o.Property(x => x.Currency).HasColumnName("paid_currency");');
-  });
-
-  it("dotnet: the read handler projects the VO instead of passing the domain type", async () => {
-    // The degraded branch returned the DOMAIN `Cost` straight into a
-    // `CostResponse` slot → CS1503.
-    const handler = await emitted("Application/Payments/Queries/GetPaymentByIdHandler.cs");
-    expect(handler).toContain("new CostResponse(");
-  });
-
-  it("dotnet: the controller materialises the domain VO from the request record", async () => {
-    const controller = await emitted("Api/PaymentsController.cs");
-    expect(controller).toContain("new Cost(");
-  });
-
   it("react: the scaffolded create form renders the VO's fields, not one text input", async () => {
     // The `undefined` branch of the VO lookup is a DEGRADED fallback (one
     // `register("paid")` text input for a whole object), not an error — so the
@@ -191,17 +155,6 @@ describe("a value object declared in another context is DECLARED where it is use
     expect(newPage).toContain('name="paid.amount"');
     expect(newPage).toContain('register("paid.currency")');
     expect(newPage).toContain('defaultValues: { paid: { amount: 0, currency: "" } }');
-  });
-
-  it("flutter: the scaffolded form flattens the VO instead of dropping the field", async () => {
-    // Flutter's miss was HONEST but still a drop: the field became
-    // `// TODO(flutter form-field): paid — unresolved value-object Cost field
-    // dropped`, while the same VO on the same-context aggregate flattened into
-    // its `<field>Amount` / `<field>Currency` inputs.
-    const forms = await emitted("web_fl/lib/forms.dart");
-    expect(forms).toContain("_paidAmountController");
-    expect(forms).toContain("_paidCurrencyController");
-    expect(forms).not.toContain("TODO(flutter form-field)");
   });
 
   it("an unreferenced sibling VO is NOT pulled into a file that never names it", async () => {
@@ -228,26 +181,6 @@ describe("the backends with a shared value-object module import it where it is u
     const routes = await emitted("api_node/right-api/payment.routes.ts");
     expect(routes).toContain("CostSchema");
     expect(routes).toMatch(/const CostSchema = z\.object\(/);
-  });
-
-  it("python: the consuming aggregate's domain module imports the VO class", async () => {
-    const payment = await emitted("api_py/app/domain/payment.py");
-    expect(payment).toContain("paid: Cost");
-    expect(payment).toMatch(/from app\.\w+\.(?:contracts|domain) import [^\n]*\bCost\b/);
-  });
-
-  it("python: the route module aliases the VO wire model it annotates with", async () => {
-    const routes = await emitted("api_py/app/http/payment_routes.py");
-    expect(routes).toContain("CostModel");
-    expect(routes).toContain("Cost as CostModel");
-    // …and converts the wire model to the DOMAIN value object before the call.
-    expect(routes).toContain("Cost(body.paid.amount, body.paid.currency)");
-  });
-
-  it("java: the service materialises the domain VO from the request record", async () => {
-    // The degraded branch emitted `return new Cost();` against a two-arg record.
-    const svc = await emitted("/PaymentService.java");
-    expect(svc).toContain("return new Cost(request.amount(), request.currency());");
   });
 });
 

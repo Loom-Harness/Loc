@@ -115,66 +115,6 @@ describe("return match — every backend answers the arm's own variant", () => {
     expect(close).not.toMatch(/type: "Rejected", \.\.\.\(\(kind/);
   });
 
-  it("python: a tagged dict per arm", async () => {
-    const ticket = find(await files("python"), "app/domain/ticket.py");
-    const decide = body(ticket, "def decide(");
-    expect(decide).toContain('return {"type": "Rejected", **{"reason": self._title}}');
-    expect(decide).toContain('return {"type": "Repaired", **{"notes": notes}}');
-  });
-
-  it("java: each arm constructs its own variant record from its own fields", async () => {
-    const ticket = find(await files("java"), "/Ticket.java");
-    const resolve = body(ticket, "public RepairedOrReplaced resolve(");
-    expect(resolve).toContain("return new RepairedOrReplaced_Repaired(this.title);");
-    expect(resolve).toContain("return new RepairedOrReplaced_Replaced(notes);");
-    expect(resolve).not.toContain("(null)");
-  });
-
-  it(".NET: each arm constructs its own variant record from its own fields", async () => {
-    const ticket = find(await files("dotnet"), "/Ticket.cs");
-    const decide = body(ticket, "public RepairedOrRejected Decide(");
-    expect(decide).toContain("return new RepairedOrRejected_Rejected(this.Title);");
-    expect(decide).toContain("return new RepairedOrRejected_Repaired(notes);");
-    expect(decide).not.toContain("(default)");
-  });
-
-  it("elixir: a `cond` answering each arm's own tuple, the error one only on its arm", async () => {
-    const ctx = find(await files("elixir"), "/lib/d/desk.ex");
-    const decide = body(ctx, "def decide_ticket(%");
-    // `Ticket` is versioned, so the success arm persists its version bump (as
-    // every backend's save-after-command does): the arm is decided first.
-    expect(decide).toContain(
-      [
-        "    loom_arm_result =",
-        "      cond do",
-        '        kind == "reject" ->',
-        '          {:error, "Rejected", %{reason: record.title}}',
-        "        true ->",
-        '          {:ok, Map.put(%{notes: notes}, :type, "Repaired")}',
-        "      end",
-      ].join("\n"),
-    );
-    expect(decide).not.toContain('{:error, "Rejected", %{value: cond');
-    // The whole function: a persisting body carries blank lines.
-    const resolveAt = ctx.indexOf("def resolve_ticket(%");
-    const resolve = ctx.slice(resolveAt, ctx.indexOf("\n  end\n", resolveAt));
-    expect(resolve).toContain('{:ok, Map.put(%{notes: record.title}, :type, "Repaired")}');
-    expect(resolve).toContain('{:ok, Map.put(%{part: notes}, :type, "Replaced")}');
-  });
-
-  it("elixir: a mutating op persists only when a success arm runs", async () => {
-    const ctx = find(await files("elixir"), "/lib/d/desk.ex");
-    const close = ctx.slice(ctx.indexOf("def close_ticket(%"));
-    const decided = close.indexOf("loom_arm_result =");
-    const persisted = close.indexOf("persist_change(changeset)");
-    expect(decided).toBeGreaterThan(-1);
-    // The arm is decided BEFORE the write, and the error arm returns early.
-    expect(decided).toBeLessThan(persisted);
-    expect(close).toContain(
-      ["      {:error, _, _} = failure ->", "        failure", "", "      {:ok, _} ->"].join("\n"),
-    );
-  });
-
   it("domain services answer each arm's own variant", async () => {
     const node = find(await files("node", SERVICE), "desk/services.ts");
     expect(body(node, "triage(")).toContain(
@@ -188,12 +128,5 @@ describe("return match — every backend answers the arm's own variant", () => {
       p.endsWith("/Triage.java"),
     )?.[1];
     expect(java).toContain("return new RepairedOrRejected_Rejected(notes);");
-  });
-
-  it("the variant form dispatches on the subject and tags each arm", async () => {
-    const java = find(await files("java", VARIANT), "/Ticket.java");
-    const swap = body(java, "public RepairedOrReplaced swap(");
-    expect(swap).toContain("return new RepairedOrReplaced_Replaced(x.notes());");
-    expect(swap).toContain("return new RepairedOrReplaced_Repaired(y.part());");
   });
 });

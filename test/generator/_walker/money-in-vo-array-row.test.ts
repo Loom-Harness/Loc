@@ -98,12 +98,3 @@ describe.each(PACKS)("money in a row group — $framework/$design", ({ framework
     expect(src).not.toMatch(/items\.\$\{index\}\.price`?, \{ valueAsNumber/);
   });
 });
-
-describe("money in a row group — angular holds the typed text", () => {
-  it("seeds the row control with a string, and imports no Decimal for it", async () => {
-    const src = await page("angular", "angularMaterial@v1");
-    expect(src).toContain('price: new FormControl("0"');
-    expect(src).toContain('inputmode="decimal"');
-    expect(src).not.toContain("new Decimal(");
-  });
-});

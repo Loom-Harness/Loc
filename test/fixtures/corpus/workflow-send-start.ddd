@@ -1,0 +1,122 @@
+// A record whose one catcher is a workflow `create` starts that workflow, from
+// a workflow `send` or from a `send` route.
+//
+//   let r = send OpenTab     binds the started create's result
+//   let h = send StartHold   binds the started instance's id (its correlation
+//                            field): the create declares no result
+//   a failing start          rolls back with the step it is in
+//   route … send OpenTab     starts the workflow and answers the create's result
+//   route … send StartHold   starts a positional create away from its own
+//                            command route, and answers 204
+system WorkflowSendStart {
+  subdomain Bank {
+    context Ledger {
+      aggregate Account with crudish {
+        name: string
+        bal: int
+        operation credit(n: int) {
+          precondition n >= 0 && bal >= 0
+          bal := bal + n
+        }
+      }
+      repository Accounts for Account { }
+
+      command Credit { acct: Account id, n: int }
+      commandHandler CreditHandler(cmd: Credit) {
+        let a = Accounts.get(cmd.acct)
+        a.credit(cmd.n)
+      }
+
+      // Caught by a workflow create that answers a result.
+      command OpenTab { acct: Account id, n: int }
+      workflow Tab {
+        create(cmd: OpenTab): int {
+          send Credit { acct: cmd.acct, n: cmd.n }
+          return cmd.n * 10
+        }
+      }
+
+      // A positional create catches the implicit `StartHold`; it answers no
+      // result, so a start answers the instance's id.
+      workflow Hold {
+        acct: Account id
+        create(acct: Account id, n: int) {
+          send Credit { acct: acct, n: n }
+        }
+      }
+
+      workflow Opener {
+        create(acct: Account id) {
+          let r = send OpenTab { acct: acct, n: 2 }
+          send Credit { acct: acct, n: r }
+        }
+      }
+
+      workflow Holder {
+        create(acct: Account id) {
+          let h = send StartHold { acct: acct, n: 3 }
+          send Credit { acct: h, n: 1 }
+        }
+      }
+
+      // The start joins the body's transaction: the later failure rolls the
+      // started workflow's credit back with everything else.
+      workflow OpenThenFail transactional {
+        create(acct: Account id) {
+          send OpenTab { acct: acct, n: 5 }
+          send Credit { acct: acct, n: -1 }
+        }
+      }
+    }
+  }
+
+  api BankApi from Bank {
+    route POST "/tabs" send Ledger.OpenTab
+    route POST "/holds/{acct}" send Ledger.StartHold
+  }
+  storage pg { type: postgres }
+  resource ledgerState { for: Ledger, kind: state, use: pg }
+  deployable d {
+    platform: __PLATFORM__
+    contexts: [Ledger]
+    dataSources: [ledgerState]
+    serves: BankApi
+    port: 4000
+  }
+
+  test e2e "a send or a route to a workflow create starts the workflow" against d {
+    let a = api.accounts.create({ name: "a", bal: 0 })
+
+    // `let r = send` binds the started create's result.
+    api.opener.run({ acct: a.id })
+    expect(api.accounts.getById(a).bal).toBe(22)
+
+    // `let h = send` binds the started instance's id: the account.
+    api.holder.run({ acct: a.id })
+    expect(api.accounts.getById(a).bal).toBe(26)
+    expect(api.hold.instances().count()).toBe(1)
+
+    // A failure after the start rolls the started workflow back too.
+    expect(api.openThenFail.run({ acct: a.id })).toThrow(422)
+    expect(api.accounts.getById(a).bal).toBe(26)
+
+    // A route starts the workflow and answers the create's result.
+    expect(api.ledger.tab({ acct: a.id, n: 4 })).toBe(40)
+    expect(api.accounts.getById(a).bal).toBe(30)
+    expect(api.ledger.tab({ acct: a.id, n: -1 })).toThrow(422)
+    expect(api.accounts.getById(a).bal).toBe(30)
+
+    // A positional start away from its command route.
+    api.ledger.hold(a.id, 2)
+    expect(api.accounts.getById(a).bal).toBe(32)
+
+    // The workflows' own command routes and the remaining derived routes.
+    expect(api.tab.run({ acct: a.id, n: 1 })).toBe(10)
+    api.hold.run({ acct: a.id, n: 1 })
+    expect(api.accounts.getById(a).bal).toBe(34)
+    api.accounts.credit(a, { n: 1 })
+    api.accounts.update(a, { name: "a2", bal: 35 })
+    expect(api.accounts.all().total).toBe(1)
+    api.accounts.destroy(a)
+  }
+}

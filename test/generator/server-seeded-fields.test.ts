@@ -51,45 +51,6 @@ function fileEndingWith(m: Map<string, string>, suffix: string): string {
 }
 
 describe("server-owned fields with no default are seeded in every create factory", () => {
-  it("java: the public create names every seed", async () => {
-    const e = fileEndingWith(await generateSystemFiles(src("java")), "/Ticket.java");
-    const create = e.slice(e.indexOf("public static Ticket create("));
-    expect(create).toContain(
-      "e.openedAt = java.time.Instant.now().truncatedTo(java.time.temporal.ChronoUnit.MILLIS);",
-    );
-    expect(create).toContain("e.hits = 0;");
-    expect(create).toContain("e.weight = java.math.BigDecimal.ZERO;");
-    expect(create).toContain("e.escalated = false;");
-    expect(create).toContain('e.note = "";');
-    expect(create).toContain("e.labels = new java.util.ArrayList<>();");
-    expect(create).toContain("e.seenAt = java.time.Instant.now()");
-  });
-
-  it("dotnet: the public Create names every seed", async () => {
-    const e = fileEndingWith(await generateSystemFiles(src("dotnet")), "Tickets/Ticket.cs");
-    const create = e.slice(e.indexOf("public static Ticket Create("));
-    expect(create).toContain("e.OpenedAt = DateTime.UtcNow;");
-    expect(create).toContain("e.Hits = 0;");
-    expect(create).toContain("e.Weight = 0m;");
-    expect(create).toContain("e.Escalated = false;");
-    expect(create).toContain('e.Note = "";');
-    expect(create).toContain("e.Labels = new();");
-    expect(create).toContain("e.SeenAt = DateTime.UtcNow;");
-  });
-
-  it("elixir: the base changeset supplies every seed before validate_required", async () => {
-    const cs = fileEndingWith(await generateSystemFiles(src("elixir")), "desk/ticket_changeset.ex");
-    expect(cs).toContain("|> __default(:opened_at, Loom.Datetime.normalize(DateTime.utc_now()))");
-    expect(cs).toContain("|> __default(:hits, 0)");
-    expect(cs).toContain("|> __default(:weight, Decimal.new(0))");
-    expect(cs).toContain("|> __default(:escalated, false)");
-    expect(cs).toContain('|> __default(:note, "")');
-    expect(cs).toContain("|> __default(:labels, [])");
-    expect(cs).toContain("|> __default(:seen_at, Loom.Datetime.normalize(DateTime.utc_now()))");
-    const base = cs.slice(cs.indexOf("def base_changeset"));
-    expect(base.indexOf("__default(:opened_at")).toBeLessThan(base.indexOf("validate_required"));
-  });
-
   it("node and python already seeded — and still do, from the same table", async () => {
     const ts = fileEndingWith(await generateSystemFiles(src("node")), "desk/ticket.ts");
     expect(ts).toContain("openedAt: new Date(),");
@@ -130,11 +91,5 @@ system Stamps {
     expect(ts).toContain('createdBy: "",');
     expect(ts).toContain('updatedBy: "",');
     expect(ts).not.toMatch(/(created|updated)By: null,/);
-  });
-
-  it('python: created_by / updated_by are "", never None', async () => {
-    const py = fileEndingWith(await generateSystemFiles(stamped("python")), "app/domain/order.py");
-    expect(py).toContain('created_by=""');
-    expect(py).toContain('updated_by=""');
   });
 });

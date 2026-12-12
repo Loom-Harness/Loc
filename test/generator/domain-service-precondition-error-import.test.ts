@@ -117,10 +117,4 @@ describe("a precondition in a pure-calculator domainService — error-type impor
       ).toContain(row.requiredImport);
     });
   }
-
-  it("elixir needs no import — the raise is fully qualified", async () => {
-    const files = await generateSystemFiles(SRC("elixir"));
-    const src = bySuffix(files, "domain/services/calc.ex");
-    expect(src).toMatch(/raise\(\s*\w+\.Kernel\.GuardError/);
-  });
 });

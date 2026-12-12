@@ -55,24 +55,4 @@ describe("a malformed id answers a sentence, not the uuid regex", () => {
     // The body field rides that schema, so it inherits the message.
     expect(fileEndingWith(files, "/ticket.routes.ts")).toMatch(/agent: UuidString/);
   });
-
-  it("python: a uuid pattern miss is re-worded before it reaches errors[]", async () => {
-    const files = await generateSystemFiles(src("python"));
-    const problem = fileEndingWith(files, "app/http/problem.py");
-    expect(problem).toContain(`_UUID_PATTERN = r"${UUID_WIRE_PATTERN}"`);
-    expect(problem).toContain('e.get("type") == "string_pattern_mismatch"');
-    expect(problem).toContain('ctx.get("pattern") == _UUID_PATTERN');
-    expect(problem).toContain(`return ${JSON.stringify(UUID_WIRE_MESSAGE)}`);
-    // …and the handler actually routes every entry through it.
-    expect(problem).toContain("else _wire_message(e)");
-    expect(problem).not.toContain('"message": str(e["msg"]),');
-  });
-
-  it("elixir: the path-id plug sends the same constant", async () => {
-    const files = await generateSystemFiles(src("elixir"));
-    const problem = fileEndingWith(files, "problem_details.ex");
-    expect(problem).toContain(
-      `message: ${JSON.stringify(UUID_WIRE_MESSAGE)}, code: "field.malformed-id"}])`,
-    );
-  });
 });

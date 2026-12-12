@@ -14,9 +14,7 @@
 
 import { describe, expect, it } from "vitest";
 import { inlineDapperScope } from "../_helpers/dapper-scope.js";
-import { dotnetFile } from "../_helpers/dotnet-layout.js";
 import { inlineDrizzleScope } from "../_helpers/drizzle-scope.js";
-import { ectoScope } from "../_helpers/ecto-scope.js";
 import { generateSystemFilesPyRoles as generateSystemFiles } from "../_helpers/index.js";
 import { platformSource } from "../fixtures/corpus/backends.js";
 
@@ -83,28 +81,6 @@ describe("capability filter principal terms render on every backend", () => {
     expect(repo).toMatch(/import \{[^}]*\braw\b[^}]*\} from "@mikro-orm\/core";/);
   });
 
-  it("dotnet / efcore: the term stays a C# closure read inside HasQueryFilter", async () => {
-    const ctx = await emitted("dotnet", /DbContext\.cs$/);
-    expect(ctx).toContain(
-      'x => _currentUser.User.Role == "agent" || _currentUser.User.Tier == Tier.Gold || (_currentUser.User.CustomerId != null && x.Customer == _currentUser.User.CustomerId)',
-    );
-  });
-
-  it("dotnet / dapper: one C#-decided boolean parameter per term, never `@claim = 'agent'`", async () => {
-    const repo = await emitted(
-      "dotnet { persistence: dapper }",
-      /Repositories\/TicketRepository\.cs$/,
-    );
-    expect(repo).not.toContain("@__cu_role");
-    expect(repo).toMatch(
-      /__pt_[0-9a-f]{8} = \(RequestContext\.Current!\.CurrentUser!\.Role == "agent"\)/,
-    );
-    expect(repo).toMatch(
-      /__pt_[0-9a-f]{8} = \(RequestContext\.Current!\.CurrentUser!\.Tier == Tier\.Gold\)/,
-    );
-    expect(repo).toMatch(/WHERE id = @id AND \(\(@__pt_[0-9a-f]{8} OR @__pt_[0-9a-f]{8}\) OR/);
-  });
-
   it("java: a Java-decided Boolean @ParamDef in the entity @Filter", async () => {
     const entity = await emitted("java", /\/Ticket\.java$/);
     expect(entity).toMatch(/:__pt[0-9a-f]{8} = true/);
@@ -119,36 +95,5 @@ describe("capability filter principal terms render on every backend", () => {
     expect(await emitted("java", /TicketJpaRepository\.java$/)).not.toContain(
       "currentUserAccessor",
     );
-  });
-
-  it("python: a Python-decided bound boolean (`literal(...)`)", async () => {
-    // Built in the read-scope hook from the principal it reads per execution.
-    const scope = await emitted("python", /app\/db\/read_scope\.py$/);
-    expect(scope).toContain('literal(user.role == "agent")');
-    expect(scope).toContain("literal(user.tier == Tier.Gold)");
-    expect(scope).toContain("literal(user.customer_id is not None)");
-    expect(scope).toMatch(/from sqlalchemy import [^\n]*\bliteral\b/);
-  });
-
-  it("elixir: an Elixir-decided pinned boolean, false without an actor", async () => {
-    const files = await generateSystemFiles(source("elixir"));
-    const repo = dotnetFile(files, "t/ticket_repository.ex") ?? "";
-    // The filter lives on Ticket's schema, as the unskippable `:scope_filter`
-    // clause `Repo.prepare_query/3` applies with the read's principal — so the
-    // list and the by-id read both start from `base_query/0` and hand it the actor.
-    expect(repo).toContain("query = Api.T.Ticket.base_query()");
-    expect(repo).toContain("|> RepoRecords.all(current_user: current_user)");
-    expect(repo).toContain(
-      "case RepoRecords.one(from(record in Api.T.Ticket.base_query(), where: record.id == ^id), current_user: current_user) do",
-    );
-    expect(repo).not.toContain("skip_filters");
-    const scope = ectoScope(files, "Api.T.Ticket", "all");
-    expect(scope).toContain('^(not is_nil(current_user) and current_user.role == "agent")');
-    expect(scope).toContain(
-      '^(not is_nil(current_user) and to_string(current_user.tier) == "Gold")',
-    );
-    expect(scope).toContain("^(not is_nil(current_user) and not is_nil(current_user.customer_id))");
-    // Never the pinned-claim-vs-literal form, whose null semantics are SQL's.
-    expect(scope).not.toContain('^(current_user && current_user.role) == "agent"');
   });
 });

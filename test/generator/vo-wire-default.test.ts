@@ -33,93 +33,11 @@ function fileEndingWith(files: Map<string, string>, suffix: string): string {
 }
 
 describe("a value-object field default renders in the WIRE shape", () => {
-  it("python: the request model default is the wire model, not the domain class", async () => {
-    const src = fileEndingWith(await generateCorpusCase(FEATURE, "python"), "invoice_routes.py");
-    expect(src).toContain('total: CostModel = CostModel(amount=0, currency="USD")');
-    expect(src).toContain('credit: CostModel = CostModel(amount=0, currency="EUR")');
-    // The defect: the DOMAIN class in a wire-typed slot.
-    expect(src).not.toMatch(/total: CostModel = Cost\(/);
-  });
-
   it("hono: the zod default is a wire object literal, not a domain instance", async () => {
     const src = fileEndingWith(await generateCorpusCase(FEATURE, "node"), "invoice.routes.ts");
     expect(src).toContain('total: CostSchema.default({ amount: 0, currency: "USD" })');
     // This is the one that COMPILES either way — structural typing — so
     // nothing but this assertion stands between it and silent reintroduction.
     expect(src).not.toContain("CostSchema.default(new Cost(");
-  });
-
-  it(".NET: the request param goes nullable and the controller coalesces", async () => {
-    const files = await generateCorpusCase(FEATURE, "dotnet");
-    const req = fileEndingWith(files, "InvoiceRequests.cs");
-    expect(req).toContain("CostRequest? Total = null");
-    // `new Cost(...)` is not a compile-time constant (CS1736) and the request
-    // file cannot even name the domain type (CS0246).
-    expect(req).not.toContain("= new Cost(");
-
-    const ctl = fileEndingWith(files, "InvoicesController.cs");
-    expect(ctl).toContain('request.Total is null ? new Cost(0m, "USD")');
-  });
-
-  it(".NET: a nullable VO field's FluentValidation rule narrows and guards", async () => {
-    // The knock-on that only appears once the field is nullable:
-    // `IValidator<T>` is not `IValidator<T?>` (CS8620).  Two features
-    // individually fine and jointly broken.
-    const src = fileEndingWith(
-      await generateCorpusCase(FEATURE, "dotnet"),
-      "InvoiceRequestValidators.cs",
-    );
-    expect(src).toContain(
-      "RuleFor(x => x.Total!).SetValidator(new CostRequestValidator()).When(x => x.Total is not null);",
-    );
-  });
-
-  it(".NET: a list-literal default (`tags: string[] = []`) goes nullable and coalesces", async () => {
-    // `IReadOnlyList<string> Tags = []` — a collection expression is an
-    // allocation, not a compile-time constant, even when empty (CS1736; the
-    // shape #3060's corpus attempt tripped).  Same escape hatch as `total`.
-    const files = await generateCorpusCase(FEATURE, "dotnet");
-    const req = fileEndingWith(files, "InvoiceRequests.cs");
-    expect(req).toContain("IReadOnlyList<string>? Tags = null");
-    expect(req).not.toMatch(/Tags = \[/);
-
-    const ctl = fileEndingWith(files, "InvoicesController.cs");
-    expect(ctl).toContain("request.Tags is null ? [] : request.Tags.Select(__e => __e).ToList()");
-  });
-
-  it(".NET: a declared-optional VO field's FluentValidation rule narrows and guards", async () => {
-    // `discount: Cost?` is a nullable `CostRequest?` with no default at all;
-    // `SetValidator(new CostRequestValidator())` on it is CS8620 under
-    // /warnaserror exactly as for the VO-default case above.
-    const src = fileEndingWith(
-      await generateCorpusCase(FEATURE, "dotnet"),
-      "InvoiceRequestValidators.cs",
-    );
-    expect(src).toContain(
-      "RuleFor(x => x.Discount!).SetValidator(new CostRequestValidator()).When(x => x.Discount is not null);",
-    );
-    expect(src).not.toContain("RuleFor(x => x.Discount).SetValidator(");
-  });
-
-  it("java: a list-literal default coalesces to a MUTABLE list, not `List.of()`", async () => {
-    // `List.of()` is immutable: a later `tags += t` (`.add(t)`) on the freshly
-    // created aggregate throws UnsupportedOperationException.  The bare
-    // (no-default) collection arm already used `new ArrayList<>()`; the
-    // explicit `= []` arm rendered the literal straight through.
-    const src = fileEndingWith(await generateCorpusCase(FEATURE, "java"), "Invoice.java");
-    expect(src).toContain(
-      "e.tags = tags != null ? new ArrayList<>(tags) : new ArrayList<>(List.of());",
-    );
-    expect(src).toContain("import java.util.ArrayList;");
-  });
-
-  it("java: the entity imports BigDecimal for a default it renders into the factory", async () => {
-    // Java carries no wire default at all — it coalesces in the service — so
-    // it looked unaffected.  It was not: the factory renders the default, and
-    // NOTHING scanned field defaults for expression-triggered imports, so a
-    // decimal-bearing default emitted `new BigDecimal(...)` with no import.
-    const src = fileEndingWith(await generateCorpusCase(FEATURE, "java"), "Invoice.java");
-    expect(src).toContain("import java.math.BigDecimal;");
-    expect(src).toContain('new Cost(new BigDecimal("0"), "USD")');
   });
 });

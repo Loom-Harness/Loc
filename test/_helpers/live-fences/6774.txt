@@ -1,1 +1,0 @@
-Workflow send to a record whose one catcher is a workflow create or a paged handler

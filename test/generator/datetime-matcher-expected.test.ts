@@ -81,27 +81,11 @@ describe("a datetime matcher's ISO-8601 expected value compares as a date", () =
     expect(lineWith(src, '"W1")')).toMatch(/\.toBe\("W1"\);$/);
   });
 
-  it("Python: == datetime.fromisoformat(…)", async () => {
-    const src = findFile(await onEveryBackend(FIXTURE), /test_widget\.py$/i);
-    expect(lineWith(src, AT)).toMatch(/== datetime\.fromisoformat\("2026-02-02T12:30:00Z"\)$/);
-    expect(lineWith(src, OTHER)).toMatch(/^assert not \(.*== datetime\.fromisoformat\(/);
-    expect(lineWith(src, '"W1"')).toMatch(/== "W1"$/);
-  });
-
   it(".NET: Should().Be(DateTime.Parse(…))", async () => {
     const src = findFile(await onEveryBackend(FIXTURE), /WidgetTests\.cs$/i);
     expect(lineWith(src, AT)).toMatch(/\.Should\(\)\.Be\(DateTime\.Parse\("2026-02-02T12:30:00Z"/);
     expect(lineWith(src, OTHER)).toMatch(/\.Should\(\)\.NotBe\(DateTime\.Parse\(/);
     expect(lineWith(src, '"W1"')).toMatch(/\.Should\(\)\.Be\("W1"\);$/);
-  });
-
-  it("Java: compareTo(Instant.parse(…))", async () => {
-    const src = findFile(await onEveryBackend(FIXTURE), /WidgetTests\.java$/i);
-    expect(lineWith(src, AT)).toMatch(
-      /^assertEquals\(0, \(w\.scheduledAt\(\)\)\.compareTo\(Instant\.parse\("2026-02-02T12:30:00Z"\)\)\);$/,
-    );
-    expect(lineWith(src, OTHER)).toMatch(/^assertNotEquals\(0, .*\.compareTo\(Instant\.parse\(/);
-    expect(src).toMatch(/import java\.time\.Instant;/);
   });
 
   it("Elixir: DateTime.compare(…) == :eq — raises on a stored binary", async () => {

@@ -787,7 +787,7 @@ The calls are admitted only in page and component bodies (`loom.model-text-outsi
 TenancyDecl: 'tenancy' 'by' 'user' '.' claim=[UserField] 'of' registry=[Aggregate];
 ```
 
-A system-level declaration (a `SystemMember` **only** — it does not parse at file top level) naming which `user { … }` claim partitions the data and which aggregate is the tenant registry. Both halves are real cross-references: the claim resolves against the system's `user { … }` fields, the registry against the aggregates. At most one per system (`loom.tenancy-duplicate`); the claim must be a `string` (`loom.tenant-owned-claim-type`). Per-aggregate participation is then declared on each aggregate — `with tenantOwned` (stamped + filtered), `with tenantRegistry` (the registry tree), or the `crossTenant` header marker (shared reference data that opts out) — and every aggregate in a tenant system must take an explicit stance (`loom.tenancy-stance-unmarked`).
+A system-level declaration (a `SystemMember` **only** — it does not parse at file top level) naming which `user { … }` claim partitions the data and which aggregate is the tenant registry. Both halves are real cross-references: the claim resolves against the system's `user { … }` fields, the registry against the aggregates. At most one per system (`loom.tenancy-duplicate`); the claim must be a `string` (`loom.tenant-owned-claim-type`). Per-aggregate participation is then declared on each aggregate — `with tenantOwned` (stamped + filtered), `with tenantRegistry` (the flat registry), or the `crossTenant` header marker (shared reference data that opts out) — and every aggregate in a tenant system must take an explicit stance (`loom.tenancy-stance-unmarked`).
 
 ```ddd
 system Shop {
@@ -805,7 +805,7 @@ system Shop {
 }
 ```
 
-Data visibility is flat: a `tenantOwned` row is visible to its own org only (`tenant_id = <operating org>`), and `tenantId` is the only column tenancy adds. The registry tree (`parent`, an ordinary mutable field — a move is an operation the author writes) is for managing sub-tenants and takes no part in a data read. The generated filters, stamps, and the `loom.tenancy-*` / `loom.policy-*` gate catalogue are covered in [`../tenancy.md`](../tenancy.md) and [Capabilities, filters & stamps](11-capabilities-filters-stamps.md).
+Data visibility is flat: a `tenantOwned` row is visible to its own org only (`tenant_id = <operating org>`), and `tenantId` is the only column tenancy adds. The registry is flat: it carries no hierarchy, and a registry row is visible to its own org only. The generated filters, stamps, and the `loom.tenancy-*` / `loom.policy-*` gate catalogue are covered in [`../tenancy.md`](../tenancy.md) and [Capabilities, filters & stamps](11-capabilities-filters-stamps.md).
 
 ### Reference admission
 
@@ -822,41 +822,34 @@ target.  See
 
 ### `organizationContext` — the operating scope
 
-Backend code may read two members:
+Backend code may read one member:
 
 - `organizationContext.org` — the id of the org the request operates *in*: the caller's home org (the tenancy claim) unless the request carries an `x-org-context: <org id>` header naming a registry row the caller can read through the registry's read rules. Every backend's auth middleware resolves the header once, before any handler runs; anything it does not admit — or any header on a token with no tenancy claim — is a 403.
-- `organizationContext.ancestors` — the operating org and every org above it on the registry tree (`<Registry> id[]`), resolved once per request by a recursive walk over `parent` that terminates on a cycle.
-
 The `tenantOwned` filter and stamp anchor on `organizationContext.org`; `currentUser` is never rewritten by a switch.
 
 ```ddd
-policy InLineage(org: Org id): bool = organizationContext.ancestors.contains(org)
-
 aggregate Account with tenantOwned, crudish {     // filter + stamp: organizationContext.org
-  underOrg: bool?
-  operation probe(org: Org id) { underOrg := InLineage(org) }
+  label: string
 }
 ```
 
-`.org` lowers to the principal member `currentUser.operatingOrg` and `.ancestors` to `currentUser.operatingAncestors`, which the gate sets:
+`.org` lowers to the principal member `currentUser.operatingOrg`, which the gate sets:
 
 ```ts
 // node — auth/middleware.ts (generated)
 const operatingOrg = await orgContextFor(homeOrg, requestedOrgContext);   // registry read under the home principal
 if (operatingOrg === null) return orgContextForbidden(c, requestedOrgContext ?? "", homeOrg);
-const user: User = { ...homeUser, operatingOrg, operatingAncestors: await operatingAncestorsOf(operatingOrg) };
+const user: User = { ...homeUser, operatingOrg };
 
 // db/audit-stamp.ts (generated)
 return { ...row, tenantId: currentUser.operatingOrg };
-// <context>/account.ts — probe()
-this._underOrg = (currentUser.operatingAncestors).includes(org);
 ```
 
-`org` and `ancestors` are the only members, and they are backend-only (`loom.org-context-surface`); a read needs `auth: required` on every backend deployable hosting it (`loom.org-context-gate-unmet`). `ancestors` needs the registry's table: a deployable that does not host the registry's context cannot read it (`loom.tenancy-registry-remote-unsupported`), and neither can an event reactor (`loom.org-context-ancestors-in-reactor`). The gate table and the per-backend seams are in [`../tenancy.md`](../tenancy.md#organizationcontext--the-operating-scope-and-its-switch-gate).
+`org` is the only member, and it is backend-only (`loom.org-context-surface`); a read needs `auth: required` on every backend deployable hosting it (`loom.org-context-gate-unmet`). The gate table and the per-backend seams are in [`../tenancy.md`](../tenancy.md#organizationcontext--the-operating-scope-and-its-switch-gate).
 
 ### The access reason and the access record
 
-A switch to an org outside the caller's own top-level org needs an `x-access-reason` header (400 without one) and writes an `accessRecord` row, per actor, reason and UTC day, in the operating org. A system whose registry has a `crossTenant` rung or `crossTenant` read row rule declares that aggregate (`loom.access-record-required`); it is `tenantOwned` (`loom.access-record-not-tenant-owned`) and lives in the registry's context (`loom.access-record-wrong-context`). The rules, the generated middleware and the write are in [`../tenancy.md`](../tenancy.md#the-access-reason-and-the-access-record).
+A switch to an org other than the caller's home org needs an `x-access-reason` header (400 without one) and writes an `accessRecord` row, per actor, reason and UTC day, in the operating org. A system whose registry has a `crossTenant` rung or `crossTenant` read row rule declares that aggregate (`loom.access-record-required`); it is `tenantOwned` (`loom.access-record-not-tenant-owned`) and lives in the registry's context (`loom.access-record-wrong-context`). The rules, the generated middleware and the write are in [`../tenancy.md`](../tenancy.md#the-access-reason-and-the-access-record).
 
 ```ddd
 aggregate AccessRecord with tenantOwned, accessRecord { }

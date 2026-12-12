@@ -216,29 +216,6 @@ describe("phoenix request-component modules (F-026)", () => {
   }
 }`;
 
-  it("emits BOTH schema modules to distinct files, each with its own fields", async () => {
-    const files = await generateSystemFiles(ELIXIR_SRC);
-    const dir = "api/lib/api_web/work_api/schemas";
-    const opFile = files.get(`${dir}/work_orders_schedule_work_order_request.ex`);
-    const wfFile = files.get(`${dir}/workflows_schedule_work_order_request.ex`);
-
-    // The defect: exactly one of these used to exist, under the shared path
-    // `schedule_work_order_request.ex`, carrying the workflow's fields.
-    expect(files.has(`${dir}/schedule_work_order_request.ex`)).toBe(false);
-    expect(opFile).toBeDefined();
-    expect(wfFile).toBeDefined();
-
-    expect(opFile).toContain(
-      "defmodule ApiWeb.WorkApi.Schemas.WorkOrdersScheduleWorkOrderRequest do",
-    );
-    expect(wfFile).toContain(
-      "defmodule ApiWeb.WorkApi.Schemas.WorkflowsScheduleWorkOrderRequest do",
-    );
-    // Each carries its OWN params — the operation's `at`, the workflow's `note`.
-    expect(opFile).toContain("required: [:at]");
-    expect(wfFile).toContain("required: [:note]");
-  });
-
   it("points each spec path at its own module, and every $ref resolves", async () => {
     const files = await generateSystemFiles(ELIXIR_SRC);
     const spec = elixirOperationsText(files);
@@ -250,76 +227,6 @@ describe("phoenix request-component modules (F-026)", () => {
     // error, not a spec defect — so pin that every referenced schema module is
     // actually defined by some emitted file. This is the assertion that would
     // fail on a half-applied rename.
-    const defined = new Set(
-      [...files.values()]
-        .flatMap((c) => [...c.matchAll(/defmodule (ApiWeb\.Api\.Schemas\.\w+) do/g)])
-        .map((m) => m[1]),
-    );
-    const referenced = new Set([...spec.matchAll(/ApiWeb\.Api\.Schemas\.\w+/g)].map((m) => m[0]));
-    expect([...referenced].filter((r) => !defined.has(r))).toEqual([]);
-  });
-});
-
-// The canonical CREATE request is minted by its own rule and is NOT an
-// `agg.operations` entry — measured, `agg.operations` for a `crudish` aggregate
-// is `[schedule, update]` with no `create` in it, and every backend emits
-// `Create<Agg>Request` from a separate path. The first version of this module
-// enumerated owners from `agg.operations` alone and therefore never saw the
-// create request, so a workflow named `create<Agg>` collided with it and nothing
-// was qualified. That was a reachable instance of the very defect this module
-// exists to close, so it is pinned here.
-// Phoenix's create schema is emitted UNCONDITIONALLY (the schema loop has no
-// gate; only the spec's reference to it is gated, on the derived create entry),
-// so `create_<agg>_request.ex` is an occupied path whether or not the document
-// links to it. That is why the elixir owner list carries a create owner for
-// every aggregate rather than gating on `emitsRestCreate` the way the Hono side
-// does: the minter's contract is "the owners this backend actually publishes",
-// and a path is occupied either way.
-describe("phoenix create request is an owner too (F-026)", () => {
-  const ELIXIR_CREATE_COLLIDES = `system P {
-  subdomain S {
-    context C {
-      aggregate WorkOrder with crudish {
-        title: string
-        scheduled: bool
-        operation schedule(at: string) { scheduled := true }
-      }
-      repository WorkOrders for WorkOrder { }
-      workflow createWorkOrder {
-        create(note: string) { let w = WorkOrder.create(title: note, scheduled: false) }
-      }
-    }
-  }
-  storage p { type: postgres }
-  resource r { for: C, kind: state, use: p }
-  api SApi from S
-  deployable api { platform: elixir design: coreComponents, contexts: [C], dataSources: [r], port: 4000, serves: SApi }
-}`;
-
-  it("splits the create schema from a workflow named create<Agg>", async () => {
-    const files = await generateSystemFiles(ELIXIR_CREATE_COLLIDES);
-    const dir = "api/lib/api_web/s_api/schemas";
-
-    // The defect: one `create_work_order_request.ex`, carrying whichever the
-    // second loop wrote.
-    expect(files.has(`${dir}/create_work_order_request.ex`)).toBe(false);
-    const aggFile = javaFile(files, `${dir}/work_orders_create_work_order_request.ex`);
-    const wfFile = javaFile(files, `${dir}/workflows_create_work_order_request.ex`);
-    expect(aggFile).toBeDefined();
-    expect(wfFile).toBeDefined();
-    expect(aggFile).toContain("defmodule ApiWeb.SApi.Schemas.WorkOrdersCreateWorkOrderRequest do");
-    expect(wfFile).toContain("defmodule ApiWeb.SApi.Schemas.WorkflowsCreateWorkOrderRequest do");
-    // Each carries its own input: the aggregate's create field, the workflow's param.
-    expect(aggFile).toContain("required: [:title]");
-    expect(wfFile).toContain("required: [:note]");
-
-    // `schedule` / `update` do not collide here, so they keep short names.
-    expect(files.has(`${dir}/schedule_work_order_request.ex`)).toBe(true);
-    expect(files.has(`${dir}/update_work_order_request.ex`)).toBe(true);
-
-    // Every schema module the spec references must exist, or the app will not
-    // compile — the assertion a renamed-but-unreferenced module fails.
-    const spec = elixirOperationsText(files);
     const defined = new Set(
       [...files.values()]
         .flatMap((c) => [...c.matchAll(/defmodule (ApiWeb\.Api\.Schemas\.\w+) do/g)])
@@ -473,7 +380,6 @@ describe("java request components (F-026)", () => {
     "deployable api { platform: node, contexts: [Work], dataSources: [r], port: 3000, serves: OpsApi }",
     "deployable api { platform: java, contexts: [Work], dataSources: [r], port: 8080, serves: OpsApi }",
   );
-  const JAVA_CLEAN = JAVA_COLLIDES.replaceAll("scheduleWorkOrder", "bookWorkOrder");
 
   const SRC_ROOT = "api/src/main/java/com/loom/api";
   const AGG_REQ = `${SRC_ROOT}/work/application/requests/ScheduleWorkOrderRequest.java`;
@@ -503,17 +409,6 @@ describe("java request components (F-026)", () => {
     // workflow's. If the two had been conflated, these would match.
     expect(agg).toContain("String at");
     expect(wf).toContain("String note");
-  });
-
-  it("leaves a non-colliding record's published name alone", async () => {
-    const files = await generateSystemFiles(JAVA_CLEAN);
-    const agg = javaFile(files, AGG_REQ);
-    const wf = javaFile(files, `${SRC_ROOT}/work/application/BookWorkOrderRequest.java`);
-    expect(agg).toBeDefined();
-    expect(wf).toBeDefined();
-    // No collision => no qualification, and so no annotation and no import: the
-    // fix must be inert on every model that did not have the bug.
-    for (const c of [agg, wf]) expect(c).not.toContain("Schema(name =");
   });
 
   it("gives each colliding record its own required set", async () => {

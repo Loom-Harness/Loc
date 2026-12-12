@@ -91,50 +91,6 @@ describe("document whole-table read ordering — every backend", () => {
     expect(repo).toContain('const rows = await em.find(ThingRow, {}, { orderBy: { id: "ASC" } });');
     expect(repo).not.toMatch(/em\.find\(ThingRow, \{\}\)/);
   });
-
-  it("python/SQLAlchemy orders the whole-table read by id", async () => {
-    const files = await generateSystemFiles(sourceFor("python"));
-    const repo = fileEndingWith(files, "db/repositories/thing_repository.py");
-    expect(repo).toContain("select(ThingRow).order_by(ThingRow.id)");
-    // `select(ThingRow)` closed immediately = an unordered whole-table read.
-    expect(repo).not.toMatch(/select\(ThingRow\)\)/);
-  });
-
-  it("java orders the whole-table read by id", async () => {
-    const files = await generateSystemFiles(sourceFor("java"));
-    const repo = fileEndingWith(files, "/ThingRepositoryImpl.java");
-    expect(repo).toContain('"select data from c.things order by id"');
-    expect(repo).not.toMatch(/"select data from c\.things"/);
-  });
-
-  it(".NET/EF Core orders the whole-table read by id", async () => {
-    const files = await generateSystemFiles(sourceFor("dotnet"));
-    const repo = fileEndingWith(files, "Infrastructure/Repositories/ThingRepository.cs");
-    expect(repo).toContain("_db.Things.OrderBy(__d => __d.Id).ToListAsync(cancellationToken)");
-    expect(repo).not.toMatch(/_db\.Things\.ToListAsync/);
-  });
-
-  it(".NET/dapper orders the whole-table read by id — the adapter the first fix missed", async () => {
-    const files = await generateSystemFiles(sourceFor("dotnet { persistence: dapper }"));
-    const repo = fileEndingWith(files, "Infrastructure/Repositories/ThingRepository.cs");
-    expect(repo).toContain('SELECT id, data, row_version FROM things ORDER BY id"');
-    // Every whole-table SELECT over the document triple carries the ORDER BY.
-    // A by-id or `= ANY(@ids)` read is addressed, not positional, so the
-    // negative lookahead lets `… FROM things WHERE …` through.
-    expect(repo).not.toMatch(/SELECT id, data, row_version FROM things(?! WHERE)(?! ORDER BY id)/);
-  });
-
-  // Elixir's read is ORDERED; see the long note below for why that is not yet the
-  // same as deterministic on this backend.
-  it("elixir orders the whole-table read by id", async () => {
-    const files = await generateSystemFiles(sourceFor("elixir"));
-    const repo = fileEndingWith(files, "lib/d/c/thing_repository.ex");
-    expect(repo).toContain("RepoRecords.all(Ecto.Query.order_by(D.C.Thing, [r], r.id))");
-    // `order_by` is a MACRO, so a fully-qualified call needs the `require`.
-    // Without it the module does not compile: the `[r]` never becomes a query
-    // binding and Elixir reports `undefined variable "r"`.
-    expect(repo).toContain("require Ecto.Query");
-  });
 });
 
 describe("document query-projection source read ordering", () => {

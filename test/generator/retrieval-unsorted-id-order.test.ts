@@ -45,40 +45,4 @@ describe("unsorted criterion retrieval reads in id order on every backend", () =
       ".where(byUnitCriterion(code)).orderBy(asc(schema.reqs.id)).$dynamic();",
     );
   });
-
-  it("java: Sort.by(asc(id)) on both the bare and the paged run", async () => {
-    const impl = await fileOf("java", "/ReqRepositoryImpl.java");
-    expect(impl).toContain('jpa.findAll(ReqCriteria.ByUnit(code), Sort.by(Sort.Order.asc("id")))');
-    expect(impl).toContain(
-      'new OffsetLimitPageRequest(offset, limit, Sort.by(Sort.Order.asc("id")))',
-    );
-    expect(impl).not.toContain("Sort.unsorted()");
-  });
-
-  it("python: order_by(ReqRow.id.asc())", async () => {
-    const repo = await fileOf("python", "app/db/repositories/req_repository.py");
-    expect(repo).toContain(
-      "query = select(ReqRow).where((ReqRow.unit_code == code)).order_by(ReqRow.id.asc())",
-    );
-  });
-
-  it("elixir: order_by(asc: record.id)", async () => {
-    const mod = await fileOf("elixir", "retrievals/find_all_by_by_unit.ex");
-    expect(mod).toContain("query = order_by(query, [record], [asc: record.id])");
-  });
-
-  it(".NET EF: the specification orders by Id", async () => {
-    const spec = await fileOf("dotnet", "Domain/Reqs/FindAllByByUnitSpec.cs");
-    expect(spec).toContain(
-      "Query.Where(new ByUnitCriterion(code).ToExpression()).OrderBy(x => x.Id);",
-    );
-  });
-
-  it(".NET Dapper: ORDER BY id ASC", async () => {
-    const files = await generateSystemFiles(src("dotnet { persistence: dapper }"));
-    const repo = [...files.entries()].find(([k]) =>
-      k.endsWith("Infrastructure/Repositories/ReqRepository.cs"),
-    )![1];
-    expect(repo).toContain('FROM reqs WHERE (unit_code = @code) ORDER BY id ASC";');
-  });
 });

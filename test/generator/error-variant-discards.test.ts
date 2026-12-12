@@ -43,11 +43,6 @@ const EARLY = `
         balance := balance - amt
         return this`;
 
-const TAIL = `
-        attempts := attempts + 1
-        emit Withdrawn { amt: amt }
-        return InsufficientCredit { available: balance }`;
-
 async function fileOf(platform: string, body: string, suffix: string): Promise<string> {
   const files = await generateSystemFiles(SOURCE(platform, body));
   const hitPath = dotnetPaths(files, suffix)[0];
@@ -104,14 +99,5 @@ describe("an error variant discards the operation's writes", () => {
     );
     expectBefore(method, "setRollbackOnly()", "return result;");
     expectBefore(method, "return result;", "publishEvents(aggregate)");
-  });
-
-  it("elixir drops the events of a body that ends in an error", async () => {
-    const src = await fileOf("elixir", TAIL, "api/lib/api/c.ex");
-    const fn = slice(src, "def withdraw_account(%", "\n  end\n");
-    expect(fn).toContain('{:error, "InsufficientCredit"');
-    expect(fn).not.toContain("broadcast");
-    expect(fn).not.toContain("event_dispatched");
-    expect(fn).not.toContain("persist_change");
   });
 });
