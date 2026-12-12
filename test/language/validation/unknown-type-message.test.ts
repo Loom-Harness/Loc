@@ -72,9 +72,12 @@ describe("an unknown type reports as a type, not as a dangling reference", () =>
     // would be advertising an empty list.
     expect(names.length).toBeGreaterThan(5);
     // Every grammar type that can be a field is listed; `AuditEntry` stands
-    // only as a queryHandler return, so the field list leaves it out.
-    for (const n of names.filter((x) => x !== "AuditEntry")) expect(e).toContain(n);
+    // only as a queryHandler return and `bytes` only on a request record, so
+    // the field list leaves them out.
+    for (const n of names.filter((x) => x !== "AuditEntry" && x !== "bytes"))
+      expect(e).toContain(n);
     expect(e).not.toContain("AuditEntry");
+    expect(e).not.toContain("bytes");
     // Spot-check against the grammar's actual alternation, so a derivation
     // that returned some *other* rule's keywords would fail here.
     expect(names).toContain("datetime");
