@@ -1,6 +1,52 @@
 {
   "title": "A returning operation asserts the aggregate's invariants before it returns, like a void one",
   "doc": "language",
-  "backends": ["node"],
-  "note": "Node only: the frozen backends skip the invariants on a returning operation and wait (frozen-target issue #4662).  `shrinkAndRead` breaks `qty >= 0` and answers 422 with the row untouched."
+  "backends": [
+    "node"
+  ],
+  "note": "Node only: the frozen backends skip the invariants on a returning operation and wait (frozen-target issue #4662).  `shrinkAndRead` breaks `qty >= 0` and answers 422 with the row untouched.",
+  "behavioural": {
+    "xfail": {
+      "dotnet": {
+        "issue": "#4662",
+        "expect": "fail",
+        "tests": {
+          "a returning operation refuses a state that breaks an invariant against d": "expected the call to reject, but it resolved"
+        },
+        "reason": "a frozen backend skips the invariants on a returning operation (frozen-target debt of #4662)"
+      },
+      "dapper": {
+        "issue": "#4662",
+        "expect": "fail",
+        "tests": {
+          "a returning operation refuses a state that breaks an invariant against d": "expected the call to reject, but it resolved"
+        },
+        "reason": "a frozen backend skips the invariants on a returning operation (frozen-target debt of #4662)"
+      },
+      "java": {
+        "issue": "#4662",
+        "expect": "fail",
+        "tests": {
+          "a returning operation refuses a state that breaks an invariant against d": "expected the call to reject, but it resolved"
+        },
+        "reason": "a frozen backend skips the invariants on a returning operation (frozen-target debt of #4662)"
+      },
+      "python": {
+        "issue": "#4662",
+        "expect": "fail",
+        "tests": {
+          "a returning operation refuses a state that breaks an invariant against d": "expected the call to reject, but it resolved"
+        },
+        "reason": "a frozen backend skips the invariants on a returning operation (frozen-target debt of #4662)"
+      },
+      "elixir": {
+        "issue": "#4662",
+        "expect": "fail",
+        "tests": {
+          "a returning operation refuses a state that breaks an invariant against d": "expected the call to reject, but it resolved"
+        },
+        "reason": "a frozen backend skips the invariants on a returning operation (frozen-target debt of #4662)"
+      }
+    }
+  }
 }

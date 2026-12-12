@@ -729,7 +729,7 @@ function renderEntity(
       op: op.name,
       eventSourced: e.eventSourced,
       domainFloorCodes: true,
-      ...(op.returnType
+      ...(op.returnType && e.invariants.length > 0
         ? {
             assertBeforeReturn: emitTrace
               ? `this.${assertName}("${op.name}")`
