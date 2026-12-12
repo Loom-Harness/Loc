@@ -151,6 +151,9 @@ export function columnsFor(
       if (inner.name === "AuditEntry")
         // A record that stands only as a queryHandler return, never a field.
         throw new Error("internal: 'AuditEntry' is never a stored column");
+      if (inner.name === "bytes")
+        // Refused on a frozen target (`type:bytes@record`).
+        throw new Error("internal: 'bytes' is never a stored column");
       // `duration` is expression-only and never a field; it keeps the opaque
       // text column it always fell back to.
       return inner.name === "duration"

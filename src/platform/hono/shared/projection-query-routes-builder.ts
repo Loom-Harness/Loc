@@ -1534,6 +1534,8 @@ export function zodForRow(t: TypeIR, enumValues: Map<string, string[]>): string 
     // biome-ignore lint/suspicious/noFallthroughSwitchClause: inner switch on the primitive name union is exhaustive (every arm returns)
     case "primitive":
       switch (t.name) {
+        case "bytes":
+          throw new Error("zod: a `bytes` field stands only on a request record");
         case "int":
         case "long":
           return "z.number().int()";

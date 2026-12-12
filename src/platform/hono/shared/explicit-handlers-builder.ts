@@ -49,6 +49,7 @@ import {
   serverDefaultedFields,
   serverDefaultsReadPrincipal,
 } from "../../../ir/plan/server-default.js";
+import { bytesType } from "../../../ir/util/bytes-type.js";
 import { bodyCreatesNeedCurrentUser } from "../../../ir/util/op-gates.js";
 import { reasonPhrase, wireStatus, wireTitle } from "../../../ir/util/wire-policy.js";
 import { hatchStub } from "../../../util/hatch.js";
@@ -182,6 +183,7 @@ import {
 import {
   claimsDerivedCreate,
   type RoutedParamSource,
+  routeBindOf,
   routedErrorStatuses,
   routedParamBindings,
   routedParamSource,
@@ -565,13 +567,20 @@ function emitRouteHandler(
   const bodySlots: Slot[] = [];
   const pathSlots: Slot[] = [];
   const querySlots: Slot[] = [];
+  // A `send` route's binding block reads a field off a header or the raw body.
+  const headerSlots: Slot[] = [];
+  let rawBodySlot: Slot | undefined;
   const addSlot = (name: string, type: TypeIR): void => {
     const source = routedParamSource(name, route, false);
-    (source === "path" ? pathSlots : source === "query" ? querySlots : bodySlots).push({
-      name,
-      type,
-      source,
-    });
+    const slot = { name, type, source };
+    if (source === "raw-body") rawBodySlot = slot;
+    else if (source === "header") headerSlots.push(slot);
+    else (source === "path" ? pathSlots : source === "query" ? querySlots : bodySlots).push(slot);
+  };
+  /** The header a header slot reads, lower-cased as hono's validator keys it. */
+  const headerKey = (name: string): string => {
+    const b = routeBindOf(route, name);
+    return (b?.source === "header" ? b.header : name).toLowerCase();
   };
   // Per-param materialisation: a record param builds an object literal from its
   // field slots; every other param binds one wire-coerced local.
@@ -674,6 +683,16 @@ function emitRouteHandler(
       `query: z.object({ ${querySlots.map((s) => `${s.name}: ${pathParamZod(s.type, ctx)}`).join(", ")} })`,
     );
   }
+  if (headerSlots.length > 0) {
+    reqParts.push(
+      `headers: z.object({ ${headerSlots.map((s) => `${JSON.stringify(headerKey(s.name))}: z.string()${s.type.kind === "optional" ? ".optional()" : ""}`).join(", ")} })`,
+    );
+  }
+  if (rawBodySlot) {
+    reqParts.push(
+      `body: { content: { "application/octet-stream": { schema: z.string().openapi({ format: "binary" }) } }, required: true }`,
+    );
+  }
   if (bodySlots.length > 0) {
     const inline = `z.object({ ${bodySlots.map((s) => `${s.name}: ${zodFor(s.type)}`).join(", ")} })`;
     reqParts.push(`body: { content: { "application/json": { schema: ${namedBody ?? inline} } } }`);
@@ -742,6 +761,11 @@ function emitRouteHandler(
   out.push(`  async (httpCtx) => {`);
   if (pathSlots.length > 0) out.push(`    const params = httpCtx.req.valid("param");`);
   if (querySlots.length > 0) out.push(`    const __query = httpCtx.req.valid("query");`);
+  if (headerSlots.length > 0) out.push(`    const __headers = httpCtx.req.valid("header");`);
+  if (rawBodySlot)
+    out.push(
+      `    const __rawBody = await readRawBody(httpCtx, ${bytesType(rawBodySlot.type)?.max ?? 0});`,
+    );
   if (bodySlots.length > 0) {
     // A foreign Content-Type SKIPS hono's zod body validator (schemathesis F1).
     out.push(`    requireJsonContentType(httpCtx);`);
@@ -760,12 +784,26 @@ function emitRouteHandler(
   // `ref` / `cmd.<field>` in the body renders against a local in scope.
   const paramExprs = new Map<string, string>();
   const slotSource = new Map(
-    [...pathSlots, ...querySlots, ...bodySlots].map((sl) => [sl.name, sl.source]),
+    [
+      ...pathSlots,
+      ...querySlots,
+      ...bodySlots,
+      ...headerSlots,
+      ...(rawBodySlot ? [rawBodySlot] : []),
+    ].map((sl) => [sl.name, sl.source]),
   );
   const wireSrc = (name: string): string => {
     const src = slotSource.get(name);
+    if (src === "raw-body") return "__rawBody";
+    if (src === "header") return `__headers[${JSON.stringify(headerKey(name))}]`;
     return src === "path" ? `params.${name}` : src === "query" ? `__query.${name}` : `body.${name}`;
   };
+  // The raw body is already the field's bytes; every other value is decoded
+  // from its wire form.
+  const toDomain = (name: string, type: TypeIR): string =>
+    slotSource.get(name) === "raw-body"
+      ? wireSrc(name)
+      : wireToDomainExpr(wireSrc(name), type, ctx);
   // A server-sourced default (`now()` / `currentUser.*`) is filled HERE, where
   // the record is built: the request door, as on the derived create route.  A
   // `currentUser.*` default reads the principal, so it is bound first.
@@ -774,15 +812,13 @@ function emitRouteHandler(
   for (const m of materialised) {
     if (m.kind === "scalar") {
       const p = h.params.find((pp) => pp.name === m.name)!;
-      out.push(
-        `    const ${DOMAIN_NAMES.ts.binding(m.name)} = ${wireToDomainExpr(wireSrc(m.name), p.type, ctx)};`,
-      );
+      out.push(`    const ${DOMAIN_NAMES.ts.binding(m.name)} = ${toDomain(m.name, p.type)};`);
     } else {
       // A merge-patch field the body leaves out stays `undefined`: the
       // handler reads that as "keep the stored value".
       const fields = m.fields
         .map((f) => {
-          const value = wireToDomainExpr(wireSrc(f.field), f.type, ctx);
+          const value = toDomain(f.field, f.type);
           if (f.patched) {
             return `${f.field}: ${wireSrc(f.field)} === undefined ? undefined : ${value}`;
           }
@@ -1679,6 +1715,7 @@ export function buildExplicitRoutesFile(
     /\brequireJsonContentType\(/.test(bodyStr) ? "requireJsonContentType" : null,
     /\bversionETag\(/.test(bodyStr) ? "versionETag" : null,
     /\bdomainFloorProblem\(/.test(bodyStr) ? "domainFloorProblem" : null,
+    /\breadRawBody\(/.test(bodyStr) ? "readRawBody" : null,
   ].filter((n): n is string => n !== null);
   imports.push(`import { ${problemNamed.join(", ")} } from "${NODE_MODULES.problemDetails}";`);
   if (hasSymbolRef("HTTPException"))

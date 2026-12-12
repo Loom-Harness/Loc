@@ -418,6 +418,8 @@ function zodForRequest(t: TypeIR, isRecord: (name: string) => boolean): string {
     // biome-ignore lint/suspicious/noFallthroughSwitchClause: inner switch on the primitive name union is exhaustive (every arm returns)
     case "primitive":
       switch (t.name) {
+        case "bytes":
+          throw new Error("zod: a `bytes` field stands only on a request record");
         case "int":
         case "long":
         case "decimal":

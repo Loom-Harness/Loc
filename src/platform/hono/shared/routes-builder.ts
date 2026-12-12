@@ -162,6 +162,7 @@ import {
   relativeOpPath,
   servedOperations,
 } from "../../../ir/util/api-surface.js";
+import { bytesType } from "../../../ir/util/bytes-type.js";
 import {
   canonicalCreate,
   canonicalDestroy,
@@ -2744,6 +2745,13 @@ const RESPONSE_PRIMITIVE: Record<WirePrimitive, string> = {
 };
 
 export function zodFor(t: TypeIR, context: "create-body" | "body" | "query" = "body"): string {
+  // A `bytes(max: N)` in a JSON body is base64; over its maximum it is a
+  // field rejection (422).  A raw body bound to one is read by `readRawBody`.
+  const bytes = bytesType(t);
+  if (bytes) {
+    const z = `z.base64().refine((s) => Buffer.from(s, "base64").byteLength <= ${bytes.max}, { message: "Must be at most ${bytes.max} bytes" }).openapi({ format: "byte" })`;
+    return bytes.optional ? `${z}.nullish()` : z;
+  }
   const info = wireTypeInfo(t, "request");
   if (info.isNullable) {
     // A NULLABLE collection keeps "omitted → null", so the create-body
@@ -3112,6 +3120,13 @@ export function serverDefaultCoalesce(wireSrc: string, wire: string, dflt: ExprI
 }
 
 export function wireToDomainExpr(expr: string, t: TypeIR, ctx?: BoundedContextIR): string {
+  const bytes = bytesType(t);
+  if (bytes) {
+    const decoded = `new Uint8Array(Buffer.from(${bytes.optional ? "v" : expr}, "base64"))`;
+    return bytes.optional
+      ? `(${expr} == null ? null : ((v: string) => ${decoded})(${expr}))`
+      : decoded;
+  }
   const info = wireTypeInfo(t, "request");
   if (info.isNullable) {
     return `(${expr} == null ? null : ${wireToDomainExpr(expr, peelNullable(t), ctx)})`;

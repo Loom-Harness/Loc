@@ -2123,6 +2123,9 @@ export function renderTypespec(t: TypeIR, contextModule: string, typesModule?: s
     // biome-ignore lint/suspicious/noFallthroughSwitchClause: inner switch on the primitive name union is exhaustive (every arm returns)
     case "primitive":
       switch (t.name) {
+        case "bytes":
+          // Refused on a frozen target (`type:bytes@record`).
+          throw new Error("internal: `bytes` renders on the live targets only");
         case "int":
         case "long":
           return "integer()";
