@@ -325,17 +325,10 @@ export function scaffoldNameTakenMessages(
 
 /** The targets of one served aggregate a handler can carry: an operation a
  *  handler cannot answer has no handler, and the derived operation route keeps
- *  serving it (one answering a union a handler cannot answer, and one whose
- *  gate reads a repository, which only the operation's own route evaluates). */
-function selectedTargets(ctx: BoundedContext, agg: Aggregate, repo: Repository): HandlerTarget[] {
-  const errors = errorNames(ctx);
-  return targetsOf(agg, repo).filter(
-    (t) =>
-      !(
-        t.kind === "operation" &&
-        (isUnservedUnion(t.op.returnType, errors) || gatesReadRepository(t.op))
-      ),
-  );
+ *  serving it (one whose gate reads a repository, which only the operation's
+ *  own route evaluates). */
+function selectedTargets(_ctx: BoundedContext, agg: Aggregate, repo: Repository): HandlerTarget[] {
+  return targetsOf(agg, repo).filter((t) => !(t.kind === "operation" && gatesReadRepository(t.op)));
 }
 
 /** The served aggregates whose every row a `List<Aggs>` query handler pages
@@ -580,21 +573,6 @@ export function carriesError(result: TypeRef, errors: ReadonlySet<string>): bool
     const b = v.base as { $type: string; target?: { $refText: string } };
     return b.$type === "NamedType" && !!b.target && errors.has(b.target.$refText);
   });
-}
-
-/** Whether a result is a union a handler cannot carry.  A handler's inline
- *  union result is one success variant plus its expected failures: with no
- *  `error` variant the union is not a failure, and with several success
- *  variants the Phoenix backend's `{:ok, value}` cannot tell them apart in the
- *  handler's `match`. */
-function isUnservedUnion(result: TypeRef | undefined, errors: ReadonlySet<string>): boolean {
-  if (result === undefined || result.alternatives.length === 0) return false;
-  if (!carriesError(result, errors)) return true;
-  const failures = [result, ...result.alternatives].filter((v: TypeRef | TypeAtom) => {
-    const b = v.base as { $type: string; target?: { $refText: string } };
-    return b.$type === "NamedType" && !!b.target && errors.has(b.target.$refText);
-  });
-  return result.alternatives.length + 1 - failures.length > 1;
 }
 
 /** The router slot a method + path occupies: every path parameter collapses to

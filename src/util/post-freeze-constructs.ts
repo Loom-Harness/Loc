@@ -47,6 +47,11 @@ export type PostFreezeConstruct =
    *  result: the wrapper rolls a declared error back and answers it at its
    *  status (the call step's `declaredErrors`, `src/ir/plan/handler-hatch.ts`). */
   | "result:declaredError@externHandler"
+  /** A command or query handler answering an inline union with more than one
+   *  non-`error` variant (`int or string`, `int or Unsettled or string`): the
+   *  tagged `type` wire tells the variants apart, which the frozen backends'
+   *  handler results do not carry. */
+  | "result:multiSuccess@handler"
   /** One deployable writing the audit (or provenance) history of contexts in
    *  more than one schema: each context keeps its own history table in its
    *  own schema (`src/ir/plan/history-tables.ts`), and a frozen backend maps
@@ -133,6 +138,7 @@ export const POST_FREEZE_CONSTRUCTS: readonly PostFreezeConstruct[] = [
   "aggregate:builtin@context",
   "gate:requires@extern",
   "result:declaredError@externHandler",
+  "result:multiSuccess@handler",
   "history:multiSchema@deployable",
   "read:afterDelete@workflow",
   "read:eventStream@queryHandler",
