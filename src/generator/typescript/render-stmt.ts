@@ -60,6 +60,9 @@ export interface TraceCtx {
    *  invariants asserted over the mutated state, then it is returned — so a
    *  returning operation refuses a state a void one refuses. */
   assertBeforeReturn?: string;
+  /** The operation's declared return type, annotating the pre-assert temp so a
+   *  tagged union arm keeps its literal `type`. */
+  assertReturnType?: string;
 }
 
 const NO_TRACE: TraceCtx = { emitTrace: false, aggregate: "", op: "" };
@@ -324,7 +327,7 @@ function tsStmtTarget(
       const v = rx(s.value);
       const ret = (value: string): string =>
         traceCtx.assertBeforeReturn
-          ? `${INDENT}{ const __ret = ${value}; ${traceCtx.assertBeforeReturn}; return __ret; }`
+          ? `${INDENT}{ const __ret: ${traceCtx.assertReturnType ?? "unknown"} = ${value}; ${traceCtx.assertBeforeReturn}; return __ret; }`
           : `${INDENT}return ${value};`;
       if (!s.variantTag) return ret(v);
       const tag = JSON.stringify(s.variantTag);

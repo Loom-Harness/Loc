@@ -734,6 +734,7 @@ function renderEntity(
             assertBeforeReturn: emitTrace
               ? `this.${assertName}("${op.name}")`
               : `this.${assertName}()`,
+            assertReturnType: retType,
           }
         : {}),
       ...(selfArm?.shape === "record" ? { selfWireFields: selfArm.fields.map((f) => f.name) } : {}),
