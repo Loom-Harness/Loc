@@ -470,7 +470,9 @@ function mikroPropertyLine(c: MikroColumn): string {
   if (c.formula !== undefined) {
     return `    ${c.prop}: { type: "${c.mikroType}", formula: (cols) => \`${c.formula}\`${c.nullable ? ", nullable: true" : ""} },`;
   }
-  const parts = [c.array ? `type: new ArrayType(${mikroArrayToJs(c.mikroType)})` : `type: "${c.mikroType}"`];
+  const parts = [
+    c.array ? `type: new ArrayType(${mikroArrayToJs(c.mikroType)})` : `type: "${c.mikroType}"`,
+  ];
   if (c.primary) parts.push("primary: true");
   if (c.array) {
     // `array: true` alone is inert on a SCALAR property: MikroORM wraps a

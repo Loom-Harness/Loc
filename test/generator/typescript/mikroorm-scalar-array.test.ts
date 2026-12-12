@@ -69,24 +69,16 @@ describe("scalar-collection columns round-trip on mikroorm", () => {
     // money/decimal keep their scale-preserving explicit columnType, with the
     // trailing `[]` MikroORM's own auto-append would otherwise supply — set
     // explicitly here because an explicit `columnType` suppresses it.
-    expect(entities).toContain(
-      'prices: { type: new ArrayType(), columnType: "numeric(19,4)[]" },',
-    );
-    expect(entities).toContain(
-      'rates: { type: new ArrayType(), columnType: "numeric[]" },',
-    );
+    expect(entities).toContain('prices: { type: new ArrayType(), columnType: "numeric(19,4)[]" },');
+    expect(entities).toContain('rates: { type: new ArrayType(), columnType: "numeric[]" },');
     // An explicit `ArrayType` type suppresses MikroORM's own column derivation, so
     // int/string/enum pin their native `<element column type>[]` too; a
     // numeric element converts back to a JS number the way its scalar twin does.
     expect(entities).toContain(
       'counts: { type: new ArrayType((i) => +i), columnType: "integer[]" },',
     );
-    expect(entities).toContain(
-      'labels: { type: new ArrayType(), columnType: "text[]" },',
-    );
-    expect(entities).toContain(
-      'kinds: { type: new ArrayType(), columnType: "text[]" },',
-    );
+    expect(entities).toContain('labels: { type: new ArrayType(), columnType: "text[]" },');
+    expect(entities).toContain('kinds: { type: new ArrayType(), columnType: "text[]" },');
     // String-tier ABSENCE (no booted tier type-checks an EntitySchema): a
     // `customType` key is not part of `EntitySchemaProperty`, so tsc rejects it.
     expect(entities).not.toContain("customType");
