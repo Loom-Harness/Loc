@@ -98,13 +98,12 @@ import {
 } from "./mermaid.js";
 import {
   chainMigrations,
-  headSnapshots,
   type MigrationChain,
   MigrationDriftError,
   MigrationMoveCycleError,
   unrecordedMigrations,
 } from "./migration-chain.js";
-import { migrationIntents } from "./migration-diff.js";
+import { migrationIntents, pendingMigrations, removedContextHosts } from "./migration-diff.js";
 import { buildMigrations, type MigrationWarning } from "./migrations-builder.js";
 import { renderSystemOpenApi } from "./openapi.js";
 import { renderSystemReadme, SYSTEM_README_PATH } from "./readme.js";
@@ -753,7 +752,7 @@ function emitDeployable(
   out.copyFrom(files, `${sub}/`);
 }
 
-export { pendingMigrations } from "./migration-diff.js";
+export { pendingMigrations };
 
 /** The migrations every backend renders for `sys`.  With a committed chain:
  *  every chain, after checking the model has not moved past their heads.
@@ -779,16 +778,22 @@ function systemMigrations(
   // Drift is a fact about the model, not a decision: whether a drop is allowed
   // was settled when the generation was recorded, so the check diffs as if it
   // were and only asks whether anything is left to record.
-  const drift = buildMigrations(sys, headSnapshots(chain), {
-    ...migrationIntents(loom),
-    allowDestructive: true,
-  });
+  const drift = pendingMigrations(loom, chain, { allowDestructive: true });
   const drifted = drift.filter((d) => d.steps.length > 0).map((d) => `${d.chain} ${d.module}`);
   if (drifted.length > 0 && options.unrecordedChanges !== "render-chain") {
     throw new MigrationDriftError(drifted);
   }
   const owned = new Set(migrationChains(sys).map((c) => chainKey(c.kind, c.name)));
-  return chainMigrations(chain).filter((m) => owned.has(chainKey(m.chain, m.module)));
+  // A removed context's chain keeps rendering — its create and its closing
+  // drop — on the host its newest entry names.
+  const removed = removedContextHosts(loom.systems, chain);
+  const hostedHere = new Set(sys.deployables.map((d) => d.name));
+  return chainMigrations(chain).flatMap((m) => {
+    const key = chainKey(m.chain, m.module);
+    if (owned.has(key)) return [m];
+    const host = removed.get(key);
+    return host !== undefined && hostedHere.has(host) ? [{ ...m, host }] : [];
+  });
 }
 
 /** Filter system-level migrations to the chains this deployable hosts — its
@@ -799,12 +804,16 @@ function migrationsForDeployable(
   all: MigrationsIR[],
   sys: EnrichedSystemIR,
 ): MigrationsIR[] {
+  const live = migrationChains(sys);
   const hosted = new Set(
-    migrationChains(sys)
-      .filter((c) => c.host === d.name)
-      .map((c) => chainKey(c.kind, c.name)),
+    live.filter((c) => c.host === d.name).map((c) => chainKey(c.kind, c.name)),
   );
-  return all.filter((m) => hosted.has(chainKey(m.chain, m.module)));
+  const liveKeys = new Set(live.map((c) => chainKey(c.kind, c.name)));
+  return all.filter((m) => {
+    const key = chainKey(m.chain, m.module);
+    // A removed context's chain has no unit; it carries its rendering host.
+    return hosted.has(key) || (!liveKeys.has(key) && m.host === d.name);
+  });
 }
 
 /** A docker-compose-safe slug: lowercase, no characters outside the

@@ -1,0 +1,51 @@
+// A returning operation asserts the aggregate's invariants over the state it
+// leaves, exactly as a void one does: `shrinkAndRead` breaks `qty >= 0` and
+// answers 422 with the row untouched, instead of committing `qty = -3`.
+system ReturningOpInvariants {
+  subdomain Stock {
+    context Counters {
+      aggregate Counter with crudish {
+        qty: int
+        invariant qty >= 0
+
+        operation shrink(by: int) {
+          qty := qty - by
+        }
+
+        operation shrinkAndRead(by: int): int {
+          qty := qty - by
+          return qty
+        }
+      }
+
+      repository Counters for Counter { }
+    }
+  }
+
+  api StockApi from Stock
+
+  storage primary { type: postgres }
+  resource countersState { for: Counters, kind: state, use: primary }
+  deployable d {
+    platform: __PLATFORM__
+    contexts: [Counters]
+    dataSources: [countersState]
+    serves: StockApi
+    port: 4000
+  }
+
+  test e2e "a returning operation refuses a state that breaks an invariant" against d {
+    let c = api.counters.create({ qty: 5 })
+    api.counters.shrink(c, { by: 1 })
+    expect(api.counters.shrinkAndRead(c, { by: 1 })).toBe(3)
+    expect(api.counters.shrink(c, { by: 10 })).toThrow(422)
+    expect(api.counters.shrinkAndRead(c, { by: 10 })).toThrow(422)
+    expect(api.counters.getById(c).qty).toBe(3)
+
+    // The rest of the crudish surface, so every derived route has a caller.
+    expect(api.counters.all().total).toBe(1)
+    api.counters.update(c, { qty: 2 })
+    api.counters.destroy(c)
+    expect(api.counters.getById(c)).toThrow(404)
+  }
+}

@@ -80,6 +80,9 @@ export interface ChainEntry {
   /** PascalCase migration name — `Initial` for the chain's first entry. */
   name: string;
   storageName: string;
+  /** The deployable that rendered the chain when this entry was recorded
+   *  (context chains).  The host a removed context's drop is rendered by. */
+  host?: string;
   /** Present when `migrate add --allow-destructive` let a destructive step
    *  into this generation. */
   allowDestructive?: true;
@@ -161,6 +164,7 @@ export function serializeEntry(e: ChainEntry): string {
     module: e.module,
     name: e.name,
     storageName: e.storageName,
+    ...(e.host ? { host: e.host } : {}),
     ...(e.allowDestructive ? { allowDestructive: true as const } : {}),
     steps: e.steps,
     schema: canonicalSnapshot(e.schema),
@@ -457,6 +461,7 @@ export function chainMigrations(chain: MigrationChain): MigrationsIR[] {
       chain: e.chain,
       module: e.module,
       storageName: e.storageName,
+      ...(e.host ? { host: e.host } : {}),
       baseline,
       next: e.schema,
       steps: e.steps,
@@ -526,6 +531,7 @@ export function recordGeneration(
       module: d.module,
       name,
       storageName: d.storageName,
+      ...(d.host ? { host: d.host } : {}),
       ...(opts.allowDestructive ? { allowDestructive: true as const } : {}),
       steps: d.steps,
       schema: d.next,

@@ -6,10 +6,6 @@
 //                                     `precondition`, a derived, a page …);
 //                                     `#projection` for a projection `where`,
 //                                     which has its own renderers
-//   #guarded-call                     an in-app body (a command handler, a
-//                                     workflow step) calls an operation whose
-//                                     gate reads a repository: only the
-//                                     operation's own handler can evaluate it
 //   loom.exists-cross-context         the quantified aggregate is not declared in
 //                                     the enclosing context (an EXISTS reads the
 //                                     same database as the row it filters)
@@ -114,20 +110,23 @@ export function validateExistsQuantifiers(loom: EnrichedLoomModel, diags: LoomDi
   // 2. The quantified aggregate, against the context and the filtered row.
   for (const ctx of allContexts(loom)) {
     checkContext(ctx, diags);
-    checkGuardedCalls(ctx, diags);
   }
 }
 
-/** An operation whose `requires` or `when` holds an in-app `exists` is gated
- *  by its HTTP handler, which reads the quantified repository; the aggregate
- *  method itself has no repository, so a call from another body would run the
- *  operation ungated. */
-function checkGuardedCalls(ctx: BoundedContextIR, diags: LoomDiagnostic[]): void {
+/** Every operation call, in a command handler or a workflow body, whose
+ *  operation's `requires` or `when` holds an in-app `exists`.  The node's body
+ *  renderer evaluates the gate at the call, through the quantified aggregate's
+ *  repository; a frozen target's does not, so `call:guardedOp@body` refuses the
+ *  call there. */
+export function guardedOpCalls(
+  ctx: BoundedContextIR,
+): { readonly owner: string; readonly call: string }[] {
   const guarded = new Set<string>();
   for (const agg of ctx.aggregates)
     for (const op of agg.operations)
       if (inAppExists(op).some((x) => x.read)) guarded.add(`${agg.name}.${op.name}`);
-  if (guarded.size === 0) return;
+  const out: { owner: string; call: string }[] = [];
+  if (guarded.size === 0) return out;
   const bodies: [string, readonly WorkflowStmtIR[]][] = [
     ...(ctx.commandHandlers ?? []).map((h): [string, WorkflowStmtIR[]] => [h.name, h.statements]),
     ...(ctx.workflows ?? []).flatMap((wf): [string, WorkflowStmtIR[]][] => [
@@ -140,19 +139,11 @@ function checkGuardedCalls(ctx: BoundedContextIR, diags: LoomDiagnostic[]): void
     for (const top of statements) {
       walkWorkflowStmtsDeep(top, (s) => {
         if (s.kind !== "op-call" || !guarded.has(`${s.aggName}.${s.op}`)) return;
-        const source = `${ctx.name}/${owner}`;
-        diags.push({
-          severity: "error",
-          code: "loom.exists-outside-query",
-          message: diagMessage("loom.exists-outside-query#guarded-call", {
-            op: `${s.aggName}.${s.op}`,
-            source,
-          }),
-          source,
-        });
+        out.push({ owner: `${ctx.name}/${owner}`, call: `${s.aggName}.${s.op}` });
       });
     }
   }
+  return out;
 }
 
 function checkContext(ctx: BoundedContextIR, diags: LoomDiagnostic[]): void {

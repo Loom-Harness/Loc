@@ -55,6 +55,14 @@ export interface TraceCtx {
    *  arm from these getters: spreading the instance would copy its private
    *  backing fields, not the wire fields the arm's type declares. */
   selfWireFields?: readonly string[];
+  /** The invariant-assert call (`this._assertInvariants()`) a RETURNING aggregate
+   *  operation runs before each `return`: the value is computed first, the
+   *  invariants asserted over the mutated state, then it is returned — so a
+   *  returning operation refuses a state a void one refuses. */
+  assertBeforeReturn?: string;
+  /** The operation's declared return type, annotating the pre-assert temp so a
+   *  tagged union arm keeps its literal `type`. */
+  assertReturnType?: string;
 }
 
 const NO_TRACE: TraceCtx = { emitTrace: false, aggregate: "", op: "" };
@@ -317,7 +325,11 @@ function tsStmtTarget(
       // `value`, `none` is the bare unit.  An untagged return (no union) prints
       // the value verbatim.
       const v = rx(s.value);
-      if (!s.variantTag) return `${INDENT}return ${v};`;
+      const ret = (value: string): string =>
+        traceCtx.assertBeforeReturn
+          ? `${INDENT}{ const __ret: ${traceCtx.assertReturnType ?? "unknown"} = ${value}; ${traceCtx.assertBeforeReturn}; return __ret; }`
+          : `${INDENT}return ${value};`;
+      if (!s.variantTag) return ret(v);
       const tag = JSON.stringify(s.variantTag);
       const self = s.value.kind === "this" ? traceCtx.selfWireFields : undefined;
       const tagged =
@@ -328,7 +340,7 @@ function tsStmtTarget(
             : self
               ? `{ type: ${tag}${self.map((f) => `, ${f}: this.${escapeTargetFieldMember("ts", f)}`).join("")} }`
               : `{ type: ${tag}, ...(${v}) }`;
-      return `${INDENT}return ${tagged};`;
+      return ret(tagged);
     },
   };
 }

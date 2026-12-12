@@ -72,6 +72,11 @@ export interface TsRenderContext {
    *  binding name to the text it renders as.  In TS a binding is an alias of
    *  the scrutinee, so this maps e.g. `o` → `outcome`. */
   matchBindings?: ReadonlyMap<string, string>;
+  /** The handle an in-app `exists` read constructs the quantified repository
+   *  over: `db` by default, the open transaction's handle (`tx`) inside a body
+   *  that already holds one — a read through the outer pool would wait on the
+   *  transaction's own connection. */
+  existsHandle?: string;
   /** Read-port handle expressions to PREPEND to a `domain-service` call's
    *  arguments (domain-services.md rev. 4 — the `reading` tier).  A
    *  `reading` service operation takes one read-port parameter per repository
@@ -224,8 +229,8 @@ const TS_TARGET: LiveExprTarget<TsRenderContext> = {
   // An in-app `exists`: the gate's handler holds `db` + `events` (the router's
   // transactional signature), so the quantified aggregate's repository is
   // constructed in place, as a workflow does.
-  existsRead: (e, args) =>
-    `((await new ${importRef(tsNamed(`${repositoryModule(e.aggregate)}`, `${e.aggregate}Repository`))}(db, events).${e.read.find}(${args.join(", ")})) !== null)`,
+  existsRead: (e, args, ctx) =>
+    `((await new ${importRef(tsNamed(`${repositoryModule(e.aggregate)}`, `${e.aggregate}Repository`))}(${ctx.existsHandle ?? "db"}, events).${e.read.find}(${args.join(", ")})) !== null)`,
 };
 
 export function renderTsExpr(e: ExprIR, ctx: TsRenderContext = DEFAULT): string {

@@ -325,10 +325,11 @@ export function scaffoldNameTakenMessages(
 
 /** The targets of one served aggregate a handler can carry: an operation a
  *  handler cannot answer has no handler, and the derived operation route keeps
- *  serving it (one whose gate reads a repository, which only the operation's
- *  own route evaluates). */
+ *  serving it (none today: an operation whose gate reads a repository through
+ *  `exists` is carried, the handler's call evaluates the gate
+ *  (`guardedOpCalls`), and any inline union is answered). */
 function selectedTargets(_ctx: BoundedContext, agg: Aggregate, repo: Repository): HandlerTarget[] {
-  return targetsOf(agg, repo).filter((t) => !(t.kind === "operation" && gatesReadRepository(t.op)));
+  return targetsOf(agg, repo);
 }
 
 /** The served aggregates whose every row a `List<Aggs>` query handler pages
@@ -370,8 +371,7 @@ export const CAN_RESULT = "CanResult";
  *  twin of the IR's `isPermissionQueryOp`).  An op whose gate reads a param has
  *  no answer before its arguments exist, so its button stays enabled and the
  *  submit answers 403/409.  An op whose gate holds an `exists` is left to the
- *  derived `can_<op>` probe: a handler body cannot call it
- *  (`loom.exists-outside-query`). */
+ *  derived `can_<op>` probe: a permission query answers from the row alone. */
 export function permissionQueryTargets(
   ctx: BoundedContext,
 ): readonly { readonly agg: Aggregate; readonly repo: Repository; readonly op: Operation }[] {

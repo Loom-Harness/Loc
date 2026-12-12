@@ -47,8 +47,11 @@ import {
   type BoundedContext,
   isBoundedContext,
   isEnumDecl,
+  isLValue,
   isNameRef,
+  type LValue,
   type Model,
+  type NameRef,
 } from "../generated/ast.js";
 import { stdFunctions } from "../stdlib.js";
 import { modelContents } from "./model-contents.js";
@@ -232,14 +235,23 @@ export function checkUnknownNameRefs(
 
   const universe = buildNameUniverse(model, services);
   for (const node of modelContents(model)) {
-    if (!isNameRef(node)) continue;
-    const name = node.name;
+    // The head of a member-call STATEMENT (`nope.foo()`) is a bare name like
+    // any other: it is an `LValue`, not a `NameRef`, so it needs its own arm.
+    // The assignment form is `loom.unresolved-lvalue-head`'s.
+    const stmtHead =
+      isLValue(node) &&
+      node.call &&
+      node.tail.length > 0 &&
+      !node.thisRef &&
+      node.$container?.$type === "AssignOrCallStmt";
+    if (!stmtHead && !isNameRef(node)) continue;
+    const name = stmtHead ? (node as LValue).head : (node as NameRef).name;
     if (universe.has(name)) continue;
     if (!inCheckedZone(node)) continue;
     const hint = suggest(name, node);
     accept("error", diagMessage("loom.unknown-name", { hint, name }), {
       node,
-      property: "name",
+      property: stmtHead ? "head" : "name",
       code: "loom.unknown-name",
       // The did-you-mean candidate travels as STRUCTURED data, not only inside
       // the prose: `DiagnosticInfo.data` is copied verbatim onto the LSP

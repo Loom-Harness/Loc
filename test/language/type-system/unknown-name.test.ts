@@ -28,6 +28,20 @@ const unknownName = (e: string[]) => e.filter((s) => /Unknown name/.test(s));
 
 describe("loom.unknown-name — unresolved bare identifier", () => {
   // --- negative: a typo'd head is flagged in every expression position ---
+  it("flags an unknown head of a member-call statement, not as an internal error", async () => {
+    const e = await errs(`aggregate Order { total: int
+      operation a() { nope.foo() }
+      operation b() { Nope.foo() } }`);
+    expect(unknownName(e), e.join("\n")).toHaveLength(2);
+    expect(e.join("\n")).not.toMatch(/ill-formed/);
+  });
+
+  it("accepts a domain-service head and a param head in a member-call statement", async () => {
+    const e = await errs(`aggregate Order { total: int
+      operation a(o: Order) { o.b() }
+      operation b() { total := 1 } }`);
+    expect(unknownName(e), e.join("\n")).toHaveLength(0);
+  });
 
   it("flags a typo'd head on the RHS of `:=`", async () => {
     const e = await errs(`aggregate Order { total: int

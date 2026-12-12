@@ -73,7 +73,7 @@ export function bindAccess(
   renderArg: (e: ExprIR) => string,
   opts: BindOptions = {},
 ): DataBinding {
-  const bound = ctx.target.bindDataAccess(access, renderArg, ctx);
+  const bound = ctx.target.bindDataAccess(moneyTypedArgs(access, ctx), renderArg, ctx);
   const binding =
     opts.bindingArgs !== undefined
       ? { ...bound, argsRendered: opts.bindingArgs }
@@ -82,6 +82,23 @@ export function bindAccess(
         : shapeFindArgs(access, bound, ctx);
   recordBinding(binding, ctx);
   return binding;
+}
+
+/** A bare numeric literal passed for a `money` find parameter is a money
+ *  literal: the client's query schema takes a decimal.js `Decimal` there, and
+ *  the page body spells the argument `100000`, not `money("100000")`. */
+function moneyTypedArgs(access: DataAccess, ctx: WalkContext): DataAccess {
+  if (access.kind !== "aggregate" || access.args.length === 0) return access;
+  const find = ctx.model.find(access.aggregateName, access.operation);
+  if (!find) return access;
+  const args = access.args.map((a, i): ExprIR => {
+    const t = find.params[i]?.type;
+    const money = t?.kind === "primitive" && t.name === "money";
+    return money && a.kind === "literal" && (a.lit === "int" || a.lit === "decimal")
+      ? { kind: "literal", lit: "money", value: a.value }
+      : a;
+  });
+  return { ...access, args };
 }
 
 /** The expression a body writes where it reads `access` through `binding`. */

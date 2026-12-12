@@ -280,6 +280,37 @@ describe("api binding + walker hook injection", () => {
     );
   });
 
+  it("criterion read: a numeric literal for a money parameter is a Decimal (the client schema takes one)", async () => {
+    // Spelling tier: the literal's TYPE at the call site is what a compile of
+    // the page would catch, and no compiled page reaches this arm.
+    const files = await buildAndGenerate(`
+      system S {
+        subdomain Sales {
+          context Orders with scaffoldPaged(of: Over) {
+            aggregate Customer { name: string  spend: money }
+            repository Customers for Customer
+            criterion Over(amount: money) of Customer = this.spend >= amount
+          }
+        }
+        api SalesApi with scaffoldPagedApi(of: Over) from Sales
+        ui WebApp {
+          api Sales: SalesApi
+          page Big {
+            route: "/big"
+            body: Text { Customer.findAllByOver(100000).isLoading }
+          }
+        }
+        storage loomDb { type: postgres }
+        resource ordersState { for: Orders, kind: state, use: loomDb }
+        deployable api { platform: node, contexts: [Orders], dataSources: [ordersState], serves: SalesApi, port: 3000 }
+        deployable web { platform: web design: mantine, targets: api, ui: WebApp { Sales: api }, port: 3001 }
+      }
+    `);
+    const content = files.get("web/src/pages/big.tsx")!;
+    expect(content).toContain('useFindAllByOverCustomer({ amount: new Decimal("100000")');
+    expect(content).toContain('import Decimal from "decimal.js"');
+  });
+
   it("UI without api parameters: existing behaviour unchanged (no hook injection)", async () => {
     const files = await buildAndGenerate(`
       system S {

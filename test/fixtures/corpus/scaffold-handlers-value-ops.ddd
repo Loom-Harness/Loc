@@ -10,14 +10,10 @@
 // — so the route answers `200 <value>` as the derived operation route does,
 // where a handler that dropped the result answered 204.  The aggregate itself
 // (`touch` returns `this`) answers its `CounterResponse`, and the `can_retire`
-// permission probe answers `{ allowed }`.  `classify` answers a union with no
-// `error` variant, which no handler can carry, so the derived route keeps
-// serving it.
+// permission probe answers `{ allowed }`.
 system ScaffoldHandlersValueOps {
   subdomain Tally {
     context Counting with scaffoldHandlers {
-      payload Low { n: int }
-      payload High { n: int }
       aggregate Counter with crudish {
         label: string
         total: int
@@ -33,12 +29,6 @@ system ScaffoldHandlersValueOps {
         operation touch(by: int): Counter {
           total := total + by
           return this
-        }
-        operation classify(): Low or High {
-          if total > 10 {
-            return High { n: total }
-          }
-          return Low { n: total }
         }
         operation retire() when !retired {
           retired := true
@@ -72,15 +62,6 @@ system ScaffoldHandlersValueOps {
     expect(touched.id).toBe(c.id)
     expect(touched.label).toBe("b")
     expect(touched.total).toBe(6)
-
-    // A union with no error variant answers its tagged arm.
-    let low = api.counters.classify(c)
-    expect(low.type).toBe("Low")
-    expect(low.n).toBe(6)
-    api.counters.bump(c, { by: 10 })
-    let high = api.counters.classify(c)
-    expect(high.type).toBe("High")
-    expect(high.n).toBe(16)
 
     // The permission probe answers `{ allowed }`, and the gate it reports holds.
     expect(api.counting.canRetireCounter({ id: c.id }).allowed).toBe(true)

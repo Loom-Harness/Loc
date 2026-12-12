@@ -1,4 +1,4 @@
-import { chainKey } from "../ir/plan/migration-chains.js";
+import { chainKey, migrationChains } from "../ir/plan/migration-chains.js";
 import type { EnrichedLoomModel } from "../ir/types/loom-ir.js";
 import type { SchemaSnapshot } from "../ir/types/migrations-ir.js";
 import {
@@ -6,12 +6,16 @@ import {
   entryChainKey,
   headSnapshots,
   type MigrationChain,
+  MigrationChainError,
   recordGeneration,
 } from "./migration-chain.js";
 import {
+  applyDestructivePolicy,
   buildMigrations,
+  describeMigration,
+  diffSchema,
   type MigrationDelta,
-  type MigrationDestructiveError,
+  MigrationDestructiveError,
   type MigrationShapeChangeError,
   type MigrationWarning,
 } from "./migrations-builder.js";
@@ -59,14 +63,116 @@ export function pendingMigrations(
     destructiveRefusals?: (MigrationDestructiveError | MigrationShapeChangeError)[];
   } = {},
 ): MigrationDelta[] {
-  return loom.systems.flatMap((sys) =>
-    buildMigrations(sys, headSnapshots(chain), {
-      ...migrationIntents(loom),
-      allowDestructive: options.allowDestructive,
-      warnings: options.warnings,
-      destructiveRefusals: options.destructiveRefusals,
-    }),
+  return [
+    ...loom.systems.flatMap((sys) =>
+      buildMigrations(sys, headSnapshots(chain), {
+        ...migrationIntents(loom),
+        allowDestructive: options.allowDestructive,
+        warnings: options.warnings,
+        destructiveRefusals: options.destructiveRefusals,
+      }),
+    ),
+    ...removedContextDeltas(loom.systems, chain, options),
+  ];
+}
+
+/** The generation that drops every table of a removed context's chain, judged
+ *  by the destructive gate like any table drop. */
+function dropChainDelta(
+  module: string,
+  storageName: string,
+  host: string | undefined,
+  schema: SchemaSnapshot,
+  options: {
+    allowDestructive?: boolean;
+    warnings?: MigrationWarning[];
+    destructiveRefusals?: (MigrationDestructiveError | MigrationShapeChangeError)[];
+  },
+): MigrationDelta {
+  const next: SchemaSnapshot = { ...schema, tables: [] };
+  const raw = diffSchema(schema, next);
+  const gate = (allow: boolean, warnings: MigrationWarning[] | undefined) =>
+    applyDestructivePolicy(raw, schema, { allowDestructive: allow, module, warnings });
+  let steps: MigrationDelta["steps"];
+  try {
+    steps = gate(options.allowDestructive ?? false, options.warnings);
+  } catch (err) {
+    if (!(err instanceof MigrationDestructiveError) || !options.destructiveRefusals) throw err;
+    options.destructiveRefusals.push(err);
+    steps = gate(true, undefined);
+  }
+  return {
+    chain: "context",
+    module,
+    storageName,
+    ...(host !== undefined ? { host } : {}),
+    baseline: schema,
+    next,
+    steps,
+    name: describeMigration(steps),
+  };
+}
+
+/** The chain heads of context chains whose context no system declares any
+ *  more, keyed by `chainKey`.  The chain stays in `migrations/` — an applied
+ *  database still holds its history — and closes once a drop of every table is
+ *  recorded. */
+function removedContextHeads(
+  systems: readonly Pick<EnrichedSystemIR, "subdomains" | "deployables">[],
+  chain: MigrationChain,
+): Map<string, ChainEntry> {
+  const live = new Set(
+    systems.flatMap((sys) => migrationChains(sys).map((u) => chainKey(u.kind, u.name))),
   );
+  const heads = new Map<string, ChainEntry>();
+  for (const e of chain.entries) heads.set(entryChainKey(e), e);
+  for (const [key, head] of heads) if (head.chain !== "context" || live.has(key)) heads.delete(key);
+  return heads;
+}
+
+/** The deployable that renders each removed context's chain: the host its
+ *  newest entry names.  What `generate` hands the chain's entries to. */
+export function removedContextHosts(
+  systems: readonly Pick<EnrichedSystemIR, "subdomains" | "deployables">[],
+  chain: MigrationChain,
+): Map<string, string> {
+  const hostOf = new Map<string, string>();
+  for (const [key, head] of removedContextHeads(systems, chain)) {
+    if (head.host) hostOf.set(key, head.host);
+  }
+  return hostOf;
+}
+
+/** The generations that drop every table of a context the model no longer
+ *  declares, one per removed chain whose head still holds tables.  The same
+ *  destructive gate as a table drop (`loom.migration-destructive`) judges
+ *  them; recorded with `--allow-destructive`, they leave the chain's head
+ *  empty and the chain closed.  The host that renders the drop is the one the
+ *  chain's entries recorded; a chain recorded before entries named a host is
+ *  rendered by the system's only database host, or refused when that is not
+ *  one deployable. */
+function removedContextDeltas(
+  systems: readonly EnrichedSystemIR[],
+  chain: MigrationChain,
+  options: {
+    allowDestructive?: boolean;
+    warnings?: MigrationWarning[];
+    destructiveRefusals?: (MigrationDestructiveError | MigrationShapeChangeError)[];
+  },
+): MigrationDelta[] {
+  const hosts = [...new Set(systems.flatMap((sys) => migrationChains(sys).map((u) => u.host)))];
+  const out: MigrationDelta[] = [];
+  for (const [, head] of removedContextHeads(systems, chain)) {
+    if (head.schema.tables.length === 0) continue;
+    const host = head.host ?? (hosts.length === 1 ? hosts[0] : undefined);
+    if (host === undefined) {
+      throw new MigrationChainError(
+        `context ${head.module} is no longer in the model, and its migrations do not say which deployable renders them. Restore the context, or record its drop from a model with one database deployable.`,
+      );
+    }
+    out.push(dropChainDelta(head.module, head.storageName, host, head.schema, options));
+  }
+  return out;
 }
 
 /** Record `loom`'s schema changes since `chain`'s head as its next entries —
@@ -193,10 +299,28 @@ export function evolveSystem(
   // refuses lands in `refusals` and is derived as under `--allow-destructive`,
   // so the caller still sees the steps the change implies.
   const refusals: (MigrationDestructiveError | MigrationShapeChangeError)[] = [];
-  const deltas = buildMigrations(curSys, store, {
-    ...migrationIntents(loom),
-    destructiveRefusals: refusals,
-  });
+  const live = new Set(
+    loom.systems.flatMap((sys) => migrationChains(sys).map((u) => chainKey(u.kind, u.name))),
+  );
+  const deltas = [
+    ...buildMigrations(curSys, store, {
+      ...migrationIntents(loom),
+      destructiveRefusals: refusals,
+    }),
+    // A context the model no longer declares: its tables drop, gated.
+    ...(store.keys?.() ?? [])
+      .filter((key) => key.startsWith("context:") && !live.has(key))
+      .flatMap((key) => {
+        const schema = store.read(key);
+        return schema && schema.tables.length > 0
+          ? [
+              dropChainDelta(key.slice("context:".length), "", undefined, schema, {
+                destructiveRefusals: refusals,
+              }),
+            ]
+          : [];
+      }),
+  ];
   const destructive = new Map<string, string>();
   for (const r of refusals) {
     const prior = destructive.get(r.module);

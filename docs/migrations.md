@@ -112,6 +112,18 @@ once, when the generation is recorded, and the chain entry records it
 (`"allowDestructive": true`); `generate system` replays the chain and takes no
 such flag.
 
+- **A removed context.** A context whose chain is recorded but which the model no
+  longer declares derives a `dropTable` for each table its chain's head holds, and
+  the same gate refuses it: `ddd diff` classes it breaking-for-data, `ddd migrate
+  add` aborts with `loom.migration-destructive`, and `generate system` refuses with
+  the unrecorded-change error. `ddd migrate add <name> <file.ddd> --allow-destructive`
+  records the drop as the chain's next entry, which leaves its head empty and closes
+  the chain. The chain stays under `migrations/contexts/<Context>/` and keeps
+  rendering — its create and its closing drop — on the deployable its newest entry
+  names (`host`), so an applied database replays the drop and a fresh one replays both.
+  A chain recorded before entries named a host is rendered by the system's one database
+  host, and refused when there is more than one.
+
 - **Explicit rename intent (M-T2.1).** A top-level `migration "<name>" { Agg.old
   -> new }` block declares a rename directly, so the diff emits a
   `renameColumn` (plus an `alterColumnType`/`alterColumnNullable` when the column

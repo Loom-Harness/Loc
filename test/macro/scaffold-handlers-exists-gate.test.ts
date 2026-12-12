@@ -1,6 +1,6 @@
 // `scaffoldHandlers` over an operation gated by a repository-reading `exists`:
 // no `can<Op><Agg>` permission-query handler is minted for it, because a handler
-// body cannot call a guarded operation (`loom.exists-outside-query`).  The
+// body answers from the row alone, which an `exists` gate does not.  The
 // derived `can_<op>` probe keeps serving it.
 
 import { readFileSync } from "node:fs";

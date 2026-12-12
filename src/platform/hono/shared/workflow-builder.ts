@@ -4190,6 +4190,9 @@ export function honoWorkflowStmtTarget(
    *  (`ownCopyAggregates`), aggregate name → repository variable: a created or
    *  staged row is kept there, a staged delete forgets it. */
   ownCopyRepos: ReadonlyMap<string, string> = new Map(),
+  /** The handle a gate's in-app `exists` read constructs its repository over,
+   *  for a body that runs its gates inside an open transaction. */
+  existsHandle?: string,
 ): LiveWorkflowStmtTarget {
   // Read-port wiring (domain-services.md rev. 4): a `reading`-tier
   // domain-service call is supplied its repository handle(s) ahead of the user
@@ -4215,6 +4218,7 @@ export function honoWorkflowStmtTarget(
     const pred = renderTsExpr(g.expr, {
       thisName: receiver,
       ...(paramExpr ? { paramExpr } : {}),
+      ...(existsHandle ? { existsHandle } : {}),
     });
     const cond = present === undefined ? `!(${pred})` : `${present} !== undefined && !(${pred})`;
     return `${indent}if (${cond}) throw new ${T.ForbiddenError}(${JSON.stringify(`Forbidden: ${g.source}`)});`;
