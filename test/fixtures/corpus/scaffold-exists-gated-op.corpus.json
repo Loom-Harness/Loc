@@ -10,5 +10,15 @@
     "unattributed": [
       "api.relabeler.run (no such aggregate)"
     ]
+  },
+  "frozenRefused": [
+    "dotnet",
+    "java",
+    "python",
+    "vanilla"
+  ],
+  "authzGate": {
+    "//": "`relabel`'s `requires` is a data gate: it reads the seal table, not the caller; the fixture's `test e2e` drives its 403 and its 204.",
+    "operation POST /api/racks/{id}/relabel": "rowDataGate"
   }
 }
