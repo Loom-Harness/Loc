@@ -182,6 +182,8 @@ workflow Ship { orderId: Order id  create(orderId: Order id) { orderId := orderI
 route POST "/workflows/ship" send Ordering.StartShip
 ```
 
+A workflow whose `create` takes one declared `command` record (`create(c: FileClaim)`) is started the same way: `route POST "/workflows/claim_handling" send Claims.FileClaim`. The body is the record itself, flat: its fields, with no `c` key around them.
+
 Any other route to a record a workflow `create` catches is refused (`loom.route-send-workflow-unsupported`).
 
 An optional **binding block** after the record takes named fields from elsewhere in the request, so the record stays free of HTTP: `send Hooks.ReceiveHook { payload: raw body, signature: header "X-Signature" }`. Each named field must be on the record, and at most one takes `raw body` (`loom.route-send-binding`). Binding the raw body needs the `bytes` type, so a route that uses the block is refused for now (`loom.route-send-binding-unsupported`).

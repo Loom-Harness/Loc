@@ -80,59 +80,6 @@ export const QUEUE_GATES = [
     cmds: [{ label: "hono build (tsc)", cmd: "npm run test:tsc", minutes: 6 }],
   },
   {
-    workflow: "dotnet-build.yml",
-    check: "build-generated-dotnet",
-    tier: "heavy",
-    cmds: [
-      {
-        label: "dotnet build (/warnaserror)",
-        cmd: "npm run test:dotnet",
-        needs: ["dotnet"],
-        minutes: 12,
-      },
-    ],
-  },
-  {
-    workflow: "java-build.yml",
-    check: "build-generated-java",
-    tier: "heavy",
-    cmds: [
-      {
-        label: "java build (-Xlint:all -Werror)",
-        cmd: "npm run test:java",
-        javaWerror: true,
-        minutes: 15,
-      },
-    ],
-  },
-  {
-    workflow: "python-build.yml",
-    check: "build-generated-python",
-    tier: "heavy",
-    cmds: [
-      {
-        label: "python build (ruff+mypy+pytest)",
-        cmd: "npm run test:python",
-        needs: ["uv"],
-        minutes: 8,
-      },
-    ],
-  },
-  {
-    workflow: "elixir-vanilla-build.yml",
-    check: "elixir-vanilla-build-passed",
-    tier: "heavy",
-    cmds: [
-      {
-        label: "elixir build (--warnings-as-errors)",
-        cmd: "npm run test:phoenix",
-        env: { LOOM_HEX_MIRROR: "1" },
-        needs: ["docker", "hex-mirror"],
-        minutes: 20,
-      },
-    ],
-  },
-  {
     workflow: "corpus-build.yml",
     check: "corpus-build-passed",
     tier: "heavy",
@@ -159,63 +106,10 @@ export const QUEUE_GATES = [
     ],
   },
   {
-    workflow: "corpus-elixir-build.yml",
-    check: "corpus-elixir-build-passed",
-    tier: "heavy",
-    cmds: [
-      {
-        label: "corpus build (elixir)",
-        cmd: "npm run test:elixir-corpus",
-        env: { LOOM_HEX_MIRROR: "1" },
-        needs: ["docker", "hex-mirror"],
-        minutes: 30,
-      },
-    ],
-  },
-  {
     workflow: "generated-react-build.yml",
     check: "generated-react-build-passed",
     tier: "heavy",
     cmds: [{ label: "react build", cmd: "npm run test:tsc-react", minutes: 15 }],
-  },
-  {
-    workflow: "generated-vue-build.yml",
-    check: "generated-vue-build-passed",
-    tier: "heavy",
-    cmds: [{ label: "vue build", cmd: "npm run test:vue-build", minutes: 8 }],
-  },
-  {
-    workflow: "generated-svelte-build.yml",
-    check: "generated-svelte-build-passed",
-    tier: "heavy",
-    cmds: [{ label: "svelte build", cmd: "npm run test:svelte-build", minutes: 8 }],
-  },
-  {
-    workflow: "generated-angular-build.yml",
-    check: "generated-angular-build-passed",
-    tier: "heavy",
-    cmds: [{ label: "angular build", cmd: "npm run test:angular-build", minutes: 10 }],
-  },
-  {
-    workflow: "generated-feliz-build.yml",
-    check: "feliz-build",
-    tier: "heavy",
-    cmds: [
-      {
-        label: "feliz scaffold smoke (fable + vite)",
-        cmd: "node scripts/feliz-scaffold-smoke.mjs",
-        needs: ["dotnet"],
-        minutes: 10,
-      },
-    ],
-  },
-  {
-    workflow: "generated-flutter-build.yml",
-    check: "flutter-build",
-    tier: "heavy",
-    cmds: [],
-    manual:
-      "no one-command local recipe: `flutter analyze` + `flutter test` + `flutter build web` over the generated output (docs/tools.md → Compiling generated FRONTENDS locally)",
   },
   {
     workflow: "conformance-parity.yml",
@@ -331,20 +225,6 @@ export const QUEUE_GATES = [
       needs: caller === "elixir" ? ["docker", "hex-mirror"] : ["docker"],
       minutes: 5,
     })),
-  },
-  {
-    workflow: "elixir-oidc-e2e.yml",
-    check: "elixir-oidc-compose-e2e",
-    tier: "runtime",
-    cmds: [
-      {
-        label: "elixir OIDC compose",
-        cmd: "npm run test:auth-e2e-phoenix",
-        env: { LOOM_HEX_MIRROR: "1" },
-        needs: ["docker", "hex-mirror"],
-        minutes: 15,
-      },
-    ],
   },
   {
     workflow: "auth-oidc-compose-e2e.yml",

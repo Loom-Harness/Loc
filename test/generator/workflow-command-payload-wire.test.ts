@@ -97,14 +97,15 @@ const fileNames = async (platform: string): Promise<string[]> => {
 };
 
 describe("a command-typed workflow create param carries a wire type (#2864 D7/T2)", () => {
-  it("node: the request schema is the payload's zod object, not z.unknown()", async () => {
+  it("node: the request schema is the payload's own fields, flat, not z.unknown()", async () => {
     const out = await allFiles("node");
-    // The payload's own schema is declared…
-    expect(out).toContain(`const FileClaimResponse = z.object({`);
-    // …the request references it…
-    expect(out).toContain(`  c: FileClaimResponse,`);
-    // …and the uncontracted shape is gone.  This is the assertion that fails
-    // when the fix is reverted: `zodFor`'s `entity` arm renders `z.unknown()`.
+    // The body IS the record: its fields sit at the top of the request object,
+    // with no `c` key around them and no separate payload schema…
+    expect(out).toContain(`const ClaimHandlingRequest = z.object({`);
+    expect(out).toContain(`  cargo: UuidString,`);
+    expect(out).not.toContain(`  c: FileClaimResponse,`);
+    expect(out).not.toContain(`const FileClaimResponse = z.object({`);
+    // …and the uncontracted shape is gone.
     expect(out).not.toContain(`  c: z.unknown(),`);
   });
 
@@ -112,7 +113,7 @@ describe("a command-typed workflow create param carries a wire type (#2864 D7/T2
     // Without this the body's `Claim.create({ cargo: c.cargo })` is TS2322 —
     // `string` is not assignable to the branded `CargoId`.
     expect(await allFiles("node")).toContain(
-      `const c = { cargo: Ids.CargoId(body.c.cargo), description: body.c.description, amount: body.c.amount, note: (body.c.note == null ? null : body.c.note) };`,
+      `const c = { cargo: Ids.CargoId(body.cargo), description: body.description, amount: body.amount, note: (body.note == null ? null : body.note) };`,
     );
   });
 
@@ -152,12 +153,11 @@ describe("a command-typed workflow create param carries a wire type (#2864 D7/T2
     expect((await fileNames("dotnet")).some((f) => f.endsWith("/FileClaim.cs"))).toBe(true);
   });
 
-  it("all five publish the SAME OpenAPI component name for the payload", async () => {
-    // The five backends' request DTOs already agreed on the `<Payload>Response`
-    // spelling (their shared wire-type mappers render an `entity` reference
-    // that way) — they just never emitted it.  Emitting under any other name
-    // on one backend would fork the published contract.
-    for (const platform of ["node", "dotnet", "python", "java", "elixir"]) {
+  it("the frozen four publish the SAME OpenAPI component name for the payload", async () => {
+    // Their request DTOs agree on the `<Payload>Response` spelling (their
+    // shared wire-type mappers render an `entity` reference that way).  Node
+    // spreads the record into its request body and publishes no such component.
+    for (const platform of ["dotnet", "python", "java", "elixir"]) {
       expect(await allFiles(platform), platform).toContain("FileClaimResponse");
     }
   });
@@ -204,7 +204,7 @@ describe("a value object reached only through a payload param still resolves", (
     expect(workflows).toContain(`const Money2Schema = z.object({`);
     expect(workflows).toContain(`  total: Money2Schema,`);
     expect(workflows).toContain(
-      `const c = { total: new Money2(body.c.total.amount, body.c.total.currency) };`,
+      `const c = { total: new Money2(body.total.amount, body.total.currency) };`,
     );
   });
 

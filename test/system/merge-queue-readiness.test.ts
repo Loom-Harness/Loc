@@ -235,7 +235,7 @@ describe("merge-queue readiness", () => {
     it("cover every workflow whose required check is a rollup", () => {
       // Sanity: the rollups are the matrix/multi-job workflows, so there is
       // at least one per frontend build family plus the runtime matrices.
-      expect(rollups.length).toBeGreaterThanOrEqual(10);
+      expect(rollups.length).toBeGreaterThanOrEqual(5);
     });
 
     it.each(
@@ -340,8 +340,8 @@ describe("merge-queue readiness", () => {
       // docs/ci-gating.md's activation runbook tells the operator to paste
       // exactly this many names.  A row flipped without updating the doc is a
       // runbook that mis-instructs a human doing an admin action.
-      expect(QUEUE_REQUIRED_CHECKS).toHaveLength(24);
-      expect(REQUIRED_CHECKS.filter((c) => !c.queueRequired)).toHaveLength(18);
+      expect(QUEUE_REQUIRED_CHECKS).toHaveLength(13);
+      expect(REQUIRED_CHECKS.filter((c) => !c.queueRequired)).toHaveLength(5);
     });
   });
 

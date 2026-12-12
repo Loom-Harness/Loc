@@ -379,6 +379,16 @@ export function buildQueryProjectionsFile(
   if (anyIntegralAggregate(projections)) lines.push(...INT_WIRE_HELPER);
   if (anyRawInstantSelect(projections)) lines.push(...renderRawInstantHelper(), "");
 
+  // An enum a parameter names is spelled `<Enum>Schema` by `zodFor`, so its
+  // `z.enum` is declared here, ahead of the `<Proj>Query` schemas that read it.
+  const paramReach = collectReachableTypes(
+    projections.flatMap((p) => projectionQueryParams(p, ctx).map((q) => q.type)),
+    voPool,
+  );
+  for (const e of enumPool(ctx).filter((e) => paramReach.enums.has(e.name))) {
+    const values = e.values.map((v) => `"${v}"`).join(", ");
+    lines.push(`const ${e.name}Schema = z.enum([${values}]).openapi("${e.name}");`);
+  }
   // Per-projection row / response schema (the declared `<Proj>Row` shape).
   for (const p of projections) {
     const T = N.type(p.name);

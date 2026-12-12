@@ -40,7 +40,7 @@
             "params": {
               "value": "1.2.3"
             },
-            "pointer": "/c/amount"
+            "pointer": "/amount"
           }
         ],
         "instance": "/api/workflows/claim_handling",
