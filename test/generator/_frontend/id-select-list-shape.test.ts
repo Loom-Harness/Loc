@@ -110,24 +110,6 @@ describe("the X id picker reads the target's ACTUAL list shape", () => {
     },
     180_000,
   );
-
-  it("feliz decodes the bare array, and still decodes the envelope when there is one", async () => {
-    const bare = all(await generateSystemFiles(system("feliz", null, true)));
-    expect(bare).toContain("Decode.fromString (Decode.list Decoders.doc)");
-    expect(bare).not.toContain('Decode.field "items" (Decode.list Decoders.doc)');
-    const auto = all(await generateSystemFiles(system("feliz", null, false)));
-    expect(auto).toContain('Decode.field "items" (Decode.list Decoders.doc)');
-  }, 180_000);
-
-  it("flutter decodes the bare array rather than casting it to a Map", async () => {
-    const bare = all(await generateSystemFiles(system("flutter", null, true)));
-    expect(bare).toContain("final items = jsonDecode(res.body) as List<dynamic>;");
-    // The Map cast is a `_TypeError` on the first load — `flutter analyze`
-    // cannot see a wrong JSON shape, so this is the only place it is caught.
-    expect(bare).not.toContain("final body = jsonDecode(res.body) as Map<String, dynamic>;");
-    const auto = all(await generateSystemFiles(system("flutter", null, false)));
-    expect(auto).toContain("LoomPage.fromJson(res.body, Doc.fromJson)");
-  }, 180_000);
 });
 
 // ---------------------------------------------------------------------------

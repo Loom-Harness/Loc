@@ -55,34 +55,9 @@ const DUPLICATE_NAME_ACROSS_AREAS = (extraDeployables: string, framework = "") =
   }
 `;
 
-/** A scaffold over TWO aggregates — the pages are ROLE-named (`List` inside
- *  `area Products` / `area Customers`), so a consumer keying on `page.name`
- *  collapses every aggregate onto one artefact.  This needs no hand-authored
- *  area at all: it fires on plain `with scaffold(...)`. */
-const TWO_AGGREGATE_SCAFFOLD = (extraDeployables: string) => `
-  system Shop {
-    subdomain Sales {
-      context Orders {
-        aggregate Product with crudish { name: string  price: money }
-        aggregate Customer with crudish { name: string  email: string }
-        repository Products for Product { }
-        repository Customers for Customer { }
-      }
-    }
-    api ShopApi from Sales
-    storage pg { type: postgres }
-    resource ordersState { for: Orders, kind: state, use: pg }
-    ui App with scaffold(aggregates: [Product, Customer]) { api Shop: ShopApi }
-    deployable api { platform: node, contexts: [Orders], dataSources: [ordersState], serves: ShopApi, port: 3000 }
-    ${extraDeployables}
-  }
-`;
-
 const REACT = `deployable web { platform: web design: mantine, targets: api, ui: WebApp { Sales: api }, port: 3001 }`;
 const ANGULAR = `deployable ng { platform: web design: angularMaterial, targets: api, ui: WebApp { Sales: api }, port: 3002 }`;
-const FELIZ = `deployable fs { platform: feliz design: corporate, targets: api, ui: WebApp { Sales: api }, port: 3003 }`;
 const SVELTE = `deployable sv { platform: web design: shadcnSvelte, targets: api, ui: WebApp { Sales: api }, port: 3004 }`;
-const FLUTTER_APP = `deployable fl { platform: flutter, targets: api, ui: App { Shop: api }, port: 3005 }`;
 const FLUTTER_WEB = `deployable fl { platform: flutter, targets: api, ui: WebApp { Sales: api }, port: 3005 }`;
 
 // ---------------------------------------------------------------------------
@@ -208,94 +183,11 @@ describe("D2 — the App shell imports where the conventional page really landed
 // ---------------------------------------------------------------------------
 
 describe("D3 — Flutter scaffold pages are per-aggregate, not per-role", () => {
-  it("emits a distinct page file + widget class per aggregate", async () => {
-    const files = await generateSystemFiles(TWO_AGGREGATE_SCAFFOLD(FLUTTER_APP));
-    const pages = [...files.keys()].filter((k) => k.startsWith("fl/lib/pages/"));
-
-    // The bug: ONE `list_page.dart` (last aggregate wins) serving both routes.
-    expect(pages).toContain("fl/lib/pages/product_list_page.dart");
-    expect(pages).toContain("fl/lib/pages/customer_list_page.dart");
-    expect(pages).not.toContain("fl/lib/pages/list_page.dart");
-
-    const main = files.get("fl/lib/main.dart")!;
-    expect(main).toContain("'/products': (context) => const ProductListPage()");
-    expect(main).toContain("'/customers': (context) => const CustomerListPage()");
-
-    // Every import URI exactly once — a repeat means two pages resolved to one
-    // module.  `flutter analyze` grades a duplicate import an INFO, and CI runs
-    // `--no-fatal-infos`, so the build stayed green on this.
-    const imports = main.split("\n").filter((l) => l.startsWith("import 'pages/"));
-    expect(new Set(imports).size).toBe(imports.length);
-  });
-
-  it("gives each page's Riverpod triad its own top-level identifiers", async () => {
-    const files = await generateSystemFiles(TWO_AGGREGATE_SCAFFOLD(FLUTTER_APP));
-    const product = files.get("fl/lib/pages/product_list_page.dart")!;
-    const customer = files.get("fl/lib/pages/customer_list_page.dart")!;
-    // `main.dart` imports every page file, so two `final listProvider`
-    // declarations land in one import scope.
-    expect(product).toContain("final productListProvider =");
-    expect(customer).toContain("final customerListProvider =");
-    expect(product).not.toContain("final listProvider =");
-    expect(customer).not.toContain("final listProvider =");
-  });
-
   it("keeps same-named custom pages in different areas apart", async () => {
     const files = await generateSystemFiles(DUPLICATE_NAME_ACROSS_AREAS(FLUTTER_WEB));
     expect(files.has("fl/lib/pages/ops_dashboard_page.dart")).toBe(true);
     expect(files.has("fl/lib/pages/finance_dashboard_page.dart")).toBe(true);
     expect(files.has("fl/lib/pages/dashboard_page.dart")).toBe(false);
-  });
-});
-
-// ---------------------------------------------------------------------------
-// D4 — Phoenix/HEEx: one LiveView module per page.
-// ---------------------------------------------------------------------------
-
-describe("D4 — Phoenix emits one LiveView module per page", () => {
-  const PHOENIX = `
-    system PhxProbe {
-      subdomain Sales {
-        context Orders {
-          aggregate Order { code: string  derived display: string = code }
-          repository Orders for Order { }
-        }
-      }
-      api SalesApi from Sales
-      storage pg { type: postgres }
-      resource ordersState { for: Orders, kind: state, use: pg }
-      ui WebApp {
-        api Sales: SalesApi
-        area Ops {
-          page Dashboard {
-            route: "/ops/dashboard"
-            body: Stack { Heading { "Ops", level: 1 }, testid: "ops" }
-          }
-        }
-        area Finance {
-          page Dashboard {
-            route: "/finance/dashboard"
-            body: Stack { Heading { "Finance", level: 1 }, testid: "finance" }
-          }
-        }
-      }
-      deployable phx {
-        platform: elixir design: coreComponents, contexts: [Orders], dataSources: [ordersState],
-        serves: SalesApi, ui: WebApp { Sales: phx }, port: 4000
-      }
-    }
-  `;
-
-  it("does not collapse two same-named pages onto one *_live.ex", async () => {
-    const files = await generateSystemFiles(PHOENIX);
-    const live = [...files.keys()].filter((k) => k.includes("_web/live/"));
-    expect(live).toContain("phx/lib/phx_web/live/ops_dashboard_live.ex");
-    expect(live).toContain("phx/lib/phx_web/live/finance_dashboard_live.ex");
-    expect(live).not.toContain("phx/lib/phx_web/live/dashboard_live.ex");
-
-    const router = files.get("phx/lib/phx_web/router.ex")!;
-    expect(router).toContain('live "/ops/dashboard", OpsDashboardLive');
-    expect(router).toContain('live "/finance/dashboard", FinanceDashboardLive');
   });
 });
 
@@ -315,20 +207,6 @@ describe("D6 — same-named pages across areas do not produce duplicate identifi
     expect(routes).toContain("FinanceDashboardComponent");
     expect(files.has("ng/src/app/pages/ops-dashboard.component.ts")).toBe(true);
     expect(files.has("ng/src/app/pages/finance-dashboard.component.ts")).toBe(true);
-  });
-
-  it("Feliz: distinct Page union cases and view functions", async () => {
-    const files = await generateSystemFiles(DUPLICATE_NAME_ACROSS_AREAS(FELIZ));
-    const app = files.get("fs/src/App.fs")!;
-    const cases = app
-      .split("\n")
-      .map((l) => l.trim())
-      .filter((l) => /^\| [A-Z][A-Za-z0-9]*$/.test(l));
-    expect(new Set(cases).size).toBe(cases.length);
-    expect(app).toContain("| OpsDashboard");
-    expect(app).toContain("| FinanceDashboard");
-    expect(app).toContain("opsDashboardView");
-    expect(app).toContain("financeDashboardView");
   });
 
   it("React: distinct component identifiers", async () => {

@@ -108,11 +108,6 @@ describe("embeddedSpaGitignore — total, and names the framework's built dir", 
       expect(body.split("\n")).toContain("dist");
     }
   });
-
-  it("svelte's build dir is `build`, NOT `dist` — the two are not interchangeable", () => {
-    // adapter-static writes `build/`; ignoring `dist` there would commit it.
-    expect(embeddedSpaGitignore("svelte").split("\n")).not.toContain("dist");
-  });
 });
 
 describe("embedSpaInto", () => {

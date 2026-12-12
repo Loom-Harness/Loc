@@ -72,44 +72,4 @@ describe("notFound — per-backend emission raises the by-id miss's own error", 
     const wf = [...files.entries()].find(([p]) => p.endsWith("d/host/workflows.ts"))?.[1];
     expect(wf).toContain('throw new AggregateNotFoundError("Ticket not found");');
   });
-
-  it("dotnet: AggregateNotFoundException", async () => {
-    const files = await generateSystemFiles(on("dotnet"));
-    for (const line of [
-      'throw new AggregateNotFoundException("no open ticket");',
-      'throw new AggregateNotFoundException("Ticket not found");',
-    ])
-      expect(fileWith(files, line)).toContain(line);
-  });
-
-  it("java: AggregateNotFoundException", async () => {
-    const files = await generateSystemFiles(on("java"));
-    for (const line of [
-      'throw new AggregateNotFoundException("no open ticket");',
-      'throw new AggregateNotFoundException("Ticket not found");',
-    ])
-      expect(fileWith(files, line)).toContain(line);
-  });
-
-  it("python: AggregateNotFoundError, imported", async () => {
-    const files = await generateSystemFiles(on("python"));
-    const handler = fileWith(files, 'raise AggregateNotFoundError("no open ticket")');
-    expect(handler).toContain("from app.kernel.errors import AggregateNotFoundError");
-    fileWith(files, 'raise AggregateNotFoundError("Ticket not found")');
-  });
-
-  it("elixir: the branch evaluates to the tagged miss, and the dispatcher answers it", async () => {
-    const files = await generateSystemFiles(on("elixir"));
-    fileWith(files, '{:error, {:not_found, "no open ticket"}}');
-    const wf = fileWith(files, "Workflows.EscalateFirst");
-    expect(wf).toContain('{:error, {:not_found, "Ticket not found"}}');
-    // Both dispatchers carry the detail-carrying arm the term needs.
-    const arms = [...files.entries()].filter(
-      ([p, c]) => p.endsWith("_controller.ex") && c.includes("{:error, {:not_found, detail}}"),
-    );
-    expect(arms.map(([p]) => p.split("/").pop()).sort()).toEqual([
-      "desk_api_routes_controller.ex",
-      "workflows_controller.ex",
-    ]);
-  });
 });

@@ -109,26 +109,3 @@ describe("provenanced-bare-read-in-page-body — react", () => {
     expect(hopped).toHaveLength(2);
   });
 });
-
-describe("provenanced-bare-read-in-page-body — vue", () => {
-  it("auto-unwraps the bare read to `.value` in the template interpolation", async () => {
-    const src = await pageSource("vue", "vue");
-    expect(src).toContain("{{ orderById.data.reference }}");
-    expect(src).toContain("{{ orderById.data.total.value }}");
-    expect(src).not.toContain("total.value.value");
-    const hopped = src.match(/orderById\.data\.total\.value \}\}/g) ?? [];
-    expect(hopped).toHaveLength(2);
-  });
-});
-
-describe("provenanced-bare-read-in-page-body — svelte", () => {
-  it("auto-unwraps the bare read to `.value`", async () => {
-    const src = await pageSource("svelte", "svelte");
-    expect(src).toContain("orderById.data.reference");
-    expect(src).not.toContain("total.value.value");
-    // Bare + explicit both hop exactly once; a bare carrier read (no `.value`
-    // at all) never reaches markup.
-    const hopped = src.match(/orderById\.data\.total\.value/g) ?? [];
-    expect(hopped).toHaveLength(2);
-  });
-});

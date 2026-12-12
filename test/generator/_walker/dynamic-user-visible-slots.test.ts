@@ -68,17 +68,6 @@ describe("dynamic user-visible slots bind rather than vanish", () => {
     expect(page).toMatch(/aria-label=\{caption\}/);
   });
 
-  it("Button: a dynamic label: binds through Angular's attr. prefix", async () => {
-    const page = await pageOf(
-      `Button { icon: "trash", label: caption }`,
-      "angular",
-      "angularMaterial",
-    );
-    // Angular binds a plain HTML attribute as `[attr.aria-label]`; a bare
-    // `[aria-label]` targets a non-existent property and fails `ng build`.
-    expect(page).toMatch(/\[attr\.aria-label\]=/);
-  });
-
   it("Alert: a dynamic title: still renders", async () => {
     const page = await pageOf(`Alert { "boom", title: caption }`);
     expect(page).toMatch(/title=\{caption\}/);

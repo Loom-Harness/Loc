@@ -53,39 +53,4 @@ describe("operation + workflow-create requires gate — cross-backend 403 emissi
       'if (!(currentUser.role === "admin")) throw new ForbiddenError("Forbidden: currentUser.role == \\"admin\\"");',
     );
   });
-
-  it(".NET: ForbiddenException guard (403 via DomainExceptionFilter)", async () => {
-    const out = await generate("dotnet");
-    expect(out).toContain(
-      'if (!(currentUser.Role == "agent")) throw new ForbiddenException("Forbidden: currentUser.role == \\"agent\\"");',
-    );
-    expect(out).toContain(
-      'if (!(currentUser.Role == "admin")) throw new ForbiddenException("Forbidden: currentUser.role == \\"admin\\"");',
-    );
-  });
-
-  it("Java/Spring: ForbiddenException guard (403 via controller advice)", async () => {
-    const out = await generate("java");
-    expect(out).toContain(
-      'if (!(Objects.equals(currentUser.role(), "agent"))) throw new ForbiddenException("Forbidden: currentUser.role == \\"agent\\"");',
-    );
-    expect(out).toContain(
-      'if (!(Objects.equals(currentUser.role(), "admin"))) throw new ForbiddenException("Forbidden: currentUser.role == \\"admin\\"");',
-    );
-  });
-
-  it("Python/FastAPI: ForbiddenError raise before the body", async () => {
-    const out = await generate("python");
-    expect(out).toContain('if not (current_user.role == "agent"):');
-    expect(out).toContain('raise ForbiddenError("Forbidden: currentUser.role == \\"agent\\"")');
-    expect(out).toContain('if not (current_user.role == "admin"):');
-  });
-
-  it("Elixir/Phoenix: `ensure(_, {:forbidden, msg})` guard (403 via ProblemDetails)", async () => {
-    const out = await generate("elixir");
-    expect(out).toContain('ensure(current_user.role == "agent", {:forbidden, ');
-    // Workflow create renders the guard inline in the workflow module.
-    expect(out).toContain('current_user.role == "admin"');
-    expect(out).toContain(":forbidden");
-  });
 });

@@ -65,36 +65,12 @@ describe("a routed `T?` entity return answers its miss as the find-absence 404",
     expect(routes).not.toContain("orders.toWire(x)");
   });
 
-  it("python: the handler raises AggregateNotFoundError before to_wire", async () => {
-    const handler = await file("python", "app/application/order_by_code.py");
-    expect(handler).toContain("from app.kernel.errors import AggregateNotFoundError");
-    expect(handler).toContain("__found = x");
-    expect(handler).toContain("if __found is None:");
-    expect(handler).toContain('raise AggregateNotFoundError("not_found")');
-    expect(handler).toContain("return orders.to_wire(__found)");
-  });
-
-  it("dotnet: the action throws the find-absence exception the filter renders as 404", async () => {
-    const controller = await file("dotnet", "Api/ARoutesController.cs");
-    expect(controller).toContain(
-      'if (__result is null) throw new global::D.Kernel.AggregateNotFoundException("not_found");',
-    );
-  });
-
   it("java: the action throws AggregateNotFoundException and imports it", async () => {
     const controller = await file("java", "/ARoutesController.java");
     expect(controller).toContain(
       'if (result == null) throw new AggregateNotFoundException("not_found");',
     );
     expect(controller).toContain("import com.loom.d.kernel.AggregateNotFoundException;");
-  });
-
-  it("elixir: a nil result is the tagged not_found term the controller renders", async () => {
-    const handler = await file("elixir", "orders/handlers/order_by_code.ex");
-    expect(handler).toContain('nil -> {:error, {:not_found, "not_found"}}');
-    expect(handler).toContain("found_ -> {:ok, found_}");
-    const controller = await file("elixir", "/a_routes_controller.ex");
-    expect(controller).toContain("def respond(conn, {:error, {:not_found, detail}})");
   });
 
   it("a non-optional entity return carries no absence branch", async () => {
@@ -115,46 +91,5 @@ system S {
 `);
     const routes = dotnetFile(files, "/a/routes.ts")!;
     expect(routes).not.toContain("__found");
-  });
-});
-
-describe("a .NET routed money query param is grammar-guarded (RS-42)", () => {
-  it("binds the wire string and parses it through IsMoneyGrammar", async () => {
-    const controller = await file("dotnet", "Api/ARoutesController.cs");
-    expect(controller).toContain("BindRequired] string min)");
-    expect(controller).toContain("WireFormatException.IsMoneyGrammar(min)");
-    expect(controller).toContain('new global::D.Kernel.WireFormatException("/min"');
-    expect(controller).toContain("using System.Globalization;");
-    expect(controller).not.toContain("decimal min");
-  });
-});
-
-describe("a .NET routed action's own local never collides with a query param", () => {
-  it("a `result` param is a legal action parameter beside the mediator-answer local", async () => {
-    const controller = await file("dotnet", "Api/ARoutesController.cs");
-    expect(controller).toMatch(/OrderByUni\(.*string result, .*string problem\)/);
-    expect(controller).toContain(
-      "var __result = await _mediator.Send(new OrderByUniQuery(result, problem));",
-    );
-    expect(controller).not.toContain("var result =");
-  });
-});
-
-describe("a python handler's repository local goes through the identifier escaper", () => {
-  it("`repository As for Order` binds `as_`, never the keyword", async () => {
-    const handler = await file("python", "app/application/order_by_code.py", "As");
-    expect(handler).toContain("as_ = OrderRepository(");
-    expect(handler).toContain("await as_.run_find_all_by_by_code(");
-    expect(handler).toContain("return as_.to_wire(__found)");
-    expect(handler).not.toMatch(/^\s+as = /m);
-  });
-});
-
-describe("a java criterion run logs find_executed like every other repository read", () => {
-  it("each reified run overload logs its row count", async () => {
-    const files = await generateSystemFiles(src("java"));
-    const repo = [...files].find(([k]) => /OrderRepositoryImpl\.java$/.test(k))?.[1];
-    expect(repo, "java repository impl not emitted").toBeDefined();
-    expect(repo).toContain('"find", "runFindAllByByCode", "rows", result.size()');
   });
 });

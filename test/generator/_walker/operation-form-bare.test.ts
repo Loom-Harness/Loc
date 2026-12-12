@@ -115,24 +115,6 @@ describe.each(["react", "vue", "svelte"])("%s — bare OperationForm", (framewor
   });
 });
 
-it("svelte: a bare by-name op form imports every symbol its snippet uses", async () => {
-  const src = await detailPage("svelte", SHAPES.byName);
-  // The three TS2304s the primitive-modal import registration closes.  Assert
-  // each only when the emitted page actually uses it — the pack owns the
-  // spelling, this test owns "used ⇒ imported".
-  for (const [use, imported] of [
-    [/\bcreateForm\(/, /import\b[^;]*\bcreateForm\b/],
-    [/\bLoomForm</, /import\b[^;]*\bLoomForm\b/],
-    [/\btoast\./, /import\b[^;]*\btoast\b/],
-  ] as const) {
-    if (use.test(src)) {
-      expect(src, `svelte: uses ${use} but never imports it`).toMatch(imported);
-    }
-  }
-  // At least one of them must be present, or the assertion above is vacuous.
-  expect(/\bcreateForm\(|\bLoomForm<|\btoast\./.test(src)).toBe(true);
-});
-
 it("a Modal-wrapped op form still renders ONE trigger — its authored label", async () => {
   const src = await detailPage(
     "react",

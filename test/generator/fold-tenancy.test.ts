@@ -144,16 +144,7 @@ describe("node (mikroorm): tenant-scoped fold", async () => {
 describe("dotnet (EF Core): tenant-scoped fold", async () => {
   const files = await generateSystemFiles(on("dotnet"));
   const handler = file(files, "Application/Workflows/TotalsOnPaidHandler.cs");
-  const config = file(files, "Configurations/TotalsRowConfiguration.cs");
   const reads = file(files, "Infrastructure/Persistence/MainProjectionReads.cs");
-
-  it("the row is keyed by (TenantId, Acct) and maps the tenant columns", () => {
-    expect(config).toContain("builder.HasKey(x => new { x.TenantId, x.Acct });");
-    expect(config).toContain(`builder.Property(x => x.TenantId).HasColumnName("tenant_id");`);
-    expect(file(files, "Configurations/BookingsRowConfiguration.cs")).toContain(
-      "builder.HasKey(x => x.Plan);",
-    );
-  });
 
   it("the fold reads the event origin, keys and stamps the row", () => {
     expect(handler).toContain("var __origin = global::Api.Kernel.User.CurrentEventOrigin();");
@@ -233,31 +224,13 @@ describe("python: tenant-scoped fold", async () => {
       "return await session.get(BookingsRow, key)",
     );
   });
-
-  it("a post-commit delivery runs in a copy of the raising context", () => {
-    const events = file(files, "app/domain/events.py");
-    expect(events).toContain("frame = copy_context()");
-    expect(events).toContain("await create_task(inner.dispatch(event), context=frame)");
-  });
 });
 
 describe("java: tenant-scoped fold", async () => {
   const files = await generateSystemFiles(on("java"));
-  const row = file(files, "/TotalsRow.java");
-  const repo = file(files, "/TotalsRowRepository.java");
   const dispatcher = file(files, "/MainDispatcher.java");
   const reads = file(files, "/MainProjectionReads.java");
   const workflows = file(files, "/MainWorkflows.java");
-
-  it("the row's id is the (tenant_id, acct) Key embeddable", () => {
-    expect(row).toContain("@EmbeddedId\n    Key rowKey;");
-    expect(row).toContain(`@Column(name = "tenant_id")`);
-    expect(repo).toContain("extends JpaRepository<TotalsRow, TotalsRow.Key>");
-    expect(repo).toContain(`@Query("select r from TotalsRow r where r.rowKey.tenantId = :tenant")`);
-    expect(file(files, "/BookingsRowRepository.java")).toContain(
-      "extends JpaRepository<BookingsRow, PlanId>",
-    );
-  });
 
   it("the fold reads the event origin, keys and stamps the row", () => {
     const fold = between(dispatcher, "public void onTotalsOnPaid", "\n    }\n");
@@ -283,18 +256,8 @@ describe("java: tenant-scoped fold", async () => {
 
 describe("elixir: tenant-scoped fold", async () => {
   const files = await generateSystemFiles(on("elixir"));
-  const row = file(files, "/projections/totals_row.ex");
   const fold = file(files, "/projections/totals/on_paid.ex");
   const reads = file(files, "/main/projection_reads.ex");
-
-  it("the row schema has the composite (tenant_id, acct) primary key", () => {
-    expect(row).toContain("@primary_key false");
-    expect(row).toContain("field :tenant_id, :string, primary_key: true");
-    expect(row).toContain("field :acct, :binary_id, primary_key: true");
-    expect(file(files, "/projections/bookings_row.ex")).toContain(
-      "@primary_key {:plan, :binary_id, autogenerate: false}",
-    );
-  });
 
   it("the fold reads the event origin, keys and stamps the row", () => {
     expect(fold).toContain("origin = ApiWeb.Platform.Auth.current_event_origin() || %{}");

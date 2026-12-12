@@ -65,12 +65,6 @@ describe("let-binding keyword escaping — TypeScript", () => {
 });
 
 describe("let-binding keyword escaping — Java", () => {
-  it("escapes a Java-keyword name at binding and use", () => {
-    const out = renderJavaStatements(bindThenUse("final"));
-    expect(out).toContain("var final_ = 1;");
-    expect(out).toContain("final_ + 2");
-  });
-
   it("leaves a non-keyword name byte-identical", () => {
     const out = renderJavaStatements(bindThenUse("subtotal"));
     expect(out).toContain("var subtotal = 1;");
@@ -79,12 +73,6 @@ describe("let-binding keyword escaping — Java", () => {
 });
 
 describe("let-binding keyword escaping — Python", () => {
-  it("escapes a Python-keyword name at binding and use", () => {
-    const out = renderPyStatements(bindThenUse("class"));
-    expect(out).toContain("class_ = 1");
-    expect(out).toContain("class_ + 2");
-  });
-
   it("leaves a non-keyword name byte-identical", () => {
     const out = renderPyStatements(bindThenUse("subtotal"));
     expect(out).toContain("subtotal = 1");

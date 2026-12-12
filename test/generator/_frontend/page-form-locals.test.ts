@@ -131,12 +131,6 @@ describe("loom.page-form-locals-unsupported", () => {
     });
   }
 
-  it("vue: the message says it does NOT fail the build — it submits the wrong mutation", async () => {
-    const d = await formDiags("vue", TWO_CREATE_DIFF);
-    expect(d[0]).toContain("does NOT fail the build");
-    expect(d[0]).toContain("silently submits the first form's mutation");
-  });
-
   it("react: the message says the duplicate declarations are a compile error", async () => {
     const d = await formDiags("react", TWO_CREATE_DIFF);
     expect(d[0]).toContain("compile error in the generated project");

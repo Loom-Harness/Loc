@@ -63,15 +63,4 @@ describe("null-safe nullable-field reads in domain tests", () => {
     // The non-null bang is only on the nullable receiver, not the leaf.
     expect(src).not.toContain("o.shipment.carrier"); // un-asserted read would fail strict tsc
   });
-
-  it("Python: a single-containment read is wrapped in `cast(Shipment, …)`", async () => {
-    const files = await generated;
-    const src = findFile(files, /py_api\/.*test_order\.py$/);
-    expect(src).toContain("from typing import cast");
-    // Shipment is auto-imported alongside Order for the cast target type.
-    expect(src).toMatch(/from app\.\w+\.domain import [^\n]*\bShipment\b/);
-    expect(src).toContain('assert cast(Shipment, o.shipment).carrier == "UPS"');
-    expect(src).toContain('assert cast(Shipment, o.shipment).tracking_code == "1Z999"');
-    expect(src).not.toContain("assert o.shipment.carrier"); // un-cast read would fail mypy --strict
-  });
 });

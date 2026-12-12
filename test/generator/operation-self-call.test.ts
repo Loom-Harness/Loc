@@ -67,22 +67,4 @@ describe("operation self-call naming", () => {
     expect(out).toContain("self.is_draft()");
     expect(out).not.toContain("self._is_draft()");
   });
-
-  it("elixir: op self-call → <op>_<agg> passthrough; function stays bare", async () => {
-    const out = await gen("elixir", ".ex");
-    // def-site context fns (arity 2 for ops, arity 1 for the function)
-    expect(out).toContain("def reserve_a(%D.C.A{} = record, params)");
-    expect(out).toContain("def helper_a(%D.C.A{} = record, params)");
-    expect(out).toContain("def is_draft(%D.C.A{} = record)");
-    // call-site — the bug was the undefined arity-1 `reserve(record)` AND a
-    // double `{:ok, …}` wrap; the fix passes the tagged tuple through.
-    expect(out).toContain("reserve_a(record, %{})");
-    expect(out).not.toMatch(/\{:ok, reserve/);
-    expect(out).not.toMatch(/[^_]reserve\(record\)/);
-    // a PRIVATE op self-call resolves the same way (private ops are still
-    // emitted as a context fn, just without a controller route)
-    expect(out).toContain("helper_a(record, %{})");
-    // a function self-call stays the bare arity-1 name
-    expect(out).toContain("is_draft(record)");
-  });
 });

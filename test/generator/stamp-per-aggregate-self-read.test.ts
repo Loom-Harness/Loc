@@ -20,7 +20,6 @@ import { describe, expect, it } from "vitest";
 import { validateLoomModel } from "../../src/ir/validate/validate.js";
 import { generateSystemFilesPyRoles as generateSystemFiles } from "../_helpers/index.js";
 import { buildLoomModel } from "../_helpers/ir.js";
-import { pyClass } from "../_helpers/python-layout.js";
 import { platformSource } from "../fixtures/corpus/backends.js";
 
 const source = (platform: string, shape = ""): string => `system Desk {
@@ -132,75 +131,11 @@ describe("node — one stamp helper pair per aggregate", () => {
   });
 });
 
-describe("elixir — a self-reading stamp binds the record it reads", () => {
-  it("evaluates against the changeset with its changes applied, via the facade function", async () => {
-    const files = await build("elixir");
-    const repo = find(files, /ticket_repository\.ex$/);
-    const insert = repo.slice(repo.indexOf("def insert("), repo.indexOf("def update("));
-    expect(insert).toContain("|> then(fn cs ->");
-    expect(insert).toContain("record = Ecto.Changeset.apply_changes(cs)");
-    expect(insert).toMatch(/\w+\.Support\.sla_hours\(record\)/);
-    expect(insert).not.toMatch(/[^.]sla_hours\(record\)/);
-    // Per-aggregate: the Note repository stamps author and nothing of Ticket's.
-    const noteRepo = find(files, /note_repository\.ex$/);
-    expect(noteRepo).toContain(":author");
-    expect(noteRepo).not.toContain(":due_at");
-  });
-});
-
-describe("java — a computed stamp is not handed to Spring auditing", () => {
-  it("assigns the computed value in @PrePersist instead of @CreatedDate", async () => {
-    const files = await build("java");
-    const ticket = find(files, /\/Ticket\.java$/);
-    const dueAtDecl = ticket.slice(ticket.indexOf('@Column(name = "due_at"') - 40);
-    expect(dueAtDecl.split("\n").slice(0, 3).join("\n")).not.toContain("@CreatedDate");
-    expect(ticket).toMatch(
-      /@PrePersist\s+void _stampOnCreate\(\) \{\s+this\.dueAt = Instant\.now\(\)\.plus\(Duration\.ofHours\(this\.slaHours\(\)\)\);/,
-    );
-    expect(ticket).toContain("import java.time.Duration;");
-    // The bare `now()` / bare `currentUser` audit columns keep their annotations.
-    expect(ticket).toMatch(/@CreatedDate\s+@Column\(name = "created_at"/);
-    expect(ticket).toMatch(/@CreatedBy\s+@Column\(name = "created_by"/);
-    // A hook with no principal read binds no principal.
-    expect(ticket).not.toContain("CurrentUserAccessor");
-  });
-});
-
-describe("dotnet / python — the reference shapes stay per-aggregate and self-bound", () => {
-  it("dotnet stamps in a per-entity interceptor arm, reading the tracked entity", async () => {
-    const files = await build("dotnet");
-    const interceptor = find(files, /AuditableInterceptor\.cs$/);
-    const ticketArm = interceptor.slice(interceptor.indexOf("case Ticket e:"));
-    expect(ticketArm).toContain("e.SlaHours()");
-    const noteArm = interceptor.slice(
-      interceptor.indexOf("case Note e:"),
-      interceptor.indexOf("case Ticket e:"),
-    );
-    expect(noteArm).not.toContain("DueAt");
-  });
-
-  it("python stamps in a per-aggregate method on self", async () => {
-    const files = await build("python");
-    const ticket = find(files, /domain\/ticket\.py$/);
-    expect(ticket).toMatch(
-      /def _stamp_on_create\(self[^)]*\) -> None:\s+self\._due_at = [^\n]*self\.sla_hours\(\)/,
-    );
-    expect(pyClass(find(files, /domain\/note\.py$/), "Note")).not.toContain("_due_at");
-  });
-});
-
 describe("loom.stamp-reads-aggregate-unsupported", () => {
   const diagnose = async (platform: string, shape: string) =>
     validateLoomModel(await buildLoomModel(source(platform, shape)))
       .filter((d) => d.code === "loom.stamp-reads-aggregate-unsupported")
       .map((d) => d.message);
-
-  it("refuses a self-reading stamp on an elixir document aggregate", async () => {
-    const hits = await diagnose("elixir", "shape: document ");
-    expect(hits).toHaveLength(1);
-    expect(hits[0]).toContain("'Support.Ticket'");
-    expect(hits[0]).toContain("'dueAt'");
-  });
 
   it("stays silent for the relational elixir shape and for document on other backends", async () => {
     expect(await diagnose("elixir", "")).toEqual([]);

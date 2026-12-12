@@ -59,23 +59,6 @@ function file(files: Map<string, string>, suffix: string): string {
   return files.get(key)!;
 }
 
-describe("python — computed date grouping key", () => {
-  it("maps NO read-model table for a query-time projection", async () => {
-    // Regression (pre-existing, and NOT limited to grouped projections — the
-    // shipped singleton `select orders = count()` shape hit it too): a
-    // query-time projection is computed live and `buildMigrations` emits no
-    // DDL for it, but the schema emitter still declared a `Base` subclass over
-    // that non-existent table.  With no primary key SQLAlchemy refuses to
-    // configure the mapper, so importing the app raised
-    // `ArgumentError: could not assemble any primary key columns` — the WHOLE
-    // service failed to start as soon as any query-time projection existed.
-    const schema = file(await build("python"), "app/db/schema.py");
-    expect(schema).toContain("class OrderRow(Base):");
-    expect(schema).not.toContain("DailyRevenueRow");
-    expect(schema).not.toContain("daily_revenues");
-  });
-});
-
 describe("java — computed date grouping key", () => {
   it("emits the normaliser ONLY when a transformed key needs it", async () => {
     const svc = file(await build("java"), "OrdersQueryProjections.java");

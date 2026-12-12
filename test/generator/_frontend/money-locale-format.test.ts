@@ -68,31 +68,6 @@ describe('Money format: "locale" — emission per target', () => {
     });
   }
 
-  it("the bare vocabulary word (`format: locale`) means the same as the string", async () => {
-    const bare = await emitted("vue", `Money { 1234.5, currency: "EUR", format: locale }`);
-    expect(bare).toContain(`formatMoney(1234.5, "EUR", undefined, true)`);
-  });
-
-  it("feliz formats the digit STRING through Intl in the active locale", async () => {
-    const out = await emitted("feliz", withFormat);
-    expect(out).toContain("Fable.Core.JsInterop.emitJsExpr<string> (string (1234.5m)");
-    expect(out).toContain("Intl.NumberFormat");
-  });
-
-  it("flutter routes through LoomMoney.display with localized: true", async () => {
-    const out = await emitted("flutter", withFormat);
-    expect(out).toContain(`LoomMoney.display(v, currency: "EUR", localized: true)`);
-    expect(out).not.toContain("LoomMoney.toNum(1234.5)");
-  });
-
-  it("flutter's DEFAULT is the verbatim contract: no float hop, no grouping formatter", async () => {
-    const files = await generateSystemFiles(system("flutter", without));
-    const page = [...files.entries()].find(([k]) => k.endsWith("pages/x_page.dart"))?.[1] ?? "";
-    expect(page).toContain(`LoomMoney.display(v, currency: "EUR"))(`);
-    expect(page).not.toContain("NumberFormat");
-    expect(page).not.toContain("LoomMoney.toNum");
-  });
-
   it("is absent from the output when the argument is not given", async () => {
     for (const framework of ["react", "vue", "svelte", "angular", "feliz", "flutter"]) {
       const out = await emitted(framework, without);

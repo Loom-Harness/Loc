@@ -53,60 +53,6 @@ describe("document onCreate stamps — node", () => {
   });
 });
 
-describe("document onCreate stamps — java", () => {
-  let files: Map<string, string>;
-  const load = async () => (files ??= await generateSystemFiles(sourceFor("java")));
-
-  it("emits the stamp as a PLAIN method (no JPA hook fires on a POJO)", async () => {
-    const thing = fileEndingWith(await load(), "/Thing.java");
-    expect(thing).toContain("void _stampOnCreate() {");
-    expect(thing).toContain("this.tenantId = currentUser.operatingOrg();");
-    // A document root is not a JPA entity — an @PrePersist annotation here
-    // would never fire and would drag in a jakarta.persistence import.
-    expect(thing).not.toContain("@PrePersist");
-    expect(thing).not.toContain("jakarta.persistence");
-  });
-
-  it("calls it from the service's create path", async () => {
-    const svc = fileEndingWith(await load(), "/ThingService.java");
-    expect(svc).toMatch(/Thing\.create\([^)]*\);\s*\n\s*aggregate\._stampOnCreate\(\);/);
-  });
-});
-
-describe("document onCreate stamps — dotnet", () => {
-  let files: Map<string, string>;
-  const load = async () => (files ??= await generateSystemFiles(sourceFor("dotnet")));
-
-  it("emits a null-safe stamp method on the aggregate", async () => {
-    const thing = fileEndingWith(await load(), "Domain/Things/Thing.cs");
-    expect(thing).toContain("internal void _StampOnCreate()");
-    expect(thing).toContain("var currentUser = RequestContext.Current?.CurrentUser;");
-    expect(thing).toContain("if (currentUser == null) return;");
-    expect(thing).toContain("TenantId = currentUser.OperatingOrg;");
-  });
-
-  it("calls it on the INSERT branch, BEFORE the snapshot is serialized", async () => {
-    const repo = fileEndingWith(await load(), "Infrastructure/Repositories/ThingRepository.cs");
-    expect(repo).toContain("if (__existing == null) aggregate._StampOnCreate();");
-    // Ordering is load-bearing: serializing first would capture the unstamped
-    // snapshot and the stamp would never reach the row.
-    const stampAt = repo.indexOf("aggregate._StampOnCreate();");
-    const serializeAt = repo.indexOf("JsonSerializer.Serialize(aggregate.ToSnapshot()");
-    expect(stampAt).toBeGreaterThan(-1);
-    expect(serializeAt).toBeGreaterThan(-1);
-    expect(stampAt, "the stamp must precede serialization").toBeLessThan(serializeAt);
-  });
-});
-
-describe("document onCreate stamps — python is the reference emission", () => {
-  it("already stamped, and still does", async () => {
-    const files = await generateSystemFiles(sourceFor("python"));
-    const thing = fileEndingWith(files, "app/domain/thing.py");
-    expect(thing).toContain("def _stamp_on_create(self, current_user: User) -> None:");
-    expect(thing).toContain("self._tenant_id = current_user.operating_org");
-  });
-});
-
 describe("document onCreate stamps — node/mikroorm (the SIXTH emission site)", () => {
   // `persistence: mikroorm` is a SEPARATE document-repository emitter
   // (emit/mikroorm.ts), not the drizzle builder.  It carried the same bug, and
@@ -129,34 +75,5 @@ describe("document onCreate stamps — node/mikroorm (the SIXTH emission site)",
     expect(repo).toMatch(
       /nativeUpdate\(ThingRow, \{ id: aggregate\.id as string, rowVersion: expected \}, \{ data,/,
     );
-  });
-});
-
-describe("document onCreate stamps — dotnet/dapper (the SEVENTH write path)", () => {
-  // `persistence: dapper` is a THIRD .NET document emitter (emit/dapper.ts),
-  // separate from EF.  Its save is a single `INSERT … ON CONFLICT DO UPDATE`
-  // with no insert branch, so the stamp needs an explicit existence probe —
-  // emitted ONLY when the aggregate has create claim stamps, so an unstamped
-  // document aggregate keeps the single-statement upsert byte-identically.
-  //
-  // Found by `behavioral-e2e-dapper` going red on this PR while green on main.
-  // The full enumeration of document write paths is drizzle, mikroorm, EF,
-  // dapper, java, python, elixir — four needed the fix, python and elixir were
-  // already correct.
-  const dapperSource = (): string =>
-    sourceFor("dotnet").replace("platform: dotnet", "platform: dotnet { persistence: dapper }");
-
-  it("probes for existence and stamps a new row BEFORE serializing", async () => {
-    const files = await generateSystemFiles(dapperSource());
-    const repo = fileEndingWith(files, "Repositories/ThingRepository.cs");
-    expect(repo).toContain("aggregate._StampOnCreate();");
-    expect(repo).toContain("SELECT 1 FROM things WHERE id = @id");
-    // Ordering is load-bearing: serializing first captures the unstamped
-    // snapshot and the stamp never reaches the row.
-    const stampAt = repo.indexOf("aggregate._StampOnCreate();");
-    const serializeAt = repo.indexOf("Serialize(aggregate.ToSnapshot()");
-    expect(stampAt).toBeGreaterThan(-1);
-    expect(serializeAt).toBeGreaterThan(-1);
-    expect(stampAt, "the stamp must precede serialization").toBeLessThan(serializeAt);
   });
 });

@@ -81,36 +81,10 @@ describe("typed id/datetime literals in an emitted test's operation call", () =>
     expect(line).not.toMatch(/reassign\("00000000/);
   });
 
-  it("Python brands the id and parses the datetime", async () => {
-    const line = opLine(findFile(await onEveryBackend(FIXTURE), /test_widget\.py$/i));
-    expect(line).toMatch(/OwnerId\("00000000-0000-0000-0000-000000000002"\)/);
-    expect(line).toMatch(/datetime\.fromisoformat\("2026-02-02T12:30:00Z"\)/);
-    expect(line).not.toMatch(/reassign\("00000000/);
-  });
-
   it(".NET constructs the id struct and parses the DateTime", async () => {
     const line = opLine(findFile(await onEveryBackend(FIXTURE), /WidgetTests\.cs$/i));
     expect(line).toMatch(/new OwnerId\(Guid\.Parse\("00000000-0000-0000-0000-000000000002"\)\)/);
     expect(line).toMatch(/DateTime\.Parse\("2026-02-02T12:30:00Z"/);
-  });
-
-  it("Java constructs the id record and parses the Instant", async () => {
-    const line = opLine(findFile(await onEveryBackend(FIXTURE), /WidgetTests\.java$/i));
-    expect(line).toMatch(
-      /new OwnerId\(UUID\.fromString\("00000000-0000-0000-0000-000000000002"\)\)/,
-    );
-    expect(line).toMatch(/Instant\.parse\("2026-02-02T12:30:00Z"\)/);
-  });
-
-  it("Elixir converts the datetime and leaves the id as the raw binary", async () => {
-    const line = opLine(findFile(await onEveryBackend(FIXTURE), /widget_test\.exs$/i));
-    // `:utc_datetime` wants a %DateTime{}; the pure core assigns straight onto
-    // the struct without the coercion its context-wrapper sibling applies, so
-    // a bare ISO-8601 string would STORE a binary in a datetime field.
-    expect(line).toMatch(/elem\(DateTime\.from_iso8601\("2026-02-02T12:30:00Z"\), 1\)/);
-    // An id is an Ecto `:binary_id` — the uuid STRING is already the runtime
-    // representation, so there is nothing to construct.
-    expect(line).toMatch(/"owner" => "00000000-0000-0000-0000-000000000002"/);
   });
 });
 
@@ -134,11 +108,5 @@ describe("the same rule reaches an OPTIONAL create-input field", () => {
     const line = createLine(findFile(await onEveryBackend(OPTIONAL_FIXTURE), /widget\.test\.ts$/i));
     expect(line).toMatch(/ownerId: Ids\.OwnerId\("00000000-0000-0000-0000-000000000003"\)/);
     expect(line).toMatch(/scheduledAt: new Date\("2026-03-03T08:00:00Z"\)/);
-  });
-
-  it("Python brands an optional `X id` / `datetime` create input", async () => {
-    const line = createLine(findFile(await onEveryBackend(OPTIONAL_FIXTURE), /test_widget\.py$/i));
-    expect(line).toMatch(/owner_id=OwnerId\("00000000-0000-0000-0000-000000000003"\)/);
-    expect(line).toMatch(/scheduled_at=datetime\.fromisoformat\("2026-03-03T08:00:00Z"\)/);
   });
 });

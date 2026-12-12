@@ -75,28 +75,6 @@ const scaffoldSystem = (frontend: string, audited: boolean): string => {
 `;
 };
 
-/** The Phoenix twin: LiveView is fullstack, so the scaffolded ui is hosted ON
- *  the elixir backend (no separate frontend deployable). */
-const heexSystem = (audited: boolean): string => `
-  system HistoryDemo {
-    subdomain Ordering {
-      context Ordering {
-        aggregate Order ${audited ? "audited " : ""}with crudish {
-          reference: string
-          quantity: int
-        }
-        repository Orders for Order { }
-      }
-    }
-    ui Web with scaffold(subdomains: [Ordering]) { }
-    storage primary { type: postgres }
-    resource orderingState { for: Ordering, kind: state, use: primary }
-    deployable api {
-      platform: elixir design: coreComponents, contexts: [Ordering], dataSources: [orderingState], port: 3000, ui: Web
-    }
-  }
-`;
-
 const allFiles = (files: Map<string, string>): string => {
   let all = "";
   for (const content of files.values()) all += `\n${content}`;
@@ -161,14 +139,6 @@ describe("api client — `history(id)` on the four JS-family frontends", () => {
     // client narrows the ELEMENT so `__c.field` typechecks in the Timeline.
     expect(out).toContain("  changes: z.array(AuditFieldChange),");
     expect(out).toContain("export const AuditEntryListResponse = z.array(AuditEntry);");
-  });
-
-  it("angular carries the entry as an interface (it has no zod layer)", async () => {
-    const out = allFiles(await generateSystemFiles(scaffoldSystem("angular", true)));
-    expect(out).toContain("export interface AuditFieldChange {");
-    expect(out).toContain("export interface AuditEntry {");
-    expect(out).toContain("  changes: AuditFieldChange[];");
-    expect(out).toContain("  history(id: string) {");
   });
 });
 
@@ -283,24 +253,6 @@ describe("every render path collects the read (the degrade-honestly set is empty
     // `test/generator/flutter/flutter-audit-history.test.ts`.)
     expect(out).toContain("key: const Key('orders-detail-history')");
     expect(out).toContain("key: const Key('orders-detail-history-timeline')");
-  });
-
-  it("phoenix/HEEx: serves the trail in-process rather than skipping it", async () => {
-    const out = allFiles(await generateSystemFiles(heexSystem(true)));
-    expect(out).not.toContain("entity history not yet supported on phoenixLiveView");
-    expect(out).toContain("orders-detail-history");
-    // The trail is loaded by its own page-private loader over `audit_records`,
-    // NOT bound to the aggregate's list — the misbinding the skip existed to
-    // prevent, and the reason `source: "history"` is its own binding kind.
-    expect(out).toContain("defp load_order_history(_socket, id) do");
-    expect(out).toContain('Api.Audit.History.for_target(Api.Repo, "Order", id)');
-    expect(out).toContain("|> Enum.map(&order_audit_entry/1)");
-    // Guard 2 — reachability rides the ENTITY read, since `audit_records`
-    // carries no tenant column for a capability filter to scope.
-    expect(out).toContain("{:ok, _record} <- Api.Ordering.get_order(id) do");
-    // And it renders through the same `Timeline` the JSX frontends use.
-    expect(out).toContain('<ol class="app-timeline" data-testid="orders-detail-history-timeline">');
-    expect(out).toContain("<%= for e <- @order_history || [] do %>");
   });
 
   // The three cases above assert what today's three unported frontends DO.

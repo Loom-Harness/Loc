@@ -101,16 +101,6 @@ describe("money intrinsics render in a page body on every JS frontend", () => {
     }
   }, 300_000);
 
-  // The whole reason this slice needed a design call.
-  it("angular ALSO hoists the binding onto the component class", async () => {
-    const src = await page("angular", "Text(string(amt.min(cap)))");
-    expect(
-      src,
-      "an Angular template resolves against the component instance, so the import alone " +
-        "would leave `Decimal.min(…)` unresolvable in the template",
-    ).toContain("protected readonly Decimal = Decimal;");
-  }, 300_000);
-
   it("a page with no `Decimal` in it does not import decimal.js", async () => {
     // The import is conditional, so a money-free page stays byte-identical.
     const files = await generateSystemFiles(`

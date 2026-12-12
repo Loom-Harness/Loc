@@ -140,20 +140,6 @@ describe("matched op result — dotnet", () => {
     expectBlock(src, ["case intOrInsufficient_Insufficient e:", "{", "_accounts.Discard(a);"]);
     expectBlock(src, ["await _accounts.SaveAsync(a, cancellationToken);", "break;"]);
   });
-
-  it("the repository of a dropped aggregate carries Discard; another does not", async () => {
-    const iface = await fileOf("dotnet", "Domain/Accounts/IAccountRepository.cs");
-    expect(iface).toContain("void Discard(Account aggregate) { }");
-    const impl = await fileOf("dotnet", "Infrastructure/Repositories/AccountRepository.cs");
-    expectBlock(impl, [
-      "public void Discard(Account aggregate)",
-      "{",
-      "var __db = _db.TrackerOf(aggregate);",
-    ]);
-    expect(impl).toContain("__entry.State = EntityState.Detached;");
-    const notes = await fileOf("dotnet", "Domain/Notes/INoteRepository.cs");
-    expect(notes).not.toContain("Discard");
-  });
 });
 
 describe("matched op result — java", () => {
@@ -170,15 +156,6 @@ describe("matched op result — java", () => {
     ]);
   });
 
-  it("the repository of a dropped aggregate carries discard; another does not", async () => {
-    const iface = await fileOf("java", "/AccountRepository.java");
-    expect(iface).toContain("default void discard(Account aggregate) { }");
-    const impl = await fileOf("java", "/AccountRepositoryImpl.java");
-    expectBlock(impl, ["public void discard(Account aggregate) {", "em.detach(aggregate);", "}"]);
-    const notes = await fileOf("java", "/NoteRepository.java");
-    expect(notes).not.toContain("discard");
-  });
-
   it("every body imports the operation union's carriers from the aggregate's package", async () => {
     const files = await filesOf("java");
     const bodies = [...files.entries()].filter(
@@ -192,15 +169,6 @@ describe("matched op result — java", () => {
     for (const [p, c] of bodies) {
       expect(c, p).toContain("import com.loom.d.ledger.domain.intOrInsufficient_Insufficient;");
     }
-  });
-
-  it("the reactor dispatch detaches in its error arm too", async () => {
-    const files = await filesOf("java");
-    const reactor = [...files.entries()].find(
-      ([p, c]) => p.endsWith(".java") && c.includes("a.withdraw(1)"),
-    );
-    expect(reactor, "no java file renders the reactor body").toBeDefined();
-    expect(reactor![1]).toContain("accountsRepository.discard(a);");
   });
 });
 

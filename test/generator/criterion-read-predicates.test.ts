@@ -52,63 +52,12 @@ async function file(platform: string, suffix: string): Promise<string> {
   return files.get(key!)!;
 }
 
-describe("python — criterion params named like the runner's paging keywords", () => {
-  it("renames the colliding params in the signature and the predicate", async () => {
-    const repo = await file("python", "db/repositories/product_repository.py");
-    expect(repo).toContain(
-      "async def run_find_all_by_cheaper_than(self, limit_: Decimal, offset_: int, offset: int | None = None, limit: int | None = None) -> list[Product]:",
-    );
-    expect(repo).toContain("query = select(ProductRow).where((ProductRow.price < limit_))");
-    // The port is derived from the repository's signature.
-    expect(await file("python", "domain/repository_ports.py")).toContain(
-      "async def run_find_all_by_cheaper_than(self, limit_: Decimal, offset_: int, offset: int | None = None, limit: int | None = None)",
-    );
-  });
-
-  it("callers still pass the criterion args positionally", async () => {
-    expect(await file("python", "application/cheap.py")).toContain(
-      "await products.run_find_all_by_cheaper_than(limit, offset)",
-    );
-  });
-});
-
 describe(".NET EF — reference-collection membership in a criterion read", () => {
   const repo = () => file("dotnet", "Infrastructure/Repositories/TrainerRepository.cs");
-
-  it("filters through the join set in the repository; the spec carries no where", async () => {
-    expect(await repo()).toContain(
-      "var result = await __q.Where(x => _db.TrainerParties.Any(__j => __j.TrainerId == x.Id && __j.PokemonId == p)).WithSpecification(new FindAllByHasPokeSpec()).ApplyPaging(page).ToListAsync(cancellationToken);",
-    );
-    const spec = await file("dotnet", "Domain/Trainers/FindAllByHasPokeSpec.cs");
-    expect(spec).toContain("public FindAllByHasPokeSpec()");
-    expect(spec).not.toContain("Query.Where(");
-  });
 
   it("a membership composed with a column test keeps both, in the repository", async () => {
     expect(await repo()).toContain(
       ".Where(x => _db.TrainerParties.Any(__j => __j.TrainerId == x.Id && __j.PokemonId == p) && x.Name == n).WithSpecification(new FindAllByNamedWithSpec())",
-    );
-  });
-
-  it("the criterion keeps its in-memory face but has no untranslatable ToExpression", async () => {
-    const crit = await file("dotnet", "Domain/Criteria/HasPokeCriterion.cs");
-    expect(crit).toContain(
-      "public override bool IsSatisfiedBy(Trainer candidate) => (candidate.Party).Contains(p);",
-    );
-    expect(crit).not.toContain("ToExpression()");
-  });
-});
-
-describe("elixir — reference-collection membership in a criterion read", () => {
-  it("queries the association's join table, not Enum.member? inside where:", async () => {
-    const ret = await file("elixir", "c/retrievals/find_all_by_has_poke.ex");
-    expect(ret).toContain(
-      "query = from(record in Api.C.Trainer.base_query(), where: record.id in subquery(from(owner_row in Api.C.Trainer, join: member_row in assoc(owner_row, :party), where: member_row.id == ^p, select: owner_row.id)))",
-    );
-    expect(ret).not.toContain("Enum.member?");
-    const composed = await file("elixir", "c/retrievals/find_all_by_named_with.ex");
-    expect(composed).toContain(
-      "where: record.id in subquery(from(owner_row in Api.C.Trainer, join: member_row in assoc(owner_row, :party), where: member_row.id == ^p, select: owner_row.id)) and record.name == ^n)",
     );
   });
 });

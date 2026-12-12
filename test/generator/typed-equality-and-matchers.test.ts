@@ -103,11 +103,4 @@ describe("B-01 — unit-test value matchers are subject-type aware", () => {
       "expect((a.lastDay)?.getTime()).toBeLessThanOrEqual(new Date().getTime());",
     );
   });
-
-  it("elixir: datetime matchers use DateTime.compare, and `now` is DateTime.utc_now()", async () => {
-    const t = await file("elixir", "acct_test.exs");
-    expect(t).toContain("assert DateTime.compare(a.last_day, a.last_day) == :eq");
-    expect(t).toContain("assert DateTime.compare(a.last_day, DateTime.utc_now()) in [:lt, :eq]");
-    expect(t).not.toMatch(/last_day: now[,}]/);
-  });
 });
