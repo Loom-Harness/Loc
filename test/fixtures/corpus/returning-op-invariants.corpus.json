@@ -1,0 +1,6 @@
+{
+  "title": "A returning operation asserts the aggregate's invariants before it returns, like a void one",
+  "doc": "language",
+  "backends": ["node"],
+  "note": "Node only: the frozen backends skip the invariants on a returning operation and wait (frozen-target issue #4662).  `shrinkAndRead` breaks `qty >= 0` and answers 422 with the row untouched."
+}
