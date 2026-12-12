@@ -51,6 +51,7 @@ import { isPrincipalRoleRead } from "../../util/system-principal.js";
 import { bodyUsesPrimitive } from "../../util/uses-primitive.js";
 import { walkWorkflowStmtsDeep } from "../../util/walk.js";
 import type { LoomDiagnostic } from "./diagnostic.js";
+import { guardedOpCalls } from "./exists-checks.js";
 import type { ConstructUse } from "./target-capability-checks.js";
 import { mountedUis } from "./ui-framework-checks.js";
 
@@ -486,6 +487,14 @@ export const POST_FREEZE_ROWS: Readonly<Record<PostFreezeConstruct, PostFreezeRo
       }
       return uses;
     },
+  },
+  "call:guardedOp@body": {
+    label: "a call to an operation whose gate reads a repository through `exists`",
+    backend: (ctx) =>
+      guardedOpCalls(ctx).map((c) => ({
+        what: `${c.owner} (\`${c.call}\`)`,
+        source: c.owner,
+      })),
   },
   "policy:crossTenantRung@context": {
     label: "a `crossTenant` rung (`allow crossTenant on X when …`)",

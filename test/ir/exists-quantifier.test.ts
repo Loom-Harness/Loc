@@ -123,22 +123,35 @@ describe("exists quantifier", () => {
     expect(c).toContain("loom.exists-outside-query");
   });
 
-  it("refuses an in-app call to an operation whose gate reads a repository", async () => {
-    const c = await codes(
-      sys(
-        `operation touch() when exists Share as s where s.target == this.id {
+  // A call evaluates the callee's `exists` gate through the quantified
+  // repository on the live targets; a frozen target does not render that read,
+  // so it refuses the call (`call:guardedOp@body`).  The call's behaviour is the
+  // `scaffold-exists-gated-op` corpus fixture's.
+  const guardedCall = (platform: string): string =>
+    sys(
+      `operation touch() when exists Share as s where s.target == this.id {
           title := "x"
         }`,
-      ).replace(
-        "repository Docs for Doc",
-        `repository Docs for Doc
+      `storage primary { type: postgres }
+  resource state { for: C, kind: state, use: primary }
+  deployable d { platform: ${platform}  contexts: [C]  dataSources: [state]  port: 4000 }`,
+    ).replace(
+      "repository Docs for Doc",
+      `repository Docs for Doc
       commandHandler Touch(d: Doc id) {
         let doc = Docs.get(d)
         doc.touch()
       }`,
-      ),
     );
-    expect(c).toContain("loom.exists-outside-query");
+
+  it("admits an in-app call to an operation whose gate reads a repository on the node", async () => {
+    const c = await codes(guardedCall("node"));
+    expect(c).not.toContain("loom.exists-outside-query");
+    expect(c).not.toContain("loom.target-frozen-unsupported");
+  });
+
+  it("refuses that call on a frozen target", async () => {
+    expect(await codes(guardedCall("python"))).toContain("loom.target-frozen-unsupported");
   });
 
   it("ANDs the write scope into a `for write` quantifier", async () => {

@@ -1,0 +1,24 @@
+{
+  "title": "`scaffoldHandlers` carries an `exists`-gated operation: the handler's call evaluates the gate through the quantified repository",
+  "doc": "scaffold-macros",
+  "backends": [
+    "node"
+  ],
+  "note": "the frozen backends refuse it with `loom.target-frozen-unsupported` (`call:guardedOp@body`)",
+  "apiCaller": {
+    "//": "The workflow's route is a workflow call, not a derived aggregate operation.",
+    "unattributed": [
+      "api.relabeler.run (no such aggregate)"
+    ]
+  },
+  "frozenRefused": [
+    "dotnet",
+    "java",
+    "python",
+    "vanilla"
+  ],
+  "authzGate": {
+    "//": "`relabel`'s `requires` is a data gate: it reads the seal table, not the caller; the fixture's `test e2e` drives its 403 and its 204.",
+    "operation POST /api/racks/{id}/relabel": "rowDataGate"
+  }
+}

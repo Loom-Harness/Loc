@@ -79,6 +79,11 @@ export type PostFreezeConstruct =
    *  declares parameters: the call binds to the action's parameters and runs
    *  the action (`declaredCreateParams`, `src/language/factory-call.ts`). */
   | "call:createAction@eventLog"
+  /** A command handler or workflow body calling an operation whose `requires`
+   *  or `when` holds an in-app `exists`: the call evaluates the gate through
+   *  the quantified aggregate's repository (`guardedOpCalls`,
+   *  `src/ir/validate/checks/exists-checks.ts`). */
+  | "call:guardedOp@body"
   /** A `crossTenant` rung (`allow crossTenant [write] on X when …`): the
    *  callers its `when` admits reach every tenant's rows, an arm of the row
    *  scope that stands without the tenant floor (`src/ir/util/row-scope.ts`). */
@@ -142,6 +147,7 @@ export const POST_FREEZE_CONSTRUCTS: readonly PostFreezeConstruct[] = [
   "expr:moneyFold@body",
   "expr:moneyDisplay@ui",
   "call:createAction@eventLog",
+  "call:guardedOp@body",
   "policy:crossTenantRung@context",
   "read:membershipRole@principal",
   "aggregate:accessRecord@context",

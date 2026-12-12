@@ -47,7 +47,7 @@ const PINS = {
     "derived routes still run their bodies inline against the aggregate class and its repository",
   reviewUntil: "2027-04-30",
   blockedBy: "#5377",
-  max: { aggregate: 476, repository: 581, "host-schema": 107, "handler-impl": 5 } as Readonly<
+  max: { aggregate: 479, repository: 587, "host-schema": 109, "handler-impl": 5 } as Readonly<
     Record<string, number>
   >,
 };
