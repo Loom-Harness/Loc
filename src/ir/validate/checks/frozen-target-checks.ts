@@ -307,6 +307,23 @@ export const POST_FREEZE_ROWS: Readonly<Record<PostFreezeConstruct, PostFreezeRo
           source: `${ctx.name}/handler/${h.name}`,
         })),
   },
+  "result:multiSuccess@handler": {
+    label: "a handler answering a union with more than one non-`error` variant",
+    backend: (ctx) =>
+      [...(ctx.commandHandlers ?? []), ...(ctx.queryHandlers ?? [])]
+        .filter((h) => {
+          const t = h.returnType;
+          if (t?.kind !== "union") return false;
+          const successes = t.variants.filter(
+            (v) => !(v.kind === "entity" && v.declKind === "error"),
+          );
+          return successes.length > 1;
+        })
+        .map((h) => ({
+          what: `handler '${ctx.name}.${h.name}'`,
+          source: `${ctx.name}/handler/${h.name}`,
+        })),
+  },
   "history:multiSchema@deployable": {
     label: "audit or provenance history in more than one context schema of one deployable",
     backend: (ctx, sys, d) => {

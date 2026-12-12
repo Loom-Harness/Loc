@@ -1,0 +1,62 @@
+// A scaffolded handler answers any inline `or` union an operation returns, with
+// or without an `error` variant, on the tagged `type` wire: a union of scalars,
+// a union of records and an error union with several success variants.
+system HandlerUnionResult {
+  subdomain Repairs {
+    context Desk with scaffoldHandlers {
+      payload Repaired { notes: string }
+      payload Replaced { part: string }
+      error Rejected { reason: string }
+
+      aggregate Ticket with crudish {
+        title: string
+        // No `error` variant: two success variants.
+        operation classify(kind: string): int or string {
+          return match {
+            kind == "number" => 7,
+            else => title
+          }
+        }
+        // Two success variants and an error.
+        operation decide(kind: string, notes: string): Repaired or Replaced or Rejected {
+          return match {
+            kind == "reject" => Rejected { reason: title },
+            kind == "repair" => Repaired { notes: notes },
+            else => Replaced { part: notes }
+          }
+        }
+      }
+      repository Tickets for Ticket { }
+    }
+  }
+  api DeskApi with scaffoldApi(of: Repairs) {
+    httpStatus Rejected -> 422
+  }
+  storage primary { type: postgres }
+  resource deskState { for: Desk, kind: state, use: primary }
+  deployable d {
+    platform: __PLATFORM__
+    contexts: [Desk]
+    dataSources: [deskState]
+    serves: DeskApi
+    port: 4000
+  }
+
+  test e2e "a handler answers an inline union on the tagged wire" against d {
+    let t = api.tickets.create({ title: "pump" })
+    let n = api.tickets.classify(t, { kind: "number" })
+    expect(n.type).toBe("int")
+    expect(n.value).toBe(7)
+    let s = api.tickets.classify(t, { kind: "name" })
+    expect(s.type).toBe("string")
+    expect(s.value).toBe("pump")
+
+    expect(api.tickets.decide(t, { kind: "reject", notes: "x" })).toThrow(422)
+    let repaired = api.tickets.decide(t, { kind: "repair", notes: "seal" })
+    expect(repaired.type).toBe("Repaired")
+    expect(repaired.notes).toBe("seal")
+    let replaced = api.tickets.decide(t, { kind: "replace", notes: "impeller" })
+    expect(replaced.type).toBe("Replaced")
+    expect(replaced.part).toBe("impeller")
+  }
+}
