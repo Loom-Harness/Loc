@@ -338,6 +338,9 @@ export function problemTitle(status: number): string {
     // backend titles it the generic "Error".
     case 410:
       return "Gone";
+    // A raw body over its `bytes(max: N)` field (`RAW_BODY_TOO_LARGE`).
+    case 413:
+      return "Content Too Large";
     // The body-carrying kinds' media-type refusal (see UNSUPPORTED_MEDIA_TYPE).
     case 415:
       return "Unsupported Media Type";

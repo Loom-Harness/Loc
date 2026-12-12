@@ -457,7 +457,10 @@ export function lowerAtom(t: TypeRef | TypeAtom, env?: Env): TypeIR {
 
 function lowerBase(t: TypeRef | TypeAtom, env?: Env): TypeIR {
   const base = t.base;
-  if (isPrimitiveType(base)) return { kind: "primitive", name: base.name };
+  if (isPrimitiveType(base))
+    return base.name === "bytes" && base.max !== undefined
+      ? { kind: "primitive", name: "bytes", max: base.max }
+      : { kind: "primitive", name: base.name };
   if (isSlotType(base)) return { kind: "slot" };
   if (isActionType(base)) {
     return base.arg ? { kind: "action", arg: lowerType(base.arg, env) } : { kind: "action" };

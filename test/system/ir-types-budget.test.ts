@@ -86,7 +86,8 @@ const OPTIONAL_MEMBERS: Readonly<Record<string, number>> = {
   // optional in the source.
   "traceability.ts": 12,
 
-  "types.ts": 2,
+  // `TypeIR.primitive.max`: present only on a `bytes(max: N)`.
+  "types.ts": 3,
 
   // `RouteIR.sends`: present only on a `send <Ctx>.<Record>` route;
   // `UiIR.frames`: absent when the ui declares no `frame:`; `FrameIR.markup`:

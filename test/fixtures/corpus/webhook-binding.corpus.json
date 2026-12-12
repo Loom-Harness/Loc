@@ -1,0 +1,43 @@
+{
+  "//": "node only: the hand-written bodies live under hatches/webhook-binding/node/.",
+  "title": "`send` route binding block \u2014 `raw body` into a `bytes(max: N)` field, `header \"\u2026\"` into a `string` field; a signed webhook verified over the exact bytes",
+  "doc": "payloads",
+  "backends": [
+    "node"
+  ],
+  "note": "the frozen backends refuse the binding block and the `bytes` field with `loom.target-frozen-unsupported`",
+  "behavioural": {
+    "xfail": {
+      "dotnet": {
+        "issue": "#6367",
+        "expect": "error",
+        "match": "loom.target-frozen-unsupported",
+        "reason": "frozen target: a `send` route's binding block and a `bytes` field render on node only"
+      },
+      "dapper": {
+        "issue": "#6367",
+        "expect": "error",
+        "match": "loom.target-frozen-unsupported",
+        "reason": "frozen target: a `send` route's binding block and a `bytes` field render on node only"
+      },
+      "java": {
+        "issue": "#6367",
+        "expect": "error",
+        "match": "loom.target-frozen-unsupported",
+        "reason": "frozen target: a `send` route's binding block and a `bytes` field render on node only"
+      },
+      "python": {
+        "issue": "#6367",
+        "expect": "error",
+        "match": "loom.target-frozen-unsupported",
+        "reason": "frozen target: a `send` route's binding block and a `bytes` field render on node only"
+      },
+      "elixir": {
+        "issue": "#6367",
+        "expect": "error",
+        "match": "loom.target-frozen-unsupported",
+        "reason": "frozen target: a `send` route's binding block and a `bytes` field render on node only"
+      }
+    }
+  }
+}

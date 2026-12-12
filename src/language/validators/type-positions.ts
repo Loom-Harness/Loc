@@ -106,6 +106,58 @@ export function checkAuditEntryPositions(model: Model, accept: ValidationAccepto
   }
 }
 
+/** `bytes(max: N)` — an opaque byte string whose maximum size is part of the
+ *  type, so the argument is required, positive, and named `max` when named.
+ *  It stands only as a field of a `command` / `query` record, not in a list or
+ *  a union: the request door is the one place a backend reads it, and the
+ *  maximum is enforced there (413 on a raw body, 422 on a JSON string). */
+export function checkBytesTypes(model: Model, accept: ValidationAcceptor): void {
+  for (const node of modelContents(model)) {
+    if (!isPrimitiveType(node) || node.name !== "bytes") continue;
+    if (node.argName !== undefined && node.argName !== "max")
+      accept("error", diagMessage("loom.bytes-max", {}), {
+        node,
+        property: "argName",
+        code: "loom.bytes-max",
+      });
+    else if (node.max === undefined || node.max <= 0)
+      accept("error", diagMessage("loom.bytes-max", {}), { node, code: "loom.bytes-max" });
+    const t = node.$container;
+    if (!(isTypeRef(t) || isTypeAtom(t))) continue;
+    const position = typeRefPosition(t);
+    const rule = positionRule("bytes", position);
+    if (rule.verdict === "refused") {
+      accept(
+        "error",
+        diagMessage("loom.bytes-position", {
+          position: positionLabel(position),
+          positions: admittedPositionsText("bytes"),
+        }),
+        { node, code: rule.code },
+      );
+      continue;
+    }
+    const record = t.$container?.$container;
+    if (isPayloadDecl(record) && record.kind !== "command" && record.kind !== "query") {
+      accept(
+        "error",
+        diagMessage("loom.bytes-record", { kind: record.kind, record: record.name }),
+        { node, code: "loom.bytes-record" },
+      );
+      continue;
+    }
+    if (isTypeRef(t) && (t.array || t.ctors.length > 0 || t.alternatives.length > 0))
+      accept(
+        "error",
+        diagMessage("loom.bytes-position", {
+          position: "a list, a carrier or a union",
+          positions: admittedPositionsText("bytes"),
+        }),
+        { node, code: "loom.bytes-position" },
+      );
+  }
+}
+
 /** `<Aggregate>Event` — the built-in union an event-sourced aggregate's stream
  *  reads as — stands only as a queryHandler's `<Aggregate>Event paged` return:
  *  the one place the `events(id)` page reaches a caller. */

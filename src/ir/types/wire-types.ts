@@ -223,6 +223,11 @@ export function wireTypeInfo(t: TypeIR, dir: WireDirection): WireTypeInfo {
       if (cur.name === "duration") {
         throw new Error("internal: 'duration' is expression-only and never reaches the wire");
       }
+      // A request record's `bytes` field crosses only at its route's request
+      // door, read through `bytesType` (src/ir/util/bytes-type.ts), never through a wire row.
+      if (cur.name === "bytes") {
+        throw new Error("internal: 'bytes' has no wire row; it crosses only at a request door");
+      }
       return {
         base: cur.name,
         refKind: "primitive",

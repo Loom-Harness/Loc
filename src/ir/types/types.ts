@@ -46,6 +46,12 @@ export type PrimitiveName =
    *  a list of (`docs/audit.md`).  Built in, never declared: every backend
    *  already emits its wire record for the derived history route. */
   | "AuditEntry"
+  /** An opaque byte string — passive like `json`: no operators.  Its maximum
+   *  size is part of the type (`bytes(max: N)`, carried as the primitive's
+   *  `max`) and is enforced where a request binds it: 413 on a raw body, 422
+   *  on a base64 string in a JSON body.  A record field only; a stored
+   *  `bytes` value is refused (`loom.bytes-position`). */
+  | "bytes"
   /** An ABSOLUTE span of time (A5 temporal, https://github.com/Loom-Harness/Loc/blob/cadbe3ba12fb833565704cb9d628c8f41b2090a8/docs/old/plans/stdlib.md) — fixed
    *  millisecond width per unit, so it renders uniformly on every backend.
    *  EXPRESSION-ONLY: not in the grammar's `PrimitiveType`
@@ -147,7 +153,13 @@ export function isPayloadDeclKind(k: EntityDeclKind): k is PayloadKind {
  *  backends spell an id's underlying scalar (column, wire format, CLR/Java
  *  type) as their guid form unconditionally. */
 export type TypeIR =
-  | { kind: "primitive"; name: PrimitiveName }
+  | {
+      kind: "primitive";
+      name: PrimitiveName;
+      /** `bytes` only: the declared maximum size in bytes (`bytes(max: N)`).
+       *  Absent on a `bytes` the validator refuses for having none. */
+      max?: number;
+    }
   | { kind: "id"; targetName: string }
   | { kind: "enum"; name: string }
   | { kind: "valueobject"; name: string }

@@ -41,7 +41,7 @@ export interface TypeTarget {
   /** A primitive scalar (`int`, `money`, `datetime`, …).  `mode` is
    *  `reference` when the primitive sits in a boxed position; only Java acts
    *  on it. */
-  primitive(name: PrimitiveName, mode: TypeMode): string;
+  primitive(name: Exclude<PrimitiveName, "bytes">, mode: TypeMode): string;
   /** An aggregate/entity id reference (`OrderId`); TS namespaces it `Ids.`. */
   id(targetName: string): string;
   /** A homogeneous array; `element` arrives rendered in `reference` mode. */
@@ -66,6 +66,14 @@ export interface TypeTarget {
   named?(kind: "enum" | "valueobject" | "entity", name: string): string;
 }
 
+/** The live half of the contract: the leaves only the reference backend's
+ *  table is typed with (`src/util/post-freeze-constructs.ts`).  A frozen
+ *  backend never sees a `bytes` (`type:bytes@record` is refused there). */
+export interface LiveTypeTarget extends TypeTarget {
+  /** An opaque byte string (`bytes(max: N)`). */
+  bytes(): string;
+}
+
 /**
  * Dispatch a resolved `TypeIR` through a backend's `TypeTarget`.  Owns the full
  * `TypeIR.kind` switch and all recursion; the exhaustive switch makes a new
@@ -77,6 +85,10 @@ export function renderTypeWith(t: TypeIR, target: TypeTarget, mode: TypeMode = "
   const recur = (x: TypeIR): string => renderTypeWith(x, target, "reference");
   switch (t.kind) {
     case "primitive":
+      if (t.name === "bytes") {
+        if (!("bytes" in target)) throw new Error("type: `bytes` renders on the live targets only");
+        return (target as LiveTypeTarget).bytes();
+      }
       return target.primitive(t.name, mode);
     case "id":
       return target.id(t.targetName);

@@ -87,13 +87,23 @@ export const ROWS_C: Record<string, SlotRow> = {
     free: "URL path template string; placeholders are checked only against a send record's fields, the string itself names nothing declared",
   },
   "RouteBind.field": {
-    resolves: "loom.route-send-binding-unsupported",
+    resolves: "loom.route-send-binding",
     fixture: slotFx(
       routeSys(
-        `route POST "/ps/{id}/rename" send C.Rename { payload: header "X-Payload" }`,
+        `route POST "/ps/{id}/rename" send C.Rename { nope: header "X-Nope" }`,
         "command Rename { id: P id  payload: string }",
       ),
-      "payload: header",
+      "nope: header",
+    ),
+  },
+  "PrimitiveType.argName": {
+    resolves: "loom.bytes-max",
+    fixture: slotFx(
+      routeSys(
+        `route POST "/ps/{id}/rename" send C.Rename`,
+        "command Rename { id: P id  blob: bytes(size: 8) }",
+      ),
+      "size: 8)",
     ),
   },
   "RouteBind.header": {

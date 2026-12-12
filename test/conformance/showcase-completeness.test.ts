@@ -200,9 +200,10 @@ const ALLOWLIST = new Set<string>([
   // gate expression, so it adds no node any target renders; covered on all
   // five backends by test/fixtures/corpus/can-permission-query.ddd.
   "CanExpr",
-  // A `send` route's binding block (`{ payload: raw body }`).  Refused until
-  // the `bytes` type lands (`loom.route-send-binding-unsupported`); parse
-  // coverage lives in test/language/send-route.test.ts.
+  // A `send` route's binding block (`{ payload: raw body }`).  It renders on
+  // the reference backend only (a frozen one refuses it as
+  // `loom.target-frozen-unsupported`), and showcase.ddd must generate on all
+  // five; covered on node by test/fixtures/corpus/webhook-binding.ddd.
   "RouteBind",
   // A `channelSource` is a warning (`loom.channelsource-unbound`) until a
   // deployable lists it under `channels:`, which provisions a broker and an

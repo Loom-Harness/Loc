@@ -59,7 +59,7 @@ import {
 const DOMAIN_READ = "a domain read never ships to a frontend";
 
 export const typeRule: Rule = union<TypeIR>("TypeIR", {
-  primitive: { name: keep },
+  primitive: { name: keep, max: keep },
   id: { targetName: keep },
   enum: { name: keep },
   valueobject: { name: keep },

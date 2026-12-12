@@ -105,6 +105,7 @@ export { checkTopLevelFunctions } from "./toplevel-function.js";
 export { checkTraceability } from "./traceability.js";
 export {
   checkAuditEntryPositions,
+  checkBytesTypes,
   checkEventStreamUnionPositions,
   checkTransportTypePositions,
 } from "./type-positions.js";

@@ -43,6 +43,7 @@ import type { MessageEntry } from "./messages/_shared.js";
 import * as auth from "./messages/auth.js";
 import * as backends from "./messages/backends.js";
 import * as behavior from "./messages/behavior.js";
+import * as bytes from "./messages/bytes.js";
 import * as core from "./messages/core.js";
 import * as eventing from "./messages/eventing.js";
 import * as frontends from "./messages/frontends.js";
@@ -68,6 +69,7 @@ export const MESSAGE_FAMILIES = {
   core,
   behavior,
   types,
+  bytes,
   model,
   names,
   workflow,
@@ -92,6 +94,7 @@ export const DIAGNOSTIC_MESSAGES = {
   ...core.messages,
   ...behavior.messages,
   ...types.messages,
+  ...bytes.messages,
   ...model.messages,
   ...names.messages,
   ...workflow.messages,

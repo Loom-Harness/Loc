@@ -37,6 +37,7 @@ import type {
   DeployableIR,
   ParamIR,
   QueryHandlerIR,
+  RouteBindIR,
   RouteIR,
   TypeIR,
 } from "../types/loom-ir.js";
@@ -49,7 +50,10 @@ import { walkWorkflowStmtsDeep } from "./walk.js";
 import { wireStatus } from "./wire-policy.js";
 
 /** Where one handler param's value rides on the wire. */
-export type RoutedParamSource = "path" | "body" | "query";
+/** Where a routed value rides: the path, the query string, the JSON body, or —
+ *  for a field a `send` route's binding block names — the raw request body or
+ *  one request header. */
+export type RoutedParamSource = "path" | "body" | "query" | "raw-body" | "header";
 
 export interface RoutedHandlerBinding {
   readonly param: ParamIR;
@@ -135,9 +139,33 @@ export function resolveRoutedHandler(
  *  `GET /<aggs>/<find>?<param>=…` did.  Every backend's explicit-route emitter
  *  binds by this rule. */
 export function routedParamSource(name: string, route: RouteIR, paged: boolean): RoutedParamSource {
+  const bound = routeBindOf(route, name);
+  if (bound) return bound.source;
   if (routePathTokens(route.path).includes(name)) return "path";
   if (paged || BODYLESS_METHODS.has(route.method.toUpperCase())) return "query";
   return "body";
+}
+
+/** The binding-block entry naming record field `name` on a `send` route, if
+ *  any (`{ payload: raw body, signature: header "X-Signature" }`). */
+export function routeBindOf(route: RouteIR, name: string): RouteBindIR | undefined {
+  return route.binding.kind === "send"
+    ? route.binding.binds.find((b) => b.field === name)
+    : undefined;
+}
+
+/** The status a raw body over its field's `bytes(max: N)` answers: the route
+ *  stops reading at the maximum (ruling 856).  A base64 `bytes` in a JSON body
+ *  over its maximum is a field rejection (422) instead. */
+export const RAW_BODY_TOO_LARGE = 413;
+
+/** The refusal code that 413 carries. */
+export const RAW_BODY_TOO_LARGE_CODE = "problem.content-too-large";
+
+/** True when a `send` route binds a field to the raw request body: the body is
+ *  then that field's bytes, not JSON. */
+export function routeTakesRawBody(route: RouteIR): boolean {
+  return route.binding.kind === "send" && route.binding.binds.some((b) => b.source === "raw-body");
 }
 
 /** Per-param wire source, in declared order.  See the file header for why this
@@ -363,6 +391,7 @@ export function routedErrorStatuses(
     ...(validates ? [wireStatus("field-invalid")] : []),
     ...(isQuery ? [] : [wireStatus("domain-floor", overrides)]),
     ...(routeConcurrency(route, ctx, h)?.readsIfMatch ? [wireStatus("version-conflict")] : []),
+    ...(routeTakesRawBody(route) ? [RAW_BODY_TOO_LARGE] : []),
   ];
   return [...new Set(statuses)].sort((a, b) => a - b);
 }

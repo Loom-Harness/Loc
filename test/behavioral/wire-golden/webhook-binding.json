@@ -1,0 +1,239 @@
+{
+  "case": "webhook-binding",
+  "oracle": "node",
+  "entries": [
+    {
+      "seq": 0,
+      "method": "GET",
+      "path": "/api/deliveries",
+      "status": 200,
+      "body": {
+        "items": [],
+        "page": 1,
+        "pageSize": 20,
+        "total": 0,
+        "totalPages": 0
+      }
+    },
+    {
+      "seq": 1,
+      "method": "POST",
+      "path": "/api/hooks/stripe",
+      "status": 200,
+      "body": {
+        "type": "DeliveryId",
+        "value": "<uuid>"
+      }
+    },
+    {
+      "seq": 2,
+      "method": "GET",
+      "path": "/api/deliveries/{id}",
+      "status": 200,
+      "body": {
+        "id": "<volatile:key>",
+        "rowVersion": 1,
+        "signature": "cd698819a99b8481fb834a4910f251bae9b2b53b98af25cd85e7a63d4ddc0dba",
+        "size": 27
+      }
+    },
+    {
+      "seq": 3,
+      "method": "POST",
+      "path": "/api/hooks/stripe",
+      "status": 200,
+      "body": {
+        "type": "DeliveryId",
+        "value": "<uuid>"
+      }
+    },
+    {
+      "seq": 4,
+      "method": "GET",
+      "path": "/api/deliveries/{id}",
+      "status": 200,
+      "body": {
+        "id": "<volatile:key>",
+        "rowVersion": 1,
+        "signature": "9aad7e2b35cecefcca151bb0d7f78ee75db300ca466d63580e5ffd40dfdd2cb0",
+        "size": 18
+      }
+    },
+    {
+      "seq": 5,
+      "method": "GET",
+      "path": "/api/deliveries",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "id": "<volatile:key>",
+            "rowVersion": 1,
+            "signature": "cd698819a99b8481fb834a4910f251bae9b2b53b98af25cd85e7a63d4ddc0dba",
+            "size": 27
+          },
+          {
+            "id": "<volatile:key>",
+            "rowVersion": 1,
+            "signature": "9aad7e2b35cecefcca151bb0d7f78ee75db300ca466d63580e5ffd40dfdd2cb0",
+            "size": 18
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 2,
+        "totalPages": 1
+      }
+    },
+    {
+      "seq": 6,
+      "method": "GET",
+      "path": "/api/deliveries",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "id": "<volatile:key>",
+            "rowVersion": 1,
+            "signature": "cd698819a99b8481fb834a4910f251bae9b2b53b98af25cd85e7a63d4ddc0dba",
+            "size": 27
+          },
+          {
+            "id": "<volatile:key>",
+            "rowVersion": 1,
+            "signature": "9aad7e2b35cecefcca151bb0d7f78ee75db300ca466d63580e5ffd40dfdd2cb0",
+            "size": 18
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 2,
+        "totalPages": 1
+      }
+    },
+    {
+      "seq": 7,
+      "method": "POST",
+      "path": "/api/hooks/stripe",
+      "status": 401,
+      "body": {
+        "code": "Billing.InvalidSignature.message",
+        "detail": "Invalid Signature",
+        "instance": "/api/hooks/stripe",
+        "status": 401,
+        "title": "Invalid Signature",
+        "type": "/errors/invalid-signature"
+      }
+    },
+    {
+      "seq": 8,
+      "method": "POST",
+      "path": "/api/hooks/stripe",
+      "status": 413,
+      "body": {
+        "code": "problem.content-too-large",
+        "detail": "The request body is larger than 64 bytes.",
+        "instance": "/api/hooks/stripe",
+        "status": 413,
+        "title": "Content Too Large",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 9,
+      "method": "GET",
+      "path": "/api/deliveries",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "id": "<volatile:key>",
+            "rowVersion": 1,
+            "signature": "cd698819a99b8481fb834a4910f251bae9b2b53b98af25cd85e7a63d4ddc0dba",
+            "size": 27
+          },
+          {
+            "id": "<volatile:key>",
+            "rowVersion": 1,
+            "signature": "9aad7e2b35cecefcca151bb0d7f78ee75db300ca466d63580e5ffd40dfdd2cb0",
+            "size": 18
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 2,
+        "totalPages": 1
+      }
+    },
+    {
+      "seq": 10,
+      "method": "POST",
+      "path": "/api/hooks/ping",
+      "status": 200,
+      "body": "hello/abc-123"
+    },
+    {
+      "seq": 11,
+      "method": "POST",
+      "path": "/api/hooks/ping",
+      "status": 200,
+      "body": "hello/none"
+    },
+    {
+      "seq": 12,
+      "method": "POST",
+      "path": "/api/attachments",
+      "status": 200,
+      "body": 3
+    },
+    {
+      "seq": 13,
+      "method": "POST",
+      "path": "/api/attachments",
+      "status": 422,
+      "body": {
+        "code": "problem.field-invalid",
+        "detail": "One or more fields are invalid.",
+        "errors": [
+          {
+            "code": "field.rule",
+            "message": "Must be at most 8 bytes",
+            "pointer": "/blob"
+          }
+        ],
+        "instance": "/api/attachments",
+        "status": 422,
+        "title": "Validation failed",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 14,
+      "method": "PATCH",
+      "path": "/api/deliveries",
+      "status": 405,
+      "body": {
+        "code": "problem.method-not-allowed",
+        "detail": "method PATCH is not supported for /api/deliveries",
+        "instance": "/api/deliveries",
+        "status": 405,
+        "title": "Method Not Allowed",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 15,
+      "method": "GET",
+      "path": "/__loom_no_such_path",
+      "status": 404,
+      "body": {
+        "code": "problem.no-route",
+        "detail": "no route for GET /__loom_no_such_path",
+        "instance": "/__loom_no_such_path",
+        "status": 404,
+        "title": "Not Found",
+        "type": "about:blank"
+      }
+    }
+  ]
+}
