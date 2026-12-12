@@ -39,6 +39,20 @@ import { projectionReadShape } from "../../util/projection-read.js";
 import { walkWorkflowStmtsDeep } from "../../util/walk.js";
 import type { LoomDiagnostic } from "./diagnostic.js";
 
+/** The primitives a query string carries as one scalar — the set the derived
+ *  projection route checks. */
+const QUERY_STRING_PRIMITIVES: readonly string[] = [
+  "string",
+  "int",
+  "long",
+  "bool",
+  "decimal",
+  "money",
+  "date",
+  "datetime",
+  "guid",
+];
+
 /** Why a body read does not fit the projection it names, or undefined when it
  *  does.  A folded projection is read by `all()` / `get(key)`; a query-time one
  *  by `all()` when it answers rows and `get()` when it answers one aggregate
@@ -62,12 +76,14 @@ function projectionReadMisfit(
     return declared === 0
       ? "it declares no parameters"
       : `it declares ${declared} parameter${declared === 1 ? "" : "s"}, so read it as \`${p.name}(…).${s.single ? "get" : "all"}()\``;
-  const carried = (t: TypeIR): boolean =>
-    t.kind === "id" ||
-    (t.kind === "primitive" && ["string", "int", "long", "bool"].includes(t.name));
+  const carried = (t: TypeIR): boolean => {
+    if (t.kind === "optional") return carried(t.inner);
+    if (t.kind === "id" || t.kind === "enum") return true;
+    return t.kind === "primitive" && QUERY_STRING_PRIMITIVES.includes(t.name);
+  };
   const unread = p.params?.find((q) => !carried(q.type));
   if (unread)
-    return `its parameter '${unread.name}' is not a string, int, long, bool or id, which a body read passes as it is`;
+    return `its parameter '${unread.name}' is not a scalar a query string carries (a primitive, an id or an enum, optionally nullable), which a body read passes as it is`;
   const shape = projectionReadShape(p);
   if (shape === "one" && !s.single) return "it answers one row; read it with `get()`";
   if (shape === "many" && s.single) return "it answers rows; read them with `all()`";
