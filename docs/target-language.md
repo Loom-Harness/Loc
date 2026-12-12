@@ -9,7 +9,7 @@ How to read it:
 - **The "When" column.** `today` means it works on today's compiler. `today, changing` means it works today and its spelling or behaviour will change. `coming` means the direction is decided and it is not built, or only partly. `after v1` means it is decided, additive and not part of `version 1`. `not planned` means it is deliberately left out.
 - **Where it runs.** A `coming` construct is decided once for the language (grammar, validators, the compiler's facts and reference outputs) and rendered on the reference pair, node (Hono) with React and the `shadcn` pack. A frozen target refuses it with an error until it returns through the conformance gate. A macro prints one form on every host and never reads the target; a frozen host refuses what it does not render.
 - **Code fences.** A fence marked `ddd` parses on today's compiler. A plain-text fence shows syntax that is coming and does not parse yet; its spelling is the decided one.
-- **Decisions live elsewhere.** What is decided, what is still open and in what order things are built is kept on the project's tracking issue. Where this page and that record disagree, the record wins.
+- **This page is the authority.** Every settled decision about the language is on this page: the tables say what each construct is, and each section ends with a **Decided** list of the rules and their reasons that the tables do not spell out. A later decision edits the matching section. What is still open with the owner, and in what order things are built, is kept on GitHub issues, not here.
 
 Related pages: [`how-do-i.md`](how-do-i.md) for what to use today, [`boundaries.md`](boundaries.md) for what Loom leaves to other systems.
 
