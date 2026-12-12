@@ -50,9 +50,9 @@ export type StartAnswer =
 /** The start a bus binding stands for; undefined for a handler binding. */
 export function workflowStartOf(
   ctx: CommandBusContext,
-  binding: HandlerBinding,
+  caught: HandlerBinding,
 ): WorkflowStart | undefined {
-  const ref = binding.handler;
+  const ref = caught.handler;
   if (ref.form !== "workflow-create") return undefined;
   const workflow = ctx.workflows.find((w) => w.name === ref.workflow);
   const create = workflow?.creates.find(
@@ -61,7 +61,7 @@ export function workflowStartOf(
   if (!workflow || !create) return undefined;
   return {
     context: ctx.name,
-    record: binding.record,
+    record: caught.record,
     workflow,
     create,
     body: {
@@ -87,8 +87,8 @@ export function workflowStartFor(
   ctx: CommandBusContext,
   record: string,
 ): WorkflowStart | undefined {
-  const binding = handlerFor(ctx, record);
-  return binding ? workflowStartOf(ctx, binding) : undefined;
+  const caught = handlerFor(ctx, record);
+  return caught ? workflowStartOf(ctx, caught) : undefined;
 }
 
 /** What `start` answers: the create's declared result, else the started

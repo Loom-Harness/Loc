@@ -4,5 +4,23 @@
   "backends": [
     "node"
   ],
-  "note": "`let r = send` binds the started create's result, else the started instance's id; a start joins the sending body's transaction; a route starts the workflow at any path and answers the create's result."
+  "note": "`let r = send` binds the started create's result, else the started instance's id; a start joins the sending body's transaction; a route starts the workflow at any path and answers the create's result.",
+  "apiCaller": {
+    "//": "The workflow routes the fixture runs; same not-lifted workflow-route class.",
+    "unattributed": [
+      "api.hold.instances (no such aggregate)",
+      "api.hold.run (no such aggregate)",
+      "api.holder.run (no such aggregate)",
+      "api.openThenFail.run (no such aggregate)",
+      "api.opener.run (no such aggregate)",
+      "api.tab.run (no such aggregate)"
+    ]
+  },
+  "typing": {
+    "unknown{no-rule}": {
+      "n": 2,
+      "why": "`let r = send \u2026`: the typing pass has no rule for a send expression",
+      "issue": "#6742"
+    }
+  }
 }

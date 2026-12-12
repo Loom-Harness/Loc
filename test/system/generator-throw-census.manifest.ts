@@ -1631,6 +1631,10 @@ export const CLASSIFICATIONS: Record<string, ThrowClassification> = {
       "refineClauseFor/takeSingleFieldChain screen with classifyForWire + refineRenderable before rendering; renderRefineExpr has no other production caller. (src/generator/zod-refine.ts:320, :338-339)",
   },
 
+  "src/platform/hono/shared/explicit-handlers-builder.ts#buildExplicitRoutesFile": {
+    invariant:
+      "`emit.ts` registers a dispatch entry in `sentRecords` for every start `reachedWorkflowStarts` lists, and that list holds every served route's `routedStart`, so a route reaching a start always finds its entry.",
+  },
   "src/platform/hono/shared/explicit-handlers-builder.ts#contextDispatchBlocks": {
     invariant:
       "`dispatchedHandlers` keeps exactly the handlers `emitRouteHandler` splices a dispatch entry out of (a non-extern, non-paged, non-expected-failure catcher of its record), so the entry is always emitted; a handler without one would be a bus entry the bus cannot call, which this check turns into a build failure instead of a silent gap.",
@@ -1695,6 +1699,10 @@ export const CLASSIFICATIONS: Record<string, ThrowClassification> = {
   "src/platform/hono/shared/skeleton-shell/index.ts#pinOf": {
     invariant:
       "Reads a fixed name from the registered node package's own pin set, which carries every name the shell asks for; no .ddd input reaches the throw.",
+  },
+  "src/platform/hono/shared/workflow-builder.ts#buildWorkflowsFile": {
+    invariant:
+      "`emit.ts` registers a dispatch entry in `sentRecords` for every start `reachedWorkflowStarts` lists before it passes that same list here, so each start has its entry.",
   },
   "src/platform/hono/shared/workflow-builder.ts#historyLet": {
     invariant:
