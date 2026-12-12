@@ -441,6 +441,11 @@ export interface MigrationsIR {
   /** The primary `state` storage binding of the chain's contexts (`pg`,
    *  `analyticsDb`); empty string when none binds one. */
   storageName: string;
+  /** The deployable that renders this generation, when the chain records one.
+   *  A context chain is rendered by the deployable that hosts its context; once
+   *  the context leaves the model, the host its newest entry names keeps
+   *  rendering the chain (its closing drop included). */
+  host?: string;
   /** The chain's schema before this generation; `null` for its initial one. */
   baseline: SchemaSnapshot | null;
   /** The chain's schema after this generation. */

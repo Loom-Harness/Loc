@@ -3291,6 +3291,7 @@ export function buildMigrations(
       chain: unit.kind,
       module: unit.name,
       storageName,
+      ...(unit.kind === "context" ? { host: unit.host } : {}),
       baseline,
       next: stamped,
       steps,
@@ -4997,7 +4998,7 @@ function findPrimaryStorageBinding(
   return null;
 }
 
-function describeMigration(steps: MigrationStep[]): string {
+export function describeMigration(steps: MigrationStep[]): string {
   if (steps.length === 1) {
     const s = steps[0]!;
     switch (s.op) {

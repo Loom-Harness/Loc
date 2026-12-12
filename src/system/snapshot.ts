@@ -12,6 +12,9 @@ import type { SchemaSnapshot, TableShape } from "../ir/types/migrations-ir.js";
 export interface SnapshotStore {
   /** The module's baseline schema, or `null` when it has none yet. */
   read(module: string): SchemaSnapshot | null;
+  /** Every chain key the store holds a baseline for, when it can list them —
+   *  how a chain whose context left the model is found. */
+  keys?(): readonly string[];
 }
 
 export function memorySnapshotStore(initial: Record<string, SchemaSnapshot> = {}): SnapshotStore {
@@ -19,6 +22,7 @@ export function memorySnapshotStore(initial: Record<string, SchemaSnapshot> = {}
     read(module: string): SchemaSnapshot | null {
       return initial[module] ?? null;
     },
+    keys: () => Object.keys(initial),
   };
 }
 

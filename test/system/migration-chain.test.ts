@@ -395,6 +395,60 @@ describe("generate system with a chain", () => {
     expect(out.get(sql[0]!)).toContain('"note"');
   });
 
+  describe("a context the model no longer declares", () => {
+    const two = (withCore: boolean) => `system S {
+  subdomain Ware {
+    context Wx {
+      aggregate Product with crudish { name: string }
+      repository Products for Product {}
+    }
+  }
+${
+  withCore
+    ? `  subdomain Core {
+    context Cx {
+      aggregate Project with crudish { name: string }
+      repository Projects for Project {}
+    }
+  }
+`
+    : ""
+}  api WareApi from Ware
+${withCore ? "  api CoreApi from Core\n" : ""}  storage pg { type: postgres }
+  resource wst { for: Wx, kind: state, use: pg }
+${withCore ? "  resource cst { for: Cx, kind: state, use: pg }\n" : ""}  deployable api { platform: node  contexts: [${withCore ? "Wx, Cx" : "Wx"}]  dataSources: [${withCore ? "wst, cst" : "wst"}]  serves: [${withCore ? "WareApi, CoreApi" : "WareApi"}]  port: 3000 }
+}`;
+
+    it("is refused by the destructive gate, not silently dropped from the chain", async () => {
+      // Mutation-checked: without `removedContextDeltas` the removal derives no
+      // step, and this resolves instead of refusing.
+      await expect(
+        recordChain([two(true), two(false)], { allowDestructive: false }),
+      ).rejects.toThrow(/DROP TABLE cx\.projects/);
+      await expect(
+        generateSystemFiles(two(false), { migrationChain: await recordChain([two(true)]) }),
+      ).rejects.toThrow(MigrationDriftError);
+    });
+
+    it("records the drop under --allow-destructive and keeps rendering the chain on its host", async () => {
+      const chain = await recordChain([two(true), two(false)]);
+      const cx = chain.entries.filter((e) => e.module === "Cx");
+      expect(cx.map((e) => e.name)).toEqual(["Initial", "Gen1"]);
+      expect(cx[1]!.host).toBe("api");
+      expect(cx[1]!.schema.tables).toEqual([]);
+      const out = await generateSystemFiles(two(false), { migrationChain: chain });
+      const sql = [...out.keys()].filter((k) => /^api\/migrations\/contexts\/Cx\/.*\.sql$/.test(k));
+      expect(sql.map((k) => out.get(k)!.includes("DROP TABLE"))).toEqual([false, true]);
+    });
+
+    it("closes the chain: once dropped, nothing is left to record", async () => {
+      const chain = await recordChain([two(true), two(false)]);
+      await expect(
+        generateSystemFiles(two(false), { migrationChain: chain }),
+      ).resolves.toBeDefined();
+    });
+  });
+
   it("writes no migration state into the output tree", async () => {
     const out = await generateSystemFiles(V2, { migrationChain: await recordChain([V1, V2]) });
     expect([...out.keys()].filter((k) => k.startsWith("provenance/"))).toEqual([]);
