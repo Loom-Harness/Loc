@@ -1,0 +1,35 @@
+
+system Shop {
+  api ShopApi from Catalog
+  subdomain Catalog {
+    context Cat {
+      enum Status { active inactive }
+      valueobject Contact { email: string  phone: string }
+      aggregate Category with crudish { name: string  derived display: string = name }
+      aggregate Product with crudish {
+        name:     string
+        price:    money
+        inStock:  bool
+        note:     string?
+        status:   Status
+        category: Category id?
+        contact:  Contact
+        tags:     string[]?
+        operation deactivate() { inStock := false }
+        operation rename(newName: string) { name := newName }
+      }
+      repository Products for Product { }
+      repository Categories for Category { }
+      workflow restock transactional {
+        create(sku: string, qty: int) { precondition qty > 0  let p = Product.create(name: sku, price: 0, status: Status.active, contact: Contact { email: sku, phone: sku }) }
+      }
+    }
+  }
+  storage db { type: postgres }
+  resource catState { for: Cat, kind: state, use: db }
+  ui WebApp with scaffold(aggregates: [Product, Category], workflows: [restock]) {
+    api Shop: ShopApi
+  }
+  deployable api { platform: node contexts: [Cat] dataSources: [catState] serves: ShopApi port: 3000 }
+  deployable web { platform: feliz design: corporate targets: api ui: WebApp { Shop: api } port: 3005 }
+}

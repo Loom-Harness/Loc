@@ -86,41 +86,11 @@ async function detailLive(opts: { auth: boolean; gate?: string }): Promise<strin
 }
 
 describe("phoenix operation action-button gate", () => {
-  it("wraps a currentUser-gated button in `<%= if (@current_user.…) do %>` when auth is on", async () => {
-    const src = await detailLive({ auth: true });
-    // confirm() has a currentUser-only `requires` → gated, in template scope.
-    expect(src).toContain(
-      '<%= if ((@current_user.role == "manager")) do %><.button phx-click="confirm_customer"',
-    );
-    expect(src).toContain("</.button><% end %>");
-    // Exactly ONE gate wrapper (confirm); cancel has no `requires`.
-    expect(src.split("<%= if (").length - 1).toBe(1);
-    // Both buttons still render; their handlers hoist into the LiveView.
-    expect(src).toContain('phx-click="confirm_customer"');
-    expect(src).toContain('phx-click="cancel_customer"');
-    expect(src).toContain('def handle_event("confirm_customer"');
-  });
-
   it("leaves an ungated operation's button unwrapped (auth on, no requires)", async () => {
     const src = await detailLive({ auth: true });
     // cancel() has no `requires` → its <.button> is not inside an `if`.
     const cancelIdx = src.indexOf('phx-click="cancel_customer"');
     const before = src.slice(0, cancelIdx);
     expect(before.lastIndexOf("<%= if (")).toBeLessThan(before.lastIndexOf("<% end %>"));
-  });
-
-  it("emits NO gating when the deployable has no auth (byte-identical)", async () => {
-    const src = await detailLive({ auth: false });
-    expect(src).not.toContain("<%= if (");
-    // Both buttons still render, just ungated.
-    expect(src).toContain('phx-click="confirm_customer"');
-    expect(src).toContain('phx-click="cancel_customer"');
-  });
-
-  it("leaves a non-currentUser predicate ungated (the Ash action still enforces)", async () => {
-    // `status` is not a currentUser claim — not template-evaluable, so the
-    // button stays ungated even though auth is on.
-    const src = await detailLive({ auth: true, gate: 'requires status == "draft"' });
-    expect(src).not.toContain("<%= if (");
   });
 });

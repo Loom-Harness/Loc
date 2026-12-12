@@ -1,0 +1,19 @@
+
+system S {
+  subdomain D {
+    context B {
+      valueobject Addr { city: string  zip: string? }
+      event Opened { booking: Booking id, origin: Addr, alt: Addr?, stops: Addr[] }
+      aggregate Booking persistedAs: eventLog {
+        origin: Addr
+        create open(origin: Addr, alt: Addr?, stops: Addr[]) { emit Opened { booking: id, origin: origin, alt: alt, stops: stops } }
+        apply(e: Opened) { origin := e.origin }
+      }
+      repository Bookings for Booking { }
+    }
+  }
+  api A from D
+  storage primary { type: postgres }
+  resource bLog { for: B, kind: eventLog, use: primary }
+  deployable api { platform: python  contexts: [B]  dataSources: [bLog]  serves: A port: 3000 }
+}

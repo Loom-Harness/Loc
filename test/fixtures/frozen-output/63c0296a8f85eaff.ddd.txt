@@ -1,0 +1,40 @@
+
+system Shop {
+  subdomain Sales {
+    context Orders {
+      enum OrderStatus { Draft Confirmed }
+      aggregate Order {
+        code: string
+        total: money
+        status: OrderStatus
+        derived display: string = code
+      }
+      repository Orders for Order {}
+      projection SalesByStatus {
+        status: OrderStatus
+        orderCount: int
+        revenue: money
+        from Order as o
+        group by o.status
+        select status = o.status, orderCount = count(), revenue = sum(o.total)
+      }
+    }
+  }
+  api SalesApi from Sales
+  storage pg { type: postgres }
+  resource ordersState { for: Orders, kind: state, use: pg }
+  ui WebApp {
+    framework: angular
+    api Sales: SalesApi
+    component RevenueTile(caption: string) {
+      body: Stack { Text { caption }, Chart { kind: "bar", of: Sales.SalesByStatus, x: r => r.status, y: r => r.revenue } }
+    }
+    page Dash {
+      route: "/dash"
+      title: "Dashboard"
+      body: Stack { RevenueTile { caption: "Revenue" } }
+    }
+  }
+  deployable api { platform: node contexts: [Orders] dataSources: [ordersState] serves: SalesApi port: 8080 }
+  deployable web { platform: web design: angularMaterial targets: api ui: WebApp { Sales: api } port: 3000 }
+}

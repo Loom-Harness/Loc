@@ -67,7 +67,7 @@ describe("MikroORM timerSource scheduling", () => {
     const sched = (await emit(sys("mikroorm", 'cron: "*/5 * * * *"'))).get("d/host/scheduler.ts");
     expect(sched, "scheduler.ts was not emitted on the mikroorm adapter").toBeDefined();
     const src = sched as string;
-    expect(src).toContain('import { EntityManager } from "@mikro-orm/postgresql";');
+    expect(src).toContain('import type { EntityManager } from "@mikro-orm/postgresql";');
     expect(src).toContain("export async function startTimerScheduler(\n  db: EntityManager,");
     expect(src).not.toContain('from "drizzle-orm"');
     expect(src).not.toContain('from "./schema"');

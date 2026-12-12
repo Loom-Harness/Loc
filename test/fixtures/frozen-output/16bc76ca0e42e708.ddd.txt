@@ -1,0 +1,39 @@
+
+    system Fulfil {
+      subdomain D {
+        context Fulfillment {
+  aggregate Order { customerId: string  status: string  total: int }
+  repository Orders for Order { }
+  aggregate Shipment {
+    orderRef: Order id
+    status: string
+    operation markTracked() audited { status := "Tracked" }
+  }
+  repository Shipments for Shipment { }
+  event OrderPlaced { order: Order id, at: datetime }
+  event ShipmentRequested { shipment: Shipment id, order: Order id, at: datetime }
+  channel Lifecycle { carries: [OrderPlaced, ShipmentRequested]  delivery: broadcast  retention: ephemeral }
+  workflow OrderFulfillment {
+    orderId: Order id
+    attempts: int
+    create(p: OrderPlaced) by p.order {
+      let ship = Shipment.create(orderRef: p.order, status: "Pending")
+      emit ShipmentRequested { shipment: ship.id, order: p.order, at: now() }
+    }
+    on(s: ShipmentRequested) by s.order {
+      let ship = Shipments.get(s.shipment)
+      ship.markTracked()
+    }
+  }
+}
+      }
+      storage primary { type: postgres }
+      resource fulfillmentState { for: Fulfillment, kind: state, use: primary }
+      deployable api {
+        platform: dotnet
+        contexts: [Fulfillment]
+        dataSources: [fulfillmentState]
+        port: 5000
+      }
+    }
+  

@@ -1,0 +1,28 @@
+
+system Files {
+  api FApi from S
+  subdomain S {
+    context Ctx {
+      aggregate Doc with crudish {
+        name: string
+        blob: File
+        thumb: File?
+      }
+      repository Docs for Doc { }
+    }
+  }
+  storage db { type: postgres }
+  storage blobs { type: localDisk }
+  resource st { for: Ctx, kind: state, use: db }
+  resource fs { for: Ctx, kind: objectStore, use: blobs }
+  ui App {
+    framework: flutter
+    api F: FApi
+    page NewDoc {
+      route: "/docs/new"
+      body: Stack { CreateForm(of: Doc) }
+    }
+  }
+  deployable api { platform: node contexts: [Ctx] dataSources: [st, fs] serves: FApi port: 3000 }
+  deployable mobile { platform: flutter targets: api ui: App { F: api } port: 3006 }
+}

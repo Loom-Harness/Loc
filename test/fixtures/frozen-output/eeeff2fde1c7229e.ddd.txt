@@ -1,0 +1,49 @@
+
+system Shop {
+  subdomain Sales {
+    context Orders {
+      enum OrderStatus { Draft Confirmed }
+      aggregate Order {
+        code: string
+        total: money
+        status: OrderStatus
+        derived display: string = code
+      }
+      repository Orders for Order {}
+      criterion Confirmed of Order as o = o.status == OrderStatus.Confirmed
+      projection SalesTotals {
+        orders: int
+        revenue: money
+        from Order as o
+        where Confirmed
+        select orders = count, revenue = sum(o.total)
+      }
+    }
+  }
+
+  api SalesApi from Sales
+  storage primarySql { type: postgres }
+  resource ordersState { for: Orders, kind: state, use: primarySql }
+
+  ui WebApp with scaffold(subdomains: [Sales]) {
+    framework: vue
+    api Sales: SalesApi
+    page Dash {
+      route: "/dash"
+      title: "Dashboard"
+      body: Stack {
+        QueryView {
+          of: Sales.SalesTotals,
+          empty: Text { "No data" },
+          data: t => Group {
+            Stat { "Orders", t.orders },
+            Stat { "Revenue", Money { t.revenue } }
+          }
+        }
+      }
+    }
+  }
+
+  deployable api { platform: node contexts: [Orders] dataSources: [ordersState] serves: SalesApi port: 8080 }
+  deployable web { platform: web design: vuetify targets: api ui: WebApp { Sales: api } port: 3000 }
+}

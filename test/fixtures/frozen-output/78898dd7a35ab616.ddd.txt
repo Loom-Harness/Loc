@@ -1,0 +1,26 @@
+
+  system Shop {
+    subdomain Sales {
+      context Sales {
+        aggregate Order with crudish { status: string }
+        repository Orders for Order { }
+      }
+    }
+    api SalesApi from Sales
+    ui Web {
+      framework: vue
+      api Sales: SalesApi
+      component Banner() { body: Heading { "Shop Banner" } }
+      page Home { route: "/" state { status: string = "" } body: Banner() }
+    }
+    storage primary { type: postgres }
+    resource salesState { for: Sales, kind: state, use: primary }
+    deployable api {
+      platform: node
+      contexts: [Sales]
+      dataSources: [salesState]
+      serves: SalesApi
+      port: 3000
+    }
+    deployable web { platform: web design: vuetify targets: api ui: Web { Sales: api } port: 3100 }
+  }

@@ -358,7 +358,6 @@ function renderMikroSeedFile(
   const header = lines(
     "// Auto-generated.  Do not edit by hand.",
     usesDecimal && `import Decimal from "decimal.js";`,
-    `import { EntityManager } from "@mikro-orm/postgresql";`,
     `import { NoopDomainEventDispatcher } from "${barrel("events")}";`,
     ...aggs.map((a) => `import { ${a} } from "${aggregateModule(a)}";`),
     ...aggs.map((a) => `import { ${a}Repository } from "${repositoryModule(a)}";`),
@@ -369,7 +368,7 @@ function renderMikroSeedFile(
     lines(
       header,
       "",
-      `type Db = EntityManager;`,
+      `type Db = ${TT.EntityManager};`,
       "",
       `// \`default\` always runs; other datasets opt in via ${RUNTIME_ENV.seed} (comma-separated).`,
       "function datasetEnabled(dataset: string, requested: Set<string>): boolean {",

@@ -1,0 +1,57 @@
+// Server-sourced create defaults through a SCAFFOLDED create handler — the twin
+// of the derived create route's per-request coalesce, spelled with
+// `context … with scaffoldHandlers` + `api … with scaffoldApi(of: …)`.
+//
+// `openedAt = now()` and `owner = currentUser.role` cannot ride the wire as a
+// constant default, so the create request takes both as optional fields.  The
+// handler body reads them off its command record
+// (`let o = Ticket.create(title: cmd.title, openedAt: cmd.openedAt, …)`), so the
+// request door that builds the record fills an omitted field from its default
+// per request, exactly as the derived create route does: a body that leaves
+// both out reads back the caller's role and a creation instant, and a body that
+// sends `owner` keeps the value it sent.
+system ServerDefaultsScaffolded {
+  user { id: string  role: string }
+
+  subdomain Desk {
+    context Support with scaffoldHandlers {
+      aggregate Ticket {
+        title: string
+        openedAt: datetime = now()
+        owner: string = currentUser.role
+
+        create(title: string, openedAt: datetime, owner: string) { }
+      }
+      repository Tickets for Ticket { }
+    }
+  }
+
+  test e2e "a scaffolded create fills its server-sourced defaults per request" against d {
+    // Both defaulted fields omitted: the door fills them.
+    let t = api.tickets.create({ title: "T-1" })
+    expect(api.tickets.getById(t).title).toBe("T-1")
+    expect(api.tickets.getById(t).owner).toBe("agent")
+    expect(api.tickets.getById(t).openedAt).not.toBeNull()
+
+    // A sent value wins over the default.
+    let sent = api.tickets.create({ title: "T-2", owner: "triage" })
+    expect(api.tickets.getById(sent).owner).toBe("triage")
+    expect(api.tickets.getById(sent).openedAt).not.toBeNull()
+
+    expect(api.tickets.all().total).toBe(2)
+  }
+
+  api DeskApi with scaffoldApi(of: Desk)
+  storage primary { type: postgres }
+  resource supportState { for: Support, kind: state, use: primary }
+
+  deployable d {
+    platform: dotnet { persistence: dapper }
+    contexts: [Support]
+    dataSources: [supportState]
+    serves: DeskApi
+    port: 4000
+    auth: required
+  }
+}
+// loom-test-source: test/fixtures/corpus/server-defaults-scaffolded.ddd

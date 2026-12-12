@@ -1,0 +1,31 @@
+
+  system S {
+    subdomain M { context Sales {
+      aggregate Order with crudish {
+        customerId: string
+        operation confirm() { }
+      }
+      repository Orders for Order { }
+    } }
+    api SalesApi from M
+    ui WebApp {
+      framework: angular
+      api Sales: SalesApi
+
+      component Counter(caption: string) {
+        state { n: int = 0 }
+        derived doubled: int = n * 2
+        action bump() { n := n + 1 }
+        body: Stack {
+          Text { caption },
+          Text { string(doubled) },
+          Button { "more", onClick: bump }
+        }
+      }
+      page Home { route: "/" body: Stack { Counter(caption: "hits") } }
+    }
+    storage primary { type: postgres }
+    resource salesState { for: Sales, kind: state, use: primary }
+    deployable api { platform: node, contexts: [Sales], serves: SalesApi, dataSources: [salesState], port: 3000 }
+    deployable web { platform: web design: angularMaterial, targets: api, port: 3001, ui: WebApp { Sales: api } }
+  }

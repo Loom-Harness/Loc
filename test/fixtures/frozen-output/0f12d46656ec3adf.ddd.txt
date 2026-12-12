@@ -1,0 +1,28 @@
+
+  system Demo {
+    subdomain M {
+      context C {
+        enum Status { Open, Closed }
+        aggregate Doc {
+          name: string
+          status: Status
+          createdAt: datetime
+          derived display: string = name
+        }
+        repository Docs for Doc { }
+      }
+    }
+    api DemoApi from M
+    ui DemoUi {
+      page Landing {
+        route: "/"
+        body: QueryView { of: Doc.all, data: docs => Table { rows: docs, testid: "tbl-x", Column("Name", d => d.name) } }
+      }
+    }
+    storage loomDb { type: postgres }
+    resource cState { for: C, kind: state, use: loomDb }
+    deployable phoenixApp {
+      platform: elixir design: coreComponents, contexts: [C], dataSources: [cState], serves: DemoApi,
+      ui: DemoUi, port: 4000
+    }
+  }

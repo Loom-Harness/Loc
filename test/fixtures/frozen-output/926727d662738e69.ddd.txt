@@ -1,0 +1,51 @@
+
+system Shop {
+  subdomain Sales { context Orders {
+    enum Kind { default, class, new, plain }
+    aggregate Product with crudish {
+      label: string
+      kind: Kind
+      toString: string
+      runtimeType: string
+    }
+    repository Products for Product { }
+  } }
+  api ShopApi from Sales
+  storage pg { type: postgres }
+  resource ordersState { for: Orders, kind: state, use: pg }
+  ui App {
+    api Shop: ShopApi
+    store Cart {
+      state { switch: string[]  case: int = 0 }
+      action add(new: string) { switch += new  case += 1 }
+    }
+    component Tag(default: string, class: int) {
+      state { switch: bool = false  new: int = class }
+      action flip() { switch := !switch }
+      action bump(var: int) { let case = var + 1  new := new + case }
+      body: Card { Stack { Text { `{default} {new}` }, Button { "flip", onClick: flip } } }
+    }
+    component Label(switch: string) {
+      derived assert: int = 1
+      body: Text { `{switch} {assert}` }
+    }
+    page Home {
+      route: "/"
+      state { default: string = "x"  class: int = 0  new: string = ""  k: Kind = Kind.default  items: string[] = []  runtimeType: int = 2 }
+      derived while: int = runtimeType * 3
+      action inc(do: int) { let var = do + class  class := var }
+      action pick() { k := Kind.new }
+      body: Stack {
+        Text { default },
+        Text { `{class} {while} {Cart.case}` },
+        Text { `{items.where(new => new == "a").count}` },
+        For { each: Cart.switch, class => Card { class } },
+        Tag(default: "a", class: 2),
+        Label(switch: "s")
+      }
+    }
+    page Other(default: string) { route: "/o/:default" body: Text { default } }
+  }
+  deployable api { platform: node contexts: [Orders] dataSources: [ordersState] serves: ShopApi port: 3000 }
+  deployable app { platform: flutter targets: api ui: App { Shop: api } port: 3006 }
+}

@@ -1,0 +1,28 @@
+
+system RC {
+  subdomain Roster {
+    context Roster with scaffoldPaged(of: TrainersHoldingInParty) {
+      aggregate Pokemon with crudish {
+        species: string
+      }
+      aggregate Trainer with crudish {
+        name: string
+        party: Pokemon id[]
+      }
+      repository Trainers for Trainer { }
+      criterion TrainersHoldingInParty(pokemon: Pokemon id) of Trainer = this.party.contains(pokemon)
+      repository Pokemons for Pokemon {}
+    }
+  }
+  api RApi with scaffoldPagedApi(of: TrainersHoldingInParty) from Roster
+  storage pg { type: postgres }
+  resource st { for: Roster, kind: state, use: pg }
+  deployable api {
+    platform: elixir
+    design: coreComponents
+    contexts: [Roster]
+    dataSources: [st]
+    serves: RApi
+    port: 4000
+  }
+}

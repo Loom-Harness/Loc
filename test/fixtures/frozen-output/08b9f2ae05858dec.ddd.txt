@@ -1,0 +1,37 @@
+
+system Persist {
+  api A from D
+  subdomain D { context C {
+    aggregate Thing { name: string }
+    repository Things for Thing {}
+  } }
+  storage db { type: postgres }
+  resource st { for: C, kind: state, use: db }
+  ui App {
+    framework: flutter
+    api Shop: A
+    store Prefs persist: local {
+      state {
+        plain: string = "x"
+        nickname: string?
+        retryCount: int?
+        lastSeen: datetime?
+        blob: json
+      }
+      action setPlain(v: string) { plain := v }
+    }
+    store Filters persist: url {
+      state {
+        q: string = ""
+        extra: json
+      }
+      action setQ(v: string) { q := v }
+    }
+    page Home {
+      route: "/"
+      body: Stack { Heading { "H", level: 1 }, Text { Prefs.plain }, Text { Filters.q } }
+    }
+  }
+  deployable api1 { platform: node contexts: [C] dataSources: [st] serves: A port: 8081 }
+  deployable app { platform: flutter targets: api1 ui: App { Shop: api1 } port: 3006 }
+}

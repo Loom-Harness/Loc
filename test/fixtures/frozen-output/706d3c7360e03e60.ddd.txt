@@ -1,0 +1,26 @@
+
+  system Demo {
+    subdomain M {
+      context C {
+        aggregate Doc with crudish { name: string  derived display: string = name }
+        repository Docs for Doc
+        aggregate Note shape: document, with crudish { title: string  derived display: string = title }
+        repository Notes for Note
+      }
+    }
+    api DemoApi from M
+    ui DemoUi {
+      api Api: DemoApi
+      page Landing { route: "/:id" body: QueryView {
+        of: Api.Doc.byId(id),
+        empty: Empty { "not found" },
+        data: rec => Text { rec.name }
+      } }
+    }
+    storage pg { type: postgres }
+    resource st { for: C, kind: state, use: pg }
+    deployable phoenixApp {
+      platform: elixir design: coreComponents, contexts: [C], dataSources: [st], serves: DemoApi, port: 4000
+      ui: DemoUi { Api: phoenixApp }
+    }
+  }

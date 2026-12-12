@@ -411,7 +411,7 @@ export const messages = {
     sourceType: unknown;
     suggestion?: unknown;
   }) =>
-    `${p.label}: config key '${p.key}' is not recognised by sourceType '${p.sourceType}' — it will be ignored.` +
+    `${p.label}: config key '${p.key}' is not recognised by sourceType '${p.sourceType}', so no adapter would read it.` +
     didYouMean(p.suggestion),
   "loom.config-key-type": (p: { label: unknown; key: unknown; expected: unknown }) =>
     `${p.label}: config key '${p.key}' expects ${p.expected}.`,
@@ -474,6 +474,9 @@ export const messages = {
   // ----------------------------------------------------------------------
   // src/macros/expander.ts
   // ----------------------------------------------------------------------
+  "loom.capability-shadowed-by-macro": (p: { name: unknown }) =>
+    `capability '${p.name}' has the name of a built-in macro, and 'with ${p.name}' always runs the macro, ` +
+    `so this capability is never applied.  Rename it.`,
   "loom.capability-host-invalid": (p: { name: unknown; hostKind: unknown }) =>
     `Capability '${p.name}' can only be applied to an aggregate or context (got '${p.hostKind}').  ` +
     "A capability is a pure mixin over domain state, not a UI or API concern.",

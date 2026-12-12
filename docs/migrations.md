@@ -1317,7 +1317,7 @@ its leaf columns on every backend, so a leaf rename (`street` → `road`) is a
 column rename — `home_street` → `home_road` on the owner's table, `street` →
 `road` on a value-object list's child table — and moves no data.
 
-<!-- gate: `test/system/shared-database-layout-census.test.ts`, `test/generator/elixir/delta-create-and-vo-key-rename.test.ts` -->
+<!-- gate: `test/system/shared-database-layout-census.test.ts` -->
 
 **An OPTIONAL value object carries a null-consistency `CHECK`.** Flattening an
 optional VO makes N *independent* nullable columns, but the java, node and

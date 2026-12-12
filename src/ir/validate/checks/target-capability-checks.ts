@@ -264,6 +264,15 @@ function tenantOwnedReferenceUses(
     }));
 }
 
+/** The statements an event-sourced command body can hold that are neither a
+ *  guard, a `let` nor an `emit`, and so have no place in a runner that only
+ *  appends events (the direct mutations are refused by the ES discipline). */
+const NON_EVENT_STATEMENTS: Partial<Record<StmtIR["kind"], string>> = {
+  call: "a call",
+  expression: "an expression statement",
+  return: "a `return`",
+};
+
 /** Where each backend construct is used, per hosted context. */
 export const BACKEND_DETECTORS: Readonly<Record<BackendConstruct, BackendDetector>> = {
   "member:precondition@save": (ctx, sys) => preconditionUses(ctx, sys, false),
@@ -546,6 +555,40 @@ export const BACKEND_DETECTORS: Readonly<Record<BackendConstruct, BackendDetecto
             },
           ]
         : [];
+    }),
+  "stmt:non-event@event-sourced-command": (ctx) =>
+    ctx.aggregates.filter(aggregateIsEventSourced).flatMap((agg) => {
+      const commands = [
+        ...agg.operations.map((o) => ({
+          label: `operation '${agg.name}.${o.name}'`,
+          body: o.statements,
+        })),
+        ...(agg.creates ?? []).map((c) => ({
+          label: `create '${agg.name}.${c.name}'`,
+          body: c.statements,
+        })),
+        ...(agg.destroys ?? []).map((d) => ({
+          label: `destroy '${agg.name}.${d.name}'`,
+          body: d.statements,
+        })),
+      ];
+      return commands.flatMap(({ label, body }) => {
+        const kinds = new Set<string>();
+        for (const top of body)
+          walkStmtsDeep(top, (n) => {
+            const label = NON_EVENT_STATEMENTS[n.kind];
+            if (label) kinds.add(label);
+          });
+        return kinds.size > 0
+          ? [
+              {
+                what: `event-sourced ${label} with ${[...kinds].join(" and ")}`,
+                source: `${ctx.name}/${agg.name}`,
+                origin: agg.origin,
+              },
+            ]
+          : [];
+      });
     }),
 };
 
@@ -854,6 +897,17 @@ function refuse(
       refused(
         diags,
         diagMessage("loom.target-unsupported#save-precondition-unrendered", {
+          what: use.what,
+          dName,
+          target: t,
+        }),
+        use,
+      );
+      return;
+    case "event-sourced-command-statement":
+      refused(
+        diags,
+        diagMessage("loom.target-unsupported#event-sourced-command-statement", {
           what: use.what,
           dName,
           target: t,

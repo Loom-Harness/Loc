@@ -1,0 +1,30 @@
+
+  valueobject UnLocode {
+    value: string
+    invariant unLocode5Characters: value.length == 5
+  }
+  system S {
+    subdomain F {
+      context R {
+        valueobject Outer {
+          origin: UnLocode
+          destination: UnLocode
+        }
+        aggregate Shipment with crudish {
+          reference: string
+          route: Outer
+        }
+        repository Shipments for Shipment { }
+      }
+    }
+    api A from F
+    storage pg { type: postgres }
+    resource st { for: R, kind: state, use: pg }
+    deployable d {
+      platform: java
+      contexts: [R]
+      dataSources: [st]
+      serves: A
+      port: 4000
+    }
+  }

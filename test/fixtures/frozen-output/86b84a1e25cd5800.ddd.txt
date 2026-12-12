@@ -1,0 +1,1050 @@
+// showcase.ddd — the Loom "tech showcase" conformance fixture.
+//
+// A single coherent platform-engineering / DevTools-SaaS system that
+// exercises EVERY language feature so the cross-generator harness has one
+// example touching the whole surface.  Domain: a developer platform that
+// manages projects, build pipelines, deployments, and the engineers who
+// operate them.
+//
+// Parses + validates with zero errors and zero warnings (pinned for every
+// examples/ and journey/ model by test/conformance/examples-zero-warnings.test.ts).
+
+// ---------------------------------------------------------------------------
+// Top-level (ambient) helper `function` (stdlib Phase B) — pure,
+// expression-form, visible workspace-wide.  INLINES at every call site during
+// lowering (no emitted function), so it needs no owning aggregate.  Exercised
+// in Project's `derived` below.
+// ---------------------------------------------------------------------------
+function isBlank(s: string): bool = s.trim().length == 0
+
+// ---------------------------------------------------------------------------
+// Traceability artifacts (sit above the model).
+// ---------------------------------------------------------------------------
+requirement US-001 {
+    type: UserStory
+    title: "An engineer can register a project and run a pipeline"
+    status: InProgress
+    priority: 1
+}
+
+requirement AC-001 parent US-001 {
+    type: AcceptanceCriteria
+    title: "A pipeline can only run when the project is active"
+}
+
+requirement US-002 {
+    type: UserStory
+    title: "An operator can promote a build to a deployment environment"
+    status: Approved
+}
+
+requirement AC-002 parent US-002 {
+    type: AcceptanceCriteria
+    title: "Builds are uniquely identified by commit sha"
+}
+
+system DevPlatform {
+
+    // System-wide visual identity.
+    theme {
+        primary: "#4f46e5"
+        neutral: "#64748b"
+        radius: "md"
+        fontFamily: "Inter, system-ui, sans-serif"
+    }
+
+    // The language this model's text is written in (BCP-47); defaults to "en".
+    i18n {
+        source: "en"
+    }
+
+    // Strongly-typed JWT claim shape; `currentUser` types against this.
+    user {
+        id: guid
+        role: string
+        permissions: string[]
+    }
+
+    // Capability (filter + stamp) — the typed cross-cutting concern, applied
+    // to an aggregate via the explicit `implements` member (ImplementsDecl);
+    // `with` is the sugar twin. Adds `createdByRole`, a read filter, and an
+    // onCreate stamp to every implementor.
+    capability ownerStamped {
+        createdByRole: string
+        // SelfType — `Self id` resolves to the implementor's own id type.
+        supersededBy: Self id?
+        filter this.createdByRole == currentUser.role
+        stamp onCreate { createdByRole := currentUser.role }
+    }
+
+    // Auth config — OIDC handshake + claims mapping. Covers AuthBlock,
+    // OidcConfig, LiteralAuthValue + EnvAuthValue, ClaimsMap, ClaimEntry.
+    auth {
+        enforcement: opt
+        provider: keycloak
+        oidc {
+            issuer: env("OIDC_ISSUER")
+            clientId: "loom-console"
+            clientSecret: env("OIDC_CLIENT_SECRET")
+            audience: "loom-api"
+            scopes: ["openid", "profile"]
+        }
+        sessions: jwt
+        claims: {
+            role: "role",
+            permissions: "realm_access.roles"
+        }
+    }
+
+    // -----------------------------------------------------------------
+    // Projects module — registry of projects + their build pipelines.
+    // -----------------------------------------------------------------
+    subdomain Projects {
+
+        permissions { manageProjects, viewReports }
+
+        // `scaffoldPaged(of: <criterion>)` — the ergonomic paged, criterion-
+        // filtered list read (read-path-architecture.md).  Exercises a scalar
+        // `ref` macro arg (MacroArgRef) and is the surviving replacement for the
+        // shorthand `view` a paged list read used to spell.
+        context Catalog with scaffoldPaged(of: ActiveNamed), scaffoldGet(of: Project, key: "name") {
+
+            enum Visibility { Private, Internal, Public }
+
+            valueobject Slug {
+                value: string
+                invariant slugIsRequired: value.length > 0
+                invariant slugMustBeLowercaseLettersDigitsOrDashes: value.matches("^[a-z][a-z0-9-]*$")
+                derived label: string = value + " (slug)"
+            }
+
+            event ProjectArchived { project: Project id, at: datetime }
+            event ProjectArchivedRecorded { project: Project id, count: int }
+            event ArchivalReset { project: Project id }
+            // Infrastructure tick (scheduling.md) — fired by the `catalogSweep`
+            // timerSource.  A plain event; its timer-ness is derived from being a
+            // timerSource's `for:` target.  (Catalog's migrations owner here is a
+            // non-node backend, so the node-only Phase-1 scheduler is not emitted
+            // for showcase — see examples/timers.ddd for the working node demo.)
+            event CatalogSweepTick { project: Project id, at: datetime }
+
+            // Channel — the event-transport contract carrying a context's events.
+            channel ProjectEvents { carries: [ProjectArchived, CatalogSweepTick] }
+
+            // Payload family (PayloadDecl record forms) — the four sugar
+            // keywords carry intent over the same record shape.
+            command RenameProjectCmd  { newName: string }
+            query   ProjectsByVis     { visibility: Visibility }
+            response ProjectCard      { projectId: Project id, name: string, visibility: Visibility }
+            error   ProjectNotFound   { resource: string }
+
+            // Named-union payload (PayloadDecl union form + TypeAtom arms) —
+            // the reusable twin of an inline `A or B`.
+            payload ProjectOutcome = ProjectCard | ProjectNotFound
+
+            // Query cluster — reusable predicate + named retrieval bundle.
+            // (Explicit `loads:` is intentionally omitted: it's gated at IR
+            // validation, loom.retrieval-loads-unsupported.)
+            criterion ActiveNamed(needle: string) of Project = this.active == true && this.name == needle
+
+            retrieval ByActiveName(needle: string) of Project {
+                where: ActiveNamed(needle)
+                sort:  [name asc, sequence desc]
+            }
+
+            // Domain service (read-only tier) — a repo query orchestrated
+            // without mutation/commit (DomainService + DomainServiceOperation).
+            domainService ProjectQueries {
+                operation nameTaken(name: string): bool {
+                    return Projects.findBy(name: name) != null
+                }
+            }
+
+            aggregate Project with crudish {
+                // `immutable` (FieldAccess) — settable at creation, then only by
+                // the gated operations that assign them (`rename` / `archive`),
+                // so crudish's generic update cannot bypass their `requires`.
+                name: string immutable
+                description: string?
+                visibility: Visibility
+                active: bool immutable
+                sequence: long
+                externalId: guid?
+                tags: string[]?
+                budget: decimal check budgetCannotBeNegative: budget >= 0
+                createdAt: datetime
+                contains pipelines: Pipeline[]
+
+                // SavePrecondition — a save-time guard: the store checks it
+                // atomically with the UPDATE, and a write that finds the stored
+                // row failing it answers the default ConcurrencyConflict (409).
+                precondition onUpdate persisted.name != ""
+
+                invariant nameIsRequired: name.length > 0
+                invariant pipelineCountCannotBeNegative: pipelines.count >= 0 when active == true
+
+                // uniqueness invariant (uniqueness-and-indexes.md): a project
+                // name is a natural key — derives a DB unique index + a 23505 → 409
+                // conflict mapping across every backend.
+                unique (name)
+
+                // derived prop with match + ternary + unary + paren + literals
+                derived headline: string = match {
+                    (visibility == Public) => "public: " + name,
+                    (visibility == Internal) => "internal",
+                    else => (active ? "active" : "archived")
+                }
+
+                derived pipelineCount: int = pipelines.count
+
+                // DecLit + NullLit literal coverage.
+                derived overBudget: bool = budget > 100.0
+                derived hasDescription: bool = description != null
+
+                // PrimitiveConversion — `string(<non-string>)` coercion.
+                derived seqLabel: string = "seq-" + string(sequence)
+
+                // Top-level function call (stdlib Phase B) — `isBlank` inlines
+                // to `name.trim().length == 0` here (no emitted function).
+                derived hasName: bool = !isBlank(name)
+
+                // TemplateStr — A6 string interpolation (backtick + `{hole}`);
+                // multi-hole to exercise START / MIDDLE / END segments.
+                derived seqTag: string = `seq-{sequence} / budget {budget}`
+
+                function isActive(): bool = active == true
+
+                function badge(): string = !active ? "off" : "on"
+
+                operation rename(newName: string) {
+                    requires currentUser.role == "admin"
+                    precondition newNameIsRequired: newName.length > 0
+                    name := newName
+                }
+
+                operation archive() {
+                    requires currentUser.role == "admin"
+                    precondition onlyActiveProjectsCanBeArchived: active == true
+                    active := false
+                    emit ProjectArchived { project: id, at: now() }
+                }
+
+                operation addPipeline(label: string) {
+                    precondition pipelinesCanOnlyBeAddedToActiveProjects: isActive()
+                    pipelines += Pipeline { label: label, runCount: 0 }
+                }
+
+                // extern operation — the user-supplied handler owns the
+                // logic; the .ddd body may only carry preconditions (gates
+                // that run before the handler).
+                operation syncFromVcs() extern {
+                    precondition onlyActiveProjectsCanSync: active == true
+                }
+
+                // private operation
+                private operation touch() {
+                    createdAt := now()
+                }
+
+                // Union-returning mutating operation (exception-less) — the
+                // subject a frontend `match await` statement narrows (Stage 2,
+                // async-actions-and-effects.md).  Always returns the error
+                // variant here; the success arm rides the declared union type.
+                operation reserve(): Project or ProjectNotFound {
+                    return ProjectNotFound { resource: name }
+                }
+
+                entity Pipeline {
+                    label: string
+                    runCount: int
+                    invariant runCountCannotBeNegative: runCount >= 0
+                    derived displayLabel: string = label + " #" + "x"
+                }
+
+                test "renaming to empty is rejected" verifies TC-001 {
+                    let p = Project.create(
+                        name: "demo",
+                        visibility: Public,
+                        active: true,
+                        sequence: 1,
+                        budget: 0.0,
+                        createdAt: now()
+                    )
+                    expect(p.rename("")).toThrow()
+                }
+                derived display: string = name
+            }
+
+            repository Projects for Project
+
+            // Non-transactional workflow.  The guard references the module
+            // permission catalogue (permissions.manageProjects → the runtime
+            // string "Projects.manageProjects"), so a real OIDC token whose
+            // realm roles lack the permission is DENIED with 403 — the
+            // conformance-parity runtime-authorization test exercises this
+            // with the bundled Keycloak's demo user (roles: user/agent).
+            workflow registerProject {
+              create(name: string, visibility: Visibility) {
+                requires currentUser.permissions.contains(permissions.manageProjects)
+                  precondition nameIsRequired: name.length > 0
+                  let proj = Project.create(
+                      name: name,
+                      visibility: visibility,
+                      active: true,
+                      sequence: 0,
+                          budget: 0.0,
+                      createdAt: now()
+                  )
+                  proj.addPipeline("default")
+              }
+            }
+
+            // A natural-key read answers absence (`T?`): `if let` narrows it,
+            // and the `else` answers the miss as a 404.
+            workflow resolveProject {
+              create(name: string) {
+                  if let p = Projects.findBy(name: name) {
+                      p.addPipeline("resolved")
+                  } else {
+                      notFound
+                  }
+              }
+            }
+
+            // ForStmt + Repo.run (named retrieval) + RetrievalLiteral (inline).
+            workflow scanProjects {
+              create(needle: string) {
+                  let matched = Projects.all(ByActiveName(needle), page: { offset: 0, limit: 100 })
+                  for p in matched {
+                      p.addPipeline("scan")
+                  }
+                  let adhoc = Projects.all(ActiveNamed(needle), sort: [sequence desc], page: { offset: 0, limit: 100 })
+              }
+            }
+
+            // Event-sourced saga — OnDecl + Apply + create-by-correlation.
+            workflow ArchivalTracker eventSourced {
+                project: Project id      // correlation field → stream key
+                archivedCount: int       // folded state
+
+                create(e: ProjectArchived) by e.project {
+                    emit ProjectArchivedRecorded { project: e.project, count: 1 }
+                }
+                on(e: ProjectArchived) by e.project {
+                    emit ProjectArchivedRecorded { project: e.project, count: 1 }
+                }
+                // The nightly `catalogSweep` timer tick resets the tally.
+                on(t: CatalogSweepTick) by t.project {
+                    emit ArchivalReset { project: t.project }
+                }
+                apply(rec: ProjectArchivedRecorded) { archivedCount := archivedCount + rec.count }
+                apply(r: ArchivalReset) { archivedCount := 0 }
+                // HandleDecl is deliberately ABSENT.  `handle reset() { … }` used
+                // to sit here as "a command handler on the saga", but no backend
+                // has ever emitted a `handle` — no route, no handler, no method —
+                // so it was an unreachable continuation advertised as a feature
+                // (#2864 D5).  M-T5.34 refuses it outright
+                // (`loom.workflow-handle-unsupported`), which this file must obey:
+                // its contract at the top is "parses + validates with zero errors".
+                // Re-add it only together with the emitter (mission M-T6.58).
+            }
+
+            // IfLetStmt — single-row criterion lookup; bound only in `then`.
+            // NotFoundStmt — the `else` answers the standard 404.
+            workflow touchActive {
+              create(needle: string) {
+                  if let p = Projects.find(ActiveNamed(needle)) {
+                      p.addPipeline("found")
+                  } else {
+                      notFound "no active project"
+                  }
+              }
+            }
+
+            // Seed (Seed + SeedRow) — dataset rows materialised at migrate time.
+            seed default {
+                Project { name: "Seeded Alpha", visibility: Public, active: true, sequence: 0, budget: 0.0, createdAt: "2024-01-01T00:00:00Z" }
+                Project { name: "Seeded Beta",  visibility: Internal, active: false, sequence: 1, budget: 10.0, createdAt: "2024-01-02T00:00:00Z" }
+            }
+        }
+    }
+
+    // -----------------------------------------------------------------
+    // Delivery module — builds + deployments.
+    // -----------------------------------------------------------------
+    subdomain Delivery {
+        context Builds with scaffoldGet(of: BySha) {
+
+            enum BuildState { Queued, Running, Passed, Failed }
+
+            valueobject Duration {
+                seconds: int
+                invariant durationCannotBeNegative: seconds >= 0
+            }
+
+            event BuildPromoted { build: Build id, env: string, at: datetime }
+
+            aggregate Build with crudish, versioned {
+                commitSha: string
+                buildState: BuildState
+                // `total` is a plain field here to keep the showcase's wire shape
+                // free of lineage keys.  The `provenanced` modifier is demonstrated
+                // in examples/provenance.ddd.
+                // `immutable`: only the gated `promote` moves it after creation.
+                total: int immutable
+                cost: money? check costCannotBeNegative: cost == null || cost >= 0
+                startedAt: datetime
+
+                invariant commitShaIsRequired: commitSha.length > 0
+
+                // MoneyLit — `money("…")` constructor literal.
+                derived costFloor: money = money("0.00")
+
+                function passed(): bool = buildState == Passed
+
+                operation promote(env: string) {
+                    requires currentUser.role == "admin"
+                    precondition onlyPassedBuildsCanBePromoted: passed()
+                    total := total + 1
+                    emit BuildPromoted { build: id, env: env, at: now() }
+                }
+                derived display: string = commitSha
+            }
+
+            repository Builds for Build { }
+            criterion BySha(commitSha: string) of Build = this.commitSha == commitSha
+
+            // TestPrincipal — a context integration test runs as the dev-stub
+            // principal with the `as { … }` claims set; the same clause on a
+            // line of its own switches the principal for what follows.
+            test "a build recorded by an admin reads back" as { role: "admin", permissions: ["builds.read"] } {
+                let b = Build.create(commitSha: "abc1234", buildState: Passed, total: 0, startedAt: now())
+                as { role: "viewer" }
+                let read = Build.find(b.id)
+                expect(read.commitSha).toBe("abc1234")
+            }
+
+            // Transactional workflow with explicit isolation level.
+            workflow promoteToProduction transactional(serializable) {
+              create(buildId: Build id) {
+                requires currentUser.role == "admin"
+                  let b = Builds.get(buildId)
+                  b.promote("production")
+              }
+            }
+        }
+    }
+
+    // -----------------------------------------------------------------
+    // Accounts module — engineers (wire-validation showcase).
+    // -----------------------------------------------------------------
+    subdomain Accounts {
+        // SensitivityCatalogue — the data categories this subdomain's fields
+        // may be tagged with.
+        sensitivity { pii }
+        context People with scaffoldGet(of: ByHandle) {
+
+            aggregate Engineer with crudish {
+                handle: string
+                  check handleMustBeThreeToThirtyTwoCharacters: handle.length >= 3 && handle.length <= 32
+                // SensitivityClause — PII tagging on a field, redacted on the
+                // wire for every caller but an admin (`mask unless`).
+                email: string sensitive(pii)
+                  check emailMustBeValid: email.matches("^[^@]+@[^@]+\\.[^@]+$") && email.length <= 120
+                  mask unless currentUser.role == "admin"
+                level: int check levelMustBeBetweenOneAndTen: level >= 1 && level <= 10
+                onCall: bool
+
+                // ImplementsDecl — explicit capability application.
+                implements ownerStamped
+
+                invariant handleMustDifferFromEmail: handle != email
+                private invariant handleMustBeLowercaseStartingWithLetter: handle.matches("^[a-z][a-z0-9_]*$")
+                derived display: string = handle
+            }
+
+            // MacroArgBool — `crudish(updateOnly: true)` composes with
+            // softDeletable (which owns the create/destroy lifecycle).
+            aggregate Squad with crudish(updateOnly: true), softDeletable {
+                name: string
+                invariant squadNameIsRequired: name.length > 0
+                derived display: string = name
+            }
+
+            repository Engineers for Engineer { }
+            criterion ByHandle(handle: string) of Engineer = this.handle == handle
+            // ExistsExpr — an engineer on call whose handle names a live squad:
+            // a correlated EXISTS that carries Squad's own softDeletable scope.
+            criterion OnCallSquadLead of Engineer = this.onCall && exists Squad as s where s.name == this.handle
+        }
+    }
+
+    // -----------------------------------------------------------------
+    // Layered architecture: api / storage / ui / deployable.
+    // -----------------------------------------------------------------
+    // ApiStatus — per-error HTTP status mapping in an api contract block.
+    api ProjectsApi with scaffoldGetApi(of: Project, key: "name") from Projects {
+        httpStatus ProjectNotFound -> 404
+    }
+    api DeliveryApi with scaffoldGetApi(of: BySha) from Delivery
+    api AccountsApi with scaffoldGetApi(of: ByHandle) from Accounts
+
+    storage primarySql { type: postgres }
+    // The by-id read cache's store: valkey in the dev compose.
+    storage hotCache { type: redis }
+    // A vendor config map (ConfigEntry) with the keys its sourceType declares.
+    // The storage binds a kind, so declaring it without a use is valid.
+    storage artifactStore {
+        type: s3
+        config: { bucket: "showcase-artifacts", region: "eu-west-1" }
+    }
+
+    // Layout — header/main/footer slots; the header exercises the Sticky
+    // primitive and a walker primitive with a generated module (`Apps`, the
+    // apps of the gateway in front of the ui, nothing outside one), which the
+    // shell imports from beside it. Covers Layout, LayoutNamedSlot,
+    // LayoutMainSlot, Sticky.
+    layout ConsoleFrame {
+        header {
+            Sticky {
+                top: "0",
+                Container { Heading { "DevPlatform", level: 3 }, Apps {} }
+            }
+        }
+        main
+        footer {
+            Container { Text { "© DevPlatform" } }
+        }
+    }
+
+    // ----- UI 1: rich explicit pages (covers walker primitives) -----
+    ui Console {
+        api Projects: ProjectsApi
+        api Delivery: DeliveryApi
+        api Accounts: AccountsApi
+
+        // Client-side store (Store + ActionDecl).
+        store DraftBox {
+            state { count: int = 0 }
+            action bump() { count := count + 1 }
+        }
+
+        // Live channel param + notification (UiChannelParam + UiNotification).
+        channel Live: Catalog.ProjectEvents
+        on Live.ProjectArchived(e) { toast("A project was archived") }
+
+        // Extern UI function (UiFunction).
+        function initials(name: string): string extern from "./helpers"
+
+        // Component with slot + action params (SlotType + ActionType).
+        component Panel(head: slot, onPick: action(Project)) {
+            body: Stack { head, Button { "Pick" } }
+        }
+
+        // Project list — Stack / Breadcrumbs / Anchor / Text / Toolbar /
+        // Heading / Button / QueryView / Skeleton / Alert / Empty / Paper /
+        // Table / Column / IdLink / EnumBadge / DateDisplay.
+        page ProjectList {
+            route: "/projects"
+            title: "Projects"
+            requires currentUser.role == "admin"
+            body: Stack {
+                Breadcrumbs {
+                    Anchor { "Home", to: "/" },
+                    Text { "Projects" }
+                },
+                Toolbar {
+                    Heading { "Projects", level: 2 },
+                    Button { "New project", to: "/projects/new", testid: "projects-create" }
+                },
+                QueryView {
+                    of: Projects.Project.all,
+                    loading: Skeleton { count: 5 },
+                    error: Alert { "Couldn't load projects" },
+                    empty: Empty { "No projects yet." },
+                    data: rows => Paper {
+                        Table {
+                            rows: rows,
+                            striped: true,
+                            highlight: true,
+                            rowTestid: r => "projects-row-" + r.id,
+                            Column { "ID", o => IdLink { o.id, of: Project } },
+                            Column { "Name", o => Text { o.name } },
+                            Column { "Visibility", o => EnumBadge { o.visibility } },
+                            Column { "Created", o => DateDisplay { o.createdAt } }
+                        },
+                        padding: "none"
+                    },
+                    testid: "projects-query"
+                },
+                testid: "projects-list"
+            }
+        }
+
+        // Project create — Form.
+        page ProjectNew {
+            route: "/projects/new"
+            title: "New project"
+            body: Stack {
+                Breadcrumbs {
+                    Anchor { "Home", to: "/" },
+                    Anchor { "Projects", to: "/projects" },
+                    Text { "New" }
+                },
+                Heading { "Create project", level: 2 },
+                Card { CreateForm { of: Project, testid: "projects-new" } },
+                testid: "projects-new-page"
+            }
+        }
+
+        // The MONEY-PRIMITIVE form witness (M-T1.23 / audit F18).  `Build.cost`
+        // is `money?`, so the crudish update form on this page renders the
+        // pack's `field-input-money` template — the only shape in any
+        // build-matrix example that makes an emitted page bind `Decimal`.
+        // Without it, the pack's `{from: "decimal.js", named: ["Decimal"]}`
+        // declaration and the page shell's own `import Decimal from
+        // "decimal.js"` both landed in one file (TS2300) and every
+        // `generated-*-build` gate stayed green.
+        //
+        // The money field rides the UPDATE form, not the `CreateForm` beside
+        // it: `CreateForm` renders `createInputFields(agg).filter(f =>
+        // !f.optional)` (see `_walker/primitives/forms.ts`), so an OPTIONAL
+        // money field never reaches a create form.  Making `cost` required
+        // instead would change the wire and every `builds.create` literal in
+        // this file — a witness must not move the thing it witnesses.
+        page BuildDesk(id: Build id) {
+            route: "/builds/:id/edit"
+            title: "Edit build"
+            body: Stack {
+                Heading { "Create build", level: 2 },
+                Card { CreateForm { of: Build, testid: "builds-new" } },
+                Heading { "Edit build", level: 2 },
+                Text { id },
+                Modal {
+                    OperationForm { of: Build, op: update, testid: "builds-update" },
+                    title: "Update build",
+                    trigger: Button { "Update" }
+                },
+                testid: "builds-desk-page"
+            }
+        }
+
+        // Project detail — covers the remaining layout primitives:
+        // Group / Grid / Container / Tabs / Field / NumberField /
+        // PasswordField / Toggle / FileUpload / FileLink / Loader / Image / Avatar / Slot /
+        // Card / Stat / Badge / Divider / Money / KeyValueRow / Modal.
+        page ProjectDetail(id: Project id) {
+            route: "/projects/:id"
+            title: `Project {id}`
+            state {
+                editing: bool = false
+                draftName: string = ""
+                level: int = 1
+                attachment: File
+            }
+            // Named async action driving a `match await` over a union-returning
+            // remote op (Stage 2) — exercises AwaitExpr + MatchStmt +
+            // VariantStmtArm; each arm reduces the outcome to page state.
+            action reserveNow() {
+                match await Projects.Project.reserve() {
+                    Project p => { draftName := p.name }
+                    else      => { draftName := "unavailable" }
+                }
+            }
+            body: Container {
+                Grid {
+                    cols: [2, 1],
+                    Group {
+                        Avatar { src: "/avatar.png", alt: "Project owner" },
+                        Image { "/logo.png", alt: "Acme logo" },
+                        Heading { "Project detail", level: 2 }
+                    },
+                    Tabs {
+                        Card {
+                            Stack {
+                                Stat { "Pipelines", 3 },
+                                Badge { "active" },
+                                Divider {},
+                                Money { 1999, currency: "USD" },
+                                KeyValueRow { "Owner", Text { "platform-team" } },
+                                Loader {},
+                                LocaleSwitcher {}
+                            }
+                        },
+                        Card {
+                            Stack {
+                                Field { "Name", bind: draftName },
+                                NumberField { "Level", bind: level },
+                                PasswordField { "Token" },
+                                Toggle { "Editing", bind: editing },
+                                FileUpload { "Attachment", bind: attachment },
+                                FileLink { attachment },
+                                Anchor { "Docs", to: "/docs" },
+                                Button { "Save", to: "/projects" },
+                                Button { "Reserve", onClick: reserveNow }
+                            }
+                        }
+                    }
+                },
+                Modal {
+                    Text { "Confirm archive?" },
+                    open: editing,
+                    title: "Archive"
+                },
+                testid: "projects-detail"
+            }
+        }
+
+        // A reusable component (covers Component + its state block).
+        // `Slot {}` belongs in a component body (it emits `{children}`
+        // and marks the Props interface with `children?`), so the
+        // showcase exercises it here rather than in a page.
+        component StatusPill(label: string) {
+            state {
+                hovered: bool = false
+            }
+            body: Stack { Badge { label }, Slot { } }
+        }
+
+        // Projects browse page — a hand-written `QueryView` over the aggregate's
+        // `all` read gives the "browse projects via the console UI" e2e a real
+        // route + page-object to drive.
+        page ProjectsBrowse {
+            route: "/projects/browse"
+            title: "Browse projects"
+            body: Stack { Heading { "Projects", level: 2 }, QueryView { of: Projects.Project.all, loading: Skeleton { count: 5 }, error: Alert { "Couldn't load projects" }, empty: Empty { "No rows." }, data: rows => Paper { Table { Column { "Name", o => Text { o.name } }, Column { "Description", o => Text { o.description } }, Column { "Visibility", o => EnumBadge { o.visibility } }, Column { "Active", o => Text { o.active ? "Yes" : "No" } }, Column { "Sequence", o => Text { o.sequence } }, Column { "External Id", o => Text { o.externalId } }, Column { "Budget", o => Text { o.budget } }, Column { "Created At", o => DateDisplay { o.createdAt } }, rows: rows, striped: true, highlight: true, sticky: true, keyExpr: "idx" } } }, testid: "projects-browse" }
+        }
+
+        // Kitchen-sink page — the remaining walker primitives + the page
+        // metadata props (description / ogImage / canonical) + `layout:`.
+        page Kitchen {
+            route: "/kitchen"
+            title: "Kitchen sink"
+            description: "Every remaining primitive on one page"
+            ogImage: "/og-kitchen.png"
+            canonical: "https://console.example.com/kitchen"
+            layout: ConsoleFrame
+            state {
+                notes: string = ""
+                vis: string = "Private"
+            }
+            body: Stack {
+                Section {
+                    id: "inline",
+                    Heading { "Inline", level: 3 },
+                    Stack {
+                        Text { "Read the ", Bold { "terms" }, " first" },
+                        Bold { "bold" },
+                        Italic { "italic" },
+                        InlineCode { "code" },
+                        CodeBlock { "const x = 1" },
+                        Icon { name: "arrow-right" }
+                    }
+                },
+                MultilineField { "Notes", bind: notes },
+                SelectField { "Visibility", bind: vis, options: ["Private", "Public"] },
+                DestroyForm { of: Project },
+                WorkflowForm { runs: registerProject },
+                QueryView {
+                    of: Projects.Project.all,
+                    single: true,
+                    loading: Skeleton { count: 1 },
+                    error: Alert { "err" },
+                    empty: Empty { "none" },
+                    data: row => OperationForm { row.rename }
+                }
+            }
+        }
+
+        // UI-level sidebar menu — internal link + external link.
+        menu {
+            section "Platform" {
+                link ProjectList { label: "All projects", order: 0 },
+                link ProjectNew,
+                link "Status page" -> "https://status.example.com"
+            }
+        }
+    }
+
+    // ----- UI 2: no api params + per-page menu meta.  A plain page body
+    //             with no api dependency, mounted via `ui:` sugar. -----
+    ui Ops {
+        page BuildBoard {
+            route: "/builds"
+            title: "Builds"
+            menu { section: "Ops", label: "Builds", order: 0 }
+            body: Stack {
+                Heading { "Build board", level: 2 },
+                Text { "Build status overview" },
+                // The apps the `site` gateway serves beside this one, fetched
+                // from the gateway at run time.
+                Apps {},
+                testid: "builds-board"
+            }
+        }
+    }
+
+    // ----- UI 3: scaffold-only (sugar binding target, no api params) -----
+    ui Admin with scaffold(subdomains: [Accounts]) {
+    }
+
+    // ----- DataSources: per-(context, kind) bindings to physical storages -----
+    resource catalogState  { for: Catalog, kind: state, use: primarySql, index: [Project.visibility, Project.(active, sequence)] }
+    resource buildsState   { for: Builds,  kind: state, use: primarySql }
+    resource peopleState   { for: People,  kind: state, use: primarySql }
+    // A by-id read cache over the Catalog context (resources.md → "The by-id
+    // read cache"), wired on every backend deployable.
+    resource catalogCache  { for: Catalog, kind: cache, use: hotCache, keyPrefix: "showcase", ttl: 120 }
+
+    // ----- TimerSource: time as an event source (scheduling.md, M-T4.1) -----
+    // Fires CatalogSweepTick on a nightly cadence.  On the node backend this
+    // lowers to a scheduler.ts with a pg advisory-lock single-fire dispatching
+    // the tick through the in-process dispatcher; cadence lives here, swappable
+    // per environment.  (Illustrative in showcase — the fully-wired, node-owned,
+    // runtime-verified example is examples/timers.ddd.)
+    timerSource catalogSweep { for: CatalogSweepTick, cron: "0 3 * * *" }
+
+    // ----- Backend deployable: the conformance harnesses generate it once per backend -----
+
+    deployable api {
+        platform: python
+        contexts: [Catalog, Builds, People]
+        dataSources: [catalogState, buildsState, peopleState, catalogCache]
+        serves: [ProjectsApi, DeliveryApi, AccountsApi]
+        port: 3000
+        auth: required
+    }
+
+    // ----- Frontend deployables: all three ui-binding forms -----
+
+    // Compose-block binding form.
+    deployable consoleWeb {
+        platform: web
+        targets: api
+        ui: Console { Projects: api, Delivery: api, Accounts: api }
+        port: 3001
+        auth: required
+        design: mantine
+    }
+
+    // Sugar binding of a no-api-param ui (framework defaults to react on a
+    // static host — the removed `ui Ops { framework: react }` block was a no-op).
+    deployable opsWeb {
+        platform: web
+        targets: api
+        ui: Ops
+        port: 3002
+        design: mantine
+    }
+
+    // Sugar binding form (UiSugarBinding), no api params on the ui.
+    deployable adminWeb {
+        platform: web
+        targets: api
+        ui: Admin
+        port: 3003
+        design: shadcn
+    }
+
+    // One front door over the two frontends that share `api`: `/api` goes
+    // to the backend, `/admin` to the admin bundle (built under that path),
+    // and the root to the ops console.
+    deployable site {
+        platform: gateway
+        port: 8090
+        gathers: [ opsWeb at "/", adminWeb at "/admin" ]
+        // The apps the gateway offers, in this order; the Ops ui's
+        // `Apps {}` shows them.
+        apps {
+            app opsWeb label "Operations"
+            app adminWeb label "Admin"
+        }
+    }
+
+    // -----------------------------------------------------------------
+    // End-to-end tests.
+    // -----------------------------------------------------------------
+    test e2e "create a project then read it back" against api verifies TC-002 {
+        let p = api.projects.create({ name: "Atlas", visibility: "Public", active: true, sequence: 1, externalId: "00000000-0000-0000-0000-000000000000", budget: 100.0, createdAt: "2024-01-01T00:00:00Z" })
+        let read = api.projects.getById(p)
+        expect(read.name).toBe("Atlas")
+    }
+
+    test e2e "create and read a build" against api {
+        let b = api.builds.create({ commitSha: "abc1234", buildState: "Passed", total: 0, startedAt: "2024-01-01T00:00:00Z" })
+        let read = api.builds.getById(b)
+        expect(read.commitSha).toBe("abc1234")
+    }
+
+    // ----- Behavioural coverage: operations + finds (cross-backend) -----
+    // The happy-path creates above only exercised `create`/`getById`.  The
+    // blocks below drive the operation routes (`POST /<plural>/{id}/<op>`) and
+    // the find routes (`GET /<plural>/<find>?…`) so `conformance-full` proves
+    // the SAME runtime behaviour across every backend serving the module —
+    // not just that the OpenAPI shapes match (the structural parity gate).
+    // These add no new API surface, so the per-PR spec-diff is unaffected.
+
+    // Operation route: `promote` runs its body (`total := total + 1`) + emits.
+    test e2e "promoting a passing build increments its total" against api {
+        let b = api.builds.create({ commitSha: "deadbee", buildState: "Passed", total: 0, startedAt: "2024-01-01T00:00:00Z" })
+        api.builds.promote(b, { env: "production" })
+        let read = api.builds.getById(b)
+        expect(read.total).toBe(1)
+    }
+
+    // Operation route: `rename` mutates a field through a precondition gate.
+    // NB: a distinct name from the "create a project then read it back" test —
+    // `unique (name)` on Project means reusing "Atlas" would collide (23505 →
+    // 409) once both tests actually persist under auth.
+    test e2e "renaming a project updates its name" against api {
+        let p = api.projects.create({ name: "Nebula", visibility: "Public", active: true, sequence: 1, externalId: "00000000-0000-0000-0000-000000000000", budget: 100.0, createdAt: "2024-01-01T00:00:00Z" })
+        api.projects.rename(p, { newName: "Orion" })
+        let read = api.projects.getById(p)
+        expect(read.name).toBe("Orion")
+    }
+
+    // Find route (nullable single): `byName` returns the created project.
+    test e2e "finding a project by name returns it" against api {
+        let p = api.projects.create({ name: "Findable", visibility: "Public", active: true, sequence: 2, externalId: "00000000-0000-0000-0000-000000000000", budget: 0.0, createdAt: "2024-01-01T00:00:00Z" })
+        let found = api.catalog.getProjectByName({ name: "Findable" })
+        expect(found.name).toBe("Findable")
+    }
+
+    // Find route (nullable single): `bySha` on the Delivery module.
+    test e2e "finding a build by commit sha returns it" against api {
+        let b = api.builds.create({ commitSha: "sha9999", buildState: "Queued", total: 0, startedAt: "2024-01-01T00:00:00Z" })
+        let found = api.builds.getBuildBySha({ commitSha: "sha9999" })
+        expect(found.commitSha).toBe("sha9999")
+    }
+
+    // Find route on Accounts — the only behavioural coverage of that module
+    // beyond its negative-path checks below.
+    test e2e "finding an engineer by handle returns it" against api {
+        let e = api.engineers.create({ handle: "linus", email: "linus@example.com", level: 7, onCall: true })
+        let found = api.people.getEngineerByHandle({ handle: "linus" })
+        expect(found.handle).toBe("linus")
+    }
+
+    // ----- Negative-path conformance (cross-backend) -------------------
+    // These replay against every backend serving the referenced module
+    // (Hono / .NET / Phoenix).  `expect(<call>).toThrow()` asserts a non-2xx
+    // rejection; the optional status argument (`toThrow(N)`) additionally pins
+    // the exact status, so each block asserts "every backend rejects the same
+    // bad input with the SAME status" at runtime — the behavioral complement
+    // to the static `errorResponseDiffs` OpenAPI parity gate.  Status contract
+    // (identical across all three backends) — the two-tier error model from
+    // `https://github.com/Loom-Harness/Loc/blob/cadbe3ba12fb833565704cb9d628c8f41b2090a8/docs/old/proposals/validation-error-extension.md` (SHIPPED):
+    //   • a *field-mirrorable* `invariant` / `check` (each case below is a
+    //     single-field rule) is caught at the WIRE validator and surfaces as a
+    //     ValidationError → 422 (Unprocessable Entity, the stdlib default in
+    //     `src/util/error-defaults.ts`) with a per-field `errors[]` pointer;
+    //   • an aggregate-level `DomainError` that reaches the domain floor (a
+    //     cross-field or `@server-only` invariant with no per-field path)
+    //     surfaces as 400 — this is by design, not a gap;
+    //   • a missing aggregate → 404.
+    // Every payload mirrors the happy-path creates above so the *only* reason to
+    // fail is the one field under test (keeping each case on the 422 wire path).
+
+    // 422 — invariant `name.length > 0` (Catalog.Project) must reject.
+    test e2e "creating a project with an empty name is rejected" against api {
+        expect(api.projects.create({ name: "", visibility: "Public", active: true, sequence: 1, externalId: "00000000-0000-0000-0000-000000000000", budget: 100.0, createdAt: "2024-01-01T00:00:00Z" })).toThrow(422)
+    }
+
+    // 409 — the `unique (name)` domain invariant: a second create with the same
+    // name breaches the derived DB unique index (SQLSTATE 23505) and must map to
+    // 409 Conflict on EVERY backend (the runtime complement to the static parity
+    // gate).  Guards the drizzle-wraps-the-driver-error regression where Hono
+    // read `err.code` (undefined under DrizzleQueryError) and 500'd instead.
+    test e2e "creating a project with a duplicate name is rejected" against api {
+        api.projects.create({ name: "DupeGuard", visibility: "Public", active: true, sequence: 9, externalId: "00000000-0000-0000-0000-000000000000", budget: 0.0, createdAt: "2024-01-01T00:00:00Z" })
+        expect(api.projects.create({ name: "DupeGuard", visibility: "Public", active: true, sequence: 9, externalId: "00000000-0000-0000-0000-000000000000", budget: 0.0, createdAt: "2024-01-01T00:00:00Z" })).toThrow(409)
+    }
+
+    // 422 — invariant `commitSha.length > 0` (Builds.Build) must reject.
+    test e2e "creating a build with an empty commitSha is rejected" against api {
+        expect(api.builds.create({ commitSha: "", buildState: "Passed", total: 0, startedAt: "2024-01-01T00:00:00Z" })).toThrow(422)
+    }
+
+    // 404 — reading an id that was never created must error, not 200.
+    test e2e "reading a non-existent project is rejected" against api {
+        expect(api.projects.getById("ffffffff-ffff-ffff-ffff-ffffffffffff")).toThrow(404)
+    }
+
+    // 422 — inline field `check` constraints (People.Engineer) lower to
+    // invariants, so they reject through the same ValidationError → 422 path as
+    // the block `invariant`s above — but via a distinct mechanism (inline
+    // `check`) on a module (Accounts) that otherwise has no e2e coverage.
+    // Each payload is valid except the single field under test, so the
+    // `handle != email` invariant and the other checks stay satisfied.
+
+    // level out of range: `check level >= 1 && level <= 10`.
+    test e2e "registering an engineer with an out-of-range level is rejected" against api {
+        expect(api.engineers.create({ handle: "ada", email: "ada@example.com", level: 0, onCall: false })).toThrow(422)
+    }
+
+    // malformed email: `check email.matches("^[^@]+@[^@]+\\.[^@]+$")`.
+    test e2e "registering an engineer with a malformed email is rejected" against api {
+        expect(api.engineers.create({ handle: "grace", email: "not-an-email", level: 5, onCall: false })).toThrow(422)
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Solutions + test cases (below the model).
+// ---------------------------------------------------------------------------
+solution SOL-001 for US-001 {
+    title: "Projects own their pipelines; registerProject orchestrates setup"
+    entitles [
+        Projects.Catalog.Project.rename,
+        Projects.Catalog.Project.archive,
+        Projects.Catalog.registerProject,
+        api
+    ]
+}
+
+solution SOL-002 for US-002 {
+    title: "Builds promote through the Delivery context"
+    entitles [
+        Delivery.Builds.Build.promote,
+        DeliveryApi
+    ]
+}
+
+testCase TC-001 verifies AC-001 {
+    title: "Renaming a project to empty is rejected"
+    covers [ Projects.Catalog.Project.rename ]
+}
+
+testCase TC-002 verifies US-002 {
+    title: "Promote a passing build"
+    covers [
+        Delivery.Builds.Build.promote
+    ]
+}
+
+// M-T2.1 — schema-evolution rename intent.  A dedicated, domain-model-isolated
+// `migration` block: its keyword-free `Agg.old -> new` steps disambiguate the
+// derived snapshot→model migration diff into explicit `renameColumn` steps
+// (handling two-at-once + rename+type-change the one-drop-one-add heuristic
+// can't).  Ledger-style: permanent in source, naturally inert once the rename
+// is baked into the baseline snapshot.  See docs/migrations.md.
+migration "2026-07-build-columns" {
+    Build.sha       -> commitSha
+    Build.startTime -> startedAt
+    // Keyword-free table/aggregate rename: the old `LegacyBuild` table renames
+    // to the live `Build` aggregate (only the NEW name is a cross-reference).
+    // Derives a `renameTable` for the root + owned-child cascade instead of a
+    // destructive drop+recreate.  See docs/migrations.md (M-T2.1).
+    LegacyBuild -> Build
+    // M-T2.3 — data steps.  A keyword-free backfill (`Agg.field = <expr>`)
+    // makes a NOT-NULL add / NULL→NOT-NULL flip non-destructive (add-nullable
+    // → UPDATE … WHERE … IS NULL → SET NOT NULL, no --allow-destructive);
+    // naturally inert once the column is baked into the baseline.
+    Build.total = 0
+    // Raw one-shot DML escape hatch — emitted exactly once (the snapshot's
+    // `appliedDataMigrations` ledger records "<block>#<index>"), after the
+    // generation's structural steps.  Raw SQL is verbatim: schema-qualify the
+    // relation (`builds.builds` — the Builds context's schema), because the
+    // migration runners' search_path does not include context schemas.
+    // See docs/migrations.md §Data migrations.
+    sql "UPDATE builds.builds SET total = 0 WHERE total IS NULL"
+}

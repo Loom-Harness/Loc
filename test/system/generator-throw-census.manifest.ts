@@ -180,7 +180,7 @@ export const CLASSIFICATIONS: Record<string, ThrowClassification> = {
   "src/generator/_imports/java.ts#bind": {
     deferred:
       "A user type name that an emitter still passes through `javaRef` (the seed's entity reference, a workflow carrier) and that equals an imported JDK/library type (e.g. an aggregate named `Instant`) makes two single-type imports bind one simple name; refused here (Java has no import alias) instead of emitting a javac ambiguity. The type printer's references already go through `javaProjectRef`, which spells the domain side fully qualified on a clash (`javaAmbientClash`); route the remaining sites the same way or refuse the name with a `loom.*` diagnostic, then re-classify guardedBy or delete the throw.",
-    mission: "#5349",
+    mission: "#7251",
     reviewUntil: "2027-01-31",
   },
   "src/generator/_imports/java.ts#finalizeJavaUnit": {
@@ -202,7 +202,7 @@ export const CLASSIFICATIONS: Record<string, ThrowClassification> = {
   "src/generator/_imports/python.ts#collisionAliases": {
     deferred:
       "Two model-side symbols binding one name in a module (e.g. a value object `Base` whose wire model `BaseModel` meets a value object `BaseModel`) cannot be aliased — neither side is the framework's; refused here instead of emitting an F811 module. The fix is a `loom.*` diagnostic on the derived-name pair or a per-target rename; then re-classify guardedBy or delete the throw.",
-    mission: "#4562",
+    mission: "#7251",
     reviewUntil: "2027-01-31",
   },
   "src/generator/_imports/python.ts#finalizePyModule": {
@@ -715,10 +715,8 @@ export const CLASSIFICATIONS: Record<string, ThrowClassification> = {
     note: "Every `eventSourced` workflow must declare exactly one id-shaped state field (its event-stream key), with or without event consumers, so correlationField is always set and id-typed here.",
   },
   "src/generator/dotnet/workflow-steps-emit.ts#sendOf": {
-    deferred:
-      "A workflow `send` whose record's one catcher is a workflow `create` has no request type on .NET; no diagnostic refuses it yet.",
-    mission: "#6774",
-    reviewUntil: "2026-12-31",
+    guardedBy: ["loom.workflow-send-create-unsupported", "loom.workflow-send-handler"],
+    note: "A send record's one catcher is a commandHandler or a non-paged queryHandler, each with a dispatch entry: a workflow-create catcher is loom.workflow-send-create-unsupported, a paged handler is loom.workflow-send-handler (ruling 583).",
   },
   "src/generator/dotnet/workflow-steps-emit.ts#step": {
     invariant:
@@ -873,6 +871,10 @@ export const CLASSIFICATIONS: Record<string, ThrowClassification> = {
     guardedBy: ["loom.elixir-match-stmt-unsupported"],
     note: "validateElixirMatchStatements refuses ANY statement match in an event-sourced operation / create / destroy on an elixir-hosted context (`#event-sourced`).",
   },
+  "src/generator/elixir/vanilla/eventsourced-emit.ts#sortPath$2": {
+    guardedBy: ["loom.target-unsupported"],
+    note: "The capability row `stmt:non-event@event-sourced-command` is refused on elixir (`#event-sourced-command-statement`): a call, an expression statement or a `return` anywhere in an event-sourced operation / create / destroy body.",
+  },
 
   "src/generator/elixir/vanilla/fold-stmt-emit.ts#renderFoldNewMap": {
     guardedBy: ["loom.cross-aggregate-entity-part"],
@@ -974,10 +976,8 @@ export const CLASSIFICATIONS: Record<string, ThrowClassification> = {
     note: "An op-call whose binding is not an own-context aggregate or whose op does not exist on it is an error (verified: an op-call on a foreign-context factory-let -> loom.workflow-unknown-binding).",
   },
   "src/generator/elixir/vanilla/workflow-execution-emit.ts#send": {
-    deferred:
-      "A workflow `send` whose record's one catcher is a workflow `create` or a `paged` handler has no bus entry on Elixir; no diagnostic refuses it yet.",
-    mission: "#6774",
-    reviewUntil: "2026-12-31",
+    guardedBy: ["loom.workflow-send-create-unsupported", "loom.workflow-send-handler"],
+    note: "A send record's one catcher is a commandHandler or a non-paged queryHandler, each with a dispatch entry: a workflow-create catcher is loom.workflow-send-create-unsupported, a paged handler is loom.workflow-send-handler (ruling 583).",
   },
   "src/generator/elixir/vanilla/workflow-execution-emit.ts#step": {
     invariant:
@@ -1257,10 +1257,8 @@ export const CLASSIFICATIONS: Record<string, ThrowClassification> = {
   },
 
   "src/generator/java/emit/workflow-steps.ts#sentOf": {
-    deferred:
-      "A workflow `send` whose record's one catcher is a workflow `create` or a `paged` handler has no request record on Java; no diagnostic refuses it yet.",
-    mission: "#6774",
-    reviewUntil: "2026-12-31",
+    guardedBy: ["loom.workflow-send-create-unsupported", "loom.workflow-send-handler"],
+    note: "A send record's one catcher is a commandHandler or a non-paged queryHandler, each with a dispatch entry: a workflow-create catcher is loom.workflow-send-create-unsupported, a paged handler is loom.workflow-send-handler (ruling 583).",
   },
   "src/generator/java/emit/workflow-steps.ts#step": {
     invariant:
@@ -1422,10 +1420,8 @@ export const CLASSIFICATIONS: Record<string, ThrowClassification> = {
     note: "The renderer covers APPLIER_STMT_KINDS (+ `expression`); validateApplierBodies refuses every other kind in a workflow applier.",
   },
   "src/generator/python/workflow-steps-emit.ts#sentOf": {
-    deferred:
-      "A workflow `send` whose record's one catcher is a workflow `create` or a `paged` handler has no request record on Python; no diagnostic refuses it yet.",
-    mission: "#6774",
-    reviewUntil: "2026-12-31",
+    guardedBy: ["loom.workflow-send-create-unsupported", "loom.workflow-send-handler"],
+    note: "A send record's one catcher is a commandHandler or a non-paged queryHandler, each with a dispatch entry: a workflow-create catcher is loom.workflow-send-create-unsupported, a paged handler is loom.workflow-send-handler (ruling 583).",
   },
   "src/generator/python/workflow-steps-emit.ts#step": {
     invariant:
@@ -1721,10 +1717,8 @@ export const CLASSIFICATIONS: Record<string, ThrowClassification> = {
   },
 
   "src/platform/hono/shared/workflow-steps-builder.ts#send": {
-    deferred:
-      "A workflow `send` whose record's one catcher is a workflow `create` or a paged handler has no `dispatch<Record>` entry on node; no diagnostic refuses it yet.",
-    mission: "#6774",
-    reviewUntil: "2026-12-31",
+    guardedBy: ["loom.workflow-send-create-unsupported", "loom.workflow-send-handler"],
+    note: "A send record's one catcher is a commandHandler or a non-paged queryHandler, each with a dispatch entry: a workflow-create catcher is loom.workflow-send-create-unsupported, a paged handler is loom.workflow-send-handler (ruling 583).",
   },
   "src/platform/hono/shared/workflow-steps-builder.ts#step": {
     invariant:

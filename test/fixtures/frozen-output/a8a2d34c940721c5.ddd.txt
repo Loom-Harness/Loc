@@ -1,0 +1,23 @@
+
+      system Demo {
+        subdomain M {
+          context C {
+            valueobject Cost { amount: decimal currency: string }
+            aggregate Wallet {
+              balance: Cost
+              derived display: string = "wallet"
+              operation topUp(amount: Cost) { balance := amount }
+            }
+            repository Wallets for Wallet { }
+          }
+        }
+        api DemoApi from M
+        ui DemoUi with scaffold(subdomains: [M]) {}
+        storage loomDb { type: postgres }
+        resource cState { for: C, kind: state, use: loomDb }
+        deployable phoenixApp {
+          platform: elixir design: coreComponents, contexts: [C], dataSources: [cState], serves: DemoApi,
+          ui: DemoUi, port: 4000
+        }
+      }
+    

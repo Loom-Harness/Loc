@@ -1,0 +1,19 @@
+
+      system MatchApp {
+        subdomain S { context C { } }
+        ui WebApp {
+          framework: feliz
+          page P {
+            route: "/"
+            state { step: int = 0 }
+            body: match {
+              step == 0 => Card { "Zero" }
+              step == 1 => Card { "One" }
+              else      => Card { "Other" }
+            }
+          }
+        }
+        deployable api { platform: node contexts: [C] port: 3000 }
+        deployable web { platform: feliz design: corporate targets: api ui: WebApp port: 3005 }
+      }
+    

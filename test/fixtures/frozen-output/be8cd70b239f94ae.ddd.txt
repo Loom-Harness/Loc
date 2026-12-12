@@ -1,0 +1,32 @@
+
+system Mon {
+  subdomain S {
+    context Ord {
+      valueobject Bid {
+        offer: money
+      }
+      aggregate Order with crudish {
+        code: string
+        price: money
+        due: datetime
+        best: Bid
+      }
+      repository Orders for Order { }
+      workflow Settle transactional {
+        create(amount: money) {
+          let o = Order.create(code: "x", price: amount, due: now(), best: Bid { offer: amount })
+        }
+      }
+    }
+  }
+  api OrdApi from S
+  storage primary { type: postgres }
+  resource ordState { for: Ord, kind: state, use: primary }
+  deployable d {
+    platform: dotnet
+    contexts: [Ord]
+    dataSources: [ordState]
+    serves: OrdApi
+    port: 4000
+  }
+}

@@ -18,6 +18,7 @@ import type { SystemIR } from "../../types/loom-ir.js";
 import { isQueryTimeProjection } from "../../types/loom-ir.js";
 import {
   eventStreamReadStmt,
+  pagedListIsSingleTable,
   pagedRunBodyIsPure,
   pagedRunReadsList,
   pagedRunStmt,
@@ -201,22 +202,6 @@ export function validateCrossContextRepositoryProjections(
 // refused rather than silently reordered.  Platform-independent (no backend
 // renders another shape), so it is keyed on the context, not the deployable.
 // An `extern` handler has no body to check.
-
-/** True when the aggregate's rows live in one relational table, so a paged
- *  read orders and slices them in SQL. */
-function pagedListIsSingleTable(agg: {
-  persistedAs?: string;
-  savingShape?: string;
-  extendsAggregate?: unknown;
-  isAbstract: boolean;
-}): boolean {
-  return (
-    agg.persistedAs !== "eventLog" &&
-    (agg.savingShape ?? "relational") === "relational" &&
-    !agg.extendsAggregate &&
-    !agg.isAbstract
-  );
-}
 
 export function validatePagedQueryHandlerShape(sys: SystemIR, diags: LoomDiagnostic[]): void {
   for (const sd of sys.subdomains) {

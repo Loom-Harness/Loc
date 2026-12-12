@@ -1,0 +1,49 @@
+
+system RtFlutterShop {
+  subdomain Shipping {
+    context Fulfillment {
+      aggregate Order { customerId: string  status: string  total: int }
+      repository Orders for Order { }
+
+      event OrderPlaced { order: Order id, at: datetime }
+
+      channel Lifecycle {
+        carries: OrderPlaced
+        delivery: broadcast
+        retention: ephemeral
+      }
+    }
+  }
+  storage primary { type: postgres }
+  resource st { for: Fulfillment, kind: state, use: primary }
+  api FulfillmentApi from Shipping
+  ui WebApp {
+    api Fulfillment: FulfillmentApi
+    channel Live: Fulfillment.Lifecycle
+    on Live.OrderPlaced(e) { toast("Order " + e.order + " placed") refetch(Order) }
+    page Home {
+      route: "/"
+      body: Stack {
+        Heading { "Orders", level: 1 },
+        QueryView {
+          of: Fulfillment.Order.all,
+          loading: Text { "…" }, error: Text { "err" }, empty: Text { "none" },
+          data: rows => Stack { For { each: rows, o => Card { o.customerId } } }
+        }
+      }
+    }
+  }
+  deployable backend {
+    platform: node
+    contexts: [Fulfillment]
+    serves: FulfillmentApi
+    dataSources: [st]
+    port: 3000
+  }
+  deployable webApp {
+    platform: flutter
+    targets: backend
+    ui: WebApp { Fulfillment: backend }
+    port: 3001
+  }
+}

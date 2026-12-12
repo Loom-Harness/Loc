@@ -1,0 +1,25 @@
+
+system S {
+  subdomain Orders {
+    context Orders {
+      aggregate Order with crudish {
+        status: string
+        operation ship() { status := "Shipped"  emit OrderShipped { orderRef: id, at: now() } }
+      }
+      repository Orders for Order { }
+      event OrderPlaced  { orderRef: Order id, at: datetime }
+      event OrderShipped { orderRef: Order id, at: datetime }
+      channel Lifecycle { carries: [OrderPlaced, OrderShipped]  delivery: broadcast  retention: ephemeral }
+      workflow Fulfilment {
+        orderRef: Order id
+        shippedAt: datetime?
+        create(e: OrderPlaced) by e.orderRef { orderRef := e.orderRef }
+        on(e: OrderShipped) by e.orderRef { orderRef := e.orderRef  shippedAt := e.at }
+      }
+    }
+  }
+  api OrdersApi from Orders
+  storage pg { type: postgres }
+  resource ordersState { for: Orders, kind: state, use: pg }
+  deployable d { platform: java contexts: [Orders] dataSources: [ordersState] serves: OrdersApi port: 4000 }
+}

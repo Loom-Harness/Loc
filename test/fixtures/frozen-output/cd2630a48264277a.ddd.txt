@@ -1,0 +1,242 @@
+// Scaffolded-form semantics, one model on every frontend (#5212).
+//
+// `Policy` carries one field of every form-field kind the shared form model
+// (`src/generator/_frontend/form-spec.ts`) classifies: scalars, money, date and
+// datetime, a file, an enum, a required and an optional reference, a required
+// and an OPTIONAL value object, and arrays of scalars, enums, references and
+// value objects.  Its crudish `update` is a record-prefilled update form.
+// `Account` is event-sourced: its create form is its `create` action's params.
+// `Meter` is typed into: unparsable text is refused in its field, parsable text
+// is sent as typed, and a blank optional number or amount is sent absent.
+// `Tally`, `Claim` and `Badge` are submitted untouched: a blank required scalar
+// is a value the server receives, a blank required reference holds the submit,
+// and a rule on a required field judges its blank.  `Tally` also opens
+// pre-filled with the defaults the server would otherwise fill — `now()` from
+// the clock, `currentUser.region` from the session — and an untouched submit
+// stores what the form showed; its `auditable` stamps are never in the form or
+// the request (D-FORM-PREFILL).  The session is the backend's dev-stub principal, which the
+// UI runners pick with `x-dev-claims`.
+//
+// `test/generator/_frontend/form-spec-census.test.ts` generates this system on
+// every frontend and fails on a kind a target renders as a stub.  The behavioural
+// UI runners boot it per frontend: `web` and `framework: angular` are filled
+// per case (test/behavioral/frontend-fixture.mjs, from corpus.json → `frontend`).  Kept out of `systems/`, which
+// every BACKEND leg iterates.
+system FormSpecUi {
+  user { id: string  region: string }
+
+  subdomain Cover {
+    context Cover {
+      enum Usage { Private, Commercial }
+      enum Peril { Fire, Flood, Theft }
+
+      valueobject Vehicle {
+        vin: string
+        year: int
+        usage: Usage
+        invariant vinLength: vin.length == 17
+      }
+
+      valueobject Limit {
+        amount: money
+        note: string?
+      }
+
+      valueobject Rider {
+        code: string
+        premium: decimal
+        peril: Peril
+        insurer: Provider id?
+        waived: bool
+      }
+
+      aggregate Provider with crudish {
+        name: string
+        derived display: string = name
+      }
+
+      aggregate Policy with crudish {
+        holder: string
+        region: string?
+        priority: int
+        rate: decimal
+        premium: money
+        active: bool
+        startsOn: date
+        reviewAt: datetime
+        schedule: File?
+        usage: Usage
+        provider: Provider id
+        backup: Provider id?
+        limit: Limit
+        vehicle: Vehicle?
+        tags: string[]
+        perils: Peril[]
+        alternates: Provider id[]
+        riders: Rider[]
+        contains coverages: Coverage[]
+        derived display: string = holder
+
+        operation addCoverage(code: string, limit: Limit, premium: money) {
+          coverages += Coverage { code: code, limit: limit, premium: premium }
+        }
+
+        entity Coverage {
+          code: string
+          limit: Limit
+          premium: money
+        }
+      }
+      repository Providers for Provider { }
+
+      // A workflow whose start answers the created record's id: its form opens
+      // that record.
+      workflow openProvider {
+        create(name: string): Provider id {
+          let provider = Provider.create(name: name)
+          return provider.id
+        }
+      }
+      repository Policies for Policy { }
+
+      // A workflow parameter typed as a payload record is a nested field
+      // group, recursively: one input per field of `ContactInput`, and of the
+      // `Postal` value object inside it.  The run stores what each input held.
+      valueobject Postal {
+        city: string
+        zip: string?
+      }
+      payload ContactInput {
+        email: string
+        postal: Postal
+      }
+      workflow enrolProvider {
+        create(name: string, contact: ContactInput): Provider id {
+          let provider = Provider.create(name: name + " <" + contact.email + "> " + contact.postal.city)
+          return provider.id
+        }
+      }
+
+      // Submitted untouched, a required field is a value: the form posts
+      // `{ label: "", count: 0, amount: "0" }` and the server decides.  The
+      // form opens with `countedAt` and `countedIn` pre-filled and editable,
+      // and sends both as shown.
+      aggregate Tally with auditable, crudish {
+        label: string
+        count: int
+        amount: money
+        countedAt: datetime = now()
+        countedIn: string = currentUser.region
+      }
+      repository Tallies for Tally { }
+
+      // A required reference with nothing picked holds the submit: an
+      // untouched create form never reaches the server.
+      aggregate Claim with crudish {
+        note: string
+        provider: Provider id
+      }
+      repository Claims for Claim { }
+
+      // Typed text is sent as typed or refused in its field (P-UI-5): a
+      // reading of `12abc` and a fee of `abc` hold the create, `42` and
+      // `120.50` are what the server receives.  An optional number or amount
+      // cleared in the update dialog is sent absent (P-UI-6).
+      aggregate Meter with crudish {
+        reading: int
+        fee: money
+        rate: decimal?
+        spare: int?
+        surcharge: money?
+      }
+      repository Meters for Meter { }
+
+      // A rule judges a required field's blank: `""` is a value, and too short.
+      aggregate Badge with crudish {
+        code: string
+        invariant code.length >= 2
+      }
+      repository Badges for Badge { }
+
+      // An event-sourced aggregate's create request is its `create` action's
+      // params: the create form asks for `owner` alone, never the folded
+      // `balance` the create command does not take.
+      event AccountOpened { account: Account id, owner: string }
+      aggregate Account persistedAs: eventLog {
+        owner: string
+        balance: int
+        create(owner: string) {
+          emit AccountOpened { account: id, owner: owner }
+        }
+        apply(e: AccountOpened) {
+          owner := e.owner
+          balance := 0
+        }
+      }
+      repository Accounts for Account { }
+
+      // A refused button submit is a toast, not a crash: `bump` breaks the
+      // invariant on its second run (422), and `held` refuses the delete
+      // (403).  Neither gate reads the record before the click, so both
+      // buttons stay enabled and the server answers.
+      aggregate Lock {
+        label: string
+        held: bool
+        count: int managed = 0
+        invariant count <= 1
+        create() { }
+        operation bump() {
+          count := count + 1
+        }
+        destroy {
+          requires !held
+        }
+      }
+      repository Locks for Lock { }
+    }
+  }
+  api CoverApi from Cover
+
+  ui WebApp with scaffold(subdomains: [Cover]) {
+    framework: angular
+    api C: CoverApi
+
+    // A refused `Action` or `DestroyForm` shows the server's message in a
+    // toast and leaves the page as it was.
+    page LockDesk(id: Lock id) {
+      route: "/lock-desk/:id"
+      title: "Lock desk"
+      body: QueryView {
+        of: C.Lock.byId(id),
+        single: true,
+        data: lock => Stack {
+          Text { lock.label, testid: "lock-label" },
+          Action { lock.bump },
+          DestroyForm { of: Lock }
+        }
+      }
+    }
+  }
+
+  storage primary { type: postgres }
+  storage uploads { type: localDisk }
+  resource coverState { for: Cover, kind: state, use: primary }
+  resource coverFiles { for: Cover, kind: objectStore, use: uploads }
+  resource coverLog { for: Cover, kind: eventLog, use: primary }
+  deployable api {
+    platform: node
+    contexts: [Cover]
+    dataSources: [coverState, coverFiles, coverLog]
+    serves: CoverApi
+    port: 3000
+    auth: required
+  }
+  deployable webApp {
+    platform: web
+    design: angularMaterial
+    targets: api
+    ui: WebApp { C: api }
+    port: 3001
+    auth: ui
+  }
+}

@@ -1,0 +1,33 @@
+
+system Acme {
+  user { id: string  role: string }
+  subdomain Sales {
+    context Tickets {
+      aggregate Ticket { subject: string  open: bool }
+      repository Tickets for Ticket { }
+    }
+  }
+  ui Web {
+    page Admin { route: "/admin" requires currentUser.role == "agent" body: Stack { Heading("Admin", level: 1) } }
+    page Public { route: "/public" body: Stack { Heading("Public", level: 1) } }
+    menu {
+      section "Main" {
+        link Admin
+        link Public
+      }
+    }
+  }
+  api SalesApi from Sales
+  storage primary { type: postgres }
+  resource salesState { for: Tickets, kind: state, use: primary }
+  deployable app {
+    platform: elixir
+    design: coreComponents
+    contexts: [Tickets]
+    dataSources: [salesState]
+    serves: SalesApi
+    ui: Web
+    port: 4000
+    auth: required
+  }
+}

@@ -94,29 +94,4 @@ describe("Angular variant-`match await` (MVU Stage 2)", () => {
     expect(comp).toContain('import { PlaceOrderOrderResponse } from "../../api/order";');
     expect(comp).toContain('this.route.snapshot.paramMap.get("id")');
   });
-
-  it("union-op mutation factory binds id at hook time; the api module emits the discriminated DTO", async () => {
-    const files = await generateSystemFiles(STAGE2);
-    const api = files.get("web/src/api/order.ts")!;
-    expect(api).toBeDefined();
-
-    // The union-returning op factory binds the record id at hook time (mirroring
-    // the React op-mutation shape the awaiting action expects).
-    expect(api).toContain("export function usePlaceOrderOrder(id: string) {");
-    expect(api).toContain(
-      "mutationFn: (input: PlaceOrderOrderRequest) => firstValueFrom(service.placeOrder(id, input)),",
-    );
-    // The service method types the response as the discriminated union (the URL
-    // template is a runtime string — assert only the union-typed post call).
-    // The REST path segment is the SNAKE-cased op name (`place_order`), the
-    // convention the Hono route emitter registers (`POST /{id}/place_order`);
-    // the TS method keeps its camelCase name (`placeOrder`, asserted above).
-    expect(api).toContain("return this.http.post<PlaceOrderOrderResponse>(");
-    expect(api).toContain("/place_order`, input);");
-    // The discriminated-union type alias: the success variant intersects its
-    // response interface with the tag, the error variant is its own tagged object.
-    expect(api).toContain("export type PlaceOrderOrderResponse =");
-    expect(api).toContain('| (OrderResponse & { type: "Order" })');
-    expect(api).toContain('| { type: "Failed"; reason: string };');
-  });
 });

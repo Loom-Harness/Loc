@@ -54,6 +54,7 @@ import {
   scaffoldNameTakenMessages,
   targetHandlerName,
   targetRecordName,
+  unpagedListTargets,
   unservedAggregateMessages,
 } from "./_handlers-shared.js";
 
@@ -144,6 +145,17 @@ export default defineMacro({
       .filter(({ agg }) => !taken.has(listHandlerName(agg)))
       .map(({ agg, repo }) =>
         queryHandler(listHandlerName(agg), [], namedType(agg.name, { paged: true }), [
+          letStmt(
+            "r",
+            memberAccess(nameRef(repo.name), repoOpVerb("select-many"), { call: true, args: [] }),
+          ),
+          returnStmt(nameRef("r")),
+        ]),
+      );
+    const unpagedLists = unpagedListTargets(ctx)
+      .filter(({ agg }) => !taken.has(listHandlerName(agg)))
+      .map(({ agg, repo }) =>
+        queryHandler(listHandlerName(agg), [], namedType(`${agg.name}Response`, { array: true }), [
           letStmt(
             "r",
             memberAccess(nameRef(repo.name), repoOpVerb("select-many"), { call: true, args: [] }),
@@ -322,6 +334,7 @@ export default defineMacro({
       ...queryTimeRecords,
       ...handlers,
       ...lists,
+      ...unpagedLists,
       ...cans,
       ...historyReads,
       ...projectionReads,

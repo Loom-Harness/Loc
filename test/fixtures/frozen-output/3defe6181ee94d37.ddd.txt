@@ -1,0 +1,35 @@
+
+system Inv {
+  api A from D
+  subdomain D { context C {
+    aggregate Ticket with crudish {
+      title: string
+      code: string
+      priority: int
+      weight: decimal
+      email: string
+      plain: string
+      invariant title.length >= 3 && title.length <= 40
+      invariant priority >= 1
+      invariant priority <= 5
+      invariant code.length == 6
+      invariant weight > 0.5
+      invariant emailAddress: email.matches("^[^@]+@[^@]+$")
+      operation reprioritize(newPriority: int) {
+        precondition newPriority >= 1
+        priority := newPriority
+      }
+    }
+    repository Tickets for Ticket {}
+  } }
+  storage db { type: postgres }
+  resource st { for: C, kind: state, use: db }
+  ui App {
+    framework: flutter
+    api Shop: A
+    page Home { route: "/"  body: Stack { Heading { "H", level: 1 }, CreateForm { of: Ticket } } }
+    page Admin { route: "/tickets/:id"  body: Stack { Heading { "A", level: 1 }, OperationForm { of: Ticket, op: reprioritize } } }
+  }
+  deployable api1 { platform: node contexts: [C] dataSources: [st] serves: A port: 8081 }
+  deployable app { platform: flutter targets: api1 ui: App { Shop: api1 } port: 3006 }
+}

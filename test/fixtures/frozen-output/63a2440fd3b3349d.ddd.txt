@@ -1,0 +1,40 @@
+
+  system P {
+    subdomain S {
+      context C {
+        valueobject Span { begin: string  end: string }
+        aggregate Circle shape: document, with crudish {
+          member: string
+          val: string
+          span: Span
+          plain: string
+        }
+        repository Circles for Circle
+      }
+    }
+    ui W with scaffold(subdomains: [S]) {
+      store Prefs {
+        state { member: string = "" }
+        action setMember(val: string) { member := val }
+      }
+      component Row(member: string, plain: string) {
+        derived base: string = member
+        body: Stack { Text { member }, Text { plain }, Text { base } }
+      }
+      page Manual {
+        route: "/manual"
+        state { member: string = "" }
+        derived struct: string = member
+        action begin() { member := "x" }
+        body: Stack {
+          Text { struct },
+          Button { "go", onClick: begin },
+          Row { member: "a", plain: "b" }
+        }
+      }
+    }
+    storage primary { type: postgres }
+    resource s { for: C, kind: state, use: primary }
+    deployable api { platform: node  contexts: [C]  dataSources: [s]  port: 3000 }
+    deployable web { platform: feliz design: corporate  targets: api  ui: W  port: 3001 }
+  }

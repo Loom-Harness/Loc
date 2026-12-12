@@ -1,0 +1,1 @@
+react: a state-controlled Modal holding an OperationForm degrades to a comment

@@ -638,7 +638,6 @@ export function buildRoutesFile(
       lines.push(
         `import { deferredDispatcher, type DomainEventDispatcher } from "${barrel("events")}";`,
       );
-      lines.push(`import type { EntityManager } from "@mikro-orm/postgresql";`);
     } else {
       lines.push(`import * as schema from "${barrel("schema")}";`);
       lines.push(`import { requestContext } from "${obsModule("als")}";`);
@@ -1025,10 +1024,10 @@ export function buildRoutesFile(
   // `db` + `events` too; its types are imported from the references here.
   const dbType = needsTx
     ? usingMikro
-      ? "EntityManager"
+      ? TT.EntityManager
       : `${TT.NodePgDatabase}<typeof schema>`
     : usingMikro
-      ? refType(tsNamed("@mikro-orm/postgresql", "EntityManager"))
+      ? TT.EntityManager
       : `${refType(tsNamed("drizzle-orm/node-postgres", "NodePgDatabase"))}<typeof ${refType(tsNamespace(barrel("schema"), "schema"))}>`;
   const eventsType = needsTx
     ? `${TT.DomainEventDispatcher}`

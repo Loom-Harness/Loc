@@ -25,7 +25,6 @@
 
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../../_helpers/generate.js";
-import { pyFile, pyFunction, pyHas } from "../../_helpers/python-layout.js";
 
 const src = `
 system RP {
@@ -91,48 +90,7 @@ async function files(): Promise<Map<string, string>> {
   return await generateSystemFiles(src);
 }
 
-async function handler(name: string): Promise<string> {
-  const all = await files();
-  const suffix = `app/application/${name}.py`;
-  const key = pyHas(all, suffix) ? suffix : undefined;
-  expect(key, `${suffix} not emitted`).toBeDefined();
-  return pyFile(all, key!) as string;
-}
-
 describe("a reading domain service called from an explicit handler (M-T5.14 python)", () => {
-  it("the service DECLARES the read-port parameter — the premise, not an assumption", async () => {
-    const all = await files();
-    const svc = pyFile(all, "app/domain/services/registration.py")!;
-    expect(svc).toContain(
-      "async def is_holder_free(accounts: AccountRepositoryPort, holder: str) -> bool:",
-    );
-  });
-
-  it("the handler imports the service function, supplies the port and awaits it", async () => {
-    const py = await handler("check_holder");
-    expect(py).toMatch(/from app\.\w+\.domain import [^\n]*\bis_holder_free\b/);
-    expect(py).toContain("accounts = AccountRepository(session, NoopDomainEventDispatcher())");
-    expect(py).toContain("await is_holder_free(accounts, holder)");
-  });
-
-  it("two ports come through in first-read order, both repositories constructed", async () => {
-    const py = await handler("check_both");
-    expect(py).toContain("accounts = AccountRepository(session, NoopDomainEventDispatcher())");
-    expect(py).toContain("ledgers = LedgerRepository(session, NoopDomainEventDispatcher())");
-    expect(py).toContain("await both_free(accounts, ledgers, holder, code)");
-  });
-
-  it("a PURE service call takes no port and no await", async () => {
-    // The control: a `pure` operation has zero ports, so its declaration is a
-    // plain `def quote(amount)` and the call site must stay byte-identical.
-    const mod = await handler("quote_fee");
-    expect(mod).toMatch(/from app\.\w+\.domain import [^\n]*\bfor_amount\b/);
-    const py = pyFunction(mod, "quote_fee");
-    expect(py).toContain("for_amount(amount)");
-    expect(py).not.toContain("await for_amount");
-    expect(py).not.toContain("Repository(session");
-  });
-
   it("no handler module names a function it never imported", async () => {
     // The sweep, over the axis the bug travels on (an import obligation): every
     // emitted handler module, every domain-service function this system

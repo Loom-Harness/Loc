@@ -1,0 +1,28 @@
+
+system P {
+  subdomain S { context C { enum Status { open closed } } }
+  ui WebApp {
+
+    store Draft persist: local {
+      state {
+        note:  string = "hi"
+        seen:  int = 0
+        ok:    bool
+        price: money
+        tags:  string[]
+      }
+      action write(t: string) { note := t }
+    }
+
+    store Filters persist: url {
+      state { term: string = ""  pageNo: int = 0  onlyOpen: bool }
+      action setTerm(q: string) { term := q }
+    }
+    page Home {
+      route: "/"
+      body: Stack { Heading { "Home", level: 1 } }
+    }
+  }
+  deployable api { platform: node contexts: [C] port: 3000 }
+  deployable web { platform: feliz design: corporate targets: api ui: WebApp port: 3005 }
+}

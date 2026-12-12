@@ -1,0 +1,25 @@
+
+system Pokedex {
+  subdomain Battles {
+    context Roster {
+      aggregate Pokemon with crudish {
+        species: string
+        level: int
+      }
+      aggregate Trainer with crudish {
+        name: string
+        party: Pokemon id[]
+      }
+      repository Trainers for Trainer { }
+      criterion TrainersHoldingInParty(pokemon: Pokemon id) of Trainer = this.party.contains(pokemon)
+      queryHandler ListHoldingInParty(pokemon: Pokemon id): Trainer paged {
+        let r = Trainers.all(TrainersHoldingInParty(pokemon))
+        return r
+      }
+    }
+  }
+  api RosterApi from Battles
+  storage pg { type: postgres }
+  resource rosterState { for: Roster, kind: state, use: pg }
+  deployable d { platform: java, contexts: [Roster], dataSources: [rosterState], serves: RosterApi, port: 4000 }
+}

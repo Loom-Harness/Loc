@@ -1,0 +1,34 @@
+
+system L {
+  subdomain Core {
+    context Accounts {
+      valueobject Cost { amount: int  currency: string }
+      enum Status { active  closed }
+      event Opened { account: Account id }
+      event Funded { account: Account id, m: Cost }
+      aggregate Account persistedAs: eventLog {
+        status: Status
+        balance: Cost
+        create open() { emit Opened { account: id } }
+        operation fund(m: Cost) { emit Funded { account: id, m: m } }
+        apply(e: Opened) {
+          status := active
+          balance := Cost { amount: 0, currency: "USD" }
+        }
+        apply(e: Funded) { balance := e.m }
+      }
+      repository Accounts for Account { }
+    }
+  }
+  api A from Core
+  storage pg { type: postgres }
+  resource acctlog { for: Accounts, kind: eventLog, use: pg }
+  deployable api {
+    platform: elixir
+    design: coreComponents
+    contexts: [Accounts]
+    dataSources: [acctlog]
+    serves: A
+    port: 4000
+  }
+}

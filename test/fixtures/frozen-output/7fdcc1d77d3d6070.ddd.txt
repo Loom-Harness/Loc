@@ -1,0 +1,59 @@
+
+system RetrievalShop {
+  subdomain Sales {
+    context Crm {
+      aggregate Customer {
+        active: bool
+        region: string
+        name: string
+        score: int
+        operation deactivate() { active := false }
+      }
+      repository Customers for Customer { }
+
+      event RegionDeactivated { region: string, at: datetime }
+
+      criterion ActiveCustomer of Customer = active
+      criterion InRegion(rgn: string) of Customer = region == rgn
+      criterion HighScore(min: int) of Customer = score >= min
+
+      retrieval ByRegion(rgn: string) of Customer {
+        where: InRegion(rgn)
+        sort:  [name asc]
+      }
+      retrieval ActiveHighScorers(min: int) of Customer {
+        where: ActiveCustomer && HighScore(min)
+        sort:  [score desc, name asc]
+      }
+
+      workflow deactivateRegion {
+        create(rgn: string) {
+          let matched = Customers.all(ByRegion(rgn))
+          for c in matched {
+            c.deactivate()
+          }
+          emit RegionDeactivated { region: rgn, at: now() }
+        }
+      }
+
+      workflow deactivateTopOfRegion {
+        create(rgn: string) {
+          let top = Customers.all(ByRegion(rgn), page: { offset: 1, limit: 5 })
+          for c in top {
+            c.deactivate()
+          }
+        }
+      }
+    }
+  }
+  api CrmApi from Sales
+  storage primary { type: postgres }
+  resource crmState { for: Crm, kind: state, use: primary }
+  deployable crmApi {
+    platform: java
+    contexts: [Crm]
+    dataSources: [crmState]
+    serves: CrmApi
+    port: 8081
+  }
+}

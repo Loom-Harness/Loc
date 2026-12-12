@@ -1,0 +1,28 @@
+
+system Ship {
+  subdomain F { context Fulfillment {
+    aggregate Order {
+      customerId: string  status: string
+      operation place() { precondition status == "Draft"  status := "Placed"  emit OrderPlaced { order: id, at: now() } }
+    }
+    repository Orders for Order { }
+    aggregate Shipment { orderRef: Order id  status: string }
+    repository Shipments for Shipment { }
+    event OrderPlaced { order: Order id, at: datetime }
+    channel Lifecycle { carries: OrderPlaced  delivery: queue  retention: log }
+    workflow OrderFulfillment {
+      orderId: Order id
+      create(p: OrderPlaced) by p.order { let s = Shipment.create(orderRef: p.order, status: "Pending") }
+    }
+    test "placing transitions to Placed" {
+      let o = Order.create(customerId: "c1", status: "Draft")
+      o.place()
+      let found = Order.find(o.id)
+      expect(found.status).toBe("Placed")
+    }
+  } }
+  api FApi from F
+  storage pg { type: postgres }
+  resource st { for: Fulfillment, kind: state, use: pg }
+  deployable d { platform: python contexts: [Fulfillment] serves: FApi dataSources: [st] port: 4000 }
+}

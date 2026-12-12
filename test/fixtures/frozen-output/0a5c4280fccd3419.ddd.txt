@@ -1,0 +1,19 @@
+
+system Fm {
+  subdomain S { context C {
+    enum St { Draft, Done }
+    aggregate Task {
+      title: string
+      status: St
+      function isOpen(): bool = status == Draft
+      operation finish() { precondition isOpen() status := Done }
+      operation rename(newTitle: string) { precondition isOpen() title := newTitle }
+    }
+    repository Tasks for Task { }
+  } }
+  ui App with scaffold(subdomains: [S]) { }
+  storage db { type: postgres }
+  resource st { for: C, kind: state, use: db }
+  deployable api { platform: node contexts: [C] dataSources: [st] port: 3000 }
+  deployable web { platform: flutter targets: api ui: App port: 3001 }
+}

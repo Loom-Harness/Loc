@@ -1,0 +1,21 @@
+
+  system Demo {
+    subdomain S {
+      context C {
+        aggregate Doc with crudish { name: string }
+        repository Docs for Doc { }
+      }
+    }
+    api DemoApi from S
+    ui Web {
+      framework: feliz
+      api Ops: DemoApi
+      
+    page Home { route: "/" title: "Welcome" body: Stack { Heading { "All the documents" }, Text { "Second sentence" } } }
+    page About { route: "/about" body: Heading { "About" } }
+    }
+    storage loomDb { type: postgres }
+    resource cState { for: C, kind: state, use: loomDb }
+    deployable api { platform: node, contexts: [C], dataSources: [cState], serves: DemoApi, port: 3000 }
+    deployable web { platform: feliz design: corporate, targets: api, ui: Web { Ops: api }, port: 3001 }
+  }

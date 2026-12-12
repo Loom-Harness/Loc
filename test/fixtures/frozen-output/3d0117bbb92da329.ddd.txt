@@ -1,0 +1,13 @@
+
+  system Demo {
+    subdomain S { context C { } }
+    ui Web { component TierBadge(count: int) { derived label: string = "n=" + count body: Stack { Text { label } } } page P { route: "/p" body: Stack { TierBadge(3) } } }
+    api Api from S
+    storage primary { type: postgres }
+    resource cState { for: C, kind: state, use: primary }
+    deployable app {
+      platform: elixir
+      design: coreComponents
+      contexts: [C] dataSources: [cState] serves: Api ui: Web port: 4000
+    }
+  }

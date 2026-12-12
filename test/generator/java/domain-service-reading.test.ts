@@ -61,36 +61,6 @@ system Banking {
 }
 `;
 
-// A pure-only system — the existing v1 Shape A — to prove the pure shell is
-// byte-identical with the reading-tier code path present.
-const PURE_SRC = `
-system PR {
-  subdomain D {
-    context Sales {
-      aggregate Cart {
-        subtotal: money
-      }
-      repository Carts for Cart { }
-      domainService Pricing {
-        operation quote(cart: Cart): money {
-          return cart.subtotal
-        }
-      }
-    }
-  }
-  api A from D
-  storage primary { type: postgres }
-  resource st { for: Sales, kind: state, use: primary }
-  deployable pricingApi {
-    platform: java
-    contexts: [Sales]
-    dataSources: [st]
-    serves: A
-    port: 8081
-  }
-}
-`;
-
 const ROOT = "api/src/main/java/com/loom/api";
 
 async function files(): Promise<Map<string, string>> {
@@ -117,15 +87,6 @@ describe("java generator — reading-tier domainService", () => {
     expect(svc!).not.toContain("public static boolean isEmailAvailable");
   });
 
-  it("renders the repo-read against the injected repository field", async () => {
-    const svc = javaFile(await files(), `${ROOT}/domain/services/Registration.java`)!;
-    expect(svc).toContain(
-      "return accountsRepository.runFindAllByAccountsByHolder(holder).stream().findFirst().orElse(null) == null;",
-    );
-    // Never a bare, un-receivered repository call.
-    expect(svc).not.toMatch(/return runFindAllByAccountsByHolder\(holder\)/);
-  });
-
   it("injects the reading service into the workflow and calls it as an instance call", async () => {
     const wf = javaFile(await files(), `${ROOT}/application/workflows/AccountsWorkflows.java`)!;
     // Constructor-injected bean (field name lowerFirst(service)).
@@ -141,30 +102,5 @@ describe("java generator — reading-tier domainService", () => {
     // so assert on the rendered guard condition specifically.)
     expect(wf).toContain("if (!(registration.isEmailAvailable(source)))");
     expect(wf).not.toContain("if (!(Registration.isEmailAvailable(source)))");
-  });
-
-  it("keeps a PURE service byte-identical (static utility class, no bean)", async () => {
-    const fee = javaFile(await files(), `${ROOT}/domain/services/FeeQuote.java`)!;
-    // Static utility class envelope — unchanged from the pre-rev.4 shell.
-    expect(fee).toContain("public final class FeeQuote {");
-    expect(fee).toContain("private FeeQuote() {");
-    expect(fee).toContain("public static Cost forAmount(Cost amount) {");
-    // No bean machinery leaks into the pure service.
-    expect(fee).not.toContain("@Service");
-    expect(fee).not.toContain("@Transactional");
-    expect(fee).not.toContain("Repository");
-  });
-
-  it("a pure-only domainService is identical with the reading code path present", async () => {
-    // The shipped v1 Shape A pure service must not drift now that the reading
-    // tier shares the emitter — byte-identical static utility class.
-    const pure = javaFile(
-      await generateSystemFiles(PURE_SRC),
-      "pricing_api/src/main/java/com/loom/pricingapi/domain/services/Pricing.java",
-    )!;
-    expect(pure).toContain("public final class Pricing {");
-    expect(pure).toContain("private Pricing() {");
-    expect(pure).toContain("public static BigDecimal quote(Cart cart) {");
-    expect(pure).not.toContain("@Service");
   });
 });

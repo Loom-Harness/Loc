@@ -1,0 +1,34 @@
+
+system RtShop {
+  subdomain Sales {
+    context Sales {
+      aggregate Order {
+        customerId: string
+        status: string
+      }
+      repository Orders for Order { }
+      event OrderPlaced { order: Order id, at: datetime }
+      channel Lifecycle {
+        carries: OrderPlaced
+        delivery: broadcast
+        retention: ephemeral
+      }
+    }
+  }
+  api SalesApi from Sales
+  ui SalesAdmin with scaffold(subdomains: [Sales]) {
+    channel Live: Sales.Lifecycle
+    on Live.OrderPlaced(e) { toast("Order " + e.order + " placed") refetch(Order) }
+  }
+  storage primary { type: postgres }
+  resource salesState { for: Sales, kind: state, use: primary }
+  deployable phoenixApp {
+    platform: elixir
+    design: coreComponents
+    contexts: [Sales]
+    dataSources: [salesState]
+    serves: SalesApi
+    ui: SalesAdmin
+    port: 4000
+  }
+}

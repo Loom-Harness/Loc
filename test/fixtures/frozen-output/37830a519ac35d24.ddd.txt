@@ -1,0 +1,30 @@
+
+system Dm {
+  subdomain Sales {
+    context Orders {
+      valueobject Cost { amount: int  currency: string }
+      enum Kind { A, B }
+      aggregate Order with crudish {
+        code: string
+        note: string = ""
+        total: Cost
+        discount: Cost?
+        tags: string[]
+        kinds: Kind[]
+        charges: Cost[]
+        unique (code)
+      }
+      repository Orders for Order { }
+    }
+  }
+  api A from Sales
+  storage pg { type: postgres }
+  resource s { for: Orders, kind: state, use: pg }
+  deployable d {
+    platform: dotnet { persistence: dapper }
+    contexts: [Orders]
+    dataSources: [s]
+    serves: A
+    port: 4000
+  }
+}

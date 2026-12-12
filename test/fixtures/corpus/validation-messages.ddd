@@ -105,9 +105,9 @@ system MessagedRules {
 
   test e2e "a named rule answers 422 with its rule text and its stable code" against d {
     let p = api.products.create({ name: "Widget", sku: { code: "WID" }, quantity: 2, reorderLevel: 1 })
-    // Every CREATE-time carrier refuses at the wire (PROMOTED from the
-    // per-backend `message-clause.test.ts` / `vo-invariant-422.test.ts` string
-    // copies, M-T9.42 — each pinned its emitter's carrier spelling: zod refine,
+    // Every CREATE-time carrier refuses at the wire (the behavioural form of
+    // the per-backend message-clause string pins
+    // — each pinned its emitter's carrier spelling: zod refine,
     // FluentValidation `.WithMessage`/`.WithErrorCode` + a `<Vo>RequestValidator`,
     // a Spring `Validator` + `rejectValue`, pydantic `PydanticCustomError`, an
     // Ecto `validate_invariants` residual).  The golden pins each 422 body —

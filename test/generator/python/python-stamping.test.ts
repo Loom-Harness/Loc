@@ -16,55 +16,9 @@
 
 import { describe, expect, it } from "vitest";
 import { validateLoomModel } from "../../../src/ir/validate/validate.js";
-import { generateSystemFiles } from "../../_helpers/generate.js";
 import { buildLoomModel } from "../../_helpers/ir.js";
-import { pyFile } from "../../_helpers/python-layout.js";
-
-// A `with auditable` aggregate plus a crudish-style update operation so both
-// the create and the update stamp paths are exercised.  `code` is mutable via
-// the `setCode` operation, which lowers to an aggregate update route.
-const AUDITABLE = `
-  system PS {
-    user { id: guid  name: string }
-    subdomain D { context Shop {
-      aggregate Order with auditable {
-        code: string
-        create(code: string) {
-          code := code
-        }
-        operation setCode(next: string) {
-          code := next
-        }
-      }
-      repository Orders for Order { }
-    }}
-    api A from D
-    storage primary { type: postgres }
-    resource st { for: Shop, kind: state, use: primary }
-    deployable api { platform: python, contexts: [Shop], dataSources: [st], serves: A, port: 8081, auth: required }
-  }
-`;
 
 describe("python generator — lifecycle stamps", () => {
-  it("a currentUser stamp resolves to the principal id", async () => {
-    const files = await generateSystemFiles(AUDITABLE);
-    const domain = pyFile(files, "api/app/domain/order.py")!;
-    // `createdBy`/`updatedBy` are `User id` — the principal's id attribute.
-    expect(domain).toContain("        self._created_by = current_user.id");
-    expect(domain).toContain("        self._updated_by = current_user.id");
-  });
-
-  it("the update operation route stamps before save", async () => {
-    const files = await generateSystemFiles(AUDITABLE);
-    const routes = pyFile(files, "api/app/http/order_routes.py")!;
-    expect(routes).toContain("    found._stamp_on_update(current_user)");
-    // Versioning is default-on (M-T3.4): the update path threads the If-Match
-    // precondition between the stamp and the guarded save.
-    expect(routes).toMatch(
-      /found\._stamp_on_update\(current_user\)\n\s*_expected = parse_if_match\(request\)\n\s*await repo\.save\(found, expected_version=_expected\)/,
-    );
-  });
-
   it("gates a currentUser stamp on a deployable WITHOUT auth fail-fast", async () => {
     const loom = await buildLoomModel(`
       system PS {

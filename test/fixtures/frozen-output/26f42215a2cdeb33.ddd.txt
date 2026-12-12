@@ -1,0 +1,35 @@
+
+system Acme {
+  subdomain Sales {
+    context Orders {
+      aggregate Order { customerId: string }
+      repository Orders for Order {}
+      published event OrderPlaced { orderId: Order id }
+      channel Lifecycle { carries: OrderPlaced }
+      workflow placeOrder {
+        orderId: Order id
+        create(orderId: Order id) {
+          emit OrderPlaced { orderId: orderId }
+        }
+      }
+    }
+    context Shipping {
+      aggregate Shipment { orderRef: string }
+      repository Shipments for Shipment {}
+      workflow Fulfil {
+        orderId: Orders.Order id
+        create(orderId: Orders.Order id) { }
+        on(e: Orders.OrderPlaced) by e.orderId {
+          let s = Shipment.create(orderRef: "from-broker")
+        }
+      }
+    }
+  }
+  storage primary { type: postgres }
+  storage bus { type: redis }
+  resource ordersState { for: Orders, kind: state, use: primary }
+  resource shippingState { for: Shipping, kind: state, use: primary }
+  channelSource lifecycleBus { for: Lifecycle, use: bus }
+  deployable salesApi { platform: java contexts: [Orders] dataSources: [ordersState] channels: [lifecycleBus] port: 3000 }
+  deployable shipApi  { platform: java contexts: [Shipping] dataSources: [shippingState] channels: [lifecycleBus] port: 3001 }
+}

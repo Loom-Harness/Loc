@@ -1,0 +1,79 @@
+// The still-referenced DELETE served through a scaffolded destroy handler —
+// the twin of the derived destroy route's FK-restrict arm, spelled with
+// `context … with scaffoldHandlers` + `api … with scaffoldApi(of: …)`.
+//
+// `Rack` is referenced by `Book` through `Rack id`, a foreign key emitted
+// `ON DELETE RESTRICT`.  `DELETE /racks/{id}` runs the handler body
+// `let o = Racks.get(id)  Racks.remove(o)`; deleting a rack a book still
+// names answers 409 `problem.referenced-in-use` exactly as the derived route
+// does, and deleting a rack nothing names answers 204.
+system ReferencedDeleteScaffolded {
+  subdomain Library {
+    context Stacks with scaffoldHandlers {
+      aggregate Rack {
+        label: string
+        create(label: string) { }
+        destroy { }
+      }
+
+      repository Racks for Rack { }
+
+      aggregate Book {
+        title: string
+        rack: Rack id
+        create(title: string, rack: Rack id) { }
+        destroy { }
+      }
+
+      repository Books for Book { }
+
+      // A workflow that sends the scaffolded destroy record: its route answers
+      // the handler's still-referenced refusal as the handler's own route does.
+      workflow Clearing {
+        create(rack: Rack id) {
+          send DestroyRackCommand { id: rack }
+        }
+      }
+    }
+  }
+
+  test e2e "a rack a book still names refuses its delete, an unnamed rack deletes" against d {
+    let held = api.racks.create({ label: "held" })
+    let empty = api.racks.create({ label: "empty" })
+    let book = api.books.create({ title: "Dune", rack: held.id })
+
+    expect(api.books.getById(book).rack).toBe(held.id)
+    expect(api.racks.all().total).toBe(2)
+    expect(api.books.all().total).toBe(1)
+
+    // Still referenced → 409, and the rack stays.
+    expect(api.racks.destroy(held)).toThrow(409)
+    expect(api.racks.getById(held).label).toBe("held")
+
+    // The same refusal through a workflow's send to the destroy handler.
+    expect(api.clearing.run({ rack: held.id })).toThrow(409)
+    expect(api.racks.getById(held).label).toBe("held")
+
+    // Nothing names it → 204.
+    api.racks.destroy(empty)
+    expect(api.racks.getById(empty)).toThrow(404)
+
+    // Once the book goes, the rack deletes.
+    api.books.destroy(book)
+    api.racks.destroy(held)
+    expect(api.racks.getById(held)).toThrow(404)
+  }
+
+  api LibraryApi with scaffoldApi(of: Library)
+  storage primary { type: postgres }
+  resource stacksState { for: Stacks, kind: state, use: primary }
+
+  deployable d {
+    platform: java
+    contexts: [Stacks]
+    dataSources: [stacksState]
+    serves: LibraryApi
+    port: 4000
+  }
+}
+// loom-test-source: test/fixtures/corpus/referenced-delete-scaffolded.ddd

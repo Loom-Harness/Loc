@@ -1,0 +1,17 @@
+
+system S {
+  subdomain Work {
+    context Work {
+      aggregate Task with crudish {
+        title: string
+        done: bool
+      }
+      repository Tasks for Task { }
+      aggregate Order with crudish { ref: string }
+      repository Orders for Order { }
+    }
+  }
+  storage pg { type: postgres }
+  resource st { for: Work, kind: state, use: pg }
+  deployable api { platform: dotnet contexts: [Work] dataSources: [st] port: 3000 }
+}

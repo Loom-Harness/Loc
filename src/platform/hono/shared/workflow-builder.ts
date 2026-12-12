@@ -223,7 +223,7 @@ import {
  *  `EntityManager` under the MikroORM adapter (`persistence: mikroorm`), the
  *  Drizzle `NodePgDatabase` otherwise.  Threaded from `buildWorkflowsFile`. */
 const wfDbType = (usingMikro: boolean): string =>
-  usingMikro ? "EntityManager" : `${TT.NodePgDatabase}<typeof schema>`;
+  usingMikro ? TT.EntityManager : `${TT.NodePgDatabase}<typeof schema>`;
 
 import { spellMarkers } from "../../../generator/_imports/symbol.js";
 import {
@@ -1072,7 +1072,6 @@ export function buildWorkflowsFile(
   // `IsolationLevel` rides the same import when a transactional workflow pins
   // an isolation level under mikroorm (see `mikroIsolationLevel`).
   const mikroNames = [
-    /(?<!\.)\bEntityManager\b/.test(bodyStr) ? "EntityManager" : "",
     /(?<!\.)\bIsolationLevel\./.test(bodyStr) ? "IsolationLevel" : "",
     /(?<!\.)\bLockMode\./.test(bodyStr) ? "LockMode" : "",
   ].filter((n) => n !== "");
@@ -2818,7 +2817,7 @@ function emitMikroOutboxMachinery(
   const ROW = MIKRO_OUTBOX_ROW_CLASS;
   return [
     `export function createOutboxDispatcher(`,
-    `  db: EntityManager,`,
+    `  db: ${TT.EntityManager},`,
     `  inner: ${TT.DomainEventDispatcher},`,
     `): ${TT.DomainEventDispatcher} {`,
     `  return {`,
@@ -2848,7 +2847,7 @@ function emitMikroOutboxMachinery(
     // the insert lands in the same transaction as the aggregate rows.
     `    async recordDurable(events: readonly Events.DomainEvent[], tx: unknown): Promise<Events.DomainEvent[]> {`,
     `      const durable = events.filter((e) => DURABLE_EVENT_TYPES.has(e.type));`,
-    `      const txEm = tx as EntityManager;`,
+    `      const txEm = tx as ${TT.EntityManager};`,
     `      for (const event of durable) {`,
     `        await txEm.insert(${ROW}, {`,
     `          id: randomUUID(),`,
@@ -2866,7 +2865,7 @@ function emitMikroOutboxMachinery(
     `}`,
     ``,
     `export function startOutboxRelay(`,
-    `  db: EntityManager,`,
+    `  db: ${TT.EntityManager},`,
     `  inner: ${TT.DomainEventDispatcher},`,
     `  opts: { intervalMs?: number; maxAttempts?: number; batchSize?: number } = {},`,
     `): () => void {`,
@@ -3777,7 +3776,7 @@ function buildProducerOutboxFile(
     ...(usingMikro
       ? [
           // The relay claims its batch with LockMode (the shared claim policy).
-          `import { EntityManager, LockMode } from "@mikro-orm/postgresql";`,
+          `import { LockMode } from "@mikro-orm/postgresql";`,
           `import { randomUUID } from "node:crypto";`,
           `import { ${MIKRO_OUTBOX_ROW_CLASS} } from "${barrel("entities")}";`,
         ]

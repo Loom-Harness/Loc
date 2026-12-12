@@ -1,0 +1,20 @@
+
+system Sys {
+  subdomain Sales {
+    context Orders {
+      aggregate Order { name: string  derived display: string = name }
+      repository Orders for Order {}
+    }
+  }
+  storage primary { type: postgres }
+  resource ordersState { for: Orders, kind: state, use: primary }
+  ui WebApp { framework: vue  page Home { route: "/" } }
+  deployable app {
+    platform: dotnet
+    design: vuetify
+    contexts: [Orders]
+    dataSources: [ordersState]
+    hosts: WebApp
+    port: 8080
+  }
+}

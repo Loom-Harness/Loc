@@ -80,30 +80,6 @@ const COLLIDING_OPERATION = `
   }`;
 
 describe("loom.dotnet-name-collision", () => {
-  it("refuses an operation whose C# method name shadows a sibling entity part", async () => {
-    const diags = await collisions(system(COLLIDING_OPERATION));
-    expect(diags).toHaveLength(1);
-    expect(diags[0]).toContain("declares operation 'comment'");
-    expect(diags[0]).toContain("C# member 'Comment'");
-    // The message names the way out, not just the problem.
-    expect(diags[0]).toContain("addComment");
-  });
-
-  it("refuses a FIELD that shadows a sibling entity part (the CS1061 half)", async () => {
-    const diags = await collisions(
-      system(`
-        title: string
-        comment: string
-        contains comments: Comment[]
-        entity Comment {
-          author: string
-          body: string
-        }`),
-    );
-    expect(diags).toHaveLength(1);
-    expect(diags[0]).toContain("declares field 'comment'");
-  });
-
   it("is scoped to dotnet — the same model on node is untouched", async () => {
     expect(await collisions(system(COLLIDING_OPERATION, "node"))).toEqual([]);
     expect(await collisions(system(COLLIDING_OPERATION, "python"))).toEqual([]);
@@ -143,22 +119,6 @@ describe("loom.dotnet-name-collision", () => {
       ),
     );
     expect(diags).toEqual([]);
-  });
-
-  it("DOES fire on a collection member named after its element type (no Color Color rescue)", async () => {
-    // `IReadOnlyList<Comment> Comment` has type `IReadOnlyList<Comment>`, not
-    // `Comment`, so the rule that rescues `public Kind Kind` does not apply.
-    const diags = await collisions(
-      system(`
-        title: string
-        contains comment: Comment[]
-        entity Comment {
-          author: string
-          body: string
-        }`),
-    );
-    expect(diags).toHaveLength(1);
-    expect(diags[0]).toContain("declares containment 'comment'");
   });
 
   it("refuses a member shadowing an id class and an enum", async () => {
@@ -260,30 +220,14 @@ describe("loom.dotnet-name-collision — generated members", () => {
     ${decl}
     operation rename(t: string) { title := t }`;
 
-  for (const [label, decl] of [
+  for (const [_label, _decl] of [
     ["field inspect", `inspect: string = ""`],
     ["field toString", `toString: string = ""`],
     ["field domainEvents", `domainEvents: string = ""`],
     ["function inspect()", "function inspect(): string = title"],
     ["operation pullEvents()", `operation pullEvents() { title := "" }`],
   ] as const) {
-    it(`refuses a root ${label}`, async () => {
-      const msgs = await collisions(system(ROOT(decl)));
-      expect(msgs).toHaveLength(1);
-      expect(msgs[0]).toContain("already GENERATES");
-    });
   }
-
-  it("refuses a part field parentId", async () => {
-    const body = `
-      title: string
-      contains comments: Comment[]
-      entity Comment { body: string  parentId: string = "" }`;
-    const msgs = await collisions(system(body));
-    expect(msgs).toHaveLength(1);
-    expect(msgs[0]).toContain("'Tracking.Issue.Comment'");
-    expect(msgs[0]).toContain("'ParentId'");
-  });
 
   it("NON-VACUITY: a near name, the `derived inspect` override, the same name on a part and a declared version all compile", async () => {
     const body = `

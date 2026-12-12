@@ -1,0 +1,39 @@
+
+system L {
+  subdomain Core {
+    context Stock {
+      error NotFound { resource: string }
+      response Reserved { sku: string }
+      aggregate Item with crudish {
+        sku: string
+        quantity: int
+        operation adjust(delta: int): Item or NotFound {
+          quantity := quantity + delta
+        }
+        operation adjustReturn(delta: int): Item or NotFound {
+          quantity := quantity + delta
+          return this
+        }
+        operation reserve(): Reserved or NotFound {
+          quantity := quantity - 1
+          return Reserved { sku: sku }
+        }
+        operation peek(): Item or NotFound {
+          return this
+        }
+      }
+      repository Items for Item { }
+    }
+  }
+  api A from Core
+  storage pg { type: postgres }
+  resource st { for: Stock, kind: state, use: pg }
+  deployable api {
+    platform: elixir
+    design: coreComponents
+    contexts: [Stock]
+    dataSources: [st]
+    serves: A
+    port: 4000
+  }
+}

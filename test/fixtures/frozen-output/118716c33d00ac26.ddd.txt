@@ -1,0 +1,28 @@
+
+system FlutterGaps {
+  api A from D
+  subdomain D { context C {
+    error Rejected { reason: string }
+    aggregate Order {
+      code: string
+      operation confirm(): Order or Rejected { code := "c" }
+    }
+    repository Orders for Order { }
+  } }
+  storage pg { type: postgres }
+  resource st { for: C, kind: state, use: pg }
+  ui App {
+    framework: flutter
+    api Shop: A
+    page Edit {
+      route: "/edit/:id"
+      state { message: string = "" }
+      action go() {
+        toast("hi")
+      }
+      body: Stack { Heading { "Edit", level: 1 }, Button { "go", onClick: go } }
+    }
+  }
+  deployable api { platform: node, contexts: [C], dataSources: [st], serves: A, port: 8080 }
+  deployable app { platform: flutter, targets: api, ui: App { Shop: api }, port: 3006 }
+}

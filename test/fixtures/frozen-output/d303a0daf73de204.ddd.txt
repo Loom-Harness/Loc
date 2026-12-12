@@ -1,0 +1,36 @@
+
+system Broker {
+  subdomain Sales {
+    context Orders {
+      aggregate Order with crudish {
+        code: string
+        factor: decimal
+        operation rate(newFactor: decimal) {
+          factor := newFactor
+          emit OrderRated { order: id, factor: newFactor, at: now() }
+        }
+      }
+      repository Orders for Order { }
+      event OrderRated { order: Order id, factor: decimal, at: datetime }
+      channel Rates { carries: OrderRated  delivery: broadcast  retention: log  key: order }
+      workflow notify {
+        create(code: string) {
+          salesJobs.enqueue(code)
+        }
+      }
+    }
+  }
+  storage pg { type: postgres }
+  storage bus { type: kafka }
+  storage jobs { type: rabbitmq }
+  resource ordersState { for: Orders, kind: state, use: pg }
+  resource salesJobs { for: Orders, kind: queue, use: jobs }
+  channelSource ratesBus { for: Rates, use: bus }
+  deployable api {
+    platform: java
+    contexts: [Orders]
+    dataSources: [ordersState, salesJobs]
+    channels: [ratesBus]
+    port: 5002
+  }
+}

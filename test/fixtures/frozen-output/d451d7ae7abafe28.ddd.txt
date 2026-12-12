@@ -1,0 +1,29 @@
+
+system Shop {
+  subdomain Sales { context Orders {
+    aggregate Product { label: string  default: int  class: string }
+    repository Products for Product { }
+    projection ByLabel {
+      label: string
+      default: int
+      from Product as p
+      group by p.label
+      select label = p.label, default = count()
+    }
+  } }
+  api ShopApi from Sales
+  storage pg { type: postgres }
+  resource ordersState { for: Orders, kind: state, use: pg }
+  ui App {
+    api Shop: ShopApi
+    page Sorted { route: "/sorted"
+      state { q: string = "" }
+      body: QueryView { of: Shop.Product.all, data: rows => Table(
+        Column("D", p => p.default), Column("C", p => p.class), Column("L", p => p.label),
+        rows: rows, filter: q) } }
+    page Dash { route: "/dash"
+      body: Stack { Chart { kind: "bar", of: Shop.ByLabel, x: r => r.label, y: r => r.default } } }
+  }
+  deployable api { platform: node contexts: [Orders] dataSources: [ordersState] serves: ShopApi port: 3000 }
+  deployable web { platform: feliz design: corporate targets: api ui: App { Shop: api } port: 3001 }
+}

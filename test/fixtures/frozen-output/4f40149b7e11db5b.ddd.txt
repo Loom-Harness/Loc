@@ -1,0 +1,37 @@
+
+system S {
+  subdomain Notes {
+    context NotesCtx {
+      aggregate Note with crudish {
+        title: string
+        archived: bool
+        operation archive() { archived := true }
+      }
+      repository Notes for Note { }
+    }
+  }
+  api NotesApi from Notes
+  storage db { type: postgres }
+  resource notesState { for: NotesCtx, kind: state, use: db }
+  deployable api { platform: node  contexts: [NotesCtx]  dataSources: [notesState]  serves: NotesApi  port: 3000 }
+  ui Web {
+    api N: NotesApi
+
+    page Home {
+      route: "/"
+      state { n: int = 0 }
+      action save() { toast("Saved") }
+      action bump() { n := n + 1  toast(string(n)) }
+      body: Stack { Button { "Save", onClick: save }, Button { "Bump", onClick: bump } }
+    }
+
+    page NoteView(id: Note id) {
+      route: "/notes/:id"
+      body: QueryView { of: N.Note.byId(id), data: n => Stack {
+        Heading { n.title },
+        Action { n.archive, then: toast("Archived") }
+      } }
+    }
+  }
+  deployable web { platform: feliz design: corporate  targets: api  ui: Web { N: api }  port: 3001 }
+}

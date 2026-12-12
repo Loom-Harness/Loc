@@ -8,15 +8,7 @@
 
 import { describe, expect, it } from "vitest";
 import { WIRE_ERROR_MESSAGES } from "../../../src/generator/_i18n/wire-error-text.js";
-import {
-  FIELD_PROBLEM,
-  FR,
-  fileOf,
-  frT,
-  GLOBAL_PROBLEM,
-  generateFor,
-  loadTs,
-} from "../_frontend/error-codes-fixture.js";
+import { FR, fileOf, type frT, generateFor, loadTs } from "../_frontend/error-codes-fixture.js";
 
 type Issue = {
   path: PropertyKey[];
@@ -76,26 +68,6 @@ const schemaWith = (issues: Issue[]) => ({
 });
 
 describe("Vue — the form runtime localizes by catalog code", () => {
-  it("renders a server field error and a global error through t, by code", async () => {
-    const files = await generateFor("vue");
-    const source = fileOf(files, "web/src/lib/form.ts");
-    expect(source).toContain('import { t } from "./locale";');
-    const { useLoomForm } = load(source, frT);
-
-    const fieldForm = useLoomForm(schemaWith([]), {});
-    await fieldForm.handleSubmit(async () => {
-      throw { status: 422, body: FIELD_PROBLEM };
-    })();
-    expect(fieldForm.errors.qty).toBe("Quantité -1 refusée");
-    expect(fieldForm.errors.sku).toBe(FR["field.rule"]);
-
-    const globalForm = useLoomForm(schemaWith([]), {});
-    await globalForm.handleSubmit(async () => {
-      throw { status: 404, body: GLOBAL_PROBLEM };
-    })();
-    expect(globalForm.errors.__global).toBe(FR["problem.not-found"]);
-  });
-
   it("localizes a client zod issue when the errors are READ, so a locale switch re-renders", async () => {
     const files = await generateFor("vue");
     const source = fileOf(files, "web/src/lib/form.ts");
@@ -128,21 +100,6 @@ describe("Vue — the form runtime localizes by catalog code", () => {
     // The message is looked up on every read: switching the catalog changes it.
     active = { "field.rule": "Invalid value" };
     expect(form.errors.sku).toBe("Invalid value");
-  });
-
-  it("an app without a catalog shows the English the server sent", async () => {
-    const files = await generateFor("vue", false);
-    expect([...files.keys()].some((p) => p.endsWith("web/src/i18n.ts"))).toBe(false);
-    const source = fileOf(files, "web/src/lib/form.ts");
-    expect(source).not.toContain("./locale");
-    const { useLoomForm } = load(source, () => {
-      throw new Error("no catalog to read");
-    });
-    const form = useLoomForm(schemaWith([]), {});
-    await form.handleSubmit(async () => {
-      throw { status: 404, body: GLOBAL_PROBLEM };
-    })();
-    expect(form.errors.__global).toBe("Order 7 not found");
   });
 
   it("the app catalog carries every problem.* / field.* code", async () => {

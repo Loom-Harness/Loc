@@ -1,0 +1,27 @@
+
+system SlotDemo {
+  subdomain S {
+    context Ops {
+      aggregate Job { name: string }
+      repository Jobs for Job { }
+    }
+  }
+  ui Web {
+    framework: feliz
+    component Panel(title: string) {
+      body: Stack {
+        Heading { title, level: 2 },
+        Slot { }
+      }
+    }
+    page Home {
+      route: "/"
+      body: Stack { Panel("Hi", Text { "a" }, Text { "b" }) }
+    }
+  }
+  api OpsApi from S
+  storage primary { type: postgres }
+  resource st { for: Ops, kind: state, use: primary }
+  deployable api { platform: node contexts: [Ops] dataSources: [st] serves: OpsApi port: 4400 }
+  deployable web { platform: feliz design: corporate targets: api ui: Web port: 3007 }
+}

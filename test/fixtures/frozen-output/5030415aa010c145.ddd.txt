@@ -1,0 +1,30 @@
+system T {
+  subdomain S {
+    context C {
+      aggregate Counter {
+        qty: int
+        invariant qty >= 0
+        create(qty: int) { qty := qty }
+        operation setQty(n: int) { qty := n }
+        operation setQtyAndRead(n: int): int {
+          qty := n
+          return qty
+        }
+        operation bumpExtern() extern { }
+        operation rename(l: string) { }
+      }
+      repository Counters for Counter { }
+      test "an operation cannot break a single-field invariant" {
+        let c = Counter.create(qty: 1)
+        c.setQty(2)
+        expect(c.qty).toBe(2)
+        expect(c.setQty(-1)).toThrow()
+        expect(c.rename("x")).toThrow()
+      }
+    }
+  }
+  api A from S
+  storage primary { type: postgres }
+  resource cs { for: C, kind: state, use: primary }
+  deployable e { platform: elixir design: coreComponents  contexts: [C]  dataSources: [cs]  serves: A  port: 4000 }
+}

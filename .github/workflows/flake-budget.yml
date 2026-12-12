@@ -120,3 +120,65 @@ jobs:
               `\n\nflake budget: ${report.counts.flagged} of ${report.counts.monitored} legs outside budget.`,
             );
             await core.summary.write();
+
+  # Which census / ratchet / register tests fail in CI, and whether the branch
+  # answered with a code change (a catch) or only a test change (bookkeeping).
+  # Job logs on this repo expire after about two days, so the history cannot be
+  # read back later: each daily run reads the new failures while their logs
+  # still exist and extends the store kept in the one `census-catches` issue.
+  census-catches:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      actions: read
+      contents: read
+      issues: write
+      pull-requests: read
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Load the store from the census-catches issue
+        id: load
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const fs = require('node:fs');
+            const [issue] = await github.paginate(github.rest.issues.listForRepo, {
+              ...context.repo, state: 'open', labels: 'census-catches', per_page: 100,
+            });
+            const m = (issue?.body || '').match(/<!-- census-catches-store\n([\s\S]*?)\n-->/);
+            if (m) fs.writeFileSync('census-catches.json', m[1]);
+            core.setOutput('issue', issue ? String(issue.number) : '');
+
+      - name: Read the new failures
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+        run: node scripts/census-audit/ci-catches.mjs --store census-catches.json --markdown census-catches.md
+
+      - name: Write the store back
+        uses: actions/github-script@v7
+        env:
+          ISSUE: ${{ steps.load.outputs.issue }}
+        with:
+          script: |
+            const fs = require('node:fs');
+            const table = fs.readFileSync('census-catches.md', 'utf8');
+            const store = fs.readFileSync('census-catches.json', 'utf8').trim();
+            const body = [
+              'Census catch rate, updated daily by `flake-budget.yml` → `census-catches` (`scripts/census-audit/ci-catches.mjs`).',
+              'A census that only ever fails into test-only follow-ups is bookkeeping; one whose failures are answered by code changes is catching defects.',
+              '', table, `<!-- census-catches-store\n${store}\n-->`,
+            ].join('\n');
+            if (process.env.ISSUE) {
+              await github.rest.issues.update({ ...context.repo, issue_number: Number(process.env.ISSUE), body });
+            } else {
+              await github.rest.issues.create({
+                ...context.repo, title: 'Census catch rate (CI history)', body, labels: ['census-catches'],
+              });
+            }
+            await core.summary.addRaw(table).write();

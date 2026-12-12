@@ -1,0 +1,74 @@
+
+system Probe {
+  subdomain O {
+    context O {
+      aggregate Order {
+        status: string
+        qty: int
+        region: string
+        tags: string[]
+        create(status: string, qty: int, region: string) {
+          status := status
+          qty := qty
+          region := region
+        }
+        operation bump(final: int) {
+          qty := qty + final
+        }
+        operation tagCount(x: string): int {
+          return tags.where(x => x == "a").count
+        }
+        operation poke(case: int) extern { precondition case > 0 }
+        function hits(do: string): int = tags.where(t => t == do).count
+      }
+      repository Orders for Order { }
+      criterion OrdersByRegion(case: string) of Order = this.region == case
+      domainService Lookup {
+        operation isFree(case: string): bool {
+          return Orders.find(OrdersByRegion(case)) == null
+        }
+        operation pure(do: int, x: int): int {
+          let y = [1, 2].where(y => y > do).count
+          return y + x
+        }
+      }
+      domainService Calc {
+        operation inc(do: int): int {
+          let z = [1, 2].where(do => do > 0).count
+          return do + z
+        }
+      }
+      retrieval ByReg(case: string) of Order { where: region == case }
+      criterion InRegion(case: string) of Order = region == case
+
+      commandHandler BumpR(case: Order id, final: int): Order id {
+        let o = Orders.get(case)
+        let k = [1, 2].where(final => final > 0).count
+        o.bump(final + k)
+        return o.id
+      }
+      commandHandler Charge(case: int, do: string): int extern;
+
+      workflow LetW {
+        create(do: Order id, final: int) {
+          let n = [1, 2].where(final => final > 0).count
+          let case = Orders.get(do)
+          case.bump(final + n)
+          let new = Order.create(status: "s", qty: final, region: "r")
+          let default = Orders.all(ByReg("r"))
+          for final in default {
+            final.bump(1)
+          }
+        }
+        function twice(case: int): int = [case, 2].where(x => x > case).count
+      }
+    }
+  }
+  api A from O {
+    route POST "/a/{case}" -> O.BumpR
+    route POST "/charge" -> O.Charge
+  }
+  storage pg { type: postgres }
+  resource oState { for: O, kind: state, use: pg }
+  deployable d { platform: java  contexts: [O]  serves: A  dataSources: [oState]  port: 8080 }
+}

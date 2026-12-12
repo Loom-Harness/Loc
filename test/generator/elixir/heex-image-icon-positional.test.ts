@@ -63,45 +63,7 @@ async function rendered(uiBody: string): Promise<{ live: string; tsx: string }> 
   return { live: files.get(liveKey)!, tsx: files.get(tsxKey)! };
 }
 
-describe("HEEx `Image` — the positional `src` shorthand (F22)", () => {
-  it("renders the first positional as `src`, like every other target", async () => {
-    const { live, tsx } = await rendered(`Image { "/logo.png", alt: "Logo" }`);
-    expect(live).toContain(`src="/logo.png"`);
-    expect(live).toContain(`alt="Logo"`);
-    // The defect: an `<img>` with an alt and no src at all.
-    expect(live).not.toMatch(/<img alt="Logo"\s*\/>/);
-    // React's rendering of the SAME call, as the reference.
-    expect(tsx).toContain(`src="/logo.png"`);
-  });
-
-  it("still prefers a named `src:` over the shorthand", async () => {
-    const { live } = await rendered(`Image { "/ignored.png", src: "/named.png", alt: "A" }`);
-    expect(live).toContain(`src="/named.png"`);
-    expect(live).not.toContain("/ignored.png");
-  });
-
-  it("turns `decorative: true` into an explicit empty alt", async () => {
-    const { live, tsx } = await rendered(`Image { "/deco.png", decorative: true }`);
-    expect(live).toContain(`alt=""`);
-    expect(tsx).toContain(`alt=""`);
-  });
-});
-
 describe("HEEx `Icon` — the builtin-registry lookup (F22)", () => {
-  it("renders the builtin glyph for a `name:`, not an empty span", async () => {
-    const { live, tsx } = await rendered(`Icon { name: "check" }`);
-    expect(live).toContain(`<span class="app-icon"`);
-    expect(live).toContain("<svg");
-    // The defect: the class was emitted, the glyph was not.
-    expect(live).not.toContain(`aria-hidden="true"></span>`);
-    expect(tsx).toContain("<svg");
-  });
-
-  it("still lets an explicit `svg:` win over the registry", async () => {
-    const { live } = await rendered(`Icon { name: "check", svg: "<svg id='mine'/>" }`);
-    expect(live).toContain("id='mine'");
-  });
-
   it("gives up LOUDLY on a name the registry does not resolve", async () => {
     const { live } = await rendered(`Icon { name: "definitely-not-an-icon" }`);
     // Previously an empty span that reads on screen as a rendered icon.

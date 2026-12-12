@@ -1,0 +1,38 @@
+
+system RtShop {
+  subdomain Sales {
+    context Sales {
+      aggregate Order {
+        customerId: string
+        status: string
+      }
+      repository Orders for Order { }
+      event OrderPlaced { order: Order id, at: datetime, total: money, rate: decimal }
+      channel Lifecycle { carries: OrderPlaced  delivery: broadcast  retention: ephemeral }
+    }
+  }
+  api SalesApi from Sales
+  ui SalesAdmin {
+    api Sales: SalesApi
+    channel Live: Sales.Lifecycle
+    on Live.OrderPlaced(e) { toast("order placed") }
+    page Home { route: "/" body: Heading { "hi" } }
+  }
+  storage primary { type: postgres }
+  resource salesState { for: Sales, kind: state, use: primary }
+  deployable backend {
+    platform: elixir
+    design: coreComponents
+    contexts: [Sales]
+    dataSources: [salesState]
+    serves: SalesApi
+    port: 4000
+  }
+  deployable web {
+    platform: web
+    design: mantine
+    ui: SalesAdmin { Sales: backend }
+    targets: backend
+    port: 3000
+  }
+}

@@ -1,0 +1,26 @@
+
+system Shop {
+  subdomain Sales { context Orders {
+    aggregate Order { customerId: string }
+    repository Orders for Order { } } }
+  api ShopApi from Sales
+  storage pg { type: postgres }
+  resource ordersState { for: Orders, kind: state, use: pg }
+  ui App {
+    api Shop: ShopApi
+    store Cart {
+      state { lines: string[]  count: int = 0 }
+      action add(sku: string) { lines += sku  count += 1 }
+    }
+    
+      page CartPage {
+        route: "/cart"
+        state { confirming: bool = false }
+        derived itemCount: int = Cart.count
+        derived flag: bool = !confirming
+        body: Stack { Heading { itemCount, level: 1 }, Heading { flag, level: 2 } }
+      }
+  }
+  deployable api { platform: node contexts: [Orders] dataSources: [ordersState] serves: ShopApi port: 3000 }
+  deployable app { platform: flutter targets: api ui: App { Shop: api } port: 3006 }
+}

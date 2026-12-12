@@ -1,0 +1,42 @@
+
+system Acme {
+  subdomain Sales {
+    context Orders {
+      aggregate Order with crudish {
+        customerId: string
+        status: string
+        total: money
+        operation place() {
+          precondition status == "Draft"
+          status := "Placed"
+          emit OrderPlaced { order: id, at: now(), total: total }
+        }
+      }
+      repository Orders for Order {}
+      published event OrderPlaced { order: Order id, at: datetime, total: money }
+      channel Lifecycle { carries: OrderPlaced }
+    }
+  }
+  subdomain Fulfilment {
+    context Shipping {
+      aggregate Shipment with crudish {
+        orderRef: Orders.Order id
+        status: string
+      }
+      repository Shipments for Shipment {}
+      workflow Fulfil {
+        orderId: Orders.Order id
+        create(p: Orders.OrderPlaced) by p.order {
+          let s = Shipment.create(orderRef: p.order, status: "Pending")
+        }
+      }
+    }
+  }
+  storage primary { type: postgres }
+  storage bus { type: redis }
+  resource ordersState { for: Orders, kind: state, use: primary }
+  resource shippingState { for: Shipping, kind: state, use: primary }
+  channelSource lifecycleBus { for: Lifecycle, use: bus }
+  deployable salesApi { platform: elixir design: coreComponents contexts: [Orders] dataSources: [ordersState] channels: [lifecycleBus] port: 3000 }
+  deployable shipApi  { platform: elixir design: coreComponents contexts: [Shipping] dataSources: [shippingState] channels: [lifecycleBus] port: 3001 }
+}

@@ -1,0 +1,29 @@
+
+system Shop {
+  subdomain Sales {
+    context Shop {
+      error TooMany { }
+      aggregate Cart shape: document with crudish {
+        total: int
+        operation bumpFall(): Cart or TooMany {
+          precondition total < 10
+          total := total + 1
+        }
+        operation bumpReturn(): Cart or TooMany {
+          precondition total < 10
+          total := total + 1
+          return this
+        }
+        operation peek(): Cart or TooMany {
+          precondition total < 100
+          return this
+        }
+      }
+      repository Carts for Cart { }
+    }
+  }
+  api ShopApi from Sales { httpStatus TooMany -> 409 }
+  storage pg { type: postgres }
+  resource shopState { for: Shop, kind: state, use: pg }
+  deployable api { platform: elixir design: coreComponents, contexts: [Shop], dataSources: [shopState], serves: ShopApi, port: 4000 }
+}

@@ -1,0 +1,32 @@
+
+system KwLedger {
+  subdomain Core {
+    context Accounts {
+      event Opened { account: Account id, end: string }
+      event Deposited { account: Account id, after: int }
+      aggregate Account persistedAs: eventLog {
+        end: string
+        balance: int
+        create open(end: string) {
+          emit Opened { account: id, end: end }
+        }
+        operation deposit(after: int) {
+          precondition after > 0
+          emit Deposited { account: id, after: after }
+        }
+        apply(do: Opened) {
+          end := do.end
+          balance := 0
+        }
+        apply(rescue: Deposited) {
+          balance := balance + rescue.after
+        }
+      }
+      repository Accounts for Account { }
+    }
+  }
+  api LedgerApi from Core
+  storage pg { type: postgres }
+  resource accountsLog { for: Accounts, kind: eventLog, use: pg }
+  deployable api { platform: elixir design: coreComponents, contexts: [Accounts], dataSources: [accountsLog], serves: LedgerApi, port: 4000 }
+}

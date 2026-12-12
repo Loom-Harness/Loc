@@ -1,0 +1,24 @@
+
+  system S {
+    subdomain Shop { context Cart {
+      aggregate Item { name: string  derived display: string = name }
+      repository Items for Item { }
+    } }
+    api ShopApi from Shop
+    layout Marketing {
+      header { Heading { "Acme", level: 3 } }
+      main
+      footer { Text { "© Acme" } }
+    }
+    ui Web {
+      framework: vue
+      api Cart: ShopApi
+      page Landing { route: "/" layout: Marketing body: Stack { Heading { "Welcome" } } }
+      page Dash { route: "/dash" body: Heading { "Dashboard" } }
+      page Kiosk { route: "/kiosk" layout: none body: Heading { "Kiosk" } }
+    }
+    storage loomDb { type: postgres }
+    resource cartState { for: Cart, kind: state, use: loomDb }
+    deployable api { platform: node, contexts: [Cart], dataSources: [cartState], serves: ShopApi, port: 3000 }
+    deployable web { platform: web design: vuetify, targets: api, ui: Web { Cart: api }, port: 3001 }
+  }

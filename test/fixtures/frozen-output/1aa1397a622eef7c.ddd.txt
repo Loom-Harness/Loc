@@ -1,0 +1,38 @@
+
+      error Failed { reason: string }
+      error Declined { code: int }
+      system Demo {
+        subdomain S { context C {
+          aggregate Order { code: string
+            operation confirm(): Order or Failed or Declined { return Failed { reason: code } }
+          }
+        } }
+        api CApi from S
+        ui Web {
+          api C: CApi
+          page Detail {
+            route: "/orders/:id"
+            state { message: string = "" }
+            action submit() {
+              match await C.Order.confirm() {
+                Order o    => { message := o.code }
+                Failed f   => { message := f.reason }
+                Declined d => { message := "declined" }
+              }
+            }
+            body: Stack { Button { "Go", onClick: submit } }
+          }
+        }
+        storage primary { type: postgres }
+        resource cState { for: C, kind: state, use: primary }
+        deployable phoenixApp {
+          platform: elixir
+          design: coreComponents
+          contexts: [C]
+          dataSources: [cState]
+          serves: CApi
+          ui: Web { C: phoenixApp }
+          port: 4000
+        }
+      }
+    

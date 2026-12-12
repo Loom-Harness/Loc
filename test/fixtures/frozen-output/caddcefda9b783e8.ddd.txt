@@ -1,0 +1,50 @@
+
+system Catalog {
+  capability softDeletable { isDeleted: bool  filter this.isDeleted == false }
+  subdomain Core {
+    context Shop with scaffoldPaged(of: Normal) {
+      criterion BigOrders() of Order = this.total > 0
+      aggregate Order with softDeletable {
+        customerId: string
+        total: int
+      }
+      repository Orders for Order
+      criterion Recent of Order = this.total > 0
+      criterion AllRows of Order = this.total >= 0
+      criterion Normal of Order = this.total > 0
+      queryHandler GetRecent(): Order {
+        if let x = Orders.find(Recent()) ignoring softDeletable {
+          return x
+        } else {
+          notFound "not_found"
+        }
+      }
+      queryHandler GetAnyRow(): Order {
+        if let x = Orders.find(AllRows()) ignoring * {
+          return x
+        } else {
+          notFound "not_found"
+        }
+      }
+      workflow Sweep {
+        create(min: int) {
+          let xs = Orders.all(BigOrders()) ignoring softDeletable
+          let ys = Orders.all(BigOrders()) ignoring *
+          for o in xs { }
+          for o in ys { }
+        }
+      }
+    }
+  }
+  api CatalogApi with scaffoldPagedApi(of: Normal) from Core
+  storage pg { type: postgres }
+  resource orderState { for: Shop, kind: state, use: pg }
+  deployable api {
+    platform: elixir
+    design: coreComponents
+    contexts: [Shop]
+    dataSources: [orderState]
+    serves: CatalogApi
+    port: 4000
+  }
+}

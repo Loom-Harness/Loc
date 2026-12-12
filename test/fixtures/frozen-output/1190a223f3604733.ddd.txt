@@ -1,0 +1,46 @@
+
+system Probe2 {
+  subdomain Core {
+    context Catalog {
+      aggregate Product shape: document {
+        name: string
+        category: string
+        price: int
+      }
+      repository Products for Product { }
+      criterion ProductsByCategory(case: string) of Product = this.category == case
+      criterion ProductsByPrice(x: int) of Product = this.price == x
+      queryHandler FirstByCategory(case: string): Product? {
+        let p = Products.find(ProductsByCategory(case))
+        return p
+      }
+      queryHandler FirstByPrice(x: int): Product? {
+        let p = Products.find(ProductsByPrice(x))
+        return p
+      }
+      retrieval Cheap(case: string, x: int) of Product {
+        where: category == case && price <= x
+        sort:  [price asc]
+      }
+      event Opened { account: Account id, owner: string }
+      aggregate Account persistedAs: eventLog {
+        owner: string
+        create open(owner: string) {
+          emit Opened { account: id, owner: owner }
+        }
+        apply(e: Opened) { owner := e.owner }
+      }
+      repository Accounts for Account { }
+      criterion AccountsByOwner(final: string) of Account = this.owner == final
+      queryHandler FirstByOwner(final: string): Account? {
+        let a = Accounts.find(AccountsByOwner(final))
+        return a
+      }
+    }
+  }
+  api CatalogApi from Core
+  storage primary { type: postgres }
+  resource productState { for: Catalog, kind: state, use: primary }
+  resource accountEvents { for: Catalog, kind: eventLog, use: primary }
+  deployable catalogApi { platform: java  contexts: [Catalog]  dataSources: [productState, accountEvents]  serves: CatalogApi  port: 8080 }
+}

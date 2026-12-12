@@ -1,0 +1,23 @@
+
+  system S {
+    subdomain Core {
+      context Catalog {
+        aggregate Project {
+          name: string
+          description: string?
+          active: bool
+          createdAt: datetime
+        }
+
+        repository Projects for Project
+
+        seed default {
+          Project { name: "Alpha", active: true, createdAt: "2024-01-01T00:00:00Z" }
+        }
+      }
+    }
+    api A from Core
+    storage pg { type: postgres }
+    resource catalogState { for: Catalog, kind: state, use: pg }
+    deployable svc { platform: java  contexts: [Catalog]  serves: A  dataSources: [catalogState]  port: 8081 }
+  }

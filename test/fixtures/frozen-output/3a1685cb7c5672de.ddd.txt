@@ -1,0 +1,44 @@
+
+system Shop {
+  subdomain Sales {
+    context Ordering {
+      aggregate Order with crudish {
+        ref: string
+        qty: int
+        total: decimal
+        rush: bool
+      }
+      repository Orders for Order { }
+      workflow PlaceOrder transactional {
+        create(ref: string, qty: int, unitTotal: decimal, rush: bool) {
+          let o = Order.create(ref: ref, qty: qty, total: unitTotal, rush: rush)
+        }
+      }
+      workflow SweepOrders {
+        create() { }
+      }
+    }
+  }
+  api OrderingApi from Sales
+  ui Live {
+    api Ordering: OrderingApi
+    page NewOrder { route: "/orders/new" title: "New" body: WorkflowForm { runs: PlaceOrder, testid: "place-order" } }
+    page Sweep { route: "/orders/sweep" title: "Sweep" body: WorkflowForm { runs: SweepOrders, testid: "sweep" } }
+  }
+  ui Web {
+    api Ordering: OrderingApi
+    page NewOrder { route: "/orders/new" title: "New" body: WorkflowForm { runs: PlaceOrder, testid: "place-order" } }
+  }
+  storage primary { type: postgres }
+  resource orderingState { for: Ordering, kind: state, use: primary }
+  deployable api {
+    platform: elixir
+    design: coreComponents
+    contexts: [Ordering]
+    dataSources: [orderingState]
+    serves: OrderingApi
+    ui: Live { Ordering: api }
+    port: 4000
+  }
+  deployable web { platform: web design: mantine, ui: Web { Ordering: api }, targets: api, port: 3000 }
+}

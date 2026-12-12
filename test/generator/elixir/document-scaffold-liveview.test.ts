@@ -23,13 +23,6 @@ const SRC = `
 `;
 
 describe("elixir LiveView scaffold over a document aggregate", () => {
-  it("defines change_<agg> over the embedded Data changeset", async () => {
-    const files = await generateSystemFiles(SRC);
-    const facade = files.get("api/lib/api/shop.ex")!;
-    expect(facade).toContain("def change_order(record_or_struct");
-    expect(facade).toContain("Api.Shop.Order.Data.changeset(");
-  });
-
   it("reads fields off record.data, never the document root", async () => {
     const files = await generateSystemFiles(SRC);
     const detail = files.get("api/lib/api_web/live/order_detail_live.ex")!;

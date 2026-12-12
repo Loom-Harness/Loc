@@ -1,0 +1,27 @@
+
+  system Smoke {
+    api SalesApi from Sales
+    subdomain Sales {
+      context Orders {
+        aggregate Item with crudish { name: string }
+        aggregate Note with crudish { text: string }
+        repository Items for Item { }
+        repository Notes for Note { }
+      }
+    }
+    ui WebApp {
+      framework: angular
+      api Sales: SalesApi
+      page Home { route: "/" body: Stack { CreateForm { of: Item }, CreateForm { of: Item, testid: "second" } } }
+    }
+    storage primary { type: postgres }
+    resource ordersState { for: Orders, kind: state, use: primary }
+    deployable api {
+      platform: node
+      contexts: [Orders]
+      dataSources: [ordersState]
+      serves: SalesApi
+      port: 8080
+    }
+    deployable web { platform: web design: angularMaterial, targets: api, ui: WebApp { Sales: api }, port: 3004 }
+  }

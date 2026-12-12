@@ -1,0 +1,69 @@
+// A request an explicit route takes is judged the way the derived route of the
+// same slot judges it, decided by the request record the handler takes:
+//
+//   - the body is the record's named schema, with the aggregate's boundary
+//     rules (`rule.<name>`, a 422 naming the rule);
+//   - the aggregate's `update` takes a merge patch: a key the body leaves out
+//     keeps the stored value, `null` clears an optional field;
+//   - a row that is absent answers 404, and the empty patch `{}` is valid, so
+//     it reaches the load.
+//
+// `with crudish` writes the `update`; `scaffoldHandlers` + `scaffoldApi` write
+// the handlers and routes the e2e block drives.
+system ScaffoldHandlersMergePatch {
+  subdomain Work {
+    context Tracking with scaffoldHandlers {
+      aggregate Ticket with crudish {
+        title: string
+        estimate: int?
+        note: string?
+        invariant estimateCannotNegative: estimate == null || estimate >= 0
+      }
+      repository Tickets for Ticket { }
+    }
+  }
+  api TrackingApi with scaffoldApi(of: Work)
+  storage primary { type: postgres }
+  resource trackingState { for: Tracking, kind: state, use: primary }
+  deployable d {
+    platform: python
+    contexts: [Tracking]
+    dataSources: [trackingState]
+    serves: TrackingApi
+    port: 4000
+  }
+
+  test e2e "an explicit route judges its request like a derived one" against d {
+    let t = api.tickets.create({ title: "first", estimate: 3, note: "keep me" })
+
+    // A key the patch leaves out keeps the stored value.
+    api.tickets.update(t, { title: "second" })
+    let kept = api.tickets.getById(t)
+    expect(kept.title).toBe("second")
+    expect(kept.estimate).toBe(3)
+    expect(kept.note).toBe("keep me")
+
+    api.tickets.update(t, { estimate: 5 })
+    let sized = api.tickets.getById(t)
+    expect(sized.title).toBe("second")
+    expect(sized.estimate).toBe(5)
+
+    // `null` clears an optional field and leaves the others alone.
+    api.tickets.update(t, { note: null })
+    let cleared = api.tickets.getById(t)
+    expect(cleared.note).toBeNull()
+    expect(cleared.estimate).toBe(5)
+
+    // A rule over a field the body carries is judged at the boundary.
+    expect(api.tickets.create({ title: "bad", estimate: -1 })).toThrow(422)
+    expect(api.tickets.update(t, { estimate: -1 })).toThrow(422)
+    let still = api.tickets.getById(t)
+    expect(still.estimate).toBe(5)
+
+    // A row that is not there answers 404.
+    api.tickets.destroy(t)
+    expect(api.tickets.update(t, { title: "x" })).toThrow(404)
+    expect(api.tickets.all().total).toBe(0)
+  }
+}
+// loom-test-source: test/fixtures/corpus/scaffold-handlers-merge-patch.ddd

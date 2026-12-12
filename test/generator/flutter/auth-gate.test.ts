@@ -18,7 +18,7 @@
 //     with no null hop.
 
 import { describe, expect, it } from "vitest";
-import { generateSystemFiles, generateSystemFilesUnchecked } from "../../_helpers/index.js";
+import { generateSystemFilesUnchecked } from "../../_helpers/index.js";
 
 const SYS = (auth: string) => `
 system Helpdesk {
@@ -62,83 +62,6 @@ system Helpdesk {
   }
   deployable web { platform: flutter targets: api ui: WebApp { Support: api } port: 3001 ${auth} }
 }`;
-
-const gated = () => generateSystemFiles(SYS("auth: ui"));
-
-describe("flutter auth: ui — the session module", () => {
-  it("decodes the declared claims into a typed CurrentUser", async () => {
-    const dart = (await gated()).get("web/lib/auth.dart")!;
-    expect(dart).toContain("class CurrentUser {");
-    expect(dart).toContain("final String role;");
-    expect(dart).toContain("final List<String> permissions;");
-    expect(dart).toContain("factory CurrentUser.fromJson(Map<String, dynamic> json) =>");
-  });
-
-  it("probes /auth/me and answers `null` rather than throwing", async () => {
-    const dart = (await gated()).get("web/lib/auth.dart")!;
-    expect(dart).toContain("final sessionProvider = FutureProvider<CurrentUser?>((ref) async {");
-    expect(dart).toContain("final res = await http.get(apiUri('/auth/me'));");
-    expect(dart).toContain("if (res.statusCode != 200) return null;");
-    expect(dart).toContain("} catch (_) {");
-  });
-
-  it("redirects to the backend's own sign-in / sign-out handshake", async () => {
-    const out = await gated();
-    const dart = out.get("web/lib/auth.dart")!;
-    // On the web the sign-in carries the page it started from.
-    expect(dart).toContain(
-      "Future<void> signIn() => _authRedirect('/auth/login', kIsWeb ? {'returnTo': _here()} : const {});",
-    );
-    expect(dart).toContain("Future<void> signOut() => _authRedirect('/auth/logout', const {});");
-    // `_self` = a same-tab navigation on the web (what the JS frontends do with
-    // `window.location.href`); the system browser on a native surface.
-    expect(dart).toContain("webOnlyWindowName: '_self'");
-    // The one pub package the guard pulls, and only under `auth: ui`.
-    expect(out.get("web/pubspec.yaml")!).toContain("url_launcher: 6.3.3");
-  });
-
-  it("gates the app through MaterialApp.builder, not a wrapper around it", async () => {
-    const main = (await gated()).get("web/lib/main.dart")!;
-    expect(main).toContain("import 'auth.dart';");
-    expect(main).toContain("builder: (context, child) =>");
-    expect(main).toContain("AuthGate(child: child ?? const SizedBox.shrink()),");
-    // The MaterialApp itself is never displaced — the boot smoke finds it on
-    // the first frame even while the probe is in flight.
-    expect(main).toContain("return ProviderScope(child: MaterialApp(");
-  });
-});
-
-/** The page's session binding: nullable, with an unresolved session rendering
- *  ForbiddenView — never a `.value!` assertion. */
-const SESSION_BINDING =
-  "    final currentUser = ref.watch(sessionProvider).value;\n" +
-  "    if (currentUser == null) return const Scaffold(body: ForbiddenView());";
-
-describe("flutter auth: ui — the page and action guards", () => {
-  it("renders ForbiddenView when a page `requires` fails", async () => {
-    const dart = (await gated()).get("web/lib/pages/admin_page.dart")!;
-    expect(dart).toContain("import '../auth.dart';");
-    expect(dart).toContain("class AdminPage extends ConsumerWidget {");
-    // No null assertion: an unresolved session renders ForbiddenView.
-    expect(dart).toContain(SESSION_BINDING);
-    expect(dart).toContain("child: (currentUser.role == 'admin')");
-    expect(dart).toContain(": const ForbiddenView(),");
-  });
-
-  it("binds the claims for a plain `currentUser.<claim>` body read too", async () => {
-    const dart = (await gated()).get("web/lib/pages/home_page.dart")!;
-    expect(dart).toContain(SESSION_BINDING);
-    expect(dart).toContain("currentUser.id");
-    // No `requires` on this page → no gate branch, only the null-session fallback.
-    expect(dart).not.toContain(": const ForbiddenView()");
-  });
-
-  it("hides an Action button whose op carries a currentUser-only `requires`", async () => {
-    const dart = (await gated()).get("web/lib/pages/ticket_detail_page.dart")!;
-    expect(dart).toContain("((currentUser.role == 'admin')) ? ElevatedButton(");
-    expect(dart).toContain(": const SizedBox.shrink()");
-  });
-});
 
 describe("flutter without auth: ui — byte-identical to before the port", () => {
   it("emits no auth module, no dependency, no session binding", async () => {

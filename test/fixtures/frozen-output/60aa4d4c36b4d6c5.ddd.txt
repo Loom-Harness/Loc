@@ -1,0 +1,33 @@
+system ElxConcat {
+  subdomain S {
+    context C {
+      aggregate Thing with crudish { name: string }
+      repository Things for Thing { }
+    }
+  }
+  api A from S
+  storage db { type: postgres }
+  resource st { for: C, kind: state, use: db }
+  ui App {
+    framework: phoenixLiveView
+    api C: A
+    page Home {
+      route: "/"
+      state { flag: bool = false  who: string = "me"  other: string = "you"  n: int = 1 }
+      derived plainCat: string = who + "!"
+      derived condCat: string = who + (flag ? " yes" : " no")
+      derived twoVars: string = who + other
+      derived sum: int = n + 1
+      body: Stack { Text { plainCat }, Text { condCat }, Text { twoVars }, Text { sum } }
+    }
+  }
+  deployable app {
+    platform: elixir
+    design: coreComponents
+    contexts: [C]
+    dataSources: [st]
+    serves: A
+    ui: App { C: app }
+    port: 4000
+  }
+}

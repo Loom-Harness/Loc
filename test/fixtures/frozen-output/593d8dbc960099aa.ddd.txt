@@ -1,0 +1,201 @@
+// Field read-redaction (`mask unless`, docs/auth.md §"mask unless") crossed
+// with command audit (`audited`) — the combination, not either half alone.
+//
+// Why the CROSSING is the fixture and not two separate ones: a field is masked
+// because it is sensitive, and a sensitive field is exactly the one whose
+// changes you want audited, so `mask unless` + `audited` is the CENTRAL case of
+// the feature rather than an exotic corner.  It is also the one that breaks:
+// an audited operation's handler renders the aggregate's wire projection TWICE
+// into a single method body (the `before` and `after` snapshots), and a masked
+// field's projection binds a principal variable in the enclosing scope — so a
+// backend that names that variable with a FIXED identifier emits a duplicate
+// declaration and fails to compile.  .NET did exactly that (CS0128, "a local
+// variable named '__maskUser' is already defined in this scope").
+//
+// The shape below is chosen so a single compile pins every way one scope can
+// hold more than one mask:
+//   - TWO masked fields on one aggregate → two wraps inside ONE
+//     `new <Agg>Response(...)` projection.
+//   - `audited` operation → that projection rendered twice in one handler body.
+//   - aggregate-wide `audited` → the create (after-only) and destroy
+//     (before-only) audit handlers project the masked shape too.
+//   - a CONTAINED collection whose part carries its OWN masked field (and a
+//     part `derived` computed from it) → a nested projection inlined into the
+//     parent's, inside a `Select(...)` lambda, holding mask wraps of its own
+//     beside the parent's.  (A C# lambda body is no escape from the collision
+//     either: shadowing an enclosing local is CS0136.)
+//
+// This is a COMPILE-tier fixture: the emitted redaction is ordinary target
+// code, so only the real compilers (dotnet build /warnaserror, tsc, mypy
+// --strict, gradle, mix compile --warnings-as-errors) can tell whether the
+// masked projections a single scope holds actually agree with each other.
+system MaskedAudit {
+  user { id: string  role: string  permissions: string[] }
+  subdomain People {
+    permissions { unmask }
+    context Staff with scaffoldGet(of: ByName), scaffoldGet(of: ByNationalId) {
+      aggregate Employee audited with crudish {
+        name: string
+        // Two masked fields: both wraps land in the SAME projection expression.
+        salary: decimal mask unless currentUser.permissions.contains(permissions.unmask)
+        nationalId: string mask unless currentUser.permissions.contains(permissions.unmask)
+        grade: int = 1
+        // A DERIVED computed from a masked field carries the field's mask
+        // (the visibility taint, docs/auth.md): it is as sensitive as what it
+        // is computed from, so it redacts under the same predicate.
+        derived badge: string = name + " #" + nationalId
+        // A contained collection: its projection is inlined into the parent's,
+        // inside a lambda, right beside the parent's own mask wraps.  The part
+        // masks a field of its own — the response serializer redacts it on
+        // every element, under the same principal the root's masks read — and
+        // a part `derived` computed from it redacts with it.
+        contains reviews: Review[]
+        entity Review {
+          period: string
+          score: int
+          note: string mask unless currentUser.permissions.contains(permissions.unmask)
+          derived summary: string = period + ": " + note
+        }
+
+        operation addReview(period: string, score: int, note: string) {
+          reviews += Review { period: period, score: score, note: note }
+        }
+
+        // The audited mutation — its handler snapshots the wire shape before
+        // AND after the state change, in one method body.
+        operation promote(newGrade: int) audited {
+          precondition newGrade > 0
+          grade := newGrade
+        }
+      }
+      repository Employees for Employee { }
+      criterion ByName(name: string) of Employee = this.name == name
+      // A read that FILTERS on a masked field answers whether a guessed value
+      // exists (200 vs 404) — so it inherits the mask as its read gate.
+      criterion ByNationalId(nid: string) of Employee = this.nationalId == nid
+    }
+  }
+  api StaffApi with scaffoldGetApi(of: ByName), scaffoldGetApi(of: ByNationalId) from People
+  storage primary { type: postgres }
+  resource staffState { for: Staff, kind: state, use: primary, index: [Employee.name, Employee.nationalId] }
+  deployable d {
+    platform: python
+    contexts: [Staff]
+    dataSources: [staffState]
+    serves: StaffApi
+    port: 4000
+    auth: required
+  }
+
+  // The compile tier proves the redaction COMPILES.  Whether it REDACTS is a
+  // value question, and an unredacted salary is a data leak — the one failure
+  // mode of this feature that matters — so it needs a caller that reads the
+  // field back as an unprivileged principal.
+  //
+  // The behavioral harness authenticates as the dev-stub principal, which
+  // carries no `unmask` permission (`test/behavioral/cases.mjs`'s DEV_CLAIMS).
+  // That is exactly the interesting side: the `unless` guard is FALSE, so every
+  // read of a masked field must come back redacted while the unmasked fields on
+  // the same row keep their values.  (The privileged side needs a principal
+  // with an array-valued claim, which only some backends map today — a
+  // deliberate gap, not an oversight; asserting the redaction is what proves
+  // the gate is load-bearing, since a mask that never fires is a leak and a
+  // mask that always fires is merely useless.)
+  test e2e "a principal without `unmask` reads the masked fields as null" against d {
+    let e = api.employees.create({ name: "Ada", salary: 90000, nationalId: "NID-1", grade: 2 })
+
+    let read = api.employees.getById(e)
+    expect(read.name).toBe("Ada")
+    expect(read.grade).toBe(2)
+    // The two masked fields — both wraps live in ONE projection expression, so
+    // a backend that emitted only the first redaction leaks the second here.
+    expect(read.salary).toBe(null)
+    expect(read.nationalId).toBe(null)
+    // The derived computed from `nationalId` redacts with it.
+    expect(read.badge).toBe(null)
+
+    // The AUDITED operation: its handler renders the same masked projection
+    // twice (before + after snapshots) into one method body.  It must still
+    // answer like any other command, and the read after it must still redact.
+    api.employees.promote(e, { newGrade: 5 })
+    let promoted = api.employees.getById(e)
+    expect(promoted.grade).toBe(5)
+    expect(promoted.salary).toBe(null)
+    expect(promoted.nationalId).toBe(null)
+
+    // A contained part's masked field redacts on every element, and the part
+    // `derived` computed from it redacts with it; the part's unmasked fields
+    // keep their values.
+    api.employees.addReview(e, { period: "2025-H1", score: 4, note: "strong" })
+    let reviewed = api.employees.getById(e)
+    expect(reviewed.reviews.length).toBe(1)
+    expect(reviewed.reviews.first().period).toBe("2025-H1")
+    expect(reviewed.reviews.first().score).toBe(4)
+    expect(reviewed.reviews.first().note).toBe(null)
+    expect(reviewed.reviews.first().summary).toBe(null)
+
+    // The LIST route projects through the same mapper, once per row — the
+    // position where a per-row projection can quietly skip the mask.
+    let listed = api.employees.all()
+    expect(listed.total).toBe(1)
+    expect(listed.items.length).toBe(1)
+    expect(listed.items.first().salary).toBe(null)
+    expect(listed.items.first().name).toBe("Ada")
+    expect(listed.items.first().reviews.first().note).toBe(null)
+
+    // A DECLARED FIND — a third projection site, and the one that returns the
+    // row through a repository query rather than the by-id read.
+    let found = api.staff.getEmployeeByName({ name: "Ada" })
+    expect(found.nationalId).toBe(null)
+    expect(found.badge).toBe(null)
+    expect(found.grade).toBe(5)
+
+    // A read whose PREDICATE is the masked field would be an existence oracle
+    // on it (200 for a right guess, 404 for a wrong one), so it is refused
+    // before the query runs — the right guess and the wrong one answer alike.
+    expect(api.staff.getEmployeeByNationalId({ nid: "NID-1" })).toThrow(403)
+    expect(api.staff.getEmployeeByNationalId({ nid: "NID-WRONG" })).toThrow(403)
+
+    // The WRITE side inherits the mask too: a caller who cannot read a masked
+    // field cannot change it.  The gate is the mask predicate alone, never a
+    // comparison with the stored value, so sending the RIGHT value (90000) is
+    // refused exactly like a wrong one — the answer says nothing about it.
+    expect(api.employees.update(e, { salary: 90000 })).toThrow(403)
+    expect(api.employees.update(e, { name: "Ada L", salary: 120000 })).toThrow(403)
+    expect(api.employees.update(e, { nationalId: "NID-1" })).toThrow(403)
+    expect(api.employees.update(e, { nationalId: "NID-2" })).toThrow(403)
+    // …while a patch that leaves the masked keys out (the merge-patch
+    // update keeps their stored values) goes through.
+    api.employees.update(e, { name: "Ada L" })
+    let updated = api.employees.getById(e)
+    expect(updated.name).toBe("Ada L")
+    expect(updated.salary).toBe(null)
+
+    // The AUDIT TRAIL of the same row, read by the same unprivileged principal.
+    // Four entries — the create, the audited `promote`, `addReview`, and the
+    // crudish update (aggregate-wide `audited` covers them all).  The refused
+    // updates wrote nothing, so they left no entry; the one that went through
+    // moved `name`.  `addReview` changed only `reviews`, whose elements carry
+    // a masked field, so that change is dropped for this caller.  Each entry's
+    // `actor` is the principal's declared `user` shape (RS-45) — the recorded
+    // body is where the wire golden pins it.
+    let trail = api.employees.history(e)
+    expect(trail.count).toBe(4)
+    expect(trail.first().action).toBe("create")
+    expect(trail.skip(1).first().action).toBe("promote")
+    expect(trail.skip(1).first().changes.first().field).toBe("grade")
+    let annotated = trail.skip(2).first()
+    expect(annotated.action).toBe("addReview")
+    expect(annotated.changes.count).toBe(0)
+    let edited = trail.skip(3).first()
+    expect(edited.action).toBe("update")
+    expect(edited.changes.count).toBe(1)
+    expect(edited.changes.first().field).toBe("name")
+
+    api.employees.destroy(e)
+    expect(api.employees.getById(e)).toThrow(404)
+    let empty = api.employees.all()
+    expect(empty.total).toBe(0)
+  }
+}
+// loom-test-source: test/fixtures/corpus/field-mask.ddd

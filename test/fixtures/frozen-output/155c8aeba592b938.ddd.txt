@@ -1,0 +1,37 @@
+
+system Shop {
+  api ShopApi from Catalog
+  subdomain Catalog {
+    context Cat {
+      aggregate Product with crudish { name: string  price: money }
+      repository Products for Product
+      aggregate Topic with crudish { name: string }
+      repository Topics for Topic
+    }
+  }
+  storage db { type: postgres }
+  resource catState { for: Cat, kind: state, use: db }
+  ui WebApp {
+    api Shop: ShopApi
+    page Browse {
+      route: "/browse"
+      title: "Browse"
+      state { chosen: string = "" }
+      body: Stack {
+        Field("Name", bind: chosen),
+        match {
+          chosen != "" => QueryView {
+            of: Shop.Topic.all,
+            data: rows => For { each: rows, t => Text { t.name } }
+          }
+          else => QueryView {
+            of: Shop.Product.all,
+            data: rows => For { each: rows, p => Text { p.name } }
+          }
+        }
+      }
+    }
+  }
+  deployable api { platform: node contexts: [Cat] dataSources: [catState] serves: ShopApi port: 3000 }
+  deployable web { platform: flutter targets: api ui: WebApp { Shop: api } port: 3005 }
+}

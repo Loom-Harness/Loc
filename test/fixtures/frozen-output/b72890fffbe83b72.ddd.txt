@@ -1,0 +1,31 @@
+
+system Storefront {
+  user { id: string  role: string }
+  api ShopApi from Catalog
+  subdomain Catalog {
+    context Cat {
+      aggregate Product {
+        name: string
+        active: bool
+        operation activate() { requires currentUser.role == "admin" active := true }
+      }
+      repository Products for Product { }
+    }
+  }
+  storage db { type: postgres }
+  resource catState { for: Cat, kind: state, use: db }
+  ui WebApp {
+    api Shop: ShopApi
+    page Home { route: "/"  body: Heading { "Home", level: 1 } }
+    page ProductDetail {
+      route: "/products/:id"
+      body: QueryView {
+        of: Shop.Product.byId(id), single: true,
+        loading: Text { "…" }, error: Text { "err" }, empty: Text { "none" },
+        data: p => Stack { Heading { p.name, level: 1 }, Action { p.activate } }
+      }
+    }
+  }
+  deployable api { platform: node contexts: [Cat] dataSources: [catState] serves: ShopApi port: 3000 auth: required }
+  deployable web { platform: feliz design: corporate targets: api ui: WebApp { Shop: api } port: 3005 auth: ui }
+}

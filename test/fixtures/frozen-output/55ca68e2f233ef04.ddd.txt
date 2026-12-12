@@ -1,0 +1,46 @@
+system Ingress {
+  subdomain S {
+    context C {
+      valueobject Rate { amount: money }
+      valueobject Offer { price: money  rate: Rate  note: string? }
+      valueobject Sku {
+        code: string
+        invariant skuCodeLength: code.length >= 3
+      }
+      aggregate Product with crudish {
+        name: string check nameRequired: name.length > 0
+        nick: string?
+        price: money
+        discount: money?
+        weight: decimal
+        qty: int
+        best: Offer
+        sku: Sku
+      }
+      aggregate Counter with crudish {
+        count: int
+        enabled: bool
+      }
+      repository Products for Product { }
+      repository Counters for Counter { }
+      projection PriceBoard {
+        productId: Product id
+        price: money
+        weight: decimal
+        from Product as p
+        select productId = p.id, price = p.price, weight = p.weight
+      }
+    }
+  }
+  api A from S
+  storage primary { type: postgres }
+  resource st { for: C, kind: state, use: primary }
+  deployable d {
+    platform: elixir
+    design: coreComponents
+    contexts: [C]
+    dataSources: [st]
+    serves: A
+    port: 4000
+  }
+}

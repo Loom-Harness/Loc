@@ -1,0 +1,37 @@
+
+system Shop {
+  subdomain Sales {
+    context Selling {
+      valueobject Cost { amount: money currency: string invariant amount >= 0.0 }
+      aggregate Order {
+        customer: string
+        status: string
+        price: Cost?
+        invariant customer.length > 0
+        operation confirm() { precondition status == "open" status := "confirmed" }
+        test "blank customer is rejected" {
+          expect(Order.create(customer: "", status: "open", price: Cost { amount: 1.0, currency: "USD" })).toThrow()
+        }
+        test "confirming makes it confirmed" {
+          let o = Order.create(customer: "acme", status: "open", price: Cost { amount: 1.0, currency: "USD" })
+          o.confirm()
+          expect(o.status).toBe("confirmed")
+        }
+        test "confirming a confirmed order is rejected" {
+          let o = Order.create(customer: "acme", status: "confirmed", price: Cost { amount: 1.0, currency: "USD" })
+          expect(o.confirm()).toThrow()
+        }
+        test "money builds" {
+          let m = Cost { amount: 10.5, currency: "USD" }
+          expect(m.currency).toBe("USD")
+        }
+        test "negative money rejected" { expect(Cost { amount: -1.0, currency: "USD" }).toThrow() }
+      }
+      repository Orders for Order { }
+    }
+  }
+  api SalesApi from Sales
+  storage primary { type: postgres }
+  resource sellingState { for: Selling, kind: state, use: primary }
+  deployable vanApi { platform: elixir design: coreComponents contexts: [Selling] dataSources: [sellingState] serves: SalesApi port: 4001 }
+}

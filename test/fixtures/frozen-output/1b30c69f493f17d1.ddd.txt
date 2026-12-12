@@ -1,0 +1,33 @@
+system S { subdomain D { context Community {
+  aggregate Member { handle: string  derived display: string = handle }
+  aggregate Post { author: Member id  title: string  derived display: string = title }
+  aggregate Follow { follower: Member id  followee: Member id  derived display: string = "f" }
+  aggregate Note { member: Member id  post: Post id  seen: bool  derived display: string = "n" }
+  repository Members for Member { }
+  repository Posts for Post { }
+  repository Follows for Follow { }
+  repository Notes for Note { }
+  criterion FollowersOf(who: Member id) of Follow = followee == who
+  event PostPublished { post: Post id, author: Member id }
+  event Notified { post: Post id, member: Member id }
+  channel Feed { carries: [PostPublished, Notified] }
+  workflow FanOut {
+    postId: Post id
+    // A starter is REQUIRED: a reactor-only workflow never has an instance to
+    // route to, so every inbound event logs event_unrouted and returns
+    // (refused by loom.reactor-without-starter, M-T5.34 / audit #2864 G2).
+    // This command create names the correlation field, so it is addressable.
+    create(postId: Post id) { }
+    fanned: int
+    on(e: PostPublished) by e.post {
+      let fs = Follows.all(FollowersOf(e.author), page: { offset: 0, limit: 100 })
+      for f in fs {
+        precondition fanned >= 0
+        let n = Note.create(member: f.follower, post: e.post, seen: false)
+        emit Notified { post: e.post, member: f.follower }
+      }
+    }
+  }
+} } api A from D storage pg { type: postgres }
+  resource st { for: Community, kind: state, use: pg }
+  deployable api { platform: elixir design: coreComponents contexts: [Community] serves: A dataSources: [st] port: 4000 } }

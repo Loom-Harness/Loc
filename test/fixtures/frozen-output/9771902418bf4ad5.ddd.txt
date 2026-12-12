@@ -1,0 +1,36 @@
+system Fixture {
+  subdomain Fixture {
+
+  context Sales {
+    error CouponExpired { code: string }
+    aggregate Customer { tier: string }
+    aggregate Cart {
+      subtotal: money
+      operation reprice() {
+        let total = Pricing.quote(this, this)
+      }
+    }
+    repository Customers for Customer { }
+    repository Carts for Cart { }
+
+    domainService Pricing {
+      operation quote(cart: Cart, customer: Cart): money {
+        return cart.subtotal
+      }
+      operation applyCoupon(price: money): money or CouponExpired {
+        return price
+      }
+    }
+  }
+
+  }
+  api FixtureApi from Fixture
+  storage pg { type: postgres }
+  resource SalesState { for: Sales, kind: state, use: pg }
+  deployable app {
+    platform: dotnet
+    contexts: [Sales]
+    dataSources: [SalesState]
+    serves: FixtureApi
+  }
+}

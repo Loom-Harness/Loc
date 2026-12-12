@@ -1,0 +1,27 @@
+
+system Shop {
+  subdomain Sales { context Ordering {
+    aggregate Order { code: string  qty: int }
+    repository Orders for Order { }
+    aggregate Customer { name: string }
+    repository Customers for Customer { }
+    valueobject Address { street: string  city: string }
+    test "an address holds its city" {
+      let a = Address { street: "Main", city: "Oslo" }
+      expect(a.city).toBe("Oslo")
+    }
+    test "persists a customer" {
+      let c = Customer.create(name: "Ada")
+      expect(c.name).toBe("Ada")
+    }
+    test "persists and reads back an order" {
+      let o = Order.create(code: "abc", qty: 2)
+      let found = Order.find(o.id)
+      expect(found.qty).toBe(2)
+    }
+  } }
+  api ShopApi from Sales
+  storage db { type: postgres }
+  resource st { for: Ordering, kind: state, use: db }
+  deployable api { platform: python contexts: [Ordering] serves: ShopApi dataSources: [st] port: 8080 }
+}

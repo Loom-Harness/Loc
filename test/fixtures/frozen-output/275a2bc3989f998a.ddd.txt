@@ -1,0 +1,25 @@
+
+system Demo {
+  subdomain S {
+    context C {
+      aggregate Order with crudish {
+        code: string
+        budget: money
+        operation describe(): string {
+          return code
+        }
+        operation currentBudget(): money {
+          return budget
+        }
+        operation touch() {
+          budget := budget
+        }
+      }
+      repository OrderRepo for Order { }
+    }
+  }
+  api OrderApi from S
+  storage pg { type: postgres }
+  resource cState { for: C, kind: state, use: pg }
+  deployable pyApi { platform: python contexts: [C] serves: OrderApi dataSources: [cState] port: 8000 }
+}

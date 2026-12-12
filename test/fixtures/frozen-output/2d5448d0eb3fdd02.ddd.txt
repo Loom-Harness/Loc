@@ -1,0 +1,44 @@
+
+  system Shop {
+    subdomain Sales {
+      context Catalog {
+        aggregate Product with crudish {
+          sku: string
+          name: string
+          quantity: int
+          price: decimal
+          invariant sku.matches("^[A-Z0-9-]+$")
+          invariant name.length >= 2 && name.length <= 120
+          invariant quantity >= 1
+          invariant price > 0.5
+          invariant price < 9.5
+        }
+        repository Products for Product { }
+      }
+    }
+    api CatalogApi from Sales
+    ui WebApp {
+      framework: angular
+      api Sales: CatalogApi
+      page ProductNew {
+        route: "/"
+        body: CreateForm { of: Product, testid: "products-new" }
+      }
+    }
+    storage primary { type: postgres }
+    resource productsState { for: Catalog, kind: state, use: primary }
+    deployable api {
+      platform: node
+      contexts: [Catalog]
+      dataSources: [productsState]
+      serves: CatalogApi
+      port: 8080
+    }
+    deployable web {
+      platform: web
+      design: angularMaterial
+      targets: api
+      ui: WebApp { Sales: api }
+      port: 3005
+    }
+  }

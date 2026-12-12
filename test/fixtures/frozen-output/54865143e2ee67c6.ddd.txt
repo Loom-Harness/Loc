@@ -1,0 +1,25 @@
+
+system S {
+  subdomain O {
+    context O {
+      event Touched { who: string }
+      aggregate Doc persistedAs: eventLog audited {
+        name: string
+        create open(name: string) { emit Touched { who: name } }
+        operation rename(name: string) audited { emit Touched { who: name } }
+        apply(e: Touched) { name := e.who }
+      }
+      repository Docs for Doc { }
+    }
+  }
+  api A from O
+  storage pg { type: postgres }
+  resource st { for: O, kind: eventLog, use: pg }
+  deployable d {
+    platform: dotnet { persistence: dapper }
+    contexts: [O]
+    dataSources: [st]
+    serves: A
+    port: 4000
+  }
+}

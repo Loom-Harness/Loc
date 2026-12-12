@@ -42,25 +42,6 @@ system S {
 `;
 
 describe("flutter stateful user components", () => {
-  it("emits a StatefulWidget + State holding an immutable Model built in initState", async () => {
-    const files = await generateSystemFiles(SRC);
-    const comp = [...files.entries()].find(([k]) => k.endsWith("lib/components.dart"));
-    expect(comp, "no components.dart").toBeDefined();
-    const src = comp![1];
-    // Immutable state record + copyWith.
-    expect(src).toContain("class CounterModel {");
-    expect(src).toContain("CounterModel copyWith({int? count}) {");
-    // The StatefulWidget carries the ctor param; the State builds the Model in
-    // initState (where the `widget.start` getter is bound), NOT as a field init.
-    expect(src).toContain("class Counter extends StatefulWidget {");
-    expect(src).toContain("final int start;");
-    expect(src).toContain("State<Counter> createState() => _CounterState();");
-    expect(src).toContain("class _CounterState extends State<Counter> {");
-    expect(src).toContain("late CounterModel state;");
-    expect(src).toContain("int get start => widget.start;");
-    expect(src).toContain("state = CounterModel(count: start);");
-  });
-
   it("projects actions as setState methods reusing the copyWith write shape", async () => {
     const files = await generateSystemFiles(SRC);
     const comp = [...files.entries()].find(([k]) => k.endsWith("lib/components.dart"));

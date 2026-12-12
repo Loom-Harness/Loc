@@ -1,0 +1,37 @@
+
+system L {
+  subdomain Core {
+    context Accounts with scaffoldPaged(of: AccountsByOwner) {
+      event Opened { account: Account id, owner: string }
+      event Deposited { account: Account id, amount: int }
+      aggregate Account persistedAs: eventLog {
+        owner: string
+        balance: int
+        create open(owner: string) { emit Opened { account: id, owner: owner } }
+        operation deposit(amount: int) {
+          precondition amount > 0
+          emit Deposited { account: id, amount: amount }
+        }
+        apply(e: Opened) { owner := e.owner  balance := 0 }
+        apply(e: Deposited) { balance := balance + e.amount }
+      }
+      repository Accounts for Account
+      criterion AccountsByOwner(owner: string) of Account = this.owner == owner
+      queryHandler ListByOwner(owner: string): Account[] {
+        let r = Accounts.all(AccountsByOwner(owner))
+        return r
+      }
+    }
+  }
+  api A with scaffoldPagedApi(of: AccountsByOwner) from Core
+  storage pg { type: postgres }
+  resource evtLog { for: Accounts, kind: eventLog, use: pg }
+  deployable api {
+    platform: elixir
+    design: coreComponents
+    contexts: [Accounts]
+    dataSources: [evtLog]
+    serves: A
+    port: 4000
+  }
+}

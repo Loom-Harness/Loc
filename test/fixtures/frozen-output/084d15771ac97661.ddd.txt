@@ -1,0 +1,27 @@
+
+    system Demo {
+      subdomain S { context C { } }
+      ui Web { framework: angular, 
+      
+    store Cart {
+      state {
+        lines: string[]
+        count: int = 0
+      }
+      action add(sku: string) { lines += sku  count += 1 }
+      action clear() { lines := [ ]  count := 0 }
+    }
+      page P {
+        route: "/p"
+        action discard() { Cart.clear() }
+        body: Stack {
+          Heading { Cart.count, level: 1 },
+          For { each: Cart.lines, line => Card { line } },
+          Button { "Discard", onClick: discard }
+        }
+      }
+     }
+      deployable api { platform: node, contexts: [C], port: 3000 }
+      deployable web { platform: web design: angularMaterial, targets: api, ui: Web, port: 3001 }
+    }
+  

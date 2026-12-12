@@ -1,0 +1,44 @@
+
+system Denials2 {
+  user { id: string  level: int }
+  subdomain Sales {
+    context Sales {
+      error Refused { message: string }
+      aggregate Order with crudish {
+        total: int
+        status: string
+        operation settle(): Order or Refused {
+          requires currentUser.level > 2
+          precondition total > 0
+          status := "settled"
+        }
+      }
+      repository Orders for Order { }
+      aggregate Cart shape: document with crudish {
+        total: int
+        status: string
+        operation close(): Cart or Refused {
+          precondition total > 0
+          status := "settled"
+        }
+        operation touch() {
+          precondition total > 0
+          total := total + 1
+        }
+      }
+      repository Carts for Cart { }
+    }
+  }
+  api SalesApi from Sales
+  storage primary { type: postgres }
+  resource salesState { for: Sales, kind: state, use: primary }
+  deployable d {
+    platform: elixir
+    design: coreComponents
+    contexts: [Sales]
+    dataSources: [salesState]
+    serves: SalesApi
+    port: 8080
+    auth: required
+  }
+}

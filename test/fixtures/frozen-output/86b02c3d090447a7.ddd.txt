@@ -1,0 +1,13 @@
+
+    system Demo {
+      subdomain S { context C { } }
+      ui Web { framework: angular, 
+      store Filt persist: local {
+        state { category: string = ""  minPrice: money = 0.00 }
+        action setCat(c: string) { category := c }
+      }
+      page P { route: "/p" body: Heading { Filt.category, level: 1 } } }
+      deployable api { platform: node, contexts: [C], port: 3000 }
+      deployable web { platform: web design: angularMaterial, targets: api, ui: Web, port: 3001 }
+    }
+  

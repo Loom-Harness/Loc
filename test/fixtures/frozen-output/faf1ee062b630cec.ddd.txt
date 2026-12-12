@@ -1,0 +1,19 @@
+
+system Shop {
+  api ShopApi from Sales
+  subdomain Sales {
+    context Sales {
+      aggregate Order with crudish {
+        status: string
+        function isMutable(): bool = true
+        operation confirm() { precondition isMutable()  status := "Confirmed" }
+      }
+      repository Orders for Order { }
+    }
+  }
+  ui WebApp with scaffold(subdomains: [Sales]) { api Shop: ShopApi }
+  storage db { type: postgres }
+  resource st { for: Sales, kind: state, use: db }
+  deployable api { platform: node contexts: [Sales] dataSources: [st] serves: ShopApi port: 3000 }
+  deployable web { platform: feliz design: corporate targets: api ui: WebApp { Shop: api } port: 3005 }
+}
