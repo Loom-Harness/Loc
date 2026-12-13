@@ -1123,31 +1123,22 @@ A full multi-backend `eventSourced` workflow lives in [`test/fixtures/corpus/eve
 
 A workflow changes aggregates by **sending** a `command` record to the one handler that catches it, and reads through a `query` record the same way. `send Reserve { qty: n }` names a record of the workflow's own context; `send Billing.Charge { amount: n }` names one of another context. `let r = send Reserve { … }` binds the handler's declared result; a result that can be an error (`T or E`) is matched (`loom.workflow-send-result-unmatched`).
 
-`step <name> { … }` groups sends that commit together, in one transaction, at its closing brace. A send outside any step is a step of its own and commits alone. In a `transactional` workflow every step joins the body's one transaction instead.
-
-A step that commits on its own, and that anything able to fail follows (a later statement, or the workflow's own state write), says what undoes it: `undo { send … }`, or `final` when it is never undone (`loom.workflow-step-undo-required`). There is no one-line form: every undoable step has a name, which the logs and a failure answer show. Two `step` blocks of one workflow never share a name (`loom.workflow-step-duplicate`).
-
-A body whose steps commit one by one keeps a **run**, and every step that commits is recorded on it. A process that dies between steps leaves only what those steps committed. The body's state and the aggregates it changes itself therefore change before its first step or inside a step, never between steps (`loom.workflow-change-between-steps`); [`../workflow.md`](../workflow.md#runs) describes the run.
+Every block of a workflow (`create`, `on(e) by key`, `on(cmd) by key`) is one transaction: the sends into the workflow's own database, its state write and the outbox rows of its `emit`s commit together, and a failure keeps none of them. There are no steps in `version 1`: `step`, `undo` and `final` belong to a later language version and are refused, and a sequence of stages is written as reactions to events, with compensation as an explicit reaction to the failure event ([`../workflow.md`](../workflow.md#sequences-and-compensation)).
 
 ```ddd
 workflow PlaceOrder {
   order: Order id
   create(order: Order id, qty: int) {
-    step reserve {
-      let r = send Inventory.Reserve { order: order, qty: qty }
-    } undo {
-      send Inventory.Release { order: order, qty: qty }
-    }
-    step charge { send Billing.Charge { order: order } } final
+    let r = send Inventory.Reserve { order: order, qty: qty }
+    send Billing.Charge { order: order }
   }
 }
 ```
 
 The rules the compiler checks (`D-WORKFLOW-STEPS`):
 
-- Only a workflow sends. A send or a step in a handler, an operation or any other body is `loom.workflow-send-placement`. Inside a workflow body a step or a send may sit anywhere a statement may: in an `if`, a loop or a match arm too. A step inside another step joins its transaction.
-- The record is a `command` or `query` of the named context, and the send sets its fields (`loom.workflow-send-record`). Exactly one declaration catches it, and `let r = send` needs that handler to declare a result (`loom.workflow-send-handler`). A query whose handler answers a `paged` envelope is never sent (`loom.workflow-send-handler`). A record whose one catcher is a workflow `create` starts that workflow: the create runs as one step of the sending body, and `let w = send StartX { … }` binds the create's declared result, else the started instance's id (its correlation field), else nothing (`loom.workflow-send-handler`).
-- A send of a record a workflow `create` catches starts that workflow, as one step of the sending body: on its own handle when the step commits on its own, inside the body's transaction when it joins one.  The reference backend renders it; a frozen backend refuses it (`loom.target-frozen-unsupported`).
+- Only a workflow sends. A send in a handler, an operation or any other body is `loom.workflow-send-placement`. Inside a workflow body a send may sit anywhere a statement may: in an `if`, a loop or a match arm too.
+- The record is a `command` or `query` of the named context, and the send sets its fields (`loom.workflow-send-record`). Exactly one declaration catches it, and `let r = send` needs that handler to declare a result (`loom.workflow-send-handler`). A query whose handler answers a `paged` envelope is never sent (`loom.workflow-send-handler`). A record whose one catcher is a workflow `create` starts that workflow: the create runs inside the sending block's transaction, and `let w = send StartX { … }` binds the create's declared result, else the started instance's id (its correlation field), else nothing (`loom.workflow-send-handler`).
 
   ```ddd
   workflow Hold { acct: Account id  create(acct: Account id, n: int) { send Credit { acct: acct, n: n } } }
@@ -1158,20 +1149,8 @@ The rules the compiler checks (`D-WORKFLOW-STEPS`):
     }
   }
   ```
-
-  ```ts
-  // host/workflows.ts (Holder's route body)
-  await runStep("Holder", "StartHold", true, false, async () => {
-    …
-    __sendResult1 = await dispatchStartHold(__sendTx1, __sendEvents1, { acct: acct, n: 3 });
-    …
-  });
-  const h = __sendResult1 as unknown as Ids.AccountId;
-  ```
-- A send runs now when the deployable hosts the record's context on the sending context's storage. A send never crosses deployables: another deployable is asked through its api (a `resource … kind: api` call, a [durable step](../resources.md#a-call-inside-a-workflow-is-a-durable-step)) or told through an event it listens to. A send to another deployable, or to another storage of the same one, is refused (`loom.workflow-send-outbox-unsupported`); inside a step or a `transactional` workflow, where it could not join the transaction, it is `loom.workflow-step-cross-storage`.
+- A send runs now when the deployable hosts the record's context on the sending context's storage. A send never crosses deployables: another deployable is asked through its api (a `resource … kind: api` call inside a reaction, a durable listener) or told through an event it listens to. A send to another deployable is refused (`loom.workflow-send-outbox-unsupported`); a send to another storage of the same deployable is not part of the block's transaction and commits there on its own.
 - A sent command's `requires` is checked against the workflow's caller, or the system principal in a reaction.
-
-A backend that does not render steps refuses them with `loom.target-unsupported`.
 
 ## `transactional` & isolation
 
