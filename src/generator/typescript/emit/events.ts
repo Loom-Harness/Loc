@@ -139,7 +139,7 @@ export function renderEventDispatch(keepFrame: boolean, ormTransactionContext = 
       "    async flush(): Promise<void> {",
       keepFrame
         ? ormTransactionContext
-          ? `      for (const { event, frame } of buffered.splice(0)) await frame(() => ${T.MikroTransactionContext}.storage.run(undefined, () => inner.dispatch(event)));`
+          ? `      for (const { event, frame } of buffered.splice(0)) await frame(() => (${T.MikroTransactionContext} as unknown as { storage: { run<R>(store: undefined, fn: () => R): R } }).storage.run(undefined, () => inner.dispatch(event)));`
           : "      for (const { event, frame } of buffered.splice(0)) await frame(() => inner.dispatch(event));"
         : "      for (const event of buffered.splice(0)) await inner.dispatch(event);",
       "    },",
