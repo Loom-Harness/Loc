@@ -114,7 +114,7 @@ describe("the run table", () => {
       .filter(([p]) => /migrat/i.test(p))
       .map(([, c]) => c)
       .join("\n");
-    expect(ddl).toContain('CREATE TABLE "_workflow_run"');
+    expect(ddl).toContain('CREATE TABLE "d"."__workflow_run"');
     const none = await generateSystemFiles(
       fixture("test/fixtures/corpus/workflow-end-commit.ddd").replaceAll("__PLATFORM__", "node"),
     );

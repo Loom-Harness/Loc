@@ -182,7 +182,7 @@ function entrySource({ deplDir, e2eFile, unitFiles, traceFile, serviceSlugs, aut
   // as soon as its requests do.  So before stopping, it waits (bounded) until
   // no outbox row is pending, as a running server would have let it.
   const drain = outboxDrain
-    ? `\n    if (booted) { const __until = Date.now() + 15000; for (;;) { const __r = await pglite.query(${J(`SELECT count(*)::int AS n FROM "${outboxDrain.table}" WHERE ${outboxDrain.predicate}`)}); if (__r.rows[0].n === 0 || Date.now() > __until) break; await new Promise((r) => setTimeout(r, 100)); } }`
+    ? `\n    if (booted) { const __until = Date.now() + 15000; for (;;) { const __r = await pglite.query(${J(`SELECT count(*)::int AS n FROM ${outboxDrain.table} WHERE ${outboxDrain.predicate}`)}); if (__r.rows[0].n === 0 || Date.now() > __until) break; await new Promise((r) => setTimeout(r, 100)); } }`
     : "";
   const appStop = channelBoot ? `${drain}\n    await booted?.stop();` : "";
   // The HTTP reply does not wait for listeners; the test language's \`settle\`
@@ -191,7 +191,7 @@ function entrySource({ deplDir, e2eFile, unitFiles, traceFile, serviceSlugs, aut
   // (bounded) until no deliverable row is left, so the next statement reads
   // what the listeners wrote.
   const settle = outboxDrain?.settle
-    ? `\n    { const __until = Date.now() + 15000; for (;;) { const __r = await pglite.query(${J(`SELECT count(*)::int AS n FROM "${outboxDrain.table}" WHERE ${outboxDrain.predicate}`)}); if (__r.rows[0].n === 0 || Date.now() > __until) break; await new Promise((r) => setTimeout(r, 20)); } }`
+    ? `\n    { const __until = Date.now() + 15000; for (;;) { const __r = await pglite.query(${J(`SELECT count(*)::int AS n FROM ${outboxDrain.table} WHERE ${outboxDrain.predicate}`)}); if (__r.rows[0].n === 0 || Date.now() > __until) break; await new Promise((r) => setTimeout(r, 20)); } }`
     : "";
   return `
 ${recorderPreamble()}
@@ -433,7 +433,10 @@ async function runCase(c) {
     // `host/schema.ts` is the barrel over the contexts' and the platform's
     // schema modules, so the table is read from what it re-exports.
     const schemaSrc = channelBoot ? schemaSourceOf(join(deplDir, "host", "schema.ts")) : "";
-    const outboxTable = /pgTable\("([^"]*outbox[^"]*)"/.exec(schemaSrc)?.[1];
+    // The outbox sits in public (`pgTable("…")`) or in the deployable's own
+    // schema (`<x>Schema.table("…")` over `pgSchema("<schema>")`); the drain
+    // queries name it quoted and qualified as the generated SQL does.
+    const outboxTable = outboxTableRef(schemaSrc);
     const outboxDrain = outboxTable ? { table: outboxTable, predicate: OUTBOX_PENDING_PREDICATE, settle: relayBoot } : null;
     const entry = join(workDir, "entry.mts");
     const bundle = join(workDir, "bundle.mjs");
@@ -451,6 +454,17 @@ async function runCase(c) {
     await fakes?.stop();
     rmSync(genDir, { recursive: true, force: true });
   }
+}
+
+/** The outbox table a generated drizzle schema declares, quoted as SQL names
+ *  it: `"__outbox"` in public, `"<schema>"."__outbox"` in a declared schema. */
+function outboxTableRef(schemaSrc) {
+  const inPublic = /pgTable\("([^"]*outbox[^"]*)"/.exec(schemaSrc);
+  if (inPublic) return `"${inPublic[1]}"`;
+  const inSchema = /\b(\w+)\.table\("([^"]*outbox[^"]*)"/.exec(schemaSrc);
+  if (!inSchema) return undefined;
+  const decl = new RegExp(`const ${inSchema[1]} = pgSchema\\("([^"]+)"\\)`).exec(schemaSrc);
+  return decl ? `"${decl[1]}"."${inSchema[2]}"` : undefined;
 }
 
 const only = process.argv.slice(2).filter((a) => !a.startsWith("-"));

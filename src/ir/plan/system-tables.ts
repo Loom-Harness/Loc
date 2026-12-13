@@ -49,6 +49,8 @@ export interface SystemTables {
   readonly historySchema: string;
   /** The table as SQL names it: `"<schema>".<name>`, or the bare name. */
   ref(role: SystemTableRole): string;
+  /** The quoted schema as SQL names it (`"<schema>"`); `undefined` in `public`. */
+  schemaRef(): string | undefined;
 }
 
 /** The schema of an unqualified table. */
@@ -69,6 +71,7 @@ function systemTables(
     },
     historySchema: schema ?? PUBLIC_SCHEMA,
     ref: (role) => (quoted === undefined ? name[role] : `${quoted}.${name[role]}`),
+    schemaRef: () => quoted,
   };
 }
 
@@ -85,9 +88,6 @@ export const FROZEN_SYSTEM_TABLES: SystemTables = systemTables(undefined, {
   workflowRun: RUNTIME_TABLES.workflowRun,
   idempotencyKey: RUNTIME_TABLES.idempotencyKey,
 });
-
-/** The node runner's ledger, kept in every chain's history schema. */
-const NODE_LEDGER = "__drizzle_migrations";
 
 /** The system tables of `deployable`.  Without a deployable (a schema-only
  *  caller, or generations built by hand) the answer is the frozen one. */
@@ -107,9 +107,6 @@ export function systemTablesOf(
       workflowRun: "__workflow_run",
       idempotencyKey: "__idempotency_key",
     });
-  }
-  if (placement === "publicDrizzle") {
-    return systemTables(undefined, { ...FROZEN_SYSTEM_TABLES.name, migrations: NODE_LEDGER });
   }
   return FROZEN_SYSTEM_TABLES;
 }

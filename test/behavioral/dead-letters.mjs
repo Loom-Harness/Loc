@@ -100,14 +100,14 @@ export async function run() {
     const stranger = claims("globex", [READ, RETRY]);
 
     stop = startOutboxRelay(db, (h) => createInProcessDispatcher(h), { intervalMs: 5, maxAttempts: 5 });
-    const parkedCount = async () => (await q("select count(*)::int as n from _outbox where dead_at is not null"))[0].n;
+    const parkedCount = async () => (await q("select count(*)::int as n from d.__outbox where dead_at is not null"))[0].n;
 
     // parks
     const gate = (await ok(clerk, "POST", "/api/gates", { open: false, passed: 0 })).id;
     const order = (await ok(clerk, "POST", "/api/orders", { gate })).id;
     await ok(clerk, "POST", "/api/orders/" + order + "/place", {});
     await until(async () => (await parkedCount()) === 1);
-    const raw = await q("select attempts, last_error from _outbox where dead_at is not null");
+    const raw = await q("select attempts, last_error from d.__outbox where dead_at is not null");
     check("parks: the failing listener's row parks after five attempts", raw.length === 1 && raw[0].attempts === 5 && raw[0].last_error, raw);
 
     // read
@@ -152,7 +152,7 @@ export async function run() {
     const retried = await send(operator, "POST", "/api/dead_letters/" + letter?.id + "/retry", {});
     await until(async () => (await ok(clerk, "GET", "/api/gates/" + gate)).passed === 1);
     const after = await send(reader, "GET", "/api/dead_letters");
-    const delivered = await q("select dispatched_at, dead_at, attempts from _outbox where id = '" + letter?.id + "'");
+    const delivered = await q("select dispatched_at, dead_at, attempts from d.__outbox where id = '" + letter?.id + "'");
     check("retry: a permitted retry delivers it as its origin, and it leaves the list",
       retried.status === 204 && (await ok(clerk, "GET", "/api/gates/" + gate)).passed === 1 &&
         after.body.items.length === 0 && delivered[0]?.dispatched_at !== null && delivered[0]?.dead_at === null,
@@ -168,7 +168,7 @@ export async function run() {
     const gone = await send(reader, "GET", "/api/dead_letters/" + second?.id);
     await sleep(100);
     check("discard: a discarded row is gone and its listener never ran",
-      discarded.status === 204 && gone.status === 404 && (await q("select count(*)::int as n from _outbox where id = '" + second?.id + "'"))[0].n === 0 &&
+      discarded.status === 204 && gone.status === 404 && (await q("select count(*)::int as n from d.__outbox where id = '" + second?.id + "'"))[0].n === 0 &&
         (await ok(clerk, "GET", "/api/gates/" + shut)).passed === 0,
       { discarded, gone });
   } catch (err) {
