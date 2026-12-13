@@ -23,7 +23,25 @@
         "tests": {
           "an update of a document aggregate runs its onUpdate stamp": "expected 0 to be 1"
         },
-        "reason": "frozen target: a document aggregate's onUpdate stamp is applied on node, dotnet and python only"
+        "reason": "frozen target: a document aggregate's onUpdate stamp is applied on node and python only"
+      },
+      "dotnet": {
+        "//": "The .NET document path does not run a `stamp onUpdate` on update, so the stamped field keeps its create-time value.",
+        "issue": "#7349",
+        "expect": "fail",
+        "tests": {
+          "an update of a document aggregate runs its onUpdate stamp": "expected \"none\" to be \"creator\""
+        },
+        "reason": "frozen target: a document aggregate's onUpdate stamp is applied on node and python only"
+      },
+      "dapper": {
+        "//": "The .NET document path does not run a `stamp onUpdate` on update, so the stamped field keeps its create-time value.",
+        "issue": "#7349",
+        "expect": "fail",
+        "tests": {
+          "an update of a document aggregate runs its onUpdate stamp": "expected \"none\" to be \"creator\""
+        },
+        "reason": "frozen target: a document aggregate's onUpdate stamp is applied on node and python only"
       }
     }
   }
