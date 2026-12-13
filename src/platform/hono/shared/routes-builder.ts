@@ -3132,7 +3132,9 @@ export function wireToDomainExpr(expr: string, t: TypeIR, ctx?: BoundedContextIR
     // (TS7006 under `strict`), so an un-annotated `(e) =>` here isn't reliably
     // inferred. The real safety is the zod runtime validation upstream of
     // this conversion, not this expression's static type.
-    return `${expr}.map((e: any) => ${wireToDomainExpr("e", peelCollection(t), ctx)})`;
+    // An object literal is parenthesised: a bare `{` after `=>` is a block.
+    const element = wireToDomainExpr("e", peelCollection(t), ctx);
+    return `${expr}.map((e: any) => ${element.startsWith("{") ? `(${element})` : element})`;
   }
   switch (info.refKind) {
     case "primitive":

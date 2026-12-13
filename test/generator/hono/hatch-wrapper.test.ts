@@ -147,3 +147,27 @@ describe("node hand-written handler wrapper", () => {
     expect(plain).not.toContain("ForbiddenError");
   });
 });
+
+// String tier (the compile of a scaffold-once impl file is no booted tier's
+// concern): an impl file declares the payload types its request names, so it
+// compiles standing alone.
+describe("extern impl declares the payloads its request names", () => {
+  it("declares a payload an array parameter names", async () => {
+    const files = await generateSystemFiles(`
+system S {
+  subdomain M { context C {
+    payload Row { name: string  qty: int }
+    aggregate Order with crudish { code: string }
+    repository Orders for Order
+    commandHandler Import(rows: Row[]): int extern;
+  } }
+  api Api from M { route POST "/import" -> C.Import }
+  storage pg { type: postgres }
+  resource st { for: C, kind: state, use: pg }
+  deployable api { platform: node, contexts: [C], dataSources: [st], serves: Api, port: 3000 }
+}`);
+    const impl = file(files, /import-handler-impl\.ts$/);
+    expect(impl).toContain("export interface Row { name: string; qty: number }");
+    expect(impl).toContain("request: { rows: Row[] }");
+  });
+});

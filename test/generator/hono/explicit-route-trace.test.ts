@@ -32,7 +32,7 @@ describe("--trace on an api's routes", () => {
   it("logs the body's keys after the parse and the answer's keys before it is sent", async () => {
     const routes = routesOf(await generateSystemFiles(SRC, { emitTrace: true }));
     expect(routes).toMatch(
-      /const body = httpCtx\.req\.valid\("json"\);\n\s*httpCtx\.get\("log"\)\.trace\(\{ event: "wire_in", keys: Object\.keys\(body as Record<string, unknown>\) \}\);/,
+      /const __body = httpCtx\.req\.valid\("json"\);\n\s*httpCtx\.get\("log"\)\.trace\(\{ event: "wire_in", keys: Object\.keys\(__body as Record<string, unknown>\) \}\);/,
     );
     // The create answers `{ id }` and the by-id read the row: both log their
     // keys from the value they send.

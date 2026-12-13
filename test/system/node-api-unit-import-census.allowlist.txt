@@ -1190,3 +1190,6 @@ workflow-tx-continuation.ddd d/bank-api/note.routes.ts aggregate ledger/note
 workflow-tx-continuation.ddd d/bank-api/note.routes.ts repository ledger/note.repository
 workflow-vo-param-enum.ddd d/policies-api/quote.routes.ts aggregate policies/quote
 workflow-vo-param-enum.ddd d/policies-api/quote.routes.ts repository policies/quote.repository
+handler-payload-array-param.ddd d/desk-api/note.routes.ts aggregate support/note
+handler-payload-array-param.ddd d/desk-api/note.routes.ts repository support/note.repository
+handler-payload-array-param.ddd d/desk-api/routes.ts host-schema host/schema
