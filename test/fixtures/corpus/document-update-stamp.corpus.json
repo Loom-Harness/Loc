@@ -1,5 +1,25 @@
 {
   "title": "A document aggregate applies its `stamp onUpdate` on update",
   "doc": "capabilities",
-  "backends": "ALL"
+  "backends": "ALL",
+  "behavioural": {
+    "xfail": {
+      "dotnet": {
+        "issue": "#7346",
+        "expect": "fail",
+        "tests": {
+          "an update of a document aggregate runs its onUpdate stamp against d": "expected \"none\" to be \"creator\""
+        },
+        "reason": "a frozen .NET document repo renders no `stamp onUpdate` on update (frozen-target debt of #7346)"
+      },
+      "dapper": {
+        "issue": "#7346",
+        "expect": "fail",
+        "tests": {
+          "an update of a document aggregate runs its onUpdate stamp against d": "expected \"none\" to be \"creator\""
+        },
+        "reason": "a frozen .NET document repo renders no `stamp onUpdate` on update (frozen-target debt of #7346)"
+      }
+    }
+  }
 }
