@@ -85,6 +85,14 @@ function ordersContext(model: LoomModel): BoundedContextIR | undefined {
     .find((c) => c.name === "Orders");
 }
 
+/** The scaffolded routes file a node host serves the `Orders` context from:
+ *  `api CoreApi from Core` desugars to explicit routes, mounted under `/api`. */
+function scaffoldedRoutes(files: Map<string, string>): string {
+  const hit = [...files.entries()].find(([p]) => p.endsWith("core-api/routes.ts"));
+  expect(hit, "the node host emitted its api routes file").toBeDefined();
+  return hit![1];
+}
+
 /** `method: "get"` + `path: "/{id}"` pairs, in emission order, out of a
  *  generated Hono routes file. */
 function scrapeHonoRoutes(src: string): { method: string; path: string }[] {
@@ -153,28 +161,13 @@ describe("api-surface lift", () => {
     const derived = deriveContextOperations(ctx!);
 
     const files = await generateSystemFiles(SOURCE);
-    const routesFile = [...files.entries()].find(([p]) => p.endsWith("order.routes.ts"));
-    expect(routesFile, "hono emitted an order.routes.ts").toBeDefined();
+    const routesSrc = scaffoldedRoutes(files);
 
-    // Compare ABSOLUTE paths — what a client actually puts on the wire.
-    //
-    // This used to normalize the lift's absolute path down to Hono's
-    // router-relative one with `p.replace("/api/orders", "") || "/"`, and that
-    // `|| "/"` made the test blind to the one difference that matters at
-    // runtime: `/api/orders/` and `/api/orders` BOTH collapsed to `"/"`, so a
-    // derivation emitting the trailing-slash form compared equal to a callee
-    // serving the bare form.  It does not answer equal on the wire — Hono 404s
-    // the slashed request — and `createOrder`/`allOrder` were broken on all
-    // five backends behind that green assertion.
-    //
-    // So the composition runs the other way now: Hono's relative path is
-    // resolved to the absolute one it actually serves (a `"/"` sub-route under
-    // `app.route("/api/orders", …)` mounts at `/api/orders`, NOT
-    // `/api/orders/`), and the lift's absolute path is compared verbatim.
-    const abs = (relPath: string): string =>
-      relPath === "/" ? "/api/orders" : `/api/orders${relPath}`;
+    // Compare ABSOLUTE paths — what a client actually puts on the wire: the
+    // api's routes mount under `/api`, and the lift's path is compared verbatim.
+    const abs = (relPath: string): string => `/api${relPath}`;
 
-    const emitted = scrapeHonoRoutes(routesFile![1])
+    const emitted = scrapeHonoRoutes(routesSrc)
       .map((r) => `${r.method} ${abs(r.path)}`)
       .sort();
     const lifted = derived.map((o) => `${o.method} ${o.path}`).sort();
@@ -197,20 +190,24 @@ describe("api-surface lift", () => {
     expect(ctx, "Orders context lowered").toBeDefined();
 
     const files = await generateSystemFiles(SOURCE);
-    const routesFile = [...files.entries()].find(([p]) => p.endsWith("order.routes.ts"));
-    expect(routesFile, "hono emitted an order.routes.ts").toBeDefined();
-    const src = routesFile![1];
+    const src = scaffoldedRoutes(files);
 
     const emitted = scrapeHonoSuccessBodies(src);
     const mismatches: string[] = [];
+    let compared = 0;
     for (const op of deriveContextOperations(ctx!)) {
       if (!emitted.has(op.id)) continue; // not a lifted route — covered elsewhere
+      // The `can_<op>` probe answers an inline `{ allowed }` object that the
+      // entity/paged/id taxonomy below does not name.
+      if (op.kind === "gateProbe") continue;
+      compared++;
       const callee = shapeOfSchema(src, emitted.get(op.id));
       const client = clientExpectedShape(op);
       if (callee !== client) {
         mismatches.push(`${op.id}: callee sends ${callee}, client parses ${client}`);
       }
     }
+    expect(compared, "no lifted route was compared").toBeGreaterThan(0);
     expect(mismatches, mismatches.join("\n")).toEqual([]);
   });
 
@@ -251,9 +248,8 @@ describe("api-surface lift", () => {
     const model = await buildLoomModel(SOURCE);
     const derived = deriveContextOperations(ordersContext(model)!);
     const files = await generateSystemFiles(SOURCE);
-    const src = [...files.entries()].find(([p]) => p.endsWith("order.routes.ts"))?.[1] ?? "";
-    const abs = (relPath: string): string =>
-      relPath === "/" ? "/api/orders" : `/api/orders${relPath}`;
+    const src = scaffoldedRoutes(files);
+    const abs = (relPath: string): string => `/api${relPath}`;
     const declared = new Map<string, number[]>();
     for (const block of src.split(/app\.openapi\(/).slice(1)) {
       const m = block.match(/method:\s*"(\w+)",\s*\n\s*path:\s*"([^"]*)"/);

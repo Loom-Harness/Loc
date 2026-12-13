@@ -44,11 +44,19 @@ describe("loom.serves-context-unhosted", () => {
       sys(`deployable be { platform: node, contexts: [Cb], dataSources: [cbState], serves: AApi, port: 3000 }
   deployable ab { platform: node, contexts: [Ca, Ca2], dataSources: [caState, ca2State], port: 3001 }`),
     );
-    expect(hits).toHaveLength(1);
-    expect(hits[0]!.severity).toBe("error");
-    expect(hits[0]!.source).toBe("S/be");
+    // The api's scaffolded surface routes every context of `A`, so the
+    // deployable is also refused once per unhosted context (`Ca`, `Ca2`).
+    expect(hits).toHaveLength(3);
+    for (const h of hits) {
+      expect(h.severity).toBe("error");
+      expect(h.source).toBe("S/be");
+    }
     expect(hits[0]!.message).toContain("derived from subdomain 'A'");
     expect(hits[0]!.message).toContain("'Ca', 'Ca2'");
+    expect(hits.slice(1).map((h) => h.message.match(/target context '(\w+)'/)![1])).toEqual([
+      "Ca",
+      "Ca2",
+    ]);
   });
 
   it("refuses an explicit route to a context the deployable does not host", async () => {
@@ -63,13 +71,15 @@ describe("loom.serves-context-unhosted", () => {
     expect(hits[0]!.message).toContain("route 'POST /echo/{text}' targets context 'Ca'");
   });
 
-  it("allows hosting part of the subdomain: one api split across deployables", async () => {
-    expect(
-      await irDiags(
-        sys(`deployable a1 { platform: node, contexts: [Ca], dataSources: [caState], serves: AApi, port: 3000 }
+  it("refuses hosting part of the subdomain: every deployable serving the api must host every context", async () => {
+    const hits = await irDiags(
+      sys(`deployable a1 { platform: node, contexts: [Ca], dataSources: [caState], serves: AApi, port: 3000 }
   deployable a2 { platform: node, contexts: [Ca2, Cb], dataSources: [ca2State, cbState], serves: AApi, port: 3001 }`),
-      ),
-    ).toEqual([]);
+    );
+    expect(hits.map((h) => [h.source, h.message.match(/target context '(\w+)'/)![1]])).toEqual([
+      ["S/a1", "Ca2"],
+      ["S/a2", "Ca"],
+    ]);
   });
 
   it("allows a route to a hosted context", async () => {
