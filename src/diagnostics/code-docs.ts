@@ -70,7 +70,7 @@ export const CODE_DOCS_FAMILIES = {
   names,
   workflow,
   transaction,
-  appendOnly,
+  "append-only": appendOnly,
   observe,
   timer,
   eventing,

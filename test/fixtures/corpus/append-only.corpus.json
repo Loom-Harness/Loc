@@ -5,5 +5,54 @@
   "backends": [
     "node"
   ],
-  "note": "the frozen backends refuse the extern handler's body with `loom.target-frozen-unsupported`"
+  "note": "the hand-written Amend body is node-only; the frozen backends boot the scaffold stub as a tracked expected failure",
+  "behavioural": {
+    "xfail": {
+      "dotnet": {
+        "//": "The hand-written Amend body ships for node only (hatches/append-only/node/); a frozen backend serves the scaffold stub, which answers 501 where the node body reaches the guarded save and answers 409.",
+        "issue": "#7279",
+        "expect": "fail",
+        "tests": {
+          "an append-only row is readable and a hand-written change answers 409": "expected rejection .* to match"
+        },
+        "reason": "no hand-written Amend body exists for this backend; the scaffold stub answers 501, not the 409 the guarded save answers"
+      },
+      "dapper": {
+        "//": "The hand-written Amend body ships for node only (hatches/append-only/node/); a frozen backend serves the scaffold stub, which answers 501 where the node body reaches the guarded save and answers 409.",
+        "issue": "#7279",
+        "expect": "fail",
+        "tests": {
+          "an append-only row is readable and a hand-written change answers 409": "expected rejection .* to match"
+        },
+        "reason": "no hand-written Amend body exists for this backend; the scaffold stub answers 501, not the 409 the guarded save answers"
+      },
+      "java": {
+        "//": "The hand-written Amend body ships for node only (hatches/append-only/node/); a frozen backend serves the scaffold stub, which answers 501 where the node body reaches the guarded save and answers 409.",
+        "issue": "#7279",
+        "expect": "fail",
+        "tests": {
+          "an append-only row is readable and a hand-written change answers 409": "expected rejection .* to match"
+        },
+        "reason": "no hand-written Amend body exists for this backend; the scaffold stub answers 501, not the 409 the guarded save answers"
+      },
+      "python": {
+        "//": "The hand-written Amend body ships for node only (hatches/append-only/node/); a frozen backend serves the scaffold stub, which answers 501 where the node body reaches the guarded save and answers 409.",
+        "issue": "#7279",
+        "expect": "fail",
+        "tests": {
+          "an append-only row is readable and a hand-written change answers 409": "expected rejection .* to match"
+        },
+        "reason": "no hand-written Amend body exists for this backend; the scaffold stub answers 501, not the 409 the guarded save answers"
+      },
+      "elixir": {
+        "//": "The hand-written Amend body ships for node only (hatches/append-only/node/); a frozen backend serves the scaffold stub, which answers 501 where the node body reaches the guarded save and answers 409.",
+        "issue": "#7279",
+        "expect": "fail",
+        "tests": {
+          "an append-only row is readable and a hand-written change answers 409": "expected rejection .* to match"
+        },
+        "reason": "no hand-written Amend body exists for this backend; the scaffold stub answers 501, not the 409 the guarded save answers"
+      }
+    }
+  }
 }

@@ -77,7 +77,7 @@ export const MESSAGE_FAMILIES = {
   workflow,
   transaction,
   lifecycle,
-  appendOnly,
+  "append-only": appendOnly,
   observe,
   timer,
   eventing,

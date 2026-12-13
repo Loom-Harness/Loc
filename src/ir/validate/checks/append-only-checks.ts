@@ -27,7 +27,7 @@ import type { LoomDiagnostic } from "./diagnostic.js";
 // see; the guarded save answers `Immutable` (409) for it at run time.
 // ---------------------------------------------------------------------------
 
-type Push = (code: string, message: string, origin: AggregateIR["origin"], source: string) => void;
+type Push = (message: string, origin: AggregateIR["origin"], source: string) => void;
 
 /** The statement lists of every workflow and handler body of `ctx`, each
  *  paired with the name the diagnostic cites. */
@@ -44,8 +44,8 @@ function writerBodies(ctx: BoundedContextIR): { name: string; stmts: readonly Wo
 }
 
 export function validateAppendOnlyWrites(ctx: BoundedContextIR, diags: LoomDiagnostic[]): void {
-  const push: Push = (code, message, origin, source) =>
-    diags.push({ severity: "error", code, message, source, origin });
+  const push: Push = (message, origin, source) =>
+    diags.push({ severity: "error", code: "loom.append-only-write", message, source, origin });
   const refusedDelete = new Set<string>();
   for (const agg of ctx.aggregates) {
     const source = `${ctx.name}/${agg.name}`;
@@ -53,7 +53,6 @@ export function validateAppendOnlyWrites(ctx: BoundedContextIR, diags: LoomDiagn
       for (const op of agg.operations) {
         if (op.extern || !isMutatingOperation(op)) continue;
         push(
-          "loom.append-only-write",
           diagMessage("loom.append-only-write#operation", {
             aggregate: agg.name,
             operation: (op as OperationIR).name,
@@ -68,7 +67,6 @@ export function validateAppendOnlyWrites(ctx: BoundedContextIR, diags: LoomDiagn
       for (const d of agg.destroys) {
         if (d.extern) continue;
         push(
-          "loom.append-only-write",
           diagMessage("loom.append-only-write#destroy", { aggregate: agg.name, operation: d.name }),
           d.origin ?? agg.origin,
           source,
@@ -82,7 +80,6 @@ export function validateAppendOnlyWrites(ctx: BoundedContextIR, diags: LoomDiagn
       walkWorkflowStmtsDeep(top, (s) => {
         if (s.kind !== "repo-delete" || !refusedDelete.has(s.aggName)) return;
         push(
-          "loom.append-only-write",
           diagMessage("loom.append-only-write#remove", { aggregate: s.aggName, body: body.name }),
           s.origin,
           `${ctx.name}/${body.name}`,
