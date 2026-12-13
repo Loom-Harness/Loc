@@ -54,6 +54,7 @@ import { bodyCreatesNeedCurrentUser } from "../../../ir/util/op-gates.js";
 import { reasonPhrase, wireStatus, wireTitle } from "../../../ir/util/wire-policy.js";
 import { hatchStub } from "../../../util/hatch.js";
 import { ROW_VERSION_FIELD } from "../../../util/row-version.js";
+import { blankTsLiterals } from "../../../util/ts-scan.js";
 import { errorLadderLines, raisesNotImplemented } from "./error-ladder.js";
 import { exitSaveLines, handlerAnnouncer } from "./handler-history.js";
 import {
@@ -1736,11 +1737,7 @@ export function buildExplicitRoutesFile(
   // Derive imports from what the body actually references (string contents
   // stripped so `.openapi("Name")`-style literals don't count as refs).
   const rawBodyStr = body.join("\n");
-  const stripLiterals = (src: string): string =>
-    src
-      .replace(/"(?:\\.|[^"\\])*"/g, '""')
-      .replace(/'(?:\\.|[^'\\])*'/g, "''")
-      .replace(/`(?:\\.|[^`\\])*`/g, "``");
+  const stripLiterals = (src: string): string => blankTsLiterals(src);
   const bodyStr = stripLiterals(rawBodyStr);
   const hasRef = (name: string): boolean => new RegExp(`\\b${name}\\b`).test(bodyStr);
   // The names a model type can also take are referenced through their symbols
@@ -1882,11 +1879,7 @@ export function buildContextDispatchFile(
     }
   }
   const body = blocks.flatMap(({ block }) => ["", block.recordDecl, "", ...block.lines]);
-  const stripLiterals = (src: string): string =>
-    src
-      .replace(/"(?:\\.|[^"\\])*"/g, '""')
-      .replace(/'(?:\\.|[^'\\])*'/g, "''")
-      .replace(/`(?:\\.|[^`\\])*`/g, "``");
+  const stripLiterals = (src: string): string => blankTsLiterals(src);
   const bodyStr = stripLiterals(body.join("\n"));
   const bodyImports = handlerBodyImports(
     bodyStr,

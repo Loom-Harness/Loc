@@ -44,6 +44,7 @@ import { enumPool, valueObjectPool } from "../../../ir/util/reachable-types.js";
 import { walkExprDeep } from "../../../ir/util/walk.js";
 import { lines } from "../../../util/code-builder.js";
 import { lowerFirst } from "../../../util/naming.js";
+import { blankTsLiterals } from "../../../util/ts-scan.js";
 import { spellMarkers } from "../../_imports/symbol.js";
 import { tsImportSlot } from "../../_imports/ts.js";
 import { DOMAIN_NAMES, tsServiceOpFn, tsServiceSiblingScope } from "../../_symbols/plan.js";
@@ -65,10 +66,7 @@ export function renderDomainServices(ctx: BoundedContextIR): string | undefined 
   const body = rendered.join("\n");
   // Strip string-literal contents so a symbol that only appears inside a
   // quoted message doesn't count as a reference (same guard as aggregate.ts).
-  const scanBody = body
-    .replace(/"(?:\\.|[^"\\])*"/g, '""')
-    .replace(/'(?:\\.|[^'\\])*'/g, "''")
-    .replace(/`(?:\\.|[^`\\])*`/g, "``");
+  const scanBody = blankTsLiterals(body);
 
   const voNames = new Set(valueObjectPool(ctx).map((v: ValueObjectIR) => v.name));
   const enumNames = new Set(enumPool(ctx).map((e: EnumIR) => e.name));

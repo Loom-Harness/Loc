@@ -214,6 +214,7 @@ import {
   repoOpVerb,
   repoVerbMethod,
 } from "../../../util/repository-contract.js";
+import { blankTsLiterals } from "../../../util/ts-scan.js";
 import { writesCanTripDanglingReference } from "./dangling-reference.js";
 import { projectionRowReaderName, projectionRowsReaderName } from "./projection-builder.js";
 import { queryProjectionReaderName } from "./projection-query-routes-builder.js";
@@ -1075,11 +1076,7 @@ export function buildWorkflowsFile(
   const rawBodyStr = body.join("\n");
   // Strip string contents before scanning so symbols mentioned only in
   // string literals (e.g. .openapi("Name")) don't count as references.
-  const stripLiterals = (src: string): string =>
-    src
-      .replace(/"(?:\\.|[^"\\])*"/g, '""')
-      .replace(/'(?:\\.|[^'\\])*'/g, "''")
-      .replace(/`(?:\\.|[^`\\])*`/g, "``");
+  const stripLiterals = (src: string): string => blankTsLiterals(src);
   const bodyStr = stripLiterals(rawBodyStr);
   const hasRef = (name: string): boolean => new RegExp(`\\b${name}\\b`).test(bodyStr);
   // The names a model type can also take are referenced through their symbols
