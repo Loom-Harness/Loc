@@ -1,5 +1,16 @@
 {
   "title": "A document aggregate applies its `stamp onUpdate` on update",
   "doc": "capabilities",
-  "backends": "ALL"
+  "backends": "ALL",
+  "behavioural": {
+    "xfail": {
+      "elixir": {
+        "//": "A document-shaped aggregate's self-reading stamp has no record to read on the frozen Elixir path, so the shape is refused there.",
+        "issue": "#3840",
+        "expect": "error",
+        "match": "loom\\.stamp-reads-aggregate-unsupported",
+        "reason": "the Elixir document path merges stamps into the request attrs before any record exists, so a stamp that reads the aggregate is refused"
+      }
+    }
+  }
 }
