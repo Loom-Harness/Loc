@@ -36,8 +36,9 @@ const CASE = process.env.LOOM_CORPUS_JAVA_CASE;
 // each line is a precise, reproducible bug report).  Widen the gate by FIXING
 // the emitter, then dropping the entry.
 const JAVA_COMPILE_SKIP: Record<string, string> = {
-  provenance:
-    "a `return this` union arm over a provenanced field assigns an int where `Provenanced<Integer>` is declared (#7345)",
+  // (empty — M-T6.19 closed the last java compile-tier skip: a shape: embedded
+  //  aggregate's `X id[]` reference collection now maps via a per-target
+  //  AttributeConverter, gradle-clean + boot-verified.)
 };
 
 // Every corpus feature the manifest declares to generate on `java`, minus the

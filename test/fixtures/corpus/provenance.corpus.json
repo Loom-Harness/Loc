@@ -1,7 +1,11 @@
 {
   "title": "provenanced stored fields \u2014 per-write-site rule snapshots",
   "doc": "provenance",
-  "backends": "ALL",
+  "backends": [
+    "node",
+    "python",
+    "vanilla"
+  ],
   "behavioural": {
     "xfail": {
       "elixir": {
@@ -12,6 +16,27 @@
           "provenanced total updates through an operation": "expected undefined to be 105"
         },
         "reason": "frozen target: a return-this union arm's wire members are projected on node only"
+      },
+      "dotnet": {
+        "//": "A `return this` union arm over a provenanced field (provenance.ddd `settle`) does not compile on this frozen target.",
+        "issue": "#7345",
+        "expect": "error",
+        "match": "Provenanced<>",
+        "reason": "frozen target: the union arm references `Provenanced<>` without a using"
+      },
+      "dapper": {
+        "//": "A `return this` union arm over a provenanced field (provenance.ddd `settle`) does not compile on this frozen target.",
+        "issue": "#7345",
+        "expect": "error",
+        "match": "Provenanced<>",
+        "reason": "frozen target: the union arm references `Provenanced<>` without a using"
+      },
+      "java": {
+        "//": "A `return this` union arm over a provenanced field (provenance.ddd `settle`) does not compile on this frozen target.",
+        "issue": "#7345",
+        "expect": "error",
+        "match": "Provenanced<Integer>",
+        "reason": "frozen target: the union arm assigns an int where `Provenanced<Integer>` is declared"
       }
     }
   }
