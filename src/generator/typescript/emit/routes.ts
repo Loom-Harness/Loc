@@ -4,6 +4,7 @@ import {
   type MembershipRolePlan,
   routedPolymorphicRead,
 } from "../../../ir/plan/index.js";
+import type { SystemTables } from "../../../ir/plan/system-tables.js";
 import type { EnrichedBoundedContextIR } from "../../../ir/types/loom-ir.js";
 import { isMaterializedProjection, isQueryTimeProjection } from "../../../ir/types/loom-ir.js";
 import {
@@ -26,7 +27,6 @@ import {
 import { API_BASE_PATH, AUTH_BASE_PATH } from "../../../util/api-base.js";
 import { lines } from "../../../util/code-builder.js";
 import { lowerFirst, plural } from "../../../util/naming.js";
-import { RUNTIME_TABLES } from "../../../util/runtime-tables.js";
 import { RUNTIME_ENV } from "../../../util/runtime-wire-names.js";
 import {
   BASELINE_SECURITY_HEADERS,
@@ -63,7 +63,7 @@ import { savePreconditionArmLines } from "../save-precondition-arm.js";
 import { T, TT } from "../ts-symbols.js";
 import { tsNotFoundThrow, tsSentence } from "../wire-policy-ts.js";
 import { BUILD_HASH_FILE } from "./build-info.js";
-import { MIGRATION_LEDGER_TABLE, MIGRATIONS_DIR } from "./migrations.js";
+import { MIGRATIONS_DIR } from "./migrations.js";
 // The per-aggregate routes file is built procedurally in
 // `routes-builder.ts` because the OpenAPI annotations push it past
 // what's pleasant to read in a template.  This file owns just the
@@ -117,12 +117,16 @@ export interface ExplicitRouterMount {
  * just-migrated-AND-seeded state, not an empty database: a test whose
  * fixtures assume seeded rows must still find them.
  */
-function renderTestResetRoute(usingMikro: boolean, hasSeeds: boolean): string[] {
+function renderTestResetRoute(
+  usingMikro: boolean,
+  hasSeeds: boolean,
+  tables: SystemTables,
+): string[] {
   // MikroORM spells raw SQL `em.getConnection().execute(sql)` and hands back
   // the rows directly; drizzle spells it `db.execute(sql\`…\`)` and wraps them
   // in `{ rows }`.  The same two-line seam the timer scheduler's store uses
   // (`scheduler-builder.ts`), and the only place these handlers diverge.
-  const discoverySql = JSON.stringify(resetTableDiscoverySql());
+  const discoverySql = JSON.stringify(resetTableDiscoverySql(tables));
   const discover = usingMikro
     ? [
         `      const found = (await db.getConnection().execute(`,
@@ -168,7 +172,7 @@ function renderTestResetRoute(usingMikro: boolean, hasSeeds: boolean): string[] 
     "      }",
     ...(hasSeeds
       ? [
-          `      // The truncate took \`${RUNTIME_TABLES.seed}\` with it, so this re-applies the`,
+          `      // The truncate took \`${tables.name.seed}\` with it, so this re-applies the`,
           "      // declared seed data: a reset restores the just-migrated-AND-seeded",
           "      // state, not an empty database.",
           `      await ${T.runSeeds}(db);`,
@@ -197,7 +201,9 @@ function renderMembershipRoleLookup(plan: MembershipRolePlan, usingMikro: boolea
 
 export function renderHttpIndex(
   ctx: EnrichedBoundedContextIR,
-  options?: {
+  options: {
+    /** Where the deployable keeps its system tables. */
+    systemTables: SystemTables;
     authRequired?: boolean;
     persistence?: string;
     /** Explicit `route <M> <p> -> <Ctx>.<Handler>` routers (A2) — mounted after
@@ -233,12 +239,12 @@ export function renderHttpIndex(
     membershipRole?: MembershipRolePlan;
   },
 ): string {
-  const authRequired = !!options?.authRequired;
-  const explicitRouters = options?.explicitRouters ?? [];
+  const authRequired = !!options.authRequired;
+  const explicitRouters = options.explicitRouters ?? [];
   // File upload/download (M-T1.2) — global `POST /files` + `GET /files/:key`
   // over the deployable's bound objectStore adapter.  Absent → no import, no
   // routes (byte-identical).
-  const fileUpload = options?.fileUpload;
+  const fileUpload = options.fileUpload;
   const fileStore = fileUpload && {
     get: ref(tsNamed(resourceModule(fileUpload.sourceType), `${fileUpload.resource}$getBytes`)),
     put: ref(tsNamed(resourceModule(fileUpload.sourceType), `${fileUpload.resource}$putBytes`)),
@@ -246,7 +252,7 @@ export function renderHttpIndex(
   // Persistence selection (D-REALIZATION-AXES) — the `db` handle createApp
   // threads is drizzle's `NodePgDatabase` by default, or a MikroORM
   // `EntityManager` when `persistence: mikroorm`.
-  const usingMikro = options?.persistence === "mikroorm";
+  const usingMikro = options.persistence === "mikroorm";
   // Abstract bases (aggregate-inheritance.md) own only the shared TPH table —
   // no domain module, repository, or routes — so they're never mounted here.
   const aggregates = ctx.aggregates.filter((a) => !a.isAbstract);
@@ -322,7 +328,7 @@ export function renderHttpIndex(
   // same two exports over the `LoomOutboxRow` EntitySchema, so a durable channel
   // is at-least-once on both adapters (it silently degraded to the at-most-once
   // in-process path here before).
-  const wireOutbox = options?.outbox ?? (wireDispatcher && hasDurableEvents(ctx));
+  const wireOutbox = options.outbox ?? (wireDispatcher && hasDurableEvents(ctx));
   // Realtime SSE wire (channels.md Part I): any `delivery: broadcast`
   // channel makes its carried events UI-observable — createApp wraps its
   // default dispatcher with the realtime tee and mounts GET /realtime/events.
@@ -380,12 +386,12 @@ export function renderHttpIndex(
     tsImportSlot(authModule("handshake")),
   ];
   const authMount = authRequired
-    ? options?.forwardCallerCredential
+    ? options.forwardCallerCredential
       ? `  app.use("*", ${T.authMiddleware});\n  app.use("*", ${ref(tsNamed(resourceModule("api-clients"), "forwardCallerCredential"))});`
       : `  app.use("*", ${T.authMiddleware});`
     : null;
   const membershipMount =
-    authRequired && options?.membershipRole
+    authRequired && options.membershipRole
       ? `  app.use("*", ${T.membershipRoleMiddleware}(${renderMembershipRoleLookup(options.membershipRole, usingMikro)}));`
       : null;
   // The dev-only reset re-applies seed data after truncating (it takes the
@@ -394,7 +400,7 @@ export function renderHttpIndex(
   // seed emitter uses, so the import can never name a module that was not
   // emitted.
   const hasSeeds = ctx.seeds.length > 0;
-  const testResetRoute = renderTestResetRoute(usingMikro, hasSeeds);
+  const testResetRoute = renderTestResetRoute(usingMikro, hasSeeds, options.systemTables);
   // Auth session routes mount under the API base (`/api/auth`): `/api/auth/me`
   // (the frontend guard's session probe) always, plus the OIDC login redirect
   // + callback (which the middleware bypasses) when an `auth { oidc }` block is
@@ -603,7 +609,7 @@ export function renderHttpIndex(
       // can still pass an explicit dispatcher (e.g. a broker publisher).
       `  events: ${TT.DomainEventDispatcher} = ${defaultEventsExpr},`,
       `): ${T.OpenAPIHono} {`,
-      ...(options?.byIdCache
+      ...(options.byIdCache
         ? [`  ${ref(tsNamed(NODE_MODULES.byIdCache, "installByIdCacheEviction"))}();`]
         : []),
       `  const app = new ${T.OpenAPIHono}();`,
@@ -645,7 +651,7 @@ export function renderHttpIndex(
       '  app.use("*", emptyBodyAsEmptyObject);',
       authMount,
       membershipMount,
-      options?.idempotencyKeys
+      options.idempotencyKeys
         ? `  app.use("*", ${ref(tsNamed(NODE_MODULES.idempotency, "idempotencyKeys"))}(db));`
         : null,
       authRoutesMount,
@@ -719,17 +725,18 @@ export function renderHttpIndex(
       // `null` for a chain that applied none, or when there is no database.
       "    const lastApplied = async (historySchema: string, folder: string): Promise<string | null> => {",
       "      try {",
-      `        const ledger = '"' + historySchema.replace(/"/g, '""') + '".${MIGRATION_LEDGER_TABLE}';`,
+      `        const ledger = '"' + historySchema.replace(/"/g, '""') + '".${options.systemTables.name.migrations}';`,
+      '        const chainKey = "\'" + folder.replace(/\'/g, "\'\'") + "\'";',
       ...(usingMikro
         ? [
             "        const found = (await db.getConnection().execute(",
-            "          'select created_at::text as at from ' + ledger + ' order by created_at desc limit 1',",
+            "          'select created_at::text as at from ' + ledger + ' where chain = ' + chainKey + ' order by created_at desc limit 1',",
             "        )) as Array<{ at?: string }>;",
             "        const at = found[0]?.at;",
           ]
         : [
             "        const found = await db.execute(",
-            `          ${T.sql}.raw('select created_at::text as at from ' + ledger + ' order by created_at desc limit 1'),`,
+            `          ${T.sql}.raw('select created_at::text as at from ' + ledger + ' where chain = ' + chainKey + ' order by created_at desc limit 1'),`,
             "        );",
             "        const at = (found.rows[0] as { at?: string } | undefined)?.at;",
           ]),

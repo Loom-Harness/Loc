@@ -28,9 +28,9 @@ import { tsImportSlot } from "../../../generator/_imports/ts.js";
 import { tsTodayCalendarDate } from "../../../generator/typescript/codec-spelling.js";
 import { barrel, obsModule } from "../../../generator/typescript/layout.js";
 import { T, TT } from "../../../generator/typescript/ts-symbols.js";
+import type { SystemTables } from "../../../ir/plan/system-tables.js";
 import type { EventIR, FieldIR, TimerSourceIR } from "../../../ir/types/loom-ir.js";
 import { lines } from "../../../util/code-builder.js";
-import { RUNTIME_TABLES } from "../../../util/runtime-tables.js";
 import { timerClaimSql, timerPollMs } from "../../../util/timer.js";
 
 /** The value expression a scheduler tick uses to fill one tick-event field.  A
@@ -123,7 +123,7 @@ interface TimerStore {
   claim(indent: string): readonly string[];
 }
 
-const DRIZZLE_TIMER_STORE: TimerStore = {
+const drizzleTimerStore = (tables: SystemTables): TimerStore => ({
   dbType: "NodePgDatabase<typeof schema>",
   imports: [
     `import { sql } from "drizzle-orm";`,
@@ -131,21 +131,28 @@ const DRIZZLE_TIMER_STORE: TimerStore = {
     `import type * as schema from "${barrel("schema")}";`,
   ],
   createWatermark: [
+    ...(tables.schemaRef() === undefined
+      ? []
+      : [
+          "  await db.execute(",
+          `    sql\`CREATE SCHEMA IF NOT EXISTS ${tables.schemaRef()}\`,`,
+          "  );",
+        ]),
     "  await db.execute(",
-    `    sql\`CREATE TABLE IF NOT EXISTS ${RUNTIME_TABLES.timerRuns} (timer text PRIMARY KEY,` +
+    `    sql\`CREATE TABLE IF NOT EXISTS ${tables.ref("timerRuns")} (timer text PRIMARY KEY,` +
       " last_fired_at timestamptz NOT NULL DEFAULT now())`,",
     "  );",
   ],
   upsertWatermark: (indent, conflict) => [
     `${indent}await db.execute(`,
-    `${indent}  sql\`INSERT INTO ${RUNTIME_TABLES.timerRuns} (timer, last_fired_at) VALUES (\${queue}, now())` +
+    `${indent}  sql\`INSERT INTO ${tables.ref("timerRuns")} (timer, last_fired_at) VALUES (\${queue}, now())` +
       (conflict === "update"
         ? " ON CONFLICT (timer) DO UPDATE SET last_fired_at = now()`,"
         : " ON CONFLICT (timer) DO NOTHING`,"),
     `${indent});`,
   ],
   readWatermark: (indent) => [
-    `${indent}const seen = await db.execute(sql\`SELECT last_fired_at FROM ${RUNTIME_TABLES.timerRuns} WHERE timer = \${queue}\`);`,
+    `${indent}const seen = await db.execute(sql\`SELECT last_fired_at FROM ${tables.ref("timerRuns")} WHERE timer = \${queue}\`);`,
     `${indent}// node-postgres returns timestamptz as a string — coerce before compare.`,
     `${indent}const raw = (seen.rows[0] as { last_fired_at: string | Date } | undefined)?.last_fired_at;`,
     `${indent}const last = raw != null ? new Date(raw) : undefined;`,
@@ -153,29 +160,36 @@ const DRIZZLE_TIMER_STORE: TimerStore = {
   claim: (indent) => [
     `${indent}const claimed = (await db.execute(sql.raw(claimSql))).rows.length > 0;`,
   ],
-};
+});
 
-const MIKRO_TIMER_STORE: TimerStore = {
+const mikroTimerStore = (tables: SystemTables): TimerStore => ({
   dbType: TT.EntityManager,
   imports: [],
   createWatermark: [
+    ...(tables.schemaRef() === undefined
+      ? []
+      : [
+          "  await db.getConnection().execute(",
+          `    'CREATE SCHEMA IF NOT EXISTS ${tables.schemaRef()}',`,
+          "  );",
+        ]),
     "  await db.getConnection().execute(",
-    `    "CREATE TABLE IF NOT EXISTS ${RUNTIME_TABLES.timerRuns} (timer text PRIMARY KEY,` +
-      ' last_fired_at timestamptz NOT NULL DEFAULT now())",',
+    `    'CREATE TABLE IF NOT EXISTS ${tables.ref("timerRuns")} (timer text PRIMARY KEY,` +
+      " last_fired_at timestamptz NOT NULL DEFAULT now())',",
     "  );",
   ],
   upsertWatermark: (indent, conflict) => [
     `${indent}await db.getConnection().execute(`,
-    `${indent}  "INSERT INTO ${RUNTIME_TABLES.timerRuns} (timer, last_fired_at) VALUES (?, now())` +
+    `${indent}  'INSERT INTO ${tables.ref("timerRuns")} (timer, last_fired_at) VALUES (?, now())` +
       (conflict === "update"
-        ? ' ON CONFLICT (timer) DO UPDATE SET last_fired_at = now()",'
-        : ' ON CONFLICT (timer) DO NOTHING",'),
+        ? " ON CONFLICT (timer) DO UPDATE SET last_fired_at = now()',"
+        : " ON CONFLICT (timer) DO NOTHING',"),
     `${indent}  [queue],`,
     `${indent});`,
   ],
   readWatermark: (indent) => [
     `${indent}const seen = (await db.getConnection().execute(`,
-    `${indent}  "SELECT last_fired_at FROM ${RUNTIME_TABLES.timerRuns} WHERE timer = ?",`,
+    `${indent}  'SELECT last_fired_at FROM ${tables.ref("timerRuns")} WHERE timer = ?',`,
     `${indent}  [queue],`,
     `${indent})) as { last_fired_at: string | Date }[];`,
     `${indent}// the pg driver returns timestamptz as a string — coerce before compare.`,
@@ -185,7 +199,7 @@ const MIKRO_TIMER_STORE: TimerStore = {
   claim: (indent) => [
     `${indent}const claimed = ((await db.getConnection().execute(claimSql)) as unknown[]).length > 0;`,
   ],
-};
+});
 
 /** The pg-boss durable block for the `cron:` timers (one queue + worker +
  *  schedule + coalesce-once catch-up per timer). */
@@ -268,12 +282,13 @@ function intervalBlock(
   timers: readonly TimerSourceIR[],
   eventByName: Map<string, EventIR>,
   store: TimerStore,
+  tables: SystemTables,
 ): string[] {
   const jobs = timers.flatMap((ts) => {
     if (ts.cadence.kind !== "every") return [];
     const event = eventByName.get(ts.event);
     const struct = event ? tickStruct(event) : `{ type: "${ts.event}" }`;
-    const claimSql = timerClaimSql(ts.name, ts.cadence.everyMs);
+    const claimSql = timerClaimSql(ts.name, ts.cadence.everyMs, tables);
     return [
       lines(
         `  // timerSource ${ts.name} { for: ${ts.event}, every: ${ts.cadence.everyMs}ms } — in-process`,
@@ -292,7 +307,7 @@ function intervalBlock(
 
   return [
     "  // ── every: timers — in-process poll + per-period claim row ──",
-    `  // Each poll claims the current period (database clock) in ${RUNTIME_TABLES.timer};`,
+    `  // Each poll claims the current period (database clock) in ${tables.name.timer};`,
     "  // only the poll whose upsert advanced the row fires, so the tick fires once",
     "  // per period across replicas and across deployables sharing the storage.",
     "  const makeIntervalTick = (",
@@ -408,10 +423,12 @@ export function renderTimerScheduler(
   eventByName: Map<string, EventIR>,
   /** `persistence: mikroorm` — run the watermark + period claim on the
    *  EntityManager instead of Drizzle. */
-  usingMikro = false,
+  usingMikro: boolean,
+  /** Where the deployable keeps its system tables. */
+  tables: SystemTables,
 ): string {
   const { cron, interval } = partitionByCadence(timers);
-  const store = usingMikro ? MIKRO_TIMER_STORE : DRIZZLE_TIMER_STORE;
+  const store = usingMikro ? mikroTimerStore(tables) : drizzleTimerStore(tables);
 
   return lines(
     "// Auto-generated — durable timer scheduler (scheduling.md).",
@@ -442,7 +459,7 @@ export function renderTimerScheduler(
     "",
     ...(cron.length > 0 ? cronBlock(cron, eventByName, store) : []),
     cron.length > 0 && interval.length > 0 ? "" : false,
-    ...(interval.length > 0 ? intervalBlock(interval, eventByName, store) : []),
+    ...(interval.length > 0 ? intervalBlock(interval, eventByName, store, tables) : []),
     "",
     "  return async () => {",
     "    for (const dispose of disposers) await dispose();",

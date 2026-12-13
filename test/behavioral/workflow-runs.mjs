@@ -95,7 +95,7 @@ export async function run() {
     const q = async (sql) => (await pglite.query(sql)).rows;
     const account = async (name, bal = 0) => (await call("POST", "/api/accounts", { name, bal, last: 0 })).id;
     const read = async (id) => { const a = await call("GET", "/api/accounts/" + id); return { bal: a.bal, last: a.last }; };
-    const runsOf = async () => q("select status, direction, steps, attempts from _workflow_run order by started_at");
+    const runsOf = async () => q("select status, direction, steps, attempts from d.__workflow_run order by started_at");
     const lastRun = async () => (await runsOf()).at(-1);
     const until = async (pred, ms = 20000) => {
       const end = Date.now() + ms;

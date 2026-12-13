@@ -34,9 +34,13 @@ import { appendFileSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { systemTablesOf } from "../../src/ir/plan/system-tables.js";
 import { installGeneratedProject } from "./support/npm-install.js";
 import { freePort } from "./support/ports.js";
 import { redeliveryWitness, seedInboxForPurge } from "./support/redelivery-witness.js";
+
+/** Where the consuming node deployable keeps its system tables (its own schema). */
+const CONSUMER_TABLES = systemTablesOf({ name: "shipApi", platform: "node" });
 
 const ENABLED = process.env.LOOM_CHANNELS_E2E_KAFKA === "1";
 
@@ -245,7 +249,7 @@ describe.skipIf(!ENABLED)("kafka log semantics (M-T4.4 slice 4)", () => {
     await waitFor(ready(SALES_PORT), 120_000, "salesApi /ready");
     await waitFor(ready(REPLICA_PORTS[0]), 120_000, "shipApi replica 1 /ready");
     // The next replica's boot purges the consumer inbox (redelivery witness).
-    seedInboxForPurge("loom-channels-kf-pg");
+    seedInboxForPurge("loom-channels-kf-pg", CONSUMER_TABLES.ref("inbox"));
     boot("ship_api", REPLICA_PORTS[1], "ship_api");
     await waitFor(ready(REPLICA_PORTS[1]), 120_000, "shipApi replica 2 /ready");
   }, 900_000);
@@ -353,6 +357,7 @@ describe.skipIf(!ENABLED)("kafka log semantics (M-T4.4 slice 4)", () => {
   }, 120_000);
 
   redeliveryWitness({
+    inbox: CONSUMER_TABLES.ref("inbox"),
     broker: "kafka",
     container: () => (dlqProbe ? "loom-channels-kf-kafka" : undefined),
     address: ADDRESS,

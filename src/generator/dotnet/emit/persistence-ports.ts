@@ -1,4 +1,5 @@
 import { bodyIsolation, handlerScope, inboxClaimSql } from "../../../ir/plan/index.js";
+import { FROZEN_SYSTEM_TABLES } from "../../../ir/plan/system-tables.js";
 import type { BoundedContextIR } from "../../../ir/types/loom-ir.js";
 import { answersEntryResults } from "../../../ir/util/entry-result.js";
 import { ROLE_ROOT } from "../layout.js";
@@ -217,7 +218,7 @@ public sealed class EfReadModelStore<TRow> : IReadModelStore<TRow> where TRow : 
         try
         {
             var claimed = await _db.Database.ExecuteSqlInterpolatedAsync(
-                $"${inboxClaimSql("{consumer}", "{eventId}", false)}",
+                $"${inboxClaimSql("{consumer}", "{eventId}", false, FROZEN_SYSTEM_TABLES)}",
                 cancellationToken);
             if (claimed == 0) return;
             await fold();

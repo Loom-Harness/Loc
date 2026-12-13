@@ -16,7 +16,6 @@
 // Pure data, zero dependencies beyond the name lists.
 
 import { DEAD_LETTER, DEAD_LETTER_RESPONSE, DEAD_LETTERS } from "./builtin-type-names.js";
-import { RUNTIME_TABLES } from "./runtime-tables.js";
 
 /** A field's scalar type, as the `.ddd` type keyword. */
 export type BuiltinFieldType = "string" | "int" | "datetime" | "json";
@@ -59,8 +58,9 @@ export interface BuiltinAggregate {
   readonly response: string;
   /** Which contexts see it, for the stdlib reference. */
   readonly seenBy: string;
-  /** The runtime table its rows live in (a `RUNTIME_TABLES` value). */
-  readonly table: string;
+  /** The system table its rows live in, by role: the deployable's own
+   *  (`systemTablesOf` in `src/ir/plan/system-tables.ts`). */
+  readonly table: "outbox";
   /** The field whose column is set exactly on this aggregate's rows of
    *  `table` (a dead letter is a parked row: `dead_at` is set). */
   readonly presentWhen: string;
@@ -81,7 +81,7 @@ export const DEAD_LETTER_AGGREGATE: BuiltinAggregate = {
   repository: DEAD_LETTERS,
   response: DEAD_LETTER_RESPONSE,
   seenBy: "a context that declares a durable channel (`retention: log` or `work`)",
-  table: RUNTIME_TABLES.outbox,
+  table: "outbox",
   presentWhen: "deadAt",
   eventField: "type",
   tenantColumn: "tenant",

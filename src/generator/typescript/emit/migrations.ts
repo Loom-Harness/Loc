@@ -1,4 +1,5 @@
 import { chainHistories } from "../../../ir/plan/migration-chains.js";
+import type { SystemTables } from "../../../ir/plan/system-tables.js";
 import type { MigrationsIR } from "../../../ir/types/migrations-ir.js";
 import type { SystemIR } from "../../../ir/types/system.js";
 import { splitTransactionalSteps } from "../../../ir/util/migration-steps.js";
@@ -26,10 +27,14 @@ import { NODE_FILES, NODE_MODULES } from "../layout.js";
 // Application: the generated `index.ts` calls `migrate(...)` from
 // `db/migrate.ts` at boot, so deployments (`node dist/index.js`) self-heal
 // without a separate pre-start command.  That runner applies the chains in
-// order, each against its own ledger (`"<schema>".__drizzle_migrations`, the
-// `when` watermark — a context's in the context's schema, the deployable
-// chain's in `public`), so a context's chain and its history can move to
-// another deployable whole.  Within a chain it applies consecutive pending
+// order, each against its own ledger rows (`"<schema>".__migrations`, keyed by
+// the chain's folder, the `when` watermark read per chain — a context's in the
+// context's schema, the deployable chain's in the deployable's own schema,
+// `systemTablesOf`), so a context's chain and its history can move to another
+// deployable whole, and two deployables share a database without sharing a
+// watermark.  The rows carry their chain because one schema can hold two
+// ledgers' worth: a deployable named like a context it hosts has that
+// context's schema.  Within a chain it applies consecutive pending
 // files in one transaction exactly like
 // `drizzle-orm/node-postgres/migrator` — except a file marked
 // `-- migrate:no-transaction` (a `CREATE INDEX CONCURRENTLY` unit), which it
@@ -97,9 +102,6 @@ export function migrationUnits(generations: readonly MigrationsIR[]): MigrationU
   return units;
 }
 
-/** The ledger table every chain keeps in its history schema. */
-export const MIGRATION_LEDGER_TABLE = "__drizzle_migrations";
-
 /** The migrations folder, shipped in the image: the chain manifest and one
  *  folder per chain (`chainFolder`), each with its own `meta/_journal.json`. */
 export const MIGRATIONS_DIR = NODE_FILES.migrations;
@@ -112,12 +114,18 @@ export const MIGRATIONS_DIR = NODE_FILES.migrations;
 export function emitTypescriptMigrations(
   migrations: MigrationsIR[],
   out: Map<string, string>,
+  tables: SystemTables,
   persistence: "drizzle" | "mikroorm" = "drizzle",
   sys?: Pick<SystemIR, "subdomains" | "deployables" | "dataSources">,
 ): void {
   // The runner ships whenever the project migrates at boot — `index.ts`
   // imports it on exactly that condition.
-  out.set(NODE_FILES.migrate, persistence === "mikroorm" ? MIGRATE_MIKRO_TS : MIGRATE_TS);
+  out.set(
+    NODE_FILES.migrate,
+    persistence === "mikroorm"
+      ? renderMigrateMikroTs(tables.name.migrations)
+      : renderMigrateTs(tables.name.migrations),
+  );
   out.set(
     NODE_FILES.migrateCli,
     persistence === "mikroorm" ? MIGRATE_MIKRO_CLI_TS : MIGRATE_CLI_TS,
@@ -194,22 +202,24 @@ function renderJournal(units: readonly MigrationUnit[]): string {
 }
 
 /** `db/migrate.ts` — the boot-time runner.  Per chain it is Drizzle's own
- *  `node-postgres` migrator (the `__drizzle_migrations` ledger shape, the
+ *  `node-postgres` migrator (a hash and `created_at` per applied file, the
  *  `created_at < when` watermark) with two differences: each chain keeps its
- *  ledger in its own schema (`chains.json`), and a file whose first line is
+ *  ledger rows, keyed by the chain, in its own schema (`chains.json`), and a file whose first line is
  *  the no-transaction marker runs outside any transaction, each statement on
  *  its own, its ledger row written after its last statement.  Consecutive
  *  ordinary files of a chain still share one transaction, as Drizzle's do.  A
  *  failed non-transactional file is retried whole on the next boot; its
  *  statements are written to be re-runnable (`DROP INDEX CONCURRENTLY IF
  *  EXISTS` first). */
-const MIGRATE_TS = `// Auto-generated.  Boot-time migration runner over the chain journals.
+function renderMigrateTs(ledgerTable: string): string {
+  return `// Auto-generated.  Boot-time migration runner over the chain journals.
 //
 // ${MIGRATIONS_DIR}/${CHAIN_MANIFEST} lists the migration chains in apply order:
 // the deployable's own chain, then one chain per context.  Each chain is a
-// folder with its own meta/_journal.json and its own ledger,
-// "<schema>".${MIGRATION_LEDGER_TABLE} — a context's in the context's schema,
-// so the context's history moves with it.  Within a chain the journal applies
+// folder with its own meta/_journal.json and its own rows in the ledger
+// "<schema>".${ledgerTable}, keyed by the chain's folder — a context's in the
+// context's schema, so the context's history moves with it; the deployable's in
+// the deployable's schema.  Within a chain the journal applies
 // in order, exactly as drizzle-orm's node-postgres migrator does —
 // consecutive pending files share one transaction — except a file whose first
 // line is \`${NO_TRANSACTION_MARKER}\`.  Postgres refuses CREATE INDEX
@@ -239,21 +249,21 @@ function inTransaction(m: Migration): boolean {
 }
 
 function ledger(schema: string): SQL {
-  return sql.raw(\`"\${schema.replace(/"/g, '""')}"."${MIGRATION_LEDGER_TABLE}"\`);
+  return sql.raw(\`"\${schema.replace(/"/g, '""')}"."${ledgerTable}"\`);
 }
 
-function record(schema: string, m: Migration): SQL {
-  return sql\`insert into \${ledger(schema)} ("hash", "created_at") values (\${m.hash}, \${m.folderMillis})\`;
+function record(schema: string, chain: string, m: Migration): SQL {
+  return sql\`insert into \${ledger(schema)} ("chain", "hash", "created_at") values (\${chain}, \${m.hash}, \${m.folderMillis})\`;
 }
 
-async function migrateChain(db: NodePgDatabase<any>, folder: string, schema: string): Promise<void> {
-  const migrations = readMigrationFiles({ migrationsFolder: folder });
+async function migrateChain(db: NodePgDatabase<any>, root: string, chain: string, schema: string): Promise<void> {
+  const migrations = readMigrationFiles({ migrationsFolder: join(root, chain) });
   await db.execute(sql.raw(\`CREATE SCHEMA IF NOT EXISTS "\${schema.replace(/"/g, '""')}"\`));
   await db.execute(
-    sql\`CREATE TABLE IF NOT EXISTS \${ledger(schema)} (id SERIAL PRIMARY KEY, hash text NOT NULL, created_at bigint)\`,
+    sql\`CREATE TABLE IF NOT EXISTS \${ledger(schema)} (id SERIAL PRIMARY KEY, chain text NOT NULL, hash text NOT NULL, created_at bigint)\`,
   );
   const last = await db.execute<{ created_at: string | number | null }>(
-    sql\`select created_at from \${ledger(schema)} order by created_at desc limit 1\`,
+    sql\`select created_at from \${ledger(schema)} where chain = \${chain} order by created_at desc limit 1\`,
   );
   const watermark = last.rows[0] ? Number(last.rows[0].created_at) : undefined;
   const pending = migrations.filter((m) => watermark === undefined || watermark < m.folderMillis);
@@ -263,7 +273,7 @@ async function migrateChain(db: NodePgDatabase<any>, folder: string, schema: str
       for (const stmt of head.sql) {
         if (stmt.trim().length > 0) await db.execute(sql.raw(stmt));
       }
-      await db.execute(record(schema, head));
+      await db.execute(record(schema, chain, head));
       i++;
       continue;
     }
@@ -273,7 +283,7 @@ async function migrateChain(db: NodePgDatabase<any>, folder: string, schema: str
     await db.transaction(async (tx) => {
       for (const m of batch) {
         for (const stmt of m.sql) await tx.execute(sql.raw(stmt));
-        await tx.execute(record(schema, m));
+        await tx.execute(record(schema, chain, m));
       }
     });
     i = end;
@@ -283,10 +293,11 @@ async function migrateChain(db: NodePgDatabase<any>, folder: string, schema: str
 // Same signature as drizzle-orm's migrate(): any schema the app was built with.
 export async function migrate(db: NodePgDatabase<any>, config: { migrationsFolder: string }): Promise<void> {
   for (const chain of readChains(config.migrationsFolder)) {
-    await migrateChain(db, join(config.migrationsFolder, chain.folder), chain.schema);
+    await migrateChain(db, config.migrationsFolder, chain.folder, chain.schema);
   }
 }
 `;
+}
 
 /** `db/migrate-cli.ts` — the out-of-band entry `npm run db:migrate` runs
  *  (via `tsx`).  It opens a pool from `DATABASE_URL` and calls the same
@@ -320,16 +331,17 @@ main().catch((err: unknown) => {
 `;
 
 /** `db/migrate.ts` on `persistence: mikroorm` — the same runner as
- *  {@link MIGRATE_TS} over the same chains, journals and ledger rows (the
+ *  {@link renderMigrateTs} over the same chains, journals and ledger rows (the
  *  `sha256` of a file's text, the journal's \`when\`), executed through the
  *  MikroORM EntityManager. */
-const MIGRATE_MIKRO_TS = `// Auto-generated.  Boot-time migration runner over the chain journals.
+function renderMigrateMikroTs(ledgerTable: string): string {
+  return `// Auto-generated.  Boot-time migration runner over the chain journals.
 //
 // ${MIGRATIONS_DIR}/${CHAIN_MANIFEST} lists the migration chains in apply order:
 // the deployable's own chain, then one chain per context.  Each chain is a
-// folder with its own meta/_journal.json and its own ledger,
-// "<schema>".${MIGRATION_LEDGER_TABLE} — the ledger the Drizzle runner keeps
-// (the same hash and created_at per file), so a database either node adapter
+// folder with its own meta/_journal.json and its own rows, keyed by the
+// chain's folder, in "<schema>".${ledgerTable} — the ledger the Drizzle runner
+// keeps (the same chain, hash and created_at per file), so a database either node adapter
 // migrated is current for the other.  Within a chain, consecutive pending
 // files share one transaction, except a file whose first line is
 // \`${NO_TRANSACTION_MARKER}\`: Postgres refuses CREATE INDEX CONCURRENTLY
@@ -381,23 +393,27 @@ function quoted(schema: string): string {
 }
 
 function ledger(schema: string): string {
-  return \`\${quoted(schema)}."${MIGRATION_LEDGER_TABLE}"\`;
+  return \`\${quoted(schema)}."${ledgerTable}"\`;
+}
+
+function literal(text: string): string {
+  return \`'\${text.replace(/'/g, "''")}'\`;
 }
 
 // The hash is hex and the watermark an integer, so both inline safely.
-function record(schema: string, m: Migration): string {
-  return \`insert into \${ledger(schema)} ("hash", "created_at") values ('\${m.hash}', \${m.folderMillis})\`;
+function record(schema: string, chain: string, m: Migration): string {
+  return \`insert into \${ledger(schema)} ("chain", "hash", "created_at") values (\${literal(chain)}, '\${m.hash}', \${m.folderMillis})\`;
 }
 
-async function migrateChain(em: EntityManager, folder: string, schema: string): Promise<void> {
-  const migrations = readMigrations(folder);
+async function migrateChain(em: EntityManager, root: string, chain: string, schema: string): Promise<void> {
+  const migrations = readMigrations(join(root, chain));
   const db = em.fork();
   await db.execute(\`CREATE SCHEMA IF NOT EXISTS \${quoted(schema)}\`);
   await db.execute(
-    \`CREATE TABLE IF NOT EXISTS \${ledger(schema)} (id SERIAL PRIMARY KEY, hash text NOT NULL, created_at bigint)\`,
+    \`CREATE TABLE IF NOT EXISTS \${ledger(schema)} (id SERIAL PRIMARY KEY, chain text NOT NULL, hash text NOT NULL, created_at bigint)\`,
   );
   const last = await db.execute<{ created_at: string | number | null }[]>(
-    \`select created_at from \${ledger(schema)} order by created_at desc limit 1\`,
+    \`select created_at from \${ledger(schema)} where chain = \${literal(chain)} order by created_at desc limit 1\`,
   );
   const watermark = last[0] ? Number(last[0].created_at) : undefined;
   const pending = migrations.filter((m) => watermark === undefined || watermark < m.folderMillis);
@@ -407,7 +423,7 @@ async function migrateChain(em: EntityManager, folder: string, schema: string): 
       for (const stmt of head.sql) {
         if (stmt.trim().length > 0) await db.execute(stmt);
       }
-      await db.execute(record(schema, head));
+      await db.execute(record(schema, chain, head));
       i++;
       continue;
     }
@@ -417,7 +433,7 @@ async function migrateChain(em: EntityManager, folder: string, schema: string): 
     await db.transactional(async (tx) => {
       for (const m of batch) {
         for (const stmt of m.sql) if (stmt.trim().length > 0) await tx.execute(stmt);
-        await tx.execute(record(schema, m));
+        await tx.execute(record(schema, chain, m));
       }
     });
     i = end;
@@ -426,10 +442,11 @@ async function migrateChain(em: EntityManager, folder: string, schema: string): 
 
 export async function migrate(em: EntityManager, config: { migrationsFolder: string }): Promise<void> {
   for (const chain of readChains(config.migrationsFolder)) {
-    await migrateChain(em, join(config.migrationsFolder, chain.folder), chain.schema);
+    await migrateChain(em, config.migrationsFolder, chain.folder, chain.schema);
   }
 }
 `;
+}
 
 /** `db/migrate-cli.ts` on `persistence: mikroorm` — {@link MIGRATE_CLI_TS}'s
  *  twin over the MikroORM connection. */

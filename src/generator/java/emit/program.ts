@@ -15,6 +15,7 @@
 // `gradle wrapper` once to add one).
 // ---------------------------------------------------------------------------
 
+import { FROZEN_SYSTEM_TABLES } from "../../../ir/plan/system-tables.js";
 import { MISSING_FILE_PART_DETAIL, wireStatus } from "../../../ir/util/wire-policy.js";
 import { lines } from "../../../util/code-builder.js";
 import { lowerFirst } from "../../../util/naming.js";
@@ -550,7 +551,7 @@ export function renderTestResetController(
     `            // is excluded — losing one replays the whole chain on the next boot.`,
     `            try (var find = connection.createStatement();`,
     `                 var rows = find.executeQuery(`,
-    `                     ${JSON.stringify(resetTableDiscoverySql())})) {`,
+    `                     ${JSON.stringify(resetTableDiscoverySql(FROZEN_SYSTEM_TABLES))})) {`,
     `                while (rows.next()) {`,
     `                    targets.add(quoteIdent(rows.getString(1))`,
     `                        + "." + quoteIdent(rows.getString(2)));`,
