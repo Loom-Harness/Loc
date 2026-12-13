@@ -115,7 +115,7 @@ field, the generator emits:
   (drained into the `provenance_records` history table inside the
   save transaction).  The drain happens wherever the aggregate is
   saved: the operation route handler, and equally a **workflow**
-  handler — a provenanced write made inside a workflow step (which
+  handler — a provenanced write made inside a workflow block (which
   invokes ops inline) is captured, not dropped, and the workflow
   runs the drain inside a child frame so its rows record their
   call-structure position (see below).

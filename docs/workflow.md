@@ -649,16 +649,18 @@ the body keeps nothing of the body's own, and a client may simply retry.
 
 <!-- gate: `test/fixtures/corpus/workflow-end-commit.ddd`, `test/fixtures/corpus/workflow-end-commit-state-row.ddd` -->
 
-What the body sends is not its own write: a lone `send` and a `step` block
-commit on their own when the body reaches them, and stay committed when the
-body later fails (their `undo` runs, newest first).
+A body's `send`s into the workflow's own database join that transaction, so a
+failure anywhere in the block keeps none of them.  A `send` into another
+database of the same deployable is not part of it: it commits there on its
+own and stays committed when the block later fails.  Undoing it is an explicit
+reaction (see Sequences and compensation).
 
 The two forms differ in how the body reaches its one write:
 
 | Form | Transaction | Reads see |
 | --- | --- | --- |
 | plain `workflow W { … }` | none while the body runs; at its end one short transaction writes, in the order the body reached them, every row it changed — a parent created ahead of a loop still precedes its children — then the state row and the outbox rows, and commits | the body's own rows: a row it read before is the same copy with its changes, a row it created is found by its id, a row it deleted is absent |
-| `workflow W transactional[(level)] { … }` | one, held from the first read, at the declared level; every send and step joins it | the body's own writes |
+| `workflow W transactional[(level)] { … }` | one, held from the first read, at the declared level; every send joins it | the body's own writes |
 
 Either way the operations' events are buffered while the transaction is open
 and dispatched once it has committed, and the workflow's own non-durable `emit`s
@@ -730,74 +732,42 @@ its own transaction and is accepted everywhere.
 
 <!-- gate: `test/fixtures/corpus/workflow-reads-after-delete.ddd` -->
 
-**Frozen backends — a known difference.**  The one end commit renders on node.
-The frozen backends (.NET, Java, Python, Elixir) save at the end of each loop
-iteration and branch that changes rows, a created parent ahead of its children's
-loop, and a delete where the body reaches it, so on them a failure after such a
-write keeps it.  A `transactional` workflow keeps nothing on every backend.
-Their reads see the database, so a row the body changed and has not saved yet
-is read back unchanged.
+### Sequences and compensation
 
-<!-- gate: `test/fixtures/corpus/workflow-end-commit.ddd` -->
+A workflow is state plus entry blocks, and every block is one transaction:
+`create(cmd: X) { … }` answers the start from the request, and
+`on(e: E) by key { … }` / `on(cmd: C) by key { … }` run as durable listeners,
+one transaction each, serialized per instance.  A block may update state,
+`send` and `emit`.  There are no steps, no `undo` and no runs: the start
+answers `create`'s result (200, or 201 where the api says so), with no `202`
+and no `Location`, and a client follows progress by reading the instance's
+state fields.
 
-### Runs
-
-A workflow's command `create` whose steps commit one by one keeps a **run**.
-That is any body without `transactional` holding a `step` block or a lone
-command `send`.  The run is one `__workflow_run` row, in the deployable's
-database.  The first step that commits writes it, inside that step's own
-transaction.  Every later step, and every undo, moves it by compare-and-set
-in its own transaction.  The row therefore says exactly which steps committed,
-and the values each one's undo reads from before it.  The run ends `done`
-with the body's own end write, or `failed` once its undos ran.
-
-When a process dies mid-run, its lease expires and a sweep on any instance
-claims the run.  A crashed `create` is undone: its undos run newest first,
-each in one transaction with its step's removal.  A second crash therefore
-resumes at the next undo, and none runs twice.  A request whose run the sweep
-took over commits no further step.  An undo that keeps failing is retried on
-the outbox relay's policy, then parks the run as `failed-to-undo`, and the
-older undos wait.  Inside the request, an undo that fails stops the rest and
-hands the run to the sweep.
+A process of several stages is a chain of reactions.  Each block emits the
+event the next block reacts to; work in another deployable is an `emit` the
+other side reacts to; an outside API call sits inside a reaction, which is
+retried with backoff and then dead-lettered; and waiting for a webhook or an
+approval is an `on(e) by key` reaction that updates state.  Undoing earlier
+work after a later failure is an explicit reaction to the failure event, so
+nothing is undone automatically:
 
 ```ddd
 workflow Pay {
-  create(acct: Account id, other: Account id) {
-    step first { send Credit { acct: acct, n: 1 } } undo { send Debit { acct: acct, n: 1 } }
-    step second { send Credit { acct: acct, n: 10 } } undo { send Debit { acct: acct, n: 10 } }
-    step third { send Credit { acct: other, n: 100 } } final
+  acct: Account id
+  other: Account id
+  create(cmd: StartPay) {
+    acct := cmd.acct
+    other := cmd.other
+    send Credit { acct: cmd.acct, n: 1 }
+    emit PayCredited { acct: cmd.acct }
   }
+  on(e: PayCredited) by e.acct { send Credit { acct: other, n: 100 } }
+  on(e: PayFailed) by e.acct { send Debit { acct: acct, n: 1 } }
 }
 ```
 
-```ts
-// node — host/workflows.ts (`workflowRun`): each step records itself on the run
-const __stepRun1 = await db.transaction(async (__stepTx1) => {
-  await dispatchCredit(__stepTx1, __stepEvents1, { acct: acct, n: 1 });
-  return await advanceRun(__stepTx1, __run, { step: "first", undo: { acct } });
-});
-settleRun(__run, __stepRun1);
-// …
-// the undo is a module function the request and the sweep both run
-async function undoPayFirst(db, events, run, inputs: { acct: Ids.AccountId }) { … retreatRun(tx, run, "first") … }
-// host/boot.ts
-const stopRunSweep = startRunSweep(db, events);
-```
-
-A run records what its steps committed, so the body's state and the
-aggregates it changes itself change before its first step or inside a step.
-A change between steps is refused (`loom.workflow-change-between-steps`).
-
-The node behavioural leg proves each of these on the generated code, with a
-request that dies mid-run and a sweep that takes it over
-(`test/behavioral/workflow-runs.mjs`).
-
-<!-- gate: `test/ir/plan/workflow-run.test.ts` -->
-
-**Frozen backends and `persistence: mikroorm`: a known difference.**  The run
-renders on node with drizzle.  The frozen backends and node's mikroorm
-adapter undo in the request only, so on them a process that dies after a
-committed step keeps that step's writes.
+Steps belong to a later language version; the grammar refuses `step`,
+`undo` and `final` and points at this pattern.
 
 ### Command handlers
 
@@ -843,12 +813,11 @@ workflow transferCredit(...) transactional(serializable) { ... }
 
 The level is the level of **every** transaction the workflow opens: its
 command `create`s, its reactions (`on(e: …)` reactors and event-started
-`create`s) and the steps that join them.  Without a level of its own, a
+`create`s).  Without a level of its own, a
 `transactional` workflow takes its state dataSource's `isolationLevel:`; a
 workflow without `transactional` pins none, and its reactions run at the
-connection default.  The plan's `bodyIsolation` states the level of each body
-and `stepTransaction` the transaction each step uses, so no backend decides
-either.
+connection default.  The plan's `bodyIsolation` states the level of each body, so no backend
+decides it.
 
 Generators emit explicit settings only when the keyword is
 supplied:

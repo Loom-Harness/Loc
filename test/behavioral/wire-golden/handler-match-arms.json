@@ -1,0 +1,153 @@
+{
+  "case": "handler-match-arms",
+  "oracle": "node",
+  "entries": [
+    {
+      "seq": 0,
+      "method": "POST",
+      "path": "/api/check/A",
+      "status": 200,
+      "body": {
+        "type": "int",
+        "value": 2
+      }
+    },
+    {
+      "seq": 1,
+      "method": "POST",
+      "path": "/api/check/A",
+      "status": 409,
+      "body": {
+        "code": "Stock.OutOfStock.message",
+        "detail": "Out Of Stock",
+        "instance": "/api/check/A",
+        "params": {
+          "code": "A"
+        },
+        "status": 409,
+        "title": "Out Of Stock",
+        "type": "/errors/out-of-stock"
+      }
+    },
+    {
+      "seq": 2,
+      "method": "GET",
+      "path": "/api/probe/A/{id}",
+      "status": 200,
+      "body": {
+        "code": "A",
+        "left": 3,
+        "type": "Reserved"
+      }
+    },
+    {
+      "seq": 3,
+      "method": "GET",
+      "path": "/api/probe/A/{id}",
+      "status": 200,
+      "body": {
+        "code": "A",
+        "left": 1,
+        "type": "Reserved"
+      }
+    },
+    {
+      "seq": 4,
+      "method": "GET",
+      "path": "/api/probe/A/{id}",
+      "status": 409,
+      "body": {
+        "code": "Stock.OutOfStock.message",
+        "detail": "Out Of Stock",
+        "instance": "/api/probe/A/{id}",
+        "params": {
+          "code": "A"
+        },
+        "status": 409,
+        "title": "Out Of Stock",
+        "type": "/errors/out-of-stock"
+      }
+    },
+    {
+      "seq": 5,
+      "method": "POST",
+      "path": "/api/items",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 6,
+      "method": "GET",
+      "path": "/api/items/{id}",
+      "status": 200,
+      "body": {
+        "code": "A",
+        "id": "<volatile:key>",
+        "rowVersion": 1
+      }
+    },
+    {
+      "seq": 7,
+      "method": "GET",
+      "path": "/api/items",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "code": "A",
+            "id": "<volatile:key>",
+            "rowVersion": 1
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 1,
+        "totalPages": 1
+      }
+    },
+    {
+      "seq": 8,
+      "method": "PATCH",
+      "path": "/api/items",
+      "status": 405,
+      "body": {
+        "code": "problem.method-not-allowed",
+        "detail": "method PATCH is not supported for /api/items",
+        "instance": "/api/items",
+        "status": 405,
+        "title": "Method Not Allowed",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 9,
+      "method": "GET",
+      "path": "/__loom_no_such_path",
+      "status": 404,
+      "body": {
+        "code": "problem.no-route",
+        "detail": "no route for GET /__loom_no_such_path",
+        "instance": "/__loom_no_such_path",
+        "status": 404,
+        "title": "Not Found",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 10,
+      "method": "POST",
+      "path": "/api/items",
+      "status": 400,
+      "body": {
+        "code": "problem.malformed-body",
+        "detail": "Malformed JSON in request body",
+        "instance": "/api/items",
+        "status": 400,
+        "title": "Bad Request",
+        "type": "about:blank"
+      }
+    }
+  ]
+}
