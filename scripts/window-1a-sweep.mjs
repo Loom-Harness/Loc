@@ -256,7 +256,7 @@ function headerPass(ast, text, edits, stats) {
 }
 
 /** macro-names: renames outside a `with` clause (the header pass renames inside). */
-function macroNamesPass(ast, text, edits, stats) {
+function macroNamesPass(ast, _text, edits, stats) {
   if (ROWS.has("header")) return; // header rewrites each call's name itself
   walk(ast, (n) => {
     if (n.$type !== "MacroCall" || !MACRO_RENAMES[n.name]) return;
@@ -272,7 +272,7 @@ function macroNamesPass(ast, text, edits, stats) {
 }
 
 function keywordPass(type, word, replacement, pass) {
-  return (ast, text, edits) => {
+  return (ast, _text, edits) => {
     walk(ast, (n) => {
       if (n.$type !== type) return;
       for (const k of kw(n, word)) edits.push({ ...span(k), text: replacement, pass });
@@ -296,7 +296,7 @@ function wherePass(ast, text, edits) {
   });
 }
 
-function backfillPass(ast, text, edits) {
+function backfillPass(ast, _text, edits) {
   walk(ast, (n) => {
     if (n.$type !== "ColumnStep" || n.value === undefined) return;
     for (const k of kw(n, "=")) edits.push({ ...span(k), text: ":=", pass: "backfill" });
