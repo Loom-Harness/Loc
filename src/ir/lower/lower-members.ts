@@ -55,11 +55,11 @@ import type {
 } from "../types/loom-ir.js";
 import { mutatedParamNames, type SaveResolver } from "../util/domain-service-tier.js";
 import { isGuardedCall } from "../util/effects.js";
-import { normalizeEarlyReturns } from "../util/if-normal-form.js";
+import { blockAlwaysReturns, normalizeEarlyReturns } from "../util/if-normal-form.js";
 import { walkWorkflowStmtChildren } from "../util/walk.js";
 import { lowerCallableParams } from "./callable-params.js";
 import { lowerExpr, lowerExprInContext, retargetEnumValue } from "./lower-expr.js";
-import { lowerStatement } from "./lower-stmt.js";
+import { lowerStatement, returnVariantOf } from "./lower-stmt.js";
 import { cstText, type Env, inPart, lowerType, withLocal } from "./lower-types.js";
 import { originFor } from "./origin.js";
 import { lowerRuleMessage } from "./rule-message.js";
@@ -313,6 +313,7 @@ export function lowerOperation(op: Operation, outer: Env): OperationIR {
       extern: !!op.extern,
       audited: !!op.audited,
       returnType: op.returnType ? lowerType(op.returnType, env) : undefined,
+      host: op.$container.name,
     },
     outer,
   );
@@ -410,6 +411,29 @@ interface ActionSpec {
   audited: boolean;
   /** Declared `or`-union return type (exception-less.md, spike). */
   returnType?: TypeIR;
+  /** The aggregate or part an operation belongs to: a declared result naming
+   *  it is satisfied by falling off the end of the body, which answers `this`. */
+  host?: string;
+}
+
+/** The `return this` an operation answers when its body can end without a
+ *  `return` and its declared result names its own aggregate (or part): the
+ *  success variant.  Absent when the result does not name the host, or every
+ *  path already returns.  Written once here, so every backend renders an
+ *  explicit tail return instead of each deciding what falling through means. */
+function fallThroughReturn(spec: ActionSpec, stmts: readonly StmtIR[]): StmtIR | undefined {
+  const rt = spec.returnType;
+  if (!rt || !spec.host || blockAlwaysReturns(stmts)) return undefined;
+  const variants = rt.kind === "union" ? rt.variants : [rt];
+  const host = variants.find(
+    (v) =>
+      v.kind === "entity" &&
+      v.name === spec.host &&
+      (v.declKind === "aggregate" || v.declKind === "part"),
+  );
+  if (!host) return undefined;
+  const tag = rt.kind === "union" ? returnVariantOf(host, rt.variants) : undefined;
+  return { kind: "return", value: { kind: "this" }, ...tag };
 }
 
 function lowerActionBody(spec: ActionSpec, env: Env): OperationIR {
@@ -431,6 +455,8 @@ function lowerActionBody(spec: ActionSpec, env: Env): OperationIR {
     stmts.push(result.stmt);
     inner = result.envAfter;
   }
+  const tail = fallThroughReturn(spec, stmts);
+  if (tail) stmts.push(tail);
   return {
     name: spec.name,
     kind: spec.kind,

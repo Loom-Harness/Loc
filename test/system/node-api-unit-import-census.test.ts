@@ -42,14 +42,15 @@ const FORBIDDEN_HOST_FILE = new Set(["schema", "entities", "repository-ports", "
  *  `repository` and `host-schema` rose by one for the `webhook-binding` corpus
  *  fixture's derived `Delivery` routes (a reviewed raise; they fall with the
  *  rest when derived routes stop running against the aggregate class).  The
- *  `aggregate`, `repository` and `host-schema` ceilings rose by one more for the `handler-payload-array-param`
- *  fixture's derived `Note` routes (a reviewed raise, same cause). */
+ *  `document-update-stamp` fixture's derived `Page` routes raised `aggregate` and `repository`
+ *  by one more (a reviewed raise, same cause); the `handler-payload-array-param`
+ *  fixture's derived `Note` routes raised `aggregate`, `repository` and `host-schema` by one each. */
 const PINS = {
   deferred:
     "derived routes still run their bodies inline against the aggregate class and its repository",
   reviewUntil: "2027-04-30",
   blockedBy: "#5377",
-  max: { aggregate: 483, repository: 591, "host-schema": 110, "handler-impl": 5 } as Readonly<
+  max: { aggregate: 484, repository: 592, "host-schema": 110, "handler-impl": 5 } as Readonly<
     Record<string, number>
   >,
 };

@@ -1,0 +1,41 @@
+// A `shape: document` aggregate applies its `stamp onUpdate` on every update,
+// as a relational one does: the whole blob is rewritten with the update stamps
+// laid over it, and a field only an `onCreate` stamp writes keeps its stored
+// value.
+system DocumentUpdateStamp {
+  subdomain D {
+    context Cms {
+      aggregate Page shape: document, with crudish {
+        title: string
+        edits: int = 0
+        origin: string = "none"
+        stamp onCreate { origin := "creator" }
+        stamp onUpdate { edits := edits + 1 }
+      }
+      repository Pages for Page { }
+    }
+  }
+  api A from D
+  storage primary { type: postgres }
+  resource st { for: Cms, kind: state, use: primary }
+  deployable d {
+    platform: __PLATFORM__
+    contexts: [Cms]
+    dataSources: [st]
+    serves: A
+    port: 4000
+  }
+
+  test e2e "an update of a document aggregate runs its onUpdate stamp" against d {
+    let p = api.pages.create({ title: "a" })
+    expect(api.pages.getById(p).edits).toBe(0)
+    expect(api.pages.getById(p).origin).toBe("creator")
+    api.pages.update(p, { title: "b" })
+    expect(api.pages.getById(p).edits).toBe(1)
+    api.pages.update(p, { title: "c" })
+    expect(api.pages.getById(p).edits).toBe(2)
+    expect(api.pages.getById(p).origin).toBe("creator")
+    expect(api.pages.all().length).toBe(1)
+    api.pages.destroy(p)
+  }
+}

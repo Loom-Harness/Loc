@@ -174,6 +174,22 @@ export function stampUpdateCall(agg: EnrichedAggregateIR, row: string): string {
   return `${stampUpdateFn(agg)}(${row}${instanceArg(agg, "update")})`;
 }
 
+/** The whole-blob write of a document aggregate's UPDATE: the `data` payload
+ *  with the `onUpdate` stamps laid over it.  `stampUpdate` drops the
+ *  create-only fields from its result, so spreading it over `data` leaves them
+ *  on their stored values; an aggregate with no update stamp writes `data`
+ *  unchanged (`data` bare, the property shorthand). */
+export function stampDocumentUpdateData(agg: EnrichedAggregateIR, row: string): string {
+  return updateStampEntries(agg).length > 0
+    ? `{ ...${row}, ...${stampUpdateCall(agg, row)} }`
+    : row;
+}
+
+/** True when a document aggregate's update path stamps (`onUpdate` assignments). */
+export function documentUpdateStamps(agg: EnrichedAggregateIR): boolean {
+  return updateStampEntries(agg).length > 0;
+}
+
 /** The repository's import of `agg`'s stamp helpers, relative to
  *  `db/repositories/`.  `update: false` for a save path that only inserts. */
 export function stampImportLine(agg: EnrichedAggregateIR, opts: { update: boolean }): string {

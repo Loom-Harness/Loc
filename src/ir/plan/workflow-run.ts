@@ -57,7 +57,6 @@
 // which values an undo saves or how a run is claimed
 // (`test/system/workflow-plan-census.test.ts`, rule `run`).
 
-import { RUNTIME_TABLES } from "../../util/runtime-tables.js";
 import type {
   BoundedContextIR,
   EnrichedBoundedContextIR,
@@ -69,6 +68,7 @@ import type {
 import { walkWorkflowStmtExprsDeep, walkWorkflowStmtsDeep } from "../util/walk.js";
 import { commandWorkflowsOf } from "../util/workflow-command-route.js";
 import { type ApiCallStep, apiCallStepOf, apiCallSteps } from "./effect-key.js";
+import type { SystemTables } from "./system-tables.js";
 import { nestedSaveScopes } from "./workflow-saves.js";
 import { isStatelessWorkflow } from "./workflow-stateless.js";
 import { type SendIR, type StepBlockIR, workflowSteps } from "./workflow-steps.js";
@@ -266,7 +266,6 @@ export const RUN_COLUMNS: readonly RunColumn[] = [
 
 /** The partial index the sweep reads: only runs still in flight. */
 export const RUN_LEASE_INDEX = {
-  name: `${RUNTIME_TABLES.workflowRun}_lease_idx`,
   columns: ["lease_until"],
   predicate: `status in ('${RUN_STATUS.running}', '${RUN_STATUS.undoing}')`,
 } as const;
@@ -276,8 +275,8 @@ export const RUN_LEASE_INDEX = {
  *  rendering backend), its attempt counted.  A command `create`'s run turns
  *  backward to be undone; a reaction's keeps going forward (`runOnCrash`).
  *  Returns the claimed row, or none. */
-export function runClaimSql(owner: string, leaseMs: string): string {
-  const t = RUNTIME_TABLES.workflowRun;
+export function runClaimSql(owner: string, leaseMs: string, tables: SystemTables): string {
+  const t = tables.ref("workflowRun");
   const undone = `handler = '${CREATE_HANDLER}'`;
   return [
     `update ${t} set lease_owner = ${owner}, lease_until = now() + (${leaseMs} * interval '1 millisecond'),`,

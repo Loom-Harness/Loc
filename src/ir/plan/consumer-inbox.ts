@@ -22,7 +22,6 @@
 // `inboxPurgeSql`; none decides the gate, the key or the table itself
 // (D-CONSUMER-INBOX).
 
-import { RUNTIME_TABLES } from "../../util/runtime-tables.js";
 import type {
   BoundedContextIR,
   EventSubscriptionIR,
@@ -31,9 +30,7 @@ import type {
 } from "../types/loom-ir.js";
 import type { ChannelPlan } from "./channel-plan.js";
 import { foldsDedupe } from "./projection-fold.js";
-
-/** The inbox table every consumer claims in. */
-export const INBOX_TABLE = RUNTIME_TABLES.inbox;
+import type { SystemTables } from "./system-tables.js";
 
 /** The claim: inserts `(consumer, event_id)` and affects no row when the
  *  event was already claimed.  `consumer` / `eventId` are the backend's
@@ -41,15 +38,20 @@ export const INBOX_TABLE = RUNTIME_TABLES.inbox;
  *  needs no column default (MikroORM owns its schema and declares none).
  *  `returning` adds `returning event_id` for drivers that report the claim
  *  through a result set rather than an affected-row count. */
-export function inboxClaimSql(consumer: string, eventId: string, returning: boolean): string {
-  return `insert into ${INBOX_TABLE} (consumer, event_id, received_at) values (${consumer}, ${eventId}, now()) on conflict do nothing${returning ? " returning event_id" : ""}`;
+export function inboxClaimSql(
+  consumer: string,
+  eventId: string,
+  returning: boolean,
+  tables: SystemTables,
+): string {
+  return `insert into ${tables.ref("inbox")} (consumer, event_id, received_at) values (${consumer}, ${eventId}, now()) on conflict do nothing${returning ? " returning event_id" : ""}`;
 }
 
 /** The retention purge: deletes claims received before `cutoff` (the
  *  backend's placeholder or literal).  It runs on the outbox retention window,
  *  so a claim outlives every redelivery of its event. */
-export function inboxPurgeSql(cutoff: string): string {
-  return `delete from ${INBOX_TABLE} where received_at < ${cutoff}`;
+export function inboxPurgeSql(cutoff: string, tables: SystemTables): string {
+  return `delete from ${tables.ref("inbox")} where received_at < ${cutoff}`;
 }
 
 /** The closed set of in-process consumers of a delivered event. */

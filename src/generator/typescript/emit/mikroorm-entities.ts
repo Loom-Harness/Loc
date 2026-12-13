@@ -15,12 +15,8 @@ import {
   partTableName,
   projectionTableName,
 } from "../../../ir/enrich/storage-names.js";
-import {
-  eventLogTable,
-  eventSourcedWorkflows,
-  hasStateRow,
-  INBOX_TABLE,
-} from "../../../ir/plan/index.js";
+import { eventLogTable, eventSourcedWorkflows, hasStateRow } from "../../../ir/plan/index.js";
+import type { SystemTables } from "../../../ir/plan/system-tables.js";
 import { absenceProbe, voLeaves } from "../../../ir/plan/value-object-columns.js";
 import type {
   AssociationIR,
@@ -49,8 +45,6 @@ import { isValueCollectionType, valueCollectionsFor } from "../../../ir/util/val
 import { lines } from "../../../util/code-builder.js";
 import { snake, upperFirst, workflowStateTableName } from "../../../util/naming.js";
 import { ROW_VERSION_FIELD } from "../../../util/row-version.js";
-import { RUNTIME_TABLES } from "../../../util/runtime-tables.js";
-import { TIMER_CLAIM_TABLE } from "../../../util/timer.js";
 import { type MikroScalar, mikroScalar } from "../codec-spelling.js";
 import { joinColumnName, joinTableConstName } from "../emit.js";
 import { authModule, NODE_MODULES } from "../layout.js";
@@ -725,8 +719,8 @@ export const MIKRO_TIMER_RUNS_ROW_CLASS = "LoomTimerRunsRow";
  *  table itself with `CREATE TABLE IF NOT EXISTS` (self-owned infrastructure,
  *  outside the domain MigrationsIR); the entity maps it. */
 
-function timerRunsRowEntity(): { block: string; schemaName: string } {
-  return renderRecordRowEntity(MIKRO_TIMER_RUNS_ROW_CLASS, RUNTIME_TABLES.timerRuns, [
+function timerRunsRowEntity(tables: SystemTables): { block: string; schemaName: string } {
+  return renderRecordRowEntity(MIKRO_TIMER_RUNS_ROW_CLASS, tables.name.timerRuns, [
     TEXT("timer", { primary: true }),
     TIMESTAMPTZ("lastFiredAt"),
   ]);
@@ -740,8 +734,8 @@ export const MIKRO_TIMER_CLAIM_ROW_CLASS = "LoomTimerClaimRow";
  *  The table comes from the shared migration chain; the scheduler only ever
  *  writes it with the raw claim upsert. */
 
-function timerClaimRowEntity(): { block: string; schemaName: string } {
-  return renderRecordRowEntity(MIKRO_TIMER_CLAIM_ROW_CLASS, TIMER_CLAIM_TABLE, [
+function timerClaimRowEntity(tables: SystemTables): { block: string; schemaName: string } {
+  return renderRecordRowEntity(MIKRO_TIMER_CLAIM_ROW_CLASS, tables.name.timer, [
     TEXT("timer", { primary: true }),
     { prop: "lastPeriod", mikroType: "bigint", tsType: "string", nullable: false, primary: false },
     TIMESTAMPTZ("firedAt"),
@@ -762,8 +756,8 @@ function timerClaimRowEntity(): { block: string; schemaName: string } {
  *  `dispatchedAt` and `deadAt` both NULL mark the pending rows the relay drains,
  *  exactly as on drizzle. */
 
-function outboxRowEntity(): { block: string; schemaName: string } {
-  return renderRecordRowEntity(MIKRO_OUTBOX_ROW_CLASS, RUNTIME_TABLES.outbox, [
+function outboxRowEntity(tables: SystemTables): { block: string; schemaName: string } {
+  return renderRecordRowEntity(MIKRO_OUTBOX_ROW_CLASS, tables.name.outbox, [
     TEXT("id", { primary: true }),
     TIMESTAMPTZ("occurredAt"),
     TEXT("type"),
@@ -778,8 +772,8 @@ function outboxRowEntity(): { block: string; schemaName: string } {
  *  consumer applied.  The table comes from the shared migration chain; the
  *  consumers only write it with the raw claim insert. */
 
-function inboxRowEntity(): { block: string; schemaName: string } {
-  return renderRecordRowEntity("ConsumerInboxRow", INBOX_TABLE, [
+function inboxRowEntity(tables: SystemTables): { block: string; schemaName: string } {
+  return renderRecordRowEntity("ConsumerInboxRow", tables.name.inbox, [
     TEXT("consumer", { primary: true }),
     TEXT("eventId", { primary: true }),
     TIMESTAMPTZ("receivedAt"),
@@ -943,6 +937,8 @@ export function renderMikroEntities(
   shapeOf: (agg: EnrichedAggregateIR) => "relational" | "embedded" | "document" = (a) =>
     (a.savingShape as "relational" | "embedded" | "document" | undefined) ?? "relational",
   opts: {
+    /** Where the deployable keeps its system tables. */
+    systemTables: SystemTables;
     /** The aggregates whose audit rows this deployable writes, each against
      *  its context's schema (`historyTargets`): one row entity per schema,
      *  plus the `auditRecordRowOf` lookup the writers go through. */
@@ -962,7 +958,7 @@ export function renderMikroEntities(
      *  `<Ctx>EventRow` must still be named after its stream's owner — the name
      *  the event-sourced repository and workflow fold helpers import. */
     resolveStreamContext?: (streamName: string) => string | undefined;
-  } = {},
+  },
 ): string {
   const blocks: string[] = [];
   const schemaNames: string[] = [];
@@ -1254,24 +1250,24 @@ export function renderMikroEntities(
   // only when a context carries a durable channel, so a project with no
   // at-least-once delivery contract pays nothing.
   if (opts.outbox) {
-    const { block, schemaName } = outboxRowEntity();
+    const { block, schemaName } = outboxRowEntity(opts.systemTables);
     schemaNames.push(schemaName);
     blocks.push(block);
   }
   // Timer-scheduler watermark Row — only for a deployable that OWNS a timer
   // (the same condition that emits `scheduler.ts`).
   if (opts.timerRuns) {
-    const { block, schemaName } = timerRunsRowEntity();
+    const { block, schemaName } = timerRunsRowEntity(opts.systemTables);
     schemaNames.push(schemaName);
     blocks.push(block);
   }
   if (opts.timerClaim) {
-    const { block, schemaName } = timerClaimRowEntity();
+    const { block, schemaName } = timerClaimRowEntity(opts.systemTables);
     schemaNames.push(schemaName);
     blocks.push(block);
   }
   if (opts.inbox) {
-    const { block, schemaName } = inboxRowEntity();
+    const { block, schemaName } = inboxRowEntity(opts.systemTables);
     schemaNames.push(schemaName);
     blocks.push(block);
   }

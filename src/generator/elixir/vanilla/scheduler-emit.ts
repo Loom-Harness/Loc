@@ -34,6 +34,7 @@
 // pulls neither Oban nor the timer migration — it rides the in-process path.
 // ---------------------------------------------------------------------------
 
+import { FROZEN_SYSTEM_TABLES } from "../../../ir/plan/system-tables.js";
 import type {
   ChannelIR,
   DeployableIR,
@@ -159,7 +160,7 @@ defmodule ${mod} do
   @timer_name ${elixirString(ts.name)}
   # Claims the current period (database clock): an upsert that affects the row
   # only for the first poll in the period, on any replica.
-  @claim_sql ${elixirString(timerClaimSql(ts.name, everyMs))}
+  @claim_sql ${elixirString(timerClaimSql(ts.name, everyMs, FROZEN_SYSTEM_TABLES))}
 
   def start_link(opts), do: GenServer.start_link(__MODULE__, opts, name: __MODULE__)
 
