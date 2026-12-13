@@ -36,22 +36,29 @@
     {
       "seq": 4,
       "method": "GET",
-      "path": "/api/note-keys?prefix=note-",
+      "path": "/api/note-keys?prefix=notes/",
       "status": 200,
       "body": [
-        "note-a",
-        "note-b"
+        "notes/a",
+        "notes/b"
       ]
     },
     {
       "seq": 5,
       "method": "GET",
-      "path": "/api/note-keys?prefix=other-",
+      "path": "/api/note-keys?prefix=notes_",
       "status": 200,
       "body": []
     },
     {
       "seq": 6,
+      "method": "GET",
+      "path": "/api/note-keys?prefix=other/",
+      "status": 200,
+      "body": []
+    },
+    {
+      "seq": 7,
       "method": "POST",
       "path": "/api/notes",
       "status": 201,
@@ -60,14 +67,14 @@
       }
     },
     {
-      "seq": 7,
+      "seq": 8,
       "method": "POST",
       "path": "/api/notes/{id}/update",
       "status": 204,
       "body": ""
     },
     {
-      "seq": 8,
+      "seq": 9,
       "method": "GET",
       "path": "/api/notes/{id}",
       "status": 200,
@@ -78,7 +85,7 @@
       }
     },
     {
-      "seq": 9,
+      "seq": 10,
       "method": "GET",
       "path": "/api/notes",
       "status": 200,
@@ -97,14 +104,14 @@
       }
     },
     {
-      "seq": 10,
+      "seq": 11,
       "method": "DELETE",
       "path": "/api/notes/{id}",
       "status": 204,
       "body": ""
     },
     {
-      "seq": 11,
+      "seq": 12,
       "method": "PATCH",
       "path": "/api/note-keys",
       "status": 405,
@@ -118,7 +125,7 @@
       }
     },
     {
-      "seq": 12,
+      "seq": 13,
       "method": "GET",
       "path": "/__loom_no_such_path",
       "status": 404,
@@ -132,7 +139,7 @@
       }
     },
     {
-      "seq": 13,
+      "seq": 14,
       "method": "GET",
       "path": "/api/auth/me",
       "status": 200,
@@ -142,7 +149,7 @@
       }
     },
     {
-      "seq": 14,
+      "seq": 15,
       "method": "POST",
       "path": "/api/notes/{id}/update",
       "status": 404,
@@ -159,7 +166,7 @@
       }
     },
     {
-      "seq": 15,
+      "seq": 16,
       "method": "POST",
       "path": "/api/notes",
       "status": 201,
@@ -168,7 +175,7 @@
       }
     },
     {
-      "seq": 16,
+      "seq": 17,
       "method": "GET",
       "path": "/api/jobs/stats",
       "status": 403,
@@ -182,7 +189,7 @@
       }
     },
     {
-      "seq": 17,
+      "seq": 18,
       "method": "GET",
       "path": "/api/jobs/stats",
       "status": 200,
@@ -192,7 +199,7 @@
       }
     },
     {
-      "seq": 18,
+      "seq": 19,
       "method": "GET",
       "path": "/api/jobs/backlog",
       "status": 403,
@@ -206,30 +213,30 @@
       }
     },
     {
-      "seq": 19,
+      "seq": 20,
       "method": "GET",
       "path": "/api/jobs/backlog",
       "status": 200,
       "body": 2
     },
     {
-      "seq": 20,
+      "seq": 21,
       "method": "GET",
-      "path": "/api/note-keys?prefix=note-",
+      "path": "/api/note-keys?prefix=notes/",
       "status": 200,
       "body": [
-        "note-a",
-        "note-b"
+        "notes/a",
+        "notes/b"
       ]
     },
     {
-      "seq": 21,
+      "seq": 22,
       "method": "GET",
-      "path": "/api/note-keys?prefix=note-",
+      "path": "/api/note-keys?prefix=notes/",
       "status": 200,
       "body": [
-        "note-a",
-        "note-b"
+        "notes/a",
+        "notes/b"
       ]
     }
   ],
@@ -245,12 +252,12 @@
     "files": [
       {
         "resource": "files",
-        "key": "note-a",
+        "key": "notes%2Fa",
         "size": 3
       },
       {
         "resource": "files",
-        "key": "note-b",
+        "key": "notes%2Fb",
         "size": 3
       }
     ]

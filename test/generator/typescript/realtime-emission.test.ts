@@ -12,7 +12,11 @@
 // gate: clients refetch through the API rather than trust payloads.
 
 import { describe, expect, it } from "vitest";
-import { generateBackendFromFile, generateSystemFiles } from "../../_helpers/generate.js";
+import {
+  generateBackendFromFile,
+  generateBackendFromSource,
+  generateSystemFiles,
+} from "../../_helpers/generate.js";
 
 async function generate(file: string): Promise<Map<string, string>> {
   return generateBackendFromFile(file, "node");
@@ -319,5 +323,38 @@ describe("realtime live-event handlers — React (`on <channel>.<Event>`)", () =
     expect(rh).toContain("const qc = useQueryClient();");
     expect(rh).toContain('case "OrderPlaced":');
     expect(rh).toContain('qc.invalidateQueries({ queryKey: ["orders"] });');
+  });
+});
+
+// String tier (no booted SSE leg observes the frame): a tagged or masked event
+// field must not be written to a browser connection; absence of the field in
+// the frame is the claim.
+describe("realtime SSE wire — redacted event fields", () => {
+  const source = `
+system Clin {
+  user { id: string  role: string }
+  subdomain Care {
+  sensitivity { phi }
+  context Clinic {
+  aggregate Visit {
+    notes: string
+    operation note(text: string) { notes := text  emit VisitNoted { visit: id, notes: text, ref: text } }
+  }
+  repository Visits for Visit { }
+  event VisitNoted { visit: Visit id  notes: string sensitive(phi)  ref: string mask unless currentUser.role == "doctor" }
+  channel Live { carries: VisitNoted  delivery: broadcast  retention: ephemeral }
+  }
+  }
+  storage primary { type: postgres }
+  resource state { for: Clinic, kind: state, use: primary }
+  deployable d { platform: node  contexts: [Clinic]  dataSources: [state]  port: 4000  auth: required }
+}`;
+
+  it("drops sensitive and masked fields from every frame", async () => {
+    const files = await generateBackendFromSource(source, "node");
+    const rt = files.get("host/realtime.ts") ?? "";
+    expect(rt).toContain('VisitNoted: ["notes","ref"],');
+    expect(rt).toContain("data: realtimeWire(event)");
+    expect(rt).not.toContain("data: JSON.stringify(event)");
   });
 });

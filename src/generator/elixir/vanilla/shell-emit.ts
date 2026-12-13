@@ -11,6 +11,7 @@
 // Hono, .NET, Java, and Python backends.
 // ---------------------------------------------------------------------------
 
+import { FROZEN_SYSTEM_TABLES } from "../../../ir/plan/system-tables.js";
 import {
   type BoundedContextIR,
   DEFAULT_SOURCE_LOCALE,
@@ -1680,7 +1681,7 @@ defmodule ${webPlatformModule(`${appModule}Web`, "TestResetController")} do
     # projections, the seed marker).  Every backend's migration ledger is
     # excluded — losing one replays the whole chain on the next boot.
     %{rows: rows} =
-      Ecto.Adapters.SQL.query!(${appModule}.Repo, ${JSON.stringify(resetTableDiscoverySql())}, [])
+      Ecto.Adapters.SQL.query!(${appModule}.Repo, ${JSON.stringify(resetTableDiscoverySql(FROZEN_SYSTEM_TABLES))}, [])
 
     targets = Enum.map(rows, fn [schema, table] -> ~s("#{schema}"."#{table}") end)
 

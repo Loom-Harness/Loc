@@ -43,6 +43,53 @@
     {
       "seq": 3,
       "method": "POST",
+      "path": "/api/accounts/{id}/touch",
+      "status": 200,
+      "body": {
+        "balance": 93,
+        "id": "<volatile:key>",
+        "owner": "ann",
+        "ownerName": "Ann Lee",
+        "rowVersion": 4,
+        "unitPrice": "12.5000"
+      }
+    },
+    {
+      "seq": 4,
+      "method": "POST",
+      "path": "/api/accounts/{id}/spend",
+      "status": 200,
+      "body": {
+        "balance": 90,
+        "id": "<volatile:key>",
+        "owner": "ann",
+        "ownerName": "Ann Lee",
+        "rowVersion": 5,
+        "type": "Account",
+        "unitPrice": "12.5000"
+      }
+    },
+    {
+      "seq": 5,
+      "method": "POST",
+      "path": "/api/accounts/{id}/spend",
+      "status": 409,
+      "body": {
+        "available": 90,
+        "code": "Ledger.Insufficient.message",
+        "detail": "Insufficient",
+        "instance": "/api/accounts/{id}/spend",
+        "params": {
+          "available": 90
+        },
+        "status": 409,
+        "title": "Insufficient",
+        "type": "/errors/insufficient"
+      }
+    },
+    {
+      "seq": 6,
+      "method": "POST",
       "path": "/api/accounts/{id}/quote",
       "status": 200,
       "body": {
@@ -52,17 +99,17 @@
       }
     },
     {
-      "seq": 4,
+      "seq": 7,
       "method": "POST",
       "path": "/api/accounts/{id}/withdraw",
       "status": 409,
       "body": {
-        "available": 91,
+        "available": 90,
         "code": "Ledger.Insufficient.message",
         "detail": "Insufficient",
         "instance": "/api/accounts/{id}/withdraw",
         "params": {
-          "available": 91
+          "available": 90
         },
         "status": 409,
         "title": "Insufficient",
@@ -70,28 +117,28 @@
       }
     },
     {
-      "seq": 5,
+      "seq": 8,
       "method": "GET",
       "path": "/api/accounts/{id}",
       "status": 200,
       "body": {
-        "balance": 91,
+        "balance": 90,
         "id": "<volatile:key>",
         "owner": "ann",
         "ownerName": "Ann Lee",
-        "rowVersion": 4,
+        "rowVersion": 6,
         "unitPrice": "12.5000"
       }
     },
     {
-      "seq": 6,
+      "seq": 9,
       "method": "POST",
       "path": "/api/accounts/{id}/update",
       "status": 204,
       "body": ""
     },
     {
-      "seq": 7,
+      "seq": 10,
       "method": "GET",
       "path": "/api/accounts/{id}",
       "status": 200,
@@ -100,12 +147,12 @@
         "id": "<volatile:key>",
         "owner": "bea",
         "ownerName": "Bea",
-        "rowVersion": 5,
+        "rowVersion": 7,
         "unitPrice": "12.5000"
       }
     },
     {
-      "seq": 8,
+      "seq": 11,
       "method": "GET",
       "path": "/api/accounts",
       "status": 200,
@@ -116,7 +163,7 @@
             "id": "<volatile:key>",
             "owner": "bea",
             "ownerName": "Bea",
-            "rowVersion": 5,
+            "rowVersion": 7,
             "unitPrice": "12.5000"
           }
         ],
@@ -127,14 +174,14 @@
       }
     },
     {
-      "seq": 9,
+      "seq": 12,
       "method": "DELETE",
       "path": "/api/accounts/{id}",
       "status": 204,
       "body": ""
     },
     {
-      "seq": 10,
+      "seq": 13,
       "method": "GET",
       "path": "/api/accounts/{id}",
       "status": 404,
@@ -151,7 +198,7 @@
       }
     },
     {
-      "seq": 11,
+      "seq": 14,
       "method": "PATCH",
       "path": "/api/accounts",
       "status": 405,
@@ -165,7 +212,7 @@
       }
     },
     {
-      "seq": 12,
+      "seq": 15,
       "method": "GET",
       "path": "/__loom_no_such_path",
       "status": 404,
@@ -179,7 +226,7 @@
       }
     },
     {
-      "seq": 13,
+      "seq": 16,
       "method": "POST",
       "path": "/api/accounts",
       "status": 400,
@@ -193,58 +240,58 @@
       }
     },
     {
-      "seq": 14,
-      "method": "POST",
-      "path": "/api/accounts/{id}/bump",
-      "status": 404,
-      "body": {
-        "code": "problem.not-found",
-        "detail": "Account {id} not found",
-        "instance": "/api/accounts/{id}/bump",
-        "params": {
-          "type": "Ledger.Account"
-        },
-        "status": 404,
-        "title": "Not Found",
-        "type": "about:blank"
-      }
-    },
-    {
-      "seq": 15,
-      "method": "POST",
-      "path": "/api/accounts/{id}/bump",
-      "status": 404,
-      "body": {
-        "code": "problem.not-found",
-        "detail": "Account {id} not found",
-        "instance": "/api/accounts/{id}/bump",
-        "params": {
-          "type": "Ledger.Account"
-        },
-        "status": 404,
-        "title": "Not Found",
-        "type": "about:blank"
-      }
-    },
-    {
-      "seq": 16,
-      "method": "POST",
-      "path": "/api/accounts/{id}/bump",
-      "status": 404,
-      "body": {
-        "code": "problem.not-found",
-        "detail": "Account {id} not found",
-        "instance": "/api/accounts/{id}/bump",
-        "params": {
-          "type": "Ledger.Account"
-        },
-        "status": 404,
-        "title": "Not Found",
-        "type": "about:blank"
-      }
-    },
-    {
       "seq": 17,
+      "method": "POST",
+      "path": "/api/accounts/{id}/bump",
+      "status": 404,
+      "body": {
+        "code": "problem.not-found",
+        "detail": "Account {id} not found",
+        "instance": "/api/accounts/{id}/bump",
+        "params": {
+          "type": "Ledger.Account"
+        },
+        "status": 404,
+        "title": "Not Found",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 18,
+      "method": "POST",
+      "path": "/api/accounts/{id}/bump",
+      "status": 404,
+      "body": {
+        "code": "problem.not-found",
+        "detail": "Account {id} not found",
+        "instance": "/api/accounts/{id}/bump",
+        "params": {
+          "type": "Ledger.Account"
+        },
+        "status": 404,
+        "title": "Not Found",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 19,
+      "method": "POST",
+      "path": "/api/accounts/{id}/bump",
+      "status": 404,
+      "body": {
+        "code": "problem.not-found",
+        "detail": "Account {id} not found",
+        "instance": "/api/accounts/{id}/bump",
+        "params": {
+          "type": "Ledger.Account"
+        },
+        "status": 404,
+        "title": "Not Found",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 20,
       "method": "POST",
       "path": "/api/accounts/{id}/withdraw",
       "status": 422,

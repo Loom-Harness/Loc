@@ -61,8 +61,11 @@ describe("json emission — Hono Zod schema", () => {
 describe("json emission — Drizzle schema column", () => {
   it("emits a `jsonb` column for json fields via renderSchema", async () => {
     const { renderSchema } = await import("../../src/generator/typescript/emit.js");
+    const { systemTablesOf } = await import("../../src/ir/plan/system-tables.js");
     const ctx = await webhooksCtx();
-    const out = renderSchema(ctx);
+    const out = renderSchema(ctx, {
+      systemTables: systemTablesOf({ name: "api", platform: "node" }),
+    });
     expect(out).toContain('payload: jsonb("payload")');
     expect(out).toContain('headers: jsonb("headers")');
   });

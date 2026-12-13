@@ -208,6 +208,7 @@ import { lowerFirst, upperFirst } from "../../../util/naming.js";
 import { ROW_VERSION_FIELD } from "../../../util/row-version.js";
 import { routeSegmentFor } from "../../../util/storage-names.js";
 import { escapeTargetFieldMember, escapeTargetMember } from "../../../util/target-identifiers.js";
+import { blankTsLiterals } from "../../../util/ts-scan.js";
 import { errorLadderLines, raisesNotImplemented } from "./error-ladder.js";
 import { referencedDeleteTest } from "./referenced-delete.js";
 
@@ -1536,11 +1537,7 @@ export function buildRoutesFile(
   // string literals blanked, and keyed on the class's import symbol (any
   // position) rather than the spelled word, so neither a message naming the
   // word nor a model type `Decimal` mints the library import.
-  const assembledScan = assembledSoFar
-    .replace(/"(?:\\.|[^"\\])*"/g, '""')
-    .replace(/'(?:\\.|[^'\\])*'/g, "''")
-    .replace(/`(?:\\.|[^`\\])*`/g, "``")
-    .replace(DECIMAL_IMPORT_PLACEHOLDER, "");
+  const assembledScan = blankTsLiterals(assembledSoFar).replace(DECIMAL_IMPORT_PLACEHOLDER, "");
   // Replaced WITH its trailing newline so the unused case removes the line
   // outright rather than leaving a blank one in the header.
   const decimalImport = refsTsSymbol(assembledScan, "Decimal")
@@ -1561,10 +1558,7 @@ export function buildRoutesFile(
     // Strip string-literal contents before scanning so `.openapi("Quantity")`
     // doesn't count as a reference to the `Quantity` symbol.
     const rawAfterImport = assembled.slice(assembled.indexOf(VO_IMPORT_PLACEHOLDER));
-    const bodyAfterImport = rawAfterImport
-      .replace(/"(?:\\.|[^"\\])*"/g, '""')
-      .replace(/'(?:\\.|[^'\\])*'/g, "''")
-      .replace(/`(?:\\.|[^`\\])*`/g, "``");
+    const bodyAfterImport = blankTsLiterals(rawAfterImport);
     const referenced = usedNames.filter((n) => new RegExp(`\\b${n}\\b`).test(bodyAfterImport));
     const isValue = (n: string): boolean => new RegExp(`new\\s+${n}\\(`).test(bodyAfterImport);
     const anyValue = referenced.some(isValue);

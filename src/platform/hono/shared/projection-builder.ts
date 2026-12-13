@@ -49,6 +49,7 @@ import {
 } from "../../../ir/plan/index.js";
 import { projectionRouteStatuses } from "../../../ir/plan/read-route-status.js";
 import { foldReadRungs } from "../../../ir/plan/row-scope.js";
+import type { SystemTables } from "../../../ir/plan/system-tables.js";
 import { isFlattenedValueObject, voLeaves } from "../../../ir/plan/value-object-columns.js";
 import type {
   EnrichedBoundedContextIR,
@@ -161,6 +162,8 @@ const projDbType = (usingMikro: boolean): string =>
  *  `em.find`/`em.findOne` (mirrors the workflow builder's `usingMikro` branch). */
 export function buildProjectionsFile(
   ctx: EnrichedBoundedContextIR,
+  /** Where the deployable keeps its system tables. */
+  tables: SystemTables,
   usingMikro = false,
   /** The deployable's consumers run the redelivery dedupe
    *  (`channelPlan(...).receivesDurable`).  Absent → this context hosts a
@@ -208,10 +211,10 @@ export function buildProjectionsFile(
     // generated-project lint rejects.
     const hs = foldHandlers(p);
     if (hs.length === 0) continue;
-    body.push(...emitStateHelpers(p, usingMikro), "");
+    body.push(...emitStateHelpers(p, ctx, usingMikro), "");
     for (const h of hs) {
       const key = dedupe ? foldConsumerKey(sys, ctx, p.name, h.event) : undefined;
-      body.push(...emitFoldHandler(p, h, usingMikro, ctx, key), "");
+      body.push(...emitFoldHandler(p, h, tables, usingMikro, ctx, key), "");
     }
   }
   body.push(...emitProjectionTee(folded, foldHandlers, usingMikro, delivery), "");
@@ -355,7 +358,11 @@ function emitResponseSchemas(p: ProjectionIR): string[] {
  *  (mirrors `emitWorkflowStateHelpers`).  MikroORM: the correlation Row IS the
  *  state type — load reads by the correlation PK (`findOne`), save upserts on it
  *  (`em.upsert`).  Drizzle: the `$inferInsert` row type over the projection table. */
-function emitStateHelpers(p: ProjectionIR, usingMikro = false): string[] {
+function emitStateHelpers(
+  p: ProjectionIR,
+  ctx: EnrichedBoundedContextIR,
+  usingMikro = false,
+): string[] {
   const T = N.type(p.name);
   const corr = p.correlationField;
   const dbType = projDbType(usingMikro);
@@ -387,15 +394,26 @@ function emitStateHelpers(p: ProjectionIR, usingMikro = false): string[] {
     ? `${TS.and}(${TS.eq}(${table}.${corr}, key), ${TS.eq}(${table}.${tenantCol}, tenant))`
     : `${TS.eq}(${table}.${corr}, key)`;
   const target = tenantCol ? `[${table}.${tenantCol}, ${table}.${corr}]` : `${table}.${corr}`;
+  // The fold seeds every field it holds, so a handler body reads those as their
+  // declared non-null type though the insert row types the column optional and
+  // nullable (the same narrowing `<T>Row` applies to a read).
+  const ins = `typeof ${table}.$inferInsert`;
+  const held = p.stateFields
+    .filter((f) => foldRowHoldsValue(f) && !isFlattenedValueObject(f.type, ctx))
+    .map((f) => JSON.stringify(f.name));
+  const stateType =
+    held.length === 0
+      ? ins
+      : `Omit<${ins}, ${held.join(" | ")}> & { [K in ${held.join(" | ")}]-?: NonNullable<(${ins})[K]> }`;
   return [
-    `type ${T}State = typeof ${table}.$inferInsert;`,
+    `type ${T}State = ${stateType};`,
     `async function load${T}(`,
     `  db: ${dbType},`,
     `  key: string,`,
     ...tenantParam,
     `): Promise<${T}State | undefined> {`,
     `  const rows = await db.select().from(${table}).where(${where}).limit(1);`,
-    `  return rows[0];`,
+    `  return rows[0] as ${T}State | undefined;`,
     `}`,
     `async function save${T}(db: ${dbType}, state: ${T}State): Promise<void> {`,
     `  await db.insert(${table}).values(state).onConflictDoUpdate({ target: ${target}, set: state });`,
@@ -409,6 +427,7 @@ function emitStateHelpers(p: ProjectionIR, usingMikro = false): string[] {
 function emitFoldHandler(
   p: ProjectionIR,
   h: ProjectionOnIR,
+  tables: SystemTables,
   usingMikro = false,
   ctxDecls?: EnrichedBoundedContextIR,
   /** The fold's consumer-inbox key (`foldConsumerKey`) when it claims durably
@@ -496,7 +515,7 @@ function emitFoldHandler(
     out.push(
       `  await __em.transactional(async (__tx) => {`,
       `    if (__eventId !== undefined) {`,
-      `      const __claimed = await __tx.execute(${JSON.stringify(inboxClaimSql("?", "?", true))}, [${JSON.stringify(consumerKey)}, __eventId]);`,
+      `      const __claimed = await __tx.execute(${JSON.stringify(inboxClaimSql("?", "?", true, tables))}, [${JSON.stringify(consumerKey)}, __eventId]);`,
       `      if (__claimed.length === 0) return;`,
       `    }`,
       ...apply("__tx", "    "),
@@ -507,7 +526,7 @@ function emitFoldHandler(
       `  await db.transaction(async (__tx) => {`,
       `    const __db = __tx as unknown as ${TT.NodePgDatabase}<typeof schema>;`,
       `    if (__eventId !== undefined) {`,
-      `      const __claimed = await __db.execute(${TS.sql}\`${inboxClaimSql(`\${${JSON.stringify(consumerKey)}}`, "${__eventId}", true)}\`);`,
+      `      const __claimed = await __db.execute(${TS.sql}\`${inboxClaimSql(`\${${JSON.stringify(consumerKey)}}`, "${__eventId}", true, tables)}\`);`,
       `      if (__claimed.rows.length === 0) return;`,
       `    }`,
       ...apply("__db", "    "),
@@ -997,10 +1016,10 @@ function emitProjectionRoutes(
 /** `http/inbox-purge.ts`: the consumer inbox's retention purge, started at
  *  boot wherever the deployable carries the inbox.  It deletes claims older
  *  than the outbox's retention window. */
-export function buildInboxPurgeFile(usingMikro: boolean): string {
+export function buildInboxPurgeFile(usingMikro: boolean, tables: SystemTables): string {
   const del = usingMikro
-    ? `db.fork().getConnection().execute(${JSON.stringify(inboxPurgeSql("?"))}, [cutoff])`
-    : `db.execute(${TS.sql}\`${inboxPurgeSql("${cutoff}")}\`)`;
+    ? `db.fork().getConnection().execute(${JSON.stringify(inboxPurgeSql("?", tables))}, [cutoff])`
+    : `db.execute(${TS.sql}\`${inboxPurgeSql("${cutoff}", tables)}\`)`;
   const imports = usingMikro
     ? []
     : [

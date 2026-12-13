@@ -65,6 +65,9 @@ system FoldStatementsSys {
         // Accumulated, never assigned — a backend that drops `+=` leaves these
         // columns null forever while the model says they count.
         entries: int
+        // Assigned from its own prior value, not accumulated: the overflow-checked
+        // `visits + 1` reads a column the row types nullable.
+        visits: int
         charged: money
         tags: string[]
         on(e: AccountOpened) {
@@ -74,6 +77,7 @@ system FoldStatementsSys {
           // before it left it, so this counts twice.
           entries += e.amount
           entries += e.amount
+          visits := visits + 1
           charged += e.fee
           // The same tag twice: the close's single `-=` removes every match.
           tags += e.tag
@@ -86,6 +90,7 @@ system FoldStatementsSys {
           status := Closed
           at := stamped
           entries -= e.amount
+          visits := visits + 1
           charged += e.fee
           tags -= e.tag
         }
@@ -129,6 +134,7 @@ system FoldStatementsSys {
     let opened = api.accountBoard.byKey(a.id)
     expect(opened.status).toBe("Opened")
     expect(opened.entries).toBe(20)
+    expect(opened.visits).toBe(1)
     expect(opened.tags.length).toBe(2)
     expect(opened.tags.first()).toBe("opened")
 
@@ -136,6 +142,7 @@ system FoldStatementsSys {
     let closed = api.accountBoard.byKey(a.id)
     expect(closed.status).toBe("Closed")
     expect(closed.entries).toBe(16)
+    expect(closed.visits).toBe(2)
     expect(closed.tags.length).toBe(0)
     // The same rows read from handler bodies.
     expect(api.ledger.boardEntries(a.id)).toBe(161)

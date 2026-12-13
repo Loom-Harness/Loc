@@ -19,8 +19,7 @@ const DIRECT = /\bRUNTIME_(?:HEADERS|TABLES)\.idempotencyKey\b/;
 /** The files that may read the shared spellings directly. */
 const ALLOWED: ReadonlySet<string> = new Set([
   "src/ir/plan/effect-key.ts",
-  "src/system/migrations-builder.ts",
-  "src/platform/hono/shared/idempotency-builder.ts",
+  "src/ir/plan/system-tables.ts",
 ]);
 
 function sourceFiles(dir: string): string[] {

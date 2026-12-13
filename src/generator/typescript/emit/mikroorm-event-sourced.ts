@@ -16,6 +16,7 @@ import type {
 import { findUsesCurrentUser } from "../../../ir/types/loom-ir.js";
 import { enumPool, valueObjectPool } from "../../../ir/util/reachable-types.js";
 import { lines } from "../../../util/code-builder.js";
+import { blankTsLiterals } from "../../../util/ts-scan.js";
 import { tsImportSlot } from "../../_imports/ts.js";
 import { DOMAIN_NAMES } from "../../_symbols/plan.js";
 import {
@@ -296,10 +297,7 @@ export function renderMikroEventSourcedRepository(
     ...(readsStream ? ["", ...eventStreamElementFn(streamEvents, ctx)] : []),
   );
 
-  const bodyScan = body
-    .replace(/"(?:\\.|[^"\\])*"/g, '""')
-    .replace(/'(?:\\.|[^'\\])*'/g, "''")
-    .replace(/`(?:\\.|[^`\\])*`/g, "``");
+  const bodyScan = blankTsLiterals(body);
   const candidates = [
     ...valueObjectPool(ctx).map((v) => v.name),
     ...enumPool(ctx).map((e) => e.name),
