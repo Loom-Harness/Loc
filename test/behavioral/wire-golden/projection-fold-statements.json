@@ -32,7 +32,8 @@
         "tags": [
           "opened",
           "opened"
-        ]
+        ],
+        "visits": 1
       }
     },
     {
@@ -53,7 +54,8 @@
         "charged": "3.7500",
         "entries": 16,
         "status": "Closed",
-        "tags": []
+        "tags": [],
+        "visits": 2
       }
     },
     {
@@ -74,7 +76,8 @@
         "charged": "3.7500",
         "entries": 16,
         "status": "Closed",
-        "tags": []
+        "tags": [],
+        "visits": 2
       }
     },
     {
@@ -89,7 +92,8 @@
           "charged": "3.7500",
           "entries": 16,
           "status": "Closed",
-          "tags": []
+          "tags": [],
+          "visits": 2
         }
       ]
     },
@@ -202,7 +206,8 @@
         "charged": "3.7500",
         "entries": 16,
         "status": "Closed",
-        "tags": []
+        "tags": [],
+        "visits": 2
       }
     },
     {
