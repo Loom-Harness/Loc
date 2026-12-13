@@ -59,7 +59,7 @@ export function branchesContain(s: StmtIR, pred: (n: StmtIR) => boolean): boolea
 
 /** True when running `stmts` always ends in a `return` — its last statement is
  *  a `return`, or an `if` both of whose branches always return. */
-function blockAlwaysReturns(stmts: readonly StmtIR[]): boolean {
+export function blockAlwaysReturns(stmts: readonly StmtIR[]): boolean {
   const last = stmts[stmts.length - 1];
   if (!last) return false;
   if (last.kind === "return") return true;
