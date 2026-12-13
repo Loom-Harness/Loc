@@ -17,6 +17,7 @@
 import { execSync } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import { expect, it } from "vitest";
+import { FROZEN_SYSTEM_TABLES } from "../../../src/ir/plan/system-tables.js";
 
 export interface RedeliveryWitnessOptions {
   /** The broker the leg runs; rabbitmq when omitted. */
@@ -32,7 +33,13 @@ export interface RedeliveryWitnessOptions {
    *  database; under `LOOM_CHANNELS_PG_URL` the witness reaches that server
    *  with the host's `psql` instead. */
   postgres: () => string;
+  /** The consumer's inbox table as SQL names it: its deployable's
+   *  `systemTablesOf(...).ref("inbox")`.  The frozen spelling when omitted. */
+  inbox?: string;
 }
+
+/** A frozen backend's inbox: unqualified, in `public`. */
+const FROZEN_INBOX = FROZEN_SYSTEM_TABLES.ref("inbox");
 
 const sh = (cmd: string, input?: string): string =>
   execSync(cmd, { encoding: "utf8", stdio: "pipe", ...(input === undefined ? {} : { input }) });
@@ -246,12 +253,12 @@ const seeded = new Map<string, { expired: string; live: string }>();
  *  migrated the database and before the next replica boots: every
  *  deployable whose consumers claim purges its inbox at start, so the next
  *  boot prunes the expired claim and keeps the fresh one. */
-export function seedInboxForPurge(container: string): void {
+export function seedInboxForPurge(container: string, inbox: string = FROZEN_INBOX): void {
   const expired = `witness-expired-${randomUUID()}`;
   const live = `witness-live-${randomUUID()}`;
   psql(
     container,
-    `insert into _inbox (consumer, event_id, received_at) values
+    `insert into ${inbox} (consumer, event_id, received_at) values
   ('witness/purge', '${expired}', now() - interval '400 days'),
   ('witness/purge', '${live}', now());`,
   );
@@ -262,6 +269,7 @@ export function seedInboxForPurge(container: string): void {
 export function redeliveryWitness(opts: RedeliveryWitnessOptions): void {
   const broker = opts.broker === "kafka" ? kafka : rabbitmq;
   const address = opts.address;
+  const inbox = opts.inbox ?? FROZEN_INBOX;
 
   it("applies a redelivered envelope of a foreign durable channel once", async () => {
     const container = opts.container();
@@ -364,7 +372,7 @@ create trigger loom_witness_crash before insert or update on ${table}
       // each handler holds exactly one claim for the id.
       expect(trackAppends(pg), "event-sourced appends").toBe(appendsBefore + 1);
       expect(
-        psql(pg, `select consumer from _inbox where event_id = '${id}' order by consumer`)
+        psql(pg, `select consumer from ${inbox} where event_id = '${id}' order by consumer`)
           .trim()
           .split("\n")
           .map((k) => k.replace(/^.*\/create\//, "create/")),
@@ -385,7 +393,7 @@ drop sequence if exists loom_witness_crash;`,
     expect(planted, "the leg seeds the inbox with seedInboxForPurge").toBeDefined();
     if (!planted) return;
     const count = (id: string): number =>
-      Number(psql(pg, `select count(*) from _inbox where event_id = '${id}'`));
+      Number(psql(pg, `select count(*) from ${inbox} where event_id = '${id}'`));
     const deadline = Date.now() + 30_000;
     while (count(planted.expired) > 0 && Date.now() < deadline) {
       await new Promise((r) => setTimeout(r, 500));

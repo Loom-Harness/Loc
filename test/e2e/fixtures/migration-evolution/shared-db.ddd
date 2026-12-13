@@ -1,0 +1,64 @@
+// Shared-database gate — two node deployables migrating ONE database.
+//
+// Each deployable keeps its system tables (the outbox here) and its own
+// migration ledger in a schema named after it, so neither runner sees the
+// other's history (docs/migrations.md → "System tables").  Two things make this
+// fixture reach the cases that once collided:
+//
+//   • both deployables carry a deployable chain (a durable channel gives each
+//     an outbox), so two deployable ledgers and two `__outbox` tables land in
+//     one database;
+//   • `billing` is named like the context it hosts, so its system schema IS the
+//     `Billing` context's schema: the deployable chain and the context chain
+//     keep their rows in one `billing.__migrations`, told apart by chain.
+system SharedDb {
+  subdomain Catalog {
+    context Catalog {
+      aggregate Product with crudish {
+        name: string
+        operation retire() { emit ProductRetired { product: id } }
+      }
+      repository Products for Product { }
+      event ProductRetired { product: Product id }
+      channel CatalogEvents {
+        carries: [ProductRetired]
+        delivery: queue
+        retention: log
+      }
+    }
+  }
+  subdomain Billing {
+    context Billing {
+      aggregate Invoice with crudish {
+        ref: string
+        operation void() { emit InvoiceVoided { invoice: id } }
+      }
+      repository Invoices for Invoice { }
+      event InvoiceVoided { invoice: Invoice id }
+      channel BillingEvents {
+        carries: [InvoiceVoided]
+        delivery: queue
+        retention: log
+      }
+    }
+  }
+  api CatalogApi from Catalog
+  api BillingApi from Billing
+  storage primary { type: postgres }
+  resource catalogState { for: Catalog, kind: state, use: primary }
+  resource billingState { for: Billing, kind: state, use: primary }
+  deployable catalogSvc {
+    platform: __PLATFORM__
+    contexts: [Catalog]
+    dataSources: [catalogState]
+    serves: CatalogApi
+    port: 4000
+  }
+  deployable billing {
+    platform: __PLATFORM__
+    contexts: [Billing]
+    dataSources: [billingState]
+    serves: BillingApi
+    port: 4001
+  }
+}

@@ -88,7 +88,7 @@ export async function run() {
       }
     };
     const pendingFor = async (dest) =>
-      (await q("select count(*)::int as n from _outbox where destination = '" + dest + "' and dispatched_at is null and dead_at is null"))[0].n;
+      (await q("select count(*)::int as n from d.__outbox where destination = '" + dest + "' and dispatched_at is null and dead_at is null"))[0].n;
     const trail = async (id) => (await call("GET", "/api/projections/trail/" + id)).seen;
     const entries = async (id) => (await call("GET", "/api/entries?pageSize=100")).items.filter((e) => e.account === id).map((e) => e.label);
 
@@ -100,7 +100,7 @@ export async function run() {
 
     // rows: written at commit, before any relay runs.
     await post(a, "a1");
-    const rows = await q("select destination, message_id, order_key from _outbox order by position");
+    const rows = await q("select destination, message_id, order_key from d.__outbox order by position");
     check("rows: one per listener, one message id, keyed",
       rows.length === 2 && new Set(rows.map((r) => r.message_id)).size === 1 &&
         rows.every((r) => r.order_key === a) &&
@@ -123,8 +123,8 @@ export async function run() {
     // the sibling fold of the same event runs.
     await until("audit drained", async () => (await pendingFor(AUDIT)) === 0);
     await post(a, "p", true);
-    await until("poison parked", async () => (await q("select count(*)::int as n from _outbox where destination = '" + AUDIT + "' and dead_at is not null"))[0].n === 1);
-    const parked = await q("select attempts, last_error from _outbox where destination = '" + AUDIT + "' and dead_at is not null");
+    await until("poison parked", async () => (await q("select count(*)::int as n from d.__outbox where destination = '" + AUDIT + "' and dead_at is not null"))[0].n === 1);
+    const parked = await q("select attempts, last_error from d.__outbox where destination = '" + AUDIT + "' and dead_at is not null");
     const after = await entries(a);
     check("rollback: the poison listener's effects roll back and its row parks after the policy",
       parked.length === 1 && parked[0].attempts === 3 && !after.includes("p") && after.length === 6, { parked, entries: after });
@@ -144,16 +144,16 @@ export async function run() {
 
     // dedupe: a delivered row redelivered applies once.
     stopRelays();
-    await q("update _outbox set dispatched_at = null where destination = '" + FOLD + "' and payload->>'label' = 'a1'");
+    await q("update d.__outbox set dispatched_at = null where destination = '" + FOLD + "' and payload->>'label' = 'a1'");
     const before = await trail(a);
     relay();
     await until("redelivered", async () => (await pendingFor(FOLD)) === 0);
     check("dedupe: a redelivered row applies once (inbox claim)", (await trail(a)) === before, { before, after: await trail(a) });
 
     // undestined: a row from before the delivery columns parks.
-    await q("insert into _outbox (type, payload) values ('Posted', '{}'::jsonb)");
-    await until("legacy parked", async () => (await q("select count(*)::int as n from _outbox where destination is null and dead_at is not null"))[0].n === 1, 5000);
-    const legacy = await q("select last_error, dispatched_at from _outbox where destination is null");
+    await q("insert into d.__outbox (type, payload) values ('Posted', '{}'::jsonb)");
+    await until("legacy parked", async () => (await q("select count(*)::int as n from d.__outbox where destination is null and dead_at is not null"))[0].n === 1, 5000);
+    const legacy = await q("select last_error, dispatched_at from d.__outbox where destination is null");
     check("undestined: a row with no destination parks as a dead letter", legacy.length === 1 && legacy[0].last_error === "no destination" && legacy[0].dispatched_at === null, legacy);
     stopRelays();
 
@@ -162,7 +162,7 @@ export async function run() {
     // more) and keeps an instance row — all in one transaction.
     const c = (await call("POST", "/api/accounts", { name: "c" })).id;
     const d = (await call("POST", "/api/accounts", { name: "d" })).id;
-    const outboxFor = async (id) => (await q("select count(*)::int as n from _outbox where order_key = '" + id + "'"))[0].n;
+    const outboxFor = async (id) => (await q("select count(*)::int as n from d.__outbox where order_key = '" + id + "'"))[0].n;
     const tags = async (name) => (await call("GET", "/api/tags?pageSize=100")).items.filter((t) => t.name === name).length;
     const instance = async (id) => (await app.fetch(new Request("http://x/api/workflows/stamp/instances/" + id))).status;
     await call("POST", "/api/workflows/stamp", { account: c, label: "s1" });

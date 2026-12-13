@@ -32,7 +32,6 @@ const INDENT = "    ";
  *  through the renderer rather than re-discovered at every emission
  *  site.  When `emitTrace` is false the renderer behaves byte-identically
  *  to its pre-trace output. */
-import { escapeTargetFieldMember } from "../../util/target-identifiers.js";
 
 export interface TraceCtx {
   emitTrace: boolean;
@@ -50,11 +49,11 @@ export interface TraceCtx {
    *  along with the text.  Every other host (functions, domain services,
    *  event-sourced appliers) keeps the text-only throw. */
   domainFloorCodes?: boolean;
-  /** The aggregate's wire field names, when rendering one of its operation
+  /** The aggregate's wire members (`name: value`), when rendering one of its operation
    *  bodies.  A `return this` into the aggregate's own union arm builds that
-   *  arm from these getters: spreading the instance would copy its private
+   *  arm from the aggregate's wire projection: spreading the instance would copy its private
    *  backing fields, not the wire fields the arm's type declares. */
-  selfWireFields?: readonly string[];
+  selfWireMembers?: readonly string[];
   /** The invariant-assert call (`this._assertInvariants()`) a RETURNING aggregate
    *  operation runs before each `return`: the value is computed first, the
    *  invariants asserted over the mutated state, then it is returned — so a
@@ -331,14 +330,14 @@ function tsStmtTarget(
           : `${INDENT}return ${value};`;
       if (!s.variantTag) return ret(v);
       const tag = JSON.stringify(s.variantTag);
-      const self = s.value.kind === "this" ? traceCtx.selfWireFields : undefined;
+      const self = s.value.kind === "this" ? traceCtx.selfWireMembers : undefined;
       const tagged =
         s.variantShape === "none"
           ? `{ type: ${tag} }`
           : s.variantShape === "scalar"
             ? `{ type: ${tag}, value: ${v} }`
             : self
-              ? `{ type: ${tag}${self.map((f) => `, ${f}: this.${escapeTargetFieldMember("ts", f)}`).join("")} }`
+              ? `{ type: ${tag}, ${self.join(", ")} }`
               : `{ type: ${tag}, ...(${v}) }`;
       return ret(tagged);
     },

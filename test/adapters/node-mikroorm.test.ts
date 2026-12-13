@@ -582,7 +582,7 @@ describe("mikroorm — `seed` data", () => {
     );
     // Raw path + the _seed marker via the connection.
     expect(seed).toContain('await db.getConnection().execute("INSERT INTO \\"widgets\\"');
-    expect(seed).toContain('db.getConnection().execute(\'SELECT 1 FROM "_seed"');
+    expect(seed).toContain('db.getConnection().execute(\'SELECT 1 FROM "api".__seed');
     // Mikro CLI inits the ORM and seeds the migrated schema; it never diffs it.
     const cli = files.get("api/host/seed-cli.ts")!;
     expect(cli).toContain('import { MikroORM } from "@mikro-orm/postgresql";');

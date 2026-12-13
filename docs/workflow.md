@@ -744,7 +744,7 @@ is read back unchanged.
 
 A workflow's command `create` whose steps commit one by one keeps a **run**.
 That is any body without `transactional` holding a `step` block or a lone
-command `send`.  The run is one `_workflow_run` row, in the deployable's
+command `send`.  The run is one `__workflow_run` row, in the deployable's
 database.  The first step that commits writes it, inside that step's own
 transaction.  Every later step, and every undo, moves it by compare-and-set
 in its own transaction.  The row therefore says exactly which steps committed,
@@ -930,7 +930,7 @@ in-process reaction is delivered through the outbox, whether or not a channel
 carries its event. On the other backends, when a reaction must happen
 eventually, carry its event on a **durable** channel
 (`retention: work | log`, [channels.md](channels.md)). The event is then
-recorded in `_outbox` in the command's own transaction, and the relay
+recorded in `__outbox` in the command's own transaction, and the relay
 delivers it at-least-once: it retries a failing reactor up to `maxAttempts`
 times, then logs `event_dead_lettered` and keeps the row. The relay, broker
 consumers, and the node timer scheduler deliberately use the **raising**
