@@ -107,9 +107,9 @@ describe("an aggregate `function` is callable from the code that calls it", () =
       expect(domain).toContain("public isOpen(): boolean");
       expect(domain).not.toContain("private isOpen(");
 
-      const routes = await emitted(WHEN_GATE("node"), "s-api/doc.routes.ts");
-      // The call sites that were TS2341.
-      expect(routes).toContain("aggregate.isOpen()");
+      const dispatch = await emitted(WHEN_GATE("node"), "c/dispatch.ts");
+      // The can_close query handler calls the function from outside the class.
+      expect(dispatch).toContain("o.isOpen()");
     });
 
     it("dotnet: public method, and both handlers reach it", async () => {

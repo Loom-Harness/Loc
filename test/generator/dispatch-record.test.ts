@@ -14,13 +14,13 @@ const SOURCE = `system SendRoutes {
       aggregate Order with crudish {
         code: string
         carrier: string = ""
-        operation ship(c: string) { carrier := c }
+        operation consign(c: string) { carrier := c }
       }
       repository Orders for Order { }
       command ShipOrder { id: Order id  carrier: string }
       commandHandler ShipOrderHandler(cmd: ShipOrder) {
         let o = Orders.get(cmd.id)
-        o.ship(cmd.carrier)
+        o.consign(cmd.carrier)
       }
       query GetOrderCarrier { id: Order id  prefix: string }
       queryHandler GetOrderCarrierHandler(q: GetOrderCarrier): string {
@@ -61,8 +61,8 @@ describe("node dispatch<Record> (wiring)", () => {
     expect(src, "the routes module defines no dispatch function").not.toMatch(
       /^export async function dispatch/m,
     );
-    expect(src).toContain(
-      'import { dispatchGetOrderCarrier, dispatchShipOrder } from "../ordering/dispatch";',
+    expect(src).toMatch(
+      /import \{[^}]*\bdispatchGetOrderCarrier\b[^}]*\bdispatchShipOrder\b[^}]*\} from "\.\.\/ordering\/dispatch";/,
     );
 
     // The handler loads a versioned row by the path id, so the route hands the

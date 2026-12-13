@@ -57,8 +57,10 @@ const generated = generateSystemFilesOnBackends(FIXTURE, "honoApi", {
 describe("create gate — non-constructible aggregates emit no create", () => {
   it("Hono: Product has a POST create route; Ledger has none", async () => {
     const files = await generated;
-    const product = findFile(files, /product\.routes\.ts$/i)!;
-    const ledger = findFile(files, /ledger\.routes\.ts$/i)!;
+    const wire = findFile(files, /shop-api\/routes\.ts$/)!;
+    const dispatch = findFile(files, /catalog\/dispatch\.ts$/)!;
+    const product = wire + dispatch + findFile(files, /product\.routes\.ts$/i)!;
+    const ledger = wire + dispatch + (findFile(files, /ledger\.routes\.ts$/i) ?? "");
     // Product (crudish) carries the create surface.
     expect(product).toMatch(/CreateProductRequest/);
     expect(product).toMatch(/Product\.create\(/);

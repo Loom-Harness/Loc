@@ -76,16 +76,19 @@ describe("entity history — node route surface", () => {
 
 describe("entity history — negative authz", () => {
   it("is fail-closed on an unauthenticated caller", async () => {
-    const routes = routesOf(await emitFiles(MASKED), "employee");
+    const files = await emitFiles(MASKED);
+    const routes = routesOf(files, "employee");
+    const dispatch = [...files].find(([p]) => p.endsWith("c/dispatch.ts"))?.[1] ?? "";
     // `?? null` → the guard's `currentUser !== null` short-circuits → every
     // masked entry drops.  Same fail-closed shape as `toWireMasked`.
-    expect(routes).toContain('.get("currentUser") ?? null');
+    expect(dispatch).toContain("const __hUser = currentUser ?? null;");
     expect(routes).toContain("currentUser !== null &&");
   });
 
   it("declares the inherited gate's 403 in the route's OpenAPI responses", async () => {
-    const routes = routesOf(await emitFiles(MASKED), "employee");
-    const handler = routes.slice(routes.indexOf('path: "/{id}/history"'));
+    const files = await emitFiles(MASKED);
+    const routes = [...files].find(([p]) => p.endsWith("a/routes.ts"))?.[1] ?? "";
+    const handler = routes.slice(routes.indexOf('path: "/employees/{id}/history"'));
     expect(handler).toContain('403: { description: "Forbidden"');
   });
 });

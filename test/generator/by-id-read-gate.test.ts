@@ -54,10 +54,11 @@ async function fileEndingWith(src: string, suffix: string): Promise<string> {
 const BACKENDS = [
   {
     name: "node",
-    file: "sales-api/order.routes.ts",
-    region: (out: string): string => sliceFrom(out, 'operationId: "getOrderById"', "\n  );"),
+    file: "orders/dispatch.ts",
+    region: (out: string): string =>
+      sliceFrom(out, "export async function dispatchGetOrderByIdQuery(", "\n}\n"),
     guard: 'if (!(currentUser.role === "admin")) throw new ForbiddenError("Forbidden: find byId");',
-    read: "repo.findById(",
+    read: "orders.findById(",
   },
   {
     name: "dotnet",
@@ -127,8 +128,8 @@ describe("an UNGATED by-id read emits no gate machinery", () => {
 
 describe("the by-id route declares 403 only when gated", () => {
   it("node: 403 in the /{id} route's declared responses", async () => {
-    const gated = await fileEndingWith(system("node", "", GATE), "sales-api/order.routes.ts");
-    const ungated = await fileEndingWith(system("node"), "sales-api/order.routes.ts");
+    const gated = await fileEndingWith(system("node", "", GATE), "sales-api/routes.ts");
+    const ungated = await fileEndingWith(system("node"), "sales-api/routes.ts");
     const responses = (s: string): string => sliceFrom(s, 'operationId: "getOrderById"', "}),");
     expect(responses(gated)).toContain("403:");
     expect(responses(ungated)).not.toContain("403:");
@@ -179,7 +180,10 @@ const DENY_GUARD: Record<(typeof BACKENDS)[number]["name"], string> = {
 };
 
 describe("denyByDefault: an UNGATED by-id read is refused at runtime (403)", () => {
-  for (const b of BACKENDS) {
+  // On node the scaffolded handlers carry their own gate: an ungated one under
+  // denyByDefault is refused at build time (`loom.default-deny-ungated`), so
+  // there is no synthesised runtime deny to pin.
+  for (const b of BACKENDS.filter((x) => x.name !== "node")) {
     it(`${b.name}: deny gate BEFORE the by-id load`, async () => {
       const out = await fileEndingWith(withAuth(system(b.name), "denyByDefault"), b.file);
       const handler = b.region(out);
@@ -188,18 +192,17 @@ describe("denyByDefault: an UNGATED by-id read is refused at runtime (403)", () 
       expect(handler.indexOf(b.read)).toBeGreaterThan(gateAt);
     });
 
+  }
+  for (const b of BACKENDS) {
     it(`${b.name}: \`enforcement: opt\` keeps the route open`, async () => {
       const out = await fileEndingWith(withAuth(system(b.name), "opt"), b.file);
       expect(b.region(out)).not.toContain("Forbidden");
     });
   }
 
-  it("node: the ungated LIST read is denied too, and both routes declare 403", async () => {
-    const out = await fileEndingWith(
-      withAuth(system("node"), "denyByDefault"),
-      "sales-api/order.routes.ts",
-    );
-    expect(out).toContain('if (!(false)) throw new ForbiddenError("Forbidden: find all");');
-    expect(sliceFrom(out, 'operationId: "getOrderById"', "}),")).toContain("403:");
+  it("node: an ungated scaffolded read is a build error under denyByDefault", async () => {
+    await expect(
+      fileEndingWith(withAuth(system("node"), "denyByDefault"), "sales-api/routes.ts"),
+    ).rejects.toThrow(/loom\.default-deny-ungated[^\n]*GetOrderById[\s\S]*ListOrders/);
   });
 });
