@@ -1,0 +1,14 @@
+{
+  "title": "`snapshot(x)` / `changes(a, b)`: a snapshot is the response record without managed and token rows; a `sensitive` member is listed with no value; a first snapshot lists every member",
+  "doc": "language",
+  "backends": [
+    "node"
+  ],
+  "note": "The frozen backends refuse both calls with `loom.target-frozen-unsupported` (`expr:snapshot@body`).",
+  "frozenRefused": [
+    "dotnet",
+    "java",
+    "python",
+    "vanilla"
+  ]
+}

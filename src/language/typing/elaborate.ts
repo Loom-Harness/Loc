@@ -52,6 +52,7 @@ import { QUEUE_STATS_TYPE } from "../../util/queue-stats.js";
 import { isRepoVerbAt, repositoryVerb } from "../../util/repository-contract.js";
 import { findVerb } from "../../util/resource-verbs.js";
 import { PERSISTED_NAME } from "../../util/save-precondition.js";
+import { CHANGES_FN, SNAPSHOT_FN, snapshotTypeName } from "../../util/snapshot-names.js";
 import { durationUnitOf } from "../../util/temporal.js";
 import { isValueObjectEqualsIntrinsic } from "../../util/value-object-intrinsics.js";
 import { walkerPrimitiveArgValues } from "../../util/walker-primitive-arg-values.js";
@@ -182,7 +183,13 @@ import {
 } from "../generated/ast.js";
 import { stdFunction } from "../stdlib.js";
 import type { DeclIndex } from "./decl-index.js";
-import { AUDIT_ENTRY, CALL_OPTIONS, LIST_QUERY, provenanceLineage } from "./e2e-wire.js";
+import {
+  AUDIT_ENTRY,
+  AUDIT_FIELD_CHANGE,
+  CALL_OPTIONS,
+  LIST_QUERY,
+  provenanceLineage,
+} from "./e2e-wire.js";
 import { primitiveFieldType } from "./primitive-fields.js";
 import { astProjectionReadShape, astProjectionWireShape } from "./projection-shape.js";
 import { qualifiedOutOfScopePolicyCall } from "./qualified-policy.js";
@@ -2012,6 +2019,24 @@ export class Elaborator {
       : undefined;
     if (uiFn) return this.resolveType(uiFn.returnType, scope);
     if (durationUnitOf(name)) return Ty.prim("duration");
+    // `snapshot(row)` — the snapshot record of an aggregate row (opaque: its
+    // members are the wire's, carried by the IR plan, not the typing pass);
+    // `changes(a, b)` — the list of field changes between two snapshots.
+    if (name === SNAPSHOT_FN && args[0]) {
+      const row = this.synth(args[0].value, scope);
+      if (row.kind === "record" && row.shape.of === "aggregate") {
+        return Ty.record({
+          of: "fields",
+          name: snapshotTypeName(row.shape.ref.name),
+          fields: {},
+        });
+      }
+      return Ty.unknown("unresolved-name");
+    }
+    if (name === CHANGES_FN && args.length === 2) {
+      for (const a of args) this.synth(a.value, scope);
+      return Ty.array(AUDIT_FIELD_CHANGE);
+    }
     // A walker primitive / user component invoked in call form builds a ui element.
     if (scope.frame.ui && (isWalkerPrimitive(name) || this.componentNamed(name, node)))
       return { kind: "slot" };

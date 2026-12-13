@@ -223,6 +223,32 @@ valueobject Money { amount: money  currency: Currency }
 operators over `Money` and the currency check are in
 [`language.md`](language.md#money-and-currency--an-amount-with-its-currency).
 
+## Snapshots — `snapshot(x)` and `changes(a, b)`
+
+Two free calls over an aggregate row, in domain-logic bodies (operations, handlers):
+
+```ddd
+let before = snapshot(this)                       // OrderSnapshot
+let diff   = changes(before, snapshot(this))      // AuditFieldChange[]: { field, before, after }
+let first  = changes(null, snapshot(this))        // a first snapshot: every member is new
+```
+
+- A snapshot is the aggregate's declared response record without its `managed`
+  and `token` rows (`internal` and `secret` fields are not response rows).  It is
+  built through the same serializer an entity read uses, so enum names, value-object
+  members and datetimes agree with the wire.  An aggregate with no response record
+  has nothing to snapshot (`loom.snapshot-no-response`).
+- A `sensitive(…)` member never holds its value.  It holds whether it changed:
+  `snapshot(x, since: prior)` compares against the prior row; without `since` the
+  snapshot records only that the member is set, so `changes` lists it for a first
+  snapshot (`changes(null, …)`) and otherwise leaves it out.  A listed sensitive
+  member carries no values.
+- `changes(a, b)` lists one `{ field, before, after }` per member whose value
+  differs.  A member missing from either snapshot reads as null, so snapshots taken
+  before and after a field was added or removed still compare.
+- Node only: a frozen target refuses both (`loom.target-frozen-unsupported`).
+  Operands: `loom.snapshot-operand`.
+
 ## Built-in aggregates
 
 The runtime's own rows, read and acted on through the ordinary aggregate surface.

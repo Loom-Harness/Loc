@@ -8,6 +8,7 @@ import {
   hasCreate,
   isRequiredCreateInput,
 } from "../../../ir/enrich/wire-projection.js";
+import { snapshottedAggregates } from "../../../ir/plan/snapshot.js";
 import type {
   AggregateIR,
   ApplyIR,
@@ -58,6 +59,7 @@ import {
 } from "../render-stmt.js";
 import { refsTsSymbol, T, TT } from "../ts-symbols.js";
 import { tsRuleParams } from "../wire-policy-ts.js";
+import { renderToSnapshot } from "./snapshot.js";
 
 /** One operation body's exact emitted text plus its per-statement
  *  sub-regions — surfaced by `renderAggregate` (when `opFragments` is
@@ -159,7 +161,20 @@ export function renderAggregate(
   const partsRendered = agg.parts.map((p) =>
     renderEntity(partShape(p, agg), ctx, emitProvenance, emitTrace),
   );
-  const rootRendered = renderEntity(rootShape(agg), ctx, emitProvenance, emitTrace, opFragments);
+  const rootRendered = renderEntity(
+    rootShape(agg),
+    ctx,
+    emitProvenance,
+    emitTrace,
+    opFragments,
+    snapshottedAggregates(ctx).has(agg.name)
+      ? renderToSnapshot(
+          agg,
+          ctx,
+          agg.operations.some((o) => o.extern) ? `${agg.name}Base` : agg.name,
+        )
+      : undefined,
+  );
   // When any aggregate op references `currentUser` we pull the User
   // type from the auth/ package so the operation's `currentUser:
   // User` parameter typechecks.  Files emitted under deployables
@@ -372,6 +387,7 @@ function renderEntity(
   emitProvenance = false,
   emitTrace = false,
   opFragments?: OpFragment[],
+  snapshotMethod?: string[],
 ): string {
   const assertName = invariantHelperName(e);
   const containsType = (c: ContainmentIR): string =>
@@ -1158,6 +1174,7 @@ function renderEntity(
     ...ops,
     ...provDrain,
     ...pullEvents,
+    ...(snapshotMethod ?? []),
     ...runtimeEffect,
     ...streamVersionField,
     ...applyVersion,

@@ -142,6 +142,11 @@ export type ExprIR = (
        *  the call renders as an ordinary value-object construction, and the
        *  flag names it for the frozen-target refusal (`moneyFoldUses`). */
       moneyZero?: true;
+      /** Set on `snapshot(row)` / `changes(a, b)` (`src/util/snapshot-names.ts`):
+       *  the aggregate whose snapshot record the call builds or compares.  The
+       *  record's members and the call's rendering come from the plan
+       *  (`src/ir/plan/snapshot.ts`); the call itself keeps `callKind: "free"`. */
+      stdlibSnapshot?: { fn: "snapshot" | "changes"; aggregate: string };
     } & CallShape &
       CallTarget)
   | {

@@ -1,0 +1,63 @@
+// `snapshot(x)` / `changes(a, b)` over an aggregate row.
+//
+// A snapshot is the aggregate's response record without its `managed` and
+// `token` rows, so `changes` lists exactly the members a client can read.  A
+// `sensitive(…)` member is listed with no values: its value never enters a
+// snapshot.  `changes(null, snapshot(x))` is the first snapshot of a row.
+system SnapshotChanges {
+  user { id: string  role: string  permissions: string[] }
+
+  subdomain Care {
+    sensitivity { health }
+    context Clinic {
+      aggregate Patient with scaffoldHandlers {
+        name: string
+        diagnosis: string sensitive(health) mask unless currentUser.role == "doctor"
+        changed: int = 0
+        fields: string = ""
+        create(name: string, diagnosis: string) {
+          name := name
+          diagnosis := diagnosis
+        }
+        operation rename(n: string) {
+          let before = snapshot(this)
+          name := n
+          let diff = changes(before, snapshot(this))
+          changed := diff.length
+          fields := diff.map(c => c.field).join(",")
+        }
+        operation describe() {
+          let diff = changes(null, snapshot(this))
+          changed := diff.length
+          fields := diff.map(c => c.field).join(",")
+        }
+      }
+    }
+  }
+  api CareApi from Care
+  storage primary { type: postgres }
+  resource clinicState { for: Clinic, kind: state, use: primary }
+  deployable d {
+    platform: __PLATFORM__
+    contexts: [Clinic]
+    dataSources: [clinicState]
+    serves: CareApi
+    port: 4000
+    auth: required
+  }
+
+  test e2e "a rename changes one member and a first snapshot lists every member, the sensitive one without a value" against d {
+    as { id: "dana", role: "doctor", permissions: ["care.read"] }
+    let p = api.patients.create({ name: "Ada", diagnosis: "flu" })
+    api.patients.rename(p, { n: "Ada L" })
+    let renamed = api.patients.getById(p)
+    expect(renamed.name).toBe("Ada L")
+    expect(renamed.changed).toBe(1)
+    expect(renamed.fields).toBe("name")
+
+    api.patients.describe(p)
+    let described = api.patients.getById(p)
+    expect(described.changed).toBe(4)
+    expect(described.fields).toBe("name,diagnosis,changed,fields")
+  }
+}
