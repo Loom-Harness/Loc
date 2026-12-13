@@ -38,6 +38,7 @@ import type {
   BoundedContextIR,
   DeployableIR,
   ExprIR,
+  ObserveEventIR,
   SystemIR,
   TimerCadenceIR,
   TypeIR,
@@ -99,28 +100,92 @@ import {
  *  - `internal` — a non-HTTP entry: nothing outside the deployable calls it. */
 export type EntryRole = "api" | "infrastructure" | "internal";
 
+/** The write join points an entry fires (`observe`, `src/ir/plan/observers.ts`):
+ *  a fixed list for a lifecycle route, `body` when its body decides (any of
+ *  them, through the repository save and delete), `none` when it writes no
+ *  aggregate row.  The test reset empties the tables wholesale; it is test
+ *  infrastructure and fires no observer. */
+export type EntryWrites = "none" | "body" | readonly ObserveEventIR[];
+
 /** Every entry kind a deployable can have, with its role, how it is reached,
  *  whether it names row-scope targets (`route-scope.ts`), which gate ladder it
- *  renders (`gate-ladder.ts`) and whether it answers with values that can
- *  carry a mask (`mask-points.ts`).  `EntryKind` is this table's key set, so a kind exists only with
+ *  renders (`gate-ladder.ts`), whether it answers with values that can
+ *  carry a mask (`mask-points.ts`) and which write join points it fires.  `EntryKind` is this table's key set, so a kind exists only with
  *  its row, and the census checks every row is reached: a gateway's kinds on
  *  a gateway, every other kind on every backend. */
 export const ENTRY_KINDS = {
   // HTTP — the api surface.
-  create: { role: "api", via: "http", rows: "always", ladder: "create", masks: "none" },
-  getById: { role: "api", via: "http", rows: "always", ladder: "read", masks: "always" },
-  destroy: { role: "api", via: "http", rows: "always", ladder: "destroy", masks: "none" },
-  operation: { role: "api", via: "http", rows: "always", ladder: "operation", masks: "body" },
-  gateProbe: { role: "api", via: "http", rows: "always", ladder: "probe", masks: "none" },
-  find: { role: "api", via: "http", rows: "always", ladder: "read", masks: "always" },
-  history: { role: "api", via: "http", rows: "always", ladder: "read", masks: "always" },
-  workflowStart: { role: "api", via: "http", rows: "body", ladder: "body", masks: "body" },
+  create: {
+    role: "api",
+    via: "http",
+    rows: "always",
+    ladder: "create",
+    masks: "none",
+    writes: ["create"],
+  },
+  getById: {
+    role: "api",
+    via: "http",
+    rows: "always",
+    ladder: "read",
+    masks: "always",
+    writes: "none",
+  },
+  destroy: {
+    role: "api",
+    via: "http",
+    rows: "always",
+    ladder: "destroy",
+    masks: "none",
+    writes: ["delete"],
+  },
+  operation: {
+    role: "api",
+    via: "http",
+    rows: "always",
+    ladder: "operation",
+    masks: "body",
+    writes: ["update"],
+  },
+  gateProbe: {
+    role: "api",
+    via: "http",
+    rows: "always",
+    ladder: "probe",
+    masks: "none",
+    writes: "none",
+  },
+  find: {
+    role: "api",
+    via: "http",
+    rows: "always",
+    ladder: "read",
+    masks: "always",
+    writes: "none",
+  },
+  history: {
+    role: "api",
+    via: "http",
+    rows: "always",
+    ladder: "read",
+    masks: "always",
+    writes: "none",
+  },
+  workflowStart: {
+    role: "api",
+    via: "http",
+    rows: "body",
+    ladder: "body",
+    masks: "body",
+    writes: "body",
+  },
   workflowInstances: {
     role: "api",
     via: "http",
     rows: "always",
     ladder: "instance",
     masks: "always",
+    writes: "none",
   },
   workflowInstance: {
     role: "api",
@@ -128,6 +193,7 @@ export const ENTRY_KINDS = {
     rows: "always",
     ladder: "instance",
     masks: "always",
+    writes: "none",
   },
   projectionList: {
     role: "api",
@@ -135,6 +201,7 @@ export const ENTRY_KINDS = {
     rows: "always",
     ladder: "projection",
     masks: "always",
+    writes: "none",
   },
   projectionGet: {
     role: "api",
@@ -142,6 +209,7 @@ export const ENTRY_KINDS = {
     rows: "always",
     ladder: "projection",
     masks: "always",
+    writes: "none",
   },
   queryProjection: {
     role: "api",
@@ -149,33 +217,120 @@ export const ENTRY_KINDS = {
     rows: "always",
     ladder: "projection",
     masks: "always",
+    writes: "none",
   },
-  explicitRoute: { role: "api", via: "http", rows: "body", ladder: "body", masks: "body" },
+  explicitRoute: {
+    role: "api",
+    via: "http",
+    rows: "body",
+    ladder: "body",
+    masks: "body",
+    writes: "body",
+  },
   // HTTP — infrastructure.
-  health: { role: "infrastructure", via: "http", rows: "none", ladder: "none", masks: "none" },
-  ready: { role: "infrastructure", via: "http", rows: "none", ladder: "none", masks: "none" },
-  metrics: { role: "infrastructure", via: "http", rows: "none", ladder: "none", masks: "none" },
-  openapi: { role: "infrastructure", via: "http", rows: "none", ladder: "none", masks: "none" },
-  info: { role: "infrastructure", via: "http", rows: "none", ladder: "none", masks: "none" },
-  testReset: { role: "infrastructure", via: "http", rows: "none", ladder: "none", masks: "none" },
-  authMe: { role: "infrastructure", via: "http", rows: "none", ladder: "none", masks: "none" },
-  authLogin: { role: "infrastructure", via: "http", rows: "none", ladder: "none", masks: "none" },
+  health: {
+    role: "infrastructure",
+    via: "http",
+    rows: "none",
+    ladder: "none",
+    masks: "none",
+    writes: "none",
+  },
+  ready: {
+    role: "infrastructure",
+    via: "http",
+    rows: "none",
+    ladder: "none",
+    masks: "none",
+    writes: "none",
+  },
+  metrics: {
+    role: "infrastructure",
+    via: "http",
+    rows: "none",
+    ladder: "none",
+    masks: "none",
+    writes: "none",
+  },
+  openapi: {
+    role: "infrastructure",
+    via: "http",
+    rows: "none",
+    ladder: "none",
+    masks: "none",
+    writes: "none",
+  },
+  info: {
+    role: "infrastructure",
+    via: "http",
+    rows: "none",
+    ladder: "none",
+    masks: "none",
+    writes: "none",
+  },
+  testReset: {
+    role: "infrastructure",
+    via: "http",
+    rows: "none",
+    ladder: "none",
+    masks: "none",
+    writes: "none",
+  },
+  authMe: {
+    role: "infrastructure",
+    via: "http",
+    rows: "none",
+    ladder: "none",
+    masks: "none",
+    writes: "none",
+  },
+  authLogin: {
+    role: "infrastructure",
+    via: "http",
+    rows: "none",
+    ladder: "none",
+    masks: "none",
+    writes: "none",
+  },
   authCallback: {
     role: "infrastructure",
     via: "http",
     rows: "none",
     ladder: "none",
     masks: "none",
+    writes: "none",
   },
-  authRefresh: { role: "infrastructure", via: "http", rows: "none", ladder: "none", masks: "none" },
-  authLogout: { role: "infrastructure", via: "http", rows: "none", ladder: "none", masks: "none" },
-  fileUpload: { role: "infrastructure", via: "http", rows: "none", ladder: "none", masks: "none" },
+  authRefresh: {
+    role: "infrastructure",
+    via: "http",
+    rows: "none",
+    ladder: "none",
+    masks: "none",
+    writes: "none",
+  },
+  authLogout: {
+    role: "infrastructure",
+    via: "http",
+    rows: "none",
+    ladder: "none",
+    masks: "none",
+    writes: "none",
+  },
+  fileUpload: {
+    role: "infrastructure",
+    via: "http",
+    rows: "none",
+    ladder: "none",
+    masks: "none",
+    writes: "none",
+  },
   fileDownload: {
     role: "infrastructure",
     via: "http",
     rows: "always",
     ladder: "none",
     masks: "none",
+    writes: "none",
   },
   realtimeEvents: {
     role: "infrastructure",
@@ -183,8 +338,16 @@ export const ENTRY_KINDS = {
     rows: "none",
     ladder: "none",
     masks: "always",
+    writes: "none",
   },
-  uiHost: { role: "infrastructure", via: "http", rows: "none", ladder: "none", masks: "none" },
+  uiHost: {
+    role: "infrastructure",
+    via: "http",
+    rows: "none",
+    ladder: "none",
+    masks: "none",
+    writes: "none",
+  },
   // HTTP — a gateway's own, under its reserved prefix.
   gatewayHealth: {
     role: "infrastructure",
@@ -192,22 +355,73 @@ export const ENTRY_KINDS = {
     rows: "none",
     ladder: "none",
     masks: "none",
+    writes: "none",
   },
-  gatewayApps: { role: "infrastructure", via: "http", rows: "none", ladder: "none", masks: "none" },
+  gatewayApps: {
+    role: "infrastructure",
+    via: "http",
+    rows: "none",
+    ladder: "none",
+    masks: "none",
+    writes: "none",
+  },
   // Non-HTTP.
-  reactor: { role: "internal", via: "event", rows: "body", ladder: "body", masks: "none" },
+  reactor: {
+    role: "internal",
+    via: "event",
+    rows: "body",
+    ladder: "body",
+    masks: "none",
+    writes: "body",
+  },
   workflowEventStart: {
     role: "internal",
     via: "event",
     rows: "body",
     ladder: "body",
     masks: "none",
+    writes: "body",
   },
-  projectionFold: { role: "internal", via: "event", rows: "none", ladder: "none", masks: "none" },
-  timer: { role: "internal", via: "schedule", rows: "none", ladder: "none", masks: "none" },
-  brokerConsumer: { role: "internal", via: "channel", rows: "none", ladder: "none", masks: "none" },
-  outboxRelay: { role: "internal", via: "boot", rows: "none", ladder: "none", masks: "none" },
-  inboxPurge: { role: "internal", via: "boot", rows: "none", ladder: "none", masks: "none" },
+  projectionFold: {
+    role: "internal",
+    via: "event",
+    rows: "none",
+    ladder: "none",
+    masks: "none",
+    writes: "none",
+  },
+  timer: {
+    role: "internal",
+    via: "schedule",
+    rows: "none",
+    ladder: "none",
+    masks: "none",
+    writes: "body",
+  },
+  brokerConsumer: {
+    role: "internal",
+    via: "channel",
+    rows: "none",
+    ladder: "none",
+    masks: "none",
+    writes: "none",
+  },
+  outboxRelay: {
+    role: "internal",
+    via: "boot",
+    rows: "none",
+    ladder: "none",
+    masks: "none",
+    writes: "none",
+  },
+  inboxPurge: {
+    role: "internal",
+    via: "boot",
+    rows: "none",
+    ladder: "none",
+    masks: "none",
+    writes: "none",
+  },
 } as const satisfies Record<
   string,
   {
@@ -216,6 +430,7 @@ export const ENTRY_KINDS = {
     rows: EntryRows;
     ladder: LadderKind;
     masks: EntryMasks;
+    writes: EntryWrites;
   }
 >;
 

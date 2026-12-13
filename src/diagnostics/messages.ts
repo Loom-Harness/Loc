@@ -51,6 +51,7 @@ import * as lifecycle from "./messages/lifecycle.js";
 import * as migration from "./messages/migration.js";
 import * as model from "./messages/model.js";
 import * as names from "./messages/names.js";
+import * as observe from "./messages/observe.js";
 import * as page from "./messages/page.js";
 import * as persistence from "./messages/persistence.js";
 import * as projection from "./messages/projection.js";
@@ -75,6 +76,7 @@ export const MESSAGE_FAMILIES = {
   workflow,
   transaction,
   lifecycle,
+  observe,
   timer,
   eventing,
   auth,
@@ -100,6 +102,7 @@ export const DIAGNOSTIC_MESSAGES = {
   ...workflow.messages,
   ...transaction.messages,
   ...lifecycle.messages,
+  ...observe.messages,
   ...timer.messages,
   ...eventing.messages,
   ...auth.messages,

@@ -30,8 +30,11 @@ const OPTIONAL_MEMBERS: Readonly<Record<string, number>> = {
   // Kept: a save-time precondition's `capabilityOrigin` is absent on a
   // hand-written one (only a capability splice has an origin), the `builtin`
   // mark, absent on every aggregate a model declares, and an aggregate's
-  // `derivedSurface`, absent outside a deployable's view of it.
-  "aggregate.ts": 15,
+  // `derivedSurface`, absent outside a deployable's view of it.  An aggregate's
+  // `observers` are absent when it declares none (every builtin and test-built
+  // aggregate), an observer's `guard` without a `when`, and its
+  // `capabilityOrigin` on a hand-written one, as for a precondition.
+  "aggregate.ts": 18,
 
   // Kept: the read clauses a find may lack (`requires`, `filter`,
   // `criterionRef`, `defaultSort`) and its four synthesis flags, the history

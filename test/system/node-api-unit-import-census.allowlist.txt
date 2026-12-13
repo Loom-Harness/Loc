@@ -549,6 +549,10 @@ nullable-load.ddd d/a/routes.ts host-schema host/schema
 nullable-load.ddd d/a/routes.ts repository shop/order.repository
 numeric-operands.ddd d/sales-api/order.routes.ts aggregate sales/order
 numeric-operands.ddd d/sales-api/order.routes.ts repository sales/order.repository
+observe-write.ddd d/shop-api/deadLetter.routes.ts aggregate orders/deadLetter
+observe-write.ddd d/shop-api/deadLetter.routes.ts repository orders/deadLetter.repository
+observe-write.ddd d/shop-api/order.routes.ts aggregate orders/order
+observe-write.ddd d/shop-api/order.routes.ts repository orders/order.repository
 op-persist-field-invariant.ddd d/stock-api/counter.routes.ts aggregate stock/counter
 op-persist-field-invariant.ddd d/stock-api/counter.routes.ts repository stock/counter.repository
 op-return-this.ddd d/bank-api/account.routes.ts aggregate ledger/account

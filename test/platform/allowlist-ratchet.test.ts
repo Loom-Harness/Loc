@@ -117,7 +117,10 @@ const REGISTERED: Ratchet[] = [
     // behavioral fixture and test/language/validation/frame.test.ts.
     // 26 -> 27: +SubframeClause — an area's `subframe:`, on the same grounds
     // as `frame:` and covered by the same two tests (#6400, open).
-    max: 27,
+    // 27 -> 28: +ObserveDecl — an `observe` member renders on node only and
+    // every frozen backend refuses it, while showcase.ddd generates on all
+    // five; covered by the observe-write corpus fixture (#7261, open).
+    max: 28,
   },
   // Per-backend corpus compile-tier skips (a widening gate FIXES the emitter
   // and drops the entry — see each file's header).
