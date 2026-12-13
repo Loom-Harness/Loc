@@ -182,6 +182,7 @@ import {
   isWorkflowCreateDecl,
   type PayloadDecl,
 } from "../generated/ast.js";
+import { resolvePageLink } from "../page-link.js";
 import { stdFunction } from "../stdlib.js";
 import type { DeclIndex } from "./decl-index.js";
 import {
@@ -195,6 +196,17 @@ import { primitiveFieldType } from "./primitive-fields.js";
 import { astProjectionReadShape, astProjectionWireShape } from "./projection-shape.js";
 import { qualifiedOutOfScopePolicyCall } from "./qualified-policy.js";
 import { isPrim, PAGED_META, type RecordShape, Ty, wireOf } from "./ty.js";
+
+/** True when `lit` is the value of a `banner:` entry of a `Frame { … }`. */
+function isFrameBanner(lit: AstNode): boolean {
+  const entry = lit.$container;
+  return (
+    entry?.$type === "BuilderEntry" &&
+    (entry as { name?: string }).name === "banner" &&
+    entry.$container?.$type === "BuilderCall" &&
+    (entry.$container as { type?: string }).type === "Frame"
+  );
+}
 
 // ---------------------------------------------------------------------------
 // Scope model (design §D4): one persistent chain, built by the walk.
@@ -852,7 +864,10 @@ export class Elaborator {
       return Ty.array(acc ?? Ty.never);
     }
     if (isObjectLit(e)) {
-      for (const f of e.fields) this.synth(f.value, scope);
+      const fields: Record<string, Ty> = {};
+      for (const f of e.fields) fields[f.name] = this.synth(f.value, scope);
+      // A frame's `banner: { start: …, end: … }` is a fixed record of slots.
+      if (isFrameBanner(e)) return Ty.record({ of: "fields", name: "banner", fields });
       return Ty.unknown("no-rule");
     }
     if (isBuilderCall(e)) return this.synthBuilder(e, scope);
@@ -929,6 +944,8 @@ export class Elaborator {
     // A requirement property value (`type: UserStory`, `tags: [auth]`) names
     // a requirement type, status or tag, never a value of the model.
     if (AstUtils.getContainerOfType(node, isRequirementProp)) return Ty.unknown("not-a-value");
+    // `frame: none` — the one place `none` names the absence of a frame.
+    if (name === "none" && node.$container?.$type === "FrameClause") return Ty.none;
     return Ty.unknown("unresolved-name");
   }
 
@@ -1626,6 +1643,16 @@ export class Elaborator {
   // ---- postfix chains ---------------------------------------------------------
 
   private synthChain(e: PostfixChain, scope: Scope): Ty {
+    // A typed page link (`Home()`, `Reports.Revenue(id: x)`): its arguments are
+    // typed in place and the link itself is the page's route, a string.
+    if (scope.frame.ui && resolvePageLink(e)) {
+      const call = e.suffixes[e.suffixes.length - 1];
+      const args = call && (isCallSuffix(call) || isMemberSuffix(call)) ? call.args : [];
+      for (const a of args) this.synth(a.value, scope);
+      // The head names a page (or area), not a value.
+      if (isNameRef(e.head)) this.types.set(e.head, Ty.unknown("not-a-value"));
+      return Ty.prim("string");
+    }
     const first = e.suffixes[0];
     const headName = isNameRef(e.head) ? e.head.name : undefined;
     let cur: Ty | undefined;
