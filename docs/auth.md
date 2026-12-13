@@ -354,8 +354,10 @@ export function principalCopy(user: Record<string, unknown>): Record<string, unk
 Each audit row also records `tenant_id` — the audited row's owner (a registry
 row is its own, a `tenantOwned` row its `tenantId`, null outside tenancy) —
 and `operating_org`, the org the command ran in. A `sensitive(…)` field's value
-never enters the row: only the names of the tagged fields a command changed
-are kept, and the history shows such a change with no values.
+enters the row sealed under its data subject's key: any reader who passes
+`read AuditEntry` sees it while the subject's key exists, and it shows as
+`erased` once the subject's key is erased. `secret` and `internal` fields never
+enter the row.
 
 A save with no user behind it is still stamped: `createdBy` / `updatedBy`
 take the user whose request caused it (`causedBy`), else the all-zero system
@@ -841,7 +843,7 @@ So there are two entries, and the naming is the safety property:
 | function | who calls it |
 |---|---|
 | `create_<agg>/2` (the plain name) | the request-side doors — controller, LiveView form, `DestroyForm` |
-| `create_<agg>_unguarded/1` | the in-process callers — workflow step, event dispatch, emitted integration test |
+| `create_<agg>_unguarded/1` | the in-process callers — workflow block, event dispatch, emitted integration test |
 
 The guarded one keeps the obvious name and delegates *through* the unguarded one,
 so a caller that guesses `create_<agg>` gets the gate and there is exactly one
@@ -1414,7 +1416,7 @@ aggregate.update((body.name === undefined ? aggregate.name : body.name), (body.s
 ```
 
 The gate is a hoisted `requires`, so it runs wherever the operation's gates run
-(the route, a workflow step, and on Phoenix the context seam the LiveView edit
+(the route, a workflow block, and on Phoenix the context seam the LiveView edit
 form also calls).  A client that echoes a whole read body back sends the masked
 key as `null`, so it is refused: send only the keys you mean to change.
 

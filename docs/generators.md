@@ -1280,7 +1280,7 @@ class defines:
 | `type` | the leading segment of a type-level name (`<Wf>State`, a module) | `upperFirst` | `upperFirst` | `upperFirst` | `upperFirst` | `upperFirst` |
 | `stem` | the leading segment of a value-level name (`run_<wf>`, a handle, a file stem) | `lowerFirst` | `lowerFirst` | `lowerFirst` | `snake` | `snake` |
 
-So a workflow step calling an operation named `then` on node calls the escaped member
+So a workflow block calling an operation named `then` on node calls the escaped member
 the aggregate defines, not a second spelling.
 
 An OpenAPI operationId is a wire name, decided once for every backend as a token
