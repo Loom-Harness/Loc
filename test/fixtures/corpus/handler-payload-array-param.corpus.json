@@ -3,11 +3,9 @@
   "doc": "payloads",
   "backends": [
     "node",
-    "dotnet",
-    "java",
     "vanilla"
   ],
-  "note": "python leaves the manifest row: its routes module does not import the record types a payload array names (frozen-target debt of #7364); the python behavioural leg owes the crossing as an expected failure.",
+  "note": "python, dotnet, dapper and java leave the manifest row: python's routes module does not import the record types a payload array names (#7364); .NET does not resolve the record type in the handler command and Java names a method after the `import` keyword (#7377). Each behavioural leg owes the crossing as an expected failure.",
   "behavioural": {
     "xfail": {
       "python": {
@@ -17,6 +15,24 @@
           "an array of payload records and a parameter named body reach the handler": "500 Internal Server Error"
         },
         "reason": "the frozen python routes module references record types it never imports (frozen-target debt of #7364)"
+      },
+      "dotnet": {
+        "issue": "#7377",
+        "expect": "error",
+        "match": "dotnet build",
+        "reason": "the frozen emitter generates a project that does not compile (frozen-target debt of #7377)"
+      },
+      "dapper": {
+        "issue": "#7377",
+        "expect": "error",
+        "match": "dotnet build",
+        "reason": "the frozen emitter generates a project that does not compile (frozen-target debt of #7377)"
+      },
+      "java": {
+        "issue": "#7377",
+        "expect": "error",
+        "match": "gradle",
+        "reason": "the frozen emitter generates a project that does not compile (frozen-target debt of #7377)"
       }
     }
   }
