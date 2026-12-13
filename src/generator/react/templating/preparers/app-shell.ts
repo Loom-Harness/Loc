@@ -383,7 +383,18 @@ export function prepareAppShellVM(
   const navSectionsVM = withNavLabelTokens(
     finalNavSections,
     i18nEnabled ? JSX_NAV_LABELS : undefined,
-  );
+  ).map((section) => {
+    // A heading over links that are ALL gated renders only while one gate
+    // passes; a section with any ungated or external link always shows it.
+    const gates = section.entries.map((e) => (e.external ? undefined : e.requiresJs));
+    const allGated = gates.length > 0 && gates.every((g): g is string => !!g);
+    return allGated
+      ? {
+          ...section,
+          headingGateJs: [...new Set(gates as string[])].map((g) => `(${g})`).join(" || "),
+        }
+      : section;
+  });
   // The App-shell binds the session user only when at least one nav entry is
   // actually gated — binding it under bare `authUi` (with no gated link) would
   // leave `currentUser` + the `useSession` import unused, which the generated
