@@ -5,8 +5,6 @@
   "note": "split from `audit-history` (auth-less, so it can pose none of these) rather than widening it, so that golden stays the reviewed answer key it is; the refused side of every gate is AUTHZ_LADDERS[\"audit-history-guarded\"]",
   "apiCaller": {
     "unattributed": [
-      "api.employees.history (no derived operation)",
-      "api.payslips.history (no derived operation)",
       "api.promoteIfPresent.run (no such aggregate)"
     ]
   },

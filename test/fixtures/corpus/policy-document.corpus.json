@@ -2,16 +2,6 @@
   "title": "`policy { allow local / deny }` on a `shape: document` aggregate — the authz ladder applied IN-APP, where it cannot be a column predicate",
   "doc": "auth",
   "backends": "IN_APP_DOCUMENT_FILTER",
-  "apiCaller": {
-    "//": "`policy-document` declares `tenancy by user.tenantId of Org` too, so its `Org` is a fourth tenant registry joining the same one cause as `policy-deny` directly above: the deny/deep stances are fully driven by the fixture's own caller, and asserting the 404s these five routes DO answer would pin the harness artefact rather than the feature.",
-    "uncalled": {
-      "createOrg": "tenantRegistryRow",
-      "getOrgById": "tenantRegistryRow",
-      "destroyOrg": "tenantRegistryRow",
-      "updateOrg": "tenantRegistryRow",
-      "allOrg": "tenantRegistryRow"
-    }
-  },
   "authzGate": {
     "//": "── the same two stances on a `shape: document` aggregate ──────────────── `Note` is the deny carve-out (principal-free); `Thing` carries `allow local` — principal-REFERENCING, but anchored on the claim the two harness identities share, so still not discriminable — and `Org` is the hierarchy registry's self-scope.  This fixture is the one whose `.ddd` argues at the site for no ladder at all, and that argument holds; see finding 3.",
     "create POST /api/notes": "principalFreeGate",

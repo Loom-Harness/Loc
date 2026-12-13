@@ -9,12 +9,7 @@
       "getOrganizationById": "tenantRegistryRow",
       "destroyOrganization": "tenantRegistryRow",
       "updateOrganization": "tenantRegistryRow"
-    },
-    "unattributed": [
-      "api.allTimeVolume.list (no such aggregate)",
-      "api.orderVolume.list (no such aggregate)",
-      "api.salesTotals.list (no such aggregate)"
-    ]
+    }
   },
   "authzGate": {
     "//": "The fixture wave-3 row 3.3 drained.  Every gate on it is the TENANCY scope filter and nothing else — there is no `requires` in the system — so the in-tenant unauthorized principal is correctly ALLOWED and a 403 arm would assert a refusal that must not happen.  What the drain added is a value assertion the ladder cannot express anyway: a leaking aggregation answers 200 with a wrong NUMBER. The registry aggregate's own surface, same class as its twins in `tenancy-owned` / `tenancy-claim-name` below.",
