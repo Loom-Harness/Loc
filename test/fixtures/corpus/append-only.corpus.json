@@ -9,49 +9,49 @@
   "behavioural": {
     "xfail": {
       "dotnet": {
-        "//": "The hand-written Amend body ships for node only (hatches/append-only/node/); a frozen backend serves the scaffold stub, which answers 501 where the node body reaches the guarded save and answers 409.",
+        "//": "The hand-written Amend body ships for node only (hatches/append-only/node/); without one this backend never reaches the always-false save precondition, so the call answers something other than 409.",
         "issue": "#7279",
         "expect": "fail",
         "tests": {
           "an append-only row is readable and a hand-written change answers 409": "expected rejection .* to match"
         },
-        "reason": "no hand-written Amend body exists for this backend; the scaffold stub answers 501, not the 409 the guarded save answers"
+        "reason": "no hand-written Amend body exists for this backend, so the call never reaches the guarded save that answers 409"
       },
       "dapper": {
-        "//": "The hand-written Amend body ships for node only (hatches/append-only/node/); a frozen backend serves the scaffold stub, which answers 501 where the node body reaches the guarded save and answers 409.",
+        "//": "The hand-written Amend body ships for node only (hatches/append-only/node/); without one this backend never reaches the always-false save precondition, so the call answers something other than 409.",
         "issue": "#7279",
         "expect": "fail",
         "tests": {
           "an append-only row is readable and a hand-written change answers 409": "expected rejection .* to match"
         },
-        "reason": "no hand-written Amend body exists for this backend; the scaffold stub answers 501, not the 409 the guarded save answers"
+        "reason": "no hand-written Amend body exists for this backend, so the call never reaches the guarded save that answers 409"
       },
       "java": {
-        "//": "The hand-written Amend body ships for node only (hatches/append-only/node/); a frozen backend serves the scaffold stub, which answers 501 where the node body reaches the guarded save and answers 409.",
+        "//": "The hand-written Amend body ships for node only (hatches/append-only/node/); without one this backend never reaches the always-false save precondition, so the call answers something other than 409.",
         "issue": "#7279",
         "expect": "fail",
         "tests": {
           "an append-only row is readable and a hand-written change answers 409": "expected rejection .* to match"
         },
-        "reason": "no hand-written Amend body exists for this backend; the scaffold stub answers 501, not the 409 the guarded save answers"
+        "reason": "no hand-written Amend body exists for this backend, so the call never reaches the guarded save that answers 409"
       },
       "python": {
-        "//": "The hand-written Amend body ships for node only (hatches/append-only/node/); a frozen backend serves the scaffold stub, which answers 501 where the node body reaches the guarded save and answers 409.",
-        "issue": "#7279",
+        "//": "The hand-written Amend body ships for node only (hatches/append-only/node/); without one this backend never reaches the always-false save precondition, so the call answers something other than 409.",
+        "issue": "#7279, #4211",
         "expect": "fail",
         "tests": {
-          "an append-only row is readable and a hand-written change answers 409": "expected rejection .* to match"
+          "an append-only row is readable and a hand-written change answers 409": "expected rejection .*→ 422 .* to match"
         },
-        "reason": "no hand-written Amend body exists for this backend; the scaffold stub answers 501, not the 409 the guarded save answers"
+        "reason": "no hand-written Amend body exists for this backend, so the call never reaches the guarded save that answers 409; booted, python answers 422 first because an explicit-route commandHandler body takes snake_case keys (`entry_id`)"
       },
       "elixir": {
-        "//": "The hand-written Amend body ships for node only (hatches/append-only/node/); a frozen backend serves the scaffold stub, which answers 501 where the node body reaches the guarded save and answers 409.",
+        "//": "The hand-written Amend body ships for node only (hatches/append-only/node/); without one this backend never reaches the always-false save precondition, so the call answers something other than 409.",
         "issue": "#7279",
         "expect": "fail",
         "tests": {
           "an append-only row is readable and a hand-written change answers 409": "expected rejection .* to match"
         },
-        "reason": "no hand-written Amend body exists for this backend; the scaffold stub answers 501, not the 409 the guarded save answers"
+        "reason": "no hand-written Amend body exists for this backend, so the call never reaches the guarded save that answers 409"
       }
     }
   }
