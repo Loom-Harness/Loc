@@ -43,13 +43,15 @@ const FORBIDDEN_HOST_FILE = new Set(["schema", "entities", "repository-ports", "
  *  fixture's derived `Delivery` routes (a reviewed raise; they fall with the
  *  rest when derived routes stop running against the aggregate class).  The
  *  `document-update-stamp` fixture's derived `Page` routes raised `aggregate` and `repository`
- *  by one more (a reviewed raise, same cause). */
+ *  by one more (a reviewed raise, same cause).  The
+ *  `observe-write` fixture's derived `Order` routes raised both by two more
+ *  (same cause). */
 const PINS = {
   deferred:
     "derived routes still run their bodies inline against the aggregate class and its repository",
   reviewUntil: "2027-04-30",
   blockedBy: "#5377",
-  max: { aggregate: 483, repository: 591, "host-schema": 109, "handler-impl": 5 } as Readonly<
+  max: { aggregate: 485, repository: 593, "host-schema": 109, "handler-impl": 5 } as Readonly<
     Record<string, number>
   >,
 };
