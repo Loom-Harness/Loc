@@ -31,6 +31,7 @@ import { type AstNode, AstUtils } from "langium";
 import {
   type Aggregate,
   type CallArg,
+  type Create,
   type Expression,
   isAggregate,
   isBoundedContext,
@@ -48,6 +49,25 @@ import {
 } from "./generated/ast.js";
 import { originOf } from "./macro-origin.js";
 
+/** The member name of the unnamed factory call `Agg.create(…)`. */
+export const FACTORY_MEMBER = "create";
+
+/** The named `create open(…)` of an event-sourced aggregate that `Agg.open(…)`
+ *  calls.  An event-sourced aggregate has exactly one create (a second is
+ *  `loom.event-sourced-multiple-creates`) and its one factory runs that action,
+ *  so the named spelling and `Agg.create(…)` are one factory. */
+export function namedEventLogCreate(agg: Aggregate, name: string): Create | undefined {
+  if (agg.persistedAs !== "eventLog") return undefined;
+  const c = agg.members.find((m) => isCreate(m) && m.name === name);
+  return c && isCreate(c) ? c : undefined;
+}
+
+/** Whether `Agg.<member>(…)` is a factory call: `create`, or the name of the
+ *  event-sourced aggregate's named create. */
+export function isFactoryMember(agg: Aggregate, member: string): boolean {
+  return member === FACTORY_MEMBER || namedEventLogCreate(agg, member) !== undefined;
+}
+
 const SERVER_OWNED: ReadonlySet<string> = new Set(["managed", "token", "internal"]);
 
 /** The parameters of the aggregate's unnamed `create(…)` when the author
@@ -57,7 +77,11 @@ const SERVER_OWNED: ReadonlySet<string> = new Set(["managed", "token", "internal
  *  `X.create(…)` always runs the create action (every backend's event-sourced
  *  factory runs the action's body, which emits and folds the creation
  *  events), so its parameters are the input even when there are none. */
-export function declaredCreateParams(agg: Aggregate): readonly Parameter[] | undefined {
+export function declaredCreateParams(
+  agg: Aggregate,
+  member: string = FACTORY_MEMBER,
+): readonly Parameter[] | undefined {
+  if (member !== FACTORY_MEMBER) return namedEventLogCreate(agg, member)?.params;
   const declared = agg.members.find((m) => isCreate(m) && !m.name);
   if (!declared || !isCreate(declared) || originOf(declared)) return undefined;
   if (agg.persistedAs === "eventLog") return declared.params;
@@ -66,8 +90,8 @@ export function declaredCreateParams(agg: Aggregate): readonly Parameter[] | und
 
 /** The input field names a factory call's positional / named arguments bind
  *  to, in order. */
-export function factoryInputNames(agg: Aggregate): string[] {
-  const declared = declaredCreateParams(agg);
+export function factoryInputNames(agg: Aggregate, member: string = FACTORY_MEMBER): string[] {
+  const declared = declaredCreateParams(agg, member);
   return declared ? declared.map((p) => p.name) : factoryInputFieldNames(agg);
 }
 
@@ -121,31 +145,38 @@ export function factoryCallOf(
 ): { chain: PostfixChain; agg: Aggregate; call: MemberSuffix } | undefined {
   if (!isPostfixChain(node) || !isNameRef(node.head)) return undefined;
   const first = node.suffixes[0];
-  if (!first || !isMemberSuffix(first) || !first.call || first.member !== "create") {
-    return undefined;
-  }
+  if (!first || !isMemberSuffix(first) || !first.call) return undefined;
+  const member = first.member;
   const name = node.head.name;
   const ctx = AstUtils.getContainerOfType(node, isBoundedContext);
   const local = ctx?.members.find((m) => isAggregate(m) && m.name === name);
-  if (local && isAggregate(local)) return { chain: node, agg: local, call: first };
+  if (local && isAggregate(local)) {
+    return isFactoryMember(local, member) ? { chain: node, agg: local, call: first } : undefined;
+  }
   if (ctx) return undefined;
   const model = AstUtils.getContainerOfType(node, isModel);
   if (!model) return undefined;
   for (const c of AstUtils.streamAllContents(model)) {
     if (!isBoundedContext(c)) continue;
     const agg = c.members.find((m) => isAggregate(m) && m.name === name);
-    if (agg && isAggregate(agg)) return { chain: node, agg, call: first };
+    if (agg && isAggregate(agg)) {
+      return isFactoryMember(agg, member) ? { chain: node, agg, call: first } : undefined;
+    }
   }
   return undefined;
 }
 
 /** Map a factory call's positional / named arguments onto field names. */
-export function factoryArgs(agg: Aggregate, args: readonly CallArg[]): FactoryArgs {
-  const inputs = factoryInputNames(agg);
+export function factoryArgs(
+  agg: Aggregate,
+  args: readonly CallArg[],
+  member: string = FACTORY_MEMBER,
+): FactoryArgs {
+  const inputs = factoryInputNames(agg, member);
   const named = args.filter((a) => a.name);
   if (named.length > 0 && named.length < args.length) return { kind: "mixed" };
   if (named.length === 0) {
-    if (args.length > 0 && !declaredCreateParams(agg)) {
+    if (args.length > 0 && !declaredCreateParams(agg, member)) {
       return { kind: "positional-without-create", inputs };
     }
     if (args.length > inputs.length) return { kind: "arity", given: args.length, inputs };
@@ -177,9 +208,10 @@ export function factoryArgs(agg: Aggregate, args: readonly CallArg[]): FactoryAr
 export function factoryRecordFields(
   agg: Aggregate,
   args: readonly CallArg[],
+  member: string = FACTORY_MEMBER,
 ): { name: string; value: Expression }[] | undefined {
   if (isRecordFormCreate(args)) return undefined;
-  const mapped = factoryArgs(agg, args);
+  const mapped = factoryArgs(agg, args, member);
   if (mapped.kind === "fields") return mapped.fields;
   if (mapped.kind !== "unknown-name") return undefined;
   return args.map((a) => ({ name: String(a.name), value: a.value }));
