@@ -101,6 +101,7 @@ system ReactorLoopRollback {
     expect(api.archiveBin.instance(mixed)).toThrow(404)
     let started = api.archiveBin.instance(ok)
     expect(started.bin).toBe(ok.id)
+    expect(api.archiveBin.instances().count()).toBe(1)
 
     // The remaining CRUD routes, on rows no reactor touches.
     let spare = api.items.create({ bin: ok.id, status: "a-open" })

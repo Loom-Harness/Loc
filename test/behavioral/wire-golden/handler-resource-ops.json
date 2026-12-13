@@ -84,6 +84,79 @@
     },
     {
       "seq": 8,
+      "method": "GET",
+      "path": "/api/workflows/archive_trail/instances",
+      "status": 200,
+      "body": [
+        {
+          "orderRef": "<uuid>"
+        }
+      ]
+    },
+    {
+      "seq": 9,
+      "method": "GET",
+      "path": "/api/workflows/archive_trail/instances/{id}",
+      "status": 200,
+      "body": {
+        "orderRef": "<uuid>"
+      }
+    },
+    {
+      "seq": 10,
+      "method": "GET",
+      "path": "/api/orders/{id}",
+      "status": 200,
+      "body": {
+        "id": "<volatile:key>",
+        "name": "ada@hro.test",
+        "rowVersion": 3
+      }
+    },
+    {
+      "seq": 11,
+      "method": "POST",
+      "path": "/api/orders/{id}/update",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 12,
+      "method": "GET",
+      "path": "/api/orders/{id}",
+      "status": 200,
+      "body": {
+        "id": "<volatile:key>",
+        "name": "ada2@hro.test",
+        "rowVersion": 4
+      }
+    },
+    {
+      "seq": 13,
+      "method": "DELETE",
+      "path": "/api/orders/{id}",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 14,
+      "method": "GET",
+      "path": "/api/orders/{id}",
+      "status": 404,
+      "body": {
+        "code": "problem.not-found",
+        "detail": "Order {id} not found",
+        "instance": "/api/orders/{id}",
+        "params": {
+          "type": "Sales.Order"
+        },
+        "status": 404,
+        "title": "Not Found",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 15,
       "method": "PATCH",
       "path": "/api/orders",
       "status": 405,
@@ -97,7 +170,7 @@
       }
     },
     {
-      "seq": 9,
+      "seq": 16,
       "method": "GET",
       "path": "/__loom_no_such_path",
       "status": 404,
@@ -111,7 +184,7 @@
       }
     },
     {
-      "seq": 10,
+      "seq": 17,
       "method": "POST",
       "path": "/api/orders",
       "status": 400,
@@ -125,7 +198,21 @@
       }
     },
     {
-      "seq": 11,
+      "seq": 18,
+      "method": "GET",
+      "path": "/api/workflows/archive_trail/instances/{id}",
+      "status": 404,
+      "body": {
+        "code": "problem.not-found",
+        "detail": "ArchiveTrail {id} not found",
+        "instance": "/api/workflows/archive_trail/instances/{id}",
+        "status": 404,
+        "title": "Not Found",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 19,
       "method": "POST",
       "path": "/api/orders/{id}/retire",
       "status": 404,
@@ -142,7 +229,7 @@
       }
     },
     {
-      "seq": 12,
+      "seq": 20,
       "method": "POST",
       "path": "/api/orders/{id}/retire",
       "status": 404,
@@ -159,7 +246,7 @@
       }
     },
     {
-      "seq": 13,
+      "seq": 21,
       "method": "POST",
       "path": "/api/orders/{id}/retire",
       "status": 404,
@@ -167,6 +254,23 @@
         "code": "problem.not-found",
         "detail": "Order {id} not found",
         "instance": "/api/orders/{id}/retire",
+        "params": {
+          "type": "Sales.Order"
+        },
+        "status": 404,
+        "title": "Not Found",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 22,
+      "method": "POST",
+      "path": "/api/orders/{id}/update",
+      "status": 404,
+      "body": {
+        "code": "problem.not-found",
+        "detail": "Order {id} not found",
+        "instance": "/api/orders/{id}/update",
         "params": {
           "type": "Sales.Order"
         },

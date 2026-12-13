@@ -79,6 +79,8 @@ system Mem {
     let rg = api.members.getById(g)
     expect(rg.status).toBe("erased")
     expect(rg.email).toBe(null)
+    expect(api.memberEraseEverywhere.instances().count()).toBe(1)
+    api.memberEraseEverywhere.instance(api.memberErasures.all().items.first().id)
   }
 
   test e2e "a member's profile is masked for a caller the reader rule refuses" against d {
@@ -169,5 +171,14 @@ system Mem {
     api.memberErasures.create({ user: "tess" })
     as { id: "admin", tenantId: "acme", email: "a@acme.test" }
     expect(api.members.history(t).where(e => e.action == "rename").count).toBe(1)
+  }
+
+  test e2e "an operator erases one membership through its own route" against d {
+    as { id: "admin", tenantId: "acme", email: "a@acme.test" }
+    let m = api.members.create({ user: "fay", role: "clerk", name: "Fay", email: "fay@x.test" })
+    api.members.erase(m)
+    let erased = api.members.getById(m)
+    expect(erased.status).toBe("erased")
+    expect(erased.name).toBe("")
   }
 }

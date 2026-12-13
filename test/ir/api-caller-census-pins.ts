@@ -190,6 +190,23 @@ export const R = {
   tenantRegistryRow:
     "unreachable: registry self-scope `this.id == currentUser.<claim>` — the harness principal's claim is not a row id",
   /**
+   * UNREACHABLE — a read whose answer depends on when the durable relay ran.  A
+   * `delivery: queue` event reaches its reactor through the outbox relay, after
+   * the command's response, so the rows the reactor writes (and the workflow
+   * instance it starts) exist at an instant no `test e2e` step controls; a
+   * golden over the read would pin the relay's timing.
+   */
+  relayTimed:
+    "unreachable: the rows exist only once the durable relay has run, which a test e2e step does not wait for",
+  /**
+   * UNREACHABLE — a grouped read keyed on an enum.  The PGlite oracle builds the
+   * enum as a real Postgres enum (declaration order) while every deployed backend
+   * stores text (lexicographic), so a golden over the group order pins the
+   * oracle's collation rather than the `group by` determinism the grammar states.
+   */
+  groupedEnumOrder:
+    "unreachable: the group order of an enum key differs between the PGlite oracle and a deployed backend",
+  /**
    * UNREACHABLE — an aggregate the api cannot SEED.  `with crudish(updateOnly:
    * true)` emits `update` but no canonical `create`, so no `POST /api/<aggs>`
    * route exists and no row can be minted through the api at all; every

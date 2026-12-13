@@ -117,6 +117,8 @@ system TransactionalWorkflowPostCommitDispatch {
     expect(afterOnce.total).toBe(1)
     let seen = api.audits.getById(afterOnce.items.first().id)
     expect(seen.peerBalance).toBe(110)
+    expect(api.onDebit.instances().count()).toBe(1)
+    api.onDebit.instance(a)
 
     // The rolled-back run: `a`'s debit was saved and its `Debited` drained
     // before the overdraft failed — neither the debit nor the event survives.

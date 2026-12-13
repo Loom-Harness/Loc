@@ -65,6 +65,7 @@ system FoldInitialValuesSys {
     expect(stats.tags.length).toBe(0)
     expect(stats.note).toBeNull()
     expect(stats.lastSeen).toBeNull()
+    expect(api.articleStats.list().count()).toBe(1)
 
     // The derived surface, so each derived route has a runtime caller.
     expect(api.articles.getById(p).path).toBe("/home")

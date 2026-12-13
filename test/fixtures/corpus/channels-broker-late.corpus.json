@@ -6,12 +6,6 @@
     "broker": "after-boot"
   },
   "note": "the boot gate (test/support/fakes/broker-sidecar.mjs) refuses every broker connection until the backend has tried one, so a consumer that connects once at init and gives up fails the boot; a retrying one boots and carries on.",
-  "apiCaller": {
-    "uncalled": {
-      "allOrder": "autoFindAll",
-      "getOrderById": "getById"
-    }
-  },
   "behavioural": {
     "xfail": {
       "python": {
@@ -28,6 +22,11 @@
         "match": "ChannelConsumer",
         "reason": "the Elixir channel consumer connects in init and crashes the boot when the broker is down"
       }
+    }
+  },
+  "apiCaller": {
+    "uncalled": {
+      "route:GET /api/workflows/placed_trail/instances/{id}": "relayTimed"
     }
   }
 }

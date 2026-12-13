@@ -88,6 +88,7 @@ system WorkflowTxContinuation {
     let held = api.hold.run({ account: a.id, amt: 20 })
     expect(held.amount).toBe(20)
     expect(api.accounts.getById(a).balance).toBe(80)
+    expect(api.hold.instances().count()).toBe(1)
 
     // The on handler commits on its own.
     api.release.run({ account: a.id })

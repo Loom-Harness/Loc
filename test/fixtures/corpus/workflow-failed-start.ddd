@@ -39,6 +39,7 @@ system WorkflowFailedStart {
     api.onboarding.run({ customer: c.id, ready: true })
     let started = api.onboarding.instance(c)
     expect(started.step).toBe(1)
+    expect(api.onboarding.instances().count()).toBe(1)
 
     // The remaining CRUD routes.
     api.customers.update(c, { name: "grace" })

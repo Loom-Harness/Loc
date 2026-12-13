@@ -35,13 +35,22 @@
     },
     {
       "seq": 2,
+      "method": "GET",
+      "path": "/api/appointments/{id}/can_confirm",
+      "status": 200,
+      "body": {
+        "allowed": true
+      }
+    },
+    {
+      "seq": 3,
       "method": "POST",
       "path": "/api/appointments/{id}/confirm",
       "status": 204,
       "body": ""
     },
     {
-      "seq": 3,
+      "seq": 4,
       "method": "GET",
       "path": "/api/appointments/{id}",
       "status": 200,
@@ -63,7 +72,7 @@
       }
     },
     {
-      "seq": 4,
+      "seq": 5,
       "method": "POST",
       "path": "/api/appointments/{id}/confirm",
       "status": 409,
@@ -80,7 +89,7 @@
       }
     },
     {
-      "seq": 5,
+      "seq": 6,
       "method": "GET",
       "path": "/api/appointments?dir=asc&sort=patient",
       "status": 200,
@@ -110,7 +119,7 @@
       }
     },
     {
-      "seq": 6,
+      "seq": 7,
       "method": "POST",
       "path": "/api/appointments",
       "status": 422,
@@ -137,7 +146,7 @@
       }
     },
     {
-      "seq": 7,
+      "seq": 8,
       "method": "POST",
       "path": "/api/appointments",
       "status": 422,
@@ -161,7 +170,7 @@
       }
     },
     {
-      "seq": 8,
+      "seq": 9,
       "method": "PATCH",
       "path": "/api/appointments",
       "status": 405,
@@ -175,7 +184,7 @@
       }
     },
     {
-      "seq": 9,
+      "seq": 10,
       "method": "GET",
       "path": "/__loom_no_such_path",
       "status": 404,
@@ -189,7 +198,7 @@
       }
     },
     {
-      "seq": 10,
+      "seq": 11,
       "method": "POST",
       "path": "/api/appointments",
       "status": 400,
@@ -199,23 +208,6 @@
         "instance": "/api/appointments",
         "status": 400,
         "title": "Bad Request",
-        "type": "about:blank"
-      }
-    },
-    {
-      "seq": 11,
-      "method": "POST",
-      "path": "/api/appointments/{id}/confirm",
-      "status": 404,
-      "body": {
-        "code": "problem.not-found",
-        "detail": "Appointment {id} not found",
-        "instance": "/api/appointments/{id}/confirm",
-        "params": {
-          "type": "Scheduling.Appointment"
-        },
-        "status": 404,
-        "title": "Not Found",
         "type": "about:blank"
       }
     },
@@ -238,6 +230,23 @@
     },
     {
       "seq": 13,
+      "method": "POST",
+      "path": "/api/appointments/{id}/confirm",
+      "status": 404,
+      "body": {
+        "code": "problem.not-found",
+        "detail": "Appointment {id} not found",
+        "instance": "/api/appointments/{id}/confirm",
+        "params": {
+          "type": "Scheduling.Appointment"
+        },
+        "status": 404,
+        "title": "Not Found",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 14,
       "method": "POST",
       "path": "/api/appointments/{id}/confirm",
       "status": 404,

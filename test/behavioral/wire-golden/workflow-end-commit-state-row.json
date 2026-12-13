@@ -130,6 +130,18 @@
     },
     {
       "seq": 12,
+      "method": "GET",
+      "path": "/api/workflows/archive_run/instances",
+      "status": 200,
+      "body": [
+        {
+          "bin": "<uuid>",
+          "steps": 1
+        }
+      ]
+    },
+    {
+      "seq": 13,
       "method": "POST",
       "path": "/api/items",
       "status": 201,
@@ -138,21 +150,21 @@
       }
     },
     {
-      "seq": 13,
+      "seq": 14,
       "method": "POST",
       "path": "/api/items/{id}/archive",
       "status": 204,
       "body": ""
     },
     {
-      "seq": 14,
+      "seq": 15,
       "method": "POST",
       "path": "/api/items/{id}/update",
       "status": 204,
       "body": ""
     },
     {
-      "seq": 15,
+      "seq": 16,
       "method": "GET",
       "path": "/api/items",
       "status": 200,
@@ -190,14 +202,14 @@
       }
     },
     {
-      "seq": 16,
+      "seq": 17,
       "method": "DELETE",
       "path": "/api/items/{id}",
       "status": 204,
       "body": ""
     },
     {
-      "seq": 17,
+      "seq": 18,
       "method": "GET",
       "path": "/api/items/{id}",
       "status": 404,
@@ -214,7 +226,7 @@
       }
     },
     {
-      "seq": 18,
+      "seq": 19,
       "method": "GET",
       "path": "/api/bins",
       "status": 200,
@@ -238,14 +250,14 @@
       }
     },
     {
-      "seq": 19,
+      "seq": 20,
       "method": "POST",
       "path": "/api/bins/{id}/update",
       "status": 204,
       "body": ""
     },
     {
-      "seq": 20,
+      "seq": 21,
       "method": "GET",
       "path": "/api/bins/{id}",
       "status": 200,
@@ -256,7 +268,7 @@
       }
     },
     {
-      "seq": 21,
+      "seq": 22,
       "method": "POST",
       "path": "/api/bins",
       "status": 201,
@@ -265,14 +277,14 @@
       }
     },
     {
-      "seq": 22,
+      "seq": 23,
       "method": "DELETE",
       "path": "/api/bins/{id}",
       "status": 204,
       "body": ""
     },
     {
-      "seq": 23,
+      "seq": 24,
       "method": "GET",
       "path": "/api/bins/{id}",
       "status": 404,
@@ -289,7 +301,7 @@
       }
     },
     {
-      "seq": 24,
+      "seq": 25,
       "method": "PATCH",
       "path": "/api/bins",
       "status": 405,
@@ -303,7 +315,7 @@
       }
     },
     {
-      "seq": 25,
+      "seq": 26,
       "method": "GET",
       "path": "/__loom_no_such_path",
       "status": 404,
@@ -317,7 +329,7 @@
       }
     },
     {
-      "seq": 26,
+      "seq": 27,
       "method": "POST",
       "path": "/api/bins",
       "status": 400,
@@ -331,7 +343,7 @@
       }
     },
     {
-      "seq": 27,
+      "seq": 28,
       "method": "GET",
       "path": "/api/workflows/archive_run/instances/{id}",
       "status": 404,
@@ -339,23 +351,6 @@
         "code": "problem.not-found",
         "detail": "ArchiveRun {id} not found",
         "instance": "/api/workflows/archive_run/instances/{id}",
-        "status": 404,
-        "title": "Not Found",
-        "type": "about:blank"
-      }
-    },
-    {
-      "seq": 28,
-      "method": "POST",
-      "path": "/api/items/{id}/archive",
-      "status": 404,
-      "body": {
-        "code": "problem.not-found",
-        "detail": "Item {id} not found",
-        "instance": "/api/items/{id}/archive",
-        "params": {
-          "type": "Stock.Item"
-        },
         "status": 404,
         "title": "Not Found",
         "type": "about:blank"
@@ -397,6 +392,23 @@
     },
     {
       "seq": 31,
+      "method": "POST",
+      "path": "/api/items/{id}/archive",
+      "status": 404,
+      "body": {
+        "code": "problem.not-found",
+        "detail": "Item {id} not found",
+        "instance": "/api/items/{id}/archive",
+        "params": {
+          "type": "Stock.Item"
+        },
+        "status": 404,
+        "title": "Not Found",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 32,
       "method": "POST",
       "path": "/api/bins/{id}/update",
       "status": 404,

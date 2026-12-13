@@ -71,6 +71,7 @@ system ExplicitDispatcherSys {
     let o = api.orders.create({ customerId: "c-1", status: "Draft" })
     api.orders.place(o)
     expect(api.orderBoard.byKey(o.id).note).toBe("placed")
+    expect(api.orderBoard.list().count()).toBe(1)
     expect(api.orders.getById(o).status).toBe("Placed")
     expect(api.orders.all().items.length).toBe(1)
     api.orders.update(o, { customerId: "c-2", status: "Placed" })
