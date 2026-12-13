@@ -34,17 +34,17 @@ system Shop {
       aggregate Order {
         code: string
         status: string
-        operation cancel() { status := "cancelled" }
+        operation abandon() { status := "cancelled" }
       }
       repository Orders for Order { }
       queryHandler GetOrder(orderId: Order id): Order { let o = Orders.get(orderId)  return o }
       queryHandler CountOrders(): int { return 0 }
       commandHandler CancelOrder(orderId: Order id): Order id {
         let o = Orders.get(orderId)
-        o.cancel()
+        o.abandon()
         return o.id
       }
-      commandHandler Purge(orderId: Order id) { let o = Orders.get(orderId)  o.cancel() }
+      commandHandler Purge(orderId: Order id) { let o = Orders.get(orderId)  o.abandon() }
     }
   }
   api SalesApi from Sales {

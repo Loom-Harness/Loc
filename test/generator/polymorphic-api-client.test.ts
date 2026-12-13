@@ -33,6 +33,8 @@ system Poly {
       repository Drivers for Driver { }
       repository Dispatchers for Dispatcher { }
     }
+  }
+  subdomain Y {
     context Yard {
       aggregate Slot with crudish { label: string }
       repository Slots for Slot { }

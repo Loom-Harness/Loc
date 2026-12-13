@@ -18,11 +18,13 @@ async function emit(src: string) {
 
 const SRC = `
 system Acme {
-  subdomain Core {
+  subdomain Sales {
     context Orders {
       aggregate Order with crudish { code: string  status: string }
       repository Orders for Order { }
     }
+  }
+  subdomain Fulfilment {
     context Shipping {
       aggregate Shipment with crudish { orderCode: string  status: string }
       repository Shipments for Shipment { }
@@ -34,8 +36,8 @@ system Acme {
       }
     }
   }
-  api OrdersApi from Core
-  api ShippingApi from Core
+  api OrdersApi from Sales
+  api ShippingApi from Fulfilment
   storage primary { type: postgres }
   resource ordersState   { for: Orders,   kind: state, use: primary }
   resource shippingState { for: Shipping, kind: state, use: primary }
@@ -134,7 +136,7 @@ describe("Hono typed in-system api client", () => {
   });
 
   it("exposes ONLY the operations the SERVING deployable mounts", async () => {
-    // `api OrdersApi from Core` names a SUBDOMAIN holding both Orders and
+    // `api OrdersApi from Sales` names a SUBDOMAIN holding both Orders and
     // Shipping, but `ordersSvc` hosts only Orders and so mounts only the Order
     // routes.  Emitting Shipping client functions would compile clean and 404
     // at runtime — the precise failure this feature exists to prevent.
