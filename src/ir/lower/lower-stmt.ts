@@ -546,7 +546,10 @@ function lowerStatementInner(stmt: Statement, env: Env): { stmt: StmtIR; envAfte
 
 /** The declared union variant a returned value of type `t` produces, or none
  *  when no variant's structural key matches. */
-function returnVariantOf(t: TypeIR, variants: readonly TypeIR[]): ReturnVariantIR | undefined {
+export function returnVariantOf(
+  t: TypeIR,
+  variants: readonly TypeIR[],
+): ReturnVariantIR | undefined {
   const match = variants.find((v) => typeKey(v) === typeKey(t));
   if (!match) return undefined;
   return {

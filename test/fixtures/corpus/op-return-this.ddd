@@ -27,6 +27,16 @@ system OpReturnThis {
           balance := balance + 1
           return this
         }
+        // No `return`: falling off the end answers `this`, the success arm.
+        operation touch(): Account {
+          balance := balance + 2
+        }
+        operation spend(amt: int): Account or Insufficient {
+          if amt > balance {
+            return Insufficient { available: balance }
+          }
+          balance := balance - amt
+        }
         operation withdraw(amt: int): Account or Insufficient {
           if amt > balance {
             return Insufficient { available: balance }
@@ -69,6 +79,16 @@ system OpReturnThis {
     expect(w.owner).toBe("ann")
     expect(w.balance).toBe(91)
 
+    // A body that ends without a `return` answers `this` too: bare, and as the
+    // aggregate arm of a union (tagged), with the error arm still reachable.
+    let t = api.accounts.touch(a)
+    expect(t.id).toBe(a.id)
+    expect(t.balance).toBe(93)
+    let sp = api.accounts.spend(a, { amt: 3 })
+    expect(sp.type).toBe("Account")
+    expect(sp.balance).toBe(90)
+    expect(api.accounts.spend(a, { amt: 500 })).toThrow(409)
+
     // A payload success arm keys its fields by their camelCase wire names;
     // `money` rides as the fixed-scale string.
     let q = api.accounts.quote(a)
@@ -78,7 +98,7 @@ system OpReturnThis {
 
     // The error arm answers its mapped status and leaves no trace.
     expect(api.accounts.withdraw(a, { amt: 500 })).toThrow(409)
-    expect(api.accounts.getById(a).balance).toBe(91)
+    expect(api.accounts.getById(a).balance).toBe(90)
 
     // The remaining generated routes.
     api.accounts.update(a, { owner: "bea", ownerName: "Bea", unitPrice: money("12.50"), balance: 91 })
