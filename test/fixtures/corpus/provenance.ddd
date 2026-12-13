@@ -5,6 +5,7 @@
 system OrderingSystem {
   subdomain Ordering {
     context Ordering with scaffoldGet(of: ByReference) {
+      error Closed { reference: string }
       aggregate Order with crudish {
         reference: string
         quantity: int
@@ -38,6 +39,14 @@ system OrderingSystem {
         operation clear() {
           total := 0
         }
+        // `return this` into the aggregate's own union arm answers the same
+        // wire projection a read does, `total` as its `Provenanced<T>` carrier.
+        operation settle(): Order or Closed {
+          if quantity == 0 {
+            return Closed { reference: reference }
+          }
+          return this
+        }
 
         // Pure-domain (unit) test — INTEGER arithmetic through an operation
         // (`total := qty * price - discount`, all `int`) gated by two
@@ -55,7 +64,9 @@ system OrderingSystem {
       criterion ByReference(reference: string) of Order = this.reference == reference
     }
   }
-  api OrderingApi with scaffoldGetApi(of: ByReference) from Ordering
+  api OrderingApi with scaffoldGetApi(of: ByReference) from Ordering {
+    httpStatus Closed -> 409
+  }
   storage primary { type: postgres }
   resource orderingState { for: Ordering, kind: state, use: primary }
   deployable d {
@@ -114,6 +125,12 @@ system OrderingSystem {
     let listed = api.orders.all()
     expect(listed.items.length).toBe(1)
     expect(listed.total).toBe(1)
+
+    // The aggregate arm of a union folds the carrier exactly as a read does.
+    let settled = api.orders.settle(o)
+    expect(settled.type).toBe("Order")
+    expect(settled.total.value).toBe(105)
+    expect(settled.total.lineage.target.field).toBe("total")
 
     // A rule that reads no leaf records a lineage with no inputs.
     api.orders.clear(o)
