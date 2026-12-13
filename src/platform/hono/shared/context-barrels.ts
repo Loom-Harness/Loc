@@ -55,6 +55,8 @@ export interface ContextBarrelsInput {
   /** Events of contexts hosted elsewhere that a wired channel delivers. */
   readonly foreignEvents: readonly EventIR[];
   readonly keepEventFrame: boolean;
+  /** The persistence adapter keeps its transaction in an async context (MikroORM). */
+  readonly ormTransactionContext: boolean;
   readonly layout: CodeLayout;
 }
 
@@ -214,7 +216,7 @@ export function renderContextBarrels(input: ContextBarrelsInput): Map<string, st
           return { name: home ? refType(tsNamed(home, e.name)) : e.name };
         }),
       ),
-      renderEventDispatch(input.keepEventFrame),
+      renderEventDispatch(input.keepEventFrame, input.ormTransactionContext),
     ].join("\n"),
   );
 
