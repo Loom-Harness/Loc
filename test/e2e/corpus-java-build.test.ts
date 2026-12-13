@@ -39,8 +39,6 @@ const JAVA_COMPILE_SKIP: Record<string, string> = {
   // (empty — M-T6.19 closed the last java compile-tier skip: a shape: embedded
   //  aggregate's `X id[]` reference collection now maps via a per-target
   //  AttributeConverter, gradle-clean + boot-verified.)
-  provenance:
-    "a return-this union arm folds a provenanced field into a raw value (int cannot be converted to Provenanced<Integer>, #7345)",
 };
 
 // Every corpus feature the manifest declares to generate on `java`, minus the

@@ -39,10 +39,7 @@ const CASE = process.env.LOOM_CORPUS_DOTNET_CASE;
 // generation gate still covers all of them on all six backends; each line is a
 // precise, reproducible bug report).  Widen the gate by FIXING the emitter,
 // then dropping the entry.
-const DOTNET_COMPILE_SKIP: Record<string, string> = {
-  provenance:
-    "a return-this union arm over a provenanced field does not compile (Provenanced<> not imported, #7345)",
-};
+const DOTNET_COMPILE_SKIP: Record<string, string> = {};
 
 // Features whose emitted xUnit project does not yet build under `/warnaserror`
 // or does not pass `dotnet test`, while the API project above compiles clean.

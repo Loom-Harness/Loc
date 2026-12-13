@@ -1,5 +1,23 @@
 {
   "title": "A routed handler takes an array of payload records and a parameter named `body`",
   "doc": "payloads",
-  "backends": "ALL"
+  "backends": [
+    "node",
+    "dotnet",
+    "java",
+    "vanilla"
+  ],
+  "note": "python leaves the manifest row: its routes module does not import the record types a payload array names (frozen-target debt of #7364); the python behavioural leg owes the crossing as an expected failure.",
+  "behavioural": {
+    "xfail": {
+      "python": {
+        "issue": "#7364",
+        "expect": "fail",
+        "tests": {
+          "an array of payload records and a parameter named body reach the handler": "500 Internal Server Error"
+        },
+        "reason": "the frozen python routes module references record types it never imports (frozen-target debt of #7364)"
+      }
+    }
+  }
 }
