@@ -164,12 +164,19 @@ describe("node datetime wire form — raw persistence rows", () => {
         expect(proj).toContain(
           "{ ...row, at: __wireInstant(row.at), seenAt: __wireInstant(row.seenAt) }",
         );
-        expect(proj).toContain("rows.map(orderBoardWire)");
-        expect(proj).toContain("json(orderBoardWire(row) as unknown as");
+        // The list route maps the rows through it, the by-key read answers
+        // the one row through it.
+        const routes = files.get("d/a/routes.ts")!;
+        const dispatch = files.get("d/c/dispatch.ts")!;
+        expect(routes).toContain("r.map(orderBoardWire)");
+        expect(dispatch).toContain("return orderBoardWire(r) as unknown;");
         // The pre-fix spelling: the row handed over verbatim.  This is the exact
         // text that shipped `.000Z`.
-        expect(proj).not.toMatch(/json\(rows as unknown as/);
-        expect(proj).not.toMatch(/json\(row as unknown as/);
+        for (const src of [proj, routes, dispatch]) {
+          expect(src).not.toMatch(/json\(rows as unknown as/);
+          expect(src).not.toMatch(/json\(row as unknown as/);
+          expect(src).not.toMatch(/json\(r as unknown as/);
+        }
       });
 
       it("canonicalises a workflow instance's list and by-id rows", async () => {
@@ -244,11 +251,9 @@ system N {
 }`);
     const proj = files.get("d/host/projections.ts")!;
     expect(proj).not.toContain("__wireInstant");
-    expect(proj).toContain("json(rows as unknown as z.infer<typeof LabelsListResponse>, 200)");
-    // The by-key route goes through the wire function, which hands the row over verbatim.
-    expect(proj).toContain(
-      "json(labelsWire(row) as unknown as z.infer<typeof LabelsResponse>, 200)",
-    );
+    // Both reads go through the wire function, which hands the row over verbatim.
+    expect(files.get("d/a/routes.ts")!).toContain("r.map(labelsWire)");
+    expect(files.get("d/c/dispatch.ts")!).toContain("return labelsWire(r) as unknown;");
     expect(proj).toContain(
       "export function labelsWire(row: LabelsRow): unknown {\n  return row;\n}",
     );
@@ -291,22 +296,41 @@ system O {
   }
 }`;
 
-/** The 200 body the emitted `opName` route answers for `result`: the success
- *  `c.json(…, 200)` the handler reaches — the arm guarded on `result.type` when
- *  one matches, else the fallthrough — evaluated, then serialised exactly as
- *  Hono's `c.json` does. */
-function answerOf(routes: string, opName: string, result: unknown): unknown {
-  const start = routes.indexOf(`const result = aggregate.${opName}(`);
+/** The success body the emitted `opName` operation answers for `result`, by
+ *  evaluating the expression that encodes it and serialising as Hono's `c.json`
+ *  does.  A union return is encoded in the route (the arm guarded on
+ *  `handlerResult.type`, else the fallthrough); a scalar one in the handler's
+ *  dispatch function (`return (<encode r>) as unknown;`). */
+function answerOf(files: Map<string, string>, opName: string, result: unknown): unknown {
+  const routes = files.get("d/a/routes.ts")!;
+  const dispatch = files.get("d/c/dispatch.ts")!;
+  const Op = `${opName[0]!.toUpperCase()}${opName.slice(1)}`;
+  const evaluate = (param: string, expr: string): unknown =>
+    JSON.parse(
+      JSON.stringify(
+        new Function(param, `return (${expr.replace(/ as unknown as z\.infer<typeof \w+>/, "")});`)(
+          result,
+        ),
+      ),
+    );
+  const fnAt = dispatch.indexOf(`export async function dispatch${Op}OrderCommand(`);
+  expect(fnAt, `dispatch${Op}OrderCommand`).toBeGreaterThan(-1);
+  const fn = dispatch.slice(fnAt, dispatch.indexOf("\n}\n", fnAt));
+  const scalar = /return \((.*)\) as unknown;/.exec(fn);
+  if (scalar) return evaluate("r", scalar[1]!);
+  const start = routes.indexOf(`operationId: "${opName}Order"`);
   expect(start, opName).toBeGreaterThan(-1);
   const handler = routes.slice(start, routes.indexOf("\n  );", start));
-  const bodies = [...handler.matchAll(/return c\.json\((.*), 200\);/g)].map((m) => m[1]!);
+  const bodies = [...handler.matchAll(/return httpCtx\.json\((.*), 200\);/g)].map((m) => m[1]!);
   expect(bodies.length, opName).toBeGreaterThan(0);
   const guarded = [
-    ...handler.matchAll(/if \(result\.type === (".*?")\) \{\n\s*return c\.json\((.*), 200\);/g),
+    ...handler.matchAll(
+      /if \(handlerResult\.type === (".*?")\) \{\n\s*return httpCtx\.json\((.*), 200\);/g,
+    ),
   ];
   const tag = (result as { type?: string }).type;
   const expr = guarded.find((g) => JSON.parse(g[1]!) === tag)?.[2] ?? bodies[bodies.length - 1]!;
-  return JSON.parse(JSON.stringify(new Function("result", `return (${expr});`)(result)));
+  return evaluate("handlerResult", expr);
 }
 
 describe("node datetime wire form — operation returns", () => {
@@ -314,7 +338,7 @@ describe("node datetime wire form — operation returns", () => {
   const at = () => new Date(whole);
 
   it("answers a whole-second instant inside a union success variant without a fraction", async () => {
-    const routes = nodeFile(await generateSystemFiles(OP_SOURCE), "d/http/order.routes.ts")!;
+    const routes = await generateSystemFiles(OP_SOURCE);
     const body = answerOf(routes, "quote", {
       type: "Quote",
       at: at(),
@@ -337,7 +361,7 @@ describe("node datetime wire form — operation returns", () => {
   });
 
   it("answers a whole-second scalar datetime return without a fraction", async () => {
-    const routes = nodeFile(await generateSystemFiles(OP_SOURCE), "d/http/order.routes.ts")!;
+    const routes = await generateSystemFiles(OP_SOURCE);
     expect(answerOf(routes, "clock", at())).toBe(whole);
   });
 });

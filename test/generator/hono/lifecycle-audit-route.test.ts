@@ -40,6 +40,12 @@ async function routes(): Promise<string> {
   return (await generateSystemFiles(SRC)).get("api/billing-api/invoice.routes.ts")!;
 }
 
+/** The scaffolded create / destroy handlers' dispatch module, where the audit
+ *  rows are staged inside the handler's transaction. */
+async function dispatch(): Promise<string> {
+  return (await generateSystemFiles(SRC)).get("api/invoicing/dispatch.ts")!;
+}
+
 describe("hono routes — audited lifecycle actions", () => {
   it("threads db + events into the router (transactional signature)", async () => {
     const r = await routes();
@@ -51,49 +57,49 @@ describe("hono routes — audited lifecycle actions", () => {
   });
 
   it("audits the create with before:null and after=wire(created) inside the tx", async () => {
-    const r = await routes();
-    expect(r).toContain("const created = Invoice.create({ total: body.total });");
+    const r = await dispatch();
+    expect(r).toContain("const o = Invoice.create({ total: cmd.total });");
     expect(r).toContain("await db.transaction(async (tx) => {");
-    // The repo built on the route's `tx` takes the DEFERRING dispatcher, not
+    // The repo built on the handler's `tx` takes the DEFERRING dispatcher, not
     // the root one: dispatching inside the caller's open transaction
     // deadlocks an in-process subscriber on a single-connection driver
     // (see audited-route-dispatch.test.ts).
-    expect(r).toContain("const repoTx = new InvoiceRepository(tx, __deferred);");
-    expect(r).toContain("await repoTx.save(created);");
+    expect(r).toContain("const invoices = new InvoiceRepository(tx, __deferred);");
+    expect(r).toContain("await invoices.save(o);");
     expect(r).toContain("await tx.insert(schema.auditRecordsOf.Invoicing.Invoice).values({");
     expect(r).toContain('action: "create",');
-    expect(r).toContain("targetId: created.id as string,");
+    expect(r).toContain("targetId: o.id as string,");
     expect(r).toContain("before: null,");
-    expect(r).toContain("after: repoTx.toWire(created),");
+    expect(r).toContain("after: invoices.toWire(o),");
   });
 
   it("audits the destroy with before=wire(loaded) and after:null before delete", async () => {
-    const r = await routes();
-    expect(r).toContain("const loaded = await repoTx.getById(Ids.InvoiceId(id));");
-    expect(r).toContain("const before = repoTx.toWire(loaded);");
+    const r = await dispatch();
+    expect(r).toContain("const o = await invoices.getById(cmd.id);");
+    expect(r).toContain("const __auditBefore0 = invoices.toWire(o);");
     expect(r).toContain('action: "destroy",');
-    expect(r).toContain("before,");
+    expect(r).toContain("before: __auditBefore0,");
     expect(r).toContain("after: null,");
     // The audit row is written BEFORE the hard delete (last trace).
     const auditIdx = r.indexOf('action: "destroy"');
-    const deleteIdx = r.indexOf("await repoTx.delete(Ids.InvoiceId(id));");
+    const deleteIdx = r.indexOf("await invoices.delete(o.id);");
     expect(auditIdx).toBeGreaterThan(-1);
     expect(deleteIdx).toBeGreaterThan(auditIdx);
     // The still-referenced → 409 mapping is preserved on the audited destroy
     // path, including the widened SQLSTATE set — `ON DELETE RESTRICT` raises
     // `restrict_violation` (23001), which is what actually fires (F16).
     expect(r).toContain(
-      'if (err && typeof err === "object" && ["23001", "23503"].includes(((err as { code?: string }).code ?? (err as { cause?: { code?: string } }).cause?.code) as string)) {',
+      '["23001", "23503"].includes(((err as { code?: string }).code ?? (err as { cause?: { code?: string } }).cause?.code) as string)',
     );
   });
 
   it("stamps actor + correlation/scope/parent like the per-op path", async () => {
-    const r = await routes();
-    expect(r).toContain("const actor = auditActor();");
-    expect(r).toContain("const reqCtx = requestContext();");
-    expect(r).toContain("correlationId: reqCtx?.correlationId ?? null,");
-    expect(r).toContain("scopeId: reqCtx?.scopeId ?? null,");
-    expect(r).toContain("parentId: reqCtx?.parentId ?? null,");
+    const r = await dispatch();
+    expect(r).toContain("const __auditActor0 = auditActor();");
+    expect(r).toContain("const __auditCtx0 = requestContext();");
+    expect(r).toContain("correlationId: __auditCtx0?.correlationId ?? null,");
+    expect(r).toContain("scopeId: __auditCtx0?.scopeId ?? null,");
+    expect(r).toContain("parentId: __auditCtx0?.parentId ?? null,");
   });
 
   it("emits the audit_records table when ONLY lifecycle actions are audited", async () => {
@@ -103,12 +109,12 @@ describe("hono routes — audited lifecycle actions", () => {
   });
 
   it("announces audit_recorded (debug) after each audit insert", async () => {
-    const r = await routes();
+    const r = await dispatch();
     expect(r).toContain(
-      '.debug({ event: "audit_recorded", action: "create", target: "Invoice", actor });',
+      '.debug({ event: "audit_recorded", action: "create", target: "Invoice", actor: __auditActor0 });',
     );
     expect(r).toContain(
-      '.debug({ event: "audit_recorded", action: "destroy", target: "Invoice", actor });',
+      '.debug({ event: "audit_recorded", action: "destroy", target: "Invoice", actor: __auditActor0 });',
     );
   });
 });
