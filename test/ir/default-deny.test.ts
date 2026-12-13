@@ -566,3 +566,39 @@ system Helpdesk {
     expect(msg).toContain("is a parse error");
   });
 });
+
+// A `scaffoldHandlers` handler only dispatches into an aggregate action, so the
+// aggregate arm owns its gate: the action is named, the macro-written handler
+// is not (its body exists only after `unfold`).  An authored handler stays
+// flagged (above).
+describe("default-deny — scaffolded handlers defer to the aggregate gate", () => {
+  const scaffolded = (gate: string): string => `
+system Shop {
+  auth { enforcement: denyByDefault }
+  user { id: string  role: string }
+  subdomain Sales {
+    context Ordering with scaffoldHandlers {
+      aggregate Order {
+        code: string
+        status: string
+        operation cancel() { ${gate} status := "cancelled" }
+      }
+      repository Orders for Order { ${reads("Order")} }
+    }
+  }
+  api ShopApi with scaffoldApi(of: Sales)
+  storage pg { type: postgres }
+  resource st { for: Ordering, kind: state, use: pg }
+  deployable d { platform: node contexts: [Ordering] dataSources: [st] serves: ShopApi port: 4000 auth: required }
+}`;
+
+  it("names the ungated action, not the scaffolded handler", async () => {
+    const errs = (await denyErrors(scaffolded(""))).join("\n");
+    expect(errs).toContain("cancel");
+    expect(errs).not.toMatch(/commandHandler 'Ordering\./);
+  });
+
+  it("is clean once the action carries its gate", async () => {
+    expect(await denyErrors(scaffolded("requires true"))).toEqual([]);
+  });
+});

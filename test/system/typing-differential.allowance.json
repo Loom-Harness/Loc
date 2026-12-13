@@ -36,6 +36,8 @@
   "test/fixtures/sales-declared-vo.ddd :: unknown{unresolved-name}": {"n": 1, "why": "the same copy: a name inside the paged-read object literal the pass does not resolve"},
   "test/language/typing/cross-file-principal.test.ts#8dee9395b8 :: nobody-knows": {"n": 1, "why": "a value object declared in the SIBLING file of the two-file project (`Cost { \u2026 }`): documents are parsed one at a time, so the cross-file name is unresolved for the pass and lowering alike"},
   "test/language/typing/cross-file-principal.test.ts#8dee9395b8 :: unknown{unresolved-name}": {"n": 1, "why": "the same cross-file value-object name, unresolved in a one-file parse"},
+  "test/system/diagnostic-firing-census.test.ts#91ceca5b35 :: nobody-knows": {"n": 1, "why": "`snapshot(name)`, the refused operand of `loom.snapshot-operand`: neither the pass nor lowering types a non-row snapshot"},
+  "test/system/diagnostic-firing-census.test.ts#91ceca5b35 :: unknown{unresolved-name}": {"n": 1, "why": "`snapshot(name)`, the refused operand of `loom.snapshot-operand`: a non-row has no snapshot type"},
   "test/system/diagnostic-firing-census.test.ts#01f83e1456 :: ir-differs": {"n": 2, "why": "UI page-body builder calls (`Stack`, `Heading`): the pass types a walker call a slot, lowering a record"},
   "test/system/diagnostic-firing-census.test.ts#3bb8af2477 :: ir-differs": {"n": 2, "why": "UI page-body builder calls (`For`, `Text`): the pass types a walker call a slot, lowering a record"},
   "test/fixtures/unnamed-rules/acme.ddd :: ir-differs": {"n": 5, "why": "the frozen unnamed-rule copy of examples/acme.ddd, carrying the counts its legacy entry carries: scaffold-synthesised page member chains (no source text) the pass types differently from lowering"},

@@ -279,6 +279,8 @@ export function printStructural(node: AstNode): string {
       return printStampDecl(node as import("../generated/ast.js").StampDecl);
     case "SavePrecondition":
       return printSavePrecondition(node as import("../generated/ast.js").SavePrecondition);
+    case "ObserveDecl":
+      return printObserveDecl(node as import("../generated/ast.js").ObserveDecl);
     case "ImplementsDecl":
       return printImplementsDecl(node as import("../generated/ast.js").ImplementsDecl);
     case "Page":
@@ -736,17 +738,25 @@ function printFilterDecl(node: import("../generated/ast.js").FilterDecl): string
   return `filter ${printExpr(node.expr)}`;
 }
 
-/** `stamp <event> { ... }` */
+/** `stamp <event>, … { ... }` */
 function printStampDecl(node: import("../generated/ast.js").StampDecl): string {
-  return block(`stamp ${node.event}`, () =>
+  return block(`stamp ${node.events.join(", ")}`, () =>
     (node.assignments ?? []).map((a) => printStmt(a as never)),
   );
 }
 
-/** `precondition <event> <expr> [else <Error>]` — a save-time precondition. */
+/** `precondition <event>, … <expr> [else <Error>]` — a save-time precondition. */
 function printSavePrecondition(node: import("../generated/ast.js").SavePrecondition): string {
   const orElse = node.error ? ` else ${node.error}` : "";
-  return `precondition ${node.event} ${printExpr(node.expr)}${orElse}`;
+  return `precondition ${node.events.join(", ")} ${printExpr(node.expr)}${orElse}`;
+}
+
+/** `observe <event>, … [when <expr>] { ... }` — the observe lifecycle verb. */
+function printObserveDecl(node: import("../generated/ast.js").ObserveDecl): string {
+  const guard = node.guard ? ` when ${printExpr(node.guard)}` : "";
+  return block(`observe ${node.events.join(", ")}${guard}`, () =>
+    (node.body ?? []).map((st) => printStmt(st)),
+  );
 }
 
 /** `implements <Cap>` (typed capability application) */

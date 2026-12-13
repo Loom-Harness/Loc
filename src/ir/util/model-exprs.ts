@@ -1,3 +1,4 @@
+import { observersOf } from "../plan/observers.js";
 import type {
   ActionIR,
   AggregateIR,
@@ -134,6 +135,7 @@ export const SITES = {
     "AggregateIR.functions",
     "AggregateIR.inspectDerived",
     "AggregateIR.invariants",
+    "AggregateIR.observers",
     "AggregateIR.operations",
     "AggregateIR.parts",
     "AggregateIR.savePreconditions",
@@ -250,6 +252,8 @@ export const SITES = {
     "ProjectionQueryIR.criterionRef",
     "ProjectionQueryIR.filter",
     "ProjectionQueryIR.groupBy",
+    "ObserverIR.body",
+    "ObserverIR.guard",
     "ProjectionQueryIR.joins",
     "ProjectionQueryIR.requires",
     "ProjectionQueryIR.selects",
@@ -504,6 +508,11 @@ function visitAggregate(a: AggregateIR, src: string, v: ExprVisitor) {
   }
   for (const p of a.savePreconditions ?? []) {
     expr(p.predicate, `${s}/precondition(${p.event})`, "SavePreconditionIR.predicate", v);
+  }
+  for (const o of observersOf(a)) {
+    const os = `${s}/observe(${o.events.join(",")})`;
+    expr(o.guard, os, "ObserverIR.guard", v);
+    stmts(o.body, os, "ObserverIR.body", v, walkStmtExprsDeep);
   }
   for (const p of a.parts) visitPart(p, s, v);
 }

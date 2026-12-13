@@ -26,6 +26,7 @@ import { ACCESS_RECORD_FIELDS as F, PRINCIPAL_TYPE_NAME } from "../util/principa
 import { ROW_VERSION_FIELD } from "../util/row-version.js";
 import {
   binaryExpr,
+  boolLit,
   contextFilter,
   contextStamp,
   field,
@@ -35,6 +36,7 @@ import {
   nameRef,
   not,
   primType,
+  savePreconditionDecl,
   thisRef,
 } from "./api/index.js";
 import { nowExpr } from "./api/ui-factories.js";
@@ -183,6 +185,17 @@ function buildVersioned(): Capability {
   ] as CapabilityMember[]);
 }
 
+/** `capability appendOnly { precondition onUpdate, onDelete false else Immutable }`
+ * — rows are written once.  Plain source over the save-time precondition: the
+ * plan reads the constant `false` as a fact (`refusesAlways`), so every Loom
+ * write path that would reach it is a compile error, and a write Loom did not
+ * author (an `extern` body) answers `Immutable` (409) at run time. */
+function buildAppendOnly(): Capability {
+  return capability("appendOnly", [
+    savePreconditionDecl(["onUpdate", "onDelete"], boolLit(false), "Immutable"),
+  ] as CapabilityMember[]);
+}
+
 let _cache: Map<string, Capability> | undefined;
 
 /** The built-in capabilities, built once and cached for the process.  The
@@ -197,6 +210,7 @@ export function builtinCapabilities(): Map<string, Capability> {
       ["tenantOwned", buildTenantOwned()],
       ["tenantRegistry", buildTenantRegistry()],
       ["versioned", buildVersioned()],
+      ["appendOnly", buildAppendOnly()],
       ["accessRecord", buildAccessRecord()],
     ]);
   }

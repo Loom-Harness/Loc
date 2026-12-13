@@ -89,6 +89,8 @@ on:
       - 'src/generator/_i18n/**'
       - 'src/generator/_numeric/**'
       - 'src/generator/_obs/**'
+      - 'src/generator/_kit/**'
+      - 'kit/**'
       - 'src/generator/_openapi/**'
       - 'src/generator/_payload/**'
       - 'src/generator/_persistence/**'

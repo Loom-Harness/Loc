@@ -375,8 +375,10 @@ export function lowerCommandHandler(
     declared,
     true,
   );
+  const origin = originFor(h);
   return {
     name: h.name,
+    ...(origin?.kind === "macro" ? { origin } : {}),
     params,
     ...(declared ? { returnType: declared } : {}),
     statements,

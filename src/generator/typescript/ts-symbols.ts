@@ -47,6 +47,11 @@ const TS_SYM = {
   eq: tsNamed("drizzle-orm", "eq"),
   and: tsNamed("drizzle-orm", "and"),
   AsyncLocalStorage: tsNamed("node:async_hooks", "AsyncLocalStorage"),
+  MikroTransactionContext: tsNamed(
+    "@mikro-orm/core",
+    "TransactionContext",
+    "OrmTransactionContext",
+  ),
   NoopDomainEventDispatcher: tsNamed(barrel("events"), "NoopDomainEventDispatcher"),
   createInProcessDispatcher: tsNamed(NODE_MODULES.workflows, "createInProcessDispatcher"),
   createOutboxDispatcher: tsNamed(NODE_MODULES.workflows, "createOutboxDispatcher"),
