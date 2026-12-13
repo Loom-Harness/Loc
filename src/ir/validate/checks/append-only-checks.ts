@@ -34,7 +34,6 @@ type Push = (code: string, message: string, origin: AggregateIR["origin"], sourc
 function writerBodies(ctx: BoundedContextIR): { name: string; stmts: readonly WorkflowStmtIR[] }[] {
   const out: { name: string; stmts: readonly WorkflowStmtIR[] }[] = [];
   for (const wf of ctx.workflows) {
-    out.push({ name: wf.name, stmts: wf.statements });
     for (const c of wf.creates) out.push({ name: wf.name, stmts: c.statements });
     for (const s of wf.subscriptions) out.push({ name: wf.name, stmts: s.statements });
   }

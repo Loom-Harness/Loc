@@ -763,6 +763,14 @@ system S {
   // A second api the base's only backend never lists in `serves:` (#29).
   "loom.api-unserved": topology("api OrphanApi from D"),
 
+  // A Loom-authored write (an operation that changes the row, a destroy, a
+  // `<Repo>.remove`) of an aggregate whose save precondition refuses it always.
+  "loom.append-only-write": repoOnly(`    aggregate Ledger with appendOnly {
+      note: string
+      create(note: string) { }
+      operation amend() { note := "x" }
+    }
+    repository Ledgers for Ledger`),
   // An applier body is a pure fold; a CALL statement in one is the impurity.
   // (Raises several event-sourcing codes together — the assertion is
   // containment, so a fixture may legitimately trip more than its own.)

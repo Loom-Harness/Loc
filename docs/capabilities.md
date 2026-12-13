@@ -499,7 +499,9 @@ DELETE FROM orders WHERE id = $1 AND row_version = $2       -- 0 rows → Concur
   declares no fields (`loom.save-precondition-error-has-fields`): the write learns
   only that it matched no row.  Without
   `else` it is the stdlib **`ConcurrencyConflict`**, which answers **409**; an api
-  retargets it like any error, with `httpStatus ConcurrencyConflict -> <code>`.  The
+  retargets it like any error, with `httpStatus ConcurrencyConflict -> <code>`.  The stdlib
+  **`Immutable`** (409) is the `else` of the prelude `appendOnly` capability: a write
+  reached a row whose precondition is the constant `false`.  The
   in-body `precondition` statement stays a 422 domain check on the loaded
   aggregate.
 - **Event-sourced aggregates** (`persistedAs: eventLog`) append events and never
