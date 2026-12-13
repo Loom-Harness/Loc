@@ -899,6 +899,8 @@ sibling-read-policy.ddd d/sales-api/vault.routes.ts aggregate customers/vault
 sibling-read-policy.ddd d/sales-api/vault.routes.ts repository customers/vault.repository
 single-containment.ddd d/a/order.routes.ts aggregate shop/order
 single-containment.ddd d/a/order.routes.ts repository shop/order.repository
+snapshot-changes.ddd d/care-api/patient.routes.ts aggregate clinic/patient
+snapshot-changes.ddd d/care-api/patient.routes.ts repository clinic/patient.repository
 sort-order.ddd d/shop-api/card.routes.ts aggregate shelves/card
 sort-order.ddd d/shop-api/card.routes.ts repository shelves/card.repository
 sort-order.ddd d/shop-api/note.routes.ts aggregate shelves/note

@@ -1,0 +1,24 @@
+{
+  "title": "`snapshot(x)` / `changes(a, b)`: a snapshot is the response record without managed and token rows; a first snapshot lists every member",
+  "doc": "language",
+  "backends": [
+    "node"
+  ],
+  "note": "The frozen backends refuse both calls with `loom.target-frozen-unsupported` (`expr:snapshot@body`).",
+  "frozenRefused": [
+    "dotnet",
+    "java",
+    "python",
+    "vanilla"
+  ],
+  "typing": {
+    "ir-differs": {
+      "n": 1,
+      "why": "the bare `null` first operand of `changes(null, \u2026)`: the IR types a null literal as string, the pass as optional-never"
+    }
+  },
+  "authzGate": {
+    "getById GET /api/patients/{id}": "maskIsNotAStatus",
+    "find GET /api/patients": "maskIsNotAStatus"
+  }
+}

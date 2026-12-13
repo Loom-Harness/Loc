@@ -42,6 +42,7 @@ import {
 import { ref as importRef } from "../_imports/symbol.js";
 import { tsNamed } from "../_imports/ts.js";
 import { type LiveTypeTarget, renderTypeWith } from "../_type/target.js";
+import { renderChangesCall } from "./emit/snapshot.js";
 import { repositoryModule } from "./layout.js";
 import { T, TT } from "./ts-symbols.js";
 
@@ -511,6 +512,12 @@ function renderCollectionOp(
   return `${recv}.${name}(${args.join(", ")})`;
 }
 
+/** An operand as a member-access receiver: parenthesised unless it is a plain
+ *  name or access path. */
+function receiverText(text: string): string {
+  return /^[\w$.]+$/.test(text) ? text : `(${text})`;
+}
+
 function renderCall(
   args: string[],
   e: Extract<ExprIR, { kind: "call" }>,
@@ -518,6 +525,11 @@ function renderCall(
 ): string {
   const argList = args.join(", ");
   const fromOutside = ctx.thisName !== "this";
+  if (e.stdlibSnapshot) {
+    return e.stdlibSnapshot.fn === "snapshot"
+      ? `${receiverText(args[0]!)}.toSnapshot(${args[1] ?? ""})`
+      : renderChangesCall(args[0]!, args[1]!);
+  }
   switch (e.callKind) {
     case "value-object-ctor":
       return `new ${e.name}(${argList})`;
