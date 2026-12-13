@@ -30,6 +30,16 @@
         "issue": "#5697",
         "expect": "wire",
         "reason": "the Java localDisk objectStore put stores a string body raw"
+      },
+      "python": {
+        "issue": "#7328",
+        "expect": "wire",
+        "reason": "a frozen backend writes the localDisk object key with `_` for `/`, where node round-trips it as `%2F`"
+      },
+      "elixir": {
+        "issue": "#7328",
+        "expect": "wire",
+        "reason": "a frozen backend writes the localDisk object key with `_` for `/`, where node round-trips it as `%2F`"
       }
     }
   }

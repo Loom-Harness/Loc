@@ -28,6 +28,7 @@ import {
   requiredStateFields,
   workflowStreamType,
 } from "../../../ir/plan/index.js";
+import { FROZEN_SYSTEM_TABLES } from "../../../ir/plan/system-tables.js";
 import type {
   EnrichedBoundedContextIR,
   EventIR,
@@ -352,7 +353,7 @@ export function elixirClaimWrap(appModule: string, consumerKey: string, inner: s
   return [
     `    event_id = Process.get(:${RT.eventId})`,
     "",
-    `    if event_id && ${appModule}.Repo.query!(${JSON.stringify(inboxClaimSql("$1", "$2", true))}, [${JSON.stringify(consumerKey)}, to_string(event_id)]).num_rows == 0 do`,
+    `    if event_id && ${appModule}.Repo.query!(${JSON.stringify(inboxClaimSql("$1", "$2", true, FROZEN_SYSTEM_TABLES))}, [${JSON.stringify(consumerKey)}, to_string(event_id)]).num_rows == 0 do`,
     `      :ok`,
     `    else`,
     ...inner.split("\n").map((l) => (l === "" ? l : `  ${l}`)),

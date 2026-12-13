@@ -93,3 +93,22 @@ export function eventPayloadMasks(ctx: { events: readonly EventIR[] }): EventPay
     return fields.length > 0 ? [{ event: e.name, fields }] : [];
   });
 }
+
+/** The fields of each carried event a browser push omits: a `mask unless`
+ *  field or a `sensitive(...)` one.  A push has no caller to evaluate a mask
+ *  for, so the frame leaves the field out and the ui refetches through the
+ *  authorized read.  Events with no such field are absent. */
+export function realtimeFrameOmittedFields(
+  ctx: { events: readonly EventIR[] },
+  carried: ReadonlySet<string>,
+): Record<string, string[]> {
+  const out: Record<string, string[]> = {};
+  for (const ev of ctx.events) {
+    if (!carried.has(ev.name)) continue;
+    const names = ev.fields
+      .filter((f) => f.maskUnless !== undefined || (f.sensitivity?.length ?? 0) > 0)
+      .map((f) => f.name);
+    if (names.length > 0) out[ev.name] = names;
+  }
+  return out;
+}

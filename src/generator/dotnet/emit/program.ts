@@ -1,4 +1,5 @@
 import type { CachedByIdRead } from "../../../ir/plan/cache.js";
+import { FROZEN_SYSTEM_TABLES } from "../../../ir/plan/system-tables.js";
 import type { BoundedContextIR, FieldIR } from "../../../ir/types/loom-ir.js";
 import { contextStaticSubpathRoutes } from "../../../ir/util/api-surface.js";
 import { readPortsForOperation } from "../../../ir/util/domain-service-read-ports.js";
@@ -634,7 +635,7 @@ ${
         var targets = new System.Collections.Generic.List<string>();
         await using (var find = conn.CreateCommand())
         {
-            find.CommandText = ${JSON.stringify(resetTableDiscoverySql())};
+            find.CommandText = ${JSON.stringify(resetTableDiscoverySql(FROZEN_SYSTEM_TABLES))};
             await using var reader = await find.ExecuteReaderAsync(cancellationToken);
             while (await reader.ReadAsync(cancellationToken))
             {

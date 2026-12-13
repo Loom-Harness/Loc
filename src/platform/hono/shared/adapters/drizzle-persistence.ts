@@ -14,6 +14,7 @@
 import type { EmitCtx, Lines, PersistenceAdapter } from "../../../../generator/_adapters/index.js";
 import type { HistoryTarget } from "../../../../generator/typescript/emit/history-tables.js";
 import { renderSchema } from "../../../../generator/typescript/emit/schema.js";
+import { systemTablesOf } from "../../../../ir/plan/system-tables.js";
 import type { EnrichedBoundedContextIR } from "../../../../ir/types/loom-ir.js";
 import { mergeContexts } from "../../../../ir/util/merge-contexts.js";
 import type { BackendPins } from "../emit.js";
@@ -109,5 +110,7 @@ export function emitDrizzleSchema(
 ): Lines {
   const ns = ctx.deployable.name;
   const merged: EnrichedBoundedContextIR = { ...mergeContexts(ctx.contexts), name: ns };
-  return splitLines(renderSchema(merged, options));
+  return splitLines(
+    renderSchema(merged, { ...options, systemTables: systemTablesOf(ctx.deployable) }),
+  );
 }

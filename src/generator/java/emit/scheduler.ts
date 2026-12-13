@@ -24,6 +24,7 @@
 // fires with no new dispatch machinery.  Emitted ONLY when the deployable owns a
 // timerSource of the matching cadence; unused paths are byte-identical.
 
+import { FROZEN_SYSTEM_TABLES } from "../../../ir/plan/system-tables.js";
 import type { EventIR, FieldIR, TimerSourceIR } from "../../../ir/types/loom-ir.js";
 import { lines } from "../../../util/code-builder.js";
 import { lowerFirst, upperFirst } from "../../../util/naming.js";
@@ -130,7 +131,7 @@ export function renderJavaTimerScheduler(
       `    public void ${lowerFirst(ts.name)}() {`,
       `        tick(`,
       `            ${JSON.stringify(ts.name)},`,
-      `            ${JSON.stringify(timerClaimSql(ts.name, everyMs))},`,
+      `            ${JSON.stringify(timerClaimSql(ts.name, everyMs, FROZEN_SYSTEM_TABLES))},`,
       `            ${lowerFirst(ts.name)}Running,`,
       `            () -> ${construct});`,
       `    }`,
