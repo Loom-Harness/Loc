@@ -63,17 +63,6 @@ export const HttpSpanAttr = {
   statusCode: "http.response.status_code",
 } as const;
 
-/** Log-envelope field names for the span/trace ids the tracing layer stamps
- *  back onto every request-scoped log line (via the same per-backend
- *  ambient-carrier mechanism that already stamps `scope_id` — the pino
- *  `mixin`, .NET `BeginScope`, Java `MDC`, the Python contextvar formatter,
- *  Elixir `Logger.metadata`).  A dashboard can pivot from a slow
- *  `request_end` line straight to its trace. */
-export const TraceLogField = {
-  traceId: "trace_id",
-  spanId: "span_id",
-} as const;
-
 // ---------------------------------------------------------------------------
 // Bundled dev collector (the batteries-included trace UI, sibling to the
 // Prometheus collector the metrics wiring adds — see src/system/index.ts).

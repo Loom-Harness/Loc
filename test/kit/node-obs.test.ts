@@ -1,0 +1,47 @@
+// The node runtime kit's request context (`kit/node/platform/obs`), run as the
+// real source the generated project ships.
+import { describe, expect, it } from "vitest";
+import {
+  type RequestContext,
+  requestContext,
+  requestContextStore,
+  requestLog,
+  runInChildContext,
+} from "~/platform/obs/als";
+import { baseLogger } from "~/platform/obs/log";
+
+const frame = (over: Partial<RequestContext> = {}): RequestContext => ({
+  correlationId: "c1",
+  currentUser: null,
+  actorId: null,
+  locale: "en",
+  startedAt: 0,
+  scopeId: "root",
+  parentId: null,
+  traceId: "t",
+  spanId: "s",
+  log: baseLogger.child({ request_id: "c1" }),
+  ...over,
+});
+
+describe("node kit: request context", () => {
+  it("is absent outside a request and the logger falls back to the base logger", () => {
+    expect(requestContext()).toBeUndefined();
+    expect(requestLog()).toBe(baseLogger);
+  });
+
+  it("a child frame chains parentId to the caller's scope and inherits the rest", async () => {
+    const root = frame();
+    const seen = await requestContextStore.run(root, () =>
+      runInChildContext(async () => requestContext()),
+    );
+    expect(seen?.parentId).toBe("root");
+    expect(seen?.scopeId).not.toBe("root");
+    expect(seen?.correlationId).toBe("c1");
+    expect(seen?.log).toBe(root.log);
+  });
+
+  it("runInChildContext outside a request just runs the function", async () => {
+    expect(await runInChildContext(async () => requestContext())).toBeUndefined();
+  });
+});
