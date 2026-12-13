@@ -45,16 +45,19 @@ import { workflowStartFor } from "../../plan/workflow-start.js";
 import { sendsIn } from "../../plan/workflow-steps.js";
 import type { BoundedContextIR, DeployableIR, SystemIR, UiIR } from "../../types/loom-ir.js";
 import { bytesType } from "../../util/bytes-type.js";
-import { entryResult } from "../../util/entry-result.js";
+import { answersPerArm, type EntryResult, entryResult } from "../../util/entry-result.js";
 import { forEachContextExpr, forEachUiExpr } from "../../util/model-exprs.js";
 import { uiSignOutHosts } from "../../util/sign-out-effect.js";
 import { isPrincipalRoleRead } from "../../util/system-principal.js";
 import { bodyUsesPrimitive } from "../../util/uses-primitive.js";
 import { walkWorkflowStmtsDeep } from "../../util/walk.js";
+import { commandCreateEntryResult } from "../../util/workflow-command-route.js";
 import type { LoomDiagnostic } from "./diagnostic.js";
 import { guardedOpCalls } from "./exists-checks.js";
 import type { ConstructUse } from "./target-capability-checks.js";
 import { mountedUis } from "./ui-framework-checks.js";
+
+const perArm = (r: EntryResult | undefined): boolean => r !== undefined && answersPerArm(r);
 
 /** How one post-freeze construct is found in a model.  A construct carries a
  *  backend detector, a ui detector, or both. */
@@ -317,6 +320,23 @@ export const POST_FREEZE_ROWS: Readonly<Record<PostFreezeConstruct, PostFreezeRo
           what: `extern handler '${ctx.name}.${h.name}'`,
           source: `${ctx.name}/handler/${h.name}`,
         })),
+  },
+  "result:perArmMatch@entry": {
+    label: "an answered `match` whose arms yield different variants of a `T or E` result",
+    backend: (ctx) => [
+      ...[...(ctx.commandHandlers ?? []), ...(ctx.queryHandlers ?? [])]
+        .filter((h) => !h.extern && perArm(entryResult(h)))
+        .map((h) => ({
+          what: `handler '${ctx.name}.${h.name}'`,
+          source: `${ctx.name}/handler/${h.name}`,
+        })),
+      ...ctx.workflows
+        .filter((wf) => perArm(commandCreateEntryResult(wf)))
+        .map((wf) => ({
+          what: `workflow '${ctx.name}.${wf.name}'`,
+          source: `${ctx.name}/workflow/${wf.name}`,
+        })),
+    ],
   },
   "history:multiSchema@deployable": {
     label: "audit or provenance history in more than one context schema of one deployable",
