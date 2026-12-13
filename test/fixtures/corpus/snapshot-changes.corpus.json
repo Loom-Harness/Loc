@@ -16,5 +16,9 @@
       "n": 1,
       "why": "the bare `null` first operand of `changes(null, \u2026)`: the IR types a null literal as string, the pass as optional-never"
     }
+  },
+  "authzGate": {
+    "getById GET /api/patients/{id}": "maskIsNotAStatus",
+    "find GET /api/patients": "maskIsNotAStatus"
   }
 }
