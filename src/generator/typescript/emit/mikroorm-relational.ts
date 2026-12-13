@@ -33,6 +33,7 @@ import { lines } from "../../../util/code-builder.js";
 import { lowerFirst } from "../../../util/naming.js";
 import { FIND_ABSENT_DETAIL } from "../../../util/repository-contract.js";
 import { ROW_VERSION_FIELD } from "../../../util/row-version.js";
+import { blankTsLiterals } from "../../../util/ts-scan.js";
 import { tsImportSlot } from "../../_imports/ts.js";
 import { DOMAIN_NAMES } from "../../_symbols/plan.js";
 import { joinColumnName } from "../emit.js";
@@ -1086,10 +1087,7 @@ export function renderMikroRepository(
   // Narrow VO/enum imports to the symbols the body actually references
   // (value when `new <Vo>(` or `<Enum>.<member>`, else type-only) — same
   // body-scan strategy the drizzle repository builder uses.
-  const bodyScan = body
-    .replace(/"(?:\\.|[^"\\])*"/g, '""')
-    .replace(/'(?:\\.|[^'\\])*'/g, "''")
-    .replace(/`(?:\\.|[^`\\])*`/g, "``");
+  const bodyScan = blankTsLiterals(body);
   const candidates = [
     ...valueObjectPool(ctx).map((v) => v.name),
     ...enumPool(ctx).map((e) => e.name),

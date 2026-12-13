@@ -15,6 +15,7 @@ import type {
 import { aggregateUsesMoneyDeep, findUsesCurrentUser } from "../../ir/types/loom-ir.js";
 import { valueObjectPool } from "../../ir/util/reachable-types.js";
 import { lines } from "../../util/code-builder.js";
+import { blankTsLiterals } from "../../util/ts-scan.js";
 import { tsImportSlot } from "../_imports/ts.js";
 import { renderHonoStoreLogCall } from "../_obs/render-hono.js";
 import { DOMAIN_NAMES } from "../_symbols/plan.js";
@@ -338,10 +339,7 @@ export function buildEventSourcedRepositoryFile(
 
   // Import narrowing — mirror buildRepositoryFile / the document builder so
   // the header stays free of dead names (generated-code Biome gate).
-  const bodyScan = bodyStr
-    .replace(/"(?:\\.|[^"\\])*"/g, '""')
-    .replace(/'(?:\\.|[^'\\])*'/g, "''")
-    .replace(/`(?:\\.|[^`\\])*`/g, "``");
+  const bodyScan = blankTsLiterals(bodyStr);
   // The stream (de)serialisers spell the event fields' types too, so those
   // types count as references alongside the aggregate's own fields.
   const eventFieldTypes = streamEvents.flatMap((e) => e.fields.map((f) => f.type));

@@ -19,6 +19,7 @@ import { defaultSortOrder, sortableFields } from "../../ir/util/sortable-fields.
 import { lines } from "../../util/code-builder.js";
 import { plural } from "../../util/naming.js";
 import { ROW_VERSION_FIELD } from "../../util/row-version.js";
+import { blankTsLiterals } from "../../util/ts-scan.js";
 import { desugarAuthzFilterInApp } from "../_expr/authz-filter-inapp.js";
 import { JS_CODE_POINT_COMPARE } from "../_expr/js-collection-ops.js";
 import { tsImportSlot } from "../_imports/ts.js";
@@ -276,10 +277,7 @@ export function buildDocumentRepositoryFile(
 
   // Import narrowing — mirror buildRepositoryFile so the file header
   // stays free of dead names (generated-code Biome gate).
-  const bodyScan = bodyStr
-    .replace(/"(?:\\.|[^"\\])*"/g, '""')
-    .replace(/'(?:\\.|[^'\\])*'/g, "''")
-    .replace(/`(?:\\.|[^`\\])*`/g, "``");
+  const bodyScan = blankTsLiterals(bodyStr);
   const voOrEnumImports = [...collectValueObjects(agg, ctx), ...collectEnums(agg, ctx)];
   const isValueUsed = (n: string): boolean =>
     new RegExp(`new\\s+${n}\\(|\\b${n}\\.\\w`).test(bodyScan);
