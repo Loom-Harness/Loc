@@ -354,10 +354,9 @@ export function principalCopy(user: Record<string, unknown>): Record<string, unk
 Each audit row also records `tenant_id` — the audited row's owner (a registry
 row is its own, a `tenantOwned` row its `tenantId`, null outside tenancy) —
 and `operating_org`, the org the command ran in. A `sensitive(…)` field's value
-enters the row sealed under its data subject's key: any reader who passes
-`read AuditEntry` sees it while the subject's key exists, and it shows as
-`erased` once the subject's key is erased. `secret` and `internal` fields never
-enter the row.
+enters the row in clear; the trail is read through `read AuditEntry`, gated by
+an auditor permission, and only the retention purge removes it. `secret` and
+`internal` fields never enter the row.
 
 A save with no user behind it is still stamped: `createdBy` / `updatedBy`
 take the user whose request caused it (`causedBy`), else the all-zero system
