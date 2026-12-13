@@ -6,8 +6,14 @@
 // and branches (`loom.observe-body-*`), so an `emit` lands on the instance's
 // pending events, which the repository drains again after the call; the order
 // among observers does not matter.
+//
+// An observer that appends rows (`observerAppends`) builds each through its
+// aggregate's factory and its method returns them; the repository writes them
+// through their own repositories on the save's transaction, after the
+// observed write, and their events join the save's pending events
+// (`_writeAppended`).
 
-import { observersAt, observesAt } from "../../../ir/plan/observers.js";
+import { observerAppendTargets, observersAt, observesAt } from "../../../ir/plan/observers.js";
 import type {
   AggregateIR,
   EnrichedAggregateIR,
@@ -15,8 +21,11 @@ import type {
   ObserverIR,
 } from "../../../ir/types/loom-ir.js";
 import { exprUsesCurrentUser, stmtUsesCurrentUser } from "../../../ir/types/loom-ir.js";
+import { ref } from "../../_imports/symbol.js";
+import { refType, tsNamed } from "../../_imports/ts.js";
+import { aggregateModule, repositoryModule } from "../layout.js";
 import { renderTsExpr, renderTsType } from "../render-expr.js";
-import { renderTsStatements } from "../render-stmt.js";
+import { OBSERVER_APPENDED, renderTsStatements } from "../render-stmt.js";
 import { TT } from "../ts-symbols.js";
 import { aggregateIsAudited, insertStampEntries, updateStampEntries } from "./audit-stamp.js";
 
@@ -110,6 +119,8 @@ export function observerMethodLines(agg: AggregateIR, emitProvenance: boolean): 
         ...(event === "create" ? [] : [`persisted: ${agg.name}`]),
         ...(eventUsesUser(agg, event) ? [`currentUser: ${TT.User}`] : []),
       ];
+      const targets = observerAppendTargets(agg, event);
+      const rowType = appendedRowType(targets);
       const bodies = observersAt(agg, event).flatMap((o) => {
         const stmts = renderTsStatements(o.body, emitProvenance);
         if (!o.guard) return stmts.length > 0 ? [stmts] : [];
@@ -121,8 +132,10 @@ export function observerMethodLines(agg: AggregateIR, emitProvenance: boolean): 
       });
       return [
         `  /** @internal Repository only: the \`observe on${event[0]!.toUpperCase()}${event.slice(1)}\` members, run after the write. */`,
-        `  ${METHOD[event]}(${params.join(", ")}): void {`,
+        `  ${METHOD[event]}(${params.join(", ")}): ${rowType ? `${rowType}[]` : "void"} {`,
+        ...(rowType ? [`    const ${OBSERVER_APPENDED}: ${rowType}[] = [];`] : []),
         ...bodies,
+        ...(rowType ? [`    return ${OBSERVER_APPENDED};`] : []),
         "  }",
         "",
       ];
@@ -144,4 +157,56 @@ export function observerCall(
     ...(eventUsesUser(agg, event) ? [principal] : []),
   ];
   return `${instance}.${METHOD[event]}(${args.join(", ")});`;
+}
+
+/** The element type of the rows an observer method returns, or `undefined`
+ *  when the observers at that join point append none. */
+function appendedRowType(targets: readonly string[]): string | undefined {
+  if (targets.length === 0) return undefined;
+  const types = targets.map((t) => refType(aggregateClass(t)));
+  return types.length === 1 ? types[0] : `(${types.join(" | ")})`;
+}
+
+/** The class of aggregate `name`, imported where it is referenced. */
+function aggregateClass(name: string) {
+  return tsNamed(aggregateModule(name), name);
+}
+
+/** The repository's observer step at `event`, at the save body's indent-free
+ *  statement form: the call alone, or — when the observers at `event` append
+ *  rows — the call handing its rows to `_writeAppended` with the save's
+ *  pending events. */
+export function observerStep(
+  agg: AggregateIR,
+  event: ObserveEventIR,
+  instance: string,
+  persisted: string,
+  principal: string,
+  pending: string,
+): string {
+  const call = observerCall(agg, event, instance, persisted, principal);
+  if (observerAppendTargets(agg, event).length === 0) return call;
+  return `await this._writeAppended(${call.slice(0, -1)}, ${pending}, tx);`;
+}
+
+/** `_writeAppended` on the repository of `agg`: each appended row's events
+ *  join the save's, then the row is written by its own repository on the
+ *  save's transaction — its insert, stamps and save-time preconditions as any
+ *  other save of it.  Empty when no observer of `agg` appends. */
+export function writeAppendedMethodLines(agg: AggregateIR): string[] {
+  const targets = observerAppendTargets(agg);
+  if (targets.length === 0) return [];
+  return [
+    "  /** @internal The rows an observer appended, written on the observed save's transaction. */",
+    `  private async _writeAppended(rows: readonly ${appendedRowType(targets)}[], pendingEvents: ReturnType<${agg.name}["pullEvents"]>, tx: Tx): Promise<void> {`,
+    "    for (const row of rows) {",
+    "      pendingEvents.push(...row.pullEvents());",
+    ...targets.map(
+      (t) =>
+        `      if (row instanceof ${ref(aggregateClass(t))}) await new ${ref(tsNamed(repositoryModule(t), `${t}Repository`))}(tx, this.events).save(row);`,
+    ),
+    "    }",
+    "  }",
+    "",
+  ];
 }

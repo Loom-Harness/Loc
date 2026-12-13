@@ -279,10 +279,45 @@ aggregate Order {
 }
 ```
 
+An observer appends a row with `X.create(…)` written as a statement of its own, with the same positional or named arguments as any factory call. The row is built by `X`'s factory (its defaults, create body and invariants run) and written by `X`'s repository on the observed save's transaction, after the observed write, so a refused row fails the command and rolls the write back with it. Only an aggregate that refuses every update and delete (`with appendOnly`) takes an appended row.
+
+```ddd
+aggregate Ledger with appendOnly { note: string  qty: int  create(note: string, qty: int) { } }
+aggregate Order with crudish {
+  title: string
+  qty: int
+  observe onUpdate when qty != persisted.qty { Ledger.create(note: title, qty: qty) }
+}
+```
+
+On node the observer method returns the rows and the repository writes them in the save's transaction:
+
+```ts
+// order.ts
+_observeOnUpdate(persisted: Order): Ledger[] {
+  const __appended: Ledger[] = [];
+  if (this._qty !== persisted.qty) {
+    __appended.push(Ledger.create({ note: this._title, qty: this._qty }));
+  }
+  return __appended;
+}
+
+// order.repository.ts, inside `save`'s `db.transaction(async (tx) => …)`
+if (persisted !== null) await this._writeAppended(aggregate._observeOnUpdate(persisted), pendingEvents, tx);
+
+private async _writeAppended(rows: readonly Ledger[], pendingEvents: ReturnType<Order["pullEvents"]>, tx: Tx): Promise<void> {
+  for (const row of rows) {
+    pendingEvents.push(...row.pullEvents());
+    if (row instanceof Ledger) await new LedgerRepository(tx, this.events).save(row);
+  }
+}
+```
+
 Validation:
 
-- the body (and the nested `if` / `match` arms) holds only `let`, `emit`, `if` and `match` statements → `loom.observe-body-statement`;
-- the guard and body read no repository and send nothing (no `exists`, repository read, resource call, domain-service call or private-operation call), and create rows only of an `is appendOnly` aggregate with no observers of its own → `loom.observe-body-effect`;
+- the body (and the nested `if` / `match` arms) holds only `let`, `emit`, `if` and `match` statements and `X.create(…)` appends → `loom.observe-body-statement`;
+- the guard and body read no repository and send nothing (no `exists`, repository read, resource call, domain-service call or private-operation call) → `loom.observe-body-effect`;
+- a created row is only appended: `X.create(…)` bound with `let` or used in an expression is refused (`loom.observe-body-effect`), as is an append to an aggregate that accepts an update or a delete, or that has observers of its own (an appended row runs no observer);
 - an event-sourced aggregate (`persistedAs: eventLog`) has no observers → `loom.observe-event-log`;
 - an observer listing `onCreate` reads no `persisted` (a created row has no stored state) → `loom.observe-persisted-on-create`;
 - a deployable on `persistence: mikroorm` refuses observers → `loom.observe-persistence-unsupported`.
