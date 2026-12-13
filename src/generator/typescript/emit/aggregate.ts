@@ -40,6 +40,7 @@ import { serverInitSeed } from "../../../ir/util/server-init-seed.js";
 import { lines } from "../../../util/code-builder.js";
 import { lowerFirst } from "../../../util/naming.js";
 import { ROW_VERSION_FIELD } from "../../../util/row-version.js";
+import { blankTsLiterals } from "../../../util/ts-scan.js";
 import { isServerSourcedDefault } from "../../_frontend/server-default.js";
 import { HOOK_CONTRACT_NOTE } from "../../_hatch-note.js";
 import { domainFloorCode, domainFloorPointer } from "../../_i18n/domain-floor.js";
@@ -182,10 +183,7 @@ export function renderAggregate(
   // Strip string-literal contents so a symbol name that only appears
   // inside a quoted string (e.g. an error message) doesn't count as a
   // reference.
-  const body = rawBody
-    .replace(/"(?:\\.|[^"\\])*"/g, '""')
-    .replace(/'(?:\\.|[^'\\])*'/g, "''")
-    .replace(/`(?:\\.|[^`\\])*`/g, "``");
+  const body = blankTsLiterals(rawBody);
   // Per-symbol narrowing: a VO / enum needs a runtime value when the body
   // uses `new <Vo>(` (value-object construction) or `<Name>.<member>` (enum
   // value access). Type-only positions (annotation, `as <Name>`) qualify
