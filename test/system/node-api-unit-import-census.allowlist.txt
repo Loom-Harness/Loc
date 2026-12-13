@@ -38,6 +38,11 @@ api-call.ddd shipping_svc/shipping-api/shipment.routes.ts repository shipping/sh
 api-scope-by-routes.ddd d/shop-api/item.routes.ts aggregate sales/item
 api-scope-by-routes.ddd d/shop-api/item.routes.ts repository sales/item.repository
 api-scope-by-routes.ddd d/shop-api/routes.ts host-schema host/schema
+append-only.ddd d/books-api/entry.routes.ts aggregate ledger/entry
+append-only.ddd d/books-api/entry.routes.ts repository ledger/entry.repository
+append-only.ddd d/books-api/routes.ts handler-impl ledger/amend-handler-impl
+append-only.ddd d/books-api/routes.ts host-schema host/schema
+append-only.ddd d/books-api/routes.ts repository ledger/entry.repository
 audit-history-guarded.ddd d/ops-api/desk.routes.ts aggregate staff/desk
 audit-history-guarded.ddd d/ops-api/desk.routes.ts repository staff/desk.repository
 audit-history-guarded.ddd d/ops-api/employee.routes.ts aggregate staff/employee

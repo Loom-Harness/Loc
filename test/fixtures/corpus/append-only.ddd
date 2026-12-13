@@ -1,0 +1,45 @@
+// `with appendOnly`: a row is written once.  The capability is prelude source,
+// `precondition onUpdate, onDelete false else Immutable`, so the store refuses
+// every UPDATE and DELETE of the table's rows atomically with the write.
+//
+// Every write path Loom authors is a compile error (`loom.append-only-write`),
+// so the only code that can reach the guard is code Loom did not write:
+//
+//   - `create` writes the row and the api reads it back;
+//   - `Amend`, an `extern` handler whose hand-written body loads the entry and
+//     saves it changed, answers 409 `Immutable` and the row stands.
+system AppendOnlyLedger {
+  subdomain Books {
+    context Ledger {
+      aggregate Entry with appendOnly {
+        memo: string
+        amount: int
+        create(memo: string, amount: int) { }
+      }
+      repository Entries for Entry { }
+      commandHandler Amend(entryId: Entry id, memo: string): Entry id extern;
+    }
+  }
+  api BooksApi from Books {
+    route POST "/amendments" -> Ledger.Amend
+  }
+  storage pg { type: postgres }
+  resource ledgerState { for: Ledger, kind: state, use: pg }
+  deployable d {
+    platform: __PLATFORM__
+    contexts: [Ledger]
+    dataSources: [ledgerState]
+    serves: BooksApi
+    port: 4000
+  }
+
+  test e2e "an append-only row is readable and a hand-written change answers 409" against d {
+    let e = api.entries.create({ memo: "opening", amount: 100 })
+    expect(api.entries.getById(e).memo).toBe("opening")
+    expect(api.entries.getById(e).amount).toBe(100)
+
+    expect(api.ledger.amend(e, "changed")).toThrow(409)
+    expect(api.entries.getById(e).memo).toBe("opening")
+    expect(api.entries.all().total).toBe(1)
+  }
+}

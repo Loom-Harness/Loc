@@ -135,6 +135,7 @@ import {
   mkRequiresStmt,
   mkReturnStmt,
   mkRoute,
+  mkSavePrecondition,
   mkSelfType,
   mkStampDecl,
   mkThisRef,
@@ -1673,6 +1674,29 @@ export function contextFilter(predicate: Expression): FilterDeclAst & AggregateM
   );
   setContainer(predicate, node, "expr");
   return node as FilterDeclAst & AggregateMember;
+}
+
+type SavePreconditionAst = import("../../language/generated/ast.js").SavePrecondition;
+
+/** Construct a `precondition <events> <expr> [else <Error>]` aggregate /
+ * context member — the save-time guard of an update and/or delete. */
+export function savePreconditionDecl(
+  events: ("onUpdate" | "onDelete")[],
+  expr: Expression,
+  error?: string,
+): SavePreconditionAst & AggregateMember {
+  const origin = currentOrigin();
+  const node: SavePreconditionAst = tag(
+    mkSavePrecondition({
+      $type: "SavePrecondition",
+      events,
+      expr,
+      error,
+    }),
+    origin,
+  );
+  setContainer(expr, node, "expr");
+  return node as SavePreconditionAst & AggregateMember;
 }
 
 /** One field/value pair inside a `stamp onCreate { ... }` /

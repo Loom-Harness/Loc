@@ -81,6 +81,7 @@ import type {
   ReturnStmt,
   Route,
   RouteProp,
+  SavePrecondition,
   SelfType,
   StampDecl,
   StateBlock,
@@ -305,6 +306,10 @@ export function mkNullLit(shape: AstLiteral<NullLit>): NullLit {
 
 export function mkFilterDecl(shape: AstLiteral<FilterDecl>): FilterDecl {
   return mkAst<FilterDecl>(shape);
+}
+
+export function mkSavePrecondition(shape: AstLiteral<SavePrecondition>): SavePrecondition {
+  return mkAst<SavePrecondition>(shape);
 }
 
 export function mkStampDecl(shape: AstLiteral<StampDecl>): StampDecl {

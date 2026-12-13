@@ -221,7 +221,7 @@ Three model-level refusals (each reads only the model — the old per-backend `l
 
 ## `precondition onUpdate|onDelete` — a save-time guard
 
-`precondition <event> <expr> [else <Error>]` declares a predicate the store checks **atomically with the write it guards**: `onUpdate` guards the row's `UPDATE`, `onDelete` its `DELETE`. Inside the expression, `persisted` is the row as it is stored at save time (`persisted.<field>`); a bare field — or `this.<field>` — is the writer's value. The predicate is rendered into the guarded `UPDATE … WHERE` / `DELETE … WHERE`, so another writer cannot slip in between the check and the write: zero affected rows means the precondition failed, and the write answers its error. `else <Error>` names that error — a declared `error` record or a stdlib error; without `else` it is the stdlib `ConcurrencyConflict`, which answers **409** (retarget it per api with `httpStatus ConcurrencyConflict -> <code>`). The in-body `precondition` statement is a different check: it reads the loaded aggregate before the write and answers 422.
+`precondition <event> <expr> [else <Error>]` declares a predicate the store checks **atomically with the write it guards**: `onUpdate` guards the row's `UPDATE`, `onDelete` its `DELETE`. Inside the expression, `persisted` is the row as it is stored at save time (`persisted.<field>`); a bare field — or `this.<field>` — is the writer's value. The predicate is rendered into the guarded `UPDATE … WHERE` / `DELETE … WHERE`, so another writer cannot slip in between the check and the write: zero affected rows means the precondition failed, and the write answers its error. `else <Error>` names that error — a declared `error` record or a stdlib error; without `else` it is the stdlib `ConcurrencyConflict`, which answers **409** (retarget it per api with `httpStatus ConcurrencyConflict -> <code>`); the stdlib `Immutable` (409) is the error of the built-in `appendOnly` capability. The in-body `precondition` statement is a different check: it reads the loaded aggregate before the write and answers 422.
 
 It is admissible on an aggregate, on a context (every aggregate of the context) and inside a `capability`, so optimistic concurrency is an ordinary capability:
 
@@ -287,6 +287,20 @@ Validation:
 - an observer listing `onCreate` reads no `persisted` (a created row has no stored state) → `loom.observe-persisted-on-create`;
 - a deployable on `persistence: mikroorm` refuses observers → `loom.observe-persistence-unsupported`.
 
+## `appendOnly` — rows written once
+
+`with appendOnly` is prelude source, `capability appendOnly { precondition onUpdate, onDelete false else Immutable }`: the row is written at create and never changed or deleted. The plan reads the constant `false` as a fact (no capability-name check), so a hand-written `precondition onUpdate false` behaves the same.
+
+```ddd
+aggregate Ledger with appendOnly {
+  entry: string
+  create(entry: string) { }
+}
+```
+
+- An operation that assigns, adds to or removes from the aggregate's state, a `destroy`, and a workflow or handler `<Repo>.remove(…)` of it are compile errors → `loom.append-only-write`. `with crudish` synthesises an `update` operation and a destroy, so declare `create` by hand.
+- Code Loom did not write (an `extern` operation or handler body, a form-C skeleton route) that reaches the guarded save answers `Immutable` (409) at run time, and the row stands.
+
 ## `with <Cap>` / `implements <Cap>` — applying a capability
 
 `with` and `implements` are synonyms for applying a capability: the expander deep-clones the capability's members (fields + `filter` + `stamp` + `precondition onUpdate|onDelete`) into the host. They differ only in that `with` *also* drives macros, so a `with` clause can name a mix of capabilities and macros.
@@ -342,7 +356,7 @@ criterion Big of Order = this.total > 1000
 
 ## The built-in capabilities
 
-Five capabilities ship in the toolchain prelude (`src/macros/prelude.ts`) — usable by name with nothing declared. A user `capability` of the same name wins (the prelude is a default, not an override). Four are opt-in; `versioned` is default-on.
+Six capabilities ship in the toolchain prelude (`src/macros/prelude.ts`) — usable by name with nothing declared. A user `capability` of the same name wins (the prelude is a default, not an override). Five are opt-in (`appendOnly` is described [above](#appendonly--rows-written-once)); `versioned` is default-on.
 
 | Capability | Fields it contributes | Filter / stamps |
 |---|---|---|

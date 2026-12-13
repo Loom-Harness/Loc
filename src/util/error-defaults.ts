@@ -48,6 +48,9 @@ const STDLIB_ERROR_STATUS: Readonly<Record<string, number>> = {
   // error of a save-time precondition with no `else`: the guarded UPDATE /
   // DELETE matched no row because the stored row no longer satisfies it.
   ConcurrencyConflict: 409,
+  // A write reached a row an always-false save precondition guards (an
+  // `appendOnly` aggregate reached by code Loom did not write).
+  Immutable: 409,
   Disallowed: 409, // a `when` state-gate rejected the operation
   ReferencedInUse: 409, // a still-referenced aggregate can't be deleted (FK RESTRICT, PG 23503)
 };

@@ -18,6 +18,7 @@
 // browser playground, so it must stay Node-free.
 // ---------------------------------------------------------------------------
 
+import { anchors as appendOnly } from "./code-docs/append-only.js";
 import { anchors as auth } from "./code-docs/auth.js";
 import { anchors as backends } from "./code-docs/backends.js";
 import { anchors as behavior } from "./code-docs/behavior.js";
@@ -70,6 +71,7 @@ export const CODE_DOCS_FAMILIES = {
   names,
   workflow,
   transaction,
+  "append-only": appendOnly,
   observe,
   timer,
   eventing,
@@ -109,6 +111,7 @@ export const CODE_DOCS_ANCHORS: Readonly<Record<string, string>> = {
   ...workflow,
   ...transaction,
   ...observe,
+  ...appendOnly,
   ...timer,
   ...eventing,
   ...auth,

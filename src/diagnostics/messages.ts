@@ -40,6 +40,7 @@
 // ---------------------------------------------------------------------------
 
 import type { MessageEntry } from "./messages/_shared.js";
+import * as appendOnly from "./messages/append-only.js";
 import * as auth from "./messages/auth.js";
 import * as backends from "./messages/backends.js";
 import * as behavior from "./messages/behavior.js";
@@ -77,6 +78,7 @@ export const MESSAGE_FAMILIES = {
   workflow,
   transaction,
   lifecycle,
+  "append-only": appendOnly,
   observe,
   timer,
   eventing,
@@ -105,6 +107,7 @@ export const DIAGNOSTIC_MESSAGES = {
   ...transaction.messages,
   ...lifecycle.messages,
   ...observe.messages,
+  ...appendOnly.messages,
   ...timer.messages,
   ...eventing.messages,
   ...auth.messages,
