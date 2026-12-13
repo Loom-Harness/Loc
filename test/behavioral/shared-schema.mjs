@@ -31,9 +31,19 @@ export function onNode(source) {
   return source.replace(head, "$1node");
 }
 
+/** The deployable chain's statements on the frozen spelling of the system
+ *  tables.  Node keeps its system tables in the deployable's schema under `__`
+ *  names (`"<deployable>"."__outbox"`); a frozen backend keeps them unqualified
+ *  under `_` names (`systemTablesOf`, docs/migrations.md — a listed known
+ *  difference), so the elixir app booting on the node schema finds its own. */
+function onFrozenSystemTables(stmt, schema) {
+  const quoted = `"${schema.replace(/"/g, '""')}".`;
+  return stmt.split(quoted).join("").replace(/"__([a-z_]+)"/g, '"_$1"');
+}
+
 /** Apply the node project's migration chains (the shared schema, rendered by
  *  `sql-pg.ts`) to `pgUrl`, chain by chain in manifest order, each in journal
- *  order. */
+ *  order — the deployable chain's system tables on the frozen spelling. */
 export async function applySharedSchema(nodeProjectDir, pgUrl) {
   const root = join(nodeProjectDir, "migrations");
   const { chains } = JSON.parse(readFileSync(join(root, "chains.json"), "utf8"));
@@ -46,7 +56,9 @@ export async function applySharedSchema(nodeProjectDir, pgUrl) {
       for (const entry of journal.entries) {
         const sql = readFileSync(join(dir, `${entry.tag}.sql`), "utf8");
         for (const stmt of sql.split("--> statement-breakpoint")) {
-          if (stmt.trim()) await client.query(stmt);
+          if (!stmt.trim()) continue;
+          const systemChain = chain.folder.startsWith("deployables/");
+          await client.query(systemChain ? onFrozenSystemTables(stmt, chain.schema) : stmt);
         }
       }
     }

@@ -447,9 +447,12 @@ end
 .NET and Java construct each arm's own `<Union>_<Tag>` record, Python returns
 each arm's tagged dict, and the variant form (`match r { A a => …, B b => … }`)
 dispatches on the subject the same way.  Lowering records the arm variants on
-the `return` (`armVariants`) only when the match is exhaustive — an `else`, or
-a variant form naming every variant; `distributeUnionReturn`
+the `return` (`armVariants`); `distributeUnionReturn`
 (`src/ir/util/union-return.ts`) expands it into one tagged `return` per arm.
+
+The match must be exhaustive — an `else`, or a variant form naming every
+variant of its subject.  A case with no arm has no variant to answer, so the
+operation is refused (`loom.union-return-match-nonexhaustive`).
 
 ### Matching a union in a backend body
 

@@ -131,6 +131,13 @@ const drizzleTimerStore = (tables: SystemTables): TimerStore => ({
     `import type * as schema from "${barrel("schema")}";`,
   ],
   createWatermark: [
+    ...(tables.schemaRef() === undefined
+      ? []
+      : [
+          "  await db.execute(",
+          `    sql\`CREATE SCHEMA IF NOT EXISTS ${tables.schemaRef()}\`,`,
+          "  );",
+        ]),
     "  await db.execute(",
     `    sql\`CREATE TABLE IF NOT EXISTS ${tables.ref("timerRuns")} (timer text PRIMARY KEY,` +
       " last_fired_at timestamptz NOT NULL DEFAULT now())`,",
@@ -159,23 +166,30 @@ const mikroTimerStore = (tables: SystemTables): TimerStore => ({
   dbType: TT.EntityManager,
   imports: [],
   createWatermark: [
+    ...(tables.schemaRef() === undefined
+      ? []
+      : [
+          "  await db.getConnection().execute(",
+          `    'CREATE SCHEMA IF NOT EXISTS ${tables.schemaRef()}',`,
+          "  );",
+        ]),
     "  await db.getConnection().execute(",
-    `    "CREATE TABLE IF NOT EXISTS ${tables.ref("timerRuns")} (timer text PRIMARY KEY,` +
-      ' last_fired_at timestamptz NOT NULL DEFAULT now())",',
+    `    'CREATE TABLE IF NOT EXISTS ${tables.ref("timerRuns")} (timer text PRIMARY KEY,` +
+      " last_fired_at timestamptz NOT NULL DEFAULT now())',",
     "  );",
   ],
   upsertWatermark: (indent, conflict) => [
     `${indent}await db.getConnection().execute(`,
-    `${indent}  "INSERT INTO ${tables.ref("timerRuns")} (timer, last_fired_at) VALUES (?, now())` +
+    `${indent}  'INSERT INTO ${tables.ref("timerRuns")} (timer, last_fired_at) VALUES (?, now())` +
       (conflict === "update"
-        ? ' ON CONFLICT (timer) DO UPDATE SET last_fired_at = now()",'
-        : ' ON CONFLICT (timer) DO NOTHING",'),
+        ? " ON CONFLICT (timer) DO UPDATE SET last_fired_at = now()',"
+        : " ON CONFLICT (timer) DO NOTHING',"),
     `${indent}  [queue],`,
     `${indent});`,
   ],
   readWatermark: (indent) => [
     `${indent}const seen = (await db.getConnection().execute(`,
-    `${indent}  "SELECT last_fired_at FROM ${tables.ref("timerRuns")} WHERE timer = ?",`,
+    `${indent}  'SELECT last_fired_at FROM ${tables.ref("timerRuns")} WHERE timer = ?',`,
     `${indent}  [queue],`,
     `${indent})) as { last_fired_at: string | Date }[];`,
     `${indent}// the pg driver returns timestamptz as a string — coerce before compare.`,

@@ -685,7 +685,7 @@ durable step, named `<resource>.<operationId>`:
   workflow's own request carried, else a fresh id for the one execution. A body
   run again under the same base sends the same keys in the same order.
 - **The callee answers each key once.** A deployable another deployable calls
-  keeps a `_idempotency_key` table in its deployable migration chain, keyed by
+  keeps a `__idempotency_key` table in its deployable migration chain, keyed by
   the caller's principal and the key. The same key with the same request
   replays the first answer; with a different request it answers `422`; while
   the first request still runs it answers `409`. A server failure (`5xx`) keeps
@@ -731,7 +731,7 @@ send no key and keep no answers.
 
 #### A reactor that asks resumes forward after a crash
 
-An `on(e)` reactor whose body makes typed calls keeps a run (`_workflow_run`,
+An `on(e)` reactor whose body makes typed calls keeps a run (`__workflow_run`,
 handler `on:<Event>`). Its body splits at each call into segments:
 
 - **Segment 0** is the statements before the first call. It commits in one
