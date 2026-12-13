@@ -77,27 +77,30 @@ export function validateObservers(
     const observers = observersOf(agg);
     if (observers.length === 0) continue;
     const source = `${ctx.name}/${agg.name}`;
-    const push = (code: string, message: string, o: ObserverIR) =>
-      diags.push({ severity: "error", code, message, source, origin: o.origin ?? agg.origin });
+    const at = (o: ObserverIR) => ({
+      severity: "error" as const,
+      source,
+      origin: o.origin ?? agg.origin,
+    });
     if (aggregateIsEventSourced(agg)) {
-      push(
-        "loom.observe-event-log",
-        diagMessage("loom.observe-event-log", { aggregate: agg.name }),
-        observers[0]!,
-      );
+      diags.push({
+        ...at(observers[0]!),
+        code: "loom.observe-event-log",
+        message: diagMessage("loom.observe-event-log", { aggregate: agg.name }),
+      });
     }
     for (const d of sys?.deployables ?? []) {
       if (d.persistence !== "mikroorm" || !d.contextNames.includes(ctx.name)) continue;
-      push(
-        "loom.observe-persistence-unsupported",
-        diagMessage("loom.observe-persistence-unsupported", {
+      diags.push({
+        ...at(observers[0]!),
+        code: "loom.observe-persistence-unsupported",
+        message: diagMessage("loom.observe-persistence-unsupported", {
           aggregate: agg.name,
           deployable: d.name,
         }),
-        observers[0]!,
-      );
+      });
     }
-    for (const o of observers) validateObserver(agg, o, aggregateNames, push);
+    for (const o of observers) validateObserver(agg, o, aggregateNames, at, diags);
   }
 }
 
@@ -105,64 +108,65 @@ function validateObserver(
   agg: AggregateIR,
   o: ObserverIR,
   aggregateNames: ReadonlySet<string>,
-  push: (code: string, message: string, o: ObserverIR) => void,
+  at: (o: ObserverIR) => Pick<LoomDiagnostic, "severity" | "source" | "origin">,
+  diags: LoomDiagnostic[],
 ): void {
   for (const root of o.body) {
     walkStmtsDeep(root, (s) => {
       if (BODY_STMT_ALLOWED[s.kind]) return;
-      push(
-        "loom.observe-body-statement",
-        diagMessage("loom.observe-body-statement", { aggregate: agg.name, kind: s.kind }),
-        o,
-      );
+      diags.push({
+        ...at(o),
+        code: "loom.observe-body-statement",
+        message: diagMessage("loom.observe-body-statement", { aggregate: agg.name, kind: s.kind }),
+      });
     });
   }
   let readsPersisted = false;
   forEachObserverExpr(o, (e) => {
     if (e.kind === "ref" && e.refKind === "persisted") readsPersisted = true;
     if (e.kind === "exists") {
-      push(
-        "loom.observe-body-effect",
-        diagMessage("loom.observe-body-effect", {
+      diags.push({
+        ...at(o),
+        code: "loom.observe-body-effect",
+        message: diagMessage("loom.observe-body-effect", {
           aggregate: agg.name,
           what: `an \`exists\` over '${e.aggregate}'`,
         }),
-        o,
-      );
+      });
     } else if (
       (e.kind === "call" || e.kind === "method-call") &&
       EFFECT_CALL_KINDS.has((e as { callKind?: string }).callKind ?? "")
     ) {
       const name = e.kind === "call" ? e.name : e.member;
-      push(
-        "loom.observe-body-effect",
-        diagMessage("loom.observe-body-effect", {
+      diags.push({
+        ...at(o),
+        code: "loom.observe-body-effect",
+        message: diagMessage("loom.observe-body-effect", {
           aggregate: agg.name,
           what: `the ${(e as { callKind?: string }).callKind} call '${name}'`,
         }),
-        o,
-      );
+      });
     } else if (
       e.kind === "method-call" &&
       e.member === "create" &&
       e.receiver.kind === "ref" &&
       aggregateNames.has(e.receiver.name)
     ) {
-      push(
-        "loom.observe-body-effect",
-        diagMessage("loom.observe-body-effect#create", {
+      diags.push({
+        ...at(o),
+        code: "loom.observe-body-effect",
+        message: diagMessage("loom.observe-body-effect#create", {
           aggregate: agg.name,
           target: e.receiver.name,
         }),
-        o,
-      );
+      });
     }
   });
   if (readsPersisted && o.events.includes("create")) {
-    push(
-      "loom.observe-persisted-on-create",
-      diagMessage("loom.observe-persisted-on-create", { aggregate: agg.name }),
-      o,
-    );
+    diags.push({
+      ...at(o),
+      code: "loom.observe-persisted-on-create",
+      message: diagMessage("loom.observe-persisted-on-create", { aggregate: agg.name }),
+    });
   }
 }

@@ -29,6 +29,7 @@ import { builtinDescriptor } from "../../util/builtin-aggregates.js";
 import { lines } from "../../util/code-builder.js";
 import { plural } from "../../util/naming.js";
 import { ROW_VERSION_FIELD } from "../../util/row-version.js";
+import { PERSISTED_NAME } from "../../util/save-precondition.js";
 import { numericEncode } from "../_numeric/target.js";
 import { renderHonoStoreLogCall } from "../_obs/render-hono.js";
 import { DOMAIN_NAMES, TS_RUNTIME } from "../_symbols/plan.js";
@@ -419,8 +420,8 @@ function saveObserveLines(agg: EnrichedAggregateIR): { before: string[]; inTx: s
   const onUpdate = observesAt(agg, "update");
   if (!onCreate && !onUpdate) return { before: [], inTx: [] };
   const principal = `${T.requestContext}()?.currentUser as ${TT.User}`;
-  const create = observerCall(agg, "create", "aggregate", "persisted", principal);
-  const update = observerCall(agg, "update", "aggregate", "persisted", principal);
+  const create = observerCall(agg, "create", "aggregate", PERSISTED_NAME, principal);
+  const update = observerCall(agg, "update", "aggregate", PERSISTED_NAME, principal);
   const call =
     onCreate && onUpdate
       ? [`      if (persisted === null) ${create}`, `      else ${update}`]

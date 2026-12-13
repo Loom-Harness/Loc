@@ -12,6 +12,7 @@ import { tableOwnerName } from "../../ir/util/inheritance.js";
 import { valueObjectPool } from "../../ir/util/reachable-types.js";
 import { lines } from "../../util/code-builder.js";
 import { plural } from "../../util/naming.js";
+import { PERSISTED_NAME } from "../../util/save-precondition.js";
 import { spellMarkers } from "../_imports/symbol.js";
 import { tsImportSlot } from "../_imports/ts.js";
 import { DOMAIN_NAMES } from "../_symbols/plan.js";
@@ -377,7 +378,7 @@ function deleteObserve(agg: EnrichedAggregateIR): DeleteObserve | undefined {
     ],
     inTx: [
       `      if (persisted !== null) {`,
-      `        ${observerCall(agg, "delete", "persisted", "persisted", principal)}`,
+      `        ${observerCall(agg, "delete", PERSISTED_NAME, PERSISTED_NAME, principal)}`,
       `        const pendingEvents = persisted.pullEvents();`,
       `        dispatchAfterCommit = (await ${inRowTenant(agg, "this.events.recordDurable?.(pendingEvents, tx)")}) ?? pendingEvents;`,
       `      }`,
