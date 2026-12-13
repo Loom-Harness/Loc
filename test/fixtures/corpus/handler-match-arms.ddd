@@ -55,5 +55,10 @@ system HandlerMatchArms {
     let some = api.stock.probe("A", 2)
     expect(some.left).toBe(1)
     expect(api.stock.probe("A", 9)).toThrow(409)
+
+    // The aggregate's own generated routes.
+    let item = api.items.create({ code: "A" })
+    expect(api.items.getById(item).code).toBe("A")
+    expect(api.items.all().items.length).toBe(1)
   }
 }
