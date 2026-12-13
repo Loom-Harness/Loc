@@ -39,7 +39,7 @@ system Shop {
 
 async function codes(opts: Parameters<typeof model>[0] = {}): Promise<string[]> {
   const parsed = await parseString(model(opts));
-  expect(parsed.parserErrors ?? []).toEqual([]);
+  expect(parsed.doc.parseResult.parserErrors.map((e) => e.message)).toEqual([]);
   const loom = enrichLoomModel(lowerModel(parsed.model));
   return validateLoomModel(loom).map((d) => d.code ?? "");
 }
