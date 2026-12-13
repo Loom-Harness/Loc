@@ -124,7 +124,7 @@ describe("fix-hints", () => {
     const hint = report.diagnostics.find((d) => d.code === "loom.reserved-derived-on-vo");
     expect(hint?.fixHint?.patch).toMatchObject({
       op: "replace",
-      target: "valueObject Sales.Cost.display",
+      target: "valueobject Sales.Cost.display",
       source: 'display: string = "x"',
     });
 

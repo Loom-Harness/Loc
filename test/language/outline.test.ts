@@ -53,9 +53,9 @@ describe("buildOutline — comprehensive addressing", () => {
     expect(ctx).toBeDefined();
     expect(ctx?.aggregates.map((a) => a.node)).toContain("aggregate Sales.Order");
 
-    const money = ctx?.valueObjects.find((v) => v.node === "valueObject Sales.Cost");
+    const money = ctx?.valueObjects.find((v) => v.node === "valueobject Sales.Cost");
     expect(money).toBeDefined();
-    expect(money?.members).toContain("valueObject Sales.Cost.amount");
+    expect(money?.members).toContain("valueobject Sales.Cost.amount");
 
     expect(ctx?.enums).toContain("enum Sales.Status");
     expect(ctx?.events).toContain("event Sales.Placed");

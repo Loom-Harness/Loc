@@ -59,7 +59,7 @@
          Stack, Dictionary, Permission, Flags, EventArgs, Delegate, …).  Every
          type name this generator emits comes from the author's DOMAIN
          vocabulary — an `entity AvailabilityException` in a scheduling model,
-         an `aggregate WorkQueue`, a `valueObject AccessPermission` — and the
+         an `aggregate WorkQueue`, a `valueobject AccessPermission` — and the
          generator neither chooses those names nor may rewrite them: the name is
          the wire contract and the table name on four sibling backends.  So the
          rule polices a decision Loom does not own, and it fires on a model that
