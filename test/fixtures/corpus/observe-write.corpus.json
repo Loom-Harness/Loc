@@ -1,5 +1,5 @@
 {
-  "title": "`observe onCreate | onUpdate | onDelete`: a body run after the write, in its transaction — a refused write never reaches it, a failing observer rolls the write back",
+  "title": "`observe onCreate | onUpdate | onDelete`: a body run after the write, in its transaction \u2014 a refused write never reaches it, a failing observer rolls the write back",
   "doc": "language",
   "backends": [
     "node"
@@ -10,5 +10,10 @@
     "java",
     "python",
     "vanilla"
-  ]
+  ],
+  "apiCaller": {
+    "unattributed": [
+      "api.trail.byKey (no such aggregate)"
+    ]
+  }
 }

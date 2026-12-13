@@ -23,7 +23,7 @@ const METHOD: Record<ObserveEventIR, string> = {
 };
 
 /** The join points `agg` observes, in a fixed order. */
-export function observedEvents(agg: AggregateIR): ObserveEventIR[] {
+function observedEvents(agg: AggregateIR): ObserveEventIR[] {
   return EVENTS.filter((e) => observesAt(agg, e));
 }
 

@@ -28,7 +28,6 @@
 // Save-time preconditions travel the same way (a concrete's UPDATE / DELETE is
 // its base's), deduped by capability origin like the filters; so do observers.
 
-import { observersOf } from "../plan/observers.js";
 import type {
   AggregateIR,
   ContextStampIR,
@@ -114,7 +113,7 @@ export function inheritBaseCapabilities(aggs: readonly AggregateIR[]): Aggregate
     const baseCaps = base.capabilities ?? [];
     const baseStamps = base.contextStamps ?? [];
     const basePreconditions = base.savePreconditions ?? [];
-    const baseObservers = observersOf(base);
+    const baseObservers = base.observers ?? [];
     if (
       inherited.length === 0 &&
       baseCaps.length === 0 &&
@@ -138,8 +137,8 @@ export function inheritBaseCapabilities(aggs: readonly AggregateIR[]): Aggregate
       contextFilterOrigins: filters.map((f) => f.origin),
       contextStamps: stamps,
       savePreconditions: mergeSavePreconditions(basePreconditions, a.savePreconditions ?? []),
-      ...(baseObservers.length + observersOf(a).length > 0
-        ? { observers: mergeObservers(baseObservers, observersOf(a)) }
+      ...(baseObservers.length + (a.observers ?? []).length > 0
+        ? { observers: mergeObservers(baseObservers, a.observers ?? []) }
         : {}),
       capabilities: caps,
       crossTenant: a.crossTenant || base.crossTenant,

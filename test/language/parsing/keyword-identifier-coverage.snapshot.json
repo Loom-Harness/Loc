@@ -1312,6 +1312,16 @@
     "paramName",
     "stateField"
   ],
+  "observe": [
+    "fieldName",
+    "fieldNameAfterField",
+    "lValue",
+    "memberAccess",
+    "migrationField",
+    "nameRef",
+    "paramName",
+    "stateField"
+  ],
   "of": [
     "fieldName",
     "fieldNameAfterField",

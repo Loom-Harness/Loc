@@ -98,6 +98,7 @@ system ObserveWriteSys {
     let p = api.orders.create({ title: "closing", qty: 1 })
     api.orders.destroy(p)
     expect(api.orders.getById(p)).toThrow(404)
+    expect(api.orders.all().total).toBe(1)
     expect(api.trail.byKey(p.id).changes).toBe(1)
     expect(api.trail.byKey(p.id).lastAfter).toBe(1)
   }
