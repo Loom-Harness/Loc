@@ -33,5 +33,13 @@ system ResourcesLocalDiskSys {
   test e2e "the archive workflow keeps one object per order on disk" against d {
     api.archive.run({ name: "ada" })
     api.archive.run({ name: "bo-long-name" })
+    // The aggregate's own routes beside the workflow.
+    let o = api.orders.create({ name: "cy" })
+    expect(api.orders.getById(o).name).toBe("cy")
+    api.orders.update(o, { name: "dy" })
+    expect(api.orders.getById(o).name).toBe("dy")
+    expect(api.orders.all().total).toBe(1)
+    api.orders.destroy(o)
+    expect(api.orders.getById(o)).toThrow(404)
   }
 }

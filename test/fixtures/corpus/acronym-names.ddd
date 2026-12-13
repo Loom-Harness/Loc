@@ -116,6 +116,11 @@ system AcronymNames {
     api.productSKUs.restock(sku, { n: 2 })
     let saga = api.restockSKU.instance(sku)
     expect(saga.restocks).toBe(3)
+    let sagas = api.restockSKU.instances()
+    expect(sagas.count()).toBe(1)
+    let stock = api.stockPerSKU.byKey(sku)
+    expect(stock.qty).toBe(3)
+    expect(api.stockPerSKU.list().count()).toBe(1)
   }
 
   // Every derived route of every acronym-named aggregate — each one is mounted

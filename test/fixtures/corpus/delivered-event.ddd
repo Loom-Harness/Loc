@@ -44,6 +44,7 @@ system DeliveredEventSys {
     api.orders.place(o)
     expect(api.placements.byKey(o.id).customer).toBe("c-9")
     expect(api.placements.byKey(o.id).placed).toBe(1)
+    expect(api.placements.list().count()).toBe(1)
     expect(api.orders.getById(o).status).toBe("Placed")
     expect(api.orders.all().items.length).toBe(1)
     api.orders.update(o, { customerId: "c-10", status: "Placed" })

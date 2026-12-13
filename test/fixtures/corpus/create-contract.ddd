@@ -94,6 +94,7 @@ system CreateContract {
     expect(read.notes).toBeNull()
 
     // The state machine runs from the defaulted state.
+    expect(api.scheduling.canConfirmAppointment({ id: a.id }).allowed).toBe(true)
     api.appointments.confirm(a)
     let confirmed = api.appointments.getById(a)
     expect(confirmed.status).toBe("Confirmed")

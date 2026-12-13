@@ -44,5 +44,8 @@ system ChannelsBrokerRedisSys {
     let b = api.orders.create({ customerId: "c2" })
     api.orders.place(a)
     api.orders.place(b)
+    // Both orders are readable, singly and as a list, once they are placed.
+    expect(api.orders.getById(a).customerId).toBe("c1")
+    expect(api.orders.all().total).toBe(2)
   }
 }

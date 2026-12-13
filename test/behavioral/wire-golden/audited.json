@@ -34,6 +34,54 @@
     {
       "seq": 3,
       "method": "GET",
+      "path": "/api/orders/{id}/history",
+      "status": 200,
+      "body": [
+        {
+          "action": "create",
+          "actor": null,
+          "at": "<timestamp>",
+          "auditId": "<volatile:key>",
+          "changes": [
+            {
+              "after": "R1",
+              "before": null,
+              "field": "reference"
+            },
+            {
+              "after": 2,
+              "before": null,
+              "field": "quantity"
+            },
+            {
+              "after": 0,
+              "before": null,
+              "field": "status"
+            }
+          ],
+          "correlationId": "<volatile:key>",
+          "operationId": "<volatile:key>"
+        },
+        {
+          "action": "cancel",
+          "actor": null,
+          "at": "<timestamp>",
+          "auditId": "<volatile:key>",
+          "changes": [
+            {
+              "after": 3,
+              "before": 0,
+              "field": "status"
+            }
+          ],
+          "correlationId": "<volatile:key>",
+          "operationId": "<volatile:key>"
+        }
+      ]
+    },
+    {
+      "seq": 4,
+      "method": "GET",
       "path": "/api/orders/by_reference?reference=R1",
       "status": 200,
       "body": {
@@ -45,7 +93,7 @@
       }
     },
     {
-      "seq": 4,
+      "seq": 5,
       "method": "GET",
       "path": "/api/orders",
       "status": 200,
@@ -66,14 +114,14 @@
       }
     },
     {
-      "seq": 5,
+      "seq": 6,
       "method": "DELETE",
       "path": "/api/orders/{id}",
       "status": 204,
       "body": ""
     },
     {
-      "seq": 6,
+      "seq": 7,
       "method": "GET",
       "path": "/api/orders/{id}",
       "status": 404,
@@ -90,7 +138,7 @@
       }
     },
     {
-      "seq": 7,
+      "seq": 8,
       "method": "GET",
       "path": "/api/orders/by_reference?reference=R1",
       "status": 404,
@@ -107,7 +155,7 @@
       }
     },
     {
-      "seq": 8,
+      "seq": 9,
       "method": "GET",
       "path": "/api/orders",
       "status": 200,
@@ -120,7 +168,7 @@
       }
     },
     {
-      "seq": 9,
+      "seq": 10,
       "method": "POST",
       "path": "/api/shipments",
       "status": 201,
@@ -129,7 +177,7 @@
       }
     },
     {
-      "seq": 10,
+      "seq": 11,
       "method": "GET",
       "path": "/api/shipments/{id}",
       "status": 200,
@@ -141,14 +189,14 @@
       }
     },
     {
-      "seq": 11,
+      "seq": 12,
       "method": "POST",
       "path": "/api/shipments/{id}/dispatch",
       "status": 204,
       "body": ""
     },
     {
-      "seq": 12,
+      "seq": 13,
       "method": "GET",
       "path": "/api/shipments/{id}",
       "status": 200,
@@ -160,14 +208,37 @@
       }
     },
     {
-      "seq": 13,
+      "seq": 14,
+      "method": "GET",
+      "path": "/api/shipments/{id}/history",
+      "status": 200,
+      "body": [
+        {
+          "action": "dispatch",
+          "actor": null,
+          "at": "<timestamp>",
+          "auditId": "<volatile:key>",
+          "changes": [
+            {
+              "after": true,
+              "before": false,
+              "field": "dispatched"
+            }
+          ],
+          "correlationId": "<volatile:key>",
+          "operationId": "<volatile:key>"
+        }
+      ]
+    },
+    {
+      "seq": 15,
       "method": "POST",
       "path": "/api/shipments/{id}/retag",
       "status": 204,
       "body": ""
     },
     {
-      "seq": 14,
+      "seq": 16,
       "method": "GET",
       "path": "/api/shipments/{id}",
       "status": 200,
@@ -179,14 +250,14 @@
       }
     },
     {
-      "seq": 15,
+      "seq": 17,
       "method": "POST",
       "path": "/api/shipments/{id}/update",
       "status": 204,
       "body": ""
     },
     {
-      "seq": 16,
+      "seq": 18,
       "method": "GET",
       "path": "/api/shipments/{id}",
       "status": 200,
@@ -198,7 +269,7 @@
       }
     },
     {
-      "seq": 17,
+      "seq": 19,
       "method": "GET",
       "path": "/api/shipments/by_code?code=SH-3",
       "status": 200,
@@ -210,7 +281,7 @@
       }
     },
     {
-      "seq": 18,
+      "seq": 20,
       "method": "GET",
       "path": "/api/shipments",
       "status": 200,
@@ -230,14 +301,14 @@
       }
     },
     {
-      "seq": 19,
+      "seq": 21,
       "method": "DELETE",
       "path": "/api/shipments/{id}",
       "status": 204,
       "body": ""
     },
     {
-      "seq": 20,
+      "seq": 22,
       "method": "GET",
       "path": "/api/shipments/{id}",
       "status": 404,
@@ -254,7 +325,7 @@
       }
     },
     {
-      "seq": 21,
+      "seq": 23,
       "method": "GET",
       "path": "/api/shipments/by_code?code=SH-3",
       "status": 404,
@@ -271,7 +342,7 @@
       }
     },
     {
-      "seq": 22,
+      "seq": 24,
       "method": "GET",
       "path": "/api/shipments",
       "status": 200,
@@ -284,7 +355,7 @@
       }
     },
     {
-      "seq": 23,
+      "seq": 25,
       "method": "PATCH",
       "path": "/api/orders",
       "status": 405,
@@ -298,7 +369,7 @@
       }
     },
     {
-      "seq": 24,
+      "seq": 26,
       "method": "GET",
       "path": "/__loom_no_such_path",
       "status": 404,
@@ -312,7 +383,7 @@
       }
     },
     {
-      "seq": 25,
+      "seq": 27,
       "method": "POST",
       "path": "/api/orders",
       "status": 400,
@@ -322,40 +393,6 @@
         "instance": "/api/orders",
         "status": 400,
         "title": "Bad Request",
-        "type": "about:blank"
-      }
-    },
-    {
-      "seq": 26,
-      "method": "POST",
-      "path": "/api/shipments/{id}/dispatch",
-      "status": 404,
-      "body": {
-        "code": "problem.not-found",
-        "detail": "Shipment {id} not found",
-        "instance": "/api/shipments/{id}/dispatch",
-        "params": {
-          "type": "Ordering.Shipment"
-        },
-        "status": 404,
-        "title": "Not Found",
-        "type": "about:blank"
-      }
-    },
-    {
-      "seq": 27,
-      "method": "POST",
-      "path": "/api/shipments/{id}/dispatch",
-      "status": 404,
-      "body": {
-        "code": "problem.not-found",
-        "detail": "Shipment {id} not found",
-        "instance": "/api/shipments/{id}/dispatch",
-        "params": {
-          "type": "Ordering.Shipment"
-        },
-        "status": 404,
-        "title": "Not Found",
         "type": "about:blank"
       }
     },
@@ -378,6 +415,40 @@
     },
     {
       "seq": 29,
+      "method": "POST",
+      "path": "/api/shipments/{id}/dispatch",
+      "status": 404,
+      "body": {
+        "code": "problem.not-found",
+        "detail": "Shipment {id} not found",
+        "instance": "/api/shipments/{id}/dispatch",
+        "params": {
+          "type": "Ordering.Shipment"
+        },
+        "status": 404,
+        "title": "Not Found",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 30,
+      "method": "POST",
+      "path": "/api/shipments/{id}/dispatch",
+      "status": 404,
+      "body": {
+        "code": "problem.not-found",
+        "detail": "Shipment {id} not found",
+        "instance": "/api/shipments/{id}/dispatch",
+        "params": {
+          "type": "Ordering.Shipment"
+        },
+        "status": 404,
+        "title": "Not Found",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 31,
       "method": "POST",
       "path": "/api/orders/{id}/cancel",
       "status": 422,

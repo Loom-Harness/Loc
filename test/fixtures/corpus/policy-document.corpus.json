@@ -20,5 +20,15 @@
     "operation POST /api/notes/{id}/update": "principalFreeGate",
     "operation POST /api/orgs/{id}/update": "sharedTenancyIdentity",
     "operation POST /api/things/{id}/update": "sharedTenancyIdentity"
+  },
+  "apiCaller": {
+    "//": "`policy-document` declares `tenancy by user.tenantId of Org` too, so its `Org` is a fourth tenant registry joining the same one cause as `policy-deny` directly above: the deny/deep stances are fully driven by the fixture's own caller, and asserting the 404s these five routes DO answer would pin the harness artefact rather than the feature.",
+    "uncalled": {
+      "route:GET /api/orgs/{id}": "tenantRegistryRow",
+      "route:POST /api/orgs": "tenantRegistryRow",
+      "route:POST /api/orgs/{id}/update": "tenantRegistryRow",
+      "route:DELETE /api/orgs/{id}": "tenantRegistryRow",
+      "route:GET /api/orgs": "tenantRegistryRow"
+    }
   }
 }

@@ -215,6 +215,40 @@
     },
     {
       "seq": 17,
+      "method": "GET",
+      "path": "/api/workflows/restock_sku/instances",
+      "status": 200,
+      "body": [
+        {
+          "restocks": 3,
+          "skuId": "<volatile:key>"
+        }
+      ]
+    },
+    {
+      "seq": 18,
+      "method": "GET",
+      "path": "/api/projections/stock_per_sku/{id}",
+      "status": 200,
+      "body": {
+        "qty": 3,
+        "sku": "<uuid>"
+      }
+    },
+    {
+      "seq": 19,
+      "method": "GET",
+      "path": "/api/projections/stock_per_sku",
+      "status": 200,
+      "body": [
+        {
+          "qty": 3,
+          "sku": "<uuid>"
+        }
+      ]
+    },
+    {
+      "seq": 20,
       "method": "POST",
       "path": "/api/url_aliases",
       "status": 201,
@@ -223,14 +257,14 @@
       }
     },
     {
-      "seq": 18,
+      "seq": 21,
       "method": "POST",
       "path": "/api/url_aliases/{id}/update",
       "status": 204,
       "body": ""
     },
     {
-      "seq": 19,
+      "seq": 22,
       "method": "GET",
       "path": "/api/url_aliases/{id}",
       "status": 200,
@@ -241,7 +275,7 @@
       }
     },
     {
-      "seq": 20,
+      "seq": 23,
       "method": "GET",
       "path": "/api/url_aliases",
       "status": 200,
@@ -265,14 +299,14 @@
       }
     },
     {
-      "seq": 21,
+      "seq": 24,
       "method": "DELETE",
       "path": "/api/url_aliases/{id}",
       "status": 204,
       "body": ""
     },
     {
-      "seq": 22,
+      "seq": 25,
       "method": "GET",
       "path": "/api/url_aliases",
       "status": 200,
@@ -291,7 +325,7 @@
       }
     },
     {
-      "seq": 23,
+      "seq": 26,
       "method": "POST",
       "path": "/api/http_logs",
       "status": 201,
@@ -300,14 +334,14 @@
       }
     },
     {
-      "seq": 24,
+      "seq": 27,
       "method": "POST",
       "path": "/api/http_logs/{id}/update",
       "status": 204,
       "body": ""
     },
     {
-      "seq": 25,
+      "seq": 28,
       "method": "GET",
       "path": "/api/http_logs",
       "status": 200,
@@ -331,14 +365,14 @@
       }
     },
     {
-      "seq": 26,
+      "seq": 29,
       "method": "DELETE",
       "path": "/api/http_logs/{id}",
       "status": 204,
       "body": ""
     },
     {
-      "seq": 27,
+      "seq": 30,
       "method": "GET",
       "path": "/api/http_logs",
       "status": 200,
@@ -357,7 +391,7 @@
       }
     },
     {
-      "seq": 28,
+      "seq": 31,
       "method": "POST",
       "path": "/api/product_skus",
       "status": 201,
@@ -366,14 +400,14 @@
       }
     },
     {
-      "seq": 29,
+      "seq": 32,
       "method": "POST",
       "path": "/api/product_skus/{id}/update",
       "status": 204,
       "body": ""
     },
     {
-      "seq": 30,
+      "seq": 33,
       "method": "GET",
       "path": "/api/product_skus/{id}",
       "status": 200,
@@ -387,7 +421,7 @@
       }
     },
     {
-      "seq": 31,
+      "seq": 34,
       "method": "GET",
       "path": "/api/product_skus",
       "status": 200,
@@ -432,14 +466,14 @@
       }
     },
     {
-      "seq": 32,
+      "seq": 35,
       "method": "DELETE",
       "path": "/api/product_skus/{id}",
       "status": 204,
       "body": ""
     },
     {
-      "seq": 33,
+      "seq": 36,
       "method": "GET",
       "path": "/api/product_skus",
       "status": 200,
@@ -476,7 +510,7 @@
       }
     },
     {
-      "seq": 34,
+      "seq": 37,
       "method": "POST",
       "path": "/api/physical_skus",
       "status": 201,
@@ -485,14 +519,14 @@
       }
     },
     {
-      "seq": 35,
+      "seq": 38,
       "method": "POST",
       "path": "/api/physical_skus/{id}/update",
       "status": 204,
       "body": ""
     },
     {
-      "seq": 36,
+      "seq": 39,
       "method": "GET",
       "path": "/api/physical_skus/{id}",
       "status": 200,
@@ -504,7 +538,7 @@
       }
     },
     {
-      "seq": 37,
+      "seq": 40,
       "method": "GET",
       "path": "/api/physical_skus",
       "status": 200,
@@ -530,14 +564,14 @@
       }
     },
     {
-      "seq": 38,
+      "seq": 41,
       "method": "DELETE",
       "path": "/api/physical_skus/{id}",
       "status": 204,
       "body": ""
     },
     {
-      "seq": 39,
+      "seq": 42,
       "method": "GET",
       "path": "/api/physical_skus",
       "status": 200,
@@ -557,7 +591,7 @@
       }
     },
     {
-      "seq": 40,
+      "seq": 43,
       "method": "POST",
       "path": "/api/digital_skus",
       "status": 201,
@@ -566,14 +600,14 @@
       }
     },
     {
-      "seq": 41,
+      "seq": 44,
       "method": "POST",
       "path": "/api/digital_skus/{id}/update",
       "status": 204,
       "body": ""
     },
     {
-      "seq": 42,
+      "seq": 45,
       "method": "GET",
       "path": "/api/digital_skus/{id}",
       "status": 200,
@@ -585,7 +619,7 @@
       }
     },
     {
-      "seq": 43,
+      "seq": 46,
       "method": "GET",
       "path": "/api/digital_skus",
       "status": 200,
@@ -611,14 +645,14 @@
       }
     },
     {
-      "seq": 44,
+      "seq": 47,
       "method": "DELETE",
       "path": "/api/digital_skus/{id}",
       "status": 204,
       "body": ""
     },
     {
-      "seq": 45,
+      "seq": 48,
       "method": "GET",
       "path": "/api/digital_skus",
       "status": 200,
@@ -638,7 +672,7 @@
       }
     },
     {
-      "seq": 46,
+      "seq": 49,
       "method": "PATCH",
       "path": "/api/url_aliases",
       "status": 405,
@@ -652,7 +686,7 @@
       }
     },
     {
-      "seq": 47,
+      "seq": 50,
       "method": "GET",
       "path": "/__loom_no_such_path",
       "status": 404,
@@ -666,7 +700,7 @@
       }
     },
     {
-      "seq": 48,
+      "seq": 51,
       "method": "POST",
       "path": "/api/url_aliases",
       "status": 400,
@@ -680,7 +714,7 @@
       }
     },
     {
-      "seq": 49,
+      "seq": 52,
       "method": "GET",
       "path": "/api/workflows/restock_sku/instances/{id}",
       "status": 404,
@@ -694,7 +728,21 @@
       }
     },
     {
-      "seq": 50,
+      "seq": 53,
+      "method": "GET",
+      "path": "/api/projections/stock_per_sku/{id}",
+      "status": 404,
+      "body": {
+        "code": "problem.not-found",
+        "detail": "StockPerSKU {id} not found",
+        "instance": "/api/projections/stock_per_sku/{id}",
+        "status": 404,
+        "title": "Not Found",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 54,
       "method": "POST",
       "path": "/api/product_skus/{id}/add_variant",
       "status": 422,

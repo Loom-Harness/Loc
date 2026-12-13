@@ -83,6 +83,7 @@ system EsWorkflowBody {
     let notedSaga = api.billing.instance(withNote)
     expect(notedSaga.billed).toBe(3)
     expect(notedSaga.noted).toBe(true)
+    expect(api.billing.instances().count()).toBe(2)
 
     // Refused after `markBilled`: the order stays Placed, no event is appended.
     let big = api.orders.create({ status: "Draft", total: 500 })

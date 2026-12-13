@@ -102,6 +102,7 @@ system ProjectionVoRow {
     expect(row.audit.made.who).toBe("system")
     expect(row.audit.note).toBe("placed")
     expect(row.seen).toBe(null)
+    expect(api.orderBoard.list().count()).toBe(1)
 
     // The rest of the derived route surface, so every derived operation has a
     // runtime caller (`api-caller-census`) rather than a waiver.  These are not

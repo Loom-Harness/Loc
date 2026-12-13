@@ -345,6 +345,30 @@
     },
     {
       "seq": 26,
+      "method": "GET",
+      "path": "/api/projections/trail",
+      "status": 200,
+      "body": [
+        {
+          "changes": 2,
+          "lastAfter": 6,
+          "lastBefore": 5,
+          "lastRevision": 4,
+          "opened": 1,
+          "order": "<uuid>"
+        },
+        {
+          "changes": 1,
+          "lastAfter": 1,
+          "lastBefore": 1,
+          "lastRevision": 1,
+          "opened": 1,
+          "order": "<uuid>"
+        }
+      ]
+    },
+    {
+      "seq": 27,
       "method": "PATCH",
       "path": "/api/orders",
       "status": 405,
@@ -358,7 +382,7 @@
       }
     },
     {
-      "seq": 27,
+      "seq": 28,
       "method": "GET",
       "path": "/__loom_no_such_path",
       "status": 404,
@@ -372,7 +396,7 @@
       }
     },
     {
-      "seq": 28,
+      "seq": 29,
       "method": "POST",
       "path": "/api/orders",
       "status": 400,
@@ -386,7 +410,7 @@
       }
     },
     {
-      "seq": 29,
+      "seq": 30,
       "method": "GET",
       "path": "/api/projections/trail/{id}",
       "status": 404,

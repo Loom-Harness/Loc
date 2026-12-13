@@ -50,6 +50,7 @@ system FoldIsolationSys {
     api.accounts.charge(a, { amount: "600000000000000.00" })
     expect(api.accounts.getById(a).charges).toBe(2)
     expect(api.totals.byKey(a.id).total).toBe(before.total)
+    expect(api.totals.list().count()).toBe(1)
 
     // The derived surface, so each derived route has a runtime caller.
     expect(api.accounts.all().items.length).toBe(1)

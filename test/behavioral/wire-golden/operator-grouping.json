@@ -110,6 +110,19 @@
     },
     {
       "seq": 9,
+      "method": "GET",
+      "path": "/api/workflows/tally/instances",
+      "status": 200,
+      "body": [
+        {
+          "attempts": 8,
+          "bonus": -4,
+          "thingId": "<volatile:key>"
+        }
+      ]
+    },
+    {
+      "seq": 10,
       "method": "PATCH",
       "path": "/api/things",
       "status": 405,
@@ -123,7 +136,7 @@
       }
     },
     {
-      "seq": 10,
+      "seq": 11,
       "method": "GET",
       "path": "/__loom_no_such_path",
       "status": 404,
@@ -137,7 +150,7 @@
       }
     },
     {
-      "seq": 11,
+      "seq": 12,
       "method": "POST",
       "path": "/api/things",
       "status": 400,
@@ -151,7 +164,7 @@
       }
     },
     {
-      "seq": 12,
+      "seq": 13,
       "method": "GET",
       "path": "/api/workflows/tally/instances/{id}",
       "status": 404,

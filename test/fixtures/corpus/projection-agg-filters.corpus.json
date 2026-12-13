@@ -8,7 +8,8 @@
     "uncalled": {
       "getOrganizationById": "tenantRegistryRow",
       "destroyOrganization": "tenantRegistryRow",
-      "updateOrganization": "tenantRegistryRow"
+      "updateOrganization": "tenantRegistryRow",
+      "route:GET /api/projections/sales_by_status": "groupedEnumOrder"
     }
   },
   "authzGate": {
