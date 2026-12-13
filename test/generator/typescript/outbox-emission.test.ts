@@ -25,7 +25,7 @@ describe("transactional outbox emission (retention: log)", () => {
   it("emits the _outbox table, the outbox dispatcher, and the relay", async () => {
     const files = await generate("test/fixtures/outbox-sample.ddd");
     const schema = nodeFile(files, "db/schema.ts") ?? "";
-    expect(schema).toContain('export const outbox = pgTable("_outbox", {');
+    expect(schema).toContain('export const outbox = fulfillmentSchema.table("__outbox", {');
     expect(schema).toContain('dispatchedAt: timestamp("dispatched_at", { withTimezone: true }),');
 
     const wf = files.get("host/workflows.ts") ?? "";

@@ -726,16 +726,17 @@ export function renderHttpIndex(
       "    const lastApplied = async (historySchema: string, folder: string): Promise<string | null> => {",
       "      try {",
       `        const ledger = '"' + historySchema.replace(/"/g, '""') + '".${options.systemTables.name.migrations}';`,
+      '        const chainKey = "\'" + folder.replace(/\'/g, "\'\'") + "\'";',
       ...(usingMikro
         ? [
             "        const found = (await db.getConnection().execute(",
-            "          'select created_at::text as at from ' + ledger + ' order by created_at desc limit 1',",
+            "          'select created_at::text as at from ' + ledger + ' where chain = ' + chainKey + ' order by created_at desc limit 1',",
             "        )) as Array<{ at?: string }>;",
             "        const at = found[0]?.at;",
           ]
         : [
             "        const found = await db.execute(",
-            `          ${T.sql}.raw('select created_at::text as at from ' + ledger + ' order by created_at desc limit 1'),`,
+            `          ${T.sql}.raw('select created_at::text as at from ' + ledger + ' where chain = ' + chainKey + ' order by created_at desc limit 1'),`,
             "        );",
             "        const at = (found.rows[0] as { at?: string } | undefined)?.at;",
           ]),
