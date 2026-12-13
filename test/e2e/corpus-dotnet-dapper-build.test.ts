@@ -58,7 +58,8 @@ const CASE = process.env.LOOM_CORPUS_DAPPER_CASE;
 //
 // Structural pin: `test/generator/dotnet/dapper-document-authz.test.ts`.
 const DAPPER_COMPILE_SKIP: Record<string, string> = {
-  provenance: "a return-this union arm over a provenanced field does not compile (Provenanced<> not imported, #7345)",
+  provenance:
+    "a return-this union arm over a provenanced field does not compile (Provenanced<> not imported, #7345)",
 };
 
 // Features the IR validator HONESTLY rejects under dapper — not a gap, a
