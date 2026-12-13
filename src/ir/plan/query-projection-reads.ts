@@ -1,3 +1,4 @@
+import { macroNameOf } from "../types/origin.js";
 // A queryHandler body reading a QUERY-TIME projection (`P.all()`, `P.get()`,
 // `P(args).all()`).
 //
@@ -49,7 +50,7 @@ export function isScaffoldedQueryRead(
   h: QueryHandlerIR,
   ctx: Pick<BoundedContextIR, "projections">,
 ): boolean {
-  return h.origin?.kind === "macro" && readsQueryProjection(h, ctx);
+  return macroNameOf(h.origin) !== undefined && readsQueryProjection(h, ctx);
 }
 
 /** Whether `h` reads a workflow's instances in its body. */
@@ -68,7 +69,10 @@ function isFrozenDroppedRead(
   h: QueryHandlerIR,
   ctx: Pick<BoundedContextIR, "projections">,
 ): boolean {
-  return h.origin?.kind === "macro" && (readsQueryProjection(h, ctx) || readsWorkflowInstances(h));
+  return (
+    macroNameOf(h.origin) !== undefined &&
+    (readsQueryProjection(h, ctx) || readsWorkflowInstances(h))
+  );
 }
 
 /** The record a type names, through an array. */
@@ -121,7 +125,7 @@ export function authoredRoutesToScaffoldedQueryReads(
   contexts: readonly BoundedContextIR[],
 ): RouteIR[] {
   return api.routes.filter((route) => {
-    if (route.origin?.kind === "macro") return false;
+    if (macroNameOf(route.origin) !== undefined) return false;
     const routed = resolveRoute(route, contexts);
     return (
       routed?.routed.kind === "query" &&
