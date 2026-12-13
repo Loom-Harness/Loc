@@ -594,33 +594,6 @@ const FIRING_FIXTURES: Record<string, string> = {
     e2eTest: `    expect(wo).toBeAbsent()`,
   }),
 
-  // A snapshot of an aggregate with no declared response record has no members.
-  "loom.snapshot-no-response": `
-system S {
-  subdomain Care {
-    context Clinic {
-      aggregate Patient  {
-        name: string
-        create(name: string) { name := name }
-        operation touch() { let d = changes(snapshot(this), snapshot(this)) }
-      }
-    }
-  }
-}`,
-  // `snapshot` takes an aggregate row.
-  "loom.snapshot-operand": `
-system S {
-  subdomain Care {
-    context Clinic {
-      aggregate Patient with scaffoldHandlers {
-        name: string
-        create(name: string) { name := name }
-        operation touch() { let s = snapshot(name) }
-      }
-    }
-  }
-}`,
-
   // An abstract inheritance base owning its own `contains`.  The part's table
   // would have no reader and no writer — the base has no repository and the
   // concretes do not inherit its parts.  This was a `persistence: mikroorm`-only
@@ -4531,6 +4504,33 @@ system S {
   deployable api { platform: node contexts: [C] dataSources: [st] serves: Api port: 3000 }
   deployable web { platform: web design: mantine targets: api ui: WebApp { C: api } port: 3001 }
 }`,
+  // A snapshot of an aggregate with no declared response record has no members.
+  "loom.snapshot-no-response": `
+system S {
+  subdomain Care {
+    context Clinic {
+      aggregate Patient  {
+        name: string
+        create(name: string) { name := name }
+        operation touch() { let d = changes(snapshot(this), snapshot(this)) }
+      }
+    }
+  }
+}`,
+  // `snapshot` takes an aggregate row.
+  "loom.snapshot-operand": `
+system S {
+  subdomain Care {
+    context Clinic {
+      aggregate Patient with scaffoldHandlers {
+        name: string
+        create(name: string) { name := name }
+        operation touch() { let s = snapshot(name) }
+      }
+    }
+  }
+}`,
+
   // A document-shaped aggregate on an ELIXIR deployable whose stamp value calls
   // the aggregate's own function: the document write seam has no record to
   // evaluate it against.
