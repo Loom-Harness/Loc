@@ -20,6 +20,7 @@ import { appendFileSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from 
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { systemTablesOf } from "../../src/ir/plan/system-tables.js";
 import { platformSource } from "../fixtures/corpus/backends.js";
 import { mixDepsGet } from "./support/mix-retry.js";
 import { installGeneratedProject } from "./support/npm-install.js";
@@ -151,7 +152,10 @@ describe.skipIf(!ENABLED).each(LEGS)(
     const pg = `loom-saga-redelivery-${backend}-pg`;
     let base = "";
     const psql = (sql: string): string =>
-      sh(`docker exec ${pg} psql -U postgres -d d -At -c "${sql}"`);
+      sh(`docker exec ${pg} psql -U postgres -d d -At -c "${sql.replace(/"/g, '\\"')}"`);
+    // The deployable `d`'s outbox, where its backend keeps it: node in the
+    // deployable's own schema, a frozen backend unqualified.
+    const outbox = systemTablesOf({ name: "d", platform: boot }).ref("outbox");
 
     beforeAll(async () => {
       pgPort = await freePort();
@@ -293,15 +297,15 @@ describe.skipIf(!ENABLED).each(LEGS)(
         "first delivery",
       );
       await waitFor(
-        async () => psql("SELECT count(*) FROM _outbox WHERE dispatched_at IS NULL") === "0\n",
+        async () => psql(`SELECT count(*) FROM ${outbox} WHERE dispatched_at IS NULL`) === "0\n",
         30_000,
         "outbox drained",
       );
 
       // Redeliver the SAME envelope id: the relay picks the row up again.
-      expect(psql("UPDATE _outbox SET dispatched_at = NULL")).toContain("UPDATE");
+      expect(psql(`UPDATE ${outbox} SET dispatched_at = NULL`)).toContain("UPDATE");
       await waitFor(
-        async () => psql("SELECT count(*) FROM _outbox WHERE dispatched_at IS NULL") === "0\n",
+        async () => psql(`SELECT count(*) FROM ${outbox} WHERE dispatched_at IS NULL`) === "0\n",
         30_000,
         "redelivery drained",
       );

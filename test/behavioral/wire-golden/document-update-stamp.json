@@ -1,0 +1,175 @@
+{
+  "case": "document-update-stamp",
+  "oracle": "node",
+  "entries": [
+    {
+      "seq": 0,
+      "method": "POST",
+      "path": "/api/pages",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 1,
+      "method": "GET",
+      "path": "/api/pages/{id}",
+      "status": 200,
+      "body": {
+        "edits": 0,
+        "id": "<volatile:key>",
+        "origin": "creator",
+        "rowVersion": 1,
+        "title": "a"
+      }
+    },
+    {
+      "seq": 2,
+      "method": "GET",
+      "path": "/api/pages/{id}",
+      "status": 200,
+      "body": {
+        "edits": 0,
+        "id": "<volatile:key>",
+        "origin": "creator",
+        "rowVersion": 1,
+        "title": "a"
+      }
+    },
+    {
+      "seq": 3,
+      "method": "POST",
+      "path": "/api/pages/{id}/update",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 4,
+      "method": "GET",
+      "path": "/api/pages/{id}",
+      "status": 200,
+      "body": {
+        "edits": 1,
+        "id": "<volatile:key>",
+        "origin": "creator",
+        "rowVersion": 2,
+        "title": "b"
+      }
+    },
+    {
+      "seq": 5,
+      "method": "POST",
+      "path": "/api/pages/{id}/update",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 6,
+      "method": "GET",
+      "path": "/api/pages/{id}",
+      "status": 200,
+      "body": {
+        "edits": 2,
+        "id": "<volatile:key>",
+        "origin": "creator",
+        "rowVersion": 3,
+        "title": "c"
+      }
+    },
+    {
+      "seq": 7,
+      "method": "GET",
+      "path": "/api/pages/{id}",
+      "status": 200,
+      "body": {
+        "edits": 2,
+        "id": "<volatile:key>",
+        "origin": "creator",
+        "rowVersion": 3,
+        "title": "c"
+      }
+    },
+    {
+      "seq": 8,
+      "method": "GET",
+      "path": "/api/pages",
+      "status": 200,
+      "body": [
+        {
+          "edits": 2,
+          "id": "<volatile:key>",
+          "origin": "creator",
+          "rowVersion": 3,
+          "title": "c"
+        }
+      ]
+    },
+    {
+      "seq": 9,
+      "method": "DELETE",
+      "path": "/api/pages/{id}",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 10,
+      "method": "PATCH",
+      "path": "/api/pages",
+      "status": 405,
+      "body": {
+        "code": "problem.method-not-allowed",
+        "detail": "method PATCH is not supported for /api/pages",
+        "instance": "/api/pages",
+        "status": 405,
+        "title": "Method Not Allowed",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 11,
+      "method": "GET",
+      "path": "/__loom_no_such_path",
+      "status": 404,
+      "body": {
+        "code": "problem.no-route",
+        "detail": "no route for GET /__loom_no_such_path",
+        "instance": "/__loom_no_such_path",
+        "status": 404,
+        "title": "Not Found",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 12,
+      "method": "POST",
+      "path": "/api/pages",
+      "status": 400,
+      "body": {
+        "code": "problem.malformed-body",
+        "detail": "Malformed JSON in request body",
+        "instance": "/api/pages",
+        "status": 400,
+        "title": "Bad Request",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 13,
+      "method": "POST",
+      "path": "/api/pages/{id}/update",
+      "status": 404,
+      "body": {
+        "code": "problem.not-found",
+        "detail": "Page {id} not found",
+        "instance": "/api/pages/{id}/update",
+        "params": {
+          "type": "Cms.Page"
+        },
+        "status": 404,
+        "title": "Not Found",
+        "type": "about:blank"
+      }
+    }
+  ]
+}

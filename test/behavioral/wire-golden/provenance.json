@@ -268,12 +268,48 @@
     {
       "seq": 11,
       "method": "POST",
+      "path": "/api/orders/{id}/settle",
+      "status": 200,
+      "body": {
+        "discount": 20,
+        "id": "<volatile:key>",
+        "quantity": 4,
+        "reference": "R2",
+        "rowVersion": 6,
+        "total": {
+          "lineage": {
+            "computedValue": 105,
+            "inputs": [
+              {
+                "path": "total",
+                "value": 100
+              },
+              {
+                "path": "delta",
+                "value": 5
+              }
+            ],
+            "snapshotId": "<volatile:key>",
+            "target": {
+              "field": "total",
+              "type": "Order"
+            }
+          },
+          "value": 105
+        },
+        "type": "Order",
+        "unitPrice": 30
+      }
+    },
+    {
+      "seq": 12,
+      "method": "POST",
       "path": "/api/orders/{id}/clear",
       "status": 204,
       "body": ""
     },
     {
-      "seq": 12,
+      "seq": 13,
       "method": "GET",
       "path": "/api/orders/{id}",
       "status": 200,
@@ -282,7 +318,7 @@
         "id": "<volatile:key>",
         "quantity": 4,
         "reference": "R2",
-        "rowVersion": 6,
+        "rowVersion": 7,
         "total": {
           "lineage": {
             "computedValue": 0,
@@ -299,14 +335,14 @@
       }
     },
     {
-      "seq": 13,
+      "seq": 14,
       "method": "DELETE",
       "path": "/api/orders/{id}",
       "status": 204,
       "body": ""
     },
     {
-      "seq": 14,
+      "seq": 15,
       "method": "GET",
       "path": "/api/orders/{id}",
       "status": 404,
@@ -323,7 +359,7 @@
       }
     },
     {
-      "seq": 15,
+      "seq": 16,
       "method": "GET",
       "path": "/api/orders/by_reference?reference=R2",
       "status": 404,
@@ -340,7 +376,7 @@
       }
     },
     {
-      "seq": 16,
+      "seq": 17,
       "method": "GET",
       "path": "/api/orders",
       "status": 200,
@@ -353,7 +389,7 @@
       }
     },
     {
-      "seq": 17,
+      "seq": 18,
       "method": "PATCH",
       "path": "/api/orders",
       "status": 405,
@@ -367,7 +403,7 @@
       }
     },
     {
-      "seq": 18,
+      "seq": 19,
       "method": "GET",
       "path": "/__loom_no_such_path",
       "status": 404,
@@ -381,7 +417,7 @@
       }
     },
     {
-      "seq": 19,
+      "seq": 20,
       "method": "POST",
       "path": "/api/orders",
       "status": 400,
@@ -395,31 +431,14 @@
       }
     },
     {
-      "seq": 20,
-      "method": "POST",
-      "path": "/api/orders/{id}/clear",
-      "status": 404,
-      "body": {
-        "code": "problem.not-found",
-        "detail": "Order {id} not found",
-        "instance": "/api/orders/{id}/clear",
-        "params": {
-          "type": "Ordering.Order"
-        },
-        "status": 404,
-        "title": "Not Found",
-        "type": "about:blank"
-      }
-    },
-    {
       "seq": 21,
       "method": "POST",
-      "path": "/api/orders/{id}/clear",
+      "path": "/api/orders/{id}/settle",
       "status": 404,
       "body": {
         "code": "problem.not-found",
         "detail": "Order {id} not found",
-        "instance": "/api/orders/{id}/clear",
+        "instance": "/api/orders/{id}/settle",
         "params": {
           "type": "Ordering.Order"
         },
@@ -431,12 +450,12 @@
     {
       "seq": 22,
       "method": "POST",
-      "path": "/api/orders/{id}/clear",
+      "path": "/api/orders/{id}/settle",
       "status": 404,
       "body": {
         "code": "problem.not-found",
         "detail": "Order {id} not found",
-        "instance": "/api/orders/{id}/clear",
+        "instance": "/api/orders/{id}/settle",
         "params": {
           "type": "Ordering.Order"
         },
@@ -447,6 +466,23 @@
     },
     {
       "seq": 23,
+      "method": "POST",
+      "path": "/api/orders/{id}/settle",
+      "status": 404,
+      "body": {
+        "code": "problem.not-found",
+        "detail": "Order {id} not found",
+        "instance": "/api/orders/{id}/settle",
+        "params": {
+          "type": "Ordering.Order"
+        },
+        "status": 404,
+        "title": "Not Found",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 24,
       "method": "POST",
       "path": "/api/orders/{id}/apply_discount",
       "status": 422,

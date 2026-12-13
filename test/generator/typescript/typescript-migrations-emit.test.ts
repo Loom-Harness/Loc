@@ -164,7 +164,7 @@ describe("typescript migrations emitter", () => {
       expect(journal.entries, folder).toHaveLength(1);
     }
     // The runner keeps one ledger per chain, in the chain's schema.
-    expect(out.get("platform/migrate.ts")).toContain('"__drizzle_migrations"');
+    expect(out.get("platform/migrate.ts")).toContain('"__migrations"');
     expect(out.get("platform/migrate.ts")).toContain("readChains(config.migrationsFolder)");
   });
 

@@ -184,6 +184,7 @@ import {
 import { validateUiBodies, validateUiPageIdentity } from "./checks/ui-checks.js";
 import { validatePageGates } from "./checks/ui-gate-checks.js";
 import { validateUnionReads } from "./checks/union-read-checks.js";
+import { validateUnionReturnMatch } from "./checks/union-return-match-checks.js";
 import { validateUnknownRepositoryReads } from "./checks/unknown-repo-read-checks.js";
 import { validateUnusedLets } from "./checks/unused-let-checks.js";
 import { validateUpdateGateSuggestions } from "./checks/update-gate-suggestion-checks.js";
@@ -552,6 +553,7 @@ export function validateLoomModel(
   // result) must be discriminated by a variant `match` before it is read
   // (M-T5.1 A4) — a straight read is an unguarded dereference on all five.
   validateUnionReads(loom, diags);
+  validateUnionReturnMatch(loom, diags);
   validateExistsQuantifiers(loom, diags);
   validateUiBodies(loom, diags);
   // Page `requires` gates (audit D2) — the client-evaluable subset, refused

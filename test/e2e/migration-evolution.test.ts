@@ -12,6 +12,7 @@ import {
   runMigrationEvolutionGate,
   runMoneyBoundsCatchUpGate,
   runReshapeFkGate,
+  runSharedDatabaseGate,
   runSingleChildUniqueGate,
   runUniqueIndexEvolutionGate,
   runValueCollectionEvolutionGate,
@@ -164,5 +165,14 @@ describe.skipIf(!ENABLED)(
 describe.skipIf(!ENABLED)("unique-index evolution gate over the generated node backend", () => {
   it("rebuilds the index across a softDeletable flip; inherited keys enforce per table / hierarchy", async () => {
     await runUniqueIndexEvolutionGate(nodeDriver);
+  }, 480_000);
+});
+
+// Two deployables on one database: each keeps its system tables and its ledger
+// in its own schema, so both apply every migration of their own whichever
+// boots first.  See `runSharedDatabaseGate`.
+describe.skipIf(!ENABLED)("shared-database gate over the generated node backend", () => {
+  it("two deployables migrate one database, each into its own schema, and re-boot clean", async () => {
+    await runSharedDatabaseGate(nodeDriver);
   }, 480_000);
 });

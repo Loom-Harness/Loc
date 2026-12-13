@@ -267,6 +267,8 @@ export const messages = {
     "'matches' argument must be a string literal — patterns must be known at codegen time.",
   "loom.matches-invalid-regex": (p: { reason: unknown }) =>
     `'matches' pattern is not a valid regular expression: ${p.reason}`,
+  "loom.union-return-match-nonexhaustive": (p: { operation: unknown; union: unknown }) =>
+    `'return match' in '${p.operation}' (returns ${p.union}) is not exhaustive: a case with no arm has no variant to answer. Add an 'else => …' arm, or name every variant of the subject.`,
   "loom.union-read-undiscriminated": (p: {
     receiver: unknown;
     member: unknown;

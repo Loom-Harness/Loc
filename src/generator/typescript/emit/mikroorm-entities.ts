@@ -720,10 +720,12 @@ export const MIKRO_TIMER_RUNS_ROW_CLASS = "LoomTimerRunsRow";
  *  outside the domain MigrationsIR); the entity maps it. */
 
 function timerRunsRowEntity(tables: SystemTables): { block: string; schemaName: string } {
-  return renderRecordRowEntity(MIKRO_TIMER_RUNS_ROW_CLASS, tables.name.timerRuns, [
-    TEXT("timer", { primary: true }),
-    TIMESTAMPTZ("lastFiredAt"),
-  ]);
+  return renderRecordRowEntity(
+    MIKRO_TIMER_RUNS_ROW_CLASS,
+    tables.name.timerRuns,
+    [TEXT("timer", { primary: true }), TIMESTAMPTZ("lastFiredAt")],
+    tables.schema,
+  );
 }
 
 /** Row-entity class name for the `every:` timer claim table. */
@@ -735,11 +737,22 @@ export const MIKRO_TIMER_CLAIM_ROW_CLASS = "LoomTimerClaimRow";
  *  writes it with the raw claim upsert. */
 
 function timerClaimRowEntity(tables: SystemTables): { block: string; schemaName: string } {
-  return renderRecordRowEntity(MIKRO_TIMER_CLAIM_ROW_CLASS, tables.name.timer, [
-    TEXT("timer", { primary: true }),
-    { prop: "lastPeriod", mikroType: "bigint", tsType: "string", nullable: false, primary: false },
-    TIMESTAMPTZ("firedAt"),
-  ]);
+  return renderRecordRowEntity(
+    MIKRO_TIMER_CLAIM_ROW_CLASS,
+    tables.name.timer,
+    [
+      TEXT("timer", { primary: true }),
+      {
+        prop: "lastPeriod",
+        mikroType: "bigint",
+        tsType: "string",
+        nullable: false,
+        primary: false,
+      },
+      TIMESTAMPTZ("firedAt"),
+    ],
+    tables.schema,
+  );
 }
 
 /** Transactional outbox Row (`_outbox`) — the MikroORM edition of the
@@ -757,15 +770,20 @@ function timerClaimRowEntity(tables: SystemTables): { block: string; schemaName:
  *  exactly as on drizzle. */
 
 function outboxRowEntity(tables: SystemTables): { block: string; schemaName: string } {
-  return renderRecordRowEntity(MIKRO_OUTBOX_ROW_CLASS, tables.name.outbox, [
-    TEXT("id", { primary: true }),
-    TIMESTAMPTZ("occurredAt"),
-    TEXT("type"),
-    JSONB("payload", false),
-    TIMESTAMPTZ("dispatchedAt", { nullable: true }),
-    INT("attempts"),
-    TIMESTAMPTZ("deadAt", { nullable: true }),
-  ]);
+  return renderRecordRowEntity(
+    MIKRO_OUTBOX_ROW_CLASS,
+    tables.name.outbox,
+    [
+      TEXT("id", { primary: true }),
+      TIMESTAMPTZ("occurredAt"),
+      TEXT("type"),
+      JSONB("payload", false),
+      TIMESTAMPTZ("dispatchedAt", { nullable: true }),
+      INT("attempts"),
+      TIMESTAMPTZ("deadAt", { nullable: true }),
+    ],
+    tables.schema,
+  );
 }
 
 /** Consumer inbox Row (`_inbox`): one row per `(consumer, event_id)` a
@@ -773,11 +791,16 @@ function outboxRowEntity(tables: SystemTables): { block: string; schemaName: str
  *  consumers only write it with the raw claim insert. */
 
 function inboxRowEntity(tables: SystemTables): { block: string; schemaName: string } {
-  return renderRecordRowEntity("ConsumerInboxRow", tables.name.inbox, [
-    TEXT("consumer", { primary: true }),
-    TEXT("eventId", { primary: true }),
-    TIMESTAMPTZ("receivedAt"),
-  ]);
+  return renderRecordRowEntity(
+    "ConsumerInboxRow",
+    tables.name.inbox,
+    [
+      TEXT("consumer", { primary: true }),
+      TEXT("eventId", { primary: true }),
+      TIMESTAMPTZ("receivedAt"),
+    ],
+    tables.schema,
+  );
 }
 
 /** One context schema's audit history Row (`audit_records`) — the MikroORM

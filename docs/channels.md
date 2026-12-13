@@ -123,9 +123,9 @@ four routes:
 | Route | When | Delivery |
 |---|---|---|
 | `inline-local` | no durable channel carries it, no wired binding carries it, and (on node) no in-process listener consumes it | in-process, after commit, at most once |
-| `outbox-local` | a hosted `retention: log \| work` channel carries it, or (on node) a hosted in-process listener consumes it; no wired binding carries it; and the deployable has an outbox tier | written to `_outbox` in the raising transaction; the relay redelivers it in-process |
+| `outbox-local` | a hosted `retention: log \| work` channel carries it, or (on node) a hosted in-process listener consumes it; no wired binding carries it; and the deployable has an outbox tier | written to `__outbox` in the raising transaction; the relay redelivers it in-process |
 | `broker-inline` | a wired binding carries it, its channel is `ephemeral` | published by the tee after commit, at most once |
-| `broker-outbox` | a wired binding carries it, its channel is durable | written to `_outbox`; the relay publishes it |
+| `broker-outbox` | a wired binding carries it, its channel is durable | written to `__outbox`; the relay publishes it |
 
 **Listeners are durable by default on node.** Every in-process listener of an
 event no wired binding carries — a projection fold, a workflow `on`, an
@@ -195,10 +195,10 @@ would break `queue`'s one-of-N promise the moment a second replica exists.
 Unbound channels keep today's direct in-process fan-out.
 
 **Producer split (§5):** durable events (`retention: work`/`log`) are recorded
-in `_outbox` inside the write transaction and published by the relay on
+in `__outbox` inside the write transaction and published by the relay on
 drain, with the **outbox row id as the envelope `id`** — which doubles as the
 consumer-side idempotency key (a redelivered envelope is a no-op). Each
-consumer claims `(consumer, event_id)` in the consumer inbox, `_inbox`,
+consumer claims `(consumer, event_id)` in the consumer inbox, `__inbox`,
 in the transaction that applies the event, under the key
 `<context>/<fold|create|on>/<owner>.<event>`. A claim that inserts no row
 skips the event, and a failed application rolls its claim back
@@ -228,7 +228,7 @@ eventually happen, such as sending a CSAT survey mail.
 ### Delivery rows on node
 
 On node with its default persistence (drizzle), a durable event's commit
-writes one `_outbox` row per destination, not one per event. The rows are the plan fact `deliveryRows`
+writes one `__outbox` row per destination, not one per event. The rows are the plan fact `deliveryRows`
 (`src/ir/plan/delivery.ts`): one per in-process listener (a projection fold,
 a workflow `on`, an event-started `create`) of an event no broker carries, and
 one per durable broker binding that carries it. An event is durable here when a
@@ -239,7 +239,7 @@ these rows. Every row of one raise shares a
 and a keyed listener's row carries its `order_key` (the handler's `by`, or the
 projection's `keyed by` field).
 
-The delivery columns are added to `_outbox` beside the original ones, each
+The delivery columns are added to `__outbox` beside the original ones, each
 nullable or defaulted, so an existing table reaches the shape through an
 additive `migrate add`:
 
