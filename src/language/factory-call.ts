@@ -50,7 +50,7 @@ import {
 import { originOf } from "./macro-origin.js";
 
 /** The member name of the unnamed factory call `Agg.create(…)`. */
-export const FACTORY_MEMBER = "create";
+const FACTORY_MEMBER = "create";
 
 /** The named `create open(…)` of an event-sourced aggregate that `Agg.open(…)`
  *  calls.  An event-sourced aggregate has exactly one create (a second is
