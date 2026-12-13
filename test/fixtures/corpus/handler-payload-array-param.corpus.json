@@ -1,0 +1,6 @@
+{
+  "title": "A routed handler takes an array of payload records and a parameter named `body`",
+  "doc": "payloads",
+  "backends": ["node"],
+  "note": "node only: the array-of-payload coercion and the `body` local are node route emission."
+}

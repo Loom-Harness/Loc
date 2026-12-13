@@ -1,0 +1,37 @@
+// A routed handler takes an array of payload records, and one that is named
+// `body`: the request is read into a local that never shares a name with a
+// handler parameter.
+system HandlerPayloadArrayParam {
+  subdomain Desk {
+    context Support {
+      aggregate Note with crudish { text: string }
+      repository Notes for Note { }
+      payload Row { name: string  weight: int }
+      commandHandler Import(rows: Row[]): int {
+        return rows.length
+      }
+      queryHandler Echo(body: string): string {
+        return body
+      }
+    }
+  }
+
+  api DeskApi from Desk {
+    route POST "/rows" -> Support.Import
+    route POST "/echo" -> Support.Echo
+  }
+  storage primary { type: postgres }
+  resource supportState { for: Support, kind: state, use: primary }
+  deployable d {
+    platform: __PLATFORM__
+    contexts: [Support]
+    dataSources: [supportState]
+    serves: DeskApi
+    port: 4000
+  }
+
+  test e2e "an array of payload records and a parameter named body reach the handler" against d {
+    expect(api.support.import([{ name: "a", weight: 1 }, { name: "b", weight: 2 }])).toBe(2)
+    expect(api.support.echo("hi")).toBe("hi")
+  }
+}
