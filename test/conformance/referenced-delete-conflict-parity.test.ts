@@ -85,8 +85,14 @@ const EXPECTED: Record<
   node: {
     platform: "node",
     port: 4101,
-    exts: [".routes.ts"],
-    needles: ['=== "23503")', 'detail: "Project is still referenced and cannot be deleted."'],
+    // The scaffolded destroy handler's dispatch maps the FK violation to the
+    // shared `ReferencedInUseError`, whose sentence lives in the kernel.
+    exts: ["dispatch.ts", "errors.ts"],
+    needles: [
+      '"23503"].includes(',
+      'throw new ReferencedInUseError("Project")',
+      "${aggregate} is still referenced and cannot be deleted.",
+    ],
   },
   // EF surfaces the FK violation as DbUpdateException from SaveChanges; the
   // destroy action catches it locally so the shared filter stays untouched.

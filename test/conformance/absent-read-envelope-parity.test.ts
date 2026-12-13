@@ -161,15 +161,15 @@ const SITES: Record<
   "node projection show": {
     platform: "node",
     port: 3106,
-    file: "host/projections.ts",
-    raises: ["throw new AggregateNotFoundError(`OrderBoard ${key} not found`)"],
+    file: "c/dispatch.ts",
+    raises: ["throw new AggregateNotFoundError(`OrderBoard ${query.key} not found`)"],
     forbidden: ['c.json({ error: "not found" }, 404)'],
   },
   "node workflow-instance show": {
     platform: "node",
     port: 3107,
-    file: "host/workflows.ts",
-    raises: ["throw new AggregateNotFoundError(`Fulfil ${id} not found`)"],
+    file: "c/dispatch.ts",
+    raises: ["throw new AggregateNotFoundError(`Fulfil ${query.id} not found`)"],
     forbidden: ['c.json({ error: "not found" }, 404)'],
   },
   "python projection show": {

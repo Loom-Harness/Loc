@@ -257,7 +257,7 @@ export function replay(platform: Platform): string[] {
   // 7. Two branches, each with its own model change and generation.
   git("checkout", "-q", "-b", "a", v1);
   commitModel(
-    { top: 'operation archive() { status := "archived" }', ops: `${CONFIRM}\n        ${FLAG}` },
+    { top: "priority: int", ops: `${CONFIRM}\n        ${FLAG}` },
     "a",
   );
   expect(merge().status).toBe(0);

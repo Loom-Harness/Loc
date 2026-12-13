@@ -184,15 +184,9 @@ describe("ddd diff — classification rules", SPAWNING, () => {
         field: "quantity",
         class: "breaking-for-clients",
       });
-    // The list's `sort` key moves with the column: a client that sorted by
-    // `qty` is refused.
+    // The scaffolded list reads `sort` as an unconstrained string, so the
+    // rename moves no list parameter.
     expect(report.wireChanges).toEqual([
-      expect.objectContaining({
-        entity: "GET /api/orders",
-        kind: "parameter-type-changed",
-        field: "query:sort",
-        class: "breaking-for-clients",
-      }),
       renamed("schema CreateOrderRequest"),
       renamed("schema OrderResponse"),
       renamed("schema UpdateOrderRequest"),
