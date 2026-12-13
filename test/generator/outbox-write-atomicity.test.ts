@@ -178,6 +178,30 @@ describe("outbox write atomicity — node/Hono (drizzle)", () => {
     expect(dispatch, "the rest dispatch after the commit").toBeGreaterThan(txClose);
   });
 
+  it("a reactor records its durable emits inside its consumer-claim transaction", async () => {
+    // Structural: only a crash between the reactor's commit and a later insert
+    // tells the two placements apart, which no booted tier stages.
+    const src = DURABLE("node")
+      .replace(
+        "create(p: OrderPlaced) by p.order { orderId := p.order }",
+        "create(p: OrderPlaced) by p.order { orderId := p.order\n emit Tracked { order: p.order } }",
+      )
+      .replace(
+        "event OrderPlaced {",
+        "event Tracked { order: Order id }\n      event OrderPlaced {",
+      )
+      .replace("carries: OrderPlaced", "carries: [OrderPlaced, Tracked]");
+    const files = await generateSystemFiles(src);
+    const wf = fileEndingWith(files, "host/workflows.ts");
+    const apply = from(wf, "async function trackStartOrderPlacedApply(");
+    const record = apply.indexOf("await events.recordDurable?.(workflowEvents, db)");
+    const dispatch = apply.indexOf("for (const ev of workflowEvents) await events.dispatch(ev);");
+    expect(record, "the reactor captures durable emits on its transaction handle").toBeGreaterThan(
+      -1,
+    );
+    expect(dispatch, "the rest dispatch after the capture").toBeGreaterThan(record);
+  });
+
   it("the channel publish tee forwards the capture instead of swallowing it", async () => {
     // Without the forward, a channels-wired deployable's repository sees a
     // dispatcher with no `recordDurable` and silently falls back to the
