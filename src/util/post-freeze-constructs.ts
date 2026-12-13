@@ -130,6 +130,9 @@ export type PostFreezeConstruct =
    *  catches, at a path other than that workflow's own command route: the
    *  route starts the workflow (`routedStart`, `src/ir/plan/route-handler.ts`). */
   | "route:workflowStart@api"
+  /** `snapshot(x)` / `changes(a, b)` (`src/ir/plan/snapshot.ts`): an aggregate's
+   *  snapshot record and the field-level difference of two. */
+  | "expr:snapshot@body"
   /** An `observe` member on an aggregate: its body runs after the write of
    *  its join points, in the save's transaction (`observersOf`,
    *  `src/ir/plan/observers.ts`). */
@@ -163,6 +166,7 @@ export const POST_FREEZE_CONSTRUCTS: readonly PostFreezeConstruct[] = [
   "type:bytes@record",
   "send:workflowStart@workflow",
   "route:workflowStart@api",
+  "expr:snapshot@body",
   "member:observe@aggregate",
 ];
 

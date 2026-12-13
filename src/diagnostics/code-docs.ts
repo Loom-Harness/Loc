@@ -33,6 +33,7 @@ import { anchors as observe } from "./code-docs/observe.js";
 import { anchors as page } from "./code-docs/page.js";
 import { anchors as persistence } from "./code-docs/persistence.js";
 import { anchors as projection } from "./code-docs/projection.js";
+import { anchors as snapshot } from "./code-docs/snapshot.js";
 import { anchors as system } from "./code-docs/system.js";
 import { anchors as tenancy } from "./code-docs/tenancy.js";
 import { anchors as testing } from "./code-docs/testing.js";
@@ -79,6 +80,7 @@ export const CODE_DOCS_FAMILIES = {
   persistence,
   projection,
   migration,
+  snapshot,
   system,
   backends,
   frontends,
@@ -117,6 +119,7 @@ export const CODE_DOCS_ANCHORS: Readonly<Record<string, string>> = {
   ...persistence,
   ...projection,
   ...migration,
+  ...snapshot,
   ...system,
   ...backends,
   ...frontends,

@@ -83,6 +83,7 @@ import {
   validateSensitivityCatalogue,
 } from "./checks/sensitivity-checks.js";
 import { validateSignOutAuth } from "./checks/sign-out-checks.js";
+import { validateSnapshotCalls } from "./checks/snapshot-checks.js";
 import { validateStores } from "./checks/store-checks.js";
 import {
   validateContainmentCycles,
@@ -442,6 +443,7 @@ export function validateLoomModel(
     validateUnknownRepositoryReads(c, diags);
     validateHistoryReads(c, diags);
     validateEventStreamReads(c, diags);
+    validateSnapshotCalls(c, diags);
     validateApplierMaskSources(c, diags);
     validatePersistedTableCollisions(c, diags);
     validateReservedTableNames(c, diags);

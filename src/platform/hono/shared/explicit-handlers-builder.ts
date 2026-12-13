@@ -774,11 +774,11 @@ function emitRouteHandler(
   if (bodySlots.length > 0) {
     // A foreign Content-Type SKIPS hono's zod body validator (schemathesis F1).
     out.push(`    requireJsonContentType(httpCtx);`);
-    out.push(`    const body = httpCtx.req.valid("json");`);
+    out.push(`    const __body = httpCtx.req.valid("json");`);
     if (emitTrace) {
       // Keys only: a dev trace stream must not carry request values.
       out.push(
-        `    ${renderHonoLogCall("wireIn", "keys: Object.keys(body as Record<string, unknown>)", "httpCtx")}`,
+        `    ${renderHonoLogCall("wireIn", "keys: Object.keys(__body as Record<string, unknown>)", "httpCtx")}`,
       );
     }
   } else if (bodylessCommand) {
@@ -801,7 +801,11 @@ function emitRouteHandler(
     const src = slotSource.get(name);
     if (src === "raw-body") return "__rawBody";
     if (src === "header") return `__headers[${JSON.stringify(headerKey(name))}]`;
-    return src === "path" ? `params.${name}` : src === "query" ? `__query.${name}` : `body.${name}`;
+    return src === "path"
+      ? `params.${name}`
+      : src === "query"
+        ? `__query.${name}`
+        : `__body.${name}`;
   };
   // The raw body is already the field's bytes; every other value is decoded
   // from its wire form.

@@ -280,6 +280,13 @@ export {
   withReadPortRepos,
 } from "./service-read-ports.js";
 export {
+  type SnapshotMember,
+  type SnapshotMemberForm,
+  snapshotMemberForm,
+  snapshotMembers,
+  snapshottedAggregates,
+} from "./snapshot.js";
+export {
   codePointSortFields,
   type SortKey,
   type SortKeyClass,

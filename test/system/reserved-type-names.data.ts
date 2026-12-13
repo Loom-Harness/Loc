@@ -132,6 +132,7 @@ export const ADMITTED: Readonly<Record<BoundTarget, readonly string[]>> = {
     "Omit",
     "OpenAPIHono",
     "Option",
+    "OrmTransactionContext",
     "Page",
     "Parameters",
     "Partial",

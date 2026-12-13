@@ -296,6 +296,10 @@ export const CLASSIFICATIONS: Record<string, ThrowClassification> = {
   // `loadPack` throws `diagMessage("loom.design-pack-invalid#load")` for every
   // read-time pack defect, auto-guarded by the phase-⑦ check
   // (design-pack-checks.ts) that inspects the same defect list.
+  "src/generator/_kit/loader-fs.ts#repoRoot": {
+    invariant:
+      "The `kit/` directory sits at the repository root, an ancestor of this module in every layout it runs from (src/ and out/). (src/generator/_kit/loader-fs.ts#repoRoot)",
+  },
   "src/generator/_packs/loader-fs.ts#readPackDir": {
     invariant:
       "Fires only for a path inside <repo>/designs/<family>/<ver>, which holds only the shipped packs (their versions match; tests pin this); custom paths outside designs/ are exempt. (src/generator/_packs/loader-fs.ts#readPackDir)",

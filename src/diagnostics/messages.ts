@@ -56,6 +56,7 @@ import * as observe from "./messages/observe.js";
 import * as page from "./messages/page.js";
 import * as persistence from "./messages/persistence.js";
 import * as projection from "./messages/projection.js";
+import * as snapshot from "./messages/snapshot.js";
 import * as system from "./messages/system.js";
 import * as tenancy from "./messages/tenancy.js";
 import * as testing from "./messages/testing.js";
@@ -86,6 +87,7 @@ export const MESSAGE_FAMILIES = {
   persistence,
   projection,
   migration,
+  snapshot,
   system,
   backends,
   frontends,
@@ -113,6 +115,7 @@ export const DIAGNOSTIC_MESSAGES = {
   ...persistence.messages,
   ...projection.messages,
   ...migration.messages,
+  ...snapshot.messages,
   ...system.messages,
   ...backends.messages,
   ...frontends.messages,

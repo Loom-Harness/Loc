@@ -3060,6 +3060,18 @@ system S {
       derived floor: money = money("USD 2.50")
     }
     repository Invoices for Invoice`),
+  // A sort on a Money amount that no earlier `.currency` term splits.
+  "loom.money-sort-mixed-currency": `
+system MoneySort {
+  subdomain B {
+    context Billing {
+      aggregate Invoice with crudish { total: Money }
+      repository Invoices for Invoice
+      criterion Any() of Invoice = true
+      retrieval Biggest() of Invoice { where: Any()  sort: [total desc] }
+    }
+  }
+}`,
   // Two complete `system { }` blocks and NO top-level members — the shape that
   // slipped past the fold-triggered composition check, because with nothing to
   // fold it returned before ever counting systems (F36).  The smallest system
@@ -4553,6 +4565,33 @@ system S {
   deployable api { platform: node contexts: [C] dataSources: [st] serves: Api port: 3000 }
   deployable web { platform: web design: mantine targets: api ui: WebApp { C: api } port: 3001 }
 }`,
+  // A snapshot of an aggregate with no declared response record has no members.
+  "loom.snapshot-no-response": `
+system S {
+  subdomain Care {
+    context Clinic {
+      aggregate Patient  {
+        name: string
+        create(name: string) { name := name }
+        operation touch() { let d = changes(snapshot(this), snapshot(this)) }
+      }
+    }
+  }
+}`,
+  // `snapshot` takes an aggregate row.
+  "loom.snapshot-operand": `
+system S {
+  subdomain Care {
+    context Clinic {
+      aggregate Patient with scaffoldHandlers {
+        name: string
+        create(name: string) { name := name }
+        operation touch() { let s = snapshot(name) }
+      }
+    }
+  }
+}`,
+
   // A document-shaped aggregate on an ELIXIR deployable whose stamp value calls
   // the aggregate's own function: the document write seam has no record to
   // evaluate it against.

@@ -43,7 +43,11 @@ function auditRecord(name: string, members: readonly AuditWireMember[]): Ty {
   return fields(name, out);
 }
 
-const AUDIT_FIELD_CHANGE: Ty = auditRecord(AUDIT_FIELD_CHANGE_TYPE, AUDIT_FIELD_CHANGE_MEMBERS);
+/** One field-level change: what `changes(a, b)` lists and a history entry holds. */
+export const AUDIT_FIELD_CHANGE: Ty = auditRecord(
+  AUDIT_FIELD_CHANGE_TYPE,
+  AUDIT_FIELD_CHANGE_MEMBERS,
+);
 
 /** One entry of `api.<aggs>.history(id)`. */
 export const AUDIT_ENTRY: Ty = auditRecord(AUDIT_ENTRY_TYPE, AUDIT_ENTRY_MEMBERS);

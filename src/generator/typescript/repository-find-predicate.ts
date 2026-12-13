@@ -14,6 +14,7 @@
 import { type ReadOrderTerm, readOrderFor } from "../../ir/enrich/read-scope.js";
 import { streamTenancyFor } from "../../ir/enrich/stream-tenancy.js";
 import { clientSortTieBreak } from "../../ir/plan/index.js";
+import { isMoneyType } from "../../ir/plan/money-ops.js";
 import {
   hasIgnoring,
   type ReadBypass,
@@ -1014,8 +1015,30 @@ export function drizzleOrderBy(
   tableName: string,
   declared?: readonly SortTermIR[],
   codePoint: ReadonlySet<string> = new Set(),
+  agg?: EnrichedAggregateIR,
 ): string {
-  return drizzleOrderTerms(tableName, readOrderFor(declared), codePoint);
+  return drizzleOrderTerms(
+    tableName,
+    agg && declared?.length ? flatSortOrder(agg, declared) : readOrderFor(declared),
+    codePoint,
+  );
+}
+
+/** The declared `sort` terms over the table's flattened columns: a path into a
+ *  value object is its `<field>_<member>` column, and a whole `Money` is its
+ *  amount (`total` → `total_amount`).  `id` ends the order as the tie-break. */
+function flatSortOrder(agg: EnrichedAggregateIR, declared: readonly SortTermIR[]): ReadOrderTerm[] {
+  const terms = declared.map((t) => {
+    const names = t.path.map((s) => s.name);
+    const field = agg.fields.find((f) => f.name === names[0]);
+    const whole = names.length === 1 && isMoneyType(field?.type);
+    return {
+      field: whole ? `${names[0]}_amount` : names.join("_"),
+      direction: t.direction,
+    };
+  });
+  if (!terms.some((t) => t.field === "id")) terms.push({ field: "id", direction: "asc" });
+  return terms;
 }
 
 /** The ORDER BY arguments a page sorted by the caller's `?sort=` key takes

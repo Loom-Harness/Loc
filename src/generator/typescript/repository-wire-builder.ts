@@ -81,7 +81,7 @@ function redactWire(
   return out;
 }
 
-function wireProjectionEntity(
+export function wireProjectionEntity(
   ent: AggregateIR | EntityPartIR,
   varExpr: string,
   ctx: BoundedContextIR,
