@@ -167,13 +167,7 @@ export function renderAggregate(
     emitProvenance,
     emitTrace,
     opFragments,
-    snapshottedAggregates(ctx).has(agg.name)
-      ? renderToSnapshot(
-          agg,
-          ctx,
-          agg.operations.some((o) => o.extern) ? `${agg.name}Base` : agg.name,
-        )
-      : undefined,
+    snapshottedAggregates(ctx).has(agg.name) ? renderToSnapshot(agg, ctx) : undefined,
   );
   // When any aggregate op references `currentUser` we pull the User
   // type from the auth/ package so the operation's `currentUser:

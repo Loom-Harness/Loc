@@ -17,11 +17,7 @@ import { lines } from "../../../util/code-builder.js";
 import { wireProjectionEntity } from "../repository-wire-builder.js";
 
 /** The aggregate's `toSnapshot(since?)` method. */
-export function renderToSnapshot(
-  agg: AggregateIR,
-  ctx: BoundedContextIR,
-  className: string,
-): string[] {
+export function renderToSnapshot(agg: AggregateIR, ctx: BoundedContextIR): string[] {
   const members = snapshotMembers(ctx.payloads, agg);
   const entry = (m: SnapshotMember): string => {
     switch (snapshotMemberForm(m).kind) {
