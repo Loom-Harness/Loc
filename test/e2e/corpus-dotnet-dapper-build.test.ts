@@ -57,7 +57,10 @@ const CASE = process.env.LOOM_CORPUS_DAPPER_CASE;
 // aggregate never reads across tenants.
 //
 // Structural pin: `test/generator/dotnet/dapper-document-authz.test.ts`.
-const DAPPER_COMPILE_SKIP: Record<string, string> = {};
+const DAPPER_COMPILE_SKIP: Record<string, string> = {
+  provenance:
+    "a `return this` union arm over a provenanced field references `Provenanced<>` without the using the frozen .NET emitter would need (#7345)",
+};
 
 // Features the IR validator HONESTLY rejects under dapper — not a gap, a
 // documented capability boundary (`loom.dapper-unsupported`).  These never

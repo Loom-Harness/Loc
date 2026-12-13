@@ -52,8 +52,8 @@ const CASES = process.env.LOOM_CORPUS_ELIXIR_CASE?.split(",").filter(Boolean);
 // each line is a precise, reproducible bug report).  Widen the gate by FIXING
 // the emitter, then dropping the entry.
 const ELIXIR_COMPILE_SKIP: Record<string, string> = {
-  // (empty — every corpus feature the manifest declares on `vanilla` compiles
-  //  clean under `mix compile --warnings-as-errors`.)
+  "document-update-stamp":
+    "elixir refuses a document-shaped aggregate whose stamp reads the aggregate (`loom.stamp-reads-aggregate-unsupported`), so there is nothing to compile (#3840)",
 };
 
 // Features whose emitted ExUnit suite (`test/**/*_test.exs`, the elixir half of
