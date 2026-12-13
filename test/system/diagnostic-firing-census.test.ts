@@ -3052,6 +3052,18 @@ system S {
       derived floor: money = money("USD 2.50")
     }
     repository Invoices for Invoice`),
+  // A sort on a Money amount that no earlier `.currency` term splits.
+  "loom.money-sort-mixed-currency": `
+system MoneySort {
+  subdomain B {
+    context Billing {
+      aggregate Invoice with crudish { total: Money }
+      repository Invoices for Invoice
+      criterion Any() of Invoice = true
+      retrieval Biggest() of Invoice { where: Any()  sort: [total desc] }
+    }
+  }
+}`,
   // Two complete `system { }` blocks and NO top-level members — the shape that
   // slipped past the fold-triggered composition check, because with nothing to
   // fold it returned before ever counting systems (F36).  The smallest system
