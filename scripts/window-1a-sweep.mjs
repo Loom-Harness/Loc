@@ -378,6 +378,12 @@ const WRAPPERS = [
   ["system S {\nsubdomain D {\ncontext C {\naggregate A {\n", "\n}\n}\n}\n}"],
 ];
 
+function countBy(edits) {
+  const m = {};
+  for (const e of edits) m[e.pass] = (m[e.pass] ?? 0) + 1;
+  return m;
+}
+
 function sweepText(text0, unit = {}) {
   // `${…}` interpolations become same-length identifiers; an edit touching one is refused
   const holes = [];
@@ -418,7 +424,7 @@ function sweepText(text0, unit = {}) {
   return {
     text: out,
     edits: edits.length,
-    byPass: edits.reduce((m, e) => ((m[e.pass] = (m[e.pass] ?? 0) + 1), m), {}),
+    byPass: countBy(edits),
     stats,
   };
 }
@@ -495,6 +501,25 @@ if (flag("write")) {
       src = src.slice(0, c.base) + c.newText + src.slice(c.base + c.oldText.length);
     }
     fs.writeFileSync(abs, src);
+  }
+}
+
+// Whole-file textual tail for the one-token renames: the AST passes cannot see a document
+// whose `${…}` stands for a declaration list, so the keyword in declaration position
+// (`<kw> Name {`) is also replaced file-wide in test sources.  The shape is narrow enough
+// that prose, identifiers and string literals about the word are left alone.
+const TEXT_TAIL = {
+  valueobject: [/\bvalueobject(?=\s+(?:[A-Za-z_]\w*)\s*\{)/g, "valueObject"],
+};
+if (flag("write")) {
+  for (const [id, [re, to]] of Object.entries(TEXT_TAIL)) {
+    if (!ROWS.has(id)) continue;
+    for (const f of git("git ls-files 'test/**/*.ts'")) {
+      const abs = path.join(ROOT, f);
+      const src = fs.readFileSync(abs, "utf8");
+      const out = src.replace(re, to);
+      if (out !== src) fs.writeFileSync(abs, out);
+    }
   }
 }
 
