@@ -2160,7 +2160,7 @@ always has a list page to render.  The list is gated by the context's
 
 **Absence, in a body.**  `getById` and `getBy` load a single row and answer the
 standard **404** when it is not there — on the GET route, an operation route and
-a workflow step alike (the binding is a plain `T`).  A `T?` read —
+a workflow block alike (the binding is a plain `T`).  A `T?` read —
 `Repo.find(<Criterion>)`, `Repo.find(id)`, `Repo.findBy(col: v)` — stays a
 native nullable: `let c = Customers.find(ByEmail(e))` binds `Customer?`, read
 through a null test (`c == null`, `c ?? d`) or narrowed by

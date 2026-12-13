@@ -24,7 +24,7 @@ toolchain does today.
 | React when something happens | An `event`, and a workflow entry that listens to it | [`workflow.md`](workflow.md) |
 | Tell another deployable that something happened | A `channel` over a broker | [`channels.md`](channels.md) |
 | Do something at a time (a reminder, an expiry, a nightly job) | A date field on the row, a timer that ticks, and a workflow that picks up the rows that are due | [`language.md`](language.md), [`workflow.md`](workflow.md) |
-| Run a process of several steps | A `workflow` with state | [`workflow.md`](workflow.md) |
+| Run a process of several stages | A `workflow` with state: one block to start it and a reaction per later stage, with compensation as a reaction to the failure event | [`workflow.md`](workflow.md#sequences-and-compensation) |
 
 ## Reading data
 
@@ -83,3 +83,18 @@ toolchain does today.
 | Show which requirement a test proves | `verifies` and `ddd verify` | [`verify.md`](verify.md) |
 
 What Loom leaves to other systems is on [`boundaries.md`](boundaries.md).
+
+## In `version 1`
+
+| I need to… | Use | Read |
+| --- | --- | --- |
+| Let an anonymous visitor see part of an org's data (a shop page, free slots, a status page) | Publish it into an org-less context: a listener on the org's `ProductPublished` event writes or removes the `PublicProduct` row, and the route that serves it is `requires true` | [`target-language.md`](target-language.md#8-authorization-identity-and-tenancy) |
+| Take an anonymous request into an org (a booking request) | An org-less `BookingRequest` row; a listener takes it in with `with organizationContext.org = r.business { send CreateBooking { … } }` | [`target-language.md`](target-language.md#8-authorization-identity-and-tenancy) |
+| Run a job for every org | A timer listener that reads the registry as the system principal and enters each org with `with organizationContext.org = o.id { … }` | [`target-language.md`](target-language.md#8-authorization-identity-and-tenancy) |
+
+```text
+context Storefront {                      // no multitenancy: anyone may read it
+  aggregate PublicProduct has crudish { shop: string  name: string  price: Money }
+}
+workflow Publish { on(e: ProductPublished) by e.product { send UpsertPublicProduct { … } } }
+```

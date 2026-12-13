@@ -19,9 +19,8 @@ workflow without `transactional` (`end`) stages every write it reaches — a loo
 iteration's or a branch's change, a parent created ahead of its children, a
 delete — and writes them in that order inside one transaction opened at its end.
 A `transactional` workflow (`held`) holds the transaction from its first read,
-at its level.  What the body sends is a child scope with its own commit: a lone
-`send` and a `step` block that commit on their own stay committed when the body
-later fails, and their `undo` runs.  A workflow whose `create` answers an
+at its level.  The body's `send`s into its own database join that transaction; a
+`send` into another database of the deployable commits there on its own.  A workflow whose `create` answers an
 expected failure (`T or E`), or that re-checks a held row's write scope, must
 hold its transaction, so without the keyword it is refused
 (`loom.workflow-implicit-transaction`).  Each `on(...)` handler is always its

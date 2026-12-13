@@ -14,7 +14,7 @@ today.
 database transaction; the durable-event outbox rows, the audit rows and the
 provenance rows written for that save commit INSIDE it; the remaining (ephemeral)
 events are dispatched in-process AFTER the commit, never inside it. A write path
-with no enclosing transaction — a workflow step, an `extern` handler, a timer —
+with no enclosing transaction — a workflow block, an `extern` handler, a timer —
 opens one for the same set rather than inserting outside one.
 
 **Rationale.**
@@ -38,7 +38,7 @@ opens one for the same set rather than inserting outside one.
   `MIKRO_OUTBOX_DRAIN_LINES` / `MIKRO_OUTBOX_RECORD_LINE`) — `G2667-C4` landed.
   What still reproduces: **.NET's document and event-sourced repositories**
   dispatch after `SaveChangesAsync` with no `RecordDurableAsync` at all
-  (`dotnet/emit/repository.ts:909-921` and `:1155-1178`); node's workflow-step /
+  (`dotnet/emit/repository.ts:909-921` and `:1155-1178`); node's workflow-block /
   extern-handler / timer emits are deliberately fenced outside any transaction
   (`src/platform/hono/v4/workflow-builder.ts:1239-1244`); and java's
   class-`@Transactional` command handlers against .NET/node's per-`SaveAsync`
