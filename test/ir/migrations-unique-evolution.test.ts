@@ -4,6 +4,7 @@ import { emitMigrations as emitEctoMigrations } from "../../src/generator/elixir
 import { emitJavaMigrations } from "../../src/generator/java/emit/migrations.js";
 import { emitPythonMigrations } from "../../src/generator/python/emit/migrations.js";
 import { emitTypescriptMigrations } from "../../src/generator/typescript/emit/migrations.js";
+import { systemTablesOf } from "../../src/ir/plan/system-tables.js";
 import type {
   MigrationStep,
   MigrationsIR,
@@ -130,7 +131,11 @@ describe("unique index × softDeletable flip — every backend's migration rende
       alembic: new Map(),
       ecto: new Map(),
     };
-    emitTypescriptMigrations([mig], outputs.drizzle!);
+    emitTypescriptMigrations(
+      [mig],
+      outputs.drizzle!,
+      systemTablesOf({ name: "api", platform: "node" }),
+    );
     emitDotnetMigrations([mig], "Bank", outputs.ef!);
     emitJavaMigrations([mig], outputs.flyway!);
     emitPythonMigrations([mig], outputs.alembic!);

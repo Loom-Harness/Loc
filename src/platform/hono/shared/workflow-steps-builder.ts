@@ -8,6 +8,7 @@ import { TS_RUNTIME } from "../../../generator/_symbols/runtime-names/ts.js";
 import type { WorkflowStmtTarget } from "../../../generator/_workflow/stmt-target.js";
 import { authModule } from "../../../generator/typescript/layout.js";
 import { renderTsType } from "../../../generator/typescript/render-expr.js";
+import type { SystemTables } from "../../../ir/plan/system-tables.js";
 import { CREATE_HANDLER, type RunStep } from "../../../ir/plan/workflow-run.js";
 import { STEP_PROBLEM_MEMBER, type WorkflowStep } from "../../../ir/plan/workflow-steps.js";
 import { variantTag } from "../../../ir/stdlib/unions.js";
@@ -18,7 +19,6 @@ import type {
   TypeIR,
   WorkflowStmtIR,
 } from "../../../ir/types/loom-ir.js";
-import { RUNTIME_TABLES } from "../../../util/runtime-tables.js";
 
 // ---------------------------------------------------------------------------
 // Workflow `send` and `step` → Hono.
@@ -443,6 +443,8 @@ export interface RunResumeEntry {
  *  every write a compare-and-set on `seq` and the lease), the undo registry and
  *  `startRunSweep`. */
 export function runHelperLines(opts: {
+  /** Where the deployable keeps its system tables. */
+  readonly systemTables: SystemTables;
   readonly carriesOrigin: boolean;
   readonly undos: readonly RunUndoEntry[];
   readonly resumes: readonly RunResumeEntry[];
@@ -488,7 +490,7 @@ export function runHelperLines(opts: {
   return [
     `/** A committed step a run records, with the values its undo reads when it has one. */`,
     `type WorkflowRunStep = { step: string; undo?: Record<string, unknown>; resume?: Record<string, unknown> };`,
-    `/** A workflow run as its body or the sweep holds it: the \`${RUNTIME_TABLES.workflowRun}\` row's id, its compare-and-set guard \`seq\`, its committed steps and the lease owner. */`,
+    `/** A workflow run as its body or the sweep holds it: the \`${opts.systemTables.name.workflowRun}\` row's id, its compare-and-set guard \`seq\`, its committed steps and the lease owner. */`,
     `type WorkflowRun = { id: string; workflow: string; handler: string; seq: number; steps: WorkflowRunStep[]; origin: ${opts.carriesOrigin ? "EventOrigin | null" : "null"}; owner: string };`,
     `type WorkflowRunState = { seq: number; steps: WorkflowRunStep[] };`,
     ``,

@@ -1,7 +1,16 @@
 import { describe, expect, it } from "vitest";
 
-import { emitTypescriptMigrations } from "../../../src/generator/typescript/emit/migrations.js";
+import { emitTypescriptMigrations as emitMigrations } from "../../../src/generator/typescript/emit/migrations.js";
+import { systemTablesOf } from "../../../src/ir/plan/system-tables.js";
 import type { MigrationsIR, SchemaSnapshot } from "../../../src/ir/types/migrations-ir.js";
+
+const TABLES = systemTablesOf({ name: "api", platform: "node" });
+const emitTypescriptMigrations = (
+  migrations: MigrationsIR[],
+  out: Map<string, string>,
+  persistence?: "drizzle" | "mikroorm",
+  sys?: Parameters<typeof emitMigrations>[4],
+): void => emitMigrations(migrations, out, TABLES, persistence, sys);
 
 // ---------------------------------------------------------------------------
 // TS/Hono migrations emitter — emits Drizzle-format `<tag>.sql` files with

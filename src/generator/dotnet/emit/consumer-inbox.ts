@@ -6,6 +6,7 @@
 // so every repository the body saves through enlists in it.
 
 import { inboxClaimSql, inboxPurgeSql } from "../../../ir/plan/index.js";
+import { FROZEN_SYSTEM_TABLES } from "../../../ir/plan/system-tables.js";
 import { CS_NAME } from "../cs-symbols.js";
 import { ROLE_ROOT } from "../layout.js";
 import { outboxRetentionMembers } from "./outbox.js";
@@ -62,7 +63,7 @@ public sealed class EfConsumerInbox : IConsumerInbox
         try
         {
             var claimed = await _db.Database.ExecuteSqlInterpolatedAsync(
-                $"${inboxClaimSql("{consumer}", "{eventId}", false)}",
+                $"${inboxClaimSql("{consumer}", "{eventId}", false, FROZEN_SYSTEM_TABLES)}",
                 cancellationToken);
             if (claimed == 0) return;
             await apply();
@@ -96,7 +97,7 @@ namespace ${ns}.${ROLE_ROOT.Infrastructure}.Persistence;
 
 public sealed class DapperConsumerInbox : IConsumerInbox
 {
-    private const string ClaimSql = "${inboxClaimSql("@consumer", "@eventId", false)}";
+    private const string ClaimSql = "${inboxClaimSql("@consumer", "@eventId", false, FROZEN_SYSTEM_TABLES)}";
     private readonly NpgsqlDataSource _db;
     public DapperConsumerInbox(NpgsqlDataSource db) => _db = db;
 
@@ -132,10 +133,10 @@ public sealed class DapperConsumerInbox : IConsumerInbox
 export function renderInboxPurgeService(ns: string, usingDapper: boolean): string {
   const purge = usingDapper
     ? `            await using var conn = await _db.OpenConnectionAsync(cancellationToken);
-            await conn.ExecuteAsync(new CommandDefinition("${inboxPurgeSql("@cutoff")}", new { cutoff }, cancellationToken: cancellationToken));`
+            await conn.ExecuteAsync(new CommandDefinition("${inboxPurgeSql("@cutoff", FROZEN_SYSTEM_TABLES)}", new { cutoff }, cancellationToken: cancellationToken));`
     : `            await using var scope = _scopes.CreateAsyncScope();
             var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
-            await db.Database.ExecuteSqlInterpolatedAsync($"${inboxPurgeSql("{cutoff}")}", cancellationToken);`;
+            await db.Database.ExecuteSqlInterpolatedAsync($"${inboxPurgeSql("{cutoff}", FROZEN_SYSTEM_TABLES)}", cancellationToken);`;
   const dep = usingDapper
     ? { field: "NpgsqlDataSource _db", param: "NpgsqlDataSource db", assign: "_db = db" }
     : {

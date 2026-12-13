@@ -26,6 +26,7 @@
 // dep, no lifespan wiring).  A `cron:`-free (every-only) deployable pulls no
 // procrastinate dep either — it rides the existing sqlalchemy/asyncpg session.
 
+import { FROZEN_SYSTEM_TABLES } from "../../ir/plan/system-tables.js";
 import type { EventIR, FieldIR, TimerSourceIR } from "../../ir/types/loom-ir.js";
 import { lines } from "../../util/code-builder.js";
 import { pythonIdent, snake } from "../../util/naming.js";
@@ -173,7 +174,7 @@ export function renderPyTimerScheduler(
     const build = event ? tickBuild(event) : `${ts.event}()`;
     const everyMs = ts.cadence.kind === "every" ? ts.cadence.everyMs : 0;
     const seconds = timerPollMs(everyMs) / 1000;
-    const claimSql = JSON.stringify(timerClaimSql(ts.name, everyMs));
+    const claimSql = JSON.stringify(timerClaimSql(ts.name, everyMs, FROZEN_SYSTEM_TABLES));
     return [
       `        # timerSource ${ts.name} { for: ${ts.event}, every: ${
         ts.cadence.kind === "every" ? ts.cadence.everyMs : 0

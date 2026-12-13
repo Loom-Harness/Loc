@@ -12,7 +12,8 @@
 //     context schema (`_outbox`, `_inbox`, `_timer`).
 //
 // Each chain keeps its own migration history: a context chain's in the
-// context's schema, the deployable chain's in `public`
+// context's schema, the deployable chain's in the deployable's system-table
+// schema (`systemTablesOf(...).historySchema`; `public` on a frozen target)
 // (`chainHistorySchema`), so a context's chain can move to another
 // deployable whole.  A backend applies its deployable chain first, then its
 // context chains in declaration order, each after the chains it moves tables
@@ -42,6 +43,7 @@ import type { MigrationsIR } from "../types/migrations-ir.js";
 import type { SystemIR } from "../types/system.js";
 import { databaseOf } from "../util/databases.js";
 import { resolveContextSchema } from "../util/resolve-datasource.js";
+import { FROZEN_SYSTEM_TABLES, systemTablesOfHost } from "./system-tables.js";
 
 /** Which tables a chain records: one context's, or its host's runtime
  *  tables. */
@@ -118,19 +120,19 @@ export function contextHosts(
   return out;
 }
 
-/** The Postgres schema a deployable chain keeps its migration history in.  Its
- *  runtime tables carry no context schema either. */
-export const DEPLOYABLE_HISTORY_SCHEMA = "public";
+/** The Postgres schema a frozen target's deployable chain keeps its migration
+ *  history in, beside its unqualified runtime tables. */
+export const DEPLOYABLE_HISTORY_SCHEMA = FROZEN_SYSTEM_TABLES.historySchema;
 
 /** The Postgres schema a chain keeps its migration history in: a context
  *  chain's is the context's own schema (where every table it records lives),
- *  so the history moves with the context; a deployable chain's is
- *  {@link DEPLOYABLE_HISTORY_SCHEMA}. */
+ *  so the history moves with the context; a deployable chain's is its host's
+ *  system-table schema. */
 function chainHistorySchema(
-  unit: Pick<MigrationChainUnit, "kind" | "contexts">,
-  sys: Pick<SystemIR, "dataSources">,
+  unit: Pick<MigrationChainUnit, "kind" | "contexts" | "host">,
+  sys: Pick<SystemIR, "dataSources" | "deployables">,
 ): string {
-  if (unit.kind === "deployable") return DEPLOYABLE_HISTORY_SCHEMA;
+  if (unit.kind === "deployable") return systemTablesOfHost(sys, unit.host).historySchema;
   return resolveContextSchema(unit.contexts[0]!, sys as SystemIR);
 }
 

@@ -94,8 +94,11 @@ describe("money emission — Hono Zod schemas", () => {
 describe("money emission — Drizzle schema column", () => {
   it("emits NUMERIC(19, 4) for money fields via renderSchema", async () => {
     const { renderSchema } = await import("../../../src/generator/typescript/emit.js");
+    const { systemTablesOf } = await import("../../../src/ir/plan/system-tables.js");
     const { ctx } = await billingFixture();
-    const out = renderSchema(ctx);
+    const out = renderSchema(ctx, {
+      systemTables: systemTablesOf({ name: "api", platform: "node" }),
+    });
     expect(out).toContain("numeric");
     expect(out).toContain("precision: 19");
     expect(out).toContain("scale: 4");

@@ -76,7 +76,6 @@ export {
 export {
   deployableNeedsInbox,
   foldConsumerKey,
-  INBOX_TABLE,
   type InboxConsumerKind,
   inboxClaimSql,
   inboxConsumerKey,
@@ -279,6 +278,14 @@ export {
   sortKeyOf,
 } from "./sort-order.js";
 export { requiredStateFields, type StateZero, stateZero } from "./state-zero.js";
+export {
+  FROZEN_SYSTEM_TABLES,
+  type SystemIndexRole,
+  type SystemTableRole,
+  type SystemTables,
+  systemTablesOf,
+  systemTablesOfHost,
+} from "./system-tables.js";
 export { valueObjectBorne, valueObjectParams } from "./value-object-params.js";
 export {
   type RemoteApiOpRef,

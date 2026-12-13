@@ -19,6 +19,7 @@
 // D-SEED-XREF (an `@handle` indirection was considered and not adopted).
 // Not yet handled (later slices): create-shape validation.
 
+import type { SystemTables } from "../../../ir/plan/system-tables.js";
 import type {
   EnrichedBoundedContextIR,
   ExprIR,
@@ -29,7 +30,6 @@ import { createBodyUsesCurrentUser } from "../../../ir/util/op-gates.js";
 import { enumPool, valueObjectPool } from "../../../ir/util/reachable-types.js";
 import { lines } from "../../../util/code-builder.js";
 import { lowerFirst, upperFirst } from "../../../util/naming.js";
-import { RUNTIME_TABLES } from "../../../util/runtime-tables.js";
 import { RUNTIME_ENV } from "../../../util/runtime-wire-names.js";
 import {
   asMoneySeedLiteral,
@@ -46,6 +46,7 @@ import { refsTsSymbol, T, TT } from "../ts-symbols.js";
 export function emitTypescriptSeeds(
   ctx: EnrichedBoundedContextIR,
   out: Map<string, string>,
+  tables: SystemTables,
   schemaFor: SchemaFor = () => undefined,
 ): void {
   emitSeeds(
@@ -58,6 +59,7 @@ export function emitTypescriptSeeds(
       renderCli: renderSeedCliFile,
     },
     schemaFor,
+    tables,
   );
 }
 
@@ -70,7 +72,11 @@ export function emitTypescriptSeeds(
  *  (`tableName: "<plural>"`, no `schema`): the connection's `search_path`
  *  (`mikro-orm.config.ts`) lists every schema the migration chain creates
  *  tables in, so an unqualified name resolves to the migrated table. */
-export function emitMikroSeeds(ctx: EnrichedBoundedContextIR, out: Map<string, string>): void {
+export function emitMikroSeeds(
+  ctx: EnrichedBoundedContextIR,
+  out: Map<string, string>,
+  tables: SystemTables,
+): void {
   emitSeeds(
     ctx,
     out,
@@ -80,6 +86,7 @@ export function emitMikroSeeds(ctx: EnrichedBoundedContextIR, out: Map<string, s
       renderCli: renderMikroSeedCliFile,
     },
     () => undefined,
+    tables,
   );
 }
 
@@ -96,7 +103,13 @@ export type SchemaFor = (aggName: string) => string | undefined;
 interface SeedBackend {
   /** Emit the raw-INSERT statement for a `raw` seed row (already SQL). */
   rawInsert: (sql: string) => string;
-  renderFile: (body: string, callLines: string[], aggs: string[], voEnumNames: string[]) => string;
+  renderFile: (
+    body: string,
+    callLines: string[],
+    aggs: string[],
+    voEnumNames: string[],
+    tables: SystemTables,
+  ) => string;
   renderCli: () => string;
 }
 
@@ -105,6 +118,7 @@ function emitSeeds(
   out: Map<string, string>,
   backend: SeedBackend,
   schemaFor: SchemaFor,
+  tables: SystemTables,
 ): void {
   const datasets = groupByDataset(ctx);
   if (datasets.length === 0) return;
@@ -159,7 +173,7 @@ function emitSeeds(
   ];
   out.set(
     NODE_FILES.seed,
-    backend.renderFile(body, callLines, usedAggregates(datasets, seedable), voEnumNames),
+    backend.renderFile(body, callLines, usedAggregates(datasets, seedable), voEnumNames, tables),
   );
   out.set(NODE_FILES.seedCli, backend.renderCli());
 }
@@ -233,6 +247,7 @@ function renderSeedFile(
   callLines: string[],
   aggs: string[],
   voEnumNames: string[],
+  tables: SystemTables,
 ): string {
   // Strip string/template contents so symbols mentioned only in SQL literals
   // (e.g. the dataset names) don't count as references for import narrowing.
@@ -270,20 +285,20 @@ function renderSeedFile(
       "",
       "async function alreadySeeded(db: Db, dataset: string): Promise<boolean> {",
       "  const r = await db.execute(",
-      `    sql\`SELECT 1 FROM "${RUNTIME_TABLES.seed}" WHERE "dataset" = \${dataset} OR "dataset" = split_part(\${dataset}, '/', 2)\`,`,
+      `    sql\`SELECT 1 FROM "${tables.name.seed}" WHERE "dataset" = \${dataset} OR "dataset" = split_part(\${dataset}, '/', 2)\`,`,
       "  );",
       "  return r.rows.length > 0;",
       "}",
       "",
       "async function markSeeded(db: Db, dataset: string): Promise<void> {",
-      `  await db.execute(sql\`INSERT INTO "${RUNTIME_TABLES.seed}" ("dataset") VALUES (\${dataset})\`);`,
+      `  await db.execute(sql\`INSERT INTO "${tables.name.seed}" ("dataset") VALUES (\${dataset})\`);`,
       "}",
       "",
       "/** First-boot seed data (database-seeding.md).  Ship-once per dataset via",
-      ` *  the ${RUNTIME_TABLES.seed} marker; re-runs are no-ops. */`,
+      ` *  the ${tables.name.seed} marker; re-runs are no-ops. */`,
       "export async function runSeeds(db: Db): Promise<void> {",
       "  await db.execute(",
-      `    sql\`CREATE TABLE IF NOT EXISTS "${RUNTIME_TABLES.seed}" ("dataset" text PRIMARY KEY, "applied_at" timestamptz NOT NULL DEFAULT now())\`,`,
+      `    sql\`CREATE TABLE IF NOT EXISTS "${tables.name.seed}" ("dataset" text PRIMARY KEY, "applied_at" timestamptz NOT NULL DEFAULT now())\`,`,
       "  );",
       "  const requested = new Set(",
       `    (process.env.${RUNTIME_ENV.seed} ?? "")`,
@@ -348,6 +363,7 @@ function renderMikroSeedFile(
   callLines: string[],
   aggs: string[],
   voEnumNames: string[],
+  tables: SystemTables,
 ): string {
   const scan = body.replace(/"(?:\\.|[^"\\])*"/g, '""').replace(/`(?:\\.|[^`\\])*`/g, "``");
   const usesDecimal = refsTsSymbol(scan, "Decimal");
@@ -376,19 +392,19 @@ function renderMikroSeedFile(
       "}",
       "",
       "async function alreadySeeded(db: Db, dataset: string): Promise<boolean> {",
-      `  const r = (await db.getConnection().execute('SELECT 1 FROM "${RUNTIME_TABLES.seed}" WHERE "dataset" = ? OR "dataset" = split_part(?, \\'/\\', 2)', [dataset, dataset])) as unknown[];`,
+      `  const r = (await db.getConnection().execute('SELECT 1 FROM "${tables.name.seed}" WHERE "dataset" = ? OR "dataset" = split_part(?, \\'/\\', 2)', [dataset, dataset])) as unknown[];`,
       "  return r.length > 0;",
       "}",
       "",
       "async function markSeeded(db: Db, dataset: string): Promise<void> {",
-      `  await db.getConnection().execute('INSERT INTO "${RUNTIME_TABLES.seed}" ("dataset") VALUES (?)', [dataset]);`,
+      `  await db.getConnection().execute('INSERT INTO "${tables.name.seed}" ("dataset") VALUES (?)', [dataset]);`,
       "}",
       "",
       "/** First-boot seed data (database-seeding.md).  Ship-once per dataset via",
-      ` *  the ${RUNTIME_TABLES.seed} marker; re-runs are no-ops. */`,
+      ` *  the ${tables.name.seed} marker; re-runs are no-ops. */`,
       "export async function runSeeds(db: Db): Promise<void> {",
       "  await db.getConnection().execute(",
-      `    'CREATE TABLE IF NOT EXISTS "${RUNTIME_TABLES.seed}" ("dataset" text PRIMARY KEY, "applied_at" timestamptz NOT NULL DEFAULT now())',`,
+      `    'CREATE TABLE IF NOT EXISTS "${tables.name.seed}" ("dataset" text PRIMARY KEY, "applied_at" timestamptz NOT NULL DEFAULT now())',`,
       "  );",
       "  const requested = new Set(",
       `    (process.env.${RUNTIME_ENV.seed} ?? "")`,

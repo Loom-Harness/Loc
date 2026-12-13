@@ -1,5 +1,6 @@
 import { DELIVERY_ENVELOPE } from "../../ir/plan/delivery.js";
 import { inboxPurgeSql } from "../../ir/plan/index.js";
+import { FROZEN_SYSTEM_TABLES } from "../../ir/plan/system-tables.js";
 import type { EventIR, StmtIR, TypeIR } from "../../ir/types/loom-ir.js";
 import { branchesContain } from "../../ir/util/if-normal-form.js";
 import {
@@ -1900,7 +1901,7 @@ defmodule ${appModule}.Platform.InboxPurge do
   @doc "One purge pass: deletes the claims no redelivery can still need."
   def purge do
     cutoff = DateTime.add(DateTime.utc_now(), -retention_days() * 86_400, :second)
-    ${appModule}.Repo.query!(${JSON.stringify(inboxPurgeSql("$1"))}, [cutoff])
+    ${appModule}.Repo.query!(${JSON.stringify(inboxPurgeSql("$1", FROZEN_SYSTEM_TABLES))}, [cutoff])
   rescue
     error ->
       ${purgeErrorLog}
