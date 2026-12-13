@@ -30,6 +30,7 @@
 
 import { barrel, obsModule } from "../../../generator/typescript/layout.js";
 import { DELIVERY_ENVELOPE as D } from "../../../ir/plan/delivery.js";
+import { realtimeFrameOmittedFields } from "../../../ir/plan/mask-points.js";
 import type { EnrichedBoundedContextIR, SystemIR } from "../../../ir/types/loom-ir.js";
 import { realtimeEventTypes } from "../../../ir/util/channels.js";
 import { type RealtimeRoomPlan, realtimeRoomPlan } from "../../../ir/util/realtime-rooms.js";
@@ -42,7 +43,7 @@ export function buildRealtimeFile(
   if (types.length === 0) return null;
   const typeList = types.map((t) => JSON.stringify(t)).join(", ");
   const plan = realtimeRoomPlan(ctx, sys);
-  const redacted = realtimeRedactedFields(ctx, new Set(types));
+  const redacted = realtimeFrameOmittedFields(ctx, new Set(types));
   // A context with no tenant-owned aggregate keeps the v1 broadcast wire
   // byte-for-byte (fixture-gated) — rooms buy nothing when there is no
   // tenant key to scope by.
@@ -50,25 +51,6 @@ export function buildRealtimeFile(
     ? buildRoomScopedRealtime(typeList, plan)
     : buildBroadcastRealtime(typeList);
   return Object.keys(redacted).length === 0 ? built : withRedaction(built, redacted);
-}
-
-/** The carried event fields a browser connection never receives, per event
- *  type: a `sensitive(...)` field or one with a `mask unless` read rule.  A
- *  push has no caller to evaluate the mask for, so the field is omitted and
- *  the ui refetches through the authorized read. */
-function realtimeRedactedFields(
-  ctx: EnrichedBoundedContextIR,
-  carried: ReadonlySet<string>,
-): Record<string, string[]> {
-  const out: Record<string, string[]> = {};
-  for (const ev of ctx.events) {
-    if (!carried.has(ev.name)) continue;
-    const names = ev.fields
-      .filter((f) => f.maskUnless !== undefined || (f.sensitivity?.length ?? 0) > 0)
-      .map((f) => f.name);
-    if (names.length > 0) out[ev.name] = names;
-  }
-  return out;
 }
 
 /** Route every SSE write through `realtimeWire`, which drops the redacted
