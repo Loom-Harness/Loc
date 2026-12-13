@@ -21,7 +21,6 @@ import {
   operationVersionCheck,
   readsIfMatch,
 } from "../../../src/ir/enrich/version-check.js";
-import { lowerFirst } from "../../../src/util/naming.js";
 import { camelId, opDestroy, opOperation } from "../../../src/util/openapi-ids.js";
 import { buildLoomModel, enrichedContexts } from "../../_helpers/ir.js";
 import { corpusSourceFor, generateCorpusCase } from "../../fixtures/corpus/harness.js";
@@ -95,40 +94,49 @@ describe("node checksVersion census — emitted routes and saves", () => {
     const files = await generateCorpusCase(id, "node");
     const loom = await buildLoomModel(corpusSourceFor(id, "node"));
     let checked = 0;
+    // The scaffolded surface: each api unit's routes read `If-Match` into the
+    // handler's concurrency carrier, and the handler's dispatch function checks
+    // it against the loaded row.
+    const blocks = new Map<string, string>();
+    for (const [p, text] of files) {
+      if (!/\/[\w-]+-api\/routes\.ts$/.test(p)) continue;
+      for (const [k, v] of routeBlocks(text)) blocks.set(k, v);
+    }
+    const dispatchSrc = [...files]
+      .filter(([p]) => p.endsWith("/dispatch.ts"))
+      .map(([, t]) => t)
+      .join("\n");
+    const dispatchFn = (opId: string): string | undefined => {
+      const name = `dispatch${opId[0]!.toUpperCase()}${opId.slice(1)}Command(`;
+      const at = dispatchSrc.indexOf(`export async function ${name}`);
+      return at < 0 ? undefined : dispatchSrc.slice(at, dispatchSrc.indexOf("\n}\n", at));
+    };
+    const judge = (label: string, opId: string, wants: boolean): boolean => {
+      const block = blocks.get(opId);
+      const fn = dispatchFn(opId);
+      if (!block || !fn) return false;
+      expect(block.includes('httpCtx.req.header("if-match")'), `${label} reads If-Match`).toBe(
+        wants,
+      );
+      expect(
+        /parseIfMatch\(__cc\.ifMatch, \w+\.rowVersion\)/.test(fn) &&
+          /!== \w+\.rowVersion\) throw new ConcurrencyError\(/.test(fn),
+        `${label} refuses a stale tag`,
+      ).toBe(wants);
+      return true;
+    };
     for (const ctx of enrichedContexts(loom)) {
       for (const agg of ctx.aggregates) {
-        const routes = [...files].find(([p]) =>
-          p.endsWith(`/${lowerFirst(agg.name)}.routes.ts`),
-        )?.[1];
-        if (!routes) continue;
-        const blocks = routeBlocks(routes);
-        // The canonical DELETE reads `If-Match` exactly where the fact says so,
-        // and refuses a stale tag with the ConcurrencyError a stale save raises.
-        const destroyBlock = blocks.get(camelId(opDestroy(agg.name)));
-        if (destroyBlock) {
-          const wantsDestroy = readsIfMatch(destroyVersionCheck(agg));
-          expect(
-            destroyBlock.includes('c.req.header("if-match")'),
-            `${agg.name}.destroy reads If-Match`,
-          ).toBe(wantsDestroy);
-          expect(
-            /expectedVersion !== \w+\.rowVersion\) throw new ConcurrencyError\(/.test(destroyBlock),
-            `${agg.name}.destroy refuses a stale tag`,
-          ).toBe(wantsDestroy);
-        }
+        // The canonical DELETE reads `If-Match` exactly where the fact says so.
+        judge(
+          `${agg.name}.destroy`,
+          camelId(opDestroy(agg.name)),
+          readsIfMatch(destroyVersionCheck(agg)),
+        );
         for (const op of agg.operations) {
-          const block = blocks.get(camelId(opOperation(agg.name, op.name)));
-          if (!block) continue;
-          const wants = readsIfMatch(operationVersionCheck(agg, op));
-          expect(
-            block.includes('c.req.header("if-match")'),
-            `${agg.name}.${op.name} reads If-Match`,
-          ).toBe(wants);
-          expect(
-            /\.save\(aggregate, expectedVersion\)/.test(block),
-            `${agg.name}.${op.name} saves against the expected version`,
-          ).toBe(wants);
-          checked++;
+          const opId = camelId(opOperation(agg.name, op.name));
+          if (judge(`${agg.name}.${op.name}`, opId, readsIfMatch(operationVersionCheck(agg, op))))
+            checked++;
         }
       }
     }

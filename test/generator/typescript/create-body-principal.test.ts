@@ -75,7 +75,7 @@ describe("create body that reads currentUser (node)", () => {
 
   it("binds the principal in the create route and passes it", async () => {
     const files = await generateSystemFiles(SRC);
-    const routes = file(files, "/org.routes.ts");
+    const routes = file(files, "-api/routes.ts") + file(files, "/dispatch.ts");
     expect(routes).toContain('.get("currentUser")');
     expect(routes).toMatch(/Org\.create\(\{[^}]*\}, currentUser\)/);
   });
