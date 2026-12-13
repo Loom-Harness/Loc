@@ -1,5 +1,42 @@
 {
   "title": "A routed handler takes an array of payload records and a parameter named `body`",
   "doc": "payloads",
-  "backends": "ALL"
+  "backends": [
+    "node",
+    "vanilla"
+  ],
+  "behavioural": {
+    "xfail": {
+      "python": {
+        "//": "The Python routes reference an undefined `RowResponse`, so the booted handler answers 500.",
+        "issue": "#7376",
+        "expect": "fail",
+        "tests": {
+          "an array of payload records and a parameter named body reach the handler": "Internal Server Error"
+        },
+        "reason": "frozen target: a routed handler's payload array is not emitted on python"
+      },
+      "dotnet": {
+        "//": "A routed handler's payload-array / `body` param does not generate or compile on this frozen target.",
+        "issue": "#7376",
+        "expect": "error",
+        "match": "Command failed: dotnet build",
+        "reason": "frozen target: the handler's payload record is undefined in the .NET command"
+      },
+      "dapper": {
+        "//": "A routed handler's payload-array / `body` param does not generate or compile on this frozen target.",
+        "issue": "#7376",
+        "expect": "error",
+        "match": "Command failed: dotnet build",
+        "reason": "frozen target: the handler's payload record is undefined in the .NET command"
+      },
+      "java": {
+        "//": "A routed handler's payload-array / `body` param does not generate or compile on this frozen target.",
+        "issue": "#7376",
+        "expect": "error",
+        "match": "Command failed: gradle|ENOENT: no such file or directory, scandir .*build/libs",
+        "reason": "frozen target: the handler method is named with the reserved word `import`"
+      }
+    }
+  }
 }
