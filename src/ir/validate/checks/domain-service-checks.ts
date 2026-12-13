@@ -142,6 +142,7 @@ function checkOperationBody(
       case "expression":
       case "return":
       case "call":
+      case "append":
       case "if":
       case "variant-match":
         break;

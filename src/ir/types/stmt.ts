@@ -73,6 +73,15 @@ export type StmtIR = (
    */
   | { kind: "expression"; expr: ExprIR }
   /**
+   * `X.create(…)` written as a statement in an `observe` body: a new row of
+   * aggregate `aggName`, built by its factory from `args` (the create input,
+   * keyed by field name, in the order written) and written in the observed
+   * save's transaction, after the observed write.  Lowered only in an
+   * observer body; `loom.observe-body-effect` admits it only when `aggName`
+   * refuses every update and delete and carries no observers itself.
+   */
+  | { kind: "append"; aggName: string; args: { name: string; value: ExprIR }[] }
+  /**
    * Effect-form variant `match` — a `match SUBJECT { Variant b => <stmts> }`
    * used for its side effects, where each arm runs a statement block rather
    * than yielding a value (the statement twin of the `match` ExprIR).

@@ -427,6 +427,8 @@ function stmtUsesMoney(s: StmtIR): boolean {
       return exprUsesMoney(s.value);
     case "emit":
       return s.fields.some((f) => exprUsesMoney(f.value));
+    case "append":
+      return s.args.some((a) => exprUsesMoney(a.value));
     case "call":
       return s.args.some(exprUsesMoney);
     case "variant-match":

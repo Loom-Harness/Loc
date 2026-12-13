@@ -9,10 +9,13 @@ import type {
 import { escapeTsIdent } from "../../util/naming.js";
 import { domainFloorCode, domainFloorPointer } from "../_i18n/domain-floor.js";
 import { floorRuleText } from "../_i18n/rule-text.js";
+import { ref } from "../_imports/symbol.js";
+import { tsNamed } from "../_imports/ts.js";
 import { collectLeaves, indentNested, provTempNames, wrapProvCapture } from "../_stmt/leaves.js";
 import { type LiveStmtTarget, renderStmtChunksWith, renderStmtsWith } from "../_stmt/target.js";
 import type { ChunkMark } from "../_trace/sourcemap.js";
 import { tsLineageValue } from "./codec-spelling.js";
+import { aggregateModule } from "./layout.js";
 import { renderTsExpr, renderTsExprWithMarks, type TsRenderContext } from "./render-expr.js";
 import { T } from "./ts-symbols.js";
 import { tsRuleParams } from "./wire-policy-ts.js";
@@ -25,6 +28,10 @@ import { tsRuleParams } from "./wire-policy-ts.js";
 // ---------------------------------------------------------------------------
 
 const INDENT = "    ";
+
+/** The local an observer method collects its appended rows in
+ *  (`emit/observe.ts` declares and returns it). */
+export const OBSERVER_APPENDED = "__appended";
 
 /** Compile-time `--trace` context — the catalog's `value_computed` /
  *  `precondition_evaluated` lines need the enclosing aggregate + op
@@ -132,6 +139,8 @@ function markableExprsOf(s: StmtIR): ExprIR[] {
       return s.args;
     case "emit":
       return s.fields.map((f) => f.value);
+    case "append":
+      return s.args.map((a) => a.value);
     case "if":
       // The branch CONDITION.  The branch bodies are statements of their own and
       // get their own chunks, so only the condition is markable here.  It was
@@ -268,6 +277,15 @@ function tsStmtTarget(
     },
 
     expression: (s) => `${INDENT}${rx(s.expr)};`,
+
+    // An `observe` body's appended row: built by the target's factory (its
+    // defaults, create body and invariants run here) and handed back to the
+    // repository, which writes it on the observed save's transaction.
+    append: (s) => {
+      const input = s.args.map((a) => `${a.name}: ${rx(a.value)}`).join(", ");
+      const factory = ref(tsNamed(aggregateModule(s.aggName), s.aggName));
+      return `${INDENT}${OBSERVER_APPENDED}.push(${factory}.create({ ${input} }));`;
+    },
 
     // `if (<cond>) { … } else { … }` — the branch bodies arrive rendered at
     // this table's own INDENT, so they shift one level here.  An empty branch

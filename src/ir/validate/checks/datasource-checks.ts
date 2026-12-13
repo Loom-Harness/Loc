@@ -606,6 +606,7 @@ function docStmtUnsupported(s: StmtIR, allowFnCall: boolean, agg: AggregateIR): 
     // machinery the document op path doesn't carry.  Named rather than left to
     // a `default:` so a new `StmtIR` kind is a decision, not a silent refusal.
     case "call":
+    case "append":
     case "if":
     case "variant-match":
       return true;

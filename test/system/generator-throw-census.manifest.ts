@@ -357,6 +357,10 @@ export const CLASSIFICATIONS: Record<string, ThrowClassification> = {
     guardedBy: ["loom.save-precondition-expr-invalid"],
     note: "A save-time precondition's predicate reads only `persisted.<field>` and the writer's own fields, each a field of the aggregate it guards (src/ir/validate/checks/save-precondition-checks.ts).",
   },
+  "src/generator/_stmt/target.ts#liveLeaves": {
+    guardedBy: ["loom.target-frozen-unsupported"],
+    note: "An `append` statement is lowered only in an `observe` body, and an `observe` member is refused on every frozen target (`member:observe@aggregate`, src/util/post-freeze-constructs.ts); the live tables render it through `LiveStmtLeaves`.",
+  },
   "src/generator/_stmt/target.ts#renderStmt": {
     invariant: "Exhaustive `never` default over StmtIR kinds. (src/generator/_stmt/target.ts:221)",
   },
@@ -744,9 +748,17 @@ export const CLASSIFICATIONS: Record<string, ThrowClassification> = {
     note: "The gate runs the identical elixirMatchRefusal(op.body,'value') predicate on every domain-service operation of a context hosted by an elixir deployable.",
   },
 
+  "src/generator/elixir/domain-service-emit.ts#renderStatement": {
+    guardedBy: ["loom.target-frozen-unsupported"],
+    note: "An `append` statement is lowered only in an `observe` body, and an `observe` member is refused on every frozen target (`member:observe@aggregate`, src/util/post-freeze-constructs.ts); the live tables render it through `LiveStmtLeaves`.",
+  },
   "src/generator/elixir/heex-handlers.ts#renderStmt": {
     guardedBy: ["loom.if-stmt-page-body-unsupported"],
     note: "Any `if` statement in any ui page/component/store action or inline handler is an error on every frontend.",
+  },
+  "src/generator/elixir/heex-handlers.ts#renderStmt$2": {
+    guardedBy: ["loom.target-frozen-unsupported"],
+    note: "An `append` statement is lowered only in an `observe` body, and an `observe` member is refused on every frozen target (`member:observe@aggregate`, src/util/post-freeze-constructs.ts); the live tables render it through `LiveStmtLeaves`.",
   },
   "src/generator/elixir/heex-handlers.ts#renderVariantMatchStmt": {
     guardedBy: ["loom.async-effect-subject-unsupported", "loom.effect-in-lambda"],
@@ -845,6 +857,10 @@ export const CLASSIFICATIONS: Record<string, ThrowClassification> = {
     invariant:
       "Scope resolution gives a ui body no aggregate to emit from, so an `emit` never lowers into a store action. (src/language/ddd-scope.ts)",
   },
+  "src/generator/elixir/store-emit.ts#renderStoreStmt$4": {
+    guardedBy: ["loom.target-frozen-unsupported"],
+    note: "An `append` statement is lowered only in an `observe` body, and an `observe` member is refused on every frozen target (`member:observe@aggregate`, src/util/post-freeze-constructs.ts); the live tables render it through `LiveStmtLeaves`.",
+  },
   "src/generator/elixir/vanilla/codec-spelling-ex.ts#exCalendarDateWire": {
     invariant:
       "The Codec fact's date wire form is `calendar-date` (pinned by test/ir/codec.test.ts); only a change to the fact itself, never a .ddd input, reaches this throw. (src/ir/enrich/codec.ts)",
@@ -883,6 +899,10 @@ export const CLASSIFICATIONS: Record<string, ThrowClassification> = {
       "Exhaustive `never` default: every StmtIR kind has an arm above it. (src/generator/elixir/vanilla/domain-core-emit.ts#forEachEsCoreStmt)",
   },
 
+  "src/generator/elixir/vanilla/domain-core-emit.ts#forEachEsCoreStmt$3": {
+    guardedBy: ["loom.target-frozen-unsupported"],
+    note: "An `append` statement is lowered only in an `observe` body, and an `observe` member is refused on every frozen target (`member:observe@aggregate`, src/util/post-freeze-constructs.ts); the live tables render it through `LiveStmtLeaves`.",
+  },
   "src/generator/elixir/vanilla/eventsourced-emit.ts#sortPath": {
     guardedBy: ["loom.elixir-match-stmt-unsupported"],
     note: "validateElixirMatchStatements refuses ANY statement match in an event-sourced operation / create / destroy on an elixir-hosted context (`#event-sourced`).",
@@ -892,6 +912,10 @@ export const CLASSIFICATIONS: Record<string, ThrowClassification> = {
     note: "The capability row `stmt:non-event@event-sourced-command` is refused on elixir (`#event-sourced-command-statement`): a call, an expression statement or a `return` anywhere in an event-sourced operation / create / destroy body.",
   },
 
+  "src/generator/elixir/vanilla/eventsourced-emit.ts#sortPath$3": {
+    guardedBy: ["loom.target-frozen-unsupported"],
+    note: "An `append` statement is lowered only in an `observe` body, and an `observe` member is refused on every frozen target (`member:observe@aggregate`, src/util/post-freeze-constructs.ts); the live tables render it through `LiveStmtLeaves`.",
+  },
   "src/generator/elixir/vanilla/fold-stmt-emit.ts#renderFoldNewMap": {
     guardedBy: ["loom.cross-aggregate-entity-part"],
     note: "validatePartConstructionOwner (body-stmt-vocabulary.ts) refuses an entity-part construction outside the aggregate that owns it, so an aggregate fold only builds its own parts (which resolvePart finds) and a workflow fold builds none.",
@@ -911,6 +935,10 @@ export const CLASSIFICATIONS: Record<string, ThrowClassification> = {
       "Exhaustive `never` default: every StmtIR kind has an arm above it. (src/generator/elixir/vanilla/fold-stmt-emit.ts#renderFoldStatement)",
   },
 
+  "src/generator/elixir/vanilla/fold-stmt-emit.ts#renderFoldStatement$3": {
+    guardedBy: ["loom.target-frozen-unsupported"],
+    note: "An `append` statement is lowered only in an `observe` body, and an `observe` member is refused on every frozen target (`member:observe@aggregate`, src/util/post-freeze-constructs.ts); the live tables render it through `LiveStmtLeaves`.",
+  },
   "src/generator/elixir/vanilla/function-emit.ts#renderPureBlock": {
     guardedBy: ["loom.function-block-impure"],
     note: "A call statement to anything but a pure function is #call-stmt.",
@@ -922,6 +950,10 @@ export const CLASSIFICATIONS: Record<string, ThrowClassification> = {
     guardedBy: ["loom.variant-match-placement"],
   },
 
+  "src/generator/elixir/vanilla/function-emit.ts#renderPureBlock$4": {
+    guardedBy: ["loom.target-frozen-unsupported"],
+    note: "An `append` statement is lowered only in an `observe` body, and an `observe` member is refused on every frozen target (`member:observe@aggregate`, src/util/post-freeze-constructs.ts); the live tables render it through `LiveStmtLeaves`.",
+  },
   "src/generator/elixir/vanilla/integration-tests-emit.ts#renderStmt": {
     guardedBy: ["loom.test-statement-invalid", "loom.aggregate-test-context"],
     note: "A context integration test statement outside let/expression/expect/expect-throws — refused since #3133 (the test-tier statement vocabulary).",
@@ -952,6 +984,10 @@ export const CLASSIFICATIONS: Record<string, ThrowClassification> = {
     note: "The gate runs the identical elixirMatchRefusal predicate (or the stricter event-sourced one) over every aggregate operation / create / destroy in an elixir-hosted context; a pure fold or function is refused by the placement rule on every backend.",
   },
 
+  "src/generator/elixir/vanilla/operation-returns-emit.ts#renderReturningStmt$2": {
+    guardedBy: ["loom.target-frozen-unsupported"],
+    note: "An `append` statement is lowered only in an `observe` body, and an `observe` member is refused on every frozen target (`member:observe@aggregate`, src/util/post-freeze-constructs.ts); the live tables render it through `LiveStmtLeaves`.",
+  },
   "src/generator/elixir/vanilla/projections-emit.ts#renderProjectionRowSchema": {
     invariant:
       "Projection state-field types that resolve are always primitive/enum/VO/id (union/generic/entity are refused by type-position validators and events/payloads don't resolve), all of which mapTypeToEcto maps. (src/language/ddd-linker.ts:110 (projection field types resolve only to primitive/enum/valueobject/id); src/generator/elixir/vanilla/schema-emit.ts:470-550 maps all of those (+array/optional))",
@@ -1438,6 +1474,10 @@ export const CLASSIFICATIONS: Record<string, ThrowClassification> = {
       "loom.variant-match-placement",
     ],
     note: "The renderer covers APPLIER_STMT_KINDS (+ `expression`); validateApplierBodies refuses every other kind in a workflow applier.",
+  },
+  "src/generator/python/workflow-eventsourced-emit.ts#renderApplierStmt$2": {
+    guardedBy: ["loom.target-frozen-unsupported"],
+    note: "An `append` statement is lowered only in an `observe` body, and an `observe` member is refused on every frozen target (`member:observe@aggregate`, src/util/post-freeze-constructs.ts); the live tables render it through `LiveStmtLeaves`.",
   },
   "src/generator/python/workflow-steps-emit.ts#sentOf": {
     guardedBy: ["loom.target-frozen-unsupported", "loom.workflow-send-handler"],

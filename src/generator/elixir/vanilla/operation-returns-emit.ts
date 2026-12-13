@@ -1732,6 +1732,11 @@ export function renderReturningStmt(
         renderInner: (stmts) => stmts.map((st, i) => renderReturningStmt(st, ctx, rc, index + i)),
       });
     }
+    case "append":
+      // Phase ⑦ refuses an `observe` member on this target.
+      throw new Error(
+        "internal: an `append` statement reached a frozen emitter; phase ⑦ refuses `observe` on this target",
+      );
     default: {
       // CR1-f (wave CR1, audit row P0-2b): total by case count already — all
       // 12 `StmtIR` kinds are listed — so the never-check costs nothing and

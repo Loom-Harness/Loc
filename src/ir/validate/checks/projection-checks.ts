@@ -931,6 +931,8 @@ function foldImpurity(stmt: StmtIR): string | undefined {
       return `calls '${effectCallName(stmt.expr)}' for its effect`;
     case "return":
       return "contains a 'return'";
+    case "append":
+      return `appends a '${stmt.aggName}' row`;
     case "variant-match":
       return "contains an effect-form 'match'";
     case "if":

@@ -89,6 +89,7 @@ function foldStep(st: StmtIR, p: ProjectionIR, h: ProjectionOnIR): FoldStep {
     case "precondition":
     case "requires":
     case "emit":
+    case "append":
     case "call":
     case "variant-match":
     case "if":

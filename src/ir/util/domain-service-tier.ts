@@ -61,6 +61,7 @@ const WRITES_STATE = {
   assign: true,
   add: true,
   remove: true,
+  append: true,
   call: false,
   emit: false,
   expression: false,

@@ -577,6 +577,11 @@ function renderStatement(
         cond: renderExpr(s.cond, rc),
         renderInner: (stmts) => stmts.map((st) => renderStatement(st, ctx, rc, isUnion)),
       });
+    case "append":
+      // Phase ⑦ refuses an `observe` member on this target.
+      throw new Error(
+        "internal: an `append` statement reached a frozen emitter; phase ⑦ refuses `observe` on this target",
+      );
     default: {
       // CR1-f (wave CR1, audit row P0-2b): the switch already listed all 12
       // `StmtIR` kinds, so `tsc` caught a new one only as "function lacks

@@ -550,6 +550,7 @@ export function validateEventSourcedDiscipline(
           // expression, and the two branch statements whose bodies `deepStmts`
           // already flattened into this list.
           case "call":
+          case "append":
           case "expression":
           case "if":
           case "let":
@@ -974,6 +975,7 @@ export function validateFunctionBlockBodies(ctx: BoundedContextIR, diags: LoomDi
         case "let":
         case "expression":
         case "return":
+        case "append":
         case "if":
         case "variant-match":
           break;
@@ -1323,6 +1325,8 @@ function droppedStmtReason(kind: StmtIR["kind"], label: "create" | "destroy"): s
     case "call":
     case "expression":
       return "the call never runs — its side effects never happen";
+    case "append":
+      return "the row is never appended";
     case "variant-match":
     case "if":
       return "the branch never runs";
