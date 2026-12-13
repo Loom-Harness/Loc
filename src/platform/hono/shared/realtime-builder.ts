@@ -42,12 +42,62 @@ export function buildRealtimeFile(
   if (types.length === 0) return null;
   const typeList = types.map((t) => JSON.stringify(t)).join(", ");
   const plan = realtimeRoomPlan(ctx, sys);
+  const redacted = realtimeRedactedFields(ctx, new Set(types));
   // A context with no tenant-owned aggregate keeps the v1 broadcast wire
   // byte-for-byte (fixture-gated) — rooms buy nothing when there is no
   // tenant key to scope by.
-  return plan.tenantScoped
+  const built = plan.tenantScoped
     ? buildRoomScopedRealtime(typeList, plan)
     : buildBroadcastRealtime(typeList);
+  return Object.keys(redacted).length === 0 ? built : withRedaction(built, redacted);
+}
+
+/** The carried event fields a browser connection never receives, per event
+ *  type: a `sensitive(...)` field or one with a `mask unless` read rule.  A
+ *  push has no caller to evaluate the mask for, so the field is omitted and
+ *  the ui refetches through the authorized read. */
+function realtimeRedactedFields(
+  ctx: EnrichedBoundedContextIR,
+  carried: ReadonlySet<string>,
+): Record<string, string[]> {
+  const out: Record<string, string[]> = {};
+  for (const ev of ctx.events) {
+    if (!carried.has(ev.name)) continue;
+    const names = ev.fields
+      .filter((f) => f.maskUnless !== undefined || (f.sensitivity?.length ?? 0) > 0)
+      .map((f) => f.name);
+    if (names.length > 0) out[ev.name] = names;
+  }
+  return out;
+}
+
+/** Route every SSE write through `realtimeWire`, which drops the redacted
+ *  fields.  Only a context with a redacted field takes this path, so every
+ *  other wire stays byte-identical. */
+function withRedaction(source: string, redacted: Record<string, string[]>): string {
+  const table = Object.entries(redacted)
+    .sort(([a], [b]) => a.localeCompare(b))
+    .map(([type, names]) => `  ${type}: ${JSON.stringify(names)},`)
+    .join("\n");
+  const helper = `/** Event fields a browser never receives (\`sensitive\` or \`mask unless\`):
+ *  a push has no caller to mask for, so the ui refetches through the read. */
+const REALTIME_REDACTED: Readonly<Record<string, readonly string[]>> = {
+${table}
+};
+
+function realtimeWire(event: { readonly type: string }): string {
+  const drop = REALTIME_REDACTED[event.type];
+  if (drop === undefined) return JSON.stringify(event);
+  const kept: Record<string, unknown> = { ...event };
+  for (const name of drop) delete kept[name];
+  return JSON.stringify(kept);
+}
+
+`;
+  return source
+    .replace("type Subscriber =", `${helper}type Subscriber =`)
+    .replace("data: JSON.stringify(event)", "data: realtimeWire(event)")
+    .replace("data: JSON.stringify(frame)", "data: realtimeWire(frame)");
 }
 
 /** v1 broadcast-to-all wire — kept byte-identical for untenanted contexts. */
