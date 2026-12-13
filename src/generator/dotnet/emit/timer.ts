@@ -22,6 +22,7 @@
 // `IDomainEventDispatcher` the sagas ride.  Emitted ONLY when the deployable owns
 // at least one timerSource; a timer-free deployable is byte-identical to before.
 
+import { FROZEN_SYSTEM_TABLES } from "../../../ir/plan/system-tables.js";
 import type { EventIR, FieldIR, TimerSourceIR } from "../../../ir/types/loom-ir.js";
 import { upperFirst } from "../../../util/naming.js";
 import { RUNTIME_TABLES } from "../../../util/runtime-tables.js";
@@ -167,7 +168,7 @@ function renderEveryService(
     { name: "error", valueExpr: "ex.Message" },
   ]);
   const everyMs = ts.cadence.kind === "every" ? ts.cadence.everyMs : 0;
-  const claimSql = JSON.stringify(timerClaimSql(ts.name, everyMs));
+  const claimSql = JSON.stringify(timerClaimSql(ts.name, everyMs, FROZEN_SYSTEM_TABLES));
   // The claim is one autocommitted statement on the persistence adapter's own
   // connection: the EF `AppDbContext.Database`, or the Dapper path's
   // `NpgsqlDataSource`.  Rows affected is 1 only for the poll that advanced the

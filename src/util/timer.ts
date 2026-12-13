@@ -1,4 +1,4 @@
-import { RUNTIME_TABLES } from "./runtime-tables.js";
+import type { SystemTables } from "../ir/plan/system-tables.js";
 
 /**
  * Timer cadence helpers (scheduling.md, M-T4.1) — shared by the lowering pass
@@ -120,12 +120,6 @@ export function cronEquivalentOf(everyMs: number): string | null {
   return null;
 }
 
-/** The single-fire ledger for `every:` timers: one row per timer holding the
- *  last period it fired in.  A companion table in the shared `MigrationsIR`
- *  (`timerClaimTableShape` in `system/migrations-builder.ts`), so every backend
- *  creates it from one shape. */
-export const TIMER_CLAIM_TABLE = RUNTIME_TABLES.timer;
-
 /** How often a replica polls the claim for an `every:` timer: twice per period.
  *  Any window of one period then holds at least one poll from every live
  *  replica, so no period is skipped while one replica runs, and the claim — not
@@ -152,13 +146,16 @@ export function timerPollMs(everyMs: number): number {
  *
  *  Name and period are compile-time constants inlined as literals, so every
  *  backend runs the same text with no driver-specific parameter binding.
- *  Contains no `"`, `\``, `$` or `#{`, so it embeds verbatim in a C#, Java,
- *  Python, Elixir or TypeScript string. */
-export function timerClaimSql(name: string, everyMs: number): string {
+ *  Contains no `\``, `$` or `#{`, so it embeds verbatim in a C#, Java,
+ *  Python, Elixir or TypeScript string; on a target whose system tables are
+ *  schema-qualified (`tables.ref`) the schema's `"` quotes need escaping.
+ *  `tables` names the `every:` claim table (`timerClaimTableShape` in
+ *  `system/migrations-builder.ts`). */
+export function timerClaimSql(name: string, everyMs: number, tables: SystemTables): string {
   const nameLit = `'${name.replace(/'/g, "''")}'`;
   const period = `floor(extract(epoch from clock_timestamp()) * 1000 / ${everyMs})::bigint`;
   return (
-    `INSERT INTO ${TIMER_CLAIM_TABLE} AS t (timer, last_period, fired_at) ` +
+    `INSERT INTO ${tables.ref("timer")} AS t (timer, last_period, fired_at) ` +
     `VALUES (${nameLit}, ${period}, clock_timestamp()) ` +
     "ON CONFLICT (timer) DO UPDATE SET last_period = EXCLUDED.last_period, fired_at = clock_timestamp() " +
     "WHERE t.last_period < EXCLUDED.last_period RETURNING t.last_period"

@@ -30,6 +30,7 @@
 
 import { barrel, obsModule } from "../../../generator/typescript/layout.js";
 import { DELIVERY_ENVELOPE as D } from "../../../ir/plan/delivery.js";
+import { realtimeFrameOmittedFields } from "../../../ir/plan/mask-points.js";
 import type { EnrichedBoundedContextIR, SystemIR } from "../../../ir/types/loom-ir.js";
 import { realtimeEventTypes } from "../../../ir/util/channels.js";
 import { type RealtimeRoomPlan, realtimeRoomPlan } from "../../../ir/util/realtime-rooms.js";
@@ -42,12 +43,43 @@ export function buildRealtimeFile(
   if (types.length === 0) return null;
   const typeList = types.map((t) => JSON.stringify(t)).join(", ");
   const plan = realtimeRoomPlan(ctx, sys);
+  const redacted = realtimeFrameOmittedFields(ctx, new Set(types));
   // A context with no tenant-owned aggregate keeps the v1 broadcast wire
   // byte-for-byte (fixture-gated) — rooms buy nothing when there is no
   // tenant key to scope by.
-  return plan.tenantScoped
+  const built = plan.tenantScoped
     ? buildRoomScopedRealtime(typeList, plan)
     : buildBroadcastRealtime(typeList);
+  return Object.keys(redacted).length === 0 ? built : withRedaction(built, redacted);
+}
+
+/** Route every SSE write through `realtimeWire`, which drops the redacted
+ *  fields.  Only a context with a redacted field takes this path, so every
+ *  other wire stays byte-identical. */
+function withRedaction(source: string, redacted: Record<string, string[]>): string {
+  const table = Object.entries(redacted)
+    .sort(([a], [b]) => a.localeCompare(b))
+    .map(([type, names]) => `  ${type}: ${JSON.stringify(names)},`)
+    .join("\n");
+  const helper = `/** Event fields a browser never receives (\`sensitive\` or \`mask unless\`):
+ *  a push has no caller to mask for, so the ui refetches through the read. */
+const REALTIME_REDACTED: Readonly<Record<string, readonly string[]>> = {
+${table}
+};
+
+function realtimeWire(event: { readonly type: string }): string {
+  const drop = REALTIME_REDACTED[event.type];
+  if (drop === undefined) return JSON.stringify(event);
+  const kept: Record<string, unknown> = { ...event };
+  for (const name of drop) delete kept[name];
+  return JSON.stringify(kept);
+}
+
+`;
+  return source
+    .replace("type Subscriber =", `${helper}type Subscriber =`)
+    .replace("data: JSON.stringify(event)", "data: realtimeWire(event)")
+    .replace("data: JSON.stringify(frame)", "data: realtimeWire(frame)");
 }
 
 /** v1 broadcast-to-all wire — kept byte-identical for untenanted contexts. */

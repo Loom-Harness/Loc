@@ -1,5 +1,6 @@
 import { DELIVERY_ENVELOPE } from "../../../ir/plan/delivery.js";
 import { inboxPurgeSql } from "../../../ir/plan/index.js";
+import { FROZEN_SYSTEM_TABLES } from "../../../ir/plan/system-tables.js";
 import type { EventIR, FieldIR, TypeIR, ValueObjectIR } from "../../../ir/types/loom-ir.js";
 import {
   OUTBOX_PENDING_PREDICATE,
@@ -2304,7 +2305,7 @@ export function renderJavaInboxPurgeService(configPkg: string): string {
     `    /** One purge pass; public so an operator task (or a test) can run it. */`,
     `    public int purge() {`,
     `        var cutoff = Instant.now().minusSeconds(RETENTION_DAYS * 86_400L);`,
-    `        return jdbc.update(${JSON.stringify(inboxPurgeSql("?"))}, Timestamp.from(cutoff));`,
+    `        return jdbc.update(${JSON.stringify(inboxPurgeSql("?", FROZEN_SYSTEM_TABLES))}, Timestamp.from(cutoff));`,
     `    }`,
     ``,
     `    @Override`,

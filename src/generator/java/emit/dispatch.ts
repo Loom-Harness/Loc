@@ -14,6 +14,7 @@ import {
   subscriptionHandler,
   workflowConsumerKey,
 } from "../../../ir/plan/index.js";
+import { FROZEN_SYSTEM_TABLES } from "../../../ir/plan/system-tables.js";
 import { sendPrincipal } from "../../../ir/plan/workflow-steps.js";
 import type {
   ChannelIR,
@@ -296,7 +297,7 @@ function projRepoField(proj: ProjectionIR): string {
 function javaClaimLines(consumerKey: string): string[] {
   return [
     `        var __eventId = OutboxDelivery.currentEventId();`,
-    `        if (__eventId != null && jdbc.update(${JSON.stringify(inboxClaimSql("?", "?", false))}, ${JSON.stringify(consumerKey)}, __eventId) == 0) return;`,
+    `        if (__eventId != null && jdbc.update(${JSON.stringify(inboxClaimSql("?", "?", false, FROZEN_SYSTEM_TABLES))}, ${JSON.stringify(consumerKey)}, __eventId) == 0) return;`,
   ];
 }
 

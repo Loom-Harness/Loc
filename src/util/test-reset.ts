@@ -1,3 +1,4 @@
+import type { SystemTables } from "../ir/plan/system-tables.js";
 import { RUNTIME_TABLES } from "./runtime-tables.js";
 import { RUNTIME_ENV, RUNTIME_HEADERS, RUNTIME_ROUTES } from "./runtime-wire-names.js";
 // ---------------------------------------------------------------------------
@@ -176,10 +177,18 @@ export const RESET_PRESERVED_TABLES = [
  * per table: `CASCADE` needs to see the whole set at once or a foreign key
  * makes the order significant, and `RESTART IDENTITY` puts sequences back so
  * a generated id is stable across runs.
+ *
+ * `own` is the resetting deployable's system tables: its timer claim, timer
+ * watermark and ledger are preserved beside every backend's, so a reset never
+ * clears the bookkeeping of a deployable sharing the database either.
  */
-export function resetTableDiscoverySql(): string {
+export function resetTableDiscoverySql(own: SystemTables): string {
   const schemas = RESET_PRESERVED_SCHEMAS.map((s) => `'${s}'`).join(", ");
-  const tables = RESET_PRESERVED_TABLES.map((t) => `'${t}'`).join(", ");
+  const preserved: string[] = [...RESET_PRESERVED_TABLES];
+  for (const t of [own.name.timerRuns, own.name.timer, own.name.migrations]) {
+    if (!preserved.includes(t)) preserved.push(t);
+  }
+  const tables = preserved.map((t) => `'${t}'`).join(", ");
   return (
     "select schemaname, tablename from pg_tables " +
     `where schemaname not in (${schemas}) and tablename not in (${tables})`

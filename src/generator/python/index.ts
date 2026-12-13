@@ -13,6 +13,7 @@ import {
   routedPolymorphicRead,
 } from "../../ir/plan/index.js";
 import { routeContext, routeHandler } from "../../ir/plan/route-handler.js";
+import { FROZEN_SYSTEM_TABLES } from "../../ir/plan/system-tables.js";
 import { testPrincipalShape } from "../../ir/plan/test-principal.js";
 import { STEP_PROBLEM_MEMBER } from "../../ir/plan/workflow-steps.js";
 import { pagedReturn } from "../../ir/stdlib/generics.js";
@@ -1928,7 +1929,7 @@ function renderMain(
     `        if not hmac.compare_digest(${headerParamName(RUNTIME_HEADERS.testResetToken)}.encode(), _TEST_RESET_TOKEN.encode()):`,
     '            raise HTTPException(status_code=403, detail="missing or wrong reset token")',
     "        async with engine.begin() as conn:",
-    `            found = (await conn.execute(text(${JSON.stringify(resetTableDiscoverySql())}))).all()`,
+    `            found = (await conn.execute(text(${JSON.stringify(resetTableDiscoverySql(FROZEN_SYSTEM_TABLES))}))).all()`,
     '            targets = [f\'"{r[0]}"."{r[1]}"\' for r in found]',
     "            if targets:",
     "                # One statement for the whole set: CASCADE must see every",

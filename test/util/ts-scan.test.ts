@@ -1,0 +1,30 @@
+import { describe, expect, it } from "vitest";
+import { blankTsLiterals } from "../../src/util/ts-scan.js";
+
+describe("blankTsLiterals", () => {
+  it("an apostrophe in a comment does not swallow the code after it", () => {
+    const src = "/** before the relay's purge */\nconst id = randomUUID();\nconst s = 'x';";
+    const out = blankTsLiterals(src);
+    expect(out).toContain("randomUUID()");
+    expect(out).not.toContain("relay");
+    expect(out).toContain("''");
+  });
+
+  it("an unbalanced quote ends at its line", () => {
+    expect(blankTsLiterals("a don't\nrandomUUID()")).toContain("randomUUID()");
+  });
+
+  it("a quote inside a regex or template does not pair across lines", () => {
+    const src = "const r = /['\"]/g;\nconst t = `it's ${x}`;\nuse(Decimal);";
+    const out = blankTsLiterals(src);
+    expect(out).toContain("use(Decimal)");
+    expect(out).not.toContain("it's");
+  });
+
+  it("blanks string contents but keeps the delimiters and line count", () => {
+    const out = blankTsLiterals('f("Name", `a\nb`)\n// c\ng()');
+    expect(out).toContain('f("", ');
+    expect(out).not.toContain("Name");
+    expect(out.split("\n").length).toBe(4);
+  });
+});
