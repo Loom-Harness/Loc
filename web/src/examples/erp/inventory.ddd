@@ -7,7 +7,7 @@
 // bodies (`Quantity { … }`).  Root-level VOs in the same document are
 // constructible from any context here — see findValueObjectByName /
 // checkBuilderCallType.  (It references the imported UnitOfMeasure enum.)
-valueobject Quantity {
+valueObject Quantity {
   value: decimal
   unit: UnitOfMeasure
   invariant quantityCannotBeNegative: value >= 0

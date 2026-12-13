@@ -732,7 +732,7 @@ describe("page metamodel — grammar smoke tests", () => {
               state: Status
               total: int
             }
-            valueobject Snapshot { state: Status }
+            valueObject Snapshot { state: Status }
             event Changed { state: Status }
             repository Orders for Order { }
           }

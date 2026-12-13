@@ -16,7 +16,7 @@ context Staffing {
 
   // Wire rules (`length`) → a `<Vo>RequestValidator` is emitted, which is
   // what forces `<Agg>RequestValidators.cs` into existence.
-  valueobject PersonName {
+  valueObject PersonName {
     first: string
     last: string
     invariant first.length >= 1

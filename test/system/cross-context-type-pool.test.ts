@@ -40,7 +40,7 @@ const SRC = `
 system VoXCtx {
   subdomain S1 {
     context Owner {
-      published valueobject Code { value: string }
+      published valueObject Code { value: string }
       published enum Grade { A, B }
       aggregate Home with crudish { spot: Code  g: Grade }
       repository RH for Home { }

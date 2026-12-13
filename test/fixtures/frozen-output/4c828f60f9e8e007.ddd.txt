@@ -2,7 +2,7 @@
 system S {
   subdomain Core {
     context Core {
-      valueobject Tag { name: string weight: int }
+      valueObject Tag { name: string weight: int }
       aggregate Order with crudish {
         name: string
         cap: int

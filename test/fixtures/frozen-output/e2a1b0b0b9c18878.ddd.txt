@@ -2,7 +2,7 @@
 system Shop {
   subdomain S {
     context Sales {
-      valueobject Cost {
+      valueObject Cost {
         amount: decimal
         currency: string
       }

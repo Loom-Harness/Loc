@@ -57,7 +57,7 @@ describe("multi-file project loader", () => {
         }
       `,
       "shared/money.ddd": `
-        valueobject Cost {
+        valueObject Cost {
           amount: decimal
           currency: string
         }
@@ -140,7 +140,7 @@ describe("multi-file project loader", () => {
         }
       `,
       "shared.ddd": `
-        valueobject Cost {
+        valueObject Cost {
           amount: decimal
           currency: string
         }
@@ -227,7 +227,7 @@ describe("multi-file project loader", () => {
         context B { }
       `,
       "shared.ddd": `
-        valueobject Shared {
+        valueObject Shared {
           v: int
         }
       `,

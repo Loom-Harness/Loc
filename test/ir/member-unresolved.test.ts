@@ -16,7 +16,7 @@ const wrap = (ops: string): string => `
 system Tasks {
   subdomain P {
     context T {
-      valueobject Addr { street: string }
+      valueObject Addr { street: string }
       aggregate Task with crudish {
         title: string
         addr: Addr

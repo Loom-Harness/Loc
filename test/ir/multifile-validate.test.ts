@@ -46,8 +46,8 @@ describe("workspace-uniqueness validation (multi-file)", () => {
         import "./b.ddd"
         context Z { }
       `,
-      "a.ddd": `valueobject Cost { amount: decimal }`,
-      "b.ddd": `valueobject Cost { amount: decimal }`,
+      "a.ddd": `valueObject Cost { amount: decimal }`,
+      "b.ddd": `valueObject Cost { amount: decimal }`,
     });
     const diags = await validateProject(path.join(tmp, "main.ddd"));
     const errors = diags.filter((d) => d.severity === "error");
@@ -117,10 +117,10 @@ describe("workspace-uniqueness validation (multi-file)", () => {
         import "./shared.ddd"
         import "./sales.ddd"
       `,
-      "shared.ddd": `valueobject Cost { amount: decimal }`,
+      "shared.ddd": `valueObject Cost { amount: decimal }`,
       "sales.ddd": `
         context Sales {
-          valueobject Cost { amount: decimal, currency: string }
+          valueObject Cost { amount: decimal, currency: string }
         }
       `,
     });
@@ -147,7 +147,7 @@ describe("workspace-uniqueness validation (multi-file)", () => {
         }
       `,
       "shared.ddd": `
-        valueobject Cost { amount: decimal, currency: string }
+        valueObject Cost { amount: decimal, currency: string }
         enum CurrencyCode { USD, EUR }
       `,
       "sales.ddd": `

@@ -443,7 +443,7 @@ function csDeclaredTypeName(t: TypeIR): string | null {
  *  names them in TYPE position — a declaration (`public Amount Price`), a
  *  parameter, or `new Amount(…)` / `new Filed(…)`, where `new` binds a type
  *  and member lookup never runs — so a member called `Amount` beside
- *  `valueobject Amount` compiles.  Refusing it was an over-fire that took the
+ *  `valueObject Amount` compiles.  Refusing it was an over-fire that took the
  *  most canonical DDD shape (`amount: decimal` beside a `Amount` value object)
  *  off .NET alone; `dotnet build /warnaserror` of that shape — plus a method
  *  `amount()` and an operation named after its own emitted event — is clean,

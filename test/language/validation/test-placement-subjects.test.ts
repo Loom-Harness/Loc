@@ -12,7 +12,7 @@ import { parseString } from "../../_helpers/parse.js";
 const build = (p: { voBody?: string; svcBody?: string; ctx?: string; root?: string }): string => `
   system S {
     subdomain M { context C {
-      valueobject Cost { amount: decimal  currency: string  invariant amount >= 0.0  ${p.voBody ?? ""} }
+      valueObject Cost { amount: decimal  currency: string  invariant amount >= 0.0  ${p.voBody ?? ""} }
       aggregate Order { code: string }
       domainService Pricing {
         operation withTax(base: decimal): decimal { return base * 1.1 }

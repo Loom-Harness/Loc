@@ -36,7 +36,7 @@ system Shop {
 
   subdomain Sales {
     context Orders {
-      valueobject Address {
+      valueObject Address {
         street: string${sep}
         city: string${sep}
         invariant street != ""
@@ -91,7 +91,7 @@ describe("G4 — comma separators between block members", () => {
 system S {
   user { id: string, role: string, }
   subdomain D { context C {
-    valueobject Money2 { amount: int, currency: string, }
+    valueObject Money2 { amount: int, currency: string, }
     aggregate Thing {
       name: string,
       entity Part { code: string, },

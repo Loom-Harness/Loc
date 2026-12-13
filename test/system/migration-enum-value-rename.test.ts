@@ -28,7 +28,7 @@ import { platformSource } from "../fixtures/corpus/backends.js";
 const SYS = (enumDecl: string, extra = "") => `system M {
   subdomain S { context C {
     ${enumDecl}
-    valueobject Spot { label: string  status: Status? }
+    valueObject Spot { label: string  status: Status? }
     aggregate Order with crudish {
       title: string
       status: Status

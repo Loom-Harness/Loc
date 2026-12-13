@@ -11,7 +11,7 @@ import { generateSystemFiles } from "../../_helpers/generate.js";
 const system = (p: { voTest?: string; svcTest?: string; ctx?: string }): string => `
 system Shop {
   subdomain Sales { context Orders {
-    valueobject Cost { amount: decimal  currency: string  invariant amount >= 0.0  ${p.voTest ?? ""} }
+    valueObject Cost { amount: decimal  currency: string  invariant amount >= 0.0  ${p.voTest ?? ""} }
     aggregate Order { code: string  total: Cost }
     domainService Pricing {
       operation withTax(base: decimal): decimal { return base * 1.1 }

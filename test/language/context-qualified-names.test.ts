@@ -16,7 +16,7 @@ system S {
     context Customers {
       aggregate Customer with crudish { name: string  tier: Tier }
       published enum Tier { Gold, Silver }
-      published valueobject Addr { city: string }
+      published valueObject Addr { city: string }
       published event CustomerJoined { customer: Customer id }
       repository Customers for Customer
     }
@@ -127,7 +127,7 @@ describe("loom.foreign-name-unqualified", () => {
     expect(await codes(QUALIFIED)).toEqual([]);
     const kernel = QUALIFIED.replace(
       "system S {",
-      "valueobject Kernel { v: int }\nsystem S {",
+      "valueObject Kernel { v: int }\nsystem S {",
     ).replace("total: int\n      }", "total: int\n        k: Kernel\n      }");
     expect(await codes(kernel)).toEqual([]);
   });

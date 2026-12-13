@@ -73,7 +73,7 @@ describe("loom.dunder-field-name", () => {
       system(
         "",
         "elixir",
-        `valueobject Box { __meta__: string }
+        `valueObject Box { __meta__: string }
       event Moved { __struct__: string }
       command Go { __meta__: string }`,
       ),

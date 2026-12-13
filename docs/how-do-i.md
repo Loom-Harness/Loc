@@ -9,7 +9,7 @@ toolchain does today.
 | I need to… | Use | Read |
 | --- | --- | --- |
 | Keep a rule true for one record | An `invariant` on the aggregate, checked after every operation | [`language.md`](language.md) |
-| Validate a value wherever it appears | A `valueobject` with its own `invariant` | [`language.md`](language.md) |
+| Validate a value wherever it appears | A `valueObject` with its own `invariant` | [`language.md`](language.md) |
 | Refuse an action in the wrong state | A `when` gate on the operation; a `precondition` for a check that reads the arguments | [`language.md`](language.md) |
 | Forbid two rows with the same key | `unique (a, b)` on the aggregate | [`language.md`](language.md) |
 | Keep a rule true across rows that share a key, such as no two bookings of one room on one day | Make the key an aggregate and hold the entries as its parts, so the rule is an `invariant` inside one aggregate; or check and write in a `transactional(serializable)` workflow | [`capabilities.md`](capabilities.md), [`workflow.md`](workflow.md) |

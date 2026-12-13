@@ -44,7 +44,7 @@ system Freight {
     context Shipping {
       aggregate Location with crudish { code: string  derived display: string = code }
       aggregate Voyage with crudish { ref: string  derived display: string = ref }
-      valueobject Leg { voyage: Voyage id  loadLocation: Location id  loadTime: datetime }
+      valueObject Leg { voyage: Voyage id  loadLocation: Location id  loadTime: datetime }
       aggregate Cargo with crudish { tracking: string  legs: Leg[] }
     }
   }

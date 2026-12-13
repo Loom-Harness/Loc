@@ -18,7 +18,7 @@ const SRC = `
   system P {
     subdomain S {
       context C {
-        valueobject Price {
+        valueObject Price {
           amount: decimal
           invariant amount >= 0
           test "negative price is rejected" verifies TC-1 {

@@ -135,7 +135,7 @@ function unknownTypeMessage(name: string, container: AstNode): string {
   const hint = hints.map((h) => `'${h}'`).join(" or ");
   return (
     `Unknown type '${name}'.${hint ? ` Did you mean ${hint}?` : ""}  Field types are: ` +
-    `${primitives.join(", ")} — or an enum / valueobject declared in scope; a reference ` +
+    `${primitives.join(", ")} — or an enum / valueObject declared in scope; a reference ` +
     `to another aggregate is spelled '<Aggregate> id'.`
   );
 }

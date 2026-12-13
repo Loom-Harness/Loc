@@ -2,7 +2,7 @@ system Fixture {
   subdomain Fixture {
 
   context Carts {
-    valueobject Cost { amount: int currency: string }
+    valueObject Cost { amount: int currency: string }
     aggregate Cart shape: document with crudish {
       customer: string
       contains boxes: Box[]

@@ -23,13 +23,13 @@ import { generateSystemFiles } from "../_helpers/generate.js";
 import { platformSource } from "../fixtures/corpus/backends.js";
 
 const SRC = (platform: string) => `
-valueobject UnLocode {
+valueObject UnLocode {
   value: string
 }
 system Kernel {
   subdomain Freight {
     context Routing {
-      valueobject Outer {
+      valueObject Outer {
         origin: UnLocode
       }
       aggregate Shipment with crudish {

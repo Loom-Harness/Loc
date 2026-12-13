@@ -130,7 +130,7 @@ export const messages = {
     `\`any\`: the whole point of the generated props interface / extern signature is that a ` +
     `domain change breaks a stale hand-written implementation, and one untyped prop voids that ` +
     `contract silently. \`money\` (a decimal string re-parsed to a Decimal), \`File\` (a fixed ` +
-    `FileRef object) and a \`valueobject\` all have wire shapes and are portable work, not ` +
+    `FileRef object) and a \`valueObject\` all have wire shapes and are portable work, not ` +
     `impossibilities — until then, pass the value as one of the spellable types ` +
     `(string / int / long / decimal / bool / datetime / guid / json, an enum, an \`X id\`, an ` +
     `aggregate, or an array / optional of those).`,

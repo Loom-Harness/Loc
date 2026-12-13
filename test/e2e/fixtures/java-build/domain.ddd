@@ -2,7 +2,7 @@ system Shop {
   subdomain Sales {
     context Orders {
       enum Status { pending, confirmed, shipped }
-      valueobject Address {
+      valueObject Address {
         city: string
         zip: string
         invariant zip.length > 0

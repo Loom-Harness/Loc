@@ -2,7 +2,7 @@
 system S {
   subdomain D {
     context B {
-      valueobject Addr { city: string  zip: string? }
+      valueObject Addr { city: string  zip: string? }
       event Opened { booking: Booking id, origin: Addr, alt: Addr?, stops: Addr[] }
       aggregate Booking persistedAs: eventLog {
         origin: Addr

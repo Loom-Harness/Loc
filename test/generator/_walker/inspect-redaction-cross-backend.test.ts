@@ -47,7 +47,7 @@ const REDACTION_SOURCE = `
   system Bank {
     subdomain M { sensitivity { pii }
       context People {
-        valueobject ContactInfo {
+        valueObject ContactInfo {
           email: string
           phone: string sensitive(pii)
         }

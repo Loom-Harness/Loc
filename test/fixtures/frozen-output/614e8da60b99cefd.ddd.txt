@@ -2,7 +2,7 @@
 system Carting {
   subdomain Sales {
     context Carts {
-      valueobject Cost { amount: int  currency: string }
+      valueObject Cost { amount: int  currency: string }
       error AlreadyClosed { message: string }
       aggregate Cart shape: document with crudish {
         subtotal: Cost

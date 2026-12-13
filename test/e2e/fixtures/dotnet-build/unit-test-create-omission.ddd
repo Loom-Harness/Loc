@@ -31,7 +31,7 @@ system UnitTestOmission {
 
       enum Severity { Low, Normal, High }
 
-      valueobject Window {
+      valueObject Window {
         hours: int
         invariant hours > 0
 

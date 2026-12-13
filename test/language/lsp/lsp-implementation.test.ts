@@ -20,13 +20,13 @@ import { generateSystemFilesFromProject } from "../../_helpers/generate.js";
 
 // Small fixture (copied from test/cli/generate-sourcemap.test.ts): single
 // node deployable, `Order.confirm()` with 2 statements. A `Cost`
-// valueobject is added so there's a construct-free node to click on for
+// valueObject is added so there's a construct-free node to click on for
 // the negative case below.
 const SOURCE = `
 system SmokeMap {
   subdomain Sales {
     context Orders {
-      valueobject Cost {
+      valueObject Cost {
         amount: int
         currency: string
       }

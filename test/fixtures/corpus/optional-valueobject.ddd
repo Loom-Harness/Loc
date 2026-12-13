@@ -42,7 +42,7 @@
 system OptionalValueObject {
   subdomain People {
     context Directory {
-      valueobject Addr {
+      valueObject Addr {
         line1: string
         line2: string?
         city: string

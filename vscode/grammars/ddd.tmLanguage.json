@@ -73,7 +73,7 @@
     },
     "declaration-keywords": {
       "name": "keyword.declaration.ddd",
-      "match": "\\b(system|subdomain|module|context|aggregate|entity|valueobject|enum|event|repository|workflow|deployable|ui|api|storage|resource|theme|user|auth|permission|requirement|solution|testCase|criterion|channel|channelSource|component|page|menu|layout|state|payload|command|query|response|error|seed|foundation|document|operation|function)\\b"
+      "match": "\\b(system|subdomain|module|context|aggregate|entity|valueObject|valueobject|enum|event|repository|workflow|deployable|ui|api|storage|resource|theme|user|auth|permission|requirement|solution|testCase|criterion|channel|channelSource|component|page|menu|layout|state|payload|command|query|response|error|seed|foundation|document|operation|function)\\b"
     },
     "member-keywords": {
       "name": "keyword.other.member.ddd",

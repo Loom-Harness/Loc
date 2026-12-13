@@ -81,7 +81,7 @@ export interface Env {
    *
    *  A page body is written in the WALKER STDLIB's vocabulary, and ~55 of those
    *  primitive names are ordinary identifiers — `Money`, `Text`, `Badge`,
-   *  `Image`.  A domain `valueobject Money { … }` therefore COLLIDES with the
+   *  `Image`.  A domain `valueObject Money { … }` therefore COLLIDES with the
    *  `Money` formatter primitive, and `lowerBuilderCall` resolving the name
    *  against the value-object index first turned `Money { 10 }` in a page into
    *  a value-object construction: the walker never saw the primitive, and every

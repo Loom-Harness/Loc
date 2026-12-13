@@ -106,8 +106,8 @@ const FIXTURE_DDD = `system VoRoundTrip {
   subdomain Sales {
     context Sales {
       enum Grade { Gold, Silver }
-      valueobject Cost { amount: int  currency: string }
-      valueobject Tag {
+      valueObject Cost { amount: int  currency: string }
+      valueObject Tag {
         label: string
         grade: Grade
         weight: decimal

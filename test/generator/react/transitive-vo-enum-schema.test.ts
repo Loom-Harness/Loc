@@ -29,7 +29,7 @@ import { parseString } from "../../_helpers/parse.js";
 const SRC = `
   enum Country { US, GB, DE }
 
-  valueobject Address {
+  valueObject Address {
     line1: string
     city: string
     country: Country

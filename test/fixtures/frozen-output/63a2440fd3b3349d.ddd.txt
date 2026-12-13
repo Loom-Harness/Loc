@@ -2,7 +2,7 @@
   system P {
     subdomain S {
       context C {
-        valueobject Span { begin: string  end: string }
+        valueObject Span { begin: string  end: string }
         aggregate Circle shape: document, with crudish {
           member: string
           val: string

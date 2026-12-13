@@ -8990,8 +8990,22 @@ export const DddGrammar = (): Grammar => loadedDddGrammar ?? (loadedDddGrammar =
             "cardinality": "?"
           },
           {
-            "$type": "Keyword",
-            "value": "valueobject"
+            "$type": "Alternatives",
+            "elements": [
+              {
+                "$type": "Assignment",
+                "feature": "legacySpelling",
+                "operator": "?=",
+                "terminal": {
+                  "$type": "Keyword",
+                  "value": "valueobject"
+                }
+              },
+              {
+                "$type": "Keyword",
+                "value": "valueObject"
+              }
+            ]
           },
           {
             "$type": "Assignment",
@@ -17208,6 +17222,10 @@ export const DddGrammar = (): Grammar => loadedDddGrammar ?? (loadedDddGrammar =
           {
             "$type": "Keyword",
             "value": "valueobject"
+          },
+          {
+            "$type": "Keyword",
+            "value": "valueObject"
           },
           {
             "$type": "Keyword",

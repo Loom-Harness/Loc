@@ -112,7 +112,7 @@ describe("loom.rule-name-duplicate", () => {
 system S {
   subdomain Sales {
     context Cat {
-      valueobject Sku { code: string  invariant ok: code.length > 0 }
+      valueObject Sku { code: string  invariant ok: code.length > 0 }
       aggregate Product { qty: int  invariant ok: qty >= 0 }
       repository Products for Product { }
     }

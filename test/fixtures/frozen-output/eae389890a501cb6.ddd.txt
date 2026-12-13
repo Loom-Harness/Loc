@@ -2,7 +2,7 @@
       system Demo {
         subdomain M {
           context C {
-            valueobject Cost { amount: decimal currency: string }
+            valueObject Cost { amount: decimal currency: string }
             aggregate Product with crudish {
               sku: string
               price: Cost?

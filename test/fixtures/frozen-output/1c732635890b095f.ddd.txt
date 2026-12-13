@@ -7,7 +7,7 @@
 system TphLines {
   subdomain Registry {
     context Parties {
-      valueobject Line { sku: string  qty: int }
+      valueObject Line { sku: string  qty: int }
       abstract aggregate Party inheritanceUsing: sharedTable { name: string }
       aggregate Customer extends Party with crudish { lines: Line[] }
       aggregate Sponsor extends Party { rating: int }

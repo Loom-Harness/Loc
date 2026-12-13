@@ -4,7 +4,7 @@
 
 enum Country { US, GB, DE, FR, PL, JP }
 
-valueobject Address {
+valueObject Address {
   line1: string
   line2: string?
   city: string check cityIsRequired: city.trim().length > 0
@@ -16,7 +16,7 @@ valueobject Address {
   derived display: string = line1 + ", " + city + " " + postalCode
 }
 
-valueobject GeoPoint {
+valueObject GeoPoint {
   lat: decimal
   lng: decimal
   invariant latitudeCannotBeBelowMinusNinety: lat >= -90

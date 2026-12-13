@@ -34,7 +34,7 @@ system P {
   subdomain D {
     context Orders {
       enum Priority { low  high }
-      valueobject Cost { amount: decimal  currency: string }
+      valueObject Cost { amount: decimal  currency: string }
 ${agg}
       repository Orders for Order
     }
@@ -56,7 +56,7 @@ system P {
   subdomain D {
     context Orders {
       enum Priority { low  high }
-      valueobject Cost { amount: decimal  currency: string }
+      valueObject Cost { amount: decimal  currency: string }
 ${agg}
       repository Orders for Order
       policy { read Order requires true }

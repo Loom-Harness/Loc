@@ -8,7 +8,7 @@ const FIXTURE = `system AcmeSeed {
   subdomain Shop {
     context Catalog {
       enum Tier { Free, Pro }
-      valueobject Cost { amount: decimal currency: string }
+      valueObject Cost { amount: decimal currency: string }
       aggregate Product with crudish {
         sku: string
         price: Cost

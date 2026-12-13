@@ -238,7 +238,7 @@ describe("loom.resource-op-outside-workflow — the gate", () => {
       await codes(`
         aggregate Order with crudish { name: string }
         repository Orders for Order { }
-        valueobject Label {
+        valueObject Label {
           text: string
           test "vo test" { salesFiles.put("t", "x") }
         }

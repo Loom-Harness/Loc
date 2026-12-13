@@ -3,7 +3,7 @@
 // `renderTsType` maps an `id` type to `Ids.<Agg>Id`, a namespace that lives in
 // `domain/ids.ts`.  The value-object emitter derived its import header from the
 // VO's FIELDS and nothing else, and had no `Ids` arm at all — so
-// `valueobject Berth { ship: Ship id }` emitted `domain/value-objects.ts` with
+// `valueObject Berth { ship: Ship id }` emitted `domain/value-objects.ts` with
 // ZERO import statements and `readonly ship: Ids.ShipId` inside it:
 // `TS2503: Cannot find namespace 'Ids'`, twice (freight audit D3 / M-T6.64).
 //
@@ -36,13 +36,13 @@ function fileEndingWith(files: Map<string, string>, suffix: string): string {
 
 /** A one-context system whose sole value object names an id in exactly ONE
  *  rendered type position, so each position is proven to drive the import on
- *  its own.  `body` is spliced into `valueobject Berth { … }`. */
+ *  its own.  `body` is spliced into `valueObject Berth { … }`. */
 function systemWith(body: string): string {
   return `system Ports {
   subdomain Harbour {
     context Docking {
       aggregate Ship { name: string }
-      valueobject Berth {
+      valueObject Berth {
         ${body}
       }
       aggregate Dock with crudish { name: string  berth: Berth }
@@ -112,7 +112,7 @@ describe("a value object holding a cross-aggregate reference imports its id type
       await generateSystemFiles(`system Fees {
   subdomain Billing {
     context Billing {
-      valueobject Fee {
+      valueObject Fee {
         rate: int
         invariant money(rate) > money("5.00")
       }

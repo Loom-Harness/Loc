@@ -24,7 +24,7 @@ const SRC = `
   context Shop {
     event OrderPlaced { sku: string  qty: int }
     event OrderCancelled { reason: string }
-    valueobject Cost { amount: decimal  currency: string }
+    valueObject Cost { amount: decimal  currency: string }
 
     payload OrderEvent = OrderPlaced | OrderCancelled
     payload Scored = int | Cost

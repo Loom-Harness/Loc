@@ -135,7 +135,7 @@ describe.skipIf(!PY)("python: every keyword Loom accepts as a name, in every mem
       system KwTable {
         subdomain S {
           context C {
-            valueobject V { ${accepted.map((k) => `${k}: int`).join("\n")} }
+            valueObject V { ${accepted.map((k) => `${k}: int`).join("\n")} }
             aggregate A with crudish {
               ${accepted.map((k) => `${k}: int`).join("\n")}
               v: V
@@ -349,7 +349,7 @@ const TS_RESERVED_SRC = `
   system TsReserved {
     subdomain Core {
       context Things {
-        valueobject Span {
+        valueObject Span {
           yield: int
           label: string
           function within(new: int, default: int): bool = new <= yield && default >= 0

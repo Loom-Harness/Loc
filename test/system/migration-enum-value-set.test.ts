@@ -112,7 +112,7 @@ describe("an enum's value set reaches the schema", () => {
     const sql = await initialSql(`system M {
       subdomain S { context C {
         enum Country { nl, be }
-        valueobject Address { line1: string  country: Country }
+        valueObject Address { line1: string  country: Country }
         aggregate Appt { label: string  shipTo: Address  derived display: string = label }
         repository Appts for Appt { }
       } }

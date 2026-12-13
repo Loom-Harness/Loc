@@ -25,7 +25,7 @@ system S {
   subdomain D {
     context C {
       enum Status { Draft, Live }
-      valueobject Address { street: string  zip: string? }
+      valueObject Address { street: string  zip: string? }
       aggregate Other with crudish { name: string }
       aggregate Thing with crudish {
         title: string

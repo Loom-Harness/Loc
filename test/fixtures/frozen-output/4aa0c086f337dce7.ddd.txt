@@ -13,7 +13,7 @@
 system DecimalCallReductions {
   subdomain Matching {
     context Matching {
-      valueobject Attribute {
+      valueObject Attribute {
         name: string
         weight: decimal
       }

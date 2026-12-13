@@ -139,7 +139,7 @@ describe("loom.unique-tpc-not-hierarchy-wide", () => {
     const src = system("node")
       .replace("email: string\n", "email: string\n        addr: Addr\n")
       .replace("unique (email)", "unique (addr)")
-      .replace("context Parties {", "context Parties {\n      valueobject Addr { street: string }");
+      .replace("context Parties {", "context Parties {\n      valueObject Addr { street: string }");
     expect((await codes(src)).filter((c) => c === "loom.unique-valueobject-field")).toHaveLength(1);
   });
 });

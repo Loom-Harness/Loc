@@ -296,7 +296,7 @@ system Census {
   subdomain S {
     context C with scaffoldPaged(of: OrdersByCustomer), scaffoldPaged(of: OrdersByCustomers) {
       error OrderMissing { missingRef: string }
-      valueobject Addr { city: string  function caption(): string { return city } }
+      valueObject Addr { city: string  function caption(): string { return city } }
       aggregate Order with crudish {
         customerId: string
         operation reserve(): Order or OrderMissing {

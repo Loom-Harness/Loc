@@ -43,7 +43,7 @@ system S {
 const ops = (body: string): string =>
   sys(
     "",
-    `    valueobject Tag { label: string }
+    `    valueObject Tag { label: string }
     event Bumped { by: int  note: string }
     aggregate Order with crudish {
       total: int

@@ -55,7 +55,7 @@ describe("an unknown type reports as a type, not as a dangling reference", () =>
   it("suggests a DECLARED type too, not only a primitive", async () => {
     // The hint searches the user's own declarations, which is where most
     // mistyped type names actually point.
-    const e = await errorsFor("Costy", "valueobject Cost { amount: decimal }");
+    const e = await errorsFor("Costy", "valueObject Cost { amount: decimal }");
     expect(e).toContain("Did you mean 'Cost'?");
   });
 

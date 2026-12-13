@@ -6,7 +6,7 @@ const SRC = `
   system S { subdomain M {
     context Catalog {
       enum Status { Draft, Active }
-      valueobject Cost { amount: decimal  currency: string }
+      valueObject Cost { amount: decimal  currency: string }
       aggregate Product {
         sku: string
         price: Cost

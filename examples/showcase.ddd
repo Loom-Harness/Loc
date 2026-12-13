@@ -111,7 +111,7 @@ system DevPlatform {
 
             enum Visibility { Private, Internal, Public }
 
-            valueobject Slug {
+            valueObject Slug {
                 value: string
                 invariant slugIsRequired: value.length > 0
                 invariant slugMustBeLowercaseLettersDigitsOrDashes: value.matches("^[a-z][a-z0-9-]*$")
@@ -377,7 +377,7 @@ system DevPlatform {
 
             enum BuildState { Queued, Running, Passed, Failed }
 
-            valueobject Duration {
+            valueObject Duration {
                 seconds: int
                 invariant durationCannotBeNegative: seconds >= 0
             }

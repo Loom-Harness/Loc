@@ -39,7 +39,7 @@ const system = (platform: string): string => `
 system S {
   subdomain D {
     context Shop {
-      valueobject Range {
+      valueObject Range {
         low: int
         high: int
         invariant low <= high + 0

@@ -45,7 +45,7 @@ const wrap = (members: string) => `
 system Demo {
   subdomain S {
     context Shop {
-      valueobject Gadget { label: string }
+      valueObject Gadget { label: string }
       aggregate Item with crudish { name: string }
       aggregate Note { text: string }
       aggregate Ledger {

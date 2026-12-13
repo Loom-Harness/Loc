@@ -3,7 +3,7 @@ system Shop {
   api ShopApi from Sales
   subdomain Sales {
     context Ordering {
-      valueobject LineItem { sku: string  qty: int }
+      valueObject LineItem { sku: string  qty: int }
       aggregate Order with crudish {
         reference: string
         items: LineItem[]

@@ -189,7 +189,7 @@ describe("DefinitionProvider — member access", () => {
     await expectDef({
       text: `
         context Sales {
-          valueobject Cost {
+          valueObject Cost {
             <|amount|>: decimal
             currency: string
           }
