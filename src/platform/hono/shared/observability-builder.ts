@@ -34,7 +34,7 @@
 // ---------------------------------------------------------------------------
 
 import { kitFile } from "../../../generator/_kit/kit.js";
-import { obsFile, obsModule } from "../../../generator/typescript/layout.js";
+import { obsFile } from "../../../generator/typescript/layout.js";
 
 export function emitObservabilityFiles(out: Map<string, string>, serviceName: string): void {
   // The model-independent runtime ships as kit source (`kit/node/platform/obs`);
