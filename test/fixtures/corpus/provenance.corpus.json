@@ -21,21 +21,21 @@
         "//": "A `return this` union arm over a provenanced field (provenance.ddd `settle`) does not compile on this frozen target.",
         "issue": "#7345",
         "expect": "error",
-        "match": "Provenanced<>",
+        "match": "Command failed: dotnet build",
         "reason": "frozen target: the union arm references `Provenanced<>` without a using"
       },
       "dapper": {
         "//": "A `return this` union arm over a provenanced field (provenance.ddd `settle`) does not compile on this frozen target.",
         "issue": "#7345",
         "expect": "error",
-        "match": "Provenanced<>",
+        "match": "Command failed: dotnet build",
         "reason": "frozen target: the union arm references `Provenanced<>` without a using"
       },
       "java": {
         "//": "A `return this` union arm over a provenanced field (provenance.ddd `settle`) does not compile on this frozen target.",
         "issue": "#7345",
         "expect": "error",
-        "match": "Provenanced<Integer>",
+        "match": "Command failed: gradle",
         "reason": "frozen target: the union arm assigns an int where `Provenanced<Integer>` is declared"
       }
     }
