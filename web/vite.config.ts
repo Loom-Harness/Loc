@@ -30,6 +30,8 @@ const browserPackLoader = fileURLToPath(
   new URL("./src/build/loader-vfs.ts", import.meta.url),
 );
 
+const browserKitLoader = fileURLToPath(new URL("./src/build/kit-bundled.ts", import.meta.url));
+
 // Vite plugin that swaps `_packs/loader-fs.js` (Node fs-bound)
 // for the VFS-backed browser loader.  We use a custom resolver
 // instead of `resolve.alias` because Rollup's alias plugin applies
@@ -41,6 +43,9 @@ const loomLoaderShim = (): Plugin => ({
   resolveId(source) {
     if (source.endsWith("/_packs/loader-fs.js")) {
       return browserPackLoader;
+    }
+    if (source.endsWith("/_kit/loader-fs.js")) {
+      return browserKitLoader;
     }
     return null;
   },
