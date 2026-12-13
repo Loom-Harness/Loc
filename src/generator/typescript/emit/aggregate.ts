@@ -46,9 +46,11 @@ import { HOOK_CONTRACT_NOTE } from "../../_hatch-note.js";
 import { domainFloorCode, domainFloorPointer } from "../../_i18n/domain-floor.js";
 import { floorRuleText } from "../../_i18n/rule-text.js";
 import { tsImportSlot } from "../../_imports/ts.js";
+import { provenancedEntries } from "../../_payload/provenanced-wire.js";
 import { DOMAIN_NAMES } from "../../_symbols/plan.js";
 import { constructionSeededFields } from "../../construction-default.js";
 import { authModule, barrel, contextFiles, NODE_MODULES, obsModule } from "../layout.js";
+import { tsProvSibling } from "../prov-names.js";
 import { renderTsExpr, renderTsType } from "../render-expr.js";
 import {
   declarationSubRegion,
@@ -735,7 +737,20 @@ function renderEntity(
             assertReturnType: retType,
           }
         : {}),
-      ...(selfArm?.shape === "record" ? { selfWireFields: selfArm.fields.map((f) => f.name) } : {}),
+      ...(selfArm?.shape === "record"
+        ? {
+            selfWireMembers: selfArm.fields.map((f) => {
+              const prop = `this.${DOMAIN_NAMES.ts.field(f.name)}`;
+              // The arm's type declares a provenanced field as its wire
+              // carrier around the domain value, as `toWire` folds it.
+              return f.type.kind === "genericInstance" && f.type.ctor === "provenanced"
+                ? `${f.name}: { ${provenancedEntries(prop, `${tsProvSibling(prop)} ?? null`)
+                    .map(([k, v]) => `${k}: ${v}`)
+                    .join(", ")} }`
+                : `${f.name}: ${prop}`;
+            }),
+          }
+        : {}),
     });
     const body = chunks.join("\n");
     if (opFragments && chunks.length > 0) {
