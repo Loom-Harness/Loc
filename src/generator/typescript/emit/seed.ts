@@ -68,7 +68,7 @@ export function emitTypescriptSeeds(
  *  `_seed` marker going through `em.getConnection().execute(...)` instead
  *  of drizzle's `sql.raw`.
  *
- *  The raw INSERTs name tables UNQUALIFIED, like the `EntitySchema`s
+ *  The raw INSERTs name context tables UNQUALIFIED, like the `EntitySchema`s
  *  (`tableName: "<plural>"`, no `schema`): the connection's `search_path`
  *  (`mikro-orm.config.ts`) lists every schema the migration chain creates
  *  tables in, so an unqualified name resolves to the migrated table. */
@@ -272,6 +272,7 @@ function renderSeedFile(
     voEnum.length > 0 && `import { ${voEnum.join(", ")} } from "${barrel("value-objects")}";`,
   );
 
+  const createSchema = tables.schemaRef();
   return (
     lines(
       header,
@@ -285,20 +286,27 @@ function renderSeedFile(
       "",
       "async function alreadySeeded(db: Db, dataset: string): Promise<boolean> {",
       "  const r = await db.execute(",
-      `    sql\`SELECT 1 FROM "${tables.name.seed}" WHERE "dataset" = \${dataset} OR "dataset" = split_part(\${dataset}, '/', 2)\`,`,
+      `    sql\`SELECT 1 FROM ${tables.ref("seed")} WHERE "dataset" = \${dataset} OR "dataset" = split_part(\${dataset}, '/', 2)\`,`,
       "  );",
       "  return r.rows.length > 0;",
       "}",
       "",
       "async function markSeeded(db: Db, dataset: string): Promise<void> {",
-      `  await db.execute(sql\`INSERT INTO "${tables.name.seed}" ("dataset") VALUES (\${dataset})\`);`,
+      `  await db.execute(sql\`INSERT INTO ${tables.ref("seed")} ("dataset") VALUES (\${dataset})\`);`,
       "}",
       "",
       "/** First-boot seed data (database-seeding.md).  Ship-once per dataset via",
-      ` *  the ${tables.name.seed} marker; re-runs are no-ops. */`,
+      ` *  the ${tables.ref("seed")} marker; re-runs are no-ops. */`,
       "export async function runSeeds(db: Db): Promise<void> {",
       "  await db.execute(",
-      `    sql\`CREATE TABLE IF NOT EXISTS "${tables.name.seed}" ("dataset" text PRIMARY KEY, "applied_at" timestamptz NOT NULL DEFAULT now())\`,`,
+      ...(createSchema === undefined
+        ? []
+        : [
+            `    sql\`CREATE SCHEMA IF NOT EXISTS ${createSchema}\`,`,
+            "  );",
+            "  await db.execute(",
+          ]),
+      `    sql\`CREATE TABLE IF NOT EXISTS ${tables.ref("seed")} ("dataset" text PRIMARY KEY, "applied_at" timestamptz NOT NULL DEFAULT now())\`,`,
       "  );",
       "  const requested = new Set(",
       `    (process.env.${RUNTIME_ENV.seed} ?? "")`,
@@ -380,6 +388,7 @@ function renderMikroSeedFile(
     voEnum.length > 0 && `import { ${voEnum.join(", ")} } from "${barrel("value-objects")}";`,
   );
 
+  const createSchema = tables.schemaRef();
   return (
     lines(
       header,
@@ -392,19 +401,26 @@ function renderMikroSeedFile(
       "}",
       "",
       "async function alreadySeeded(db: Db, dataset: string): Promise<boolean> {",
-      `  const r = (await db.getConnection().execute('SELECT 1 FROM "${tables.name.seed}" WHERE "dataset" = ? OR "dataset" = split_part(?, \\'/\\', 2)', [dataset, dataset])) as unknown[];`,
+      `  const r = (await db.getConnection().execute('SELECT 1 FROM ${tables.ref("seed")} WHERE "dataset" = ? OR "dataset" = split_part(?, \\'/\\', 2)', [dataset, dataset])) as unknown[];`,
       "  return r.length > 0;",
       "}",
       "",
       "async function markSeeded(db: Db, dataset: string): Promise<void> {",
-      `  await db.getConnection().execute('INSERT INTO "${tables.name.seed}" ("dataset") VALUES (?)', [dataset]);`,
+      `  await db.getConnection().execute('INSERT INTO ${tables.ref("seed")} ("dataset") VALUES (?)', [dataset]);`,
       "}",
       "",
       "/** First-boot seed data (database-seeding.md).  Ship-once per dataset via",
-      ` *  the ${tables.name.seed} marker; re-runs are no-ops. */`,
+      ` *  the ${tables.ref("seed")} marker; re-runs are no-ops. */`,
       "export async function runSeeds(db: Db): Promise<void> {",
       "  await db.getConnection().execute(",
-      `    'CREATE TABLE IF NOT EXISTS "${tables.name.seed}" ("dataset" text PRIMARY KEY, "applied_at" timestamptz NOT NULL DEFAULT now())',`,
+      ...(createSchema === undefined
+        ? []
+        : [
+            `    'CREATE SCHEMA IF NOT EXISTS ${createSchema}',`,
+            "  );",
+            "  await db.getConnection().execute(",
+          ]),
+      `    'CREATE TABLE IF NOT EXISTS ${tables.ref("seed")} ("dataset" text PRIMARY KEY, "applied_at" timestamptz NOT NULL DEFAULT now())',`,
       "  );",
       "  const requested = new Set(",
       `    (process.env.${RUNTIME_ENV.seed} ?? "")`,

@@ -83,19 +83,19 @@ describe("MikroORM timerSource scheduling", () => {
     // create — self-owned, never in the domain MigrationsIR.
     expect(src).toContain("await db.getConnection().execute(");
     expect(src).toContain(
-      '"CREATE TABLE IF NOT EXISTS _timer_runs (timer text PRIMARY KEY, last_fired_at timestamptz NOT NULL DEFAULT now())",',
+      `'CREATE TABLE IF NOT EXISTS "d".__timer_runs (timer text PRIMARY KEY, last_fired_at timestamptz NOT NULL DEFAULT now())',`,
     );
     // fire upsert (positional `?` params, the emitMikroSeeds idiom).
     expect(src).toContain(
-      '"INSERT INTO _timer_runs (timer, last_fired_at) VALUES (?, now()) ON CONFLICT (timer) DO UPDATE SET last_fired_at = now()",',
+      `'INSERT INTO "d".__timer_runs (timer, last_fired_at) VALUES (?, now()) ON CONFLICT (timer) DO UPDATE SET last_fired_at = now()',`,
     );
     // catch-up read — rows come back as a plain array here, not `{ rows }`.
-    expect(src).toContain('"SELECT last_fired_at FROM _timer_runs WHERE timer = ?",');
+    expect(src).toContain("'SELECT last_fired_at FROM \"d\".__timer_runs WHERE timer = ?',");
     expect(src).toContain("const raw = seen[0]?.last_fired_at;");
     expect(src).not.toContain("seen.rows[0]");
     // first-boot baseline insert.
     expect(src).toContain(
-      '"INSERT INTO _timer_runs (timer, last_fired_at) VALUES (?, now()) ON CONFLICT (timer) DO NOTHING",',
+      `'INSERT INTO "d".__timer_runs (timer, last_fired_at) VALUES (?, now()) ON CONFLICT (timer) DO NOTHING',`,
     );
   });
 
@@ -108,7 +108,7 @@ describe("MikroORM timerSource scheduling", () => {
     expect(src).toContain(
       "const claimed = ((await db.getConnection().execute(claimSql)) as unknown[]).length > 0;",
     );
-    expect(nodeFile(files, "d/db/entities.ts") as string).toContain('tableName: "_timer",');
+    expect(nodeFile(files, "d/db/entities.ts") as string).toContain('tableName: "__timer",');
   });
 
   it("wires the scheduler at boot on the mikro connection", async () => {
@@ -144,7 +144,7 @@ describe("MikroORM timerSource scheduling", () => {
     const index = files.get("d/host/index.ts") as string;
     expect(index).not.toContain("schema.update(");
     expect(index).toContain('await migrate(db, { migrationsFolder: "./migrations" });');
-    expect(nodeFile(files, "d/db/entities.ts") as string).toContain('tableName: "_timer_runs",');
+    expect(nodeFile(files, "d/db/entities.ts") as string).toContain('tableName: "__timer_runs",');
   });
 
   it("emits the watermark entity ONLY for a deployable that owns a timer", async () => {
