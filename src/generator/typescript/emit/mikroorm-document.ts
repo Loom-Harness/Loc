@@ -46,7 +46,13 @@ import {
   savedVersionOnUpdate,
 } from "../saved-version.js";
 import { refsTsSymbol, T, TT } from "../ts-symbols.js";
-import { aggregateIsAudited, stampImportLine, stampInsertCall } from "./audit-stamp.js";
+import {
+  aggregateIsAudited,
+  documentUpdateStamps,
+  stampDocumentUpdateData,
+  stampImportLine,
+  stampInsertCall,
+} from "./audit-stamp.js";
 import { mikroSaveTxLines } from "./mikroorm-config.js";
 import { rowClassOf } from "./mikroorm-entities.js";
 import { mikroBlobGetByIdLines } from "./mikroorm-filter.js";
@@ -197,10 +203,10 @@ export function renderMikroDocumentRepository(
   // aggregate is one jsonb column, so the stamped fields live INSIDE `data` —
   // same helper, same lifecycle.
   //
-  // INSERT only.  `stampUpdate` STRIPS the create-only fields so a relational
-  // partial update cannot overwrite them; here the whole blob is rewritten, so
-  // stripping `tenantId` would DELETE it from the document.  The
-  // rehydrated aggregate already carries it.
+  // The UPDATE lays only the `onUpdate` stamps over the blob
+  // (`stampDocumentUpdateData`): `stampUpdate` drops the create-only fields from
+  // its result, so the spread leaves `tenantId` and the other create stamps on
+  // the values the rehydrated aggregate carries.
   //
   // This adapter was the SIXTH emission site of one bug: a `tenantOwned`
   // document row written with an empty tenant is invisible to every principal
@@ -210,6 +216,9 @@ export function renderMikroDocumentRepository(
   // Property SHORTHAND when unaudited (`data`, not `data: data`) so an
   // aggregate with no lifecycle stamps emits byte-identically to before.
   const docData = docAudited ? `data: ${stampInsertCall(agg, "data")}` : "data";
+  const updateData = documentUpdateStamps(agg)
+    ? `data: ${stampDocumentUpdateData(agg, "data")}`
+    : "data";
   const saveLines = versioned
     ? [
         `    const expected = expectedVersion ?? aggregate.${ROW_VERSION_FIELD};`,
@@ -218,7 +227,7 @@ export function renderMikroDocumentRepository(
         `      await em.insert(${row}, { id: aggregate.id as string, ${docData}, ${ROW_VERSION_FIELD}: 1 });`,
         savedVersionOnInsert("      "),
         `    } else {`,
-        `      const affected = await em.nativeUpdate(${row}, { id: aggregate.id as string, ${ROW_VERSION_FIELD}: expected }, { data, ${ROW_VERSION_FIELD}: expected + 1 });`,
+        `      const affected = await em.nativeUpdate(${row}, { id: aggregate.id as string, ${ROW_VERSION_FIELD}: expected }, { ${updateData}, ${ROW_VERSION_FIELD}: expected + 1 });`,
         `      if (affected === 0) throw new ${T.ConcurrencyError}("${agg.name}", aggregate.id as string);`,
         savedVersionOnUpdate("      "),
         `    }`,
@@ -228,7 +237,7 @@ export function renderMikroDocumentRepository(
         `    if (existing === null) {`,
         `      await em.insert(${row}, { id: aggregate.id as string, ${docData}, ${ROW_VERSION_FIELD}: 1 });`,
         `    } else {`,
-        `      await em.nativeUpdate(${row}, { id: aggregate.id as string }, { data, ${ROW_VERSION_FIELD}: existing.${ROW_VERSION_FIELD} + 1 });`,
+        `      await em.nativeUpdate(${row}, { id: aggregate.id as string }, { ${updateData}, ${ROW_VERSION_FIELD}: existing.${ROW_VERSION_FIELD} + 1 });`,
         `    }`,
       ];
 
@@ -354,7 +363,7 @@ export function renderMikroDocumentRepository(
       `import * as Ids from "${barrel("ids")}";`,
       tsImportSlot(NODE_MODULES.errors, { order: ["AggregateNotFoundError", "ConcurrencyError"] }),
       `import type { DomainEventDispatcher } from "${barrel("events")}";`,
-      docAudited && stampImportLine(agg, { update: false }),
+      docAudited && stampImportLine(agg, { update: documentUpdateStamps(agg) }),
       `import { requestLog } from "${obsModule("als")}";`,
       "",
       body,

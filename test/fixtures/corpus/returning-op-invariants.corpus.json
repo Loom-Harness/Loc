@@ -5,7 +5,7 @@
     "node",
     "vanilla"
   ],
-  "note": "Node only: the frozen backends skip the invariants on a returning operation and wait (frozen-target issue #4662).  `shrinkAndRead` breaks `qty >= 0` and answers 422 with the row untouched.",
+  "note": "Node and elixir enforce them: the other frozen backends skip the invariants on a returning operation and wait (frozen-target issue #4662).  `shrinkAndRead` breaks `qty >= 0` and answers 422 with the row untouched.",
   "behavioural": {
     "xfail": {
       "dotnet": {

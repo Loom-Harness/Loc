@@ -28,7 +28,13 @@ import { renderHonoStoreLogCall } from "../_obs/render-hono.js";
 import { runBypassesByRetrieval } from "../_persistence/run-bypass.js";
 import { DOMAIN_NAMES } from "../_symbols/plan.js";
 import { drizzleImportLine } from "./drizzle-imports.js";
-import { aggregateIsAudited, stampImportLine, stampInsertCall } from "./emit/audit-stamp.js";
+import {
+  aggregateIsAudited,
+  documentUpdateStamps,
+  stampDocumentUpdateData,
+  stampImportLine,
+  stampInsertCall,
+} from "./emit/audit-stamp.js";
 import { inMemoryRunMethod, type RunLocals } from "./in-memory-run.js";
 import { aggregateModule, authModule, barrel, NODE_MODULES, obsModule } from "./layout.js";
 import { TS_NUMERIC } from "./numeric-codec.js";
@@ -104,6 +110,9 @@ export function buildDocumentRepositoryFile(
   // Lifecycle stamps land on the doc payload at INSERT — see the save()
   // comment below for why only the insert branch stamps.
   const audited = aggregateIsAudited(agg);
+  const updateData = documentUpdateStamps(agg)
+    ? `data: ${stampDocumentUpdateData(agg, "data")}`
+    : "data";
   const emitsDelete = !!canonicalDestroy(agg);
   // Root rehydrate call — a versioned root takes the authoritative `version`
   // COLUMN (`<rowVar>.version`), not the stale blob copy (see entityFromDocFn).
@@ -206,12 +215,10 @@ export function buildDocumentRepositoryFile(
     // so the stamped fields live INSIDE `data` — but the helper is the same one,
     // and the save is the same upsert, so the create lifecycle stamps once.
     //
-    // Only the INSERT branch stamps.  `stampUpdate` STRIPS the create-only
-    // fields so a relational UPDATE cannot overwrite them, which is right for a
-    // partial column `set` and WRONG here: the update writes the whole blob, so
-    // stripping `tenantId` would delete it from the document.  The
-    // rehydrated aggregate already carries it, so the update branch is
-    // correct doing nothing.
+    // The UPDATE branch lays only the `onUpdate` stamps over the blob
+    // (`stampDocumentUpdateData`): `stampUpdate` drops the create-only fields
+    // from its result, so spreading it over `data` leaves `tenantId` and the
+    // other create stamps on the values the rehydrated aggregate carries.
     //
     // Without this a `tenantOwned` document row was written with an EMPTY
     // tenant and was invisible to every principal INCLUDING ITS CREATOR — the
@@ -222,12 +229,12 @@ export function buildDocumentRepositoryFile(
     `    } else {`,
     ...(versioned
       ? [
-          `      const updated = await this.db.update(schema.${tableName}).set({ data, ${ROW_VERSION_FIELD}: expected + 1 }).where(and(eq(schema.${tableName}.id, aggregate.id), eq(schema.${tableName}.${ROW_VERSION_FIELD}, expected))).returning({ id: schema.${tableName}.id });`,
+          `      const updated = await this.db.update(schema.${tableName}).set({ ${updateData}, ${ROW_VERSION_FIELD}: expected + 1 }).where(and(eq(schema.${tableName}.id, aggregate.id), eq(schema.${tableName}.${ROW_VERSION_FIELD}, expected))).returning({ id: schema.${tableName}.id });`,
           `      if (updated.length === 0) throw new ${T.ConcurrencyError}("${agg.name}", aggregate.id as string);`,
           savedVersionOnUpdate("      "),
         ]
       : [
-          `      await this.db.update(schema.${tableName}).set({ data, ${ROW_VERSION_FIELD}: existing[0]!.${ROW_VERSION_FIELD} + 1 }).where(eq(schema.${tableName}.id, aggregate.id));`,
+          `      await this.db.update(schema.${tableName}).set({ ${updateData}, ${ROW_VERSION_FIELD}: existing[0]!.${ROW_VERSION_FIELD} + 1 }).where(eq(schema.${tableName}.id, aggregate.id));`,
         ]),
     `    }`,
     versioned && applySavedVersion("    "),
@@ -317,7 +324,7 @@ export function buildDocumentRepositoryFile(
     // `getById` command load, so key off the emitted body too (F2-ADP-5).
     (usesPrincipalFilter || /\brequireCurrentUser\(/.test(bodyScan)) &&
       `import { requireCurrentUser } from "${authModule("middleware")}";`,
-    audited && stampImportLine(agg, { update: false }),
+    audited && stampImportLine(agg, { update: documentUpdateStamps(agg) }),
     `import { requestLog } from "${obsModule("als")}";`,
     "",
     `type Db = ${TT.NodePgDatabase}<typeof schema>;`,
