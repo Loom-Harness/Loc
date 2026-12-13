@@ -51,7 +51,7 @@ async function enriched(platform: string, body: string) {
 }
 
 describe("the snapshot plan", () => {
-  it("holds the response rows without managed and token rows, internal fields, and reduces the sensitive one", async () => {
+  it("holds the response rows without managed and token rows, internal fields, and flags the sensitive one and holds it by value", async () => {
     const loom = await enriched("node", USES);
     const ctx = loom.systems[0]!.subdomains[0]!.contexts[0]!;
     const patient = ctx.aggregates.find((a) => a.name === "Patient")!;
@@ -89,9 +89,8 @@ describe("the operand rules", () => {
     (await validate(system("node", body))).diagnostics
       .filter((d) => d.severity === "error")
       .map((d) => d.code);
-  it("accepts a row, a `since:` row, and two snapshots (the earlier may be null)", async () => {
+  it("accepts a row and two snapshots (the earlier may be null)", async () => {
     expect(await errors(USES)).toEqual([]);
-    expect(await errors("let s = snapshot(this, since: this)")).toEqual([]);
     expect(await errors("let diff = changes(null, snapshot(this))")).toEqual([]);
   });
   it("refuses a snapshot of a non-row and a `changes` of non-snapshots", async () => {
@@ -107,8 +106,6 @@ describe("the emitted `changes`", () => {
     }).outputText;
     return new Function("B", "A", src)(before, after) as unknown[];
   };
-  const reduced = (changed: boolean | null, set: boolean) => ({ $changed: changed, $set: set });
-
   it("lists one entry per member whose value differs", () => {
     expect(changes({ a: 1, b: "x" }, { a: 2, b: "x" })).toEqual([
       { field: "a", before: 1, after: 2 },
@@ -122,21 +119,7 @@ describe("the emitted `changes`", () => {
       { field: "gone", before: "v", after: null },
     ]);
   });
-  it("lists a first snapshot's members, a reduced one with no values", () => {
-    expect(changes(null, { a: 1, s: reduced(null, true) })).toEqual([
-      { field: "a", before: null, after: 1 },
-      { field: "s", before: null, after: null },
-    ]);
-  });
-  it("lists a reduced member only when it changed since the prior row", () => {
-    expect(changes({ s: reduced(null, true) }, { s: reduced(true, true) })).toEqual([
-      { field: "s", before: null, after: null },
-    ]);
-    expect(changes({ s: reduced(null, true) }, { s: reduced(false, true) })).toEqual([]);
-    expect(changes({ s: reduced(null, true) }, { s: reduced(null, true) })).toEqual([]);
-  });
-  it("never lists a reduced member's value", () => {
-    const out = changes({ s: reduced(null, true) }, { s: reduced(true, true) });
-    expect(JSON.stringify(out)).not.toContain("secret");
+  it("lists a first snapshot's members", () => {
+    expect(changes(null, { a: 1 })).toEqual([{ field: "a", before: null, after: 1 }]);
   });
 });

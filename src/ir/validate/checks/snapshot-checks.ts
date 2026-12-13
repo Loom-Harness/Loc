@@ -1,15 +1,13 @@
 // ---------------------------------------------------------------------------
 // `snapshot(x)` / `changes(a, b)` — what each call takes (`src/ir/plan/snapshot.ts`).
 //
-//   loom.snapshot-operand     — `snapshot` takes an aggregate row (and, named
-//                               `since`, the prior row of the same aggregate);
-//                               `changes` takes two snapshots of one aggregate.
+//   loom.snapshot-operand     — `snapshot` takes an aggregate row; `changes` takes two snapshots of one aggregate.
 //   loom.snapshot-no-response — the aggregate declares no response record, so
 //                               its snapshot has no members.
 // ---------------------------------------------------------------------------
 
 import { diagMessage } from "../../../diagnostics/messages.js";
-import { CHANGES_FN, SNAPSHOT_FN, SNAPSHOT_SINCE_ARG } from "../../../util/snapshot-names.js";
+import { CHANGES_FN, SNAPSHOT_FN } from "../../../util/snapshot-names.js";
 import { snapshotMembers } from "../../plan/snapshot.js";
 import type { BoundedContextIR } from "../../types/loom-ir.js";
 import { forEachContextExpr } from "../../util/model-exprs.js";
@@ -29,11 +27,8 @@ export function validateSnapshotCalls(ctx: BoundedContextIR, diags: LoomDiagnost
       });
     const info = expr.stdlibSnapshot;
     if (expr.name === SNAPSHOT_FN) {
-      const since = expr.args.length === 2 && expr.argNames?.[1] === SNAPSHOT_SINCE_ARG;
-      if (!info || (expr.args.length !== 1 && !since)) {
-        operand(
-          `one aggregate row, and optionally \`${SNAPSHOT_SINCE_ARG}:\` the prior row of the same aggregate`,
-        );
+      if (!info || expr.args.length !== 1) {
+        operand("one aggregate row");
         return;
       }
     } else if (!info || expr.args.length !== 2) {

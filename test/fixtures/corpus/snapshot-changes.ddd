@@ -1,9 +1,8 @@
 // `snapshot(x)` / `changes(a, b)` over an aggregate row.
 //
 // A snapshot is the aggregate's response record without its `managed` and
-// `token` rows, so `changes` lists exactly the members a client can read.  A
-// `sensitive(…)` member is listed with no values: its value never enters a
-// snapshot.  `changes(null, snapshot(x))` is the first snapshot of a row.
+// `token` rows, so `changes` lists exactly the members a client can read.
+// `changes(null, snapshot(x))` is the first snapshot of a row.
 system SnapshotChanges {
   user { id: string  role: string  permissions: string[] }
 
@@ -46,7 +45,7 @@ system SnapshotChanges {
     auth: required
   }
 
-  test e2e "a rename changes one member and a first snapshot lists every member, the sensitive one without a value" against d {
+  test e2e "a rename changes one member and a first snapshot lists every member" against d {
     as { id: "dana", role: "doctor", permissions: ["care.read"] }
     let p = api.patients.create({ name: "Ada", diagnosis: "flu" })
     api.patients.rename(p, { n: "Ada L" })
@@ -54,6 +53,7 @@ system SnapshotChanges {
     expect(renamed.name).toBe("Ada L")
     expect(renamed.changed).toBe(1)
     expect(renamed.fields).toBe("name")
+    expect(api.patients.all().total).toBe(1)
 
     api.patients.describe(p)
     let described = api.patients.getById(p)

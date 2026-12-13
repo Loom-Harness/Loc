@@ -7,10 +7,6 @@ export const SNAPSHOT_FN = "snapshot";
 /** `changes(a, b)` — the field-level difference of two snapshots. */
 export const CHANGES_FN = "changes";
 
-/** The named argument of `snapshot` naming the row a `sensitive` field is
- *  compared against. */
-export const SNAPSHOT_SINCE_ARG = "since";
-
 /** Name of the snapshot record of aggregate `agg` (`Order` → `OrderSnapshot`). */
 export function snapshotTypeName(agg: string): string {
   return `${agg}Snapshot`;

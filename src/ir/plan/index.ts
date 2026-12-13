@@ -272,9 +272,9 @@ export {
   withReadPortRepos,
 } from "./service-read-ports.js";
 export {
-  SNAPSHOT_REDUCED_KEY,
-  SNAPSHOT_SET_KEY,
   type SnapshotMember,
+  type SnapshotMemberForm,
+  snapshotMemberForm,
   snapshotMembers,
   snapshottedAggregates,
 } from "./snapshot.js";

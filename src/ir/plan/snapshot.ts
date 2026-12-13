@@ -2,17 +2,14 @@
 // two of them compare.
 //
 // A snapshot is the aggregate's declared wire record (`<Agg>Response`) without
-// the stamp churn (`managed` / `token` rows) and with each `sensitive(…)` row
-// reduced to whether it changed: the value never enters a snapshot, so it can
-// never reach a store that keeps one (`src/ir/plan/audit-snapshot.ts`).
-// `internal` and `secret` fields are not rows of the response, so they are
+// the stamp churn (`managed` / `token` rows); a `sensitive(…)` row enters it in
+// the form `snapshotMemberForm` names.  `internal` and `secret` fields are not rows of the response, so they are
 // absent by construction.  A mask travels with the member, as it does on the
 // history entry (`maskedHistoryFields`).
 //
 // `changes(a, b)` lists one entry per member whose value differs.  A member
 // absent on either side reads as absent (null), so snapshots taken before and
-// after a field was added or removed still compare.  A reduced member is
-// listed, with no values, when the later snapshot says it changed.
+// after a field was added or removed still compare.
 //
 // The targets render these facts in their own idiom; none re-derives them.
 
@@ -21,15 +18,16 @@ import { historyDiffFields } from "../util/audit-history.js";
 import { forEachContextExpr } from "../util/model-exprs.js";
 import { auditSensitiveFields } from "./audit-snapshot.js";
 
-/** What a reduced (`sensitive`) member holds in a snapshot, in place of its
- *  value: `{ "$changed": <changed since the prior row, or null when no prior
- *  row was given>, "$set": <holds a value> }`.  The object is self-describing,
- *  so `changes` reads a snapshot written before or after the field became
- *  `sensitive` without being told which fields are.  `changes` lists a reduced
- *  member (with no values) when `$changed` is true, or when `$changed` is null
- *  and the earlier snapshot is absent (a first snapshot) and `$set` is true. */
-export const SNAPSHOT_REDUCED_KEY = "$changed";
-export const SNAPSHOT_SET_KEY = "$set";
+/** How a `sensitive(…)` member enters a snapshot.  The one place that
+ *  decision is made: a target renders whatever form this names.  Today the
+ *  member is held by value, in the snapshot's own type; its storage form on a
+ *  record that outlives the request (encrypted, for crypto-shredding) is a
+ *  separate decision, so no audit path stores a snapshot until it lands. */
+export type SnapshotMemberForm = { readonly kind: "value" };
+
+export function snapshotMemberForm(_member: SnapshotMember): SnapshotMemberForm {
+  return { kind: "value" };
+}
 
 /** One member of an aggregate's snapshot record. */
 export interface SnapshotMember {

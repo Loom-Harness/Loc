@@ -6,6 +6,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
+import { expectReach } from "../_helpers/census-reach.js";
 
 const SRC = path.resolve(__dirname, "../../src");
 
@@ -23,6 +24,10 @@ const targetFiles = [
 ];
 
 describe("the snapshot plan census", () => {
+  it("scans the generator and platform sources", () => {
+    expectReach("source files", targetFiles.length, 500);
+  });
+
   it("reads the call's `stdlibSnapshot` flag in the node expression renderer only", () => {
     const readers = targetFiles
       .filter((f) => fs.readFileSync(f, "utf8").includes("stdlibSnapshot"))
@@ -30,11 +35,15 @@ describe("the snapshot plan census", () => {
     expect(readers).toEqual(["generator/typescript/render-expr.ts"]);
   });
 
-  it("spells the reduced-member keys nowhere in a target", () => {
-    const spellers = targetFiles
-      .filter((f) => /["'`]\$(changed|set)["'`]/.test(fs.readFileSync(f, "utf8")))
+  it("decides how a sensitive member enters a snapshot in the plan only", () => {
+    const deciders = targetFiles
+      .filter(
+        (f) =>
+          /sensitiv/i.test(fs.readFileSync(f, "utf8")) &&
+          /toSnapshot/.test(fs.readFileSync(f, "utf8")),
+      )
       .map(rel);
-    expect(spellers).toEqual([]);
+    expect(deciders).toEqual([]);
   });
 
   it("derives a snapshot's members through the plan, not from the response rows", () => {

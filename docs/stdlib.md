@@ -238,11 +238,8 @@ let first  = changes(null, snapshot(this))        // a first snapshot: every mem
   built through the same serializer an entity read uses, so enum names, value-object
   members and datetimes agree with the wire.  An aggregate with no response record
   has nothing to snapshot (`loom.snapshot-no-response`).
-- A `sensitive(…)` member never holds its value.  It holds whether it changed:
-  `snapshot(x, since: prior)` compares against the prior row; without `since` the
-  snapshot records only that the member is set, so `changes` lists it for a first
-  snapshot (`changes(null, …)`) and otherwise leaves it out.  A listed sensitive
-  member carries no values.
+- A `sensitive(…)` member is held by value in the snapshot.  How it is stored on a
+  record that outlives the request is a separate decision (`snapshotMemberForm`).
 - `changes(a, b)` lists one `{ field, before, after }` per member whose value
   differs.  A member missing from either snapshot reads as null, so snapshots taken
   before and after a field was added or removed still compare.

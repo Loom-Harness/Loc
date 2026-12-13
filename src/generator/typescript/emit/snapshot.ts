@@ -8,17 +8,13 @@
 // needs no import wherever it stands.
 
 import {
-  SNAPSHOT_REDUCED_KEY,
-  SNAPSHOT_SET_KEY,
   type SnapshotMember,
+  snapshotMemberForm,
   snapshotMembers,
 } from "../../../ir/plan/snapshot.js";
 import type { AggregateIR, BoundedContextIR } from "../../../ir/types/loom-ir.js";
 import { lines } from "../../../util/code-builder.js";
 import { wireProjectionEntity } from "../repository-wire-builder.js";
-
-const REDUCED = JSON.stringify(SNAPSHOT_REDUCED_KEY);
-const SET = JSON.stringify(SNAPSHOT_SET_KEY);
 
 /** The aggregate's `toSnapshot(since?)` method. */
 export function renderToSnapshot(
@@ -27,17 +23,16 @@ export function renderToSnapshot(
   className: string,
 ): string[] {
   const members = snapshotMembers(ctx.payloads, agg);
-  const entry = (m: SnapshotMember): string =>
-    m.sensitive
-      ? `    ${JSON.stringify(m.name)}: { [${REDUCED}]: prior === undefined ? null : JSON.stringify(now.${m.name} ?? null) !== JSON.stringify(prior.${m.name} ?? null), [${SET}]: now.${m.name} != null },`
-      : `    ${JSON.stringify(m.name)}: now.${m.name},`;
+  const entry = (m: SnapshotMember): string => {
+    switch (snapshotMemberForm(m).kind) {
+      case "value":
+        return `    ${JSON.stringify(m.name)}: now.${m.name},`;
+    }
+  };
   return lines(
-    "  /** The wire-shaped snapshot of this row: each `sensitive` member holds only",
-    "   *  whether it changed since `since`, never its value. */",
-    `  toSnapshot(since?: ${className}): Record<string, unknown> {`,
-    `    const wire = (root: ${className}) => (${wireProjectionEntity(agg, "root", ctx)}) as Record<string, any>;`,
-    "    const now = wire(this);",
-    "    const prior = since === undefined ? undefined : wire(since);",
+    "  /** The wire-shaped snapshot of this row. */",
+    `  toSnapshot(): Record<string, unknown> {`,
+    `    const now = (${wireProjectionEntity(agg, "this", ctx)}) as Record<string, any>;`,
     "    return {",
     ...members.map(entry),
     "    };",
@@ -51,12 +46,10 @@ export function renderToSnapshot(
 export function renderChangesCall(before: string, after: string): string {
   return [
     "((before: Record<string, any> | null | undefined, after: Record<string, any> | null | undefined) => {",
-    `const reduced = (v: any) => v !== null && typeof v === "object" && ${REDUCED} in v;`,
     "const out: { field: string; before: unknown; after: unknown }[] = [];",
     "for (const k of new Set([...Object.keys(before ?? {}), ...Object.keys(after ?? {})])) {",
     "const b = before?.[k] ?? null;",
     "const a = after?.[k] ?? null;",
-    `if (reduced(a) || reduced(b)) { if (reduced(a) && (a[${REDUCED}] === true || (a[${REDUCED}] === null && before == null && a[${SET}] === true))) out.push({ field: k, before: null, after: null }); continue; }`,
     "if (JSON.stringify(b) !== JSON.stringify(a)) out.push({ field: k, before: b, after: a });",
     "}",
     "return out;",
