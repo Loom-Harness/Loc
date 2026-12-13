@@ -38,6 +38,11 @@ api-call.ddd shipping_svc/shipping-api/shipment.routes.ts repository shipping/sh
 api-scope-by-routes.ddd d/shop-api/item.routes.ts aggregate sales/item
 api-scope-by-routes.ddd d/shop-api/item.routes.ts repository sales/item.repository
 api-scope-by-routes.ddd d/shop-api/routes.ts host-schema host/schema
+append-only.ddd d/books-api/entry.routes.ts aggregate ledger/entry
+append-only.ddd d/books-api/entry.routes.ts repository ledger/entry.repository
+append-only.ddd d/books-api/routes.ts handler-impl ledger/amend-handler-impl
+append-only.ddd d/books-api/routes.ts host-schema host/schema
+append-only.ddd d/books-api/routes.ts repository ledger/entry.repository
 audit-history-guarded.ddd d/ops-api/desk.routes.ts aggregate staff/desk
 audit-history-guarded.ddd d/ops-api/desk.routes.ts repository staff/desk.repository
 audit-history-guarded.ddd d/ops-api/employee.routes.ts aggregate staff/employee
@@ -553,6 +558,10 @@ nullable-load.ddd d/a/routes.ts host-schema host/schema
 nullable-load.ddd d/a/routes.ts repository shop/order.repository
 numeric-operands.ddd d/sales-api/order.routes.ts aggregate sales/order
 numeric-operands.ddd d/sales-api/order.routes.ts repository sales/order.repository
+observe-write.ddd d/shop-api/deadLetter.routes.ts aggregate orders/deadLetter
+observe-write.ddd d/shop-api/deadLetter.routes.ts repository orders/deadLetter.repository
+observe-write.ddd d/shop-api/order.routes.ts aggregate orders/order
+observe-write.ddd d/shop-api/order.routes.ts repository orders/order.repository
 op-persist-field-invariant.ddd d/stock-api/counter.routes.ts aggregate stock/counter
 op-persist-field-invariant.ddd d/stock-api/counter.routes.ts repository stock/counter.repository
 op-return-this.ddd d/bank-api/account.routes.ts aggregate ledger/account
@@ -899,6 +908,8 @@ sibling-read-policy.ddd d/sales-api/vault.routes.ts aggregate customers/vault
 sibling-read-policy.ddd d/sales-api/vault.routes.ts repository customers/vault.repository
 single-containment.ddd d/a/order.routes.ts aggregate shop/order
 single-containment.ddd d/a/order.routes.ts repository shop/order.repository
+snapshot-changes.ddd d/care-api/patient.routes.ts aggregate clinic/patient
+snapshot-changes.ddd d/care-api/patient.routes.ts repository clinic/patient.repository
 sort-order.ddd d/shop-api/card.routes.ts aggregate shelves/card
 sort-order.ddd d/shop-api/card.routes.ts repository shelves/card.repository
 sort-order.ddd d/shop-api/note.routes.ts aggregate shelves/note
@@ -1190,3 +1201,6 @@ workflow-tx-continuation.ddd d/bank-api/note.routes.ts aggregate ledger/note
 workflow-tx-continuation.ddd d/bank-api/note.routes.ts repository ledger/note.repository
 workflow-vo-param-enum.ddd d/policies-api/quote.routes.ts aggregate policies/quote
 workflow-vo-param-enum.ddd d/policies-api/quote.routes.ts repository policies/quote.repository
+handler-payload-array-param.ddd d/desk-api/note.routes.ts aggregate support/note
+handler-payload-array-param.ddd d/desk-api/note.routes.ts repository support/note.repository
+handler-payload-array-param.ddd d/desk-api/routes.ts host-schema host/schema

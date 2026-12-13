@@ -903,12 +903,13 @@ function expandCapability(
     for (const m of cloned) {
       resolveSelfTypes(m as AstNode, agg.name, buildRef);
       if (cap.name === "tenantOwned") resolveTenancyAnchor(m as AstNode, inv.tenancyClaim);
-      // Tag a spliced `filter` / save-time `precondition` member with the
+      // Tag a spliced `filter` / save-time `precondition` / `observe` member with the
       // capability that contributed it, so lowering can populate
       // `contextFilterOrigins` (the provenance the `ignoring <Cap>` bypass
       // surface resolves against) and `SavePreconditionIR.capabilityOrigin`.  Transient ($-key),
       // set after the copy above.
-      if ((m as AstNode).$type === "FilterDecl" || (m as AstNode).$type === "SavePrecondition") {
+      const t = (m as AstNode).$type;
+      if (t === "FilterDecl" || t === "SavePrecondition" || t === "ObserveDecl") {
         (m as { [FILTER_ORIGIN_TAG]?: string })[FILTER_ORIGIN_TAG] = cap.name;
       }
     }

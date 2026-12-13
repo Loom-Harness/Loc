@@ -139,6 +139,15 @@ export const UNSUPPORTED_REGISTER: readonly UnsupportedEntry[] = [
     mission: "#7033",
   },
   {
+    code: "loom.observe-persistence-unsupported",
+    kind: "scope",
+    site: "src/ir/validate/checks/observe-checks.ts#validateObservers",
+    what:
+      "an `observe` member on an aggregate a `persistence: mikroorm` node deployable hosts: the " +
+      "observer step renders in the drizzle repository's save and delete only",
+    mission: "#7261",
+  },
+  {
     code: "loom.workflow-send-outbox-unsupported",
     kind: "scope",
     site: "src/ir/validate/checks/workflow-send-checks.ts#checkDelivery",

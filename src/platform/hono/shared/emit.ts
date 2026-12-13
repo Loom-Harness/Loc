@@ -1208,6 +1208,7 @@ export function generateTypeScriptForContexts(
     foreignIdNames,
     foreignEvents: foreignConsumedEvents,
     keepEventFrame: eventsKeepOriginFrame(merged),
+    ormTransactionContext: system.deployable.persistence === "mikroorm",
     layout,
   })) {
     out.set(path, content);

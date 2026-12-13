@@ -1,0 +1,403 @@
+{
+  "case": "observe-write",
+  "oracle": "node",
+  "entries": [
+    {
+      "seq": 0,
+      "method": "POST",
+      "path": "/api/orders",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 1,
+      "method": "GET",
+      "path": "/api/projections/trail/{id}",
+      "status": 200,
+      "body": {
+        "changes": 0,
+        "lastAfter": 2,
+        "lastBefore": 0,
+        "lastRevision": 1,
+        "opened": 1,
+        "order": "<uuid>"
+      }
+    },
+    {
+      "seq": 2,
+      "method": "GET",
+      "path": "/api/projections/trail/{id}",
+      "status": 200,
+      "body": {
+        "changes": 0,
+        "lastAfter": 2,
+        "lastBefore": 0,
+        "lastRevision": 1,
+        "opened": 1,
+        "order": "<uuid>"
+      }
+    },
+    {
+      "seq": 3,
+      "method": "GET",
+      "path": "/api/projections/trail/{id}",
+      "status": 200,
+      "body": {
+        "changes": 0,
+        "lastAfter": 2,
+        "lastBefore": 0,
+        "lastRevision": 1,
+        "opened": 1,
+        "order": "<uuid>"
+      }
+    },
+    {
+      "seq": 4,
+      "method": "POST",
+      "path": "/api/orders/{id}/update",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 5,
+      "method": "GET",
+      "path": "/api/projections/trail/{id}",
+      "status": 200,
+      "body": {
+        "changes": 1,
+        "lastAfter": 5,
+        "lastBefore": 2,
+        "lastRevision": 2,
+        "opened": 1,
+        "order": "<uuid>"
+      }
+    },
+    {
+      "seq": 6,
+      "method": "GET",
+      "path": "/api/projections/trail/{id}",
+      "status": 200,
+      "body": {
+        "changes": 1,
+        "lastAfter": 5,
+        "lastBefore": 2,
+        "lastRevision": 2,
+        "opened": 1,
+        "order": "<uuid>"
+      }
+    },
+    {
+      "seq": 7,
+      "method": "GET",
+      "path": "/api/projections/trail/{id}",
+      "status": 200,
+      "body": {
+        "changes": 1,
+        "lastAfter": 5,
+        "lastBefore": 2,
+        "lastRevision": 2,
+        "opened": 1,
+        "order": "<uuid>"
+      }
+    },
+    {
+      "seq": 8,
+      "method": "GET",
+      "path": "/api/projections/trail/{id}",
+      "status": 200,
+      "body": {
+        "changes": 1,
+        "lastAfter": 5,
+        "lastBefore": 2,
+        "lastRevision": 2,
+        "opened": 1,
+        "order": "<uuid>"
+      }
+    },
+    {
+      "seq": 9,
+      "method": "POST",
+      "path": "/api/orders/{id}/update",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 10,
+      "method": "GET",
+      "path": "/api/projections/trail/{id}",
+      "status": 200,
+      "body": {
+        "changes": 1,
+        "lastAfter": 5,
+        "lastBefore": 2,
+        "lastRevision": 2,
+        "opened": 1,
+        "order": "<uuid>"
+      }
+    },
+    {
+      "seq": 11,
+      "method": "POST",
+      "path": "/api/orders/{id}/update",
+      "status": 422,
+      "body": {
+        "code": "field.rule",
+        "detail": "Invalid value",
+        "errors": [
+          {
+            "code": "field.rule",
+            "message": "Invalid value",
+            "pointer": ""
+          }
+        ],
+        "instance": "/api/orders/{id}/update",
+        "status": 422,
+        "title": "Unprocessable Entity",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 12,
+      "method": "GET",
+      "path": "/api/orders/{id}",
+      "status": 200,
+      "body": {
+        "id": "<volatile:key>",
+        "qty": 5,
+        "revision": 3,
+        "rowVersion": 1,
+        "title": "second"
+      }
+    },
+    {
+      "seq": 13,
+      "method": "GET",
+      "path": "/api/projections/trail/{id}",
+      "status": 200,
+      "body": {
+        "changes": 1,
+        "lastAfter": 5,
+        "lastBefore": 2,
+        "lastRevision": 2,
+        "opened": 1,
+        "order": "<uuid>"
+      }
+    },
+    {
+      "seq": 14,
+      "method": "POST",
+      "path": "/api/orders/{id}/update",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 15,
+      "method": "GET",
+      "path": "/api/projections/trail/{id}",
+      "status": 200,
+      "body": {
+        "changes": 2,
+        "lastAfter": 6,
+        "lastBefore": 5,
+        "lastRevision": 4,
+        "opened": 1,
+        "order": "<uuid>"
+      }
+    },
+    {
+      "seq": 16,
+      "method": "GET",
+      "path": "/api/projections/trail/{id}",
+      "status": 200,
+      "body": {
+        "changes": 2,
+        "lastAfter": 6,
+        "lastBefore": 5,
+        "lastRevision": 4,
+        "opened": 1,
+        "order": "<uuid>"
+      }
+    },
+    {
+      "seq": 17,
+      "method": "POST",
+      "path": "/api/orders/{id}/update",
+      "status": 409,
+      "body": {
+        "code": "Orders.Locked.message",
+        "detail": "Locked",
+        "instance": "/api/orders/{id}/update",
+        "status": 409,
+        "title": "Locked",
+        "type": "/errors/locked"
+      }
+    },
+    {
+      "seq": 18,
+      "method": "GET",
+      "path": "/api/projections/trail/{id}",
+      "status": 200,
+      "body": {
+        "changes": 2,
+        "lastAfter": 6,
+        "lastBefore": 5,
+        "lastRevision": 4,
+        "opened": 1,
+        "order": "<uuid>"
+      }
+    },
+    {
+      "seq": 19,
+      "method": "GET",
+      "path": "/api/orders/{id}",
+      "status": 200,
+      "body": {
+        "id": "<volatile:key>",
+        "qty": 6,
+        "revision": 4,
+        "rowVersion": 1,
+        "title": "locked"
+      }
+    },
+    {
+      "seq": 20,
+      "method": "POST",
+      "path": "/api/orders",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 21,
+      "method": "DELETE",
+      "path": "/api/orders/{id}",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 22,
+      "method": "GET",
+      "path": "/api/orders/{id}",
+      "status": 404,
+      "body": {
+        "code": "problem.not-found",
+        "detail": "Order {id} not found",
+        "instance": "/api/orders/{id}",
+        "params": {
+          "type": "Orders.Order"
+        },
+        "status": 404,
+        "title": "Not Found",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 23,
+      "method": "GET",
+      "path": "/api/orders",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "id": "<volatile:key>",
+            "qty": 6,
+            "revision": 4,
+            "rowVersion": 1,
+            "title": "locked"
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 1,
+        "totalPages": 1
+      }
+    },
+    {
+      "seq": 24,
+      "method": "GET",
+      "path": "/api/projections/trail/{id}",
+      "status": 200,
+      "body": {
+        "changes": 1,
+        "lastAfter": 1,
+        "lastBefore": 1,
+        "lastRevision": 1,
+        "opened": 1,
+        "order": "<uuid>"
+      }
+    },
+    {
+      "seq": 25,
+      "method": "GET",
+      "path": "/api/projections/trail/{id}",
+      "status": 200,
+      "body": {
+        "changes": 1,
+        "lastAfter": 1,
+        "lastBefore": 1,
+        "lastRevision": 1,
+        "opened": 1,
+        "order": "<uuid>"
+      }
+    },
+    {
+      "seq": 26,
+      "method": "PATCH",
+      "path": "/api/orders",
+      "status": 405,
+      "body": {
+        "code": "problem.method-not-allowed",
+        "detail": "method PATCH is not supported for /api/orders",
+        "instance": "/api/orders",
+        "status": 405,
+        "title": "Method Not Allowed",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 27,
+      "method": "GET",
+      "path": "/__loom_no_such_path",
+      "status": 404,
+      "body": {
+        "code": "problem.no-route",
+        "detail": "no route for GET /__loom_no_such_path",
+        "instance": "/__loom_no_such_path",
+        "status": 404,
+        "title": "Not Found",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 28,
+      "method": "POST",
+      "path": "/api/orders",
+      "status": 400,
+      "body": {
+        "code": "problem.malformed-body",
+        "detail": "Malformed JSON in request body",
+        "instance": "/api/orders",
+        "status": 400,
+        "title": "Bad Request",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 29,
+      "method": "GET",
+      "path": "/api/projections/trail/{id}",
+      "status": 404,
+      "body": {
+        "code": "problem.not-found",
+        "detail": "Trail {id} not found",
+        "instance": "/api/projections/trail/{id}",
+        "status": 404,
+        "title": "Not Found",
+        "type": "about:blank"
+      }
+    }
+  ]
+}

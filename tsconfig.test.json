@@ -28,9 +28,11 @@
     "noEmit": true,
     "rootDir": ".",
     "types": ["node"],
-    "outDir": "out-tsc-test"
+    "outDir": "out-tsc-test",
+    "baseUrl": ".",
+    "paths": { "~/*": ["kit/node/*"] }
   },
-  "include": ["test/**/*.ts", "src/**/*.ts"],
+  "include": ["test/**/*.ts", "src/**/*.ts", "kit/**/*.ts"],
   "exclude": [
     "node_modules",
     "out",

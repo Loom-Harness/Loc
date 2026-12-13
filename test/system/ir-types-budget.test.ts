@@ -30,8 +30,11 @@ const OPTIONAL_MEMBERS: Readonly<Record<string, number>> = {
   // Kept: a save-time precondition's `capabilityOrigin` is absent on a
   // hand-written one (only a capability splice has an origin), the `builtin`
   // mark, absent on every aggregate a model declares, and an aggregate's
-  // `derivedSurface`, absent outside a deployable's view of it.
-  "aggregate.ts": 15,
+  // `derivedSurface`, absent outside a deployable's view of it.  An aggregate's
+  // `observers` are absent when it declares none (every builtin and test-built
+  // aggregate), an observer's `guard` without a `when`, and its
+  // `capabilityOrigin` on a hand-written one, as for a precondition.
+  "aggregate.ts": 18,
 
   // Kept: the read clauses a find may lack (`requires`, `filter`,
   // `criterionRef`, `defaultSort`) and its four synthesis flags, the history
@@ -58,7 +61,7 @@ const OPTIONAL_MEMBERS: Readonly<Record<string, number>> = {
   // `exists` carries `forWrite` (only on `for write`) and `read` (only in an
   // in-app gate position; a query-position quantifier has no read); a `paren`
   // carries `can` only where a permission query `can o.op()` lowered to it.
-  "expr.ts": 34,
+  "expr.ts": 35,
 
   "members.ts": 12,
 
@@ -98,7 +101,7 @@ const OPTIONAL_MEMBERS: Readonly<Record<string, number>> = {
   "ui.ts": 24,
 
   // `QueryHandlerIR.origin`: present only on a handler a macro wrote.
-  "workflow.ts": 10,
+  "workflow.ts": 11,
 
   // `projection-let`'s `args` (only a parameterised query-time projection) and
   // `single` (only `P.get()`).

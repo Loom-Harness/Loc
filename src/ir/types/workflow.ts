@@ -122,6 +122,9 @@ export interface WorkflowIR extends Sourced, Correlating {
  *  `create`.  Every backend's explicit-handlers emitter reads these. */
 export interface CommandHandlerIR extends Answering {
   name: string;
+  /** The macro that wrote this handler (`scaffoldHandlers`); absent for one the
+   *  author wrote. */
+  origin?: OriginRef;
   params: ParamIR[];
   /** Stamped SOURCE FACT — the user wrote `commandHandler H(…): R extern;`.  An
    *  extern handler is BODYLESS: its implementation is a scaffold-once,
