@@ -509,9 +509,11 @@ export function renderRuntimeSchema(opts: {
     if (name && !schemaNames.includes(name)) schemaNames.push(name);
     return name;
   };
-  const systemTableFactory = systemFactory(opts.systemTables, registerSystemSchema);
-  if (opts.outbox) tables.push(outboxTable(opts.systemTables, systemTableFactory));
-  if (opts.workflowRuns) tables.push(workflowRunTable(opts.systemTables, systemTableFactory));
+  // Registered only by a system table emitted here, so a deployable with none
+  // declares no schema handle of its own.
+  const systemTableFactory = (): string => systemFactory(opts.systemTables, registerSystemSchema);
+  if (opts.outbox) tables.push(outboxTable(opts.systemTables, systemTableFactory()));
+  if (opts.workflowRuns) tables.push(workflowRunTable(opts.systemTables, systemTableFactory()));
   // The context schemas the history tables live in, as local handles: the
   // contexts' own schema modules re-export this one.
   const schemaDecls = schemaNames.map(
