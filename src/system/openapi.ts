@@ -48,6 +48,7 @@ import {
 import { contextOperations, routedPolymorphicRead } from "../ir/plan/repo-polymorphic.js";
 import { routedRequestSlot } from "../ir/plan/request-slot.js";
 import { resolveRoute } from "../ir/plan/route-handler.js";
+import { routeSuccess } from "../ir/plan/route-success.js";
 import { workflowRequestParams } from "../ir/plan/workflow-request.js";
 import { commandCreateReturnsSelf } from "../ir/plan/workflow-result.js";
 import { workflowRouteErrorStatuses } from "../ir/plan/workflow-route-status.js";
@@ -752,6 +753,22 @@ function explicitRoutes(
         };
       }
       const responses = returnResponse(h.returnType, doc);
+      // A result of type `X id` is sent as `{"id": …}` at the status the api
+      // declares for the route (`routeSuccess`), as the served route answers it.
+      const success = routeSuccess(api, route, h);
+      if (success.body === "id-object" && success.idOf) {
+        const name = `Create${success.idOf}Response`;
+        doc.schemas.set(name, {
+          type: "object",
+          properties: { id: { type: "string" } },
+          required: ["id"],
+        });
+        delete responses[200];
+        responses[success.status] = {
+          description: success.status === 201 ? "Created" : "OK",
+          content: json(ref(name)),
+        };
+      }
       for (const st of routedErrorStatuses(route, h, ctx)) responses[st] ??= problem(st);
       operation.responses = responses;
       addOperation(doc, `${API_BASE_PATH}${route.path}`, route.method.toLowerCase(), operation);
