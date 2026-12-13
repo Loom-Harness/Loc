@@ -1,5 +1,5 @@
 {
-  "title": "`observe onCreate | onUpdate | onDelete`: a body run after the write, in its transaction \u2014 a refused write never reaches it, a failing observer rolls the write back",
+  "title": "`observe onCreate | onUpdate | onDelete`: a body run after the write, in its transaction — a refused write never reaches it, a failing observer rolls the write back",
   "doc": "language",
   "backends": [
     "node"
@@ -15,5 +15,16 @@
     "unattributed": [
       "api.trail.byKey (no such aggregate)"
     ]
+  },
+  "behavioural": {
+    "xfail": {
+      "mikroorm": {
+        "//": "The node observer renders on the drizzle save only; the mikroorm adapter refuses the fixture at generate time with loom.observe-persistence-unsupported (registered under #7261).",
+        "issue": "#7261",
+        "expect": "error",
+        "match": "loom\\.observe-persistence-unsupported",
+        "reason": "an `observe` member renders on the drizzle save only; `persistence: mikroorm` refuses it honestly at generate time"
+      }
+    }
   }
 }

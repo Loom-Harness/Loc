@@ -169,7 +169,14 @@ export function renderSchema(
     // A built-in owns no table: its constant maps its fields onto the runtime
     // table its rows live in, and the scope helper picks its rows out.
     if (agg.builtin) {
-      tables.push(emitBuiltinTable(agg, eventPayloadMasks(ctx), opts.systemTables));
+      tables.push(
+        emitBuiltinTable(
+          agg,
+          eventPayloadMasks(ctx),
+          opts.systemTables,
+          systemFactory(opts.systemTables, registerSchema),
+        ),
+      );
       continue;
     }
     const schema = schemaFor(agg);
@@ -339,10 +346,13 @@ export function renderSchema(
   // records durable events here; the relay drains undispatched rows in
   // insert order (serial id) through the in-process dispatcher.
   if (!opts.context && (opts.outbox ?? hasDurableEvents(ctx)))
-    tables.push(outboxTable(opts.systemTables));
+    tables.push(outboxTable(opts.systemTables, systemFactory(opts.systemTables, registerSchema)));
   // Workflow runs (`src/ir/plan/workflow-run.ts`): on PGlite the drizzle
   // table is the DDL, so it carries exactly the shared columns.
-  if (!opts.context && opts.workflowRuns) tables.push(workflowRunTable(opts.systemTables));
+  if (!opts.context && opts.workflowRuns)
+    tables.push(
+      workflowRunTable(opts.systemTables, systemFactory(opts.systemTables, registerSchema)),
+    );
   // Persisted workflow-correlation state (workflow-and-applier.md A2-S2):
   // one row per running workflow instance, keyed by the correlation field, with
   // the saga state fields as columns.  Emitted for any workflow that declares a
@@ -495,8 +505,15 @@ export function renderRuntimeSchema(opts: {
     }
     tables.push(renderHistoryLookup(kind, targets, historyTableConst, HISTORY_TABLES_OF[kind]));
   }
-  if (opts.outbox) tables.push(outboxTable(opts.systemTables));
-  if (opts.workflowRuns) tables.push(workflowRunTable(opts.systemTables));
+  const registerSystemSchema = (name: string | undefined): string | undefined => {
+    if (name && !schemaNames.includes(name)) schemaNames.push(name);
+    return name;
+  };
+  // Registered only by a system table emitted here, so a deployable with none
+  // declares no schema handle of its own.
+  const systemTableFactory = (): string => systemFactory(opts.systemTables, registerSystemSchema);
+  if (opts.outbox) tables.push(outboxTable(opts.systemTables, systemTableFactory()));
+  if (opts.workflowRuns) tables.push(workflowRunTable(opts.systemTables, systemTableFactory()));
   // The context schemas the history tables live in, as local handles: the
   // contexts' own schema modules re-export this one.
   const schemaDecls = schemaNames.map(
@@ -637,8 +654,17 @@ export function camelizeSnake(s: string): string {
 // in the same transaction as the operation's aggregate save (atomic — the
 // row and the state change commit or roll back together).  See
 // `https://github.com/Loom-Harness/Loc/blob/cadbe3ba12fb833565704cb9d628c8f41b2090a8/docs/old/proposals/audit-and-logging.md`.
-function outboxTable(tables: SystemTables): string {
-  return `export const ${TS_RUNTIME.outboxTable} = pgTable("${tables.name.outbox}", {
+/** The drizzle table factory of the deployable's system tables: its schema's
+ *  `.table` (registering the schema declaration), or `pgTable` in `public`. */
+function systemFactory(
+  tables: SystemTables,
+  register: (name: string | undefined) => string | undefined,
+): string {
+  return register(tables.schema) ? `${schemaConstName(tables.schema!)}.table` : "pgTable";
+}
+
+function outboxTable(tables: SystemTables, factory: string): string {
+  return `export const ${TS_RUNTIME.outboxTable} = ${factory}("${tables.name.outbox}", {
   id: uuid("id").defaultRandom().primaryKey(),
   occurredAt: timestamp("occurred_at", { withTimezone: true }).notNull().defaultNow(),
   type: text("type").notNull(),
@@ -651,9 +677,9 @@ ${DELIVERY_COLUMNS.map((c) => `  ${camelizeSnake(c.name)}: ${drizzleDeliveryColu
 }
 
 /** The drizzle table of `_workflow_run`, from `RUN_COLUMNS`. */
-function workflowRunTable(tables: SystemTables): string {
+function workflowRunTable(tables: SystemTables, factory: string): string {
   return [
-    `export const ${TS_RUNTIME.workflowRunTable} = pgTable("${tables.name.workflowRun}", {`,
+    `export const ${TS_RUNTIME.workflowRunTable} = ${factory}("${tables.name.workflowRun}", {`,
     ...RUN_COLUMNS.map((c) => {
       const base = drizzleRuntimeColumn({ kind: c.type } as ColumnType, c.name);
       const pk = c.name === "id" ? ".primaryKey()" : "";
@@ -677,6 +703,7 @@ function emitBuiltinTable(
   agg: AggregateIR,
   masks: readonly EventPayloadMask[],
   systemTables: SystemTables,
+  factory: string,
 ): string {
   const b = builtinDescriptor(agg.name);
   const column = (kind: ColumnType["kind"], name: string, notNull: boolean): string =>
@@ -692,7 +719,7 @@ function emitBuiltinTable(
       [`  tenantId: ${column("text", b.tenantColumn, true)},`]
     : [];
   return [
-    `export const ${lowerFirst(plural(agg.name))} = pgTable("${systemTables.name[b.table]}", {`,
+    `export const ${lowerFirst(plural(agg.name))} = ${factory}("${systemTables.name[b.table]}", {`,
     `  id: ${drizzleIdColumn("id")}.primaryKey(),`,
     ...tenant,
     ...b.fields.map((f) =>

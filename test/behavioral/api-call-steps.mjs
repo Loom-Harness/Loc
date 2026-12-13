@@ -109,7 +109,7 @@ export async function run() {
       }));
     const ordersCoded = async (code) =>
       (await ordersDb.query("select id from orders.orders where code = $1", [code])).rows.length;
-    const keysOf = async () => (await ordersDb.query("select key, status from _idempotency_key order by created_at")).rows;
+    const keysOf = async () => (await ordersDb.query("select key, status from orders_svc.__idempotency_key order by created_at")).rows;
 
     // replay
     const k = { "idempotency-key": "replay-1" };
@@ -183,7 +183,7 @@ export async function run() {
       });
     };
     const runs = async () =>
-      (await shippingDb.query("select id, status, direction, seq, steps, failure from _workflow_run where workflow = 'fulfil' order by started_at")).rows;
+      (await shippingDb.query("select id, status, direction, seq, steps, failure from shipping_svc.__workflow_run where workflow = 'fulfil' order by started_at")).rows;
     const until = async (pred, ms = 10000) => {
       const end = Date.now() + ms;
       while (!(await pred())) {

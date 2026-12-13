@@ -81,7 +81,7 @@ export async function run() {
     const db = drizzle(pglite, { schema });
     ${applyMigrationsStmt(deplDir)}
     booted = await bootApp(db, { verifier: "dev-stub", infra: "in-process" });
-    // The relay stays up: the erasure workflow is a listener, delivered from \`_outbox\`.
+    // The relay stays up: the erasure workflow is a listener, delivered from \`__outbox\`.
     const app = booted.app;
     const send = async (who, method, path, body, headers = {}) => {
       const r = await app.fetch(new Request("http://x" + path, {

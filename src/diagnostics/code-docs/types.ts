@@ -62,6 +62,8 @@ export const anchors: Readonly<Record<string, string>> = {
   "loom.union-duplicate-variant": "09-payloads-and-unions.md#anonymous-union--a-or-b",
   "loom.union-read-undiscriminated":
     "09-payloads-and-unions.md#reading-a-union-in-a-body--match-first",
+  "loom.union-return-match-nonexhaustive":
+    "09-payloads-and-unions.md#returning-a-match--one-tag-per-arm",
   "loom.payload-response-field": "09-payloads-and-unions.md#record-forms--the-five-intents",
   "loom.payload-id-field": "09-payloads-and-unions.md#record-forms--the-five-intents",
   "loom.union-position": "09-payloads-and-unions.md#anonymous-union--a-or-b",

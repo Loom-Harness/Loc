@@ -2,7 +2,7 @@
 
 Loom's **transport layer** — the structurally-typed records that cross a boundary (HTTP, queue, internal call) rather than living as durable aggregate state. This chapter covers the five-keyword record family (`payload`/`command`/`query`/`response`/`error`), where a record is admitted as a type, discriminated unions in both surfaces (anonymous `A or B`, named `payload Foo = A | B`), the tagged `type` wire an operation return puts on the network, the *untagged* absence shape a union **find** uses instead, and how an `error` variant becomes an RFC-7807 ProblemDetails HTTP response. Reach for it when you need to know what JSON a union puts on the wire, why all five record keywords are interchangeable, or what status code an `error` maps to.
 
-> **Grammar:** `PayloadDecl` (`kind=PayloadKind name=ID …`), `PayloadKind` (`payload`/`command`/`query`/`response`/`error`), `ApiStatus` (`httpStatus <Error> -> <code>`) · **Validators:** `loom.union-position`, `loom.union-duplicate-variant`, `loom.union-variant-not-carrier`, `loom.union-find-shape-unsupported`, `loom.generic-arg-not-carrier`, `loom.generic-position`, `loom.payload-name-conflict`, `loom.payload-duplicate-field`, `loom.unmapped-error-status`, `loom.reserved-structural-error-name` · **Docs:** [`../payloads.md`](../payloads.md), [generic carriers](04-type-system.md#generic-carriers--paged), [handlers](03-domain-modeling.md#commandhandler--queryhandler)
+> **Grammar:** `PayloadDecl` (`kind=PayloadKind name=ID …`), `PayloadKind` (`payload`/`command`/`query`/`response`/`error`), `ApiStatus` (`httpStatus <Error> -> <code>`) · **Validators:** `loom.union-position`, `loom.union-duplicate-variant`, `loom.union-variant-not-carrier`, `loom.union-return-match-nonexhaustive`, `loom.union-find-shape-unsupported`, `loom.generic-arg-not-carrier`, `loom.generic-position`, `loom.payload-name-conflict`, `loom.payload-duplicate-field`, `loom.unmapped-error-status`, `loom.reserved-structural-error-name` · **Docs:** [`../payloads.md`](../payloads.md), [generic carriers](04-type-system.md#generic-carriers--paged), [handlers](03-domain-modeling.md#commandhandler--queryhandler)
 
 Aggregates are nominal state machines; **payloads are structurally-typed records**. The two ladders coexist — reach for an `aggregate` when you have durable, identified state with behaviour; reach for a payload when you have a shape that only flows across a wire. All examples below are generated from one scratch `system` (`Orders` context) once per backend pin; output is excerpted.
 
@@ -218,6 +218,19 @@ variant:
 
 ```ddd
 let t = match r { Order o => o.code, NotFound => "missing" }
+```
+
+### Returning a `match` — one tag per arm
+
+`return match { … }` in a union-returning operation tags each arm with its own variant, so every case needs an arm: an `else`, or a variant form naming every variant of the subject. A case with no arm is `loom.union-return-match-nonexhaustive`. See [payloads](../payloads.md#returning-a-match--one-tag-per-arm).
+
+```ddd
+operation decide(kind: string): Repaired or Rejected {
+  return match {
+    kind == "reject" => Rejected { reason: title },
+    else => Repaired { notes: title }
+  }
+}
 ```
 
 ## Named union — `payload Foo = A | B`

@@ -65,7 +65,8 @@ describe("MikroORM transactional outbox", () => {
     const entities = (await emit(sys("mikroorm"))).get("api/host/entities.ts")!;
     expect(entities).toContain("export class LoomOutboxRow {");
     expect(entities).toContain("new EntitySchema<LoomOutboxRow>({");
-    expect(entities).toContain('tableName: "_outbox",');
+    expect(entities).toContain('tableName: "__outbox",');
+    expect(entities).toContain('schema: "api",');
     expect(entities).toContain('id: { type: "string", primary: true },');
     expect(entities).toContain('occurredAt: { type: "Date", columnType: "timestamptz" },');
     expect(entities).toContain('payload: { type: "json", columnType: "jsonb" },');
