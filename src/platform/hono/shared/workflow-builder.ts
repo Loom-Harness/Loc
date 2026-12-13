@@ -129,6 +129,7 @@ import {
   workflowsReachDelete,
 } from "../../../ir/plan/referenced-delete.js";
 import { mergePatchArgs, patchGatePresenceArg } from "../../../ir/plan/request-slot.js";
+import type { SystemTables } from "../../../ir/plan/system-tables.js";
 import { scopeTenant } from "../../../ir/plan/tenant-scope.js";
 import { workflowRequestParams, workflowStartRecord } from "../../../ir/plan/workflow-request.js";
 import {
@@ -492,6 +493,8 @@ const OUTBOX = TS_RUNTIME.outboxTable;
 
 export function buildWorkflowsFile(
   ctx: EnrichedBoundedContextIR,
+  /** Where the deployable keeps its system tables. */
+  tables: SystemTables,
   /** resourceName → sourceType, so resource-op verb helpers can be
    *  imported from `../resources/<sourceType>`. */
   resourceSourceTypes: Map<string, string> = new Map(),
@@ -545,7 +548,7 @@ export function buildWorkflowsFile(
   starts: readonly WorkflowStart[] = [],
 ): string {
   if (ctx.workflows.length === 0)
-    return buildProducerOutboxFile(ctx, usingMikro, carriesOrigin, delivery, durable);
+    return buildProducerOutboxFile(ctx, tables, usingMikro, carriesOrigin, delivery, durable);
   // Build the body first; imports are derived from what the body actually
   // references (keeps the generated import line free of dead names per the
   // generated-code Biome gate). Aggregate / repository / VO / enum imports
@@ -1017,6 +1020,7 @@ export function buildWorkflowsFile(
     body.push(
       ...emitSubscriptionHandlers(
         ctx,
+        tables,
         helperDone,
         esInstanceWorkflows.length > 0,
         opFragments,
@@ -1051,7 +1055,9 @@ export function buildWorkflowsFile(
     body.push("");
     body.push(...emitDispatcherFactory(new Map(), usingMikro));
     body.push("");
-    body.push(...emitOutboxMachinery(durable, usingMikro, carriesOrigin, delivery, [ctx], sys));
+    body.push(
+      ...emitOutboxMachinery(tables, durable, usingMikro, carriesOrigin, delivery, [ctx], sys),
+    );
   }
   // The run helpers go ahead of the routes once a command route or a reactor
   // keeps a run.
@@ -1060,11 +1066,12 @@ export function buildWorkflowsFile(
       runHelpersAt,
       0,
       ...runHelperLines({
+        systemTables: tables,
         carriesOrigin,
         undos: runs.undos,
         resumes: runs.resumes,
         stepErrors: hasSteps,
-        claimSql: runClaimSql("${owner}", "${leaseMs}"),
+        claimSql: runClaimSql("${owner}", "${leaseMs}", tables),
         status: RUN_STATUS,
       }),
       "",
@@ -2331,6 +2338,7 @@ function handlerName(workflow: string, trigger: "on" | "create", event: string):
  *  factory for a context that has channel-routed subscriptions. */
 function emitSubscriptionHandlers(
   ctx: EnrichedBoundedContextIR,
+  tables: SystemTables,
   /** Workflows whose fold helpers were already emitted (by the instance-route
    *  prelude in `buildWorkflowsFile`); skip re-emitting to avoid duplicate
    *  declarations. */
@@ -2402,6 +2410,7 @@ function emitSubscriptionHandlers(
       ...(runPlan && runs
         ? emitReactionRunFn(
             fn,
+            tables,
             wf,
             sub.event,
             sub.param,
@@ -2418,6 +2427,7 @@ function emitSubscriptionHandlers(
         : wf.eventSourced
           ? emitEventSourcedHandlerFn(
               fn,
+              tables,
               wf,
               sub.trigger,
               sub.event,
@@ -2438,6 +2448,7 @@ function emitSubscriptionHandlers(
             )
           : emitHandlerFn(
               fn,
+              tables,
               wf,
               sub.trigger,
               sub.event,
@@ -2480,7 +2491,9 @@ function emitSubscriptionHandlers(
   );
   if (durable.size > 0) {
     out.push("");
-    out.push(...emitOutboxMachinery(durable, usingMikro, carriesOrigin, delivery, [ctx], sys));
+    out.push(
+      ...emitOutboxMachinery(tables, durable, usingMikro, carriesOrigin, delivery, [ctx], sys),
+    );
   }
   return out;
 }
@@ -2590,6 +2603,7 @@ function outboxPurgeStep(del: string): string[] {
  *  EntitySchema (M-T6.23) — same table, same at-least-once contract,
  *  same `__eventId` marker threaded onto the redelivered event. */
 function emitOutboxMachinery(
+  tables: SystemTables,
   durable: ReadonlySet<string>,
   usingMikro = false,
   carriesOrigin = false,
@@ -2680,7 +2694,7 @@ function emitOutboxMachinery(
   out.push(`  };`);
   out.push(`}`);
   out.push(``);
-  out.push(...emitDeliveryRelay(carriesOrigin, relayIsolations(delivery, contexts, sys)));
+  out.push(...emitDeliveryRelay(tables, carriesOrigin, relayIsolations(delivery, contexts, sys)));
   return out;
 }
 
@@ -2807,6 +2821,7 @@ function relayIsolations(
  *  without delivering and the one row is re-claimed by id in a transaction
  *  opened at the level, where it is delivered and settled the same way. */
 function emitDeliveryRelay(
+  tables: SystemTables,
   carriesOrigin: boolean,
   isolations: ReadonlyMap<string, string>,
 ): string[] {
@@ -2820,12 +2835,12 @@ function emitDeliveryRelay(
   out.push(`  attempts: number;`);
   out.push(`};`);
   out.push(``);
-  out.push(`const PICK_DELIVERY = ${JSON.stringify(deliveryPickSql("1"))};`);
-  out.push(`const PARK_UNDESTINED = ${JSON.stringify(parkUndestinedSql())};`);
+  out.push(`const PICK_DELIVERY = ${JSON.stringify(deliveryPickSql("1", tables))};`);
+  out.push(`const PARK_UNDESTINED = ${JSON.stringify(parkUndestinedSql(tables))};`);
   const pinned = [...isolations].sort(([x], [y]) => (x < y ? -1 : x > y ? 1 : 0));
   if (pinned.length > 0) {
     out.push(
-      `const [CLAIM_HEAD, CLAIM_TAIL] = ${JSON.stringify(deliveryClaimByIdSql())}.split("$1");`,
+      `const [CLAIM_HEAD, CLAIM_TAIL] = ${JSON.stringify(deliveryClaimByIdSql(tables))}.split("$1");`,
     );
     out.push(`/** The isolation level the workflow of a listener destination pins. */`);
     out.push(
@@ -3265,6 +3280,7 @@ function defaultLiteralFor(t: TypeIR, ctx: BoundedContextIR): string {
  *  already applied, here or on another replica. */
 function emitReactionWrapper(
   fn: string,
+  tables: SystemTables,
   consumerKey: string | undefined,
   eventName: string,
   paramName: string,
@@ -3295,7 +3311,7 @@ function emitReactionWrapper(
     if (consumerKey !== undefined) {
       out.push(
         `    if (__eventId !== undefined) {`,
-        `      const __claimed = await __tx.execute(${JSON.stringify(inboxClaimSql("?", "?", true))}, [${key}, __eventId]);`,
+        `      const __claimed = await __tx.execute(${JSON.stringify(inboxClaimSql("?", "?", true, tables))}, [${key}, __eventId]);`,
         `      if (__claimed.length === 0) return;`,
         `    }`,
       );
@@ -3312,7 +3328,7 @@ function emitReactionWrapper(
     if (consumerKey !== undefined) {
       out.push(
         `    if (__eventId !== undefined) {`,
-        `      const __claimed = await __db.execute(${T.sql}\`${inboxClaimSql(`\${${key}}`, "${__eventId}", true)}\`);`,
+        `      const __claimed = await __db.execute(${T.sql}\`${inboxClaimSql(`\${${key}}`, "${__eventId}", true, tables)}\`);`,
         `      if (__claimed.rows.length === 0) return;`,
         `    }`,
       );
@@ -3341,6 +3357,7 @@ function emitReactionWrapper(
  *  reading the row, and the row is saved at exit. */
 function emitHandlerFn(
   fn: string,
+  tables: SystemTables,
   wf: WorkflowIR,
   trigger: "on" | "create",
   eventName: string,
@@ -3385,6 +3402,7 @@ function emitHandlerFn(
   out.push(
     ...emitReactionWrapper(
       fn,
+      tables,
       consumerKey,
       eventName,
       paramName,
@@ -3517,6 +3535,7 @@ function emitHandlerFn(
  *  segment saved, so nothing before the recorded position runs again. */
 function emitReactionRunFn(
   fn: string,
+  tables: SystemTables,
   wf: WorkflowIR,
   eventName: string,
   paramName: string,
@@ -3640,7 +3659,7 @@ function emitReactionRunFn(
   if (consumerKey !== undefined)
     out.push(
       `    if (__eventId !== undefined) {`,
-      `      const __claimed = await __db.execute(${T.sql}\`${inboxClaimSql(`\${${key}}`, "${__eventId}", true)}\`);`,
+      `      const __claimed = await __db.execute(${T.sql}\`${inboxClaimSql(`\${${key}}`, "${__eventId}", true, tables)}\`);`,
       `      if (__claimed.rows.length === 0) return undefined;`,
       `    }`,
     );
@@ -3736,6 +3755,7 @@ function emitReactionRunFn(
  *  forbids it — state changes only through folded events). */
 function emitEventSourcedHandlerFn(
   fn: string,
+  tables: SystemTables,
   wf: WorkflowIR,
   trigger: "on" | "create",
   eventName: string,
@@ -3782,6 +3802,7 @@ function emitEventSourcedHandlerFn(
   out.push(
     ...emitReactionWrapper(
       fn,
+      tables,
       consumerKey,
       eventName,
       paramName,
@@ -3921,6 +3942,7 @@ function emitEventSourcedHandlerFn(
  *  with no durable events keeps returning "" (byte-identical). */
 function buildProducerOutboxFile(
   ctx: EnrichedBoundedContextIR,
+  tables: SystemTables,
   usingMikro = false,
   carriesOrigin = false,
   delivery: ReadonlyMap<string, readonly DeliveryRow[]> = new Map(),
@@ -3954,7 +3976,7 @@ function buildProducerOutboxFile(
   ];
   out.push(...emitDispatcherFactory(new Map(), usingMikro));
   out.push("");
-  out.push(...emitOutboxMachinery(durable, usingMikro, carriesOrigin, delivery, [ctx]));
+  out.push(...emitOutboxMachinery(tables, durable, usingMikro, carriesOrigin, delivery, [ctx]));
   const revived = relayRevivedValueObjects(durable, [ctx]);
   if (revived.length > 0) {
     out.splice(

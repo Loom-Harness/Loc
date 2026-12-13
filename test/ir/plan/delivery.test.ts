@@ -13,8 +13,11 @@ import {
   parkUndestinedSql,
 } from "../../../src/ir/plan/delivery.js";
 import { channelPlan } from "../../../src/ir/plan/index.js";
+import { systemTablesOf } from "../../../src/ir/plan/system-tables.js";
 import type { SystemIR } from "../../../src/ir/types/loom-ir.js";
 import { buildLoomModel } from "../../_helpers/index.js";
+
+const TABLES = systemTablesOf({ name: "api", platform: "node" });
 
 const MODEL = `
 system Acme {
@@ -104,12 +107,12 @@ describe("the claim and the table", () => {
   });
 
   it("the pick holds a keyed row back behind an older undelivered row of its key", () => {
-    const sql = deliveryPickSql("1");
+    const sql = deliveryPickSql("1", TABLES);
     expect(sql).toContain("p.order_key = d.order_key");
     expect(sql).toContain("p.dispatched_at is null and p.position < d.position");
     expect(sql).toContain("skip locked");
     expect(sql).toContain("d.destination is not null");
-    expect(parkUndestinedSql()).toContain("destination is null");
+    expect(parkUndestinedSql(TABLES)).toContain("destination is null");
   });
 
   it("a kafka work queue starts at the earliest offset, a log at the latest", () => {

@@ -173,6 +173,7 @@ import { handlerFor, sentRecord } from "../../../ir/plan/command-bus.js";
 import { anonymousRoutes, entrySurface } from "../../../ir/plan/entry-surface.js";
 import { historyActorsOn, resolvesHistoryActors } from "../../../ir/plan/history-actor.js";
 import { reachedWorkflowStarts } from "../../../ir/plan/route-handler.js";
+import { type SystemTables, systemTablesOf } from "../../../ir/plan/system-tables.js";
 import { startAnswer } from "../../../ir/plan/workflow-start.js";
 import {
   type BoundedContextIR,
@@ -256,7 +257,6 @@ import {
 import { API_BASE_PATH } from "../../../util/api-base.js";
 import { lines } from "../../../util/code-builder.js";
 import { lowerFirst, plural } from "../../../util/naming.js";
-import { RUNTIME_TABLES } from "../../../util/runtime-tables.js";
 import { RUNTIME_HEADERS } from "../../../util/runtime-wire-names.js";
 import { UUID_WIRE_REGEX_LITERAL } from "../../../util/uuid-wire.js";
 import { emitApiClientModule } from "./adapters/api-client.js";
@@ -1084,6 +1084,9 @@ export function generateTypeScriptForContexts(
 ): Map<string, string> {
   const emitTrace = !!options.emitTrace;
   const sourcemap = options.sourcemap;
+  // Where this deployable keeps its system tables — read by every emitter that
+  // names one.
+  const systemTables = systemTablesOf(system.deployable);
   // Where each piece of code lives: one folder per hosted context, one per
   // served api, beside host/ platform/ kernel/ (generator/typescript/layout.ts).
   const layout = codeLayout({
@@ -1350,6 +1353,7 @@ export function generateTypeScriptForContexts(
     out.set(
       NODE_FILES.hostEntities,
       renderMikroEntities(merged.aggregates, merged, mikroShapeOf, {
+        systemTables,
         audit: auditTargets,
         provenance: provenanceTargets,
         // Transactional-outbox Row — the mikro twin of the drizzle
@@ -1380,6 +1384,7 @@ export function generateTypeScriptForContexts(
     const ownEnums = new Set(enumOwner.keys());
     const contextSchemas = contexts.map((c) => {
       const text = renderSchema(c, {
+        systemTables,
         workflowRuns,
         resolveDataSource,
         resolveWorkflowSchema,
@@ -1406,6 +1411,7 @@ export function generateTypeScriptForContexts(
       NODE_FILES.platformSchema,
       asModule(
         renderRuntimeSchema({
+          systemTables,
           enums: sharedEnums,
           outbox: durableEvents,
           workflowRuns,
@@ -1515,6 +1521,7 @@ export function generateTypeScriptForContexts(
     const workflowOpFragments: OpFragment[] | undefined = sourcemap ? [] : undefined;
     const workflowsContent = buildWorkflowsFile(
       merged,
+      systemTables,
       resourceSourceTypes,
       workflowOpFragments,
       resolveStreamContext,
@@ -1543,11 +1550,18 @@ export function generateTypeScriptForContexts(
   if (merged.projections.some(isMaterializedProjection)) {
     out.set(
       NODE_FILES.projections,
-      buildProjectionsFile(merged, usingMikro, chPlan.receivesDurable, system.sys, delivery),
+      buildProjectionsFile(
+        merged,
+        systemTables,
+        usingMikro,
+        chPlan.receivesDurable,
+        system.sys,
+        delivery,
+      ),
     );
   }
   // The consumer inbox's retention purge, wherever the deployable carries it.
-  if (inboxPurge) out.set(NODE_FILES.inboxPurge, buildInboxPurgeFile(usingMikro));
+  if (inboxPurge) out.set(NODE_FILES.inboxPurge, buildInboxPurgeFile(usingMikro, systemTables));
   // Query-time projections (read-path-architecture.md rev.13) — the always-
   // current read model of the query-time projection read.  Emitted to a distinct
   // file (`http/query-projections.ts`, mounted under `/projections`) since the
@@ -1641,6 +1655,7 @@ export function generateTypeScriptForContexts(
   out.set(
     NODE_FILES.hostApp,
     renderHttpIndex(merged, {
+      systemTables,
       byIdCache: byIdCacheModule !== null,
       authRequired,
       persistence: usingMikro ? "mikroorm" : "drizzle",
@@ -1713,7 +1728,10 @@ export function generateTypeScriptForContexts(
   };
   // The callee's key store, beside the app shell that mounts it.
   if (keepsKeys)
-    out.set(NODE_FILES.idempotency, renderIdempotencyModule(usingMikro ? "mikroorm" : "drizzle"));
+    out.set(
+      NODE_FILES.idempotency,
+      renderIdempotencyModule(usingMikro ? "mikroorm" : "drizzle", systemTables),
+    );
   const place = (
     ctxName: string,
     category: HonoArtifactCategory,
@@ -2087,6 +2105,7 @@ export function generateTypeScriptForContexts(
     emitTypescriptMigrations(
       system.migrations ?? [],
       out,
+      systemTables,
       usingMikro ? "mikroorm" : "drizzle",
       system.sys,
     );
@@ -2108,8 +2127,8 @@ export function generateTypeScriptForContexts(
     // …drizzle only: the mikroorm adapter maps its tables with no schema and
     // creates them itself, so its raw INSERT stays unqualified (see
     // `emitMikroSeeds`).
-    if (usingMikro) emitMikroSeeds(merged, out);
-    else emitTypescriptSeeds(merged, out, seedSchemaFor);
+    if (usingMikro) emitMikroSeeds(merged, out, systemTables);
+    else emitTypescriptSeeds(merged, out, systemTables, seedSchemaFor);
   }
   const hasSeeds = out.has(NODE_FILES.seed);
   // decimal.js is conditional: only depended on when at least one
@@ -2175,7 +2194,10 @@ export function generateTypeScriptForContexts(
   const hasTimers = ownedTimers.length > 0;
   if (hasTimers) {
     const eventByName = new Map<string, EventIR>(merged.events.map((e) => [e.name, e]));
-    out.set(NODE_FILES.scheduler, renderTimerScheduler(ownedTimers, eventByName, usingMikro));
+    out.set(
+      NODE_FILES.scheduler,
+      renderTimerScheduler(ownedTimers, eventByName, usingMikro, systemTables),
+    );
   }
 
   // Broker transport (channels.md; M-T4.4).  A deployable that wires
@@ -2260,6 +2282,7 @@ export function generateTypeScriptForContexts(
   // The single job of this file is to stop the upward search.
   out.set("vitest.config.ts", renderVitestConfig(projectImportsDecimalJs));
   const entryConfig: ProjectEntryConfig = {
+    systemTables,
     runMigrationsAtBoot: hasMigrations,
     userShape: authRequired ? system.sys.user : undefined,
     resourceImports,
@@ -2720,13 +2743,13 @@ export default defineConfig({
  *  migration whose SQL fails logs `migration_failed` — carrying every link of
  *  that chain with the driver's Postgres `code`/`detail`/`constraint` — and
  *  aborts boot at once. */
-function renderHonoBootMigrate(): string {
+function renderHonoBootMigrate(tables: SystemTables): string {
   const { maxAttempts, baseDelayMs, maxDelayMs } = BOOT_DB_RETRY;
   return lines(
     "",
     "// Apply pending schema migrations before serving traffic.  The runtime",
     `// migrator (${NODE_FILES.migrate}) applies each chain ${NODE_FILES.chains}`,
-    "// lists, tracking each in its own `<schema>.__drizzle_migrations`;",
+    `// lists, tracking each in its own \`<schema>.${tables.name.migrations}\`;`,
     "// idempotent across boots.  Bracketed with the catalog migration",
     "// lifecycle events (observability.md) — the migrator runs the",
     "// whole batch in one opaque call, so there's no per-migration",
@@ -2797,6 +2820,8 @@ function renderHonoBootMigrate(): string {
 /** What the deployable's start-up sequence wires — the inputs of both
  *  `boot.ts` (the sequence itself) and `index.ts` (the server around it). */
 interface ProjectEntryConfig {
+  /** Where the deployable keeps its system tables. */
+  readonly systemTables: SystemTables;
   readonly runMigrationsAtBoot: boolean;
   readonly userShape?: UserIR;
   readonly resourceImports: readonly string[];
@@ -2902,7 +2927,7 @@ function renderProjectBootTs(cfg: ProjectEntryConfig): string {
     projectionTeeEmitted,
   } = cfg;
   const seedCall = runSeedsAtBoot
-    ? `\n// Apply first-boot seed data after migrations (database-seeding.md).\n// Ship-once per dataset via the ${RUNTIME_TABLES.seed} marker; idempotent across boots.\nawait ${T.runSeeds}(db);\n`
+    ? `\n// Apply first-boot seed data after migrations (database-seeding.md).\n// Ship-once per dataset via the ${cfg.systemTables.name.seed} marker; idempotent across boots.\nawait ${T.runSeeds}(db);\n`
     : "";
   // Boot asserts a verifier is registered (below) when auth is required.
   // With an `auth { oidc }` block (D-AUTH-OIDC) we register the generated
@@ -3058,7 +3083,7 @@ function renderProjectBootTs(cfg: ProjectEntryConfig): string {
         outboxRelay
           ? `// Transactional outbox (docs/channels.md): durable events (carried by a
 // channel with retention: log | work, or consumed by an in-process listener)
-// are recorded in ${RUNTIME_TABLES.outbox} by the app's dispatcher; the relay
+// are recorded in ${cfg.systemTables.name.outbox} by the app's dispatcher; the relay
 // drains them through the in-process dispatcher at-least-once.  Consumers
 // must tolerate redelivery.
 `
@@ -3257,7 +3282,7 @@ function renderProjectIndexTs(cfg: ProjectEntryConfig): string {
   // `db/migrate.ts` — Drizzle's migrator plus the non-transactional files a
   // `CREATE INDEX CONCURRENTLY` needs (`emitTypescriptMigrations`).
   const migImport = `${tsImportSlot(NODE_MODULES.migrate)}\n`;
-  const migCall = runMigrationsAtBoot ? renderHonoBootMigrate() : "";
+  const migCall = runMigrationsAtBoot ? renderHonoBootMigrate(cfg.systemTables) : "";
   // Persistence wiring (D-REALIZATION-AXES `persistence:`) — drizzle (pg pool +
   // boot-time migrate) vs mikroorm (MikroORM.init + the same boot-time migrate).
   const importHeader = usingMikro

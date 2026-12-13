@@ -24,10 +24,14 @@ import {
   contextReceivesDurable,
   eventLogTable,
   hasStateRow,
-  INBOX_TABLE,
   inboxDedupes,
 } from "../ir/plan/index.js";
 import { chainKey, type MigrationChainUnit, migrationChains } from "../ir/plan/migration-chains.js";
+import {
+  FROZEN_SYSTEM_TABLES,
+  type SystemTables,
+  systemTablesOfHost,
+} from "../ir/plan/system-tables.js";
 import { contextKeepsRuns, RUN_COLUMNS, RUN_LEASE_INDEX } from "../ir/plan/workflow-run.js";
 import type {
   AggregateIR,
@@ -109,8 +113,6 @@ import {
   workflowStateTableName,
 } from "../util/naming.js";
 import { ROW_VERSION_COLUMN } from "../util/row-version.js";
-import { RUNTIME_TABLES } from "../util/runtime-tables.js";
-import { TIMER_CLAIM_TABLE } from "../util/timer.js";
 import {
   enumJsonPlaces,
   enumRenameKey,
@@ -212,6 +214,10 @@ export function schemaFromModule(
    *  Defaults to the context's own durable channels for schema-only unit
    *  tests. */
   hasOutbox: (ctx: EnrichedBoundedContextIR) => boolean = (ctx) => contextHasOutbox(ctx),
+  /** Where the runtime tables live (`systemTablesOf` of the deployable whose
+   *  chain records them).  Defaults to the frozen spelling for schema-only
+   *  callers. */
+  systemTables: SystemTables = FROZEN_SYSTEM_TABLES,
 ): SchemaSnapshot {
   const tables: TableShape[] = [];
   const withContext = include !== "runtime";
@@ -442,28 +448,30 @@ export function schemaFromModule(
   // insert order (the serial id) through the in-process dispatcher.
   const runtimeContexts = withRuntime ? module.contexts : [];
   if (runtimeContexts.some((c) => hasOutbox(c))) {
-    tables.push(outboxTableShape(module.name));
+    tables.push(outboxTableShape(module.name, systemTables));
   }
   // Consumer inbox (D-CONSUMER-INBOX): one shared table when some consumer
   // of the module claims a durably delivered event, on the plan's answer.
   // Machinery, like the outbox, so it takes no context schema.
   if (runtimeContexts.some((c) => inboxDedupes(c, receivesDurable(c)))) {
-    tables.push(inboxTableShape(module.name));
+    tables.push(inboxTableShape(module.name, systemTables));
   }
   // Workflow runs (`src/ir/plan/workflow-run.ts`): one row per run of a body
   // that commits more than once.  Machinery, like the outbox: no context
   // schema.
   if (runtimeContexts.some((c) => keepsRuns(c))) {
-    tables.push(workflowRunTableShape(module.name));
+    tables.push(workflowRunTableShape(module.name, systemTables));
   }
   // The idempotency-key store (`src/ir/plan/effect-key.ts`): a deployable
   // another deployable calls replays the first answer to a repeated key.
   // Machinery: no context schema.
-  if (withRuntime && keepsIdempotencyKeys) tables.push(idempotencyKeyTableShape(module.name));
+  if (withRuntime && keepsIdempotencyKeys)
+    tables.push(idempotencyKeyTableShape(module.name, systemTables));
   // `every:` timer single-fire (decision D-TIMER-SINGLE-FIRE): one claim row
   // per timer, advanced once per period by whichever replica claims it first.
   // Machinery, not domain — no context schema.
-  if (withRuntime && ownsIntervalTimer) tables.push(timerClaimTableShape(module.name));
+  if (withRuntime && ownsIntervalTimer)
+    tables.push(timerClaimTableShape(module.name, systemTables));
   // Cross-context id references get NO foreign key (M-T4.4): the SQL
   // renderer qualifies an FK with the REFERENCING table's schema, so a
   // reference into another context would point at a table that doesn't
@@ -549,9 +557,10 @@ function withoutIndexesImpliedByUnique(indexes: IndexShape[]): IndexShape[] {
 /** The transactional-outbox table (docs/channels.md) — one per
  *  module whose contexts carry any durable channel (`retention: log | work`).
  *  Fixed shape; the relay drains undispatched rows ordered by `occurred_at`. */
-function outboxTableShape(ownerModule: string): TableShape {
+function outboxTableShape(ownerModule: string, t: SystemTables): TableShape {
   return {
-    name: RUNTIME_TABLES.outbox,
+    name: t.name.outbox,
+    ...(t.schema === undefined ? {} : { schema: t.schema }),
     ownerModule,
     columns: [
       { name: "id", type: { kind: "uuid" }, nullable: false, default: "gen_random_uuid()" },
@@ -580,15 +589,15 @@ function outboxTableShape(ownerModule: string): TableShape {
     // backlog, not the table.
     indexes: [
       {
-        name: RUNTIME_TABLES.outboxPendingIdx,
-        table: RUNTIME_TABLES.outbox,
+        name: t.index.outboxPending,
+        table: t.name.outbox,
         columns: ["occurred_at"],
         unique: false,
         predicate: OUTBOX_PENDING_PREDICATE,
       },
       {
-        name: DELIVERY_KEY_INDEX.name,
-        table: RUNTIME_TABLES.outbox,
+        name: t.index.outboxKey,
+        table: t.name.outbox,
         columns: [...DELIVERY_KEY_INDEX.columns],
         unique: false,
         predicate: DELIVERY_KEY_INDEX.predicate,
@@ -598,9 +607,10 @@ function outboxTableShape(ownerModule: string): TableShape {
 }
 
 /** The workflow-run table: one row per run (`RUN_COLUMNS`). */
-function workflowRunTableShape(ownerModule: string): TableShape {
+function workflowRunTableShape(ownerModule: string, t: SystemTables): TableShape {
   return {
-    name: RUNTIME_TABLES.workflowRun,
+    name: t.name.workflowRun,
+    ...(t.schema === undefined ? {} : { schema: t.schema }),
     ownerModule,
     columns: RUN_COLUMNS.map((c) => ({
       name: c.name,
@@ -612,8 +622,8 @@ function workflowRunTableShape(ownerModule: string): TableShape {
     foreignKeys: [],
     indexes: [
       {
-        name: RUN_LEASE_INDEX.name,
-        table: RUNTIME_TABLES.workflowRun,
+        name: t.index.workflowRunLease,
+        table: t.name.workflowRun,
         columns: [...RUN_LEASE_INDEX.columns],
         unique: false,
         predicate: RUN_LEASE_INDEX.predicate,
@@ -623,9 +633,10 @@ function workflowRunTableShape(ownerModule: string): TableShape {
 }
 
 /** The idempotency-key store: one row per `(scope, key)` (`IDEMPOTENCY_COLUMNS`). */
-function idempotencyKeyTableShape(ownerModule: string): TableShape {
+function idempotencyKeyTableShape(ownerModule: string, t: SystemTables): TableShape {
   return {
-    name: RUNTIME_TABLES.idempotencyKey,
+    name: t.name.idempotencyKey,
+    ...(t.schema === undefined ? {} : { schema: t.schema }),
     ownerModule,
     columns: IDEMPOTENCY_COLUMNS.map((c) => ({
       name: c.name,
@@ -643,9 +654,10 @@ function idempotencyKeyTableShape(ownerModule: string): TableShape {
  *  applied, written in the consumer's own transaction.  The inbox purge
  *  deletes rows older than the outbox retention window, the same window a
  *  redelivery can arrive in. */
-function inboxTableShape(ownerModule: string): TableShape {
+function inboxTableShape(ownerModule: string, t: SystemTables): TableShape {
   return {
-    name: INBOX_TABLE,
+    name: t.name.inbox,
+    ...(t.schema === undefined ? {} : { schema: t.schema }),
     ownerModule,
     columns: [
       { name: "consumer", type: { kind: "text" }, nullable: false },
@@ -662,9 +674,10 @@ function inboxTableShape(ownerModule: string): TableShape {
  *  (`floor(epoch_ms / everyMs)` on the database clock) it fired in.  Every
  *  backend's tick claims a period with `timerClaimSql` (`util/timer.ts`); the
  *  row needs no index beyond its primary key. */
-function timerClaimTableShape(ownerModule: string): TableShape {
+function timerClaimTableShape(ownerModule: string, t: SystemTables): TableShape {
   return {
-    name: TIMER_CLAIM_TABLE,
+    name: t.name.timer,
+    ...(t.schema === undefined ? {} : { schema: t.schema }),
     ownerModule,
     columns: [
       { name: "timer", type: { kind: "text" }, nullable: false },
@@ -2906,6 +2919,7 @@ export function buildMigrations(
         (ctx) => contextKeepsRuns(ctx, allSystemContexts),
         u.kind === "deployable" && keepsIdempotencyHost(u.host),
         (ctx) => contextHasOutbox(ctx, sys),
+        systemTablesOfHost(sys, u.host),
       ),
     );
   }

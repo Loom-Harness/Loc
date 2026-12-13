@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { renderEctoStep } from "../../src/generator/elixir/migrations-emit.js";
 import { renderPgStep } from "../../src/generator/sql-pg.js";
-import { INBOX_TABLE } from "../../src/ir/plan/index.js";
+import { systemTablesOf } from "../../src/ir/plan/system-tables.js";
 import type {
   ColumnShape,
   MigrationStep,
@@ -3653,7 +3653,9 @@ describe("buildMigrations — consumer inbox for a durable channel declared in a
         .steps.filter(
           (s): s is Extract<MigrationStep, { op: "createTable" }> => s.op === "createTable",
         );
-    expect(createdIn("deployable", "d").map((s) => s.table.name)).toContain(INBOX_TABLE);
+    expect(createdIn("deployable", "d").map((s) => s.table.name)).toContain(
+      systemTablesOf({ name: "d", platform: "node" }).name.inbox,
+    );
     const feed = createdIn("context", "AdminFeed").find((s) => s.table.name.endsWith("feeds"))!;
     expect(feed.table.columns.map((c) => c.name)).not.toContain("last_event_id");
   });

@@ -25,7 +25,6 @@
 // and which a broker carries is `channel-plan.ts`.
 // `test/system/delivery-plan-census.test.ts` refuses a re-derived copy.
 
-import { RUNTIME_TABLES } from "../../util/runtime-tables.js";
 import type {
   BoundedContextIR,
   EventSubscriptionIR,
@@ -37,6 +36,7 @@ import type {
 import type { BrokerBinding } from "./channel-bindings.js";
 import { type ChannelPlan, deliversLocally } from "./channel-plan.js";
 import { foldConsumerKey, workflowConsumerKey } from "./consumer-inbox.js";
+import type { SystemTables } from "./system-tables.js";
 import { subscriptionHandler } from "./workflow-subscriptions.js";
 
 // ---------------------------------------------------------------------------
@@ -242,7 +242,6 @@ export const DELIVERY_COLUMNS: readonly DeliveryColumn[] = [
 /** The index the per-key pick's "older undelivered row of this key" probe
  *  reads: `(destination, order_key, position)` over the undelivered rows. */
 export const DELIVERY_KEY_INDEX = {
-  name: `${RUNTIME_TABLES.outbox}_key_idx`,
   columns: ["destination", "order_key", "position"],
   predicate: "dispatched_at IS NULL",
 } as const;
@@ -253,8 +252,8 @@ export const DELIVERY_KEY_INDEX = {
  *  row of the same destination and key exists — a parked row included, so a
  *  parked row holds back later rows of its key for that destination only.
  *  `limit` is the backend's placeholder or literal. */
-export function deliveryPickSql(limit: string): string {
-  const t = RUNTIME_TABLES.outbox;
+export function deliveryPickSql(limit: string, tables: SystemTables): string {
+  const t = tables.ref("outbox");
   return [
     `select * from ${t} d`,
     `where d.dispatched_at is null and d.dead_at is null and d.destination is not null`,
@@ -272,16 +271,16 @@ export function deliveryPickSql(limit: string): string {
  *  while this one is undelivered, so the re-claim needs none; a row another
  *  relay holds, or that was delivered or parked since the pick, yields
  *  nothing. */
-export function deliveryClaimByIdSql(): string {
-  const t = RUNTIME_TABLES.outbox;
+export function deliveryClaimByIdSql(tables: SystemTables): string {
+  const t = tables.ref("outbox");
   return `select * from ${t} d where d.id = $1 and d.dispatched_at is null and d.dead_at is null for update skip locked`;
 }
 
 /** The rows written before the delivery columns existed: no destination, so
  *  no relay can deliver them.  A relay parks them so
  *  they surface as dead letters instead of waiting forever. */
-export function parkUndestinedSql(): string {
-  return `update ${RUNTIME_TABLES.outbox} set dead_at = now(), last_error = 'no destination' where destination is null and dispatched_at is null and dead_at is null`;
+export function parkUndestinedSql(tables: SystemTables): string {
+  return `update ${tables.ref("outbox")} set dead_at = now(), last_error = 'no destination' where destination is null and dispatched_at is null and dead_at is null`;
 }
 
 // ---------------------------------------------------------------------------
