@@ -18,6 +18,59 @@
     },
     {
       "seq": 2,
+      "method": "POST",
+      "path": "/api/notes",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 3,
+      "method": "POST",
+      "path": "/api/notes/{id}/update",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 4,
+      "method": "GET",
+      "path": "/api/notes/{id}",
+      "status": 200,
+      "body": {
+        "id": "<volatile:key>",
+        "rowVersion": 2,
+        "text": "y"
+      }
+    },
+    {
+      "seq": 5,
+      "method": "GET",
+      "path": "/api/notes",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "id": "<volatile:key>",
+            "rowVersion": 2,
+            "text": "y"
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 1,
+        "totalPages": 1
+      }
+    },
+    {
+      "seq": 6,
+      "method": "DELETE",
+      "path": "/api/notes/{id}",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 7,
       "method": "PATCH",
       "path": "/api/rows",
       "status": 405,
@@ -31,7 +84,7 @@
       }
     },
     {
-      "seq": 3,
+      "seq": 8,
       "method": "GET",
       "path": "/__loom_no_such_path",
       "status": 404,
@@ -45,7 +98,7 @@
       }
     },
     {
-      "seq": 4,
+      "seq": 9,
       "method": "POST",
       "path": "/api/rows",
       "status": 400,
@@ -55,6 +108,23 @@
         "instance": "/api/rows",
         "status": 400,
         "title": "Bad Request",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 10,
+      "method": "POST",
+      "path": "/api/notes/{id}/update",
+      "status": 404,
+      "body": {
+        "code": "problem.not-found",
+        "detail": "Note {id} not found",
+        "instance": "/api/notes/{id}/update",
+        "params": {
+          "type": "Support.Note"
+        },
+        "status": 404,
+        "title": "Not Found",
         "type": "about:blank"
       }
     }

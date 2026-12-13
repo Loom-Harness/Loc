@@ -33,5 +33,11 @@ system HandlerPayloadArrayParam {
   test e2e "an array of payload records and a parameter named body reach the handler" against d {
     expect(api.support.import([{ name: "a", weight: 1 }, { name: "b", weight: 2 }])).toBe(2)
     expect(api.support.echo("hi")).toBe("hi")
+    // The derived routes of the aggregate that backs the datasource.
+    let n = api.notes.create({ text: "x" })
+    api.notes.update(n, { text: "y" })
+    expect(api.notes.getById(n).text).toBe("y")
+    expect(api.notes.all().items.length).toBe(1)
+    api.notes.destroy(n)
   }
 }
