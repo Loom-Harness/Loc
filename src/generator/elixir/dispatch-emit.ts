@@ -17,6 +17,7 @@ import {
   subscriptionHandler,
   workflowConsumerKey,
 } from "../../ir/plan/index.js";
+import { FROZEN_SYSTEM_TABLES } from "../../ir/plan/system-tables.js";
 import type {
   ChannelIR,
   EnrichedBoundedContextIR,
@@ -913,7 +914,7 @@ function renderProjectionFoldHandler(
   // A durably delivered event folds once: the consumer-inbox claim commits
   // with the row write, in one transaction.  An event dispatched inline has no
   // id and is never redelivered.
-  const claimSql = inboxClaimSql("$1", "$2", true);
+  const claimSql = inboxClaimSql("$1", "$2", true, FROZEN_SYSTEM_TABLES);
   const once =
     consumerKey !== undefined
       ? `  defp fold(${args}) do

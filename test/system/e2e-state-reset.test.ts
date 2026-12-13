@@ -22,6 +22,8 @@
 
 import ts from "typescript";
 import { describe, expect, it } from "vitest";
+import { systemTablesOf } from "../../src/ir/plan/system-tables.js";
+import type { DeployableIR } from "../../src/ir/types/loom-ir.js";
 import {
   RESET_PRESERVED_TABLES,
   resetTableDiscoverySql,
@@ -491,7 +493,7 @@ describe("the reset preserves every backend's migration ledger", () => {
   // table a given backend does not have costs nothing, forgetting one costs a
   // corrupted database one restart later.
   it("excludes the ledger table of all five backends", () => {
-    const sql = resetTableDiscoverySql();
+    const sql = resetTableDiscoverySql(systemTablesOf({ name: "d", platform: "node" }));
     // Each chain keeps its ledger beside the tables it migrates, so every
     // ledger is excluded by table name, node's included.
     for (const ledger of [
@@ -570,7 +572,11 @@ describe("the reset preserves every backend's migration ledger", () => {
       );
       const src = anyFile(out, path)!;
       expect(src, `${platform} emits the reset`).toContain(TEST_RESET_PATH);
-      expect(src, `${platform} preserves the ledgers`).toContain(resetTableDiscoverySql());
+      expect(src, `${platform} preserves the ledgers`).toContain(
+        resetTableDiscoverySql(
+          systemTablesOf({ name: "d", platform: platform as DeployableIR["platform"] }),
+        ),
+      );
       expect(src, `${platform} guards the route`).toMatch(gate);
       // …and the guard reads the shared switch, so the contract is one rule
       // rather than five spellings that drift apart.

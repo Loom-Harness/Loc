@@ -1,4 +1,5 @@
 import { chainHistories } from "../../../ir/plan/migration-chains.js";
+import type { SystemTables } from "../../../ir/plan/system-tables.js";
 import type { MigrationsIR } from "../../../ir/types/migrations-ir.js";
 import type { SystemIR } from "../../../ir/types/system.js";
 import { splitTransactionalSteps } from "../../../ir/util/migration-steps.js";
@@ -97,9 +98,6 @@ export function migrationUnits(generations: readonly MigrationsIR[]): MigrationU
   return units;
 }
 
-/** The ledger table every chain keeps in its history schema. */
-export const MIGRATION_LEDGER_TABLE = "__drizzle_migrations";
-
 /** The migrations folder, shipped in the image: the chain manifest and one
  *  folder per chain (`chainFolder`), each with its own `meta/_journal.json`. */
 export const MIGRATIONS_DIR = NODE_FILES.migrations;
@@ -112,12 +110,18 @@ export const MIGRATIONS_DIR = NODE_FILES.migrations;
 export function emitTypescriptMigrations(
   migrations: MigrationsIR[],
   out: Map<string, string>,
+  tables: SystemTables,
   persistence: "drizzle" | "mikroorm" = "drizzle",
   sys?: Pick<SystemIR, "subdomains" | "deployables" | "dataSources">,
 ): void {
   // The runner ships whenever the project migrates at boot — `index.ts`
   // imports it on exactly that condition.
-  out.set(NODE_FILES.migrate, persistence === "mikroorm" ? MIGRATE_MIKRO_TS : MIGRATE_TS);
+  out.set(
+    NODE_FILES.migrate,
+    persistence === "mikroorm"
+      ? renderMigrateMikroTs(tables.name.migrations)
+      : renderMigrateTs(tables.name.migrations),
+  );
   out.set(
     NODE_FILES.migrateCli,
     persistence === "mikroorm" ? MIGRATE_MIKRO_CLI_TS : MIGRATE_CLI_TS,
@@ -203,12 +207,13 @@ function renderJournal(units: readonly MigrationUnit[]): string {
  *  failed non-transactional file is retried whole on the next boot; its
  *  statements are written to be re-runnable (`DROP INDEX CONCURRENTLY IF
  *  EXISTS` first). */
-const MIGRATE_TS = `// Auto-generated.  Boot-time migration runner over the chain journals.
+function renderMigrateTs(ledgerTable: string): string {
+  return `// Auto-generated.  Boot-time migration runner over the chain journals.
 //
 // ${MIGRATIONS_DIR}/${CHAIN_MANIFEST} lists the migration chains in apply order:
 // the deployable's own chain, then one chain per context.  Each chain is a
 // folder with its own meta/_journal.json and its own ledger,
-// "<schema>".${MIGRATION_LEDGER_TABLE} — a context's in the context's schema,
+// "<schema>".${ledgerTable} — a context's in the context's schema,
 // so the context's history moves with it.  Within a chain the journal applies
 // in order, exactly as drizzle-orm's node-postgres migrator does —
 // consecutive pending files share one transaction — except a file whose first
@@ -239,7 +244,7 @@ function inTransaction(m: Migration): boolean {
 }
 
 function ledger(schema: string): SQL {
-  return sql.raw(\`"\${schema.replace(/"/g, '""')}"."${MIGRATION_LEDGER_TABLE}"\`);
+  return sql.raw(\`"\${schema.replace(/"/g, '""')}"."${ledgerTable}"\`);
 }
 
 function record(schema: string, m: Migration): SQL {
@@ -287,6 +292,7 @@ export async function migrate(db: NodePgDatabase<any>, config: { migrationsFolde
   }
 }
 `;
+}
 
 /** `db/migrate-cli.ts` — the out-of-band entry `npm run db:migrate` runs
  *  (via `tsx`).  It opens a pool from `DATABASE_URL` and calls the same
@@ -320,15 +326,16 @@ main().catch((err: unknown) => {
 `;
 
 /** `db/migrate.ts` on `persistence: mikroorm` — the same runner as
- *  {@link MIGRATE_TS} over the same chains, journals and ledger rows (the
+ *  {@link renderMigrateTs} over the same chains, journals and ledger rows (the
  *  `sha256` of a file's text, the journal's \`when\`), executed through the
  *  MikroORM EntityManager. */
-const MIGRATE_MIKRO_TS = `// Auto-generated.  Boot-time migration runner over the chain journals.
+function renderMigrateMikroTs(ledgerTable: string): string {
+  return `// Auto-generated.  Boot-time migration runner over the chain journals.
 //
 // ${MIGRATIONS_DIR}/${CHAIN_MANIFEST} lists the migration chains in apply order:
 // the deployable's own chain, then one chain per context.  Each chain is a
 // folder with its own meta/_journal.json and its own ledger,
-// "<schema>".${MIGRATION_LEDGER_TABLE} — the ledger the Drizzle runner keeps
+// "<schema>".${ledgerTable} — the ledger the Drizzle runner keeps
 // (the same hash and created_at per file), so a database either node adapter
 // migrated is current for the other.  Within a chain, consecutive pending
 // files share one transaction, except a file whose first line is
@@ -381,7 +388,7 @@ function quoted(schema: string): string {
 }
 
 function ledger(schema: string): string {
-  return \`\${quoted(schema)}."${MIGRATION_LEDGER_TABLE}"\`;
+  return \`\${quoted(schema)}."${ledgerTable}"\`;
 }
 
 // The hash is hex and the watermark an integer, so both inline safely.
@@ -430,6 +437,7 @@ export async function migrate(em: EntityManager, config: { migrationsFolder: str
   }
 }
 `;
+}
 
 /** `db/migrate-cli.ts` on `persistence: mikroorm` — {@link MIGRATE_CLI_TS}'s
  *  twin over the MikroORM connection. */

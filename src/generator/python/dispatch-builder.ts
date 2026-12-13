@@ -24,6 +24,7 @@ import {
   subscriptionHandler,
   workflowConsumerKey,
 } from "../../ir/plan/index.js";
+import { FROZEN_SYSTEM_TABLES } from "../../ir/plan/system-tables.js";
 import type {
   AggregateIR,
   EnrichedBoundedContextIR,
@@ -638,7 +639,7 @@ function pyClaimLines(consumerKey: string): string[] {
   return [
     "    __eid = _current_event_id.get()",
     "    if __eid is not None:",
-    `        __claimed = await session.execute(${SA_TEXT}(${JSON.stringify(inboxClaimSql(":consumer", ":event_id", true))}), {"consumer": ${JSON.stringify(consumerKey)}, "event_id": __eid})`,
+    `        __claimed = await session.execute(${SA_TEXT}(${JSON.stringify(inboxClaimSql(":consumer", ":event_id", true, FROZEN_SYSTEM_TABLES))}), {"consumer": ${JSON.stringify(consumerKey)}, "event_id": __eid})`,
     "        if __claimed.first() is None:",
     "            return",
   ];
@@ -1212,7 +1213,7 @@ function inboxPurgeBlock(): string {
     "async def purge_inbox() -> None:",
     `    cutoff = ${PY.datetime}.now(${PY.UTC}) - ${PY.timedelta}(days=_inbox_retention_days())`,
     `    async with AsyncSession(${ENGINE}) as session:`,
-    `        await session.execute(${SA_TEXT}(${JSON.stringify(inboxPurgeSql(":cutoff"))}), {"cutoff": cutoff})`,
+    `        await session.execute(${SA_TEXT}(${JSON.stringify(inboxPurgeSql(":cutoff", FROZEN_SYSTEM_TABLES))}), {"cutoff": cutoff})`,
     "        await session.commit()",
     "",
     "",

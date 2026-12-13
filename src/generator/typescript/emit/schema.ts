@@ -8,6 +8,7 @@ import { isTenantScopedStream, STREAM_TENANT_METADATA } from "../../../ir/enrich
 import { DELIVERY_COLUMNS, type DeliveryColumn } from "../../../ir/plan/delivery.js";
 import { eventLogTable, hasDurableEvents, hasStateRow } from "../../../ir/plan/index.js";
 import { type EventPayloadMask, eventPayloadMasks } from "../../../ir/plan/mask-points.js";
+import type { SystemTables } from "../../../ir/plan/system-tables.js";
 import { RUN_COLUMNS } from "../../../ir/plan/workflow-run.js";
 import type {
   AggregateIR,
@@ -40,7 +41,6 @@ import { type BuiltinField, builtinDescriptor } from "../../../util/builtin-aggr
 import { lines as joinLines } from "../../../util/code-builder.js";
 import { lowerFirst, plural, snake, workflowStateTableName } from "../../../util/naming.js";
 import { ROW_VERSION_COLUMN, ROW_VERSION_FIELD } from "../../../util/row-version.js";
-import { RUNTIME_TABLES } from "../../../util/runtime-tables.js";
 import { TS_RUNTIME } from "../../_symbols/plan.js";
 import { drizzleIdColumn, drizzleRuntimeColumn, drizzleScalarColumn } from "../codec-spelling.js";
 import { authModule, NODE_MODULES } from "../layout.js";
@@ -93,6 +93,8 @@ function schemaConstName(schemaName: string): string {
 export function renderSchema(
   ctx: EnrichedBoundedContextIR,
   opts: {
+    /** Where the deployable keeps its system tables. */
+    systemTables: SystemTables;
     /** The aggregates whose audit rows this deployable writes, each against
      *  its context's schema (`historyTargets`): one `audit_records` table per
      *  schema, plus the `auditRecordsOf` lookup the writers go through. */
@@ -141,7 +143,7 @@ export function renderSchema(
       readonly ownEnum: (name: string) => boolean;
       readonly enumModule: (name: string) => string;
     };
-  } = {},
+  },
 ): string {
   const lookup = opts.resolveDataSource;
   // Collect every distinct schema name we'll need across the body so
@@ -167,7 +169,7 @@ export function renderSchema(
     // A built-in owns no table: its constant maps its fields onto the runtime
     // table its rows live in, and the scope helper picks its rows out.
     if (agg.builtin) {
-      tables.push(emitBuiltinTable(agg, eventPayloadMasks(ctx)));
+      tables.push(emitBuiltinTable(agg, eventPayloadMasks(ctx), opts.systemTables));
       continue;
     }
     const schema = schemaFor(agg);
@@ -336,10 +338,11 @@ export function renderSchema(
   // channel asks for durability (`retention: log | work`).  The dispatcher
   // records durable events here; the relay drains undispatched rows in
   // insert order (serial id) through the in-process dispatcher.
-  if (!opts.context && (opts.outbox ?? hasDurableEvents(ctx))) tables.push(OUTBOX_TABLE);
+  if (!opts.context && (opts.outbox ?? hasDurableEvents(ctx)))
+    tables.push(outboxTable(opts.systemTables));
   // Workflow runs (`src/ir/plan/workflow-run.ts`): on PGlite the drizzle
   // table is the DDL, so it carries exactly the shared columns.
-  if (!opts.context && opts.workflowRuns) tables.push(workflowRunTable());
+  if (!opts.context && opts.workflowRuns) tables.push(workflowRunTable(opts.systemTables));
   // Persisted workflow-correlation state (workflow-and-applier.md A2-S2):
   // one row per running workflow instance, keyed by the correlation field, with
   // the saga state fields as columns.  Emitted for any workflow that declares a
@@ -469,6 +472,7 @@ export function renderSchema(
  *  workflow-run table, and the values of each enum `enums` lists that no
  *  hosted context declares (a root-level or sibling-context enum). */
 export function renderRuntimeSchema(opts: {
+  readonly systemTables: SystemTables;
   readonly enums: readonly { name: string; values: readonly string[] }[];
   readonly outbox: boolean;
   readonly workflowRuns: boolean;
@@ -491,8 +495,8 @@ export function renderRuntimeSchema(opts: {
     }
     tables.push(renderHistoryLookup(kind, targets, historyTableConst, HISTORY_TABLES_OF[kind]));
   }
-  if (opts.outbox) tables.push(OUTBOX_TABLE);
-  if (opts.workflowRuns) tables.push(workflowRunTable());
+  if (opts.outbox) tables.push(outboxTable(opts.systemTables));
+  if (opts.workflowRuns) tables.push(workflowRunTable(opts.systemTables));
   // The context schemas the history tables live in, as local handles: the
   // contexts' own schema modules re-export this one.
   const schemaDecls = schemaNames.map(
@@ -633,7 +637,8 @@ export function camelizeSnake(s: string): string {
 // in the same transaction as the operation's aggregate save (atomic — the
 // row and the state change commit or roll back together).  See
 // `https://github.com/Loom-Harness/Loc/blob/cadbe3ba12fb833565704cb9d628c8f41b2090a8/docs/old/proposals/audit-and-logging.md`.
-const OUTBOX_TABLE = `export const ${TS_RUNTIME.outboxTable} = pgTable("${RUNTIME_TABLES.outbox}", {
+function outboxTable(tables: SystemTables): string {
+  return `export const ${TS_RUNTIME.outboxTable} = pgTable("${tables.name.outbox}", {
   id: uuid("id").defaultRandom().primaryKey(),
   occurredAt: timestamp("occurred_at", { withTimezone: true }).notNull().defaultNow(),
   type: text("type").notNull(),
@@ -643,11 +648,12 @@ const OUTBOX_TABLE = `export const ${TS_RUNTIME.outboxTable} = pgTable("${RUNTIM
   deadAt: timestamp("dead_at", { withTimezone: true }),
 ${DELIVERY_COLUMNS.map((c) => `  ${camelizeSnake(c.name)}: ${drizzleDeliveryColumn(c)},`).join("\n")}
 });`;
+}
 
 /** The drizzle table of `_workflow_run`, from `RUN_COLUMNS`. */
-function workflowRunTable(): string {
+function workflowRunTable(tables: SystemTables): string {
   return [
-    `export const ${TS_RUNTIME.workflowRunTable} = pgTable("${RUNTIME_TABLES.workflowRun}", {`,
+    `export const ${TS_RUNTIME.workflowRunTable} = pgTable("${tables.name.workflowRun}", {`,
     ...RUN_COLUMNS.map((c) => {
       const base = drizzleRuntimeColumn({ kind: c.type } as ColumnType, c.name);
       const pk = c.name === "id" ? ".primaryKey()" : "";
@@ -667,7 +673,11 @@ function workflowRunTable(): string {
  *  tenancy, its `tenantId`) over the columns of the runtime table its rows
  *  live in (`src/util/builtin-aggregates.ts`).  No DDL derives from it — the
  *  table is the runtime's. */
-function emitBuiltinTable(agg: AggregateIR, masks: readonly EventPayloadMask[]): string {
+function emitBuiltinTable(
+  agg: AggregateIR,
+  masks: readonly EventPayloadMask[],
+  systemTables: SystemTables,
+): string {
   const b = builtinDescriptor(agg.name);
   const column = (kind: ColumnType["kind"], name: string, notNull: boolean): string =>
     `${drizzleRuntimeColumn({ kind } as ColumnType, name)}${notNull ? ".notNull()" : ""}`;
@@ -682,7 +692,7 @@ function emitBuiltinTable(agg: AggregateIR, masks: readonly EventPayloadMask[]):
       [`  tenantId: ${column("text", b.tenantColumn, true)},`]
     : [];
   return [
-    `export const ${lowerFirst(plural(agg.name))} = pgTable("${b.table}", {`,
+    `export const ${lowerFirst(plural(agg.name))} = pgTable("${systemTables.name[b.table]}", {`,
     `  id: ${drizzleIdColumn("id")}.primaryKey(),`,
     ...tenant,
     ...b.fields.map((f) =>

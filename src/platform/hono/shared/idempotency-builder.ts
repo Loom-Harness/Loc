@@ -19,14 +19,17 @@ import {
   IDEMPOTENCY_MISMATCH_STATUS,
   idempotentMethod,
 } from "../../../ir/plan/effect-key.js";
-import { RUNTIME_TABLES } from "../../../util/runtime-tables.js";
+import type { SystemTables } from "../../../ir/plan/system-tables.js";
 
 /** A query: literal SQL chunks and the parameters between them. */
 type Query = readonly (string | { readonly p: string })[];
 
 /** The middleware module for the deployable's persistence. */
-export function renderIdempotencyModule(persistence: "drizzle" | "mikroorm"): string {
-  const t = RUNTIME_TABLES.idempotencyKey;
+export function renderIdempotencyModule(
+  persistence: "drizzle" | "mikroorm",
+  tables: SystemTables,
+): string {
+  const t = tables.ref("idempotencyKey");
   const mikro = persistence === "mikroorm";
   // drizzle binds through its `sql` template; MikroORM's connection takes `?`
   // placeholders and a parameter list.

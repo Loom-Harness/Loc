@@ -25,6 +25,7 @@
 
 import { foldTenancyFor } from "../../../ir/enrich/fold-tenancy.js";
 import { eventLogTable, inboxClaimSql, stateRowWorkflows } from "../../../ir/plan/index.js";
+import { FROZEN_SYSTEM_TABLES } from "../../../ir/plan/system-tables.js";
 import type { ValueObjectScope } from "../../../ir/plan/value-object-columns.js";
 import {
   isMaterializedProjection,
@@ -247,7 +248,7 @@ function renderRowStore(
  *  it runs first; the inbox claim and the row upserts then share one
  *  transaction, and an event already claimed drops the buffer unwritten. */
 function foldOnce(upsert: string, bind: string, ns: string): string[] {
-  const claim = inboxClaimSql("@consumer", "@eventId", false);
+  const claim = inboxClaimSql("@consumer", "@eventId", false, FROZEN_SYSTEM_TABLES);
   return [
     "    public async Task FoldOnceAsync(string consumer, string? eventId, Func<Task> fold, CancellationToken cancellationToken = default)",
     "    {",

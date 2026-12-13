@@ -6,6 +6,7 @@
 
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
+import { systemTablesOf } from "../../../src/ir/plan/system-tables.js";
 import {
   reactionRun,
   reactionRunGaps,
@@ -64,7 +65,7 @@ describe("reaction run plan", () => {
   it("a command create's run is undone after a crash, a reactor's resumes forward", () => {
     expect(runOnCrash("create")).toBe("undo");
     expect(runOnCrash("on:ShipmentRequested")).toBe("resume");
-    const claim = runClaimSql("$1", "$2");
+    const claim = runClaimSql("$1", "$2", systemTablesOf({ name: "api", platform: "node" }));
     expect(claim).toContain("status = case when handler = 'create' then 'undoing' else status end");
     expect(claim).toContain(
       "direction = case when handler = 'create' then 'backward' else direction end",

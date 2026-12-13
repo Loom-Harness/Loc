@@ -4,6 +4,7 @@ import { emitMigrations as emitEctoMigrations } from "../../src/generator/elixir
 import { emitJavaMigrations } from "../../src/generator/java/emit/migrations.js";
 import { emitPythonMigrations } from "../../src/generator/python/emit/migrations.js";
 import { emitTypescriptMigrations } from "../../src/generator/typescript/emit/migrations.js";
+import { systemTablesOf } from "../../src/ir/plan/system-tables.js";
 import type { MigrationsIR, SchemaSnapshot } from "../../src/ir/types/migrations-ir.js";
 import { type MigrationWarning, schemaFromModule } from "../../src/system/migrations-builder.js";
 import { buildLoomModel } from "../_helpers/index.js";
@@ -129,7 +130,11 @@ describe("`sql before` ordering (B-20)", () => {
       alembic: new Map(),
       ecto: new Map(),
     };
-    emitTypescriptMigrations([mig], outputs.drizzle!);
+    emitTypescriptMigrations(
+      [mig],
+      outputs.drizzle!,
+      systemTablesOf({ name: "api", platform: "node" }),
+    );
     emitDotnetMigrations([mig], "Bank", outputs.ef!);
     emitJavaMigrations([mig], outputs.flyway!);
     emitPythonMigrations([mig], outputs.alembic!);
