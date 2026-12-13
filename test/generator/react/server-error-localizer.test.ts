@@ -111,6 +111,55 @@ describe("React — server errors are localized by code", () => {
     expect(set.status?.message).toBe("Valeur invalide");
   });
 
+  it("shows an error whose pointer names no rendered field on the form", async () => {
+    const files = await generateSystemFiles(SYSTEM(`Heading { "Storefront" }`));
+    const { applyServerErrors } = load(
+      fileOf(files, "web/src/lib/apply-server-errors.ts"),
+      frT,
+    ) as { applyServerErrors: (a: unknown) => { kind: string } };
+    const run = (
+      errors: { pointer: string; message: string; code?: string }[],
+      fields?: string[],
+    ) => {
+      const set: Record<string, string> = {};
+      const outcome = applyServerErrors({
+        error: { status: 422, body: { errors } },
+        setError: (name: string, e: { message: string }) => {
+          set[name] = e.message;
+        },
+        fieldMap: {},
+        fields,
+      });
+      return { outcome, set };
+    };
+    // A cross-field rule answers pointer "" (or a field the form does not
+    // render, like `/spent` on a form that only edits `n`): nothing would show.
+    const floor = run(
+      [{ pointer: "", message: "Within budget", code: "Shop.rule.withinBudget" }],
+      ["n"],
+    );
+    expect(floor.outcome.kind).toBe("form");
+    expect(floor.set["root.submit"]).toBe("Within budget");
+    const other = run([{ pointer: "/spent", message: "Too much", code: "field.rule" }], ["n"]);
+    expect(other.outcome.kind).toBe("form");
+    expect(other.set["root.submit"]).toBe("Valeur invalide");
+    // A rendered field keeps its own error; a nested path matches its root.
+    const mixed = run(
+      [
+        { pointer: "/n", message: "bad n", code: "Shop.rule.n" },
+        { pointer: "/lines/0/sku", message: "bad sku", code: "Shop.rule.sku" },
+        { pointer: "", message: "whole", code: "Shop.rule.whole" },
+      ],
+      ["n", "lines"],
+    );
+    expect(mixed.outcome.kind).toBe("fields");
+    expect(mixed.set).toEqual({ n: "bad n", "lines.0.sku": "bad sku", "root.submit": "whole" });
+    // A form that lists no fields (an older call site) treats every pointer as a field.
+    expect(run([{ pointer: "/spent", message: "x", code: "Shop.rule.x" }]).set).toEqual({
+      spent: "x",
+    });
+  });
+
   it("renders a refusal with no errors[] by its top-level code", async () => {
     const files = await generateSystemFiles(SYSTEM(`Heading { "Storefront" }`));
     const { applyServerErrors } = load(
