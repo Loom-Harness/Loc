@@ -297,7 +297,7 @@ export const messages = {
     `'${p.name}.${p.opName}' takes '${p.param}', typed on the entity part '${p.part}'. ` +
     `A client-supplied entity part has no wire materialization on any backend: node emits an ` +
     `uncontracted 'z.unknown()' and dotnet/java/python don't compile. Declare '${p.part}' as a ` +
-    `'valueobject' instead of an 'entity' — the value-object form IS emitted correctly` +
+    `'valueObject' instead of an 'entity' — the value-object form IS emitted correctly` +
     `${p.collection ? ", and a replace-the-whole-collection write is exactly value-object semantics" : ""}. ` +
     `An entity part is identity-bearing, so passing one in raises a question the language has ` +
     `not settled — whether the supplied parts REPLACE the collection (new ids, history ` +

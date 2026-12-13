@@ -33,7 +33,7 @@ const wrap = (uiBody: string) => `
 system Demo {
   subdomain S {
     context C {
-      valueobject Stat { label: string  count: int }
+      valueObject Stat { label: string  count: int }
       aggregate Customer {
         name: string
         price: Money?

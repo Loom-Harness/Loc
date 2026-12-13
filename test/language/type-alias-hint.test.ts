@@ -20,7 +20,7 @@ const sys = (members: string, extra = "") => `
 system S {
   subdomain M {
     context C {
-      valueobject Addr { city: string }
+      valueObject Addr { city: string }
       event Done { total: int }
       aggregate Task with crudish {
         title: string

@@ -76,7 +76,7 @@ The names Loom ships as built-in types and declarations are reserved by the
 language itself, from one list (`src/util/builtin-type-names.ts`): the types
 `File`, `AuditEntry`, `bytes`, `ParseError`, and the parse
 service's declarations `ParseTarget`, `ParseFailure`, `TextParser`.  An
-authored declaration with one of them (`valueobject ParseError { … }`) fails
+authored declaration with one of them (`valueObject ParseError { … }`) fails
 with the same `loom.parse-error#reserved-name` diagnostic.  `Done`,
 `Rejected` and `Exhausted` are not on it: they are soft keywords, meaningful
 only as the arms of a `match` on a `send`.  The full set is in
@@ -102,7 +102,7 @@ refs and, being soft, field names too.  `of`, `allow`, `deny`, `local`, `deep`,
 `global`, `policy` and `persistence` are in the shared set, so `aggregate Claim { policy:
 Policy id }` parses.  `slot` is in the set too: its only hard position is
 the `component` element-param type, exactly the shape `money` and `action`
-already had, so `valueobject Berth { slot: int }` parses now.  The source of truth is the rule set in
+already had, so `valueObject Berth { slot: int }` parses now.  The source of truth is the rule set in
 `src/language/ddd.langium`, pinned by
 `test/language/parsing/keyword-identifier-completeness.test.ts` and
 `test/language/parsing/reserved-field-name-widening.test.ts`.
@@ -163,7 +163,7 @@ A source with contexts but no deployable parses and validates but
 generates nothing — code is emitted per deployable.
 
 What may sit at the **file root** (grammar `ModelMember`): `system`,
-`subdomain`, `context`, the ambient shared-kernel types (`valueobject`,
+`subdomain`, `context`, the ambient shared-kernel types (`valueObject`,
 `enum`, `payload`-family records, `component`, expression-form `function`,
 `capability`), a `migration "…" { … }` ledger block, the traceability
 declarations (`requirement` / `solution` / `testCase`), a unit
@@ -197,7 +197,7 @@ system Shop {
 
 ```ddd
 // shared/money.ddd — declared at model root, ambient across files.
-valueobject Money {
+valueObject Money {
     amount: decimal
     currency: string
 }
@@ -222,7 +222,7 @@ Rules:
   `import`).
 - The import graph defines the project.  Files nobody imports are not
   part of the project (no autodiscovery).
-- **`valueobject`, `enum`, `payload`-family records, `capability`,
+- **`valueObject`, `enum`, `payload`-family records, `capability`,
   expression-form `function`, and `component` may appear at the model
   root.**  They form an implicit shared kernel — visible workspace-wide
   from every importing file.  Value objects, enums and payloads resolve
@@ -349,7 +349,7 @@ order:
 | Form | Purpose |
 | --- | --- |
 | `enum Name { A, B, C }` | Closed enumeration; values are referenced bare. |
-| `valueobject Name { … }` | Immutable record with optional invariants and derived members. |
+| `valueObject Name { … }` | Immutable record with optional invariants and derived members. |
 | `[abstract] aggregate Name [extends Base] [persistedAs: eventLog\|state] [shape: relational\|embedded\|document] [inheritanceUsing: sharedTable\|ownTable] [crossTenant] [audited] [with Cap, Macro(...)] { … }` | Aggregate root with implicit `Name id` field (always a `guid` — there is no `ids` clause; see the identity note below).  `abstract` **leads** (what the declaration *is*); the header region after the name is **order-independent** (how it *participates*): `persistedAs: …` picks the primary truth kind (default `state`); `shape: …` picks the saving shape (default `relational`) — **`relational`** = table-per-entity; **`embedded`** = queryable root row + contained parts folded into one JSONB column; **`document`** = the whole aggregate as one opaque JSONB blob (`id, data, version`), emitted on all five backends (a `shape:` a backend can't emit is a validation error); `inheritanceUsing:` picks TPH vs TPC (below); `crossTenant` opts shared-reference data out of the tenant filter under a `tenancy by` system ([`tenancy.md`](tenancy.md)); `audited` records an `audit_records` row for every public command (the aggregate-wide form of the per-command `audited` flag).  A trailing `with …` clause mixes in capabilities and macros ([`capabilities.md`](capabilities.md), [`scaffold-macros.md`](scaffold-macros.md)). |
 | `event Name { field: Type, … }` | Flat record raised via `emit`. |
 | `payload Name { … }` / `command` / `query` / `response` / `error` / `payload U = A \| B` | Transport records and discriminated unions — the workflow / handler command surface and `or`-union return arms.  See [`payloads.md`](payloads.md). |
@@ -383,7 +383,7 @@ customerId: Customer id
 
 `X id` must name something with an identity — an aggregate (abstract bases
 included) or an entity part.  A value object, enum, event, payload record or
-workflow has no id, so `origin: Point id` over `valueobject Point` is
+workflow has no id, so `origin: Point id` over `valueObject Point` is
 `loom.id-target-not-identity`; hold the value directly (`origin: Point`)
 instead.
 
@@ -486,7 +486,7 @@ Inside an aggregate or an `entity` part:
 
 Entity parts may declare only `contains`, properties, `derived`,
 `invariant`, and `function` — no `operation` / `create` / `destroy` /
-`apply` / `unique` / `test` (those live on the root).  A `valueobject`
+`apply` / `unique` / `test` (those live on the root).  A `valueObject`
 admits properties, `derived`, `invariant`, `function`, and nested `test`
 blocks.
 
@@ -497,7 +497,7 @@ up is the first off-happy-path surprise:
 
 | You built a… | Construct it with | Why |
 |---|---|---|
-| `valueobject` / `entity` part | `Money { amount: 1, currency: "USD" }` — a **brace literal** | A plain immutable record; the `{ … }` is the whole value. |
+| `valueObject` / `entity` part | `Money { amount: 1, currency: "USD" }` — a **brace literal** | A plain immutable record; the `{ … }` is the whole value. |
 | `aggregate` root | `Order.create(customerId: c, total: m)` — the **`create` factory**, called like a method | An aggregate has identity + invariants; construction must run the `create` action so those are enforced and the create input (not the raw field set) is honoured. |
 
 ```ddd
@@ -1011,7 +1011,7 @@ expander rewrites it to `<Host> id` when the capability is spliced in.
 It maps to Postgres `JSONB` (Drizzle `jsonb`, EF `System.Text.Json.JsonElement`,
 Ecto `:map`), TS `unknown`, Zod `z.unknown()`, and a freeform `object`
 in the OpenAPI document (a leaf — never expanded or structurally
-diffed).  Reach for a `valueobject` instead when the shape is known.
+diffed).  Reach for a `valueObject` instead when the shape is known.
 See [`document-and-json-hierarchies.md`](https://github.com/Loom-Harness/Loc/blob/cadbe3ba12fb833565704cb9d628c8f41b2090a8/docs/old/proposals/document-and-json-hierarchies.md)
 (D-DOCUMENT-AXIS).
 
@@ -1179,7 +1179,7 @@ records.  See [`page-metamodel.md`](page-metamodel.md) §5.2.
 
 A pure, **expression-form** `function` may be declared at file root (or directly
 inside a `system { }`), making it an ambient helper visible workspace-wide —
-like a root `valueobject` / `enum`. It **inlines** at every call site during
+like a root `valueObject` / `enum`. It **inlines** at every call site during
 lowering (no function is emitted), so it works uniformly on every backend and a
 call inside a `find … where` stays queryable.
 
@@ -1503,7 +1503,7 @@ them, and a declaration of either name is refused (`loom.parse-error`).
 ```ddd
 // What the toolchain provides — not written in a model:
 enum Currency { AED, AFN, …, EUR, …, USD, … }        // the ISO 4217 codes
-valueobject Money { amount: money  currency: Currency }
+valueObject Money { amount: money  currency: Currency }
 ```
 
 A code is written bare, never as a string:
@@ -2294,7 +2294,7 @@ context Sales {
 
     enum OrderStatus { Draft, Confirmed, Shipped, Cancelled }
 
-    valueobject Money {
+    valueObject Money {
         amount: decimal
         currency: string
         invariant amount >= 0

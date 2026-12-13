@@ -1,0 +1,30 @@
+import { describe, expect, it } from "vitest";
+import type { LspDiagnostic as Diagnostic } from "../../_helpers/diagnostics.js";
+import { parseString } from "../../_helpers/parse.js";
+
+// Window 1A: a spelling the language dropped still parses, so the error lands on
+// the keyword the author wrote and names its replacement (`loom.removed-*`).
+
+const codes = (d: Diagnostic[]): string[] => d.map((x) => String(x.code ?? "")).filter(Boolean);
+
+const model = (kw: string): string => `
+  system S { subdomain M { context C {
+    ${kw} Cost { amount: decimal }
+    aggregate Order { code: string }
+  } } }
+`;
+
+describe("removed forms", () => {
+  it("`valueobject` is refused with the new spelling named", async () => {
+    const { diagnostics } = await parseString(model("valueobject"));
+    expect(codes(diagnostics)).toContain("loom.removed-valueobject");
+    expect(diagnostics.find((d) => d.code === "loom.removed-valueobject")?.message).toContain(
+      "valueObject",
+    );
+  });
+
+  it("`valueObject` is accepted", async () => {
+    const { diagnostics } = await parseString(model("valueObject"));
+    expect(codes(diagnostics)).not.toContain("loom.removed-valueobject");
+  });
+});

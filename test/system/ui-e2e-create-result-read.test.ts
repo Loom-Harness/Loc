@@ -122,7 +122,7 @@ describe("ui e2e — a create result is a readable row", () => {
     const unit = `
 system S {
   subdomain D { context C {
-    valueobject Tag { label: string }
+    valueObject Tag { label: string }
     aggregate Thing with crudish { name: string }
     repository Things for Thing { }
     test "agg" for Thing { expect("x").toHaveText("x") }

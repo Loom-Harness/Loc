@@ -13,7 +13,7 @@ system Shop {
   api ShopApi from S
   subdomain S {
     context Ctx {
-      valueobject LineItem { sku: string  qty: int }
+      valueObject LineItem { sku: string  qty: int }
       aggregate Order with crudish {
         name: string
         doc: File

@@ -9,7 +9,7 @@ context Sales {
 
   enum OrderStatus { Draft, Confirmed, Shipped, Cancelled }
 
-  valueobject Cost {
+  valueObject Cost {
     amount: decimal
     currency: string
     invariant amount >= 0

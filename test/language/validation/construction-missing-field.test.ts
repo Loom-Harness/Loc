@@ -30,7 +30,7 @@ async function codes(decls: string, body: string): Promise<string[]> {
 }
 
 const CODE = "loom.construction-missing-field";
-const COIN = "valueobject Coin { amount: decimal  currency: string }";
+const COIN = "valueObject Coin { amount: decimal  currency: string }";
 
 describe("loom.construction-missing-field (M-T6.18)", () => {
   it("flags a construction omitting a required field", async () => {
@@ -44,14 +44,14 @@ describe("loom.construction-missing-field (M-T6.18)", () => {
   });
 
   it("does not require a field that has a default", async () => {
-    const decls = 'valueobject Coin { amount: decimal  currency: string = "USD" }';
+    const decls = 'valueObject Coin { amount: decimal  currency: string = "USD" }';
     expect(await codes(decls, "operation s() { price := Coin { amount: 5.0 } }")).not.toContain(
       CODE,
     );
   });
 
   it("does not require an optional field", async () => {
-    const decls = "valueobject Coin { amount: decimal  currency: string?  }";
+    const decls = "valueObject Coin { amount: decimal  currency: string?  }";
     expect(await codes(decls, "operation s() { price := Coin { amount: 5.0 } }")).not.toContain(
       CODE,
     );
@@ -60,7 +60,7 @@ describe("loom.construction-missing-field (M-T6.18)", () => {
   it("does not require a contains member of an entity part", async () => {
     // A part's `contains` auto-defaults to empty — building it with only its
     // required scalar is complete.
-    const decls = "valueobject Coin { amount: decimal  currency: string }";
+    const decls = "valueObject Coin { amount: decimal  currency: string }";
     const body = `
       contains shipments: Shipment[]
       operation add() { shipments += Shipment { carrier: "dhl" } }

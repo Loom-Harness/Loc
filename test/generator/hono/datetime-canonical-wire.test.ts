@@ -276,7 +276,7 @@ system O {
   subdomain S {
     context C {
       error NotFound { resource: string }
-      valueobject Stamp { moment: datetime }
+      valueObject Stamp { moment: datetime }
       response Quote { at: datetime, s: Stamp, maybe: datetime? }
       aggregate Order with crudish {
         code: string

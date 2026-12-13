@@ -61,7 +61,7 @@ system DatetimeWire {
       // value-object wire model is shared by request and response, so it
       // re-parsed the `iso()` string and re-serialized it with six fractional
       // digits (`.345000Z`) while the aggregate's own datetimes shipped three.
-      valueobject Window {
+      valueObject Window {
         label: string
         until: datetime?
       }

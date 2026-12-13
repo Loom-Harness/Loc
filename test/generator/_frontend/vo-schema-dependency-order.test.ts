@@ -27,12 +27,12 @@ import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../../_helpers/generate.js";
 
 const SRC = `
-valueobject Code { value: string }
+valueObject Code { value: string }
 
 system ZO {
   subdomain S {
     context C {
-      valueobject Outer { a: Code  b: Code }
+      valueObject Outer { a: Code  b: Code }
       aggregate Thing with crudish { spec: Outer }
       repository R for Thing { }
     }

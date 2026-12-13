@@ -405,7 +405,7 @@ export interface BoundedContextIR extends Sourced {
    *  pool an emitter needs to look up a `valueobject` this context merely
    *  REFERENCES.  A cross-context VO reference is legal and resolves at
    *  lowering (`aggregate Payment { paid: Money }` in context Beta against
-   *  `valueobject Money` in context Alpha — the README's own Quick Example
+   *  `valueObject Money` in context Alpha — the README's own Quick Example
    *  shape), but the declaration stays in its own context, so
    *  `ctx.valueObjects` alone cannot answer "what does this file have to
    *  declare".  Emitters that materialise a per-file copy of each referenced

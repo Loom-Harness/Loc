@@ -2,7 +2,7 @@
 system Shop {
   subdomain Accounts {
     context People {
-      valueobject Handle {
+      valueObject Handle {
         value: string
         invariant value.matches("^[a-z][a-z0-9_]*$")
       }

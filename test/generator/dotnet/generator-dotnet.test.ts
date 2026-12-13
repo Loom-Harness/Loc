@@ -1021,7 +1021,7 @@ describe(".NET generator", () => {
     const files = await generateBackendFiles(
       `
       context Sales {
-        valueobject Cost {
+        valueObject Cost {
           amount: decimal
           currency: string
           invariant amount >= 0

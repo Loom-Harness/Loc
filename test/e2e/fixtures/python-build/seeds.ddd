@@ -8,7 +8,7 @@ system SeedSys {
     context Catalog {
       enum Tier { Free, Pro }
 
-      valueobject Price {
+      valueObject Price {
         amount: decimal
         currency: string
         invariant amount >= 0

@@ -230,7 +230,7 @@ system S {
 const orderTypes = (member: string): string => `
 system P {
   subdomain D { context Orders {
-    valueobject Tag { label: string }
+    valueObject Tag { label: string }
     aggregate Order with crudish {
       name: string
       total: int
@@ -280,7 +280,7 @@ ${opts.layouts ? `  ${opts.layouts}` : ""}
 const orderOps = (members: string): string => `
 system P {
   subdomain D { context Orders {
-    valueobject Tag { label: string }
+    valueObject Tag { label: string }
     event Bumped { by: int  note: string }
     aggregate Order with crudish {
       name: string
@@ -2341,7 +2341,7 @@ system S {
 system S {
   user { id: string  role: string }
   subdomain M { context C {
-    valueobject Addr { city: string mask unless currentUser.role == "hr" }
+    valueObject Addr { city: string mask unless currentUser.role == "hr" }
     aggregate P with crudish { home: Addr }
     repository Ps for P
   } }
@@ -2729,7 +2729,7 @@ system S {
   // `let r = o.hold()` whose result can be an error, never matched: nothing may
   // save the tentative change.
   // `X id` naming a value object: only aggregates and entity parts carry an id.
-  "loom.id-target-not-identity": repoOnly(`    valueobject Pt { x: int }
+  "loom.id-target-not-identity": repoOnly(`    valueObject Pt { x: int }
     aggregate R with crudish { p: Pt id }`),
 
   "loom.if-let-placement": repoOnly(`    aggregate Order with crudish {
@@ -3009,7 +3009,7 @@ system P {
   "loom.member-unresolved": `
 system MemberBackstop {
   subdomain S { context C {
-    valueobject Addr { street: string }
+    valueObject Addr { street: string }
     aggregate Task with crudish {
       title: string
       addr: Addr
@@ -4040,6 +4040,12 @@ system S {
     }
   } }
 }`,
+  // The dropped spelling still parses so the error lands on the keyword.
+  "loom.removed-valueobject": `system S { subdomain M { context C {
+  valueobject Cost { amount: decimal }
+  aggregate Order { code: string }
+} } }`,
+
   // `all(…)` over an inline predicate rather than a criterion / retrieval
   // reference.
   "loom.repo-all-arg": `
@@ -4167,7 +4173,7 @@ testCase T12 verifies R12 { covers [ D.C.Order.ship ] }`,
 
   // `display`/`inspect` are reserved derived names that only mean something on
   // an aggregate — on a value object they are rejected.
-  "loom.reserved-derived-on-vo": repoOnly(`    valueobject Cost {
+  "loom.reserved-derived-on-vo": repoOnly(`    valueObject Cost {
       amount: int
       derived display: string = "x"
     }`),
@@ -4189,7 +4195,7 @@ system S {
   // Three rules, nine sites: the kind must suit the storage's type, a knob
   // must suit the kind, and a knob must suit the storage.  One fixture per
   // CODE; the `#slug`s are the individual knobs.
-  "loom.reserved-type-name": repoOnly(`    valueobject Promise { v: string }`),
+  "loom.reserved-type-name": repoOnly(`    valueObject Promise { v: string }`),
   "loom.resource-kind-storage-mismatch": resourced("resource bad { for: C, kind: state, use: kv }"),
   "loom.resource-knob-kind-mismatch": resourced(
     "resource ttlBad { for: C, kind: state, use: pg, ttl: 60 }",
@@ -4716,7 +4722,7 @@ system S {
   "loom.store-lifetime-target-unsupported": `
 system S {
   subdomain Sub { context C {
-    valueobject Cost { amount: int  currency: string }
+    valueObject Cost { amount: int  currency: string }
     aggregate Thing with crudish { name: string }
   } }
   api Api from Sub
@@ -5120,7 +5126,7 @@ system S {
   }).replace(" auth: required", ""),
   // The `as { … }` test principal (test-placement.md).
   "loom.test-principal-placement": principalSys({
-    ctxTest: `    valueobject Pin { label: string  test "unit" as { role: "x" } { expect(1).toBe(1) } }`,
+    ctxTest: `    valueObject Pin { label: string  test "unit" as { role: "x" } { expect(1).toBe(1) } }`,
   }),
   "loom.test-principal-unknown-claim": principalSys({
     ctxTest: `    test "t" as { nope: "a" } { let n = Note.create(text: "a") }`,
@@ -5877,7 +5883,7 @@ system Reserved {
   // V7 — a value-object field read straight into a text slot.
   "loom.valueobject-in-text-slot": uiPage(
     `QueryView { of: Item.all, data: rows => For { each: rows, i => Text { i.place } } }`,
-  ).replace("price: money }", "price: money  place: Spot }\n    valueobject Spot { city: string }"),
+  ).replace("price: money }", "price: money  place: Spot }\n    valueObject Spot { city: string }"),
   // A bare call to a PRIVATE operation whose body reads `currentUser`.  Vanilla
   // lowers the call to a module-local `__op_<name>(record, …)` pure transform
   // (M-T6.55 F24) and has no way to thread the request principal into it — the
@@ -5886,7 +5892,7 @@ system Reserved {
   "loom.valueobject-no-required-field": `
 system NoRequired {
   subdomain Core { context People {
-    valueobject Note { text: string?  tag: string? }
+    valueObject Note { text: string?  tag: string? }
     aggregate Person with crudish { name: string  note: Note? }
     repository People for Person
   } }

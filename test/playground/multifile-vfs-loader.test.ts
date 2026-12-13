@@ -52,7 +52,7 @@ describe("playground project loader (VFS-backed)", () => {
         }
       `,
       "/workspace/shared/money.ddd": `
-        valueobject Cost {
+        valueObject Cost {
           amount: decimal
           currency: string
         }
@@ -131,7 +131,7 @@ describe("playground project loader (VFS-backed)", () => {
         context B { }
       `,
       "/workspace/shared.ddd": `
-        valueobject Shared { v: int }
+        valueObject Shared { v: int }
       `,
     });
     const { all } = await loadProjectFromVfs("/workspace/main.ddd", services.shared, vfs);
@@ -148,7 +148,7 @@ describe("playground project loader (VFS-backed)", () => {
         context X { }
       `,
       "/workspace/shared.ddd": `
-        valueobject Cost { amount: decimal }
+        valueObject Cost { amount: decimal }
       `,
     });
     const { all } = await loadProjectFromVfs("/workspace/sub/main.ddd", services.shared, vfs);
@@ -194,7 +194,7 @@ describe("playground project loader (VFS-backed)", () => {
         }
       `,
       "/workspace/shared/money.ddd": `
-        valueobject Cost {
+        valueObject Cost {
           amount: decimal
           currency: string
         }

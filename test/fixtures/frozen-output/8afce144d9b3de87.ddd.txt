@@ -1,12 +1,12 @@
 
-  valueobject UnLocode {
+  valueObject UnLocode {
     value: string
     invariant unLocode5Characters: value.length == 5
   }
   system S {
     subdomain F {
       context R {
-        valueobject Outer {
+        valueObject Outer {
           origin: UnLocode
           destination: UnLocode
         }

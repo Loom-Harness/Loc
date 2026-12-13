@@ -1,0 +1,14 @@
+// The `removed` family of the diagnostic-message catalog: one code per
+// spelling the language dropped (`loom.removed-<form>`), each naming the
+// spelling that replaces it.  The old form still PARSES so the error can point
+// at it; the validator in `src/language/validators/removed-forms.ts` raises it.
+// Every such code lives here so one review removes the whole set.
+
+import type { MessageEntry } from "./_shared.js";
+
+/** The code first-segments this family owns. */
+export const segments = ["removed"] as const;
+
+export const messages = {
+  "loom.removed-valueobject": () => "`valueobject` is spelled `valueObject` (capital O).",
+} as const satisfies Record<string, MessageEntry>;

@@ -50,7 +50,7 @@ const HR = `subdomain People {
 // primitive name, so before declarations resolved across the closure the
 // builder in hr.ddd typed `slot` (erp's `order.addLine(…, Cost { … }, …)`
 // in a unit test then failed #3092's argument check).
-const MONEY = `valueobject Cost {
+const MONEY = `valueObject Cost {
   amount: decimal
   currency: string
 }

@@ -145,7 +145,7 @@ describe("C3 — member-call statements are validated", () => {
 describe("C4 — a file-scope value object is not callable", () => {
   it("rejects `Price(1)` when `Price` is a file-scope valueobject", async () => {
     const { errors } = await parse(`
-      valueobject Price { amount: int }
+      valueObject Price { amount: int }
       context T {
         aggregate A {
           x: int

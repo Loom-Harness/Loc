@@ -186,7 +186,7 @@ describe("componentPropTsType — the loud-failure contract", () => {
 //                 import and each file may carry exactly one.
 //   File          the four-field ref object, spelled structurally — there is no
 //                 emitted `FileRef` alias to import.
-//   valueobject   also structural, from `vo.fields` — a `<VO>Schema` lives
+//   valueObject   also structural, from `vo.fields` — a `<VO>Schema` lives
 //                 inside whichever aggregate's api module reaches it, so there
 //                 is no import path a standalone prop could name.
 //

@@ -4,7 +4,7 @@ system CoreShop {
   subdomain Sales {
     context Orders {
       enum Status { Draft, Placed, Cancelled }
-      valueobject Price {
+      valueObject Price {
         amount: decimal
         currency: string
         // A VO function naming its OWN type, inside that type's body.  Python

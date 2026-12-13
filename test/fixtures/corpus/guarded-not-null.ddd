@@ -10,7 +10,7 @@ system GuardedNotNull {
     context Rules {
       enum Kind { Scale, Equals }
 
-      valueobject Condition {
+      valueObject Condition {
         op: Kind
         label: string?
         invariant label != null when op == Equals

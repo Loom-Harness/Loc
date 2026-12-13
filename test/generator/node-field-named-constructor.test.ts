@@ -15,7 +15,7 @@ system S { subdomain D { context C {
     contains items: Item[]
     entity Item { constructor: string  q: int }
   }
-  valueobject V { constructor: string  k: int  derived constructor2: string = constructor }
+  valueObject V { constructor: string  k: int  derived constructor2: string = constructor }
   aggregate B with crudish {
     name: string
     tag: V

@@ -23,7 +23,7 @@ const SYS = (members: string, platform = "node") => `
         error Insufficient { needed: int }
         error Declined { available: int }
         payload Receipt { left: int }
-        valueobject Amount { value: int }
+        valueObject Amount { value: int }
         aggregate Account with crudish {
           balance: int
           operation withdraw(amt: int): int or Insufficient {

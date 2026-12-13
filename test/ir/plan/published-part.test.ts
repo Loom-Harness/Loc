@@ -8,13 +8,13 @@ import { isPublishedDecl } from "../../../src/ir/plan/published-part.js";
 import { parseValid } from "../../_helpers/parse.js";
 
 const SRC = `
-valueobject Cost { amount: decimal  currency: string }
+valueObject Cost { amount: decimal  currency: string }
 system S {
   context Orders {
     published enum Priority { Low, High }
     enum Stage { Draft, Done }
-    published valueobject Line { qty: int  priority: Priority }
-    valueobject Note { text: string }
+    published valueObject Line { qty: int  priority: Priority }
+    valueObject Note { text: string }
     published command PlaceOrder { total: Cost }
     query OrdersByStage { stage: Stage }
     published event OrderPlaced { order: Order id  priority: Priority  line: Line }

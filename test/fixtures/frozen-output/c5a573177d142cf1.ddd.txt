@@ -2,11 +2,11 @@
 system F029 {
   subdomain S {
     context C {
-      valueobject Dimensions {
+      valueObject Dimensions {
         width: decimal
         height: decimal
       }
-      valueobject Price {
+      valueObject Price {
         net: money
         tax: money
       }

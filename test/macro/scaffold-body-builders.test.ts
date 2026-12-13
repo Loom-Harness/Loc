@@ -423,7 +423,7 @@ describe("scaffoldDetails — aggregate read view + related cards", () => {
     const { model, errors } = await parseString(`
       system S {
         context C {
-          valueobject Cost { amount: decimal  currency: string }
+          valueObject Cost { amount: decimal  currency: string }
           aggregate Order {
             reference: string
             total: Cost
@@ -566,7 +566,7 @@ describe("scalarColumnsForAggregate — resolves columns from the aggregate AST"
       system S {
         context C {
           enum OrderStatus { Draft, Confirmed }
-          valueobject Cost { amount: decimal  currency: string }
+          valueObject Cost { amount: decimal  currency: string }
           aggregate Customer { name: string }
           aggregate Order {
             buyer: Customer id

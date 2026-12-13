@@ -141,7 +141,7 @@ describe("loom.unknown-name — unresolved bare identifier", () => {
   });
 
   it("accepts a value-object constructor (builder) call and a derived reference", async () => {
-    const e = await errs(`valueobject Cost { amount: int, currency: string }
+    const e = await errs(`valueObject Cost { amount: int, currency: string }
       aggregate Order { price: Cost
         derived doubled: int = price.amount
         operation reprice(a: int) { price := Cost { amount: a, currency: "USD" } } }`);

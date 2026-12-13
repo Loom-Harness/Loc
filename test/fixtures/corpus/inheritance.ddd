@@ -23,7 +23,7 @@
 system Parties {
   subdomain Registry {
     context Parties with scaffoldGet(of: ByEmail) {
-      valueobject SiteCode {
+      valueObject SiteCode {
         region: string
         code: string
       }

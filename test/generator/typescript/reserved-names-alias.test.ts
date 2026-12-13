@@ -43,7 +43,7 @@ function model(variant: Variant, names: readonly string[], scaffolded = false): 
   const rich = RICH.map((f) => `        ${f}`).join("\n");
   const decls: string[] = [];
   if (variant === "valueobject") {
-    for (const n of names) decls.push(`      valueobject ${n} { v: string }`);
+    for (const n of names) decls.push(`      valueObject ${n} { v: string }`);
   } else if (variant === "enum") {
     for (const n of names) decls.push(`      enum ${n} { Open, Done }`);
   }

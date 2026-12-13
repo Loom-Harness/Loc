@@ -1073,7 +1073,7 @@ describe("typescript generator", () => {
     const src = `
       context Banking {
         enum AccountStatus { Open, Frozen, Closed }
-        valueobject Cost {
+        valueObject Cost {
           amount: decimal
           currency: string
           invariant amount >= 0

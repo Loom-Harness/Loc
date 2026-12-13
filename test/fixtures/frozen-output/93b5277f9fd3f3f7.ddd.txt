@@ -3,7 +3,7 @@ system S {
   subdomain Sales {
     permissions { readOrders }
     context Orders {
-      valueobject Tag {
+      valueObject Tag {
         parts: string[]
         invariant needsCore: parts.contains("core")
         invariant auxTagRequired: parts.contains("aux") when parts.count > 1

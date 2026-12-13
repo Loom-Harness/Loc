@@ -1,4 +1,4 @@
-# D-PAGE-PRIMITIVE-SHADOW — a `component` may not take a walker-primitive name; a `valueobject` may
+# D-PAGE-PRIMITIVE-SHADOW — a `component` may not take a walker-primitive name; a `valueObject` may
 
 **Status:** applied — the proposed default took effect 2026-09-24 (merged to `main` 2026-09-22 in #2970; no override recorded by 2026-09-28; flipped by Wave C5 packet 5.0).
 Raised by wave C2 packet 2g (§7.1, "does a user declaration shadow a page
@@ -15,7 +15,7 @@ case:
 | collision | what happens |
 |---|---|
 | `component Alert(msg: string) { body: Heading { msg, level: 3 } }` + `body: Stack { Alert("hi") } }` | `0 error(s), 0 warning(s)`. `src/components/Alert.tsx` is written, AND the call site emits the PACK's primitive — `import { Alert, … } from "@mantine/core"` / `<Alert color="red" variant="light">{t("page.Home.alert.sx4lga", "hi")}</Alert>`. The author's `Heading` appears nowhere in the project. |
-| `valueobject Money { amount: decimal  currency: string }` + `body: … Money { 10, "dropped" }` | the PRIMITIVE wins and its own arity gate fires — `loom.page-primitive-extra-children`. The value object does not capture the name. |
+| `valueObject Money { amount: decimal  currency: string }` + `body: … Money { 10, "dropped" }` | the PRIMITIVE wins and its own arity gate fires — `loom.page-primitive-extra-children`. The value object does not capture the name. |
 
 So the two halves are not the same problem, and the blanket rule ("no user
 declaration may share a primitive name") is wrong in one direction.
@@ -32,8 +32,8 @@ enum / domain-service one.**
   to the primitive, silently ignoring the user's module"). The component arm
   was simply missing. New code: **`loom.component-shadows-stdlib`**, an error
   at phase ④ (`src/language/validators/ui.ts`, `checkComponent`).
-* A `valueobject` / `enum` / `domainService` is not reached by the dispatcher
-  at all, so it shadows nothing. The built-in `valueobject Money`
+* A `valueObject` / `enum` / `domainService` is not reached by the dispatcher
+  at all, so it shadows nothing. The built-in `valueObject Money`
   (D-MONEY-V2) shares its name with the `Money` primitive in every model that
   names it, so a gate there would refuse the built-in itself. (Corpus scan at decision time: zero `.ddd` in
   `examples/`, `web/src/examples/`, `journey/` or `test/` declares a

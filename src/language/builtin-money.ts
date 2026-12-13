@@ -1,5 +1,5 @@
 // The money library: `enum Currency { <ISO 4217 codes> }` and
-// `valueobject Money { amount: money  currency: Currency }`, seen by a context
+// `valueObject Money { amount: money  currency: Currency }`, seen by a context
 // that names either through a reference (a field type, a construction, a
 // parameter).  Every backend renders them through its ordinary enum and
 // value-object emission: the code is an enum column and a string on the wire.
@@ -28,6 +28,7 @@ export function moneyMembers(): AstNode[] {
     mkAst<ValueObject>({
       $type: "ValueObject",
       published: false,
+      legacySpelling: false,
       name: MONEY,
       members: [field("amount", primType("money")), field("currency", namedType(CURRENCY))],
     }),

@@ -29,7 +29,7 @@ function systemFor(platform: Backend, extraVoMembers = ""): string {
   return `system Ports {
   subdomain Harbour {
     context Docking {
-      valueobject Berth {
+      valueObject Berth {
         pier: string
         position: int
         ${extraVoMembers}

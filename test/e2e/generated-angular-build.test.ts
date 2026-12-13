@@ -127,7 +127,7 @@ const SCAFFOLD: Case = {
             name: string
             email: string
           }
-          valueobject LineItem { sku: string  qty: int  price: money }
+          valueObject LineItem { sku: string  qty: int  price: money }
           aggregate Order with crudish {
             total: int
             items: LineItem[]
@@ -635,7 +635,7 @@ const OPTIONAL: Case = {
     system AOptFields {
       subdomain Core {
         context Tracking {
-          valueobject Budget {
+          valueObject Budget {
             amount: decimal
             currency: string
           }
@@ -701,9 +701,9 @@ const NESTED_VO: Case = {
     system ANested {
       subdomain Core {
         context Places {
-          valueobject Geo { lat: decimal  lng: decimal }
-          valueobject Address { street: string  geo: Geo  zone: string internal }
-          valueobject Stop { label: string  spot: Geo }
+          valueObject Geo { lat: decimal  lng: decimal }
+          valueObject Address { street: string  geo: Geo  zone: string internal }
+          valueObject Stop { label: string  spot: Geo }
           aggregate Venue with crudish {
             name: string
             address: Address
@@ -753,9 +753,9 @@ const NESTED_ARRAY: Case = {
     system AArrays {
       subdomain Core {
         context Places {
-          valueobject Note { text: string  tags: string[] }
-          valueobject Stop { label: string  tags: string[] }
-          valueobject Route { name: string  tags: string[]  stops: Stop[] }
+          valueObject Note { text: string  tags: string[] }
+          valueObject Stop { label: string  tags: string[] }
+          valueObject Route { name: string  tags: string[]  stops: Stop[] }
           aggregate Venue with crudish {
             name: string
             note: Note
@@ -865,7 +865,7 @@ const OPTIONAL_VO_ENUM_REF: Case = {
       subdomain Cover {
         context Cover {
           enum Usage { Private, Commercial }
-          valueobject Vehicle {
+          valueObject Vehicle {
             vin: string
             usage: Usage
           }

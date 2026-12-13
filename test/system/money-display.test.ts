@@ -22,7 +22,7 @@ const MODEL = `
 system MoneyOps {
   subdomain Billing {
     context Billing {
-      valueobject Line { price: Money }
+      valueObject Line { price: Money }
 
       aggregate Invoice {
         subtotal: Money

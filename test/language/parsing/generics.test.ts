@@ -13,44 +13,44 @@ const errorCodes = (diags: Diagnostic[]): (string | number | undefined)[] =>
 
 describe("generics — grammar (P3a)", () => {
   it("parses a single postfix carrier on a primitive (`string paged`)", () => {
-    expect(parseRawOk(`context C { valueobject V { items: string paged } }`)).toBe(true);
+    expect(parseRawOk(`context C { valueObject V { items: string paged } }`)).toBe(true);
   });
 
   it("parses a postfix carrier on an `X id` base (`Customer id paged`)", () => {
     expect(
       parseRawOk(`context C {
         aggregate Customer { name: string }
-        valueobject V { refs: Customer id paged }
+        valueObject V { refs: Customer id paged }
       }`),
     ).toBe(true);
   });
 
   it("parses array-outside-carrier (`string paged[]`)", () => {
-    expect(parseRawOk(`context C { valueobject V { pages: string paged[] } }`)).toBe(true);
+    expect(parseRawOk(`context C { valueObject V { pages: string paged[] } }`)).toBe(true);
   });
 
   it("parses chained constructors (`string paged paged`)", () => {
     // Grammar admits nesting (forward-compatible); the carrier-bound
     // validator restricts it in v1 — see the validator suite below.
-    expect(parseRawOk(`context C { valueobject V { x: string paged paged } }`)).toBe(true);
+    expect(parseRawOk(`context C { valueObject V { x: string paged paged } }`)).toBe(true);
   });
 });
 
 describe("generics — soft-keyword admission (P3a)", () => {
   it("still allows a field named `paged`", () => {
-    expect(parseRawOk(`context C { valueobject V { paged: int } }`)).toBe(true);
+    expect(parseRawOk(`context C { valueObject V { paged: int } }`)).toBe(true);
   });
 
   it("still allows a field named `envelope`", () => {
-    expect(parseRawOk(`context C { valueobject V { envelope: string } }`)).toBe(true);
+    expect(parseRawOk(`context C { valueObject V { envelope: string } }`)).toBe(true);
   });
 
   it("allows a `paged`-named field after an optional/array-suffixed field", () => {
     // The postfix ctor loop sits *before* the `?` / `[]` suffix, so an
     // optional-suffixed field cleanly terminates and the next `paged` token
     // is read as a new member name.
-    expect(parseRawOk(`context C { valueobject V { a: int? paged: string } }`)).toBe(true);
-    expect(parseRawOk(`context C { valueobject V { a: int[] envelope: string } }`)).toBe(true);
+    expect(parseRawOk(`context C { valueObject V { a: int? paged: string } }`)).toBe(true);
+    expect(parseRawOk(`context C { valueObject V { a: int[] envelope: string } }`)).toBe(true);
   });
 
   it("allows a `paged`-named field directly after a bare-type field", () => {
@@ -64,7 +64,7 @@ describe("generics — soft-keyword admission (P3a)", () => {
     // `src/language/soft-keyword-colon-guard.ts` — a guarded soft keyword
     // immediately followed by `:` is an `ID`, never a keyword.  The cost is
     // therefore no longer paid, and no suffix/reordering workaround is needed.
-    expect(parseRawOk(`context C { valueobject V { a: int paged: string } }`)).toBe(true);
+    expect(parseRawOk(`context C { valueObject V { a: int paged: string } }`)).toBe(true);
   });
 });
 
@@ -102,7 +102,7 @@ describe("generics — position restriction (P3b)", () => {
 
   it("rejects a carrier as a stored aggregate/value-object field (loom.generic-position)", async () => {
     const { diagnostics } = await parseString(
-      `context C { valueobject V { items: string paged } }`,
+      `context C { valueObject V { items: string paged } }`,
     );
     expect(errorCodes(diagnostics)).toContain("loom.generic-position");
   });

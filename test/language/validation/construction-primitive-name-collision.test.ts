@@ -23,7 +23,7 @@ const domainSrc = (name: string, ctor: string) => `
 system Demo {
   subdomain S {
     context C {
-      valueobject ${name} { amount: decimal  currency: string }
+      valueObject ${name} { amount: decimal  currency: string }
       aggregate T with crudish {
         m: ${name}
         operation o() { m := ${ctor} }
@@ -46,7 +46,7 @@ const pageSrc = (body: string) => `
 system Demo {
   subdomain S {
     context C {
-      valueobject Cost { amount: decimal  currency: string }
+      valueObject Cost { amount: decimal  currency: string }
       aggregate T with crudish { price: decimal }
     }
   }

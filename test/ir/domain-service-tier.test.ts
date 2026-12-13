@@ -15,7 +15,7 @@ import { buildLoomModel } from "../_helpers/ir.js";
 
 const SRC = `
   context Banking {
-    valueobject Cost { amount: decimal currency: string invariant amount >= 0 }
+    valueObject Cost { amount: decimal currency: string invariant amount >= 0 }
     aggregate Account {
       holder: string
       balance: Cost

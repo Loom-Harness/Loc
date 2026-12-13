@@ -138,7 +138,7 @@ describe("builder lossless edits — fields", () => {
   });
 
   it("addField opens the first line of an empty construct", () => {
-    const src = `system S {\n  context C {\n    valueobject Cost {\n    }\n  }\n}`;
+    const src = `system S {\n  context C {\n    valueObject Cost {\n    }\n  }\n}`;
     const out = addField(src, "valueobject", "Cost", "amount", prim("decimal"));
     expectHunk(src, out, [], ["      amount: decimal"]);
   });

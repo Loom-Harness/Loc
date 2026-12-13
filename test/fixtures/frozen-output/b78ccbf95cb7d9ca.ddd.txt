@@ -2,11 +2,11 @@ system Ports {
   subdomain Harbour {
     context Docking {
       enum Side { Port, Starboard }
-      valueobject Coord {
+      valueObject Coord {
         lat: decimal
         lng: decimal
       }
-      valueobject Berth {
+      valueObject Berth {
         pier: string
         position: int
         side: Side
@@ -14,7 +14,7 @@ system Ports {
         at: Coord
         maxDraft: int?
       }
-      valueobject Tag {
+      valueObject Tag {
         label: string
         side: Side
         invariant label.length > 0

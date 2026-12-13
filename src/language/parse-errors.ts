@@ -244,7 +244,7 @@ export class DddParserErrorMessageProvider extends LangiumParserErrorMessageProv
   }
 
   /** A keyword where a NAME was expected — `command File { … }`,
-   *  `valueobject Berth { slot: int }` before `slot` was promoted.  Langium's
+   *  `valueObject Berth { slot: int }` before `slot` was promoted.  Langium's
    *  wording is short, which is why this class otherwise leaves it alone, but
    *  it is short about the token stream: it never says the word is reserved, so
    *  the reader cannot tell a typo from a word Loom has taken.  Every other

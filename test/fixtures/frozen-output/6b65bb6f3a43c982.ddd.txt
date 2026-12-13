@@ -20,7 +20,7 @@ system CreateContract {
     context Scheduling {
       enum AppointmentStatus { Requested, Confirmed, Cancelled, Completed }
 
-      valueobject Fee {
+      valueObject Fee {
         amount: decimal
         currency: string
         invariant currency.length == 3

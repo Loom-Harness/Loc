@@ -13,7 +13,7 @@ system ValueCollectionOpParam {
     context Matching {
       enum Kind { Skill, Licence }
 
-      valueobject Attribute {
+      valueObject Attribute {
         name: string
         kind: Kind
         weight: decimal

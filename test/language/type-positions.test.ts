@@ -56,7 +56,7 @@ interface Site {
 const SITES: Record<Exclude<TypePosition, "other">, Site> = {
   "aggregate-field": { agg: "f: %T" },
   "part-field": { agg: "contains ls: L[]\n entity L { q: int  f: %T }" },
-  "valueobject-field": { ctx: "valueobject V { f: %T }" },
+  "valueobject-field": { ctx: "valueObject V { f: %T }" },
   "payload-field": { ctx: "payload P { f: %T }" },
   "event-field": { ctx: "event E { f: %T }" },
   "user-field": { outsideContext: true, user: "user { id: guid  f: %T }" },

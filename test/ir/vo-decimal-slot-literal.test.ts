@@ -30,7 +30,7 @@ const SRC = `
 system P {
   subdomain D {
     context Sales {
-      valueobject Cost {
+      valueObject Cost {
         amount: decimal
         currency: string
       }

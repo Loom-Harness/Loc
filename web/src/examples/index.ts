@@ -126,7 +126,7 @@ export const examples: LoomExample[] = [
       "shared/currency.ddd": multifileSharedCurrencySource,
     },
     blurb:
-      "Tiny Hono backend that imports a root-level Price valueobject and CurrencyCode enum from sibling files — exercises the multi-file workspace + tabs strip.",
+      "Tiny Hono backend that imports a root-level Price valueObject and CurrencyCode enum from sibling files — exercises the multi-file workspace + tabs strip.",
   },
   {
     id: "multifile-landing",

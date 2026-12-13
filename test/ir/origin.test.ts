@@ -13,7 +13,7 @@ const SOURCE = `
   system Shop {
     subdomain Sales {
       context Orders {
-        valueobject Cost {
+        valueObject Cost {
           amount: int
           currency: string
         }
@@ -79,7 +79,7 @@ describe("origin spine — source capture at lowering", () => {
     const vo = ctx.valueObjects.find((v) => v.name === "Cost")!;
     expect(vo.origin?.kind).toBe("source");
     if (vo.origin?.kind === "source") {
-      expect(SOURCE.slice(vo.origin.span.start, vo.origin.span.end)).toContain("valueobject Cost");
+      expect(SOURCE.slice(vo.origin.span.start, vo.origin.span.end)).toContain("valueObject Cost");
     }
 
     // EventIR

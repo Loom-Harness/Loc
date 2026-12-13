@@ -3,7 +3,7 @@ system DivProbe {
   subdomain Ops {
     context Ops {
 
-      valueobject Slot {
+      valueObject Slot {
         offset: long
         derived half: long = offset.divTrunc(2)
       }

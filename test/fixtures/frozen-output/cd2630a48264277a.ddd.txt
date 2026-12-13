@@ -30,19 +30,19 @@ system FormSpecUi {
       enum Usage { Private, Commercial }
       enum Peril { Fire, Flood, Theft }
 
-      valueobject Vehicle {
+      valueObject Vehicle {
         vin: string
         year: int
         usage: Usage
         invariant vinLength: vin.length == 17
       }
 
-      valueobject Limit {
+      valueObject Limit {
         amount: money
         note: string?
       }
 
-      valueobject Rider {
+      valueObject Rider {
         code: string
         premium: decimal
         peril: Peril
@@ -102,7 +102,7 @@ system FormSpecUi {
       // A workflow parameter typed as a payload record is a nested field
       // group, recursively: one input per field of `ContactInput`, and of the
       // `Postal` value object inside it.  The run stores what each input held.
-      valueobject Postal {
+      valueObject Postal {
         city: string
         zip: string?
       }

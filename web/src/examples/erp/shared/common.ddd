@@ -12,7 +12,7 @@ enum ApprovalStatus { Draft, Submitted, Approved, Rejected }
 // Units of measure for inventory quantities.
 enum UnitOfMeasure { Each, Kilogram, Litre, Metre, Box, Pallet }
 
-valueobject PersonName {
+valueObject PersonName {
   first: string check firstNameIsTooLong: first.length <= 100
   last: string check lastNameIsTooLong: last.length <= 100
   invariant firstNameIsRequired: first.length > 0
@@ -20,7 +20,7 @@ valueobject PersonName {
   derived display: string = first + " " + last
 }
 
-valueobject ContactInfo {
+valueObject ContactInfo {
   email: string check emailMustBeValid: email.matches("^[^@]+@[^@]+\\.[^@]+$")
   phone: string?
   invariant emailIsRequired: email.length > 0

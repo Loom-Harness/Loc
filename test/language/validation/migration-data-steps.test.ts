@@ -14,7 +14,7 @@ system Shop {
   subdomain Sales {
     context Orders {
       enum OrderStatus { Pending, Confirmed }
-      valueobject Cost { amount: decimal  currency: string }
+      valueObject Cost { amount: decimal  currency: string }
       aggregate Order {
         quantity: int
         status: OrderStatus

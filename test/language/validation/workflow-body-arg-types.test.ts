@@ -19,7 +19,7 @@ const sys = (members: string) => `
 system Demo {
   subdomain S {
     context C {
-      valueobject Coin { amount: decimal  currency: string }
+      valueObject Coin { amount: decimal  currency: string }
       event Placed { qty: int }
       aggregate Order with crudish {
         qty: int

@@ -527,7 +527,7 @@ loom.call-arg-type: Argument 2 of 'Matching.coverage' expects 'guid[]' but got '
 The target must carry an identity: an aggregate (an `abstract` base included) or an entity part. A value object, enum, event, payload record (`command` / `query` / `response` / `error` / `payload`) or workflow has no id, so naming one is `loom.id-target-not-identity`:
 
 ```ddd
-valueobject Point { x: int  y: int }
+valueObject Point { x: int  y: int }
 enum Color { red, green }
 
 aggregate Shape {

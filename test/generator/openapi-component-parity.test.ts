@@ -12,7 +12,7 @@ function sys(platform: string): string {
   return `system R {
   subdomain S {
     context C {
-      valueobject Dims { lengthCm: int  widthCm: int }
+      valueObject Dims { lengthCm: int  widthCm: int }
       aggregate Product with crudish { name: string  dims: Dims  photo: File? }
       repository Products for Product { }
     }

@@ -33,7 +33,7 @@ system S {
   subdomain M {
     context C {
       enum Priority { Low, High }
-      valueobject Addr { city: string }
+      valueObject Addr { city: string }
       event Done { order: Order id  total: int }
       aggregate Order with crudish {
         title: string

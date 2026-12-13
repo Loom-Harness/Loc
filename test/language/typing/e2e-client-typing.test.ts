@@ -28,7 +28,7 @@ const sys = (body: string) => `system S {
   subdomain D {
     context Sales {
       enum Status { Open, Closed }
-      valueobject Address { city: string  zip: string }
+      valueObject Address { city: string  zip: string }
       error Unsettled { code: string }
       aggregate Customer with crudish { name: string }
       aggregate WorkOrder with crudish { ref: string }

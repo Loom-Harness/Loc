@@ -32,7 +32,7 @@ describe("loom.unknown-member — undefined field access", () => {
   });
 
   it("flags a typo on a value object", async () => {
-    const e = await errs(`valueobject Cost { amount: int currency: string
+    const e = await errs(`valueObject Cost { amount: int currency: string
       derived label: string = currency }
       aggregate A { m: Cost operation f() { let x = this.m.amont } }`);
     expect(unknownMember(e), e.join("\n")).toHaveLength(1);

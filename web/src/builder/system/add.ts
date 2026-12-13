@@ -95,7 +95,7 @@ function constructTemplate(
     case "aggregate":
       return `\n    aggregate ${name} {\n    }\n`;
     case "valueobject":
-      return `\n    valueobject ${name} {\n      value: string\n    }\n`;
+      return `\n    valueObject ${name} {\n      value: string\n    }\n`;
     case "event":
       return `\n    event ${name} {\n    }\n`;
     case "workflow":

@@ -56,7 +56,7 @@ system D {
   subdomain S {
     context O {
       enum Status { Draft, Confirmed }
-      valueobject Cost { amount: int  currency: string }
+      valueObject Cost { amount: int  currency: string }
       aggregate Order with crudish {
         customer: string
         status:   Status
@@ -565,7 +565,7 @@ system D {
   api A from S
   subdomain S {
     context O {
-      valueobject Cost { amount: int  currency: string }
+      valueObject Cost { amount: int  currency: string }
       aggregate Order with crudish {
         customer: string
         contains lineItems: LineItem[]
@@ -744,7 +744,7 @@ system D {
   subdomain S {
     context O {
       enum LineKind { Physical, Digital }
-      valueobject Cost { amount: int  currency: string }
+      valueObject Cost { amount: int  currency: string }
       aggregate Order with crudish {
         customer: string
         contains lineItems: LineItem[]
@@ -816,7 +816,7 @@ system D {
   api A from S
   subdomain S {
     context O {
-      valueobject Cost { amount: int  currency: string }
+      valueObject Cost { amount: int  currency: string }
       aggregate Cart shape: document with crudish {
         customer: string
         total:    Cost
@@ -891,7 +891,7 @@ system D {
   subdomain S {
     context O {
       enum LineKind { Physical, Digital }
-      valueobject Cost { amount: int  currency: string }
+      valueObject Cost { amount: int  currency: string }
       aggregate Cart shape: embedded with crudish {
         customer: string
         total:    Cost

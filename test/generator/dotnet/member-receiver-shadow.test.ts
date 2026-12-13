@@ -170,7 +170,7 @@ system S {
       domainService Pricing {
         operation quote(x: int): int { return x + 1 }
       }
-      valueobject Tag {
+      valueObject Tag {
         math: int
         regex: string
         midpointRounding: int

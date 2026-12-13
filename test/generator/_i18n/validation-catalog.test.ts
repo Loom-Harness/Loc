@@ -67,7 +67,7 @@ describe("validation-message catalog — what it collects", () => {
 
   it("collects a value-object invariant (the `<Vo>Request` validator shape)", async () => {
     const catalog = await catalogOf(`
-      valueobject Sku {
+      valueObject Sku {
         code: string
         invariant skuCodeLength: code.length >= 3
       }

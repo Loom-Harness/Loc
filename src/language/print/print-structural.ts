@@ -821,7 +821,7 @@ function printEnumDecl(node: EnumDecl): string {
 }
 
 function printValueObject(node: ValueObject): string {
-  return declBlock(`${publishedPrefix(node)}valueobject ${node.name}`, () =>
+  return declBlock(`${publishedPrefix(node)}valueObject ${node.name}`, () =>
     node.members.map(printStructural),
   );
 }

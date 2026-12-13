@@ -423,7 +423,7 @@ describe("visibility taint — contained part fields", () => {
     const src = partSys(
       "",
       "",
-      `valueobject Addr { city: string mask unless currentUser.role == "agent" }`,
+      `valueObject Addr { city: string mask unless currentUser.role == "agent" }`,
     );
     const { diagnostics } = await parseString(src);
     expect(diagnostics.map((d) => d.code)).toContain("loom.field-mask-on-value-object");

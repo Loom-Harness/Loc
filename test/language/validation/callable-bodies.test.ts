@@ -10,7 +10,7 @@ const sys = (members: string, contextMembers = "") => `
 system Demo {
   subdomain S {
     context C {
-      valueobject Amount { value: int }
+      valueObject Amount { value: int }
       error Declined { reason: string }
       command Bump { n: int }
       response Snap { n: int }

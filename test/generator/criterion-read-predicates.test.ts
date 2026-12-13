@@ -66,7 +66,7 @@ describe("a whole value object as a criterion operand is refused", () => {
   const model = (body: string) => `
 system X {
   subdomain S { context C {
-    valueobject RefId { code: string }
+    valueObject RefId { code: string }
     aggregate Order with crudish { ref: RefId  alt: RefId? }
     repository Orders for Order
     criterion Q(r: RefId, c: string) of Order = ${body}
@@ -105,8 +105,8 @@ describe("a whole value object nested in a value object as a criterion operand i
   const model = (body: string) => `
 system X {
   subdomain S { context C {
-    valueobject Inner { code: string }
-    valueobject Meta { inner: Inner  alt: Inner?  label: string }
+    valueObject Inner { code: string }
+    valueObject Meta { inner: Inner  alt: Inner?  label: string }
     aggregate Req with crudish { meta: Meta }
     repository Reqs for Req
     criterion Q(i: Inner, c: string) of Req = ${body}

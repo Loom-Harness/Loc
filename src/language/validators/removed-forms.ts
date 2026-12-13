@@ -1,0 +1,20 @@
+// Spellings the language dropped.  The old form still parses (a `legacy…` flag on
+// its rule) so the error lands on the keyword the author wrote; the replacement
+// is named in the catalog text (`../../diagnostics/messages/removed.ts`).
+
+import type { ValidationAcceptor } from "langium";
+import { diagMessage } from "../../diagnostics/messages.js";
+import { isValueObject, type Model } from "../generated/ast.js";
+import { modelContents } from "./model-contents.js";
+
+export function checkRemovedForms(model: Model, accept: ValidationAcceptor): void {
+  for (const node of modelContents(model)) {
+    if (isValueObject(node) && node.legacySpelling) {
+      accept("error", diagMessage("loom.removed-valueobject", {}), {
+        node,
+        keyword: "valueobject",
+        code: "loom.removed-valueobject",
+      });
+    }
+  }
+}

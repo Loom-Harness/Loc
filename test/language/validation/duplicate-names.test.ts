@@ -29,7 +29,7 @@ describe("validator: duplicate names — negatives", () => {
     const { errors } = await parse(`
       system S { subdomain M { context C {
         aggregate Thing { a: int }
-        valueobject Thing { b: int }
+        valueObject Thing { b: int }
         event Thing { c: int }
         enum Thing { X }
       } } }
@@ -70,7 +70,7 @@ describe("validator: duplicate names — negatives", () => {
   it("flags a duplicate value-object field", async () => {
     const { errors } = await parse(`
       system S { subdomain M { context C {
-        valueobject V { a: int  a: string }
+        valueObject V { a: int  a: string }
       } } }
     `);
     expect(

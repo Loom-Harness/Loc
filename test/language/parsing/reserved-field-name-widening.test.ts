@@ -404,7 +404,7 @@ describe("reserved-field-name widening (audit D4)", () => {
         for (const src of [
           `context C { aggregate A { ${word}: string } }`,
           `context C { aggregate A { title: string\n ${word}: string } }`,
-          `context C { valueobject V { ${word}: string } }`,
+          `context C { valueObject V { ${word}: string } }`,
           `context C { event E { ${word}: string } }`,
           `context C { payload P { title: string\n ${word}: string } }`,
         ]) {

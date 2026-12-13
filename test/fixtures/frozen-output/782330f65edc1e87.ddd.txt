@@ -1,7 +1,7 @@
 system S {
   subdomain C {
     context C {
-      valueobject Cost { amount: decimal  currency: string }
+      valueObject Cost { amount: decimal  currency: string }
       enum Stage { Open, Closed }
       aggregate Order {
         status: string

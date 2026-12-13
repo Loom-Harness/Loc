@@ -8,7 +8,7 @@ import { generateSystemFiles } from "../../_helpers/generate.js";
 const SRC = `
 system S {
   subdomain B { context Billing {
-    valueobject Addr { city: string  zip: string }
+    valueObject Addr { city: string  zip: string }
     aggregate Invoice with crudish { total: Money  addr: Addr }
     repository Invoices for Invoice
     criterion Any() of Invoice = true

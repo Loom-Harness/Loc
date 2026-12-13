@@ -204,7 +204,7 @@ describe("top-level subdomain composition", () => {
     writeProject(tmp, {
       "project.ddd": `
         import "./sales.ddd"
-        valueobject Cost { amount: decimal  currency: string }
+        valueObject Cost { amount: decimal  currency: string }
       `,
       "sales.ddd": `
         subdomain Sales {

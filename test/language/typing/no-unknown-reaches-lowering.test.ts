@@ -176,8 +176,8 @@ describe("domain expressions lowering reads are typed", () => {
   it("`Vo.create({ … })` builds the value object from a record of its fields", async () => {
     const src = system(
       "",
-      `valueobject Zip { code: string }
-      valueobject Addr { zip: Zip  city: string }
+      `valueObject Zip { code: string }
+      valueObject Addr { zip: Zip  city: string }
       test "made" { let a = Addr.create({ zip: Zip.create({ code: "1" }), city: "Oslo" })  expect(a.city).toBe("Oslo") }`,
     );
     expect(await typeOfText(src, `{ zip: Zip.create({ code: "1" }), city: "Oslo" }`)).toBe(
@@ -190,7 +190,7 @@ describe("domain expressions lowering reads are typed", () => {
   it("a record literal for a value-object param of `Agg.create(…)` is that value object", async () => {
     const src = system(
       "",
-      `valueobject Price { amount: decimal  currency: string }
+      `valueObject Price { amount: decimal  currency: string }
       aggregate Item with crudish { price: Price }
       repository Items for Item { }
       test "made" { let i = Item.create(price: { amount: 1.0, currency: "EUR" })  expect(i.price.currency).toBe("EUR") }`,

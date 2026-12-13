@@ -2,7 +2,7 @@
 // is the only shape to reach — the tail of freight audit D3 (#2881 fixed the
 // import half and left these).
 //
-// What makes them one family: a `valueobject Berth { ship: Ship id }` forces a
+// What makes them one family: a `valueObject Berth { ship: Ship id }` forces a
 // SECOND aggregate into places that had only ever seen one, and three emitters
 // had each quietly assumed one.
 //
@@ -52,7 +52,7 @@ function fileEndingWith(files: Map<string, string>, suffix: string): string {
 const SIBLING = (platform: string) => `system Ports {
   subdomain Harbour { context Docking {
     aggregate Ship with crudish { name: string }
-    published valueobject Berth { ship: Ship id  position: int }
+    published valueObject Berth { ship: Ship id  position: int }
     aggregate Dock with crudish {
       name: string
       berth: Berth

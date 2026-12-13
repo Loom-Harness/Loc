@@ -1142,7 +1142,7 @@ EnumValue:
     name=(ID | 'step' | 'undo' | 'final' | 'published' | 'bytes');
 
 ValueObject:
-    (published?='published')? 'valueobject' name=ID '{'
+    (published?='published')? (legacySpelling?='valueobject' | 'valueObject') name=ID '{'
         (members+=ValueObjectMember (','? members+=ValueObjectMember)* ','?)?
     '}';
 
@@ -2363,7 +2363,7 @@ SoftKeywordsExceptSort returns string:
       | 'solution' | 'source' | 'sql' | 'stamp' | 'state' | 'storage' | 'store' | 'subframe'
       | 'subdomain' | 'svelte' | 'tablePrefix' | 'targets' | 'tenancy' | 'tenant' | 'testCase' | 'theme' | 'timerSource'
       | 'title' | 'token' | 'transactional' | 'ttl' | 'type' | 'ui' | 'urlStyle' | 'use' | 'user'
-      | 'valueobject' | 'verifies' | 'views' | 'vue' | 'work' | 'workflow' | 'workflows' | 'write'
+      | 'valueobject' | 'valueObject' | 'verifies' | 'views' | 'vue' | 'work' | 'workflow' | 'workflows' | 'write'
       | 'enum' | 'import' | 'extends' | 'system' | 'repository' | 'aggregate' | 'web'
       | 'step' | 'undo' | 'final';
 

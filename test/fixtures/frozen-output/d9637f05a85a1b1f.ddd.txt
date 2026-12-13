@@ -27,13 +27,13 @@
 system ProjectionVoRow {
   subdomain Orders {
     context Orders {
-      valueobject Stamp {
+      valueObject Stamp {
         atTime: datetime
         who: string
       }
 
       // A value object holding another value object — two levels of flattening.
-      valueobject Audit {
+      valueObject Audit {
         made: Stamp
         note: string?
       }

@@ -38,7 +38,7 @@ A `subdomain` is a **logical grouping** with no code of its own — it clusters 
 
 | Lives in `subdomain` | Lives in `context` (`ContextMember`) |
 |---|---|
-| `context` children, `permissions { … }` | `enum`, `valueobject`, `aggregate`, `event`, `payload`/`command`/`query`/`response`/`error`, `repository`, `workflow`, `projection`, `criterion`, `retrieval`, `seed`, `channel`, `domainService`, `policy`, `commandHandler` / `queryHandler`, `filter` / `stamp` / `implements`, a hoisted `test … for <Aggregate>` |
+| `context` children, `permissions { … }` | `enum`, `valueObject`, `aggregate`, `event`, `payload`/`command`/`query`/`response`/`error`, `repository`, `workflow`, `projection`, `criterion`, `retrieval`, `seed`, `channel`, `domainService`, `policy`, `commandHandler` / `queryHandler`, `filter` / `stamp` / `implements`, a hoisted `test … for <Aggregate>` |
 
 ```ddd
 subdomain Sales {
