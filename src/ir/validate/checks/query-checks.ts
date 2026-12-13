@@ -16,6 +16,7 @@ import type {
   SystemIR,
   TypeIR,
 } from "../../types/loom-ir.js";
+import { isMoneyType } from "../../plan/money-ops.js";
 import { TENANT_OWNED_CAPABILITY } from "../../util/tenant-stance.js";
 import { walkExprDeep } from "../../util/walk.js";
 import type { LoomDiagnostic } from "./diagnostic.js";
@@ -443,6 +444,32 @@ export function validateRetrievals(ctx: BoundedContextIR, diags: LoomDiagnostic[
           origin: r.origin,
         });
       }
+    }
+
+    // A `Money` amount that no earlier `<money>.currency` term has split by
+    // currency orders rows of different currencies by number alone.
+    const splitByCurrency = new Set<string>();
+    for (const term of r.sort) {
+      const names = term.path.map((seg) => seg.name);
+      const field = agg.fields.find((f) => f.name === names[0]);
+      if (!field || !isMoneyType(field.type) || names.length > 2) continue;
+      if (names[1] === "currency") {
+        splitByCurrency.add(field.name);
+        continue;
+      }
+      if (splitByCurrency.has(field.name)) continue;
+      diags.push({
+        severity: "warning",
+        code: "loom.money-sort-mixed-currency",
+        message: diagMessage("loom.money-sort-mixed-currency", {
+          name: r.name,
+          path: names.join("."),
+          field: field.name,
+        }),
+        source: src,
+        origin: r.origin,
+      });
+      break;
     }
 
     // `loads` — explicit eager-load specs are not supported yet.  Every
