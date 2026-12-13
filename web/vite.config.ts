@@ -40,11 +40,11 @@ const browserKitLoader = fileURLToPath(new URL("./src/build/kit-bundled.ts", imp
 const loomLoaderShim = (): Plugin => ({
   name: "loom-loader-shim",
   enforce: "pre",
-  resolveId(source) {
+  resolveId(source, importer) {
     if (source.endsWith("/_packs/loader-fs.js")) {
       return browserPackLoader;
     }
-    if (source.endsWith("/_kit/loader-fs.js")) {
+    if (source.endsWith("loader-fs.js") && importer?.endsWith("/_kit/kit.ts")) {
       return browserKitLoader;
     }
     return null;
