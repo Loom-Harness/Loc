@@ -1,0 +1,6 @@
+{
+  "title": "A document aggregate applies its `stamp onUpdate` on update",
+  "doc": "capabilities",
+  "backends": ["node"],
+  "note": "node only: other backends' document save paths are frozen."
+}
