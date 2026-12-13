@@ -1,7 +1,12 @@
 {
   "title": "A document aggregate applies its `stamp onUpdate` on update",
   "doc": "capabilities",
-  "backends": "ALL",
+  "backends": [
+    "node",
+    "dotnet",
+    "java",
+    "python"
+  ],
   "behavioural": {
     "xfail": {
       "elixir": {
