@@ -56,6 +56,7 @@ import {
   statementExprMarks,
   statementSubRegions,
 } from "../render-stmt.js";
+import { wireProjectionMembers } from "../repository-wire-builder.js";
 import { refsTsSymbol, T, TT } from "../ts-symbols.js";
 import { tsRuleParams } from "../wire-policy-ts.js";
 
@@ -159,7 +160,14 @@ export function renderAggregate(
   const partsRendered = agg.parts.map((p) =>
     renderEntity(partShape(p, agg), ctx, emitProvenance, emitTrace),
   );
-  const rootRendered = renderEntity(rootShape(agg), ctx, emitProvenance, emitTrace, opFragments);
+  const rootRendered = renderEntity(
+    rootShape(agg),
+    ctx,
+    emitProvenance,
+    emitTrace,
+    opFragments,
+    agg,
+  );
   // When any aggregate op references `currentUser` we pull the User
   // type from the auth/ package so the operation's `currentUser:
   // User` parameter typechecks.  Files emitted under deployables
@@ -372,6 +380,9 @@ function renderEntity(
   emitProvenance = false,
   emitTrace = false,
   opFragments?: OpFragment[],
+  /** The aggregate when `e` is its root: a `return this` into its own union
+   *  arm projects the aggregate's wire members. */
+  wireSource?: AggregateIR,
 ): string {
   const assertName = invariantHelperName(e);
   const containsType = (c: ContainmentIR): string =>
@@ -737,7 +748,9 @@ function renderEntity(
             assertReturnType: retType,
           }
         : {}),
-      ...(selfArm?.shape === "record" ? { selfWireFields: selfArm.fields.map((f) => f.name) } : {}),
+      ...(selfArm?.shape === "record" && wireSource
+        ? { selfWireMembers: wireProjectionMembers(wireSource, "this", ctx) }
+        : {}),
     });
     const body = chunks.join("\n");
     if (opFragments && chunks.length > 0) {
