@@ -7,7 +7,9 @@
 // reading `AggregateIR.savePreconditions` itself.
 
 export {
+  alwaysRefusedError,
   hasSavePreconditions,
+  refusesAlways,
   type SaveWrite,
   savePreconditionsOf,
   savePreconditionTokenField,

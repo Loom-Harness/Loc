@@ -287,6 +287,20 @@ Validation:
 - an observer listing `onCreate` reads no `persisted` (a created row has no stored state) → `loom.observe-persisted-on-create`;
 - a deployable on `persistence: mikroorm` refuses observers → `loom.observe-persistence-unsupported`.
 
+## `appendOnly` — rows written once
+
+`with appendOnly` is prelude source, `capability appendOnly { precondition onUpdate, onDelete false else Immutable }`: the row is written at create and never changed or deleted. The plan reads the constant `false` as a fact (no capability-name check), so a hand-written `precondition onUpdate false` behaves the same.
+
+```ddd
+aggregate Ledger with appendOnly {
+  entry: string
+  create(entry: string) { }
+}
+```
+
+- An operation that assigns, adds to or removes from the aggregate's state, a `destroy`, and a workflow or handler `<Repo>.remove(…)` of it are compile errors → `loom.append-only-write`. `with crudish` synthesises an `update` operation and a destroy, so declare `create` by hand.
+- Code Loom did not write (an `extern` operation or handler body, a form-C skeleton route) that reaches the guarded save answers `Immutable` (409) at run time, and the row stands.
+
 ## `with <Cap>` / `implements <Cap>` — applying a capability
 
 `with` and `implements` are synonyms for applying a capability: the expander deep-clones the capability's members (fields + `filter` + `stamp` + `precondition onUpdate|onDelete`) into the host. They differ only in that `with` *also* drives macros, so a `with` clause can name a mix of capabilities and macros.
@@ -342,7 +356,7 @@ criterion Big of Order = this.total > 1000
 
 ## The built-in capabilities
 
-Five capabilities ship in the toolchain prelude (`src/macros/prelude.ts`) — usable by name with nothing declared. A user `capability` of the same name wins (the prelude is a default, not an override). Four are opt-in; `versioned` is default-on.
+Six capabilities ship in the toolchain prelude (`src/macros/prelude.ts`) — usable by name with nothing declared. A user `capability` of the same name wins (the prelude is a default, not an override). Five are opt-in (`appendOnly` is described [above](#appendonly--rows-written-once)); `versioned` is default-on.
 
 | Capability | Fields it contributes | Filter / stamps |
 |---|---|---|

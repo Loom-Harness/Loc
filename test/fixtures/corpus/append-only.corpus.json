@@ -1,0 +1,9 @@
+{
+  "//": "node only: the hand-written Amend body lives under hatches/append-only/node/ and is the one path that reaches the always-false save precondition (Loom-authored writes are compile errors).",
+  "title": "`with appendOnly` — a row is written once; a hand-written change answers 409 Immutable and leaves the row",
+  "doc": "language",
+  "backends": [
+    "node"
+  ],
+  "note": "the frozen backends refuse the extern handler's body with `loom.target-frozen-unsupported`"
+}

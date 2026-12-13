@@ -12,6 +12,7 @@ import {
   validateServedRouteDuplicates,
   validateUnservedApis,
 } from "./checks/api-checks.js";
+import { validateAppendOnlyWrites } from "./checks/append-only-checks.js";
 import {
   validateApplierBodies,
   validatePartConstructionOwner,
@@ -501,6 +502,7 @@ export function validateLoomModel(
     validateUnmappedErrorStatuses(c, diags);
     validateReservedStructuralErrorNames(c, diags);
     validateSavePreconditions(c, loom, diags);
+    validateAppendOnlyWrites(c, diags);
     validateObservers(c, loom, systemOfContext.get(c), diags);
     validatePersistedCollectionPositions(c, diags, systemOfContext.get(c));
     validateInheritanceStorage(c, diags, backendPlatformsByContext.get(c.name) ?? new Set());
