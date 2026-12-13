@@ -28,6 +28,7 @@ import { anchors as frontends } from "./code-docs/frontends.js";
 import { anchors as migration } from "./code-docs/migration.js";
 import { anchors as model } from "./code-docs/model.js";
 import { anchors as names } from "./code-docs/names.js";
+import { anchors as observe } from "./code-docs/observe.js";
 import { anchors as page } from "./code-docs/page.js";
 import { anchors as persistence } from "./code-docs/persistence.js";
 import { anchors as projection } from "./code-docs/projection.js";
@@ -69,6 +70,7 @@ export const CODE_DOCS_FAMILIES = {
   names,
   workflow,
   transaction,
+  observe,
   timer,
   eventing,
   auth,
@@ -106,6 +108,7 @@ export const CODE_DOCS_ANCHORS: Readonly<Record<string, string>> = {
   ...names,
   ...workflow,
   ...transaction,
+  ...observe,
   ...timer,
   ...eventing,
   ...auth,

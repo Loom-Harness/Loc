@@ -1708,7 +1708,7 @@ function buildStamp(
   const node: StampDeclAst = tag(
     mkStampDecl({
       $type: "StampDecl",
-      event,
+      events: [event],
       assignments: stmts,
     }),
     origin,

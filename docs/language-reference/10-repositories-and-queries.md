@@ -970,6 +970,8 @@ Note the per-field wire coercions every backend applies identically: a `money` a
 
 Mixing an aggregate `select` with a per-row `select` is a **GROUP BY** — one row per distinct value of the per-row column. Declare the grouping explicitly with `group by <col>, …` (between `where`/`join` and `select`); the mix without the clause is `loom.projection-groupby-missing`.
 
+A retrieval `sort: [total desc]` on a whole `Money` orders by amount across currencies and warns (`loom.money-sort-mixed-currency`) unless a `total.currency` term comes first; `total.amount` and `total.currency` order by that leaf.
+
 A built-in `Money` column aggregates through its leaf: `sum(b.amount.amount)` with `group by b.amount.currency`. `sum(b.amount)` is refused (`loom.projection-columnless-source`), and a sum of the `amount` leaf that no `group by` key splits by `currency` warns (`loom.projection-money-sum-mixed-currency`).
 
 ```ddd

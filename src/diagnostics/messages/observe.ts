@@ -1,0 +1,27 @@
+// The `observe` family of the diagnostic-message catalog: the `observe` lifecycle member — what its body may contain and where it may be declared.
+//
+// A code lives in the family that owns its first segment (`loom.<segment>-…`),
+// listed in `segments` below; `../messages.ts` merges every family into
+// `DIAGNOSTIC_MESSAGES`, and `test/system/diagnostic-catalog.test.ts` fails on a
+// key filed under the wrong family.
+
+/** The code first-segments this family owns. */
+export const segments = ["observe"] as const;
+
+export const messages = {
+  // ----------------------------------------------------------------------
+  // src/ir/validate/checks/observe-checks.ts
+  // ----------------------------------------------------------------------
+  "loom.observe-body-statement": (p: { aggregate: unknown; kind: unknown }) =>
+    `${p.aggregate}: an \`observe\` body never changes its host or does work of its own: it may \`emit\`, \`let\`, \`if\` and \`match\`, not '${p.kind}'. Move the change into the operation or lifecycle body that causes it.`,
+  "loom.observe-body-effect": (p: { aggregate: unknown; what: unknown }) =>
+    `${p.aggregate}: an \`observe\` guard or body reads no repository and sends nothing, but it contains ${p.what}. It may read \`this\`, \`persisted\`, \`currentUser\` and \`now()\`, and \`emit\` an event.`,
+  "loom.observe-body-effect#create": (p: { aggregate: unknown; target: unknown }) =>
+    `${p.aggregate}: an \`observe\` body may create rows only of an \`is appendOnly\` aggregate with no observers of its own; '${p.target}' is not one.`,
+  "loom.observe-event-log": (p: { aggregate: unknown }) =>
+    `${p.aggregate}: an \`observe\` member on an event-sourced aggregate (\`persistedAs: eventLog\`) is refused: its save is the event append, and no target renders an observer on it. Observe the events it emits from a workflow subscription instead.`,
+  "loom.observe-persisted-on-create": (p: { aggregate: unknown }) =>
+    `${p.aggregate}: an \`observe\` member listing \`onCreate\` cannot read \`persisted\`: a created row has no stored state before the write. List \`onCreate\` in an observer of its own.`,
+  "loom.observe-persistence-unsupported": (p: { aggregate: unknown; deployable: unknown }) =>
+    `${p.aggregate}: an \`observe\` member is rendered on the drizzle save only, and deployable '${p.deployable}' uses \`persistence: mikroorm\`.`,
+};

@@ -62,6 +62,7 @@ import {
 } from "../render-stmt.js";
 import { refsTsSymbol, T, TT } from "../ts-symbols.js";
 import { tsRuleParams } from "../wire-policy-ts.js";
+import { observerMethodLines, observersUseCurrentUser } from "./observe.js";
 import { renderToSnapshot } from "./snapshot.js";
 
 /** One operation body's exact emitted text plus its per-statement
@@ -139,6 +140,9 @@ interface EntityShape {
   /** The `token` field a row-version-guarded root's save advances
    *  (`rowVersionGuarded`) — drives `_applyVersion`.  Absent otherwise. */
   versionField?: string;
+  /** The `observe` methods the repository calls after a write (root only;
+   *  `emit/observe.ts`). */
+  observerMethods?: string[];
 }
 
 export function renderAggregate(
@@ -184,7 +188,9 @@ export function renderAggregate(
   // The canonical create body reads it the same way: its factory takes the
   // principal as a trailing argument (`createUsesUser`).
   const usesUser =
-    agg.operations.some(operationBodyUsesCurrentUser) || createBodyUsesCurrentUser(agg);
+    agg.operations.some(operationBodyUsesCurrentUser) ||
+    createBodyUsesCurrentUser(agg) ||
+    observersUseCurrentUser(agg);
   const usesMoney = aggregateUsesMoney(agg);
   // Render the body up front so the value-object import can be narrowed
   // to `import type` when no operation constructs a VO (`new Money(...)`),
@@ -294,6 +300,8 @@ function rootShape(a: AggregateIR): EntityShape {
     versionField: rowVersionGuarded(a)
       ? a.fields.find((f) => f.name === ROW_VERSION_FIELD)?.name
       : undefined,
+    // An observer body never assigns, so it has no provenance write to trace.
+    observerMethods: observerMethodLines(a, false),
   };
 }
 
@@ -1182,6 +1190,7 @@ function renderEntity(
     ...provDrain,
     ...pullEvents,
     ...(snapshotMethod ?? []),
+    ...(e.observerMethods ?? []),
     ...runtimeEffect,
     ...streamVersionField,
     ...applyVersion,

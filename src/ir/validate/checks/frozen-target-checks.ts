@@ -33,6 +33,7 @@ import { historyActor, resolvesHistoryActors } from "../../plan/history-actor.js
 import { historySchemas, keepsHistory } from "../../plan/history-tables.js";
 import { membershipRole } from "../../plan/membership-role.js";
 import { moneyDisplayValue, moneyOpPlan, moneySumPlan } from "../../plan/money-ops.js";
+import { hasObservers } from "../../plan/observers.js";
 import {
   authoredRoutesToScaffoldedQueryReads,
   isScaffoldedQueryRead,
@@ -138,6 +139,15 @@ export const POST_FREEZE_ROWS: Readonly<Record<PostFreezeConstruct, PostFreezeRo
               : [];
           }),
         ),
+  },
+  "member:observe@aggregate": {
+    label: "an `observe` member",
+    backend: (ctx) =>
+      ctx.aggregates.filter(hasObservers).map((a) => ({
+        what: `aggregate '${a.name}'`,
+        source: `${ctx.name}/${a.name}`,
+        origin: a.origin,
+      })),
   },
   "effect:signOut@action": {
     label: "the `signOut()` effect",

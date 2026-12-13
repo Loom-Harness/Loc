@@ -7,7 +7,7 @@
 // repository-find-builder.ts.
 
 import { rowVersionGuarded } from "../../ir/enrich/version-check.js";
-import { hasSavePreconditions } from "../../ir/plan/index.js";
+import { hasSavePreconditions, observesAt } from "../../ir/plan/index.js";
 import { rowScopeDiscriminator } from "../../ir/plan/row-scope.js";
 import type {
   BoundedContextIR,
@@ -29,10 +29,12 @@ import { builtinDescriptor } from "../../util/builtin-aggregates.js";
 import { lines } from "../../util/code-builder.js";
 import { plural } from "../../util/naming.js";
 import { ROW_VERSION_FIELD } from "../../util/row-version.js";
+import { PERSISTED_NAME } from "../../util/save-precondition.js";
 import { numericEncode } from "../_numeric/target.js";
 import { renderHonoStoreLogCall } from "../_obs/render-hono.js";
 import { DOMAIN_NAMES, TS_RUNTIME } from "../_symbols/plan.js";
 import { aggregateIsAudited, stampInsertCall, stampUpdateCall } from "./emit/audit-stamp.js";
+import { observerCall } from "./emit/observe.js";
 import { camelizeSnake } from "./emit/schema.js";
 import { joinColumnName, joinTableConstName } from "./emit.js";
 import { TS_NUMERIC } from "./numeric-codec.js";
@@ -52,7 +54,7 @@ import {
   savedVersionOnInsert,
   savedVersionOnUpdate,
 } from "./saved-version.js";
-import { T } from "./ts-symbols.js";
+import { T, TT } from "./ts-symbols.js";
 
 const N = DOMAIN_NAMES.ts;
 
@@ -357,9 +359,15 @@ export function saveMethod(
   ];
   const recordLine = `      dispatchAfterCommit = (await ${inRowTenant(agg, "this.events.recordDurable?.(pendingEvents, tx)")}) ?? pendingEvents;`;
   const versioned = rowVersionGuarded(agg);
+  // `observe` (src/ir/plan/observers.ts): the row as stored before the write
+  // is loaded first (null for a new row), the observers run after the write
+  // and before the outbox record, and what they emit joins the pending events.
+  const observe = saveObserveLines(agg);
+  body.push(...observe.inTx);
   return lines(
     saveSig,
     ...drainLines,
+    ...observe.before,
     versioned && savedVersionDecl("    "),
     emitTrace
       ? [
@@ -402,6 +410,28 @@ export function saveMethod(
     `    }`,
     `  }`,
   );
+}
+
+/** The `observe onCreate` / `onUpdate` step of `save()`: the stored-row load
+ *  before the transaction and the observer call after the write, at the save
+ *  body's 6-space indent.  Empty when the aggregate observes neither. */
+function saveObserveLines(agg: EnrichedAggregateIR): { before: string[]; inTx: string[] } {
+  const onCreate = observesAt(agg, "create");
+  const onUpdate = observesAt(agg, "update");
+  if (!onCreate && !onUpdate) return { before: [], inTx: [] };
+  const principal = `${T.requestContext}()?.currentUser as ${TT.User}`;
+  const create = observerCall(agg, "create", "aggregate", PERSISTED_NAME, principal);
+  const update = observerCall(agg, "update", "aggregate", PERSISTED_NAME, principal);
+  const call =
+    onCreate && onUpdate
+      ? [`      if (persisted === null) ${create}`, `      else ${update}`]
+      : onCreate
+        ? [`      if (persisted === null) ${create}`]
+        : [`      if (persisted !== null) ${update}`];
+  return {
+    before: [`    const persisted = await this.findById(aggregate.id);`],
+    inTx: [...call, `      pendingEvents.push(...aggregate.pullEvents());`],
+  };
 }
 
 /** The root row's projection entries — factored out of {@link rootProjection}

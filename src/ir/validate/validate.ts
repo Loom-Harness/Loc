@@ -49,6 +49,7 @@ import {
   validateTableSteps,
 } from "./checks/migration-checks.js";
 import { validateModelTextOwners } from "./checks/model-text-owner-checks.js";
+import { validateObservers } from "./checks/observe-checks.js";
 import { validateOptionalBindings } from "./checks/optional-binding-checks.js";
 import { validatePagedParamNames } from "./checks/paged-param-checks.js";
 import { validatePersistedCollectionPositions } from "./checks/persisted-collection-checks.js";
@@ -503,6 +504,7 @@ export function validateLoomModel(
     validateUnmappedErrorStatuses(c, diags);
     validateReservedStructuralErrorNames(c, diags);
     validateSavePreconditions(c, loom, diags);
+    validateObservers(c, loom, systemOfContext.get(c), diags);
     validatePersistedCollectionPositions(c, diags, systemOfContext.get(c));
     validateInheritanceStorage(c, diags, backendPlatformsByContext.get(c.name) ?? new Set());
     validateEventSourcedStorage(c, diags, backendPlatformsByContext.get(c.name) ?? new Set());

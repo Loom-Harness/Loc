@@ -62,6 +62,8 @@ on:
       - 'src/platform/hono/**'
       - 'src/generator/_api/**'
       - 'src/generator/_obs/**'
+      - 'src/generator/_kit/**'
+      - 'kit/**'
       - 'src/generator/_openapi/**'
       # Shared emission seams the platform tree above delegates into: `_stmt` is
       # the StmtIR dispatcher this backend's leaf table plugs into, `_payload`

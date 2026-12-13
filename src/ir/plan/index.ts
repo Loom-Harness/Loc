@@ -180,6 +180,13 @@ export {
   membershipRole,
   membershipRoleExemptRoutes,
 } from "./membership-role.js";
+export {
+  hasObservers,
+  observersAt,
+  observersOf,
+  observersReadPersisted,
+  observesAt,
+} from "./observers.js";
 export { lookupOp } from "./operation-lookup.js";
 export { type ProbeSubject, requirementsForProbe } from "./probe-requirements.js";
 export {

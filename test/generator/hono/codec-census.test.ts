@@ -75,11 +75,6 @@ const FORBIDDEN: { what: string; re: RegExp }[] = [
  *  names a file and a substring of the one line it covers. */
 const WAIVERS: { file: string; line: string; reason: string }[] = [
   {
-    file: "src/platform/hono/shared/observability-builder.ts",
-    line: "new Date().toISOString()",
-    reason: "a structured-log line's own `ts` stamp — operability output, not a domain value",
-  },
-  {
     file: "src/platform/hono/shared/scheduler-builder.ts",
     line: "singletonKey: prev.toISOString()",
     reason:

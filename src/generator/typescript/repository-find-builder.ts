@@ -578,7 +578,7 @@ export function findQueryMethod(
     );
     return lines(
       `  async ${find.name}(${params}): Promise<${agg.name}[]> {`,
-      `    const ${L.rootRows} = await this.db.select().from(schema.${tableName})${whereClause}.orderBy(${drizzleOrderBy(tableName, find.defaultSort)});`,
+      `    const ${L.rootRows} = await this.db.select().from(schema.${tableName})${whereClause}.orderBy(${drizzleOrderBy(tableName, find.defaultSort, undefined, agg)});`,
       `    if (${L.rootRows}.length === 0) {`,
       `      ${renderHonoStoreLogCall("findExecuted", `aggregate: "${agg.name}", find: "${find.name}", rows: 0`)}`,
       `      return [];`,
@@ -618,7 +618,7 @@ export function findQueryMethod(
     optional
       ? `  async ${find.name}(${params}): Promise<${agg.name} | null> {`
       : `  async ${find.name}(${params}): Promise<${agg.name}> {`,
-    `    const ${L.rootRows} = await this.db.select().from(schema.${tableName})${whereClause}.orderBy(${drizzleOrderBy(tableName, find.defaultSort)}).limit(1);`,
+    `    const ${L.rootRows} = await this.db.select().from(schema.${tableName})${whereClause}.orderBy(${drizzleOrderBy(tableName, find.defaultSort, undefined, agg)}).limit(1);`,
     optional
       ? [
           `    if (${L.rootRows}.length === 0) {`,
@@ -732,7 +732,7 @@ export function runMethod(
   // with the `id` tie-break, or `id` alone (the read-scope order).  Only the
   // first path segment is used in v1 (a direct column); nested / collection
   // sort paths are a v2 concern, already gated by validateRetrievals.
-  const orderByClause = `.orderBy(${drizzleOrderBy(tableName, retrieval.sort, codePointSortFields(agg.fields))})`;
+  const orderByClause = `.orderBy(${drizzleOrderBy(tableName, retrieval.sort, codePointSortFields(agg.fields), agg)})`;
 
   const eagerContains = eagerContainsOf(agg);
   const needsIdsLocal =
