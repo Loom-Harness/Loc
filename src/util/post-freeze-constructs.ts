@@ -129,7 +129,14 @@ export type PostFreezeConstruct =
   /** A `route … send <Ctx>.<Record>` whose record a workflow `create`
    *  catches, at a path other than that workflow's own command route: the
    *  route starts the workflow (`routedStart`, `src/ir/plan/route-handler.ts`). */
-  | "route:workflowStart@api";
+  | "route:workflowStart@api"
+  /** `snapshot(x)` / `changes(a, b)` (`src/ir/plan/snapshot.ts`): an aggregate's
+   *  snapshot record and the field-level difference of two. */
+  | "expr:snapshot@body"
+  /** An `observe` member on an aggregate: its body runs after the write of
+   *  its join points, in the save's transaction (`observersOf`,
+   *  `src/ir/plan/observers.ts`). */
+  | "member:observe@aggregate";
 
 /** Every post-freeze construct, in a stable order. */
 export const POST_FREEZE_CONSTRUCTS: readonly PostFreezeConstruct[] = [
@@ -159,6 +166,8 @@ export const POST_FREEZE_CONSTRUCTS: readonly PostFreezeConstruct[] = [
   "type:bytes@record",
   "send:workflowStart@workflow",
   "route:workflowStart@api",
+  "expr:snapshot@body",
+  "member:observe@aggregate",
 ];
 
 /** Pack primitive-template ids a post-freeze primitive adds.  A frozen pack

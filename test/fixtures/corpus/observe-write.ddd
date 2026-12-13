@@ -1,0 +1,116 @@
+// `observe` on the write join points: a body run after the write, in the
+// save's transaction, reading the row after the write (`this`) and before it
+// (`persisted`).
+//
+//   - creating an order fires `observe onCreate`; changing its quantity fires
+//     the guarded `observe onUpdate`, which sees both quantities; a rename
+//     leaves the quantity alone, so the guard holds back the event;
+//   - a write the save-time precondition refuses never reaches the observers:
+//     the precondition runs before the write, the observers after it;
+//   - a failing observer fails the command, and the write it followed rolls
+//     back with it (one transaction): a negative quantity cannot build the
+//     `Count` the observer records;
+//   - deleting the order fires `observe onDelete` on the row as it was;
+//   - `this` is the row as written, so an observer reads the value a stamp
+//     wrote (`revision`), not the one before the stamp.
+system ObserveWriteSys {
+  subdomain Shop {
+    context Orders {
+      error Locked { }
+      valueobject Count {
+        n: int
+        invariant n >= 0
+      }
+
+      aggregate Order with crudish {
+        title: string
+        qty: int
+        revision: int managed
+        stamp onCreate, onUpdate { revision := revision + 1 }
+        precondition onUpdate, onDelete persisted.title != "locked" else Locked
+        observe onCreate { emit Opened { order: id, qty: qty, revision: revision } }
+        observe onUpdate, onDelete when qty != persisted.qty || title == "closing" {
+          let counted = Count { n: qty }
+          emit QtyChanged { order: id, before: persisted.qty, after: counted.n, revision: revision }
+        }
+      }
+      repository Orders for Order { }
+
+      event Opened { order: Order id, qty: int, revision: int }
+      event QtyChanged { order: Order id, before: int, after: int, revision: int }
+      channel Lifecycle { carries: [Opened, QtyChanged]  delivery: queue  retention: work }
+
+      projection Trail keyed by order {
+        order: Order id
+        opened: int
+        changes: int
+        lastBefore: int
+        lastAfter: int
+        lastRevision: int
+        on(e: Opened) {
+          opened += 1
+          lastAfter := e.qty
+          lastRevision := e.revision
+        }
+        on(e: QtyChanged) {
+          changes += 1
+          lastBefore := e.before
+          lastAfter := e.after
+          lastRevision := e.revision
+        }
+      }
+    }
+  }
+  api ShopApi from Shop {
+    httpStatus Locked -> 409
+  }
+  storage pg { type: postgres }
+  resource ordersState { for: Orders, kind: state, use: pg }
+  deployable d {
+    platform: __PLATFORM__
+    contexts: [Orders]
+    dataSources: [ordersState]
+    serves: ShopApi
+    port: 4000
+  }
+
+  test e2e "observers run after the write, in its transaction" against d {
+    let o = api.orders.create({ title: "first", qty: 2 })
+    expect(api.trail.byKey(o.id).opened).toBe(1)
+    expect(api.trail.byKey(o.id).lastAfter).toBe(2)
+    // The observer reads the stamped revision: 0 + 1 on create.
+    expect(api.trail.byKey(o.id).lastRevision).toBe(1)
+
+    // A quantity change fires the guarded observer with both quantities.
+    api.orders.update(o, { title: "first", qty: 5 })
+    expect(api.trail.byKey(o.id).changes).toBe(1)
+    expect(api.trail.byKey(o.id).lastBefore).toBe(2)
+    expect(api.trail.byKey(o.id).lastAfter).toBe(5)
+    expect(api.trail.byKey(o.id).lastRevision).toBe(2)
+
+    // A rename keeps the quantity, so the guard holds the event back.
+    api.orders.update(o, { title: "second", qty: 5 })
+    expect(api.trail.byKey(o.id).changes).toBe(1)
+
+    // A failing observer fails the command; the write rolls back with it.
+    expect(api.orders.update(o, { title: "second", qty: -1 })).toThrow(422)
+    expect(api.orders.getById(o).qty).toBe(5)
+    expect(api.trail.byKey(o.id).changes).toBe(1)
+
+    // The precondition refuses before the write, so no observer runs.
+    api.orders.update(o, { title: "locked", qty: 6 })
+    expect(api.trail.byKey(o.id).changes).toBe(2)
+    expect(api.trail.byKey(o.id).lastRevision).toBe(4)
+    expect(api.orders.update(o, { title: "locked", qty: 7 })).toThrow(409)
+    expect(api.trail.byKey(o.id).changes).toBe(2)
+    expect(api.orders.getById(o).qty).toBe(6)
+
+    // A delete fires the onDelete observer on the row as it was.
+    let p = api.orders.create({ title: "closing", qty: 1 })
+    api.orders.destroy(p)
+    expect(api.orders.getById(p)).toThrow(404)
+    expect(api.orders.all().total).toBe(1)
+    expect(api.trail.byKey(p.id).changes).toBe(1)
+    expect(api.trail.byKey(p.id).lastAfter).toBe(1)
+  }
+}

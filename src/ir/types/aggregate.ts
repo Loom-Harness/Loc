@@ -100,6 +100,9 @@ export interface AggregateIR extends Sourced {
    * propagated from the enclosing context — inherited first, then own.  Read
    * through `src/ir/plan/save-preconditions.ts`, never directly by a target. */
   savePreconditions: SavePreconditionIR[];
+  /** `observe` members: bodies run after the write of their join points, in
+   *  the save's transaction.  Read through `src/ir/plan/observers.ts`. */
+  observers?: ObserverIR[];
   /** Typed capabilities this aggregate implements (via `with <Cap>` /
    * `implements <Cap>`, at aggregate or context scope).  Sorted + deduped at
    * lowering time; empty when the aggregate implements none.  Capability
@@ -235,6 +238,24 @@ export interface SavePreconditionIR extends Sourced {
   error: string;
   /** The capability that contributed this precondition (set when the
    *  expander spliced it from a `capability`), else undefined. */
+  capabilityOrigin?: string;
+}
+
+/** A write join point an `observe` member fires on. */
+export type ObserveEventIR = "create" | "update" | "delete";
+
+/** An `observe` member: a body run after the write of a row at one of
+ *  `events`, in the same transaction, when `guard` (if any) holds.  Inside the
+ *  body and the guard, `this` is the row after the write and a `ref` with
+ *  `refKind: "persisted"` is the row before it.  The body may only `emit`,
+ *  `let`, `if` and `match` (`loom.observe-body-*`), so it never changes the
+ *  host and the order among observers does not matter. */
+export interface ObserverIR extends Sourced {
+  events: ObserveEventIR[];
+  guard?: ExprIR;
+  body: StmtIR[];
+  /** The capability that contributed this observer, else undefined.  An
+   *  `ignoring <Cap>` never drops it. */
   capabilityOrigin?: string;
 }
 

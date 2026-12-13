@@ -62,7 +62,7 @@ describe("auditable stdlib macro", () => {
     const agg = findAggregate(model, "Order");
     const stamps = (agg.members ?? []).filter((m) => m.$type === "StampDecl");
     expect(stamps.length).toBe(2);
-    expect(stamps.map((m) => (m as any).event).sort()).toEqual(["onCreate", "onUpdate"]);
+    expect(stamps.flatMap((m) => (m as any).events).sort()).toEqual(["onCreate", "onUpdate"]);
   });
 
   it("composes auditable + softDeletable (capabilities) with softDelete (ops macro)", async () => {

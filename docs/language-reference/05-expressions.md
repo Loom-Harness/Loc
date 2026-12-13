@@ -827,6 +827,18 @@ derived scaled: money = money(taxRate)   // conversion
 derived bad: money = money("USD 2.50")   // loom.money-literal-malformed
 ```
 
+## `snapshot` and `changes`
+
+```ddd
+operation rename(n: string) {
+  let before = snapshot(this)                    // PatientSnapshot
+  name := n
+  let diff = changes(before, snapshot(this))     // { field, before, after }[]
+}
+```
+
+`snapshot(x)` is the wire-shaped record of an aggregate row: the aggregate's declared response record without its `managed` and `token` rows, built through the serializer an entity read uses.  A `sensitive(…)` member is held by value; how it is stored on a record that outlives the request is decided separately.  `changes(a, b)` lists a `{ field, before, after }` per member that differs; a member missing from either snapshot reads as null, so snapshots from before and after a field was added or removed still compare.  `changes(null, snapshot(x))` lists every member of a first snapshot.  An aggregate with no response record has no snapshot (`loom.snapshot-no-response`); the operand rules are `loom.snapshot-operand`.  Node only: a frozen target refuses both with `loom.target-frozen-unsupported`.  Reference: [`stdlib.md`](../stdlib.md).
+
 ## `can` — the permission query
 
 `can o.op(args)` asks whether operation `op` would pass its own gates on the bound aggregate `o` for the current caller, without running it. It answers a `bool`. The gates are the operation's own — its signature `requires`, each `requires` its body starts with, and its `when` — checked in the order its route checks them: the `requires` gates that read no row, then the ones that read the row, then `when`. A later gate may therefore rely on an earlier one. An ungated operation answers `true`.

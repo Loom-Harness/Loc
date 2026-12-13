@@ -223,6 +223,33 @@ export function renderStdlibMarkdown(): string {
     "",
   );
 
+  // ---- snapshot / changes ------------------------------------------------
+  out.push("## Snapshots — `snapshot(x)` and `changes(a, b)`");
+  out.push("");
+  out.push(
+    "Two free calls over an aggregate row, in domain-logic bodies (operations, handlers):",
+    "",
+    "```ddd",
+    "let before = snapshot(this)                       // OrderSnapshot",
+    "let diff   = changes(before, snapshot(this))      // AuditFieldChange[]: { field, before, after }",
+    "let first  = changes(null, snapshot(this))        // a first snapshot: every member is new",
+    "```",
+    "",
+    "- A snapshot is the aggregate's declared response record without its `managed`",
+    "  and `token` rows (`internal` and `secret` fields are not response rows).  It is",
+    "  built through the same serializer an entity read uses, so enum names, value-object",
+    "  members and datetimes agree with the wire.  An aggregate with no response record",
+    "  has nothing to snapshot (`loom.snapshot-no-response`).",
+    "- A `sensitive(…)` member is held by value in the snapshot.  How it is stored on a",
+    "  record that outlives the request is a separate decision (`snapshotMemberForm`).",
+    "- `changes(a, b)` lists one `{ field, before, after }` per member whose value",
+    "  differs.  A member missing from either snapshot reads as null, so snapshots taken",
+    "  before and after a field was added or removed still compare.",
+    "- Node only: a frozen target refuses both (`loom.target-frozen-unsupported`).",
+    "  Operands: `loom.snapshot-operand`.",
+    "",
+  );
+
   // ---- built-in aggregates ---------------------------------------------
   out.push("## Built-in aggregates");
   out.push("");

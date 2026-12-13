@@ -1085,7 +1085,7 @@ ContextName returns string:
 
 ContextMember:
     EnumDecl | ValueObject | Aggregate | EventDecl | PayloadDecl | Repository | Workflow
-    | Seed | Criterion | Retrieval | FilterDecl | StampDecl | SavePrecondition | ImplementsDecl | Channel | DomainService
+    | Seed | Criterion | Retrieval | FilterDecl | StampDecl | SavePrecondition | ObserveDecl | ImplementsDecl | Channel | DomainService
     | Projection | PolicyDecl | CommandHandler | QueryHandler
     // A unit `test` hoisted out of its aggregate, sitting beside it in the
     // context.  Requires a `for <Aggregate>` head naming its home.
@@ -1298,7 +1298,7 @@ MacroArgValue:
 
 AggregateMember:
     Containment | DerivedProp | Invariant | Unique | FunctionDecl | Operation | Create | Destroy | EntityPart | TestBlock | Property
-    | FilterDecl | StampDecl | SavePrecondition | ImplementsDecl | Apply;
+    | FilterDecl | StampDecl | SavePrecondition | ObserveDecl | ImplementsDecl | Apply;
 
 // ---- capability source surface ----------------------------------
 //
@@ -1317,18 +1317,18 @@ AggregateMember:
 FilterDecl:
     'filter' expr=Expression;
 
-// `stamp <event> { ... }` declares lifecycle-stamping assignments.
-// At aggregate scope applies to that aggregate; at context scope
-// propagates to every aggregate.
+// `stamp <event>, … { ... }` declares lifecycle-stamping assignments, run on
+// each listed join point.  At aggregate scope applies to that aggregate; at
+// context scope propagates to every aggregate.
 StampDecl:
-    'stamp' event=StampEvent '{'
+    'stamp' events+=StampEvent (',' events+=StampEvent)* '{'
         assignments+=AssignOrCallStmt*
     '}';
 
 StampEvent returns string:
     'onCreate' | 'onUpdate';
 
-// `precondition <event> <expr> [else <Error>]` declares a save-time
+// `precondition <event>, … <expr> [else <Error>]` declares a save-time
 // precondition: a predicate the store checks atomically with the UPDATE /
 // DELETE it guards.  Inside `expr`, `persisted` is the row as stored at save
 // time (`persisted.<field>`); a bare field (or `this.<field>`) is the writer's
@@ -1337,10 +1337,23 @@ StampEvent returns string:
 // the in-body `PreconditionStmt` by its lifecycle-event word.  At context
 // scope it propagates to every aggregate, like `filter` / `stamp`.
 SavePrecondition:
-    'precondition' event=SavePreconditionEvent expr=Expression ('else' error=ID)?;
+    'precondition' events+=SavePreconditionEvent (',' events+=SavePreconditionEvent)* expr=Expression ('else' error=ID)?;
 
 SavePreconditionEvent returns string:
     'onUpdate' | 'onDelete';
+
+// `observe <event>, … [when <expr>] { ... }` — the third lifecycle verb: a
+// body run after the write of each listed join point, in the save's
+// transaction.  It may `emit`, `let`, `if` and `match`; it never assigns the
+// host, reads a repository or sends (`loom.observe-body-*`).  Inside it
+// `this` is the row after the write and `persisted` the row before it.
+ObserveDecl:
+    'observe' events+=ObserveEvent (',' events+=ObserveEvent)* ('when' guard=Expression)? '{'
+        body+=Statement*
+    '}';
+
+ObserveEvent returns string:
+    'onCreate' | 'onUpdate' | 'onDelete';
 
 // ---- policy block ------------------------------------------------
 //
@@ -1502,7 +1515,7 @@ Capability:
     '}';
 
 CapabilityMember:
-    Property | FilterDecl | StampDecl | SavePrecondition;
+    Property | FilterDecl | StampDecl | SavePrecondition | ObserveDecl;
 
 // A per-subject unit test.  Historically an aggregate member only, with its
 // subject INFERRED from containment.  It now also carries an optional `for
@@ -2324,7 +2337,7 @@ SoftKeywordsExceptSort returns string:
       | 'internal' | 'isolationLevel' | 'issuer' | 'java' | 'join' | 'jwt' | 'key' | 'keyed'
       | 'keyPrefix' | 'kind' | 'label' | 'layout' | 'link' | 'literal' | 'loads' | 'local' | 'log'
       | 'mailer' | 'main' | 'managed' | 'mask' | 'menu' | 'migration' | 'mock'
-      | 'modules' | 'money' | 'node' | 'objectStore' | 'of' | 'ogImage' | 'oidc'
+      | 'modules' | 'money' | 'node' | 'objectStore' | 'observe' | 'of' | 'ogImage' | 'oidc'
       | 'onCreate' | 'onDelete' | 'onUpdate' | 'opt' | 'or' | 'overlap' | 'own' | 'ownTable' | 'paged' | 'parent'
       | 'payload' | 'permissions' | 'persistedAs' | 'persistence' | 'phoenixLiveView' | 'platform' | 'plural' | 'policy'
       | 'port' | 'projection' | 'provenanced' | 'provider' | 'published'

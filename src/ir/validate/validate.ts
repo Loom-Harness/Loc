@@ -12,6 +12,7 @@ import {
   validateServedRouteDuplicates,
   validateUnservedApis,
 } from "./checks/api-checks.js";
+import { validateAppendOnlyWrites } from "./checks/append-only-checks.js";
 import {
   validateApplierBodies,
   validatePartConstructionOwner,
@@ -49,6 +50,7 @@ import {
   validateTableSteps,
 } from "./checks/migration-checks.js";
 import { validateModelTextOwners } from "./checks/model-text-owner-checks.js";
+import { validateObservers } from "./checks/observe-checks.js";
 import { validateOptionalBindings } from "./checks/optional-binding-checks.js";
 import { validatePagedParamNames } from "./checks/paged-param-checks.js";
 import { validatePersistedCollectionPositions } from "./checks/persisted-collection-checks.js";
@@ -81,6 +83,7 @@ import {
   validateSensitivityCatalogue,
 } from "./checks/sensitivity-checks.js";
 import { validateSignOutAuth } from "./checks/sign-out-checks.js";
+import { validateSnapshotCalls } from "./checks/snapshot-checks.js";
 import { validateStores } from "./checks/store-checks.js";
 import {
   validateContainmentCycles,
@@ -440,6 +443,7 @@ export function validateLoomModel(
     validateUnknownRepositoryReads(c, diags);
     validateHistoryReads(c, diags);
     validateEventStreamReads(c, diags);
+    validateSnapshotCalls(c, diags);
     validateApplierMaskSources(c, diags);
     validatePersistedTableCollisions(c, diags);
     validateReservedTableNames(c, diags);
@@ -501,6 +505,8 @@ export function validateLoomModel(
     validateUnmappedErrorStatuses(c, diags);
     validateReservedStructuralErrorNames(c, diags);
     validateSavePreconditions(c, loom, diags);
+    validateAppendOnlyWrites(c, diags);
+    validateObservers(c, loom, systemOfContext.get(c), diags);
     validatePersistedCollectionPositions(c, diags, systemOfContext.get(c));
     validateInheritanceStorage(c, diags, backendPlatformsByContext.get(c.name) ?? new Set());
     validateEventSourcedStorage(c, diags, backendPlatformsByContext.get(c.name) ?? new Set());

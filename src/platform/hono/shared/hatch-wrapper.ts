@@ -242,5 +242,18 @@ export function renderHatchContract(
     const fields = hatch.request.params.map((p) => `${p.name}: ${renderTsType(p.type)}`);
     requestType = fields.length === 0 ? "Record<string, never>" : `{ ${fields.join("; ")} }`;
   }
-  return { decl, requestType };
+  // A payload has no domain class on this backend: a payload a request field
+  // names is declared here as the plain object shape the route builds, so the
+  // impl file compiles standing alone.  A payload cannot name another payload
+  // as a field, so one level is all there is.
+  const payloadDecls = (ctx.payloads ?? [])
+    .filter((pl) => !pl.variants && new RegExp(`\\b${pl.name}\\b`).test(requestType))
+    .map(
+      (pl) =>
+        `export interface ${pl.name} { ${pl.fields.map((f) => `${f.name}: ${renderTsType(f.type)}`).join("; ")} }`,
+    );
+  return {
+    decl: payloadDecls.length > 0 ? `${payloadDecls.join("\n")}\n\n${decl}` : decl,
+    requestType,
+  };
 }

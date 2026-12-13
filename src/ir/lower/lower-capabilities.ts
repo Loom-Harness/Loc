@@ -3,14 +3,23 @@ import {
   type BoundedContext,
   type Expression,
   isFilterDecl,
+  isObserveDecl,
   isSavePrecondition,
   isStampDecl,
+  type ObserveDecl,
   type SavePrecondition,
 } from "../../language/generated/ast.js";
 import { CAPABILITIES_TAG, FILTER_ORIGIN_TAG } from "../../util/capability-tag.js";
 import { PERSISTED_NAME, SAVE_PRECONDITION_DEFAULT_ERROR } from "../../util/save-precondition.js";
-import type { ContextStampIR, ExprIR, SavePreconditionIR } from "../types/loom-ir.js";
+import type {
+  ContextStampIR,
+  ExprIR,
+  ObserveEventIR,
+  ObserverIR,
+  SavePreconditionIR,
+} from "../types/loom-ir.js";
 import { criterionRefOf, lowerExpr } from "./lower-expr.js";
+import { lowerStatements } from "./lower-stmt.js";
 import { type Env, withLocal } from "./lower-types.js";
 import { originFor } from "./origin.js";
 
@@ -58,12 +67,15 @@ export interface ContextLevelCapabilities {
   stampDecls: StampDeclLike[];
   /** Context-level save-time precondition DECLARATIONS — same. */
   savePreconditionDecls: SavePrecondition[];
+  /** Context-level `observe` DECLARATIONS — same. */
+  observeDecls: ObserveDecl[];
 }
 
 export const EMPTY_CONTEXT_CAPABILITIES: ContextLevelCapabilities = Object.freeze({
   filterDecls: [],
   stampDecls: [],
   savePreconditionDecls: [],
+  observeDecls: [],
 }) as ContextLevelCapabilities;
 
 /** Scan a BoundedContext's members for FilterDecl/StampDecl nodes.  Context-
@@ -86,12 +98,14 @@ export function collectContextLevelCapabilities(ctx: BoundedContext): ContextLev
   const filterDecls: FilterDeclLike[] = [];
   const stampDecls: StampDeclLike[] = [];
   const savePreconditionDecls: SavePrecondition[] = [];
+  const observeDecls: ObserveDecl[] = [];
   for (const m of ctx.members ?? []) {
     if (isFilterDecl(m)) filterDecls.push(m);
     else if (isStampDecl(m)) stampDecls.push(m);
     else if (isSavePrecondition(m)) savePreconditionDecls.push(m);
+    else if (isObserveDecl(m)) observeDecls.push(m);
   }
-  return { filterDecls, stampDecls, savePreconditionDecls };
+  return { filterDecls, stampDecls, savePreconditionDecls, observeDecls };
 }
 
 export function collectFilters(
@@ -112,8 +126,8 @@ export function collectStamps(
   env: Env,
   ctxCaps: ContextLevelCapabilities,
 ): ContextStampIR[] {
-  const own = (agg.members ?? []).filter(isStampDecl).map((m) => lowerStampDecl(m, env));
-  const inherited = ctxCaps.stampDecls.map((m) => lowerStampDecl(m, env));
+  const own = (agg.members ?? []).filter(isStampDecl).flatMap((m) => lowerStampDecl(m, env));
+  const inherited = ctxCaps.stampDecls.flatMap((m) => lowerStampDecl(m, env));
   return [...inherited, ...own];
 }
 
@@ -126,13 +140,32 @@ export function collectSavePreconditions(
   ctxCaps: ContextLevelCapabilities,
 ): SavePreconditionIR[] {
   const own = (agg.members ?? []).filter(isSavePrecondition);
-  return [...ctxCaps.savePreconditionDecls, ...own].map((m) => lowerSavePrecondition(m, agg, env));
+  return [...ctxCaps.savePreconditionDecls, ...own].flatMap((m) =>
+    lowerSavePrecondition(m, agg, env),
+  );
 }
 
-/** `persisted` binds as a local of the aggregate's entity type, so it lowers
- *  to a `ref` with `refKind: "persisted"` and `persisted.f` to an ordinary
- *  typed member access; bare names keep resolving against the aggregate. */
-function lowerSavePrecondition(m: SavePrecondition, agg: Aggregate, env: Env): SavePreconditionIR {
+/** The aggregate's `observe` members: the context-level ones (lowered here,
+ *  in this aggregate's env) first, then its own (hand-written or spliced from
+ *  a capability). */
+export function collectObservers(
+  agg: Aggregate,
+  env: Env,
+  ctxCaps: ContextLevelCapabilities,
+): ObserverIR[] {
+  const own = (agg.members ?? []).filter(isObserveDecl);
+  return [...ctxCaps.observeDecls, ...own].map((m) => lowerObserver(m, agg, env));
+}
+
+const OBSERVE_EVENT: Record<string, ObserveEventIR> = {
+  onCreate: "create",
+  onUpdate: "update",
+  onDelete: "delete",
+};
+
+/** `this` is the row after the write; `persisted` binds the row before it,
+ *  exactly as in a save-time precondition. */
+function lowerObserver(m: ObserveDecl, agg: Aggregate, env: Env): ObserverIR {
   const inner = withLocal(env, PERSISTED_NAME, "persisted", {
     kind: "entity",
     name: agg.name,
@@ -140,12 +173,37 @@ function lowerSavePrecondition(m: SavePrecondition, agg: Aggregate, env: Env): S
   });
   const capabilityOrigin = (m as { [FILTER_ORIGIN_TAG]?: string })[FILTER_ORIGIN_TAG];
   return {
-    event: m.event === "onDelete" ? "delete" : "update",
+    events: [...new Set(m.events)].map((e) => OBSERVE_EVENT[e] ?? "update"),
+    ...(m.guard ? { guard: lowerExpr(m.guard, inner) } : {}),
+    body: lowerStatements(m.body ?? [], inner),
+    ...(capabilityOrigin ? { capabilityOrigin } : {}),
+    origin: originFor(m),
+  };
+}
+
+/** `persisted` binds as a local of the aggregate's entity type, so it lowers
+ *  to a `ref` with `refKind: "persisted"` and `persisted.f` to an ordinary
+ *  typed member access; bare names keep resolving against the aggregate.  A
+ *  precondition listing several join points lowers to one entry per join
+ *  point, so every reader sees one event per entry. */
+function lowerSavePrecondition(
+  m: SavePrecondition,
+  agg: Aggregate,
+  env: Env,
+): SavePreconditionIR[] {
+  const inner = withLocal(env, PERSISTED_NAME, "persisted", {
+    kind: "entity",
+    name: agg.name,
+    declKind: "aggregate",
+  });
+  const capabilityOrigin = (m as { [FILTER_ORIGIN_TAG]?: string })[FILTER_ORIGIN_TAG];
+  return [...new Set(m.events)].map((event) => ({
+    event: event === "onDelete" ? "delete" : "update",
     predicate: lowerExpr(m.expr, inner),
     error: m.error ?? SAVE_PRECONDITION_DEFAULT_ERROR,
     ...(capabilityOrigin ? { capabilityOrigin } : {}),
     origin: originFor(m),
-  };
+  }));
 }
 
 /** The typed capabilities an aggregate implements — read from the transient
@@ -178,22 +236,24 @@ export function resolveBypass(node: { bypassAll?: boolean; bypass?: string[] }):
 /** Shape we rely on from a `StampDecl` AST node.  Local alias so the
  * import surface stays narrow. */
 interface StampDeclLike {
-  event: "onCreate" | "onUpdate";
+  events: Array<"onCreate" | "onUpdate">;
   assignments: Array<{ target: { head: string }; value?: Expression }>;
 }
 
-function lowerStampDecl(s: StampDeclLike, env: Env): ContextStampIR {
+/** One `ContextStampIR` per listed join point (`stamp onCreate, onUpdate {…}`
+ *  lowers to two), so every reader sees one event per entry. */
+function lowerStampDecl(s: StampDeclLike, env: Env): ContextStampIR[] {
   // The grammar's `stamp <event> { <assign>* }` produces a sequence
   // of `AssignOrCallStmt` nodes whose LValue is a single-segment
   // path (the target field name) and whose value is the assigned
   // expression.  Both sides are lowered through the existing
   // operation-body pipeline.  Stamps with chained / multi-segment
   // targets (`this.foo.bar`) are flagged by the validator.
-  return {
-    event: s.event === "onCreate" ? "create" : "update",
+  return [...new Set(s.events)].map((event) => ({
+    event: event === "onCreate" ? "create" : "update",
     assignments: s.assignments.map((a) => ({
       field: a.target.head,
       value: a.value ? lowerExpr(a.value, env) : (lowerExpr(undefined, env) as never),
     })),
-  };
+  }));
 }

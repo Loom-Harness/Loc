@@ -1,0 +1,58 @@
+{
+  "//": "node only: the hand-written Amend body lives under hatches/append-only/node/ and is the one path that reaches the always-false save precondition (Loom-authored writes are compile errors).",
+  "title": "`with appendOnly` — a row is written once; a hand-written change answers 409 Immutable and leaves the row",
+  "doc": "language",
+  "backends": [
+    "node"
+  ],
+  "note": "the hand-written Amend body is node-only; the frozen backends boot the scaffold stub as a tracked expected failure",
+  "behavioural": {
+    "xfail": {
+      "dotnet": {
+        "//": "The hand-written Amend body ships for node only (hatches/append-only/node/); without one this backend never reaches the always-false save precondition, so the call answers something other than 409.",
+        "issue": "#7279",
+        "expect": "fail",
+        "tests": {
+          "an append-only row is readable and a hand-written change answers 409": "expected rejection .* to match"
+        },
+        "reason": "no hand-written Amend body exists for this backend, so the call never reaches the guarded save that answers 409"
+      },
+      "dapper": {
+        "//": "The hand-written Amend body ships for node only (hatches/append-only/node/); without one this backend never reaches the always-false save precondition, so the call answers something other than 409.",
+        "issue": "#7279",
+        "expect": "fail",
+        "tests": {
+          "an append-only row is readable and a hand-written change answers 409": "expected rejection .* to match"
+        },
+        "reason": "no hand-written Amend body exists for this backend, so the call never reaches the guarded save that answers 409"
+      },
+      "java": {
+        "//": "The hand-written Amend body ships for node only (hatches/append-only/node/); without one this backend never reaches the always-false save precondition, so the call answers something other than 409.",
+        "issue": "#7279",
+        "expect": "fail",
+        "tests": {
+          "an append-only row is readable and a hand-written change answers 409": "expected rejection .* to match"
+        },
+        "reason": "no hand-written Amend body exists for this backend, so the call never reaches the guarded save that answers 409"
+      },
+      "python": {
+        "//": "The hand-written Amend body ships for node only (hatches/append-only/node/); without one this backend never reaches the always-false save precondition, so the call answers something other than 409.",
+        "issue": "#7279, #4211",
+        "expect": "fail",
+        "tests": {
+          "an append-only row is readable and a hand-written change answers 409": "expected rejection .*→ 422 .* to match"
+        },
+        "reason": "no hand-written Amend body exists for this backend, so the call never reaches the guarded save that answers 409; booted, python answers 422 first because an explicit-route commandHandler body takes snake_case keys (`entry_id`)"
+      },
+      "elixir": {
+        "//": "The hand-written Amend body ships for node only (hatches/append-only/node/); without one this backend never reaches the always-false save precondition, so the call answers something other than 409.",
+        "issue": "#7279",
+        "expect": "fail",
+        "tests": {
+          "an append-only row is readable and a hand-written change answers 409": "expected rejection .* to match"
+        },
+        "reason": "no hand-written Amend body exists for this backend, so the call never reaches the guarded save that answers 409"
+      }
+    }
+  }
+}

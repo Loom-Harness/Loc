@@ -122,6 +122,7 @@ export {
   response,
   returnStmt,
   route,
+  savePreconditionDecl,
   selfId,
   selfRef,
   sendRoute,

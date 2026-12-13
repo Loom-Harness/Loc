@@ -176,6 +176,7 @@ import {
   collectCapabilities,
   collectContextLevelCapabilities,
   collectFilters,
+  collectObservers,
   collectSavePreconditions,
   collectStamps,
   EMPTY_CONTEXT_CAPABILITIES,
@@ -1847,6 +1848,7 @@ function lowerAggregate(
   const filters = collectFilters(agg, inner, contextLevelCaps);
   const stamps = collectStamps(agg, inner, contextLevelCaps);
   const savePreconditions = collectSavePreconditions(agg, inner, contextLevelCaps);
+  const observers = collectObservers(agg, inner, contextLevelCaps);
   const capabilities = collectCapabilities(agg);
   return {
     name: agg.name,
@@ -1866,6 +1868,7 @@ function lowerAggregate(
     contextFilterOrigins: filters.map((f) => f.capabilityOrigin),
     contextStamps: stamps,
     savePreconditions,
+    ...(observers.length > 0 ? { observers } : {}),
     capabilities,
     persistedAs: agg.persistedAs as "state" | "eventLog" | undefined,
     savingShape: (agg.shape as import("../types/loom-ir.js").SavingShape | undefined) ?? undefined,
