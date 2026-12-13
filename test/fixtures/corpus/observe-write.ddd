@@ -10,7 +10,9 @@
 //   - a failing observer fails the command, and the write it followed rolls
 //     back with it (one transaction): a negative quantity cannot build the
 //     `Count` the observer records;
-//   - deleting the order fires `observe onDelete` on the row as it was.
+//   - deleting the order fires `observe onDelete` on the row as it was;
+//   - `this` is the row as written, so an observer reads the value a stamp
+//     wrote (`revision`), not the one before the stamp.
 system ObserveWriteSys {
   subdomain Shop {
     context Orders {
@@ -23,17 +25,19 @@ system ObserveWriteSys {
       aggregate Order with crudish {
         title: string
         qty: int
+        revision: int managed
+        stamp onCreate, onUpdate { revision := revision + 1 }
         precondition onUpdate, onDelete persisted.title != "locked" else Locked
-        observe onCreate { emit Opened { order: id, qty: qty } }
+        observe onCreate { emit Opened { order: id, qty: qty, revision: revision } }
         observe onUpdate, onDelete when qty != persisted.qty || title == "closing" {
           let counted = Count { n: qty }
-          emit QtyChanged { order: id, before: persisted.qty, after: counted.n }
+          emit QtyChanged { order: id, before: persisted.qty, after: counted.n, revision: revision }
         }
       }
       repository Orders for Order { }
 
-      event Opened { order: Order id, qty: int }
-      event QtyChanged { order: Order id, before: int, after: int }
+      event Opened { order: Order id, qty: int, revision: int }
+      event QtyChanged { order: Order id, before: int, after: int, revision: int }
       channel Lifecycle { carries: [Opened, QtyChanged]  delivery: queue  retention: work }
 
       projection Trail keyed by order {
@@ -42,14 +46,17 @@ system ObserveWriteSys {
         changes: int
         lastBefore: int
         lastAfter: int
+        lastRevision: int
         on(e: Opened) {
           opened += 1
           lastAfter := e.qty
+          lastRevision := e.revision
         }
         on(e: QtyChanged) {
           changes += 1
           lastBefore := e.before
           lastAfter := e.after
+          lastRevision := e.revision
         }
       }
     }
@@ -71,12 +78,15 @@ system ObserveWriteSys {
     let o = api.orders.create({ title: "first", qty: 2 })
     expect(api.trail.byKey(o.id).opened).toBe(1)
     expect(api.trail.byKey(o.id).lastAfter).toBe(2)
+    // The observer reads the stamped revision: 0 + 1 on create.
+    expect(api.trail.byKey(o.id).lastRevision).toBe(1)
 
     // A quantity change fires the guarded observer with both quantities.
     api.orders.update(o, { title: "first", qty: 5 })
     expect(api.trail.byKey(o.id).changes).toBe(1)
     expect(api.trail.byKey(o.id).lastBefore).toBe(2)
     expect(api.trail.byKey(o.id).lastAfter).toBe(5)
+    expect(api.trail.byKey(o.id).lastRevision).toBe(2)
 
     // A rename keeps the quantity, so the guard holds the event back.
     api.orders.update(o, { title: "second", qty: 5 })
@@ -90,6 +100,7 @@ system ObserveWriteSys {
     // The precondition refuses before the write, so no observer runs.
     api.orders.update(o, { title: "locked", qty: 6 })
     expect(api.trail.byKey(o.id).changes).toBe(2)
+    expect(api.trail.byKey(o.id).lastRevision).toBe(4)
     expect(api.orders.update(o, { title: "locked", qty: 7 })).toThrow(409)
     expect(api.trail.byKey(o.id).changes).toBe(2)
     expect(api.orders.getById(o).qty).toBe(6)
