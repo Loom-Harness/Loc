@@ -2816,29 +2816,26 @@ ${extra}
     });
   }
 
-  it("the initial CREATE TABLE gains NO default — the column is as it was", async () => {
+  it("the initial CREATE TABLE carries the model default", async () => {
     const steps = diffSchema(null, await snapOf(EVOLVED));
     const create = steps.find((s) => s.op === "createTable" && s.table.name === "as") as Extract<
       MigrationStep,
       { op: "createTable" }
     >;
-    // The literal IS on the derived shape — otherwise this passes for the
-    // wrong reason — it just isn't the column's `default`, which is the only
-    // field any CREATE TABLE renderer reads.
+    // The model's constant default is the column's database default from the
+    // first CREATE on, so a writer outside Loom (an old pod, raw SQL) that
+    // omits the column takes the model's own value.
     const status = create.table.columns.find((c) => c.name === "status")!;
-    expect(status.addColumnDefault).toBe("'pending'");
-    expect(status.default).toBeUndefined();
-    expect(renderPgStep(create)).toContain(`"status" TEXT NOT NULL`);
-    expect(renderPgStep(create)).not.toContain("DEFAULT 'pending'");
-    expect(renderEctoStep(create).join("\n")).not.toContain("pending");
+    expect(status.default).toBe("'pending'");
+    expect(renderPgStep(create)).toContain(`"status" TEXT NOT NULL DEFAULT 'pending'`);
+    expect(renderEctoStep(create).join("\n")).toContain("pending");
   });
 
-  it("the add-column diff sets the DEFAULT and drops it in the same migration", async () => {
+  it("the add-column diff sets the DEFAULT and keeps it", async () => {
     const steps = await evolve(BASE, EVOLVED);
-    expect(steps.map((s) => s.op)).toEqual(["addColumn", "alterColumnDefault"]);
+    expect(steps.map((s) => s.op)).toEqual(["addColumn"]);
     expect(steps.map(renderPgStep)).toEqual([
       `ALTER TABLE "as" ADD COLUMN "status" TEXT NOT NULL DEFAULT 'pending';`,
-      `ALTER TABLE "as" ALTER COLUMN "status" DROP DEFAULT;`,
     ]);
   });
 
@@ -2860,16 +2857,14 @@ ${extra}
   });
 
   it("the column ends up exactly as a fresh CREATE TABLE lays it down", async () => {
-    // The point of the DROP DEFAULT: a database grown by migration and one
-    // built from scratch must not disagree about the schema.
+    // A database grown by migration and one built from scratch must not
+    // disagree about the schema: both carry the model default.
     const evolved = await snapOf(EVOLVED);
     const grown = await evolve(BASE, EVOLVED);
-    const drop = grown.at(-1) as Extract<MigrationStep, { op: "alterColumnDefault" }>;
-    expect(drop).toMatchObject({ op: "alterColumnDefault", name: "status", to: undefined });
-    // `to: undefined` is what makes the renderers say DROP DEFAULT rather than
-    // SET DEFAULT NULL — a real NULL default and no default are different things.
+    const add = grown.at(-1) as Extract<MigrationStep, { op: "addColumn" }>;
     const fresh = evolved.tables.find((t) => t.name === "as")!;
-    expect(fresh.columns.find((c) => c.name === "status")!.default).toBeUndefined();
+    expect(add.column.default).toBe("'pending'");
+    expect(fresh.columns.find((c) => c.name === "status")!.default).toBe("'pending'");
     // Re-deriving after the migration is a no-op: nothing keeps churning.
     expect(diffSchema(evolved, evolved)).toEqual([]);
   });
@@ -2888,9 +2883,7 @@ ${extra}
     // Postgres integer array into the DDL.
     expect(ecto[0]).toContain(`default: fragment("'pending'")`);
     expect(ecto[0]).not.toMatch(/default: 'pending'/);
-    // The drop is the shared SQL verbatim, so the statement is identical to the
-    // one the four Postgres backends emit.
-    expect(ecto[1]).toBe(`execute("ALTER TABLE \\"as\\" ALTER COLUMN \\"status\\" DROP DEFAULT")`);
+    expect(ecto).toHaveLength(1);
   });
 
   it("int, bool and enum defaults come through; the literal is SQL-quoted", async () => {
@@ -2906,13 +2899,8 @@ ${extra}
       // else — the default is SQL text, not an interpolated string.
       `ALTER TABLE "as" ADD COLUMN "note" TEXT NOT NULL DEFAULT 'it''s';`,
     ]);
-    // Each add is paired with its own drop, so no column keeps a default.
-    expect(steps.filter((s) => s.op === "alterColumnDefault").map(renderPgStep)).toEqual([
-      `ALTER TABLE "as" ALTER COLUMN "hits" DROP DEFAULT;`,
-      `ALTER TABLE "as" ALTER COLUMN "live" DROP DEFAULT;`,
-      `ALTER TABLE "as" ALTER COLUMN "tier" DROP DEFAULT;`,
-      `ALTER TABLE "as" ALTER COLUMN "note" DROP DEFAULT;`,
-    ]);
+    // Every column keeps its default: nothing is dropped again.
+    expect(steps.some((s) => s.op === "alterColumnDefault")).toBe(false);
   });
 
   it("a NOT NULL value collection adds empty — no flag, no TODO, on every backend", async () => {
@@ -2970,7 +2958,9 @@ ${extra}
   it("an optional field's default is inert — a nullable add needs no backfill", async () => {
     const steps = await evolve(BASE, src('name: string  status: string? = "pending"'));
     expect(steps.map((s) => s.op)).toEqual(["addColumn"]);
-    expect(renderPgStep(steps[0]!)).toBe(`ALTER TABLE "as" ADD COLUMN "status" TEXT NULL;`);
+    expect(renderPgStep(steps[0]!)).toBe(
+      `ALTER TABLE "as" ADD COLUMN "status" TEXT NULL DEFAULT 'pending';`,
+    );
   });
 
   it("a declared `migration` backfill WINS over a field default", async () => {
@@ -2994,9 +2984,11 @@ ${extra}
       backfillIntents: loom.backfillIntents,
     })[0]!.steps;
     expect(steps.map((s) => s.op)).toEqual(["addColumn", "alterColumnDefault"]);
+    // The existing rows take the block's value; the model default is laid
+    // down for every later insert.
     expect(steps.map(renderPgStep)).toEqual([
       `ALTER TABLE "as" ADD COLUMN "status" TEXT NOT NULL DEFAULT 'from-block';`,
-      `ALTER TABLE "as" ALTER COLUMN "status" DROP DEFAULT;`,
+      `ALTER TABLE "as" ALTER COLUMN "status" SET DEFAULT 'pending';`,
     ]);
     const expr = await buildLoomModel(
       src('name: string  status: string = "pending"', 'migration "m1" { A.status = name }'),
@@ -3020,12 +3012,11 @@ ${extra}
         `ALTER TABLE "as" DROP CONSTRAINT "as_status_backfill_nn";`,
       ].join("\n"),
     ]);
-    expect(exprSteps.map(renderPgStep).join("\n")).not.toContain("pending");
-    // The carrier is still on the step's column shape — it is simply never
-    // read once the block claimed the column, which is the honest shape of
-    // "the block wins": nothing downstream renders it.
-    expect(steps.map(renderPgStep).join("\n")).not.toContain("pending");
-    expect(steps.map((s) => renderEctoStep(s).join("\n")).join("\n")).not.toContain("pending");
+    // The model default is set after the block's fill, never in place of it.
+    expect(exprSteps.map(renderPgStep).join("\n")).toContain(
+      `ALTER TABLE "as" ALTER COLUMN "status" SET DEFAULT 'pending';`,
+    );
+    expect(steps.map(renderPgStep).join("\n")).toContain("from-block");
   });
 
   it("reaches an entity PART's table, and a money literal keeps its scale", async () => {
@@ -3054,14 +3045,9 @@ system P {
       prev,
       { allowDestructive: false, module: "S" },
     );
-    // Each add is immediately followed by its OWN drop — the rewrite expands
-    // one step in place, so the pair can never be separated by another table's
-    // DDL or left half-applied by a failure in between.
     expect(steps.map(renderPgStep)).toEqual([
       `ALTER TABLE "as" ADD COLUMN "fee" DECIMAL(19, 4) NOT NULL DEFAULT 10.50;`,
-      `ALTER TABLE "as" ALTER COLUMN "fee" DROP DEFAULT;`,
       `ALTER TABLE "legs" ADD COLUMN "note" TEXT NOT NULL DEFAULT 'x';`,
-      `ALTER TABLE "legs" ALTER COLUMN "note" DROP DEFAULT;`,
     ]);
   });
 
@@ -3080,30 +3066,31 @@ system P {
     ).toThrow(MigrationDestructiveError);
   });
 
-  it("the carrier never reaches the persisted snapshot", async () => {
-    // A snapshot records the schema as it existed last time we generated, and
-    // is a checked-in file an operator reads.  `addColumnDefault` describes the
-    // SOURCE — the column it hangs off provably has NO default once the
-    // migration is through — so writing it out would state something the
-    // database contradicts, and would rewrite every existing project's
-    // committed snapshot on the first regen after upgrade.
+  it("the persisted snapshot records the default, never the add-time carrier", async () => {
+    // The snapshot is the schema as the database has it: the column's `default`
+    // is on it, so editing the default later diffs against what is stored.
+    // `addColumnDefault` describes the source and stays off disk.
     const evolved = await snapOf(EVOLVED);
     expect(
       evolved.tables.find((t) => t.name === "as")!.columns.find((c) => c.name === "status")!
         .addColumnDefault,
-    ).toBe("'pending'"); // it IS on the in-memory shape the diff reads…
-    expect(JSON.stringify(canonicalSnapshot(evolved))).not.toContain("addColumnDefault"); // …and not on disk
-    expect(JSON.stringify(canonicalSnapshot(evolved))).not.toContain("pending");
+    ).toBe("'pending'");
+    const disk = JSON.stringify(canonicalSnapshot(evolved));
+    expect(disk).not.toContain("addColumnDefault");
+    expect(disk).toContain(`"default":"'pending'"`);
   });
 
-  it("editing a default on an EXISTING column emits nothing", async () => {
-    // There is no DB default to alter — the column never had one.  The new
-    // value governs rows the domain layer writes from here on, which is a
-    // runtime concern, not a schema one.
+  it("editing a default on an EXISTING column alters the database default", async () => {
     const v1 = src('name: string  status: string = "pending"');
     const v2 = src('name: string  status: string = "queued"');
-    expect(diffSchema(await snapOf(v1), await snapOf(v2))).toEqual([]);
-    expect(await evolve(v1, v2)).toEqual([]);
+    const steps = await evolve(v1, v2);
+    expect(steps.map(renderPgStep)).toEqual([
+      `ALTER TABLE "as" ALTER COLUMN "status" SET DEFAULT 'queued';`,
+    ]);
+    // Removing the default drops it; no existing row is touched either way.
+    expect((await evolve(v1, src("name: string  status: string"))).map((x) => x.op)).toEqual([
+      "alterColumnDefault",
+    ]);
   });
 });
 
