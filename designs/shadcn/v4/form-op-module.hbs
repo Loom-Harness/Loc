@@ -23,7 +23,7 @@ function {{opPascal}}OpModal({ mut{{#if recordVar}}, record{{/if}}{{#if gated}},
                 toast.success({{{successMessage}}});
                 setOpen(false);
               } catch (e) {
-                applyServerErrors({ error: e, setError: form.setError, fieldMap: {} as const });
+                applyServerErrors({ error: e, setError: form.setError, fieldMap: {} as const, fields: Object.keys(form.getValues()) });
               }
             })}
           >
