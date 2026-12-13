@@ -40,7 +40,6 @@ import { serverInitSeed } from "../../../ir/util/server-init-seed.js";
 import { lines } from "../../../util/code-builder.js";
 import { lowerFirst } from "../../../util/naming.js";
 import { ROW_VERSION_FIELD } from "../../../util/row-version.js";
-import { escapeTargetFieldMember } from "../../../util/target-identifiers.js";
 import { isServerSourcedDefault } from "../../_frontend/server-default.js";
 import { HOOK_CONTRACT_NOTE } from "../../_hatch-note.js";
 import { domainFloorCode, domainFloorPointer } from "../../_i18n/domain-floor.js";
@@ -743,7 +742,7 @@ function renderEntity(
       ...(selfArm?.shape === "record"
         ? {
             selfWireMembers: selfArm.fields.map((f) => {
-              const prop = `this.${escapeTargetFieldMember("ts", f.name)}`;
+              const prop = `this.${DOMAIN_NAMES.ts.field(f.name)}`;
               // The arm's type declares a provenanced field as its wire
               // carrier around the domain value, as `toWire` folds it.
               return f.type.kind === "genericInstance" && f.type.ctor === "provenanced"
