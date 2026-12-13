@@ -158,6 +158,7 @@ import {
   isRequirementProp,
   isRetrieval,
   isReturnStmt,
+  isObserveDecl,
   isSavePrecondition,
   isSlotType,
   isStateBlock,
@@ -337,7 +338,8 @@ export class Elaborator {
     if (
       (node.$type === "FilterDecl" ||
         node.$type === "StampDecl" ||
-        node.$type === "SavePrecondition") &&
+        node.$type === "SavePrecondition" ||
+        node.$type === "ObserveDecl") &&
       isBoundedContext(node.$container) &&
       !scope.frame.owner
     ) {
@@ -554,7 +556,8 @@ export class Elaborator {
     // A save-time precondition (`precondition onUpdate persisted.v == v`):
     // `persisted` is the host aggregate's row as stored.  A context-level one
     // has no owner on its first visit; each per-host re-visit binds it.
-    if (isSavePrecondition(node)) {
+    // An `observe` body reads the row before the write as `persisted` too.
+    if (isSavePrecondition(node) || isObserveDecl(node)) {
       const owner = scope.frame.owner;
       if (!owner || !isAggregate(owner)) return scope;
       const s = scope.child();
