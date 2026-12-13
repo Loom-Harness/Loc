@@ -3011,6 +3011,7 @@ ${extra}
         `ALTER TABLE "as" ALTER COLUMN "status" SET NOT NULL;`,
         `ALTER TABLE "as" DROP CONSTRAINT "as_status_backfill_nn";`,
       ].join("\n"),
+      `ALTER TABLE "as" ALTER COLUMN "status" SET DEFAULT 'pending';`,
     ]);
     // The model default is set after the block's fill, never in place of it.
     expect(exprSteps.map(renderPgStep).join("\n")).toContain(
