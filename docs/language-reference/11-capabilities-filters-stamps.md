@@ -264,6 +264,29 @@ Validation:
 - an event-sourced aggregate (`persistedAs: eventLog`) updates and deletes no row, so it has nothing to guard → `loom.save-precondition-event-sourced`;
 - a backend whose persistence adapter does not render the guarded write refuses the aggregate → `loom.target-unsupported#save-precondition-unrendered`.
 
+## `observe` — a post-write observer
+
+`observe onCreate|onUpdate|onDelete [, …] [when <expr>] { … }` runs after the write of its join points, in the save's transaction, as an aggregate, context or capability member. Inside, `this` is the row after the write, `persisted` the row before it, with `currentUser` and `now()`. A failing observer fails the command.
+
+```ddd
+aggregate Order {
+  name: string
+  qty: int
+  observe onCreate, onUpdate when qty > 2 {
+    let q = qty - persisted.qty
+    emit Shipped { orderId: name, qty: q }
+  }
+}
+```
+
+Validation:
+
+- the body (and the nested `if` / `match` arms) holds only `let`, `emit`, `if` and `match` statements → `loom.observe-body-statement`;
+- the guard and body read no repository and send nothing (no `exists`, repository read, resource call, domain-service call or private-operation call), and create rows only of an `is appendOnly` aggregate with no observers of its own → `loom.observe-body-effect`;
+- an event-sourced aggregate (`persistedAs: eventLog`) has no observers → `loom.observe-event-log`;
+- an observer listing `onCreate` reads no `persisted` (a created row has no stored state) → `loom.observe-persisted-on-create`;
+- a deployable on `persistence: mikroorm` refuses observers → `loom.observe-persistence-unsupported`.
+
 ## `with <Cap>` / `implements <Cap>` — applying a capability
 
 `with` and `implements` are synonyms for applying a capability: the expander deep-clones the capability's members (fields + `filter` + `stamp` + `precondition onUpdate|onDelete`) into the host. They differ only in that `with` *also* drives macros, so a `with` clause can name a mix of capabilities and macros.

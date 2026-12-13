@@ -3100,6 +3100,47 @@ system Beta {
       operation measure() { size := this.path.length }
     }
     repository Things for Thing`),
+  // An `observe` member: its body changes nothing, reads no repository and
+  // sends nothing, and an observer on a created row reads no `persisted`.
+  "loom.observe-body-effect": repoOnly(`    event Bumped { by: int }
+    aggregate Order with crudish {
+      qty: int
+      observe onUpdate when exists Order as o where o.qty == qty { emit Bumped { by: 1 } }
+    }
+    repository Orders for Order`),
+  "loom.observe-body-statement": repoOnly(`    aggregate Order with crudish {
+      qty: int
+      observe onUpdate { qty := 1 }
+    }
+    repository Orders for Order`),
+  "loom.observe-event-log": repoOnly(`    event Opened { account: Account id, owner: string }
+    aggregate Account persistedAs: eventLog {
+      owner: string
+      observe onUpdate { emit Opened { account: id, owner: owner } }
+      create open(owner: string) { emit Opened { account: id, owner: owner } }
+      apply(e: Opened) { owner := e.owner }
+    }
+    repository Accounts for Account`),
+  "loom.observe-persisted-on-create": repoOnly(`    event Bumped { by: int }
+    aggregate Order with crudish {
+      qty: int
+      observe onCreate { emit Bumped { by: persisted.qty } }
+    }
+    repository Orders for Order`),
+  "loom.observe-persistence-unsupported": `
+system P {
+  subdomain D { context Orders {
+    event Bumped { by: int }
+    aggregate Order with crudish {
+      qty: int
+      observe onUpdate { emit Bumped { by: qty } }
+    }
+    repository Orders for Order
+  } }
+  storage pg { type: postgres }
+  resource st { for: Orders, kind: state, use: pg }
+  deployable d { platform: node { persistence: mikroorm } contexts: [Orders] dataSources: [st] port: 3000 }
+}`,
   // `OperationForm { of:, op: }` names no record, so every frontend targets the
   // page's route `:id` — on a route that declares none it submits an empty id.
   "loom.op-form-needs-route-id": `

@@ -1,0 +1,14 @@
+{
+  "title": "`observe onCreate | onUpdate | onDelete`: a body run after the write, in its transaction — a refused write never reaches it, a failing observer rolls the write back",
+  "doc": "language",
+  "backends": [
+    "node"
+  ],
+  "note": "The frozen backends refuse an `observe` member with `loom.target-frozen-unsupported`.",
+  "frozenRefused": [
+    "dotnet",
+    "java",
+    "python",
+    "vanilla"
+  ]
+}

@@ -30,7 +30,7 @@ function tsFiles(dir: string): string[] {
   return out;
 }
 
-/** Every read of `.savePreconditions` in `text`: a property access, a
+/** Every read of `.observers` in `text`: a property access, a
  *  string-keyed element access, or a destructuring binding. */
 function reads(path: string, text: string): string[] {
   const sf = ts.createSourceFile(path, text, ts.ScriptTarget.Latest, true);
@@ -71,8 +71,6 @@ describe("observer plan census", () => {
       "const { observers: os } = agg;",
     ];
     for (const text of seeded) expect(reads("seed.ts", text), text).toHaveLength(1);
-    expect(reads("seed.ts", '// agg.observers\nconst s = "observers";')).toEqual(
-      [],
-    );
+    expect(reads("seed.ts", '// agg.observers\nconst s = "observers";')).toEqual([]);
   });
 });

@@ -1,4 +1,4 @@
-import { hasSavePreconditions } from "../../ir/plan/index.js";
+import { hasSavePreconditions, observesAt } from "../../ir/plan/index.js";
 import { aggregateWireMasked } from "../../ir/plan/mask-points.js";
 import type {
   EnrichedAggregateIR,
@@ -17,6 +17,7 @@ import { tsImportSlot } from "../_imports/ts.js";
 import { DOMAIN_NAMES } from "../_symbols/plan.js";
 import { drizzleImportLine, stripStringLiterals } from "./drizzle-imports.js";
 import { aggregateIsAudited, stampImportLine } from "./emit/audit-stamp.js";
+import { observerCall } from "./emit/observe.js";
 import { aggregateModule, authModule, barrel, NODE_MODULES, obsModule } from "./layout.js";
 import { synthProjectionFinds } from "./projection-finds.js";
 import { admittedTargets, type ForeignProbe, refAdmissionHelper } from "./ref-admission.js";
@@ -33,12 +34,17 @@ import {
   withKind,
 } from "./repository-find-builder.js";
 import { scopeImportLine, writeScopeGuardLines } from "./repository-find-predicate.js";
-import { savePreconditionDeleteMethod } from "./repository-guarded-write.js";
+import {
+  type DeleteObserve,
+  savePreconditionDeleteMethod,
+  wrapInTransaction,
+} from "./repository-guarded-write.js";
 import { collectEnums, collectValueObjects } from "./repository-imports-builder.js";
 import { repoPortImportLine, repoPortName } from "./repository-port-builder.js";
 import { saveMethod } from "./repository-save-builder.js";
 import { toWireMaskedMethod, toWireMethod } from "./repository-wire-builder.js";
-import { TT } from "./ts-symbols.js";
+import { inRowTenant } from "./row-tenant.js";
+import { T, TT } from "./ts-symbols.js";
 import { tsNotFoundThrow } from "./wire-policy-ts.js";
 
 const N = DOMAIN_NAMES.ts;
@@ -337,20 +343,51 @@ function deleteMethod(agg: EnrichedAggregateIR, ctx: EnrichedBoundedContextIR): 
   // repo a base id cast to that concrete's branded id, laundering the brand.
   // Non-TPH aggregates get `null` here, so their emission is byte-identical.
   const filter = withKind(`eq(schema.${tableName}.id, id)`, kindPredicate(agg, ctx));
+  const observe = deleteObserve(agg);
   if (hasSavePreconditions(agg)) {
     return lines(
       ...savePreconditionDeleteMethod(agg, {
         idType: `${TT.Ids}.${agg.name}Id`,
         tableName,
         kindPred: kindPredicate(agg, ctx),
+        ...(observe ? { observe } : {}),
       }),
     );
   }
   return lines(
     `  async delete(id: ${TT.Ids}.${agg.name}Id): Promise<void> {`,
-    `    await this.db.delete(schema.${tableName}).where(${filter});`,
+    ...(observe?.before ?? []),
+    ...wrapInTransaction(observe, [
+      `    await ${observe ? "tx" : "this.db"}.delete(schema.${tableName}).where(${filter});`,
+    ]),
     `  }`,
   );
+}
+
+/** The `observe onDelete` step (src/ir/plan/observers.ts): the stored row is
+ *  loaded before the transaction, its observers run after the DELETE, what
+ *  they emit is recorded on the transaction and dispatched after commit. */
+function deleteObserve(agg: EnrichedAggregateIR): DeleteObserve | undefined {
+  if (!observesAt(agg, "delete")) return undefined;
+  const principal = `${T.requestContext}()?.currentUser as ${TT.User}`;
+  return {
+    before: [
+      `    const persisted = await this.findById(id);`,
+      `    let dispatchAfterCommit: ReturnType<${agg.name}["pullEvents"]> = [];`,
+    ],
+    inTx: [
+      `      if (persisted !== null) {`,
+      `        ${observerCall(agg, "delete", "persisted", "persisted", principal)}`,
+      `        const pendingEvents = persisted.pullEvents();`,
+      `        dispatchAfterCommit = (await ${inRowTenant(agg, "this.events.recordDurable?.(pendingEvents, tx)")}) ?? pendingEvents;`,
+      `      }`,
+    ],
+    after: [
+      `    for (const event of dispatchAfterCommit) {`,
+      `      await ${inRowTenant(agg, "this.events.dispatch(event)")};`,
+      `    }`,
+    ],
+  };
 }
 
 // ---------------------------------------------------------------------------

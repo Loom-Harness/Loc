@@ -1,0 +1,168 @@
+import { diagMessage } from "../../../diagnostics/messages.js";
+import { observersOf } from "../../plan/observers.js";
+import type {
+  AggregateIR,
+  BoundedContextIR,
+  ExprIR,
+  LoomModel,
+  ObserverIR,
+  StmtIR,
+  SystemIR,
+} from "../../types/loom-ir.js";
+import { aggregateIsEventSourced } from "../../util/resolve-datasource.js";
+import { walkExprDeep, walkStmtExprsDeep, walkStmtsDeep } from "../../util/walk.js";
+import type { LoomDiagnostic } from "./diagnostic.js";
+
+// ---------------------------------------------------------------------------
+// `observe onCreate|onUpdate|onDelete [when <guard>] { … }`.
+//
+//   - `loom.observe-body-statement` — a body never changes its host or does
+//     work of its own, so it holds only `let`, `emit`, `if` and `match`.
+//   - `loom.observe-body-effect` — the guard and body read no repository and
+//     send nothing; the only row an observer may create is one of an
+//     `is appendOnly` aggregate with no observers, which no aggregate is.
+//   - `loom.observe-event-log` — an event-sourced aggregate's save is the
+//     event append; no target renders an observer on it.
+//   - `loom.observe-persisted-on-create` — a created row has no stored state,
+//     so an observer listing `onCreate` reads no `persisted`.
+//   - `loom.observe-persistence-unsupported` — observers render on the drizzle
+//     save only; a deployable on `persistence: mikroorm` refuses them.
+// ---------------------------------------------------------------------------
+
+/** Whether each statement kind may appear in an observer body.  A `Record`
+ *  over the union, so a new statement kind forces a decision here. */
+const BODY_STMT_ALLOWED: Record<StmtIR["kind"], boolean> = {
+  let: true,
+  emit: true,
+  if: true,
+  "variant-match": true,
+  precondition: false,
+  requires: false,
+  assign: false,
+  add: false,
+  remove: false,
+  call: false,
+  expression: false,
+  return: false,
+};
+
+/** `callKind`s that read a repository, call a resource or run other domain
+ *  logic with effects of its own. */
+const EFFECT_CALL_KINDS: ReadonlySet<string> = new Set([
+  "repo-read",
+  "resource-op",
+  "remote-api-op",
+  "domain-service",
+  "private-operation",
+  "workflow-fn",
+]);
+
+/** Every expression of an observer: its guard, then its body. */
+function forEachObserverExpr(o: ObserverIR, visit: (e: ExprIR) => void): void {
+  walkExprDeep(o.guard, visit);
+  for (const s of o.body) walkStmtExprsDeep(s, visit);
+}
+
+export function validateObservers(
+  ctx: BoundedContextIR,
+  loom: LoomModel,
+  sys: SystemIR | undefined,
+  diags: LoomDiagnostic[],
+): void {
+  const aggregateNames = new Set<string>();
+  for (const s of loom.systems)
+    for (const m of s.subdomains)
+      for (const c of m.contexts) for (const a of c.aggregates) aggregateNames.add(a.name);
+  for (const agg of ctx.aggregates) {
+    const observers = observersOf(agg);
+    if (observers.length === 0) continue;
+    const source = `${ctx.name}/${agg.name}`;
+    const push = (code: string, message: string, o: ObserverIR) =>
+      diags.push({ severity: "error", code, message, source, origin: o.origin ?? agg.origin });
+    if (aggregateIsEventSourced(agg)) {
+      push(
+        "loom.observe-event-log",
+        diagMessage("loom.observe-event-log", { aggregate: agg.name }),
+        observers[0]!,
+      );
+    }
+    for (const d of sys?.deployables ?? []) {
+      if (d.persistence !== "mikroorm" || !d.contextNames.includes(ctx.name)) continue;
+      push(
+        "loom.observe-persistence-unsupported",
+        diagMessage("loom.observe-persistence-unsupported", {
+          aggregate: agg.name,
+          deployable: d.name,
+        }),
+        observers[0]!,
+      );
+    }
+    for (const o of observers) validateObserver(agg, o, aggregateNames, push);
+  }
+}
+
+function validateObserver(
+  agg: AggregateIR,
+  o: ObserverIR,
+  aggregateNames: ReadonlySet<string>,
+  push: (code: string, message: string, o: ObserverIR) => void,
+): void {
+  for (const root of o.body) {
+    walkStmtsDeep(root, (s) => {
+      if (BODY_STMT_ALLOWED[s.kind]) return;
+      push(
+        "loom.observe-body-statement",
+        diagMessage("loom.observe-body-statement", { aggregate: agg.name, kind: s.kind }),
+        o,
+      );
+    });
+  }
+  let readsPersisted = false;
+  forEachObserverExpr(o, (e) => {
+    if (e.kind === "ref" && e.refKind === "persisted") readsPersisted = true;
+    if (e.kind === "exists") {
+      push(
+        "loom.observe-body-effect",
+        diagMessage("loom.observe-body-effect", {
+          aggregate: agg.name,
+          what: `an \`exists\` over '${e.aggregate}'`,
+        }),
+        o,
+      );
+    } else if (
+      (e.kind === "call" || e.kind === "method-call") &&
+      EFFECT_CALL_KINDS.has((e as { callKind?: string }).callKind ?? "")
+    ) {
+      const name = e.kind === "call" ? e.name : e.member;
+      push(
+        "loom.observe-body-effect",
+        diagMessage("loom.observe-body-effect", {
+          aggregate: agg.name,
+          what: `the ${(e as { callKind?: string }).callKind} call '${name}'`,
+        }),
+        o,
+      );
+    } else if (
+      e.kind === "method-call" &&
+      e.member === "create" &&
+      e.receiver.kind === "ref" &&
+      aggregateNames.has(e.receiver.name)
+    ) {
+      push(
+        "loom.observe-body-effect",
+        diagMessage("loom.observe-body-effect#create", {
+          aggregate: agg.name,
+          target: e.receiver.name,
+        }),
+        o,
+      );
+    }
+  });
+  if (readsPersisted && o.events.includes("create")) {
+    push(
+      "loom.observe-persisted-on-create",
+      diagMessage("loom.observe-persisted-on-create", { aggregate: agg.name }),
+      o,
+    );
+  }
+}

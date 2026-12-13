@@ -5,8 +5,8 @@ import {
   isFilterDecl,
   isObserveDecl,
   isSavePrecondition,
-  type ObserveDecl,
   isStampDecl,
+  type ObserveDecl,
   type SavePrecondition,
 } from "../../language/generated/ast.js";
 import { CAPABILITIES_TAG, FILTER_ORIGIN_TAG } from "../../util/capability-tag.js";
