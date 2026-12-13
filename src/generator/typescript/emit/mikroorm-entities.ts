@@ -470,7 +470,9 @@ function mikroPropertyLine(c: MikroColumn): string {
   if (c.formula !== undefined) {
     return `    ${c.prop}: { type: "${c.mikroType}", formula: (cols) => \`${c.formula}\`${c.nullable ? ", nullable: true" : ""} },`;
   }
-  const parts = [`type: "${c.mikroType}"`];
+  const parts = [
+    c.array ? `type: new ArrayType(${mikroArrayToJs(c.mikroType)})` : `type: "${c.mikroType}"`,
+  ];
   if (c.primary) parts.push("primary: true");
   if (c.array) {
     // `array: true` alone is inert on a SCALAR property: MikroORM wraps a
@@ -478,10 +480,11 @@ function mikroPropertyLine(c: MikroColumn): string {
     // name (or an enum with `items`), so the value went through the element's
     // scalar type instead — an `int[]` was bound as the JSON text `[7,2,9]`
     // into `integer[]`, and a `text[]` hydrated as the raw `{a,b}` literal
-    // (wave C3 D1/D3).  The explicit `customType` marshals both directions, and
-    // the pinned `columnType` keeps the native element column.
+    // (wave C3 D1/D3).  The explicit `ArrayType` instance as the property
+    // `type` marshals both directions (`EntitySchemaProperty` has no
+    // `customType` key — tsc rejects it), and the pinned `columnType` keeps the
+    // native element column.
     parts.push(`columnType: "${c.columnType ?? mikroArrayColumnType(c.mikroType)}"`);
-    parts.push(`customType: new ArrayType(${mikroArrayToJs(c.mikroType)})`);
   } else if (c.columnType) parts.push(`columnType: "${c.columnType}"`);
   // A `long` is a JS number on the wire and in the domain; MikroORM's
   // `bigint` type hydrates a JS `BigInt` unless the property's runtime type

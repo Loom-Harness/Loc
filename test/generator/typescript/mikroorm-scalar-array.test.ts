@@ -20,7 +20,7 @@
 // `items`), so that spelling bound an `int[]` as the JSON text `[7,2,9]` and
 // hydrated a `text[]` as the raw `{a,b}` literal (wave C3 D1/D3, booted on
 // `collection-op-shapes` / `enum-collection`).  The emitter now names an
-// explicit `customType: new ArrayType(…)`, resolving the
+// explicit `type: new ArrayType(…)`, resolving the
 // column to `<element column type>[]` on Postgres (native array support) —
 // so `money[]`/`decimal[]` still round-trip through the SAME string
 // conversion their scalar twins use (shared with drizzle: `projectFieldEntries`
@@ -69,24 +69,19 @@ describe("scalar-collection columns round-trip on mikroorm", () => {
     // money/decimal keep their scale-preserving explicit columnType, with the
     // trailing `[]` MikroORM's own auto-append would otherwise supply — set
     // explicitly here because an explicit `columnType` suppresses it.
-    expect(entities).toContain(
-      'prices: { type: "decimal", columnType: "numeric(19,4)[]", customType: new ArrayType() },',
-    );
-    expect(entities).toContain(
-      'rates: { type: "decimal", columnType: "numeric[]", customType: new ArrayType() },',
-    );
-    // An explicit `customType` suppresses MikroORM's own column derivation, so
+    expect(entities).toContain('prices: { type: new ArrayType(), columnType: "numeric(19,4)[]" },');
+    expect(entities).toContain('rates: { type: new ArrayType(), columnType: "numeric[]" },');
+    // An explicit `ArrayType` type suppresses MikroORM's own column derivation, so
     // int/string/enum pin their native `<element column type>[]` too; a
     // numeric element converts back to a JS number the way its scalar twin does.
     expect(entities).toContain(
-      'counts: { type: "integer", columnType: "integer[]", customType: new ArrayType((i) => +i) },',
+      'counts: { type: new ArrayType((i) => +i), columnType: "integer[]" },',
     );
-    expect(entities).toContain(
-      'labels: { type: "string", columnType: "text[]", customType: new ArrayType() },',
-    );
-    expect(entities).toContain(
-      'kinds: { type: "string", columnType: "text[]", customType: new ArrayType() },',
-    );
+    expect(entities).toContain('labels: { type: new ArrayType(), columnType: "text[]" },');
+    expect(entities).toContain('kinds: { type: new ArrayType(), columnType: "text[]" },');
+    // String-tier ABSENCE (no booted tier type-checks an EntitySchema): a
+    // `customType` key is not part of `EntitySchemaProperty`, so tsc rejects it.
+    expect(entities).not.toContain("customType");
     expect(entities).toContain('import { ArrayType, EntitySchema } from "@mikro-orm/core";');
     // The Row class field types are TS arrays of the element's own TS type.
     expect(entities).toContain("prices!: string[];");
