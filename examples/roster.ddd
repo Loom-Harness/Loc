@@ -40,6 +40,7 @@ context Roster {
   }
 
   repository Trainers for Trainer { }
+  repository Pokemons for Pokemon { }
   criterion TrainersHoldingInParty(pokemon: Pokemon id) of Trainer = this.party.contains(pokemon)
 }
 }

@@ -157,19 +157,11 @@ const ALLOWLIST = new Set<string>([
   // shared system).  Dedicated compile-tier coverage on all five backends is
   // test/fixtures/corpus/extern-handlers.ddd (backends: ALL).
   //
-  // `QueryHandler` LEFT this list the way an entry is supposed to — the ratchet
-  // below caught it as stale on its first run.  The hand-authored member is
-  // indeed absent, but `scaffoldHandlers` SYNTHESISES a `queryHandler` into the
-  // expanded model, and this gate measures the BUILT model (macros run), so the
-  // kind is covered.  `Route` / `RecordRef` are covered the same way:
-  // showcase.ddd's single-row reads go through `scaffoldGetApi`, which
-  // synthesises a `route … send <Record>`.  `CommandHandler` genuinely is not,
-  // and stays.
-  "CommandHandler",
-  // The `route … -> Ctx.Handler` form.  Every route showcase.ddd builds sends
-  // a record, and the `->` form is being retired in favour of `send`; covered
-  // on all five backends by test/fixtures/corpus/handler-triad.ddd.
-  "HandlerRef",
+  // `QueryHandler`, `CommandHandler`, `Route` and `RecordRef` are covered by
+  // synthesis: `api … from <Subdomain>` desugars to `scaffoldApi` +
+  // `scaffoldHandlers`, which write command/query handlers and explicit routes
+  // into the expanded model this gate measures (macros run).  `HandlerRef` (the
+  // `route … -> Ctx.Handler` form) is covered the same way.
   // The VALUE form of a variant `match` (`let t = match r { Order o => …, … }`).
   // Its showcase witness matched a union FIND's result, and union finds are
   // gone; the remaining union value in a domain body is an `or`-returning
