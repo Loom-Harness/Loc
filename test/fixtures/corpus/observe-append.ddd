@@ -90,5 +90,11 @@ system ObserveAppendSys {
     let closing = api.ledgers.all({ sort: "note", dir: "asc" }).items.first()
     expect(closing.note).toBe("closing")
     expect(closing.qty).toBe(0)
+    expect(api.orders.all().total).toBe(2)
+
+    // The ledger takes a row of its own through its create, as any aggregate.
+    let own = api.ledgers.create({ note: "opening", qty: 1 })
+    expect(api.ledgers.getById(own).qty).toBe(1)
+    expect(api.ledgers.all().total).toBe(3)
   }
 }
