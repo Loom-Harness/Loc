@@ -97,6 +97,10 @@ system WorkflowReactionIsolation {
     let shelved = api.items.getById(i)
     expect(shelved.status).toBe("shelved")
     expect(shelved.level).toBe("read committed")
+    expect(api.pinned.instances().count()).toBe(1)
+    api.pinned.instance(b)
+    expect(api.unpinned.instances().count()).toBe(1)
+    api.unpinned.instance(b)
     // A direct operation call is the request's own transaction, at the default.
     api.items.touch(i, { s: "direct" })
     let direct = api.items.getById(i)

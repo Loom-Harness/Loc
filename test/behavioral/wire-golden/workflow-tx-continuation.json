@@ -102,13 +102,25 @@
     },
     {
       "seq": 8,
+      "method": "GET",
+      "path": "/api/workflows/hold/instances",
+      "status": 200,
+      "body": [
+        {
+          "amount": 20,
+          "holdOf": "<uuid>"
+        }
+      ]
+    },
+    {
+      "seq": 9,
       "method": "POST",
       "path": "/api/workflows/release",
       "status": 204,
       "body": ""
     },
     {
-      "seq": 9,
+      "seq": 10,
       "method": "GET",
       "path": "/api/workflows/hold/instances/{id}",
       "status": 200,
@@ -118,7 +130,7 @@
       }
     },
     {
-      "seq": 10,
+      "seq": 11,
       "method": "GET",
       "path": "/api/notes",
       "status": 200,
@@ -137,7 +149,7 @@
       }
     },
     {
-      "seq": 11,
+      "seq": 12,
       "method": "POST",
       "path": "/api/accounts/{id}/withdraw",
       "status": 409,
@@ -155,14 +167,14 @@
       }
     },
     {
-      "seq": 12,
+      "seq": 13,
       "method": "POST",
       "path": "/api/accounts/{id}/update",
       "status": 204,
       "body": ""
     },
     {
-      "seq": 13,
+      "seq": 14,
       "method": "GET",
       "path": "/api/accounts/{id}",
       "status": 200,
@@ -174,7 +186,7 @@
       }
     },
     {
-      "seq": 14,
+      "seq": 15,
       "method": "GET",
       "path": "/api/accounts",
       "status": 200,
@@ -200,7 +212,7 @@
       }
     },
     {
-      "seq": 15,
+      "seq": 16,
       "method": "POST",
       "path": "/api/notes",
       "status": 201,
@@ -209,7 +221,7 @@
       }
     },
     {
-      "seq": 16,
+      "seq": 17,
       "method": "GET",
       "path": "/api/notes/{id}",
       "status": 200,
@@ -220,23 +232,16 @@
       }
     },
     {
-      "seq": 17,
+      "seq": 18,
       "method": "POST",
       "path": "/api/notes/{id}/update",
       "status": 204,
       "body": ""
     },
     {
-      "seq": 18,
-      "method": "DELETE",
-      "path": "/api/notes/{id}",
-      "status": 204,
-      "body": ""
-    },
-    {
       "seq": 19,
       "method": "DELETE",
-      "path": "/api/accounts/{id}",
+      "path": "/api/notes/{id}",
       "status": 204,
       "body": ""
     },
@@ -249,6 +254,13 @@
     },
     {
       "seq": 21,
+      "method": "DELETE",
+      "path": "/api/accounts/{id}",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 22,
       "method": "GET",
       "path": "/api/accounts/{id}",
       "status": 404,
@@ -265,7 +277,7 @@
       }
     },
     {
-      "seq": 22,
+      "seq": 23,
       "method": "PATCH",
       "path": "/api/accounts",
       "status": 405,
@@ -279,7 +291,7 @@
       }
     },
     {
-      "seq": 23,
+      "seq": 24,
       "method": "GET",
       "path": "/__loom_no_such_path",
       "status": 404,
@@ -293,7 +305,7 @@
       }
     },
     {
-      "seq": 24,
+      "seq": 25,
       "method": "POST",
       "path": "/api/accounts",
       "status": 400,
@@ -307,7 +319,7 @@
       }
     },
     {
-      "seq": 25,
+      "seq": 26,
       "method": "GET",
       "path": "/api/workflows/hold/instances/{id}",
       "status": 404,
@@ -321,7 +333,7 @@
       }
     },
     {
-      "seq": 26,
+      "seq": 27,
       "method": "POST",
       "path": "/api/notes/{id}/update",
       "status": 404,

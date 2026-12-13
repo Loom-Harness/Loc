@@ -1,5 +1,11 @@
 {
   "title": "seed datasets — default / demo / wired-raw",
   "doc": "language",
-  "backends": "ALL"
+  "backends": "ALL",
+  "apiCaller": {
+    "uncalled": {
+      "route:GET /api/widgets": "seededListReadUnwritten",
+      "route:GET /api/gadgets": "seededListReadUnwritten"
+    }
+  }
 }

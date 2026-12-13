@@ -27,6 +27,12 @@
 // Pure parse → lower → enrich.  No boot, no docker: it belongs in the fast
 // suite, and it answers a question no booted gate asks.
 //
+// The scaffolded handler surface adds explicit `route:` operations the derived
+// verbs do not name.  A folded projection's `list()` / `byKey(key)`, a workflow's
+// `instances()` / `instance(key)` and an audited aggregate's `history(id)` credit
+// the routes they read (`projectionOrWorkflowRead`, the `history` arm below); a
+// route with no such verb is called as `api.<context>.<handler>(…)`.
+//
 // RATCHET, not big-bang.  The uncovered set today is 13 operations (216 at
 // #2380 → 210 once `destroy`/`all` became reachable in #2429 → 126 once the
 // `crudish` `update` class was drained → 13 once `destroy` + `all` and their
@@ -55,8 +61,8 @@ import { describe, expect, it } from "vitest";
 import { contextOperations } from "../../src/ir/plan/repo-polymorphic.js";
 import { resolveRoute } from "../../src/ir/plan/route-handler.js";
 import type { BoundedContextIR, LoomModel } from "../../src/ir/types/loom-ir.js";
-import { findWorkflowBySlug, workflowRouteSlug } from "../../src/ir/util/e2e-workflow-accessor.js";
 import { aggregateSegment } from "../../src/ir/util/api-surface.js";
+import { findWorkflowBySlug, workflowRouteSlug } from "../../src/ir/util/e2e-workflow-accessor.js";
 import {
   camelId,
   opCreate,

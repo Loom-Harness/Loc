@@ -6,6 +6,10 @@
     "//": "The transactional workflow that emits the durable event; same not-lifted workflow-route class.",
     "unattributed": [
       "api.relog.run (no such aggregate)"
-    ]
+    ],
+    "uncalled": {
+      "route:GET /api/workflows/feed/instances": "relayTimed",
+      "route:GET /api/workflows/feed/instances/{id}": "relayTimed"
+    }
   }
 }

@@ -23,5 +23,10 @@
         "reason": "the Elixir channel consumer connects in init and crashes the boot when the broker is down"
       }
     }
+  },
+  "apiCaller": {
+    "uncalled": {
+      "route:GET /api/workflows/placed_trail/instances/{id}": "relayTimed"
+    }
   }
 }
