@@ -95,6 +95,7 @@ system WorkflowSendStart {
     api.holder.run({ acct: a.id })
     expect(api.accounts.getById(a).bal).toBe(26)
     expect(api.hold.instances().count()).toBe(1)
+    api.hold.instance(a)
 
     // A failure after the start rolls the started workflow back too.
     expect(api.openThenFail.run({ acct: a.id })).toThrow(422)

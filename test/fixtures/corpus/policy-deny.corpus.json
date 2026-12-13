@@ -3,16 +3,6 @@
   "title": "`policy { deny [write] on <Agg> }` — the deny-wins carve-out on both the read-filter and write-scope seams",
   "doc": "auth",
   "backends": "ALL",
-  "apiCaller": {
-    "//": "`policy-deny` declares `tenancy by user.tenantId of Org`, so `Org` is a third TENANT REGISTRY and its five routes join the ten above under the same one cause — not a deny question at all (the deny stances themselves are fully driven: read-denied with and without a tenant floor, write-denied, and the undenied control).  Asserting the 404s these routes DO answer would pin the harness artefact rather than the feature, and would have to be inverted by the same harness fix that drains the other ten.",
-    "uncalled": {
-      "createOrg": "tenantRegistryRow",
-      "getOrgById": "tenantRegistryRow",
-      "destroyOrg": "tenantRegistryRow",
-      "updateOrg": "tenantRegistryRow",
-      "allOrg": "tenantRegistryRow"
-    }
-  },
   "authzGate": {
     "//": "── `policy { deny … }` + the tenant floor around it ───────────────────── `Secret` / `Note` are read-denied and `Account` is write-denied: all three sentinels are principal-free, so the fixture's own `test e2e` is the refusal and a ladder arm would restate it.  What the ladder DOES add is on `Account`: its write surfaces refused and its READ seam open, for the second identity — so those two writes are not pinned.  `Ledger` (the control aggregate) and `Org` (the tenant registry) carry only the tenant floor.",
     "create POST /api/accounts": "principalFreeGate",
@@ -150,5 +140,15 @@
       "authorized": 404
     },
     "anonymousNote": "dev-stub verifier accepts every request — no anonymous caller exists"
+  },
+  "apiCaller": {
+    "//": "`policy-deny` declares `tenancy by user.tenantId of Org`, so `Org` is a third TENANT REGISTRY and its five routes join the ten above under the same one cause — not a deny question at all (the deny stances themselves are fully driven: read-denied with and without a tenant floor, write-denied, and the undenied control).  Asserting the 404s these routes DO answer would pin the harness artefact rather than the feature, and would have to be inverted by the same harness fix that drains the other ten.",
+    "uncalled": {
+      "route:GET /api/orgs/{id}": "tenantRegistryRow",
+      "route:POST /api/orgs": "tenantRegistryRow",
+      "route:POST /api/orgs/{id}/update": "tenantRegistryRow",
+      "route:DELETE /api/orgs/{id}": "tenantRegistryRow",
+      "route:GET /api/orgs": "tenantRegistryRow"
+    }
   }
 }

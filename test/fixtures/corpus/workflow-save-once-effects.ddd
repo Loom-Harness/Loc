@@ -95,6 +95,8 @@ system WorkflowSaveOnceEffects {
     // One audit entry per audited call, after the create's.
     let trail = api.counters.history(c)
     expect(trail.length).toBe(7)
+    expect(api.recordBump.instances().count()).toBe(1)
+    api.recordBump.instance(c)
 
     // The rest of the derived surface, so every route the fixture serves has
     // a caller.  Each operation route writes on its own.

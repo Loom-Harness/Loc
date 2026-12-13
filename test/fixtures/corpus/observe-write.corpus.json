@@ -11,11 +11,6 @@
     "python",
     "vanilla"
   ],
-  "apiCaller": {
-    "unattributed": [
-      "api.trail.byKey (no such aggregate)"
-    ]
-  },
   "behavioural": {
     "xfail": {
       "mikroorm": {

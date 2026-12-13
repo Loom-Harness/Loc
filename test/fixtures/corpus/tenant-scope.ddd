@@ -78,6 +78,15 @@ system TenantScope {
 
     // Each org sees the one reminder for its own owing invoice.
     expect(api.reminders.all().total).toBe(1)
+    expect(api.remind.instances().count()).toBe(1)
+    api.remind.instance(basic)
+    // The invoices' own routes, inside the caller's tenant.
+    expect(api.invoices.getById(a1).number).toBe("A-1")
+    api.invoices.update(a1, { number: "A-1b", amountDue: 5 })
+    expect(api.invoices.getById(a1).number).toBe("A-1b")
+    expect(api.invoices.all().total).toBe(2)
+    api.invoices.destroy(a2)
+    expect(api.invoices.getById(a2)).toThrow(404)
     as { id: "bob", tenantId: "globex", role: "clerk" }
     expect(api.reminders.all().total).toBe(1)
   }

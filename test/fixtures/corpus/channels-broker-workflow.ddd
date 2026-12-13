@@ -61,5 +61,10 @@ system ChannelsBrokerWorkflowSys {
   test e2e "a workflow's event reaches the channel's exchange" against d {
     api.draftOrder.run({ customerId: "c1" })
     api.draftOrder.run({ customerId: "c2" })
+    let drafts = api.orders.all()
+    expect(drafts.total).toBe(2)
+    let first = drafts.items.first()
+    expect(api.orders.getById(first.id).customerId).toBe(first.customerId)
+    api.orders.place(first.id)
   }
 }

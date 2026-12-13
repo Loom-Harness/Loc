@@ -181,6 +181,11 @@ system LifecycleGuard {
     // PGlite connection that never returns).  It is the reason this fixture
     // carried `R.principalLessSubscriberCrash`.
     api.crates.release(crate, { })
+    // The release started one Receiving instance, keyed on the crate, and the
+    // audited crate's trail holds its create.
+    expect(api.receiving.instances().count()).toBe(1)
+    api.receiving.instance(crate)
+    expect(api.crates.history(crate).first().action).toBe("create")
 
     // The ungated COLLECTION reads. Cheap, but they are the only assertion
     // that the list routes answer at all under a permission-gated system —

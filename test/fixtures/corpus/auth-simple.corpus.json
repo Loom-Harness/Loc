@@ -3,11 +3,6 @@
   "title": "dev-stub auth — user shape + requires-guard",
   "doc": "auth",
   "backends": "ALL",
-  "apiCaller": {
-    "uncalled": {
-      "canReopenTicket": "gateProbe"
-    }
-  },
   "authzGate": {
     "//": "`reopen()`'s `can_reopen` probe: the operation's `requires` answers `{ allowed: false }`, a 200 (the gate order, docs/auth.md). `requires isOpenNow()` reads the row's own state, not the caller: the fixture's `test e2e` drives the admitted (204) and refused (403) arms. `requires to != subject` reads the body and the row, not the caller; the fixture's `test e2e` drives its 403 and its 204. `requires amount < 100` on a merge-patch update reads the merged value (the stored one when the body omits `amount`), not the caller; the fixture's `test e2e` drives its 403 and its 204. `Vault.secret` is masked from every harness principal: its reads redact inside a 200; the update's mask write gate is the fixture's `test e2e`.",
     "gateProbe GET /api/tickets/{id}/can_reopen": "probeAnswersFalse",

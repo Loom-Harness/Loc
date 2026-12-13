@@ -97,6 +97,26 @@
     {
       "seq": 7,
       "method": "GET",
+      "path": "/api/workflows/on_debit/instances",
+      "status": 200,
+      "body": [
+        {
+          "a": "<uuid>"
+        }
+      ]
+    },
+    {
+      "seq": 8,
+      "method": "GET",
+      "path": "/api/workflows/on_debit/instances/{id}",
+      "status": 200,
+      "body": {
+        "a": "<uuid>"
+      }
+    },
+    {
+      "seq": 9,
+      "method": "GET",
       "path": "/api/audits/{id}",
       "status": 200,
       "body": {
@@ -106,14 +126,14 @@
       }
     },
     {
-      "seq": 8,
+      "seq": 10,
       "method": "POST",
       "path": "/api/accts/{id}/debit",
       "status": 204,
       "body": ""
     },
     {
-      "seq": 9,
+      "seq": 11,
       "method": "GET",
       "path": "/api/audits",
       "status": 200,
@@ -137,14 +157,14 @@
       }
     },
     {
-      "seq": 10,
+      "seq": 12,
       "method": "POST",
       "path": "/api/accts/{id}/update",
       "status": 204,
       "body": ""
     },
     {
-      "seq": 11,
+      "seq": 13,
       "method": "GET",
       "path": "/api/accts",
       "status": 200,
@@ -164,14 +184,14 @@
       }
     },
     {
-      "seq": 12,
+      "seq": 14,
       "method": "DELETE",
       "path": "/api/accts/{id}",
       "status": 204,
       "body": ""
     },
     {
-      "seq": 13,
+      "seq": 15,
       "method": "GET",
       "path": "/api/accts",
       "status": 200,
@@ -184,7 +204,7 @@
       }
     },
     {
-      "seq": 14,
+      "seq": 16,
       "method": "PATCH",
       "path": "/api/accts",
       "status": 405,
@@ -198,7 +218,7 @@
       }
     },
     {
-      "seq": 15,
+      "seq": 17,
       "method": "GET",
       "path": "/__loom_no_such_path",
       "status": 404,
@@ -212,7 +232,7 @@
       }
     },
     {
-      "seq": 16,
+      "seq": 18,
       "method": "POST",
       "path": "/api/accts",
       "status": 400,
@@ -226,7 +246,21 @@
       }
     },
     {
-      "seq": 17,
+      "seq": 19,
+      "method": "GET",
+      "path": "/api/workflows/on_debit/instances/{id}",
+      "status": 404,
+      "body": {
+        "code": "problem.not-found",
+        "detail": "OnDebit {id} not found",
+        "instance": "/api/workflows/on_debit/instances/{id}",
+        "status": 404,
+        "title": "Not Found",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 20,
       "method": "POST",
       "path": "/api/accts/{id}/debit",
       "status": 422,

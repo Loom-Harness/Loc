@@ -42,6 +42,29 @@
     {
       "seq": 3,
       "method": "GET",
+      "path": "/api/projections/order_board",
+      "status": 200,
+      "body": [
+        {
+          "audit": {
+            "made": {
+              "atTime": "<timestamp>",
+              "who": "system"
+            },
+            "note": "placed"
+          },
+          "orderRef": "<uuid>",
+          "seen": null,
+          "stamp": {
+            "atTime": "<timestamp>",
+            "who": "clerk"
+          }
+        }
+      ]
+    },
+    {
+      "seq": 4,
+      "method": "GET",
       "path": "/api/orders",
       "status": 200,
       "body": {
@@ -59,7 +82,7 @@
       }
     },
     {
-      "seq": 4,
+      "seq": 5,
       "method": "GET",
       "path": "/api/orders/{id}",
       "status": 200,
@@ -70,14 +93,14 @@
       }
     },
     {
-      "seq": 5,
+      "seq": 6,
       "method": "POST",
       "path": "/api/orders/{id}/update",
       "status": 204,
       "body": ""
     },
     {
-      "seq": 6,
+      "seq": 7,
       "method": "GET",
       "path": "/api/orders/{id}",
       "status": 200,
@@ -88,7 +111,7 @@
       }
     },
     {
-      "seq": 7,
+      "seq": 8,
       "method": "GET",
       "path": "/api/projections/order_board/{id}",
       "status": 200,
@@ -109,14 +132,14 @@
       }
     },
     {
-      "seq": 8,
+      "seq": 9,
       "method": "DELETE",
       "path": "/api/orders/{id}",
       "status": 204,
       "body": ""
     },
     {
-      "seq": 9,
+      "seq": 10,
       "method": "GET",
       "path": "/api/orders",
       "status": 200,
@@ -129,7 +152,7 @@
       }
     },
     {
-      "seq": 10,
+      "seq": 11,
       "method": "PATCH",
       "path": "/api/orders",
       "status": 405,
@@ -143,7 +166,7 @@
       }
     },
     {
-      "seq": 11,
+      "seq": 12,
       "method": "GET",
       "path": "/__loom_no_such_path",
       "status": 404,
@@ -157,7 +180,7 @@
       }
     },
     {
-      "seq": 12,
+      "seq": 13,
       "method": "POST",
       "path": "/api/orders",
       "status": 400,
@@ -171,7 +194,7 @@
       }
     },
     {
-      "seq": 13,
+      "seq": 14,
       "method": "GET",
       "path": "/api/projections/order_board/{id}",
       "status": 404,
@@ -179,23 +202,6 @@
         "code": "problem.not-found",
         "detail": "OrderBoard {id} not found",
         "instance": "/api/projections/order_board/{id}",
-        "status": 404,
-        "title": "Not Found",
-        "type": "about:blank"
-      }
-    },
-    {
-      "seq": 14,
-      "method": "POST",
-      "path": "/api/orders/{id}/place",
-      "status": 404,
-      "body": {
-        "code": "problem.not-found",
-        "detail": "Order {id} not found",
-        "instance": "/api/orders/{id}/place",
-        "params": {
-          "type": "Orders.Order"
-        },
         "status": 404,
         "title": "Not Found",
         "type": "about:blank"
@@ -237,6 +243,23 @@
     },
     {
       "seq": 17,
+      "method": "POST",
+      "path": "/api/orders/{id}/place",
+      "status": 404,
+      "body": {
+        "code": "problem.not-found",
+        "detail": "Order {id} not found",
+        "instance": "/api/orders/{id}/place",
+        "params": {
+          "type": "Orders.Order"
+        },
+        "status": 404,
+        "title": "Not Found",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 18,
       "method": "POST",
       "path": "/api/orders/{id}/update",
       "status": 404,

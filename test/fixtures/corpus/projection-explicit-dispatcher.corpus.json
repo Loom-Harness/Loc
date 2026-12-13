@@ -5,11 +5,10 @@
   "note": "boot passes createApp an explicit dispatcher whenever it runs the outbox relay, timers or a broker; that chain must contain the projection folds, or a fold over an event dispatched on the request path never runs.  The `test e2e` block reads the folded row back after the command.",
   "apiCaller": {
     "uncalled": {
-      "getReceiptById": "noCreateRoute",
-      "allReceipt": "noCreateRoute"
-    },
-    "unattributed": [
-      "api.orderBoard.byKey (no such aggregate)"
-    ]
+      "route:GET /api/receipts/{id}": "relayTimed",
+      "route:GET /api/receipts": "relayTimed",
+      "route:GET /api/workflows/issue/instances": "relayTimed",
+      "route:GET /api/workflows/issue/instances/{id}": "relayTimed"
+    }
   }
 }

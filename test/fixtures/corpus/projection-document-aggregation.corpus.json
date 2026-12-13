@@ -6,8 +6,7 @@
   "apiCaller": {
     "//": "The document-source pair (wave-3 row 3.3).  `articleVolume` is the table-level `count(*)` over the `(id, data, version)` triple; `articleTitles` is the repository-hydrated per-row arm over the SAME source.  Both are projection reads, so neither lifts to a derived operation — the `notLifted` class, same as every sibling here.",
     "unattributed": [
-      "api.articleTitles.list (no such aggregate)",
-      "api.articleVolume.list (no such aggregate)"
+      "api.articleTitles.list (no such aggregate)"
     ]
   }
 }

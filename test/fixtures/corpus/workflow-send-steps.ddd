@@ -255,6 +255,8 @@ system WorkflowSendSteps {
     // The remaining derived routes.
     let c = api.accounts.create({ name: "c", bal: 0, last: 0 })
     api.accounts.credit(c, { n: 2 })
+    api.noter.instance(c)
+    expect(api.noter.instances().count()).toBe(3)
     api.accounts.debit(c, { n: 1 })
     api.accounts.setLast(c, { v: 7 })
     expect(api.accounts.take(c, { n: 1 }).value).toBe(0)

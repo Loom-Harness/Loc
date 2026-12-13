@@ -94,6 +94,10 @@ system AuditingSystem {
     let read = api.orders.getById(o)
     expect(read.reference).toBe("R1")
     expect(read.status).toBe(3)
+    // The audited create and cancel are the two entries of the trail.
+    let trail = api.orders.history(o)
+    expect(trail.count).toBe(2)
+    expect(trail.first().action).toBe("create")
     // The declared find over the column the audited create wrote.
     let byRef = api.ordering.getOrderByReference({ reference: "R1" })
     expect(byRef.status).toBe(3)
@@ -135,6 +139,10 @@ system AuditingSystem {
     api.shipments.dispatch(s)
     let dispatched = api.shipments.getById(s)
     expect(dispatched.dispatched).toBe(true)
+    // Only the audited `dispatch` is on the trail: the unmarked commands below
+    // write no entry.
+    let shipTrail = api.shipments.history(s)
+    expect(shipTrail.skip(shipTrail.count - 1).first().action).toBe("dispatch")
     // the deliberately UNMARKED operation right beside it — same route shape,
     // same 204, no audit row.
     api.shipments.retag(s, { code: "SH-2" })
