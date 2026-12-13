@@ -79,6 +79,7 @@ import type {
   WorkflowIR,
   WorkflowStmtIR,
 } from "../types/loom-ir.js";
+import { macroNameOf } from "../types/origin.js";
 import {
   aggregateOpResolver,
   mutatedParamNames,
@@ -378,7 +379,7 @@ export function lowerCommandHandler(
   const origin = originFor(h);
   return {
     name: h.name,
-    ...(origin?.kind === "macro" ? { origin } : {}),
+    ...(macroNameOf(origin) ? { origin } : {}),
     params,
     ...(declared ? { returnType: declared } : {}),
     statements,
@@ -454,7 +455,7 @@ export function lowerQueryHandler(
   const origin = originFor(h);
   return {
     name: h.name,
-    ...(origin?.kind === "macro" ? { origin } : {}),
+    ...(macroNameOf(origin) ? { origin } : {}),
     params,
     returnType: declared,
     statements,
