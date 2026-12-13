@@ -1,5 +1,35 @@
 {
   "title": "provenanced stored fields — per-write-site rule snapshots",
   "doc": "provenance",
-  "backends": "ALL"
+  "backends": "ALL",
+  "behavioural": {
+    "xfail": {
+      "dotnet": {
+        "issue": "#7345",
+        "expect": "error",
+        "match": "dotnet build",
+        "reason": "a return-this union arm over a provenanced field does not compile (Provenanced<> not imported); frozen-target debt of #7345"
+      },
+      "dapper": {
+        "issue": "#7345",
+        "expect": "error",
+        "match": "dotnet build",
+        "reason": "a return-this union arm over a provenanced field does not compile (Provenanced<> not imported); frozen-target debt of #7345"
+      },
+      "java": {
+        "issue": "#7345",
+        "expect": "error",
+        "match": "build/libs",
+        "reason": "the emitted Java project does not build (frozen-target debt of #7345)"
+      },
+      "elixir": {
+        "issue": "#7354",
+        "expect": "fail",
+        "tests": {
+          "provenanced total updates through an operation": "expected undefined to be 105"
+        },
+        "reason": "a frozen elixir backend does not update a provenanced total through an operation (frozen-target debt of #7354)"
+      }
+    }
+  }
 }
