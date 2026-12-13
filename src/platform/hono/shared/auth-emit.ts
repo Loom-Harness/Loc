@@ -673,7 +673,7 @@ function accessReasonRefused(c: Context) {
 export function registerOrgRegistry(registry: OrgRegistry): void {
   orgRegistry = registry;
 }
-}`
+`
     : "";
   const orgContextSeam = orgContext
     ? `${registrySeam}
