@@ -64,7 +64,8 @@ export function readFixture(
     | "unique-evo-base"
     | "move-base"
     | "move-evolved"
-    | "move-evolved-target-first",
+    | "move-evolved-target-first"
+    | "shared-db",
 ): string {
   return fs.readFileSync(path.join(fixtureDir, `${name}.ddd`), "utf8");
 }
@@ -217,12 +218,12 @@ export function connFor(s: PgServer, db: string): PgConn {
 
 // Migration-runner bookkeeping tables each backend maintains, one per chain in
 // the chain's schema — excluded from the fingerprint so CHECK 1 compares only
-// the DOMAIN schema.  node: `__drizzle_migrations`; python and .NET Dapper:
+// the DOMAIN schema.  node: `__migrations`; python and .NET Dapper:
 // `_migrations`; .NET EF: `__EFMigrationsHistory`; java:
 // `flyway_schema_history`; elixir/Ecto: `schema_migrations`.
 const TRACKING_SCHEMAS = ["pg_catalog", "information_schema"];
 const TRACKING_TABLES = [
-  "__drizzle_migrations",
+  "__migrations",
   "_migrations",
   "__efmigrationshistory",
   "flyway_schema_history",
@@ -1439,7 +1440,7 @@ export async function runFieldDefaultEvolutionGate(): Promise<void> {
 //
 // Plus the structural invariant underneath both: an entry the database has
 // already applied keeps its exact `when`, so each chain's journal and its
-// `<schema>.__drizzle_migrations` never stop agreeing about what has run.
+// rows in `<schema>.__migrations` never stop agreeing about what has run.
 //
 // node/Drizzle only — it is the one backend whose migrator is a watermark
 // (`lastApplied.created_at < entry.when`) rather than an applied-set.
@@ -1468,9 +1469,18 @@ function readJournal(appDir: string): JournalEntry[] {
   );
 }
 
-/** The watermark one chain's ledger recorded. */
-function chainWatermark(server: PgServer, db: string, schema: string): string {
-  return psql(server, db, `SELECT max(created_at) FROM "${schema}".__drizzle_migrations`);
+/** The watermark one chain recorded in its schema's ledger (rows keyed by the
+ *  chain's folder). */
+function chainWatermark(
+  server: PgServer,
+  db: string,
+  e: Pick<JournalEntry, "schema" | "folder">,
+): string {
+  return psql(
+    server,
+    db,
+    `SELECT max(created_at) FROM "${e.schema}".__migrations WHERE chain = '${e.folder}'`,
+  );
 }
 
 export async function runJournalOrderingGate(driver: BackendDriver): Promise<void> {
@@ -1531,17 +1541,17 @@ export async function runJournalOrderingGate(driver: BackendDriver): Promise<voi
     ]);
 
     // What the database recorded as applied.  The runner writes `entry.when`
-    // into its chain's `<schema>.__drizzle_migrations.created_at`, and compares
-    // the MAX of that column against every entry of the chain's journal on the
-    // next boot.
+    // into its chain's rows of `<schema>.__migrations`, and compares the MAX of
+    // that chain's `created_at` against every entry of the chain's journal on
+    // the next boot.
     const watermarkBefore = new Map(
-      [...new Set(v1Journal.map((e) => e.schema))].map((schema) => [
-        schema,
-        chainWatermark(server!, "journal", schema),
+      [...new Map(v1Journal.map((e) => [e.folder, e])).values()].map((e) => [
+        e.folder,
+        chainWatermark(server!, "journal", e),
       ]),
     );
-    for (const [schema, w] of watermarkBefore) {
-      expect(w, `v1 recorded a migration watermark for chain ${schema}`).not.toBe("");
+    for (const [folder, w] of watermarkBefore) {
+      expect(w, `v1 recorded a migration watermark for chain ${folder}`).not.toBe("");
     }
 
     // --- v2: the first real evolution, against a database WITH data in it. ---
@@ -1552,9 +1562,9 @@ export async function runJournalOrderingGate(driver: BackendDriver): Promise<voi
     // The structural invariant: regenerating must not renumber an entry the
     // database has already applied.  This is the defect itself — every later
     // entry's `when` shifted by one, so the journal stopped agreeing with
-    // `__drizzle_migrations`.
+    // the ledger.
     const before = new Map(v1Journal.map((e) => [e.tag, e.when]));
-    const appliedBefore = (e: JournalEntry): string => watermarkBefore.get(e.schema) ?? "";
+    const appliedBefore = (e: JournalEntry): string => watermarkBefore.get(e.folder) ?? "";
     for (const e of v2Journal) {
       const prior = before.get(e.tag);
       if (prior === undefined) continue; // the newly inserted delta
@@ -1603,7 +1613,7 @@ export async function runJournalOrderingGate(driver: BackendDriver): Promise<voi
 
     // The journal and the database now agree: the inserted entry's chain
     // watermark advanced to its newest entry.
-    const appliedAfter = chainWatermark(server, "journal", inserted[0].schema);
+    const appliedAfter = chainWatermark(server, "journal", inserted[0]);
     expect(Number(appliedAfter)).toBeGreaterThan(Number(appliedBefore(inserted[0])));
     v2.stop();
   } finally {
@@ -2118,5 +2128,111 @@ export async function runCrossContextMoveGate(
         /* best-effort */
       }
     }
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Shared-database gate — two deployables migrating ONE database.
+//
+// Each node deployable keeps its system tables and its migration ledger in a
+// schema named after it (`systemTablesOf`, docs/migrations.md → "System
+// tables"), and every ledger row names its chain.  So two deployables pointed
+// at one database each apply ALL of their own migrations, whichever booted
+// first and whatever its migrations are dated — the runner once kept one
+// `public` ledger with one watermark, and the second deployable skipped every
+// migration dated before the first one's newest.  The fixture also names a
+// deployable like the context it hosts, so its deployable chain and its context
+// chain share one schema's ledger.
+//
+// node only: the frozen backends keep their framework ledgers in `public`.
+// ---------------------------------------------------------------------------
+
+export async function runSharedDatabaseGate(driver: BackendDriver): Promise<void> {
+  if (!driver.toolchain.check()) {
+    throw new Error(`shared-db ${driver.platform}: \`${driver.toolchain.name}\` not on PATH.`);
+  }
+  const tree = fs.mkdtempSync(path.join(os.tmpdir(), `loom-shared-db-${driver.platform}-`));
+  const apps = { catalog: path.join(tree, "catalog_svc"), billing: path.join(tree, "billing") };
+  let server: PgServer | undefined;
+  const boots: BootHandle[] = [];
+  const boot = async (appDir: string, pg: PgConn): Promise<BootHandle> => {
+    driver.migrate?.(appDir, pg);
+    const h = driver.boot(appDir, pg, await freePort());
+    boots.push(h);
+    await waitForReady(h.base, h.bootLog, driver.readyTimeoutMs);
+    return h;
+  };
+  const create = async (base: string, route: string, body: object): Promise<void> => {
+    const r = await fetch(`${base}/api/${route}`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify(body),
+    });
+    expect(r.status, `create ${route}: ${await r.clone().text()}`).toBe(201);
+  };
+
+  try {
+    server = await startPgServer();
+    resetDatabase(server, "shared");
+    const pg = connFor(server, "shared");
+    generate(readFixture("shared-db"), driver.platform, tree);
+    driver.install(apps.catalog);
+    driver.install(apps.billing);
+
+    // The second deployable's chains are dated after the first's: the order
+    // that hid the first deployable's migrations behind one shared watermark.
+    const catalog = await boot(apps.catalog, pg);
+    const billing = await boot(apps.billing, pg);
+    await create(catalog.base, "products", { name: "lamp" });
+    await create(billing.base, "invoices", { ref: "INV-1" });
+
+    const rows = (sql: string): string[] => {
+      const out = psql(server!, "shared", sql);
+      return out === "" ? [] : out.split("\n");
+    };
+    // Every system table sits in its own deployable's schema.
+    expect(
+      rows(
+        "SELECT table_schema || '.' || table_name FROM information_schema.tables " +
+          "WHERE table_name LIKE '\\_\\_%' ORDER BY 1",
+      ),
+      "system tables, by schema",
+    ).toEqual([
+      "billing.__migrations",
+      "billing.__outbox",
+      "catalog.__migrations",
+      "catalog_svc.__migrations",
+      "catalog_svc.__outbox",
+    ]);
+    // Each chain recorded its own rows, the two sharing `billing.__migrations`
+    // told apart by chain.
+    expect(
+      rows(
+        "SELECT chain || ':' || count(*) FROM billing.__migrations GROUP BY chain ORDER BY chain",
+      ),
+      "billing.__migrations rows per chain",
+    ).toEqual(["contexts/Billing:1", "deployables/billing:1"]);
+    expect(
+      rows("SELECT chain FROM catalog_svc.__migrations"),
+      "the deployable chain's own ledger",
+    ).toEqual(["deployables/catalogSvc"]);
+
+    // A second boot of each applies nothing and serves the rows it wrote.
+    for (const b of [catalog, billing]) b.stop();
+    await settle();
+    const catalog2 = await boot(apps.catalog, pg);
+    const billing2 = await boot(apps.billing, pg);
+    expect(rows("SELECT count(*) FROM billing.__migrations"), "nothing re-applied").toEqual(["2"]);
+    const listed = async (base: string, route: string): Promise<number> => {
+      const r = await fetch(`${base}/api/${route}`);
+      expect(r.status, `list ${route}`).toBe(200);
+      const body = (await r.json()) as unknown[] | { items: unknown[] };
+      return (Array.isArray(body) ? body : body.items).length;
+    };
+    expect(await listed(catalog2.base, "products"), "catalog rows survive").toBe(1);
+    expect(await listed(billing2.base, "invoices"), "billing rows survive").toBe(1);
+  } finally {
+    for (const b of boots) b.stop();
+    server?.stop();
   }
 }

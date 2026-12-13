@@ -488,8 +488,8 @@ ${withCore ? "  resource cst { for: Cx, kind: state, use: pg }\n" : ""}  deploya
       `contexts/Sales/${String(BigInt(BASE_VERSION) + INITIAL_RESERVATION)}_initial.json`,
     ]);
     const [dep, ctx] = chain.entries as [ChainEntry, ChainEntry];
-    expect(dep.schema.tables.map((t) => t.name)).toEqual(["_inbox", "_outbox"]);
-    expect(dep.schema.tables.every((t) => t.schema === undefined)).toBe(true);
+    expect(dep.schema.tables.map((t) => t.name)).toEqual(["__inbox", "__outbox"]);
+    expect(dep.schema.tables.every((t) => t.schema === "api")).toBe(true);
     expect(ctx.schema.tables.map((t) => t.schema)).toEqual(ctx.schema.tables.map(() => "sales"));
     expect(ctx.schema.tables.map((t) => t.name)).toContain("orders");
   });
