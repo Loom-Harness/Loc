@@ -80,6 +80,7 @@ import {
 import { queryNamesOf } from "../../language/repo-query-arg.js";
 import { type Ty, type TypingSession, toTypeIR } from "../../language/typing/index.js";
 import { typingFor } from "../../language/typing/shared.js";
+import { AUDIT_FIELD_CHANGE_TYPE } from "../../util/audit-names.js";
 import { CURRENCY, MONEY } from "../../util/builtin-type-names.js";
 import { isCollectionOp } from "../../util/collection-ops.js";
 import { bodyTypeOf } from "../../util/expr-body-type.js";
@@ -96,6 +97,12 @@ import {
   PRINCIPAL_OPERATING_ORG,
 } from "../../util/principal.js";
 import { QUEUE_STATS_TYPE } from "../../util/queue-stats.js";
+import {
+  CHANGES_FN,
+  SNAPSHOT_FN,
+  snapshotAggregateOf,
+  snapshotTypeName,
+} from "../../util/snapshot-names.js";
 import { durationUnitOf } from "../../util/temporal.js";
 import { isValueObjectEqualsIntrinsic } from "../../util/value-object-intrinsics.js";
 import { isWalkerPrimitive } from "../../util/walker-primitive-names.js";
@@ -758,6 +765,50 @@ function unwrapGuardedIntrinsicReceiver(recvType: TypeIR, suffix: PostfixSuffix)
   return intrinsicFor(inner.name, ms.member) !== undefined || isStringMatches ? inner : recvType;
 }
 
+/** `snapshot(row)` / `snapshot(row, since: prior)` / `changes(a, b)` — the
+ *  stdlib calls over an aggregate's snapshot record.  `undefined` when the
+ *  operands are not what the call takes (the validator names that case from
+ *  the plain free call it falls back to). */
+function lowerSnapshotCall(
+  name: string,
+  callArgs: readonly { value: AstNode }[],
+  args: ExprIR[],
+  argNames: (string | undefined)[],
+  env: Env,
+): { recv: ExprIR; recvType: TypeIR } | undefined {
+  const fn = name === SNAPSHOT_FN ? "snapshot" : "changes";
+  // `snapshot` names its aggregate by its row; `changes` by whichever operand
+  // is a snapshot (the earlier one may be `none`, a first snapshot).
+  let aggregate: string | undefined;
+  for (const a of callArgs) {
+    const operand = passType(a.value, env);
+    const base = operand.kind === "optional" ? operand.inner : operand;
+    if (base.kind !== "entity") continue;
+    aggregate = fn === "snapshot" ? base.name : snapshotAggregateOf(base.name);
+    if (aggregate) break;
+  }
+  if (!aggregate) return undefined;
+  const resultType: TypeIR =
+    fn === "snapshot"
+      ? { kind: "entity", name: snapshotTypeName(aggregate), declKind: "synthetic" }
+      : {
+          kind: "array",
+          element: { kind: "entity", name: AUDIT_FIELD_CHANGE_TYPE, declKind: "synthetic" },
+        };
+  return {
+    recv: {
+      kind: "call",
+      callKind: "free",
+      name,
+      args,
+      ...(argNames.some((n) => n !== undefined) ? { argNames } : {}),
+      resultType,
+      stdlibSnapshot: { fn, aggregate },
+    },
+    recvType: resultType,
+  };
+}
+
 /** Apply one postfix suffix to a receiver IR + type — `MemberSuffix`
  *  becomes either a `member` (no call) or `method-call` IR; `CallSuffix`
  *  collapses the receiver into a free / function / VO-ctor `call` IR
@@ -833,6 +884,11 @@ function applySuffixToRecv(
           };
         }
       }
+      const snapshotCall =
+        callKind === "free" && (recv.name === SNAPSHOT_FN || recv.name === CHANGES_FN)
+          ? lowerSnapshotCall(recv.name, callArgs, args, argNames, env)
+          : undefined;
+      if (snapshotCall) return snapshotCall;
       const bound = bindLocalCallArgs(recv.name, args, argNames, env);
       const callIR: ExprIR = {
         kind: "call",

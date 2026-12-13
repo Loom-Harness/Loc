@@ -23,5 +23,12 @@ export const SLOT_ROWS: Readonly<Record<string, SlotRow>> = {
 /** Every macro and built-in capability a `with` clause can name. */
 export function ARG_UNIVERSE(): string[] {
   loadStdlibMacros();
-  return [...allMacros().map((m) => m.name), ...builtinCapabilities().keys()].sort();
+  // Registration is process-global: a unit test that registers a throwaway
+  // `__unitTest_*` macro in the same worker must not enter the universe.
+  return [
+    ...allMacros()
+      .map((m) => m.name)
+      .filter((n) => !n.startsWith("__unitTest_")),
+    ...builtinCapabilities().keys(),
+  ].sort();
 }

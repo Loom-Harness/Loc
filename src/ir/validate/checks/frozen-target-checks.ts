@@ -452,6 +452,17 @@ export const POST_FREEZE_ROWS: Readonly<Record<PostFreezeConstruct, PostFreezeRo
       return uses;
     },
   },
+  "expr:snapshot@body": {
+    label: "`snapshot(x)` and `changes(a, b)`",
+    backend: (ctx) => {
+      const uses: ConstructUse[] = [];
+      forEachContextExpr(ctx, ({ expr, source }) => {
+        if (expr.kind === "call" && expr.stdlibSnapshot)
+          uses.push({ what: source, source, origin: expr.origin });
+      });
+      return uses;
+    },
+  },
   "expr:moneyDisplay@ui": {
     label: "`Money(m)` over a built-in `Money`",
     ui: (ui) => {
