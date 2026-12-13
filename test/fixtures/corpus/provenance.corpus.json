@@ -1,5 +1,18 @@
 {
-  "title": "provenanced stored fields — per-write-site rule snapshots",
+  "title": "provenanced stored fields \u2014 per-write-site rule snapshots",
   "doc": "provenance",
-  "backends": "ALL"
+  "backends": "ALL",
+  "behavioural": {
+    "xfail": {
+      "elixir": {
+        "//": "The `settle` operation answers a `return this` union arm over a provenanced field; the frozen Elixir response does not project the aggregate's wire members.",
+        "issue": "#7345",
+        "expect": "fail",
+        "tests": {
+          "provenanced total updates through an operation": "expected undefined to be 105"
+        },
+        "reason": "frozen target: a return-this union arm's wire members are projected on node only"
+      }
+    }
+  }
 }
