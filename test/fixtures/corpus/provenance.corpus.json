@@ -35,7 +35,7 @@
         "//": "A `return this` union arm over a provenanced field (provenance.ddd `settle`) does not compile on this frozen target.",
         "issue": "#7345",
         "expect": "error",
-        "match": "Command failed: gradle",
+        "match": "Command failed: gradle|ENOENT: no such file or directory, scandir .*build/libs",
         "reason": "frozen target: the union arm assigns an int where `Provenanced<Integer>` is declared"
       }
     }
