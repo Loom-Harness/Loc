@@ -14,7 +14,7 @@
 //     the shared row's own org, so another org's grant (or a grantee's own
 //     re-share) opens nothing;
 //   - ADDRESSED — a conjunct compares a column of `s` with the caller
-//     (`currentUser.*`, `organizationContext.org`, `.ancestors.contains`);
+//     (`currentUser.*`, `organizationContext.org`);
 //     without it the grant opens the row to everyone;
 //   - WRITTEN ONLY BY ITS ORG — S's rows carry their org under the tenant
 //     floor (`tenantOwned`) and no row rule widens who may write it, so the
@@ -26,8 +26,8 @@
 //
 // A `crossTenant` rule reaches beyond the floor through the caller's level; it
 // must be ANCHORED IN TENANCY DATA: each alternative compares a column of the
-// row with the caller's tenancy claim or operating org (or tests it against
-// the operating org's ancestors), or holds a share record as above.  The
+// row with the caller's tenancy claim or operating org, or holds a share
+// record as above.  The
 // identity provider alone (a role, a user id) never decides cross-tenant reach.
 //
 // When a share rule grants WRITE through S, S's every `create` must prove the
@@ -46,7 +46,6 @@ import type {
   PolicyRowRuleIR,
   StmtIR,
 } from "../types/loom-ir.js";
-import { isOrgAncestorsRead, orgAncestorsMembershipArg } from "../util/org-context.js";
 import { tenancySlot } from "../util/row-scope.js";
 import { TENANT_OWNED_TENANT_ID_FIELD } from "../util/tenant-stance.js";
 import { walkExprDeep, walkStmtsDeep } from "../util/walk.js";
@@ -180,8 +179,6 @@ function addresses(e: ExprIR, isRow: (x: ExprIR) => boolean): boolean {
   if (e.kind === "binary" && e.op === "||")
     return addresses(e.left, isRow) && addresses(e.right, isRow);
   const column = (x: ExprIR) => x.kind === "member" && isRow(x.receiver);
-  const arg = orgAncestorsMembershipArg(e);
-  if (arg) return column(arg);
   if (e.kind !== "binary" || e.op !== "==") return false;
   return (column(e.left) && callerValue(e.right)) || (column(e.right) && callerValue(e.left));
 }
@@ -194,19 +191,15 @@ function callerValue(x: ExprIR): boolean {
     x.receiver.kind === "ref" &&
     x.receiver.refKind === "current-user" &&
     x.member !== PRINCIPAL_IS_SYSTEM &&
-    x.member !== PRINCIPAL_CAUSED_BY &&
-    !isOrgAncestorsRead(x)
+    x.member !== PRINCIPAL_CAUSED_BY
   );
 }
 
 /** A conjunct tying the row to the caller's tenancy data: a column of the row
- *  compared with the tenancy claim or the operating org, or tested against
- *  the operating org's ancestors. */
+ *  compared with the tenancy claim or the operating org. */
 function tenancyAnchor(e: ExprIR, tenancyClaim: string | undefined): boolean {
   const inner = e.kind === "paren" ? e.inner : e;
   const column = (x: ExprIR) => x.kind === "member" && x.receiver.kind === "this";
-  const arg = orgAncestorsMembershipArg(inner);
-  if (arg) return column(arg);
   if (inner.kind === "binary" && inner.op === "&&")
     return tenancyAnchor(inner.left, tenancyClaim) || tenancyAnchor(inner.right, tenancyClaim);
   if (inner.kind === "binary" && inner.op === "||")

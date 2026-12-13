@@ -5,7 +5,7 @@
 // One per-project module whose `resolveHistoryActors(db, entries, tenant)` turns
 // each history entry's stored principal copy into the actor the viewed tenant
 // sees: a member by name (masked as the membership's own read masks it), a
-// pseudonym for an actor from outside the tenant's top-level org, or the
+// pseudonym for an actor whose home org is not the tenant, or the
 // stored copy with no name.  The decisions — the kinds, their order, the
 // pseudonym's spelling — are `src/ir/plan/history-actor.ts`'s; the statements
 // are `src/generator/_persistence/history-actor-sql.ts`'s.  This renders them.
@@ -22,7 +22,6 @@ import {
 } from "../../../ir/plan/history-actor.js";
 import type { SystemIR } from "../../../ir/types/loom-ir.js";
 import { lines } from "../../../util/code-builder.js";
-import { UUID_PATTERN } from "../../_auth/claim-decode.js";
 import { historyActorStatements } from "../../_persistence/history-actor-sql.js";
 import { authModule, NODE_MODULES, obsModule } from "../layout.js";
 import { renderTsExpr } from "../render-expr.js";
@@ -75,9 +74,6 @@ export function renderHistoryActorsModule(
     "",
     `const MEMBERS = ${J(st.members)};`,
     ...(st.access ? [`const ACCESS = ${J(st.access)};`] : []),
-    ...(st.ancestors
-      ? [`const ANCESTORS = ${J(st.ancestors)};`, `const ORG_ID = /${UUID_PATTERN}/i;`]
-      : []),
     "",
     "/** `?` marks a value; an array value is a list, spelled `?, ?, …`. */",
     "function expand(text: string, params: unknown[]): { text: string; values: unknown[] } {",
@@ -94,7 +90,7 @@ export function renderHistoryActorsModule(
     "",
     ...run,
     "",
-    "/** The opaque per-tenant id of an actor from outside the tenant's top org:",
+    "/** The opaque per-tenant id of an actor whose home org is not the tenant:",
     ` *  HMAC-SHA256 over the tenant and the user id, keyed by \`${P.keyEnv}\`. */`,
     "function pseudonymOf(userId: string, tenant: string): string {",
     `  const key = process.env.${P.keyEnv};`,
@@ -117,18 +113,6 @@ export function renderHistoryActorsModule(
     "  return { ...a, id: String(a.id), homeOrg: a.homeOrg === null || a.homeOrg === undefined ? null : String(a.homeOrg) };",
     "}",
     "",
-    ...(st.ancestors
-      ? [
-          "/** The org and every org above it on the registry tree. */",
-          "async function orgsAbove(db: unknown, org: string): Promise<Set<string>> {",
-          "  const out = new Set<string>([org]);",
-          "  if (!ORG_ID.test(org)) return out;",
-          "  for (const r of await run(db, ANCESTORS, [org])) out.add(String(r.id));",
-          "  return out;",
-          "}",
-          "",
-        ]
-      : []),
     "/** Resolve every entry's actor for the viewer of `tenant`'s rows. */",
     "export async function resolveHistoryActors(",
     "  db: unknown,",
@@ -149,20 +133,9 @@ export function renderHistoryActorsModule(
     '    if (!prev || (r.status === "active" && prev.status !== "active")) members.set(id, r);',
     "  }",
     "",
-    "  // The actors whose home top org is not the tenant's.",
+    "  // The actors whose home org is not the tenant.",
     "  const foreign = new Set<string>();",
-    ...(st.ancestors
-      ? [
-          "  const tenantTree = await orgsAbove(db, tenant);",
-          "  const homes = [...new Set(actors.flatMap((a) => (a?.homeOrg && a.homeOrg !== tenant ? [a.homeOrg] : [])))];",
-          "  for (const home of homes) {",
-          "    const tree = await orgsAbove(db, home);",
-          "    if (![...tree].some((o) => tenantTree.has(o))) foreign.add(home);",
-          "  }",
-        ]
-      : [
-          "  for (const a of actors) if (a?.homeOrg && a.homeOrg !== tenant) foreign.add(a.homeOrg);",
-        ]),
+    "  for (const a of actors) if (a?.homeOrg && a.homeOrg !== tenant) foreign.add(a.homeOrg);",
     "",
     ...(st.access
       ? [

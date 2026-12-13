@@ -1,12 +1,13 @@
-// Multi-tenancy — the REGISTRY TREE beside flat data visibility, driven at
-// RUNTIME over a booted backend (docs/tenancy.md → "The registry tree" + "The
-// policy {} block").  Sibling of tenancy-owned.ddd (which proves the tenant
-// floor on its own); this fixture proves the tree takes no part in a data read.
+// Multi-tenancy — an app-level org hierarchy beside flat data visibility,
+// driven at RUNTIME over a booted backend (docs/tenancy.md → "The tenant
+// registry" + "The policy {} block").  Sibling of tenancy-owned.ddd (which
+// proves the tenant floor on its own); this fixture proves a `parent` field on
+// the registry carries no access meaning: the registry is flat.
 //
-//   - `Org implements tenantRegistry` → the registry tree (`parent` self-FK).
+//   - `Org implements tenantRegistry`; its `parent` is an ordinary field.
 //     `signUpChild` is the signUp-style create factory (load the parent via
-//     repo-let → create the child with its `parent` FK), compiled + exercised
-//     through every backend's workflow emitter.
+//     repo-let → create the child with its `parent` field), compiled +
+//     exercised through every backend's workflow emitter.
 //   - `Account` and `Entry` carry no rule → the own-org floor (the default):
 //     a parent org does NOT see its child orgs' rows, and a child does not see
 //     its parent's.
@@ -44,10 +45,10 @@ system TenantHierarchy {
         hits: int
         operation touch() { hits := hits + 1 }
       }
-      // The tenant registry, opted into the tree: the plain create takes
-      // `name` + the `parent` self-FK.
+      // The tenant registry; `parent` is an ordinary optional field.
       aggregate Org with crudish {
         name: string
+        parent: Org id?
         implements tenantRegistry
       }
       repository Accounts for Account { }
@@ -71,7 +72,7 @@ system TenantHierarchy {
       }
       repository Orgs for Org { }
       // The child-signup create factory: load the parent via repo-let, then
-      // create the child with its `parent` FK and a name derived off the
+      // create the child with its `parent` field and a name derived off the
       // parent's.  Compiled + emitted on every backend (structural leg of the
       // signUp-style create factory).
       workflow signUpChild {

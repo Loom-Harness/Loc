@@ -22,7 +22,7 @@
 //
 // `test/platform/pipeline-layering.test.ts` enforces the import rules.
 
-export { type AccessRecordPlan, accessRecord, switchLeavesTopOrg } from "./access-record.js";
+export { type AccessRecordPlan, accessRecord, switchLeavesHomeOrg } from "./access-record.js";
 export {
   assignsOwnState,
   carriedInto,

@@ -204,7 +204,7 @@ language: an authored declaration with one of them is refused with
 
 - Built-in types: `File`, `AuditEntry`, `bytes`, `ParseError`.
 - Built-in declarations: `ParseTarget`, `ParseFailure`, `TextParser` (the text parse service, seen by a
-  context that parses text) and `ShareGranteeKind` (`enum { Org, Subtree, User }`,
+  context that parses text) and `ShareGranteeKind` (`enum { Org, User }`,
   a share's grantee kind, seen by a context holding an aggregate `with shareable`).
 - Built-in aggregates: `DeadLetter`, `DeadLetters`, `DeadLetterResponse` (each aggregate, its
   repository and its response record; see below).

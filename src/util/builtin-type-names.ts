@@ -35,7 +35,7 @@ export const SHARE_GRANTEE_KIND = "ShareGranteeKind";
 
 /** `ShareGranteeKind`'s values: an org, an org and every org below it, or one
  *  user. */
-export const SHARE_GRANTEE_KINDS = ["Org", "Subtree", "User"] as const;
+export const SHARE_GRANTEE_KINDS = ["Org", "User"] as const;
 
 /** The sharing library's declarations. */
 export const SHARING_DECLARATION_NAMES = [SHARE_GRANTEE_KIND] as const;

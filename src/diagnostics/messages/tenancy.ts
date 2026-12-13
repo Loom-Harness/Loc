@@ -64,7 +64,7 @@ export const messages = {
   // Reference admission — src/ir/validate/checks/ref-scope-checks.ts
   // ----------------------------------------------------------------------
   "loom.tenancy-root-create-ungated": (p: { registry: unknown; create: unknown }) =>
-    `'${p.registry}.${p.create}' creates a tenant with no parent — a new root org — and nothing ` +
+    `'${p.registry}.${p.create}' founds a new tenant and nothing ` +
     `gates it, so any signed-in caller could found a tenant.  Add \`requires <condition on currentUser>\` ` +
     `to the create, or \`policy { write ${p.registry} requires … }\`.`,
   "loom.tenancy-ref-unresolvable": (p: {
@@ -124,7 +124,7 @@ export const messages = {
   // ----------------------------------------------------------------------
   "loom.access-record-required": (p: { registry: unknown }) =>
     `the tenancy registry '${p.registry}' has a \`crossTenant\` read rule (a rung or a row rule), so a caller it admits may switch the ` +
-    `operating org to an org outside its own top-level org, and no aggregate records those switches.  ` +
+    `operating org to an org other than its home org, and no aggregate records those switches.  ` +
     `Declare one: \`aggregate AccessRecord with tenantOwned, accessRecord { }\`, with a \`policy { read AccessRecord ` +
     `requires … }\` that names who may read it.`,
   "loom.access-record-not-tenant-owned": (p: { name: unknown }) =>
@@ -188,6 +188,10 @@ export const messages = {
     `'${p.shape}' is not an operating-scope read — 'organizationContext' exposes exactly one ` +
     `member, 'organizationContext.org' (the id of the org this request operates in).  The ` +
     `principal's own claims stay on 'currentUser'.`,
+  "loom.org-context-surface#ancestors": (p: { shape: unknown }) =>
+    `'${p.shape}' no longer exists — the tenant registry is flat, so an org has no ancestors.  ` +
+    `Reach another org through a membership (the 'membership' declaration), a share record ` +
+    `naming that one org, or the registry rule on the registry itself.`,
   "loom.org-context-surface#frontend":
     `'organizationContext' is read inside a 'ui' — the operating scope exists only in backend ` +
     `code, where each backend's auth middleware resolves it through the fail-closed ` +
@@ -261,7 +265,7 @@ export const messages = {
     `'auth: required' to '${p.dep}'.`,
   "loom.tenant-registry-without-tenancy": (p: { agg: unknown; name: unknown }) =>
     `aggregate '${p.agg}' implements 'tenantRegistry' but system '${p.name}' declares no ` +
-    `'tenancy by user.<claim> of <Registry>' line.  The registry tree ('parent') is ` +
+    `'tenancy by user.<claim> of <Registry>' line.  The registry marker is ` +
     `only meaningful under a tenancy declaration — add it, or drop 'implements tenantRegistry'.`,
   "loom.tenancy-registry-duplicate": (p: {
     name: unknown;
@@ -272,26 +276,10 @@ export const messages = {
     `system '${p.name}' has ${p.length} aggregates implementing 'tenantRegistry' ` +
     `(${p.registries}); the tenant registry is singular — ` +
     `keep it on exactly one aggregate (the '${p.registryName}' named in 'tenancy by … of').`,
-  "loom.org-context-ancestors-in-reactor": (p: { reactor: unknown; ctx: unknown }) =>
-    `reactor '${p.reactor}' in context '${p.ctx}' reads 'organizationContext.ancestors' ` +
-    `(directly or through an operation it calls).  A reactor runs as the system principal, ` +
-    `scoped to the triggering event's tenant, and carries no ancestor set.  Read the ancestors ` +
-    `in the request that raises the event and pass what the reactor needs on the event.`,
-  "loom.tenancy-registry-remote-unsupported": (p: {
-    name: unknown;
-    context: unknown;
-    registry: unknown;
-    registryContext: unknown;
-  }) =>
-    `deployable '${p.name}' hosts context '${p.context}', which reads ` +
-    `'organizationContext.ancestors', but the registry '${p.registry}' lives in context ` +
-    `'${p.registryContext}', which '${p.name}' does not host.  The ancestors walk reads the ` +
-    `registry's table, which '${p.name}'s database does not have, and no registry copy is ` +
-    `generated for another deployable.  Host '${p.registryContext}' on '${p.name}' as well.`,
   "loom.tenancy-registry-not-target": (p: { agg: unknown; registryName: unknown }) =>
     `aggregate '${p.agg}' implements 'tenantRegistry' but the tenancy registry is ` +
-    `'${p.registryName}' ('tenancy by … of ${p.registryName}').  The tree ` +
-    `capability belongs on the registry itself — move 'implements tenantRegistry' onto ` +
+    `'${p.registryName}' ('tenancy by … of ${p.registryName}').  The marker ` +
+    `belongs on the registry itself — move 'implements tenantRegistry' onto ` +
     `'${p.registryName}'.`,
   "loom.tenancy-claim-type-mismatch": (p: {
     name: unknown;

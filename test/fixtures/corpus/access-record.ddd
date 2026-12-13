@@ -1,11 +1,10 @@
 // `accessRecord` — a switch of the operating org (`x-org-context`) to an org
-// OUTSIDE the caller's own top-level org needs a reason (`x-access-reason`) and
+// other than the caller's home org needs a reason (`x-access-reason`) and
 // leaves a record in the operating org.
 //
-//   - `Org` is the registry tree.  `allow crossTenant on Org when …` lets a
-//     support caller read — and so switch into — every org, including one under
-//     another top-level org.  A switch inside the caller's own top-level org
-//     (to a child) needs no reason and writes nothing.
+//   - `Org` is the flat tenant registry.  `allow crossTenant on Org when …`
+//     lets a support caller read — and so switch into — every org.  A switch to
+//     the home org needs no reason and writes nothing.
 //   - `AccessRecord` implements `accessRecord`: per actor, reason and UTC day
 //     the gate writes one row in the operating org (first and last time seen,
 //     and a count).  It is `tenantOwned`, so the operating org is the row's

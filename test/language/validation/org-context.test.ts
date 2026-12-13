@@ -72,6 +72,19 @@ describe("organizationContext — surface (loom.org-context-surface)", () => {
     expect(raised).not.toContain("loom.unknown-user-claim");
   });
 
+  it("refuses `.ancestors` and names the replacement", async () => {
+    const src = on("node").replace(
+      "scope := organizationContext.org",
+      "scope := organizationContext.ancestors.count().toString()",
+    );
+    const diags = (await validate(src)).diagnostics.filter(
+      (d) => d.code === "loom.org-context-surface",
+    );
+    expect(diags).toHaveLength(1);
+    expect(diags[0]!.message).toContain("tenant registry is flat");
+    expect(diags[0]!.message).toContain("membership");
+  });
+
   it("refuses an unknown member without double-reporting it as a claim", async () => {
     const src = on("node").replace(
       "scope := organizationContext.org",

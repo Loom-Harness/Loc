@@ -163,31 +163,14 @@ function shareableMembers(aggName: string, opts: ShareableOptions): ContextMembe
       "&&",
       paren(
         binaryExpr(
-          binaryExpr(
-            paren(
+          paren(
+            binaryExpr(
+              kindIs("s", "Org"),
+              "&&",
               binaryExpr(
-                kindIs("s", "Org"),
-                "&&",
-                binaryExpr(
-                  memberAccess(nameRef("s"), "org"),
-                  "==",
-                  memberAccess(nameRef("organizationContext"), "org"),
-                ),
-              ),
-            ),
-            "||",
-            paren(
-              binaryExpr(
-                kindIs("s", "Subtree"),
-                "&&",
-                memberAccess(
-                  memberAccess(nameRef("organizationContext"), "ancestors"),
-                  "contains",
-                  {
-                    call: true,
-                    args: [memberAccess(nameRef("s"), "org")],
-                  },
-                ),
+                memberAccess(nameRef("s"), "org"),
+                "==",
+                memberAccess(nameRef("organizationContext"), "org"),
               ),
             ),
           ),

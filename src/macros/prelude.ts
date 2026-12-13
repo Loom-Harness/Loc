@@ -35,7 +35,6 @@ import {
   nameRef,
   not,
   primType,
-  selfRef,
   thisRef,
 } from "./api/index.js";
 import { nowExpr } from "./api/ui-factories.js";
@@ -126,13 +125,11 @@ function buildTenantOwned(): Capability {
   ] as CapabilityMember[]);
 }
 
-/** `capability tenantRegistry { parent: Self id? }` — the
- * tenant-registry TREE capability.  The registry aggregate — the `of
- * <Registry>` target of `tenancy by user.<claim> of <Registry>` — carries
- * `implements tenantRegistry` to manage sub-tenants: `parent: Self id?` is a
- * self-FK to another registry row (`Self` resolves to the host aggregate at
- * expansion; null = top-level org).  The tree takes no part in data
- * visibility (D-TENANCY-FLAT).
+/** `capability tenantRegistry { }` — the tenant-registry marker.  The registry
+ * aggregate — the `of <Registry>` target of `tenancy by user.<claim> of
+ * <Registry>` — carries `implements tenantRegistry`.  The registry is flat: it
+ * provides no field and no hierarchy, and cross-org reach comes only from a
+ * membership, a share record or the registry rule (D-TENANCY-FLAT).
  *
  * The registry is self-keyed (stance `"registry"`, never `tenantOwned`), so it
  * carries no `tenantId` column and receives no tenant stamp/filter — only the
@@ -140,14 +137,12 @@ function buildTenantOwned(): Capability {
  * verified structurally by the phase-⑦ tenancy checks (exactly one, on the
  * `of` target, only under a `tenancy by` system). */
 function buildTenantRegistry(): Capability {
-  return capability("tenantRegistry", [
-    field("parent", selfRef({ optional: true })),
-  ] as CapabilityMember[]);
+  return capability("tenantRegistry", [] as CapabilityMember[]);
 }
 
 /** `capability accessRecord { actor, reason, firstSeen, lastSeen, count }` — the
- * record of a switch of the operating org to an org outside the caller's own
- * top-level org.  One row per actor, reason and UTC day: a repeat switch the
+ * record of a switch of the operating org to an org other than the caller's
+ * home org.  One row per actor, reason and UTC day: a repeat switch the
  * same day for the same reason moves `lastSeen` and adds one to `count`.  The
  * switch gate writes the rows; every field is `managed`, so no client input
  * carries one.  The host is also `tenantOwned`, which makes the operating org the

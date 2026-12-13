@@ -92,8 +92,8 @@ export type PostFreezeConstruct =
    *  caller's active membership there, and `currentUser.role` is that
    *  membership's role, not a token claim (`src/ir/plan/membership-role.ts`). */
   | "read:membershipRole@principal"
-  /** An `accessRecord` aggregate: a switch of the operating org outside the
-   *  caller's top-level org needs a reason and writes the record
+  /** An `accessRecord` aggregate: a switch of the operating org to an org
+   *  other than the caller's home org needs a reason and writes the record
    *  (`src/ir/plan/access-record.ts`). */
   | "aggregate:accessRecord@context"
   /** An audited aggregate's history in a system with a `tenantMembership`

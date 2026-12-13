@@ -38,7 +38,6 @@ import { claimFromOriginString } from "../../_auth/origin-claim.js";
 import { JAVA_IMPORTS } from "../../_imports/java.js";
 import { numericEncode } from "../../_numeric/target.js";
 import { javaLogEvent } from "../../_obs/render-java.js";
-import { registryAncestorsSql } from "../../_persistence/registry-walk.js";
 import { javaIntOutOfRange } from "../codec-spelling.js";
 import { jid } from "../java-ident.js";
 import { J, javaIdRef } from "../java-symbols.js";
@@ -235,10 +234,9 @@ export function renderAuthFiles(
   /** Fullstack mode: only guard routes under this prefix ("/api"), so
    *  the SPA bundle + client-side routes stay public. */
   guardPrefix?: string,
-  plan: OrgContextPlan = { gate: false, ancestors: false },
-  /** The registry this deployable hosts: the switch gate's admission and the
-   *  ancestors walk read it. */
-  registry?: { name: string; repoPkg: string; tableSql: string },
+  plan: OrgContextPlan = { gate: false },
+  /** The registry this deployable hosts: the switch gate's admission reads it. */
+  registry?: { name: string; repoPkg: string },
 ): Map<string, string> {
   const out = emissionSink("generator/java/emit/auth");
   const fields = sys.user?.fields ?? [];
@@ -272,33 +270,24 @@ export function renderAuthFiles(
   const tenancyClaim = sys.tenancy?.claimField;
   const tenancyField = tenancyClaim ? fields.find((f) => f.name === tenancyClaim) : undefined;
   const orgContext = !!tenancyField && plan.gate;
-  const ancestors = orgContext && plan.ancestors && !!registry;
-  const ancestorsType = registry ? `java.util.List<${javaIdRef(registry.name)}>` : "";
-  if (ancestors) imports.add(`${basePkg}.**`);
-  // The operating org (and its ancestor set) are record components set ONCE,
-  // by UserFilter's fail-closed `x-org-context` gate, via `inOrg(…)`.  Every
-  // other construction — a verifier's claims-only `new User(…)`, the system
-  // principal — operates in the home org with no ancestors.
-  const operatingComponents = orgContext
-    ? `, String operatingOrg${ancestors ? `, ${ancestorsType} operatingAncestors` : ""}`
-    : "";
-  const operatingDefaults = (homeOrg: string): string[] =>
-    orgContext ? [homeOrg, ...(ancestors ? ["java.util.List.of()"] : [])] : [];
+  // The operating org is a record component set ONCE, by UserFilter's
+  // fail-closed `x-org-context` gate, via `inOrg(…)`.  Every other
+  // construction — a verifier's claims-only `new User(…)`, the system
+  // principal — operates in the home org.
+  const operatingComponents = orgContext ? ", String operatingOrg" : "";
+  const operatingDefaults = (homeOrg: string): string[] => (orgContext ? [homeOrg] : []);
   const operatingOrgAccessor =
     tenancyField && orgContext
       ? [
           ``,
-          `    /** This principal operating in \`org\` (\`organizationContext.org\`)${
-            ancestors ? " with its ancestor set" : ""
-          } —`,
+          `    /** This principal operating in \`org\` (\`organizationContext.org\`) —`,
           `     *  UserFilter's fail-closed \`${ORG_CONTEXT_HEADER}\` gate is the one caller. */`,
-          `    public User inOrg(String org${ancestors ? `, ${ancestorsType} orgAncestors` : ""}) {`,
+          `    public User inOrg(String org) {`,
           `        return new User(${[
             ...fields.map((f) => `${f.name}()`),
             "isSystem()",
             "causedBy()",
             "org",
-            ...(ancestors ? ["orgAncestors"] : []),
           ].join(", ")});`,
           `    }`,
         ]
@@ -596,9 +585,7 @@ export function renderAuthFiles(
             `                }`,
             ...(registry ? [`                operatingOrg = requestedOrgContext;`] : []),
             `            }`,
-            ancestors
-              ? `            accessor.set(user.inOrg(operatingOrg, orgRegistry.ancestors(operatingOrg)));`
-              : `            accessor.set(user.inOrg(operatingOrg));`,
+            `            accessor.set(user.inOrg(operatingOrg));`,
           ]
         : []),
       `            chain.doFilter(request, response);`,
@@ -699,8 +686,7 @@ export function renderAuthFiles(
         ``,
         `/** The tenancy registry reads UserFilter's switch gate makes.  \`canRead\``,
         ` *  loads the requested row through the registry's read scope under the`,
-        ` *  ambient (home) principal; \`ancestors\` walks \`parent\` upward with`,
-        ` *  \`UNION\`, so a cycle terminates.  A value that is not a uuid names no row. */`,
+        ` *  ambient (home) principal.  A value that is not a uuid names no row. */`,
         `@Component`,
         `public class OrgRegistry {`,
         `    private final ${registry.name}Repository repository;`,
@@ -715,18 +701,6 @@ export function renderAuthFiles(
         `        UUID id = parse(org);`,
         `        return id != null && repository.findById(new ${idType}(id)).isPresent();`,
         `    }`,
-        ...(ancestors
-          ? [
-              ``,
-              `    /** \`organizationContext.ancestors\` for \`org\`: the org and every org above it. */`,
-              `    public List<${idType}> ancestors(String org) {`,
-              `        UUID id = parse(org);`,
-              `        if (id == null) return List.of();`,
-              `        return jdbc.queryForList(${JSON.stringify(registryAncestorsSql(registry.tableSql, "?"))}, UUID.class, id)`,
-              `            .stream().map(${idType}::new).toList();`,
-              `    }`,
-            ]
-          : []),
         ``,
         `    private static UUID parse(String org) {`,
         `        try {`,

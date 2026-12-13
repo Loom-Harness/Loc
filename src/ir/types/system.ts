@@ -232,9 +232,7 @@ export interface ThemeIR {
 export interface UserIR {
   fields: FieldIR[];
   /** The tenancy registry (`tenancy by … of <Registry>`), when the system
-   *  declares one: `organizationContext.ancestors` lowers to a principal member
-   *  typed `<Registry> id[]`, and the principal is the one shape every
-   *  expression context already carries. */
+   *  declares one. */
   registry?: string;
 }
 
