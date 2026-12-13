@@ -1,6 +1,6 @@
 {{#if hasTabs}}<Tabs defaultValue={{json defaultValue}}{{{testidAttr}}}>
 {{indent}}<TabsList>
-{{innerIndent}}{{#each tabs}}<TabsTrigger value={{json this.value}}>{{{this.label}}}</TabsTrigger>{{#unless @last}}
+{{innerIndent}}{{#each tabs}}<TabsTrigger value={{json this.value}}>{{#if this.dynamicLabel}}{{{this.dynamicLabel}}}{{else}}{{{this.label}}}{{/if}}</TabsTrigger>{{#unless @last}}
 {{../innerIndent}}{{/unless}}{{/each}}
 {{indent}}</TabsList>
 {{indent}}{{#each tabs}}<TabsContent value={{json this.value}}>
