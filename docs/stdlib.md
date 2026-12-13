@@ -206,7 +206,7 @@ language: an authored declaration with one of them is refused with
 - Built-in declarations: `ParseTarget`, `ParseFailure`, `TextParser` (the text parse service, seen by a
   context that parses text) and `ShareGranteeKind` (`enum { Org, Subtree, User }`,
   a share's grantee kind, seen by a context holding an aggregate `with shareable`).
-- Built-in aggregates: `DeadLetter`, `DeadLetters`, `DeadLetterResponse` (each aggregate, its
+- Built-in aggregates: `DeadLetter`, `DeadLetters`, `DeadLetterResponse`, `AuditEntry`, `AuditEntries`, `AuditEntryResponse`, `AuditKind` (each aggregate, its
   repository and its response record; see below).
 - Money: `Money`, `Currency` (see below).
 
@@ -259,6 +259,26 @@ Seen by a context that declares a durable channel (`retention: log` or `work`); 
 |---|---|
 | `retry()` | makes the row deliverable again with a fresh attempt budget; the relay then delivers it as its original origin |
 | `discard()` | drops the row; later rows it held back for its destination and key are delivered |
+
+### `AuditEntry`
+
+Seen by a context that names `AuditEntry` or `AuditEntries`; read through `AuditEntries`, answered as `AuditEntryResponse`.
+
+| Field | Type | |
+|---|---|---|
+| `kind` | `AuditKind` | what the line records: a change, a read or a disclosure |
+| `targetType` | `string` | the aggregate the line is about |
+| `targetId` | `string` | the row the line is about |
+| `action` | `string` | what happened to the row |
+| `commandId` | `string` | the command the line was written under |
+| `before` | `json?` | the row before the change; absent on a create and on a read |
+| `after` | `json?` | the row after the change; absent on a destroy and on a read |
+| `fields` | `json?` | the names of the fields the change touched, as a JSON list |
+| `actor` | `json?` | the principal as recorded at command time |
+| `operatingOrg` | `string?` | the org the actor operated in |
+| `at` | `datetime` | when the line was written |
+
+Its rows live in a table of the context's own (`audit_entries`), written once: every update and delete is refused (`Immutable`, 409).
 
 ## Layer 1 — the ambient prelude
 

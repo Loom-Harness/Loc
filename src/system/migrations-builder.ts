@@ -104,6 +104,7 @@ import {
   AUDIT_RECORDS_PK,
   AUDIT_RECORDS_TABLE,
 } from "../util/audit-records-table.js";
+import { builtinAggregate, runtimeTableStore } from "../util/builtin-aggregates.js";
 import { OUTBOX_PENDING_PREDICATE } from "../util/channels.js";
 import {
   legacyWorkflowStateTableName,
@@ -362,7 +363,7 @@ export function schemaFromModule(
     // on its EXPLICITLY-named entity's table (an aggregate root or a contained
     // part).  A spec whose entity isn't one of this aggregate's tables belongs
     // to a sibling aggregate — skipped here, applied on its own iteration.
-    applyManualIndexes(produced, manualIndexesOf(agg, ctxFor(agg)));
+    applyManualIndexes(produced, [...manualIndexesOf(agg, ctxFor(agg)), ...builtinIndexesOf(agg)]);
     tables.push(...produced);
   }
   // Persisted workflow-correlation state tables (workflow-and-applier.md A2-S2):
@@ -3943,7 +3944,8 @@ function collectAggregatePairs(module: EnrichedSubdomainIR): AggCtxPair[] {
   for (const ctx of ctxs) {
     const aggs = [...ctx.aggregates].sort((a, b) => a.name.localeCompare(b.name));
     // A built-in's rows live in a runtime table: it derives no table.
-    for (const agg of aggs) if (!agg.builtin) acc.push({ agg, ctx });
+    for (const agg of aggs)
+      if (!(agg.builtin && runtimeTableStore(agg.name))) acc.push({ agg, ctx });
   }
   return acc;
 }
@@ -3972,6 +3974,14 @@ function applyManualIndexes(tables: readonly TableShape[], specs: readonly Manua
     if (table.indexes.some((i) => i.name === name)) continue;
     table.indexes.push({ name, table: table.name, columns, unique: false });
   }
+}
+
+/** The indexes a built-in aggregate with a table of its own declares, as the
+ *  manual indexes of an authored one. */
+function builtinIndexesOf(agg: AggregateIR): ManualIndexIR[] {
+  const store = agg.builtin ? builtinAggregate(agg.name)?.store : undefined;
+  if (store?.kind !== "context") return [];
+  return store.indexes.map((columns) => ({ entity: agg.name, columns }));
 }
 
 /** Derived tenant read indexes (docs/tenancy.md): a `tenantOwned` aggregate's

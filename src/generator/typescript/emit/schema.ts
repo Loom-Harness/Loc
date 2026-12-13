@@ -37,7 +37,12 @@ import { isRefCollectionType } from "../../../ir/util/ref-collection.js";
 import type { ResolvedDataSource } from "../../../ir/util/resolve-datasource.js";
 import { effectiveSavingShape } from "../../../ir/util/resolve-datasource.js";
 import { type ValueCollectionIR, valueCollectionsFor } from "../../../ir/util/value-collections.js";
-import { type BuiltinField, builtinDescriptor } from "../../../util/builtin-aggregates.js";
+import {
+  type BuiltinField,
+  type BuiltinStore,
+  builtinDescriptor,
+  runtimeTableStore,
+} from "../../../util/builtin-aggregates.js";
 import { lines as joinLines } from "../../../util/code-builder.js";
 import { lowerFirst, plural, snake, workflowStateTableName } from "../../../util/naming.js";
 import { ROW_VERSION_COLUMN, ROW_VERSION_FIELD } from "../../../util/row-version.js";
@@ -168,10 +173,12 @@ export function renderSchema(
   for (const agg of ctx.aggregates) {
     // A built-in owns no table: its constant maps its fields onto the runtime
     // table its rows live in, and the scope helper picks its rows out.
-    if (agg.builtin) {
+    const runtimeStore = runtimeTableStore(agg.name);
+    if (agg.builtin && runtimeStore) {
       tables.push(
         emitBuiltinTable(
           agg,
+          runtimeStore,
           eventPayloadMasks(ctx),
           opts.systemTables,
           systemFactory(opts.systemTables, registerSchema),
@@ -454,7 +461,8 @@ export function renderSchema(
       "// Auto-generated.",
       ...(/\bsql`/.test(body) ? ['import { sql } from "drizzle-orm";'] : []),
       // A built-in's stored-event column redacts by the caller (`storedEventJson`).
-      ...(ctx.aggregates.some((a) => a.builtin) && eventPayloadMasks(ctx).length > 0
+      ...(ctx.aggregates.some((a) => a.builtin && runtimeTableStore(a.name)) &&
+      eventPayloadMasks(ctx).length > 0
         ? [
             `import { requireCurrentUser } from "${authModule("middleware")}";`,
             `import type { User } from "${authModule("user-types")}";`,
@@ -701,14 +709,15 @@ function workflowRunTable(tables: SystemTables, factory: string): string {
  *  table is the runtime's. */
 function emitBuiltinTable(
   agg: AggregateIR,
+  b: Extract<BuiltinStore, { kind: "outbox" }>,
   masks: readonly EventPayloadMask[],
   systemTables: SystemTables,
   factory: string,
 ): string {
-  const b = builtinDescriptor(agg.name);
+  const descriptor = builtinDescriptor(agg.name);
   const column = (kind: ColumnType["kind"], name: string, notNull: boolean): string =>
     `${drizzleRuntimeColumn({ kind } as ColumnType, name)}${notNull ? ".notNull()" : ""}`;
-  const kinds: Record<BuiltinField["type"], ColumnType["kind"]> = {
+  const kinds: Record<Exclude<BuiltinField["type"], "enum">, ColumnType["kind"]> = {
     string: "text",
     int: "int",
     datetime: "datetime",
@@ -722,10 +731,10 @@ function emitBuiltinTable(
     `export const ${lowerFirst(plural(agg.name))} = ${factory}("${systemTables.name[b.table]}", {`,
     `  id: ${drizzleIdColumn("id")}.primaryKey(),`,
     ...tenant,
-    ...b.fields.map((f) =>
+    ...descriptor.fields.map((f) =>
       f.hiddenKeys
         ? `  ${f.name}: ${storedEventJson(f.hiddenKeys, masks, f.column)}${f.optional ? "" : ".notNull()"},`
-        : `  ${f.name}: ${column(kinds[f.type], f.column, !f.optional)},`,
+        : `  ${f.name}: ${column(kinds[f.type as keyof typeof kinds], f.column, !f.optional)},`,
     ),
     `});`,
   ].join("\n");

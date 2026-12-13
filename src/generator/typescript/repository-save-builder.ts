@@ -25,7 +25,7 @@ import {
   type ValueCollectionIR,
   valueCollectionsFor,
 } from "../../ir/util/value-collections.js";
-import { builtinDescriptor } from "../../util/builtin-aggregates.js";
+import { builtinDescriptor, runtimeTableStore } from "../../util/builtin-aggregates.js";
 import { lines } from "../../util/code-builder.js";
 import { plural } from "../../util/naming.js";
 import { ROW_VERSION_FIELD } from "../../util/row-version.js";
@@ -326,7 +326,7 @@ export function saveMethod(
   emitTrace = false,
   foreign: readonly ForeignProbe[] = [],
 ): string {
-  if (agg.builtin) return builtinSaveMethod(agg, ctx);
+  if (agg.builtin && runtimeTableStore(agg.name)) return builtinSaveMethod(agg, ctx);
   // Inner body of the save transaction at 6-space indent.  Built into a
   // local array so the trace-on variant can wrap it with try/catch +
   // tx_* logs without duplicating the body.
