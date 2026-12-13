@@ -2191,9 +2191,36 @@ export function applyDestructivePolicy(
   // Backfills applied as an add-with-DEFAULT rather than an UPDATE — consumed
   // all the same, so the discarded-backfill gate below must count them.
   const consumedConstant = new Set<string>();
-  const woven = afterRename.flatMap((s): MigrationStep[] => {
+  const weaveStep = (s: MigrationStep): MigrationStep[] => {
     if (s.op === "addColumn") {
       const b = backfillFor(s.schema, s.table, s.column.name);
+      // A field's declared default is the column's permanent database default.
+      // A declared backfill still decides what the EXISTING rows hold, so the
+      // add is woven without the default and the default is laid down after.
+      if (b && s.column.addColumnDefault !== undefined && s.column.default !== undefined) {
+        const declared = s.column.default;
+        const { default: _kept, ...bareColumn } = s.column;
+        const woven = weaveStep({ ...s, column: bareColumn });
+        let restored = false;
+        const out = woven.map((o): MigrationStep => {
+          if (o.op === "alterColumnDefault" && o.name === s.column.name && o.to === undefined) {
+            restored = true;
+            return { ...o, to: declared };
+          }
+          return o;
+        });
+        if (!restored) {
+          out.push({
+            op: "alterColumnDefault",
+            table: s.table,
+            schema: s.schema,
+            name: s.column.name,
+            from: undefined,
+            to: declared,
+          });
+        }
+        return out;
+      }
       if (b?.constant && s.column.default === undefined) {
         // A constant backfill is laid down as the column's DEFAULT for the
         // width of this migration: `ADD COLUMN … DEFAULT <c> [NOT] NULL`, then
@@ -2320,7 +2347,8 @@ export function applyDestructivePolicy(
       return [s];
     }
     return [s];
-  });
+  };
+  const woven = afterRename.flatMap(weaveStep);
 
   // A declared backfill must never be silently discarded (F-018 §4).
   //
@@ -4864,7 +4892,7 @@ function mapField(f: FieldIR): MappedColumn {
       name: snake(f.name),
       type,
       nullable: f.optional,
-      ...(addColumnDefault !== undefined ? { addColumnDefault } : {}),
+      ...(addColumnDefault !== undefined ? { addColumnDefault, default: addColumnDefault } : {}),
       ...(enumOf !== undefined ? { enumOf } : {}),
     },
     fkRefTable,
