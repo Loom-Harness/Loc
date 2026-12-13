@@ -86,18 +86,6 @@ function wireProjectionEntity(
   varExpr: string,
   ctx: BoundedContextIR,
 ): string {
-  return `{ ${wireProjectionMembers(ent, varExpr, ctx).join(", ")} }`;
-}
-
-/** The `name: <wire value>` members of an entity's wire object, read off
- *  `varExpr` — what `toWire` and a union arm answering the entity itself both
- *  spread, so a provenanced carrier, a money string or a value-object
- *  projection is folded the same way on every path. */
-export function wireProjectionMembers(
-  ent: AggregateIR | EntityPartIR,
-  varExpr: string,
-  ctx: BoundedContextIR,
-): string[] {
   // The rows of the declared response record — the read contract the route's
   // response schema and every other backend's DTO render too.  Each row names
   // a readable member of `ent` (`loom.payload-response-field`), so projecting
@@ -147,7 +135,7 @@ export function wireProjectionMembers(
   // (M-T6.12) No trailing `<field>_provenance` key any more: the lineage rides
   // inside the provenanced field's own value as the `Provenanced<T>` carrier,
   // folded by `wireProjectionValue`'s carrier branch below.
-  return parts;
+  return `{ ${parts.join(", ")} }`;
 }
 
 /** A `Date` expression → the CANONICAL `datetime` wire string (RS-4 + RS-38,

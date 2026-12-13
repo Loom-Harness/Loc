@@ -40,14 +40,17 @@ import { serverInitSeed } from "../../../ir/util/server-init-seed.js";
 import { lines } from "../../../util/code-builder.js";
 import { lowerFirst } from "../../../util/naming.js";
 import { ROW_VERSION_FIELD } from "../../../util/row-version.js";
+import { escapeTargetFieldMember } from "../../../util/target-identifiers.js";
 import { isServerSourcedDefault } from "../../_frontend/server-default.js";
 import { HOOK_CONTRACT_NOTE } from "../../_hatch-note.js";
 import { domainFloorCode, domainFloorPointer } from "../../_i18n/domain-floor.js";
 import { floorRuleText } from "../../_i18n/rule-text.js";
 import { tsImportSlot } from "../../_imports/ts.js";
+import { provenancedEntries } from "../../_payload/provenanced-wire.js";
 import { DOMAIN_NAMES } from "../../_symbols/plan.js";
 import { constructionSeededFields } from "../../construction-default.js";
 import { authModule, barrel, contextFiles, NODE_MODULES, obsModule } from "../layout.js";
+import { tsProvSibling } from "../prov-names.js";
 import { renderTsExpr, renderTsType } from "../render-expr.js";
 import {
   declarationSubRegion,
@@ -56,7 +59,6 @@ import {
   statementExprMarks,
   statementSubRegions,
 } from "../render-stmt.js";
-import { wireProjectionMembers } from "../repository-wire-builder.js";
 import { refsTsSymbol, T, TT } from "../ts-symbols.js";
 import { tsRuleParams } from "../wire-policy-ts.js";
 
@@ -160,14 +162,7 @@ export function renderAggregate(
   const partsRendered = agg.parts.map((p) =>
     renderEntity(partShape(p, agg), ctx, emitProvenance, emitTrace),
   );
-  const rootRendered = renderEntity(
-    rootShape(agg),
-    ctx,
-    emitProvenance,
-    emitTrace,
-    opFragments,
-    agg,
-  );
+  const rootRendered = renderEntity(rootShape(agg), ctx, emitProvenance, emitTrace, opFragments);
   // When any aggregate op references `currentUser` we pull the User
   // type from the auth/ package so the operation's `currentUser:
   // User` parameter typechecks.  Files emitted under deployables
@@ -380,9 +375,6 @@ function renderEntity(
   emitProvenance = false,
   emitTrace = false,
   opFragments?: OpFragment[],
-  /** The aggregate when `e` is its root: a `return this` into its own union
-   *  arm projects the aggregate's wire members. */
-  wireSource?: AggregateIR,
 ): string {
   const assertName = invariantHelperName(e);
   const containsType = (c: ContainmentIR): string =>
@@ -748,8 +740,19 @@ function renderEntity(
             assertReturnType: retType,
           }
         : {}),
-      ...(selfArm?.shape === "record" && wireSource
-        ? { selfWireMembers: wireProjectionMembers(wireSource, "this", ctx) }
+      ...(selfArm?.shape === "record"
+        ? {
+            selfWireMembers: selfArm.fields.map((f) => {
+              const prop = `this.${escapeTargetFieldMember("ts", f.name)}`;
+              // The arm's type declares a provenanced field as its wire
+              // carrier around the domain value, as `toWire` folds it.
+              return f.type.kind === "genericInstance" && f.type.ctor === "provenanced"
+                ? `${f.name}: { ${provenancedEntries(prop, `${tsProvSibling(prop)} ?? null`)
+                    .map(([k, v]) => `${k}: ${v}`)
+                    .join(", ")} }`
+                : `${f.name}: ${prop}`;
+            }),
+          }
         : {}),
     });
     const body = chunks.join("\n");

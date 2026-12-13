@@ -31,7 +31,7 @@ describe("a bound union arm answered by an entry point", () => {
   it("node: the own arm reads the getters; a bound error keeps its fields", async () => {
     const all = await files("node");
     expect(ending(all, "sales/order.ts")).toContain(
-      'return { type: "Order", id: this.id as string, code: this.code, paid: this.paid, rowVersion: this.rowVersion };',
+      'return { type: "Order", id: this.id, code: this.code, paid: this.paid, rowVersion: this.rowVersion };',
     );
     // The fixture's routes `send` their records, so the arms render in the
     // context's dispatcher, which every such route calls.
