@@ -168,6 +168,7 @@ import {
 import { durableEventTypes } from "../../../ir/util/channels.js";
 import { commandBodyOptional } from "../../../ir/util/command-body.js";
 import {
+  answersPerArm,
   type EntryResult,
   type EntryResultLeaf,
   entryErrorTags,
@@ -2048,6 +2049,15 @@ export function entryResultLines(
   const assign = (leaf: EntryResultLeaf, pad: string) =>
     `${pad}${target} = ${taggedEntryValue(leaf, render(leaf.value), repoVarByAgg, selfRow)};`;
   const m = er.match;
+  if (answersPerArm(er)) {
+    // A predicate `match`: the first true condition answers its own variant.
+    return er.leaves.flatMap((leaf, i) => {
+      const head = leaf.cond
+        ? `${ind}${i === 0 ? "" : "} else "}if (${render(leaf.cond)}) {`
+        : `${ind}} else {`;
+      return [head, assign(leaf, `${ind}  `), ...(i === er.leaves.length - 1 ? [`${ind}}`] : [])];
+    });
+  }
   if (!m?.subject) return er.leaves.map((l) => assign(l, ind));
   const subject = render(m.subject);
   const out: string[] = [];

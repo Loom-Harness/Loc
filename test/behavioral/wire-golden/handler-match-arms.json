@@ -1,0 +1,72 @@
+{
+  "case": "handler-match-arms",
+  "oracle": "node",
+  "entries": [
+    {
+      "seq": 0,
+      "method": "POST",
+      "path": "/api/check/A",
+      "status": 200,
+      "body": {
+        "type": "int",
+        "value": 2
+      }
+    },
+    {
+      "seq": 1,
+      "method": "POST",
+      "path": "/api/check/A",
+      "status": 409,
+      "body": {
+        "code": "Stock.OutOfStock.message",
+        "detail": "Out Of Stock",
+        "instance": "/api/check/A",
+        "params": {
+          "code": "A"
+        },
+        "status": 409,
+        "title": "Out Of Stock",
+        "type": "/errors/out-of-stock"
+      }
+    },
+    {
+      "seq": 2,
+      "method": "GET",
+      "path": "/api/probe/A/{id}",
+      "status": 200,
+      "body": {
+        "code": "A",
+        "left": 3,
+        "type": "Reserved"
+      }
+    },
+    {
+      "seq": 3,
+      "method": "GET",
+      "path": "/api/probe/A/{id}",
+      "status": 200,
+      "body": {
+        "code": "A",
+        "left": 1,
+        "type": "Reserved"
+      }
+    },
+    {
+      "seq": 4,
+      "method": "GET",
+      "path": "/api/probe/A/{id}",
+      "status": 409,
+      "body": {
+        "code": "Stock.OutOfStock.message",
+        "detail": "Out Of Stock",
+        "instance": "/api/probe/A/{id}",
+        "params": {
+          "code": "A"
+        },
+        "status": 409,
+        "title": "Out Of Stock",
+        "type": "/errors/out-of-stock"
+      }
+    }
+  ]
+}

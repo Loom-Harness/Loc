@@ -43,6 +43,10 @@ export interface EntryResultLeaf {
   subjectArm?: Extract<ExprIR, { kind: "match" }>["variantArms"][number];
   /** True for the value of the `match`'s `else`. */
   otherwise?: boolean;
+  /** The condition of the predicate-form arm (`match { cond => value, … }`)
+   *  the value is answered in — absent for its `else` arm, for the variant
+   *  form and for a tail `return`. */
+  cond?: ExprIR;
 }
 
 export interface EntryResult {
@@ -131,7 +135,34 @@ export function entryResult(owner: EntryOwner): EntryResult | undefined {
     }
     return { arms, match: value, leaves };
   }
+  // A predicate-form `match { cond => value, …, else => value }`: each arm
+  // answers its own variant, the first true condition wins.
+  if (
+    value.kind === "match" &&
+    !value.subject &&
+    value.arms.length > 0 &&
+    value.otherwise &&
+    tags.length === value.arms.length + 1
+  ) {
+    const leaves: EntryResultLeaf[] = value.arms.map((a, i) => ({
+      value: a.value,
+      arm: armOf(tags[i]),
+      cond: a.cond,
+    }));
+    leaves.push({
+      value: value.otherwise,
+      arm: armOf(tags[value.arms.length]),
+      otherwise: true,
+    });
+    return { arms, leaves };
+  }
   return { arms, leaves: [{ value, arm: armOf(tags[0]) }] };
+}
+
+/** True when the answered value is a predicate-form `match` whose arms each
+ *  answer their own variant (`EntryResultLeaf.cond`). */
+export function answersPerArm(r: EntryResult): boolean {
+  return r.leaves.some((l) => l.cond !== undefined);
 }
 
 /** The tags of the declared `error` variants. */
