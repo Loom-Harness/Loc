@@ -6,6 +6,7 @@
 import { diagMessage } from "../../../diagnostics/messages.js";
 import { nearestName } from "../../../util/edit-distance.js";
 import { verbsForKind } from "../../../util/resource-verbs.js";
+import { isMoneyType } from "../../plan/money-ops.js";
 import type {
   AggregateIR,
   BoundedContextIR,
@@ -16,7 +17,6 @@ import type {
   SystemIR,
   TypeIR,
 } from "../../types/loom-ir.js";
-import { isMoneyType } from "../../plan/money-ops.js";
 import { TENANT_OWNED_CAPABILITY } from "../../util/tenant-stance.js";
 import { walkExprDeep } from "../../util/walk.js";
 import type { LoomDiagnostic } from "./diagnostic.js";

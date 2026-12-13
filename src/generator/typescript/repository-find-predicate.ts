@@ -12,9 +12,9 @@
 // Pure leaf — the find method builders depend on these, never the reverse.
 
 import { type ReadOrderTerm, readOrderFor } from "../../ir/enrich/read-scope.js";
-import { isMoneyType } from "../../ir/plan/money-ops.js";
 import { streamTenancyFor } from "../../ir/enrich/stream-tenancy.js";
 import { clientSortTieBreak } from "../../ir/plan/index.js";
+import { isMoneyType } from "../../ir/plan/money-ops.js";
 import {
   hasIgnoring,
   type ReadBypass,
