@@ -90,8 +90,11 @@ const PINNED: Record<string, number> = {
   // first, then the target — Ecto's own migrations in the elixir file).  The
   // childless-TPH
   // gate delegates to `runChildlessTphEvolutionGate`, which `expect`s each
-  // generation's `kind` column set against a fresh create's.
-  "test/e2e/migration-evolution.test.ts": 12,
+  // generation's `kind` column set against a fresh create's.  The shared-database
+  // gate delegates to `runSharedDatabaseGate`, which `expect`s each system
+  // table's schema, the ledger rows per chain, and the rows served after a
+  // second boot.
+  "test/e2e/migration-evolution.test.ts": 13,
   // dotnet: the EF evolution gate and its unique-index gate, then the Dapper
   // leg's evolution gate — each delegates to a harness function that
   // `expect`s the rows and the history.

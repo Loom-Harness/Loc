@@ -68,7 +68,7 @@ describe("chainHistories", () => {
       gen("context", "Sales", "20260101000010"),
     ]);
     expect(histories.map((h) => [h.kind, h.name, h.schema])).toEqual([
-      ["deployable", "api", "public"],
+      ["deployable", "api", "api"],
       ["context", "Sales", "shop"],
       ["context", "Billing", "billing"],
       ["context", "Plain", "plain"],

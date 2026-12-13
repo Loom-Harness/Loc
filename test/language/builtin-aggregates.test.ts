@@ -66,7 +66,7 @@ describe("built-in aggregates", () => {
   it("node serves it over the outbox, with no table of its own", async () => {
     const files = await generateSystemFiles(system());
     const schema = nodeFile(files, "d/db/schema.ts") ?? "";
-    expect(schema).toMatch(/export const deadLetters = pgTable\("_outbox"/);
+    expect(schema).toMatch(/export const deadLetters = \w+Schema\.table\("__outbox"/);
     const sql = [...files]
       .filter(([p]) => p.endsWith(".sql"))
       .map(([, t]) => t)
@@ -110,7 +110,9 @@ describe("built-in aggregates", () => {
     expect(elixir.map(([p]) => p)).toEqual([]);
     expect(files.get("contracts/e.openapi.json") ?? "").not.toMatch(/dead_letters/);
     expect(files.get("contracts/d.openapi.json") ?? "").toMatch(/dead_letters/);
-    expect(nodeFile(files, "d/db/schema.ts") ?? "").toMatch(/deadLetters = pgTable\("_outbox"/);
+    expect(nodeFile(files, "d/db/schema.ts") ?? "").toMatch(
+      /deadLetters = \w+Schema\.table\("__outbox"/,
+    );
   });
 
   it("refuses a write from Loom code (loom.builtin-readonly)", async () => {

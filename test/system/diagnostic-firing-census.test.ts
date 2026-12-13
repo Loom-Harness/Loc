@@ -5539,6 +5539,15 @@ system Unconstructible {
       }
     }
     repository Orders for Order`),
+  // A `return match` in a union-returning operation with a case no arm answers.
+  "loom.union-return-match-nonexhaustive": repoOnly(`    error Rejected { reason: string }
+    aggregate Order with crudish {
+      code: string
+      operation decide(kind: string): Order or Rejected {
+        return match { kind == "x" => Rejected { reason: code } }
+      }
+    }
+    repository Orders for Order`),
   // A `unique (…)` on an abstract TPC base lands on each concrete TABLE, so it
   // cannot stop the same value existing once per sibling subtype.
   "loom.unique-tpc-not-hierarchy-wide": `
