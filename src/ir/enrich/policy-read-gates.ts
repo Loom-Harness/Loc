@@ -218,7 +218,7 @@ export function applyHandlerInstanceReadGates<H extends QueryHandlerIR | Command
     handlers,
     new Map(workflows.filter((w) => w.instanceReadGate).map((w) => [w.name, w.instanceReadGate!])),
     (n) => (n.kind === "instance-let" ? n.workflowName : undefined),
-    (wf) => `workflow ${wf} requires`,
+    (wf) => `workflow ${wf} instances`,
   );
 }
 
@@ -233,7 +233,7 @@ export function applyHandlerProjectionReadGates<H extends QueryHandlerIR | Comma
     handlers,
     new Map(projections.filter((p) => p.query?.requires).map((p) => [p.name, p.query!.requires!])),
     (n) => (n.kind === "projection-let" ? n.projectionName : undefined),
-    (p) => `projection ${p} requires`,
+    (p) => `projection ${p}`,
   );
 }
 
