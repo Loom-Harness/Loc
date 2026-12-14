@@ -158,6 +158,9 @@ function renderTestResetRoute(
     "      if (given.length !== expected.length || !timingSafeEqual(given, expected)) {",
     '        return c.json({ status: "forbidden", detail: "missing or wrong reset token" }, 403);',
     "      }",
+    // The truncate and the re-seed are DDL-adjacent work the runtime role does
+    // not hold privileges for; under drizzle they run as the migrator.
+    ...(usingMikro ? [] : [`      const targets = await ${T.asMigrator}(db, async (db) => {`]),
     ...discover,
     "      const targets = found.map(",
     '        (t) => `"${t.schemaname}"."${t.tablename}"`,',
@@ -178,6 +181,7 @@ function renderTestResetRoute(
           `      await ${T.runSeeds}(db);`,
         ]
       : []),
+    ...(usingMikro ? [] : ["      return targets;", "      });"]),
     '      return c.json({ status: "reset", tables: targets.length });',
     "    });",
     "  }",
