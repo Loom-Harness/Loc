@@ -39,6 +39,8 @@ export type RefKind =
   | "match-binding" // the narrowed variant binding of a variant-`match` arm (variant-match.md)
   | "row" // the quantified row of an `exists <Agg> as <row> where …` (typed `entity{<Agg>}`)
   | "persisted" // `persisted` in a save-time precondition: the row as stored (typed `entity{<Agg>}`)
+  | "command" // `command` in an `observe` body: the invocation the write runs in (`src/util/observe-ambient.ts`)
+  | "principal-copy" // `currentUser.copy` in an `observe` body: the copy of the caller, json or null
   | "unknown";
 
 export type CallKind =
