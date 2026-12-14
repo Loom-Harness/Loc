@@ -634,8 +634,11 @@ export function validateFrozenTargets(
   if (constructs.length === 0) return;
   const ctxByName = new Map<string, BoundedContextIR>();
   for (const sd of sys.subdomains) for (const c of sd.contexts) ctxByName.set(c.name, c);
+  const backends = new Set(backendPlatformNames());
   for (const d of sys.deployables) {
-    const backendFrozen = factsFor(d.platform)?.frozen === true;
+    // A frontend inherits its target backend's `moduleNames` but renders no
+    // handler body: its backend half is judged on the host that serves it.
+    const backendFrozen = backends.has(d.platform) && factsFor(d.platform)?.frozen === true;
     const uis = mountedUis(sys, d);
     for (const construct of constructs) {
       const row = rows[construct];
