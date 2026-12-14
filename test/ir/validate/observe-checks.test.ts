@@ -210,3 +210,42 @@ describe("observe checks", () => {
     expect(await codes()).not.toContain("loom.target-frozen-unsupported");
   });
 });
+
+describe("observe: command and currentUser.copy", () => {
+  const OBSERVE = `observe onUpdate when command.isPublic {
+          let who = currentUser.copy
+          Ledger.create(note: command.name, qty: 1)
+        }`;
+
+  it("binds command and the caller copy in an observer body", async () => {
+    const { agg, parsed } = await order(OBSERVE);
+    expect(parsed.diagnostics.filter((d) => d.severity === 1)).toEqual([]);
+    const o = agg.observers![0]!;
+    expect(o.guard).toMatchObject({
+      kind: "member",
+      member: "isPublic",
+      receiver: { kind: "ref", refKind: "command" },
+      memberType: { kind: "primitive", name: "bool" },
+    });
+    expect(o.body[0]).toMatchObject({
+      kind: "let",
+      expr: { kind: "ref", refKind: "principal-copy" },
+      type: { kind: "optional", inner: { kind: "primitive", name: "json" } },
+    });
+    const [{ append }] = observerAppends(agg, "update");
+    expect(JSON.stringify(append)).toContain('"refKind":"command"');
+    expect(await observeMessages(OBSERVE)).toEqual([]);
+  });
+
+  it("refuses command and currentUser.copy outside an observer body", async () => {
+    const parsed = await parseString(
+      model({}).replace(
+        "operation bump() { qty := qty + 1 }",
+        "operation bump() { precondition command.isPublic  let who = currentUser.copy  qty := qty + 1 }",
+      ),
+    );
+    const messages = parsed.diagnostics.filter((d) => d.severity === 1).map((d) => d.message);
+    expect(messages.some((m) => m.includes("Unknown name 'command'"))).toBe(true);
+    expect(messages.some((m) => m.includes("currentUser.copy"))).toBe(true);
+  });
+});

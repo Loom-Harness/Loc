@@ -1,0 +1,132 @@
+// An `observe` body reads the invocation its write runs in: `command.name` is
+// the entry invoked, `command.id` one uuid per invocation (shared by every row
+// it writes), `command.isPublic` true for every entry with a caller, and
+// `currentUser.copy` the copy of the caller.
+//
+//   - the lifecycle routes name their command `create`, the operation its own
+//     name and the destroy `destroy`;
+//   - a handler that writes two rows names both after itself and shares one
+//     id between them; a second call has a fresh id;
+//   - a workflow started through its route names its command after itself;
+//   - a reactor runs as its own command, `<Workflow>.<Event>`, with an id
+//     apart from the command whose event it reacts to;
+//   - the actor is the caller who sent the request.
+system ObserveCommandSys {
+  user { id: string  role: string }
+  subdomain Shop {
+    context Orders {
+      aggregate Trail with appendOnly {
+        title: string
+        action: string
+        cmd: string
+        isPublic: bool
+        actor: json?
+        create(title: string, action: string, cmd: string, isPublic: bool, actor: json?) { }
+      }
+      repository Trails for Trail { }
+
+      event Bumped { order: Order id }
+
+      aggregate Order with crudish {
+        title: string
+        qty: int
+        operation bump() {
+          qty := qty + 1
+          emit Bumped { order: id }
+        }
+        observe onCreate, onUpdate, onDelete {
+          Trail.create(title: title, action: command.name, cmd: command.id,
+            isPublic: command.isPublic, actor: currentUser.copy)
+        }
+      }
+      repository Orders for Order { }
+
+      workflow Restock {
+        create(title: string) {
+          let o = Order.create(title: title, qty: 9)
+        }
+      }
+
+      workflow Echo {
+        on(e: Bumped) {
+          let o = Order.create(title: "echo", qty: 0)
+        }
+      }
+
+      commandHandler OpenPair(title: string): Order id {
+        let a = Order.create(title: title, qty: 1)
+        let b = Order.create(title: title, qty: 2)
+        return b.id
+      }
+    }
+  }
+  api ShopApi from Shop {
+    route POST "/pairs" -> Orders.OpenPair
+  }
+  storage pg { type: postgres }
+  resource ordersState { for: Orders, kind: state, use: pg }
+  deployable d {
+    platform: __PLATFORM__
+    contexts: [Orders]
+    dataSources: [ordersState]
+    serves: ShopApi
+    port: 4000
+    auth: required
+  }
+
+  test e2e "an observer reads the command its write runs in and the caller's copy" against d {
+    as { id: "ann", role: "clerk" }
+    let o = api.orders.create({ title: "first", qty: 1 })
+    let created = api.trails.all().items.first()
+    expect(created.action).toBe("create")
+    expect(created.isPublic).toBe(true)
+    // The actor is the copy of the caller (its body is pinned by the golden).
+    expect(created.actor).not.toBeNull()
+
+    as { id: "bob", role: "clerk" }
+    api.orders.update(o, { title: "renamed", qty: 3 })
+    let updated = api.trails.all({ sort: "title", dir: "desc" }).items.first()
+    expect(updated.title).toBe("renamed")
+    expect(updated.action).toBe("update")
+    expect(updated.actor).not.toBeNull()
+
+    // One handler call writes two rows: both carry its name and one id.
+    api.orders.openPair("pair")
+    let rows = api.trails.all().items
+    let pair = rows.where(t => t.title == "pair")
+    expect(pair.count).toBe(2)
+    expect(pair.first().action).toBe("OpenPair")
+    expect(pair.map(t => t.cmd).distinct.count).toBe(1)
+    // Every other command has an id of its own.
+    expect(rows.map(t => t.cmd).distinct.count).toBe(3)
+    expect(api.trails.all().total).toBe(4)
+
+    // A workflow started through its route.
+    api.restock.run({ title: "restocked" })
+    let restocked = api.trails.all().items.where(t => t.title == "restocked")
+    expect(restocked.first().action).toBe("Restock")
+
+    // The operation's event starts a reactor: its write is a command of its own.
+    api.orders.bump(o)
+    let bumped = api.trails.all().items
+    expect(bumped.where(t => t.action == "bump").count).toBe(1)
+    let echo = bumped.where(t => t.title == "echo")
+    expect(echo.count).toBe(1)
+    expect(echo.first().action).toBe("Echo.Bumped")
+    expect(echo.first().cmd).not.toBe(bumped.where(t => t.action == "bump").first().cmd)
+
+    api.orders.destroy(o)
+    let all = api.trails.all().items
+    expect(all.count).toBe(8)
+    expect(all.where(t => t.action == "destroy").count).toBe(1)
+    expect(all.map(t => t.cmd).distinct.count).toBe(7)
+    expect(all.all(t => t.isPublic)).toBe(true)
+    expect(api.orders.getById(o)).toThrow(404)
+    expect(api.orders.all().total).toBe(4)
+
+    // A trail row of its own, written through its create: no observer runs.
+    let own = api.trails.create({ title: "own", action: "manual", cmd: "none", isPublic: false })
+    expect(api.trails.getById(own).action).toBe("manual")
+    expect(api.trails.all().total).toBe(9)
+  }
+}

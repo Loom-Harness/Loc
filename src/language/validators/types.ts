@@ -7,6 +7,7 @@ import { diagMessage } from "../../diagnostics/messages.js";
 import { parseFormatPattern, TIME_FIELDS } from "../../util/format-pattern.js";
 import { intrinsicMatcherSig, isIntrinsicMatcher } from "../../util/intrinsic-matchers.js";
 import { intrinsicFor, intrinsicMinArity, intrinsicsForReceiver } from "../../util/intrinsics.js";
+import { PRINCIPAL_COPY_MEMBER } from "../../util/observe-ambient.js";
 import { parseMethod } from "../../util/parse-methods.js";
 import { ORG_CONTEXT_ACCESSOR, ORG_CONTEXT_ORG } from "../../util/principal.js";
 import {
@@ -47,6 +48,7 @@ import {
   isLetStmt,
   isMemberSuffix,
   isNameRef,
+  isObserveDecl,
   isOperation,
   isPolicyDecl,
   isPostfixChain,
@@ -314,9 +316,13 @@ export function checkUnknownMemberAccess(model: Model, accept: ValidationAccepto
         // hand-written access always has a CST node, and where a macro CLONES
         // a user expression the original still carries its own CST and is
         // reported exactly once.
-        const claims = ms.$cstNode
-          ? absentUserClaim(recvType, ms.member, typingFor(chain).index.hasTenantMembership())
-          : undefined;
+        // `currentUser.copy` is the copy of the caller in an `observe` body.
+        const observerCopy =
+          ms.member === PRINCIPAL_COPY_MEMBER && !!AstUtils.getContainerOfType(ms, isObserveDecl);
+        const claims =
+          ms.$cstNode && !observerCopy
+            ? absentUserClaim(recvType, ms.member, typingFor(chain).index.hasTenantMembership())
+            : undefined;
         if (claims) {
           const declared =
             recvType.kind === "record" &&

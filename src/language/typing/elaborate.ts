@@ -30,6 +30,11 @@ import {
   moneyOp,
 } from "../../util/money-algebra.js";
 import {
+  COMMAND_MEMBERS,
+  COMMAND_NAME,
+  PRINCIPAL_COPY_MEMBER,
+} from "../../util/observe-ambient.js";
+import {
   camelId,
   opCreate,
   opDestroy,
@@ -223,6 +228,8 @@ export type BindingKind =
   | "row"
   /** `persisted` in a save-time precondition: the row as stored. */
   | "persisted"
+  /** `command` in an `observe` body: the invocation the write runs in. */
+  | "command"
   | "event-param"
   | "state"
   | "derived"
@@ -280,6 +287,15 @@ export class Scope {
 }
 
 const ROOT_FRAME: Frame = { ui: false, e2e: false };
+
+/** `command` in an `observe` body (`src/util/observe-ambient.ts`). */
+const COMMAND_TY: Ty = Ty.record({
+  of: "fields",
+  name: "Command",
+  fields: Object.fromEntries(
+    Object.entries(COMMAND_MEMBERS).map(([k, t]) => [k, Ty.prim(t)]),
+  ) as Record<string, Ty>,
+});
 
 /** The two generated `test e2e` clients: the HTTP client and the Playwright
  *  page objects. */
@@ -576,11 +592,13 @@ export class Elaborator {
     // `persisted` is the host aggregate's row as stored.  A context-level one
     // has no owner on its first visit; each per-host re-visit binds it.
     // An `observe` body reads the row before the write as `persisted` too.
+    // It also reads `command`, the invocation the write runs in.
     if (isSavePrecondition(node) || isObserveDecl(node)) {
       const owner = scope.frame.owner;
       if (!owner || !isAggregate(owner)) return scope;
       const s = scope.child();
       s.bind(PERSISTED_NAME, Ty.record({ of: "aggregate", ref: owner }), node, "persisted");
+      if (isObserveDecl(node)) s.bind(COMMAND_NAME, COMMAND_TY, node, "command");
       return s;
     }
     // A policy row rule (`allow on X as x where …`): `x` is the filtered row of
@@ -2238,6 +2256,9 @@ export class Elaborator {
         }
         // `currentUser.isSystem` — the built-in system-principal flag (ruling D1).
         if (name === PRINCIPAL_IS_SYSTEM) return Ty.prim("bool");
+        // `currentUser.copy` in an `observe` body: the copy of the caller.
+        if (name === PRINCIPAL_COPY_MEMBER && AstUtils.getContainerOfType(ms, isObserveDecl))
+          return Ty.opt(Ty.prim("json"));
         // The membership role is a string whether or not `user { }` declares it.
         if (name === PRINCIPAL_ROLE && this.index.hasTenantMembership()) return Ty.prim("string");
         const f = shape.ref?.fields.find((x) => x.name === name);

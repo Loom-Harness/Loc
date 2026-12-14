@@ -43,7 +43,7 @@ import { ref as importRef } from "../_imports/symbol.js";
 import { tsNamed } from "../_imports/ts.js";
 import { type LiveTypeTarget, renderTypeWith } from "../_type/target.js";
 import { renderChangesCall } from "./emit/snapshot.js";
-import { repositoryModule } from "./layout.js";
+import { obsModule, repositoryModule } from "./layout.js";
 import { T, TT } from "./ts-symbols.js";
 
 // ---------------------------------------------------------------------------
@@ -335,6 +335,12 @@ function renderRef(e: RefExpr, ctx: TsRenderContext): string {
       return workflowFnCamel(e.wfScope!, e.name);
     case "enum-value":
       return `${e.enumName}.${e.name}`;
+    // `command` and `currentUser.copy` in an observer: read off the ambient
+    // command frame and request context (`platform/obs/command.ts`).
+    case "command":
+      return `${importRef(tsNamed(obsModule("command"), "currentCommand"))}()`;
+    case "principal-copy":
+      return `${importRef(tsNamed(obsModule("command"), "currentPrincipalCopy"))}()`;
     case "current-user":
       // Magic identifier for the system's user-claim shape — matches
       // the parameter / local that each per-request emitter

@@ -68,6 +68,10 @@ export const USER_SHAPE_NAME = "__User__";
 // Env
 // ---------------------------------------------------------------------------
 
+/** The type of `command` in an `observe` body: a shape the generated
+ *  runtime defines (`src/util/observe-ambient.ts`). */
+export const COMMAND_TYPE: TypeIR = { kind: "entity", name: "Command", declKind: "synthetic" };
+
 export interface Env {
   /** The enclosing bounded context.  Undefined for `test e2e` blocks
    * that live at the system level, outside any context. */
@@ -99,7 +103,7 @@ export interface Env {
   locals: Map<
     string,
     {
-      kind: "param" | "let" | "lambda" | "match-binding" | "row" | "persisted";
+      kind: "param" | "let" | "lambda" | "match-binding" | "row" | "persisted" | "command";
       type: TypeIR;
       /** True when this local holds a repository union-find result — an
        *  absence-shaped runtime value (bare aggregate-or-absent, never the
@@ -247,7 +251,7 @@ export interface ResultGuard {
 export function withLocal(
   env: Env,
   name: string,
-  kind: "param" | "let" | "lambda" | "match-binding" | "row" | "persisted",
+  kind: "param" | "let" | "lambda" | "match-binding" | "row" | "persisted" | "command",
   type: TypeIR,
   opts?: { absenceUnion?: boolean; resultGuard?: ResultGuard },
 ): Env {
@@ -311,6 +315,7 @@ export interface ScopeCandidate {
     | "match-binding"
     | "row"
     | "persisted"
+    | "command"
     | "property"
     | "derived"
     | "helper-fn"

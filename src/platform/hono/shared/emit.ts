@@ -4,6 +4,7 @@ import {
   renderByIdCacheModule,
 } from "../../../generator/typescript/emit/by-id-cache.js";
 import { historyTargets } from "../../../generator/typescript/emit/history-tables.js";
+import { renderCommandModule } from "../../../generator/typescript/emit/observe.js";
 import type { ForeignProbe } from "../../../generator/typescript/ref-admission.js";
 import { auditSensitiveFields } from "../../../ir/plan/audit-snapshot.js";
 import { cachePlanFor } from "../../../ir/plan/cache.js";
@@ -23,6 +24,7 @@ import {
   raisesDurableEvents,
   routedPolymorphicRead,
 } from "../../../ir/plan/index.js";
+import { observersRead } from "../../../ir/plan/observers.js";
 import { principalCopy, systemPrincipalIdValue } from "../../../ir/plan/principal-copy.js";
 import { foreignReferences } from "../../../ir/plan/ref-scope.js";
 import {
@@ -134,6 +136,7 @@ import {
   NODE_FILES,
   NODE_MODULES,
   nodeModuleResolver,
+  obsFile,
   obsModule,
   resourceFile,
   resourceModule,
@@ -2077,6 +2080,18 @@ export function generateTypeScriptForContexts(
         renderHistoryActorsModule(system.sys, actorHosts, usingMikro),
       );
     }
+  }
+  // The command frame and caller copy an observer reads (`command`,
+  // `currentUser.copy`).
+  if (
+    contexts.some((c) =>
+      c.aggregates.some((a) => observersRead(a, "command") || observersRead(a, "principal-copy")),
+    )
+  ) {
+    out.set(
+      obsFile("command"),
+      renderCommandModule(authRequired && principalCopy(system.sys) !== undefined),
+    );
   }
   // The audit row's `actor` projection — one copy for every audit write site
   // (routes and workflow bodies alike).

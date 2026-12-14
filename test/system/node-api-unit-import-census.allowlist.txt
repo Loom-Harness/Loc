@@ -571,6 +571,13 @@ observe-append.ddd d/shop-api/ledger.routes.ts aggregate orders/ledger
 observe-append.ddd d/shop-api/ledger.routes.ts repository orders/ledger.repository
 observe-append.ddd d/shop-api/order.routes.ts aggregate orders/order
 observe-append.ddd d/shop-api/order.routes.ts repository orders/order.repository
+observe-command.ddd d/shop-api/order.routes.ts aggregate orders/order
+observe-command.ddd d/shop-api/order.routes.ts repository orders/order.repository
+observe-command.ddd d/shop-api/routes.ts aggregate orders/order
+observe-command.ddd d/shop-api/routes.ts host-schema host/schema
+observe-command.ddd d/shop-api/routes.ts repository orders/order.repository
+observe-command.ddd d/shop-api/trail.routes.ts aggregate orders/trail
+observe-command.ddd d/shop-api/trail.routes.ts repository orders/trail.repository
 observe-write.ddd d/shop-api/deadLetter.routes.ts aggregate orders/deadLetter
 observe-write.ddd d/shop-api/deadLetter.routes.ts repository orders/deadLetter.repository
 observe-write.ddd d/shop-api/order.routes.ts aggregate orders/order
