@@ -2757,7 +2757,7 @@ export default defineConfig({
  *  migration whose SQL fails logs `migration_failed` — carrying every link of
  *  that chain with the driver's Postgres `code`/`detail`/`constraint` — and
  *  aborts boot at once. */
-function renderHonoBootMigrate(tables: SystemTables): string {
+function renderHonoBootMigrate(tables: SystemTables, usingMikro: boolean): string {
   const { maxAttempts, baseDelayMs, maxDelayMs } = BOOT_DB_RETRY;
   return lines(
     "",
@@ -2812,7 +2812,9 @@ function renderHonoBootMigrate(tables: SystemTables): string {
     renderHonoBaseLogCall("migrationsStarting"),
     `for (let attempt = 1, maxAttempts = ${maxAttempts}; ; attempt++) {`,
     "  try {",
-    `    await ${T.migrate}(db, { migrationsFolder: "./${NODE_FILES.migrations}" });`,
+    usingMikro
+      ? `    await ${T.migrate}(db, { migrationsFolder: "./${NODE_FILES.migrations}" });`
+      : `    await ${T.asMigrator}(db, (owner) => ${T.migrate}(owner, { migrationsFolder: "./${NODE_FILES.migrations}" }));`,
     `    ${renderHonoBaseLogCall("migrationsComplete")}`,
     "    break;",
     "  } catch (err) {",
@@ -2941,7 +2943,7 @@ function renderProjectBootTs(cfg: ProjectEntryConfig): string {
     projectionTeeEmitted,
   } = cfg;
   const seedCall = runSeedsAtBoot
-    ? `\n// Apply first-boot seed data after migrations (database-seeding.md).\n// Ship-once per dataset via the ${cfg.systemTables.name.seed} marker; idempotent across boots.\nawait ${T.runSeeds}(db);\n`
+    ? `\n// Apply first-boot seed data after migrations (database-seeding.md).\n// Ship-once per dataset via the ${cfg.systemTables.name.seed} marker; idempotent across boots.\nawait ${usingMikro ? `${T.runSeeds}(db)` : `${T.asMigrator}(db, ${T.runSeeds})`};\n`
     : "";
   // Boot asserts a verifier is registered (below) when auth is required.
   // With an `auth { oidc }` block (D-AUTH-OIDC) we register the generated
@@ -3287,7 +3289,7 @@ function renderProjectIndexTs(cfg: ProjectEntryConfig): string {
   // `db/migrate.ts` — Drizzle's migrator plus the non-transactional files a
   // `CREATE INDEX CONCURRENTLY` needs (`emitTypescriptMigrations`).
   const migImport = `${tsImportSlot(NODE_MODULES.migrate)}\n`;
-  const migCall = runMigrationsAtBoot ? renderHonoBootMigrate(cfg.systemTables) : "";
+  const migCall = runMigrationsAtBoot ? renderHonoBootMigrate(cfg.systemTables, usingMikro) : "";
   // Persistence wiring (D-REALIZATION-AXES `persistence:`) — drizzle (pg pool +
   // boot-time migrate) vs mikroorm (MikroORM.init + the same boot-time migrate).
   const importHeader = usingMikro

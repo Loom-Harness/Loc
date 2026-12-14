@@ -137,7 +137,12 @@ import {
   unionMemberObjects,
   unionMoneyArms,
 } from "../../../generator/_payload/union-wire.js";
-import { camelId, DOMAIN_NAMES, opHandler } from "../../../generator/_symbols/plan.js";
+import {
+  camelId,
+  DOMAIN_NAMES,
+  opHandler,
+  SCHEMA_NAMES,
+} from "../../../generator/_symbols/plan.js";
 import { renderWorkflowStmtChunks } from "../../../generator/_workflow/stmt-target.js";
 import { renderOperationReturnType } from "../../../generator/typescript/emit/aggregate.js";
 import { renderTsType } from "../../../generator/typescript/render-expr.js";
@@ -380,15 +385,28 @@ function responseEntityOwners(
   return owning ? [{ agg: owning.name, respName: `${info.base}Response` }] : [];
 }
 
+/** The `<Agg> paged` return of a paged handler whose carrier is an aggregate or
+ *  part entity: the one shape whose `<Carrier>Paged` schema the api file can
+ *  name (its items are the entity's `<Entity>Response`).  A payload-record
+ *  carrier (an event stream, an audit history) keeps the loose 200 body. */
+function entityPagedReturn(
+  h: Handler,
+  ctx: EnrichedBoundedContextIR,
+): { arg: TypeIR; name: string } | undefined {
+  const paged = h.returnType ? pagedReturn(h.returnType) : null;
+  return paged && responseEntityOwners(paged.arg, ctx).length > 0 ? paged : undefined;
+}
+
 /** Emit the `app.openapi(...)` block for a paged-run queryHandler (`queryHandler
  *  H(...): <Agg> paged { let r = Repo.run(<Criterion>(args)); return r }`).  A
  *  paged read is a GET: the handler's own params become QUERY params (path
  *  tokens stay path params) joined by the `page`/`pageSize`/`sort`/`dir`
  *  pagination controls; the body calls the synthesized paged FIND repo method
  *  (`findAllBy<Criterion>`) and returns the envelope with items wire-projected.
- *  The 200 body schema stays `z.unknown()` (the wire object is plain JSON), so
- *  no cross-file `<Agg>Paged` DTO reference / duplicate `.openapi` registration
- *  is introduced. */
+ *  The 200 body declares the named `<Carrier>Paged` schema the reference
+ *  contract names (imported from the aggregate routes file that exports it, or
+ *  declared in the api file when no derived find does); the body stays the plain
+ *  JSON envelope, cast to that schema's inferred type. */
 function emitPagedRunHandler(
   apiName: string,
   route: RouteIR,
@@ -444,8 +462,10 @@ function emitPagedRunHandler(
   reqParts.push(`query: z.object({ ${queryFields.join(", ")} })`);
   out.push(`    request: { ${reqParts.join(", ")} },`);
   out.push(`    responses: {`);
+  const pagedName = entityPagedReturn(h, ctx)?.name;
+  const pagedCast = pagedName ? ` as unknown as z.infer<typeof ${pagedName}>` : "";
   out.push(
-    `      200: { description: "OK", content: { "application/json": { schema: z.unknown() } } },`,
+    `      200: { description: "OK", content: { "application/json": { schema: ${pagedName ?? "z.unknown()"} } } },`,
   );
   out.push(...routedProblemResponseLines(route, h, ctx));
   out.push(`    },`);
@@ -502,7 +522,7 @@ function emitPagedRunHandler(
       `    const result = await ${repoVar}.${EVENT_STREAM_METHOD}(${id}, ${wireVar}.page, ${wireVar}.pageSize);`,
     );
     out.push(`    if (!result) ${tsNotFoundThrow(stream.aggName, id)}`);
-    out.push(`    return httpCtx.json(result, 200);`);
+    out.push(`    return httpCtx.json(result${pagedCast}, 200);`);
     out.push(`  },`);
     out.push(`);`);
     return out;
@@ -524,7 +544,7 @@ function emitPagedRunHandler(
   const runMasked = !!ctx.aggregates.find((a) => a.name === run.aggName && aggregateWireMasked(a));
   out.push(...maskBind(runMasked, "    "));
   out.push(
-    `    return httpCtx.json({ ...result, items: result.items.map((__e) => ${wireRespH(runMasked, repoVar, "__e")}) }, 200);`,
+    `    return httpCtx.json({ ...result, items: result.items.map((__e) => ${wireRespH(runMasked, repoVar, "__e")}) }${pagedCast}, 200);`,
   );
   out.push(`  },`);
   out.push(`);`);
@@ -709,10 +729,24 @@ function emitRouteHandler(
           return !!norm && norm.kind !== "union" && wireTypeInfo(norm, "response").isCollection;
         })()
       : false;
-  const looseBodySchema = answersList ? "z.array(z.unknown())" : "z.unknown()";
+  // A workflow instance read answers its instance rows: the 200 names the
+  // `<Wf>InstanceResponse` the derived instance routes declare.
+  const instanceRead = h.statements.find(
+    (st): st is Extract<typeof st, { kind: "instance-let" }> =>
+      st.kind === "instance-let" && h.returnValue?.kind === "ref" && h.returnValue.name === st.name,
+  );
+  const instanceResp = instanceRead
+    ? ref(tsNamed(NODE_MODULES.workflows, SCHEMA_NAMES.instanceResponse(instanceRead.workflowName)))
+    : undefined;
+  const instanceSchema =
+    instanceResp && (instanceRead!.read.op === "all" ? `z.array(${instanceResp})` : instanceResp);
+  const looseBodySchema = instanceSchema ?? (answersList ? "z.array(z.unknown())" : "z.unknown()");
   // The answer's static type must fit the declared schema: an array schema
   // takes `unknown[]`, not `unknown`.
-  const looseCast = answersList ? "unknown[]" : "unknown";
+  const plainCast = answersList ? "unknown[]" : "unknown";
+  const looseCast = instanceResp
+    ? `unknown as z.infer<typeof ${instanceResp}>${instanceRead!.read.op === "all" ? "[]" : ""}`
+    : plainCast;
   let out: string[] = [];
   out.push(`app.openapi(`);
   out.push(`  createRoute({`);
@@ -1196,11 +1230,14 @@ function emitRouteHandler(
       projRet && !queryTimeRet
         ? ref(tsNamed(NODE_MODULES.projections, projectionWireName({ name: projRet.name })))
         : undefined;
+    // The body can move into the dispatch module, which declares no response
+    // schemas, so there it answers the plain cast and the route types the answer.
+    const bodyCast = dispatchesRecord ? plainCast : looseCast;
     const payload = queryTimeRet
-      ? `${retExpr} as ${looseCast}`
+      ? `${retExpr} as ${bodyCast}`
       : projRet
         ? projRet.many
-          ? `${retExpr}.map(${projWire}) as ${looseCast}`
+          ? `${retExpr}.map(${projWire}) as ${bodyCast}`
           : `${projWire}(${retExpr}) as unknown`
         : ret
           ? ret.isCollection
@@ -1208,7 +1245,7 @@ function emitRouteHandler(
             : typedResponseName
               ? `${wireRespH(retMasked, retRepoVar!, projected)} as z.infer<typeof ${typedResponseName}>`
               : `${wireRespH(retMasked, retRepoVar!, projected)}`
-          : `${encodedScalar(h.returnType, retExpr)} as ${scalar?.ts ?? looseCast}`;
+          : `${encodedScalar(h.returnType, retExpr)} as ${scalar?.ts ?? bodyCast}`;
     if (!inTx) out.push(...dispatchEmits);
     const inlineCache = cached && !dispatchesRecord ? cachedIdExpr(cached) : undefined;
     if (cached && inlineCache && success.body !== "id-object") {
@@ -1676,6 +1713,9 @@ export function buildExplicitRoutesFile(
   // file that exports them (the same import `http/views.ts` uses), so the typed
   // 200 body resolves in-scope without re-declaring the composite schema.
   const responseImports = new Map<string, string>();
+  // The `<Carrier>Paged` schemas no aggregate routes file exports.
+  const pagedDeclared = new Set<string>();
+  const pagedDecls: string[] = [];
   // The derived routers' request components (`Create<Agg>Request`,
   // `<Op><Agg>Request`) a route's body names, with the file that declares each.
   const requestImports = new Map<string, string>();
@@ -1723,6 +1763,34 @@ export function buildExplicitRoutesFile(
     // Skip paged returns exactly as the emission does (they dispatch to
     // `emitPagedRunHandler`, keep a `z.unknown()` 200, and would make
     // `returnEntity`'s `wireTypeInfo` throw on the paged generic carrier).
+    const pagedOut = h.extern ? undefined : entityPagedReturn(h, ctx);
+    if (pagedOut) {
+      // The named `<Carrier>Paged` 200 schema: imported from the aggregate routes
+      // file that exports it (a derived paged find declares it), else declared in
+      // this file over the carrier's response schema.
+      const owner = responseEntityOwners(pagedOut.arg, ctx)[0];
+      const exported =
+        owner &&
+        ctx.repositories.some(
+          (r) =>
+            r.aggregateName === owner.agg &&
+            r.finds.some(
+              (f) => !f.synthesized && pagedReturn(f.returnType)?.name === pagedOut.name,
+            ),
+        );
+      if (exported) {
+        responseImports.set(pagedOut.name, routesModule(owner.agg));
+      } else if (!pagedDeclared.has(pagedOut.name)) {
+        pagedDeclared.add(pagedOut.name);
+        for (const o of responseEntityOwners(pagedOut.arg, ctx)) {
+          responseImports.set(o.respName, routesModule(o.agg));
+        }
+        bodySchemaSeeds.push(pagedOut.arg);
+        pagedDecls.push(
+          `const ${pagedOut.name} = z.object({ items: z.array(${zodForResponse(pagedOut.arg, false)}), page: z.number().int(), pageSize: z.number().int(), total: z.number().int(), totalPages: z.number().int() }).openapi("${pagedOut.name}");`,
+        );
+      }
+    }
     if (!h.extern && !(h.returnType && pagedReturn(h.returnType))) {
       const ent = returnEntity(h, ctx);
       if (ent && !ent.isCollection) {
@@ -1851,7 +1919,7 @@ export function buildExplicitRoutesFile(
   if (unionDecls.some((d) => /\bProvenanceLineage\b/.test(d))) {
     schemaDecls.push(PROVENANCE_LINEAGE_DECL);
   }
-  schemaDecls.push(...unionDecls);
+  schemaDecls.push(...unionDecls, ...pagedDecls);
 
   const fn = `${DOMAIN_NAMES.ts.stem(api.name)}Routes`;
   const body: string[] = [];

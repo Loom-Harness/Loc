@@ -349,7 +349,7 @@ describe("the boot runners apply a no-transaction unit outside a transaction", (
       migrationChain: await recordChain([shop("node", false), shop("node", true)]),
     });
     expect(files.get("api/host/index.ts")).toContain(
-      `import { migrate } from "../platform/migrate";`,
+      `import {\n  asMigrator,\n  migrate,\n} from "../platform/migrate";`,
     );
     const runner = files.get("api/platform/migrate.ts")!;
     expect(runner).toContain(`."__migrations"`);

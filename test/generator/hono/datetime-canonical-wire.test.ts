@@ -176,7 +176,10 @@ describe("node datetime wire form — raw persistence rows", () => {
         for (const src of [proj, routes, dispatch]) {
           expect(src).not.toMatch(/json\(rows as unknown as/);
           expect(src).not.toMatch(/json\(row as unknown as/);
-          expect(src).not.toMatch(/json\(r as unknown as/);
+          // A workflow instance read casts to its typed response schema (the
+          // instance rows are canonicalised by their reader), so only the
+          // loose cast is the verbatim hand-over.
+          expect(src).not.toMatch(/json\(r as unknown as (?!z\.infer)/);
         }
       });
 

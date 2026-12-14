@@ -140,6 +140,10 @@ function renderValues(sys: SystemIR, workloads: WorkloadModel[], brokers: Broker
       // All backends carry exactly one DB-host env var; use its value as the
       // single placeholder url.
       lines.push(`    url: ${JSON.stringify(w.dbEnv[0]!.value)}`);
+      // A backend with a separate migration role carries a second connection
+      // string: the owner the migrations run as.
+      for (const e of w.dbEnv.slice(1))
+        lines.push(`    ${dbKnob(e.name)}: ${JSON.stringify(e.value)}`);
     }
     if (w.secretEnv.length > 0) {
       lines.push("  secrets:");
@@ -405,7 +409,9 @@ function renderSecretTemplate(h: HelmNames, workloads: WorkloadModel[]): string 
   lines.push("stringData:");
   for (const w of workloads) {
     for (const e of w.dbEnv) {
-      lines.push(`  ${e.secretKey}: {{ .Values.${w.valuesKey}.database.url | quote }}`);
+      lines.push(
+        `  ${e.secretKey}: {{ .Values.${w.valuesKey}.database.${dbKnob(e.name)} | quote }}`,
+      );
     }
     for (const e of w.secretEnv) {
       lines.push(`  ${e.secretKey}: {{ .Values.${w.valuesKey}.secrets.${e.name} | quote }}`);
@@ -518,6 +524,12 @@ function renderBrokerTemplate(h: HelmNames, b: BrokerModel): string {
   return lines.join("\n") + "\n";
 }
 
+/** The chart values knob of a database connection env var: the runtime
+ *  connection is \`url\`; the migration role's is \`migratorUrl\`. */
+function dbKnob(envName: string): string {
+  return envName === "MIGRATOR_DATABASE_URL" ? "migratorUrl" : "url";
+}
+
 function renderNotes(sys: SystemIR, workloads: WorkloadModel[]): string {
   const uiWorkloads = workloads.filter((w) => w.exposesUi);
   const dbWorkloads = workloads.filter((w) => w.dbEnv.length > 0);
@@ -533,7 +545,10 @@ function renderNotes(sys: SystemIR, workloads: WorkloadModel[]): string {
     lines.push("");
     lines.push("  2. Database. The chart assumes an EXTERNAL / managed database and");
     lines.push("     ships placeholder connection strings. Supply the real URLs:");
-    for (const w of dbWorkloads) lines.push(`       --set ${w.valuesKey}.database.url=<url>`);
+    for (const w of dbWorkloads) {
+      for (const e of w.dbEnv)
+        lines.push(`       --set ${w.valuesKey}.database.${dbKnob(e.name)}=<url>`);
+    }
   }
   if (uiWorkloads.length > 0) {
     const w = uiWorkloads[0]!;

@@ -109,8 +109,12 @@ describe("typescript generator — paged reads (P3b)", () => {
     expect(api).toContain(
       "const result = await warehouses.all(query.page, query.pageSize, query.sort, query.dir);",
     );
+    // The paged read declares the named carrier its derived route registers.
     expect(api).toContain(
-      "return httpCtx.json({ ...result, items: result.items.map((__e) => warehouses.toWire(__e)) }, 200);",
+      '200: { description: "OK", content: { "application/json": { schema: WarehousePaged } } }',
+    );
+    expect(api).toContain(
+      "return httpCtx.json({ ...result, items: result.items.map((__e) => warehouses.toWire(__e)) } as unknown as z.infer<typeof WarehousePaged>, 200);",
     );
   });
 });

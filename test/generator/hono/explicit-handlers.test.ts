@@ -67,7 +67,7 @@ describe("hono — explicit handler 200 body typing (M-T5.10)", () => {
     expect(router).toContain(
       '200: { description: "OK", content: { "application/json": { schema: OrderResponse } } }',
     );
-    expect(router).toContain('import { OrderResponse } from "./order.routes";');
+    expect(router).toMatch(/import \{[^}]*\bOrderResponse\b[^}]*\} from "\.\/order\.routes";/);
     expect(router).not.toContain("const OrderResponse =");
     expect(router).not.toContain("OrderResponseResponse");
     // A scalar (int) return keeps `z.unknown()` — its `as unknown` body cast is

@@ -134,6 +134,7 @@ describe("typescript migrations emitter", () => {
       "platform/migrate.ts",
       "platform/migrate-cli.ts",
       "migrations/chains.json",
+      "migrations/runtime-grants.json",
     ]);
     expect(JSON.parse(out.get("migrations/chains.json")!)).toEqual({ chains: [] });
   });
