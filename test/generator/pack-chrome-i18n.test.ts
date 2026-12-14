@@ -500,7 +500,7 @@ describe("ICU chrome with i18n off — the message re-assembled around its holes
 describe("pack-chrome i18n — back-to-home + root error boundary", () => {
   it("the ROOT ErrorBoundary imports t itself, under its own key", async () => {
     const files = await generateSystemFiles(SYSTEM("react", "mantine", `Heading { "Welcome" }`));
-    const boundary = shellOf(files, "src/ErrorBoundary.tsx");
+    const boundary = shellOf(files, "src/ErrorBoundary.params.ts");
     // Its own module ⇒ its own gated import (App.tsx's doesn't reach here).
     expect(boundary).toContain(`import { t } from "./i18n";`);
     expect(catalogOf(files)["chrome.rootErrorTitle"]).toBe("Something went wrong.");
@@ -514,8 +514,8 @@ describe("pack-chrome i18n — back-to-home + root error boundary", () => {
     // The button's label sits on its own line in the emitted JSX.
     expect(app).toMatch(/>\s*\n\s*Back to home\n\s*<\/Button>/);
     expect(app).toContain(`← Back to home</Anchor>`);
-    const boundary = shellOf(files, "src/ErrorBoundary.tsx");
-    expect(boundary).toContain(`<h2 style={msgStyle}>Something went wrong.</h2>`);
+    const boundary = shellOf(files, "src/ErrorBoundary.params.ts");
+    expect(boundary).toContain(`"Something went wrong."`);
     expect(boundary).not.toContain("import { t }");
   });
 });
