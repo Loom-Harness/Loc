@@ -1,0 +1,6 @@
+{
+  "title": "a handler's `return match` over a `T or E` result answers each arm's own variant",
+  "doc": "payloads",
+  "backends": ["node"],
+  "frozenRefused": ["dotnet", "java", "python", "vanilla"]
+}

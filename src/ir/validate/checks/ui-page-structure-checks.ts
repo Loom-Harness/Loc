@@ -1038,6 +1038,25 @@ function listOrNone(names: ReadonlySet<string>): string {
     .join(", ");
 }
 
+/** The steer for a `<Wf>.instances` read on a workflow that keeps no instance. */
+function unkeyedWorkflowNote(
+  of: ExprIR,
+  all: ReadonlySet<string>,
+  keyed: ReadonlySet<string>,
+): string {
+  let cur: ExprIR = of;
+  while (cur.kind === "member" || cur.kind === "method-call") {
+    if (cur.kind === "member" && cur.member === "instances" && cur.receiver.kind === "ref") {
+      const wf = cur.receiver.name;
+      return all.has(wf) && !keyed.has(wf)
+        ? `  Workflow '${wf}' has no single id-shaped state field to correlate on, so it keeps no instance to read.`
+        : "";
+    }
+    cur = cur.receiver;
+  }
+  return "";
+}
+
 /** Reject every `of:` read that binds to nothing at all. */
 export function checkOfReadBinds(
   host: PageIR | ComponentIR,
@@ -1047,6 +1066,7 @@ export function checkOfReadBinds(
   workflowNames: ReadonlySet<string>,
   projectionNames: ReadonlySet<string>,
   diags: LoomDiagnostic[],
+  allWorkflowNames: ReadonlySet<string> = workflowNames,
 ): void {
   const seen = new Set<string>();
   for (const root of walkerRenderedExprs(host)) {
@@ -1075,7 +1095,8 @@ export function checkOfReadBinds(
             `In scope here: aggregates ${listOrNone(aggNames)}; ` +
             `query-time projections ${listOrNone(projectionNames)}; ` +
             `api handles ${listOrNone(apiParamNames)}; ` +
-            `workflows ${listOrNone(workflowNames)}.`,
+            `workflows ${listOrNone(workflowNames)}.` +
+            unkeyedWorkflowNote(of, allWorkflowNames, workflowNames),
         }),
         source: where,
       });

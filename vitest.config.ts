@@ -96,7 +96,15 @@ const EXCLUDE = ["**/node_modules/**", "test/fixtures/**"];
 export default defineConfig({
   // `~/` is the generated node project's root alias; kit sources import through
   // it, so their tests resolve it to the kit tree.
-  resolve: { alias: { "~": fileURLToPath(new URL("./kit/node", import.meta.url)) } },
+  resolve: {
+    alias: [
+      {
+        find: "~/platform/obs/service",
+        replacement: fileURLToPath(new URL("./test/kit/stubs/service.ts", import.meta.url)),
+      },
+      { find: /^~/, replacement: fileURLToPath(new URL("./kit/node", import.meta.url)) },
+    ],
+  },
   test: {
     exclude: EXCLUDE,
     testTimeout: 30_000,

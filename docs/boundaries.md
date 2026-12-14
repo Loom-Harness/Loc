@@ -35,7 +35,7 @@ and what is still undecided, are kept on the project's tracking issue, not
 in these docs.
 
 - **Commands and queries as declared records**, one handler each, and API routes that name the record they send.
-- **Workflows that change aggregates only by sending commands**, with named steps that can be undone and runs that survive a crash.
+- **Workflows that change aggregates only by sending commands**, each block one transaction, with durable reactions for the stages that follow and explicit reactions for compensation.
 - **Durable delivery for every server-side event listener**, with operations routes for messages that could not be delivered.
 - **Context boundaries**: a context's declarations are internal unless marked `published`.
 - **Reads that span contexts on one database**, compiled to a single query, and several databases per deployable, each context in one schema of one of them.

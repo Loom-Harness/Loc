@@ -47,6 +47,11 @@ export type PostFreezeConstruct =
    *  result: the wrapper rolls a declared error back and answers it at its
    *  status (the call step's `declaredErrors`, `src/ir/plan/handler-hatch.ts`). */
   | "result:declaredError@externHandler"
+  /** A command or query handler, or a workflow `create`, whose answered
+   *  `return match { cond => value, …, else => value }` yields different
+   *  variants of a `T or E` result: each arm answers its own tag
+   *  (`EntryResultLeaf.cond`, `src/ir/util/entry-result.ts`). */
+  | "result:perArmMatch@entry"
   /** One deployable writing the audit (or provenance) history of contexts in
    *  more than one schema: each context keeps its own history table in its
    *  own schema (`src/ir/plan/history-tables.ts`), and a frozen backend maps
@@ -145,6 +150,7 @@ export const POST_FREEZE_CONSTRUCTS: readonly PostFreezeConstruct[] = [
   "aggregate:builtin@context",
   "gate:requires@extern",
   "result:declaredError@externHandler",
+  "result:perArmMatch@entry",
   "history:multiSchema@deployable",
   "read:afterDelete@workflow",
   "read:eventStream@queryHandler",

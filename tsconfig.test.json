@@ -30,7 +30,10 @@
     "types": ["node"],
     "outDir": "out-tsc-test",
     "baseUrl": ".",
-    "paths": { "~/*": ["kit/node/*"] }
+    "paths": {
+      "~/platform/obs/service": ["test/kit/stubs/service.ts"],
+      "~/*": ["kit/node/*"]
+    }
   },
   "include": ["test/**/*.ts", "src/**/*.ts", "kit/**/*.ts"],
   "exclude": [

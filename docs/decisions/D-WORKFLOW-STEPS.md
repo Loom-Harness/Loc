@@ -1,40 +1,32 @@
-# D-WORKFLOW-STEPS — a workflow sends commands, in named steps
+# D-WORKFLOW-STEPS — a workflow sends commands, one transaction per block
 
-**Status:** decided by the owner, 2026-11-22.
+**Status:** decided by the owner, 2026-11-22; steps moved to a later language version by the owner, 13 Dec 2026: "move steps to v2".
 
 **Question.** How does a workflow change aggregates in other handlers, and
 what commits when?
 
 **Decision.** A workflow SENDS a `command` (or `query`) record to the record's
-one handler: `send X { … }`, `let r = send X { … }`. Sends are grouped into
-named steps, `step <name> { … }`, each committed as one transaction; a send
-outside a step is a step of its own. In a `transactional` workflow every step
-joins the body's transaction. A committed step that anything able to fail
-follows carries `undo { … }` or `final`; there is no one-line form. A step
-holds any workflow statements; a step or a send may sit anywhere a statement
-may, and a step inside another step joins its transaction. A send is delivered now when the deployable hosts the target context
-on the sender's storage; otherwise it needs the command outbox, which is
-refused until it exists, and is a compile error inside a scope that must be one
+one handler: `send X { … }`, `let r = send X { … }`. Every block of a workflow
+(`create`, `on(e) by key`, `on(cmd) by key`) is one transaction: the sends into
+the workflow's own database, the state write and the outbox rows of its `emit`s
+commit together. A send is delivered now when the deployable hosts the target
+context on the sender's storage; a send to another storage of the same
+deployable commits there on its own and is not part of the block's
 transaction. A sent command's `requires` is checked against the workflow's
 caller, or the system principal for a reaction. A workflow's earlier read is
 not version-checked against the handler's write: the handler re-reads the row,
 so a decision that must hold at the write is guarded by the handler's own
 preconditions.
 
-The facts live once in `src/ir/plan/workflow-steps.ts` (`workflowSteps`,
-`sendDelivery`, `stepStores`, `stepsNeedingCompensation`, `sendPrincipal`);
-the validators are `src/ir/validate/checks/workflow-send-checks.ts` and the
-`send` / `step` arm of `src/language/validators/stmt-placement.ts`. A backend
-that does not render steps refuses `stmt:send@workflow-body` in the capability
-table.
+There are no steps in `version 1`: `step`, `undo` and `final` are refused, and a
+process of several stages is a chain of reactions. Compensation is an explicit
+reaction to the failure event; an outside API call sits inside a reaction, a
+durable listener retried with backoff and then dead-lettered; waiting for a
+webhook is an `on(e) by key` reaction. A start answers `create`'s result, with
+no `202`, no `Location` and no run. Steps return in a later language version.
 
-A body whose steps commit one by one keeps a run (`workflowRun`,
-`src/ir/plan/workflow-run.ts`). Each committed step is recorded on one
-`_workflow_run` row in that step's transaction. A crashed command `create` is
-undone by the run sweep (row 406). A change between steps is refused
-(`loom.workflow-change-between-steps`, row 668).
-
-The node behavioural leg runs `test/behavioral/workflow-runs.mjs`: a crash
-after committed steps, a second crash mid-undo, fencing and parking.
+The facts live once in `src/ir/plan/` and the validators are
+`src/ir/validate/checks/workflow-send-checks.ts` and the `send` arm of
+`src/language/validators/stmt-placement.ts`.
 
 **Enforced by:** `test/ir/workflow-send.test.ts`, `test/ir/plan/workflow-run.test.ts`

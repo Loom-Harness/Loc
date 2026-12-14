@@ -86,6 +86,10 @@ export interface ApplyServerErrorsArgs<TPayload, TFormState extends FieldValues>
   readonly error: unknown;
   readonly setError: UseFormSetError<TFormState>;
   readonly fieldMap: StrictFieldMap<TPayload, TFormState>;
+  /** The top-level fields the form renders.  An error whose pointer names none
+   *  of them is shown on the form instead of under a field nobody sees; left
+   *  out, every pointer is taken to name a field. */
+  readonly fields?: readonly string[];
 }
 
 /** Where the form-level message of a failed submit is held: react-hook-form's
@@ -114,6 +118,7 @@ export function applyServerErrors<TPayload, TFormState extends FieldValues>({
   error,
   setError,
   fieldMap,
+  fields,
 }: ApplyServerErrorsArgs<TPayload, TFormState>): ServerErrorOutcome {
   const failure = classifySubmitFailure(error);
   if (failure.kind === "form") {
@@ -123,15 +128,21 @@ export function applyServerErrors<TPayload, TFormState extends FieldValues>({
   // The generated API client throws an \`ApiError\` carrying the parsed \`body\`
   // (an RFC 7807 ProblemDetails whose \`errors\` the rule found non-empty).
   const pd = (error as { body?: ProblemDetails }).body ?? {};
+  let shown = false;
+  let formMessage: string | undefined;
   for (const { pointer, message, code, params } of pd.errors ?? []) {
     const flatKey = pointerToFlat(pointer);
     const target = (fieldMap as Record<string, string | undefined>)[flatKey] ?? flatKey;
-    setError(target as Path<TFormState>, {
-      type: "server",
-      message: localizeProblem(code ?? "field.rule", message, params),
-    });
+    const text = localizeProblem(code ?? "field.rule", message, params);
+    if (fields && !fields.includes(target.split(".")[0] ?? "")) {
+      formMessage ??= text;
+      continue;
+    }
+    setError(target as Path<TFormState>, { type: "server", message: text });
+    shown = true;
   }
-  return { kind: "fields" };
+  if (formMessage !== undefined) setError(SUBMIT_FAILURE_ROOT, { type: "server", message: formMessage });
+  return { kind: shown || formMessage === undefined ? "fields" : "form" };
 }
 
 const pointerToFlat = (p: string) =>

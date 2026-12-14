@@ -99,6 +99,28 @@ describe("react menu-link gate", () => {
     expect(app).not.toContain(": null}");
   });
 
+  it("hides a section heading whose every link is gated (shadcn)", async () => {
+    // String-tier on purpose: the heading is a render-time ternary no compile
+    // tier observes; the gate it repeats is the link's own.
+    const files = await generateSystemFiles(
+      SYS({ authUi: true, gate: 'requires currentUser.role == "agent"\n      ', design: "shadcn" }),
+    );
+    const app = find(files, "web/src/App.tsx");
+    // "Admin" holds the gated Secret and the ungated Public: heading stays unconditional.
+    expect(app).not.toMatch(/\? <p className="[^"]*">[^\n]*Admin[^\n]*<\/p> : null/);
+    const solo = await generateSystemFiles(
+      SYS({
+        authUi: true,
+        gate: 'requires currentUser.role == "agent"\n      ',
+        design: "shadcn",
+      }).replace("        link Public\n", ""),
+    );
+    const soloApp = find(solo, "web/src/App.tsx");
+    expect(soloApp).toMatch(
+      /\(\(currentUser\.role === "agent"\)\) \? <p className="[^"]*">[^\n]*Admin[^\n]*<\/p> : null/,
+    );
+  });
+
   it("wraps the gated link under shadcn too (cross-pack)", async () => {
     const files = await generateSystemFiles(
       SYS({ authUi: true, gate: 'requires currentUser.role == "agent"\n      ', design: "shadcn" }),
