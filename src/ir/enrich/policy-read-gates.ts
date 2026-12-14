@@ -191,9 +191,18 @@ export function applyHandlerReadGates<H extends QueryHandlerIR | CommandHandlerI
         ? `find ${BY_ID_FIND_NAME}`
         : action?.kind === "find"
           ? `find ${action.find.name}`
-          : undefined;
+          : readsOnlyHistory(h)
+            ? "find history"
+            : undefined;
     return withReadGates(h, byAggregate, read);
   });
+}
+
+/** Whether the handler's body is one audit-history read (`let h = Repo.history(id)`,
+ *  answered): it refuses with the history route's own sentence. */
+function readsOnlyHistory(h: QueryHandlerIR | CommandHandlerIR): boolean {
+  const body = h.statements.filter((s) => s.kind !== "requires");
+  return body.length === 1 && body[0]?.kind === "history-let";
 }
 
 /** Put a workflow's instance read gate (`workflow W requires <expr>`, the gate
