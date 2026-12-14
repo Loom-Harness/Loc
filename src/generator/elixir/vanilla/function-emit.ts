@@ -124,6 +124,11 @@ function renderPureBlock(stmts: StmtIR[], rc: RenderCtx): string[] {
           "internal: a 'variant-match' statement reached the vanilla function emitter; " +
             "loom.variant-match-placement refuses it at validation.",
         );
+      case "append":
+        // Phase ⑦ refuses an `observe` member on this target.
+        throw new Error(
+          "internal: an `append` statement reached a frozen emitter; phase ⑦ refuses `observe` on this target",
+        );
       default: {
         const _exhaustive: never = s;
         void _exhaustive;

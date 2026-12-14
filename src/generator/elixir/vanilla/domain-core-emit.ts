@@ -646,6 +646,11 @@ function forEachEsCoreStmt(
       case "expression":
       case "return":
         break;
+      case "append":
+        // Phase ⑦ refuses an `observe` member on this target.
+        throw new Error(
+          "internal: an `append` statement reached a frozen emitter; phase ⑦ refuses `observe` on this target",
+        );
       default: {
         const never: never = s;
         throw new Error(`elixir ES pure core: unhandled statement ${JSON.stringify(never)}`);

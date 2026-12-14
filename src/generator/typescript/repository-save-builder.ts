@@ -25,7 +25,7 @@ import {
   type ValueCollectionIR,
   valueCollectionsFor,
 } from "../../ir/util/value-collections.js";
-import { builtinDescriptor } from "../../util/builtin-aggregates.js";
+import { builtinDescriptor, runtimeTableStore } from "../../util/builtin-aggregates.js";
 import { lines } from "../../util/code-builder.js";
 import { plural } from "../../util/naming.js";
 import { ROW_VERSION_FIELD } from "../../util/row-version.js";
@@ -34,7 +34,7 @@ import { numericEncode } from "../_numeric/target.js";
 import { renderHonoStoreLogCall } from "../_obs/render-hono.js";
 import { DOMAIN_NAMES, TS_RUNTIME } from "../_symbols/plan.js";
 import { aggregateIsAudited, stampInsertCall, stampUpdateCall } from "./emit/audit-stamp.js";
-import { observerCall, reflectStamps } from "./emit/observe.js";
+import { observerStep, reflectStamps } from "./emit/observe.js";
 import { camelizeSnake } from "./emit/schema.js";
 import { joinColumnName, joinTableConstName } from "./emit.js";
 import { TS_NUMERIC } from "./numeric-codec.js";
@@ -334,7 +334,7 @@ export function saveMethod(
   emitTrace = false,
   foreign: readonly ForeignProbe[] = [],
 ): string {
-  if (agg.builtin) return builtinSaveMethod(agg, ctx);
+  if (agg.builtin && runtimeTableStore(agg.name)) return builtinSaveMethod(agg, ctx);
   // Inner body of the save transaction at 6-space indent.  Built into a
   // local array so the trace-on variant can wrap it with try/catch +
   // tx_* logs without duplicating the body.
@@ -428,8 +428,22 @@ function saveObserveLines(agg: EnrichedAggregateIR): { before: string[]; inTx: s
   const onUpdate = observesAt(agg, "update");
   if (!onCreate && !onUpdate) return { before: [], inTx: [] };
   const principal = `${T.requestContext}()?.currentUser as ${TT.User}`;
-  const create = observerCall(agg, "create", "aggregate", PERSISTED_NAME, principal);
-  const update = observerCall(agg, "update", "aggregate", PERSISTED_NAME, principal);
+  const create = observerStep(
+    agg,
+    "create",
+    "aggregate",
+    PERSISTED_NAME,
+    principal,
+    "pendingEvents",
+  );
+  const update = observerStep(
+    agg,
+    "update",
+    "aggregate",
+    PERSISTED_NAME,
+    principal,
+    "pendingEvents",
+  );
   const call =
     onCreate && onUpdate
       ? [`      if (persisted === null) ${create}`, `      else ${update}`]

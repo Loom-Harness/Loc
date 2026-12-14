@@ -66,36 +66,23 @@ export interface ColumnShape {
    *  table, and since no ORM maps the column, every later INSERT fails the
    *  NOT NULL constraint permanently. */
   valueArrayChildTable?: string;
-  /** A DSL field default (`status: string = "pending"`) rendered as a Postgres
-   *  scalar literal — carried for the **add-column diff alone** (decision
-   *  D-3).  It is NOT a column default and must never be
-   *  read as one:
+  /** The `.ddd` field default (or a capability's add-time fill) as a Postgres
+   *  scalar literal, carried for the add-column diff.  A field's declared
+   *  default is ALSO the column's `default`, which every `CREATE TABLE`
+   *  renderer reads, so the column keeps it in the database permanently.  A
+   *  capability fill (`softDeletable`'s `false`) and an empty collection
+   *  (`'{}'`) are not model defaults: they ride `applyDestructivePolicy`'s
+   *  add-WITH-DEFAULT → `alterColumnDefault … to: undefined` pair, so the
+   *  column ends as a fresh `CREATE TABLE` lays it down.
    *
-   *   - no `CREATE TABLE` renderer reads it, so the initial DDL stays exactly
-   *     unaffected (`renderColumnDef` / `renderEctoColumn` read `default`);
-   *   - `diffTable` never compares it, so editing a `.ddd` default on a column
-   *     that already exists emits nothing — there is no DB default to alter;
-   *   - the one consumer is `applyDestructivePolicy`, which copies it into the
-   *     `addColumn` step's `default` so Postgres backfills the existing rows,
-   *     then emits `alterColumnDefault … to: undefined` in the SAME migration
-   *     to drop it again.
+   *  Restricted to what a column default can hold: literals and enum values
+   *  (`sqlLiteralColumnDefault`).  A sibling-field ref is admissible in a
+   *  *backfill* but not here — Postgres forbids a column default that
+   *  references another column — and `now()` is a function call, not a
+   *  literal.
    *
-   *  The value the domain layer owns therefore never becomes a second source
-   *  of truth in the schema — the column ends up identical to one a fresh
-   *  `CREATE TABLE` lays down, which is the whole of D-3's middle path.
-   *
-   *  Restricted to what a column default can actually hold: literals and enum
-   *  values (`sqlLiteralColumnDefault`).  A sibling-field ref is admissible in
-   *  a *backfill* but not here — Postgres forbids a column default that
-   *  references another column — and `now()` is a function call, not a literal.
-   *
-   *  Deliberately NOT persisted: `canonicalSnapshot` strips it, because a
-   *  snapshot records the schema as it existed last time we generated and this
-   *  describes the SOURCE — the column it is attached to provably has no
-   *  default.  Every generation re-derives it, so nothing reads a baseline's
-   *  copy.  (Contrast `savingShape` / `valueArrayChildTable`, which ARE read
-   *  back from the baseline and so are written out.)  Optional ⇒
-   *  `schemaVersion` stays 1, and a committed snapshot never carries it. */
+   *  Not persisted: `canonicalSnapshot` strips it (the persisted `default`
+   *  is what the database holds).  Optional ⇒ `schemaVersion` stays 1. */
   addColumnDefault?: string;
   /** The built-in capability that contributed this column (`softDeletable`'s
    *  `is_deleted`, `tenantOwned`'s `tenant_id`, `auditable`'s stamps) — the

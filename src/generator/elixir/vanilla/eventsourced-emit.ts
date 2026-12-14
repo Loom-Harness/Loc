@@ -1188,6 +1188,11 @@ function renderCommandRunner(c: CommandCtx): string {
           // Refused by the event-sourcing discipline
           // (`loom.event-sourced-direct-mutation`).
           break;
+        case "append":
+          // Phase ⑦ refuses an `observe` member on this target.
+          throw new Error(
+            "internal: an `append` statement reached a frozen emitter; phase ⑦ refuses `observe` on this target",
+          );
         default: {
           const _exhaustive: never = s;
           void _exhaustive;

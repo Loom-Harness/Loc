@@ -7,11 +7,15 @@
 // target runs them in declaration order (context-level first, then the
 // aggregate's own), which this module returns.
 //
+// An observer appends a row with `Agg.create(…)` (the `append` statement);
+// `observerAppends` is the one reader of those statements for the save step.
+//
 // `test/system/observer-plan-census.test.ts` forbids any generator, platform
-// package or the system composer from reading `AggregateIR.observers` itself.
+// package or the system composer from reading `AggregateIR.observers` itself,
+// or from finding the `append` statements of a body on its own.
 
-import type { AggregateIR, ExprIR, ObserveEventIR, ObserverIR } from "../types/loom-ir.js";
-import { walkExprDeep, walkStmtExprsDeep } from "../util/walk.js";
+import type { AggregateIR, ExprIR, ObserveEventIR, ObserverIR, StmtIR } from "../types/loom-ir.js";
+import { walkExprDeep, walkStmtExprsDeep, walkStmtsDeep } from "../util/walk.js";
 
 /** Every `observe` member of `agg`, in run order. */
 export function observersOf(agg: AggregateIR): readonly ObserverIR[] {
@@ -45,4 +49,40 @@ export function observersReadPersisted(agg: AggregateIR, event: ObserveEventIR):
     for (const s of o.body) walkStmtExprsDeep(s, visit);
     return hit;
   });
+}
+
+/** An `append` statement of an observer body. */
+export type AppendStmtIR = Extract<StmtIR, { kind: "append" }>;
+
+/** A row an observer appends: the statement, and the observer whose guard
+ *  (and enclosing branches) decide whether it runs. */
+export interface ObserverAppend {
+  observer: ObserverIR;
+  append: AppendStmtIR;
+}
+
+/** The rows the observers at `event` append, in run order: observer by
+ *  observer, each body in statement order.  Every appended row is written on
+ *  the observed save's transaction, after the observed write and before the
+ *  outbox record, so a failing append fails the command and rolls the write
+ *  back with it. */
+export function observerAppends(agg: AggregateIR, event: ObserveEventIR): ObserverAppend[] {
+  const out: ObserverAppend[] = [];
+  for (const observer of observersAt(agg, event)) {
+    for (const root of observer.body) {
+      walkStmtsDeep(root, (s) => {
+        if (s.kind === "append") out.push({ observer, append: s });
+      });
+    }
+  }
+  return out;
+}
+
+/** The aggregates the observers at `event` append to — at any join point
+ *  when `event` is absent — each once, in the order of their first append.  A
+ *  save of `agg` writes these rows too, so it can raise what their writes
+ *  raise. */
+export function observerAppendTargets(agg: AggregateIR, event?: ObserveEventIR): string[] {
+  const events: readonly ObserveEventIR[] = event ? [event] : ["create", "update", "delete"];
+  return [...new Set(events.flatMap((e) => observerAppends(agg, e).map((a) => a.append.aggName)))];
 }

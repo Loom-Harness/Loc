@@ -15,6 +15,10 @@
 //                    response DeadLetterResponse — seen by a context that
 //                    declares a durable channel; tenant-owned under a
 //                    `tenancy by` system (`builtin-dead-letters.ts`)
+//   LoomAuditEntries enum AuditKind, aggregate AuditEntry (append-only),
+//                    repository AuditEntries, response AuditEntryResponse —
+//                    seen by a context that names the audit store; tenant-owned
+//                    under a `tenancy by` system (`builtin-audit-entries.ts`)
 //
 // Name resolution (the scope provider, the typing pass's `DeclIndex`, the name
 // gate, and the lowering's context lookups) answers these names for such a
@@ -34,6 +38,7 @@ import {
   SHARE_GRANTEE_KIND,
   SHARE_GRANTEE_KINDS,
 } from "../util/builtin-type-names.js";
+import { auditStoreMembers, usesAuditStore } from "./builtin-audit-entries.js";
 import {
   builtinAggregateMembers,
   declaresDurableChannel,
@@ -100,6 +105,18 @@ const SPECS: readonly LibrarySpec[] = [
     document: builtinDocument("tenant-dead-letters.ddd"),
     members: () => builtinAggregateMembers(DEAD_LETTER_AGGREGATE, true),
     usedBy: (ctx) => declaresDurableChannel(ctx) && underTenancy(ctx),
+  },
+  {
+    name: "LoomAuditEntries",
+    document: builtinDocument("audit-entries.ddd"),
+    members: () => auditStoreMembers(false),
+    usedBy: (ctx) => usesAuditStore(ctx) && !underTenancy(ctx),
+  },
+  {
+    name: "LoomTenantAuditEntries",
+    document: builtinDocument("tenant-audit-entries.ddd"),
+    members: () => auditStoreMembers(true),
+    usedBy: (ctx) => usesAuditStore(ctx) && underTenancy(ctx),
   },
 ];
 

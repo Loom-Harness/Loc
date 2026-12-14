@@ -75,6 +75,9 @@ function walkReadExprs(s: StmtIR, visit: (e: ExprIR) => void): void {
     case "return":
       walkExpr(s.value, visit);
       break;
+    case "append":
+      for (const a of s.args) walkExpr(a.value, visit);
+      break;
     case "variant-match":
       // Wave 2 packet 2.3 (M-T6.50 class) — this arm was missing, so a
       // stamp-field read nested inside a `variant-match` arm/else body

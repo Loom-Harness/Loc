@@ -105,6 +105,11 @@ export function renderFoldStatement(s: StmtIR, ctx: RenderCtx, opts: FoldOpts = 
           `an applier folds pure assignments / collection mutations / let bindings / ` +
           `\`if\` only; the event-sourcing discipline validator should have rejected this.`,
       );
+    case "append":
+      // Phase ⑦ refuses an `observe` member on this target.
+      throw new Error(
+        "internal: an `append` statement reached a frozen emitter; phase ⑦ refuses `observe` on this target",
+      );
     default: {
       const _exhaustive: never = s;
       throw new Error(`elixir vanilla fold: unhandled statement ${JSON.stringify(_exhaustive)}`);

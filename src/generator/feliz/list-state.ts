@@ -87,6 +87,7 @@ function renameStmt(s: StmtIR, names: ReadonlyMap<string, string>): StmtIR {
     case "return":
     case "emit":
     case "call":
+    case "append":
       return withExprs;
     default: {
       const _exhaustive: never = withExprs;

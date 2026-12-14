@@ -109,6 +109,7 @@ import {
   servesDerivedRoute,
 } from "../../../ir/plan/index.js";
 import { aggregateWireMasked } from "../../../ir/plan/mask-points.js";
+import { observerAppendTargets } from "../../../ir/plan/observers.js";
 import { historyRouteStatuses } from "../../../ir/plan/read-route-status.js";
 import { referencedDeleteAnswer } from "../../../ir/plan/referenced-delete.js";
 import {
@@ -1501,7 +1502,12 @@ export function buildRoutesFile(
   lines.push(
     ...errorLadderLines({
       aggregate: agg.name,
-      aggregates: [agg],
+      // A save of `agg` also writes the rows its observers append, so it
+      // raises what their writes raise (a unique key, a dangling reference).
+      aggregates: [
+        agg,
+        ...observerAppendTargets(agg).flatMap((t) => ctx.aggregates.filter((a) => a.name === t)),
+      ],
       contexts: [ctx],
       externBody: hasExternOp,
     }),

@@ -1,4 +1,9 @@
 import { AstUtils, GrammarUtils } from "langium";
+import {
+  type FactoryCall,
+  factoryRecordFields,
+  observerAppendCallOf,
+} from "../../language/factory-call.js";
 import type {
   EventDecl,
   Expression,
@@ -16,6 +21,7 @@ import {
   isMatchExpr,
   isMatchStmt,
   isPreconditionStmt,
+  isProperty,
   isRequiresStmt,
   isReturnStmt,
 } from "../../language/generated/ast.js";
@@ -241,6 +247,9 @@ function lowerStatementInner(stmt: Statement, env: Env): { stmt: StmtIR; envAfte
   }
   if (isAssignOrCallStmt(stmt)) {
     const lv: LValue = stmt.target;
+    // `Agg.create(…)` in an `observe` body: the row the observed save appends.
+    const append = stmt.op ? undefined : observerAppendCallOf(lv);
+    if (append) return { stmt: lowerAppend(append, env), envAfter: env };
     if (!stmt.op && lv.thisRef) {
       // `this.<…>` with no mutation suffix — an explicitly this-rooted CALL.
       //
@@ -615,4 +624,25 @@ function matchArmVariants(
     out.push(v);
   }
   return out;
+}
+
+/** An `observe` body's `Agg.create(…)` statement: its arguments map onto the
+ *  create input exactly as a factory call's do (`factoryRecordFields`), each
+ *  value typed by the property it fills.  An argument list that maps onto no
+ *  record is refused at phase ④ (`loom.create-args`) and lowers to none. */
+function lowerAppend(fc: FactoryCall, env: Env): StmtIR {
+  const fieldType = new Map<string, TypeIR>();
+  for (const m of fc.agg.members) if (isProperty(m)) fieldType.set(m.name, lowerType(m.type, env));
+  const fields = factoryRecordFields(fc.agg, fc.call.args) ?? [];
+  return {
+    kind: "append",
+    aggName: fc.agg.name,
+    args: fields.map((f) => {
+      const target = fieldType.get(f.name);
+      return {
+        name: f.name,
+        value: target ? lowerExprInContext(f.value, target, env) : lowerExpr(f.value, env),
+      };
+    }),
+  };
 }

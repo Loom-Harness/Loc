@@ -327,31 +327,29 @@ such flag.
   `loom.backfill-target-invalid`, whose message says the step is unnecessary.
   Value-object, entity and `X id` collections live in child / join tables, so
   adding one adds a table, never a column.
-- **Field defaults.** A declared default — `status: string =
-  "pending"` — makes the add above non-destructive on its own, with no
-  `migration` block to write, and the default stays in the database:
+- **Field defaults.** A declared default — `status: string = "pending"` —
+  makes the add above non-destructive on its own, with no `migration` block to
+  write, and the column **keeps that default in the database permanently**:
 
   ```sql
   ALTER TABLE "ord"."orders" ADD COLUMN "status" TEXT NOT NULL DEFAULT 'pending';
   ```
 
-  Postgres fills the existing rows from the DEFAULT as part of the ADD, and the
-  column keeps it, on a fresh `CREATE TABLE` too: a column has a database
-  default exactly when the model declares a constant one. A writer outside Loom
-  (an old pod during a rolling deploy, raw SQL, an import script) therefore
-  keeps inserting. Owner: "Keep it". Consequences:
+  Postgres fills the existing rows from the DEFAULT as part of the ADD. A
+  column has a database default exactly when the model declares a constant one,
+  on a fresh `CREATE TABLE` too, so a database grown by migration and one built
+  from scratch are the same database. The owner's ruling (#6489, 13 Dec): *"Keep
+  it (Recommended)"* — only writers outside Loom (an old pod during a rolling
+  deploy, raw SQL, an import script) rely on the default. Consequences:
 
-  - the **initial** `CREATE TABLE` carries the declared default as well;
-  - an `INSERT` that omits the column takes the default, which equals the
-    model's own default, so a backend that forgets to write it stores the same
-    value the domain layer would have;
-  - editing the default on a column that already exists is an
-    `alterColumnDefault` (below);
-  - an add the database cannot hold a default for (a backfill block, a
-    reference, a unique value) goes in optional first, or `migrate add`
-    refuses it unless `--allow-destructive` covers a stop-the-world deploy;
-    a rename, a drop and optional-to-required carry a warning that names the
-    two-release sequence.
+  - an `INSERT` that omits the column takes the model's own default instead of
+    failing, so pods still running the previous version keep inserting while a
+    rolling deploy replaces them;
+  - editing the default on a column that already exists emits an
+    `alterColumnDefault` (`SET DEFAULT` / `DROP DEFAULT`);
+  - a required add with no constant default (a `migration` block backfill, a
+    reference, a unique value) is not covered by this: it goes in as optional
+    first, or passes `--allow-destructive` for a stop-the-world deploy.
 
   Restricted to the **scalar-literal** subset a column default can hold:
   string / int / long / decimal / money / bool literals and enum values.
@@ -567,7 +565,7 @@ ALTER TABLE "sales"."orders" ALTER COLUMN "rank" SET NOT NULL;
 The two shapes differ on purpose. A **constant** value — one that reads no
 column: a literal, an enum value, `now()`, constant arithmetic — is the same for
 every row, so the column is added carrying it as its DEFAULT and the default is
-dropped again in the same migration (a backfill constant, unlike a declared field default, is not kept). On PG11+ that ADD
+dropped again in the same migration (the same add-then-drop pair a capability's constant uses). On PG11+ that ADD
 is catalog-only: existing rows read the stored default without being rewritten,
 and the column is NOT NULL from the moment it exists. An **expression** that
 reads a sibling column needs a real per-row `UPDATE`, so the column is added
@@ -1010,7 +1008,7 @@ no long lock:
 
 | Step | Rendered as | Lock held while it runs |
 |---|---|---|
-| Column add backfilled with a **constant** (also an empty collection, `softDeletable`'s `false`) | `ADD COLUMN … DEFAULT <c> NOT NULL` + `ALTER COLUMN … DROP DEFAULT` | ACCESS EXCLUSIVE for milliseconds: on PG11+ a non-volatile default is stored in the catalog, and no row is rewritten |
+| Column add backfilled with a **constant** (also an empty collection, `softDeletable`'s `false`; a field default is added the same way and keeps its `DEFAULT`) | `ADD COLUMN … DEFAULT <c> NOT NULL` + `ALTER COLUMN … DROP DEFAULT` | ACCESS EXCLUSIVE for milliseconds: on PG11+ a non-volatile default is stored in the catalog, and no row is rewritten |
 | Column add (or a NOT NULL flip) backfilled with an **expression** | `ADD COLUMN … NULL` in the transactional unit; then, in the non-transactional unit, `UPDATE … WHERE … IS NULL` → `ADD CONSTRAINT … CHECK (… IS NOT NULL) NOT VALID` → the same UPDATE again → `VALIDATE CONSTRAINT` → `SET NOT NULL` → `DROP CONSTRAINT` | ACCESS EXCLUSIVE only for the catalog changes. The UPDATE holds row locks on the rows it rewrites until it commits, so reads go on and writes to other rows go on, while writes to those rows wait for it; it is one statement, not batched. `VALIDATE` scans under SHARE UPDATE EXCLUSIVE, and `SET NOT NULL` skips its scan because the validated CHECK proves it |
 | Index added to a table that **already exists** (`resource … index:`, `unique (…)`, an FK's covering index) | `DROP INDEX CONCURRENTLY IF EXISTS` + `CREATE [UNIQUE] INDEX CONCURRENTLY`, in a unit of its own | none that blocks reads or writes. The build waits for transactions already open on the table |
 | Index on a table **created** in the same generation | inline plain `CREATE INDEX` | none worth avoiding: the table is empty |
