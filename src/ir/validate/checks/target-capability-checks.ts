@@ -64,7 +64,6 @@ import { dataGridHosts } from "../../util/data-grid.js";
 import { entityHistoryReadHosts } from "../../util/entity-history-read.js";
 import { aggregatesWithTuple } from "../../util/feature-atoms.js";
 import { bodyUsesMoneyLocaleFormat } from "../../util/money-locale-format.js";
-import { contextReadsOrgAncestors, registryContextName } from "../../util/org-context.js";
 import { findValueObjectInScope } from "../../util/reachable-types.js";
 import {
   aggregateIsEventSourced,
@@ -409,18 +408,6 @@ export const BACKEND_DETECTORS: Readonly<Record<BackendConstruct, BackendDetecto
       });
     }
     return out;
-  },
-  "tenancy:remote-registry@deployable": (ctx, sys, d) => {
-    const registryCtx = registryContextName(sys);
-    if (!registryCtx || d.contextNames.includes(registryCtx) || !contextReadsOrgAncestors(ctx))
-      return [];
-    return [
-      {
-        what: `context '${ctx.name}' reads 'organizationContext.ancestors' (its registry '${sys.tenancy?.registryName}' is hosted by another deployable)`,
-        source: ctx.name,
-        origin: ctx.origin,
-      },
-    ];
   },
   "read:shareable-off-host@deployable": (ctx, sys, d) => {
     const contexts = sys.subdomains.flatMap((s) => s.contexts);

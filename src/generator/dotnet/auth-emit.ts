@@ -32,7 +32,6 @@ import {
 import { devStubIdExpr } from "../_auth/dev-stub-id.js";
 import { claimFromOriginString } from "../_auth/origin-claim.js";
 import { renderDotnetLogCall } from "../_obs/render-dotnet.js";
-import { registryAncestorsSql } from "../_persistence/registry-walk.js";
 import { CS_NAME } from "./cs-symbols.js";
 import { ROLE_ROOT } from "./layout.js";
 import { renderCsType } from "./render-expr.js";
@@ -61,36 +60,15 @@ export function emitAuthFiles(
   sys: SystemIR,
   ns: string,
   out: Map<string, string>,
-  plan: OrgContextPlan = { gate: false, ancestors: false },
-  /** The quoted registry table the ancestors walk reads (`registryTableSql`). */
-  registryTable?: string,
-  usingDapper = false,
+  plan: OrgContextPlan = { gate: false },
 ): void {
   if (!sys.user) return;
   const tenantClaim = sys.tenancy?.claimField;
   // The operating-scope switch gate (`organizationContext`) exists only where
   // the system declares tenancy and something reads the operating org.
   const orgContext = !!tenantClaim && plan.gate;
-  const registry =
-    orgContext && plan.registry && registryTable
-      ? {
-          name: plan.registry.name,
-          table: registryTable,
-          ancestors: plan.ancestors,
-          usingDapper,
-        }
-      : undefined;
-  out.set(
-    "Auth/User.cs",
-    renderUserRecord(
-      sys.user,
-      ns,
-      tenantClaim,
-      orgContext,
-      registry?.ancestors ? registry.name : undefined,
-      registry?.name,
-    ),
-  );
+  const registry = orgContext && plan.registry ? { name: plan.registry.name } : undefined;
+  out.set("Auth/User.cs", renderUserRecord(sys.user, ns, tenantClaim, orgContext, registry?.name));
   out.set("Auth/EventOrigin.cs", renderEventOrigin(ns));
   out.set("Auth/IUserVerifier.cs", renderVerifierInterface(ns));
   out.set("Auth/ICurrentUserAccessor.cs", renderAccessorInterface(ns));
@@ -1263,9 +1241,6 @@ function renderUserRecord(
   ns: string,
   tenantClaim?: string,
   orgContext = false,
-  /** The registry whose id the ancestor set holds, when a hosted context reads
-   *  `organizationContext.ancestors`. */
-  ancestorsOf?: string,
   registryName?: string,
 ): string {
   const params = user.fields
@@ -1304,16 +1279,6 @@ function renderUserRecord(
     [System.Text.Json.Serialization.JsonIgnore]
     public ${registryName}Id? OperatingOrgId =>
         Guid.TryParse(OperatingOrg, out var __g) ? new ${registryName}Id(__g) : null;`
-        : ""
-    }${
-      ancestorsOf
-        ? `
-
-    /// <summary><c>organizationContext.ancestors</c> — the operating org and
-    /// every org above it on the registry tree, resolved once per request by
-    /// UserMiddleware.  Empty on the system principal.</summary>
-    [System.Text.Json.Serialization.JsonIgnore]
-    public IReadOnlyList<${ancestorsOf}Id> OperatingAncestors { get; set; } = ${CS_NAME.Array}.Empty<${ancestorsOf}Id>();`
         : ""
     }`
       : "";
@@ -1410,7 +1375,7 @@ function renderMiddleware(
   tenantClaim: string | undefined,
   /** The registry this deployable hosts: a requested org is admitted when the
    *  caller can read that row through the registry's read scope. */
-  registry?: { name: string; table: string; ancestors: boolean; usingDapper: boolean },
+  registry?: { name: string },
 ): string {
   // Bypass list — framework endpoints that should NEVER require auth.
   // Liveness / OpenAPI / Swagger UI all read freely.  Path-prefix
@@ -1491,15 +1456,7 @@ function renderMiddleware(
                 return;
             }${registry ? "\n            operatingOrg = requestedOrgContext;" : ""}
         }
-        user.OperatingOrg = operatingOrg;${
-          registry?.ancestors
-            ? `
-        user.OperatingAncestors = await OperatingAncestorsAsync(${registry.usingDapper ? "dataSource" : "db"}, operatingOrg, ctx.RequestAborted);`
-            : ""
-        }`
-    : "";
-  const walkSql = registry
-    ? registryAncestorsSql(registry.table, registry.usingDapper ? "@org" : "{0}")
+        user.OperatingOrg = operatingOrg;`
     : "";
   const registryHelpers = registry
     ? `
@@ -1512,31 +1469,6 @@ function renderMiddleware(
     {
         if (!Guid.TryParse(org, out var raw)) return false;
         return await orgs.GetByIdAsync(new ${idClass}(raw), ct) is not null;
-    }${
-      registry.ancestors
-        ? `
-
-    /// <summary><c>organizationContext.ancestors</c> for <paramref name="org"/>:
-    /// the org and every org above it, walked over <c>parent</c> with
-    /// <c>UNION</c> so a cycle terminates.  Called once per request.</summary>
-    private static async Task<IReadOnlyList<${idClass}>> OperatingAncestorsAsync(${
-      registry.usingDapper ? "NpgsqlDataSource db" : "AppDbContext db"
-    }, string org, CancellationToken ct)
-    {
-        if (!Guid.TryParse(org, out var raw)) return ${CS_NAME.Array}.Empty<${idClass}>();${
-          registry.usingDapper
-            ? `
-        await using var conn = await db.OpenConnectionAsync(ct);
-        var ids = await conn.QueryAsync<Guid>(new CommandDefinition(${JSON.stringify(walkSql)}, new { org = raw }, cancellationToken: ct));
-        return ids.Select(id => new ${idClass}(id)).ToList();`
-            : `
-        var ids = await db.Database
-            .SqlQueryRaw<Guid>(${JSON.stringify(`SELECT a.id AS "Value" FROM (${walkSql}) a`)}, raw)
-            .ToListAsync(ct);
-        return ids.Select(id => new ${idClass}(id)).ToList();`
-        }
-    }`
-        : ""
     }`
     : "";
   const orgContextForbidden = orgContext
@@ -1569,17 +1501,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Threading;
 using ${ns}.${ROLE_ROOT.Domain}.Ids;
-using ${ns}.${ROLE_ROOT.Domain}.${plural(registry.name)};${
-              registry.ancestors
-                ? registry.usingDapper
-                  ? `
-using Dapper;
-using Npgsql;`
-                  : `
-using Microsoft.EntityFrameworkCore;
-using ${ns}.${ROLE_ROOT.Infrastructure}.Persistence;`
-                : ""
-            }`
+using ${ns}.${ROLE_ROOT.Domain}.${plural(registry.name)};`
           : ""
       }`
     : "";
@@ -1617,15 +1539,7 @@ public sealed class UserMiddleware
     }
 
     public async Task InvokeAsync(HttpContext ctx, IUserVerifier verifier${
-      registry
-        ? `, I${registry.name}Repository orgs${
-            registry.ancestors
-              ? registry.usingDapper
-                ? ", NpgsqlDataSource dataSource"
-                : ", AppDbContext db"
-              : ""
-          }`
-        : ""
+      registry ? `, I${registry.name}Repository orgs` : ""
     })
     {
         var path = ctx.Request.Path.HasValue ? ctx.Request.Path.Value : "/";

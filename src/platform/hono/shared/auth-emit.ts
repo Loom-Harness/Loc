@@ -96,7 +96,7 @@ export function emitAuthFiles(
   out.set(authFile("user-types"), renderUserTypes(sys.user, plan, membership));
   out.set(authFile("verifier"), renderVerifier());
   out.set(authFile("principal-copy"), renderPrincipalCopyModule(principalCopy(sys) ?? []));
-  // The switch outside the caller's top org records itself where the registry
+  // A switch to an org other than the home org records itself where the registry
   // is hosted (the access record lives in the registry's context).
   const recordsAccess = plan.registry !== undefined && accessRecord(sys) !== undefined;
   out.set(
@@ -383,10 +383,8 @@ function envOverridableExpr(envVar: string, v: AuthValueIR | undefined): string 
  *  this the generated project fails `tsc` with
  *  `TS2503: Cannot find namespace 'Ids'` (D6/P2).  Empty when no claim is
  *  id-typed, so the common shape keeps its current byte-for-byte output. */
-function idsImport(user: UserIR, ancestors = false): string[] {
-  return claimsReferenceIds(user.fields) || ancestors
-    ? [`import * as Ids from "${barrel("ids")}";`, ""]
-    : [];
+function idsImport(user: UserIR): string[] {
+  return claimsReferenceIds(user.fields) ? [`import * as Ids from "${barrel("ids")}";`, ""] : [];
 }
 
 /** The enum types a claim shape names live in `domain/value-objects.ts`;
@@ -445,13 +443,6 @@ function renderUserTypes(user: UserIR, plan: OrgContextPlan, membership: boolean
           "  role?: string | null;",
         ]
       : []),
-    ...(plan.ancestors && user.registry
-      ? [
-          "  /** `organizationContext.ancestors` — the operating org and every org",
-          "   *  above it on the registry tree, resolved once per request. */",
-          `  operatingAncestors: ${renderTsType({ kind: "array", element: { kind: "id", targetName: user.registry } })};`,
-        ]
-      : []),
     "}",
   ];
   return (
@@ -462,7 +453,7 @@ function renderUserTypes(user: UserIR, plan: OrgContextPlan, membership: boolean
       "// derives the request principal `User` from it.  Downstream route",
       "// handlers / workflow handlers reference `User` via the magic",
       "// `currentUser` identifier.",
-      ...idsImport(user, plan.ancestors),
+      ...idsImport(user),
       ...enumsImport(user),
       "export interface UserClaims {",
       ...fields,
@@ -540,7 +531,6 @@ function renderMiddleware(
     recordsAccess && admitsMember
       ? "; /** Entered the operating org by a crossTenant rule: no membership is needed there. */ accessEntry: boolean"
       : "";
-  const ancestors = plan.ancestors;
   const idField = actorIdField(user);
   const stampActorId = idField ? `\n  if (ctx) ctx.actorId = String(user.${idField});` : "";
   // The caller's home org: the tenancy claim value, "" when absent.  Read only
@@ -568,12 +558,11 @@ function renderMiddleware(
   // refused switch answers 403 before any handler — and no write — runs.  The
   // admission check reads the registry under the HOME principal (the caller's
   // own read scope), so it is bound to the ambient frame first.
-  const ancestorsSlot = ancestors ? ", operatingAncestors: [] " : " ";
   const buildUser = orgContext
     ? [
         `const homeOrg = ${homeOrgExpr};`,
         `  const requestedOrgContext = c.req.header("${ORG_CONTEXT_HEADER}");`,
-        `  const homeUser: User = { ${claimsSpread}, operatingOrg: homeOrg${ancestorsSlot}};`,
+        `  const homeUser: User = { ${claimsSpread}, operatingOrg: homeOrg };`,
         "  const frame = requestContext();",
         "  if (frame) frame.currentUser = homeUser;",
         `  const operatingOrg = await orgContextFor(homeOrg, requestedOrgContext${admitsMember ? `, String(claims.${idField ?? "id"})` : ""});`,
@@ -581,27 +570,23 @@ function renderMiddleware(
         ...(recordsAccess
           ? [
               // A caller with an active membership in the org is a member there:
-              // no reason, no record.  Anyone else outside their top org was
+              // no reason, no record.  Anyone else outside their home org was
               // admitted by a crossTenant rule, and that entry is access: it
               // needs a reason, is recorded, and needs no membership.
               ...(admitsMember
                 ? [
                     "  let viaAccess = false;",
-                    `  if (operatingOrg !== homeOrg && (await leavesTopOrg(homeOrg, operatingOrg)) && !(orgRegistry !== null && (await orgRegistry.isMember(String(claims.${idField ?? "id"}), operatingOrg)))) {`,
+                    `  if (operatingOrg !== homeOrg && !(orgRegistry !== null && (await orgRegistry.isMember(String(claims.${idField ?? "id"}), operatingOrg)))) {`,
                     "    viaAccess = true;",
                   ]
-                : [
-                    "  if (operatingOrg !== homeOrg && (await leavesTopOrg(homeOrg, operatingOrg))) {",
-                  ]),
+                : ["  if (operatingOrg !== homeOrg) {"]),
               `    const reason = (c.req.header("${ACCESS_REASON_HEADER}") ?? "").trim();`,
               '    if (reason === "" || reason.length > ACCESS_REASON_MAX_LENGTH) return accessReasonRefused(c);',
               `    await recordAccess(String(claims.${idField ?? "id"}), operatingOrg, reason);`,
               "  }",
             ]
           : []),
-        ancestors
-          ? "  const user: User = { ...homeUser, operatingOrg, operatingAncestors: await operatingAncestorsOf(operatingOrg) };"
-          : "  const user: User = { ...homeUser, operatingOrg };",
+        "  const user: User = { ...homeUser, operatingOrg };",
         ...(recordsAccess && admitsMember ? ['  if (viaAccess) c.set("accessEntry", true);'] : []),
       ].join("\n")
     : arrayClaimDefaults.length > 0
@@ -610,11 +595,7 @@ function renderMiddleware(
   // The same derivation for a principal built OUTSIDE a request (a context
   // integration test): no header, so the operating org is the home org.
   const buildPrincipal = orgContext
-    ? `const user: User = { ${claimsSpread}, operatingOrg: ${homeOrgExpr}${ancestorsSlot}};${
-        ancestors
-          ? "\n  user.operatingAncestors = await operatingAncestorsOf(user.operatingOrg);"
-          : ""
-      }`
+    ? `const user: User = { ${claimsSpread}, operatingOrg: ${homeOrgExpr} };`
     : arrayClaimDefaults.length > 0
       ? `const user: User = { ${claimsSpread} };`
       : `const user: User = claims;`;
@@ -630,17 +611,16 @@ function renderMiddleware(
     ? `
 /** The registry reads the switch gate needs, bound to the database at boot
  *  (boot.ts).  \`canRead\` loads the requested registry row through the
- *  registry's read scope under the ambient (home) principal; \`ancestors\` walks
- *  \`parent\` upward with set semantics, so it terminates on a cycle. */
+ *  registry's read scope under the ambient (home) principal. */
 export interface OrgRegistry {
   canRead(org: string): Promise<boolean>;
-  ancestors(org: string): Promise<string[]>;${
-    admitsMember
-      ? `
+${
+  admitsMember
+    ? `
   /** Does the user hold an active membership in the org? */
   isMember(user: string, org: string): Promise<boolean>;`
-      : ""
-  }
+    : ""
+}
 }
 
 let orgRegistry: OrgRegistry | null = null;
@@ -655,7 +635,7 @@ export interface AccessRecorder {
 
 let accessRecorder: AccessRecorder | null = null;
 
-/** Bind the access-record write (boot.ts).  Unbound, a switch outside the top
+/** Bind the access-record write (boot.ts).  Unbound, a switch away from the home
  *  org fails rather than go unrecorded. */
 export function registerAccessRecorder(recorder: AccessRecorder): void {
   accessRecorder = recorder;
@@ -664,22 +644,12 @@ export function registerAccessRecorder(recorder: AccessRecorder): void {
 /** The longest access reason, in characters after trimming. */
 const ACCESS_REASON_MAX_LENGTH = ${ACCESS_REASON_MAX_LENGTH};
 
-/** Is \`operatingOrg\` outside the top-level org of \`homeOrg\`?  Two orgs share a
- *  top-level org exactly when their ancestor sets (the org and every org above
- *  it) meet at the root; an org the registry does not hold has no ancestors, so
- *  it is outside every tree. */
-async function leavesTopOrg(homeOrg: string, operatingOrg: string): Promise<boolean> {
-  if (orgRegistry === null) return true;
-  const home = new Set([homeOrg, ...(await orgRegistry.ancestors(homeOrg))]);
-  return !(await orgRegistry.ancestors(operatingOrg)).some((org) => home.has(org));
-}
-
 async function recordAccess(actor: string, org: string, reason: string): Promise<void> {
   if (accessRecorder === null) throw new Error("access recorder is not registered");
   await accessRecorder.record(actor, org, reason);
 }
 
-/** RFC 7807 400 for a switch outside the caller's top org that gives no reason
+/** RFC 7807 400 for a switch to an org other than the caller's own that gives no reason
  *  (or one too long) — answered before any handler runs, with nothing written. */
 function accessReasonRefused(c: Context) {
   return c.body(
@@ -699,22 +669,11 @@ function accessReasonRefused(c: Context) {
     : ""
 }
 /** Bind the registry reads (boot.ts).  Unbound, only the home org is admitted
- *  and the ancestor set is empty — fail-closed. */
+ *  — fail-closed. */
 export function registerOrgRegistry(registry: OrgRegistry): void {
   orgRegistry = registry;
 }
-${
-  ancestors
-    ? `
-/** \`organizationContext.ancestors\` for \`org\` — the org and every org above
- *  it.  Called once per request; the principal carries the result. */
-async function operatingAncestorsOf(org: string): Promise<User["operatingAncestors"]> {
-  if (orgRegistry === null || org === "") return [];
-  return (await orgRegistry.ancestors(org)) as User["operatingAncestors"];
-}
 `
-    : ""
-}`
     : "";
   const orgContextSeam = orgContext
     ? `${registrySeam}
@@ -1022,7 +981,6 @@ function renderSystemPrincipal(
   plan: OrgContextPlan,
 ): string {
   const orgContext = plan.gate;
-  const ancestors = plan.ancestors;
   const idField = actorIdField(user);
   const entries = user.fields.map((f) => {
     const v =
@@ -1031,12 +989,7 @@ function renderSystemPrincipal(
         : systemValueFor(f);
     return `    ${snakeToCamel(f.name)}: ${v},`;
   });
-  const tenantSlots = [
-    ...(orgContext ? ['    operatingOrg: origin?.tenant ?? "",'] : []),
-    // A reactor reading the ancestors is refused at phase ⑦
-    // (`loom.org-context-ancestors-in-reactor`): the system principal has none.
-    ...(ancestors ? ["    operatingAncestors: [],"] : []),
-  ];
+  const tenantSlots = [...(orgContext ? ['    operatingOrg: origin?.tenant ?? "",'] : [])];
   // The event's tenant is the OPERATING org of the raising request: a reactor
   // runs in the org the triggering write happened in, switched or not.
   const tenantOf = orgContext

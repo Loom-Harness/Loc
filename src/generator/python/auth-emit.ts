@@ -22,7 +22,6 @@ import { devStubIdExpr } from "../_auth/dev-stub-id.js";
 import { claimFromOriginString } from "../_auth/origin-claim.js";
 import { pyRef } from "../_imports/python.js";
 import { LogEvents } from "../_obs/log-events.js";
-import { registryAncestorsSql } from "../_persistence/registry-walk.js";
 import { PYTHON_RUNTIME } from "../_symbols/plan.js";
 import { PY_CALENDAR_DATE } from "./emit/calendar-date.js";
 import { authFile, authModule, PY_FILES, PYM, vRow } from "./layout.js";
@@ -57,19 +56,17 @@ export function emitPyAuthFiles(
   auth?: AuthIR,
   tenantClaim?: string,
   /** The operating-scope facts this deployable emits from (`orgContextPlan`). */
-  plan: OrgContextPlan = { gate: false, ancestors: false },
-  /** The quoted registry table the ancestors walk reads (`registryTableSql`). */
-  registryTable?: string,
+  plan: OrgContextPlan = { gate: false },
 ): void {
   // The operating-scope switch gate (`organizationContext`) exists only under
   // tenancy and only where something reads the operating org.
   const orgContext = !!tenantClaim && plan.gate;
   out.set(PY_FILES.authInit, "");
-  out.set(authFile("user"), renderUserModule(user, tenantClaim, orgContext, plan.ancestors));
+  out.set(authFile("user"), renderUserModule(user, tenantClaim, orgContext));
   out.set(authFile("verifier"), VERIFIER_PY);
   out.set(
     PY_FILES.authMiddleware,
-    renderAuthMiddleware(user, !!auth, tenantClaim, orgContext, plan, registryTable),
+    renderAuthMiddleware(user, !!auth, tenantClaim, orgContext, plan),
   );
   // /auth/me is emitted whenever a backend has auth — the frontend `auth: ui`
   // guard probes it, and it works for both the OIDC verifier and the dev stub.
@@ -137,12 +134,7 @@ function stubValueForType(t: TypeIR): string {
   }
 }
 
-function renderUserModule(
-  user: UserIR,
-  tenantClaim?: string,
-  orgContext = false,
-  ancestors = false,
-): string {
+function renderUserModule(user: UserIR, tenantClaim?: string, orgContext = false): string {
   const fields = user.fields.map((f) => {
     const t = renderPyType(f.optional ? { kind: "optional", inner: f.type } : f.type);
     return `    ${snake(f.name)}: ${t}`;
@@ -162,13 +154,6 @@ function renderUserModule(
         "    # token); a bare class attribute, so asdict()/the /auth/me wire never",
         "    # carries it.",
         '    operating_org = ""',
-        ...(ancestors
-          ? [
-              "    # `organizationContext.ancestors`: the operating org and every org above",
-              "    # it on the registry tree, resolved once per request (same carrier).",
-              "    operating_ancestors = ()",
-            ]
-          : []),
       ]
     : [];
   // `User.guid_claim(name)` — the parse-to-None coercion the registry
@@ -457,14 +442,12 @@ function renderAuthMiddleware(
   tenantClaim: string | undefined,
   orgContext: boolean,
   plan: OrgContextPlan,
-  registryTable: string | undefined,
 ): string {
   const idAttr = actorIdAttr(user);
   // On the deployable that hosts the registry, a requested org other than the
   // home org is admitted when the caller can read that registry row through
   // the registry's read scope; elsewhere only the home org is admitted.
   const registryRow = orgContext && plan.registry ? `${plan.registry.name}Row` : undefined;
-  const ancestors = orgContext && plan.ancestors && !!registryTable;
   const sessionFactory = pyRef(PYM.dbEngine, "session_factory");
   const rowRef = registryRow ? pyRef(vRow(registryRow), registryRow) : "";
   const registrySeam = registryRow
@@ -486,24 +469,6 @@ function renderAuthMiddleware(
         "            return found is not None",
         "    finally:",
         "        current_user_var.reset(token)",
-        ...(ancestors
-          ? [
-              "",
-              "",
-              "async def operating_ancestors_of(org: str) -> tuple[str, ...]:",
-              '    """`organizationContext.ancestors` for `org`: the org and every org above',
-              "    it, walked over `parent` with `UNION` so a cycle terminates.  Resolved",
-              '    once per request; the principal carries the result."""',
-              "    if not _ORG_ID.match(org):",
-              "        return ()",
-              `    async with ${sessionFactory}() as session:`,
-              "        rows = await session.execute(",
-              `            ${pyRef("sqlalchemy", "text")}(${JSON.stringify(registryAncestorsSql(registryTable!, ":org"))}),`,
-              '            {"org": org},',
-              "        )",
-              "        return tuple(str(r[0]) for r in rows)",
-            ]
-          : []),
       ]
     : [];
   const claimAttr = tenantClaim ? snake(tenantClaim) : null;
@@ -621,11 +586,6 @@ function renderAuthMiddleware(
           "                )",
           "            operating_org = requested_org_context",
           '        object.__setattr__(user, "operating_org", operating_org)',
-          ...(ancestors
-            ? [
-                '        object.__setattr__(user, "operating_ancestors", await operating_ancestors_of(operating_org))',
-              ]
-            : []),
         ]
       : []),
     "        request.state.current_user = user",

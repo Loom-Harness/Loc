@@ -102,7 +102,6 @@ import {
   requestComponentNamerFor,
 } from "../_openapi/request-component-names.js";
 import { opUnionResponses, unionMembers } from "../_payload/union-wire.js";
-import { registryTableSql } from "../_persistence/registry-walk.js";
 import { savePreconditionProblems } from "../_persistence/save-precondition-sql.js";
 import { JAVA_RUNTIME, SCHEMA_NAMES } from "../_symbols/plan.js";
 import type { SourceMapRecorder } from "../_trace/sourcemap.js";
@@ -1600,7 +1599,6 @@ function emitProjectFromContexts(
       ? {
           name: plan.registry.name,
           repoPkg: pkgFor("repository-interface", plan.registry.name),
-          tableSql: registryTableSql(system.sys)!,
         }
       : undefined;
     for (const [name, content] of renderAuthFiles(

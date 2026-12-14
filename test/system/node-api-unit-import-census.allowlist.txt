@@ -622,10 +622,6 @@ org-context.ddd d/books-api/accessRecord.routes.ts aggregate books/accessRecord
 org-context.ddd d/books-api/accessRecord.routes.ts repository books/accessRecord.repository
 org-context.ddd d/books-api/account.routes.ts aggregate books/account
 org-context.ddd d/books-api/account.routes.ts repository books/account.repository
-org-context.ddd d/books-api/memo.routes.ts aggregate books/memo
-org-context.ddd d/books-api/memo.routes.ts repository books/memo.repository
-org-context.ddd d/books-api/memoGrant.routes.ts aggregate books/memoGrant
-org-context.ddd d/books-api/memoGrant.routes.ts repository books/memoGrant.repository
 org-context.ddd d/books-api/org.routes.ts aggregate books/org
 org-context.ddd d/books-api/org.routes.ts repository books/org.repository
 outbox.ddd d/fulfillment-api/deadLetter.routes.ts aggregate fulfillment/deadLetter

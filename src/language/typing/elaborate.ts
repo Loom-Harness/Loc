@@ -45,10 +45,8 @@ import {
 import { PARSE_SERVICE, parseMethod } from "../../util/parse-methods.js";
 import {
   ORG_CONTEXT_ACCESSOR,
-  ORG_CONTEXT_ANCESTORS,
   ORG_CONTEXT_ORG,
   PRINCIPAL_IS_SYSTEM,
-  PRINCIPAL_OPERATING_ANCESTORS,
   PRINCIPAL_OPERATING_ORG,
   PRINCIPAL_ROLE,
 } from "../../util/principal.js";
@@ -2259,12 +2257,6 @@ export class Elaborator {
       }
       case "principal": {
         if (name === PRINCIPAL_OPERATING_ORG || name === ORG_CONTEXT_ORG) return Ty.prim("string");
-        if (name === PRINCIPAL_OPERATING_ANCESTORS || name === ORG_CONTEXT_ANCESTORS) {
-          const registry = this.index.tenancyRegistry();
-          return registry
-            ? Ty.array({ kind: "id", target: registry, name: registry.name })
-            : Ty.unknown("unresolved-member");
-        }
         // `currentUser.isSystem` — the built-in system-principal flag (ruling D1).
         if (name === PRINCIPAL_IS_SYSTEM) return Ty.prim("bool");
         // `currentUser.copy` in an `observe` body: the copy of the caller.

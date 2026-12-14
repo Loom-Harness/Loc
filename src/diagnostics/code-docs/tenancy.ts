@@ -29,10 +29,6 @@ export const anchors: Readonly<Record<string, string>> = {
   "loom.cross-tenant-event-ui": "17-auth.md#tenant-less-bodies",
   "loom.tenant-registry-not-constructible":
     "02-systems-and-topology.md#tenancy-by-userclaim-of-registry",
-  "loom.tenancy-registry-remote-unsupported":
-    "02-systems-and-topology.md#organizationcontext--the-operating-scope",
-  "loom.org-context-ancestors-in-reactor":
-    "02-systems-and-topology.md#organizationcontext--the-operating-scope",
   "loom.org-context-surface": "02-systems-and-topology.md#organizationcontext--the-operating-scope",
   "loom.org-context-gate-unmet":
     "02-systems-and-topology.md#organizationcontext--the-operating-scope",

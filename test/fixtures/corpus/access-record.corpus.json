@@ -1,5 +1,5 @@
 {
-  "title": "`accessRecord` \u2014 a switch of the operating org to an org outside the caller's own top-level org needs `x-access-reason` and writes one record per actor, reason and UTC day in the operating org",
+  "title": "`accessRecord` \u2014 a switch of the operating org to an org other than the caller's home org needs `x-access-reason` and writes one record per actor, reason and UTC day in the operating org",
   "doc": "tenancy",
   "backends": [
     "node"

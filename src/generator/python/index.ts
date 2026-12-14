@@ -106,7 +106,6 @@ import {
   opUnionResponses,
   unionMembersJsonSchema,
 } from "../_payload/union-wire.js";
-import { registryTableSql } from "../_persistence/registry-walk.js";
 import {
   type SavePreconditionProblem,
   savePreconditionProblems,
@@ -658,7 +657,6 @@ export function generatePythonForContexts(args: GeneratePythonArgs): Map<string,
       oidc,
       args.sys.tenancy?.claimField,
       orgContextPlan(args.sys, args.deployable.contextNames),
-      registryTableSql(args.sys),
     );
   // First-boot seeding (database-seeding.md): emitted only when a
   // dataset survives filtering (rows on concrete aggregates); the

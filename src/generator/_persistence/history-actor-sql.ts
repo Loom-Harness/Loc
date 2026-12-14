@@ -1,14 +1,13 @@
 // The history actors' reads — ONE set of SQL statements every node persistence
 // adapter sends (`src/ir/plan/history-actor.ts`).
 //
-// Three reads, all over the deployable's own database, none through a read
+// Two reads, all over the deployable's own database, none through a read
 // scope: the history read has already resolved the viewed row through its
 // repository, and each statement names the viewed tenant itself.
 //
 //   members   the membership rows of the distinct actors in the viewed tenant
-//   access    the access records of the actors from outside the viewed
-//             tenant's top org, in the viewed tenant
-//   ancestors the registry's `parent` walk for an org (`registryAncestorsSql`)
+//   access    the access records of the actors whose home org is not the
+//             viewed tenant, in the viewed tenant
 //
 // `?` marks a bound value; a value that is an array stands for a list of
 // values (`IN (?)`), expanded by the caller.
@@ -21,7 +20,6 @@ import { resolveContextSchema } from "../../ir/util/resolve-datasource.js";
 import { TENANT_OWNED_TENANT_ID_FIELD } from "../../ir/util/tenant-stance.js";
 import { snake } from "../../util/naming.js";
 import { ACCESS_RECORD_FIELDS as A } from "../../util/principal.js";
-import { registryAncestorsSql, registryTableSql } from "./registry-walk.js";
 
 const q = (field: string): string => `"${snake(field)}"`;
 
@@ -36,8 +34,6 @@ export interface HistoryActorStatements {
   readonly members: string;
   /** `[tenant, userIds]` → `actor`, `reason`, `first_seen` rows, oldest first. */
   readonly access: string | undefined;
-  /** `[org]` → `id` rows. */
-  readonly ancestors: string | undefined;
 }
 
 /** The statements for one deployable's `hosts` (`historyActorHosts`). */
@@ -58,10 +54,5 @@ export function historyActorStatements(
       `FROM ${tableSql(sys, ar.context, ar.aggregate)} ` +
       `WHERE ${tenant}::text = ? AND ${q(A.actor)}::text IN (?) ORDER BY ${q(A.firstSeen)}`
     : undefined;
-  const registry = hosts.walksRegistry ? registryTableSql(sys) : undefined;
-  return {
-    members,
-    access,
-    ancestors: registry ? registryAncestorsSql(registry, "?") : undefined,
-  };
+  return { members, access };
 }

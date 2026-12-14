@@ -1,7 +1,7 @@
 // The access-record write — ONE set of SQL statements every node persistence
 // adapter sends (`src/ir/plan/access-record.ts`).
 //
-// A switch outside the caller's top org leaves one row per actor, reason and
+// A switch away from the home org leaves one row per actor, reason and
 // UTC day in the operating org.  The write is one transaction of three
 // statements:
 //

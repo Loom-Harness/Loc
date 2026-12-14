@@ -63,10 +63,7 @@ import {
   accessRecordTableSql,
 } from "../../../generator/_persistence/access-record-sql.js";
 import { activeMembershipSql } from "../../../generator/_persistence/membership-sql.js";
-import {
-  registryAncestorsSql,
-  registryTableSql,
-} from "../../../generator/_persistence/registry-walk.js";
+import { registryTableSql } from "../../../generator/_persistence/registry-table.js";
 import { searchPathSchemas } from "../../../generator/_persistence/search-path.js";
 import { TS_RUNTIME } from "../../../generator/_symbols/plan.js";
 import type { SourceMapRecorder } from "../../../generator/_trace/sourcemap.js";
@@ -2871,7 +2868,7 @@ interface ProjectEntryConfig {
     readonly memberSql?: string;
   };
   /** The quoted, schema-qualified access-record table, when the switch gate
-   *  records a switch outside the caller's top org: boot binds the write. */
+   *  records a switch away from the home org: boot binds the write. */
   readonly accessRecordTable?: string;
 }
 
@@ -2977,7 +2974,7 @@ function renderProjectBootTs(cfg: ProjectEntryConfig): string {
   // `canRead` loads the requested row through the registry's read scope —
   // the ambient frame holds the caller's HOME principal while the gate runs —
   // so the registry's own read rules decide which orgs a caller may switch
-  // into.  `ancestors` is the shared recursive walk (`registry-walk.ts`).  A
+  // into.  A
   // value that is not a uuid names no registry row; it never reaches the db.
   // The access-record write (`src/generator/_persistence/access-record-sql.ts`):
   // one transaction holding an advisory lock on the (org, actor, reason, UTC day)
@@ -3011,7 +3008,7 @@ function renderProjectBootTs(cfg: ProjectEntryConfig): string {
         ];
     return [
       "",
-      "// A switch outside the caller's top org writes the access record.",
+      "// A switch to an org other than the home org writes the access record.",
       `${ref(tsNamed(authModule("middleware"), "registerAccessRecorder"))}({`,
       "  async record(actor, org, reason) {",
       ...body,
@@ -3024,28 +3021,19 @@ function renderProjectBootTs(cfg: ProjectEntryConfig): string {
     : (() => {
         const reg = cfg.orgRegistry;
         const table = lowerFirst(plural(reg.name));
-        const walk = registryAncestorsSql(reg.tableSql, "${org}");
         const canRead = usingMikro
           ? `(await db.fork().findOne(${ref(tsNamed(barrel("entities"), `${reg.name}Row`))}, { id: org })) !== null`
           : `(await db.select({ id: ${T.schema}.${table}.id }).from(${T.schema}.${table}).where(${T.and}(${T.eq}(${T.schema}.${table}.id, org), ${ref(tsNamed(barrel("read-scopes"), drizzleScopeFnName({ name: reg.name })))}())).limit(1)).length > 0`;
-        const walkCall = usingMikro
-          ? `((await db.fork().getConnection().execute(${JSON.stringify(registryAncestorsSql(reg.tableSql, "?"))}, [org])) as { id: string }[]).map((r) => r.id)`
-          : `((await db.execute(${T.sql}\`${walk}\`)) as unknown as { rows: { id: string }[] }).rows.map((r) => r.id)`;
         return [
           "",
           "// The operating-scope switch gate reads the tenancy registry: `canRead`",
           "// loads the requested row through the registry's own read scope (the",
-          "// ambient frame holds the caller's HOME principal), and `ancestors` walks",
-          "// `parent` upward — `UNION`, so a cycle terminates.",
+          "// ambient frame holds the caller's HOME principal).",
           `const ORG_ID = /${UUID_PATTERN}/i;`,
           `${ref(tsNamed(authModule("middleware"), "registerOrgRegistry"))}({`,
           "  async canRead(org) {",
           "    if (!ORG_ID.test(org)) return false;",
           `    return ${canRead};`,
-          "  },",
-          "  async ancestors(org) {",
-          "    if (!ORG_ID.test(org)) return [];",
-          `    return ${walkCall};`,
           "  },",
           ...(reg.memberSql === undefined
             ? []
