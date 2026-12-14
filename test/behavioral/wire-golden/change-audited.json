@@ -26,8 +26,10 @@
               "id": "<volatile:key>",
               "isSystem": false,
               "operatingOrg": null,
-              "permissions": null,
-              "role": "auditor"
+              "permissions": [
+                "shop.auditor"
+              ],
+              "role": null
             },
             "after": {
               "qty": 1,
@@ -72,8 +74,10 @@
               "id": "<volatile:key>",
               "isSystem": false,
               "operatingOrg": null,
-              "permissions": null,
-              "role": "auditor"
+              "permissions": [
+                "shop.auditor"
+              ],
+              "role": null
             },
             "after": {
               "qty": 1,
@@ -97,8 +101,10 @@
               "id": "<volatile:key>",
               "isSystem": false,
               "operatingOrg": null,
-              "permissions": null,
-              "role": "auditor"
+              "permissions": [
+                "shop.auditor"
+              ],
+              "role": null
             },
             "after": {
               "qty": 3,
@@ -148,8 +154,10 @@
               "id": "<volatile:key>",
               "isSystem": false,
               "operatingOrg": null,
-              "permissions": null,
-              "role": "auditor"
+              "permissions": [
+                "shop.auditor"
+              ],
+              "role": null
             },
             "after": {
               "qty": 1,
@@ -173,8 +181,10 @@
               "id": "<volatile:key>",
               "isSystem": false,
               "operatingOrg": null,
-              "permissions": null,
-              "role": "auditor"
+              "permissions": [
+                "shop.auditor"
+              ],
+              "role": null
             },
             "after": {
               "qty": 3,
@@ -201,8 +211,10 @@
               "id": "<volatile:key>",
               "isSystem": false,
               "operatingOrg": null,
-              "permissions": null,
-              "role": "auditor"
+              "permissions": [
+                "shop.auditor"
+              ],
+              "role": null
             },
             "after": {
               "qty": 1,
@@ -226,8 +238,10 @@
               "id": "<volatile:key>",
               "isSystem": false,
               "operatingOrg": null,
-              "permissions": null,
-              "role": "auditor"
+              "permissions": [
+                "shop.auditor"
+              ],
+              "role": null
             },
             "after": {
               "qty": 2,
@@ -272,8 +286,10 @@
               "id": "<volatile:key>",
               "isSystem": false,
               "operatingOrg": null,
-              "permissions": null,
-              "role": "auditor"
+              "permissions": [
+                "shop.auditor"
+              ],
+              "role": null
             },
             "after": {
               "qty": 1,
@@ -297,8 +313,10 @@
               "id": "<volatile:key>",
               "isSystem": false,
               "operatingOrg": null,
-              "permissions": null,
-              "role": "auditor"
+              "permissions": [
+                "shop.auditor"
+              ],
+              "role": null
             },
             "after": {
               "qty": 3,
@@ -325,8 +343,10 @@
               "id": "<volatile:key>",
               "isSystem": false,
               "operatingOrg": null,
-              "permissions": null,
-              "role": "auditor"
+              "permissions": [
+                "shop.auditor"
+              ],
+              "role": null
             },
             "after": {
               "qty": 1,
@@ -350,8 +370,10 @@
               "id": "<volatile:key>",
               "isSystem": false,
               "operatingOrg": null,
-              "permissions": null,
-              "role": "auditor"
+              "permissions": [
+                "shop.auditor"
+              ],
+              "role": null
             },
             "after": {
               "qty": 2,
@@ -375,8 +397,10 @@
               "id": "<volatile:key>",
               "isSystem": false,
               "operatingOrg": null,
-              "permissions": null,
-              "role": "auditor"
+              "permissions": [
+                "shop.auditor"
+              ],
+              "role": null
             },
             "after": {
               "qty": 9,
@@ -421,8 +445,10 @@
               "id": "<volatile:key>",
               "isSystem": false,
               "operatingOrg": null,
-              "permissions": null,
-              "role": "auditor"
+              "permissions": [
+                "shop.auditor"
+              ],
+              "role": null
             },
             "after": {
               "qty": 1,
@@ -446,8 +472,10 @@
               "id": "<volatile:key>",
               "isSystem": false,
               "operatingOrg": null,
-              "permissions": null,
-              "role": "auditor"
+              "permissions": [
+                "shop.auditor"
+              ],
+              "role": null
             },
             "after": {
               "qty": 3,
@@ -474,8 +502,10 @@
               "id": "<volatile:key>",
               "isSystem": false,
               "operatingOrg": null,
-              "permissions": null,
-              "role": "auditor"
+              "permissions": [
+                "shop.auditor"
+              ],
+              "role": null
             },
             "after": {
               "qty": 1,
@@ -499,8 +529,10 @@
               "id": "<volatile:key>",
               "isSystem": false,
               "operatingOrg": null,
-              "permissions": null,
-              "role": "auditor"
+              "permissions": [
+                "shop.auditor"
+              ],
+              "role": null
             },
             "after": {
               "qty": 2,
@@ -524,8 +556,10 @@
               "id": "<volatile:key>",
               "isSystem": false,
               "operatingOrg": null,
-              "permissions": null,
-              "role": "auditor"
+              "permissions": [
+                "shop.auditor"
+              ],
+              "role": null
             },
             "after": {
               "qty": 9,
@@ -549,8 +583,10 @@
               "id": "<volatile:key>",
               "isSystem": false,
               "operatingOrg": null,
-              "permissions": null,
-              "role": "auditor"
+              "permissions": [
+                "shop.auditor"
+              ],
+              "role": null
             },
             "after": {
               "qty": 4,
@@ -660,8 +696,10 @@
               "id": "<volatile:key>",
               "isSystem": false,
               "operatingOrg": null,
-              "permissions": null,
-              "role": "auditor"
+              "permissions": [
+                "shop.auditor"
+              ],
+              "role": null
             },
             "after": {
               "qty": 1,
@@ -685,8 +723,10 @@
               "id": "<volatile:key>",
               "isSystem": false,
               "operatingOrg": null,
-              "permissions": null,
-              "role": "auditor"
+              "permissions": [
+                "shop.auditor"
+              ],
+              "role": null
             },
             "after": {
               "qty": 3,
@@ -713,8 +753,10 @@
               "id": "<volatile:key>",
               "isSystem": false,
               "operatingOrg": null,
-              "permissions": null,
-              "role": "auditor"
+              "permissions": [
+                "shop.auditor"
+              ],
+              "role": null
             },
             "after": {
               "qty": 1,
@@ -738,8 +780,10 @@
               "id": "<volatile:key>",
               "isSystem": false,
               "operatingOrg": null,
-              "permissions": null,
-              "role": "auditor"
+              "permissions": [
+                "shop.auditor"
+              ],
+              "role": null
             },
             "after": {
               "qty": 2,
@@ -763,8 +807,10 @@
               "id": "<volatile:key>",
               "isSystem": false,
               "operatingOrg": null,
-              "permissions": null,
-              "role": "auditor"
+              "permissions": [
+                "shop.auditor"
+              ],
+              "role": null
             },
             "after": {
               "qty": 9,
@@ -788,8 +834,10 @@
               "id": "<volatile:key>",
               "isSystem": false,
               "operatingOrg": null,
-              "permissions": null,
-              "role": "auditor"
+              "permissions": [
+                "shop.auditor"
+              ],
+              "role": null
             },
             "after": {
               "qty": 4,
@@ -862,8 +910,10 @@
               "id": "<volatile:key>",
               "isSystem": false,
               "operatingOrg": null,
-              "permissions": null,
-              "role": "auditor"
+              "permissions": [
+                "shop.auditor"
+              ],
+              "role": null
             },
             "after": {
               "qty": 1,
@@ -887,8 +937,10 @@
               "id": "<volatile:key>",
               "isSystem": false,
               "operatingOrg": null,
-              "permissions": null,
-              "role": "auditor"
+              "permissions": [
+                "shop.auditor"
+              ],
+              "role": null
             },
             "after": {
               "qty": 3,
@@ -915,8 +967,10 @@
               "id": "<volatile:key>",
               "isSystem": false,
               "operatingOrg": null,
-              "permissions": null,
-              "role": "auditor"
+              "permissions": [
+                "shop.auditor"
+              ],
+              "role": null
             },
             "after": {
               "qty": 1,
@@ -940,8 +994,10 @@
               "id": "<volatile:key>",
               "isSystem": false,
               "operatingOrg": null,
-              "permissions": null,
-              "role": "auditor"
+              "permissions": [
+                "shop.auditor"
+              ],
+              "role": null
             },
             "after": {
               "qty": 2,
@@ -965,8 +1021,10 @@
               "id": "<volatile:key>",
               "isSystem": false,
               "operatingOrg": null,
-              "permissions": null,
-              "role": "auditor"
+              "permissions": [
+                "shop.auditor"
+              ],
+              "role": null
             },
             "after": {
               "qty": 9,
@@ -990,8 +1048,10 @@
               "id": "<volatile:key>",
               "isSystem": false,
               "operatingOrg": null,
-              "permissions": null,
-              "role": "auditor"
+              "permissions": [
+                "shop.auditor"
+              ],
+              "role": null
             },
             "after": {
               "qty": 4,
@@ -1043,8 +1103,10 @@
               "id": "<volatile:key>",
               "isSystem": false,
               "operatingOrg": null,
-              "permissions": null,
-              "role": "auditor"
+              "permissions": [
+                "shop.auditor"
+              ],
+              "role": null
             },
             "after": null,
             "at": "<timestamp>",
@@ -1082,8 +1144,10 @@
               "id": "<volatile:key>",
               "isSystem": false,
               "operatingOrg": null,
-              "permissions": null,
-              "role": "auditor"
+              "permissions": [
+                "shop.auditor"
+              ],
+              "role": null
             },
             "after": {
               "qty": 1,
@@ -1107,8 +1171,10 @@
               "id": "<volatile:key>",
               "isSystem": false,
               "operatingOrg": null,
-              "permissions": null,
-              "role": "auditor"
+              "permissions": [
+                "shop.auditor"
+              ],
+              "role": null
             },
             "after": {
               "qty": 3,
@@ -1135,8 +1201,10 @@
               "id": "<volatile:key>",
               "isSystem": false,
               "operatingOrg": null,
-              "permissions": null,
-              "role": "auditor"
+              "permissions": [
+                "shop.auditor"
+              ],
+              "role": null
             },
             "after": {
               "qty": 1,
@@ -1160,8 +1228,10 @@
               "id": "<volatile:key>",
               "isSystem": false,
               "operatingOrg": null,
-              "permissions": null,
-              "role": "auditor"
+              "permissions": [
+                "shop.auditor"
+              ],
+              "role": null
             },
             "after": {
               "qty": 2,
@@ -1185,8 +1255,10 @@
               "id": "<volatile:key>",
               "isSystem": false,
               "operatingOrg": null,
-              "permissions": null,
-              "role": "auditor"
+              "permissions": [
+                "shop.auditor"
+              ],
+              "role": null
             },
             "after": {
               "qty": 9,
@@ -1210,8 +1282,10 @@
               "id": "<volatile:key>",
               "isSystem": false,
               "operatingOrg": null,
-              "permissions": null,
-              "role": "auditor"
+              "permissions": [
+                "shop.auditor"
+              ],
+              "role": null
             },
             "after": {
               "qty": 4,
@@ -1263,8 +1337,10 @@
               "id": "<volatile:key>",
               "isSystem": false,
               "operatingOrg": null,
-              "permissions": null,
-              "role": "auditor"
+              "permissions": [
+                "shop.auditor"
+              ],
+              "role": null
             },
             "after": null,
             "at": "<timestamp>",
@@ -1306,6 +1382,20 @@
     },
     {
       "seq": 16,
+      "method": "GET",
+      "path": "/api/audit/trail",
+      "status": 403,
+      "body": {
+        "code": "problem.forbidden",
+        "detail": "Forbidden",
+        "instance": "/api/audit/trail",
+        "status": 403,
+        "title": "Forbidden",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 17,
       "method": "PATCH",
       "path": "/api/orders",
       "status": 405,
@@ -1319,7 +1409,7 @@
       }
     },
     {
-      "seq": 17,
+      "seq": 18,
       "method": "GET",
       "path": "/__loom_no_such_path",
       "status": 404,
@@ -1333,7 +1423,7 @@
       }
     },
     {
-      "seq": 18,
+      "seq": 19,
       "method": "POST",
       "path": "/api/orders",
       "status": 400,
@@ -1347,30 +1437,13 @@
       }
     },
     {
-      "seq": 19,
+      "seq": 20,
       "method": "GET",
       "path": "/api/auth/me",
       "status": 200,
       "body": {
         "id": "<volatile:key>",
-        "role": "admin"
-      }
-    },
-    {
-      "seq": 20,
-      "method": "POST",
-      "path": "/api/orders/{id}/bump",
-      "status": 404,
-      "body": {
-        "code": "problem.not-found",
-        "detail": "Order {id} not found",
-        "instance": "/api/orders/{id}/bump",
-        "params": {
-          "type": "Orders.Order"
-        },
-        "status": 404,
-        "title": "Not Found",
-        "type": "about:blank"
+        "permissions": []
       }
     },
     {
@@ -1392,6 +1465,23 @@
     },
     {
       "seq": 22,
+      "method": "POST",
+      "path": "/api/orders/{id}/bump",
+      "status": 404,
+      "body": {
+        "code": "problem.not-found",
+        "detail": "Order {id} not found",
+        "instance": "/api/orders/{id}/bump",
+        "params": {
+          "type": "Orders.Order"
+        },
+        "status": 404,
+        "title": "Not Found",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 23,
       "method": "POST",
       "path": "/api/orders/{id}/bump",
       "status": 404,
