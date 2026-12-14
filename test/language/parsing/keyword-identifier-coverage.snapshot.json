@@ -1,5 +1,7 @@
 {
-  "AuditEntry": [],
+  "AuditEntry": [
+    "lValue"
+  ],
   "DELETE": [],
   "File": [],
   "GET": [],
