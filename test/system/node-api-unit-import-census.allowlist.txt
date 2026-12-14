@@ -557,6 +557,10 @@ handler-loop-boundary.ddd d/stock-api/item.routes.ts repository stock/item.repos
 handler-loop-boundary.ddd d/stock-api/routes.ts host-schema host/schema
 handler-loop-boundary.ddd d/stock-api/routes.ts repository stock/bin.repository
 handler-loop-boundary.ddd d/stock-api/routes.ts repository stock/item.repository
+handler-match-arms.ddd d/shop-api/item.routes.ts aggregate stock/item
+handler-match-arms.ddd d/shop-api/item.routes.ts repository stock/item.repository
+handler-match-arms.ddd d/shop-api/routes.ts host-schema host/schema
+handler-match-arms.ddd d/shop-api/routes.ts repository stock/item.repository
 handler-paged-run.ddd d/sales-api/order.routes.ts aggregate ordering/order
 handler-paged-run.ddd d/sales-api/order.routes.ts repository ordering/order.repository
 handler-paged-run.ddd d/sales-api/routes.ts host-schema host/schema

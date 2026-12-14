@@ -31,6 +31,7 @@ import {
   isIfLetStmt,
   isIfStmt,
   isLetStmt,
+  isMatchExpr,
   isMatchStmt,
   isMemberSuffix,
   isNameRef,
@@ -534,8 +535,15 @@ function lowerEntryBody(
         returnTags = v.tags;
       } else {
         returnValue = value;
-        const tag = tagOf(s.value, inner);
-        if (tag) returnTags = [tag];
+        const arms =
+          variants && value.kind === "match"
+            ? predicateArmTags(s.value, value, inner, tagOf)
+            : undefined;
+        if (arms) returnTags = arms;
+        else {
+          const tag = tagOf(s.value, inner);
+          if (tag) returnTags = [tag];
+        }
       }
       continue;
     }
@@ -571,6 +579,23 @@ function lowerEntryBody(
     ...(returnValue ? { returnValue } : {}),
     ...(returnTags && variants ? { returnTags } : {}),
   };
+}
+
+/** The variant each arm of a returned predicate `match { cond => v, …, else => w }`
+ *  produces — index-aligned with its arms, then its `else` — so each arm answers
+ *  its own tag.  Undefined unless the match has an `else` and every arm resolves
+ *  to a declared variant; the whole value then keeps one tag. */
+function predicateArmTags(
+  ast: Expression,
+  value: Extract<ExprIR, { kind: "match" }>,
+  env: Env,
+  tagOf: (value: Expression, at: Env) => string | undefined,
+): string[] | undefined {
+  if (!isMatchExpr(ast) || value.subject || value.arms.length === 0 || !ast.elseExpr) {
+    return undefined;
+  }
+  const tags = [...ast.arms.map((a) => a.value), ast.elseExpr].map((v) => tagOf(v, env));
+  return tags.every((t): t is string => t !== undefined) ? tags : undefined;
 }
 
 /** The declared variant a value of type `t` produces: the variant with the

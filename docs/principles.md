@@ -81,12 +81,12 @@ Every Loom model lives in this repository, so a removal or rename rewrites every
 Built-in aggregates such as `DeadLetter` and built-in types such as `ParseError` and `Currency` are ambient and opaque: they have no source an author can see or `unfold`, and the stdlib reference documents them. Access to them goes through the same rules as any aggregate, default-deny included.
 
 ```text
-policy { write DeadLetter requires currentUser.permissions.contains("ops") }
+policy { write DeadLetter requires currentUser.permissions.contains(ops) }
 ```
 
 ## 11. A context belongs to one deployable; deployables meet at the api and at events
 
-A context is hosted by exactly one deployable, in one schema of one of that deployable's databases, so its tables are never shared. Another deployable is asked through its api and told through events; a command never crosses a deployable. An api call inside a workflow is a durable step: a generated idempotency key, retries, a recorded result, and a final failure fails the step like any other.
+A context is hosted by exactly one deployable, in one schema of one of that deployable's databases, so its tables are never shared. Another deployable is asked through its api and told through events; a command never crosses a deployable. An api call inside a workflow sits in a reaction, a durable listener: a generated idempotency key, retries with backoff, and a final failure parks the message as a dead letter.
 
 ```text
 resource billing { for: Billing, kind: api, use: BillingApi }

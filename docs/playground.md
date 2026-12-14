@@ -393,7 +393,9 @@ workspace with no chain, every built-in example among them: Boot records its
 initial migration (named `initial`, the same entry **Record migration…** would
 write) into the workspace and creates the database from it, so an example runs
 on its first Boot. A session that cannot write the workspace (a view-only link,
-a read-only second tab) cannot record it, and its Boot stays blocked. A database the chain cannot describe — one at a unit the chain
+a read-only second tab) records the initial migration in memory only, never
+saves it, and boots the example; a later schema change needs an editable tab.
+Owner: "Both yes". A database the chain cannot describe — one at a unit the chain
 no longer has, or one an earlier playground built without migration tracking
 (a `ddl_hash` row) — is reported, not dropped. The only actions that drop the
 user schemas are the explicit ones: **Reset database** (Database sub-view —

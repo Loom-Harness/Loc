@@ -65,7 +65,7 @@ system RoutedDecl {
         let r = Wallets.all(AnyWallet())
         return r
       }
-      commandHandler RelabelWallet(walletId: Wallet id, next: string) {
+      commandHandler RenameWalletLabel(walletId: Wallet id, next: string) {
         let w = Wallets.get(walletId)
         w.relabel(next)
       }
@@ -75,7 +75,7 @@ system RoutedDecl {
     route GET "/wallets/by_owner/{owner}" -> R.ListWalletsByOwner
     route GET "/wallets/by_label" -> R.ListWalletsByLabel
     route GET "/wallets/any" -> R.ListAnyWallets
-    route POST "/wallets/{walletId}/relabel" -> R.RelabelWallet
+    route POST "/wallets/{walletId}/relabel" -> R.RenameWalletLabel
   }
   storage pg { type: postgres }
   resource st { for: R, kind: state, use: pg }
@@ -175,7 +175,7 @@ const BY_LABEL: Subject = {
 const RELABEL: Subject = {
   method: "post",
   path: "/wallets/{walletId}/relabel",
-  handler: "RelabelWallet",
+  handler: "RenameWalletLabel",
 };
 const ANY: Subject = { method: "get", path: "/wallets/any", handler: "ListAnyWallets" };
 

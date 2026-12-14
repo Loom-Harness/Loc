@@ -32,7 +32,7 @@ audit record's `parentId` by construction rather than convention.
 when the flow enters (HTTP handler, queue consumer, scheduled job) and
 never change for that flow. **Frame-local** fields change every time
 the compiler opens a new scope frame (per `execution-context.md`): a
-workflow step, a nested aggregate operation, a fan-out branch.
+workflow block, a nested aggregate operation, a fan-out branch.
 
 ```
 RequestContext {

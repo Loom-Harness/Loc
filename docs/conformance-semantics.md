@@ -213,7 +213,7 @@ the conforming backends, and the fix that established it.
 - **Conforms.** node, dotnet, java, python, elixir.
 - **A value object refused INSIDE a body is the domain floor, with one
   `errors[]` entry (M-T5.1).** A value object a body builds (`qty := Qty { value:
-  n }` in an operation or a workflow step) refuses at its constructor rather
+  n }` in an operation or a workflow block) refuses at its constructor rather
   than at the request schema, so there is no request member to point at.  It
   answers the domain-floor status and title, the rule's message as `detail`,
   and ONE `errors[]` entry `{pointer: "", message, code?}` — `code` only for a
