@@ -82,7 +82,7 @@ describe("fullstack dotnet — emits an embedded SPA alongside the API", () => {
 
   it("threads apiBaseUrl: '/api' into the SPA's api/config.ts", async () => {
     const files = await generateSystemFiles(FULLSTACK_SOURCE);
-    const config = files.get("app/ClientApp/src/api/config.ts")!;
+    const config = files.get("app/ClientApp/src/api/config.params.ts")!;
     expect(config).toMatch(/"\/api"/);
   });
 
