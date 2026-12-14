@@ -345,7 +345,7 @@ export const UNSUPPORTED_REGISTER: readonly UnsupportedEntry[] = [
       "exactly once.  Drained by threading that same per-FORM ordinal through the ~68 " +
       "react/vue/svelte pack templates that hardcode those names; that PR deletes this gate, " +
       "this row, and lowers the pin.",
-    mission: "#3317",
+    mission: "#3933",
   },
   {
     // ONE code for every row of the per-target capability table
@@ -628,7 +628,6 @@ export const UNSUPPORTED_REGISTER: readonly UnsupportedEntry[] = [
       "`list/4` filter param was needed: the client leg filters the bound list, and a " +
       "SERVER-paged table's filter is refused by the sibling code " +
       "`loom.table-filter-server-paged`, which is where that slice is tracked",
-    mission: "#3317",
     verified: true,
   },
   {

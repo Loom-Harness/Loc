@@ -100,13 +100,22 @@ function main() {
     const key = cache && join(cache, path.replace(/[^\w.-]+/g, "_").slice(0, 200));
     if (key && existsSync(key))
       return raw ? readFileSync(key, "utf8") : JSON.parse(readFileSync(key, "utf8"));
-    let out;
-    try {
-      out = execFileSync("gh", ["api", path], {
+    // A job log carries ANSI colour codes, which a current `gh` refuses to
+    // print unless told to; an older `gh` has no such flag and prints them.
+    const run = (flags) =>
+      execFileSync("gh", ["api", ...flags, path], {
         encoding: "utf8",
         maxBuffer: 512 * 1024 * 1024,
         stdio: ["ignore", "pipe", "pipe"],
       });
+    let out;
+    try {
+      try {
+        out = run(raw ? ["--allow-escape-sequences"] : []);
+      } catch (e) {
+        if (!raw || !/unknown flag/.test(String(e.stderr ?? ""))) throw e;
+        out = run([]);
+      }
     } catch (e) {
       // 410: the log expired; 404: the PR or commit is gone.
       if (!/HTTP 4(04|10)/.test(String(e.stderr ?? ""))) throw e;
