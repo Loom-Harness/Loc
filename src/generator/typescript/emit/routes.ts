@@ -1,3 +1,4 @@
+import { isChangeAudited } from "../../../ir/plan/change-audit.js";
 import { INFO_PATH, SCRAPE_PATHS } from "../../../ir/plan/entry-surface.js";
 import {
   hasDurableEvents,
@@ -279,7 +280,8 @@ export function renderHttpIndex(
       a.operations.some((o) => o.visibility === "public" && (o.audited || opHasProvSite(o))) ||
       !!auditedCreateAction?.audited ||
       !!canonicalDestroy(a)?.audited ||
-      existsReadAggregates(a).length > 0;
+      existsReadAggregates(a).length > 0 ||
+      isChangeAudited(a);
     const repoArg = `new ${a.name}Repository(db, events)`;
     const args = needsTx ? `${repoArg}, db, events` : repoArg;
     return `  app.route("${API_BASE_PATH}/${routeSegmentFor(a.name)}", ${lowerFirst(a.name)}Routes(${args}));`;

@@ -378,7 +378,11 @@ export function generateReactFromContract(
     "src/api/client.ts",
     renderShellFile("api-client", { hasDelete, hasAuthUi: authUi, i18nEnabled }, pack),
   );
-  out.set("src/api/config.ts", renderShellFile("api-config", { apiBaseUrl }, pack));
+  out.set("src/api/config.ts", kitFile("react", "src/api/config.ts"));
+  out.set(
+    "src/api/config.params.ts",
+    `export const DEFAULT_API_BASE = ${JSON.stringify(apiBaseUrl)};\n`,
+  );
   if (authUi) {
     out.set("src/auth/session.ts", AUTH_SESSION_TS);
     out.set("src/auth/AuthGate.tsx", authGateTsx(i18nEnabled));
@@ -425,16 +429,13 @@ export function generateReactFromContract(
   // chrome tokens — it takes its own `chrome.rootErrorTitle` (its raw string
   // carries a full stop that the in-shell heading doesn't) and its own gated
   // `t` import, since it is a separate module.
+  out.set("src/ErrorBoundary.tsx", kitFile("react", "src/ErrorBoundary.tsx"));
+  const rootTitle = shellChromeText("rootErrorTitle", i18nEnabled);
   out.set(
-    "src/ErrorBoundary.tsx",
-    renderShellFile(
-      "error-boundary",
-      {
-        i18nEnabled,
-        errorTitleText: shellChromeText("rootErrorTitle", i18nEnabled),
-      },
-      pack,
-    ),
+    "src/ErrorBoundary.params.ts",
+    i18nEnabled
+      ? `import { t } from "./i18n";\n\nexport const rootErrorTitle = (): string => ${rootTitle.slice(1, -1)};\n`
+      : `export const rootErrorTitle = (): string => ${JSON.stringify(rootTitle)};\n`,
   );
   out.set(
     "src/lib/format.tsx",

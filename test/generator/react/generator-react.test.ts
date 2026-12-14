@@ -134,7 +134,7 @@ describe("react generator", () => {
 
   it("bakes the relative /api base and proxies it to the target port in dev", async () => {
     const files = await buildFiles("examples/acme.ddd");
-    const config = files.get("web_app/src/api/config.ts")!;
+    const config = files.get("web_app/src/api/config.params.ts")!;
     // Same-origin relative base; docker-compose overrides via env, and
     // `vite dev` proxies it to the backend (so no CORS in local dev).
     expect(config).toMatch(/"\/api"/);

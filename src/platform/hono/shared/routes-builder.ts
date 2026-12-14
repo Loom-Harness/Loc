@@ -1,3 +1,4 @@
+import { ref } from "../../../generator/_imports/symbol.js";
 import { refType, tsImportSlot, tsNamed, tsNamespace } from "../../../generator/_imports/ts.js";
 import { numericEncode } from "../../../generator/_numeric/target.js";
 import { renderHonoLogCall } from "../../../generator/_obs/render-hono.js";
@@ -87,6 +88,7 @@ import {
 } from "../../../ir/enrich/version-check.js";
 import { createInputFields, wireCreateDefault } from "../../../ir/enrich/wire-projection.js";
 import type { CachedByIdRead } from "../../../ir/plan/cache.js";
+import { isChangeAudited } from "../../../ir/plan/change-audit.js";
 import {
   canOpLadder,
   createLadder,
@@ -163,6 +165,7 @@ import {
   relativeOpPath,
   servedOperations,
 } from "../../../ir/util/api-surface.js";
+import { historySource } from "../../../ir/util/audit-history.js";
 import { bytesType } from "../../../ir/util/bytes-type.js";
 import {
   canonicalCreate,
@@ -320,7 +323,11 @@ function emitHistoryReader(
     `export async function ${historyReaderName(agg)}(db: ${dbType}, repo: ${agg.name}Repository, id: string${principal}): Promise<AuditEntry[] | null> {`,
     `  const __target = await repo.findById(${T.Ids}.${agg.name}Id(id));`,
     `  if (!__target) return null;`,
-    ...historySelectStatement(ctx.name, agg, usingMikro).map((l) => `  ${l}`),
+    ...historySelectStatement(ctx.name, agg, usingMikro, {
+      schema: ref(tsNamespace(barrel("schema"), "schema")),
+      and: ref(tsNamed("drizzle-orm", "and")),
+      eq: ref(tsNamed("drizzle-orm", "eq")),
+    }).map((l) => `  ${l}`),
     // The actors are resolved when the trail is read, against the tenant that
     // owns the viewed row: the name is never in the audit row.
     ...(resolvesActors && tenant
@@ -530,7 +537,10 @@ export function buildRoutesFile(
   // with the gate/`ignoring` stance enrichment resolved.  `emitAudit` gates it
   // too: a deployable with auditing off writes no rows, and a route serving an
   // always-empty timeline reads as authoritative while saying nothing.
-  const historyFind = emitAudit ? repo?.historyFind : undefined;
+  // A change-audited aggregate's trail is the built-in store's, written by its
+  // observers whatever `emitAudit` says.
+  const historyFind =
+    emitAudit || historySource(agg) === "audit-entries" ? repo?.historyFind : undefined;
   // Lifecycle stamps (audit / softDelete) do NOT touch the route handler:
   // stamping happens persist-time in the drizzle save() (db/audit-stamp.ts),
   // reading the principal from the ambient request context.
@@ -1052,8 +1062,10 @@ export function buildRoutesFile(
       "",
     );
   }
+  // A change-audited aggregate's history read queries the built-in store, so
+  // its router takes `db` as well (`routes.ts` mounts it with the same rule).
   const routerParams =
-    needsTx || existsReads.length > 0
+    needsTx || existsReads.length > 0 || isChangeAudited(agg)
       ? `repo: ${agg.name}Repository, db: ${dbType}, events: ${eventsType}`
       : `repo: ${agg.name}Repository`;
   lines.push(`export function ${lowerFirst(agg.name)}Routes(${routerParams}): ${T.OpenAPIHono} {`);

@@ -10,7 +10,9 @@
 //   - a handler that writes two rows records two entries with one command id;
 //   - a workflow started through its route and a reactor each record under
 //     their own command;
-//   - a read writes nothing and records nothing.
+//   - a read writes nothing and records nothing;
+//   - the row's history (`GET /orders/{id}/history`) is its change entries,
+//     oldest first, each folded into the fields that moved.
 system ChangeAuditedSys {
   user { id: string  role: string }
   subdomain Shop {
@@ -104,6 +106,21 @@ system ChangeAuditedSys {
     // A read writes nothing, so it records nothing.
     expect(api.orders.all().total).toBe(5)
     expect(api.orders.trail().total).toBe(7)
+
+    // The row's history is its own change entries, oldest first, each folded
+    // into the fields that moved: the update moved both fields, the bump one.
+    let trail = api.orders.history(o)
+    expect(trail.count).toBe(3)
+    expect(trail.first().action).toBe("create")
+    let renamed = trail.skip(1).first()
+    expect(renamed.action).toBe("update")
+    expect(renamed.changes.count).toBe(2)
+    let bumped = trail.skip(2).first()
+    expect(bumped.action).toBe("bump")
+    expect(bumped.changes.count).toBe(1)
+    expect(bumped.changes.first().field).toBe("qty")
+    expect(bumped.changes.first().before).toBe(3)
+    expect(bumped.changes.first().after).toBe(4)
 
     api.orders.destroy(o)
     let removed = api.orders.trail().items.where(e => e.action == "destroy")

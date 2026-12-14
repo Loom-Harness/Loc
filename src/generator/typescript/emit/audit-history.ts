@@ -33,10 +33,12 @@ import {
   auditRowTenant,
   auditSensitiveFields,
 } from "../../../ir/plan/audit-snapshot.js";
+import { CHANGE_KIND } from "../../../ir/plan/change-audit.js";
 import type { CopySource, PrincipalCopyEntry } from "../../../ir/plan/principal-copy.js";
 import type { AggregateIR, EnrichedAggregateIR, PayloadIR } from "../../../ir/types/loom-ir.js";
 import {
   historyDiffFields,
+  historySource,
   maskedHistoryFields,
   unmaskedHistoryFields,
 } from "../../../ir/util/audit-history.js";
@@ -395,7 +397,11 @@ export function historySelectStatement(
   context: string,
   agg: EnrichedAggregateIR,
   usingMikro: boolean,
+  /** The spellings of the drizzle schema namespace and the `and` / `eq`
+   *  operators in the importing module — the store read names them. */
+  refs: { schema: string; and: string; eq: string },
 ): string[] {
+  if (historySource(agg) === "audit-entries") return auditEntriesSelect(agg, refs);
   if (usingMikro) {
     return [
       `const __rows = await db.find(${historyRowOf("audit", context, agg.name)}, { targetType: ${JSON.stringify(agg.name)}, targetId: id }, { orderBy: { at: "asc" } });`,
@@ -408,6 +414,29 @@ export function historySelectStatement(
     `  .from(${table})`,
     `  .where(and(eq(${table}.targetType, ${JSON.stringify(agg.name)}), eq(${table}.targetId, id)))`,
     `  .orderBy(${table}.at);`,
+  ];
+}
+
+/** A change-audited aggregate's history: the `change` entries of the row in
+ *  the context's built-in `audit_entries` table, oldest first, as the rows the
+ *  shared mapper diffs.  The entry's `commandId` is the operation id; the
+ *  store keeps no correlation id.  Observers render on the drizzle save only
+ *  (`loom.observe-persistence-unsupported` refuses MikroORM), so this read is
+ *  drizzle's. */
+function auditEntriesSelect(
+  agg: EnrichedAggregateIR,
+  refs: { schema: string; and: string; eq: string },
+): string[] {
+  const table = `${refs.schema}.auditEntries`;
+  const { and, eq } = refs;
+  return [
+    `const __rows: AuditHistoryRow[] = (`,
+    `  await db`,
+    `    .select()`,
+    `    .from(${table})`,
+    `    .where(${and}(${eq}(${table}.kind, ${JSON.stringify(CHANGE_KIND)}), ${eq}(${table}.targetType, ${JSON.stringify(agg.name)}), ${eq}(${table}.targetId, id)))`,
+    `    .orderBy(${table}.at)`,
+    `).map((r) => ({ auditId: r.id, operationId: r.commandId, action: r.action, actor: r.actor, before: r.before, after: r.after, at: r.at, correlationId: null }));`,
   ];
 }
 

@@ -35,6 +35,7 @@
 // -------------------------------------------------------------------------
 import { AUDIT_HISTORY_FIND } from "../../util/audit-names.js";
 import { partContentMask } from "../enrich/mask-taint.js";
+import { isChangeAudited } from "../plan/change-audit.js";
 import type { AggregateIR, FindIR, PayloadIR, TypeIR, WireField } from "../types/loom-ir.js";
 import { PLAIN_FIND_FLAGS } from "../types/loom-ir.js";
 import { aggHasAuditedTarget } from "./audit-capability.js";
@@ -99,12 +100,26 @@ export function unmaskedHistoryFields(
 }
 
 /** True when this aggregate serves a history read: it has at least one audited
- *  command (so rows exist) AND at least one diffable field (so an entry could
+ *  command or is change-audited (so rows exist) AND at least one diffable field (so an entry could
  *  say something).  The second half matters — an aggregate whose every field is
  *  `managed`/`secret` would serve a timeline of empty entries, which reads as
  *  authoritative while carrying no information. */
 export function aggServesHistory(payloads: readonly PayloadIR[], agg: AggregateIR): boolean {
-  return aggHasAuditedTarget(agg) && historyDiffFields(payloads, agg).length > 0;
+  return (
+    (aggHasAuditedTarget(agg) || isChangeAudited(agg)) &&
+    historyDiffFields(payloads, agg).length > 0
+  );
+}
+
+/** Where a history read reads: the legacy `audit_records` of the audited
+ *  commands, or the `change` entries of the built-in `audit_entries` store. */
+export type HistorySource = "audit-records" | "audit-entries";
+
+/** The store `agg`'s history read reads.  An aggregate is never both (an
+ *  `audited` command beside a change-audit observer is refused,
+ *  `loom.observe-audited`). */
+export function historySource(agg: AggregateIR): HistorySource {
+  return isChangeAudited(agg) ? "audit-entries" : "audit-records";
 }
 
 /** The compiler-synthesized `find history(id)` for an audited aggregate.
