@@ -419,9 +419,16 @@ function ladderSurfaces(spec: LadderSpec | undefined): (LadderSurface & { arms: 
  *  ABSENT row) read as the `{id}` placeholder — the ladder's own `{id}` is
  *  already the derivation's spelling. */
 const probePath = (p: string): string =>
-  p
-    .split("?")[0]
-    .replace(/\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}(?=\/|$)/gi, "/{id}");
+  samePlaceholders(
+    p
+      .split("?")[0]
+      .replace(/\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}(?=\/|$)/gi, "/{id}"),
+  );
+
+/** A route path with every path parameter spelled `{id}`: a route is the same
+ *  route whatever its parameter is named (`/{key}` on a projection read is the
+ *  ladder's `/{id}`). */
+const samePlaceholders = (p: string): string => p.replace(/\{[A-Za-z_]\w*\}/g, "{id}");
 
 /** `<METHOD> <path>` keys of every route a ladder probe REFUSES someone on,
  *  plus `tenant:<METHOD> <path>` for a route only the CROSS-TENANT rung
@@ -441,7 +448,7 @@ function refusedRoutes(spec: LadderSpec | undefined): Set<string> {
  *  refusal covers any surface; a cross-tenant refusal covers only a surface
  *  whose sole gate is the tenancy predicate (see `LadderArms.otherTenant`). */
 function isSurfaceRefused(s: GatedSurface, refused: ReadonlySet<string>): boolean {
-  const route = `${s.method} ${s.path}`;
+  const route = `${s.method} ${samePlaceholders(s.path)}`;
   if (refused.has(route)) return true;
   return s.gates.every((g) => g === "tenancy") && refused.has(`tenant:${route}`);
 }
