@@ -107,9 +107,9 @@ import { QUEUE_STATS_TYPE } from "../../util/queue-stats.js";
 import {
   CHANGES_FN,
   SNAPSHOT_FN,
-  TYPE_NAME_FN,
   snapshotAggregateOf,
   snapshotTypeName,
+  TYPE_NAME_FN,
 } from "../../util/snapshot-names.js";
 import { durationUnitOf } from "../../util/temporal.js";
 import { isValueObjectEqualsIntrinsic } from "../../util/value-object-intrinsics.js";

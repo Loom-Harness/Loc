@@ -250,7 +250,7 @@ export function renderStdlibMarkdown(): string {
     "  Operands: `loom.snapshot-operand`.",
     "",
     "`typeName(x)` is the name of the aggregate row `x` is, as a string (`typeName(this)`",
-    "in `Order` is `\"Order\"`).  It is how capability source names its host: the",
+    'in `Order` is `"Order"`).  It is how capability source names its host: the',
     "prelude's `changeAudited` records `targetType: typeName(this)`.  It is resolved at",
     "compile time, so every target renders it as a string literal.",
     "",

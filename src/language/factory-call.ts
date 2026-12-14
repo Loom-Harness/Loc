@@ -28,6 +28,7 @@
 // validator accepts is the order the lowering assigns.
 
 import { type AstNode, AstUtils } from "langium";
+import { builtinDecl } from "./builtin-libraries.js";
 import {
   type Aggregate,
   type CallArg,
@@ -50,7 +51,6 @@ import {
   type PostfixChain,
   type Property,
 } from "./generated/ast.js";
-import { builtinDecl } from "./builtin-libraries.js";
 import { originOf } from "./macro-origin.js";
 
 /** A factory call: the node it is written as, the aggregate it constructs and

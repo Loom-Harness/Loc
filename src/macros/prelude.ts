@@ -23,8 +23,8 @@
 
 import type { Capability, CapabilityMember, Expression } from "../language/generated/ast.js";
 import { AUDIT_ENTRY_AGGREGATE } from "../util/builtin-type-names.js";
-import { ACCESS_RECORD_FIELDS as F, PRINCIPAL_TYPE_NAME } from "../util/principal.js";
 import { COMMAND_NAME, PRINCIPAL_COPY_MEMBER } from "../util/observe-ambient.js";
+import { ACCESS_RECORD_FIELDS as F, PRINCIPAL_TYPE_NAME } from "../util/principal.js";
 import { ROW_VERSION_FIELD } from "../util/row-version.js";
 import { SNAPSHOT_FN, TYPE_NAME_FN } from "../util/snapshot-names.js";
 import {
