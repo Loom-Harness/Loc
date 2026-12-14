@@ -23,7 +23,7 @@ import type {
 import { exprUsesCurrentUser, stmtUsesCurrentUser } from "../../../ir/types/loom-ir.js";
 import { ref } from "../../_imports/symbol.js";
 import { refType, tsNamed } from "../../_imports/ts.js";
-import { aggregateModule, repositoryModule } from "../layout.js";
+import { aggregateModule, authModule, obsModule, repositoryModule } from "../layout.js";
 import { renderTsExpr, renderTsType } from "../render-expr.js";
 import { OBSERVER_APPENDED, renderTsStatements } from "../render-stmt.js";
 import { TT } from "../ts-symbols.js";
@@ -209,4 +209,64 @@ export function writeAppendedMethodLines(agg: AggregateIR): string[] {
     "  }",
     "",
   ];
+}
+
+/** `platform/obs/command.ts`: the command frame an observer reads.  An entry
+ *  that writes rows runs its work in `runCommand(name, …)` (a route through
+ *  the `command(name)` middleware), so every row one invocation writes reads
+ *  the same `command`; a write outside any command (a first-boot seed) reads
+ *  `isPublic` false.  `currentPrincipalCopy()` is `currentUser.copy`: the copy
+ *  of the bound principal, or null when none is bound — always null on a
+ *  deployable with no sign-in (`auth` false). */
+export function renderCommandModule(auth: boolean): string {
+  return [
+    "// Auto-generated.  Do not edit by hand.",
+    'import { AsyncLocalStorage } from "node:async_hooks";',
+    'import { randomUUID } from "node:crypto";',
+    'import type { MiddlewareHandler } from "hono";',
+    ...(auth
+      ? [
+          `import { principalCopy } from "${authModule("principal-copy")}";`,
+          `import { requestContext } from "${obsModule("als")}";`,
+        ]
+      : []),
+    "",
+    "/** The invocation an observer runs in (`command` in an `observe` body). */",
+    "export interface Command {",
+    "  /** The entry invoked. */",
+    "  readonly name: string;",
+    "  /** One uuid per invocation, shared by every row it writes. */",
+    "  readonly id: string;",
+    "  /** True for every entry; false for a write no entry makes. */",
+    "  readonly isPublic: boolean;",
+    "}",
+    "",
+    "const commandStore = new AsyncLocalStorage<Command>();",
+    "",
+    "/** Run `fn` as one invocation of the entry `name`. */",
+    "export function runCommand<T>(name: string, fn: () => Promise<T>): Promise<T> {",
+    "  return commandStore.run({ name, id: randomUUID(), isPublic: true }, fn);",
+    "}",
+    "",
+    "/** A route's middleware: the rest of the request runs as one invocation of `name`. */",
+    "export function command(name: string): MiddlewareHandler {",
+    "  return (_c, next) => runCommand(name, next);",
+    "}",
+    "",
+    "/** The command in flight, or — outside any entry — a write no entry makes. */",
+    "export function currentCommand(): Command {",
+    '  return commandStore.getStore() ?? { name: "", id: randomUUID(), isPublic: false };',
+    "}",
+    "",
+    "/** `currentUser.copy`: the copy of the bound principal, or null. */",
+    "export function currentPrincipalCopy(): Record<string, unknown> | null {",
+    ...(auth
+      ? [
+          "  const user = requestContext()?.currentUser as Record<string, unknown> | null | undefined;",
+          "  return user == null ? null : principalCopy(user);",
+        ]
+      : ["  return null;"]),
+    "}",
+    "",
+  ].join("\n");
 }

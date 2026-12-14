@@ -266,7 +266,7 @@ Validation:
 
 ## `observe` — a post-write observer
 
-`observe onCreate|onUpdate|onDelete [, …] [when <expr>] { … }` runs after the write of its join points, in the save's transaction, as an aggregate, context or capability member. Inside, `this` is the row after the write, `persisted` the row before it, with `currentUser` and `now()`. A failing observer fails the command.
+`observe onCreate|onUpdate|onDelete [, …] [when <expr>] { … }` runs after the write of its join points, in the save's transaction, as an aggregate, context or capability member. Inside, `this` is the row after the write, `persisted` the row before it, with `command`, `currentUser` and `now()`. A failing observer fails the command.
 
 ```ddd
 aggregate Order {
@@ -311,6 +311,42 @@ private async _writeAppended(rows: readonly Ledger[], pendingEvents: ReturnType<
     if (row instanceof Ledger) await new LedgerRepository(tx, this.events).save(row);
   }
 }
+```
+
+### `command` and `currentUser.copy`
+
+An observer also reads the invocation its write runs in. `command.name` is the entry invoked: the handler a route names, else `create`, `destroy`, the operation, the workflow, or `<Workflow>.<Event>` for a reactor. `command.id` is one uuid per invocation, shared by every row it writes, and `command.isPublic` is true for every entry (a request's caller, or the system principal an event runs as) and false for a write no entry makes, such as a first-boot seed. `currentUser.copy` is the copy of the caller as json ([the copy of the caller](../auth.md#the-copy-of-the-caller--principalcopy)), or null when no principal is bound. Neither name means anything outside an `observe` body: `command` is an unknown name there and `copy` is not a claim.
+
+```ddd
+aggregate Trail with appendOnly {
+  action: string  cmd: string  actor: json?
+  create(action: string, cmd: string, actor: json?) { }
+}
+aggregate Order with crudish {
+  title: string
+  observe onCreate, onUpdate, onDelete when command.isPublic {
+    Trail.create(action: command.name, cmd: command.id, actor: currentUser.copy)
+  }
+}
+```
+
+On node each write route runs as one command through its middleware, and the event dispatcher runs each reactor as a command of its own (`platform/obs/command.ts`):
+
+```ts
+// order.ts
+_observeOnCreate(): Trail[] {
+  const __appended: Trail[] = [];
+  if (currentCommand().isPublic) {
+    __appended.push(Trail.create({ action: currentCommand().name, cmd: currentCommand().id, actor: currentPrincipalCopy() }));
+  }
+  return __appended;
+}
+
+// order.routes.ts
+createRoute({ method: "post", path: "/", operationId: "createOrder", middleware: [command("create")] as const, … })
+
+// host/workflows.ts
+await runReactor(opts, "echoOnBumped", event, () => runCommand("Echo.Bumped", () => echoOnBumped(db, dispatcher, event)));
 ```
 
 Validation:

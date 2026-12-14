@@ -88,6 +88,13 @@ import { isIntrinsicMatcher, isThrowKind } from "../../util/intrinsic-matchers.j
 import { intrinsicFor } from "../../util/intrinsics.js";
 import { modelTextEntry } from "../../util/model-text-key.js";
 import { isMoneyZeroCall } from "../../util/money-algebra.js";
+import {
+  COMMAND_MEMBERS,
+  COMMAND_NAME,
+  type CommandMember,
+  isCommandMember,
+  PRINCIPAL_COPY_MEMBER,
+} from "../../util/observe-ambient.js";
 import { PARSE_SERVICE, parseMethod } from "../../util/parse-methods.js";
 import {
   ORG_CONTEXT_ACCESSOR,
@@ -126,6 +133,7 @@ import { mapExprChildren } from "../util/walk.js";
 import { permissionByRuntime, subdomainNamed, subdomainPermissions } from "./lower-permissions.js";
 import { lowerStatement } from "./lower-stmt.js";
 import {
+  COMMAND_TYPE,
   cstText,
   type Env,
   findAmbientEnumForValue,
@@ -622,6 +630,47 @@ function lowerPostfixChain(chain: PostfixChain, env: Env): ExprIR {
     }
     let recv = permIR;
     let recvType: TypeIR = { kind: "primitive", name: "string" };
+    for (let i = 1; i < chain.suffixes.length; i++) {
+      const out = applySuffixToRecv(recv, recvType, chain.suffixes[i]!, env);
+      recv = out.recv;
+      recvType = out.recvType;
+    }
+    return recv;
+  }
+  // Probe: `command.<member>` and `currentUser.copy` in an `observe` body,
+  // where `command` is bound (`src/util/observe-ambient.ts`).  `command.<m>`
+  // is a typed member of the invocation; `currentUser.copy` is its own ref,
+  // not a principal member: it is null with no principal bound, so it
+  // threads no principal.
+  if (
+    first &&
+    isMemberSuffix(first) &&
+    !first.call &&
+    isNameRef(chain.head) &&
+    env.locals.get(COMMAND_NAME)?.kind === "command" &&
+    ((chain.head.name === COMMAND_NAME && isCommandMember(first.member)) ||
+      (chain.head.name === "currentUser" && first.member === PRINCIPAL_COPY_MEMBER))
+  ) {
+    let recv: ExprIR;
+    let recvType: TypeIR;
+    if (chain.head.name === COMMAND_NAME) {
+      recvType = { kind: "primitive", name: COMMAND_MEMBERS[first.member as CommandMember] };
+      recv = {
+        kind: "member",
+        receiver: { kind: "ref", name: COMMAND_NAME, refKind: "command", type: COMMAND_TYPE },
+        member: first.member,
+        receiverType: COMMAND_TYPE,
+        memberType: recvType,
+      };
+    } else {
+      recvType = { kind: "optional", inner: { kind: "primitive", name: "json" } };
+      recv = {
+        kind: "ref",
+        name: PRINCIPAL_COPY_MEMBER,
+        refKind: "principal-copy",
+        type: recvType,
+      };
+    }
     for (let i = 1; i < chain.suffixes.length; i++) {
       const out = applySuffixToRecv(recv, recvType, chain.suffixes[i]!, env);
       recv = out.recv;

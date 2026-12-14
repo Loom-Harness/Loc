@@ -224,6 +224,9 @@ interface BodyScope {
   ui?: UiFacet;
   /** Set for a save-time precondition, the one body `persisted` names. */
   persisted?: boolean;
+  /** Set for an `observe` body, the one body `command` and
+   *  `currentUser.copy` name. */
+  observer?: boolean;
 }
 
 /** What a ui (or test) body may name beyond its own bindings.  The page walker
@@ -419,6 +422,10 @@ function verifyRef(
       return;
     case "persisted":
       if (!scope.persisted) miss("stored row (outside a save-time precondition)");
+      return;
+    case "command":
+    case "principal-copy":
+      if (!scope.observer) miss("invocation (outside an `observe` body)");
       return;
     case "this-prop":
       if (!scope.self?.stored.has(e.name)) miss("stored member of `this`");
@@ -741,7 +748,11 @@ function verifyAggregate(agg: AggregateIR, index: ContextIndex, out: LoweringVio
     );
   for (const o of agg.observers ?? [])
     verifyBody(
-      { ...base(`observe on${o.events.join(",")}`, [], o.origin), persisted: true },
+      {
+        ...base(`observe on${o.events.join(",")}`, [], o.origin),
+        persisted: true,
+        observer: true,
+      },
       o.body,
       [o.guard],
       out,

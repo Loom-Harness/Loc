@@ -14,7 +14,14 @@
 // package or the system composer from reading `AggregateIR.observers` itself,
 // or from finding the `append` statements of a body on its own.
 
-import type { AggregateIR, ExprIR, ObserveEventIR, ObserverIR, StmtIR } from "../types/loom-ir.js";
+import type {
+  AggregateIR,
+  BoundedContextIR,
+  ExprIR,
+  ObserveEventIR,
+  ObserverIR,
+  StmtIR,
+} from "../types/loom-ir.js";
 import { walkExprDeep, walkStmtExprsDeep, walkStmtsDeep } from "../util/walk.js";
 
 /** Every `observe` member of `agg`, in run order. */
@@ -42,13 +49,37 @@ export function hasObservers(agg: AggregateIR): boolean {
 export function observersReadPersisted(agg: AggregateIR, event: ObserveEventIR): boolean {
   return observersAt(agg, event).some((o) => {
     let hit = false;
-    const visit = (e: ExprIR) => {
+    forEachExpr(o, (e) => {
       if (e.kind === "ref" && e.refKind === "persisted") hit = true;
-    };
-    walkExprDeep(o.guard, visit);
-    for (const s of o.body) walkStmtExprsDeep(s, visit);
+    });
     return hit;
   });
+}
+
+/** Every expression of `o`: its guard, then its body. */
+function forEachExpr(o: ObserverIR, visit: (e: ExprIR) => void): void {
+  walkExprDeep(o.guard, visit);
+  for (const s of o.body) walkStmtExprsDeep(s, visit);
+}
+
+/** True when an observer of `agg` reads `ambient`: `command` (its name, id
+ *  or isPublic) or `currentUser.copy`.  A write that reaches an observer
+ *  reading `command` must run inside a command. */
+export function observersRead(agg: AggregateIR, ambient: "command" | "principal-copy"): boolean {
+  return observersOf(agg).some((o) => {
+    let hit = false;
+    forEachExpr(o, (e) => {
+      if (e.kind === "ref" && e.refKind === ambient) hit = true;
+    });
+    return hit;
+  });
+}
+
+/** True when an observer in `ctx` reads `command`: every entry of `ctx` that
+ *  writes rows then runs its work inside the command `entryCommand` names
+ *  (`src/ir/plan/entry-surface.ts`). */
+export function contextReadsCommand(ctx: BoundedContextIR): boolean {
+  return ctx.aggregates.some((a) => observersRead(a, "command"));
 }
 
 /** An `append` statement of an observer body. */

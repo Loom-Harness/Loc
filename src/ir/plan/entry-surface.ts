@@ -557,6 +557,49 @@ export function requiresSignIn(d: DeployableIR, sys: Pick<SystemIR, "user">): bo
   return !!(d.auth?.required && sys.user);
 }
 
+/** The command an entry runs its writes in: what an `observe` body reads as
+ *  `command` (`src/util/observe-ambient.ts`).  Every invocation of the entry
+ *  is one command with a fresh id; `isPublic` is true for every entry, since
+ *  every entry has a caller (a request's principal, or the system principal
+ *  an event or a timer runs as).  A write no entry makes — a first-boot seed
+ *  — runs in no command and reads `isPublic` false. */
+export interface EntryCommand {
+  /** The entry invoked: the handler a route names, else the lifecycle verb
+   *  (`create`, `destroy`), the operation, the workflow, or
+   *  `<Workflow>.<Event>` for a reactor. */
+  readonly name: string;
+  readonly isPublic: true;
+}
+
+/** The command `entry` runs in, or undefined when it writes no row. */
+export function entryCommand(
+  entry: Pick<Entry, "kind" | "owner" | "trigger">,
+): EntryCommand | undefined {
+  if (ENTRY_KINDS[entry.kind].writes === "none") return undefined;
+  const name = commandName(entry);
+  return name === undefined ? undefined : { name, isPublic: true };
+}
+
+function commandName({ kind, owner, trigger }: Pick<Entry, "kind" | "owner" | "trigger">) {
+  if (owner.handler) return owner.handler;
+  switch (kind) {
+    case "create":
+    case "destroy":
+      return kind;
+    case "operation":
+      return owner.operation;
+    case "workflowStart":
+    case "workflowEventStart":
+      return owner.workflow;
+    case "reactor":
+      return trigger.via === "event" ? `${owner.workflow}.${trigger.event}` : undefined;
+    // A timer writes through its tick event: each reactor and workflow the
+    // tick starts is an entry with a command of its own.
+    default:
+      return undefined;
+  }
+}
+
 /** Every entry `args.deployable` mounts or starts. */
 export function entrySurface(args: EntrySurfaceArgs): EntrySurface {
   const { deployable: d, sys } = args;

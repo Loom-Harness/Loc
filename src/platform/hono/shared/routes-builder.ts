@@ -210,6 +210,7 @@ import { ROW_VERSION_FIELD } from "../../../util/row-version.js";
 import { routeSegmentFor } from "../../../util/storage-names.js";
 import { escapeTargetFieldMember, escapeTargetMember } from "../../../util/target-identifiers.js";
 import { blankTsLiterals } from "../../../util/ts-scan.js";
+import { commandMiddlewareLines } from "./command-entry.js";
 import { errorLadderLines, raisesNotImplemented } from "./error-ladder.js";
 import { referencedDeleteTest } from "./referenced-delete.js";
 
@@ -582,7 +583,13 @@ export function buildRoutesFile(
     "ForbiddenError",
     "ExternHandlerError",
     ...(aggregateCanConflict(agg) ? ["ConcurrencyError"] : []),
-    ...(hasSavePreconditions(agg) ? ["SavePreconditionError"] : []),
+    // The ladder answers a save precondition of an appended row too.
+    ...([
+      agg,
+      ...observerAppendTargets(agg).flatMap((t) => ctx.aggregates.filter((a) => a.name === t)),
+    ].some(hasSavePreconditions)
+      ? ["SavePreconditionError"]
+      : []),
     ...(hasExternOp ? ["NotImplementedError"] : []),
   ];
   lines.push(`import { ${errorNames.join(", ")} } from "${NODE_MODULES.errors}";`);
@@ -1066,6 +1073,7 @@ export function buildRoutesFile(
     lines.push(`      path: "${honoPath(derivedCreate)}",`);
     lines.push(`      tags: ["${derivedRouteTag(agg)}"],`);
     lines.push(`      operationId: "${camelId(derivedCreate.idTokens)}",`);
+    lines.push(...commandMiddlewareLines(ctx, { kind: "create", owner: {} }, "      "));
     lines.push(`      request: {`);
     lines.push(
       // RS-39 — a create with no input fields has an optional body.
@@ -1335,6 +1343,7 @@ export function buildRoutesFile(
     lines.push(`      path: "${honoPath(derivedDestroy)}",`);
     lines.push(`      tags: ["${derivedRouteTag(agg)}"],`);
     lines.push(`      operationId: "${camelId(opDestroy(agg.name))}",`);
+    lines.push(...commandMiddlewareLines(ctx, { kind: "destroy", owner: {} }, "      "));
     lines.push(`      request: { params: z.object({ id: ${T.UuidString} }) },`);
     lines.push(`      responses: {`);
     lines.push(`        204: { description: "No Content" },`);
@@ -2019,6 +2028,9 @@ function emitOperationRoute(
   out.push(`    path: "${honoPath(entry)}",`);
   out.push(`    tags: ["${derivedRouteTag(agg)}"],`);
   out.push(`    operationId: "${camelId(opOperation(agg.name, op.name))}",`);
+  out.push(
+    ...commandMiddlewareLines(ctx, { kind: "operation", owner: { operation: op.name } }, "    "),
+  );
   out.push(`    request: {`);
   out.push(`      params: z.object({ id: ${T.UuidString} }),`);
   // An operation that takes a parameter reads a JSON body (optional while every
@@ -2177,6 +2189,9 @@ function emitReturningOperationRoute(
   out.push(`    path: "${honoPath(entry)}",`);
   out.push(`    tags: ["${derivedRouteTag(agg)}"],`);
   out.push(`    operationId: "${camelId(opOperation(agg.name, op.name))}",`);
+  out.push(
+    ...commandMiddlewareLines(ctx, { kind: "operation", owner: { operation: op.name } }, "    "),
+  );
   out.push(`    request: {`);
   out.push(`      params: z.object({ id: ${T.UuidString} }),`);
   // An operation that takes a parameter reads a JSON body (optional while every
