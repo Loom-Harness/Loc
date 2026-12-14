@@ -196,6 +196,18 @@ function routesFromSmoke(e2eDir: string): string[] {
 /** Locate the emitted frontend project under `outDir` — the dir carrying the
  *  build-tool marker (`vite.config.ts` for vite frameworks, `angular.json` for
  *  Angular) alongside the `e2e/` smoke suite. */
+/** The path the project's bundle is mounted at (`base` in its vite config; `/`
+ *  when it has none).  A frontend deployable mounted beside others (`/admin/`)
+ *  answers only under that prefix: a route requested at the host root is the
+ *  preview server's own 404 page, which has no `<title>` and no `lang`. */
+function mountPrefix(project: string): string {
+  const cfg = path.join(project, "vite.config.ts");
+  const base = fs.existsSync(cfg)
+    ? /\bbase:\s*"([^"]*)"/.exec(fs.readFileSync(cfg, "utf-8"))?.[1]
+    : undefined;
+  return (base ?? "/").replace(/\/$/, "");
+}
+
 function findProject(outDir: string, marker: string): string {
   for (const entry of fs.readdirSync(outDir)) {
     const dir = path.join(outDir, entry);
@@ -373,8 +385,9 @@ describe.skipIf(!ENABLED)("generated frontend clears axe-core (preview + axe)", 
       // axe-core/playwright requires a page from an explicit context.
       const context = await browser.newContext();
       const page = await context.newPage();
+      const prefix = mountPrefix(project);
       for (const route of routes) {
-        await page.goto(`${baseUrl}${route}`, { waitUntil: "networkidle" });
+        await page.goto(`${baseUrl}${prefix}${route}`, { waitUntil: "networkidle" });
         const { violations } = await new AxeBuilder({ page })
           .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"])
           .analyze();
