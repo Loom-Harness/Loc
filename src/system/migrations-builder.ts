@@ -1959,9 +1959,8 @@ function qualifiedName(schema: string | undefined, name: string): string {
  *
  *  A step whose column carries a `default` is NOT blocking: Postgres fills every
  *  existing row from it as part of the ADD.  That is what makes the M-T2.16
- *  rewrite (field default → add-with-default + DROP DEFAULT) clear this gate
- *  without a `--allow-destructive` flag or a TODO comment — the rewrite is
- *  applied upstream of this predicate, in the weaving pass. */
+ *  field default clear this gate without a `--allow-destructive` flag or a
+ *  TODO comment. */
 /** The Postgres empty-array literal for an inline collection column, or
  *  undefined for every other column.  An array-typed column that carries a
  *  `valueArrayChildTable` is a carrier no DDL path creates (its elements live
@@ -1990,10 +1989,8 @@ function isBlockingNotNullAdd(s: MigrationStep): boolean {
  *  (an add whose backfill is a constant becomes add-WITH-DEFAULT → DROP
  *  DEFAULT instead, which rewrites no row); without one, both are destructive (the flip fails on any row holding NULL
  *  — previously ungated).  A NOT-NULL add with NO backfill but a scalar-literal
- *  field default (`addColumnDefault`) instead becomes add-WITH-DEFAULT →
- *  DROP DEFAULT, which is likewise non-destructive and leaves the column with
- *  no DB default (M-T2.16 / #2864 G1, D-3); a declared backfill takes
- *  precedence over it.  Returns the final step list (possibly rewritten
+ *  field default stays a plain add that keeps its DEFAULT; a declared backfill
+ *  fills the existing rows and the model default is set after it.  Returns the final step list (possibly rewritten
  *  for the `--allow-destructive` NOT-NULL path), or throws
  *  {@link MigrationDestructiveError} when a destructive step remains and the
  *  flag is off.  First-run (baseline null) migrations are returned untouched. */
@@ -2192,9 +2189,36 @@ export function applyDestructivePolicy(
   // Backfills applied as an add-with-DEFAULT rather than an UPDATE — consumed
   // all the same, so the discarded-backfill gate below must count them.
   const consumedConstant = new Set<string>();
-  const woven = afterRename.flatMap((s): MigrationStep[] => {
+  const weaveStep = (s: MigrationStep): MigrationStep[] => {
     if (s.op === "addColumn") {
       const b = backfillFor(s.schema, s.table, s.column.name);
+      // A field's declared default is the column's permanent database default.
+      // A declared backfill still decides what the EXISTING rows hold, so the
+      // add is woven without the default and the default is laid down after.
+      if (b && s.column.addColumnDefault !== undefined && s.column.default !== undefined) {
+        const declared = s.column.default;
+        const { default: _kept, ...bareColumn } = s.column;
+        const woven = weaveStep({ ...s, column: bareColumn });
+        let restored = false;
+        const out = woven.map((o): MigrationStep => {
+          if (o.op === "alterColumnDefault" && o.name === s.column.name && o.to === undefined) {
+            restored = true;
+            return { ...o, to: declared };
+          }
+          return o;
+        });
+        if (!restored) {
+          out.push({
+            op: "alterColumnDefault",
+            table: s.table,
+            schema: s.schema,
+            name: s.column.name,
+            from: undefined,
+            to: declared,
+          });
+        }
+        return out;
+      }
       if (b?.constant && s.column.default === undefined) {
         // A constant backfill is laid down as the column's DEFAULT for the
         // width of this migration: `ADD COLUMN … DEFAULT <c> [NOT] NULL`, then
@@ -2245,39 +2269,21 @@ export function applyDestructivePolicy(
           },
         ];
       }
-      // No declared backfill — but the field may carry a `.ddd` default
-      // (`status: string = "pending"`).  Add the column WITH that default so
-      // Postgres backfills every existing row in the one statement, then drop
-      // the default again in the SAME migration (M-T2.16 / #2864 G1, D-3).
-      //
-      // Ordering matters and is not incidental: the declared-backfill branch
-      // above returns first, so a `migration "…" { A.status = … }` block always
-      // WINS over a field default.  The block is the author's explicit,
-      // reviewed statement about this one migration — a field default is a
-      // standing statement about every future row — and only the block can
-      // express the per-row forms (a sibling-field ref, a ternary) that a
-      // column default cannot hold at all.  Running both would be redundant
-      // anyway: the block's UPDATE is `WHERE <col> IS NULL`, and a default-
-      // backfilled column has no NULLs left for it to touch.
-      //
-      // Why the DROP DEFAULT: D-3's whole point is that the column must end up
-      // EXACTLY as it is today — identical to what a fresh `CREATE TABLE` lays
-      // down — so a redeploy from a clean database and one grown by migration
-      // agree, and a row written outside the app does not silently acquire
-      // domain semantics.  The default exists only for the width of this
-      // migration, purely to make the backfill automatic.
-      //
-      // Guarded on `blocking` (NOT NULL, no default of its own): a nullable add
-      // needs no backfill to succeed, and a column that legitimately carries a
-      // DB default (`gen_random_uuid()` on a system table) must keep it.
+      // No declared backfill.  A field's `.ddd` default is already the
+      // column's `default` (`mapField`), so the add above carries it and
+      // Postgres fills every existing row in the one statement; the default
+      // stays, so a writer outside Loom that omits the column takes the model's
+      // value.  A declared backfill wins for the existing rows (the branch
+      // above): only a block can express the per-row forms a column default
+      // cannot hold.
       //
       // A NOT NULL inline-collection column (`tags: string[]`, `skills:
       // Skill[]` → a Postgres array) needs no declared default: its empty
       // value is derivable from the column type alone, and an empty
       // collection is the only value every pre-existing row can honestly
-      // hold.  It rides the same add-WITH-DEFAULT → DROP DEFAULT pair, so the
-      // column ends up identical to a fresh `CREATE TABLE`.  A declared field
-      // default still wins, and a declared backfill wins over both.
+      // hold.  It rides an add-WITH-DEFAULT → DROP DEFAULT pair (as does a
+      // capability's fill), so the column ends up identical to a fresh
+      // `CREATE TABLE`; the empty value is not a model default.
       const addDefault = s.column.addColumnDefault ?? emptyCollectionDefault(s.column);
       if (isBlockingNotNullAdd(s) && addDefault !== undefined) {
         const lit = addDefault;
@@ -2321,7 +2327,8 @@ export function applyDestructivePolicy(
       return [s];
     }
     return [s];
-  });
+  };
+  const woven = afterRename.flatMap(weaveStep);
 
   // A declared backfill must never be silently discarded (F-018 §4).
   //
@@ -4874,7 +4881,7 @@ function mapField(f: FieldIR): MappedColumn {
       name: snake(f.name),
       type,
       nullable: f.optional,
-      ...(addColumnDefault !== undefined ? { addColumnDefault } : {}),
+      ...(addColumnDefault !== undefined ? { addColumnDefault, default: addColumnDefault } : {}),
       ...(enumOf !== undefined ? { enumOf } : {}),
     },
     fkRefTable,
@@ -4887,11 +4894,9 @@ function mapField(f: FieldIR): MappedColumn {
  *  DEFAULT may hold (M-T2.16 / #2864 G1, decision D-3).
  *
  *  This is the ONLY place a `.ddd` default enters `MigrationsIR`, and it lands
- *  on `addColumnDefault` — deliberately NOT on `default`, which is what every
- *  `CREATE TABLE` renderer reads.  So the initial DDL is untouched: the column
- *  keeps its current `"status" TEXT NOT NULL` spelling, and the default the
- *  domain layer owns does not become a second source of truth in the schema.
- *  `applyDestructivePolicy` is the sole consumer; see `ColumnShape.addColumnDefault`.
+ *  on both `addColumnDefault` (the add-time signal the rename and backfill gates
+ *  read) and `default`, which every `CREATE TABLE` renderer reads: the column
+ *  keeps the model's constant default in the database.
  *
  *  `sqlLiteralColumnDefault` is narrower than the backfill subset
  *  (`sqlRenderableExpr`) on purpose — a column default is evaluated with no row
