@@ -710,6 +710,9 @@ function emitRouteHandler(
         })()
       : false;
   const looseBodySchema = answersList ? "z.array(z.unknown())" : "z.unknown()";
+  // The answer's static type must fit the declared schema: an array schema
+  // takes `unknown[]`, not `unknown`.
+  const looseCast = answersList ? "unknown[]" : "unknown";
   let out: string[] = [];
   out.push(`app.openapi(`);
   out.push(`  createRoute({`);
@@ -917,7 +920,7 @@ function emitRouteHandler(
       out.push(
         success.body === "id-object"
           ? `    return httpCtx.json({ id: __result as string }, ${success.status});`
-          : `    return httpCtx.json(__result as unknown, ${success.status});`,
+          : `    return httpCtx.json(__result as ${looseCast}, ${success.status});`,
       );
     } else {
       out.push(`    await ${call};`);
@@ -968,7 +971,7 @@ function emitRouteHandler(
         out.push(
           success.body === "id-object"
             ? `    return httpCtx.json({ id: __result as string }, ${success.status});`
-            : `    return httpCtx.json(__result as unknown, ${success.status});`,
+            : `    return httpCtx.json(__result as ${looseCast}, ${success.status});`,
         );
       } else {
         out.push(`    await ${call};`);
@@ -1194,10 +1197,10 @@ function emitRouteHandler(
         ? ref(tsNamed(NODE_MODULES.projections, projectionWireName({ name: projRet.name })))
         : undefined;
     const payload = queryTimeRet
-      ? `${retExpr} as unknown`
+      ? `${retExpr} as ${looseCast}`
       : projRet
         ? projRet.many
-          ? `${retExpr}.map(${projWire}) as unknown`
+          ? `${retExpr}.map(${projWire}) as ${looseCast}`
           : `${projWire}(${retExpr}) as unknown`
         : ret
           ? ret.isCollection
@@ -1205,7 +1208,7 @@ function emitRouteHandler(
             : typedResponseName
               ? `${wireRespH(retMasked, retRepoVar!, projected)} as z.infer<typeof ${typedResponseName}>`
               : `${wireRespH(retMasked, retRepoVar!, projected)}`
-          : `${encodedScalar(h.returnType, retExpr)} as ${scalar?.ts ?? "unknown"}`;
+          : `${encodedScalar(h.returnType, retExpr)} as ${scalar?.ts ?? looseCast}`;
     if (!inTx) out.push(...dispatchEmits);
     const inlineCache = cached && !dispatchesRecord ? cachedIdExpr(cached) : undefined;
     if (cached && inlineCache && success.body !== "id-object") {
@@ -1287,7 +1290,7 @@ function emitRouteHandler(
             emitTrace && answersObject(h, success.body),
             success.body === "id-object"
               ? "{ id: __result as string }"
-              : `__result as ${typedResponseName ? `z.infer<typeof ${typedResponseName}>` : (scalar?.ts ?? "unknown")}`,
+              : `__result as ${typedResponseName ? `z.infer<typeof ${typedResponseName}>` : (scalar?.ts ?? looseCast)}`,
             success.status,
           )),
       );
