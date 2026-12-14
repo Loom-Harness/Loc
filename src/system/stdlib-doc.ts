@@ -225,7 +225,7 @@ export function renderStdlibMarkdown(): string {
   );
 
   // ---- snapshot / changes ------------------------------------------------
-  out.push("## Snapshots — `snapshot(x)` and `changes(a, b)`");
+  out.push("## Snapshots — `snapshot(x)`, `changes(a, b)` and `typeName(x)`");
   out.push("");
   out.push(
     "Two free calls over an aggregate row, in domain-logic bodies (operations, handlers):",
@@ -248,6 +248,11 @@ export function renderStdlibMarkdown(): string {
     "  before and after a field was added or removed still compare.",
     "- Node only: a frozen target refuses both (`loom.target-frozen-unsupported`).",
     "  Operands: `loom.snapshot-operand`.",
+    "",
+    "`typeName(x)` is the name of the aggregate row `x` is, as a string (`typeName(this)`",
+    'in `Order` is `"Order"`).  It is how capability source names its host: the',
+    "prelude's `changeAudited` records `targetType: typeName(this)`.  It is resolved at",
+    "compile time, so every target renders it as a string literal.",
     "",
   );
 

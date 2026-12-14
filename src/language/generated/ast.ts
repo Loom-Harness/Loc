@@ -2091,7 +2091,7 @@ export interface LValue extends langium.AstNode {
     readonly $type: 'LValue';
     args: Array<CallArg>;
     call: boolean;
-    head: LValueIdent;
+    head: 'AuditEntry' | LValueIdent;
     tail: Array<LValueTail>;
     thisRef: boolean;
 }

@@ -3122,6 +3122,10 @@ system Beta {
     repository Things for Thing`),
   // An `observe` member: its body changes nothing, reads no repository and
   // sends nothing, and an observer on a created row reads no `persisted`.
+  "loom.observe-audited": repoOnly(`    aggregate Order audited with crudish, changeAudited {
+      qty: int
+    }
+    repository Orders for Order`),
   "loom.observe-body-effect": repoOnly(`    event Bumped { by: int }
     aggregate Order with crudish {
       qty: int

@@ -357,6 +357,7 @@ Validation:
 - an event-sourced aggregate (`persistedAs: eventLog`) has no observers → `loom.observe-event-log`;
 - an observer listing `onCreate` reads no `persisted` (a created row has no stored state) → `loom.observe-persisted-on-create`;
 - a deployable on `persistence: mikroorm` refuses observers → `loom.observe-persistence-unsupported`.
+- an aggregate that is both `changeAudited` and `audited` → `loom.observe-audited`.
 
 ## `appendOnly` — rows written once
 
@@ -371,6 +372,49 @@ aggregate Ledger with appendOnly {
 
 - An operation that assigns, adds to or removes from the aggregate's state, a `destroy`, and a workflow or handler `<Repo>.remove(…)` of it are compile errors → `loom.append-only-write`. `with crudish` synthesises an `update` operation and a destroy, so declare `create` by hand.
 - Code Loom did not write (an `extern` operation or handler body, a form-C skeleton route) that reaches the guarded save answers `Immutable` (409) at run time, and the row stands.
+
+## `changeAudited` — every row change recorded
+
+`with changeAudited` is prelude source: three observers that append one built-in `AuditEntry` (kind `change`) per row a command writes, in that write's transaction, whichever operation, handler, workflow or reactor wrote it. A create records the new row as `after`, an update records `before` and `after`, a delete records the removed row as `before`. A read writes nothing and records nothing. `typeName(this)` is the host's aggregate name, resolved at compile time.
+
+```ddd
+capability changeAudited {
+  observe onCreate when command.isPublic {
+    AuditEntry.create(kind: change, targetType: typeName(this), targetId: this.id,
+      action: command.name, commandId: command.id,
+      after: snapshot(this), actor: currentUser.copy, at: now())
+  }
+  observe onUpdate when command.isPublic {
+    AuditEntry.create(kind: change, targetType: typeName(this), targetId: this.id,
+      action: command.name, commandId: command.id,
+      before: snapshot(persisted), after: snapshot(this), actor: currentUser.copy, at: now())
+  }
+  observe onDelete when command.isPublic {
+    AuditEntry.create(kind: change, targetType: typeName(this), targetId: this.id,
+      action: command.name, commandId: command.id,
+      before: snapshot(this), actor: currentUser.copy, at: now())
+  }
+}
+
+aggregate Order with crudish, changeAudited { title: string }
+```
+
+On node each observer returns the entry it appends, and the repository writes it on the save's transaction:
+
+```ts
+_observeOnUpdate(persisted: Order): AuditEntry[] {
+  const __appended: AuditEntry[] = [];
+  if (currentCommand().isPublic) {
+    __appended.push(AuditEntry.create({ kind: AuditKind.change, targetType: "Order", targetId: this.id, action: currentCommand().name, commandId: currentCommand().id, before: persisted.toSnapshot(), after: this.toSnapshot(), actor: currentPrincipalCopy(), at: new Date() }));
+  }
+  return __appended;
+}
+```
+
+- `AuditEntry.create(…)` is the one write Loom code makes to the built-in store, and only as an observer's append; anywhere else it is refused → `loom.builtin-readonly`. The append is also what gives the context its `audit_entries` table.
+- A `changeAudited` aggregate that is also `audited` (or has an `audited` action) would record each write twice → `loom.observe-audited`.
+- `typeName(x)` over anything but an aggregate row → `loom.snapshot-operand`.
+- The frozen targets refuse an `observe` member, so they refuse `changeAudited` too (`loom.target-frozen-unsupported`).
 
 ## `with <Cap>` / `implements <Cap>` — applying a capability
 
