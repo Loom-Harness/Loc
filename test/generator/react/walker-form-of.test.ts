@@ -81,7 +81,7 @@ describe("CreateForm { of: <Aggregate> } auto-dispatch", () => {
     expect(tsx).toMatch(/<Controller[\s\S]*name="quantity"[\s\S]*inputMode="numeric"/);
   });
 
-  it("excludes optional fields from the create form (scaffold-parity rule)", async () => {
+  it("renders optional fields in the create form (no edit page could set them later)", async () => {
     const files = await buildAndGenerate(`
       system S {
         subdomain M {
@@ -106,9 +106,9 @@ describe("CreateForm { of: <Aggregate> } auto-dispatch", () => {
     const tsx = files.get("web/src/pages/create_order.tsx")!;
     expect(tsx).toBeDefined();
     expect(tsx).toMatch(/register\("customerId"\)/);
-    expect(tsx).not.toMatch(/register\("note"\)/);
-    // `note` should not appear in defaultValues either.
-    expect(tsx).not.toMatch(/note:/);
+    expect(tsx).toMatch(/register\("note"\)/);
+    // An untouched optional input submits null, not "".
+    expect(tsx).toMatch(/note: null/);
   });
 
   it("X id targets auto-inject use<TargetPlural>Options() at page-top", async () => {
@@ -324,5 +324,37 @@ describe("CreateForm renders the create-input contract, not raw fields (S1b)", (
     expect(defaults).toMatch(/priority:\s*"High"/);
     // A field with no declared default keeps its type-zero seed.
     expect(defaults).toMatch(/customerId:\s*""/);
+  });
+});
+
+describe("CreateForm { of: <Aggregate> } on shadcn — scalar array", () => {
+  // String tier: the bare `control` an array input's <Controller> names has to
+  // be declared, or the page throws a ReferenceError the moment it renders
+  // (the corpus react build/e2e legs are the behavioural proof).
+  it("declares `control` beside `form` when an array input needs it", async () => {
+    const files = await buildAndGenerate(`
+      system S {
+        subdomain M {
+          context C {
+            aggregate Order with crudish {
+              customerId: string
+              derived display: string = customerId
+              tags:       string[]
+            }
+            repository Orders for Order { }
+          }
+        }
+        ui WebApp {
+          page CreateOrder { route: "/orders/new"  body: CreateForm { of: Order } }
+        }
+        storage loomDb { type: postgres }
+        resource cState { for: C, kind: state, use: loomDb }
+        deployable api { platform: node, contexts: [C], dataSources: [cState], port: 3000 }
+        deployable web { platform: web design: shadcn, targets: api, ui: WebApp, port: 3001 }
+      }
+    `);
+    const tsx = files.get("web/src/pages/create_order.tsx")!;
+    expect(tsx).toMatch(/<Controller control=\{control\} name="tags"/);
+    expect(tsx).toContain("const { control } = form;");
   });
 });

@@ -2,7 +2,7 @@
 // inlined at bundle time with Vite's raw glob, so generation runs in the
 // worker with no fs.
 
-const sources = import.meta.glob<string>("../../../kit/**/*.ts", {
+const sources = import.meta.glob<string>("../../../kit/**/*.{ts,tsx}", {
   eager: true,
   query: "?raw",
   import: "default",

@@ -765,16 +765,10 @@ function emitFormOfAggregate(
   // `Create<Agg>Request` schema, the page object and every backend's create
   // command read.  So a server-owned field (`managed`/`token`/`internal`) or
   // an event-sourced aggregate's folded state never surfaces as an input.
-  // Optional fields are excluded on top — same rule as the scaffold New-page
-  // builder (`!f.optional`); they surface via update-flow operations on the
-  // detail page.
-  // An optional value object is the exception: it renders as an opt-in group
-  // that submits `null` until the user adds it, so the create form offers the
-  // same group the update form does.
+  // Optional fields render too: an optional input submits `null` until it is
+  // filled, and the scaffold has no edit page that could set it later.
   const request = ctx.model.createRequestFields(home, agg);
-  const fields = request.filter(
-    (f) => !f.optional || (f.type.kind === "optional" && f.type.inner.kind === "valueobject"),
-  );
+  const fields = [...request];
   const testidNamespace = stringNamed(call, "testid") ?? `${routeSegmentFor(agg.name)}-new`;
   // The pack's `primitive-form-of` imports cover the form-shell
   // components (Stack/Button/Group on Mantine, equivalents elsewhere).

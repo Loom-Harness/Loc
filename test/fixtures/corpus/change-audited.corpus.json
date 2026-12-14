@@ -4,7 +4,7 @@
   "backends": [
     "node"
   ],
-  "note": "The frozen backends refuse an `observe` member with `loom.target-frozen-unsupported`; `changeAudited` reaches them as observers until they lower it to the legacy audit facts.",
+  "note": "The frozen backends refuse `changeAudited`, a construct added after the freeze, through its observers (`loom.target-frozen-unsupported`).",
   "frozenRefused": [
     "dotnet",
     "java",
@@ -23,8 +23,9 @@
     }
   },
   "apiCaller": {
-    "//": "The workflow's run route is the not-lifted workflow-route class.",
+    "//": "The workflow's run route is the not-lifted workflow-route class, and `api.orders.history(...)` reads the entity-history endpoint, a machinery read `deriveContextOperations` does not lift (as in audit-history).",
     "unattributed": [
+      "api.orders.history (no derived operation)",
       "api.restock.run (no such aggregate)"
     ]
   },
