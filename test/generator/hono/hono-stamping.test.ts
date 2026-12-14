@@ -176,7 +176,7 @@ describe("Hono (node) generator — lifecycle stamps", () => {
   it("the save() guarded write stamps via stampInsert (values) + stampUpdate (set) — default-on (M-T3.4)", async () => {
     const repo = find(await build(SRC), /\/order\.repository\.ts$/);
     expect(repo).toContain(
-      'import { stampInsertOrder, stampUpdateOrder } from "../platform/audit-stamp";',
+      'import {\n  stampInsertOrder,\n  stampUpdateOrder,\n} from "../platform/audit-stamp";',
     );
     // Insert branch: the seeded row (version: 1) is wrapped by stampInsert.
     expect(repo).toMatch(
@@ -237,7 +237,7 @@ describe("Hono (node) generator — lifecycle stamps", () => {
     expect(fn("stampUpdateTicket")).not.toContain("updatedAt");
     // Each repository binds its own pair.
     expect(find(files, /\/note\.repository\.ts$/)).toContain(
-      'import { stampInsertNote, stampUpdateNote } from "../platform/audit-stamp";',
+      'import {\n  stampInsertNote,\n  stampUpdateNote,\n} from "../platform/audit-stamp";',
     );
   });
 

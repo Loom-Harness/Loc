@@ -82,7 +82,9 @@ describe("scalar-collection columns round-trip on mikroorm", () => {
     // String-tier ABSENCE (no booted tier type-checks an EntitySchema): a
     // `customType` key is not part of `EntitySchemaProperty`, so tsc rejects it.
     expect(entities).not.toContain("customType");
-    expect(entities).toContain('import { ArrayType, EntitySchema } from "@mikro-orm/core";');
+    expect(entities).toContain(
+      'import {\n  ArrayType,\n  EntitySchema,\n} from "@mikro-orm/core";',
+    );
     // The Row class field types are TS arrays of the element's own TS type.
     expect(entities).toContain("prices!: string[];");
     expect(entities).toContain("rates!: string[];");

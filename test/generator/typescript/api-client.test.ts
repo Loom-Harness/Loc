@@ -116,7 +116,7 @@ describe("Hono typed in-system api client", () => {
     const files = await emit(SRC);
     const wf = files.get("shipping_svc/host/workflows.ts") ?? "";
     expect(wf).toContain(
-      `import { beginEffectKeys, orders$getOrderById } from "../platform/resources/api-clients";`,
+      `import {\n  beginEffectKeys,\n  orders$getOrderById,\n} from "../platform/resources/api-clients";`,
     );
     expect(wf).toContain("(await orders$getOrderById(orderId))");
   });

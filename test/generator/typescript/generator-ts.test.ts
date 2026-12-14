@@ -58,7 +58,7 @@ describe("typescript generator", () => {
   it("emits a vitest test file when `test` blocks are declared", async () => {
     const files = await generateBackendFromFile("examples/sales.ddd", "node");
     const tests = nodeFile(files, "domain/order.test.ts")!;
-    expect(tests).toMatch(/import { describe, it, expect } from "vitest"/);
+    expect(tests).toMatch(/import {\n {2}describe,\n {2}it,\n {2}expect,\n} from "vitest"/);
     expect(tests).toMatch(/it\("money literal builds"/);
     const productTests = nodeFile(files, "domain/product.test.ts")!;
     expect(productTests).toMatch(
@@ -210,7 +210,9 @@ describe("typescript generator", () => {
     it("request-id middleware opens the RequestContext and echoes correlation on both headers", async () => {
       const files = await generateBackendFromFile("examples/sales.ddd", "node");
       const reqId = files.get("platform/obs/request-id.ts")!;
-      expect(reqId).toMatch(/import \{ type RequestContext, requestContextStore \} from "\.\/als"/);
+      expect(reqId).toMatch(
+        /import \{\n {2}type RequestContext,\n {2}requestContextStore,\n\} from "\.\/als"/,
+      );
       expect(reqId).toMatch(/await requestContextStore\.run\(ctx, async \(\) => \{/);
       // Reads X-Correlation-Id, falls back to X-Request-Id; echoes both.
       expect(reqId).toMatch(
@@ -1326,7 +1328,9 @@ describe("typescript generator", () => {
       // The principal is written onto the carrier (read by non-HTTP code)
       // as well as the Hono context (read by route handlers).
       // (`requestContextStore` opens a reactor's event-origin frame — ruling D1.)
-      expect(mw).toMatch(/import \{ requestContext, requestContextStore \} from "\.\.\/obs\/als"/);
+      expect(mw).toMatch(
+        /import \{\n {2}requestContext,\n {2}requestContextStore,\n\} from "\.\.\/obs\/als"/,
+      );
       expect(mw).toMatch(
         /const ctx = requestContext\(\);\s*\n\s*if \(ctx\) ctx\.currentUser = user;/,
       );

@@ -54,7 +54,7 @@ describe("Hono domain metrics (M-T7.1)", () => {
     const routes = get(files, "/order.routes.ts");
     const dispatch = get(files, "/dispatch.ts");
     expect(routes).toContain(
-      'import { recordDomainFault, recordDomainOperation } from "../platform/obs/metrics"',
+      'import {\n  recordDomainFault,\n  recordDomainOperation,\n} from "../platform/obs/metrics"',
     );
     // Operation invoked → operation counter (op name), create → op="create".
     expect(dispatch).toContain('recordDomainOperation("Order", "confirm")');

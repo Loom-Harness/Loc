@@ -131,6 +131,8 @@ describe("paged reads on an EMBEDDED shape page in SQL (drizzle)", () => {
     expect(emb).toContain(".orderBy(orderBy, asc(schema.embs.id)).limit(pageSize).offset(offset);");
     // …and the drizzle helpers + column type it names are imported.
     expect(emb).toContain('import type { AnyPgColumn } from "drizzle-orm/pg-core";');
-    expect(emb).toContain('import { and, asc, count, desc, eq, inArray, sql } from "drizzle-orm";');
+    expect(emb).toContain(
+      'import {\n  and,\n  asc,\n  count,\n  desc,\n  eq,\n  inArray,\n  sql,\n} from "drizzle-orm";',
+    );
   });
 });

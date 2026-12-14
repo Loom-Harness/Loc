@@ -250,6 +250,14 @@ interface Binding {
   typeOnly: boolean;
 }
 
+/** A named import, one specifier per line once there are several: two
+ *  branches that each add a name edit different lines, so their generated
+ *  trees merge without a conflict. */
+function braced(head: string, specifiers: readonly string[], spec: string): string {
+  if (specifiers.length === 1) return `${head} { ${specifiers[0]} } from "${spec}";`;
+  return `${head} {\n${specifiers.map((x) => `  ${x},`).join("\n")}\n} from "${spec}";`;
+}
+
 /** One import statement for a module: default, namespace, then named. */
 function render(
   module: string,
@@ -281,13 +289,9 @@ function render(
     const text = (b: Binding): string =>
       b.sym.alias !== undefined ? `${b.sym.name} as ${b.sym.alias}` : b.sym.name!;
     const allType = sorted.every((b) => b.typeOnly);
-    if (allType && !slot?.inlineType) {
-      lines.push(`import type { ${sorted.map(text).join(", ")} } from "${spec}";`);
-    } else {
-      lines.push(
-        `import { ${sorted.map((b) => `${typed(b)}${text(b)}`).join(", ")} } from "${spec}";`,
-      );
-    }
+    const asType = allType && !slot?.inlineType;
+    const specifiers = sorted.map((b) => (asType ? text(b) : `${typed(b)}${text(b)}`));
+    lines.push(braced(asType ? "import type" : "import", specifiers, spec));
   }
   if (lines.length === 0) throw new Error(`ts import: nothing to render for '${module}'`);
   return lines;
@@ -311,6 +315,25 @@ const VIRTUAL_MODULE = /~@[a-z-]+(?:\/[A-Za-z0-9_$-]+)*/g;
  * imports.  Unused slots are removed.
  */
 export function finalizeTsModule(input: string, opts: FinalizeTsOptions = {}): string {
+  return splitNamedImports(resolveTsModule(input, opts));
+}
+
+/** A hand-written one-line named import with several specifiers, one per
+ *  line, as `braced` writes the finalizer's own. */
+function splitNamedImports(text: string): string {
+  if (!text.includes("import ")) return text;
+  return text.replace(
+    /^(import(?: type)?) \{ ([^{}\n]+) \} from ("[^"\n]+");$/gm,
+    (whole, head: string, names: string, spec: string) => {
+      const specifiers = names.split(",").map((n) => n.trim());
+      return specifiers.length < 2 || specifiers.includes("")
+        ? whole
+        : braced(head, specifiers, spec.slice(1, -1));
+    },
+  );
+}
+
+function resolveTsModule(input: string, opts: FinalizeTsOptions): string {
   const resolve = opts.resolve;
   const named =
     resolve !== undefined && input.includes("~@")
