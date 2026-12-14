@@ -99,7 +99,7 @@ describe.skipIf(!ENABLED)(
         );
 
         // A row written through the running server (as the runtime role).
-        const res = await fetch(`${h.handle.base}/entries`, {
+        const res = await fetch(`${h.handle.base}/api/entries`, {
           method: "POST",
           headers: { "content-type": "application/json" },
           body: JSON.stringify({ memo: "opening", amount: 100 }),
