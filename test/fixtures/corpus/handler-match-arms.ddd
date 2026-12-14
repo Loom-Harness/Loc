@@ -1,0 +1,64 @@
+// A handler's `return match { cond => …, else => … }` over a `T or E` result:
+// each arm answers its own variant — the error arm as problem+json at its
+// mapped status (rolling the command back), a success arm as its tagged value.
+// The match must not be tagged with the FIRST arm's variant, which answered
+// every call as the error.
+system HandlerMatchArms {
+  subdomain Shop {
+    context Stock {
+      error OutOfStock { code: string }
+      payload Reserved { code: string, left: int }
+      command CheckStockCommand { code: string, wanted: int }
+      aggregate Item {
+        code: string
+        create(code: string) { code := code }
+      }
+      repository Items for Item { }
+      commandHandler CheckStock(cmd: CheckStockCommand): int or OutOfStock {
+        return match {
+          cmd.wanted > 3 => OutOfStock { code: cmd.code },
+          else => 3 - cmd.wanted
+        }
+      }
+      queryHandler Probe(code: string, wanted: int): Reserved or OutOfStock {
+        return match {
+          wanted > 3 => OutOfStock { code: code },
+          wanted == 0 => Reserved { code: code, left: 3 },
+          else => Reserved { code: code, left: 3 - wanted }
+        }
+      }
+    }
+  }
+  api ShopApi from Shop {
+    httpStatus OutOfStock -> 409
+    route POST "/check/{code}" send Stock.CheckStockCommand
+    route GET "/probe/{code}/{wanted}" -> Stock.Probe
+  }
+  storage primary { type: postgres }
+  resource stockState { for: Stock, kind: state, use: primary }
+  deployable d {
+    platform: __PLATFORM__
+    contexts: [Stock]
+    dataSources: [stockState]
+    serves: ShopApi
+    port: 4000
+  }
+
+  test e2e "a handler's return match answers each arm's own variant" against d {
+    let ok = api.stock.checkStock({ code: "A", wanted: 1 })
+    expect(ok.type).toBe("int")
+    expect(ok.value).toBe(2)
+    expect(api.stock.checkStock({ code: "A", wanted: 5 })).toThrow(409)
+    let none = api.stock.probe("A", 0)
+    expect(none.type).toBe("Reserved")
+    expect(none.left).toBe(3)
+    let some = api.stock.probe("A", 2)
+    expect(some.left).toBe(1)
+    expect(api.stock.probe("A", 9)).toThrow(409)
+
+    // The aggregate's own generated routes.
+    let item = api.items.create({ code: "A" })
+    expect(api.items.getById(item).code).toBe("A")
+    expect(api.items.all().items.length).toBe(1)
+  }
+}

@@ -34,12 +34,12 @@
       "python": {
         "issue": "#7328",
         "expect": "wire",
-        "reason": "a frozen backend writes the localDisk object key with `_` for `/`, where node round-trips it as `%2F`"
+        "reason": "the Python localDisk objectStore writes the key `orders_ada`, the golden spells `orders%2Fada` (frozen-target debt of #7328)"
       },
       "elixir": {
         "issue": "#7328",
         "expect": "wire",
-        "reason": "a frozen backend writes the localDisk object key with `_` for `/`, where node round-trips it as `%2F`"
+        "reason": "the Elixir localDisk objectStore writes the key `orders_ada`, the golden spells `orders%2Fada` (frozen-target debt of #7328)"
       }
     }
   }

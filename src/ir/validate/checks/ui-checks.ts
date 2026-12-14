@@ -94,6 +94,9 @@ export function validateUiBodies(loom: EnrichedLoomModel, diags: LoomDiagnostic[
   // acceptance so F2 only flags receivers the walker truly can't resolve.
   const aggNames = new Set<string>();
   const workflowNames = new Set<string>();
+  // The workflows that keep an instance (a correlation field names the row a
+  // `<Wf>.instances` read selects); the others have no instance to read.
+  const instanceWorkflowNames = new Set<string>();
   // Projection names drive F3 (`loom.ui-projection-read-unsupported`): every
   // declared projection is a candidate, and the READABLE subset (unkeyed
   // query-time — singleton or grouped) is subtracted below, leaving the
@@ -101,7 +104,10 @@ export function validateUiBodies(loom: EnrichedLoomModel, diags: LoomDiagnostic[
   const projectionNames = new Set<string>();
   for (const c of allContexts(loom)) {
     for (const a of c.aggregates) aggNames.add(a.name);
-    for (const w of c.workflows) workflowNames.add(w.name);
+    for (const w of c.workflows) {
+      workflowNames.add(w.name);
+      if (w.correlationField !== undefined) instanceWorkflowNames.add(w.name);
+    }
     for (const p of c.projections) projectionNames.add(p.name);
   }
   const readableProjections = readableProjectionNames(allContexts(loom));
@@ -294,9 +300,10 @@ export function validateUiBodies(loom: EnrichedLoomModel, diags: LoomDiagnostic[
           pageWhere(page),
           apiParamNames,
           aggNames,
-          workflowNames,
+          instanceWorkflowNames,
           projectionNames,
           diags,
+          workflowNames,
         );
         checkSubPrimitivePlacement(page, pageWhere(page), diags);
         checkDataGridSelection(page.body, page.state, pageWhere(page), diags);
@@ -394,9 +401,10 @@ export function validateUiBodies(loom: EnrichedLoomModel, diags: LoomDiagnostic[
           `component '${comp.name}'`,
           apiParamNames,
           aggNames,
-          workflowNames,
+          instanceWorkflowNames,
           projectionNames,
           diags,
+          workflowNames,
         );
         checkPrimitiveNamedArgs(comp, `component '${comp.name}'`, diags);
         checkPrimitiveNamedArgValues(comp, `component '${comp.name}'`, diags);

@@ -15,7 +15,7 @@
 
 import { readKitSource } from "./loader-fs.js";
 
-export type KitTarget = "node";
+export type KitTarget = "node" | "react";
 
 /** The verbatim text of the kit file that lands at `projectPath`. */
 export function kitFile(target: KitTarget, projectPath: string): string {

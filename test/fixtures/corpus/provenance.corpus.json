@@ -1,5 +1,5 @@
 {
-  "title": "provenanced stored fields \u2014 per-write-site rule snapshots",
+  "title": "provenanced stored fields — per-write-site rule snapshots",
   "doc": "provenance",
   "backends": [
     "node",
@@ -8,36 +8,33 @@
   ],
   "behavioural": {
     "xfail": {
-      "elixir": {
-        "//": "The `settle` operation answers a `return this` union arm over a provenanced field; the frozen Elixir response does not project the aggregate's wire members.",
+      "dotnet": {
         "issue": "#7345",
+        "expect": "error",
+        "match": "dotnet build",
+        "reason": "a return-this union arm over a provenanced field does not compile (Provenanced<> not imported); frozen-target debt of #7345"
+      },
+      "dapper": {
+        "issue": "#7345",
+        "expect": "error",
+        "match": "dotnet build",
+        "reason": "a return-this union arm over a provenanced field does not compile (Provenanced<> not imported); frozen-target debt of #7345"
+      },
+      "java": {
+        "issue": "#7345",
+        "expect": "error",
+        "match": "build/libs",
+        "reason": "the emitted Java project does not build (frozen-target debt of #7345)"
+      },
+      "elixir": {
+        "issue": "#7354",
         "expect": "fail",
         "tests": {
           "provenanced total updates through an operation": "expected undefined to be 105"
         },
-        "reason": "frozen target: a return-this union arm's wire members are projected on node only"
-      },
-      "dotnet": {
-        "//": "A `return this` union arm over a provenanced field (provenance.ddd `settle`) does not compile on this frozen target.",
-        "issue": "#7345",
-        "expect": "error",
-        "match": "Command failed: dotnet build",
-        "reason": "frozen target: the union arm references `Provenanced<>` without a using"
-      },
-      "dapper": {
-        "//": "A `return this` union arm over a provenanced field (provenance.ddd `settle`) does not compile on this frozen target.",
-        "issue": "#7345",
-        "expect": "error",
-        "match": "Command failed: dotnet build",
-        "reason": "frozen target: the union arm references `Provenanced<>` without a using"
-      },
-      "java": {
-        "//": "A `return this` union arm over a provenanced field (provenance.ddd `settle`) does not compile on this frozen target.",
-        "issue": "#7345",
-        "expect": "error",
-        "match": "Command failed: gradle|ENOENT: no such file or directory, scandir .*build/libs",
-        "reason": "frozen target: the union arm assigns an int where `Provenanced<Integer>` is declared"
+        "reason": "a frozen elixir backend does not update a provenanced total through an operation (frozen-target debt of #7354)"
       }
     }
-  }
+  },
+  "note": "dotnet, dapper and java leave the manifest row: a return-this union arm over a provenanced field does not compile there (frozen-target debt of #7345); the behavioural legs owe the crossing as expected failures."
 }

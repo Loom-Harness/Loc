@@ -2,7 +2,7 @@ import type { AstNode } from "langium";
 import { AstUtils } from "langium";
 import { contextMembers } from "../../language/builtin-libraries.js";
 import { callArgOrder } from "../../language/call-args.js";
-import { factoryRecordFields } from "../../language/factory-call.js";
+import { factoryRecordFields, isFactoryMember } from "../../language/factory-call.js";
 import type {
   Aggregate,
   AggregateMember,
@@ -1314,13 +1314,15 @@ function applySuffixToRecv(
     // Its arguments map onto the create input (`language/factory-call.ts`)
     // and lower to the one record every backend's factory takes, so the
     // positional and named spellings are one IR shape.
-    const factory = ms.member === "create" && recv.kind === "ref";
+    // `Account.open(…)` — the event-sourced aggregate's named create — is the
+    // same factory (the aggregate has one create), lowered as `create`.
+    const factory = recv.kind === "ref" && isFactoryCall(recv.name, ms.member, env);
     const factoryRecord = factory ? factoryInputRecord(recv.name, ms, args, env) : undefined;
     const callArgs = factoryRecord ? [factoryRecord] : args;
     const mcIR: ExprIR = {
       kind: "method-call",
       receiver: recv,
-      member: ms.member,
+      member: factory ? "create" : ms.member,
       // The input record's keys name declared properties, so they carry the
       // expected type a bare enum value needs.
       args: factory ? retargetCreateInput(recv.name, callArgs, env) : callArgs,
@@ -2641,6 +2643,12 @@ export function bindLocalCallArgs<T>(
 /** The create-input record an aggregate factory call's positional / named
  *  arguments build, or `undefined` when the receiver is no aggregate or the
  *  arguments map onto no record (refused at phase ④, `loom.create-args`). */
+function isFactoryCall(aggName: string, member: string, env: Env): boolean {
+  if (member === "create") return true;
+  const agg = findEntityByName(env, aggName);
+  return !!agg && isAggregate(agg) && isFactoryMember(agg, member);
+}
+
 function factoryInputRecord(
   aggName: string,
   ms: MemberSuffix,
@@ -2649,7 +2657,7 @@ function factoryInputRecord(
 ): ExprIR | undefined {
   const agg = findEntityByName(env, aggName);
   if (!agg || !isAggregate(agg)) return undefined;
-  const fields = factoryRecordFields(agg, ms.args);
+  const fields = factoryRecordFields(agg, ms.args, ms.member);
   if (!fields) return undefined;
   const lowered = new Map(ms.args.map((a, i) => [a.value, args[i]!] as const));
   return {

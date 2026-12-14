@@ -9,40 +9,37 @@
   ],
   "behavioural": {
     "xfail": {
-      "elixir": {
-        "//": "A document-shaped aggregate's self-reading stamp has no record to read on the frozen Elixir path, so the shape is refused there.",
-        "issue": "#3840",
-        "expect": "error",
-        "match": "loom\\.stamp-reads-aggregate-unsupported",
-        "reason": "the Elixir document path merges stamps into the request attrs before any record exists, so a stamp that reads the aggregate is refused"
-      },
-      "java": {
-        "//": "The Java document path does not run a `stamp onUpdate` on update, so the stamped field stays unset.",
-        "issue": "#7349",
-        "expect": "fail",
-        "tests": {
-          "an update of a document aggregate runs its onUpdate stamp": "expected 0 to be 1"
-        },
-        "reason": "frozen target: a document aggregate's onUpdate stamp is applied on node and python only"
-      },
       "dotnet": {
-        "//": "The .NET document path does not run a `stamp onUpdate` on update, so the stamped field keeps its create-time value.",
-        "issue": "#7349",
+        "issue": "#7346",
         "expect": "fail",
         "tests": {
-          "an update of a document aggregate runs its onUpdate stamp": "expected \"none\" to be \"creator\""
+          "an update of a document aggregate runs its onUpdate stamp against d": "expected \"none\" to be \"creator\""
         },
-        "reason": "frozen target: a document aggregate's onUpdate stamp is applied on node and python only"
+        "reason": "a frozen .NET document repo renders no `stamp onUpdate` on update (frozen-target debt of #7346)"
       },
       "dapper": {
-        "//": "The .NET document path does not run a `stamp onUpdate` on update, so the stamped field keeps its create-time value.",
-        "issue": "#7349",
+        "issue": "#7346",
         "expect": "fail",
         "tests": {
-          "an update of a document aggregate runs its onUpdate stamp": "expected \"none\" to be \"creator\""
+          "an update of a document aggregate runs its onUpdate stamp against d": "expected \"none\" to be \"creator\""
         },
-        "reason": "frozen target: a document aggregate's onUpdate stamp is applied on node and python only"
+        "reason": "a frozen .NET document repo renders no `stamp onUpdate` on update (frozen-target debt of #7346)"
+      },
+      "java": {
+        "issue": "#6740",
+        "expect": "fail",
+        "tests": {
+          "an update of a document aggregate runs its onUpdate stamp against d": "expected 0 to be 1"
+        },
+        "reason": "the frozen Java document repo has no caller for `_stampOnUpdate` (frozen-target debt of #6740)"
+      },
+      "elixir": {
+        "issue": "#7355",
+        "expect": "error",
+        "match": "loom.stamp-reads-aggregate-unsupported",
+        "reason": "frozen elixir refuses a document aggregate whose lifecycle stamp reads the aggregate itself"
       }
     }
-  }
+  },
+  "note": "Elixir refuses a stamp that reads the aggregate on a document aggregate at generation (`loom.stamp-reads-aggregate-unsupported`); it owes the crossing as an expected failure (#7355)."
 }
