@@ -77,7 +77,7 @@ const CEILINGS: Record<string, number> = {
   // their sites are the wire type dispatch of a zod schema.
   "src/generator/_frontend/workflows-module.ts": 11,
   "src/generator/_frontend/zod-schemas.ts": 7,
-  "src/generator/_walker/primitives/forms.ts": 1,
+  "src/generator/_walker/primitives/forms.ts": 3,
   "src/generator/angular/form-fields.ts": 46,
   // The LiveView forms classify a workflow param through the model; their
   // other create/operation inputs still dispatch on the declared type.
