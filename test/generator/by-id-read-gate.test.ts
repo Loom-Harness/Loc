@@ -171,7 +171,7 @@ const withAuth = (src: string, enforcement: string): string =>
   );
 
 const DENY_GUARD: Record<(typeof BACKENDS)[number]["name"], string> = {
-  node: 'if (!(false)) throw new ForbiddenError("Forbidden: find byId");',
+  node: 'if (!(false)) throw new ForbiddenError("Forbidden: read Order");',
   dotnet:
     'if (!(System.Array.Empty<object>().Length != 0)) throw new ForbiddenException("Forbidden: find byId");',
   java: 'if (!(false)) throw new ForbiddenException("Forbidden: find byId");',
@@ -180,10 +180,7 @@ const DENY_GUARD: Record<(typeof BACKENDS)[number]["name"], string> = {
 };
 
 describe("denyByDefault: an UNGATED by-id read is refused at runtime (403)", () => {
-  // On node the scaffolded handlers carry their own gate: an ungated one under
-  // denyByDefault is refused at build time (`loom.default-deny-ungated`), so
-  // there is no synthesised runtime deny to pin.
-  for (const b of BACKENDS.filter((x) => x.name !== "node")) {
+  for (const b of BACKENDS) {
     it(`${b.name}: deny gate BEFORE the by-id load`, async () => {
       const out = await fileEndingWith(withAuth(system(b.name), "denyByDefault"), b.file);
       const handler = b.region(out);
@@ -199,9 +196,13 @@ describe("denyByDefault: an UNGATED by-id read is refused at runtime (403)", () 
     });
   }
 
-  it("node: an ungated scaffolded read is a build error under denyByDefault", async () => {
-    await expect(
-      fileEndingWith(withAuth(system("node"), "denyByDefault"), "sales-api/routes.ts"),
-    ).rejects.toThrow(/loom\.default-deny-ungated[^\n]*GetOrderById[\s\S]*ListOrders/);
+  it("node: the ungated LIST read is denied too, and both routes declare 403", async () => {
+    const out = await fileEndingWith(
+      withAuth(system("node"), "denyByDefault"),
+      "sales-api/routes.ts",
+    );
+    expect(out).toContain('if (!(false)) throw new ForbiddenError("Forbidden: read Order");');
+    expect(sliceFrom(out, 'operationId: "getOrderById"', "}),")).toContain("403:");
+    expect(sliceFrom(out, 'operationId: "listOrders"', "}),")).toContain("403:");
   });
 });
