@@ -38,6 +38,7 @@
   "include": ["test/**/*.ts", "src/**/*.ts", "kit/**/*.ts"],
   "exclude": [
     "node_modules",
+    "kit/react",
     "out",
     "test/fixtures",
     "test/__snapshots__",

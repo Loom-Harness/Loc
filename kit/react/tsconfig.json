@@ -1,0 +1,16 @@
+{
+  // Typecheck project for the React runtime kit (`kit/react`): browser code,
+  // so it compiles against the DOM lib the generated Vite project uses.
+  "extends": "../../tsconfig.json",
+  "compilerOptions": {
+    "composite": false,
+    "declaration": false,
+    "noEmit": true,
+    "rootDir": ".",
+    "lib": ["ES2022", "DOM"],
+    "types": [],
+    "moduleResolution": "Bundler",
+    "module": "ESNext"
+  },
+  "include": ["**/*.ts"]
+}

@@ -90,6 +90,7 @@ import { buildRealtimeHandlers } from "./realtime-handlers-builder.js";
 import { REACT_REF_LABEL, REACT_REF_LABEL_PATH, REF_LABEL_MARKER } from "./ref-label-runtime.js";
 import { renderZustandStoreModule } from "./store-builder.js";
 import { defaultNavSections } from "./templating/preparers/app-shell.js";
+import { kitFile } from "../_kit/kit.js";
 import { renderAppShell, renderMain, renderShellFile, renderTheme } from "./templating/render.js";
 import { REACT_LIB_TOAST, REACT_LIB_TOAST_PATH, uiUsesToastEffect } from "./toast-runtime.js";
 import { tsxTarget } from "./walker/tsx-target.js";
@@ -419,7 +420,7 @@ export function generateReactFromContract(
   // (per pack) mounts the boundary and the api client logs through the
   // logger.  Output flows through console.* so the playground App-log
   // stream and Playwright console capture pick it up.
-  out.set("src/logger.ts", renderShellFile("logger", {}, pack));
+  out.set("src/logger.ts", kitFile("react", "src/logger.ts"));
   // The ROOT boundary sits OUTSIDE App.tsx, so it can't reuse the app-shell's
   // chrome tokens — it takes its own `chrome.rootErrorTitle` (its raw string
   // carries a full stop that the in-shell heading doesn't) and its own gated
