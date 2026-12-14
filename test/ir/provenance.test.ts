@@ -240,7 +240,7 @@ describe("provenanced — TypeScript emission", () => {
   it("persists the co-located column and the history table in the schema", async () => {
     const files = await generateSystemFiles(SYSTEM(""));
     const schema = nodeFile(files, "api/db/schema.ts")!;
-    expect(schema).toContain(", jsonb }");
+    expect(schema).toContain("  jsonb,\n} from");
     expect(schema).toContain('total_provenance: jsonb("total_provenance").$type<');
     // In the context's schema, behind the per-aggregate lookup the writers use.
     expect(schema).toContain(
@@ -402,7 +402,7 @@ describe("provenanced — TypeScript emission", () => {
     expect(schema).toContain('actorId: text("actor_id")');
     expect(schema).toContain('index("provenance_records_correlation_idx").on(t.correlationId)');
     const routes = files.get("api/c/dispatch.ts")!;
-    expect(routes).toContain("import { requestContext");
+    expect(routes).toContain("import {\n  requestContext");
     expect(routes).toContain("const __provCtx_o = requestContext();");
     // Inside the drainProv loop, each row carries the carrier ids.
     expect(routes).toContain("correlationId: __provCtx_o?.correlationId ?? null,");

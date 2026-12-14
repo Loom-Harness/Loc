@@ -126,7 +126,7 @@ describe("event origin rides the outbox row and the envelope (ruling D1, item 3d
       expect(wf).toContain("const { __origin: origin, ...payload } = row.payload");
       expect(wf).toContain("await runAsEventOrigin(origin, () =>");
       expect(wf).toContain(
-        'import { currentEventOrigin, type EventOrigin, runAsEventOrigin } from "../platform/auth/middleware";',
+        'import {\n  currentEventOrigin,\n  type EventOrigin,\n  runAsEventOrigin,\n} from "../platform/auth/middleware";',
       );
     });
 
