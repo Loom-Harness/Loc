@@ -23,8 +23,9 @@
     }
   },
   "apiCaller": {
-    "//": "The workflow's run route is the not-lifted workflow-route class.",
+    "//": "The workflow's run route is the not-lifted workflow-route class, and `api.orders.history(...)` reads the entity-history endpoint, a machinery read `deriveContextOperations` does not lift (as in audit-history).",
     "unattributed": [
+      "api.orders.history (no derived operation)",
       "api.restock.run (no such aggregate)"
     ]
   }
