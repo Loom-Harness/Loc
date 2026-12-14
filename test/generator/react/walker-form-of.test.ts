@@ -81,7 +81,7 @@ describe("CreateForm { of: <Aggregate> } auto-dispatch", () => {
     expect(tsx).toMatch(/<Controller[\s\S]*name="quantity"[\s\S]*inputMode="numeric"/);
   });
 
-  it("excludes optional fields from the create form (scaffold-parity rule)", async () => {
+  it("renders optional fields in the create form (no edit page could set them later)", async () => {
     const files = await buildAndGenerate(`
       system S {
         subdomain M {
@@ -106,9 +106,9 @@ describe("CreateForm { of: <Aggregate> } auto-dispatch", () => {
     const tsx = files.get("web/src/pages/create_order.tsx")!;
     expect(tsx).toBeDefined();
     expect(tsx).toMatch(/register\("customerId"\)/);
-    expect(tsx).not.toMatch(/register\("note"\)/);
-    // `note` should not appear in defaultValues either.
-    expect(tsx).not.toMatch(/note:/);
+    expect(tsx).toMatch(/register\("note"\)/);
+    // An untouched optional input submits null, not "".
+    expect(tsx).toMatch(/note: null/);
   });
 
   it("X id targets auto-inject use<TargetPlural>Options() at page-top", async () => {
