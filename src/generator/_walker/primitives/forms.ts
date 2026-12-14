@@ -765,10 +765,19 @@ function emitFormOfAggregate(
   // `Create<Agg>Request` schema, the page object and every backend's create
   // command read.  So a server-owned field (`managed`/`token`/`internal`) or
   // an event-sourced aggregate's folded state never surfaces as an input.
-  // Optional fields render too: an optional input submits `null` until it is
-  // filled, and the scaffold has no edit page that could set it later.
+  // On the reference framework optional fields render too: an optional input
+  // submits `null` until it is filled, and the scaffold has no edit page that
+  // could set it later.  Frozen frameworks keep the required-only form (their
+  // output is locked; a `null` seed does not type-check against their state).
+  // An optional value object is the exception everywhere: it renders as an
+  // opt-in group that submits `null` until the user adds it.
   const request = ctx.model.createRequestFields(home, agg);
-  const fields = [...request];
+  const fields =
+    ctx.target.framework === "react"
+      ? [...request]
+      : request.filter(
+          (f) => !f.optional || (f.type.kind === "optional" && f.type.inner.kind === "valueobject"),
+        );
   const testidNamespace = stringNamed(call, "testid") ?? `${routeSegmentFor(agg.name)}-new`;
   // The pack's `primitive-form-of` imports cover the form-shell
   // components (Stack/Button/Group on Mantine, equivalents elsewhere).

@@ -399,6 +399,10 @@ a \`requires <expr>\` gate, or the build fails with
   build *warns*
   (\`loom.default-deny-list-ungated\` / \`loom.default-deny-by-id-ungated\`);
   the warnings become errors in a later release.
+- An aggregate marked \`changeAudited\` appends every change to the built-in
+  \`AuditEntry\` trail; gate the trail like any read, with a permission only
+  auditors hold: \`policy { read AuditEntry requires
+  currentUser.permissions.contains(permissions.auditor) }\`.
 - \`with crudish\` generates create/update/destroy — gate them by naming a
   \`policy\` and handing it to the macro:
   \`aggregate X with crudish(requires: <Policy>)\`.  The paged read
