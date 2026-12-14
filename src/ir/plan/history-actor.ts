@@ -13,8 +13,8 @@
 //              left (an erased one is blanked and counts as none), whatever
 //              their home org.  The entry shows its `name`, masked exactly as
 //              the membership's own read masks it for this caller.
-//   pseudonym  no membership, and the actor's home top-level org is not the
-//              viewed tenant's top org (a support engineer admitted by a
+//   pseudonym  no membership, and the actor's home org is not the viewed
+//              tenant (a support engineer admitted by a
 //              crossTenant rule).  Their name, email and raw id never reach
 //              the tenant: the entry carries an opaque per-tenant id, a null
 //              role and the reason on their access record for that UTC day
@@ -34,7 +34,6 @@
 // aggregates; each backend only renders the lookup.
 
 import type { AggregateIR, BoundedContextIR, DeployableIR, SystemIR } from "../types/loom-ir.js";
-import { registryContextName } from "../util/org-context.js";
 import { type AccessRecordPlan, accessRecord } from "./access-record.js";
 import { auditRowTenant } from "./audit-snapshot.js";
 import { type MembershipRolePlan, membershipRole } from "./membership-role.js";
@@ -63,10 +62,6 @@ export interface HistoryActorPlan {
   readonly membership: MembershipRolePlan;
   /** The access-record aggregate the pseudonym's reason is read from. */
   readonly accessRecord: AccessRecordPlan | undefined;
-  /** The context hosting the tenancy registry, whose `parent` links decide
-   *  which orgs share a top-level org; absent for flat tenancy, where two orgs
-   *  share a top org only when they are the same org. */
-  readonly registryContext: string | undefined;
 }
 
 /** The history-actor plan of `sys`, or `undefined` when it declares no
@@ -77,18 +72,15 @@ export function historyActor(sys: SystemIR): HistoryActorPlan | undefined {
   return {
     membership,
     accessRecord: accessRecord(sys),
-    registryContext: sys.tenancy ? registryContextName(sys) : undefined,
   };
 }
 
 /** What one deployable can resolve, from the contexts it hosts: the lookup
- *  reads the membership rows, the registry and the access records over the
+ *  reads the membership rows and the access records over the
  *  deployable's own database, so each arm needs its context hosted.
  *  `undefined` when the membership's context is not hosted. */
 export interface HistoryActorHosts {
   readonly membership: MembershipRolePlan;
-  /** The registry's ancestor walk is available. */
-  readonly walksRegistry: boolean;
   /** The access record's reasons are available. */
   readonly accessRecord: AccessRecordPlan | undefined;
 }
@@ -101,8 +93,6 @@ export function historyActorHosts(
   const ar = plan.accessRecord;
   return {
     membership: plan.membership,
-    walksRegistry:
-      plan.registryContext !== undefined && hostedContextNames.includes(plan.registryContext),
     accessRecord: ar && hostedContextNames.includes(ar.context.name) ? ar : undefined,
   };
 }

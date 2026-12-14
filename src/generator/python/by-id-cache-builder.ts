@@ -218,7 +218,6 @@ export function renderPyByIdCacheModule(
           "    return {",
           `        **${C.asdict}(user),`,
           '        "operating_org": getattr(user, "operating_org", ""),',
-          '        "operating_ancestors": getattr(user, "operating_ancestors", ()),',
           "    }",
           "",
           "",

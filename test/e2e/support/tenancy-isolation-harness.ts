@@ -423,8 +423,9 @@ export function runSql(pg: Postgres, sql: string): string {
   }
 }
 
-/** The registry tree takes no part in a data read (D-TENANCY-FLAT).  Seeds a
- *  tree `A → A.B → A.B.C` beside an unrelated top-level `Z`, writes one row per
+/** A `parent` field on the registry takes no part in a data read
+ *  (D-TENANCY-FLAT).  Seeds orgs `A → A.B → A.B.C` linked by that ordinary
+ *  field, beside an unrelated `Z`, writes one row per
  *  org in every aggregate AS that org, and asserts that each org reads exactly
  *  its own rows — a parent never sees a child's, a child never sees its
  *  parent's — through the list and the by-id route.  Then asserts the rows
@@ -595,15 +596,11 @@ export async function assertOrgContextGate(
   pg: Postgres,
   bootLog: () => string,
 ): Promise<void> {
-  async function createOrg(name: string, parent?: string, steward?: string): Promise<string> {
+  async function createOrg(name: string, steward?: string): Promise<string> {
     const r = await fetch(`${base}/api/orgs`, {
       method: "POST",
       headers: { "content-type": "application/json" }, // claim-less signup
-      body: JSON.stringify({
-        name,
-        ...(parent ? { parent } : {}),
-        ...(steward ? { steward } : {}),
-      }),
+      body: JSON.stringify({ name, ...(steward ? { steward } : {}) }),
     });
     expect(r.status, await r.clone().text()).toBe(201);
     return ((await r.json()) as { id: string }).id;
@@ -629,9 +626,9 @@ export async function assertOrgContextGate(
       .sort();
   }
 
-  // The org tree: A → A.B, plus an unrelated top-level Z.
+  // Three flat orgs: the registry has no hierarchy, so "A.B" is only a name.
   const orgA = await createOrg("A");
-  const orgAB = await createOrg("A.B", orgA);
+  const orgAB = await createOrg("A.B");
   const orgZ = await createOrg("Z");
 
   // The accounts table — located by the fixture-unique `scope` column.
@@ -669,8 +666,8 @@ export async function assertOrgContextGate(
 
   // === (2) Any other org: 403, and NOTHING is written. ===
   const refused: [string, string, string][] = [
-    [orgA, orgAB, "to-child"], // the tree grants no reach
-    [orgAB, orgA, "to-parent"],
+    [orgA, orgAB, "to-other"], // the registry is flat: no org reaches another
+    [orgAB, orgA, "to-other-back"],
     [orgA, orgZ, "unrelated"],
   ];
   for (const [who, ctx, label] of refused) {
@@ -695,10 +692,10 @@ export async function assertOrgContextGate(
   // the registry row rule (`steward == currentUser.tenantId`) puts S in A's
   // registry read scope, so A may act in S.  The write is stamped with S, is
   // read back under the switch and by S itself, and never shows in A's own
-  // org.  Z, which names no steward, stays refused (2).  S is outside A's top
+  // org.  Z, which names no steward, stays refused (2).  S is not A's home
   // org, so the switch needs a reason and leaves an access record: without
   // one it is 400 with no write. ===
-  const orgS = await createOrg("S", undefined, orgA);
+  const orgS = await createOrg("S", orgA);
   const intoS = { ...actingAs(orgA, orgS), "x-access-reason": "stewardship" };
   const unreasoned = await create(actingAs(orgA, orgS), "unreasoned-s");
   expect(unreasoned.status, unreasoned.body).toBe(400);
@@ -723,73 +720,6 @@ export async function assertOrgContextGate(
   expect(await labels(actingAs(orgA, orgA))).toEqual(await labels(actingAs(orgA)));
   expect(await labels(actingAs(orgA))).not.toContain("own-ab");
 
-  // === (5) `organizationContext.ancestors`: the operating org and every org
-  // above it, read in an operation body and through a policy function. ===
-  async function probe(who: string, account: string, org: string) {
-    const r = await fetch(`${base}/api/accounts/${account}/probe`, {
-      method: "POST",
-      headers: actingAs(who),
-      body: JSON.stringify({ org }),
-      signal: AbortSignal.timeout(20_000), // a non-terminating walk fails here
-    });
-    expect([200, 204], await r.clone().text()).toContain(r.status);
-    const read = (await (
-      await fetch(`${base}/api/accounts/${account}`, { headers: actingAs(who) })
-    ).json()) as { lineage?: number | null; underOrg?: boolean | null };
-    return { lineage: read.lineage, underOrg: read.underOrg };
-  }
-  async function move(who: string, org: string, to: string): Promise<void> {
-    const r = await fetch(`${base}/api/orgs/${org}/move`, {
-      method: "POST",
-      headers: actingAs(who),
-      body: JSON.stringify({ to }),
-    });
-    expect([200, 204], await r.clone().text()).toContain(r.status);
-  }
-  const ownAB = await create(actingAs(orgAB), "own-ab");
-  expect(ownAB.status, ownAB.body).toBe(201);
-  expect(tenantOf("own-ab")).toBe(orgAB);
-  expect(await probe(orgAB, ownAB.id!, orgA)).toEqual({ lineage: 2, underOrg: true });
-  expect(await probe(orgA, own.id!, orgAB)).toEqual({ lineage: 1, underOrg: false });
-
-  // === (5b) A row rule testing a COLUMN against the lineage — directly
-  // (`reader`) and inside an `exists` over grant rows (`MemoGrant.org`). ===
-  async function post(who: string, url: string, body: object): Promise<string> {
-    const r = await fetch(`${base}${url}`, {
-      method: "POST",
-      headers: actingAs(who),
-      body: JSON.stringify(body),
-    });
-    expect(r.status, await r.clone().text()).toBe(201);
-    return ((await r.json()) as { id: string }).id;
-  }
-  async function memos(who: string): Promise<string[]> {
-    const r = await fetch(`${base}/api/memos`, { headers: actingAs(who) });
-    expect(r.status, await r.clone().text()).toBe(200);
-    return rows<{ body: string }>(await r.json())
-      .map((x) => x.body)
-      .sort();
-  }
-  // Z's memo opened to A's subtree; Z's private memo granted to A.B only.
-  await post(orgZ, "/api/memos", { body: "to-a", reader: orgA });
-  const granted = await post(orgZ, "/api/memos", { body: "granted", reader: orgZ });
-  await post(orgZ, "/api/memo_grants", { memo: granted, org: orgAB });
-  expect(await memos(orgZ)).toEqual(["granted", "to-a"]);
-  expect(await memos(orgA)).toEqual(["to-a"]);
-  expect(await memos(orgAB)).toEqual(["granted", "to-a"]);
-
-  // === (6) An AUTHORED move re-parents A under Z: the next request sees it. ===
-  await move(orgA, orgA, orgZ);
-  expect(await probe(orgAB, ownAB.id!, orgZ)).toEqual({ lineage: 3, underOrg: true });
-  expect(await probe(orgA, own.id!, orgZ)).toEqual({ lineage: 2, underOrg: true });
-  // The row rules follow the move with nothing rewritten: Z's memo for Z's
-  // subtree now reaches A.
-  expect(await memos(orgA)).toEqual(["granted", "to-a"]);
-
-  // === (7) A deliberate cycle (Z under A.B: Z → A.B → A → Z) terminates. ===
-  await move(orgZ, orgZ, orgAB);
-  expect(await probe(orgAB, ownAB.id!, orgZ)).toEqual({ lineage: 3, underOrg: true });
-
   // === The deny is logged through the neutral catalog. ===
   const deadline = Date.now() + 15_000;
   while (!bootLog().includes("org_context_denied") && Date.now() < deadline) {
@@ -806,8 +736,7 @@ export async function assertOrgContextGate(
 // booted app with real registry org ids as tenancy claims:
 //
 //   1. an `Org` grant opens the row to that org only;
-//   2. a `Subtree` grant opens it to the org and every org below it, and a
-//      MOVE under the granted org re-targets it on the next request;
+//   2. a grant names ONE org: a grant to A.X does not open the row to A.X.Y;
 //   3. a `User` grant opens it to that user only;
 //   4. a grant opens the row, not its masked fields — `mask unless` still
 //      redacts by the grantee's own principal;
@@ -854,11 +783,8 @@ export async function assertShareable(base: string): Promise<void> {
     }
     return { status: r.status, json, text };
   }
-  async function createOrg(name: string, parent?: string): Promise<string> {
-    const r = await send({ "content-type": "application/json" }, "POST", "/api/orgs", {
-      name,
-      ...(parent ? { parent } : {}),
-    });
+  async function createOrg(name: string): Promise<string> {
+    const r = await send({ "content-type": "application/json" }, "POST", "/api/orgs", { name });
     expect(r.status, r.text).toBe(201);
     return (r.json as { id: string }).id;
   }
@@ -878,11 +804,11 @@ export async function assertShareable(base: string): Promise<void> {
     return (r.json as { id: string }).id;
   }
 
-  // A → { A.B, A.X → A.X.Y }, and two other customers W and Z.
+  // Six flat orgs; the dotted names carry no hierarchy.
   const orgA = await createOrg("A");
-  const orgAB = await createOrg("A.B", orgA);
-  const orgAX = await createOrg("A.X", orgA);
-  const orgAXY = await createOrg("A.X.Y", orgAX);
+  const orgAB = await createOrg("A.B");
+  const orgAX = await createOrg("A.X");
+  const orgAXY = await createOrg("A.X.Y");
   const orgW = await createOrg("W");
   const orgZ = await createOrg("Z");
   const mgr = (org: string) => principal(org, "manager", uuid());
@@ -926,11 +852,17 @@ export async function assertShareable(base: string): Promise<void> {
   const asMgr = await send(mgr(orgAB), "GET", `/api/categories/${tools}`);
   expect((asMgr.json as { secret?: string | null }).secret).toBe("s1");
 
-  // (2) Subtree grant: A.X and A.X.Y, not the unrelated customer.
-  await share(sharer, { category: tools, granteeKind: "Subtree", org: orgAX });
+  // (2) A grant names one org: A.X reads, A.X.Y and the unrelated customer
+  // do not.
+  await share(sharer, { category: tools, granteeKind: "Org", org: orgAX });
   expect(await names(mgr(orgAX))).toEqual(["tools"]);
-  expect(await names(mgr(orgAXY))).toEqual(["tools"]);
+  expect(await names(mgr(orgAXY))).toEqual([]);
   expect(await names(mgr(orgW))).toEqual([]);
+  // The owning org does not read a grantee's rows either: A.X's own category
+  // stays out of A's list.
+  const own = await send(mgr(orgAX), "POST", "/api/categories", { name: "ax-own", secret: "s2" });
+  expect(own.status, own.text).toBe(201);
+  expect(await names(mgr(orgA))).toEqual(["tools"]);
 
   // (3) User grant: that user, not a colleague in the same org.
   const zUser = uuid();
@@ -993,11 +925,6 @@ export async function assertShareable(base: string): Promise<void> {
   expect(colleagueRevoke.status, colleagueRevoke.text).toBe(403);
   expect(await names(mgr(orgW))).toEqual([]);
 
-  // (2b) An AUTHORED move of W under A.X re-targets the Subtree grant.
-  const moved = await send(mgr(orgW), "POST", `/api/orgs/${orgW}/move`, { to: orgAX });
-  expect([200, 204], moved.text).toContain(moved.status);
-  expect(await names(mgr(orgW))).toEqual(["gear"]);
-
   // (6) Revoking closes the row again: the write share first, then the read.
   const revoke = (id: string) => send(sharer, "POST", `/api/category_shares/${id}/revoke`, {});
   expect([200, 204]).toContain((await revoke(writeAB)).status);
@@ -1007,15 +934,15 @@ export async function assertShareable(base: string): Promise<void> {
   expect(await names(mgr(orgAB))).toEqual([]);
 
   // (10) Shares cross tenants by design: an Org grant to another customer
-  // (Z, a separate top-level org) opens the row to it.
+  // (Z) opens the row to it.
   await share(sharer, { category: tools, granteeKind: "Org", org: orgZ });
   expect(await names(mgr(orgZ))).toEqual(["gear"]);
 
   // (8) softDeletable: a soft-deleted row is hidden from its grantees too.
-  expect(await names(mgr(orgW))).toEqual(["gear"]);
+  expect(await names(mgr(orgAX))).toEqual(["ax-own", "gear"]);
   const deleted = await send(sharer, "POST", `/api/categories/${tools}/soft_delete`, {});
   expect([200, 204], deleted.text).toContain(deleted.status);
-  expect(await names(mgr(orgW))).toEqual([]);
+  expect(await names(mgr(orgAX))).toEqual(["ax-own"]);
   expect(await names(mgr(orgZ))).toEqual([]);
   expect(await names(sharer)).toEqual([]);
 }
@@ -1027,17 +954,17 @@ export async function assertShareable(base: string): Promise<void> {
 //
 // A support caller (the registry's `crossTenant` rung) switches the operating
 // org with `x-org-context`; `x-access-reason` is required when the target is
-// outside the caller's own top-level org.  Each arm is asserted on the wire AND
+// other than the caller's home org.  Each arm is asserted on the wire AND
 // in the table:
 //
-//   a. a switch to the other top-level org with no reason, an empty one or one
+//   a. a switch to another org with no reason, an empty one or one
 //      over the limit is 400 problem+json, and writes nothing;
 //   b. with a reason it is admitted, and an admin of that org reads one record
 //      (actor, reason, count 1);
 //   c. the same switch again the same day is the same row, count 2;
 //   d. a different reason is a second row;
-//   e. a switch within the caller's own top-level org (to a child) needs no
-//      reason and writes no record, and neither does no switch at all;
+//   e. a switch to the caller's home org needs no reason and writes no
+//      record, and neither does no switch at all;
 //   f. a caller who is neither admin nor support cannot read the records;
 //   g. concurrent first switches of a day still make one row.
 // ---------------------------------------------------------------------------
@@ -1048,19 +975,18 @@ export async function assertAccessRecord(base: string, pg: Postgres): Promise<vo
   const uuid = (): string => crypto.randomUUID();
   const supportId = uuid();
 
-  async function createOrg(name: string, parent?: string): Promise<string> {
+  async function createOrg(name: string): Promise<string> {
     const r = await fetch(`${base}/api/orgs`, {
       method: "POST",
       headers: { "content-type": "application/json" }, // claim-less signup
-      body: JSON.stringify({ name, ...(parent ? { parent } : {}) }),
+      body: JSON.stringify({ name }),
     });
     expect(r.status, await r.clone().text()).toBe(201);
     return ((await r.json()) as { id: string }).id;
   }
 
-  // Two top-level orgs, and a child under the first.
+  // Two flat orgs; the support caller's home is `top1`.
   const top1 = await createOrg("Top1");
-  const child1 = await createOrg("Top1.Child", top1);
   const top2 = await createOrg("Top2");
 
   /** A support caller from `top1`, operating in `org` for `reason`. */
@@ -1093,17 +1019,15 @@ export async function assertAccessRecord(base: string, pg: Postgres): Promise<vo
       ),
     );
 
-  // === (e) No switch, and a switch inside the caller's own top-level org,
-  // need no reason and write nothing. ===
+  // === (e) No switch, and a switch to the home org, need no reason and write
+  // nothing. ===
   const noSwitch = await list(support());
   expect(noSwitch.status, await noSwitch.clone().text()).toBe(200);
-  const toChild = await list(support(child1));
-  expect(toChild.status, await toChild.clone().text()).toBe(200);
   const toSelf = await list(support(top1));
   expect(toSelf.status, await toSelf.clone().text()).toBe(200);
-  expect(rowCount(), "no record for a switch within the top org").toBe(0);
+  expect(rowCount(), "no record for a switch to the home org").toBe(0);
 
-  // === (a) A switch outside the top org without a usable reason: 400. ===
+  // === (a) A switch to another org without a usable reason: 400. ===
   const noReason: [string, Record<string, string>][] = [
     ["no reason", support(top2)],
     ["an empty reason", support(top2, "")],

@@ -1,18 +1,10 @@
 import { diagMessage } from "../../../diagnostics/messages.js";
-import {
-  platformFamily,
-  platformOwnsBackend,
-} from "../../../language/validators/data/platform-rules.js";
+import { platformFamily } from "../../../language/validators/data/platform-rules.js";
 import { foldProducersOf, foldTenancyVerdict } from "../../enrich/fold-tenancy.js";
-import type { AggregateIR, ExprIR, OperationIR, SystemIR, TypeIR } from "../../types/loom-ir.js";
+import type { AggregateIR, ExprIR, SystemIR, TypeIR } from "../../types/loom-ir.js";
 import { canonicalCreate } from "../../util/canonical-lifecycle.js";
 import { lifecycleGates } from "../../util/op-gates.js";
-import {
-  contextReadsOrgAncestors,
-  contextReadsOrgContext,
-  reactorsReadingOrgAncestors,
-  registryContextName,
-} from "../../util/org-context.js";
+import { contextReadsOrgContext } from "../../util/org-context.js";
 import {
   classifyTenantStance,
   hasTenantOwned,
@@ -63,15 +55,9 @@ function typeName(t: TypeIR): string {
   return t.kind === "primitive" ? t.name : t.kind;
 }
 
-/** Structural checks for the `tenantRegistry` tree capability
- *  (tenancy.md).  The capability PROVIDES the registry
- *  tree field (`parent: Self id?`); this verifies the
- *  facts the design lists that aren't field-presence (which the capability
- *  guarantees by construction): it is opted into only under a `tenancy by`
- *  system, exactly one aggregate carries it, and that aggregate is the
- *  `of <Registry>` target.  `parent`'s immutability and its self-reference are
- *  structural — `immutable` access freezes it after create, and `Self`
- *  resolves to the host aggregate at expansion — so neither needs a check. */
+/** Structural checks for the `tenantRegistry` marker capability (tenancy.md):
+ *  it is opted into only under a `tenancy by` system, exactly one aggregate
+ *  carries it, and that aggregate is the `of <Registry>` target. */
 function validateTenantRegistry(sys: SystemIR, diags: LoomDiagnostic[]): void {
   const registries: { ctx: string; agg: string }[] = [];
   for (const mod of sys.subdomains) {
@@ -100,7 +86,7 @@ function validateTenantRegistry(sys: SystemIR, diags: LoomDiagnostic[]): void {
     return;
   }
 
-  // Exactly one registry aggregate — 'tenantRegistry' is the singular tree root.
+  // Exactly one registry aggregate — 'tenantRegistry' is the singular registry marker.
   if (registries.length > 1) {
     for (const r of registries) {
       diags.push({
@@ -118,8 +104,8 @@ function validateTenantRegistry(sys: SystemIR, diags: LoomDiagnostic[]): void {
     return;
   }
 
-  // The one registry must BE the `of <Registry>` target — the tree field
-  // hangs off the aggregate the tenancy claim keys into, nowhere else.
+  // The one registry must BE the `of <Registry>` target — the marker sits on
+  // the aggregate the tenancy claim keys into, nowhere else.
   const only = registries[0];
   if (only && only.agg !== sys.tenancy.registryName) {
     diags.push({
@@ -430,57 +416,6 @@ function validateOrgContextGate(sys: SystemIR, diags: LoomDiagnostic[]): void {
   }
 }
 
-/** `loom.org-context-ancestors-in-reactor` — an event reactor reads
- *  `organizationContext.ancestors`, directly or through an operation it calls.
- *  A reactor runs as the system principal, scoped to the event's tenant, and
- *  no backend resolves an ancestor set for it. */
-function validateReactorAncestors(sys: SystemIR, diags: LoomDiagnostic[]): void {
-  for (const ctx of sys.subdomains.flatMap((s) => s.contexts)) {
-    for (const reactor of reactorsReadingOrgAncestors(ctx)) {
-      diags.push({
-        severity: "error",
-        code: "loom.org-context-ancestors-in-reactor",
-        message: diagMessage("loom.org-context-ancestors-in-reactor", { reactor, ctx: ctx.name }),
-        source: `${ctx.name}/${reactor}`,
-        origin: ctx.origin,
-      });
-    }
-  }
-}
-
-/** `loom.tenancy-registry-remote-unsupported` — a backend deployable hosts a
- *  context that reads `organizationContext.ancestors` but does not host the
- *  registry.  The ancestors walk reads the registry's table, which that
- *  deployable's database does not have, and no registry copy is generated for
- *  it (D-TENANCY-FLAT item 6).  The `x-org-context` switch is not refused: a
- *  non-host deployable admits the home org only. */
-function validateRegistryHosting(sys: SystemIR, diags: LoomDiagnostic[]): void {
-  const registryContext = registryContextName(sys);
-  if (!registryContext) return;
-  const ctxByName = new Map(sys.subdomains.flatMap((s) => s.contexts).map((c) => [c.name, c]));
-  for (const dep of sys.deployables) {
-    if (!platformOwnsBackend(dep.platform)) continue;
-    if (dep.contextNames.includes(registryContext)) continue;
-    const reader = dep.contextNames.find((n) => {
-      const ctx = ctxByName.get(n);
-      return ctx !== undefined && contextReadsOrgAncestors(ctx);
-    });
-    if (!reader) continue;
-    diags.push({
-      severity: "error",
-      code: "loom.tenancy-registry-remote-unsupported",
-      message: diagMessage("loom.tenancy-registry-remote-unsupported", {
-        name: dep.name,
-        context: reader,
-        registry: sys.tenancy?.registryName,
-        registryContext,
-      }),
-      source: `${sys.name}/${dep.name}`,
-      origin: dep.origin,
-    });
-  }
-}
-
 /** A folded (`on(e: …)`) projection under `tenancy by` whose folded events
  *  come from BOTH `crossTenant` aggregates and tenant-scoped producers is
  *  refused: a scoped fold row is keyed and read by the event's tenant, and a
@@ -542,12 +477,10 @@ function validateFoldedProjectionTenancy(sys: SystemIR, diags: LoomDiagnostic[])
  *  `false` admits only a `requires` on the create itself. */
 const ROOT_CREATE_GATED_BY_WRITE_RULE = true;
 
-/** A2: a create of the tenant registry that can produce a ROOT org (one with
- *  no parent) is gated — it carries its own `requires`, or a
- *  `write <Registry> requires …` policy gate covers it.  Ungated, any
- *  signed-in caller (even one with no tenancy claim) founds a new tenant.  A
- *  create that always sets `parent` from a required value makes sub-orgs only
- *  and is not asked. */
+/** A2: a create of the tenant registry founds a new tenant, so it is gated —
+ *  it carries its own `requires`, or a `write <Registry> requires …` policy
+ *  gate covers it.  Ungated, any signed-in caller (even one with no tenancy
+ *  claim) founds a new tenant. */
 function validateRootCreateGated(sys: SystemIR, diags: LoomDiagnostic[]): void {
   const tenancy = sys.tenancy;
   if (!tenancy) return;
@@ -565,7 +498,7 @@ function validateRootCreateGated(sys: SystemIR, diags: LoomDiagnostic[]): void {
         ),
       ];
       for (const create of creates) {
-        if (lifecycleGates(create).length > 0 || !producesRoot(create)) continue;
+        if (lifecycleGates(create).length > 0) continue;
         diags.push({
           severity: "error",
           code: "loom.tenancy-root-create-ungated",
@@ -581,27 +514,9 @@ function validateRootCreateGated(sys: SystemIR, diags: LoomDiagnostic[]): void {
   }
 }
 
-/** False when the create always assigns `parent` a required value — every org
- *  it makes has a parent.  True otherwise (no assignment, or an optional one). */
-function producesRoot(create: OperationIR): boolean {
-  const assign = create.statements.find(
-    (s) =>
-      s.kind === "assign" && s.target.segments.length === 1 && s.target.segments[0] === "parent",
-  );
-  if (assign?.kind !== "assign") return true;
-  const v = assign.value;
-  if (v.kind === "ref" && v.refKind === "param") {
-    const param = create.params.find((p) => p.name === v.name);
-    return param === undefined || param.type.kind === "optional";
-  }
-  return v.kind === "literal";
-}
-
 export function validateTenancy(sys: SystemIR, diags: LoomDiagnostic[]): void {
   validateRootCreateGated(sys, diags);
   validateOrgContextGate(sys, diags);
-  validateRegistryHosting(sys, diags);
-  validateReactorAncestors(sys, diags);
   validateTenantRegistry(sys, diags);
   validateRegistryConstructible(sys, diags);
   validatePolicyReadLevels(sys, diags);

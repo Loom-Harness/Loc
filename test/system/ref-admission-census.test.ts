@@ -41,7 +41,6 @@ const FIXTURES = [
   "policy-row-rules",
   "policy-row-rules-scaffolded",
   "shareable",
-  "org-context",
 ] as const;
 
 import type { Backend } from "../fixtures/corpus/backends.js";

@@ -51,9 +51,9 @@ export const PRINCIPAL_CAUSED_BY = "causedBy";
  *  `organizationContext` is the org the request operates IN.  Its members:
  *  {@link ORG_CONTEXT_ORG}, the operating org's id — the caller's home org
  *  (the tenancy claim), switched by a {@link ORG_CONTEXT_HEADER} naming a
- *  registry row the caller can read — and {@link ORG_CONTEXT_ANCESTORS}.
+ *  registry row the caller can read.
  *
- *  Two flat accessors on the surface, ONE execution-context frame underneath:
+ *  One accessor on the surface, ONE execution-context frame underneath:
  *  lowering rewrites `organizationContext.org` to the derived principal
  *  member {@link PRINCIPAL_OPERATING_ORG}, so every backend's existing
  *  principal threading (the `current-user` ref) carries it with no new
@@ -63,22 +63,11 @@ export const ORG_CONTEXT_ACCESSOR = "organizationContext";
 /** `organizationContext.org` — the operating org's id. */
 export const ORG_CONTEXT_ORG = "org";
 
-/** `organizationContext.ancestors` — the operating org AND every org above it
- *  on the registry tree, typed `<Registry> id[]`.  Resolved once per request
- *  by the auth middleware (a recursive walk over the registry's `parent` with
- *  set semantics, so a cycle an author-written move creates terminates) and
- *  memoized on the principal as {@link PRINCIPAL_OPERATING_ANCESTORS}.  Needs
- *  the registry's table, so only a deployable that hosts the registry may read
- *  it (`loom.tenancy-registry-remote-unsupported`). */
-export const ORG_CONTEXT_ANCESTORS = "ancestors";
-
 /** The members `organizationContext` exposes. */
-export const ORG_CONTEXT_MEMBERS: readonly string[] = [ORG_CONTEXT_ORG, ORG_CONTEXT_ANCESTORS];
+export const ORG_CONTEXT_MEMBERS: readonly string[] = [ORG_CONTEXT_ORG];
 
-/** The derived principal member `organizationContext.ancestors` lowers to —
- *  the operating org's ancestor set (itself included), resolved once per
- *  request.  Never read off the token, never on the wire. */
-export const PRINCIPAL_OPERATING_ANCESTORS = "operatingAncestors";
+/** The member a flat registry no longer has: refused by name, with the replacement. */
+export const ORG_CONTEXT_REMOVED_ANCESTORS = "ancestors";
 
 /** The derived principal member `organizationContext.org` lowers to — the
  *  operating org id, resolved ONCE per request by the auth middleware's
@@ -94,7 +83,7 @@ export const PRINCIPAL_OPERATING_ORG = "operatingOrg";
 export const ORG_CONTEXT_HEADER = "x-org-context";
 
 /** The request header that gives the reason for an operating-org switch to an
- *  org outside the caller's own top-level org.  Required there when the system
+ *  org other than the caller's home org.  Required there when the system
  *  has an `accessRecord` aggregate, which the switch then writes to. */
 export const ACCESS_REASON_HEADER = "x-access-reason";
 
@@ -102,7 +91,7 @@ export const ACCESS_REASON_HEADER = "x-access-reason";
 export const ACCESS_REASON_MAX_LENGTH = 200;
 
 /** The prelude capability that makes an aggregate the system's access record:
- *  one row per actor, reason and UTC day for each switch outside the top org
+ *  one row per actor, reason and UTC day for each switch away from the home org
  *  (`src/ir/plan/access-record.ts`). */
 export const ACCESS_RECORD_CAPABILITY = "accessRecord";
 

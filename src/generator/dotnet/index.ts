@@ -79,7 +79,6 @@ import { hasValueObjectInvariants } from "../../ir/util/value-object-invariants.
 import { aggregateRouteTypes } from "../../ir/util/wire-policy.js";
 import { hatchStub } from "../../util/hatch.js";
 import { type BootRequiredSetting, bootRequiredAuthEnv } from "../_auth/boot-required.js";
-import { registryTableSql } from "../_persistence/registry-walk.js";
 import { DOTNET_RUNTIME } from "../_symbols/plan.js";
 
 /** True when some aggregate declares an `extern` operation or the context
@@ -831,14 +830,7 @@ function emitProjectFromContexts(
   // the auditable interceptor can rely on ICurrentUserAccessor.
   const authRequired = !!(system.deployable.auth?.required && system.sys.user);
   if (authRequired) {
-    emitAuthFiles(
-      system.sys,
-      ns,
-      out,
-      orgContextPlan(system.sys, system.deployable.contextNames),
-      registryTableSql(system.sys),
-      system.deployable.persistence === "dapper",
-    );
+    emitAuthFiles(system.sys, ns, out, orgContextPlan(system.sys, system.deployable.contextNames));
   }
   // The principal's id property on the User record (PascalCased; the claim
   // named `id`, else the first field).  Drives the carrier's ActorId accessor

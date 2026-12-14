@@ -70,12 +70,9 @@ already renders.
    grantee-kind enum `ShareGranteeKind` is a stdlib built-in.
    - Grantee is a **kind**, not an include-below flag, so every kind carries
      exactly the data it needs and new kinds slot in uniformly:
-     `org` (that org), `subtree` (that org and every org below it), `user`.
-   - `subtree` matches through `organizationContext.ancestors` (the operating org
-     and every org above it), so a move re-targets subtree shares on the next
-     request with nothing rewritten.
-   - Shares may cross tenants: a parent org shares with its children, and a
-     sharer may grant another customer's org or user. The protection is
+     `org` (that one org), `user`.
+   - Shares may cross tenants: a sharer may grant another customer's org or
+     user. The protection is
      `allow share on X`, write access to the row in the sharer's own org, and
      a share counting only when it sits in the row's own org.
    - Write shares count only for the write scope.
@@ -129,7 +126,7 @@ context Catalog {
   aggregate Note with tenantOwned, auditable { body: string }
 
   // what `with shareable` on Category unfolds to (`ShareGranteeKind` is the
-  // stdlib's `enum ShareGranteeKind { Org, Subtree, User }`):
+  // stdlib's `enum ShareGranteeKind { Org, User }`):
   aggregate CategoryShare with tenantOwned {
     category: Category id
     granteeKind: ShareGranteeKind
@@ -153,7 +150,6 @@ context Catalog {
   event CategoryUnshared { share: CategoryShare id  category: Category id }
   policy CategoryGranteeIsMe(s: CategoryShare): bool = !s.revoked && (
        (s.granteeKind == ShareGranteeKind.Org     && s.org == organizationContext.org)
-    || (s.granteeKind == ShareGranteeKind.Subtree && organizationContext.ancestors.contains(s.org))
     || (s.granteeKind == ShareGranteeKind.User    && s.user == currentUser.id))
   policy CategorySharedWithMe(x: Category): bool =
     exists CategoryShare as s where s.category == x.id && s.tenantId == x.tenantId && CategoryGranteeIsMe(s)
@@ -175,10 +171,10 @@ context Catalog {
 ```
 
 ```sql
--- Product read for a caller in operating org $org, user $u, ancestors $anc.
+-- Product read for a caller in operating org $org, user $u.
 -- CategoryGranteeIsMe(s) inlines to:
 --   NOT s.revoked AND ((s.grantee_kind = 'Org' AND s.org::text = $org)
---     OR (s.grantee_kind = 'Subtree' AND s.org = ANY($anc)) OR (s.grantee_kind = 'User' AND s.user = $u))
+--     OR (s.grantee_kind = 'User' AND s.user = $u))
 SELECT p.* FROM products p
 WHERE p.tenant_id = $org                                       -- Product's tenancy default
    OR EXISTS (SELECT 1 FROM categories c                       -- Category's own read scope applies

@@ -4,7 +4,7 @@
 //   LoomTextParsing  ParseTarget, ParseFailure, ParseError, TextParser
 //                    — seen by a context that calls a parse method
 //                      (`builtin-parse.ts`)
-//   LoomSharing      enum ShareGranteeKind { Org, Subtree, User }
+//   LoomSharing      enum ShareGranteeKind { Org, User }
 //                    — seen by a context holding an aggregate `with shareable`
 //                      (the `<X>Share` aggregates that macro emits type their
 //                      `granteeKind` by it)

@@ -10,7 +10,7 @@
 //                                        tenancy registry's context
 
 import { diagMessage } from "../../../diagnostics/messages.js";
-import { accessRecord, switchLeavesTopOrg } from "../../plan/access-record.js";
+import { accessRecord, switchLeavesHomeOrg } from "../../plan/access-record.js";
 import type { SystemIR } from "../../types/loom-ir.js";
 import { registryContextName } from "../../util/org-context.js";
 import type { LoomDiagnostic } from "./diagnostic.js";
@@ -19,7 +19,7 @@ export function validateAccessRecord(sys: SystemIR, diags: LoomDiagnostic[]): vo
   const plan = accessRecord(sys);
   const registry = sys.tenancy?.registryName;
   if (!plan) {
-    if (registry !== undefined && switchLeavesTopOrg(sys)) {
+    if (registry !== undefined && switchLeavesHomeOrg(sys)) {
       diags.push({
         severity: "error",
         code: "loom.access-record-required",

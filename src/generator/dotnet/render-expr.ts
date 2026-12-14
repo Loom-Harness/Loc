@@ -1334,8 +1334,7 @@ export const CS_COLLECTION_RENDERERS: Record<
   // Membership: maps to LINQ's `Contains(value)` overload.  The single arg
   // is the candidate value (rendered already).
   contains: (recv, args, e) => {
-    // A nullable value-type candidate (`organizationContext.ancestors
-    // .contains(s.org)` with `org: Org id?`) against a list of the bare id:
+    // A nullable value-type candidate (`s.org` with `org: Org id?`) against a list of the bare id:
     // the list is lifted to the candidate's nullable type, so EF binds it as
     // one array parameter mapped like the column (a null is in no list).
     const arg = e?.args[0];

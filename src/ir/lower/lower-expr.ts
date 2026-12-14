@@ -98,9 +98,7 @@ import {
 import { PARSE_SERVICE, parseMethod } from "../../util/parse-methods.js";
 import {
   ORG_CONTEXT_ACCESSOR,
-  ORG_CONTEXT_ANCESTORS,
   ORG_CONTEXT_ORG,
-  PRINCIPAL_OPERATING_ANCESTORS,
   PRINCIPAL_OPERATING_ORG,
 } from "../../util/principal.js";
 import { QUEUE_STATS_TYPE } from "../../util/queue-stats.js";
@@ -681,12 +679,10 @@ function lowerPostfixChain(chain: PostfixChain, env: Env): ExprIR {
     }
     return recv;
   }
-  // Probe: `organizationContext.org` / `.ancestors` — the OPERATING-scope
-  // accessor.  Two flat accessors on the surface, one execution-context frame
-  // underneath: `.org` lowers to the derived principal member
-  // `currentUser.operatingOrg` and `.ancestors` to
-  // `currentUser.operatingAncestors` (`<Registry> id[]`), so every backend's existing
-  // principal threading (the `current-user` ref — auth params, ambient
+  // Probe: `organizationContext.org` — the OPERATING-scope accessor.  One
+  // accessor on the surface, one execution-context frame underneath: `.org`
+  // lowers to the derived principal member `currentUser.operatingOrg`, so every
+  // backend's existing principal threading (the `current-user` ref — auth params, ambient
   // accessors, `usesUser` detection) carries it with no new plumbing, and the
   // value itself is set in exactly one place per backend — the auth
   // middleware's fail-closed switch gate.  Unshadowable, like `currentUser`.
@@ -698,18 +694,14 @@ function lowerPostfixChain(chain: PostfixChain, env: Env): ExprIR {
     !first.call &&
     isNameRef(chain.head) &&
     chain.head.name === ORG_CONTEXT_ACCESSOR &&
-    (first.member === ORG_CONTEXT_ORG ||
-      (first.member === ORG_CONTEXT_ANCESTORS && !!env.user?.registry))
+    first.member === ORG_CONTEXT_ORG
   ) {
     const userShape: TypeIR = { kind: "entity", name: USER_SHAPE_NAME, declKind: "principal" };
-    const ancestors = first.member === ORG_CONTEXT_ANCESTORS;
-    const memberType: TypeIR = ancestors
-      ? { kind: "array", element: { kind: "id", targetName: env.user!.registry! } }
-      : { kind: "primitive", name: "string" };
+    const memberType: TypeIR = { kind: "primitive", name: "string" };
     let recv: ExprIR = {
       kind: "member",
       receiver: { kind: "ref", name: "currentUser", refKind: "current-user", type: userShape },
-      member: ancestors ? PRINCIPAL_OPERATING_ANCESTORS : PRINCIPAL_OPERATING_ORG,
+      member: PRINCIPAL_OPERATING_ORG,
       receiverType: userShape,
       memberType,
     };
