@@ -115,7 +115,9 @@ describe("MikroORM folded-projection read model", () => {
 
   it("mounts /projections + composes the fold tee on the mikro dispatcher", async () => {
     const app = (await emit(sys("mikroorm"))).get("api/host/app.ts")!;
-    expect(app).toContain('import { projectionsRoutes, projectionTee } from "./projections";');
+    expect(app).toContain(
+      'import {\n  projectionsRoutes,\n  projectionTee,\n} from "./projections";',
+    );
     expect(app).toContain("projectionTee(db, NoopDomainEventDispatcher)");
     expect(app).toContain('app.route("/api/projections", projectionsRoutes(db));');
   });
@@ -125,7 +127,7 @@ describe("MikroORM folded-projection read model", () => {
     const proj = drizzle.get("api/host/projections.ts")!;
     expect(drizzle.get("api/a/routes.ts")!).toContain("const r = await readOrderBoardRows(db);");
     // The default adapter is untouched: Drizzle table select/insert, no EntityManager.
-    expect(proj).toContain('import { eq, sql } from "drizzle-orm";');
+    expect(proj).toContain('import {\n  eq,\n  sql,\n} from "drizzle-orm";');
     expect(proj).toContain(
       "return (await db.select().from(schema.orderBoards)) as OrderBoardRow[];",
     );

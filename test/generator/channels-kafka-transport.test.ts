@@ -70,7 +70,7 @@ describe("kafka log transport (M-T4.4 slice 4)", () => {
     for (const dep of ["sales_api", "ship_api"]) {
       const mod = files.get(`${dep}/host/channels.ts`) ?? "";
       expect(mod).toContain(
-        'import { type Consumer, Kafka, logLevel, type Producer } from "kafkajs";',
+        'import {\n  type Consumer,\n  Kafka,\n  logLevel,\n  type Producer,\n} from "kafkajs";',
       );
       expect(mod).toContain("createKafkaTransport");
       // Partition key = partitionkey ?? envelope id (per-key ordering).

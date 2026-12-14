@@ -722,7 +722,7 @@ describe("mikroorm — provenanced fields + audited ops (wave 3)", () => {
     const { files } = await emit(AP_SRC);
     const routes = files.get("api/o/dispatch.ts")!;
     expect(routes).toContain(
-      'import { auditRecordRowOf, provenanceRecordRowOf } from "./entities";',
+      'import {\n  auditRecordRowOf,\n  provenanceRecordRowOf,\n} from "./entities";',
     );
     expect(routes).toContain('import type { EntityManager } from "@mikro-orm/postgresql";');
     expect(routes).toContain("db: EntityManager");
@@ -1251,7 +1251,7 @@ describe("mikroorm — persist-time audit stamping", () => {
     const { files } = await emit(AUDIT_SRC);
     const repo = files.get("api/o/order.repository.ts")!;
     expect(repo).toContain(
-      'import { stampInsertOrder, stampUpdateOrder } from "../platform/audit-stamp";',
+      'import {\n  stampInsertOrder,\n  stampUpdateOrder,\n} from "../platform/audit-stamp";',
     );
     // Default-on versioning turns the blind upsert into a guarded write: the
     // create branch stamps + seeds version 1; the update branch is a version-CAS
@@ -1375,7 +1375,7 @@ describe("mikroorm — event-sourced intersections (in-memory fold)", () => {
     expect(repo).toContain("Order._fromEvents(");
     // toWire projects the part shapes, so the part classes must be in scope
     // even though the event store never touches a child table.
-    expect(repo).toContain('import { Order, Box, Item } from "./order";');
+    expect(repo).toContain('import {\n  Order,\n  Box,\n  Item,\n} from "./order";');
     // No containment child-table plumbing (bulk-load maps / diff-sync upserts).
     expect(repo).not.toContain("ByParent");
     expect(repo).not.toContain("parentId");
@@ -1665,7 +1665,7 @@ describe("mikroorm — workflow (saga) correlation store is persistence-neutral"
     const { files } = await emit(SAGA_SRC);
     const httpIndex = files.get("api/host/app.ts")!;
     expect(httpIndex).toContain(
-      'import { createInProcessDispatcher, workflowsRoutes } from "./workflows";',
+      'import {\n  createInProcessDispatcher,\n  workflowsRoutes,\n} from "./workflows";',
     );
     // The in-process dispatcher is the DEFAULT `events`, which is what makes the
     // saga cascade fire without boot-side wiring.  It is now wrapped in the

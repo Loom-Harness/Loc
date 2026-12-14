@@ -276,7 +276,9 @@ describe("audited — TypeScript emission", () => {
     expect(schema).toContain('index("audit_records_correlation_idx").on(t.correlationId)');
     // The dispatch reads the ambient RequestContext and stamps both onto the row.
     const routes = files.get("api/c/dispatch.ts")!;
-    expect(routes).toContain('import { requestContext, requestLog } from "../platform/obs/als";');
+    expect(routes).toContain(
+      'import {\n  requestContext,\n  requestLog,\n} from "../platform/obs/als";',
+    );
     expect(routes).toContain("const __auditCtx0 = requestContext();");
     expect(routes).toContain("correlationId: __auditCtx0?.correlationId ?? null,");
     expect(routes).toContain("scopeId: __auditCtx0?.scopeId ?? null,");
@@ -295,9 +297,7 @@ describe("audited — TypeScript emission", () => {
     );
     const files = await generateSystemFiles(src);
     expect(nodeFile(files, "api/db/schema.ts")).not.toContain("auditRecords");
-    expect(files.get("api/c/dispatch.ts")).not.toContain(
-      "tx.insert(schema.auditRecordsOf.C.Cart)",
-    );
+    expect(files.get("api/c/dispatch.ts")).not.toContain("tx.insert(schema.auditRecordsOf.C.Cart)");
   });
 });
 
@@ -365,7 +365,7 @@ describe("audited — workflow capture", () => {
     expect(wf).toContain("targetId: (__auditAfter0 as { id: string }).id,");
     expect(wf).toContain("actor: auditActor(),");
     expect(wf).toContain(
-      'import { auditActor, auditOperatingOrg } from "../platform/audit/actor";',
+      'import {\n  auditActor,\n  auditOperatingOrg,\n} from "../platform/audit/actor";',
     );
     expect(wf).toContain("parentId: __auditCtx0?.parentId ?? null,");
     // Only the audited op is instrumented — the plain `touch` stays a bare call.
