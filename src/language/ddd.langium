@@ -2701,9 +2701,11 @@ AssignOrCallStmt:
 // for the action / function / private-operation / store / domain-service /
 // resource call arms, nor be shadowed by a local of the same name when the
 // target's type is computed.  `'this'` is already a token (`ThisRef`) and the
-// same `('this' '.')?` prefix is already spelled on `LoadPath`.
+// same `('this' '.')?` prefix is already spelled on `LoadPath`.  The head may
+// be `AuditEntry`, the built-in audit store's keyword, so an observer appends
+// to it as to any append-only aggregate (`AuditEntry.create(…)`).
 LValue:
-    (thisRef?='this' '.')? head=LValueIdent ('.' tail+=LValueTail)*
+    (thisRef?='this' '.')? head=(LValueIdent | 'AuditEntry') ('.' tail+=LValueTail)*
       (call?='(' (args+=CallArg (',' args+=CallArg)* ','?)? ')')?;
 
 // A segment AFTER the head: the plural-slug keywords are admissible here (a

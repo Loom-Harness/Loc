@@ -21,12 +21,17 @@
 // `auditable` collapses the former `auditable` (fields) + `audit` (stamps) macro
 // pair into one co-located declaration.
 
-import type { Capability, CapabilityMember } from "../language/generated/ast.js";
+import type { Capability, CapabilityMember, Expression } from "../language/generated/ast.js";
+import { AUDIT_ENTRY_AGGREGATE } from "../util/builtin-type-names.js";
 import { ACCESS_RECORD_FIELDS as F, PRINCIPAL_TYPE_NAME } from "../util/principal.js";
+import { COMMAND_NAME, PRINCIPAL_COPY_MEMBER } from "../util/observe-ambient.js";
 import { ROW_VERSION_FIELD } from "../util/row-version.js";
+import { SNAPSHOT_FN, TYPE_NAME_FN } from "../util/snapshot-names.js";
 import {
   binaryExpr,
   boolLit,
+  callChain,
+  callStmt,
   contextFilter,
   contextStamp,
   field,
@@ -35,6 +40,7 @@ import {
   memberAccess,
   nameRef,
   not,
+  observeDecl,
   primType,
   savePreconditionDecl,
   selfRef,
@@ -206,6 +212,57 @@ export function appendOnlyMembers(): ReturnType<typeof savePreconditionDecl>[] {
   return [savePreconditionDecl(["onUpdate", "onDelete"], boolLit(false), "Immutable")];
 }
 
+/** `capability changeAudited` — every row change of its host, whichever
+ * operation, handler, workflow or reactor wrote it, appends one `AuditEntry`
+ * (kind `change`) in the write's transaction.  Three observers, one per join
+ * point: a create records no `before`, a delete no `after`.  Only a command
+ * with a caller is recorded (`command.isPublic`).
+ *
+ *   observe onCreate when command.isPublic {
+ *     AuditEntry.create(kind: change, targetType: typeName(this), targetId: this.id,
+ *       action: command.name, commandId: command.id,
+ *       after: snapshot(this), actor: currentUser.copy, at: now())
+ *   }
+ *   observe onUpdate …  before: snapshot(persisted), after: snapshot(this) …
+ *   observe onDelete …  before: snapshot(this) … */
+function buildChangeAudited(): Capability {
+  const command = (member: string) => memberAccess(nameRef(COMMAND_NAME), member);
+  const observer = (
+    event: "onCreate" | "onUpdate" | "onDelete",
+    values: { before?: () => Expression; after?: () => Expression },
+  ) =>
+    observeDecl(
+      [event],
+      [
+        callStmt(
+          [AUDIT_ENTRY_AGGREGATE, "create"],
+          [],
+          [
+            { name: "kind", value: nameRef("change") },
+            { name: "targetType", value: callChain(TYPE_NAME_FN, [thisRef()]) },
+            { name: "targetId", value: memberAccess(thisRef(), "id") },
+            { name: "action", value: command("name") },
+            { name: "commandId", value: command("id") },
+            ...(values.before ? [{ name: "before", value: values.before() }] : []),
+            ...(values.after ? [{ name: "after", value: values.after() }] : []),
+            { name: "actor", value: memberAccess(nameRef("currentUser"), PRINCIPAL_COPY_MEMBER) },
+            { name: "at", value: nowExpr() },
+          ],
+        ),
+      ],
+      command("isPublic"),
+    );
+  const snapshotOf = (row: () => Expression) => () => callChain(SNAPSHOT_FN, [row()]);
+  return capability("changeAudited", [
+    observer("onCreate", { after: snapshotOf(thisRef) }),
+    observer("onUpdate", {
+      before: snapshotOf(() => nameRef("persisted")),
+      after: snapshotOf(thisRef),
+    }),
+    observer("onDelete", { before: snapshotOf(thisRef) }),
+  ] as CapabilityMember[]);
+}
+
 let _cache: Map<string, Capability> | undefined;
 
 /** The built-in capabilities, built once and cached for the process.  The
@@ -222,6 +279,7 @@ export function builtinCapabilities(): Map<string, Capability> {
       ["versioned", buildVersioned()],
       ["appendOnly", buildAppendOnly()],
       ["accessRecord", buildAccessRecord()],
+      ["changeAudited", buildChangeAudited()],
     ]);
   }
   return _cache;

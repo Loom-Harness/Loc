@@ -106,6 +106,7 @@ export {
   notFoundStmt,
   nullLit,
   objectLit,
+  observeDecl,
   operation,
   originOf,
   param,

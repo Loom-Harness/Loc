@@ -4,7 +4,10 @@
 //   loom.builtin-readonly  its rows are the runtime's: no `create`, and no
 //                          repository write (`remove`).  Its operations are
 //                          the only writes, and their effects are the
-//                          runtime's.
+//                          runtime's.  The one exception is an observer's
+//                          append to an append-only built-in (`AuditEntry`):
+//                          the row is the record of the observed write, in
+//                          that write's transaction (`changeAudited`).
 //   loom.builtin-position  a `DeadLetter id` stands only where a request names
 //                          one: a command / query / response record, a handler
 //                          or workflow `create` parameter, a page or component
@@ -16,6 +19,7 @@ import { diagMessage } from "../../diagnostics/messages.js";
 import { builtinAggregate } from "../../util/builtin-aggregates.js";
 import { isRepoWriteName } from "../../util/repository-contract.js";
 import { builtinDecl, builtinDocumentOf } from "../builtin-libraries.js";
+import { observerAppendCallOf } from "../factory-call.js";
 import {
   isAggregate,
   isIdType,
@@ -76,6 +80,12 @@ export function checkBuiltinAggregateUses(model: Model, accept: ValidationAccept
     if (!agg) continue;
     const writes = isAggregate(decl) ? call.member === "create" : isRepoWriteName(call.member);
     if (!writes) continue;
+    if (
+      isAggregate(decl) &&
+      observerAppendCallOf(node) &&
+      builtinAggregate(agg)?.capabilities.includes("appendOnly")
+    )
+      continue;
     accept(
       "error",
       diagMessage("loom.builtin-readonly", { name: agg, call: `${call.receiver}.${call.member}` }),

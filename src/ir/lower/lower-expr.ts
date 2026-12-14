@@ -107,6 +107,7 @@ import { QUEUE_STATS_TYPE } from "../../util/queue-stats.js";
 import {
   CHANGES_FN,
   SNAPSHOT_FN,
+  TYPE_NAME_FN,
   snapshotAggregateOf,
   snapshotTypeName,
 } from "../../util/snapshot-names.js";
@@ -938,6 +939,17 @@ function applySuffixToRecv(
           ? lowerSnapshotCall(recv.name, callArgs, args, argNames, env)
           : undefined;
       if (snapshotCall) return snapshotCall;
+      // `typeName(row)` is the row's aggregate name, known here: a string.
+      if (callKind === "free" && recv.name === TYPE_NAME_FN && callArgs.length === 1) {
+        const row = passType(callArgs[0]!.value, env);
+        const base = row.kind === "optional" ? row.inner : row;
+        if (base.kind === "entity" && base.declKind === "aggregate") {
+          return {
+            recv: lit("string", base.name),
+            recvType: { kind: "primitive", name: "string" },
+          };
+        }
+      }
       const bound = bindLocalCallArgs(recv.name, args, argNames, env);
       const callIR: ExprIR = {
         kind: "call",

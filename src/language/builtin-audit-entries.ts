@@ -14,8 +14,9 @@
 //
 // Under a `tenancy by` system the aggregate is tenant-owned, as for the
 // dead-letter library.  Rows are written once (`appendOnly`: every update and
-// delete is refused) and by the machinery only: Loom code never writes one
-// (`loom.builtin-readonly`).
+// delete is refused).  The one write Loom code makes is an observer's append
+// (`AuditEntry.create(…)` in an `observe` body, as `changeAudited` does);
+// every other write is refused (`loom.builtin-readonly`).
 
 import { type AstNode, AstUtils } from "langium";
 import { enumDecl } from "../macros/api/index.js";
@@ -30,15 +31,16 @@ import { builtinAggregateMembers } from "./builtin-dead-letters.js";
 import { type BoundedContext, isLValue, isNameRef, isPolicyReadRule } from "./generated/ast.js";
 
 /** Does `ctx` use the audit store, and so own an `audit_entries` table?  The
- *  one predicate that decides it: today a context uses it by gating its read
- *  (`policy { read AuditEntry requires … }`) or by reading its repository
- *  (`AuditEntries.all()`).  `AuditEntry` is also the keyword of the history
- *  record type, so a type position never counts as a use. */
+ *  one predicate that decides it: a context uses it by gating its read
+ *  (`policy { read AuditEntry requires … }`), by reading its repository
+ *  (`AuditEntries.all()`) or by appending to it (`AuditEntry.create(…)`, a
+ *  statement only an observer may write).  `AuditEntry` is also the keyword
+ *  of the history record type, so a type position never counts as a use. */
 export function usesAuditStore(ctx: BoundedContext): boolean {
   return AstUtils.streamAllContents(ctx).some(
     (n) =>
       (isNameRef(n) && n.name === AUDIT_ENTRIES) ||
-      (isLValue(n) && n.head === AUDIT_ENTRIES) ||
+      (isLValue(n) && (n.head === AUDIT_ENTRIES || n.head === AUDIT_ENTRY_AGGREGATE)) ||
       (isPolicyReadRule(n) && n.target === AUDIT_ENTRY_AGGREGATE),
   );
 }

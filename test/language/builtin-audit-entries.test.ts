@@ -90,6 +90,26 @@ describe("built-in AuditEntry", () => {
     expect(diagnostics.map((d) => String(d.code ?? ""))).toContain("loom.builtin-readonly");
   });
 
+  it("an observer's append is use enough, and is the one write admitted", async () => {
+    const src = system({ ctx: "" }).replace("with crudish {", "with crudish, changeAudited {");
+    const { diagnostics } = await parseString(src);
+    expect(diagnostics.filter((d) => d.severity === 1).map((d) => d.code)).toEqual([]);
+    const ctx = enrichedContexts(await buildLoomModel(src)).find((c) => c.name === "C")!;
+    expect(ctx.aggregates.some((a) => a.name === "AuditEntry")).toBe(true);
+  });
+
+  it("refuses an append outside an observer (loom.builtin-readonly)", async () => {
+    const { diagnostics } = await parseString(
+      system({
+        ctx: `commandHandler Forge() {
+          AuditEntry.create(kind: change, targetType: "Order", targetId: "x", action: "a",
+            commandId: "c", at: now())
+        }`,
+      }),
+    );
+    expect(diagnostics.map((d) => String(d.code ?? ""))).toContain("loom.builtin-readonly");
+  });
+
   it("reserves its names", async () => {
     for (const name of ["AuditEntries", "AuditEntryResponse", "AuditKind"]) {
       const { diagnostics } = await parseString(`context X { valueobject ${name} { v: int } }`);

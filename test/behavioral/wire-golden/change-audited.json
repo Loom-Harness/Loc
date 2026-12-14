@@ -1,0 +1,1394 @@
+{
+  "case": "change-audited",
+  "oracle": "node",
+  "entries": [
+    {
+      "seq": 0,
+      "method": "POST",
+      "path": "/api/orders",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 1,
+      "method": "GET",
+      "path": "/api/audit/trail",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "action": "create",
+            "actor": {
+              "causedBy": null,
+              "homeOrg": null,
+              "id": "<volatile:key>",
+              "isSystem": false,
+              "operatingOrg": null,
+              "permissions": null,
+              "role": "auditor"
+            },
+            "after": {
+              "qty": 1,
+              "title": "first"
+            },
+            "at": "<timestamp>",
+            "before": null,
+            "commandId": "<volatile:key>",
+            "fields": null,
+            "id": "<volatile:key>",
+            "kind": "change",
+            "operatingOrg": null,
+            "targetId": "<volatile:key>",
+            "targetType": "Order"
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 1,
+        "totalPages": 1
+      }
+    },
+    {
+      "seq": 2,
+      "method": "POST",
+      "path": "/api/orders/{id}/update",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 3,
+      "method": "GET",
+      "path": "/api/audit/trail",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "action": "create",
+            "actor": {
+              "causedBy": null,
+              "homeOrg": null,
+              "id": "<volatile:key>",
+              "isSystem": false,
+              "operatingOrg": null,
+              "permissions": null,
+              "role": "auditor"
+            },
+            "after": {
+              "qty": 1,
+              "title": "first"
+            },
+            "at": "<timestamp>",
+            "before": null,
+            "commandId": "<volatile:key>",
+            "fields": null,
+            "id": "<volatile:key>",
+            "kind": "change",
+            "operatingOrg": null,
+            "targetId": "<volatile:key>",
+            "targetType": "Order"
+          },
+          {
+            "action": "update",
+            "actor": {
+              "causedBy": null,
+              "homeOrg": null,
+              "id": "<volatile:key>",
+              "isSystem": false,
+              "operatingOrg": null,
+              "permissions": null,
+              "role": "auditor"
+            },
+            "after": {
+              "qty": 3,
+              "title": "renamed"
+            },
+            "at": "<timestamp>",
+            "before": {
+              "qty": 1,
+              "title": "first"
+            },
+            "commandId": "<volatile:key>",
+            "fields": null,
+            "id": "<volatile:key>",
+            "kind": "change",
+            "operatingOrg": null,
+            "targetId": "<volatile:key>",
+            "targetType": "Order"
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 2,
+        "totalPages": 1
+      }
+    },
+    {
+      "seq": 4,
+      "method": "POST",
+      "path": "/api/pairs",
+      "status": 200,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 5,
+      "method": "GET",
+      "path": "/api/audit/trail",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "action": "create",
+            "actor": {
+              "causedBy": null,
+              "homeOrg": null,
+              "id": "<volatile:key>",
+              "isSystem": false,
+              "operatingOrg": null,
+              "permissions": null,
+              "role": "auditor"
+            },
+            "after": {
+              "qty": 1,
+              "title": "first"
+            },
+            "at": "<timestamp>",
+            "before": null,
+            "commandId": "<volatile:key>",
+            "fields": null,
+            "id": "<volatile:key>",
+            "kind": "change",
+            "operatingOrg": null,
+            "targetId": "<volatile:key>",
+            "targetType": "Order"
+          },
+          {
+            "action": "update",
+            "actor": {
+              "causedBy": null,
+              "homeOrg": null,
+              "id": "<volatile:key>",
+              "isSystem": false,
+              "operatingOrg": null,
+              "permissions": null,
+              "role": "auditor"
+            },
+            "after": {
+              "qty": 3,
+              "title": "renamed"
+            },
+            "at": "<timestamp>",
+            "before": {
+              "qty": 1,
+              "title": "first"
+            },
+            "commandId": "<volatile:key>",
+            "fields": null,
+            "id": "<volatile:key>",
+            "kind": "change",
+            "operatingOrg": null,
+            "targetId": "<volatile:key>",
+            "targetType": "Order"
+          },
+          {
+            "action": "OpenPair",
+            "actor": {
+              "causedBy": null,
+              "homeOrg": null,
+              "id": "<volatile:key>",
+              "isSystem": false,
+              "operatingOrg": null,
+              "permissions": null,
+              "role": "auditor"
+            },
+            "after": {
+              "qty": 1,
+              "title": "pair"
+            },
+            "at": "<timestamp>",
+            "before": null,
+            "commandId": "<volatile:key>",
+            "fields": null,
+            "id": "<volatile:key>",
+            "kind": "change",
+            "operatingOrg": null,
+            "targetId": "<volatile:key>",
+            "targetType": "Order"
+          },
+          {
+            "action": "OpenPair",
+            "actor": {
+              "causedBy": null,
+              "homeOrg": null,
+              "id": "<volatile:key>",
+              "isSystem": false,
+              "operatingOrg": null,
+              "permissions": null,
+              "role": "auditor"
+            },
+            "after": {
+              "qty": 2,
+              "title": "pair"
+            },
+            "at": "<timestamp>",
+            "before": null,
+            "commandId": "<volatile:key>",
+            "fields": null,
+            "id": "<volatile:key>",
+            "kind": "change",
+            "operatingOrg": null,
+            "targetId": "<volatile:key>",
+            "targetType": "Order"
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 4,
+        "totalPages": 1
+      }
+    },
+    {
+      "seq": 6,
+      "method": "POST",
+      "path": "/api/workflows/restock",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 7,
+      "method": "GET",
+      "path": "/api/audit/trail",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "action": "create",
+            "actor": {
+              "causedBy": null,
+              "homeOrg": null,
+              "id": "<volatile:key>",
+              "isSystem": false,
+              "operatingOrg": null,
+              "permissions": null,
+              "role": "auditor"
+            },
+            "after": {
+              "qty": 1,
+              "title": "first"
+            },
+            "at": "<timestamp>",
+            "before": null,
+            "commandId": "<volatile:key>",
+            "fields": null,
+            "id": "<volatile:key>",
+            "kind": "change",
+            "operatingOrg": null,
+            "targetId": "<volatile:key>",
+            "targetType": "Order"
+          },
+          {
+            "action": "update",
+            "actor": {
+              "causedBy": null,
+              "homeOrg": null,
+              "id": "<volatile:key>",
+              "isSystem": false,
+              "operatingOrg": null,
+              "permissions": null,
+              "role": "auditor"
+            },
+            "after": {
+              "qty": 3,
+              "title": "renamed"
+            },
+            "at": "<timestamp>",
+            "before": {
+              "qty": 1,
+              "title": "first"
+            },
+            "commandId": "<volatile:key>",
+            "fields": null,
+            "id": "<volatile:key>",
+            "kind": "change",
+            "operatingOrg": null,
+            "targetId": "<volatile:key>",
+            "targetType": "Order"
+          },
+          {
+            "action": "OpenPair",
+            "actor": {
+              "causedBy": null,
+              "homeOrg": null,
+              "id": "<volatile:key>",
+              "isSystem": false,
+              "operatingOrg": null,
+              "permissions": null,
+              "role": "auditor"
+            },
+            "after": {
+              "qty": 1,
+              "title": "pair"
+            },
+            "at": "<timestamp>",
+            "before": null,
+            "commandId": "<volatile:key>",
+            "fields": null,
+            "id": "<volatile:key>",
+            "kind": "change",
+            "operatingOrg": null,
+            "targetId": "<volatile:key>",
+            "targetType": "Order"
+          },
+          {
+            "action": "OpenPair",
+            "actor": {
+              "causedBy": null,
+              "homeOrg": null,
+              "id": "<volatile:key>",
+              "isSystem": false,
+              "operatingOrg": null,
+              "permissions": null,
+              "role": "auditor"
+            },
+            "after": {
+              "qty": 2,
+              "title": "pair"
+            },
+            "at": "<timestamp>",
+            "before": null,
+            "commandId": "<volatile:key>",
+            "fields": null,
+            "id": "<volatile:key>",
+            "kind": "change",
+            "operatingOrg": null,
+            "targetId": "<volatile:key>",
+            "targetType": "Order"
+          },
+          {
+            "action": "Restock",
+            "actor": {
+              "causedBy": null,
+              "homeOrg": null,
+              "id": "<volatile:key>",
+              "isSystem": false,
+              "operatingOrg": null,
+              "permissions": null,
+              "role": "auditor"
+            },
+            "after": {
+              "qty": 9,
+              "title": "restocked"
+            },
+            "at": "<timestamp>",
+            "before": null,
+            "commandId": "<volatile:key>",
+            "fields": null,
+            "id": "<volatile:key>",
+            "kind": "change",
+            "operatingOrg": null,
+            "targetId": "<volatile:key>",
+            "targetType": "Order"
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 5,
+        "totalPages": 1
+      }
+    },
+    {
+      "seq": 8,
+      "method": "POST",
+      "path": "/api/orders/{id}/bump",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 9,
+      "method": "GET",
+      "path": "/api/audit/trail",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "action": "create",
+            "actor": {
+              "causedBy": null,
+              "homeOrg": null,
+              "id": "<volatile:key>",
+              "isSystem": false,
+              "operatingOrg": null,
+              "permissions": null,
+              "role": "auditor"
+            },
+            "after": {
+              "qty": 1,
+              "title": "first"
+            },
+            "at": "<timestamp>",
+            "before": null,
+            "commandId": "<volatile:key>",
+            "fields": null,
+            "id": "<volatile:key>",
+            "kind": "change",
+            "operatingOrg": null,
+            "targetId": "<volatile:key>",
+            "targetType": "Order"
+          },
+          {
+            "action": "update",
+            "actor": {
+              "causedBy": null,
+              "homeOrg": null,
+              "id": "<volatile:key>",
+              "isSystem": false,
+              "operatingOrg": null,
+              "permissions": null,
+              "role": "auditor"
+            },
+            "after": {
+              "qty": 3,
+              "title": "renamed"
+            },
+            "at": "<timestamp>",
+            "before": {
+              "qty": 1,
+              "title": "first"
+            },
+            "commandId": "<volatile:key>",
+            "fields": null,
+            "id": "<volatile:key>",
+            "kind": "change",
+            "operatingOrg": null,
+            "targetId": "<volatile:key>",
+            "targetType": "Order"
+          },
+          {
+            "action": "OpenPair",
+            "actor": {
+              "causedBy": null,
+              "homeOrg": null,
+              "id": "<volatile:key>",
+              "isSystem": false,
+              "operatingOrg": null,
+              "permissions": null,
+              "role": "auditor"
+            },
+            "after": {
+              "qty": 1,
+              "title": "pair"
+            },
+            "at": "<timestamp>",
+            "before": null,
+            "commandId": "<volatile:key>",
+            "fields": null,
+            "id": "<volatile:key>",
+            "kind": "change",
+            "operatingOrg": null,
+            "targetId": "<volatile:key>",
+            "targetType": "Order"
+          },
+          {
+            "action": "OpenPair",
+            "actor": {
+              "causedBy": null,
+              "homeOrg": null,
+              "id": "<volatile:key>",
+              "isSystem": false,
+              "operatingOrg": null,
+              "permissions": null,
+              "role": "auditor"
+            },
+            "after": {
+              "qty": 2,
+              "title": "pair"
+            },
+            "at": "<timestamp>",
+            "before": null,
+            "commandId": "<volatile:key>",
+            "fields": null,
+            "id": "<volatile:key>",
+            "kind": "change",
+            "operatingOrg": null,
+            "targetId": "<volatile:key>",
+            "targetType": "Order"
+          },
+          {
+            "action": "Restock",
+            "actor": {
+              "causedBy": null,
+              "homeOrg": null,
+              "id": "<volatile:key>",
+              "isSystem": false,
+              "operatingOrg": null,
+              "permissions": null,
+              "role": "auditor"
+            },
+            "after": {
+              "qty": 9,
+              "title": "restocked"
+            },
+            "at": "<timestamp>",
+            "before": null,
+            "commandId": "<volatile:key>",
+            "fields": null,
+            "id": "<volatile:key>",
+            "kind": "change",
+            "operatingOrg": null,
+            "targetId": "<volatile:key>",
+            "targetType": "Order"
+          },
+          {
+            "action": "bump",
+            "actor": {
+              "causedBy": null,
+              "homeOrg": null,
+              "id": "<volatile:key>",
+              "isSystem": false,
+              "operatingOrg": null,
+              "permissions": null,
+              "role": "auditor"
+            },
+            "after": {
+              "qty": 4,
+              "title": "renamed"
+            },
+            "at": "<timestamp>",
+            "before": {
+              "qty": 3,
+              "title": "renamed"
+            },
+            "commandId": "<volatile:key>",
+            "fields": null,
+            "id": "<volatile:key>",
+            "kind": "change",
+            "operatingOrg": null,
+            "targetId": "<volatile:key>",
+            "targetType": "Order"
+          },
+          {
+            "action": "Echo.Bumped",
+            "actor": {
+              "causedBy": "ann",
+              "homeOrg": null,
+              "id": "<volatile:key>",
+              "isSystem": true,
+              "operatingOrg": null,
+              "permissions": null,
+              "role": null
+            },
+            "after": {
+              "qty": 0,
+              "title": "echo"
+            },
+            "at": "<timestamp>",
+            "before": null,
+            "commandId": "<volatile:key>",
+            "fields": null,
+            "id": "<volatile:key>",
+            "kind": "change",
+            "operatingOrg": null,
+            "targetId": "<volatile:key>",
+            "targetType": "Order"
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 7,
+        "totalPages": 1
+      }
+    },
+    {
+      "seq": 10,
+      "method": "GET",
+      "path": "/api/orders",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "id": "<volatile:key>",
+            "qty": 4,
+            "rowVersion": 3,
+            "title": "renamed"
+          },
+          {
+            "id": "<volatile:key>",
+            "qty": 1,
+            "rowVersion": 1,
+            "title": "pair"
+          },
+          {
+            "id": "<volatile:key>",
+            "qty": 2,
+            "rowVersion": 1,
+            "title": "pair"
+          },
+          {
+            "id": "<volatile:key>",
+            "qty": 9,
+            "rowVersion": 1,
+            "title": "restocked"
+          },
+          {
+            "id": "<volatile:key>",
+            "qty": 0,
+            "rowVersion": 1,
+            "title": "echo"
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 5,
+        "totalPages": 1
+      }
+    },
+    {
+      "seq": 11,
+      "method": "GET",
+      "path": "/api/audit/trail",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "action": "create",
+            "actor": {
+              "causedBy": null,
+              "homeOrg": null,
+              "id": "<volatile:key>",
+              "isSystem": false,
+              "operatingOrg": null,
+              "permissions": null,
+              "role": "auditor"
+            },
+            "after": {
+              "qty": 1,
+              "title": "first"
+            },
+            "at": "<timestamp>",
+            "before": null,
+            "commandId": "<volatile:key>",
+            "fields": null,
+            "id": "<volatile:key>",
+            "kind": "change",
+            "operatingOrg": null,
+            "targetId": "<volatile:key>",
+            "targetType": "Order"
+          },
+          {
+            "action": "update",
+            "actor": {
+              "causedBy": null,
+              "homeOrg": null,
+              "id": "<volatile:key>",
+              "isSystem": false,
+              "operatingOrg": null,
+              "permissions": null,
+              "role": "auditor"
+            },
+            "after": {
+              "qty": 3,
+              "title": "renamed"
+            },
+            "at": "<timestamp>",
+            "before": {
+              "qty": 1,
+              "title": "first"
+            },
+            "commandId": "<volatile:key>",
+            "fields": null,
+            "id": "<volatile:key>",
+            "kind": "change",
+            "operatingOrg": null,
+            "targetId": "<volatile:key>",
+            "targetType": "Order"
+          },
+          {
+            "action": "OpenPair",
+            "actor": {
+              "causedBy": null,
+              "homeOrg": null,
+              "id": "<volatile:key>",
+              "isSystem": false,
+              "operatingOrg": null,
+              "permissions": null,
+              "role": "auditor"
+            },
+            "after": {
+              "qty": 1,
+              "title": "pair"
+            },
+            "at": "<timestamp>",
+            "before": null,
+            "commandId": "<volatile:key>",
+            "fields": null,
+            "id": "<volatile:key>",
+            "kind": "change",
+            "operatingOrg": null,
+            "targetId": "<volatile:key>",
+            "targetType": "Order"
+          },
+          {
+            "action": "OpenPair",
+            "actor": {
+              "causedBy": null,
+              "homeOrg": null,
+              "id": "<volatile:key>",
+              "isSystem": false,
+              "operatingOrg": null,
+              "permissions": null,
+              "role": "auditor"
+            },
+            "after": {
+              "qty": 2,
+              "title": "pair"
+            },
+            "at": "<timestamp>",
+            "before": null,
+            "commandId": "<volatile:key>",
+            "fields": null,
+            "id": "<volatile:key>",
+            "kind": "change",
+            "operatingOrg": null,
+            "targetId": "<volatile:key>",
+            "targetType": "Order"
+          },
+          {
+            "action": "Restock",
+            "actor": {
+              "causedBy": null,
+              "homeOrg": null,
+              "id": "<volatile:key>",
+              "isSystem": false,
+              "operatingOrg": null,
+              "permissions": null,
+              "role": "auditor"
+            },
+            "after": {
+              "qty": 9,
+              "title": "restocked"
+            },
+            "at": "<timestamp>",
+            "before": null,
+            "commandId": "<volatile:key>",
+            "fields": null,
+            "id": "<volatile:key>",
+            "kind": "change",
+            "operatingOrg": null,
+            "targetId": "<volatile:key>",
+            "targetType": "Order"
+          },
+          {
+            "action": "bump",
+            "actor": {
+              "causedBy": null,
+              "homeOrg": null,
+              "id": "<volatile:key>",
+              "isSystem": false,
+              "operatingOrg": null,
+              "permissions": null,
+              "role": "auditor"
+            },
+            "after": {
+              "qty": 4,
+              "title": "renamed"
+            },
+            "at": "<timestamp>",
+            "before": {
+              "qty": 3,
+              "title": "renamed"
+            },
+            "commandId": "<volatile:key>",
+            "fields": null,
+            "id": "<volatile:key>",
+            "kind": "change",
+            "operatingOrg": null,
+            "targetId": "<volatile:key>",
+            "targetType": "Order"
+          },
+          {
+            "action": "Echo.Bumped",
+            "actor": {
+              "causedBy": "ann",
+              "homeOrg": null,
+              "id": "<volatile:key>",
+              "isSystem": true,
+              "operatingOrg": null,
+              "permissions": null,
+              "role": null
+            },
+            "after": {
+              "qty": 0,
+              "title": "echo"
+            },
+            "at": "<timestamp>",
+            "before": null,
+            "commandId": "<volatile:key>",
+            "fields": null,
+            "id": "<volatile:key>",
+            "kind": "change",
+            "operatingOrg": null,
+            "targetId": "<volatile:key>",
+            "targetType": "Order"
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 7,
+        "totalPages": 1
+      }
+    },
+    {
+      "seq": 12,
+      "method": "DELETE",
+      "path": "/api/orders/{id}",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 13,
+      "method": "GET",
+      "path": "/api/audit/trail",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "action": "create",
+            "actor": {
+              "causedBy": null,
+              "homeOrg": null,
+              "id": "<volatile:key>",
+              "isSystem": false,
+              "operatingOrg": null,
+              "permissions": null,
+              "role": "auditor"
+            },
+            "after": {
+              "qty": 1,
+              "title": "first"
+            },
+            "at": "<timestamp>",
+            "before": null,
+            "commandId": "<volatile:key>",
+            "fields": null,
+            "id": "<volatile:key>",
+            "kind": "change",
+            "operatingOrg": null,
+            "targetId": "<volatile:key>",
+            "targetType": "Order"
+          },
+          {
+            "action": "update",
+            "actor": {
+              "causedBy": null,
+              "homeOrg": null,
+              "id": "<volatile:key>",
+              "isSystem": false,
+              "operatingOrg": null,
+              "permissions": null,
+              "role": "auditor"
+            },
+            "after": {
+              "qty": 3,
+              "title": "renamed"
+            },
+            "at": "<timestamp>",
+            "before": {
+              "qty": 1,
+              "title": "first"
+            },
+            "commandId": "<volatile:key>",
+            "fields": null,
+            "id": "<volatile:key>",
+            "kind": "change",
+            "operatingOrg": null,
+            "targetId": "<volatile:key>",
+            "targetType": "Order"
+          },
+          {
+            "action": "OpenPair",
+            "actor": {
+              "causedBy": null,
+              "homeOrg": null,
+              "id": "<volatile:key>",
+              "isSystem": false,
+              "operatingOrg": null,
+              "permissions": null,
+              "role": "auditor"
+            },
+            "after": {
+              "qty": 1,
+              "title": "pair"
+            },
+            "at": "<timestamp>",
+            "before": null,
+            "commandId": "<volatile:key>",
+            "fields": null,
+            "id": "<volatile:key>",
+            "kind": "change",
+            "operatingOrg": null,
+            "targetId": "<volatile:key>",
+            "targetType": "Order"
+          },
+          {
+            "action": "OpenPair",
+            "actor": {
+              "causedBy": null,
+              "homeOrg": null,
+              "id": "<volatile:key>",
+              "isSystem": false,
+              "operatingOrg": null,
+              "permissions": null,
+              "role": "auditor"
+            },
+            "after": {
+              "qty": 2,
+              "title": "pair"
+            },
+            "at": "<timestamp>",
+            "before": null,
+            "commandId": "<volatile:key>",
+            "fields": null,
+            "id": "<volatile:key>",
+            "kind": "change",
+            "operatingOrg": null,
+            "targetId": "<volatile:key>",
+            "targetType": "Order"
+          },
+          {
+            "action": "Restock",
+            "actor": {
+              "causedBy": null,
+              "homeOrg": null,
+              "id": "<volatile:key>",
+              "isSystem": false,
+              "operatingOrg": null,
+              "permissions": null,
+              "role": "auditor"
+            },
+            "after": {
+              "qty": 9,
+              "title": "restocked"
+            },
+            "at": "<timestamp>",
+            "before": null,
+            "commandId": "<volatile:key>",
+            "fields": null,
+            "id": "<volatile:key>",
+            "kind": "change",
+            "operatingOrg": null,
+            "targetId": "<volatile:key>",
+            "targetType": "Order"
+          },
+          {
+            "action": "bump",
+            "actor": {
+              "causedBy": null,
+              "homeOrg": null,
+              "id": "<volatile:key>",
+              "isSystem": false,
+              "operatingOrg": null,
+              "permissions": null,
+              "role": "auditor"
+            },
+            "after": {
+              "qty": 4,
+              "title": "renamed"
+            },
+            "at": "<timestamp>",
+            "before": {
+              "qty": 3,
+              "title": "renamed"
+            },
+            "commandId": "<volatile:key>",
+            "fields": null,
+            "id": "<volatile:key>",
+            "kind": "change",
+            "operatingOrg": null,
+            "targetId": "<volatile:key>",
+            "targetType": "Order"
+          },
+          {
+            "action": "Echo.Bumped",
+            "actor": {
+              "causedBy": "ann",
+              "homeOrg": null,
+              "id": "<volatile:key>",
+              "isSystem": true,
+              "operatingOrg": null,
+              "permissions": null,
+              "role": null
+            },
+            "after": {
+              "qty": 0,
+              "title": "echo"
+            },
+            "at": "<timestamp>",
+            "before": null,
+            "commandId": "<volatile:key>",
+            "fields": null,
+            "id": "<volatile:key>",
+            "kind": "change",
+            "operatingOrg": null,
+            "targetId": "<volatile:key>",
+            "targetType": "Order"
+          },
+          {
+            "action": "destroy",
+            "actor": {
+              "causedBy": null,
+              "homeOrg": null,
+              "id": "<volatile:key>",
+              "isSystem": false,
+              "operatingOrg": null,
+              "permissions": null,
+              "role": "auditor"
+            },
+            "after": null,
+            "at": "<timestamp>",
+            "before": {
+              "qty": 4,
+              "title": "renamed"
+            },
+            "commandId": "<volatile:key>",
+            "fields": null,
+            "id": "<volatile:key>",
+            "kind": "change",
+            "operatingOrg": null,
+            "targetId": "<volatile:key>",
+            "targetType": "Order"
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 8,
+        "totalPages": 1
+      }
+    },
+    {
+      "seq": 14,
+      "method": "GET",
+      "path": "/api/audit/trail",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "action": "create",
+            "actor": {
+              "causedBy": null,
+              "homeOrg": null,
+              "id": "<volatile:key>",
+              "isSystem": false,
+              "operatingOrg": null,
+              "permissions": null,
+              "role": "auditor"
+            },
+            "after": {
+              "qty": 1,
+              "title": "first"
+            },
+            "at": "<timestamp>",
+            "before": null,
+            "commandId": "<volatile:key>",
+            "fields": null,
+            "id": "<volatile:key>",
+            "kind": "change",
+            "operatingOrg": null,
+            "targetId": "<volatile:key>",
+            "targetType": "Order"
+          },
+          {
+            "action": "update",
+            "actor": {
+              "causedBy": null,
+              "homeOrg": null,
+              "id": "<volatile:key>",
+              "isSystem": false,
+              "operatingOrg": null,
+              "permissions": null,
+              "role": "auditor"
+            },
+            "after": {
+              "qty": 3,
+              "title": "renamed"
+            },
+            "at": "<timestamp>",
+            "before": {
+              "qty": 1,
+              "title": "first"
+            },
+            "commandId": "<volatile:key>",
+            "fields": null,
+            "id": "<volatile:key>",
+            "kind": "change",
+            "operatingOrg": null,
+            "targetId": "<volatile:key>",
+            "targetType": "Order"
+          },
+          {
+            "action": "OpenPair",
+            "actor": {
+              "causedBy": null,
+              "homeOrg": null,
+              "id": "<volatile:key>",
+              "isSystem": false,
+              "operatingOrg": null,
+              "permissions": null,
+              "role": "auditor"
+            },
+            "after": {
+              "qty": 1,
+              "title": "pair"
+            },
+            "at": "<timestamp>",
+            "before": null,
+            "commandId": "<volatile:key>",
+            "fields": null,
+            "id": "<volatile:key>",
+            "kind": "change",
+            "operatingOrg": null,
+            "targetId": "<volatile:key>",
+            "targetType": "Order"
+          },
+          {
+            "action": "OpenPair",
+            "actor": {
+              "causedBy": null,
+              "homeOrg": null,
+              "id": "<volatile:key>",
+              "isSystem": false,
+              "operatingOrg": null,
+              "permissions": null,
+              "role": "auditor"
+            },
+            "after": {
+              "qty": 2,
+              "title": "pair"
+            },
+            "at": "<timestamp>",
+            "before": null,
+            "commandId": "<volatile:key>",
+            "fields": null,
+            "id": "<volatile:key>",
+            "kind": "change",
+            "operatingOrg": null,
+            "targetId": "<volatile:key>",
+            "targetType": "Order"
+          },
+          {
+            "action": "Restock",
+            "actor": {
+              "causedBy": null,
+              "homeOrg": null,
+              "id": "<volatile:key>",
+              "isSystem": false,
+              "operatingOrg": null,
+              "permissions": null,
+              "role": "auditor"
+            },
+            "after": {
+              "qty": 9,
+              "title": "restocked"
+            },
+            "at": "<timestamp>",
+            "before": null,
+            "commandId": "<volatile:key>",
+            "fields": null,
+            "id": "<volatile:key>",
+            "kind": "change",
+            "operatingOrg": null,
+            "targetId": "<volatile:key>",
+            "targetType": "Order"
+          },
+          {
+            "action": "bump",
+            "actor": {
+              "causedBy": null,
+              "homeOrg": null,
+              "id": "<volatile:key>",
+              "isSystem": false,
+              "operatingOrg": null,
+              "permissions": null,
+              "role": "auditor"
+            },
+            "after": {
+              "qty": 4,
+              "title": "renamed"
+            },
+            "at": "<timestamp>",
+            "before": {
+              "qty": 3,
+              "title": "renamed"
+            },
+            "commandId": "<volatile:key>",
+            "fields": null,
+            "id": "<volatile:key>",
+            "kind": "change",
+            "operatingOrg": null,
+            "targetId": "<volatile:key>",
+            "targetType": "Order"
+          },
+          {
+            "action": "Echo.Bumped",
+            "actor": {
+              "causedBy": "ann",
+              "homeOrg": null,
+              "id": "<volatile:key>",
+              "isSystem": true,
+              "operatingOrg": null,
+              "permissions": null,
+              "role": null
+            },
+            "after": {
+              "qty": 0,
+              "title": "echo"
+            },
+            "at": "<timestamp>",
+            "before": null,
+            "commandId": "<volatile:key>",
+            "fields": null,
+            "id": "<volatile:key>",
+            "kind": "change",
+            "operatingOrg": null,
+            "targetId": "<volatile:key>",
+            "targetType": "Order"
+          },
+          {
+            "action": "destroy",
+            "actor": {
+              "causedBy": null,
+              "homeOrg": null,
+              "id": "<volatile:key>",
+              "isSystem": false,
+              "operatingOrg": null,
+              "permissions": null,
+              "role": "auditor"
+            },
+            "after": null,
+            "at": "<timestamp>",
+            "before": {
+              "qty": 4,
+              "title": "renamed"
+            },
+            "commandId": "<volatile:key>",
+            "fields": null,
+            "id": "<volatile:key>",
+            "kind": "change",
+            "operatingOrg": null,
+            "targetId": "<volatile:key>",
+            "targetType": "Order"
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 8,
+        "totalPages": 1
+      }
+    },
+    {
+      "seq": 15,
+      "method": "PATCH",
+      "path": "/api/orders",
+      "status": 405,
+      "body": {
+        "code": "problem.method-not-allowed",
+        "detail": "method PATCH is not supported for /api/orders",
+        "instance": "/api/orders",
+        "status": 405,
+        "title": "Method Not Allowed",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 16,
+      "method": "GET",
+      "path": "/__loom_no_such_path",
+      "status": 404,
+      "body": {
+        "code": "problem.no-route",
+        "detail": "no route for GET /__loom_no_such_path",
+        "instance": "/__loom_no_such_path",
+        "status": 404,
+        "title": "Not Found",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 17,
+      "method": "POST",
+      "path": "/api/orders",
+      "status": 400,
+      "body": {
+        "code": "problem.malformed-body",
+        "detail": "Malformed JSON in request body",
+        "instance": "/api/orders",
+        "status": 400,
+        "title": "Bad Request",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 18,
+      "method": "GET",
+      "path": "/api/auth/me",
+      "status": 200,
+      "body": {
+        "id": "<volatile:key>",
+        "role": "admin"
+      }
+    },
+    {
+      "seq": 19,
+      "method": "POST",
+      "path": "/api/orders/{id}/bump",
+      "status": 404,
+      "body": {
+        "code": "problem.not-found",
+        "detail": "Order {id} not found",
+        "instance": "/api/orders/{id}/bump",
+        "params": {
+          "type": "Orders.Order"
+        },
+        "status": 404,
+        "title": "Not Found",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 20,
+      "method": "POST",
+      "path": "/api/orders/{id}/bump",
+      "status": 404,
+      "body": {
+        "code": "problem.not-found",
+        "detail": "Order {id} not found",
+        "instance": "/api/orders/{id}/bump",
+        "params": {
+          "type": "Orders.Order"
+        },
+        "status": 404,
+        "title": "Not Found",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 21,
+      "method": "POST",
+      "path": "/api/orders/{id}/bump",
+      "status": 404,
+      "body": {
+        "code": "problem.not-found",
+        "detail": "Order {id} not found",
+        "instance": "/api/orders/{id}/bump",
+        "params": {
+          "type": "Orders.Order"
+        },
+        "status": 404,
+        "title": "Not Found",
+        "type": "about:blank"
+      }
+    }
+  ]
+}

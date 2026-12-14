@@ -50,6 +50,7 @@ import {
   type PostfixChain,
   type Property,
 } from "./generated/ast.js";
+import { builtinDecl } from "./builtin-libraries.js";
 import { originOf } from "./macro-origin.js";
 
 /** A factory call: the node it is written as, the aggregate it constructs and
@@ -176,12 +177,15 @@ export function observerAppendCallOf(node: AstNode): FactoryCall | undefined {
   return agg ? { chain: node, agg, call: { args: node.args, member: FACTORY_MEMBER } } : undefined;
 }
 
-/** The aggregate `name` names from `node`: the enclosing context's, else
- *  (outside any context) the model's. */
+/** The aggregate `name` names from `node`: the enclosing context's, then a
+ *  built-in one the context sees (`AuditEntry`), else (outside any context)
+ *  the model's. */
 function aggregateNamed(node: AstNode, name: string): Aggregate | undefined {
   const ctx = AstUtils.getContainerOfType(node, isBoundedContext);
   const local = ctx?.members.find((m) => isAggregate(m) && m.name === name);
   if (local && isAggregate(local)) return local;
+  const builtin = builtinDecl(name, node);
+  if (builtin && isAggregate(builtin)) return builtin;
   if (ctx) return undefined;
   const model = AstUtils.getContainerOfType(node, isModel);
   if (!model) return undefined;
