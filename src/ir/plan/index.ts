@@ -33,6 +33,7 @@ export {
   threadedOut,
   unreadBindings,
 } from "./binding-flow.js";
+export { CHANGE_KIND, isChangeAudited } from "./change-audit.js";
 export {
   type BrokerBinding,
   type BrokerTransport,

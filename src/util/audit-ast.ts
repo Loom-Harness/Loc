@@ -24,7 +24,17 @@
 // `language/`.
 // -------------------------------------------------------------------------
 
-import type { Aggregate, Property } from "../language/generated/ast.js";
+import type { AstNode } from "langium";
+import type {
+  Aggregate,
+  AssignOrCallStmt,
+  CallSuffix,
+  NameRef,
+  ObserveEvent,
+  PostfixChain,
+  Property,
+  StringLit,
+} from "../language/generated/ast.js";
 
 /** Whether this aggregate carries the DERIVED `history(id)` read — the
  *  macro-/validator-time (AST) mirror of the enrichment's `aggServesHistory`
@@ -54,9 +64,57 @@ import type { Aggregate, Property } from "../language/generated/ast.js";
  *      picks the declared find up through the repository walk instead.) */
 export function aggregateServesHistory(agg: Aggregate): boolean {
   if (agg.isAbstract) return false;
-  if (!aggregateHasAuditedCommand(agg)) return false;
+  if (!aggregateHasAuditedCommand(agg) && !aggregateIsChangeAudited(agg)) return false;
   if (!agg.members.some(isHistoryDiffProperty)) return false;
   return true;
+}
+
+/** AST mirror of `isChangeAudited` (`src/ir/plan/change-audit.ts`), by the
+ *  same shape: each of `onCreate`, `onUpdate` and `onDelete` is observed by
+ *  an `observe` member whose body appends an `AuditEntry` of kind `change`
+ *  naming the host (`typeName(this)` or the host's name as a literal).  A
+ *  capability's observers are cloned into the host by the expander, so
+ *  `is changeAudited` and hand-written observers read alike. */
+function aggregateIsChangeAudited(agg: Aggregate): boolean {
+  const observers = agg.members.filter((m) => m.$type === "ObserveDecl");
+  const events: ObserveEvent[] = ["onCreate", "onUpdate", "onDelete"];
+  return events.every((event) =>
+    observers.some(
+      (o) => o.events.includes(event) && o.body.some((st) => recordsChangeOf(agg, st)),
+    ),
+  );
+}
+
+/** `AuditEntry.create(kind: change, targetType: <host>, …)`. */
+function recordsChangeOf(agg: Aggregate, st: AstNode): boolean {
+  if (st.$type !== "AssignOrCallStmt") return false;
+  const lv = (st as AssignOrCallStmt).target;
+  if (!lv?.call || lv.head !== "AuditEntry" || lv.tail.join(".") !== "create") return false;
+  const arg = (name: string) => lv.args.find((a) => a.name === name)?.value;
+  const kind = arg("kind");
+  const target = arg("targetType");
+  return (
+    kind?.$type === "NameRef" &&
+    (kind as NameRef).name === "change" &&
+    target !== undefined &&
+    namesHost(agg, target)
+  );
+}
+
+function namesHost(agg: Aggregate, e: AstNode): boolean {
+  if (e.$type === "StringLit") return (e as StringLit).value === agg.name;
+  if (e.$type !== "PostfixChain") return false;
+  const chain = e as PostfixChain;
+  const head = chain.head as NameRef;
+  const call = chain.suffixes[0] as CallSuffix | undefined;
+  return (
+    head.$type === "NameRef" &&
+    head.name === "typeName" &&
+    chain.suffixes.length === 1 &&
+    call?.$type === "CallSuffix" &&
+    call.args.length === 1 &&
+    call.args[0]!.value.$type === "ThisRef"
+  );
 }
 
 /** AST mirror of `aggHasAuditedTarget` — at least one audited PUBLIC command

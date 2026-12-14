@@ -4,7 +4,7 @@
   "backends": [
     "node"
   ],
-  "note": "The frozen backends refuse an `observe` member with `loom.target-frozen-unsupported`; `changeAudited` reaches them as observers until they lower it to the legacy audit facts.",
+  "note": "The frozen backends refuse `changeAudited`, a construct added after the freeze, through its observers (`loom.target-frozen-unsupported`).",
   "frozenRefused": [
     "dotnet",
     "java",

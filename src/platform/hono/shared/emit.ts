@@ -37,6 +37,7 @@ import { testPrincipalShape } from "../../../ir/plan/test-principal.js";
 import { IF_MATCH_ANY, IF_MATCH_PATTERN } from "../../../ir/plan/version-rung.js";
 import { contextKeepsRuns } from "../../../ir/plan/workflow-run.js";
 import { aggHasAuditedTarget } from "../../../ir/util/audit-capability.js";
+import { historySource } from "../../../ir/util/audit-history.js";
 import { hatchStub } from "../../../util/hatch.js";
 import { NODE_RUNTIME_IMAGE } from "../../../util/node-image.js";
 // This orchestrator (project assembly: which files, framework wiring,
@@ -2066,7 +2067,7 @@ export function generateTypeScriptForContexts(
   // every audited aggregate; emitted whenever any served repository carries the
   // enrichment-derived history read, which is the same condition the route
   // builder gates its import on.
-  if (emitAudit && contexts.some((c) => c.repositories.some((r) => r.historyFind !== undefined))) {
+  if (contexts.some((c) => servesHistoryModule(c, emitAudit))) {
     out.set(NODE_FILES.entityHistory, renderAuditHistoryModule());
     // Each entry's actor, resolved from the viewed tenant's memberships when
     // the trail is read (`src/ir/plan/history-actor.ts`).
@@ -3432,3 +3433,16 @@ out
 .env.*
 *.log
 `;
+
+/** Whether `ctx` serves a history read this deployable emits: a repository
+ *  with the derived history read, over `audit_records` when auditing is on
+ *  or over the built-in `audit_entries` store of a change-audited aggregate.
+ *  The same condition the route builder gates each read on. */
+function servesHistoryModule(ctx: EnrichedBoundedContextIR, emitAudit: boolean): boolean {
+  return ctx.repositories.some((r) => {
+    if (r.historyFind === undefined) return false;
+    if (emitAudit) return true;
+    const agg = ctx.aggregates.find((a) => a.name === r.aggregateName);
+    return agg !== undefined && historySource(agg) === "audit-entries";
+  });
+}
