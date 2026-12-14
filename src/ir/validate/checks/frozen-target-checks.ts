@@ -257,7 +257,7 @@ export const POST_FREEZE_ROWS: Readonly<Record<PostFreezeConstruct, PostFreezeRo
     },
   },
   "aggregate:builtin@context": {
-    label: "the built-in aggregates (`DeadLetter`)",
+    label: "the built-in aggregates (`DeadLetter`, `AuditEntry`)",
     // The built-in's own declarations are not a use: a context a live backend
     // also serves keeps them.
     backend: (ctx) => {
