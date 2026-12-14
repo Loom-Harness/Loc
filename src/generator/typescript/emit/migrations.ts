@@ -144,7 +144,7 @@ export function emitTypescriptMigrations(
   // reader of the folder find the same (empty) answer.
   out.set(`${root}/${CHAIN_MANIFEST}`, renderChainManifest(chains));
   if (persistence === "drizzle") {
-    out.set(`${root}/${RUNTIME_GRANTS_MANIFEST}`, renderRuntimeGrants(migrations, sys));
+    out.set(`${root}/${RUNTIME_GRANTS_MANIFEST}`, renderRuntimeGrants(chains, sys));
   }
 }
 
@@ -158,12 +158,14 @@ const RUNTIME_GRANTS_MANIFEST = "runtime-grants.json";
  *  Read from the plan fact, so a `precondition onUpdate false` and
  *  `with appendOnly` revoke alike. */
 function renderRuntimeGrants(
-  migrations: readonly MigrationsIR[],
+  chains: ReturnType<typeof chainHistories>,
   sys: Pick<SystemIR, "subdomains" | "deployables" | "dataSources"> | undefined,
 ): string {
   const schemaOf = new Map<string, string>();
-  for (const m of migrations) {
-    for (const t of m.next.tables) schemaOf.set(t.name, t.schema ?? "public");
+  for (const h of chains) {
+    for (const m of h.migrations) {
+      for (const t of m.next.tables) schemaOf.set(t.name, t.schema ?? "public");
+    }
   }
   const rows: { schema: string; table: string; revoke: string[] }[] = [];
   for (const sd of sys?.subdomains ?? []) {
