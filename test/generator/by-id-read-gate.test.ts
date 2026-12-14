@@ -171,7 +171,7 @@ const withAuth = (src: string, enforcement: string): string =>
   );
 
 const DENY_GUARD: Record<(typeof BACKENDS)[number]["name"], string> = {
-  node: 'if (!(false)) throw new ForbiddenError("Forbidden: read Order");',
+  node: 'if (!(false)) throw new ForbiddenError("Forbidden: find byId");',
   dotnet:
     'if (!(System.Array.Empty<object>().Length != 0)) throw new ForbiddenException("Forbidden: find byId");',
   java: 'if (!(false)) throw new ForbiddenException("Forbidden: find byId");',
@@ -201,7 +201,7 @@ describe("denyByDefault: an UNGATED by-id read is refused at runtime (403)", () 
       withAuth(system("node"), "denyByDefault"),
       "sales-api/routes.ts",
     );
-    expect(out).toContain('if (!(false)) throw new ForbiddenError("Forbidden: read Order");');
+    expect(out).toContain('if (!(false)) throw new ForbiddenError("Forbidden: find all");');
     expect(sliceFrom(out, 'operationId: "getOrderById"', "}),")).toContain("403:");
     expect(sliceFrom(out, 'operationId: "listOrders"', "}),")).toContain("403:");
   });
