@@ -112,8 +112,8 @@ describe("generated stack survives a late database (#24)", async () => {
     // The retry wraps the migrate call itself, and a non-transient failure
     // still logs migration_failed and aborts boot.
     const loop = index.slice(index.indexOf("for (let attempt = 1"));
-    expect(loop.indexOf("await migrate(db")).toBeGreaterThan(-1);
-    expect(loop.indexOf("await migrate(db")).toBeLessThan(loop.indexOf("db_connect_retry"));
+    expect(loop.indexOf("asMigrator(db")).toBeGreaterThan(-1);
+    expect(loop.indexOf("asMigrator(db")).toBeLessThan(loop.indexOf("db_connect_retry"));
     expect(loop).toContain('event: "migration_failed"');
   });
 

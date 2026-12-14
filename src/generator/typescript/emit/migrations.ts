@@ -1,8 +1,10 @@
+import { aggregateTableName } from "../../../ir/enrich/storage-names.js";
 import { chainHistories } from "../../../ir/plan/migration-chains.js";
 import type { SystemTables } from "../../../ir/plan/system-tables.js";
 import type { MigrationsIR } from "../../../ir/types/migrations-ir.js";
 import type { SystemIR } from "../../../ir/types/system.js";
 import { splitTransactionalSteps } from "../../../ir/util/migration-steps.js";
+import { refusesAlways } from "../../../ir/util/save-preconditions.js";
 import { snake } from "../../../util/naming.js";
 import {
   CHAIN_MANIFEST,
@@ -141,6 +143,48 @@ export function emitTypescriptMigrations(
   // The manifest ships even when no chain has a step, so the runner and every
   // reader of the folder find the same (empty) answer.
   out.set(`${root}/${CHAIN_MANIFEST}`, renderChainManifest(chains));
+  if (persistence === "drizzle") {
+    out.set(`${root}/${RUNTIME_GRANTS_MANIFEST}`, renderRuntimeGrants(chains, sys));
+  }
+}
+
+/** The manifest the runner reads to grant the runtime role (`RUNTIME_DB_ROLE`)
+ *  its table privileges after the chains apply. */
+const RUNTIME_GRANTS_MANIFEST = "runtime-grants.json";
+
+/** The tables whose aggregate refuses every update or every delete (the save
+ *  precondition is the constant `false`, whichever capability spells it): the
+ *  runtime role keeps SELECT and INSERT on them, and loses the refused verb.
+ *  Read from the plan fact, so a `precondition onUpdate false` and
+ *  `with appendOnly` revoke alike. */
+function renderRuntimeGrants(
+  chains: ReturnType<typeof chainHistories>,
+  sys: Pick<SystemIR, "subdomains" | "deployables" | "dataSources"> | undefined,
+): string {
+  const schemaOf = new Map<string, string>();
+  for (const h of chains) {
+    for (const m of h.migrations) {
+      for (const t of m.next.tables) schemaOf.set(t.name, t.schema ?? "public");
+    }
+  }
+  const rows: { schema: string; table: string; revoke: string[] }[] = [];
+  for (const sd of sys?.subdomains ?? []) {
+    for (const ctx of sd.contexts) {
+      for (const agg of ctx.aggregates) {
+        const revoke = [
+          ...(refusesAlways(agg, "update") ? ["UPDATE"] : []),
+          ...(refusesAlways(agg, "delete") ? ["DELETE"] : []),
+        ];
+        const table = aggregateTableName(agg, ctx.aggregates);
+        const schema = schemaOf.get(table);
+        if (revoke.length === 0 || schema === undefined) continue;
+        if (!rows.some((r) => r.schema === schema && r.table === table)) {
+          rows.push({ schema, table, revoke });
+        }
+      }
+    }
+  }
+  return `${JSON.stringify({ revoke: rows }, null, 2)}\n`;
 }
 
 function renderJournal(units: readonly MigrationUnit[]): string {
@@ -290,10 +334,61 @@ async function migrateChain(db: NodePgDatabase<any>, root: string, chain: string
   }
 }
 
+// Two roles per database: the MIGRATOR owns the schema and runs DDL (and the
+// first-boot seed's marker table); the RUNTIME role (RUNTIME_DB_ROLE) owns
+// nothing, so a REVOKE on it binds.  With MIGRATOR_DATABASE_URL unset there
+// is one role and nothing here changes.
+const q = (id: string): string => \`"\${id.replace(/"/g, '""')}"\`;
+
+async function grantRuntimeRole(db: NodePgDatabase<any>, root: string, chains: Chain[]): Promise<void> {
+  const role = process.env.RUNTIME_DB_ROLE;
+  if (!role) return;
+  const manifest = JSON.parse(readFileSync(join(root, ${JSON.stringify(RUNTIME_GRANTS_MANIFEST)}), "utf8")) as {
+    revoke: { schema: string; table: string; revoke: string[] }[];
+  };
+  for (const { schema } of chains) {
+    await db.execute(sql.raw(\`GRANT USAGE ON SCHEMA \${q(schema)} TO \${q(role)}\`));
+    await db.execute(
+      sql.raw(\`GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA \${q(schema)} TO \${q(role)}\`),
+    );
+    await db.execute(sql.raw(\`GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA \${q(schema)} TO \${q(role)}\`));
+    // Tables the owner creates later (the seed marker, the timer watermark) are
+    // covered too.
+    await db.execute(
+      sql.raw(\`ALTER DEFAULT PRIVILEGES IN SCHEMA \${q(schema)} GRANT SELECT, INSERT, UPDATE, DELETE ON TABLES TO \${q(role)}\`),
+    );
+    await db.execute(
+      sql.raw(\`ALTER DEFAULT PRIVILEGES IN SCHEMA \${q(schema)} GRANT USAGE, SELECT ON SEQUENCES TO \${q(role)}\`),
+    );
+  }
+  for (const r of manifest.revoke) {
+    await db.execute(sql.raw(\`REVOKE \${r.revoke.join(", ")} ON \${q(r.schema)}.\${q(r.table)} FROM \${q(role)}\`));
+  }
+}
+
 // Same signature as drizzle-orm's migrate(): any schema the app was built with.
 export async function migrate(db: NodePgDatabase<any>, config: { migrationsFolder: string }): Promise<void> {
-  for (const chain of readChains(config.migrationsFolder)) {
+  const chains = readChains(config.migrationsFolder);
+  for (const chain of chains) {
     await migrateChain(db, config.migrationsFolder, chain.folder, chain.schema);
+  }
+  await grantRuntimeRole(db, config.migrationsFolder, chains);
+}
+
+/** Run \`fn\` as the migrator when MIGRATOR_DATABASE_URL names one, else on \`db\`. */
+export async function asMigrator<D extends NodePgDatabase<any>, T>(db: D, fn: (owner: D) => Promise<T>): Promise<T> {
+  const url = process.env.MIGRATOR_DATABASE_URL;
+  if (!url) return fn(db);
+  // Loaded by a computed specifier: the browser playground bundles this module
+  // and has no \`pg\`; it never sets MIGRATOR_DATABASE_URL, so it never gets here.
+  const load = (...parts: string[]): Promise<any> => import(parts.join(""));
+  const { default: pg } = await load("p", "g");
+  const { drizzle } = await load("drizzle-orm", "/node-postgres");
+  const pool = new pg.Pool({ connectionString: url });
+  try {
+    return await fn(drizzle(pool, { schema: (db as any)._.fullSchema }) as unknown as D);
+  } finally {
+    await pool.end();
   }
 }
 `;
@@ -313,10 +408,11 @@ import { migrate } from "${NODE_MODULES.migrate}";
 // Standalone migration (npm run db:migrate).  The server boot path calls the
 // same migrate() from index.ts.
 async function main(): Promise<void> {
-  if (!process.env.DATABASE_URL) {
-    throw new Error("DATABASE_URL is required to run migrations.");
+  const url = process.env.MIGRATOR_DATABASE_URL ?? process.env.DATABASE_URL;
+  if (!url) {
+    throw new Error("MIGRATOR_DATABASE_URL or DATABASE_URL is required to run migrations.");
   }
-  const pool = new pg.Pool({ connectionString: process.env.DATABASE_URL });
+  const pool = new pg.Pool({ connectionString: url });
   try {
     await migrate(drizzle(pool), { migrationsFolder: "./${NODE_FILES.migrations}" });
   } finally {

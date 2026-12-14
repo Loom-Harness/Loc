@@ -1,0 +1,130 @@
+import { execFileSync, spawn } from "node:child_process";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import { describe, expect, it } from "vitest";
+import {
+  connFor,
+  freePort,
+  generate,
+  handleFor,
+  killChild,
+  type PgServer,
+  readFixtureFile,
+  resetDatabase,
+  startPgServer,
+  waitForReady,
+} from "./support/migration-evolution-harness.js";
+import { installGeneratedProject } from "./support/npm-install.js";
+
+// ---------------------------------------------------------------------------
+// Runtime-role gate — a migrator role owns the schema, a runtime role owns
+// nothing, so the REVOKE on an append-only table binds.
+//
+// The generated node backend boots with MIGRATOR_DATABASE_URL (the owner) and
+// DATABASE_URL (the runtime role).  The migrator applies the chains and grants
+// the runtime role its privileges (`db/migrate.ts`, `runtime-grants.json`).
+// An UPDATE or DELETE issued AS the runtime role on the `with appendOnly`
+// table is refused by Postgres; an INSERT and a SELECT are not.
+//
+// Control (the mutation): the same UPDATE succeeds once the runtime role owns
+// the table — an owner is not bound by a REVOKE it can undo — which proves the
+// refusal comes from the role split and not from the statement.
+//
+// Opt-in: LOOM_RUNTIME_ROLE_E2E=1.  Needs docker (postgres sidecar) or
+// LOOM_MIGRATION_PG_URL, plus host `psql`.
+// ---------------------------------------------------------------------------
+
+const ENABLED = process.env.LOOM_RUNTIME_ROLE_E2E === "1";
+
+const ROLE = "d_runtime";
+
+function urlFor(s: PgServer, user: string, password: string, db: string): string {
+  return `postgres://${encodeURIComponent(user)}:${encodeURIComponent(password)}@${s.host}:${s.port}/${db}`;
+}
+
+/** One statement over host `psql`; resolves to stdout, or to the stderr of a refusal. */
+function run(url: string, sql: string): { ok: boolean; out: string } {
+  try {
+    const out = execFileSync("psql", [url, "-tAqc", sql], {
+      stdio: ["ignore", "pipe", "pipe"],
+      timeout: 30_000,
+    });
+    return { ok: true, out: out.toString().trim() };
+  } catch (e) {
+    const err = e as { stderr?: Buffer; message?: string };
+    return { ok: false, out: err.stderr?.toString() ?? err.message ?? String(e) };
+  }
+}
+
+describe.skipIf(!ENABLED)(
+  "runtime-role gate over the generated node backend (LOOM_RUNTIME_ROLE_E2E=1)",
+  () => {
+    it("refuses UPDATE/DELETE on an append-only table as the runtime role; an owner is not bound", async () => {
+      const tree = fs.mkdtempSync(path.join(os.tmpdir(), "loom-runtime-role-"));
+      const appDir = path.join(tree, "d");
+      const server = await startPgServer();
+      let child: ReturnType<typeof spawn> | undefined;
+      try {
+        resetDatabase(server, "d");
+        const owner = urlFor(server, server.user, server.password, "d");
+        // What the compose db-init does for the deployable's database.
+        const pg0 = urlFor(server, server.user, server.password, "postgres");
+        expect(run(pg0, `CREATE ROLE ${ROLE} LOGIN PASSWORD '${ROLE}'`).ok).toBe(true);
+        expect(run(pg0, `GRANT CONNECT ON DATABASE d TO ${ROLE}`).ok).toBe(true);
+
+        generate(readFixtureFile("../../../fixtures/corpus/append-only.ddd"), "node", tree);
+        installGeneratedProject(appDir, { timeout: 180_000 });
+
+        const port = await freePort();
+        const pg = connFor(server, "d");
+        child = spawn("npx", ["tsx", "host/index.ts"], {
+          cwd: appDir,
+          env: {
+            ...process.env,
+            DATABASE_URL: urlFor(server, ROLE, ROLE, pg.db),
+            MIGRATOR_DATABASE_URL: owner,
+            RUNTIME_DB_ROLE: ROLE,
+            PORT: String(port),
+          },
+          stdio: ["ignore", "pipe", "pipe"],
+          detached: true,
+        });
+        const h = handleFor(child, `http://127.0.0.1:${port}`);
+        await waitForReady(h.handle.base, h.handle.bootLog, 90_000);
+
+        // The runtime role owns nothing.
+        expect(run(owner, `SELECT tableowner FROM pg_tables WHERE tablename = 'entries'`).out).toBe(
+          server.user,
+        );
+
+        // A row written through the running server (as the runtime role).
+        const res = await fetch(`${h.handle.base}/api/entries`, {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({ memo: "opening", amount: 100 }),
+        });
+        expect(res.status).toBeLessThan(300);
+
+        const asRuntime = urlFor(server, ROLE, ROLE, "d");
+        expect(run(asRuntime, `SELECT count(*) FROM ledger.entries`).out).toBe("1");
+        const upd = run(asRuntime, `UPDATE ledger.entries SET memo = 'changed'`);
+        expect(upd.ok, upd.out).toBe(false);
+        expect(upd.out).toMatch(/permission denied for table entries/);
+        const del = run(asRuntime, `DELETE FROM ledger.entries`);
+        expect(del.ok, del.out).toBe(false);
+        expect(del.out).toMatch(/permission denied for table entries/);
+        expect(run(owner, `SELECT memo FROM ledger.entries`).out).toBe("opening");
+
+        // Control: ownership lifts the REVOKE, so the refusal above is the role split.
+        expect(run(owner, `ALTER TABLE ledger.entries OWNER TO ${ROLE}`).ok).toBe(true);
+        const owned = run(asRuntime, `UPDATE ledger.entries SET memo = 'changed'`);
+        expect(owned.ok, owned.out).toBe(true);
+      } finally {
+        killChild(child);
+        server.stop();
+        fs.rmSync(tree, { recursive: true, force: true });
+      }
+    }, 480_000);
+  },
+);

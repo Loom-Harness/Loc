@@ -79,7 +79,7 @@ describe("Hono database seeding (Phase 2, domain path)", () => {
     // app shell, host/app.ts) calls after migrating — and the playground runs too.
     const boot = find(files, /(^|\/)host\/boot\.ts$/);
     expect(boot).toContain('import { runSeeds } from "./seed"');
-    expect(boot).toContain("await runSeeds(db);");
+    expect(boot).toContain("asMigrator(db, runSeeds)");
     const index = find(files, /(^|\/)host\/index\.ts$/);
     expect(index.indexOf("await migrate(")).toBeLessThan(index.indexOf("await bootApp(db)"));
   });

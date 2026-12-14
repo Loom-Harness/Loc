@@ -120,6 +120,7 @@
     "test:schemathesis-dotnet": "LOOM_SCHEMATHESIS=1 node test/behavioral/run-schemathesis-backend.mjs dotnet",
     "test:schemathesis-elixir": "LOOM_SCHEMATHESIS=1 node test/behavioral/run-schemathesis-backend.mjs elixir",
     "test:ui-flutter": "node test/behavioral/run-ui-flutter.mjs",
+    "test:runtime-role": "LOOM_RUNTIME_ROLE_E2E=1 vitest run test/e2e/runtime-role.test.ts",
     "test:migration-evolution": "LOOM_MIGRATION_E2E=1 vitest run test/e2e/migration-evolution.test.ts",
     "test:migration-evolution-python": "LOOM_MIGRATION_E2E_PYTHON=1 vitest run test/e2e/migration-evolution-python.test.ts",
     "test:migration-evolution-java": "LOOM_MIGRATION_E2E_JAVA=1 vitest run test/e2e/migration-evolution-java.test.ts",
