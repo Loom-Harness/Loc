@@ -352,6 +352,14 @@ async function grantRuntimeRole(db: NodePgDatabase<any>, root: string, chains: C
       sql.raw(\`GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA \${q(schema)} TO \${q(role)}\`),
     );
     await db.execute(sql.raw(\`GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA \${q(schema)} TO \${q(role)}\`));
+    // Tables the owner creates later (the seed marker, the timer watermark) are
+    // covered too.
+    await db.execute(
+      sql.raw(\`ALTER DEFAULT PRIVILEGES IN SCHEMA \${q(schema)} GRANT SELECT, INSERT, UPDATE, DELETE ON TABLES TO \${q(role)}\`),
+    );
+    await db.execute(
+      sql.raw(\`ALTER DEFAULT PRIVILEGES IN SCHEMA \${q(schema)} GRANT USAGE, SELECT ON SEQUENCES TO \${q(role)}\`),
+    );
   }
   for (const r of manifest.revoke) {
     await db.execute(sql.raw(\`REVOKE \${r.revoke.join(", ")} ON \${q(r.schema)}.\${q(r.table)} FROM \${q(role)}\`));

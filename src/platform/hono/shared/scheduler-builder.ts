@@ -130,18 +130,21 @@ const drizzleTimerStore = (tables: SystemTables): TimerStore => ({
     `import type { NodePgDatabase } from "drizzle-orm/node-postgres";`,
     `import type * as schema from "${barrel("schema")}";`,
   ],
+  // The table is DDL: it is created as the migrator, which the runtime role is not.
   createWatermark: [
+    `  await ${T.asMigrator}(db, async (db) => {`,
     ...(tables.schemaRef() === undefined
       ? []
       : [
-          "  await db.execute(",
-          `    sql\`CREATE SCHEMA IF NOT EXISTS ${tables.schemaRef()}\`,`,
-          "  );",
+          "    await db.execute(",
+          `      sql\`CREATE SCHEMA IF NOT EXISTS ${tables.schemaRef()}\`,`,
+          "    );",
         ]),
-    "  await db.execute(",
-    `    sql\`CREATE TABLE IF NOT EXISTS ${tables.ref("timerRuns")} (timer text PRIMARY KEY,` +
+    "    await db.execute(",
+    `      sql\`CREATE TABLE IF NOT EXISTS ${tables.ref("timerRuns")} (timer text PRIMARY KEY,` +
       " last_fired_at timestamptz NOT NULL DEFAULT now())`,",
-    "  );",
+    "    );",
+    "  });",
   ],
   upsertWatermark: (indent, conflict) => [
     `${indent}await db.execute(`,
