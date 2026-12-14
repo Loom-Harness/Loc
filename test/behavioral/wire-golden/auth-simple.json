@@ -32,31 +32,13 @@
     },
     {
       "seq": 3,
-      "method": "GET",
-      "path": "/api/tickets/{id}/can_reopen",
-      "status": 200,
-      "body": {
-        "allowed": true
-      }
-    },
-    {
-      "seq": 4,
       "method": "POST",
       "path": "/api/tickets/{id}/reopen",
       "status": 204,
       "body": ""
     },
     {
-      "seq": 5,
-      "method": "GET",
-      "path": "/api/tickets/{id}/can_reopen",
-      "status": 200,
-      "body": {
-        "allowed": false
-      }
-    },
-    {
-      "seq": 6,
+      "seq": 4,
       "method": "GET",
       "path": "/api/tickets/{id}",
       "status": 200,
@@ -68,14 +50,14 @@
       }
     },
     {
-      "seq": 7,
+      "seq": 5,
       "method": "POST",
       "path": "/api/tickets/{id}/update",
       "status": 204,
       "body": ""
     },
     {
-      "seq": 8,
+      "seq": 6,
       "method": "GET",
       "path": "/api/tickets/{id}",
       "status": 200,
@@ -87,7 +69,7 @@
       }
     },
     {
-      "seq": 9,
+      "seq": 7,
       "method": "GET",
       "path": "/api/tickets",
       "status": 200,
@@ -107,14 +89,14 @@
       }
     },
     {
-      "seq": 10,
+      "seq": 8,
       "method": "DELETE",
       "path": "/api/tickets/{id}",
       "status": 204,
       "body": ""
     },
     {
-      "seq": 11,
+      "seq": 9,
       "method": "GET",
       "path": "/api/tickets/{id}",
       "status": 404,
@@ -131,7 +113,7 @@
       }
     },
     {
-      "seq": 12,
+      "seq": 10,
       "method": "GET",
       "path": "/api/tickets",
       "status": 200,
@@ -144,7 +126,7 @@
       }
     },
     {
-      "seq": 13,
+      "seq": 11,
       "method": "POST",
       "path": "/api/memos",
       "status": 201,
@@ -153,14 +135,14 @@
       }
     },
     {
-      "seq": 14,
+      "seq": 12,
       "method": "POST",
       "path": "/api/memos/{id}/update",
       "status": 204,
       "body": ""
     },
     {
-      "seq": 15,
+      "seq": 13,
       "method": "GET",
       "path": "/api/memos/{id}",
       "status": 200,
@@ -171,7 +153,7 @@
       }
     },
     {
-      "seq": 16,
+      "seq": 14,
       "method": "POST",
       "path": "/api/notes",
       "status": 201,
@@ -180,14 +162,14 @@
       }
     },
     {
-      "seq": 17,
+      "seq": 15,
       "method": "POST",
       "path": "/api/notes/{id}/update",
       "status": 204,
       "body": ""
     },
     {
-      "seq": 18,
+      "seq": 16,
       "method": "GET",
       "path": "/api/notes/{id}",
       "status": 200,
@@ -198,7 +180,7 @@
       }
     },
     {
-      "seq": 19,
+      "seq": 17,
       "method": "GET",
       "path": "/api/memos",
       "status": 200,
@@ -217,7 +199,7 @@
       }
     },
     {
-      "seq": 20,
+      "seq": 18,
       "method": "GET",
       "path": "/api/notes",
       "status": 200,
@@ -236,14 +218,14 @@
       }
     },
     {
-      "seq": 21,
+      "seq": 19,
       "method": "DELETE",
       "path": "/api/notes/{id}",
       "status": 204,
       "body": ""
     },
     {
-      "seq": 22,
+      "seq": 20,
       "method": "GET",
       "path": "/api/notes",
       "status": 200,
@@ -256,7 +238,7 @@
       }
     },
     {
-      "seq": 23,
+      "seq": 21,
       "method": "POST",
       "path": "/api/tickets",
       "status": 201,
@@ -265,14 +247,14 @@
       }
     },
     {
-      "seq": 24,
+      "seq": 22,
       "method": "POST",
       "path": "/api/tickets/{id}/archive",
       "status": 204,
       "body": ""
     },
     {
-      "seq": 25,
+      "seq": 23,
       "method": "GET",
       "path": "/api/tickets/{id}",
       "status": 200,
@@ -284,7 +266,7 @@
       }
     },
     {
-      "seq": 26,
+      "seq": 24,
       "method": "POST",
       "path": "/api/tickets/{id}/archive",
       "status": 403,
@@ -298,14 +280,14 @@
       }
     },
     {
-      "seq": 27,
+      "seq": 25,
       "method": "DELETE",
       "path": "/api/tickets/{id}",
       "status": 204,
       "body": ""
     },
     {
-      "seq": 28,
+      "seq": 26,
       "method": "POST",
       "path": "/api/tickets/{id}/archive",
       "status": 404,
@@ -322,7 +304,7 @@
       }
     },
     {
-      "seq": 29,
+      "seq": 27,
       "method": "POST",
       "path": "/api/tickets",
       "status": 201,
@@ -331,7 +313,7 @@
       }
     },
     {
-      "seq": 30,
+      "seq": 28,
       "method": "POST",
       "path": "/api/tickets/{id}/retitle",
       "status": 403,
@@ -345,14 +327,14 @@
       }
     },
     {
-      "seq": 31,
+      "seq": 29,
       "method": "POST",
       "path": "/api/tickets/{id}/retitle",
       "status": 204,
       "body": ""
     },
     {
-      "seq": 32,
+      "seq": 30,
       "method": "GET",
       "path": "/api/tickets/{id}",
       "status": 200,
@@ -364,7 +346,7 @@
       }
     },
     {
-      "seq": 33,
+      "seq": 31,
       "method": "POST",
       "path": "/api/budgets",
       "status": 201,
@@ -373,38 +355,38 @@
       }
     },
     {
-      "seq": 34,
+      "seq": 32,
       "method": "POST",
       "path": "/api/budgets/{id}/update",
       "status": 204,
       "body": ""
     },
     {
+      "seq": 33,
+      "method": "GET",
+      "path": "/api/budgets/{id}",
+      "status": 200,
+      "body": {
+        "amount": 50,
+        "id": "<volatile:key>",
+        "label": "low renamed",
+        "rowVersion": 2
+      }
+    },
+    {
+      "seq": 34,
+      "method": "GET",
+      "path": "/api/budgets/{id}",
+      "status": 200,
+      "body": {
+        "amount": 50,
+        "id": "<volatile:key>",
+        "label": "low renamed",
+        "rowVersion": 2
+      }
+    },
+    {
       "seq": 35,
-      "method": "GET",
-      "path": "/api/budgets/{id}",
-      "status": 200,
-      "body": {
-        "amount": 50,
-        "id": "<volatile:key>",
-        "label": "low renamed",
-        "rowVersion": 2
-      }
-    },
-    {
-      "seq": 36,
-      "method": "GET",
-      "path": "/api/budgets/{id}",
-      "status": 200,
-      "body": {
-        "amount": 50,
-        "id": "<volatile:key>",
-        "label": "low renamed",
-        "rowVersion": 2
-      }
-    },
-    {
-      "seq": 37,
       "method": "POST",
       "path": "/api/budgets",
       "status": 201,
@@ -413,7 +395,7 @@
       }
     },
     {
-      "seq": 38,
+      "seq": 36,
       "method": "POST",
       "path": "/api/budgets/{id}/update",
       "status": 403,
@@ -427,7 +409,7 @@
       }
     },
     {
-      "seq": 39,
+      "seq": 37,
       "method": "GET",
       "path": "/api/budgets/{id}",
       "status": 200,
@@ -439,14 +421,14 @@
       }
     },
     {
-      "seq": 40,
+      "seq": 38,
       "method": "POST",
       "path": "/api/budgets/{id}/update",
       "status": 204,
       "body": ""
     },
     {
-      "seq": 41,
+      "seq": 39,
       "method": "GET",
       "path": "/api/budgets/{id}",
       "status": 200,
@@ -458,7 +440,7 @@
       }
     },
     {
-      "seq": 42,
+      "seq": 40,
       "method": "POST",
       "path": "/api/budgets/{id}/update",
       "status": 403,
@@ -472,7 +454,7 @@
       }
     },
     {
-      "seq": 43,
+      "seq": 41,
       "method": "GET",
       "path": "/api/budgets",
       "status": 200,
@@ -498,7 +480,7 @@
       }
     },
     {
-      "seq": 44,
+      "seq": 42,
       "method": "POST",
       "path": "/api/vaults",
       "status": 201,
@@ -507,7 +489,7 @@
       }
     },
     {
-      "seq": 45,
+      "seq": 43,
       "method": "POST",
       "path": "/api/vaults/{id}/update",
       "status": 403,
@@ -521,14 +503,14 @@
       }
     },
     {
-      "seq": 46,
+      "seq": 44,
       "method": "POST",
       "path": "/api/vaults/{id}/update",
       "status": 204,
       "body": ""
     },
     {
-      "seq": 47,
+      "seq": 45,
       "method": "GET",
       "path": "/api/vaults/{id}",
       "status": 200,
@@ -541,7 +523,7 @@
       }
     },
     {
-      "seq": 48,
+      "seq": 46,
       "method": "POST",
       "path": "/api/vaults",
       "status": 201,
@@ -550,14 +532,14 @@
       }
     },
     {
-      "seq": 49,
+      "seq": 47,
       "method": "POST",
       "path": "/api/vaults/{id}/soft_delete",
       "status": 204,
       "body": ""
     },
     {
-      "seq": 50,
+      "seq": 48,
       "method": "POST",
       "path": "/api/vaults/{id}/update",
       "status": 404,
@@ -574,7 +556,7 @@
       }
     },
     {
-      "seq": 51,
+      "seq": 49,
       "method": "POST",
       "path": "/api/vaults/{id}/restore",
       "status": 404,
@@ -591,7 +573,7 @@
       }
     },
     {
-      "seq": 52,
+      "seq": 50,
       "method": "GET",
       "path": "/api/vaults",
       "status": 200,
@@ -612,7 +594,7 @@
       }
     },
     {
-      "seq": 53,
+      "seq": 51,
       "method": "PATCH",
       "path": "/api/tickets",
       "status": 405,
@@ -626,7 +608,7 @@
       }
     },
     {
-      "seq": 54,
+      "seq": 52,
       "method": "GET",
       "path": "/__loom_no_such_path",
       "status": 404,
@@ -640,7 +622,7 @@
       }
     },
     {
-      "seq": 55,
+      "seq": 53,
       "method": "POST",
       "path": "/api/tickets",
       "status": 400,
@@ -654,13 +636,47 @@
       }
     },
     {
-      "seq": 56,
+      "seq": 54,
       "method": "GET",
       "path": "/api/auth/me",
       "status": 200,
       "body": {
         "id": "<volatile:key>",
         "role": "admin"
+      }
+    },
+    {
+      "seq": 55,
+      "method": "POST",
+      "path": "/api/tickets/{id}/close",
+      "status": 404,
+      "body": {
+        "code": "problem.not-found",
+        "detail": "Ticket {id} not found",
+        "instance": "/api/tickets/{id}/close",
+        "params": {
+          "type": "Tickets.Ticket"
+        },
+        "status": 404,
+        "title": "Not Found",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 56,
+      "method": "POST",
+      "path": "/api/tickets/{id}/close",
+      "status": 404,
+      "body": {
+        "code": "problem.not-found",
+        "detail": "Ticket {id} not found",
+        "instance": "/api/tickets/{id}/close",
+        "params": {
+          "type": "Tickets.Ticket"
+        },
+        "status": 404,
+        "title": "Not Found",
+        "type": "about:blank"
       }
     },
     {
@@ -683,40 +699,6 @@
     {
       "seq": 58,
       "method": "POST",
-      "path": "/api/tickets/{id}/close",
-      "status": 404,
-      "body": {
-        "code": "problem.not-found",
-        "detail": "Ticket {id} not found",
-        "instance": "/api/tickets/{id}/close",
-        "params": {
-          "type": "Tickets.Ticket"
-        },
-        "status": 404,
-        "title": "Not Found",
-        "type": "about:blank"
-      }
-    },
-    {
-      "seq": 59,
-      "method": "POST",
-      "path": "/api/tickets/{id}/close",
-      "status": 404,
-      "body": {
-        "code": "problem.not-found",
-        "detail": "Ticket {id} not found",
-        "instance": "/api/tickets/{id}/close",
-        "params": {
-          "type": "Tickets.Ticket"
-        },
-        "status": 404,
-        "title": "Not Found",
-        "type": "about:blank"
-      }
-    },
-    {
-      "seq": 60,
-      "method": "POST",
       "path": "/api/memos/{id}/update",
       "status": 404,
       "body": {
@@ -732,7 +714,7 @@
       }
     },
     {
-      "seq": 61,
+      "seq": 59,
       "method": "POST",
       "path": "/api/tickets",
       "status": 201,
@@ -741,7 +723,7 @@
       }
     },
     {
-      "seq": 62,
+      "seq": 60,
       "method": "POST",
       "path": "/api/tickets/{id}/close",
       "status": 403,
@@ -755,14 +737,14 @@
       }
     },
     {
-      "seq": 63,
+      "seq": 61,
       "method": "POST",
       "path": "/api/tickets/{id}/close",
       "status": 204,
       "body": ""
     },
     {
-      "seq": 64,
+      "seq": 62,
       "method": "POST",
       "path": "/api/memos",
       "status": 201,
@@ -771,7 +753,7 @@
       }
     },
     {
-      "seq": 65,
+      "seq": 63,
       "method": "POST",
       "path": "/api/memos/{id}/update",
       "status": 403,
@@ -785,14 +767,14 @@
       }
     },
     {
-      "seq": 66,
+      "seq": 64,
       "method": "POST",
       "path": "/api/memos/{id}/update",
       "status": 204,
       "body": ""
     },
     {
-      "seq": 67,
+      "seq": 65,
       "method": "POST",
       "path": "/api/notes",
       "status": 201,
@@ -801,7 +783,7 @@
       }
     },
     {
-      "seq": 68,
+      "seq": 66,
       "method": "POST",
       "path": "/api/notes/{id}/update",
       "status": 403,
@@ -815,14 +797,14 @@
       }
     },
     {
-      "seq": 69,
+      "seq": 67,
       "method": "POST",
       "path": "/api/notes/{id}/update",
       "status": 204,
       "body": ""
     },
     {
-      "seq": 70,
+      "seq": 68,
       "method": "POST",
       "path": "/api/notes",
       "status": 403,
@@ -836,25 +818,25 @@
       }
     },
     {
+      "seq": 69,
+      "method": "POST",
+      "path": "/api/notes",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 70,
+      "method": "POST",
+      "path": "/api/notes",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
       "seq": 71,
-      "method": "POST",
-      "path": "/api/notes",
-      "status": 201,
-      "body": {
-        "id": "<volatile:key>"
-      }
-    },
-    {
-      "seq": 72,
-      "method": "POST",
-      "path": "/api/notes",
-      "status": 201,
-      "body": {
-        "id": "<volatile:key>"
-      }
-    },
-    {
-      "seq": 73,
       "method": "DELETE",
       "path": "/api/notes/{id}",
       "status": 403,
@@ -868,14 +850,14 @@
       }
     },
     {
-      "seq": 74,
+      "seq": 72,
       "method": "DELETE",
       "path": "/api/notes/{id}",
       "status": 204,
       "body": ""
     },
     {
-      "seq": 75,
+      "seq": 73,
       "method": "POST",
       "path": "/api/tickets/{id}/close",
       "status": 403,
@@ -889,7 +871,7 @@
       }
     },
     {
-      "seq": 76,
+      "seq": 74,
       "method": "POST",
       "path": "/api/tickets/{id}/close",
       "status": 404,
@@ -906,7 +888,7 @@
       }
     },
     {
-      "seq": 77,
+      "seq": 75,
       "method": "DELETE",
       "path": "/api/notes/{id}",
       "status": 403,
@@ -920,7 +902,7 @@
       }
     },
     {
-      "seq": 78,
+      "seq": 76,
       "method": "DELETE",
       "path": "/api/notes/{id}",
       "status": 404,
@@ -928,6 +910,37 @@
         "code": "problem.not-found",
         "detail": "Note {id} not found",
         "instance": "/api/notes/{id}",
+        "params": {
+          "type": "Tickets.Note"
+        },
+        "status": 404,
+        "title": "Not Found",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 77,
+      "method": "POST",
+      "path": "/api/notes/{id}/update",
+      "status": 403,
+      "body": {
+        "code": "problem.forbidden",
+        "detail": "Forbidden",
+        "instance": "/api/notes/{id}/update",
+        "status": 403,
+        "title": "Forbidden",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 78,
+      "method": "POST",
+      "path": "/api/notes/{id}/update",
+      "status": 404,
+      "body": {
+        "code": "problem.not-found",
+        "detail": "Note {id} not found",
+        "instance": "/api/notes/{id}/update",
         "params": {
           "type": "Tickets.Note"
         },
@@ -939,37 +952,6 @@
     {
       "seq": 79,
       "method": "POST",
-      "path": "/api/notes/{id}/update",
-      "status": 403,
-      "body": {
-        "code": "problem.forbidden",
-        "detail": "Forbidden",
-        "instance": "/api/notes/{id}/update",
-        "status": 403,
-        "title": "Forbidden",
-        "type": "about:blank"
-      }
-    },
-    {
-      "seq": 80,
-      "method": "POST",
-      "path": "/api/notes/{id}/update",
-      "status": 404,
-      "body": {
-        "code": "problem.not-found",
-        "detail": "Note {id} not found",
-        "instance": "/api/notes/{id}/update",
-        "params": {
-          "type": "Tickets.Note"
-        },
-        "status": 404,
-        "title": "Not Found",
-        "type": "about:blank"
-      }
-    },
-    {
-      "seq": 81,
-      "method": "POST",
       "path": "/api/memos",
       "status": 201,
       "body": {
@@ -977,7 +959,7 @@
       }
     },
     {
-      "seq": 82,
+      "seq": 80,
       "method": "POST",
       "path": "/api/memos/{id}/update",
       "status": 403,
@@ -991,7 +973,7 @@
       }
     },
     {
-      "seq": 83,
+      "seq": 81,
       "method": "POST",
       "path": "/api/memos/{id}/update",
       "status": 409,
@@ -1008,7 +990,7 @@
       }
     },
     {
-      "seq": 84,
+      "seq": 82,
       "method": "POST",
       "path": "/api/tickets",
       "status": 201,
@@ -1017,7 +999,7 @@
       }
     },
     {
-      "seq": 85,
+      "seq": 83,
       "method": "POST",
       "path": "/api/tickets/{id}/reopen",
       "status": 403,
@@ -1031,7 +1013,7 @@
       }
     },
     {
-      "seq": 86,
+      "seq": 84,
       "method": "POST",
       "path": "/api/tickets/{id}/reopen",
       "status": 409,
@@ -1048,41 +1030,41 @@
       }
     },
     {
+      "seq": 85,
+      "method": "POST",
+      "path": "/api/vaults/{id}/update",
+      "status": 404,
+      "body": {
+        "code": "problem.not-found",
+        "detail": "Vault {id} not found",
+        "instance": "/api/vaults/{id}/update",
+        "params": {
+          "type": "Tickets.Vault"
+        },
+        "status": 404,
+        "title": "Not Found",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 86,
+      "method": "POST",
+      "path": "/api/vaults/{id}/update",
+      "status": 404,
+      "body": {
+        "code": "problem.not-found",
+        "detail": "Vault {id} not found",
+        "instance": "/api/vaults/{id}/update",
+        "params": {
+          "type": "Tickets.Vault"
+        },
+        "status": 404,
+        "title": "Not Found",
+        "type": "about:blank"
+      }
+    },
+    {
       "seq": 87,
-      "method": "POST",
-      "path": "/api/vaults/{id}/update",
-      "status": 404,
-      "body": {
-        "code": "problem.not-found",
-        "detail": "Vault {id} not found",
-        "instance": "/api/vaults/{id}/update",
-        "params": {
-          "type": "Tickets.Vault"
-        },
-        "status": 404,
-        "title": "Not Found",
-        "type": "about:blank"
-      }
-    },
-    {
-      "seq": 88,
-      "method": "POST",
-      "path": "/api/vaults/{id}/update",
-      "status": 404,
-      "body": {
-        "code": "problem.not-found",
-        "detail": "Vault {id} not found",
-        "instance": "/api/vaults/{id}/update",
-        "params": {
-          "type": "Tickets.Vault"
-        },
-        "status": 404,
-        "title": "Not Found",
-        "type": "about:blank"
-      }
-    },
-    {
-      "seq": 89,
       "method": "POST",
       "path": "/api/tickets",
       "status": 201,
@@ -1091,7 +1073,7 @@
       }
     },
     {
-      "seq": 90,
+      "seq": 88,
       "method": "GET",
       "path": "/api/tickets/{id}/can_reopen",
       "status": 200,
@@ -1100,7 +1082,7 @@
       }
     },
     {
-      "seq": 91,
+      "seq": 89,
       "method": "GET",
       "path": "/api/tickets/{id}/can_reopen",
       "status": 200,

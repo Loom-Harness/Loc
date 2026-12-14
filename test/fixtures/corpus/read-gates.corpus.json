@@ -7,7 +7,10 @@
     "//": "Both projection kinds again, this time as the GATED read surfaces (`projection … requires`).  Same `notLifted` class as the four entries above; the denial half of these reads is the authz ladder's, which is not an `api.*` call at all.",
     "unattributed": [
       "api.openOrders.list (no such aggregate)"
-    ]
+    ],
+    "uncalled": {
+      "route:GET /api/orders/{id}/can_reopen": "gateProbe"
+    }
   },
   "authzLadder": {
     "//": [

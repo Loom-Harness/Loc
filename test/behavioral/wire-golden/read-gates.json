@@ -182,22 +182,13 @@
     },
     {
       "seq": 15,
-      "method": "GET",
-      "path": "/api/orders/{id}/can_reopen",
-      "status": 200,
-      "body": {
-        "allowed": true
-      }
-    },
-    {
-      "seq": 16,
       "method": "POST",
       "path": "/api/orders/{id}/reopen",
       "status": 204,
       "body": ""
     },
     {
-      "seq": 17,
+      "seq": 16,
       "method": "GET",
       "path": "/api/orders/{id}",
       "status": 200,
@@ -210,7 +201,7 @@
       }
     },
     {
-      "seq": 18,
+      "seq": 17,
       "method": "PATCH",
       "path": "/api/orders",
       "status": 405,
@@ -224,7 +215,7 @@
       }
     },
     {
-      "seq": 19,
+      "seq": 18,
       "method": "GET",
       "path": "/__loom_no_such_path",
       "status": 404,
@@ -238,7 +229,7 @@
       }
     },
     {
-      "seq": 20,
+      "seq": 19,
       "method": "POST",
       "path": "/api/orders",
       "status": 400,
@@ -252,7 +243,7 @@
       }
     },
     {
-      "seq": 21,
+      "seq": 20,
       "method": "GET",
       "path": "/api/projections/order_book/{id}",
       "status": 404,
@@ -266,13 +257,30 @@
       }
     },
     {
-      "seq": 22,
+      "seq": 21,
       "method": "GET",
       "path": "/api/auth/me",
       "status": 200,
       "body": {
         "id": "<volatile:key>",
         "role": "admin"
+      }
+    },
+    {
+      "seq": 22,
+      "method": "POST",
+      "path": "/api/orders/{id}/place",
+      "status": 404,
+      "body": {
+        "code": "problem.not-found",
+        "detail": "Order {id} not found",
+        "instance": "/api/orders/{id}/place",
+        "params": {
+          "type": "Orders.Order"
+        },
+        "status": 404,
+        "title": "Not Found",
+        "type": "about:blank"
       }
     },
     {
@@ -312,23 +320,6 @@
     {
       "seq": 25,
       "method": "POST",
-      "path": "/api/orders/{id}/place",
-      "status": 404,
-      "body": {
-        "code": "problem.not-found",
-        "detail": "Order {id} not found",
-        "instance": "/api/orders/{id}/place",
-        "params": {
-          "type": "Orders.Order"
-        },
-        "status": 404,
-        "title": "Not Found",
-        "type": "about:blank"
-      }
-    },
-    {
-      "seq": 26,
-      "method": "POST",
       "path": "/api/orders",
       "status": 201,
       "body": {
@@ -336,14 +327,14 @@
       }
     },
     {
-      "seq": 27,
+      "seq": 26,
       "method": "POST",
       "path": "/api/orders/{id}/place",
       "status": 204,
       "body": ""
     },
     {
-      "seq": 28,
+      "seq": 27,
       "method": "GET",
       "path": "/api/orders",
       "status": 403,
@@ -357,7 +348,7 @@
       }
     },
     {
-      "seq": 29,
+      "seq": 28,
       "method": "GET",
       "path": "/api/orders",
       "status": 200,
@@ -385,7 +376,7 @@
       }
     },
     {
-      "seq": 30,
+      "seq": 29,
       "method": "GET",
       "path": "/api/projections/order_book",
       "status": 403,
@@ -399,7 +390,7 @@
       }
     },
     {
-      "seq": 31,
+      "seq": 30,
       "method": "GET",
       "path": "/api/projections/order_book",
       "status": 200,
@@ -419,7 +410,7 @@
       ]
     },
     {
-      "seq": 32,
+      "seq": 31,
       "method": "GET",
       "path": "/api/projections/order_book/{id}",
       "status": 403,
@@ -433,7 +424,7 @@
       }
     },
     {
-      "seq": 33,
+      "seq": 32,
       "method": "GET",
       "path": "/api/projections/order_book/{id}",
       "status": 200,
@@ -443,7 +434,7 @@
       }
     },
     {
-      "seq": 34,
+      "seq": 33,
       "method": "GET",
       "path": "/api/projections/open_orders",
       "status": 403,
@@ -457,7 +448,7 @@
       }
     },
     {
-      "seq": 35,
+      "seq": 34,
       "method": "GET",
       "path": "/api/projections/open_orders",
       "status": 200,
@@ -468,7 +459,7 @@
       ]
     },
     {
-      "seq": 36,
+      "seq": 35,
       "method": "GET",
       "path": "/api/orders/{id}",
       "status": 403,
@@ -482,7 +473,7 @@
       }
     },
     {
-      "seq": 37,
+      "seq": 36,
       "method": "GET",
       "path": "/api/orders/{id}",
       "status": 200,
@@ -495,7 +486,7 @@
       }
     },
     {
-      "seq": 38,
+      "seq": 37,
       "method": "GET",
       "path": "/api/orders/{id}/can_reopen",
       "status": 403,
@@ -509,7 +500,7 @@
       }
     },
     {
-      "seq": 39,
+      "seq": 38,
       "method": "GET",
       "path": "/api/orders/{id}/can_reopen",
       "status": 200,

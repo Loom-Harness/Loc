@@ -197,5 +197,10 @@
       "authorized": 204
     },
     "anonymousNote": "dev-stub verifier accepts every request — no anonymous caller exists"
+  },
+  "apiCaller": {
+    "uncalled": {
+      "route:GET /api/tickets/{id}/can_reopen": "gateProbe"
+    }
   }
 }

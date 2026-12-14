@@ -13,22 +13,13 @@
     },
     {
       "seq": 1,
-      "method": "GET",
-      "path": "/api/orders/{id}/can_cancel",
-      "status": 200,
-      "body": {
-        "allowed": true
-      }
-    },
-    {
-      "seq": 2,
       "method": "POST",
       "path": "/api/orders/{id}/cancel",
       "status": 204,
       "body": ""
     },
     {
-      "seq": 3,
+      "seq": 2,
       "method": "POST",
       "path": "/api/orders",
       "status": 201,
@@ -37,16 +28,7 @@
       }
     },
     {
-      "seq": 4,
-      "method": "GET",
-      "path": "/api/orders/{id}/can_cancel",
-      "status": 200,
-      "body": {
-        "allowed": false
-      }
-    },
-    {
-      "seq": 5,
+      "seq": 3,
       "method": "POST",
       "path": "/api/orders/{id}/cancel",
       "status": 409,
@@ -63,14 +45,14 @@
       }
     },
     {
-      "seq": 6,
+      "seq": 4,
       "method": "POST",
       "path": "/api/orders/{id}/update",
       "status": 204,
       "body": ""
     },
     {
-      "seq": 7,
+      "seq": 5,
       "method": "GET",
       "path": "/api/orders/{id}",
       "status": 200,
@@ -82,7 +64,7 @@
       }
     },
     {
-      "seq": 8,
+      "seq": 6,
       "method": "GET",
       "path": "/api/orders?dir=asc&sort=code",
       "status": 200,
@@ -108,14 +90,14 @@
       }
     },
     {
-      "seq": 9,
+      "seq": 7,
       "method": "DELETE",
       "path": "/api/orders/{id}",
       "status": 204,
       "body": ""
     },
     {
-      "seq": 10,
+      "seq": 8,
       "method": "GET",
       "path": "/api/orders/{id}",
       "status": 404,
@@ -132,7 +114,7 @@
       }
     },
     {
-      "seq": 11,
+      "seq": 9,
       "method": "GET",
       "path": "/api/orders",
       "status": 200,
@@ -152,7 +134,7 @@
       }
     },
     {
-      "seq": 12,
+      "seq": 10,
       "method": "PATCH",
       "path": "/api/orders",
       "status": 405,
@@ -166,7 +148,7 @@
       }
     },
     {
-      "seq": 13,
+      "seq": 11,
       "method": "GET",
       "path": "/__loom_no_such_path",
       "status": 404,
@@ -180,7 +162,7 @@
       }
     },
     {
-      "seq": 14,
+      "seq": 12,
       "method": "POST",
       "path": "/api/orders",
       "status": 400,
@@ -194,41 +176,41 @@
       }
     },
     {
+      "seq": 13,
+      "method": "POST",
+      "path": "/api/orders/{id}/cancel",
+      "status": 404,
+      "body": {
+        "code": "problem.not-found",
+        "detail": "Order {id} not found",
+        "instance": "/api/orders/{id}/cancel",
+        "params": {
+          "type": "Orders.Order"
+        },
+        "status": 404,
+        "title": "Not Found",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 14,
+      "method": "POST",
+      "path": "/api/orders/{id}/cancel",
+      "status": 404,
+      "body": {
+        "code": "problem.not-found",
+        "detail": "Order {id} not found",
+        "instance": "/api/orders/{id}/cancel",
+        "params": {
+          "type": "Orders.Order"
+        },
+        "status": 404,
+        "title": "Not Found",
+        "type": "about:blank"
+      }
+    },
+    {
       "seq": 15,
-      "method": "POST",
-      "path": "/api/orders/{id}/cancel",
-      "status": 404,
-      "body": {
-        "code": "problem.not-found",
-        "detail": "Order {id} not found",
-        "instance": "/api/orders/{id}/cancel",
-        "params": {
-          "type": "Orders.Order"
-        },
-        "status": 404,
-        "title": "Not Found",
-        "type": "about:blank"
-      }
-    },
-    {
-      "seq": 16,
-      "method": "POST",
-      "path": "/api/orders/{id}/cancel",
-      "status": 404,
-      "body": {
-        "code": "problem.not-found",
-        "detail": "Order {id} not found",
-        "instance": "/api/orders/{id}/cancel",
-        "params": {
-          "type": "Orders.Order"
-        },
-        "status": 404,
-        "title": "Not Found",
-        "type": "about:blank"
-      }
-    },
-    {
-      "seq": 17,
       "method": "POST",
       "path": "/api/orders/{id}/cancel",
       "status": 404,
