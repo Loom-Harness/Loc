@@ -326,3 +326,35 @@ describe("CreateForm renders the create-input contract, not raw fields (S1b)", (
     expect(defaults).toMatch(/customerId:\s*""/);
   });
 });
+
+describe("CreateForm { of: <Aggregate> } on shadcn — optional scalar array", () => {
+  // String tier: the bare `control` an array input's <Controller> names has to
+  // be declared, or the page throws a ReferenceError the moment it renders
+  // (the corpus react build/e2e legs are the behavioural proof).
+  it("declares `control` beside `form` when an array input needs it", async () => {
+    const files = await buildAndGenerate(`
+      system S {
+        subdomain M {
+          context C {
+            aggregate Order with crudish {
+              customerId: string
+              derived display: string = customerId
+              tags:       string[]?
+            }
+            repository Orders for Order { }
+          }
+        }
+        ui WebApp {
+          page CreateOrder { route: "/orders/new"  body: CreateForm { of: Order } }
+        }
+        storage loomDb { type: postgres }
+        resource cState { for: C, kind: state, use: loomDb }
+        deployable api { platform: node, contexts: [C], dataSources: [cState], port: 3000 }
+        deployable web { platform: web design: shadcn, targets: api, ui: WebApp, port: 3001 }
+      }
+    `);
+    const tsx = files.get("web/src/pages/create_order.tsx")!;
+    expect(tsx).toMatch(/<Controller control=\{control\} name="tags"/);
+    expect(tsx).toContain("const { control } = form;");
+  });
+});
