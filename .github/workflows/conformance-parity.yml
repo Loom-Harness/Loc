@@ -80,6 +80,10 @@ jobs:
       # which produces src/language/generated/.
       - name: Install Loom toolchain
         run: npm ci
+      - name: Resolve Gradle through the Central mirror
+        uses: ./.github/actions/gradle-mirror
+        with:
+          cache: 'false'
 
       - name: Build toolchain
         run: npm run build

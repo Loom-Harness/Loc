@@ -55,6 +55,10 @@ name: Tenancy isolation (runtime e2e)
 # `if:` cannot read `matrix`, and because test/system/draft-gate.test.ts and
 # merge-queue-readiness.test.ts read each job's guard literally.
 on:
+  # Nightly on main: the frozen backend cells are not in the merge queue, so this
+  # run checks them against the combined tree.
+  schedule:
+    - cron: '53 4 * * *'
   workflow_dispatch:
   merge_group:
   # Per-PR, path-scoped, for the `flat` job; the other job runs on a PR only
@@ -120,6 +124,10 @@ on:
       - 'test/e2e/support/tenancy-isolation-harness.ts'
       - 'test/fixtures/corpus/tenancy-owned.ddd'
       - 'test/fixtures/corpus/tenancy-hierarchy.ddd'
+      # The frozen-output lock: a re-mint PR runs the frozen cells (scripts/ci-cells.mjs).
+      - 'test/system/frozen-output/**'
+      - 'test/fixtures/frozen-output/**'
+      - 'test/_helpers/frozen-output-lock.ts'
       - '.github/workflows/tenancy-e2e.yml'
 
 permissions:
@@ -134,7 +142,72 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
+  # Cell selection: the node cells keep this workflow's tier; every frozen-backend
+  # cell runs only when the frozen-scope decision says so (lock re-mint, `run-frozen`,
+  # nightly, dispatch) -- never in the merge queue.  scripts/ci-cells.mjs;
+  # docs/ci-gating.md -> "Frozen-target legs".
+  cells:
+    if: github.event_name != 'pull_request' || github.event.pull_request.draft == false
+    permissions:
+      contents: read
+      pull-requests: read
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      flat_matrix: ${{ steps.flat.outputs.flat_matrix }}
+      flat_any: ${{ steps.flat.outputs.flat_any }}
+      full_matrix: ${{ steps.full.outputs.full_matrix }}
+      full_any: ${{ steps.full.outputs.full_any }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          sparse-checkout: |
+            scripts/frozen-scope.mjs
+            scripts/ci-cells.mjs
+          sparse-checkout-cone-mode: false
+      - id: flat
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EVENT: ${{ github.event_name }}
+          EVENT_LABEL: ${{ github.event.label.name }}
+          REPO: ${{ github.repository }}
+          PR: ${{ github.event.pull_request.number }}
+          LABELS: ${{ join(github.event.pull_request.labels.*.name, ',') }}
+          NODE_LABEL: ''
+          OUT_PREFIX: 'flat'
+          CELLS: |
+            [
+            {"backend": "node", "suite": "flat", "script": "test:tenancy"},
+            {"backend": "python", "suite": "flat", "script": "test:tenancy-python", "frozen": true},
+            {"backend": "java", "suite": "flat", "script": "test:tenancy-java", "frozen": true},
+            {"backend": "dotnet", "suite": "flat", "script": "test:tenancy-dotnet", "frozen": true},
+            {"backend": "elixir", "suite": "flat", "script": "test:tenancy-elixir", "frozen": true}
+            ]
+        run: node scripts/ci-cells.mjs
+      - id: full
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EVENT: ${{ github.event_name }}
+          EVENT_LABEL: ${{ github.event.label.name }}
+          REPO: ${{ github.repository }}
+          PR: ${{ github.event.pull_request.number }}
+          LABELS: ${{ join(github.event.pull_request.labels.*.name, ',') }}
+          NODE_LABEL: 'run-tenancy'
+          OUT_PREFIX: 'full'
+          CELLS: |
+            [
+            {"backend": "node", "scripts": "test:tenancy-hierarchy test:tenancy-org-context"},
+            {"backend": "python", "scripts": "test:tenancy-hierarchy-python test:tenancy-org-context-python", "frozen": true},
+            {"backend": "java", "scripts": "test:tenancy-hierarchy-java test:tenancy-org-context-java", "frozen": true},
+            {"backend": "dotnet", "scripts": "test:tenancy-hierarchy-dotnet test:tenancy-org-context-dotnet", "frozen": true},
+            {"backend": "elixir", "scripts": "test:tenancy-hierarchy-elixir test:tenancy-org-context-elixir", "frozen": true},
+            {"backend": "node-mikroorm", "scripts": "test:tenancy-hierarchy-mikroorm"},
+            {"backend": "dotnet-dapper", "scripts": "test:tenancy-hierarchy-dapper", "frozen": true}
+            ]
+        run: node scripts/ci-cells.mjs
+
   tenancy-e2e-flat:
+    needs: cells
     runs-on: ubuntu-latest
     # Draft PRs run only the fast lane (test.yml, langium-generated,
     # workflow-lint, pr-gate); this job fires once the PR is marked ready for
@@ -146,24 +219,7 @@ jobs:
     timeout-minutes: 20
     strategy:
       fail-fast: false
-      matrix:
-        include:
-          # Flat tenant floor (tenancy-owned.ddd) — one boot per backend.
-          - backend: node
-            suite: flat
-            script: test:tenancy
-          - backend: python
-            suite: flat
-            script: test:tenancy-python
-          - backend: java
-            suite: flat
-            script: test:tenancy-java
-          - backend: dotnet
-            suite: flat
-            script: test:tenancy-dotnet
-          - backend: elixir
-            suite: flat
-            script: test:tenancy-elixir
+      matrix: ${{ fromJSON(needs.cells.outputs.flat_matrix) }}
     name: tenancy-e2e (${{ matrix.backend }} / ${{ matrix.suite }})
     services:
       postgres:
@@ -203,6 +259,11 @@ jobs:
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '9.6.1'
+      - name: Resolve Gradle through the Central mirror
+        if: matrix.backend == 'java'
+        uses: ./.github/actions/gradle-mirror
+        with:
+          cache: 'true'
 
       - name: Set up .NET (dotnet)
         if: matrix.backend == 'dotnet' || matrix.backend == 'dotnet-dapper'
@@ -237,18 +298,19 @@ jobs:
 
 
   tenancy-e2e:
+    needs: cells
     runs-on: ubuntu-latest
     # push / merge_group / manual always run.  On a PR: a non-draft PR carrying
     # the `run-tenancy` label (`&&` binds tighter than `||`).  The draft-guard
     # literal stays whole on one line — test/system/draft-gate.test.ts matches
     # it verbatim.
-    if: github.event_name != 'pull_request' || github.event.pull_request.draft == false && contains(github.event.pull_request.labels.*.name, 'run-tenancy')
+    if: github.event_name != 'pull_request' || github.event.pull_request.draft == false && contains(github.event.pull_request.labels.*.name, 'run-tenancy') || needs.cells.outputs.full_any == 'true'
     # Cold path is dominated by the generated project's build/dep install
     # (gradle bootJar / mix deps.get + compile are the slowest). 20min cap.
     timeout-minutes: 40
     strategy:
       fail-fast: false
-      matrix:
+      matrix: ${{ fromJSON(needs.cells.outputs.full_matrix) }}
         # One job per backend, its suites in sequence (the database is
         # recreated empty before each):
         #   hierarchy   — the registry-tree suite: every org reads only its
@@ -261,21 +323,7 @@ jobs:
         #                 stamp onto a caller-submitted value, so the gate on
         #                 EVERY backend is the security control and this boot is
         #                 its only runtime proof.
-        include:
-          - backend: node
-            scripts: test:tenancy-hierarchy test:tenancy-org-context
-          - backend: python
-            scripts: test:tenancy-hierarchy-python test:tenancy-org-context-python
-          - backend: java
-            scripts: test:tenancy-hierarchy-java test:tenancy-org-context-java
-          - backend: dotnet
-            scripts: test:tenancy-hierarchy-dotnet test:tenancy-org-context-dotnet
-          - backend: elixir
-            scripts: test:tenancy-hierarchy-elixir test:tenancy-org-context-elixir
-          - backend: node-mikroorm
-            scripts: test:tenancy-hierarchy-mikroorm
-          - backend: dotnet-dapper
-            scripts: test:tenancy-hierarchy-dapper
+        # Cells live in the `cells` job (scripts/ci-cells.mjs).
     name: tenancy-e2e (${{ matrix.backend }})
     services:
       postgres:
@@ -315,6 +363,11 @@ jobs:
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '9.6.1'
+      - name: Resolve Gradle through the Central mirror
+        if: matrix.backend == 'java'
+        uses: ./.github/actions/gradle-mirror
+        with:
+          cache: 'true'
 
       - name: Set up .NET (dotnet)
         if: matrix.backend == 'dotnet' || matrix.backend == 'dotnet-dapper'
@@ -377,7 +430,7 @@ jobs:
     # that is the "cancelled reads as not-failed" trap, kept closed. Same
     # pattern as test.yml's tests-passed.
     if: ${{ !cancelled() }}
-    needs: [tenancy-e2e-flat, tenancy-e2e]
+    needs: [cells, tenancy-e2e-flat, tenancy-e2e]
     runs-on: ubuntu-latest
     steps:
       - name: fail if any needed job failed
