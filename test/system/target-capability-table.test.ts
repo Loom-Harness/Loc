@@ -1112,13 +1112,19 @@ describe("loom.target-unsupported — the check reads the table, and every detec
           .filter((ctx) => d.contextNames.includes(ctx.name))
           .flatMap((ctx) => BACKEND_DETECTORS[c](ctx, sys, d)),
       );
-      expect(uses.length, `${c}'s detector misses its witness`).toBe(1);
+      // The witness's own use, plus the scaffolded command handlers the api's
+      // `from <Subdomain>` desugar writes for its aggregate: each loads a held
+      // row and mutates it under the witness's `deny write`.
+      const scaffoldedUses = c === "effect:mutate-held-row@command-body" ? 3 : 0;
+      expect(uses.length, `${c}'s detector misses its witness`).toBe(1 + scaffoldedUses);
       const diags: Parameters<typeof validateTargetCapabilities>[1] = [];
       validateTargetCapabilities(sys, diags, {
         ui: () => ({ verdict: "supported" }),
         backend: (_p, k) => (k === c ? refuseAll.backend() : undefined),
       });
-      expect(diags.map((d) => d.code)).toEqual(["loom.target-unsupported"]);
+      expect(diags.map((d) => d.code)).toEqual(
+        Array(1 + scaffoldedUses).fill("loom.target-unsupported"),
+      );
     });
   }
 
