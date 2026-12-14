@@ -132,7 +132,7 @@ const BACKENDS = [
 // gate and calls the reader, the by-key read is a scaffolded query handler whose
 // dispatch function gates before the reader.
 const NODE_GUARD =
-  'if (!(currentUser.role === "admin")) throw new ForbiddenError("Forbidden: projection OrderBook requires");';
+  'if (!(currentUser.role === "admin")) throw new ForbiddenError("Forbidden: projection OrderBook");';
 
 describe("folded projection `requires` gate", () => {
   it("node: gates BOTH read-model routes, each before its read", async () => {
