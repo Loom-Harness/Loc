@@ -1369,13 +1369,13 @@ describe("typescript generator", () => {
             }
             repository Orders for Order { }
             workflow archiveAll {
-      create go(tag: string) {
+      create(tag: string) {
               requires currentUser.role == "admin"
               let o = Order.create(customerId: "c", status: "archived")
             }
     }
             workflow touchOne {
-      create go(tag: string) {
+      create(tag: string) {
               let o = Order.create(customerId: "c", status: "new")
             }
     }

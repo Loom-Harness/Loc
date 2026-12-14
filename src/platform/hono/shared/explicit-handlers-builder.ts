@@ -159,7 +159,7 @@ import type {
   ValueObjectIR,
 } from "../../../ir/types/loom-ir.js";
 import { isQueryTimeProjection } from "../../../ir/types/loom-ir.js";
-import { wireTypeInfo } from "../../../ir/types/wire-types.js";
+import { peelCollection, peelNullable, wireTypeInfo } from "../../../ir/types/wire-types.js";
 import { type EntryResult, entryErrorTags, entryResult } from "../../../ir/util/entry-result.js";
 import {
   normalizeHandlerReturn,
@@ -353,6 +353,24 @@ function returnEntity(
   return owning
     ? { agg: owning.name, isCollection: info.isCollection, respName: `${info.base}Response` }
     : undefined;
+}
+
+/** The part or aggregate entities a response-side type names, each with the
+ *  aggregate that owns it: the `<Entity>Response` schemas `zodForResponseInner`
+ *  spells for it (through nullables, collections and provenance carriers). */
+function responseEntityOwners(
+  t: TypeIR,
+  ctx: EnrichedBoundedContextIR,
+): Array<{ agg: string; respName: string }> {
+  const info = wireTypeInfo(t, "response");
+  if (info.isNullable) return responseEntityOwners(peelNullable(t), ctx);
+  if (info.isCollection) return responseEntityOwners(peelCollection(t), ctx);
+  if (info.refKind === "provenanced") return responseEntityOwners(info.carried!, ctx);
+  if (info.refKind !== "entity") return [];
+  const owning =
+    ctx.aggregates.find((a) => a.name === info.base) ??
+    ctx.aggregates.find((a) => a.parts.some((p) => p.name === info.base));
+  return owning ? [{ agg: owning.name, respName: `${info.base}Response` }] : [];
 }
 
 /** Emit the `app.openapi(...)` block for a paged-run queryHandler (`queryHandler
@@ -1601,6 +1619,18 @@ export function buildExplicitRoutesFile(
         f.isId ? "z.string()" : zodForResponse(f.type, f.optional);
       // The success arms' and error arms' own field types need their value-object
       // and enum schemas declared here too.
+      // The inlined arms spell `<Entity>Response` for an entity-typed field, so
+      // each one is imported from the aggregate routes file that declares it.
+      const importEntityResponses = (t: TypeIR): void => {
+        for (const o of responseEntityOwners(t, ctx)) {
+          responseImports.set(o.respName, routesModule(o.agg));
+        }
+      };
+      for (const m of split.success) {
+        if (m.shape === "record") for (const f of m.fields) importEntityResponses(f.type);
+        else if (m.shape === "scalar") importEntityResponses(m.type);
+      }
+      for (const arm of split.errors) for (const f of arm.fields) importEntityResponses(f.type);
       for (const m of split.success) {
         if (m.shape === "record") for (const f of m.fields) bodySchemaSeeds.push(f.type);
         else if (m.shape === "scalar") bodySchemaSeeds.push(m.type);
@@ -1744,7 +1774,10 @@ export function buildExplicitRoutesFile(
   const rawBodyStr = body.join("\n");
   const stripLiterals = (src: string): string => blankTsLiterals(src);
   const bodyStr = stripLiterals(rawBodyStr);
-  const hasRef = (name: string): boolean => new RegExp(`\\b${name}\\b`).test(bodyStr);
+  // The declared schemas (an inlined union arm names `<Entity>Response`) reference
+  // imports as much as the route bodies do.
+  const importScanStr = stripLiterals([...schemaDecls, rawBodyStr].join("\n"));
+  const hasRef = (name: string): boolean => new RegExp(`\\b${name}\\b`).test(importScanStr);
   // The names a model type can also take are referenced through their symbols
   // (`ts-symbols.ts`): an import scan reads them off the spelled text.
   const symbolStr = stripLiterals(spellMarkers(rawBodyStr));
