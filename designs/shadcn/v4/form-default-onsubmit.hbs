@@ -1,7 +1,7 @@
 {
               try {
                 {{{mutationCall}}}
-                toast.success({{{successMessage}}});
+                sonnerToast.success({{{successMessage}}});
                 {{{redirectStmt}}};
               } catch (e) {
                 applyServerErrors({ error: e, setError: form.setError, fieldMap: {} as const, fields: Object.keys(form.getValues()) });

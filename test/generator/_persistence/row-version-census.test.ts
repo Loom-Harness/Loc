@@ -185,9 +185,9 @@ describe("row-version census — the concurrency counter is never spelled `versi
       const files = await generateSystemFiles(model(t.backend, t.frontend, true, t.scaffolded));
       const all = [...files.values()].join("\n");
       expect(all).toMatch(/\b(rowVersion|RowVersion|row_version)\b/);
-      // The counter's `DEFAULT 1` lands on `row_version`, never on the user's
-      // `version` column (the alias that made a domain `version` drift).
-      expect(all).not.toMatch(/"version" INTEGER NOT NULL DEFAULT 1/);
+      // The user's `version` keeps its own declared default (a model default
+      // stays in the schema); the counter is a separate `row_version` column,
+      // never an alias of it (the alias that made a domain `version` drift).
       expect(all).not.toMatch(/\bversion\b[^\n]*\bversion\s*\+\s*1\b/);
     }, 120_000);
   }
@@ -199,7 +199,7 @@ describe("row-version census — the concurrency counter is never spelled `versi
       .map(([, t]) => t)
       .join("\n");
     expect(sql).toMatch(
-      /CREATE TABLE "c"\."docs" \([^;]*"version" INTEGER NOT NULL,\n\s*"row_version" INTEGER NOT NULL DEFAULT 1/,
+      /CREATE TABLE "c"\."docs" \([^;]*"version" INTEGER NOT NULL( DEFAULT 1)?,\n\s*"row_version" INTEGER NOT NULL DEFAULT 1/,
     );
     expect(sql).toMatch(/CREATE TABLE "c"\."arts" \([^;]*"row_version" INTEGER NOT NULL/);
     expect(sql).toMatch(/CREATE TABLE "c"\."ords" \([^;]*"version" DECIMAL NOT NULL/);

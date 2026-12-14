@@ -423,6 +423,10 @@ handler-triad.ddd d/a/order.routes.ts aggregate sales/order
 handler-triad.ddd d/a/order.routes.ts repository sales/order.repository
 handler-triad.ddd d/a/routes.ts host-schema host/schema
 handler-triad.ddd d/a/routes.ts repository sales/order.repository
+handler-union-result.ddd d/desk-api/routes.ts host-schema host/schema
+handler-union-result.ddd d/desk-api/routes.ts repository desk/ticket.repository
+handler-union-result.ddd d/desk-api/ticket.routes.ts aggregate desk/ticket
+handler-union-result.ddd d/desk-api/ticket.routes.ts repository desk/ticket.repository
 id-result-answers-object.ddd d/shop-api/order.routes.ts aggregate sales/order
 id-result-answers-object.ddd d/shop-api/order.routes.ts repository sales/order.repository
 id-result-answers-object.ddd d/shop-api/routes.ts host-schema host/schema
