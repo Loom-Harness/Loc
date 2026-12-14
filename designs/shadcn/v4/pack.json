@@ -355,7 +355,7 @@
       },
       {
         "from": "sonner",
-        "named": ["toast"]
+        "named": ["toast as sonnerToast"]
       },
       {
         "from": "react",
@@ -373,7 +373,7 @@
     "form-default-onsubmit": [
       {
         "from": "sonner",
-        "named": ["toast"]
+        "named": ["toast as sonnerToast"]
       },
       {
         "from": "../lib/apply-server-errors",
@@ -403,7 +403,7 @@
     "realtime-toast": [
       {
         "from": "sonner",
-        "named": ["toast"]
+        "named": ["toast as sonnerToast"]
       }
     ],
     "primitive-dropdown": [

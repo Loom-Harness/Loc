@@ -114,3 +114,22 @@ describe("React `toast()` effect", () => {
     expect(mod).not.toContain("export function toast(message: unknown): void {");
   });
 });
+
+// String tier, by design: a duplicate import is a typecheck error in the
+// generated project, which no booted tier reaches (the React build leg is the
+// runtime proof); this pins the absence of the duplicate binding.
+describe("React `toast()` effect beside the shadcn operation dialog", () => {
+  it("binds `toast` once: the pack's sonner toast is aliased", async () => {
+    const { readFileSync } = await import("node:fs");
+    const src = readFileSync("web/src/examples/action-showcase.ddd", "utf8").replace(
+      "design: mantine",
+      "design: shadcn",
+    );
+    const files = await generateSystemFiles(src);
+    const tsx = [...files].find(([p]) => p.endsWith("components/OrderActions.tsx"))?.[1] ?? "";
+    expect(tsx).toContain('import { toast } from "../lib/toast";');
+    expect(tsx).toContain('import { toast as sonnerToast } from "sonner";');
+    expect(tsx.match(/import \{[^}]*\btoast\b[^}]*\} from/g) ?? []).toHaveLength(2);
+    expect(tsx).not.toMatch(/import \{ toast \} from "sonner"/);
+  });
+});
