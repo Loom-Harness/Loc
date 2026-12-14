@@ -87,9 +87,9 @@ const QUALIFIED_BY_IMPORT = [
   },
   {
     platform: "node",
-    file: "ord-api/order.routes.ts",
+    file: "ord/dispatch.ts",
     call: "Rules.fee(",
-    requiredImport: 'import { Rules } from "../host/services";',
+    requiredImport: 'import { Rules } from "./services";',
   },
   {
     platform: "java",
