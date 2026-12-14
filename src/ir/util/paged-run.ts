@@ -92,15 +92,17 @@ export function pagedRunSortDefault(
   return find ? pagedSortDefault(find) : "id";
 }
 
-/** The values a paged-run handler's `sort` query parameter admits — the
- *  aggregate's sortable columns plus `""` (no sort), the set the aggregate's
- *  own paged list admits — or undefined when the run reads no aggregate. */
+/** The values a paged-run handler's `sort` query parameter admits when the
+ *  run is the aggregate's list read: its sortable columns plus `""` (no
+ *  sort), the set the aggregate's own paged list admits.  A run of a declared
+ *  find or retrieval sorts by its declared order, so any string. */
 export function pagedRunSortColumns(
   h: Pick<QueryHandlerIR, "name" | "statements" | "returnValue">,
   ctx: Pick<BoundedContextIR, "aggregates">,
 ): readonly string[] | undefined {
   const run = pagedRunStmt(h);
-  const agg = run ? ctx.aggregates.find((a) => a.name === run.aggName) : undefined;
+  if (!run || pagedRunFindName(run) !== "all") return undefined;
+  const agg = ctx.aggregates.find((a) => a.name === run.aggName);
   return agg ? [...sortableFields(agg), ""] : undefined;
 }
 

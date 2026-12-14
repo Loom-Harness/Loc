@@ -57,6 +57,10 @@ export function applyDefaultDenyReads(m: EnrichedSubdomainIR, sys: SystemIR): En
 function withListDenyGate<H extends QueryHandlerIR>(h: H, ctx: HandlerActionContext): H {
   const action = handlerAction(h, ctx);
   if (action?.kind !== "find" || !action.find.defaultDenied) return h;
+  const gated = h.statements.some(
+    (s) => s.kind === "requires" && s.readGateOf === action.aggregate.name,
+  );
+  if (gated) return h;
   return {
     ...h,
     statements: [
