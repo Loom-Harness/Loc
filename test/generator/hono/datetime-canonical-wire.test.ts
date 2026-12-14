@@ -23,6 +23,7 @@
 // {id}` answering `"at": "2026-09-28T15:48:23.000Z"`), i.e. ONLY when the
 // instant lands on an exact second.  Both emitters are pinned below now.
 
+import ts from "typescript";
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../../_helpers/generate.js";
 import { nodeFile } from "../../_helpers/node-layout.js";
@@ -305,14 +306,13 @@ function answerOf(files: Map<string, string>, opName: string, result: unknown): 
   const routes = files.get("d/a/routes.ts")!;
   const dispatch = files.get("d/c/dispatch.ts")!;
   const Op = `${opName[0]!.toUpperCase()}${opName.slice(1)}`;
-  const evaluate = (param: string, expr: string): unknown =>
-    JSON.parse(
-      JSON.stringify(
-        new Function(param, `return (${expr.replace(/ as unknown as z\.infer<typeof \w+>/, "")});`)(
-          result,
-        ),
-      ),
-    );
+  // The answer is TypeScript (a narrowing cast reads the arm's encoded
+  // positions); strip the types, then run the statements the arm holds.
+  const evaluate = (param: string, expr: string, pre = ""): unknown => {
+    const source = `function __answer(${param}: unknown) { ${pre} return (${expr.replace(/ as unknown as z\.infer<typeof \w+>/, "")}); }`;
+    const js = ts.transpileModule(source, { compilerOptions: { target: ts.ScriptTarget.ES2022 } });
+    return JSON.parse(JSON.stringify(new Function(`${js.outputText}\nreturn __answer;`)()(result)));
+  };
   const fnAt = dispatch.indexOf(`export async function dispatch${Op}OrderCommand(`);
   expect(fnAt, `dispatch${Op}OrderCommand`).toBeGreaterThan(-1);
   const fn = dispatch.slice(fnAt, dispatch.indexOf("\n}\n", fnAt));
@@ -325,12 +325,12 @@ function answerOf(files: Map<string, string>, opName: string, result: unknown): 
   expect(bodies.length, opName).toBeGreaterThan(0);
   const guarded = [
     ...handler.matchAll(
-      /if \(handlerResult\.type === (".*?")\) \{\n\s*return httpCtx\.json\((.*), 200\);/g,
+      /if \(handlerResult\.type === (".*?")\) \{\n((?:\s*const __arm = .*;\n)?)\s*return httpCtx\.json\((.*), 200\);/g,
     ),
   ];
   const tag = (result as { type?: string }).type;
-  const expr = guarded.find((g) => JSON.parse(g[1]!) === tag)?.[2] ?? bodies[bodies.length - 1]!;
-  return evaluate("handlerResult", expr);
+  const arm = guarded.find((g) => JSON.parse(g[1]!) === tag);
+  return evaluate("handlerResult", arm?.[3] ?? bodies[bodies.length - 1]!, arm?.[2] ?? "");
 }
 
 describe("node datetime wire form — operation returns", () => {

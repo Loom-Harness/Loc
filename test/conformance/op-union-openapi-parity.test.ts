@@ -135,9 +135,7 @@ function fromNode(out: Map<string, string>): Published {
     ops[op] = { success, successTags: all(/z\.literal\("([^"]+)"\)/g, decl), errors };
   }
   const problems: Published["problems"] = {};
-  for (const m of src.matchAll(
-    /const (\w+Problem) = ProblemDetails\.extend\(\{ (.*) \}\)/g,
-  )) {
+  for (const m of src.matchAll(/const (\w+Problem) = ProblemDetails\.extend\(\{ (.*) \}\)/g)) {
     problems[m[1]!] = sorted(
       m[2]!
         .split(/, (?=\w+: )/)

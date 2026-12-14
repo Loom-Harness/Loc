@@ -909,9 +909,7 @@ export function buildRoutesFile(
   // schema rather than `z.unknown()` — the latter collapses zod-openapi's
   // response `_data` type to `never`.
   if (fileHasProvField) {
-    lines.push(
-      `const ProvenanceLineage = z.object({ snapshotId: z.string(), target: z.object({ type: z.string(), field: z.string() }), inputs: z.array(z.object({ path: z.string(), value: z.unknown() })), computedValue: z.unknown() }).openapi("ProvenanceLineage");`,
-    );
+    lines.push(PROVENANCE_LINEAGE_DECL);
     lines.push("");
   }
 
@@ -3175,6 +3173,10 @@ export function wireToDomainExpr(expr: string, t: TypeIR, ctx?: BoundedContextIR
       throw new Error(PROVENANCED_REQUEST_ERROR);
   }
 }
+
+/** The shared lineage schema a provenanced field's `<field>_provenance` key
+ *  references, declared in every routes module whose schemas name it. */
+export const PROVENANCE_LINEAGE_DECL = `const ProvenanceLineage = z.object({ snapshotId: z.string(), target: z.object({ type: z.string(), field: z.string() }), inputs: z.array(z.object({ path: z.string(), value: z.unknown() })), computedValue: z.unknown() }).openapi("ProvenanceLineage");`;
 
 /** One `key: <encoded>` entry of a union variant's wire re-encode: a money
  *  leaf through the money codec, an instant leaf through the canonical instant

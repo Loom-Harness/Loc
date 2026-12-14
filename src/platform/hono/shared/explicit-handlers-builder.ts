@@ -24,6 +24,7 @@ import { TS_NUMERIC } from "../../../generator/typescript/numeric-codec.js";
 import { T, TT } from "../../../generator/typescript/ts-symbols.js";
 import { tsNotFoundThrow } from "../../../generator/typescript/wire-policy-ts.js";
 import { type CachedHandlerRead, cachedHandlerRead } from "../../../ir/plan/cache.js";
+import { requiresSignIn } from "../../../ir/plan/entry-surface.js";
 import { type BodyEntry, bodyGatePlan } from "../../../ir/plan/gate-ladder.js";
 import { handlerWritesHistory } from "../../../ir/plan/handler-audit.js";
 import { type HatchHost, handlerHatch } from "../../../ir/plan/handler-hatch.js";
@@ -130,6 +131,7 @@ import {
   discriminatedUnionZod,
   opUnionResponses,
   type UnionMemberField,
+  type UnionMoneyKey,
   unionMemberObjects,
   unionMoneyArms,
 } from "../../../generator/_payload/union-wire.js";
@@ -196,6 +198,7 @@ import { plural, snake } from "../../../util/naming.js";
 import { FIND_ABSENT_DETAIL } from "../../../util/repository-contract.js";
 import {
   emitWireSchema,
+  PROVENANCE_LINEAGE_DECL,
   QUERY_BOOL,
   serverDefaultCoalesce,
   tsMoneyEntry,
@@ -254,7 +257,9 @@ export interface CacheHost {
  *  param, or the record field the load reads. */
 function cachedIdExpr(cached: CachedHandlerRead): string {
   const param = DOMAIN_NAMES.ts.binding(cached.id.param);
-  return cached.id.field === undefined ? param : `${param}.${cached.id.field}`;
+  return cached.id.field === undefined
+    ? param
+    : `${param}.${DOMAIN_NAMES.ts.field(cached.id.field)}`;
 }
 
 /** The exported impl function name (`PlaceOrder` → `placeOrderImpl`). */
@@ -452,7 +457,9 @@ function emitPagedRunHandler(
     const local = DOMAIN_NAMES.ts.binding(b.param.name);
     if (b.record) {
       const fields = b.slots
-        .map((s) => `${s.name}: ${wireToDomainExpr(wireRead(s), s.type, ctx)}`)
+        .map(
+          (s) => `${DOMAIN_NAMES.ts.field(s.name)}: ${wireToDomainExpr(wireRead(s), s.type, ctx)}`,
+        )
         .join(", ");
       out.push(`    const ${local} = { ${fields} };`);
     } else {
@@ -567,6 +574,10 @@ function emitRouteHandler(
    *  workflow's, run through its record's `dispatch<Record>`. */
   start?: { readonly dispatch: SentRecord; readonly whole: boolean },
 ): string[] {
+  // Whether the route's caller is resolved: a deployable with no sign-in emits
+  // no principal module, so a body there is handed no principal.
+  const hostPrincipal =
+    hatchHost === undefined || requiresSignIn(hatchHost.deployable, hatchHost.sys);
   // paged-run queryHandler: `queryHandler H(...): <Agg> paged { let r =
   // Repo.run(<Criterion>(args)); return r }`.  Handled before the generic path
   // (whose `returnEntity` → `wireTypeInfo` can't render a `paged` generic
@@ -848,12 +859,12 @@ function emitRouteHandler(
         .map((f) => {
           const value = toDomain(f.field, f.type);
           if (f.patched) {
-            return `${f.field}: ${wireSrc(f.field)} === undefined ? undefined : ${value}`;
+            return `${DOMAIN_NAMES.ts.field(f.field)}: ${wireSrc(f.field)} === undefined ? undefined : ${value}`;
           }
           if (f.serverDefault) {
-            return `${f.field}: ${serverDefaultCoalesce(wireSrc(f.field), value, f.serverDefault)}`;
+            return `${DOMAIN_NAMES.ts.field(f.field)}: ${serverDefaultCoalesce(wireSrc(f.field), value, f.serverDefault)}`;
           }
-          return `${f.field}: ${value}`;
+          return `${DOMAIN_NAMES.ts.field(f.field)}: ${value}`;
         })
         .join(", ");
       out.push(`    const ${DOMAIN_NAMES.ts.binding(m.name)} = { ${fields} };`);
@@ -865,6 +876,7 @@ function emitRouteHandler(
   // the workflow and aggregate routes bind it.
   if (
     !start &&
+    hostPrincipal &&
     (handlerNeedsCurrentUser(h, ctx) ||
       (!h.extern && bodyCreatesNeedCurrentUser(h.statements, ctx))) &&
     !principalAtDoor
@@ -1001,7 +1013,17 @@ function emitRouteHandler(
     ) {
       // The dispatch runs the body and answers the tagged result; the route
       // answers each error arm and the success body.
-      const body = entryHandlerBody(h, er, ctx, paramExprs, repos, usingMikro, "dispatch", cc);
+      const body = entryHandlerBody(
+        h,
+        er,
+        ctx,
+        paramExprs,
+        repos,
+        usingMikro,
+        "dispatch",
+        cc,
+        hostPrincipal,
+      );
       dispatchSink.push(
         dispatchFunction(ctx.name, recordParam.name, onlyParam, body, usingMikro, ENTRY_RESULT_TS),
       );
@@ -1015,7 +1037,9 @@ function emitRouteHandler(
         ...entrySuccessAnswer(h, ctx),
       );
     } else {
-      out.push(...entryHandlerBody(h, er, ctx, paramExprs, repos, usingMikro, "route", cc));
+      out.push(
+        ...entryHandlerBody(h, er, ctx, paramExprs, repos, usingMikro, "route", cc, hostPrincipal),
+      );
     }
     out.push(`  },`);
     out.push(`);`);
@@ -1087,6 +1111,7 @@ function emitRouteHandler(
           undefined,
           undefined,
           handle,
+          hostPrincipal,
         ),
       ),
     ),
@@ -1337,7 +1362,7 @@ function dispatchFunction(
   });
   const text = body.join("\n");
   const usesUser = /\bcurrentUser\b/.test(text);
-  const recordDecl = `export type ${record} = { ${param.fields.map((f) => `${f.field}${f.patched ? "?" : ""}: ${renderTsType(f.type)}${f.patched ? " | undefined" : ""}`).join("; ")} };`;
+  const recordDecl = `export type ${record} = { ${param.fields.map((f) => `${DOMAIN_NAMES.ts.field(f.field)}${f.patched ? "?" : ""}: ${renderTsType(f.type)}${f.patched ? " | undefined" : ""}`).join("; ")} };`;
   const params = [
     `${/\bdb\b/.test(text) ? "db" : "_db"}: ${usingMikro ? TT.EntityManager : `${TT.NodePgDatabase}<typeof ${TT.schema}>`}`,
     `${/\bevents\b/.test(text) ? "events" : "_events"}: ${TT.DomainEventDispatcher}`,
@@ -1386,6 +1411,8 @@ function entryHandlerBody(
   mode: "route" | "dispatch" = "route",
   /** The `If-Match` comparison to run right after the versioned load. */
   cc?: RouteConcurrency,
+  /** False in a deployable that resolves no caller (`requiresSignIn`). */
+  principal = true,
 ): string[] {
   const out: string[] = [];
   const all = [...repos];
@@ -1427,6 +1454,12 @@ function entryHandlerBody(
           undefined,
           undefined,
           "tx",
+          undefined,
+          false,
+          undefined,
+          undefined,
+          undefined,
+          principal,
         ),
       ),
     ),
@@ -1492,6 +1525,18 @@ function entryHandlerBody(
   return out;
 }
 
+/** The domain type of one encoded position of a union arm: a money leaf is a
+ *  `Decimal`, an instant a `Date`, a value object its encoded fields' types. */
+function armKeyType(k: UnionMoneyKey): string {
+  const base =
+    k.kind === "money"
+      ? TT.Decimal
+      : k.kind === "instant"
+        ? "Date"
+        : `{ ${k.fields.map((f) => `${f.name}: ${f.money ? armKeyType(f.money) : "unknown"}`).join("; ")} }`;
+  return k.optional ? `${base} | null | undefined` : base;
+}
+
 /** The 200 answer of an expected-failure handler, from `handlerResult`: a
  *  success arm holding a `money` or `datetime` position is re-encoded to its
  *  wire spelling first, as an operation route's union answer does. */
@@ -1508,8 +1553,11 @@ function entrySuccessAnswer(
     const keys = arm.keys.filter(tsNeedsEncode);
     if (keys.length === 0) continue;
     out.push(`    if (${v}.type === ${JSON.stringify(arm.tag)}) {`);
+    // The result is the dispatch's untyped record: the arm's encoded positions
+    // are read through their domain types.
     out.push(
-      `      return httpCtx.json({ ...${v}, ${keys.map((k) => tsMoneyEntry(k, v)).join(", ")} } as unknown as z.infer<typeof ${successName}>, 200);`,
+      `      const __arm = ${v} as typeof ${v} & { ${keys.map((k) => `${k.key}: ${armKeyType(k)}`).join("; ")} };`,
+      `      return httpCtx.json({ ...${v}, ${keys.map((k) => tsMoneyEntry(k, "__arm")).join(", ")} } as unknown as z.infer<typeof ${successName}>, 200);`,
     );
     out.push(`    }`);
   }
@@ -1712,7 +1760,6 @@ export function buildExplicitRoutesFile(
     dedupeByName(allVOs.filter((v) => reachable.valueObjects.has(v.name))),
   );
   const schemaDecls: string[] = [];
-  schemaDecls.push(...unionDecls);
   for (const e of usedEnums) {
     const values = e.values.map((v) => `"${v}"`).join(", ");
     schemaDecls.push(`const ${e.name}Schema = z.enum([${values}]).openapi("${e.name}");`);
@@ -1728,6 +1775,13 @@ export function buildExplicitRoutesFile(
       ),
     );
   }
+  // A union's arms name the enum and value-object schemas, so they are
+  // declared after them (a `const` is unusable before its declaration).  An
+  // arm holding a provenanced field names the shared lineage schema.
+  if (unionDecls.some((d) => /\bProvenanceLineage\b/.test(d))) {
+    schemaDecls.push(PROVENANCE_LINEAGE_DECL);
+  }
+  schemaDecls.push(...unionDecls);
 
   const fn = `${DOMAIN_NAMES.ts.stem(api.name)}Routes`;
   const body: string[] = [];

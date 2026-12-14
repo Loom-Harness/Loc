@@ -286,6 +286,16 @@ export function buildEmbeddedRepositoryFile(
     `    });`,
     `  }`,
     "",
+    // The unbounded list read an explicit list handler calls: every row, under
+    // the same read filter as the by-id reads.
+    `  async findAll(): Promise<${agg.name}[]> {`,
+    `    const rows = await this.db.select().from(schema.${tableName})${filterPred ? `.where(${filterPred})` : ""}.orderBy(${drizzleOrderBy(tableName)});`,
+    `    return rows.map((row) => {`,
+    ...hydrateLocals(agg, "row", "      "),
+    `      return ${hydrateRootExpr(agg, "row", ctx)};`,
+    `    });`,
+    `  }`,
+    "",
     guarded
       ? `  async save(aggregate: ${agg.name}${expectedParam(agg)}): Promise<void> {`
       : versioned

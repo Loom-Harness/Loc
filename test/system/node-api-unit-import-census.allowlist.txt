@@ -74,6 +74,7 @@ audit-entry-store.ddd d/ops-api/note.routes.ts aggregate vault/note
 audit-entry-store.ddd d/ops-api/note.routes.ts repository vault/note.repository
 audit-entry-store.ddd d/ops-api/routes.ts host-schema host/schema
 audit-entry-store.ddd d/ops-api/routes.ts repository vault/auditEntry.repository
+audit-entry-store.ddd d/ops-api/routes.ts repository vault/note.repository
 audit-history-guarded.ddd d/ops-api/desk.routes.ts aggregate staff/desk
 audit-history-guarded.ddd d/ops-api/desk.routes.ts repository staff/desk.repository
 audit-history-guarded.ddd d/ops-api/employee.routes.ts aggregate staff/employee

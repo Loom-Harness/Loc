@@ -161,7 +161,7 @@ describe("item 11 — a carried value object is rebuilt field-by-field, never ha
   it("node rebuilds the VO instance — executed, not grepped", async () => {
     const mod = file(await files(), "ship_api/host/channels.ts");
     expect(mod).toMatch(
-      /import \{\n  Band,\n  Price,\n  type Level,\n  type Tier,\n\} from "\.\/value-objects";/,
+      /import \{\n {2}Band,\n {2}Price,\n {2}type Level,\n {2}type Tier,\n\} from "\.\/value-objects";/,
     );
     const decode = loadNodeDecoder(mod);
     const event = decode(

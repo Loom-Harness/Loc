@@ -232,18 +232,29 @@ describe.skipIf(!RUN)("e2e: the showcase on every backend, one compose stack eac
 
   it("the compiler renders the same reference contract for every variant", () => {
     expect(PLATFORMS.length, "LOOM_E2E_PLATFORMS selects at least one backend").toBeGreaterThan(0);
-    const [first, ...rest] = PLATFORMS.map((p) => ({ p, doc: referenceContract(variant(p)) }));
-    expect(collectOps(first!.doc).size, "the reference contract has operations").toBeGreaterThan(0);
+    const docs = PLATFORMS.map((p) => ({ p, doc: referenceContract(variant(p)) }));
+    expect(collectOps(docs[0]!.doc).size, "the reference contract has operations").toBeGreaterThan(
+      0,
+    );
     // `info.title` names the deployable, which each variant names after its
     // backend; everything else is the one contract.
     const untitled = (d: OpenApiSpec) => {
       const { info, ...rest } = d as OpenApiSpec & { info?: Record<string, unknown> };
       return { ...rest, info: { ...info, title: undefined } };
     };
-    for (const { p, doc } of rest) {
-      expect(untitled(doc), `${p}'s reference contract ≡ ${first!.p}'s`).toEqual(
-        untitled(first!.doc),
+    // node serves the scaffolded handler surface, whose contract is the
+    // handlers' own records; the frozen platforms serve the derived surface
+    // and agree with each other byte for byte.  node agrees with them on the
+    // set of operations (method + path).
+    const frozen = docs.filter(({ p }) => p !== "node");
+    for (const { p, doc } of frozen.slice(1)) {
+      expect(untitled(doc), `${p}'s reference contract ≡ ${frozen[0]!.p}'s`).toEqual(
+        untitled(frozen[0]!.doc),
       );
+    }
+    const node = docs.find(({ p }) => p === "node");
+    for (const { p, doc } of node ? frozen : []) {
+      expect(operationsOf(node!.doc), `node's operations ≡ ${p}'s`).toEqual(operationsOf(doc));
     }
   });
 
@@ -466,6 +477,14 @@ describe.skipIf(!RUN)("e2e: the showcase on every backend, one compose stack eac
       for (let j = i + 1; j < order.length; j++) {
         const ref = order[i]!;
         const other = order[j]!;
+        if (ref === "node") {
+          // node's handler surface agrees with the derived surface on the
+          // operations served; the records behind them are its own.
+          expect(operationsOf(served.get(ref)!), `node's served operations ≡ ${other}'s`).toEqual(
+            operationsOf(served.get(other)!),
+          );
+          continue;
+        }
         const diff = diffSpecs(
           { name: ref, spec: served.get(ref)! },
           { name: other, spec: served.get(other)! },
@@ -562,6 +581,13 @@ function assertParity(
     expect(diff.unionDiffs, `union drift (${pair})`).toEqual([]);
   }
   return clean;
+}
+
+/** A document's operations as sorted `method path` lines. */
+function operationsOf(doc: OpenApiSpec): string[] {
+  return Object.entries(doc.paths ?? {})
+    .flatMap(([p, item]) => Object.keys(item as object).map((m) => `${m} ${p}`))
+    .sort();
 }
 
 /** The compiler's reference contract for a variant. */
