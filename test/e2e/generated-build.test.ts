@@ -189,7 +189,7 @@ describe.skipIf(!ENABLED)(
         const proj = path.join(outDir, "api");
         // Sanity: the explicit router imports the response schema cross-file.
         const router = readGen(proj, "sales-api/routes.ts");
-        expect(router).toContain('import { OrderResponse } from "./order.routes";');
+        expect(router).toMatch(/import \{[^}]*\bOrderResponse\b[^}]*\} from "\.\/order\.routes";/);
         expect(router).toContain("schema: OrderResponse");
         installGeneratedProject(proj, { timeout: 180_000 });
         execSync(`npx tsc --noEmit`, { cwd: proj, stdio: "inherit", timeout: 60_000 });
