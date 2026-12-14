@@ -36,6 +36,10 @@ name: Migration evolution (runtime e2e)
 # catches a migration break arriving through a file this list does not name.
 # Heavier than tenancy per cell (three boots + two build trees), hence the cap.
 on:
+  # Nightly on main: the frozen backend cells are not in the merge queue, so this
+  # run checks them against the combined tree.
+  schedule:
+    - cron: '59 4 * * *'
   # Per-PR, path-scoped: binding because `pr-gate` fails on any non-passing
   # check run present on the head SHA.  `ready_for_review` re-fires the leg
   # when a draft flips; `labeled` is deliberately absent (a label event would
@@ -65,6 +69,10 @@ on:
       - 'test/e2e/migration-evolution-elixir.test.ts'
       - 'test/e2e/support/migration-evolution-harness.ts'
       - 'test/e2e/fixtures/migration-evolution/**'
+      # The frozen-output lock: a re-mint PR runs the frozen cells (scripts/ci-cells.mjs).
+      - 'test/system/frozen-output/**'
+      - 'test/fixtures/frozen-output/**'
+      - 'test/_helpers/frozen-output-lock.ts'
       - '.github/workflows/migration-evolution-e2e.yml'
   workflow_dispatch:
   merge_group:
@@ -81,7 +89,50 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
+  # Cell selection: the node cells keep this workflow's tier; every frozen-backend
+  # cell runs only when the frozen-scope decision says so (lock re-mint, `run-frozen`,
+  # nightly, dispatch) -- never in the merge queue.  scripts/ci-cells.mjs;
+  # docs/ci-gating.md -> "Frozen-target legs".
+  cells:
+    if: github.event_name != 'pull_request' || github.event.pull_request.draft == false
+    permissions:
+      contents: read
+      pull-requests: read
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      matrix: ${{ steps.pick.outputs.matrix }}
+      any: ${{ steps.pick.outputs.any }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          sparse-checkout: |
+            scripts/frozen-scope.mjs
+            scripts/ci-cells.mjs
+          sparse-checkout-cone-mode: false
+      - id: pick
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EVENT: ${{ github.event_name }}
+          EVENT_LABEL: ${{ github.event.label.name }}
+          REPO: ${{ github.repository }}
+          PR: ${{ github.event.pull_request.number }}
+          LABELS: ${{ join(github.event.pull_request.labels.*.name, ',') }}
+          NODE_LABEL: ''
+          OUT_PREFIX: ''
+          CELLS: |
+            [
+            {"backend": "node", "script": "test:migration-evolution"},
+            {"backend": "python", "script": "test:migration-evolution-python", "frozen": true},
+            {"backend": "java", "script": "test:migration-evolution-java", "frozen": true},
+            {"backend": "dotnet", "script": "test:migration-evolution-dotnet", "frozen": true},
+            {"backend": "dapper", "script": "test:migration-evolution-dapper", "frozen": true},
+            {"backend": "elixir", "script": "test:migration-evolution-elixir", "frozen": true}
+            ]
+        run: node scripts/ci-cells.mjs
+
   migration-evolution-e2e:
+    needs: cells
     # Draft PRs run only the fast lane (test.yml, langium-generated,
     # workflow-lint, pr-gate); this leg fires once the PR is marked ready for
     # review -- see docs/ci-gating.md, "Draft PRs and the runner queue".
@@ -93,22 +144,7 @@ jobs:
     timeout-minutes: 35
     strategy:
       fail-fast: false
-      matrix:
-        include:
-          - backend: node
-            script: test:migration-evolution
-          - backend: python
-            script: test:migration-evolution-python
-          - backend: java
-            script: test:migration-evolution-java
-          - backend: dotnet
-            script: test:migration-evolution-dotnet
-          # The .NET backend on `persistence: dapper` (M-T2.17): the same chain,
-          # applied by DbSchema.EnsureAsync, plus the legacy-bootstrap baseline.
-          - backend: dapper
-            script: test:migration-evolution-dapper
-          - backend: elixir
-            script: test:migration-evolution-elixir
+      matrix: ${{ fromJSON(needs.cells.outputs.matrix) }}
     name: migration-evolution-e2e (${{ matrix.backend }})
     services:
       postgres:
@@ -148,6 +184,11 @@ jobs:
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '9.6.1'
+      - name: Resolve Gradle through the Central mirror
+        if: matrix.backend == 'java'
+        uses: ./.github/actions/gradle-mirror
+        with:
+          cache: 'true'
 
       - name: Set up .NET (dotnet)
         if: matrix.backend == 'dotnet' || matrix.backend == 'dapper'
@@ -197,7 +238,7 @@ jobs:
     # that is the "cancelled reads as not-failed" trap, kept closed. Same
     # pattern as test.yml's tests-passed.
     if: ${{ !cancelled() }}
-    needs: [migration-evolution-e2e]
+    needs: [cells, migration-evolution-e2e]
     runs-on: ubuntu-latest
     steps:
       - name: fail if any needed job failed

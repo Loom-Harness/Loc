@@ -26,6 +26,7 @@ import { execFileSync, execSync } from "node:child_process";
 import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { createConnection } from "node:net";
 import { join } from "node:path";
+import { applyGradleMirror } from "../../scripts/gradle-mirror.mjs";
 
 export const CACHE_STATUS_HEADER = "x-cache-status";
 
@@ -76,17 +77,13 @@ function writeOverride(out) {
  *  makes.  Inert without a proxy, so a plain runner builds the Dockerfile as
  *  emitted.  Returns the extra `docker build` arguments. */
 function adaptGradleForProxy(dir) {
+  // The Central mirror applies with or without a proxy (LOOM_E2E_GRADLE_INIT).
+  applyGradleMirror(dir);
   const proxy = process.env.HTTPS_PROXY ?? process.env.https_proxy;
   const dockerfile = join(dir, "Dockerfile");
   if (!proxy || !existsSync(dockerfile)) return [];
   let text = readFileSync(dockerfile, "utf8");
   if (!text.includes("gradle --no-daemon")) return [];
-  const init = process.env.LOOM_E2E_GRADLE_INIT;
-  if (init && !text.includes("mirror.init.gradle.kts")) {
-    mkdirSync(join(dir, "certs"), { recursive: true });
-    copyFileSync(init, join(dir, "certs", "mirror.init.gradle.kts"));
-    text = text.replaceAll("gradle --no-daemon", "gradle --no-daemon -I /tmp/extra-certs/mirror.init.gradle.kts");
-  }
   if (!text.includes("ARG JAVA_TOOL_OPTIONS")) text = text.replace(/^(FROM .* AS build)$/m, "$1\nARG JAVA_TOOL_OPTIONS");
   writeFileSync(dockerfile, text);
   const url = new URL(proxy);

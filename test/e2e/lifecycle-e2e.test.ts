@@ -51,6 +51,8 @@ import * as os from "node:os";
 import * as path from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
+// @ts-expect-error — plain .mjs script, no declarations
+import { applyGradleMirror } from "../../scripts/gradle-mirror.mjs";
 import type { PlatformOperations } from "../../src/platform/operations.js";
 import { platformFor } from "../../src/platform/registry.js";
 import { platformSource } from "../fixtures/corpus/backends.js";
@@ -241,6 +243,9 @@ async function call(
  *  network, tagged with the name compose gives the service image, so `up`
  *  reuses it.  Returns the `up` flag to use. */
 function prebuildBehindProxy(out: string, project: string): string {
+  // LOOM_E2E_GRADLE_INIT=<init script>: resolve Maven Central through a mirror
+  // (repo.maven.apache.org answers 429 under load), proxy or not.
+  applyGradleMirror(path.join(out, "d"));
   const caDir = process.env.LOOM_E2E_CA_DIR;
   if (!caDir || !fs.existsSync(caDir)) return "--build";
   for (const crt of fs.readdirSync(caDir).filter((f) => f.endsWith(".crt"))) {
@@ -251,18 +256,7 @@ function prebuildBehindProxy(out: string, project: string): string {
   if (proxy) {
     args.push(`--build-arg HTTPS_PROXY=${JSON.stringify(proxy)}`);
     const dockerfile = path.join(out, "d", "Dockerfile");
-    let text = fs.readFileSync(dockerfile, "utf8");
-    // LOOM_E2E_GRADLE_INIT=<init script>: resolve Maven Central through a
-    // mirror (a proxy that rate-limits repo.maven.apache.org answers 429).
-    const gradleInit = process.env.LOOM_E2E_GRADLE_INIT;
-    if (gradleInit && text.includes("gradle --no-daemon")) {
-      fs.copyFileSync(gradleInit, path.join(out, "d", "certs", "mirror.init.gradle.kts"));
-      text = text.replaceAll(
-        "gradle --no-daemon",
-        "gradle --no-daemon -I /tmp/extra-certs/mirror.init.gradle.kts",
-      );
-      fs.writeFileSync(dockerfile, text);
-    }
+    const text = fs.readFileSync(dockerfile, "utf8");
     if (text.includes("gradle") && !text.includes("ARG JAVA_TOOL_OPTIONS")) {
       const url = new URL(proxy);
       fs.writeFileSync(

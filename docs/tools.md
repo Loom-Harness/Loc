@@ -1155,9 +1155,10 @@ Docker Hub one.
 **Maven Central `429` inside `gradle:9-jdk25`** (`Could not GET
 'https://repo.maven.apache.org/maven2/…'. Received status code 429`).  The
 429 is intermittent.  Resolve through Google's Maven Central mirror with the
-init script `scripts/gradle-central-mirror.init.gradle.kts`, which rewrites
-every `repo.maven.apache.org` repository URL (build, settings and plugin
-repositories) to `maven-central.storage-download.googleapis.com`:
+init script `scripts/gradle-central-mirror.init.gradle.kts`, which adds
+`maven-central.storage-download.googleapis.com` as the first plugin, buildscript
+and project repository, ahead of the build's own (Central and the plugin portal
+stay behind it as fallback):
 
 ```bash
 docker run --rm --network host -v <deployable>:/src -w /src \
@@ -1168,7 +1169,7 @@ docker run --rm --network host -v <deployable>:/src -w /src \
 gradle -I scripts/gradle-central-mirror.init.gradle.kts bootJar
 ```
 
-The script also puts the mirror first among the plugin repositories, because `plugins.gradle.org` redirects back to the throttled host.  A generated Java deployable's `bootJar` builds with it on a cold Gradle cache.  `gradle --info` then prints `Downloading https://maven-central.storage-download.googleapis.com/maven2/…`.
+The mirror also comes first among the plugin repositories, because `plugins.gradle.org` redirects back to the throttled host; `LOOM_GRADLE_MIRROR_URL` overrides it.  A generated Java deployable's `bootJar` builds with it on a cold Gradle cache.  `gradle --info` then prints `Downloading https://maven-central.storage-download.googleapis.com/maven2/…`.
 The container prints `Trust store file /etc/ssl/certs/java/cacerts does not
 exist` (the host path in `JAVA_TOOL_OPTIONS`); the proxy CA is still trusted
 and the build proceeds.

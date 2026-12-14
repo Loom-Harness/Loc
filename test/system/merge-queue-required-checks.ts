@@ -139,6 +139,10 @@ export const REQUIRED_CHECKS: readonly RequiredCheck[] = [
   // by nothing at all.  Trimming for cost must never reach this block.
   // `tenancy-e2e` is split: its `flat` cells also run per-PR (draft guard),
   // every other cell is label-guarded, and the rollup needs both.
+  // The four matrix workflows here (`tenancy-e2e`, `channels-e2e`, `api-call-e2e`,
+  // `migration-evolution-e2e`) pick their cells in a `cells` job: only the node cells
+  // run in the group; the frozen-backend cells follow the frozen-scope decision
+  // (docs/ci-gating.md → "Frozen-target legs"; test/system/frozen-scope.test.ts).
   {
     workflow: "tenancy-e2e.yml",
     check: "tenancy-e2e-passed",
