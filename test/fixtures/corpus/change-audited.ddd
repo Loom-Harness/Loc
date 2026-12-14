@@ -12,15 +12,15 @@
 //     their own command;
 //   - a read writes nothing and records nothing;
 //   - the trail is read through `policy { read AuditEntry … }`: a caller
-//     without the `auditor` permission is refused with 403.
+//     without the `manage` permission is refused with 403.
 system ChangeAuditedSys {
   user { id: string  permissions: string[] }
-  subdomain Shop {
-    permissions { auditor }
+  subdomain Ops {
+    permissions { manage }
 
     context Orders {
-      // The trail holds recorded values in clear, so only an auditor reads it.
-      policy { read AuditEntry requires currentUser.permissions.contains(permissions.auditor) }
+      // The trail holds recorded values in clear, so only a caller holding `manage` reads it.
+      policy { read AuditEntry requires currentUser.permissions.contains(permissions.manage) }
 
       event Bumped { order: Order id }
 
@@ -58,7 +58,7 @@ system ChangeAuditedSys {
       }
     }
   }
-  api ShopApi from Shop {
+  api ShopApi from Ops {
     route POST "/pairs" -> Orders.OpenPair
     route GET "/audit/trail" -> Orders.Trail
   }
@@ -74,7 +74,7 @@ system ChangeAuditedSys {
   }
 
   test e2e "every row a command writes records one change entry" against d {
-    as { id: "ann", permissions: ["shop.auditor"] }
+    as { id: "ann", permissions: ["ops.manage"] }
     let o = api.orders.create({ title: "first", qty: 1 })
     let created = api.orders.trail().items
     expect(created.count).toBe(1)
@@ -121,7 +121,7 @@ system ChangeAuditedSys {
     expect(api.orders.getById(o)).toThrow(404)
   }
 
-  test e2e "a caller without the auditor permission cannot read the trail" against d {
+  test e2e "a caller without the manage permission cannot read the trail" against d {
     as { id: "bob", permissions: [] }
     expect(api.orders.trail()).toThrow(403)
   }
