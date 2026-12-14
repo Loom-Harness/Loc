@@ -111,17 +111,17 @@ describe("merge-patch update — the shared predicate", () => {
 
 describe("merge-patch update — node (Hono)", () => {
   it("makes every key optional and merges absent keys from the loaded aggregate", async () => {
-    const routes = fileEndingWith(await filesFor("node"), "/memo.routes.ts");
+    const files = await filesFor("node");
+    const routes = fileEndingWith(files, "/memo.routes.ts");
+    const dispatch = fileEndingWith(files, "desk/dispatch.ts");
     const schema = routes.slice(routes.indexOf("const UpdateMemoRequest"));
     expect(schema).toMatch(/title: z\.string\(\)[^\n]*\.optional\(\),/);
     expect(schema).toMatch(/note: z\.string\(\)\.nullish\(\),/);
     expect(schema).toContain(
       "data.minPages === undefined || data.pages === undefined || (data.minPages <= data.pages)",
     );
-    expect(routes).toContain("(body.title === undefined ? aggregate.title : body.title)");
-    expect(routes).toContain(
-      "(body.note === undefined ? aggregate.note : (body.note == null ? null : body.note))",
-    );
+    expect(dispatch).toContain("(cmd.title === undefined ? o.title : cmd.title)");
+    expect(dispatch).toContain("(cmd.note === undefined ? o.note : cmd.note)");
   });
 
   it("answers a refused null with the missing-field sentence", async () => {

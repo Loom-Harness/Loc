@@ -83,15 +83,15 @@ function schemaBlock(src: string, name: string): string {
 
 describe("hono request boundary — media-type gate (F1)", () => {
   it("every validated-body read is guarded by requireJsonContentType first", async () => {
-    const { agg, workflows } = await routers();
+    const { api, workflows } = await routers();
     for (const [name, src] of [
-      ["order.routes.ts", agg],
+      ["routes.ts", api],
       ["workflows.ts", workflows],
     ] as const) {
       const ls = src.split("\n");
       const bodyReads = ls
         .map((l, i) => [l, i] as const)
-        .filter(([l]) => /const body = \w+\.req\.valid\("json"\)/.test(l));
+        .filter(([l]) => /const (?:__)?body = \w+\.req\.valid\("json"\)/.test(l));
       expect(bodyReads.length, `${name} has no validated-body read to guard`).toBeGreaterThan(0);
       for (const [, i] of bodyReads) {
         // The guard is the line immediately above: it has to run BEFORE the
@@ -105,8 +105,8 @@ describe("hono request boundary — media-type gate (F1)", () => {
   });
 
   it("the routers import the guard from platform/problem-details", async () => {
-    const { agg, workflows } = await routers();
-    for (const src of [agg, workflows]) {
+    const { api, workflows } = await routers();
+    for (const src of [api, workflows]) {
       expect(src).toMatch(
         /import \{[^}]*requireJsonContentType[^}]*\} from "\.\.\/platform\/problem-details"/,
       );
@@ -126,19 +126,19 @@ describe("hono request boundary — media-type gate (F1)", () => {
   });
 
   it("415 is DECLARED on every body-carrying route, and only those", async () => {
-    const { agg, workflows } = await routers();
+    const { api: agg, workflows } = await routers();
     // create (POST /orders), the named operation, and the crudish update all
     // carry a body; the workflow command route does too.
     const declared = (src: string): number => (src.match(/^ +415: \{ description:/gm) ?? []).length;
     const bodies = (src: string): number =>
-      (src.match(/const body = \w+\.req\.valid\("json"\)/g) ?? []).length;
+      (src.match(/const (?:__)?body = \w+\.req\.valid\("json"\)/g) ?? []).length;
     expect(bodies(agg), "the fixture must exercise several body routes").toBeGreaterThan(1);
     expect(declared(agg)).toBe(bodies(agg));
     expect(declared(workflows)).toBe(bodies(workflows));
     expect(agg).toContain('415: { description: "Unsupported Media Type"');
     // A read/delete route has no body to refuse — the GET-by-id route block
     // must not have picked one up.
-    const getById = agg.slice(agg.indexOf('method: "get"'));
+    const getById = agg.slice(agg.indexOf('operationId: "getOrderById"'));
     expect(getById.slice(0, getById.indexOf("app.openapi(") + 1)).not.toContain("415:");
   });
 });
@@ -162,12 +162,12 @@ describe("hono request boundary — body validators are strict (F7)", () => {
   });
 
   it("a QUERY parameter keeps its coercion — the value really is a string there", async () => {
-    const { agg, api } = await routers();
+    const { api } = await routers();
     // `GET /orders/projections/orders_by_qty?min=…` — the criterion's param.
     expect(api).toContain(
       'request: { query: z.object({ min: z.coerce.number({ error: "Expected an integer." }).int({ error: "Expected an integer." })',
     );
     // And a path id stays the uuid-format string it already was.
-    expect(agg).toContain("z.object({ id: UuidString })");
+    expect(api).toContain("z.object({ id: UuidString })");
   });
 });

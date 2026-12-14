@@ -89,12 +89,12 @@ function routeBlock(src: string, method: string, path: string): string {
 
 describe("hono declared responses — 422 rides every parsed request part (F6)", () => {
   it("the by-id read and the destroy declare the 422 their param validator answers", async () => {
-    const { order } = await routers();
+    const { api } = await routers();
     for (const [method, path] of [
-      ["get", "/{id}"],
-      ["delete", "/{id}"],
+      ["get", "/orders/{id}"],
+      ["delete", "/orders/{id}"],
     ] as const) {
-      const block = routeBlock(order, method, path);
+      const block = routeBlock(api, method, path);
       // The validator that PRODUCES the 422 …
       expect(block, `${method} ${path} parses {id}`).toContain(
         "request: { params: z.object({ id: UuidString }) },",
@@ -107,12 +107,11 @@ describe("hono declared responses — 422 rides every parsed request part (F6)",
   });
 
   it("a paged collection GET declares 422 — its page controls are parsed even with no declared params", async () => {
-    const { order } = await routers();
-    const all = routeBlock(order, "get", "/");
-    expect(all).toContain("request: { query: AllQuery },");
-    expect(all).toContain('422: { description: "Unprocessable Entity"');
+    const { api } = await routers();
+    const all = routeBlock(api, "get", "/orders");
     // The bound that produces it: `?page=0` is refused by the emitted min(1).
-    expect(order).toContain("page: z.coerce.number().int().min(1)");
+    expect(all).toContain("request: { query: z.object({ page: z.coerce.number().int().min(1)");
+    expect(all).toContain('422: { description: "Unprocessable Entity"');
   });
 
   // A routed read WITH query params (here `scaffoldPagedApi`'s
@@ -194,9 +193,11 @@ describe("hono static sub-paths — a wrong verb answers 405, not the {id} valid
   });
 
   it("an aggregate with no static sub-path emits no guard — nothing to discriminate", async () => {
-    const { tag } = await routers();
+    const { tag, api } = await routers();
     expect(tag, "Tag has no static sub-path").not.toContain("staticSubpathMethods");
     // …and it still gets the F6 declaration, so the two fixes are independent.
-    expect(routeBlock(tag, "get", "/{id}")).toContain('422: { description: "Unprocessable Entity"');
+    expect(routeBlock(api, "get", "/tags/{id}")).toContain(
+      '422: { description: "Unprocessable Entity"',
+    );
   });
 });

@@ -28,11 +28,13 @@ async function emit(src: string) {
 function system(paramType: string): string {
   return `
 system Acme {
-  subdomain Core {
+  subdomain Sales {
     context Orders {
       aggregate Order with crudish { code: string  status: string }
       repository Orders for Order { }
     }
+  }
+  subdomain Fulfilment {
     context Shipping {
       aggregate Shipment with crudish { orderCode: string  status: string }
       repository Shipments for Shipment { }
@@ -44,7 +46,7 @@ system Acme {
       }
     }
   }
-  api OrdersApi from Core
+  api OrdersApi from Sales
   storage primary { type: postgres }
   resource ordersState   { for: Orders,   kind: state, use: primary }
   resource shippingState { for: Shipping, kind: state, use: primary }

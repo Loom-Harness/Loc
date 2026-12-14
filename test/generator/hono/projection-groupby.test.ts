@@ -78,16 +78,16 @@ const GATED = `
 describe("hono grouped aggregation `requires` gate", () => {
   it("reads currentUser and throws 403 BEFORE the grouped query", async () => {
     const files = await generateSystemFiles(GATED);
-    const k = [...files.keys()].find((key) => key.endsWith("host/query-projections.ts"))!;
-    const p = files.get(k)!;
-    expect(p).toContain('.get("currentUser")');
-    expect(p).toContain(
-      'if (!(currentUser.role === "admin")) throw new ForbiddenError("Forbidden: projection AdminSalesByStatus");',
+    const routes = [...files].find(([k]) => k.endsWith("api/routes.ts"))![1];
+    const p = [...files].find(([k]) => k.endsWith("host/query-projections.ts"))![1];
+    expect(routes).toContain('.get("currentUser")');
+    expect(routes).toContain(
+      'if (!(currentUser.role === "admin")) throw new ForbiddenError("Forbidden: projection AdminSalesByStatus requires");',
     );
     // The gate precedes the call into the reader that holds the grouped SQL read.
     expect(p).toContain(".groupBy(schema.orders.status)");
     expect(
-      p.indexOf('throw new ForbiddenError("Forbidden: projection AdminSalesByStatus")'),
-    ).toBeLessThan(p.indexOf("await readQueryAdminSalesByStatus("));
+      routes.indexOf('throw new ForbiddenError("Forbidden: projection AdminSalesByStatus'),
+    ).toBeLessThan(routes.indexOf("await readQueryAdminSalesByStatus("));
   });
 });

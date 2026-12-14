@@ -65,20 +65,6 @@ async function fileEndingWith(platform: string, gate: string, suffix: string): P
  *  by an identical string in a sibling handler. */
 const BACKENDS = [
   {
-    name: "node",
-    file: "host/workflows.ts",
-    guard:
-      'if (!(currentUser.role === "supervisor")) throw new ForbiddenError("Forbidden: workflow Fulfilment instances");',
-    list: {
-      at: 'operationId: "allFulfilmentInstances"',
-      read: "readFulfilmentInstances(db)",
-    },
-    byKey: {
-      at: 'operationId: "getFulfilmentInstanceById"',
-      read: "readFulfilmentInstance(db, ",
-    },
-  },
-  {
     name: "dotnet",
     file: "OrdersWorkflowInstancesController.cs",
     guard:
@@ -110,7 +96,32 @@ const BACKENDS = [
   },
 ] as const;
 
+// Node routes the instance reads through the api unit: the list route carries
+// its own gate and calls the reader, the by-key read is a scaffolded query
+// handler whose dispatch function gates before the reader.
+const NODE_GUARD =
+  'if (!(currentUser.role === "supervisor")) throw new ForbiddenError("Forbidden: workflow Fulfilment requires");';
+
 describe("workflow instance-read gate", () => {
+  it("node: gates BOTH instance routes, each before its read", async () => {
+    const routes = await fileEndingWith("node", READ_GATE, "sales-api/routes.ts");
+    const dispatch = await fileEndingWith("node", READ_GATE, "orders/dispatch.ts");
+    const list = routes.slice(routes.indexOf('operationId: "listFulfilmentInstances"'));
+    expect(list.indexOf(NODE_GUARD)).toBeGreaterThan(-1);
+    expect(list.indexOf("readFulfilmentInstances(db)")).toBeGreaterThan(list.indexOf(NODE_GUARD));
+    const byKey = dispatch.slice(dispatch.indexOf("export async function dispatchGet"));
+    expect(byKey.indexOf(NODE_GUARD)).toBeGreaterThan(-1);
+    expect(byKey.indexOf("readFulfilmentInstance(db, ")).toBeGreaterThan(byKey.indexOf(NODE_GUARD));
+  });
+
+  it("node: an UNGATED workflow emits no instance gate", async () => {
+    for (const suffix of ["sales-api/routes.ts", "orders/dispatch.ts"]) {
+      const out = await fileEndingWith("node", "", suffix);
+      expect(out).not.toContain("Forbidden: workflow Fulfilment");
+      expect(out).not.toContain('"supervisor"');
+    }
+  });
+
   for (const b of BACKENDS) {
     it(`${b.name}: gates BOTH instance routes, each before its read`, async () => {
       const out = await fileEndingWith(b.name, READ_GATE, b.file);
@@ -141,19 +152,20 @@ describe("workflow instance-read gate", () => {
     // The command is gated on `clerk`, the reads on `supervisor`. A backend
     // that reused one predicate for both — or let the header gate swallow the
     // command — would show the wrong role at one of the two sites.
-    const out = await fileEndingWith("node", READ_GATE, "host/workflows.ts");
-    const cmdAt = out.indexOf('operationId: "fulfilmentWorkflow"');
-    const listAt = out.indexOf('operationId: "allFulfilmentInstances"');
+    const wf = await fileEndingWith("node", READ_GATE, "host/workflows.ts");
+    const routes = await fileEndingWith("node", READ_GATE, "sales-api/routes.ts");
+    const dispatch = await fileEndingWith("node", READ_GATE, "orders/dispatch.ts");
+    const cmdAt = wf.indexOf('operationId: "fulfilmentWorkflow"');
     expect(cmdAt).toBeGreaterThan(-1);
-    expect(listAt).toBeGreaterThan(cmdAt);
-    const command = out.slice(cmdAt, listAt);
+    const command = wf.slice(cmdAt);
     expect(command).toContain('currentUser.role === "clerk"');
     expect(command).not.toContain('"supervisor"');
-    expect(out.slice(listAt)).not.toContain('"clerk"');
+    expect(routes).not.toContain('"clerk"');
+    expect(dispatch).not.toContain('"clerk"');
   });
 
   it("declares the 403 it can answer, not just enforces it", async () => {
-    expect(await fileEndingWith("node", READ_GATE, "host/workflows.ts")).toContain(
+    expect(await fileEndingWith("node", READ_GATE, "sales-api/routes.ts")).toContain(
       '403: { description: "Forbidden", content: { "application/problem+json": { schema: ProblemDetails } } },',
     );
     expect(

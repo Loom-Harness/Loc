@@ -751,7 +751,7 @@ const FEATURES: readonly Feature[] = [
     // An unenforced state gate is a correctness hole, so the marker is the probe
     // route each backend must expose beside the guarded operation.
     marker: {
-      node: 'path: "/{id}/can_cancel",',
+      node: 'path: "/orders/{id}/can_cancel",',
       dotnet: "public sealed record CanCancelQuery(OrderId Id) : IQuery<CanResponse>;",
       java: "public boolean canCancel(OrderId id) {",
       python: "async def can_cancel_order(",
@@ -764,7 +764,7 @@ const FEATURES: readonly Feature[] = [
     // Markers are the ERROR-variant arm of the response mapping — a backend that
     // emitted only the success arm would 200 on a domain error.
     marker: {
-      node: 'if (result.type === "NotFound") {',
+      node: 'if (handlerResult.type === "NotFound") {',
       dotnet: "case D.Shop.Domain.Orders.stringOrNotFound_NotFound v:",
       java: "case stringOrNotFound_NotFound v -> {",
       python: 'if result["type"] == "NotFound":',

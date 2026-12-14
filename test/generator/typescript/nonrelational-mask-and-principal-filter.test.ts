@@ -175,14 +175,17 @@ describe("F2 — `mask unless` reaches the non-relational repository builders", 
     const files = await generateSystemFiles(src);
     const repo = repoFileOf(files, "article");
     expect(repo, `${shape} reached its own repository builder`).toContain(witness);
-    const routes = nodeFile(files, "d/http/article.routes.ts") as string;
-    expect(routes, "emitted routes").toBeDefined();
+    const routes = [...files]
+      .filter(([p]) => p.endsWith("/dispatch.ts") || p.endsWith("-api/routes.ts"))
+      .map(([, t]) => t)
+      .join("\n");
+    expect(routes, "emitted handlers").not.toBe("");
 
     // The routes call it — this is what makes the missing method a TS2339 and
     // not merely dead code.  Asserting BOTH sides is the point: the bug was an
     // ASYMMETRY between two emitters, so a test that looked at one alone would
     // have stayed green through it.
-    expect(routes).toContain("repo.toWireMasked(");
+    expect(routes).toMatch(/\.toWireMasked\(/);
     expect(repo).toMatch(
       /^ {2}toWireMasked\(root: Article, currentUser: User \| null\): unknown \{$/m,
     );

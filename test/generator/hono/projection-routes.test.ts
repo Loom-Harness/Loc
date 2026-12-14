@@ -51,10 +51,11 @@ describe("hono projection runtime", () => {
   });
 
   it("emits list + by-key read routes", async () => {
-    const p = (await files()).get("host/projections.ts")!;
-    expect(p).toContain('path: "/order_book",');
-    expect(p).toContain('path: "/order_book/{key}",');
-    expect(p).toContain("export function projectionsRoutes(");
+    const all = await files();
+    const routes = [...all].find(([k]) => k.endsWith("-api/routes.ts"))![1];
+    expect(routes).toContain('path: "/projections/order_book",');
+    expect(routes).toContain('path: "/projections/order_book/{key}",');
+    expect(all.get("host/projections.ts")!).toContain("export function projectionsRoutes(");
   });
 
   it("composes projectionTee into createApp and mounts the routes", async () => {

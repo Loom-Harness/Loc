@@ -80,7 +80,9 @@ describe("typescript generator — paged reads (P3b)", () => {
   });
 
   it("emits a named <Agg>Paged response DTO + page/pageSize query + toWire mapping", async () => {
-    const routes = nodeFile(await generateBackendFiles(SRC, "node"), "http/warehouse.routes.ts")!;
+    const all = await generateBackendFiles(SRC, "node");
+    const routes = nodeFile(all, "http/warehouse.routes.ts")!;
+    const api = [...all].find(([k]) => k.endsWith("-api/routes.ts"))![1];
 
     // Named paged DTO wrapping the response items.
     expect(routes).toContain(
@@ -104,11 +106,11 @@ describe("typescript generator — paged reads (P3b)", () => {
     expect(routes).toContain('sort: z.enum(["id", "code", "region", ""]).default("id"),');
     expect(routes).toContain('dir: z.string().default("asc"),');
     // Handler passes the controls through and maps page items via toWire.
-    expect(routes).toContain(
-      "const result = await repo.all(params.page, params.pageSize, params.sort, params.dir);",
+    expect(api).toContain(
+      "const result = await warehouses.all(query.page, query.pageSize, query.sort, query.dir);",
     );
-    expect(routes).toContain(
-      "return c.json({ ...result, items: result.items.map((r) => repo.toWire(r)) } as z.infer<typeof WarehousePaged>, 200);",
+    expect(api).toContain(
+      "return httpCtx.json({ ...result, items: result.items.map((__e) => warehouses.toWire(__e)) }, 200);",
     );
   });
 });

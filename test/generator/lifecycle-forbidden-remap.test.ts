@@ -80,9 +80,9 @@ interface Spelling {
 
 const SPELLINGS: Record<string, Spelling> = {
   node: {
-    declFile: "api/sales-api/order.routes.ts",
-    createSlice: ['operationId: "createOrder"', "async (c) =>"],
-    destroySlice: ['operationId: "destroyOrder"', "async (c) =>"],
+    declFile: "api/sales-api/routes.ts",
+    createSlice: ['operationId: "createOrder"', "async (httpCtx) =>"],
+    destroySlice: ['operationId: "destroyOrder"', "async (httpCtx) =>"],
     arm: (s, t) => `return problem(${s}, "${t}", err.detail, "problem.forbidden");`,
   },
   dotnet: {

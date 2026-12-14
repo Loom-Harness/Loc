@@ -95,13 +95,17 @@ describe("request-component names (F-026)", () => {
     // reference in `createRoute`.  A fix that moved only the `.openapi()` label
     // would emit TypeScript that does not compile, so all three are pinned per
     // file — this is the assertion that fails if the three drift apart.
-    for (const [file, name] of [
-      [routes, "WorkOrdersScheduleWorkOrderRequest"],
-      [workflows, "WorkflowsScheduleWorkOrderRequest"],
+    // The aggregate's request schema is declared in its `<agg>.routes.ts` and
+    // referenced by the api unit's router; the workflow's lives in one file.
+    const apiRoutes = files.get("api/ops-api/routes.ts") ?? "";
+    expect(apiRoutes).not.toBe("");
+    for (const [decl, use, name] of [
+      [routes, apiRoutes, "WorkOrdersScheduleWorkOrderRequest"],
+      [workflows, workflows, "WorkflowsScheduleWorkOrderRequest"],
     ] as const) {
-      expect(file).toContain(`const ${name} = z.object({`);
-      expect(file).toContain(`}).openapi("${name}");`);
-      expect(file).toContain(`schema: ${name} }`);
+      expect(decl).toContain(`const ${name} = z.object({`);
+      expect(decl).toContain(`}).openapi("${name}");`);
+      expect(use).toContain(`schema: ${name} }`);
     }
 
     // The defect itself: neither file may still publish the bare name that the
@@ -271,7 +275,9 @@ describe("the create request is an owner too (F-026)", () => {
     // The const identifier and the `schema:` reference move with the label, or
     // the emitted TypeScript does not compile.
     expect(routes).toContain("const WorkOrdersCreateWorkOrderRequest = z.object({");
-    expect(routes).toContain("schema: WorkOrdersCreateWorkOrderRequest }");
+    expect(files.get("api/s-api/routes.ts") ?? "").toContain(
+      "schema: WorkOrdersCreateWorkOrderRequest }",
+    );
 
     // `schedule` does NOT collide in this model, so it stays short — the narrow
     // property, checked on the same document as a real collision.

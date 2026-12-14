@@ -38,6 +38,9 @@ system ResourceFakes {
       }
     }
 
+  }
+
+  subdomain Vault {
     context Vault {
       aggregate Doc with crudish {
         name: string
@@ -51,6 +54,9 @@ system ResourceFakes {
       }
     }
 
+  }
+
+  subdomain Campaign {
     context Campaign {
       aggregate Blast with crudish {
         name: string
@@ -69,10 +75,10 @@ system ResourceFakes {
     route GET  "/notes/{name}" -> Desk.PeekNote
     route GET  "/notes/{name}/link" -> Desk.NoteLink
   }
-  api VaultApi from Desk {
+  api VaultApi from Vault {
     route POST "/vault/{name}" -> Vault.Archive
   }
-  api CampaignApi from Desk {
+  api CampaignApi from Campaign {
     route POST "/campaign/{name}" -> Campaign.Announce
   }
 

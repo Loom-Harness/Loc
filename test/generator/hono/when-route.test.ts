@@ -22,28 +22,36 @@ const SRC = `
   }
 `;
 
+async function emitted(): Promise<Map<string, string>> {
+  return generateBackendFiles(SRC, "node");
+}
+
 async function routes(): Promise<string> {
   return nodeFile(await generateBackendFiles(SRC, "node"), "http/order.routes.ts")!;
 }
 
 describe("hono routes — when canCommand gate", () => {
-  it("gates the operation route with DisallowedError before the body", async () => {
-    const r = await routes();
-    expect(r).toContain(
-      "if (!(aggregate.status !== OrderStatus.Shipped && aggregate.status !== OrderStatus.Cancelled)) throw new DisallowedError(\"operation 'cancel' is not allowed in the current state of Order.\");",
+  it("gates the operation with DisallowedError before the body", async () => {
+    const files = await emitted();
+    // The `when` gate runs inside the aggregate method, ahead of the body.
+    expect(nodeFile(files, "domain/order.ts")!).toContain(
+      "if (!(this._status !== OrderStatus.Shipped && this._status !== OrderStatus.Cancelled)) throw new DisallowedError(\"operation 'cancel' is not allowed in the current state of Order.\");",
     );
     // The route declares the 409 outcome.
-    expect(r).toContain(
+    const api = [...files].find(([k]) => k.endsWith("-api/routes.ts"))![1];
+    expect(api).toContain(
       '409: { description: "Conflict", content: { "application/problem+json": { schema: ProblemDetails } } },',
     );
   });
 
   it("emits the side-effect-free can_<op> companion route", async () => {
-    const r = await routes();
-    expect(r).toContain('path: "/{id}/can_cancel"');
-    expect(r).toContain("schema: z.object({ allowed: z.boolean() })");
-    expect(r).toContain(
-      "return c.json({ allowed: aggregate.status !== OrderStatus.Shipped && aggregate.status !== OrderStatus.Cancelled }, 200);",
+    const files = await emitted();
+    const api = [...files].find(([k]) => k.endsWith("-api/routes.ts"))![1];
+    const dispatch = [...files].find(([k]) => k.endsWith("orders/dispatch.ts"))![1];
+    expect(api).toContain('path: "/orders/{id}/can_cancel"');
+    expect(api).toContain("schema: z.object({ allowed: z.boolean() })");
+    expect(dispatch).toContain(
+      "return ({ allowed: ((o.status !== OrderStatus.Shipped && o.status !== OrderStatus.Cancelled)) }) as unknown;",
     );
   });
 

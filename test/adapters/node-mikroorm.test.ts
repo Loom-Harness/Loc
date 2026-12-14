@@ -720,9 +720,9 @@ describe("mikroorm — provenanced fields + audited ops (wave 3)", () => {
 
   it("runs the history flush on the EntityManager (db.transactional + em.insert), not drizzle", async () => {
     const { files } = await emit(AP_SRC);
-    const routes = files.get("api/a/order.routes.ts")!;
+    const routes = files.get("api/o/dispatch.ts")!;
     expect(routes).toContain(
-      'import { auditRecordRowOf, provenanceRecordRowOf } from "../host/entities";',
+      'import { auditRecordRowOf, provenanceRecordRowOf } from "./entities";',
     );
     expect(routes).toContain('import type { EntityManager } from "@mikro-orm/postgresql";');
     expect(routes).toContain("db: EntityManager");

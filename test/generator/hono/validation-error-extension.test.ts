@@ -183,7 +183,7 @@ describe("Hono validation-error extension — emission", () => {
     // alongside 400.  See https://github.com/Loom-Harness/Loc/blob/cadbe3ba12fb833565704cb9d628c8f41b2090a8/docs/old/proposals/validation-error-extension.md.
     const { files } = await buildAcme();
     const root = honoRootOf(files);
-    const customerSrc = files.get(`${root}/customer-mgmt-api/customer.routes.ts`)!;
+    const customerSrc = files.get(`${root}/customer-mgmt-api/routes.ts`)!;
     const fourHundreds = customerSrc.match(
       /400:\s*\{ description: "Bad Request", content: \{ "application\/problem\+json": \{ schema: ProblemDetails \} \} \}/g,
     );

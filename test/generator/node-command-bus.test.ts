@@ -17,18 +17,18 @@ const SOURCE = `system Shop {
       aggregate Order with crudish {
         code: string
         carrier: string = ""
-        operation ship(c: string) { carrier := c }
+        operation consign(c: string) { carrier := c }
       }
       repository Orders for Order { }
       command ShipOrder { id: Order id  carrier: string }
       commandHandler ShipOrderHandler(cmd: ShipOrder) {
         let o = Orders.get(cmd.id)
-        o.ship(cmd.carrier)
+        o.consign(cmd.carrier)
       }
       command Unrouted { id: Order id }
       commandHandler UnroutedHandler(cmd: Unrouted) {
         let o = Orders.get(cmd.id)
-        o.ship("x")
+        o.consign("x")
       }
       query GetOrderCarrier { id: Order id  prefix: string }
       queryHandler GetOrderCarrierHandler(q: GetOrderCarrier): string {

@@ -166,7 +166,7 @@ function serialize(
               name: f.name,
               type: f.type,
               optional: f.optional,
-              default: f.default ?? null,
+              default: sourceFree(f.default ?? null),
             }))
           : null,
         createInvariants: home ? sourceFree(model.createInvariants(home, { name })) : null,
@@ -246,7 +246,7 @@ describe("WalkerModel adapters answer alike", () => {
   }, 600_000);
 });
 
-/** `x` without the source spans the IR carries for the sourcemap; the contract
+/** `x` without the source spans and macro origins the IR carries; the contract
  *  ships none. */
 function sourceFree<T>(x: T): T {
   return JSON.parse(JSON.stringify(x, (k, v) => (k === "origin" ? undefined : v)));
