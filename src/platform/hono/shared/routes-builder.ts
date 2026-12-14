@@ -209,7 +209,7 @@ import { lowerFirst, upperFirst } from "../../../util/naming.js";
 import { ROW_VERSION_FIELD } from "../../../util/row-version.js";
 import { routeSegmentFor } from "../../../util/storage-names.js";
 import { escapeTargetFieldMember, escapeTargetMember } from "../../../util/target-identifiers.js";
-import { blankTsLiterals } from "../../../util/ts-scan.js";
+import { blankTsLiterals, dropUnusedModuleDecls } from "../../../util/ts-scan.js";
 import { commandMiddlewareLines } from "./command-entry.js";
 import { errorLadderLines, raisesNotImplemented } from "./error-ladder.js";
 import { referencedDeleteTest } from "./referenced-delete.js";
@@ -1585,9 +1585,20 @@ export function buildRoutesFile(
       const symbols = referenced.map((n) => (isValue(n) ? n : `type ${n}`));
       replacement = `import { ${symbols.join(", ")} } from "${barrel("value-objects")}";`;
     }
-    return assembled.replace(VO_IMPORT_PLACEHOLDER, replacement) + "\n";
+    return pruneUnusedRouterDecls(assembled.replace(VO_IMPORT_PLACEHOLDER, replacement) + "\n");
   }
-  return assembled + "\n";
+  return pruneUnusedRouterDecls(assembled + "\n");
+}
+
+/** A router whose routes the api's scaffolded handlers serve keeps only what it
+ *  still reads: the schemas and imports no route names are dropped, and the
+ *  repository parameter a route-less router never touches is underscored. */
+function pruneUnusedRouterDecls(src: string): string {
+  const pruned = dropUnusedModuleDecls(src);
+  const sig = /^export function \w+Routes\(repo: /m.exec(pruned);
+  if (!sig) return pruned;
+  const rest = blankTsLiterals(pruned.replace("(repo: ", "(_: "));
+  return /(?<![\w$.])repo\b/.test(rest) ? pruned : pruned.replace(/(Routes\()repo: /, "$1_repo: ");
 }
 
 /** The value an operation handler passes for parameter `p`: the wire value,

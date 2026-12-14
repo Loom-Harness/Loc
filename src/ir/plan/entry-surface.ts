@@ -581,13 +581,17 @@ export function entryCommand(
 }
 
 function commandName({ kind, owner, trigger }: Pick<Entry, "kind" | "owner" | "trigger">) {
-  if (owner.handler) return owner.handler;
+  // A handler that is one aggregate action runs in the action's own command
+  // (`create`, `destroy`, the operation's name), as the derived route does.
   switch (kind) {
     case "create":
     case "destroy":
       return kind;
     case "operation":
-      return owner.operation;
+      if (owner.operation) return owner.operation;
+  }
+  if (owner.handler) return owner.handler;
+  switch (kind) {
     case "workflowStart":
     case "workflowEventStart":
       return owner.workflow;

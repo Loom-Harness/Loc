@@ -284,7 +284,7 @@ function buildInventory(model: Model, shared?: LangiumSharedServices): Inventory
 
 /** Fill `inv.desugaredApis` / `inv.desugaredSources`: an `api X from S` is
  *  desugared when at least one deployable serves it and none of them is a
- *  frozen target. */
+ *  frozen target and hosts every context of the source subdomain. */
 function collectDesugaredApis(
   model: Model,
   shared: LangiumSharedServices | undefined,
@@ -298,6 +298,7 @@ function collectDesugaredApis(
     }
   }
   const hosts = new Map<string, boolean[]>();
+  const hostedBy = new Map<string, Set<string>[]>();
   const sources = new Map<string, string>();
   for (const root of roots) {
     for (const node of AstUtils.streamAllContents(root)) {
@@ -309,6 +310,9 @@ function collectDesugaredApis(
           const list = hosts.get(ref.$refText) ?? [];
           list.push(facts?.frozen ?? true);
           hosts.set(ref.$refText, list);
+          const hosted = hostedBy.get(ref.$refText) ?? [];
+          hosted.push(new Set(node.contextRefs.map((c) => c.$refText)));
+          hostedBy.set(ref.$refText, hosted);
         }
       }
     }
@@ -316,6 +320,11 @@ function collectDesugaredApis(
   for (const [api, source] of sources) {
     const frozen = hosts.get(api);
     if (!frozen || frozen.length === 0 || frozen.some((f) => f)) continue;
+    // The scaffold covers every context of the subdomain; a deployable that
+    // hosts only some of them keeps the derived routes (limited to its own).
+    const sub = inv.Subdomain.get(source);
+    const all = (isSubdomain(sub) ? sub.contexts : []).map((c) => c.name);
+    if ((hostedBy.get(api) ?? []).some((h) => all.some((n) => !h.has(n)))) continue;
     inv.desugaredApis.add(api);
     inv.desugaredSources.add(source);
   }

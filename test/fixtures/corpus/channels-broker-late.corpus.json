@@ -26,6 +26,7 @@
   },
   "apiCaller": {
     "uncalled": {
+      "route:GET /api/workflows/placed_trail/instances": "relayTimed",
       "route:GET /api/workflows/placed_trail/instances/{id}": "relayTimed"
     }
   }

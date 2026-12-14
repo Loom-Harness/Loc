@@ -53,9 +53,9 @@ describe("Hono domain metrics (M-T7.1)", () => {
     const files = await generateSystemFiles(SYSTEM);
     const routes = get(files, "/order.routes.ts");
     const dispatch = get(files, "/dispatch.ts");
-    expect(routes).toContain(
-      'import {\n  recordDomainFault,\n  recordDomainOperation,\n} from "../platform/obs/metrics"',
-    );
+    // The router imports only the counter its error ladder records.
+    expect(routes).toContain('import { recordDomainFault } from "../platform/obs/metrics"');
+    expect(routes).not.toContain("recordDomainOperation");
     // Operation invoked → operation counter (op name), create → op="create".
     expect(dispatch).toContain('recordDomainOperation("Order", "confirm")');
     expect(dispatch).toContain('recordDomainOperation("Order", "create")');

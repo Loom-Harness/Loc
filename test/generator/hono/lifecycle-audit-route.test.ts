@@ -53,7 +53,8 @@ describe("hono routes — audited lifecycle actions", () => {
       "export function invoiceRoutes(repo: InvoiceRepository, db: NodePgDatabase<typeof schema>, events: DomainEventDispatcher): OpenAPIHono {",
     );
     expect(r).toContain('import * as schema from "../host/schema";');
-    expect(r).toContain('import { randomUUID } from "node:crypto";');
+    // The audit rows are staged by the dispatch module, not this router.
+    expect(r).not.toContain("randomUUID");
   });
 
   it("audits the create with before:null and after=wire(created) inside the tx", async () => {

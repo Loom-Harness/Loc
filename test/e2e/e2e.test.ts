@@ -587,11 +587,10 @@ function assertParity(
   return clean;
 }
 
-/** A document's operations as sorted `method path` lines. */
+/** A document's operations as sorted `method path` lines, without the probe
+ *  endpoints (`/health`, `/ready`) the other backends list in their documents. */
 function operationsOf(doc: OpenApiSpec): string[] {
-  return Object.entries(doc.paths ?? {})
-    .flatMap(([p, item]) => Object.keys(item as object).map((m) => `${m} ${p}`))
-    .sort();
+  return [...collectOps(doc)].sort();
 }
 
 /** The compiler's reference contract for a variant. */

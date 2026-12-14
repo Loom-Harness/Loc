@@ -24,7 +24,7 @@ import { TS_NUMERIC } from "../../../generator/typescript/numeric-codec.js";
 import { T, TT } from "../../../generator/typescript/ts-symbols.js";
 import { tsNotFoundThrow } from "../../../generator/typescript/wire-policy-ts.js";
 import { type CachedHandlerRead, cachedHandlerRead } from "../../../ir/plan/cache.js";
-import { requiresSignIn } from "../../../ir/plan/entry-surface.js";
+import { type EntryKind, requiresSignIn } from "../../../ir/plan/entry-surface.js";
 import { type BodyEntry, bodyGatePlan } from "../../../ir/plan/gate-ladder.js";
 import { handlerWritesHistory } from "../../../ir/plan/handler-audit.js";
 import { type HatchHost, handlerHatch } from "../../../ir/plan/handler-hatch.js";
@@ -51,11 +51,12 @@ import {
   serverDefaultsReadPrincipal,
 } from "../../../ir/plan/server-default.js";
 import { bytesType } from "../../../ir/util/bytes-type.js";
+import { handlerAction } from "../../../ir/util/handler-action.js";
 import { bodyCreatesNeedCurrentUser } from "../../../ir/util/op-gates.js";
 import { reasonPhrase, wireStatus, wireTitle } from "../../../ir/util/wire-policy.js";
 import { hatchStub } from "../../../util/hatch.js";
 import { ROW_VERSION_FIELD } from "../../../util/row-version.js";
-import { blankTsLiterals } from "../../../util/ts-scan.js";
+import { blankTsLiterals, dropUnusedModuleDecls } from "../../../util/ts-scan.js";
 import { commandMiddlewareLines } from "./command-entry.js";
 import { errorLadderLines, raisesNotImplemented } from "./error-ladder.js";
 import { exitSaveLines, handlerAnnouncer } from "./handler-history.js";
@@ -420,9 +421,7 @@ function emitPagedRunHandler(
   out.push(`    path: "${route.path}",`);
   out.push(`    tags: ["${apiName}"],`);
   out.push(`    operationId: "${camelId(opHandler(h.name))}",`);
-  out.push(
-    ...commandMiddlewareLines(ctx, { kind: "explicitRoute", owner: { handler: h.name } }, "    "),
-  );
+  out.push(...commandMiddlewareLines(ctx, handlerEntryKey(h, ctx), "    "));
   const reqParts: string[] = [];
   if (pathParams.length > 0) {
     reqParts.push(
@@ -701,6 +700,16 @@ function emitRouteHandler(
     hasReturn && !h.extern && claimsDerivedSlot(route, [ctx])
       ? scalarWire(h.returnType, ctx)
       : undefined;
+  // A collection answer keeps a loose body but declares the array, so the
+  // served document reads as the reference contract's list does.
+  const answersList =
+    hasReturn && !h.extern && h.returnType
+      ? (() => {
+          const norm = normalizeHandlerReturn(h.returnType, ctx);
+          return !!norm && norm.kind !== "union" && wireTypeInfo(norm, "response").isCollection;
+        })()
+      : false;
+  const looseBodySchema = answersList ? "z.array(z.unknown())" : "z.unknown()";
   let out: string[] = [];
   out.push(`app.openapi(`);
   out.push(`  createRoute({`);
@@ -711,9 +720,7 @@ function emitRouteHandler(
   // python (`operation_id=`) and java (method name) publish for the same route,
   // which the 5-way OpenAPI parity gate compares exactly.
   out.push(`    operationId: "${camelId(opHandler(h.name))}",`);
-  out.push(
-    ...commandMiddlewareLines(ctx, { kind: "explicitRoute", owner: { handler: h.name } }, "    "),
-  );
+  out.push(...commandMiddlewareLines(ctx, handlerEntryKey(h, ctx), "    "));
   const reqParts: string[] = [];
   if (pathSlots.length > 0) {
     reqParts.push(
@@ -774,7 +781,7 @@ function emitRouteHandler(
     );
   } else if (success.body === "value") {
     out.push(
-      `      ${success.status}: { description: "${success.status === 201 ? "Created" : "OK"}", content: { "application/json": { schema: ${typedResponseName ?? scalar?.schema ?? "z.unknown()"} } } },`,
+      `      ${success.status}: { description: "${success.status === 201 ? "Created" : "OK"}", content: { "application/json": { schema: ${typedResponseName ?? scalar?.schema ?? looseBodySchema} } } },`,
     );
   } else {
     out.push(
@@ -1218,11 +1225,12 @@ function emitRouteHandler(
       out.push(
         // A body that becomes a dispatch entry answers from the route that
         // calls it, which logs there.
-        ...traceAnswer(
-          emitTrace && !dispatchesRecord && answersObject(h, success.body),
-          success.body === "id-object" ? `{ id: ${retExpr} as string }` : payload,
-          success.status,
-        ),
+        ...((dispatchesRecord ? undefined : unionPlainAnswer(h, ctx, retExpr, success.status)) ??
+          traceAnswer(
+            emitTrace && !dispatchesRecord && answersObject(h, success.body),
+            success.body === "id-object" ? `{ id: ${retExpr} as string }` : payload,
+            success.status,
+          )),
       );
     }
   } else {
@@ -1274,13 +1282,14 @@ function emitRouteHandler(
         );
       }
       head.push(
-        ...traceAnswer(
-          emitTrace && answersObject(h, success.body),
-          success.body === "id-object"
-            ? "{ id: __result as string }"
-            : `__result as ${typedResponseName ? `z.infer<typeof ${typedResponseName}>` : (scalar?.ts ?? "unknown")}`,
-          success.status,
-        ),
+        ...(unionPlainAnswer(h, ctx, "__result", success.status) ??
+          traceAnswer(
+            emitTrace && answersObject(h, success.body),
+            success.body === "id-object"
+              ? "{ id: __result as string }"
+              : `__result as ${typedResponseName ? `z.infer<typeof ${typedResponseName}>` : (scalar?.ts ?? "unknown")}`,
+            success.status,
+          )),
       );
     } else {
       head.push(`    await ${call};`);
@@ -1532,6 +1541,23 @@ function entryHandlerBody(
   return out;
 }
 
+/** The entry a handler's route is in the entry plan: the aggregate action its
+ *  body is one of (a read runs in no command), else an explicit route. */
+function handlerEntryKey(
+  h: Handler,
+  ctx: EnrichedBoundedContextIR,
+): { kind: EntryKind; owner: { handler: string; operation?: string } } {
+  const action = handlerAction(h, ctx);
+  if (!action) return { kind: "explicitRoute", owner: { handler: h.name } };
+  return {
+    kind: action.kind,
+    owner: {
+      handler: h.name,
+      ...("operation" in action ? { operation: action.operation.name } : {}),
+    },
+  };
+}
+
 /** The domain type of one encoded position of a union arm: a money leaf is a
  *  `Decimal`, an instant a `Date`, a value object its encoded fields' types. */
 function armKeyType(k: UnionMoneyKey): string {
@@ -1555,21 +1581,55 @@ function entrySuccessAnswer(
   const t = h.returnType;
   if (t?.kind !== "union") return [];
   const successName = opUnionResponses(t.variants, ctx).successName;
+  const cast = `z.infer<typeof ${successName}>`;
+  return [
+    ...unionArmAnswers(h, ctx, v, cast, 200),
+    `    return httpCtx.json(${v} as unknown as ${cast}, 200);`,
+  ];
+}
+
+/** The per-arm answers of a union return: each success arm holding an encoded
+ *  position answers its re-encoded record.  The result is the dispatch's
+ *  untyped record, so an arm's positions are read through their domain types. */
+function unionArmAnswers(
+  h: Handler,
+  ctx: EnrichedBoundedContextIR,
+  v: string,
+  cast: string,
+  status: number | string,
+): string[] {
+  const t = h.returnType;
+  if (t?.kind !== "union") return [];
   const out: string[] = [];
   for (const arm of unionMoneyArms(t.variants, ctx)) {
     const keys = arm.keys.filter(tsNeedsEncode);
     if (keys.length === 0) continue;
     out.push(`    if (${v}.type === ${JSON.stringify(arm.tag)}) {`);
-    // The result is the dispatch's untyped record: the arm's encoded positions
-    // are read through their domain types.
     out.push(
       `      const __arm = ${v} as typeof ${v} & { ${keys.map((k) => `${k.key}: ${armKeyType(k)}`).join("; ")} };`,
-      `      return httpCtx.json({ ...${v}, ${keys.map((k) => tsMoneyEntry(k, "__arm")).join(", ")} } as unknown as z.infer<typeof ${successName}>, 200);`,
+      `      return httpCtx.json({ ...${v}, ${keys.map((k) => tsMoneyEntry(k, "__arm")).join(", ")} } as unknown${cast === "unknown" ? "" : ` as ${cast}`}, ${status});`,
     );
     out.push(`    }`);
   }
-  out.push(`    return httpCtx.json(${v} as unknown as z.infer<typeof ${successName}>, 200);`);
   return out;
+}
+
+/** The answer of a union-returning handler with no failure arm: each arm
+ *  holding an encoded position is re-encoded, the rest answer as they are.
+ *  `undefined` when no arm needs encoding. */
+function unionPlainAnswer(
+  h: Handler,
+  ctx: EnrichedBoundedContextIR,
+  value: string,
+  status: number | string,
+): string[] | undefined {
+  const arms = unionArmAnswers(h, ctx, "__union", "unknown", status);
+  if (arms.length === 0) return undefined;
+  return [
+    `    const __union = ${value} as { type: string } & Record<string, unknown>;`,
+    ...arms,
+    `    return httpCtx.json(__union as unknown, ${status});`,
+  ];
 }
 
 /** Build the per-api router file (`http/<api>-routes.ts`) for an api whose
@@ -1907,7 +1967,7 @@ export function buildExplicitRoutesFile(
   );
 
   const schemaSection = schemaDecls.length > 0 ? [...schemaDecls, ""] : [];
-  return `${[...imports, "", ...schemaSection, ...body].join("\n")}\n`;
+  return dropUnusedModuleDecls(`${[...imports, "", ...schemaSection, ...body].join("\n")}\n`);
 }
 
 /** The handlers of `ctx` a record is dispatched to: the ones whose request
