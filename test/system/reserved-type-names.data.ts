@@ -19,6 +19,10 @@ export const ADMITTED: Readonly<Record<BoundTarget, readonly string[]>> = {
     // those units bind no model name.
     "Logger",
     "RequestContext",
+    // The observer's command frame (`platform/obs/command.ts`) binds no model
+    // name either.
+    "Command",
+    "MiddlewareHandler",
     "RequestLogger",
     "SERVICE_NAME",
     "SpanKind",

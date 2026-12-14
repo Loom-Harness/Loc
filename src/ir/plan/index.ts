@@ -181,7 +181,11 @@ export {
   membershipRoleExemptRoutes,
 } from "./membership-role.js";
 export {
+  type AppendStmtIR,
   hasObservers,
+  type ObserverAppend,
+  observerAppends,
+  observerAppendTargets,
   observersAt,
   observersOf,
   observersReadPersisted,

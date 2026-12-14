@@ -41,7 +41,7 @@ import { principalTerm } from "../../ir/util/principal-term.js";
 import { refCollectionFieldName } from "../../ir/util/ref-collection.js";
 import { durationCtorOperand } from "../../ir/util/temporal.js";
 import { guidFromStringSelfScope } from "../../ir/util/tenant-stance.js";
-import { builtinDescriptor } from "../../util/builtin-aggregates.js";
+import { runtimeTableStore } from "../../util/builtin-aggregates.js";
 import { intrinsicFor, intrinsicKey, isQueryableBoolIntrinsic } from "../../util/intrinsics.js";
 import { plural } from "../../util/naming.js";
 import { DURATION_UNIT_MS, type DurationUnit } from "../../util/temporal.js";
@@ -822,7 +822,7 @@ export function drizzleScopeCall(
 ): string | null {
   const scope = drizzleReadScope(agg, ctx, use.write ? undefined : use.ignoring);
   const applies =
-    !!agg.builtin ||
+    isRuntimeTableBuiltin(agg) ||
     (use.write
       ? readDiscriminator(scope) !== undefined
       : scope.restrictions.length > 0 || scope.subtypeRestrictions.length > 0);
@@ -851,7 +851,7 @@ export function scopeImportLine(
 
 /** True when `agg` has a scope helper: some restriction applies to a plain read of it. */
 export function aggregateHasReadScope(agg: EnrichedAggregateIR, ctx: BoundedContextIR): boolean {
-  if (agg.builtin) return true;
+  if (isRuntimeTableBuiltin(agg)) return true;
   const scope = drizzleReadScope(agg, ctx);
   return scope.restrictions.length > 0 || scope.subtypeRestrictions.length > 0;
 }
@@ -882,6 +882,7 @@ export function drizzleScopeConjuncts(
   const tableName = repoTableName(agg, ctx);
   const scope = drizzleReadScope(agg, ctx);
   const kind = readDiscriminator(scope);
+  const runtimeStore = agg.builtin ? runtimeTableStore(agg.name) : undefined;
   const lower = (predicate: ExprIR, on: string): string =>
     (
       lowerToDrizzle(predicate, tableName, ctx, { principalAccessor: "requireCurrentUser()" }) ??
@@ -891,8 +892,8 @@ export function drizzleScopeConjuncts(
   const cap = (capability: string | undefined): { capability?: string } =>
     capability !== undefined ? { capability } : {};
   return {
-    kind: agg.builtin
-      ? builtinRowsScope(agg, ctx, tableName)
+    kind: runtimeStore
+      ? builtinRowsScope(runtimeStore, ctx, tableName)
       : kind
         ? drizzleDiscriminatorEq(tableName, kind)
         : null,
@@ -907,15 +908,20 @@ export function drizzleScopeConjuncts(
   };
 }
 
+/** True for a built-in whose rows are a view over a runtime table; a built-in
+ *  with a table of its own reads and writes as an authored aggregate does. */
+function isRuntimeTableBuiltin(agg: { name: string; builtin?: true }): boolean {
+  return !!agg.builtin && runtimeTableStore(agg.name) !== undefined;
+}
+
 /** A built-in's rows within the runtime table it reads: the rows its
  *  descriptor marks present, of an event `ctx` declares — the scope every read
  *  and every write of it takes, as a TPH concrete's `kind` scope is. */
 function builtinRowsScope(
-  agg: EnrichedAggregateIR,
+  b: NonNullable<ReturnType<typeof runtimeTableStore>>,
   ctx: BoundedContextIR,
   tableName: string,
 ): string {
-  const b = builtinDescriptor(agg.name);
   const events = JSON.stringify(ctx.events.map((e) => e.name));
   return `and(isNotNull(schema.${tableName}.${b.presentWhen}), inArray(schema.${tableName}.${b.eventField}, ${events}))`;
 }

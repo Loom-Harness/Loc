@@ -84,6 +84,7 @@ function applierRefusal(s: StmtIR): ApplierRefusal {
     case "if":
     case "expression":
     case "return":
+    case "append":
       return APPLIER_STMT_KINDS.has(s.kind) ? null : "vocabulary";
     default: {
       const _exhaustive: never = s;

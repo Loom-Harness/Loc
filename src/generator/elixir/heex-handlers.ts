@@ -365,6 +365,11 @@ export function renderStmt(stmt: StmtIR, ctx: WalkContext): string {
           `'${ctx.page.name}'; it is refused at validation ` +
           `(loom.if-stmt-page-body-unsupported).`,
       );
+    case "append":
+      // Phase ⑦ refuses an `observe` member on this target.
+      throw new Error(
+        "internal: an `append` statement reached a frozen emitter; phase ⑦ refuses `observe` on this target",
+      );
     default: {
       // EXHAUSTIVENESS — see the twin note on `renderExpr` above.
       const _exhaustive: never = stmt;

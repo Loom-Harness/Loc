@@ -167,6 +167,7 @@ const SHIPPED: Record<string, string[] | null> = {
   RouteIR: ["binding", "method", "path"],
   StateFieldIR: ["init", "name", "type"],
   "StmtIR.add": ["collection", "elementType", "target", "value"],
+  "StmtIR.append": null,
   "StmtIR.assign": ["target", "targetType", "value"],
   "StmtIR.call": ["args", "name", "store", "target", "targetPrivate"],
   "StmtIR.emit": null,

@@ -15,10 +15,19 @@
 //
 // Pure data, zero dependencies beyond the name lists.
 
-import { DEAD_LETTER, DEAD_LETTER_RESPONSE, DEAD_LETTERS } from "./builtin-type-names.js";
+import {
+  AUDIT_ENTRIES,
+  AUDIT_ENTRY_AGGREGATE,
+  AUDIT_ENTRY_RESPONSE,
+  AUDIT_KIND,
+  DEAD_LETTER,
+  DEAD_LETTER_RESPONSE,
+  DEAD_LETTERS,
+} from "./builtin-type-names.js";
 
-/** A field's scalar type, as the `.ddd` type keyword. */
-export type BuiltinFieldType = "string" | "int" | "datetime" | "json";
+/** A field's type: a scalar, as the `.ddd` type keyword, or `enum` — a
+ *  built-in enum named by the field's `enumName`. */
+export type BuiltinFieldType = "string" | "int" | "datetime" | "json" | "enum";
 
 /** One field of a built-in aggregate: its wire name and type, and the runtime
  *  table column it reads. */
@@ -29,6 +38,8 @@ export interface BuiltinField {
   readonly optional: boolean;
   readonly column: string;
   readonly doc: string;
+  /** For an `enum` field: the built-in enum typing it. */
+  readonly enumName?: string;
   /** For a `json` field: top-level keys the runtime keeps in the column for
    *  itself, dropped on read. */
   readonly hiddenKeys?: readonly string[];
@@ -50,6 +61,34 @@ export interface BuiltinOperation {
   readonly effect: BuiltinEffect;
 }
 
+/** Where a built-in's rows live.
+ *
+ *  - `outbox`: rows of a runtime table the machinery owns, picked out by a scope
+ *    — the aggregate derives no table of its own.
+ *  - `context`: a table of its own in the context's schema — rows the machinery
+ *    appends, read and migrated exactly as an authored aggregate's. */
+export type BuiltinStore =
+  | {
+      readonly kind: "outbox";
+      /** The system table, by role: the deployable's own (`systemTablesOf` in
+       *  `src/ir/plan/system-tables.ts`). */
+      readonly table: "outbox";
+      /** The field whose column is set exactly on this aggregate's rows of
+       *  `table` (a dead letter is a parked row: `dead_at` is set). */
+      readonly presentWhen: string;
+      /** The field naming the event a row delivers: a row belongs to the
+       *  context that declares that event, so each context sees only its own. */
+      readonly eventField: string;
+      /** Under a `tenancy by` system: the column holding a row's tenant, so a
+       *  read takes the tenant floor like any `tenantOwned` aggregate. */
+      readonly tenantColumn: string;
+    }
+  | {
+      readonly kind: "context";
+      /** Non-unique indexes over the table, as lists of field names. */
+      readonly indexes: readonly (readonly string[])[];
+    };
+
 export interface BuiltinAggregate {
   readonly name: string;
   /** The ambient repository a handler reads it through. */
@@ -58,18 +97,11 @@ export interface BuiltinAggregate {
   readonly response: string;
   /** Which contexts see it, for the stdlib reference. */
   readonly seenBy: string;
-  /** The system table its rows live in, by role: the deployable's own
-   *  (`systemTablesOf` in `src/ir/plan/system-tables.ts`). */
-  readonly table: "outbox";
-  /** The field whose column is set exactly on this aggregate's rows of
-   *  `table` (a dead letter is a parked row: `dead_at` is set). */
-  readonly presentWhen: string;
-  /** The field naming the event a row delivers: a row belongs to the context
-   *  that declares that event, so each context sees only its own. */
-  readonly eventField: string;
-  /** Under a `tenancy by` system: the column holding a row's tenant, so a
-   *  read takes the tenant floor like any `tenantOwned` aggregate. */
-  readonly tenantColumn: string;
+  /** Where its rows live. */
+  readonly store: BuiltinStore;
+  /** Capabilities its declaration carries (prelude names): `appendOnly` makes
+   *  its save refuse every update and delete. */
+  readonly capabilities: readonly string[];
   readonly fields: readonly BuiltinField[];
   readonly operations: readonly BuiltinOperation[];
 }
@@ -81,10 +113,14 @@ export const DEAD_LETTER_AGGREGATE: BuiltinAggregate = {
   repository: DEAD_LETTERS,
   response: DEAD_LETTER_RESPONSE,
   seenBy: "a context that declares a durable channel (`retention: log` or `work`)",
-  table: "outbox",
-  presentWhen: "deadAt",
-  eventField: "type",
-  tenantColumn: "tenant",
+  store: {
+    kind: "outbox",
+    table: "outbox",
+    presentWhen: "deadAt",
+    eventField: "type",
+    tenantColumn: "tenant",
+  },
+  capabilities: [],
   fields: [
     {
       name: "type",
@@ -153,8 +189,113 @@ export const DEAD_LETTER_AGGREGATE: BuiltinAggregate = {
   ],
 };
 
+/** The audit store: one row per audit line — a change to a row, a read of one,
+ *  a disclosure of one — in the context's own `audit_entries` table.  Rows are
+ *  written once (`appendOnly`) and by the machinery only.  `before`, `after`
+ *  and `actor` are the wire JSON the line recorded; `fields` is the list of
+ *  changed field names. */
+export const AUDIT_STORE: BuiltinAggregate = {
+  name: AUDIT_ENTRY_AGGREGATE,
+  repository: AUDIT_ENTRIES,
+  response: AUDIT_ENTRY_RESPONSE,
+  seenBy: "a context that names `AuditEntry` or `AuditEntries`",
+  store: { kind: "context", indexes: [["targetType", "targetId"]] },
+  capabilities: ["appendOnly"],
+  fields: [
+    {
+      name: "kind",
+      type: "enum",
+      enumName: AUDIT_KIND,
+      optional: false,
+      column: "kind",
+      doc: "what the line records: a change, a read or a disclosure",
+    },
+    {
+      name: "targetType",
+      type: "string",
+      optional: false,
+      column: "target_type",
+      doc: "the aggregate the line is about",
+    },
+    {
+      name: "targetId",
+      type: "string",
+      optional: false,
+      column: "target_id",
+      doc: "the row the line is about",
+    },
+    {
+      name: "action",
+      type: "string",
+      optional: false,
+      column: "action",
+      doc: "what happened to the row",
+    },
+    {
+      name: "commandId",
+      type: "string",
+      optional: false,
+      column: "command_id",
+      doc: "the command the line was written under",
+    },
+    {
+      name: "before",
+      type: "json",
+      optional: true,
+      column: "before",
+      doc: "the row before the change; absent on a create and on a read",
+    },
+    {
+      name: "after",
+      type: "json",
+      optional: true,
+      column: "after",
+      doc: "the row after the change; absent on a destroy and on a read",
+    },
+    {
+      name: "fields",
+      type: "json",
+      optional: true,
+      column: "fields",
+      doc: "the names of the fields the change touched, as a JSON list",
+    },
+    {
+      name: "actor",
+      type: "json",
+      optional: true,
+      column: "actor",
+      doc: "the principal as recorded at command time",
+    },
+    {
+      name: "operatingOrg",
+      type: "string",
+      optional: true,
+      column: "operating_org",
+      doc: "the org the actor operated in",
+    },
+    {
+      name: "at",
+      type: "datetime",
+      optional: false,
+      column: "at",
+      doc: "when the line was written",
+    },
+  ],
+  operations: [],
+};
+
 /** Every built-in aggregate, in a stable order. */
-export const BUILTIN_AGGREGATES: readonly BuiltinAggregate[] = [DEAD_LETTER_AGGREGATE];
+export const BUILTIN_AGGREGATES: readonly BuiltinAggregate[] = [DEAD_LETTER_AGGREGATE, AUDIT_STORE];
+
+/** The descriptor of the built-in aggregate whose rows live in a runtime table
+ *  (`store.kind === "outbox"`): a view over that table rather than a table of
+ *  its own. */
+export function runtimeTableStore(
+  name: string,
+): Extract<BuiltinStore, { kind: "outbox" }> | undefined {
+  const store = builtinAggregate(name)?.store;
+  return store?.kind === "outbox" ? store : undefined;
+}
 
 /** The built-in aggregate named `name`, if it is one. */
 export function builtinAggregate(name: string): BuiltinAggregate | undefined {

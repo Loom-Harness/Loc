@@ -34,20 +34,33 @@ import {
   type Create,
   type Expression,
   isAggregate,
+  isAssignOrCallStmt,
   isBoundedContext,
   isCreate,
+  isLValue,
   isMemberSuffix,
   isModel,
   isNameRef,
   isObjectLit,
+  isObserveDecl,
   isPostfixChain,
   isProperty,
-  type MemberSuffix,
+  type LValue,
   type Parameter,
   type PostfixChain,
   type Property,
 } from "./generated/ast.js";
 import { originOf } from "./macro-origin.js";
+
+/** A factory call: the node it is written as, the aggregate it constructs and
+ *  its argument list. */
+export interface FactoryCall {
+  chain: PostfixChain | LValue;
+  agg: Aggregate;
+  /** The call's arguments and the factory member it names (`create`, or an
+   *  event-sourced aggregate's named create). */
+  call: { args: readonly CallArg[]; member: string };
+}
 
 /** The member name of the unnamed factory call `Agg.create(…)`. */
 const FACTORY_MEMBER = "create";
@@ -135,33 +148,47 @@ export function isRecordFormCreate(args: readonly CallArg[]): boolean {
   return !!only && !only.name && isObjectLit(only.value);
 }
 
-/** The aggregate an `Agg.create(…)` chain constructs, with its call suffix, or
- *  `undefined` when the chain is no factory call: `api.orders.create(…)` in a
- *  `test e2e` body has a member receiver, and a name that is no aggregate
+/** The aggregate an `Agg.create(…)` chain constructs, with its argument
+ *  list, or `undefined` when the chain is no factory call: `api.orders.create(…)`
+ *  in a `test e2e` body has a member receiver, and a name that is no aggregate
  *  calls some other `create`.  The enclosing context's aggregates win; a body
- *  outside any context resolves model-wide. */
-export function factoryCallOf(
-  node: AstNode,
-): { chain: PostfixChain; agg: Aggregate; call: MemberSuffix } | undefined {
+ *  outside any context resolves model-wide.  An `observe` body's
+ *  `Agg.create(…)` statement is one too (`observerAppendCallOf`). */
+export function factoryCallOf(node: AstNode): FactoryCall | undefined {
+  const append = observerAppendCallOf(node);
+  if (append) return append;
   if (!isPostfixChain(node) || !isNameRef(node.head)) return undefined;
   const first = node.suffixes[0];
   if (!first || !isMemberSuffix(first) || !first.call) return undefined;
-  const member = first.member;
-  const name = node.head.name;
+  const agg = aggregateNamed(node, node.head.name);
+  return agg && isFactoryMember(agg, first.member) ? { chain: node, agg, call: first } : undefined;
+}
+
+/** `Agg.create(…)` written as a statement of an `observe` body: the row the
+ *  observed save appends (the `append` statement).  `undefined` for any other
+ *  node, and for a name that is no aggregate. */
+export function observerAppendCallOf(node: AstNode): FactoryCall | undefined {
+  if (!isLValue(node) || node.thisRef || !node.call) return undefined;
+  if (node.tail.length !== 1 || node.tail[0] !== FACTORY_MEMBER) return undefined;
+  if (!isAssignOrCallStmt(node.$container) || node.$container.op) return undefined;
+  if (!AstUtils.getContainerOfType(node, isObserveDecl)) return undefined;
+  const agg = aggregateNamed(node, node.head);
+  return agg ? { chain: node, agg, call: { args: node.args, member: FACTORY_MEMBER } } : undefined;
+}
+
+/** The aggregate `name` names from `node`: the enclosing context's, else
+ *  (outside any context) the model's. */
+function aggregateNamed(node: AstNode, name: string): Aggregate | undefined {
   const ctx = AstUtils.getContainerOfType(node, isBoundedContext);
   const local = ctx?.members.find((m) => isAggregate(m) && m.name === name);
-  if (local && isAggregate(local)) {
-    return isFactoryMember(local, member) ? { chain: node, agg: local, call: first } : undefined;
-  }
+  if (local && isAggregate(local)) return local;
   if (ctx) return undefined;
   const model = AstUtils.getContainerOfType(node, isModel);
   if (!model) return undefined;
   for (const c of AstUtils.streamAllContents(model)) {
     if (!isBoundedContext(c)) continue;
     const agg = c.members.find((m) => isAggregate(m) && m.name === name);
-    if (agg && isAggregate(agg)) {
-      return isFactoryMember(agg, member) ? { chain: node, agg, call: first } : undefined;
-    }
+    if (agg && isAggregate(agg)) return agg;
   }
   return undefined;
 }

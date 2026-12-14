@@ -55,6 +55,7 @@ import { reasonPhrase, wireStatus, wireTitle } from "../../../ir/util/wire-polic
 import { hatchStub } from "../../../util/hatch.js";
 import { ROW_VERSION_FIELD } from "../../../util/row-version.js";
 import { blankTsLiterals } from "../../../util/ts-scan.js";
+import { commandMiddlewareLines } from "./command-entry.js";
 import { errorLadderLines, raisesNotImplemented } from "./error-ladder.js";
 import { exitSaveLines, handlerAnnouncer } from "./handler-history.js";
 import {
@@ -395,6 +396,9 @@ function emitPagedRunHandler(
   out.push(`    path: "${route.path}",`);
   out.push(`    tags: ["${apiName}"],`);
   out.push(`    operationId: "${camelId(opHandler(h.name))}",`);
+  out.push(
+    ...commandMiddlewareLines(ctx, { kind: "explicitRoute", owner: { handler: h.name } }, "    "),
+  );
   const reqParts: string[] = [];
   if (pathParams.length > 0) {
     reqParts.push(
@@ -677,6 +681,9 @@ function emitRouteHandler(
   // python (`operation_id=`) and java (method name) publish for the same route,
   // which the 5-way OpenAPI parity gate compares exactly.
   out.push(`    operationId: "${camelId(opHandler(h.name))}",`);
+  out.push(
+    ...commandMiddlewareLines(ctx, { kind: "explicitRoute", owner: { handler: h.name } }, "    "),
+  );
   const reqParts: string[] = [];
   if (pathSlots.length > 0) {
     reqParts.push(

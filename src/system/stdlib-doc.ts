@@ -14,6 +14,7 @@
 // read the util catalogues and the language-layer prelude source, never the
 // reverse.
 
+import { tableNameFor } from "../ir/enrich/storage-names.js";
 import { STD_SOURCES } from "../language/stdlib-source.js";
 import { BUILTIN_AGGREGATES } from "../util/builtin-aggregates.js";
 import {
@@ -280,13 +281,23 @@ export function renderStdlibMarkdown(): string {
       "| Field | Type | |",
       "|---|---|---|",
       ...b.fields.map(
-        (f) => `| \`${f.name}\` | \`${f.type}${f.optional ? "?" : ""}\` | ${f.doc} |`,
+        (f) => `| \`${f.name}\` | \`${f.enumName ?? f.type}${f.optional ? "?" : ""}\` | ${f.doc} |`,
       ),
       "",
-      "| Operation | Effect |",
-      "|---|---|",
-      ...b.operations.map((o) => `| \`${o.name}()\` | ${o.doc} |`),
-      "",
+      ...(b.store.kind === "context"
+        ? [
+            `Its rows live in a table of the context's own (\`${tableNameFor(b.name)}\`)${b.capabilities.includes("appendOnly") ? ", written once: every update and delete is refused (`Immutable`, 409)" : ""}.`,
+            "",
+          ]
+        : []),
+      ...(b.operations.length > 0
+        ? [
+            "| Operation | Effect |",
+            "|---|---|",
+            ...b.operations.map((o) => `| \`${o.name}()\` | ${o.doc} |`),
+            "",
+          ]
+        : []),
     );
   }
 

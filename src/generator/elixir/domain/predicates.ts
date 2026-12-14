@@ -41,6 +41,8 @@ export function stmtUsesCurrentUser(s: StmtIR): boolean {
         s.thenBody.some(stmtUsesCurrentUser) ||
         (s.elseBody ?? []).some(stmtUsesCurrentUser)
       );
+    case "append":
+      return s.args.some((a) => exprUsesCurrentUser(a.value));
     default: {
       // Wave 2 packet 2.3 — every `StmtIR` kind is already listed above;
       // this turns that into a compile-time guarantee.
@@ -124,6 +126,8 @@ export function stmtUsesParam(s: StmtIR, name: string): boolean {
         s.thenBody.some((st) => stmtUsesParam(st, name)) ||
         (s.elseBody ?? []).some((st) => stmtUsesParam(st, name))
       );
+    case "append":
+      return s.args.some((a) => exprUsesParam(a.value, name));
     default: {
       // Wave 2 packet 2.3 — every `StmtIR` kind is already listed above;
       // this turns that into a compile-time guarantee.

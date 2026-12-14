@@ -10,6 +10,7 @@ import {
   type SavePrecondition,
 } from "../../language/generated/ast.js";
 import { CAPABILITIES_TAG, FILTER_ORIGIN_TAG } from "../../util/capability-tag.js";
+import { COMMAND_NAME } from "../../util/observe-ambient.js";
 import { PERSISTED_NAME, SAVE_PRECONDITION_DEFAULT_ERROR } from "../../util/save-precondition.js";
 import type {
   ContextStampIR,
@@ -20,7 +21,7 @@ import type {
 } from "../types/loom-ir.js";
 import { criterionRefOf, lowerExpr } from "./lower-expr.js";
 import { lowerStatements } from "./lower-stmt.js";
-import { type Env, withLocal } from "./lower-types.js";
+import { COMMAND_TYPE, type Env, withLocal } from "./lower-types.js";
 import { originFor } from "./origin.js";
 
 /** A lowered capability-filter predicate plus, when the source expression is
@@ -164,13 +165,19 @@ const OBSERVE_EVENT: Record<string, ObserveEventIR> = {
 };
 
 /** `this` is the row after the write; `persisted` binds the row before it,
- *  exactly as in a save-time precondition. */
+ *  exactly as in a save-time precondition; `command` binds the invocation the
+ *  write runs in. */
 function lowerObserver(m: ObserveDecl, agg: Aggregate, env: Env): ObserverIR {
-  const inner = withLocal(env, PERSISTED_NAME, "persisted", {
-    kind: "entity",
-    name: agg.name,
-    declKind: "aggregate",
-  });
+  const inner = withLocal(
+    withLocal(env, PERSISTED_NAME, "persisted", {
+      kind: "entity",
+      name: agg.name,
+      declKind: "aggregate",
+    }),
+    COMMAND_NAME,
+    "command",
+    COMMAND_TYPE,
+  );
   const capabilityOrigin = (m as { [FILTER_ORIGIN_TAG]?: string })[FILTER_ORIGIN_TAG];
   return {
     events: [...new Set(m.events)].map((e) => OBSERVE_EVENT[e] ?? "update"),

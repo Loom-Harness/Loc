@@ -1,4 +1,4 @@
-import { hasSavePreconditions, observesAt } from "../../ir/plan/index.js";
+import { hasSavePreconditions, observerAppendTargets, observesAt } from "../../ir/plan/index.js";
 import { aggregateWireMasked } from "../../ir/plan/mask-points.js";
 import type {
   EnrichedAggregateIR,
@@ -18,7 +18,7 @@ import { tsImportSlot } from "../_imports/ts.js";
 import { DOMAIN_NAMES } from "../_symbols/plan.js";
 import { drizzleImportLine, stripStringLiterals } from "./drizzle-imports.js";
 import { aggregateIsAudited, stampImportLine } from "./emit/audit-stamp.js";
-import { observerCall } from "./emit/observe.js";
+import { observerCall, writeAppendedMethodLines } from "./emit/observe.js";
 import { aggregateModule, authModule, barrel, NODE_MODULES, obsModule } from "./layout.js";
 import { synthProjectionFinds } from "./projection-finds.js";
 import { admittedTargets, type ForeignProbe, refAdmissionHelper } from "./ref-admission.js";
@@ -214,6 +214,7 @@ export function buildRepositoryFile(
     "",
     saveM,
     "",
+    ...writeAppendedMethodLines(agg),
     ...(deleteM ? [deleteM, ""] : []),
     ...findMs.flatMap((m) => [m, ""]),
     ...viewFindMs.flatMap((m) => [m, ""]),
@@ -378,8 +379,16 @@ function deleteObserve(agg: EnrichedAggregateIR): DeleteObserve | undefined {
     ],
     inTx: [
       `      if (persisted !== null) {`,
-      `        ${observerCall(agg, "delete", PERSISTED_NAME, PERSISTED_NAME, principal)}`,
-      `        const pendingEvents = persisted.pullEvents();`,
+      ...(observerAppendTargets(agg, "delete").length > 0
+        ? [
+            `        const appended = ${observerCall(agg, "delete", PERSISTED_NAME, PERSISTED_NAME, principal).slice(0, -1)};`,
+            `        const pendingEvents = persisted.pullEvents();`,
+            `        await this._writeAppended(appended, pendingEvents, tx);`,
+          ]
+        : [
+            `        ${observerCall(agg, "delete", PERSISTED_NAME, PERSISTED_NAME, principal)}`,
+            `        const pendingEvents = persisted.pullEvents();`,
+          ]),
       `        dispatchAfterCommit = (await ${inRowTenant(agg, "this.events.recordDurable?.(pendingEvents, tx)")}) ?? pendingEvents;`,
       `      }`,
     ],

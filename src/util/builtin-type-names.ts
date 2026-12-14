@@ -61,12 +61,27 @@ export const DEAD_LETTER = "DeadLetter";
 export const DEAD_LETTERS = "DeadLetters";
 export const DEAD_LETTER_RESPONSE = "DeadLetterResponse";
 
-/** The built-in aggregates' declarations: each aggregate, its repository and
- *  its response record. */
+/** The audit store: the built-in aggregate every audit line is a row of, its
+ *  ambient repository, its read record and the enum typing its `kind`.  The
+ *  aggregate's name is also the keyword of the history entry's record type
+ *  (`BUILTIN_TYPE_KEYWORDS`). */
+export const AUDIT_ENTRY_AGGREGATE = "AuditEntry";
+export const AUDIT_ENTRIES = "AuditEntries";
+export const AUDIT_ENTRY_RESPONSE = "AuditEntryResponse";
+export const AUDIT_KIND = "AuditKind";
+/** `AuditKind`'s values: a change to a row, a read of one, a disclosure of one. */
+export const AUDIT_KINDS = ["change", "read", "disclosure"] as const;
+
+/** The built-in aggregates' declarations: each aggregate, its repository, its
+ *  response record and the enums its fields name. */
 export const BUILTIN_AGGREGATE_DECLARATION_NAMES = [
   DEAD_LETTER,
   DEAD_LETTERS,
   DEAD_LETTER_RESPONSE,
+  AUDIT_ENTRY_AGGREGATE,
+  AUDIT_ENTRIES,
+  AUDIT_ENTRY_RESPONSE,
+  AUDIT_KIND,
 ] as const;
 
 /** Built-in declarations that are not types in position. */

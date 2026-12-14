@@ -52,7 +52,11 @@ export function builtinNamesIn(root: unknown): string[] {
   const visit = (v: unknown): void => {
     if (v === null || typeof v !== "object" || seen.has(v)) return;
     seen.add(v);
-    if ((v as { kind?: unknown }).kind === "literal") return;
+    const kind = (v as { kind?: unknown }).kind;
+    if (kind === "literal") return;
+    // `AuditEntry` is also the name of the history record type (a primitive,
+    // or a synthetic entity), not the store.
+    if (kind === "primitive" || (v as { declKind?: unknown }).declKind === "synthetic") return;
     for (const [key, child] of Object.entries(v)) {
       if (key === "origin") continue;
       if (typeof child === "string") {
