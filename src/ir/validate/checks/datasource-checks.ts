@@ -8,6 +8,7 @@ import {
   platformOwnsBackend,
   platformSavingShapes,
 } from "../../../language/validators/data/platform-rules.js";
+import { runtimeTableStore } from "../../../util/builtin-aggregates.js";
 import { lowerFirst, snake } from "../../../util/naming.js";
 import { platformBackendOwnedBy } from "../../../util/target-capabilities.js";
 import type {
@@ -68,7 +69,7 @@ export function validateDataSourceCoverage(sys: SystemIR, diags: LoomDiagnostic[
       for (const agg of ctx.aggregates) {
         // A built-in's rows live in the deployable's runtime tables, not in a
         // dataSource of its context.
-        if (agg.builtin) continue;
+        if (agg.builtin && runtimeTableStore(agg.name)) continue;
         const kind = dataSourceKindForAggregate(agg as EnrichedAggregateIR);
         const key = `${ctxName}:${kind}`;
         if (covered.has(key)) continue;

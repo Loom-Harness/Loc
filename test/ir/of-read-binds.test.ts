@@ -41,6 +41,8 @@ system Demo {
         select rowCount = count()
       }
       workflow onboard { create(name: string) { let c = Customers.all() } }
+      event Seen { who: Customer id }
+      workflow track { customerId: Customer id  create(e: Seen) by e.who { let seen = e.who } }
     }
   }
   api A from S
@@ -70,6 +72,17 @@ describe("loom.ui-read-unresolved#unbound — refusal", () => {
     expect(
       await codes(page(`QueryView { of: Nonsense, data: t => Text { t.rowCount } }`)),
     ).toContain(CODE);
+  });
+
+  it("flags an instance read on a workflow that keeps no instance", async () => {
+    // `onboard` has no id-shaped state field, so there is no row to read: the
+    // read is refused at its site instead of failing in each client's build.
+    const { model, errors } = await parseString(
+      wrap(page(`QueryView { of: onboard.instances.all, data: r => Text { "x" } }`)),
+    );
+    if (errors.length) throw new Error(errors.join("\n"));
+    const d = validateLoomModel(enrichLoomModel(lowerModel(model))).find((x) => x.code === CODE);
+    expect(d?.message).toContain("keeps no instance to read");
   });
 
   it("flags the same name on a Chart", async () => {
@@ -120,7 +133,7 @@ describe("loom.ui-read-unresolved#unbound — acceptance (every shape the walker
     ],
     [
       "workflow-instance read (Pattern F)",
-      `QueryView { of: onboard.instances.all, data: r => Text { "x" } }`,
+      `QueryView { of: track.instances.all, data: r => Text { "x" } }`,
     ],
   ])("accepts a %s", async (_label, body) => {
     expect(await codes(page(body))).not.toContain(CODE);

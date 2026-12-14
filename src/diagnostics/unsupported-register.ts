@@ -230,8 +230,8 @@ export const UNSUPPORTED_REGISTER: readonly UnsupportedEntry[] = [
     what:
       "a backend deployable hosting a context that reads `organizationContext.ancestors` " +
       "without hosting the registry's context.  The ancestors walk reads the registry's " +
-      "table, and no registry copy is generated for another deployable.",
-    mission: "#4956",
+      "table, and no registry copy is generated for another deployable.  The limit stands " +
+      "with no owning work until a model needs a registry copy on a non-host deployable.",
   },
   {
     code: "loom.api-call-principal-unsupported",
@@ -355,7 +355,7 @@ export const UNSUPPORTED_REGISTER: readonly UnsupportedEntry[] = [
       "exactly once.  Drained by threading that same per-FORM ordinal through the ~68 " +
       "react/vue/svelte pack templates that hardcode those names; that PR deletes this gate, " +
       "this row, and lowers the pin.",
-    mission: "#3317",
+    mission: "#3933",
   },
   {
     // ONE code for every row of the per-target capability table
@@ -638,7 +638,6 @@ export const UNSUPPORTED_REGISTER: readonly UnsupportedEntry[] = [
       "`list/4` filter param was needed: the client leg filters the bound list, and a " +
       "SERVER-paged table's filter is refused by the sibling code " +
       "`loom.table-filter-server-paged`, which is where that slice is tracked",
-    mission: "#3317",
     verified: true,
   },
   {

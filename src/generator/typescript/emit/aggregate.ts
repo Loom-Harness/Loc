@@ -38,6 +38,7 @@ import {
 import { stmtHasProv } from "../../../ir/util/prov-id.js";
 import { enumPool, valueObjectPool } from "../../../ir/util/reachable-types.js";
 import { serverInitSeed } from "../../../ir/util/server-init-seed.js";
+import { runtimeTableStore } from "../../../util/builtin-aggregates.js";
 import { lines } from "../../../util/code-builder.js";
 import { lowerFirst } from "../../../util/naming.js";
 import { ROW_VERSION_FIELD } from "../../../util/row-version.js";
@@ -281,7 +282,7 @@ function rootShape(a: AggregateIR): EntityShape {
   return {
     name: a.name,
     isRoot: true,
-    ...(a.builtin ? { builtin: true } : {}),
+    ...(a.builtin && runtimeTableStore(a.name) ? { builtin: true } : {}),
     hasCreate: hasCreate(a),
     fields: a.fields,
     createInputs: createInputFields(a),

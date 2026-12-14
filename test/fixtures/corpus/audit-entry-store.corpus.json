@@ -1,0 +1,53 @@
+{
+  "title": "the built-in `AuditEntry` store: an append-only `audit_entries` table per context, read like any aggregate and gated by ordinary `policy`",
+  "doc": "language",
+  "backends": [
+    "node"
+  ],
+  "note": "The frozen backends refuse a context that names the built-in `AuditEntry` with `loom.target-frozen-unsupported`.",
+  "frozenRefused": [
+    "dotnet",
+    "java",
+    "python",
+    "vanilla"
+  ],
+  "authzLadder": {
+    "//": [
+      "The audit trail's read policy admits the `agent` principal only: the `visitor` principal is authenticated but refused, and the authorized arm reads the (empty) list."
+    ],
+    "seed": {
+      "path": "/api/notes",
+      "body": {
+        "body": "authz ladder probe"
+      }
+    },
+    "gated": [
+      {
+        "label": "the audit trail through a query handler",
+        "method": "GET",
+        "path": "/api/audit/trail"
+      },
+      {
+        "label": "the audit trail list, gated by `policy { read AuditEntry … }`",
+        "method": "GET",
+        "path": "/api/audit_entries"
+      },
+      {
+        "label": "the audit trail by-id read, a missing id: the gate runs before the load",
+        "method": "GET",
+        "path": "/api/audit_entries/00000000-0000-4000-8000-0000000000a1",
+        "arms": {
+          "anonymous": null,
+          "unauthorized": 403,
+          "authorized": 404
+        }
+      }
+    ],
+    "arms": {
+      "anonymous": null,
+      "unauthorized": 403,
+      "authorized": 200
+    },
+    "anonymousNote": "dev-stub verifier accepts every request — no anonymous caller exists"
+  }
+}

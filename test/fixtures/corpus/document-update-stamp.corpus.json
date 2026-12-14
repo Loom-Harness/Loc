@@ -1,5 +1,45 @@
 {
   "title": "A document aggregate applies its `stamp onUpdate` on update",
   "doc": "capabilities",
-  "backends": "ALL"
+  "backends": [
+    "node",
+    "dotnet",
+    "java",
+    "python"
+  ],
+  "behavioural": {
+    "xfail": {
+      "dotnet": {
+        "issue": "#7346",
+        "expect": "fail",
+        "tests": {
+          "an update of a document aggregate runs its onUpdate stamp against d": "expected \"none\" to be \"creator\""
+        },
+        "reason": "a frozen .NET document repo renders no `stamp onUpdate` on update (frozen-target debt of #7346)"
+      },
+      "dapper": {
+        "issue": "#7346",
+        "expect": "fail",
+        "tests": {
+          "an update of a document aggregate runs its onUpdate stamp against d": "expected \"none\" to be \"creator\""
+        },
+        "reason": "a frozen .NET document repo renders no `stamp onUpdate` on update (frozen-target debt of #7346)"
+      },
+      "java": {
+        "issue": "#6740",
+        "expect": "fail",
+        "tests": {
+          "an update of a document aggregate runs its onUpdate stamp against d": "expected 0 to be 1"
+        },
+        "reason": "the frozen Java document repo has no caller for `_stampOnUpdate` (frozen-target debt of #6740)"
+      },
+      "elixir": {
+        "issue": "#7355",
+        "expect": "error",
+        "match": "loom.stamp-reads-aggregate-unsupported",
+        "reason": "frozen elixir refuses a document aggregate whose lifecycle stamp reads the aggregate itself"
+      }
+    }
+  },
+  "note": "Elixir refuses a stamp that reads the aggregate on a document aggregate at generation (`loom.stamp-reads-aggregate-unsupported`); it owes the crossing as an expected failure (#7355)."
 }

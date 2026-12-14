@@ -1,0 +1,49 @@
+// The built-in `AuditEntry` aggregate — the single audit store, one
+// `audit_entries` table per context.  A context that names it (a `read
+// AuditEntry` policy, a handler over `AuditEntries`) sees it; it is read like
+// any aggregate (the derived list and by-id routes, and a handler) and gated by
+// ordinary `policy`.  Nothing writes it yet, so a
+// permitted list is empty.
+system AuditEntryStore {
+  user { id: string  role: string }
+  subdomain Ops {
+    context Vault {
+      // An ungated aggregate beside the store: the authz ladder seeds a row
+      // through it, and a write of it appends nothing yet.
+      aggregate Note with crudish { body: string }
+      repository Notes for Note { }
+      policy {
+        read AuditEntry requires currentUser.role == "agent"
+      }
+      queryHandler Trail(): AuditEntryResponse paged {
+        let r = AuditEntries.all()
+        return r
+      }
+    }
+  }
+  api OpsApi from Ops {
+    route GET "/audit/trail" -> Vault.Trail
+  }
+  storage pg { type: postgres }
+  resource vaultState { for: Vault, kind: state, use: pg }
+  deployable d {
+    platform: __PLATFORM__
+    contexts: [Vault]
+    dataSources: [vaultState]
+    serves: OpsApi
+    port: 4000
+    auth: required
+  }
+
+  test e2e "a permitted caller reads an empty audit trail" against d {
+    let trail = api.vault.trail()
+    expect(trail.total).toBe(0)
+    expect(trail.items.length).toBe(0)
+    let n = api.notes.create({ body: "first" })
+    api.notes.update(n, { body: "second" })
+    expect(api.notes.getById(n).body).toBe("second")
+    expect(api.notes.all().total).toBe(1)
+    api.notes.destroy(n)
+    expect(api.vault.trail().total).toBe(0)
+  }
+}

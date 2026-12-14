@@ -43,6 +43,12 @@ append-only.ddd d/books-api/entry.routes.ts repository ledger/entry.repository
 append-only.ddd d/books-api/routes.ts handler-impl ledger/amend-handler-impl
 append-only.ddd d/books-api/routes.ts host-schema host/schema
 append-only.ddd d/books-api/routes.ts repository ledger/entry.repository
+audit-entry-store.ddd d/ops-api/auditEntry.routes.ts aggregate vault/auditEntry
+audit-entry-store.ddd d/ops-api/auditEntry.routes.ts repository vault/auditEntry.repository
+audit-entry-store.ddd d/ops-api/note.routes.ts aggregate vault/note
+audit-entry-store.ddd d/ops-api/note.routes.ts repository vault/note.repository
+audit-entry-store.ddd d/ops-api/routes.ts host-schema host/schema
+audit-entry-store.ddd d/ops-api/routes.ts repository vault/auditEntry.repository
 audit-history-guarded.ddd d/ops-api/desk.routes.ts aggregate staff/desk
 audit-history-guarded.ddd d/ops-api/desk.routes.ts repository staff/desk.repository
 audit-history-guarded.ddd d/ops-api/employee.routes.ts aggregate staff/employee
@@ -296,6 +302,10 @@ eventlog-create-action.ddd d/ledger-api/account.routes.ts repository accounts/ac
 eventlog-create-action.ddd d/ledger-api/routes.ts aggregate accounts/account
 eventlog-create-action.ddd d/ledger-api/routes.ts host-schema host/schema
 eventlog-create-action.ddd d/ledger-api/routes.ts repository accounts/account.repository
+eventlog-named-create-handler.ddd d/ledger-api/account.routes.ts aggregate accounts/account
+eventlog-named-create-handler.ddd d/ledger-api/account.routes.ts repository accounts/account.repository
+eventlog-named-create-handler.ddd d/ledger-api/routes.ts host-schema host/schema
+eventlog-named-create-handler.ddd d/ledger-api/routes.ts repository accounts/account.repository
 eventsourced-durable-outbox.ddd d/ledger-api/account.routes.ts aggregate accounts/account
 eventsourced-durable-outbox.ddd d/ledger-api/account.routes.ts repository accounts/account.repository
 eventsourced-durable-outbox.ddd d/ledger-api/deadLetter.routes.ts aggregate accounts/deadLetter
@@ -390,6 +400,9 @@ handler-loop-boundary.ddd d/stock-api/item.routes.ts aggregate stock/item
 handler-loop-boundary.ddd d/stock-api/item.routes.ts repository stock/item.repository
 handler-loop-boundary.ddd d/stock-api/routes.ts host-schema host/schema
 handler-loop-boundary.ddd d/stock-api/routes.ts repository stock/item.repository
+handler-match-arms.ddd d/shop-api/item.routes.ts aggregate stock/item
+handler-match-arms.ddd d/shop-api/item.routes.ts repository stock/item.repository
+handler-match-arms.ddd d/shop-api/routes.ts host-schema host/schema
 handler-paged-run.ddd d/sales-api/order.routes.ts aggregate ordering/order
 handler-paged-run.ddd d/sales-api/order.routes.ts repository ordering/order.repository
 handler-paged-run.ddd d/sales-api/routes.ts host-schema host/schema
