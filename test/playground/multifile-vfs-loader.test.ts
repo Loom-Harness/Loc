@@ -211,7 +211,7 @@ describe("playground project loader (VFS-backed)", () => {
     const vos = nodeFile(files, "api/domain/value-objects.ts") ?? "";
     expect(vos).toContain("Cost");
     // Product's routes reference Cost via the shared bundle.
-    const routes = files.get("api/catalog-api/product.routes.ts") ?? "";
+    const routes = files.get("api/catalog-api/routes.ts") ?? "";
     expect(routes).toContain('import { Cost } from "../host/value-objects"');
   });
 

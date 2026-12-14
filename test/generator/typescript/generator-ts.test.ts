@@ -1369,22 +1369,25 @@ describe("typescript generator", () => {
             }
             repository Orders for Order { }
             workflow archiveAll {
-      create(tag: string) {
+      create go(tag: string) {
               requires currentUser.role == "admin"
               let o = Order.create(customerId: "c", status: "archived")
             }
     }
             workflow touchOne {
-      create(tag: string) {
+      create go(tag: string) {
               let o = Order.create(customerId: "c", status: "new")
             }
     }
           }
         }
         api SalesApi from Sales
+        storage pg { type: postgres }
+        resource st { for: Orders, kind: state, use: pg }
         deployable api {
           platform: node
           contexts: [Orders]
+          dataSources: [st]
           port: 3000
           auth: required
           serves: SalesApi
@@ -1398,7 +1401,7 @@ describe("typescript generator", () => {
       // ReferenceError (→ 500) before it can deny.  The handler must read
       // the request-scoped user — mirroring the per-operation route — so a
       // failed guard raises ForbiddenError, which onError maps to 403.
-      const files = await emitForAuthSystem(SRC_WORKFLOW_GUARD);
+      const files = await generateBackendFromSource(SRC_WORKFLOW_GUARD, "node");
       const wf = files.get("host/workflows.ts")!;
       // Read via a cast — the context Variables map has no `currentUser` key,
       // so a bare `httpCtx.get("currentUser")` would not type-check.
@@ -1591,7 +1594,7 @@ describe("typescript generator", () => {
           context Orders {
             aggregate Order {
               status: string
-              operation cancel(reason: string) requires currentUser.role == "manager" {
+              operation abandon(reason: string) requires currentUser.role == "manager" {
                 status := "cancelled"
               }
             }
@@ -1599,16 +1602,18 @@ describe("typescript generator", () => {
             workflow Sweep {
               create run(orderId: Order id, reason: string) {
                 let o = Orders.get(orderId)
-                o.cancel(reason)
-                Orders.save(o)
+                o.abandon(reason)
               }
             }
           }
         }
         api SalesApi from Sales
+        storage pg { type: postgres }
+        resource st { for: Orders, kind: state, use: pg }
         deployable api {
           platform: node
           contexts: [Orders]
+          dataSources: [st]
           port: 3000
           auth: required
           serves: SalesApi
@@ -1617,10 +1622,10 @@ describe("typescript generator", () => {
     `;
 
     it("a workflow's inline op-call still evaluates the gate it no longer inherits", async () => {
-      const files = await emitForAuthSystem(SRC_WF_CALLS_GATED_OP);
+      const files = await generateBackendFromSource(SRC_WF_CALLS_GATED_OP, "node");
       const wf = files.get("host/workflows.ts")!;
       const gate = wf.indexOf("throw new ForbiddenError(");
-      const call = wf.indexOf("o.cancel(");
+      const call = wf.indexOf("o.abandon(");
       expect(gate).toBeGreaterThan(-1);
       expect(gate).toBeLessThan(call);
       // The parameter resolves to the argument THIS call passes, not a name

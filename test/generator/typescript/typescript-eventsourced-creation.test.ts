@@ -45,11 +45,6 @@ async function generate(): Promise<Map<string, string>> {
   return generateBackendFromSource(SRC, "node");
 }
 
-function routesFile(files: Map<string, string>): string {
-  const key = [...files.keys()].find((k) => k.includes("account") && k.includes("route"))!;
-  return files.get(key)!;
-}
-
 describe("Hono/Drizzle event-sourced creation (persistedAs: eventLog + create)", () => {
   it("renders create(...) as a shell + emit-body factory, not a state writer", async () => {
     const domain = (await generate()).get("accounts/account.ts")!;

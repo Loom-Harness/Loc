@@ -216,7 +216,7 @@ describe("RS-39 — an absent required field: one 422 everywhere; a create with 
     const routes = fileEndingWith(m, "d/a/routes.ts");
     const ticketCreate = routes.slice(routes.indexOf('operationId: "createTicket"'));
     expect(lineWith(ticketCreate, "request: {")).toContain(
-      '{ schema: z.object({}) } }, required: false',
+      "{ schema: z.object({}) } }, required: false",
     );
     expect(lineWith(routes, "CreateOrderRequest } }")).not.toContain("required: false");
   });

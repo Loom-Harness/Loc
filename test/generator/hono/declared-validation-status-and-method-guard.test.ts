@@ -196,6 +196,8 @@ describe("hono static sub-paths — a wrong verb answers 405, not the {id} valid
     const { tag, api } = await routers();
     expect(tag, "Tag has no static sub-path").not.toContain("staticSubpathMethods");
     // …and it still gets the F6 declaration, so the two fixes are independent.
-    expect(routeBlock(api, "get", "/tags/{id}")).toContain('422: { description: "Unprocessable Entity"');
+    expect(routeBlock(api, "get", "/tags/{id}")).toContain(
+      '422: { description: "Unprocessable Entity"',
+    );
   });
 });

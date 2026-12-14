@@ -191,7 +191,6 @@ describe("denyByDefault: an UNGATED by-id read is refused at runtime (403)", () 
       expect(gateAt, `deny gate not on the /{id} route on ${b.name}`).toBeGreaterThan(-1);
       expect(handler.indexOf(b.read)).toBeGreaterThan(gateAt);
     });
-
   }
   for (const b of BACKENDS) {
     it(`${b.name}: \`enforcement: opt\` keeps the route open`, async () => {
