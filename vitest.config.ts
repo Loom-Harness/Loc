@@ -1,3 +1,4 @@
+import { fileURLToPath } from "node:url";
 import { defineConfig } from "vitest/config";
 
 // ── Why the suite is split into projects ─────────────────────────────────────
@@ -93,6 +94,17 @@ const EXCLUDE = ["**/node_modules/**", "test/fixtures/**"];
 // file — three copies of the suite, verified: `vitest list --filesOnly
 // --project mocked` counted all 1,889 files until the root include went.
 export default defineConfig({
+  // `~/` is the generated node project's root alias; kit sources import through
+  // it, so their tests resolve it to the kit tree.
+  resolve: {
+    alias: [
+      {
+        find: "~/platform/obs/service",
+        replacement: fileURLToPath(new URL("./test/kit/stubs/service.ts", import.meta.url)),
+      },
+      { find: /^~/, replacement: fileURLToPath(new URL("./kit/node", import.meta.url)) },
+    ],
+  },
   test: {
     exclude: EXCLUDE,
     testTimeout: 30_000,

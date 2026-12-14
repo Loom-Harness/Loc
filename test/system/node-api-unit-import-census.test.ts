@@ -7,11 +7,11 @@
 //
 // Scanned over the GENERATED node tree of every corpus fixture, not over
 // emitter source: a context folder is one holding `public.ts`, an api unit is
-// any other unit folder beside `host/`.  Each forbidden kind has a CEILING in
-// `PINS`: it may only fall, a pin above the measured count fails until it is
-// lowered, and the pins share one deferral that expires.
+// any other unit folder beside `host/`.  Each violation is one line of
+// the allowlist file: a new one must be listed, a stale line fails, and the
+// lines share one deferral that expires.
 
-import { readdirSync, readFileSync } from "node:fs";
+import { readdirSync, readFileSync, writeFileSync } from "node:fs";
 import * as path from "node:path";
 import { describe, expect, it } from "vitest";
 import { expectReach } from "../_helpers/census-reach.js";
@@ -38,30 +38,28 @@ const ENTRY_POINT =
 /** What an api unit may not import from the host. */
 const FORBIDDEN_HOST_FILE = new Set(["schema", "entities", "repository-ports", "read-scopes"]);
 
-/** Ceilings of today's violations; they only fall.  Each of `aggregate`,
- *  `repository` and `host-schema` rose by one for the `webhook-binding` corpus
- *  fixture's derived `Delivery` routes (a reviewed raise; they fall with the
- *  rest when derived routes stop running against the aggregate class).  The
- *  `document-update-stamp` fixture's derived `Page` routes raised `aggregate` and `repository`
- *  by one more (a reviewed raise, same cause). */
+/** Today's violations are listed one per line in `ALLOWLIST_FILE`
+ *  (`<fixture> <file> <kind> <imported module>`, sorted).  A new violation must
+ *  be listed, a listed one that no longer occurs fails until its line is
+ *  deleted, so each PR touches only its own lines.  `LOOM_UPDATE_ALLOWLIST=1`
+ *  rewrites the file from the measured set.  The list shares one deferral that
+ *  expires. */
 const PINS = {
   deferred:
     "derived routes still run their bodies inline against the aggregate class and its repository",
   reviewUntil: "2027-04-30",
   blockedBy: "#5377",
-  max: { aggregate: 483, repository: 591, "host-schema": 109, "handler-impl": 5 } as Readonly<
-    Record<string, number>
-  >,
 };
+const ALLOWLIST_FILE = path.resolve(__dirname, "node-api-unit-import-census.allowlist.txt");
 
 interface Scan {
-  readonly counts: Record<string, number>;
+  readonly violations: string[];
   readonly apiFiles: number;
   readonly fixtures: number;
 }
 
 async function scanCorpus(): Promise<Scan> {
-  const counts: Record<string, number> = {};
+  const violations: string[] = [];
   let apiFiles = 0;
   let fixtures = 0;
   for (const f of readdirSync(CORPUS)
@@ -98,29 +96,38 @@ async function scanCorpus(): Promise<Scan> {
         } else if (unit === "host" && FORBIDDEN_HOST_FILE.has(file)) {
           kind = `host-${file}`;
         }
-        if (kind) counts[kind] = (counts[kind] ?? 0) + 1;
+        if (kind) violations.push(`${f} ${p} ${kind} ${im[1]}`);
       }
     }
   }
-  return { counts, apiFiles, fixtures };
+  return { violations: violations.sort(), apiFiles, fixtures };
 }
 
 describe("node api-unit import census", () => {
-  it("api units reach contexts only through entry points (ceilings only fall)", async () => {
-    const { counts, apiFiles, fixtures } = await scanCorpus();
+  it("api units reach contexts only through entry points (the allowlist only shrinks)", async () => {
+    const { violations, apiFiles, fixtures } = await scanCorpus();
     expectReach("corpus fixtures with an api unit", fixtures, 100);
     expectReach("api-unit files", apiFiles, 200);
     const days = (Date.parse(PINS.reviewUntil) - Date.now()) / 86_400_000;
-    expect(days, "the api-unit import pins' deferral expired").toBeGreaterThan(0);
+    expect(days, "the api-unit import allowlist's deferral expired").toBeGreaterThan(0);
     expect(days, "the deferral is parked absurdly far out").toBeLessThan(180);
-    for (const [kind, n] of Object.entries(counts)) {
-      expect(
-        n,
-        `api units import ${n} '${kind}' modules, ceiling ${PINS.max[kind] ?? 0}`,
-      ).toBeLessThanOrEqual(PINS.max[kind] ?? 0);
+    if (process.env.LOOM_UPDATE_ALLOWLIST === "1") {
+      writeFileSync(ALLOWLIST_FILE, `${violations.join("\n")}\n`);
     }
-    for (const [kind, max] of Object.entries(PINS.max)) {
-      expect(counts[kind] ?? 0, `pin '${kind}' is above the measured count — lower it`).toBe(max);
-    }
+    const listed = readFileSync(ALLOWLIST_FILE, "utf8").split("\n").filter(Boolean);
+    const count = (xs: string[]) => {
+      const m = new Map<string, number>();
+      for (const x of xs) m.set(x, (m.get(x) ?? 0) + 1);
+      return m;
+    };
+    const have = count(violations);
+    const want = count(listed);
+    const unlisted = [...have].filter(([k, n]) => n > (want.get(k) ?? 0)).map(([k]) => k);
+    const stale = [...want].filter(([k, n]) => n > (have.get(k) ?? 0)).map(([k]) => k);
+    expect(
+      unlisted,
+      "api-unit imports of context internals not in the allowlist — route them through an entry point, or list them",
+    ).toEqual([]);
+    expect(stale, "allowlist lines that no longer occur — delete them").toEqual([]);
   }, 900_000);
 });

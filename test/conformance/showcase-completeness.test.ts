@@ -212,6 +212,10 @@ const ALLOWLIST = new Set<string>([
   // above.  Covered by test/fixtures/corpus/channels-broker*.ddd and
   // examples/timers.ddd.
   "ChannelSource",
+  // An `observe` member is refused on the frozen targets
+  // (`loom.target-frozen-unsupported`), and showcase.ddd must generate on all
+  // five; covered on node by test/fixtures/corpus/observe-write.ddd.
+  "ObserveDecl",
 ]);
 
 async function buildShowcase(): Promise<LangiumDocument<Model>> {

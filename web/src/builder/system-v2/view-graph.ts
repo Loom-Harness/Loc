@@ -380,11 +380,11 @@ const filterItem = (m: FilterDecl, index: number): RawItem => ({
   name: exprPreview(m.expr),
 });
 
-/** `stamp onCreate { … }` — labelled by the lifecycle event it stamps on. */
+/** `stamp onCreate, … { … }` — labelled by the lifecycle events it stamps on. */
 const stampItem = (m: StampDecl, index: number): RawItem => ({
   id: `stamp:${index}`,
   kind: "stamp",
-  name: m.event,
+  name: m.events.join(", "),
   summary: [plural(m.assignments.length, "assignment")],
 });
 

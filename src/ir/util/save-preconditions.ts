@@ -13,7 +13,7 @@
 // write is guarded; `ir/plan/save-preconditions.ts` is the module targets
 // import them from.
 
-import type { AggregateIR, FieldIR, SavePreconditionIR } from "../types/loom-ir.js";
+import type { AggregateIR, ExprIR, FieldIR, SavePreconditionIR } from "../types/loom-ir.js";
 import { walkExprDeep } from "./walk.js";
 
 /** The write a save-time precondition guards. */
@@ -60,4 +60,39 @@ export function savePreconditionTokenField(
   agg: Pick<AggregateIR, "savePreconditions" | "fields">,
 ): FieldIR | undefined {
   return savePreconditionTokenFields(agg)[0];
+}
+
+/** True when `e` is the literal `false`, however parenthesised. */
+function isLiteralFalse(e: ExprIR): boolean {
+  let cur = e;
+  while (cur.kind === "paren") cur = cur.inner;
+  return cur.kind === "literal" && cur.lit === "bool" && cur.value === "false";
+}
+
+/** The save-time precondition on `write` whose predicate is the constant
+ *  `false` — the write is refused for every row — or undefined. */
+function alwaysRefusing(
+  agg: Pick<AggregateIR, "savePreconditions">,
+  write: SaveWrite,
+): SavePreconditionIR | undefined {
+  return savePreconditionsOf(agg, write).find((p) => isLiteralFalse(p.predicate));
+}
+
+/** True when a save-time precondition on `write` is the constant `false`, so
+ *  no write of that kind can succeed.  Read from the predicate alone: any
+ *  capability or hand-written precondition spelling `false` answers the same. */
+export function refusesAlways(
+  agg: Pick<AggregateIR, "savePreconditions">,
+  write: SaveWrite,
+): boolean {
+  return alwaysRefusing(agg, write) !== undefined;
+}
+
+/** The error name the always-false precondition on `write` answers, or
+ *  undefined when none refuses that write always. */
+export function alwaysRefusedError(
+  agg: Pick<AggregateIR, "savePreconditions">,
+  write: SaveWrite,
+): string | undefined {
+  return alwaysRefusing(agg, write)?.error;
 }

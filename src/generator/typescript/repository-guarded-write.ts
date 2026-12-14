@@ -76,9 +76,18 @@ export function savePreconditionGuardedWrite(
  *  WHERE carries the predicate, raising the declared error when no row matched. */
 export function savePreconditionDeleteMethod(
   agg: AggregateIR,
-  opts: { idType: string; tableName: string; kindPred?: string | null; shape?: GuardedShape },
+  opts: {
+    idType: string;
+    tableName: string;
+    kindPred?: string | null;
+    shape?: GuardedShape;
+    /** The `observe onDelete` step: the delete then runs in a transaction,
+     *  `observe.before` ahead of it, `observe.inTx` after the guarded write
+     *  and `observe.after` once it commits. */
+    observe?: DeleteObserve;
+  },
 ): string[] {
-  const { tableName, shape = "columns" } = opts;
+  const { tableName, shape = "columns", observe } = opts;
   const t = `schema.${tableName}`;
   const reads = deleteReadsWriter(agg);
   const host = hostFor(shape, "writer");
@@ -99,18 +108,41 @@ export function savePreconditionDeleteMethod(
           ...expectedLocalLine(agg, "writer", "    "),
         ]
       : []),
-    `    const deleted = await this.db.delete(${t}).where(and(${conjuncts.join(", ")})).returning({ id: ${t}.id });`,
-    `    if (deleted.length === 0) {`,
-    ...failureLines(
-      agg,
-      "delete",
-      "id as string",
-      "      ",
-      host,
-      (g) =>
-        `(await this.db.select({ id: ${t}.id }).from(${t}).where(and(eq(${t}.id, id), ${drizzlePrecondition(g)})).limit(1)).length > 0`,
-    ),
-    `    }`,
+    ...(observe?.before ?? []),
+    ...wrapInTransaction(observe, [
+      `    const deleted = await ${observe ? "tx" : "this.db"}.delete(${t}).where(and(${conjuncts.join(", ")})).returning({ id: ${t}.id });`,
+      `    if (deleted.length === 0) {`,
+      ...failureLines(
+        agg,
+        "delete",
+        "id as string",
+        "      ",
+        host,
+        (g) =>
+          `(await this.db.select({ id: ${t}.id }).from(${t}).where(and(eq(${t}.id, id), ${drizzlePrecondition(g)})).limit(1)).length > 0`,
+      ),
+      `    }`,
+    ]),
     `  }`,
+  ];
+}
+
+/** The `observe onDelete` step of a repository `delete` (`repository-builder.ts`). */
+export interface DeleteObserve {
+  before: string[];
+  inTx: string[];
+  after: string[];
+}
+
+/** `body` (4-space indent) run in a transaction followed by the observer step,
+ *  or unchanged when there is none. */
+export function wrapInTransaction(observe: DeleteObserve | undefined, body: string[]): string[] {
+  if (!observe) return body;
+  return [
+    `    await this.db.transaction(async (tx) => {`,
+    ...body.map((l) => `  ${l}`),
+    ...observe.inTx,
+    `    });`,
+    ...observe.after,
   ];
 }

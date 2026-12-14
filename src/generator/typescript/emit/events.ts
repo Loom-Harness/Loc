@@ -58,8 +58,12 @@ export function domainEventUnion(events: readonly { name: string }[]): string {
  *  event-origin frame of its own (a tenant-scoped stream's, or a tenantOwned
  *  row's), which has closed by the time a deferred buffer flushes — so each
  *  buffered event keeps its raising async context and is dispatched back
- *  inside it. */
-export function renderEventDispatch(keepFrame: boolean): string {
+ *  inside it.  `ormTransactionContext`: the persistence adapter keeps its open
+ *  transaction in an async context of its own (MikroORM's
+ *  `TransactionContext`), which the captured frame would restore with an
+ *  already-committed transaction — so the flush dispatches outside it, and an
+ *  in-process reactor opens its own transaction. */
+export function renderEventDispatch(keepFrame: boolean, ormTransactionContext = false): string {
   return (
     lines(
       "",
@@ -134,7 +138,9 @@ export function renderEventDispatch(keepFrame: boolean): string {
       "    recordDurable: inner.recordDurable?.bind(inner),",
       "    async flush(): Promise<void> {",
       keepFrame
-        ? "      for (const { event, frame } of buffered.splice(0)) await frame(() => inner.dispatch(event));"
+        ? ormTransactionContext
+          ? `      for (const { event, frame } of buffered.splice(0)) await frame(() => (${T.MikroTransactionContext} as unknown as { storage: { run<R>(store: undefined, fn: () => R): R } }).storage.run(undefined, () => inner.dispatch(event)));`
+          : "      for (const { event, frame } of buffered.splice(0)) await frame(() => inner.dispatch(event));"
         : "      for (const event of buffered.splice(0)) await inner.dispatch(event);",
       "    },",
       "  };",

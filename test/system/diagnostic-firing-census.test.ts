@@ -763,6 +763,14 @@ system S {
   // A second api the base's only backend never lists in `serves:` (#29).
   "loom.api-unserved": topology("api OrphanApi from D"),
 
+  // A Loom-authored write (an operation that changes the row, a destroy, a
+  // `<Repo>.remove`) of an aggregate whose save precondition refuses it always.
+  "loom.append-only-write": repoOnly(`    aggregate Ledger with appendOnly {
+      note: string
+      create(note: string) { }
+      operation amend() { note := "x" }
+    }
+    repository Ledgers for Ledger`),
   // An applier body is a pure fold; a CALL statement in one is the impurity.
   // (Raises several event-sourcing codes together — the assertion is
   // containment, so a fixture may legitimately trip more than its own.)
@@ -3052,6 +3060,18 @@ system S {
       derived floor: money = money("USD 2.50")
     }
     repository Invoices for Invoice`),
+  // A sort on a Money amount that no earlier `.currency` term splits.
+  "loom.money-sort-mixed-currency": `
+system MoneySort {
+  subdomain B {
+    context Billing {
+      aggregate Invoice with crudish { total: Money }
+      repository Invoices for Invoice
+      criterion Any() of Invoice = true
+      retrieval Biggest() of Invoice { where: Any()  sort: [total desc] }
+    }
+  }
+}`,
   // Two complete `system { }` blocks and NO top-level members — the shape that
   // slipped past the fold-triggered composition check, because with nothing to
   // fold it returned before ever counting systems (F36).  The smallest system
@@ -3100,6 +3120,47 @@ system Beta {
       operation measure() { size := this.path.length }
     }
     repository Things for Thing`),
+  // An `observe` member: its body changes nothing, reads no repository and
+  // sends nothing, and an observer on a created row reads no `persisted`.
+  "loom.observe-body-effect": repoOnly(`    event Bumped { by: int }
+    aggregate Order with crudish {
+      qty: int
+      observe onUpdate when exists Order as o where o.qty == qty { emit Bumped { by: 1 } }
+    }
+    repository Orders for Order`),
+  "loom.observe-body-statement": repoOnly(`    aggregate Order with crudish {
+      qty: int
+      observe onUpdate { qty := 1 }
+    }
+    repository Orders for Order`),
+  "loom.observe-event-log": repoOnly(`    event Opened { account: Account id, owner: string }
+    aggregate Account persistedAs: eventLog {
+      owner: string
+      observe onUpdate { emit Opened { account: id, owner: owner } }
+      create open(owner: string) { emit Opened { account: id, owner: owner } }
+      apply(e: Opened) { owner := e.owner }
+    }
+    repository Accounts for Account`),
+  "loom.observe-persisted-on-create": repoOnly(`    event Bumped { by: int }
+    aggregate Order with crudish {
+      qty: int
+      observe onCreate { emit Bumped { by: persisted.qty } }
+    }
+    repository Orders for Order`),
+  "loom.observe-persistence-unsupported": `
+system P {
+  subdomain D { context Orders {
+    event Bumped { by: int }
+    aggregate Order with crudish {
+      qty: int
+      observe onUpdate { emit Bumped { by: qty } }
+    }
+    repository Orders for Order
+  } }
+  storage pg { type: postgres }
+  resource st { for: Orders, kind: state, use: pg }
+  deployable d { platform: node { persistence: mikroorm } contexts: [Orders] dataSources: [st] port: 3000 }
+}`,
   // `OperationForm { of:, op: }` names no record, so every frontend targets the
   // page's route `:id` — on a route that declares none it submits an empty id.
   "loom.op-form-needs-route-id": `
@@ -4504,6 +4565,33 @@ system S {
   deployable api { platform: node contexts: [C] dataSources: [st] serves: Api port: 3000 }
   deployable web { platform: web design: mantine targets: api ui: WebApp { C: api } port: 3001 }
 }`,
+  // A snapshot of an aggregate with no declared response record has no members.
+  "loom.snapshot-no-response": `
+system S {
+  subdomain Care {
+    context Clinic {
+      aggregate Patient  {
+        name: string
+        create(name: string) { name := name }
+        operation touch() { let d = changes(snapshot(this), snapshot(this)) }
+      }
+    }
+  }
+}`,
+  // `snapshot` takes an aggregate row.
+  "loom.snapshot-operand": `
+system S {
+  subdomain Care {
+    context Clinic {
+      aggregate Patient with scaffoldHandlers {
+        name: string
+        create(name: string) { name := name }
+        operation touch() { let s = snapshot(name) }
+      }
+    }
+  }
+}`,
+
   // A document-shaped aggregate on an ELIXIR deployable whose stamp value calls
   // the aggregate's own function: the document write seam has no record to
   // evaluate it against.

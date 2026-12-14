@@ -28,11 +28,17 @@
     "noEmit": true,
     "rootDir": ".",
     "types": ["node"],
-    "outDir": "out-tsc-test"
+    "outDir": "out-tsc-test",
+    "baseUrl": ".",
+    "paths": {
+      "~/platform/obs/service": ["test/kit/stubs/service.ts"],
+      "~/*": ["kit/node/*"]
+    }
   },
-  "include": ["test/**/*.ts", "src/**/*.ts"],
+  "include": ["test/**/*.ts", "src/**/*.ts", "kit/**/*.ts"],
   "exclude": [
     "node_modules",
+    "kit/react",
     "out",
     "test/fixtures",
     "test/__snapshots__",

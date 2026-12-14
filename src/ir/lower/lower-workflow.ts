@@ -1,6 +1,6 @@
 import { type AstNode, AstUtils } from "langium";
 import { contextMembers } from "../../language/builtin-libraries.js";
-import { factoryRecordFields } from "../../language/factory-call.js";
+import { factoryRecordFields, isFactoryMember } from "../../language/factory-call.js";
 import type {
   Aggregate,
   BoundedContext,
@@ -31,6 +31,7 @@ import {
   isIfLetStmt,
   isIfStmt,
   isLetStmt,
+  isMatchExpr,
   isMatchStmt,
   isMemberSuffix,
   isNameRef,
@@ -375,8 +376,10 @@ export function lowerCommandHandler(
     declared,
     true,
   );
+  const origin = originFor(h);
   return {
     name: h.name,
+    ...(origin?.kind === "macro" ? { origin } : {}),
     params,
     ...(declared ? { returnType: declared } : {}),
     statements,
@@ -531,8 +534,15 @@ function lowerEntryBody(
         returnTags = v.tags;
       } else {
         returnValue = value;
-        const tag = tagOf(s.value, inner);
-        if (tag) returnTags = [tag];
+        const arms =
+          variants && value.kind === "match"
+            ? predicateArmTags(s.value, value, inner, tagOf)
+            : undefined;
+        if (arms) returnTags = arms;
+        else {
+          const tag = tagOf(s.value, inner);
+          if (tag) returnTags = [tag];
+        }
       }
       continue;
     }
@@ -568,6 +578,23 @@ function lowerEntryBody(
     ...(returnValue ? { returnValue } : {}),
     ...(returnTags && variants ? { returnTags } : {}),
   };
+}
+
+/** The variant each arm of a returned predicate `match { cond => v, …, else => w }`
+ *  produces — index-aligned with its arms, then its `else` — so each arm answers
+ *  its own tag.  Undefined unless the match has an `else` and every arm resolves
+ *  to a declared variant; the whole value then keeps one tag. */
+function predicateArmTags(
+  ast: Expression,
+  value: Extract<ExprIR, { kind: "match" }>,
+  env: Env,
+  tagOf: (value: Expression, at: Env) => string | undefined,
+): string[] | undefined {
+  if (!isMatchExpr(ast) || value.subject || value.arms.length === 0 || !ast.elseExpr) {
+    return undefined;
+  }
+  const tags = [...ast.arms.map((a) => a.value), ast.elseExpr].map((v) => tagOf(v, env));
+  return tags.every((t): t is string => t !== undefined) ? tags : undefined;
 }
 
 /** The declared variant a value of type `t` produces: the variant with the
@@ -1942,17 +1969,16 @@ function matchFactoryCall(
   if (expr.suffixes.length !== 1) return undefined;
   const s = expr.suffixes[0]!;
   if (!isMemberSuffix(s) || !s.call) return undefined;
-  if (s.member !== "create") return undefined;
   const recv = expr.head;
   if (!isNameRef(recv)) return undefined;
   const agg = aggsByName.get(recv.name);
-  if (!agg) return undefined;
+  if (!agg || !isFactoryMember(agg, s.member)) return undefined;
   // The positional and named shapes both mean one record keyed by field name
   // (`language/factory-call.ts`).  The retired record form and an argument
   // list that maps onto no record are refused at phase ④
   // (`loom.create-record-form` / `loom.create-args`); they fall through to
   // the generic `let` here.
-  const fields = factoryRecordFields(agg, s.args);
+  const fields = factoryRecordFields(agg, s.args, s.member);
   return fields ? { aggName: recv.name, fields } : undefined;
 }
 

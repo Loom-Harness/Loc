@@ -168,6 +168,7 @@ import {
 import { durableEventTypes } from "../../../ir/util/channels.js";
 import { commandBodyOptional } from "../../../ir/util/command-body.js";
 import {
+  answersPerArm,
   type EntryResult,
   type EntryResultLeaf,
   entryErrorTags,
@@ -2048,6 +2049,15 @@ export function entryResultLines(
   const assign = (leaf: EntryResultLeaf, pad: string) =>
     `${pad}${target} = ${taggedEntryValue(leaf, render(leaf.value), repoVarByAgg, selfRow)};`;
   const m = er.match;
+  if (answersPerArm(er)) {
+    // A predicate `match`: the first true condition answers its own variant.
+    return er.leaves.flatMap((leaf, i) => {
+      const head = leaf.cond
+        ? `${ind}${i === 0 ? "" : "} else "}if (${render(leaf.cond)}) {`
+        : `${ind}} else {`;
+      return [head, assign(leaf, `${ind}  `), ...(i === er.leaves.length - 1 ? [`${ind}}`] : [])];
+    });
+  }
   if (!m?.subject) return er.leaves.map((l) => assign(l, ind));
   const subject = render(m.subject);
   const out: string[] = [];
@@ -3510,6 +3520,12 @@ function emitHandlerFn(
   out.push(...renderProvFlush(provSaves, bi, "db", usingMikro, historyContextOf));
   if (wrapsFrame) out.push(`  });`);
   if (persisted) out.push(`  await save${DOMAIN_NAMES.ts.type(wf.name)}(db, state);`);
+  // A reactor runs inside its consumer-claim transaction: a durable emit's
+  // outbox row commits with the reactor's writes, the rest dispatch after.
+  if (hasEmit)
+    out.push(
+      `  workflowEvents.splice(0, workflowEvents.length, ...((await events.recordDurable?.(workflowEvents, db)) ?? workflowEvents));`,
+    );
   if (hasEmit) out.push(`  for (const ev of workflowEvents) await events.dispatch(ev);`);
   if (stepsOfBody?.hasUndo) {
     out.push(
@@ -3607,6 +3623,10 @@ function emitReactionRunFn(
     for (const save of rowSaves)
       out.push(
         `${ind}await ${DOMAIN_NAMES.ts.stem(save.repoName)}.save(${DOMAIN_NAMES.ts.binding(save.name)});`,
+      );
+    if (hasEmit)
+      out.push(
+        `${ind}workflowEvents.splice(0, workflowEvents.length, ...((await __deferred.recordDurable?.(workflowEvents, __db)) ?? workflowEvents));`,
       );
     if (hasEmit) out.push(`${ind}for (const ev of workflowEvents) await __deferred.dispatch(ev);`);
     return out;
@@ -3912,6 +3932,9 @@ function emitEventSourcedHandlerFn(
   // gap-free; every emitted event (own + choreography) is then re-published.
   out.push(
     `  await ${helpers.append}(db, __key as string, workflowEvents.filter((e) => ${helpers.foldedSet}.has(e.type)));`,
+  );
+  out.push(
+    `  workflowEvents.splice(0, workflowEvents.length, ...((await events.recordDurable?.(workflowEvents, db)) ?? workflowEvents));`,
   );
   out.push(`  for (const ev of workflowEvents) await events.dispatch(ev);`);
   if (stepsOfBody?.hasUndo) {

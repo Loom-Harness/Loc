@@ -52,12 +52,13 @@ import { QUEUE_STATS_TYPE } from "../../util/queue-stats.js";
 import { isRepoVerbAt, repositoryVerb } from "../../util/repository-contract.js";
 import { findVerb } from "../../util/resource-verbs.js";
 import { PERSISTED_NAME } from "../../util/save-precondition.js";
+import { CHANGES_FN, SNAPSHOT_FN, snapshotTypeName } from "../../util/snapshot-names.js";
 import { durationUnitOf } from "../../util/temporal.js";
 import { isValueObjectEqualsIntrinsic } from "../../util/value-object-intrinsics.js";
 import { walkerPrimitiveArgValues } from "../../util/walker-primitive-arg-values.js";
 import { isWalkerPrimitive } from "../../util/walker-primitive-names.js";
 import { eventStreamUnionAggregate } from "../event-stream-ast.js";
-import { factoryArgs } from "../factory-call.js";
+import { declaredCreateParams, factoryArgs, namedEventLogCreate } from "../factory-call.js";
 import type {
   Aggregate,
   Api,
@@ -139,6 +140,7 @@ import {
   isNowExpr,
   isNullLit,
   isObjectLit,
+  isObserveDecl,
   isOnDecl,
   isOperation,
   isPage,
@@ -180,13 +182,31 @@ import {
   isWorkflowCreateDecl,
   type PayloadDecl,
 } from "../generated/ast.js";
+import { resolvePageLink } from "../page-link.js";
 import { stdFunction } from "../stdlib.js";
 import type { DeclIndex } from "./decl-index.js";
-import { AUDIT_ENTRY, CALL_OPTIONS, LIST_QUERY, provenanceLineage } from "./e2e-wire.js";
+import {
+  AUDIT_ENTRY,
+  AUDIT_FIELD_CHANGE,
+  CALL_OPTIONS,
+  LIST_QUERY,
+  provenanceLineage,
+} from "./e2e-wire.js";
 import { primitiveFieldType } from "./primitive-fields.js";
 import { astProjectionReadShape, astProjectionWireShape } from "./projection-shape.js";
 import { qualifiedOutOfScopePolicyCall } from "./qualified-policy.js";
 import { isPrim, PAGED_META, type RecordShape, Ty, wireOf } from "./ty.js";
+
+/** True when `lit` is the value of a `banner:` entry of a `Frame { … }`. */
+function isFrameBanner(lit: AstNode): boolean {
+  const entry = lit.$container;
+  return (
+    entry?.$type === "BuilderEntry" &&
+    (entry as { name?: string }).name === "banner" &&
+    entry.$container?.$type === "BuilderCall" &&
+    (entry.$container as { type?: string }).type === "Frame"
+  );
+}
 
 // ---------------------------------------------------------------------------
 // Scope model (design §D4): one persistent chain, built by the walk.
@@ -337,7 +357,8 @@ export class Elaborator {
     if (
       (node.$type === "FilterDecl" ||
         node.$type === "StampDecl" ||
-        node.$type === "SavePrecondition") &&
+        node.$type === "SavePrecondition" ||
+        node.$type === "ObserveDecl") &&
       isBoundedContext(node.$container) &&
       !scope.frame.owner
     ) {
@@ -554,7 +575,8 @@ export class Elaborator {
     // A save-time precondition (`precondition onUpdate persisted.v == v`):
     // `persisted` is the host aggregate's row as stored.  A context-level one
     // has no owner on its first visit; each per-host re-visit binds it.
-    if (isSavePrecondition(node)) {
+    // An `observe` body reads the row before the write as `persisted` too.
+    if (isSavePrecondition(node) || isObserveDecl(node)) {
       const owner = scope.frame.owner;
       if (!owner || !isAggregate(owner)) return scope;
       const s = scope.child();
@@ -842,7 +864,10 @@ export class Elaborator {
       return Ty.array(acc ?? Ty.never);
     }
     if (isObjectLit(e)) {
-      for (const f of e.fields) this.synth(f.value, scope);
+      const fields: Record<string, Ty> = {};
+      for (const f of e.fields) fields[f.name] = this.synth(f.value, scope);
+      // A frame's `banner: { start: …, end: … }` is a fixed record of slots.
+      if (isFrameBanner(e)) return Ty.record({ of: "fields", name: "banner", fields });
       return Ty.unknown("no-rule");
     }
     if (isBuilderCall(e)) return this.synthBuilder(e, scope);
@@ -919,6 +944,8 @@ export class Elaborator {
     // A requirement property value (`type: UserStory`, `tags: [auth]`) names
     // a requirement type, status or tag, never a value of the model.
     if (AstUtils.getContainerOfType(node, isRequirementProp)) return Ty.unknown("not-a-value");
+    // `frame: none` — the one place `none` names the absence of a frame.
+    if (name === "none" && node.$container?.$type === "FrameClause") return Ty.none;
     return Ty.unknown("unresolved-name");
   }
 
@@ -1616,6 +1643,16 @@ export class Elaborator {
   // ---- postfix chains ---------------------------------------------------------
 
   private synthChain(e: PostfixChain, scope: Scope): Ty {
+    // A typed page link (`Home()`, `Reports.Revenue(id: x)`): its arguments are
+    // typed in place and the link itself is the page's route, a string.
+    if (scope.frame.ui && resolvePageLink(e)) {
+      const call = e.suffixes[e.suffixes.length - 1];
+      const args = call && (isCallSuffix(call) || isMemberSuffix(call)) ? call.args : [];
+      for (const a of args) this.synth(a.value, scope);
+      // The head names a page (or area), not a value.
+      if (isNameRef(e.head)) this.types.set(e.head, Ty.unknown("not-a-value"));
+      return Ty.prim("string");
+    }
     const first = e.suffixes[0];
     const headName = isNameRef(e.head) ? e.head.name : undefined;
     let cur: Ty | undefined;
@@ -1814,8 +1851,13 @@ export class Elaborator {
         return { t: { kind: "valueobject", ref: vo, name: vo.name }, consumed: 1 };
       }
     }
-    if (ms.call && ms.member === "create") {
-      const vo = this.index.find("valueobject", name, node);
+    const namedFactory = (() => {
+      const a =
+        ms.call && ms.member !== "create" ? this.index.find("aggregate", name, node) : undefined;
+      return !!a && namedEventLogCreate(a, ms.member) !== undefined;
+    })();
+    if (ms.call && (ms.member === "create" || namedFactory)) {
+      const vo = ms.member === "create" ? this.index.find("valueobject", name, node) : undefined;
       if (vo) {
         // `Vo.create({ … })` builds the value object from a record of its
         // fields; `Vo.create(f: …)` names them one by one.
@@ -1833,8 +1875,11 @@ export class Elaborator {
       if (agg) {
         // Each argument fills the factory input it names (or sits at): a
         // declared create's param, else the aggregate's field.
-        const params = agg.members.find((m): m is Create => isCreate(m) && !m.name)?.params ?? [];
-        const mapped = factoryArgs(agg, ms.args);
+        const params =
+          ms.member === "create"
+            ? (agg.members.find((m): m is Create => isCreate(m) && !m.name)?.params ?? [])
+            : (declaredCreateParams(agg, ms.member) ?? []);
+        const mapped = factoryArgs(agg, ms.args, ms.member);
         for (const f of mapped.kind === "fields" ? mapped.fields : []) {
           const p = params.find((x) => x.name === f.name);
           const want = p ? this.resolveType(p.type, scope) : this.ownerMember(agg, f.name, scope);
@@ -2012,6 +2057,24 @@ export class Elaborator {
       : undefined;
     if (uiFn) return this.resolveType(uiFn.returnType, scope);
     if (durationUnitOf(name)) return Ty.prim("duration");
+    // `snapshot(row)` — the snapshot record of an aggregate row (opaque: its
+    // members are the wire's, carried by the IR plan, not the typing pass);
+    // `changes(a, b)` — the list of field changes between two snapshots.
+    if (name === SNAPSHOT_FN && args[0]) {
+      const row = this.synth(args[0].value, scope);
+      if (row.kind === "record" && row.shape.of === "aggregate") {
+        return Ty.record({
+          of: "fields",
+          name: snapshotTypeName(row.shape.ref.name),
+          fields: {},
+        });
+      }
+      return Ty.unknown("unresolved-name");
+    }
+    if (name === CHANGES_FN && args.length === 2) {
+      for (const a of args) this.synth(a.value, scope);
+      return Ty.array(AUDIT_FIELD_CHANGE);
+    }
     // A walker primitive / user component invoked in call form builds a ui element.
     if (scope.frame.ui && (isWalkerPrimitive(name) || this.componentNamed(name, node)))
       return { kind: "slot" };

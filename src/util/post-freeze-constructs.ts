@@ -47,6 +47,11 @@ export type PostFreezeConstruct =
    *  result: the wrapper rolls a declared error back and answers it at its
    *  status (the call step's `declaredErrors`, `src/ir/plan/handler-hatch.ts`). */
   | "result:declaredError@externHandler"
+  /** A command or query handler, or a workflow `create`, whose answered
+   *  `return match { cond => value, …, else => value }` yields different
+   *  variants of a `T or E` result: each arm answers its own tag
+   *  (`EntryResultLeaf.cond`, `src/ir/util/entry-result.ts`). */
+  | "result:perArmMatch@entry"
   /** One deployable writing the audit (or provenance) history of contexts in
    *  more than one schema: each context keeps its own history table in its
    *  own schema (`src/ir/plan/history-tables.ts`), and a frozen backend maps
@@ -129,7 +134,14 @@ export type PostFreezeConstruct =
   /** A `route … send <Ctx>.<Record>` whose record a workflow `create`
    *  catches, at a path other than that workflow's own command route: the
    *  route starts the workflow (`routedStart`, `src/ir/plan/route-handler.ts`). */
-  | "route:workflowStart@api";
+  | "route:workflowStart@api"
+  /** `snapshot(x)` / `changes(a, b)` (`src/ir/plan/snapshot.ts`): an aggregate's
+   *  snapshot record and the field-level difference of two. */
+  | "expr:snapshot@body"
+  /** An `observe` member on an aggregate: its body runs after the write of
+   *  its join points, in the save's transaction (`observersOf`,
+   *  `src/ir/plan/observers.ts`). */
+  | "member:observe@aggregate";
 
 /** Every post-freeze construct, in a stable order. */
 export const POST_FREEZE_CONSTRUCTS: readonly PostFreezeConstruct[] = [
@@ -138,6 +150,7 @@ export const POST_FREEZE_CONSTRUCTS: readonly PostFreezeConstruct[] = [
   "aggregate:builtin@context",
   "gate:requires@extern",
   "result:declaredError@externHandler",
+  "result:perArmMatch@entry",
   "history:multiSchema@deployable",
   "read:afterDelete@workflow",
   "read:eventStream@queryHandler",
@@ -159,6 +172,8 @@ export const POST_FREEZE_CONSTRUCTS: readonly PostFreezeConstruct[] = [
   "type:bytes@record",
   "send:workflowStart@workflow",
   "route:workflowStart@api",
+  "expr:snapshot@body",
+  "member:observe@aggregate",
 ];
 
 /** Pack primitive-template ids a post-freeze primitive adds.  A frozen pack

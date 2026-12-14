@@ -30,6 +30,16 @@
         "issue": "#5697",
         "expect": "wire",
         "reason": "the Java localDisk objectStore put stores a string body raw"
+      },
+      "python": {
+        "issue": "#7328",
+        "expect": "wire",
+        "reason": "the Python localDisk objectStore writes the key `orders_ada`, the golden spells `orders%2Fada` (frozen-target debt of #7328)"
+      },
+      "elixir": {
+        "issue": "#7328",
+        "expect": "wire",
+        "reason": "the Elixir localDisk objectStore writes the key `orders_ada`, the golden spells `orders%2Fada` (frozen-target debt of #7328)"
       }
     }
   }

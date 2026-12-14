@@ -180,6 +180,13 @@ export {
   membershipRole,
   membershipRoleExemptRoutes,
 } from "./membership-role.js";
+export {
+  hasObservers,
+  observersAt,
+  observersOf,
+  observersReadPersisted,
+  observesAt,
+} from "./observers.js";
 export { lookupOp } from "./operation-lookup.js";
 export { type ProbeSubject, requirementsForProbe } from "./probe-requirements.js";
 export {
@@ -256,7 +263,9 @@ export {
   routeSuccess,
 } from "./route-success.js";
 export {
+  alwaysRefusedError,
   hasSavePreconditions,
+  refusesAlways,
   type SaveWrite,
   savePreconditionsOf,
   savePreconditionTokenField,
@@ -270,6 +279,13 @@ export {
   servicesCalled,
   withReadPortRepos,
 } from "./service-read-ports.js";
+export {
+  type SnapshotMember,
+  type SnapshotMemberForm,
+  snapshotMemberForm,
+  snapshotMembers,
+  snapshottedAggregates,
+} from "./snapshot.js";
 export {
   codePointSortFields,
   type SortKey,

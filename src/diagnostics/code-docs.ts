@@ -18,6 +18,7 @@
 // browser playground, so it must stay Node-free.
 // ---------------------------------------------------------------------------
 
+import { anchors as appendOnly } from "./code-docs/append-only.js";
 import { anchors as auth } from "./code-docs/auth.js";
 import { anchors as backends } from "./code-docs/backends.js";
 import { anchors as behavior } from "./code-docs/behavior.js";
@@ -28,9 +29,11 @@ import { anchors as frontends } from "./code-docs/frontends.js";
 import { anchors as migration } from "./code-docs/migration.js";
 import { anchors as model } from "./code-docs/model.js";
 import { anchors as names } from "./code-docs/names.js";
+import { anchors as observe } from "./code-docs/observe.js";
 import { anchors as page } from "./code-docs/page.js";
 import { anchors as persistence } from "./code-docs/persistence.js";
 import { anchors as projection } from "./code-docs/projection.js";
+import { anchors as snapshot } from "./code-docs/snapshot.js";
 import { anchors as system } from "./code-docs/system.js";
 import { anchors as tenancy } from "./code-docs/tenancy.js";
 import { anchors as testing } from "./code-docs/testing.js";
@@ -68,6 +71,8 @@ export const CODE_DOCS_FAMILIES = {
   names,
   workflow,
   transaction,
+  "append-only": appendOnly,
+  observe,
   timer,
   eventing,
   auth,
@@ -75,6 +80,7 @@ export const CODE_DOCS_FAMILIES = {
   persistence,
   projection,
   migration,
+  snapshot,
   system,
   backends,
   frontends,
@@ -104,6 +110,8 @@ export const CODE_DOCS_ANCHORS: Readonly<Record<string, string>> = {
   ...names,
   ...workflow,
   ...transaction,
+  ...observe,
+  ...appendOnly,
   ...timer,
   ...eventing,
   ...auth,
@@ -111,6 +119,7 @@ export const CODE_DOCS_ANCHORS: Readonly<Record<string, string>> = {
   ...persistence,
   ...projection,
   ...migration,
+  ...snapshot,
   ...system,
   ...backends,
   ...frontends,

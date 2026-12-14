@@ -26,9 +26,15 @@
 // capability origin, so they dedupe per assignment: an own assignment to a
 // field the inherited rules already stamp on the same event is dropped.
 // Save-time preconditions travel the same way (a concrete's UPDATE / DELETE is
-// its base's), deduped by capability origin like the filters.
+// its base's), deduped by capability origin like the filters; so do observers.
 
-import type { AggregateIR, ContextStampIR, ExprIR, SavePreconditionIR } from "../types/loom-ir.js";
+import type {
+  AggregateIR,
+  ContextStampIR,
+  ExprIR,
+  ObserverIR,
+  SavePreconditionIR,
+} from "../types/loom-ir.js";
 
 type FilterEntry = {
   predicate: ExprIR;
@@ -71,6 +77,17 @@ function mergeSavePreconditions(
   ];
 }
 
+function mergeObservers(
+  inherited: readonly ObserverIR[],
+  own: readonly ObserverIR[],
+): ObserverIR[] {
+  const caps = new Set(inherited.map((o) => o.capabilityOrigin).filter((o) => o != null));
+  return [
+    ...inherited,
+    ...own.filter((o) => o.capabilityOrigin == null || !caps.has(o.capabilityOrigin)),
+  ];
+}
+
 /** Copy every abstract ancestor's filters, stamps, save-time preconditions,
  *  capability tags and
  *  `crossTenant` stance onto each
@@ -96,11 +113,13 @@ export function inheritBaseCapabilities(aggs: readonly AggregateIR[]): Aggregate
     const baseCaps = base.capabilities ?? [];
     const baseStamps = base.contextStamps ?? [];
     const basePreconditions = base.savePreconditions ?? [];
+    const baseObservers = base.observers ?? [];
     if (
       inherited.length === 0 &&
       baseCaps.length === 0 &&
       baseStamps.length === 0 &&
       basePreconditions.length === 0 &&
+      baseObservers.length === 0 &&
       !base.crossTenant
     ) {
       merged.set(a.name, a);
@@ -118,6 +137,9 @@ export function inheritBaseCapabilities(aggs: readonly AggregateIR[]): Aggregate
       contextFilterOrigins: filters.map((f) => f.origin),
       contextStamps: stamps,
       savePreconditions: mergeSavePreconditions(basePreconditions, a.savePreconditions ?? []),
+      ...(baseObservers.length + (a.observers ?? []).length > 0
+        ? { observers: mergeObservers(baseObservers, a.observers ?? []) }
+        : {}),
       capabilities: caps,
       crossTenant: a.crossTenant || base.crossTenant,
     };

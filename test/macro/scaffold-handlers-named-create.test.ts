@@ -1,0 +1,35 @@
+// `scaffoldHandlers` over an event-sourced aggregate's NAMED create: the
+// minted create handler calls the create by its name (`Account.open(…)`), the
+// spelling that binds the create's parameters.  The behavioural witness is
+// corpus `eventlog-named-create-handler`.
+
+import { readFileSync } from "node:fs";
+import { AstUtils } from "langium";
+import { describe, expect, it } from "vitest";
+import { isCommandHandler } from "../../src/language/generated/ast.js";
+import { printStructural } from "../../src/language/print/index.js";
+import { lspCodes } from "../_helpers/diagnostics.js";
+import { parseString } from "../_helpers/parse.js";
+import { platformSource } from "../fixtures/corpus/backends.js";
+
+const SOURCE = readFileSync(
+  "test/fixtures/corpus/eventlog-named-create-handler.ddd",
+  "utf8",
+).replace("__PLATFORM__", platformSource("node"));
+
+describe("scaffoldHandlers over a named event-sourced create", () => {
+  it("calls the create by its name, passing its parameters", async () => {
+    const { model } = await parseString(SOURCE, { validate: false });
+    const h = [...AstUtils.streamAllContents(model)]
+      .filter(isCommandHandler)
+      .find((c) => c.name === "OpenAccount");
+    expect(h).toBeDefined();
+    const text = printStructural(h!).replace(/\s+/g, " ");
+    expect(text).toContain("let o = Account.open(owner: cmd.owner, opening: cmd.opening)");
+  });
+
+  it("validates clean", async () => {
+    const { diagnostics } = await parseString(SOURCE, { validate: true });
+    expect(lspCodes(diagnostics)).toEqual([]);
+  });
+});

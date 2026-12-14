@@ -135,6 +135,13 @@ export const ARG_ROWS: Readonly<Record<string, ArgRow>> = {
       "zzzNotAParam",
     ),
   },
+  appendOnly: {
+    resolves: "loom.macro-arg-unknown",
+    fixture: fx(
+      `system S { subdomain D { context C { aggregate T with appendOnly(zzzNotAParam: 1) { name: string } }  } }`,
+      "zzzNotAParam",
+    ),
+  },
   versioned: {
     resolves: "loom.macro-arg-unknown",
     fixture: fx(

@@ -101,6 +101,12 @@ const WAIVERS: Record<string, Waiver> = {
     reviewUntil: "2027-02-28",
     issue: "#5119",
   },
+  "capability appendOnly": {
+    deferred:
+      "refuses every Loom-authored update and delete (`loom.append-only-write`), so the crossings that compose an operation or a destroy cannot host it",
+    reviewUntil: "2027-03-31",
+    issue: "#7279",
+  },
   "capability accessRecord": {
     deferred:
       "needs a `tenancy by` system with a crossTenant registry rule in the composed source before it can be crossed",

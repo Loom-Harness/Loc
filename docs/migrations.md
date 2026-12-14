@@ -314,8 +314,8 @@ such flag.
   `tags: string[]`, `skills: Skill[]`, any primitive or enum array — needs no
   backfill, no default and no flag: its empty value is derivable from the type,
   and an empty collection is the only value every existing row can honestly
-  hold. It rides the same add-WITH-DEFAULT → DROP DEFAULT pair as a field
-  default (below): `migrations-builder.ts` decides the `'{}'` default once, the
+  hold. It rides the add-WITH-DEFAULT → DROP DEFAULT pair, the one add that does not
+  keep its default (a declared field default, below, does): `migrations-builder.ts` decides the `'{}'` default once, the
   shared Postgres renderer writes it, and Ecto passes it through `fragment("'{}'")`:
 
   ```sql

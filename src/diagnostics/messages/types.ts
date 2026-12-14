@@ -549,6 +549,9 @@ export const messages = {
   // — it is a THROW inside generated code, at whatever moment the literal is
   // first evaluated.  Checkable at the source, so it is checked at the source.
   // ----------------------------------------------------------------------
+  "loom.money-sort-mixed-currency": (p: { name: unknown; path: unknown; field: unknown }) =>
+    `retrieval '${p.name}': sort '${p.path}' orders '${p.field}' by amount alone, so rows in different ` +
+    `currencies interleave by number. Put '${p.field}.currency' before it to order within each currency.`,
   "loom.money-literal-malformed": (p: { text: unknown }) =>
     `money("${p.text}") is not a decimal amount. The string argument of a money ` +
     `literal is parsed by each backend's precise-decimal type verbatim, so this ` +

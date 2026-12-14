@@ -15,6 +15,13 @@ import type { BoundTarget } from "../_helpers/generated-bound-names.js";
 
 export const ADMITTED: Readonly<Record<BoundTarget, readonly string[]>> = {
   node: [
+    // The kit's request context, logger and tracing wiring (`kit/node/platform/obs`);
+    // those units bind no model name.
+    "Logger",
+    "RequestContext",
+    "RequestLogger",
+    "SERVICE_NAME",
+    "SpanKind",
     "ATTR_SERVICE_NAME",
     "AdapterNotImplementedError",
     "AggregateNotFoundError",
@@ -132,6 +139,7 @@ export const ADMITTED: Readonly<Record<BoundTarget, readonly string[]>> = {
     "Omit",
     "OpenAPIHono",
     "Option",
+    "OrmTransactionContext",
     "Page",
     "Parameters",
     "Partial",

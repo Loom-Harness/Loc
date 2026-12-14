@@ -157,12 +157,29 @@ function tsFiles(dir: string): string[] {
 /** The symbol plan's per-target ambient-name tables. */
 const AMBIENT_DATA = /\/_symbols\/ambient-[\w-]+\.ts$/;
 
+/** The node runtime kit's sources (`kit/node`): real TypeScript the node
+ *  backend copies verbatim.  Each import line is quoted, the way an emitter
+ *  writes it, so the same derivation reads it; the path stands in for the node
+ *  emitter tree. */
+function kitSources(): { file: string; text: string }[] {
+  const root = path.join(REPO_ROOT, "kit", "node");
+  return tsFiles(root).map((file) => ({
+    file: `${REPO_ROOT.split(path.sep).join("/")}/src/platform/hono/kit/${path
+      .relative(root, file)
+      .split(path.sep)
+      .join("/")}`,
+    text: fs.readFileSync(file, "utf8").replace(/^import /gm, '"import '),
+  }));
+}
+
 /** Every emitter source file, with its text. */
 function emitterSources(): { file: string; text: string }[] {
   return [
     ...tsFiles(path.join(REPO_ROOT, "src", "generator")),
     ...tsFiles(path.join(REPO_ROOT, "src", "platform")),
-  ].map((file) => ({ file: file.split(path.sep).join("/"), text: fs.readFileSync(file, "utf8") }));
+  ]
+    .map((file) => ({ file: file.split(path.sep).join("/"), text: fs.readFileSync(file, "utf8") }))
+    .concat(kitSources());
 }
 
 /** The TypeScript lib the generated node project compiles against (its

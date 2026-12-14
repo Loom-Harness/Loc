@@ -738,6 +738,13 @@ function verifyAggregate(agg: AggregateIR, index: ContextIndex, out: LoweringVio
       [p.predicate],
       out,
     );
+  for (const o of agg.observers ?? [])
+    verifyBody(
+      { ...base(`observe on${o.events.join(",")}`, [], o.origin), persisted: true },
+      o.body,
+      [o.guard],
+      out,
+    );
   for (const part of agg.parts) verifyPart(part, index, out);
 }
 
