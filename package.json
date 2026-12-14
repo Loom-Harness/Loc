@@ -194,6 +194,7 @@
     "happy-dom": "^20.10.6",
     "isomorphic-git": "^1.38.5",
     "langium-cli": "~4.3.0",
+    "loglevel": "1.9.2",
     "marked": "^18.0.5",
     "pino": "10.4.0",
     "playwright": "^1.61.1",

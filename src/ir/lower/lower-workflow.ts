@@ -1,6 +1,6 @@
 import { type AstNode, AstUtils } from "langium";
 import { contextMembers } from "../../language/builtin-libraries.js";
-import { factoryRecordFields } from "../../language/factory-call.js";
+import { factoryRecordFields, isFactoryMember } from "../../language/factory-call.js";
 import type {
   Aggregate,
   BoundedContext,
@@ -1969,17 +1969,16 @@ function matchFactoryCall(
   if (expr.suffixes.length !== 1) return undefined;
   const s = expr.suffixes[0]!;
   if (!isMemberSuffix(s) || !s.call) return undefined;
-  if (s.member !== "create") return undefined;
   const recv = expr.head;
   if (!isNameRef(recv)) return undefined;
   const agg = aggsByName.get(recv.name);
-  if (!agg) return undefined;
+  if (!agg || !isFactoryMember(agg, s.member)) return undefined;
   // The positional and named shapes both mean one record keyed by field name
   // (`language/factory-call.ts`).  The retired record form and an argument
   // list that maps onto no record are refused at phase ④
   // (`loom.create-record-form` / `loom.create-args`); they fall through to
   // the generic `let` here.
-  const fields = factoryRecordFields(agg, s.args);
+  const fields = factoryRecordFields(agg, s.args, s.member);
   return fields ? { aggName: recv.name, fields } : undefined;
 }
 

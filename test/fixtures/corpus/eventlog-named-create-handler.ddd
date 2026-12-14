@@ -1,0 +1,53 @@
+// A scaffolded create handler of an event-sourced aggregate's NAMED create
+// calls that create by its name:
+//
+//   commandHandler OpenAccount(cmd: OpenAccountCommand): Account id {
+//     let o = Account.open(owner: cmd.owner, opening: cmd.opening)
+//     return o.id
+//   }
+//
+// `Account.open(…)` binds the create's parameters (`owner`, `opening`), which
+// are not fields, and runs the one create action the derived `POST` runs.
+system EventLogNamedCreate {
+  subdomain Core {
+    context Accounts with scaffoldHandlers {
+      event Opened { account: Account id, owner: string, amount: int }
+      event Deposited { account: Account id, amount: int }
+      aggregate Account persistedAs: eventLog {
+        owner: string
+        balance: int
+        create open(owner: string, opening: int) {
+          precondition opening >= 0
+          emit Opened { account: id, owner: owner, amount: opening }
+        }
+        operation deposit(amount: int) {
+          emit Deposited { account: id, amount: amount }
+        }
+        apply(e: Opened) { owner := e.owner  balance := e.amount }
+        apply(e: Deposited) { balance := balance + e.amount }
+      }
+      repository Accounts for Account
+    }
+  }
+  api LedgerApi with scaffoldApi(of: Core)
+  storage pg { type: postgres }
+  resource accountsLog { for: Accounts, kind: eventLog, use: pg }
+  deployable d {
+    platform: __PLATFORM__
+    contexts: [Accounts]
+    dataSources: [accountsLog]
+    serves: LedgerApi
+    port: 4000
+  }
+
+  test e2e "a scaffolded handler of a named create runs that create" against d {
+    let a = api.accounts.openAccount({ owner: "alice", opening: 40 })
+    let read = api.accounts.getById(a)
+    expect(read.owner).toBe("alice")
+    expect(read.balance).toBe(40)
+    api.accounts.deposit(a, { amount: 2 })
+    expect(api.accounts.getById(a).balance).toBe(42)
+    expect(api.accounts.openAccount({ owner: "bob", opening: -1 })).toThrow(422)
+    expect(api.accounts.all().length).toBe(1)
+  }
+}

@@ -58,7 +58,7 @@ import { isValueObjectEqualsIntrinsic } from "../../util/value-object-intrinsics
 import { walkerPrimitiveArgValues } from "../../util/walker-primitive-arg-values.js";
 import { isWalkerPrimitive } from "../../util/walker-primitive-names.js";
 import { eventStreamUnionAggregate } from "../event-stream-ast.js";
-import { factoryArgs } from "../factory-call.js";
+import { declaredCreateParams, factoryArgs, namedEventLogCreate } from "../factory-call.js";
 import type {
   Aggregate,
   Api,
@@ -1851,8 +1851,13 @@ export class Elaborator {
         return { t: { kind: "valueobject", ref: vo, name: vo.name }, consumed: 1 };
       }
     }
-    if (ms.call && ms.member === "create") {
-      const vo = this.index.find("valueobject", name, node);
+    const namedFactory = (() => {
+      const a =
+        ms.call && ms.member !== "create" ? this.index.find("aggregate", name, node) : undefined;
+      return !!a && namedEventLogCreate(a, ms.member) !== undefined;
+    })();
+    if (ms.call && (ms.member === "create" || namedFactory)) {
+      const vo = ms.member === "create" ? this.index.find("valueobject", name, node) : undefined;
       if (vo) {
         // `Vo.create({ … })` builds the value object from a record of its
         // fields; `Vo.create(f: …)` names them one by one.
@@ -1870,8 +1875,11 @@ export class Elaborator {
       if (agg) {
         // Each argument fills the factory input it names (or sits at): a
         // declared create's param, else the aggregate's field.
-        const params = agg.members.find((m): m is Create => isCreate(m) && !m.name)?.params ?? [];
-        const mapped = factoryArgs(agg, ms.args);
+        const params =
+          ms.member === "create"
+            ? (agg.members.find((m): m is Create => isCreate(m) && !m.name)?.params ?? [])
+            : (declaredCreateParams(agg, ms.member) ?? []);
+        const mapped = factoryArgs(agg, ms.args, ms.member);
         for (const f of mapped.kind === "fields" ? mapped.fields : []) {
           const p = params.find((x) => x.name === f.name);
           const want = p ? this.resolveType(p.type, scope) : this.ownerMember(agg, f.name, scope);

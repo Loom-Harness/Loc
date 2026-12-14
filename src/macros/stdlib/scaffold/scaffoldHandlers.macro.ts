@@ -414,13 +414,17 @@ function buildHandler(t: HandlerTarget, errors: ReadonlySet<string>) {
       // inherited ones are passed through with its own.
       const fields = createRequestMembers(t.agg, t.create).filter((f) => f.type != null);
       const params = [recordParam(t)];
+      const factoryMember =
+        t.agg.persistedAs === "eventLog" && t.create.name ? t.create.name : "create";
       const body = [
         // `let o = <Agg>.create(<field>: cmd.<field>, …)` — a factory-let;
-        // each argument reads off the command record.  `computeSaves`
-        // persists the constructed `o` at exit.
+        // each argument reads off the command record.  An event-sourced
+        // aggregate's named create is called by its name
+        // (`<Agg>.open(…)`), the spelling that binds the create's params.
+        // `computeSaves` persists the constructed `o` at exit.
         letStmt(
           "o",
-          memberAccess(nameRef(t.agg.name), "create", {
+          memberAccess(nameRef(t.agg.name), factoryMember, {
             call: true,
             namedArgs: fields.map((f) => ({
               name: f.name,
