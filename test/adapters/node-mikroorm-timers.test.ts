@@ -73,7 +73,9 @@ describe("MikroORM timerSource scheduling", () => {
     expect(src).not.toContain('from "./schema"');
     // pg-boss is adapter-independent (it takes DATABASE_URL directly).
     expect(src).toContain('import { PgBoss } from "pg-boss";');
-    expect(src).toContain(": new PgBoss({ connectionString: process.env.DATABASE_URL });");
+    expect(src).toContain(
+      ": new PgBoss({ connectionString: process.env.MIGRATOR_DATABASE_URL ?? process.env.DATABASE_URL });",
+    );
   });
 
   it("runs the _timer_runs watermark through the mikro connection", async () => {
