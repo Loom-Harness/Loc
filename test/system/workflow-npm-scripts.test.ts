@@ -85,9 +85,14 @@ const STEP_BULLET =
 /** Values a `<key>:` takes across a workflow's matrix — the literal RHS only. */
 function matrixValues(lines: string[], key: string): string[] {
   const re = new RegExp(`^\\s*${key}:\\s*([^\\s#]+)\\s*$`);
+  // A `CELLS:` JSON matrix (scripts/ci-cells.mjs) spells a cell `{"key": "value", …}`.
+  const json = new RegExp(`"${key}":\\s*"([^"]*)"`, "g");
   return lines.flatMap((l) => {
     const m = re.exec(l);
-    return m ? [m[1].replace(/^["']|["']$/g, "")] : [];
+    return [
+      ...(m ? [m[1].replace(/^["']|["']$/g, "")] : []),
+      ...[...l.matchAll(json)].map((j) => j[1]),
+    ];
   });
 }
 

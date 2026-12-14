@@ -1,0 +1,56 @@
+name: Gradle Central mirror
+description: >-
+  Resolve Gradle plugins and dependencies through a Maven Central mirror (Central and the
+  plugin portal stay behind it as fallback) and cache the Gradle caches.  Repository
+  rate limits (429) otherwise fail a Java leg for a cause unrelated to the change.
+  Host Gradle picks the init script up from ~/.gradle/init.d; docker builds of an emitted
+  Dockerfile pick it up through LOOM_E2E_GRADLE_INIT (scripts/gradle-mirror.mjs).
+
+inputs:
+  cache:
+    description: >-
+      Cache ~/.gradle/caches keyed on the file that emits the Java build files.  Pass
+      'false' when the job already caches Gradle itself, or builds only inside docker.
+    default: 'true'
+  probe:
+    description: >-
+      Resolve one small buildscript dependency with `gradle --info` and print where it was
+      downloaded from, so the leg's log shows the mirror in use.  Needs `gradle` on PATH.
+    default: 'false'
+
+runs:
+  using: composite
+  steps:
+    - name: Install the Gradle Central mirror init script
+      shell: bash
+      run: |
+        install -D -m 0644 "$GITHUB_WORKSPACE/scripts/gradle-central-mirror.init.gradle.kts" \
+          "$HOME/.gradle/init.d/central-mirror.init.gradle.kts"
+        echo "LOOM_E2E_GRADLE_INIT=$GITHUB_WORKSPACE/scripts/gradle-central-mirror.init.gradle.kts" >> "$GITHUB_ENV"
+    - name: Show that Gradle resolves through the mirror
+      if: inputs.probe == 'true'
+      shell: bash
+      run: |
+        probe="$RUNNER_TEMP/gradle-mirror-probe"
+        mkdir -p "$probe"
+        cat > "$probe/build.gradle.kts" <<'KTS'
+        buildscript {
+            repositories { mavenCentral() }
+            dependencies { classpath("org.ow2.asm:asm:9.7.1") }
+        }
+        KTS
+        echo "rootProject.name = \"mirror-probe\"" > "$probe/settings.gradle.kts"
+        gradle --no-daemon --info -p "$probe" -g "$RUNNER_TEMP/gradle-mirror-probe-home" \
+          -I "$GITHUB_WORKSPACE/scripts/gradle-central-mirror.init.gradle.kts" help 2>&1 \
+          | grep -E "Downloading https?://.*asm-9.7.1" | head -3 \
+          || echo "::warning::the probe did not download through the mirror"
+    - name: Cache Gradle packages
+      if: inputs.cache == 'true'
+      uses: actions/cache@v5
+      with:
+        path: |
+          ~/.gradle/caches
+          ~/.gradle/wrapper
+        key: gradle-mirror-${{ runner.os }}-${{ hashFiles('src/generator/java/emit/program.ts') }}
+        restore-keys: |
+          gradle-mirror-${{ runner.os }}-

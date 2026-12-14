@@ -102,6 +102,11 @@ jobs:
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '9.6.1'
+      - name: Resolve Gradle through the Central mirror
+        if: matrix.backend == 'java'
+        uses: ./.github/actions/gradle-mirror
+        with:
+          cache: 'true'
 
       - name: Set up .NET (dotnet)
         if: matrix.backend == 'dotnet'

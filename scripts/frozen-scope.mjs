@@ -48,9 +48,10 @@ export function decide({ event, labels, files }) {
   }
 }
 
-function main() {
-  const event = process.env.EVENT ?? "";
-  const labels = (process.env.LABELS ?? "").split(",").filter(Boolean);
+/** The decision's inputs from the workflow environment (files fetched only when needed). */
+export function readScopeInput(env = process.env) {
+  const event = env.EVENT ?? "";
+  const labels = (env.LABELS ?? "").split(",").filter(Boolean);
   let files = [];
   if (event === "pull_request" && !labels.includes(FROZEN_LABEL)) {
     const out = execFileSync(
@@ -58,7 +59,7 @@ function main() {
       [
         "api",
         "--paginate",
-        `repos/${process.env.REPO}/pulls/${process.env.PR}/files?per_page=100`,
+        `repos/${env.REPO}/pulls/${env.PR}/files?per_page=100`,
         "--jq",
         ".[].filename",
       ],
@@ -66,6 +67,11 @@ function main() {
     );
     files = out.split("\n").filter(Boolean);
   }
+  return { event, labels, files };
+}
+
+function main() {
+  const { event, labels, files } = readScopeInput();
   const run = decide({ event, labels, files });
   console.log(`event=${event} labels=${labels.join(",")} files=${files.length} -> run=${run}`);
   if (process.env.GITHUB_OUTPUT) appendFileSync(process.env.GITHUB_OUTPUT, `run=${run}\n`);
