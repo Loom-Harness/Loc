@@ -25,7 +25,22 @@
     "getById GET /api/secrets/{id}": "principalFreeGate",
     "operation POST /api/notes/{id}/update": "principalFreeGate",
     "operation POST /api/orgs/{id}/update": "sharedTenancyIdentity",
-    "operation POST /api/secrets/{id}/update": "principalFreeGate"
+    "operation POST /api/secrets/{id}/update": "principalFreeGate",
+    "explicitHandler DELETE /api/notes/{id}": "principalFreeGate",
+    "explicitHandler GET /api/orgs/{id}": "sharedTenancyIdentity",
+    "explicitHandler POST /api/orgs/{id}/update": "sharedTenancyIdentity",
+    "explicitHandler DELETE /api/secrets/{id}": "principalFreeGate",
+    "explicitHandler GET /api/secrets": "principalFreeGate",
+    "explicitHandler GET /api/accounts": "sharedTenancyIdentity",
+    "explicitHandler GET /api/notes": "principalFreeGate",
+    "explicitHandler GET /api/secrets/{id}": "principalFreeGate",
+    "explicitHandler GET /api/orgs": "sharedTenancyIdentity",
+    "explicitHandler DELETE /api/orgs/{id}": "sharedTenancyIdentity",
+    "explicitHandler GET /api/accounts/{id}": "sharedTenancyIdentity",
+    "explicitHandler POST /api/secrets/{id}/update": "principalFreeGate",
+    "explicitHandler POST /api/notes/{id}/update": "principalFreeGate",
+    "explicitHandler GET /api/ledgers": "sharedTenancyIdentity",
+    "explicitHandler GET /api/notes/{id}": "principalFreeGate"
   },
   "authzLadder": {
     "//": [

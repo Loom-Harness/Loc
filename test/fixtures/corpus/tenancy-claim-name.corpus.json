@@ -22,7 +22,8 @@
     "explicitHandler GET /api/invoices/by_number/{n}": "sharedTenancyIdentity",
     "find GET /api/organizations": "sharedTenancyIdentity",
     "getById GET /api/organizations/{id}": "sharedTenancyIdentity",
-    "operation POST /api/organizations/{id}/update": "sharedTenancyIdentity"
+    "operation POST /api/organizations/{id}/update": "sharedTenancyIdentity",
+    "explicitHandler GET /api/invoices": "sharedTenancyIdentity"
   },
   "authzLadder": {
     "//": [

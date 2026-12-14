@@ -25,6 +25,12 @@
     "destroy DELETE /api/organizations/{id}": "sharedTenancyIdentity",
     "find GET /api/organizations": "sharedTenancyIdentity",
     "getById GET /api/organizations/{id}": "sharedTenancyIdentity",
-    "operation POST /api/organizations/{id}/update": "sharedTenancyIdentity"
+    "operation POST /api/organizations/{id}/update": "sharedTenancyIdentity",
+    "explicitHandler POST /api/orders/{id}/restore": "sharedTenancyIdentity",
+    "explicitHandler GET /api/orders/{id}": "sharedTenancyIdentity",
+    "explicitHandler POST /api/orders/{id}/update": "sharedTenancyIdentity",
+    "explicitHandler GET /api/orders": "sharedTenancyIdentity",
+    "explicitHandler POST /api/orders/{id}/soft_delete": "sharedTenancyIdentity",
+    "explicitHandler DELETE /api/orders/{id}": "sharedTenancyIdentity"
   }
 }
