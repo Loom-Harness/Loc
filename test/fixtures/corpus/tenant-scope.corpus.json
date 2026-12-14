@@ -44,6 +44,10 @@
     "getById GET /api/reminders/{id}": "sharedTenancyIdentity",
     "destroy DELETE /api/reminders/{id}": "sharedTenancyIdentity",
     "operation POST /api/reminders/{id}/update": "sharedTenancyIdentity",
-    "find GET /api/reminders": "sharedTenancyIdentity"
+    "find GET /api/reminders": "sharedTenancyIdentity",
+    "explicitHandler DELETE /api/invoices/{id}": "sharedTenancyIdentity",
+    "explicitHandler GET /api/invoices": "sharedTenancyIdentity",
+    "explicitHandler POST /api/invoices/{id}/update": "sharedTenancyIdentity",
+    "explicitHandler GET /api/invoices/{id}": "sharedTenancyIdentity"
   }
 }

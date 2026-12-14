@@ -28,7 +28,13 @@
     "operation POST /api/items/{id}/restore": "sharedTenancyIdentity",
     "operation POST /api/items/{id}/soft_delete": "sharedTenancyIdentity",
     "operation POST /api/items/{id}/update": "sharedTenancyIdentity",
-    "operation POST /api/notes/{id}/update": "sharedTenancyIdentity"
+    "operation POST /api/notes/{id}/update": "sharedTenancyIdentity",
+    "explicitHandler POST /api/items/{id}/soft_delete": "sharedTenancyIdentity",
+    "explicitHandler POST /api/items/{id}/restore": "sharedTenancyIdentity",
+    "explicitHandler GET /api/items/{id}": "sharedTenancyIdentity",
+    "explicitHandler GET /api/items": "sharedTenancyIdentity",
+    "explicitHandler POST /api/items/{id}/rename": "sharedTenancyIdentity",
+    "explicitHandler POST /api/items/{id}/update": "sharedTenancyIdentity"
   },
   "typing": {
     "ir-differs": {

@@ -69,5 +69,6 @@
       "authorized": 200
     },
     "anonymousNote": "dev-stub verifier accepts every request — no anonymous caller exists"
-  }
+  },
+  "authzGate": {}
 }

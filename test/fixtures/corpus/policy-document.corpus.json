@@ -19,7 +19,19 @@
     "getById GET /api/things/{id}": "sharedTenancyIdentity",
     "operation POST /api/notes/{id}/update": "principalFreeGate",
     "operation POST /api/orgs/{id}/update": "sharedTenancyIdentity",
-    "operation POST /api/things/{id}/update": "sharedTenancyIdentity"
+    "operation POST /api/things/{id}/update": "sharedTenancyIdentity",
+    "explicitHandler DELETE /api/notes/{id}": "principalFreeGate",
+    "explicitHandler GET /api/orgs/{id}": "sharedTenancyIdentity",
+    "explicitHandler POST /api/orgs/{id}/update": "sharedTenancyIdentity",
+    "explicitHandler GET /api/notes": "principalFreeGate",
+    "explicitHandler POST /api/things/{id}/update": "sharedTenancyIdentity",
+    "explicitHandler GET /api/things/{id}": "sharedTenancyIdentity",
+    "explicitHandler GET /api/orgs": "sharedTenancyIdentity",
+    "explicitHandler DELETE /api/orgs/{id}": "sharedTenancyIdentity",
+    "explicitHandler POST /api/notes/{id}/update": "principalFreeGate",
+    "explicitHandler GET /api/things": "sharedTenancyIdentity",
+    "explicitHandler DELETE /api/things/{id}": "sharedTenancyIdentity",
+    "explicitHandler GET /api/notes/{id}": "principalFreeGate"
   },
   "apiCaller": {
     "//": "`policy-document` declares `tenancy by user.tenantId of Org` too, so its `Org` is a fourth tenant registry joining the same one cause as `policy-deny` directly above: the deny/deep stances are fully driven by the fixture's own caller, and asserting the 404s these five routes DO answer would pin the harness artefact rather than the feature.",
