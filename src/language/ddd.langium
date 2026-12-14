@@ -1447,14 +1447,20 @@ PolicyDecl:
 // `effect` stays the discriminator — this rule is a gate, not a ladder rung,
 // so it takes no level.
 PolicyReadRule:
-      effect='allow' (verb=PolicyVerb)? level=ReadLevel 'on' target=ID
+      effect='allow' (verb=PolicyVerb)? level=ReadLevel 'on' target=PolicyTargetName
         ( 'as' binding=ID ('when' when=Expression)? 'where' row=Expression
         | ('when' when=Expression)? )
-    | effect='allow' verb=PolicyShareVerb 'on' target=ID ('when' when=Expression)?
-    | effect='allow' (crossTenant?='crossTenant')? (verb=PolicyVerb | verb=PolicyGateVerb)? 'on' target=ID 'as' binding=ID 'where' row=Expression
-    | effect='allow' crossTenant?='crossTenant' (verb=PolicyVerb)? 'on' target=ID ('when' when=Expression)?
-    | effect='deny' (verb=PolicyVerb)? 'on' target=ID
-    | effect=(PolicyGateVerb | PolicyVerb) target=ID 'requires' gate=Expression;
+    | effect='allow' verb=PolicyShareVerb 'on' target=PolicyTargetName ('when' when=Expression)?
+    | effect='allow' (crossTenant?='crossTenant')? (verb=PolicyVerb | verb=PolicyGateVerb)? 'on' target=PolicyTargetName 'as' binding=ID 'where' row=Expression
+    | effect='allow' crossTenant?='crossTenant' (verb=PolicyVerb)? 'on' target=PolicyTargetName ('when' when=Expression)?
+    | effect='deny' (verb=PolicyVerb)? 'on' target=PolicyTargetName
+    | effect=(PolicyGateVerb | PolicyVerb) target=PolicyTargetName 'requires' gate=Expression;
+
+// The aggregate a policy rule names: an identifier, or `AuditEntry` — the
+// keyword of the history record type, and the name of the built-in audit-store
+// aggregate (`read AuditEntry requires …`).
+PolicyTargetName returns string:
+    ID | 'AuditEntry';
 
 // The head of a gate rule: `read` (pinned by the validator, see above).
 PolicyGateVerb returns string:

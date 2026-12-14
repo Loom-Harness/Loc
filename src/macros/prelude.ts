@@ -196,9 +196,14 @@ function buildVersioned(): Capability {
  * write path that would reach it is a compile error, and a write Loom did not
  * author (an `extern` body) answers `Immutable` (409) at run time. */
 function buildAppendOnly(): Capability {
-  return capability("appendOnly", [
-    savePreconditionDecl(["onUpdate", "onDelete"], boolLit(false), "Immutable"),
-  ] as CapabilityMember[]);
+  return capability("appendOnly", appendOnlyMembers() as CapabilityMember[]);
+}
+
+/** The members `appendOnly` contributes, built fresh: the save precondition
+ * that refuses every update and delete.  A built-in aggregate that is
+ * append-only carries these same members, so the plan reads one fact for both. */
+export function appendOnlyMembers(): ReturnType<typeof savePreconditionDecl>[] {
+  return [savePreconditionDecl(["onUpdate", "onDelete"], boolLit(false), "Immutable")];
 }
 
 let _cache: Map<string, Capability> | undefined;

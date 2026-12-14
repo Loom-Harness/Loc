@@ -2936,7 +2936,7 @@ export interface PolicyReadRule extends langium.AstNode {
     gate?: Expression;
     level?: ReadLevel;
     row?: Expression;
-    target: string;
+    target: PolicyTargetName;
     verb?: PolicyGateVerb | PolicyShareVerb | PolicyVerb;
     when?: Expression;
 }
@@ -2962,6 +2962,12 @@ export type PolicyShareVerb = 'share';
 
 export function isPolicyShareVerb(item: unknown): item is PolicyShareVerb {
     return item === 'share';
+}
+
+export type PolicyTargetName = 'AuditEntry' | string;
+
+export function isPolicyTargetName(item: unknown): item is PolicyTargetName {
+    return item === 'AuditEntry' || (typeof item === 'string' && (/[_a-zA-Z][\w_]*/.test(item)));
 }
 
 export type PolicyVerb = 'write';
