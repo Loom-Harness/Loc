@@ -90,7 +90,11 @@ import { commandBodyOptional } from "../ir/util/command-body.js";
 import { declaredRequestFor } from "../ir/util/declared-request.js";
 import { mergeContexts } from "../ir/util/merge-contexts.js";
 import { isMergePatchUpdate } from "../ir/util/merge-patch.js";
-import { eventStreamReadStmt, pagedRunSortDefault } from "../ir/util/paged-run.js";
+import {
+  eventStreamReadStmt,
+  pagedRunSortColumns,
+  pagedRunSortDefault,
+} from "../ir/util/paged-run.js";
 import { wholeTableAggregates } from "../ir/util/projection-aggregate.js";
 import { responseWireFor } from "../ir/util/response-wire.js";
 import {
@@ -694,10 +698,13 @@ function explicitRoutes(
       if (paged) {
         // An event-stream read pages oldest first by `page` / `pageSize` only.
         const stream = eventStreamReadStmt(h) !== undefined;
+        const sortColumns = pagedRunSortColumns(h, ctx);
         parameters.push(
-          ...pagingParameters({ type: "string", default: pagedRunSortDefault(h, ctx) }).filter(
-            (p) => !stream || (p.name !== "sort" && p.name !== "dir"),
-          ),
+          ...pagingParameters({
+            type: "string",
+            ...(sortColumns ? { enum: [...sortColumns] } : {}),
+            default: pagedRunSortDefault(h, ctx),
+          }).filter((p) => !stream || (p.name !== "sort" && p.name !== "dir")),
         );
       }
       const operation: Schema = { tags: [api.name], operationId: camelId(opHandler(h.name)) };

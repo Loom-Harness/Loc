@@ -23,6 +23,7 @@ import {
   type QueryHandlerIR,
   type WorkflowStmtIR,
 } from "../types/loom-ir.js";
+import { sortableFields } from "./sortable-fields.js";
 
 type RepoRun = Extract<WorkflowStmtIR, { kind: "repo-run" }>;
 type ListRead = Extract<WorkflowStmtIR, { kind: "repo-let" }> & { op: "select-many" };
@@ -89,6 +90,18 @@ export function pagedRunSortDefault(
         ?.finds.find((f) => f.name === pagedRunFindName(run))
     : undefined;
   return find ? pagedSortDefault(find) : "id";
+}
+
+/** The values a paged-run handler's `sort` query parameter admits — the
+ *  aggregate's sortable columns plus `""` (no sort), the set the aggregate's
+ *  own paged list admits — or undefined when the run reads no aggregate. */
+export function pagedRunSortColumns(
+  h: Pick<QueryHandlerIR, "name" | "statements" | "returnValue">,
+  ctx: Pick<BoundedContextIR, "aggregates">,
+): readonly string[] | undefined {
+  const run = pagedRunStmt(h);
+  const agg = run ? ctx.aggregates.find((a) => a.name === run.aggName) : undefined;
+  return agg ? [...sortableFields(agg), ""] : undefined;
 }
 
 /** The `requires` gates a paged-run handler's body opens with — rendered by

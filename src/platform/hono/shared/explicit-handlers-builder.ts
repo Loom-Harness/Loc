@@ -172,6 +172,7 @@ import {
   pagedRunFindName,
   pagedRunGates,
   pagedRunGatesUseCurrentUser,
+  pagedRunSortColumns,
   pagedRunSortDefault,
   requirePagedRunStmt,
 } from "../../../ir/util/paged-run.js";
@@ -409,7 +410,7 @@ function emitPagedRunHandler(
     `pageSize: z.coerce.number().int().min(1).max(${PAGED_MAX_PAGE_SIZE}).default(${PAGED_DEFAULT_PAGE_SIZE})`,
     ...(run
       ? [
-          `sort: z.string().default(${JSON.stringify(pagedRunSortDefault(h, ctx))})`,
+          `sort: ${sortZod(pagedRunSortColumns(h, ctx))}.default(${JSON.stringify(pagedRunSortDefault(h, ctx))})`,
           `dir: z.string().default("asc")`,
         ]
       : []),
@@ -2224,4 +2225,10 @@ function traceAnswer(trace: boolean, expr: string, status: number | string): str
     `    ${renderHonoLogCall("wireOut", "keys: Object.keys(__wire as Record<string, unknown>)", "httpCtx")}`,
     `    return httpCtx.json(__wire, ${status});`,
   ];
+}
+
+/** The zod schema of a paged route's `sort` parameter: its column set when
+ *  the run reads an aggregate, else any string. */
+function sortZod(columns: readonly string[] | undefined): string {
+  return columns ? `z.enum(${JSON.stringify(columns).replace(/,/g, ", ")})` : "z.string()";
 }
