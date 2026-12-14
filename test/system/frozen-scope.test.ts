@@ -3,10 +3,12 @@
 // docs/ci-gating.md → "Frozen-target legs".  This pins the decision
 // (`scripts/frozen-scope.mjs`) and that every frozen workflow is wired to it.
 
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import * as path from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
+// @ts-expect-error — plain .mjs script, no declarations
+import { selectCells } from "../../scripts/ci-cells.mjs";
 // @ts-expect-error — plain .mjs script, no declarations
 import { decide, FROZEN_LABEL, touchesFrozenLock } from "../../scripts/frozen-scope.mjs";
 
@@ -154,5 +156,126 @@ describe("frozen workflows are wired to the scope job", () => {
     expect(src).toContain("workflow_call:");
     expect(src).toContain("node scripts/frozen-scope.mjs");
     expect(src).toContain("github.event.pull_request.labels");
+  });
+});
+
+// ── Mixed matrices: a node cell beside frozen-backend cells ───────────────────
+// A workflow that spans every backend cannot be skipped whole, so its `cells`
+// job (scripts/ci-cells.mjs) picks the matrix: the node cells keep the
+// workflow's own tier, the frozen cells follow `decide()` and so never run in
+// the merge queue (Maven Central 429s on a frozen Java cell ejected unrelated
+// queue entries).
+
+const MIXED_WORKFLOWS = [
+  "api-call-e2e.yml",
+  "channels-e2e.yml",
+  "tenancy-e2e.yml",
+  "migration-evolution-e2e.yml",
+  "timer-e2e.yml",
+];
+const FROZEN_BACKENDS = ["python", "java", "dotnet", "dotnet-dapper", "dapper", "elixir"];
+const BACKEND_CELL = /"(?:backend|caller)":\s*"([\w-]+)"/;
+
+/** Every matrix cell the workflow declares in a `CELLS:` JSON block. */
+function declaredCells(src: string): { backend: string; frozen: boolean }[] {
+  return src
+    .split("\n")
+    .map((l) => l.match(BACKEND_CELL))
+    .flatMap((m, i) =>
+      m ? [{ backend: m[1], frozen: src.split("\n")[i].includes('"frozen": true') }] : [],
+    );
+}
+
+describe("mixed-matrix workflows select frozen cells through scope", () => {
+  for (const file of MIXED_WORKFLOWS) {
+    it(`${file}: frozen backends are scoped cells, node cells are not`, () => {
+      const src = read(file);
+      const code = src
+        .split("\n")
+        .filter((l) => !/^\s*#/.test(l))
+        .join("\n");
+      expect(code).toMatch(/^ {2}schedule:/m);
+      expect(code).toContain("node scripts/ci-cells.mjs");
+      const cells = declaredCells(code);
+      expect(cells.length, "no cells declared").toBeGreaterThan(0);
+      for (const c of cells)
+        expect(c.frozen, `${file}: ${c.backend}`).toBe(FROZEN_BACKENDS.includes(c.backend));
+      expect(
+        cells.some((c) => !c.frozen),
+        "the node cell stays",
+      ).toBe(true);
+      expect(code, "no static frozen matrix outside the cells job").not.toMatch(
+        /^ {8}(?:backend|caller): \[/m,
+      );
+      expect(code).not.toMatch(/^ {10}- (?:backend|caller): /m);
+      const jobs = jobBlocks(src);
+      for (const [id, body] of jobs) {
+        if (!/fromJSON\(needs\.cells\./.test(body)) continue;
+        expect(body, `${file}: ${id} must need cells`).toMatch(/^ {4}needs: cells\s*$/m);
+      }
+      const rollup = [...jobs].find(([id]) => id.endsWith("-passed"));
+      if (rollup)
+        expect(rollup[1], "a failed cells job must fail the rollup").toMatch(/needs: \[cells,/);
+    });
+  }
+
+  it("no workflow in the merge queue declares a static frozen-backend matrix cell", () => {
+    // pairwise's compile cells sit behind an `if:` that excludes `merge_group`
+    // (schedule / dispatch / `run-pairwise` only), so its trigger never runs them.
+    const NOT_IN_QUEUE = new Set(["pairwise.yml"]);
+    const offenders: string[] = [];
+    for (const file of readdirSync(workflowsDir).filter(
+      (f) => f.endsWith(".yml") && !NOT_IN_QUEUE.has(f),
+    )) {
+      const src = read(file);
+      const code = src
+        .split("\n")
+        .filter((l) => !/^\s*#/.test(l))
+        .join("\n");
+      if (!/^ {2}merge_group:/m.test(code)) continue;
+      for (const line of code.split("\n")) {
+        const m = line.match(/^\s*(?:-\s*)?(?:backend|caller):\s*\[?\s*["']?([\w-]+)/);
+        if (m && FROZEN_BACKENDS.includes(m[1]))
+          offenders.push(`${file}: ${line.trim()} — a frozen cell in a queue workflow`);
+      }
+    }
+    expect(offenders, offenders.join("\n")).toEqual([]);
+  });
+});
+
+describe("selectCells", () => {
+  const cells = [{ backend: "node" }, { backend: "java", frozen: true }];
+  const pick = (input: Record<string, unknown>) =>
+    selectCells({
+      eventLabel: "",
+      labels: [],
+      nodeLabel: "",
+      frozenRun: false,
+      cells,
+      ...input,
+    }).map((c: { backend: string }) => c.backend);
+
+  it("merge_group runs the node cell only", () => {
+    expect(pick({ event: "merge_group" })).toEqual(["node"]);
+  });
+  it("nightly and dispatch run every cell", () => {
+    expect(pick({ event: "schedule", frozenRun: true })).toEqual(["node", "java"]);
+  });
+  it("a PR runs the frozen cell only when scope says so", () => {
+    expect(pick({ event: "pull_request" })).toEqual(["node"]);
+    expect(pick({ event: "pull_request", frozenRun: true })).toEqual(["node", "java"]);
+  });
+  it("a label-gated node cell needs its label; the frozen cell does not", () => {
+    const base = { event: "pull_request", nodeLabel: "run-x", frozenRun: true };
+    expect(pick(base)).toEqual(["java"]);
+    expect(pick({ ...base, eventLabel: "run-x" })).toEqual(["node", "java"]);
+    expect(pick({ ...base, labels: ["run-x"] })).toEqual(["node", "java"]);
+  });
+  it("strips the frozen marker from the emitted cells", () => {
+    expect(
+      JSON.stringify(
+        selectCells({ event: "schedule", eventLabel: "", nodeLabel: "", frozenRun: true, cells }),
+      ),
+    ).not.toContain("frozen");
   });
 });

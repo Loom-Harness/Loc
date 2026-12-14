@@ -71,7 +71,7 @@ import type {
 import { findUsesCurrentUser } from "../../../ir/types/loom-ir.js";
 import { aggHasAuditedTarget } from "../../../ir/util/audit-capability.js";
 import { canonicalDestroy } from "../../../ir/util/canonical-lifecycle.js";
-import { idColumnVsOperatingOrg, orgAncestorsMembershipArg } from "../../../ir/util/org-context.js";
+import { idColumnVsOperatingOrg } from "../../../ir/util/org-context.js";
 import { type PrincipalTerm, principalTerm } from "../../../ir/util/principal-term.js";
 import { findValueObjectInScope } from "../../../ir/util/reachable-types.js";
 import { isRefCollectionType, refCollectionFieldName } from "../../../ir/util/ref-collection.js";
@@ -1222,17 +1222,6 @@ export function whereToSql(e: ExprIR, sqlCtx?: WhereSqlCtx): string {
       return `(${l} ${op} ${r})`;
     }
     case "method-call": {
-      // `organizationContext.ancestors.contains(<column>)` → `<column> =
-      // ANY(@lineage)`: the lineage binds as one uuid array (Npgsql maps a
-      // `Guid[]` natively, so Dapper passes it unexpanded) — see
-      // `collectFilterPrincipalRefs`.
-      {
-        const lineageArg = orgAncestorsMembershipArg(e);
-        if (lineageArg) {
-          const receiver = e.receiver as Extract<ExprIR, { kind: "member" }>;
-          return `(${whereToSql(lineageArg, sqlCtx)} = ANY(@${currentUserParam(receiver.member)}))`;
-        }
-      }
       // `this.<refColl>.contains(x)` → EXISTS join subquery, the raw-SQL
       // mirror of EF's `_db.<JoinDbSet>.Any(__j => __j.owner == x.Id && …)`.
       // Detection is structural (receiverType `array<id>`, `this.<field>`
@@ -1485,8 +1474,7 @@ export function collectFilterPrincipalRefs(
   };
   const addClaim = (member: string, type?: TypeIR): void => {
     const claimProp = N.prop(member);
-    // A principal list of typed ids (the operating org's lineage) binds as the
-    // raw uuid array `= ANY(@…)` reads.
+    // A principal list of typed ids binds as the raw uuid array.
     if (type && isRefCollectionType(type)) {
       add({
         param: currentUserParam(member),

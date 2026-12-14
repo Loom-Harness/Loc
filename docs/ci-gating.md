@@ -195,6 +195,42 @@ The scope job keeps the draft gate, so drafts still run nothing. A mixed workflo
 per-PR and queue path. `test/system/frozen-scope.test.ts` pins the decision and that
 every frozen workflow carries the scope job; add a new frozen leg to its list.
 
+**Mixed matrices.** A workflow whose matrix spans every backend (`api-call-e2e`,
+`channels-e2e`, `tenancy-e2e`, `migration-evolution-e2e`, `timer-e2e`) cannot be
+skipped whole, so its `cells` job runs `scripts/ci-cells.mjs`: the node cells keep the
+workflow's own tier (queue, per-PR paths or `run-*` label) and every frozen-backend
+cell (`"frozen": true` in the job's `CELLS` list) is selected only when `decide()`
+says so. The matrix jobs read the result with `fromJSON(needs.cells.outputs.…)`, and
+the `-passed` rollup needs `cells`. These workflows carry a nightly `schedule:` and,
+where their PR trigger is path-scoped, the lock paths, so a re-mint PR reaches the
+frozen cells. A frozen cell in a queue workflow's matrix is refused by
+`test/system/frozen-scope.test.ts`. `conformance-parity` stays in the queue with its
+Java image: it compares all five backends in one job, so it cannot drop one cell.
+
+## Java builds resolve through a Central mirror
+
+Maven Central answers `429` under load, and the plugin portal redirects plugin
+artifacts back to it; a rate-limited build fails a Java leg for a cause unrelated to
+the change. Every CI leg that builds a generated Java project resolves through
+Google's Central mirror (`scripts/gradle-central-mirror.init.gradle.kts`): the mirror
+is the first repository and the build's own repositories stay behind it, so a mirror
+outage degrades to Central instead of failing the build.
+
+- **Host Gradle** — the composite action `.github/actions/gradle-mirror` installs the
+  init script into `~/.gradle/init.d/` and caches `~/.gradle/caches`, keyed on
+  `src/generator/java/emit/program.ts` (the file that emits the build files); a job
+  that already caches Gradle passes `cache: 'false'`.
+- **Docker builds** — the emitted Dockerfile's `gradle --no-daemon` runs inside the
+  image, so the action exports `LOOM_E2E_GRADLE_INIT` and the harness that builds the
+  image calls `applyGradleMirror(dir)` (`scripts/gradle-mirror.mjs`): the init script
+  travels in the existing `certs/` build-context directory and each gradle call gets
+  `-I`. The generated output is unchanged. The `gradle:9-jdk25` container of
+  `api-call-e2e` reads it from the `init.d` of its mounted Gradle home.
+
+`test/system/gradle-mirror.test.ts` pins that the rewrite reaches every gradle call
+the emitter writes. A new workflow that builds Java adds the action after its Gradle
+setup step.
+
 ## The never-gating legs, re-measured (2026-10-05)
 
 Wave C3 packet 3e's row: every runtime leg runs before the merge — per-PR, in
@@ -213,8 +249,8 @@ and runner-minutes summed, wall = first run created → last job completed.
 | leg | flake budget (1st try, last 20 `main`) | cost a firing (median) | decision |
 |---|---|---|---|
 | `phoenix-ui-e2e` | **30/30** first-attempt (#2718 closed 2026-09-09) | 2 jobs, 4.4 runner-min, ~2.2 min each | **per-PR, path-scoped** — same blast radius as `behavioral-heex-ui-e2e` (elixir tree, shared seams, the two HEEx packs); not in the queue (a per-PR-binding leg's queue run is a re-run) |
-| `channels-e2e` | 20/20 | 18 jobs, 34.4 runner-min, 1.3–3.3 min each | **merge queue** (`merge_group:` + `channels-e2e-passed`). A per-PR block carrying the generation path would fire all 18 cells on every `src/ir/**` push; in the queue it adds ~7 % to an entry's cost and nothing to its wall time |
-| `api-call-e2e` | 20/20 | 5 jobs, 9.0 runner-min, 1.4–2.4 min each | **merge queue** (`merge_group:` + `api-call-e2e-passed`), same argument at a quarter of the size |
+| `channels-e2e` | 20/20 | 18 jobs, 34.4 runner-min, 1.3–3.3 min each | **merge queue** for its node cells (`merge_group:` + `channels-e2e-passed`); the python/.NET/Java/Elixir cells run on a lock re-mint, `run-frozen` and nightly ("Frozen-target legs"). A per-PR block carrying the generation path would fire all 18 cells on every `src/ir/**` push; in the queue it adds ~7 % to an entry's cost and nothing to its wall time |
+| `api-call-e2e` | 20/20 | 5 jobs, 9.0 runner-min, 1.4–2.4 min each | **merge queue** for the node cell (`merge_group:` + `api-call-e2e-passed`), same argument at a quarter of the size; the four frozen caller cells follow "Frozen-target legs" |
 | `tenancy-e2e` `flat` cells | 20/20 (workflow) | 5 jobs, ~7 runner-min, 1.0–1.9 min each | **per-PR, path-scoped** (job `tenancy-e2e-flat`, draft guard); the other cells stay label + queue (job `tenancy-e2e`), one rollup over both |
 | `migration-evolution-e2e` | 20/20 | 5 cells + rollup, 9.8 runner-min, 1.2–3.0 min each | **per-PR, path-scoped AND still in the queue** — the 35-minute figure the deferral cited is the job's cap, not its cost; the queue run stays as the full-tree net behind a path-scoped PR block |
 | `playground-e2e` | 20/20 | — | **stays out (dated waiver, 2026-10-05)**: its bundle/boot specs ride esm.sh / jsdelivr / npm availability, so a CDN outage would eject queue entries or red unrelated PRs; the network-free half (`playground-e2e-no-network`) gates every PR |
@@ -1375,6 +1411,6 @@ matched verbatim by `test/system/draft-gate.test.ts`; no `pr-gate.yml` edit).
 |---|---|
 | `tenancy-e2e` | the five `flat` cells per-PR path-scoped (a split job, not an event-conditional matrix: a job `if:` cannot read `matrix`); the rest stay label + queue |
 | `migration-evolution-e2e` | per-PR path-scoped and still in the queue; measured at ~10 runner-minutes a firing, not the 35-minute cap |
-| `channels-e2e`, `api-call-e2e` | in the merge queue (`merge_group:` + a `-passed` rollup); the labels remain an earlier signal |
+| `channels-e2e`, `api-call-e2e` | node cells in the merge queue (`merge_group:` + a `-passed` rollup); frozen cells per "Frozen-target legs"; the labels remain an earlier signal |
 | `phoenix-ui-e2e` | per-PR path-scoped — #2718 closed 2026-09-09 and 30/30 first-attempt passes on `main` |
 | `elixir-oidc-e2e`, `auth-oidc-compose-e2e` | unchanged: in the merge queue (label-guarded per-PR). Not per-PR because both build images inside the runner (Phoenix release / generated compose stack), which is the cost the narrow-paths answer does not fix |

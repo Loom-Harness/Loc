@@ -204,7 +204,7 @@ language: an authored declaration with one of them is refused with
 
 - Built-in types: `File`, `AuditEntry`, `bytes`, `ParseError`.
 - Built-in declarations: `ParseTarget`, `ParseFailure`, `TextParser` (the text parse service, seen by a
-  context that parses text) and `ShareGranteeKind` (`enum { Org, Subtree, User }`,
+  context that parses text) and `ShareGranteeKind` (`enum { Org, User }`,
   a share's grantee kind, seen by a context holding an aggregate `with shareable`).
 - Built-in aggregates: `DeadLetter`, `DeadLetters`, `DeadLetterResponse`, `AuditEntry`, `AuditEntries`, `AuditEntryResponse`, `AuditKind` (each aggregate, its
   repository and its response record; see below).
@@ -223,7 +223,7 @@ valueobject Money { amount: money  currency: Currency }
 operators over `Money` and the currency check are in
 [`language.md`](language.md#money-and-currency--an-amount-with-its-currency).
 
-## Snapshots — `snapshot(x)` and `changes(a, b)`
+## Snapshots — `snapshot(x)`, `changes(a, b)` and `typeName(x)`
 
 Two free calls over an aggregate row, in domain-logic bodies (operations, handlers):
 
@@ -245,6 +245,11 @@ let first  = changes(null, snapshot(this))        // a first snapshot: every mem
   before and after a field was added or removed still compare.
 - Node only: a frozen target refuses both (`loom.target-frozen-unsupported`).
   Operands: `loom.snapshot-operand`.
+
+`typeName(x)` is the name of the aggregate row `x` is, as a string (`typeName(this)`
+in `Order` is `"Order"`).  It is how capability source names its host: the
+prelude's `changeAudited` records `targetType: typeName(this)`.  It is resolved at
+compile time, so every target renders it as a string literal.
 
 ## Built-in aggregates
 

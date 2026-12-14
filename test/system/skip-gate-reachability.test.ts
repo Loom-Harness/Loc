@@ -252,6 +252,7 @@ function workflowSetVars(text: string): Set<string> {
 /** `npm run [-flags] <name>` in a script body or workflow line. */
 const NPM_RUN_NAME_RE = /\bnpm run\s+(?:-\w+\s+)*([\w:.-]+)/g;
 const SCRIPT_LIST_RE = /^\s*(?:-\s+)?scripts?:\s*(.+)$/;
+const JSON_SCRIPT_LIST_RE = /"scripts?":\s*"([^"]*)"/g;
 
 /**
  * The npm script names a workflow invokes: a literal `npm run <name>` on any
@@ -266,6 +267,9 @@ function workflowInvokedScripts(text: string): Set<string> {
     for (const m of raw.matchAll(NPM_RUN_NAME_RE)) out.add(m[1]);
     const list = SCRIPT_LIST_RE.exec(raw);
     if (list) for (const tok of list[1].split(/\s+/)) if (tok.startsWith("test:")) out.add(tok);
+    // A `CELLS:` JSON matrix (scripts/ci-cells.mjs): `{"backend": "x", "scripts": "test:a test:b"}`.
+    for (const m of raw.matchAll(JSON_SCRIPT_LIST_RE))
+      for (const tok of m[1].split(/\s+/)) if (tok.startsWith("test:")) out.add(tok);
   }
   return out;
 }
@@ -434,6 +438,7 @@ describe("every skip-gating LOOM_* var is reachable", () => {
         "            scripts: test:one test:two",
         "          - backend: py",
         "            script: test:three",
+        '            {"backend": "j", "scripts": "test:six test:seven", "frozen": true},',
         "    steps:",
         "      - run: npm run -s test:four -- --reporter=verbose",
         "      - run: |",
@@ -446,6 +451,8 @@ describe("every skip-gating LOOM_* var is reachable", () => {
       "test:five",
       "test:four",
       "test:one",
+      "test:seven",
+      "test:six",
       "test:three",
       "test:two",
     ]);

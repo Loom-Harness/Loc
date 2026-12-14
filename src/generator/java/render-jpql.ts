@@ -1,6 +1,6 @@
 import { existsScopePredicates } from "../../ir/enrich/read-scope.js";
 import type { AggregateIR, ExprIR, TypeIR } from "../../ir/types/loom-ir.js";
-import { idColumnVsOperatingOrg, orgAncestorsMembershipArg } from "../../ir/util/org-context.js";
+import { idColumnVsOperatingOrg } from "../../ir/util/org-context.js";
 import { type PrincipalTerm, principalTerm } from "../../ir/util/principal-term.js";
 import { durationCtorOperand } from "../../ir/util/temporal.js";
 import { guidClaimAccessorName } from "../../ir/util/tenant-stance.js";
@@ -98,10 +98,6 @@ export function principalParamName(entry: string): string {
     const accessor = entry.slice(ENUM_NAME_BIND.length);
     return `__cuName${accessor.charAt(0).toUpperCase()}${accessor.slice(1)}`;
   }
-  if (entry.startsWith(ID_LIST_CSV_BIND)) {
-    const accessor = entry.slice(ID_LIST_CSV_BIND.length);
-    return `__cuCsv${accessor.charAt(0).toUpperCase()}${accessor.slice(1)}`;
-  }
   return `__cu${entry.charAt(0).toUpperCase()}${entry.slice(1)}`;
 }
 
@@ -121,14 +117,6 @@ export function principalBindExpr(entry: string, principalVar: string): string {
   if (entry.startsWith(ENUM_NAME_BIND)) {
     const accessor = entry.slice(ENUM_NAME_BIND.length);
     return `${principalVar} == null || ${principalVar}.${accessor}() == null ? null : ${principalVar}.${accessor}().name()`;
-  }
-  if (entry.startsWith(ID_LIST_CSV_BIND)) {
-    const accessor = entry.slice(ID_LIST_CSV_BIND.length);
-    return (
-      `${principalVar} == null ? null : ${principalVar}.${accessor}().stream()` +
-      `.map(__id -> __id.value().toString())` +
-      `.collect(java.util.stream.Collectors.joining(","))`
-    );
   }
   return `${principalVar} == null ? null : ${principalVar}.${entry}()`;
 }
@@ -259,16 +247,6 @@ function render(e: ExprIR, ctx: JpqlCtx): string {
       // a tuple, the bind param is not).  Use a correlated existence subquery
       // with an embeddable-equality predicate instead, which Hibernate
       // decomposes per attribute (`p.value = :x.value`).
-      // `organizationContext.ancestors.contains(<id column>)` — the column
-      // tested against the operating org's lineage.  The column is an
-      // `@Embedded` id record, so the test reads its `value` against the
-      // lineage projected to UUIDs; an absent principal binds the empty list,
-      // which matches nothing.
-      const lineageArg = orgAncestorsMembershipArg(e);
-      if (lineageArg) {
-        if (isEntityManagerMode(ctx)) throw unsupported(ctx, "organizationContext.ancestors");
-        return `${render(lineageArg, ctx)}.value in :#{@${CURRENT_USER_BEAN}.user()?.operatingAncestors()?.![value()] ?: T(java.util.List).of()}`;
-      }
       if (e.member === "contains" && e.receiverType.kind === "array" && e.args.length === 1) {
         const coll = render(e.receiver, ctx);
         const val = render(e.args[0]!, ctx);
@@ -376,18 +354,6 @@ export function enumNameBindEntry(member: string): string {
 
 /** Marker prefix for a recorded binding that is an enum claim's name. */
 const ENUM_NAME_BIND = "enumName:";
-
-/** The recorded binding entry for a principal list of typed ids (the operating
- *  org's lineage) read as ONE comma-joined String: a Hibernate filter
- *  parameter binds a single value, and a uuid never contains a comma, so the
- *  condition splits it back with `string_to_array`.  Null without a
- *  principal, so the membership matches no row. */
-export function idListCsvBindEntry(member: string): string {
-  return `${ID_LIST_CSV_BIND}${member}`;
-}
-
-/** Marker prefix for a recorded binding that is a comma-joined id list. */
-const ID_LIST_CSV_BIND = "idListCsv:";
 
 /** Marker prefix for a recorded `principalAccessors` binding that is a whole
  *  principal term, decided in Java: the rest of the entry is the boolean

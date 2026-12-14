@@ -182,9 +182,6 @@ export type BackendConstruct =
   /** An event-sourced aggregate emitting an event that a broker-bound channel
    *  carries: the event append and the outbox row must commit together. */
   | "publish:event-sourced@broker-channel"
-  /** A context reading `organizationContext.ancestors` hosted on a deployable
-   *  that does not host the tenancy registry: the walk reads its table. */
-  | "tenancy:remote-registry@deployable"
   /** A query-time projection reading a `shareable` aggregate, served by a
    *  deployable that does not host the aggregate's context: it would read the
    *  table past the share rules. */
@@ -297,7 +294,6 @@ export const BACKEND_CONSTRUCTS: readonly BackendConstruct[] = [
   "storage:sqlite@resource",
   "storage:inMemory@resource",
   "publish:event-sourced@broker-channel",
-  "tenancy:remote-registry@deployable",
   "read:shareable-off-host@deployable",
   "call:auth-required-api@resource",
   "timer:broker-channel@deployable",
@@ -684,7 +680,6 @@ const COMMON_COMPOSITIONS: Readonly<Record<FeatureTuple, CompositionVerdict>> = 
 const COMMON_PAIRS: Pick<
   Record<BackendConstruct, CapabilityVerdict>,
   | "publish:event-sourced@broker-channel"
-  | "tenancy:remote-registry@deployable"
   | "read:shareable-off-host@deployable"
   | "call:auth-required-api@resource"
   | "timer:broker-channel@deployable"
@@ -699,9 +694,6 @@ const COMMON_PAIRS: Pick<
 > = {
   // No fixture runs an event-sourced save through a durable channel.
   "publish:event-sourced@broker-channel": refused("feature-composition-unwitnessed"),
-  // Phase ⑦ refuses an `organizationContext.ancestors` reader on a deployable
-  // that does not host the registry: its database holds no registry table.
-  "tenancy:remote-registry@deployable": owned("loom.tenancy-registry-remote-unsupported"),
   "read:shareable-off-host@deployable": owned("loom.share-host-bypass"),
   // A request-originated call forwards the caller's own credential
   // (`api-call-e2e` runs it on every caller); a call with no request principal

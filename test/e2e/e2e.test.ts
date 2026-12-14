@@ -4,6 +4,8 @@ import * as os from "node:os";
 import * as path from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+// @ts-expect-error — plain .mjs script, no declarations
+import { applyGradleMirror } from "../../scripts/gradle-mirror.mjs";
 import { factsFor } from "../../src/platform/metadata.js";
 import { DEV_SCRAPE_TOKEN } from "../../src/util/runtime-wire-names.js";
 import {
@@ -210,6 +212,8 @@ describe.skipIf(!RUN)("e2e: the showcase on every backend, one compose stack eac
       );
       writeExternUserModules(outDir);
       injectProxyCAsIfPresent(outDir);
+      // LOOM_E2E_GRADLE_INIT: resolve Maven Central through a mirror (429s under load).
+      applyGradleMirror(outDir);
       const project = `loom-e2e-${platform}`;
       variants.set(platform, {
         platform,

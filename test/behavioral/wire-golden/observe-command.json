@@ -1,0 +1,1018 @@
+{
+  "case": "observe-command",
+  "oracle": "node",
+  "entries": [
+    {
+      "seq": 0,
+      "method": "POST",
+      "path": "/api/orders",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 1,
+      "method": "GET",
+      "path": "/api/trails",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "action": "create",
+            "actor": {
+              "causedBy": null,
+              "homeOrg": null,
+              "id": "<volatile:key>",
+              "isSystem": false,
+              "operatingOrg": null,
+              "permissions": null,
+              "role": "clerk"
+            },
+            "cmd": "<uuid>",
+            "id": "<volatile:key>",
+            "isPublic": true,
+            "rowVersion": 1,
+            "title": "first"
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 1,
+        "totalPages": 1
+      }
+    },
+    {
+      "seq": 2,
+      "method": "POST",
+      "path": "/api/orders/{id}/update",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 3,
+      "method": "GET",
+      "path": "/api/trails?dir=desc&sort=title",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "action": "update",
+            "actor": {
+              "causedBy": null,
+              "homeOrg": null,
+              "id": "<volatile:key>",
+              "isSystem": false,
+              "operatingOrg": null,
+              "permissions": null,
+              "role": "clerk"
+            },
+            "cmd": "<uuid>",
+            "id": "<volatile:key>",
+            "isPublic": true,
+            "rowVersion": 1,
+            "title": "renamed"
+          },
+          {
+            "action": "create",
+            "actor": {
+              "causedBy": null,
+              "homeOrg": null,
+              "id": "<volatile:key>",
+              "isSystem": false,
+              "operatingOrg": null,
+              "permissions": null,
+              "role": "clerk"
+            },
+            "cmd": "<uuid>",
+            "id": "<volatile:key>",
+            "isPublic": true,
+            "rowVersion": 1,
+            "title": "first"
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 2,
+        "totalPages": 1
+      }
+    },
+    {
+      "seq": 4,
+      "method": "POST",
+      "path": "/api/pairs",
+      "status": 200,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 5,
+      "method": "GET",
+      "path": "/api/trails",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "action": "create",
+            "actor": {
+              "causedBy": null,
+              "homeOrg": null,
+              "id": "<volatile:key>",
+              "isSystem": false,
+              "operatingOrg": null,
+              "permissions": null,
+              "role": "clerk"
+            },
+            "cmd": "<uuid>",
+            "id": "<volatile:key>",
+            "isPublic": true,
+            "rowVersion": 1,
+            "title": "first"
+          },
+          {
+            "action": "update",
+            "actor": {
+              "causedBy": null,
+              "homeOrg": null,
+              "id": "<volatile:key>",
+              "isSystem": false,
+              "operatingOrg": null,
+              "permissions": null,
+              "role": "clerk"
+            },
+            "cmd": "<uuid>",
+            "id": "<volatile:key>",
+            "isPublic": true,
+            "rowVersion": 1,
+            "title": "renamed"
+          },
+          {
+            "action": "OpenPair",
+            "actor": {
+              "causedBy": null,
+              "homeOrg": null,
+              "id": "<volatile:key>",
+              "isSystem": false,
+              "operatingOrg": null,
+              "permissions": null,
+              "role": "clerk"
+            },
+            "cmd": "<uuid>",
+            "id": "<volatile:key>",
+            "isPublic": true,
+            "rowVersion": 1,
+            "title": "pair"
+          },
+          {
+            "action": "OpenPair",
+            "actor": {
+              "causedBy": null,
+              "homeOrg": null,
+              "id": "<volatile:key>",
+              "isSystem": false,
+              "operatingOrg": null,
+              "permissions": null,
+              "role": "clerk"
+            },
+            "cmd": "<uuid>",
+            "id": "<volatile:key>",
+            "isPublic": true,
+            "rowVersion": 1,
+            "title": "pair"
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 4,
+        "totalPages": 1
+      }
+    },
+    {
+      "seq": 6,
+      "method": "GET",
+      "path": "/api/trails",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "action": "create",
+            "actor": {
+              "causedBy": null,
+              "homeOrg": null,
+              "id": "<volatile:key>",
+              "isSystem": false,
+              "operatingOrg": null,
+              "permissions": null,
+              "role": "clerk"
+            },
+            "cmd": "<uuid>",
+            "id": "<volatile:key>",
+            "isPublic": true,
+            "rowVersion": 1,
+            "title": "first"
+          },
+          {
+            "action": "update",
+            "actor": {
+              "causedBy": null,
+              "homeOrg": null,
+              "id": "<volatile:key>",
+              "isSystem": false,
+              "operatingOrg": null,
+              "permissions": null,
+              "role": "clerk"
+            },
+            "cmd": "<uuid>",
+            "id": "<volatile:key>",
+            "isPublic": true,
+            "rowVersion": 1,
+            "title": "renamed"
+          },
+          {
+            "action": "OpenPair",
+            "actor": {
+              "causedBy": null,
+              "homeOrg": null,
+              "id": "<volatile:key>",
+              "isSystem": false,
+              "operatingOrg": null,
+              "permissions": null,
+              "role": "clerk"
+            },
+            "cmd": "<uuid>",
+            "id": "<volatile:key>",
+            "isPublic": true,
+            "rowVersion": 1,
+            "title": "pair"
+          },
+          {
+            "action": "OpenPair",
+            "actor": {
+              "causedBy": null,
+              "homeOrg": null,
+              "id": "<volatile:key>",
+              "isSystem": false,
+              "operatingOrg": null,
+              "permissions": null,
+              "role": "clerk"
+            },
+            "cmd": "<uuid>",
+            "id": "<volatile:key>",
+            "isPublic": true,
+            "rowVersion": 1,
+            "title": "pair"
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 4,
+        "totalPages": 1
+      }
+    },
+    {
+      "seq": 7,
+      "method": "POST",
+      "path": "/api/workflows/restock",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 8,
+      "method": "GET",
+      "path": "/api/trails",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "action": "create",
+            "actor": {
+              "causedBy": null,
+              "homeOrg": null,
+              "id": "<volatile:key>",
+              "isSystem": false,
+              "operatingOrg": null,
+              "permissions": null,
+              "role": "clerk"
+            },
+            "cmd": "<uuid>",
+            "id": "<volatile:key>",
+            "isPublic": true,
+            "rowVersion": 1,
+            "title": "first"
+          },
+          {
+            "action": "update",
+            "actor": {
+              "causedBy": null,
+              "homeOrg": null,
+              "id": "<volatile:key>",
+              "isSystem": false,
+              "operatingOrg": null,
+              "permissions": null,
+              "role": "clerk"
+            },
+            "cmd": "<uuid>",
+            "id": "<volatile:key>",
+            "isPublic": true,
+            "rowVersion": 1,
+            "title": "renamed"
+          },
+          {
+            "action": "OpenPair",
+            "actor": {
+              "causedBy": null,
+              "homeOrg": null,
+              "id": "<volatile:key>",
+              "isSystem": false,
+              "operatingOrg": null,
+              "permissions": null,
+              "role": "clerk"
+            },
+            "cmd": "<uuid>",
+            "id": "<volatile:key>",
+            "isPublic": true,
+            "rowVersion": 1,
+            "title": "pair"
+          },
+          {
+            "action": "OpenPair",
+            "actor": {
+              "causedBy": null,
+              "homeOrg": null,
+              "id": "<volatile:key>",
+              "isSystem": false,
+              "operatingOrg": null,
+              "permissions": null,
+              "role": "clerk"
+            },
+            "cmd": "<uuid>",
+            "id": "<volatile:key>",
+            "isPublic": true,
+            "rowVersion": 1,
+            "title": "pair"
+          },
+          {
+            "action": "Restock",
+            "actor": {
+              "causedBy": null,
+              "homeOrg": null,
+              "id": "<volatile:key>",
+              "isSystem": false,
+              "operatingOrg": null,
+              "permissions": null,
+              "role": "clerk"
+            },
+            "cmd": "<uuid>",
+            "id": "<volatile:key>",
+            "isPublic": true,
+            "rowVersion": 1,
+            "title": "restocked"
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 5,
+        "totalPages": 1
+      }
+    },
+    {
+      "seq": 9,
+      "method": "POST",
+      "path": "/api/orders/{id}/bump",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 10,
+      "method": "GET",
+      "path": "/api/trails",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "action": "create",
+            "actor": {
+              "causedBy": null,
+              "homeOrg": null,
+              "id": "<volatile:key>",
+              "isSystem": false,
+              "operatingOrg": null,
+              "permissions": null,
+              "role": "clerk"
+            },
+            "cmd": "<uuid>",
+            "id": "<volatile:key>",
+            "isPublic": true,
+            "rowVersion": 1,
+            "title": "first"
+          },
+          {
+            "action": "update",
+            "actor": {
+              "causedBy": null,
+              "homeOrg": null,
+              "id": "<volatile:key>",
+              "isSystem": false,
+              "operatingOrg": null,
+              "permissions": null,
+              "role": "clerk"
+            },
+            "cmd": "<uuid>",
+            "id": "<volatile:key>",
+            "isPublic": true,
+            "rowVersion": 1,
+            "title": "renamed"
+          },
+          {
+            "action": "OpenPair",
+            "actor": {
+              "causedBy": null,
+              "homeOrg": null,
+              "id": "<volatile:key>",
+              "isSystem": false,
+              "operatingOrg": null,
+              "permissions": null,
+              "role": "clerk"
+            },
+            "cmd": "<uuid>",
+            "id": "<volatile:key>",
+            "isPublic": true,
+            "rowVersion": 1,
+            "title": "pair"
+          },
+          {
+            "action": "OpenPair",
+            "actor": {
+              "causedBy": null,
+              "homeOrg": null,
+              "id": "<volatile:key>",
+              "isSystem": false,
+              "operatingOrg": null,
+              "permissions": null,
+              "role": "clerk"
+            },
+            "cmd": "<uuid>",
+            "id": "<volatile:key>",
+            "isPublic": true,
+            "rowVersion": 1,
+            "title": "pair"
+          },
+          {
+            "action": "Restock",
+            "actor": {
+              "causedBy": null,
+              "homeOrg": null,
+              "id": "<volatile:key>",
+              "isSystem": false,
+              "operatingOrg": null,
+              "permissions": null,
+              "role": "clerk"
+            },
+            "cmd": "<uuid>",
+            "id": "<volatile:key>",
+            "isPublic": true,
+            "rowVersion": 1,
+            "title": "restocked"
+          },
+          {
+            "action": "bump",
+            "actor": {
+              "causedBy": null,
+              "homeOrg": null,
+              "id": "<volatile:key>",
+              "isSystem": false,
+              "operatingOrg": null,
+              "permissions": null,
+              "role": "clerk"
+            },
+            "cmd": "<uuid>",
+            "id": "<volatile:key>",
+            "isPublic": true,
+            "rowVersion": 1,
+            "title": "renamed"
+          },
+          {
+            "action": "Echo.Bumped",
+            "actor": {
+              "causedBy": "bob",
+              "homeOrg": null,
+              "id": "<volatile:key>",
+              "isSystem": true,
+              "operatingOrg": null,
+              "permissions": null,
+              "role": null
+            },
+            "cmd": "<uuid>",
+            "id": "<volatile:key>",
+            "isPublic": true,
+            "rowVersion": 1,
+            "title": "echo"
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 7,
+        "totalPages": 1
+      }
+    },
+    {
+      "seq": 11,
+      "method": "DELETE",
+      "path": "/api/orders/{id}",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 12,
+      "method": "GET",
+      "path": "/api/trails",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "action": "create",
+            "actor": {
+              "causedBy": null,
+              "homeOrg": null,
+              "id": "<volatile:key>",
+              "isSystem": false,
+              "operatingOrg": null,
+              "permissions": null,
+              "role": "clerk"
+            },
+            "cmd": "<uuid>",
+            "id": "<volatile:key>",
+            "isPublic": true,
+            "rowVersion": 1,
+            "title": "first"
+          },
+          {
+            "action": "update",
+            "actor": {
+              "causedBy": null,
+              "homeOrg": null,
+              "id": "<volatile:key>",
+              "isSystem": false,
+              "operatingOrg": null,
+              "permissions": null,
+              "role": "clerk"
+            },
+            "cmd": "<uuid>",
+            "id": "<volatile:key>",
+            "isPublic": true,
+            "rowVersion": 1,
+            "title": "renamed"
+          },
+          {
+            "action": "OpenPair",
+            "actor": {
+              "causedBy": null,
+              "homeOrg": null,
+              "id": "<volatile:key>",
+              "isSystem": false,
+              "operatingOrg": null,
+              "permissions": null,
+              "role": "clerk"
+            },
+            "cmd": "<uuid>",
+            "id": "<volatile:key>",
+            "isPublic": true,
+            "rowVersion": 1,
+            "title": "pair"
+          },
+          {
+            "action": "OpenPair",
+            "actor": {
+              "causedBy": null,
+              "homeOrg": null,
+              "id": "<volatile:key>",
+              "isSystem": false,
+              "operatingOrg": null,
+              "permissions": null,
+              "role": "clerk"
+            },
+            "cmd": "<uuid>",
+            "id": "<volatile:key>",
+            "isPublic": true,
+            "rowVersion": 1,
+            "title": "pair"
+          },
+          {
+            "action": "Restock",
+            "actor": {
+              "causedBy": null,
+              "homeOrg": null,
+              "id": "<volatile:key>",
+              "isSystem": false,
+              "operatingOrg": null,
+              "permissions": null,
+              "role": "clerk"
+            },
+            "cmd": "<uuid>",
+            "id": "<volatile:key>",
+            "isPublic": true,
+            "rowVersion": 1,
+            "title": "restocked"
+          },
+          {
+            "action": "bump",
+            "actor": {
+              "causedBy": null,
+              "homeOrg": null,
+              "id": "<volatile:key>",
+              "isSystem": false,
+              "operatingOrg": null,
+              "permissions": null,
+              "role": "clerk"
+            },
+            "cmd": "<uuid>",
+            "id": "<volatile:key>",
+            "isPublic": true,
+            "rowVersion": 1,
+            "title": "renamed"
+          },
+          {
+            "action": "Echo.Bumped",
+            "actor": {
+              "causedBy": "bob",
+              "homeOrg": null,
+              "id": "<volatile:key>",
+              "isSystem": true,
+              "operatingOrg": null,
+              "permissions": null,
+              "role": null
+            },
+            "cmd": "<uuid>",
+            "id": "<volatile:key>",
+            "isPublic": true,
+            "rowVersion": 1,
+            "title": "echo"
+          },
+          {
+            "action": "destroy",
+            "actor": {
+              "causedBy": null,
+              "homeOrg": null,
+              "id": "<volatile:key>",
+              "isSystem": false,
+              "operatingOrg": null,
+              "permissions": null,
+              "role": "clerk"
+            },
+            "cmd": "<uuid>",
+            "id": "<volatile:key>",
+            "isPublic": true,
+            "rowVersion": 1,
+            "title": "renamed"
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 8,
+        "totalPages": 1
+      }
+    },
+    {
+      "seq": 13,
+      "method": "GET",
+      "path": "/api/orders/{id}",
+      "status": 404,
+      "body": {
+        "code": "problem.not-found",
+        "detail": "Order {id} not found",
+        "instance": "/api/orders/{id}",
+        "params": {
+          "type": "Orders.Order"
+        },
+        "status": 404,
+        "title": "Not Found",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 14,
+      "method": "GET",
+      "path": "/api/orders",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "id": "<volatile:key>",
+            "qty": 1,
+            "rowVersion": 1,
+            "title": "pair"
+          },
+          {
+            "id": "<volatile:key>",
+            "qty": 2,
+            "rowVersion": 1,
+            "title": "pair"
+          },
+          {
+            "id": "<volatile:key>",
+            "qty": 9,
+            "rowVersion": 1,
+            "title": "restocked"
+          },
+          {
+            "id": "<volatile:key>",
+            "qty": 0,
+            "rowVersion": 1,
+            "title": "echo"
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 4,
+        "totalPages": 1
+      }
+    },
+    {
+      "seq": 15,
+      "method": "POST",
+      "path": "/api/trails",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 16,
+      "method": "GET",
+      "path": "/api/trails/{id}",
+      "status": 200,
+      "body": {
+        "action": "manual",
+        "actor": null,
+        "cmd": "none",
+        "id": "<volatile:key>",
+        "isPublic": false,
+        "rowVersion": 1,
+        "title": "own"
+      }
+    },
+    {
+      "seq": 17,
+      "method": "GET",
+      "path": "/api/trails",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "action": "create",
+            "actor": {
+              "causedBy": null,
+              "homeOrg": null,
+              "id": "<volatile:key>",
+              "isSystem": false,
+              "operatingOrg": null,
+              "permissions": null,
+              "role": "clerk"
+            },
+            "cmd": "<uuid>",
+            "id": "<volatile:key>",
+            "isPublic": true,
+            "rowVersion": 1,
+            "title": "first"
+          },
+          {
+            "action": "update",
+            "actor": {
+              "causedBy": null,
+              "homeOrg": null,
+              "id": "<volatile:key>",
+              "isSystem": false,
+              "operatingOrg": null,
+              "permissions": null,
+              "role": "clerk"
+            },
+            "cmd": "<uuid>",
+            "id": "<volatile:key>",
+            "isPublic": true,
+            "rowVersion": 1,
+            "title": "renamed"
+          },
+          {
+            "action": "OpenPair",
+            "actor": {
+              "causedBy": null,
+              "homeOrg": null,
+              "id": "<volatile:key>",
+              "isSystem": false,
+              "operatingOrg": null,
+              "permissions": null,
+              "role": "clerk"
+            },
+            "cmd": "<uuid>",
+            "id": "<volatile:key>",
+            "isPublic": true,
+            "rowVersion": 1,
+            "title": "pair"
+          },
+          {
+            "action": "OpenPair",
+            "actor": {
+              "causedBy": null,
+              "homeOrg": null,
+              "id": "<volatile:key>",
+              "isSystem": false,
+              "operatingOrg": null,
+              "permissions": null,
+              "role": "clerk"
+            },
+            "cmd": "<uuid>",
+            "id": "<volatile:key>",
+            "isPublic": true,
+            "rowVersion": 1,
+            "title": "pair"
+          },
+          {
+            "action": "Restock",
+            "actor": {
+              "causedBy": null,
+              "homeOrg": null,
+              "id": "<volatile:key>",
+              "isSystem": false,
+              "operatingOrg": null,
+              "permissions": null,
+              "role": "clerk"
+            },
+            "cmd": "<uuid>",
+            "id": "<volatile:key>",
+            "isPublic": true,
+            "rowVersion": 1,
+            "title": "restocked"
+          },
+          {
+            "action": "bump",
+            "actor": {
+              "causedBy": null,
+              "homeOrg": null,
+              "id": "<volatile:key>",
+              "isSystem": false,
+              "operatingOrg": null,
+              "permissions": null,
+              "role": "clerk"
+            },
+            "cmd": "<uuid>",
+            "id": "<volatile:key>",
+            "isPublic": true,
+            "rowVersion": 1,
+            "title": "renamed"
+          },
+          {
+            "action": "Echo.Bumped",
+            "actor": {
+              "causedBy": "bob",
+              "homeOrg": null,
+              "id": "<volatile:key>",
+              "isSystem": true,
+              "operatingOrg": null,
+              "permissions": null,
+              "role": null
+            },
+            "cmd": "<uuid>",
+            "id": "<volatile:key>",
+            "isPublic": true,
+            "rowVersion": 1,
+            "title": "echo"
+          },
+          {
+            "action": "destroy",
+            "actor": {
+              "causedBy": null,
+              "homeOrg": null,
+              "id": "<volatile:key>",
+              "isSystem": false,
+              "operatingOrg": null,
+              "permissions": null,
+              "role": "clerk"
+            },
+            "cmd": "<uuid>",
+            "id": "<volatile:key>",
+            "isPublic": true,
+            "rowVersion": 1,
+            "title": "renamed"
+          },
+          {
+            "action": "manual",
+            "actor": null,
+            "cmd": "none",
+            "id": "<volatile:key>",
+            "isPublic": false,
+            "rowVersion": 1,
+            "title": "own"
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 9,
+        "totalPages": 1
+      }
+    },
+    {
+      "seq": 18,
+      "method": "PATCH",
+      "path": "/api/orders",
+      "status": 405,
+      "body": {
+        "code": "problem.method-not-allowed",
+        "detail": "method PATCH is not supported for /api/orders",
+        "instance": "/api/orders",
+        "status": 405,
+        "title": "Method Not Allowed",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 19,
+      "method": "GET",
+      "path": "/__loom_no_such_path",
+      "status": 404,
+      "body": {
+        "code": "problem.no-route",
+        "detail": "no route for GET /__loom_no_such_path",
+        "instance": "/__loom_no_such_path",
+        "status": 404,
+        "title": "Not Found",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 20,
+      "method": "POST",
+      "path": "/api/orders",
+      "status": 400,
+      "body": {
+        "code": "problem.malformed-body",
+        "detail": "Malformed JSON in request body",
+        "instance": "/api/orders",
+        "status": 400,
+        "title": "Bad Request",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 21,
+      "method": "GET",
+      "path": "/api/auth/me",
+      "status": 200,
+      "body": {
+        "id": "<volatile:key>",
+        "role": "admin"
+      }
+    },
+    {
+      "seq": 22,
+      "method": "POST",
+      "path": "/api/orders/{id}/bump",
+      "status": 404,
+      "body": {
+        "code": "problem.not-found",
+        "detail": "Order {id} not found",
+        "instance": "/api/orders/{id}/bump",
+        "params": {
+          "type": "Orders.Order"
+        },
+        "status": 404,
+        "title": "Not Found",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 23,
+      "method": "POST",
+      "path": "/api/orders/{id}/bump",
+      "status": 404,
+      "body": {
+        "code": "problem.not-found",
+        "detail": "Order {id} not found",
+        "instance": "/api/orders/{id}/bump",
+        "params": {
+          "type": "Orders.Order"
+        },
+        "status": 404,
+        "title": "Not Found",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 24,
+      "method": "POST",
+      "path": "/api/orders/{id}/bump",
+      "status": 404,
+      "body": {
+        "code": "problem.not-found",
+        "detail": "Order {id} not found",
+        "instance": "/api/orders/{id}/bump",
+        "params": {
+          "type": "Orders.Order"
+        },
+        "status": 404,
+        "title": "Not Found",
+        "type": "about:blank"
+      }
+    }
+  ]
+}

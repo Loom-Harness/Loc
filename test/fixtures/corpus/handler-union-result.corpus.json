@@ -1,0 +1,13 @@
+{
+  "title": "a scaffolded handler answers any inline union (with or without an error variant) on the tagged type wire",
+  "doc": "payloads",
+  "backends": [
+    "node"
+  ],
+  "frozenRefused": [
+    "dotnet",
+    "java",
+    "python",
+    "vanilla"
+  ]
+}

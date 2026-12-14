@@ -54,13 +54,19 @@ name: Channels (broker runtime e2e)
 # all of them on every `src/ir/**` push.
 on:
   workflow_dispatch:
+  # Nightly on main: the frozen backend cells are not in the merge queue, so this
+  # run checks them against the combined tree.
+  schedule:
+    - cron: '47 4 * * *'
   # The merge queue runs every suite against the rebased candidate; `merge_group`
   # is not `pull_request`, so the label guard on each job short-circuits true.
   merge_group:
   # On-demand per-PR run: apply the `run-channels` label to a PR to run this
   # suite against that branch before it reaches the queue.
+  # A re-mint PR (or `run-frozen`) runs the frozen cells; `labeled` with
+  # `run-channels` runs the node cells.
   pull_request:
-    types: [labeled]
+    types: [opened, synchronize, reopened, ready_for_review, labeled]
 
 permissions:
   contents: read
@@ -70,6 +76,49 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  # Cell selection: the node cells keep this workflow's tier; every frozen-backend
+  # cell runs only when the frozen-scope decision says so (lock re-mint, `run-frozen`,
+  # nightly, dispatch) -- never in the merge queue.  scripts/ci-cells.mjs;
+  # docs/ci-gating.md -> "Frozen-target legs".
+  cells:
+    if: github.event_name != 'pull_request' || github.event.pull_request.draft == false || github.event.label.name == 'run-channels'
+    permissions:
+      contents: read
+      pull-requests: read
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      matrix: ${{ steps.pick.outputs.matrix }}
+      any: ${{ steps.pick.outputs.any }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          sparse-checkout: |
+            scripts/frozen-scope.mjs
+            scripts/ci-cells.mjs
+          sparse-checkout-cone-mode: false
+      - id: pick
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EVENT: ${{ github.event_name }}
+          EVENT_LABEL: ${{ github.event.label.name }}
+          REPO: ${{ github.repository }}
+          PR: ${{ github.event.pull_request.number }}
+          LABELS: ${{ join(github.event.pull_request.labels.*.name, ',') }}
+          NODE_LABEL: 'run-channels'
+          OUT_PREFIX: ''
+          CELLS: |
+            [
+            {"backend": "node", "scripts": "test:channels test:channels-rabbit test:channels-kafka test:saga-redelivery-node"},
+            {"backend": "node-mikroorm", "scripts": "test:channels-mikroorm test:channels-rabbit-mikroorm test:saga-redelivery-node-mikroorm"},
+            {"backend": "python", "scripts": "test:channels-python test:channels-rabbit-python test:channels-kafka-python test:saga-redelivery-python", "frozen": true},
+            {"backend": "dotnet", "scripts": "test:channels-dotnet test:channels-rabbit-dotnet test:channels-kafka-dotnet test:saga-redelivery-dotnet", "frozen": true},
+            {"backend": "dotnet-dapper", "scripts": "test:channels-rabbit-dotnet-dapper test:saga-redelivery-dotnet-dapper", "frozen": true},
+            {"backend": "java", "scripts": "test:channels-java test:channels-rabbit-java test:channels-kafka-java test:saga-redelivery-java", "frozen": true},
+            {"backend": "elixir", "scripts": "test:channels-elixir test:channels-rabbit-elixir test:channels-kafka-elixir test:saga-redelivery-elixir", "frozen": true}
+            ]
+        run: node scripts/ci-cells.mjs
+
   # ---------------------------------------------------------------------
   # Every broker, one job per backend.  The backend's toolchain is set up
   # once and its suites run one after another: redis (broadcast/ephemeral,
@@ -83,38 +132,16 @@ jobs:
   # stop the next: the job runs them all and fails if any failed.
   # ---------------------------------------------------------------------
   channels-e2e:
+    needs: cells
     if: >-
       github.event_name != 'pull_request' ||
-      github.event.label.name == 'run-channels'
+      github.event.label.name == 'run-channels' ||
+      needs.cells.outputs.any == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 45
     strategy:
       fail-fast: false
-      matrix:
-        include:
-          - backend: node
-            scripts: test:channels test:channels-rabbit test:channels-kafka test:saga-redelivery-node
-          # The SECOND node persistence adapter: the same choreography with
-          # `persistence: mikroorm` forced onto both deployables, so the broker
-          # DRIVER + producer tee + consumer loop are proven at runtime on that
-          # adapter.  Its rabbit suite is the one that runs the OUTBOX RELAY
-          # (queue/work is the only shipped durable broker combo); it has no
-          # kafka suite.
-          - backend: node-mikroorm
-            scripts: test:channels-mikroorm test:channels-rabbit-mikroorm test:saga-redelivery-node-mikroorm
-          - backend: python
-            scripts: test:channels-python test:channels-rabbit-python test:channels-kafka-python test:saga-redelivery-python
-          - backend: dotnet
-            scripts: test:channels-dotnet test:channels-rabbit-dotnet test:channels-kafka-dotnet test:saga-redelivery-dotnet
-          # The SECOND .NET persistence adapter: the rabbit suite with
-          # `persistence: dapper` forced onto both deployables, so the
-          # redelivery witness runs on the Dapper unit of work's transaction.
-          - backend: dotnet-dapper
-            scripts: test:channels-rabbit-dotnet-dapper test:saga-redelivery-dotnet-dapper
-          - backend: java
-            scripts: test:channels-java test:channels-rabbit-java test:channels-kafka-java test:saga-redelivery-java
-          - backend: elixir
-            scripts: test:channels-elixir test:channels-rabbit-elixir test:channels-kafka-elixir test:saga-redelivery-elixir
+      matrix: ${{ fromJSON(needs.cells.outputs.matrix) }}
     name: channels-e2e (${{ matrix.backend }})
     services:
       postgres:
@@ -162,6 +189,11 @@ jobs:
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '9.6.1'
+      - name: Resolve Gradle through the Central mirror
+        if: matrix.backend == 'java'
+        uses: ./.github/actions/gradle-mirror
+        with:
+          cache: 'true'
 
       - name: Set up .NET (dotnet, dotnet-dapper)
         if: startsWith(matrix.backend, 'dotnet')
@@ -274,7 +306,7 @@ jobs:
     # rollup with it instead of posting a spurious FAILURE on the stale SHA; a
     # lone cancelled need on a live run (a job timeout) still fails below.
     if: ${{ !cancelled() }}
-    needs: [channels-e2e, channels-e2e-auth]
+    needs: [cells, channels-e2e, channels-e2e-auth]
     runs-on: ubuntu-latest
     steps:
       - name: fail if any needed job failed

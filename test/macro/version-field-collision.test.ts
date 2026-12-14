@@ -48,7 +48,9 @@ describe("a user `version` field is plain data", () => {
       const files = await generateSystemFiles(system(`version: ${type}`));
       const sql = [...files].find(([p]) => p.endsWith("_ops_initial.sql"))?.[1] ?? "";
       expect(sql).toContain(`"row_version" INTEGER NOT NULL DEFAULT 1`);
-      expect(sql).not.toContain(`"version" INTEGER NOT NULL DEFAULT 1`);
+      // The user's `version` is its own column: the counter never aliases it.
+      expect(sql.match(/"row_version" INTEGER/g)).toHaveLength(1);
+      expect(sql).toMatch(/"version" (INTEGER|TEXT|DECIMAL)/);
       const repo = files.get("svc/ops/release.repository.ts") ?? "";
       // The read/compare/bump names the counter, never the user's field.
       expect(repo).toContain("const expected = expectedVersion ?? aggregate.rowVersion;");

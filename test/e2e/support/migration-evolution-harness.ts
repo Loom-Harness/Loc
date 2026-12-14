@@ -1321,7 +1321,8 @@ export async function runFieldDefaultEvolutionGate(): Promise<void> {
     expect(deltaSql).toContain(
       `ALTER TABLE "ord"."orders" ADD COLUMN "status" TEXT NOT NULL DEFAULT 'pending';`,
     );
-    expect(deltaSql).toContain(`ALTER TABLE "ord"."orders" ALTER COLUMN "status" DROP DEFAULT;`);
+    // The model default stays in the database (#6489): nothing drops it again.
+    expect(deltaSql).not.toContain("DROP DEFAULT");
     // No hand-holding: the author wrote no backfill and got no TODO.
     expect(deltaSql).not.toContain("TODO backfill");
 
@@ -1330,7 +1331,7 @@ export async function runFieldDefaultEvolutionGate(): Promise<void> {
     psql(pg, "fielddefault", deltaSql);
     expect(psql(pg, "fielddefault", `SELECT "status" FROM "ord"."orders"`)).toBe("pending");
 
-    // (c) …and the column kept NO default.  Compared against a schema Postgres
+    // (c) …and the column KEPT its default.  Compared against a schema Postgres
     // built independently from the v2 source, so this is "the two databases are
     // the same", not "the string I expected came back".
     generate(v2, "node", freshTree);
@@ -1358,29 +1359,24 @@ export async function runFieldDefaultEvolutionGate(): Promise<void> {
           `WHERE table_schema = '${schema}' AND table_name = 'orders'`,
       );
     expect(describeCols("ord")).toBe(describeCols("ord_fresh"));
-    expect(describeCols("ord")).toContain("status text null=NO default=<none>");
+    expect(describeCols("ord")).toContain("status text null=NO default='pending'::text");
 
-    // The contract that follows from (c), pinned in both directions so the
-    // DROP DEFAULT cannot silently stop happening: an INSERT that omits the
-    // column is refused on the migrated schema EXACTLY as it is on the fresh
-    // one.  D-3's point is that the default never outlives its migration —
-    // supplying the value stays the domain layer's job.
-    const insertOmitting = (schema: string): string | undefined => {
-      try {
-        psql(
-          pg,
-          "fielddefault",
-          `INSERT INTO "${schema}"."orders" ("id", "note", "row_version") ` +
-            `VALUES ('22222222-2222-2222-2222-222222222222', 'omitted', 1)`,
-        );
-        return undefined;
-      } catch (e) {
-        return String((e as Error).message);
-      }
-    };
-    for (const schema of ["ord", "ord_fresh"]) {
-      expect(insertOmitting(schema)).toMatch(/violates not-null constraint/);
+    // The contract that follows from (c): a writer outside Loom that omits
+    // the column (an old pod during a rolling deploy, raw SQL) takes the
+    // model's own default on the migrated schema and on the fresh one alike.
+    for (const [i, schema] of ["ord", "ord_fresh"].entries()) {
+      const id = `4444444${i}-4444-4444-4444-444444444444`;
+      psql(
+        pg,
+        "fielddefault",
+        `INSERT INTO "${schema}"."orders" ("id", "note", "row_version") ` +
+          `VALUES ('${id}', 'omitted', 1)`,
+      );
+      expect(
+        psql(pg, "fielddefault", `SELECT "status" FROM "${schema}"."orders" WHERE "id" = '${id}'`),
+      ).toBe("pending");
     }
+    psql(pg, "fielddefault", `DELETE FROM "ord"."orders" WHERE "note" = 'omitted'`);
 
     // And a row that DOES supply it still inserts — the table is working, not
     // merely well-described.
@@ -1399,7 +1395,7 @@ export async function runFieldDefaultEvolutionGate(): Promise<void> {
     ).toBe("post-migration=shipped,seeded=pending");
 
     // Re-generating against the now-baked baseline emits nothing: the delta is
-    // naturally inert, so the DEFAULT/DROP pair cannot churn on every regen.
+    // naturally inert, so the default cannot churn on every regen.
     generate(v2, "node", tree);
     expect(
       migrationEntries(migDir)

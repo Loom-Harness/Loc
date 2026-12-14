@@ -47,6 +47,11 @@ export type PostFreezeConstruct =
    *  result: the wrapper rolls a declared error back and answers it at its
    *  status (the call step's `declaredErrors`, `src/ir/plan/handler-hatch.ts`). */
   | "result:declaredError@externHandler"
+  /** A command or query handler answering an inline union with more than one
+   *  non-`error` variant (`int or string`, `int or Unsettled or string`): the
+   *  tagged `type` wire tells the variants apart, which the frozen backends'
+   *  handler results do not carry. */
+  | "result:multiSuccess@handler"
   /** A command or query handler, or a workflow `create`, whose answered
    *  `return match { cond => value, …, else => value }` yields different
    *  variants of a `T or E` result: each arm answers its own tag
@@ -97,8 +102,8 @@ export type PostFreezeConstruct =
    *  caller's active membership there, and `currentUser.role` is that
    *  membership's role, not a token claim (`src/ir/plan/membership-role.ts`). */
   | "read:membershipRole@principal"
-  /** An `accessRecord` aggregate: a switch of the operating org outside the
-   *  caller's top-level org needs a reason and writes the record
+  /** An `accessRecord` aggregate: a switch of the operating org to an org
+   *  other than the caller's home org needs a reason and writes the record
    *  (`src/ir/plan/access-record.ts`). */
   | "aggregate:accessRecord@context"
   /** An audited aggregate's history in a system with a `tenantMembership`
@@ -150,6 +155,7 @@ export const POST_FREEZE_CONSTRUCTS: readonly PostFreezeConstruct[] = [
   "aggregate:builtin@context",
   "gate:requires@extern",
   "result:declaredError@externHandler",
+  "result:multiSuccess@handler",
   "result:perArmMatch@entry",
   "history:multiSchema@deployable",
   "read:afterDelete@workflow",

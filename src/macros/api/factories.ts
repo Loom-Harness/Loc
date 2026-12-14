@@ -55,6 +55,7 @@ import type {
   NotFoundStmt,
   ObjectFieldInit,
   ObjectLit,
+  ObserveDecl,
   Operation,
   Parameter,
   ParenExpr,
@@ -622,8 +623,13 @@ export function assignStmtPath(path: string[], value: Expression): AssignOrCallS
  * `assignStmt`, this sets the LValue's `call` flag and carries argument
  * expressions — the statement is an invocation, not an assignment (grammar
  * `AssignOrCallStmt` with no mutation suffix).  Used to emit the op-call in a
- * generated `commandHandler` body (`o.cancel()`). */
-export function callStmt(path: string[], args: Expression[] = []): AssignOrCallStmt {
+ * generated `commandHandler` body (`o.cancel()`) and an observer's append
+ * (`AuditEntry.create(kind: change, …)`, named arguments after positional). */
+export function callStmt(
+  path: string[],
+  args: Expression[] = [],
+  namedArgs: readonly { name: string; value: Expression }[] = [],
+): AssignOrCallStmt {
   if (path.length === 0) throw new Error("callStmt requires at least one path segment");
   const origin = currentOrigin();
   const lv: LValue = tag(
@@ -633,7 +639,12 @@ export function callStmt(path: string[], args: Expression[] = []): AssignOrCallS
       head: path[0]!,
       tail: path.slice(1),
       call: true,
-      args: args.map((value) => tag(mkCallArg({ $type: "CallArg", value }), origin)),
+      args: [
+        ...args.map((value) => tag(mkCallArg({ $type: "CallArg", value }), origin)),
+        ...namedArgs.map((a) =>
+          tag(mkCallArg({ $type: "CallArg", name: a.name, value: a.value }), origin),
+        ),
+      ],
     }),
     origin,
   );
@@ -1697,6 +1708,30 @@ export function savePreconditionDecl(
   );
   setContainer(expr, node, "expr");
   return node as SavePreconditionAst & AggregateMember;
+}
+
+/** `observe <events> [when <guard>] { <body> }` — an observer, a body run
+ * after the write of each listed join point, in the save's transaction. */
+export function observeDecl(
+  events: readonly ("onCreate" | "onUpdate" | "onDelete")[],
+  body: readonly Statement[],
+  guard?: Expression,
+): ObserveDecl & AggregateMember {
+  const origin = currentOrigin();
+  const node: ObserveDecl = tag(
+    mkAst<ObserveDecl>({
+      $type: "ObserveDecl",
+      events: [...events],
+      body: [...body],
+      ...(guard ? { guard } : {}),
+    }),
+    origin,
+  );
+  node.body.forEach((s, i) => {
+    setContainer(s, node, "body", i);
+  });
+  if (guard) setContainer(guard, node, "guard");
+  return node as ObserveDecl & AggregateMember;
 }
 
 /** One field/value pair inside a `stamp onCreate { ... }` /

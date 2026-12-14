@@ -26,6 +26,8 @@ import * as os from "node:os";
 import * as path from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
+// @ts-expect-error — plain .mjs script, no declarations
+import { applyGradleMirror } from "../../scripts/gradle-mirror.mjs";
 import { platformSource } from "../fixtures/corpus/backends.js";
 import { declareRunPrecondition } from "./support/run-precondition.js";
 
@@ -89,6 +91,8 @@ system Ticker {
  *  `docker build` on the host network, tagged with the name compose gives the
  *  service image, so `up` reuses it.  Returns the `up` flag to use. */
 function prebuildBehindProxy(out: string, project: string): string {
+  // LOOM_E2E_GRADLE_INIT=<init script>: resolve Maven Central through a mirror.
+  applyGradleMirror(path.join(out, "d"));
   const caDir = process.env.LOOM_E2E_CA_DIR;
   if (!caDir || !fs.existsSync(caDir)) return "--build";
   for (const crt of fs.readdirSync(caDir).filter((f) => f.endsWith(".crt"))) {

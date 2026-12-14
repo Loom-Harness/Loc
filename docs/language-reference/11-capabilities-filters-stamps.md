@@ -266,7 +266,7 @@ Validation:
 
 ## `observe` — a post-write observer
 
-`observe onCreate|onUpdate|onDelete [, …] [when <expr>] { … }` runs after the write of its join points, in the save's transaction, as an aggregate, context or capability member. Inside, `this` is the row after the write, `persisted` the row before it, with `currentUser` and `now()`. A failing observer fails the command.
+`observe onCreate|onUpdate|onDelete [, …] [when <expr>] { … }` runs after the write of its join points, in the save's transaction, as an aggregate, context or capability member. Inside, `this` is the row after the write, `persisted` the row before it, with `command`, `currentUser` and `now()`. A failing observer fails the command.
 
 ```ddd
 aggregate Order {
@@ -279,13 +279,85 @@ aggregate Order {
 }
 ```
 
+An observer appends a row with `X.create(…)` written as a statement of its own, with the same positional or named arguments as any factory call. The row is built by `X`'s factory (its defaults, create body and invariants run) and written by `X`'s repository on the observed save's transaction, after the observed write, so a refused row fails the command and rolls the write back with it. Only an aggregate that refuses every update and delete (`with appendOnly`) takes an appended row.
+
+```ddd
+aggregate Ledger with appendOnly { note: string  qty: int  create(note: string, qty: int) { } }
+aggregate Order with crudish {
+  title: string
+  qty: int
+  observe onUpdate when qty != persisted.qty { Ledger.create(note: title, qty: qty) }
+}
+```
+
+On node the observer method returns the rows and the repository writes them in the save's transaction:
+
+```ts
+// order.ts
+_observeOnUpdate(persisted: Order): Ledger[] {
+  const __appended: Ledger[] = [];
+  if (this._qty !== persisted.qty) {
+    __appended.push(Ledger.create({ note: this._title, qty: this._qty }));
+  }
+  return __appended;
+}
+
+// order.repository.ts, inside `save`'s `db.transaction(async (tx) => …)`
+if (persisted !== null) await this._writeAppended(aggregate._observeOnUpdate(persisted), pendingEvents, tx);
+
+private async _writeAppended(rows: readonly Ledger[], pendingEvents: ReturnType<Order["pullEvents"]>, tx: Tx): Promise<void> {
+  for (const row of rows) {
+    pendingEvents.push(...row.pullEvents());
+    if (row instanceof Ledger) await new LedgerRepository(tx, this.events).save(row);
+  }
+}
+```
+
+### `command` and `currentUser.copy`
+
+An observer also reads the invocation its write runs in. `command.name` is the entry invoked: the handler a route names, else `create`, `destroy`, the operation, the workflow, or `<Workflow>.<Event>` for a reactor. `command.id` is one uuid per invocation, shared by every row it writes, and `command.isPublic` is true for every entry (a request's caller, or the system principal an event runs as) and false for a write no entry makes, such as a first-boot seed. `currentUser.copy` is the copy of the caller as json ([the copy of the caller](../auth.md#the-copy-of-the-caller--principalcopy)), or null when no principal is bound. Neither name means anything outside an `observe` body: `command` is an unknown name there and `copy` is not a claim.
+
+```ddd
+aggregate Trail with appendOnly {
+  action: string  cmd: string  actor: json?
+  create(action: string, cmd: string, actor: json?) { }
+}
+aggregate Order with crudish {
+  title: string
+  observe onCreate, onUpdate, onDelete when command.isPublic {
+    Trail.create(action: command.name, cmd: command.id, actor: currentUser.copy)
+  }
+}
+```
+
+On node each write route runs as one command through its middleware, and the event dispatcher runs each reactor as a command of its own (`platform/obs/command.ts`):
+
+```ts
+// order.ts
+_observeOnCreate(): Trail[] {
+  const __appended: Trail[] = [];
+  if (currentCommand().isPublic) {
+    __appended.push(Trail.create({ action: currentCommand().name, cmd: currentCommand().id, actor: currentPrincipalCopy() }));
+  }
+  return __appended;
+}
+
+// order.routes.ts
+createRoute({ method: "post", path: "/", operationId: "createOrder", middleware: [command("create")] as const, … })
+
+// host/workflows.ts
+await runReactor(opts, "echoOnBumped", event, () => runCommand("Echo.Bumped", () => echoOnBumped(db, dispatcher, event)));
+```
+
 Validation:
 
-- the body (and the nested `if` / `match` arms) holds only `let`, `emit`, `if` and `match` statements → `loom.observe-body-statement`;
-- the guard and body read no repository and send nothing (no `exists`, repository read, resource call, domain-service call or private-operation call), and create rows only of an `is appendOnly` aggregate with no observers of its own → `loom.observe-body-effect`;
+- the body (and the nested `if` / `match` arms) holds only `let`, `emit`, `if` and `match` statements and `X.create(…)` appends → `loom.observe-body-statement`;
+- the guard and body read no repository and send nothing (no `exists`, repository read, resource call, domain-service call or private-operation call) → `loom.observe-body-effect`;
+- a created row is only appended: `X.create(…)` bound with `let` or used in an expression is refused (`loom.observe-body-effect`), as is an append to an aggregate that accepts an update or a delete, or that has observers of its own (an appended row runs no observer);
 - an event-sourced aggregate (`persistedAs: eventLog`) has no observers → `loom.observe-event-log`;
 - an observer listing `onCreate` reads no `persisted` (a created row has no stored state) → `loom.observe-persisted-on-create`;
 - a deployable on `persistence: mikroorm` refuses observers → `loom.observe-persistence-unsupported`.
+- an aggregate that is both `changeAudited` and `audited` → `loom.observe-audited`.
 
 ## `appendOnly` — rows written once
 
@@ -300,6 +372,49 @@ aggregate Ledger with appendOnly {
 
 - An operation that assigns, adds to or removes from the aggregate's state, a `destroy`, and a workflow or handler `<Repo>.remove(…)` of it are compile errors → `loom.append-only-write`. `with crudish` synthesises an `update` operation and a destroy, so declare `create` by hand.
 - Code Loom did not write (an `extern` operation or handler body, a form-C skeleton route) that reaches the guarded save answers `Immutable` (409) at run time, and the row stands.
+
+## `changeAudited` — every row change recorded
+
+`with changeAudited` is prelude source: three observers that append one built-in `AuditEntry` (kind `change`) per row a command writes, in that write's transaction, whichever operation, handler, workflow or reactor wrote it. A create records the new row as `after`, an update records `before` and `after`, a delete records the removed row as `before`. A read writes nothing and records nothing. `typeName(this)` is the host's aggregate name, resolved at compile time.
+
+```ddd
+capability changeAudited {
+  observe onCreate when command.isPublic {
+    AuditEntry.create(kind: change, targetType: typeName(this), targetId: this.id,
+      action: command.name, commandId: command.id,
+      after: snapshot(this), actor: currentUser.copy, at: now())
+  }
+  observe onUpdate when command.isPublic {
+    AuditEntry.create(kind: change, targetType: typeName(this), targetId: this.id,
+      action: command.name, commandId: command.id,
+      before: snapshot(persisted), after: snapshot(this), actor: currentUser.copy, at: now())
+  }
+  observe onDelete when command.isPublic {
+    AuditEntry.create(kind: change, targetType: typeName(this), targetId: this.id,
+      action: command.name, commandId: command.id,
+      before: snapshot(this), actor: currentUser.copy, at: now())
+  }
+}
+
+aggregate Order with crudish, changeAudited { title: string }
+```
+
+On node each observer returns the entry it appends, and the repository writes it on the save's transaction:
+
+```ts
+_observeOnUpdate(persisted: Order): AuditEntry[] {
+  const __appended: AuditEntry[] = [];
+  if (currentCommand().isPublic) {
+    __appended.push(AuditEntry.create({ kind: AuditKind.change, targetType: "Order", targetId: this.id, action: currentCommand().name, commandId: currentCommand().id, before: persisted.toSnapshot(), after: this.toSnapshot(), actor: currentPrincipalCopy(), at: new Date() }));
+  }
+  return __appended;
+}
+```
+
+- `AuditEntry.create(…)` is the one write Loom code makes to the built-in store, and only as an observer's append; anywhere else it is refused → `loom.builtin-readonly`. The append is also what gives the context its `audit_entries` table.
+- A `changeAudited` aggregate that is also `audited` (or has an `audited` action) would record each write twice → `loom.observe-audited`.
+- `typeName(x)` over anything but an aggregate row → `loom.snapshot-operand`.
+- The frozen targets refuse an `observe` member, so they refuse `changeAudited` too (`loom.target-frozen-unsupported`).
 
 ## `with <Cap>` / `implements <Cap>` — applying a capability
 

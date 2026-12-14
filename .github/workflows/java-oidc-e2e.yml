@@ -97,6 +97,10 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '9.6.1'
+      - name: Resolve Gradle through the Central mirror
+        uses: ./.github/actions/gradle-mirror
+        with:
+          cache: 'false'
 
       - name: Cache Gradle packages
         uses: actions/cache@v5

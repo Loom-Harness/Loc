@@ -30,6 +30,11 @@ import {
   moneyOp,
 } from "../../util/money-algebra.js";
 import {
+  COMMAND_MEMBERS,
+  COMMAND_NAME,
+  PRINCIPAL_COPY_MEMBER,
+} from "../../util/observe-ambient.js";
+import {
   camelId,
   opCreate,
   opDestroy,
@@ -40,10 +45,8 @@ import {
 import { PARSE_SERVICE, parseMethod } from "../../util/parse-methods.js";
 import {
   ORG_CONTEXT_ACCESSOR,
-  ORG_CONTEXT_ANCESTORS,
   ORG_CONTEXT_ORG,
   PRINCIPAL_IS_SYSTEM,
-  PRINCIPAL_OPERATING_ANCESTORS,
   PRINCIPAL_OPERATING_ORG,
   PRINCIPAL_ROLE,
 } from "../../util/principal.js";
@@ -52,7 +55,12 @@ import { QUEUE_STATS_TYPE } from "../../util/queue-stats.js";
 import { isRepoVerbAt, repositoryVerb } from "../../util/repository-contract.js";
 import { findVerb } from "../../util/resource-verbs.js";
 import { PERSISTED_NAME } from "../../util/save-precondition.js";
-import { CHANGES_FN, SNAPSHOT_FN, snapshotTypeName } from "../../util/snapshot-names.js";
+import {
+  CHANGES_FN,
+  SNAPSHOT_FN,
+  snapshotTypeName,
+  TYPE_NAME_FN,
+} from "../../util/snapshot-names.js";
 import { durationUnitOf } from "../../util/temporal.js";
 import { isValueObjectEqualsIntrinsic } from "../../util/value-object-intrinsics.js";
 import { walkerPrimitiveArgValues } from "../../util/walker-primitive-arg-values.js";
@@ -223,6 +231,8 @@ export type BindingKind =
   | "row"
   /** `persisted` in a save-time precondition: the row as stored. */
   | "persisted"
+  /** `command` in an `observe` body: the invocation the write runs in. */
+  | "command"
   | "event-param"
   | "state"
   | "derived"
@@ -280,6 +290,15 @@ export class Scope {
 }
 
 const ROOT_FRAME: Frame = { ui: false, e2e: false };
+
+/** `command` in an `observe` body (`src/util/observe-ambient.ts`). */
+const COMMAND_TY: Ty = Ty.record({
+  of: "fields",
+  name: "Command",
+  fields: Object.fromEntries(
+    Object.entries(COMMAND_MEMBERS).map(([k, t]) => [k, Ty.prim(t)]),
+  ) as Record<string, Ty>,
+});
 
 /** The two generated `test e2e` clients: the HTTP client and the Playwright
  *  page objects. */
@@ -576,11 +595,13 @@ export class Elaborator {
     // `persisted` is the host aggregate's row as stored.  A context-level one
     // has no owner on its first visit; each per-host re-visit binds it.
     // An `observe` body reads the row before the write as `persisted` too.
+    // It also reads `command`, the invocation the write runs in.
     if (isSavePrecondition(node) || isObserveDecl(node)) {
       const owner = scope.frame.owner;
       if (!owner || !isAggregate(owner)) return scope;
       const s = scope.child();
       s.bind(PERSISTED_NAME, Ty.record({ of: "aggregate", ref: owner }), node, "persisted");
+      if (isObserveDecl(node)) s.bind(COMMAND_NAME, COMMAND_TY, node, "command");
       return s;
     }
     // A policy row rule (`allow on X as x where …`): `x` is the filtered row of
@@ -2075,6 +2096,12 @@ export class Elaborator {
       for (const a of args) this.synth(a.value, scope);
       return Ty.array(AUDIT_FIELD_CHANGE);
     }
+    // `typeName(row)` — the name of the row's aggregate, a string.
+    if (name === TYPE_NAME_FN && args.length === 1 && args[0]) {
+      const row = this.synth(args[0].value, scope);
+      if (row.kind === "record" && row.shape.of === "aggregate") return Ty.prim("string");
+      return Ty.unknown("unresolved-name");
+    }
     // A walker primitive / user component invoked in call form builds a ui element.
     if (scope.frame.ui && (isWalkerPrimitive(name) || this.componentNamed(name, node)))
       return { kind: "slot" };
@@ -2230,14 +2257,11 @@ export class Elaborator {
       }
       case "principal": {
         if (name === PRINCIPAL_OPERATING_ORG || name === ORG_CONTEXT_ORG) return Ty.prim("string");
-        if (name === PRINCIPAL_OPERATING_ANCESTORS || name === ORG_CONTEXT_ANCESTORS) {
-          const registry = this.index.tenancyRegistry();
-          return registry
-            ? Ty.array({ kind: "id", target: registry, name: registry.name })
-            : Ty.unknown("unresolved-member");
-        }
         // `currentUser.isSystem` — the built-in system-principal flag (ruling D1).
         if (name === PRINCIPAL_IS_SYSTEM) return Ty.prim("bool");
+        // `currentUser.copy` in an `observe` body: the copy of the caller.
+        if (name === PRINCIPAL_COPY_MEMBER && AstUtils.getContainerOfType(ms, isObserveDecl))
+          return Ty.opt(Ty.prim("json"));
         // The membership role is a string whether or not `user { }` declares it.
         if (name === PRINCIPAL_ROLE && this.index.hasTenantMembership()) return Ty.prim("string");
         const f = shape.ref?.fields.find((x) => x.name === name);

@@ -39,7 +39,7 @@ import {
 import { devStubIdExpr } from "../_auth/dev-stub-id.js";
 import { claimFromOriginString } from "../_auth/origin-claim.js";
 import { renderPhoenixLogCall } from "../_obs/render-phoenix.js";
-import { registryAncestorsSql, registryTableSql } from "../_persistence/registry-walk.js";
+import { registryTableSql } from "../_persistence/registry-table.js";
 import { ELIXIR_RUNTIME as RT } from "../_symbols/plan.js";
 import { webFile, webPlatformModule } from "./layout.js";
 
@@ -166,7 +166,7 @@ export function emitAuth(args: AuthEmitArgs): AuthEmitResult {
 
 /** The modules and table the switch gate's registry reads use: the registry's
  *  repository (its `find_by_id/2` applies the registry's read scope), the
- *  Ecto repo, and the quoted registry table the ancestors walk reads. */
+ *  Ecto repo, and the quoted registry table. */
 function orgRegistryModules(
   sys: AuthEmitArgs["sys"],
   appModule: string,
@@ -209,7 +209,7 @@ function renderAuthPlug(
   auth: AuthIR | undefined,
   tenantClaim?: string,
   hasFieldMask = false,
-  plan: OrgContextPlan = { gate: false, ancestors: false },
+  plan: OrgContextPlan = { gate: false },
   forwardCaller = false,
   registryModules?: { repository: string; repo: string; table: string },
 ): string {
@@ -229,7 +229,6 @@ function renderAuthPlug(
   // home org is admitted when the caller can read that registry row through
   // the registry's read scope; elsewhere only the home org is.
   const host = orgContext && !!plan.registry && !!registryModules;
-  const ancestors = host && plan.ancestors;
   const operatingOrgPipe = orgContext ? " |> put_operating_org()" : "";
   // The gate compares org IDS: the caller's home org is its tenancy claim.  A
   // request whose `x-org-context` names any other org, or any org at all when
@@ -246,13 +245,8 @@ function renderAuthPlug(
   # may then switch it through \`org_context_gate/2\`.
   defp put_operating_org(user), do: in_org(user, home_org(user))
 
-  # This principal operating in \`org\`${ancestors ? " — with its ancestor set\n  # (`organizationContext.ancestors`), resolved once per principal" : ""}.
-  defp in_org(user, org)${
-    ancestors
-      ? `,
-    do: user |> Map.put(:operating_org, org) |> Map.put(:operating_ancestors, operating_ancestors_of(org))`
-      : ", do: Map.put(user, :operating_org, org)"
-  }
+  # This principal operating in \`org\`.
+  defp in_org(user, org), do: Map.put(user, :operating_org, org)
 
   # The fail-closed operating-scope switch gate: a requested \`${ORG_CONTEXT_HEADER}\`
   # org is admitted when it is the caller's home org${
@@ -280,29 +274,6 @@ ${
     case Ecto.UUID.cast(org) do
       {:ok, id} -> match?({:ok, _}, ${registryModules!.repository}.find_by_id(id, user))
       :error -> false
-    end
-  end
-`
-    : ""
-}${
-  ancestors
-    ? `
-  # \`organizationContext.ancestors\` for \`org\`: the org and every org above it,
-  # walked over \`parent\` with \`UNION\` so a cycle terminates.
-  defp operating_ancestors_of(org) do
-    case Ecto.UUID.dump(org) do
-      {:ok, raw} ->
-        %{rows: rows} =
-          Ecto.Adapters.SQL.query!(
-            ${registryModules!.repo},
-            ${elixirString(registryAncestorsSql(registryModules!.table, "$1"))},
-            [raw]
-          )
-
-        Enum.map(rows, fn [id] -> Ecto.UUID.load!(id) end)
-
-      :error ->
-        []
     end
   end
 `
@@ -710,7 +681,7 @@ ${verifierSection}
 
   defp build_user(claims) do
 ${buildUserBody}  end
-${mergeDevClaimsDef}${orgContextDef}${renderElixirSystemPrincipal(user, tenantClaim, orgContext, ancestors)}end
+${mergeDevClaimsDef}${orgContextDef}${renderElixirSystemPrincipal(user, tenantClaim, orgContext)}end
 `;
 }
 
@@ -1030,7 +1001,6 @@ function renderElixirSystemPrincipal(
   user: UserIR | undefined,
   tenantClaim: string | undefined,
   orgContext: boolean,
-  ancestors = false,
 ): string {
   if (!user) return "";
   const idKey = actorIdKey(user);
@@ -1051,12 +1021,10 @@ function renderElixirSystemPrincipal(
       : `      ${k}: if(tenant in [nil, ""], do: ${empty}, else: ${rebuilt}),`;
   });
   // The system principal's operating org is its event tenant.
-  // A reactor reading the ancestors is refused at phase ⑦
-  // (`loom.org-context-ancestors-in-reactor`): the system principal has none.
   const operatingOrg =
     tenantKey && orgContext
       ? `
-    |> Map.put(:operating_org, tenant || "")${ancestors ? "\n    |> Map.put(:operating_ancestors, [])" : ""}`
+    |> Map.put(:operating_org, tenant || "")`
       : "";
   // `tenant` is bound only where something reads it: unbound otherwise, it is
   // an unused-variable warning that `--warnings-as-errors` rejects.

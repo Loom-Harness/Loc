@@ -2,7 +2,7 @@
 // can leave the caller's top-level org, is decided once, in
 // `src/ir/plan/access-record.ts`.  A backend or validator that spells the
 // capability tag, or tests an aggregate's capabilities for it, has re-derived
-// the decision: it asks `accessRecord(sys)` / `switchLeavesTopOrg(sys)` instead.
+// the decision: it asks `accessRecord(sys)` / `switchLeavesHomeOrg(sys)` instead.
 //
 // The only other readers of the tag are the prelude that declares the
 // capability and the constant it is declared under.

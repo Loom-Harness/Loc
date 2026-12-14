@@ -68,6 +68,10 @@ jobs:
         uses: ./.github/actions/restore-loom-build
       - name: Install Loom toolchain
         run: npm ci
+      - name: Resolve Gradle through the Central mirror
+        uses: ./.github/actions/gradle-mirror
+        with:
+          cache: 'false'
 
       - name: Run the multi-backend matrix
         env:

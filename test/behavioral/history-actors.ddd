@@ -5,10 +5,10 @@
 //   - `Account` is audited and tenant-owned; its history is the subject.
 //   - `Member` is the membership aggregate; its `name` and `email` are masked
 //     from a caller without an email (`MemberProfileReader`).
-//   - `Org` is the registry tree: `A1` is a top org with a child `A2`, `B1` a
-//     second top org.  A caller with the `staff` claim reads every org, so may
-//     switch into any; a switch outside its own top org needs a reason and
-//     leaves an `AccessRecord` in the operating org.
+//   - `Org` is the flat registry: `A1`, `A2` and `B1` are three orgs.  A caller
+//     with the `staff` claim reads every org, so may switch into any; a switch
+//     to an org other than its home org needs a reason (unless a membership
+//     admits it) and leaves an `AccessRecord` in the operating org.
 //   - A caller with an active membership in an org may switch into it whatever
 //     its home org: `bea` (home `B1`) is a member of `A1`; `lea` left `A1`.
 //
@@ -43,7 +43,7 @@ system HistoryActors {
 
       seed default raw {
         Org { id: "a0000000-0000-4000-8000-000000000001", name: "A1" }
-        Org { id: "a0000000-0000-4000-8000-000000000002", name: "A2", parent: "a0000000-0000-4000-8000-000000000001" }
+        Org { id: "a0000000-0000-4000-8000-000000000002", name: "A2" }
         Org { id: "b0000000-0000-4000-8000-000000000001", name: "B1" }
         Member { id: "00000000-0000-4000-8000-0000000000e1", tenantId: "a0000000-0000-4000-8000-000000000002", user: "carol", role: "clerk", name: "Carol Elsewhere", status: "active" }
         Member { id: "00000000-0000-4000-8000-0000000000a1", tenantId: "a0000000-0000-4000-8000-000000000001", user: "admin-a", role: "admin", name: "Admin A", status: "active" }

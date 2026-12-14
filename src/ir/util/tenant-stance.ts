@@ -13,11 +13,10 @@ import type { AggregateIR, ExprIR, SystemIR, TypeIR } from "../types/loom-ir.js"
  *  (`with tenantOwned` — see `src/macros/prelude.ts`). */
 export const TENANT_OWNED_CAPABILITY = "tenantOwned";
 
-/** The prelude capability that makes the tenant registry a tree
- *  (`implements tenantRegistry`).  It PROVIDES `parent: Self id?` (null =
- *  top-level org), used to manage sub-tenants; data visibility never follows
- *  the tree (D-TENANCY-FLAT).  Only the registry (the `of <Registry>` target)
- *  may carry it.  See `src/macros/prelude.ts`. */
+/** The prelude marker capability that names the tenant registry
+ *  (`implements tenantRegistry`).  It provides no field: the registry is flat
+ *  (D-TENANCY-FLAT).  Only the registry (the `of <Registry>` target) may carry
+ *  it.  See `src/macros/prelude.ts`. */
 const TENANT_REGISTRY_CAPABILITY = "tenantRegistry";
 
 /** `contextFilterOrigins` marker for the DERIVED registry self-scope filter
@@ -297,7 +296,7 @@ export function eventsCarryRowTenant(
 }
 
 /** True when the aggregate carries the `tenantRegistry` prelude capability
- *  (the registry tree's `parent`).  Drives the structural checks: exactly one,
+ *  (the registry marker).  Drives the structural checks: exactly one,
  *  on the `of` target. */
 export function hasTenantRegistry(agg: Pick<AggregateIR, "capabilities">): boolean {
   return (agg.capabilities ?? []).includes(TENANT_REGISTRY_CAPABILITY);

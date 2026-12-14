@@ -11,9 +11,9 @@
 //   left         a member who left is still named
 //   erased       an erased membership names nobody: the stored copy, no name
 //   viewed tenant a user's membership in another tenant is not used
-//   same top org an actor from a child org of the tenant's top org is a member
+//   other home org an actor whose home org is not the tenant, but who holds a membership there, is a member
 //   masked       a caller the reader rule refuses sees the name as null
-//   pseudonym    an actor from another top org admitted by a crossTenant rule
+//   pseudonym    an actor with no membership here, admitted by a crossTenant rule
 //                (a switch with a reason) acts with no membership here, and is
 //                an opaque id with no role and their access reason; their
 //                name, email, raw id and home org are nowhere in the response
@@ -126,7 +126,7 @@ export async function run() {
     await ok(dana, "POST", "/api/members/00000000-0000-4000-8000-0000000000a3/leave", {});
     await ok(erin, "POST", "/api/member_erasures", { user: "erin" });
     const erased = await until(async () => (await q("select status from people.members where \\"user\\" = 'erin'")).every((r) => r.status === "erased"));
-    check("setup: the switch outside the top org needs a reason, and Erin's memberships are erased", noReason.status === 400 && erased, { noReason: noReason.status, erased });
+    check("setup: a switch to another org without a membership needs a reason, and Erin's memberships are erased", noReason.status === 400 && erased, { noReason: noReason.status, erased });
 
     const history = async (who) => send(who, "GET", "/api/accounts/" + acct + "/history");
     const by = (r, label) => r.body.find((e) => e.changes.some((c) => c.field === "label" && c.after === label))?.actor;
@@ -146,8 +146,8 @@ export async function run() {
     const erasedActor = by(asAdmin, "three");
     check("erased: an erased membership names nobody — the stored copy with no name",
       erasedActor?.kind === "unknown" && erasedActor?.id === "erin" && erasedActor?.name === null && !asAdmin.text.includes("Erin Erased"), erasedActor);
-    // same top org
-    check("same top org: an actor from a child org of the tenant's top org is a member",
+    // other home org
+    check("other home org: an actor whose home org is not the tenant, with a membership here, is a member",
       by(asAdmin, "four")?.kind === "member" && by(asAdmin, "four")?.name === "Kim Kid", by(asAdmin, "four"));
     // viewed tenant
     check("viewed tenant: the name is the membership in the viewed tenant, not the same user's in another",
@@ -198,7 +198,7 @@ export async function run() {
     const beaRecords = await q("select count(*)::int as n from people.access_records where actor = 'bea'");
     check("member switch: a member needs no reason and leaves no access record", beaRecords[0]?.n === 0, beaRecords);
     const beaActor = by(await history(admin), "six");
-    check("member switch: a member from another top org is named as a member in the history",
+    check("member switch: a member from another org is named as a member in the history",
       beaActor?.kind === "member" && beaActor?.name === "Bea Guest", beaActor);
     const asLea = await send(lea, "GET", "/api/accounts", undefined, into);
     const asNate = await send(nate, "GET", "/api/accounts", undefined, into);

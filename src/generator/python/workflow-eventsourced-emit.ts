@@ -158,6 +158,11 @@ export function renderApplierStmt(s: StmtIR, indent: string): string {
       throw new Error(
         `python es-workflow applier: unexpected statement kind '${s.kind}' (appliers are pure folds)`,
       );
+    case "append":
+      // Phase ⑦ refuses an `observe` member on this target.
+      throw new Error(
+        "internal: an `append` statement reached a frozen emitter; phase ⑦ refuses `observe` on this target",
+      );
     default: {
       const _exhaustive: never = s;
       return _exhaustive;

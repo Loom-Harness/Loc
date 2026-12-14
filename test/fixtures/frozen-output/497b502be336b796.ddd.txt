@@ -1,8 +1,6 @@
 // `shareable` — a record shared beyond its org (D-SHARING, docs/auth.md →
 // "Sharing").  A share row belongs to the SHARER's org and names a grantee by
-// kind: an org, an org and every org below it (`Subtree`, matched through
-// `organizationContext.ancestors`, so a move re-targets it on the next
-// request), or one user.  A grantee reads the shared row; a write share also
+// kind: one org, or one user.  A grantee reads the shared row; a write share also
 // opens it to the grantee's writes; a `mask unless` field still redacts by the
 // grantee's own principal.  Revoking a share closes the row again, and so
 // does soft-deleting the row: its shares open nothing once it is hidden.
@@ -26,9 +24,6 @@ system Sharing {
       aggregate Org with crudish {
         name: string
         implements tenantRegistry
-        operation move(to: Org id) {
-          parent := to
-        }
       }
       aggregate Category with tenantOwned, auditable, shareable, softDeletable, softDelete, crudish {
         name: string

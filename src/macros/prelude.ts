@@ -21,12 +21,17 @@
 // `auditable` collapses the former `auditable` (fields) + `audit` (stamps) macro
 // pair into one co-located declaration.
 
-import type { Capability, CapabilityMember } from "../language/generated/ast.js";
+import type { Capability, CapabilityMember, Expression } from "../language/generated/ast.js";
+import { AUDIT_ENTRY_AGGREGATE } from "../util/builtin-type-names.js";
+import { COMMAND_NAME, PRINCIPAL_COPY_MEMBER } from "../util/observe-ambient.js";
 import { ACCESS_RECORD_FIELDS as F, PRINCIPAL_TYPE_NAME } from "../util/principal.js";
 import { ROW_VERSION_FIELD } from "../util/row-version.js";
+import { SNAPSHOT_FN, TYPE_NAME_FN } from "../util/snapshot-names.js";
 import {
   binaryExpr,
   boolLit,
+  callChain,
+  callStmt,
   contextFilter,
   contextStamp,
   field,
@@ -35,9 +40,9 @@ import {
   memberAccess,
   nameRef,
   not,
+  observeDecl,
   primType,
   savePreconditionDecl,
-  selfRef,
   thisRef,
 } from "./api/index.js";
 import { nowExpr } from "./api/ui-factories.js";
@@ -128,13 +133,11 @@ function buildTenantOwned(): Capability {
   ] as CapabilityMember[]);
 }
 
-/** `capability tenantRegistry { parent: Self id? }` — the
- * tenant-registry TREE capability.  The registry aggregate — the `of
- * <Registry>` target of `tenancy by user.<claim> of <Registry>` — carries
- * `implements tenantRegistry` to manage sub-tenants: `parent: Self id?` is a
- * self-FK to another registry row (`Self` resolves to the host aggregate at
- * expansion; null = top-level org).  The tree takes no part in data
- * visibility (D-TENANCY-FLAT).
+/** `capability tenantRegistry { }` — the tenant-registry marker.  The registry
+ * aggregate — the `of <Registry>` target of `tenancy by user.<claim> of
+ * <Registry>` — carries `implements tenantRegistry`.  The registry is flat: it
+ * provides no field and no hierarchy, and cross-org reach comes only from a
+ * membership, a share record or the registry rule (D-TENANCY-FLAT).
  *
  * The registry is self-keyed (stance `"registry"`, never `tenantOwned`), so it
  * carries no `tenantId` column and receives no tenant stamp/filter — only the
@@ -142,14 +145,12 @@ function buildTenantOwned(): Capability {
  * verified structurally by the phase-⑦ tenancy checks (exactly one, on the
  * `of` target, only under a `tenancy by` system). */
 function buildTenantRegistry(): Capability {
-  return capability("tenantRegistry", [
-    field("parent", selfRef({ optional: true })),
-  ] as CapabilityMember[]);
+  return capability("tenantRegistry", [] as CapabilityMember[]);
 }
 
 /** `capability accessRecord { actor, reason, firstSeen, lastSeen, count }` — the
- * record of a switch of the operating org to an org outside the caller's own
- * top-level org.  One row per actor, reason and UTC day: a repeat switch the
+ * record of a switch of the operating org to an org other than the caller's
+ * home org.  One row per actor, reason and UTC day: a repeat switch the
  * same day for the same reason moves `lastSeen` and adds one to `count`.  The
  * switch gate writes the rows; every field is `managed`, so no client input
  * carries one.  The host is also `tenantOwned`, which makes the operating org the
@@ -206,6 +207,57 @@ export function appendOnlyMembers(): ReturnType<typeof savePreconditionDecl>[] {
   return [savePreconditionDecl(["onUpdate", "onDelete"], boolLit(false), "Immutable")];
 }
 
+/** `capability changeAudited` — every row change of its host, whichever
+ * operation, handler, workflow or reactor wrote it, appends one `AuditEntry`
+ * (kind `change`) in the write's transaction.  Three observers, one per join
+ * point: a create records no `before`, a delete no `after`.  Only a command
+ * with a caller is recorded (`command.isPublic`).
+ *
+ *   observe onCreate when command.isPublic {
+ *     AuditEntry.create(kind: change, targetType: typeName(this), targetId: this.id,
+ *       action: command.name, commandId: command.id,
+ *       after: snapshot(this), actor: currentUser.copy, at: now())
+ *   }
+ *   observe onUpdate …  before: snapshot(persisted), after: snapshot(this) …
+ *   observe onDelete …  before: snapshot(this) … */
+function buildChangeAudited(): Capability {
+  const command = (member: string) => memberAccess(nameRef(COMMAND_NAME), member);
+  const observer = (
+    event: "onCreate" | "onUpdate" | "onDelete",
+    values: { before?: () => Expression; after?: () => Expression },
+  ) =>
+    observeDecl(
+      [event],
+      [
+        callStmt(
+          [AUDIT_ENTRY_AGGREGATE, "create"],
+          [],
+          [
+            { name: "kind", value: nameRef("change") },
+            { name: "targetType", value: callChain(TYPE_NAME_FN, [thisRef()]) },
+            { name: "targetId", value: memberAccess(thisRef(), "id") },
+            { name: "action", value: command("name") },
+            { name: "commandId", value: command("id") },
+            ...(values.before ? [{ name: "before", value: values.before() }] : []),
+            ...(values.after ? [{ name: "after", value: values.after() }] : []),
+            { name: "actor", value: memberAccess(nameRef("currentUser"), PRINCIPAL_COPY_MEMBER) },
+            { name: "at", value: nowExpr() },
+          ],
+        ),
+      ],
+      command("isPublic"),
+    );
+  const snapshotOf = (row: () => Expression) => () => callChain(SNAPSHOT_FN, [row()]);
+  return capability("changeAudited", [
+    observer("onCreate", { after: snapshotOf(thisRef) }),
+    observer("onUpdate", {
+      before: snapshotOf(() => nameRef("persisted")),
+      after: snapshotOf(thisRef),
+    }),
+    observer("onDelete", { before: snapshotOf(thisRef) }),
+  ] as CapabilityMember[]);
+}
+
 let _cache: Map<string, Capability> | undefined;
 
 /** The built-in capabilities, built once and cached for the process.  The
@@ -222,6 +274,7 @@ export function builtinCapabilities(): Map<string, Capability> {
       ["versioned", buildVersioned()],
       ["appendOnly", buildAppendOnly()],
       ["accessRecord", buildAccessRecord()],
+      ["changeAudited", buildChangeAudited()],
     ]);
   }
   return _cache;

@@ -3,7 +3,7 @@
 // answers it from a terminal statement `match` — one `return` per variant — so
 // the error reaches the wire at its mapped status and rolls the command back,
 // as a hand-written handler of that shape does.  An operation with no `error`
-// variant (or no result) keeps the bare call.  The behavioural witness is
+// variant answers its result bare.  The behavioural witness is
 // corpus `scaffold-handlers-or-e`.
 
 import { readFileSync } from "node:fs";
@@ -72,12 +72,12 @@ describe("scaffoldHandlers over an operation answering `T or E`", () => {
     expect(total).not.toContain("match");
   });
 
-  it("leaves an operation answering a union with no error variant to the derived route", async () => {
+  it("carries an operation answering a union with no error variant", async () => {
     const { model } = await parseString(WITH_PLAIN_OPS, { validate: false });
     const names = [...AstUtils.streamAllContents(model)]
       .filter(isCommandHandler)
       .map((c) => c.name);
     expect(names).toContain("TotalOrder");
-    expect(names).not.toContain("TallyOrder");
+    expect(names).toContain("TallyOrder");
   });
 });

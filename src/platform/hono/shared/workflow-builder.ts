@@ -219,6 +219,7 @@ import {
   repoVerbMethod,
 } from "../../../util/repository-contract.js";
 import { blankTsLiterals } from "../../../util/ts-scan.js";
+import { commandMiddlewareLines, commandNameIn } from "./command-entry.js";
 import { writesCanTripDanglingReference } from "./dangling-reference.js";
 import { projectionRowReaderName, projectionRowsReaderName } from "./projection-builder.js";
 import { queryProjectionReaderName } from "./projection-query-routes-builder.js";
@@ -1497,6 +1498,13 @@ function emitWorkflowRoute(
     out.push(`    path: "${workflowRunPath(wf).slice("/workflows".length)}",`);
     out.push(`    tags: ["workflows"],`);
     out.push(`    operationId: "${camelId(opWorkflow(wf.name))}",`);
+    out.push(
+      ...commandMiddlewareLines(
+        ctx,
+        { kind: "workflowStart", owner: { workflow: wf.name } },
+        "    ",
+      ),
+    );
     out.push(`    request: {`);
     // RS-39 — a workflow started with no input has an optional body.
     out.push(
@@ -2405,6 +2413,8 @@ function emitSubscriptionHandlers(
   const byEvent = new Map<string, string[]>();
   // The delivery row each handler is the listener of, by handler name.
   const destinations = new Map<string, string>();
+  // The command each handler runs in, by handler name (`command-entry.ts`).
+  const commands = new Map<string, string>();
   for (const sub of subs) {
     const wf = ctx.workflows.find((w) => w.name === sub.workflow);
     if (!wf) continue;
@@ -2480,6 +2490,12 @@ function emitSubscriptionHandlers(
     const list = byEvent.get(sub.event) ?? [];
     list.push(fn);
     byEvent.set(sub.event, list);
+    const command = commandNameIn(ctx, {
+      kind: sub.trigger === "on" ? "reactor" : "workflowEventStart",
+      owner: { workflow: sub.workflow },
+      trigger: { via: "event", event: sub.event },
+    });
+    if (command !== undefined) commands.set(fn, command);
     const row = (delivery.get(sub.event) ?? []).find(
       (r) =>
         r.subscription !== undefined &&
@@ -2496,6 +2512,7 @@ function emitSubscriptionHandlers(
       usingMikro,
       delivery.size > 0 ? destinations : undefined,
       usingMikro && carriesOrigin,
+      commands,
     ),
   );
   if (durable.size > 0) {
@@ -4022,6 +4039,9 @@ function emitDispatcherFactory(
    *  delivery does: audit and history rows it writes name the system
    *  principal `causedBy` the caller, never the caller. */
   systemFrame = false,
+  /** The command each handler runs in, by handler name; a handler absent
+   *  from it runs in none. */
+  commands: ReadonlyMap<string, string> = new Map(),
 ): string[] {
   const out: string[] = [];
   // Reactor failure isolation (H-28, workflow.md § "Reactor failures").  The
@@ -4076,7 +4096,11 @@ function emitDispatcherFactory(
         `          const __destination = (event as { ${DELIVERY_ENVELOPE.destinationKey}?: string }).${DELIVERY_ENVELOPE.destinationKey};`,
       );
     for (const fn of fns) {
-      const call = `${fn}(db, dispatcher, event)`;
+      const command = commands.get(fn);
+      const call =
+        command === undefined
+          ? `${fn}(db, dispatcher, event)`
+          : `${ref(tsNamed(obsModule("command"), "runCommand"))}(${JSON.stringify(command)}, () => ${fn}(db, dispatcher, event))`;
       const run = `await runReactor(opts, "${fn}", event, () => ${
         systemFrame ? `runAsEventOrigin(currentEventOrigin(), () => ${call})` : call
       });`;

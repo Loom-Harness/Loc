@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { enrichLoomModel } from "../../src/ir/enrich/enrichments.js";
 import { lowerModel } from "../../src/ir/lower/lower.js";
-import { accessRecord, switchLeavesTopOrg } from "../../src/ir/plan/access-record.js";
+import { accessRecord, switchLeavesHomeOrg } from "../../src/ir/plan/access-record.js";
 import type { LoomDiagnostic } from "../../src/ir/validate/checks/diagnostic.js";
 import { validateFrozenTargets } from "../../src/ir/validate/checks/frozen-target-checks.js";
 import { validateLoomModel } from "../../src/ir/validate/validate.js";
@@ -90,10 +90,10 @@ describe("the access record is required where a switch can leave the top org", (
   it("the plan finds the aggregate and reads the rung", async () => {
     const sys = (await enriched(system({ aggregate: RECORD }))).systems[0]!;
     expect(accessRecord(sys)?.aggregate.name).toBe("Record");
-    expect(switchLeavesTopOrg(sys)).toBe(true);
+    expect(switchLeavesHomeOrg(sys)).toBe(true);
     const bare = (await enriched(system({ rung: false }))).systems[0]!;
     expect(accessRecord(bare)).toBeUndefined();
-    expect(switchLeavesTopOrg(bare)).toBe(false);
+    expect(switchLeavesHomeOrg(bare)).toBe(false);
   });
 
   it("contributes the five fields", async () => {

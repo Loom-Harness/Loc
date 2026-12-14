@@ -88,12 +88,17 @@ import { isIntrinsicMatcher, isThrowKind } from "../../util/intrinsic-matchers.j
 import { intrinsicFor } from "../../util/intrinsics.js";
 import { modelTextEntry } from "../../util/model-text-key.js";
 import { isMoneyZeroCall } from "../../util/money-algebra.js";
+import {
+  COMMAND_MEMBERS,
+  COMMAND_NAME,
+  type CommandMember,
+  isCommandMember,
+  PRINCIPAL_COPY_MEMBER,
+} from "../../util/observe-ambient.js";
 import { PARSE_SERVICE, parseMethod } from "../../util/parse-methods.js";
 import {
   ORG_CONTEXT_ACCESSOR,
-  ORG_CONTEXT_ANCESTORS,
   ORG_CONTEXT_ORG,
-  PRINCIPAL_OPERATING_ANCESTORS,
   PRINCIPAL_OPERATING_ORG,
 } from "../../util/principal.js";
 import { QUEUE_STATS_TYPE } from "../../util/queue-stats.js";
@@ -102,6 +107,7 @@ import {
   SNAPSHOT_FN,
   snapshotAggregateOf,
   snapshotTypeName,
+  TYPE_NAME_FN,
 } from "../../util/snapshot-names.js";
 import { durationUnitOf } from "../../util/temporal.js";
 import { isValueObjectEqualsIntrinsic } from "../../util/value-object-intrinsics.js";
@@ -128,6 +134,7 @@ import { mapExprChildren } from "../util/walk.js";
 import { permissionByRuntime, subdomainNamed, subdomainPermissions } from "./lower-permissions.js";
 import { lowerStatement } from "./lower-stmt.js";
 import {
+  COMMAND_TYPE,
   cstText,
   type Env,
   findAmbientEnumForValue,
@@ -631,12 +638,51 @@ function lowerPostfixChain(chain: PostfixChain, env: Env): ExprIR {
     }
     return recv;
   }
-  // Probe: `organizationContext.org` / `.ancestors` — the OPERATING-scope
-  // accessor.  Two flat accessors on the surface, one execution-context frame
-  // underneath: `.org` lowers to the derived principal member
-  // `currentUser.operatingOrg` and `.ancestors` to
-  // `currentUser.operatingAncestors` (`<Registry> id[]`), so every backend's existing
-  // principal threading (the `current-user` ref — auth params, ambient
+  // Probe: `command.<member>` and `currentUser.copy` in an `observe` body,
+  // where `command` is bound (`src/util/observe-ambient.ts`).  `command.<m>`
+  // is a typed member of the invocation; `currentUser.copy` is its own ref,
+  // not a principal member: it is null with no principal bound, so it
+  // threads no principal.
+  if (
+    first &&
+    isMemberSuffix(first) &&
+    !first.call &&
+    isNameRef(chain.head) &&
+    env.locals.get(COMMAND_NAME)?.kind === "command" &&
+    ((chain.head.name === COMMAND_NAME && isCommandMember(first.member)) ||
+      (chain.head.name === "currentUser" && first.member === PRINCIPAL_COPY_MEMBER))
+  ) {
+    let recv: ExprIR;
+    let recvType: TypeIR;
+    if (chain.head.name === COMMAND_NAME) {
+      recvType = { kind: "primitive", name: COMMAND_MEMBERS[first.member as CommandMember] };
+      recv = {
+        kind: "member",
+        receiver: { kind: "ref", name: COMMAND_NAME, refKind: "command", type: COMMAND_TYPE },
+        member: first.member,
+        receiverType: COMMAND_TYPE,
+        memberType: recvType,
+      };
+    } else {
+      recvType = { kind: "optional", inner: { kind: "primitive", name: "json" } };
+      recv = {
+        kind: "ref",
+        name: PRINCIPAL_COPY_MEMBER,
+        refKind: "principal-copy",
+        type: recvType,
+      };
+    }
+    for (let i = 1; i < chain.suffixes.length; i++) {
+      const out = applySuffixToRecv(recv, recvType, chain.suffixes[i]!, env);
+      recv = out.recv;
+      recvType = out.recvType;
+    }
+    return recv;
+  }
+  // Probe: `organizationContext.org` — the OPERATING-scope accessor.  One
+  // accessor on the surface, one execution-context frame underneath: `.org`
+  // lowers to the derived principal member `currentUser.operatingOrg`, so every
+  // backend's existing principal threading (the `current-user` ref — auth params, ambient
   // accessors, `usesUser` detection) carries it with no new plumbing, and the
   // value itself is set in exactly one place per backend — the auth
   // middleware's fail-closed switch gate.  Unshadowable, like `currentUser`.
@@ -648,18 +694,14 @@ function lowerPostfixChain(chain: PostfixChain, env: Env): ExprIR {
     !first.call &&
     isNameRef(chain.head) &&
     chain.head.name === ORG_CONTEXT_ACCESSOR &&
-    (first.member === ORG_CONTEXT_ORG ||
-      (first.member === ORG_CONTEXT_ANCESTORS && !!env.user?.registry))
+    first.member === ORG_CONTEXT_ORG
   ) {
     const userShape: TypeIR = { kind: "entity", name: USER_SHAPE_NAME, declKind: "principal" };
-    const ancestors = first.member === ORG_CONTEXT_ANCESTORS;
-    const memberType: TypeIR = ancestors
-      ? { kind: "array", element: { kind: "id", targetName: env.user!.registry! } }
-      : { kind: "primitive", name: "string" };
+    const memberType: TypeIR = { kind: "primitive", name: "string" };
     let recv: ExprIR = {
       kind: "member",
       receiver: { kind: "ref", name: "currentUser", refKind: "current-user", type: userShape },
-      member: ancestors ? PRINCIPAL_OPERATING_ANCESTORS : PRINCIPAL_OPERATING_ORG,
+      member: PRINCIPAL_OPERATING_ORG,
       receiverType: userShape,
       memberType,
     };
@@ -889,6 +931,17 @@ function applySuffixToRecv(
           ? lowerSnapshotCall(recv.name, callArgs, args, argNames, env)
           : undefined;
       if (snapshotCall) return snapshotCall;
+      // `typeName(row)` is the row's aggregate name, known here: a string.
+      if (callKind === "free" && recv.name === TYPE_NAME_FN && callArgs.length === 1) {
+        const row = passType(callArgs[0]!.value, env);
+        const base = row.kind === "optional" ? row.inner : row;
+        if (base.kind === "entity" && base.declKind === "aggregate") {
+          return {
+            recv: lit("string", base.name),
+            recvType: { kind: "primitive", name: "string" },
+          };
+        }
+      }
       const bound = bindLocalCallArgs(recv.name, args, argNames, env);
       const callIR: ExprIR = {
         kind: "call",

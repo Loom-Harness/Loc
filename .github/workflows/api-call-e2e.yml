@@ -47,13 +47,19 @@ name: API call (typed in-system call runtime e2e)
 # post-merge regression net.
 on:
   workflow_dispatch:
+  # Nightly on main: the frozen caller cells (python, dotnet, java, elixir) are
+  # not in the merge queue, so this run checks them against the combined tree.
+  schedule:
+    - cron: '41 4 * * *'
   # The merge queue runs every cell against the rebased candidate; `merge_group`
   # is not `pull_request`, so the label guard on the job short-circuits true.
   merge_group:
   # On-demand per-PR run: apply the `run-api-call` label to a PR to run this
   # suite against that branch before it reaches the queue.
+  # A re-mint PR (or `run-frozen`) runs the frozen caller cells; `labeled` with
+  # `run-api-call` runs the node cell.
   pull_request:
-    types: [labeled]
+    types: [opened, synchronize, reopened, ready_for_review, labeled]
 
 permissions:
   contents: read
@@ -63,16 +69,58 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  # Cell selection: the node cells keep this workflow's tier; every frozen-backend
+  # cell runs only when the frozen-scope decision says so (lock re-mint, `run-frozen`,
+  # nightly, dispatch) -- never in the merge queue.  scripts/ci-cells.mjs;
+  # docs/ci-gating.md -> "Frozen-target legs".
+  cells:
+    if: github.event_name != 'pull_request' || github.event.pull_request.draft == false || github.event.label.name == 'run-api-call'
+    permissions:
+      contents: read
+      pull-requests: read
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      matrix: ${{ steps.pick.outputs.matrix }}
+      any: ${{ steps.pick.outputs.any }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          sparse-checkout: |
+            scripts/frozen-scope.mjs
+            scripts/ci-cells.mjs
+          sparse-checkout-cone-mode: false
+      - id: pick
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EVENT: ${{ github.event_name }}
+          EVENT_LABEL: ${{ github.event.label.name }}
+          REPO: ${{ github.repository }}
+          PR: ${{ github.event.pull_request.number }}
+          LABELS: ${{ join(github.event.pull_request.labels.*.name, ',') }}
+          NODE_LABEL: 'run-api-call'
+          OUT_PREFIX: ''
+          CELLS: |
+            [
+            {"caller": "node"},
+            {"caller": "python", "frozen": true},
+            {"caller": "dotnet", "frozen": true},
+            {"caller": "java", "frozen": true},
+            {"caller": "elixir", "frozen": true}
+            ]
+        run: node scripts/ci-cells.mjs
+
   api-call-e2e:
+    needs: cells
     if: >-
       github.event_name != 'pull_request' ||
-      github.event.label.name == 'run-api-call'
+      github.event.label.name == 'run-api-call' ||
+      needs.cells.outputs.any == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 35
     strategy:
       fail-fast: false
-      matrix:
-        caller: [node, python, dotnet, java, elixir]
+      matrix: ${{ fromJSON(needs.cells.outputs.matrix) }}
     name: api-call-e2e (caller=${{ matrix.caller }})
     services:
       postgres:
@@ -106,6 +154,10 @@ jobs:
         uses: ./.github/actions/restore-loom-build
       - name: Install Loom toolchain
         run: npm ci
+      - name: Resolve Gradle through the Central mirror
+        uses: ./.github/actions/gradle-mirror
+        with:
+          cache: 'false'
 
       # Separate databases are load-bearing, not hygiene: if both deployables
       # shared one, the caller could read the callee's row locally and the
@@ -144,7 +196,7 @@ jobs:
     # rollup with it instead of posting a spurious FAILURE on the stale SHA; a
     # lone cancelled need on a live run (a job timeout) still fails below.
     if: ${{ !cancelled() }}
-    needs: [api-call-e2e]
+    needs: [cells, api-call-e2e]
     runs-on: ubuntu-latest
     steps:
       - name: fail if any needed job failed

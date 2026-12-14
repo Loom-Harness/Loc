@@ -79,10 +79,11 @@ const RULE_KINDS: readonly RuleKind[] = [
  *  aggregate, which has no create to seed a row through.  One is
  *  scaffold-exists-gated-op's `relabel` gate: it reads another aggregate's
  *  table through `exists`, so the planner has no value to satisfy it.  Two
- *  are audit-entry-store's by-id read: the built-in `AuditEntry` store has no
- *  create, so the planner has no row to seed; that fixture's ladder carries
- *  the gate on a missing id instead. */
-const NOT_PROBED_CEILING = 133;
+ *  are audit-entry-store's by-id read, and one change-audited's: the built-in
+ *  `AuditEntry` store has no create route, so the planner has no row to seed;
+ *  audit-entry-store's ladder carries the gate on a missing id instead, and
+ *  change-audited's `test e2e` reads the rows its observers append. */
+const NOT_PROBED_CEILING = 134;
 
 describe("probe decision tables", () => {
   it("decide every entry kind, gate rung, mask point and row-scope route", () => {

@@ -16,7 +16,11 @@
 
 import { AstUtils, type ValidationAcceptor } from "langium";
 import { diagMessage } from "../../diagnostics/messages.js";
-import { ORG_CONTEXT_ACCESSOR, ORG_CONTEXT_MEMBERS } from "../../util/principal.js";
+import {
+  ORG_CONTEXT_ACCESSOR,
+  ORG_CONTEXT_MEMBERS,
+  ORG_CONTEXT_REMOVED_ANCESTORS,
+} from "../../util/principal.js";
 import {
   isComponent,
   isLayout,
@@ -79,10 +83,19 @@ export function checkOrgContextSurface(model: Model, accept: ValidationAcceptor)
         first && isMemberSuffix(first)
           ? `organizationContext.${first.member}${first.call ? "(…)" : ""}`
           : "organizationContext";
-      accept("error", diagMessage("loom.org-context-surface#member", { shape }), {
-        node,
-        code: "loom.org-context-surface",
-      });
+      const removed =
+        !!first && isMemberSuffix(first) && first.member === ORG_CONTEXT_REMOVED_ANCESTORS;
+      if (removed) {
+        accept("error", diagMessage("loom.org-context-surface#ancestors", { shape }), {
+          node,
+          code: "loom.org-context-surface",
+        });
+      } else {
+        accept("error", diagMessage("loom.org-context-surface#member", { shape }), {
+          node,
+          code: "loom.org-context-surface",
+        });
+      }
       continue;
     }
     const uiHost = AstUtils.getContainerOfType(

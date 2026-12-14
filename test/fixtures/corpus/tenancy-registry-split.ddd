@@ -1,4 +1,4 @@
-// A registry tree on one deployable, and an `auth: required` deployable beside
+// A flat registry on one deployable, and an `auth: required` deployable beside
 // it that hosts only shared (`crossTenant`) data.
 //
 // Rows carry `tenantId` only and the principal carries only its claims, so a

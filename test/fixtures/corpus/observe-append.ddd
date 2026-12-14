@@ -1,0 +1,100 @@
+// An `observe` body appends a row with `X.create(…)`: the row is built by its
+// aggregate's factory and written on the observed save's transaction, after
+// the observed write.  Only an aggregate that refuses every update and delete
+// (`with appendOnly`) takes an appended row.
+//
+//   - a quantity change appends one ledger row carrying the order's title and
+//     new quantity (named arguments); a rename holds the guard back, so it
+//     appends none;
+//   - a deleted order appends its closing row (positional arguments against
+//     the ledger's declared `create(note, qty)`);
+//   - one transaction: an update the precondition refuses appends nothing; an
+//     append the ledger's invariant refuses fails the command (422) and the
+//     order keeps its quantity; an append the ledger's unique key refuses
+//     (409) is written after the order's UPDATE, and both roll back.
+system ObserveAppendSys {
+  subdomain Shop {
+    context Orders {
+      error Locked { }
+
+      aggregate Ledger with appendOnly {
+        note: string
+        qty: int
+        invariant qty >= 0
+        unique (note)
+        create(note: string, qty: int) { }
+      }
+      repository Ledgers for Ledger { }
+
+      aggregate Order with crudish {
+        title: string
+        qty: int
+        precondition onUpdate, onDelete persisted.title != "locked" else Locked
+        observe onUpdate when qty != persisted.qty { Ledger.create(note: title, qty: qty) }
+        observe onDelete { Ledger.create(title, 0) }
+      }
+      repository Orders for Order { }
+    }
+  }
+  api ShopApi from Shop {
+    httpStatus Locked -> 409
+  }
+  storage pg { type: postgres }
+  resource ordersState { for: Orders, kind: state, use: pg }
+  deployable d {
+    platform: __PLATFORM__
+    contexts: [Orders]
+    dataSources: [ordersState]
+    serves: ShopApi
+    port: 4000
+  }
+
+  test e2e "an observer appends a ledger row in the observed write's transaction" against d {
+    let o = api.orders.create({ title: "first", qty: 2 })
+    expect(api.ledgers.all().total).toBe(0)
+
+    // A quantity change appends exactly one row.
+    api.orders.update(o, { title: "first", qty: 5 })
+    expect(api.ledgers.all().total).toBe(1)
+    expect(api.ledgers.all().items.first().note).toBe("first")
+    expect(api.ledgers.all().items.first().qty).toBe(5)
+
+    // A rename keeps the quantity, so the guard holds the append back.
+    api.orders.update(o, { title: "second", qty: 5 })
+    expect(api.ledgers.all().total).toBe(1)
+
+    // The ledger's invariant refuses the row: the command fails, the order
+    // keeps its quantity and no row is written.
+    expect(api.orders.update(o, { title: "second", qty: -1 })).toThrow(422)
+    expect(api.orders.getById(o).qty).toBe(5)
+    expect(api.ledgers.all().total).toBe(1)
+
+    // The precondition refuses before the write, so nothing is appended.
+    api.orders.update(o, { title: "locked", qty: 5 })
+    expect(api.orders.update(o, { title: "locked", qty: 7 })).toThrow(409)
+    expect(api.orders.getById(o).qty).toBe(5)
+    expect(api.ledgers.all().total).toBe(1)
+
+    // The appended row breaks the ledger's unique note after the order's
+    // UPDATE ran: both roll back together.
+    let p = api.orders.create({ title: "first", qty: 1 })
+    expect(api.orders.update(p, { title: "first", qty: 4 })).toThrow(409)
+    expect(api.orders.getById(p).qty).toBe(1)
+    expect(api.ledgers.all().total).toBe(1)
+
+    // A delete appends the closing row.
+    let q = api.orders.create({ title: "closing", qty: 3 })
+    api.orders.destroy(q)
+    expect(api.orders.getById(q)).toThrow(404)
+    expect(api.ledgers.all().total).toBe(2)
+    let closing = api.ledgers.all({ sort: "note", dir: "asc" }).items.first()
+    expect(closing.note).toBe("closing")
+    expect(closing.qty).toBe(0)
+    expect(api.orders.all().total).toBe(2)
+
+    // The ledger takes a row of its own through its create, as any aggregate.
+    let own = api.ledgers.create({ note: "opening", qty: 1 })
+    expect(api.ledgers.getById(own).qty).toBe(1)
+    expect(api.ledgers.all().total).toBe(3)
+  }
+}

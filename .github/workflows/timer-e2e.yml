@@ -33,6 +33,10 @@ on:
       - 'src/generator/java/emit/scheduler.ts'
       - 'src/generator/elixir/vanilla/scheduler-emit.ts'
       - 'test/e2e/timer-single-fire-e2e.test.ts'
+      # The frozen-output lock: a re-mint PR runs the frozen cells (scripts/ci-cells.mjs).
+      - 'test/system/frozen-output/**'
+      - 'test/fixtures/frozen-output/**'
+      - 'test/_helpers/frozen-output-lock.ts'
       - '.github/workflows/timer-e2e.yml'
   workflow_dispatch:
 
@@ -44,7 +48,49 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  # Cell selection: the node cells keep this workflow's tier; every frozen-backend
+  # cell runs only when the frozen-scope decision says so (lock re-mint, `run-frozen`,
+  # nightly, dispatch) -- never in the merge queue.  scripts/ci-cells.mjs;
+  # docs/ci-gating.md -> "Frozen-target legs".
+  cells:
+    if: github.event_name != 'pull_request' || github.event.pull_request.draft == false
+    permissions:
+      contents: read
+      pull-requests: read
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      matrix: ${{ steps.pick.outputs.matrix }}
+      any: ${{ steps.pick.outputs.any }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          sparse-checkout: |
+            scripts/frozen-scope.mjs
+            scripts/ci-cells.mjs
+          sparse-checkout-cone-mode: false
+      - id: pick
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EVENT: ${{ github.event_name }}
+          EVENT_LABEL: ${{ github.event.label.name }}
+          REPO: ${{ github.repository }}
+          PR: ${{ github.event.pull_request.number }}
+          LABELS: ${{ join(github.event.pull_request.labels.*.name, ',') }}
+          NODE_LABEL: ''
+          OUT_PREFIX: ''
+          CELLS: |
+            [
+            {"backend": "node"},
+            {"backend": "python", "frozen": true},
+            {"backend": "dotnet", "frozen": true},
+            {"backend": "java", "frozen": true},
+            {"backend": "elixir", "frozen": true}
+            ]
+        run: node scripts/ci-cells.mjs
+
   timer-e2e:
+    needs: cells
     # Draft PRs run only the fast lane (test.yml, langium-generated, workflow-lint,
     # pr-gate); this and the rest of the fan-out fire when the PR is marked ready
     # for review -- see docs/ci-gating.md, "Draft PRs and the runner queue".
@@ -54,8 +100,7 @@ jobs:
     timeout-minutes: 30
     strategy:
       fail-fast: false
-      matrix:
-        backend: [node, python, dotnet, java, elixir]
+      matrix: ${{ fromJSON(needs.cells.outputs.matrix) }}
     name: timer-e2e (${{ matrix.backend }})
     steps:
       - uses: actions/checkout@v6
@@ -69,6 +114,10 @@ jobs:
         uses: ./.github/actions/restore-loom-build
       - name: Install Loom toolchain
         run: npm ci
+      - name: Resolve Gradle through the Central mirror
+        uses: ./.github/actions/gradle-mirror
+        with:
+          cache: 'false'
 
       - name: Run timer single-fire e2e (${{ matrix.backend }})
         env:
