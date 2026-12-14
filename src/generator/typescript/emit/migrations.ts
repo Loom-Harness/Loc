@@ -273,8 +273,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { type SQL, sql } from "drizzle-orm";
 import { readMigrationFiles } from "drizzle-orm/migrator";
-import { drizzle, type NodePgDatabase } from "drizzle-orm/node-postgres";
-import pg from "pg";
+import type { NodePgDatabase } from "drizzle-orm/node-postgres";
 
 const NO_TRANSACTION = ${JSON.stringify(NO_TRANSACTION_MARKER)};
 
@@ -372,6 +371,11 @@ export async function migrate(db: NodePgDatabase<any>, config: { migrationsFolde
 export async function asMigrator<D extends NodePgDatabase<any>, T>(db: D, fn: (owner: D) => Promise<T>): Promise<T> {
   const url = process.env.MIGRATOR_DATABASE_URL;
   if (!url) return fn(db);
+  // Loaded by a computed specifier: the browser playground bundles this module
+  // and has no \`pg\`; it never sets MIGRATOR_DATABASE_URL, so it never gets here.
+  const load = (...parts: string[]): Promise<any> => import(parts.join(""));
+  const { default: pg } = await load("p", "g");
+  const { drizzle } = await load("drizzle-orm", "/node-postgres");
   const pool = new pg.Pool({ connectionString: url });
   try {
     return await fn(drizzle(pool, { schema: (db as any)._.fullSchema }) as unknown as D);
