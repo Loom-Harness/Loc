@@ -55,6 +55,7 @@ import {
   isUserBlock,
   isWorkflow,
   type MacroArg,
+  type MacroArgRef,
   type MacroCall,
   type Model,
   type PrimitiveType,
@@ -68,9 +69,11 @@ import { CAPABILITIES_TAG, FILTER_ORIGIN_TAG } from "../util/capability-tag.js";
 import { snake } from "../util/naming.js";
 import { ORG_CONTEXT_ACCESSOR, ORG_CONTEXT_ORG } from "../util/principal.js";
 import { ROW_VERSION_COLUMN, ROW_VERSION_FIELD } from "../util/row-version.js";
+import { mkAst } from "./api/_mk.js";
 import { readArgBool, readArgInt, readArgRef, readArgRefs, readArgString } from "./api/_read.js";
 import type { MacroDefinition, OriginToken, ParamSpec, ParamType, RefKinds } from "./api/define.js";
 import { _withOrigin } from "./api/factories.js";
+import { _setContainer } from "./api/factories-internals.js";
 import { builtinCapabilities } from "./prelude.js";
 import { allMacros, lookupMacro } from "./registry.js";
 import { autoPagePagedTables } from "./stdlib/auto-paged-table.js";
@@ -327,22 +330,24 @@ function prependMacroCall(
 ): void {
   if (host.withClause?.calls?.some((c) => c.name === name)) return;
   if (!host.withClause) {
-    const wc = { $type: "WithClause", calls: [] } as unknown as WithClause;
-    Object.assign(wc, { $container: host, $containerProperty: "withClause" });
-    host.withClause = wc;
+    const fresh = mkAst<WithClause>({ $type: "WithClause", calls: [] });
+    _setContainer(fresh, host, "withClause");
+    host.withClause = fresh;
   }
   const wc = host.withClause;
-  const call = { $type: "MacroCall", name, args: [] } as unknown as MacroCall;
-  Object.assign(call, { $container: wc, $containerProperty: "calls" });
+  const call = mkAst<MacroCall>({ $type: "MacroCall", name, args: [] });
+  _setContainer(call, wc, "calls");
   if (of) {
-    const arg = { $type: "MacroArg", name: "of" } as unknown as MacroCall["args"][number];
-    const value = { $type: "MacroArgRef", ref: of };
-    Object.assign(value, { $container: arg, $containerProperty: "value" });
-    Object.assign(arg, { value, $container: call, $containerProperty: "args", $containerIndex: 0 });
+    const value = mkAst<MacroArgRef>({ $type: "MacroArgRef", ref: of });
+    const arg = mkAst<MacroArg>({ $type: "MacroArg", name: "of", value });
+    _setContainer(value, arg, "value");
+    _setContainer(arg, call, "args", 0);
     call.args.push(arg);
   }
   wc.calls.unshift(call);
-  wc.calls.forEach((c, i) => Object.assign(c, { $containerIndex: i }));
+  wc.calls.forEach((c, i) => {
+    _setContainer(c, wc, "calls", i);
+  });
 }
 
 // ---------------------------------------------------------------------------
