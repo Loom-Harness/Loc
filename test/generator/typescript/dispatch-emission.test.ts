@@ -39,7 +39,7 @@ describe("in-process event dispatch emission", () => {
     const files = await generate("test/fixtures/dispatch-sample.ddd");
     const idx = files.get("host/app.ts") ?? "";
     expect(idx).toContain(
-      'import { createInProcessDispatcher, createOutboxDispatcher, workflowsRoutes } from "./workflows";',
+      'import {\n  createInProcessDispatcher,\n  createOutboxDispatcher,\n  workflowsRoutes,\n} from "./workflows";',
     );
     // The fixture's channel is `delivery: broadcast`, so the default
     // dispatcher rides through the realtime SSE tee; its reactors are

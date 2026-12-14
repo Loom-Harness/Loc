@@ -60,7 +60,9 @@ describe("hono projection runtime", () => {
 
   it("composes projectionTee into createApp and mounts the routes", async () => {
     const idx = (await files()).get("host/app.ts")!;
-    expect(idx).toContain('import { projectionsRoutes, projectionTee } from "./projections";');
+    expect(idx).toContain(
+      'import {\n  projectionsRoutes,\n  projectionTee,\n} from "./projections";',
+    );
     expect(idx).toContain("projectionTee(db,");
     expect(idx).toContain('app.route("/api/projections", projectionsRoutes(db));');
   });

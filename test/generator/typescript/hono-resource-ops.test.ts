@@ -44,7 +44,7 @@ describe("hono resource-op emission", () => {
     const files = await generateSystemFiles(SRC);
     const wf = files.get("api/host/workflows.ts")!;
     expect(wf).toMatch(
-      /import \{ salesFiles\$get, salesFiles\$put \} from "\.\.\/platform\/resources\/s3";/,
+      /import \{\n {2}salesFiles\$get,\n {2}salesFiles\$put,\n\} from "\.\.\/platform\/resources\/s3";/,
     );
   });
 });
