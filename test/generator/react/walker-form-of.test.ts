@@ -327,7 +327,7 @@ describe("CreateForm renders the create-input contract, not raw fields (S1b)", (
   });
 });
 
-describe("CreateForm { of: <Aggregate> } on shadcn — optional scalar array", () => {
+describe("CreateForm { of: <Aggregate> } on shadcn — scalar array", () => {
   // String tier: the bare `control` an array input's <Controller> names has to
   // be declared, or the page throws a ReferenceError the moment it renders
   // (the corpus react build/e2e legs are the behavioural proof).
@@ -339,7 +339,7 @@ describe("CreateForm { of: <Aggregate> } on shadcn — optional scalar array", (
             aggregate Order with crudish {
               customerId: string
               derived display: string = customerId
-              tags:       string[]?
+              tags:       string[]
             }
             repository Orders for Order { }
           }
