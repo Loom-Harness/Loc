@@ -49,10 +49,6 @@ system ChangeAuditedSys {
         let r = AuditEntries.all()
         return r
       }
-
-      policy {
-        read AuditEntry requires currentUser.role == "auditor"
-      }
     }
   }
   api ShopApi from Shop {
