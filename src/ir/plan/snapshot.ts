@@ -3,8 +3,8 @@
 //
 // A snapshot is the aggregate's declared wire record (`<Agg>Response`) without
 // the stamp churn (`managed` / `token` rows); a `sensitive(…)` row enters it in
-// the form `snapshotMemberForm` names.  `internal` and `secret` fields are not rows of the response, so they are
-// absent by construction.  A mask travels with the member, as it does on the
+// the form `snapshotMemberForm` names.  `internal` and `secret` fields are not
+// rows of the response, so they are absent by construction.  A mask travels with the member, as it does on the
 // history entry (`maskedHistoryFields`).
 //
 // `changes(a, b)` lists one entry per member whose value differs.  A member
@@ -19,10 +19,11 @@ import { forEachContextExpr } from "../util/model-exprs.js";
 import { auditSensitiveFields } from "./audit-snapshot.js";
 
 /** How a `sensitive(…)` member enters a snapshot.  The one place that
- *  decision is made: a target renders whatever form this names.  Today the
- *  member is held by value, in the snapshot's own type; its storage form on a
- *  record that outlives the request (encrypted, for crypto-shredding) is a
- *  separate decision, so no audit path stores a snapshot until it lands. */
+ *  decision is made: a target renders whatever form this names.  The member
+ *  is held by value, in the snapshot's own type, and a record that outlives
+ *  the request stores it in clear (`changeAudited`'s `AuditEntry.before` /
+ *  `after`): in `version 1` the trail is guarded by `read AuditEntry`, not by
+ *  sealing the value under the data subject's key. */
 export type SnapshotMemberForm = { readonly kind: "value" };
 
 export function snapshotMemberForm(_member: SnapshotMember): SnapshotMemberForm {

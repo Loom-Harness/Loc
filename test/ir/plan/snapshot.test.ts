@@ -97,6 +97,16 @@ describe("the operand rules", () => {
     expect(await errors("let s = snapshot(name)")).toContain("loom.snapshot-operand");
     expect(await errors("let diff = changes(name, name)")).toContain("loom.snapshot-operand");
   });
+  it("`typeName` takes a row: it lowers to the aggregate's name, and refuses anything else", async () => {
+    expect(await errors("name := typeName(this)")).toEqual([]);
+    expect(await errors("name := typeName(name)")).toContain("loom.snapshot-operand");
+    const loom = await enriched("node", "name := typeName(this)");
+    const patient = loom.systems[0]!.subdomains[0]!.contexts[0]!.aggregates.find(
+      (a) => a.name === "Patient",
+    )!;
+    const body = patient.operations.find((o) => o.name === "touch")!.statements;
+    expect(body[0]).toMatchObject({ value: { kind: "literal", lit: "string", value: "Patient" } });
+  });
 });
 
 describe("the emitted `changes`", () => {

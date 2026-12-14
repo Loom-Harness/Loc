@@ -193,6 +193,14 @@ describe("observe checks", () => {
     ).toContain("loom.observe-event-log");
   });
 
+  it("refuses an audited action on a changeAudited aggregate", async () => {
+    const audited = await codes({ aggHeader: "audited with changeAudited", observe: "" });
+    expect(audited).toContain("loom.observe-audited");
+    expect(await codes({ aggHeader: "with changeAudited", observe: "" })).not.toContain(
+      "loom.observe-audited",
+    );
+  });
+
   it("refuses persisted in an onCreate observer", async () => {
     expect(
       await codes({ observe: `observe onCreate { emit Bumped { by: persisted.qty } }` }),

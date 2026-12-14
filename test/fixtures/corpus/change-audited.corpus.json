@@ -1,0 +1,31 @@
+{
+  "title": "`changeAudited` is prelude `observe` source: every row a command writes appends one built-in `AuditEntry` (kind `change`) in the write's transaction",
+  "doc": "language",
+  "backends": [
+    "node"
+  ],
+  "note": "The frozen backends refuse an `observe` member with `loom.target-frozen-unsupported`; `changeAudited` reaches them as observers until they lower it to the legacy audit facts.",
+  "frozenRefused": [
+    "dotnet",
+    "java",
+    "python",
+    "vanilla"
+  ],
+  "behavioural": {
+    "xfail": {
+      "mikroorm": {
+        "//": "The node observer renders on the drizzle save only; the mikroorm adapter refuses the fixture at generate time with loom.observe-persistence-unsupported (registered under #7261).",
+        "issue": "#7261",
+        "expect": "error",
+        "match": "loom\\.observe-persistence-unsupported",
+        "reason": "an `observe` member renders on the drizzle save only; `persistence: mikroorm` refuses it honestly at generate time"
+      }
+    }
+  },
+  "apiCaller": {
+    "//": "The workflow's run route is the not-lifted workflow-route class.",
+    "unattributed": [
+      "api.restock.run (no such aggregate)"
+    ]
+  }
+}

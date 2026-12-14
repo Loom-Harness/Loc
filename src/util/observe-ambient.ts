@@ -33,3 +33,7 @@ export function isCommandMember(name: string): name is CommandMember {
 
 /** `currentUser.copy`: the copy of the caller, as json. */
 export const PRINCIPAL_COPY_MEMBER = "copy";
+
+/** The prelude capability that audits every row change of its host through
+ *  `observe` (`src/macros/prelude.ts`). */
+export const CHANGE_AUDITED_CAPABILITY = "changeAudited";

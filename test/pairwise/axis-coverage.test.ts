@@ -107,6 +107,12 @@ const WAIVERS: Record<string, Waiver> = {
     reviewUntil: "2027-03-31",
     issue: "#7279",
   },
+  "capability changeAudited": {
+    deferred:
+      "an `observe` member: the frozen targets refuse it until they lower it to the legacy audit facts, so a crossing over every backend cannot host it yet",
+    reviewUntil: "2027-03-31",
+    issue: "#7281",
+  },
   "capability accessRecord": {
     deferred:
       "needs a `tenancy by` system with a crossTenant registry rule in the composed source before it can be crossed",

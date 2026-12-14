@@ -1,0 +1,116 @@
+// `changeAudited` is prelude source: three observers on the host that append
+// one built-in `AuditEntry` (kind `change`) per row a command writes, in the
+// write's transaction, whichever entry wrote it.
+//
+//   - a create records the new row (`after`) and no `before`; an update
+//     records both; a destroy records the row it removed (`before`) and no
+//     `after`;
+//   - the entry names its row (`targetType`, `targetId`), the command
+//     (`action`, `commandId`) and the caller (`actor`);
+//   - a handler that writes two rows records two entries with one command id;
+//   - a workflow started through its route and a reactor each record under
+//     their own command;
+//   - a read writes nothing and records nothing.
+system ChangeAuditedSys {
+  user { id: string  role: string }
+  subdomain Shop {
+    context Orders {
+      event Bumped { order: Order id }
+
+      aggregate Order with crudish, changeAudited {
+        title: string
+        qty: int
+        operation bump() {
+          qty := qty + 1
+          emit Bumped { order: id }
+        }
+      }
+      repository Orders for Order { }
+
+      workflow Restock {
+        create(title: string) {
+          let o = Order.create(title: title, qty: 9)
+        }
+      }
+
+      workflow Echo {
+        on(e: Bumped) {
+          let o = Order.create(title: "echo", qty: 0)
+        }
+      }
+
+      commandHandler OpenPair(title: string): Order id {
+        let a = Order.create(title: title, qty: 1)
+        let b = Order.create(title: title, qty: 2)
+        return b.id
+      }
+
+      queryHandler Trail(): AuditEntryResponse paged {
+        let r = AuditEntries.all()
+        return r
+      }
+    }
+  }
+  api ShopApi from Shop {
+    route POST "/pairs" -> Orders.OpenPair
+    route GET "/audit/trail" -> Orders.Trail
+  }
+  storage pg { type: postgres }
+  resource ordersState { for: Orders, kind: state, use: pg }
+  deployable d {
+    platform: __PLATFORM__
+    contexts: [Orders]
+    dataSources: [ordersState]
+    serves: ShopApi
+    port: 4000
+    auth: required
+  }
+
+  test e2e "every row a command writes records one change entry" against d {
+    as { id: "ann", role: "auditor" }
+    let o = api.orders.create({ title: "first", qty: 1 })
+    let created = api.orders.trail().items
+    expect(created.count).toBe(1)
+    expect(created.first().kind).toBe("change")
+    expect(created.first().targetType).toBe("Order")
+    expect(created.first().targetId).toBe(o.id)
+    expect(created.first().action).toBe("create")
+    expect(created.first().before).toBeNull()
+    expect(created.first().after).not.toBeNull()
+    expect(created.first().actor).not.toBeNull()
+
+    api.orders.update(o, { title: "renamed", qty: 3 })
+    let updated = api.orders.trail().items.where(e => e.action == "update")
+    expect(updated.count).toBe(1)
+    expect(updated.first().before).not.toBeNull()
+    expect(updated.first().after).not.toBeNull()
+
+    // One handler call writes two rows: two entries, one command id.
+    api.orders.openPair("pair")
+    let pair = api.orders.trail().items.where(e => e.action == "OpenPair")
+    expect(pair.count).toBe(2)
+    expect(pair.map(e => e.commandId).distinct.count).toBe(1)
+
+    // A workflow started through its route.
+    api.restock.run({ title: "restocked" })
+    expect(api.orders.trail().items.where(e => e.action == "Restock").count).toBe(1)
+
+    // The operation's event starts a reactor: its write is a command of its own.
+    api.orders.bump(o)
+    let entries = api.orders.trail().items
+    expect(entries.where(e => e.action == "bump").count).toBe(1)
+    expect(entries.where(e => e.action == "Echo.Bumped").count).toBe(1)
+
+    // A read writes nothing, so it records nothing.
+    expect(api.orders.all().total).toBe(5)
+    expect(api.orders.trail().total).toBe(7)
+
+    api.orders.destroy(o)
+    let removed = api.orders.trail().items.where(e => e.action == "destroy")
+    expect(removed.count).toBe(1)
+    expect(removed.first().before).not.toBeNull()
+    expect(removed.first().after).toBeNull()
+    expect(api.orders.trail().total).toBe(8)
+    expect(api.orders.getById(o)).toThrow(404)
+  }
+}

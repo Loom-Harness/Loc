@@ -57,7 +57,12 @@ import { QUEUE_STATS_TYPE } from "../../util/queue-stats.js";
 import { isRepoVerbAt, repositoryVerb } from "../../util/repository-contract.js";
 import { findVerb } from "../../util/resource-verbs.js";
 import { PERSISTED_NAME } from "../../util/save-precondition.js";
-import { CHANGES_FN, SNAPSHOT_FN, snapshotTypeName } from "../../util/snapshot-names.js";
+import {
+  CHANGES_FN,
+  SNAPSHOT_FN,
+  snapshotTypeName,
+  TYPE_NAME_FN,
+} from "../../util/snapshot-names.js";
 import { durationUnitOf } from "../../util/temporal.js";
 import { isValueObjectEqualsIntrinsic } from "../../util/value-object-intrinsics.js";
 import { walkerPrimitiveArgValues } from "../../util/walker-primitive-arg-values.js";
@@ -2092,6 +2097,12 @@ export class Elaborator {
     if (name === CHANGES_FN && args.length === 2) {
       for (const a of args) this.synth(a.value, scope);
       return Ty.array(AUDIT_FIELD_CHANGE);
+    }
+    // `typeName(row)` — the name of the row's aggregate, a string.
+    if (name === TYPE_NAME_FN && args.length === 1 && args[0]) {
+      const row = this.synth(args[0].value, scope);
+      if (row.kind === "record" && row.shape.of === "aggregate") return Ty.prim("string");
+      return Ty.unknown("unresolved-name");
     }
     // A walker primitive / user component invoked in call form builds a ui element.
     if (scope.frame.ui && (isWalkerPrimitive(name) || this.componentNamed(name, node)))
