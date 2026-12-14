@@ -1,5 +1,10 @@
 {
   "title": "`when` canCommand state gate + GET can-query companion",
   "doc": "criterion",
-  "backends": "ALL"
+  "backends": "ALL",
+  "apiCaller": {
+    "uncalled": {
+      "route:GET /api/orders/{id}/can_cancel": "gateProbe"
+    }
+  }
 }

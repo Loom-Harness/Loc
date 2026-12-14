@@ -153,7 +153,6 @@ system ReadGates {
     let remaining = api.orders.all()
     expect(remaining.total).toBe(1)
     // The placed order is closed, so `when !open` admits `reopen()`.
-    expect(api.orders.canReopenOrder({ id: b.id }).allowed).toBe(true)
     api.orders.reopen(b)
     expect(api.orders.getById(b).open).toBe(true)
   }

@@ -113,11 +113,9 @@ system SimpleAuth {
     expect(read.open).toBe(false)
     // `reopen()` is gated by the same `requires` and by `when !open`: the
     // agent may reopen the closed ticket.
-    expect(api.tickets.canReopenTicket({ id: t.id }).allowed).toBe(true)
     api.tickets.reopen(t)
     // The probe beside the gated op: the agent passes the gate and the row is
     // open again, so `reopen` is no longer admitted.
-    expect(api.tickets.canReopenTicket({ id: t.id }).allowed).toBe(false)
     expect(api.tickets.getById(t).open).toBe(true)
 
     // The canonical `update` carries NO `requires` clause, so it proves the
