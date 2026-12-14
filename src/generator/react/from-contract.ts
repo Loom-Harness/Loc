@@ -56,6 +56,7 @@ import {
   buildWorkflowsApiModule,
   workflowsModuleScopeOfContract,
 } from "../_frontend/workflows-module.js";
+import { kitFile } from "../_kit/kit.js";
 import { loadPack, resolvePackDir } from "../_packs/loader-fs.js";
 import { packChromeCatalog } from "../_packs/pack-chrome.js";
 import { requireDesign } from "../_packs/require-design.js";
@@ -419,7 +420,7 @@ export function generateReactFromContract(
   // (per pack) mounts the boundary and the api client logs through the
   // logger.  Output flows through console.* so the playground App-log
   // stream and Playwright console capture pick it up.
-  out.set("src/logger.ts", renderShellFile("logger", {}, pack));
+  out.set("src/logger.ts", kitFile("react", "src/logger.ts"));
   // The ROOT boundary sits OUTSIDE App.tsx, so it can't reuse the app-shell's
   // chrome tokens — it takes its own `chrome.rootErrorTitle` (its raw string
   // carries a full stop that the in-shell heading doesn't) and its own gated

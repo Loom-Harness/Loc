@@ -5,7 +5,7 @@
 **Problem.** `operation cancel() when <pred>` (criterion.md use site 2, the
 canCommand state gate) used to be emitted at the **route / command-handler layer
 only**. Every other caller of the domain method walked straight past it — a
-workflow step, a saga cascade, an `extern` command handler, the LiveView action
+workflow block, a saga cascade, an `extern` command handler, the LiveView action
 seam all call `aggregate.cancel()` directly. The declared rule then silently did
 not run on the paths that reach the aggregate from *inside* the system: no
 `DisallowedError`, no 409, the write landed. It is the absence of a refusal, so

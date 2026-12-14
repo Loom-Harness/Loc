@@ -3,6 +3,8 @@
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join, relative } from "node:path";
 import { describe, expect, it } from "vitest";
+import { Metrics } from "../../src/generator/_obs/metrics.js";
+import { HttpSpanAttr, SpanAttr } from "../../src/generator/_obs/tracing.js";
 import { emitObservabilityFiles } from "../../src/platform/hono/shared/observability-builder.js";
 
 function walk(dir: string): string[] {
@@ -24,9 +26,24 @@ describe("runtime kit census", () => {
     const out = new Map<string, string>();
     emitObservabilityFiles(out, "svc");
     for (const f of files) {
+      if (f === "platform/obs/service.ts") continue;
       expect(out.get(f), `${f} is not emitted by any kit consumer`).toBe(
         readFileSync(join(root, f), "utf8"),
       );
+    }
+  });
+
+  it("the kit's metrics and span attributes spell what the neutral catalogs pin", () => {
+    const metrics = readFileSync(join(root, "platform/obs/metrics.ts"), "utf8");
+    for (const m of Object.values(Metrics)) {
+      expect(metrics, m.name).toContain(JSON.stringify(m.name));
+      expect(metrics, `${m.name} help`).toContain(JSON.stringify(m.help));
+      for (const l of m.labels)
+        expect(metrics, `${m.name} label ${l}`).toContain(JSON.stringify(l));
+    }
+    const requestId = readFileSync(join(root, "platform/obs/request-id.ts"), "utf8");
+    for (const v of [...Object.values(SpanAttr), ...Object.values(HttpSpanAttr)]) {
+      expect(requestId, v).toContain(JSON.stringify(v));
     }
   });
 });

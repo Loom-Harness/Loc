@@ -52,6 +52,11 @@ export type PostFreezeConstruct =
    *  tagged `type` wire tells the variants apart, which the frozen backends'
    *  handler results do not carry. */
   | "result:multiSuccess@handler"
+  /** A command or query handler, or a workflow `create`, whose answered
+   *  `return match { cond => value, …, else => value }` yields different
+   *  variants of a `T or E` result: each arm answers its own tag
+   *  (`EntryResultLeaf.cond`, `src/ir/util/entry-result.ts`). */
+  | "result:perArmMatch@entry"
   /** One deployable writing the audit (or provenance) history of contexts in
    *  more than one schema: each context keeps its own history table in its
    *  own schema (`src/ir/plan/history-tables.ts`), and a frozen backend maps
@@ -151,6 +156,7 @@ export const POST_FREEZE_CONSTRUCTS: readonly PostFreezeConstruct[] = [
   "gate:requires@extern",
   "result:declaredError@externHandler",
   "result:multiSuccess@handler",
+  "result:perArmMatch@entry",
   "history:multiSchema@deployable",
   "read:afterDelete@workflow",
   "read:eventStream@queryHandler",
