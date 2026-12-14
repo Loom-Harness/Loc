@@ -28,5 +28,45 @@
       "api.orders.history (no derived operation)",
       "api.restock.run (no such aggregate)"
     ]
+  },
+  "authzLadder": {
+    "//": [
+      "The trail's read policy admits `ops.manage` only: the unauthorized principal is authenticated but refused on the handler, the list and the by-id read."
+    ],
+    "seed": {
+      "path": "/api/orders",
+      "body": {
+        "title": "authz ladder probe",
+        "qty": 1
+      }
+    },
+    "gated": [
+      {
+        "label": "the audit trail through a query handler",
+        "method": "GET",
+        "path": "/api/audit/trail"
+      },
+      {
+        "label": "the audit trail list, gated by `policy { read AuditEntry … }`",
+        "method": "GET",
+        "path": "/api/audit_entries"
+      },
+      {
+        "label": "the audit trail by-id read, a missing id: the gate runs before the load",
+        "method": "GET",
+        "path": "/api/audit_entries/00000000-0000-4000-8000-0000000000a1",
+        "arms": {
+          "anonymous": null,
+          "unauthorized": 403,
+          "authorized": 404
+        }
+      }
+    ],
+    "arms": {
+      "anonymous": null,
+      "unauthorized": 403,
+      "authorized": 200
+    },
+    "anonymousNote": "dev-stub verifier accepts every request — no anonymous caller exists"
   }
 }
