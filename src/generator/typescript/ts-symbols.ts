@@ -43,6 +43,7 @@ const TS_SYM = {
   User: tsNamed(authModule("user-types"), "User"),
   actAsUser: tsNamed(authModule("middleware"), "actAsUser"),
   migrate: tsNamed(NODE_MODULES.migrate, "migrate"),
+  asMigrator: tsNamed(NODE_MODULES.migrate, "asMigrator"),
   runSeeds: tsNamed(NODE_MODULES.seed, "runSeeds"),
   eq: tsNamed("drizzle-orm", "eq"),
   and: tsNamed("drizzle-orm", "and"),

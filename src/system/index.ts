@@ -46,7 +46,7 @@ import type {
 import { sourceLocaleOf } from "../ir/types/loom-ir.js";
 import type { MigrationsIR } from "../ir/types/migrations-ir.js";
 import { apiResourceBindings } from "../ir/util/api-resource-binding.js";
-import { systemDatabases } from "../ir/util/databases.js";
+import { databaseOf, systemDatabases } from "../ir/util/databases.js";
 import {
   bundlesDevKeycloak,
   DEMO_TENANT_DATASET,
@@ -1693,6 +1693,22 @@ function renderDbInit(sys: SystemIR): string {
   for (const slug of dbInitDatabases(sys)) {
     lines.push(
       `SELECT 'CREATE DATABASE "${slug}"' WHERE NOT EXISTS (SELECT FROM pg_database WHERE datname = '${slug}')\\gexec`,
+    );
+  }
+  // A backend with a separate runtime role (`RUNTIME_DB_ROLE` in its compose
+  // env) gets that role: it logs in, may connect to its database, and owns
+  // nothing.  Its table privileges are granted by the migrator after each
+  // migrate, so a table a later generation adds is covered too.
+  for (const d of sys.deployables) {
+    const db = databaseOf(sys, d);
+    if (!db || !d.platform) continue;
+    const role = platformFor(d.platform)
+      .composeService({ deployable: d, sys, slug: serviceSlug(d.name) })
+      .env.find(([k]) => k === "RUNTIME_DB_ROLE")?.[1];
+    if (role === undefined) continue;
+    lines.push(
+      `SELECT 'CREATE ROLE "${role}" LOGIN PASSWORD ''${role}''' WHERE NOT EXISTS (SELECT FROM pg_roles WHERE rolname = '${role}')\\gexec`,
+      `SELECT 'GRANT CONNECT ON DATABASE "${db.name}" TO "${role}"'\\gexec`,
     );
   }
   return lines.join("\n") + "\n";

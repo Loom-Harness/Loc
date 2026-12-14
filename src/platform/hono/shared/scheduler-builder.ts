@@ -258,7 +258,7 @@ function cronBlock(
     "  const boss: CronBoss =",
     '    opts.infra === "in-process"',
     "      ? createInProcessCronBoss()",
-    `      : new ${T.PgBoss}({ connectionString: process.env.DATABASE_URL });`,
+    `      : new ${T.PgBoss}({ connectionString: process.env.MIGRATOR_DATABASE_URL ?? process.env.DATABASE_URL });`,
     '  boss.on("error", (err) =>',
     '    baseLogger.error({ event: "timer_emit_failed", timer: "(pg-boss)",',
     "      error: err instanceof Error ? err.message : String(err) }),",

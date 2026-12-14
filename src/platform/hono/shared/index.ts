@@ -95,9 +95,21 @@ export function makeHonoPlatform(pins: BackendPins): PlatformSurface {
     },
     composeService({ slug, deployable, sys }): ComposeServiceShape {
       const database = databaseOf(sys, deployable)?.name ?? slug;
+      // Two roles per database: the owner runs the migrations, the runtime
+      // role owns nothing, so a REVOKE on an append-only table binds.  The
+      // MikroORM adapter migrates through its own connection and keeps one.
+      const twoRoles = deployable.persistence !== "mikroorm";
+      const runtimeRole = `${database}_runtime`;
+      const dbEnv: Array<[string, string]> = twoRoles
+        ? [
+            ["DATABASE_URL", `postgres://${runtimeRole}:${runtimeRole}@db:5432/${database}`],
+            ["MIGRATOR_DATABASE_URL", `postgres://postgres:postgres@db:5432/${database}`],
+            ["RUNTIME_DB_ROLE", runtimeRole],
+          ]
+        : [["DATABASE_URL", `postgres://postgres:postgres@db:5432/${database}`]];
       return {
         env: [
-          ["DATABASE_URL", `postgres://postgres:postgres@db:5432/${database}`],
+          ...dbEnv,
           // Runtime log-level knob (default info; overridable here / in k8s).
           ["LOG_LEVEL", "info"],
         ],
