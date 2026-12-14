@@ -138,6 +138,14 @@ can-scaffold.ddd d/desk-api/routes.ts host-schema host/schema
 can-scaffold.ddd d/desk-api/routes.ts repository support/ticket.repository
 can-scaffold.ddd d/desk-api/ticket.routes.ts aggregate support/ticket
 can-scaffold.ddd d/desk-api/ticket.routes.ts repository support/ticket.repository
+change-audited.ddd d/shop-api/auditEntry.routes.ts aggregate orders/auditEntry
+change-audited.ddd d/shop-api/auditEntry.routes.ts repository orders/auditEntry.repository
+change-audited.ddd d/shop-api/order.routes.ts aggregate orders/order
+change-audited.ddd d/shop-api/order.routes.ts repository orders/order.repository
+change-audited.ddd d/shop-api/routes.ts aggregate orders/order
+change-audited.ddd d/shop-api/routes.ts host-schema host/schema
+change-audited.ddd d/shop-api/routes.ts repository orders/auditEntry.repository
+change-audited.ddd d/shop-api/routes.ts repository orders/order.repository
 channels-broker-kafka.ddd d/orders-api/deadLetter.routes.ts aggregate orders/deadLetter
 channels-broker-kafka.ddd d/orders-api/deadLetter.routes.ts repository orders/deadLetter.repository
 channels-broker-kafka.ddd d/orders-api/order.routes.ts aggregate orders/order

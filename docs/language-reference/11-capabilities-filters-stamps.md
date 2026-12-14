@@ -384,8 +384,16 @@ capability changeAudited {
       action: command.name, commandId: command.id,
       after: snapshot(this), actor: currentUser.copy, at: now())
   }
-  observe onUpdate when command.isPublic { …  before: snapshot(persisted), after: snapshot(this) … }
-  observe onDelete when command.isPublic { …  before: snapshot(this) … }
+  observe onUpdate when command.isPublic {
+    AuditEntry.create(kind: change, targetType: typeName(this), targetId: this.id,
+      action: command.name, commandId: command.id,
+      before: snapshot(persisted), after: snapshot(this), actor: currentUser.copy, at: now())
+  }
+  observe onDelete when command.isPublic {
+    AuditEntry.create(kind: change, targetType: typeName(this), targetId: this.id,
+      action: command.name, commandId: command.id,
+      before: snapshot(this), actor: currentUser.copy, at: now())
+  }
 }
 
 aggregate Order with crudish, changeAudited { title: string }
