@@ -1,5 +1,5 @@
 import { diagMessage } from "../../../diagnostics/messages.js";
-import { observersOf } from "../../plan/observers.js";
+import { hasObservers, observerAppends, observersOf } from "../../plan/observers.js";
 import type {
   AggregateIR,
   BoundedContextIR,
@@ -10,6 +10,7 @@ import type {
   SystemIR,
 } from "../../types/loom-ir.js";
 import { aggregateIsEventSourced } from "../../util/resolve-datasource.js";
+import { refusesAlways } from "../../util/save-preconditions.js";
 import { walkExprDeep, walkStmtExprsDeep, walkStmtsDeep } from "../../util/walk.js";
 import type { LoomDiagnostic } from "./diagnostic.js";
 
@@ -17,10 +18,15 @@ import type { LoomDiagnostic } from "./diagnostic.js";
 // `observe onCreate|onUpdate|onDelete [when <guard>] { … }`.
 //
 //   - `loom.observe-body-statement` — a body never changes its host or does
-//     work of its own, so it holds only `let`, `emit`, `if` and `match`.
+//     work of its own, so it holds only `let`, `emit`, `if`, `match` and the
+//     `append` statement `X.create(…)`.
 //   - `loom.observe-body-effect` — the guard and body read no repository and
-//     send nothing; the only row an observer may create is one of an
-//     `is appendOnly` aggregate with no observers, which no aggregate is.
+//     send nothing.  The one row an observer writes is an appended one: a
+//     statement `X.create(…)` (`#create` refuses any other create), of an
+//     aggregate that refuses every update and delete (`#append-mutable`, read
+//     from the always-refused save precondition, never from a capability
+//     name) and carries no observers itself (`#append-observed`), so an
+//     appended row never fires another observer.
 //   - `loom.observe-event-log` — an event-sourced aggregate's save is the
 //     event append; no target renders an observer on it.
 //   - `loom.observe-persisted-on-create` — a created row has no stored state,
@@ -34,6 +40,7 @@ import type { LoomDiagnostic } from "./diagnostic.js";
 const BODY_STMT_ALLOWED: Record<StmtIR["kind"], boolean> = {
   let: true,
   emit: true,
+  append: true,
   if: true,
   "variant-match": true,
   precondition: false,
@@ -69,10 +76,11 @@ export function validateObservers(
   sys: SystemIR | undefined,
   diags: LoomDiagnostic[],
 ): void {
-  const aggregateNames = new Set<string>();
+  const aggregates = new Map<string, AggregateIR>();
   for (const s of loom.systems)
     for (const m of s.subdomains)
-      for (const c of m.contexts) for (const a of c.aggregates) aggregateNames.add(a.name);
+      for (const c of m.contexts) for (const a of c.aggregates) aggregates.set(a.name, a);
+  const aggregateNames = new Set(aggregates.keys());
   for (const agg of ctx.aggregates) {
     const observers = observersOf(agg);
     if (observers.length === 0) continue;
@@ -101,6 +109,7 @@ export function validateObservers(
       });
     }
     for (const o of observers) validateObserver(agg, o, aggregateNames, at, diags);
+    validateAppends(agg, aggregates, at, diags);
   }
 }
 
@@ -168,5 +177,46 @@ function validateObserver(
       code: "loom.observe-persisted-on-create",
       message: diagMessage("loom.observe-persisted-on-create", { aggregate: agg.name }),
     });
+  }
+}
+
+/** Each row the observers of `agg` append: its target refuses every update
+ *  and delete, and runs no observer of its own.  Reported once per observer
+ *  and target, however many join points the observer lists. */
+function validateAppends(
+  agg: AggregateIR,
+  aggregates: ReadonlyMap<string, AggregateIR>,
+  at: (o: ObserverIR) => Pick<LoomDiagnostic, "severity" | "source" | "origin">,
+  diags: LoomDiagnostic[],
+): void {
+  const seen = new Map<ObserverIR, Set<string>>();
+  for (const event of ["create", "update", "delete"] as const) {
+    for (const { observer, append } of observerAppends(agg, event)) {
+      const target = aggregates.get(append.aggName);
+      const done = seen.get(observer) ?? new Set<string>();
+      seen.set(observer, done);
+      if (!target || done.has(append.aggName)) continue;
+      done.add(append.aggName);
+      if (!refusesAlways(target, "update") || !refusesAlways(target, "delete")) {
+        diags.push({
+          ...at(observer),
+          code: "loom.observe-body-effect",
+          message: diagMessage("loom.observe-body-effect#append-mutable", {
+            aggregate: agg.name,
+            target: append.aggName,
+          }),
+        });
+      }
+      if (hasObservers(target)) {
+        diags.push({
+          ...at(observer),
+          code: "loom.observe-body-effect",
+          message: diagMessage("loom.observe-body-effect#append-observed", {
+            aggregate: agg.name,
+            target: append.aggName,
+          }),
+        });
+      }
+    }
   }
 }

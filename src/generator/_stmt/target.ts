@@ -9,7 +9,7 @@ import { walkStmtExprsDeep } from "../../ir/util/walk.js";
 // `_workflow/stmt-target.ts`.
 //
 // Every domain-logic backend's `render-stmt.ts` walks the same body: the
-// 12-kind `StmtIR` sequence in declaration order, one chunk per statement,
+// `StmtIR` sequence in declaration order, one chunk per statement,
 // joined with `"\n"`.  Only the per-kind *spelling* diverges (the expression
 // renderer, the indent, the throw/append/push idiom, the per-backend render
 // context) plus the temp-name index model.  Without this seam each backend
@@ -174,8 +174,11 @@ export interface StmtTarget {
  * returning `StmtTarget` — needs no edit.  Phase ⑦ refuses the kind on every
  * frozen target, so the dispatcher never asks a frozen table for it.
  */
-// biome-ignore lint/suspicious/noEmptyInterface: the post-freeze leaves join here
-export interface LiveStmtLeaves {}
+export interface LiveStmtLeaves {
+  /** `X.create(…)` in an `observe` body: a row the observed save appends
+   *  (`observerAppends`, `src/ir/plan/observers.ts`). */
+  append(s: ByKind<"append">, ix: StmtIndex): string;
+}
 
 /** A live target's statement leaves: the frozen-era contract plus every
  *  post-freeze leaf. */
@@ -260,6 +263,8 @@ function renderStmt(s: StmtIR, target: StmtTarget, ix: StmtIndex, counter: StmtC
       return target.call(s, ix);
     case "expression":
       return target.expression(s, ix);
+    case "append":
+      return liveLeaves(target, s.kind).append(s, ix);
     case "return":
       // A `return match { … }` tagged per arm renders as one tagged `return`
       // per arm, through this target's own `if` / statement-`match` leaves.
@@ -281,6 +286,19 @@ function renderStmt(s: StmtIR, target: StmtTarget, ix: StmtIndex, counter: StmtC
       throw new Error(`internal: unhandled StmtIR kind ${JSON.stringify(unreachable)}`);
     }
   }
+}
+
+/** The post-freeze leaves of `target`.  Phase ⑦ refuses every post-freeze
+ *  statement on a frozen target, so a frozen table reaching here is a
+ *  validator gap, not a rendering choice. */
+function liveLeaves(target: StmtTarget, kind: StmtIR["kind"]): LiveStmtLeaves {
+  const live = target as StmtTarget & Partial<LiveStmtLeaves>;
+  if (!live.append) {
+    throw new Error(
+      `internal: the ${target.backendName} statement table renders no '${kind}' statement; phase ⑦ refuses it on this target`,
+    );
+  }
+  return live as LiveStmtLeaves;
 }
 
 /** A statement `match`: a presence if/else over a `T?` subject, else a

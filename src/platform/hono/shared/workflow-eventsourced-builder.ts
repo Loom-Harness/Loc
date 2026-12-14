@@ -125,6 +125,7 @@ function renderApplierStmt(s: StmtIR, indent: string): string {
     case "return":
     case "emit":
     case "call":
+    case "append":
     case "variant-match":
       throw new Error(
         `es-workflow applier: unexpected statement kind '${s.kind}' (appliers are pure folds)`,

@@ -90,7 +90,6 @@
       "src/generator/python/repository-eventsourced-builder.ts": "7e020dbc0efaa1581d451235deaf85e781bdf247a7f62bc041feea3cb46497bd",
       "src/generator/python/routes-builder.ts": "5eaf10231c18693ffb365410efe721cdce377f53d618e03e8f41dde28d36104e",
       "src/generator/python/save-precondition.ts": "1334612810b42522e0b6a10ca7d5a96db05328c979981e53784c88dc0ff59292",
-      "src/generator/python/workflow-eventsourced-emit.ts": "5d713d3769831154713e64ab5db71854a9288f602e1444e32f27b8a0582b0061",
       "src/generator/python/workflow-steps-emit.ts": "fe583aa18a70c7e994759af353b204104d787f21bf164b668e79a234fee33744",
       "src/generator/python/workflows-builder.ts": "aec6048bae0e22914ff859696b82157ed2f88846a5fe05c5397eed88781155cd"
     }
@@ -159,10 +158,8 @@
       "src/generator/elixir/adapters/resource-clients.ts": "def52e22e5c2705e9628bbc50068dfeb75e2d0a1fd055a66d07156f52c9d545f",
       "src/generator/elixir/api-emit.ts": "574376182f67ed2385fabece8250e34fe0f12f7f1a5a5bdc85d1eb8442a7b879",
       "src/generator/elixir/auth-emit.ts": "1bd2f1b16eb16dbcd1d0b86fcfc5f456033be334212d44f7ced27905d31c386c",
-      "src/generator/elixir/domain-service-emit.ts": "94201003130052bd3fd9b83db6e50dd31472de9cd1633a2b0e1abc15ce3bef55",
       "src/generator/elixir/events-emit.ts": "8658643f1e411671d39cbaab3fd0faacae07f5bb8ccf0d88b9d79de724f49a1a",
       "src/generator/elixir/form-text.ts": "5879582f58e8f1c83bb541268f18648e8c6e9fdc2c83f41740994fcb5c0b1540",
-      "src/generator/elixir/heex-handlers.ts": "1476bb66417025eb6e12cd897a5d67a31fe7460fbc56c4858a7da186224edc3d",
       "src/generator/elixir/layout.ts": "38c5c170ce7db2300a2c9389645b4d6512cd7f5fe6ba7bcced462bcc3e403bfe",
       "src/generator/elixir/liveview-emit.ts": "912856366e87dc7bffd25aab9999e807a76c59d683e10240fdb95bab0761f94d",
       "src/generator/elixir/locale.ts": "ef9b34deea50c4f368a1b9406c8f40a3f1f609f922051b87b4148a5b2866cbd0",
@@ -179,18 +176,15 @@
       "src/generator/elixir/vanilla/context-emit.ts": "75e27d1c33dd682e052babe8678ece32082639f3b6610a167408ce6215da44fc",
       "src/generator/elixir/vanilla/denial.ts": "fcc005a627709459085be2bea3a126fe50862d599dc2d023ef61229c0e8f52df",
       "src/generator/elixir/vanilla/document-emit.ts": "f3b95baa412fe684adf199105cb2f3e9489aa70fb53ed533c2e49ca88293f8f0",
-      "src/generator/elixir/vanilla/domain-core-emit.ts": "bd83d0dd7a6537b7a8f2d07e9b1f7c29ab714527227846fb1b30d3ab13fe55a3",
       "src/generator/elixir/vanilla/events-emit.ts": "0566d4f7a395d8bbe6d9d8191c42cb78eebca48a9106ebf83fad4465a9d57346",
       "src/generator/elixir/vanilla/explicit-handlers-emit.ts": "bd003ccfd9f9e26f17cb25a77ac65c969c7b4eeabc8b8ff50c86753f916e0516",
       "src/generator/elixir/vanilla/extern-emit.ts": "e5aba267e5df36068e1aa36e51a90795d9c72f8eafa846d5ca6fa386a721ebf7",
       "src/generator/elixir/vanilla/files-controller-emit.ts": "0730ebb0ffcf614ff3712bd3d6632eb486f084b8a99bb9ee715f9916b46f929e",
-      "src/generator/elixir/vanilla/function-emit.ts": "a072347f25d5898218290fd70079f782bbdea43683d12c8f9c36f9678eff0592",
       "src/generator/elixir/vanilla/hatch-wrapper.ts": "9a829b67c03d2f62b75f51890525fd159af6da4fc973636d02210c2888a91b45",
       "src/generator/elixir/vanilla/index.ts": "d84e90f4c77168d8deeffda53bdddb5ef561def96b20581ca617d4a611489a9c",
       "src/generator/elixir/vanilla/integration-tests-emit.ts": "3c931b81ad15653e43dcf91a671fc466920e48b7b99d3e9375f87504036f3f94",
       "src/generator/elixir/vanilla/op-in-memory.ts": "bbddfa6b8fe58caf48d1deae8f7e43b1649ed2ebb3aaff0fbdb8ae902f0592f1",
       "src/generator/elixir/vanilla/openapi-emit.ts": "40bbc28e2744ff528124d354d8b0ea49cb14b262b9241082c969656f06f22851",
-      "src/generator/elixir/vanilla/operation-returns-emit.ts": "5a4125a2c602e34815365660c3c77bcd150c1a91aa8cd0cb1f54dee7201be4ca",
       "src/generator/elixir/vanilla/problem-details-emit.ts": "97692f5d995187d19dd54be505fa66b9bb19eb1df4f13e2c42df3bba2227bc25",
       "src/generator/elixir/vanilla/projections-emit.ts": "9132c15b05432d4c5cedd70c1aa8ebcf05a07b7f9b7dcf1db3be371c6f0a5085",
       "src/generator/elixir/vanilla/provenance-emit.ts": "3a2d158192a9f526e19c40a7bf6b013ebe9fcff5146929be426025ec8aa480a1",
@@ -353,14 +347,6 @@
   },
   {
     "kind": "refusal",
-    "why": "elixir event-sourced command: a call, expression statement or return throws behind loom.target-unsupported#event-sourced-command-statement instead of being dropped",
-    "reviewUntil": "2027-01-10",
-    "files": {
-      "src/generator/elixir/vanilla/eventsourced-emit.ts": "b76cd3c46d94971d6d35d9e36fc191797c542e9c197ca0c7509e1b0031b19785"
-    }
-  },
-  {
-    "kind": "refusal",
     "why": "The language gained the `bytes` primitive (#6367): each file adds one unreachable arm that throws on a `bytes` type, so its exhaustive primitive switch typechecks.  A frozen target never sees one — `type:bytes@record` is refused there by loom.target-frozen-unsupported — and no existing model's output changes.",
     "reviewUntil": "2027-01-11",
     "files": {
@@ -390,6 +376,24 @@
       "src/generator/python/dispatch-builder.ts": "cacc54cfe1e6bacafe56fce1507daf43c0b8f79719024b0d14acf4b2d268a82a",
       "src/generator/python/index.ts": "3ce4477249eef0a2c3601fede26cb4e3ceee4d624b4a80141b8509b896f02a31",
       "src/generator/python/scheduler-builder.ts": "67b31f20be20c700b3012f3abf0486eba58257ff7b33bf8185947abc801eab1d"
+    }
+  },
+  {
+    "kind": "refusal",
+    "why": "The append statement (an observe body's X.create(...)) joins StmtIR: each frozen exhaustive statement switch gains an arm that throws, since phase 7 refuses observe on every frozen target (member:observe@aggregate); the two elixir predicates and the feliz rename walk its argument expressions. Emitted output is unchanged.",
+    "reviewUntil": "2027-01-12",
+    "files": {
+      "src/generator/elixir/domain-service-emit.ts": "82c303fcfae0f734672eff0014975c9b1ccbee106e92dfeaae8c269e070418e9",
+      "src/generator/elixir/domain/predicates.ts": "6c311d76c7a2c5a8ea89573f505efa632c30acff25ff2d6b31a89a394f5ae68e",
+      "src/generator/elixir/heex-handlers.ts": "8128c71ab8f446f46bd3b6c8479a4f831db87d5bd3b399e30d06abbda18e2d8d",
+      "src/generator/elixir/store-emit.ts": "7110b185495f613f6c0eb5e784936d52836449b2b246f281d01aa3c0b98bc834",
+      "src/generator/elixir/vanilla/domain-core-emit.ts": "d8af971b4d42ffb20e5fd4d79febd2585e617036139198c23fef9b3e0f1a7493",
+      "src/generator/elixir/vanilla/eventsourced-emit.ts": "cc208dc234514167a6ba8c5d2b6686720b3519cb40eeee15390491d1bb53aef5",
+      "src/generator/elixir/vanilla/fold-stmt-emit.ts": "356d716e8adbb49bc99e499fae41480864c74919078ea918ab041a6ab8d1dd30",
+      "src/generator/elixir/vanilla/function-emit.ts": "934164973e5d8ac1f35c04e177ed4202c0043faa6feac4214a4e4bf11db8a11b",
+      "src/generator/elixir/vanilla/operation-returns-emit.ts": "7a7fe157843f0ff5288636028a53d6a742d03f80390811b84888ee14d69a1499",
+      "src/generator/feliz/list-state.ts": "ad351daf8f1b1fad5af7585eea25abd2cb31da3ec598ab3275a1cb96906f0ec0",
+      "src/generator/python/workflow-eventsourced-emit.ts": "361199118d40d4bfebadcbe8bef19be31f46b465a912f3ec5c434616d5751fa5"
     }
   }
 ]

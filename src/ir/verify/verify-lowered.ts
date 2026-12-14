@@ -532,6 +532,7 @@ function verifyStmt(s: StmtIR, scope: BodyScope, report: Report): void {
     case "variant-match":
     case "if":
     case "return":
+    case "append":
       return;
     default: {
       const _exhaustive: never = s;

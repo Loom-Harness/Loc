@@ -196,6 +196,11 @@ function renderStoreStmt(stmt: StmtIR, fieldNames: ReadonlySet<string>): StoreSt
       throw new Error(
         "internal: an `emit` statement reached the LiveView store emitter. Please file a bug.",
       );
+    case "append":
+      // Phase ⑦ refuses an `observe` member on this target.
+      throw new Error(
+        "internal: an `append` statement reached a frozen emitter; phase ⑦ refuses `observe` on this target",
+      );
     default: {
       const _exhaustive: never = stmt;
       return _exhaustive;
