@@ -38,22 +38,24 @@
 
 import { execFileSync } from "node:child_process";
 
-const PROJECT = "tsconfig.test.json";
+const PROJECTS = ["tsconfig.test.json", "kit/react/tsconfig.json"];
 
 /** Errors from a real `tsc -p tsconfig.test.json --noEmit`, split by tree. */
 function measure() {
   let output = "";
-  try {
-    execFileSync("npx", ["tsc", "-p", PROJECT, "--noEmit"], { encoding: "utf8" });
-  } catch (err) {
-    // tsc exits non-zero when it reports errors; that is the expected path.
-    output = `${err.stdout ?? ""}${err.stderr ?? ""}`;
+  for (const project of PROJECTS) {
+    try {
+      execFileSync("npx", ["tsc", "-p", project, "--noEmit"], { encoding: "utf8" });
+    } catch (err) {
+      // tsc exits non-zero when it reports errors; that is the expected path.
+      output += `${err.stdout ?? ""}${err.stderr ?? ""}`;
+    }
   }
 
   const testErrors = [];
   const srcErrors = [];
   for (const line of output.split("\n")) {
-    if (/^test\/[^(]+\(\d+,\d+\): error TS\d+/.test(line)) testErrors.push(line);
+    if (/^(test|kit)\/[^(]+\(\d+,\d+\): error TS\d+/.test(line)) testErrors.push(line);
     else if (/^src\/[^(]+\(\d+,\d+\): error TS\d+/.test(line)) srcErrors.push(line);
   }
   return { testErrors, srcErrors };

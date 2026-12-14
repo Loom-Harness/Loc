@@ -57,6 +57,8 @@ on:
       - 'src/util/**'
       - 'src/generator/react/**'
       - 'src/generator/_adapters/**'
+      - 'src/generator/_kit/**'
+      - 'kit/react/**'
       - 'src/generator/_i18n/**'
       - 'src/generator/_expr/**'
       - 'src/generator/_frontend/**'
