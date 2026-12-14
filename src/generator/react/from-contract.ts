@@ -48,7 +48,7 @@ import { buildProjectionsApiModule } from "../_frontend/projections-module.js";
 import { renderRealtimeClient } from "../_frontend/realtime.js";
 import { REFUSAL_TOAST_PATH, refusalToastTs } from "../_frontend/refusal-toast.js";
 import { jsxChromeText as shellChromeText } from "../_frontend/shell-chrome.js";
-import { prepareThemeFonts, withFontImports } from "../_frontend/theme-preparer.js";
+import { brandTokens, prepareThemeFonts, withFontImports } from "../_frontend/theme-preparer.js";
 import { contractUsesMoney, contractUsesProvenance } from "../_frontend/usage-flags.js";
 import { emitJsValueEqualsHelpers } from "../_frontend/value-equals.js";
 import { workflowPageObjectsOfContract } from "../_frontend/workflow-page-object.js";
@@ -760,7 +760,7 @@ export function generateReactFromContract(
   if ([...out.values()].some((c) => c.includes(REF_LABEL_MARKER))) {
     out.set(REACT_REF_LABEL_PATH, REACT_REF_LABEL);
   }
-  emitShellFiles(pack, out);
+  emitShellFiles(pack, out, { brand: brandTokens(host.theme) });
   emitShellGlobs(pack, out);
 
   // Value-object `==` in a page body renders `loomValueEquals(…)`; define it

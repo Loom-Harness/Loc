@@ -10,7 +10,7 @@
 // ---------------------------------------------------------------------------
 
 import type { ThemeIR } from "../../ir/types/loom-ir.js";
-import { generateShades } from "../../util/color.js";
+import { contrastRatio, generateShades, hexToHslComponents, isHexColor } from "../../util/color.js";
 import { fontFiles, fontStylesheets, themeFontsToBundle } from "../../util/theme-fonts.js";
 import type { ThemeVM } from "./view-models.js";
 
@@ -150,4 +150,26 @@ export function withFontCssImports(css: string, fonts: ThemeFontsVM): string {
     /^\/\*[\s\S]*?\*\/\n/,
     fonts.fontStylesheets.map((s) => `@import "${s}";`),
   );
+}
+
+/** The declared brand colour as shadcn's bare-HSL token components, for a
+ *  pack whose CSS holds its tokens as `--primary: <h s% l%>`.  `undefined`
+ *  when the theme declares no hex `primary`, so the pack keeps its own stock
+ *  palette.  The foreground is whichever of near-white / near-black reads
+ *  better on the brand fill, so a pale brand never carries white text. */
+export interface BrandTokens {
+  primary: string;
+  primaryForeground: string;
+}
+
+const BRAND_LIGHT_FOREGROUND = { hex: "#fafafa", hsl: "0 0% 98%" };
+const BRAND_DARK_FOREGROUND = { hex: "#09090b", hsl: "240 10% 3.9%" };
+
+export function brandTokens(t: ThemeIR | undefined): BrandTokens | undefined {
+  const primary = t?.primary;
+  if (primary === undefined || !isHexColor(primary)) return undefined;
+  const light = contrastRatio(primary, BRAND_LIGHT_FOREGROUND.hex);
+  const dark = contrastRatio(primary, BRAND_DARK_FOREGROUND.hex);
+  const fg = light >= dark ? BRAND_LIGHT_FOREGROUND : BRAND_DARK_FOREGROUND;
+  return { primary: hexToHslComponents(primary), primaryForeground: fg.hsl };
 }

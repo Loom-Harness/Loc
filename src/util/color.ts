@@ -86,6 +86,13 @@ export function bestForegroundRatio(surface: string, light: string, dark: string
   return Math.max(contrastRatio(surface, light), contrastRatio(surface, dark));
 }
 
+/** A hex colour as shadcn's bare HSL components (`"173 80% 26%"`), the form
+ *  its `--primary`-style tokens take (valid only inside `hsl(...)`). */
+export function hexToHslComponents(hex: string): string {
+  const { h, s, l } = hexToHsl(hex);
+  return `${Math.round(h)} ${Math.round(s)}% ${Math.round(l)}%`;
+}
+
 // ---------------------------------------------------------------------------
 // Shade ramp — RGB <-> HSL <-> hex, lightness-stepped.  A pack renders a
 // 10-shade ramp from each brand/neutral/semantic base colour; index 6 is the

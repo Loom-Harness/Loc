@@ -12,8 +12,13 @@ import type { LoadedPack } from "./loader.js";
 /** Emit each entry in the pack manifest's `shellFiles` map (logical
  *  template name → output path).  A key with no template is a pack defect
  *  (`pack-defects.ts`, kind `shellfile-not-emitted`) refused at load, so a
- *  loaded pack has a template for every key. */
-export function emitShellFiles(pack: LoadedPack, out: Map<string, string>): void {
+ *  loaded pack has a template for every key.  `context` is the template data
+ *  every shell file renders against. */
+export function emitShellFiles(
+  pack: LoadedPack,
+  out: Map<string, string>,
+  context: Record<string, unknown> = {},
+): void {
   const entries = Object.entries(pack.manifest.shellFiles ?? {});
   for (const [templateName, outputPath] of entries) {
     if (!pack.templates.has(templateName)) {
@@ -24,7 +29,7 @@ export function emitShellFiles(pack: LoadedPack, out: Map<string, string>): void
         }),
       );
     }
-    out.set(outputPath, pack.render(templateName, {}));
+    out.set(outputPath, pack.render(templateName, context));
   }
 }
 
