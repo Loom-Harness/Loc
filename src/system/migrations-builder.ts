@@ -76,7 +76,6 @@ import type {
   TableShape,
 } from "../ir/types/migrations-ir.js";
 import { directParentOf } from "../ir/util/containment-parent.js";
-import { databaseOf } from "../ir/util/databases.js";
 import {
   isDiscriminatedTphBase,
   isTpcBase,
