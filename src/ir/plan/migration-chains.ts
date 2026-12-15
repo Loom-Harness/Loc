@@ -39,7 +39,7 @@ import type {
   EnrichedSubdomainIR,
   EnrichedSystemIR,
 } from "../types/loom-ir.js";
-import type { MigrationsIR } from "../types/migrations-ir.js";
+import type { MigrationStep, MigrationsIR } from "../types/migrations-ir.js";
 import type { SystemIR } from "../types/system.js";
 import { databaseOf } from "../util/databases.js";
 import { resolveContextSchema } from "../util/resolve-datasource.js";
@@ -245,9 +245,25 @@ export function chainHistories(
   ];
 }
 
-/** `contexts` in declaration order, each moved after every chain it moves a
- *  table in from (a topological order over the move edges; ties keep
- *  declaration order). */
+/** The other schemas whose tables a step needs to exist already: the schema a
+ *  moved table comes from, and the schema of a cross-context foreign key's
+ *  target. */
+function schemasStepNeeds(step: MigrationStep): string[] {
+  switch (step.op) {
+    case "renameTable":
+      return typeof step.fromSchema === "string" ? [step.fromSchema] : [];
+    case "createTable":
+      return step.table.foreignKeys.flatMap((fk) => (fk.refSchema ? [fk.refSchema] : []));
+    case "addColumn":
+      return step.fk?.refSchema ? [step.fk.refSchema] : [];
+    default:
+      return [];
+  }
+}
+
+/** `contexts` in declaration order, each moved after every chain it needs a
+ *  table from — a table moved in, a foreign key's target (a topological order
+ *  over those edges; ties keep declaration order). */
 function afterTheirMoveSources(contexts: readonly ChainHistory[]): ChainHistory[] {
   const bySchema = new Map(contexts.map((h) => [h.schema, h] as const));
   /** chain → the chains it moves tables in from. */
@@ -256,9 +272,10 @@ function afterTheirMoveSources(contexts: readonly ChainHistory[]): ChainHistory[
     const from = new Set<ChainHistory>();
     for (const m of target.migrations) {
       for (const step of m.steps) {
-        if (step.op !== "renameTable" || typeof step.fromSchema !== "string") continue;
-        const source = bySchema.get(step.fromSchema);
-        if (source && source !== target) from.add(source);
+        for (const schema of schemasStepNeeds(step)) {
+          const source = bySchema.get(schema);
+          if (source && source !== target) from.add(source);
+        }
       }
     }
     sources.set(target, from);

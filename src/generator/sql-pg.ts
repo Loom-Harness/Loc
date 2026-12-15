@@ -239,7 +239,7 @@ function renderCreateTable(table: TableShape): string {
     lines.push(`  PRIMARY KEY (${table.primaryKey.map(ident).join(", ")})`);
   }
   // FK targets live in the same context as the table, hence the same
-  // schema — qualify them with the table's schema so the reference
+  // schema, unless the FK names another context's (`refSchema`) — qualify them with the table's schema so the reference
   // resolves under `search_path = public` (which is all the backends set).
   for (const fk of table.foreignKeys) {
     lines.push("  " + renderFkConstraint(fk, table.schema));
@@ -278,7 +278,7 @@ function renderAddColumn(
     // FK targets live in the same schema as the referencing table.
     sql +=
       `\nALTER TABLE ${t} ADD CONSTRAINT ${ident(table + "_" + column.name + "_fk")} ` +
-      `FOREIGN KEY (${ident(column.name)}) REFERENCES ${qualified(schema, fk.refTable)} ` +
+      `FOREIGN KEY (${ident(column.name)}) REFERENCES ${qualified(fk.refSchema ?? schema, fk.refTable)} ` +
       `ON DELETE ${fk.onDelete.toUpperCase()};`;
   }
   return sql;
@@ -326,7 +326,7 @@ function renderAddCheck(check: CheckShape, schema?: string): string {
 
 function renderFkConstraint(fk: FKShape, schema?: string): string {
   return (
-    `FOREIGN KEY (${ident(fk.column)}) REFERENCES ${qualified(schema, fk.refTable)} ` +
+    `FOREIGN KEY (${ident(fk.column)}) REFERENCES ${qualified(fk.refSchema ?? schema, fk.refTable)} ` +
     `ON DELETE ${fk.onDelete.toUpperCase()}`
   );
 }
