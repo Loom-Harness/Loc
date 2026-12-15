@@ -23,7 +23,13 @@
     "destroy DELETE /api/payments/{id}": "sharedTenancyIdentity",
     "operation POST /api/payments/{id}/relink": "sharedTenancyIdentity",
     "operation POST /api/payments/{id}/update": "sharedTenancyIdentity",
-    "find GET /api/payments": "sharedTenancyIdentity"
+    "find GET /api/payments": "sharedTenancyIdentity",
+    "explicitHandler GET /api/payments/{id}": "sharedTenancyIdentity",
+    "explicitHandler POST /api/payments/{id}/update": "sharedTenancyIdentity",
+    "explicitHandler POST /api/payments/{id}/relink": "sharedTenancyIdentity",
+    "explicitHandler GET /api/payments": "sharedTenancyIdentity",
+    "explicitHandler DELETE /api/payments/{id}": "sharedTenancyIdentity",
+    "explicitHandler GET /api/invoices": "sharedTenancyIdentity"
   },
   "authzLadder": {
     "//": [

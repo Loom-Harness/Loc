@@ -104,7 +104,7 @@ describe("MikroORM realtime SSE wire", () => {
 
   it("composes the tee over the projection fold on the mikro dispatcher", async () => {
     const app = (await emit(sys("mikroorm", false))).get("d/host/app.ts") as string;
-    expect(app).toContain('import { realtimeRoutes, realtimeTee } from "./realtime";');
+    expect(app).toContain('import {\n  realtimeRoutes,\n  realtimeTee,\n} from "./realtime";');
     // Order matters: the tee wraps the fold, so a folded event still reaches the
     // wire (the fold runs, then the copy).
     expect(app).toContain("realtimeTee(projectionTee(db, NoopDomainEventDispatcher))");

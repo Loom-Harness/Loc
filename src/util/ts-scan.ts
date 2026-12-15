@@ -125,3 +125,71 @@ function regexEnd(src: string, start: number): number {
   }
   return -1;
 }
+
+const IDENT = /^[A-Za-z_$][\w$]*$/;
+
+/** The statement a top-level `const` line opens: from it to the line before
+ *  the next one that starts at column 0 with anything but a closing bracket. */
+function constStatementEnd(lines: readonly string[], start: number): number {
+  let end = start + 1;
+  while (end < lines.length) {
+    const l = lines[end]!;
+    if (l !== "" && !/^[\s})\]]/.test(l)) break;
+    end++;
+  }
+  while (end > start + 1 && lines[end - 1] === "") end--;
+  return end;
+}
+
+/** `src` without the module-level declarations nothing in the file reads: a
+ *  non-exported top-level `const`, and each name of a single-line named import.
+ *  Removing one can orphan another, so it repeats until nothing changes.  A
+ *  name counts as read by any identifier occurrence outside its own declaration
+ *  in the literal-blanked text, so a name only ever spelled in a string is
+ *  dropped and one spelled anywhere in code is kept. */
+export function dropUnusedModuleDecls(src: string): string {
+  let lines = src.split("\n");
+  for (;;) {
+    const blanked = blankTsLiterals(lines.join("\n")).split("\n");
+    const reads = (name: string, from: number, to: number): boolean => {
+      const re = new RegExp(`(?<![\\w$])${name.replace(/\$/g, "\\$")}(?![\\w$])`);
+      return blanked.some((l, i) => (i < from || i >= to) && re.test(l));
+    };
+    let changed = false;
+    const out: string[] = [];
+    for (let i = 0; i < lines.length; i++) {
+      const line = lines[i]!;
+      const decl = /^const ([A-Za-z_$][\w$]*)\b/.exec(line);
+      if (decl) {
+        const end = constStatementEnd(lines, i);
+        if (!reads(decl[1]!, i, end)) {
+          changed = true;
+          i = end - 1;
+          // The blank line that trailed the statement goes with it.
+          if (lines[i + 1] === "" && out[out.length - 1] === "") i++;
+          continue;
+        }
+        out.push(...lines.slice(i, end));
+        i = end - 1;
+        continue;
+      }
+      const imp = /^import (type )?\{ ([^{}\n]+) \} from ("[^"\n]+");$/.exec(line);
+      if (imp) {
+        const specs = imp[2]!.split(",").map((s) => s.trim());
+        const kept = specs.filter((s) => {
+          const local = (/ as ([\w$]+)$/.exec(s)?.[1] ?? s.replace(/^type /, "")).trim();
+          return !IDENT.test(local) || reads(local, i, i + 1);
+        });
+        if (kept.length !== specs.length) {
+          changed = true;
+          if (kept.length > 0)
+            out.push(`import ${imp[1] ?? ""}{ ${kept.join(", ")} } from ${imp[3]};`);
+          continue;
+        }
+      }
+      out.push(line);
+    }
+    lines = out;
+    if (!changed) return lines.join("\n");
+  }
+}

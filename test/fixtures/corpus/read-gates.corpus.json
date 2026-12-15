@@ -6,11 +6,10 @@
   "apiCaller": {
     "//": "Both projection kinds again, this time as the GATED read surfaces (`projection … requires`).  Same `notLifted` class as the four entries above; the denial half of these reads is the authz ladder's, which is not an `api.*` call at all.",
     "unattributed": [
-      "api.openOrders.list (no such aggregate)",
-      "api.orderBook.byKey (no such aggregate)"
+      "api.openOrders.list (no such aggregate)"
     ],
     "uncalled": {
-      "canReopenOrder": "gateProbe"
+      "route:GET /api/orders/{id}/can_reopen": "gateProbe"
     }
   },
   "authzLadder": {
@@ -73,5 +72,6 @@
       "authorized": 200
     },
     "anonymousNote": "dev-stub verifier accepts every request — no anonymous caller exists"
-  }
+  },
+  "authzGate": {}
 }

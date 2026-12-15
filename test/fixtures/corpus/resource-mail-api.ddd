@@ -72,6 +72,8 @@ system ResourceMailApi {
     // The touch reads the row's CURRENT email, so the mail goes to the updated one.
     api.orders.update(o, { email: "dy@rma.test" })
     api.orders.touch(o)
+    expect(api.touchTrail.instances().count()).toBe(1)
+    api.touchTrail.instance(o)
     expect(api.orders.all().items.length).toBe(1)
     api.orders.destroy(o)
     expect(api.orders.getById(o)).toThrow(404)

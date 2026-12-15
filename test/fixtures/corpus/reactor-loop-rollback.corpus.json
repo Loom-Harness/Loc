@@ -3,12 +3,6 @@
   "doc": "workflow",
   "backends": "ALL",
   "note": "Gate for D-REACTION-TX (docs/decisions).  A reactor body is one transaction on every backend, whether or not the event was claimed in the consumer inbox: a writing loop that fails part-way keeps none of its saves, in an event-started `create` and in an `on` reactor of a started workflow.",
-  "apiCaller": {
-    "//": "The saga instance read \u2014 the same not-lifted workflow-route class.",
-    "unattributed": [
-      "api.archiveBin.instance (no such aggregate)"
-    ]
-  },
   "typing": {
     "unknown{no-rule}": {
       "n": 2,

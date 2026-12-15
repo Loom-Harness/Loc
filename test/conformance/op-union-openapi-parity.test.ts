@@ -121,13 +121,13 @@ const jsonAnyOfRefs = (schema: { anyOf: { $ref: string }[] }): string[] =>
   sorted(schema.anyOf.map((r) => r.$ref.replace("#/components/schemas/", "")));
 
 function fromNode(out: Map<string, string>): Published {
-  const src = fileEnding(out, "a/order.routes.ts");
+  const src = fileEnding(out, "a/routes.ts");
   const ops: Published["ops"] = {};
   for (const op of OPS) {
     const i = src.indexOf(`operationId: "${op}Order"`);
-    const route = src.slice(i, src.indexOf("async (c)", i));
+    const route = src.slice(i, src.indexOf("async (httpCtx)", i));
     const success = route.match(/200: \{[^\n]*schema: (\w+) \}/)![1]!;
-    const decl = src.match(new RegExp(`export const ${success} = (.*)\\.openapi`))![1]!;
+    const decl = src.match(new RegExp(`const ${success} = (.*)\\.openapi`))![1]!;
     const errors: Record<string, string[]> = {};
     for (const m of route.matchAll(/(\d{3}): \{[^\n]*schema: z\.union\(\[([\w, ]+)\]\)/g)) {
       errors[m[1]!] = sorted(m[2]!.split(", "));
@@ -135,9 +135,7 @@ function fromNode(out: Map<string, string>): Published {
     ops[op] = { success, successTags: all(/z\.literal\("([^"]+)"\)/g, decl), errors };
   }
   const problems: Published["problems"] = {};
-  for (const m of src.matchAll(
-    /export const (\w+Problem) = ProblemDetails\.extend\(\{ (.*) \}\)/g,
-  )) {
+  for (const m of src.matchAll(/const (\w+Problem) = ProblemDetails\.extend\(\{ (.*) \}\)/g)) {
     problems[m[1]!] = sorted(
       m[2]!
         .split(/, (?=\w+: )/)

@@ -129,9 +129,13 @@ describe("the spliced gate reaches the generated routes", () => {
   const cases = [
     {
       platform: "node",
-      file: "api/core-api/project.routes.ts",
+      file: "api/projects/dispatch.ts",
       gate: 'if (!(currentUser.role === "manager")) throw new ForbiddenError("Forbidden: Manager()");',
-      markers: ["createProject", "updateProject", "destroyProject"],
+      markers: [
+        "dispatchCreateProjectCommand",
+        "dispatchUpdateProjectCommand",
+        "dispatchDestroyProjectCommand",
+      ],
     },
     {
       platform: "java",
@@ -165,7 +169,7 @@ describe("the spliced gate reaches the generated routes", () => {
     const files = await generateSystemFiles(
       starter({ crudish: "with crudish(requires: Manager)", policy: MANAGER }),
     );
-    const src = files.get("api/core-api/project.routes.ts")!;
+    const src = files.get("api/projects/dispatch.ts")!;
     // `<expr>` is `cstText`'s placeholder for a node that was never parsed.
     expect(src).not.toContain("Forbidden: <expr>");
     expect(src).toContain('ForbiddenError("Forbidden: Manager()")');
@@ -240,7 +244,7 @@ system Demo {
     const source = softDeleteStarter("with softDeletable, softDelete(requires: Manager)");
     expect(await denyErrors(source)).toEqual([]);
     const files = await generateSystemFiles(source);
-    const src = files.get("api/core-api/project.routes.ts")!;
+    const src = files.get("api/projects/dispatch.ts")!;
     const hits =
       src.split('if (!(currentUser.role === "manager")) throw new ForbiddenError').length - 1;
     expect(hits).toBe(2);

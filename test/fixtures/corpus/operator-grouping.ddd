@@ -89,5 +89,6 @@ system OperatorGrouping {
     let tally = api.tally.instance(t)
     expect(tally.attempts).toBe(8)
     expect(tally.bonus).toBe(-4)
+    expect(api.tally.instances().count()).toBe(1)
   }
 }

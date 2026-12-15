@@ -120,7 +120,9 @@ const REGISTERED: Ratchet[] = [
     // 27 -> 28: +ObserveDecl — an `observe` member renders on node only and
     // every frozen backend refuses it, while showcase.ddd generates on all
     // five; covered by the observe-write corpus fixture (#7261, open).
-    max: 28,
+    // 28 -> 26: -CommandHandler -HandlerRef — showcase.ddd's `api … from`
+    // now emits the scaffolded handlers on node.
+    max: 26,
   },
   // Per-backend corpus compile-tier skips (a widening gate FIXES the emitter
   // and drops the entry — see each file's header).

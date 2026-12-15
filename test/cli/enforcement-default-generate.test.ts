@@ -63,8 +63,13 @@ function generate(name: string, source: string): { status: number; out: string; 
   }
 }
 
+/** The scaffolded api routes: the route table and its error mapping. */
 const routes = (dir: string): string =>
-  fs.readFileSync(path.join(dir, "api", "support-api", "ticket.routes.ts"), "utf8");
+  fs.readFileSync(path.join(dir, "api", "support-api", "routes.ts"), "utf8");
+
+/** The scaffolded command handler's dispatch: the gate and the operation call. */
+const dispatch = (dir: string): string =>
+  fs.readFileSync(path.join(dir, "api", "tickets", "dispatch.ts"), "utf8");
 
 describe("the enforcement default on the node leg (`ddd generate system`)", () => {
   it("refuses an ungated route under the DEFAULT and writes no app", () => {
@@ -78,16 +83,16 @@ describe("the enforcement default on the node leg (`ddd generate system`)", () =
   it("generates the same model under an explicit `enforcement: opt` — route ungated", () => {
     const r = generate("ungated-opt", model("", false, "enforcement: opt\n    "));
     expect(r.status, r.out).toBe(0);
-    const src = routes(r.dir);
-    expect(src).toContain(`path: "/{id}/close"`);
-    expect(src).toContain("aggregate.close();");
+    expect(routes(r.dir)).toContain(`path: "/tickets/{id}/close"`);
+    const src = dispatch(r.dir);
+    expect(src).toContain("o.close();");
     expect(src).not.toContain("throw new ForbiddenError");
   });
 
   it("generates a GATED route under the default, and the node route denies with 403", () => {
     const r = generate("gated-default", model('requires currentUser.role == "agent"\n        '));
     expect(r.status, r.out).toBe(0);
-    expect(routes(r.dir)).toContain(
+    expect(dispatch(r.dir)).toContain(
       'if (!(currentUser.role === "agent")) throw new ForbiddenError(',
     );
     // …and the generated handler maps that error to a 403 problem response.

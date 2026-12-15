@@ -10,7 +10,12 @@ import { generateBackendFromFile } from "../../_helpers/generate.js";
 
 async function workflowsFile(file: string): Promise<string> {
   const files = await generateBackendFromFile(file, "node");
-  return files.get("host/workflows.ts") ?? "";
+  // The instance reads are routes of the api unit; `host/workflows.ts` keeps the
+  // workflow start routes and the record schemas.
+  return [
+    files.get("host/workflows.ts") ?? "",
+    ...[...files].filter(([k]) => k.endsWith("-api/routes.ts")).map(([, t]) => t),
+  ].join("\n");
 }
 
 describe("Hono workflow instance routes", () => {

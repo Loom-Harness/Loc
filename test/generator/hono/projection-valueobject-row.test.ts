@@ -109,7 +109,8 @@ describe("node folded projection — a value-object row field", () => {
       });
 
       it("rebuilds the nest in the row's wire object, and canonicalises a datetime leaf", async () => {
-        const proj = (await generateSystemFiles(SOURCE(persistence))).get("d/host/projections.ts")!;
+        const files = await generateSystemFiles(SOURCE(persistence));
+        const proj = files.get("d/host/projections.ts")!;
         // A REQUIRED value object is built unconditionally; its `datetime` leaf
         // rides the RS-4 instant helper exactly as a top-level one does.
         expect(proj).toContain("st: { atTime: __wireInstant(row.st_atTime), who: row.st_who }");
@@ -127,8 +128,8 @@ describe("node folded projection — a value-object row field", () => {
         expect(proj).not.toContain("{ ...row,");
         expect(proj).not.toContain("{ ...r,");
         // Both routes project through the wire function, not just the by-key one.
-        expect(proj).toContain("rows.map(orderBoardWire)");
-        expect(proj).toContain("json(orderBoardWire(row) as unknown as");
+        expect(files.get("d/a/routes.ts")!).toContain("r.map(orderBoardWire)");
+        expect(files.get("d/c/dispatch.ts")!).toContain("return orderBoardWire(r) as unknown;");
       });
     });
   }

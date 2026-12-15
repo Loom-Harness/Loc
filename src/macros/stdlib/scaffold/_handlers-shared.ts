@@ -428,12 +428,12 @@ export type RequestTarget =
  *  each concrete aggregate — served or not.  An aggregate with no
  *  `repository` in source is still served: enrichment gives every concrete
  *  aggregate a repository, so its create / operation / destroy / get-by-id
- *  routes exist, and so must their request contracts.  An `abstract` base is
- *  never instantiated and serves nothing. */
+ *  routes exist, and so must their request contracts.  An `abstract` base with
+ *  a repository is served too (its get-by-id reads the polymorphic table), so
+ *  its handler's request record exists like any other. */
 export function requestTargets(ctx: BoundedContext): RequestTarget[] {
   const out: RequestTarget[] = [];
   for (const agg of (ctx.members ?? []).filter(isAggregate)) {
-    if (agg.isAbstract) continue;
     out.push(...targetsOf(agg, undefined));
   }
   return out;

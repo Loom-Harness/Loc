@@ -240,7 +240,7 @@ describe("provenanced — TypeScript emission", () => {
   it("persists the co-located column and the history table in the schema", async () => {
     const files = await generateSystemFiles(SYSTEM(""));
     const schema = nodeFile(files, "api/db/schema.ts")!;
-    expect(schema).toContain(", jsonb }");
+    expect(schema).toContain("  jsonb,\n} from");
     expect(schema).toContain('total_provenance: jsonb("total_provenance").$type<');
     // In the context's schema, behind the per-aggregate lookup the writers use.
     expect(schema).toContain(
@@ -370,11 +370,13 @@ describe("provenanced — TypeScript emission", () => {
 
   it("flushes the history transactionally and rides the lineage on the wire", async () => {
     const files = await generateSystemFiles(SYSTEM(""));
+    // The scaffolded command handler's dispatch owns the transaction.
+    const dispatch = files.get("api/c/dispatch.ts")!;
+    expect(dispatch).toContain("await db.transaction(async (tx) => {");
+    expect(dispatch).toContain("const __prov_o = o.drainProv();");
+    expect(dispatch).toContain("for (const t of __prov_o) {");
+    expect(dispatch).toContain("tx.insert(schema.provenanceRecordsOf.C.Cart).values({");
     const routes = files.get("api/m-api/cart.routes.ts")!;
-    expect(routes).toContain("await db.transaction(async (tx) => {");
-    expect(routes).toContain("const __prov = aggregate.drainProv();");
-    expect(routes).toContain("for (const t of __prov) {");
-    expect(routes).toContain("tx.insert(schema.provenanceRecordsOf.C.Cart).values({");
     // The lineage rides INSIDE the provenanced field's own response key as the
     // `Provenanced<T>` carrier (M-T6.12) — no trailing `total_provenance`
     // sibling — over the shared nullable lineage schema.
@@ -399,14 +401,14 @@ describe("provenanced — TypeScript emission", () => {
     expect(schema).toContain('scopeId: text("scope_id")');
     expect(schema).toContain('actorId: text("actor_id")');
     expect(schema).toContain('index("provenance_records_correlation_idx").on(t.correlationId)');
-    const routes = files.get("api/m-api/cart.routes.ts")!;
-    expect(routes).toContain('import { requestContext } from "../platform/obs/als";');
-    expect(routes).toContain("const reqCtx = requestContext();");
+    const routes = files.get("api/c/dispatch.ts")!;
+    expect(routes).toContain("import {\n  requestContext");
+    expect(routes).toContain("const __provCtx_o = requestContext();");
     // Inside the drainProv loop, each row carries the carrier ids.
-    expect(routes).toContain("correlationId: reqCtx?.correlationId ?? null,");
-    expect(routes).toContain("scopeId: reqCtx?.scopeId ?? null,");
+    expect(routes).toContain("correlationId: __provCtx_o?.correlationId ?? null,");
+    expect(routes).toContain("scopeId: __provCtx_o?.scopeId ?? null,");
     // The carrier's who-computed slice (request-context.md): the principal id.
-    expect(routes).toContain("actorId: reqCtx?.actorId ?? null,");
+    expect(routes).toContain("actorId: __provCtx_o?.actorId ?? null,");
   });
 
   it("emits nothing when no field is provenanced (toggle off)", async () => {
@@ -415,7 +417,7 @@ describe("provenanced — TypeScript emission", () => {
     expect(files.has("api/kernel/provenance.ts")).toBe(false);
     expect(files.get("api/c/cart.ts")).not.toContain("ProvLineage");
     expect(nodeFile(files, "api/db/schema.ts")).not.toContain("provenance_records");
-    expect(files.get("api/m-api/cart.routes.ts")).not.toContain("drainProv");
+    expect(files.get("api/c/dispatch.ts")).not.toContain("drainProv");
   });
 
   it("does not auto-emit a snapshot artefact on generate", async () => {

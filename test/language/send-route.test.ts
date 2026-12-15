@@ -47,7 +47,8 @@ describe("route … send <Ctx>.<Record>", () => {
     const loom = enrichLoomModel(lowerModel(model));
     const routes = loom.systems[0]!.apis[0]!.routes;
     const ctx = loom.systems[0]!.subdomains[0]!.contexts.find((c) => c.name === "Ordering")!;
-    expect(routes.map((r) => routeHandler(r, ctx)?.handler.name)).toEqual([
+    // The authored routes come first; the scaffold appends its own after them.
+    expect(routes.slice(0, 2).map((r) => routeHandler(r, ctx)?.handler.name)).toEqual([
       "ShipOrderHandler",
       "ShipOrderHandler",
     ]);

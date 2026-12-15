@@ -34,17 +34,17 @@ system Shop {
       aggregate Order {
         code: string
         status: string
-        operation cancel() { status := "cancelled" }
+        operation abandon() { status := "cancelled" }
       }
       repository Orders for Order { }
       queryHandler GetOrder(orderId: Order id): Order { let o = Orders.get(orderId)  return o }
       queryHandler CountOrders(): int { return 0 }
       commandHandler CancelOrder(orderId: Order id): Order id {
         let o = Orders.get(orderId)
-        o.cancel()
+        o.abandon()
         return o.id
       }
-      commandHandler Purge(orderId: Order id) { let o = Orders.get(orderId)  o.cancel() }
+      commandHandler Purge(orderId: Order id) { let o = Orders.get(orderId)  o.abandon() }
     }
   }
   api SalesApi from Sales {
@@ -67,7 +67,7 @@ describe("hono — explicit handler 200 body typing (M-T5.10)", () => {
     expect(router).toContain(
       '200: { description: "OK", content: { "application/json": { schema: OrderResponse } } }',
     );
-    expect(router).toContain('import { OrderResponse } from "./order.routes";');
+    expect(router).toMatch(/import \{[^}]*\bOrderResponse\b[^}]*\} from "\.\/order\.routes";/);
     expect(router).not.toContain("const OrderResponse =");
     expect(router).not.toContain("OrderResponseResponse");
     // A scalar (int) return keeps `z.unknown()` — its `as unknown` body cast is

@@ -21,7 +21,8 @@
 // `loom.default-deny-by-id-ungated`) and tells the author which declaration
 // restores access.
 
-import type { EnrichedSubdomainIR, SystemIR } from "../types/loom-ir.js";
+import type { EnrichedSubdomainIR, QueryHandlerIR, SystemIR } from "../types/loom-ir.js";
+import { type HandlerActionContext, handlerAction } from "../util/handler-action.js";
 import { DEFAULT_DENY_GATE, defaultDenyGuardedContexts } from "../util/read-gates.js";
 
 export function applyDefaultDenyReads(m: EnrichedSubdomainIR, sys: SystemIR): EnrichedSubdomainIR {
@@ -31,18 +32,45 @@ export function applyDefaultDenyReads(m: EnrichedSubdomainIR, sys: SystemIR): En
     ...m,
     contexts: m.contexts.map((c) => {
       if (!guarded.has(c.name)) return c;
+      const repositories = c.repositories.map((r) => ({
+        ...r,
+        readsDefaultDenied: true,
+        finds: r.finds.map((f) =>
+          f.name === "all" && !f.requires
+            ? { ...f, requires: DEFAULT_DENY_GATE(), defaultDenied: true }
+            : f,
+        ),
+      }));
+      const ctx = { aggregates: c.aggregates, repositories };
       return {
         ...c,
-        repositories: c.repositories.map((r) => ({
-          ...r,
-          readsDefaultDenied: true,
-          finds: r.finds.map((f) =>
-            f.name === "all" && !f.requires
-              ? { ...f, requires: DEFAULT_DENY_GATE(), defaultDenied: true }
-              : f,
-          ),
-        })),
+        repositories,
+        queryHandlers: c.queryHandlers.map((h) => withListDenyGate(h, ctx)),
       };
     }),
+  };
+}
+
+/** A query handler whose body is the list read (`Repo.all(…)`) is that read
+ *  behind a route: it refuses whom the list read refuses, with the read's own
+ *  sentence (`Forbidden: find all`), before the read. */
+function withListDenyGate<H extends QueryHandlerIR>(h: H, ctx: HandlerActionContext): H {
+  const action = handlerAction(h, ctx);
+  if (action?.kind !== "find" || !action.find.defaultDenied) return h;
+  const gated = h.statements.some(
+    (s) => s.kind === "requires" && s.readGateOf === action.aggregate.name,
+  );
+  if (gated) return h;
+  return {
+    ...h,
+    statements: [
+      {
+        kind: "requires",
+        expr: DEFAULT_DENY_GATE(),
+        source: `find ${action.find.name}`,
+        readGateOf: action.aggregate.name,
+      },
+      ...h.statements,
+    ],
   };
 }

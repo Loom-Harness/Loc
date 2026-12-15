@@ -61,7 +61,7 @@ import {
   walkStmtsDeep,
   walkWorkflowStmtsDeep,
 } from "../../src/ir/util/walk.js";
-import { plural, snake } from "../../src/util/naming.js";
+import { lowerFirst, plural, snake } from "../../src/util/naming.js";
 import { inlineDapperScope } from "../_helpers/dapper-scope.js";
 import { inlineDrizzleScope } from "../_helpers/drizzle-scope.js";
 import type { Backend } from "../fixtures/corpus/backends.js";
@@ -1796,10 +1796,15 @@ const MASK_LOCATORS: Record<VariantId, MaskLocator> = {
 function tsMask(): MaskLocator {
   return {
     masked: () => /^[ \t]*toWireMasked\(/m,
-    rawUse: () => /\btoWire\(/,
-    // The audit writer's named `before:`/`after:` snapshots, or the
-    // positional `auditSnapshots(type, before, after)` that builds them.
-    snapshot: /\b(?:before|after)\b\s*[:=]|\bauditSnapshots\(/,
+    // A bare or `repo.`/`this.` call in the aggregate's own files, or the
+    // aggregate's repository variable in a scaffolded unit file another
+    // aggregate's reads share.
+    rawUse: (agg) =>
+      new RegExp(`(?:\\b(?:repo|this|${esc(lowerFirst(plural(agg)))})\\.|(?<!\\.))\\btoWire\\(`),
+    // The audit writer's named `before:`/`after:` snapshots, the handler's
+    // `__auditBefore<n>` capture of them, or the positional
+    // `auditSnapshots(type, before, after)` that builds them.
+    snapshot: /\b(?:before|after)\b\s*[:=]|\b__audit(?:Before|After)\d*\s*=|\bauditSnapshots\(/,
     historyKey: (f) => new RegExp(`auditSnapshotValue\\([^,]+,\\s*"${esc(f)}"\\)`),
   };
 }
@@ -1853,7 +1858,13 @@ export function maskSweep(
       // api or a context, not the aggregate its files are about.
       const base = norm(file.split("/").pop() ?? file);
       const names = (a: string) => [norm(a), norm(plural(a))];
-      const owns = names(fact.aggregate).some((n) => base.includes(n));
+      // A scaffolded unit file (`<api>/routes.ts`, `<context>/dispatch.ts`)
+      // serves several aggregates: it is about the one whose repository it
+      // reads through (`employees.toWireMasked(…)`).
+      const viaRepository =
+        /^(?:routes|dispatch)ts$/.test(base) &&
+        new RegExp(`\\b${esc(lowerFirst(plural(fact.aggregate)))}\\.`).test(text);
+      const owns = names(fact.aggregate).some((n) => base.includes(n)) || viaRepository;
       const longer = aggregates.some(
         (a) =>
           a !== fact.aggregate &&

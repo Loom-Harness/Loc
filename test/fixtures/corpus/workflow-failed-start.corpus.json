@@ -6,8 +6,7 @@
   "apiCaller": {
     "//": "The start and the instance read; same not-lifted workflow-route class.",
     "unattributed": [
-      "api.onboarding.run (no such aggregate)",
-      "api.onboarding.instance (no such aggregate)"
+      "api.onboarding.run (no such aggregate)"
     ]
   }
 }

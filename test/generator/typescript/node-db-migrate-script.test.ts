@@ -58,7 +58,7 @@ describe("node `db:migrate` runs the generated migration runner", () => {
     expect(cli).toContain("process.exitCode = 1;");
     // Boot uses the same runner and the same folder.
     expect(files.get("api/host/index.ts")).toContain(
-      `import { asMigrator, migrate } from "../platform/migrate";`,
+      `import {\n  asMigrator,\n  migrate,\n} from "../platform/migrate";`,
     );
     expect(files.get("api/host/index.ts")).toContain(`migrationsFolder: "./migrations"`);
   });

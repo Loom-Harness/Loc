@@ -55,20 +55,25 @@ import {
   isUserBlock,
   isWorkflow,
   type MacroArg,
+  type MacroArgRef,
   type MacroCall,
   type Model,
   type PrimitiveType,
   type Property,
   type TypeRef,
   type Ui,
+  type WithClause,
 } from "../language/generated/ast.js";
+import { TARGET_FACTS } from "../platform/target-facts.js";
 import { CAPABILITIES_TAG, FILTER_ORIGIN_TAG } from "../util/capability-tag.js";
 import { snake } from "../util/naming.js";
 import { ORG_CONTEXT_ACCESSOR, ORG_CONTEXT_ORG } from "../util/principal.js";
 import { ROW_VERSION_COLUMN, ROW_VERSION_FIELD } from "../util/row-version.js";
+import { mkAst } from "./api/_mk.js";
 import { readArgBool, readArgInt, readArgRef, readArgRefs, readArgString } from "./api/_read.js";
 import type { MacroDefinition, OriginToken, ParamSpec, ParamType, RefKinds } from "./api/define.js";
 import { _withOrigin } from "./api/factories.js";
+import { _setContainer } from "./api/factories-internals.js";
 import { builtinCapabilities } from "./prelude.js";
 import { allMacros, lookupMacro } from "./registry.js";
 import { autoPagePagedTables } from "./stdlib/auto-paged-table.js";
@@ -197,6 +202,13 @@ interface Inventory {
    *  such context gets the scaffold's contract records spliced (see
    *  `spliceImplicitApiContracts`). */
   apiSources: Set<string>;
+  /** The `api X from <S>` declarations whose every serving deployable is a
+   *  live (unfrozen) target: they desugar to `scaffoldApi(of: S)` on the api
+   *  and `scaffoldHandlers` on each context of S.  A frozen host keeps the
+   *  derived routes it was frozen with. */
+  desugaredApis: Set<string>;
+  /** The subdomains a desugared api is `from`. */
+  desugaredSources: Set<string>;
   servedContexts: Set<string>;
   /** The hosts this pass has already expanded.  A sibling a macro emits is
    *  expanded when it is spliced, and the first sweep's live AST stream then
@@ -217,6 +229,8 @@ function buildInventory(model: Model, shared?: LangiumSharedServices): Inventory
     Policy: new Map(),
     Capability: new Map(),
     apiSources: new Set(),
+    desugaredApis: new Set(),
+    desugaredSources: new Set(),
     servedContexts: new Set(),
     expanded: new WeakSet(),
   };
@@ -264,7 +278,85 @@ function buildInventory(model: Model, shared?: LangiumSharedServices): Inventory
     }
   }
   scan(model);
+  collectDesugaredApis(model, shared, inv);
   return inv;
+}
+
+/** Fill `inv.desugaredApis` / `inv.desugaredSources`: an `api X from S` is
+ *  desugared when at least one deployable serves it and none of them is a
+ *  frozen target and hosts every context of the source subdomain. */
+function collectDesugaredApis(
+  model: Model,
+  shared: LangiumSharedServices | undefined,
+  inv: Inventory,
+): void {
+  const roots: Model[] = [model];
+  if (shared) {
+    for (const doc of shared.workspace.LangiumDocuments.all) {
+      const root = doc.parseResult?.value as Model | undefined;
+      if (root && root !== model) roots.push(root);
+    }
+  }
+  const hosts = new Map<string, boolean[]>();
+  const hostedBy = new Map<string, Set<string>[]>();
+  const sources = new Map<string, string>();
+  for (const root of roots) {
+    for (const node of AstUtils.streamAllContents(root)) {
+      if (isApi(node) && node.source?.$refText) sources.set(node.name, node.source.$refText);
+      if (isDeployable(node)) {
+        const family = (node.platform ?? "").replace(/^"|"$/g, "").split("@")[0] ?? "";
+        const facts = (TARGET_FACTS as Record<string, { frozen: boolean } | undefined>)[family];
+        for (const ref of node.serves ?? []) {
+          const list = hosts.get(ref.$refText) ?? [];
+          list.push(facts?.frozen ?? true);
+          hosts.set(ref.$refText, list);
+          const hosted = hostedBy.get(ref.$refText) ?? [];
+          hosted.push(new Set(node.contextRefs.map((c) => c.$refText)));
+          hostedBy.set(ref.$refText, hosted);
+        }
+      }
+    }
+  }
+  for (const [api, source] of sources) {
+    const frozen = hosts.get(api);
+    if (!frozen || frozen.length === 0 || frozen.some((f) => f)) continue;
+    // The scaffold covers every context of the subdomain; a deployable that
+    // hosts only some of them keeps the derived routes (limited to its own).
+    const sub = inv.Subdomain.get(source);
+    const all = (isSubdomain(sub) ? sub.contexts : []).map((c) => c.name);
+    if ((hostedBy.get(api) ?? []).some((h) => all.some((n) => !h.has(n)))) continue;
+    inv.desugaredApis.add(api);
+    inv.desugaredSources.add(source);
+  }
+}
+
+/** Prepend a synthetic `<name>(<args>)` macro call to `host`'s `with` clause,
+ *  unless the host already carries a call of that name. */
+function prependMacroCall(
+  host: AstNode & { withClause?: WithClause },
+  name: string,
+  of?: string,
+): void {
+  if (host.withClause?.calls?.some((c) => c.name === name)) return;
+  if (!host.withClause) {
+    const fresh = mkAst<WithClause>({ $type: "WithClause", calls: [] });
+    _setContainer(fresh, host, "withClause");
+    host.withClause = fresh;
+  }
+  const wc = host.withClause;
+  const call = mkAst<MacroCall>({ $type: "MacroCall", name, args: [] });
+  _setContainer(call, wc, "calls");
+  if (of) {
+    const value = mkAst<MacroArgRef>({ $type: "MacroArgRef", ref: of });
+    const arg = mkAst<MacroArg>({ $type: "MacroArg", name: "of", value });
+    _setContainer(value, arg, "value");
+    _setContainer(arg, call, "args", 0);
+    call.args.push(arg);
+  }
+  wc.calls.unshift(call);
+  wc.calls.forEach((c, i) => {
+    _setContainer(c, wc, "calls", i);
+  });
 }
 
 // ---------------------------------------------------------------------------
@@ -299,6 +391,18 @@ function expandModel(model: Model, doc: LangiumDocument, shared?: LangiumSharedS
   const buildRef = buildCapabilityRef;
   // streamAllContents walks the AST via `$container`-respecting
   // traversal — safe from cycle-via-parent-pointer recursion.
+  // `api X from S` on a live host is sugar for the scaffolded contract.
+  for (const node of AstUtils.streamAllContents(model)) {
+    if (isApi(node) && node.source?.$refText && inv.desugaredApis.has(node.name)) {
+      prependMacroCall(node, "scaffoldApi", node.source.$refText);
+    } else if (
+      isBoundedContext(node) &&
+      isSubdomain(node.$container) &&
+      inv.desugaredSources.has(node.$container.name)
+    ) {
+      prependMacroCall(node, "scaffoldHandlers");
+    }
+  }
   for (const node of AstUtils.streamAllContents(model)) {
     if (isAggregate(node)) expandHost(node, "aggregate", doc, inv, buildRef);
     else if (isUi(node)) expandHost(node, "ui", doc, inv, buildRef);

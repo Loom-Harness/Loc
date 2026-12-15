@@ -52,25 +52,24 @@ function find(files: Map<string, string>, re: RegExp): string {
 describe("Hono canonical-destroy → DELETE route", () => {
   it("emits a DELETE /{id} route for the crudish (lifecycle-bearing) aggregate", async () => {
     const files = await build();
-    const routes = find(files, /widget\.routes\.ts$/);
+    const routes = find(files, /ops-api\/routes\.ts$/);
+    const dispatch = find(files, /ops\/dispatch\.ts$/);
     expect(routes).toContain('method: "delete"');
-    expect(routes).toContain('path: "/{id}"');
+    expect(routes).toContain('path: "/widgets/{id}"');
     // Canonical operationId token → camelId(["destroy","Widget"]).
     expect(routes).toContain('operationId: "destroyWidget"');
     // 404 guard then hard delete.
-    expect(routes).toContain("await repo.getById(Ids.WidgetId(id));");
-    expect(routes).toContain("await repo.delete(Ids.WidgetId(id));");
-    expect(routes).toContain("return c.body(null, 204);");
-    // Still-referenced → 409 mapped locally.  The SQLSTATE is
-    // `restrict_violation` (23001), not `foreign_key_violation` (23503): the FK
-    // is emitted `ON DELETE RESTRICT`, and a RESTRICT check raises its own code.
-    // This assertion used to pin 23503 alone, which is exactly the arm that
-    // never fired — measured as a 500 against the declared 409 on a booted app
-    // (F16).  23503 stays in the set for a NO ACTION FK.
-    expect(routes).toContain('status: 409, detail: "Widget is still referenced');
-    expect(routes).toContain(
+    expect(dispatch).toContain("await widgets.getById(cmd.id);");
+    expect(dispatch).toContain("await widgets.delete(o.id);");
+    expect(routes).toContain("return httpCtx.body(null, 204);");
+    // Still-referenced → 409 (the shared error ladder maps ReferencedInUseError).
+    // The SQLSTATE is `restrict_violation` (23001), not `foreign_key_violation`
+    // (23503): the FK is emitted `ON DELETE RESTRICT`, and a RESTRICT check raises
+    // its own code.  23503 stays in the set for a NO ACTION FK.
+    expect(dispatch).toContain(
       '["23001", "23503"].includes(((err as { code?: string }).code ?? (err as { cause?: { code?: string } }).cause?.code) as string)',
     );
+    expect(dispatch).toContain('throw new ReferencedInUseError("Widget")');
   });
 
   it("emits an `async delete(id)` method on the crudish aggregate's repository", async () => {
@@ -82,9 +81,10 @@ describe("Hono canonical-destroy → DELETE route", () => {
 
   it("does NOT emit a DELETE route or delete() for a plain aggregate (gating)", async () => {
     const files = await build();
-    const routes = find(files, /gadget\.routes\.ts$/);
-    expect(routes).not.toContain('method: "delete"');
-    expect(routes).not.toContain("repo.delete(");
+    const routes = find(files, /ops-api\/routes\.ts$/);
+    const dispatch = find(files, /ops\/dispatch\.ts$/);
+    expect(routes).not.toMatch(/method: "delete",\s+path: "\/gadgets\/\{id\}"/);
+    expect(dispatch).not.toContain("gadgets.delete(");
     const repo = find(files, /gadget\.repository\.ts$/i);
     expect(repo).not.toContain("async delete(");
   });

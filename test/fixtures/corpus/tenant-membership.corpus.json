@@ -1,5 +1,5 @@
 {
-  "title": "`tenantMembership` \u2014 one membership row per tenant, a data subject's erasure fanning out across every tenant and blanking each row, and the profile masked from callers the authored reader policy refuses",
+  "title": "`tenantMembership` — one membership row per tenant, a data subject's erasure fanning out across every tenant and blanking each row, and the profile masked from callers the authored reader policy refuses",
   "doc": "auth",
   "backends": [
     "node"
@@ -18,13 +18,8 @@
       "destroyOrg": "tenantRegistryRow",
       "updateOrg": "tenantRegistryRow",
       "allOrg": "tenantRegistryRow",
-      "eraseMember": "domainOp",
-      "getMemberErasureById": "getById",
-      "allMemberErasure": "autoFindAll"
-    },
-    "unattributed": [
-      "api.members.history (no derived operation)"
-    ]
+      "getMemberErasureById": "getById"
+    }
   },
   "authzGate": {
     "//": "The tenant floor is shared by both harness principals, so it refuses neither; the masked reads answer 200 to both (the mask is a body, not a status).  `leave` and the erasure request compare the caller with a row or request field: the ladder drives each with a subject neither harness principal is, so both arms are refused.  The own-memberships feed reads the caller's own rows across tenants by design, so no harness principal is refused by it.",
@@ -39,7 +34,12 @@
     "getById GET /api/members/{id}": "maskIsNotAStatus",
     "find GET /api/members": "maskIsNotAStatus",
     "explicitHandler GET /api/members/mine": "sharedTenancyIdentity",
-    "history GET /api/members/{id}/history": "maskIsNotAStatus"
+    "history GET /api/members/{id}/history": "maskIsNotAStatus",
+    "explicitHandler GET /api/members/{id}/history": "sharedTenancyIdentity",
+    "explicitHandler GET /api/members/{id}": "sharedTenancyIdentity",
+    "explicitHandler GET /api/members": "sharedTenancyIdentity",
+    "explicitHandler POST /api/members/{id}/erase": "sharedTenancyIdentity",
+    "explicitHandler POST /api/members/{id}/rename": "sharedTenancyIdentity"
   },
   "authzLadder": {
     "//": [
@@ -82,7 +82,7 @@
         }
       }
     ],
-    "anonymousNote": "dev-stub verifier accepts every request \u2014 no anonymous caller exists"
+    "anonymousNote": "dev-stub verifier accepts every request — no anonymous caller exists"
   },
   "typing": {
     "ir-differs": {

@@ -137,9 +137,9 @@ describe("the dangling-reference arm answers the declared domain floor", () => {
 
 describe("the still-referenced arm reads a DELETE's foreign-key violation, the dangling arm a write's", () => {
   it("node's delete-path arm accepts 23001", async () => {
-    const routes = await file(src("node"), "/customer.routes.ts");
+    const routes = await file(src("node"), "/c/dispatch.ts");
     expect(routes).toContain('["23001", "23503"].includes(');
-    expect(routes).toContain("Customer is still referenced and cannot be deleted.");
+    expect(routes).toContain(`throw new ReferencedInUseError("Customer")`);
   });
 
   it("java's app-global ReferencedInUse arm takes 23503 only on a DELETE, so a write's 23503 stays the dangling case", async () => {

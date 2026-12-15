@@ -84,16 +84,18 @@ export const WIRE_WAIVERS: readonly WireWaiver[] = [
   // 2026-10-25 — #3595 booted `projection-valueobject-row` on elixir for the
   // first time: the read model round-trips, but a nested value object's keys
   // reach the wire in their column spelling (`at_time`), not camelCase (RS-1).
-  ...(["**.atTime", "**.at_time"] as const).map(
-    (path): WireWaiver => ({
-      backends: ["elixir"],
-      cases: ["projection-valueobject-row"],
-      request: "GET /api/projections/order_board/*",
-      path,
-      kinds: ["key-set"],
-      reason:
-        "#4023 — RS-1: a value object nested in a folded projection's read model keeps its snake_case leaf keys on elixir",
-    }),
+  ...(["**.atTime", "**.at_time"] as const).flatMap((path) =>
+    (["GET /api/projections/order_board", "GET /api/projections/order_board/*"] as const).map(
+      (request): WireWaiver => ({
+        backends: ["elixir"],
+        cases: ["projection-valueobject-row"],
+        request,
+        path,
+        kinds: ["key-set"],
+        reason:
+          "#4023 — RS-1: a value object nested in a folded projection's read model keeps its snake_case leaf keys on elixir",
+      }),
+    ),
   ),
   // The .NET request validator applies a value object's invariant one level
   // deep, so a breach inside a VO nested in a VO reaches the domain constructor

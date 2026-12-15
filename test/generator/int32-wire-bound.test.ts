@@ -96,7 +96,7 @@ describe("node — a declared int carries its int4 bound onto the wire", () => {
     // Narrowness: `page`/`pageSize` are coerced ints too, but they are not
     // `int` DOMAIN fields — they carry a deliberately much tighter range, and
     // widening them to int32 would be a regression dressed as consistency.
-    const routes = await file("node", "/order.routes.ts");
+    const routes = await file("node", "a/routes.ts");
     expect(routes).toContain("page: z.coerce.number().int().min(1).max(1000000).default(1)");
     expect(routes).toContain("pageSize: z.coerce.number().int().min(1).max(500).default(20)");
   });

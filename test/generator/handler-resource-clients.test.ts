@@ -91,7 +91,7 @@ describe("a resource-op in a commandHandler / queryHandler body reaches its clie
     // … each backed by an import from the right sourceType client module.
     // Both objectStore verbs share ONE import line (grouped by module).
     expect(router).toContain(
-      'import { salesFiles$get, salesFiles$put } from "../platform/resources/s3";',
+      'import {\n  salesFiles$get,\n  salesFiles$put,\n} from "../platform/resources/s3";',
     );
     expect(router).toContain('import { salesJobs$enqueue } from "../platform/resources/rabbitmq";');
     expect(router).toContain('import { mail$send } from "../platform/resources/smtp";');

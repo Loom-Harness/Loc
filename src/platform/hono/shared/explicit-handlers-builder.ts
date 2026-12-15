@@ -24,6 +24,7 @@ import { TS_NUMERIC } from "../../../generator/typescript/numeric-codec.js";
 import { T, TT } from "../../../generator/typescript/ts-symbols.js";
 import { tsNotFoundThrow } from "../../../generator/typescript/wire-policy-ts.js";
 import { type CachedHandlerRead, cachedHandlerRead } from "../../../ir/plan/cache.js";
+import { type EntryKind, requiresSignIn } from "../../../ir/plan/entry-surface.js";
 import { type BodyEntry, bodyGatePlan } from "../../../ir/plan/gate-ladder.js";
 import { handlerWritesHistory } from "../../../ir/plan/handler-audit.js";
 import { type HatchHost, handlerHatch } from "../../../ir/plan/handler-hatch.js";
@@ -50,11 +51,12 @@ import {
   serverDefaultsReadPrincipal,
 } from "../../../ir/plan/server-default.js";
 import { bytesType } from "../../../ir/util/bytes-type.js";
+import { handlerAction } from "../../../ir/util/handler-action.js";
 import { bodyCreatesNeedCurrentUser } from "../../../ir/util/op-gates.js";
 import { reasonPhrase, wireStatus, wireTitle } from "../../../ir/util/wire-policy.js";
 import { hatchStub } from "../../../util/hatch.js";
 import { ROW_VERSION_FIELD } from "../../../util/row-version.js";
-import { blankTsLiterals } from "../../../util/ts-scan.js";
+import { blankTsLiterals, dropUnusedModuleDecls } from "../../../util/ts-scan.js";
 import { commandMiddlewareLines } from "./command-entry.js";
 import { errorLadderLines, raisesNotImplemented } from "./error-ladder.js";
 import { exitSaveLines, handlerAnnouncer } from "./handler-history.js";
@@ -131,10 +133,16 @@ import {
   discriminatedUnionZod,
   opUnionResponses,
   type UnionMemberField,
+  type UnionMoneyKey,
   unionMemberObjects,
   unionMoneyArms,
 } from "../../../generator/_payload/union-wire.js";
-import { camelId, DOMAIN_NAMES, opHandler } from "../../../generator/_symbols/plan.js";
+import {
+  camelId,
+  DOMAIN_NAMES,
+  opHandler,
+  SCHEMA_NAMES,
+} from "../../../generator/_symbols/plan.js";
 import { renderWorkflowStmtChunks } from "../../../generator/_workflow/stmt-target.js";
 import { renderOperationReturnType } from "../../../generator/typescript/emit/aggregate.js";
 import { renderTsType } from "../../../generator/typescript/render-expr.js";
@@ -160,7 +168,7 @@ import type {
   ValueObjectIR,
 } from "../../../ir/types/loom-ir.js";
 import { isQueryTimeProjection } from "../../../ir/types/loom-ir.js";
-import { wireTypeInfo } from "../../../ir/types/wire-types.js";
+import { peelCollection, peelNullable, wireTypeInfo } from "../../../ir/types/wire-types.js";
 import { type EntryResult, entryErrorTags, entryResult } from "../../../ir/util/entry-result.js";
 import {
   normalizeHandlerReturn,
@@ -173,6 +181,7 @@ import {
   pagedRunFindName,
   pagedRunGates,
   pagedRunGatesUseCurrentUser,
+  pagedRunSortColumns,
   pagedRunSortDefault,
   requirePagedRunStmt,
 } from "../../../ir/util/paged-run.js";
@@ -196,6 +205,7 @@ import { plural, snake } from "../../../util/naming.js";
 import { FIND_ABSENT_DETAIL } from "../../../util/repository-contract.js";
 import {
   emitWireSchema,
+  PROVENANCE_LINEAGE_DECL,
   QUERY_BOOL,
   serverDefaultCoalesce,
   tsMoneyEntry,
@@ -254,7 +264,9 @@ export interface CacheHost {
  *  param, or the record field the load reads. */
 function cachedIdExpr(cached: CachedHandlerRead): string {
   const param = DOMAIN_NAMES.ts.binding(cached.id.param);
-  return cached.id.field === undefined ? param : `${param}.${cached.id.field}`;
+  return cached.id.field === undefined
+    ? param
+    : `${param}.${DOMAIN_NAMES.ts.field(cached.id.field)}`;
 }
 
 /** The exported impl function name (`PlaceOrder` → `placeOrderImpl`). */
@@ -355,15 +367,46 @@ function returnEntity(
     : undefined;
 }
 
+/** The part or aggregate entities a response-side type names, each with the
+ *  aggregate that owns it: the `<Entity>Response` schemas `zodForResponseInner`
+ *  spells for it (through nullables, collections and provenance carriers). */
+function responseEntityOwners(
+  t: TypeIR,
+  ctx: EnrichedBoundedContextIR,
+): Array<{ agg: string; respName: string }> {
+  const info = wireTypeInfo(t, "response");
+  if (info.isNullable) return responseEntityOwners(peelNullable(t), ctx);
+  if (info.isCollection) return responseEntityOwners(peelCollection(t), ctx);
+  if (info.refKind === "provenanced") return responseEntityOwners(info.carried!, ctx);
+  if (info.refKind !== "entity") return [];
+  const owning =
+    ctx.aggregates.find((a) => a.name === info.base) ??
+    ctx.aggregates.find((a) => a.parts.some((p) => p.name === info.base));
+  return owning ? [{ agg: owning.name, respName: `${info.base}Response` }] : [];
+}
+
+/** The `<Agg> paged` return of a paged handler whose carrier is an aggregate or
+ *  part entity: the one shape whose `<Carrier>Paged` schema the api file can
+ *  name (its items are the entity's `<Entity>Response`).  A payload-record
+ *  carrier (an event stream, an audit history) keeps the loose 200 body. */
+function entityPagedReturn(
+  h: Handler,
+  ctx: EnrichedBoundedContextIR,
+): { arg: TypeIR; name: string } | undefined {
+  const paged = h.returnType ? pagedReturn(h.returnType) : null;
+  return paged && responseEntityOwners(paged.arg, ctx).length > 0 ? paged : undefined;
+}
+
 /** Emit the `app.openapi(...)` block for a paged-run queryHandler (`queryHandler
  *  H(...): <Agg> paged { let r = Repo.run(<Criterion>(args)); return r }`).  A
  *  paged read is a GET: the handler's own params become QUERY params (path
  *  tokens stay path params) joined by the `page`/`pageSize`/`sort`/`dir`
  *  pagination controls; the body calls the synthesized paged FIND repo method
  *  (`findAllBy<Criterion>`) and returns the envelope with items wire-projected.
- *  The 200 body schema stays `z.unknown()` (the wire object is plain JSON), so
- *  no cross-file `<Agg>Paged` DTO reference / duplicate `.openapi` registration
- *  is introduced. */
+ *  The 200 body declares the named `<Carrier>Paged` schema the reference
+ *  contract names (imported from the aggregate routes file that exports it, or
+ *  declared in the api file when no derived find does); the body stays the plain
+ *  JSON envelope, cast to that schema's inferred type. */
 function emitPagedRunHandler(
   apiName: string,
   route: RouteIR,
@@ -396,9 +439,7 @@ function emitPagedRunHandler(
   out.push(`    path: "${route.path}",`);
   out.push(`    tags: ["${apiName}"],`);
   out.push(`    operationId: "${camelId(opHandler(h.name))}",`);
-  out.push(
-    ...commandMiddlewareLines(ctx, { kind: "explicitRoute", owner: { handler: h.name } }, "    "),
-  );
+  out.push(...commandMiddlewareLines(ctx, handlerEntryKey(h, ctx), "    "));
   const reqParts: string[] = [];
   if (pathParams.length > 0) {
     reqParts.push(
@@ -413,7 +454,7 @@ function emitPagedRunHandler(
     `pageSize: z.coerce.number().int().min(1).max(${PAGED_MAX_PAGE_SIZE}).default(${PAGED_DEFAULT_PAGE_SIZE})`,
     ...(run
       ? [
-          `sort: z.string().default(${JSON.stringify(pagedRunSortDefault(h, ctx))})`,
+          `sort: ${sortZod(pagedRunSortColumns(h, ctx))}.default(${JSON.stringify(pagedRunSortDefault(h, ctx))})`,
           `dir: z.string().default("asc")`,
         ]
       : []),
@@ -421,8 +462,10 @@ function emitPagedRunHandler(
   reqParts.push(`query: z.object({ ${queryFields.join(", ")} })`);
   out.push(`    request: { ${reqParts.join(", ")} },`);
   out.push(`    responses: {`);
+  const pagedName = entityPagedReturn(h, ctx)?.name;
+  const pagedCast = pagedName ? ` as unknown as z.infer<typeof ${pagedName}>` : "";
   out.push(
-    `      200: { description: "OK", content: { "application/json": { schema: z.unknown() } } },`,
+    `      200: { description: "OK", content: { "application/json": { schema: ${pagedName ?? "z.unknown()"} } } },`,
   );
   out.push(...routedProblemResponseLines(route, h, ctx));
   out.push(`    },`);
@@ -437,7 +480,9 @@ function emitPagedRunHandler(
     const local = DOMAIN_NAMES.ts.binding(b.param.name);
     if (b.record) {
       const fields = b.slots
-        .map((s) => `${s.name}: ${wireToDomainExpr(wireRead(s), s.type, ctx)}`)
+        .map(
+          (s) => `${DOMAIN_NAMES.ts.field(s.name)}: ${wireToDomainExpr(wireRead(s), s.type, ctx)}`,
+        )
         .join(", ");
       out.push(`    const ${local} = { ${fields} };`);
     } else {
@@ -477,7 +522,7 @@ function emitPagedRunHandler(
       `    const result = await ${repoVar}.${EVENT_STREAM_METHOD}(${id}, ${wireVar}.page, ${wireVar}.pageSize);`,
     );
     out.push(`    if (!result) ${tsNotFoundThrow(stream.aggName, id)}`);
-    out.push(`    return httpCtx.json(result, 200);`);
+    out.push(`    return httpCtx.json(result${pagedCast}, 200);`);
     out.push(`  },`);
     out.push(`);`);
     return out;
@@ -499,7 +544,7 @@ function emitPagedRunHandler(
   const runMasked = !!ctx.aggregates.find((a) => a.name === run.aggName && aggregateWireMasked(a));
   out.push(...maskBind(runMasked, "    "));
   out.push(
-    `    return httpCtx.json({ ...result, items: result.items.map((__e) => ${wireRespH(runMasked, repoVar, "__e")}) }, 200);`,
+    `    return httpCtx.json({ ...result, items: result.items.map((__e) => ${wireRespH(runMasked, repoVar, "__e")}) }${pagedCast}, 200);`,
   );
   out.push(`  },`);
   out.push(`);`);
@@ -552,6 +597,10 @@ function emitRouteHandler(
    *  workflow's, run through its record's `dispatch<Record>`. */
   start?: { readonly dispatch: SentRecord; readonly whole: boolean },
 ): string[] {
+  // Whether the route's caller is resolved: a deployable with no sign-in emits
+  // no principal module, so a body there is handed no principal.
+  const hostPrincipal =
+    hatchHost === undefined || requiresSignIn(hatchHost.deployable, hatchHost.sys);
   // paged-run queryHandler: `queryHandler H(...): <Agg> paged { let r =
   // Repo.run(<Criterion>(args)); return r }`.  Handled before the generic path
   // (whose `returnEntity` → `wireTypeInfo` can't render a `paged` generic
@@ -671,6 +720,33 @@ function emitRouteHandler(
     hasReturn && !h.extern && claimsDerivedSlot(route, [ctx])
       ? scalarWire(h.returnType, ctx)
       : undefined;
+  // A collection answer keeps a loose body but declares the array, so the
+  // served document reads as the reference contract's list does.
+  const answersList =
+    hasReturn && !h.extern && h.returnType
+      ? (() => {
+          const norm = normalizeHandlerReturn(h.returnType, ctx);
+          return !!norm && norm.kind !== "union" && wireTypeInfo(norm, "response").isCollection;
+        })()
+      : false;
+  // A workflow instance read answers its instance rows: the 200 names the
+  // `<Wf>InstanceResponse` the derived instance routes declare.
+  const instanceRead = h.statements.find(
+    (st): st is Extract<typeof st, { kind: "instance-let" }> =>
+      st.kind === "instance-let" && h.returnValue?.kind === "ref" && h.returnValue.name === st.name,
+  );
+  const instanceResp = instanceRead
+    ? ref(tsNamed(NODE_MODULES.workflows, SCHEMA_NAMES.instanceResponse(instanceRead.workflowName)))
+    : undefined;
+  const instanceSchema =
+    instanceResp && (instanceRead!.read.op === "all" ? `z.array(${instanceResp})` : instanceResp);
+  const looseBodySchema = instanceSchema ?? (answersList ? "z.array(z.unknown())" : "z.unknown()");
+  // The answer's static type must fit the declared schema: an array schema
+  // takes `unknown[]`, not `unknown`.
+  const plainCast = answersList ? "unknown[]" : "unknown";
+  const looseCast = instanceResp
+    ? `unknown as z.infer<typeof ${instanceResp}>${instanceRead!.read.op === "all" ? "[]" : ""}`
+    : plainCast;
   let out: string[] = [];
   out.push(`app.openapi(`);
   out.push(`  createRoute({`);
@@ -681,9 +757,7 @@ function emitRouteHandler(
   // python (`operation_id=`) and java (method name) publish for the same route,
   // which the 5-way OpenAPI parity gate compares exactly.
   out.push(`    operationId: "${camelId(opHandler(h.name))}",`);
-  out.push(
-    ...commandMiddlewareLines(ctx, { kind: "explicitRoute", owner: { handler: h.name } }, "    "),
-  );
+  out.push(...commandMiddlewareLines(ctx, handlerEntryKey(h, ctx), "    "));
   const reqParts: string[] = [];
   if (pathSlots.length > 0) {
     reqParts.push(
@@ -744,7 +818,7 @@ function emitRouteHandler(
     );
   } else if (success.body === "value") {
     out.push(
-      `      ${success.status}: { description: "${success.status === 201 ? "Created" : "OK"}", content: { "application/json": { schema: ${typedResponseName ?? scalar?.schema ?? "z.unknown()"} } } },`,
+      `      ${success.status}: { description: "${success.status === 201 ? "Created" : "OK"}", content: { "application/json": { schema: ${typedResponseName ?? scalar?.schema ?? looseBodySchema} } } },`,
     );
   } else {
     out.push(
@@ -836,12 +910,12 @@ function emitRouteHandler(
         .map((f) => {
           const value = toDomain(f.field, f.type);
           if (f.patched) {
-            return `${f.field}: ${wireSrc(f.field)} === undefined ? undefined : ${value}`;
+            return `${DOMAIN_NAMES.ts.field(f.field)}: ${wireSrc(f.field)} === undefined ? undefined : ${value}`;
           }
           if (f.serverDefault) {
-            return `${f.field}: ${serverDefaultCoalesce(wireSrc(f.field), value, f.serverDefault)}`;
+            return `${DOMAIN_NAMES.ts.field(f.field)}: ${serverDefaultCoalesce(wireSrc(f.field), value, f.serverDefault)}`;
           }
-          return `${f.field}: ${value}`;
+          return `${DOMAIN_NAMES.ts.field(f.field)}: ${value}`;
         })
         .join(", ");
       out.push(`    const ${DOMAIN_NAMES.ts.binding(m.name)} = { ${fields} };`);
@@ -853,6 +927,7 @@ function emitRouteHandler(
   // the workflow and aggregate routes bind it.
   if (
     !start &&
+    hostPrincipal &&
     (handlerNeedsCurrentUser(h, ctx) ||
       (!h.extern && bodyCreatesNeedCurrentUser(h.statements, ctx))) &&
     !principalAtDoor
@@ -879,7 +954,7 @@ function emitRouteHandler(
       out.push(
         success.body === "id-object"
           ? `    return httpCtx.json({ id: __result as string }, ${success.status});`
-          : `    return httpCtx.json(__result as unknown, ${success.status});`,
+          : `    return httpCtx.json(__result as ${looseCast}, ${success.status});`,
       );
     } else {
       out.push(`    await ${call};`);
@@ -930,7 +1005,7 @@ function emitRouteHandler(
         out.push(
           success.body === "id-object"
             ? `    return httpCtx.json({ id: __result as string }, ${success.status});`
-            : `    return httpCtx.json(__result as unknown, ${success.status});`,
+            : `    return httpCtx.json(__result as ${looseCast}, ${success.status});`,
         );
       } else {
         out.push(`    await ${call};`);
@@ -989,7 +1064,17 @@ function emitRouteHandler(
     ) {
       // The dispatch runs the body and answers the tagged result; the route
       // answers each error arm and the success body.
-      const body = entryHandlerBody(h, er, ctx, paramExprs, repos, usingMikro, "dispatch", cc);
+      const body = entryHandlerBody(
+        h,
+        er,
+        ctx,
+        paramExprs,
+        repos,
+        usingMikro,
+        "dispatch",
+        cc,
+        hostPrincipal,
+      );
       dispatchSink.push(
         dispatchFunction(ctx.name, recordParam.name, onlyParam, body, usingMikro, ENTRY_RESULT_TS),
       );
@@ -1003,7 +1088,9 @@ function emitRouteHandler(
         ...entrySuccessAnswer(h, ctx),
       );
     } else {
-      out.push(...entryHandlerBody(h, er, ctx, paramExprs, repos, usingMikro, "route", cc));
+      out.push(
+        ...entryHandlerBody(h, er, ctx, paramExprs, repos, usingMikro, "route", cc, hostPrincipal),
+      );
     }
     out.push(`  },`);
     out.push(`);`);
@@ -1075,6 +1162,7 @@ function emitRouteHandler(
           undefined,
           undefined,
           handle,
+          hostPrincipal,
         ),
       ),
     ),
@@ -1142,11 +1230,14 @@ function emitRouteHandler(
       projRet && !queryTimeRet
         ? ref(tsNamed(NODE_MODULES.projections, projectionWireName({ name: projRet.name })))
         : undefined;
+    // The body can move into the dispatch module, which declares no response
+    // schemas, so there it answers the plain cast and the route types the answer.
+    const bodyCast = dispatchesRecord ? plainCast : looseCast;
     const payload = queryTimeRet
-      ? `${retExpr} as unknown`
+      ? `${retExpr} as ${bodyCast}`
       : projRet
         ? projRet.many
-          ? `${retExpr}.map(${projWire}) as unknown`
+          ? `${retExpr}.map(${projWire}) as ${bodyCast}`
           : `${projWire}(${retExpr}) as unknown`
         : ret
           ? ret.isCollection
@@ -1154,7 +1245,7 @@ function emitRouteHandler(
             : typedResponseName
               ? `${wireRespH(retMasked, retRepoVar!, projected)} as z.infer<typeof ${typedResponseName}>`
               : `${wireRespH(retMasked, retRepoVar!, projected)}`
-          : `${encodedScalar(h.returnType, retExpr)} as ${scalar?.ts ?? "unknown"}`;
+          : `${encodedScalar(h.returnType, retExpr)} as ${scalar?.ts ?? bodyCast}`;
     if (!inTx) out.push(...dispatchEmits);
     const inlineCache = cached && !dispatchesRecord ? cachedIdExpr(cached) : undefined;
     if (cached && inlineCache && success.body !== "id-object") {
@@ -1174,11 +1265,12 @@ function emitRouteHandler(
       out.push(
         // A body that becomes a dispatch entry answers from the route that
         // calls it, which logs there.
-        ...traceAnswer(
-          emitTrace && !dispatchesRecord && answersObject(h, success.body),
-          success.body === "id-object" ? `{ id: ${retExpr} as string }` : payload,
-          success.status,
-        ),
+        ...((dispatchesRecord ? undefined : unionPlainAnswer(h, ctx, retExpr, success.status)) ??
+          traceAnswer(
+            emitTrace && !dispatchesRecord && answersObject(h, success.body),
+            success.body === "id-object" ? `{ id: ${retExpr} as string }` : payload,
+            success.status,
+          )),
       );
     }
   } else {
@@ -1230,13 +1322,14 @@ function emitRouteHandler(
         );
       }
       head.push(
-        ...traceAnswer(
-          emitTrace && answersObject(h, success.body),
-          success.body === "id-object"
-            ? "{ id: __result as string }"
-            : `__result as ${typedResponseName ? `z.infer<typeof ${typedResponseName}>` : (scalar?.ts ?? "unknown")}`,
-          success.status,
-        ),
+        ...(unionPlainAnswer(h, ctx, "__result", success.status) ??
+          traceAnswer(
+            emitTrace && answersObject(h, success.body),
+            success.body === "id-object"
+              ? "{ id: __result as string }"
+              : `__result as ${typedResponseName ? `z.infer<typeof ${typedResponseName}>` : (scalar?.ts ?? looseCast)}`,
+            success.status,
+          )),
       );
     } else {
       head.push(`    await ${call};`);
@@ -1325,7 +1418,7 @@ function dispatchFunction(
   });
   const text = body.join("\n");
   const usesUser = /\bcurrentUser\b/.test(text);
-  const recordDecl = `export type ${record} = { ${param.fields.map((f) => `${f.field}${f.patched ? "?" : ""}: ${renderTsType(f.type)}${f.patched ? " | undefined" : ""}`).join("; ")} };`;
+  const recordDecl = `export type ${record} = { ${param.fields.map((f) => `${DOMAIN_NAMES.ts.field(f.field)}${f.patched ? "?" : ""}: ${renderTsType(f.type)}${f.patched ? " | undefined" : ""}`).join("; ")} };`;
   const params = [
     `${/\bdb\b/.test(text) ? "db" : "_db"}: ${usingMikro ? TT.EntityManager : `${TT.NodePgDatabase}<typeof ${TT.schema}>`}`,
     `${/\bevents\b/.test(text) ? "events" : "_events"}: ${TT.DomainEventDispatcher}`,
@@ -1374,6 +1467,8 @@ function entryHandlerBody(
   mode: "route" | "dispatch" = "route",
   /** The `If-Match` comparison to run right after the versioned load. */
   cc?: RouteConcurrency,
+  /** False in a deployable that resolves no caller (`requiresSignIn`). */
+  principal = true,
 ): string[] {
   const out: string[] = [];
   const all = [...repos];
@@ -1415,6 +1510,12 @@ function entryHandlerBody(
           undefined,
           undefined,
           "tx",
+          undefined,
+          false,
+          undefined,
+          undefined,
+          undefined,
+          principal,
         ),
       ),
     ),
@@ -1480,6 +1581,35 @@ function entryHandlerBody(
   return out;
 }
 
+/** The entry a handler's route is in the entry plan: the aggregate action its
+ *  body is one of (a read runs in no command), else an explicit route. */
+function handlerEntryKey(
+  h: Handler,
+  ctx: EnrichedBoundedContextIR,
+): { kind: EntryKind; owner: { handler: string; operation?: string } } {
+  const action = handlerAction(h, ctx);
+  if (!action) return { kind: "explicitRoute", owner: { handler: h.name } };
+  return {
+    kind: action.kind,
+    owner: {
+      handler: h.name,
+      ...("operation" in action ? { operation: action.operation.name } : {}),
+    },
+  };
+}
+
+/** The domain type of one encoded position of a union arm: a money leaf is a
+ *  `Decimal`, an instant a `Date`, a value object its encoded fields' types. */
+function armKeyType(k: UnionMoneyKey): string {
+  const base =
+    k.kind === "money"
+      ? TT.Decimal
+      : k.kind === "instant"
+        ? "Date"
+        : `{ ${k.fields.map((f) => `${f.name}: ${f.money ? armKeyType(f.money) : "unknown"}`).join("; ")} }`;
+  return k.optional ? `${base} | null | undefined` : base;
+}
+
 /** The 200 answer of an expected-failure handler, from `handlerResult`: a
  *  success arm holding a `money` or `datetime` position is re-encoded to its
  *  wire spelling first, as an operation route's union answer does. */
@@ -1491,18 +1621,55 @@ function entrySuccessAnswer(
   const t = h.returnType;
   if (t?.kind !== "union") return [];
   const successName = opUnionResponses(t.variants, ctx).successName;
+  const cast = `z.infer<typeof ${successName}>`;
+  return [
+    ...unionArmAnswers(h, ctx, v, cast, 200),
+    `    return httpCtx.json(${v} as unknown as ${cast}, 200);`,
+  ];
+}
+
+/** The per-arm answers of a union return: each success arm holding an encoded
+ *  position answers its re-encoded record.  The result is the dispatch's
+ *  untyped record, so an arm's positions are read through their domain types. */
+function unionArmAnswers(
+  h: Handler,
+  ctx: EnrichedBoundedContextIR,
+  v: string,
+  cast: string,
+  status: number | string,
+): string[] {
+  const t = h.returnType;
+  if (t?.kind !== "union") return [];
   const out: string[] = [];
   for (const arm of unionMoneyArms(t.variants, ctx)) {
     const keys = arm.keys.filter(tsNeedsEncode);
     if (keys.length === 0) continue;
     out.push(`    if (${v}.type === ${JSON.stringify(arm.tag)}) {`);
     out.push(
-      `      return httpCtx.json({ ...${v}, ${keys.map((k) => tsMoneyEntry(k, v)).join(", ")} } as unknown as z.infer<typeof ${successName}>, 200);`,
+      `      const __arm = ${v} as typeof ${v} & { ${keys.map((k) => `${k.key}: ${armKeyType(k)}`).join("; ")} };`,
+      `      return httpCtx.json({ ...${v}, ${keys.map((k) => tsMoneyEntry(k, "__arm")).join(", ")} } as unknown${cast === "unknown" ? "" : ` as ${cast}`}, ${status});`,
     );
     out.push(`    }`);
   }
-  out.push(`    return httpCtx.json(${v} as unknown as z.infer<typeof ${successName}>, 200);`);
   return out;
+}
+
+/** The answer of a union-returning handler with no failure arm: each arm
+ *  holding an encoded position is re-encoded, the rest answer as they are.
+ *  `undefined` when no arm needs encoding. */
+function unionPlainAnswer(
+  h: Handler,
+  ctx: EnrichedBoundedContextIR,
+  value: string,
+  status: number | string,
+): string[] | undefined {
+  const arms = unionArmAnswers(h, ctx, "__union", "unknown", status);
+  if (arms.length === 0) return undefined;
+  return [
+    `    const __union = ${value} as { type: string } & Record<string, unknown>;`,
+    ...arms,
+    `    return httpCtx.json(__union as unknown, ${status});`,
+  ];
 }
 
 /** Build the per-api router file (`http/<api>-routes.ts`) for an api whose
@@ -1546,6 +1713,9 @@ export function buildExplicitRoutesFile(
   // file that exports them (the same import `http/views.ts` uses), so the typed
   // 200 body resolves in-scope without re-declaring the composite schema.
   const responseImports = new Map<string, string>();
+  // The `<Carrier>Paged` schemas no aggregate routes file exports.
+  const pagedDeclared = new Set<string>();
+  const pagedDecls: string[] = [];
   // The derived routers' request components (`Create<Agg>Request`,
   // `<Op><Agg>Request`) a route's body names, with the file that declares each.
   const requestImports = new Map<string, string>();
@@ -1593,6 +1763,34 @@ export function buildExplicitRoutesFile(
     // Skip paged returns exactly as the emission does (they dispatch to
     // `emitPagedRunHandler`, keep a `z.unknown()` 200, and would make
     // `returnEntity`'s `wireTypeInfo` throw on the paged generic carrier).
+    const pagedOut = h.extern ? undefined : entityPagedReturn(h, ctx);
+    if (pagedOut) {
+      // The named `<Carrier>Paged` 200 schema: imported from the aggregate routes
+      // file that exports it (a derived paged find declares it), else declared in
+      // this file over the carrier's response schema.
+      const owner = responseEntityOwners(pagedOut.arg, ctx)[0];
+      const exported =
+        owner &&
+        ctx.repositories.some(
+          (r) =>
+            r.aggregateName === owner.agg &&
+            r.finds.some(
+              (f) => !f.synthesized && pagedReturn(f.returnType)?.name === pagedOut.name,
+            ),
+        );
+      if (exported) {
+        responseImports.set(pagedOut.name, routesModule(owner.agg));
+      } else if (!pagedDeclared.has(pagedOut.name)) {
+        pagedDeclared.add(pagedOut.name);
+        for (const o of responseEntityOwners(pagedOut.arg, ctx)) {
+          responseImports.set(o.respName, routesModule(o.agg));
+        }
+        bodySchemaSeeds.push(pagedOut.arg);
+        pagedDecls.push(
+          `const ${pagedOut.name} = z.object({ items: z.array(${zodForResponse(pagedOut.arg, false)}), page: z.number().int(), pageSize: z.number().int(), total: z.number().int(), totalPages: z.number().int() }).openapi("${pagedOut.name}");`,
+        );
+      }
+    }
     if (!h.extern && !(h.returnType && pagedReturn(h.returnType))) {
       const ent = returnEntity(h, ctx);
       if (ent && !ent.isCollection) {
@@ -1607,6 +1805,18 @@ export function buildExplicitRoutesFile(
         f.isId ? "z.string()" : zodForResponse(f.type, f.optional);
       // The success arms' and error arms' own field types need their value-object
       // and enum schemas declared here too.
+      // The inlined arms spell `<Entity>Response` for an entity-typed field, so
+      // each one is imported from the aggregate routes file that declares it.
+      const importEntityResponses = (t: TypeIR): void => {
+        for (const o of responseEntityOwners(t, ctx)) {
+          responseImports.set(o.respName, routesModule(o.agg));
+        }
+      };
+      for (const m of split.success) {
+        if (m.shape === "record") for (const f of m.fields) importEntityResponses(f.type);
+        else if (m.shape === "scalar") importEntityResponses(m.type);
+      }
+      for (const arm of split.errors) for (const f of arm.fields) importEntityResponses(f.type);
       for (const m of split.success) {
         if (m.shape === "record") for (const f of m.fields) bodySchemaSeeds.push(f.type);
         else if (m.shape === "scalar") bodySchemaSeeds.push(m.type);
@@ -1688,7 +1898,6 @@ export function buildExplicitRoutesFile(
     dedupeByName(allVOs.filter((v) => reachable.valueObjects.has(v.name))),
   );
   const schemaDecls: string[] = [];
-  schemaDecls.push(...unionDecls);
   for (const e of usedEnums) {
     const values = e.values.map((v) => `"${v}"`).join(", ");
     schemaDecls.push(`const ${e.name}Schema = z.enum([${values}]).openapi("${e.name}");`);
@@ -1704,6 +1913,13 @@ export function buildExplicitRoutesFile(
       ),
     );
   }
+  // A union's arms name the enum and value-object schemas, so they are
+  // declared after them (a `const` is unusable before its declaration).  An
+  // arm holding a provenanced field names the shared lineage schema.
+  if (unionDecls.some((d) => /\bProvenanceLineage\b/.test(d))) {
+    schemaDecls.push(PROVENANCE_LINEAGE_DECL);
+  }
+  schemaDecls.push(...unionDecls, ...pagedDecls);
 
   const fn = `${DOMAIN_NAMES.ts.stem(api.name)}Routes`;
   const body: string[] = [];
@@ -1750,7 +1966,10 @@ export function buildExplicitRoutesFile(
   const rawBodyStr = body.join("\n");
   const stripLiterals = (src: string): string => blankTsLiterals(src);
   const bodyStr = stripLiterals(rawBodyStr);
-  const hasRef = (name: string): boolean => new RegExp(`\\b${name}\\b`).test(bodyStr);
+  // The declared schemas (an inlined union arm names `<Entity>Response`) reference
+  // imports as much as the route bodies do.
+  const importScanStr = stripLiterals([...schemaDecls, rawBodyStr].join("\n"));
+  const hasRef = (name: string): boolean => new RegExp(`\\b${name}\\b`).test(importScanStr);
   // The names a model type can also take are referenced through their symbols
   // (`ts-symbols.ts`): an import scan reads them off the spelled text.
   const symbolStr = stripLiterals(spellMarkers(rawBodyStr));
@@ -1819,7 +2038,7 @@ export function buildExplicitRoutesFile(
   );
 
   const schemaSection = schemaDecls.length > 0 ? [...schemaDecls, ""] : [];
-  return `${[...imports, "", ...schemaSection, ...body].join("\n")}\n`;
+  return dropUnusedModuleDecls(`${[...imports, "", ...schemaSection, ...body].join("\n")}\n`);
 }
 
 /** The handlers of `ctx` a record is dispatched to: the ones whose request
@@ -2231,4 +2450,10 @@ function traceAnswer(trace: boolean, expr: string, status: number | string): str
     `    ${renderHonoLogCall("wireOut", "keys: Object.keys(__wire as Record<string, unknown>)", "httpCtx")}`,
     `    return httpCtx.json(__wire, ${status});`,
   ];
+}
+
+/** The zod schema of a paged route's `sort` parameter: its column set when
+ *  the run reads an aggregate, else any string. */
+function sortZod(columns: readonly string[] | undefined): string {
+  return columns ? `z.enum(${JSON.stringify(columns).replace(/,/g, ", ")})` : "z.string()";
 }

@@ -37,9 +37,17 @@ function routesOf(files: Map<string, string>): string {
   return hit[1];
 }
 
+/** The api unit's router: the scaffolded create route builds the command. */
+function apiRoutesOf(files: Map<string, string>): string {
+  const hit = [...files.entries()].find(([k]) => k.endsWith("-api/routes.ts"));
+  if (!hit) throw new Error("no <api>/routes.ts");
+  return hit[1];
+}
+
 describe("server-sourced create-path defaults — Hono", () => {
   it("a now() default is wire-optional and coalesced per-request (not a frozen wire default)", async () => {
-    const routes = routesOf(await generateSystemFiles(HONO("createdAt: datetime = now()")));
+    const files = await generateSystemFiles(HONO("createdAt: datetime = now()"));
+    const routes = routesOf(files);
     // Wire field is optional — NOT a boot-frozen `.default(new Date())`.
     // (The declared ISO-datetime string parser replaced `z.coerce.date()` —
     // schemathesis F7, same wire declaration, no cross-type coercion.)
@@ -48,24 +56,24 @@ describe("server-sourced create-path defaults — Hono", () => {
     );
     expect(routes).not.toMatch(/createdAt:[^\n]*\.default\(new Date\(\)\)/);
     // The factory coalesces the per-request value: omitted → a fresh `new Date()`.
-    expect(routes).toMatch(
-      /Order\.create\(\{[^}]*createdAt: body\.createdAt !== undefined \? body\.createdAt : new Date\(\)[^}]*\}\)/,
+    expect(apiRoutesOf(files)).toMatch(
+      /const cmd = \{[^}]*createdAt: __body\.createdAt !== undefined \? __body\.createdAt : new Date\(\)[^}]*\};/,
     );
   });
 
   it("a currentUser.* default binds the ambient principal and coalesces", async () => {
-    const routes = routesOf(
-      await generateSystemFiles(
-        HONO("ownerId: string = currentUser.tenantId", "user { tenantId: string }"),
-      ),
+    const files = await generateSystemFiles(
+      HONO("ownerId: string = currentUser.tenantId", "user { tenantId: string }"),
     );
+    const routes = routesOf(files);
     expect(routes).toMatch(
       /ownerId:\s*z\.string\(\)\.refine\(\(s: string\) => !s\.includes\("\\u0000"\)\)\.optional\(\)/,
     );
     // The create handler binds the principal.
-    expect(routes).toMatch(/const currentUser = .*get\("currentUser"\)/);
-    expect(routes).toMatch(
-      /Order\.create\(\{[^}]*ownerId: body\.ownerId !== undefined \? body\.ownerId : currentUser\.tenantId[^}]*\}\)/,
+    const api = apiRoutesOf(files);
+    expect(api).toMatch(/const currentUser = .*get\("currentUser"\)/);
+    expect(api).toMatch(
+      /const cmd = \{[^}]*ownerId: __body\.ownerId !== undefined \? __body\.ownerId : currentUser\.tenantId[^}]*\};/,
     );
   });
 

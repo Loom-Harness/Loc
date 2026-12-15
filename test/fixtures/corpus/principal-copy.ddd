@@ -93,6 +93,9 @@ system PrincipalCopy {
     expect(receipts.items.first().note).toBe("hello")
     expect(receipts.items.first().createdBy).toBe("alice")
     expect(receipts.items.first().updatedBy).toBe("alice")
+    // The workflow the event started keeps one instance, keyed on the note.
+    expect(api.acknowledge.instances().count()).toBe(1)
+    api.acknowledge.instance(n)
   }
 
   test e2e "a save with no user at all is stamped by the system id" against d {

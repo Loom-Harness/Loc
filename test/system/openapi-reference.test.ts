@@ -107,13 +107,22 @@ describe("the reference OpenAPI document", () => {
   }, 300_000);
 
   it("does not depend on the platform that serves the api", async () => {
+    // A node host serves the scaffolded handler surface, whose contract is the
+    // handlers' own records (operation ids, list-query shape).  The four frozen
+    // platforms serve the derived surface and agree with each other byte for
+    // byte; node agrees with them on the set of operations (method + path).
+    const operationsOf = (text: string): string[] => {
+      const doc = JSON.parse(text) as { paths: Record<string, Record<string, unknown>> };
+      return Object.entries(doc.paths)
+        .flatMap(([path, item]) => Object.keys(item).map((m) => `${m} ${path}`))
+        .sort();
+    };
     for (const name of ["create-contract", "workflow-expected-failure", "projection-params"]) {
-      const byPlatform = await Promise.all(
-        ["node", "dotnet", "python", "java", "elixir"].map(async (p) => [
-          ...(await documents(fixture(name, p))).values(),
-        ]),
-      );
-      for (const docs of byPlatform.slice(1)) expect(docs, name).toEqual(byPlatform[0]);
+      const docsOf = async (p: string) => [...(await documents(fixture(name, p))).values()];
+      const frozen = await Promise.all(["dotnet", "python", "java", "elixir"].map(docsOf));
+      for (const docs of frozen.slice(1)) expect(docs, name).toEqual(frozen[0]);
+      const node = await docsOf("node");
+      expect(node.map(operationsOf), name).toEqual(frozen[0]!.map(operationsOf));
     }
   }, 300_000);
 

@@ -140,7 +140,7 @@ describe("request hardening — the paged controls carry declared upper bounds (
   });
 
   it("node declares .max() on both controls", async () => {
-    const routes = await fileMatching(/shipment\.routes\.ts$/);
+    const routes = await fileMatching(/\/f-api\/routes\.ts$/);
     expect(routes).toContain(
       `page: z.coerce.number().int().min(1).max(${PAGED_MAX_PAGE}).default(1),`,
     );

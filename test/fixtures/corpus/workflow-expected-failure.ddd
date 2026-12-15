@@ -155,6 +155,8 @@ system WorkflowExpectedFailure {
     let notes = api.notes.all()
     expect(notes.items.length).toBe(1)
     expect(notes.items.first().text).toBe("attempted")
+    expect(api.audit.instances().count()).toBe(1)
+    api.audit.instance(a.id)
 
     // A correlated create answers its own instance state.
     let held = api.hold.run({ account: a.id, amt: 20 })
@@ -162,6 +164,7 @@ system WorkflowExpectedFailure {
     expect(held.holdOf).toBe(a.id)
     expect(held.amount).toBe(20)
     expect(api.hold.instance(a.id).amount).toBe(20)
+    expect(api.hold.instances().count()).toBe(1)
     expect(api.accounts.getById(a).balance).toBe(50)
     let b = api.accounts.create({ owner: "bob", balance: 5 })
     expect(api.hold.run({ account: b.id, amt: 50 })).toThrow(409)
@@ -181,6 +184,7 @@ system WorkflowExpectedFailure {
     let topped = api.ledger.topup(w.id, 4)
     expect(topped.type).toBe("Wallet")
     expect(topped.funds).toBe(5)
+    expect(api.wallets.history(w).count).toBe(2)
     expect(api.ledger.topup(w.id, -2)).toThrow(409)
     expect(api.wallets.getById(w).funds).toBe(5)
 

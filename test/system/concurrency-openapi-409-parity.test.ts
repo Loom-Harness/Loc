@@ -61,15 +61,15 @@ const updateWindow = (src: string, anchor: RegExp): string => {
 describe("versioned → 409 declared on the update op (cross-backend OpenAPI parity)", () => {
   it("Hono declares 409 on the update route", async () => {
     const files = await generateSystemFiles(system("node", "with versioned"));
-    const routes = fileMatching(files, (p) => p.endsWith("customer.routes.ts"));
-    const win = updateWindow(routes, /path: "\/\{id\}\/update"/);
+    const routes = fileMatching(files, (p) => p.endsWith("/routes.ts"));
+    const win = updateWindow(routes, /path: "\/customers\/\{id\}\/update"/);
     expect(win).toContain('409: { description: "Conflict"');
   });
 
   it("Hono declares 409 on the update route by DEFAULT (versioning default-on)", async () => {
     const files = await generateSystemFiles(system("node", ""));
-    const routes = fileMatching(files, (p) => p.endsWith("customer.routes.ts"));
-    const win = updateWindow(routes, /path: "\/\{id\}\/update"/);
+    const routes = fileMatching(files, (p) => p.endsWith("/routes.ts"));
+    const win = updateWindow(routes, /path: "\/customers\/\{id\}\/update"/);
     expect(win).toContain('409: { description: "Conflict"');
   });
 

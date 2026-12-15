@@ -21,13 +21,13 @@ const SRC = `
         aggregate Order {
           code: string
           status: string
-          operation cancel() { status := "cancelled" }
+          operation abandon() { status := "cancelled" }
         }
         repository Orders for Order { }
 
         commandHandler CancelOrder(id: Order id) {
           let o = Orders.get(id)
-          o.cancel()
+          o.abandon()
         }
         queryHandler GetOrder(id: Order id): Order {
           let o = Orders.get(id)
@@ -70,10 +70,11 @@ describe("explicit api handlers + routes — grammar surface", () => {
   it("attaches routes to the Api with a HandlerRef target", async () => {
     const { model } = await parseString(SRC, { validate: false });
     const api = [...AstUtils.streamAllContents(model)].find(isApi)!;
+    // The authored routes come first; the scaffold appends its own after them.
     expect(
-      api.routes.map(
-        (r) => `${r.method} ${r.path} -> ${r.target?.context.$refText}.${r.target?.handler}`,
-      ),
+      api.routes
+        .slice(0, 2)
+        .map((r) => `${r.method} ${r.path} -> ${r.target?.context.$refText}.${r.target?.handler}`),
     ).toEqual([
       "POST /orders/{id}/cancellations -> Ordering.CancelOrder",
       "GET /orders/{id} -> Ordering.GetOrder",

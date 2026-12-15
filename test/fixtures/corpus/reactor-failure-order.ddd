@@ -72,6 +72,7 @@ system ReactorFailureOrder {
     expect(surveys.total).toBe(1)
     let rated = api.askForRating.instance(ok)
     expect(rated.ticket).toBe(ok.id)
+    expect(api.askForRating.instances().count()).toBe(1)
 
     // The guard after the create refuses: the create is rolled back.
     let guarded = api.tickets.create({ email: "boom@example.test", status: "Open", score: 4 })

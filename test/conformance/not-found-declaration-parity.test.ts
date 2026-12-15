@@ -119,9 +119,11 @@ async function fileMatching(re: RegExp): Promise<string> {
  *  match across the five (it is what `conformance-parity` diffs). */
 const statuses = {
   /** Hono: a `createRoute({ … responses: { 204: …, 400: … } })` block. */
-  async node(routeFile: RegExp, path: string): Promise<number[]> {
+  async node(routeFile: RegExp, path: string, method?: string): Promise<number[]> {
     const src = await fileMatching(routeFile);
-    const at = src.indexOf(`path: "${path}"`);
+    const at = method
+      ? src.indexOf(`method: "${method}",\n      path: "${path}"`)
+      : src.indexOf(`path: "${path}"`);
     expect(at, `node: no route for ${path}`).toBeGreaterThan(-1);
     const block = src.slice(at, src.indexOf("    }),", at));
     return sorted(block.matchAll(/^\s{8}(\d{3}): \{/gm));
@@ -318,7 +320,7 @@ describe("F13 — a routed single-row read declares the 404 it answers", () => {
     // The boundary of the fix.  A collection read answers an empty array for
     // "nothing matched", so it has no absent case and no rung.
     expect(await statuses.java("/api/wallets")).not.toContain(404);
-    expect(await statuses.node(/wallet\.routes\.ts$/, "/")).not.toContain(404);
+    expect(await statuses.node(/\/n-api\/routes\.ts$/, "/wallets", "get")).not.toContain(404);
   });
 
   it("an OPTIONAL read answered with `notFound` declares its 404 too", async () => {

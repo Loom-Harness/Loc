@@ -107,7 +107,7 @@ describe("RS-39 — an empty request body is `{}`; a parameterless command's bod
     expect(problem).toContain(`status === 415 ? ${JSON.stringify(UNSUPPORTED_MEDIA_TYPE_DETAIL)}`);
     expect(fileEndingWith(m, "host/app.ts")).toContain('app.use("*", emptyBodyAsEmptyObject);');
 
-    const routes = fileEndingWith(m, "/order.routes.ts");
+    const routes = fileEndingWith(m, "d/a/routes.ts");
     const bodies = routes.split("\n").filter((l) => l.includes("body: { content:"));
     const rename = bodies.find((l) => l.includes("RenameOrderRequest"));
     // `close` takes no parameter: no body schema, and no media-type guard.
@@ -213,12 +213,12 @@ describe("RS-39 — an absent required field: one 422 everywhere; a create with 
     expect(problem).toContain(
       `return \`\${String(path[path.length - 1])} ${fieldSentenceSuffix("missing")}\`;`,
     );
-    expect(lineWith(fileEndingWith(m, "/ticket.routes.ts"), "CreateTicketRequest } }")).toContain(
-      "required: false",
+    const routes = fileEndingWith(m, "d/a/routes.ts");
+    const ticketCreate = routes.slice(routes.indexOf('operationId: "createTicket"'));
+    expect(lineWith(ticketCreate, "request: {")).toContain(
+      "{ schema: z.object({}) } }, required: false",
     );
-    expect(lineWith(fileEndingWith(m, "/order.routes.ts"), "CreateOrderRequest } }")).not.toContain(
-      "required: false",
-    );
+    expect(lineWith(routes, "CreateOrderRequest } }")).not.toContain("required: false");
   });
 
   it("python: pydantic's `missing` reads '<field> is required'; Ticket's create takes a defaulted body", async () => {

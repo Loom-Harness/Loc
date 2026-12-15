@@ -85,9 +85,10 @@ describe("scaffoldDashboard — projections inherit the aggregate's read gate", 
 
   it("emits the gate on the generated routes (node, python)", async () => {
     const node = await generateSystemFiles(SYSTEM());
-    const nodeRoutes = node.get("d/host/query-projections.ts") ?? "";
+    // On a node host the projection reads are scaffolded explicit routes.
+    const nodeRoutes = node.get("d/sales-api/routes.ts") ?? "";
     expect(nodeRoutes).toContain(
-      `if (!(currentUser.role === "clerk")) throw new ForbiddenError("Forbidden: projection OrderTotals")`,
+      `if (!(currentUser.role === "clerk")) throw new ForbiddenError("Forbidden: projection OrderTotals`,
     );
     expect(nodeRoutes).toContain(`Forbidden: projection OrderPerDay`);
 

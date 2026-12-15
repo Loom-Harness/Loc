@@ -103,27 +103,34 @@ describe("MikroORM folded-projection read model", () => {
     expect(proj).toContain(
       "return ((await db.fork().findOne(OrderBoardRow, { orderRef: key })) ?? undefined) as OrderBoardRow | undefined;",
     );
-    expect(proj).toContain('path: "/order_board",');
-    expect(proj).toContain("const rows = await readOrderBoardRows(db);");
-    expect(proj).toContain('path: "/order_board/{key}",');
-    expect(proj).toContain("const row = await readOrderBoardRow(db, key);");
+    const files = await emit(sys("mikroorm"));
+    const routes = files.get("api/a/routes.ts")!;
+    expect(routes).toContain('path: "/projections/order_board",');
+    expect(routes).toContain("const r = await readOrderBoardRows(db);");
+    expect(routes).toContain('path: "/projections/order_board/{key}",');
+    expect(files.get("api/o/dispatch.ts")!).toContain(
+      "const r = await readOrderBoardRow(db, query.key);",
+    );
   });
 
   it("mounts /projections + composes the fold tee on the mikro dispatcher", async () => {
     const app = (await emit(sys("mikroorm"))).get("api/host/app.ts")!;
-    expect(app).toContain('import { projectionsRoutes, projectionTee } from "./projections";');
+    expect(app).toContain(
+      'import {\n  projectionsRoutes,\n  projectionTee,\n} from "./projections";',
+    );
     expect(app).toContain("projectionTee(db, NoopDomainEventDispatcher)");
     expect(app).toContain('app.route("/api/projections", projectionsRoutes(db));');
   });
 
   it("stays byte-identical to drizzle's projection routes on the default adapter", async () => {
-    const proj = (await emit(sys("drizzle"))).get("api/host/projections.ts")!;
+    const drizzle = await emit(sys("drizzle"));
+    const proj = drizzle.get("api/host/projections.ts")!;
+    expect(drizzle.get("api/a/routes.ts")!).toContain("const r = await readOrderBoardRows(db);");
     // The default adapter is untouched: Drizzle table select/insert, no EntityManager.
-    expect(proj).toContain('import { eq, sql } from "drizzle-orm";');
+    expect(proj).toContain('import {\n  eq,\n  sql,\n} from "drizzle-orm";');
     expect(proj).toContain(
       "return (await db.select().from(schema.orderBoards)) as OrderBoardRow[];",
     );
-    expect(proj).toContain("const rows = await readOrderBoardRows(db);");
     expect(proj).not.toContain("EntityManager");
   });
 });

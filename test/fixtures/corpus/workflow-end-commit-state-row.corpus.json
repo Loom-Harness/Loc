@@ -7,7 +7,6 @@
   "apiCaller": {
     "//": "The workflow command and its instance read — the not-lifted workflow-route class.",
     "unattributed": [
-      "api.archiveRun.instance (no such aggregate)",
       "api.archiveRun.run (no such aggregate)"
     ]
   },

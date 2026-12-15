@@ -81,12 +81,12 @@ const EXPECTED: Record<
     // producer even when the route has regressed to the token — the pin would
     // pass while naming nothing.  (Found by mutation-proving this file: with
     // the getById arm reverted, a `.ts`-wide version still went green.)
-    exts: [".routes.ts"],
+    exts: ["dispatch.ts"],
     needles: [
-      // the getById route — was `AggregateNotFoundError("not_found")`
-      "if (!found) throw new AggregateNotFoundError(`Order ${id} not found`);",
-      // the history route — the same bypass, same fix
-      "if (!__entries) throw new AggregateNotFoundError(`Order ${id} not found`);",
+      // the scaffolded getById query handler's dispatch
+      "if (!o) throw new AggregateNotFoundError(`Order ${query.id} not found`);",
+      // the history read — the same sentence
+      "if (!h) throw new AggregateNotFoundError(`Order ${query.id} not found`);",
     ],
   },
   // The shared producer the two node routes were bypassing — asserted on its
@@ -179,7 +179,8 @@ describe("RS-27 — a 404-by-id detail is the same sentence on all five backends
     // projection read, and `recordDomainFault("not_found")` all use it — so this
     // pins the two BY-ID sites specifically rather than banning the string.
     expect(src).not.toContain('if (!found) throw new AggregateNotFoundError("not_found");');
-    expect(src).not.toContain('if (!__entries) throw new AggregateNotFoundError("not_found");');
+    expect(src).not.toContain('if (!o) throw new AggregateNotFoundError("not_found");');
+    expect(src).not.toContain('if (!h) throw new AggregateNotFoundError("not_found");');
   });
 
   it("dotnet's getById no longer bypasses the ProblemDetails filter", async () => {

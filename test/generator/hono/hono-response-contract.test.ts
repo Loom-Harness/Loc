@@ -110,7 +110,7 @@ const BASELINE = `
   }
 `;
 
-// A plain context HAND-DECLARING a divergent `response OrderResponse` (fewer
+// A hand-written api (no `from`, so no scaffold) over a context HAND-DECLARING a divergent `response OrderResponse` (fewer
 // fields), plus the `LineResponse` sibling it references.
 const DIVERGENT = `
   system Shop {
@@ -119,6 +119,7 @@ const DIVERGENT = `
         valueobject Cost { amount: decimal  currency: string }
         response LineResponse { sku: string  qty: int }
         response OrderResponse { code: string }
+        queryHandler GetOrder(id: Order id): Order { let o = Orders.get(id)  return o }
         aggregate Order {
           code: string
           total: Cost
@@ -138,7 +139,7 @@ const DIVERGENT = `
         repository Orders for Order { }
       }
     }
-    api SalesApi from Sales
+    api SalesApi { route GET "/orders/{id}" -> Ordering.GetOrder }
     storage pg { type: postgres }
     resource st { for: Ordering, kind: state, use: pg }
     deployable api { platform: node, contexts: [Ordering], dataSources: [st], serves: SalesApi, port: 5001 }

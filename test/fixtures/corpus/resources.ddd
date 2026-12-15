@@ -40,5 +40,13 @@ system RC {
   test e2e "the archive workflow reaches every resource kind" against d {
     api.archive.run({ name: "ada@rc.test" })
     api.archive.run({ name: "bo@rc.test" })
+    // The aggregate's own routes beside the workflow.
+    let o = api.orders.create({ name: "cy@rc.test" })
+    expect(api.orders.getById(o).name).toBe("cy@rc.test")
+    api.orders.update(o, { name: "dy" })
+    expect(api.orders.getById(o).name).toBe("dy")
+    expect(api.orders.all().total).toBe(1)
+    api.orders.destroy(o)
+    expect(api.orders.getById(o)).toThrow(404)
   }
 }

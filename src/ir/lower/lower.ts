@@ -166,6 +166,7 @@ import type {
   WorkflowIR,
 } from "../types/loom-ir.js";
 import { DEFAULT_SOURCE_LOCALE, lit } from "../types/loom-ir.js";
+import { macroNameOf } from "../types/origin.js";
 import { type ApiOperationIR, deriveContextOperations } from "../util/api-surface.js";
 import { emitsRestCreate } from "../util/canonical-lifecycle.js";
 import { classifyPage, type PageKind, type PageNameCtx } from "../util/page-kind.js";
@@ -645,7 +646,7 @@ export function mergeLoomModels(models: RawLoomModel[]): RawLoomModel {
  *  route that reaches nothing. */
 function lowerRoute(r: Route): RouteIR {
   const origin = originFor(r);
-  const macro = origin?.kind === "macro" ? { origin } : {};
+  const macro = macroNameOf(origin) ? { origin } : {};
   if (r.target) {
     return {
       ...macro,

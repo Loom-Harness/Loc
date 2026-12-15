@@ -32,7 +32,7 @@ system Shop {
         return 0
       }
       // Id return → keeps `z.unknown()` (body is `o.id as unknown`).
-      commandHandler CancelOrder(orderId: Order id): Order id {
+      commandHandler CancelOrderById(orderId: Order id): Order id {
         let o = Orders.get(orderId)
         o.cancel()
         return o.id
@@ -42,7 +42,7 @@ system Shop {
   api SalesApi from Sales {
     route GET  "/orders/{orderId}"        -> Ordering.GetOrder
     route GET  "/orders/count"            -> Ordering.CountOrders
-    route POST "/orders/{orderId}/cancel" -> Ordering.CancelOrder
+    route POST "/orders/{orderId}/cancel" -> Ordering.CancelOrderById
   }
   storage pg { type: postgres }
   resource st { for: Ordering, kind: state, use: pg }

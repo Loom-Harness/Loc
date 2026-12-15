@@ -5,7 +5,8 @@
   "authzGate": {
     "create POST /api/accounts": "sharedTenancyIdentity",
     "find GET /api/accounts": "sharedTenancyIdentity",
-    "explicitHandler GET /api/accounts/by_min_balance/{min}": "sharedTenancyIdentity"
+    "explicitHandler GET /api/accounts/by_min_balance/{min}": "sharedTenancyIdentity",
+    "explicitHandler GET /api/accounts": "sharedTenancyIdentity"
   },
   "authzLadder": {
     "//": "A hand-written principal `filter` (not the `tenantOwned` capability) — the same cross-tenant refusal on the read and write seams (wave C3 3c).",

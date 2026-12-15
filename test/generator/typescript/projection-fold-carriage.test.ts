@@ -98,7 +98,9 @@ describe("node folds a projection whether or not a channel carries the event", (
   it("the READ surface is emitted either way", async () => {
     const src = await projections("");
     expect(src).toContain("export function projectionsRoutes(");
-    expect(src).toContain('path: "/order_book"');
+    const files = await generateSystemFiles(sys(""));
+    const routes = [...files].find(([k]) => k.endsWith("-api/routes.ts"))![1];
+    expect(routes).toContain('path: "/projections/order_book"');
   });
 
   it("the tee routes exactly the handlers the module declares", async () => {

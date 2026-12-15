@@ -27,6 +27,12 @@
 // Pure parse → lower → enrich.  No boot, no docker: it belongs in the fast
 // suite, and it answers a question no booted gate asks.
 //
+// The scaffolded handler surface adds explicit `route:` operations the derived
+// verbs do not name.  A folded projection's `list()` / `byKey(key)`, a workflow's
+// `instances()` / `instance(key)` and an audited aggregate's `history(id)` credit
+// the routes they read (`projectionOrWorkflowRead`, the `history` arm below); a
+// route with no such verb is called as `api.<context>.<handler>(…)`.
+//
 // RATCHET, not big-bang.  The uncovered set today is 13 operations (216 at
 // #2380 → 210 once `destroy`/`all` became reachable in #2429 → 126 once the
 // `crudish` `update` class was drained → 13 once `destroy` + `all` and their
@@ -54,8 +60,9 @@ import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import { contextOperations } from "../../src/ir/plan/repo-polymorphic.js";
 import { resolveRoute } from "../../src/ir/plan/route-handler.js";
-import type { LoomModel } from "../../src/ir/types/loom-ir.js";
+import type { BoundedContextIR, LoomModel } from "../../src/ir/types/loom-ir.js";
 import { aggregateSegment } from "../../src/ir/util/api-surface.js";
+import { findWorkflowBySlug, workflowRouteSlug } from "../../src/ir/util/e2e-workflow-accessor.js";
 import {
   camelId,
   opCreate,
@@ -258,6 +265,29 @@ const verbOf = (
   createIds: ReadonlyMap<string, string>,
 ): boolean => aggregateVerbCandidates(agg, method, createIds).some((c) => ids.has(c));
 
+/** The route id a projection or workflow read verb answers, if the call is one. */
+function projectionOrWorkflowRead(
+  call: { aggregateSlug: string; method: string },
+  contexts: readonly BoundedContextIR[],
+): string | undefined {
+  const proj = contexts
+    .flatMap((c) => c.projections)
+    .find((p) => lowerFirst(p.name) === call.aggregateSlug || snake(p.name) === call.aggregateSlug);
+  if (proj) {
+    const base = `${API_BASE_PATH}/projections/${snake(proj.name)}`;
+    if (call.method === "list") return routedOpId("GET", base);
+    if (call.method === "byKey") return routedOpId("GET", `${base}/{key}`);
+    return undefined;
+  }
+  const wf = findWorkflowBySlug(call.aggregateSlug, contexts);
+  if (wf) {
+    const base = `${API_BASE_PATH}/workflows/${workflowRouteSlug(wf)}/instances`;
+    if (call.method === "instances") return routedOpId("GET", base);
+    if (call.method === "instance") return routedOpId("GET", `${base}/{id}`);
+  }
+  return undefined;
+}
+
 function censusOf(model: LoomModel): Census {
   const derived: DerivedOp[] = [];
   // Derived operation id → the explicit route that serves its slot.  An
@@ -377,8 +407,29 @@ function censusOf(model: LoomModel): Census {
             continue;
           }
         }
+        // A folded projection's `list()` / `byKey(key)` and a workflow's
+        // `instances()` / `instance(key)` read the explicit routes the api's
+        // scaffolded handlers serve, so they credit those routes.  The same
+        // slug resolution `renderApiCall` applies, tried after the aggregate.
+        if (!agg) {
+          const read = projectionOrWorkflowRead(call, backendCtxs);
+          if (read && ids.has(read)) {
+            called.add(read);
+            continue;
+          }
+        }
         if (!agg) {
           unattributed.add(`api.${call.aggregateSlug}.${call.method} (no such aggregate)`);
+          continue;
+        }
+        // `history(id)` reads the audit trail the scaffolded `get<Agg>History`
+        // query handler serves.
+        const historyRoute = routedOpId(
+          "GET",
+          `${API_BASE_PATH}/${aggregateSegment(agg)}/{id}/history`,
+        );
+        if (call.method === "history" && ids.has(historyRoute)) {
+          called.add(historyRoute);
           continue;
         }
         const candidates = aggregateVerbCandidates(agg, call.method, createIds);

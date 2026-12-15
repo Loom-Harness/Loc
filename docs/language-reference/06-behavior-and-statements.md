@@ -1318,7 +1318,7 @@ Pick by *what the body must be allowed to touch*, not by what feels natural to w
 | `domainService` `operation` | Cross-aggregate calculation or decision | Only the aggregates passed in, and only in the `mutating` tier | None — the calling orchestrator owns the commit | No | No | No | `operation withTax(base: int): int { return base + base.divTrunc(5) }` |
 | workflow `create` | Use-case that spans aggregates | Via aggregate operations (`:=` is rejected in the body) | Per save; one DB transaction with `transactional`; an event-triggered `create(e: X)` is one transaction | `POST /api/workflows/<wf>…` | Yes, anywhere; an effect inside a transaction gets the `loom.effect-in-transaction` suggestion | Yes (orchestration-level `emit`) | `create(target: Order id) by target { … }` |
 | workflow `on(e: Event)` | React to an event (saga step) | As `create` | One transaction over the whole reaction | No — driven by the event | As `create` | Yes | `on(paid: PaymentReceived) by paid.order { … }` |
-| `commandHandler` | One-aggregate use-case without a workflow | One aggregate (`loom.command-handler-multi-aggregate`); save is implied | One transaction over the whole body | Only through an explicit `api { route … -> Ctx.Name }` | Yes; an effect gets the `loom.effect-in-transaction` suggestion | Yes | `commandHandler PlaceOrder(orderId: Order id): Order { … }` |
+| `commandHandler` | One-aggregate use-case without a workflow | One aggregate (`loom.command-handler-multi-aggregate`); save is implied | One transaction over the whole body | Only through an explicit `api { route … -> Ctx.Name }` | Yes; an effect gets the `loom.effect-in-transaction` suggestion | Yes | `commandHandler PlaceExistingOrder(orderId: Order id): Order { … }` |
 | `queryHandler` | One-aggregate read with a typed result | No (`loom.query-handler-saves`) | None | Only through an explicit `route` | Yes | No | `queryHandler GetOrder(orderId: Order id): Order { … }` |
 | page / component `action` | Client-side event handler | Page `state` / `store` only | None — it runs in the browser | No (it *calls* routes, via `match await`) | No | No (UI effects such as `navigate` / `toast`) | `action bump() { count += 1 }` |
 
@@ -1357,7 +1357,7 @@ system Shop {
         }
       }
 
-      commandHandler PlaceOrder(orderId: Order id): Order {
+      commandHandler PlaceExistingOrder(orderId: Order id): Order {
         let o = Orders.get(orderId)
         o.place()
         return o
@@ -1369,7 +1369,7 @@ system Shop {
     }
   }
   api ShopApi from Sales {
-    route POST "/orders/{orderId}/place" -> Orders.PlaceOrder
+    route POST "/orders/{orderId}/place" -> Orders.PlaceExistingOrder
   }
   storage pg { type: postgres }
   resource ordersState { for: Orders, kind: state, use: pg }

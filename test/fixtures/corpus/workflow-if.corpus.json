@@ -8,8 +8,6 @@
       "api.bump.run (no such aggregate)",
       "api.bumpAll.run (no such aggregate)",
       "api.bumpOther.run (no such aggregate)",
-      "api.follow.instance (no such aggregate)",
-      "api.follow.instances (no such aggregate)",
       "api.grade.run (no such aggregate)"
     ]
   },
