@@ -10,7 +10,7 @@
         "tests": {
           "a scaffolded operation handler answers its operation's value": "The test threw before its assertion completed"
         },
-        "reason": "frozen .NET: a derived route of a string-returning operation answers bare text, not a JSON string"
+        "reason": "frozen backend: a derived route of a string-returning operation answers bare text, not a JSON string"
       },
       "dapper": {
         "issue": "#7507",
@@ -18,7 +18,15 @@
         "tests": {
           "a scaffolded operation handler answers its operation's value": "The test threw before its assertion completed"
         },
-        "reason": "frozen .NET: a derived route of a string-returning operation answers bare text, not a JSON string"
+        "reason": "frozen backend: a derived route of a string-returning operation answers bare text, not a JSON string"
+      },
+      "java": {
+        "issue": "#7507",
+        "expect": "fail",
+        "tests": {
+          "a scaffolded operation handler answers its operation's value": "The test threw before its assertion completed"
+        },
+        "reason": "frozen backend: a derived route of a string-returning operation answers bare text, not a JSON string"
       }
     }
   }
