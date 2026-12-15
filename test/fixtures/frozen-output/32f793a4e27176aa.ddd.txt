@@ -6,7 +6,7 @@
     valueobject GhostTag { label: string }
 
 subdomain Shop {
-    context Shop {
+    context Shop with scaffoldHandlers {
       aggregate Item {
         status: UsedStatus
         tag: UsedTag
@@ -18,7 +18,7 @@ subdomain Shop {
 system ShopSystem {
   storage db { type: postgres }
   resource shopState { for: Shop, kind: state, use: db }
-  api ShopApi from Shop
+  api ShopApi with scaffoldApi(of: Shop)
   deployable shop {
     platform: dotnet
     contexts: [Shop]

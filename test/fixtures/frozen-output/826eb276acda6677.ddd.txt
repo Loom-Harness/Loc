@@ -15,7 +15,7 @@
 // The block ends with the row still there, so the probe has something to write.
 system ConcurrencyTwoWritersSystem {
   subdomain Docs {
-    context Docs {
+    context Docs with scaffoldHandlers {
       aggregate Doc with crudish {
         title: string
 
@@ -32,7 +32,7 @@ system ConcurrencyTwoWritersSystem {
       repository MemoRepo for Memo { }
     }
   }
-  api DocsApi from Docs
+  api DocsApi with scaffoldApi(of: Docs)
   storage pg { type: postgres }
   resource docsState { for: Docs, kind: state, use: pg }
   deployable d {

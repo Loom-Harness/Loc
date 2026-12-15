@@ -1,7 +1,7 @@
 
 system VoUtc {
   subdomain Ops {
-    context Ops {
+    context Ops with scaffoldHandlers {
       valueobject Entry {
         at: datetime
         n: int
@@ -12,7 +12,7 @@ system VoUtc {
       repository Ledgers for Ledger { }
     }
   }
-  api OpsApi from Ops
+  api OpsApi with scaffoldApi(of: Ops)
   storage primary { type: postgres }
   resource opsState { for: Ops, kind: state, use: primary }
   deployable svc {

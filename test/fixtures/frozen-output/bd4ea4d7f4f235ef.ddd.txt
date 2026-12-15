@@ -10,7 +10,7 @@
 // fallback.
 system NullableLoad {
   subdomain D {
-    context Shop with scaffoldGet(of: ByCode) {
+    context Shop with scaffoldHandlers, scaffoldGet(of: ByCode) {
       aggregate Order {
         code: string
         status: string
@@ -52,7 +52,7 @@ system NullableLoad {
       }
     }
   }
-  api A with scaffoldGetApi(of: ByCode) from D {
+  api A with scaffoldApi(of: D), scaffoldGetApi(of: ByCode) {
     route GET "/status/{c}" -> Shop.CodeStatus
     route GET "/service-status/{c}" -> Shop.ServiceStatus
   }

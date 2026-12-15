@@ -1,7 +1,7 @@
 
   system S {
     subdomain Core {
-      context Catalog {
+      context Catalog with scaffoldHandlers {
         aggregate Project {
           name: string
           description: string?
@@ -16,7 +16,7 @@
         }
       }
     }
-    api A from Core
+    api A with scaffoldApi(of: Core)
     storage pg { type: postgres }
     resource catalogState { for: Catalog, kind: state, use: pg }
     deployable svc { platform: java  contexts: [Catalog]  serves: A  dataSources: [catalogState]  port: 8081 }

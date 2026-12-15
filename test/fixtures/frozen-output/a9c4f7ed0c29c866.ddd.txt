@@ -2,7 +2,7 @@
 system QpSys {
   user { id: guid  role: string }
   subdomain Sales {
-    context Orders {
+    context Orders with scaffoldHandlers {
       enum OrderStatus { Draft Confirmed }
       aggregate Order with crudish {
         code: string
@@ -41,7 +41,7 @@ system QpSys {
       }
     }
   }
-  api OrdersApi from Sales
+  api OrdersApi with scaffoldApi(of: Sales)
   storage pg { type: postgres }
   resource ordersState { for: Orders, kind: state, use: pg }
   deployable d {

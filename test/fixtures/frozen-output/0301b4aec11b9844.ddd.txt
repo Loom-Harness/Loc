@@ -6,7 +6,7 @@ system Sales {
   }
 
   subdomain Sales {
-    context Sales {
+    context Sales with scaffoldHandlers {
       aggregate Order {
         total: int
         status: string
@@ -40,7 +40,7 @@ system Sales {
     }
   }
 
-  api SalesApi from Sales
+  api SalesApi with scaffoldApi(of: Sales)
   storage primary { type: postgres }
   resource salesState { for: Sales, kind: state, use: primary }
   deployable phoenixApp {

@@ -42,7 +42,7 @@ system AuditHistoryGuarded {
   user { id: string  role: string  permissions: string[] }
   subdomain Ops {
     permissions { manage }
-    context Staff {
+    context Staff with scaffoldHandlers {
       aggregate Employee audited with versioned, auditable {
         name: string
         salary: int mask unless currentUser.permissions.contains(permissions.manage)
@@ -104,7 +104,7 @@ system AuditHistoryGuarded {
       repository Desks for Desk
     }
   }
-  api OpsApi from Ops {
+  api OpsApi with scaffoldApi(of: Ops) {
     route POST "/employees/{employee}/promote-now" -> Staff.PromoteNow
   }
   storage primary { type: postgres }

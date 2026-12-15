@@ -1239,7 +1239,7 @@ export function renderSystemOpenApi(sys: EnrichedSystemIR): Map<string, string> 
     const hosted = sys.subdomains
       .flatMap((m) => m.contexts)
       .filter((c) => want.has(c.name))
-      .map((c) => contextForEmission(c, d));
+      .map((c) => contextForEmission(c, d, sys.apis));
     if (hosted.length === 0) continue;
     // Only the derived surface a served api mounts is on the wire.
     const dSys = systemForEmission(sys, d);

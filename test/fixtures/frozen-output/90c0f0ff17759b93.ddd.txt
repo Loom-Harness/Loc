@@ -21,7 +21,7 @@
 // --warnings-as-errors — not just an emitted-string assertion.
 system AuditingSystem {
   subdomain Ordering {
-    context Ordering with scaffoldGet(of: ByReference), scaffoldGet(of: ByCode) {
+    context Ordering with scaffoldHandlers, scaffoldGet(of: ByReference), scaffoldGet(of: ByCode) {
       // Aggregate-wide: create, cancel and destroy all audited; `recalc` is
       // private and therefore never audited.
       aggregate Order audited {
@@ -63,7 +63,7 @@ system AuditingSystem {
       criterion ByCode(code: string) of Shipment = this.code == code
     }
   }
-  api OrderingApi with scaffoldGetApi(of: ByReference), scaffoldGetApi(of: ByCode) from Ordering
+  api OrderingApi with scaffoldApi(of: Ordering), scaffoldGetApi(of: ByReference), scaffoldGetApi(of: ByCode)
   storage primary { type: postgres }
   resource orderingState { for: Ordering, kind: state, use: primary }
   deployable d {

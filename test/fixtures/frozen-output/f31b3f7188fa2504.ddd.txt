@@ -16,7 +16,7 @@
 // guarded by `!= null` or an `if let`.
 system OptionalLet {
   subdomain D {
-    context Sales {
+    context Sales with scaffoldHandlers {
       aggregate Customer with crudish { email: string  name: string }
       aggregate Order with crudish {
         code: string
@@ -92,7 +92,7 @@ system OptionalLet {
       }
     }
   }
-  api A from D {
+  api A with scaffoldApi(of: D) {
     route GET  "/customers/{e}/name" -> Sales.CustomerName
     route GET  "/orders/{oid}/qty" -> Sales.OrderQty
     route GET  "/products/{sku}/exists" -> Sales.HasProduct

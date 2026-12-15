@@ -1,6 +1,6 @@
 system ST {
   subdomain D {
-    context Shop {
+    context Shop with scaffoldHandlers {
       stamp onCreate { createdAt := now() }
       stamp onUpdate { updatedAt := now() }
       aggregate Order with crudish {
@@ -11,7 +11,7 @@ system ST {
       repository Orders for Order { }
     }
   }
-  api A from D
+  api A with scaffoldApi(of: D)
   storage primary { type: postgres }
   resource st { for: Shop, kind: state, use: primary }
   deployable api1 { platform: elixir design: coreComponents, contexts: [Shop], dataSources: [st], serves: A, port: 8081 }

@@ -14,7 +14,7 @@
 // showcase-completeness.test.ts) rather than left un-gated.
 system ProjectionSys {
   subdomain Orders {
-    context Orders {
+    context Orders with scaffoldHandlers {
       enum BoardStatus { Placed Shipped }
 
       aggregate Order with crudish {
@@ -56,7 +56,7 @@ system ProjectionSys {
       }
     }
   }
-  api OrdersApi from Orders
+  api OrdersApi with scaffoldApi(of: Orders)
   storage pg { type: postgres }
   resource ordersState { for: Orders, kind: state, use: pg }
   deployable d {

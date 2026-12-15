@@ -1,7 +1,7 @@
 
 system Demo {
   subdomain S {
-    context C {
+    context C with scaffoldHandlers {
       aggregate Ticket with crudish {
         label: string
         basePrice: money
@@ -22,7 +22,7 @@ system Demo {
       repository TicketRepo for Ticket { }
     }
   }
-  api TicketApi from S
+  api TicketApi with scaffoldApi(of: S)
   storage pg { type: postgres }
   resource cState { for: C, kind: state, use: pg }
   deployable pyApi { platform: python contexts: [C] serves: TicketApi dataSources: [cState] port: 8000 }

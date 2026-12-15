@@ -1,7 +1,7 @@
 
   system Fleet {
     subdomain D {
-      context Yard {
+      context Yard with scaffoldHandlers {
         abstract aggregate Vehicle inheritanceUsing: ownTable {
           name: string
         }
@@ -12,7 +12,7 @@
         repository Cars for Car { }
       }
     }
-    api A from D
+    api A with scaffoldApi(of: D)
     storage primarySql { type: postgres }
     resource st { for: Yard, kind: state, use: primarySql }
     deployable api {

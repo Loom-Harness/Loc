@@ -5,7 +5,7 @@
 // `prefix` from the query string.
 system SendRoutes {
   subdomain Sales {
-    context Ordering {
+    context Ordering with scaffoldHandlers {
       aggregate Order with crudish {
         code: string
         carrier: string = ""
@@ -43,7 +43,7 @@ system SendRoutes {
     }
   }
 
-  api SalesApi from Sales {
+  api SalesApi with scaffoldApi(of: Sales) {
     httpStatus Unsettled -> 409
     route POST "/orders/{id}/dispatch" send Ordering.DispatchOrder
     route POST "/orders/{id}/payment" send Ordering.PayOrder

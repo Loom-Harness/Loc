@@ -17,7 +17,7 @@
 // when absent.
 system DateScalar {
   subdomain Care {
-    context Clinic {
+    context Clinic with scaffoldHandlers {
       aggregate Patient with crudish {
         name: string
         birthDate: date
@@ -57,7 +57,7 @@ system DateScalar {
     }
   }
 
-  api ClinicApi from Care {
+  api ClinicApi with scaffoldApi(of: Care) {
     route GET "/patients/born_before/{cutoff}" -> Clinic.ListPatientsBornBefore
   }
 

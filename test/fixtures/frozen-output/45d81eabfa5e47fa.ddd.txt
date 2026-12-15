@@ -1,8 +1,8 @@
 
 system Track {
-  api TrackApi from Ops
+  api TrackApi with scaffoldApi(of: Ops)
   subdomain Ops {
-    context Fld {
+    context Fld with scaffoldHandlers {
       aggregate Asset with crudish {
         label: string
         serial: guid

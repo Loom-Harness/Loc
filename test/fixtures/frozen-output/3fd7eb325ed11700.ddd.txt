@@ -1,7 +1,7 @@
 
 system Acme {
   subdomain Core {
-    context Orders {
+    context Orders with scaffoldHandlers {
       aggregate Order with crudish { code: string  status: string  spec: File? }
       repository Orders for Order
     }
@@ -18,7 +18,7 @@ system Acme {
       }
     }
   }
-  api OrdersApi from Core
+  api OrdersApi with scaffoldApi(of: Core)
   storage primary { type: postgres }
   storage blobs   { type: localDisk }
   resource ordersState   { for: Orders,   kind: state, use: primary }

@@ -14,7 +14,7 @@
 // (`from`/`to` are reserved).
 system DomainSvc {
   subdomain Accounts {
-    context Accounts with scaffoldGet(of: ByHolder) {
+    context Accounts with scaffoldHandlers, scaffoldGet(of: ByHolder) {
 
       aggregate Account with crudish {
         holder: string
@@ -149,7 +149,7 @@ system DomainSvc {
     }
   }
 
-  api AccountsApi with scaffoldGetApi(of: ByHolder) from Accounts
+  api AccountsApi with scaffoldApi(of: Accounts), scaffoldGetApi(of: ByHolder)
   storage primary { type: postgres }
   resource accountsState { for: Accounts, kind: state, use: primary }
   deployable d {

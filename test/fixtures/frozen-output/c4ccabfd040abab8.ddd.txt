@@ -16,7 +16,7 @@
 //               `if`; the reactor's branch writes the saga's own state.
 system WorkflowIf {
   subdomain D {
-    context Ranks {
+    context Ranks with scaffoldHandlers {
       event Followed { prov: Prov id, rank: int }
       event Pinged { prov: Prov id, rank: int }
 
@@ -107,7 +107,7 @@ system WorkflowIf {
     }
   }
 
-  api RankApi from D {
+  api RankApi with scaffoldApi(of: D) {
     route POST "/provs/{x}/promote" -> Ranks.Promote
   }
   storage pg { type: postgres }

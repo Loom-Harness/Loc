@@ -1,7 +1,7 @@
 
   system Shop {
     subdomain Sales {
-      context Catalog {
+      context Catalog with scaffoldHandlers {
         valueobject Note { text: string  tags: string[] }
         valueobject Stop { label: string  tags: string[] }
         valueobject Route { name: string  tags: string[]  stops: Stop[] }
@@ -13,7 +13,7 @@
         repository Venues for Venue { }
       }
     }
-    api CatalogApi from Sales
+    api CatalogApi with scaffoldApi(of: Sales)
     ui WebApp {
       framework: angular
       api Sales: CatalogApi

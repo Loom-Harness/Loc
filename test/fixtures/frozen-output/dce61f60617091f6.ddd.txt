@@ -23,7 +23,7 @@
 // two of its three backends: a sibling row must not move a concrete's count.
 system ProjectionTphSource {
   subdomain Claims {
-    context Claims {
+    context Claims with scaffoldHandlers {
       enum ClaimStatus { Intake, Closed }
       abstract aggregate Claim inheritanceUsing: sharedTable {
         reference: string
@@ -68,7 +68,7 @@ system ProjectionTphSource {
       }
     }
   }
-  api ClaimsApi from Claims
+  api ClaimsApi with scaffoldApi(of: Claims)
   storage primary { type: postgres }
   resource claimsState { for: Claims, kind: state, use: primary }
   deployable d {

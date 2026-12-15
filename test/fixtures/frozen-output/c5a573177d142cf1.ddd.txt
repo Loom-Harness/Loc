@@ -1,7 +1,7 @@
 
 system F029 {
   subdomain S {
-    context C {
+    context C with scaffoldHandlers {
       valueobject Dimensions {
         width: decimal
         height: decimal
@@ -22,7 +22,7 @@ system F029 {
       repository Products for Product { }
     }
   }
-  api CApi from S
+  api CApi with scaffoldApi(of: S)
   storage primary { type: postgres }
   resource cState { for: C, kind: state, use: primary }
   deployable api {

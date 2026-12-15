@@ -1,7 +1,7 @@
 system Fixture {
   subdomain Fixture {
 
-  context Sales {
+  context Sales with scaffoldHandlers {
     error CouponExpired { code: string }
     aggregate Customer { tier: string }
     aggregate Cart {
@@ -24,7 +24,7 @@ system Fixture {
   }
 
   }
-  api FixtureApi from Fixture
+  api FixtureApi with scaffoldApi(of: Fixture)
   storage pg { type: postgres }
   resource SalesState { for: Sales, kind: state, use: pg }
   deployable app {

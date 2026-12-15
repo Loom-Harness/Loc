@@ -34,7 +34,7 @@
 // rather than a literal.
 system TemporalShop {
   subdomain Billing {
-    context Invoicing {
+    context Invoicing with scaffoldHandlers {
       // Reified as a named predicate object on the backends that have one (a
       // JPA `Specification` on Java, a composed filter elsewhere) — the
       // temporal arithmetic has to survive that indirection intact, which is a
@@ -78,7 +78,7 @@ system TemporalShop {
       }
     }
   }
-  api BillingApi from Billing {
+  api BillingApi with scaffoldApi(of: Billing) {
     route GET "/invoices/overdue_by/{q}" -> Invoicing.ListInvoicesOverdueBy
     route GET "/invoices/due_before/{q}" -> Invoicing.ListInvoicesDueBefore
     route GET "/invoices/overdue_via/{q}" -> Invoicing.ListOverdueAt

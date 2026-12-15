@@ -21,7 +21,7 @@
 // transaction.
 system WorkflowExpectedFailure {
   subdomain Banking {
-    context Ledger {
+    context Ledger with scaffoldHandlers {
       error Insufficient { needed: int }
       error PaymentDeclined { available: int }
       error NegativeDeposit { amount: int }
@@ -120,7 +120,7 @@ system WorkflowExpectedFailure {
       }
     }
   }
-  api BankApi from Banking {
+  api BankApi with scaffoldApi(of: Banking) {
     httpStatus PaymentDeclined -> 409
     httpStatus Insufficient -> 409
     httpStatus NegativeDeposit -> 409

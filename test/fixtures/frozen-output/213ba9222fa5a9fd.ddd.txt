@@ -1,7 +1,7 @@
 
 system Money {
   subdomain Sales {
-    context Orders {
+    context Orders with scaffoldHandlers {
       enum OrderStatus { Draft Confirmed }
 
       valueobject Rate { factor: decimal  label: string }
@@ -56,7 +56,7 @@ system Money {
       }
     }
   }
-  api SalesApi from Sales {
+  api SalesApi with scaffoldApi(of: Sales) {
     route GET "/orders/{orderId}/unit-factor" -> Orders.GetUnitFactor
   }
   storage pg { type: postgres }

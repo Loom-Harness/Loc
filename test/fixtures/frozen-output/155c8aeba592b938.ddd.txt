@@ -1,8 +1,8 @@
 
 system Shop {
-  api ShopApi from Catalog
+  api ShopApi with scaffoldApi(of: Catalog)
   subdomain Catalog {
-    context Cat {
+    context Cat with scaffoldHandlers {
       aggregate Product with crudish { name: string  price: money }
       repository Products for Product
       aggregate Topic with crudish { name: string }

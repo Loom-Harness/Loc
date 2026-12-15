@@ -10,7 +10,7 @@ system TenantOwned {
   tenancy by user.tenantId of Organization
 
   subdomain Core {
-    context Billing {
+    context Billing with scaffoldHandlers {
       payload Settled { note: string }
       payload Deferred { reason: string }
       aggregate Invoice crossTenant with crudish {
@@ -54,7 +54,7 @@ system TenantOwned {
         return r
       }
     }
-    context Accounts {
+    context Accounts with scaffoldHandlers {
       aggregate Organization with crudish {
         name: string
       }
@@ -62,7 +62,7 @@ system TenantOwned {
       policy { write Organization requires currentUser.role == "admin" || currentUser.role == "agent" }
     }
   }
-  api BillingApi from Core {
+  api BillingApi with scaffoldApi(of: Core) {
     route GET "/invoices/by_number/{n}" -> Billing.ListInvoicesByNumber
   }
   storage primary { type: postgres }

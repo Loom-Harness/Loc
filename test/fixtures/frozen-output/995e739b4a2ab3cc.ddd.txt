@@ -1,7 +1,7 @@
 // In-process event dispatch / saga (channels.md) with persisted correlation.
 system FulfillmentSaga {
   subdomain Fulfillment {
-    context Fulfillment with scaffoldGet(of: ByOrder) {
+    context Fulfillment with scaffoldHandlers, scaffoldGet(of: ByOrder) {
       aggregate Order with crudish {
         customerId: string
         status: string
@@ -68,7 +68,7 @@ system FulfillmentSaga {
       }
     }
   }
-  api FulfillmentApi with scaffoldGetApi(of: ByOrder) from Fulfillment {
+  api FulfillmentApi with scaffoldApi(of: Fulfillment), scaffoldGetApi(of: ByOrder) {
     route GET "/orders/{orderId}/fulfillment-attempts" -> Fulfillment.FulfillmentAttempts
   }
   storage pg { type: postgres }

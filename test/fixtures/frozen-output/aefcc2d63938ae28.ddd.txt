@@ -1,7 +1,7 @@
 
 system RtShop {
   subdomain Sales {
-    context Sales {
+    context Sales with scaffoldHandlers {
       aggregate Order {
         customerId: string
         status: string
@@ -15,7 +15,7 @@ system RtShop {
       }
     }
   }
-  api SalesApi from Sales
+  api SalesApi with scaffoldApi(of: Sales)
   ui SalesAdmin with scaffold(subdomains: [Sales]) {
     channel Live: Sales.Lifecycle
     on Live.OrderPlaced(e) { toast("Order " + e.order + " placed") refetch(Order) }

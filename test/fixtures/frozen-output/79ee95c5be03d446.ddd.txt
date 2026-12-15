@@ -1,7 +1,7 @@
 
 system Repro {
   subdomain Sales {
-    context Shop {
+    context Shop with scaffoldHandlers {
       aggregate Item with crudish {
         name: string
         tags: string[]
@@ -50,7 +50,7 @@ system Repro {
       }
     }
   }
-  api A from Sales
+  api A with scaffoldApi(of: Sales)
   storage pg { type: postgres }
   resource st { for: Shop, kind: state, use: pg }
   deployable api { platform: dotnet { persistence: dapper }  contexts: [Shop]  dataSources: [st]  serves: A  port: 8080 }

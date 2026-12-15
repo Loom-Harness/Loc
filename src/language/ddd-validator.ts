@@ -13,6 +13,7 @@ import {
   type ValidationChecks,
 } from "langium";
 import { diagMessage } from "../diagnostics/messages.js";
+import { apiCoveredSubdomainName } from "./api-subdomain.js";
 import type { DddServices } from "./ddd-module.js";
 import type {
   Api,
@@ -650,7 +651,7 @@ export class DddValidator {
         // the rest so the conflict is visible (D-URLSTYLE).
         const urlStyleBySubdomain = new Map<string, "literal" | "resource">();
         for (const api of apis) {
-          const sub = api.source?.$refText;
+          const sub = apiCoveredSubdomainName(api);
           if (!sub) continue;
           const style: "literal" | "resource" =
             api.urlStyle === "resource" ? "resource" : "literal";

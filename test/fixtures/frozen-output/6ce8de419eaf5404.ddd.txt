@@ -1,7 +1,7 @@
 
 system RC {
   subdomain Roster {
-    context Roster with scaffoldPaged(of: TrainersHoldingInParty) {
+    context Roster with scaffoldHandlers, scaffoldPaged(of: TrainersHoldingInParty) {
       aggregate Pokemon with crudish {
         species: string
       }
@@ -14,7 +14,7 @@ system RC {
       repository Pokemons for Pokemon {}
     }
   }
-  api RApi with scaffoldPagedApi(of: TrainersHoldingInParty) from Roster
+  api RApi with scaffoldApi(of: Roster), scaffoldPagedApi(of: TrainersHoldingInParty)
   storage pg { type: postgres }
   resource st { for: Roster, kind: state, use: pg }
   deployable api {

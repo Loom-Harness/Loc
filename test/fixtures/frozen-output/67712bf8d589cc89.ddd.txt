@@ -10,7 +10,7 @@
 // the e2e block reads the stamp back over the wire.
 system WorkflowReactionIsolation {
   subdomain Stock {
-    context Stock {
+    context Stock with scaffoldHandlers {
       event BinCleared { bin: Bin id }
       event BinDrained { bin: Bin id }
       event BinShelved { bin: Bin id }
@@ -66,7 +66,7 @@ system WorkflowReactionIsolation {
       }
     }
   }
-  api StockApi from Stock
+  api StockApi with scaffoldApi(of: Stock)
   storage pg { type: postgres }
   resource stockState { for: Stock, kind: state, use: pg, index: [Item.bin] }
   deployable d {
