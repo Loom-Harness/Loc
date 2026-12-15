@@ -98,6 +98,17 @@ describe("a page's call on an api operation", () => {
     expect(await codes("NotesApi.createNote()")).toEqual(["loom.api-call-argument"]);
   });
 
+  it("refuses a write whose result the action drops", async () => {
+    const src = system('NotesApi.createNote(title: "x")').replace(
+      'action go() { match await NotesApi.createNote(title: "x") { } }',
+      'action go() { NotesApi.createNote(title: "x") }',
+    );
+    const found = validateLoomModel(await lowered(src)).map((d) => d.code);
+    expect(found).toContain("loom.api-call-unmatched");
+    // The same call as the subject of a `match await` is matched.
+    expect(await codes('NotesApi.createNote(title: "x")')).not.toContain("loom.api-call-unmatched");
+  });
+
   it("refuses an api the page's backend does not serve (the planted leak)", async () => {
     expect(await codes('TasksApi.createTask(name: "x")')).toEqual(["loom.api-call-unserved"]);
   });
@@ -109,5 +120,52 @@ describe("a page's call on an api operation", () => {
       ).filter((d) => d.code === "loom.target-frozen-unsupported");
       expect(found.map((d) => d.message).join("\n"), frontend).toContain("api operation");
     }
+  });
+});
+
+describe("an api operation named as an OperationForm operand", () => {
+  const form = (body: string) => `
+system S {
+  subdomain Sales {
+    context SalesCtx {
+      aggregate Order with crudish {
+        status: string
+        operation ship(carrier: string) { status := carrier }
+      }
+      repository Orders for Order { }
+    }
+  }
+  api SalesApi from Sales
+  storage db { type: postgres }
+  resource st { for: SalesCtx, kind: state, use: db }
+  deployable api { platform: node, contexts: [SalesCtx], dataSources: [st], serves: SalesApi, port: 3000 }
+  ui Web {
+    framework: react
+    page Board {
+      route: "/board/:id"
+      body: ${body}
+    }
+  }
+  deployable web { platform: web, design: shadcn, targets: api, ui: Web, port: 3001 }
+}`;
+  const problems = async (body: string) =>
+    validateLoomModel(await lowered(form(body)))
+      .filter((d) => d.severity === "error")
+      .map((d) => d.code);
+
+  it("takes the operation by name", async () => {
+    expect(await problems("Stack { OperationForm { SalesApi.shipOrder } }")).toEqual([]);
+  });
+
+  it("refuses the same name anywhere else", async () => {
+    expect(await problems("Stack { Text { SalesApi.shipOrder } }")).toContain(
+      "loom.api-call-argument",
+    );
+  });
+
+  it("refuses a name that is not a write on an aggregate", async () => {
+    expect(await problems("Stack { OperationForm { SalesApi.getOrderById } }")).toContain(
+      "loom.api-call-argument",
+    );
   });
 });

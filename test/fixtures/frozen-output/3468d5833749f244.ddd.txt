@@ -1,7 +1,7 @@
 
 system P {
   subdomain D {
-    context Orders {
+    context Orders with scaffoldHandlers {
       aggregate Order with crudish {
         code: string
         status: string
@@ -10,7 +10,7 @@ system P {
       repository Orders for Order { }
     }
   }
-  api SalesApi from D { }
+  api SalesApi with scaffoldApi(of: D) { }
   storage pg { type: postgres }
   resource st { for: Orders, kind: state, use: pg }
   deployable d { platform: elixir design: coreComponents contexts: [Orders] dataSources: [st] serves: SalesApi port: 3000 }

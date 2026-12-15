@@ -1,7 +1,7 @@
 
 system Intervals {
   subdomain Ops {
-    context Orders {
+    context Orders with scaffoldHandlers {
       aggregate Sweep {
         runId: string
         firedAt: datetime
@@ -20,7 +20,7 @@ system Intervals {
   }
   storage pg { type: postgres }
   resource opsState { for: Orders, kind: state, use: pg }
-  api A from Ops
+  api A with scaffoldApi(of: Ops)
   deployable d { platform: elixir design: coreComponents, contexts: [Orders], dataSources: [opsState], serves: A, port: 4000 }
   timerSource healthz { for: SweepTick, every: 30s }
 }

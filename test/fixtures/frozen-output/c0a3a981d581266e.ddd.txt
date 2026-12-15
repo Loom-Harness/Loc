@@ -1,8 +1,8 @@
 
       system Shop {
-        api ShopApi from Sales
+        api ShopApi with scaffoldApi(of: Sales)
         subdomain Sales {
-          context Cat {
+          context Cat with scaffoldHandlers {
             aggregate Order with crudish { ref: string  tags: string[]  counts: int[] }
             repository Orders for Order { }
           }

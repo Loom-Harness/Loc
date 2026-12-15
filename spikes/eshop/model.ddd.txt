@@ -1,0 +1,562 @@
+// eShop (dotnet/eshop) modelling spike — the IDIOMATIC redesign.
+// faithful.ddd is the line-by-line translation; this file is the same domain
+// written the way Loom wants it.  FINDINGS.md § "Idiomatic redesign" lists
+// every change and what it costs in fidelity.
+//
+// Three deployables: catalog; ordering (Ordering + Basket + the payment
+// simulator, one database, in-process events); webhooks.  Kafka carries only
+// what crosses a deployable.
+
+// A basket line / CreateOrderRequest item (the client's view of a product).
+valueobject OrderLine {
+  productId: Catalog.CatalogItem id
+  productName: string
+  unitPrice: money
+  discount: money = 0
+  units: int
+  pictureUrl: string?
+}
+
+// Order.AddOrderItem over a list: a repeated product is one line — units add
+// up, the higher discount wins, the first line's name, price and picture stay.
+function mergeLines(items: OrderLine[]): OrderLine[] =
+  items.map(i => i.productId).distinct().map(p => OrderLine {
+    productId: p,
+    productName: items.where(x => x.productId == p).first().productName,
+    unitPrice: items.where(x => x.productId == p).first().unitPrice,
+    discount: items.where(x => x.productId == p).max(x => x.discount) ?? 0,
+    units: items.where(x => x.productId == p).sum(x => x.units),
+    pictureUrl: items.where(x => x.productId == p).first().pictureUrl
+  })
+
+system EShop {
+  user {
+    id: string
+    name: string
+    role: string
+  }
+  auth {
+    enforcement: opt
+    provider: keycloak
+    oidc {
+      issuer: env("OIDC_ISSUER")
+      audience: env("OIDC_AUDIENCE")
+      clientId: env("OIDC_CLIENT_ID")
+    }
+    sessions: cookie
+  }
+
+  // ═════════════════════════════ Catalog ═════════════════════════════
+  subdomain Products {
+    context Catalog {
+      policy CatalogAdmin(): bool = currentUser.role == "admin"
+      aggregate CatalogBrand with crudish(requires: CatalogAdmin) {
+        brand: string check brandIsRequired: brand.trim().length > 0
+        derived display: string = brand
+      }
+      aggregate CatalogType with crudish(requires: CatalogAdmin) {
+        type: string check typeIsRequired: type.trim().length > 0
+        derived display: string = type
+      }
+
+      aggregate CatalogItem with auditable, versioned {
+        name: string check nameIsRequired: name.trim().length > 0
+        description: string?
+        price: money check priceNotNegative: price >= 0
+        picture: File?
+        catalogType: CatalogType id
+        catalogBrand: CatalogBrand id
+        availableStock: int check stockNotNegative: availableStock >= 0
+        restockThreshold: int
+        maxStockThreshold: int
+        onReorder: bool = false
+        derived display: string = name
+        invariant stockWithinMax: availableStock <= maxStockThreshold
+
+        create(name: string, description: string?, price: money,
+               catalogType: CatalogType id, catalogBrand: CatalogBrand id,
+               availableStock: int, restockThreshold: int, maxStockThreshold: int) {
+          requires currentUser.role == "admin"
+        }
+
+        // A changed price is announced; the event commits with the row.
+        operation update(name: string, description: string?, price: money,
+                         catalogType: CatalogType id, catalogBrand: CatalogBrand id,
+                         availableStock: int, restockThreshold: int, maxStockThreshold: int) {
+          requires currentUser.role == "admin"
+          if this.price != price {
+            emit ProductPriceChanged { productId: id, newPrice: price, oldPrice: this.price }
+          }
+          this.name := name
+          this.description := description
+          this.price := price
+          this.catalogType := catalogType
+          this.catalogBrand := catalogBrand
+          this.availableStock := availableStock
+          this.restockThreshold := restockThreshold
+          this.maxStockThreshold := maxStockThreshold
+        }
+
+        operation removeStock(quantityDesired: int): int {
+          requires currentUser.isSystem || currentUser.role == "admin"
+          precondition notSoldOut: availableStock > 0
+          precondition desiredPositive: quantityDesired > 0
+          let removed = quantityDesired.min(availableStock)
+          availableStock := availableStock - removed
+          return removed
+        }
+
+        operation addStock(quantity: int): int {
+          requires currentUser.role == "admin"
+          precondition quantityPositive: quantity > 0
+          let original = availableStock
+          availableStock := (availableStock + quantity).min(maxStockThreshold)
+          onReorder := false
+          return availableStock - original
+        }
+
+        destroy { requires currentUser.role == "admin" }
+      }
+
+      repository CatalogItems for CatalogItem { }
+      repository CatalogBrands for CatalogBrand { }
+      repository CatalogTypes for CatalogType { }
+
+      criterion ItemsByName(name: string) of CatalogItem = this.name.startsWith(name)
+      criterion ItemsByBrandAndType(type: CatalogType id, brand: CatalogBrand id) of CatalogItem =
+        this.catalogType == type && this.catalogBrand == brand
+      criterion ItemsByBrand(brand: CatalogBrand id) of CatalogItem = this.catalogBrand == brand
+      queryHandler GetItemsByName(name: string): CatalogItem paged {
+        let r = CatalogItems.all(ItemsByName(name))
+        return r
+      }
+      queryHandler GetItemsByBrandAndType(type: CatalogType id, brand: CatalogBrand id): CatalogItem paged {
+        let r = CatalogItems.all(ItemsByBrandAndType(type, brand))
+        return r
+      }
+      queryHandler GetItemsByBrand(brand: CatalogBrand id): CatalogItem paged {
+        let r = CatalogItems.all(ItemsByBrand(brand))
+        return r
+      }
+      queryHandler GetItemsBySemanticRelevance(text: string): CatalogItem[] extern;
+
+      projection ItemsPerBrand {
+        brand: CatalogBrand id  items: int
+        from CatalogItem as c
+        group by c.catalogBrand
+        select brand = c.catalogBrand, items = count()
+      }
+      projection ItemsPerType {
+        type: CatalogType id  items: int
+        from CatalogItem as c
+        group by c.catalogType
+        select type = c.catalogType, items = count()
+      }
+
+      published event ProductPriceChanged { productId: CatalogItem id, newPrice: money, oldPrice: money }
+      published valueobject ConfirmedOrderStockItem { productId: CatalogItem id, hasStock: bool }
+      published event OrderStockConfirmed { orderId: Ordering.Order id }
+      published event OrderStockRejected { orderId: Ordering.Order id, items: ConfirmedOrderStockItem[] }
+      channel CatalogEvents {
+        carries: [ProductPriceChanged, OrderStockConfirmed, OrderStockRejected]
+        delivery: broadcast
+        retention: log
+      }
+
+      // The stock check and the stock removal loop over the order's lines:
+      // still hand-written (no loop over a list, no `ids.contains(this.id)`).
+      command CheckOrderStock { orderId: Ordering.Order id, items: Ordering.OrderStockItem[] }
+      commandHandler CheckOrderStockHandler(cmd: CheckOrderStock) extern;
+      command RemoveOrderStock { items: Ordering.OrderStockItem[] }
+      commandHandler RemoveOrderStockHandler(cmd: RemoveOrderStock) extern;
+      workflow StockForOrders {
+        on(e: Ordering.OrderAwaitingValidation) { send CheckOrderStock { orderId: e.orderId, items: e.items } }
+        on(e: Ordering.OrderPaid) { send RemoveOrderStock { items: e.items } }
+      }
+    }
+  }
+
+  // ═════════════════════════════ Ordering ═════════════════════════════
+  subdomain Sales {
+    sensitivity { cred }
+
+    context Ordering {
+      published enum OrderStatus { Submitted, AwaitingValidation, StockConfirmed, Paid, Shipped, Cancelled }
+
+      valueobject Address {
+        street: string check streetRequired: street.trim().length > 0
+        city: string check cityRequired: city.trim().length > 0
+        state: string check stateRequired: state.trim().length > 0
+        country: string check countryRequired: country.trim().length > 0
+        zipCode: string check zipRequired: zipCode.trim().length > 0
+      }
+      published valueobject OrderStockItem { productId: Catalog.CatalogItem id, units: int }
+
+      aggregate Buyer {
+        identityGuid: string immutable check identityRequired: identityGuid.trim().length > 0
+        name: string check nameRequired: name.trim().length > 0
+        unique (identityGuid)
+        contains paymentMethods: PaymentMethod[]
+        entity PaymentMethod {
+          alias: string
+          paymentToken: string sensitive(cred) check tokenRequired: paymentToken.trim().length > 0
+        }
+        create(identityGuid: string, name: string) { requires currentUser.isSystem }
+
+        operation verifyOrAddPaymentMethod(alias: string, paymentToken: string, order: Order id) {
+          requires currentUser.isSystem
+          if paymentMethods.any(p => p.paymentToken == paymentToken) {
+            let existing = paymentMethods.where(p => p.paymentToken == paymentToken).first()
+            emit PaymentMethodVerified { buyer: id, paymentMethod: existing.id, order: order }
+          } else {
+            let pm = PaymentMethod { alias: alias, paymentToken: paymentToken }
+            paymentMethods += pm
+            emit PaymentMethodVerified { buyer: id, paymentMethod: pm.id, order: order }
+          }
+        }
+      }
+
+      aggregate Order with auditable, versioned {
+        orderDate: datetime immutable
+        address: Address immutable
+        buyerIdentity: string immutable
+        buyerName: string immutable
+        buyer: Buyer id? internal
+        paymentMethod: PaymentMethod id? internal
+        orderStatus: OrderStatus managed = Submitted
+        description: string? managed
+        contains orderItems: OrderItem[]
+
+        entity OrderItem {
+          productId: Catalog.CatalogItem id
+          productName: string
+          pictureUrl: string?
+          unitPrice: money
+          discount: money
+          units: int
+          invariant unitsPositive: units > 0
+          invariant discountWithinTotal: unitPrice * units >= discount
+          invariant discountNotNegative: discount >= 0
+        }
+        // An order must have lines, but `create` cannot take contained parts and the
+        // invariant would fire on the empty order Order.create builds: hasLines is a
+        // precondition of addLines instead (see FINDINGS.md, papercut P17).
+
+        derived total: money = orderItems.sum(o => o.units * o.unitPrice)
+        function stockItems(): OrderStockItem[] = orderItems.map(i => OrderStockItem { productId: i.productId, units: i.units })
+
+        // Built only by PlaceOrder: the buyer is the signed-in caller.
+        create(address: Address, orderDate: datetime, buyerIdentity: string, buyerName: string) {
+          requires currentUser.id == buyerIdentity
+        }
+
+        operation addLines(items: OrderLine[]) when orderStatus == Submitted && orderItems.count == 0 {
+          requires currentUser.id == buyerIdentity
+          precondition hasLines: items.count > 0
+          precondition linesValid: items.all(i => i.units > 0 && i.unitPrice * i.units >= i.discount)
+          orderItems := mergeLines(items).map(i => OrderItem { productId: i.productId, productName: i.productName,
+                                                               unitPrice: i.unitPrice, discount: i.discount,
+                                                               pictureUrl: i.pictureUrl, units: i.units })
+        }
+
+        operation setPaymentMethodVerified(buyer: Buyer id, paymentMethod: PaymentMethod id) {
+          requires currentUser.isSystem
+          this.buyer := buyer
+          this.paymentMethod := paymentMethod
+        }
+
+        // ── the status lifecycle: one `when` gate per transition ──
+        operation setAwaitingValidationStatus() when orderStatus == Submitted {
+          requires currentUser.isSystem
+          orderStatus := AwaitingValidation
+          emit OrderAwaitingValidation { orderId: id, buyerIdentity: buyerIdentity, items: stockItems() }
+        }
+        operation setStockConfirmedStatus() when orderStatus == AwaitingValidation {
+          requires currentUser.isSystem
+          orderStatus := StockConfirmed
+          description := "All the items were confirmed with available stock."
+          emit OrderStockConfirmedForPayment { orderId: id, buyerIdentity: buyerIdentity }
+        }
+        operation setCancelledStatusWhenStockIsRejected(rejected: Catalog.CatalogItem id[]) when orderStatus == AwaitingValidation {
+          requires currentUser.isSystem
+          orderStatus := Cancelled
+          let names = orderItems.where(i => rejected.contains(i.productId)).map(i => i.productName).join(", ")
+          description := `The product items don't have stock: ({names}).`
+        }
+        operation setPaidStatus() when orderStatus == StockConfirmed {
+          requires currentUser.isSystem
+          orderStatus := Paid
+          description := "The payment was performed at a simulated \"American Bank checking bank account ending on XX35071\""
+          emit OrderPaid { orderId: id, buyerIdentity: buyerIdentity, items: stockItems() }
+        }
+        operation setShippedStatus() when orderStatus == Paid {
+          requires currentUser.role == "admin"
+          orderStatus := Shipped
+          description := "The order was shipped."
+          emit OrderShipped { orderId: id, buyerIdentity: buyerIdentity }
+        }
+        operation setCancelledStatus() when orderStatus != Paid && orderStatus != Shipped && orderStatus != Cancelled {
+          requires currentUser.isSystem || currentUser.id == buyerIdentity || currentUser.role == "admin"
+          orderStatus := Cancelled
+          description := "The order was cancelled."
+          emit OrderCancelled { orderId: id, buyerIdentity: buyerIdentity }
+        }
+      }
+
+      // x-requestid dedupe for order creation (IRequestManager).
+      aggregate ClientRequest {
+        requestId: string
+        name: string
+        time: datetime
+        unique (requestId)
+        create(requestId: string, name: string, time: datetime)
+      }
+
+      repository Orders for Order { }
+      repository Buyers for Buyer { }
+      repository ClientRequests for ClientRequest { }
+
+      policy { read Order requires currentUser.id != "" }
+
+      criterion OrdersOfBuyer(identity: string) of Order = this.buyerIdentity == identity
+      retrieval MyOrders(identity: string) of Order {
+        where: OrdersOfBuyer(identity)
+        sort: [orderDate desc]
+      }
+      queryHandler GetMyOrders(): Order paged {
+        let r = Orders.all(MyOrders(currentUser.id))
+        return r
+      }
+
+      criterion GracePeriodElapsed(cutoff: datetime) of Order = this.orderDate <= cutoff && this.orderStatus == Submitted
+      retrieval DueForValidation(cutoff: datetime) of Order { where: GracePeriodElapsed(cutoff) }
+
+      event OrderStarted { order: Order id, userId: string, userName: string, paymentToken: string }
+      event PaymentMethodVerified { buyer: Buyer id, paymentMethod: PaymentMethod id, order: Order id }
+      event GracePeriodTick { at: datetime }
+
+      published event OrderStartedIntegration { userId: string }
+      published event OrderAwaitingValidation { orderId: Order id, buyerIdentity: string, items: OrderStockItem[] }
+      published event OrderStockConfirmedForPayment { orderId: Order id, buyerIdentity: string }
+      published event OrderPaid { orderId: Order id, buyerIdentity: string, items: OrderStockItem[] }
+      published event OrderShipped { orderId: Order id, buyerIdentity: string }
+      published event OrderCancelled { orderId: Order id, buyerIdentity: string }
+      channel OrderingEvents {
+        carries: [OrderAwaitingValidation, OrderPaid, OrderShipped, OrderCancelled]
+        delivery: broadcast
+        retention: log
+      }
+
+      command PlaceOrderRequest {
+        requestId: string
+        address: Address
+        paymentToken: string
+        items: OrderLine[]
+      }
+
+      // Checkout: dedupe on x-requestid, create the order for the caller,
+      // announce it (the basket listens), verify the buyer in a reaction.
+      workflow Checkout {
+        create(cmd: PlaceOrderRequest) {
+          precondition hasItems: cmd.items.count > 0
+          precondition tokenLength: cmd.paymentToken.trim().length > 0 && cmd.paymentToken.length <= 200
+          if let seen = ClientRequests.findBy(requestId: cmd.requestId) {
+          } else {
+            let req = ClientRequest.create(requestId: cmd.requestId, name: "PlaceOrder", time: now())
+            let order = Order.create(address: cmd.address, orderDate: now(),
+                                     buyerIdentity: currentUser.id, buyerName: currentUser.name)
+            order.addLines(cmd.items)
+            emit OrderStartedIntegration { userId: currentUser.id }
+            emit OrderStarted { order: order.id, userId: currentUser.id, userName: currentUser.name, paymentToken: cmd.paymentToken }
+          }
+        }
+        // The buyer is found or created, and its payment method verified.
+        on(e: OrderStarted) {
+          if let b = Buyers.findBy(identityGuid: e.userId) {
+            b.verifyOrAddPaymentMethod(`Payment Method on {now().format("yyyy-MM-dd HH:mm:ss")}`, e.paymentToken, e.order)
+          } else {
+            let nb = Buyer.create(identityGuid: e.userId, name: e.userName)
+            nb.verifyOrAddPaymentMethod(`Payment Method on {now().format("yyyy-MM-dd HH:mm:ss")}`, e.paymentToken, e.order)
+          }
+        }
+        on(e: PaymentMethodVerified) {
+          let o = Orders.get(e.order)
+          o.setPaymentMethodVerified(e.buyer, e.paymentMethod)
+        }
+      }
+
+      // The order's progress: every reaction is one gated transition.
+      workflow OrderProcess {
+        on(t: GracePeriodTick) {
+          let due = Orders.all(DueForValidation(t.at - minutes(1)), page: { offset: 0, limit: 500 })
+          for o in due { o.setAwaitingValidationStatus() }
+        }
+        on(e: Catalog.OrderStockConfirmed) {
+          let o = Orders.get(e.orderId)
+          o.setStockConfirmedStatus()
+        }
+        on(e: Catalog.OrderStockRejected) {
+          let o = Orders.get(e.orderId)
+          o.setCancelledStatusWhenStockIsRejected(e.items.where(c => !c.hasStock).map(c => c.productId))
+        }
+        on(e: Payment.OrderPaymentSucceeded) {
+          let o = Orders.get(e.orderId)
+          o.setPaidStatus()
+        }
+        on(e: Payment.OrderPaymentFailed) {
+          let o = Orders.get(e.orderId)
+          o.setCancelledStatus()
+        }
+      }
+
+      response OrderDraft { orderItems: OrderLine[], total: money }
+      queryHandler CreateOrderDraft(items: OrderLine[]): OrderDraft {
+        let merged = mergeLines(items)
+        return OrderDraft { orderItems: merged, total: merged.sum(i => i.units * i.unitPrice) }
+      }
+    }
+
+    // The payment simulator: a context of the ordering deployable.
+    context Payment {
+      published event OrderPaymentSucceeded { orderId: Ordering.Order id }
+      published event OrderPaymentFailed { orderId: Ordering.Order id }
+      command ProcessPayment { orderId: Ordering.Order id }
+      commandHandler ProcessPaymentHandler(cmd: ProcessPayment) extern;
+      workflow Charge {
+        on(e: Ordering.OrderStockConfirmedForPayment) { send ProcessPayment { orderId: e.orderId } }
+      }
+    }
+
+    // The basket: one row per signed-in user, cleared when an order starts.
+    context Basket {
+      aggregate CustomerBasket with versioned {
+        buyerId: string immutable
+        unique (buyerId)
+        contains items: BasketItem[]
+        entity BasketItem {
+          productId: Catalog.CatalogItem id
+          productName: string
+          unitPrice: money
+          quantity: int
+          pictureUrl: string?
+          invariant quantityPositive: quantity >= 1
+        }
+        create(buyerId: string) { requires currentUser.id == buyerId }
+        operation setItems(items: OrderLine[]) {
+          requires currentUser.id == buyerId
+          this.items := items.map(l => BasketItem { productId: l.productId, productName: l.productName,
+                                                    unitPrice: l.unitPrice, quantity: l.units, pictureUrl: l.pictureUrl })
+        }
+        destroy { requires currentUser.isSystem || currentUser.id == buyerId }
+      }
+      repository Baskets for CustomerBasket { }
+
+      queryHandler GetBasket(): CustomerBasket {
+        let b = Baskets.getBy(buyerId: currentUser.id)
+        return b
+      }
+      commandHandler UpdateBasket(items: OrderLine[]) {
+        if let b = Baskets.findBy(buyerId: currentUser.id) {
+          b.setItems(items)
+        } else {
+          let nb = CustomerBasket.create(buyerId: currentUser.id)
+          nb.setItems(items)
+        }
+      }
+      workflow ClearBasket {
+        on(e: Ordering.OrderStartedIntegration) {
+          if let b = Baskets.findBy(buyerId: e.userId) { Baskets.remove(b) }
+        }
+      }
+    }
+  }
+
+  // ═════════════════════════════ Webhooks ═════════════════════════════
+  subdomain Integrations {
+    sensitivity { cred }
+    context Webhooks {
+      enum WebhookType { CatalogItemPriceChange, OrderShipped, OrderPaid }
+      aggregate WebhookSubscription {
+        type: WebhookType
+        date: datetime
+        destUrl: string check urlRequired: destUrl.trim().length > 0
+        token: string? sensitive(cred) secret
+        userId: string immutable
+        create(type: WebhookType, destUrl: string, token: string?, date: datetime, userId: string) {
+          requires currentUser.isSystem || currentUser.id == userId
+        }
+        destroy { requires currentUser.id == userId }
+      }
+      repository WebhookSubscriptions for WebhookSubscription { }
+      criterion SubscriptionsOfType(t: WebhookType) of WebhookSubscription = this.type == t
+      criterion SubscriptionsOfUser(u: string) of WebhookSubscription = this.userId == u
+      queryHandler ListSubscriptions(): WebhookSubscription paged {
+        let r = WebhookSubscriptions.all(SubscriptionsOfUser(currentUser.id))
+        return r
+      }
+      command Subscribe { url: string, token: string?, event: WebhookType, grantUrl: string }
+      commandHandler SubscribeHandler(cmd: Subscribe): WebhookSubscription id extern;
+
+      command DeliverWebhook { destUrl: string, token: string?, type: WebhookType, payload: string }
+      commandHandler DeliverWebhookHandler(cmd: DeliverWebhook) extern;
+      workflow Notify {
+        on(e: Ordering.OrderPaid) {
+          let subs = WebhookSubscriptions.all(SubscriptionsOfType(OrderPaid), page: { offset: 0, limit: 1000 })
+          for s in subs { send DeliverWebhook { destUrl: s.destUrl, token: s.token, type: OrderPaid, payload: `{e.orderId}` } }
+        }
+        on(e: Ordering.OrderShipped) {
+          let subs = WebhookSubscriptions.all(SubscriptionsOfType(OrderShipped), page: { offset: 0, limit: 1000 })
+          for s in subs { send DeliverWebhook { destUrl: s.destUrl, token: s.token, type: OrderShipped, payload: `{e.orderId}` } }
+        }
+        on(e: Catalog.ProductPriceChanged) {
+          let subs = WebhookSubscriptions.all(SubscriptionsOfType(CatalogItemPriceChange), page: { offset: 0, limit: 1000 })
+          for s in subs { send DeliverWebhook { destUrl: s.destUrl, token: s.token, type: CatalogItemPriceChange, payload: `{e.productId}` } }
+        }
+      }
+    }
+  }
+
+  // ═════════════════════════════ Infrastructure ═════════════════════════════
+  api CatalogApi from Products {
+    route GET "/items/by/name" -> Catalog.GetItemsByName
+    route GET "/items/type/{type}/brand/{brand}" -> Catalog.GetItemsByBrandAndType
+    route GET "/items/type/all/brand/{brand}" -> Catalog.GetItemsByBrand
+    route GET "/items/withsemanticrelevance" -> Catalog.GetItemsBySemanticRelevance
+  }
+  api OrderingApi from Sales {
+    route POST "/orders/checkout" send Ordering.PlaceOrderRequest { requestId: header "x-requestid" }
+    route GET "/orders/mine" -> Ordering.GetMyOrders
+    route POST "/orders/draft" -> Ordering.CreateOrderDraft
+    route GET "/basket" -> Basket.GetBasket
+    route PUT "/basket" -> Basket.UpdateBasket
+  }
+  api WebhooksApi from Integrations {
+    route GET "/webhooks" -> Webhooks.ListSubscriptions
+    route POST "/webhooks" send Webhooks.Subscribe
+  }
+
+  storage catalogDb { type: postgres }
+  storage orderingDb { type: postgres }
+  storage webhooksDb { type: postgres }
+  storage pics { type: localDisk }
+  storage bus { type: kafka }
+
+  resource catalogState { for: Catalog, kind: state, use: catalogDb, index: [CatalogItem.name] }
+  resource catalogPics { for: Catalog, kind: objectStore, use: pics }
+  resource orderingState { for: Ordering, kind: state, use: orderingDb, index: [Order.orderDate, Order.orderStatus, Order.buyerIdentity] }
+  resource basketState { for: Basket, kind: state, use: orderingDb }
+  resource webhooksState { for: Webhooks, kind: state, use: webhooksDb, index: [WebhookSubscription.type, WebhookSubscription.userId] }
+
+  channelSource orderingBus { for: OrderingEvents, use: bus }
+  channelSource catalogBus { for: CatalogEvents, use: bus }
+  timerSource gracePeriod { for: GracePeriodTick, cron: "* * * * *" }
+
+  deployable catalog  { platform: node contexts: [Catalog] dataSources: [catalogState, catalogPics] channels: [catalogBus, orderingBus] serves: CatalogApi auth: required port: 5101 }
+  deployable ordering { platform: node contexts: [Ordering, Payment, Basket] dataSources: [orderingState, basketState] channels: [orderingBus, catalogBus] serves: OrderingApi auth: required port: 5102 }
+  deployable webhooks { platform: node contexts: [Webhooks] dataSources: [webhooksState] channels: [orderingBus, catalogBus] serves: WebhooksApi auth: required port: 5105 }
+
+  ui CatalogAdmin with scaffold(subdomains: [Products]) {
+    api Catalog: CatalogApi
+  }
+  deployable webapp { platform: web design: shadcn targets: catalog ui: CatalogAdmin { Catalog: catalog } port: 5100 }
+}

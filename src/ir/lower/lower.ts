@@ -861,7 +861,7 @@ function lowerSystem(sys: System, extraMembers: ReadonlyArray<SystemMember> = []
       const entries = (a.statuses ?? []).map((s) => [s.error, s.code] as const);
       return {
         name: a.name,
-        sourceModule: a.source?.$refText ?? "",
+        sourceModule: a.source?.$refText ?? scaffoldApiSubdomain(a),
         urlStyle: a.urlStyle === "resource" ? "resource" : "literal",
         errorStatuses: Object.fromEntries(entries.filter(([n]) => !sent.has(n))),
         routeStatuses: Object.fromEntries(entries.filter(([n]) => sent.has(n))),
@@ -1335,12 +1335,14 @@ function preLowerBoundApiOperations(
           boundApis.set(target.name, target);
         }
       }
-      // An api a ui page names as a call receiver (`SalesApi.shipOrder(…)`).
+      // An api a ui page names as a call receiver (`SalesApi.shipOrder(…)`),
+      // in an expression or at the head of a statement.
       if (isUi(m)) {
-        for (const n of AstUtils.streamAllContents(m)) {
-          if (n.$type !== "NameRef") continue;
-          const api = apiDecls.get((n as { name?: string }).name ?? "");
-          if (api && !boundApis.has(api.name)) boundApis.set(api.name, api);
+        const text = m.$cstNode?.text ?? "";
+        for (const api of apiDecls.values()) {
+          if (!boundApis.has(api.name) && new RegExp(`\\b${api.name}\\s*\\.`).test(text)) {
+            boundApis.set(api.name, api);
+          }
         }
       }
       if ("members" in m && Array.isArray((m as { members?: unknown }).members)) {
@@ -1935,4 +1937,13 @@ function dedupePermissionsForUi(all: readonly PermissionDeclIR[]): PermissionDec
     if (distinct.size === 1) out.push(bucket[0]!);
   }
   return out;
+}
+
+/** The subdomain `with scaffoldApi(of: S)` covers whole — `S`, the scope an
+ *  api's per-subdomain facts read (`apiSubdomains`); empty when the api has no
+ *  such call. */
+function scaffoldApiSubdomain(a: Api): string {
+  const call = a.withClause?.calls?.find((c) => c.name === "scaffoldApi");
+  const of = call?.args?.find((arg) => arg.name === "of")?.value;
+  return of?.$type === "MacroArgRef" ? of.ref : "";
 }

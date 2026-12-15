@@ -12,6 +12,9 @@ late-caught fallout, half-landed features).
   language feature across all ten targets. Covers: state audit → review →
   paper-simulation sign-off → implement → tests. The skills below are
   deliberately scoped to the work it *doesn't* cover.
+- **`loom-model-author`** (`.claude/skills/loom-model-author/`) — writing or porting a
+  `.ddd` model (not the compiler): the parse-and-classify loop, a "coming from X" idiom
+  table, the known open gaps, and the findings template. Built from the four porting spikes.
 - **`session-finalizer`** (`.claude/skills/session-finalizer/`) — the META skill:
   the end-of-session retrospective that feeds *this* backlog. It harvests session
   gotchas into `experience_gathered.md`, proposes trigger/reference patches to the

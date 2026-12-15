@@ -109,7 +109,7 @@ export function systemBriefs(
     const contexts = sys.subdomains
       .flatMap((m) => m.contexts)
       .filter((c) => want.has(c.name))
-      .map((c) => contextForEmission(c, d));
+      .map((c) => contextForEmission(c, d, sys.apis));
     const briefs = deployableBriefs(
       systemForEmission(sys, d),
       d,

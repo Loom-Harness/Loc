@@ -282,9 +282,15 @@ export function checkOpFormRouteId(page: PageIR, diags: LoomDiagnostic[]): void 
       };
       const of = named("of");
       const op = named("op");
-      if (of === undefined || op === undefined) return;
-      const aggName = of.kind === "ref" ? of.name : undefined;
-      const opName = op.kind === "ref" ? op.name : undefined;
+      // `OperationForm { <Api>.<operation> }` names the operation the same way.
+      const operand = e.args.find((_, i) => !names[i]);
+      const apiOp =
+        operand?.kind === "call" && operand.callKind === "page-api-op" && operand.pageApiOp.bare
+          ? operand.pageApiOp
+          : undefined;
+      if (!apiOp && (of === undefined || op === undefined)) return;
+      const aggName = apiOp ? apiOp.aggregate : of?.kind === "ref" ? of.name : undefined;
+      const opName = apiOp ? apiOp.verb : op?.kind === "ref" ? op.name : undefined;
       if (aggName === undefined || opName === undefined) return;
       const key = `${aggName}.${opName}`;
       if (flagged.has(key)) return;

@@ -18,6 +18,7 @@
 
 import { AstUtils } from "langium";
 import { diagMessage } from "../../../diagnostics/messages.js";
+import { isEventSourcedAst } from "../../../language/event-stream-ast.js";
 import type {
   Aggregate,
   BoundedContext,
@@ -36,6 +37,7 @@ import type {
 } from "../../../language/generated/ast.js";
 import {
   isAggregate,
+  isApply,
   isCommandHandler,
   isCreate,
   isDestroy,
@@ -285,6 +287,9 @@ export function scaffoldNameConflicts(ctx: BoundedContext): ScaffoldNameConflict
     const target = `the history read of ${agg.name}`;
     claim(historyHandlerName(agg.name), target);
     claim(queryRecordName(historyHandlerName(agg.name)), target);
+  }
+  for (const { agg } of eventStreamReadTargets(ctx)) {
+    claim(eventStreamHandlerName(agg.name), `the event-stream read of ${agg.name}`);
   }
   for (const { projection } of projectionReadTargets(ctx)) {
     const target = `the reads of projection ${projection.name}`;
@@ -599,6 +604,28 @@ export function historyHandlerName(aggName: string): string {
 /** `/<coll>/{id}/history` — the history read's route path. */
 export function historyRoutePath(aggName: string): string {
   return `${collectionPath(aggName)}/{${ID_PARAM}}/history`;
+}
+
+/** Every served event-sourced aggregate whose stream the scaffold reads: one
+ *  that folds at least one event, so its built-in `<Agg>Event` union exists.
+ *  The scaffold reads the stream with `Accounts.events(id)` and routes it at
+ *  `GET /accounts/{id}/events`. */
+export function eventStreamReadTargets(
+  ctx: BoundedContext,
+): readonly { readonly agg: Aggregate; readonly repo: Repository }[] {
+  return partitionAggregates(ctx).served.filter(
+    ({ agg }) => isEventSourcedAst(agg) && (agg.members ?? []).some(isApply),
+  );
+}
+
+/** `<Agg>Events` — the event-stream read's handler name. */
+export function eventStreamHandlerName(aggName: string): string {
+  return `${upperFirst(aggName)}Events`;
+}
+
+/** `/<coll>/{id}/events` — the event-stream read's route path. */
+export function eventStreamRoutePath(aggName: string): string {
+  return `${collectionPath(aggName)}/{${ID_PARAM}}/events`;
 }
 
 /** Every folded projection of the context (a `keyed by` key and an `on`

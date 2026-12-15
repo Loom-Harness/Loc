@@ -1,7 +1,7 @@
 
 system L {
   subdomain Core {
-    context Accounts with scaffoldPaged(of: AccountsByOwner) {
+    context Accounts with scaffoldHandlers, scaffoldPaged(of: AccountsByOwner) {
       event Opened { account: Account id, owner: string }
       event Deposited { account: Account id, amount: int }
       aggregate Account persistedAs: eventLog {
@@ -23,7 +23,7 @@ system L {
       }
     }
   }
-  api A with scaffoldPagedApi(of: AccountsByOwner) from Core
+  api A with scaffoldApi(of: Core), scaffoldPagedApi(of: AccountsByOwner)
   storage pg { type: postgres }
   resource evtLog { for: Accounts, kind: eventLog, use: pg }
   deployable api {

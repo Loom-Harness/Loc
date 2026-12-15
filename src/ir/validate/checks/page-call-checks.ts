@@ -13,6 +13,7 @@ import { descriptorFor } from "../../../platform/metadata.js";
 import { callParameters, pageCallsOf } from "../../plan/page-calls.js";
 import type { SystemIR } from "../../types/loom-ir.js";
 import { apisServedBy } from "../../util/routed-handler.js";
+import { walkStmtsDeep } from "../../util/walk.js";
 import type { LoomDiagnostic } from "./diagnostic.js";
 
 export function validatePageCalls(sys: SystemIR, diags: LoomDiagnostic[]): void {
@@ -41,6 +42,21 @@ export function validatePageCalls(sys: SystemIR, diags: LoomDiagnostic[]): void 
       }
       const op = c.resolved.pageApiOp;
       if (!op) continue;
+      if (op.bare) {
+        if (!c.formOperand || op.kind !== "operation") {
+          once({
+            severity: "error",
+            code: "loom.api-call-argument",
+            message: diagMessage("loom.api-call-argument#bare", {
+              site: c.site,
+              api: c.api,
+              operation: c.operation,
+            }),
+            source: `${ui.name}/${c.site}`,
+          });
+        }
+        continue;
+      }
       const spec = callParameters(op, sys);
       const params = spec.map((p) => p.name);
       const list = params.length > 0 ? params.join(", ") : "(none)";
@@ -88,6 +104,32 @@ export function validatePageCalls(sys: SystemIR, diags: LoomDiagnostic[]): void 
           }),
           source: `${ui.name}/${c.site}`,
         });
+      }
+    }
+    // A write is matched: its result is read by `match await`, never dropped.
+    for (const host of [
+      ...ui.pages.map((p) => ({ site: `page ${p.name}`, actions: p.actions })),
+      ...ui.components.map((c) => ({ site: `component ${c.name}`, actions: c.actions })),
+    ]) {
+      for (const action of host.actions) {
+        for (const st of action.body) {
+          walkStmtsDeep(st, (n) => {
+            if (n.kind !== "expression" || n.expr.kind !== "call") return;
+            if (n.expr.callKind !== "page-api-op") return;
+            const op = n.expr.pageApiOp;
+            if (op.kind === "getById" || op.kind === "find" || op.kind === "gateProbe") return;
+            once({
+              severity: "error",
+              code: "loom.api-call-unmatched",
+              message: diagMessage("loom.api-call-unmatched", {
+                site: `${host.site} action '${action.name}'`,
+                api: op.apiName,
+                operation: op.operationId,
+              }),
+              source: `${ui.name}/${host.site}`,
+            });
+          });
+        }
       }
     }
     // Reach: the apis the ui's backend serves.

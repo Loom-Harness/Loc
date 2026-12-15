@@ -226,7 +226,7 @@ const ES_DURABLE = (platform: string) => `system ES {
         apply(e: Opened) { owner := e.owner }
       }
       repository Accounts for Account
-      channel AccountEvents {
+      channel AccountLifecycle {
         carries: Opened
         delivery: queue
         retention: work

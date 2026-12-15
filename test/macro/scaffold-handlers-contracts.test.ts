@@ -199,8 +199,9 @@ describe("apiReadFields — AST twin of forApiRead(wireShape) (PR2 byte-identity
 });
 
 describe("scaffoldHandlers handlers CONSUME the contract records (byte-identical generation)", () => {
-  // The scaffolded form (auto-spliced records + record-param handlers) and the
-  // equivalent HAND-WRITTEN record-param handlers (same records, written out)
+  // The scaffolded form (auto-spliced records + record-param handlers, mounted
+  // by hand-written routes) and the equivalent HAND-WRITTEN record-param
+  // handlers (same records, written out)
   // generate byte-identical .NET — proving the macro adds no behaviour the
   // explicit record-param form can't express (the new byte-identity anchor).
   const MACRO = `
@@ -214,7 +215,11 @@ describe("scaffoldHandlers handlers CONSUME the contract records (byte-identical
           repository Orders for Order { }
         }
       }
-      api SalesApi with scaffoldApi(of: Sales)
+      api SalesApi from Sales {
+        route GET  "/orders/{id}"        send Ordering.GetOrderByIdQuery
+        route POST "/orders/{id}/cancel" send Ordering.CancelOrderCommand
+        route GET  "/orders"             -> Ordering.ListOrders
+      }
       storage pg { type: postgres }
       resource st { for: Ordering, kind: state, use: pg }
       deployable api { platform: dotnet, contexts: [Ordering], dataSources: [st], serves: SalesApi, port: 5001 }

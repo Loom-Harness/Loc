@@ -835,9 +835,24 @@ The call resolves against the operations the api routes, so it carries the opera
 parameters and response type. A path or query parameter is an argument of its own name; a body
 parameter is its request record's fields, one argument each.
 
+An `OperationForm` takes a write on an aggregate by name, with no argument list; the form supplies the
+arguments and targets the record the page's route `:id` names:
+
+```ddd
+page OrderDetail {
+  route: "/orders/:id"
+  body: Stack { OperationForm { SalesApi.shipOrder } }
+}
+```
+
+It renders the same form as `OperationForm { of: Order, op: ship }`. Naming an operation without
+calling it anywhere else, or naming a read, is `loom.api-call-argument`.
+
 - `loom.api-call-unknown-operation`: the api routes no operation of that name.
 - `loom.api-call-argument`: an argument is positional, names no parameter, or a required parameter is
   missing.
+- `loom.api-call-unmatched`: an action calls a write and drops its result; a write is called as the
+  subject of `match await`.
 - `loom.api-use-not-a-call`: a `use` handle names something other than a call on an api operation.
 - `loom.api-call-unserved`: the api is not served by the backend the page's frontend is generated
   against, so the call has no route to reach.

@@ -41,7 +41,7 @@
 // must not change at all.
 system JavaReservedWords {
   subdomain Sales {
-    context Orders {
+    context Orders with scaffoldHandlers {
       // An enum whose VALUE is a Java keyword: the constant is mangled, the
       // JSON wire and the stored column are not.
       enum Mode { native, plain }
@@ -84,7 +84,7 @@ system JavaReservedWords {
     }
   }
 
-  api SalesApi from Sales {
+  api SalesApi with scaffoldApi(of: Sales) {
     route GET "/tickets/by_label/{final}/{label}" -> Orders.ListTicketsByLabel
   }
   storage pg { type: postgres }

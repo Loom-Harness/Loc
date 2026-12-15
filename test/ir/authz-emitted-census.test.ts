@@ -41,6 +41,8 @@ import type { LoomModel } from "../../src/ir/types/loom-ir.js";
 import { aggregateSegment } from "../../src/ir/util/api-surface.js";
 import { isTpcBase, tpcConcretesOf } from "../../src/ir/util/inheritance.js";
 import { validateLoomModel } from "../../src/ir/validate/validate.js";
+import { backendPlatformNames } from "../../src/platform/metadata.js";
+import { contextForEmission, systemForEmission } from "../../src/system/deployable-view.js";
 import { generateSystemFiles } from "../_helpers/generate.js";
 import { buildLoomModel } from "../_helpers/ir.js";
 import { parseString } from "../_helpers/parse.js";
@@ -307,11 +309,30 @@ function cell(c: Case, v: Variant): Promise<Cell> {
     const files = await generateSystemFiles(source);
     // The gates are this variant's own: a live host serves the scaffolded
     // handler surface, a frozen one the derived routes.
-    const gates = gateFacts(await buildLoomModel(source));
+    const gates = gateFacts(emittedModel(await buildLoomModel(source)));
     return { files: v.backend === "python" ? splitPyRepositories(files) : files, gates };
   })();
   CELLS.set(key, made);
   return made;
+}
+
+/** The model as its backend deployable emits it (`src/system/deployable-view.ts`). */
+function emittedModel<M extends LoomModel>(model: M): M {
+  return {
+    ...model,
+    systems: model.systems.map((sys) => {
+      const d = sys.deployables.find((x) => backendPlatformNames().includes(x.platform));
+      if (!d) return sys;
+      const viewed = systemForEmission(sys, d);
+      return {
+        ...viewed,
+        subdomains: viewed.subdomains.map((sd) => ({
+          ...sd,
+          contexts: sd.contexts.map((c) => contextForEmission(c, d, viewed.apis)),
+        })),
+      };
+    }),
+  };
 }
 
 const declared = (c: Case, v: Variant): boolean => c.backends.includes(v.backend);

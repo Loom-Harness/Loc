@@ -4,7 +4,7 @@ system R {
   auth { provider: keycloak  enforcement: opt  oidc { issuer: env("OIDC_ISSUER") clientId: env("OIDC_CLIENT_ID") audience: env("OIDC_AUDIENCE") } }
   subdomain S {
     permissions { readClinical }
-    context C {
+    context C with scaffoldHandlers {
       aggregate Patient with crudish {
         fullName: string
         insuranceNo: string mask unless currentUser.permissions.contains(permissions.readClinical)
@@ -13,7 +13,7 @@ system R {
       repository Patients for Patient
     }
   }
-  api A from S
+  api A with scaffoldApi(of: S)
   storage db { type: postgres }
   resource st { for: C, kind: state, use: db }
   ui W with scaffold(subdomains: [S]) { api S: A }

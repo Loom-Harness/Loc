@@ -775,6 +775,22 @@ system S {
   deployable web { platform: web, design: shadcn, targets: api, ui: Web, port: 3001 }
 }
 `,
+  "loom.api-call-unmatched": `
+system S {
+  subdomain Notes { context NotesCtx {
+    aggregate Note with crudish { title: string }
+    repository Notes for Note { }
+  } }
+  api NotesApi from Notes
+  storage db { type: postgres }
+  resource notesState { for: NotesCtx, kind: state, use: db }
+  deployable api { platform: node, contexts: [NotesCtx], dataSources: [notesState], serves: NotesApi, port: 3000 }
+  ui Web { page Board { route: "/board"
+    action go() { NotesApi.createNote(title: "x") }
+    body: Stack { Button { "Go", onClick: go } } } }
+  deployable web { platform: web, design: shadcn, targets: api, ui: Web, port: 3001 }
+}
+`,
   "loom.api-call-unserved": `
 system S {
   subdomain Notes { context NotesCtx {

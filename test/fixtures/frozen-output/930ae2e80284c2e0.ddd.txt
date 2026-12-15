@@ -1,7 +1,7 @@
 
 system EmbOpt {
   subdomain Core {
-    context Shop {
+    context Shop with scaffoldHandlers {
       aggregate Order shape: embedded, with crudish {
         customer: string
         contains lines: LineItem[]
@@ -13,7 +13,7 @@ system EmbOpt {
       repository Orders for Order { }
     }
   }
-  api ShopApi from Core
+  api ShopApi with scaffoldApi(of: Core)
   storage pg { type: postgres }
   resource orderState { for: Shop, kind: state, use: pg }
   deployable d { platform: elixir design: coreComponents, contexts: [Shop], dataSources: [orderState], serves: ShopApi, port: 4000 }

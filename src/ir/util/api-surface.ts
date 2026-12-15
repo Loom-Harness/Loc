@@ -34,7 +34,7 @@ import { PLAIN_FIND_FLAGS } from "../types/loom-ir.js";
 //
 // SCOPE (honest partial).  Only the AGGREGATE surface is lifted: create,
 // getById, destroy, domain operations + their gate probes, and repository
-// finds.  Workflow, explicit-handler, projection and history routes are NOT
+// finds.  Workflow, explicit-handler, projection, history and event-stream routes are NOT
 // — see `apiSurfaceCoverage` below, which names them so a consumer
 // can tell "no such operation" from "not yet derived" instead of silently
 // treating the set as complete.
@@ -186,6 +186,10 @@ export const apiSurfaceCoverage = {
     // never lifted; named here so the omission is a documented decision rather
     // than a hole discovered by diffing routers against this list.
     "history",
+    // GET /<aggs>/{id}/events — an event-sourced aggregate's stream read.  The
+    // scaffold macros print its `<Agg>Events` handler and route, so it is an
+    // explicit-handler route on the wire; named here as the macros' own class.
+    "eventStream",
   ] as const,
 } as const;
 

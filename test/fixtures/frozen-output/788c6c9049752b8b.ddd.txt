@@ -1,7 +1,7 @@
 
 system Shop {
   subdomain Catalog {
-    context Catalog {
+    context Catalog with scaffoldHandlers {
       aggregate Product {
         name: string
         price: decimal
@@ -10,7 +10,7 @@ system Shop {
       repository Products for Product { }
     }
   }
-  api CatalogApi from Catalog
+  api CatalogApi with scaffoldApi(of: Catalog)
   ui Storefront {
     framework: angular
     page Products {

@@ -12,7 +12,10 @@
       "api.withdrawSameTwice.run (no such aggregate)",
       "api.withdrawTwice.run (no such aggregate)",
       "api.withdrawViaSecond.run (no such aggregate)"
-    ]
+    ],
+    "uncalled": {
+      "route:GET /api/accounts/{id}/events": "eventStream"
+    }
   },
   "behavioural": {
     "xfail": {

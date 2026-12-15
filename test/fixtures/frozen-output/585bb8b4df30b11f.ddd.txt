@@ -32,7 +32,7 @@
 // because reaching it from here would mean re-baselining every backend golden.
 system HandlerTriad {
   subdomain D {
-    context Sales {
+    context Sales with scaffoldHandlers {
       aggregate Order {
         code: string
         status: string
@@ -111,7 +111,7 @@ system HandlerTriad {
       }
     }
   }
-  api A from D {
+  api A with scaffoldApi(of: D) {
     route POST "/echo/{text}" -> Sales.Echo
     route GET  "/sum/{a}/{b}" -> Sales.Sum
     route GET  "/orders/{orderId}/replacements" -> Sales.CountReplacing

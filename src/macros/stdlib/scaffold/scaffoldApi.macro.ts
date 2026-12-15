@@ -5,6 +5,9 @@ import {
   canRecordName,
   canRoutePath,
   collectionPath,
+  eventStreamHandlerName,
+  eventStreamReadTargets,
+  eventStreamRoutePath,
   handlerTargets,
   historyHandlerName,
   historyReadTargets,
@@ -128,6 +131,11 @@ export default defineMacro({
           path: historyRoutePath(agg.name),
           handler: historyHandlerName(agg.name),
           record: true,
+        })),
+        ...eventStreamReadTargets(ctx).map(({ agg }) => ({
+          path: eventStreamRoutePath(agg.name),
+          handler: eventStreamHandlerName(agg.name),
+          record: false,
         })),
         ...projectionReadTargets(ctx).flatMap(({ projection: p }) => [
           {

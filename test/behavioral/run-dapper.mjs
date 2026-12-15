@@ -226,7 +226,14 @@ async function runCase(c) {
       // incremental no-ops, and an incremental build re-emits no warnings, so
       // the flag on a later build would pass vacuously.
       execFileSync("dotnet", ["restore"], { cwd: deplDir, stdio: "pipe" });
-      execFileSync("dotnet", ["build", "--no-restore", "--nologo", "/warnaserror"], { cwd: deplDir, stdio: "pipe" });
+      try {
+        execFileSync("dotnet", ["build", "--no-restore", "--nologo", "/warnaserror"], { cwd: deplDir, stdio: "pipe" });
+      } catch (e) {
+        // MSBuild prints compiler diagnostics (CSxxxx) on stdout, which the
+        // thrown message omits; an expected-failure `match` reads them there.
+        e.message += `\n${e.stdout ?? ""}`;
+        throw e;
+      }
 
       // Run the emitted domain xUnit suite (if any) — pure domain, no DB.  TRX
       // logger gives per-test outcomes; a build/run throw with no parsed cases

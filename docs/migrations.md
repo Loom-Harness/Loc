@@ -48,7 +48,7 @@ A `SchemaSnapshot` is an alphabetically-sorted list of `TableShape`s
 `MigrationStep` is a closed union of `createTable` / `dropTable` / `renameTable` /
 `addColumn` / `dropColumn` / `renameColumn` / `alterColumnNullable` /
 `alterColumnType` / `alterColumnDefault` / `addIndex` / `dropIndex` /
-`renameIndex` / `addCheck` / `dropCheck` / `sqlComment` /
+`renameIndex` / `addCheck` / `dropCheck` / `addForeignKey` / `dropForeignKey` / `sqlComment` /
 `backfillColumn` / `sqlExec`. Backends only translate steps to native syntax —
 they never re-derive the schema from the IR.
 

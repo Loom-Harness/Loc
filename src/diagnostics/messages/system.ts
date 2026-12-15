@@ -30,6 +30,10 @@ export const segments = [
 ] as const;
 
 export const messages = {
+  "loom.api-call-unmatched": (p: { site: unknown; api: unknown; operation: unknown }) =>
+    `${p.site} calls the write \`${p.api}.${p.operation}(…)\` and drops its result.  A write's ` +
+    `result is matched, so the page says what happens on each outcome: ` +
+    `\`match await ${p.api}.${p.operation}(…) { … }\`.`,
   "loom.api-use-not-a-call": (p: { name: unknown }) =>
     `\`use ${p.name} = …\` names a call on an api operation, \`<Api>.<operation>(args)\`, ` +
     `as in \`use order = SalesApi.getOrderById(id: id)\`; its parts read as ` +
@@ -66,6 +70,9 @@ export const messages = {
   }) =>
     `${p.site} calls \`${p.api}.${p.operation}(…)\` without '${p.arg}', a required parameter of that ` +
     `operation.`,
+  "loom.api-call-argument#bare": (p: { site: unknown; api: unknown; operation: unknown }) =>
+    `${p.site} names \`${p.api}.${p.operation}\` without calling it.  Only an \`OperationForm\` takes ` +
+    `an api operation by name, and only a write on an aggregate (\`OperationForm { ${p.api}.<operation> }\`).`,
   "loom.api-call-unserved": (p: {
     site: unknown;
     api: unknown;

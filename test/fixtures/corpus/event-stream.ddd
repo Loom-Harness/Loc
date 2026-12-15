@@ -4,6 +4,13 @@
 // events `Account`'s appliers fold — on the flat tagged wire: `type`, the
 // event's own fields, then `occurredAt` and `version` from the log row.
 //
+// The scaffold prints the stream read for every event-sourced aggregate:
+//   queryHandler AccountEvents(id: Account id): AccountEvent paged {
+//     let e = Accounts.events(id)
+//     return e
+//   }
+//   route GET "/accounts/{id}/events" -> Banking.AccountEvents
+//
 // The read is gated like every read of the row (`policy { read Account … }`,
 // the ladder's 403 arm) and resolves the row through the entity read first, so
 // an absent id answers the by-id 404 — after the gate, never before it.
@@ -15,7 +22,7 @@ system EventStream {
   user { id: string  role: string  permissions: string[] }
   subdomain Ops {
     permissions { manage }
-    context Banking {
+    context Banking with scaffoldHandlers {
       event Opened { account: Account id, owner: string }
       event Deposited { account: Account id, amount: int }
       event Withdrawn { account: Account id, amount: int }
@@ -37,10 +44,6 @@ system EventStream {
       }
       repository Accounts for Account
       policy { read Account requires currentUser.role == "agent" }
-      queryHandler AccountEvents(id: Account id): AccountEvent paged {
-        let e = Accounts.events(id)
-        return e
-      }
 
       event Issued { card: Card id, label: string, pin: string mask unless currentUser.permissions.contains(permissions.manage) }
       aggregate Card persistedAs: eventLog {
@@ -49,16 +52,9 @@ system EventStream {
         apply(e: Issued) { label := e.label }
       }
       repository Cards for Card
-      queryHandler CardEvents(id: Card id): CardEvent paged {
-        let e = Cards.events(id)
-        return e
-      }
     }
   }
-  api BankingApi from Ops {
-    route GET "/accounts/{id}/events" -> Banking.AccountEvents
-    route GET "/cards/{id}/events" -> Banking.CardEvents
-  }
+  api BankingApi with scaffoldApi(of: Ops)
   storage pg { type: postgres }
   resource bankingLog { for: Banking, kind: eventLog, use: pg }
   deployable d {

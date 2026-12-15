@@ -1,0 +1,880 @@
+// eShop (dotnet/eshop) modelling spike — the FAITHFUL translation.
+//
+// One deployable per upstream microservice: catalog (Catalog.API), ordering
+// (Ordering.API + OrderProcessor's grace-period task), payment
+// (PaymentProcessor), basket (Basket.API) and webhooks (Webhooks.API).
+// Integration events ride kafka-bound channels (eShop: EventBusRabbitMQ).
+// Every place this file departs from the upstream behaviour carries a
+// `SIMPLIFIED:` or `WORKAROUND:` comment; FINDINGS.md lists them.
+// OrderItemDTO / the BasketItem a CreateOrderRequest carries.
+valueobject OrderItemDto {
+  productId: Catalog.CatalogItem id
+  productName: string
+  unitPrice: decimal
+  discount: decimal
+  units: int
+  pictureUrl: string?
+}
+
+// Order.AddOrderItem, applied to a whole DTO list: a repeated product
+// merges into one line — the units add up, the higher discount wins and
+// the first line's name, price and picture stay.
+function mergeLines(items: OrderItemDto[]): OrderItemDto[] =
+  items.map(i => i.productId).distinct().map(p => OrderItemDto {
+    productId: p,
+    productName: items.where(x => x.productId == p).first().productName,
+    unitPrice: items.where(x => x.productId == p).first().unitPrice,
+    discount: items.where(x => x.productId == p).max(x => x.discount) ?? 0,
+    units: items.where(x => x.productId == p).sum(x => x.units),
+    pictureUrl: items.where(x => x.productId == p).first().pictureUrl
+  })
+
+system EShop {
+  user {
+    id: string
+    name: string
+  }
+  auth {
+    enforcement: opt
+    provider: keycloak
+    oidc {
+      issuer: env("OIDC_ISSUER")
+      audience: env("OIDC_AUDIENCE")
+      clientId: env("OIDC_CLIENT_ID")
+    }
+    sessions: cookie
+  }
+
+  // ═════════════════════════════ Catalog ═════════════════════════════
+  subdomain Products {
+    context Catalog {
+      aggregate CatalogBrand with crudish {
+        brand: string check brandIsRequired: brand.trim().length > 0
+        derived display: string = brand
+      }
+      aggregate CatalogType with crudish {
+        type: string check typeIsRequired: type.trim().length > 0
+        derived display: string = type
+      }
+
+      aggregate CatalogItem {
+        name: string check nameIsRequired: name.trim().length > 0
+        description: string?
+        price: decimal
+        // WORKAROUND: upstream stores PictureFileName and serves the file from
+        // disk at GET /items/{id}/pic; here a File field on an object store.
+        picture: File?
+        catalogType: CatalogType id
+        catalogBrand: CatalogBrand id
+        availableStock: int
+        restockThreshold: int
+        maxStockThreshold: int
+        onReorder: bool = false
+        // MISSING: `Vector? Embedding` (pgvector) — no vector type.
+        derived display: string = name
+
+        create(name: string, description: string?, price: decimal,
+               catalogType: CatalogType id, catalogBrand: CatalogBrand id,
+               availableStock: int, restockThreshold: int, maxStockThreshold: int)
+
+        // CatalogApi.UpdateItem — a changed price raises
+        // ProductPriceChangedIntegrationEvent, saved with the row (outbox).
+        // MISSING: the embedding is recomputed by the AI client on every update.
+        operation update(name: string, description: string?, price: decimal,
+                         catalogType: CatalogType id, catalogBrand: CatalogBrand id,
+                         availableStock: int, restockThreshold: int, maxStockThreshold: int) {
+          if this.price != price {
+            emit ProductPriceChanged { productId: id, newPrice: price, oldPrice: this.price }
+          }
+          this.name := name
+          this.description := description
+          this.price := price
+          this.catalogType := catalogType
+          this.catalogBrand := catalogBrand
+          this.availableStock := availableStock
+          this.restockThreshold := restockThreshold
+          this.maxStockThreshold := maxStockThreshold
+        }
+
+        // CatalogItem.RemoveStock — answers the number actually removed.
+        operation removeStock(quantityDesired: int): int {
+          precondition notSoldOut: availableStock > 0
+          precondition desiredPositive: quantityDesired > 0
+          let removed = quantityDesired.min(availableStock)
+          availableStock := availableStock - removed
+          return removed
+        }
+
+        // CatalogItem.AddStock — caps at MaxStockThreshold, clears OnReorder.
+        operation addStock(quantity: int): int {
+          let original = availableStock
+          if availableStock + quantity > maxStockThreshold {
+            availableStock := maxStockThreshold
+          } else {
+            availableStock := availableStock + quantity
+          }
+          onReorder := false
+          return availableStock - original
+        }
+
+        destroy { }
+      }
+
+      repository CatalogItems for CatalogItem { }
+      repository CatalogBrands for CatalogBrand { }
+      repository CatalogTypes for CatalogType { }
+
+      // WORKAROUND: GET /items (v2) takes name, type and brand each OPTIONALLY.
+      // A criterion cannot test a parameter for null (`name == null || …` is
+      // loom.retrieval-where-not-queryable), so each combination is its own
+      // read, as in the v1 routes.
+      criterion ItemsByName(name: string) of CatalogItem = this.name.startsWith(name)
+      criterion ItemsByBrandAndType(type: CatalogType id, brand: CatalogBrand id) of CatalogItem =
+        this.catalogType == type && this.catalogBrand == brand
+      criterion ItemsByBrand(brand: CatalogBrand id) of CatalogItem = this.catalogBrand == brand
+      queryHandler GetItemsByName(name: string): CatalogItem paged {
+        let r = CatalogItems.all(ItemsByName(name))
+        return r
+      }
+      queryHandler GetItemsByBrandAndType(type: CatalogType id, brand: CatalogBrand id): CatalogItem paged {
+        let r = CatalogItems.all(ItemsByBrandAndType(type, brand))
+        return r
+      }
+      queryHandler GetItemsByBrand(brand: CatalogBrand id): CatalogItem paged {
+        let r = CatalogItems.all(ItemsByBrand(brand))
+        return r
+      }
+      // GET /items/by?ids=… — `ids.contains(this.id)` is not queryable.
+      queryHandler GetItemsByIds(ids: CatalogItem id[]): CatalogItem[] extern;
+
+      // GET /items/facets — counts per brand / per type.
+      projection ItemsPerBrand {
+        brand: CatalogBrand id  items: int
+        from CatalogItem as c
+        group by c.catalogBrand
+        select brand = c.catalogBrand, items = count()
+      }
+      projection ItemsPerType {
+        type: CatalogType id  items: int
+        from CatalogItem as c
+        group by c.catalogType
+        select type = c.catalogType, items = count()
+      }
+
+      // GET /items/withsemanticrelevance — pgvector + an embedding client.
+      queryHandler GetItemsBySemanticRelevance(text: string): CatalogItem[] extern;
+
+      published event ProductPriceChanged { productId: CatalogItem id, newPrice: decimal, oldPrice: decimal }
+      published valueobject ConfirmedOrderStockItem { productId: CatalogItem id, hasStock: bool }
+      published event OrderStockConfirmed { orderId: Ordering.Order id }
+      published event OrderStockRejected { orderId: Ordering.Order id, items: ConfirmedOrderStockItem[] }
+
+      channel CatalogEvents {
+        carries: [ProductPriceChanged, OrderStockConfirmed, OrderStockRejected]
+        delivery: broadcast
+        retention: log
+      }
+
+      // OrderStatusChangedToAwaitingValidationIntegrationEventHandler.
+      // EXTERN: the body loops over the event's item list, loads each
+      // CatalogItem and collects a ConfirmedOrderStockItem per line, then
+      // emits Confirmed or Rejected.  A workflow `for` iterates only a
+      // `Repo.all(...)` result (loom.workflow-foreach-source) and a criterion
+      // cannot test `ids.contains(this.id)` (loom.retrieval-where-not-queryable),
+      // so the reaction forwards to a hand-written handler, which emits
+      // through ctx.emit (hatches/check-order-stock-handler-handler-impl.ts).
+      command CheckOrderStock { orderId: Ordering.Order id, items: Ordering.OrderStockItem[] }
+      commandHandler CheckOrderStockHandler(cmd: CheckOrderStock) extern;
+      workflow ValidateStock {
+        on(e: Ordering.OrderStatusChangedToAwaitingValidation) {
+          send CheckOrderStock { orderId: e.orderId, items: e.orderStockItems }
+        }
+      }
+
+      // OrderStatusChangedToPaidIntegrationEventHandler — the same loop, the
+      // same hatch (hatches/remove-order-stock-handler-handler-impl.ts).
+      command RemoveOrderStock { items: Ordering.OrderStockItem[] }
+      commandHandler RemoveOrderStockHandler(cmd: RemoveOrderStock) extern;
+      workflow RemoveStockOnPaid {
+        on(e: Ordering.OrderStatusChangedToPaid) {
+          send RemoveOrderStock { items: e.orderStockItems }
+        }
+      }
+    }
+  }
+
+  // ═════════════════════════════ Ordering ═════════════════════════════
+  subdomain Sales {
+    sensitivity { cred }
+    context Ordering {
+      published enum OrderStatus { Submitted, AwaitingValidation, StockConfirmed, Paid, Shipped, Cancelled }
+
+      valueobject Address {
+        street: string check streetRequired: street.trim().length > 0
+        city: string check cityRequired: city.trim().length > 0
+        state: string check stateRequired: state.trim().length > 0
+        country: string check countryRequired: country.trim().length > 0
+        zipCode: string check zipRequired: zipCode.trim().length > 0
+      }
+
+      published valueobject OrderStockItem { productId: Catalog.CatalogItem id, units: int }
+
+      // ── Buyer aggregate ──
+      aggregate Buyer {
+        identityGuid: string check identityRequired: identityGuid.trim().length > 0
+        name: string check nameRequired: name.trim().length > 0
+        unique (identityGuid)
+        contains paymentMethods: PaymentMethod[]
+
+        entity PaymentMethod {
+          alias: string
+          paymentToken: string sensitive(cred) check tokenRequired: paymentToken.trim().length > 0
+        }
+
+        create(identityGuid: string, name: string)
+
+        function hasToken(token: string): bool = paymentMethods.any(p => p.paymentToken == token)
+
+        // Buyer.VerifyOrAddPaymentMethod
+        operation verifyOrAddPaymentMethod(alias: string, paymentToken: string, order: Order id) {
+          requires currentUser.isSystem
+          if hasToken(paymentToken) {
+            let existing = paymentMethods.where(p => p.paymentToken == paymentToken).first()
+            emit BuyerAndPaymentMethodVerified { buyer: id, paymentMethod: existing.id, order: order }
+          } else {
+            let pm = PaymentMethod { alias: alias, paymentToken: paymentToken }
+            paymentMethods += pm
+            emit BuyerAndPaymentMethodVerified { buyer: id, paymentMethod: pm.id, order: order }
+          }
+        }
+      }
+
+      // ── Order aggregate ──
+      aggregate Order {
+        orderDate: datetime
+        address: Address
+        buyer: Buyer id?
+        paymentMethod: PaymentMethod id?
+        orderStatus: OrderStatus = Submitted
+        description: string?
+        contains orderItems: OrderItem[]
+
+        entity OrderItem {
+          productId: Catalog.CatalogItem id
+          productName: string
+          pictureUrl: string?
+          unitPrice: decimal
+          discount: decimal
+          units: int
+          invariant unitsPositive: units > 0
+          invariant discountNotAboveTotal: unitPrice * units >= discount
+          invariant discountNotNegative: discount >= 0
+        }
+
+        // Order.GetTotal
+        derived total: decimal = orderItems.sum(o => o.units * o.unitPrice)
+
+        // WORKAROUND: the upstream constructor takes userId, userName and
+        // paymentToken only to raise OrderStartedDomainEvent; a create
+        // parameter must be a stored field (loom.create-param-not-a-field), so
+        // the PlaceOrder workflow raises OrderStarted instead.
+        create(address: Address, orderDate: datetime) {
+          requires currentUser.isSystem || currentUser.id != ""
+        }
+
+        // Order.AddOrderItem — a repeated product merges into its line.
+        operation addOrderItem(productId: Catalog.CatalogItem id, productName: string, unitPrice: decimal,
+                               discount: decimal, pictureUrl: string?, units: int) {
+          precondition validUnits: units > 0
+          precondition discountWithinTotal: unitPrice * units >= discount
+          if orderItems.any(i => i.productId == productId) {
+            // WORKAROUND: a part selected into a local cannot be assigned, so
+            // the matching line is rebuilt (it gets a fresh part id).
+            orderItems := orderItems.map(i => i.productId == productId
+              ? OrderItem { productId: i.productId, productName: i.productName, pictureUrl: i.pictureUrl,
+                            unitPrice: i.unitPrice, discount: i.discount.max(discount), units: i.units + units }
+              : i)
+          } else {
+            orderItems += OrderItem { productId: productId, productName: productName, unitPrice: unitPrice,
+                                      discount: discount, pictureUrl: pictureUrl, units: units }
+          }
+        }
+
+        // The command handler's foreach over the DTO list, as one call.
+        operation addOrderItems(items: OrderItemDto[]) {
+          precondition allUnitsValid: items.all(i => i.units > 0)
+          precondition allDiscountsWithinTotal: items.all(i => i.unitPrice * i.units >= i.discount)
+          orderItems := mergeLines(items).map(i => OrderItem { productId: i.productId, productName: i.productName,
+                                                               unitPrice: i.unitPrice, discount: i.discount,
+                                                               pictureUrl: i.pictureUrl, units: i.units })
+        }
+
+        operation setPaymentMethodVerified(buyer: Buyer id, paymentMethod: PaymentMethod id) {
+          requires currentUser.isSystem
+          this.buyer := buyer
+          this.paymentMethod := paymentMethod
+        }
+
+        // The Set*Status methods below are silent no-ops in the wrong state,
+        // exactly as upstream.
+        operation setAwaitingValidationStatus() {
+          requires currentUser.isSystem
+          if orderStatus == Submitted {
+            emit OrderStatusChangedToAwaitingValidationDomain {
+              order: id, items: orderItems.map(i => OrderStockItem { productId: i.productId, units: i.units })
+            }
+            orderStatus := AwaitingValidation
+          }
+        }
+
+        operation setStockConfirmedStatus() {
+          requires currentUser.isSystem
+          if orderStatus == AwaitingValidation {
+            emit OrderStatusChangedToStockConfirmedDomain { order: id }
+            orderStatus := StockConfirmed
+            description := "All the items were confirmed with available stock."
+          }
+        }
+
+        operation setPaidStatus() {
+          requires currentUser.isSystem
+          if orderStatus == StockConfirmed {
+            emit OrderStatusChangedToPaidDomain {
+              order: id, items: orderItems.map(i => OrderStockItem { productId: i.productId, units: i.units })
+            }
+            orderStatus := Paid
+            description := "The payment was performed at a simulated \"American Bank checking bank account ending on XX35071\""
+          }
+        }
+
+        // Upstream throws OrderingDomainException in the wrong state; here the
+        // `when` gate refuses with 409.
+        operation setShippedStatus() when orderStatus == Paid {
+          orderStatus := Shipped
+          description := "The order was shipped."
+          emit OrderShippedDomain { order: id }
+        }
+
+        operation setCancelledStatus() when orderStatus != Paid && orderStatus != Shipped {
+          orderStatus := Cancelled
+          description := "The order was cancelled."
+          emit OrderCancelledDomain { order: id }
+        }
+
+        // Raises no event upstream either.
+        operation setCancelledStatusWhenStockIsRejected(rejected: Catalog.CatalogItem id[]) {
+          requires currentUser.isSystem
+          if orderStatus == AwaitingValidation {
+            orderStatus := Cancelled
+            let names = orderItems.where(i => rejected.contains(i.productId)).map(i => i.productName).join(", ")
+            description := `The product items don't have stock: ({names}).`
+          }
+        }
+      }
+
+      // IRequestManager's ClientRequest table — the x-requestid dedupe.
+      aggregate ClientRequest {
+        requestId: string
+        name: string
+        time: datetime
+        unique (requestId)
+        create(requestId: string, name: string, time: datetime)
+      }
+
+      repository Orders for Order { }
+      repository Buyers for Buyer { }
+      repository ClientRequests for ClientRequest { }
+
+      // OrderQueries.GetOrdersFromUserAsync: orders whose buyer's identity is
+      // the caller, with the order total.
+      // WORKAROUND: a projection cannot filter on a joined row's field
+      // (`where` after `join` is a parse error; `o.buyer.identityGuid` is a
+      // nullable dereference) and a handler cannot read a projection, so the
+      // client first reads its Buyer (GetMyBuyer) and passes its id.  The
+      // projection route has no ownership check: any caller may pass any
+      // buyer id.
+      projection OrderSummaries(buyer: Buyer id) {
+        orderNumber: Order id  date: datetime  status: OrderStatus  total: decimal
+        from Order as o
+        where o.buyer == buyer
+        select orderNumber = o.id, date = o.orderDate, status = o.orderStatus, total = o.total
+      }
+      queryHandler GetMyBuyer(): Buyer {
+        let b = Buyers.getBy(identityGuid: currentUser.id)
+        return b
+      }
+
+      // GracePeriodOrdersRepository's SQL: submitted and older than the grace period.
+      criterion GracePeriodElapsed(cutoff: datetime) of Order = this.orderDate <= cutoff && this.orderStatus == Submitted
+      retrieval DueForValidation(cutoff: datetime) of Order { where: GracePeriodElapsed(cutoff) }
+
+      // ── domain events (in-process, internal to Ordering) ──
+      event OrderStarted { order: Order id, userId: string, userName: string, paymentToken: string }
+      event BuyerAndPaymentMethodVerified { buyer: Buyer id, paymentMethod: PaymentMethod id, order: Order id }
+      event OrderStatusChangedToAwaitingValidationDomain { order: Order id, items: OrderStockItem[] }
+      event OrderStatusChangedToStockConfirmedDomain { order: Order id }
+      event OrderStatusChangedToPaidDomain { order: Order id, items: OrderStockItem[] }
+      event OrderShippedDomain { order: Order id }
+      event OrderCancelledDomain { order: Order id }
+      event GracePeriodConfirmed { orderId: Order id }
+
+      // ── integration events (published) ──
+      published event OrderStartedIntegration { userId: string }
+      published event OrderStatusChangedToSubmitted { orderId: Order id, orderStatus: OrderStatus, buyerName: string, buyerIdentityGuid: string }
+      published event OrderStatusChangedToAwaitingValidation { orderId: Order id, orderStatus: OrderStatus, buyerName: string, buyerIdentityGuid: string, orderStockItems: OrderStockItem[] }
+      published event OrderStatusChangedToStockConfirmed { orderId: Order id, orderStatus: OrderStatus, buyerName: string, buyerIdentityGuid: string }
+      published event OrderStatusChangedToPaid { orderId: Order id, orderStatus: OrderStatus, buyerName: string, buyerIdentityGuid: string, orderStockItems: OrderStockItem[] }
+      published event OrderStatusChangedToShipped { orderId: Order id, orderStatus: OrderStatus, buyerName: string, buyerIdentityGuid: string }
+      published event OrderStatusChangedToCancelled { orderId: Order id, orderStatus: OrderStatus, buyerName: string, buyerIdentityGuid: string }
+
+      channel OrderingEvents {
+        carries: [OrderStartedIntegration, OrderStatusChangedToSubmitted, OrderStatusChangedToAwaitingValidation,
+                  OrderStatusChangedToStockConfirmed, OrderStatusChangedToPaid, OrderStatusChangedToShipped,
+                  OrderStatusChangedToCancelled]
+        delivery: broadcast
+        retention: log
+      }
+
+      // ── commands ──
+      command CreateOrder {
+        requestId: string
+        userId: string
+        userName: string
+        city: string
+        street: string
+        state: string
+        country: string
+        zipCode: string
+        paymentToken: string
+        items: OrderItemDto[]
+      }
+      command CancelOrder { requestId: string, orderNumber: Order id }
+      command ShipOrder { requestId: string, orderNumber: Order id }
+
+      // IdentifiedCommandHandler<CreateOrderCommand> + CreateOrderCommandHandler
+      // (+ CreateOrderCommandValidator).  A request id seen before answers
+      // success without doing anything again.
+      workflow PlaceOrder {
+        create(cmd: CreateOrder) {
+          precondition requestIdPresent: cmd.requestId.trim().length > 0
+          precondition hasItems: cmd.items.count > 0
+          precondition tokenLength: cmd.paymentToken.trim().length > 0 && cmd.paymentToken.length <= 200
+          if let seen = ClientRequests.findBy(requestId: cmd.requestId) {
+          } else {
+            let req = ClientRequest.create(requestId: cmd.requestId, name: "CreateOrderCommand", time: now())
+            emit OrderStartedIntegration { userId: cmd.userId }
+            let order = Order.create(address: Address { street: cmd.street, city: cmd.city, state: cmd.state,
+                                                        country: cmd.country, zipCode: cmd.zipCode },
+                                     orderDate: now())
+            order.addOrderItems(cmd.items)
+            emit OrderStarted { order: order.id, userId: cmd.userId, userName: cmd.userName, paymentToken: cmd.paymentToken }
+          }
+        }
+      }
+
+      // CreateOrderDraftCommandHandler — the merged lines and their total, nothing stored.
+      response OrderDraft { orderItems: OrderItemDto[], total: decimal }
+      queryHandler CreateOrderDraft(items: OrderItemDto[]): OrderDraft {
+        let merged = mergeLines(items)
+        return OrderDraft { orderItems: merged, total: merged.sum(i => i.units * i.unitPrice) }
+      }
+
+      // IdentifiedCommandHandler<CancelOrderCommand> + CancelOrderCommandHandler.
+      workflow CancelOrderFlow {
+        create(cmd: CancelOrder) {
+          precondition requestIdPresent: cmd.requestId.trim().length > 0
+          if let seen = ClientRequests.findBy(requestId: cmd.requestId) {
+          } else {
+            let req = ClientRequest.create(requestId: cmd.requestId, name: "CancelOrderCommand", time: now())
+            let o = Orders.get(cmd.orderNumber)
+            o.setCancelledStatus()
+          }
+        }
+      }
+
+      // IdentifiedCommandHandler<ShipOrderCommand> + ShipOrderCommandHandler.
+      workflow ShipOrderFlow {
+        create(cmd: ShipOrder) {
+          precondition requestIdPresent: cmd.requestId.trim().length > 0
+          if let seen = ClientRequests.findBy(requestId: cmd.requestId) {
+          } else {
+            let req = ClientRequest.create(requestId: cmd.requestId, name: "ShipOrderCommand", time: now())
+            let o = Orders.get(cmd.orderNumber)
+            o.setShippedStatus()
+          }
+        }
+      }
+
+      // ValidateOrAddBuyerAggregateWhenOrderStartedDomainEventHandler — then
+      // OrderStatusChangedToSubmittedIntegrationEvent.
+      workflow VerifyBuyer {
+        on(e: OrderStarted) {
+          if let b = Buyers.findBy(identityGuid: e.userId) {
+            b.verifyOrAddPaymentMethod(`Payment Method on {now().format("yyyy-MM-dd HH:mm:ss")}`, e.paymentToken, e.order)
+            emit OrderStatusChangedToSubmitted { orderId: e.order, orderStatus: Submitted, buyerName: b.name, buyerIdentityGuid: b.identityGuid }
+          } else {
+            let nb = Buyer.create(identityGuid: e.userId, name: e.userName)
+            nb.verifyOrAddPaymentMethod(`Payment Method on {now().format("yyyy-MM-dd HH:mm:ss")}`, e.paymentToken, e.order)
+            emit OrderStatusChangedToSubmitted { orderId: e.order, orderStatus: Submitted, buyerName: nb.name, buyerIdentityGuid: nb.identityGuid }
+          }
+        }
+      }
+
+      // UpdateOrderWhenBuyerAndPaymentMethodVerifiedDomainEventHandler
+      workflow AttachBuyer {
+        on(e: BuyerAndPaymentMethodVerified) {
+          let o = Orders.get(e.order)
+          o.setPaymentMethodVerified(e.buyer, e.paymentMethod)
+        }
+      }
+
+      // The five domain-event handlers that load the order's Buyer and turn a
+      // domain event into an integration event.
+      workflow PublishAwaitingValidation {
+        on(e: OrderStatusChangedToAwaitingValidationDomain) {
+          let o = Orders.get(e.order)
+          if let b = Buyers.find(o.buyer) {
+            emit OrderStatusChangedToAwaitingValidation { orderId: o.id, orderStatus: o.orderStatus, buyerName: b.name,
+                                                          buyerIdentityGuid: b.identityGuid, orderStockItems: e.items }
+          }
+        }
+      }
+      workflow PublishStockConfirmed {
+        on(e: OrderStatusChangedToStockConfirmedDomain) {
+          let o = Orders.get(e.order)
+          if let b = Buyers.find(o.buyer) {
+            emit OrderStatusChangedToStockConfirmed { orderId: o.id, orderStatus: o.orderStatus, buyerName: b.name, buyerIdentityGuid: b.identityGuid }
+          }
+        }
+      }
+      workflow PublishPaid {
+        on(e: OrderStatusChangedToPaidDomain) {
+          let o = Orders.get(e.order)
+          if let b = Buyers.find(o.buyer) {
+            emit OrderStatusChangedToPaid { orderId: o.id, orderStatus: o.orderStatus, buyerName: b.name,
+                                            buyerIdentityGuid: b.identityGuid, orderStockItems: e.items }
+          }
+        }
+      }
+      workflow PublishShipped {
+        on(e: OrderShippedDomain) {
+          let o = Orders.get(e.order)
+          if let b = Buyers.find(o.buyer) {
+            emit OrderStatusChangedToShipped { orderId: o.id, orderStatus: o.orderStatus, buyerName: b.name, buyerIdentityGuid: b.identityGuid }
+          }
+        }
+      }
+      workflow PublishCancelled {
+        on(e: OrderCancelledDomain) {
+          let o = Orders.get(e.order)
+          if let b = Buyers.find(o.buyer) {
+            emit OrderStatusChangedToCancelled { orderId: o.id, orderStatus: o.orderStatus, buyerName: b.name, buyerIdentityGuid: b.identityGuid }
+          }
+        }
+      }
+
+      // OrderProcessor's GracePeriodManagerService: every CheckUpdateTime
+      // seconds, publish GracePeriodConfirmed for each submitted order older
+      // than GracePeriodTime minutes.
+      // WORKAROUND: OrderProcessor is a separate process that reads the
+      // ordering database with raw SQL; a context belongs to one deployable,
+      // so the timer lives in Ordering, and the two settings are literals
+      // (cron "* * * * *", minutes(1)) — no model-level configuration value.
+      event GracePeriodTick { at: datetime }
+      workflow GracePeriodManager {
+        on(t: GracePeriodTick) {
+          let due = Orders.all(DueForValidation(t.at - minutes(1)), page: { offset: 0, limit: 500 })
+          for o in due {
+            emit GracePeriodConfirmed { orderId: o.id }
+          }
+        }
+      }
+
+      // GracePeriodConfirmedIntegrationEventHandler
+      workflow OnGracePeriodConfirmed {
+        on(e: GracePeriodConfirmed) {
+          let o = Orders.get(e.orderId)
+          o.setAwaitingValidationStatus()
+        }
+      }
+
+      // OrderStockConfirmedIntegrationEventHandler
+      workflow OnStockConfirmed {
+        on(e: Catalog.OrderStockConfirmed) {
+          let o = Orders.get(e.orderId)
+          o.setStockConfirmedStatus()
+        }
+      }
+
+      // OrderStockRejectedIntegrationEventHandler
+      workflow OnStockRejected {
+        on(e: Catalog.OrderStockRejected) {
+          let o = Orders.get(e.orderId)
+          o.setCancelledStatusWhenStockIsRejected(e.items.where(c => !c.hasStock).map(c => c.productId))
+        }
+      }
+
+      // OrderPaymentSucceeded / OrderPaymentFailed IntegrationEventHandlers
+      workflow OnPaymentSucceeded {
+        on(e: Payment.OrderPaymentSucceeded) {
+          let o = Orders.get(e.orderId)
+          o.setPaidStatus()
+        }
+      }
+      workflow OnPaymentFailed {
+        on(e: Payment.OrderPaymentFailed) {
+          let o = Orders.get(e.orderId)
+          o.setCancelledStatus()
+        }
+      }
+    }
+  }
+
+  // ═════════════════════ Payment processor (simulated) ═════════════════════
+  subdomain Payments {
+    context Payment {
+      published event OrderPaymentSucceeded { orderId: Ordering.Order id }
+      published event OrderPaymentFailed { orderId: Ordering.Order id }
+      channel PaymentEvents {
+        carries: [OrderPaymentSucceeded, OrderPaymentFailed]
+        delivery: broadcast
+        retention: log
+      }
+
+      // OrderStatusChangedToStockConfirmedIntegrationEventHandler.
+      // EXTERN: the outcome is the PaymentOptions.PaymentSucceeded setting,
+      // which no model expression can read.
+      command ProcessPayment { orderId: Ordering.Order id }
+      commandHandler ProcessPaymentHandler(cmd: ProcessPayment) extern;
+      workflow Charge {
+        on(e: Ordering.OrderStatusChangedToStockConfirmed) {
+          send ProcessPayment { orderId: e.orderId }
+        }
+      }
+    }
+  }
+
+  // ═════════════════════════════ Basket ═════════════════════════════
+  // WORKAROUND: upstream is a gRPC service over Redis (GetBasket /
+  // UpdateBasket / DeleteBasket keyed by the caller).  `kind: state` takes no
+  // redis storage and Loom serves HTTP+JSON only, so the basket is a postgres
+  // row served over REST.
+  subdomain Shopping {
+    context Basket {
+      aggregate CustomerBasket {
+        buyerId: string
+        unique (buyerId)
+        contains items: BasketItem[]
+        entity BasketItem {
+          productId: Catalog.CatalogItem id
+          productName: string
+          unitPrice: decimal
+          oldUnitPrice: decimal
+          quantity: int
+          pictureUrl: string?
+          invariant quantityPositive: quantity >= 1
+        }
+        create(buyerId: string) {
+          requires currentUser.id == buyerId
+        }
+        operation setItems(items: BasketLine[]) {
+          requires currentUser.id == buyerId
+          precondition quantitiesValid: items.all(l => l.quantity >= 1)
+          this.items := items.map(l => BasketItem { productId: l.productId, productName: l.productName,
+                                                    unitPrice: l.unitPrice, oldUnitPrice: l.oldUnitPrice,
+                                                    quantity: l.quantity, pictureUrl: l.pictureUrl })
+        }
+      }
+      valueobject BasketLine {
+        productId: Catalog.CatalogItem id
+        productName: string
+        unitPrice: decimal
+        oldUnitPrice: decimal
+        quantity: int
+        pictureUrl: string?
+      }
+      repository Baskets for CustomerBasket { }
+
+      // BasketService.GetBasket: the caller's basket, empty when there is none.
+      response BasketView { buyerId: string, items: BasketLine[] }
+      queryHandler GetBasket(): BasketView {
+        let b = Baskets.findBy(buyerId: currentUser.id)
+        return b != null
+          ? BasketView { buyerId: b.buyerId, items: b.items.map(i => BasketLine {
+              productId: i.productId, productName: i.productName, unitPrice: i.unitPrice,
+              oldUnitPrice: i.oldUnitPrice, quantity: i.quantity, pictureUrl: i.pictureUrl }) }
+          : BasketView { buyerId: currentUser.id, items: [] }
+      }
+
+      // BasketService.UpdateBasket: replace the caller's items, creating the basket.
+      commandHandler UpdateBasket(items: BasketLine[]) {
+        if let b = Baskets.findBy(buyerId: currentUser.id) {
+          b.setItems(items)
+        } else {
+          let nb = CustomerBasket.create(buyerId: currentUser.id)
+          nb.setItems(items)
+        }
+      }
+
+      // BasketService.DeleteBasket
+      commandHandler DeleteBasket() {
+        if let b = Baskets.findBy(buyerId: currentUser.id) {
+          Baskets.remove(b)
+        }
+      }
+
+      // OrderStartedIntegrationEventHandler — delete the buyer's basket.
+      workflow ClearBasket {
+        on(e: Ordering.OrderStartedIntegration) {
+          if let b = Baskets.findBy(buyerId: e.userId) {
+            Baskets.remove(b)
+          }
+        }
+      }
+    }
+  }
+
+  // ═════════════════════════════ Webhooks ═════════════════════════════
+  subdomain Integrations {
+    sensitivity { cred }
+    context Webhooks {
+      enum WebhookType { CatalogItemPriceChange, OrderShipped, OrderPaid }
+      aggregate WebhookSubscription {
+        type: WebhookType
+        date: datetime
+        destUrl: string check urlRequired: destUrl.trim().length > 0
+        // WORKAROUND: upstream returns the token to its owner; a mask cannot
+        // read the row (loom.field-mask-not-current-user), so it is write-only.
+        token: string? sensitive(cred) secret
+        userId: string
+        create(type: WebhookType, destUrl: string, token: string?, date: datetime, userId: string)
+      }
+      repository WebhookSubscriptions for WebhookSubscription { }
+      criterion SubscriptionsOfType(t: WebhookType) of WebhookSubscription = this.type == t
+      criterion SubscriptionsOfUser(u: string) of WebhookSubscription = this.userId == u
+      criterion SubscriptionOfUser(sid: WebhookSubscription id, u: string) of WebhookSubscription =
+        this.id == sid && this.userId == u
+
+      // GET /api/webhooks
+      queryHandler ListSubscriptions(): WebhookSubscription paged {
+        let r = WebhookSubscriptions.all(SubscriptionsOfUser(currentUser.id))
+        return r
+      }
+      // GET /api/webhooks/{id} — 404 for another user's subscription.
+      queryHandler GetSubscription(sid: WebhookSubscription id): WebhookSubscription {
+        if let s = WebhookSubscriptions.find(SubscriptionOfUser(sid, currentUser.id)) {
+          return s
+        } else {
+          notFound
+        }
+      }
+      // DELETE /api/webhooks/{id}
+      commandHandler Unsubscribe(sid: WebhookSubscription id) {
+        if let s = WebhookSubscriptions.find(SubscriptionOfUser(sid, currentUser.id)) {
+          WebhookSubscriptions.remove(s)
+        } else {
+          notFound
+        }
+      }
+      // POST /api/webhooks — EXTERN: GrantUrlTesterService sends an OPTIONS
+      // request to the grant URL and compares the X-eshop-whtoken echo before
+      // the subscription is saved (418 when it fails).
+      command Subscribe { url: string, token: string?, event: WebhookType, grantUrl: string }
+      commandHandler SubscribeHandler(cmd: Subscribe): WebhookSubscription id extern;
+
+      // WebhooksSender: POST the payload to each subscriber's own URL with an
+      // X-eshop-whtoken header.  The fan-out over subscribers is native; the
+      // call is EXTERN: an `api` resource has one fixed base URL and no header
+      // argument.  WORKAROUND: the payload is a string, not the event's JSON.
+      command DeliverWebhook { destUrl: string, token: string?, type: WebhookType, payload: string }
+      commandHandler DeliverWebhookHandler(cmd: DeliverWebhook) extern;
+      workflow OnOrderPaid {
+        on(e: Ordering.OrderStatusChangedToPaid) {
+          let subs = WebhookSubscriptions.all(SubscriptionsOfType(OrderPaid), page: { offset: 0, limit: 1000 })
+          for s in subs {
+            send DeliverWebhook { destUrl: s.destUrl, token: s.token, type: OrderPaid, payload: `{e.orderId}` }
+          }
+        }
+      }
+      workflow OnOrderShipped {
+        on(e: Ordering.OrderStatusChangedToShipped) {
+          let subs = WebhookSubscriptions.all(SubscriptionsOfType(OrderShipped), page: { offset: 0, limit: 1000 })
+          for s in subs {
+            send DeliverWebhook { destUrl: s.destUrl, token: s.token, type: OrderShipped, payload: `{e.orderId}` }
+          }
+        }
+      }
+      workflow OnPriceChanged {
+        on(e: Catalog.ProductPriceChanged) {
+          let subs = WebhookSubscriptions.all(SubscriptionsOfType(CatalogItemPriceChange), page: { offset: 0, limit: 1000 })
+          for s in subs {
+            send DeliverWebhook { destUrl: s.destUrl, token: s.token, type: CatalogItemPriceChange, payload: `{e.productId}` }
+          }
+        }
+      }
+    }
+  }
+
+  // ═════════════════════════════ Infrastructure ═════════════════════════════
+  api CatalogApi from Products {
+    route GET "/items/by" -> Catalog.GetItemsByIds
+    route GET "/items/by/name" -> Catalog.GetItemsByName
+    route GET "/items/type/{type}/brand/{brand}" -> Catalog.GetItemsByBrandAndType
+    route GET "/items/type/all/brand/{brand}" -> Catalog.GetItemsByBrand
+    route GET "/items/withsemanticrelevance" -> Catalog.GetItemsBySemanticRelevance
+  }
+  api OrderingApi from Sales {
+    route POST "/orders/create" send Ordering.CreateOrder { requestId: header "x-requestid" }
+    route PUT "/orders/cancel" send Ordering.CancelOrder { requestId: header "x-requestid" }
+    route PUT "/orders/ship" send Ordering.ShipOrder { requestId: header "x-requestid" }
+    route POST "/orders/draft" -> Ordering.CreateOrderDraft
+    route GET "/orders/buyer" -> Ordering.GetMyBuyer
+  }
+  api PaymentApi from Payments { }
+  api BasketApi from Shopping {
+    route GET "/basket" -> Basket.GetBasket
+    route PUT "/basket" -> Basket.UpdateBasket
+    route DELETE "/basket" -> Basket.DeleteBasket
+  }
+  api WebhooksApi from Integrations {
+    route GET "/webhooks" -> Webhooks.ListSubscriptions
+    route GET "/webhooks/{sid}" -> Webhooks.GetSubscription
+    route DELETE "/webhooks/{sid}" -> Webhooks.Unsubscribe
+    route POST "/webhooks" send Webhooks.Subscribe
+  }
+
+  storage catalogDb { type: postgres }
+  storage orderingDb { type: postgres }
+  storage paymentDb { type: postgres }
+  storage basketDb { type: postgres }
+  storage webhooksDb { type: postgres }
+  storage pics { type: localDisk }
+  storage bus { type: kafka }
+
+  resource catalogState { for: Catalog, kind: state, use: catalogDb, index: [CatalogItem.name] }
+  resource catalogPics { for: Catalog, kind: objectStore, use: pics }
+  resource orderingState { for: Ordering, kind: state, use: orderingDb, index: [Order.orderDate, Order.orderStatus] }
+  resource paymentState { for: Payment, kind: state, use: paymentDb }
+  resource basketState { for: Basket, kind: state, use: basketDb }
+  resource webhooksState { for: Webhooks, kind: state, use: webhooksDb, index: [WebhookSubscription.type, WebhookSubscription.userId] }
+
+  channelSource orderingBus { for: OrderingEvents, use: bus }
+  channelSource catalogBus { for: CatalogEvents, use: bus }
+  channelSource paymentBus { for: PaymentEvents, use: bus }
+
+  timerSource gracePeriod { for: GracePeriodTick, cron: "* * * * *" }
+
+  deployable catalog  { platform: node contexts: [Catalog]  dataSources: [catalogState, catalogPics] channels: [catalogBus, orderingBus] serves: CatalogApi port: 5101 }
+  deployable ordering { platform: node contexts: [Ordering] dataSources: [orderingState] channels: [orderingBus, catalogBus, paymentBus] serves: OrderingApi auth: required port: 5102 }
+  deployable payment  { platform: node contexts: [Payment]  dataSources: [paymentState] channels: [orderingBus, paymentBus] serves: PaymentApi port: 5103 }
+  deployable basket   { platform: node contexts: [Basket]   dataSources: [basketState] channels: [orderingBus] serves: BasketApi auth: required port: 5104 }
+  deployable webhooks { platform: node contexts: [Webhooks] dataSources: [webhooksState] channels: [orderingBus, catalogBus] serves: WebhooksApi auth: required port: 5105 }
+
+  // eShop's WebApp (Blazor) reads catalog, basket and ordering at once; a
+  // frontend targets ONE backend (loom.ui-multi-backend-unsupported), so only
+  // the catalog admin pages are modelled.
+  ui CatalogAdmin with scaffold(subdomains: [Products]) {
+    api Catalog: CatalogApi
+  }
+  deployable webapp { platform: web design: shadcn targets: catalog ui: CatalogAdmin { Catalog: catalog } port: 5100 }
+}

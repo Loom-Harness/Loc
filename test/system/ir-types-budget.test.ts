@@ -62,7 +62,7 @@ const OPTIONAL_MEMBERS: Readonly<Record<string, number>> = {
   // `exists` carries `forWrite` (only on `for write`) and `read` (only in an
   // in-app gate position; a query-position quantifier has no read); a `paren`
   // carries `can` only where a permission query `can o.op()` lowered to it.
-  "expr.ts": 35,
+  "expr.ts": 36,
 
   "members.ts": 12,
 

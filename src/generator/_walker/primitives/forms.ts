@@ -137,13 +137,18 @@ export function emitOperationForm(
     return emitFormOfOperationByName(call, ctx, ofArg.name, opArg.name);
   }
   const opRef = positionalArgs(call)[0];
+  // `OperationForm { <Api>.<operation> }` — the api's operation named, addressed through the
+  // route id like the by-name form.
+  if (opRef?.kind === "call" && opRef.callKind === "page-api-op" && opRef.pageApiOp.bare) {
+    return emitFormOfOperationByName(call, ctx, opRef.pageApiOp.aggregate, opRef.pageApiOp.verb);
+  }
   if (opRef && opRef.kind === "member" && opRef.receiver.kind === "ref") {
     return emitFormOfOperation(call, ctx, opRef);
   }
   return giveUp(
     ctx.target,
     "loom.page-primitive-arg-invalid",
-    `OperationForm: expected (of: <Agg>, op: <opName>) or (<instance>.<op>)`,
+    `OperationForm: expected (of: <Agg>, op: <opName>), (<instance>.<op>) or (<Api>.<operation>)`,
   );
 }
 

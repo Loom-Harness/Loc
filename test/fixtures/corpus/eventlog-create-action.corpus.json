@@ -1,5 +1,5 @@
 {
-  "title": "`X.create(\u2026)` on an event-sourced aggregate runs the create action",
+  "title": "`X.create(…)` on an event-sourced aggregate runs the create action",
   "doc": "workflow",
   "backends": [
     "node"
@@ -10,5 +10,10 @@
     "java",
     "python",
     "vanilla"
-  ]
+  ],
+  "apiCaller": {
+    "uncalled": {
+      "route:GET /api/accounts/{id}/events": "eventStream"
+    }
+  }
 }

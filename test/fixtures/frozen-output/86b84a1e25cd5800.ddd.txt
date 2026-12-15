@@ -107,7 +107,7 @@ system DevPlatform {
         // filtered list read (read-path-architecture.md).  Exercises a scalar
         // `ref` macro arg (MacroArgRef) and is the surviving replacement for the
         // shorthand `view` a paged list read used to spell.
-        context Catalog with scaffoldPaged(of: ActiveNamed), scaffoldGet(of: Project, key: "name") {
+        context Catalog with scaffoldHandlers, scaffoldPaged(of: ActiveNamed), scaffoldGet(of: Project, key: "name") {
 
             enum Visibility { Private, Internal, Public }
 
@@ -373,7 +373,7 @@ system DevPlatform {
     // Delivery module — builds + deployments.
     // -----------------------------------------------------------------
     subdomain Delivery {
-        context Builds with scaffoldGet(of: BySha) {
+        context Builds with scaffoldHandlers, scaffoldGet(of: BySha) {
 
             enum BuildState { Queued, Running, Passed, Failed }
 
@@ -442,7 +442,7 @@ system DevPlatform {
         // SensitivityCatalogue — the data categories this subdomain's fields
         // may be tagged with.
         sensitivity { pii }
-        context People with scaffoldGet(of: ByHandle) {
+        context People with scaffoldHandlers, scaffoldGet(of: ByHandle) {
 
             aggregate Engineer with crudish {
                 handle: string
@@ -483,11 +483,11 @@ system DevPlatform {
     // Layered architecture: api / storage / ui / deployable.
     // -----------------------------------------------------------------
     // ApiStatus — per-error HTTP status mapping in an api contract block.
-    api ProjectsApi with scaffoldGetApi(of: Project, key: "name") from Projects {
+    api ProjectsApi with scaffoldApi(of: Projects), scaffoldGetApi(of: Project, key: "name") {
         httpStatus ProjectNotFound -> 404
     }
-    api DeliveryApi with scaffoldGetApi(of: BySha) from Delivery
-    api AccountsApi with scaffoldGetApi(of: ByHandle) from Accounts
+    api DeliveryApi with scaffoldApi(of: Delivery), scaffoldGetApi(of: BySha)
+    api AccountsApi with scaffoldApi(of: Accounts), scaffoldGetApi(of: ByHandle)
 
     storage primarySql { type: postgres }
     // The by-id read cache's store: valkey in the dev compose.

@@ -1,7 +1,7 @@
 
 system Reaping {
   subdomain Ops {
-    context Orders {
+    context Orders with scaffoldHandlers {
       aggregate Sweep {
         runId: string
         firedAt: datetime
@@ -21,7 +21,7 @@ system Reaping {
   }
   storage pg { type: postgres }
   resource opsState { for: Orders, kind: state, use: pg }
-  api OrdersApi from Ops
+  api OrdersApi with scaffoldApi(of: Ops)
   deployable d { platform: elixir design: coreComponents, contexts: [Orders], dataSources: [opsState], serves: OrdersApi, port: 4000 }
   timerSource sweep   { for: SweepTick, cron: "*/5 * * * *" }
   timerSource healthz { for: HealthTick, every: 15s }

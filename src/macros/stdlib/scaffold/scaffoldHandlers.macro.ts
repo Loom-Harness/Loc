@@ -1,3 +1,4 @@
+import { EVENT_STREAM_VERB, eventStreamUnionName } from "../../../util/event-stream.js";
 import { repoOpVerb } from "../../../util/repository-contract.js";
 import type { BoundedContext } from "../../api/index.js";
 import {
@@ -32,6 +33,8 @@ import {
   carriesError,
   createRequestMembers,
   errorNames,
+  eventStreamHandlerName,
+  eventStreamReadTargets,
   type HandlerTarget,
   handlerTargets,
   historyHandlerName,
@@ -208,6 +211,27 @@ export default defineMacro({
         ],
       ),
     );
+    // The event-stream read: `AccountEvents(id: Account id): AccountEvent paged`.
+    const streams = eventStreamReadTargets(ctx).filter(
+      ({ agg }) => !taken.has(eventStreamHandlerName(agg.name)),
+    );
+    const streamReads = streams.map(({ agg, repo }) =>
+      queryHandler(
+        eventStreamHandlerName(agg.name),
+        [param(ID_PARAM, idRef(agg.name))],
+        namedType(eventStreamUnionName(agg.name), { paged: true }),
+        [
+          letStmt(
+            "e",
+            memberAccess(nameRef(repo.name), EVENT_STREAM_VERB, {
+              call: true,
+              args: [nameRef(ID_PARAM)],
+            }),
+          ),
+          returnStmt(nameRef("e")),
+        ],
+      ),
+    );
     // A folded projection's reads: `ListTotals() { let r = Totals.all() }` and
     // `GetTotals(query) { let r = Totals.get(query.key) }`.
     const projections = projectionReadTargets(ctx).filter(
@@ -337,6 +361,7 @@ export default defineMacro({
       ...unpagedLists,
       ...cans,
       ...historyReads,
+      ...streamReads,
       ...projectionReads,
       ...instanceReads,
       ...queryTimeHandlers,

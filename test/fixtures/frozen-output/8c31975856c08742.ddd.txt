@@ -55,7 +55,7 @@ system AuditHistorySystem {
     stamp onUpdate { updatedAt := now() }
   }
   subdomain Ordering {
-    context Ordering with scaffoldGet(of: ByReference) {
+    context Ordering with scaffoldHandlers, scaffoldGet(of: ByReference) {
       aggregate Order audited with versioned {
         implements timestamped
         reference: string
@@ -136,7 +136,7 @@ system AuditHistorySystem {
       }
     }
   }
-  api OrderingApi with scaffoldGetApi(of: ByReference) from Ordering {
+  api OrderingApi with scaffoldApi(of: Ordering), scaffoldGetApi(of: ByReference) {
     route GET "/orders/{orderId}/change-count" -> Ordering.OrderChangeCount
     route GET "/memos/{memoId}/change-count" -> Ordering.MemoChangeCount
     route GET "/orders/{orderId}/trail" -> Ordering.OrderTrail

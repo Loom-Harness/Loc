@@ -1,0 +1,37 @@
+// Shared kernel: root-level value objects, ambient in every context.
+// (Upstream: identity/FullName, EmailAddress, Telephone, PostalAddress,
+// ContactInformation.)
+
+valueobject FullName {
+  firstName: string
+    check firstNameIsCapitalised: firstName.matches("^[A-Z][a-z]*$") && firstName.length <= 50
+  lastName: string
+    check lastNameIsValid: lastName.matches("^[a-zA-Z'][ a-zA-Z'-]*[a-zA-Z']?$") && lastName.length <= 50
+  function asFormattedName(): string = firstName + " " + lastName
+}
+
+valueobject EmailAddress {
+  address: string
+    check emailAddressIsValid: address.length >= 1 && address.length <= 100 && address.matches("^\\w+([-+.']\\w+)*@\\w+([-.]\\w+)*\\.\\w+([-.]\\w+)*$")
+}
+
+valueobject Telephone {
+  number: string
+    check telephoneIsValid: number.length >= 5 && number.length <= 20 && number.matches("^((\\(\\d{3}\\))|(\\d{3}-))\\d{3}-\\d{4}$")
+}
+
+valueobject PostalAddress {
+  streetAddress: string check streetIsValid: streetAddress.length >= 1 && streetAddress.length <= 100
+  city: string check cityIsValid: city.length >= 1 && city.length <= 100
+  stateProvince: string check stateIsValid: stateProvince.length >= 2 && stateProvince.length <= 100
+  postalCode: string check postalCodeIsValid: postalCode.length >= 5 && postalCode.length <= 12
+  countryCode: string check countryCodeIsTwoChars: countryCode.length == 2
+}
+
+valueobject ContactInformation {
+  emailAddress: EmailAddress
+  postalAddress: PostalAddress
+  primaryTelephone: Telephone
+  secondaryTelephone: Telephone?   // no assertArgumentNotNull upstream
+}
+

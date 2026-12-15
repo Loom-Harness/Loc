@@ -1,0 +1,192 @@
+// RealWorld "Conduit", LOOM-NATIVE design: what a Loom author would write
+// with no obligation to RealWorld's wire format. The contract-faithful
+// attempt is spikes/realworld/model.ddd; FINDINGS.md compares the two.
+system Conduit {
+
+  user {
+    id: string
+  }
+  auth {
+    provider: keycloak
+    oidc {
+      issuer: env("OIDC_ISSUER")
+      clientId: env("OIDC_CLIENT_ID")
+      audience: env("OIDC_AUDIENCE")
+    }
+  }
+
+  subdomain Social {
+    context Blog with scaffoldPaged(of: RecentTagged, requires: Anyone), scaffoldPaged(of: RecentByAuthor, requires: Anyone), scaffoldPaged(of: RecentFavoritedBy, requires: Anyone), scaffoldPaged(of: Feed, requires: SignedIn), scaffoldPaged(of: Thread, requires: Anyone) {
+
+      policy Anyone(): bool = true
+      policy SignedIn(): bool = currentUser.id != ""
+
+      // The public face of a signed-in person. Credentials and e-mail live in
+      // the identity provider; `createdBy` (auditable) is the owner, and
+      // `unique (createdBy)` keeps it to one profile per person.
+      aggregate Profile with auditable {
+        username: string
+        bio: string?
+        image: string?
+        unique (username)
+        unique (createdBy)
+        invariant usernameNotBlank: username.trim().length > 0
+        derived display: string = username
+        create(username: string, bio: string?, image: string?) { }
+        operation update(username: string, bio: string?, image: string?) {
+          requires createdBy == currentUser.id
+          username := username
+          bio := bio
+          image := image
+        }
+      }
+      repository Profiles for Profile { }
+
+      aggregate Follow with auditable {
+        followee: Profile id
+        unique (createdBy, followee)
+        create(followee: Profile id) { }
+        destroy { requires createdBy == currentUser.id }
+      }
+      repository Follows for Follow { }
+
+      // Ownership: `allow write own` composes with the tenant floor and is
+      // refused on a non-tenant aggregate, and the context `write X requires`
+      // gate reads only the caller — so each owned member carries
+      // `requires createdBy == currentUser.id` by hand, and `crudish`
+      // (whose `requires:` takes a parameterless policy) cannot carry it.
+      aggregate Article with auditable {
+        slug: string
+        title: string
+        description: string
+        body: string
+        author: Profile id
+        unique (slug)
+        invariant titleNotBlank: title.trim().length > 0
+        invariant descriptionNotBlank: description.trim().length > 0
+        invariant bodyNotBlank: body.trim().length > 0
+        invariant slugNotBlank: slug.trim().length > 0
+        derived display: string = title
+        create(slug: string, title: string, description: string, body: string, author: Profile id) {
+          requires exists Profile as p where p.id == author && p.createdBy == currentUser.id
+        }
+        operation update(slug: string, title: string, description: string, body: string) {
+          requires createdBy == currentUser.id
+          slug := slug
+          title := title
+          description := description
+          body := body
+        }
+        destroy { requires createdBy == currentUser.id }
+      }
+      repository Articles for Article { }
+
+      // A tag on an article is its own row: `string[]` membership is not
+      // queryable and a `string[]` cannot be grouped, a row can.
+      aggregate Tagging with auditable {
+        article: Article id
+        tag: string
+        unique (article, tag)
+        invariant tagNotBlank: tag.trim().length > 0
+        derived display: string = tag
+        create(article: Article id, tag: string) {
+          requires exists Article as a where a.id == article && a.createdBy == currentUser.id
+        }
+        destroy { requires createdBy == currentUser.id }
+      }
+      repository Taggings for Tagging { }
+
+      aggregate Favorite with auditable {
+        article: Article id
+        unique (createdBy, article)
+        create(article: Article id) { }
+        destroy { requires createdBy == currentUser.id }
+      }
+      repository Favorites for Favorite { }
+
+      aggregate Comment with auditable {
+        article: Article id
+        author: Profile id
+        body: string
+        invariant commentNotBlank: body.trim().length > 0
+        derived display: string = body
+        create(article: Article id, author: Profile id, body: string) {
+          requires exists Profile as p where p.id == author && p.createdBy == currentUser.id
+        }
+        destroy { requires createdBy == currentUser.id }
+      }
+      repository Comments for Comment { }
+
+      // ---- Reads --------------------------------------------------------------
+      criterion Tagged(t: string) of Article =
+        exists Tagging as g where g.article == this.id && g.tag == t
+      criterion ByAuthor(name: string) of Article =
+        exists Profile as p where p.id == this.author && p.username == name
+      criterion FavoritedBy(name: string) of Article =
+        exists Favorite as f where f.article == this.id && (exists Profile as p where p.username == name && p.createdBy == f.createdBy)
+      criterion MyFeed of Article =
+        exists Follow as f where f.createdBy == currentUser.id && f.followee == this.author
+      criterion OnArticle(a: Article id) of Comment = this.article == a
+
+      retrieval RecentTagged(t: string) of Article { where: Tagged(t)  sort: [createdAt desc] }
+      retrieval RecentByAuthor(name: string) of Article { where: ByAuthor(name)  sort: [createdAt desc] }
+      retrieval RecentFavoritedBy(name: string) of Article { where: FavoritedBy(name)  sort: [createdAt desc] }
+      retrieval Feed of Article { where: MyFeed  sort: [createdAt desc] }
+      retrieval Thread(a: Article id) of Comment { where: OnArticle(a)  sort: [createdAt asc] }
+
+      projection TagCloud requires true {
+        tag: string  uses: int
+        from Tagging as g
+        group by g.tag
+        select tag = g.tag, uses = count()
+      }
+      projection FavoriteCounts requires true {
+        article: Article id  favorites: int
+        from Favorite as f
+        group by f.article
+        select article = f.article, favorites = count()
+      }
+
+      // ---- Who may do what ------------------------------------------------------
+      // Anyone may read; every write needs a signed-in caller, and each owned
+      // member adds its row-ownership gate above.
+      policy {
+        read Profile requires true
+        read Follow requires true
+        read Article requires true
+        read Tagging requires true
+        read Favorite requires true
+        read Comment requires true
+        write Profile requires currentUser.id != ""
+        write Follow requires currentUser.id != ""
+        write Article requires currentUser.id != ""
+        write Tagging requires currentUser.id != ""
+        write Favorite requires currentUser.id != ""
+        write Comment requires currentUser.id != ""
+      }
+    }
+  }
+
+  storage primary { type: postgres }
+  resource blogState { for: Blog, kind: state, use: primary }
+
+  api ConduitApi with scaffoldPagedApi(of: RecentTagged), scaffoldPagedApi(of: RecentByAuthor), scaffoldPagedApi(of: RecentFavoritedBy), scaffoldPagedApi(of: Feed), scaffoldPagedApi(of: Thread) from Social { }
+
+  deployable api {
+    platform: node
+    contexts: [Blog]
+    dataSources: [blogState]
+    serves: ConduitApi
+    port: 3000
+    auth: required
+  }
+
+  ui ConduitWeb with scaffold(subdomains: [Social]) { }
+  deployable web {
+    platform: web
+    targets: api
+    ui: ConduitWeb
+    design: shadcn
+    port: 3001
+  }
+}

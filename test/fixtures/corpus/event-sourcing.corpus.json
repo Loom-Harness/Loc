@@ -2,5 +2,10 @@
   "//": "Gate for D-VANILLA-ES-HOME (docs/decisions).",
   "title": "`persistedAs: eventLog` — append-only stream + appliers",
   "doc": "workflow",
-  "backends": "ALL"
+  "backends": "ALL",
+  "apiCaller": {
+    "uncalled": {
+      "route:GET /api/accounts/{id}/events": "eventStream"
+    }
+  }
 }
