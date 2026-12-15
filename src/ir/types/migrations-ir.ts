@@ -118,6 +118,11 @@ export interface ColumnShape {
 export interface FKShape {
   column: string;
   refTable: string;
+  /** The schema of `refTable` when it is another context's table
+   *  (`crossContextForeignKeys`); absent for a table in the holder's own
+   *  schema.  Part of the constraint's identity: a snapshot that gains or
+   *  loses it records a different constraint. */
+  refSchema?: string;
   onDelete: "cascade" | "restrict";
 }
 

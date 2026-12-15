@@ -12,6 +12,7 @@ import {
   tableNameFor,
 } from "../ir/enrich/storage-names.js";
 import { eventLogCarriesTenant, STREAM_TENANT_METADATA } from "../ir/enrich/stream-tenancy.js";
+import { crossContextForeignKeys } from "../ir/plan/cross-context-fk.js";
 import { DELIVERY_COLUMNS, DELIVERY_KEY_INDEX } from "../ir/plan/delivery.js";
 import {
   IDEMPOTENCY_COLUMNS,
@@ -26,7 +27,12 @@ import {
   hasStateRow,
   inboxDedupes,
 } from "../ir/plan/index.js";
-import { chainKey, type MigrationChainUnit, migrationChains } from "../ir/plan/migration-chains.js";
+import {
+  chainKey,
+  contextHosts,
+  type MigrationChainUnit,
+  migrationChains,
+} from "../ir/plan/migration-chains.js";
 import {
   FROZEN_SYSTEM_TABLES,
   type SystemTables,
@@ -98,6 +104,7 @@ import {
   type ValueCollectionIR,
   valueCollectionsFor,
 } from "../ir/util/value-collections.js";
+import { factsFor } from "../platform/metadata.js";
 import {
   AUDIT_RECORD_COLUMNS,
   AUDIT_RECORD_INDEXES,
@@ -219,6 +226,11 @@ export function schemaFromModule(
    *  chain records them).  Defaults to the frozen spelling for schema-only
    *  callers. */
   systemTables: SystemTables = FROZEN_SYSTEM_TABLES,
+  /** The other-context tables a context's references carry a foreign key to
+   *  (`crossContextForeignKeys`): target table name → its schema.
+   *  `buildMigrations` answers it from the plan; schema-only callers have none. */
+  crossContextRefs: (ctx: EnrichedBoundedContextIR) => ReadonlyMap<string, string> = () =>
+    new Map(),
 ): SchemaSnapshot {
   const tables: TableShape[] = [];
   const withContext = include !== "runtime";
@@ -473,18 +485,22 @@ export function schemaFromModule(
   // Machinery, not domain — no context schema.
   if (withRuntime && ownsIntervalTimer)
     tables.push(timerClaimTableShape(module.name, systemTables));
-  // Cross-context id references get NO foreign key (M-T4.4): the SQL
-  // renderer qualifies an FK with the REFERENCING table's schema, so a
-  // reference into another context would point at a table that doesn't
-  // exist in that schema — and once contexts split across deployables the
-  // target lives in another database entirely.  Keep an FK only when its
-  // target table exists in the same (context) schema; the column and its
-  // index stay either way (id-only linkage, the cross-aggregate contract).
+  // An `X id` into another context is a foreign key only where the plan says
+  // so (`crossContextForeignKeys`: the producer's tables share the writer's
+  // database); the SQL renderer qualifies every other FK with the
+  // referencing table's schema, so a target elsewhere would not resolve.
+  // The column and its index stay either way (id-only linkage).
   const bySchemaAndName = new Set(tables.map((t) => `${t.schema ?? ""}.${t.name}`));
+  const crossBySchema = new Map<string, ReadonlyMap<string, string>>();
+  for (const ctx of module.contexts)
+    crossBySchema.set(contextSchemaOf(ctx) ?? "", crossContextRefs(ctx));
   for (const t of tables) {
-    t.foreignKeys = t.foreignKeys.filter((fk) =>
-      bySchemaAndName.has(`${t.schema ?? ""}.${fk.refTable}`),
-    );
+    const cross = crossBySchema.get(t.schema ?? "");
+    t.foreignKeys = t.foreignKeys.flatMap((fk) => {
+      if (bySchemaAndName.has(`${t.schema ?? ""}.${fk.refTable}`)) return [fk];
+      const refSchema = cross?.get(fk.refTable);
+      return refSchema === undefined ? [] : [{ ...fk, refSchema }];
+    });
   }
   for (const t of tables) t.indexes = withoutIndexesImpliedByUnique(t.indexes);
   // The snapshot stays alphabetical (a stable, diff-friendly record);
@@ -2901,6 +2917,28 @@ export function buildMigrations(
     const d = sys.deployables.find((x) => x.name === host);
     return d !== undefined && keepsIdempotencyStore(d, sys);
   };
+  // The tables a context's references hold a foreign key to in another
+  // context (`crossContextForeignKeys`), as the writing deployable sees them.
+  const crossContextRefs = (ctx: EnrichedBoundedContextIR): ReadonlyMap<string, string> => {
+    const schemaOfTable = new Map<string, string>();
+    const host = contextHosts(sys).get(ctx.name);
+    const dep = sys.deployables.find((d) => d.name === host);
+    if (!dep) return schemaOfTable;
+    const frozen = factsFor(dep.platform)?.frozen !== false;
+    for (const agg of ctx.aggregates) {
+      for (const ref of crossContextForeignKeys(agg, ctx, allSystemContexts, {
+        sys,
+        dep,
+        frozen,
+      })) {
+        const producer = allSystemContexts.find((c) => c.name === ref.context)!;
+        const target = producer.aggregates.find((a) => a.name === ref.target)!;
+        const schema = schemaOf(target, producer) ?? contextSchemaOf(producer);
+        if (schema !== undefined) schemaOfTable.set(tableNameFor(ref.target), schema);
+      }
+    }
+    return schemaOfTable;
+  };
   const baselineOf = new Map<string, SchemaSnapshot | null>();
   const nextOf = new Map<string, SchemaSnapshot>();
   for (const u of chains) {
@@ -2928,6 +2966,7 @@ export function buildMigrations(
         u.kind === "deployable" && keepsIdempotencyHost(u.host),
         (ctx) => contextHasOutbox(ctx, sys),
         systemTablesOfHost(sys, u.host),
+        crossContextRefs,
       ),
     );
   }
