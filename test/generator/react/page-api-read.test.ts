@@ -5,7 +5,7 @@
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../../_helpers/index.js";
 
-const system = (route: string, of: string) => `
+const system = (route: string, of: string, use = "") => `
 system Shop {
   subdomain Sales {
     context Sales {
@@ -21,6 +21,7 @@ system Shop {
     api Sales: SalesApi
     page P {
       route: "${route}"
+      ${use}
       body: QueryView { of: ${of}, data: rows => Text { "x" } }
     }
   }
@@ -102,5 +103,40 @@ describe("a page write through an api operation", () => {
     // Absence: a page with no route id reads no `useParams`, and the hook is bound to the state field.
     expect(page).not.toContain("useParams");
     expect(page).toContain("usePlaceOrderOrder(chosen");
+  });
+});
+
+const useSystem = (use: string, text: string) => `
+system Shop {
+  subdomain Sales { context Sales {
+    aggregate Order with crudish { status: string }
+    repository Orders for Order { }
+  } }
+  api SalesApi from Sales
+  storage primary { type: postgres }
+  resource orderState { for: Sales, kind: state, use: primary }
+  deployable svc { platform: node, contexts: [Sales], dataSources: [orderState], serves: [SalesApi], port: 3000 }
+  ui Web {
+    page P {
+      route: "/p/:id"
+      ${use}
+      body: Text { ${text} }
+    }
+  }
+  deployable fe { platform: web, design: shadcn, targets: svc, ui: Web, port: 3001 }
+}`;
+
+describe("a page's use handle", () => {
+  it("renders the read it names, as the inline read does", async () => {
+    const inline = (
+      await generateSystemFiles(useSystem("", "SalesApi.getOrderById(id: id).data.status"))
+    ).get("fe/src/pages/p.tsx");
+    const viaUse = (
+      await generateSystemFiles(
+        useSystem("use order = SalesApi.getOrderById(id: id)", "order.data.status"),
+      )
+    ).get("fe/src/pages/p.tsx");
+    expect(viaUse).toBeDefined();
+    expect(viaUse).toBe(inline);
   });
 });

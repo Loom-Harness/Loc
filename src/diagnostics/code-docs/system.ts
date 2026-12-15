@@ -5,6 +5,7 @@
 // wrong family.
 
 export const anchors: Readonly<Record<string, string>> = {
+  "loom.api-use-not-a-call": "../page-metamodel.md#calling-an-api-operation",
   "loom.api-call-unknown-operation": "../page-metamodel.md#calling-an-api-operation",
   "loom.api-call-argument": "../page-metamodel.md#calling-an-api-operation",
   "loom.api-call-unserved": "../page-metamodel.md#calling-an-api-operation",

@@ -641,6 +641,8 @@ function printPageProp(node: PageProp): string {
       return `canonical: ${quote(node.value)}`;
     case "DerivedProp":
       return printDerivedProp(node);
+    case "UseProp":
+      return `use ${node.name} = ${printExpr(node.value)}`;
     case "ActionDecl":
       return printActionDecl(node);
     default: {

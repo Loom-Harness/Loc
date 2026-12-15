@@ -836,6 +836,18 @@ system S {
 
   // A Loom-authored write (an operation that changes the row, a destroy, a
   // `<Repo>.remove`) of an aggregate whose save precondition refuses it always.
+  "loom.api-use-not-a-call": `
+system S {
+  subdomain Notes { context NotesCtx {
+    aggregate Note with crudish { title: string }
+    repository Notes for Note { }
+  } }
+  api NotesApi from Notes
+  ui Web { page Board { route: "/board"
+    use notes = NotesApi
+    body: Stack { Text { "x" } } } }
+}
+`,
   "loom.append-only-write": repoOnly(`    aggregate Ledger with appendOnly {
       note: string
       create(note: string) { }

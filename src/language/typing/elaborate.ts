@@ -95,6 +95,7 @@ import type {
   TypeRef,
   Ui,
   UiFunction,
+  UseProp,
   ValueObject,
   Workflow,
   WorkflowCreateDecl,
@@ -675,6 +676,32 @@ export class Elaborator {
       }
       for (const d of decls) {
         if (isDerivedProp(d)) s.bind(d.name, this.resolveType(d.type, s), d, "derived");
+      }
+      // A `use` handle is typed as the read it names: `data`, the loading and
+      // error flags.
+      for (const d of decls) {
+        if (d.$type !== "UseProp") continue;
+        const use = d as UseProp;
+        const read = this.synth(use.value, s);
+        const rows: Ty =
+          read.kind === "generic" && read.ctor === "paged"
+            ? { kind: "array", element: read.arg, pagedMeta: true }
+            : read;
+        s.bind(
+          use.name,
+          Ty.record({
+            of: "fields",
+            name: "__QueryHandle__",
+            fields: {
+              data: rows,
+              isLoading: Ty.prim("bool"),
+              isError: Ty.prim("bool"),
+              error: Ty.opt(Ty.prim("string")),
+            },
+          }),
+          d,
+          "derived",
+        );
       }
       for (const d of decls) {
         if (isActionDecl(d)) {
@@ -1866,6 +1893,25 @@ export class Elaborator {
       if (op) {
         this.types.set(node, Ty.unknown("not-a-value"));
         this.synthArgs(ms.args, scope);
+        // A read's handle properties (`.data`, `.isLoading`, `.error`) stay on
+        // the read, as they do on an aggregate-shaped read.
+        const prop = e.suffixes[1];
+        if (isMemberSuffix(prop) && !prop.call && QUERY_HANDLE_PROPS.has(String(prop.member))) {
+          const rows =
+            op.kind === "generic" && op.ctor === "paged"
+              ? ({ kind: "array", element: op.arg, pagedMeta: true } as Ty)
+              : op;
+          const name = String(prop.member);
+          const t: Ty =
+            name === "data"
+              ? rows
+              : name.startsWith("is")
+                ? Ty.prim("bool")
+                : name === "error"
+                  ? Ty.opt(Ty.prim("string"))
+                  : Ty.unknown("no-rule");
+          return { t, consumed: 2 };
+        }
         return { t: op, consumed: 1 };
       }
     }

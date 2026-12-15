@@ -30,6 +30,10 @@ export const segments = [
 ] as const;
 
 export const messages = {
+  "loom.api-use-not-a-call": (p: { name: unknown }) =>
+    `\`use ${p.name} = …\` names a call on an api operation, \`<Api>.<operation>(args)\`, ` +
+    `as in \`use order = SalesApi.getOrderById(id: id)\`; its parts read as ` +
+    `\`${p.name}.data\`, \`${p.name}.isLoading\` and \`${p.name}.error\`.`,
   // ----------------------------------------------------------------------
   // src/ir/validate/checks/page-call-checks.ts — a page's call on an api
   // ----------------------------------------------------------------------

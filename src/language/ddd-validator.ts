@@ -126,6 +126,7 @@ import {
   checkUnions,
   checkUnknownMemberAccess,
   checkUnknownNameRefs,
+  checkUseHandles,
   checkUserVisibleConcat,
   checkWorkflowExplicitSave,
 } from "./validators/index.js";
@@ -447,6 +448,7 @@ export class DddValidator {
     // `let x: T = e` — the value against the declared type.
     guard("let-annotations", model, () => checkLetAnnotations(model, accept));
     guard("page-links", model, () => checkPageLinks(model, accept));
+    guard("use-handles", model, () => checkUseHandles(model, accept));
     guard("frames", model, () => checkFrames(model, accept));
     guard("let-rebindings", model, () => checkLetRebindings(model, accept));
     // The `extern` ↔ body pairing on commandHandler / queryHandler
