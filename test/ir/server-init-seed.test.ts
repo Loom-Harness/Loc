@@ -33,7 +33,7 @@ const SYS = (field: string) => `
 system Acct {
   subdomain S {
     context C {
-      valueobject Cost { amount: money  currency: string }
+      valueObject Cost { amount: money  currency: string }
       enum Tier { Free, Paid }
       aggregate Account with crudish {
         email: string

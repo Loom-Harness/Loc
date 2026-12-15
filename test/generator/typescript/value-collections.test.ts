@@ -10,7 +10,7 @@ const FIXTURE = `
 system VA {
   subdomain S {
     context C {
-      valueobject Cost { amount: decimal currency: string }
+      valueObject Cost { amount: decimal currency: string }
       aggregate Order with crudish {
         name: string
         charges: Cost[]
@@ -134,7 +134,7 @@ const OPT_FIXTURE = `
 system VB {
   subdomain S {
     context C {
-      valueobject Cost { amount: decimal currency: string }
+      valueObject Cost { amount: decimal currency: string }
       aggregate Bill with crudish {
         name: string
         note: string?

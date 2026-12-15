@@ -150,7 +150,8 @@ describe("e2e `destroy` — the canonical DELETE route", () => {
         }
         storage pg { type: postgres }
         resource s { for: Orders, kind: state, use: pg }
-        deployable d { platform: node contexts: [Orders] dataSources: [s] port: 4000 }
+        deployable d { platform: node contexts: [Orders] dataSources: [s] port: 4000   serves: none
+}
         test e2e "delete it" against d {
           let a = api.orders.create({ code: "A" })
           api.orders.destroy(a)

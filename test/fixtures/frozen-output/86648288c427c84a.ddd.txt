@@ -5,8 +5,8 @@
       context Rules {
         aggregate AttributeDefinition { name: string }
         repository AttributeDefinitions for AttributeDefinition { }
-        valueobject Condition { attribute: AttributeDefinition id?  label: string }
-        valueobject Anchor { attribute: AttributeDefinition id? }
+        valueObject Condition { attribute: AttributeDefinition id?  label: string }
+        valueObject Anchor { attribute: AttributeDefinition id? }
         aggregate RuleSet {
           name: string
           conditions: Condition[]

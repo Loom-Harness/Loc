@@ -41,7 +41,7 @@ system VoFieldDefault {
     context Invoicing {
       enum Tier { free  paid }
 
-      valueobject Cost {
+      valueObject Cost {
         amount: decimal
         currency: string
         invariant amount >= 0

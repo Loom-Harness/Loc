@@ -53,7 +53,7 @@ system S {
   subdomain P {
     context T {
       event Pinged { n: int }
-      valueobject Qty {
+      valueObject Qty {
         n: int
         invariant n >= 0
 ${at("value-object")}

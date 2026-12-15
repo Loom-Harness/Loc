@@ -52,7 +52,7 @@ const src = `
 system Shared {
   subdomain Left {
     context Alpha {
-      published valueobject Cost { amount: decimal  currency: string }
+      published valueObject Cost { amount: decimal  currency: string }
       aggregate Invoice with crudish { total: Cost }
       repository Invoices for Invoice { }
     }
@@ -88,7 +88,7 @@ const sameContextSrc = `
 system Shared {
   subdomain Left {
     context Alpha {
-      published valueobject Cost { amount: decimal  currency: string }
+      published valueObject Cost { amount: decimal  currency: string }
       aggregate Invoice with crudish { total: Cost }
       aggregate Payment with crudish { paid: Cost }
       repository Invoices for Invoice { }

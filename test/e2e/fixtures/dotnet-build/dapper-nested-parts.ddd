@@ -16,7 +16,7 @@ system DapperNestedParts {
     context Orders {
       enum StickerKind { Fragile, Priority }
 
-      valueobject Weight {
+      valueObject Weight {
         grams: int
       }
 

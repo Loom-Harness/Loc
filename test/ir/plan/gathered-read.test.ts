@@ -78,7 +78,8 @@ system S {
     dataSources: [ordersState]
     port: 4001
     auth: required
-  }
+    serves: none
+}
 }`;
 
 async function load(): Promise<{ sys: SystemIR; contexts: BoundedContextIR[] }> {

@@ -106,7 +106,7 @@ describe("loom.field-default-not-constant", () => {
     expect(part.join("\n")).toContain("Line.doubled");
 
     const vo = await errorsFor(`
-      valueobject Span {
+      valueObject Span {
         from2: int
         to2: int
         width: int = this.to2

@@ -35,7 +35,8 @@ const SRC = `
     storage primary { type: postgres }
     storage pg { type: postgres }
     resource cState { for: C, kind: state, use: pg }
-    deployable api { platform: dotnet  contexts: [C]  dataSources: [cState]  port: 3000 }
+    deployable api { platform: dotnet  contexts: [C]  dataSources: [cState]  port: 3000   serves: none
+}
   }
 `;
 

@@ -102,7 +102,7 @@ deployable shop { platform: web, targets: api, ui: Shop, design: vuetify }
 The grammar accepts two forms:
 
 ```ddd
-deployable api1 { platform: node,        ... }              // bareword
+deployable api1 { platform: node,        ...  }              // bareword
 deployable api2 { platform: "node@v5",   ... }              // pinned
 ```
 
@@ -149,8 +149,8 @@ in-flight tracker in
 [`plans/realization-axes-rollout.md`](https://github.com/Loom-Harness/Loc/blob/cadbe3ba12fb833565704cb9d628c8f41b2090a8/docs/old/plans/realization-axes-rollout.md)):
 
 ```ddd
-deployable api { platform: dotnet { persistence: dapper }   ... }
-deployable web { platform: node   { persistence: mikroorm } ... }
+deployable api { platform: dotnet { persistence: dapper }   ...  serves: none }
+deployable web { platform: node   { persistence: mikroorm } ...  serves: none }
 ```
 
 Each axis has a per-platform **menu** of real adapters; an out-of-menu or
@@ -218,7 +218,7 @@ The document sub-case below is the one feature with a partial story:
 | Feature | `elixir` (vanilla) | Gate (fail-fast) |
 |---|---|---|
 | Event-sourced storage `persistedAs: eventLog` | ✓ emits (incl. every `apply(…)` fold shape²) | — |
-| Event-sourced **workflow** (`eventSourced` saga) | ✓ emits (per-correlation stream + fold) | — (no per-backend gate) |
+| Event-sourced **workflow** (`persistedAs: eventLog` saga) | ✓ emits (per-correlation stream + fold) | — (no per-backend gate) |
 | Provenanced fields (runtime trace) | ✓ emits | — |
 | `shape: document` aggregate | ✓ CRUD + finds/ops/functions/returning-ops; small residual gated¹ | `loom.vanilla-document-unsupported` (sub-case) |
 | `or`-union-returning op with `emit`/`add`/`remove` body | ✓ full bodies | — |

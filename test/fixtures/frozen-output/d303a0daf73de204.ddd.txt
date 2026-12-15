@@ -32,5 +32,6 @@ system Broker {
     dataSources: [ordersState, salesJobs]
     channels: [ratesBus]
     port: 5002
+  serves: none
   }
 }

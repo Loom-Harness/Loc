@@ -227,7 +227,7 @@ system S {
     fixture: fx(
       thing(
         "aggregate Thing with crudish { name: string  contains lines: Line[]  entity Line { qty: int } }",
-        "    retrieval R of Thing { where: true sort: [lines.nope asc] }",
+        "    retrieval R of Thing { where true sort: [lines.nope asc] }",
       ),
       "lines.nope",
     ),

@@ -32,7 +32,7 @@ const SOURCE = `
 system NodeDebugDemo {
   subdomain Sales {
     context Orders {
-      valueobject Cost {
+      valueObject Cost {
         amount: int
         currency: string
       }

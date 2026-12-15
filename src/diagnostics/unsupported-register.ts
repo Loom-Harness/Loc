@@ -187,7 +187,7 @@ export const UNSUPPORTED_REGISTER: readonly UnsupportedEntry[] = [
       "(`vanilla/match-stmt-emit.ts`), a domain service's tail `case` is its value, and a " +
       "workflow / handler / reactor body runs it as one `{:ok, _} <- (case … end)` with-clause.  " +
       "What is left: `#return-in-arm`, `#guard-in-arm`, `#arm-statement` and `#event-sourced` " +
-      "(an event-sourced command body or `eventSourced` workflow handler) — each a change to how " +
+      "(an event-sourced command body or `persistedAs: eventLog` workflow handler) — each a change to how " +
       "a Phoenix body is built — and `#multi-success`: a union subject with two " +
       "success variants, whose `{:ok, value}` tuples carry no tag on Phoenix (the expression " +
       "`match` reads the same untagged tuple), so telling them apart needs the success value " +
@@ -218,7 +218,7 @@ export const UNSUPPORTED_REGISTER: readonly UnsupportedEntry[] = [
       "aggregate or payload result.  Shipped: `X id` / `string` / `int` / `long` / `bool`, the " +
       "create's own workflow (`return this`, its instance state), and `T or E` unions whose " +
       "success variants are those or payloads or aggregates (answered as `<Agg>Response`).  " +
-      "(The `eventSourced` refusal is a permanent rule with its own code, " +
+      "(The `persistedAs: eventLog` refusal is a permanent rule with its own code, " +
       "`loom.workflow-return-event-sourced`.)",
     mission: "#4572",
     verified: false,

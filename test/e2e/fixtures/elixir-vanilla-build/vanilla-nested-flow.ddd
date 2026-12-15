@@ -18,7 +18,7 @@ system Shop {
         operation confirm() { open := false }
       }
       repository Orders for Order { }
-      retrieval PendingQ(d: bool) of Order { where: this.open == d }
+      retrieval PendingQ(d: bool) of Order { where this.open == d }
       domainService Adjust {
         operation run(target: Order) { target.confirm() }
       }

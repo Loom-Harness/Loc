@@ -3,7 +3,7 @@
         subdomain M {
           context C {
             enum CurrencyCode { USD, EUR, GBP }
-            valueobject Price {
+            valueObject Price {
               amount: decimal
               currency: CurrencyCode
             }

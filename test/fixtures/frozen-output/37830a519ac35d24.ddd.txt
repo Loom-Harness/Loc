@@ -2,7 +2,7 @@
 system Dm {
   subdomain Sales {
     context Orders {
-      valueobject Cost { amount: int  currency: string }
+      valueObject Cost { amount: int  currency: string }
       enum Kind { A, B }
       aggregate Order with crudish {
         code: string

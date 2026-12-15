@@ -20,11 +20,11 @@ const SYSTEM = `
 system PS {
   subdomain D {
     context Shop {
-      valueobject Coordinates {
+      valueObject Coordinates {
         lat: decimal
         lon: decimal
       }
-      valueobject Listing {
+      valueObject Listing {
         title: string
         price: money
         location: Coordinates

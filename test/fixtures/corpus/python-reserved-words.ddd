@@ -37,7 +37,7 @@ system PythonReservedWords {
       // named `lambda`, the wire value and the stored column must still be.
       enum Mode { lambda, plain }
 
-      valueobject Span {
+      valueObject Span {
         yield: int
         label: string
       }

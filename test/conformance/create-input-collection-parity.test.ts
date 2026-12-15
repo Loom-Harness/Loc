@@ -45,7 +45,7 @@ import { platformSource } from "../fixtures/corpus/backends.js";
 const FIXTURE = (platform: string) => `system S {
   subdomain D {
     context C {
-      valueobject Leg { origin: string  dest: string }
+      valueObject Leg { origin: string  dest: string }
       aggregate Voyage with crudish {
         code: string
         legs: Leg[]

@@ -32,7 +32,7 @@ system ExpressionShowcase {
 
       enum Tier { Basic, Plus, Premium }
 
-      valueobject Price {
+      valueObject Price {
         amount: decimal
         currency: string
       }

@@ -19,7 +19,7 @@
 system JavaShadowedTypeNames {
   subdomain Core {
     context Books {
-      valueobject Map { label: string, weight: int }
+      valueObject Map { label: string, weight: int }
 
       aggregate Embedded {
         name: string

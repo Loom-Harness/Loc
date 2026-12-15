@@ -3,7 +3,7 @@
 //
 // `money[]` / `decimal[]` persist as `numeric(19,4).array()`, and drizzle hands
 // back the ELEMENT column's runtime type per item — i.e. `string[]`.  The
-// hydrate had arms for optional / primitive / id / enum / valueobject and then
+// hydrate had arms for optional / primitive / id / enum / valueObject and then
 // fell through to the bare column, so a `money[]` reached `_rehydrate` (typed
 // `Decimal[]`) as raw strings: the read never produced `Decimal`s and every
 // downstream `.eq` / arithmetic on an element blew up.  The write half had the

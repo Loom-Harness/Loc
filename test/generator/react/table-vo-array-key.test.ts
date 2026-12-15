@@ -14,7 +14,7 @@ const page = (table: string) => `
     api CatalogApi from Catalog
     subdomain Catalog {
       context C {
-        valueobject PriceBreak { minQty: int  price: money }
+        valueObject PriceBreak { minQty: int  price: money }
         aggregate Product {
           name: string
           breaks: PriceBreak[]

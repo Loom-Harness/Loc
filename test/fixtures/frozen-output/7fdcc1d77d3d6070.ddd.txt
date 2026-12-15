@@ -18,11 +18,11 @@ system RetrievalShop {
       criterion HighScore(min: int) of Customer = score >= min
 
       retrieval ByRegion(rgn: string) of Customer {
-        where: InRegion(rgn)
+        where InRegion(rgn)
         sort:  [name asc]
       }
       retrieval ActiveHighScorers(min: int) of Customer {
-        where: ActiveCustomer && HighScore(min)
+        where ActiveCustomer && HighScore(min)
         sort:  [score desc, name asc]
       }
 

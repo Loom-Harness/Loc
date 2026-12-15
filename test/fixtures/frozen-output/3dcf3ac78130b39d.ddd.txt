@@ -1,7 +1,7 @@
 system Shop {
   subdomain Sales {
     context Orders {
-      valueobject Reading { celsius: decimal  label: string }
+      valueObject Reading { celsius: decimal  label: string }
       aggregate Sample {
         code: string
         price: decimal

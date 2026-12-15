@@ -332,7 +332,7 @@ system S {
   });
 
   it("does not touch a value-object member read", async () => {
-    const e = await errs(`valueobject Cost2 { amount: money  currency: string }
+    const e = await errs(`valueObject Cost2 { amount: money  currency: string }
       aggregate A with crudish {
         price: Cost2
         derived amt: money = price.amount

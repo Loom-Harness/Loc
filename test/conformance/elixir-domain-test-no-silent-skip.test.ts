@@ -87,7 +87,7 @@ describe("vanilla Elixir domain-test emitter — no silent skips", () => {
   it("full-ports the breadth of the domain-test idiom (inline corpus)", async () => {
     const files = await generateSystemFiles(
       elixirSystem(`
-      valueobject Cost { amount: money  currency: string  invariant amount >= 0.0 }
+      valueObject Cost { amount: money  currency: string  invariant amount >= 0.0 }
       aggregate Order {
         customer: string
         total: money

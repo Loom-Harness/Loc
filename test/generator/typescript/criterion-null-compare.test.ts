@@ -60,8 +60,8 @@ describe("drizzle lowers a null comparison to isNull / isNotNull (F-007)", () =>
   it("`!= null` becomes isNotNull and `== null` becomes isNull", async () => {
     const src = await repo(`      criterion Assigned() of WorkOrder = this.technicianId != null
       criterion Unassigned() of WorkOrder = this.technicianId == null
-      retrieval AssignedOrders() of WorkOrder { where: Assigned() }
-      retrieval UnassignedOrders() of WorkOrder { where: Unassigned() }`);
+      retrieval AssignedOrders() of WorkOrder { where Assigned() }
+      retrieval UnassignedOrders() of WorkOrder { where Unassigned() }`);
 
     expect(src).toContain(
       "const assignedCriterion = () => isNotNull(schema.workOrders.technicianId);",
@@ -80,8 +80,8 @@ describe("drizzle lowers a null comparison to isNull / isNotNull (F-007)", () =>
   it("sees the literal on the LEFT and through parentheses", async () => {
     const src = await repo(`      criterion Reversed() of WorkOrder = null != this.technicianId
       criterion Parenthesised() of WorkOrder = (this.technicianId) == (null)
-      retrieval ReversedOrders() of WorkOrder { where: Reversed() }
-      retrieval ParenOrders() of WorkOrder { where: Parenthesised() }`);
+      retrieval ReversedOrders() of WorkOrder { where Reversed() }
+      retrieval ParenOrders() of WorkOrder { where Parenthesised() }`);
 
     expect(src).toContain(
       "const reversedCriterion = () => isNotNull(schema.workOrders.technicianId);",
@@ -96,9 +96,9 @@ describe("drizzle lowers a null comparison to isNull / isNotNull (F-007)", () =>
     const src = await repo(`      criterion Titled(t: string) of WorkOrder = this.title == t
       criterion NotTitled(t: string) of WorkOrder = this.title != t
       criterion Assigned() of WorkOrder = this.technicianId != null
-      retrieval TitledOrders(t: string) of WorkOrder { where: Titled(t) }
-      retrieval NotTitledOrders(t: string) of WorkOrder { where: NotTitled(t) }
-      retrieval AssignedOrders() of WorkOrder { where: Assigned() }`);
+      retrieval TitledOrders(t: string) of WorkOrder { where Titled(t) }
+      retrieval NotTitledOrders(t: string) of WorkOrder { where NotTitled(t) }
+      retrieval AssignedOrders() of WorkOrder { where Assigned() }`);
 
     expect(src).toContain("eq(schema.workOrders.title, t)");
     expect(src).toContain("ne(schema.workOrders.title, t)");

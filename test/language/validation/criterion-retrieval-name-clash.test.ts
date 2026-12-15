@@ -43,7 +43,7 @@ describe("loom.criterion-retrieval-name-clash", () => {
   it("is an error when a retrieval reuses a criterion's name", async () => {
     const hit = (
       await diags(
-        "retrieval InRegion(rgn: string) of Order { where: this.region == rgn  sort: [code asc] }",
+        "retrieval InRegion(rgn: string) of Order { where this.region == rgn  sort: [code asc] }",
       )
     ).find((d) => d.code === CLASH);
     expect(hit?.severity).toBe(1);
@@ -54,7 +54,7 @@ describe("loom.criterion-retrieval-name-clash", () => {
   it("is quiet when the names differ", async () => {
     const codes = (
       await diags(
-        "retrieval InRegionSorted(rgn: string) of Order { where: InRegion(rgn)  sort: [code asc] }",
+        "retrieval InRegionSorted(rgn: string) of Order { where InRegion(rgn)  sort: [code asc] }",
       )
     ).map((d) => d.code);
     expect(codes).not.toContain(CLASH);

@@ -134,7 +134,7 @@ const HOSTILE_TOAST = `system HostileToast {
 const HOSTILE_VO = `system HostileVo {
   subdomain Catalog {
     context Catalog {
-      valueobject Label {
+      valueObject Label {
         text: string
         weight: int
         invariant labelLength: text.length >= 3

@@ -3,7 +3,7 @@ system RW {
   subdomain S {
     context C {
       enum Kind { case, plain }
-      valueobject Span { double: int  char: string }
+      valueObject Span { double: int  char: string }
       event Switched { case: string  do: int }
       aggregate Owner with crudish { label: string }
       aggregate Ticket with crudish {

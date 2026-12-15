@@ -76,7 +76,7 @@ The names Loom ships as built-in types and declarations are reserved by the
 language itself, from one list (`src/util/builtin-type-names.ts`): the types
 `File`, `AuditEntry`, `bytes`, `ParseError`, and the parse
 service's declarations `ParseTarget`, `ParseFailure`, `TextParser`.  An
-authored declaration with one of them (`valueobject ParseError { … }`) fails
+authored declaration with one of them (`valueObject ParseError { … }`) fails
 with the same `loom.parse-error#reserved-name` diagnostic.  `Done`,
 `Rejected` and `Exhausted` are not on it: they are soft keywords, meaningful
 only as the arms of a `match` on a `send`.  The full set is in
@@ -102,7 +102,7 @@ refs and, being soft, field names too.  `of`, `allow`, `deny`, `local`, `deep`,
 `global`, `policy` and `persistence` are in the shared set, so `aggregate Claim { policy:
 Policy id }` parses.  `slot` is in the set too: its only hard position is
 the `component` element-param type, exactly the shape `money` and `action`
-already had, so `valueobject Berth { slot: int }` parses now.  The source of truth is the rule set in
+already had, so `valueObject Berth { slot: int }` parses now.  The source of truth is the rule set in
 `src/language/ddd.langium`, pinned by
 `test/language/parsing/keyword-identifier-completeness.test.ts` and
 `test/language/parsing/reserved-field-name-widening.test.ts`.
@@ -137,7 +137,7 @@ context Sales {
 system Shop {
     storage db { type: postgres }
     resource salesState { for: Sales, kind: state, use: db }
-    deployable sales { platform: node, contexts: [Sales], dataSources: [salesState] }
+    deployable sales { platform: node, contexts: [Sales], dataSources: [salesState], serves: none }
 }
 
 // Another project: subdomains and several deployables.  `generate system`
@@ -150,11 +150,11 @@ system Acme {
     resource ordersState   { for: Orders,   kind: state, use: primary }
     deployable api {
         platform: dotnet, contexts: [Products, Orders],
-        dataSources: [productsState, ordersState], port: 8080
+        dataSources: [productsState, ordersState], port: 8080, serves: none
     }
     deployable web {
         platform: node, contexts: [Products],
-        dataSources: [productsState], port: 3000
+        dataSources: [productsState], port: 3000, serves: none
     }
 }
 ```
@@ -163,7 +163,7 @@ A source with contexts but no deployable parses and validates but
 generates nothing — code is emitted per deployable.
 
 What may sit at the **file root** (grammar `ModelMember`): `system`,
-`subdomain`, `context`, the ambient shared-kernel types (`valueobject`,
+`subdomain`, `context`, the ambient shared-kernel types (`valueObject`,
 `enum`, `payload`-family records, `component`, expression-form `function`,
 `capability`), a `migration "…" { … }` ledger block, the traceability
 declarations (`requirement` / `solution` / `testCase`), a unit
@@ -190,14 +190,14 @@ system Shop {
     storage primary { type: postgres }
     resource ordersState { for: Orders, kind: state, use: primary }
     deployable api {
-        platform: node, contexts: [Orders], dataSources: [ordersState]
+        platform: node, contexts: [Orders], dataSources: [ordersState], serves: none
     }
 }
 ```
 
 ```ddd
 // shared/money.ddd — declared at model root, ambient across files.
-valueobject Money {
+valueObject Money {
     amount: decimal
     currency: string
 }
@@ -222,7 +222,7 @@ Rules:
   `import`).
 - The import graph defines the project.  Files nobody imports are not
   part of the project (no autodiscovery).
-- **`valueobject`, `enum`, `payload`-family records, `capability`,
+- **`valueObject`, `enum`, `payload`-family records, `capability`,
   expression-form `function`, and `component` may appear at the model
   root.**  They form an implicit shared kernel — visible workspace-wide
   from every importing file.  Value objects, enums and payloads resolve
@@ -250,7 +250,7 @@ preserved at [`plans/multi-file-source.md`](https://github.com/Loom-Harness/Loc/
 | Form | Purpose |
 | --- | --- |
 | `subdomain Name { … }` | Groups one or more bounded contexts under a name.  A subdomain is a logical unit; it doesn't directly produce code.  Was named `module` before the D-STORAGE-SPLIT rename. |
-| `deployable name { platform: dotnet\|node\|elixir\|python\|java, contexts: [A, B], dataSources: [X, Y], port: N, … }` | A **backend** deployable: one project, one HTTP server, one DbContext, listening on `port`.  `contexts:` names which bounded contexts this deployable hosts; `dataSources:` lists the system-scope `resource` decls that route those contexts' persistence (every hosted aggregate must have a matching binding — see the `resource` row below; the clause keyword stays `dataSources:` for compatibility).  Further clauses, all order-independent: `serves: <Api>` (which api contracts it exposes), `channels: [<channelSource>, …]` (broker bindings — [`channels.md`](channels.md)), `ui: <Ui>` / `ui: <Ui> { Param: <deployable>, … }` (mount a UI on a fullstack host — `elixir` renders it as HEEx, `dotnet` / `java` embed a SPA), `hosts: [...]`, `auth: required` (JWT-decode middleware + verifier seam — [`auth.md`](auth.md)), `design: <pack>`, `favicon: "…"`.  `platform:` accepts a bareword or a quoted `"family@version"` pin (`"node@v5"`), optionally followed by a **realization block** `{ persistence: … }` — the one axis (see [Deployable platforms](#deployable-platforms)). |
+| `deployable name { platform: dotnet\|node\|elixir\|python\|java, contexts: [A, B], dataSources: [X, Y], port: N, …, serves: none }` | A **backend** deployable: one project, one HTTP server, one DbContext, listening on `port`.  `contexts:` names which bounded contexts this deployable hosts; `dataSources:` lists the system-scope `resource` decls that route those contexts' persistence (every hosted aggregate must have a matching binding — see the `resource` row below; the clause keyword stays `dataSources:` for compatibility).  Further clauses, all order-independent: `serves: <Api>` (which api contracts it exposes), `channels: [<channelSource>, …]` (broker bindings — [`channels.md`](channels.md)), `ui: <Ui>` / `ui: <Ui> { Param: <deployable>, … }` (mount a UI on a fullstack host — `elixir` renders it as HEEx, `dotnet` / `java` embed a SPA), `hosts: [...]`, `auth: required` (JWT-decode middleware + verifier seam — [`auth.md`](auth.md)), `design: <pack>`, `favicon: "…"`.  `platform:` accepts a bareword or a quoted `"family@version"` pin (`"node@v5"`), optionally followed by a **realization block** `{ persistence: … }` — the one axis (see [Deployable platforms](#deployable-platforms)). |
 | `deployable name { platform: web design: mantine\|vue\|svelte\|angular\|feliz\|flutter, targets: <backend>, ui: <Ui>, port: N }` | A **frontend** deployable.  `targets:` names the backend whose API base URL it is wired to and whose hosted contexts it inherits; a `ui:` binding is **required** (every page flows through the page metamodel — `ui Web with scaffold(subdomains: [...]) { }` is the bulk-CRUD shape).  The four static-bundle hosts (react / vue / svelte / angular) render a `ui` of any of those four `framework:`s; `feliz` (F#/Fable/Elmish) and `flutter` (Dart/Riverpod) host only their own.  Optional `auth: ui` mounts the login redirect + route guard under a system `auth { … }`. |
 | `context Name { … }` | Allowed directly inside a system; treated as if it were in an implicit `_default` subdomain. |
 | `test e2e "name" against <deployable> [verifies <TestCase>] { … }` | End-to-end test that runs against the named deployable — HTTP (vitest + fetch) for a backend, Playwright page objects for a frontend; lowers to `<system>/e2e/<System>.e2e.test.ts` / `<frontend>/e2e/<System>.ui.spec.ts`.  See [End-to-end tests](#end-to-end-tests-against-a-deployable). |
@@ -332,7 +332,7 @@ one directory layout; neither is selectable.
 ```ddd
 deployable api {
     platform: dotnet { persistence: dapper }
-    contexts: [Orders], dataSources: [ordersState], port: 8080
+    contexts: [Orders], dataSources: [ordersState], port: 8080, serves: none
 }
 ```
 
@@ -349,12 +349,12 @@ order:
 | Form | Purpose |
 | --- | --- |
 | `enum Name { A, B, C }` | Closed enumeration; values are referenced bare. |
-| `valueobject Name { … }` | Immutable record with optional invariants and derived members. |
+| `valueObject Name { … }` | Immutable record with optional invariants and derived members. |
 | `[abstract] aggregate Name [extends Base] [persistedAs: eventLog\|state] [shape: relational\|embedded\|document] [inheritanceUsing: sharedTable\|ownTable] [crossTenant] [audited] [with Cap, Macro(...)] { … }` | Aggregate root with implicit `Name id` field (always a `guid` — there is no `ids` clause; see the identity note below).  `abstract` **leads** (what the declaration *is*); the header region after the name is **order-independent** (how it *participates*): `persistedAs: …` picks the primary truth kind (default `state`); `shape: …` picks the saving shape (default `relational`) — **`relational`** = table-per-entity; **`embedded`** = queryable root row + contained parts folded into one JSONB column; **`document`** = the whole aggregate as one opaque JSONB blob (`id, data, version`), emitted on all five backends (a `shape:` a backend can't emit is a validation error); `inheritanceUsing:` picks TPH vs TPC (below); `crossTenant` opts shared-reference data out of the tenant filter under a `tenancy by` system ([`tenancy.md`](tenancy.md)); `audited` records an `audit_records` row for every public command (the aggregate-wide form of the per-command `audited` flag).  A trailing `with …` clause mixes in capabilities and macros ([`capabilities.md`](capabilities.md), [`scaffold-macros.md`](scaffold-macros.md)). |
 | `event Name { field: Type, … }` | Flat record raised via `emit`. |
 | `payload Name { … }` / `command` / `query` / `response` / `error` / `payload U = A \| B` | Transport records and discriminated unions — the workflow / handler command surface and `or`-union return arms.  See [`payloads.md`](payloads.md). |
 | `repository Name for Aggregate { find … }` | Repository declaration with optional find queries (see [Repositories](#repositories)). |
-| `criterion Name(params) of Aggregate = Expr` / `retrieval Name of Aggregate { where: Expr sort: [field desc, other asc] }` | Reusable, SQL-inlinable predicate specifications and the named list-read shapes `Repo.all(...)` consumes.  A retrieval also has a one-line form, `retrieval Name of Aggregate = Expr`.  **The block's clauses are NOT comma-separated** — `where:` / `sort:` follow one another directly (a newline between them is the readable spelling); only the items *inside* `sort: [...]` take commas.  The grammar also admits a `loads: [path, …]` clause, but declaring one is rejected today (`loom.retrieval-loads-unsupported` — a retrieval loads the whole aggregate).  See [`criterion.md`](criterion.md). |
+| `criterion Name(params) of Aggregate = Expr` / `retrieval Name of Aggregate { where Expr sort: [field desc, other asc] }` | Reusable, SQL-inlinable predicate specifications and the named list-read shapes `Repo.all(...)` consumes.  A retrieval also has a one-line form, `retrieval Name of Aggregate = Expr`.  **The block's clauses are NOT comma-separated** — `where` / `sort:` follow one another directly (a newline between them is the readable spelling); only the items *inside* `sort: [...]` take commas.  The grammar also admits a `loads: [path, …]` clause, but declaring one is rejected today (`loom.retrieval-loads-unsupported` — a retrieval loads the whole aggregate).  See [`criterion.md`](criterion.md). |
 | `projection Name[(params)] [keyed by <field>] [requires Expr] { <fields> from <Source> [as x] [where …] [ignoring …] [join Agg as a on …] [group by …] select f = …, … }` / `projection Name keyed by k { <fields> on(e: Event) [by e.key] { … } }` | A read model: **query-time** (a `select` over an aggregate / projection / workflow source — optional `where`, `join`, `group by`, whole-table aggregation, paged reads) or **folded** (`on(e: Event)` arms folding a stream into a keyed row).  Exposed as `GET /projections/<name>` and readable from pages.  The `from` source may be declared in another context of the subdomain; the read applies that source's own scope (tenant floor, capability filters).  Under `tenancy by` a fold over `tenantOwned` producers' events stamps, keys and scopes its rows by the event's tenant ([`tenancy.md`](tenancy.md#folded-projections--rows-carry-the-events-tenant)).  The `loom.projection-*` family gates it; see [`language-reference/10-repositories-and-queries.md`](language-reference/10-repositories-and-queries.md) and [`scaffold-macros.md`](scaffold-macros.md) (`scaffoldDashboard`). |
 | `workflow Name { create(...)[: T] …, on(e: Event) …, function … }` | Context-level orchestration across aggregates, with `create` starters, `on` reactors and workflow-local state (a named command entry is a context-level `commandHandler` — there is no workflow `handle`).  A command-triggered `create(…): T { … return <expr> }` answers its `POST` with 200 + the value (an `X id` / `string` / `int` / `long` / `bool`); without `: T` it stays 204.  An `on(e: Event)` reactor only routes to an existing instance, so a workflow that declares one needs an event-triggered `create(e: Event) by <expr>` starter (`loom.reactor-without-starter`) and an id-shaped correlation state field (`loom.workflow-correlation-required`).  See [`workflow.md`](workflow.md#returning-a-result--create-t). |
 | `[extern] commandHandler Name(cmd: Cmd)[: Response] { … }` / `[extern] queryHandler Name(q: Query): Response { … }` | Application-layer handlers — a single-aggregate `handle` lifted out of a workflow (load → mutate → save → `return`), routable from an `api { … }` body.  `queryHandler` must not save (`loom.query-handler-saves`); `commandHandler` touches one aggregate (`loom.command-handler-multi-aggregate`).  An `extern` handler is bodyless (`;`) or carries a gates-only body of `requires` statements — see [`extern.md`](extern.md). |
@@ -383,7 +383,7 @@ customerId: Customer id
 
 `X id` must name something with an identity — an aggregate (abstract bases
 included) or an entity part.  A value object, enum, event, payload record or
-workflow has no id, so `origin: Point id` over `valueobject Point` is
+workflow has no id, so `origin: Point id` over `valueObject Point` is
 `loom.id-target-not-identity`; hold the value directly (`origin: Point`)
 instead.
 
@@ -486,7 +486,7 @@ Inside an aggregate or an `entity` part:
 
 Entity parts may declare only `contains`, properties, `derived`,
 `invariant`, and `function` — no `operation` / `create` / `destroy` /
-`apply` / `unique` / `test` (those live on the root).  A `valueobject`
+`apply` / `unique` / `test` (those live on the root).  A `valueObject`
 admits properties, `derived`, `invariant`, `function`, and nested `test`
 blocks.
 
@@ -497,7 +497,7 @@ up is the first off-happy-path surprise:
 
 | You built a… | Construct it with | Why |
 |---|---|---|
-| `valueobject` / `entity` part | `Money { amount: 1, currency: "USD" }` — a **brace literal** | A plain immutable record; the `{ … }` is the whole value. |
+| `valueObject` / `entity` part | `Money { amount: 1, currency: "USD" }` — a **brace literal** | A plain immutable record; the `{ … }` is the whole value. |
 | `aggregate` root | `Order.create(customerId: c, total: m)` — the **`create` factory**, called like a method | An aggregate has identity + invariants; construction must run the `create` action so those are enforced and the create input (not the raw field set) is honoured. |
 
 ```ddd
@@ -999,7 +999,7 @@ ActionType    = 'action' ('(' TypeRef ')')?    // callback-shaped param marker �
 The postfix carriers fold left (`string option paged` is
 `paged(string?)`) and bind tighter than `or`, as do `[]` / `?`:
 `string or int option` is `string or (int option)`.  `A or B` and the named
-`payload U = A | B` form are the discriminated-union surface (tagged `type`
+`payload U = A or B` form are the discriminated-union surface (tagged `type`
 on the wire) — see [`payloads.md`](payloads.md).  `File` is the uploaded-file
 type backing `FileUpload` / `FileLink` (needs an `objectStore` resource —
 `loom.file-field-needs-object-storage`; see [`resources.md`](resources.md)).
@@ -1011,7 +1011,7 @@ expander rewrites it to `<Host> id` when the capability is spliced in.
 It maps to Postgres `JSONB` (Drizzle `jsonb`, EF `System.Text.Json.JsonElement`,
 Ecto `:map`), TS `unknown`, Zod `z.unknown()`, and a freeform `object`
 in the OpenAPI document (a leaf — never expanded or structurally
-diffed).  Reach for a `valueobject` instead when the shape is known.
+diffed).  Reach for a `valueObject` instead when the shape is known.
 See [`document-and-json-hierarchies.md`](https://github.com/Loom-Harness/Loc/blob/cadbe3ba12fb833565704cb9d628c8f41b2090a8/docs/old/proposals/document-and-json-hierarchies.md)
 (D-DOCUMENT-AXIS).
 
@@ -1179,7 +1179,7 @@ records.  See [`page-metamodel.md`](page-metamodel.md) §5.2.
 
 A pure, **expression-form** `function` may be declared at file root (or directly
 inside a `system { }`), making it an ambient helper visible workspace-wide —
-like a root `valueobject` / `enum`. It **inlines** at every call site during
+like a root `valueObject` / `enum`. It **inlines** at every call site during
 lowering (no function is emitted), so it works uniformly on every backend and a
 call inside a `find … where` stays queryable.
 
@@ -1503,7 +1503,7 @@ them, and a declaration of either name is refused (`loom.parse-error`).
 ```ddd
 // What the toolchain provides — not written in a model:
 enum Currency { AED, AFN, …, EUR, …, USD, … }        // the ISO 4217 codes
-valueobject Money { amount: money  currency: Currency }
+valueObject Money { amount: money  currency: Currency }
 ```
 
 A code is written bare, never as a string:
@@ -2294,7 +2294,7 @@ context Sales {
 
     enum OrderStatus { Draft, Confirmed, Shipped, Cancelled }
 
-    valueobject Money {
+    valueObject Money {
         amount: decimal
         currency: string
         invariant amount >= 0

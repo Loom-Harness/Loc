@@ -9,7 +9,7 @@ system Intervals {
       event SweepTick { sweep: Sweep id, at: datetime }
       event SweepRan  { sweep: Sweep id, at: datetime }
       channel Ticks { carries: SweepTick }
-      workflow SweepRun eventSourced {
+      workflow SweepRun persistedAs: eventLog {
         sweep: Sweep id
         firedAt: datetime
         create(t: SweepTick) by t.sweep { emit SweepRan { sweep: t.sweep, at: t.at } }

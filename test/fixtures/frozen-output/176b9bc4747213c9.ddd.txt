@@ -3,7 +3,7 @@ system Ports {
   subdomain Harbour { context Docking {
     enum Size { Small, Large }
     aggregate Ship with crudish { name: string  size: Size }
-    valueobject Berth { ship: Ship id  position: int }
+    valueObject Berth { ship: Ship id  position: int }
     aggregate Dock with crudish { name: string  berth: Berth }
     repository Ships for Ship { }
     repository Docks for Dock { }

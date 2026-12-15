@@ -23,7 +23,7 @@
 system WireIngress {
   subdomain Shop {
     context Shop {
-      valueobject Offer { price: money  note: string? }
+      valueObject Offer { price: money  note: string? }
       aggregate Product with crudish {
         name: string
         price: money

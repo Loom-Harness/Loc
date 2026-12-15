@@ -42,8 +42,8 @@ function system(platform: string): string {
       }
       criterion Assigned() of WorkOrder = this.technicianId != null
       criterion Unassigned() of WorkOrder = this.technicianId == null
-      retrieval AssignedOrders() of WorkOrder { where: Assigned() }
-      retrieval UnassignedOrders() of WorkOrder { where: Unassigned() }
+      retrieval AssignedOrders() of WorkOrder { where Assigned() }
+      retrieval UnassignedOrders() of WorkOrder { where Unassigned() }
       repository WorkOrders for WorkOrder { }
     }
   }

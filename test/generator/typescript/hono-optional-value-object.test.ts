@@ -43,7 +43,7 @@ const SYSTEM = `
 system PS {
   subdomain D {
     context Shop {
-      valueobject Address {
+      valueObject Address {
         street: string
         city: string
       }
@@ -68,8 +68,8 @@ const DEEP = `
 system PD {
   subdomain D {
     context Shop {
-      valueobject Geo { lat: decimal  lng: decimal }
-      valueobject Addr {
+      valueObject Geo { lat: decimal  lng: decimal }
+      valueObject Addr {
         line1: string
         line2: string?
         rent: money

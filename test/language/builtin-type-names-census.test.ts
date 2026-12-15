@@ -125,7 +125,7 @@ describe("built-in type names census", () => {
   const declarationOf = (name: string): string =>
     name === PARSE_SERVICE
       ? `domainService ${name} { operation f(): int { return 1 } }`
-      : `valueobject ${name} { v: int }`;
+      : `valueObject ${name} { v: int }`;
 
   for (const name of RESERVED_BUILTIN_NAMES) {
     it(`refuses an authored declaration named \`${name}\``, async () => {

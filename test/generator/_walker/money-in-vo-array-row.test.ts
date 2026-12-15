@@ -1,4 +1,4 @@
-// A `money` cell inside a REPEATABLE ROW — `valueobject LineItem { sku: string
+// A `money` cell inside a REPEATABLE ROW — `valueObject LineItem { sku: string
 // price: money }` + `items: LineItem[]` on a form.
 //
 // A money row is a SECOND money renderer per pack: the flat field goes through
@@ -26,7 +26,7 @@ const SYSTEM = (framework: string, design: string): string => `
 system S {
   subdomain D {
     context C {
-      valueobject LineItem { sku: string  qty: int  price: money }
+      valueObject LineItem { sku: string  qty: int  price: money }
       aggregate Order with crudish {
         reference: string
         items: LineItem[]

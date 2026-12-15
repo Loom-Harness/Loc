@@ -75,6 +75,7 @@ deployable api {
   contexts: [Orders]
   dataSources: [ordersDb, ordersFiles, orderJobs, payApi]
   port: 3000
+  serves: none
 }
 ```
 
@@ -556,7 +557,8 @@ system Acme {
   }
   deployable shippingSvc {
     platform: python contexts: [Shipping] dataSources: [shippingState, orders] port: 3001
-  }
+    serves: none
+}
 }
 ```
 

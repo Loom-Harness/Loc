@@ -89,7 +89,7 @@ system HeexUiSystem {
       // all: the authorized submit's visible effect exists only on the named
       // path.
       enum ClaimStatus { Open, Settled }
-      valueobject Reserve { amount: decimal  note: string }
+      valueObject Reserve { amount: decimal  note: string }
 
       aggregate Claim with crudish {
         title: string
@@ -200,7 +200,7 @@ system HeexUiSystem {
       // nested field group — one input per field of the record, recursively —
       // and the submitted nested map is the record the run receives, each leaf
       // cast by its type (`age + 1` is integer arithmetic, `vip` a flag).
-      valueobject Postal { city: string  zip: string?  floor: int }
+      valueObject Postal { city: string  zip: string?  floor: int }
       payload ContactInput { email: string  age: int  vip: bool  postal: Postal }
       aggregate Dossier with crudish {
         label: string

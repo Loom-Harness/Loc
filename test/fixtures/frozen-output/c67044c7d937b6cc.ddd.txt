@@ -1,5 +1,5 @@
 system J { subdomain Core { context Core {
-  valueobject Addr { street: string }
+  valueObject Addr { street: string }
   aggregate Tag with crudish { label: string }
   aggregate Post with crudish { title: string  tags: Tag id[]  related: Tag id[]  addrs: Addr[] }
   repository Tags for Tag { }  repository Posts for Post { } } }

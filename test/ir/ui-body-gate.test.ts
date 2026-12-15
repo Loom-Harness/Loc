@@ -78,7 +78,8 @@ const methodCallSys = (body: string) => `
         body: Button { "Sync", onClick: e => { ${body} } }
       }
     }
-    deployable api { platform: node, contexts: [C], port: 3000 }
+    deployable api { platform: node, contexts: [C], port: 3000, serves: none
+}
     deployable web { platform: web design: mantine, targets: api, ui: WebApp, port: 3001 }
   }
 `;

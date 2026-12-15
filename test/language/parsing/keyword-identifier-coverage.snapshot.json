@@ -1297,6 +1297,16 @@
     "paramName",
     "stateField"
   ],
+  "none": [
+    "fieldName",
+    "fieldNameAfterField",
+    "lValue",
+    "memberAccess",
+    "migrationField",
+    "nameRef",
+    "paramName",
+    "stateField"
+  ],
   "notFound": [
     "paramName"
   ],
@@ -2305,6 +2315,16 @@
     "stateField"
   ],
   "user": [
+    "fieldName",
+    "fieldNameAfterField",
+    "lValue",
+    "memberAccess",
+    "migrationField",
+    "nameRef",
+    "paramName",
+    "stateField"
+  ],
+  "valueObject": [
     "fieldName",
     "fieldNameAfterField",
     "lValue",

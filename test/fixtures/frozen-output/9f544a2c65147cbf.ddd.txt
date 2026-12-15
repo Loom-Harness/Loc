@@ -11,11 +11,11 @@ system LocalsSys {
         let r = Tickets.all(PagedT(offset, total, items, sortColumn, totalPages))
         return r
       }
-      retrieval RetP(p: string, sql: string, conn: string, pg: string, x: string) of Ticket { where: label == p && label == x }
+      retrieval RetP(p: string, sql: string, conn: string, pg: string, x: string) of Ticket { where label == p && label == x }
       aggregate Calm with crudish { label: string }
       repository Calms for Calm
       criterion CalmByLabel(v: string) of Calm = label == v
-      retrieval RetCalm(v: string) of Calm { where: label == v }
+      retrieval RetCalm(v: string) of Calm { where label == v }
       // The single-row reads: each widened read derives its own repository
       // method (`FindFirst<C>IgnoringAll`) whose params are the criterion's.
       workflow Probe {

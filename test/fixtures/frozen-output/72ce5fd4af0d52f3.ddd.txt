@@ -5,7 +5,7 @@ system S { subdomain O { context O {
   event OrderPlaced { order: Order id }
   event PaymentRegistered { order: Order id, amount: int }
   channel L { carries: [OrderPlaced, PaymentRegistered]  delivery: broadcast  retention: ephemeral }
-  workflow Tally eventSourced {
+  workflow Tally persistedAs: eventLog {
     orderId: Order id
     total: int
     System: string

@@ -2,45 +2,124 @@ import { describe, expect, it } from "vitest";
 import type { LspDiagnostic as Diagnostic } from "../../_helpers/diagnostics.js";
 import { parseString } from "../../_helpers/parse.js";
 
-// A form the language dropped still parses, so the error lands on the keyword
-// the author wrote and names its replacement (`loom.removed-*`).
+// Window 1A: a spelling the language dropped still parses, so the error lands on
+// the keyword the author wrote and names its replacement (`loom.removed-*`).
 
 const codes = (d: Diagnostic[]): string[] => d.map((x) => String(x.code ?? "")).filter(Boolean);
 
-const model = (resource: string): string => `
-  system S {
-    subdomain M { context C { aggregate Order { code: string } } }
-    storage pg { type: postgres }
-    storage kv { type: redis }
-    ${resource}
-  }
+const model = (kw: string): string => `
+  system S { subdomain M { context C {
+    ${kw} Cost { amount: decimal }
+    aggregate Order { code: string }
+  } } }
 `;
 
 describe("removed forms", () => {
-  describe("resource kinds", () => {
+  it("`valueobject` is refused with the new spelling named", async () => {
+    const { diagnostics } = await parseString(model("valueobject"));
+    expect(codes(diagnostics)).toContain("loom.removed-valueobject");
+    expect(diagnostics.find((d) => d.code === "loom.removed-valueobject")?.message).toContain(
+      "valueObject",
+    );
+  });
+
+  it("`valueObject` is accepted", async () => {
+    const { diagnostics } = await parseString(model("valueObject"));
+    expect(codes(diagnostics)).not.toContain("loom.removed-valueobject");
+  });
+
+  it("a retrieval's `where:` is refused with the colon-free spelling named", async () => {
+    const src = (where: string): string => `
+      system S { subdomain M { context C {
+        aggregate Order { code: string }
+        retrieval ByCode of Order { ${where} code == "a" }
+      } } }
+    `;
+    const old = await parseString(src("where:"));
+    expect(codes(old.diagnostics)).toContain("loom.removed-retrieval-where-colon");
+    const next = await parseString(src("where"));
+    expect(codes(next.diagnostics)).not.toContain("loom.removed-retrieval-where-colon");
+  });
+
+  it("a workflow's `eventSourced` is refused with `persistedAs: eventLog` named", async () => {
+    const src = (mark: string): string => `
+      system S { subdomain M { context C {
+        aggregate Order { code: string }
+        workflow Tally ${mark} { count: int }
+      } } }
+    `;
+    const old = await parseString(src("eventSourced"));
+    expect(codes(old.diagnostics)).toContain("loom.removed-event-sourced");
+    expect(old.diagnostics.find((d) => d.code === "loom.removed-event-sourced")?.message).toContain(
+      "persistedAs: eventLog",
+    );
+    const next = await parseString(src("persistedAs: eventLog"));
+    expect(codes(next.diagnostics)).not.toContain("loom.removed-event-sourced");
+  });
+
+  it("a migration backfill's `=` is refused with `:=` named", async () => {
+    const src = (op: string): string => `
+      system S { subdomain M { context C { aggregate Order { code: string  label: string } } } }
+      migration "fill" { Order.code ${op} label }
+    `;
+    const old = await parseString(src("="));
+    expect(codes(old.diagnostics)).toContain("loom.removed-backfill-equals");
+    expect(old.diagnostics.find((d) => d.code === "loom.removed-backfill-equals")?.message).toContain(
+      ":=",
+    );
+    const next = await parseString(src(":="));
+    expect(codes(next.diagnostics)).not.toContain("loom.removed-backfill-equals");
+  });
+
+  it("a named union's `|` is refused with `or` named", async () => {
+    const src = (sep: string): string => `
+      system S { subdomain M { context C {
+        payload A { x: int }
+        payload B { y: int }
+        payload U = A ${sep} B
+      } } }
+    `;
+    const old = await parseString(src("|"));
+    expect(codes(old.diagnostics)).toContain("loom.removed-union-bar");
+    expect(old.diagnostics.find((d) => d.code === "loom.removed-union-bar")?.message).toContain(
+      "`or`",
+    );
+    const next = await parseString(src("or"));
+    expect(codes(next.diagnostics)).not.toContain("loom.removed-union-bar");
+  });
+  describe("resources", () => {
+    const resourceModel = (resource: string): string => `
+      system S {
+        subdomain M { context C { aggregate Order { code: string } } }
+        storage pg { type: postgres }
+        storage kv { type: redis }
+        ${resource}
+      }
+    `;
+
     it.each(["snapshot", "replica"])("`kind: %s` is refused", async (kind) => {
       const { diagnostics } = await parseString(
-        model(`resource r { for: C, kind: ${kind}, use: pg }`),
+        resourceModel(`resource r { for: C, kind: ${kind}, use: pg }`),
       );
       const hit = diagnostics.find((d) => d.code === "loom.removed-resource-kind");
       expect(hit?.message).toContain(`kind: ${kind}`);
     });
-  });
 
-  describe("resource knobs", () => {
     it.each(["every: 100", "retain: 5"])("`%s` is refused", async (knob) => {
       const { diagnostics } = await parseString(
-        model(`resource r { for: C, kind: eventLog, use: pg, ${knob} }`),
+        resourceModel(`resource r { for: C, kind: eventLog, use: pg, ${knob} }`),
       );
       const hit = diagnostics.find((d) => d.code === "loom.removed-resource-knob");
       expect(hit?.message).toContain(knob.split(":")[0]!);
     });
 
     it("a unitless `ttl` is refused and a duration `ttl` is accepted", async () => {
-      const bare = await parseString(model("resource r { for: C, kind: cache, use: kv, ttl: 60 }"));
+      const bare = await parseString(
+        resourceModel("resource r { for: C, kind: cache, use: kv, ttl: 60 }"),
+      );
       expect(codes(bare.diagnostics)).toContain("loom.removed-resource-knob");
       const unit = await parseString(
-        model("resource r { for: C, kind: cache, use: kv, ttl: 60s }"),
+        resourceModel("resource r { for: C, kind: cache, use: kv, ttl: 60s }"),
       );
       expect(codes(unit.diagnostics)).not.toContain("loom.removed-resource-knob");
     });

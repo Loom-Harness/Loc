@@ -2,11 +2,11 @@
 system VoCrossContext {
   subdomain Commerce {
     context Directory {
-      published valueobject Geo {
+      published valueObject Geo {
         lat: decimal
         lng: decimal
       }
-      published valueobject Addr {
+      published valueObject Addr {
         line1: string
         geo: Geo
       }

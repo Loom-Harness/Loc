@@ -17,7 +17,7 @@ system ObserveWriteSys {
   subdomain Shop {
     context Orders {
       error Locked { }
-      valueobject Count {
+      valueObject Count {
         n: int
         invariant n >= 0
       }

@@ -24,7 +24,7 @@ system DotnetTenancyRetrieval {
 
       // `where:` references currentUser → built inside the spec ctor.
       retrieval MineRich(min: int) of Account {
-        where: MyTenant
+        where MyTenant
         sort:  [balance desc]
       }
     }

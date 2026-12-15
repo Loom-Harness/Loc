@@ -2,7 +2,7 @@
 system Probe {
   subdomain Shop {
     context Sales {
-      valueobject Tag {
+      valueObject Tag {
         Guid: string
         Total: int
         label: string

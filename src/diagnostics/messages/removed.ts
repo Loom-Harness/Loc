@@ -1,8 +1,8 @@
-// The `removed` family of the diagnostic-message catalog: one code per form
-// the language dropped (`loom.removed-<form>`), each naming what replaces it.
-// The old form still PARSES so the error can point at it; the validator in
-// `src/language/validators/removed-forms.ts` raises it.  Every such code lives
-// here so one review removes the whole set.
+// The `removed` family of the diagnostic-message catalog: one code per
+// spelling the language dropped (`loom.removed-<form>`), each naming the
+// spelling that replaces it.  The old form still PARSES so the error can point
+// at it; the validator in `src/language/validators/removed-forms.ts` raises it.
+// Every such code lives here so one review removes the whole set.
 
 import type { MessageEntry } from "./_shared.js";
 
@@ -16,4 +16,13 @@ export const messages = {
     p.knob === "ttl"
       ? "`ttl` takes a duration with a unit (`ttl: 60s`, `5m`, `1h`, `1d`), not a bare number."
       : `\`${p.knob}\` is not a resource knob: it configured the dropped \`snapshot\` kind. Remove it.`,
+  "loom.removed-union-bar": () =>
+    "A union of payloads is spelled with `or`: write `payload Result = Ok or Failed`, not `Ok | Failed`.",
+  "loom.removed-valueobject": () => "`valueobject` is spelled `valueObject` (capital O).",
+  "loom.removed-backfill-equals": () =>
+    "A migration backfill is assigned with `:=`: write `Order.status := <expr>`, not `Order.status = <expr>`.",
+  "loom.removed-event-sourced": () =>
+    "A workflow is event-sourced with `persistedAs: eventLog` (as an aggregate is), not `eventSourced`.",
+  "loom.removed-retrieval-where-colon": () =>
+    "A retrieval's `where` takes no colon: write `where <expr>`, not `where: <expr>`.",
 } as const satisfies Record<string, MessageEntry>;

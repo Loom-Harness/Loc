@@ -28,7 +28,7 @@ system Money {
     context Orders {
       enum OrderStatus { Draft Confirmed }
 
-      valueobject Rate { factor: decimal  label: string }
+      valueObject Rate { factor: decimal  label: string }
 
       event OrderRated { order: Order id, factor: decimal, at: datetime }
 
@@ -127,7 +127,8 @@ system Broker {
     dataSources: [ordersState, salesJobs]
     channels: [ratesBus]
     port: 5002
-  }
+    serves: none
+}
 }
 `;
 
@@ -160,7 +161,8 @@ system Cross {
   resource shippingState { for: Shipping, kind: state, use: primary }
   resource orders        { for: Shipping, kind: api,   use: OrdersApi }
   deployable ordersSvc   { platform: node contexts: [Orders]   dataSources: [ordersState] serves: OrdersApi port: 3000 }
-  deployable shippingSvc { platform: java contexts: [Shipping] dataSources: [shippingState, orders] port: 3001 }
+  deployable shippingSvc { platform: java contexts: [Shipping] dataSources: [shippingState, orders] port: 3001   serves: none
+}
 }
 `;
 

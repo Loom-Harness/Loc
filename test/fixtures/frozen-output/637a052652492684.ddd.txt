@@ -9,7 +9,7 @@
 system ValueCollectionCopy {
   subdomain Rules {
     context Rules {
-      valueobject Rule {
+      valueObject Rule {
         name: string
         weight: decimal
       }

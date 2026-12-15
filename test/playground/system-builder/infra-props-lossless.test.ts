@@ -41,7 +41,8 @@ const SRC = `system Shop {
     contexts: [Sales]
     // default dev port
     port: 8080
-  }
+    serves: none
+}
 
   // Static frontend — no port configured yet.
   deployable web {

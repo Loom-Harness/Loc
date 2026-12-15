@@ -555,11 +555,11 @@ public static Specification<Order> HighValue(BigDecimal min) {
 
 ## `retrieval`
 
-A `retrieval` is a named query *bundle* — a `where` predicate plus the shaping a real query carries: `sort` ordering and (reserved) `loads` fetch paths. Its `where` is a selection position with the same queryable-subset contract as a find — a bare predicate, a criterion, or a composition of both (`loom.retrieval-where-not-queryable` / `-unknown-field` / `-column-column`; a `sort` on a non-field is `loom.retrieval-sort-unknown-field`). The block form carries `where:` / `sort:` / `loads:` slots; the single-line form `retrieval Name of Agg = <expr>` is the bare-predicate shorthand. A retrieval may not share its name with a `criterion` in the same context (`loom.criterion-retrieval-name-clash`, an error): `Repo.all(<Name>)`, `scaffoldPaged(of: <Name>)` and a `where: <Name>` each resolve the bare name, so a name that meant both would have to pick one silently.
+A `retrieval` is a named query *bundle* — a `where` predicate plus the shaping a real query carries: `sort` ordering and (reserved) `loads` fetch paths. Its `where` is a selection position with the same queryable-subset contract as a find — a bare predicate, a criterion, or a composition of both (`loom.retrieval-where-not-queryable` / `-unknown-field` / `-column-column`; a `sort` on a non-field is `loom.retrieval-sort-unknown-field`). The block form carries `where` / `sort:` / `loads:` slots; the single-line form `retrieval Name of Agg = <expr>` is the bare-predicate shorthand. A retrieval may not share its name with a `criterion` in the same context (`loom.criterion-retrieval-name-clash`, an error): `Repo.all(<Name>)`, `scaffoldPaged(of: <Name>)` and a `where <Name>` each resolve the bare name, so a name that meant both would have to pick one silently.
 
 ```ddd
 retrieval BigActive(min: money) of Order {
-  where: HighValue(min)
+  where HighValue(min)
   sort:  [total desc, ref asc]
 }
 ```

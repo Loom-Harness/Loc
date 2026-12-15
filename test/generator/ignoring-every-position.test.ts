@@ -278,7 +278,7 @@ system S {
   capability softDeletable { isDeleted: bool  filter this.isDeleted == false }
   subdomain D { context C {
     criterion Big(min: int) of Order = this.total > min
-    retrieval Recent() of Order { where: this.total > 0 }
+    retrieval Recent() of Order { where this.total > 0 }
     aggregate Order with crudish, softDeletable { total: int }
     repository Orders for Order
     domainService Q {
@@ -301,7 +301,8 @@ system S {
   }}
   storage pg { type: postgres }
   resource cState { for: C, kind: state, use: pg }
-  deployable api { platform: node  contexts: [C]  dataSources: [cState]  port: 3000 }
+  deployable api { platform: node  contexts: [C]  dataSources: [cState]  port: 3000   serves: none
+}
 }`;
 
 describe("domainService — a widened list read runs its own retrieval, on every backend", () => {

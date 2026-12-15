@@ -273,7 +273,8 @@ A system with `auth: required` and a `user` block but **no `auth { oidc }` block
 system Desk {
   user { id: string  role: string  permissions: string[] }
   // … no auth { oidc } block
-  deployable api { platform: node  contexts: [Tickets]  dataSources: [ticketState]  port: 3000  auth: required }
+  deployable api { platform: node  contexts: [Tickets]  dataSources: [ticketState]  port: 3000  auth: required   serves: none
+}
 }
 ```
 

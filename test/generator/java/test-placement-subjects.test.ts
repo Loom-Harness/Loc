@@ -10,7 +10,7 @@ import { generateSystemFiles } from "../../_helpers/index.js";
 const SRC = `
 system Shop {
   subdomain Sales { context Orders {
-    valueobject Cost {
+    valueObject Cost {
       amount: decimal  currency: string  invariant amount >= 0.0
       test "rejects negative" { expect(Cost { amount: -1.0, currency: "USD" }).toThrow() }
     }

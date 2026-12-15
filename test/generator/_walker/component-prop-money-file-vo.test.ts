@@ -20,7 +20,7 @@
 //   File          the four-field ref object, spelled structurally — there is no
 //                 emitted `FileRef` alias to import, and the global DOM `File`
 //                 is a different type.
-//   valueobject   also structural, from the VO's own fields — the emitted
+//   valueObject   also structural, from the VO's own fields — the emitted
 //                 `<VO>Schema` lives inside whichever aggregate's api module
 //                 reaches it, so there is no import path a standalone prop can
 //                 name.
@@ -38,7 +38,7 @@ const propSystem = (framework: string): string => `
   system Props {
     subdomain Shop {
       context Shop {
-        valueobject Address {
+        valueObject Address {
           street: string
           zip: string
         }

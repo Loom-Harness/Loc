@@ -26,5 +26,6 @@
       dataSources: [st]
       ui: U
       port: 4000
+    serves: none
     }
   }

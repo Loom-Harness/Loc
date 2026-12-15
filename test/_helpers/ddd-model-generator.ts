@@ -368,7 +368,7 @@ const lowerFirst = (s: string): string => `${s[0]?.toLowerCase() ?? ""}${s.slice
 function emitVo(vo: VoSpec): string {
   const fields = vo.fields.map((f) => `        ${f.name}: ${f.type}`).join("\n");
   const invs = vo.invariants.map((i) => `\n        invariant ${i}`).join("");
-  return `      valueobject ${vo.name} {\n${fields}${invs}\n      }`;
+  return `      valueObject ${vo.name} {\n${fields}${invs}\n      }`;
 }
 
 function emitAgg(agg: AggSpec): string {

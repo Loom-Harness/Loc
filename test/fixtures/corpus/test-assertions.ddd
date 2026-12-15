@@ -26,7 +26,7 @@ system TestAssertions {
   subdomain Selling {
     permissions { refund }
     context Selling {
-      valueobject Price { amount: money  currency: string }
+      valueObject Price { amount: money  currency: string }
       error Closed { reason: string }
       aggregate Customer with crudish { name: string }
       aggregate Order with crudish {

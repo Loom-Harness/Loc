@@ -58,7 +58,7 @@ const SYS = (platform: string, body: string) => `
 system S {
   subdomain Sales {
     context Orders {
-      valueobject Cost { amount: money  currency: string }
+      valueObject Cost { amount: money  currency: string }
       ${body}
     }
   }

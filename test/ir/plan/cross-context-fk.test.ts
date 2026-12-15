@@ -1,0 +1,89 @@
+// The cross-context foreign-key decision (`src/ir/plan/cross-context-fk.ts`):
+// a reference into another context carries an FK exactly when the producer's
+// tables share the writer's database and the writer's target is live.
+
+import { describe, expect, it } from "vitest";
+import { crossContextForeignKeys } from "../../../src/ir/plan/cross-context-fk.js";
+import { generateSystemFiles } from "../../_helpers/generate.js";
+import { buildLoomModel, enrichedContexts } from "../../_helpers/ir.js";
+
+const SRC = `
+system R {
+  subdomain Core {
+    context Catalog {
+      aggregate Product with crudish { name: string }
+      repository Products for Product { }
+    }
+    context Ordering {
+      aggregate Order with crudish {
+        product: Catalog.Product id
+        spare: Catalog.Product id?
+        picks: Catalog.Product id[]
+        contains lines: Line[]
+        entity Line { product: Catalog.Product id }
+      }
+      repository Orders for Order { }
+    }
+  }
+  api CoreApi from Core
+  storage pg { type: postgres }
+  resource cs { for: Catalog, kind: state, use: pg }
+  resource os { for: Ordering, kind: state, use: pg }
+  deployable d { platform: node, contexts: [Catalog, Ordering], dataSources: [cs, os], serves: CoreApi, port: 3000 }
+}
+`;
+
+async function setup() {
+  const loom = await buildLoomModel(SRC);
+  const sys = loom.systems[0]!;
+  const ctxs = enrichedContexts(loom);
+  const ordering = ctxs.find((c) => c.name === "Ordering")!;
+  const order = ordering.aggregates.find((a) => a.name === "Order")!;
+  const dep = sys.deployables.find((d) => d.name === "d")!;
+  return { sys, ctxs, ordering, order, dep };
+}
+
+describe("cross-context foreign keys", () => {
+  it("every reference to a context in the writer's database carries one", async () => {
+    const { sys, ctxs, ordering, order, dep } = await setup();
+    const fks = crossContextForeignKeys(order, ordering, ctxs, { sys, dep, frozen: false });
+    expect(fks.map((r) => [r.part ?? "", r.field, r.context, r.collection])).toEqual([
+      ["", "product", "Catalog", false],
+      ["", "spare", "Catalog", false],
+      ["", "picks", "Catalog", true],
+      ["Line", "product", "Catalog", false],
+    ]);
+  });
+
+  it("none across storages, across deployables, or from a frozen target", async () => {
+    const { sys, ctxs, ordering, order, dep } = await setup();
+    const split = {
+      ...sys,
+      dataSources: sys.dataSources.map((d) =>
+        d.contextName === "Catalog" ? { ...d, storageName: "elsewhere" } : d,
+      ),
+    };
+    const none = (deployment: Parameters<typeof crossContextForeignKeys>[3]) =>
+      crossContextForeignKeys(order, ordering, ctxs, deployment);
+    expect(none({ sys: split, dep, frozen: false })).toEqual([]);
+    expect(none({ sys, dep: { ...dep, contextNames: ["Ordering"] }, frozen: false })).toEqual([]);
+    expect(none({ sys, dep, frozen: true })).toEqual([]);
+  });
+
+  it("the schema derivation renders it schema-qualified, and the target's chain applies first", async () => {
+    const reversed = SRC.replace(
+      "deployable d { platform: node, contexts: [Catalog, Ordering]",
+      "deployable d { platform: node, contexts: [Ordering, Catalog]",
+    );
+    const files = await generateSystemFiles(reversed);
+    const sql = [...files.entries()]
+      .filter(([f]) => f.endsWith(".sql") && f.includes("/contexts/Ordering/"))
+      .map(([, c]) => c)
+      .join("\n");
+    expect(sql).toContain(
+      'FOREIGN KEY ("product") REFERENCES "catalog"."products" ON DELETE RESTRICT',
+    );
+    const order = [...files.keys()].filter((f) => /migrations.*\.(sql|ts)$/.test(f));
+    expect(order.length).toBeGreaterThan(0);
+  });
+});

@@ -9,7 +9,7 @@
 system ValueObjectEquality {
   subdomain People {
     context People {
-      valueobject Address {
+      valueObject Address {
         street: string
         zip: int
       }

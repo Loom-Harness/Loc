@@ -4,7 +4,7 @@ context Inventory {
 
   enum ReservationStatus { Held, Released, Consumed }
 
-  valueobject Quantity {
+  valueObject Quantity {
     value: int
     invariant quantityCannotBeNegative: value >= 0
   }

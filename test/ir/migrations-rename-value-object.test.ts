@@ -18,7 +18,7 @@ import { platformSource } from "../fixtures/corpus/backends.js";
 const system = (field: string, deployable: string, migration = "") => `system S {
   subdomain HR {
     context People {
-      valueobject Address { road: string  city: string }
+      valueObject Address { road: string  city: string }
       aggregate Person with crudish { name: string  ${field}: Address }
       repository People for Person {}
     }
@@ -74,8 +74,8 @@ describe("value-object field rename — Person.home -> residence", () => {
 
   it("a leaf the value object gained alongside the rename is an add, the rest still rename", async () => {
     const grown = system("residence", "node", FIELD_FORM).replace(
-      "valueobject Address { road: string  city: string }",
-      "valueobject Address { road: string  city: string  zip: string? }",
+      "valueObject Address { road: string  city: string }",
+      "valueObject Address { road: string  city: string  zip: string? }",
     );
     const chain = await recordChain([system("home", "node"), grown], { allowDestructive: false });
     const steps = chain.entries.filter((e) => e.module === "People")[1]!.steps;

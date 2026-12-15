@@ -34,7 +34,7 @@ system Shelf {
       repository Embs for Emb { }
       criterion DocsByLabel(l: string) of Doc = this.label == l
       criterion DocsAny(l: string) of Doc = this.label != l
-      retrieval Ranked(l: string) of Doc { where: DocsByLabel(l) sort: [rank desc] }
+      retrieval Ranked(l: string) of Doc { where DocsByLabel(l) sort: [rank desc] }
       criterion EmbsByLabel(l: string) of Emb = this.label == l
       queryHandler ListDocs(l: string): Doc[] {
         let r = Docs.all(DocsByLabel(l))

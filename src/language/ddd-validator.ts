@@ -270,7 +270,7 @@ export class DddValidator {
     guard("factory-create-field-types", model, () => checkFactoryCreateFieldTypes(model, accept));
     // Per-argument TYPE checks at the predicate-bearing
     // expression slots the statement/expression walk never reaches: find
-    // `where`/`requires`, retrieval `where:`, criterion / policy-fn bodies, and
+    // `where`/`requires`, retrieval `where`, criterion / policy-fn bodies, and
     // operation `requires`/`when` gates.  (Predicate arity is already model-wide.)
     guard("predicate-slot-args", model, () => checkPredicateSlotArgs(model, accept));
     // A save-time precondition is a predicate on every aggregate it reaches.
@@ -373,7 +373,7 @@ export class DddValidator {
     // `Self id` (typed-capabilities.md) is only valid inside a `capability`.
     guard("self-type", model, () => checkSelfType(model, accept));
     // Discriminated unions (payload-transport-layer.md, P4): anonymous
-    // `A or B` and named `payload Foo = A | B` variant sets must be distinct
+    // `A or B` and named `payload Foo = A or B` variant sets must be distinct
     // (unambiguous wire discriminator) and carrier-typed (no `slot` variant).
     guard("unions", model, () => checkUnions(model, accept));
     // loom.transport-type-position / loom.union-position#named — an event or

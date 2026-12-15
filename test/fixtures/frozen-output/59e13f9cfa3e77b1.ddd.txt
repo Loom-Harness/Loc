@@ -2,9 +2,9 @@
     system Coll {
       subdomain Core {
         context Tracking {
-          valueobject Amount { scale: int }
-         valueobject Total { n: int }
-         valueobject Scale { n: int }
+          valueObject Amount { scale: int }
+         valueObject Total { n: int }
+         valueObject Scale { n: int }
          event Filed { amount: decimal }
           aggregate Issue {
             

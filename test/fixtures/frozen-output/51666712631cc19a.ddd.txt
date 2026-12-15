@@ -2,7 +2,7 @@
 system L {
   subdomain Core {
     context Accounts {
-      valueobject Cost { amount: int  currency: string }
+      valueObject Cost { amount: int  currency: string }
       enum Status { active  closed }
       event Opened { account: Account id }
       event Funded { account: Account id, m: Cost }

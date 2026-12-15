@@ -72,7 +72,8 @@ const LEGAL_READS = `
     }}
     storage pg { type: postgres }
     resource cState { for: C, kind: state, use: pg }
-    deployable api { platform: dotnet  contexts: [C]  dataSources: [cState]  port: 3000 }
+    deployable api { platform: dotnet  contexts: [C]  dataSources: [cState]  port: 3000   serves: none
+}
   }`;
 
 describe("loom.ignoring-clause-placement — the bypass clause only where it is read back", () => {
@@ -163,7 +164,8 @@ describe("loom.ignoring-clause-placement — the bypass clause only where it is 
         }}
         storage pg { type: postgres }
         resource cState { for: C, kind: state, use: pg }
-        deployable api { platform: node  contexts: [C]  dataSources: [cState]  port: 3000 }
+        deployable api { platform: node  contexts: [C]  dataSources: [cState]  port: 3000   serves: none
+}
       }`;
     const errorsOf = async (src: string) =>
       (await parseString(src)).diagnostics.filter((d) => d.severity === 1).map((d) => d.message);

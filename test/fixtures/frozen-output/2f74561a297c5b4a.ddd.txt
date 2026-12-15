@@ -14,7 +14,7 @@
 system MessagedRules {
   subdomain Sales {
     context Catalog {
-      valueobject Sku {
+      valueObject Sku {
         code: string
         // Value-object invariants reach the wire through the `<Vo>Request`
         // validator, the third `available`-set shape the catalog collects over.

@@ -34,7 +34,7 @@ describe("multi-file grammar surface", () => {
 
   it("parses a root-level valueobject", async () => {
     const { model, errors } = await parse(`
-      valueobject Cost {
+      valueObject Cost {
         amount: decimal
         currency: string
       }
@@ -56,9 +56,9 @@ describe("multi-file grammar surface", () => {
     expect(enums[0]!.values.map((v) => v.name)).toEqual(["USD", "EUR", "GBP"]);
   });
 
-  it("resolves a root-level valueobject as a field type inside a context", async () => {
+  it("resolves a root-level valueObject as a field type inside a context", async () => {
     const { errors } = await parse(`
-      valueobject Cost {
+      valueObject Cost {
         amount: decimal
         currency: string
       }
@@ -86,7 +86,7 @@ describe("multi-file grammar surface", () => {
   it("imports + root decls + context all coexist", async () => {
     const { model, errors } = await parse(`
       import "./other.ddd"
-      valueobject Cost {
+      valueObject Cost {
         amount: decimal
         currency: string
       }

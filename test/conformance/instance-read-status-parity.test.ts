@@ -46,7 +46,7 @@ system Obs {
       repository Items for Item { }
       event ItemTagged { item: Item id }
       event ItemCounted { item: Item id, n: int }
-      workflow tracker eventSourced {
+      workflow tracker persistedAs: eventLog {
         item: Item id
         seen: int
         create(t: ItemTagged) by t.item {

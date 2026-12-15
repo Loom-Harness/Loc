@@ -66,14 +66,14 @@ const READ_PATHS: readonly { readonly what: string; readonly body: string }[] = 
   {
     what: "a retrieval over a currentUser criterion (F-013's own shape)",
     body: `      criterion Mine() of WorkOrder = this.technicianUserId == currentUser.id
-      retrieval MyOrders() of WorkOrder { where: Mine()  sort: [title desc] }
+      retrieval MyOrders() of WorkOrder { where Mine()  sort: [title desc] }
       repository WorkOrders for WorkOrder { }`,
   },
   {
     what: "a retrieval whose where is a COMPOSED principal predicate",
     body: `      criterion Mine() of WorkOrder = this.technicianUserId == currentUser.id
       criterion Big() of WorkOrder = this.amount > 100
-      retrieval MyBigOrders() of WorkOrder { where: Mine() && Big() }
+      retrieval MyBigOrders() of WorkOrder { where Mine() && Big() }
       repository WorkOrders for WorkOrder { }`,
   },
   {
@@ -119,7 +119,7 @@ const READ_PATHS: readonly { readonly what: string; readonly body: string }[] = 
     // principal as a parameter: each reads the ambient accessor.
     what: "a widened read and a retrieval in the SAME repository module",
     body: `      criterion Mine() of WorkOrder = this.technicianUserId == currentUser.id
-      retrieval MyOrders() of WorkOrder { where: Mine() }
+      retrieval MyOrders() of WorkOrder { where Mine() }
       repository WorkOrders for WorkOrder
       queryHandler GetMineAnywhere(): WorkOrder {
         if let x = WorkOrders.find(Mine()) ignoring * { return x } else { notFound "not_found" }
@@ -147,7 +147,7 @@ describe("emitted Python never reads `current_user` in a def that never bound it
   it("a hand-written capability filter alongside a principal retrieval", async () => {
     const files = await generateSystemFiles(
       system(`      criterion Mine() of WorkOrder = this.technicianUserId == currentUser.id
-      retrieval MyOrders() of WorkOrder { where: Mine() }
+      retrieval MyOrders() of WorkOrder { where Mine() }
       repository WorkOrders for WorkOrder { }`).replace(
         "        amount: decimal",
         "        amount: decimal\n        filter this.tenantId == currentUser.tenantId",
@@ -171,7 +171,7 @@ describe("emitted Python never reads `current_user` in a def that never bound it
   it("the sweep actually reaches principal-reading functions (else it is vacuous)", async () => {
     const files = await generateSystemFiles(
       system(`      criterion Mine() of WorkOrder = this.technicianUserId == currentUser.id
-      retrieval MyOrders() of WorkOrder { where: Mine() }
+      retrieval MyOrders() of WorkOrder { where Mine() }
       repository WorkOrders for WorkOrder
       queryHandler GetMineAnywhere(): WorkOrder {
         requires currentUser.id != ""

@@ -41,7 +41,7 @@ const SCAFFOLD_SRC = `
 system Shop {
   subdomain Sales {
     context Ordering with scaffoldHandlers {
-      valueobject Cost { amount: decimal  currency: string }
+      valueObject Cost { amount: decimal  currency: string }
       aggregate Order {
         code: string
         status: string

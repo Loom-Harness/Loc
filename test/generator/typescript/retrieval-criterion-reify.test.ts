@@ -13,7 +13,7 @@ const SRC = `
     aggregate Customer { active: bool  region: string  name: string }
     repository Customers for Customer { }
     criterion InRegion(rgn: string) of Customer = region == rgn
-    retrieval ByRegion(rgn: string) of Customer { where: InRegion(rgn) sort: [name asc] }
+    retrieval ByRegion(rgn: string) of Customer { where InRegion(rgn) sort: [name asc] }
   }
 `;
 
@@ -50,7 +50,7 @@ system Tenancy {
       }
       repository Accounts for Account { }
       criterion MyTenant of Account = tenantId == currentUser.tenantId
-      retrieval MineRich(min: int) of Account { where: MyTenant sort: [balance desc] }
+      retrieval MineRich(min: int) of Account { where MyTenant sort: [balance desc] }
     }
   }
   api LedgerApi from Core

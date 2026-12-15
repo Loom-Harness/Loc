@@ -14,7 +14,7 @@
 system ListEquality {
   subdomain Bags {
     context Bags {
-      valueobject Amount {
+      valueObject Amount {
         label: string
         count: int
       }

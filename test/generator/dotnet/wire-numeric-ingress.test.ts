@@ -32,7 +32,7 @@ const SRC = `
 system Mon {
   subdomain S {
     context Ord {
-      valueobject Bid {
+      valueObject Bid {
         offer: money
       }
       aggregate Order with crudish {

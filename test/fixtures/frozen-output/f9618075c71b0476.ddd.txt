@@ -3,7 +3,7 @@ system S {
   api A from D
   subdomain D { context C {
     enum Color { red  green }
-    valueobject LineItem { sku: string  qty: int  active: bool  shade: Color  due: datetime }
+    valueObject LineItem { sku: string  qty: int  active: bool  shade: Color  due: datetime }
     aggregate Order with crudish {
       ref: string
       lines: LineItem[]

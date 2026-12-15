@@ -24,7 +24,7 @@ system MergePatchUpdate {
   subdomain Work {
     context Desk {
       enum Priority { Low, High }
-      valueobject Span {
+      valueObject Span {
         start: int
         end: int
       }

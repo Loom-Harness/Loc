@@ -10,11 +10,11 @@
 system EmptyListTernary {
   subdomain Matching {
     context Matching {
-      valueobject Trait {
+      valueObject Trait {
         name: string
         weight: decimal?
       }
-      valueobject Contribution {
+      valueObject Contribution {
         points: decimal
       }
 

@@ -1,5 +1,5 @@
 // A value object referenced ACROSS a context boundary — `Billing.Receipt.shipTo`
-// resolves to `valueobject Addr` declared in the sibling context `Directory`,
+// resolves to `valueObject Addr` declared in the sibling context `Directory`,
 // with nothing imported and nothing re-declared.
 //
 // Minted by the fixture-shape audit (https://github.com/Loom-Harness/Loc/blob/cadbe3ba12fb833565704cb9d628c8f41b2090a8/docs/audits/2026-09-29-fixture-shape-coverage.md).
@@ -56,12 +56,12 @@
 system VoCrossContext {
   subdomain Commerce {
     context Directory {
-      published valueobject Geo {
+      published valueObject Geo {
         lat: decimal
         lng: decimal
       }
 
-      published valueobject Addr {
+      published valueObject Addr {
         line1: string
         geo: Geo
       }

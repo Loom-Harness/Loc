@@ -19,7 +19,7 @@ system Probe2 {
         return p
       }
       retrieval Cheap(case: string, x: int) of Product {
-        where: category == case && price <= x
+        where category == case && price <= x
         sort:  [price asc]
       }
       event Opened { account: Account id, owner: string }

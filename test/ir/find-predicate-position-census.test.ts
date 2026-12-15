@@ -181,7 +181,7 @@ function source(platform: string, finds: string): string {
       api OrdersApi from M
       subdomain M {
         context C {
-          valueobject Flags { active: bool  label: string }
+          valueObject Flags { active: bool  label: string }
           aggregate Order with crudish {
             code:  string
             qty:   int

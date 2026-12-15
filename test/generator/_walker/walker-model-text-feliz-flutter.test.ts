@@ -16,7 +16,7 @@ system Shop {
   subdomain Catalog {
     context Cat {
       enum Status { Draft, InReview }
-      valueobject Address { street: string }
+      valueObject Address { street: string }
       aggregate Product with crudish { name: string  status: Status  home: Address }
       repository Products for Product { }
     }

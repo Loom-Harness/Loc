@@ -2,8 +2,8 @@
 system S {
   api A from D
   subdomain D { context C {
-    valueobject Address { zip: string  city: string }
-    valueobject Shipping { address: Address  method: string }
+    valueObject Address { zip: string  city: string }
+    valueObject Shipping { address: Address  method: string }
     aggregate Order { code: string  shipping: Shipping }
     repository Orders for Order {}
   } }

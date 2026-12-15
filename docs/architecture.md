@@ -121,8 +121,10 @@ two deployables share a table; one reaches another's data through its api.
 storage primary { type: postgres }
 resource catalogState { for: Catalog, kind: state, use: primary }
 resource ordersState  { for: Orders,  kind: state, use: primary }
-deployable admin      { platform: node contexts: [Catalog] dataSources: [catalogState] port: 3000 }
-deployable storefront { platform: node contexts: [Orders]  dataSources: [ordersState]  port: 3002 }
+deployable admin      { platform: node contexts: [Catalog] dataSources: [catalogState] port: 3000   serves: none
+}
+deployable storefront { platform: node contexts: [Orders]  dataSources: [ordersState]  port: 3002   serves: none
+}
 ```
 
 ```sql

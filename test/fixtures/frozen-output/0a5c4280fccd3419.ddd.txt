@@ -14,6 +14,6 @@ system Fm {
   ui App with scaffold(subdomains: [S]) { }
   storage db { type: postgres }
   resource st { for: C, kind: state, use: db }
-  deployable api { platform: node contexts: [C] dataSources: [st] port: 3000 }
+  deployable api { platform: node contexts: [C] dataSources: [st] port: 3000  serves: none }
   deployable web { platform: flutter targets: api ui: App port: 3001 }
 }

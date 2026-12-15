@@ -53,7 +53,7 @@ system SeedValues {
       // omitted OPTIONAL member filled as null so the positional constructor
       // stays aligned.  Each backend pinned its own spelling of that; the
       // value that reaches the wire is the same claim on all of them.
-      valueobject Venue {
+      valueObject Venue {
         line1: string
         line2: string?
         city: string

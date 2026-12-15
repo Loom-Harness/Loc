@@ -118,7 +118,7 @@ describe("workflow correlation — event-sourced, no event consumers", () => {
       aggregate Order { total: int }
       aggregate Payment { amount: int }
       event Recorded { code: string, count: int }
-      workflow Tracker eventSourced {
+      workflow Tracker persistedAs: eventLog {
         ${stateFields}
         archivedCount: int
         create(c: string) { emit Recorded { code: c, count: 1 } }

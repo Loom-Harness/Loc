@@ -6,7 +6,7 @@ system VoParamEnum {
   subdomain Policies {
     context Policies {
       enum Usage { Private, Commercial }
-      valueobject Vehicle { usage: Usage, value: int }
+      valueObject Vehicle { usage: Usage, value: int }
 
       aggregate Quote with crudish {
         premium: int

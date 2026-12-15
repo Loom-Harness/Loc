@@ -48,7 +48,7 @@
 // root VO's invariant is enforced at the wire boundary in both positions.
 
 // The shared kernel: declared at FILE scope, outside every context.
-valueobject UnLocode {
+valueObject UnLocode {
   value: string
   invariant unLocode5Characters: value.length == 5
   derived label: string = value
@@ -59,7 +59,7 @@ system VoRootKernel {
     context Routing {
       // A CONTEXT-LOCAL value object whose own fields are the ROOT-LEVEL one.
       // The emission order that matters: `UnLocode` must come first.
-      valueobject Outer {
+      valueObject Outer {
         origin: UnLocode
         destination: UnLocode
       }

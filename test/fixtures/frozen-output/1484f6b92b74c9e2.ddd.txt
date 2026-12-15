@@ -19,7 +19,7 @@ system Shop {
       }
       error Rejected { why: string }
       repository Orders for Order { }
-      retrieval PendingQ(d: bool) of Order { where: this.open == d }
+      retrieval PendingQ(d: bool) of Order { where this.open == d }
 workflow forEachInForEach {
         create(d: bool) {
           let xs = Orders.all(PendingQ(d))

@@ -28,7 +28,7 @@ system R {
   subdomain S {
     context A {
       published enum Kind { Fire, Theft }
-      published valueobject Addr { street: string city: string }
+      published valueObject Addr { street: string city: string }
       enum Unused { X, Y }
       aggregate Pol with crudish { name: string }
       repository Pols for Pol { }
@@ -41,7 +41,7 @@ system R {
   storage primary { type: postgres }
   resource a { for: A, kind: state, use: primary }
   resource b { for: B, kind: state, use: primary }
-  deployable api { platform: ${platformSource(platform)}, contexts: [B], dataSources: [b], port: 3000 }
+  deployable api { platform: ${platformSource(platform)}, contexts: [B], dataSources: [b], port: 3000, serves: none }
 }
 `;
 

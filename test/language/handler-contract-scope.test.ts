@@ -133,7 +133,7 @@ criterion OrdersByQ(q: GetOrderQuery) of Order = this.status == "x"`,
     [
       "a value-object field",
       "CancelOrderCommand",
-      `valueobject Bad4 { stray: CancelOrderCommand }`,
+      `valueObject Bad4 { stray: CancelOrderCommand }`,
     ],
   ];
 

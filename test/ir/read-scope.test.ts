@@ -50,7 +50,8 @@ system Fleets {
   }
   storage primary { type: postgres }
   resource st { for: Fleet, kind: state, use: primary }
-  deployable api { platform: node contexts: [Fleet] dataSources: [st] port: 3000 auth: required }
+  deployable api { platform: node contexts: [Fleet] dataSources: [st] port: 3000 auth: required   serves: none
+}
 }`;
 
 async function pool(): Promise<EnrichedAggregateIR[]> {
@@ -228,7 +229,8 @@ system Poly {
   }
   storage primary { type: postgres }
   resource st { for: Fleet, kind: state, use: primary }
-  deployable api { platform: node contexts: [Fleet] dataSources: [st] port: 3000 }
+  deployable api { platform: node contexts: [Fleet] dataSources: [st] port: 3000   serves: none
+}
 }`;
 
 async function polyPool(): Promise<EnrichedAggregateIR[]> {

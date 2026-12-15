@@ -23,8 +23,8 @@ const sys = (header: string, body: string, extra = "") => `
   system S {
     subdomain Core {
       context People {
-        valueobject Note { text: string?  tag: string? }
-        valueobject Addr { line1: string  line2: string? }
+        valueObject Note { text: string?  tag: string? }
+        valueObject Addr { line1: string  line2: string? }
         aggregate Person ${header} {
           name: string
           ${body}

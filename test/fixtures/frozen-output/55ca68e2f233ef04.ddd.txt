@@ -1,9 +1,9 @@
 system Ingress {
   subdomain S {
     context C {
-      valueobject Rate { amount: money }
-      valueobject Offer { price: money  rate: Rate  note: string? }
-      valueobject Sku {
+      valueObject Rate { amount: money }
+      valueObject Offer { price: money  rate: Rate  note: string? }
+      valueObject Sku {
         code: string
         invariant skuCodeLength: code.length >= 3
       }

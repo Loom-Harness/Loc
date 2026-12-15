@@ -2,7 +2,7 @@
 system VoUtc {
   subdomain Ops {
     context Ops {
-      valueobject Entry {
+      valueObject Entry {
         at: datetime
         n: int
       }

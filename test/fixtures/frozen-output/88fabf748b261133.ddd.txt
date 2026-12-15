@@ -3,7 +3,7 @@ system Sales {
   api SalesApi from Sales
   subdomain Sales {
     context Sales {
-      valueobject Cost { amount: decimal  currency: string }
+      valueObject Cost { amount: decimal  currency: string }
       aggregate Customer with crudish {
         name: string
         derived display: string = name

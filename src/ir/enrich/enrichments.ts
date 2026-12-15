@@ -862,7 +862,7 @@ export function enrichContext(
   // P4 (payload-transport-layer.md): monomorphize every distinct *anonymous*
   // union (`A or B`) reachable from a type position into a named
   // `PayloadIR` carrying `variants` — sibling to the generic monomorphization
-  // above.  Named unions (`payload Foo = A | B`) already carry `variants` from
+  // above.  Named unions (`payload Foo = A or B`) already carry `variants` from
   // lowering, so they pass through `withGenerics` and are skipped here by name.
   const unions = monomorphizeUnions(aggregates, valueObjects, withGenerics);
   const payloads = [...withGenerics, ...unions];

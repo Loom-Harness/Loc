@@ -518,6 +518,7 @@ describe("frontend render degradation — the emitted page must not give up", ()
         dataSources: [st]
         port: 3000
         ${frontend === "phoenixLiveView" ? "ui: W" : ""}
+      serves: none
       }
       ${
         frontend === "phoenixLiveView"

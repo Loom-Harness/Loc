@@ -16,7 +16,7 @@ system InventorySystem {
 
       enum ReservationStatus { Held, Released, Consumed }
 
-      valueobject Quantity {
+      valueObject Quantity {
         value: int
         invariant quantityCannotBeNegative: value >= 0
       }
@@ -92,7 +92,7 @@ system InventorySystem {
       // `<Wf>InstancesList` / `<Wf>InstanceDetail` instance pages — exercising
       // the ES-workflow scaffold-instance-pages path on the generated
       // react/svelte/vue build gates.
-      workflow ReservationTracker eventSourced {
+      workflow ReservationTracker persistedAs: eventLog {
         warehouseId: Warehouse id   // correlation field → stream key
         reservedUnits: int          // folded state
 

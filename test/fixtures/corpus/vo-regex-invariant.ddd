@@ -36,7 +36,7 @@
 system VoRegexInvariant {
   subdomain Registry {
     context Codes {
-      valueobject Code {
+      valueObject Code {
         value: string
         invariant fiveUppercaseLetters: value.matches("^[A-Z]{5}$")
         derived label: string = value

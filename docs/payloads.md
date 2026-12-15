@@ -260,13 +260,13 @@ aggregate Order {
 
 (A repository read never returns a union — see [Union finds are removed](#union-finds-are-removed) below.)
 
-**Named `payload Foo = A | B`** — declared up front, reusable, identity by name:
+**Named `payload Foo = A or B`** — declared up front, reusable, identity by name:
 
 ```
-payload OrderEvent = OrderPlaced | OrderCancelled | OrderShipped
+payload OrderEvent = OrderPlaced or OrderCancelled or OrderShipped
 ```
 
-`A or B or C` and `payload F = A | B | C` produce the same tagged wire. Identity
+`A or B or C` and `payload F = A or B or C` produce the same tagged wire. Identity
 differs: an anonymous union is **structural on its variant set** (associative-
 commutative — `A or B` ≡ `B or A`); a named union is **nominal** (by its name).
 
@@ -373,7 +373,7 @@ for the five backends.  A payload field is
 refused as well: the tagged wire is emitted at the top of a return, and no
 backend renders a union nested inside a record.
 
-A **named** union (`payload U = A | B`) is a variant set: a value of it is
+A **named** union (`payload U = A or B`) is a variant set: a value of it is
 always one of its variants.  It may be named as a workflow `create` or handler
 parameter and as a union variant; anywhere else — a field, an operation
 parameter, any return — it is refused with `loom.union-position`, naming the

@@ -367,7 +367,7 @@ system ShopLc {
   deployable api { platform: ${platformSource(platform)}, contexts: [Ordering], dataSources: [ordersState], port: 4000, serves: CoreApi }
 }`;
 
-// Event-sourced WORKFLOW (`workflow X eventSourced`) — the saga analogue of a
+// Event-sourced WORKFLOW (`workflow X persistedAs: eventLog`) — the saga analogue of a
 // `persistedAs: eventLog` aggregate, with an emit path of its own: a backend
 // without the runtime silently MISgenerates it as a state-based saga (mutable
 // `<Wf>State` row, appliers dropped).  Markers therefore name the FOLD, which a
@@ -379,7 +379,7 @@ system ESWF {
     repository Orders for Order
     event OrderPlaced { order: Order id }
     event Paid { order: Order id, amount: int }
-    workflow Fulfil eventSourced {
+    workflow Fulfil persistedAs: eventLog {
       orderId: Order id
       paid: int
       create(pl: OrderPlaced) by pl.order { emit Paid { order: pl.order, amount: 1 } }

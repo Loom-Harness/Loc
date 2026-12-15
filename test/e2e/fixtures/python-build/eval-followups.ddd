@@ -13,8 +13,8 @@ system PyEvalFollowups {
 
   subdomain Ops {
     context Ops {
-      valueobject Geo { lat: decimal  lng: decimal }
-      valueobject Addr { line1: string  line2: string?  geo: Geo }
+      valueObject Geo { lat: decimal  lng: decimal }
+      valueObject Addr { line1: string  line2: string?  geo: Geo }
 
       aggregate WorkOrder with crudish {
         code: string

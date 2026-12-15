@@ -25,7 +25,7 @@
 system ContainedPartRemoval {
   subdomain Shop {
     context Carts {
-      valueobject Charge { label: string  amount: int }
+      valueObject Charge { label: string  amount: int }
 
       aggregate Tag with crudish { name: string }
       repository Tags for Tag { }

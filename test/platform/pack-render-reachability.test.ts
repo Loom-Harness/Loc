@@ -444,8 +444,8 @@ system Shop {
   subdomain Sales {
     context Ordering {
       enum Status { draft, placed }
-      valueobject Address { street: string  city: string }
-      valueobject LineItem { sku: string  qty: int }
+      valueObject Address { street: string  city: string }
+      valueObject LineItem { sku: string  qty: int }
       aggregate Customer { name: string  derived display: string = name }
       repository Customers for Customer { }
       aggregate Order with crudish {

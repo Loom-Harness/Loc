@@ -20,7 +20,7 @@ function system(pageBody: string, extra = ""): string {
 system Shop {
   subdomain Catalog {
     context Stock {
-      valueobject Address { city: string }
+      valueObject Address { city: string }
       aggregate Item with crudish {
         sku: string
         name: string

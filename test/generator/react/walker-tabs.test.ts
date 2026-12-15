@@ -41,7 +41,8 @@ describe("Tabs in walker stdlib", () => {
             }
           }
         }
-        deployable api { platform: node, contexts: [C], port: 3000 }
+        deployable api { platform: node, contexts: [C], port: 3000, serves: none
+}
         deployable web {
           platform: web
           design: mantine
@@ -81,7 +82,8 @@ describe("Tabs in walker stdlib", () => {
             }
           }
         }
-        deployable api { platform: node, contexts: [C], port: 3000 }
+        deployable api { platform: node, contexts: [C], port: 3000, serves: none
+}
         deployable web {
           platform: web
           design: mantine
@@ -117,7 +119,8 @@ describe("Tabs in walker stdlib", () => {
             }
           }
         }
-        deployable api { platform: node, contexts: [C], port: 3000 }
+        deployable api { platform: node, contexts: [C], port: 3000, serves: none
+}
         deployable web {
           platform: web
           design: mantine
@@ -150,7 +153,8 @@ describe("Tabs in walker stdlib", () => {
             }
           }
         }
-        deployable api { platform: node, contexts: [C], port: 3000 }
+        deployable api { platform: node, contexts: [C], port: 3000, serves: none
+}
         deployable web {
           platform: web
           design: mantine

@@ -25,7 +25,7 @@ const wrap = (uiBody: string) => `
 system Demo {
   subdomain S {
     context C {
-      valueobject Cost { amount: decimal  currency: string }
+      valueObject Cost { amount: decimal  currency: string }
       aggregate Customer { name: string }
       repository Customers for Customer { }
     }

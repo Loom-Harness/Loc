@@ -6,7 +6,7 @@ system Roster {
   subdomain Core {
     context Teams {
       aggregate Player with crudish { name: string }
-      valueobject Rank { tier: string  points: int }
+      valueObject Rank { tier: string  points: int }
       aggregate Team shape: embedded with crudish {
         name: string
         roster: Player id[]

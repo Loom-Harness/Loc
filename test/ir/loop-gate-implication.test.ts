@@ -26,12 +26,12 @@ system S {
     repository Tickets for Ticket
     criterion Stale() of Ticket = this.age > 30
     criterion StaleResolved() of Ticket = this.age > 30 && this.status == Resolved
-    retrieval ResolvedOld() of Ticket { where: this.status == Resolved && this.age > 90 }
+    retrieval ResolvedOld() of Ticket { where this.status == Resolved && this.age > 90 }
     ${members}
   }}
   storage pg { type: postgres }
   resource cState { for: C, kind: state, use: pg }
-  deployable api { platform: node  contexts: [C]  dataSources: [cState]  port: 3000 }
+  deployable api { platform: node  contexts: [C]  dataSources: [cState]  port: 3000  serves: none }
 }`;
 
 async function hits(source: string): Promise<string[]> {

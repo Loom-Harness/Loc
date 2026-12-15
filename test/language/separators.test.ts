@@ -34,7 +34,7 @@ system Sep {
       }
       retrieval Recent of Sweep {
         sort: [runId desc,]${c}
-        where: runId != ""
+        where runId != ""
       }
     }
   }

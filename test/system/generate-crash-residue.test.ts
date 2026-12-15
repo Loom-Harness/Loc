@@ -39,7 +39,7 @@ describe("loom.collection-field-unpersisted — a collection with no table to li
 system S {
   subdomain Sd { context C {
     aggregate Tag with crudish { label: string }
-    valueobject Label { text: string }
+    valueObject Label { text: string }
     ${body}
   } }
   api A from Sd
@@ -80,7 +80,7 @@ system S {
 
   it("refuses a collection nested inside a persisted value object", async () => {
     const codes = await errorCodes(
-      sys(`valueobject Bag { labels: Label[] }
+      sys(`valueObject Bag { labels: Label[] }
       aggregate Order with crudish { code: string  bag: Bag }`),
     );
     expect(codes).toContain("loom.collection-field-unpersisted");
@@ -91,8 +91,8 @@ system S {
   // JSON array inside it.  Decided by the header shape and by a binding's.
   it("accepts a collection nested inside a value object on a `shape: document` aggregate", async () => {
     const codes = await errorCodes(
-      sys(`valueobject Bag { labels: Label[] }
-      valueobject Shelf { bags: Bag[] }
+      sys(`valueObject Bag { labels: Label[] }
+      valueObject Shelf { bags: Bag[] }
       aggregate Order shape: document with crudish { code: string  bag: Bag  shelves: Shelf[] }`),
     );
     expect(codes).not.toContain("loom.collection-field-unpersisted");
@@ -100,7 +100,7 @@ system S {
 
   it("accepts the nested collection when the BINDING makes the aggregate a document", async () => {
     const codes = await errorCodes(
-      sys(`valueobject Bag { labels: Label[] }
+      sys(`valueObject Bag { labels: Label[] }
       aggregate Order with crudish { code: string  bag: Bag }`).replace(
         "resource st { for: C, kind: state, use: pg }",
         "resource st { for: C, kind: state, use: pg, shape: document }",
@@ -111,15 +111,15 @@ system S {
 
   it("still refuses a nested REFERENCE collection on a `shape: document` aggregate", async () => {
     const codes = await errorCodes(
-      sys(`valueobject Pin { tags: Tag id[] }
-      valueobject Board { pins: Pin[] }
+      sys(`valueObject Pin { tags: Tag id[] }
+      valueObject Board { pins: Pin[] }
       aggregate Order shape: document with crudish { code: string  board: Board }`),
     );
     expect(codes).toContain("loom.collection-field-unpersisted");
   });
 
   it("gives the document reason (no join table), not the column-flattening one, on a `shape: document` aggregate", async () => {
-    const src = sys(`valueobject Pin { tags: Tag id[] }
+    const src = sys(`valueObject Pin { tags: Tag id[] }
       aggregate Order shape: document with crudish { code: string  pin: Pin }`);
     const { model } = await parseString(src);
     const diag = validateLoomModel(enrichLoomModel(lowerModel(model))).find(
@@ -130,7 +130,7 @@ system S {
   });
 
   it("keeps the column-flattening reason on a relational aggregate", async () => {
-    const src = sys(`valueobject Pin { tags: Tag id[] }
+    const src = sys(`valueObject Pin { tags: Tag id[] }
       aggregate Order with crudish { code: string  pin: Pin }`);
     const { model } = await parseString(src);
     const diag = validateLoomModel(enrichLoomModel(lowerModel(model))).find(
@@ -141,7 +141,7 @@ system S {
 
   it("still refuses the nested collection on a `shape: embedded` aggregate's own columns", async () => {
     const codes = await errorCodes(
-      sys(`valueobject Bag { labels: Label[] }
+      sys(`valueObject Bag { labels: Label[] }
       aggregate Order shape: embedded with crudish { code: string  bag: Bag }`),
     );
     expect(codes).toContain("loom.collection-field-unpersisted");
@@ -169,7 +169,7 @@ system S {
     const partSys = (platforms: string[], shape = ""): string => `
 system S {
   subdomain Sd { context C {
-    valueobject Label { text: string }
+    valueObject Label { text: string }
     aggregate Order ${shape}with crudish {
       code: string
       contains lines: Line[]

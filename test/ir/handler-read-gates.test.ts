@@ -146,7 +146,7 @@ describe("handler read gates — IR (phase ⑥)", () => {
   it("gates a paged retrieval read (`Repo.all(<Retrieval>)`)", async () => {
     const { ctx } = await ctxIR(
       SRC("node", {
-        extra: `retrieval Everything() of Order { where: this.code != "" }
+        extra: `retrieval Everything() of Order { where this.code != "" }
         queryHandler ListOrders(): Order paged {
           let r = Orders.all(Everything())
           return r

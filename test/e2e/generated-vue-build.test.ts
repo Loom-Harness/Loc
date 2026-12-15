@@ -129,7 +129,7 @@ const SCAFFOLD: Case = {
     system Shop {
       subdomain Sales {
         context Orders {
-          valueobject Address { line1: string  line2: string?  city: string }
+          valueObject Address { line1: string  line2: string?  city: string }
           enum Tier { Bronze, Silver, Gold }
           aggregate Customer with crudish {
             name: string
@@ -141,7 +141,7 @@ const SCAFFOLD: Case = {
             // label for its options.
             derived display: string = name
           }
-          valueobject LineItem { sku: string  qty: int  price: money }
+          valueObject LineItem { sku: string  qty: int  price: money }
           aggregate Order with crudish {
             total: int
             items: LineItem[]

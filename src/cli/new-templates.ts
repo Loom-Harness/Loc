@@ -200,7 +200,7 @@ function crudDomain(): DomainBlock {
       // loom.list-find-removed).
       criterion InProject(p: Project id) of Task = project == p
       retrieval TasksInProject(p: Project id) of Task {
-        where: InProject(p)
+        where InProject(p)
         sort: [title asc]
       }
 
@@ -218,7 +218,7 @@ function renderDeployment(
 ): string {
   const storage = `  storage primary { type: postgres }
   resource appState { for: ${context}, kind: state, use: primary }`;
-  const serves = api ? `\n    serves: ${api},` : "";
+  const serves = `\n    serves: ${api ?? "none"},`;
 
   if (isLiveView(platform, design)) {
     // Phoenix LiveView on `platform: elixir`: a single fullstack deployable

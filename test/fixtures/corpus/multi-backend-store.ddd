@@ -15,8 +15,8 @@
 system MultiBackendStore {
   subdomain Shop {
     context Orders {
-      valueobject Price { amount: int  currency: string }
-      valueobject Lead { days: int  note: string? }
+      valueObject Price { amount: int  currency: string }
+      valueObject Lead { days: int  note: string? }
 
       aggregate Order with crudish {
         code: string

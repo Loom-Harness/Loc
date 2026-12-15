@@ -174,7 +174,7 @@ const voFieldSystem = (platform: string) => `
   system VoField {
     subdomain S {
       context S {
-        valueobject Money2 { amount: decimal  currency: string }
+        valueObject Money2 { amount: decimal  currency: string }
         aggregate Claim with crudish { total: Money2 }
         repository Claims for Claim { }
         command FileClaim { total: Money2 }

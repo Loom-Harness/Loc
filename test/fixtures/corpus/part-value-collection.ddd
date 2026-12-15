@@ -9,7 +9,7 @@
 system PartValueCollection {
   subdomain Pricing {
     context Matching {
-      valueobject Cond { attr: string  min: int }
+      valueObject Cond { attr: string  min: int }
       aggregate RuleSet with crudish {
         name: string
         contains rules: Rule[]

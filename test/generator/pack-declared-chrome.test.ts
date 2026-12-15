@@ -390,7 +390,7 @@ describe("pack-declared chrome — catalogs and emission", () => {
   system Shop {
     subdomain Sales {
       context Sales {
-        valueobject Tag { label: string }
+        valueObject Tag { label: string }
         aggregate Order with crudish {
           status: string
           tags: Tag[]

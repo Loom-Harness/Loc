@@ -10,7 +10,7 @@ import { generateSystemFiles } from "../../_helpers/generate.js";
 
 const TEST_BODY = `let m = Cost { amount: 10.5, currency: "USD" }
                    expect(m.amount).toBe(10.5)`;
-const MONEY = `valueobject Cost { amount: decimal  currency: string  invariant amount >= 0.0 }`;
+const MONEY = `valueObject Cost { amount: decimal  currency: string  invariant amount >= 0.0 }`;
 
 const system = (p: { nested?: string; ctx?: string; root?: string }): string => `
 ${MONEY}

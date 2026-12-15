@@ -18,11 +18,11 @@
 system VoInBody {
   subdomain Shop {
     context Orders {
-      valueobject Qty {
+      valueObject Qty {
         value: int
         invariant quantityPositive: value > 0
       }
-      valueobject Label {
+      valueObject Label {
         text: string
         invariant text.length > 0
       }

@@ -75,7 +75,7 @@ system Acme {
       }
       repository Shipments for Shipment {}
       event Tracked { order: Orders.Order id }
-      workflow Track eventSourced {
+      workflow Track persistedAs: eventLog {
         orderId: Orders.Order id
         seen: int
         create(p: Orders.OrderPlaced) by p.order {

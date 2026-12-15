@@ -1016,7 +1016,7 @@ export async function runChildlessTphEvolutionGate(): Promise<void> {
 //
 // which Postgres rejects on any populated table.  The author had to pass
 // --allow-destructive and fill in a `-- TODO backfill` comment by hand, or
-// restate the value in a `migration "…" { Order.status = "pending" }` block.
+// restate the value in a `migration "…" { Order.status := "pending" }` block.
 //
 // D-3 rejects a persistent column default — a second source of truth for a
 // value the domain layer owns — and takes the middle path: the DEFAULT exists

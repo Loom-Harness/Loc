@@ -60,7 +60,8 @@ system Shop {
     platform: node
     contexts: [Orders]
     port: 3000
-  }
+    serves: none
+}
 }
 `;
 
@@ -135,7 +136,8 @@ system WarnSystem {
     contexts: [Orders]
     dataSources: [st, evtLog]
     port: 3000
-  }
+    serves: none
+}
 }
 `;
 

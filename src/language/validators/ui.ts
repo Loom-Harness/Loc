@@ -83,7 +83,7 @@ export function checkComponent(model: Model, accept: ValidationAcceptor): void {
     //
     // Exactly the defect `loom.extern-function-shadows-stdlib` (below, in
     // `checkUi`) already refuses for an `extern function`; the component arm
-    // was simply missing.  Deliberately components ONLY — a `valueobject Money`
+    // was simply missing.  Deliberately components ONLY — a `valueObject Money`
     // does NOT shadow the `Money` primitive (re-probed: the primitive still
     // wins and its own arity gate still fires), and refusing it would reject
     // the shipped examples, which is why this is the narrow ruling rather than

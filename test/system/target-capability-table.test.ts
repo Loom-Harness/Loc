@@ -323,7 +323,7 @@ system S {
   } }
   storage db { type: postgres }
   resource st { for: C, kind: state, use: db }
-  deployable api { platform: ${platformSource(platform)}  contexts: [C]  dataSources: [st]  port: 8080  auth: required }
+  deployable api { platform: ${platformSource(platform)}  contexts: [C]  dataSources: [st]  port: 8080  auth: required  serves: none }
 }
 `;
 
@@ -347,7 +347,7 @@ system Bank {
   }
   storage pg { type: postgres }
   resource st { for: Ledger, kind: state, use: pg }
-  deployable d { platform: ${platformSource(platform)}, contexts: [Ledger], dataSources: [st], port: 4000 }
+  deployable d { platform: ${platformSource(platform)}, contexts: [Ledger], dataSources: [st], port: 4000, serves: none }
 }
 `;
 
@@ -536,8 +536,8 @@ system W {
   }
   storage pg { type: postgres }
   resource a { for: A, kind: state, use: pg }
-  deployable da { platform: ${platformSource(platform)}, contexts: [A], dataSources: [a], port: 3000, auth: required }
-  deployable d { platform: ${platformSource(platform)}, contexts: [B], port: 3001, auth: required }
+  deployable da { platform: ${platformSource(platform)}, contexts: [A], dataSources: [a], port: 3000, auth: required, serves: none }
+  deployable d { platform: ${platformSource(platform)}, contexts: [B], port: 3001, auth: required, serves: none }
 }
 `,
   "call:auth-required-api@resource": (platform) => `
@@ -672,7 +672,7 @@ system M {
       "resource st { for: Main, kind: state, use: pg }",
     ).replace(
       "aggregate Thing with crudish { label: string }",
-      `valueobject Tag { v: string }
+      `valueObject Tag { v: string }
       aggregate Thing with crudish {
         label: string
         contains lines: Line[]
@@ -693,8 +693,8 @@ system M {
       "resource st { for: Main, kind: state, use: pg }",
     ).replace(
       "aggregate Thing with crudish { label: string }",
-      `valueobject Amount { value: int  invariant value >= 0 }
-      valueobject Discount { cap: Amount }
+      `valueObject Amount { value: int  invariant value >= 0 }
+      valueObject Discount { cap: Amount }
       aggregate Thing with crudish { label: string  discount: Discount }`,
     ), // A mutating call whose `T or E` result is bound with `let` and matched.
   "call:bound-mutating@entry-body": (platform) =>
@@ -772,7 +772,7 @@ system S {
   } }
   storage pg { type: postgres }
   resource st { for: Shop, kind: state, use: pg }
-  deployable api { platform: ${platformSource(platform)} contexts: [Shop] dataSources: [st] port: 4000 }
+  deployable api { platform: ${platformSource(platform)} contexts: [Shop] dataSources: [st] port: 4000  serves: none }
 }`,
   // A sibling-operation call bound with `let` rather than returned whole.
   "call:op-self-non-tail@operation": (platform) =>
@@ -804,7 +804,7 @@ system S {
 system Shop {
   subdomain Sales {
     context Shop {
-      valueobject Price {
+      valueObject Price {
         amount: int
         currency: string
         function caption(): string = currency
@@ -823,7 +823,7 @@ system Shop {
   }
   storage pg { type: postgres }
   resource shopState { for: Shop, kind: state, use: pg }
-  deployable api { platform: ${platformSource(platform)}, contexts: [Shop], dataSources: [shopState], port: 4000 }
+  deployable api { platform: ${platformSource(platform)}, contexts: [Shop], dataSources: [shopState], port: 4000, serves: none }
 }`,
   // A document aggregate's stamp computed from its own fields.
   "stamp:reads-aggregate@document": (platform) => `
@@ -846,8 +846,8 @@ system P {
   "names:python-wire-model@valueobject": (platform) => `
 system P {
   subdomain D { context C {
-    valueobject Base { a: int }
-    valueobject BaseModel { b: int }
+    valueObject Base { a: int }
+    valueObject BaseModel { b: int }
     aggregate Holder with crudish { x: Base, y: BaseModel }
     repository Holders for Holder
   } }

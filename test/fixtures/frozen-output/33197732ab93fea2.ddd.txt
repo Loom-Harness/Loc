@@ -10,7 +10,7 @@ system FulfillmentSys {
       }
       repository Orders for Order { }
       channel Lifecycle { carries: [OrderPlaced, PaymentRegistered, FulfillmentCancelled]  delivery: broadcast  retention: ephemeral }
-      workflow OrderFulfillment eventSourced {
+      workflow OrderFulfillment persistedAs: eventLog {
         orderId: Order id
         paid: int
         cancelled: bool

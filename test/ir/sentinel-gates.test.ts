@@ -225,7 +225,7 @@ const propSys = (decls: string, body: string, framework: string) => `
 system PropSys {
   api A from D
   subdomain D { context C {
-    valueobject Address { zip: string }
+    valueObject Address { zip: string }
     aggregate Order { code: string  total: money }
     repository Orders for Order { }
   } }

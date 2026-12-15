@@ -58,7 +58,7 @@ system Acme {
     subdomain Catalog {
         context Products {
 
-            valueobject Cost {
+            valueObject Cost {
                 amount: decimal
                 currency: string
                 invariant amount >= 0

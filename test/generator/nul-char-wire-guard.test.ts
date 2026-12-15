@@ -52,7 +52,7 @@ const src = (platform: string): string => `
 system S {
   subdomain D {
     context C {
-      valueobject Cost { amount: decimal  currency: string }
+      valueObject Cost { amount: decimal  currency: string }
       aggregate Order with crudish {
         sku: string
         note: string?
@@ -77,7 +77,7 @@ const withWorkflow = `
 system S {
   subdomain D {
     context C {
-      valueobject Cost { amount: decimal  currency: string }
+      valueObject Cost { amount: decimal  currency: string }
       aggregate Order with crudish {
         sku: string
         placedAt: datetime

@@ -364,7 +364,7 @@ system Demo {
 system Demo {
   subdomain S {
     context C {
-      valueobject Line { price: int }
+      valueObject Line { price: int }
       aggregate Order {
         lines: Line[]
         derived lineCount: int = lines.count

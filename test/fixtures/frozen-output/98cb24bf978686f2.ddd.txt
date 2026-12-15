@@ -15,7 +15,7 @@
 system VoDateInvariant {
   subdomain Lodging {
     context Stays {
-      valueobject Stay {
+      valueObject Stay {
         checkIn: date
         checkOut: date
         invariant checkOut > checkIn
@@ -23,7 +23,7 @@ system VoDateInvariant {
       // The same ordering over `datetime` fields.  The wire instant may
       // carry an offset (`+02:00`) or a fraction, so it is compared as an
       // instant, never as text: 09:00+02:00 is BEFORE 08:00Z.
-      valueobject Window {
+      valueObject Window {
         opens: datetime
         closes: datetime
         invariant closes > opens

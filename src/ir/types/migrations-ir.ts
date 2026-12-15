@@ -118,6 +118,11 @@ export interface ColumnShape {
 export interface FKShape {
   column: string;
   refTable: string;
+  /** The schema of `refTable` when it is another context's table
+   *  (`crossContextForeignKeys`); absent for a table in the holder's own
+   *  schema.  Part of the constraint's identity: a snapshot that gains or
+   *  loses it records a different constraint. */
+  refSchema?: string;
   onDelete: "cascade" | "restrict";
 }
 
@@ -411,6 +416,17 @@ export type MigrationStep =
   // Optional ⇒ a step replayed from a pre-`kind` baseline reads as
   // `voNullConsistent`, which is what every check in such a baseline is.
   | { op: "dropCheck"; table: string; schema?: string; name: string; kind?: CheckKind }
+  // Add a foreign key to a column of a table that already exists — a
+  // cross-context `X id` (`FKShape.refSchema`) the database now guards.  The
+  // constraint is named `<table>_<column>_fkey`, exactly what an inline FK
+  // gets by default, so `dropForeignKey` finds it either way.  Rendered
+  // `NOT VALID` then `VALIDATE CONSTRAINT`: the first holds only a brief lock
+  // and enforces every later write, the second scans the stored rows under a
+  // lock that lets writes continue and fails the migration naming a row that
+  // already dangles.  Gated as destructive: a referenced row may be missing.
+  | { op: "addForeignKey"; table: string; schema?: string; fk: FKShape }
+  // Drop the foreign key of `column` (loosens; never gated).
+  | { op: "dropForeignKey"; table: string; schema?: string; column: string }
   // Raw one-shot DML: a `sql "…"` step from a `migration` block,
   // emitted verbatim.  NOT naturally inert — the builder records the step's
   // `<block>#<index>` key in the snapshot's `appliedDataMigrations` so it is

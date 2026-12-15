@@ -18,7 +18,7 @@ const SRC = `
     subdomain D {
       permissions { view, edit implies view }
       context C {
-      valueobject Price { amount: money  currency: string }
+      valueObject Price { amount: money  currency: string }
       aggregate Customer { name: string }
       aggregate Order {
         total: money = 0.0

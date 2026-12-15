@@ -51,7 +51,7 @@ system Reaping {
     aggregate Sweep with crudish { runId: string }
     event SweepTick { sweep: Sweep id, at: datetime, n: int }
     event SweepRan  { sweep: Sweep id, at: datetime, n: int }
-    workflow SweepRun eventSourced {
+    workflow SweepRun persistedAs: eventLog {
       sweep: Sweep id
       firedAt: datetime
       count: int
@@ -109,7 +109,7 @@ system WFN {
     repository Orders for Order { }
     event Started { order: Order id }
     event Added { order: Order id, sku: string }
-    workflow Track eventSourced {
+    workflow Track persistedAs: eventLog {
       orderId: Order id
       last: string
       create(p: Started) by p.order { emit Added { order: p.order, sku: "x" } }

@@ -8,7 +8,7 @@ import { parseString } from "../../_helpers/parse.js";
 //
 // Two cases, and they are different positions, so they get different fixes:
 //
-//   valueobject Berth { slot: int }   → Expecting '}' but found `slot`
+//   valueObject Berth { slot: int }   → Expecting '}' but found `slot`
 //   command File { name: string }     → Expecting token of type 'ID' but found `File`
 //
 // `slot` is a FIELD name, and its only hard position is the `component`
@@ -27,7 +27,7 @@ describe("`slot` is an ordinary name (#2864 § Papercuts)", () => {
   it("parses as a field name", async () => {
     const { errors } = await parseString(`
       context Berths {
-        valueobject Berth { slot: int  quay: string }
+        valueObject Berth { slot: int  quay: string }
       }
     `);
     expect(errors, "`slot: int` must parse — it is an ordinary domain word").toEqual([]);

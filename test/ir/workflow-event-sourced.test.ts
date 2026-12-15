@@ -23,7 +23,7 @@ async function lowerFirstWorkflow(body: string) {
 describe("event-sourced workflows — lowering", () => {
   it("lowers the `eventSourced` flag and apply(...) members", async () => {
     const wf = await lowerFirstWorkflow(`
-      workflow Tally eventSourced {
+      workflow Tally persistedAs: eventLog {
         orderId: Order id
         count: int
         apply(paid: PaymentReceived) { count := paid.amount }
@@ -36,7 +36,7 @@ describe("event-sourced workflows — lowering", () => {
 
   it("folds an applier body into workflow state (count := paid.amount)", async () => {
     const wf = await lowerFirstWorkflow(`
-      workflow Tally eventSourced {
+      workflow Tally persistedAs: eventLog {
         orderId: Order id
         count: int
         apply(paid: PaymentReceived) { count := paid.amount }
@@ -76,7 +76,7 @@ describe("event-sourced workflows — discipline validation", () => {
 
   it("rejects an emitted event with no applier", async () => {
     const { errors } = await parseString(
-      ctx(`workflow Emit eventSourced {
+      ctx(`workflow Emit persistedAs: eventLog {
         orderId: Order id
         on(paid: PaymentReceived) by paid.order { emit OrderCounted { order: paid.order } }
       }`),
@@ -86,7 +86,7 @@ describe("event-sourced workflows — discipline validation", () => {
 
   it("accepts an emitted event with a matching applier", async () => {
     const { errors } = await parseString(
-      ctx(`workflow Ok eventSourced {
+      ctx(`workflow Ok persistedAs: eventLog {
         orderId: Order id
         count: int
         on(paid: PaymentReceived) by paid.order { emit OrderCounted { order: paid.order } }
@@ -98,7 +98,7 @@ describe("event-sourced workflows — discipline validation", () => {
 
   it("rejects two appliers for the same event", async () => {
     const { errors } = await parseString(
-      ctx(`workflow Dup eventSourced {
+      ctx(`workflow Dup persistedAs: eventLog {
         count: int
         apply(paid: PaymentReceived) { count := paid.amount }
         apply(p2: PaymentReceived) { count := p2.amount }
@@ -109,7 +109,7 @@ describe("event-sourced workflows — discipline validation", () => {
 
   it("rejects direct mutation in an event-sourced handler body", async () => {
     const { errors } = await parseString(
-      ctx(`workflow Mut eventSourced {
+      ctx(`workflow Mut persistedAs: eventLog {
         orderId: Order id
         count: int
         on(paid: PaymentReceived) by paid.order { count := paid.amount }

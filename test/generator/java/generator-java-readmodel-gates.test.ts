@@ -40,12 +40,12 @@ async function codesFor(src: string): Promise<string[]> {
 }
 
 // VO-typed saga instance-view field — the correlation-bearing workflow carries a
-// valueobject state field, which lands on `instanceWireShape`.
+// valueObject state field, which lands on `instanceWireShape`.
 const workflowVoDdd = (platform: string): string => `
 system S {
   subdomain Sales {
     context Orders {
-      valueobject Cost {
+      valueObject Cost {
         amount: int
         currency: string
       }
@@ -73,7 +73,7 @@ const projectionVoDdd = (platform: string): string => `
 system S {
   subdomain Sales {
     context Orders {
-      valueobject Cost {
+      valueObject Cost {
         amount: int
         currency: string
       }

@@ -20,4 +20,4 @@ system Shop { subdomain Sales { context Orders {
   }
 } } storage pg { type: postgres }
   resource oState { for: Orders, kind: state, use: pg }
-  deployable salesApi { platform: java contexts: [Orders] dataSources: [oState] port: 8080 } }
+  deployable salesApi { platform: java contexts: [Orders] dataSources: [oState] port: 8080  serves: none } }

@@ -7,7 +7,7 @@ import { projectEntryPath } from "../../web/src/util/project-entry.js";
 const MAIN = "/workspace/main.ddd";
 const GRADE = "/workspace/grade.ddd";
 const SYSTEM = 'import "./grade.ddd"\nsystem S {\n  context C { }\n}\n';
-const FRAGMENT = "valueobject Grade { value: int }\n";
+const FRAGMENT = "valueObject Grade { value: int }\n";
 
 describe("projectEntryPath", () => {
   it("keeps the entry on main.ddd while a non-entry file is open", () => {

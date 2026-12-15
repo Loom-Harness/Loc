@@ -123,6 +123,7 @@ describe("DefinitionProvider — built-in cross references", () => {
             platform: node
             contexts: [<|>S]
             port: 3000
+          serves: none
           }
         }`,
       index: 0,
@@ -189,7 +190,7 @@ describe("DefinitionProvider — member access", () => {
     await expectDef({
       text: `
         context Sales {
-          valueobject Cost {
+          valueObject Cost {
             <|amount|>: decimal
             currency: string
           }

@@ -10,7 +10,7 @@ system Fleet {
       aggregate Truck extends Vehicle with crudish, tenantOwned { payloadKg: int }
       repository Cars for Car
       repository Trucks for Truck
-      retrieval BigCars(min: int) of Car { where: seats >= min }
+      retrieval BigCars(min: int) of Car { where seats >= min }
 
     }
     context Registry {

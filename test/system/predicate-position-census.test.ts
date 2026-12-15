@@ -152,7 +152,7 @@ system S {
   api OrdersApi from M
   subdomain M {
     context C {
-      valueobject Flags { active: bool  label: string }
+      valueObject Flags { active: bool  label: string }
 ${bodyFor(position, shapes)}
     }
   }

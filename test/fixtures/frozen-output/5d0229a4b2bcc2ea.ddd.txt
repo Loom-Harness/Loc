@@ -28,7 +28,7 @@ system SymbolCollisions {
     context Providers {
       enum TaskStatus { Open, Done }
 
-      valueobject Risk {
+      valueObject Risk {
         score: decimal
       }
 

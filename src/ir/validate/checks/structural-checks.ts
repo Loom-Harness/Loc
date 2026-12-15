@@ -50,7 +50,7 @@ import { walkExpr } from "./shared.js";
 import { checkVariantMatchShape } from "./variant-match-shape.js";
 // ---------------------------------------------------------------------------
 // Workspace uniqueness — multi-file (Stage A) makes it easy to declare
-// two `valueobject Money` in different files, two `context Sales`, or
+// two `valueObject Money` in different files, two `context Sales`, or
 // shadow a context-local VO with a root-level one of the same name.
 // Each of those would silently merge / collide in IR; surface them as
 // errors here so the user sees a clear message instead of a confused
@@ -69,7 +69,7 @@ export function validateWorkspaceUniqueness(
       diags.push({
         severity: "error",
         code: "loom.duplicate-valueobject",
-        source: `valueobject ${vo.name}`,
+        source: `valueObject ${vo.name}`,
         origin: vo.origin,
         message: diagMessage("loom.duplicate-valueobject", { name: vo.name }),
       });

@@ -35,6 +35,7 @@ deployable api {
   platform:    node
   contexts:    [Orders]
   dataSources: [ordersState, ordersEvents, ordersCache]
+  serves: none
 }
 ```
 

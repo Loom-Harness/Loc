@@ -2,7 +2,7 @@
 // end-to-end so the React build matrix tsc-validates them across every
 // design pack (mantine / shadcn / mui / chakra).
 //
-// An `X[]` field whose element is a `valueobject` (`items: LineItem[]`)
+// An `X[]` field whose element is a `valueObject` (`items: LineItem[]`)
 // renders as a repeatable RHF `useFieldArray` row group — one text/number
 // input per element sub-field, plus Add / Remove controls — instead of the
 // disabled "arrays not yet supported" stub.  The scaffold gives List / New /
@@ -20,7 +20,7 @@ system SubformShowcase {
 
   subdomain Sales {
     context Ordering {
-      valueobject LineItem {
+      valueObject LineItem {
         sku: string
         qty: int
         // A `money` SUB-FIELD (2026-09-10 e-shop audit, P8).  A money cell in a

@@ -8,7 +8,7 @@
 system PartValueCollectionDocument {
   subdomain Pricing {
     context Matching {
-      valueobject Cond { attr: string  min: int }
+      valueObject Cond { attr: string  min: int }
       aggregate RuleSet shape: document, with crudish {
         name: string
         contains rules: Rule[]

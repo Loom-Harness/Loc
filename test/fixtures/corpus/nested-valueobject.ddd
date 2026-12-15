@@ -55,12 +55,12 @@
 system NestedValueObject {
   subdomain People {
     context Directory {
-      valueobject Geo {
+      valueObject Geo {
         lat: decimal
         lng: decimal
       }
 
-      valueobject Addr {
+      valueObject Addr {
         line1: string
         geo: Geo
       }

@@ -547,7 +547,8 @@ function printDeployable(node: Deployable): string {
   if (node.hosts.length > 0) {
     items.push(`hosts: [${node.hosts.map((h) => h.$refText).join(", ")}]`);
   }
-  if (node.serves.length > 0) {
+  if (node.servesNone) items.push("serves: none");
+  else if (node.serves.length > 0) {
     items.push(`serves: [${node.serves.map((s) => s.$refText).join(", ")}]`);
   }
   if (node.uiSugar) {
@@ -819,7 +820,7 @@ function printEnumDecl(node: EnumDecl): string {
 }
 
 function printValueObject(node: ValueObject): string {
-  return declBlock(`${publishedPrefix(node)}valueobject ${node.name}`, () =>
+  return declBlock(`${publishedPrefix(node)}valueObject ${node.name}`, () =>
     node.members.map(printStructural),
   );
 }
@@ -899,10 +900,10 @@ function printEventDecl(node: EventDecl): string {
 /** Payload family (`command`/`query`/`response`/`error` <Name> { … }) —
  *  same record shape as an event; the `kind` keyword carries the intent. */
 function printPayloadDecl(node: import("../generated/ast.js").PayloadDecl): string {
-  // Named union (P4): `payload Foo = A | B | C`.  Variant atoms only — the
+  // Named union (P4): `payload Foo = A or B or C`.  Variant atoms only — the
   // record form falls through to the brace block below.
   if (node.variants.length > 0) {
-    return `${publishedPrefix(node)}${node.kind} ${node.name} = ${node.variants.map(printTypeAtom).join(" | ")}`;
+    return `${publishedPrefix(node)}${node.kind} ${node.name} = ${node.variants.map(printTypeAtom).join(" or ")}`;
   }
   return commaBlock(`${publishedPrefix(node)}${node.kind} ${node.name}`, () =>
     node.fields.map(printProperty),
@@ -988,14 +989,14 @@ function printDomainServiceOperation(
 }
 
 /** `retrieval <Name>[(<params>)] of <T>` — single-line `= <where>` when no
- *  `sort`/`loads`, otherwise the `{ where: … sort: … loads: … }` block. */
+ *  `sort`/`loads`, otherwise the `{ where … sort: … loads: … }` block. */
 function printRetrieval(node: import("../generated/ast.js").Retrieval): string {
   const params = node.params.length > 0 ? `(${node.params.map(printParameter).join(", ")})` : "";
   const head = `retrieval ${node.name}${params} of ${printTypeRef(node.target)}`;
   if (node.sort.length === 0 && node.loads.length === 0) {
     return `${head} = ${printExpr(node.where)}`;
   }
-  const items: string[] = [`where: ${printExpr(node.where)}`];
+  const items: string[] = [`where ${printExpr(node.where)}`];
   if (node.sort.length > 0) {
     items.push(`sort: [${node.sort.map(printSortItem).join(", ")}]`);
   }
@@ -1016,7 +1017,7 @@ function printLoadPath(node: import("../generated/ast.js").LoadPath): string {
 
 function printWorkflow(node: Workflow): string {
   // A2-S5f: members-only body, no header params.
-  const es = node.eventSourced ? " eventSourced" : "";
+  const es = node.eventSourced ? " persistedAs: eventLog" : "";
   let head = `workflow ${node.name}${es}`;
   if (node.transactional) {
     head += node.isolation ? ` transactional(${node.isolation})` : " transactional";
@@ -1309,7 +1310,7 @@ function printMigration(node: import("../generated/ast.js").Migration): string {
       // ColumnStep — a rename (`renamedTo`; the owner an aggregate, or an enum for
       // a value rename) or a backfill (`value`).
       return s.value !== undefined
-        ? `${s.owner.$refText}.${s.field} = ${printExpr(s.value)}`
+        ? `${s.owner.$refText}.${s.field} := ${printExpr(s.value)}`
         : `${s.owner.$refText}.${s.field} -> ${s.renamedTo}`;
     }),
   );

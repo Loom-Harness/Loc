@@ -38,18 +38,18 @@ const FIXTURE = `
 system VO {
   subdomain S {
     context C {
-      valueobject Geo { lat: decimal currency: string }
-      valueobject Region { code: string name: string }
-      valueobject Addr {
+      valueObject Geo { lat: decimal currency: string }
+      valueObject Region { code: string name: string }
+      valueObject Addr {
         line1: string
         line2: string?
         city: string
         geo: Geo?
         region: Region
       }
-      valueobject Amount { value: decimal currency: string }
-      valueobject Note { body: string }
-      valueobject Span { lo: int? hi: int? }
+      valueObject Amount { value: decimal currency: string }
+      valueObject Note { body: string }
+      valueObject Span { lo: int? hi: int? }
       aggregate Order with crudish {
         code: string
         shipTo: Addr?

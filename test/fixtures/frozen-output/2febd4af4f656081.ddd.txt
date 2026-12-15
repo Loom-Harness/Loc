@@ -1,7 +1,7 @@
 system S {
   subdomain C {
     context C {
-      valueobject Cost { amount: decimal  currency: string }
+      valueObject Cost { amount: decimal  currency: string }
       aggregate Order {
         status: string
         operation place() { status := "Placed"  emit OrderPlaced { order: id, at: now() } }

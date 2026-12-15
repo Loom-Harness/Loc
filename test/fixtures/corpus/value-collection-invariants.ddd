@@ -12,7 +12,7 @@ system ValueCollectionInvariants {
     context Rules {
       enum Operator { Scale, Equals }
 
-      valueobject Condition {
+      valueObject Condition {
         op: Operator
         lower: decimal?
         upper: decimal?
