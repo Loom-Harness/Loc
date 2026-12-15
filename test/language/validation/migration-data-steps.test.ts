@@ -114,7 +114,10 @@ describe("migration data steps — IR validation (M-T2.3)", () => {
       await irCodes(`migration "x" { Order.ref := "22222222-2222-4222-8222-222222222222" }`),
     ).not.toContain("loom.backfill-type-mismatch");
     expect(
-      await irMessages(`migration "x" { Order.ref := "not-a-uuid" }`, "loom.backfill-type-mismatch"),
+      await irMessages(
+        `migration "x" { Order.ref := "not-a-uuid" }`,
+        "loom.backfill-type-mismatch",
+      ),
     ).toEqual([
       `backfill 'Order.ref': a guid column takes a UUID written as a string literal, e.g. Order.ref = "00000000-0000-4000-8000-000000000000".`,
     ]);
@@ -150,9 +153,9 @@ describe("migration data steps — IR validation (M-T2.3)", () => {
     expect(await irCodes(`migration "x" { Order.label := "n: " + note }`)).toContain(
       "loom.backfill-type-mismatch",
     );
-    expect(await irCodes(`migration "x" { Order.label := quantity > 0 ? note : "none" }`)).toContain(
-      "loom.backfill-type-mismatch",
-    );
+    expect(
+      await irCodes(`migration "x" { Order.label := quantity > 0 ? note : "none" }`),
+    ).toContain("loom.backfill-type-mismatch");
   });
 
   it("accepts an optional sibling with a fallback, or a presence-tested branch", async () => {

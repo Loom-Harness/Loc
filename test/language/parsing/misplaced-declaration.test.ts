@@ -32,7 +32,10 @@ describe("a declaration in the wrong scope says where it belongs", () => {
       invocation: "ddd",
     });
     // Insert the migration block as the system's first member.
-    const src = starter.replace(/^(system \w+ \{\n)/m, `$1  migration "x" { Task.done := false }\n`);
+    const src = starter.replace(
+      /^(system \w+ \{\n)/m,
+      `$1  migration "x" { Task.done := false }\n`,
+    );
     const line = src.split("\n").findIndex((l) => l.includes("migration")) + 1;
     expect(await onlyError(src)).toBe(
       `${line}:3 'migration' declarations belong at the top level of the file, ` +

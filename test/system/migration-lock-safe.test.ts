@@ -28,7 +28,7 @@ import { generateSystemFiles, recordChain } from "../_helpers/generate.js";
 import { pyFile } from "../_helpers/python-layout.js";
 import { platformSource } from "../fixtures/corpus/backends.js";
 
-const shop = (platform: string, v2: boolean, backfill = "Order.priority = 1") => `system Market {
+const shop = (platform: string, v2: boolean, backfill = "Order.priority := 1") => `system Market {
   subdomain Commerce { context Store {
     enum OrderStatus { Open, Paid }
     aggregate Order with crudish {
@@ -107,7 +107,7 @@ describe("constant backfill → ADD COLUMN … DEFAULT, then DROP DEFAULT", () =
   it("`now()` and constant arithmetic are constants too", async () => {
     const arith = await lastSteps([
       shop("node", false),
-      shop("node", true, "Order.priority = 2 * 3"),
+      shop("node", true, "Order.priority := 2 * 3"),
     ]);
     expect(arith.find((s) => s.op === "addColumn")).toMatchObject({
       column: { default: "(2 * 3)" },
@@ -125,7 +125,7 @@ describe("constant backfill → ADD COLUMN … DEFAULT, then DROP DEFAULT", () =
   it("an expression backfill adds the column nullable, then fills and proves it outside the transaction", async () => {
     const steps = await lastSteps([
       shop("node", false),
-      shop("node", true, "Order.priority = qty + 1"),
+      shop("node", true, "Order.priority := qty + 1"),
     ]);
     expect(steps.filter((s) => s.op !== "addIndex").map((s) => s.op)).toEqual([
       "addColumn",

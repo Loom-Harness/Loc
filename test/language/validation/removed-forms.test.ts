@@ -64,9 +64,9 @@ describe("removed forms", () => {
     `;
     const old = await parseString(src("="));
     expect(codes(old.diagnostics)).toContain("loom.removed-backfill-equals");
-    expect(old.diagnostics.find((d) => d.code === "loom.removed-backfill-equals")?.message).toContain(
-      ":=",
-    );
+    expect(
+      old.diagnostics.find((d) => d.code === "loom.removed-backfill-equals")?.message,
+    ).toContain(":=");
     const next = await parseString(src(":="));
     expect(codes(next.diagnostics)).not.toContain("loom.removed-backfill-equals");
   });

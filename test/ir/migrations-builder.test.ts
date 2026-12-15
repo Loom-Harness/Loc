@@ -3000,7 +3000,10 @@ ${extra}
     // nullable → UPDATE → SET NOT NULL sequence.  Through `buildMigrations`,
     // since that is what resolves the block.
     const loom = await buildLoomModel(
-      src('name: string  status: string = "pending"', 'migration "m1" { A.status := "from-block" }'),
+      src(
+        'name: string  status: string = "pending"',
+        'migration "m1" { A.status := "from-block" }',
+      ),
     );
     const sys = loom.systems[0]!;
     const baseline: SchemaSnapshot = {

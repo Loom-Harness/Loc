@@ -4,7 +4,14 @@
 
 import type { ValidationAcceptor } from "langium";
 import { diagMessage } from "../../diagnostics/messages.js";
-import { isColumnStep, isPayloadDecl, isRetrieval, isValueObject, isWorkflow, type Model } from "../generated/ast.js";
+import {
+  isColumnStep,
+  isPayloadDecl,
+  isRetrieval,
+  isValueObject,
+  isWorkflow,
+  type Model,
+} from "../generated/ast.js";
 import { modelContents } from "./model-contents.js";
 
 export function checkRemovedForms(model: Model, accept: ValidationAcceptor): void {
