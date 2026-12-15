@@ -195,7 +195,7 @@ describe("applyPatches", () => {
 
   it("targets value-object members and adds into a value object", async () => {
     const vo = `context Sales {
-  valueobject Cost {
+  valueObject Cost {
     amount: int
   }
 }

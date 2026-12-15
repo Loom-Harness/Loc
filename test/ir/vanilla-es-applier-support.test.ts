@@ -36,7 +36,7 @@ function sys(platform: string, applierAdd: string, boxExtra = ""): string {
 system Shop {
   subdomain Sales {
     context Orders {
-      valueobject Cost { amount: int  currency: string }
+      valueObject Cost { amount: int  currency: string }
       event Placed { order: Order id, customer: string }
       event Boxed { order: Order id, label: string }
       aggregate Order persistedAs: eventLog {

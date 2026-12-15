@@ -158,7 +158,7 @@ such flag.
   works, but the field form is the one to write.
 
   ```ddd
-  valueobject Address { road: string  city: string }
+  valueObject Address { road: string  city: string }
   aggregate Person { name: string  residence: Address }   // was `home: Address`
 
   migration "res" { Person.home -> residence }
@@ -846,7 +846,7 @@ enum Status { Pending, Placed }          // was { Draft, Placed }
 aggregate Order {
   status: Status
   tags: Status[]
-  spot: Spot?                            // valueobject Spot { status: Status? }
+  spot: Spot?                            // valueObject Spot { status: Status? }
   contains lines: Line[]                 // entity Line { status: Status }
 }
 migration "rename-draft" { Status.Draft -> Pending }
@@ -1343,8 +1343,8 @@ forbids one (a hand-written `UPDATE`, a bad backfill, a future partial-update
 path). The builder emits one `CheckShape` per optional VO *node*:
 
 ```ddd
-valueobject Geo  { lat: decimal  lng: decimal }
-valueobject Addr { line1: string  line2: string?  city: string  geo: Geo? }
+valueObject Geo  { lat: decimal  lng: decimal }
+valueObject Addr { line1: string  line2: string?  city: string  geo: Geo? }
 aggregate Order { shipTo: Addr? }
 ```
 
@@ -1491,7 +1491,7 @@ parts FK to the shared base table. See [`inheritance.md`](inheritance.md).
 
 **Other persistence shapes.** `shape: document` → a `(id, data jsonb, version int)`
 triple; `shape: embedded` → a queryable root row with one JSONB column per
-containment; `persistedAs: eventLog` and `eventSourced` workflows → an append-only
+containment; `persistedAs: eventLog` and `persistedAs: eventLog` workflows → an append-only
 `<name>_events` stream keyed by `(stream_id, version)`. Correlation-bearing
 workflows get a state table; a durable channel adds the deployable's outbox
 (`__outbox` on node). A deployable hosting a context whose folds or workflow handlers can receive a durably

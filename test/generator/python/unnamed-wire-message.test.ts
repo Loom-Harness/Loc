@@ -25,7 +25,7 @@ import { platformSource } from "../../fixtures/corpus/backends.js";
 const fixture = (platform: string) => `system S {
   subdomain Sales {
     context Billing {
-      valueobject Zip {
+      valueObject Zip {
         code: string
         invariant code.length >= 4 && code.length <= 10
       }

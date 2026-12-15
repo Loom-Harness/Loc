@@ -8,12 +8,12 @@ import { generateSystemFiles } from "../../_helpers/generate.js";
 const SRC = `
 system S {
   subdomain B { context Billing {
-    valueobject Addr { city: string  zip: string }
+    valueObject Addr { city: string  zip: string }
     aggregate Invoice with crudish { total: Money  addr: Addr }
     repository Invoices for Invoice
     criterion Any() of Invoice = true
-    retrieval Biggest() of Invoice { where: Any()  sort: [total desc, addr.city asc] }
-    retrieval ByCurrency() of Invoice { where: Any()  sort: [total.currency asc, total.amount desc] }
+    retrieval Biggest() of Invoice { where Any()  sort: [total desc, addr.city asc] }
+    retrieval ByCurrency() of Invoice { where Any()  sort: [total.currency asc, total.amount desc] }
   } }
   storage pg { type: postgres }
   resource st { for: Billing, kind: state, use: pg }

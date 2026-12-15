@@ -32,17 +32,17 @@ system AdmittedTypeNames {
       enum TaskStatus { Open, Done }
       enum Status { Active, Retired }
 
-      valueobject Map { label: string }
-      valueobject Set { size: int }
-      valueobject Duration { minutes: int }
-      valueobject Kernel { version: string }
-      valueobject Location { city: string }
-      valueobject Token { value: string }
-      valueobject Decimal { digits: int }
-      valueobject Row { cells: int }
-      valueobject LineRow { width: int }
-      valueobject All { count: int }
-      valueobject Quote {
+      valueObject Map { label: string }
+      valueObject Set { size: int }
+      valueObject Duration { minutes: int }
+      valueObject Kernel { version: string }
+      valueObject Location { city: string }
+      valueObject Token { value: string }
+      valueObject Decimal { digits: int }
+      valueObject Row { cells: int }
+      valueObject LineRow { width: int }
+      valueObject All { count: int }
+      valueObject Quote {
         amount: money
         cap: money
         scale: Decimal?

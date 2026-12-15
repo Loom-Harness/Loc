@@ -17,7 +17,7 @@ const sys = (body: string) => `
 system Demo {
   subdomain S {
     context C {
-      valueobject Coin { amount: decimal  currency: string  function scaled(f: int): decimal = amount * f }
+      valueObject Coin { amount: decimal  currency: string  function scaled(f: int): decimal = amount * f }
       aggregate Order with crudish {
         qty: int
         operation bump(n: int) { qty := qty + n }

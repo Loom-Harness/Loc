@@ -19,7 +19,7 @@ import { generateSystemFiles } from "../../_helpers/index.js";
 const SRC = `
   system S {
     subdomain Sub { context Sales {
-      valueobject Price { amount: money  currency: string }
+      valueObject Price { amount: money  currency: string }
       aggregate Order with crudish {
         total: money
         note: string

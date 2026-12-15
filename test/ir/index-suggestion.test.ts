@@ -177,14 +177,14 @@ describe("loom.index-suggestion — over criteria and retrievals", () => {
   it("suggests both columns a criterion + retrieval filter", async () => {
     const d = await suggestions(
       CATALOG(`criterion Sellable of Product = status == Active && stockOnHand > 0
-               retrieval SellableProducts of Product { where: Sellable  sort: [sku asc] }`),
+               retrieval SellableProducts of Product { where Sellable  sort: [sku asc] }`),
     );
     expect(columns(d)).toEqual(["Product.status", "Product.stockOnHand"]);
   });
 
   it("suggests a column filtered only by a retrieval's bare `where` predicate", async () => {
     const d = await suggestions(
-      CATALOG(`retrieval InStock(min: int) of Product { where: this.stockOnHand > min }`),
+      CATALOG(`retrieval InStock(min: int) of Product { where this.stockOnHand > min }`),
     );
     expect(columns(d)).toEqual(["Product.stockOnHand"]);
   });

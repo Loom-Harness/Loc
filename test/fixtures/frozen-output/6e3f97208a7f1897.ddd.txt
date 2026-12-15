@@ -11,7 +11,7 @@
 system VoParamInvariant {
   subdomain Shop {
     context Lots {
-      valueobject Span {
+      valueObject Span {
         low: int
         high: int
         invariant lowNonNegative: low >= 0

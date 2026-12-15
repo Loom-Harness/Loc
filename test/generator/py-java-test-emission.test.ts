@@ -59,7 +59,7 @@ system Demo2 {
   user { id: guid role: string }
   subdomain Sales {
     context Orders {
-      valueobject Cost { amount: money currency: string }
+      valueObject Cost { amount: money currency: string }
       aggregate Customer with crudish { name: string }
       repository Customers for Customer { }
       aggregate Order with crudish {

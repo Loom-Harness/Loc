@@ -1,0 +1,536 @@
+#!/usr/bin/env node
+// Rewrite window 1A sweep (#6228): moves every `.ddd` in the repo to the new
+// header / macro / keyword spellings, one pass per ruled row.
+//
+//   node scripts/window-1a-sweep.mjs [--rows a,b,...] [--write] [--report f.json] [--parser-out <dir>]
+//
+// Surfaces swept: tracked `.ddd` files, `.ddd` documents inside backtick
+// template literals of `test/**/*.ts` (no-substitution literals only; the
+// interpolated ones are listed under `manual`), and ```ddd fences of `docs/**/*.md`.
+//
+// Edits are SPLICED at CST offsets, never reprinted, so comments, layout and
+// every other byte survive (the printer reflows whole nodes).  Every pass reads
+// the OLD grammar's AST (`--parser-out` points at a build of the grammar that
+// still parses the old spelling; default `out/`), so a file already rewritten
+// does not parse there and is reported `unparseable` and left alone: a second
+// run changes nothing.  Dry run by default.
+//
+// Passes (id → issue):
+//   header      #7196 + #7277   `with a, b(x)` → `is a, has b(x)`; `implements C` → `is C`;
+//                               aggregate `audited` → `is changeAudited`; `auditable` →
+//                               `timestamped, attributed`; callable `audited` removed
+//   macro-names #7197           scaffoldHandlers → handlers, scaffoldApi → routes, …
+//   valueobject #5827/830       `valueobject` → `valueObject`
+//   where       #831            retrieval `where: e` → `where e`
+//   event-sourced #829          workflow `eventSourced` → `persistedAs: eventLog`
+//   backfill    #5829           migration `T.f = e` → `T.f := e`
+//   union       #828            named union `A | B` → `A or B`
+//   repository  #7147           `repository R for A` deleted; `R.verb(` → `A.verb(`
+//   serves-none #6228 row       backend deployable without `serves:` gains `serves: none`
+//
+// Not scripted here (hand or later pass; see the plan on #6228): `pages(of: [Api])`
+// + `home` (needs the api that serves each domain ref), workflow `step`/`undo`/`final`
+// bodies (#7356, by hand), durations (#5828), `shape:` moves (#3898), suffix-free
+// records (#7288), header-clause gates (#7199), frozen-only forms (#7198).
+
+import { execSync } from "node:child_process";
+import fs from "node:fs";
+import path from "node:path";
+import { pathToFileURL } from "node:url";
+import { CstUtils, EmptyFileSystem, GrammarUtils } from "langium";
+import ts from "typescript";
+
+const argv = process.argv.slice(2);
+const flag = (n) => argv.includes(`--${n}`);
+const opt = (n) => {
+  const i = argv.indexOf(`--${n}`);
+  return i >= 0 ? argv[i + 1] : undefined;
+};
+const ROOT = path.resolve(import.meta.dirname, "..");
+const OUT = path.resolve(opt("parser-out") ?? path.join(ROOT, "out"));
+const ALL_PASSES = [
+  "header",
+  "macro-names",
+  "valueobject",
+  "where",
+  "event-sourced",
+  "backfill",
+  "union",
+  "repository",
+  "serves-none",
+];
+const ROWS = new Set((opt("rows") ?? ALL_PASSES.join(",")).split(","));
+for (const r of ROWS) if (!ALL_PASSES.includes(r)) throw new Error(`unknown pass ${r}`);
+
+const { createDddServices } = await import(
+  pathToFileURL(path.join(OUT, "language/ddd-module.js")).href
+);
+const parser = createDddServices(EmptyFileSystem).Ddd.parser.LangiumParser;
+
+const PRELUDE_CAPS = [
+  "auditable",
+  "softDeletable",
+  "tenantOwned",
+  "tenantRegistry",
+  "versioned",
+  "appendOnly",
+  "accessRecord",
+];
+const MACRO_RENAMES = {
+  scaffoldHandlers: "handlers",
+  scaffoldGet: "getHandler",
+  scaffoldPaged: "pagedHandler",
+  scaffoldApi: "routes",
+  scaffoldGetApi: "getRoute",
+  scaffoldPagedApi: "pagedRoute",
+  scaffoldDashboard: "dashboard",
+  shareable: "sharing",
+  tenantMembership: "membership",
+};
+const OLD_WORDS =
+  /\b(?:with|implements|valueobject|repository|eventSourced|audited|auditable|scaffold\w*|shareable|tenantMembership)\b|\bwhere\s*:|^\s*\w+\.\w+\s*=[^=]/m;
+const BACKEND_PLATFORMS = new Set(["node", "dotnet", "elixir", "java", "python"]);
+
+// ---------------------------------------------------------------- sources
+const git = (c) =>
+  execSync(c, { cwd: ROOT, encoding: "utf8", maxBuffer: 1 << 28 })
+    .trim()
+    .split("\n")
+    .filter(Boolean);
+
+/** `__PLATFORM__` is a corpus template token; swap a same-length token so offsets survive. */
+const TOKEN = /__PLATFORM__/g;
+const pad = (m) => "node".padEnd(m.length, " ");
+
+/** Every source unit: { kind, file, text, offset, apply(newInnerText) → edits on the file } */
+function* units() {
+  for (const f of git("git ls-files '*.ddd'")) {
+    yield { kind: "ddd", file: f, text: fs.readFileSync(path.join(ROOT, f), "utf8"), base: 0 };
+  }
+  for (const f of git("git ls-files 'test/**/*.ts'")) {
+    const src = fs.readFileSync(path.join(ROOT, f), "utf8");
+    if (!src.includes("`")) continue;
+    const sf = ts.createSourceFile(f, src, ts.ScriptTarget.Latest, true);
+    const out = [];
+    const visit = (n) => {
+      if (ts.isNoSubstitutionTemplateLiteral(n) || ts.isTemplateExpression(n)) {
+        const start = n.getStart() + 1;
+        const end = n.getEnd() - 1;
+        const raw = src.slice(start, end);
+        if (
+          /^\s*(?:system|subdomain)\b|^\s*import\s+"/m.test(
+            raw.split("\n").find((l) => l.trim() && !l.trim().startsWith("//")) ?? "",
+          ) &&
+          raw.includes("{")
+        ) {
+          out.push({
+            kind: ts.isTemplateExpression(n) ? "ts-interp" : "ts",
+            file: f,
+            text: raw,
+            base: start,
+            line: sf.getLineAndCharacterOfPosition(n.getStart()).line + 1,
+            cooked: ts.isNoSubstitutionTemplateLiteral(n) ? n.text : undefined,
+          });
+        }
+      }
+      ts.forEachChild(n, visit);
+    };
+    visit(sf);
+    yield* out;
+  }
+  for (const f of git("git ls-files 'docs/**/*.md' '*.md'")) {
+    const src = fs.readFileSync(path.join(ROOT, f), "utf8");
+    const re = /^```ddd[^\n]*\n([\s\S]*?)^```/gm;
+    for (let m = re.exec(src); m; m = re.exec(src)) {
+      yield { kind: "md", file: f, text: m[1], base: m.index + m[0].indexOf("\n") + 1 };
+    }
+  }
+}
+
+// ---------------------------------------------------------------- AST helpers
+function walk(node, fn) {
+  fn(node);
+  for (const [k, v] of Object.entries(node)) {
+    if (k.startsWith("$")) continue;
+    if (Array.isArray(v))
+      for (const c of v)
+        if (c && typeof c === "object" && c.$type) walk(c, fn);
+        else if (v && typeof v === "object" && v.$type && k !== "ref") walk(v, fn);
+  }
+}
+const kw = (node, word) => GrammarUtils.findNodesForKeyword(node.$cstNode, word);
+const span = (cst) => ({ start: cst.offset, end: cst.end });
+
+/** Delete a whole-line member, or just the span (+ leading blanks) when it shares a line. */
+function deleteSpan(text, s, e) {
+  let a = s;
+  while (a > 0 && (text[a - 1] === " " || text[a - 1] === "\t")) a--;
+  let b = e;
+  if ((a === 0 || text[a - 1] === "\n") && text[b] === "\n") b++;
+  else if (a !== s && text[a - 1] !== "\n") return { start: a, end: e };
+  return { start: a, end: b };
+}
+
+// ---------------------------------------------------------------- passes
+let caps = new Set(PRELUDE_CAPS);
+
+/** header: split `with …` into `is` / `has`, fold `implements` and the audit flags in. */
+function headerPass(ast, text, edits, stats) {
+  walk(ast, (n) => {
+    const isAgg = n.$type === "Aggregate";
+    const calls = n.withClause?.calls ?? [];
+    const impl = (n.members ?? []).filter((m) => m.$type === "ImplementsDecl");
+    const allImpl = impl;
+    const auditedTok = isAgg && n.audited ? kw(n, "audited") : [];
+    // callable `audited`: removed outright (#7277 — audit is a property of the data)
+    if (!isAgg && n.audited === true) {
+      for (const k of kw(n, "audited")) {
+        const s = span(k);
+        let a = s.start;
+        while (a > 0 && text[a - 1] === " ") a--;
+        edits.push({
+          ...{ start: a, end: s.end },
+          text: "",
+          pass: "header",
+          note: "callable audited removed",
+        });
+        stats.callableAudited = (stats.callableAudited ?? 0) + 1;
+      }
+    }
+    if (!calls.length && !allImpl.length && !auditedTok.length) return;
+    // Source order is kept (`is a, has b, is c`), so expansion order — and with it
+    // field order in migrations and on the wire — does not move; canonical grouping is the formatter's job.
+    const items = [];
+    const addCap = (name) => {
+      if (name === "auditable") {
+        items.push(["is", "timestamped"], ["is", "attributed"]);
+        stats.auditable = (stats.auditable ?? 0) + 1;
+      } else items.push(["is", name]);
+    };
+    for (const c of calls) {
+      const old = c.name;
+      const nu = ROWS.has("macro-names") && MACRO_RENAMES[old] ? MACRO_RENAMES[old] : old;
+      if (caps.has(old) && !c.args?.length) addCap(old);
+      else items.push(["has", nu + c.$cstNode.text.slice(old.length)]);
+    }
+    for (const i of allImpl) {
+      addCap(i.cap);
+      const d = deleteSpan(text, i.$cstNode.offset, i.$cstNode.end);
+      edits.push({ ...d, text: "", pass: "header", note: "implements removed" });
+    }
+    if (auditedTok.length) {
+      items.push(["is", "changeAudited"]);
+      for (const k of auditedTok) {
+        let a = k.offset;
+        while (a > 0 && text[a - 1] === " ") a--;
+        edits.push({ start: a, end: k.end, text: "", pass: "header", note: "header audited" });
+      }
+    }
+    // a bare name after a comma continues the previous word
+    const seen = new Set();
+    let prev = "";
+    const clause = items
+      .filter(([w, t]) => !seen.has(`${w} ${t}`) && seen.add(`${w} ${t}`))
+      .map(([w, t]) => {
+        const out = w === prev ? t : `${w} ${t}`;
+        prev = w;
+        return out;
+      })
+      .join(", ");
+    if (n.withClause) {
+      const s = span(n.withClause.$cstNode);
+      edits.push({ ...s, text: clause, pass: "header", note: "with → is/has" });
+    } else {
+      const brace = kw(n, "{")[0];
+      if (!brace) return;
+      edits.push({
+        start: brace.offset,
+        end: brace.offset,
+        text: `${clause} `,
+        pass: "header",
+        note: "header insert",
+      });
+    }
+    stats.headers = (stats.headers ?? 0) + 1;
+  });
+}
+
+/** macro-names: renames outside a `with` clause (the header pass renames inside). */
+function macroNamesPass(ast, _text, edits, stats) {
+  if (ROWS.has("header")) return; // header rewrites each call's name itself
+  walk(ast, (n) => {
+    if (n.$type !== "MacroCall" || !MACRO_RENAMES[n.name]) return;
+    const s = n.$cstNode.offset;
+    edits.push({
+      start: s,
+      end: s + n.name.length,
+      text: MACRO_RENAMES[n.name],
+      pass: "macro-names",
+    });
+    stats.renamed = (stats.renamed ?? 0) + 1;
+  });
+}
+
+function keywordPass(type, word, replacement, pass) {
+  return (ast, _text, edits) => {
+    walk(ast, (n) => {
+      if (n.$type !== type) return;
+      for (const k of kw(n, word)) edits.push({ ...span(k), text: replacement, pass });
+    });
+  };
+}
+
+function wherePass(ast, text, edits) {
+  walk(ast, (n) => {
+    if (n.$type !== "Retrieval") return;
+    for (const k of kw(n, "where")) {
+      const m = /^\s*:/.exec(text.slice(k.end));
+      if (m)
+        edits.push({
+          start: k.end + m[0].length - 1,
+          end: k.end + m[0].length,
+          text: "",
+          pass: "where",
+        });
+    }
+  });
+}
+
+function backfillPass(ast, _text, edits) {
+  walk(ast, (n) => {
+    if (n.$type !== "ColumnStep" || n.value === undefined) return;
+    for (const k of kw(n, "=")) edits.push({ ...span(k), text: ":=", pass: "backfill" });
+  });
+}
+
+function repositoryPass(ast, text, edits, stats) {
+  const repos = new Map();
+  walk(ast, (n) => {
+    if (n.$type === "Repository") repos.set(n.name, n);
+  });
+  if (!repos.size) return;
+  for (const r of repos.values()) {
+    const d = deleteSpan(text, r.$cstNode.offset, r.$cstNode.end);
+    edits.push({ ...d, text: "", pass: "repository", note: "decl removed" });
+    stats.repositories = (stats.repositories ?? 0) + 1;
+  }
+  for (const leaf of CstUtils.streamCst(ast.$cstNode)) {
+    if (!leaf.isLeaf && leaf.content) continue;
+    const r = repos.get(leaf.text);
+    // a context may share the repository's name (`Products`): only a NameRef is a use
+    if (!r || leaf.astNode?.$type !== "NameRef") continue;
+    const inside = [...repos.values()].some(
+      (x) => leaf.offset >= x.$cstNode.offset && leaf.end <= x.$cstNode.end,
+    );
+    if (inside || text[leaf.end] !== ".") continue;
+    edits.push({ ...span(leaf), text: r.aggregate.$refText, pass: "repository", note: "use" });
+    stats.repoUses = (stats.repoUses ?? 0) + 1;
+  }
+}
+
+function servesNonePass(ast, text, edits) {
+  walk(ast, (n) => {
+    if (n.$type !== "Deployable" || (n.serves ?? []).length) return;
+    const platform = n.platform ?? n.platformRef;
+    const name =
+      typeof platform === "string" ? platform : (platform?.name ?? platform?.$cstNode?.text);
+    if (!BACKEND_PLATFORMS.has(String(name ?? "").split(/[@\s]/)[0])) return;
+    const close = n.$cstNode.end - 1; // the closing `}`
+    if (text[close] !== "}") return;
+    edits.push({ start: close, end: close, text: "  serves: none\n", pass: "serves-none" });
+  });
+}
+
+const PASS_FNS = {
+  header: headerPass,
+  "macro-names": macroNamesPass,
+  valueobject: keywordPass("ValueObject", "valueobject", "valueObject", "valueobject"),
+  where: wherePass,
+  "event-sourced": keywordPass(
+    "Workflow",
+    "eventSourced",
+    "persistedAs: eventLog",
+    "event-sourced",
+  ),
+  backfill: backfillPass,
+  union: keywordPass("PayloadDecl", "|", "or", "union"),
+  repository: repositoryPass,
+  "serves-none": servesNonePass,
+};
+
+// ---------------------------------------------------------------- driver
+function applyEdits(text, edits) {
+  edits.sort((a, b) => b.start - a.start || b.end - a.end);
+  for (let i = 1; i < edits.length; i++) {
+    if (edits[i].end > edits[i - 1].start)
+      throw new Error(`overlapping edits ${JSON.stringify([edits[i], edits[i - 1]])}`);
+  }
+  let out = text;
+  for (const e of edits) out = out.slice(0, e.start) + e.text + out.slice(e.end);
+  return out;
+}
+
+/** A fragment (docs fence) is tried bare, then wrapped in the smallest enclosing declarations. */
+const WRAPPERS = [
+  ["", ""],
+  ["system S {\n", "\n}"],
+  ["system S {\nsubdomain D {\ncontext C {\n", "\n}\n}\n}"],
+  ["system S {\nsubdomain D {\ncontext C {\naggregate A {\n", "\n}\n}\n}\n}"],
+];
+
+function countBy(edits) {
+  const m = {};
+  for (const e of edits) m[e.pass] = (m[e.pass] ?? 0) + 1;
+  return m;
+}
+
+function sweepText(text0, unit = {}) {
+  // `${…}` interpolations become same-length identifiers; an edit touching one is refused
+  const holes = [];
+  let masked = text0.replace(TOKEN, pad);
+  if (unit.kind === "ts-interp") {
+    masked = masked.replace(/\$\{[^}]*\}/g, (m, off) => {
+      holes.push([off, off + m.length]);
+      return `Q${"_".repeat(m.length - 1)}`;
+    });
+  }
+  let wrap = null;
+  let r;
+  for (const w of unit.kind === "md" || unit.kind === "ts" ? WRAPPERS : [WRAPPERS[0]]) {
+    r = parser.parse(w[0] + masked + w[1]);
+    if (!r.parserErrors.length && !r.lexerErrors.length) {
+      wrap = w;
+      break;
+    }
+  }
+  if (!wrap) return { unparseable: true };
+  const text = wrap[0] + masked + wrap[1];
+  const ast = r.value;
+  const edits = [];
+  const stats = {};
+  for (const id of ALL_PASSES) if (ROWS.has(id)) PASS_FNS[id](ast, text, edits, stats);
+  if (!edits.length) return { text: text0, edits: 0, stats };
+  // the platform token was padded for parsing; edits are offset-stable, so splice the ORIGINAL
+  const shift = wrap[0].length;
+  for (const e of edits) {
+    e.start -= shift;
+    e.end -= shift;
+    if (e.start < 0 || e.end > text0.length)
+      return { unparseable: true, reason: "edit outside the fragment" };
+    if (holes.some(([a, b]) => e.start < b && e.end > a))
+      return { unparseable: true, reason: "edit touches an interpolation" };
+  }
+  const out = applyEdits(text0, edits);
+  return {
+    text: out,
+    edits: edits.length,
+    byPass: countBy(edits),
+    stats,
+  };
+}
+
+// First sweep: harvest `capability` names across every file so `with X` can classify.
+const allUnits = [...units()];
+/** capability names a `.ddd` file declares, by file (a multi-file system shares its directory's) */
+const declared = new Map();
+for (const u of allUnits) {
+  if (u.kind !== "ddd" || !/\bcapability\s+\w+/.test(u.text)) continue;
+  const r = parser.parse(u.text.replace(TOKEN, pad));
+  const names = [];
+  if (r.value) walk(r.value, (n) => n.$type === "Capability" && names.push(n.name));
+  declared.set(u.file, names);
+}
+function capsFor(u) {
+  const s = new Set(PRELUDE_CAPS);
+  const own = declared.get(u.file) ?? [];
+  for (const n of own) s.add(n);
+  if (u.kind === "ddd" && /^\s*import\s+"/m.test(u.text)) {
+    for (const [f, names] of declared)
+      if (path.dirname(f) === path.dirname(u.file)) for (const n of names) s.add(n);
+  } else if (u.kind !== "ddd") {
+    // an inline doc / fence declares its own capabilities in-text
+    for (const m of u.text.matchAll(/\bcapability\s+(\w+)/g)) s.add(m[1]);
+  }
+  return s;
+}
+
+const report = {
+  rows: [...ROWS],
+  files: {},
+  totals: {},
+  unparseable: [],
+  manual: [],
+  capabilities: [...new Set([...declared.values()].flat())].sort(),
+};
+const fileEdits = new Map();
+for (const u of allUnits) {
+  if (u.kind === "ts" && u.cooked !== undefined && u.cooked !== u.text) {
+    if (OLD_WORDS.test(u.text)) report.manual.push(`${u.file}:${u.line} (escapes)`);
+    continue;
+  }
+  caps = capsFor(u);
+  const r = sweepText(u.text, u);
+  if (r.unparseable) {
+    const where = `${u.file}${u.line ? `:${u.line}` : ""}`;
+    if (u.kind === "ts-interp" || r.reason) {
+      if (r.reason || OLD_WORDS.test(u.text))
+        report.manual.push(`${where}${r.reason ? ` (${r.reason})` : ""}`);
+    } else report.unparseable.push(where);
+    continue;
+  }
+  if (!r.edits) continue;
+  const key = u.file;
+  (fileEdits.get(key) ?? fileEdits.set(key, []).get(key)).push({
+    base: u.base,
+    oldText: u.text,
+    newText: r.text,
+  });
+  report.files[`${u.file}${u.line ? `:${u.line}` : ""}`] = {
+    edits: r.edits,
+    byPass: r.byPass,
+    stats: r.stats,
+  };
+  for (const [p, c] of Object.entries(r.byPass)) report.totals[p] = (report.totals[p] ?? 0) + c;
+}
+
+if (flag("write")) {
+  for (const [file, changes] of fileEdits) {
+    const abs = path.join(ROOT, file);
+    let src = fs.readFileSync(abs, "utf8");
+    for (const c of changes.sort((a, b) => b.base - a.base)) {
+      src = src.slice(0, c.base) + c.newText + src.slice(c.base + c.oldText.length);
+    }
+    fs.writeFileSync(abs, src);
+  }
+}
+
+// Whole-file textual tail for the one-token renames: the AST passes cannot see a document
+// whose `${…}` stands for a declaration list, so the keyword in declaration position
+// (`<kw> Name {`) is also replaced file-wide in test sources.  The shape is narrow enough
+// that prose, identifiers and string literals about the word are left alone.
+const TEXT_TAIL = {
+  valueobject: [/\bvalueobject(?=\s+(?:[A-Za-z_]\w*)\s*\{)/g, "valueObject"],
+};
+if (flag("write")) {
+  for (const [id, [re, to]] of Object.entries(TEXT_TAIL)) {
+    if (!ROWS.has(id)) continue;
+    for (const f of git("git ls-files 'test/**/*.ts'")) {
+      const abs = path.join(ROOT, f);
+      const src = fs.readFileSync(abs, "utf8");
+      const out = src.replace(re, to);
+      if (out !== src) fs.writeFileSync(abs, out);
+    }
+  }
+}
+
+const outPath = opt("report");
+if (outPath) fs.writeFileSync(outPath, `${JSON.stringify(report, null, 2)}\n`);
+console.log(
+  `${flag("write") ? "wrote" : "dry-run"}: ${fileEdits.size} files, ` +
+    `${
+      Object.entries(report.totals)
+        .map(([k, v]) => `${k}=${v}`)
+        .join(" ") || "no edits"
+    }; ` +
+    `${report.unparseable.length} unparseable (skipped), ${report.manual.length} manual (interpolated/escaped)`,
+);

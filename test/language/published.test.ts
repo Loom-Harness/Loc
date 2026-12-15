@@ -24,8 +24,8 @@ describe("loom.published-carries-internal", () => {
 system S {
   context Orders {
     enum Priority { Low, High }
-    valueobject Note { text: string }
-    published valueobject Line { qty: int }
+    valueObject Note { text: string }
+    published valueObject Line { qty: int }
     aggregate Order with crudish { priority: Priority }
     repository Orders for Order
 ${body}
@@ -34,7 +34,7 @@ ${body}
 
   it.each([
     ["an event field", "published event E { p: Priority }"],
-    ["a value object field", "published valueobject V { n: Note }"],
+    ["a value object field", "published valueObject V { n: Note }"],
     ["a record field", "published command C { n: Note }"],
     ["a list element", "published event E { ps: Priority[] }"],
     ["an optional element", "published event E { n: Note? }"],
@@ -55,7 +55,7 @@ ${body}
   it("accepts root-level types", async () => {
     expect(
       await codes(`
-valueobject Cost { amount: decimal }
+valueObject Cost { amount: decimal }
 system S { context Orders { published event E { total: Cost } } }`),
     ).toEqual([]);
   });
@@ -64,7 +64,7 @@ system S { context Orders { published event E { total: Cost } } }`),
 describe("loom.published-root-level", () => {
   it.each([
     "published enum CurrencyCode { EUR }",
-    "published valueobject Cost { amount: decimal }",
+    "published valueObject Cost { amount: decimal }",
     "published payload Page { n: int }",
   ])("warns on `%s`, and accepts it", async (decl) => {
     const src = `${decl}\nsystem S { context C { } }`;
@@ -143,7 +143,7 @@ describe("printing `published`", () => {
 system S {
   context Orders {
     published enum Priority { Low, High }
-    published valueobject Line { qty: int }
+    published valueObject Line { qty: int }
     published command PlaceOrder { qty: int }
     published payload Either = Line | PlaceOrder
     published event OrderPlaced crossTenant { qty: int }
@@ -154,7 +154,7 @@ system S {
     const printed = model.members.map(printStructural).join("\n");
     for (const line of [
       "published enum Priority",
-      "published valueobject Line",
+      "published valueObject Line",
       "published command PlaceOrder",
       "published payload Either = Line | PlaceOrder",
       "published event OrderPlaced crossTenant",

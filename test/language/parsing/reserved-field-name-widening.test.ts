@@ -220,7 +220,7 @@ system S {
   criterion Small of Order = this.total < 2
   retrieval Recent() of Order = Big()
   retrieval Ranked(floor: int) of Order {
-    where: this.total > floor
+    where this.total > floor
     sort: [total desc]
   }
 }
@@ -404,7 +404,7 @@ describe("reserved-field-name widening (audit D4)", () => {
         for (const src of [
           `context C { aggregate A { ${word}: string } }`,
           `context C { aggregate A { title: string\n ${word}: string } }`,
-          `context C { valueobject V { ${word}: string } }`,
+          `context C { valueObject V { ${word}: string } }`,
           `context C { event E { ${word}: string } }`,
           `context C { payload P { title: string\n ${word}: string } }`,
         ]) {

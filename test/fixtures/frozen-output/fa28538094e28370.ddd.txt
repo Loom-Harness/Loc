@@ -1,8 +1,8 @@
 
 system P {
   subdomain S { context C {
-    valueobject Address { zip: string  city: string }
-    valueobject Shipping { address: Address  method: string }
+    valueObject Address { zip: string  city: string }
+    valueObject Shipping { address: Address  method: string }
   } }
   ui WebApp {
     page Edit {

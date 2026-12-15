@@ -36,7 +36,7 @@ system Desk {
         filter currentUser.role == "agent" || currentUser.tier == Gold || (currentUser.customerId != null && this.customer == currentUser.customerId)
       }
       criterion HasSubject of Ticket = subject != ""
-      retrieval Recent of Ticket { where: HasSubject }
+      retrieval Recent of Ticket { where HasSubject }
       repository Tickets for Ticket
       repository Customers for Customer
     }

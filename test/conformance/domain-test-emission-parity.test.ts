@@ -33,7 +33,7 @@ function system(platform: string): string {
 system S {
   subdomain Sales {
     context Selling {
-      valueobject Cost { amount: money  currency: string  invariant amount >= 0.0 }
+      valueObject Cost { amount: money  currency: string  invariant amount >= 0.0 }
       aggregate Order {
         customer: string
         status: string = "open"

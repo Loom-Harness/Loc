@@ -78,7 +78,7 @@ const VC_SRC = `
 system Acme {
   subdomain Ordering {
     context Ord {
-      valueobject LineVO { sku: string  qty: int }
+      valueObject LineVO { sku: string  qty: int }
       aggregate Order {
         note: string
         lines: LineVO[]

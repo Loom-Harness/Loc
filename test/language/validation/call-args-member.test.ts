@@ -12,7 +12,7 @@ const sys = (members: string) => `
 system Demo {
   subdomain S {
     context C {
-      valueobject Coin {
+      valueObject Coin {
         amount: decimal
         currency: string
         function scaled(f: int): decimal = amount * f

@@ -215,7 +215,7 @@ export function renderStdlibMarkdown(): string {
     "",
     "```ddd",
     "enum Currency { <the ISO 4217 codes> }   // written bare: `currency: EUR`",
-    "valueobject Money { amount: money  currency: Currency }",
+    "valueObject Money { amount: money  currency: Currency }",
     "```",
     "",
     `\`Currency\` declares the ${ISO_4217_CODES.length} active ISO 4217 alphabetic codes.  The`,

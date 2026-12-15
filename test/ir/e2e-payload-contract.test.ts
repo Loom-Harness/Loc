@@ -43,7 +43,7 @@ const sys = (body: string, opts: { extra?: string; agg?: string } = {}) => `
     subdomain D {
       context Sales {
         enum Status { Draft, Placed }
-        valueobject Money2 { amount: decimal currency: string }
+        valueObject Money2 { amount: decimal currency: string }
         aggregate ${opts.agg ?? "Widget with crudish"} {
           code: string
           qty: int

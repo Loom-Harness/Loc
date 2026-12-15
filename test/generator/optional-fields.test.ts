@@ -23,7 +23,7 @@ const SOURCE = (framework: "angular" | "svelte" | "react" | "vue", design: strin
   system OptFields {
     subdomain Core {
       context Tracking {
-        valueobject Budget {
+        valueObject Budget {
           amount: decimal
           currency: string
         }

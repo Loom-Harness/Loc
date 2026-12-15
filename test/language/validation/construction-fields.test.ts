@@ -9,7 +9,7 @@ const sys = (body: string) => `
 system Demo {
   subdomain S {
     context C {
-      valueobject Coin { amount: decimal  currency: string }
+      valueObject Coin { amount: decimal  currency: string }
       aggregate Order with crudish {
         price: Coin
         ${body}

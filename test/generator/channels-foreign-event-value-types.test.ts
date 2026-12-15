@@ -29,8 +29,8 @@ system Acme {
     context Orders {
       published enum Level { Low, High }
       published enum Tier { Basic, Gold }
-      published valueobject Band { tier: Tier  since: datetime }
-      published valueobject Price { amount: money  currency: string  band: Band  placedBy: Order id }
+      published valueObject Band { tier: Tier  since: datetime }
+      published valueObject Price { amount: money  currency: string  band: Band  placedBy: Order id }
       aggregate Order with crudish {
         customerId: string
         status: string

@@ -45,7 +45,7 @@ describe("share.ts — base64url round-trip", () => {
     const project: SharedProject = {
       files: {
         [MAIN]: "context S { aggregate A {} }",
-        "/workspace/shared.ddd": "valueobject Cost { amount: decimal }",
+        "/workspace/shared.ddd": "valueObject Cost { amount: decimal }",
         "/workspace/sub/nested.ddd": "// nested",
       },
       active: "/workspace/shared.ddd",

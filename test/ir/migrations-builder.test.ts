@@ -730,7 +730,7 @@ system Shop {
         entity Line { sku: string }
       }
       aggregate Tag { label: string }
-      valueobject Cost {
+      valueObject Cost {
         amount: int
         currency: string
       }
@@ -1070,7 +1070,7 @@ describe("buildMigrations — workflow saga tables land in the context schema", 
   repository Orders for Order { }
   event OrderPlaced { order: Order id }
   event PaymentRegistered { order: Order id, amount: int }
-  workflow Tally eventSourced {
+  workflow Tally persistedAs: eventLog {
     orderId: Order id
     total: int
     create(p: OrderPlaced) by p.order { emit PaymentRegistered { order: p.order, amount: 0 } }
@@ -2441,7 +2441,7 @@ system Fleet {
 system Shop {
   subdomain Sales {
     context Orders {
-      valueobject Line { sku: string  qty: int }
+      valueObject Line { sku: string  qty: int }
       aggregate Cart shape: ${shape} {
         owner: string
         lines: Line[]
@@ -2691,7 +2691,7 @@ describe("diffSchema — value-object collection fields (M-T2.15)", () => {
 system P {
   subdomain Ordering {
     context Ord {
-      valueobject LineVO { sku: string  qty: int }
+      valueObject LineVO { sku: string  qty: int }
       aggregate Order { note: string }
       repository Orders for Order { }
     }

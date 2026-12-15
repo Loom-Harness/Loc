@@ -2,9 +2,9 @@
   system Shop {
     subdomain Sales {
       context Catalog {
-        valueobject Note { text: string  tags: string[] }
-        valueobject Stop { label: string  tags: string[] }
-        valueobject Route { name: string  tags: string[]  stops: Stop[] }
+        valueObject Note { text: string  tags: string[] }
+        valueObject Stop { label: string  tags: string[] }
+        valueObject Route { name: string  tags: string[]  stops: Stop[] }
         aggregate Venue with crudish {
           name: string
           note: Note

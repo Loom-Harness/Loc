@@ -29,7 +29,7 @@ system S {
       attempts: int
       create(p: OrderPlaced) by p.order { emit Paid { order: p.order } }
     }
-    workflow FulfilES eventSourced {
+    workflow FulfilES persistedAs: eventLog {
       orderId: Order id
       paid: int
       create(p: OrderPlaced) by p.order { emit Paid { order: p.order } }

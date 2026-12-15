@@ -149,7 +149,7 @@ export function proofModel(
     .join("\n");
   const decls: string[] = [];
   if (variant === "valueobject") {
-    for (const n of names) decls.push(`      valueobject ${n} { v: string }`);
+    for (const n of names) decls.push(`      valueObject ${n} { v: string }`);
     decls.push(
       `      aggregate Holder with crudish {\n${rich}\n${names.map((n, i) => `        f${i}: ${n}?`).join("\n")}\n      }`,
       "      repository Holders for Holder { }",

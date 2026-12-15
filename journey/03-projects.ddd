@@ -101,7 +101,7 @@ system Todo {
       // Named query bundle → a `runOpenByPriority` repo method + a
       // GET /views route, filter + sort composed from a criterion.
       retrieval OpenByPriority(projectId: Project id) of Task {
-        where: InProject(projectId) && this.status != Done
+        where InProject(projectId) && this.status != Done
         sort:  [priority desc, createdAt asc]
       }
 

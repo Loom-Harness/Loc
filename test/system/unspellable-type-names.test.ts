@@ -48,11 +48,11 @@ describe("python: a value object beside a value object or enum named after its w
   const wire = `Base${PYTHON_WIRE_MODEL_SUFFIX}`;
 
   for (const [kind, decl] of [
-    ["value object", `valueobject ${wire} { b: int }`],
+    ["value object", `valueObject ${wire} { b: int }`],
     ["enum", `enum ${wire} { One, Two }`],
   ] as const) {
     it(`${kind}: the generator throws and validation refuses`, async () => {
-      const src = holder(`    valueobject Base { a: int }\n    ${decl}`, wire);
+      const src = holder(`    valueObject Base { a: int }\n    ${decl}`, wire);
       await expect(generateSystemFilesUnchecked(src, WHY)).rejects.toThrow(
         `two imports bind '${wire}'`,
       );
@@ -64,13 +64,13 @@ describe("python: a value object beside a value object or enum named after its w
     for (const src of [
       wrap(
         "python",
-        `    valueobject ${wire} { b: int }
+        `    valueObject ${wire} { b: int }
     aggregate Holder with crudish { x: ${wire} }
     repository Holders for Holder`,
       ),
       wrap(
         "python",
-        `    valueobject Base { a: int }
+        `    valueObject Base { a: int }
     aggregate ${wire} with crudish { q: int }
     repository ${wire}s for ${wire}
     aggregate Holder with crudish { x: Base }

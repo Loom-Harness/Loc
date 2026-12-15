@@ -116,7 +116,7 @@ const NOTES = (noteIn: "A" | "B", name = "Note") => {
         contains lines: Line[]
         entity Line { sku: string }
       }
-      valueobject Cost { amount: int  currency: string }
+      valueObject Cost { amount: int  currency: string }
       repository ${name}s for ${name} { }`;
   return `
 system Shop {

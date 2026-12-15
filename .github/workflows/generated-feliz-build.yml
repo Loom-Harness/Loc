@@ -87,7 +87,7 @@ jobs:
             subdomain Catalog {
               context Cat {
                 enum Status { active inactive archived }
-                valueobject Contact { email: string?  phone: string? }
+                valueObject Contact { email: string?  phone: string? }
                 aggregate Category with crudish {
                   name: string
                   derived display: string = name
@@ -524,11 +524,11 @@ jobs:
             api ShopApi from Catalog
             subdomain Catalog {
               context Cat {
-                valueobject Tag { label: string  weight: int }
+                valueObject Tag { label: string  weight: int }
                 enum Grade { Basic, Premium }
                 // An OPTIONAL value object with an enum field: the detail page
                 // reads `product.spec.<field>` through the F# option.
-                valueobject Spec { sku: string  rank: int  grade: Grade }
+                valueObject Spec { sku: string  rank: int  grade: Grade }
                 aggregate Product with crudish {
                   name:  string
                   price: money

@@ -33,8 +33,8 @@ const SOURCE = (persistence = ""): string => `
 system V {
   subdomain S {
     context C {
-      valueobject Stamp { atTime: datetime  who: string }
-      valueobject Audit { made: Stamp  note: string? }
+      valueObject Stamp { atTime: datetime  who: string }
+      valueObject Audit { made: Stamp  note: string? }
       aggregate Order with crudish {
         customerId: string
         operation place() {

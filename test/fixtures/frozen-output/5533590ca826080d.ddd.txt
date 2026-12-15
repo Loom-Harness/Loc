@@ -2,7 +2,7 @@
 system Shop {
   subdomain Sales {
     context Ordering {
-      valueobject Cost { amount: decimal  currencyCode: string }
+      valueObject Cost { amount: decimal  currencyCode: string }
       aggregate Order {
         code: string
         total: Cost

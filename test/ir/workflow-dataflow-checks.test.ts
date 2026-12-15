@@ -39,8 +39,8 @@ const src = (body: string) => `
     }
     criterion HighP of Order = priority == High
     criterion BigW of Widget = size > 10
-    retrieval OrderQ(p: Priority) of Order { where: HighP }
-    retrieval WidgetQ of Widget { where: BigW }
+    retrieval OrderQ(p: Priority) of Order { where HighP }
+    retrieval WidgetQ of Widget { where BigW }
     repository Orders for Order { }
     repository Widgets for Widget { }
     workflow W {

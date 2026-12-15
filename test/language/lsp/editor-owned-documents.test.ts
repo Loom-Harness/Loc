@@ -19,7 +19,7 @@ const ACME = readFileSync(resolve(__dirname, "../../../web/src/examples/acme.ddd
   .replace(/\bMoney\b/g, "Cost")
   .replace(
     "aggregate Product",
-    "valueobject Cost { amount: decimal  currency: string }\n            aggregate Product",
+    "valueObject Cost { amount: decimal  currency: string }\n            aggregate Product",
   );
 
 type Shared = ReturnType<typeof createDddServices>["shared"];
@@ -39,7 +39,7 @@ async function setup(withModule: boolean) {
   const factory = shared.workspace.LangiumDocumentFactory;
   const docs = shared.workspace.LangiumDocuments;
   // The previous workspace's file, still in the server, then the new one's —
-  // both declare `valueobject Cost` and a `with crudish` aggregate using it.
+  // both declare `valueObject Cost` and a `with crudish` aggregate using it.
   const stale = factory.fromString(ACME, URI.parse("inmemory:///old/main.ddd"));
   const current = factory.fromString(ACME, URI.parse("inmemory:///workspace/main.ddd"));
   docs.addDocument(stale);

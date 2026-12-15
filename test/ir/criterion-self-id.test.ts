@@ -63,7 +63,7 @@ describe("a criterion on `this.id` is usable, not just declarable", () => {
 
   it("USING it from a retrieval is accepted too", async () => {
     const src = sys(
-      `${CRITERION}\n      retrieval OneById(i: Part id) of Part { where: ById(i) }\n      repository Parts for Part { }`,
+      `${CRITERION}\n      retrieval OneById(i: Part id) of Part { where ById(i) }\n      repository Parts for Part { }`,
     );
     expect(await errors(src)).toEqual([]);
   });

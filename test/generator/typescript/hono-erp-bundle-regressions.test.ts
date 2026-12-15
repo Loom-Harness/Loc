@@ -61,7 +61,7 @@ describe("Hono ERP-bundle generator regressions", () => {
     // `env.ctx`.  Before the ambient decl index it lowered to a `free` call
     // (`Cost(…)`, missing `new`) with the `+` mis-rendered as string concat.
     const files = await gen(`
-      valueobject Cost {
+      valueObject Cost {
         amount: decimal
         currency: string
         function plus(other: Cost): Cost =
@@ -91,7 +91,7 @@ describe("Hono ERP-bundle generator regressions", () => {
 
   it("value-object functions are public (invoked across aggregate boundaries)", async () => {
     const files = await gen(`
-      valueobject Percentage {
+      valueObject Percentage {
         value: decimal
         function asFraction(): decimal = value / 100
       }
@@ -132,7 +132,7 @@ describe("Hono ERP-bundle generator regressions", () => {
   it("a domain test's `create({…})` coerces ids / value objects / datetimes to their domain types", async () => {
     const files = await gen(`
       context Sales {
-        valueobject Address {
+        valueObject Address {
           line1: string
           line2: string?
           city: string
@@ -214,7 +214,7 @@ describe("Hono ERP-bundle generator regressions", () => {
     // unimported (TS2304).  The restrictions it applies are pinned in
     // `hono-tph-capability-filter.test.ts`.
     const files = await genHosted(`
-      valueobject Cost { amount: money  currency: string }
+      valueObject Cost { amount: money  currency: string }
       system Sys {
         subdomain D {
           context Catalog {

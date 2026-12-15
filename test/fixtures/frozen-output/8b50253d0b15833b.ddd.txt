@@ -94,7 +94,7 @@ system FieldOps {
       // The same predicate on the RETRIEVAL path, which is a separate emitter
       // (its own module + `opts`-threaded actor) on the backend that broke.
       retrieval MyOpenWork() of WorkOrder {
-        where: this.technicianUserId == currentUser.id && this.done == false
+        where this.technicianUserId == currentUser.id && this.done == false
       }
     }
   }

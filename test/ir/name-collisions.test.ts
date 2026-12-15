@@ -64,7 +64,7 @@ describe("loom.member-name-collision — one member namespace per aggregate", ()
   it("refuses a value object function named like its field", async () => {
     const { errors } = await parseString(`
       system S { subdomain O { context C {
-        valueobject Cost { amt: int  function amt(): int = 1 }
+        valueObject Cost { amt: int  function amt(): int = 1 }
       } } }`);
     expect(errors.join("\n")).toMatch(
       /function 'amt' in value object 'Cost' reuses the name of the field/,
@@ -116,7 +116,7 @@ system S {
   subdomain O {
     context Sales {
       enum Status { open, closed }
-      valueobject Cost2 { amt: int }
+      valueObject Cost2 { amt: int }
       event Done { n: int }
       aggregate Order with crudish { qty: int }
       repository Orders for Order { }
@@ -147,7 +147,7 @@ describe("loom.hosted-type-name-collision — one deployable, one namespace per 
   for (const [label, decl] of [
     ["aggregate", "aggregate Order with crudish { amt: int }\n repository BO for Order { }"],
     ["enum", "enum Status { open, closed, paid }"],
-    ["value object", "valueobject Cost2 { amt: int  cur: string }"],
+    ["value object", "valueObject Cost2 { amt: int  cur: string }"],
     ["event", "event Done { n: int  m: string }"],
     ["workflow", "workflow place { create(n: int) { precondition n > 1 } }"],
     [
@@ -206,11 +206,11 @@ system S {
 
   it("NON-VACUITY: a root-level value object / enum (the shared kernel) used by both contexts is one declaration", async () => {
     const src = `
-valueobject Shared { amt: int }
+valueObject Shared { amt: int }
 enum Tier { a, b }
 ${twoContexts(
   "aggregate Invoice with crudish { s: Shared  t: Tier }\n repository BI for Invoice { }",
-).replace("valueobject Cost2 { amt: int }", "")}`;
+).replace("valueObject Cost2 { amt: int }", "")}`;
     expect(codes(await irDiagnostics(src))).toEqual([]);
   });
 

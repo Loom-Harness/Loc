@@ -133,7 +133,7 @@ describe("implicit string concat — domain types still reject", () => {
   it("string + value object errors", async () => {
     const { errors } = await parseString(`
       context X {
-        valueobject Cost { amount: decimal currency: string }
+        valueObject Cost { amount: decimal currency: string }
         aggregate Order {
           total: Cost
           derived label: string = "total: " + total

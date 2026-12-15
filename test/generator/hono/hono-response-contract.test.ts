@@ -50,7 +50,7 @@ const SCAFFOLD = `
   system Shop {
     subdomain Sales {
       context Ordering with scaffoldHandlers {
-        valueobject Cost { amount: decimal  currency: string }
+        valueObject Cost { amount: decimal  currency: string }
         aggregate Order {
           code: string
           total: Cost
@@ -83,7 +83,7 @@ const BASELINE = `
   system Shop {
     subdomain Sales {
       context Ordering {
-        valueobject Cost { amount: decimal  currency: string }
+        valueObject Cost { amount: decimal  currency: string }
         aggregate Order {
           code: string
           total: Cost
@@ -116,7 +116,7 @@ const DIVERGENT = `
   system Shop {
     subdomain Sales {
       context Ordering {
-        valueobject Cost { amount: decimal  currency: string }
+        valueObject Cost { amount: decimal  currency: string }
         response LineResponse { sku: string  qty: int }
         response OrderResponse { code: string }
         queryHandler GetOrder(id: Order id): Order { let o = Orders.get(id)  return o }

@@ -22,7 +22,7 @@ shape of the compiler pipeline that turns these features into code.
 | 0 | [Introduction & notation](00-introduction.md) | How to read this reference, the example convention, the ten-phase pipeline. |
 | 1 | [Lexical structure](01-lexical-structure.md) | Comments, identifiers, literals, terminals, soft keywords, `import` / multi-file source. |
 | 2 | [Systems & deployment topology](02-systems-and-topology.md) | `system`, `subdomain`, `context`, `deployable`, platforms, design packs, realization axes, `theme`. |
-| 3 | [Domain modeling](03-domain-modeling.md) | `aggregate`, `valueobject`, `entity` parts, `event`, `enum`, fields, access modifiers, containment. |
+| 3 | [Domain modeling](03-domain-modeling.md) | `aggregate`, `valueObject`, `entity` parts, `event`, `enum`, fields, access modifiers, containment. |
 | 4 | [The type system](04-type-system.md) | Primitives, `money`, `X id` refs, collections, options, the `paged` carrier. |
 | 5 | [Expressions](05-expressions.md) | Literals, operators & precedence, member access, calls, collection ops, `match`, lambdas, conversions, `this`/`currentUser`. |
 | 6 | [Behavior & statements](06-behavior-and-statements.md) | **Choosing a callable kind** (decision table), `operation`, `create`/`destroy`, `apply`, `precondition`/`requires`, `let`, `emit`, `for`, `if let`, `return`, assignment. |
@@ -32,7 +32,7 @@ shape of the compiler pipeline that turns these features into code.
 | 10 | [Repositories & queries](10-repositories-and-queries.md) | `repository`, `find`, the queryable subset, `criterion`, `retrieval`, `loads`, `ignoring`, pagination, query-time `projection` (shorthand `select`-less form, `group by`). |
 | 11 | [Capabilities, filters & stamps](11-capabilities-filters-stamps.md) | `capability`, `with`/`implements`, `filter`, `stamp`, `ignoring`, `auditable`/`softDeletable`/`crudish`. |
 | 12 | *(retired)* | The `view` chapter went with the `view` feature (#2200); its successor, `projection`, lives in chapter 10 today (see the gaps list below for the folded form). |
-| 13 | [Workflows](13-workflows.md) | `create`/`on`/`apply`, `eventSourced`, `transactional`, isolation, resource consumption. |
+| 13 | [Workflows](13-workflows.md) | `create`/`on`/`apply`, `persistedAs: eventLog`, `transactional`, isolation, resource consumption. |
 | 14 | [APIs, storage, resources & channels](14-apis-storage-resources-channels.md) | `api`, `storage`, `resource`, `channel`, `channelSource`. |
 | 15 | [UI: pages & structure](15-ui-pages-structure.md) | `ui`, `page`, `component`, `area`, `state`, `derived`, `action`, `menu`, `layout`, `scaffold`. |
 | 16 | [UI: the walker primitive library](16-ui-walker-primitives.md) | Layout/display/input/action/formatter primitives, `Form`, `match`, `For`, `QueryView`. |

@@ -34,8 +34,8 @@ const SOURCE = (platform: string) => `
         repository Steps for Step { }
         criterion OpenSteps() of Step = answeredAt == null
         criterion ClosedSteps() of Step = answeredAt != null
-        retrieval PendingSteps() of Step { where: OpenSteps() sort: [label asc] }
-        retrieval DoneSteps() of Step { where: ClosedSteps() sort: [label asc] }
+        retrieval PendingSteps() of Step { where OpenSteps() sort: [label asc] }
+        retrieval DoneSteps() of Step { where ClosedSteps() sort: [label asc] }
       }
     }
     storage primary { type: postgres }
@@ -73,7 +73,7 @@ describe("F-039 — a null test in a criterion", () => {
             }
             repository Steps for Step { }
             criterion Named() of Step = label == "x"
-            retrieval NamedSteps() of Step { where: Named() sort: [label asc] }
+            retrieval NamedSteps() of Step { where Named() sort: [label asc] }
           }
         }
         storage primary { type: postgres }

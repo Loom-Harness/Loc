@@ -20,7 +20,7 @@ describe("repository enum imports", () => {
     const out = await gen(`
 context C {
   enum Effect { Points, Require }
-  valueobject Rule { key: string  effect: Effect }
+  valueObject Rule { key: string  effect: Effect }
   aggregate Set with crudish { name: string  rules: Rule[] }
 }`);
     const repo = out.get("c/set.repository.ts") ?? "";

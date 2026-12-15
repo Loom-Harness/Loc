@@ -122,7 +122,7 @@ const SRC = `system Shop {
       }
       criterion ActiveOrder of Order as a = a.status
       retrieval OpenOrders of Order {
-        where: this.status
+        where this.status
         sort: [this.sku asc]
         loads: [this.status]
       }

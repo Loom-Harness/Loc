@@ -28,7 +28,7 @@ system Money {
     context Orders {
       enum OrderStatus { Draft Confirmed }
 
-      valueobject Rate { factor: decimal  label: string }
+      valueObject Rate { factor: decimal  label: string }
 
       event OrderRated { order: Order id, factor: decimal, at: datetime }
 

@@ -98,7 +98,7 @@ system PySales {
       // Reusable predicate + named query bundle (criterion.md / retrieval.md).
       criterion StatusIs(s: OrderStatus) of Order = this.status == s
       retrieval ByStatusSorted(s: OrderStatus) of Order {
-        where: StatusIs(s)
+        where StatusIs(s)
         sort: [placedAt desc]
       }
 

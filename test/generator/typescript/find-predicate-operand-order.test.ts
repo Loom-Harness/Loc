@@ -209,7 +209,7 @@ const POSITIONS = `
           filter 0 < this.qty
         }
         retrieval Bulk() of Item {
-          where: 500 <= this.qty
+          where 500 <= this.qty
         }
         repository Items for Item { }
         queryHandler ListCheap(): Item[] {

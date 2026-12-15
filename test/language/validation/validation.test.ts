@@ -8,7 +8,7 @@ describe("validation", () => {
   it("flags non-bool invariants", async () => {
     const { errors } = await parse(`
       context T {
-        valueobject V {
+        valueObject V {
           n: int
           invariant n + 1
         }
@@ -231,7 +231,7 @@ describe("validation", () => {
     it('rejects a value-object call (Cost(10, "USD"))', async () => {
       const { errors } = await parse(`
         context Sales {
-          valueobject Cost { amount: decimal  currency: string }
+          valueObject Cost { amount: decimal  currency: string }
           aggregate Order {
             derived total: Cost = Cost(0.0, "USD")
           }
@@ -258,7 +258,7 @@ describe("validation", () => {
     it("accepts the BuilderCall form", async () => {
       const { errors } = await parse(`
         context Sales {
-          valueobject Cost { amount: decimal  currency: string }
+          valueObject Cost { amount: decimal  currency: string }
           aggregate Order {
             derived total: Cost = Cost { amount: 0.0, currency: "USD" }
           }
@@ -272,7 +272,7 @@ describe("validation", () => {
     it("rejects a typo on a VO name", async () => {
       const { errors } = await parse(`
         context Sales {
-          valueobject Cost { amount: decimal  currency: string }
+          valueObject Cost { amount: decimal  currency: string }
           aggregate Order {
             derived total: Cost = Mony { amount: 0.0, currency: "USD" }
           }
@@ -387,7 +387,7 @@ describe("validation", () => {
       // VOs were already accepted, this covers the file-level ones (gap
       // fix — previously rejected as an unknown builder type).
       const { errors } = await parse(`
-        valueobject Weight { grams: decimal  invariant grams >= 0 }
+        valueObject Weight { grams: decimal  invariant grams >= 0 }
         context C {
           aggregate Parcel {
             w: Weight
@@ -1330,7 +1330,7 @@ describe("validation", () => {
     it("rejects `slot` on a value-object field", async () => {
       const { errors } = await parse(`
         context T {
-          valueobject V { x: slot }
+          valueObject V { x: slot }
         }
       `);
       expect(
@@ -1750,7 +1750,7 @@ describe("Loom IR validation (post-lowering)", async () => {
   it("accepts well-formed aggregate-level test blocks (let + expect only)", async () => {
     const loom = await loomFrom(`
       context T {
-        valueobject Cost { amount: decimal, currency: string }
+        valueObject Cost { amount: decimal, currency: string }
         aggregate Order {
           sku: string
           derived display: string = sku

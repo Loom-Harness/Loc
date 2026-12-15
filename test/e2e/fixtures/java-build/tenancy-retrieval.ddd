@@ -24,7 +24,7 @@ system JavaTenancyRetrieval {
       criterion MyTenant of Account = tenantId == currentUser.tenantId
 
       retrieval MineRich(min: int) of Account {
-        where: MyTenant
+        where MyTenant
         sort:  [balance desc]
       }
     }

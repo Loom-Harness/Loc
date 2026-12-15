@@ -57,7 +57,7 @@ describe("crudish update params resolve cross-document shared-kernel types", () 
     writeProject(tmp, {
       // Ambient shared kernel in its own document — referenced by bare name.
       "shared.ddd": `
-        valueobject Cost {
+        valueObject Cost {
           amount: decimal
           currency: string
           invariant amount >= 0

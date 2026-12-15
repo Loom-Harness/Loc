@@ -20,7 +20,7 @@ system Demo {
       }
       criterion InProject(p: Project id) of Task = project == p
       retrieval TasksInProject(p: Project id) of Task {
-        where: InProject(p)
+        where InProject(p)
         sort: [title asc]
       }
       repository Tasks for Task { }

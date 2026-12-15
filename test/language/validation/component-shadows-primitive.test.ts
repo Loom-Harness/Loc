@@ -23,7 +23,7 @@
 // user's module").  The component arm was simply missing.
 //
 // D-PAGE-PRIMITIVE-SHADOW records why the ruling is COMPONENTS ONLY: a
-// `valueobject Money` does not shadow the `Money` primitive (the primitive
+// `valueObject Money` does not shadow the `Money` primitive (the primitive
 // still wins, and its own arity gate still fires), and the built-in `Money`
 // value object shares the primitive's name in every model that names it.
 // ---------------------------------------------------------------------------
@@ -104,7 +104,7 @@ describe("loom.component-shadows-stdlib", () => {
   it("the primitive's own gates still apply to the shadowed name", async () => {
     // The premise of the ruling: the PRIMITIVE wins the call, which is why the
     // component is dead — so the primitive's arity gate must still be the one
-    // that fires on a bad call.  If a `valueobject Money` were capturing the
+    // that fires on a bad call.  If a `valueObject Money` were capturing the
     // name, this would come back clean.
     const src = uiWith("", `Money { 10, "dropped" }`);
     expect(await codes(src)).toContain("loom.page-primitive-extra-children");

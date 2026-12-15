@@ -20,7 +20,7 @@ system Shop {
   api ShopApi from Catalog
   subdomain Catalog {
     context Cat {
-      valueobject LineItem { sku: string  qty: int }
+      valueObject LineItem { sku: string  qty: int }
       aggregate Order with crudish {
         customer: string
         items: LineItem[]
@@ -123,7 +123,7 @@ system Shop {
   api ShopApi from Catalog
   subdomain Catalog {
     context Cat {
-      valueobject LineItem { sku: string  qty: int }
+      valueObject LineItem { sku: string  qty: int }
       aggregate Order {
         customer: string
         items: LineItem[]

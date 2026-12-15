@@ -1,0 +1,59 @@
+import { describe, expect, it } from "vitest";
+import type { LspDiagnostic as Diagnostic } from "../../_helpers/diagnostics.js";
+import { parseString } from "../../_helpers/parse.js";
+
+// Window 1A: a spelling the language dropped still parses, so the error lands on
+// the keyword the author wrote and names its replacement (`loom.removed-*`).
+
+const codes = (d: Diagnostic[]): string[] => d.map((x) => String(x.code ?? "")).filter(Boolean);
+
+const model = (kw: string): string => `
+  system S { subdomain M { context C {
+    ${kw} Cost { amount: decimal }
+    aggregate Order { code: string }
+  } } }
+`;
+
+describe("removed forms", () => {
+  it("`valueobject` is refused with the new spelling named", async () => {
+    const { diagnostics } = await parseString(model("valueobject"));
+    expect(codes(diagnostics)).toContain("loom.removed-valueobject");
+    expect(diagnostics.find((d) => d.code === "loom.removed-valueobject")?.message).toContain(
+      "valueObject",
+    );
+  });
+
+  it("`valueObject` is accepted", async () => {
+    const { diagnostics } = await parseString(model("valueObject"));
+    expect(codes(diagnostics)).not.toContain("loom.removed-valueobject");
+  });
+
+  it("a retrieval's `where:` is refused with the colon-free spelling named", async () => {
+    const src = (where: string): string => `
+      system S { subdomain M { context C {
+        aggregate Order { code: string }
+        retrieval ByCode of Order { ${where} code == "a" }
+      } } }
+    `;
+    const old = await parseString(src("where:"));
+    expect(codes(old.diagnostics)).toContain("loom.removed-retrieval-where-colon");
+    const next = await parseString(src("where"));
+    expect(codes(next.diagnostics)).not.toContain("loom.removed-retrieval-where-colon");
+  });
+
+  it("a workflow's `eventSourced` is refused with `persistedAs: eventLog` named", async () => {
+    const src = (mark: string): string => `
+      system S { subdomain M { context C {
+        aggregate Order { code: string }
+        workflow Tally ${mark} { count: int }
+      } } }
+    `;
+    const old = await parseString(src("eventSourced"));
+    expect(codes(old.diagnostics)).toContain("loom.removed-event-sourced");
+    expect(old.diagnostics.find((d) => d.code === "loom.removed-event-sourced")?.message).toContain(
+      "persistedAs: eventLog",
+    );
+    const next = await parseString(src("persistedAs: eventLog"));
+    expect(codes(next.diagnostics)).not.toContain("loom.removed-event-sourced");
+  });
+});

@@ -203,7 +203,7 @@ function fulfilHost(q: string, pos: Position | undefined, body: string): string 
 function trackHost(q: string, pos: Position | undefined, body: string): string {
   const at = (p: Position): string => (pos === p ? `\n          ${body}\n` : "");
   return `
-      workflow Track${q} eventSourced {
+      workflow Track${q} persistedAs: eventLog {
         orderId: Order id
         last: string
         skus: string[]

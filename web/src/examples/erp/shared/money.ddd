@@ -8,7 +8,7 @@
 
 // A bounded 0–100 percentage, reused for tax rates, discounts and
 // opportunity probabilities across the suite.
-valueobject Percentage {
+valueObject Percentage {
   value: decimal
   invariant percentageCannotBeNegative: value >= 0
   invariant percentageCannotExceedOneHundred: value <= 100

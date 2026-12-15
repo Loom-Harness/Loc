@@ -56,7 +56,7 @@ system D {
   subdomain S {
     context O {
       enum Status { Draft, Confirmed }
-      valueobject Cost { amount: int  currency: string }
+      valueObject Cost { amount: int  currency: string }
       aggregate Order with crudish {
         customer: string
         status:   Status
@@ -484,7 +484,7 @@ system D {
           event OrderPlaced { order: Order id }
           event Paid { order: Order id }
           channel Lifecycle { carries: [OrderPlaced, Paid]  delivery: broadcast  retention: ephemeral }
-          workflow W eventSourced {
+          workflow W persistedAs: eventLog {
             orderId: Order id
             amount: int
             create(p: OrderPlaced) by p.order { emit Paid { order: p.order } }
@@ -565,7 +565,7 @@ system D {
   api A from S
   subdomain S {
     context O {
-      valueobject Cost { amount: int  currency: string }
+      valueObject Cost { amount: int  currency: string }
       aggregate Order with crudish {
         customer: string
         contains lineItems: LineItem[]
@@ -744,7 +744,7 @@ system D {
   subdomain S {
     context O {
       enum LineKind { Physical, Digital }
-      valueobject Cost { amount: int  currency: string }
+      valueObject Cost { amount: int  currency: string }
       aggregate Order with crudish {
         customer: string
         contains lineItems: LineItem[]
@@ -816,7 +816,7 @@ system D {
   api A from S
   subdomain S {
     context O {
-      valueobject Cost { amount: int  currency: string }
+      valueObject Cost { amount: int  currency: string }
       aggregate Cart shape: document with crudish {
         customer: string
         total:    Cost
@@ -891,7 +891,7 @@ system D {
   subdomain S {
     context O {
       enum LineKind { Physical, Digital }
-      valueobject Cost { amount: int  currency: string }
+      valueObject Cost { amount: int  currency: string }
       aggregate Cart shape: embedded with crudish {
         customer: string
         total:    Cost
@@ -1378,7 +1378,7 @@ system D {
       aggregate Customer with crudish { name: string  active: bool }
       repository Customers for Customer { }
       criterion NameIs(n: string) of Customer = name == n
-      retrieval ByNameSorted(n: string) of Customer { where: NameIs(n) sort: [name asc] }
+      retrieval ByNameSorted(n: string) of Customer { where NameIs(n) sort: [name asc] }
     }
   }
   storage pg { type: postgres }

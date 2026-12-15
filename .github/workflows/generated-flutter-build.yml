@@ -94,8 +94,8 @@ jobs:
             subdomain Catalog {
               context Cat {
                 enum Status { active inactive archived }
-                valueobject Cost { amount: int  currency: string }
-                valueobject LineItem { sku: string  qty: int }
+                valueObject Cost { amount: int  currency: string }
+                valueObject LineItem { sku: string  qty: int }
                 aggregate Category {
                   name: string
                   derived display: string = name
@@ -370,7 +370,7 @@ jobs:
                 // An OPTIONAL value object with an enum sub-field: the scaffolded
                 // Detail page reads `data.vehicle?.usage`, which must be null-safe.
                 enum Usage { Private Commercial }
-                valueobject Vehicle { vin: string  year: int  usage: Usage }
+                valueObject Vehicle { vin: string  year: int  usage: Usage }
                 aggregate Customer with crudish { name: string  email: string  vehicle: Vehicle? }
                 // Named like riverpod's `Provider` class: every page imports both,
                 // so the build proves the generated imports disambiguate them.

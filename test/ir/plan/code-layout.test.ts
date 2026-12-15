@@ -9,14 +9,14 @@ import { codeLayout, sharedPlace } from "../../../src/ir/plan/code-layout.js";
 import { parseValid } from "../../_helpers/parse.js";
 
 const SRC = `
-valueobject Cost { amount: decimal  currency: string }
+valueObject Cost { amount: decimal  currency: string }
 enum Region { North, South }
 error Overdrawn { reason: string }
 system S {
   subdomain Catalog {
     context Products {
       enum Tier { Basic, Premium }
-      valueobject Dimensions { width: int  height: int }
+      valueObject Dimensions { width: int  height: int }
       aggregate Product with crudish { name: string  price: Cost  tier: Tier }
       repository Products for Product
     }
@@ -128,7 +128,7 @@ system S {
   subdomain Sales {
     context Orders {
       published enum Priority { Low, High }
-      published valueobject Stamp { by: string  tier: Tier }
+      published valueObject Stamp { by: string  tier: Tier }
       published enum Tier { A, B }
       enum Internal { X, Y }
       published event OrderPlaced { order: Order id, customer: Customers.Customer id, priority: Priority, stamp: Stamp }

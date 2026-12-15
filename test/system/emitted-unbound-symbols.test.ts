@@ -48,7 +48,7 @@ const VO_WITH_ID = `
 system ScopeVo {
   context V {
     aggregate Ship { name: string  derived display: string = name }
-    valueobject Berth {
+    valueObject Berth {
       ship: Ship id
       position: int
     }

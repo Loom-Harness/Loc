@@ -46,7 +46,7 @@ const HEAD = `
 system SourceMapDemo {
   subdomain Sales {
     context Orders {
-      valueobject Cost {
+      valueObject Cost {
         amount: int
         currency: string
       }
@@ -132,7 +132,7 @@ system SourceMapDemo {
       // trickiest silent-failure risk in the re-indent replay. Bodies are
       // distinct from every other body here (the pooled duplicate-anchor
       // hazard above).
-      workflow fulfillOrder eventSourced {
+      workflow fulfillOrder persistedAs: eventLog {
         orderId: Order id
         paid: int
         create(p: OrderPlaced) by p.order {

@@ -240,7 +240,7 @@ const WORD = /^[A-Za-z_][A-Za-z0-9_]*$/;
  *  Two shapes.  A HARD keyword the scope does not admit fails ON the keyword
  *  (`Expecting '}' but found 'migration'`).  A SOFT one is first read as a
  *  field name, so the failure lands one token later, on what follows it —
- *  `valueobject Money { … }` in an aggregate fails on `Money` expecting `:`.
+ *  `valueObject Money { … }` in an aggregate fails on `Money` expecting `:`.
  *  In that case the keyword is the first word on the line and the cause, so
  *  the diagnostic moves back onto it. */
 function declarationHead(

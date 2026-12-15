@@ -11,7 +11,7 @@ import { parseString } from "../_helpers/parse.js";
 
 const MODEL = `system Shop {
   context Sales {
-    valueobject Cost { amount: int }
+    valueObject Cost { amount: int }
     aggregate Order { total: int }
     enum Status { Open }
     event Placed { at: int }

@@ -2,7 +2,7 @@
   system S {
     subdomain D {
       context A {
-        published valueobject Code { value: string }
+        published valueObject Code { value: string }
         aggregate Holder with crudish {
           name: string
           code: Code

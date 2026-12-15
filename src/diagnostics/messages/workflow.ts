@@ -94,16 +94,16 @@ export const messages = {
     `so it persists no instance for the answer to read.  Declare a correlation field ` +
     `('orderId: Order id') and assign it from a parameter, or answer another value.`,
   "loom.workflow-return-event-sourced": (p: { workflow: unknown; create: unknown }) =>
-    `Workflow '${p.workflow}' is 'eventSourced', so '${p.create}' may only emit events and cannot ` +
+    `Workflow '${p.workflow}' is 'persistedAs: eventLog', so '${p.create}' may only emit events and cannot ` +
     `declare a result. Drop the ': T' and the 'return', or read the outcome back through the ` +
     `workflow's instance endpoint.`,
   "loom.workflow-applier-on-non-event-sourced": (p: { name: unknown }) =>
     `Workflow '${p.name}' declares apply(...) but is not event-sourced. ` +
-    `Add 'eventSourced' to the workflow header, or remove the applier.`,
+    `Add 'persistedAs: eventLog' to the workflow header, or remove the applier.`,
   "loom.workflow-applier-on-non-event-sourced#stateless": (p: { name: unknown }) =>
     `Workflow '${p.name}' declares apply(...) but is not event-sourced and declares no state field, so there is no ` +
     `state for an applier to fold into. Declare state fields and mark the workflow ` +
-    `'eventSourced', or remove the applier.`,
+    `'persistedAs: eventLog', or remove the applier.`,
   "loom.workflow-duplicate-applier": (p: { name: unknown; ap: unknown }) =>
     `Workflow '${p.name}' declares more than one applier for event '${p.ap}'. ` +
     `An event folds into state exactly one way — declare a single apply(${p.ap}).`,
@@ -188,15 +188,15 @@ export const messages = {
     p.why === "stream"
       ? `event-sourced workflow '${p.name}' has no correlation field, so its event stream has ` +
         `no key and no instance can be stored or read back. Declare one id-shaped state field ` +
-        `(e.g. 'orderId: Order id') to key the stream, or drop 'eventSourced' (and its ` +
+        `(e.g. 'orderId: Order id') to key the stream, or drop 'persistedAs: eventLog' (and its ` +
         `'apply' blocks) if the workflow keeps no state.`
       : `workflow '${p.name}' has event consumers (reactors / event-triggered creates) but no ` +
         `correlation field. Declare one id-shaped state field (e.g. 'orderId: Order id') for the ` +
         `runtime to route inbound events to.`,
   "loom.workflow-correlation-required#stateless-event-sourced": (p: { name: unknown }) =>
-    `workflow '${p.name}' is 'eventSourced' but declares no state field, so it keeps no ` +
+    `workflow '${p.name}' is 'persistedAs: eventLog' but declares no state field, so it keeps no ` +
     `instance and has no event stream to fold. Declare an id-shaped state field ` +
-    `(e.g. 'orderId: Order id') to key the stream, or drop 'eventSourced' to keep the ` +
+    `(e.g. 'orderId: Order id') to key the stream, or drop 'persistedAs: eventLog' to keep the ` +
     `workflow a stateless reaction.`,
   "loom.workflow-correlation-required#stateless-by": (p: { name: unknown; label: unknown }) =>
     `workflow '${p.name}' declares no state field, so ${p.label} has no instance to ` +

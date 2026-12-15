@@ -13,7 +13,7 @@ import { generateBackendFiles } from "../../_helpers/generate.js";
 
 const READING_SRC = `
   context Banking {
-    valueobject Cost { amount: decimal currency: string }
+    valueObject Cost { amount: decimal currency: string }
     aggregate Account with crudish {
       holder: string
       balance: Cost

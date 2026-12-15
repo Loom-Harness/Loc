@@ -3,7 +3,7 @@ system O {
   subdomain S {
     context C {
       enum Kind { A, B }
-      valueobject Meta { kind: Kind  label: string  maybe: Kind?  due: date  ok: bool }
+      valueObject Meta { kind: Kind  label: string  maybe: Kind?  due: date  ok: bool }
       aggregate Req with crudish { note: string  meta: Meta }
       criterion OfKind(k: Kind) of Req = this.meta.kind == k
       criterion OfKindLit of Req = this.meta.kind == Kind.A

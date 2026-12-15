@@ -2109,6 +2109,7 @@ export function workflowDecl(
     mkAst<Workflow>({
       $type: "Workflow",
       name,
+      legacyEventSourced: false,
       eventSourced: false,
       transactional: false,
       members,

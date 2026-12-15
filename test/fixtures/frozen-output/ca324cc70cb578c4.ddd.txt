@@ -1,7 +1,7 @@
 system EsFold {
   subdomain Core {
     context Orders {
-      valueobject Cost { amount: int  currency: string }
+      valueObject Cost { amount: int  currency: string }
       event Placed { order: Order id, customer: string }
       event Tagged { order: Order id, tag: string }
       event Discounted { order: Order id, amount: int }

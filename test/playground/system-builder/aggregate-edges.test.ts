@@ -90,7 +90,7 @@ describe("v2 — aggregate-edges", () => {
 
   it("nested member access on this records the outermost-segment only", () => {
     const ast = parse(`context C {
-  valueobject Cost {
+  valueObject Cost {
     amount: decimal
   }
   aggregate A {

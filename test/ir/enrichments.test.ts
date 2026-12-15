@@ -23,7 +23,7 @@ const SRC = `
       entity OrderLine { quantity: int }
     }
     repository Orders for Order { }
-    valueobject Cost { amount: int  currency: string }
+    valueObject Cost { amount: int  currency: string }
   }
 `;
 
@@ -144,7 +144,7 @@ describe("enrichment — idempotency", () => {
           }
           repository Orders for Order { }
           repository Catalogs for Catalog { }
-          valueobject Cost { amount: int  currency: string }
+          valueObject Cost { amount: int  currency: string }
         }
       }
       deployable api { platform: node, contexts: [Orders], port: 3000 }

@@ -64,7 +64,7 @@ system ReservedWords {
       // because the repository is not where list queries accrete.
       criterion Live of Ticket as t = t.limit > 0
       retrieval OpenByOrder() of Ticket {
-        where: Live
+        where Live
         sort:  [order asc]
       }
     }

@@ -38,7 +38,7 @@ system M {
   subdomain S {
     context O {
       enum Status { Draft, Confirmed }
-      valueobject Cost { amount: int  currency: string }
+      valueObject Cost { amount: int  currency: string }
       aggregate Order with crudish {
         customer: string
         status:   Status
@@ -201,7 +201,7 @@ describe("mikroorm — context retrievals (DEBT-17)", () => {
       }
       repository Orders for Order { }
       retrieval BulkOrders(min: int) of Order {
-        where: this.status == Status.Confirmed && this.quantity >= min
+        where this.status == Status.Confirmed && this.quantity >= min
         sort: [placedAt desc]
       }
     }
@@ -237,8 +237,8 @@ describe("mikroorm — context retrievals (DEBT-17)", () => {
     // FilterQuery subset — it lowers to `{ active: true }` (drizzle's `col =
     // true` analogue), so the retrieval is accepted and emits a real run method.
     const src = RETRIEVAL_SRC.replace(
-      "where: this.status == Status.Confirmed && this.quantity >= min",
-      "where: this.active",
+      "where this.status == Status.Confirmed && this.quantity >= min",
+      "where this.active",
     ).replace("BulkOrders(min: int)", "Active()");
     const { files, errors } = await emit(src);
     expect(errors).toEqual([]);
@@ -861,7 +861,7 @@ describe("mikroorm — contained entity parts (wave 2)", () => {
   api A from S
   subdomain S {
     context O {
-      valueobject Cost { amount: int  currency: string }
+      valueObject Cost { amount: int  currency: string }
       aggregate Order with crudish {
         customer: string
         contains shipping: Address?
@@ -976,7 +976,7 @@ describe("mikroorm — collection-bearing contained parts", () => {
   api A from S
   subdomain S {
     context O {
-      valueobject Cost { amount: int  currency: string }
+      valueObject Cost { amount: int  currency: string }
       enum Tag { Red, Blue }
       aggregate Product with crudish { name: string }
       aggregate Order with crudish {
@@ -1015,7 +1015,7 @@ describe("mikroorm — shape: embedded (wave 2)", () => {
   api A from S
   subdomain S {
     context O {
-      valueobject Cost { amount: int  currency: string }
+      valueObject Cost { amount: int  currency: string }
       aggregate TagList shape: embedded with crudish {
         owner: string
         contains lines: TagItem[]
@@ -1459,7 +1459,7 @@ describe("mikroorm — aggregate-inheritance participant + contained parts", () 
   subdomain S {
     context O {
       enum CardNetwork { Visa, Mastercard, Amex }
-      valueobject Cost { amount: int  currency: string }
+      valueObject Cost { amount: int  currency: string }
       abstract aggregate PaymentMethod inheritanceUsing: ${layout} {
         holderName: string
         last4: string
@@ -1569,7 +1569,7 @@ system M {
   api A from S
   subdomain S {
     context O {
-      valueobject Cost { amount: decimal  currency: string }
+      valueObject Cost { amount: decimal  currency: string }
       aggregate Invoice with crudish {
         reference: string
         lineItems: Cost[]

@@ -371,7 +371,7 @@ function lowerProjectBody(models: ReadonlyArray<Model>): RawLoomModel {
   //
   // ONLY aggregates.  Widening the value-object / enum / domainService halves
   // the same way makes a user declaration project-globally SHADOW a same-named
-  // page primitive — `valueobject Money` in any context would capture the
+  // page primitive — `valueObject Money` in any context would capture the
   // `Money` walker primitive in every page body, silently, on a model that
   // validated clean before.  That is a name-precedence ruling (which wins in a
   // ui body?), not a lookup fix, and it does not belong to this recursion.
@@ -1687,7 +1687,7 @@ function lowerCriterion(c: Criterion, env: Env): CriterionIR {
   };
 }
 
-/** Lower a `retrieval <Name>(params) of <T> { where: … sort: … loads: … }`
+/** Lower a `retrieval <Name>(params) of <T> { where … sort: … loads: … }`
  *  declaration to RetrievalIR.  The `where` predicate is lowered in the
  *  retrieval's own scope exactly like a criterion body (aggregate
  *  candidate binds `this` + bare field names; parameters become `param`

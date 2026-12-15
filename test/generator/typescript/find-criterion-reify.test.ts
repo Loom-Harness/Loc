@@ -18,7 +18,7 @@ const SRC = `
     criterion CustomersActiveInRegion(r: string) of Customer = ActiveCustomer && InRegion(r)
     criterion ActiveCustomer of Customer = active == true
     criterion InRegion(rgn: string) of Customer = region == rgn
-    retrieval ByRegion(rgn: string) of Customer { where: InRegion(rgn) sort: [name asc] }
+    retrieval ByRegion(rgn: string) of Customer { where InRegion(rgn) sort: [name asc] }
     queryHandler GetActive(): Customer {
       if let x = Customers.find(ActiveCustomer()) { return x } else { notFound "not_found" }
     }

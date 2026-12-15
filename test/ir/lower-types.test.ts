@@ -119,7 +119,7 @@ describe("lowerType — named types (enum / valueobject / entity)", () => {
 
   it("resolves a value-object name to `{kind: 'valueobject', name}`", async () => {
     const agg = await aggregate(
-      `valueobject Cost { amount: decimal  currency: string }
+      `valueObject Cost { amount: decimal  currency: string }
        aggregate A { price: Cost }`,
       "A",
     );

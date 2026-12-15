@@ -2,8 +2,8 @@
     enum UsedStatus { On, Off }
     enum GhostStatus { Yes, No }
 
-    valueobject UsedTag { label: string }
-    valueobject GhostTag { label: string }
+    valueObject UsedTag { label: string }
+    valueObject GhostTag { label: string }
 
 subdomain Shop {
     context Shop {

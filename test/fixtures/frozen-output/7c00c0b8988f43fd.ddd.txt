@@ -11,7 +11,7 @@ system H {
       criterion Mine of WorkOrder = this.technicianUserId == currentUser.id
       criterion ByTitle(t: string) of WorkOrder = this.title == t
       retrieval MyWorkOrders() of WorkOrder {
-        where: this.technicianUserId == currentUser.id
+        where this.technicianUserId == currentUser.id
       }
     }
   }

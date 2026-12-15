@@ -15,7 +15,7 @@ import { parseString } from "../_helpers/parse.js";
 const sys = (members: string, extra = "") => `system T {
   subdomain S { context C {
     enum St { Requested, Done }
-    valueobject Fee { amount: money }
+    valueObject Fee { amount: money }
     ${extra}
     aggregate A {
       ${members}

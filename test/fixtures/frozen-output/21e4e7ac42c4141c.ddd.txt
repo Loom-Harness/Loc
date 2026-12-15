@@ -2,9 +2,9 @@
   system Shop {
     subdomain Sales {
       context Catalog {
-        valueobject Geo { lat: decimal  lng: decimal }
-        valueobject Address { street: string  geo: Geo }
-        valueobject Stop { label: string  spot: Geo }
+        valueObject Geo { lat: decimal  lng: decimal }
+        valueObject Address { street: string  geo: Geo }
+        valueObject Stop { label: string  spot: Geo }
         aggregate Venue with crudish {
           name: string
           address: Address

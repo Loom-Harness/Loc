@@ -153,7 +153,7 @@ system Shop {
 system Shop {
   subdomain Sales {
     context Shop {
-      valueobject Cost { amount: int  currency: string }
+      valueObject Cost { amount: int  currency: string }
       aggregate Cart shape: document with crudish {
         price: Cost
         total: int
@@ -441,7 +441,7 @@ ${body}
 system Shop {
   subdomain Sales {
     context Shop {
-      valueobject Cost {
+      valueObject Cost {
         amount: int
         currency: string
         function caption(): string = currency

@@ -115,7 +115,7 @@ describe("loom.dotnet-name-collision", () => {
         }`,
         "dotnet",
         `enum Kind { Bug, Feature }
-         valueobject Cost { amount: int currency: string }`,
+         valueObject Cost { amount: int currency: string }`,
       ),
     );
     expect(diags).toEqual([]);
@@ -162,9 +162,9 @@ describe("loom.dotnet-name-collision", () => {
           emit Filed { amount: amount }
         }`,
         "dotnet",
-        `valueobject Amount { scale: int }
-         valueobject Total { n: int }
-         valueobject Scale { n: int }
+        `valueObject Amount { scale: int }
+         valueObject Total { n: int }
+         valueObject Scale { n: int }
          event Filed { amount: decimal }`,
       ),
     );

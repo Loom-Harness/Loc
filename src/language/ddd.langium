@@ -1142,7 +1142,7 @@ EnumValue:
     name=(ID | 'step' | 'undo' | 'final' | 'published' | 'bytes');
 
 ValueObject:
-    (published?='published')? 'valueobject' name=ID '{'
+    (published?='published')? (legacySpelling?='valueobject' | 'valueObject') name=ID '{'
         (members+=ValueObjectMember (','? members+=ValueObjectMember)* ','?)?
     '}';
 
@@ -1702,7 +1702,7 @@ fragment IgnoringClause:
 // call) but the validator restricts mutation forms (`:=`, `+=`, `-=`)
 // to operation bodies only.
 Workflow:
-    'workflow' name=ID (eventSourced?='eventSourced')?
+    'workflow' name=ID (legacyEventSourced?='eventSourced' | 'persistedAs' ':' eventSourced?='eventLog')?
         (transactional?='transactional' ('(' isolation=IsolationLevel ')')?)?
     // The instance-READ gate, on the declaration header like every other gate
     // in the language (`operation … requires`, `projection … requires`).  It guards `GET /workflows/<wf>/instances` and
@@ -1954,7 +1954,7 @@ Criterion:
 //
 //   retrieval AllActive of Customer = ActiveCustomer
 //   retrieval HighValueInRegion(region: string) of Order {
-//     where: InRegion(region) && OrderTotalAtLeast(1000)
+//     where InRegion(region) && OrderTotalAtLeast(1000)
 //     sort:  [total desc, createdAt asc]
 //     loads: [this.lines[].product]
 //   }
@@ -1967,7 +1967,7 @@ Retrieval:
     (
         '=' where=Expression
       | '{' (
-            ('where' ':' where=Expression ','?)
+            ('where' (legacyColon?=':')? where=Expression ','?)
           | ('sort'  ':' '[' (sort+=SortItem (',' sort+=SortItem)* ','?)? ']' ','?)
           | ('loads' ':' '[' (loads+=LoadPath (',' loads+=LoadPath)* ','?)? ']' ','?)
         )* '}'
@@ -2363,7 +2363,7 @@ SoftKeywordsExceptSort returns string:
       | 'solution' | 'source' | 'sql' | 'stamp' | 'state' | 'storage' | 'store' | 'subframe'
       | 'subdomain' | 'svelte' | 'tablePrefix' | 'targets' | 'tenancy' | 'tenant' | 'testCase' | 'theme' | 'timerSource'
       | 'title' | 'token' | 'transactional' | 'ttl' | 'type' | 'ui' | 'urlStyle' | 'use' | 'user'
-      | 'valueobject' | 'verifies' | 'views' | 'vue' | 'work' | 'workflow' | 'workflows' | 'write'
+      | 'valueobject' | 'valueObject' | 'verifies' | 'views' | 'vue' | 'work' | 'workflow' | 'workflows' | 'write'
       | 'enum' | 'import' | 'extends' | 'system' | 'repository' | 'aggregate' | 'web'
       | 'step' | 'undo' | 'final';
 

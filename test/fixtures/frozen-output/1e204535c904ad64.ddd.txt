@@ -6,7 +6,7 @@ system Sales {
       name: string
       derived display: string = name
     }
-    valueobject Line { sku: string, supplier: Customer id? }
+    valueObject Line { sku: string, supplier: Customer id? }
     aggregate Order with crudish {
       lines: Line[]
       customer: Customer id

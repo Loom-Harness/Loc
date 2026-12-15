@@ -28,7 +28,7 @@ system Reaping {
 
       // React with the EXISTING event-triggered create — one saga instance per
       // tick, correlated by the tick's id.  Zero new workflow grammar.
-      workflow SweepRun eventSourced {
+      workflow SweepRun persistedAs: eventLog {
         sweep: Sweep id
         firedAt: datetime
         create(t: SweepTick) by t.sweep { emit SweepRan { sweep: t.sweep, at: t.at } }

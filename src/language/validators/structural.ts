@@ -452,7 +452,7 @@ function checkWorkflowCreateReturn(c: WorkflowCreateDecl, accept: ValidationAcce
     );
     return;
   }
-  // An `eventSourced` workflow's command route appends events and folds them;
+  // An event-sourced (`persistedAs: eventLog`) workflow's command route appends events and folds them;
   // its body may only `emit`, so there is no state for a result to read and
   // the event-sourced route emitters have no result path.
   if (c.returnType && wf?.eventSourced) {
@@ -556,14 +556,14 @@ function checkWorkflowCreateReturn(c: WorkflowCreateDecl, accept: ValidationAcce
 
 // Event-sourcing discipline for workflows (workflow-and-applier.md A2-S5b) —
 // the AST-level mirror of the aggregate `checkEventSourcedDiscipline` below.
-// An `eventSourced` workflow folds its emitted events into state via
+// An event-sourced (`persistedAs: eventLog`) workflow folds its emitted events into state via
 // `apply(...)`; its handler bodies (`on(...)` + legacy statements) may only
 // `emit`, and every emitted event needs an applier.
 function checkWorkflowEventSourcedDiscipline(wf: Workflow, accept: ValidationAcceptor): void {
   const appliers = wf.members.filter(isApply);
   const eventOf = (a: (typeof appliers)[number]): string => a.event.ref?.name ?? a.event.$refText;
 
-  // Rule 1 — appliers require an `eventSourced` workflow.
+  // Rule 1 — appliers require an event-sourced workflow.
   if (!wf.eventSourced) {
     for (const ap of appliers) {
       accept(

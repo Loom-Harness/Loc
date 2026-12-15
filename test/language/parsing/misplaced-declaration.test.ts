@@ -100,15 +100,15 @@ describe("a declaration in the wrong scope says where it belongs", () => {
       });
     }
 
-    it("a SOFT keyword (`valueobject`) is reported on the keyword, not the name after it", async () => {
-      // `valueobject` is a legal field name, so the parser reads it as one and
+    it("a SOFT keyword (`valueObject`) is reported on the keyword, not the name after it", async () => {
+      // `valueObject` is a legal field name, so the parser reads it as one and
       // trips on `Cost` wanting a `:` — the cause is the word before it.
       expect(
         await onlyError(
-          `context Lib {\n  aggregate Task {\n    done: bool\n    valueobject Cost { a: int }\n  }\n}`,
+          `context Lib {\n  aggregate Task {\n    done: bool\n    valueObject Cost { a: int }\n  }\n}`,
         ),
       ).toBe(
-        "4:5 'valueobject' declarations belong at the top level of the file or inside " +
+        "4:5 'valueObject' declarations belong at the top level of the file or inside " +
           "`context { … }`, not inside `aggregate Task { … }` — move it out of " +
           "`aggregate Task { … }` into the enclosing `context Lib { … }`.",
       );
@@ -192,7 +192,7 @@ describe("the keyword → scope table is derived from the grammar", () => {
     ["criterion", ["context"]],
     ["retrieval", ["context"]],
     ["enum", ["top", "context"]],
-    ["valueobject", ["top", "context"]],
+    ["valueObject", ["top", "context"]],
     ["deployable", ["top", "system"]],
     ["storage", ["top", "system"]],
     ["resource", ["top", "system"]],

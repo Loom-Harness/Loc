@@ -456,7 +456,7 @@ aggregate Ledger persistedAs: eventLog with tenantOwned {
 - **Storage.** The context's event log (`<ctx>_events`) gains one nullable
   metadata column, `tenant_id`, through the ordinary migration chain. A log
   holding no tenant-scoped stream is unchanged; the rows of its other streams
-  (a `crossTenant` aggregate, an `eventSourced` workflow) leave it null.
+  (a `crossTenant` aggregate, an `persistedAs: eventLog` workflow) leave it null.
 - **Stamp.** The creation command stamps the new stream from the principal —
   the capability's own `onCreate` stamp (`tenantId := currentUser.<claim>`).
   Every later append copies the loaded stream's tenant forward, never the

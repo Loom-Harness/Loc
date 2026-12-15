@@ -1,5 +1,5 @@
 // A VALUE OBJECT holding a CROSS-AGGREGATE REFERENCE — `ship: Ship id` inside
-// `valueobject Berth`.
+// `valueObject Berth`.
 //
 // Why this fixture exists: across the whole corpus there was no value object
 // holding an id.  Every one was scalar-only (`Money { amount, currency }`,
@@ -40,7 +40,7 @@ system Ports {
         name: string
       }
 
-      valueobject Berth {
+      valueObject Berth {
         // The subject of the fixture.
         ship: Ship id
         position: int

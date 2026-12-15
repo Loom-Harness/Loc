@@ -4,7 +4,7 @@ system Shop {
   subdomain Catalog {
     context Cat {
       enum Status { active inactive }
-      valueobject Contact { email: string  phone: string }
+      valueObject Contact { email: string  phone: string }
       aggregate Category with crudish { name: string  derived display: string = name }
       aggregate Product with crudish {
         name:     string

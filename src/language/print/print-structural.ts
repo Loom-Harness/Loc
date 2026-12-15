@@ -821,7 +821,7 @@ function printEnumDecl(node: EnumDecl): string {
 }
 
 function printValueObject(node: ValueObject): string {
-  return declBlock(`${publishedPrefix(node)}valueobject ${node.name}`, () =>
+  return declBlock(`${publishedPrefix(node)}valueObject ${node.name}`, () =>
     node.members.map(printStructural),
   );
 }
@@ -990,14 +990,14 @@ function printDomainServiceOperation(
 }
 
 /** `retrieval <Name>[(<params>)] of <T>` — single-line `= <where>` when no
- *  `sort`/`loads`, otherwise the `{ where: … sort: … loads: … }` block. */
+ *  `sort`/`loads`, otherwise the `{ where … sort: … loads: … }` block. */
 function printRetrieval(node: import("../generated/ast.js").Retrieval): string {
   const params = node.params.length > 0 ? `(${node.params.map(printParameter).join(", ")})` : "";
   const head = `retrieval ${node.name}${params} of ${printTypeRef(node.target)}`;
   if (node.sort.length === 0 && node.loads.length === 0) {
     return `${head} = ${printExpr(node.where)}`;
   }
-  const items: string[] = [`where: ${printExpr(node.where)}`];
+  const items: string[] = [`where ${printExpr(node.where)}`];
   if (node.sort.length > 0) {
     items.push(`sort: [${node.sort.map(printSortItem).join(", ")}]`);
   }
@@ -1018,7 +1018,7 @@ function printLoadPath(node: import("../generated/ast.js").LoadPath): string {
 
 function printWorkflow(node: Workflow): string {
   // A2-S5f: members-only body, no header params.
-  const es = node.eventSourced ? " eventSourced" : "";
+  const es = node.eventSourced ? " persistedAs: eventLog" : "";
   let head = `workflow ${node.name}${es}`;
   if (node.transactional) {
     head += node.isolation ? ` transactional(${node.isolation})` : " transactional";

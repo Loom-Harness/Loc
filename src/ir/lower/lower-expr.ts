@@ -1981,7 +1981,7 @@ function lowerExprInner(expr: Expression | undefined, env: Env): ExprIR {
 function lowerBuilderCall(expr: BuilderCall, env: Env): ExprIR {
   const name = expr.type;
   // Inside a `ui` body the walker stdlib owns the name (see `Env.ui`): a
-  // domain `valueobject Money` must not capture the `Money` page primitive.
+  // domain `valueObject Money` must not capture the `Money` page primitive.
   const vo = env.ui && isWalkerPrimitive(name) ? undefined : findValueObjectByName(env, name);
   if (vo) {
     // Carry the value object's declared field order so backends that need

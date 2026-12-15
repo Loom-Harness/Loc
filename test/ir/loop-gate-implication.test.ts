@@ -26,7 +26,7 @@ system S {
     repository Tickets for Ticket
     criterion Stale() of Ticket = this.age > 30
     criterion StaleResolved() of Ticket = this.age > 30 && this.status == Resolved
-    retrieval ResolvedOld() of Ticket { where: this.status == Resolved && this.age > 90 }
+    retrieval ResolvedOld() of Ticket { where this.status == Resolved && this.age > 90 }
     ${members}
   }}
   storage pg { type: postgres }

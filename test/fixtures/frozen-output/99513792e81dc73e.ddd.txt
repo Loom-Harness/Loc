@@ -2,9 +2,9 @@
 system Shop {
   subdomain Sales {
     context Catalog {
-      valueobject Quantity { value: int  invariant value > 0 }
-      valueobject Sku { code: string  invariant code.length >= 3  invariant code.length <= 12 }
-      valueobject Extent { lo: int  hi: int  invariant loBelowHi: lo < hi }
+      valueObject Quantity { value: int  invariant value > 0 }
+      valueObject Sku { code: string  invariant code.length >= 3  invariant code.length <= 12 }
+      valueObject Extent { lo: int  hi: int  invariant loBelowHi: lo < hi }
       aggregate Item with crudish {
         name: string
         qty: Quantity
