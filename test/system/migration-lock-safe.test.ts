@@ -114,7 +114,7 @@ describe("constant backfill → ADD COLUMN … DEFAULT, then DROP DEFAULT", () =
     });
     const dated = (v2: boolean) =>
       shop("node", false).replace("qty: int ", `qty: int ${v2 ? "seenAt: datetime" : ""}`) +
-      (v2 ? `migration "seen" { Order.seenAt = now() }` : "");
+      (v2 ? `migration "seen" { Order.seenAt := now() }` : "");
     const steps = await lastSteps([dated(false), dated(true)]);
     expect(steps.map((s) => s.op)).toEqual(["addColumn", "alterColumnDefault"]);
     expect(steps[0]).toMatchObject({
@@ -170,7 +170,7 @@ describe("Ecto spells a SQL default it cannot hold bare as a fragment", () => {
   it("a boolean is lower-cased (TRUE is a module alias in Elixir); an expression is a fragment", async () => {
     const flagged = (v2: boolean, value: string) =>
       shop("elixir", false).replace("qty: int ", `qty: int ${v2 ? "flag: bool  rank: int" : ""}`) +
-      (v2 ? `migration "flag" { Order.flag = ${value}  Order.rank = 2 * 3 }` : "");
+      (v2 ? `migration "flag" { Order.flag := ${value}  Order.rank := 2 * 3 }` : "");
     const files = await generateSystemFiles(flagged(true, "true"), {
       migrationChain: await recordChain([flagged(false, ""), flagged(true, "true")]),
     });

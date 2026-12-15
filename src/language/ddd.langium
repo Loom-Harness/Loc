@@ -105,19 +105,19 @@ SqlStep:
 // A column step, left-factored on the shared `Owner.member` prefix:
 //   - rename:   `Order.qty -> quantity`   (`renamedTo` set; `field` is the
 //     OLD, now-absent column — the M-T2.1 ledger semantics)
-//   - backfill: `Order.status = <expr>`   (`value` set; `field` is a LIVE
+//   - backfill: `Order.status := <expr>`  (`value` set; `field` is a LIVE
 //     field — it names the newly-added / newly-required column, and the
 //     expression is lowered in the aggregate's scope so sibling fields
 //     resolve as columns)
 //   - enum value rename: `Status.Draft -> Pending` (owner an enum; `field`
 //     is the OLD value stored rows hold, `renamedTo` a LIVE value).  Only
 //     the `->` form is admitted on an enum (`loom.enum-value-rename-form`).
-// `=` carries the backfill intent exactly as `->` carries rename — no new
-// keyword.
+// `:=` carries the backfill intent exactly as `->` carries rename — no new
+// keyword, and the assignment spelling every other writing position uses.
 type MigrationStepOwner = Aggregate | EnumDecl;
 
 ColumnStep:
-    owner=[MigrationStepOwner:ID] '.' field=PropertyName ('->' renamedTo=PropertyName | '=' value=Expression);
+    owner=[MigrationStepOwner:ID] '.' field=PropertyName ('->' renamedTo=PropertyName | (legacyEquals?='=' | ':=') value=Expression);
 
 // A table step renames and/or moves the table(s) of an aggregate, workflow or
 // projection, keeping their rows:

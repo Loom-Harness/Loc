@@ -242,7 +242,7 @@ system Helpdesk {
 
 migration "opened-at-becomes-created-at" {
   Ticket.openedAt -> createdAt
-  Ticket.updatedAt = createdAt
-  Ticket.createdBy = "system"
-  Ticket.updatedBy = "system"
+  Ticket.updatedAt := createdAt
+  Ticket.createdBy := "system"
+  Ticket.updatedBy := "system"
 }

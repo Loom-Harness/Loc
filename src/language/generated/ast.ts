@@ -930,6 +930,7 @@ export interface ColumnStep extends langium.AstNode {
     readonly $container: Migration;
     readonly $type: 'ColumnStep';
     field: PropertyName;
+    legacyEquals: boolean;
     owner: langium.Reference<MigrationStepOwner>;
     renamedTo?: PropertyName;
     value?: Expression;
@@ -938,6 +939,7 @@ export interface ColumnStep extends langium.AstNode {
 export const ColumnStep = {
     $type: 'ColumnStep',
     field: 'field',
+    legacyEquals: 'legacyEquals',
     owner: 'owner',
     renamedTo: 'renamedTo',
     value: 'value'
@@ -5586,6 +5588,11 @@ export class DddAstReflection extends langium.AbstractAstReflection {
             properties: {
                 field: {
                     name: ColumnStep.field
+                },
+                legacyEquals: {
+                    name: ColumnStep.legacyEquals,
+                    defaultValue: false,
+                    optional: true
                 },
                 owner: {
                     name: ColumnStep.owner,

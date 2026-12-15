@@ -11,6 +11,8 @@ export const segments = ["removed"] as const;
 
 export const messages = {
   "loom.removed-valueobject": () => "`valueobject` is spelled `valueObject` (capital O).",
+  "loom.removed-backfill-equals": () =>
+    "A migration backfill is assigned with `:=`: write `Order.status := <expr>`, not `Order.status = <expr>`.",
   "loom.removed-event-sourced": () =>
     "A workflow is event-sourced with `persistedAs: eventLog` (as an aggregate is), not `eventSourced`.",
   "loom.removed-retrieval-where-colon": () =>

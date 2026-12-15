@@ -1863,7 +1863,7 @@ system Shop {
   deployable api { platform: node, contexts: [Orders], port: 3000, serves: none
 }
 }
-migration "add-status" { Order.status = quantity > 0 ? "open" : "pending" }
+migration "add-status" { Order.status := quantity > 0 ? "open" : "pending" }
 `;
 
   it("weaves a declared expression backfill into a NOT-NULL add — no --allow-destructive needed", async () => {
@@ -2041,8 +2041,8 @@ system Shop {
 }
 migration "evolve" {
   Order.status -> state
-  Order.note = ""
-  Order.placedAt = now()
+  Order.note := ""
+  Order.placedAt := now()
   sql "UPDATE orders SET state = lower(state)"
 }
 `;
@@ -2105,7 +2105,7 @@ migration "evolve" {
     // The column is already in the baseline, so "the column exists" alone
     // would call this block spent while its UPDATE is in this very migration.
     const FLIP = V1.replace("note: string?", "note: string").concat(
-      `migration "flip" { Order.note = "" }\n`,
+      `migration "flip" { Order.note := "" }\n`,
     );
     const g1 = await gen(FLIP, await v1Baseline());
     expect(g1.out.steps.map((s) => s.op)).toEqual(["backfillColumn"]);
@@ -2795,7 +2795,7 @@ system P {
 // DEFAULT anywhere, so the obvious way to add a required column to a live table
 // tripped the destructive gate: the author had to pass --allow-destructive and
 // hand-fill the `-- TODO backfill` comment, or restate the same value in a
-// `migration "…" { A.status = "pending" }` block.
+// `migration "…" { A.status := "pending" }` block.
 //
 // D-3 rejects a persistent column default — it would be a second source of
 // truth for a value the domain layer owns, and rows written outside the app
@@ -3000,7 +3000,7 @@ ${extra}
     // nullable → UPDATE → SET NOT NULL sequence.  Through `buildMigrations`,
     // since that is what resolves the block.
     const loom = await buildLoomModel(
-      src('name: string  status: string = "pending"', 'migration "m1" { A.status = "from-block" }'),
+      src('name: string  status: string = "pending"', 'migration "m1" { A.status := "from-block" }'),
     );
     const sys = loom.systems[0]!;
     const baseline: SchemaSnapshot = {
@@ -3017,7 +3017,7 @@ ${extra}
       `ALTER TABLE "as" ALTER COLUMN "status" SET DEFAULT 'pending';`,
     ]);
     const expr = await buildLoomModel(
-      src('name: string  status: string = "pending"', 'migration "m1" { A.status = name }'),
+      src('name: string  status: string = "pending"', 'migration "m1" { A.status := name }'),
     );
     const exprSteps = contextDeltas(
       expr.systems[0]!,
@@ -3379,7 +3379,7 @@ describe("applyDestructivePolicy — discarded-backfill invariant (F-018 §4)", 
 
 describe("buildMigrations — the F-018 repro (drop binCode, add backfilled supplierRef)", () => {
   const V2_SRC = `
-migration "add-supplier-ref" { Part.supplierRef = "NO-SUPPLIER" }
+migration "add-supplier-ref" { Part.supplierRef := "NO-SUPPLIER" }
 
 system M {
   subdomain S {

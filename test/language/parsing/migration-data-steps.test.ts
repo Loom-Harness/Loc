@@ -25,8 +25,8 @@ describe("migration data steps — parsing + lowering (M-T2.3)", () => {
   it("parses and lowers a backfill step with the expression in aggregate scope", async () => {
     const src = `${SYS}
 migration "backfill-status" {
-  Order.status = Pending
-  Order.firstName = firstName + " "
+  Order.status := Pending
+  Order.firstName := firstName + " "
 }`;
     expect(parseErrorsOf(src)).toEqual([]);
     const { model } = await parseString(src, { validate: false });

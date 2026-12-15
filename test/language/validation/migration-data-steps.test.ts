@@ -52,20 +52,20 @@ const irCodes = async (migration: string): Promise<string[]> => {
 
 describe("migration data steps — AST validation (M-T2.3)", () => {
   it("flags a backfill of a field the aggregate does not declare", async () => {
-    expect(await astCodes(`migration "x" { Order.missing = 1 }`)).toContain(
+    expect(await astCodes(`migration "x" { Order.missing := 1 }`)).toContain(
       "loom.backfill-unknown-field",
     );
   });
 
   it("flags two backfills of one column in one block", async () => {
-    expect(await astCodes(`migration "x" { Order.quantity = 1  Order.quantity = 2 }`)).toContain(
+    expect(await astCodes(`migration "x" { Order.quantity := 1  Order.quantity := 2 }`)).toContain(
       "loom.backfill-duplicate",
     );
   });
 
   it("allows re-backfilling the same column in a LATER block (ledger history)", async () => {
     const found = await astCodes(
-      `migration "a" { Order.quantity = 1 }\nmigration "b" { Order.quantity = 2 }`,
+      `migration "a" { Order.quantity := 1 }\nmigration "b" { Order.quantity := 2 }`,
     );
     expect(found).not.toContain("loom.backfill-duplicate");
   });
@@ -87,9 +87,9 @@ describe("migration data steps — AST validation (M-T2.3)", () => {
 describe("migration data steps — IR validation (M-T2.3)", () => {
   it("accepts a well-formed backfill (no migration diagnostics)", async () => {
     const found = await irCodes(`migration "ok" {
-      Order.status = Pending
-      Order.quantity = quantity + 1
-      Order.note = null
+      Order.status := Pending
+      Order.quantity := quantity + 1
+      Order.note := null
     }`);
     expect(found).not.toContain("loom.migration-expr-invalid");
     expect(found).not.toContain("loom.backfill-type-mismatch");
@@ -98,33 +98,33 @@ describe("migration data steps — IR validation (M-T2.3)", () => {
   });
 
   it("rejects an expression outside the SQL-renderable subset", async () => {
-    expect(await irCodes(`migration "x" { Order.quantity = [1, 2].count }`)).toContain(
+    expect(await irCodes(`migration "x" { Order.quantity := [1, 2].count }`)).toContain(
       "loom.migration-expr-invalid",
     );
   });
 
   it("rejects a type-mismatched backfill value", async () => {
-    expect(await irCodes(`migration "x" { Order.quantity = "lots" }`)).toContain(
+    expect(await irCodes(`migration "x" { Order.quantity := "lots" }`)).toContain(
       "loom.backfill-type-mismatch",
     );
   });
 
   it("fills a guid column from a UUID string literal, and names the form for anything else", async () => {
     expect(
-      await irCodes(`migration "x" { Order.ref = "22222222-2222-4222-8222-222222222222" }`),
+      await irCodes(`migration "x" { Order.ref := "22222222-2222-4222-8222-222222222222" }`),
     ).not.toContain("loom.backfill-type-mismatch");
     expect(
-      await irMessages(`migration "x" { Order.ref = "not-a-uuid" }`, "loom.backfill-type-mismatch"),
+      await irMessages(`migration "x" { Order.ref := "not-a-uuid" }`, "loom.backfill-type-mismatch"),
     ).toEqual([
       `backfill 'Order.ref': a guid column takes a UUID written as a string literal, e.g. Order.ref = "00000000-0000-4000-8000-000000000000".`,
     ]);
-    expect(await irCodes(`migration "x" { Order.ref = label }`)).toContain(
+    expect(await irCodes(`migration "x" { Order.ref := label }`)).toContain(
       "loom.backfill-type-mismatch",
     );
   });
 
   it("rejects NULL into a non-optional column", async () => {
-    expect(await irCodes(`migration "x" { Order.quantity = null }`)).toContain(
+    expect(await irCodes(`migration "x" { Order.quantity := null }`)).toContain(
       "loom.backfill-type-mismatch",
     );
   });
@@ -140,17 +140,17 @@ describe("migration data steps — IR validation (M-T2.3)", () => {
 
   it("rejects an optional sibling into a required column, suggesting `??`", async () => {
     expect(
-      await irMessages(`migration "x" { Order.label = note }`, "loom.backfill-type-mismatch"),
+      await irMessages(`migration "x" { Order.label := note }`, "loom.backfill-type-mismatch"),
     ).toEqual([
       "backfill 'Order.label': the value can be null (it reads the optional field(s) 'note'), but 'label' is required — a row the UPDATE leaves NULL makes the following SET NOT NULL fail. Give it a fallback, e.g. `Order.label = note ?? <value>`.",
     ]);
   });
 
   it("NULL propagates through operators — a concatenation with an optional sibling is refused", async () => {
-    expect(await irCodes(`migration "x" { Order.label = "n: " + note }`)).toContain(
+    expect(await irCodes(`migration "x" { Order.label := "n: " + note }`)).toContain(
       "loom.backfill-type-mismatch",
     );
-    expect(await irCodes(`migration "x" { Order.label = quantity > 0 ? note : "none" }`)).toContain(
+    expect(await irCodes(`migration "x" { Order.label := quantity > 0 ? note : "none" }`)).toContain(
       "loom.backfill-type-mismatch",
     );
   });
@@ -162,35 +162,35 @@ describe("migration data steps — IR validation (M-T2.3)", () => {
       `note != null ? note : "none"`,
       `(note == null) ? "none" : note + "!"`,
     ]) {
-      expect(await irCodes(`migration "x" { Order.label = ${value} }`), value).not.toContain(
+      expect(await irCodes(`migration "x" { Order.label := ${value} }`), value).not.toContain(
         "loom.backfill-type-mismatch",
       );
     }
   });
 
   it("an optional target takes an optional source as-is", async () => {
-    expect(await irCodes(`migration "x" { Order.note = note + "!" }`)).not.toContain(
+    expect(await irCodes(`migration "x" { Order.note := note + "!" }`)).not.toContain(
       "loom.backfill-type-mismatch",
     );
   });
 
   it("rejects a value-object target (no single scalar column)", async () => {
-    expect(await irCodes(`migration "x" { Order.price = 1 }`)).toContain(
+    expect(await irCodes(`migration "x" { Order.price := 1 }`)).toContain(
       "loom.backfill-target-invalid",
     );
   });
 
   it("admits datetime ± a duration constructor (rendered as a Postgres interval)", async () => {
     const found = await irCodes(`migration "x" {
-      Order.dueAt = placedAt + hours(24)
-      Order.placedAt = dueAt - days(quantity)
+      Order.dueAt := placedAt + hours(24)
+      Order.placedAt := dueAt - days(quantity)
     }`);
     expect(found).not.toContain("loom.migration-expr-invalid");
     expect(found).not.toContain("loom.backfill-type-mismatch");
   });
 
   it("still refuses a duration that is not added to a datetime", async () => {
-    expect(await irCodes(`migration "x" { Order.quantity = quantity + hours(1) }`)).toContain(
+    expect(await irCodes(`migration "x" { Order.quantity := quantity + hours(1) }`)).toContain(
       "loom.migration-expr-invalid",
     );
   });
@@ -206,7 +206,7 @@ describe("migration data steps — IR validation (M-T2.3)", () => {
   });
 
   it("rejects a backfill on a shape: document aggregate", async () => {
-    expect(await irCodes(`migration "x" { Doc.body = "b" }`)).toContain(
+    expect(await irCodes(`migration "x" { Doc.body := "b" }`)).toContain(
       "loom.backfill-target-invalid",
     );
   });

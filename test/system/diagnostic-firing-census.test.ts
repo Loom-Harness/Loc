@@ -3092,7 +3092,7 @@ system S {
     repository Orders for Order { }
   } }
 }
-migration "fill-code" { Order.code = label.toUpper() }`,
+migration "fill-code" { Order.code := label.toUpper() }`,
   "loom.migration-move-across-databases": `
 system S {
   subdomain D1 { context A { aggregate Keep with crudish { name: string }  repository Keeps for Keep } }
@@ -4087,6 +4087,13 @@ system S {
     }
   } }
 }`,
+  // Written with `=` on purpose: this fixture proves the old backfill spelling is refused.
+  "loom.removed-backfill-equals":
+    "system S { subdomain M { context C {\n" +
+    "  aggregate Order { code: string  label: string }\n" +
+    "} } }\n" +
+    'migration "fill-code" { Order.code = label }',
+
   // Written with `eventSourced` on purpose: this fixture proves the old spelling is refused.
   "loom.removed-event-sourced":
     "system S { subdomain M { context C {\n" +

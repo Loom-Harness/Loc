@@ -1928,7 +1928,7 @@ export class MigrationAmbiguousRenameError extends MigrationDestructiveError {
   }
 }
 
-/** Raised when a declared `migration "…" { Agg.field = <expr> }` backfill
+/** Raised when a declared `migration "…" { Agg.field := <expr> }` backfill
  *  targets a column this migration ADDS, yet no step consumed it — the
  *  silent-discard shape F-018 exposed (the rename heuristic swallowed the
  *  `addColumn` the weave was waiting for, so the author's declared value
@@ -2129,7 +2129,7 @@ export function applyDestructivePolicy(
   //      the note at the check itself (it is the one that has to read the
   //      baseline column, so it sits after the type comparison);
   //
-  //   1. a declared `migration "…" { Agg.newField = <expr> }` BACKFILL on the
+  //   1. a declared `migration "…" { Agg.newField := <expr> }` BACKFILL on the
   //      added column — the documented rule ("a backfilled add is an explicit
   //      new column, never treated as a rename", docs/migrations.md), which
   //      this pass previously did not implement at all: the weave ran AFTER
@@ -2764,7 +2764,7 @@ export interface BuildMigrationsOptions {
    *  renames instead of the data-losing drop+recreate.  Empty / omitted for
    *  models with no table step. */
   tableRenameIntents?: readonly TableRenameIntentIR[];
-  /** Backfill intents (M-T2.3) — `Agg.field = <expr>`.  Each module resolves
+  /** Backfill intents (M-T2.3) — `Agg.field := <expr>`.  Each module resolves
    *  its own and weaves them into the policy pass: a NOT-NULL add (or a
    *  NULL→NOT-NULL flip) with a matching backfill becomes the safe
    *  add-nullable → UPDATE → SET NOT NULL sequence WITHOUT tripping the

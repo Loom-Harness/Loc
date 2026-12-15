@@ -537,7 +537,7 @@ function lowerProjectBody(models: ReadonlyArray<Model>): RawLoomModel {
           const agg = owner;
           const context = AstUtils.getContainerOfType(agg, isBoundedContext)?.name ?? "";
           if (step.value !== undefined) {
-            // Backfill (`Agg.field = <expr>`, M-T2.3).  The expression lowers
+            // Backfill (`Agg.field := <expr>`, M-T2.3).  The expression lowers
             // in the aggregate's scope so sibling fields resolve as
             // `this-prop` refs — the SQL renderer's column references.
             backfillIntents.push({

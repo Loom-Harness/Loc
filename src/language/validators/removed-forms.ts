@@ -4,7 +4,7 @@
 
 import type { ValidationAcceptor } from "langium";
 import { diagMessage } from "../../diagnostics/messages.js";
-import { isRetrieval, isValueObject, isWorkflow, type Model } from "../generated/ast.js";
+import { isColumnStep, isRetrieval, isValueObject, isWorkflow, type Model } from "../generated/ast.js";
 import { modelContents } from "./model-contents.js";
 
 export function checkRemovedForms(model: Model, accept: ValidationAcceptor): void {
@@ -21,6 +21,13 @@ export function checkRemovedForms(model: Model, accept: ValidationAcceptor): voi
         node,
         property: "legacyEventSourced",
         code: "loom.removed-event-sourced",
+      });
+    }
+    if (isColumnStep(node) && node.legacyEquals) {
+      accept("error", diagMessage("loom.removed-backfill-equals", {}), {
+        node,
+        property: "legacyEquals",
+        code: "loom.removed-backfill-equals",
       });
     }
     if (isRetrieval(node) && node.legacyColon) {
