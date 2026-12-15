@@ -111,8 +111,11 @@ export {
 export { eventLogTable, foldedEventNames, workflowStreamType } from "./event-log.js";
 export { eventStreamReadAggregates, eventStreamUnionAggregate } from "./event-stream.js";
 export {
+  type AddressedWriteOpts,
+  addressedReadGate,
   type BodyEntry,
   type BodyGate,
+  type BodyGateCtx,
   type BodyGatePlan,
   bodyCallGatesUseCurrentUser,
   bodyGatePlan,
@@ -125,6 +128,7 @@ export {
   canOpLadder,
   destroyLadder,
   GATE_ORDER,
+  GATE_STEPS,
   type GateCheck,
   type GateStep,
   gateRank,
@@ -136,6 +140,7 @@ export {
   misplacedGates,
   operationLadder,
   probeUndecided,
+  READ_FIRST_GATE_ORDER,
   type ReadCheck,
   readLadder,
   readLadderGates,

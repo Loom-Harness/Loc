@@ -483,6 +483,7 @@ export function collectOpGuardClauses(aggName: string, op: OperationIR, rc: Rend
         return gateClauses(step.gate, rc, wireAvailable);
       case "when":
         return [renderWhenGateClause(aggName, op, rc)];
+      case "read":
       case "load":
       case "version":
         return [];

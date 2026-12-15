@@ -1,0 +1,221 @@
+{
+  "//": "D-GATE-LADDER: a write on an existing row reads first (docs/decisions/D-GATE-LADDER.md).",
+  "title": "a write on an existing row passes the row's read gate and read rules before its own gates \u2014 a caller the read policy refuses gets the by-id read's 403 on an operation, the generic update and a destroy, and a row its read rule hides is a 404 (derived routes and scaffolded handlers)",
+  "doc": "auth",
+  "backends": [
+    "node"
+  ],
+  "note": "node only: a frozen backend keeps the write-before-read order, a known difference (docs/target-language.md)",
+  "authzGate": {
+    "//": "Every route of `Org` is the tenant registry's: the ladder's principals share one identity there.  The creates carry the tenant floor alone (the fixture's own `test e2e` drives them).  The by-id reads, lists and writes of `Item` and `Task` are the ladder's.",
+    "create POST /api/orgs": "sharedTenancyIdentity",
+    "find GET /api/orgs": "sharedTenancyIdentity",
+    "getById GET /api/orgs/{id}": "sharedTenancyIdentity",
+    "operation POST /api/orgs/{id}/update": "sharedTenancyIdentity",
+    "destroy DELETE /api/orgs/{id}": "sharedTenancyIdentity",
+    "create POST /api/items": "sharedTenancyIdentity",
+    "create POST /api/tasks": "sharedTenancyIdentity"
+  },
+  "apiCaller": {
+    "uncalled": {
+      "createOrg": "tenantRegistryRow",
+      "getOrgById": "tenantRegistryRow",
+      "destroyOrg": "tenantRegistryRow",
+      "updateOrg": "tenantRegistryRow",
+      "allOrg": "tenantRegistryRow"
+    }
+  },
+  "authzLadder": {
+    "//": [
+      "A write on an existing row passes the row's read gate first.  The ladder's `visitor` fails both the read gate and the operation's own gate, so its 403 is the read gate's here: the clerk split (passes the write gate, fails the read gate) is the fixture's own `test e2e`, which needs a principal the ladder does not have.",
+      "A foreign tenant's row answers every read and write 404."
+    ],
+    "seed": {
+      "path": "/api/items",
+      "body": {
+        "name": "LADDER-I0",
+        "hits": 0
+      }
+    },
+    "gated": [
+      {
+        "label": "item by-id read \u2014 the read gate refuses the visitor",
+        "seed": {
+          "path": "/api/items",
+          "body": {
+            "name": "LADDER-item",
+            "hits": 0
+          }
+        },
+        "method": "GET",
+        "path": "/api/items/{id}",
+        "arms": {
+          "anonymous": null,
+          "unauthorized": 403,
+          "otherTenant": 404,
+          "authorized": 200
+        }
+      },
+      {
+        "label": "item list read \u2014 the read gate refuses the visitor",
+        "method": "GET",
+        "path": "/api/items",
+        "arms": {
+          "anonymous": null,
+          "unauthorized": 403,
+          "authorized": 200
+        }
+      },
+      {
+        "label": "item operation \u2014 the read gate first, then the operation's gate",
+        "seed": {
+          "path": "/api/items",
+          "body": {
+            "name": "LADDER-item",
+            "hits": 0
+          }
+        },
+        "method": "POST",
+        "path": "/api/items/{id}/bump",
+        "arms": {
+          "anonymous": null,
+          "unauthorized": 403,
+          "otherTenant": 404,
+          "authorized": 204
+        }
+      },
+      {
+        "label": "item update \u2014 the read gate first",
+        "seed": {
+          "path": "/api/items",
+          "body": {
+            "name": "LADDER-item",
+            "hits": 0
+          }
+        },
+        "method": "POST",
+        "path": "/api/items/{id}/update",
+        "body": {
+          "name": "LADDER-item-B",
+          "hits": 0
+        },
+        "arms": {
+          "anonymous": null,
+          "unauthorized": 403,
+          "otherTenant": 404,
+          "authorized": 204
+        }
+      },
+      {
+        "label": "item destroy \u2014 the read gate first",
+        "seed": {
+          "path": "/api/items",
+          "body": {
+            "name": "LADDER-item",
+            "hits": 0
+          }
+        },
+        "method": "DELETE",
+        "path": "/api/items/{id}",
+        "arms": {
+          "anonymous": null,
+          "unauthorized": 403,
+          "otherTenant": 404,
+          "authorized": 204
+        }
+      },
+      {
+        "label": "task by-id read \u2014 the read gate refuses the visitor",
+        "seed": {
+          "path": "/api/tasks",
+          "body": {
+            "name": "LADDER-task",
+            "hits": 0
+          }
+        },
+        "method": "GET",
+        "path": "/api/tasks/{id}",
+        "arms": {
+          "anonymous": null,
+          "unauthorized": 403,
+          "otherTenant": 404,
+          "authorized": 200
+        }
+      },
+      {
+        "label": "task list read \u2014 the read gate refuses the visitor",
+        "method": "GET",
+        "path": "/api/tasks",
+        "arms": {
+          "anonymous": null,
+          "unauthorized": 403,
+          "authorized": 200
+        }
+      },
+      {
+        "label": "task operation \u2014 the read gate first, then the operation's gate",
+        "seed": {
+          "path": "/api/tasks",
+          "body": {
+            "name": "LADDER-task",
+            "hits": 0
+          }
+        },
+        "method": "POST",
+        "path": "/api/tasks/{id}/bump",
+        "arms": {
+          "anonymous": null,
+          "unauthorized": 403,
+          "otherTenant": 404,
+          "authorized": 204
+        }
+      },
+      {
+        "label": "task update \u2014 the read gate first",
+        "seed": {
+          "path": "/api/tasks",
+          "body": {
+            "name": "LADDER-task",
+            "hits": 0
+          }
+        },
+        "method": "POST",
+        "path": "/api/tasks/{id}/update",
+        "body": {
+          "name": "LADDER-task-B",
+          "hits": 0
+        },
+        "arms": {
+          "anonymous": null,
+          "unauthorized": 403,
+          "otherTenant": 404,
+          "authorized": 204
+        }
+      },
+      {
+        "label": "task destroy \u2014 the read gate first",
+        "seed": {
+          "path": "/api/tasks",
+          "body": {
+            "name": "LADDER-task",
+            "hits": 0
+          }
+        },
+        "method": "DELETE",
+        "path": "/api/tasks/{id}",
+        "arms": {
+          "anonymous": null,
+          "unauthorized": 403,
+          "otherTenant": 404,
+          "authorized": 204
+        }
+      }
+    ],
+    "arms": {
+      "anonymous": null,
+      "unauthorized": 403,
+      "authorized": 200
+    },
+    "anonymousNote": "dev-stub verifier accepts every request \u2014 no anonymous caller exists"
+  }
+}

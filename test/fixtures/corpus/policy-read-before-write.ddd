@@ -1,0 +1,135 @@
+// A write on an existing row passes the row's read gate first, then the load
+// (through the read scope, so a row outside the caller's read rules is a 404),
+// and only then its own gates (docs/auth.md -> "Gate order").
+//
+//     policy { read Item requires currentUser.role == "agent" }
+//     aggregate Item { operation bump() requires currentUser.role == "agent" || currentUser.role == "clerk" { … } }
+//
+// A clerk passes `bump`'s own gate and fails the read gate: `bump`,
+// the generic update and a destroy answer the 403 `GET /items/{id}` answers,
+// and the row is unchanged.  An agent passes the read gate; a row its
+// read rule hides (`allow local on Item as i where i.name != "hidden"`) is a
+// 404 for its writes as for its reads.
+//
+//   * `Item` / `Task` — the same model on the derived routes (a context that
+//     declares no repository) and through `scaffoldHandlers` (the command
+//     handlers a `scaffoldApi` route runs).
+//
+// Known difference: a frozen backend keeps the write-before-read order (the
+// write gate first), so the fixture runs on node alone.
+system PolicyReadBeforeWrite {
+  user { id: string  role: string  tenantId: string }
+
+  tenancy by user.tenantId of Org
+
+  subdomain Core {
+    context Direct {
+      aggregate Org with crudish {
+        name: string
+      }
+      aggregate Item with tenantOwned, crudish {
+        name: string
+        hits: int
+        operation bump() requires currentUser.role == "agent" || currentUser.role == "clerk" {
+          hits := hits + 1
+        }
+      }
+      policy { write Org requires currentUser.role == "agent" }
+      policy {
+        read Item requires currentUser.role == "agent"
+        allow local on Item as i where i.name != "hidden"
+      }
+    }
+  }
+
+  subdomain Handled {
+    context Scaffolded with scaffoldHandlers {
+      aggregate Task with tenantOwned, crudish {
+        name: string
+        hits: int
+        operation bump() requires currentUser.role == "agent" || currentUser.role == "clerk" {
+          hits := hits + 1
+        }
+      }
+      repository TaskRepo for Task { }
+      policy {
+        read Task requires currentUser.role == "agent"
+        allow local on Task as t where t.name != "hidden"
+      }
+    }
+  }
+
+  api DirectApi from Core
+  api HandledApi with scaffoldApi(of: Handled)
+  storage primary { type: postgres }
+  resource directState { for: Direct, kind: state, use: primary }
+  resource handledState { for: Scaffolded, kind: state, use: primary }
+  deployable d {
+    platform: __PLATFORM__
+    contexts: [Direct, Scaffolded]
+    dataSources: [directState, handledState]
+    serves: [DirectApi, HandledApi]
+    port: 4000
+    auth: required
+  }
+
+  test e2e "a caller the read gate refuses is refused every write of the row, before the write gates" against d {
+    as { id: "mia", tenantId: "acme", role: "agent" }
+    let item = api.items.create({ name: "tick", hits: 0 })
+
+    // A clerk passes bump's own gate and fails the read gate: the by-id read's
+    // 403 answers the operation, the generic update and the destroy.
+    as { id: "carl", tenantId: "acme", role: "clerk" }
+    expect(api.items.getById(item)).toThrow(403)
+    expect(api.items.bump(item)).toThrow(403)
+    expect(api.items.update(item, { name: "changed", hits: 9 })).toThrow(403)
+    expect(api.items.destroy(item)).toThrow(403)
+    expect(api.items.all()).toThrow(403)
+
+    // The row is unchanged, and the agent may bump it.
+    as { id: "mia", tenantId: "acme", role: "agent" }
+    expect(api.items.getById(item).hits).toBe(0)
+    expect(api.items.getById(item).name).toBe("tick")
+    api.items.bump(item)
+    expect(api.items.getById(item).hits).toBe(1)
+
+    // A row that is gone answers the read gate's 403 to the refused caller,
+    // never a 404, and the agent's own 404.
+    let spare = api.items.create({ name: "spare", hits: 0 })
+    api.items.destroy(spare)
+    expect(api.items.bump(spare)).toThrow(404)
+    as { id: "carl", tenantId: "acme", role: "clerk" }
+    expect(api.items.bump(spare)).toThrow(403)
+  }
+
+  test e2e "a row outside the caller's read rule is a 404 for its writes" against d {
+    as { id: "mia", tenantId: "acme", role: "agent" }
+    let item = api.items.create({ name: "tick", hits: 0 })
+    api.items.update(item, { name: "hidden", hits: 0 })
+    expect(api.items.getById(item)).toThrow(404)
+    expect(api.items.bump(item)).toThrow(404)
+    expect(api.items.update(item, { name: "shown", hits: 5 })).toThrow(404)
+    expect(api.items.destroy(item)).toThrow(404)
+  }
+
+  test e2e "the same order through scaffolded handlers" against d {
+    as { id: "mia", tenantId: "acme", role: "agent" }
+    let task = api.tasks.create({ name: "tick", hits: 0 })
+
+    as { id: "carl", tenantId: "acme", role: "clerk" }
+    expect(api.tasks.getById(task)).toThrow(403)
+    expect(api.tasks.bump(task)).toThrow(403)
+    expect(api.tasks.update(task, { name: "changed", hits: 9 })).toThrow(403)
+    expect(api.tasks.destroy(task)).toThrow(403)
+    expect(api.tasks.all()).toThrow(403)
+
+    as { id: "mia", tenantId: "acme", role: "agent" }
+    expect(api.tasks.getById(task).hits).toBe(0)
+    api.tasks.bump(task)
+    expect(api.tasks.getById(task).hits).toBe(1)
+
+    api.tasks.update(task, { name: "hidden", hits: 1 })
+    expect(api.tasks.bump(task)).toThrow(404)
+    expect(api.tasks.destroy(task)).toThrow(404)
+  }
+}

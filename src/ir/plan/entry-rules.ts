@@ -105,9 +105,14 @@ export interface EntryFloor {
 
 /** A `requires` gate on the entry's ladder, with the predicate as written. */
 export interface RuleGate {
-  /** `requires` runs before the load, `row-requires` after it, `domain` as
-   *  a handler or workflow body runs. */
-  readonly step: "requires" | "row-requires" | "domain";
+  /** `read` is the row's read gate a write passes first, `requires` the
+   *  gates that read no row, `row-requires` the ones that read it, `domain`
+   *  the ones a handler or workflow body runs. */
+  readonly step: "read" | "requires" | "row-requires" | "domain";
+  /** Where the gate runs: before the row is loaded, on the loaded row, or as
+   *  the body runs.  A write's `requires` gates sit after the load when its
+   *  ladder opens with the read gate. */
+  readonly rung: "beforeLoad" | "afterLoad" | "inBody";
   readonly expr: ExprIR;
   /** The predicate's source text, where the model spells one. */
   readonly source?: string;
@@ -170,18 +175,30 @@ export function entryRules(entry: Entry, args: EntryRulesArgs): EntryRules {
   const update =
     op && entry.kind === "operation" && isMergePatchUpdate(op) ? "merge-patch" : undefined;
   const sources = gateSources(agg, entryBodies(entry, contexts), ctx && routedOf(entry, ctx));
-  const gates: RuleGate[] = entry.ladder.flatMap((r) =>
-    (r.step === "requires" || r.step === "row-requires" || r.step === "domain") && r.gate
-      ? [
-          {
-            step: r.step,
-            expr: r.gate,
-            ...sourceOf(sources, r.gate),
-            ...(entry.kind === "gateProbe" ? { folds: true as const } : {}),
-          },
-        ]
-      : [],
-  );
+  let loaded = false;
+  const gates: RuleGate[] = entry.ladder.flatMap((r) => {
+    if (r.step === "load") loaded = true;
+    if (
+      !(
+        r.step === "read" ||
+        r.step === "requires" ||
+        r.step === "row-requires" ||
+        r.step === "domain"
+      ) ||
+      !r.gate
+    ) {
+      return [];
+    }
+    return [
+      {
+        step: r.step,
+        rung: r.step === "domain" ? "inBody" : loaded ? "afterLoad" : "beforeLoad",
+        expr: r.gate,
+        ...(r.source !== undefined ? { source: r.source } : sourceOf(sources, r.gate)),
+        ...(entry.kind === "gateProbe" ? { folds: true as const } : {}),
+      } satisfies RuleGate,
+    ];
+  });
   return {
     gates,
     saves,

@@ -9,8 +9,8 @@
 //     read the fixture serves open, as it is without an `auth` block.
 //   - `Note.secret … mask unless`: a masked field, so a dropped mask can be
 //     planted and caught.
-//   - `Ticket` with a read gate and a gated `destroy`: a delete admitted by
-//     its own gate, not the read gate, so a missing gate on delete
+//   - `Ticket` with a read gate and a gated `destroy`: a delete passes the
+//     row's read gate first and then its own gate, so a missing gate on delete
 //     can be planted and caught.  (`policy { write X requires … }` is still
 //     refused at phase ⑦, `loom.policy-form-pending`.)
 //

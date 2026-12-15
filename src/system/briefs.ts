@@ -262,8 +262,12 @@ function gateLine(g: RuleGate): string {
   const pred = code(g.source ?? "(derived gate)");
   const f = refusal("forbidden");
   switch (g.step) {
+    case "read":
+      return `requires ${pred}, the row's read gate, checked before the row is loaded: a caller who fails it is refused ${f.status} (\`${f.code}\`) whether or not the id exists, exactly as the read of the row refuses it.`;
     case "requires":
-      return `requires ${pred}, checked before the row is loaded: a caller who fails it is refused ${f.status} (\`${f.code}\`) whether or not the id exists.`;
+      return g.rung === "afterLoad"
+        ? `requires ${pred}, checked after the row is loaded and before any gate that reads it: a caller who fails it is refused ${f.status} (\`${f.code}\`).`
+        : `requires ${pred}, checked before the row is loaded: a caller who fails it is refused ${f.status} (\`${f.code}\`) whether or not the id exists.`;
     case "row-requires":
       return `requires ${pred}, checked on the loaded row: a caller who fails it is refused ${f.status} (\`${f.code}\`).`;
     case "domain":
@@ -286,6 +290,7 @@ function ladder(e: Entry, r: EntryRules): string[] {
           `The request binds (path, query, body types) — ${refusal("field-invalid").status} \`${refusal("field-invalid").code}\`, or 400 for a body that is not JSON.`,
         );
         break;
+      case "read":
       case "requires":
       case "row-requires": {
         const g = rung.gate ? gates.get(rung.gate) : undefined;
