@@ -853,8 +853,7 @@ function partFkColumns(fields: readonly FieldIR[]): Set<string> {
 }
 
 /** The index entries the migration creates beyond the FK covering ones: the
- *  binding's manual `resource index:` entries for this table's entity, and the
- *  tenant read index `(tenant_id, id)` of a `tenantOwned` root.  Names follow
+ *  binding's manual `resource index:` entries for this table's entity.  Names follow
  *  the migration (`<table>_<cols>_idx`) and an entry whose name the table
  *  already declares is skipped, as there. */
 function extraIndexEntries(args: {
@@ -862,10 +861,11 @@ function extraIndexEntries(args: {
   tableName: string;
   declared: Set<string>;
   manual: readonly ManualIndexIR[] | undefined;
-  tenantRoot?: AggregateIR;
-  fields: readonly FieldIR[];
+  /** Whether a manual index's column names a column of this table: a
+   *  relational reference collection lives in a join table, not a column. */
+  isColumn: (name: string) => boolean;
 }): string[] {
-  const { entity, tableName, declared, manual, tenantRoot, fields } = args;
+  const { entity, tableName, declared, manual, isColumn } = args;
   const out: string[] = [];
   const push = (cols: readonly string[], keys: readonly string[]): void => {
     const name = `${tableName}_${cols.join("_")}_idx`;
@@ -874,21 +874,8 @@ function extraIndexEntries(args: {
     const key = `${lowerFirst(entity)}${keys.map((k) => pascalize(k)).join("")}Idx`;
     out.push(`    ${key}: index("${name}").on(${keys.map((k) => `table.${k}`).join(", ")}),`);
   };
-  if (
-    tenantRoot?.capabilities?.includes("tenantOwned") &&
-    fields.some((f) => f.name === "tenantId")
-  ) {
-    const hasKey = (cols: readonly string[]) =>
-      (manual ?? []).some(
-        (m) => m.entity === entity && m.columns.map((c) => snake(c)).join(",") === cols.join(","),
-      );
-    const singleRow = (tenantRoot.uniqueKeys ?? []).some(
-      (uk) => uk.columns.length === 1 && snake(uk.columns[0]!) === "tenant_id",
-    );
-    if (!hasKey(["tenant_id", "id"]) && !singleRow) push(["tenant_id", "id"], ["tenantId", "id"]);
-  }
   for (const m of manual ?? []) {
-    if (m.entity !== entity) continue;
+    if (m.entity !== entity || !m.columns.every(isColumn)) continue;
     push(
       m.columns.map((c) => snake(c)),
       m.columns,
@@ -945,8 +932,7 @@ function emitEmbeddedTable(
       tableName,
       declared: new Set([...indexedColumns].map((c) => `${tableName}_${snake(c)}_idx`)),
       manual: options.manual,
-      tenantRoot: agg,
-      fields: agg.fields,
+      isColumn: (c) => c === "id" || agg.fields.some((f) => f.name === c),
     }),
   );
   if (indexEntries.length === 0) {
@@ -1214,8 +1200,8 @@ function emitTable(
       tableName,
       declared,
       manual: options.manual,
-      tenantRoot: options.uniqueOf,
-      fields,
+      isColumn: (c) =>
+        c === "id" || fields.some((f) => f.name === c && !isRefCollectionType(f.type)),
     }),
   );
   if (indexEntries.length === 0) {

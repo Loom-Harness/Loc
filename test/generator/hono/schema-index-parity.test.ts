@@ -92,21 +92,16 @@ describe("hono drizzle schema — index set matches the migrations", () => {
 
 const SRC_EXTRA = `
 system Acme {
-  user { id: string  tenantId: string }
-  auth { provider: keycloak  oidc { issuer: env("OIDC_ISSUER") clientId: env("OIDC_CLIENT_ID") audience: env("OIDC_AUDIENCE") } }
-  tenancy by user.tenantId of Org
   subdomain People {
     context Staff {
-      aggregate Org { name: string  create() { requires currentUser.tenantId == "root" } }
-      repository Orgs for Org { }
-      aggregate Team crossTenant { name: string }
+      aggregate Team { name: string }
       repository Teams for Team { }
-      aggregate Order with tenantOwned {
+      aggregate Order {
         status: string
         placedAt: datetime
         contains lines: Line[]
         entity Line { team: Team id  qty: int }
-        create() { requires currentUser.tenantId != "" }
+        create() { requires true }
       }
       repository Orders for Order { }
     }
@@ -123,17 +118,14 @@ system Acme {
     dataSources: [sState]
     serves: PeopleApi
     port: 3001
-    auth: required
   }
 }
 `;
 
-describe("hono drizzle schema — part FK, manual and tenant indexes", () => {
+describe("hono drizzle schema — part FK and manual indexes", () => {
   it("declares exactly the migration's index set", async () => {
     const files = await generateSystemFiles(SRC_EXTRA);
-    const schema = [...files].find(
-      ([path]) => path.endsWith("/c/schema.ts") || path.endsWith("/staff/schema.ts"),
-    )?.[1];
+    const schema = [...files].find(([path]) => path.endsWith("/staff/schema.ts"))?.[1];
     expect(schema, "the drizzle schema").toBeDefined();
     const migrated = migrationIndexNames(files);
     const declared = new Set(
@@ -141,10 +133,9 @@ describe("hono drizzle schema — part FK, manual and tenant indexes", () => {
     );
     expect([...migrated].filter((n) => !declared.has(n))).toEqual([]);
     expect([...declared].filter((n) => !migrated.has(n))).toEqual([]);
-    // The three the schema used to omit.
+    // The ones the schema used to omit: a part's `X id` FK and the manual entries.
     for (const n of ["lines_team_idx", "lines_qty_idx", "orders_status_placed_at_idx"]) {
       expect(declared.has(n), n).toBe(true);
     }
-    expect([...declared].some((n) => n.startsWith("orders_tenant_id"))).toBe(true);
   });
 });
