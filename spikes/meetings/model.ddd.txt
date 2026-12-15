@@ -1,0 +1,1056 @@
+// Spike: kgrzybek/modular-monolith-with-ddd (Meetings, Administration, Payments) in Loom.
+// Idiomatic redesign (v2).  The literal translation is model.v1-translation.ddd.
+//
+// UserAccess is not ported: Loom's OIDC (`user { }` + `auth { }`) replaces it.
+// The IdP must carry the member's Loom id as the `member_id` claim.
+
+system MyMeetings {
+  user {
+    id: string
+    permissions: string[]
+    memberId: Member id
+  }
+  auth {
+    enforcement: opt
+    provider: keycloak
+    oidc {
+      issuer: env("OIDC_ISSUER")
+      clientId: env("OIDC_CLIENT_ID")
+      audience: env("OIDC_AUDIENCE")
+    }
+    sessions: cookie
+    claims: { memberId: "member_id" }
+  }
+
+  subdomain Meetings {
+    context Meetings {
+      enum ProposalStatus { InVerification, Accepted }
+      enum GroupMemberRole { Organizer, Member }
+      published enum AttendeeRole { Host, Attendee }
+
+      valueobject GroupLocation {
+        city: string
+        countryCode: string
+      }
+
+      valueobject MeetingLocation {
+        name: string
+        address: string
+        postalCode: string
+        city: string
+      }
+
+      // Term: an optional window.
+      valueobject Term {
+        startDate: datetime?
+        endDate: datetime?
+        function isInTerm(d: datetime): bool = (startDate == null || startDate <= d) && (endDate == null || endDate >= d)
+      }
+
+      valueobject MeetingTerm {
+        startDate: datetime
+        endDate: datetime
+        function isAfterStart(): bool = now() > startDate
+      }
+
+      valueobject MeetingLimits {
+        attendeesLimit: int?
+        guestsLimit: int
+        invariant meetingAttendeesLimitCannotBeNegative: attendeesLimit == null || attendeesLimit >= 0
+        invariant meetingGuestsLimitCannotBeNegative: guestsLimit >= 0
+        invariant meetingAttendeesLimitMustBeGreaterThanGuestsLimit: attendeesLimit == null || attendeesLimit > guestsLimit
+      }
+
+      // ------------------------------------------------------------- events
+      published event MemberCreated { member: Member id }
+      published event MeetingGroupProposed {
+        proposal: MeetingGroupProposal id
+        name: string
+        description: string
+        proposalMember: Member id
+        proposalDate: datetime
+        city: string
+        countryCode: string
+      }
+      // The local twin of Administration's event: a same-named local event
+      // would shadow the qualified foreign one (see FINDINGS, papercuts).
+      event MeetingGroupProposalAcceptedHere { proposal: MeetingGroupProposal id }
+      event MeetingGroupCreated { group: MeetingGroup id, creator: Member id }
+      event NewMeetingGroupMemberJoined { group: MeetingGroup id, member: Member id, role: GroupMemberRole }
+      event MeetingGroupMemberLeftGroup { group: MeetingGroup id, member: Member id }
+      event MeetingGroupGeneralAttributesEdited { group: MeetingGroup id, name: string, description: string }
+      event MeetingGroupPaymentInfoUpdated { group: MeetingGroup id, paymentDateTo: datetime }
+      event MeetingCreated { meeting: Meeting id }
+      event MeetingMainAttributesChanged { meeting: Meeting id }
+      event MeetingCanceled { meeting: Meeting id, cancelMember: Member id, cancelDate: datetime }
+      published event MeetingAttendeeAdded { meeting: Meeting id, attendee: Member id, role: AttendeeRole, guestsNumber: int, fee: Money? }
+      event MeetingAttendeeRemoved { meeting: Meeting id, attendee: Member id, reason: string }
+      event MeetingAttendeeChangedDecision { meeting: Meeting id, member: Member id }
+      event MeetingNotAttendeeAdded { meeting: Meeting id, member: Member id }
+      event MeetingNotAttendeeChangedDecision { meeting: Meeting id, member: Member id }
+      event MeetingWaitlistMemberAdded { meeting: Meeting id, member: Member id }
+      event MemberSignedOffFromMeetingWaitlist { meeting: Meeting id, member: Member id }
+      event NewMeetingHostSet { meeting: Meeting id, host: Member id }
+      event MemberSetAsAttendee { meeting: Meeting id, member: Member id }
+      event MeetingAttendeeFeePaid { meeting: Meeting id, member: Member id }
+      event MeetingCommentingConfigurationCreated { meeting: Meeting id, enabled: bool }
+      event MeetingCommentingEnabled { meeting: Meeting id }
+      event MeetingCommentingDisabled { meeting: Meeting id }
+      event MeetingCommentAdded { comment: MeetingComment id, meeting: Meeting id, text: string }
+      event ReplyToMeetingCommentAdded { comment: MeetingComment id, inReplyTo: MeetingComment id, text: string }
+      event MeetingCommentEdited { comment: MeetingComment id, text: string }
+      event MeetingCommentRemoved { comment: MeetingComment id }
+      event MeetingCommentLiked { comment: MeetingComment id, member: Member id }
+      event MeetingCommentUnliked { comment: MeetingComment id, member: Member id }
+      event MemberSubscriptionExpirationDateChanged { member: Member id, expirationDate: datetime }
+
+      // ------------------------------------------------------------ policies
+      // The membership questions every rule asks, named once.
+      policy IsMe(m: Member id): bool = m == currentUser.memberId
+      policy IsSystem(): bool = currentUser.isSystem
+      policy IsGroupMember(g: MeetingGroup id): bool =
+        exists MeetingGroupMember as gm where gm.group == g && gm.member == currentUser.memberId && gm.isActive
+      policy IsGroupOrganizer(g: MeetingGroup id): bool =
+        exists MeetingGroupMember as gm where gm.group == g && gm.member == currentUser.memberId && gm.isActive && gm.role == Organizer
+      policy IsMemberOfMeetingGroup(mt: Meeting id): bool =
+        exists Meeting as m where m.id == mt && (exists MeetingGroupMember as gm where gm.group == m.meetingGroup && gm.member == currentUser.memberId && gm.isActive)
+      policy IsOrganizerOfMeetingGroup(mt: Meeting id): bool =
+        exists Meeting as m where m.id == mt && (exists MeetingGroupMember as gm where gm.group == m.meetingGroup && gm.member == currentUser.memberId && gm.isActive && gm.role == Organizer)
+      policy CommentingEnabled(mt: Meeting id): bool =
+        exists MeetingCommentingConfiguration as c where c.meeting == mt && c.isCommentingEnabled
+
+      // ---------------------------------------------------------------- Member
+      // Upstream: created from UserAccess' NewUserRegistered.  With OIDC there is
+      // no registration event; a member profile is created by the user.
+      aggregate Member with auditable {
+        login: string
+        email: string
+        firstName: string
+        lastName: string
+        derived name: string = firstName + " " + lastName
+        derived display: string = login
+        create(login: string, email: string, firstName: string, lastName: string) {
+          emit MemberCreated { member: id }
+        }
+      }
+
+      // ------------------------------------------------- MeetingGroupProposal
+      aggregate MeetingGroupProposal with auditable {
+        name: string
+        description: string
+        location: GroupLocation
+        proposalMember: Member id immutable
+        status: ProposalStatus managed = InVerification
+        derived display: string = name
+        // The proposer is a create input pinned to the caller: a stamp from
+        // currentUser lands at INSERT, after the create body emitted the event.
+        create(name: string, description: string, location: GroupLocation, proposalMember: Member id) {
+          requires IsMe(proposalMember)
+          emit MeetingGroupProposed {
+            proposal: id, name: name, description: description, proposalMember: proposalMember,
+            proposalDate: now(), city: location.city, countryCode: location.countryCode
+          }
+        }
+        // MeetingGroupProposalCannotBeAcceptedMoreThanOnceRule (409).  Only the
+        // reactor to Administration's decision accepts.
+        operation accept() requires IsSystem() when status != Accepted {
+          status := Accepted
+          emit MeetingGroupProposalAcceptedHere { proposal: id }
+        }
+      }
+
+      // --------------------------------------------------------- MeetingGroup
+      // Upstream holds the members as parts.  Every other aggregate asks "is the
+      // caller an (organizing) member?", and a gate can only ask that of a row
+      // (`exists` does not look into parts), so a membership is its own aggregate.
+      aggregate MeetingGroup with auditable {
+        proposal: MeetingGroupProposal id immutable
+        name: string
+        description: string
+        location: GroupLocation
+        creator: Member id immutable
+        paymentDateTo: datetime? managed
+        derived display: string = name
+        // MeetingCanBeOrganizedOnlyByPayedGroupRule's predicate.
+        function isPaid(): bool = paymentDateTo != null && paymentDateTo >= now()
+        // No `create`: only the AcceptProposal reactor founds a group.
+
+        operation editGeneralAttributes(name: string, description: string, location: GroupLocation) {
+          requires IsGroupOrganizer(this.id)
+          this.name := name
+          this.description := description
+          this.location := location
+          emit MeetingGroupGeneralAttributesEdited { group: id, name: name, description: description }
+        }
+
+        operation setExpirationDate(dateTo: datetime) requires IsSystem() {
+          paymentDateTo := dateTo
+          emit MeetingGroupPaymentInfoUpdated { group: id, paymentDateTo: dateTo }
+        }
+      }
+
+      // One row per (group, member): a leave flips it, a re-join reactivates it.
+      // MeetingGroupMemberCannotBeAddedTwiceRule is the unique index plus the
+      // `when !isActive` gate on rejoin.
+      aggregate MeetingGroupMember with auditable {
+        group: MeetingGroup id immutable
+        member: Member id immutable
+        role: GroupMemberRole managed = Member
+        joinedDate: datetime managed
+        isActive: bool managed = true
+        leaveDate: datetime? managed
+        unique (group, member)
+        stamp onCreate { joinedDate := now() }
+
+        operation promoteToOrganizer() requires IsSystem() when role == Member {
+          role := Organizer
+        }
+
+        operation rejoin() when !isActive {
+          requires IsMe(member)
+          isActive := true
+          role := Member
+          joinedDate := now()
+          leaveDate := null
+          emit NewMeetingGroupMemberJoined { group: group, member: member, role: Member }
+        }
+
+        // NotActualGroupMemberCannotLeaveGroupRule (409).
+        operation leave() when isActive {
+          requires IsMe(member)
+          isActive := false
+          leaveDate := now()
+          emit MeetingGroupMemberLeftGroup { group: group, member: member }
+        }
+      }
+
+      // -------------------------------------------------------------- Meeting
+      aggregate Meeting with auditable, versioned {
+        meetingGroup: MeetingGroup id immutable
+        title: string immutable
+        term: MeetingTerm immutable
+        description: string immutable
+        location: MeetingLocation immutable
+        limits: MeetingLimits immutable
+        rsvpTerm: Term immutable
+        eventFee: Money? immutable
+        creator: Member id immutable
+        changeMember: Member id? managed
+        changeDate: datetime? managed
+        cancelDate: datetime? managed
+        cancelMember: Member id? managed
+        isCanceled: bool managed = false
+        contains attendees: MeetingAttendee[]
+        contains notAttendees: MeetingNotAttendee[]
+        contains waitlist: MeetingWaitlistMember[]
+        derived display: string = title
+        // Upstream SetRsvpTerm clips the RSVP window to end at the meeting start.
+        derived effectiveRsvpTerm: Term =
+          (rsvpTerm.endDate == null || rsvpTerm.endDate > term.startDate)
+            ? Term { startDate: rsvpTerm.startDate, endDate: term.startDate }
+            : rsvpTerm
+
+        entity MeetingAttendee {
+          attendee: Member id
+          decisionDate: datetime
+          role: AttendeeRole
+          guestsNumber: int
+          decisionChanged: bool
+          decisionChangeDate: datetime?
+          removedDate: datetime?
+          removingMember: Member id?
+          removingReason: string?
+          isRemoved: bool
+          fee: Money?
+          isFeePaid: bool
+          function isActive(): bool = !decisionChanged && !isRemoved
+          function isActiveHost(): bool = isActive() && role == Host
+          function withGuests(): int = 1 + guestsNumber
+        }
+
+        entity MeetingNotAttendee {
+          member: Member id
+          decisionDate: datetime
+          decisionChanged: bool
+          decisionChangeDate: datetime?
+        }
+
+        entity MeetingWaitlistMember {
+          member: Member id
+          signUpDate: datetime
+          isSignedOff: bool
+          signOffDate: datetime?
+          isMovedToAttendees: bool
+          movedToAttendeesDate: datetime?
+          function isActive(): bool = !isSignedOff && !isMovedToAttendees
+        }
+
+        // Upstream's IsActiveAttendee reads only _decisionChanged (a removed
+        // attendee still counts); kept as is.
+        function isActiveAttendee(m: Member id): bool = attendees.any(a => a.attendee == m && !a.decisionChanged)
+        function isActiveNotAttendee(m: Member id): bool = notAttendees.any(n => n.member == m && !n.decisionChanged)
+        function isActiveOnWaitlist(m: Member id): bool = waitlist.any(w => w.member == m && w.isActive())
+        function activeAttendeesWithGuests(): int = attendees.where(a => a.isActive()).sum(a => a.withGuests())
+        function isActiveHost(m: Member id): bool = attendees.any(a => a.attendee == m && a.isActiveHost())
+        // MeetingCannotBeChangedAfterStartRule, as the state gate of every change (409).
+        function notStarted(): bool = !term.isAfterStart()
+
+        // IsSystem() keeps the create route closed: createMeeting is the creator.
+        create(meetingGroup: MeetingGroup id, title: string, term: MeetingTerm, description: string,
+               location: MeetingLocation, limits: MeetingLimits, rsvpTerm: Term, eventFee: Money?, creator: Member id) {
+          requires IsSystem()
+        }
+
+        // Upstream CreateNew seats every host (or the creator) inside the
+        // constructor.  A list cannot be iterated, so the workflow seats the
+        // creator and further hosts are seated one call at a time.
+        operation seatFirstHost(m: Member id) when attendees.count == 0 {
+          requires IsSystem() || IsMe(m)
+          attendees += MeetingAttendee {
+            attendee: m, decisionDate: now(), role: Host, guestsNumber: 0,
+            decisionChanged: false, isRemoved: false, isFeePaid: false
+          }
+          emit MeetingAttendeeAdded { meeting: id, attendee: m, role: Host, guestsNumber: 0, fee: null }
+        }
+
+        // MeetingHostMustBeAMeetingGroupMemberRule, per host.
+        operation seatHost(m: Member id) when notStarted() {
+          requires IsMe(creator)
+          requires exists MeetingGroupMember as gm where gm.group == this.meetingGroup && gm.member == m && gm.isActive
+          precondition hostCannotBeSeatedTwice: !isActiveAttendee(m)
+          attendees += MeetingAttendee {
+            attendee: m, decisionDate: now(), role: Host, guestsNumber: 0,
+            decisionChanged: false, isRemoved: false, isFeePaid: false
+          }
+          emit MeetingAttendeeAdded { meeting: id, attendee: m, role: Host, guestsNumber: 0, fee: null }
+        }
+
+        // Upstream's handler has no authorization; the organizer gate is added.
+        operation changeMainAttributes(title: string, term: MeetingTerm, description: string, location: MeetingLocation,
+                                       limits: MeetingLimits, rsvpTerm: Term, eventFee: Money?) {
+          requires IsGroupOrganizer(this.meetingGroup) || isActiveHost(currentUser.memberId)
+          precondition attendeesLimitCannotBeChangedToSmallerThanActiveAttendees:
+            limits.attendeesLimit == null || limits.attendeesLimit >= activeAttendeesWithGuests()
+          this.title := title
+          this.term := term
+          this.description := description
+          this.location := location
+          this.limits := limits
+          this.rsvpTerm := rsvpTerm
+          this.eventFee := eventFee
+          changeDate := now()
+          changeMember := currentUser.memberId
+          emit MeetingMainAttributesChanged { meeting: id }
+        }
+
+        operation addAttendee(guestsNumber: int) when notStarted() {
+          // MeetingAttendeeMustBeAMemberOfGroupRule (403)
+          requires IsGroupMember(this.meetingGroup)
+          precondition attendeeCanBeAddedOnlyInRsvpTerm: effectiveRsvpTerm.isInTerm(now())
+          precondition memberCannotBeAnAttendeeOfMeetingMoreThanOnce: !isActiveAttendee(currentUser.memberId)
+          precondition meetingGuestsNumberIsAboveLimit: !(limits.guestsLimit > 0 && limits.guestsLimit < guestsNumber)
+          precondition meetingAttendeesNumberIsAboveLimit:
+            limits.attendeesLimit == null || limits.attendeesLimit >= activeAttendeesWithGuests() + 1 + guestsNumber
+          // An active "not attending" decision flips: the part is replaced.
+          let na = notAttendees.where(x => x.member == currentUser.memberId && !x.decisionChanged).firstOrNull
+          if na != null {
+            notAttendees -= na
+            notAttendees += MeetingNotAttendee { member: na.member, decisionDate: na.decisionDate, decisionChanged: true, decisionChangeDate: now() }
+            emit MeetingNotAttendeeChangedDecision { meeting: id, member: na.member }
+          }
+          attendees += MeetingAttendee {
+            attendee: currentUser.memberId, decisionDate: now(), role: Attendee, guestsNumber: guestsNumber,
+            decisionChanged: false, isRemoved: false, isFeePaid: false,
+            fee: eventFee == null ? null : eventFee * (1 + guestsNumber)
+          }
+          emit MeetingAttendeeAdded { meeting: id, attendee: currentUser.memberId, role: Attendee, guestsNumber: guestsNumber,
+                                      fee: eventFee == null ? null : eventFee * (1 + guestsNumber) }
+        }
+
+        operation addNotAttendee() when notStarted() {
+          precondition memberCannotBeNotAttendeeTwice: !isActiveNotAttendee(currentUser.memberId)
+          notAttendees += MeetingNotAttendee { member: currentUser.memberId, decisionDate: now(), decisionChanged: false }
+          emit MeetingNotAttendeeAdded { meeting: id, member: currentUser.memberId }
+          let a = attendees.where(x => x.attendee == currentUser.memberId && !x.decisionChanged).firstOrNull
+          if a != null {
+            attendees -= a
+            attendees += MeetingAttendee {
+              attendee: a.attendee, decisionDate: a.decisionDate, role: a.role, guestsNumber: a.guestsNumber,
+              decisionChanged: true, decisionChangeDate: now(), removedDate: a.removedDate, removingMember: a.removingMember,
+              removingReason: a.removingReason, isRemoved: a.isRemoved, fee: a.fee, isFeePaid: a.isFeePaid
+            }
+            emit MeetingAttendeeChangedDecision { meeting: id, member: a.attendee }
+          }
+          // The longest-waiting active waitlist member takes the seat.
+          let next = waitlist.where(w => w.isActive()).sortBy(w => w.signUpDate).firstOrNull
+          if next != null {
+            attendees += MeetingAttendee {
+              attendee: next.member, decisionDate: next.signUpDate, role: Attendee, guestsNumber: 0,
+              decisionChanged: false, isRemoved: false, isFeePaid: false, fee: eventFee
+            }
+            emit MeetingAttendeeAdded { meeting: id, attendee: next.member, role: Attendee, guestsNumber: 0, fee: eventFee }
+            waitlist -= next
+            waitlist += MeetingWaitlistMember {
+              member: next.member, signUpDate: next.signUpDate, isSignedOff: false,
+              isMovedToAttendees: true, movedToAttendeesDate: now()
+            }
+          }
+        }
+
+        operation changeNotAttendeeDecision() when notStarted() {
+          precondition notActiveNotAttendeeCannotChangeDecision: isActiveNotAttendee(currentUser.memberId)
+          let n = notAttendees.where(x => x.member == currentUser.memberId && !x.decisionChanged).first
+          notAttendees -= n
+          notAttendees += MeetingNotAttendee { member: n.member, decisionDate: n.decisionDate, decisionChanged: true, decisionChangeDate: now() }
+          emit MeetingNotAttendeeChangedDecision { meeting: id, member: n.member }
+        }
+
+        operation signUpMemberToWaitlist() when notStarted() {
+          // MemberOnWaitlistMustBeAMemberOfGroupRule (403)
+          requires IsGroupMember(this.meetingGroup)
+          precondition waitlistSignUpOnlyInRsvpTerm: effectiveRsvpTerm.isInTerm(now())
+          precondition memberCannotBeMoreThanOnceOnMeetingWaitlist: !isActiveOnWaitlist(currentUser.memberId)
+          waitlist += MeetingWaitlistMember { member: currentUser.memberId, signUpDate: now(), isSignedOff: false, isMovedToAttendees: false }
+          emit MeetingWaitlistMemberAdded { meeting: id, member: currentUser.memberId }
+        }
+
+        operation signOffMemberFromWaitlist() when notStarted() {
+          precondition notActiveMemberOfWaitlistCannotBeSignedOff: isActiveOnWaitlist(currentUser.memberId)
+          let w = waitlist.where(x => x.member == currentUser.memberId && x.isActive()).first
+          waitlist -= w
+          waitlist += MeetingWaitlistMember {
+            member: w.member, signUpDate: w.signUpDate, isSignedOff: true, signOffDate: now(),
+            isMovedToAttendees: false
+          }
+          emit MemberSignedOffFromMeetingWaitlist { meeting: id, member: currentUser.memberId }
+        }
+
+        operation setHostRole(newHost: Member id) when notStarted() {
+          // OnlyMeetingOrGroupOrganizerCanSetMeetingMemberRolesRule (403)
+          requires isActiveHost(currentUser.memberId) || IsGroupOrganizer(this.meetingGroup)
+          precondition onlyMeetingAttendeeCanHaveChangedRole: isActiveAttendee(newHost)
+          let a = attendees.where(x => x.attendee == newHost && !x.decisionChanged).first
+          attendees -= a
+          attendees += MeetingAttendee {
+            attendee: a.attendee, decisionDate: a.decisionDate, role: Host, guestsNumber: a.guestsNumber,
+            decisionChanged: a.decisionChanged, decisionChangeDate: a.decisionChangeDate, removedDate: a.removedDate,
+            removingMember: a.removingMember, removingReason: a.removingReason, isRemoved: a.isRemoved, fee: a.fee, isFeePaid: a.isFeePaid
+          }
+          emit NewMeetingHostSet { meeting: id, host: newHost }
+        }
+
+        operation setAttendeeRole(member: Member id) when notStarted() {
+          requires isActiveHost(currentUser.memberId) || IsGroupOrganizer(this.meetingGroup)
+          precondition onlyMeetingAttendeeCanBeSetAsAttendee: isActiveAttendee(member)
+          let a = attendees.where(x => x.attendee == member && !x.decisionChanged).first
+          precondition memberCannotHaveSetAttendeeRoleMoreThanOnce: a.role != Attendee
+          // MeetingMustHaveAtLeastOneHostRule: upstream checks it here only, after
+          // the demotion (a RemoveAttendee or a decline can still leave zero hosts).
+          precondition meetingMustHaveAtLeastOneHost: attendees.where(x => x.isActiveHost() && x.attendee != member).count > 0
+          attendees -= a
+          attendees += MeetingAttendee {
+            attendee: a.attendee, decisionDate: a.decisionDate, role: Attendee, guestsNumber: a.guestsNumber,
+            decisionChanged: a.decisionChanged, decisionChangeDate: a.decisionChangeDate, removedDate: a.removedDate,
+            removingMember: a.removingMember, removingReason: a.removingReason, isRemoved: a.isRemoved, fee: a.fee, isFeePaid: a.isFeePaid
+          }
+          emit MemberSetAsAttendee { meeting: id, member: member }
+        }
+
+        // Upstream's handler has no authorization; the organizer/host gate is added.
+        operation cancel() when notStarted() {
+          requires IsGroupOrganizer(this.meetingGroup) || isActiveHost(currentUser.memberId)
+          if !isCanceled {
+            isCanceled := true
+            cancelDate := now()
+            cancelMember := currentUser.memberId
+            emit MeetingCanceled { meeting: id, cancelMember: currentUser.memberId, cancelDate: now() }
+          }
+        }
+
+        operation removeAttendee(attendee: Member id, reason: string) when notStarted() {
+          requires IsGroupOrganizer(this.meetingGroup) || isActiveHost(currentUser.memberId)
+          precondition onlyActiveAttendeeCanBeRemovedFromMeeting: isActiveAttendee(attendee)
+          precondition reasonOfRemovingAttendeeFromMeetingMustBeProvided: reason.trim().length > 0
+          let a = attendees.where(x => x.attendee == attendee && !x.decisionChanged).first
+          attendees -= a
+          attendees += MeetingAttendee {
+            attendee: a.attendee, decisionDate: a.decisionDate, role: a.role, guestsNumber: a.guestsNumber,
+            decisionChanged: a.decisionChanged, decisionChangeDate: a.decisionChangeDate, isRemoved: true, removedDate: now(),
+            removingMember: currentUser.memberId, removingReason: reason, fee: a.fee, isFeePaid: a.isFeePaid
+          }
+          emit MeetingAttendeeRemoved { meeting: id, attendee: attendee, reason: reason }
+        }
+
+        // Driven by Payments' MeetingFeePaid.
+        operation markAttendeeFeeAsPayed(m: Member id) requires IsSystem() {
+          let a = attendees.where(x => x.attendee == m && !x.decisionChanged).first
+          attendees -= a
+          attendees += MeetingAttendee {
+            attendee: a.attendee, decisionDate: a.decisionDate, role: a.role, guestsNumber: a.guestsNumber,
+            decisionChanged: a.decisionChanged, decisionChangeDate: a.decisionChangeDate, removedDate: a.removedDate,
+            removingMember: a.removingMember, removingReason: a.removingReason, isRemoved: a.isRemoved, fee: a.fee, isFeePaid: true
+          }
+          emit MeetingAttendeeFeePaid { meeting: id, member: m }
+        }
+      }
+
+      // ------------------------------------------- MeetingCommentingConfiguration
+      aggregate MeetingCommentingConfiguration {
+        meeting: Meeting id immutable
+        isCommentingEnabled: bool managed = true
+        unique (meeting)
+        create(meeting: Meeting id) {
+          requires IsSystem()
+          emit MeetingCommentingConfigurationCreated { meeting: meeting, enabled: true }
+        }
+        operation enableCommenting() {
+          // MeetingCommentingCanBeEnabledOnlyByGroupOrganizerRule (403)
+          requires IsOrganizerOfMeetingGroup(this.meeting)
+          if !isCommentingEnabled {
+            isCommentingEnabled := true
+            emit MeetingCommentingEnabled { meeting: meeting }
+          }
+        }
+        operation disableCommenting() {
+          // MeetingCommentingCanBeDisabledOnlyByGroupOrganizerRule (403)
+          requires IsOrganizerOfMeetingGroup(this.meeting)
+          if isCommentingEnabled {
+            isCommentingEnabled := false
+            emit MeetingCommentingDisabled { meeting: meeting }
+          }
+        }
+      }
+
+      // ------------------------------------------------------- MeetingComment
+      aggregate MeetingComment with auditable {
+        meeting: Meeting id immutable
+        author: Member id immutable
+        inReplyTo: MeetingComment id? immutable
+        comment: string immutable
+        editDate: datetime? managed
+        isRemoved: bool managed = false
+        removedByReason: string managed = ""
+        derived display: string = comment
+
+        // CommentTextMustBeProvidedRule — an invariant holds on create and edit.
+        invariant commentTextMustBeProvided: comment.trim().length > 0
+
+        // AddMeetingComment and AddMeetingCommentReply in one create.
+        create(meeting: Meeting id, author: Member id, inReplyTo: MeetingComment id?, comment: string) {
+          requires IsMe(author)
+          // CommentCanBeAddedOnlyByMeetingGroupMemberRule (403)
+          requires IsMemberOfMeetingGroup(meeting)
+          // CommentCanBeCreatedOnlyIfCommentingForMeetingEnabledRule (403, upstream 409-ish)
+          requires CommentingEnabled(meeting)
+          // A reply answers a comment of the same meeting.
+          requires inReplyTo == null || (exists MeetingComment as p where p.id == inReplyTo && p.meeting == meeting)
+        }
+        // Upstream raises MeetingCommentAdded for a comment and
+        // ReplyToMeetingCommentAdded for a reply; a create body cannot branch,
+        // an observer can.
+        observe onCreate when inReplyTo == null { emit MeetingCommentAdded { comment: id, meeting: meeting, text: comment } }
+        observe onCreate when inReplyTo != null { emit ReplyToMeetingCommentAdded { comment: id, inReplyTo: inReplyTo, text: comment } }
+
+        // CommentCanBeEditedOnlyIfCommentingForMeetingEnabledRule (409)
+        operation edit(editedComment: string) when CommentingEnabled(this.meeting) {
+          // MeetingCommentCanBeEditedOnlyByAuthorRule (403)
+          requires IsMe(author)
+          precondition editedCommentTextMustBeProvided: editedComment.trim().length > 0
+          comment := editedComment
+          editDate := now()
+          emit MeetingCommentEdited { comment: id, text: editedComment }
+        }
+
+        operation remove(reason: string?) {
+          // MeetingCommentCanBeRemovedOnlyByAuthorOrGroupOrganizerRule (403)
+          requires IsMe(author) || IsOrganizerOfMeetingGroup(this.meeting)
+          // RemovingReasonCanBeProvidedOnlyByGroupOrganizerRule (403)
+          requires reason == null || reason == "" || IsOrganizerOfMeetingGroup(this.meeting)
+          isRemoved := true
+          removedByReason := reason ?? ""
+          emit MeetingCommentRemoved { comment: id }
+        }
+      }
+
+      // ----------------------------------------------- MeetingMemberCommentLike
+      aggregate MeetingMemberCommentLike {
+        comment: MeetingComment id immutable
+        member: Member id immutable
+        // CommentCannotBeLikedByTheSameMemberMoreThanOnceRule — set-level, 409.
+        unique (comment, member)
+        create(comment: MeetingComment id, member: Member id) {
+          requires IsMe(member)
+          // CommentCanBeLikedOnlyByMeetingGroupMemberRule (403)
+          requires exists MeetingComment as c where c.id == comment && (exists Meeting as m where m.id == c.meeting && (exists MeetingGroupMember as gm where gm.group == m.meetingGroup && gm.member == currentUser.memberId && gm.isActive))
+          emit MeetingCommentLiked { comment: comment, member: member }
+        }
+        destroy {
+          requires IsMe(member)
+        }
+        observe onDelete { emit MeetingCommentUnliked { comment: comment, member: member } }
+      }
+
+      // ------------------------------------------------- MemberSubscription
+      // Meetings' copy of Payments' subscription expiry.  Upstream keys it by the
+      // member id; Loom ids are generated, so `unique (member)` stands in.
+      aggregate MemberSubscription {
+        member: Member id immutable
+        expirationDate: datetime
+        unique (member)
+        create(member: Member id, expirationDate: datetime) {
+          requires IsSystem()
+          emit MemberSubscriptionExpirationDateChanged { member: member, expirationDate: expirationDate }
+        }
+        operation changeExpirationDate(d: datetime) requires IsSystem() {
+          expirationDate := d
+          emit MemberSubscriptionExpirationDateChanged { member: member, expirationDate: d }
+        }
+      }
+
+      repository Members for Member { }
+      repository MeetingGroupProposals for MeetingGroupProposal { }
+      repository MeetingGroups for MeetingGroup { }
+      repository MeetingGroupMembers for MeetingGroupMember { }
+      repository Meetings for Meeting { }
+      repository CommentingConfigurations for MeetingCommentingConfiguration { }
+      repository MeetingComments for MeetingComment { }
+      repository CommentLikes for MeetingMemberCommentLike { }
+      repository MemberSubscriptions for MemberSubscription { }
+
+      criterion Membership(g: MeetingGroup id, m: Member id) of MeetingGroupMember = this.group == g && this.member == m
+      criterion ActiveMembership(g: MeetingGroup id, m: Member id) of MeetingGroupMember = this.group == g && this.member == m && this.isActive
+      criterion OrganizerRolesOf(m: Member id) of MeetingGroupMember = this.member == m && this.isActive && this.role == Organizer
+      retrieval OrganizerRoles(m: Member id) of MeetingGroupMember { where: OrganizerRolesOf(m) }
+      criterion SubscriptionOf(m: Member id) of MemberSubscription = this.member == m
+
+      // ------------------------------------------------------------ workflows
+
+      // JoinToGroup: first join creates the membership row, a later one reactivates it.
+      workflow joinMeetingGroup {
+        create(group: MeetingGroup id) {
+          let g = MeetingGroups.get(group)
+          if let x = MeetingGroupMembers.find(Membership(group, currentUser.memberId)) {
+            x.rejoin()
+          } else {
+            let n = MeetingGroupMember.create(group: group, member: currentUser.memberId)
+            emit NewMeetingGroupMemberJoined { group: group, member: currentUser.memberId, role: Member }
+          }
+        }
+      }
+
+      // Administration's acceptance: accept the proposal, found the group, make
+      // the proposer its organizer.
+      workflow AcceptProposal {
+        proposal: MeetingGroupProposal id
+        create(e: Administration.MeetingGroupProposalAccepted) by e.proposal {
+          let p = MeetingGroupProposals.get(e.proposal)
+          p.accept()
+          let g = MeetingGroup.create(proposal: p.id, name: p.name, description: p.description, location: p.location, creator: p.proposalMember)
+          let gm = MeetingGroupMember.create(group: g.id, member: p.proposalMember)
+          gm.promoteToOrganizer()
+          emit MeetingGroupCreated { group: g.id, creator: p.proposalMember }
+          emit NewMeetingGroupMemberJoined { group: g.id, member: p.proposalMember, role: Organizer }
+        }
+      }
+
+      // CreateMeeting: MeetingGroup.CreateMeeting's rules, then Meeting.CreateNew,
+      // then the commenting configuration (upstream: the MeetingCreated handler).
+      workflow createMeeting {
+        create(meetingGroup: MeetingGroup id, title: string, term: MeetingTerm, description: string,
+               location: MeetingLocation, limits: MeetingLimits, rsvpTerm: Term, eventFee: Money?): Meeting id {
+          let g = MeetingGroups.get(meetingGroup)
+          precondition meetingCanBeOrganizedOnlyByPayedGroup: g.isPaid()
+          // MeetingHostMustBeAMeetingGroupMemberRule, creator case.
+          let me = MeetingGroupMembers.find(ActiveMembership(meetingGroup, currentUser.memberId))
+          precondition meetingHostMustBeAMeetingGroupMember: me != null
+          let m = Meeting.create(meetingGroup: meetingGroup, title: title, term: term, description: description,
+                                 location: location, limits: limits, rsvpTerm: rsvpTerm, eventFee: eventFee, creator: currentUser.memberId)
+          m.seatFirstHost(currentUser.memberId)
+          let c = MeetingCommentingConfiguration.create(meeting: m.id)
+          emit MeetingCreated { meeting: m.id }
+          return m.id
+        }
+      }
+
+      // Payments -> Meetings: upsert the member's subscription copy.
+      workflow SubscriptionExpiryChanged {
+        on(e: Payments.SubscriptionExpirationDateChanged) {
+          if let s = MemberSubscriptions.find(SubscriptionOf(e.member)) {
+            s.changeExpirationDate(e.expirationDate)
+          } else {
+            let n = MemberSubscription.create(member: e.member, expirationDate: e.expirationDate)
+          }
+        }
+      }
+
+      // MeetingGroupExpirationDatePolicy: every group the member organizes takes
+      // the new payment date.
+      workflow PropagateSubscriptionToGroups {
+        on(e: MemberSubscriptionExpirationDateChanged) {
+          let roles = MeetingGroupMembers.all(OrganizerRoles(e.member), page: { offset: 0, limit: 1000 })
+          for r in roles {
+            let g = MeetingGroups.get(r.group)
+            g.setExpirationDate(e.expirationDate)
+          }
+        }
+      }
+
+      // Payments -> Meetings: MeetingFeePaid marks the attendee's fee as paid.
+      workflow MeetingFeePaidHere {
+        on(e: Payments.MeetingFeePaid) {
+          let m = Meetings.get(e.meeting)
+          m.markAttendeeFeeAsPayed(e.member)
+        }
+      }
+    }
+  }
+
+  subdomain Administration {
+    permissions { proposalsVerify }
+    context Administration {
+      enum AdminProposalStatus { ToVerify, Verified, Rejected }
+      enum DecisionCode { NoDecision, Accept, Reject }
+
+      published event MeetingGroupProposalAccepted { proposal: Meetings.MeetingGroupProposal id }
+      event MeetingGroupProposalRejected { proposal: Meetings.MeetingGroupProposal id }
+      event MeetingGroupProposalVerificationRequested { proposal: Meetings.MeetingGroupProposal id }
+
+      policy Verifier(): bool = currentUser.permissions.contains(permissions.proposalsVerify)
+
+      // MeetingGroupProposalDecision is a value object upstream.  A managed
+      // VO field with a VO-literal default renders `decision: null` (tsc error),
+      // so the decision is flattened.
+
+      aggregate AdminMeetingGroupProposal {
+        proposal: Meetings.MeetingGroupProposal id immutable
+        name: string immutable
+        description: string immutable
+        city: string immutable
+        countryCode: string immutable
+        proposalMember: Meetings.Member id immutable
+        proposalDate: datetime immutable
+        decisionCode: DecisionCode managed = NoDecision
+        decisionDate: datetime? managed
+        decisionUser: string? managed
+        rejectReason: string? managed
+        derived status: AdminProposalStatus =
+          match { decisionCode == Accept => Verified, decisionCode == Reject => Rejected, else => ToVerify }
+        derived display: string = name
+        unique (proposal)
+
+        create(proposal: Meetings.MeetingGroupProposal id, name: string, description: string, city: string,
+               countryCode: string, proposalMember: Meetings.Member id, proposalDate: datetime) {
+          requires currentUser.isSystem
+          emit MeetingGroupProposalVerificationRequested { proposal: proposal }
+        }
+
+        // MeetingGroupProposalCanBeVerifiedOnceRule as the state gate (409).
+        operation accept() requires Verifier() when decisionCode == NoDecision {
+          decisionCode := Accept
+          decisionDate := now()
+          decisionUser := currentUser.id
+          emit MeetingGroupProposalAccepted { proposal: proposal }
+        }
+
+        operation reject(reason: string) requires Verifier() when decisionCode == NoDecision {
+          precondition meetingGroupProposalRejectionMustHaveAReason: reason.trim().length > 0
+          decisionCode := Reject
+          decisionDate := now()
+          decisionUser := currentUser.id
+          rejectReason := reason
+          emit MeetingGroupProposalRejected { proposal: proposal }
+        }
+      }
+      repository AdminProposals for AdminMeetingGroupProposal { }
+
+      workflow RequestVerification {
+        proposal: Meetings.MeetingGroupProposal id
+        create(e: Meetings.MeetingGroupProposed) by e.proposal {
+          let p = AdminMeetingGroupProposal.create(proposal: e.proposal, name: e.name, description: e.description,
+            city: e.city, countryCode: e.countryCode, proposalMember: e.proposalMember, proposalDate: e.proposalDate)
+        }
+      }
+    }
+  }
+
+  subdomain Payments {
+    permissions { priceListManage }
+    context Payments {
+      enum SubscriptionPeriod { Month, HalfYear }
+      enum SubscriptionStatus { Active, Expired }
+      enum PriceListItemCategory { New, Renewal }
+      enum PaymentStatus { WaitingForPayment, Paid, Expired }
+
+      event SubscriptionPaymentCreated { payment: SubscriptionPayment id, payer: Payer id, period: SubscriptionPeriod, countryCode: string, value: Money }
+      event SubscriptionPaymentPaid { payment: SubscriptionPayment id }
+      event SubscriptionPaymentExpired { payment: SubscriptionPayment id }
+      event SubscriptionRenewalPaymentCreated { payment: SubscriptionRenewalPayment id, payer: Payer id, subscription: Subscription id, period: SubscriptionPeriod, countryCode: string, value: Money }
+      event SubscriptionRenewalPaymentPaid { payment: SubscriptionRenewalPayment id }
+      event SubscriptionCreated { subscription: Subscription id, payer: Payer id, period: SubscriptionPeriod, countryCode: string, expirationDate: datetime }
+      event SubscriptionRenewed { subscription: Subscription id, payer: Payer id, period: SubscriptionPeriod, expirationDate: datetime }
+      event SubscriptionExpired { subscription: Subscription id }
+      event MeetingFeeCreated { fee: MeetingFee id, payer: Payer id, meeting: Meetings.Meeting id, value: Money }
+      event MeetingFeePaidHere { fee: MeetingFee id }
+      published event SubscriptionExpirationDateChanged { member: Meetings.Member id, expirationDate: datetime }
+      published event MeetingFeePaid { meeting: Meetings.Meeting id, member: Meetings.Member id }
+
+      policy PriceListManager(): bool = currentUser.permissions.contains(permissions.priceListManage)
+
+      // Upstream: created from UserAccess' NewUserRegistered and sharing the
+      // user's Guid with Meetings' Member.  Loom ids are generated per aggregate,
+      // so the link to the member is an explicit field.
+      aggregate Payer {
+        member: Meetings.Member id immutable
+        derived display: string = `payer of {member}`
+        unique (member)
+        create(member: Meetings.Member id) { requires currentUser.isSystem }
+      }
+
+      // Price list items: state-stored here (upstream event-sourced); a workflow
+      // must look them up by criterion, which an eventLog aggregate does not offer.
+      aggregate PriceListItem {
+        countryCode: string
+        period: SubscriptionPeriod
+        category: PriceListItemCategory
+        price: Money
+        isActive: bool managed = true
+        derived display: string = countryCode
+        // ValueOfMoneyMustNotBeNegativeRule
+        invariant valueOfMoneyMustNotBeNegative: price.amount >= money("0")
+        create(countryCode: string, period: SubscriptionPeriod, category: PriceListItemCategory, price: Money) {
+          requires PriceListManager()
+        }
+        operation changeAttributes(countryCode: string, period: SubscriptionPeriod, category: PriceListItemCategory, price: Money) {
+          requires PriceListManager()
+          this.countryCode := countryCode
+          this.period := period
+          this.category := category
+          this.price := price
+        }
+        operation activate() requires PriceListManager() { isActive := true }
+        operation deactivate() requires PriceListManager() { isActive := false }
+      }
+      criterion ActivePrice(c: string, p: SubscriptionPeriod, k: PriceListItemCategory) of PriceListItem =
+        this.countryCode == c && this.period == p && this.category == k && this.isActive
+
+      // Upstream event-sources SubscriptionPayment, SubscriptionRenewalPayment,
+      // Subscription and MeetingFee.  Here they are state-stored: on node a
+      // `persistedAs: eventLog` create cannot carry a `requires`
+      // (loom.target-unsupported) and `api from` serves every declared create,
+      // so an event-sourced Subscription could be POSTed by anyone, skipping
+      // payment and the price-list rules.  The first draft (model.v1-translation.ddd)
+      // kept Subscription event-sourced with appliers.
+      policy PaysFor(p: Payer id): bool = exists Payer as x where x.id == p && x.member == currentUser.memberId
+
+      aggregate SubscriptionPayment {
+        payer: Payer id immutable
+        period: SubscriptionPeriod immutable
+        countryCode: string immutable
+        value: Money immutable
+        status: PaymentStatus managed = WaitingForPayment
+        create(payer: Payer id, period: SubscriptionPeriod, countryCode: string, value: Money) {
+          requires currentUser.isSystem
+          emit SubscriptionPaymentCreated { payment: id, payer: payer, period: period, countryCode: countryCode, value: value }
+        }
+        // Upstream: any member holding RegisterPayment (every member) marks any payment paid.
+        operation markAsPaid() when status == WaitingForPayment {
+          requires PaysFor(this.payer)
+          status := Paid
+          emit SubscriptionPaymentPaid { payment: id }
+        }
+        operation expire() requires currentUser.isSystem when status == WaitingForPayment {
+          status := Expired
+          emit SubscriptionPaymentExpired { payment: id }
+        }
+      }
+
+      aggregate SubscriptionRenewalPayment {
+        payer: Payer id immutable
+        subscription: Subscription id immutable
+        period: SubscriptionPeriod immutable
+        countryCode: string immutable
+        value: Money immutable
+        status: PaymentStatus managed = WaitingForPayment
+        create(payer: Payer id, subscription: Subscription id, period: SubscriptionPeriod, countryCode: string, value: Money) {
+          requires currentUser.isSystem
+          emit SubscriptionRenewalPaymentCreated { payment: id, payer: payer, subscription: subscription, period: period, countryCode: countryCode, value: value }
+        }
+        operation markAsPaid() when status == WaitingForPayment {
+          requires PaysFor(this.payer)
+          status := Paid
+          emit SubscriptionRenewalPaymentPaid { payment: id }
+        }
+      }
+
+      aggregate Subscription {
+        payer: Payer id immutable
+        period: SubscriptionPeriod managed = Month
+        countryCode: string immutable
+        status: SubscriptionStatus managed = Active
+        expirationDate: datetime managed
+        derived display: string = countryCode
+        // SubscriptionDateExpirationCalculator: a month is 30 days here
+        // (calendar `addMonths` is not in today's language).
+        function daysOf(p: SubscriptionPeriod): int = p == Month ? 30 : 180
+        stamp onCreate { expirationDate := now() + days(30) }
+        create(payer: Payer id, countryCode: string) {
+          requires currentUser.isSystem
+        }
+        // The creation's period is applied right after create (a create body
+        // cannot assign, and a stamp cannot read a create param).
+        operation start(p: SubscriptionPeriod) requires currentUser.isSystem {
+          period := p
+          expirationDate := now() + days(daysOf(p))
+          emit SubscriptionCreated { subscription: id, payer: payer, period: p, countryCode: countryCode, expirationDate: expirationDate }
+        }
+        operation renew(p: SubscriptionPeriod) requires currentUser.isSystem {
+          period := p
+          status := Active
+          expirationDate := (expirationDate > now() ? expirationDate : now()) + days(daysOf(p))
+          emit SubscriptionRenewed { subscription: id, payer: payer, period: p, expirationDate: expirationDate }
+        }
+        // Upstream Expire() is a silent no-op before the date; here a 409.
+        operation expire() requires currentUser.isSystem when status == Active && expirationDate < now() {
+          status := Expired
+          emit SubscriptionExpired { subscription: id }
+        }
+      }
+
+      aggregate MeetingFee {
+        payer: Payer id immutable
+        meeting: Meetings.Meeting id immutable
+        value: Money immutable
+        status: PaymentStatus managed = WaitingForPayment
+        create(payer: Payer id, meeting: Meetings.Meeting id, value: Money) {
+          requires currentUser.isSystem
+          emit MeetingFeeCreated { fee: id, payer: payer, meeting: meeting, value: value }
+        }
+        // Upstream pays through a separate MeetingFeePayment aggregate (not modelled).
+        operation markAsPaid() when status == WaitingForPayment {
+          requires PaysFor(this.payer)
+          status := Paid
+          emit MeetingFeePaidHere { fee: id }
+        }
+      }
+
+      repository Payers for Payer { }
+      repository PriceListItems for PriceListItem { }
+      repository SubscriptionPayments for SubscriptionPayment { }
+      repository SubscriptionRenewalPayments for SubscriptionRenewalPayment { }
+      repository Subscriptions for Subscription { }
+      repository MeetingFees for MeetingFee { }
+      criterion PayerOf(m: Meetings.Member id) of Payer = this.member == m
+
+      workflow RegisterPayer {
+        on(e: Meetings.MemberCreated) {
+          let p = Payer.create(member: e.member)
+        }
+      }
+
+      // BuySubscription: PriceList.GetPrice (PriceForSubscriptionMustBeDefinedRule)
+      // then PriceOfferMustMatchPriceInPriceListRule.
+      workflow buySubscription {
+        create(period: SubscriptionPeriod, countryCode: string, priceOffer: Money): SubscriptionPayment id {
+          let payer = Payers.find(PayerOf(currentUser.memberId))
+          precondition payerMustExist: payer != null
+          // Exactly one active item must match (upstream counts the matches).
+          let items = PriceListItems.all(ActivePrice(countryCode, period, New), page: { offset: 0, limit: 2 })
+          precondition priceForSubscriptionMustBeDefined: items.count == 1
+          precondition priceOfferMustMatchPriceInPriceList: items.first.price == priceOffer
+          let sp = SubscriptionPayment.create(payer: payer.id, period: period, countryCode: countryCode, value: priceOffer)
+          return sp.id
+        }
+      }
+
+      workflow buySubscriptionRenewal {
+        create(subscription: Subscription id, period: SubscriptionPeriod, countryCode: string, priceOffer: Money): SubscriptionRenewalPayment id {
+          let payer = Payers.find(PayerOf(currentUser.memberId))
+          precondition payerMustExist: payer != null
+          // Exactly one active item must match (upstream counts the matches).
+          let items = PriceListItems.all(ActivePrice(countryCode, period, Renewal), page: { offset: 0, limit: 2 })
+          precondition renewalPriceMustBeDefined: items.count == 1
+          precondition renewalPriceOfferMustMatchPriceInPriceList: items.first.price == priceOffer
+          let rp = SubscriptionRenewalPayment.create(payer: payer.id, subscription: subscription, period: period, countryCode: countryCode, value: priceOffer)
+          return rp.id
+        }
+      }
+
+      // SubscriptionPaymentPaid -> CreateSubscription.
+      workflow StartSubscription {
+        on(e: SubscriptionPaymentPaid) {
+          let sp = SubscriptionPayments.get(e.payment)
+          let s = Subscription.create(payer: sp.payer, countryCode: sp.countryCode)
+          s.start(sp.period)
+        }
+      }
+
+      workflow RenewSubscription {
+        on(e: SubscriptionRenewalPaymentPaid) {
+          let rp = SubscriptionRenewalPayments.get(e.payment)
+          let s = Subscriptions.get(rp.subscription)
+          s.renew(rp.period)
+        }
+      }
+
+      // Meetings -> Payments: an attendee with a fee owes a MeetingFee.
+      workflow ChargeMeetingFee {
+        on(e: Meetings.MeetingAttendeeAdded) {
+          if e.fee != null {
+            if let p = Payers.find(PayerOf(e.attendee)) {
+              let mf = MeetingFee.create(payer: p.id, meeting: e.meeting, value: e.fee)
+            }
+          }
+        }
+      }
+
+      workflow PublishMeetingFeePaid {
+        on(e: MeetingFeePaidHere) {
+          let mf = MeetingFees.get(e.fee)
+          let p = Payers.get(mf.payer)
+          emit MeetingFeePaid { meeting: mf.meeting, member: p.member }
+        }
+      }
+
+      // The SubscriptionCreated/Renewed notification handlers publish the
+      // expiry as an integration event.
+      workflow PublishSubscriptionExpiry {
+        on(e: SubscriptionCreated) {
+          let p = Payers.get(e.payer)
+          emit SubscriptionExpirationDateChanged { member: p.member, expirationDate: e.expirationDate }
+        }
+        on(e: SubscriptionRenewed) {
+          let p = Payers.get(e.payer)
+          emit SubscriptionExpirationDateChanged { member: p.member, expirationDate: e.expirationDate }
+        }
+      }
+    }
+  }
+
+  api MeetingsApi from Meetings
+  api AdministrationApi from Administration
+  api PaymentsApi from Payments
+
+  storage primary { type: postgres }
+  resource meetingsState { for: Meetings, kind: state, use: primary }
+  resource adminState { for: Administration, kind: state, use: primary }
+  resource paymentsState { for: Payments, kind: state, use: primary }
+
+  deployable api {
+    platform: node
+    contexts: [Meetings, Administration, Payments]
+    dataSources: [meetingsState, adminState, paymentsState]
+    serves: [MeetingsApi, AdministrationApi, PaymentsApi]
+    port: 3000
+    auth: required
+  }
+
+  ui WebApp with scaffold(subdomains: [Meetings, Administration, Payments]) { }
+
+  deployable web {
+    platform: web
+    targets: api
+    ui: WebApp
+    design: shadcn
+    port: 3001
+  }
+}
