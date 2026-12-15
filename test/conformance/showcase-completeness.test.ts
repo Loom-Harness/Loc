@@ -81,10 +81,6 @@ const ALLOWLIST = new Set<string>([
   // `frame-ui` behavioral fixture.
   "FrameClause",
   "SubframeClause",
-  // A page's `use` handle names a read through an api operation, which React
-  // with the shadcn pack renders and every other frontend refuses
-  // (`call:apiOperation@page`).  Covered by `test/generator/react/page-api-read.test.ts`.
-  "UseProp",
   // A workflow `send` / `step` (D-WORKFLOW-STEPS) is exercised on every
   // backend by the corpus fixture workflow-send-steps.ddd and its wire golden;
   // the language half by test/ir/workflow-send.test.ts and the firing census.
