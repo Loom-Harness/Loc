@@ -78,7 +78,7 @@ generates and typechecks on node. Copy its shape rather than starting blank.
 - A `create` takes field-named parameters and its body holds only
   `requires` / `precondition` / `emit` / `let` (no assignments, no list
   parameters, no named creates on state aggregates — #5809).
-- A repository read needs `repository Orders for Order { }` declared in the context.
+- Declare `repository Orders for Order { }` for every aggregate: reads need it, and without it the api serves no routes for that aggregate (a warning, not an error).
 - `auth { enforcement: denyByDefault }` needs an `oidc { issuer: …, clientId: …, audience: … }` block.
   Under default-deny every route needs a `requires` or a `policy { read X requires … }` line;
   the errors list each one — answer them, they are the authorization design.
