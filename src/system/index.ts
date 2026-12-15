@@ -32,6 +32,7 @@ import {
   migrationChains,
 } from "../ir/plan/migration-chains.js";
 import type {
+  ApiIR,
   DeployableIR,
   EnrichedBoundedContextIR,
   EnrichedLoomModel,
@@ -415,8 +416,8 @@ function emitSystem(
   for (const d of sys.deployables) {
     const dSys = systemForEmission(sys, d);
     const contexts = descriptorFor(d.platform).isFrontend
-      ? collectContextsFor(d, modulesByName)
-      : mountedSurfaceView(d, dSys, collectContextsFor(d, modulesByName));
+      ? collectContextsFor(d, modulesByName, sys.apis)
+      : mountedSurfaceView(d, dSys, collectContextsFor(d, modulesByName, sys.apis));
     const ownedMigrations = migrationsForDeployable(d, migrations, sys);
     options.collectDeployableMigrations?.set(d.name, ownedMigrations);
     emitDeployable(dSys, d, contexts, out, {
@@ -469,7 +470,7 @@ function emitSystem(
         platformFor(d.platform).debugLaunch?.({
           deployable: d,
           slug: serviceSlug(d.name),
-          contexts: collectContextsFor(d, modulesByName),
+          contexts: collectContextsFor(d, modulesByName, sys.apis),
         }),
       )
       .filter((c): c is Record<string, unknown> => c !== undefined);
@@ -650,6 +651,7 @@ const E2E_TSCONFIG_JSON =
 function collectContextsFor(
   d: DeployableIR,
   modulesByName: Map<string, EnrichedSubdomainIR>,
+  apis: readonly ApiIR[],
 ): EnrichedBoundedContextIR[] {
   const want = new Set(d.contextNames);
   const out: EnrichedBoundedContextIR[] = [];
@@ -686,7 +688,7 @@ function collectContextsFor(
   for (const mod of modulesByName.values()) {
     for (const c of mod.contexts) {
       if (!want.has(c.name)) continue;
-      const view = contextForEmission(c, d);
+      const view = contextForEmission(c, d, apis);
       const kept = view.aggregates.filter((a) => !dropped(a));
       out.push(kept.length === view.aggregates.length ? view : { ...view, aggregates: kept });
     }

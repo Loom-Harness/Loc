@@ -12,7 +12,7 @@
 //     (`2026-02-29` and `2026-04-31` are OutOfRange).
 system TextParsing {
   subdomain Intake {
-    context Readings {
+    context Readings with scaffoldHandlers {
       aggregate Reading with crudish {
         text: string
         asInt: int?
@@ -53,7 +53,7 @@ system TextParsing {
     }
   }
 
-  api ReadingsApi from Intake { }
+  api ReadingsApi with scaffoldApi(of: Intake) { }
 
   storage primary { type: postgres }
   resource readingsState { for: Readings, kind: state, use: primary }

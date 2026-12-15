@@ -1,7 +1,7 @@
 
 system Demo {
-  subdomain S { context C { aggregate Order with crudish { customerId: string } repository Orders for Order { } } }
-  api A from S
+  subdomain S { context C with scaffoldHandlers { aggregate Order with crudish { customerId: string } repository Orders for Order { } } }
+  api A with scaffoldApi(of: S)
   ui Web {
     api C: A
     store Cart { state { count: int = 0 } action bump() { count += 1 } }

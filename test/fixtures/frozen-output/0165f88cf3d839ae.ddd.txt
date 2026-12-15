@@ -1,7 +1,7 @@
 // Single (non-collection) containment — hidden _parent one-to-one.
 system SC {
   subdomain D {
-    context Shop {
+    context Shop with scaffoldHandlers {
       aggregate Order with crudish {
         code: string
         contains shipment: Shipment
@@ -25,7 +25,7 @@ system SC {
       repository Orders for Order { }
     }
   }
-  api A from D
+  api A with scaffoldApi(of: D)
   storage primary { type: postgres }
   resource st { for: Shop, kind: state, use: primary }
   deployable d {

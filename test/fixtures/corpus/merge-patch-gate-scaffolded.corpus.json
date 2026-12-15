@@ -3,6 +3,9 @@
   "doc": "auth",
   "backends": [
     "node",
+    "dotnet",
+    "java",
+    "python",
     "vanilla"
   ],
   "note": "the twin of `auth-simple`'s `Budget` / `Vault` cells spelled with `scaffoldHandlers` + `scaffoldApi(of:)`",
@@ -42,46 +45,5 @@
     "operation POST /api/budgets/{id}/update": "rowDataGate",
     "find GET /api/vaults": "maskIsNotAStatus",
     "getById GET /api/vaults/{id}": "maskIsNotAStatus"
-  },
-  "behavioural": {
-    "xfail": {
-      "dotnet": {
-        "//": "A frozen backend's scaffolded update handler runs the `mask unless` write gate whatever the body carries, so the patch that leaves `secret` out answers 403.",
-        "issue": "#6976",
-        "expect": "fail",
-        "tests": {
-          "a scaffolded merge-patch update runs a mask write gate only for a key the body carries": "403"
-        },
-        "reason": "frozen target: a scaffolded merge-patch handler conditions its mask write gate on the key's presence on node only"
-      },
-      "dapper": {
-        "//": "A frozen backend's scaffolded update handler runs the `mask unless` write gate whatever the body carries, so the patch that leaves `secret` out answers 403.",
-        "issue": "#6976",
-        "expect": "fail",
-        "tests": {
-          "a scaffolded merge-patch update runs a mask write gate only for a key the body carries": "403"
-        },
-        "reason": "frozen target: a scaffolded merge-patch handler conditions its mask write gate on the key's presence on node only"
-      },
-      "java": {
-        "//": "A frozen backend's scaffolded update handler runs the `mask unless` write gate whatever the body carries (403), and judges the parameter gate on the request field rather than the merged value, so a patch that omits `amount` answers 500.",
-        "issue": "#6976",
-        "expect": "fail",
-        "tests": {
-          "a scaffolded merge-patch update's parameter gate reads the merged value": "500",
-          "a scaffolded merge-patch update runs a mask write gate only for a key the body carries": "403"
-        },
-        "reason": "frozen target: a scaffolded merge-patch handler judges its gates as the derived route does on node only"
-      },
-      "python": {
-        "//": "A frozen backend's scaffolded update handler runs the `mask unless` write gate whatever the body carries, so the patch that leaves `secret` out answers 403.",
-        "issue": "#6976",
-        "expect": "fail",
-        "tests": {
-          "a scaffolded merge-patch update runs a mask write gate only for a key the body carries": "403"
-        },
-        "reason": "frozen target: a scaffolded merge-patch handler conditions its mask write gate on the key's presence on node only"
-      }
-    }
   }
 }

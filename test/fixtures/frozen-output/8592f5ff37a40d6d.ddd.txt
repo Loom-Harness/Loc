@@ -23,7 +23,7 @@
 // not move.
 system AcronymNames {
   subdomain Catalog {
-    context Catalog {
+    context Catalog with scaffoldHandlers {
       aggregate URLAlias with crudish { path: string }
       repository URLAliases for URLAlias { }
 
@@ -72,7 +72,7 @@ system AcronymNames {
       }
     }
   }
-  api CatalogApi from Catalog
+  api CatalogApi with scaffoldApi(of: Catalog)
   storage pg { type: postgres }
   resource catalogState { for: Catalog, kind: state, use: pg }
   deployable d {

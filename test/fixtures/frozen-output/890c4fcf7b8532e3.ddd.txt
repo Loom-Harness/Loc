@@ -1,7 +1,7 @@
 
 system KwSys {
   subdomain Words {
-    context Hostile {
+    context Hostile with scaffoldHandlers {
       aggregate Kw with crudish {
         after: int
         end: int
@@ -57,7 +57,7 @@ system KwSys {
         }
       }
     }
-    context Caller {
+    context Caller with scaffoldHandlers {
       aggregate Note with crudish {
         text: string
       }
@@ -70,7 +70,7 @@ system KwSys {
       }
     }
   }
-  api HostileApi from Words {
+  api HostileApi with scaffoldApi(of: Words) {
     route POST "/shift" -> Hostile.DoShift
     route GET "/span/{end}/{after}" -> Hostile.Span
   }

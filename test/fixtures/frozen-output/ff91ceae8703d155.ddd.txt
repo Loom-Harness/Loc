@@ -30,7 +30,7 @@
 // JSON encoding that no cross-backend ruling has been asked for.
 system Crew {
   subdomain Field {
-    context Dispatch {
+    context Dispatch with scaffoldHandlers {
       enum Skill { Electrical, Plumbing, HVAC }
       enum Grade { Junior, Senior }
       aggregate Tech with crudish {
@@ -55,7 +55,7 @@ system Crew {
       repository Techs for Tech { }
     }
   }
-  api DispatchApi from Field
+  api DispatchApi with scaffoldApi(of: Field)
   storage primary { type: postgres }
   resource dispatchState { for: Dispatch, kind: state, use: primary }
   deployable d {

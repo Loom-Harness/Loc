@@ -57,7 +57,7 @@ system PolicyDocument {
   tenancy by user.tenantId of Org
 
   subdomain Core {
-    context Main {
+    context Main with scaffoldHandlers {
       // The tenant floor on a document-shaped aggregate.
       aggregate Thing shape: document, with crudish, tenantOwned {
         label: string
@@ -88,7 +88,7 @@ system PolicyDocument {
     }
     // The registry lives in its own context so its state resource is separate
     // from the document-shaped subject's.
-    context Registry {
+    context Registry with scaffoldHandlers {
       aggregate Org with crudish {
         name: string
         implements tenantRegistry
@@ -99,7 +99,7 @@ system PolicyDocument {
     }
   }
 
-  api MainApi from Core {
+  api MainApi with scaffoldApi(of: Core) {
     route GET "/things/by_label/{l}" -> Main.ListThingsByLabel
   }
   storage primary { type: postgres }

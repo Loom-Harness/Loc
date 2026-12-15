@@ -26,7 +26,7 @@
 // The deployable platform is substituted per leg (node/python/java/dotnet/elixir).
 system PrefixFilter {
   subdomain Core {
-    context Docs {
+    context Docs with scaffoldHandlers {
       // Reusable criterion in the queryable subset → installed as a capability
       // `filter` below, which routes through the static/Specification path.
       criterion UnderRoot of Doc = this.path.startsWith("root")
@@ -50,7 +50,7 @@ system PrefixFilter {
       }
     }
   }
-  api DocsApi from Core {
+  api DocsApi with scaffoldApi(of: Core) {
     route GET "/docs/under/{prefix}" -> Docs.ListDocsUnder
   }
   storage primary { type: postgres }

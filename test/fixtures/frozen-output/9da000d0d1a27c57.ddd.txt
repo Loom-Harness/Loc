@@ -1,9 +1,9 @@
 
 system Docs {
-  subdomain S { context Files {
+  subdomain S { context Files with scaffoldHandlers {
     aggregate Doc { name: string  blob: File }
     repository Docs for Doc { } } }
-  api DocsApi from S
+  api DocsApi with scaffoldApi(of: S)
   storage pg   { type: postgres }
   storage disk { type: localDisk }
   resource filesState { for: Files, kind: state,       use: pg }

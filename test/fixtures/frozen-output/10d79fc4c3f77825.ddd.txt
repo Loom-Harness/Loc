@@ -11,7 +11,7 @@
 // a fan-out backend joins `backends` when it flips its row.
 system ErrorCodes {
   subdomain Shop {
-    context Shop {
+    context Shop with scaffoldHandlers {
       aggregate Category with crudish {
         name: string
       }
@@ -41,7 +41,7 @@ system ErrorCodes {
       repository Products for Product { }
     }
   }
-  api ShopApi from Shop
+  api ShopApi with scaffoldApi(of: Shop)
   storage pg { type: postgres }
   resource shopState { for: Shop, kind: state, use: pg }
   deployable d {

@@ -1,7 +1,7 @@
 
   system Shop {
     subdomain Sales {
-      context Sales {
+      context Sales with scaffoldHandlers {
         aggregate Order with crudish {
           sku: string
           qty: int
@@ -11,7 +11,7 @@
         repository Orders for Order { }
       }
     }
-    api SalesApi from Sales
+    api SalesApi with scaffoldApi(of: Sales)
     ui Web with scaffold(subdomains: [Sales]) {
       framework: angular
       api Sales: SalesApi

@@ -31,7 +31,7 @@
 // back on every backend, so this case runs on all of them.
 system TransactionalWorkflowPostCommitDispatch {
   subdomain Bank {
-    context Ledger {
+    context Ledger with scaffoldHandlers {
       event Debited { acct: Acct id, peer: Acct id, amount: int }
 
       aggregate Acct with crudish {
@@ -90,7 +90,7 @@ system TransactionalWorkflowPostCommitDispatch {
     }
   }
 
-  api LedgerApi from Bank
+  api LedgerApi with scaffoldApi(of: Bank)
   storage pg { type: postgres }
   resource ledgerState { for: Ledger, kind: state, use: pg }
 

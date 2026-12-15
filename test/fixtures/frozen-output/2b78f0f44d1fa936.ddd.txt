@@ -3,7 +3,7 @@ system S {
   user { id: guid  tenantId: string }
   tenancy by user.tenantId of Organization
   subdomain D {
-    context C {
+    context C with scaffoldHandlers {
       enum OrderStatus { Draft Confirmed }
       aggregate Order with tenantOwned, softDeletable, crudish {
         code: string
@@ -40,9 +40,9 @@ system S {
         select total = count()
       }
     }
-    context A { aggregate Organization with crudish { name: string }  policy { write Organization requires currentUser.isSystem } }
+    context A with scaffoldHandlers { aggregate Organization with crudish { name: string }  policy { write Organization requires currentUser.isSystem } }
   }
-  api Api from D
+  api Api with scaffoldApi(of: D)
   storage pg { type: postgres }
   resource cState { for: C, kind: state, use: pg }
   resource aState { for: A, kind: state, use: pg }

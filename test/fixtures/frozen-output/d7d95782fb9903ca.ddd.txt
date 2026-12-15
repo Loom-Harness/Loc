@@ -13,7 +13,7 @@
 // as its domain value fails on them, before the decimal and datetime writes.
 system LeasingSystem {
   subdomain Leasing {
-    context Leasing {
+    context Leasing with scaffoldHandlers {
       aggregate Lease with crudish {
         rent: money
         market: money provenanced
@@ -32,7 +32,7 @@ system LeasingSystem {
       repository Leases for Lease { }
     }
   }
-  api LeasingApi from Leasing
+  api LeasingApi with scaffoldApi(of: Leasing)
   storage primary { type: postgres }
   resource leasingState { for: Leasing, kind: state, use: primary }
   deployable d {

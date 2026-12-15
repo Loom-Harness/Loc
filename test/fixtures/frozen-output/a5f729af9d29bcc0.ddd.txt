@@ -1,7 +1,7 @@
 
 system Shop {
   subdomain Catalog {
-    context Catalog {
+    context Catalog with scaffoldHandlers {
       aggregate Product {
         qty: int
         weight: decimal
@@ -39,7 +39,7 @@ system Shop {
       }
     }
   }
-  api CatalogApi from Catalog
+  api CatalogApi with scaffoldApi(of: Catalog)
   storage pg { type: postgres }
   resource catalogState { for: Catalog, kind: state, use: pg }
   deployable api { platform: python, contexts: [Catalog], dataSources: [catalogState], serves: CatalogApi, port: 4000 }

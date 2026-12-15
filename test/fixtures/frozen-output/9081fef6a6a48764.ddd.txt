@@ -35,7 +35,7 @@
 // the hex mirror); `corpus-elixir-build.yml` covers it.
 system CollectionOpShapes {
   subdomain Sales {
-    context Sales {
+    context Sales with scaffoldHandlers {
       aggregate Order with crudish {
         customer: string
         discount: money
@@ -92,7 +92,7 @@ system CollectionOpShapes {
     }
   }
 
-  api SalesApi from Sales
+  api SalesApi with scaffoldApi(of: Sales)
   storage primary { type: postgres }
   resource salesState { for: Sales, kind: state, use: primary }
   deployable d {

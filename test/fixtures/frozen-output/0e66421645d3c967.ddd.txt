@@ -24,7 +24,7 @@
 //   - a workflow save, which routes through the same context function.
 system ContainedPartRemoval {
   subdomain Shop {
-    context Carts {
+    context Carts with scaffoldHandlers {
       valueobject Charge { label: string  amount: int }
 
       aggregate Tag with crudish { name: string }
@@ -91,7 +91,7 @@ system ContainedPartRemoval {
     }
   }
 
-  api CartsApi from Shop
+  api CartsApi with scaffoldApi(of: Shop)
   storage pg { type: postgres }
   resource cartsState { for: Carts, kind: state, use: pg }
 

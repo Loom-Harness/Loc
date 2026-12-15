@@ -53,7 +53,7 @@ system ProjectionAggFilters {
   tenancy by user.tenantId of Organization
 
   subdomain Sales {
-    context Orders {
+    context Orders with scaffoldHandlers {
       enum OrderStatus { Draft Confirmed Cancelled }
 
       // `softDelete` (the MACRO) joins the capability deliberately.  A
@@ -118,7 +118,7 @@ system ProjectionAggFilters {
         select total = count()
       }
     }
-    context Accounts {
+    context Accounts with scaffoldHandlers {
       aggregate Organization with crudish {
         name: string
       }
@@ -127,7 +127,7 @@ system ProjectionAggFilters {
     }
   }
 
-  api OrdersApi from Sales
+  api OrdersApi with scaffoldApi(of: Sales)
 
   storage pg { type: postgres }
   resource ordersState { for: Orders, kind: state, use: pg }

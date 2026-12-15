@@ -1,7 +1,7 @@
 
 system S {
   subdomain Core {
-    context Shop {
+    context Shop with scaffoldHandlers {
       error NotFound { resource: string }
       payload Hit { code: string }
       domainService Lookup {
@@ -43,7 +43,7 @@ system S {
       }
     }
   }
-  api A from Core
+  api A with scaffoldApi(of: Core)
   storage pg { type: postgres }
   resource shopState { for: Shop, kind: state, use: pg }
   deployable jsvc { platform: java  contexts: [Shop]  serves: A  dataSources: [shopState]  port: 8081 }

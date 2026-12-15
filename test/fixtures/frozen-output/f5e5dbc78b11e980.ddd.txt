@@ -1,6 +1,6 @@
 
 system Shop {
-  subdomain Sales { context Ordering {
+  subdomain Sales { context Ordering with scaffoldHandlers {
     aggregate Order { code: string  qty: int }
     repository Orders for Order { }
     aggregate Customer { name: string }
@@ -20,7 +20,7 @@ system Shop {
       expect(found.qty).toBe(2)
     }
   } }
-  api ShopApi from Sales
+  api ShopApi with scaffoldApi(of: Sales)
   storage db { type: postgres }
   resource st { for: Ordering, kind: state, use: db }
   deployable api { platform: python contexts: [Ordering] serves: ShopApi dataSources: [st] port: 8080 }

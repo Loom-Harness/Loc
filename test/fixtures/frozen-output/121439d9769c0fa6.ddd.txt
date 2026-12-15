@@ -27,7 +27,7 @@ system HeexShowcase {
   }
 
   subdomain Shop {
-    context Shop {
+    context Shop with scaffoldHandlers {
 
       enum Stage { Draft, Placed, Shipped }
 
@@ -89,7 +89,7 @@ system HeexShowcase {
     }
   }
 
-  api ShopApi from Shop {
+  api ShopApi with scaffoldApi(of: Shop) {
     httpStatus OrderMissing -> 404
   }
 

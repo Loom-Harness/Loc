@@ -6,7 +6,7 @@
 // (no let-binding) keep the emitted body lint-clean.
 system ResourcesSys {
   subdomain Sales {
-    context Sales {
+    context Sales with scaffoldHandlers {
       aggregate Order {
         ref: string
         status: string
@@ -25,7 +25,7 @@ system ResourcesSys {
     }
   }
 
-  api SalesApi from Sales
+  api SalesApi with scaffoldApi(of: Sales)
 
   storage pg    { type: postgres }
   storage files { type: s3, config: { bucket: "app-files" } }

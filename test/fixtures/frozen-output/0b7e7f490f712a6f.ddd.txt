@@ -25,7 +25,7 @@ system PrincipalCopy {
   subdomain Core {
     permissions { file }
     sensitivity { pii }
-    context Notes {
+    context Notes with scaffoldHandlers {
       aggregate Org with crudish {
         name: string
       }
@@ -60,7 +60,7 @@ system PrincipalCopy {
       }
     }
   }
-  api NotesApi from Core
+  api NotesApi with scaffoldApi(of: Core)
   storage primary { type: postgres }
   resource notesState { for: Notes, kind: state, use: primary }
   deployable d {

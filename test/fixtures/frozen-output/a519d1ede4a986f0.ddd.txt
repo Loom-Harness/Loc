@@ -1,7 +1,7 @@
 
 system Demo {
   subdomain S {
-    context C {
+    context C with scaffoldHandlers {
       aggregate Customer with crudish {
         name: string
         avatar: File?
@@ -18,7 +18,7 @@ system Demo {
       workflow Signup { create(n: string) { let c = Customer.create(name: n) } }
     }
   }
-  api CApi from S
+  api CApi with scaffoldApi(of: S)
   ui Web {
     api C: CApi
     component Inner() {

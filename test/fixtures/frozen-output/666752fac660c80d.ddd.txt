@@ -9,7 +9,7 @@
 // nothing was written before the exit.
 system WorkflowSaveOnceBranches {
   subdomain Bank {
-    context Bank {
+    context Bank with scaffoldHandlers {
       error Shortfall { need: int }
 
       aggregate Acct with crudish {
@@ -82,7 +82,7 @@ system WorkflowSaveOnceBranches {
     }
   }
 
-  api BankApi from Bank {
+  api BankApi with scaffoldApi(of: Bank) {
     httpStatus Shortfall -> 409
   }
   storage pg { type: postgres }

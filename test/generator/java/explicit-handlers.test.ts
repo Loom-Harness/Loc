@@ -51,7 +51,16 @@ system Shop {
       criterion OrdersByStatus(status: string) of Order = this.status == status
     }
   }
-  api SalesApi with scaffoldApi(of: Sales)
+  api SalesApi from Sales {
+    httpStatus CreateOrderCommand -> 201
+    route GET "/orders/{id}" send Ordering.GetOrderByIdQuery
+    route POST "/orders" send Ordering.CreateOrderCommand
+    route POST "/orders/{id}/set_note" send Ordering.SetNoteOrderCommand
+    route POST "/orders/{id}/reprice" send Ordering.RepriceOrderCommand
+    route POST "/orders/{id}/cancel" send Ordering.CancelOrderCommand
+    route DELETE "/orders/{id}" send Ordering.DestroyOrderCommand
+    route GET "/orders" -> Ordering.ListOrders
+  }
   storage pg { type: postgres }
   resource st { for: Ordering, kind: state, use: pg }
   deployable api { platform: java, contexts: [Ordering], dataSources: [st], serves: SalesApi, port: 5001 }

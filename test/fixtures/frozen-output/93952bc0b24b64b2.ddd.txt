@@ -31,7 +31,7 @@ system InheritanceBaseReads {
   }
 
   subdomain Fleet {
-    context Fleet {
+    context Fleet with scaffoldHandlers {
       // ── TPH ────────────────────────────────────────────────────────────
       abstract aggregate Vehicle inheritanceUsing: sharedTable with archivable {
         plate: string
@@ -93,7 +93,7 @@ system InheritanceBaseReads {
     }
   }
 
-  api FleetApi from Fleet
+  api FleetApi with scaffoldApi(of: Fleet)
 
   storage pg { type: postgres }
   resource fleetState { for: Fleet, kind: state, use: pg }

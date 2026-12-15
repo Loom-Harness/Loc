@@ -1,8 +1,8 @@
 
 system Shop {
-  api ShopApi from Sales
+  api ShopApi with scaffoldApi(of: Sales)
   subdomain Sales {
-    context Sales {
+    context Sales with scaffoldHandlers {
       aggregate Order with crudish {
         status: string
         function isMutable(): bool = true

@@ -15,7 +15,7 @@
 // modifier: never readable, so the row only proves the create succeeds.
 system ManagedSeeds {
   subdomain Work {
-    context Desk {
+    context Desk with scaffoldHandlers {
       aggregate Ticket {
         title: string
         openedAt: datetime managed
@@ -30,7 +30,7 @@ system ManagedSeeds {
       repository Tickets for Ticket { }
     }
   }
-  api DeskApi from Work
+  api DeskApi with scaffoldApi(of: Work)
   storage primary { type: postgres }
   resource deskState { for: Desk, kind: state, use: primary }
   deployable d {

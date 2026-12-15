@@ -1,6 +1,6 @@
 system Ingress {
   subdomain S {
-    context C {
+    context C with scaffoldHandlers {
       valueobject Rate { amount: money }
       valueobject Offer { price: money  rate: Rate  note: string? }
       valueobject Sku {
@@ -32,7 +32,7 @@ system Ingress {
       }
     }
   }
-  api A from S
+  api A with scaffoldApi(of: S)
   storage primary { type: postgres }
   resource st { for: C, kind: state, use: primary }
   deployable d {

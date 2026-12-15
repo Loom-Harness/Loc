@@ -1,6 +1,6 @@
 system S {
   subdomain C {
-    context C {
+    context C with scaffoldHandlers {
       valueobject Cost { amount: decimal  currency: string }
       aggregate Order {
         status: string
@@ -18,7 +18,7 @@ system S {
       }
     }
   }
-  api A from C
+  api A with scaffoldApi(of: C)
   storage pg { type: postgres }
   resource sagaState { for: C, kind: state, use: pg }
   deployable d { platform: elixir design: coreComponents  contexts: [C]  dataSources: [sagaState]  serves: A  port: 4000 }

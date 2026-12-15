@@ -53,7 +53,13 @@ system Shop {
       criterion OrdersByStatus(status: string) of Order = this.status == status
     }
   }
-  api SalesApi with scaffoldApi(of: Sales)
+  api SalesApi from Sales {
+    httpStatus CreateOrderCommand -> 201
+    route GET "/orders/{id}" send Ordering.GetOrderByIdQuery
+    route POST "/orders" send Ordering.CreateOrderCommand
+    route POST "/orders/{id}/reprice" send Ordering.RepriceOrderCommand
+    route GET "/orders" -> Ordering.ListOrders
+  }
   storage pg { type: postgres }
   resource st { for: Ordering, kind: state, use: pg }
   deployable api { platform: python, contexts: [Ordering], dataSources: [st], serves: SalesApi, port: 5001 }

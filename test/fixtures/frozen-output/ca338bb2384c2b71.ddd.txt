@@ -13,7 +13,7 @@
 // fail to compile instead of failing at runtime.
 system AC {
   subdomain Orders {
-    context Orders {
+    context Orders with scaffoldHandlers {
       aggregate Order with crudish {
         code: string
         status: string
@@ -22,7 +22,7 @@ system AC {
     }
   }
   subdomain Shipping {
-    context Shipping {
+    context Shipping with scaffoldHandlers {
       aggregate Shipment with crudish {
         orderCode: string
         status: string
@@ -66,8 +66,8 @@ system AC {
       }
     }
   }
-  api OrdersApi from Orders
-  api ShippingApi from Shipping
+  api OrdersApi with scaffoldApi(of: Orders)
+  api ShippingApi with scaffoldApi(of: Shipping)
   storage pg { type: postgres }
   resource ordersState   { for: Orders,   kind: state, use: pg }
   resource shippingState { for: Shipping, kind: state, use: pg }

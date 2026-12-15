@@ -1,7 +1,7 @@
 // shape: document: whole aggregate tree round-trips one jsonb column.
 system DocSys {
   subdomain Cms {
-    context Cms {
+    context Cms with scaffoldHandlers {
       // An ENUM field with a declared default, inside the jsonb document.  The
       // document stores the enum as its declared-case string, so the default
       // has to land as that string in the embed; a create that omits the field
@@ -62,7 +62,7 @@ system DocSys {
       }
     }
   }
-  api CmsApi from Cms {
+  api CmsApi with scaffoldApi(of: Cms) {
     route GET "/articles/popular/{min}" -> Cms.ListArticlesPopular
     route GET "/drafts/by_title/{t}" -> Cms.ListDraftsByTitle
   }

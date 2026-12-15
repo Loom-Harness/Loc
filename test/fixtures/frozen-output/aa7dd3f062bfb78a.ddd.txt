@@ -41,7 +41,7 @@
 // `mix compile --warnings-as-errors` being the one the private-op call broke.
 system PartRulesPrivateOp {
   subdomain Core {
-    context Billing {
+    context Billing with scaffoldHandlers {
       // NOT `with crudish`, and the reason is a java defect this fixture found
       // and does not own: `crudish` + a relational entity part emits an
       // `UpdateInvoiceRequest(… List<LineResponse> lines)` against an
@@ -110,7 +110,7 @@ system PartRulesPrivateOp {
     }
   }
 
-  api BillingApi from Core
+  api BillingApi with scaffoldApi(of: Core)
 
   storage pg { type: postgres }
   resource billingState { for: Billing, kind: state, use: pg }

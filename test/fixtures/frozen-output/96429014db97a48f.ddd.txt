@@ -3,7 +3,7 @@ system Fleet {
   user { id: guid  tenantId: string }
   tenancy by user.tenantId of Org
   subdomain D {
-    context Fleet {
+    context Fleet with scaffoldHandlers {
       
       abstract aggregate Asset inheritanceUsing: ownTable { label: string }
       aggregate Machine extends Asset with crudish, tenantOwned { serial: string }
@@ -12,7 +12,7 @@ system Fleet {
       repository Rigs for Rig
 
     }
-    context Registry {
+    context Registry with scaffoldHandlers {
       aggregate Org with crudish {
         name: string
         implements tenantRegistry
@@ -21,7 +21,7 @@ system Fleet {
       policy { write Org requires currentUser.isSystem }
     }
   }
-  api A from D
+  api A with scaffoldApi(of: D)
   storage primary { type: postgres }
   resource st { for: Fleet, kind: state, use: primary }
   resource rt { for: Registry, kind: state, use: primary }
