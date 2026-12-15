@@ -1,7 +1,7 @@
 
 system Probe {
   subdomain Shop {
-    context Sales {
+    context Sales with scaffoldHandlers {
       valueobject Tag {
         Guid: string
         Total: int
@@ -23,7 +23,7 @@ system Probe {
       repository Items for Item
     }
   }
-  api SalesApi from Shop
+  api SalesApi with scaffoldApi(of: Shop)
   storage primary { type: postgres }
   resource salesState { for: Sales, kind: state, use: primary }
   deployable api {

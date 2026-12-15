@@ -35,7 +35,7 @@
 // tests (#3122).
 system Ports {
   subdomain Harbour {
-    context Docking {
+    context Docking with scaffoldHandlers {
       aggregate Ship with crudish {
         name: string
       }
@@ -74,7 +74,7 @@ system Ports {
     }
   }
 
-  api DockingApi from Harbour
+  api DockingApi with scaffoldApi(of: Harbour)
   storage primary { type: postgres }
   resource dockingState { for: Docking, kind: state, use: primary }
 

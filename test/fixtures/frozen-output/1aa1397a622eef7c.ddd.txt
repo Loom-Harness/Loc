@@ -2,12 +2,12 @@
       error Failed { reason: string }
       error Declined { code: int }
       system Demo {
-        subdomain S { context C {
+        subdomain S { context C with scaffoldHandlers {
           aggregate Order { code: string
             operation confirm(): Order or Failed or Declined { return Failed { reason: code } }
           }
         } }
-        api CApi from S
+        api CApi with scaffoldApi(of: S)
         ui Web {
           api C: CApi
           page Detail {

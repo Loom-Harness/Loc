@@ -28,7 +28,7 @@
 // a list) so each unit imports the framework types it ever does.
 system AdmittedTypeNames {
   subdomain Names {
-    context Names {
+    context Names with scaffoldHandlers {
       enum TaskStatus { Open, Done }
       enum Status { Active, Retired }
 
@@ -109,7 +109,7 @@ system AdmittedTypeNames {
     }
   }
 
-  api NamesApi from Names
+  api NamesApi with scaffoldApi(of: Names)
   storage pg { type: postgres }
   resource namesState { for: Names, kind: state, use: pg }
   deployable d {

@@ -2909,6 +2909,7 @@ export function buildMigrations(
   // deployable chain, whose runtime tables no intent names.
   const intentView = (u: MigrationChainUnit): EnrichedSubdomainIR =>
     u.kind === "context" ? u.module : { ...u.module, contexts: [] };
+  const allSystemContexts = sys.subdomains.flatMap((md) => md.contexts);
   const keepsIdempotencyHost = (host: string | undefined): boolean => {
     const d = sys.deployables.find((x) => x.name === host);
     return d !== undefined && keepsIdempotencyStore(d, sys);

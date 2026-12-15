@@ -17,7 +17,7 @@
 // breach answers through.
 system VoInBody {
   subdomain Shop {
-    context Orders {
+    context Orders with scaffoldHandlers {
       valueobject Qty {
         value: int
         invariant quantityPositive: value > 0
@@ -49,7 +49,7 @@ system VoInBody {
       }
     }
   }
-  api ShopApi from Shop
+  api ShopApi with scaffoldApi(of: Shop)
   storage primary { type: postgres }
   resource orderState { for: Orders, kind: state, use: primary }
   deployable d {

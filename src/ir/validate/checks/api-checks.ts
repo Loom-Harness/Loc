@@ -8,9 +8,10 @@
 // -------------------------------------------------------------------------
 
 import { diagMessage } from "../../../diagnostics/messages.js";
-import { descriptorFor } from "../../../platform/metadata.js";
+import { descriptorFor, factsFor } from "../../../platform/metadata.js";
 import { isStdlibError } from "../../../util/error-defaults.js";
 import { handlersOf, sentRecord } from "../../plan/command-bus.js";
+import { withScaffoldedApiDerived } from "../../plan/frozen-scaffold.js";
 import {
   routeContext,
   routeHandler,
@@ -29,6 +30,7 @@ import type {
   WorkflowStmtIR,
 } from "../../types/loom-ir.js";
 import { allContexts } from "../../types/loom-ir.js";
+import { macroNameOf } from "../../types/origin.js";
 import { bytesType } from "../../util/bytes-type.js";
 import { routePathTokens } from "../../util/route-path.js";
 import { routedParamSource } from "../../util/routed-handler.js";
@@ -504,10 +506,17 @@ export function validateServedApiContexts(sys: SystemIR, diags: LoomDiagnostic[]
   for (const d of sys.deployables) {
     if (descriptorFor(d.platform).isFrontend) continue;
     const hosted = new Set(d.contextNames);
+    // A frozen backend serves a `scaffoldApi(of: S)` api through its derived
+    // surface (`frozen-scaffold.ts`), so it is judged as that surface.
+    const frozen = factsFor(d.platform)?.frozen === true;
     for (const apiName of d.serves) {
-      const api = sys.apis.find((a) => a.name === apiName);
-      if (!api) continue;
-      const fromContexts = api.sourceModule ? contextsOf.get(api.sourceModule) : undefined;
+      const declared = sys.apis.find((a) => a.name === apiName);
+      if (!declared) continue;
+      const api = frozen ? withScaffoldedApiDerived(declared) : declared;
+      // The derived surface of `S` is judged whole; routes, one context at a time.
+      const derived = !api.routes.some((r) => macroNameOf(r.origin) === "scaffoldApi");
+      const fromContexts =
+        derived && api.sourceModule ? contextsOf.get(api.sourceModule) : undefined;
       if (fromContexts && fromContexts.length > 0 && !fromContexts.some((c) => hosted.has(c))) {
         diags.push({
           severity: "error",

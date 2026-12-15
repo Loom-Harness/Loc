@@ -1,7 +1,7 @@
 
 system Freight {
   subdomain Core {
-    context Shipping {
+    context Shipping with scaffoldHandlers {
       aggregate Location with crudish {
         name: string
         derived display: string = name
@@ -19,7 +19,7 @@ system Freight {
       }
     }
   }
-  api ShippingApi from Core
+  api ShippingApi with scaffoldApi(of: Core)
   ui WebApp with scaffold(subdomains: [Core]) { framework: svelte, api Shipping: ShippingApi }
   storage primary { type: postgres }
   resource st { for: Shipping, kind: state, use: primary }

@@ -2,7 +2,7 @@
 // emitted events into state and persists as an append-only stream.
 system FulfillmentSys {
   subdomain Fulfillment {
-    context Fulfillment {
+    context Fulfillment with scaffoldHandlers {
       aggregate Order {
         status: string
         // An explicit create so the saga can be driven at runtime (the
@@ -61,7 +61,7 @@ system FulfillmentSys {
       }
     }
   }
-  api FulfillmentApi from Fulfillment
+  api FulfillmentApi with scaffoldApi(of: Fulfillment)
   storage pg { type: postgres }
   resource fulfillmentState { for: Fulfillment, kind: state, use: pg }
   deployable d {

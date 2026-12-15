@@ -17,7 +17,7 @@ system EmbTenancy {
   user { id: guid  tenantId: string }
 
   subdomain D {
-    context Shop {
+    context Shop with scaffoldHandlers {
       aggregate Order shape: embedded {
         tenantId: string
         code: string
@@ -38,7 +38,7 @@ system EmbTenancy {
     }
   }
 
-  api A from D
+  api A with scaffoldApi(of: D)
   storage primary { type: postgres }
   resource st { for: Shop, kind: state, use: primary }
   deployable embApi {

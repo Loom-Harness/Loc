@@ -4,7 +4,9 @@
   "backends": [
     "node",
     "dotnet",
-    "python"
+    "java",
+    "python",
+    "vanilla"
   ],
   "note": "the twin of `policy-row-rules` spelled with `scaffoldHandlers` + `scaffoldApi(of:)`; java loads a scaffolded query handler's row through the write scope, and elixir's scaffolded create does not compile under tenancy",
   "authzGate": {
@@ -178,28 +180,5 @@
       "authorized": 200
     },
     "anonymousNote": "dev-stub verifier accepts every request — no anonymous caller exists"
-  },
-  "behavioural": {
-    "xfail": {
-      "java": {
-        "//": "A frozen backend's scaffolded `Get<Agg>ById` loads through the write scope, so every row the caller may read but not write answers 404; the reviewer's note it leaves behind then counts in the last test.",
-        "issue": "#6977",
-        "expect": "fail",
-        "tests": {
-          "row rules open shared categories and their products to the grantee org": "→ 404",
-          "the creator reads its write-denied row back": "→ 404",
-          "a reviewer reads the org's notes it may not write": "→ 404",
-          "managers read the org's notes, clerks only their own": "expected 3 to be 2"
-        },
-        "reason": "frozen target: a scaffolded query handler reads through the read scope on node only"
-      },
-      "elixir": {
-        "//": "The frozen scaffolded Org create/destroy binds current_user and never checks the registry's write gate, so the unused binding stops `mix compile --warnings-as-errors`. Under it, #6967 (a scaffolded update under tenancy answers 500) still stands.",
-        "issue": "#7074",
-        "expect": "error",
-        "match": "warnings-as-errors",
-        "reason": "frozen target: a scaffoldHandlers create/destroy drops the registry's write gate"
-      }
-    }
   }
 }

@@ -379,6 +379,19 @@ nothing under that name and `scaffoldApi` no route to it, so rename the authored
 one. A route the api's author wrote owns its slot — the scaffold leaves the slot
 alone and mounts no second route on it.
 
+### On a frozen backend
+
+The macros print the same source on every host. A frozen backend takes no new
+rendering, so it emits neither the routes `scaffoldApi(of: S)` writes nor the
+handlers `scaffoldHandlers` writes: it serves subdomain `S` through its derived
+surface (`src/ir/plan/frozen-scaffold.ts`, read by
+`src/system/deployable-view.ts`). Two things stay: a route the api's author
+wrote, and a scaffolded handler whose record an authored body `send`s. The
+derived surface has no event-stream read, so a frozen backend serves no
+scaffolded `GET /<coll>/{id}/events` (a listed known difference). Phase ⑦
+judges a frozen backend on the same view, so a handler it never emits is never
+refused there.
+
 ### The history and projection reads
 
 `scaffoldHandlers` also writes the history and folded-projection reads as

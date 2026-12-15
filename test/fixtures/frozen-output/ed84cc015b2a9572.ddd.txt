@@ -32,7 +32,7 @@
 // the same names; `label` is the control.
 system PythonReservedWords {
   subdomain Sales {
-    context Things {
+    context Things with scaffoldHandlers {
       // An enum whose VALUE is a python keyword: a `StrEnum` member cannot be
       // named `lambda`, the wire value and the stored column must still be.
       enum Mode { lambda, plain }
@@ -73,7 +73,7 @@ system PythonReservedWords {
     }
   }
 
-  api SalesApi from Sales {
+  api SalesApi with scaffoldApi(of: Sales) {
     route GET "/things/by_def/{def}/{elif}" -> Things.ListThingsByDef
   }
   storage pg { type: postgres }

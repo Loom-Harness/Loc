@@ -8,7 +8,7 @@
 // equality or under a non-absence-safe comparison.
 system ValueObjectEquality {
   subdomain People {
-    context People {
+    context People with scaffoldHandlers {
       valueobject Address {
         street: string
         zip: int
@@ -30,7 +30,7 @@ system ValueObjectEquality {
     }
   }
 
-  api PeopleApi from People
+  api PeopleApi with scaffoldApi(of: People)
   storage primary { type: postgres }
   resource peopleState { for: People, kind: state, use: primary }
   deployable d {

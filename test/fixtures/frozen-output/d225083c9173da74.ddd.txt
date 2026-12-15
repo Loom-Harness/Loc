@@ -1,12 +1,12 @@
 
 system FU {
   subdomain S {
-    context Shop {
+    context Shop with scaffoldHandlers {
       aggregate Product { name: string }
       repository Products for Product { }
     }
   }
-  api ShopApi from S
+  api ShopApi with scaffoldApi(of: S)
   ui MobileApp {
     framework: flutter
     api Shop: ShopApi

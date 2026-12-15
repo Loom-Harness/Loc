@@ -7,7 +7,7 @@ system Shop {
     oidc { issuer: env("OIDC_ISSUER") clientId: env("OIDC_CLIENT_ID") }
   }
   subdomain Sales {
-    context Orders {
+    context Orders with scaffoldHandlers {
       aggregate Order {
         status: string
         operation confirm() { requires currentUser.role == "manager"  status := "confirmed" }
@@ -18,7 +18,7 @@ system Shop {
   }
   storage primary { type: postgres }
   resource st { for: Orders, kind: state, use: primary }
-  api SalesApi from Sales
+  api SalesApi with scaffoldApi(of: Sales)
   deployable api { platform: node contexts: [Orders] serves: SalesApi dataSources: [st] port: 8080 auth: required }
   ui WebApp {
     framework: angular

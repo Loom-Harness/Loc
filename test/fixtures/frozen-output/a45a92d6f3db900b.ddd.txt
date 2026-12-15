@@ -31,7 +31,7 @@
 //     have included a node `tsc --noEmit` of an enum-stated saga.
 system ClaimReview {
   subdomain Claims {
-    context Review {
+    context Review with scaffoldHandlers {
       enum ClaimState { UnderReview, Filed, Approved }
 
       // Declared first, and enum-free — the "first aggregate in the context"
@@ -74,7 +74,7 @@ system ClaimReview {
       }
     }
   }
-  api ReviewApi from Claims
+  api ReviewApi with scaffoldApi(of: Claims)
   storage pg { type: postgres }
   resource reviewState { for: Review, kind: state, use: pg }
   deployable d {

@@ -1,7 +1,7 @@
 // Value-object array (`Money[]`) stored inline (no child table).
 system Billing {
   subdomain Sales {
-    context Invoicing {
+    context Invoicing with scaffoldHandlers {
       aggregate Invoice with crudish {
         reference: string
         lineItems: Money[]
@@ -10,7 +10,7 @@ system Billing {
       repository Invoices for Invoice { }
     }
   }
-  api InvoicingApi from Sales
+  api InvoicingApi with scaffoldApi(of: Sales)
   storage primary { type: postgres }
   resource invoicingState { for: Invoicing, kind: state, use: primary }
   deployable d {

@@ -2,9 +2,13 @@
   "title": "the by-id read cache through scaffolded handlers — the `Get<Agg>ById` query handler's route answers from the cache entry the derived `GET /{id}` reads, and every write handler evicts it",
   "doc": "resources",
   "backends": [
-    "node"
+    "node",
+    "dotnet",
+    "java",
+    "python",
+    "vanilla"
   ],
-  "note": "the twin of `cache-by-id` spelled with `scaffoldHandlers` + `scaffoldApi(of:)`; the frozen backends do not read a handler route through the by-id cache",
+  "note": "the twin of `cache-by-id` spelled with `scaffoldHandlers` + `scaffoldApi(of:)`",
   "apiCaller": {
     "//": "The registry (`Org`) serves its two reads and no writes; its self-scope hides every row from the harness principal.  `api.relabel.run(...)` drives a command workflow — a write path the cache must evict on (a not-lifted workflow route).",
     "uncalled": {
@@ -37,60 +41,6 @@
     "operation POST /api/items/{id}/soft_delete": "sharedTenancyIdentity",
     "operation POST /api/items/{id}/update": "sharedTenancyIdentity",
     "operation POST /api/notes/{id}/update": "sharedTenancyIdentity"
-  },
-  "behavioural": {
-    "xfail": {
-      "dotnet": {
-        "//": "A frozen backend's scaffolded `GetItemById` route reads the database and sets no `x-cache-status`, so the first two tests' `toBeCached()` reads find no status; `Note`, on its derived route, is cached.",
-        "issue": "#6966",
-        "expect": "fail",
-        "tests": {
-          "a by-id read is answered from the cache until a write evicts it against d": "expected null to be \"miss\"",
-          "one caller's cached answer is never served to another scope against d": "expected null to be \"hit\""
-        },
-        "reason": "frozen target: a handler route's read through the by-id cache is rendered on node only"
-      },
-      "dapper": {
-        "//": "A frozen backend's scaffolded `GetItemById` route reads the database and sets no `x-cache-status`, so the first two tests' `toBeCached()` reads find no status; `Note`, on its derived route, is cached.",
-        "issue": "#6966",
-        "expect": "fail",
-        "tests": {
-          "a by-id read is answered from the cache until a write evicts it against d": "expected null to be \"miss\"",
-          "one caller's cached answer is never served to another scope against d": "expected null to be \"hit\""
-        },
-        "reason": "frozen target: a handler route's read through the by-id cache is rendered on node only"
-      },
-      "java": {
-        "//": "A frozen backend's scaffolded `GetItemById` route reads the database and sets no `x-cache-status`, so the first two tests' `toBeCached()` reads find no status; `Note`, on its derived route, is cached.",
-        "issue": "#6966",
-        "expect": "fail",
-        "tests": {
-          "a by-id read is answered from the cache until a write evicts it against d": "expected null to be \"miss\"",
-          "one caller's cached answer is never served to another scope against d": "expected null to be \"hit\""
-        },
-        "reason": "frozen target: a handler route's read through the by-id cache is rendered on node only"
-      },
-      "python": {
-        "//": "A frozen backend's scaffolded `GetItemById` route reads the database and sets no `x-cache-status`, so the first two tests' `toBeCached()` reads find no status; `Note`, on its derived route, is cached.",
-        "issue": "#6966",
-        "expect": "fail",
-        "tests": {
-          "a by-id read is answered from the cache until a write evicts it against d": "expected null to be \"miss\"",
-          "one caller's cached answer is never served to another scope against d": "expected null to be \"hit\""
-        },
-        "reason": "frozen target: a handler route's read through the by-id cache is rendered on node only"
-      },
-      "elixir": {
-        "//": "The frozen scaffolded handlers of a `tenantOwned` aggregate compile on elixir, but the by-id cache assertions read null where node answers miss/hit.",
-        "issue": "#6967",
-        "expect": "fail",
-        "tests": {
-          "a by-id read is answered from the cache until a write evicts it against d": "expected null to be \"miss\"",
-          "one caller's cached answer is never served to another scope against d": "expected null to be \"hit\""
-        },
-        "reason": "frozen target: the scaffolded by-id cache renders on node only"
-      }
-    }
   },
   "typing": {
     "ir-differs": {

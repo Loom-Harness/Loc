@@ -15,7 +15,7 @@ system CacheById {
   tenancy by user.tenantId of Org
 
   subdomain Core {
-    context Catalog {
+    context Catalog with scaffoldHandlers {
       aggregate Org {
         name: string
       }
@@ -46,7 +46,7 @@ system CacheById {
       }
     }
   }
-  api CatalogApi from Core
+  api CatalogApi with scaffoldApi(of: Core)
   storage primary { type: postgres }
   storage hot { type: inMemory }
   resource catalogState { for: Catalog, kind: state, use: primary }

@@ -1,6 +1,6 @@
 system JH {
   subdomain D {
-    context Shop {
+    context Shop with scaffoldHandlers {
       aggregate Product with crudish {
         name: string
         price: money
@@ -8,7 +8,7 @@ system JH {
       repository Products for Product { }
     }
   }
-  api A from D
+  api A with scaffoldApi(of: D)
   ui Store {
     framework: svelte
     page Products {

@@ -20,7 +20,7 @@ system StorefrontPhoenix {
   }
 
   subdomain Storefront {
-    context Storefront {
+    context Storefront with scaffoldHandlers {
 
       enum OrderStatus { Draft, Confirmed, Shipped, Cancelled }
       enum WalletStatus { Open, Frozen, Closed }
@@ -145,7 +145,7 @@ system StorefrontPhoenix {
     }
   }
 
-  api StorefrontApi from Storefront
+  api StorefrontApi with scaffoldApi(of: Storefront)
 
   ui WebApp with scaffold(subdomains: [Storefront]) {
   }

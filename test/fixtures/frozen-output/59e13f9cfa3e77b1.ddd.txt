@@ -1,7 +1,7 @@
 
     system Coll {
       subdomain Core {
-        context Tracking {
+        context Tracking with scaffoldHandlers {
           valueobject Amount { scale: int }
          valueobject Total { n: int }
          valueobject Scale { n: int }
@@ -20,7 +20,7 @@
           repository Issues for Issue { }
         }
       }
-      api TrackingApi from Core
+      api TrackingApi with scaffoldApi(of: Core)
       storage primary { type: postgres }
       resource appState { for: Tracking, kind: state, use: primary }
       deployable api {

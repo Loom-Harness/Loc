@@ -1,7 +1,7 @@
 
 system Orders {
   subdomain Sales {
-    context Pricing {
+    context Pricing with scaffoldHandlers {
       error CouponExpired { code: string }
       aggregate Customer { tier: string }
       aggregate Cart {
@@ -24,7 +24,7 @@ system Orders {
       }
     }
   }
-  api OrdersApi from Sales
+  api OrdersApi with scaffoldApi(of: Sales)
   storage primary { type: postgres }
   resource ordersState { for: Pricing, kind: state, use: primary }
   deployable shop {

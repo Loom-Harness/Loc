@@ -1,7 +1,7 @@
 
 system Probe {
   subdomain O {
-    context O {
+    context O with scaffoldHandlers {
       aggregate Order {
         status: string
         qty: int
@@ -105,7 +105,7 @@ system Probe {
       }
     }
   }
-  api A from O {
+  api A with scaffoldApi(of: O) {
     route POST "/a/{result}" -> O.BumpR
     route POST "/b/{body}" -> O.BumpB
     route POST "/h/{bumpHHandler}" -> O.BumpH

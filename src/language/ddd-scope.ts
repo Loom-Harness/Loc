@@ -14,6 +14,7 @@ import {
   type Scope,
   type Stream,
 } from "langium";
+import { apiCoveredSubdomain } from "./api-subdomain.js";
 import { builtinDocumentOf, builtinsFor } from "./builtin-libraries.js";
 import {
   type Aggregate,
@@ -595,7 +596,8 @@ function uiBoundContextPayloads(ui: Ui): PayloadDecl[] {
   const out: PayloadDecl[] = [];
   for (const m of ui.members) {
     if (m.$type !== "UiApiParam") continue;
-    const subdomain = (m as UiApiParam).apiRef?.ref?.source?.ref;
+    const api = (m as UiApiParam).apiRef?.ref;
+    const subdomain = api ? apiCoveredSubdomain(api) : undefined;
     if (!subdomain) continue;
     for (const node of AstUtils.streamAllContents(subdomain)) {
       if (isPayloadDecl(node)) out.push(node);

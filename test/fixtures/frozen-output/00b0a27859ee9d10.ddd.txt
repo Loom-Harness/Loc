@@ -1,6 +1,6 @@
 system DocSys {
   subdomain Cms {
-    context Cms {
+    context Cms with scaffoldHandlers {
       enum Stage { Draft, Live }
       aggregate Article shape: document, with crudish {
         title: string
@@ -33,7 +33,7 @@ system DocSys {
       }
     }
   }
-  api CmsApi from Cms
+  api CmsApi with scaffoldApi(of: Cms)
   storage primary { type: postgres }
   resource cmsState { for: Cms, kind: state, use: primary }
   deployable d {

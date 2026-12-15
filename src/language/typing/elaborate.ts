@@ -65,6 +65,7 @@ import { durationUnitOf } from "../../util/temporal.js";
 import { isValueObjectEqualsIntrinsic } from "../../util/value-object-intrinsics.js";
 import { walkerPrimitiveArgValues } from "../../util/walker-primitive-arg-values.js";
 import { isWalkerPrimitive } from "../../util/walker-primitive-names.js";
+import { apiCoveredSubdomain } from "../api-subdomain.js";
 import { eventStreamUnionAggregate } from "../event-stream-ast.js";
 import { declaredCreateParams, factoryArgs, namedEventLogCreate } from "../factory-call.js";
 import type {
@@ -1593,7 +1594,7 @@ export class Elaborator {
    *  `from` (`with scaffoldApi(of: S)`, or hand-written `route`s) serves the
    *  subdomain of each route's target context (the AST twin of `apiSubdomains`). */
   private apiContexts(api: Api): readonly BoundedContext[] {
-    const from = api.source?.ref;
+    const from = apiCoveredSubdomain(api);
     if (from) return from.contexts;
     const out: BoundedContext[] = [];
     for (const r of api.routes) {

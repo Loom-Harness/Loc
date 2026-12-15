@@ -8,7 +8,7 @@
 // Ecto schema under `mix compile --warnings-as-errors`.
 system FulfillmentSys {
   subdomain Fulfillment {
-    context Fulfillment {
+    context Fulfillment with scaffoldHandlers {
       aggregate Order {
         customerId: string
         derived display: string = customerId
@@ -67,7 +67,7 @@ system FulfillmentSys {
       }
     }
   }
-  api FulfillmentApi from Fulfillment
+  api FulfillmentApi with scaffoldApi(of: Fulfillment)
   ui FulfillmentAdmin with scaffold(subdomains: [Fulfillment]) { }
   storage primary { type: postgres }
   resource fulfillmentState { for: Fulfillment, kind: state, use: primary }

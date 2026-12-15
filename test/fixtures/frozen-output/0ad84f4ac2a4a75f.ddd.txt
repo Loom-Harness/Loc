@@ -52,7 +52,7 @@ system FindBypass {
   tenancy by user.tenantId of Organization
 
   subdomain Sales {
-    context Orders with scaffoldGet(of: Scoped) {
+    context Orders with scaffoldHandlers, scaffoldGet(of: Scoped) {
       // RELATIONAL: the predicates are columns, so each backend pushes them
       // into the query it emits for the read.
       // `softDelete` owns the destroy, so `crudish` drops to `updateOnly`
@@ -143,7 +143,7 @@ system FindBypass {
         }
       }
     }
-    context Accounts {
+    context Accounts with scaffoldHandlers {
       // The tenant registry only has to exist for `tenancy … of Organization`;
       // it serves only its collection read.
       aggregate Organization {
@@ -152,7 +152,7 @@ system FindBypass {
     }
   }
 
-  api OrdersApi with scaffoldGetApi(of: Scoped) from Sales {
+  api OrdersApi with scaffoldApi(of: Sales), scaffoldGetApi(of: Scoped) {
     route GET "/orders/any_tenant" -> Orders.GetOrderByAnyTenant
     route GET "/orders/unfiltered" -> Orders.GetOrderByUnfiltered
     route GET "/orders/including_deleted" -> Orders.GetOrderIncludingDeleted
