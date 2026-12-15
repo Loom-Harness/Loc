@@ -63,7 +63,7 @@ describe("loom.projection-foreign-source", () => {
   it("admits a sibling join in a deployable hosting both contexts", async () => {
     const sibling = SRC.replace(/ {2}subdomain Ops \{[\s\S]*?\n {2}\}\n/, "")
       .replace("contexts: [Customers, Orders, Reports]", "contexts: [Customers, Orders]")
-      .replace(/ {2}deployable e .*\n/, "");
+      .replace(/ {2}deployable e [^}]*\}\n/, "");
     expect(await refused(sibling)).toEqual([]);
   });
 });

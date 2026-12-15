@@ -39,5 +39,6 @@ system Banking {
     contexts: [Accounts]
     dataSources: [accountsState]
     port: 4000
+  serves: none
   }
 }

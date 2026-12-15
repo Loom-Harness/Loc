@@ -7,7 +7,7 @@
         action setPage(p: int) { pageNo := p }
       }
       page P { route: "/p" body: Heading { Filt.pageNo, level: 1 } } }
-      deployable api { platform: node, contexts: [C], port: 3000 }
+      deployable api { platform: node, contexts: [C], port: 3000, serves: none }
       deployable web { platform: web design: angularMaterial, targets: api, ui: Web, port: 3001 }
     }
   

@@ -8,7 +8,7 @@
       }
       page P { route: "/p" body: Stack { Cart(3) } }
      }
-      deployable api { platform: node, contexts: [C], port: 3000 }
+      deployable api { platform: node, contexts: [C], port: 3000, serves: none }
       deployable web { platform: web design: vuetify, targets: api, ui: Web, port: 3001 }
     }
   

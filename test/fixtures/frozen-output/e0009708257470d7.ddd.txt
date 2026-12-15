@@ -13,5 +13,5 @@ system S {
   }
   storage pg { type: postgres }
   resource st { for: Work, kind: state, use: pg }
-  deployable api { platform: dotnet contexts: [Work] dataSources: [st] port: 3000 }
+  deployable api { platform: dotnet contexts: [Work] dataSources: [st] port: 3000  serves: none }
 }

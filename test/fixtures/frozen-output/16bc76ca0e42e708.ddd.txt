@@ -34,6 +34,7 @@
         contexts: [Fulfillment]
         dataSources: [fulfillmentState]
         port: 5000
+      serves: none
       }
     }
   

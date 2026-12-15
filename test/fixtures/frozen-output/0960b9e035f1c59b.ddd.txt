@@ -38,5 +38,5 @@ system R {
   storage pg { type: postgres }
   resource st { for: C, kind: state, use: pg }
   resource ev { for: C, kind: eventLog, use: pg }
-  deployable api { platform: dotnet { persistence: dapper }, contexts: [C], dataSources: [st, ev], port: 3000 }
+  deployable api { platform: dotnet { persistence: dapper }, contexts: [C], dataSources: [st, ev], port: 3000, serves: none }
 }
