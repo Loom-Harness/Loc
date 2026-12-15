@@ -160,7 +160,14 @@ export type TypeIR =
        *  Absent on a `bytes` the validator refuses for having none. */
       max?: number;
     }
-  | { kind: "id"; targetName: string }
+  | {
+      kind: "id";
+      targetName: string;
+      /** The field declared `unchecked`: no save-time existence check, no
+       *  foreign key, and following the id yields `X?`.  Carried on the type
+       *  so every consumer of the reference reads one answer. */
+      unchecked?: true;
+    }
   | { kind: "enum"; name: string }
   | { kind: "valueobject"; name: string }
   /** A named record: an aggregate, an entity part, a workflow's state, a

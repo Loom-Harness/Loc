@@ -46,7 +46,8 @@ function input(f: Input): string {
       type: inner,
       default: f.default,
     },
-    (key, value) => (SPAN_KEYS.has(key) ? undefined : value),
+    // `unchecked` is a storage fact; the request carries the same id either way.
+    (key, value) => (SPAN_KEYS.has(key) || key === "unchecked" ? undefined : value),
   );
 }
 

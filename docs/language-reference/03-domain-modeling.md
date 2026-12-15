@@ -541,6 +541,26 @@ Every field carries an access modifier governing its role across three shapes: t
 
 The synthetic `id` and the implicit `rowVersion` are `token`; a `token` field must be non-nullable (`loom.token-nullable`). `managed` fields are server-seeded in the `create` factory (`datetime` → now, `int` → `0`); `secret` and `internal` are dropped from the read projection.
 
+### `unchecked` — a reference stored as given
+
+`X id unchecked` (also `X id? unchecked`, `X id[] unchecked`) on an aggregate or
+entity-part field opts the reference out of the guarantees a checked `X id`
+carries: the save runs no existence probe and the database holds no foreign
+key, so the row it names may be missing or deleted afterwards. The wire type is
+unchanged.
+
+```ddd
+aggregate Order with crudish {
+  product: Catalog.Product id            // checked: 422 if missing, blocks the delete (409)
+  legacy:  Catalog.Product id unchecked  // stored as given: no probe, no FK
+}
+```
+
+A same-context `unchecked` is a warning (`loom.unchecked-same-context`);
+`unchecked` on anything but an `X id` field is an error
+(`loom.unchecked-position`); a frozen target refuses it
+(`loom.target-frozen-unsupported`).
+
 **Every ✗ above is a WIRE fact.** `immutable` reads "absent from the update
 input", *not* "never changes" — nothing stops a domain operation from assigning
 an `immutable` field, on any backend. That makes it the modifier for a field

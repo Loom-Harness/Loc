@@ -5695,6 +5695,28 @@ system P {
   deployable api { platform: node contexts: [C] dataSources: [st] serves: Api port: 3000 }
   deployable app { platform: web design: mantine targets: api ui: WebApp { C: api } port: 3001 }
 }`,
+  // `unchecked` belongs on an `X id` field of an aggregate or part; a plain
+  // field has no reference to opt out of.
+  "loom.unchecked-position": repoOnly(
+    `    aggregate Thing with crudish { name: string unchecked }`,
+  ),
+
+  // A reference inside one context is always checkable, so opting out of the
+  // check there leaves the id to dangle on delete.
+  "loom.unchecked-same-context": `
+system S {
+  subdomain Sub { context C {
+    aggregate Owner with crudish { name: string }
+    aggregate Thing with crudish { owner: Owner id unchecked }
+    repository Owners for Owner
+    repository Things for Thing
+  } }
+  api A from Sub
+  storage pg { type: postgres }
+  resource st { for: C, kind: state, use: pg }
+  deployable d { platform: node contexts: [C] dataSources: [st] serves: A port: 3000 }
+}`,
+
   // A `money managed` field: off the create input, no `= <default>`, no stamp,
   // and `money` is the one scalar with NO language-defined absent value — a
   // `Decimal` has no agreed zero, so node's create factory emitted `total:

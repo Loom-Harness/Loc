@@ -75,6 +75,29 @@ export function validateRefScopes(sys: SystemIR, diags: LoomDiagnostic[]): void 
     });
   };
   for (const ctx of contexts) {
+    for (const agg of ctx.aggregates) {
+      for (const ref of scopedReferences(agg, ctx.aggregates)) {
+        // A part's `X id` of its own aggregate is local too.
+        if (
+          !ref.unchecked ||
+          !(home.get(ref.target) === ctx.name || agg.parts.some((p) => p.name === ref.target))
+        )
+          continue;
+        diags.push({
+          severity: "warning",
+          code: "loom.unchecked-same-context",
+          message: diagMessage("loom.unchecked-same-context", {
+            owner: ref.part ?? agg.name,
+            field: ref.field,
+            target: ref.target,
+          }),
+          source: `${ctx.name}/aggregate ${agg.name}.${ref.part ? `${ref.part}.` : ""}${ref.field}`,
+          ...(agg.origin ? { origin: agg.origin } : {}),
+        });
+      }
+    }
+  }
+  for (const ctx of contexts) {
     const hosts = sys.deployables.filter(
       (d) => d.targetName === undefined && d.contextNames.includes(ctx.name),
     );
@@ -88,7 +111,7 @@ export function validateRefScopes(sys: SystemIR, diags: LoomDiagnostic[]): void 
       }
       for (const dep of live) {
         for (const ref of foreignReferences(agg, ctx, contexts, { sys, dep })) {
-          if (ref.reach === "checked") continue;
+          if (ref.reach !== "unreachable") continue;
           const tenantScoped = sys.tenancy !== undefined && hasTenantOwned(all.get(ref.target)!);
           if (tenantScoped || strict) report(ctx, agg, ref, dep.name);
         }

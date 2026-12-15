@@ -78,6 +78,9 @@ export interface ScopedReference {
   collection: boolean;
   /** `X id?`: an absent reference is admitted. */
   optional: boolean;
+  /** Declared `unchecked`: stored as given, so its scope is `global` (no
+   *  probe) whatever the target's tenancy. */
+  unchecked: boolean;
   scope: RefScope;
 }
 
@@ -130,7 +133,8 @@ export function scopedReferences(
         target: ref.target,
         collection: ref.collection,
         optional: ref.optional,
-        scope: target ? refScopeOf(agg, target, local !== undefined) : "global",
+        unchecked: ref.unchecked,
+        scope: target && !ref.unchecked ? refScopeOf(agg, target, local !== undefined) : "global",
       });
     }
   };
@@ -164,7 +168,7 @@ export function admittedReferences(
 
 function referenceShape(
   t: TypeIR,
-): { target: string; collection: boolean; optional: boolean } | undefined {
+): { target: string; collection: boolean; optional: boolean; unchecked: boolean } | undefined {
   let cur = t;
   let collection = false;
   let optional = false;
@@ -177,7 +181,9 @@ function referenceShape(
       cur = cur.element;
     }
   }
-  return cur.kind === "id" ? { target: cur.targetName, collection, optional } : undefined;
+  return cur.kind === "id"
+    ? { target: cur.targetName, collection, optional, unchecked: cur.unchecked === true }
+    : undefined;
 }
 
 /** A persisted reference into another context, and how the deployable reaches
@@ -187,8 +193,9 @@ export interface ForeignReference extends Omit<ScopedReference, "scope"> {
   context: string;
   /** `checked`: the producer's context is hosted beside the writer on the same
    *  storage, so the save probes the row with the producer's by-id read.
-   *  `unreachable`: another storage or another deployable — nothing to probe. */
-  reach: "checked" | "unreachable";
+   *  `unreachable`: another storage or another deployable — nothing to probe.
+   *  `unchecked`: the field is declared `unchecked` — stored as given. */
+  reach: "checked" | "unreachable" | "unchecked";
   /** The producer's by-id read gate, evaluated as the caller; undefined when
    *  ungated. */
   gate?: ExprIR;
@@ -222,7 +229,7 @@ export function foreignReferences(
     out.push({
       ...shape,
       context: producer.name,
-      reach: reached ? "checked" : "unreachable",
+      reach: ref.unchecked ? "unchecked" : reached ? "checked" : "unreachable",
       ...(gate ? { gate } : {}),
     });
   }

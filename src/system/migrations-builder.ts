@@ -4504,7 +4504,10 @@ function tableForAssociation(
     primaryKey: [assoc.ownerFk, assoc.targetFk],
     foreignKeys: [
       { column: assoc.ownerFk, refTable: ownerTable, onDelete: "cascade" },
-      { column: assoc.targetFk, refTable: targetTable, onDelete: "cascade" },
+      // An `unchecked` collection names its targets without a constraint.
+      ...(assoc.unchecked
+        ? []
+        : [{ column: assoc.targetFk, refTable: targetTable, onDelete: "cascade" as const }]),
     ],
     indexes: [
       {
@@ -4995,7 +4998,8 @@ function mapTypeToColumn(t: TypeIR): {
     case "id":
       return {
         type: idColumnType(),
-        fkRefTable: tableNameFor(t.targetName),
+        // An `unchecked` reference is a plain column: no foreign key.
+        ...(t.unchecked ? {} : { fkRefTable: tableNameFor(t.targetName) }),
       };
     case "enum":
       return { type: { kind: "text" } };

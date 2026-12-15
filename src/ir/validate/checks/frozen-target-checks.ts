@@ -40,6 +40,7 @@ import {
   isScaffoldedQueryRead,
   readsQueryProjection,
 } from "../../plan/query-projection-reads.js";
+import { scopedReferences } from "../../plan/ref-scope.js";
 import { resolveRoute, routeContext, routedStart } from "../../plan/route-handler.js";
 import { readsAfterDelete } from "../../plan/workflow-own-reads.js";
 import { workflowStartFor } from "../../plan/workflow-start.js";
@@ -90,6 +91,19 @@ export const POST_FREEZE_ROWS: Readonly<Record<PostFreezeConstruct, PostFreezeRo
       }
       return uses;
     },
+  },
+  "ref:unchecked@aggregate": {
+    label: "an `unchecked` reference",
+    backend: (ctx) =>
+      ctx.aggregates.flatMap((a) =>
+        scopedReferences(a, ctx.aggregates)
+          .filter((r) => r.unchecked)
+          .map((r) => ({
+            what: `'${ctx.name}.${a.name}.${r.field}'`,
+            source: `${ctx.name}/${a.name}`,
+            origin: a.origin,
+          })),
+      ),
   },
   "type:bytes@record": {
     label: "a `bytes(max: N)` field",

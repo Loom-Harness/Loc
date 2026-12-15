@@ -1098,6 +1098,11 @@ transactional-workflow-post-commit-dispatch.ddd d/ledger-api/audit.routes.ts rep
 transactional-workflow-post-commit-dispatch.ddd d/ledger-api/routes.ts host-schema host/schema
 transactional-workflow-post-commit-dispatch.ddd d/ledger-api/routes.ts repository ledger/acct.repository
 transactional-workflow-post-commit-dispatch.ddd d/ledger-api/routes.ts repository ledger/audit.repository
+unchecked-reference.ddd d/shop-api/order.routes.ts repository ordering/order.repository
+unchecked-reference.ddd d/shop-api/product.routes.ts repository catalog/product.repository
+unchecked-reference.ddd d/shop-api/routes.ts host-schema host/schema
+unchecked-reference.ddd d/shop-api/routes.ts repository catalog/product.repository
+unchecked-reference.ddd d/shop-api/routes.ts repository ordering/order.repository
 union-match-arms.ddd d/desk-api/routes.ts host-schema host/schema
 union-match-arms.ddd d/desk-api/routes.ts repository desk/ticket.repository
 union-match-arms.ddd d/desk-api/ticket.routes.ts repository desk/ticket.repository

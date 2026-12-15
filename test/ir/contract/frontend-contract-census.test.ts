@@ -202,7 +202,7 @@ const SHIPPED: Record<string, string[] | null> = {
   "TypeIR.entity": ["declKind", "name"],
   "TypeIR.enum": ["name"],
   "TypeIR.genericInstance": ["arg", "ctor"],
-  "TypeIR.id": ["targetName"],
+  "TypeIR.id": ["targetName", "unchecked"],
   "TypeIR.none": [],
   "TypeIR.optional": ["inner"],
   "TypeIR.primitive": ["max", "name"],

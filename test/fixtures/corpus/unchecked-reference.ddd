@@ -1,0 +1,64 @@
+// `X id unchecked` stores the id as given: no admission probe on save and no
+// foreign key, so the row it names may be missing or deleted afterwards.  The
+// checked sibling field of the same type still refuses a missing target (422)
+// and still blocks the delete of its target (409).
+system UncheckedReference {
+  subdomain Shop {
+    context Ordering {
+      aggregate Order with crudish {
+        item: string
+        product: Catalog.Product id unchecked
+        backup: Catalog.Product id? unchecked
+        pinned: Catalog.Product id?
+      }
+      repository Orders for Order { }
+    }
+
+    context Catalog {
+      aggregate Product with crudish { name: string }
+      repository Products for Product { }
+    }
+  }
+
+  api ShopApi from Shop
+
+  storage pg { type: postgres }
+  resource orderingState { for: Ordering, kind: state, use: pg }
+  resource catalogState { for: Catalog, kind: state, use: pg }
+  deployable d {
+    platform: __PLATFORM__
+    contexts: [Ordering, Catalog]
+    dataSources: [orderingState, catalogState]
+    serves: ShopApi
+    port: 4000
+  }
+
+  test e2e "an unchecked reference is stored as given and never blocks a delete" against d {
+    let lamp = api.products.create({ name: "Lamp" })
+    let missing = "00000000-0000-4000-8000-000000000001"
+
+    // An id naming no product saves, and reads back as written.
+    let order = api.orders.create({ item: "ghost", product: missing, backup: missing, pinned: lamp.id })
+    expect(api.orders.getById(order).product).toBe(missing)
+    expect(api.orders.getById(order).backup).toBe(missing)
+    expect(api.orders.all({ sort: "item", dir: "asc" }).total).toBe(1)
+
+    // The checked sibling still refuses a missing target, and the row it names
+    // cannot be deleted.
+    expect(api.orders.create({ item: "bad", product: lamp.id, pinned: missing })).toThrow(422)
+    expect(api.products.destroy(lamp)).toThrow(409)
+
+    // An unchecked reference to a real product does not hold it either.
+    api.orders.update(order, { pinned: null })
+    let desk = api.products.create({ name: "Desk" })
+    api.orders.update(order, { product: desk.id })
+    api.products.destroy(desk)
+    expect(api.orders.getById(order).product).toBe(desk.id)
+    expect(api.products.all({ sort: "name", dir: "asc" }).total).toBe(1)
+    api.products.update(lamp, { name: "Lantern" })
+    expect(api.products.getById(lamp).name).toBe("Lantern")
+    api.products.destroy(lamp)
+    expect(api.products.all({ sort: "name", dir: "asc" }).total).toBe(0)
+    api.orders.destroy(order)
+  }
+}

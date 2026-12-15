@@ -2011,6 +2011,7 @@ function associationsForAggregate(agg: AggregateIR): AssociationIR[] {
       joinTable: `${snake(agg.name)}_${snake(f.name)}`,
       ownerFk,
       targetFk,
+      ...(target.unchecked ? { unchecked: true as const } : {}),
     });
   }
   return out;

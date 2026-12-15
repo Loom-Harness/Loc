@@ -332,6 +332,7 @@ export function field(
       name,
       type,
       provenanced: opts.provenanced ?? false,
+      unchecked: false,
       ...(opts.access ? { access: opts.access } : {}),
       ...(sensitivity ? { sensitivity } : {}),
       ...(opts.default ? { default: opts.default } : {}),
