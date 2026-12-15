@@ -258,7 +258,7 @@ describe("deep fuzz harness", () => {
     // something else — and its 250 seeds would stop matching any recorded repro.
     for (const seed of [1, 7, 250]) {
       const shallow = genModel(seed);
-      expect(shallow).not.toContain("valueobject ");
+      expect(shallow).not.toContain("valueObject ");
       expect(shallow).not.toContain("workflow ");
       expect(shallow).not.toContain("  ui ");
     }
@@ -272,7 +272,7 @@ describe("deep fuzz harness", () => {
       "\n",
     );
     for (const shape of [
-      "valueobject ",
+      "valueObject ",
       "invariant value >= 0",
       "workflow place",
       "emit ",
@@ -310,8 +310,8 @@ describe("deep fuzz harness", () => {
     expect(seed, "no seed in 1..200 produced a vo + multi-aggregate + ui model").toBeDefined();
 
     const before = genSpec(seed as number);
-    const result = await shrinkModel(before, async (src) => src.includes("valueobject "));
-    expect(result.source).toContain("valueobject ");
+    const result = await shrinkModel(before, async (src) => src.includes("valueObject "));
+    expect(result.source).toContain("valueObject ");
     // Everything the predicate does not need is gone.
     expect(result.spec.ui).toBeNull();
     expect(result.spec.workflows).toEqual([]);
