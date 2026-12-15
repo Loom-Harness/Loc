@@ -1210,6 +1210,15 @@ export function walk(
       // method-call */` while the visually identical `Text` twin rendered
       // `"abc".toUpperCase()` — the same expression, two outcomes, one page.
       return ctx.target.renderInterpolation(emitExpr(expr, ctx), provableStringType(expr));
+    case "convert":
+    case "binary":
+    case "unary":
+    case "paren":
+      // A computed VALUE in markup-child position — `KeyValueRow { "Sum", a +
+      // b }`, `string(clicks)`, `-n`, `(a + b)`.  `emitExpr` already renders
+      // each (it is what `Text { … }` and `Stat { … }` do with the same
+      // source), so element position has no reason to refuse them.
+      return ctx.target.renderInterpolation(emitExpr(expr, ctx), provableStringType(expr));
     // The kinds MARKUP-CHILD position cannot render.  Every one degrades
     // through the catalogued `loom.page-expr-unrenderable` give-up sentinel —
     // a visible, scannable comment in the emitted page, never a silent drop.
@@ -1224,10 +1233,6 @@ export function walk(
     case "object":
     case "list":
     case "authz-filter":
-    case "paren":
-    case "unary":
-    case "binary":
-    case "convert":
     case "duration":
     case "i18nFormat":
     case "action-ref":

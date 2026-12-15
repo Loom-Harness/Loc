@@ -5,6 +5,7 @@
 
 import type { ExprIR, StateFieldIR, TypeIR } from "../../../ir/types/loom-ir.js";
 import { provableStringType } from "../../../util/expr-body-type.js";
+import { valueObjectRowKey } from "../../_frontend/optional-member.js";
 import { giveUp } from "../give-up.js";
 import { sentenceChromeName } from "../i18n-chrome.js";
 import {
@@ -271,8 +272,17 @@ export function emitTable(
   // `<Table.Tr key=…>` doesn't reference a non-existent field.
   // String-literal arg only — emitted verbatim into the JSX
   // expression.
+  //
+  // Default key: a record's `id`, except for the rows of a value-object array
+  // (`product.breaks`), which are plain values with no `id` — on the reference
+  // framework those key on the row index.  The frozen frameworks keep `row.id`
+  // (their output is locked).
   const keyExprArg = stringNamed(call, "keyExpr");
-  const keyExpr = keyExprArg ?? `${rowVar}.id`;
+  const rowsHaveNoId =
+    ctx.target.framework === "react" &&
+    rowsArg !== undefined &&
+    valueObjectRowKey(rowsArg, ctx) !== undefined;
+  const keyExpr = keyExprArg ?? (rowsHaveNoId ? "idx" : `${rowVar}.id`);
 
   // `rowTestid:` lambda computes a per-row testid.
   // The lambda's source-side param rebinds to `row` (the
