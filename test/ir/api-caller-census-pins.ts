@@ -454,6 +454,11 @@ export const R = {
    *  `api.x.<find>({…})`.  At zero: a delete is only proven by re-reading
    *  through EVERY route that used to answer, the declared finds included. */
   declaredFind: "un-authored: reachable as api.x.<find>({…})",
+  /** UN-AUTHORED — an event-sourced aggregate's stream read, `GET
+   *  /api/<aggs>/{id}/events`, which the scaffold macros print for every
+   *  `persistedAs: eventLog` aggregate.  The `event-stream` fixture drives it;
+   *  a fixture whose subject is something else leaves it uncalled. */
+  eventStream: "un-authored: the scaffolded stream read — driven by the event-stream fixture",
   /** UN-AUTHORED — a declared domain operation.  Reachable as
    *  `api.x.<op>(id, {…})`.  At zero. */
   domainOp: "un-authored: reachable as api.x.<op>(id, {…})",
@@ -467,6 +472,7 @@ export const R = {
 export const UNCALLED_PINS: Record<string, Record<string, string>> = {
   // Pins for a non-corpus case (`systems/…`, `broad/…`) go here; a corpus
   // fixture's go in its sidecar.
+  "systems/ledger": { "route:GET /api/accounts/{id}/events": R.eventStream },
   ...Object.fromEntries(
     CORPUS.filter((f) => f.apiCaller?.uncalled).map((f) => [
       `corpus/${f.id}`,

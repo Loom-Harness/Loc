@@ -426,6 +426,29 @@ export async function dispatchGetOrderHistoryQuery(db, events, query: GetOrderHi
 }
 ```
 
+### The event-stream read
+
+For every event-sourced aggregate (`persistedAs: eventLog`) that folds an
+event, `scaffoldHandlers` writes the stream read and `scaffoldApi` routes it at
+`/<collection>/{id}/events`:
+
+```ddd
+// an event-sourced aggregate `Account` with repository `Accounts`
+queryHandler AccountEvents(id: Account id): AccountEvent paged {
+  let e = Accounts.events(id)
+  return e
+}
+
+// on the api
+route GET "/accounts/{id}/events" -> Ledger.AccountEvents
+```
+
+The macros print the pair on every host; a frozen backend refuses the read with
+`loom.target-frozen-unsupported`.  A declaration already named `AccountEvents`
+in the context (a `channel`, an `event`, a hand-written handler) is refused
+with `loom.scaffold-name-taken`; a route the api's author wrote on the path
+owns the slot.
+
 ### Composability
 
 Unfolding one level on `with scaffold(subdomains: [Sales])` reveals one
