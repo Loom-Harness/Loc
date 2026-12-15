@@ -30,6 +30,10 @@ export const segments = [
 ] as const;
 
 export const messages = {
+  "loom.api-call-unmatched": (p: { site: unknown; api: unknown; operation: unknown }) =>
+    `${p.site} calls the write \`${p.api}.${p.operation}(…)\` and drops its result.  A write's ` +
+    `result is matched, so the page says what happens on each outcome: ` +
+    `\`match await ${p.api}.${p.operation}(…) { … }\`.`,
   "loom.api-use-not-a-call": (p: { name: unknown }) =>
     `\`use ${p.name} = …\` names a call on an api operation, \`<Api>.<operation>(args)\`, ` +
     `as in \`use order = SalesApi.getOrderById(id: id)\`; its parts read as ` +

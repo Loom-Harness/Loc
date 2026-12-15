@@ -37,6 +37,7 @@ import {
   lowerExpr,
   lowerExprAsDeclared,
   lowerExprInContext,
+  pageApiOpCall,
   passTargetSteps,
   passType,
   provSiteFor,
@@ -420,6 +421,13 @@ function lowerStatementInner(stmt: Statement, env: Env): { stmt: StmtIR; envAfte
           };
           return { stmt: { kind: "expression", expr }, envAfter: env };
         }
+      }
+      // `<Api>.<operationId>(args)` as a page or component STATEMENT.
+      if (env.ui && lv.call && lv.tail.length === 1 && !env.locals.has(lv.head)) {
+        const args = (lv.args ?? []).map((a) => lowerExpr(a.value, env));
+        const argNames = (lv.args ?? []).map((a) => a.name || undefined);
+        const expr = pageApiOpCall(lv.head, lv.tail[0]!, args, argNames);
+        if (expr) return { stmt: { kind: "expression", expr }, envAfter: env };
       }
       // `files.put(k, v)` — a verb call on an ambient resource handle written
       // as a STATEMENT.  The EXPRESSION path (`applySuffixToRecv`) already
