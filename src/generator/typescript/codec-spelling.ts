@@ -219,3 +219,17 @@ export function tsEnvelopeInstant(dateExpr: string): string {
  *  anonymous inline object. */
 export const FILE_REF_ZOD =
   'z.object({ url: z.string(), key: z.string(), contentType: z.string(), size: z.number().int() }).openapi("FileRef")';
+
+/** The `null | undefined` spelling of a zod schema.  A named `FileRef` takes a
+ *  union instead of `.nullish()`: the spec generator folds `.nullish()` on a
+ *  registered schema into the shared `FileRef` component (making every
+ *  required `File` nullable too) and leaves the property a bare `$ref`, while a
+ *  union keeps the property `anyOf: [FileRef, null]`. */
+export function nullishZod(z: string): string {
+  return z === FILE_REF_ZOD ? `z.union([${FILE_REF_ZOD}, z.null()]).optional()` : `${z}.nullish()`;
+}
+
+/** Whether {@link nullishZod} already spelled `z` as nullable. */
+export function isNullishZod(z: string): boolean {
+  return z.endsWith(".nullish()") || z === nullishZod(FILE_REF_ZOD);
+}

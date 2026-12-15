@@ -30,6 +30,26 @@ describe.skipIf(!ENABLED)("node: the served OpenAPI document", () => {
     expect(problem.ProblemDetails?.properties.title.type).toEqual(["string", "null"]);
   }, 600_000);
 
+  it("publishes an optional File as `anyOf: [FileRef, null]` and leaves a required one non-null", async () => {
+    const { doc } = await extractHonoOpenApi(
+      OIDC_SYSTEM.replace(
+        "subject: string",
+        "subject: string\n        attachment: File?\n        cover: File",
+      )
+        .replace(
+          "storage loomDb { type: postgres }",
+          "storage loomDb { type: postgres }\n  storage disk { type: localDisk }\n  resource files { for: C, kind: objectStore, use: disk }",
+        )
+        .replace("dataSources: [cState]", "dataSources: [cState, files]"),
+    );
+    expect(Object.keys(doc), JSON.stringify(doc).slice(0, 400)).toContain("components");
+    const schemas = doc.components.schemas as Record<string, any>;
+    const props = schemas.TicketResponse.properties;
+    expect(props.attachment.anyOf).toContainEqual({ type: "null" });
+    expect(props.cover.$ref).toBe("#/components/schemas/FileRef");
+    expect(schemas.FileRef.type).toBe("object");
+  }, 600_000);
+
   it("is constructible with no verifier, no OIDC env, no database", async () => {
     await withHonoProject(OIDC_SYSTEM, (dir) => {
       const { doc } = readServedDocument(dir);
