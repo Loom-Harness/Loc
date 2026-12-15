@@ -1094,6 +1094,8 @@ interface DiffBuckets {
   alter: MigrationStep[];
   renameIndex: MigrationStep[];
   addIndex: MigrationStep[];
+  dropForeignKey: MigrationStep[];
+  addForeignKey: MigrationStep[];
   addCheck: MigrationStep[];
 }
 
@@ -1170,6 +1172,8 @@ export function diffSchema(
     alter: [],
     renameIndex: [],
     addIndex: [],
+    dropForeignKey: [],
+    addForeignKey: [],
     addCheck: [],
   };
   for (const [p, n] of pairs) {
@@ -1207,6 +1211,7 @@ export function diffSchema(
   return [
     ...tableRenameSteps,
     ...buckets.dropIndex,
+    ...buckets.dropForeignKey,
     ...buckets.dropCheck,
     ...buckets.dropColumn,
     ...dropTableSteps,
@@ -1216,6 +1221,7 @@ export function diffSchema(
     ...buckets.alter,
     ...buckets.renameIndex,
     ...buckets.addIndex,
+    ...buckets.addForeignKey,
     ...buckets.addCheck,
   ];
 }
@@ -1483,6 +1489,30 @@ function diffTable(
     if (!pi || indexRenamed(pi, ni, colRenameMap)) continue;
     buckets.dropIndex.push({ op: "dropIndex", table: next.name, schema, name: pi.name });
     buckets.addIndex.push({ op: "addIndex", index: ni, schema });
+  }
+
+  // Cross-context FK diff — matched by column.  Only a constraint into another
+  // context (`refSchema`) on either side is diffed here; a column added with
+  // its FK carries it on the `addColumn`, and a same-context FK never changes
+  // under an existing column.  A baseline recorded before the plan gave
+  // cross-context references a constraint reads as none, so the first regen
+  // after it ADDS them.
+  const sameFk = (a: FKShape, b: FKShape): boolean =>
+    a.refTable === b.refTable && a.refSchema === b.refSchema && a.onDelete === b.onDelete;
+  for (const pf of prev.foreignKeys) {
+    const column = colRenameMap.get(pf.column) ?? pf.column;
+    const nf = next.foreignKeys.find((f) => f.column === column);
+    if (!nextCols.has(column)) continue; // dropped with its column
+    if ((pf.refSchema !== undefined || nf?.refSchema !== undefined) && !(nf && sameFk(pf, nf))) {
+      buckets.dropForeignKey.push({ op: "dropForeignKey", table: next.name, schema, column });
+    }
+  }
+  for (const nf of next.foreignKeys) {
+    if (nf.refSchema === undefined || !prevCols.has(nf.column)) continue; // added with its column
+    const pf = prev.foreignKeys.find((f) => (colRenameMap.get(f.column) ?? f.column) === nf.column);
+    if (!(pf && sameFk(pf, nf))) {
+      buckets.addForeignKey.push({ op: "addForeignKey", table: next.name, schema, fk: nf });
+    }
   }
 
   // CHECK diff — matched by name like the index diff (the name is a pure
@@ -1944,6 +1974,8 @@ function describeDestructive(s: MigrationStep): string {
             why,
           });
     }
+    case "addForeignKey":
+      return `ADD FOREIGN KEY ${qualifiedName(s.schema, s.table)}.${s.fk.column} -> ${qualifiedName(s.fk.refSchema, s.fk.refTable)} (fails on a row naming one that does not exist)`;
     case "alterColumnNullable":
       return `SET NOT NULL on ${qualifiedName(s.schema, s.table)}.${s.name} (fails on rows holding NULL)`;
     default:
@@ -2425,6 +2457,9 @@ export function applyDestructivePolicy(
       // a deliberate, reviewed `--allow-destructive` step, not a silent one.
       (s.op === "alterColumnType" && !decimalBoundWidens(s.from, s.to)) ||
       (isBlockingNotNullAdd(s) && !addsFirstDiscriminator(s)) ||
+      // A foreign key on stored rows fails the migration at the first one
+      // naming a row that does not exist.
+      s.op === "addForeignKey" ||
       (s.op === "alterColumnNullable" && !s.nullable && !safeFlips.has(s)),
   );
   if (destructive.length > 0 && !opts.allowDestructive) {
@@ -5088,6 +5123,10 @@ export function describeMigration(steps: MigrationStep[]): string {
         return `AddIndex${columnToPascal(s.index.name)}`;
       case "dropIndex":
         return `DropIndex${columnToPascal(s.name)}`;
+      case "addForeignKey":
+        return `AddForeignKey${columnToPascal(s.fk.column)}On${tableToPascal(s.table)}`;
+      case "dropForeignKey":
+        return `DropForeignKey${columnToPascal(s.column)}On${tableToPascal(s.table)}`;
       case "addCheck":
         return `AddCheck${columnToPascal(s.check.name)}`;
       case "dropCheck":
