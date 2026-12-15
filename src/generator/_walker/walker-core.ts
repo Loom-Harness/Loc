@@ -2526,8 +2526,11 @@ function emitVariantMatch(
     // the route id (the shell binds `id` from the route params), and map the
     // awaited call's positional args onto the op's params to build the request
     // object.
-    const routeId = ctx.target.renderRouteId?.() ?? "id";
-    ctx.usesRouteId = true;
+    // A call that names its instance (`SalesApi.shipOrder(id: o.id)`) binds
+    // that expression; every other call acts on the page's route id.
+    const instance = detected.instanceId ? emitExpr(detected.instanceId, ctx) : undefined;
+    const routeId = instance ?? ctx.target.renderRouteId?.() ?? "id";
+    if (!instance) ctx.usesRouteId = true;
     // The route id is `string | undefined` at the shell (React's
     // `useParams` types it optional), but an instance-op hook takes a
     // definite `string`.  Coerce with the same `id ?? ""` idiom the
